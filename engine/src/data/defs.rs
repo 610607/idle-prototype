@@ -149,6 +149,25 @@ impl EntityDef {
         }
     }
 
+    /// Take on the interface blocks of another definition of the same id (its tags too); a block
+    /// both have stays as it is here.
+    fn absorb(&mut self, other: EntityDef) {
+        for tag in other.tags {
+            if !self.has_tag(&tag) {
+                self.tags.push(tag);
+            }
+        }
+        self.placeable = self.placeable.take().or(other.placeable);
+        self.fighter = self.fighter.take().or(other.fighter);
+        self.mover = self.mover.take().or(other.mover);
+        self.passable = self.passable.take().or(other.passable);
+        self.fitting = self.fitting.take().or(other.fitting);
+        self.converter = self.converter.take().or(other.converter);
+        self.scoring = self.scoring.take().or(other.scoring);
+        self.slots.extend(other.slots);
+        self.effects.extend(other.effects);
+    }
+
     pub fn has_tag(&self, tag: &str) -> bool {
         self.tags.iter().any(|t| t == tag)
     }
@@ -308,10 +327,20 @@ pub fn of_policy(p: &PolicyDef) -> EntityDef {
 
 /// The one table, keyed by id. Ids are unique across kinds today; a clash would be kept under
 /// `<kind>:<id>` and reported in `clashes` (content validation fails on it).
-pub fn table(defs: impl IntoIterator<Item = (&'static str, EntityDef)>) -> Table {
+///
+/// An id in `shared` may come from several kinds on purpose (a test overlay's probe that is both
+/// a class and a facility): those become one definition carrying every interface block.
+pub fn table(defs: impl IntoIterator<Item = (&'static str, EntityDef)>, shared: &[DefId]) -> Table {
     let mut t = Table::default();
     for (kind, d) in defs {
-        if t.by_id.contains_key(&d.id) {
+        if shared.contains(&d.id) {
+            match t.by_id.get_mut(&d.id) {
+                Some(have) => have.absorb(d),
+                None => {
+                    t.by_id.insert(d.id.clone(), d);
+                }
+            }
+        } else if t.by_id.contains_key(&d.id) {
             t.clashes
                 .push(format!("definition id {} is used twice ({kind})", d.id));
             let key = format!("{kind}:{}", d.id);

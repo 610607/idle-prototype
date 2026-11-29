@@ -1496,9 +1496,16 @@ fn load() -> Content {
     let skills: Vec<SkillDef> = parse("skills.json");
     let traits: Vec<TraitDef> = parse("traits.json");
     let exp_traits: Vec<ExpTraitDef> = parse("exp_traits.json");
-    let classes: Vec<ClassDef> = parse("classes.json");
+    let mut classes: Vec<ClassDef> = parse("classes.json");
     let enemies: Vec<EnemyDef> = parse("enemies.json");
-    let facilities: Vec<FacilityDef> = parse("facilities.json");
+    let mut facilities: Vec<FacilityDef> = parse("facilities.json");
+    let mut shared: Vec<String> = Vec::new();
+    if let Some(o) = OVERLAY.get() {
+        shared.extend(o.classes.iter().map(|x| x.id.clone()));
+        shared.extend(o.facilities.iter().map(|x| x.id.clone()));
+        classes.extend(o.classes.iter().cloned());
+        facilities.extend(o.facilities.iter().cloned());
+    }
     let prof: ProfessionsFile = parse("professions.json");
     let world: WorldFile = parse("world.json");
     let balance: Balance = {
@@ -1538,6 +1545,7 @@ fn load() -> Content {
                     .iter()
                     .map(|x| ("policy", defs::of_policy(x))),
             ),
+        &shared,
     );
     let mut c = Content {
         tags,
@@ -1599,13 +1607,27 @@ fn localize(c: &mut Content) {
     for x in &mut c.exp_traits {
         x.hint = text("exp_trait", &x.trait_id, "hint");
     }
+    // A test overlay's entries are never shown to a player: they go by their id.
+    let probe = |id: &str| {
+        OVERLAY.get().is_some_and(|o| {
+            o.classes.iter().any(|x| x.id == id) || o.facilities.iter().any(|x| x.id == id)
+        })
+    };
     for k in c.classes.values_mut() {
+        if probe(&k.id) {
+            k.name = k.id.clone();
+            continue;
+        }
         k.name = text("class", &k.id, "name");
     }
     for e in c.enemies.values_mut() {
         e.name = text("enemy", &e.id, "name");
     }
     for f in &mut c.facilities {
+        if probe(&f.id) {
+            f.name = f.id.clone();
+            continue;
+        }
         f.name = text("facility", &f.id, "name");
         f.desc = text("facility", &f.id, "desc");
         if let Some(fx) = &mut f.fixture {
@@ -1683,6 +1705,30 @@ fn localize(c: &mut Content) {
 
 static CONTENT: OnceLock<Content> = OnceLock::new();
 static BALANCE_PATCH: OnceLock<serde_json::Map<String, serde_json::Value>> = OnceLock::new();
+static OVERLAY: OnceLock<Overlay> = OnceLock::new();
+
+/// Extra content laid over the shipped files, for tests only (docs/design-v2-refactor.md, C5):
+/// definitions that exist to probe the engine and are not part of the game. An id listed under
+/// several kinds becomes one definition with every interface those kinds give.
+#[derive(Deserialize, Default)]
+struct Overlay {
+    #[serde(default)]
+    classes: Vec<ClassDef>,
+    #[serde(default)]
+    facilities: Vec<FacilityDef>,
+}
+
+/// Tests only: lay extra content (a JSON object, see `Overlay`) over the shipped files, before
+/// content is first used.
+pub fn overlay(json: &str) -> Result<(), String> {
+    let o: Overlay = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    if CONTENT.get().is_some() {
+        return Err("content already loaded".into());
+    }
+    OVERLAY
+        .set(o)
+        .map_err(|_| "content already overlaid".to_string())
+}
 
 /// Experiments only: override top-level balance fields (a JSON object) before content is first
 /// used, so a probe can compare balance variants without editing `balance.json`.
