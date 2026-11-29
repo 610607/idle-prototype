@@ -598,6 +598,10 @@ pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
     if state.cycle.squads[si].trip.is_some() {
         return false;
     }
+    // An advancing squad picks this trip's route itself, or stops (`mech::advance`).
+    if state.cycle.squads[si].advance.is_some() && !crate::mech::advance::prepare(state, squad_id) {
+        return false;
+    }
     match plan_trip(state, squad_id, at) {
         Some(trip) => {
             state.cycle.squads[si].trip = Some(trip);

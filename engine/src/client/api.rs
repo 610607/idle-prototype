@@ -124,6 +124,29 @@ pub struct RoutePreview {
     pub low_hp: bool,
 }
 
+/// What an advance order (`Command::Advance`) would do if given now (`Engine::preview_advance`).
+#[derive(Serialize)]
+pub struct AdvancePreview {
+    /// The order would be accepted (the target is reachable and not cleared yet).
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// The way from the territory to the target, in walking order.
+    pub path: Vec<u16>,
+    /// The first trip's route: up to and including the next fight.
+    pub route: Vec<u16>,
+    /// The next tile it would fight.
+    pub next: Option<u16>,
+    /// The first trip, previewed like any route (`preview_route`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first: Option<RoutePreview>,
+    /// It would set out now (an order is accepted either way; when not, it stops at once).
+    pub can_go: bool,
+    /// Why it would not set out now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stop: Option<view::AdvanceStopView>,
+}
+
 fn fmt_rate(v: i64) -> String {
     // income is x100 per hour
     let sign = if v < 0 { "-" } else { "" };
@@ -702,6 +725,40 @@ impl Engine {
             drops: trip.drops,
             stopped: trip.stopped_at,
             low_hp: trip.stop_hp,
+        }
+    }
+
+    /// What an advance order on `tile` would do if the squad left now: the way, the first
+    /// trip's preview, and whether it sets out or why not.
+    pub fn preview_advance(&self, squad: u32, tile: u16) -> AdvancePreview {
+        let path = match crate::mech::advance::order(&self.state, squad, tile) {
+            Ok(p) => p,
+            Err(e) => {
+                return AdvancePreview {
+                    ok: false,
+                    error: Some(e),
+                    path: vec![],
+                    route: vec![],
+                    next: None,
+                    first: None,
+                    can_go: false,
+                    stop: None,
+                }
+            }
+        };
+        let cy = &self.state.cycle;
+        let route = crate::mech::advance::trip_route(cy, &path);
+        let next = crate::mech::advance::next_fight(cy, &path);
+        let stop = crate::mech::advance::check(&self.state, squad, &route).err();
+        AdvancePreview {
+            ok: true,
+            error: None,
+            first: Some(self.preview_route(squad, &route)),
+            can_go: stop.is_none(),
+            stop: stop.as_ref().map(view::advance_stop_view),
+            path,
+            route,
+            next,
         }
     }
 

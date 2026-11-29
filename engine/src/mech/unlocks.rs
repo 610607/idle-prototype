@@ -169,7 +169,8 @@ pub fn check(state: &GameState, cmd: &Command) -> Result<(), String> {
 /// What an accepted command counts toward (`Condition::Done`).
 fn action_of(cmd: &Command) -> Option<Action> {
     match cmd {
-        Command::Dispatch { .. } => Some(Action::Dispatch),
+        // An advance order is sent by hand too (its trips after the first are not).
+        Command::Dispatch { .. } | Command::Advance { .. } => Some(Action::Dispatch),
         Command::SetRoute { route, .. } if !route.is_empty() => Some(Action::Route),
         Command::Claim { .. } => Some(Action::Claim),
         Command::Build { .. } => Some(Action::Build),
@@ -251,11 +252,14 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
             crate::mech::medic::health(state, o.id.0)
                 .is_some_and(|h| h.down || h.hp * 100 < pct * h.max)
         })),
-        Condition::StoppedAt { tile } => flag(
-            cy.squads
-                .iter()
-                .any(|s| s.last.as_ref().is_some_and(|l| l.stopped_at == Some(*tile))),
-        ),
+        // A route turned back in front of it, or an advance stopped before fighting it.
+        Condition::StoppedAt { tile } => flag(cy.squads.iter().any(|s| {
+            s.last.as_ref().is_some_and(|l| l.stopped_at == Some(*tile))
+                || s.advance
+                    .as_ref()
+                    .and_then(|a| a.stop.as_ref())
+                    .is_some_and(|st| st.tile == Some(*tile))
+        })),
     };
     Some((have.min(need), need))
 }

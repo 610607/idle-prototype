@@ -257,6 +257,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
             trips: 0,
             force: false,
             once: false,
+            advance: None,
         });
     }
     for op in ops.iter_mut() {
@@ -364,6 +365,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
         trips: 0,
         force: false,
         once: false,
+        advance: None,
     }];
     state.cycle.roster = ops.iter().map(|o| o.id).collect();
     for op in ops {

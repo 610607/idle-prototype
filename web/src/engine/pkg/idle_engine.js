@@ -176,6 +176,24 @@ export class WasmEngine {
         return ret !== 0;
     }
     /**
+     * What an advance order on `tile` would do now (`Engine::preview_advance`), as JSON.
+     * @param {number} squad
+     * @param {number} tile
+     * @returns {string}
+     */
+    preview_advance(squad, tile) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_preview_advance(this.__wbg_ptr, squad, tile);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @param {number} squad
      * @param {string} route_json
      * @returns {string}

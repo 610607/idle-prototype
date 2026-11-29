@@ -479,6 +479,55 @@ pub struct SquadView {
     /// The route is a manual dispatch: the squad goes once and stands by when it is back.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub once: bool,
+    /// 推进 (`Command::Advance`): the target it pushes toward, the next fight, why it stopped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advance: Option<AdvanceView>,
+}
+
+/// A squad's advance order (`mech::advance`).
+#[derive(Serialize, Clone, Debug)]
+pub struct AdvanceView {
+    pub target: u16,
+    pub label: String,
+    /// The way from the territory to the target as the board stands (empty: no way now).
+    pub path: Vec<u16>,
+    /// The next tile it fights: the first one on the way not cleared yet.
+    pub next: Option<u16>,
+    pub next_label: Option<String>,
+    /// Set when it stopped before a trip; the squad stands by until a new order.
+    pub stop: Option<AdvanceStopView>,
+}
+
+/// Why an advance stops (or would stop) before setting out.
+#[derive(Serialize, Clone, Debug)]
+pub struct AdvanceStopView {
+    pub kind: crate::mech::state::StopKind,
+    /// The fight it turned down, when that is the reason.
+    pub tile: Option<u16>,
+    pub label: Option<String>,
+    pub text: String,
+}
+
+pub fn advance_stop_view(st: &crate::mech::state::AdvanceStop) -> AdvanceStopView {
+    AdvanceStopView {
+        kind: st.kind,
+        tile: st.tile,
+        label: st.tile.map(geom::label),
+        text: st.why.render(),
+    }
+}
+
+fn advance_view(state: &GameState, squad: u32, a: &crate::mech::state::Advance) -> AdvanceView {
+    let path = crate::mech::advance::path(state, squad, a.target).unwrap_or_default();
+    let next = crate::mech::advance::next_fight(&state.cycle, &path);
+    AdvanceView {
+        target: a.target,
+        label: geom::label(a.target),
+        path,
+        next,
+        next_label: next.map(geom::label),
+        stop: a.stop.as_ref().map(advance_stop_view),
+    }
 }
 
 /// A department (`departments.json`): founded or not, and how far along its condition is.
@@ -1850,6 +1899,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             deepest: crate::mech::pressure::deepest_of(cy, &s.route),
             force: s.force,
             once: s.once,
+            advance: s.advance.as_ref().map(|a| advance_view(state, s.id, a)),
         })
         .collect();
 

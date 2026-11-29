@@ -226,5 +226,8 @@
   "unlock.cond.done.heal": "亲手治疗 {n} 次",
   "view.pending.claim_quiet": "{tile} 可占领",
   "err.dispatch_claimable": "{tile} 已经可以占领了：占下它就行，不用再打",
-  "err.map_not_done": "这一章还没打完，现在走不了"
+  "err.map_not_done": "这一章还没打完，现在走不了",
+  "err.advance_cleared": "{tile} 已经清掉了，不用再推进",
+  "err.advance_no_path": "到不了 {tile}：路上隔着屏障或迷雾",
+  "err.advance_none": "{squad}没有在推进"
 }

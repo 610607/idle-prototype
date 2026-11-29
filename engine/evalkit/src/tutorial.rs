@@ -17,7 +17,7 @@ use idle_engine::data::unlocks::{parse_label, System};
 use idle_engine::kernel::geom;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::script;
-use idle_engine::mech::state::Trace;
+use idle_engine::mech::state::{StopKind, Trace};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -29,6 +29,7 @@ const DEVICE: &str = "walk";
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
 pub const MILESTONES: [&str; 15] = [
+    "first_advance",
     "first_win",
     "first_claim",
     "scrapyard",
@@ -38,7 +39,6 @@ pub const MILESTONES: [&str; 15] = [
     "first_short",
     "dispatch_office",
     "office_founded",
-    "route_set",
     "residents",
     "striker",
     "striker_hired",
@@ -51,7 +51,7 @@ const BY_COMMAND: [(&str, &str); 5] = [
     ("first_claim", "claim"),
     ("first_heal", "heal"),
     ("office_founded", "found_department"),
-    ("route_set", "set_route"),
+    ("first_advance", "advance"),
     ("striker_hired", "hire"),
 ];
 
@@ -247,55 +247,39 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
             );
         }
     }
-    // Routes: the road north to the gate once the squad would get through it, else the next
-    // tile to win (a route that only walks claimed or claimable ground is stale).
+    // 推进 (`advance`): toward the gate once the squad would win it, else toward the next tile
+    // to win by `ORDER`. An order that stopped in front of a fight is dismissed first
+    // (`stop_advance`), then the bot heals (above) and picks again.
     let v = e.view();
-    let (h8, h7) = (parse_label("H8").unwrap(), parse_label("H7").unwrap());
-    if v.shows(System::Routes) {
-        let s = &v.squads[0];
-        let stale = s.route.is_empty()
-            || s.route
-                .iter()
-                .all(|t| v.tiles[*t as usize].owned || v.tiles[*t as usize].claimable);
-        let gate = vec![h8, h7];
-        let pg = e.preview_route(sq, &gate);
-        let gate_ok = pg.ok && pg.stopped.is_none();
-        let pair = s.members.len() >= 2;
-        let want: Option<Vec<u16>> = if gate_ok || (pair && pg.ok && pg.low_hp) {
-            Some(gate)
-        } else if stale || s.route == gate {
-            frontier(e, walk, now).map(|t| vec![t])
-        } else {
-            None
-        };
-        if let Some(route) = want.filter(|r| *r != s.route) {
-            if try_cmd(e, walk, Command::SetRoute { squad: sq, route }) {
-                did = true;
-            }
-        } else if s.route.is_empty() && pg.ok {
-            // Nothing else to fight: wait at the gate.
-            did |= try_cmd(
-                e,
-                walk,
-                Command::SetRoute {
-                    squad: sq,
-                    route: vec![h8, h7],
-                },
-            );
+    let h7 = parse_label("H7").unwrap();
+    if let Some(st) = v.squads[0].advance.as_ref().and_then(|a| a.stop.as_ref()) {
+        if matches!(st.kind, StopKind::LowHp | StopKind::Hurt) {
+            walk.short(now);
         }
+        did |= try_cmd(e, walk, Command::StopAdvance { squad: sq });
     }
-    // Otherwise fight the next tile by hand, if the squad is home and would win it.
     let v = e.view();
-    let s = &v.squads[0];
-    if s.running.is_none() && s.route.is_empty() {
-        if let Some(tile) = frontier(e, walk, now) {
-            did |= try_cmd(e, walk, Command::Dispatch { squad: sq, tile });
-        }
+    let current = v.squads[0].advance.as_ref().map(|a| a.target);
+    let pg = e.preview_advance(sq, h7);
+    // The gate once the squad would get through the whole road north in one go (the same test
+    // the route bot used): the order then takes it a tile per trip.
+    let road = e.preview_route(sq, &[parse_label("H8").unwrap(), h7]);
+    let gate_go = pg.ok && pg.can_go && road.ok && road.stopped.is_none();
+    let want = if gate_go {
+        Some(h7)
+    } else if current.is_some() {
+        None
+    } else {
+        frontier(e, walk, now)
+    };
+    if let Some(tile) = want.filter(|t| Some(*t) != current) {
+        did |= try_cmd(e, walk, Command::Advance { squad: sq, tile });
     }
     did
 }
 
-/// The next tile next to the territory the squad would win now (not the gate), by `ORDER`.
+/// The next tile to push toward (not the gate), by `ORDER`: an `ORDER` tile anywhere on the way,
+/// any other only next to the territory, and only when the squad would set out for it now.
 fn frontier(e: &mut Engine, walk: &mut Walk, now: i64) -> Option<u16> {
     let v = e.view();
     let sq = v.squads[0].id;
@@ -309,18 +293,19 @@ fn frontier(e: &mut Engine, walk: &mut Walk, now: i64) -> Option<u16> {
                 && !t.claimable
                 && !t.enemies.is_empty()
                 && t.i != h7
-                && geom::neighbors(t.i).any(|n| v.tiles[n as usize].owned)
+                && (rank(t.i).0 < ORDER.len()
+                    || geom::neighbors(t.i).any(|n| v.tiles[n as usize].owned))
         })
         .map(|t| t.i)
         .collect();
     targets.sort_by_key(|t| rank(*t));
     for tile in targets {
-        let p = e.preview_route(sq, &[tile]);
+        let p = e.preview_advance(sq, tile);
         if !p.ok {
             continue;
         }
-        if p.stopped.is_some() {
-            if p.low_hp {
+        if let Some(st) = &p.stop {
+            if matches!(st.kind, StopKind::LowHp | StopKind::Hurt) {
                 walk.short(now);
             }
             continue;

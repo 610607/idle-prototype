@@ -144,6 +144,16 @@ pub enum Command {
         squad: u32,
         tile: u16,
     },
+    /// 推进: the squad pushes toward `tile` on its own, one trip per tile still to clear on the
+    /// way (`mech::advance`), until it is cleared or a trip would not go well.
+    Advance {
+        squad: u32,
+        tile: u16,
+    },
+    /// Drop a squad's advance order; a trip under way still comes back.
+    StopAdvance {
+        squad: u32,
+    },
     /// Found a department (`departments.json`): it stays with the organisation.
     FoundDepartment {
         department: String,
@@ -234,6 +244,8 @@ pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
             reserve,
         } => crate::mech::medic::set_med_line(state, *on, *below_pct, *reserve),
         Command::Dispatch { squad, tile } => actions::dispatch(state, *squad, *tile),
+        Command::Advance { squad, tile } => crate::mech::advance::advance(state, *squad, *tile),
+        Command::StopAdvance { squad } => crate::mech::advance::stop_advance(state, *squad),
         Command::FoundDepartment { department } => crate::mech::unlocks::found(state, department),
         Command::LeaveMap => sim::leave_map(state),
     };
@@ -251,7 +263,9 @@ impl Command {
     pub fn system(&self) -> Option<System> {
         match self {
             Command::ChooseMap { .. } => None,
-            Command::Dispatch { .. } => Some(System::Dispatch),
+            Command::Dispatch { .. } | Command::Advance { .. } | Command::StopAdvance { .. } => {
+                Some(System::Dispatch)
+            }
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,
             // Only possible once the map's chapter is over (`sim::leave_map` checks).

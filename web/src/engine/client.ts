@@ -4,6 +4,7 @@
 import init, { WasmEngine } from './pkg/idle_engine.js';
 import wasmUrl from './pkg/idle_engine_bg.wasm?url';
 import type {
+  AdvancePreview,
   Balance,
   BattleReport,
   Command,
@@ -147,6 +148,11 @@ export class Game {
 
   previewRoute(squad: number, route: number[]): RoutePreview {
     return JSON.parse(this.engine.preview_route(squad, JSON.stringify(route))) as RoutePreview;
+  }
+
+  /** What an advance order on `tile` would do now: the way, the first trip, whether it sets out. */
+  previewAdvance(squad: number, tile: number): AdvancePreview {
+    return JSON.parse(this.engine.preview_advance(squad, tile)) as AdvancePreview;
   }
 
   report(id: number): BattleReport | null {

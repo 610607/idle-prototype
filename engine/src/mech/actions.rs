@@ -638,6 +638,7 @@ pub fn set_route(state: &mut GameState, squad: u32, route: &[u16]) -> ActResult 
     s.route = route.to_vec();
     s.trip = None;
     s.once = false;
+    s.advance = None;
     let now = state.time;
     crate::mech::routes::try_start(state, squad, now);
     Ok(())
@@ -668,6 +669,7 @@ pub fn dispatch(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
     let s = state.squad_mut(squad).unwrap();
     s.route = vec![tile];
     s.once = true;
+    s.advance = None;
     let now = state.time;
     crate::mech::routes::try_start(state, squad, now);
     Ok(())

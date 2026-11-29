@@ -63,6 +63,8 @@ pub fn reach(cmd: &Command) -> Reach {
     match cmd {
         Command::SetRoute { .. }
         | Command::Dispatch { .. }
+        | Command::Advance { .. }
+        | Command::StopAdvance { .. }
         | Command::FoundDepartment { .. }
         | Command::LeaveMap
         | Command::Assault { .. }
@@ -196,6 +198,8 @@ pub fn samples() -> Vec<Command> {
             reserve: 20,
         },
         Command::Dispatch { squad: 4, tile: 97 },
+        Command::Advance { squad: 4, tile: 95 },
+        Command::StopAdvance { squad: 4 },
         Command::FoundDepartment {
             department: "dispatch_office".into(),
         },
@@ -1330,6 +1334,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 last = last
             ),
         );
+        if let Some(a) = &s.advance {
+            line(&mut o, advance_line(a));
+        }
     }
     let front: Vec<String> = v
         .tiles
@@ -1903,16 +1910,7 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
     targets.sort();
     // A fixed map's goal (its ending is winning a tile, the tutorial's gate) is always listed
     // once it is next to the territory: the hints send the player there.
-    let goal = e
-        .state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|id| content().map(id))
-        .and_then(|m| match m.ending.as_ref().map(|x| &x.when) {
-            Some(crate::data::unlocks::Condition::WonTile { tile }) => Some(*tile),
-            _ => None,
-        });
+    let goal = goal_tile(e);
     if let Some(g) = goal.and_then(|g| targets.iter().position(|t| t.3 == g)) {
         if g >= DISPATCH_SHOWN {
             let t = targets.remove(g);
@@ -1961,6 +1959,118 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
 
 /// Most dispatch targets listed per squad.
 const DISPATCH_SHOWN: usize = 6;
+
+fn labels(tiles: &[u16]) -> String {
+    tiles
+        .iter()
+        .map(|x| geom::label(*x))
+        .collect::<Vec<_>>()
+        .join("→")
+}
+
+/// A squad's advance order on the board: target, the way and the next fight, or why it stopped.
+fn advance_line(a: &crate::client::view::AdvanceView) -> String {
+    match &a.stop {
+        Some(st) => t!("cli.board.advance_stopped", target = a.label, why = st.text),
+        None => t!(
+            "cli.board.advance",
+            target = a.label,
+            path = if a.path.is_empty() {
+                t!("cli.none")
+            } else {
+                labels(&a.path)
+            },
+            next = a.next_label.clone().unwrap_or_else(|| a.label.clone())
+        ),
+    }
+}
+
+/// Targets an advance order can be given to, with the preview: the fixed map's goal, then the
+/// nearest tiles with enemies two or more steps out (the ones next to the territory are dispatch
+/// targets), fewest fights on the way first.
+fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
+    let v = e.view();
+    let current = v
+        .squads
+        .iter()
+        .find(|s| s.id == squad)
+        .and_then(|s| s.advance.as_ref())
+        .filter(|a| a.stop.is_none())
+        .map(|a| a.target);
+    let goal = goal_tile(e);
+    let cy = &e.state.cycle;
+    let mut targets: Vec<(bool, usize, usize, u16)> = vec![];
+    for x in v.tiles.iter().filter(|x| {
+        x.revealed
+            && !x.owned
+            && x.terrain != "barrier"
+            && !x.enemies.is_empty()
+            && Some(x.i) != current
+            && !crate::mech::advance::cleared(cy, x.i)
+    }) {
+        let Some(way) = crate::mech::advance::path(&e.state, squad, x.i) else {
+            continue;
+        };
+        let is_goal = goal == Some(x.i);
+        if way.len() < 2 && !is_goal {
+            continue;
+        }
+        let fights = way
+            .iter()
+            .filter(|&&i| !crate::mech::advance::cleared(cy, i))
+            .count();
+        targets.push((!is_goal, fights, way.len(), x.i));
+    }
+    targets.sort();
+    let mut out = vec![];
+    for (_, _, _, tile) in targets.into_iter().take(ADVANCE_SHOWN) {
+        let p = e.preview_advance(squad, tile);
+        if !p.ok {
+            continue;
+        }
+        let next = p.next.map(geom::label).unwrap_or_default();
+        let label = match (&p.stop, &p.first) {
+            (Some(st), _) => t!(
+                "cli.advance.option_stop",
+                tile = geom::label(tile),
+                path = labels(&p.path),
+                why = st.text
+            ),
+            (None, Some(f)) => t!(
+                if f.seconds.is_some() {
+                    "cli.advance.option_secs"
+                } else {
+                    "cli.advance.option"
+                },
+                tile = geom::label(tile),
+                path = labels(&p.path),
+                next = next,
+                outcome = outcome(f.outcome),
+                minutes = f.minutes,
+                seconds = f.seconds.unwrap_or(0)
+            ),
+            (None, None) => continue,
+        };
+        out.push((tile, label));
+    }
+    out
+}
+
+/// Most advance targets listed per squad.
+const ADVANCE_SHOWN: usize = 4;
+
+/// The fixed map's goal tile (its ending is winning a tile, the tutorial's gate).
+fn goal_tile(e: &Engine) -> Option<u16> {
+    e.state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|id| content().map(id))
+        .and_then(|m| match m.ending.as_ref().map(|x| &x.when) {
+            Some(crate::data::unlocks::Condition::WonTile { tile }) => Some(*tile),
+            _ => None,
+        })
+}
 
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let v = e.view();
@@ -2350,6 +2460,22 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                     label: t!("cli.menu.dispatch", squad = s.name, target = label),
                     cmd: Command::Dispatch { squad: s.id, tile },
                 });
+            }
+        }
+        if v.shows(System::Dispatch) {
+            if let Some(a) = &s.advance {
+                m.push(Item {
+                    label: t!("cli.menu.stop_advance", squad = s.name, target = a.label),
+                    cmd: Command::StopAdvance { squad: s.id },
+                });
+            }
+            if s.running.is_none() {
+                for (tile, label) in advance_options(e, s.id) {
+                    m.push(Item {
+                        label: t!("cli.menu.advance", squad = s.name, target = label),
+                        cmd: Command::Advance { squad: s.id, tile },
+                    });
+                }
             }
         }
         if let Some(st) = s.last.as_ref().and_then(|l| l.stopped.as_ref()) {
@@ -2798,9 +2924,10 @@ mod tests {
         let items = menu(&mut e, &opts);
         assert!(!items.is_empty());
         assert!(items.iter().all(|i| e.allows(&i.cmd)));
-        assert!(items
-            .iter()
-            .all(|i| matches!(&i.cmd, Command::Claim { .. } | Command::Dispatch { .. })));
+        assert!(items.iter().all(|i| matches!(
+            &i.cmd,
+            Command::Claim { .. } | Command::Dispatch { .. } | Command::Advance { .. }
+        )));
         assert!(items
             .iter()
             .any(|i| matches!(&i.cmd, Command::Dispatch { .. })));
