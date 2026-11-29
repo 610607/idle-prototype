@@ -116,6 +116,40 @@ pub fn record(persona: Persona, hours: i64) -> TraceFile {
     }
 }
 
+/// Name of the tutorial trace (`trace-tutorial.json`).
+pub const TUTORIAL: &str = "tutorial";
+/// The tutorial trace pins the standard walkthrough bot (`crate::tutorial`, 1 s of thinking)
+/// every `TUTORIAL_STEP` seconds for `TUTORIAL_STEPS` steps: chapter one, the fixed map, the
+/// unlocks and the advance order, none of which a random-map trace touches.
+pub const TUTORIAL_STEP: i64 = 5;
+pub const TUTORIAL_STEPS: i64 = 14;
+
+/// The tutorial trace of the current build. Row `h` is the game `h * TUTORIAL_STEP` seconds in
+/// (the walk replayed from the start to there: it is deterministic); `events` covers every event
+/// so far.
+pub fn record_tutorial() -> TraceFile {
+    let trace = (0..=TUTORIAL_STEPS)
+        .map(|h| {
+            let (_, mut e) = crate::tutorial::play_at(SEED, 1, h * TUTORIAL_STEP, T0);
+            let (mut seen, mut text) = (0, String::new());
+            let n = drain_events(&e, &mut seen, &mut text);
+            Hour {
+                h,
+                view: fnv64(e.view_json().as_bytes()),
+                events: fnv64(text.as_bytes()),
+                n,
+            }
+        })
+        .collect();
+    TraceFile {
+        persona: TUTORIAL.into(),
+        seed: SEED,
+        hours: TUTORIAL_STEPS,
+        lang: idle_engine::l10n::locale().into(),
+        trace,
+    }
+}
+
 /// One hour per line, so a re-recorded file diffs by hour.
 pub fn to_text(f: &TraceFile) -> String {
     let rows: Vec<String> = f
@@ -173,7 +207,7 @@ pub fn first_diff(want: &TraceFile, now: &TraceFile) -> Option<String> {
         })
 }
 
-/// `eval golden [--bless]`: replays the six traces (in parallel), prints one line per persona and
+/// `eval golden [--bless]`: replays the six traces (in parallel) and the tutorial walk, prints one line per persona and
 /// returns whether all of them match (always true when blessing).
 pub fn check(bless: bool) -> bool {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
@@ -190,6 +224,7 @@ pub fn check(bless: bool) -> bool {
                 .collect::<Vec<_>>()
         }));
     }
+    now.push(record_tutorial());
     let mut ok = true;
     for f in &now {
         if bless {
@@ -235,6 +270,19 @@ mod tests {
             None,
             "the game differs from engine/eval/golden/trace-greedy.json (all six: `cargo run \
              --release --example eval -- golden`; if the change is intended, add `--bless`)"
+        );
+    }
+
+    /// Chapter one under the walkthrough bot, on every `cargo test`.
+    #[test]
+    fn the_tutorial_trace_is_as_recorded() {
+        let now = record_tutorial();
+        let want = read(TUTORIAL).unwrap();
+        assert_eq!(
+            first_diff(&want, &now),
+            None,
+            "chapter one differs from engine/eval/golden/trace-tutorial.json (row h is the game \
+             at h × 5 s; if the change is intended: `eval golden --bless`)"
         );
     }
 

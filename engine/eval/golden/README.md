@@ -16,6 +16,17 @@
 
 重记只在有意改动玩法之后做。重构期间任何一样变了，都先查原因，不重记。
 
+## 2026-11-29 全部重记（重构接着做之前）
+
+A1 之后加了教学关、固定地图、解锁、推进目标（“指一个目标，小队自己推过去”），`SAVE_VERSION` 到了 12。重构从 B5 接着做之前，对照物按现在的玩法重记了一遍，记录时的主干是 `6558f86`。**从这里起到重构做完，下面这些都不许再动。**
+
+- **战斗报告**：109 场没变，没有重记。
+- **局面轨迹**：六个参考玩家的 24 小时轨迹没变（推进目标只在教学关的走法里用）。新加一条 `trace-tutorial.json`：教学关的走法（`evalkit::tutorial` 的那个机器人，种子 0、第 1 章），每 5 分钟一行，共 70 分钟。`eval golden` 一起查，`cargo test` 里也查。
+- **读数**：`eval/baseline-pre-refactor/` 六份都重跑覆盖了（3 个种子、72 小时）。名字没改，仍然是“这一轮重构之前”的意思。
+- **文字快照**：重记，sha256 见“文字快照”一节。
+- **会话重放**：旧会话全部过期，这一项在这一轮重构里不用。
+- **用时**：见“用时”一节的新表。
+
 ## 阶段 3 S4 重记（血量保留和医疗，2026-11-28）
 
 S4 有意改了正式局的玩法（血量跨战斗保留、倒下读条取代“输了全队歇 30 分钟”、新资源医疗、治疗和用药线），`SAVE_VERSION` 7 → 8。
@@ -108,7 +119,7 @@ cargo run -q --release --example eval -- session eval/sessions/*/*/ --bless
 
 ```bash
 cargo run -q --release --example text_snapshot -- /tmp/snap.txt
-sha256sum /tmp/snap.txt     # 应为 f12e144e619a505ca0e0d8631c10b04f4b277258cad2d3a14586cc73f9d9ee9e（阶段 3 S7 重新生成）
+sha256sum /tmp/snap.txt     # 应为 0484ad48dafdce5157938d393ada43695e2fa9335be8e6354cb7744dc7c04c2b（2026-11-29 重新生成，13443 行）
 xz -dc eval/golden/text_snapshot.txt.xz | diff - /tmp/snap.txt | head     # 不同时看是哪一段
 ```
 

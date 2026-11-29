@@ -1,0 +1,23 @@
+{
+  "persona": "tutorial",
+  "seed": 0,
+  "hours": 14,
+  "lang": "zh-CN",
+  "trace": [
+    {"h":0,"view":"8e6e2f06785c54d0","events":"3199c7c05e7575aa","n":2},
+    {"h":1,"view":"ca54e062490dbcd5","events":"d1798100fd252f51","n":8},
+    {"h":2,"view":"5ed48c3daf6340e7","events":"4488bcc122e09ae4","n":15},
+    {"h":3,"view":"a9e5d6c094cd90ed","events":"1361499514c3e06a","n":18},
+    {"h":4,"view":"d7fb41a528331ddd","events":"647724ab1e152f46","n":27},
+    {"h":5,"view":"b01e7915cace3aa6","events":"3e7df23f1891fbac","n":33},
+    {"h":6,"view":"98af4869315389a3","events":"3e7df23f1891fbac","n":33},
+    {"h":7,"view":"429982d37827dc60","events":"5c806f629dc71bf0","n":38},
+    {"h":8,"view":"429982d37827dc60","events":"5c806f629dc71bf0","n":38},
+    {"h":9,"view":"429982d37827dc60","events":"5c806f629dc71bf0","n":38},
+    {"h":10,"view":"429982d37827dc60","events":"5c806f629dc71bf0","n":38},
+    {"h":11,"view":"429982d37827dc60","events":"5c806f629dc71bf0","n":38},
+    {"h":12,"view":"429982d37827dc60","events":"5c806f629dc71bf0","n":38},
+    {"h":13,"view":"429982d37827dc60","events":"5c806f629dc71bf0","n":38},
+    {"h":14,"view":"429982d37827dc60","events":"5c806f629dc71bf0","n":38}
+  ]
+}
