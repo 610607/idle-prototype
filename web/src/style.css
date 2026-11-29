@@ -977,3 +977,173 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 .tile-panel .section > .section-body { padding: 0; }
 .tile-panel .card { padding: 8px 10px; }
 .tile-panel .card.striped { padding-top: 11px; }
+
+/* ================================================================ 界城 look and the phone-first shell
+   A mixed-race port city fused to the otherworld (docs/design-v2-worldview.md): night indigo and
+   lamplit brass instead of civil-defence olive, serif headings, rounded floating pieces.
+   The pixel icons and numerals stay for now. */
+:root {
+  --bg: #15131e; --bg-2: #100e17; --panel: #1f1c2c; --panel-2: #282438; --panel-3: #342f49; --panel-hi: #413b5a; --panel-hi-2: #4e476b;
+  --plate-head: #231f31; --sunk: #0b0a11; --line: #3b3652; --line-2: #585175;
+  --ink: #f2e8d0; --ink-2: #c2b8a4; --ink-3: #8e8799; --steel: #6d6880; --steel-lt: #aaa3bb;
+  --hazard: #d9a64a; --hazard-hi: #efc66e; --hazard-dk: #7d5a1f; --hazard-ink: #17120a; --hazard-edge: #b08532; --hazard-lit: #f6d98f;
+  --hazard-dim: #4a3a1e; --hazard-dim-2: #3d3019; --px-accent: #d9a64a;
+  --elec: #58c7d6; --elec-dk: #256a78; --squad-0: #58c7d6;
+  --map-bg: #0b0a11; --map-fog: #100e18; --map-fog-2: #1a1727; --map-ground: #2b2739; --map-barrier: #3e3852; --map-barrier-hi: #5b5476; --map-barrier-lo: #1c1929;
+  --font-head: 'Noto Serif SC', 'Songti SC', 'Noto Sans SC', serif;
+  --lamp: 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(217, 166, 74, 0.08);
+}
+h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
+.tab, .now-tag, .log-tag, .hint-line .hint-tag { font-weight: 600; }
+
+.main { margin-top: 0; position: relative; }
+.stage {
+  position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #1d1930 0%, var(--bg-2) 70%);
+  border-right: 1px solid var(--sunk);
+}
+.stage > .board-frame { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: calc(58px + env(safe-area-inset-top, 0px)) 8px 4px; border: 0; background: none; box-shadow: none; }
+.stage > .board-frame > .board { flex: 1 1 0; min-height: 0; height: 100%; }
+.stage-end { flex: none; padding: 0 10px 6px; }
+
+/* floating pills over the top of the map */
+.pills {
+  position: absolute; z-index: 6; top: calc(8px + env(safe-area-inset-top, 0px)); display: flex; gap: 8px; align-items: center; pointer-events: none;
+  left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px));
+}
+.pill {
+  pointer-events: auto; height: 42px; border-radius: 21px; display: flex; align-items: center; gap: 12px; padding: 0 14px;
+  background: rgba(31, 28, 44, 0.92); border: 1px solid var(--line-2); color: var(--ink); box-shadow: var(--lamp);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.pill.res-pill { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pill.res-pill::-webkit-scrollbar { display: none; }
+.pill .res-item { position: relative; flex: none; }
+.pill .res-item .num { font-size: 21px; }
+.pill .res-item.land { color: var(--hazard); }
+.pill .res-item.land .num { color: var(--ink); }
+.pill.round { flex: none; width: 42px; padding: 0; justify-content: center; cursor: pointer; position: relative; }
+.pill.round:hover { background: var(--panel-3); }
+.pill.round:focus-visible, .navpill button:focus-visible, .bar-go:focus-visible, .bar-plus:focus-visible, .line:focus-visible { outline: 2px solid var(--hazard); outline-offset: 2px; }
+.goal-ring svg { position: absolute; inset: 0; }
+.goal-ring .ring-bg { fill: none; stroke: var(--line); stroke-width: 3; }
+.goal-ring .ring-fg { fill: none; stroke: var(--hazard); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 0.6s ease-out; }
+.goal-ring .num { font-size: 15px; position: relative; }
+.dots { display: flex; gap: 4px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-2); }
+.scrim.clear { position: fixed; inset: 0; z-index: 7; pointer-events: auto; }
+.menu-pop {
+  pointer-events: auto; position: absolute; z-index: 8; top: 50px; right: 0; width: min(360px, 100%); padding: 12px; border-radius: 18px;
+  background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--lamp); display: flex; flex-direction: column; gap: 10px;
+}
+.menu-pop .log-line { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.menu-pop .btn { align-self: flex-start; }
+
+/* the dock under the map: what the squads are doing, what to do next, the action bar, the tabs */
+.dock {
+  flex: none; position: relative; z-index: 5; display: flex; flex-direction: column; gap: 8px;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+}
+.dock-play { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.line {
+  display: flex; align-items: center; gap: 8px; min-height: 30px; min-width: 0; padding: 2px 6px; border: 0; background: none; color: var(--ink);
+  font-size: 13.5px; text-align: left; width: 100%;
+}
+button.line { cursor: pointer; border-radius: 10px; }
+button.line:hover { background: rgba(255, 255, 255, 0.04); }
+.line.activity { overflow: hidden; white-space: nowrap; gap: 14px; }
+.act-seg { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.mini-hp { flex: none; width: 44px; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; border: 1px solid var(--line); }
+.mini-hp i { display: block; height: 100%; background: var(--good); transition: width 0.5s ease-out; }
+.mini-hp.low i { background: var(--bad); }
+.line.hint { align-items: flex-start; line-height: 1.5; color: var(--ink-2); }
+.line.hint .hint-tag { flex: none; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 9px; background: var(--hazard-dim); color: var(--hazard-lit); margin-top: 1px; }
+.line.hint.fresh { color: var(--ink); animation: line-in 0.5s ease-out both; }
+.line.hint.fresh .hint-tag { background: var(--hazard); color: var(--hazard-ink); }
+@keyframes line-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.line.todos { flex-direction: column; align-items: stretch; gap: 4px; padding: 0; }
+.todo-first { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 6px; }
+.todo-first .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--hazard); box-shadow: 0 0 8px var(--hazard); }
+.todo-list { display: flex; flex-direction: column; gap: 4px; max-height: 34vh; overflow: auto; padding-left: 22px; }
+.todo {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 12px; border-radius: 17px; cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); font-size: 13.5px; font-weight: 600; text-align: left;
+}
+.todo:hover { background: var(--panel-3); }
+.todo:disabled { opacity: 0.6; cursor: not-allowed; }
+.todo.go { background: linear-gradient(var(--hazard-hi), var(--hazard)); color: var(--hazard-ink); border-color: var(--hazard-edge); }
+.todo.go .icon { color: inherit; }
+.todo.alert, .todo.defend, .todo.alert_more, .todo.defend_more { border-color: var(--bad); background: var(--bad-bg); }
+.todo.claim .icon { color: var(--good); }
+.todo-more { flex: none; border: 0; background: none; color: var(--ink-2); font-size: 12.5px; cursor: pointer; padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
+
+.actionbar {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 6px 6px 8px; border-radius: 28px; min-width: 0;
+  background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--lamp);
+}
+.actionbar.idle { padding-left: 20px; }
+.actionbar.good { border-color: var(--hazard-edge); }
+.bar-plus { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2); cursor: pointer; display: grid; place-items: center; }
+.bar-plus:hover, .bar-plus.on { background: var(--panel-3); color: var(--ink); }
+.bar-text { flex: 1 1 auto; min-width: 0; font-size: 15px; }
+.bar-main { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.bar-sub { font-size: 12.5px; color: var(--ink-2); line-height: 1.35; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.actionbar.good .bar-sub { color: var(--good); }
+.actionbar.warn .bar-sub { color: var(--warn); }
+.bar-squad { flex: none; border: 1px solid var(--line); background: none; color: var(--ink-2); border-radius: 11px; font-size: 12px; padding: 1px 8px; cursor: pointer; }
+.bar-go {
+  flex: none; min-width: 64px; height: 44px; padding: 0 18px; border-radius: 22px; cursor: pointer; font-size: 15px; font-weight: 700;
+  background: linear-gradient(var(--hazard-hi), var(--hazard)); color: var(--hazard-ink); border: 1px solid var(--hazard-edge);
+}
+.bar-go:active { transform: translateY(1px); }
+.bar-go:disabled { background: var(--panel-3); color: var(--ink-3); border-color: var(--line); cursor: not-allowed; }
+.dock .route-mode-banner { border-radius: 20px; }
+
+.more-sheet { max-height: 46vh; display: flex; min-height: 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--lamp); animation: line-in 0.2s ease-out both; }
+.more-sheet .tile-panel { flex: 1 1 auto; min-height: 0; border: 0; box-shadow: none; animation: none; }
+
+.navpill {
+  align-self: center; display: flex; gap: 2px; padding: 4px; border-radius: 26px; max-width: 100%;
+  background: rgba(31, 28, 44, 0.94); border: 1px solid var(--line-2); box-shadow: var(--lamp);
+}
+.navpill button {
+  position: relative; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; border: 0; background: none;
+  color: var(--ink-3); font-size: 13px; cursor: pointer; white-space: nowrap; -webkit-touch-callout: none; user-select: none; touch-action: manipulation;
+}
+.navpill button .icon { color: inherit; opacity: 0.7; }
+.navpill button[aria-selected='true'] { background: var(--panel-3); color: var(--ink); }
+.navpill button[aria-selected='true'] .icon { color: var(--hazard); opacity: 1; }
+.navpill .badge { position: absolute; top: 2px; right: 4px; }
+.peek {
+  position: absolute; z-index: 8; left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 420px;
+  padding: 14px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--lamp);
+  display: flex; flex-direction: column; gap: 10px; animation: line-in 0.18s ease-out both;
+}
+.peek .btn { align-self: flex-end; border-radius: 16px; }
+
+.sheet-head { display: none; }
+/* wide screens: the squads and tabs stay docked on the right, so the tab pill is not needed */
+@media (min-width: 901px) {
+  .navpill, .peek { display: none; }
+  .dock { padding-bottom: 12px; }
+}
+@media (max-width: 900px) {
+  .stage { border-right: 0; grid-column: 1; grid-row: 1; }
+  .main { grid-template-rows: minmax(0, 1fr); }
+  /* a page or a tab is a sheet over the map; the tab pill stays in reach under it */
+  .work {
+    grid-column: 1; grid-row: 1; z-index: 4; margin: calc(8px + env(safe-area-inset-top, 0px)) 6px calc(70px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0; background: var(--bg); border: 1px solid var(--line-2); border-radius: 20px; overflow: hidden; box-shadow: var(--lamp);
+    animation: line-in 0.2s ease-out both;
+  }
+  .main[data-mv='map'] .work { display: none; }
+  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .pills, .main:not([data-mv='map']) .stage-end { display: none; }
+  .sheet-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
+  .sheet-head h2 { flex: 1; font-size: 18px; }
+  .main[data-mv='page'] .sheet-head h2:empty { display: block; }
+  .pill { gap: 10px; padding: 0 12px; }
+  .pill .res-item .rate { display: inline; font-size: 10.5px; }
+  .toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  .banners { bottom: calc(200px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { .line.hint.fresh, .more-sheet, .peek, .work { animation: none; } }

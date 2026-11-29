@@ -5,12 +5,12 @@ import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board, WASH } from './Board';
-import { ConfirmDialog, fmtClock, fmtElapsed, fmtIncome, GameCtx, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
-import { fx, FxLayer, Gauge } from './Fx';
-import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, LogLine, NowRow, RecordsPanel, RosterPanel, SquadsPanel, TideStrip } from './Panels';
+import { ConfirmDialog, GameCtx, OUTCOME_NAMES, RES_KEYS, shows, SQUAD_HEX, useCtx, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
+import { fx, FxLayer } from './Fx';
+import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, RosterPanel, SquadsPanel, TideStrip } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
-import { TilePanel } from './TileSheet';
+import { Dock, Pills, type NavId } from './Shell';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
 type Lower = Exclude<WorkTab, 'squads'>;
@@ -261,9 +261,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     return () => window.removeEventListener('keydown', onKey);
   }, [ask, pages.length, back, routeEdit, tileSel]);
 
-  const alerts = view.pending.filter((p) => p.kind === 'alert' || p.kind === 'defend').length;
-  const badge = (x: 'map' | 'squads' | Lower) => {
-    if (x === 'map' && view.pending.length) return <span className={'badge' + (alerts ? '' : ' ink')}>{view.pending.length}</span>;
+  const badge = (x: NavId) => {
+    // The map's pending work is the 该做的事 line itself: no badge on top of it.
     if (x === 'roster' && view.candidates?.length) return <span className="badge ink">{view.candidates.length}</span>;
     if (x === 'districts') {
       const n = view.districts.filter((d) => d.policy_unlocked && !d.policy).length;
@@ -284,42 +283,48 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   };
   // Phones show one column at a time: the map while editing a route, a page when one is open.
   const mobileView = routeEdit ? 'map' : pages.length ? 'page' : mv;
-  const nav: { id: 'map' | 'squads' | Lower; name: string; icon: string }[] = [
+  const nav: { id: NavId; name: string; icon: string }[] = [
     { id: 'map', name: t('app.tab.map'), icon: 'map' },
     { id: 'squads', name: t('panels.squads.title'), icon: 'squad' },
     ...lowers,
   ];
 
+  const current: NavId = mobileView === 'map' ? 'map' : mobileView === 'squads' ? 'squads' : mobileView === 'lower' ? lowerTab : 'map';
+  const toMap = () => {
+    setMv('map');
+    setPages([]);
+  };
   return (
     <GameCtx.Provider value={ctx}>
       <div className="app">
-        <TopBar />
         {view.phase === 'choosing_map' ? (
           <MapChoice />
         ) : (
           <div className="main" data-mv={mobileView}>
-            <div className="map-col">
-              <HintLine />
-              <NowRow />
+            <div className="stage">
+              <Pills onGoal={() => goTab('hq')} />
               <Board />
-              {routeEdit ? <RouteEditor /> : null}
-              {tileSel !== null && !routeEdit && view.tiles[tileSel] ? <TilePanel key={tileSel} tile={tileSel} onClose={() => setTileSel(null)} /> : null}
-              {/* Phones: the log sits under the map; wide screens keep it at the foot of the workspace. */}
-              <div className="log-slot m-only">
-                <LogLine />
-              </div>
+              {view.chapter_end ? (
+                <div className="stage-end">
+                  <HintLine />
+                </div>
+              ) : null}
+              <Dock items={nav} current={current} onGo={(id) => (id === 'map' ? toMap() : goTab(id))} badge={badge} routeEditor={routeEdit ? <RouteEditor /> : null} />
             </div>
             <div className="work">
-              {/* Phones show one column at a time: the hint follows the player into the workspace. */}
-              <div className="work-hint">
-                <HintLine compact />
+              {/* Phones: this column is a sheet over the map; its head closes it. */}
+              <div className="sheet-head">
+                <h2>{pages.length ? '' : tabName}</h2>
+                <button className="btn ghost small" onClick={toMap} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
+                  <Icon id="close" size={16} />
+                </button>
               </div>
               <div className="work-body" ref={workRef}>
                 {pages.length === 0 ? (
                   <>
                     <div className="pane squads-pane">
                       <SquadsPanel />
-                      {/* The surge forecast sits with the squads, leaving the map column its height. */}
+                      {/* The surge forecast sits with the squads, leaving the map its height. */}
                       {view.threat ? <TideStrip /> : null}
                     </div>
                     <div className="lower">
@@ -344,23 +349,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   </div>
                 ))}
               </div>
-              <div className="log-slot d-only">
-                <LogLine />
-              </div>
             </div>
-            <nav className="bottom-nav">
-              {nav.map((x) => (
-                <button
-                  key={x.id}
-                  aria-selected={mobileView === 'map' ? x.id === 'map' : mobileView === 'squads' ? x.id === 'squads' : mobileView === 'lower' ? x.id === lowerTab : false}
-                  onClick={() => (x.id === 'map' ? (setMv('map'), setPages([])) : goTab(x.id))}
-                >
-                  <Icon id={x.icon} />
-                  {x.name}
-                  {badge(x.id)}
-                </button>
-              ))}
-            </nav>
           </div>
         )}
       </div>
@@ -395,72 +384,6 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
     case 'tide':
       return <TideSheet onClose={onClose} />;
   }
-}
-
-function TopBar() {
-  const { view, now, game, restart } = useCtx();
-  // While systems are still locked (the tutorial), a stock shows once there is any or it comes in,
-  // as on the text board; scrap always shows. Medicine sits with the squads, next to the 用药线.
-  const sparse = !!view.locked?.length;
-  const land = view.tiles.filter((x) => x.owned).length;
-  return (
-    <header className="topbar">
-      <span className="brand">
-        <span className="stamp">{t('app.brand.stamp')}</span>
-        <h1>{t('app.brand.name')}</h1>
-        <span className="cycle">
-          {view.pace && view.phase === 'active' ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}
-          {view.modifier ? ` · ${view.modifier[1]}` : ''}
-        </span>
-      </span>
-      {view.phase === 'active' ? (
-        <div className="res">
-          <Gauge value={land} res="land" className="res-item land" title={t('app.res.land')}>
-            <Icon id="garrison" />
-            <span className="num">{land}</span>
-          </Gauge>
-          {RES_KEYS.map((k, i) => {
-            if (k === 'medicine') return null;
-            const cap = game.balance.storage_cap[k] ?? 0;
-            const have = view.resources[k] ?? 0;
-            if (sparse && k !== 'scrap' && !have && !view.income[i]) return null;
-            const full = have >= cap;
-            return (
-              <Gauge key={k} value={have} res={k} className={'res-item' + (full ? ' bad' : '')} title={full ? t('app.res.full', { name: RES_NAMES[k], cap }) : RES_NAMES[k]}>
-                <Icon id={`res-${k}`} />
-                <span className="num">{full ? `${have}/${cap}` : have}</span>
-                {view.income[i] ? <span className="rate">{fmtIncome(view, view.income[i]!)}</span> : null}
-              </Gauge>
-            );
-          })}
-          {view.power ? (
-            <span className={'res-item ' + (view.power[0] < view.power[1] ? 'bad' : '')} title={t('app.res.power')}>
-              <Icon id="power" />
-              <span className="num">
-                {view.power[0]}/{view.power[1]}
-              </span>
-            </span>
-          ) : null}
-          {view.self_sufficient && view.threat ? (
-            <span className="chip good" title={t('app.res.self_sufficient_hint')}>
-              {t('app.res.self_sufficient')}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-      <span className="clock">
-        {game.offset ? <span className="chip warn">{t('app.fast_forward', { h: Math.round(game.offset / 3600) })}</span> : null}
-        <button className="btn ghost small restart" onClick={restart} title={t('app.restart.hint')}>
-          {t('app.restart.button')}
-        </button>
-        {/* A fixed map counts from its start in seconds; a random map shows the time of day. */}
-        <span className="readout" title={view.pace && view.phase === 'active' ? t('app.elapsed') : undefined}>
-          <Icon id="clock" />
-          <span className="num">{view.pace && view.phase === 'active' ? fmtElapsed(now - view.started_at) : fmtClock(now)}</span>
-        </span>
-      </span>
-    </header>
-  );
 }
 
 function RouteEditor() {

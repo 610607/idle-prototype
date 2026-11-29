@@ -4,9 +4,8 @@ import { Icon } from '../icons';
 import type { ArmoryView, HintView, OpView, PendingView, SquadView, TideView } from '../types';
 import { WASH } from './Board';
 import { Bar, Cost, fmtAgo, fmtClock, fmtIn, OUTCOME_NAMES, RES_KEYS, RES_NAMES, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
-import { Gauge } from './Fx';
 
-const PENDING_ICON: Record<string, string> = {
+export const PENDING_ICON: Record<string, string> = {
   map: 'map',
   alert: 'alert',
   claim: 'check',
@@ -130,7 +129,7 @@ export function Apprentice() {
 }
 
 /** Order of the chips: trouble first, then what pays, then the rest. */
-const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more', 'defend_more', 'claim', 'candidate', 'route', 'policy', 'research', 'map'];
+export const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more', 'defend_more', 'claim', 'candidate', 'route', 'policy', 'research', 'map'];
 /** More of one kind than this folds into a "+n" chip. */
 const NOW_PER_KIND = 2;
 
@@ -486,10 +485,10 @@ function MedHead() {
   const set = (on: boolean, below_pct: number, reserve: number) => run({ cmd: 'set_med_line', on, below_pct, reserve }, t('panels.med_line.saved'));
   return (
     <span className="med-head">
-      <Gauge value={have} res="medicine" className="res-item med-stock" title={RES_NAMES.medicine}>
+      <span className="res-item med-stock" title={RES_NAMES.medicine}>
         <Icon id="res-medicine" size={16} />
         <span className="num">{have}</span>
-      </Gauge>
+      </span>
       {m ? (
         <span className={'med-line' + (m.on ? ' on' : '')} title={t(m.on ? 'panels.med_line.on' : 'panels.med_line.off', { pct: m.below_pct, reserve: m.reserve })}>
           <label className="switch">
