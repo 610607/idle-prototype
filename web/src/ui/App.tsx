@@ -293,7 +293,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   // Phones show one column at a time: the map while editing a route, a page when one is open.
   const mobileView = routeEdit || placing ? 'map' : pages.length ? 'page' : mv;
   const nav: { id: NavId; name: string; icon: string }[] = [
-    { id: 'map', name: t('app.tab.map'), icon: 'map' },
     { id: 'squads', name: t('app.tab.team'), icon: 'squad' },
     ...lowers,
   ];
@@ -314,7 +313,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   <HintLine />
                 </div>
               ) : null}
-              <Dock items={nav} current={current} onGo={(id) => (id === 'map' ? toMap() : goTab(id))} badge={badge} routeEditor={routeEdit ? <RouteEditor /> : placing ? <PlaceBanner /> : null} />
+              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || id === current ? toMap() : goTab(id))} badge={badge} routeEditor={routeEdit ? <RouteEditor /> : placing ? <PlaceBanner /> : null} />
             </div>
             <div className="work">
               {/* Phones: this column is a sheet over the map; its head closes it. */}
