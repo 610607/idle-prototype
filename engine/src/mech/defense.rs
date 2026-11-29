@@ -177,7 +177,7 @@ pub fn surge_setup(
     let (r, level_mult) = pressure::surge(state);
     let mut mult: i64 = level_mult * b.surge_strength_bp as i64 / 10_000;
     if let Some(r) = &src.rift {
-        if src.owned {
+        if cy.is_owned(source) {
             mult = mult * b.rift_surge_bp[r.dial.idx()] as i64 / 10_000;
         }
     }
@@ -218,8 +218,8 @@ pub fn surge_setup(
     let mut grounding = 0;
     let mut fixtures: Vec<String> = Vec::new();
     let mut defender_effects: Vec<(String, TraitEffect)> = Vec::new();
-    for (i, other) in cy.tiles() {
-        if !other.owned || other.alert() {
+    for (i, _) in cy.tiles() {
+        if !cy.is_owned(i) || cy.is_alert(i) {
             continue;
         }
         let Some(f) = cy.facility_on(i).and_then(|id| c.facility(id)) else {
@@ -340,7 +340,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     let b = balance();
     let forecasting = state.tide_log.is_some();
     let warden_before = state.cycle.tile(tile).warden;
-    if state.cycle.tile(tile).alert() {
+    if state.cycle.is_alert(tile) {
         if let Some(log) = state.tide_log.as_mut() {
             log.push(TideEntry {
                 t: state.time,
@@ -501,7 +501,7 @@ mod tests {
             .flat_map(|(d, t)| {
                 geom::neighbors(t)
                     .filter(move |n| {
-                        cy.tile(*n).district == Some(d)
+                        cy.district_of(*n) == Some(d)
                             && cy.tile(*n).terrain == Terrain::City
                             && !cy.tile(*n).waves.is_empty()
                     })
@@ -509,10 +509,10 @@ mod tests {
             })
             .next()
             .unwrap();
-        let d = s.cycle.tile(a).district.unwrap();
+        let d = s.cycle.district_of(a).unwrap();
         for t in [a, b] {
+            s.cycle.annex(t);
             let tt = s.cycle.tile_mut(t);
-            tt.owned = true;
             tt.warden = 100;
         }
         s.cycle.build(a, "watchtower");

@@ -29,6 +29,7 @@ pub const START_CREW: [&str; 3] = ["vanguard", "marksman", "medic"];
 pub const KIND_TILE: &str = "tile";
 pub const KIND_SQUAD: &str = "squad";
 pub const KIND_DISTRICT: &str = "district";
+pub const KIND_FACTION: &str = "faction";
 pub const HQ_GUARD: &str = "hq_guard";
 pub const MILITIA_UNIT: &str = "militia";
 /// The fixed map a new player starts on (`maps.json`).

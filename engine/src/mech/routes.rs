@@ -62,7 +62,7 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
             return Err(t!("err.route_repeat"));
         }
         if k == 0 {
-            let ok = t.owned || geom::neighbors(i).any(|n| cy.tile(n).owned);
+            let ok = cy.is_owned(i) || geom::neighbors(i).any(|n| cy.is_owned(n));
             if !ok {
                 return Err(t!("err.route_start"));
             }
@@ -197,21 +197,22 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     let pass = passes_claimable(&state.cycle);
     for &tile in &squad.route {
         let t = state.cycle.tile(tile).clone();
-        let step = if t.owned {
+        let held = state.cycle.is_owned(tile);
+        let step = if held {
             pace.travel_owned
         } else {
             pace.travel_unowned
         };
-        if pass && t.claimable() {
+        if pass && state.cycle.is_claimable(tile) {
             // Already won over: walk through, the claim is the player's to make.
             walked.push(tile);
             travel += step;
             continue;
         }
-        if t.owned || !t.passable() || (t.special == Some(SpecialKind::Core) && t.special_done) {
+        if held || !t.passable() || (t.special == Some(SpecialKind::Core) && t.special_done) {
             walked.push(tile);
             travel += step;
-            if t.owned && world::is_border(&state.cycle, tile) {
+            if held && world::is_border(&state.cycle, tile) {
                 patrolled += 1;
             }
             // A medical building on the way: the downed stand up, everyone heals, once per
@@ -455,8 +456,9 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
             };
             state.event(EventKind::Info, text, Some(r.tile), None, None);
         }
+        let held = state.cycle.is_owned(i as u16);
         let t = state.cycle.tile_mut(i as u16);
-        if !t.owned && t.claimable_kind() {
+        if !held && t.claimable_kind() {
             let before = t.warden;
             t.warden = (t.warden + b.warden_route_win).min(b.warden_max);
             if before < b.warden_max && t.warden >= b.warden_max {
@@ -477,7 +479,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     }
     // Patrol: owned border tiles on the walked path get wardenship back.
     for &w in &trip.walked {
-        if state.cycle.tile(w).owned && world::is_border(&state.cycle, w) {
+        if state.cycle.is_owned(w) && world::is_border(&state.cycle, w) {
             let t = state.cycle.tile_mut(w);
             t.warden = (t.warden + b.warden_patrol).min(b.warden_max);
         }
@@ -626,11 +628,11 @@ mod tests {
         (0..cy.tile_count() as u16)
             .find(|&i| {
                 let t = cy.tile(i);
-                !t.owned
+                !cy.is_owned(i)
                     && t.revealed
                     && t.passable()
                     && !t.waves.is_empty()
-                    && geom::neighbors(i).any(|n| cy.tile(n).owned)
+                    && geom::neighbors(i).any(|n| cy.is_owned(n))
             })
             .expect("a front tile")
     }
@@ -727,12 +729,12 @@ mod tests {
         let cy = &s.cycle;
         let border = (0..cy.tile_count() as u16)
             .find(|&i| {
-                cy.tile(i).owned
+                cy.is_owned(i)
                     && cy.tile(i).terrain != crate::mech::state::Terrain::Hq
                     && world::is_border(cy, i)
             })
             .or_else(|| {
-                (0..cy.tile_count() as u16).find(|&i| cy.tile(i).owned && world::is_border(cy, i))
+                (0..cy.tile_count() as u16).find(|&i| cy.is_owned(i) && world::is_border(cy, i))
             })
             .unwrap();
         crate::mech::actions::set_route(&mut s, sq, &[border]).unwrap();

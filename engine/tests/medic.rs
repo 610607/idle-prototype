@@ -32,7 +32,7 @@ fn fronts(s: &GameState) -> Vec<u16> {
     let mut v: Vec<u16> = cy
         .tiles()
         .filter(|(i, t)| {
-            !t.owned
+            !cy.is_owned(*i)
                 && t.revealed
                 && t.passable()
                 && !t.waves.is_empty()
@@ -151,7 +151,7 @@ fn a_member_downed_on_the_way_is_carried_and_the_rest_fight_on() {
             geom::neighbors(a)
                 .find(|n| {
                     let t = e.state.cycle.tile(*n);
-                    !t.owned && t.revealed && t.passable() && !t.waves.is_empty()
+                    !e.state.cycle.is_owned(*n) && t.revealed && t.passable() && !t.waves.is_empty()
                 })
                 .map(|b| (a, b))
         }) else {
@@ -205,15 +205,19 @@ fn a_medical_building_on_the_way_heals_the_squad() {
             let around: Vec<u16> = geom::neighbors(c)
                 .filter(|n| {
                     let t = cy.tile(*n);
-                    *n != hq && !t.owned && t.revealed && t.passable() && !t.waves.is_empty()
+                    *n != hq
+                        && !cy.is_owned(*n)
+                        && t.revealed
+                        && t.passable()
+                        && !t.waves.is_empty()
                 })
                 .collect();
             (around.len() >= 2).then(|| (c, around[0], around[1]))
         });
         let Some((c, a, b)) = pick else { continue };
         {
+            e.state.cycle.annex(c);
             let t = e.state.cycle.tile_mut(c);
-            t.owned = true;
             t.warden = 100;
             e.state.cycle.build(c, hooks::CLINIC);
         }
@@ -477,8 +481,8 @@ fn a_garrison_keeps_its_wounds() {
             continue;
         };
         {
+            e.state.cycle.annex(tile);
             let t = e.state.cycle.tile_mut(tile);
-            t.owned = true;
             t.warden = 100;
             e.state.cycle.build(tile, hooks::HOUSING);
         }

@@ -419,8 +419,7 @@ pub fn rest(state: &mut GameState) {
 /// alert) with a medical building (`FacilityDef::medical`) heals `route_heal_bp`, plus
 /// `route_heal_level_bp` per level above the first (buildings have no levels yet: level 1).
 pub fn route_heal(cy: &Cycle, tile: u16) -> Option<i32> {
-    let t = cy.tile(tile);
-    if !t.owned || t.alert() {
+    if !cy.is_owned(tile) || cy.is_alert(tile) {
         return None;
     }
     let f = content().facility(cy.facility_on(tile)?)?;

@@ -62,7 +62,7 @@ pub fn claim_price(state: &GameState) -> Resources {
 /// How many of this facility stand on owned tiles.
 pub fn built(cy: &Cycle, facility: &str) -> u32 {
     cy.tiles()
-        .filter(|(i, t)| t.owned && cy.facility_on(*i) == Some(facility))
+        .filter(|(i, _)| cy.is_owned(*i) && cy.facility_on(*i) == Some(facility))
         .count() as u32
 }
 
@@ -115,7 +115,7 @@ mod tests {
         let mut v: Vec<u16> = (0..s.cycle.tile_count() as u16)
             .filter(|i| {
                 let t = s.cycle.tile(*i);
-                t.terrain == Terrain::City && !t.owned
+                t.terrain == Terrain::City && !s.cycle.is_owned(*i)
             })
             .collect();
         v.sort_by_key(|i| (geom::ring(*i), *i));
@@ -145,7 +145,7 @@ mod tests {
             garrison: None,
         };
         assert_eq!(apply(&mut s, &claim), Err(t!("err.claim_cost", scrap = 25)));
-        assert!(!s.cycle.tile(tiles[3]).owned);
+        assert!(!s.cycle.is_owned(tiles[3]));
         s.cycle.resources.scrap = 25;
         apply(&mut s, &claim).unwrap();
         assert_eq!(s.cycle.resources.scrap, 0);
@@ -205,13 +205,12 @@ mod tests {
         let tiles = ripe(&mut s);
         // A tile among owned ground: claiming it does not lengthen the border.
         for n in geom::neighbors(tiles[0]) {
-            let t = s.cycle.tile_mut(n);
-            if t.passable() {
-                t.owned = true;
+            if s.cycle.tile(n).passable() {
+                s.cycle.annex(n);
             }
         }
         s.org.rules.insert(hooks::RULE_AUTO_CLAIM.into(), true);
-        let owned = |s: &GameState| s.cycle.tiles().map(|(_, t)| t).filter(|t| t.owned).count();
+        let owned = |s: &GameState| s.cycle.owned_tiles().count();
         let mut rich = s.clone();
         rich.cycle.resources.scrap = 10_000;
         sim::run_rules(&mut rich);

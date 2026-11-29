@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 17;
+pub const SAVE_VERSION: u32 = 18;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,9 +70,6 @@ pub struct RiftState {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Tile {
     pub terrain: Terrain,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub district: Option<u16>,
-    pub owned: bool,
     /// 镇守度 0..=100.
     pub warden: i32,
     pub revealed: bool,
@@ -126,9 +123,6 @@ impl Tile {
         }
     }
 
-    pub fn alert(&self) -> bool {
-        self.owned && self.warden <= 0
-    }
     pub fn passable(&self) -> bool {
         self.terrain != Terrain::Barrier
     }
@@ -139,9 +133,6 @@ impl Tile {
             Terrain::Special => self.special != Some(SpecialKind::Core),
             _ => false,
         }
-    }
-    pub fn claimable(&self) -> bool {
-        !self.owned && self.claimable_kind() && self.warden >= crate::data::balance().warden_max
     }
 }
 
@@ -615,6 +606,10 @@ pub struct Cycle {
     /// random maps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script: Option<crate::mech::script::Script>,
+    /// Which district each tile is in, worked out from the districts' tile lists when first
+    /// asked (`Cycle::district_of`): the lists are the one stored copy.
+    #[serde(skip)]
+    pub(crate) zoning: std::sync::OnceLock<std::sync::Arc<[Option<u16>]>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -215,18 +215,17 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
     let (have, need) = match c {
         Condition::Never => return None,
         Condition::Always => (1, 1),
-        Condition::OwnTile { tile } => flag(cy.tile_opt(*tile).is_some_and(|t| t.owned)),
+        Condition::OwnTile { tile } => flag(cy.tile_opt(*tile).is_some() && cy.is_owned(*tile)),
         Condition::OwnTiles { n } => (
             cy.tiles()
-                .map(|(_, t)| t)
-                .filter(|t| t.owned && t.terrain != Terrain::Hq)
+                .filter(|(i, t)| cy.is_owned(*i) && t.terrain != Terrain::Hq)
                 .count() as i32,
             *n,
         ),
         Condition::Built { facility, n } => (
             cy.tiles()
-                .filter(|(i, t)| {
-                    t.owned
+                .filter(|(i, _)| {
+                    cy.is_owned(*i)
                         && match cy.building(*i) {
                             Built::Housing => facility == HOUSING,
                             Built::Facility(id) => id == facility,
@@ -238,8 +237,7 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
         ),
         Condition::OwnFormer { former, n } => (
             cy.tiles()
-                .map(|(_, t)| t)
-                .filter(|t| t.owned && t.former.as_deref() == Some(former.as_str()))
+                .filter(|(i, t)| cy.is_owned(*i) && t.former.as_deref() == Some(former.as_str()))
                 .count() as i32,
             *n,
         ),
@@ -462,8 +460,8 @@ mod tests {
     }
 
     fn own(s: &mut GameState, tile: u16) {
+        s.cycle.annex(tile);
         let t = s.cycle.tile_mut(tile);
-        t.owned = true;
         t.warden = 100;
     }
 
@@ -700,7 +698,7 @@ mod tests {
         let far = city_tiles(&s)
             .into_iter()
             .rev()
-            .find(|t| !geom::neighbors(*t).any(|n| s.cycle.tile(n).owned))
+            .find(|t| !geom::neighbors(*t).any(|n| s.cycle.is_owned(n)))
             .unwrap();
         let err = apply(&mut s, &Command::Dispatch { squad, tile: far }).unwrap_err();
         let members: Vec<u32> = s.cycle.members(squad).collect();

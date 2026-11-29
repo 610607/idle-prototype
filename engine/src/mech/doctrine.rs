@@ -295,7 +295,7 @@ mod tests {
             .map(|o| crate::mech::operative::spec(o, s.cycle.equipment(o)))
             .collect();
         let tile = crate::kernel::geom::neighbors(crate::kernel::geom::HQ)
-            .find(|n| !s.cycle.tile(*n).owned)
+            .find(|n| !s.cycle.is_owned(*n))
             .unwrap();
         let input = crate::mech::routes::route_battle(&s, &specs, tile, false);
         for (u, base) in input.allies.iter().zip(&specs) {

@@ -14,6 +14,8 @@ use std::collections::VecDeque;
 
 pub struct GeneratedMap {
     pub tiles: Vec<Tile>,
+    /// The tiles owned from the start (the HQ).
+    pub owned: Vec<u16>,
     pub districts: Vec<District>,
 }
 
@@ -27,8 +29,6 @@ impl GeneratedMap {
 fn blank_tile(terrain: Terrain) -> Tile {
     Tile {
         terrain,
-        district: None,
-        owned: false,
         warden: 0,
         revealed: false,
         natives: 0,
@@ -228,9 +228,6 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
         let id = out.len() as u16;
         let mut tiles_sorted = g.clone();
         tiles_sorted.sort();
-        for &t in &tiles_sorted {
-            tiles[t as usize].district = Some(id);
-        }
         let name = names
             .get(id as usize)
             .map(|&i| Text::item("names.district", i))
@@ -315,13 +312,14 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
     let mut danger_rng = Rng::new(seed ^ 0x9e37_79b9_7f4a_7c15);
     let [danger_lo, danger_hi] = b.tile_danger_bp;
 
+    let mut owned = Vec::new();
     for i in 0..TILES as u16 {
         let r = pressure::level_at(i);
         let t = &mut tiles[i as usize];
         t.revealed = ring(i) <= 1;
         match t.terrain {
             Terrain::Hq => {
-                t.owned = true;
+                owned.push(i);
                 t.warden = balance().warden_max;
                 t.revealed = true;
             }
@@ -359,7 +357,11 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
             }
         }
     }
-    GeneratedMap { tiles, districts }
+    GeneratedMap {
+        tiles,
+        owned,
+        districts,
+    }
 }
 
 pub fn preview(seed: u64, modifier: &str) -> MapPreview {
@@ -390,6 +392,8 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
     use crate::data::maps::MapTerrain;
     let b = balance();
     let mut tiles: Vec<Tile> = (0..TILES).map(|_| blank_tile(Terrain::Barrier)).collect();
+    let mut owned = Vec::new();
+    let mut zone: Vec<Option<u16>> = vec![None; TILES];
     for i in 0..TILES as u16 {
         let Some(d) = map.tile(i) else { continue };
         let t = &mut tiles[i as usize];
@@ -402,7 +406,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
         t.former = d.former.clone();
         match d.terrain {
             MapTerrain::Hq => {
-                t.owned = true;
+                owned.push(i);
                 t.warden = b.warden_max;
                 t.revealed = true;
                 t.level = Some(d.level.unwrap_or(0));
@@ -413,7 +417,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
                 t.warden = d.warden.unwrap_or(map.warden);
                 t.danger_bp = d.danger_bp.unwrap_or(10_000);
                 t.natives = d.natives;
-                t.district = d.district;
+                zone[i as usize] = d.district;
                 t.waves = d.waves.clone();
             }
         }
@@ -426,7 +430,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
         .map(|(k, d)| {
             let id = k as u16;
             let members: Vec<u16> = (0..TILES as u16)
-                .filter(|i| tiles[*i as usize].district == Some(id))
+                .filter(|i| zone[*i as usize] == Some(id))
                 .collect();
             District {
                 id,
@@ -445,7 +449,11 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
             }
         })
         .collect();
-    GeneratedMap { tiles, districts }
+    GeneratedMap {
+        tiles,
+        owned,
+        districts,
+    }
 }
 
 #[cfg(test)]
@@ -492,7 +500,7 @@ mod tests {
             for (i, t) in g.tiles.iter().enumerate() {
                 if t.terrain == Terrain::City {
                     assert!(
-                        t.district.is_some(),
+                        g.districts.iter().any(|d| d.tiles.contains(&(i as u16))),
                         "seed {seed}: city tile {i} without district"
                     );
                 }
@@ -500,7 +508,7 @@ mod tests {
                     assert!(!t.waves.is_empty(), "seed {seed}: tile {i} has no enemies");
                 }
             }
-            assert!(g.tiles[geom::HQ as usize].owned);
+            assert_eq!(g.owned, [geom::HQ]);
         }
     }
 

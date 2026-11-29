@@ -17,9 +17,10 @@
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
 use crate::data::defs::{cat, Deploy};
-use crate::data::{content, hooks, Row};
+use crate::data::{balance, content, hooks, Row};
 use crate::kernel::entity::{
-    ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, HIGH, TILE_BASE,
+    ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE, HIGH,
+    TILE_BASE,
 };
 use crate::mech::combat::UnitSpec;
 use crate::mech::operative;
@@ -76,6 +77,10 @@ pub const SHELF: ContainerId = ContainerId(3);
 /// stash holds both items and buildings; they are two containers here so the item list stays
 /// exactly the items.)
 pub const DEPOT: ContainerId = ContainerId(4);
+/// The player's faction: it holds the doctrines and the territory.
+pub const FACTION: EntityId = EntityId(FACTION_BASE);
+/// The territory: the tiles the faction owns. A tile is owned exactly when it is in here.
+pub const LAND: ContainerId = ContainerId(5);
 /// Positions in a tile's building slots: the building in use, and one kept while the tile is
 /// abandoned.
 const IN_USE: u16 = 0;
@@ -96,6 +101,8 @@ pub mod role {
     /// A tile's garrison slot.
     pub const GUARD: u16 = 7;
     pub const DEPOT: u16 = 8;
+    /// A faction's territory.
+    pub const LAND: u16 = 9;
 }
 
 /// A lineup has a front and a back row.
@@ -107,8 +114,10 @@ pub fn fresh_store() -> Store<State> {
     assert_eq!(s.open(None, role::BENCH, Shape::Bag), BENCH);
     assert_eq!(s.open(None, role::POOL, Shape::Bag), POOL);
     assert_eq!(s.open(None, role::STASH, Shape::Rows(1)), STASH);
-    assert_eq!(s.open(None, role::DOCTRINE, Shape::Rows(1)), SHELF);
+    assert_eq!(s.open(Some(FACTION), role::DOCTRINE, Shape::Rows(1)), SHELF);
     assert_eq!(s.open(None, role::DEPOT, Shape::Rows(1)), DEPOT);
+    assert_eq!(s.open(Some(FACTION), role::LAND, Shape::Bag), LAND);
+    s.insert(Entity::new(FACTION, hooks::KIND_FACTION, State::default()));
     s
 }
 
@@ -163,7 +172,7 @@ impl Cycle {
     }
 
     /// Lay the board: one entity per tile, numbered by board index (replaces any earlier board).
-    pub fn set_tiles(&mut self, tiles: Vec<Tile>) {
+    pub fn set_tiles(&mut self, tiles: Vec<Tile>, owned: &[u16]) {
         let old: Vec<EntityId> = self
             .entities
             .range(TILE_BASE, DISTRICT_BASE)
@@ -185,25 +194,66 @@ impl Cycle {
                 },
             ));
         }
+        for &i in owned {
+            self.annex(i);
+        }
     }
 
+    /// Owned: the tile is in the faction's territory.
+    #[inline]
     pub fn is_owned(&self, i: u16) -> bool {
-        self.tile(i).owned
+        self.entities
+            .get(EntityId(TILE_BASE + i as u32))
+            .and_then(|e| e.at)
+            .is_some_and(|p| p.container == LAND)
+    }
+
+    /// Take a tile into the territory.
+    pub fn annex(&mut self, i: u16) {
+        let to = Place {
+            container: LAND,
+            slot: None,
+        };
+        self.entities.place(EntityId(TILE_BASE + i as u32), to);
+    }
+
+    /// Let a tile go from the territory.
+    pub fn cede(&mut self, i: u16) {
+        self.entities.take(EntityId(TILE_BASE + i as u32));
     }
 
     /// Owned tiles in board order.
     pub fn owned_tiles(&self) -> impl Iterator<Item = u16> + '_ {
-        self.tiles().filter(|(_, t)| t.owned).map(|(i, _)| i)
+        self.entities
+            .within(LAND)
+            .map(|(_, e)| (e.0 - TILE_BASE) as u16)
+    }
+
+    /// A tile and whether it is owned, in one lookup (panics off the board).
+    #[inline]
+    pub fn plot(&self, i: u16) -> (&Tile, bool) {
+        let e = self
+            .entities
+            .get(EntityId(TILE_BASE + i as u32))
+            .unwrap_or_else(|| panic!("no tile {i} on this board"));
+        let owned = e.at.is_some_and(|p| p.container == LAND);
+        match e.state.ground.as_ref() {
+            Some(t) => (t, owned),
+            None => panic!("no tile {i} on this board"),
+        }
     }
 
     /// 告急: owned with no wardenship left.
+    #[inline]
     pub fn is_alert(&self, i: u16) -> bool {
-        self.tile(i).alert()
+        let (t, owned) = self.plot(i);
+        owned && t.warden <= 0
     }
 
     /// Could be claimed now (wardenship full, not yet owned).
     pub fn is_claimable(&self, i: u16) -> bool {
-        self.tile(i).claimable()
+        let (t, owned) = self.plot(i);
+        !owned && t.claimable_kind() && t.warden >= balance().warden_max
     }
 
     /// The building on a tile.
@@ -306,7 +356,19 @@ impl Cycle {
     }
 
     pub fn district_of(&self, i: u16) -> Option<u16> {
-        self.tile(i).district
+        self.zoning
+            .get_or_init(|| {
+                let mut of = vec![None; self.tile_count()];
+                for d in self.districts() {
+                    for &t in &d.tiles {
+                        of[t as usize] = Some(d.id);
+                    }
+                }
+                of.into()
+            })
+            .get(i as usize)
+            .copied()
+            .flatten()
     }
 
     // ---- districts ----
@@ -314,18 +376,18 @@ impl Cycle {
     /// Every district, in id order.
     pub fn districts(&self) -> impl DoubleEndedIterator<Item = &District> + '_ {
         self.entities
-            .range(DISTRICT_BASE, HIGH)
+            .range(DISTRICT_BASE, FACTION_BASE)
             .filter_map(|e| e.state.district.as_deref())
     }
 
     pub fn districts_mut(&mut self) -> impl DoubleEndedIterator<Item = &mut District> + '_ {
         self.entities
-            .range_mut(DISTRICT_BASE, HIGH)
+            .range_mut(DISTRICT_BASE, FACTION_BASE)
             .filter_map(|e| e.state.district.as_deref_mut())
     }
 
     pub fn district_count(&self) -> usize {
-        self.entities.range(DISTRICT_BASE, HIGH).count()
+        self.entities.range(DISTRICT_BASE, FACTION_BASE).count()
     }
 
     #[inline]
@@ -361,12 +423,13 @@ impl Cycle {
     pub fn set_districts(&mut self, districts: Vec<District>) {
         let old: Vec<EntityId> = self
             .entities
-            .range(DISTRICT_BASE, HIGH)
+            .range(DISTRICT_BASE, FACTION_BASE)
             .map(|e| e.id)
             .collect();
         for id in old {
             self.entities.remove(id);
         }
+        self.zoning = Default::default();
         for (i, d) in districts.into_iter().enumerate() {
             self.entities.insert(Entity::new(
                 EntityId(DISTRICT_BASE + i as u32),
@@ -627,6 +690,8 @@ impl Cycle {
                     f.slot == cat::EQUIPMENT && host.is_some_and(|h| h.has_tag(&f.host))
                 })
             }
+            // A territory takes ground.
+            role::LAND => e.state.ground.is_some(),
             role::STASH => fitting(cat::EQUIPMENT),
             role::DOCTRINE => fitting(cat::DOCTRINE),
             // A tile's building slots and the depot take what can be placed as a building.

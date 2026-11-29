@@ -120,7 +120,7 @@ pub fn research_level(cy: &Cycle) -> i32 {
 /// 占到的格子里最深的一层（总部是 0）。
 pub fn deepest_owned(cy: &Cycle) -> i32 {
     cy.tiles()
-        .filter(|(_, t)| t.owned)
+        .filter(|(i, _)| cy.is_owned(*i))
         .map(|(i, _)| depth(cy, i as u16))
         .max()
         .unwrap_or(0)

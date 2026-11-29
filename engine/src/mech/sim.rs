@@ -123,6 +123,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         map: None,
         done: Default::default(),
         script: None,
+        zoning: Default::default(),
     }
 }
 
@@ -195,7 +196,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     cy.seed = p.seed;
     cy.modifier = p.modifier.clone();
     cy.started_at = state.time;
-    cy.set_tiles(g.tiles);
+    cy.set_tiles(g.tiles, &g.owned);
     cy.set_districts(g.districts);
     cy.resources = b.start_resources.clone();
     let perks = &b.org_perks;
@@ -292,7 +293,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     crate::mech::unlocks::seat_departments(state);
     let cy = &mut state.cycle;
     cy.started_at = state.time;
-    cy.set_tiles(g.tiles);
+    cy.set_tiles(g.tiles, &g.owned);
     cy.set_districts(g.districts);
     cy.resources = m.resources.clone();
     // A small map keeps a small medicine stock: its 用药线 starts with a reserve to match.
@@ -627,7 +628,7 @@ pub fn patrol_rates(state: &GameState) -> BTreeMap<u16, i32> {
         }
         let trips = pace.surge_interval * 100 / dur; // x100
         for &i in &s.route {
-            if state.cycle.tile(i).owned {
+            if state.cycle.is_owned(i) {
                 *out.entry(i).or_insert(0) += (b.warden_patrol as i64 * trips / 100) as i32;
             }
         }
@@ -646,7 +647,7 @@ pub fn self_sufficient(state: &GameState) -> bool {
     border.iter().all(|i| {
         let t = state.cycle.tile(*i);
         // Proven, not assumed: the last surge here was held, or patrols make up a loss.
-        !t.alert()
+        !state.cycle.is_alert(*i)
             && (t.last_surge == Some(true)
                 || patrol.get(i).copied().unwrap_or(0) >= b.warden_surge_loss)
     })
@@ -898,8 +899,8 @@ mod tests {
             .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
             .collect();
         for t in &city {
+            s.cycle.annex(*t);
             let tt = s.cycle.tile_mut(*t);
-            tt.owned = true;
             tt.warden = 100;
             s.cycle.build(*t, hooks::HOUSING);
         }
@@ -935,8 +936,8 @@ mod tests {
             .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
             .collect();
         for t in &city {
+            s.cycle.annex(*t);
             let tt = s.cycle.tile_mut(*t);
-            tt.owned = true;
             tt.warden = 100;
             s.cycle.build(*t, hooks::HOUSING);
         }
@@ -985,7 +986,7 @@ mod tests {
         assert!(tile.warden >= 100, "warden {}", tile.warden);
         assert!(actions::claimable_tiles(&s).contains(&r[0]));
         actions::claim(&mut s, r[0]).unwrap();
-        assert!(s.cycle.tile(r[0]).owned);
+        assert!(s.cycle.is_owned(r[0]));
     }
 
     #[test]
@@ -1003,14 +1004,14 @@ mod tests {
             actions::claim(&mut s, t).unwrap();
         }
         let owned_before: Vec<usize> = (0..TILES)
-            .filter(|i| s.cycle.tile((*i) as u16).owned)
+            .filter(|i| s.cycle.is_owned((*i) as u16))
             .collect();
         {
             let t = s.time + 3 * 24 * 3600;
             advance(&mut s, t);
         }
         let owned_after: Vec<usize> = (0..TILES)
-            .filter(|i| s.cycle.tile((*i) as u16).owned)
+            .filter(|i| s.cycle.is_owned((*i) as u16))
             .collect();
         assert_eq!(
             owned_before, owned_after,

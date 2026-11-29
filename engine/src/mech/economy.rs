@@ -87,8 +87,7 @@ pub fn calc(state: &GameState) -> EconCalc {
         };
         let mut tiles_by_prof: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for t in cy.district_tiles(d.id) {
-            let tile = cy.tile(t);
-            if !tile.owned {
+            if !cy.is_owned(t) {
                 continue;
             }
             dc.owned += 1;
@@ -96,7 +95,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             if here == Built::Housing {
                 dc.shelter += b.housing_capacity;
             }
-            if tile.alert() {
+            if cy.is_alert(t) {
                 continue;
             }
             match here {
@@ -105,7 +104,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                     if let Some(f) = c.facility(id) {
                         let fi = fac.len();
                         // A scripted building's own staff fill its jobs first.
-                        let staff = tile.staff.clamp(0, f.jobs);
+                        let staff = cy.tile(t).staff.clamp(0, f.jobs);
                         fac.push(FacilityCalc {
                             tile: t,
                             facility: id.to_string(),
@@ -182,8 +181,8 @@ pub fn calc(state: &GameState) -> EconCalc {
             }
             // Markets boost their own district.
             for t in cy.district_tiles(d.id) {
-                let tt = cy.tile(t);
-                if tt.owned && !tt.alert() {
+                let (tt, held) = cy.plot(t);
+                if held && tt.warden > 0 {
                     if let Some(mdef) = facility_on(t).and_then(|m| c.facility(m)) {
                         bonus += *mdef.district_bp.get(k).unwrap_or(&0) as i64;
                     }
@@ -195,8 +194,11 @@ pub fn calc(state: &GameState) -> EconCalc {
         }
     }
     // Rifts.
-    for t in cy.tiles().map(|(_, t)| t) {
-        if let (true, false, Some(r)) = (t.owned, t.alert(), &t.rift) {
+    for (i, t) in cy.tiles() {
+        if t.rift.is_none() {
+            continue;
+        }
+        if let (true, false, Some(r)) = (cy.is_owned(i), cy.is_alert(i), &t.rift) {
             out.rift_crystal += b.rift_crystal[r.dial.idx()];
         }
     }
@@ -215,22 +217,21 @@ pub fn calc(state: &GameState) -> EconCalc {
         let mut rift_adj = 0;
         let mut landmark = false;
         for t in cy.district_tiles(d.id) {
-            let tile = cy.tile(t);
-            if !tile.owned {
+            if !cy.is_owned(t) {
                 continue;
             }
             for n in geom::neighbors(t) {
                 let nt = cy.tile(n);
-                if nt.owned && nt.special == Some(SpecialKind::Landmark) {
+                if cy.is_owned(n) && nt.special == Some(SpecialKind::Landmark) {
                     landmark = true;
                 }
             }
-            if built[t as usize] != Built::Housing || tile.alert() {
+            if built[t as usize] != Built::Housing || cy.is_alert(t) {
                 continue;
             }
             for n in geom::neighbors(t) {
-                let nt = cy.tile(n);
-                if !nt.owned || nt.alert() {
+                let (nt, held) = cy.plot(n);
+                if !held || nt.warden <= 0 {
                     continue;
                 }
                 if let Some(f) = facility_on(n).and_then(|id| c.facility(id)) {
@@ -264,16 +265,12 @@ pub fn calc(state: &GameState) -> EconCalc {
         if dc.unhoused > 0 {
             factors.push(("trust.unhoused", -(dc.unhoused / 3).clamp(1, 20)));
         }
-        let alerts = cy
-            .district_tiles(d.id)
-            .filter(|t| cy.tile(*t).alert())
-            .count() as i32;
+        let alerts = cy.district_tiles(d.id).filter(|t| cy.is_alert(*t)).count() as i32;
         if alerts > 0 {
             factors.push(("trust.alerts", -15 * alerts));
         }
         let needs_power = cy.district_tiles(d.id).any(|t| {
-            let tt = cy.tile(t);
-            tt.owned
+            cy.is_owned(t)
                 && cy
                     .facility_on(t)
                     .and_then(|f| c.facility(f))
@@ -296,8 +293,8 @@ pub fn calc(state: &GameState) -> EconCalc {
         let training: i32 = cy
             .district_tiles(d.id)
             .filter_map(|t| {
-                let tt = cy.tile(t);
-                if !tt.owned || tt.alert() {
+                let (tt, held) = cy.plot(t);
+                if !held || tt.warden <= 0 {
                     return None;
                 }
                 let f = c.facility(facility_on(t)?)?;
@@ -457,8 +454,8 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     let ow_threshold = b.otherworld_talent_per_candidate * 100;
     for i in 0..TILES {
         let (owned, alert) = (
-            state.cycle.tile(i as u16).owned,
-            state.cycle.tile(i as u16).alert(),
+            state.cycle.is_owned(i as u16),
+            state.cycle.is_alert(i as u16),
         );
         let Some(r) = state.cycle.tile_mut(i as u16).rift.as_mut() else {
             continue;

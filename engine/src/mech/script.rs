@@ -108,7 +108,7 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
         state.cycle.tile_mut(t).staff = g.staff;
     }
     if g.residents > 0 {
-        if let Some(d) = g.tile.and_then(|t| state.cycle.tile(t).district) {
+        if let Some(d) = g.tile.and_then(|t| state.cycle.district_of(t)) {
             state.cycle.district_mut(d).population += g.residents;
         }
     }

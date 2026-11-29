@@ -19,7 +19,7 @@ pub fn done(state: &GameState, check: &str) -> bool {
             st.route_wins > 0
                 || cy
                     .squads()
-                    .any(|s| s.route.iter().any(|t| !cy.tile(*t).owned))
+                    .any(|s| s.route.iter().any(|t| !cy.is_owned(*t)))
         }
         "route_win" => st.route_wins > 0,
         "claim" => st.tiles_claimed > 0,
@@ -27,7 +27,7 @@ pub fn done(state: &GameState, check: &str) -> bool {
             active
                 && cy
                     .tiles()
-                    .any(|(i, t)| t.owned && cy.facility_on(i).is_some())
+                    .any(|(i, _)| cy.is_owned(i) && cy.facility_on(i).is_some())
         }
         "research" => cy.research_count > 0,
         "hire" => st.hired > 0,
@@ -97,7 +97,7 @@ mod tests {
         assert!(claim(&mut s, "win").is_err(), "not open yet");
         let hq = crate::kernel::geom::HQ;
         let n = crate::kernel::geom::neighbors(hq)
-            .find(|n| s.cycle.tile(*n).claimable_kind() && !s.cycle.tile(*n).owned)
+            .find(|n| s.cycle.tile(*n).claimable_kind() && !s.cycle.is_owned(*n))
             .unwrap();
         let sq = s.cycle.squad_at(0).id;
         crate::mech::actions::set_route(&mut s, sq, &[n]).unwrap();
