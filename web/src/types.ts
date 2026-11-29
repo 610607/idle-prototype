@@ -318,6 +318,32 @@ export interface SquadView {
   force: boolean;
   /** A manual dispatch: the squad goes once and stands by when it is back. */
   once?: boolean;
+  /** 推进 (`advance`): the target it pushes toward, the next fight, why it stopped. */
+  advance?: AdvanceView;
+}
+
+/** Why an advance stops (or would stop) before setting out. */
+export type AdvanceStopKind = 'lose' | 'low_hp' | 'hurt' | 'too_far' | 'no_path';
+
+export interface AdvanceStopView {
+  kind: AdvanceStopKind;
+  /** The fight it turned down, when that is the reason. */
+  tile: number | null;
+  label: string | null;
+  text: string;
+}
+
+/** A squad's advance order (`mech::advance`). */
+export interface AdvanceView {
+  target: number;
+  label: string;
+  /** The way from the territory to the target as the board stands (empty: no way now). */
+  path: number[];
+  /** The next tile it fights: the first one on the way not cleared yet. */
+  next: number | null;
+  next_label: string | null;
+  /** Set when it stopped before a trip; the squad stands by until a new order. */
+  stop: AdvanceStopView | null;
 }
 
 /** A department (engine/content/departments.json): founded or how far along its condition is. */
@@ -689,6 +715,25 @@ export interface RoutePreview {
   low_hp?: boolean;
 }
 
+/** What an advance order would do if given now (`Engine::preview_advance`). */
+export interface AdvancePreview {
+  /** The order would be accepted (the target is reachable and not cleared yet). */
+  ok: boolean;
+  error?: string;
+  /** The way from the territory to the target, in walking order. */
+  path: number[];
+  /** The first trip's route: up to and including the next fight. */
+  route: number[];
+  /** The next tile it would fight. */
+  next: number | null;
+  /** The first trip, previewed like any route. */
+  first?: RoutePreview;
+  /** It would set out now (when not, an accepted order stops at once). */
+  can_go: boolean;
+  /** Why it would not set out now. */
+  stop?: AdvanceStopView;
+}
+
 // ---- combat.rs ----
 
 export interface SnapUnit {
@@ -822,5 +867,7 @@ export type Command =
   | { cmd: 'heal'; op: number; hp?: number }
   | { cmd: 'set_med_line'; on: boolean; below_pct: number; reserve: number }
   | { cmd: 'dispatch'; squad: number; tile: number }
+  | { cmd: 'advance'; squad: number; tile: number }
+  | { cmd: 'stop_advance'; squad: number }
   | { cmd: 'found_department'; department: string }
   | { cmd: 'leave_map' };

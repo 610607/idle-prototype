@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 11;
+pub const SAVE_VERSION: u32 = 12;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -447,6 +447,45 @@ pub struct Squad {
     /// back, so the squad goes once and is idle afterwards.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub once: bool,
+    /// 推进 (`Command::Advance`, `mech::advance`): the squad pushes toward a target tile on its
+    /// own, one trip per tile still to clear.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advance: Option<Advance>,
+}
+
+/// A squad's standing order to push toward `target` (`mech::advance`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Advance {
+    pub target: u16,
+    /// Set when it stopped before a trip: the squad stands by until a new order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<AdvanceStop>,
+}
+
+/// Why an advance stopped before setting out.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AdvanceStop {
+    pub kind: StopKind,
+    /// The next fight it turned down, when the reason is that fight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tile: Option<u16>,
+    /// The reason as text kept unrendered (`events.json`, `event.advance.why.*`).
+    pub why: Text,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StopKind {
+    /// The next fight would not be won, even at full health.
+    Lose,
+    /// The next fight is won at full health but not now.
+    LowHp,
+    /// Someone in the squad is down or below the 用药线 (`MedLine::below_pct`).
+    Hurt,
+    /// The stretch of unclaimed tiles to walk is longer than a route may be.
+    TooFar,
+    /// No way to the target any more.
+    NoPath,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

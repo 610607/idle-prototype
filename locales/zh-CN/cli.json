@@ -328,5 +328,14 @@
   "cli.board.chapter_end": "[本章完] {text}",
   "cli.records.title": "[密室] 已经做到的事：",
   "cli.records.open": "  ✓ {did} → {got}",
-  "cli.records.next": "  · 还没做到：{did} → {got}"
+  "cli.records.next": "  · 还没做到：{did} → {got}",
+  "cli.cmd.advance": "推进：给小队指一个目标格，它自己找路（穿过已占领、已清掉的格子），每一趟去打路上第一个还没清掉的格子，打完回来接着出下一趟，直到目标格清掉；出发前预演打不过、或有人倒下或血量低于用药线，就停下待命并写明原因。找不到路时不接受",
+  "cli.cmd.stop_advance": "取消小队的推进；正在路上的这一趟照常回来，之后待命",
+  "cli.board.advance": "    推进 {target}：路 {path}，下一格打 {next}",
+  "cli.board.advance_stopped": "    推进 {target}：停下待命，{why}（重新下令接着推进，或者取消）",
+  "cli.menu.advance": "{squad} 推进到{target}",
+  "cli.menu.stop_advance": "{squad} 取消推进（目标 {target}）",
+  "cli.advance.option": "{tile}（路 {path}；先打 {next}，预演：{outcome}，{minutes}分钟）",
+  "cli.advance.option_secs": "{tile}（路 {path}；先打 {next}，预演：{outcome}，{seconds}秒）",
+  "cli.advance.option_stop": "{tile}（路 {path}；现在出不了门：{why}）"
 }

@@ -23,6 +23,10 @@ export class WasmEngine {
      * Parse-check a command without running it (lets the client validate saved macros).
      */
     static parse_command(json: string): boolean;
+    /**
+     * What an advance order on `tile` would do now (`Engine::preview_advance`), as JSON.
+     */
+    preview_advance(squad: number, tile: number): string;
     preview_route(squad: number, route_json: string): string;
     /**
      * `op`: -1 = current setup, 0 = nobody, otherwise an operative id.
@@ -51,6 +55,7 @@ export interface InitOutput {
     readonly wasmengine_new: (a: number, b: number, c: number, d: number) => number;
     readonly wasmengine_new_map: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly wasmengine_parse_command: (a: number, b: number) => number;
+    readonly wasmengine_preview_advance: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_preview_route: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_report: (a: number, b: number) => [number, number];

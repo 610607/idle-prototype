@@ -70,5 +70,13 @@
   "event.hint.tutorial.gate_won": "打下变电所了。往北、往东、往西的路都通了。",
   "event.ending.tutorial": "第一章完。可以离开教学关，开始正式局。",
   "event.record": "密室记下一条：{did}，{got}。",
-  "event.map_left": "离开{map}。下一程去哪儿，从三张地图里挑；成立过的部门跟着走。"
+  "event.map_left": "离开{map}。下一程去哪儿，从三张地图里挑；成立过的部门跟着走。",
+  "event.advance.done": "{squad}打通了 {tile}，回来待命",
+  "event.advance.stopped": "{squad}停下待命：{why}",
+  "advance.why.lose": "打不过 {tile}",
+  "advance.why.low_hp": "血量不够，打不过 {tile}（满血能赢：先治疗）",
+  "advance.why.hurt": "{name}的血量低于用药线（{pct}%），先治疗",
+  "advance.why.all_down": "全队都倒下了",
+  "advance.why.too_far": "路太长：要走的没占的格子超过 {n} 格，先把路上的格子占下来",
+  "advance.why.no_path": "去 {tile} 的路断了"
 }

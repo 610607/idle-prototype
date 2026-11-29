@@ -88,6 +88,11 @@ impl WasmEngine {
         serde_json::to_string(&self.inner.preview_route(squad, &route)).unwrap()
     }
 
+    /// What an advance order on `tile` would do now (`Engine::preview_advance`), as JSON.
+    pub fn preview_advance(&self, squad: u32, tile: u16) -> String {
+        serde_json::to_string(&self.inner.preview_advance(squad, tile)).unwrap()
+    }
+
     pub fn content() -> String {
         Engine::content_json()
     }

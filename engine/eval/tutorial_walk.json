@@ -12,6 +12,10 @@
       13,
       30
     ],
+    "first_advance": [
+      0,
+      5
+    ],
     "first_claim": [
       0,
       10
@@ -32,10 +36,6 @@
       16,
       37
     ],
-    "route_set": [
-      16,
-      37
-    ],
     "scrapyard": [
       0,
       10
@@ -52,12 +52,12 @@
   "recorded": {
     "clinic": 10,
     "dispatch_office": 20,
+    "first_advance": 0,
     "first_claim": 5,
     "first_heal": 10,
     "first_win": 5,
     "gate_won": 35,
     "office_founded": 25,
-    "route_set": 25,
     "scrapyard": 5,
     "striker": 20,
     "striker_hired": 20
@@ -66,7 +66,7 @@
     {
       "t": 0,
       "cmd": {
-        "cmd": "dispatch",
+        "cmd": "advance",
         "squad": 2,
         "tile": 143
       }
@@ -81,7 +81,7 @@
     {
       "t": 5,
       "cmd": {
-        "cmd": "dispatch",
+        "cmd": "advance",
         "squad": 2,
         "tile": 141
       }
@@ -103,7 +103,7 @@
     {
       "t": 10,
       "cmd": {
-        "cmd": "dispatch",
+        "cmd": "advance",
         "squad": 2,
         "tile": 127
       }
@@ -118,7 +118,7 @@
     {
       "t": 15,
       "cmd": {
-        "cmd": "dispatch",
+        "cmd": "advance",
         "squad": 2,
         "tile": 126
       }
@@ -134,7 +134,7 @@
       "t": 20,
       "cmd": {
         "cmd": "hire",
-        "candidate": 22
+        "candidate": 26
       }
     },
     {
@@ -147,9 +147,9 @@
     {
       "t": 20,
       "cmd": {
-        "cmd": "dispatch",
+        "cmd": "advance",
         "squad": 2,
-        "tile": 125
+        "tile": 97
       }
     },
     {
@@ -162,19 +162,17 @@
     {
       "t": 25,
       "cmd": {
-        "cmd": "set_route",
-        "squad": 2,
-        "route": [
-          112,
-          97
-        ]
+        "cmd": "heal",
+        "op": 1
       }
     },
     {
       "t": 30,
       "cmd": {
-        "cmd": "heal",
-        "op": 1
+        "cmd": "set_med_line",
+        "on": true,
+        "below_pct": 50,
+        "reserve": 5
       }
     }
   ]
