@@ -10,7 +10,7 @@
 use crate::data::sentence::MapMark;
 use crate::data::{balance, content, Resources};
 use crate::kernel::geom;
-use crate::mech::combat::{self, BattleInput, Outcome, UnitSpec};
+use crate::mech::battle::{self, BattleInput, Outcome, UnitSpec};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
 use crate::mech::state::{EventKind, GameState, Hurt, SpecialKind, TileResult, Trip};
@@ -228,13 +228,13 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             break;
         }
         let input = route_battle(state, &specs, tile, false);
-        let report = combat::simulate(&input);
+        let report = battle::simulate(&input);
         if !report.won() && !forced {
             // Would the squad win it at full health? Then it stopped for lack of HP.
             let hurt = party.iter().any(|m| m.hurt.down || m.hurt.damage > 0);
             if hurt {
                 let full: Vec<UnitSpec> = party.iter().map(|m| m.spec.clone()).collect();
-                stop_hp = combat::simulate(&route_battle(state, &full, tile, false)).won();
+                stop_hp = battle::simulate(&route_battle(state, &full, tile, false)).won();
             }
             // Not a sure win: turn back in front of it (combat is deterministic, so this is the
             // fight the squad would have lost). Keep why, once per wall.
@@ -261,10 +261,10 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             match stop_report {
                 Some(id) => {
                     if !state.reports.iter().any(|(r, _)| *r == id) {
-                        state.restore_report(id, combat::simulate(&rec));
+                        state.restore_report(id, battle::simulate(&rec));
                     }
                 }
-                None => stop_report = Some(state.store_report(combat::simulate(&rec))),
+                None => stop_report = Some(state.store_report(battle::simulate(&rec))),
             }
             inputs.push((tile, input));
             break;
@@ -321,7 +321,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         } else {
             let mut rec = input.clone();
             rec.record = true;
-            let full = combat::simulate(&rec);
+            let full = battle::simulate(&rec);
             let rid = state.store_report(full);
             results.push(TileResult {
                 tile,

@@ -18,7 +18,7 @@ use evalkit::synergy;
 use idle_engine::data::sentence::{Sentence, Switch};
 use idle_engine::data::{balance, Row, Tag};
 use idle_engine::kernel::geom::ring;
-use idle_engine::mech::combat::{self, enemy_spec, BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::battle::{self, enemy_spec, BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::defense::militia_units;
 use idle_engine::mech::state::Terrain;
 use idle_engine::{mech::mapgen, mech::operative};
@@ -122,7 +122,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
         allies.extend(militia_units(8));
         let mut ally_tags = vec![];
         let mut enemy_tags = vec![];
-        let mut grounding = 0;
+        let mut grounding = None;
         let has = |k: usize| mask & (1 << k) != 0;
         if has(0) {
             enemy_tags.push((Tag::named("mark").unwrap(), 1));
@@ -135,7 +135,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         if has(1) {
-            grounding = 1;
+            grounding = battle::Grounding::of("grounding_grid", 1);
             allies.push(fixture(
                 "grounding_grid",
                 "接地网",
@@ -169,13 +169,13 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         for t in tiles {
-            let r = combat::simulate(&BattleInput {
+            let r = battle::simulate(&BattleInput {
                 kind: BattleKind::Surge,
                 allies: allies.clone(),
                 waves: t.waves.clone(),
                 ally_tags: ally_tags.clone(),
                 enemy_tags: enemy_tags.clone(),
-                grounding,
+                grounding: grounding.clone(),
                 defense: true,
                 record: false,
             });

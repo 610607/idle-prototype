@@ -8,7 +8,7 @@
 //! `GOLDEN_BLESS=1 cargo test --test golden` and commit the file.
 //!
 //! The inputs come from the game's own builders (`routes::route_battle`, `defense::surge_setup`,
-//! `combat::enemy_spec`, `operative::spec`) on one fixed game, so the way a battle is put together
+//! `battle::enemy_spec`, `operative::spec`) on one fixed game, so the way a battle is put together
 //! (attributes, doctrines, armory, facilities, militia) is under the digest too. Everything that
 //! reaches into the state's shape is in the helpers of the first section: when the shape changes,
 //! those are the only places to adapt, and the digests say whether the battles stayed the same.
@@ -18,7 +18,7 @@ use idle_engine::kernel::geom::{self, TILES};
 use idle_engine::kernel::hash::fnv64;
 use idle_engine::kernel::rng::Rng;
 use idle_engine::mech::armory::Track;
-use idle_engine::mech::combat::{self, BattleInput, BattleKind, BattleReport, Outcome, UnitSpec};
+use idle_engine::mech::battle::{self, BattleInput, BattleKind, BattleReport, Outcome, UnitSpec};
 use idle_engine::mech::commands::{self, Command};
 use idle_engine::mech::state::{GameState, SpecialKind, Terrain};
 use idle_engine::mech::{defense, economy, operative, routes, sim};
@@ -362,7 +362,7 @@ fn battles_match_the_golden_file() {
     );
     let now: Vec<Case> = matrix()
         .iter()
-        .map(|(name, input)| case(name, &combat::simulate(input)))
+        .map(|(name, input)| case(name, &battle::simulate(input)))
         .collect();
     let mut names: Vec<&str> = now.iter().map(|c| c.name.as_str()).collect();
     names.sort();

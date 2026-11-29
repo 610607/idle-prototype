@@ -7,7 +7,7 @@
   {"id": "quick_draw", "icon": "trait-quick", "effects": [{"when": "always", "who": "own", "then": [{"stats": {"spd": 3}}]}]},
   {"id": "rift_sensitive", "icon": "trait-rift", "effects": [{"when": "own_hit", "who": "event", "then": [{"add_tag": {"stacks": 1, "tag": "erosion", "to": "main"}}]}]},
   {"id": "steady_hand", "icon": "trait-scope", "effects": [{"when": "always", "conds": [{"target_has_tag": {"tag": "mark"}}], "who": "own", "then": [{"damage_mod": {"bp": 2500, "stage": "vs_tag"}}]}]},
-  {"id": "silver_tongue", "icon": "trait-talk", "effects": [{"when": "always", "who": "own", "then": [{"stats": {"hp": 10}}]}]},
+  {"id": "silver_tongue", "icon": "trait-talk", "effects": [{"when": "always", "who": "own", "then": [{"stats": {"hp": 10}}]}, {"when": "always", "who": "own", "then": [{"map": "trust_garrison"}]}]},
   {"id": "resonance", "icon": "trait-resonance", "effects": [{"when": "tag_landed", "conds": [{"any_tag_reached": {"n": 3}}], "who": "event", "then": ["extra_action"], "cost": {"per_round": 1}}]},
   {"id": "decoy", "icon": "trait-decoy", "effects": [{"when": "tagged", "conds": [{"event_tag": {"tag": "mark"}}], "who": "own", "then": [{"gain_pp": {"pp": 1}}]}]},
   {"id": "shield_burst", "icon": "trait-burst", "effects": [{"when": "shield_broken", "who": "own", "then": [{"burst": {"bp": 6000, "of": "broken_shield", "to": "attacker"}}]}]},

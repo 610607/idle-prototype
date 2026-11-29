@@ -282,7 +282,7 @@ pub fn refresh(state: &mut GameState) {
         .squads()
         .filter_map(|s| s.last.as_ref())
         .flat_map(|t| t.results.iter())
-        .filter(|r| r.outcome == crate::mech::combat::Outcome::Victory)
+        .filter(|r| r.outcome == crate::mech::battle::Outcome::Victory)
         .map(|r| r.tile)
         .collect();
     let mut u = state.cycle.unlocks.take().unwrap();

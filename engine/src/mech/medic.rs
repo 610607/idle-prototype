@@ -10,7 +10,7 @@
 
 use crate::data::{balance, content};
 use crate::mech::actions::ActResult;
-use crate::mech::combat::{BattleInput, BattleKind, BattleReport, UnitSpec};
+use crate::mech::battle::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::operative;
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
 use crate::{l10n, t, txt};
@@ -24,7 +24,7 @@ pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
         waves: vec![],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: 0,
+        grounding: None,
         defense: false,
         record: false,
     };

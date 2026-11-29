@@ -201,6 +201,23 @@ pub enum BattleKind {
     Counter,
 }
 
+/// Grounding under a defence: the facility that gives it (the source its log lines show) and the
+/// wardenship gained per stack of [shock] the attackers have consumed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Grounding {
+    pub source: String,
+    pub per_stack: i32,
+}
+
+impl Grounding {
+    pub fn of(source: &str, per_stack: i32) -> Option<Grounding> {
+        Some(Grounding {
+            source: source.into(),
+            per_stack,
+        })
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BattleInput {
     pub kind: BattleKind,
@@ -210,8 +227,8 @@ pub struct BattleInput {
     pub ally_tags: Vec<(Tag, i32)>,
     /// Extra tags every enemy starts with (watchtowers, street lamps).
     pub enemy_tags: Vec<(Tag, i32)>,
-    /// Map-layer hook: wardenship gained per [shock] stack consumed (grounding grid).
-    pub grounding: i32,
+    /// What stands under the fight and turns consumed [shock] into wardenship, if anything.
+    pub grounding: Option<Grounding>,
     /// Defence battles enable `defense_only` start tags.
     pub defense: bool,
     /// Keep the full log (previews and offline batches can skip it).
@@ -1327,7 +1344,7 @@ mod tests {
             waves,
             ally_tags: vec![],
             enemy_tags: vec![],
-            grounding: 0,
+            grounding: None,
             defense: false,
             record,
         }
@@ -1408,7 +1425,7 @@ mod tests {
             ]],
             true,
         );
-        inp.grounding = 1;
+        inp.grounding = Grounding::of("grounding_grid", 1);
         inp.defense = true;
         let r = simulate(&inp);
         assert_eq!(r.warden_gain, r.consumed[hooks::shock().idx()]);

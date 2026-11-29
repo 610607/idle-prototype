@@ -165,6 +165,8 @@ pub enum MapMark {
     CrossBarrier,
     FogWalk,
     SharedGarrison,
+    /// 驻守时，所在街区更信任你。
+    TrustGarrison,
 }
 
 /// 结果。

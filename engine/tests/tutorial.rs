@@ -9,7 +9,7 @@ use idle_engine::data::{balance, content, hooks};
 use idle_engine::kernel::geom;
 use idle_engine::kernel::rng::Rng;
 use idle_engine::l10n::Text;
-use idle_engine::mech::combat::{self, UnitSpec};
+use idle_engine::mech::battle::{self, UnitSpec};
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::operative::{self, Origin};
 use idle_engine::mech::query::Built;
@@ -40,8 +40,8 @@ fn gate(s: &GameState) -> u16 {
         .unwrap()
 }
 
-fn fight(s: &GameState, team: &[UnitSpec], tile: u16) -> combat::BattleReport {
-    combat::simulate(&routes::route_battle(s, team, tile, false))
+fn fight(s: &GameState, team: &[UnitSpec], tile: u16) -> battle::BattleReport {
+    battle::simulate(&routes::route_battle(s, team, tile, false))
 }
 
 fn recruit(seed: u64, class: &str) -> UnitSpec {
@@ -127,7 +127,7 @@ fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
     assert!(trip.end - trip.start <= 5, "{} s", trip.end - trip.start);
     e.advance(T0 + 5);
     let last = e.state.cycle.squad(sq).unwrap().last.clone().unwrap();
-    assert_eq!(last.outcome, combat::Outcome::Victory);
+    assert_eq!(last.outcome, battle::Outcome::Victory);
     assert!(e.state.cycle.is_claimable(north));
     e.command(&Command::Claim {
         tile: north,

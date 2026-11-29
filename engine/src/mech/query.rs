@@ -22,7 +22,7 @@ use crate::kernel::entity::{
     ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE, HIGH,
     TILE_BASE,
 };
-use crate::mech::combat::UnitSpec;
+use crate::mech::battle::UnitSpec;
 use crate::mech::operative;
 use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile};
 use serde::{Deserialize, Serialize};
@@ -48,7 +48,8 @@ pub enum Built<'a> {
 impl<'a> Built<'a> {
     /// A building by its definition id.
     fn of(def: &'a str) -> Self {
-        if def == hooks::HOUSING {
+        let housing = content().def(def).is_some_and(|d| d.has_tag(cat::HOUSING));
+        if housing {
             Built::Housing
         } else {
             Built::Facility(def)

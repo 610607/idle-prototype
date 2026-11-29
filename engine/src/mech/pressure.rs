@@ -97,7 +97,7 @@ pub fn reading(state: &GameState) -> Reading {
     }
 }
 
-/// 这一局的来潮：敌人按第几级算（`combat::enemy_spec` 的层级，至少 1），以及在 `enemy_spec`
+/// 这一局的来潮：敌人按第几级算（`battle::enemy_spec` 的层级，至少 1），以及在 `enemy_spec`
 /// 自己按层级乘的那张表之上还要乘的倍率（万分比），乘完正好是 [`surge_strength_bp`]。
 pub fn surge(state: &GameState) -> (i32, i64) {
     let level_bp = threat_level_bp(threat(state));

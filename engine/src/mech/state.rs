@@ -4,7 +4,7 @@ use crate::data::Resources;
 use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
-use crate::mech::combat::{BattleReport, Outcome};
+use crate::mech::battle::{BattleReport, Outcome};
 use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -364,7 +364,7 @@ pub struct Trip {
     /// Battle inputs per fought tile, kept in memory so a client can replay any fight with the
     /// full cause-chain log (combat is pure, so re-simulating gives the identical result).
     #[serde(skip)]
-    pub inputs: Vec<(u16, crate::mech::combat::BattleInput)>,
+    pub inputs: Vec<(u16, crate::mech::battle::BattleInput)>,
     /// The tile the squad stopped in front of: the fight there is not a sure win, so it was not
     /// fought (design v2: routes stop at walls). `None` when the route was walked to the end or
     /// the trip was a hard fight.

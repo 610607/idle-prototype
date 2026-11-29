@@ -4,7 +4,7 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::{balance, hooks};
 use idle_engine::kernel::geom;
-use idle_engine::mech::combat::{self, Outcome};
+use idle_engine::mech::battle::{self, Outcome};
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::medic;
 use idle_engine::mech::sim;
@@ -65,7 +65,7 @@ fn health_carries_from_one_fight_to_the_next() {
     .unwrap();
     let first = e.state.cycle.squad_at(0).trip.clone().unwrap();
     assert_eq!(first.outcome, Outcome::Victory);
-    let report = combat::simulate(&first.inputs[0].1);
+    let report = battle::simulate(&first.inputs[0].1);
     e.advance(first.end);
     let next = e.state.cycle.squad_at(0).trip.clone().unwrap();
     assert!(next.start == first.end);
@@ -170,7 +170,7 @@ fn a_member_downed_on_the_way_is_carried_and_the_rest_fight_on() {
         if trip.results.len() < 2 {
             continue;
         }
-        let r1 = combat::simulate(&trip.inputs[0].1);
+        let r1 = battle::simulate(&trip.inputs[0].1);
         let key = format!("op:{weak}");
         if r1.units.iter().any(|u| u.key == key && u.alive) {
             continue;
@@ -242,7 +242,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
             continue;
         }
         let key = format!("op:{weak}");
-        let r1 = combat::simulate(&trip.inputs[0].1);
+        let r1 = battle::simulate(&trip.inputs[0].1);
         if r1.units.iter().any(|u| u.key == key && u.alive) {
             continue;
         }

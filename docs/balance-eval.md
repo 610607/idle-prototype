@@ -378,7 +378,7 @@ cargo run --release --example eval -- tutorial --record    # 用机器人重录�
 
 加一个系统或词条时，同一个改动里补齐：
 
-0. **词条**：新特质、装备、学说跑 `eval price --bless`，看它落在同类的什么位置；`cargo test` 会拦漏测价的。
+0. **词条**：新特质、装备、学说跑 `eval price --bless`，看它落在同类的什么位置；`cargo test` 会拦漏测价的。效果直接写成句式（`engine/src/data/sentence.rs`）；加了新的时机、条件或结果，评估工具里手写效果的地方（`evalkit/src/synergy.rs`、`evalkit/examples/doctrines.rs`、`fixtures.rs`）用 `Sentence::rule / regen / transmute / consume_burst` 这类构造函数，需要新的就在 `sentence.rs` 里加一个。
 1. **数值进数据**：常数放 `balance.json` 或内容数据（`CLAUDE.md` 已有规定）。
 2. **L0**：如果它有随环、随时间变化的曲线，在 `numbers` 里加一行，打印曲线和相邻倍数。
 3. **L2 指标**：在 `evalkit/src/probes.rs` 里加 id：属于已有探针（`Pace` 节奏、`Fights` 战斗与来潮、`Economy` 经济）的读数加进那个探针，自成一块的系统新写一个探针，挂进 `Probes` 的 `step` / `hour` / `finish`。`run::measure` 只推进时间、让驾驶者行动，不放读数。按事件计的结果走 `GameState::trace` 钩子（不存档，`None` 时没有开销），不要靠轮询状态去猜。
@@ -387,6 +387,7 @@ cargo run --release --example eval -- tutorial --record    # 用机器人重录�
 6. **战斗相关的**：在 `calibrate` 里加一个开关对照（像 `no_doctrines`），用“开 vs 关”的胜率差给它定价；如果它改变了 AUC 或 ρ50，说明指数需要加项。
 7. **模型**：新职业、新敌人跑 `eval model` 量出系数；改了战斗或节奏规则，先用 `eval pace --patch` 算预期，再用机器人验证，模型和实测差超过两成就要补模型。
 8. **玩家看得到的**：按 `CLAUDE.md` 同步文字版。
+8a. **新的定义和容器**：新东西是一份定义（接口块 + 类别标签），评估工具要造单位时用 `defense::defender_unit(定义 id, 名字, 场合)`（没有人的单位）或 `Cycle::fielded`（队员），不要按 id 分情况；`tests/everything.rs` 会把每个可出战、可放置的定义各用一遍。
 9. **爽点声明**：新的事件 key 在 `engine/eval/payoff_classes.json` 里归类（爽点类别和级别，或明确记为不算），`cargo test` 会拦没归类的；新的成长线要能在时间轴上出现（`payoff.lines.*`）。
 10. **指标登记**：新指标 id 写进 `engine/eval/metrics.json`，写明缺值读法（`late` 或 `skip`，见“指标”一节末尾）。
 

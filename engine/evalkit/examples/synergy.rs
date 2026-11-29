@@ -9,7 +9,7 @@
 //! `cargo run --release --example synergy [bare|traits] [equip]`
 use evalkit::synergy::*;
 use idle_engine::data::content;
-use idle_engine::mech::combat::{LogKind, UnitSpec};
+use idle_engine::mech::battle::{LogKind, UnitSpec};
 use idle_engine::mech::operative;
 
 fn main() {
@@ -164,7 +164,7 @@ fn main() {
     }
     println!(
         "  败局里拖满 {} 回合判负的占 {:.0}%",
-        idle_engine::mech::combat::max_rounds(),
+        idle_engine::mech::battle::max_rounds(),
         100.0 * agg.timeouts / agg.losses.max(1.0)
     );
 

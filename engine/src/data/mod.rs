@@ -639,6 +639,10 @@ pub struct ProfessionDef {
     pub class: String,
     #[serde(default)]
     pub contribution: String,
+    /// Its workers are their district's militia: they stand on its border tiles when the tide
+    /// comes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub defends: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

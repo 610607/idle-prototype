@@ -8,7 +8,7 @@
 
 use crate::data::{content, ArmoryDef, ArmoryTarget, Resources};
 use crate::mech::actions::{spend, ActResult};
-use crate::mech::combat::BattleInput;
+use crate::mech::battle::BattleInput;
 use crate::mech::state::*;
 use crate::{t, txt};
 

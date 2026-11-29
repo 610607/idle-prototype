@@ -3,7 +3,7 @@
 //! members with or without traits, battles, and least-squares fits of team scores.
 use idle_engine::data::{content, Stat, Tag};
 use idle_engine::kernel::geom::ring;
-use idle_engine::mech::combat::{
+use idle_engine::mech::battle::{
     self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec,
 };
 use idle_engine::mech::state::{Operative, Terrain};
@@ -126,13 +126,13 @@ pub fn member(class: &str, sample: u64, slot: u32, traits: Traits) -> Operative 
 }
 
 pub fn fight(allies: &[UnitSpec], e: &Enc, record: bool) -> BattleReport {
-    combat::simulate(&BattleInput {
+    battle::simulate(&BattleInput {
         kind: BattleKind::Route,
         allies: allies.to_vec(),
         waves: e.waves.clone(),
         ally_tags: e.ally_tags.clone(),
         enemy_tags: e.enemy_tags.clone(),
-        grounding: 0,
+        grounding: None,
         defense: false,
         record,
     })

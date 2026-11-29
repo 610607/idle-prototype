@@ -492,8 +492,11 @@ impl<'a> Battle<'a> {
             }
             self.consumed[tag.idx()] += n;
             self.units[by].tags_consumed += n;
-            if *tag == hooks::shock() && self.input.grounding > 0 {
-                let gain = self.input.grounding * n;
+            let Some(g) = self.input.grounding.clone().filter(|g| g.per_stack > 0) else {
+                continue;
+            };
+            if *tag == hooks::shock() {
+                let gain = g.per_stack * n;
                 self.warden_gain += gain;
                 let text = t!("battle.log.grounding", n = n, gain = gain);
                 self.push(
@@ -502,7 +505,7 @@ impl<'a> Battle<'a> {
                     depth,
                     None,
                     None,
-                    Some(hooks::GROUNDING_GRID),
+                    Some(&g.source),
                     gain,
                     text,
                     None,

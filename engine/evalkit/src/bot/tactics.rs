@@ -13,7 +13,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::{balance, Cond, Gambit, Target};
 use idle_engine::kernel::geom::ring;
 use idle_engine::mech::actions::pool_cap;
-use idle_engine::mech::combat::UnitSpec;
+use idle_engine::mech::battle::UnitSpec;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::operative;
 use idle_engine::mech::routes;

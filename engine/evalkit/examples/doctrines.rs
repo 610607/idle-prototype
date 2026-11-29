@@ -10,7 +10,7 @@ use evalkit::synergy;
 
 use idle_engine::data::sentence::{Sentence, Switch, When};
 use idle_engine::data::Tag;
-use idle_engine::mech::combat::UnitSpec;
+use idle_engine::mech::battle::UnitSpec;
 use idle_engine::mech::operative;
 use synergy::*;
 

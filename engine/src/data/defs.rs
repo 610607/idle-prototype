@@ -49,7 +49,7 @@ pub enum Deploy {
 pub enum Orders {
     /// 写在定义里的一串。
     Listed(Vec<Gambit>),
-    /// 按技能生成（敌人：带“消耗某标签”的技能配“敌人有这个标签”的条件，见 `combat::enemy_spec`）。
+    /// 按技能生成（敌人：带“消耗某标签”的技能配“敌人有这个标签”的条件，见 `battle::enemy_spec`）。
     Auto,
 }
 
@@ -67,6 +67,19 @@ pub struct FighterDef {
     pub deploy: Deploy,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub start_tags: Vec<(Tag, i32)>,
+    /// 生命和攻击另有来处的守军（民兵、总部守卫）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backing: Option<Backing>,
+}
+
+/// 守军的生命和攻击从哪来（数字在 `balance.json`）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Backing {
+    /// 按身后的民兵人数算。
+    Workers,
+    /// 固定的一份（总部的岗）。
+    Post,
 }
 
 /// 可放置：能放进什么槽。
@@ -202,6 +215,7 @@ pub struct DefenderDef {
     pub base: BaseStats,
     pub skills: Vec<String>,
     pub gambits: Vec<Gambit>,
+    pub backing: Backing,
 }
 
 fn tags(list: &[&str]) -> Vec<String> {
@@ -218,6 +232,7 @@ pub fn of_class(c: &ClassDef) -> EntityDef {
         orders: Orders::Listed(c.gambits.clone()),
         deploy: Deploy::Field,
         start_tags: vec![],
+        backing: None,
     });
     d.slots = vec![SlotDef {
         id: cat::EQUIPMENT.into(),
@@ -235,6 +250,7 @@ pub fn of_enemy(e: &EnemyDef) -> EntityDef {
         orders: Orders::Auto,
         deploy: Deploy::Field,
         start_tags: e.start_tags.clone(),
+        backing: None,
     });
     d
 }
@@ -253,6 +269,7 @@ pub fn of_defender(m: &DefenderDef) -> EntityDef {
         orders: Orders::Listed(m.gambits.clone()),
         deploy: Deploy::Field,
         start_tags: vec![],
+        backing: Some(m.backing),
     });
     d
 }
@@ -290,6 +307,7 @@ pub fn of_facility(f: &FacilityDef) -> EntityDef {
             orders: Orders::Listed(vec![]),
             deploy: Deploy::Support,
             start_tags: vec![],
+            backing: None,
         });
         d.effects = fx.effects.clone();
     }

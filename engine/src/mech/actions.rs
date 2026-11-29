@@ -4,7 +4,7 @@
 use crate::data::hooks;
 use crate::data::{balance, content, FacilityKind, Resources};
 use crate::kernel::geom::{self, TILES};
-use crate::mech::combat::{self, BattleKind};
+use crate::mech::battle::{self, BattleKind};
 use crate::mech::economy;
 use crate::mech::operative;
 use crate::mech::state::{Dial, EventKind, GameState, SealedSpecial, SpecialKind, Terrain};
@@ -232,12 +232,12 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     let calc = economy::calc(state);
     let setup = crate::mech::defense::surge_setup(state, &calc, tile, None, BattleKind::Counter)
         .ok_or_else(|| t!("err.no_enemy"))?;
-    let report = combat::simulate(&setup.input);
+    let report = battle::simulate(&setup.input);
     crate::mech::doctrine::note(state, &report);
     crate::mech::medic::after_battle(state, &report);
     let mut rec = setup.input.clone();
     rec.record = true;
-    let rid = state.store_report(combat::simulate(&rec));
+    let rid = state.store_report(battle::simulate(&rec));
     if report.won() {
         let clinic = district.is_some_and(|d| {
             state.cycle.district_tiles(d).any(|x| {

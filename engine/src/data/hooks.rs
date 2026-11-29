@@ -1,34 +1,32 @@
 //! 钩子：机制层按名字认的内容 id。
 //!
-//! 大多数词条只靠数据描述（效果种类 + 数字），机制层不需要知道它们叫什么。这里列的是例外：
-//! 某个 id 背后有专门的一段代码。机制层只通过这些常量引用内容 id（`engine/tests/layers.rs`
-//! 拦写死的 id），内容校验（[`check`]）保证它们在内容里都存在，改名或删掉时会报出来。
+//! 大多数内容只靠数据描述（句式、接口块、类别标签 + 数字），机制层不需要知道它们叫什么。这里
+//! 列的是例外：某个 id 背后有专门的一段代码。机制层只通过这些常量引用内容 id
+//! （`engine/tests/layers.rs` 拦写死的 id），内容校验（[`check`]）保证它们在内容里都存在，改名
+//! 或删掉时会报出来。
+//!
+//! 能用数据说清的不放这里：谁是民兵看职业的 `defends`，守军的生命和攻击从哪来看定义的
+//! `backing`，接地的日志来源是带接地句式的那个设施，驻守涨信任是特质上的地图标记，什么算住宅
+//! 看类别标签。留下来的每一项都是“规则要点名一个具体的东西”，各自的理由写在常量上。
 
 use super::Content;
 
-/// Profession whose workers are a district's militia (the defenders of its border tiles).
-pub const MILITIA: &str = "militia";
-/// Facility whose district retakes more wardenship with a won counter.
+/// Facility whose district retakes more wardenship with a won counter. Kept: the bonus is a
+/// rule of the counter-attack command about this one building, not something the building does.
 pub const CLINIC: &str = "clinic";
-/// 住宅：城区格子默认的建筑。不是设施（没有岗位和产出），只是一个可放置的定义。
+/// 住宅：城区格子默认的建筑。不是设施（没有岗位和产出），只是一个可放置的定义。留着：规则要
+/// 知道“拆掉设施以后默认盖回什么”；认一栋楼是不是住宅看类别标签，不看这个 id。
 pub const HOUSING: &str = "housing";
-/// Facility shown as the source of the grounding (shock → wardenship) log lines.
-pub const GROUNDING_GRID: &str = "grounding_grid";
-/// Trait: a garrison with it raises its district's trust.
-pub const SILVER_TONGUE: &str = "silver_tongue";
-/// Doctrine every research pool starts from (the reaction hub).
+/// Doctrine every research pool starts from (the reaction hub). Kept: where the doctrine graph
+/// starts is a rule of research.
 pub const HUB_DOCTRINE: &str = "react";
-/// Class used when a profession names none.
+/// Class used when a profession names none. Kept: a fallback has to name something.
 pub const FALLBACK_CLASS: &str = "vanguard";
-/// The crew every cycle starts with.
+/// The crew every cycle starts with. Kept: the start of a cycle is a rule.
 pub const START_CREW: [&str; 3] = ["vanguard", "marksman", "medic"];
-/// Defenders (`defenders.json`) the surge code puts in: the HQ guard at the HQ, a district's
-/// militia unit elsewhere (same id as the profession whose workers back it).
-/// Definition ids of the things that are entities without a content definition yet: board tiles,
-/// squads, districts (the entity table only needs a name for them).
-/// Tags a rule outside the tag table names: a marked unit's trait (`MarkedGainPp`), the
-/// grounding grid's wardenship from shock, and the two "times afflicted" counters operatives
-/// grow from.
+/// Tags a rule outside the tag table names: grounding turns consumed shock into wardenship,
+/// operatives grow from the times they were given shock and erosion, and the text client's
+/// sample order names mark. Kept: these rules are about one tag each.
 pub const TAG_MARK: &str = "mark";
 pub const TAG_SHOCK: &str = "shock";
 pub const TAG_EROSION: &str = "erosion";
@@ -45,10 +43,15 @@ pub fn shock() -> crate::data::Tag {
 pub fn erosion() -> crate::data::Tag {
     tag(TAG_EROSION)
 }
+/// Definition ids of the things that are entities without a content definition yet: board tiles,
+/// squads, districts, factions (the entity table only needs a name for them).
 pub const KIND_TILE: &str = "tile";
 pub const KIND_SQUAD: &str = "squad";
 pub const KIND_DISTRICT: &str = "district";
 pub const KIND_FACTION: &str = "faction";
+/// Defenders (`defenders.json`) the surge code puts in: the HQ guard at the HQ, a district's
+/// militia unit elsewhere. Kept: who stands where when nobody is garrisoned is a rule of the
+/// defence; how strong each is comes from its definition (`backing`).
 pub const HQ_GUARD: &str = "hq_guard";
 pub const MILITIA_UNIT: &str = "militia";
 /// The fixed map a new player starts on (`maps.json`).
@@ -75,15 +78,8 @@ pub fn check(c: &Content) -> Vec<String> {
     for t in [TAG_MARK, TAG_SHOCK, TAG_EROSION] {
         need(crate::data::Tag::named(t).is_some(), "tag", t);
     }
-    need(c.profession(MILITIA).is_some(), "profession", MILITIA);
     need(c.facility(CLINIC).is_some(), "facility", CLINIC);
     need(c.def(HOUSING).is_some(), "building", HOUSING);
-    need(
-        c.facility(GROUNDING_GRID).is_some(),
-        "facility",
-        GROUNDING_GRID,
-    );
-    need(c.traits.contains_key(SILVER_TONGUE), "trait", SILVER_TONGUE);
     need(c.doctrine(HUB_DOCTRINE).is_some(), "doctrine", HUB_DOCTRINE);
     need(
         c.classes.contains_key(FALLBACK_CLASS),
@@ -122,11 +118,8 @@ pub fn all() -> Vec<&'static str> {
         TAG_MARK,
         TAG_SHOCK,
         TAG_EROSION,
-        MILITIA,
         CLINIC,
         HOUSING,
-        GROUNDING_GRID,
-        SILVER_TONGUE,
         HUB_DOCTRINE,
         FALLBACK_CLASS,
         HQ_GUARD,

@@ -442,7 +442,7 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
 pub struct TripView {
     pub start: i64,
     pub end: i64,
-    pub outcome: crate::mech::combat::Outcome,
+    pub outcome: crate::mech::battle::Outcome,
     pub walked: Vec<u16>,
     pub results: Vec<TileResultView>,
     pub loot: Resources,
@@ -463,7 +463,7 @@ pub struct StopView {
     pub tile: u16,
     pub label: String,
     /// How the fight there would end (the squad did not fight it).
-    pub outcome: Option<crate::mech::combat::Outcome>,
+    pub outcome: Option<crate::mech::battle::Outcome>,
     pub report: Option<u32>,
     /// At full health the squad would win it: it stopped for lack of HP.
     pub low_hp: bool,
@@ -473,7 +473,7 @@ pub struct StopView {
 pub struct TileResultView {
     pub tile: u16,
     pub label: String,
-    pub outcome: crate::mech::combat::Outcome,
+    pub outcome: crate::mech::battle::Outcome,
     pub report: Option<u32>,
 }
 

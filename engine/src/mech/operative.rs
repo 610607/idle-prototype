@@ -8,7 +8,7 @@ use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
-use crate::mech::combat::UnitSpec;
+use crate::mech::battle::UnitSpec;
 use crate::mech::state::{Fighter, Operative, Persona, State};
 use crate::txt;
 
@@ -215,9 +215,17 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
 
 /// Map-layer effects an operative carries (routes / garrisons).
 pub fn has_map_effect(op: &Operative, item: Option<&str>, f: impl Fn(&MapMark) -> bool) -> bool {
-    effects(op, item)
+    // Read in place: this is asked for every garrison at every settlement.
+    let c = content();
+    let p = op.persona();
+    p.traits
         .iter()
-        .any(|(_, e)| sentence::marked(std::slice::from_ref(e), &f))
+        .chain(p.exp_traits.iter())
+        .filter_map(|t| c.traits.get(t))
+        .any(|d| sentence::marked(&d.effects, &f))
+        || item
+            .and_then(|eq| c.equip(eq))
+            .is_some_and(|d| sentence::marked(&d.effects, &f))
 }
 
 pub fn reveal_bonus(op: &Operative, item: Option<&str>) -> i32 {

@@ -1,6 +1,6 @@
 {
   "professions": [
-    { "id": "militia", "icon": "prof-militia", "class": "vanguard" },
+    { "id": "militia", "icon": "prof-militia", "class": "vanguard", "defends": true },
     { "id": "watchman", "icon": "prof-watchman", "class": "marksman" },
     { "id": "medic", "icon": "prof-medic", "class": "medic" },
     { "id": "worker", "icon": "prof-worker", "class": "striker" },

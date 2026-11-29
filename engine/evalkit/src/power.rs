@@ -2,12 +2,12 @@
 //!
 //! A side's strength S = √(ΣEHP × ΣDPR); an encounter's D = √(Σ waves S²) because HP carries over
 //! between waves (Lanchester square law); ρ = (S / D)². EHP = hp × (1 + def / k), with k from the
-//! mitigation in `combat` (damage × base / (base + def × k)); DPR is atk (spd only orders turns).
+//! mitigation in `battle` (damage × base / (base + def × k)); DPR is atk (spd only orders turns).
 //! Skills, tags, traits and reactions are left out on purpose: `calibrate` measures how much of the
 //! outcome this simple index explains and what it misses.
-use idle_engine::mech::combat::{BattleInput, UnitSpec};
+use idle_engine::mech::battle::{BattleInput, UnitSpec};
 
-/// `combat`: mitigated = raw × base / (base + def × k) (balance.json `battle_def_base`,
+/// `battle`: mitigated = raw × base / (base + def × k) (balance.json `battle_def_base`,
 /// `battle_def_k`), so defence `base / k` halves the damage.
 pub fn def_k() -> f64 {
     let b = idle_engine::data::balance();
@@ -48,11 +48,11 @@ pub struct Sample {
 }
 
 pub fn sample(input: &BattleInput, ring: i32) -> Sample {
-    let rep = idle_engine::mech::combat::simulate(input);
+    let rep = idle_engine::mech::battle::simulate(input);
     let (hp, max) = rep
         .units
         .iter()
-        .filter(|u| u.side == idle_engine::mech::combat::Side::Ally)
+        .filter(|u| u.side == idle_engine::mech::battle::Side::Ally)
         .fold((0.0, 0.0), |(h, m), u| {
             (h + u.hp.max(0) as f64, m + u.max_hp as f64)
         });

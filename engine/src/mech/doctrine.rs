@@ -7,7 +7,7 @@ use crate::data::hooks;
 use crate::data::{balance, content, DoctrineDef, OrgPerks};
 use crate::mech::actions::ActResult;
 use crate::mech::attrs;
-use crate::mech::combat::{BattleInput, BattleReport};
+use crate::mech::battle::{BattleInput, BattleReport};
 use crate::mech::state::*;
 use crate::{l10n, t, txt};
 
@@ -197,7 +197,7 @@ pub fn apply<S: AsRef<str>>(held: impl IntoIterator<Item = S>, input: &mut Battl
                     Some(m) => attrs::put(u, [m]),
                     None => u
                         .effects
-                        .push((crate::mech::combat::Source::doctrine(id), e.clone())),
+                        .push((crate::mech::battle::Source::doctrine(id), e.clone())),
                 }
             }
         }
@@ -304,7 +304,7 @@ mod tests {
             assert_eq!(u.max_hp, base.max_hp + 12);
             assert_eq!(u.def, base.def + 3);
             assert!(u.effects.iter().any(|(src, e)| *src
-                == crate::mech::combat::Source::doctrine("react")
+                == crate::mech::battle::Source::doctrine("react")
                 && *e == Sentence::rule(Switch::TagReactions)));
         }
     }
@@ -312,7 +312,7 @@ mod tests {
     #[test]
     fn reactions_light_up_the_codex_once() {
         let mut s = started(5);
-        let mut report = crate::mech::combat::simulate(&crate::mech::routes::route_battle(
+        let mut report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
             &s,
             &[],
             crate::kernel::geom::neighbors(crate::kernel::geom::HQ)

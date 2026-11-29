@@ -8,7 +8,7 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::{self, content, hooks};
 use idle_engine::kernel::entity::{EntityId, Place};
-use idle_engine::mech::combat::{self, BattleInput, BattleKind};
+use idle_engine::mech::battle::{self, BattleInput, BattleKind};
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::economy;
 use idle_engine::mech::query::Built;
@@ -66,13 +66,13 @@ fn the_probe_fights_in_a_squad() {
     assert_eq!(cy.squad_of(cy.operative(probe).unwrap()), Some(squad));
     let unit = cy.fielded(cy.operative(probe).unwrap());
     let enemy = content().enemies.keys().next().unwrap().clone();
-    let report = combat::simulate(&BattleInput {
+    let report = battle::simulate(&BattleInput {
         kind: BattleKind::Route,
         allies: vec![unit],
-        waves: vec![vec![combat::enemy_spec(&enemy, 0, 10_000)]],
+        waves: vec![vec![battle::enemy_spec(&enemy, 0, 10_000)]],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: 0,
+        grounding: None,
         defense: false,
         record: false,
     });

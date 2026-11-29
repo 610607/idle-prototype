@@ -6,6 +6,7 @@
 //! pace (`Pace::hour_secs`). On a random map both are the one hourly settlement.
 
 use crate::data::hooks;
+use crate::data::sentence::MapMark;
 use crate::data::{balance, content, FacilityKind};
 use crate::kernel::geom::{self, TILES};
 use crate::mech::operative::{self, Origin};
@@ -138,7 +139,13 @@ pub fn calc(state: &GameState) -> EconCalc {
         // Housed residents who trust you turn out as volunteers when the tide comes.
         let housed = d.population.min(dc.housing);
         dc.volunteers = (housed * d.trust / b.volunteer_div.max(1)).min(b.volunteer_cap);
-        dc.militia = dc.workers.get(hooks::MILITIA).copied().unwrap_or(0) + dc.volunteers;
+        let defending: i32 = c
+            .professions
+            .iter()
+            .filter(|p| p.defends)
+            .filter_map(|p| dc.workers.get(&p.id))
+            .sum();
+        dc.militia = defending + dc.volunteers;
         out.districts.push(dc);
     }
 
@@ -281,7 +288,7 @@ pub fn calc(state: &GameState) -> EconCalc {
         }
         let talker = cy.garrisons().any(|(o, tile)| {
             cy.district_of(tile) == Some(d.id)
-                && o.persona().traits.iter().any(|t| t == hooks::SILVER_TONGUE)
+                && operative::has_map_effect(o, cy.equipment(o), |m| *m == MapMark::TrustGarrison)
         });
         if talker {
             factors.push(("trust.garrison", 3));

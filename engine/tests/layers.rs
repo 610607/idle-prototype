@@ -337,3 +337,125 @@ fn clients_read_state_through_queries() {
         bad.join("\n")
     );
 }
+
+/// The non-test, non-comment lines of every mechanics source file, as (file, line number, raw
+/// line, line with comments and string contents removed).
+fn mech_lines() -> Vec<(String, usize, String, String)> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/mech");
+    let mut fs = Vec::new();
+    files(&src, &mut fs);
+    fs.sort();
+    let mut out = Vec::new();
+    for f in fs {
+        let text = std::fs::read_to_string(&f).unwrap();
+        let name = f.file_name().unwrap().to_string_lossy().to_string();
+        for (n, line) in body(&text).lines().enumerate() {
+            if line.trim_start().starts_with("//") {
+                continue;
+            }
+            out.push((name.clone(), n + 1, line.to_string(), code(line)));
+        }
+    }
+    out
+}
+
+fn report(what: &str, bad: Vec<String>) {
+    assert!(bad.is_empty(), "{what}:\n{}", bad.join("\n"));
+}
+
+/// No special cases (docs/design-v2-refactor.md, “没有特例”怎么查): the mechanics tell what a
+/// thing is by the interface blocks and category tags of its definition, never by how its key
+/// is spelled.
+#[test]
+fn mechanics_do_not_tell_identity_by_prefix() {
+    let mut bad = Vec::new();
+    for (f, n, raw, _) in mech_lines() {
+        for call in ["starts_with(\"", "strip_prefix(\"", "split_once(\""] {
+            let mut rest = raw.as_str();
+            while let Some(i) = rest.find(call) {
+                rest = &rest[i + call.len()..];
+                let lit = rest.split('"').next().unwrap_or("");
+                if lit.ends_with(':') {
+                    bad.push(format!("{f}:{n}: {call}{lit}\")"));
+                }
+            }
+        }
+    }
+    report(
+        "identity read off a key's prefix in the mechanics layer",
+        bad,
+    );
+}
+
+/// A unit that only supports (a building standing with the defenders) is said by its
+/// definition's deploy mode, not by a flag on the unit.
+#[test]
+fn mechanics_have_no_fixture_flag() {
+    let mut bad = Vec::new();
+    for (f, n, _, c) in mech_lines() {
+        let c: String = c.split_whitespace().collect();
+        if c.contains("fixture:bool") {
+            bad.push(format!("{f}:{n}"));
+        }
+    }
+    report("a `fixture: bool` field in the mechanics layer", bad);
+}
+
+/// Per-tag numbers live in `data::Stacks`, which is as long as the tag table: no array in the
+/// mechanics is written with the number of tags as its length.
+#[test]
+fn mechanics_have_no_array_as_long_as_the_tag_table() {
+    let tags: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("content/tags.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let n_tags = tags.as_array().unwrap().len();
+    let pat = format!(";{n_tags}]");
+    let mut bad = Vec::new();
+    for (f, n, _, c) in mech_lines() {
+        let c: String = c.split_whitespace().collect();
+        if c.contains(&pat) {
+            bad.push(format!("{f}:{n}"));
+        }
+    }
+    report(
+        "an array as long as the tag table in the mechanics layer (use data::Stacks)",
+        bad,
+    );
+}
+
+/// What kind of thing an entity is is asked of its definition (an interface block, a category
+/// tag), not by comparing its definition id with a name: no `def == hooks::…`, `.def_id == …`.
+#[test]
+fn mechanics_do_not_branch_on_definition_ids() {
+    let mut bad = Vec::new();
+    for (f, n, _, c) in mech_lines() {
+        // Spaces around the comparison removed, word boundaries kept.
+        let c = c
+            .replace(" ==", "==")
+            .replace("== ", "==")
+            .replace(" !=", "!=")
+            .replace("!= ", "!=");
+        for field in ["def", ".def", ".def_id", ".id"] {
+            for op in ["==", "!="] {
+                for rhs in ["hooks::", "\""] {
+                    let pat = format!("{field}{op}{rhs}");
+                    let hit = c.match_indices(&pat).any(|(i, _)| {
+                        // A whole word before the operator: `def`, not `undef`.
+                        field.starts_with('.') || !c[..i].ends_with(ident)
+                    });
+                    if hit {
+                        bad.push(format!("{f}:{n}: {field} {op} {rhs}…"));
+                    }
+                }
+            }
+        }
+    }
+    bad.dedup();
+    report(
+        "a definition id compared with a name in the mechanics layer (ask the definition for \
+         an interface block or a category tag)",
+        bad,
+    );
+}

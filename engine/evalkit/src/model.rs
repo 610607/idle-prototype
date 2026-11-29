@@ -14,11 +14,11 @@
 //! fitted on.
 use crate::power::{self, Sample};
 use crate::synergy;
-use idle_engine::mech::combat::{self, BattleInput, BattleKind, Side, UnitSpec};
+use idle_engine::mech::battle::{self, BattleInput, BattleKind, Side, UnitSpec};
 use idle_engine::mech::operative;
 use std::collections::BTreeMap;
 
-/// Damage multiplier after defence (`combat`: × base / (base + def × k), balance.json
+/// Damage multiplier after defence (`battle`: × base / (base + def × k), balance.json
 /// `battle_def_base`, `battle_def_k`).
 pub fn mitig(def: f64) -> f64 {
     1.0 / (1.0 + def / power::def_k())
@@ -79,7 +79,7 @@ pub fn profile() -> Profile {
         for encs in pool.iter().skip(1) {
             for e in encs {
                 let input = battle(&specs, e);
-                let rep = combat::simulate(&input);
+                let rep = battle::simulate(&input);
                 if !rep.won() || rep.rounds == 0 {
                     continue;
                 }
@@ -143,15 +143,15 @@ pub fn profile() -> Profile {
         damage: 0,
     };
     for id in c.enemies.keys() {
-        let e = combat::enemy_spec(id, 4, 10_000);
+        let e = battle::enemy_spec(id, 4, 10_000);
         let atk = e.atk as f64;
-        let rep = combat::simulate(&BattleInput {
+        let rep = battle::simulate(&BattleInput {
             kind: BattleKind::Route,
             allies: vec![dummy.clone()],
             waves: vec![vec![e]],
             ally_tags: vec![],
             enemy_tags: vec![],
-            grounding: 0,
+            grounding: None,
             defense: false,
             record: false,
         });
@@ -197,7 +197,7 @@ pub fn battle(allies: &[UnitSpec], e: &synergy::Enc) -> BattleInput {
         waves: e.waves.clone(),
         ally_tags: e.ally_tags.clone(),
         enemy_tags: e.enemy_tags.clone(),
-        grounding: 0,
+        grounding: None,
         defense: false,
         record: false,
     }
@@ -289,7 +289,7 @@ pub fn margins(
     input: &BattleInput,
     classes: &dyn Fn(&UnitSpec) -> Option<String>,
 ) -> Margins {
-    let cap = combat::max_rounds() as f64;
+    let cap = battle::max_rounds() as f64;
     let sq = squad(p, input, classes);
     let mut output = f64::INFINITY;
     let mut loss = 0.0;
@@ -531,7 +531,7 @@ pub fn pace(
                 let w = terms(p, &input, &cls);
                 rounds.push(Some(
                     w.iter()
-                        .map(|x| x.kill.min(combat::max_rounds() as f64))
+                        .map(|x| x.kill.min(battle::max_rounds() as f64))
                         .sum::<f64>(),
                 ));
                 margin.push(Some(margins(p, &input, &cls).strength()));

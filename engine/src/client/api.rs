@@ -6,7 +6,7 @@ use crate::data::{balance, Resources};
 use crate::kernel::geom;
 use crate::kernel::save;
 use crate::l10n::Text;
-use crate::mech::combat::{self, BattleReport};
+use crate::mech::battle::{self, BattleReport};
 use crate::mech::commands::{self, Command};
 use crate::mech::economy;
 use crate::mech::field::{self, Ask};
@@ -97,7 +97,7 @@ pub struct RouteStep {
     pub tile: u16,
     pub label: String,
     pub fought: bool,
-    pub outcome: Option<combat::Outcome>,
+    pub outcome: Option<battle::Outcome>,
     pub rounds: u32,
 }
 
@@ -107,7 +107,7 @@ pub struct RoutePreview {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     pub steps: Vec<RouteStep>,
-    pub outcome: Option<combat::Outcome>,
+    pub outcome: Option<battle::Outcome>,
     pub minutes: i64,
     /// The duration in seconds, on a fixed map only (its pace counts in seconds).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -564,7 +564,7 @@ impl Engine {
             let (hp, max) = r
                 .units
                 .iter()
-                .filter(|u| u.side == combat::Side::Ally)
+                .filter(|u| u.side == battle::Side::Ally)
                 .fold((0, 0), |a, u| (a.0 + u.hp.max(0), a.1 + u.max_hp));
             (
                 r.won(),
@@ -686,7 +686,7 @@ impl Engine {
         let (_, input) = trip.inputs.iter().find(|(i, _)| *i == tile)?;
         let mut rec = input.clone();
         rec.record = true;
-        Some(combat::simulate(&rec))
+        Some(battle::simulate(&rec))
     }
 
     /// What a route would do if the squad left now with it.

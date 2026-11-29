@@ -9,7 +9,7 @@ use crate::data::maps::Pace;
 use crate::data::{balance, content, FacilityDef, FixtureDef, Row};
 use crate::kernel::geom;
 use crate::mech::attrs::{attrs_of, Probe, Scene};
-use crate::mech::combat::{self, BattleInput, BattleKind, UnitSpec};
+use crate::mech::battle::{self, BattleInput, BattleKind, UnitSpec};
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::field::{self, Occasion};
 use crate::mech::state::{EventKind, GameState, Terrain, TideEntry};
@@ -30,10 +30,10 @@ pub fn next_surge_after(pace: &Pace, i: u16, t: i64) -> i64 {
     phase + k * pace.surge_interval
 }
 
-/// A defender that is not an operative (the HQ guard, a militia unit), from its definition
-/// (`defenders.json`): row, skills, default orders, defence, speed and points. Health and attack
-/// come from the balance table through the attribute pipeline (`mech::attrs`, the scene stage).
-fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
+/// A unit straight from a definition that can fight, with no person behind it (the HQ guard, a
+/// militia unit; any other definition with a fighter block works the same): row, skills, default
+/// orders, and the numbers the attribute pipeline gives it in `scene` (`mech::attrs`).
+pub fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
     let d = content()
         .def(id)
         .unwrap_or_else(|| panic!("defender {id} has no definition"));
@@ -87,7 +87,7 @@ pub(crate) fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
         effects: fx
             .effects
             .iter()
-            .map(|e| (combat::Source::facility(&f.id), e.clone()))
+            .map(|e| (battle::Source::facility(&f.id), e.clone()))
             .collect(),
         start_tags: vec![],
         deploy: Deploy::Support,
@@ -212,7 +212,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     let Some(setup) = surge_setup(state, calc, tile, None, BattleKind::Surge) else {
         return;
     };
-    let report = combat::simulate(&setup.input);
+    let report = battle::simulate(&setup.input);
     crate::mech::doctrine::note(state, &report);
     let held = report.won();
     let gain = report.warden_gain;
@@ -280,7 +280,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
         if !forecasting {
             let mut rec = setup.input.clone();
             rec.record = true;
-            let full = combat::simulate(&rec);
+            let full = battle::simulate(&rec);
             let rid = state.store_report(full);
             let label = geom::label(tile);
             let lost = report
@@ -391,6 +391,6 @@ mod tests {
         assert!(setup.input.allies.iter().all(|u| u
             .effects
             .iter()
-            .any(|(src, _)| *src == combat::Source::facility("clinic"))));
+            .any(|(src, _)| *src == battle::Source::facility("clinic"))));
     }
 }

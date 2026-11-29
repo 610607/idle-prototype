@@ -1,6 +1,6 @@
 //! Print one battle log: `cargo run --example battle`.
 use idle_engine::data::content;
-use idle_engine::mech::combat::*;
+use idle_engine::mech::battle::*;
 
 fn ally(class: &str, key: &str) -> UnitSpec {
     let cl = &content().classes[class];
@@ -41,7 +41,7 @@ fn main() {
         ]],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: 1,
+        grounding: idle_engine::mech::battle::Grounding::of("grounding_grid", 1),
         defense: true,
         record: true,
     };

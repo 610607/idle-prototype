@@ -11,7 +11,7 @@
 use crate::data::sentence::{self, Sentence, Who};
 use crate::data::{balance, content, FacilityDef, Tag};
 use crate::kernel::geom;
-use crate::mech::combat::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
+use crate::mech::battle::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::defense::{self, ClaimForecast};
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::state::{GameState, SpecialKind, Trip};
@@ -173,7 +173,7 @@ pub fn stage(
     let mut ally_tags: Vec<(Tag, i32)> = m.map(|m| m.ally_tags.clone()).unwrap_or_default();
     let mut enemy_tags: Vec<(Tag, i32)> = m.map(|m| m.enemy_tags.clone()).unwrap_or_default();
     let mut allies = ours.stands;
-    let mut grounding = 0;
+    let mut grounding = None;
     let (kind, defense) = match *occasion {
         Occasion::Route { tile } => (
             if cy.tile(tile).special == Some(SpecialKind::Core) {
@@ -186,7 +186,7 @@ pub fn stage(
         Occasion::Defence { tile, kind, calc } => {
             // 范围内的设施：给守军和来犯的标签，借给每个守军的效果（同一种只借一次）；脚下
             // 的接地网。然后是街区政策给守军的标签。
-            let mut lent: Vec<(combat::Source, Sentence)> = Vec::new();
+            let mut lent: Vec<(battle::Source, Sentence)> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
             for (i, f) in working(state, calc) {
                 if geom::manhattan(i, tile) <= f.radius {
@@ -198,14 +198,14 @@ pub fn stage(
                             lent.extend(
                                 fx.defender_effects
                                     .iter()
-                                    .map(|e| (combat::Source::facility(&f.id), e.clone())),
+                                    .map(|e| (battle::Source::facility(&f.id), e.clone())),
                             );
                         }
                     }
                 }
                 let g = sentence::grounding(&f.defence);
                 if i == tile && g > 0 {
-                    grounding = g;
+                    grounding = battle::Grounding::of(&f.id, g);
                 }
             }
             if let Some(p) = policy_of(state, tile) {
@@ -315,7 +315,7 @@ fn defence(
     let calc = economy::calc(state);
     let mut setup = defense::surge_setup(state, &calc, tile, op, BattleKind::Surge)?;
     setup.input.record = record;
-    Some((combat::simulate(&setup.input), setup.source))
+    Some((battle::simulate(&setup.input), setup.source))
 }
 
 /// What the surges on a claimable tile would do once it is claimed. The claim line shows it, so

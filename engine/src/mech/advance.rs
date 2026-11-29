@@ -202,7 +202,7 @@ pub fn check(state: &GameState, squad: u32, route: &[u16]) -> Result<(), Advance
     let lost = trip
         .results
         .iter()
-        .find(|r| r.outcome != crate::mech::combat::Outcome::Victory)
+        .find(|r| r.outcome != crate::mech::battle::Outcome::Victory)
         .map(|r| r.tile);
     if let Some(at) = trip.stopped_at.or(lost) {
         let label = geom::label(at);

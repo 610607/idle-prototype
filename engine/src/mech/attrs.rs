@@ -18,11 +18,11 @@
 //! bonuses over the whole `BattleInput` (`doctrine::apply`, `armory::apply`). Those two hand the
 //! very same stage 6 and 7 modifiers to units that are already built, through [`put`].
 
-use crate::data::defs::{cat, Deploy, EntityDef};
+use crate::data::defs::{cat, Backing, Deploy, EntityDef};
 use crate::data::sentence::{Outcome, Sentence};
-use crate::data::{balance, content, hooks, ArmoryTarget, Stat};
+use crate::data::{balance, content, ArmoryTarget, Stat};
 use crate::mech::armory::{self, Levels};
-use crate::mech::combat::UnitSpec;
+use crate::mech::battle::UnitSpec;
 use crate::mech::state::{GameState, Persona};
 
 /// The attribute every fighter without a persona has (enemies, militia, the HQ guard).
@@ -242,7 +242,8 @@ fn scene_mods(d: &EntityDef, scene: &Scene) -> Vec<Mod> {
         out.push(Mod::Floor);
         out.push(Mod::add_def((ring - 1).max(0) / 2));
     }
-    if d.id == hooks::MILITIA_UNIT {
+    let backing = d.fighter.as_ref().and_then(|f| f.backing);
+    if backing == Some(Backing::Workers) {
         let m = scene.militia;
         out.push(Mod::Add {
             hp: b.militia_base_hp + b.militia_hp_per * m,
@@ -252,7 +253,7 @@ fn scene_mods(d: &EntityDef, scene: &Scene) -> Vec<Mod> {
             pp: 0,
         });
     }
-    if d.id == hooks::HQ_GUARD {
+    if backing == Some(Backing::Post) {
         out.push(Mod::Add {
             hp: b.hq_guard_hp,
             atk: b.hq_guard_atk,

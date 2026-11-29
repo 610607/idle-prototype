@@ -1,6 +1,6 @@
 //! Defence curve: how often base militia (0/4/8 workers) and one starter hold a surge, by source ring.
 use idle_engine::kernel::geom::ring;
-use idle_engine::mech::combat::{self, enemy_spec, BattleInput, BattleKind};
+use idle_engine::mech::battle::{self, enemy_spec, BattleInput, BattleKind};
 use idle_engine::mech::defense::militia_units;
 use idle_engine::mech::state::Terrain;
 use idle_engine::{kernel::rng::Rng, mech::mapgen, mech::operative};
@@ -50,14 +50,14 @@ fn main() {
                         .collect::<Vec<_>>()
                 })
                 .collect();
-            let fight = |allies: Vec<combat::UnitSpec>| {
-                combat::simulate(&BattleInput {
+            let fight = |allies: Vec<battle::UnitSpec>| {
+                battle::simulate(&BattleInput {
                     kind: BattleKind::Surge,
                     allies,
                     waves: waves.clone(),
                     ally_tags: vec![],
                     enemy_tags: vec![],
-                    grounding: 0,
+                    grounding: None,
                     defense: true,
                     record: false,
                 })
@@ -77,13 +77,13 @@ fn main() {
             if fight([vec![starters[0].clone()], militia_units(8)].concat()) {
                 rows[r][6] += 1;
             }
-            let sq = combat::simulate(&BattleInput {
+            let sq = battle::simulate(&BattleInput {
                 kind: BattleKind::Route,
                 allies: starters.to_vec(),
                 waves: full.clone(),
                 ally_tags: vec![],
                 enemy_tags: vec![],
-                grounding: 0,
+                grounding: None,
                 defense: false,
                 record: false,
             });

@@ -17,7 +17,7 @@
 //! content has a 词条 the card does not list, so a new one cannot land unpriced.
 use crate::synergy;
 use idle_engine::data::content;
-use idle_engine::mech::combat::{self, BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::battle::{self, BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::operative;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -98,14 +98,14 @@ fn score(specs: &[UnitSpec], doctrine: Option<&str>, pool: &[Vec<synergy::Enc>])
                 waves: e.waves.clone(),
                 ally_tags: e.ally_tags.clone(),
                 enemy_tags: e.enemy_tags.clone(),
-                grounding: 0,
+                grounding: None,
                 defense: false,
                 record: false,
             };
             if let Some(d) = doctrine {
                 idle_engine::mech::doctrine::apply(&[d.to_string()], &mut input);
             }
-            if combat::simulate(&input).won() {
+            if battle::simulate(&input).won() {
                 wins += 1;
             }
         }

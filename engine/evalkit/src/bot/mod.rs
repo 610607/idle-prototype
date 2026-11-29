@@ -150,7 +150,7 @@ fn route_for(deep_first: bool, e: &mut Engine, squad: u32) -> Option<Vec<u16>> {
         if p.ok
             && p.stopped.is_none()
             && p.outcome
-                .map(|o| o == idle_engine::mech::combat::Outcome::Victory)
+                .map(|o| o == idle_engine::mech::battle::Outcome::Victory)
                 .unwrap_or(false)
         {
             return Some(vec![*t]);
@@ -160,7 +160,7 @@ fn route_for(deep_first: bool, e: &mut Engine, squad: u32) -> Option<Vec<u16>> {
             if p.ok
                 && p.stopped.is_none()
                 && p.outcome
-                    .map(|o| o == idle_engine::mech::combat::Outcome::Victory)
+                    .map(|o| o == idle_engine::mech::battle::Outcome::Victory)
                     .unwrap_or(false)
             {
                 return Some(vec![n, *t]);
@@ -190,7 +190,7 @@ fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
     targets.into_iter().map(|(_, t)| t).find(|t| {
         let p = e.preview_route(squad, &[*t]);
         p.ok && p.steps.first().is_some_and(|s| s.fought)
-            && p.outcome == Some(idle_engine::mech::combat::Outcome::Victory)
+            && p.outcome == Some(idle_engine::mech::battle::Outcome::Victory)
     })
 }
 
@@ -399,7 +399,7 @@ impl Bot {
                 }
             }
             if let (true, Some(w)) = (self.policy.assault, wall) {
-                let mild = w.outcome == Some(idle_engine::mech::combat::Outcome::Planned);
+                let mild = w.outcome == Some(idle_engine::mech::battle::Outcome::Planned);
                 if mild && !sq.force && !self.assaulted.contains(&w.tile) {
                     let tile = w.tile;
                     if self.act(e, &Command::Assault { squad: s.id }).is_ok() {

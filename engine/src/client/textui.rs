@@ -11,7 +11,7 @@ use crate::client::view::{OpView, View};
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Stat, Tag, Target};
 use crate::kernel::geom;
-use crate::mech::combat::Outcome;
+use crate::mech::battle::Outcome;
 use crate::mech::commands::Command;
 use crate::mech::state::{Dial, Phase};
 use crate::t;

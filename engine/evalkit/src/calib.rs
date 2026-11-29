@@ -11,7 +11,7 @@ use crate::run::{self, Persona};
 use crate::synergy;
 use idle_engine::client::api::Engine;
 use idle_engine::kernel::geom::ring;
-use idle_engine::mech::combat::{BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::battle::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::operative;
 use idle_engine::mech::routes;
 
@@ -29,7 +29,7 @@ fn input(allies: &[UnitSpec], e: &synergy::Enc) -> BattleInput {
         waves: e.waves.clone(),
         ally_tags: e.ally_tags.clone(),
         enemy_tags: e.enemy_tags.clone(),
-        grounding: 0,
+        grounding: None,
         defense: false,
         record: false,
     }
@@ -255,7 +255,7 @@ pub fn numbers() {
                         .iter()
                         .map(|w| {
                             w.iter()
-                                .map(|id| idle_engine::mech::combat::enemy_spec(id, r, 10_000))
+                                .map(|id| idle_engine::mech::battle::enemy_spec(id, r, 10_000))
                                 .collect()
                         })
                         .collect();

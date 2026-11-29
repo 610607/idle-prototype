@@ -1,6 +1,6 @@
 //! Readings of the game state that several parts of the kit share (probes, calibration, the
 //! strength series).
-use idle_engine::mech::combat::UnitSpec;
+use idle_engine::mech::battle::UnitSpec;
 use idle_engine::mech::operative;
 use idle_engine::mech::state::{GameState, Terrain};
 

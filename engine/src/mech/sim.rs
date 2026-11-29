@@ -9,7 +9,7 @@ use crate::kernel::clock::{self, Timeline};
 use crate::kernel::geom::TILES;
 use crate::kernel::rng::Rng;
 use crate::mech::actions;
-use crate::mech::combat::BattleReport;
+use crate::mech::battle::BattleReport;
 use crate::mech::defense;
 use crate::mech::economy;
 use crate::mech::mapgen;
