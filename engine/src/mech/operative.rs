@@ -2,7 +2,8 @@
 //! No levels or XP; experience grows new traits from what they actually do.
 
 use crate::data::defs::Deploy;
-use crate::data::{content, Stat, TraitEffect};
+use crate::data::sentence::{self, MapMark, Sentence};
+use crate::data::{content, Stat};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
@@ -123,7 +124,7 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
 /// tagged with their source id. The item is passed in because an operative only stores which item
 /// entity it carries: callers with a state ask `Cycle::equipment`, callers measuring a what-if
 /// pass whatever they are trying.
-pub fn effects(op: &Operative, item: Option<&str>) -> Vec<(String, TraitEffect)> {
+pub fn effects(op: &Operative, item: Option<&str>) -> Vec<(String, Sentence)> {
     let c = content();
     let mut out = Vec::new();
     let p = op.persona();
@@ -203,7 +204,7 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
         orders,
         effects: effects(op, item)
             .into_iter()
-            .filter(|(_, e)| !matches!(e, TraitEffect::Stat { .. }))
+            .filter(|(_, e)| !e.only_stats())
             .map(|(s, e)| (s.into(), e))
             .collect(),
         start_tags: vec![],
@@ -213,19 +214,18 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
 }
 
 /// Map-layer effects an operative carries (routes / garrisons).
-pub fn has_map_effect(
-    op: &Operative,
-    item: Option<&str>,
-    f: impl Fn(&TraitEffect) -> bool,
-) -> bool {
-    effects(op, item).iter().any(|(_, e)| f(e))
+pub fn has_map_effect(op: &Operative, item: Option<&str>, f: impl Fn(&MapMark) -> bool) -> bool {
+    effects(op, item)
+        .iter()
+        .any(|(_, e)| sentence::marked(std::slice::from_ref(e), &f))
 }
 
 pub fn reveal_bonus(op: &Operative, item: Option<&str>) -> i32 {
     effects(op, item)
         .iter()
-        .map(|(_, e)| match e {
-            TraitEffect::RevealBonus { tiles } => *tiles,
+        .flat_map(|(_, e)| &e.then)
+        .map(|o| match o {
+            sentence::Outcome::Map(MapMark::RevealBonus(tiles)) => *tiles,
             _ => 0,
         })
         .sum()
@@ -311,9 +311,6 @@ mod tests {
         let op = generate(&mut Rng::new(1), 7, "old_postman", &origin());
         assert!(op.persona().traits.contains(&"barrier_runner".to_string()));
         assert_eq!(op.persona().rarity, 3);
-        assert!(has_map_effect(&op, None, |e| matches!(
-            e,
-            TraitEffect::CrossBarrier
-        )));
+        assert!(has_map_effect(&op, None, |e| *e == MapMark::CrossBarrier));
     }
 }

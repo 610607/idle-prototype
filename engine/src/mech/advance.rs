@@ -9,7 +9,8 @@
 //! and stops with the reason kept (`Advance::stop`, unrendered text), the squad standing by.
 //! Once the target is cleared the order ends with an event.
 
-use crate::data::{balance, TraitEffect};
+use crate::data::balance;
+use crate::data::sentence::MapMark;
 use crate::kernel::geom;
 use crate::l10n::Text;
 use crate::mech::routes;
@@ -41,8 +42,8 @@ fn enterable(cy: &Cycle, cross: bool, fog: bool, i: u16) -> bool {
 fn reach(state: &GameState, squad: u32) -> (bool, bool) {
     let members: Vec<u32> = state.cycle.members(squad).collect();
     (
-        routes::squad_effect(state, &members, |e| matches!(e, TraitEffect::CrossBarrier)),
-        routes::squad_effect(state, &members, |e| matches!(e, TraitEffect::FogWalk)),
+        routes::squad_effect(state, &members, |e| *e == MapMark::CrossBarrier),
+        routes::squad_effect(state, &members, |e| *e == MapMark::FogWalk),
     )
 }
 

@@ -7,7 +7,8 @@
 //! back (`Trip::stopped_at`) and keeps patrolling the ground behind it, so idle offense never loses.
 //! Fighting through anyway is the player's call (`Command::Assault`), and a lost hard fight rests.
 
-use crate::data::{balance, content, Resources, TraitEffect};
+use crate::data::sentence::MapMark;
+use crate::data::{balance, content, Resources};
 use crate::kernel::geom;
 use crate::mech::combat::{self, BattleInput, Outcome, UnitSpec};
 use crate::mech::field::{self, Lineup, Occasion};
@@ -20,7 +21,7 @@ use std::collections::BTreeMap;
 pub fn squad_effect(
     state: &GameState,
     members: &[u32],
-    f: impl Fn(&TraitEffect) -> bool + Copy,
+    f: impl Fn(&MapMark) -> bool + Copy,
 ) -> bool {
     members
         .iter()
@@ -46,8 +47,8 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
     if route.len() > b.route_max_len {
         return Err(t!("err.route_too_long", n = b.route_max_len));
     }
-    let cross = squad_effect(state, members, |e| matches!(e, TraitEffect::CrossBarrier));
-    let fog = squad_effect(state, members, |e| matches!(e, TraitEffect::FogWalk));
+    let cross = squad_effect(state, members, |e| *e == MapMark::CrossBarrier);
+    let fog = squad_effect(state, members, |e| *e == MapMark::FogWalk);
     for (k, &i) in route.iter().enumerate() {
         if i as usize >= cy.tile_count() {
             return Err(t!("err.no_tile"));

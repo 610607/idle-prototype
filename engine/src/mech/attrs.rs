@@ -19,7 +19,8 @@
 //! very same stage 6 and 7 modifiers to units that are already built, through [`put`].
 
 use crate::data::defs::{cat, Deploy, EntityDef};
-use crate::data::{balance, content, hooks, ArmoryTarget, Stat, TraitEffect};
+use crate::data::sentence::{Outcome, Sentence};
+use crate::data::{balance, content, hooks, ArmoryTarget, Stat};
 use crate::mech::armory::{self, Levels};
 use crate::mech::combat::UnitSpec;
 use crate::mech::state::{GameState, Persona};
@@ -70,9 +71,9 @@ impl Mod {
     }
 
     /// The modifier a stat effect stands for (other effects carry no numbers).
-    pub fn of_effect(e: &TraitEffect) -> Option<Mod> {
-        match e {
-            TraitEffect::Stat {
+    pub fn of_effect(e: &Sentence) -> Option<Mod> {
+        e.then.iter().find_map(|o| match o {
+            Outcome::Stats {
                 hp,
                 atk,
                 def,
@@ -86,7 +87,7 @@ impl Mod {
                 pp: *pp,
             }),
             _ => None,
-        }
+        })
     }
 }
 

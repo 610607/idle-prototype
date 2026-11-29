@@ -8,11 +8,10 @@
 use crate::data::defs::Deploy;
 use crate::data::hooks;
 use crate::data::sentence::{
-    book, of_trait, Check, Do, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When,
-    Who,
+    Check, Do, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
 };
 use crate::data::{
-    balance, content, Cond, Gauge, Row, Stacks, Stat, Tag, TagBonus, TakenMode, Target, TraitEffect,
+    balance, content, Cond, Gauge, Row, Stacks, Stat, Tag, TagBonus, TakenMode, Target,
 };
 use crate::kernel::entity::{EntityId, HIGH};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
@@ -86,7 +85,7 @@ pub struct UnitSpec {
     /// Tactic rules, as orders.
     pub orders: Vec<Order>,
     /// Combat-relevant effects from traits and equipment, with the id of their source.
-    pub effects: Vec<(Source, TraitEffect)>,
+    pub effects: Vec<(Source, Sentence)>,
     pub start_tags: Vec<(Tag, i32)>,
     /// How the unit stands in the fight (`FighterDef::deploy`). A supporting unit (a facility
     /// standing with the defenders) cannot be targeted, has no turn of its own and never counts
@@ -366,7 +365,7 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
     // carrying it.
     let mut orders = Vec::new();
     for s in &e.skills {
-        let consume_tag = book().skills[s].then.iter().find_map(|o| match o {
+        let consume_tag = c.skills[s].rule.then.iter().find_map(|o| match o {
             Then::Damage {
                 consume: Some(TagBonus { tag, .. }),
                 ..
@@ -483,11 +482,7 @@ impl Unit {
             stats: spec.stats,
             skills: spec.skills.clone(),
             orders: spec.orders.clone(),
-            rules: spec
-                .effects
-                .iter()
-                .map(|(src, e)| (src.clone(), of_trait(e)))
-                .collect(),
+            rules: spec.effects.clone(),
             resonance_used: false,
             dealt: 0,
             taken: 0,
@@ -548,10 +543,6 @@ impl Ev {
             ..Ev::own(own)
         }
     }
-}
-
-fn same_moment(a: When, b: When) -> bool {
-    std::mem::discriminant(&a) == std::mem::discriminant(&b)
 }
 
 enum Choice {
@@ -1137,10 +1128,10 @@ impl<'a> Battle<'a> {
                     }
                 }
                 Do::Skill(skill) => {
-                    let (Some(sk), Some(sen)) = (c.skills.get(skill), book().skills.get(skill))
-                    else {
+                    let Some(sk) = c.skills.get(skill) else {
                         continue;
                     };
+                    let sen = &sk.rule;
                     if sen.when != When::Ordered
                         || !me.skills.contains(skill)
                         || me.ap < sen.cost.ap
@@ -1432,9 +1423,7 @@ mod tests {
         let mut v = ally("vanguard", "op:9");
         v.effects.push((
             "conductor".into(),
-            TraitEffect::Absorb {
-                tag: hooks::shock(),
-            },
+            Sentence::rule(Switch::Absorb(hooks::shock())),
         ));
         let mut inp = input(
             vec![v],

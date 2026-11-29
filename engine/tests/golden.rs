@@ -237,11 +237,7 @@ fn matrix() -> Vec<(String, BattleInput)> {
     let bare = surge(&held, tile);
     out.push(("surge/bare".into(), bare.clone()));
     for f in &c.facilities {
-        if f.defender_tags.is_empty()
-            && f.enemy_tags.is_empty()
-            && f.fixture.is_none()
-            && f.grounding == 0
-        {
+        if f.defence.is_empty() && f.fixture.is_none() {
             continue;
         }
         let mut s = held.clone();

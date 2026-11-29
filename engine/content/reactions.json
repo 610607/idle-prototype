@@ -1,14 +1,8 @@
 [
-  { "id": "short_circuit", "a": "shock", "b": "erosion", "consume": ["shock", "erosion"],
-    "effects": [{ "type": "burst", "bp_per_stack": 400 }] },
-  { "id": "lock_on", "a": "shock", "b": "mark", "consume": ["mark"],
-    "effects": [{ "type": "extra_action" }] },
-  { "id": "fester", "a": "mark", "b": "erosion", "consume": ["mark"],
-    "effects": [{ "type": "spread", "tag": "erosion", "stacks": 2 }] },
-  { "id": "conductive_armor", "a": "fortify", "b": "shock", "consume": ["fortify"],
-    "effects": [{ "type": "apply", "tag": "shock", "stacks": 2 }] },
-  { "id": "rust_through", "a": "fortify", "b": "erosion", "consume": ["fortify"],
-    "effects": [{ "type": "apply", "tag": "erosion", "stacks": 2 }] },
-  { "id": "overheat", "a": "overload", "b": "shock", "consume": ["overload", "shock"],
-    "effects": [{ "type": "burst", "bp_per_stack": 500 }] }
+  {"id": "short_circuit", "when": "tag_landed", "conds": [{"pair": {"a": "shock", "b": "erosion"}}], "who": "event", "then": [{"consume": {"tags": ["shock", "erosion"]}}, {"burst": {"bp": 400, "of": "max_hp", "per": "consumed_stack", "to": "main"}}]},
+  {"id": "lock_on", "when": "tag_landed", "conds": [{"pair": {"a": "shock", "b": "mark"}}], "who": "event", "then": [{"consume": {"tags": ["mark"]}}, "extra_action"], "cost": {"per_round": 1}},
+  {"id": "fester", "when": "tag_landed", "conds": [{"pair": {"a": "mark", "b": "erosion"}}], "who": "event", "then": [{"consume": {"tags": ["mark"]}}, {"add_tag": {"stacks": 2, "tag": "erosion", "to": "other_foes"}}]},
+  {"id": "conductive_armor", "when": "tag_landed", "conds": [{"pair": {"a": "fortify", "b": "shock"}}], "who": "event", "then": [{"consume": {"tags": ["fortify"]}}, {"add_tag": {"stacks": 2, "tag": "shock", "to": "main"}}]},
+  {"id": "rust_through", "when": "tag_landed", "conds": [{"pair": {"a": "fortify", "b": "erosion"}}], "who": "event", "then": [{"consume": {"tags": ["fortify"]}}, {"add_tag": {"stacks": 2, "tag": "erosion", "to": "main"}}]},
+  {"id": "overheat", "when": "tag_landed", "conds": [{"pair": {"a": "overload", "b": "shock"}}], "who": "event", "then": [{"consume": {"tags": ["overload", "shock"]}}, {"burst": {"bp": 500, "of": "max_hp", "per": "consumed_stack", "to": "main"}}]}
 ]

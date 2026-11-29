@@ -230,7 +230,7 @@ pub fn note(state: &mut GameState, report: &BattleReport) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::TraitEffect;
+    use crate::data::sentence::{Sentence, Switch};
     use crate::mech::sim::{choose_map, collapse, new_game};
 
     fn started(seed: u64) -> GameState {
@@ -305,7 +305,7 @@ mod tests {
             assert_eq!(u.def, base.def + 3);
             assert!(u.effects.iter().any(|(src, e)| *src
                 == crate::mech::combat::Source::doctrine("react")
-                && *e == TraitEffect::TagReactions));
+                && *e == Sentence::rule(Switch::TagReactions)));
         }
     }
 

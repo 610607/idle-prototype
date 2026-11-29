@@ -1,7 +1,8 @@
 //! View models out: everything a client needs to draw, already decided. Clients never compute rules;
 //! they render these and send commands back.
 
-use crate::data::{balance, content, Gambit, OrgPerks, Resources, Stat, Tag, Trigger};
+use crate::data::sentence::When;
+use crate::data::{balance, content, Gambit, OrgPerks, Resources, Stat, Tag};
 use crate::kernel::geom::{self, TILES};
 use crate::mech::actions;
 use crate::mech::economy::{self, EconCalc};
@@ -101,7 +102,19 @@ pub struct SkillView {
     pub reads: Vec<Tag>,
     pub writes: Vec<Tag>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub trigger: Option<Trigger>,
+    pub trigger: Option<&'static str>,
+}
+
+/// The moment a passive skill answers, under the ids the clients already know.
+fn trigger_of(s: &crate::data::SkillDef) -> Option<&'static str> {
+    match s.rule.when {
+        When::AllyTargeted => Some("ally_targeted"),
+        When::AllyHit => Some("ally_hit"),
+        When::TagLanded => Some("tag_applied"),
+        When::AllyLowHp => Some("ally_low_hp"),
+        When::TagConsumed => Some("tag_consumed"),
+        _ => None,
+    }
 }
 
 #[derive(Serialize)]
@@ -850,8 +863,8 @@ pub fn research_view(state: &GameState) -> ResearchView {
                     } else {
                         t!("view.codex.unseen")
                     },
-                    a: tag_chip(r.a),
-                    b: tag_chip(r.b),
+                    a: tag_chip(r.pair().0),
+                    b: tag_chip(r.pair().1),
                     seen,
                     text: if seen { r.desc.clone() } else { r.hint.clone() },
                     total,
@@ -1304,11 +1317,11 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
             id: s.id.clone(),
             name: s.name.clone(),
             icon: s.icon.clone(),
-            passive: s.kind == crate::data::SkillKind::Passive,
+            passive: s.passive(),
             desc: s.desc.clone(),
             reads: s.reads(),
             writes: s.writes(),
-            trigger: s.trigger,
+            trigger: trigger_of(s),
         })
         .collect();
     let growing: Vec<GrowingView> = c
@@ -2255,11 +2268,11 @@ pub fn content_view() -> ContentView {
                 id: s.id.clone(),
                 name: s.name.clone(),
                 icon: s.icon.clone(),
-                passive: s.kind == crate::data::SkillKind::Passive,
+                passive: s.passive(),
                 desc: s.desc.clone(),
                 reads: s.reads(),
                 writes: s.writes(),
-                trigger: s.trigger,
+                trigger: trigger_of(s),
             })
             .collect(),
         classes: c

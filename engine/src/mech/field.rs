@@ -8,7 +8,8 @@
 //! 预演也只有一个入口（[`preview`]）：进攻一条路线、守一次来潮、占一格以后守不守得住，都是
 //! “在局面的副本上把战场搭起来打一遍”，不动真的局面。
 
-use crate::data::{balance, content, FacilityDef, Tag, TraitEffect};
+use crate::data::sentence::{self, Sentence, Who};
+use crate::data::{balance, content, FacilityDef, Tag};
 use crate::kernel::geom;
 use crate::mech::combat::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::defense::{self, ClaimForecast};
@@ -81,7 +82,7 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
                 }
             }
             if let Some(p) = policy_of(state, tile) {
-                mult = mult * (10_000 + p.surge_bp) as i64 / 10_000;
+                mult = mult * (10_000 + sentence::surge_bp(&p.defence)) as i64 / 10_000;
             }
             Some((
                 src.waves.iter().map(|w| wave(w, r, mult as i32)).collect(),
@@ -185,12 +186,12 @@ pub fn stage(
         Occasion::Defence { tile, kind, calc } => {
             // 范围内的设施：给守军和来犯的标签，借给每个守军的效果（同一种只借一次）；脚下
             // 的接地网。然后是街区政策给守军的标签。
-            let mut lent: Vec<(combat::Source, TraitEffect)> = Vec::new();
+            let mut lent: Vec<(combat::Source, Sentence)> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
             for (i, f) in working(state, calc) {
                 if geom::manhattan(i, tile) <= f.radius {
-                    ally_tags.extend(f.defender_tags.iter().cloned());
-                    enemy_tags.extend(f.enemy_tags.iter().cloned());
+                    ally_tags.extend(sentence::side_tags(&f.defence, Who::Side));
+                    enemy_tags.extend(sentence::side_tags(&f.defence, Who::Foes));
                     if let Some(fx) = &f.fixture {
                         if !seen.contains(&f.id.as_str()) {
                             seen.push(&f.id);
@@ -202,12 +203,13 @@ pub fn stage(
                         }
                     }
                 }
-                if i == tile && f.grounding > 0 {
-                    grounding = f.grounding;
+                let g = sentence::grounding(&f.defence);
+                if i == tile && g > 0 {
+                    grounding = g;
                 }
             }
             if let Some(p) = policy_of(state, tile) {
-                ally_tags.extend(p.defender_tags.iter().cloned());
+                ally_tags.extend(sentence::side_tags(&p.defence, Who::Side));
             }
             for u in allies.iter_mut().filter(|u| !u.support()) {
                 u.effects.extend(lent.iter().cloned());

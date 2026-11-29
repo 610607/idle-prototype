@@ -7,6 +7,7 @@ pub mod maps;
 pub mod sentence;
 pub mod unlocks;
 
+use sentence::{Check, Sentence, When, Who};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -319,47 +320,10 @@ pub struct Gambit {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum SkillKind {
-    Active,
-    Passive,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub enum Range {
     Melee,
     Ranged,
     Support,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Trigger {
-    AllyTargeted,
-    AllyHit,
-    TagApplied,
-    AllyLowHp,
-    TagConsumed,
-}
-
-/// What happened to a tag on an enemy, for rule changes that turn one tag into another.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TagEvent {
-    Consumed,
-    Applied,
-    /// Erosion damage ticking at the start of a round.
-    Tick,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ApplyTo {
-    Target,
-    #[serde(rename = "self")]
-    SelfUnit,
-    Attacker,
-    AllEnemies,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -370,113 +334,39 @@ pub struct TagBonus {
     pub max: Option<i32>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum Effect {
-    Damage {
-        power: i32,
-        #[serde(default)]
-        scale: Option<Stat>,
-        #[serde(default)]
-        consume: Option<TagBonus>,
-        #[serde(default)]
-        bonus: Option<TagBonus>,
-    },
-    Apply {
-        tag: Tag,
-        stacks: i32,
-        to: ApplyTo,
-    },
-    Heal {
-        ratio: i32,
-        #[serde(default)]
-        scale: Option<Stat>,
-    },
-    Shield {
-        ratio: i32,
-    },
-    SelfDamage {
-        bp: i32,
-    },
-    Spread {
-        tag: Tag,
-    },
-    Amplify {
-        stacks: i32,
-    },
-    Guard,
-}
-
+/// A skill: what the card shows (name, icon, range) around one sentence. An active skill fires
+/// when an order picks it (`when: ordered`); a passive one at the moment its sentence names.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SkillDef {
     pub id: String,
     #[serde(default)]
     pub name: String,
     pub icon: String,
-    pub kind: SkillKind,
     pub range: Range,
-    #[serde(default)]
-    pub ap: i32,
-    #[serde(default)]
-    pub pp: i32,
-    #[serde(default)]
-    pub trigger: Option<Trigger>,
-    /// Passive fires only if the enemy involved carries this tag (or this tag was the one applied).
-    #[serde(default)]
-    pub trigger_tag: Option<Tag>,
-    /// Passive fires only while the reacting unit itself carries this tag.
-    #[serde(default)]
-    pub self_tag: Option<Tag>,
-    #[serde(default)]
-    pub target_ally: bool,
-    pub effects: Vec<Effect>,
+    #[serde(flatten)]
+    pub rule: Sentence,
     #[serde(default)]
     pub desc: String,
 }
 
 impl SkillDef {
+    pub fn passive(&self) -> bool {
+        self.rule.when != When::Ordered
+    }
+
+    /// Picks its target on its own side.
+    pub fn target_ally(&self) -> bool {
+        self.rule.who == (Who::Ordered { ally: true })
+    }
+
     /// Tags this skill reads (needs present to work well / consumes / triggers on).
     pub fn reads(&self) -> Vec<Tag> {
-        let mut v = Vec::new();
-        if let Some(t) = self.trigger_tag {
-            v.push(t);
-        }
-        if let Some(t) = self.self_tag {
-            v.push(t);
-        }
-        for e in &self.effects {
-            match e {
-                Effect::Damage { consume, bonus, .. } => {
-                    if let Some(c) = consume {
-                        v.push(c.tag);
-                    }
-                    if let Some(b) = bonus {
-                        v.push(b.tag);
-                    }
-                }
-                Effect::Spread { tag } => v.push(*tag),
-                Effect::Amplify { .. } => v.extend(Tag::stacking()),
-                _ => {}
-            }
-        }
-        if self.trigger == Some(Trigger::TagConsumed) {
-            v.extend(Tag::stacking());
-        }
-        dedup(v)
+        self.rule.reads()
     }
 
     /// Tags this skill writes (applies or gives).
     pub fn writes(&self) -> Vec<Tag> {
-        let mut v = Vec::new();
-        for e in &self.effects {
-            match e {
-                Effect::Apply { tag, .. } | Effect::Spread { tag } => v.push(*tag),
-                Effect::Shield { .. } => v.extend(Tag::backed_by(Gauge::Shield)),
-                Effect::Amplify { .. } => v.extend(Tag::stacking()),
-                _ => {}
-            }
-        }
-        dedup(v)
+        self.rule.writes()
     }
 }
 
@@ -484,129 +374,6 @@ fn dedup(mut v: Vec<Tag>) -> Vec<Tag> {
     v.sort();
     v.dedup();
     v
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum TraitEffect {
-    Stat {
-        #[serde(default)]
-        hp: i32,
-        #[serde(default)]
-        atk: i32,
-        #[serde(default)]
-        def: i32,
-        #[serde(default)]
-        spd: i32,
-        #[serde(default)]
-        pp: i32,
-    },
-    StartTag {
-        tag: Tag,
-        stacks: i32,
-        #[serde(default)]
-        defense_only: bool,
-    },
-    OnHitApply {
-        tag: Tag,
-        stacks: i32,
-    },
-    BonusVsTag {
-        tag: Tag,
-        bp: i32,
-    },
-    /// Tag-as-resource: incoming stacks of `tag` are stored and handed to the next target instead.
-    Absorb {
-        tag: Tag,
-    },
-    /// Generic rule: when this unit's action brings any tag on its target to `threshold`, act again.
-    Resonance {
-        threshold: i32,
-    },
-    /// Generic rule: heal per stack of any tag this unit consumes.
-    ConsumeHeal {
-        bp: i32,
-    },
-    /// Own stacks of `tag` boost damage; DOT from it is cut.
-    FeedOn {
-        tag: Tag,
-        bp_per_stack: i32,
-        dot_cut_bp: i32,
-    },
-    ShieldBurst {
-        bp: i32,
-    },
-    MarkedGainPp {
-        pp: i32,
-    },
-    LowHpBonus {
-        below: i32,
-        bp: i32,
-    },
-    // Rule changes. These hold for the holder's whole side while the holder is standing, so one
-    // operative (or a doctrine given to everyone) rewires how the team's tags feed each other.
-    /// When this side consumes / applies `from` on an enemy, or `from` ticks on an enemy, that
-    /// enemy also gets `stacks` of `to`. One hop: tags it adds do not transmute again.
-    Transmute {
-        on: TagEvent,
-        from: Tag,
-        to: Tag,
-        stacks: i32,
-    },
-    /// A reaction can set off allies who already reacted to this action (twice per action at most;
-    /// PP and chain depth still bound it).
-    ChainReactions,
-    /// Stacks beyond a tag's cap on an enemy spill onto the enemy with the fewest of that tag.
-    Overflow,
-    /// Per unit: each stack this unit's skill consumes also deals `bp_per_stack` of the target's max HP.
-    ConsumeBurst {
-        bp_per_stack: i32,
-    },
-    /// Rule change (team-wide): this side's tags react with what the enemy already carries
-    /// (content/reactions.json).
-    TagReactions,
-    /// Per unit: heal `bp` of max HP at the start of every round (sustain handed in from the map).
-    Regen {
-        bp: i32,
-    },
-    // Map-layer effects (read by routes/garrisons, ignored in combat):
-    RevealBonus {
-        tiles: i32,
-    },
-    CrossBarrier,
-    FogWalk,
-    SharedGarrison,
-}
-
-impl TraitEffect {
-    pub fn reads(&self) -> Vec<Tag> {
-        match self {
-            TraitEffect::BonusVsTag { tag, .. }
-            | TraitEffect::Absorb { tag }
-            | TraitEffect::FeedOn { tag, .. } => {
-                vec![*tag]
-            }
-            TraitEffect::Resonance { .. } | TraitEffect::ConsumeHeal { .. } => {
-                Tag::stacking().collect()
-            }
-            TraitEffect::ShieldBurst { .. } => Tag::backed_by(Gauge::Shield).into_iter().collect(),
-            TraitEffect::MarkedGainPp { .. } => vec![hooks::mark()],
-            TraitEffect::Transmute { from, .. } => vec![*from],
-            TraitEffect::Overflow | TraitEffect::ConsumeBurst { .. } => Tag::stacking().collect(),
-            _ => vec![],
-        }
-    }
-    pub fn writes(&self) -> Vec<Tag> {
-        match self {
-            TraitEffect::StartTag { tag, .. }
-            | TraitEffect::OnHitApply { tag, .. }
-            | TraitEffect::Absorb { tag } => {
-                vec![*tag]
-            }
-            TraitEffect::Transmute { to, .. } => vec![*to],
-            _ => vec![],
-        }
-    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -617,7 +384,7 @@ pub struct TraitDef {
     pub icon: String,
     #[serde(default)]
     pub flavor: String,
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
 }
@@ -821,10 +588,10 @@ pub struct FacilityDef {
     pub cost: Resources,
     #[serde(default)]
     pub output: BTreeMap<String, i32>,
+    /// What it does for a defence within `radius`: tags for the defenders or the attackers,
+    /// grounding (`data::sentence`).
     #[serde(default)]
-    pub defender_tags: Vec<(Tag, i32)>,
-    #[serde(default)]
-    pub enemy_tags: Vec<(Tag, i32)>,
+    pub defence: Vec<Sentence>,
     #[serde(default)]
     pub radius: i32,
     #[serde(default)]
@@ -835,8 +602,6 @@ pub struct FacilityDef {
     pub talent_bp: i32,
     #[serde(default)]
     pub district_bp: BTreeMap<String, i32>,
-    #[serde(default)]
-    pub grounding: i32,
     /// 医疗建筑: a squad whose route passes this building on owned ground stands its downed up and
     /// heals everyone a share of max HP (`mech::medic::route_heal`, `route_heal_bp`).
     #[serde(default)]
@@ -857,9 +622,9 @@ pub struct FixtureDef {
     #[serde(default)]
     pub skills: Vec<String>,
     #[serde(default)]
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<Sentence>,
     #[serde(default)]
-    pub defender_effects: Vec<TraitEffect>,
+    pub defender_effects: Vec<Sentence>,
     /// What it does in battle, for the facility card.
     #[serde(default)]
     pub desc: String,
@@ -949,14 +714,13 @@ pub struct PolicyDef {
     pub name: String,
     #[serde(default)]
     pub desc: String,
+    /// What it does for the district's defences: tags for the defenders, surge strength.
     #[serde(default)]
-    pub defender_tags: Vec<(Tag, i32)>,
+    pub defence: Vec<Sentence>,
     #[serde(default)]
     pub facility_bp: BTreeMap<String, i32>,
     #[serde(default)]
     pub resource_bp: BTreeMap<String, i32>,
-    #[serde(default)]
-    pub surge_bp: i32,
     #[serde(default)]
     pub recruit_trait: Option<String>,
     #[serde(default)]
@@ -972,7 +736,7 @@ pub struct EquipDef {
     pub name: String,
     pub icon: String,
     pub rarity: i32,
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
 }
@@ -996,7 +760,7 @@ pub struct DoctrineDef {
     /// Doctrines it wires into (shown on the offer when you already hold them).
     #[serde(default)]
     pub links: Vec<String>,
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
 }
@@ -1375,11 +1139,9 @@ pub struct ReactionDef {
     pub id: String,
     #[serde(default)]
     pub name: String,
-    pub a: Tag,
-    pub b: Tag,
-    /// Tags whose stacks are all used up by the reaction.
-    pub consume: Vec<Tag>,
-    pub effects: Vec<ReactionEffect>,
+    /// When the two tags meet (`pair`), what is used up and what happens.
+    #[serde(flatten)]
+    pub rule: Sentence,
     #[serde(default)]
     pub desc: String,
     /// Codex hint shown before the reaction has ever gone off.
@@ -1387,24 +1149,18 @@ pub struct ReactionDef {
     pub hint: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum ReactionEffect {
-    /// Per consumed stack, this share of the target's max HP, ignoring defence.
-    Burst {
-        bp_per_stack: i32,
-    },
-    Apply {
-        tag: Tag,
-        stacks: i32,
-    },
-    /// Every other enemy gets `stacks` of `tag`.
-    Spread {
-        tag: Tag,
-        stacks: i32,
-    },
-    /// The unit that set it off acts once more (one extra action per round from any source).
-    ExtraAction,
+impl ReactionDef {
+    /// The two tags that meet.
+    pub fn pair(&self) -> (Tag, Tag) {
+        self.rule
+            .conds
+            .iter()
+            .find_map(|c| match c {
+                Check::Pair { a, b } => Some((*a, *b)),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("reaction {} names no pair of tags", self.id))
+    }
 }
 
 /// A tag's numbers, per stack (see `Tag::taken_bp` and friends). Unused ones stay 0.
@@ -2016,6 +1772,7 @@ pub fn validate() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sentence::{Outcome, Per};
 
     #[test]
     fn content_loads_and_references_resolve() {
@@ -2069,12 +1826,21 @@ mod tests {
         // Principle 2: every tag (except the shield buffer) is read by at least one rule that reads any tag.
         let c = content();
         for tag in Tag::stacking() {
+            // The two generic readers: "any tag reached n stacks" and "per stack consumed".
             let generic = c.traits.values().any(|t| {
                 t.effects.iter().any(|e| {
-                    matches!(
-                        e,
-                        TraitEffect::Resonance { .. } | TraitEffect::ConsumeHeal { .. }
-                    )
+                    e.conds
+                        .iter()
+                        .any(|c| matches!(c, Check::AnyTagReached { .. }))
+                        || e.does(|o| {
+                            matches!(
+                                o,
+                                Outcome::HealShare {
+                                    per: Per::ConsumedStack,
+                                    ..
+                                }
+                            )
+                        })
                 }) && t.reads().contains(&tag)
             });
             assert!(generic, "{tag:?} has no generic reader");

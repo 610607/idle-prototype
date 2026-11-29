@@ -1,33 +1,32 @@
 //! 效果句式（docs/design-v2-refactor.md“效果句式”）。
 //!
 //! 学说、词条、装备、技能、反应、战术规则，以及设施和政策里和守城有关的部分，都写成同一种
-//! 句式：时机、条件、对象、结果、代价。每一段是一张封闭的清单。
+//! 句式：时机、条件、对象、结果、代价。每一段是一张封闭的清单。内容文件里直接这样写
+//! （`skills.json`、`traits.json`、`doctrines.json`、`reactions.json`、`facilities.json` 的
+//! `defence` 和 `fixture`、`world.json` 的装备和政策），战斗（`mech/battle.rs` 调度、
+//! `mech/effects.rs` 执行）读的就是它。
 //!
-//! 内容文件还是旧写法，读进来以后在这里翻译成句式；战斗（`mech/battle.rs` 调度、
-//! `mech/effects.rs` 执行）只读句式。翻译是无损的——每条句式都能翻回原来的写法，`tests` 里
-//! 逐条核对，所以没有落下的内容，也没有翻译时丢掉的字段。
+//! 战术规则有两种写法：玩家编辑、职业默认用的两条件写法（`Gambit`），和存下来、战斗里用的
+//! 指令（[`Order`]）；这里负责互相翻译。
 
-use super::{
-    balance, content, hooks, Act, ApplyTo, Cond, Effect, FacilityDef, Gambit, PolicyDef,
-    ReactionDef, ReactionEffect, SkillDef, SkillKind, Stat, Tag, TagBonus, TagEvent, Target,
-    TraitEffect, Trigger,
-};
+use super::{Act, Cond, Gambit, Gauge, Stat, Tag, TagBonus, Target};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
 /// 一条效果：`when` 的时候，如果 `conds` 都成立，对 `who` 依次做 `then`，付 `cost`。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Sentence {
     pub when: When,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conds: Vec<Check>,
     pub who: Who,
     pub then: Vec<Outcome>,
+    #[serde(default, skip_serializing_if = "Cost::is_free")]
     pub cost: Cost,
 }
 
 /// 时机。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum When {
     /// 常驻：属性加成、伤害修正、规则开关、地图标记。
     Always,
@@ -41,8 +40,8 @@ pub enum When {
     AllyTargeted,
     /// 己方挨打。
     AllyHit,
-    /// 己方血量低于某线（百分比）。
-    AllyLowHp { pct: i32 },
+    /// 己方血量低于残血线（`balance.json` 的 `battle_low_hp_pct`）。
+    AllyLowHp,
     /// 标签落下。
     TagLanded,
     /// 标签被消耗。
@@ -80,7 +79,8 @@ pub enum Check {
 }
 
 /// 主对象，由指令或触发事件给出。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Who {
     /// 指令挑的对象；`ally` 为真时在本方里挑。
     Ordered { ally: bool },
@@ -95,7 +95,8 @@ pub enum Who {
 }
 
 /// 结果相对主对象再指的对象。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Rel {
     Main,
     Own,
@@ -106,7 +107,8 @@ pub enum Rel {
 }
 
 /// 按比例的量是谁的比例。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Of {
     /// 对象的最大生命。
     MaxHp,
@@ -115,7 +117,8 @@ pub enum Of {
 }
 
 /// 一份量算几次。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Per {
     Once,
     /// 每消耗一层算一次。
@@ -125,7 +128,8 @@ pub enum Per {
 }
 
 /// 伤害修正在算伤害的哪个阶段生效（顺序照战斗代码）。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// 对带标签的对象。
     VsTag,
@@ -136,7 +140,8 @@ pub enum Stage {
 }
 
 /// 规则开关：整队共用，持有者站着就生效。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Switch {
     ChainReactions,
     Overflow,
@@ -148,7 +153,8 @@ pub enum Switch {
 }
 
 /// 地图层的标记（路线和驻扎读，战斗不读）。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum MapMark {
     RevealBonus(i32),
     CrossBarrier,
@@ -157,13 +163,17 @@ pub enum MapMark {
 }
 
 /// 结果。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Outcome {
     /// 伤害：倍率、按哪项属性、消耗哪个标签、对带标签的加成。
     Damage {
         power: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         scale: Option<Stat>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         consume: Option<TagBonus>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         bonus: Option<TagBonus>,
     },
     AddTag {
@@ -181,6 +191,7 @@ pub enum Outcome {
     },
     Heal {
         ratio: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         scale: Option<Stat>,
     },
     Shield {
@@ -192,6 +203,7 @@ pub enum Outcome {
     /// 按比例回血（再生、消耗回血）。
     HealShare {
         bp: i32,
+        #[serde(default, skip_serializing_if = "Per::is_once")]
         per: Per,
         to: Rel,
     },
@@ -199,6 +211,7 @@ pub enum Outcome {
     Burst {
         bp: i32,
         of: Of,
+        #[serde(default, skip_serializing_if = "Per::is_once")]
         per: Per,
         to: Rel,
     },
@@ -220,16 +233,22 @@ pub enum Outcome {
     },
     /// 常驻的数值加成。
     Stats {
+        #[serde(default, skip_serializing_if = "is_zero")]
         hp: i32,
+        #[serde(default, skip_serializing_if = "is_zero")]
         atk: i32,
+        #[serde(default, skip_serializing_if = "is_zero")]
         def: i32,
+        #[serde(default, skip_serializing_if = "is_zero")]
         spd: i32,
+        #[serde(default, skip_serializing_if = "is_zero")]
         pp: i32,
     },
     Rule(Switch),
     DamageMod {
         stage: Stage,
         bp: i32,
+        #[serde(default, skip_serializing_if = "Per::is_once")]
         per: Per,
     },
     /// 这个标签每回合的伤害对自己打折。
@@ -251,12 +270,37 @@ pub enum Outcome {
 }
 
 /// 代价。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cost {
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub ap: i32,
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub pp: i32,
     /// 每回合最多几次；共用“每回合一次”计数器的句式写同一个数。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub per_round: Option<u8>,
+}
+
+fn is_zero(v: &i32) -> bool {
+    *v == 0
+}
+
+impl Cost {
+    fn is_free(&self) -> bool {
+        *self == Cost::default()
+    }
+}
+
+impl Per {
+    fn is_once(&self) -> bool {
+        *self == Per::Once
+    }
+}
+
+impl Default for Per {
+    fn default() -> Per {
+        Per::Once
+    }
 }
 
 /// 指令（战术规则）：`如果 条件，用哪个技能打谁`，或者 `如果 条件，离场`。队员身上存的、
@@ -277,614 +321,191 @@ pub enum Do {
 }
 
 impl Sentence {
-    fn new(when: When, who: Who, then: Vec<Outcome>) -> Sentence {
+    /// 这条句式读哪些标签（要对象带着才好用、会消耗、因它触发）。
+    pub fn reads(&self) -> Vec<Tag> {
+        let mut v = Vec::new();
+        let mut names_event = false;
+        for c in &self.conds {
+            match c {
+                Check::TargetHasTag { tag } | Check::SelfHasTag { tag } => v.push(*tag),
+                Check::EventTag { tag } => {
+                    names_event = true;
+                    v.push(*tag);
+                }
+                Check::Pair { a, b } => v.extend([*a, *b]),
+                Check::AnyTagReached { .. } => v.extend(Tag::stacking()),
+                Check::Rule(_) | Check::Defending => {}
+            }
+        }
+        for o in &self.then {
+            match o {
+                Outcome::Damage { consume, bonus, .. } => {
+                    v.extend(consume.iter().chain(bonus).map(|b| b.tag));
+                }
+                Outcome::Spread { tag }
+                | Outcome::Rule(Switch::Absorb(tag))
+                | Outcome::DamageMod {
+                    per: Per::OwnStack(tag),
+                    ..
+                } => v.push(*tag),
+                Outcome::Amplify { .. }
+                | Outcome::Rule(Switch::Overflow)
+                | Outcome::HealShare {
+                    per: Per::ConsumedStack,
+                    ..
+                }
+                | Outcome::Burst {
+                    per: Per::ConsumedStack,
+                    ..
+                } => v.extend(Tag::stacking()),
+                Outcome::Burst {
+                    of: Of::BrokenShield,
+                    ..
+                } => v.extend(Tag::backed_by(Gauge::Shield)),
+                _ => {}
+            }
+        }
+        // 没点名哪个标签的“被消耗时”，是哪个被消耗都算。
+        if self.when == When::TagConsumed && !names_event {
+            v.extend(Tag::stacking());
+        }
+        dedup(v)
+    }
+
+    /// 这条句式会挂上哪些标签。
+    pub fn writes(&self) -> Vec<Tag> {
+        let mut v = Vec::new();
+        for o in &self.then {
+            match o {
+                Outcome::AddTag { tag, .. }
+                | Outcome::Spread { tag }
+                | Outcome::Rule(Switch::Absorb(tag))
+                | Outcome::Transmute { to: tag, .. } => v.push(*tag),
+                Outcome::Shield { .. } => v.extend(Tag::backed_by(Gauge::Shield)),
+                Outcome::Amplify { .. } => v.extend(Tag::stacking()),
+                _ => {}
+            }
+        }
+        dedup(v)
+    }
+
+    /// 有没有这样的结果。
+    pub fn does(&self, f: impl Fn(&Outcome) -> bool) -> bool {
+        self.then.iter().any(f)
+    }
+
+    /// 常驻的规则开关。工具和测试里手写效果用。
+    pub fn rule(sw: Switch) -> Sentence {
         Sentence {
-            when,
+            when: When::Always,
             conds: vec![],
-            who,
-            then,
+            who: Who::Own,
+            then: vec![Outcome::Rule(sw)],
             cost: Cost::default(),
         }
     }
-    fn given(mut self, c: Check) -> Sentence {
-        self.conds.push(c);
-        self
+
+    /// 每回合开始回自己这么多（万分比）。
+    pub fn regen(bp: i32) -> Sentence {
+        Sentence {
+            when: When::RoundStart,
+            conds: vec![],
+            who: Who::Own,
+            then: vec![Outcome::HealShare {
+                bp,
+                per: Per::Once,
+                to: Rel::Own,
+            }],
+            cost: Cost::default(),
+        }
     }
-}
 
-// ---------------------------------------------------------------------------
-// 词条、装备、学说的效果
-// ---------------------------------------------------------------------------
-
-fn tag_when(on: TagEvent) -> When {
-    match on {
-        TagEvent::Consumed => When::TagConsumed,
-        TagEvent::Applied => When::TagLanded,
-        TagEvent::Tick => When::TagTick,
+    /// `when`（标签挂上、被消耗、发作）的是 `from` 时，转成 `to`。
+    pub fn transmute(when: When, from: Tag, to: Tag, stacks: i32) -> Sentence {
+        Sentence {
+            when,
+            conds: vec![Check::EventTag { tag: from }],
+            who: Who::Event,
+            then: vec![Outcome::Transmute { to, stacks }],
+            cost: Cost::default(),
+        }
     }
-}
 
-/// 一条词条效果写成句式。
-pub fn of_trait(e: &TraitEffect) -> Sentence {
-    use Outcome as O;
-    let always = |o: Outcome| Sentence::new(When::Always, Who::Own, vec![o]);
-    match e {
-        TraitEffect::Stat {
-            hp,
-            atk,
-            def,
-            spd,
-            pp,
-        } => always(O::Stats {
-            hp: *hp,
-            atk: *atk,
-            def: *def,
-            spd: *spd,
-            pp: *pp,
-        }),
-        TraitEffect::StartTag {
-            tag,
-            stacks,
-            defense_only,
-        } => {
-            let s = Sentence::new(
-                When::Enter,
-                Who::Own,
-                vec![O::AddTag {
-                    tag: *tag,
-                    stacks: *stacks,
-                    to: Rel::Own,
-                }],
-            );
-            if *defense_only {
-                s.given(Check::Defending)
-            } else {
-                s
-            }
-        }
-        TraitEffect::OnHitApply { tag, stacks } => Sentence::new(
-            When::OwnHit,
-            Who::Event,
-            vec![O::AddTag {
-                tag: *tag,
-                stacks: *stacks,
-                to: Rel::Main,
-            }],
-        ),
-        TraitEffect::BonusVsTag { tag, bp } => always(O::DamageMod {
-            stage: Stage::VsTag,
-            bp: *bp,
-            per: Per::Once,
-        })
-        .given(Check::TargetHasTag { tag: *tag }),
-        TraitEffect::Absorb { tag } => always(O::Rule(Switch::Absorb(*tag))),
-        TraitEffect::Resonance { threshold } => {
-            let mut s = Sentence::new(When::TagLanded, Who::Event, vec![O::ExtraAction])
-                .given(Check::AnyTagReached { n: *threshold });
-            s.cost.per_round = Some(1);
-            s
-        }
-        TraitEffect::ConsumeHeal { bp } => Sentence::new(
-            When::TagConsumed,
-            Who::Event,
-            vec![O::HealShare {
-                bp: *bp,
-                per: Per::ConsumedStack,
-                to: Rel::Own,
-            }],
-        ),
-        TraitEffect::FeedOn {
-            tag,
-            bp_per_stack,
-            dot_cut_bp,
-        } => Sentence::new(
-            When::Always,
-            Who::Own,
-            vec![
-                O::DamageMod {
-                    stage: Stage::OwnTag,
-                    bp: *bp_per_stack,
-                    per: Per::OwnStack(*tag),
-                },
-                O::DotCut {
-                    tag: *tag,
-                    bp: *dot_cut_bp,
-                },
-            ],
-        ),
-        TraitEffect::ShieldBurst { bp } => Sentence::new(
-            When::ShieldBroken,
-            Who::Own,
-            vec![O::Burst {
-                bp: *bp,
-                of: Of::BrokenShield,
-                per: Per::Once,
-                to: Rel::Attacker,
-            }],
-        ),
-        TraitEffect::MarkedGainPp { pp } => {
-            Sentence::new(When::Tagged, Who::Own, vec![O::GainPp { pp: *pp }])
-                .given(Check::EventTag { tag: hooks::mark() })
-        }
-        TraitEffect::LowHpBonus { below, bp } => always(O::DamageMod {
-            stage: Stage::LowHp,
-            bp: *bp,
-            per: Per::Once,
-        })
-        .given(Check::Rule(Cond::SelfHpBelow { pct: *below })),
-        TraitEffect::Transmute {
-            on,
-            from,
-            to,
-            stacks,
-        } => Sentence::new(
-            tag_when(*on),
-            Who::Event,
-            vec![O::Transmute {
-                to: *to,
-                stacks: *stacks,
-            }],
-        )
-        .given(Check::EventTag { tag: *from }),
-        TraitEffect::ChainReactions => always(O::Rule(Switch::ChainReactions)),
-        TraitEffect::Overflow => always(O::Rule(Switch::Overflow)),
-        TraitEffect::ConsumeBurst { bp_per_stack } => Sentence::new(
-            When::TagConsumed,
-            Who::Event,
-            vec![O::Burst {
-                bp: *bp_per_stack,
-                of: Of::MaxHp,
-                per: Per::ConsumedStack,
-                to: Rel::Main,
-            }],
-        ),
-        TraitEffect::TagReactions => always(O::Rule(Switch::TagReactions)),
-        TraitEffect::Regen { bp } => Sentence::new(
-            When::RoundStart,
-            Who::Own,
-            vec![O::HealShare {
-                bp: *bp,
-                per: Per::Once,
-                to: Rel::Own,
-            }],
-        ),
-        TraitEffect::RevealBonus { tiles } => always(O::Map(MapMark::RevealBonus(*tiles))),
-        TraitEffect::CrossBarrier => always(O::Map(MapMark::CrossBarrier)),
-        TraitEffect::FogWalk => always(O::Map(MapMark::FogWalk)),
-        TraitEffect::SharedGarrison => always(O::Map(MapMark::SharedGarrison)),
-    }
-}
-
-/// 句式翻回词条效果（翻译层在的时候用；`None` 表示这条句式旧写法写不出来）。
-pub fn to_trait(s: &Sentence) -> Option<TraitEffect> {
-    use Outcome as O;
-    let conds = s.conds.as_slice();
-    Some(match (s.when, conds, s.then.as_slice()) {
-        (
-            When::Always,
-            [],
-            [O::Stats {
-                hp,
-                atk,
-                def,
-                spd,
-                pp,
-            }],
-        ) => TraitEffect::Stat {
-            hp: *hp,
-            atk: *atk,
-            def: *def,
-            spd: *spd,
-            pp: *pp,
-        },
-        (
-            When::Enter,
-            c,
-            [O::AddTag {
-                tag,
-                stacks,
-                to: Rel::Own,
-            }],
-        ) if c.is_empty() || c == [Check::Defending] => TraitEffect::StartTag {
-            tag: *tag,
-            stacks: *stacks,
-            defense_only: !c.is_empty(),
-        },
-        (
-            When::OwnHit,
-            [],
-            [O::AddTag {
-                tag,
-                stacks,
-                to: Rel::Main,
-            }],
-        ) => TraitEffect::OnHitApply {
-            tag: *tag,
-            stacks: *stacks,
-        },
-        (
-            When::Always,
-            [Check::TargetHasTag { tag }],
-            [O::DamageMod {
-                stage: Stage::VsTag,
-                bp,
-                per: Per::Once,
-            }],
-        ) => TraitEffect::BonusVsTag { tag: *tag, bp: *bp },
-        (When::Always, [], [O::Rule(Switch::Absorb(tag))]) => TraitEffect::Absorb { tag: *tag },
-        (When::TagLanded, [Check::AnyTagReached { n }], [O::ExtraAction]) => {
-            TraitEffect::Resonance { threshold: *n }
-        }
-        (
-            When::TagConsumed,
-            [],
-            [O::HealShare {
-                bp,
-                per: Per::ConsumedStack,
-                to: Rel::Own,
-            }],
-        ) => TraitEffect::ConsumeHeal { bp: *bp },
-        (
-            When::Always,
-            [],
-            [O::DamageMod {
-                stage: Stage::OwnTag,
-                bp,
-                per: Per::OwnStack(tag),
-            }, O::DotCut { tag: t2, bp: cut }],
-        ) if tag == t2 => TraitEffect::FeedOn {
-            tag: *tag,
-            bp_per_stack: *bp,
-            dot_cut_bp: *cut,
-        },
-        (
-            When::ShieldBroken,
-            [],
-            [O::Burst {
-                bp,
-                of: Of::BrokenShield,
-                per: Per::Once,
-                to: Rel::Attacker,
-            }],
-        ) => TraitEffect::ShieldBurst { bp: *bp },
-        (When::Tagged, [Check::EventTag { tag }], [O::GainPp { pp }]) if *tag == hooks::mark() => {
-            TraitEffect::MarkedGainPp { pp: *pp }
-        }
-        (
-            When::Always,
-            [Check::Rule(Cond::SelfHpBelow { pct })],
-            [O::DamageMod {
-                stage: Stage::LowHp,
-                bp,
-                per: Per::Once,
-            }],
-        ) => TraitEffect::LowHpBonus {
-            below: *pct,
-            bp: *bp,
-        },
-        (
-            when @ (When::TagConsumed | When::TagLanded | When::TagTick),
-            [Check::EventTag { tag }],
-            [O::Transmute { to, stacks }],
-        ) => TraitEffect::Transmute {
-            on: match when {
-                When::TagConsumed => TagEvent::Consumed,
-                When::TagLanded => TagEvent::Applied,
-                _ => TagEvent::Tick,
-            },
-            from: *tag,
-            to: *to,
-            stacks: *stacks,
-        },
-        (When::Always, [], [O::Rule(Switch::ChainReactions)]) => TraitEffect::ChainReactions,
-        (When::Always, [], [O::Rule(Switch::Overflow)]) => TraitEffect::Overflow,
-        (When::Always, [], [O::Rule(Switch::TagReactions)]) => TraitEffect::TagReactions,
-        (
-            When::TagConsumed,
-            [],
-            [O::Burst {
+    /// 每消耗一层标签，对方主目标掉这么多最大生命（万分比）。
+    pub fn consume_burst(bp: i32) -> Sentence {
+        Sentence {
+            when: When::TagConsumed,
+            conds: vec![],
+            who: Who::Event,
+            then: vec![Outcome::Burst {
                 bp,
                 of: Of::MaxHp,
                 per: Per::ConsumedStack,
                 to: Rel::Main,
             }],
-        ) => TraitEffect::ConsumeBurst { bp_per_stack: *bp },
-        (
-            When::RoundStart,
-            [],
-            [O::HealShare {
-                bp,
-                per: Per::Once,
-                to: Rel::Own,
-            }],
-        ) => TraitEffect::Regen { bp: *bp },
-        (When::Always, [], [O::Map(m)]) => match m {
-            MapMark::RevealBonus(tiles) => TraitEffect::RevealBonus { tiles: *tiles },
-            MapMark::CrossBarrier => TraitEffect::CrossBarrier,
-            MapMark::FogWalk => TraitEffect::FogWalk,
-            MapMark::SharedGarrison => TraitEffect::SharedGarrison,
-        },
-        _ => return None,
-    })
+            cost: Cost::default(),
+        }
+    }
+
+    /// 只是常驻的数值加成（进属性流水线，不进战斗）。
+    pub fn only_stats(&self) -> bool {
+        self.then.iter().all(|o| matches!(o, Outcome::Stats { .. }))
+    }
+}
+
+fn dedup(mut v: Vec<Tag>) -> Vec<Tag> {
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// 一组句式里有没有这个地图标记。
+pub fn marked(all: &[Sentence], f: impl Fn(&MapMark) -> bool) -> bool {
+    all.iter()
+        .any(|s| s.does(|o| matches!(o, Outcome::Map(m) if f(m))))
+}
+
+/// 一组句式里有没有这个规则开关。
+pub fn switched(all: &[Sentence], sw: Switch) -> bool {
+    all.iter().any(|s| s.does(|o| *o == Outcome::Rule(sw)))
 }
 
 // ---------------------------------------------------------------------------
-// 技能
+// 设施和政策的守城部分
 // ---------------------------------------------------------------------------
 
-fn rel_of(to: ApplyTo) -> Rel {
-    match to {
-        ApplyTo::Target => Rel::Main,
-        ApplyTo::SelfUnit => Rel::Own,
-        ApplyTo::Attacker => Rel::Attacker,
-        ApplyTo::AllEnemies => Rel::AllFoes,
-    }
-}
-
-fn apply_to(rel: Rel) -> Option<ApplyTo> {
-    Some(match rel {
-        Rel::Main => ApplyTo::Target,
-        Rel::Own => ApplyTo::SelfUnit,
-        Rel::Attacker => ApplyTo::Attacker,
-        Rel::AllFoes => ApplyTo::AllEnemies,
-        Rel::OtherFoes | Rel::AllAllies => return None,
-    })
-}
-
-fn of_effect(e: &Effect) -> Outcome {
-    match e {
-        Effect::Damage {
-            power,
-            scale,
-            consume,
-            bonus,
-        } => Outcome::Damage {
-            power: *power,
-            scale: *scale,
-            consume: consume.clone(),
-            bonus: bonus.clone(),
-        },
-        Effect::Apply { tag, stacks, to } => Outcome::AddTag {
-            tag: *tag,
-            stacks: *stacks,
-            to: rel_of(*to),
-        },
-        Effect::Heal { ratio, scale } => Outcome::Heal {
-            ratio: *ratio,
-            scale: *scale,
-        },
-        Effect::Shield { ratio } => Outcome::Shield { ratio: *ratio },
-        Effect::SelfDamage { bp } => Outcome::SelfDamage { bp: *bp },
-        Effect::Spread { tag } => Outcome::Spread { tag: *tag },
-        Effect::Amplify { stacks } => Outcome::Amplify { stacks: *stacks },
-        Effect::Guard => Outcome::Guard,
-    }
-}
-
-fn to_effect(o: &Outcome) -> Option<Effect> {
-    Some(match o {
-        Outcome::Damage {
-            power,
-            scale,
-            consume,
-            bonus,
-        } => Effect::Damage {
-            power: *power,
-            scale: *scale,
-            consume: consume.clone(),
-            bonus: bonus.clone(),
-        },
-        Outcome::AddTag { tag, stacks, to } => Effect::Apply {
-            tag: *tag,
-            stacks: *stacks,
-            to: apply_to(*to)?,
-        },
-        Outcome::Heal { ratio, scale } => Effect::Heal {
-            ratio: *ratio,
-            scale: *scale,
-        },
-        Outcome::Shield { ratio } => Effect::Shield { ratio: *ratio },
-        Outcome::SelfDamage { bp } => Effect::SelfDamage { bp: *bp },
-        Outcome::Spread { tag } => Effect::Spread { tag: *tag },
-        Outcome::Amplify { stacks } => Effect::Amplify { stacks: *stacks },
-        Outcome::Guard => Effect::Guard,
-        _ => return None,
-    })
-}
-
-/// 技能里归句式管的部分（名字、图标、射程、说明不在句式里）。
-#[derive(Clone, Debug, PartialEq)]
-pub struct SkillShape {
-    pub kind: SkillKind,
-    pub ap: i32,
-    pub pp: i32,
-    pub trigger: Option<Trigger>,
-    pub trigger_tag: Option<Tag>,
-    pub self_tag: Option<Tag>,
-    pub target_ally: bool,
-    pub effects: Vec<Effect>,
-}
-
-impl SkillShape {
-    pub fn of(s: &SkillDef) -> SkillShape {
-        SkillShape {
-            kind: s.kind,
-            ap: s.ap,
-            pp: s.pp,
-            trigger: s.trigger,
-            trigger_tag: s.trigger_tag,
-            self_tag: s.self_tag,
-            target_ally: s.target_ally,
-            effects: s.effects.clone(),
-        }
-    }
-}
-
-/// 一个技能写成句式。
-pub fn of_skill(s: &SkillDef) -> Sentence {
-    let when = match (s.kind, s.trigger) {
-        (SkillKind::Active, _) => When::Ordered,
-        (SkillKind::Passive, Some(Trigger::AllyTargeted)) => When::AllyTargeted,
-        (SkillKind::Passive, Some(Trigger::AllyHit)) => When::AllyHit,
-        (SkillKind::Passive, Some(Trigger::TagApplied)) => When::TagLanded,
-        (SkillKind::Passive, Some(Trigger::TagConsumed)) => When::TagConsumed,
-        (SkillKind::Passive, Some(Trigger::AllyLowHp)) => When::AllyLowHp {
-            pct: balance().battle_low_hp_pct,
-        },
-        // 没写触发时机的被动技能永远不会发动；内容里没有，`tests` 会拦。
-        (SkillKind::Passive, None) => When::Always,
-    };
-    let who = match s.kind {
-        SkillKind::Active => Who::Ordered {
-            ally: s.target_ally,
-        },
-        SkillKind::Passive if s.target_ally => Who::Ordered { ally: true },
-        SkillKind::Passive => Who::Event,
-    };
-    let mut out = Sentence::new(when, who, s.effects.iter().map(of_effect).collect());
-    // 被动技能的 `trigger_tag`：标签落下时指落下的那个，挨打和被消耗时指挨打的人带着的。
-    // 另外两种时机不看它，内容里也不写（`tests` 会拦）。
-    if let Some(tag) = s.trigger_tag {
-        match when {
-            When::TagLanded => out.conds.push(Check::EventTag { tag }),
-            When::AllyHit | When::TagConsumed => out.conds.push(Check::TargetHasTag { tag }),
-            _ => {}
-        }
-    }
-    if let Some(tag) = s.self_tag {
-        out.conds.push(Check::SelfHasTag { tag });
-    }
-    out.cost = Cost {
-        ap: s.ap,
-        pp: s.pp,
-        per_round: None,
-    };
-    out
-}
-
-/// 句式翻回技能的形状。
-pub fn to_skill(s: &Sentence) -> Option<SkillShape> {
-    let (kind, trigger) = match s.when {
-        When::Ordered => (SkillKind::Active, None),
-        When::AllyTargeted => (SkillKind::Passive, Some(Trigger::AllyTargeted)),
-        When::AllyHit => (SkillKind::Passive, Some(Trigger::AllyHit)),
-        When::TagLanded => (SkillKind::Passive, Some(Trigger::TagApplied)),
-        When::TagConsumed => (SkillKind::Passive, Some(Trigger::TagConsumed)),
-        When::AllyLowHp { pct } if pct == balance().battle_low_hp_pct => {
-            (SkillKind::Passive, Some(Trigger::AllyLowHp))
-        }
-        _ => return None,
-    };
-    let target_ally = match s.who {
-        Who::Ordered { ally } => ally,
-        Who::Event => false,
-        _ => return None,
-    };
-    let (mut trigger_tag, mut self_tag) = (None, None);
-    for c in &s.conds {
-        match c {
-            Check::EventTag { tag } if trigger_tag.is_none() && s.when == When::TagLanded => {
-                trigger_tag = Some(*tag)
-            }
-            Check::TargetHasTag { tag }
-                if trigger_tag.is_none() && matches!(s.when, When::AllyHit | When::TagConsumed) =>
-            {
-                trigger_tag = Some(*tag)
-            }
-            Check::SelfHasTag { tag } if self_tag.is_none() => self_tag = Some(*tag),
-            _ => return None,
-        }
-    }
-    Some(SkillShape {
-        kind,
-        ap: s.cost.ap,
-        pp: s.cost.pp,
-        trigger,
-        trigger_tag,
-        self_tag,
-        target_ally,
-        effects: s.then.iter().map(to_effect).collect::<Option<_>>()?,
-    })
-}
-
-// ---------------------------------------------------------------------------
-// 反应表
-// ---------------------------------------------------------------------------
-
-/// 反应表的一行写成句式：两个标签碰到一起，先把该消耗的用光，再依次生效。
-pub fn of_reaction(r: &ReactionDef) -> Sentence {
-    let mut then = vec![Outcome::Consume {
-        tags: r.consume.clone(),
-    }];
-    then.extend(r.effects.iter().map(|e| match e {
-        ReactionEffect::Burst { bp_per_stack } => Outcome::Burst {
-            bp: *bp_per_stack,
-            of: Of::MaxHp,
-            per: Per::ConsumedStack,
-            to: Rel::Main,
-        },
-        ReactionEffect::Apply { tag, stacks } => Outcome::AddTag {
-            tag: *tag,
-            stacks: *stacks,
-            to: Rel::Main,
-        },
-        ReactionEffect::Spread { tag, stacks } => Outcome::AddTag {
-            tag: *tag,
-            stacks: *stacks,
-            to: Rel::OtherFoes,
-        },
-        ReactionEffect::ExtraAction => Outcome::ExtraAction,
-    }));
-    let mut s =
-        Sentence::new(When::TagLanded, Who::Event, then).given(Check::Pair { a: r.a, b: r.b });
-    // 额外行动和共鸣共用“每回合一次”。
-    if r.effects.contains(&ReactionEffect::ExtraAction) {
-        s.cost.per_round = Some(1);
-    }
-    s
-}
-
-/// 句式翻回反应表的一行：两个标签、消耗哪些、效果。
-pub fn to_reaction(s: &Sentence) -> Option<(Tag, Tag, Vec<Tag>, Vec<ReactionEffect>)> {
-    let (When::TagLanded, [Check::Pair { a, b }]) = (s.when, s.conds.as_slice()) else {
-        return None;
-    };
-    let (Outcome::Consume { tags }, rest) = s.then.split_first().map(|(f, r)| (f.clone(), r))?
-    else {
-        return None;
-    };
-    let effects = rest
-        .iter()
-        .map(|o| {
-            Some(match o {
-                Outcome::Burst {
-                    bp,
-                    of: Of::MaxHp,
-                    per: Per::ConsumedStack,
-                    to: Rel::Main,
-                } => ReactionEffect::Burst { bp_per_stack: *bp },
-                Outcome::AddTag {
-                    tag,
-                    stacks,
-                    to: Rel::Main,
-                } => ReactionEffect::Apply {
-                    tag: *tag,
-                    stacks: *stacks,
-                },
-                Outcome::AddTag {
-                    tag,
-                    stacks,
-                    to: Rel::OtherFoes,
-                } => ReactionEffect::Spread {
-                    tag: *tag,
-                    stacks: *stacks,
-                },
-                Outcome::ExtraAction => ReactionEffect::ExtraAction,
-                _ => return None,
-            })
+/// 守城时给一方全体开场挂的标签（`who` 是 `Side` 或 `Foes`）。
+pub fn side_tags(all: &[Sentence], who: Who) -> Vec<(Tag, i32)> {
+    all.iter()
+        .filter(|s| s.when == When::Enter && s.who == who)
+        .flat_map(|s| &s.then)
+        .filter_map(|o| match o {
+            Outcome::AddTag { tag, stacks, .. } => Some((*tag, *stacks)),
+            _ => None,
         })
-        .collect::<Option<Vec<_>>>()?;
-    Some((*a, *b, tags, effects))
+        .collect()
+}
+
+/// 接地：对方每消耗一层感电，守方得多少镇守度。
+pub fn grounding(all: &[Sentence]) -> i32 {
+    all.iter()
+        .flat_map(|s| &s.then)
+        .map(|o| match o {
+            Outcome::Rule(Switch::Grounding(n)) => *n,
+            _ => 0,
+        })
+        .sum()
+}
+
+/// 来潮强度的万分比修正。
+pub fn surge_bp(all: &[Sentence]) -> i32 {
+    all.iter()
+        .flat_map(|s| &s.then)
+        .map(|o| match o {
+            Outcome::SurgeStrength { bp } => *bp,
+            _ => 0,
+        })
+        .sum()
 }
 
 // ---------------------------------------------------------------------------
@@ -953,236 +574,18 @@ impl Order {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 设施和政策的守城部分
-// ---------------------------------------------------------------------------
-
-fn side_tags(tags: &[(Tag, i32)], who: Who) -> Option<Sentence> {
-    if tags.is_empty() {
-        return None;
-    }
-    Some(
-        Sentence::new(
-            When::Enter,
-            who,
-            tags.iter()
-                .map(|(tag, stacks)| Outcome::AddTag {
-                    tag: *tag,
-                    stacks: *stacks,
-                    to: Rel::Main,
-                })
-                .collect(),
-        )
-        .given(Check::Defending),
-    )
-}
-
-/// 设施在守城里做的事：给守军的标签、给来犯的标签、接地、站在守军里时自己的效果、发给每个
-/// 守军的效果。投入产出、相邻加成这些经济字段不在句式里。
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct FacilityDefense {
-    pub side: Vec<Sentence>,
-    /// 站在守军里时它自己带的。
-    pub own: Vec<Sentence>,
-    /// 发给每个守军的。
-    pub lent: Vec<Sentence>,
-}
-
-pub fn of_facility(f: &FacilityDef) -> FacilityDefense {
-    let mut d = FacilityDefense::default();
-    d.side.extend(side_tags(&f.defender_tags, Who::Side));
-    d.side.extend(side_tags(&f.enemy_tags, Who::Foes));
-    if f.grounding != 0 {
-        d.side.push(
-            Sentence::new(
-                When::Always,
-                Who::Side,
-                vec![Outcome::Rule(Switch::Grounding(f.grounding))],
-            )
-            .given(Check::Defending),
-        );
-    }
-    if let Some(fx) = &f.fixture {
-        d.own = fx.effects.iter().map(of_trait).collect();
-        d.lent = fx.defender_effects.iter().map(of_trait).collect();
-    }
-    d
-}
-
-/// 政策在守城里做的事：给守军的标签、来潮强度。
-pub fn of_policy(p: &PolicyDef) -> Vec<Sentence> {
-    let mut out: Vec<Sentence> = side_tags(&p.defender_tags, Who::Side).into_iter().collect();
-    if p.surge_bp != 0 {
-        out.push(Sentence::new(
-            When::Always,
-            Who::Side,
-            vec![Outcome::SurgeStrength { bp: p.surge_bp }],
-        ));
-    }
-    out
-}
-
-#[cfg(test)]
-fn tags_back(s: &Sentence, who: Who) -> Option<Vec<(Tag, i32)>> {
-    if s.when != When::Enter || s.who != who || s.conds != [Check::Defending] {
-        return None;
-    }
-    s.then
-        .iter()
-        .map(|o| match o {
-            Outcome::AddTag {
-                tag,
-                stacks,
-                to: Rel::Main,
-            } => Some((*tag, *stacks)),
-            _ => None,
-        })
-        .collect()
-}
-
-// ---------------------------------------------------------------------------
-// 读入时翻译好的整本
-// ---------------------------------------------------------------------------
-
-/// 全部内容翻译成的句式，按定义 id 取。
-#[derive(Default)]
-pub struct Book {
-    pub skills: BTreeMap<String, Sentence>,
-    /// 词条、装备、学说（三者的 id 不重名，`tests` 会拦）。
-    pub effects: BTreeMap<String, Vec<Sentence>>,
-    /// 反应表，顺序和内容文件一致（先写的先匹配）。
-    pub reactions: Vec<Sentence>,
-    pub facilities: BTreeMap<String, FacilityDefense>,
-    pub policies: BTreeMap<String, Vec<Sentence>>,
-    /// 职业、敌人、守军的默认指令。
-    pub orders: BTreeMap<String, Vec<Order>>,
-}
-
-/// 内容读入后翻译一次。
-pub fn book() -> &'static Book {
-    static BOOK: OnceLock<Book> = OnceLock::new();
-    BOOK.get_or_init(|| {
-        let c = content();
-        let mut b = Book::default();
-        for (id, s) in &c.skills {
-            b.skills.insert(id.clone(), of_skill(s));
-        }
-        let all = |fx: &[TraitEffect]| fx.iter().map(of_trait).collect::<Vec<_>>();
-        for (id, t) in &c.traits {
-            b.effects.insert(id.clone(), all(&t.effects));
-        }
-        for e in &c.equipment {
-            b.effects.insert(e.id.clone(), all(&e.effects));
-        }
-        for d in &c.doctrines {
-            b.effects.insert(d.id.clone(), all(&d.effects));
-        }
-        for r in &c.reactions {
-            b.reactions.push(of_reaction(r));
-        }
-        for f in &c.facilities {
-            b.facilities.insert(f.id.clone(), of_facility(f));
-        }
-        for p in &c.policies {
-            b.policies.insert(p.id.clone(), of_policy(p));
-        }
-        for d in c.defs.values() {
-            if let Some(super::defs::Orders::Listed(g)) = d.fighter.as_ref().map(|f| &f.orders) {
-                b.orders
-                    .insert(d.id.clone(), g.iter().map(of_gambit).collect());
-            }
-        }
-        b
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::content;
 
     #[test]
-    fn every_trait_effect_translates_and_comes_back() {
-        let c = content();
-        let mut n = 0;
-        let groups = c
-            .traits
-            .values()
-            .map(|t| (&t.id, &t.effects))
-            .chain(c.equipment.iter().map(|e| (&e.id, &e.effects)))
-            .chain(c.doctrines.iter().map(|d| (&d.id, &d.effects)));
-        for (id, effects) in groups {
-            for e in effects {
-                assert_eq!(to_trait(&of_trait(e)).as_ref(), Some(e), "{id}");
-                n += 1;
-            }
-            assert_eq!(book().effects[id].len(), effects.len(), "{id}");
-        }
-        for f in &c.facilities {
-            if let Some(fx) = &f.fixture {
-                for e in fx.effects.iter().chain(&fx.defender_effects) {
-                    assert_eq!(to_trait(&of_trait(e)).as_ref(), Some(e), "{}", f.id);
-                    n += 1;
-                }
-            }
-        }
-        assert!(n > 0);
-    }
-
-    #[test]
-    fn effect_ids_do_not_repeat_across_tables() {
-        let c = content();
-        let n = c.traits.len() + c.equipment.len() + c.doctrines.len();
-        assert_eq!(
-            book().effects.len(),
-            n,
-            "a trait, item or doctrine shares an id"
-        );
-    }
-
-    #[test]
-    fn every_skill_translates_and_comes_back() {
-        let c = content();
-        for (id, s) in &c.skills {
-            assert!(
-                s.kind == SkillKind::Active || s.trigger.is_some(),
-                "{id}: a passive skill with no trigger never fires"
-            );
-            // 主动技能上的触发时机没有意义，内容里也不写。
-            assert!(
-                s.kind == SkillKind::Passive || s.trigger.is_none(),
-                "{id}: an active skill carries a trigger"
-            );
-            assert_eq!(
-                to_skill(&of_skill(s)),
-                Some(SkillShape::of(s)),
-                "skill {id}"
-            );
-        }
-        assert_eq!(book().skills.len(), c.skills.len());
-    }
-
-    #[test]
-    fn every_reaction_translates_and_comes_back() {
-        let c = content();
-        assert!(!c.reactions.is_empty());
-        for r in &c.reactions {
-            let back = to_reaction(&of_reaction(r));
-            assert_eq!(
-                back,
-                Some((r.a, r.b, r.consume.clone(), r.effects.clone())),
-                "{}",
-                r.id
-            );
-        }
-    }
-
-    #[test]
-    fn every_listed_order_translates_and_comes_back() {
+    fn every_default_order_translates_and_comes_back() {
         let c = content();
         let mut n = 0;
         for d in c.defs.values() {
             let Some(f) = &d.fighter else { continue };
-            if let super::super::defs::Orders::Listed(gs) = &f.orders {
+            if let crate::data::defs::Orders::Listed(gs) = &f.orders {
                 for g in gs {
                     assert_eq!(to_gambit(&of_gambit(g)).as_ref(), Some(g), "{}", d.id);
                     n += 1;
@@ -1192,58 +595,49 @@ mod tests {
         assert!(n > 0);
     }
 
+    /// 被动技能的时机是清单里“会有人响应”的那几个；没点名时机的主动技能都由指令选中。
     #[test]
-    fn the_defence_side_of_facilities_and_policies_translates() {
+    fn every_skill_fires_at_a_moment_the_battle_raises() {
+        for (id, s) in &content().skills {
+            assert!(
+                matches!(
+                    s.rule.when,
+                    When::Ordered
+                        | When::AllyTargeted
+                        | When::AllyHit
+                        | When::AllyLowHp
+                        | When::TagLanded
+                        | When::TagConsumed
+                ),
+                "{id}: the battle never raises {:?} for a skill",
+                s.rule.when
+            );
+        }
+    }
+
+    #[test]
+    fn sentences_survive_a_round_trip_through_json() {
         let c = content();
-        let mut seen = 0;
-        for f in &c.facilities {
-            let d = of_facility(f);
-            let tags = |who| -> Vec<(Tag, i32)> {
-                d.side
-                    .iter()
-                    .filter_map(|s| tags_back(s, who))
-                    .flatten()
-                    .collect()
-            };
-            assert_eq!(tags(Who::Side), f.defender_tags, "{}", f.id);
-            assert_eq!(tags(Who::Foes), f.enemy_tags, "{}", f.id);
-            let grounding: i32 = d
-                .side
-                .iter()
-                .flat_map(|s| &s.then)
-                .map(|o| match o {
-                    Outcome::Rule(Switch::Grounding(n)) => *n,
-                    _ => 0,
-                })
-                .sum();
-            assert_eq!(grounding, f.grounding, "{}", f.id);
-            let (own, lent) = f
-                .fixture
-                .as_ref()
-                .map(|fx| (fx.effects.len(), fx.defender_effects.len()))
-                .unwrap_or((0, 0));
-            assert_eq!((d.own.len(), d.lent.len()), (own, lent), "{}", f.id);
-            seen += d.side.len() + own + lent;
+        let all = c
+            .skills
+            .values()
+            .map(|s| &s.rule)
+            .chain(c.reactions.iter().map(|r| &r.rule))
+            .chain(c.traits.values().flat_map(|t| &t.effects))
+            .chain(c.equipment.iter().flat_map(|e| &e.effects))
+            .chain(c.doctrines.iter().flat_map(|d| &d.effects))
+            .chain(c.facilities.iter().flat_map(|f| &f.defence))
+            .chain(c.policies.iter().flat_map(|p| &p.defence));
+        let mut n = 0;
+        for s in all {
+            let json = serde_json::to_string(s).unwrap();
+            assert_eq!(
+                &serde_json::from_str::<Sentence>(&json).unwrap(),
+                s,
+                "{json}"
+            );
+            n += 1;
         }
-        for p in &c.policies {
-            let s = of_policy(p);
-            let tags: Vec<(Tag, i32)> = s
-                .iter()
-                .filter_map(|s| tags_back(s, Who::Side))
-                .flatten()
-                .collect();
-            assert_eq!(tags, p.defender_tags, "{}", p.id);
-            let surge: i32 = s
-                .iter()
-                .flat_map(|s| &s.then)
-                .map(|o| match o {
-                    Outcome::SurgeStrength { bp } => *bp,
-                    _ => 0,
-                })
-                .sum();
-            assert_eq!(surge, p.surge_bp, "{}", p.id);
-            seen += s.len();
-        }
-        assert!(seen > 0);
+        assert!(n > 100, "{n}");
     }
 }

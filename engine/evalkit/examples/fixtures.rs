@@ -15,7 +15,8 @@
 #[allow(dead_code)]
 use evalkit::synergy;
 
-use idle_engine::data::{balance, Row, Tag, TraitEffect};
+use idle_engine::data::sentence::{Sentence, Switch};
+use idle_engine::data::{balance, Row, Tag};
 use idle_engine::kernel::geom::ring;
 use idle_engine::mech::combat::{self, enemy_spec, BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::defense::militia_units;
@@ -44,13 +45,7 @@ const SHORT: [&str; 8] = [
     "工兵",
 ];
 
-fn fixture(
-    key: &str,
-    name: &str,
-    atk: i32,
-    skills: &[&str],
-    effects: Vec<TraitEffect>,
-) -> UnitSpec {
+fn fixture(key: &str, name: &str, atk: i32, skills: &[&str], effects: Vec<Sentence>) -> UnitSpec {
     UnitSpec {
         key: key.into(),
         def_id: String::new(),
@@ -161,8 +156,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
         }
         if has(3) {
             for a in allies.iter_mut().filter(|a| !a.support()) {
-                a.effects
-                    .push(("clinic".into(), TraitEffect::Regen { bp: 600 }));
+                a.effects.push(("clinic".into(), Sentence::regen(600)));
             }
         }
         if has(4) {
@@ -171,7 +165,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 "研究所",
                 1,
                 &[],
-                vec![TraitEffect::TagReactions],
+                vec![Sentence::rule(Switch::TagReactions)],
             ));
         }
         for t in tiles {

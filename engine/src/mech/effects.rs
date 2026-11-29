@@ -244,14 +244,11 @@ impl<'a> Battle<'a> {
                 ..Ev::on(actor, target)
             };
             // The table in file order; the first row that fits this tag is the one that happens.
-            let Some((r, s)) = c
-                .reactions
-                .iter()
-                .zip(&book().reactions)
-                .find(|(_, s)| self.all_hold(ev, s))
-            else {
+            let Some(r) = c.reactions.iter().find(|r| self.all_hold(ev, &r.rule)) else {
                 continue;
             };
+            let s = &r.rule;
+            let (ra, rb) = r.pair();
             let mut n = 0;
             let mut parts = Vec::new();
             for e in &s.then {
@@ -328,8 +325,8 @@ impl<'a> Battle<'a> {
                 "battle.log.tag_reaction",
                 reaction = r.name,
                 name = self.units[target].name,
-                a = r.a.name(),
-                b = r.b.name(),
+                a = ra.name(),
+                b = rb.name(),
                 parts = parts.join(&t!("battle.sep.comma"))
             );
             let id = self.push(
@@ -342,7 +339,7 @@ impl<'a> Battle<'a> {
                 n,
                 text,
                 None,
-                vec![r.a, r.b],
+                vec![ra, rb],
             );
             self.check_death(target, id, depth + 1);
         }
@@ -894,7 +891,7 @@ impl<'a> Battle<'a> {
     pub(super) fn act(&mut self, a: usize, skill_id: &str, t: usize, rule: Option<usize>) {
         let c = content();
         let sk = &c.skills[skill_id];
-        let sen = &book().skills[skill_id];
+        let sen = &c.skills[skill_id].rule;
         self.units[a].ap -= sen.cost.ap;
         for r in self.reacted.iter_mut() {
             *r = 0;
@@ -1263,7 +1260,7 @@ impl<'a> Battle<'a> {
         let low = balance().battle_low_hp_pct;
         if self.units[target].alive && self.units[target].hp_pct_lt(low) {
             self.react(
-                When::AllyLowHp { pct: low },
+                When::AllyLowHp,
                 self.units[target].side,
                 ReactCtx {
                     target,
@@ -1296,11 +1293,12 @@ impl<'a> Battle<'a> {
         } else {
             1
         };
+        let c = content();
         for u in order {
             if self.reacted[u] >= limit || self.units[u].pp <= 0 || !self.units[u].alive {
                 continue;
             }
-            let low_hp = matches!(trigger, When::AllyLowHp { .. });
+            let low_hp = trigger == When::AllyLowHp;
             if Some(u) == ctx.attacker && !low_hp {
                 continue;
             }
@@ -1310,10 +1308,10 @@ impl<'a> Battle<'a> {
                 ..Ev::on(u, t)
             };
             let fires = self.units[u].skills.iter().position(|sid| {
-                let Some(sen) = book().skills.get(sid) else {
+                let Some(sen) = c.skills.get(sid).map(|s| &s.rule) else {
                     return false;
                 };
-                if !same_moment(sen.when, trigger) || self.units[u].pp < sen.cost.pp {
+                if sen.when != trigger || self.units[u].pp < sen.cost.pp {
                     return false;
                 }
                 // A fixture cannot step in front of a blow: it is not on the field to be hit.
@@ -1326,10 +1324,10 @@ impl<'a> Battle<'a> {
                     When::AllyTargeted => {
                         t != u && self.units[t].alive && self.units[t].side == side
                     }
-                    When::AllyLowHp { pct } => {
+                    When::AllyLowHp => {
                         self.units[t].alive
                             && self.units[t].side == side
-                            && self.units[t].hp_pct_lt(pct)
+                            && self.units[t].hp_pct_lt(balance().battle_low_hp_pct)
                     }
                     _ => self.units[t].alive,
                 };
@@ -1337,7 +1335,7 @@ impl<'a> Battle<'a> {
             });
             if let Some(i) = fires {
                 let sid = self.units[u].skills[i].clone();
-                self.units[u].pp -= book().skills[&sid].cost.pp;
+                self.units[u].pp -= c.skills[&sid].rule.cost.pp;
                 self.units[u].reactions += 1;
                 self.reacted[u] += 1;
                 return self.run_reaction(u, &sid, trigger, ctx, cause, depth);
@@ -1357,7 +1355,7 @@ impl<'a> Battle<'a> {
     ) -> Option<usize> {
         let c = content();
         let sk = &c.skills[sid];
-        let sen = &book().skills[sid];
+        let sen = &c.skills[sid].rule;
         let id = self.push(
             LogKind::Reaction,
             Some(cause),
@@ -1451,7 +1449,7 @@ impl<'a> Battle<'a> {
                 When::AllyTargeted => "battle.trigger.ally_targeted",
                 When::AllyHit => "battle.trigger.ally_hit",
                 When::TagLanded => "battle.trigger.tag_applied",
-                When::AllyLowHp { .. } => "battle.trigger.ally_low_hp",
+                When::AllyLowHp => "battle.trigger.ally_low_hp",
                 _ => "battle.trigger.tag_consumed",
             });
             let mut text = t!(

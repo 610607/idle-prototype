@@ -159,29 +159,20 @@ pub fn ladder(team: &[UnitSpec], pool: &[Vec<Enc>]) -> Score {
         for s in specs.iter_mut() {
             s.effects.push((
                 "regen".into(),
-                idle_engine::data::TraitEffect::Regen { bp: regen_bp() },
+                idle_engine::data::sentence::Sentence::regen(regen_bp()),
             ));
         }
     }
     // `loop` on the command line: the reaction table plus the two transmutes that close the
     // shock → mark → erosion loop (the strongest stack in the doctrine probe).
     if std::env::args().any(|a| a == "loop") {
-        use idle_engine::data::{hooks, TagEvent, TraitEffect};
+        use idle_engine::data::hooks;
+        use idle_engine::data::sentence::{Sentence, Switch, When};
         for s in specs.iter_mut() {
             for e in [
-                TraitEffect::TagReactions,
-                TraitEffect::Transmute {
-                    on: TagEvent::Consumed,
-                    from: hooks::shock(),
-                    to: hooks::mark(),
-                    stacks: 1,
-                },
-                TraitEffect::Transmute {
-                    on: TagEvent::Consumed,
-                    from: hooks::mark(),
-                    to: hooks::erosion(),
-                    stacks: 2,
-                },
+                Sentence::rule(Switch::TagReactions),
+                Sentence::transmute(When::TagConsumed, hooks::shock(), hooks::mark(), 1),
+                Sentence::transmute(When::TagConsumed, hooks::mark(), hooks::erosion(), 2),
             ] {
                 s.effects.push(("loop".into(), e));
             }
@@ -192,7 +183,9 @@ pub fn ladder(team: &[UnitSpec], pool: &[Vec<Enc>]) -> Score {
         for s in specs.iter_mut() {
             s.effects.push((
                 "reactions".into(),
-                idle_engine::data::TraitEffect::TagReactions,
+                idle_engine::data::sentence::Sentence::rule(
+                    idle_engine::data::sentence::Switch::TagReactions,
+                ),
             ));
         }
     }

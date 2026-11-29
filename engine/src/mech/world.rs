@@ -1,6 +1,7 @@
 //! Territory queries: border tiles, surge sources, attention, who defends what.
 
-use crate::data::{content, TraitEffect};
+use crate::data::content;
+use crate::data::sentence::MapMark;
 use crate::kernel::geom::{self, TILES};
 use crate::mech::operative;
 use crate::mech::pressure;
@@ -72,9 +73,7 @@ pub fn defender_for(state: &GameState, tile: u16) -> Option<u32> {
     c.garrisons()
         .find(|&(o, g)| {
             c.district_of(g) == Some(d)
-                && operative::has_map_effect(o, c.equipment(o), |e| {
-                    matches!(e, TraitEffect::SharedGarrison)
-                })
+                && operative::has_map_effect(o, c.equipment(o), |e| *e == MapMark::SharedGarrison)
         })
         .map(|(o, _)| o.id.0)
 }

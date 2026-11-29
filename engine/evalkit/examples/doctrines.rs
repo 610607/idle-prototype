@@ -8,7 +8,8 @@
 #[allow(dead_code)]
 use evalkit::synergy;
 
-use idle_engine::data::{Tag, TagEvent, TraitEffect};
+use idle_engine::data::sentence::{Sentence, Switch, When};
+use idle_engine::data::Tag;
 use idle_engine::mech::combat::UnitSpec;
 use idle_engine::mech::operative;
 use synergy::*;
@@ -16,22 +17,17 @@ use synergy::*;
 struct Doctrine {
     id: &'static str,
     name: &'static str,
-    effects: Vec<TraitEffect>,
+    effects: Vec<Sentence>,
 }
 
 fn doctrines() -> Vec<Doctrine> {
-    let tr = |on, from, to, stacks| TraitEffect::Transmute {
-        on,
-        from,
-        to,
-        stacks,
-    };
+    let tr = Sentence::transmute;
     vec![
         Doctrine {
             id: "ionize",
             name: "电离标定：消耗震荡→标记",
             effects: vec![tr(
-                TagEvent::Consumed,
+                When::TagConsumed,
                 Tag::named("shock").unwrap(),
                 Tag::named("mark").unwrap(),
                 1,
@@ -41,7 +37,7 @@ fn doctrines() -> Vec<Doctrine> {
             id: "etch",
             name: "蚀刻：侵蚀发作→震荡",
             effects: vec![tr(
-                TagEvent::Tick,
+                When::TagTick,
                 Tag::named("erosion").unwrap(),
                 Tag::named("shock").unwrap(),
                 1,
@@ -51,7 +47,7 @@ fn doctrines() -> Vec<Doctrine> {
             id: "spall",
             name: "破甲：打掉固守→震荡",
             effects: vec![tr(
-                TagEvent::Consumed,
+                When::TagConsumed,
                 Tag::named("fortify").unwrap(),
                 Tag::named("shock").unwrap(),
                 1,
@@ -61,7 +57,7 @@ fn doctrines() -> Vec<Doctrine> {
             id: "bloodhound",
             name: "猎迹：消耗标记→2 侵蚀",
             effects: vec![tr(
-                TagEvent::Consumed,
+                When::TagConsumed,
                 Tag::named("mark").unwrap(),
                 Tag::named("erosion").unwrap(),
                 2,
@@ -70,29 +66,29 @@ fn doctrines() -> Vec<Doctrine> {
         Doctrine {
             id: "chain",
             name: "连锁：每人每次可反应两次",
-            effects: vec![TraitEffect::ChainReactions],
+            effects: vec![Sentence::rule(Switch::ChainReactions)],
         },
         Doctrine {
             id: "overflow",
             name: "溢出：超上限的层数溢给别的敌人",
-            effects: vec![TraitEffect::Overflow],
+            effects: vec![Sentence::rule(Switch::Overflow)],
         },
         Doctrine {
             id: "react",
             name: "标签反应表（6 条）",
-            effects: vec![TraitEffect::TagReactions],
+            effects: vec![Sentence::rule(Switch::TagReactions)],
         },
         Doctrine {
             id: "burst",
             name: "爆裂：每消耗 1 层 +3% 目标最大生命",
-            effects: vec![TraitEffect::ConsumeBurst { bp_per_stack: 300 }],
+            effects: vec![Sentence::consume_burst(300)],
         },
     ]
 }
 
 const SAMPLES: u64 = 2;
 
-fn run(ts: &[[usize; 3]], pool: &[Vec<Enc>], effects: &[TraitEffect]) -> Vec<f64> {
+fn run(ts: &[[usize; 3]], pool: &[Vec<Enc>], effects: &[Sentence]) -> Vec<f64> {
     run_scaled(ts, pool, effects, 10_000, 10_000)
 }
 
@@ -100,7 +96,7 @@ fn run(ts: &[[usize; 3]], pool: &[Vec<Enc>], effects: &[TraitEffect]) -> Vec<f64
 fn run_scaled(
     ts: &[[usize; 3]],
     pool: &[Vec<Enc>],
-    effects: &[TraitEffect],
+    effects: &[Sentence],
     atk_bp: i32,
     hp_bp: i32,
 ) -> Vec<f64> {
@@ -186,8 +182,8 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     // `regen`: the map hands every squad member 6% max HP per round (a clinic aura), and the
     // doctrines are measured on top of that.
-    let floor: Vec<TraitEffect> = if args.iter().any(|a| a == "regen") {
-        vec![TraitEffect::Regen { bp: 600 }]
+    let floor: Vec<Sentence> = if args.iter().any(|a| a == "regen") {
+        vec![Sentence::regen(600)]
     } else {
         vec![]
     };
@@ -202,8 +198,8 @@ fn main() {
     // `stack`: several rules wired around the reaction hub at once, like a late-cycle build.
     if args.iter().any(|a| a == "stack") {
         let all = doctrines();
-        let pick = |ids: &[&str]| -> Vec<TraitEffect> {
-            let mut v: Vec<TraitEffect> = all
+        let pick = |ids: &[&str]| -> Vec<Sentence> {
+            let mut v: Vec<Sentence> = all
                 .iter()
                 .filter(|d| ids.contains(&d.id))
                 .flat_map(|d| d.effects.clone())
@@ -247,9 +243,9 @@ fn main() {
         ds.clear();
         for bp in [300, 600, 1000] {
             for react in [false, true] {
-                let mut effects = vec![TraitEffect::ConsumeBurst { bp_per_stack: bp }];
+                let mut effects = vec![Sentence::consume_burst(bp)];
                 if react {
-                    effects.push(TraitEffect::TagReactions);
+                    effects.push(Sentence::rule(Switch::TagReactions));
                 }
                 effects.extend(floor.clone());
                 ds.push(Doctrine {

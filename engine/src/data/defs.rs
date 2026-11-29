@@ -10,7 +10,7 @@
 
 use super::{
     BaseStats, ClassDef, DoctrineDef, EnemyDef, EquipDef, FacilityDef, Gambit, PolicyDef,
-    Resources, Row, Stat, Tag, TraitEffect,
+    Resources, Row, Stat, Tag,
 };
 use crate::kernel::entity::DefId;
 use serde::{Deserialize, Serialize};
@@ -128,7 +128,7 @@ pub struct EntityDef {
     pub slots: Vec<SlotDef>,
     pub scoring: Option<Scoring>,
     /// 这个东西带的效果。现在是旧的词条效果，D 段换成句式。
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<super::sentence::Sentence>,
 }
 
 impl EntityDef {
