@@ -745,7 +745,16 @@ pub(crate) fn run_rules(state: &mut GameState) {
         .unwrap_or(false)
     {
         for tile in actions::alert_tiles(state) {
-            if let Some((r, _)) = defense::preview(state, tile, None, false) {
+            if let Some((r, _)) = crate::mech::field::preview(
+                state,
+                crate::mech::field::Ask::Defence {
+                    tile,
+                    op: None,
+                    record: false,
+                },
+            )
+            .defence()
+            {
                 if r.won() && actions::counter(state, tile).is_ok() {
                     state.event(
                         EventKind::Rule,

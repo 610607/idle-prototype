@@ -12,6 +12,7 @@
 //! (attributes, doctrines, armory, facilities, militia) is under the digest too. Everything that
 //! reaches into the state's shape is in the helpers of the first section: when the shape changes,
 //! those are the only places to adapt, and the digests say whether the battles stayed the same.
+use idle_engine::data::sentence::of_gambit;
 use idle_engine::data::{balance, content, Act, Cond, Gambit, Target};
 use idle_engine::kernel::geom::{self, TILES};
 use idle_engine::kernel::hash::fnv64;
@@ -287,9 +288,12 @@ fn matrix() -> Vec<(String, BattleInput)> {
     ));
     // Emergency retreat: the same fight, the first of the crew calls it when hurt.
     let mut hurt = squad.clone();
-    hurt[0].gambits.insert(
+    hurt[0].orders.insert(
         0,
-        gambit(Cond::SelfHpBelow { pct: 60 }, Act::RetreatEmergency),
+        of_gambit(&gambit(
+            Cond::SelfHpBelow { pct: 60 },
+            Act::RetreatEmergency,
+        )),
     );
     out.push((
         "retreat/emergency".into(),
@@ -304,8 +308,8 @@ fn matrix() -> Vec<(String, BattleInput)> {
         .expect("a tile with more than one wave");
     let mut careful = veterans(&squad, 6, 2);
     careful[1]
-        .gambits
-        .push(gambit(Cond::Always, Act::RetreatPlanned));
+        .orders
+        .push(of_gambit(&gambit(Cond::Always, Act::RetreatPlanned)));
     out.push((
         "retreat/planned".into(),
         routes::route_battle(&s0, &careful, deep, true),

@@ -9,7 +9,8 @@
 
 use crate::data::{balance, content, Resources, TraitEffect};
 use crate::kernel::geom;
-use crate::mech::combat::{self, enemy_spec, BattleInput, BattleKind, Outcome, UnitSpec};
+use crate::mech::combat::{self, BattleInput, Outcome, UnitSpec};
+use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
 use crate::mech::state::{EventKind, GameState, Hurt, SpecialKind, TileResult, Trip};
 use crate::mech::world;
@@ -73,38 +74,18 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
     Ok(())
 }
 
+/// The fight for `tile` on a route: the squad's lineup and the tile's waves, handed to the field.
 pub fn route_battle(
     state: &GameState,
     members: &[UnitSpec],
     tile: u16,
     record: bool,
 ) -> BattleInput {
-    let c = content();
-    let cy = &state.cycle;
-    let t = cy.tile(tile);
-    let r = crate::mech::pressure::attack_level(cy, tile);
-    let m = c.modifier(&cy.modifier);
-    let mut input = BattleInput {
-        kind: if t.special == Some(SpecialKind::Core) {
-            BattleKind::Core
-        } else {
-            BattleKind::Route
-        },
-        allies: members.to_vec(),
-        waves: t
-            .waves
-            .iter()
-            .map(|w| w.iter().map(|id| enemy_spec(id, r, t.danger())).collect())
-            .collect(),
-        ally_tags: m.map(|m| m.ally_tags.clone()).unwrap_or_default(),
-        enemy_tags: m.map(|m| m.enemy_tags.clone()).unwrap_or_default(),
-        grounding: 0,
-        defense: false,
-        record,
-    };
-    crate::mech::doctrine::apply(cy.doctrines(), &mut input);
-    crate::mech::armory::apply(&cy.armory, &mut input);
-    input
+    let occasion = Occasion::Route { tile };
+    let theirs = field::foes(state, &occasion)
+        .map(|f| f.0)
+        .unwrap_or_default();
+    field::stage(state, &occasion, Lineup::of(members), theirs, record)
 }
 
 fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resources {

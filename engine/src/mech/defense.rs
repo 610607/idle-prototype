@@ -6,14 +6,13 @@ use crate::data::defs::Deploy;
 use crate::data::defs::Orders;
 use crate::data::hooks;
 use crate::data::maps::Pace;
-use crate::data::{balance, content, FacilityDef, FixtureDef, Row, Tag, TraitEffect};
+use crate::data::{balance, content, FacilityDef, FixtureDef, Row};
 use crate::kernel::geom;
 use crate::mech::attrs::{attrs_of, Probe, Scene};
-use crate::mech::combat::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
+use crate::mech::combat::{self, BattleInput, BattleKind, UnitSpec};
 use crate::mech::economy::{self, EconCalc};
-use crate::mech::pressure;
+use crate::mech::field::{self, Occasion};
 use crate::mech::state::{EventKind, GameState, Terrain, TideEntry};
-use crate::mech::world;
 use crate::{l10n, t, txt};
 
 pub fn slot_of(pace: &Pace, i: u16) -> i64 {
@@ -39,8 +38,8 @@ fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
         .def(id)
         .unwrap_or_else(|| panic!("defender {id} has no definition"));
     let f = d.fighter();
-    let gambits = match &f.orders {
-        Orders::Listed(g) => g.clone(),
+    let orders = match &f.orders {
+        Orders::Listed(g) => crate::data::sentence::orders_of(g),
         Orders::Auto => vec![],
     };
     let a = attrs_of(&Probe::plain(id), scene);
@@ -58,7 +57,7 @@ fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
         pp: a.pp,
         stats: a.stats,
         skills: f.skills.clone(),
-        gambits,
+        orders,
         effects: vec![],
         start_tags: vec![],
         deploy: f.deploy,
@@ -68,7 +67,7 @@ fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
 }
 
 /// A facility standing with the defenders (see `FixtureDef`).
-fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
+pub(crate) fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
     let a = attrs_of(&Probe::plain(&f.id), &Scene::bare());
     UnitSpec {
         key: format!("fac:{}", f.id),
@@ -84,7 +83,7 @@ fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
         pp: a.pp,
         stats: a.stats,
         skills: fx.skills.clone(),
-        gambits: vec![],
+        orders: vec![],
         effects: fx
             .effects
             .iter()
@@ -158,7 +157,8 @@ pub struct SurgeSetup {
     pub defender: Option<u32>,
 }
 
-/// Build the defence battle for `tile`. `override_op` swaps in a different garrison (for previews).
+/// Build the defence battle for `tile`: the defence lineup, the surge's waves and the occasion,
+/// handed to the field (`mech::field`). `override_op` swaps in a different garrison (for previews).
 pub fn surge_setup(
     state: &GameState,
     calc: &EconCalc,
@@ -166,137 +166,17 @@ pub fn surge_setup(
     override_op: Option<Option<u32>>,
     kind: BattleKind,
 ) -> Option<SurgeSetup> {
-    let c = content();
-    let b = balance();
-    let cy = &state.cycle;
-    let source = world::surge_source(cy, tile)?;
-    let src = cy.tile(source);
-    let district = cy.district_of(tile).map(|d| cy.district(d));
-    let policy = district
-        .and_then(|d| d.policy.as_deref())
-        .and_then(|p| c.policy(p));
-
-    // 敌人的种类看来潮从哪一格来；强弱看威胁（统计分数），不看那一格在哪。
-    let (r, level_mult) = pressure::surge(state);
-    let mut mult: i64 = level_mult * b.surge_strength_bp as i64 / 10_000;
-    if let Some(r) = &src.rift {
-        if cy.is_owned(source) {
-            mult = mult * b.rift_surge_bp[r.dial.idx()] as i64 / 10_000;
-        }
-    }
-    if let Some(p) = policy {
-        mult = mult * (10_000 + p.surge_bp) as i64 / 10_000;
-    }
-    let waves: Vec<Vec<UnitSpec>> = src
-        .waves
-        .iter()
-        .map(|w| w.iter().map(|id| enemy_spec(id, r, mult as i32)).collect())
-        .collect();
-
-    let defender = match override_op {
-        Some(o) => o,
-        None => world::defender_for(state, tile),
-    };
-    // A downed operative stands nowhere; the rest fight with their wounds (`mech::medic`).
-    let defender = defender.filter(|id| state.op(*id).is_some_and(|o| !o.fighter().down));
-    let mut allies = Vec::new();
-    if let Some(id) = defender {
-        if let Some(spec) = state
-            .op(id)
-            .and_then(|o| crate::mech::medic::spec_of(cy, o))
-        {
-            allies.push(spec);
-        }
-    }
-    allies.extend(base_defenders(state, calc, tile));
-
-    let mut ally_tags: Vec<(Tag, i32)> = c
-        .modifier(&cy.modifier)
-        .map(|m| m.ally_tags.clone())
-        .unwrap_or_default();
-    let mut enemy_tags: Vec<(Tag, i32)> = c
-        .modifier(&cy.modifier)
-        .map(|m| m.enemy_tags.clone())
-        .unwrap_or_default();
-    let mut grounding = 0;
-    let mut fixtures: Vec<String> = Vec::new();
-    let mut defender_effects: Vec<(combat::Source, TraitEffect)> = Vec::new();
-    for (i, _) in cy.tiles() {
-        if !cy.is_owned(i) || cy.is_alert(i) {
-            continue;
-        }
-        let Some(f) = cy.facility_on(i).and_then(|id| c.facility(id)) else {
-            continue;
-        };
-        let staffed = f.jobs == 0
-            || calc
-                .facilities
-                .iter()
-                .any(|x| x.tile == i as u16 && x.workers > 0);
-        if !staffed {
-            continue;
-        }
-        let dist = geom::manhattan(i as u16, tile);
-        if dist <= f.radius {
-            ally_tags.extend(f.defender_tags.iter().cloned());
-            enemy_tags.extend(f.enemy_tags.iter().cloned());
-            if let Some(fx) = &f.fixture {
-                if !fixtures.contains(&f.id) {
-                    fixtures.push(f.id.clone());
-                    if !fx.skills.is_empty() || !fx.effects.is_empty() {
-                        allies.push(fixture_unit(f, fx));
-                    }
-                    defender_effects.extend(
-                        fx.defender_effects
-                            .iter()
-                            .map(|e| (combat::Source::facility(&f.id), e.clone())),
-                    );
-                }
-            }
-        }
-        if i as u16 == tile && f.grounding > 0 {
-            grounding = f.grounding;
-        }
-    }
-    if let Some(p) = policy {
-        ally_tags.extend(p.defender_tags.iter().cloned());
-    }
-    for u in allies.iter_mut().filter(|u| !u.support()) {
-        u.effects.extend(defender_effects.iter().cloned());
-    }
-    let mut input = BattleInput {
-        kind,
-        allies,
-        waves,
-        ally_tags,
-        enemy_tags,
-        grounding,
-        defense: true,
-        record: false,
-    };
-    crate::mech::doctrine::apply(cy.doctrines(), &mut input);
-    crate::mech::armory::apply(&cy.armory, &mut input);
+    let occasion = Occasion::Defence { tile, kind, calc };
+    let (theirs, source) = field::foes(state, &occasion)?;
+    let (ours, defender) = field::defenders(state, calc, tile, override_op);
     Some(SurgeSetup {
-        input,
-        source,
+        input: field::stage(state, &occasion, ours, theirs, false),
+        source: source?,
         defender,
     })
 }
 
-pub fn preview(
-    state: &GameState,
-    tile: u16,
-    op: Option<Option<u32>>,
-    record: bool,
-) -> Option<(BattleReport, u16)> {
-    let calc = economy::calc(state);
-    let mut setup = surge_setup(state, &calc, tile, op, BattleKind::Surge)?;
-    setup.input.record = record;
-    Some((combat::simulate(&setup.input), setup.source))
-}
-
-/// What the surges on a claimable tile would do once it is claimed. The claim line shows it, so the
-/// cost of a claim is seen before leaving, not after (docs/design-v2-outline.md 原则 5).
+/// What the surges on a claimable tile would do once it is claimed (`field::preview`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClaimForecast {
     /// Holds with nobody stationed there (or takes no surges).
@@ -306,36 +186,6 @@ pub enum ClaimForecast {
     Guard(u32),
     /// Nobody at hand holds it: it would drift to alert.
     Falls,
-}
-
-pub fn claim_forecast(state: &GameState, tile: u16) -> ClaimForecast {
-    use crate::mech::query::Post;
-    let mut s = state.clone();
-    s.reports.clear();
-    s.trace = None;
-    if crate::mech::actions::claim(&mut s, tile).is_err() {
-        return ClaimForecast::Holds;
-    }
-    let holds = |op: Option<Option<u32>>| {
-        preview(&s, tile, op, false)
-            .map(|(r, _)| r.won())
-            .unwrap_or(true)
-    };
-    if holds(None) {
-        return ClaimForecast::Holds;
-    }
-    let cy = &s.cycle;
-    let idle = cy.idle_operatives();
-    let squad = cy
-        .operatives()
-        .filter(|o| matches!(cy.post(o), Post::Squad { .. }));
-    let guard = idle
-        .chain(squad)
-        .map(|o| o.id.0)
-        .find(|id| holds(Some(Some(*id))));
-    guard
-        .map(ClaimForecast::Guard)
-        .unwrap_or(ClaimForecast::Falls)
 }
 
 /// Resolve the surge on `tile` at the current time.
@@ -473,14 +323,19 @@ mod tests {
             let mut s = sim::new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
             sim::choose_map(&mut s, 0).unwrap();
             for tile in actions::claimable_tiles(&s) {
-                let f = claim_forecast(&s, tile);
+                let f = field::preview(&s, field::Ask::Claim { tile }).claim();
                 let mut c = s.clone();
                 let guard = match f {
                     ClaimForecast::Guard(op) => Some(op),
                     _ => None,
                 };
                 actions::claim_with(&mut c, tile, guard).unwrap();
-                let held = preview(&c, tile, None, false).map(|(r, _)| r.won());
+                let ask = field::Ask::Defence {
+                    tile,
+                    op: None,
+                    record: false,
+                };
+                let held = field::preview(&c, ask).defence().map(|(r, _)| r.won());
                 match f {
                     ClaimForecast::Falls => assert_eq!(held, Some(false), "{seed}/{tile}"),
                     _ => assert_ne!(held, Some(false), "{seed}/{tile}: {f:?}"),

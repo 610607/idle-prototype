@@ -8,10 +8,9 @@ use crate::kernel::save;
 use crate::l10n::Text;
 use crate::mech::combat::{self, BattleReport};
 use crate::mech::commands::{self, Command};
-use crate::mech::defense;
 use crate::mech::economy;
+use crate::mech::field::{self, Ask};
 use crate::mech::query::Post;
-use crate::mech::routes;
 use crate::mech::sim;
 use crate::mech::state::{GameState, Phase, TideEntry};
 use crate::mech::world;
@@ -576,7 +575,16 @@ impl Engine {
                 r.warden_gain,
             )
         };
-        if let Some((r, _)) = defense::preview(&self.state, tile, Some(None), false) {
+        if let Some((r, _)) = field::preview(
+            &self.state,
+            Ask::Defence {
+                tile,
+                op: Some(None),
+                record: false,
+            },
+        )
+        .defence()
+        {
             let (held, lw, tw, rounds, hp, wg) = summarize(&r);
             out.push(GarrisonOption {
                 op: None,
@@ -593,8 +601,15 @@ impl Engine {
             });
         }
         for o in cy.operatives() {
-            let Some((r, _)) = defense::preview(&self.state, tile, Some(Some(o.id.0)), false)
-            else {
+            let Some((r, _)) = field::preview(
+                &self.state,
+                Ask::Defence {
+                    tile,
+                    op: Some(Some(o.id.0)),
+                    record: false,
+                },
+            )
+            .defence() else {
                 continue;
             };
             let (held, lw, tw, rounds, hp, wg) = summarize(&r);
@@ -640,7 +655,16 @@ impl Engine {
 
     /// Full logged report of the next surge on `tile` with `op` (None = current setup).
     pub fn preview_surge(&self, tile: u16, op: Option<Option<u32>>) -> Option<BattleReport> {
-        defense::preview(&self.state, tile, op, true).map(|(r, _)| r)
+        field::preview(
+            &self.state,
+            Ask::Defence {
+                tile,
+                op: op,
+                record: true,
+            },
+        )
+        .defence()
+        .map(|(r, _)| r)
     }
 
     pub fn report(&self, id: u32) -> Option<&BattleReport> {
@@ -667,10 +691,6 @@ impl Engine {
 
     /// What a route would do if the squad left now with it.
     pub fn preview_route(&self, squad: u32, route: &[u16]) -> RoutePreview {
-        let mut copy = self.state.clone();
-        copy.reports.clear();
-        copy.tide_log = Some(Vec::new());
-        copy.trace = None;
         let empty = |e: String| RoutePreview {
             ok: false,
             error: Some(e),
@@ -683,15 +703,9 @@ impl Engine {
             stopped: None,
             low_hp: false,
         };
-        if let Err(e) = crate::mech::actions::set_route(&mut copy, squad, route) {
-            return empty(e);
-        }
-        if let Some(sq) = copy.squad_mut(squad) {
-            sq.trip = None;
-        }
-        let t = copy.time;
-        let Some(trip) = routes::plan_trip(&mut copy, squad, t) else {
-            return empty(t!("err.route_empty"));
+        let trip = match field::preview(&self.state, Ask::Route { squad, route }).trip() {
+            Ok(trip) => trip,
+            Err(e) => return empty(e),
         };
         let steps = route
             .iter()

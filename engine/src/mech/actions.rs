@@ -855,6 +855,6 @@ pub fn set_gambits(
             }
         }
     }
-    state.op_mut(op_id).unwrap().persona_mut().gambits = gambits;
+    state.op_mut(op_id).unwrap().persona_mut().orders = crate::data::sentence::orders_of(&gambits);
     Ok(())
 }

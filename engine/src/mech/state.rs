@@ -1,6 +1,6 @@
 //! Game state. Everything here is saved; derived values (border, alerts, power) are recomputed.
 
-use crate::data::{Gambit, Resources};
+use crate::data::Resources;
 use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 18;
+pub const SAVE_VERSION: u32 = 19;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -181,7 +181,8 @@ pub struct Persona {
     /// Traits grown from experience (do not use rarity slots).
     #[serde(default)]
     pub exp_traits: Vec<String>,
-    pub gambits: Vec<Gambit>,
+    /// Tactic rules, stored as orders (`data::sentence::Order`).
+    pub orders: Vec<crate::data::sentence::Order>,
     #[serde(default)]
     pub counters: BTreeMap<String, i32>,
     #[serde(default)]

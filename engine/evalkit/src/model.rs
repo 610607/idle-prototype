@@ -135,7 +135,7 @@ pub fn profile() -> Profile {
         pp: 0,
         stats: [50; 9],
         skills: vec![],
-        gambits: vec![],
+        orders: vec![],
         effects: vec![],
         start_tags: vec![],
         deploy: Default::default(),

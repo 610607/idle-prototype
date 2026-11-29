@@ -12,6 +12,7 @@ use super::{
     ReactionDef, ReactionEffect, SkillDef, SkillKind, Stat, Tag, TagBonus, TagEvent, Target,
     TraitEffect, Trigger,
 };
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -59,7 +60,8 @@ pub enum When {
 }
 
 /// 条件。战术规则的条件原样保留，另加几种只有效果用得到的。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Check {
     /// 战术规则的十一种条件。
     Rule(Cond),
@@ -257,8 +259,9 @@ pub struct Cost {
     pub per_round: Option<u8>,
 }
 
-/// 指令（战术规则）：`如果 条件，用哪个技能打谁`，或者 `如果 条件，离场`。
-#[derive(Clone, Debug, PartialEq)]
+/// 指令（战术规则）：`如果 条件，用哪个技能打谁`，或者 `如果 条件，离场`。队员身上存的、
+/// 战斗单位带的都是它；玩家编辑时用的两条件写法（`Gambit`）只在命令和局面数据里出现。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Order {
     pub conds: Vec<Check>,
     pub act: Do,
@@ -266,7 +269,8 @@ pub struct Order {
     pub on: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Do {
     Skill(String),
     Leave { planned: bool },
@@ -925,6 +929,28 @@ pub fn to_gambit(o: &Order) -> Option<Gambit> {
         target: o.target,
         on: o.on,
     })
+}
+
+/// 一组战术规则写成指令。
+pub fn orders_of(gs: &[Gambit]) -> Vec<Order> {
+    gs.iter().map(of_gambit).collect()
+}
+
+/// 一组指令翻回玩家编辑用的写法（写不出来的跳过；存下来的指令都来自这种写法）。
+pub fn rules(os: &[Order]) -> Vec<Gambit> {
+    os.iter().filter_map(to_gambit).collect()
+}
+
+impl Order {
+    /// 条件成立就对 `target` 用这个技能。
+    pub fn skill(cond: Cond, skill: &str, target: Target) -> Order {
+        Order {
+            conds: vec![Check::Rule(cond)],
+            act: Do::Skill(skill.to_string()),
+            target,
+            on: true,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

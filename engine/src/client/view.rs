@@ -1390,7 +1390,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         traits,
         growing,
         skills,
-        gambits: op.persona().gambits.clone(),
+        gambits: crate::data::sentence::rules(&op.persona().orders),
         assignment: post,
         status,
         health,
@@ -1982,22 +1982,25 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             "view.pending.claim"
         };
         use crate::mech::defense;
-        let (hold, guard) = match defense::claim_forecast(state, i) {
-            // No surges on this map: nothing to hold.
-            _ if pace.surge_interval == 0 => (String::new(), None),
-            defense::ClaimForecast::Holds => (t!("view.pending.claim_holds"), None),
-            defense::ClaimForecast::Guard(op) => (
-                t!(
-                    "view.pending.claim_guard",
-                    name = state
-                        .op(op)
-                        .map(|o| o.persona().name.render())
-                        .unwrap_or_default()
+        let (hold, guard) =
+            match crate::mech::field::preview(state, crate::mech::field::Ask::Claim { tile: i })
+                .claim()
+            {
+                // No surges on this map: nothing to hold.
+                _ if pace.surge_interval == 0 => (String::new(), None),
+                defense::ClaimForecast::Holds => (t!("view.pending.claim_holds"), None),
+                defense::ClaimForecast::Guard(op) => (
+                    t!(
+                        "view.pending.claim_guard",
+                        name = state
+                            .op(op)
+                            .map(|o| o.persona().name.render())
+                            .unwrap_or_default()
+                    ),
+                    Some(op),
                 ),
-                Some(op),
-            ),
-            defense::ClaimForecast::Falls => (t!("view.pending.claim_falls"), None),
-        };
+                defense::ClaimForecast::Falls => (t!("view.pending.claim_falls"), None),
+            };
         pending.push(PendingView {
             kind: "claim",
             text: t!(

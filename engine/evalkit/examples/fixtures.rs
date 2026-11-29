@@ -65,7 +65,7 @@ fn fixture(
         pp: 1,
         stats: [55; 9],
         skills: skills.iter().map(|s| s.to_string()).collect(),
-        gambits: vec![],
+        orders: vec![],
         effects: effects.into_iter().map(|e| (key.into(), e)).collect(),
         start_tags: vec![],
         deploy: idle_engine::data::defs::Deploy::Support,

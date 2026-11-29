@@ -12,6 +12,7 @@ pub mod cost;
 pub mod defense;
 pub mod doctrine;
 pub mod economy;
+pub mod field;
 pub mod mapgen;
 pub mod medic;
 pub mod operative;

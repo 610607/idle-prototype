@@ -98,7 +98,7 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
         stats,
         traits,
         exp_traits: vec![],
-        gambits: class.gambits.clone(),
+        orders: crate::data::sentence::orders_of(&class.gambits),
         counters: Default::default(),
         special: if class.side == "special" {
             Some(class_id.to_string())
@@ -183,8 +183,8 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
     let c = content();
     let class = &c.classes[op.class()];
     let a = attrs_of(&probe(op, item), &Scene::bare());
-    let mut gambits = op.persona().gambits.clone();
-    gambits.truncate(tactic_slots(op).max(1));
+    let mut orders = op.persona().orders.clone();
+    orders.truncate(tactic_slots(op).max(1));
     UnitSpec {
         entity: Some(op.id),
         key: format!("op:{}", op.id.0),
@@ -200,7 +200,7 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
         pp: a.pp,
         stats: a.stats,
         skills: class.skills.clone(),
-        gambits,
+        orders,
         effects: effects(op, item)
             .into_iter()
             .filter(|(_, e)| !matches!(e, TraitEffect::Stat { .. }))

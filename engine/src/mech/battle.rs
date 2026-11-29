@@ -8,12 +8,11 @@
 use crate::data::defs::Deploy;
 use crate::data::hooks;
 use crate::data::sentence::{
-    book, of_gambit, of_trait, Check, Do, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage,
-    Switch, When, Who,
+    book, of_trait, Check, Do, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When,
+    Who,
 };
 use crate::data::{
-    balance, content, Act, Cond, Effect, Gambit, Gauge, Row, Stacks, Stat, Tag, TagBonus,
-    TakenMode, Target, TraitEffect,
+    balance, content, Cond, Gauge, Row, Stacks, Stat, Tag, TagBonus, TakenMode, Target, TraitEffect,
 };
 use crate::kernel::entity::{EntityId, HIGH};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
@@ -84,7 +83,8 @@ pub struct UnitSpec {
     pub pp: i32,
     pub stats: [i32; 9],
     pub skills: Vec<String>,
-    pub gambits: Vec<Gambit>,
+    /// Tactic rules, as orders.
+    pub orders: Vec<Order>,
     /// Combat-relevant effects from traits and equipment, with the id of their source.
     pub effects: Vec<(Source, TraitEffect)>,
     pub start_tags: Vec<(Tag, i32)>,
@@ -362,32 +362,21 @@ impl BattleReport {
 pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
     let c = content();
     let e = &c.enemies[id];
-    let mut gambits = Vec::new();
+    // An enemy uses its skills in the order listed; one that feeds on a tag waits for a target
+    // carrying it.
+    let mut orders = Vec::new();
     for s in &e.skills {
-        let sk = &c.skills[s];
-        let consume_tag = sk.effects.iter().find_map(|ef| match ef {
-            Effect::Damage {
+        let consume_tag = book().skills[s].then.iter().find_map(|o| match o {
+            Then::Damage {
                 consume: Some(TagBonus { tag, .. }),
                 ..
             } => Some(*tag),
             _ => None,
         });
-        match consume_tag {
-            Some(tag) => gambits.push(Gambit {
-                cond: Cond::EnemyHasTag { tag },
-                cond2: None,
-                act: Act::Skill { skill: s.clone() },
-                target: Target::WithTag,
-                on: true,
-            }),
-            None => gambits.push(Gambit {
-                cond: Cond::Always,
-                cond2: None,
-                act: Act::Skill { skill: s.clone() },
-                target: Target::Default,
-                on: true,
-            }),
-        }
+        orders.push(match consume_tag {
+            Some(tag) => Order::skill(Cond::EnemyHasTag { tag }, s, Target::WithTag),
+            None => Order::skill(Cond::Always, s, Target::Default),
+        });
     }
     // Enemies scale with ring through their stats; their attributes stay average.
     let a = attrs_of(
@@ -411,7 +400,7 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
         pp: a.pp,
         stats: a.stats,
         skills: e.skills.clone(),
-        gambits,
+        orders,
         effects: vec![],
         start_tags: e.start_tags.clone(),
         deploy: Deploy::Field,
@@ -493,7 +482,7 @@ impl Unit {
             charge: Stacks::default(),
             stats: spec.stats,
             skills: spec.skills.clone(),
-            orders: spec.gambits.iter().map(of_gambit).collect(),
+            orders: spec.orders.clone(),
             rules: spec
                 .effects
                 .iter()
@@ -1323,7 +1312,7 @@ mod tests {
             pp: cl.base.pp,
             stats: [55; 9],
             skills: cl.skills.clone(),
-            gambits: cl.gambits.clone(),
+            orders: crate::data::sentence::orders_of(&cl.gambits),
             effects: vec![],
             start_tags: vec![],
             deploy: Deploy::Field,
