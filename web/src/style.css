@@ -1121,26 +1121,34 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 }
 .peek .btn { align-self: flex-end; border-radius: 16px; }
 
-.sheet-head { display: none; }
-/* wide screens: the squads and tabs stay docked on the right, so the tab pill is not needed */
+/* The map is always the bottom layer, full width; every page and tab opens as a sheet over it. */
+.main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.stage { border-right: 0; grid-column: 1; grid-row: 1; }
+.pills, .dock { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+.pills { left: 0; right: 0; padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); }
+.work {
+  grid-column: 1; grid-row: 1; z-index: 4; padding-bottom: 0; overflow: hidden;
+  background: var(--bg); border: 1px solid var(--line-2); border-radius: 20px; box-shadow: var(--lamp); animation: line-in 0.2s ease-out both;
+}
+.main[data-mv='map'] .work { display: none; }
+.main[data-mv='squads'] .lower { display: none; }
+.main[data-mv='lower'] .squads-pane, .main[data-mv='page'] .squads-pane { display: none; }
+.work-tabs { display: none; }
+.sheet-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.sheet-head h2 { flex: 1; font-size: 18px; }
+/* wide screens: the sheet floats on the right, the map and the dock stay usable beside it */
 @media (min-width: 901px) {
-  .navpill, .peek { display: none; }
-  .dock { padding-bottom: 12px; }
+  .main { --sheet-w: min(520px, 46vw); }
+  .work { justify-self: end; width: var(--sheet-w); margin: 12px 12px 12px 0; }
+  /* the map stays where it is; the floating controls step aside so the sheet covers none of them */
+  .main:not([data-mv='map']) .pills { right: calc(var(--sheet-w) + 12px); width: auto; }
+  .main:not([data-mv='map']) .dock { max-width: min(760px, calc(100% - var(--sheet-w) - 24px)); margin-right: calc(var(--sheet-w) + 24px); }
+  .peek { left: 0; right: 0; }
 }
 @media (max-width: 900px) {
-  .stage { border-right: 0; grid-column: 1; grid-row: 1; }
-  .main { grid-template-rows: minmax(0, 1fr); }
-  /* a page or a tab is a sheet over the map; the tab pill stays in reach under it */
-  .work {
-    grid-column: 1; grid-row: 1; z-index: 4; margin: calc(8px + env(safe-area-inset-top, 0px)) 6px calc(70px + env(safe-area-inset-bottom, 0px));
-    padding-bottom: 0; background: var(--bg); border: 1px solid var(--line-2); border-radius: 20px; overflow: hidden; box-shadow: var(--lamp);
-    animation: line-in 0.2s ease-out both;
-  }
-  .main[data-mv='map'] .work { display: none; }
-  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .pills, .main:not([data-mv='map']) .stage-end { display: none; }
-  .sheet-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
-  .sheet-head h2 { flex: 1; font-size: 18px; }
-  .main[data-mv='page'] .sheet-head h2:empty { display: block; }
+  /* phones: a sheet from the bottom; the top of the map stays in sight, the tab pill under it */
+  .work { margin: 16vh 6px calc(70px + env(safe-area-inset-bottom, 0px)); }
+  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .stage-end { display: none; }
   .pill { gap: 10px; padding: 0 12px; }
   .pill .res-item .rate { display: inline; font-size: 10.5px; }
   .toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
