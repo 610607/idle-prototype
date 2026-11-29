@@ -31,7 +31,10 @@ pub fn claim_with(state: &mut GameState, tile: u16, guard: Option<u32>) -> ActRe
 
 pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     let i = tile as usize;
-    let t = state.cycle.tiles.get(i).ok_or_else(|| t!("err.no_tile"))?;
+    let t = state
+        .cycle
+        .tile_opt(tile)
+        .ok_or_else(|| t!("err.no_tile"))?;
     if !t.claimable() {
         return Err(t!("err.warden_not_full"));
     }
@@ -47,7 +50,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     }
     state.cycle.resources.sub(&price);
     {
-        let t = &mut state.cycle.tiles[i];
+        let t = state.cycle.tile_mut(i as u16);
         t.owned = true;
         t.warden = balance().warden_max;
         t.usage = match (terrain, frozen) {
@@ -60,7 +63,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
         t.ever_owned = true;
     }
     if let Some(d) = district {
-        state.cycle.districts[d as usize].population += natives;
+        state.cycle.district_mut(d).population += natives;
     }
     // Retaking an abandoned tile restores it but scores nothing new (docs/game-issues.md 17).
     if first {
@@ -102,20 +105,20 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
 
 fn check_contiguity(state: &mut GameState) {
     let b = balance();
-    for di in 0..state.cycle.districts.len() {
-        let d = &state.cycle.districts[di];
+    for di in 0..state.cycle.district_count() {
+        let d = state.cycle.district(di as u16);
         if d.contiguous {
             continue;
         }
         if state
             .cycle
             .district_tiles(d.id)
-            .all(|t| state.cycle.tiles[t as usize].owned)
+            .all(|t| state.cycle.tile(t).owned)
         {
             let name = d.name.clone();
             let first = !d.ever_contiguous;
-            state.cycle.districts[di].contiguous = true;
-            state.cycle.districts[di].ever_contiguous = true;
+            state.cycle.district_mut(di as u16).contiguous = true;
+            state.cycle.district_mut(di as u16).ever_contiguous = true;
             if first {
                 state.cycle.stats.contiguous_districts += 1;
             }
@@ -139,7 +142,10 @@ fn check_contiguity(state: &mut GameState) {
 /// Give up a tile on alert. Its building is frozen and comes back when the tile is retaken.
 pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     let i = tile as usize;
-    let t = state.cycle.tiles.get(i).ok_or_else(|| t!("err.no_tile"))?;
+    let t = state
+        .cycle
+        .tile_opt(tile)
+        .ok_or_else(|| t!("err.no_tile"))?;
     if !t.owned || t.terrain == Terrain::Hq {
         return Err(t!("err.cannot_abandon"));
     }
@@ -153,7 +159,7 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
         }
     }
     {
-        let t = &mut state.cycle.tiles[i];
+        let t = state.cycle.tile_mut(i as u16);
         t.owned = false;
         t.warden = 0;
         if t.usage != TileUse::None {
@@ -161,7 +167,7 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
         }
     }
     if let Some(d) = district {
-        let dd = &mut state.cycle.districts[d as usize];
+        let dd = state.cycle.district_mut(d);
         let leave = natives.min(dd.population);
         dd.population -= leave;
         dd.contiguous = false;
@@ -180,7 +186,10 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
 pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActResult {
     let c = content();
     let i = tile as usize;
-    let t = state.cycle.tiles.get(i).ok_or_else(|| t!("err.no_tile"))?;
+    let t = state
+        .cycle
+        .tile_opt(tile)
+        .ok_or_else(|| t!("err.no_tile"))?;
     if !t.owned || t.terrain != Terrain::City {
         return Err(t!("err.build_city_only"));
     }
@@ -188,11 +197,11 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
     let district = t.district;
     match facility {
         None => {
-            state.cycle.tiles[i].usage = TileUse::Housing;
+            state.cycle.tile_mut(i as u16).usage = TileUse::Housing;
         }
         Some(id) => {
             let f = c.facility(id).ok_or_else(|| t!("err.no_facility"))?;
-            if state.cycle.tiles[i].usage.facility() == Some(id) {
+            if state.cycle.tile(i as u16).usage.facility() == Some(id) {
                 return Err(t!("err.same_facility"));
             }
             let price = crate::mech::cost::build_price(state, id).unwrap_or_default();
@@ -200,11 +209,11 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
                 return Err(t!("err.not_enough_materials"));
             }
             state.cycle.resources.sub(&price);
-            state.cycle.tiles[i].usage = TileUse::Facility { id: id.to_string() };
+            state.cycle.tile_mut(i as u16).usage = TileUse::Facility { id: id.to_string() };
             // Turning homes into military posts costs goodwill right away.
             if was_housing && f.kind == FacilityKind::Defense {
                 if let Some(d) = district {
-                    let dd = &mut state.cycle.districts[d as usize];
+                    let dd = state.cycle.district_mut(d);
                     dd.trust = (dd.trust - 5).max(0);
                 }
             }
@@ -220,8 +229,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     let b = balance();
     let t = state
         .cycle
-        .tiles
-        .get(tile as usize)
+        .tile_opt(tile)
         .ok_or_else(|| t!("err.no_tile"))?;
     if !t.alert() {
         return Err(t!("err.no_alert"));
@@ -239,7 +247,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     if report.won() {
         let clinic = district.is_some_and(|d| {
             state.cycle.district_tiles(d).any(|x| {
-                let tt = &state.cycle.tiles[x as usize];
+                let tt = state.cycle.tile(x);
                 tt.owned && tt.usage.facility() == Some(hooks::CLINIC)
             })
         });
@@ -248,7 +256,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
         } else {
             b.warden_counter_restore
         };
-        state.cycle.tiles[tile as usize].warden = restore;
+        state.cycle.tile_mut(tile).warden = restore;
         state.cycle.stats.counters_won += 1;
         state.event(
             EventKind::Info,
@@ -277,8 +285,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
 pub fn set_dial(state: &mut GameState, tile: u16, dial: Dial) -> ActResult {
     let t = state
         .cycle
-        .tiles
-        .get_mut(tile as usize)
+        .tile_mut_opt(tile)
         .ok_or_else(|| t!("err.no_tile"))?;
     if !t.owned {
         return Err(t!("err.not_suppressed"));
@@ -361,8 +368,7 @@ fn join_first_squad(state: &mut GameState, op: u32) {
     let size = balance().squad_size;
     let Some(sq) = state
         .cycle
-        .squads
-        .iter()
+        .squads()
         .find(|s| s.members.len() < size)
         .map(|s| s.id)
     else {
@@ -410,8 +416,7 @@ pub fn customize(
     }
     let d = state
         .cycle
-        .districts
-        .get(district as usize)
+        .district_opt(district)
         .ok_or_else(|| t!("err.no_district"))?;
     let prof = c
         .profession(profession)
@@ -475,7 +480,7 @@ pub fn customize(
             have = d.population
         ));
     }
-    state.cycle.districts[district as usize].population -= cost;
+    state.cycle.district_mut(district).population -= cost;
     state.cycle.stats.customized += 1;
     economy::spawn_city_candidate_with(
         state,
@@ -535,14 +540,16 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
     }
     let note = match (d, p) {
         (Some(d), Some(p)) => {
-            *state.cycle.districts[d as usize]
+            *state
+                .cycle
+                .district_mut(d)
                 .instructors
                 .entry(p.clone())
                 .or_insert(0) += 1;
             txt!(
                 "event.retired.instructor",
                 name = name,
-                district = state.cycle.districts[d as usize].name.clone(),
+                district = state.cycle.district(d).name.clone(),
                 profession = l10n::name("profession", &p),
                 pct = balance().instructor_talent_bp / 100
             )
@@ -554,7 +561,7 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
 }
 
 pub fn unassign(state: &mut GameState, op_id: u32) {
-    for s in state.cycle.squads.iter_mut() {
+    for s in state.cycle.squads_mut() {
         s.members.retain(|m| *m != op_id);
     }
     if let Some(op) = state.op_mut(op_id) {
@@ -567,11 +574,7 @@ pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<u16>) -> ActResu
         return Err(t!("err.no_op"));
     }
     if let Some(t) = tile {
-        let tt = state
-            .cycle
-            .tiles
-            .get(t as usize)
-            .ok_or_else(|| t!("err.no_tile"))?;
+        let tt = state.cycle.tile_opt(t).ok_or_else(|| t!("err.no_tile"))?;
         if !tt.owned {
             return Err(t!("err.garrison_owned_only"));
         }
@@ -600,7 +603,7 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
             return Err(t!("err.no_op"));
         }
     }
-    if !state.cycle.squads.iter().any(|s| s.id == squad) {
+    if !state.cycle.squads().any(|s| s.id == squad) {
         return Err(t!("err.no_squad"));
     }
     let old: Vec<u32> = state.cycle.members(squad).collect();
@@ -774,8 +777,7 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
     let c = content();
     let d = state
         .cycle
-        .districts
-        .get(district as usize)
+        .district_opt(district)
         .ok_or_else(|| t!("err.no_district"))?;
     if let Some(p) = policy {
         if d.trust < b.trust_policy {
@@ -785,7 +787,7 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
         if def.cohabit {
             let near_rift = state.cycle.district_tiles(d.id).any(|t| {
                 geom::neighbors(t).any(|n| {
-                    let nt = &state.cycle.tiles[n as usize];
+                    let nt = state.cycle.tile(n);
                     nt.owned && nt.terrain == Terrain::Rift
                 })
             });
@@ -799,7 +801,7 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
 
 pub fn set_policy(state: &mut GameState, district: u16, policy: Option<&str>) -> ActResult {
     policy_check(state, district, policy)?;
-    state.cycle.districts[district as usize].policy = policy.map(|s| s.to_string());
+    state.cycle.district_mut(district).policy = policy.map(|s| s.to_string());
     Ok(())
 }
 
@@ -807,8 +809,7 @@ pub fn set_priority(state: &mut GameState, district: u16, priority: &[String]) -
     let c = content();
     let d = state
         .cycle
-        .districts
-        .get_mut(district as usize)
+        .district_mut_opt(district)
         .ok_or_else(|| t!("err.no_district"))?;
     let mut p: Vec<String> = priority
         .iter()
@@ -832,21 +833,19 @@ pub fn pool_cap(state: &GameState) -> usize {
 /// How many border tiles there would be after claiming `tile` (for the safe-claim rule and previews).
 pub fn border_after_claim(state: &GameState, tile: u16) -> (usize, usize) {
     let before = world::border_tiles(&state.cycle).len();
-    let mut c = state.cycle.clone();
-    c.tiles[tile as usize].owned = true;
-    let after = world::border_tiles(&c).len();
+    let after = world::border_count_with(&state.cycle, tile);
     (before, after)
 }
 
 pub fn claimable_tiles(state: &GameState) -> Vec<u16> {
     (0..TILES as u16)
-        .filter(|i| state.cycle.tiles[*i as usize].claimable())
+        .filter(|i| state.cycle.tile(*i).claimable())
         .collect()
 }
 
 pub fn alert_tiles(state: &GameState) -> Vec<u16> {
     (0..TILES as u16)
-        .filter(|i| state.cycle.tiles[*i as usize].alert())
+        .filter(|i| state.cycle.tile(*i).alert())
         .collect()
 }
 
@@ -859,7 +858,7 @@ pub fn spend(state: &mut GameState, cost: &Resources) -> ActResult {
 }
 
 pub fn is_landmark(state: &GameState, tile: u16) -> bool {
-    state.cycle.tiles[tile as usize].special == Some(SpecialKind::Landmark)
+    state.cycle.tile(tile).special == Some(SpecialKind::Landmark)
 }
 
 pub fn lock(state: &mut GameState, op_id: u32, locked: bool) -> ActResult {

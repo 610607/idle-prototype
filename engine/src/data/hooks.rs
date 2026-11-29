@@ -22,6 +22,11 @@ pub const FALLBACK_CLASS: &str = "vanguard";
 pub const START_CREW: [&str; 3] = ["vanguard", "marksman", "medic"];
 /// Defenders (`defenders.json`) the surge code puts in: the HQ guard at the HQ, a district's
 /// militia unit elsewhere (same id as the profession whose workers back it).
+/// Definition ids of the things that are entities without a content definition yet: board tiles,
+/// squads, districts (the entity table only needs a name for them).
+pub const KIND_TILE: &str = "tile";
+pub const KIND_SQUAD: &str = "squad";
+pub const KIND_DISTRICT: &str = "district";
 pub const HQ_GUARD: &str = "hq_guard";
 pub const MILITIA_UNIT: &str = "militia";
 /// The fixed map a new player starts on (`maps.json`).

@@ -589,7 +589,8 @@ A2 把读法收口时查出 13 处规格没写到的地方。下面是定下的�
 | 重记对照物 | 完成（2026-11-29）。按现在的玩法重记：教学关、固定地图、解锁、推进目标都在里面，`SAVE_VERSION` 12。多了一条教学关的局面轨迹（`trace-tutorial.json`）。细节见 `engine/eval/golden/README.md` |
 | B5 | 完成。`mech/attrs.rs`：`attrs_of(&Probe, &Scene)` 按七段顺序收修正，`attrs(state, id, scene)` 只负责从实体表拼 `Probe`。队员、敌人、民兵、总部守卫、出战设施的数值都从它出；学说和军械仍然在整场战斗拼好以后才加（`doctrine::apply`、`armory::apply`），但加的就是管线第 6、7 段的那几条修正，同一份实现。军械按定义的类别标签分队员和民兵（`UnitSpec` 多了一个不进报告的 `def_id`）。民兵和总部守卫的生命、攻击在场合那一段从 `balance.json` 读。没有人物的单位属性 50、出战设施 55，是 `attrs.rs` 里的两个常数。`operative::with_item` 先留着：评估工具还在用“带着另一件装备的队员副本”，B3 把装备换成实例时改成 `Probe::with_item`。所有对照逐字节不变（六个玩家 3×72 小时全部相等）；贪心 3×72 小时 125 秒 |
 | B3 | 完成。装备和学说成为实体表里的实例（没有任何状态块，编号从高位段发）；`Cycle.inventory`、`Cycle.doctrines` 存实例编号，顺序就是原来的顺序（按名字装时取库存里的第一件，卸下的排到末尾）；队员的 `equipment` 存实例编号。开局时按“封存的装备、存档的学说”的先后发号（`Cycle::restock`）。队员自己不再知道装的是什么定义，所以 `operative::spec`、`effects`、`derived`、`has_map_effect`、`reveal_bonus` 多了一个“装着什么”的参数：局面里的调用给 `Cycle::equipment(op)`，评估工具试装时直接给想试的那件，`with_item` 删掉。`doctrine::apply` 改成收一串定义 id。存档版本 13。所有对照逐字节不变 |
-| B4、C 段、D 段 | 按“顺序第四次调”往下做 |
+| B4 | 完成。格子、街区、小队都是实体表里的实体：格子编号是 `TILE_BASE + 棋盘下标`，街区是 `DISTRICT_BASE + 街区下标`，小队从高位段发号（`Cycle.squads` 存编号，顺序是组建的先后）。各自的状态放在 `State` 的 `ground`、`district`、`squad` 三块里；`Cycle.tiles`、`Cycle.districts` 两个字段没有了，一律走查询函数（`tile(i)`、`tiles()`、`district(d)`、`districts()`、`squads()`、`set_tiles` …）。地图生成的结果形状不动，放进局面时才转成实体。从来是空的 `seen_facilities`、`special_progress` 删掉。存档版本 14。<br>性能：格子按编号查是最热的路径，实体表从有序映射改成“有序编号数组 + 实体数组”，编号按 2^28 分号段，密排的号段（格子、街区）直接算出位置，不用查找；人物、小队、街区三块状态装箱存放，格子实体不带着它们的空位；“占下这格后边境几格”的预演不再复制整份局面（`world::border_count_with`）。贪心 3×72 小时 120 秒（同一台机器上 B3 是 114 秒）。所有对照逐字节不变（六个玩家 3×72 小时全部相等） |
+| C 段、D 段 | 按“顺序第四次调”往下做 |
 
 ## 顺序第四次调：先把重构做完，再回教学关（2026-11-29）
 

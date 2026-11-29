@@ -104,13 +104,13 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     let g = &e.give;
     state.gain(&g.resources);
     if let (Some(t), Some(f)) = (g.tile, &g.facility) {
-        let tile = &mut state.cycle.tiles[t as usize];
+        let tile = state.cycle.tile_mut(t);
         tile.usage = TileUse::Facility { id: f.clone() };
         tile.staff = g.staff;
     }
     if g.residents > 0 {
-        if let Some(d) = g.tile.and_then(|t| state.cycle.tiles[t as usize].district) {
-            state.cycle.districts[d as usize].population += g.residents;
+        if let Some(d) = g.tile.and_then(|t| state.cycle.tile(t).district) {
+            state.cycle.district_mut(d).population += g.residents;
         }
     }
     if let Some(c) = &g.candidate {

@@ -1940,7 +1940,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 cost: price,
                 built: crate::mech::cost::built(cy, &f.id),
                 desc: f.desc.clone(),
-                visible: cy.seen_facilities.contains(&f.id) || cy.resources.half_covers(&f.cost),
+                visible: cy.resources.half_covers(&f.cost),
             })
             .collect()
     });

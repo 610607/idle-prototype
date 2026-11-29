@@ -214,17 +214,17 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
     let (have, need) = match c {
         Condition::Never => return None,
         Condition::Always => (1, 1),
-        Condition::OwnTile { tile } => flag(cy.tiles.get(*tile as usize).is_some_and(|t| t.owned)),
+        Condition::OwnTile { tile } => flag(cy.tile_opt(*tile).is_some_and(|t| t.owned)),
         Condition::OwnTiles { n } => (
-            cy.tiles
-                .iter()
+            cy.tiles()
+                .map(|(_, t)| t)
                 .filter(|t| t.owned && t.terrain != Terrain::Hq)
                 .count() as i32,
             *n,
         ),
         Condition::Built { facility, n } => (
-            cy.tiles
-                .iter()
+            cy.tiles()
+                .map(|(_, t)| t)
                 .filter(|t| {
                     t.owned
                         && match &t.usage {
@@ -237,8 +237,8 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
             *n,
         ),
         Condition::OwnFormer { former, n } => (
-            cy.tiles
-                .iter()
+            cy.tiles()
+                .map(|(_, t)| t)
                 .filter(|t| t.owned && t.former.as_deref() == Some(former.as_str()))
                 .count() as i32,
             *n,
@@ -253,7 +253,7 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
                 .is_some_and(|h| h.down || h.hp * 100 < pct * h.max)
         })),
         // A route turned back in front of it, or an advance stopped before fighting it.
-        Condition::StoppedAt { tile } => flag(cy.squads.iter().any(|s| {
+        Condition::StoppedAt { tile } => flag(cy.squads().any(|s| {
             s.last.as_ref().is_some_and(|l| l.stopped_at == Some(*tile))
                 || s.advance
                     .as_ref()
@@ -281,8 +281,7 @@ pub fn refresh(state: &mut GameState) {
     // Wins from the trips that came back (each squad's last trip stays until its next return).
     let wins: Vec<u16> = state
         .cycle
-        .squads
-        .iter()
+        .squads()
         .filter_map(|s| s.last.as_ref())
         .flat_map(|t| t.results.iter())
         .filter(|r| r.outcome == crate::mech::combat::Outcome::Victory)
@@ -455,15 +454,15 @@ mod tests {
 
     /// City tiles, nearest the HQ first, for owning them in tests.
     fn city_tiles(s: &GameState) -> Vec<u16> {
-        let mut v: Vec<u16> = (0..s.cycle.tiles.len() as u16)
-            .filter(|i| s.cycle.tiles[*i as usize].terrain == Terrain::City)
+        let mut v: Vec<u16> = (0..s.cycle.tile_count() as u16)
+            .filter(|i| s.cycle.tile(*i).terrain == Terrain::City)
             .collect();
         v.sort_by_key(|i| (geom::ring(*i), *i));
         v
     }
 
     fn own(s: &mut GameState, tile: u16) {
-        let t = &mut s.cycle.tiles[tile as usize];
+        let t = s.cycle.tile_mut(tile);
         t.owned = true;
         t.warden = 100;
     }
@@ -478,7 +477,7 @@ mod tests {
 
     fn near_hq(s: &GameState) -> u16 {
         geom::neighbors(geom::HQ)
-            .find(|i| s.cycle.tiles[*i as usize].passable())
+            .find(|i| s.cycle.tile(*i).passable())
             .unwrap()
     }
 
@@ -501,7 +500,7 @@ mod tests {
     fn tutorial_refuses_locked_commands() {
         let mut s = tutorial(3);
         let tile = city_tiles(&s)[0];
-        let squad = s.cycle.squads[0].id;
+        let squad = s.cycle.squad_at(0).id;
         let err = apply(
             &mut s,
             &Command::Build {
@@ -574,7 +573,7 @@ mod tests {
         )
         .unwrap();
         assert!(!is_open(&s, "hire"));
-        s.cycle.tiles[tiles[3] as usize].former = Some(hooks::CLINIC.into());
+        s.cycle.tile_mut(tiles[3]).former = Some(hooks::CLINIC.into());
         for t in &tiles[2..4] {
             own(&mut s, *t);
         }
@@ -630,7 +629,7 @@ mod tests {
         own(&mut s, tiles[0]);
         assert_eq!(p(&s, Condition::OwnTile { tile: tiles[0] }), Some((1, 1)));
         assert_eq!(p(&s, Condition::OwnTiles { n: 4 }), Some((1, 4)));
-        s.cycle.tiles[tiles[0] as usize].usage = TileUse::Facility {
+        s.cycle.tile_mut(tiles[0]).usage = TileUse::Facility {
             id: hooks::CLINIC.into(),
         };
         let built = Condition::Built {
@@ -643,7 +642,7 @@ mod tests {
             n: 1,
         };
         assert_eq!(p(&s, former.clone()), Some((0, 1)));
-        s.cycle.tiles[tiles[0] as usize].former = Some(HOUSING.into());
+        s.cycle.tile_mut(tiles[0]).former = Some(HOUSING.into());
         assert_eq!(p(&s, former), Some((1, 1)));
         let done = |a| Condition::Done { action: a, n: 3 };
         bump(&mut s, Action::Dispatch);
@@ -663,7 +662,7 @@ mod tests {
     #[test]
     fn won_fights_are_remembered() {
         let mut s = tutorial(3);
-        let squad = s.cycle.squads[0].id;
+        let squad = s.cycle.squad_at(0).id;
         let near = near_hq(&s);
         apply(&mut s, &Command::Dispatch { squad, tile: near }).unwrap();
         let t = s.time;
@@ -674,36 +673,36 @@ mod tests {
 
     /// The first squad's next sortie, run to its return.
     fn dispatch_and_return(s: &mut GameState, tile: u16) {
-        let squad = s.cycle.squads[0].id;
+        let squad = s.cycle.squad_at(0).id;
         apply(s, &Command::Dispatch { squad, tile }).unwrap();
-        let end = s.cycle.squads[0].trip.as_ref().unwrap().end;
+        let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;
         sim::advance(s, end);
     }
 
     #[test]
     fn a_dispatch_fights_once_and_the_squad_stands_by() {
         let mut s = tutorial(3);
-        let squad = s.cycle.squads[0].id;
+        let squad = s.cycle.squad_at(0).id;
         let near = near_hq(&s);
         apply(&mut s, &Command::Dispatch { squad, tile: near }).unwrap();
-        let trip = s.cycle.squads[0].trip.clone().expect("goes right away");
-        assert_eq!(s.cycle.squads[0].route, vec![near]);
+        let trip = s.cycle.squad_at(0).trip.clone().expect("goes right away");
+        assert_eq!(s.cycle.squad_at(0).route, vec![near]);
         // Out already: a second order waits for it to come back.
         assert!(apply(&mut s, &Command::Dispatch { squad, tile: near }).is_err());
         sim::advance(&mut s, trip.end);
-        let sq = &s.cycle.squads[0];
+        let sq = s.cycle.squad_at(0);
         assert!(sq.trip.is_none() && sq.route.is_empty() && !sq.once);
         assert_eq!(sq.trips, 1);
         assert_eq!(sq.last.as_ref().unwrap().results.len(), 1);
         sim::advance(&mut s, trip.end + 600);
-        let sq = &s.cycle.squads[0];
+        let sq = s.cycle.squad_at(0);
         assert!(sq.trip.is_none(), "no second trip");
         assert_eq!(sq.trips, 1);
         // Same validation as a one-tile route: not away from the territory.
         let far = city_tiles(&s)
             .into_iter()
             .rev()
-            .find(|t| !geom::neighbors(*t).any(|n| s.cycle.tiles[n as usize].owned))
+            .find(|t| !geom::neighbors(*t).any(|n| s.cycle.tile(n).owned))
             .unwrap();
         let err = apply(&mut s, &Command::Dispatch { squad, tile: far }).unwrap_err();
         let members: Vec<u32> = s.cycle.members(squad).collect();
@@ -716,7 +715,7 @@ mod tests {
     #[test]
     fn five_dispatches_found_the_dispatch_office_and_open_routes() {
         let mut s = tutorial(3);
-        let squad = s.cycle.squads[0].id;
+        let squad = s.cycle.squad_at(0).id;
         let near = near_hq(&s);
         let route = Command::SetRoute {
             squad,
@@ -751,7 +750,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(s.cycle.squads[0].trip.is_none());
+        assert!(s.cycle.squad_at(0).trip.is_none());
         apply(&mut s, &Command::Dispatch { squad, tile: near }).unwrap();
     }
 

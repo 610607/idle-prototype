@@ -56,7 +56,7 @@ pub fn hp_of(h: &Hurt, max: i32) -> i32 {
 /// Where an operative's health lives now: on the trip they are out on (their health when it is
 /// back), or at home on the fighter block.
 fn away_trip(cy: &Cycle, id: u32) -> Option<usize> {
-    cy.squads.iter().position(|s| {
+    cy.squads().position(|s| {
         s.members.contains(&id) && s.trip.as_ref().is_some_and(|t| t.hp.contains_key(&id))
     })
 }
@@ -87,7 +87,7 @@ fn record(state: &GameState, id: u32) -> Option<(Hurt, bool)> {
     let cy = &state.cycle;
     let op = cy.operative(id)?;
     if let Some(si) = away_trip(cy, id) {
-        let t = cy.squads[si].trip.as_ref().unwrap();
+        let t = cy.squad_at(si).trip.as_ref().unwrap();
         return Some((t.hp[&id].clone(), true));
     }
     let f = op.fighter();
@@ -120,7 +120,7 @@ pub fn health(state: &GameState, id: u32) -> Option<Health> {
 fn set_record(state: &mut GameState, id: u32, h: Hurt) {
     let away = away_trip(&state.cycle, id);
     if let Some(si) = away {
-        if let Some(t) = state.cycle.squads[si].trip.as_mut() {
+        if let Some(t) = state.cycle.squad_at_mut(si).trip.as_mut() {
             t.hp.insert(id, h.clone());
         }
     }
@@ -382,7 +382,9 @@ pub fn rest(state: &mut GameState) {
         .map(|o| (o.id.0, away_trip(&state.cycle, o.id.0)))
         .filter(|(_, away)| {
             away.is_none_or(|si| {
-                state.cycle.squads[si]
+                state
+                    .cycle
+                    .squad_at(si)
                     .trip
                     .as_ref()
                     .is_some_and(|t| t.results.is_empty())
@@ -393,7 +395,9 @@ pub fn rest(state: &mut GameState) {
         let max = max_hp(state, state.op(id).unwrap());
         let gain = ((max as i64 * bp / 10_000) as i32).max(1);
         if let Some(si) = away {
-            let h = state.cycle.squads[si]
+            let h = state
+                .cycle
+                .squad_at_mut(si)
                 .trip
                 .as_mut()
                 .and_then(|t| t.hp.get_mut(&id));
@@ -415,7 +419,7 @@ pub fn rest(state: &mut GameState) {
 /// alert) with a medical building (`FacilityDef::medical`) heals `route_heal_bp`, plus
 /// `route_heal_level_bp` per level above the first (buildings have no levels yet: level 1).
 pub fn route_heal(cy: &Cycle, tile: u16) -> Option<i32> {
-    let t = &cy.tiles[tile as usize];
+    let t = cy.tile(tile);
     if !t.owned || t.alert() {
         return None;
     }

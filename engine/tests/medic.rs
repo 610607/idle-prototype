@@ -19,7 +19,7 @@ fn started(seed: u64) -> Engine {
 }
 
 fn squad(s: &GameState) -> u32 {
-    s.cycle.squads[0].id
+    s.cycle.squad_at(0).id
 }
 
 fn members(s: &GameState) -> Vec<u32> {
@@ -63,11 +63,11 @@ fn health_carries_from_one_fight_to_the_next() {
         route: vec![tile],
     })
     .unwrap();
-    let first = e.state.cycle.squads[0].trip.clone().unwrap();
+    let first = e.state.cycle.squad_at(0).trip.clone().unwrap();
     assert_eq!(first.outcome, Outcome::Victory);
     let report = combat::simulate(&first.inputs[0].1);
     e.advance(first.end);
-    let next = e.state.cycle.squads[0].trip.clone().unwrap();
+    let next = e.state.cycle.squad_at(0).trip.clone().unwrap();
     assert!(next.start == first.end);
     let mut hurt = 0;
     for u in report.units.iter().filter(|u| u.key.starts_with("op:")) {
@@ -107,7 +107,7 @@ fn the_downed_stay_home_until_their_timer_runs_out() {
         route: vec![tile],
     })
     .unwrap();
-    let trip = e.state.cycle.squads[0].trip.clone().unwrap();
+    let trip = e.state.cycle.squad_at(0).trip.clone().unwrap();
     assert!(!trip.hp.contains_key(&ms[2]), "the downed stays home");
     assert!(trip.hp.contains_key(&ms[0]) && trip.hp.contains_key(&ms[1]));
     assert_eq!(e.state.cycle.members(sq).count(), 3, "still in the squad");
@@ -122,9 +122,9 @@ fn the_downed_stay_home_until_their_timer_runs_out() {
         route: vec![tile],
     })
     .unwrap();
-    assert!(e.state.cycle.squads[0].trip.is_none());
+    assert!(e.state.cycle.squad_at(0).trip.is_none());
     e.advance(up - 1);
-    assert!(e.state.cycle.squads[0].trip.is_none());
+    assert!(e.state.cycle.squad_at(0).trip.is_none());
     e.advance(up);
     for id in &ms {
         let h = medic::health(&e.state, *id).unwrap();
@@ -136,7 +136,7 @@ fn the_downed_stay_home_until_their_timer_runs_out() {
             );
         }
     }
-    assert!(e.state.cycle.squads[0].trip.is_some(), "up and out again");
+    assert!(e.state.cycle.squad_at(0).trip.is_some(), "up and out again");
 }
 
 /// Down in the first fight of a trip: the others fight the rest of it; the timer starts on return.
@@ -166,7 +166,7 @@ fn a_member_downed_on_the_way_is_carried_and_the_rest_fight_on() {
             route: vec![a, b],
         })
         .unwrap();
-        let trip = e.state.cycle.squads[0].trip.clone().unwrap();
+        let trip = e.state.cycle.squad_at(0).trip.clone().unwrap();
         if trip.results.len() < 2 {
             continue;
         }
@@ -212,7 +212,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
         });
         let Some((c, a, b)) = pick else { continue };
         {
-            let t = &mut e.state.cycle.tiles[c as usize];
+            let t = e.state.cycle.tile_mut(c);
             t.owned = true;
             t.warden = 100;
             t.usage = TileUse::Facility {
@@ -235,7 +235,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
         {
             continue;
         }
-        let trip = e.state.cycle.squads[0].trip.clone().unwrap();
+        let trip = e.state.cycle.squad_at(0).trip.clone().unwrap();
         if trip.results.len() < 2 {
             continue;
         }
@@ -387,7 +387,7 @@ fn a_squad_stops_for_hp_and_says_so() {
                 route: vec![tile],
             })
             .unwrap();
-            let trip = c.state.cycle.squads[0].trip.clone().unwrap();
+            let trip = c.state.cycle.squad_at(0).trip.clone().unwrap();
             if trip.stopped_at != Some(tile) {
                 continue;
             }
@@ -449,7 +449,7 @@ fn hands_off_the_medicine_settles_and_the_squad_stops() {
         (
             e.state.cycle.resources.medicine,
             f,
-            e.state.cycle.squads[0].last.as_ref().map(|l| l.stop_hp),
+            e.state.cycle.squad_at(0).last.as_ref().map(|l| l.stop_hp),
         )
     };
     let t = e.state.time;
@@ -479,7 +479,7 @@ fn a_garrison_keeps_its_wounds() {
             continue;
         };
         {
-            let t = &mut e.state.cycle.tiles[tile as usize];
+            let t = e.state.cycle.tile_mut(tile);
             t.owned = true;
             t.warden = 100;
             t.usage = TileUse::Housing;

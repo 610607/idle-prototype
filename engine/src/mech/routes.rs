@@ -48,10 +48,10 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
     let cross = squad_effect(state, members, |e| matches!(e, TraitEffect::CrossBarrier));
     let fog = squad_effect(state, members, |e| matches!(e, TraitEffect::FogWalk));
     for (k, &i) in route.iter().enumerate() {
-        if i as usize >= cy.tiles.len() {
+        if i as usize >= cy.tile_count() {
             return Err(t!("err.no_tile"));
         }
-        let t = &cy.tiles[i as usize];
+        let t = cy.tile(i);
         if !t.passable() && !cross {
             return Err(t!("err.route_barrier", tile = geom::label(i)));
         }
@@ -62,7 +62,7 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
             return Err(t!("err.route_repeat"));
         }
         if k == 0 {
-            let ok = t.owned || geom::neighbors(i).any(|n| cy.tiles[n as usize].owned);
+            let ok = t.owned || geom::neighbors(i).any(|n| cy.tile(n).owned);
             if !ok {
                 return Err(t!("err.route_start"));
             }
@@ -81,7 +81,7 @@ pub fn route_battle(
 ) -> BattleInput {
     let c = content();
     let cy = &state.cycle;
-    let t = &cy.tiles[tile as usize];
+    let t = cy.tile(tile);
     let r = crate::mech::pressure::attack_level(cy, tile);
     let m = c.modifier(&cy.modifier);
     let mut input = BattleInput {
@@ -110,7 +110,7 @@ pub fn route_battle(
 fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resources {
     let b = balance();
     let c = content();
-    let t = &state.cycle.tiles[tile as usize];
+    let t = state.cycle.tile(tile);
     let r = crate::mech::pressure::attack_level(&state.cycle, tile) as i64;
     let mut loot = Resources::default();
     match (t.terrain, t.special) {
@@ -145,12 +145,7 @@ fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resou
 pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Trip> {
     let b = balance();
     let pace = crate::mech::pace::of(&state.cycle);
-    let squad = state
-        .cycle
-        .squads
-        .iter()
-        .find(|s| s.id == squad_id)?
-        .clone();
+    let squad = state.cycle.squads().find(|s| s.id == squad_id)?.clone();
     let members: Vec<u32> = state.cycle.members(squad_id).collect();
     if squad.route.is_empty() || members.is_empty() {
         return None;
@@ -201,7 +196,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
 
     let pass = passes_claimable(&state.cycle);
     for &tile in &squad.route {
-        let t = state.cycle.tiles[tile as usize].clone();
+        let t = state.cycle.tile(tile).clone();
         let step = if t.owned {
             pace.travel_owned
         } else {
@@ -404,10 +399,10 @@ struct Member {
 /// Apply a finished trip.
 pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     let b = balance();
-    let Some(si) = state.cycle.squads.iter().position(|s| s.id == squad_id) else {
+    let Some(si) = state.cycle.squads().position(|s| s.id == squad_id) else {
         return;
     };
-    let Some(trip) = state.cycle.squads[si].trip.take() else {
+    let Some(trip) = state.cycle.squad_at_mut(si).trip.take() else {
         return;
     };
     let members: Vec<u32> = state.cycle.members(squad_id).collect();
@@ -419,9 +414,9 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
         wins += 1;
         let i = r.tile as usize;
         let label = geom::label(r.tile);
-        let special = state.cycle.tiles[i].special;
-        if special == Some(SpecialKind::Core) && !state.cycle.tiles[i].special_done {
-            state.cycle.tiles[i].special_done = true;
+        let special = state.cycle.tile(i as u16).special;
+        if special == Some(SpecialKind::Core) && !state.cycle.tile(i as u16).special_done {
+            state.cycle.tile_mut(i as u16).special_done = true;
             state.cycle.stats.core_sealed = true;
             state.cycle.core_cut += b.core_threat_cut;
             state.gain(&Resources {
@@ -445,9 +440,9 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
             continue;
         }
         if matches!(special, Some(SpecialKind::Cache) | Some(SpecialKind::Clue))
-            && !state.cycle.tiles[i].special_done
+            && !state.cycle.tile(i as u16).special_done
         {
-            state.cycle.tiles[i].special_done = true;
+            state.cycle.tile_mut(i as u16).special_done = true;
             let text = if special == Some(SpecialKind::Cache) {
                 txt!(
                     "event.cache",
@@ -460,7 +455,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
             };
             state.event(EventKind::Info, text, Some(r.tile), None, None);
         }
-        let t = &mut state.cycle.tiles[i];
+        let t = state.cycle.tile_mut(i as u16);
         if !t.owned && t.claimable_kind() {
             let before = t.warden;
             t.warden = (t.warden + b.warden_route_win).min(b.warden_max);
@@ -482,8 +477,8 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     }
     // Patrol: owned border tiles on the walked path get wardenship back.
     for &w in &trip.walked {
-        if state.cycle.tiles[w as usize].owned && world::is_border(&state.cycle, w) {
-            let t = &mut state.cycle.tiles[w as usize];
+        if state.cycle.tile(w).owned && world::is_border(&state.cycle, w) {
+            let t = state.cycle.tile_mut(w);
             t.warden = (t.warden + b.warden_patrol).min(b.warden_max);
         }
     }
@@ -531,7 +526,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
             Outcome::Emergency => "event.trip.emergency",
             _ => "event.trip.wiped",
         };
-        let name = state.cycle.squads[si].name.clone();
+        let name = state.cycle.squad_at(si).name.clone();
         state.event(
             EventKind::Trip,
             txt!(
@@ -549,12 +544,14 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     crate::mech::medic::commit(state, squad_id, &trip);
     // A new wall: say where the squad stopped and why (once, not every patrol).
     if let Some(at) = trip.stopped_at {
-        let before = state.cycle.squads[si]
+        let before = state
+            .cycle
+            .squad_at(si)
             .last
             .as_ref()
             .map(|l| (l.stopped_at, l.stop_hp));
         if before != Some((Some(at), trip.stop_hp)) {
-            let name = state.cycle.squads[si].name.clone();
+            let name = state.cycle.squad_at(si).name.clone();
             let key = if trip.stop_hp {
                 "event.trip.stopped_hp"
             } else {
@@ -580,7 +577,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
                 }),
         );
     }
-    let sq = &mut state.cycle.squads[si];
+    let sq = state.cycle.squad_at_mut(si);
     sq.trips += 1;
     sq.last = Some(trip);
     // A manual dispatch goes once.
@@ -592,19 +589,20 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
 
 /// Start a trip if the squad is idle and able. Returns true if one started.
 pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
-    let Some(si) = state.cycle.squads.iter().position(|s| s.id == squad_id) else {
+    let Some(si) = state.cycle.squads().position(|s| s.id == squad_id) else {
         return false;
     };
-    if state.cycle.squads[si].trip.is_some() {
+    if state.cycle.squad_at(si).trip.is_some() {
         return false;
     }
     // An advancing squad picks this trip's route itself, or stops (`mech::advance`).
-    if state.cycle.squads[si].advance.is_some() && !crate::mech::advance::prepare(state, squad_id) {
+    if state.cycle.squad_at(si).advance.is_some() && !crate::mech::advance::prepare(state, squad_id)
+    {
         return false;
     }
     match plan_trip(state, squad_id, at) {
         Some(trip) => {
-            state.cycle.squads[si].trip = Some(trip);
+            state.cycle.squad_at_mut(si).trip = Some(trip);
             true
         }
         None => false,
@@ -625,20 +623,20 @@ mod tests {
     /// A tile next to the territory with enemies on it.
     fn front(s: &GameState) -> u16 {
         let cy = &s.cycle;
-        (0..cy.tiles.len() as u16)
+        (0..cy.tile_count() as u16)
             .find(|&i| {
-                let t = &cy.tiles[i as usize];
+                let t = cy.tile(i);
                 !t.owned
                     && t.revealed
                     && t.passable()
                     && !t.waves.is_empty()
-                    && geom::neighbors(i).any(|n| cy.tiles[n as usize].owned)
+                    && geom::neighbors(i).any(|n| cy.tile(n).owned)
             })
             .expect("a front tile")
     }
 
     fn squad(s: &GameState) -> u32 {
-        s.cycle.squads[0].id
+        s.cycle.squad_at(0).id
     }
 
     /// Make `tile` a fight no starting squad wins.
@@ -649,7 +647,7 @@ mod tests {
             .max_by_key(|(_, e)| e.base.hp)
             .map(|(id, _)| id.clone())
             .unwrap();
-        let t = &mut s.cycle.tiles[tile as usize];
+        let t = s.cycle.tile_mut(tile);
         t.waves = vec![vec![strongest; 5]; 3];
         t.danger_bp = 200_000;
     }
@@ -660,13 +658,13 @@ mod tests {
         let (sq, tile) = (squad(&s), front(&s));
         let mut copy = s.clone();
         copy.tide_log = Some(Vec::new());
-        copy.cycle.squads[0].route = vec![tile];
+        copy.cycle.squad_at_mut(0).route = vec![tile];
         let t = copy.time;
         let preview = plan_trip(&mut copy, sq, t).unwrap();
         crate::mech::actions::set_route(&mut s, sq, &[tile]).unwrap();
-        let end = s.cycle.squads[0].trip.as_ref().unwrap().end;
+        let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;
         advance(&mut s, end + 1);
-        let done = s.cycle.squads[0].last.as_ref().unwrap();
+        let done = s.cycle.squad_at(0).last.as_ref().unwrap();
         assert_eq!(done.outcome, preview.outcome);
         let tiles = |t: &Trip| {
             t.results
@@ -685,7 +683,7 @@ mod tests {
         wall(&mut s, tile);
         let before = s.reports.len();
         crate::mech::actions::set_route(&mut s, sq, &[tile]).unwrap();
-        let trip = s.cycle.squads[0].trip.clone().unwrap();
+        let trip = s.cycle.squad_at(0).trip.clone().unwrap();
         assert_eq!(trip.stopped_at, Some(tile));
         assert!(trip.stop_outcome.is_some_and(|o| o != Outcome::Victory));
         assert!(trip.results.is_empty(), "the wall is not fought");
@@ -698,16 +696,16 @@ mod tests {
             "nobody down after a stop"
         );
         // The next stop at the same wall keeps the same report.
-        let again = s.cycle.squads[0].trip.clone().unwrap();
+        let again = s.cycle.squad_at(0).trip.clone().unwrap();
         assert_eq!(again.stop_report, trip.stop_report);
         assert_eq!(s.reports.len(), before + 1);
 
         // A hard fight goes in, loses, and sends the squad to rest.
         crate::mech::actions::assault(&mut s, sq).unwrap();
-        assert!(s.cycle.squads[0].force);
+        assert!(s.cycle.squad_at(0).force);
         advance(&mut s, again.end + 1);
-        let hard = s.cycle.squads[0].trip.clone().unwrap();
-        assert!(hard.forced && !s.cycle.squads[0].force);
+        let hard = s.cycle.squad_at(0).trip.clone().unwrap();
+        assert!(hard.forced && !s.cycle.squad_at(0).force);
         assert_eq!(hard.results.len(), 1);
         assert_ne!(hard.outcome, Outcome::Victory);
         advance(&mut s, hard.end + 1);
@@ -715,7 +713,10 @@ mod tests {
         if hard.outcome == Outcome::Wipe {
             assert!(hard.hp.values().all(|h| h.down));
             assert!(s.cycle.operatives().all(|o| o.fighter().down));
-            assert!(s.cycle.squads[0].trip.is_none(), "nobody standing sets out");
+            assert!(
+                s.cycle.squad_at(0).trip.is_none(),
+                "nobody standing sets out"
+            );
         }
     }
 
@@ -724,19 +725,18 @@ mod tests {
         let mut s = started(5);
         let sq = squad(&s);
         let cy = &s.cycle;
-        let border = (0..cy.tiles.len() as u16)
+        let border = (0..cy.tile_count() as u16)
             .find(|&i| {
-                cy.tiles[i as usize].owned
-                    && cy.tiles[i as usize].terrain != crate::mech::state::Terrain::Hq
+                cy.tile(i).owned
+                    && cy.tile(i).terrain != crate::mech::state::Terrain::Hq
                     && world::is_border(cy, i)
             })
             .or_else(|| {
-                (0..cy.tiles.len() as u16)
-                    .find(|&i| cy.tiles[i as usize].owned && world::is_border(cy, i))
+                (0..cy.tile_count() as u16).find(|&i| cy.tile(i).owned && world::is_border(cy, i))
             })
             .unwrap();
         crate::mech::actions::set_route(&mut s, sq, &[border]).unwrap();
-        let trip = s.cycle.squads[0].trip.clone().unwrap();
+        let trip = s.cycle.squad_at(0).trip.clone().unwrap();
         assert!(trip.patrol && trip.stopped_at.is_none());
         assert_eq!(trip.loot.scrap, balance().patrol_scrap);
     }

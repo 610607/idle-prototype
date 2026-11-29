@@ -96,7 +96,7 @@ fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
 
 /// The base defenders of a tile: HQ guard at HQ, otherwise the district militia.
 pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<UnitSpec> {
-    let t = &state.cycle.tiles[tile as usize];
+    let t = state.cycle.tile(tile);
     if t.terrain == Terrain::Hq {
         return vec![defender_unit(
             hooks::HQ_GUARD,
@@ -167,7 +167,7 @@ pub fn surge_setup(
     let b = balance();
     let cy = &state.cycle;
     let source = world::surge_source(cy, tile)?;
-    let src = &cy.tiles[source as usize];
+    let src = cy.tile(source);
     let district = cy.district_of(tile).map(|d| cy.district(d));
     let policy = district
         .and_then(|d| d.policy.as_deref())
@@ -218,7 +218,7 @@ pub fn surge_setup(
     let mut grounding = 0;
     let mut fixtures: Vec<String> = Vec::new();
     let mut defender_effects: Vec<(String, TraitEffect)> = Vec::new();
-    for (i, other) in cy.tiles.iter().enumerate() {
+    for (i, other) in cy.tiles() {
         if !other.owned || other.alert() {
             continue;
         }
@@ -339,8 +339,8 @@ pub fn claim_forecast(state: &GameState, tile: u16) -> ClaimForecast {
 pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     let b = balance();
     let forecasting = state.tide_log.is_some();
-    let warden_before = state.cycle.tiles[tile as usize].warden;
-    if state.cycle.tiles[tile as usize].alert() {
+    let warden_before = state.cycle.tile(tile).warden;
+    if state.cycle.tile(tile).alert() {
         if let Some(log) = state.tide_log.as_mut() {
             log.push(TideEntry {
                 t: state.time,
@@ -364,14 +364,14 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     let held = report.won();
     let gain = report.warden_gain;
     {
-        let t = &mut state.cycle.tiles[tile as usize];
+        let t = state.cycle.tile_mut(tile);
         if held {
             t.warden = (t.warden + gain).min(b.warden_max);
         } else {
             t.warden = (t.warden - b.warden_surge_loss + gain).clamp(0, b.warden_max);
         }
     }
-    let warden_after = state.cycle.tiles[tile as usize].warden;
+    let warden_after = state.cycle.tile(tile).warden;
     if let Some(log) = state.tide_log.as_mut() {
         log.push(TideEntry {
             t: state.time,
@@ -385,7 +385,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             skipped_alert: false,
         });
     }
-    state.cycle.tiles[tile as usize].last_surge = Some(held);
+    state.cycle.tile_mut(tile).last_surge = Some(held);
     if let Some(tr) = state.trace.as_mut() {
         tr.push(crate::mech::state::Trace::Surge {
             t: state.time,
@@ -402,7 +402,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     let district = state.cycle.district_of(tile);
     if held {
         state.cycle.stats.surges_held += 1;
-        let residue = if state.cycle.tiles[tile as usize].terrain == Terrain::Rift {
+        let residue = if state.cycle.tile(tile).terrain == Terrain::Rift {
             crate::data::Resources {
                 crystal: b.rift_residue_crystal,
                 ..Default::default()
@@ -415,13 +415,13 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
         };
         state.gain(&residue);
         if let Some(d) = district {
-            let dd = &mut state.cycle.districts[d as usize];
+            let dd = state.cycle.district_mut(d);
             dd.trust = (dd.trust + 1).min(100);
         }
     } else {
         state.cycle.stats.surges_lost += 1;
         if let Some(d) = district {
-            let dd = &mut state.cycle.districts[d as usize];
+            let dd = state.cycle.district_mut(d);
             dd.trust = (dd.trust - 3).max(0);
         }
         if !forecasting {
@@ -496,31 +496,30 @@ mod tests {
         // Two owned city tiles of one district next to each other: a watchtower and a target.
         let cy = &s.cycle;
         let (a, b) = cy
-            .districts
-            .iter()
+            .districts()
             .flat_map(|d| d.tiles.iter().map(move |t| (d.id, *t)))
-            .filter(|(_, t)| cy.tiles[*t as usize].terrain == Terrain::City)
+            .filter(|(_, t)| cy.tile(*t).terrain == Terrain::City)
             .flat_map(|(d, t)| {
                 geom::neighbors(t)
                     .filter(move |n| {
-                        cy.tiles[*n as usize].district == Some(d)
-                            && cy.tiles[*n as usize].terrain == Terrain::City
-                            && !cy.tiles[*n as usize].waves.is_empty()
+                        cy.tile(*n).district == Some(d)
+                            && cy.tile(*n).terrain == Terrain::City
+                            && !cy.tile(*n).waves.is_empty()
                     })
                     .map(move |n| (t, n))
             })
             .next()
             .unwrap();
-        let d = s.cycle.tiles[a as usize].district.unwrap();
+        let d = s.cycle.tile(a).district.unwrap();
         for t in [a, b] {
-            let tt = &mut s.cycle.tiles[t as usize];
+            let tt = s.cycle.tile_mut(t);
             tt.owned = true;
             tt.warden = 100;
         }
-        s.cycle.tiles[a as usize].usage = TileUse::Facility {
+        s.cycle.tile_mut(a).usage = TileUse::Facility {
             id: "watchtower".into(),
         };
-        s.cycle.districts[d as usize].population = 20;
+        s.cycle.district_mut(d).population = 20;
         let calc = economy::calc(&s);
         let setup = surge_setup(&s, &calc, b, None, BattleKind::Surge)
             .expect("a surge reaches this border tile");
@@ -530,7 +529,7 @@ mod tests {
             .iter()
             .any(|u| u.fixture && u.key == "fac:watchtower"));
         // Clinics hand regen to the defenders instead of standing in line.
-        s.cycle.tiles[a as usize].usage = TileUse::Facility {
+        s.cycle.tile_mut(a).usage = TileUse::Facility {
             id: "clinic".into(),
         };
         let calc = economy::calc(&s);

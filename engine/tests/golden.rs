@@ -82,7 +82,7 @@ fn waves_of(s: &GameState, i: u16) -> usize {
 
 /// Replaces the enemies of a tile and takes its lair strength off.
 fn set_waves(s: &mut GameState, i: u16, waves: Vec<Vec<String>>) {
-    let t = &mut s.cycle.tiles[i as usize];
+    let t = s.cycle.tile_mut(i);
     t.waves = waves;
     t.danger_bp = 0;
 }
@@ -113,8 +113,8 @@ fn held_tile(s: &mut GameState) -> u16 {
     });
     let guard = s.cycle.operatives().next().unwrap().id.0;
     let d = s.cycle.district_of(tile).unwrap() as usize;
-    s.cycle.tiles[tile as usize].warden = balance().warden_max;
-    s.cycle.districts[d].population = 40;
+    s.cycle.tile_mut(tile).warden = balance().warden_max;
+    s.cycle.district_mut(d as u16).population = 40;
     s.cycle.resources.scrap = 10_000;
     s.cycle.resources.parts = 10_000;
     let claim = Command::Claim {

@@ -105,8 +105,6 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         seed: 0,
         modifier: String::new(),
         started_at: 0,
-        tiles: vec![],
-        districts: vec![],
         entities: Default::default(),
         roster: vec![],
         squads: vec![],
@@ -115,9 +113,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         carry: [0; economy::RES_N],
         inventory: vec![],
         stats: Default::default(),
-        special_progress: Default::default(),
         core_cut: 0,
-        seen_facilities: vec![],
         doctrines: vec![],
         research_offers: vec![],
         research_count: 0,
@@ -201,8 +197,8 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     cy.seed = p.seed;
     cy.modifier = p.modifier.clone();
     cy.started_at = state.time;
-    cy.tiles = g.tiles;
-    cy.districts = g.districts;
+    cy.set_tiles(g.tiles);
+    cy.set_districts(g.districts);
     cy.resources = b.start_resources.clone();
     let perks = &b.org_perks;
     if level >= perks.start_bonus {
@@ -212,8 +208,8 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     // 快反规章: the first ring starts fully held.
     if level >= perks.rapid_response {
         for i in 0..TILES as u16 {
-            if crate::mech::pressure::starts_held(&cy.tiles, i) {
-                cy.tiles[i as usize].warden = b.warden_max;
+            if crate::mech::pressure::starts_held(cy, i) {
+                cy.tile_mut(i).warden = b.warden_max;
             }
         }
     }
@@ -269,7 +265,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     for op in ops {
         state.cycle.entities.insert(op);
     }
-    state.cycle.squads = sq;
+    state.cycle.set_squads(sq);
     // Sealed equipment comes back out; filed doctrines start held.
     state.cycle.restock(&state.org.sealed, &state.org.archive);
     crate::mech::unlocks::seat_departments(state);
@@ -316,8 +312,8 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     crate::mech::unlocks::seat_departments(state);
     let cy = &mut state.cycle;
     cy.started_at = state.time;
-    cy.tiles = g.tiles;
-    cy.districts = g.districts;
+    cy.set_tiles(g.tiles);
+    cy.set_districts(g.districts);
     cy.resources = m.resources.clone();
     // A small map keeps a small medicine stock: its 用药线 starts with a reserve to match.
     if let Some(r) = m.med_reserve {
@@ -354,7 +350,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
             op.state.assignment = Assignment::Squad { squad: sid };
         }
     }
-    state.cycle.squads = vec![Squad {
+    let only = vec![Squad {
         id: sid,
         name: l10n::Text::item("names.squad", 0),
         members: first,
@@ -366,6 +362,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
         once: false,
         advance: None,
     }];
+    state.cycle.set_squads(only);
     state.cycle.roster = ops.iter().map(|o| o.id).collect();
     for op in ops {
         state.cycle.entities.insert(op);
@@ -513,7 +510,7 @@ impl Timeline for GameState {
 
     fn begin(&mut self) {
         // Squads that are idle but able start right away.
-        let ids: Vec<u32> = self.cycle.squads.iter().map(|s| s.id).collect();
+        let ids: Vec<u32> = self.cycle.squads().map(|s| s.id).collect();
         for id in &ids {
             let now = self.time;
             routes::try_start(self, *id, now);
@@ -531,7 +528,7 @@ impl Timeline for GameState {
         let t = self.time;
         let every = pace.econ_interval;
         let mut next = (t / every + 1) * every;
-        for s in &self.cycle.squads {
+        for s in self.cycle.squads() {
             if let Some(trip) = &s.trip {
                 next = next.min(trip.end.max(t + 1));
             }
@@ -549,8 +546,7 @@ impl Timeline for GameState {
         t % pace.econ_interval == 0
             || self
                 .cycle
-                .squads
-                .iter()
+                .squads()
                 .any(|s| s.trip.as_ref().is_some_and(|x| x.end == t))
             || crate::mech::medic::next_up(&self.cycle, t - 1) == Some(t)
             || border
@@ -592,7 +588,7 @@ fn skip(state: &mut GameState, gap: i64) {
         return;
     }
     state.time += gap;
-    for s in state.cycle.squads.iter_mut() {
+    for s in state.cycle.squads_mut() {
         if let Some(t) = s.trip.as_mut() {
             t.start += gap;
             t.end += gap;
@@ -612,12 +608,11 @@ fn process_instant(state: &mut GameState, border: &[u16], pace: &Pace, t: i64) {
     // 0. Downed operatives whose timer ran out stand up.
     crate::mech::medic::stand_up(state, t);
     // 1. Trips returning (in squad order), then start the next trip right away.
-    let ids: Vec<u32> = state.cycle.squads.iter().map(|s| s.id).collect();
+    let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
     for id in &ids {
         let ends = state
             .cycle
-            .squads
-            .iter()
+            .squads()
             .find(|s| s.id == *id)
             .and_then(|s| s.trip.as_ref())
             .is_some_and(|x| x.end <= t);
@@ -656,7 +651,7 @@ pub fn patrol_rates(state: &GameState) -> BTreeMap<u16, i32> {
     let b = balance();
     let pace = crate::mech::pace::of(&state.cycle);
     let mut out = BTreeMap::new();
-    for s in &state.cycle.squads {
+    for s in state.cycle.squads() {
         if state.cycle.squad_size(s.id) == 0 || s.route.is_empty() {
             continue;
         }
@@ -671,7 +666,7 @@ pub fn patrol_rates(state: &GameState) -> BTreeMap<u16, i32> {
         }
         let trips = pace.surge_interval * 100 / dur; // x100
         for &i in &s.route {
-            if state.cycle.tiles[i as usize].owned {
+            if state.cycle.tile(i).owned {
                 *out.entry(i).or_insert(0) += (b.warden_patrol as i64 * trips / 100) as i32;
             }
         }
@@ -688,7 +683,7 @@ pub fn self_sufficient(state: &GameState) -> bool {
     }
     let patrol = patrol_rates(state);
     border.iter().all(|i| {
-        let t = &state.cycle.tiles[*i as usize];
+        let t = state.cycle.tile(*i);
         // Proven, not assumed: the last surge here was held, or patrols make up a loss.
         !t.alert()
             && (t.last_surge == Some(true)
@@ -721,7 +716,7 @@ pub(crate) fn run_rules(state: &mut GameState) {
             {
                 break;
             }
-            let t = &state.cycle.tiles[tile as usize];
+            let t = state.cycle.tile(tile);
             if t.terrain != Terrain::City {
                 continue;
             }
@@ -812,8 +807,7 @@ pub fn special_progress(state: &GameState, id: &str) -> (i32, i32) {
     let cy = &state.cycle;
     let have = match s.condition.as_str() {
         "trust_full" => cy
-            .districts
-            .iter()
+            .districts()
             .filter(|d| world::district_owned(cy, d.id) > 0)
             .map(|d| d.trust)
             .max()
@@ -926,7 +920,7 @@ mod tests {
     fn ring1_route(s: &GameState) -> Vec<u16> {
         let hq = crate::kernel::geom::HQ;
         let n = crate::kernel::geom::neighbors(hq)
-            .find(|n| s.cycle.tiles[*n as usize].claimable_kind())
+            .find(|n| s.cycle.tile(*n).claimable_kind())
             .unwrap();
         vec![n]
     }
@@ -934,28 +928,30 @@ mod tests {
     #[test]
     fn customised_recruit_costs_district_residents() {
         let mut s = started(7);
-        let city: Vec<u16> = s.cycle.districts[0]
+        let city: Vec<u16> = s
+            .cycle
+            .district(0 as u16)
             .tiles
             .iter()
             .copied()
-            .filter(|t| s.cycle.tiles[*t as usize].terrain == Terrain::City)
+            .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
             .collect();
         for t in &city {
-            let tt = &mut s.cycle.tiles[*t as usize];
+            let tt = s.cycle.tile_mut(*t);
             tt.owned = true;
             tt.warden = 100;
             tt.usage = TileUse::Housing;
         }
-        s.cycle.tiles[city[0] as usize].usage = TileUse::Facility {
+        s.cycle.tile_mut(city[0]).usage = TileUse::Facility {
             id: "outpost".into(),
         };
-        s.cycle.districts[0].population = 30;
+        s.cycle.district_mut(0 as u16).population = 30;
         let lock = content().classes["vanguard"].trait_pool[0].clone();
         assert!(actions::customize(&mut s, 0, "militia", None, None, None).is_err());
         s.cycle.stats.contiguous_districts = 1;
         actions::customize(&mut s, 0, "militia", None, Some(&lock), Some(3)).unwrap();
         let cost = actions::customize_cost(false, true, Some(3));
-        assert_eq!(s.cycle.districts[0].population, 30 - cost);
+        assert_eq!(s.cycle.district(0 as u16).population, 30 - cost);
         let cand = s.cycle.candidate_op(s.cycle.candidates.last().unwrap());
         assert_eq!(cand.class(), "vanguard");
         assert_eq!(cand.persona().rarity, 3);
@@ -964,34 +960,36 @@ mod tests {
         assert!(
             actions::customize(&mut s, 0, "militia", Some("combat_sapper"), None, None).is_err()
         );
-        s.cycle.districts[0].population = cost - 1;
+        s.cycle.district_mut(0 as u16).population = cost - 1;
         assert!(actions::customize(&mut s, 0, "militia", None, Some(&lock), Some(3)).is_err());
     }
 
     #[test]
     fn housing_fills_by_growth_and_the_homeless_leave() {
         let mut s = started(9);
-        let city: Vec<u16> = s.cycle.districts[0]
+        let city: Vec<u16> = s
+            .cycle
+            .district(0 as u16)
             .tiles
             .iter()
             .copied()
-            .filter(|t| s.cycle.tiles[*t as usize].terrain == Terrain::City)
+            .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
             .collect();
         for t in &city {
-            let tt = &mut s.cycle.tiles[*t as usize];
+            let tt = s.cycle.tile_mut(*t);
             tt.owned = true;
             tt.warden = 100;
             tt.usage = TileUse::Housing;
         }
         let homes = city.len() as i32 * balance().housing_capacity;
-        s.cycle.districts[0].population = 1;
+        s.cycle.district_mut(0 as u16).population = 1;
         for _ in 0..200 {
             economy::hourly(&mut s);
         }
-        assert_eq!(s.cycle.districts[0].population, homes);
-        s.cycle.districts[0].population = homes + 20;
+        assert_eq!(s.cycle.district(0 as u16).population, homes);
+        s.cycle.district_mut(0 as u16).population = homes + 20;
         economy::hourly(&mut s);
-        assert!(s.cycle.districts[0].population < homes + 20);
+        assert!(s.cycle.district(0 as u16).population < homes + 20);
     }
 
     #[test]
@@ -999,7 +997,7 @@ mod tests {
         let mut a = started(11);
         let mut b = started(11);
         let r = ring1_route(&a);
-        let sq = a.cycle.squads[0].id;
+        let sq = a.cycle.squad_at(0).id;
         actions::set_route(&mut a, sq, &r).unwrap();
         actions::set_route(&mut b, sq, &r).unwrap();
         let t = a.time + 24 * 3600;
@@ -1020,22 +1018,22 @@ mod tests {
     fn routes_raise_wardenship_until_claimable() {
         let mut s = started(3);
         let r = ring1_route(&s);
-        let sq = s.cycle.squads[0].id;
+        let sq = s.cycle.squad_at(0).id;
         actions::set_route(&mut s, sq, &r).unwrap();
         let t = s.time + 6 * 3600;
         advance(&mut s, t);
-        let tile = &s.cycle.tiles[r[0] as usize];
+        let tile = s.cycle.tile(r[0]);
         assert!(tile.warden >= 100, "warden {}", tile.warden);
         assert!(actions::claimable_tiles(&s).contains(&r[0]));
         actions::claim(&mut s, r[0]).unwrap();
-        assert!(s.cycle.tiles[r[0] as usize].owned);
+        assert!(s.cycle.tile(r[0]).owned);
     }
 
     #[test]
     fn offline_never_loses_tiles() {
         let mut s = started(5);
         let r = ring1_route(&s);
-        let sq = s.cycle.squads[0].id;
+        let sq = s.cycle.squad_at(0).id;
         actions::set_route(&mut s, sq, &r).unwrap();
         {
             let t = s.time + 5 * 3600;
@@ -1045,12 +1043,16 @@ mod tests {
         for t in claim {
             actions::claim(&mut s, t).unwrap();
         }
-        let owned_before: Vec<usize> = (0..TILES).filter(|i| s.cycle.tiles[*i].owned).collect();
+        let owned_before: Vec<usize> = (0..TILES)
+            .filter(|i| s.cycle.tile((*i) as u16).owned)
+            .collect();
         {
             let t = s.time + 3 * 24 * 3600;
             advance(&mut s, t);
         }
-        let owned_after: Vec<usize> = (0..TILES).filter(|i| s.cycle.tiles[*i].owned).collect();
+        let owned_after: Vec<usize> = (0..TILES)
+            .filter(|i| s.cycle.tile((*i) as u16).owned)
+            .collect();
         assert_eq!(
             owned_before, owned_after,
             "offline must not change the map's shape"
@@ -1061,7 +1063,7 @@ mod tests {
     fn forecast_matches_reality() {
         let mut s = started(8);
         let r = ring1_route(&s);
-        let sq = s.cycle.squads[0].id;
+        let sq = s.cycle.squad_at(0).id;
         actions::set_route(&mut s, sq, &r).unwrap();
         let tide = forecast(&s, 12 * 3600);
         assert!(!tide.is_empty());

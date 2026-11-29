@@ -16,7 +16,8 @@
 //! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
-use crate::kernel::entity::{Entity, EntityId};
+use crate::data::hooks;
+use crate::kernel::entity::{Entity, EntityId, DISTRICT_BASE, HIGH, TILE_BASE};
 use crate::mech::state::{
     Assignment, Candidate, Cycle, District, Operative, Squad, State, Tile, TileUse,
 };
@@ -59,18 +60,77 @@ impl<'a> Built<'a> {
 impl Cycle {
     // ---- tiles ----
 
-    /// The tile at board index `i`.
+    /// The tile at board index `i` (panics off the board, or before a map is chosen).
+    #[inline]
     pub fn tile(&self, i: u16) -> &Tile {
-        &self.tiles[i as usize]
+        self.tile_opt(i)
+            .unwrap_or_else(|| panic!("no tile {i} on this board"))
+    }
+
+    #[inline]
+    pub fn tile_mut(&mut self, i: u16) -> &mut Tile {
+        self.entities
+            .get_mut(EntityId(TILE_BASE + i as u32))
+            .and_then(|e| e.state.ground.as_mut())
+            .unwrap_or_else(|| panic!("no tile {i} on this board"))
+    }
+
+    pub fn tile_mut_opt(&mut self, i: u16) -> Option<&mut Tile> {
+        self.entities
+            .get_mut(EntityId(TILE_BASE + i as u32))
+            .and_then(|e| e.state.ground.as_mut())
+    }
+
+    /// The tile at board index `i`, if the board has one (none before a map is chosen).
+    #[inline]
+    pub fn tile_opt(&self, i: u16) -> Option<&Tile> {
+        self.entities
+            .get(EntityId(TILE_BASE + i as u32))
+            .and_then(|e| e.state.ground.as_ref())
+    }
+
+    /// How many tiles the board has (0 before a map is chosen).
+    pub fn tile_count(&self) -> usize {
+        self.entities.range(TILE_BASE, DISTRICT_BASE).count()
     }
 
     /// Every tile with its board index, in board order.
-    pub fn tiles(&self) -> impl Iterator<Item = (u16, &Tile)> + '_ {
-        self.tiles.iter().enumerate().map(|(i, t)| (i as u16, t))
+    pub fn tiles(&self) -> impl DoubleEndedIterator<Item = (u16, &Tile)> + '_ {
+        self.entities
+            .range(TILE_BASE, DISTRICT_BASE)
+            .filter_map(|e| Some(((e.id.0 - TILE_BASE) as u16, e.state.ground.as_ref()?)))
+    }
+
+    pub fn tiles_mut(&mut self) -> impl DoubleEndedIterator<Item = (u16, &mut Tile)> + '_ {
+        self.entities
+            .range_mut(TILE_BASE, DISTRICT_BASE)
+            .filter_map(|e| Some(((e.id.0 - TILE_BASE) as u16, e.state.ground.as_mut()?)))
+    }
+
+    /// Lay the board: one entity per tile, numbered by board index (replaces any earlier board).
+    pub fn set_tiles(&mut self, tiles: Vec<Tile>) {
+        let old: Vec<EntityId> = self
+            .entities
+            .range(TILE_BASE, DISTRICT_BASE)
+            .map(|e| e.id)
+            .collect();
+        for id in old {
+            self.entities.remove(id);
+        }
+        for (i, t) in tiles.into_iter().enumerate() {
+            self.entities.insert(Entity::new(
+                EntityId(TILE_BASE + i as u32),
+                hooks::KIND_TILE,
+                State {
+                    ground: Some(t),
+                    ..Default::default()
+                },
+            ));
+        }
     }
 
     pub fn is_owned(&self, i: u16) -> bool {
-        self.tiles[i as usize].owned
+        self.tile(i).owned
     }
 
     /// Owned tiles in board order.
@@ -80,52 +140,106 @@ impl Cycle {
 
     /// 告急: owned with no wardenship left.
     pub fn is_alert(&self, i: u16) -> bool {
-        self.tiles[i as usize].alert()
+        self.tile(i).alert()
     }
 
     /// Could be claimed now (wardenship full, not yet owned).
     pub fn is_claimable(&self, i: u16) -> bool {
-        self.tiles[i as usize].claimable()
+        self.tile(i).claimable()
     }
 
     /// The building on a tile.
     pub fn building(&self, i: u16) -> Built<'_> {
-        Built::of(&self.tiles[i as usize].usage)
+        Built::of(&self.tile(i).usage)
     }
 
     /// The facility on a tile, if it has one.
     pub fn facility_on(&self, i: u16) -> Option<&str> {
-        self.tiles[i as usize].usage.facility()
+        self.tile(i).usage.facility()
     }
 
     pub fn is_housing(&self, i: u16) -> bool {
-        self.tiles[i as usize].usage == TileUse::Housing
+        self.tile(i).usage == TileUse::Housing
     }
 
     /// What an abandoned tile keeps for when it is retaken (`Some(Built::Empty)` when it had no
     /// building; `None` when nothing is kept).
     pub fn frozen(&self, i: u16) -> Option<Built<'_>> {
-        self.tiles[i as usize].frozen.as_ref().map(Built::of)
+        self.tile(i).frozen.as_ref().map(Built::of)
     }
 
     pub fn district_of(&self, i: u16) -> Option<u16> {
-        self.tiles[i as usize].district
+        self.tile(i).district
     }
 
     // ---- districts ----
 
     /// Every district, in id order.
-    pub fn districts(&self) -> impl Iterator<Item = &District> + '_ {
-        self.districts.iter()
+    pub fn districts(&self) -> impl DoubleEndedIterator<Item = &District> + '_ {
+        self.entities
+            .range(DISTRICT_BASE, HIGH)
+            .filter_map(|e| e.state.district.as_deref())
     }
 
+    pub fn districts_mut(&mut self) -> impl DoubleEndedIterator<Item = &mut District> + '_ {
+        self.entities
+            .range_mut(DISTRICT_BASE, HIGH)
+            .filter_map(|e| e.state.district.as_deref_mut())
+    }
+
+    pub fn district_count(&self) -> usize {
+        self.entities.range(DISTRICT_BASE, HIGH).count()
+    }
+
+    #[inline]
     pub fn district(&self, d: u16) -> &District {
-        &self.districts[d as usize]
+        self.district_opt(d)
+            .unwrap_or_else(|| panic!("no district {d}"))
+    }
+
+    #[inline]
+    pub fn district_opt(&self, d: u16) -> Option<&District> {
+        self.entities
+            .get(EntityId(DISTRICT_BASE + d as u32))
+            .and_then(|e| e.state.district.as_deref())
+    }
+
+    pub fn district_mut(&mut self, d: u16) -> &mut District {
+        self.district_mut_opt(d)
+            .unwrap_or_else(|| panic!("no district {d}"))
+    }
+
+    pub fn district_mut_opt(&mut self, d: u16) -> Option<&mut District> {
+        self.entities
+            .get_mut(EntityId(DISTRICT_BASE + d as u32))
+            .and_then(|e| e.state.district.as_deref_mut())
     }
 
     /// A district's tiles, in the district's order (the order map generation gave them).
     pub fn district_tiles(&self, d: u16) -> impl Iterator<Item = u16> + '_ {
-        self.districts[d as usize].tiles.iter().copied()
+        self.district(d).tiles.iter().copied()
+    }
+
+    /// Found the districts: one entity each, numbered by district index (replaces earlier ones).
+    pub fn set_districts(&mut self, districts: Vec<District>) {
+        let old: Vec<EntityId> = self
+            .entities
+            .range(DISTRICT_BASE, HIGH)
+            .map(|e| e.id)
+            .collect();
+        for id in old {
+            self.entities.remove(id);
+        }
+        for (i, d) in districts.into_iter().enumerate() {
+            self.entities.insert(Entity::new(
+                EntityId(DISTRICT_BASE + i as u32),
+                hooks::KIND_DISTRICT,
+                State {
+                    district: Some(Box::new(d)),
+                    ..Default::default()
+                },
+            ));
+        }
     }
 
     // ---- operatives ----
@@ -200,13 +314,81 @@ impl Cycle {
 
     // ---- squads ----
 
-    /// Every squad, in id order.
-    pub fn squads(&self) -> impl Iterator<Item = &Squad> + '_ {
-        self.squads.iter()
+    /// Every squad, in the order they were formed (which is id order).
+    pub fn squads(&self) -> impl DoubleEndedIterator<Item = &Squad> + '_ {
+        self.squads
+            .iter()
+            .filter_map(|id| self.entities.get(*id)?.state.squad.as_deref())
     }
 
     pub fn squad(&self, id: u32) -> Option<&Squad> {
-        self.squads.iter().find(|s| s.id == id)
+        self.squads().find(|s| s.id == id)
+    }
+
+    pub fn squad_mut(&mut self, id: u32) -> Option<&mut Squad> {
+        let e = self.squads.iter().copied().find(|e| {
+            self.entities
+                .get(*e)
+                .and_then(|x| x.state.squad.as_deref())
+                .map(|s| s.id)
+                == Some(id)
+        })?;
+        self.entities.get_mut(e)?.state.squad.as_deref_mut()
+    }
+
+    /// The `i`-th squad in order (panics past the end).
+    pub fn squad_at(&self, i: usize) -> &Squad {
+        self.entities
+            .get(self.squads[i])
+            .and_then(|e| e.state.squad.as_deref())
+            .expect("a squad entity")
+    }
+
+    pub fn squad_at_mut(&mut self, i: usize) -> &mut Squad {
+        self.entities
+            .get_mut(self.squads[i])
+            .and_then(|e| e.state.squad.as_deref_mut())
+            .expect("a squad entity")
+    }
+
+    /// Every squad, mutably, in order (squads are numbered in the order they were formed).
+    pub fn squads_mut(&mut self) -> impl Iterator<Item = &mut Squad> + '_ {
+        self.entities
+            .range_mut(HIGH, u32::MAX)
+            .filter_map(|e| e.state.squad.as_deref_mut())
+    }
+
+    /// The squads' ids, in order (a copy, for loops that change squads).
+    pub fn squad_ids(&self) -> Vec<u32> {
+        self.squads().map(|s| s.id).collect()
+    }
+
+    pub fn squad_count(&self) -> usize {
+        self.squads.len()
+    }
+
+    /// Form a squad: a new entity, last in order.
+    pub fn add_squad(&mut self, squad: Squad) {
+        let id = self.entities.alloc_high();
+        self.entities.insert(Entity::new(
+            id,
+            hooks::KIND_SQUAD,
+            State {
+                squad: Some(Box::new(squad)),
+                ..Default::default()
+            },
+        ));
+        self.squads.push(id);
+    }
+
+    /// Replace every squad with `squads`, in that order.
+    pub fn set_squads(&mut self, squads: Vec<Squad>) {
+        for id in std::mem::take(&mut self.squads) {
+            self.entities.remove(id);
+        }
+        for s in squads {
+            self.add_squad(s);
+        }
     }
 
     /// A squad's members in lineup order (empty for an unknown squad).
@@ -227,7 +409,7 @@ impl Cycle {
 
     /// Squads with at least one member, in id order.
     pub fn manned_squads(&self) -> impl Iterator<Item = &Squad> + '_ {
-        self.squads.iter().filter(|s| !s.members.is_empty())
+        self.squads().filter(|s| !s.members.is_empty())
     }
 
     // ---- candidates, stash, doctrines ----

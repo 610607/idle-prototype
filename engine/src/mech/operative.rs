@@ -110,10 +110,11 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
         EntityId(id),
         class_id,
         State {
-            persona: Some(persona),
+            persona: Some(Box::new(persona)),
             fighter: Some(Fighter::default()),
             assignment: Default::default(),
             equipment: None,
+            ..Default::default()
         },
     )
 }

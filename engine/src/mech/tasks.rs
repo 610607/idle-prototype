@@ -18,17 +18,16 @@ pub fn done(state: &GameState, check: &str) -> bool {
         "route_set" => {
             st.route_wins > 0
                 || cy
-                    .squads
-                    .iter()
-                    .any(|s| s.route.iter().any(|t| !cy.tiles[*t as usize].owned))
+                    .squads()
+                    .any(|s| s.route.iter().any(|t| !cy.tile(*t).owned))
         }
         "route_win" => st.route_wins > 0,
         "claim" => st.tiles_claimed > 0,
         "build" => {
             active
                 && cy
-                    .tiles
-                    .iter()
+                    .tiles()
+                    .map(|(_, t)| t)
                     .any(|t| t.owned && t.usage.facility().is_some())
         }
         "research" => cy.research_count > 0,
@@ -36,7 +35,7 @@ pub fn done(state: &GameState, check: &str) -> bool {
         "garrison" => cy.garrisons().next().is_some(),
         "reaction" => !state.org.codex.is_empty(),
         "counter" => st.counters_won > 0,
-        "policy" => cy.districts.iter().any(|d| d.policy.is_some()),
+        "policy" => cy.districts().any(|d| d.policy.is_some()),
         "archive" => !state.org.archive.is_empty(),
         "customize" => st.customized > 0,
         "collapse" => state.org.cycles > 0,
@@ -99,11 +98,9 @@ mod tests {
         assert!(claim(&mut s, "win").is_err(), "not open yet");
         let hq = crate::kernel::geom::HQ;
         let n = crate::kernel::geom::neighbors(hq)
-            .find(|n| {
-                s.cycle.tiles[*n as usize].claimable_kind() && !s.cycle.tiles[*n as usize].owned
-            })
+            .find(|n| s.cycle.tile(*n).claimable_kind() && !s.cycle.tile(*n).owned)
             .unwrap();
-        let sq = s.cycle.squads[0].id;
+        let sq = s.cycle.squad_at(0).id;
         crate::mech::actions::set_route(&mut s, sq, &[n]).unwrap();
         let scrap = s.cycle.resources.scrap;
         claim(&mut s, "route").unwrap();

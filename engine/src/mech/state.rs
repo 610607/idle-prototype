@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 13;
+pub const SAVE_VERSION: u32 = 14;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -269,12 +269,21 @@ pub struct Hurt {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct State {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub persona: Option<Persona>,
+    pub persona: Option<Box<Persona>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fighter: Option<Fighter>,
     /// Where an operative is posted. A relation kept here until the containers take it (C1, C3).
     #[serde(default)]
     pub assignment: Assignment,
+    /// A board tile's own state (terrain, wardenship, what is built there…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<Tile>,
+    /// A squad: its route and trips.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub squad: Option<Box<Squad>>,
+    /// A district: residents, trust, talent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub district: Option<Box<District>>,
     /// The item an operative carries: the item's entity. Until the equipment slot takes it (C2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equipment: Option<EntityId>,
@@ -362,10 +371,11 @@ impl SealedSpecial {
             self.id,
             self.def.clone(),
             State {
-                persona: Some(self.persona.clone()),
+                persona: Some(Box::new(self.persona.clone())),
                 fighter: Some(Fighter::default()),
                 assignment: Assignment::Idle,
                 equipment: None,
+                ..Default::default()
             },
         )
     }
@@ -571,14 +581,15 @@ pub struct Cycle {
     pub seed: u64,
     pub modifier: String,
     pub started_at: i64,
-    pub tiles: Vec<Tile>,
-    pub districts: Vec<District>,
-    /// Every entity of this cycle: operatives on the roster and candidates.
+    /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), districts
+    /// (`DISTRICT_BASE + index`), operatives on the roster and candidates (their own numbers),
+    /// squads, items and doctrines (high range).
     pub entities: Store<State>,
     /// The roster in hiring order (specials kept from earlier cycles come after the crew, with
     /// their old numbers, so this is not number order).
     pub roster: Vec<EntityId>,
-    pub squads: Vec<Squad>,
+    /// The squads' entities, in the order they were formed.
+    pub squads: Vec<EntityId>,
     /// Pool first, then the queue beyond `pool_cap` (never dropped).
     pub candidates: Vec<Candidate>,
     pub resources: Resources,
@@ -588,14 +599,8 @@ pub struct Cycle {
     /// The stash: item entities in the order they came in (an item taken off goes to the end).
     pub inventory: Vec<EntityId>,
     pub stats: CycleStats,
-    /// Progress toward special operatives' visible conditions.
-    #[serde(default)]
-    pub special_progress: BTreeMap<String, i32>,
     #[serde(default)]
     pub core_cut: i32,
-    /// Facilities the player has ever been able to see (half-affordable reveal).
-    #[serde(default)]
-    pub seen_facilities: Vec<String>,
     /// 条令 held this cycle (bought through research or brought from the knowledge base).
     /// Doctrine entities, in the order they were gained.
     #[serde(default)]
@@ -808,7 +813,7 @@ impl GameState {
     }
 
     pub fn squad_mut(&mut self, id: u32) -> Option<&mut Squad> {
-        self.cycle.squads.iter_mut().find(|s| s.id == id)
+        self.cycle.squad_mut(id)
     }
 
     pub fn event(

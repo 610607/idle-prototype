@@ -61,8 +61,8 @@ pub fn claim_price(state: &GameState) -> Resources {
 
 /// How many of this facility stand on owned tiles.
 pub fn built(cy: &Cycle, facility: &str) -> u32 {
-    cy.tiles
-        .iter()
+    cy.tiles()
+        .map(|(_, t)| t)
         .filter(|t| t.owned && matches!(&t.usage, TileUse::Facility { id } if id == facility))
         .count() as u32
 }
@@ -113,15 +113,15 @@ mod tests {
 
     /// Unowned city tiles, nearest first, made claimable.
     fn ripe(s: &mut GameState) -> Vec<u16> {
-        let mut v: Vec<u16> = (0..s.cycle.tiles.len() as u16)
+        let mut v: Vec<u16> = (0..s.cycle.tile_count() as u16)
             .filter(|i| {
-                let t = &s.cycle.tiles[*i as usize];
+                let t = s.cycle.tile(*i);
                 t.terrain == Terrain::City && !t.owned
             })
             .collect();
         v.sort_by_key(|i| (geom::ring(*i), *i));
         for i in &v {
-            s.cycle.tiles[*i as usize].warden = balance().warden_max;
+            s.cycle.tile_mut(*i).warden = balance().warden_max;
         }
         v
     }
@@ -146,7 +146,7 @@ mod tests {
             garrison: None,
         };
         assert_eq!(apply(&mut s, &claim), Err(t!("err.claim_cost", scrap = 25)));
-        assert!(!s.cycle.tiles[tiles[3] as usize].owned);
+        assert!(!s.cycle.tile(tiles[3]).owned);
         s.cycle.resources.scrap = 25;
         apply(&mut s, &claim).unwrap();
         assert_eq!(s.cycle.resources.scrap, 0);
@@ -206,13 +206,13 @@ mod tests {
         let tiles = ripe(&mut s);
         // A tile among owned ground: claiming it does not lengthen the border.
         for n in geom::neighbors(tiles[0]) {
-            let t = &mut s.cycle.tiles[n as usize];
+            let t = s.cycle.tile_mut(n);
             if t.passable() {
                 t.owned = true;
             }
         }
         s.org.rules.insert(hooks::RULE_AUTO_CLAIM.into(), true);
-        let owned = |s: &GameState| s.cycle.tiles.iter().filter(|t| t.owned).count();
+        let owned = |s: &GameState| s.cycle.tiles().map(|(_, t)| t).filter(|t| t.owned).count();
         let mut rich = s.clone();
         rich.cycle.resources.scrap = 10_000;
         sim::run_rules(&mut rich);

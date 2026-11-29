@@ -25,7 +25,7 @@ type ActResult = Result<(), String>;
 /// Nothing left to fight there: owned, won over (claimable), a sealed core, or a barrier the
 /// squad walks across (routes walk through all of these without a fight).
 pub fn cleared(cy: &Cycle, i: u16) -> bool {
-    let t = &cy.tiles[i as usize];
+    let t = cy.tile(i);
     t.owned
         || t.claimable()
         || !t.passable()
@@ -34,7 +34,7 @@ pub fn cleared(cy: &Cycle, i: u16) -> bool {
 
 /// Whether a route of this squad may step on the tile at all (`routes::validate`'s rules).
 fn enterable(cy: &Cycle, cross: bool, fog: bool, i: u16) -> bool {
-    let t = &cy.tiles[i as usize];
+    let t = cy.tile(i);
     (t.passable() || cross) && (t.revealed || fog)
 }
 
@@ -51,8 +51,8 @@ fn reach(state: &GameState, squad: u32) -> (bool, bool) {
 /// to the lower tile index, so the same board always gives the same way. `None`: no way.
 pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
     let cy = &state.cycle;
-    let n = cy.tiles.len();
-    if target as usize >= n || cy.tiles[target as usize].owned {
+    let n = cy.tile_count();
+    if target as usize >= n || cy.tile(target).owned {
         return None;
     }
     let (cross, fog) = reach(state, squad);
@@ -63,11 +63,11 @@ pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
     let mut prev: Vec<Option<u16>> = vec![None; n];
     let mut heap = BinaryHeap::new();
     for i in 0..n as u16 {
-        if !cy.tiles[i as usize].owned {
+        if !cy.tile(i).owned {
             continue;
         }
         for v in geom::neighbors(i) {
-            let vt = &cy.tiles[v as usize];
+            let vt = cy.tile(v);
             if vt.owned || !enterable(cy, cross, fog, v) {
                 continue;
             }
@@ -87,7 +87,7 @@ pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
             break;
         }
         for v in geom::neighbors(u) {
-            if cy.tiles[v as usize].owned || !enterable(cy, cross, fog, v) {
+            if cy.tile(v).owned || !enterable(cy, cross, fog, v) {
                 continue;
             }
             let c = (cost.0 + (!cleared(cy, v)) as u32, cost.1 + 1);
@@ -129,11 +129,11 @@ pub fn order(state: &GameState, squad: u32, target: u16) -> Result<Vec<u16>, Str
     if cy.members(s.id).next().is_none() {
         return Err(t!("err.squad_empty"));
     }
-    if target as usize >= cy.tiles.len() {
+    if target as usize >= cy.tile_count() {
         return Err(t!("err.no_tile"));
     }
     let label = geom::label(target);
-    let tile = &cy.tiles[target as usize];
+    let tile = cy.tile(target);
     let (cross, fog) = reach(state, squad);
     if !tile.passable() && !cross {
         return Err(t!("err.route_barrier", tile = label));
@@ -340,7 +340,7 @@ mod tests {
     fn scouted() -> GameState {
         let mut s = tutorial();
         for l in ["H8", "H7"] {
-            s.cycle.tiles[tile(l) as usize].revealed = true;
+            s.cycle.tile_mut(tile(l)).revealed = true;
         }
         s
     }
@@ -352,11 +352,11 @@ mod tests {
     #[test]
     fn the_way_goes_through_cleared_ground_to_the_target() {
         let s = scouted();
-        let sq = s.cycle.squads[0].id;
+        let sq = s.cycle.squad_at(0).id;
         let gate = tile("H7");
         let way = path(&s, sq, gate).expect("a way to the gate");
         assert_eq!(*way.last().unwrap(), gate);
-        assert!(geom::neighbors(way[0]).any(|n| s.cycle.tiles[n as usize].owned));
+        assert!(geom::neighbors(way[0]).any(|n| s.cycle.tile(n).owned));
         for w in way.windows(2) {
             assert!(geom::adjacent(w[0], w[1]));
         }
@@ -368,56 +368,56 @@ mod tests {
     #[test]
     fn an_advance_clears_the_target_then_stands_by() {
         let mut s = tutorial();
-        let sq = s.cycle.squads[0].id;
+        let sq = s.cycle.squad_at(0).id;
         let target = tile("I10");
         advance(&mut s, sq, target).unwrap();
-        assert!(s.cycle.squads[0].trip.is_some(), "sets out at once");
+        assert!(s.cycle.squad_at(0).trip.is_some(), "sets out at once");
         let mut t = s.time;
         for _ in 0..200 {
             t += 1;
             run_to(&mut s, t);
-            if s.cycle.squads[0].advance.is_none() {
+            if s.cycle.squad_at(0).advance.is_none() {
                 break;
             }
         }
-        assert!(s.cycle.squads[0].advance.is_none(), "the order ended");
+        assert!(s.cycle.squad_at(0).advance.is_none(), "the order ended");
         assert!(cleared(&s.cycle, target));
-        assert!(s.cycle.squads[0].route.is_empty());
+        assert!(s.cycle.squad_at(0).route.is_empty());
         assert!(s.events.iter().any(|e| e.text.key == "event.advance.done"));
     }
 
     #[test]
     fn an_advance_stops_in_front_of_a_fight_it_would_lose() {
         let mut s = scouted();
-        let sq = s.cycle.squads[0].id;
+        let sq = s.cycle.squad_at(0).id;
         let gate = tile("H7");
         // Clear the way so the gate is the next fight; the lone vanguard loses it.
         let way = path(&s, sq, gate).unwrap();
         for &w in &way[..way.len() - 1] {
-            s.cycle.tiles[w as usize].warden = balance().warden_max;
+            s.cycle.tile_mut(w).warden = balance().warden_max;
         }
         advance(&mut s, sq, gate).unwrap();
-        let sqd = &s.cycle.squads[0];
+        let sqd = s.cycle.squad_at(0);
         assert!(sqd.trip.is_none(), "does not set out");
         let st = sqd.advance.as_ref().unwrap().stop.as_ref().unwrap();
         assert_eq!(st.kind, StopKind::Lose);
         assert_eq!(st.tile, Some(gate));
         assert!(order(&s, sq, gate).is_ok());
         stop_advance(&mut s, sq).unwrap();
-        assert!(s.cycle.squads[0].advance.is_none());
+        assert!(s.cycle.squad_at(0).advance.is_none());
         assert!(stop_advance(&mut s, sq).is_err());
     }
 
     #[test]
     fn orders_out_of_reach_are_refused() {
         let s = tutorial();
-        let sq = s.cycle.squads[0].id;
-        let owned = (0..s.cycle.tiles.len() as u16)
-            .find(|&i| s.cycle.tiles[i as usize].owned)
+        let sq = s.cycle.squad_at(0).id;
+        let owned = (0..s.cycle.tile_count() as u16)
+            .find(|&i| s.cycle.tile(i).owned)
             .unwrap();
         assert!(order(&s, sq, owned).is_err());
-        let fogged = (0..s.cycle.tiles.len() as u16)
-            .find(|&i| !s.cycle.tiles[i as usize].revealed && s.cycle.tiles[i as usize].passable());
+        let fogged = (0..s.cycle.tile_count() as u16)
+            .find(|&i| !s.cycle.tile(i).revealed && s.cycle.tile(i).passable());
         if let Some(f) = fogged {
             assert!(order(&s, sq, f).is_err());
         }

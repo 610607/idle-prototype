@@ -151,7 +151,7 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
         .unwrap();
     {
         let cy = &mut e.state.cycle;
-        let t = &mut cy.tiles[plot as usize];
+        let t = cy.tile_mut(plot);
         t.owned = true;
         t.warden = 100;
         t.usage = TileUse::Facility {
@@ -159,15 +159,16 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
         };
         t.waves.clear();
         let d = t.district.unwrap() as usize;
-        cy.districts[d].population = 8;
+        cy.district_mut(d as u16).population = 8;
         // Homes for the workers, so nobody leaves at the hour's step.
-        let home = cy.districts[d]
+        let home = cy
+            .district(d as u16)
             .tiles
             .iter()
             .copied()
             .find(|i| *i != plot)
             .unwrap();
-        let h = &mut cy.tiles[home as usize];
+        let h = cy.tile_mut(home);
         h.owned = true;
         h.warden = 100;
         h.usage = TileUse::Housing;

@@ -37,8 +37,7 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
     let b = balance();
     let w = &b.score;
     let owned_d: Vec<&District> = cy
-        .districts
-        .iter()
+        .districts()
         .filter(|d| world::district_owned(cy, d.id) > 0)
         .collect();
     let trust: i64 = owned_d.iter().map(|d| d.trust as i64 / 10).sum();
@@ -47,20 +46,20 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
     // 告急的格子停产，也不算“手里有的”：丢了地，分数和威胁一起掉（docs/design-v2-outline.md
     // “威胁”），放手不管时守不住的格子掉进告急，威胁随之回落，其余的格子就守得住了。
     let owned = |t: &&crate::mech::state::Tile| t.owned && t.terrain != Terrain::Hq && !t.alert();
-    let tiles = cy.tiles.iter().filter(owned).count() as i64;
+    let tiles = cy.tiles().map(|(_, t)| t).filter(owned).count() as i64;
     let facilities = cy
-        .tiles
-        .iter()
+        .tiles()
+        .map(|(_, t)| t)
         .filter(owned)
         .filter(|t| t.usage.facility().is_some())
         .count() as i64;
     let rifts = cy
-        .tiles
-        .iter()
+        .tiles()
+        .map(|(_, t)| t)
         .filter(owned)
         .filter(|t| t.terrain == Terrain::Rift)
         .count() as i64;
-    let contiguous = cy.districts.iter().filter(|d| d.contiguous).count() as i64;
+    let contiguous = cy.districts().filter(|d| d.contiguous).count() as i64;
     let items = cy.inventory_len() as i64
         + cy.operatives()
             .filter(|o| cy.equipment(o).is_some())
@@ -193,14 +192,14 @@ mod tests {
         let mut s = new_game(7, 1_000_000_000 - 1_000_000_000 % 3600, "test");
         choose_map(&mut s, 0).unwrap();
         let tile = crate::kernel::geom::neighbors(crate::kernel::geom::HQ)
-            .find(|n| s.cycle.tiles[*n as usize].claimable_kind())
+            .find(|n| s.cycle.tile(*n).claimable_kind())
             .expect("a claimable neighbour of HQ");
-        s.cycle.tiles[tile as usize].warden = balance().warden_max;
+        s.cycle.tile_mut(tile).warden = balance().warden_max;
         crate::mech::actions::claim(&mut s, tile).unwrap();
         let tile = tile as usize;
         let (score, threat) = (total(&s), crate::mech::pressure::threat(&s));
-        s.cycle.tiles[tile].warden = 0;
-        assert!(s.cycle.tiles[tile].alert());
+        s.cycle.tile_mut(tile as u16).warden = 0;
+        assert!(s.cycle.tile(tile as u16).alert());
         let w = balance().score.tile;
         assert!(total(&s) <= score - w, "{} vs {score}", total(&s));
         assert!(crate::mech::pressure::threat(&s) <= threat - w);

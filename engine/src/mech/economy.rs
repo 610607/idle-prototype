@@ -76,14 +76,14 @@ pub fn calc(state: &GameState) -> EconCalc {
 
     // 1. Jobs and workers per district, filled by profession priority, facilities in tile order.
     let mut fac: Vec<FacilityCalc> = Vec::new();
-    for d in &cy.districts {
+    for d in cy.districts() {
         let mut dc = DistrictCalc {
             id: d.id,
             ..Default::default()
         };
         let mut tiles_by_prof: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for t in cy.district_tiles(d.id) {
-            let tile = &cy.tiles[t as usize];
+            let tile = cy.tile(t);
             if !tile.owned {
                 continue;
             }
@@ -177,7 +177,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             }
             // Markets boost their own district.
             for t in cy.district_tiles(d.id) {
-                let tt = &cy.tiles[t as usize];
+                let tt = cy.tile(t);
                 if tt.owned && !tt.alert() {
                     if let Some(mdef) = tt.usage.facility().and_then(|m| c.facility(m)) {
                         bonus += *mdef.district_bp.get(k).unwrap_or(&0) as i64;
@@ -190,7 +190,7 @@ pub fn calc(state: &GameState) -> EconCalc {
         }
     }
     // Rifts.
-    for t in cy.tiles.iter() {
+    for t in cy.tiles().map(|(_, t)| t) {
         if let (true, false, Some(r)) = (t.owned, t.alert(), &t.rift) {
             out.rift_crystal += b.rift_crystal[r.dial.idx()];
         }
@@ -199,7 +199,7 @@ pub fn calc(state: &GameState) -> EconCalc {
 
     // 4. Trust targets and talent rates.
     for dc in out.districts.iter_mut() {
-        let d = &cy.districts[dc.id as usize];
+        let d = cy.district(dc.id);
         if dc.owned == 0 {
             dc.trust_target = d.trust;
             continue;
@@ -210,12 +210,12 @@ pub fn calc(state: &GameState) -> EconCalc {
         let mut rift_adj = 0;
         let mut landmark = false;
         for t in cy.district_tiles(d.id) {
-            let tile = &cy.tiles[t as usize];
+            let tile = cy.tile(t);
             if !tile.owned {
                 continue;
             }
             for n in geom::neighbors(t) {
-                let nt = &cy.tiles[n as usize];
+                let nt = cy.tile(n);
                 if nt.owned && nt.special == Some(SpecialKind::Landmark) {
                     landmark = true;
                 }
@@ -224,7 +224,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                 continue;
             }
             for n in geom::neighbors(t) {
-                let nt = &cy.tiles[n as usize];
+                let nt = cy.tile(n);
                 if !nt.owned || nt.alert() {
                     continue;
                 }
@@ -261,13 +261,13 @@ pub fn calc(state: &GameState) -> EconCalc {
         }
         let alerts = cy
             .district_tiles(d.id)
-            .filter(|t| cy.tiles[*t as usize].alert())
+            .filter(|t| cy.tile(*t).alert())
             .count() as i32;
         if alerts > 0 {
             factors.push(("trust.alerts", -15 * alerts));
         }
         let needs_power = cy.district_tiles(d.id).any(|t| {
-            let tt = &cy.tiles[t as usize];
+            let tt = cy.tile(t);
             tt.owned
                 && tt
                     .usage
@@ -292,7 +292,7 @@ pub fn calc(state: &GameState) -> EconCalc {
         let training: i32 = cy
             .district_tiles(d.id)
             .filter_map(|t| {
-                let tt = &cy.tiles[t as usize];
+                let tt = cy.tile(t);
                 if !tt.owned || tt.alert() {
                     return None;
                 }
@@ -372,7 +372,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         if dc.owned == 0 {
             continue;
         }
-        let d = &mut state.cycle.districts[dc.id as usize];
+        let d = state.cycle.district_mut(dc.id);
         let diff = dc.trust_target - d.trust;
         let step = if diff.abs() > 20 { 2 } else { 1 };
         d.trust += diff.signum() * step.min(diff.abs());
@@ -393,7 +393,9 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     for dc in calc.districts.iter().filter(|_| talent) {
         for (p, rate) in &dc.talent_rate {
             let did = dc.id as usize;
-            let v = state.cycle.districts[did]
+            let v = state
+                .cycle
+                .district_mut(did as u16)
                 .talent
                 .entry(p.clone())
                 .or_insert(0);
@@ -409,7 +411,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     // Growth: free housing fills over time, faster where residents trust you. People with no
     // home at all drift away.
     for dc in &calc.districts {
-        let d = &mut state.cycle.districts[dc.id as usize];
+        let d = state.cycle.district_mut(dc.id);
         let homeless = d.population - dc.shelter;
         if b.homeless_leave_bp > 0 && homeless > 0 && dc.owned > 0 {
             let leave = (homeless * b.homeless_leave_bp / 10_000).max(1);
@@ -428,31 +430,33 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     // Migration: one resident per hour from the least to the most trusted district with room.
     let mut best: Option<(usize, usize, i32)> = None;
     for a in &calc.districts {
-        if a.owned == 0 || state.cycle.districts[a.id as usize].population <= 0 {
+        if a.owned == 0 || state.cycle.district(a.id).population <= 0 {
             continue;
         }
         for h in &calc.districts {
             if h.owned == 0 || h.id == a.id {
                 continue;
             }
-            let room = h.housing - state.cycle.districts[h.id as usize].population;
-            let diff = state.cycle.districts[h.id as usize].trust
-                - state.cycle.districts[a.id as usize].trust;
+            let room = h.housing - state.cycle.district(h.id).population;
+            let diff = state.cycle.district(h.id).trust - state.cycle.district(a.id).trust;
             if room > 0 && diff >= 15 && best.is_none_or(|(_, _, bd)| diff > bd) {
                 best = Some((a.id as usize, h.id as usize, diff));
             }
         }
     }
     if let Some((from, to, _)) = best {
-        state.cycle.districts[from].population -= 1;
-        state.cycle.districts[to].population += 1;
+        state.cycle.district_mut(from as u16).population -= 1;
+        state.cycle.district_mut(to as u16).population += 1;
     }
 
     // Rifts: dial decides crystals, residents and otherworld talent.
     let ow_threshold = b.otherworld_talent_per_candidate * 100;
     for i in 0..TILES {
-        let (owned, alert) = (state.cycle.tiles[i].owned, state.cycle.tiles[i].alert());
-        let Some(r) = state.cycle.tiles[i].rift.as_mut() else {
+        let (owned, alert) = (
+            state.cycle.tile(i as u16).owned,
+            state.cycle.tile(i as u16).alert(),
+        );
+        let Some(r) = state.cycle.tile_mut(i as u16).rift.as_mut() else {
             continue;
         };
         if !owned || alert {
@@ -474,7 +478,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     let rift_garrisons: Vec<u32> = state
         .cycle
         .garrisons()
-        .filter(|&(_, tile)| state.cycle.tiles[tile as usize].terrain == Terrain::Rift)
+        .filter(|&(_, tile)| state.cycle.tile(tile).terrain == Terrain::Rift)
         .map(|(o, _)| o.id.0)
         .collect();
     for id in rift_garrisons {
@@ -520,7 +524,7 @@ pub fn spawn_city_candidate_with(
     custom: bool,
 ) {
     let c = content();
-    let d = state.cycle.districts[district as usize].clone();
+    let d = state.cycle.district(district).clone();
     let policy_trait = d
         .policy
         .as_deref()
