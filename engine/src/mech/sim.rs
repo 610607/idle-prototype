@@ -4,7 +4,7 @@
 
 use crate::data::hooks;
 use crate::data::maps::Pace;
-use crate::data::{balance, content, OrgPerks, Tag};
+use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::geom::TILES;
 use crate::kernel::rng::Rng;
@@ -65,8 +65,8 @@ pub fn apply_battle_counters(
         return;
     };
     let (shock, erosion, consumed, low) = (
-        u.tags_received[Tag::Shock.idx()],
-        u.tags_received[Tag::Erosion.idx()],
+        u.tags_received[hooks::shock().idx()],
+        u.tags_received[hooks::erosion().idx()],
         u.tags_consumed,
         u.alive && u.hp * 100 < u.max_hp * 30,
     );

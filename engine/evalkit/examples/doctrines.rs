@@ -30,22 +30,42 @@ fn doctrines() -> Vec<Doctrine> {
         Doctrine {
             id: "ionize",
             name: "电离标定：消耗震荡→标记",
-            effects: vec![tr(TagEvent::Consumed, Tag::Shock, Tag::Mark, 1)],
+            effects: vec![tr(
+                TagEvent::Consumed,
+                Tag::named("shock").unwrap(),
+                Tag::named("mark").unwrap(),
+                1,
+            )],
         },
         Doctrine {
             id: "etch",
             name: "蚀刻：侵蚀发作→震荡",
-            effects: vec![tr(TagEvent::Tick, Tag::Erosion, Tag::Shock, 1)],
+            effects: vec![tr(
+                TagEvent::Tick,
+                Tag::named("erosion").unwrap(),
+                Tag::named("shock").unwrap(),
+                1,
+            )],
         },
         Doctrine {
             id: "spall",
             name: "破甲：打掉固守→震荡",
-            effects: vec![tr(TagEvent::Consumed, Tag::Fortify, Tag::Shock, 1)],
+            effects: vec![tr(
+                TagEvent::Consumed,
+                Tag::named("fortify").unwrap(),
+                Tag::named("shock").unwrap(),
+                1,
+            )],
         },
         Doctrine {
             id: "bloodhound",
             name: "猎迹：消耗标记→2 侵蚀",
-            effects: vec![tr(TagEvent::Consumed, Tag::Mark, Tag::Erosion, 2)],
+            effects: vec![tr(
+                TagEvent::Consumed,
+                Tag::named("mark").unwrap(),
+                Tag::named("erosion").unwrap(),
+                2,
+            )],
         },
         Doctrine {
             id: "chain",

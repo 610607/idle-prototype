@@ -316,9 +316,9 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             {
                 let e = counters.entry(id).or_default();
                 *e.entry("shock_received".into()).or_insert(0) +=
-                    u.tags_received[crate::data::Tag::Shock.idx()];
+                    u.tags_received[crate::data::hooks::shock().idx()];
                 *e.entry("erosion_received".into()).or_insert(0) +=
-                    u.tags_received[crate::data::Tag::Erosion.idx()];
+                    u.tags_received[crate::data::hooks::erosion().idx()];
                 *e.entry("tags_consumed".into()).or_insert(0) += u.tags_consumed;
                 if u.alive && u.hp * 100 < u.max_hp * 30 {
                     *e.entry("low_hp_survivals".into()).or_insert(0) += 1;

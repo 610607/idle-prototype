@@ -26,6 +26,25 @@ pub const START_CREW: [&str; 3] = ["vanguard", "marksman", "medic"];
 /// militia unit elsewhere (same id as the profession whose workers back it).
 /// Definition ids of the things that are entities without a content definition yet: board tiles,
 /// squads, districts (the entity table only needs a name for them).
+/// Tags a rule outside the tag table names: a marked unit's trait (`MarkedGainPp`), the
+/// grounding grid's wardenship from shock, and the two "times afflicted" counters operatives
+/// grow from.
+pub const TAG_MARK: &str = "mark";
+pub const TAG_SHOCK: &str = "shock";
+pub const TAG_EROSION: &str = "erosion";
+
+fn tag(id: &str) -> crate::data::Tag {
+    crate::data::Tag::named(id).unwrap_or_else(|| panic!("hook: tag {id} is missing"))
+}
+pub fn mark() -> crate::data::Tag {
+    tag(TAG_MARK)
+}
+pub fn shock() -> crate::data::Tag {
+    tag(TAG_SHOCK)
+}
+pub fn erosion() -> crate::data::Tag {
+    tag(TAG_EROSION)
+}
 pub const KIND_TILE: &str = "tile";
 pub const KIND_SQUAD: &str = "squad";
 pub const KIND_DISTRICT: &str = "district";
@@ -53,6 +72,9 @@ pub fn check(c: &Content) -> Vec<String> {
             errs.push(format!("hook: {kind} {id} is named by code but missing"));
         }
     };
+    for t in [TAG_MARK, TAG_SHOCK, TAG_EROSION] {
+        need(crate::data::Tag::named(t).is_some(), "tag", t);
+    }
     need(c.profession(MILITIA).is_some(), "profession", MILITIA);
     need(c.facility(CLINIC).is_some(), "facility", CLINIC);
     need(c.def(HOUSING).is_some(), "building", HOUSING);
@@ -97,6 +119,9 @@ pub fn check(c: &Content) -> Vec<String> {
 /// Every content id named here, for the test that keeps other ids out of the mechanics layer.
 pub fn all() -> Vec<&'static str> {
     let mut v = vec![
+        TAG_MARK,
+        TAG_SHOCK,
+        TAG_EROSION,
         MILITIA,
         CLINIC,
         HOUSING,

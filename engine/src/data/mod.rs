@@ -14,65 +14,186 @@ use std::sync::OnceLock;
 // Core enums shared with the rules code
 // ---------------------------------------------------------------------------
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Tag {
-    Shock,
-    Mark,
-    Overload,
-    Erosion,
-    Shield,
-    Fortify,
+/// A tag: one line of `tags.json`, known by its place in that file. Which tags exist, how many
+/// stacks they hold and what a stack does are all data (`TagDef`); the order of the file is the
+/// order every rule walks them in (resonance, amplify, releasing stored charges).
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Tag(u8);
+
+/// The tag ids in file order. Read from the embedded file on its own, since reading the rest of
+/// the content already needs to turn tag ids into tags.
+fn tag_ids() -> &'static [String] {
+    static IDS: OnceLock<Vec<String>> = OnceLock::new();
+    IDS.get_or_init(|| {
+        #[derive(Deserialize)]
+        struct Line {
+            id: String,
+        }
+        let lines: Vec<Line> = parse("tags.json");
+        assert!(
+            lines.len() <= Stacks::CAP,
+            "tags.json: at most {} tags",
+            Stacks::CAP
+        );
+        lines.into_iter().map(|l| l.id).collect()
+    })
 }
 
 impl Tag {
-    pub const ALL: [Tag; 6] = [
-        Tag::Shock,
-        Tag::Mark,
-        Tag::Overload,
-        Tag::Erosion,
-        Tag::Shield,
-        Tag::Fortify,
-    ];
+    /// Every tag, in file order.
+    pub fn all() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
+        (0..tag_ids().len() as u8).map(Tag)
+    }
+
+    /// Every tag whose stacks are real stacks (not the shadow of a gauge, as the shield is).
+    pub fn stacking() -> impl Iterator<Item = Tag> + Clone {
+        Tag::all().filter(|t| t.def().backed_by.is_none())
+    }
+
+    pub fn count() -> usize {
+        tag_ids().len()
+    }
+
+    pub fn named(id: &str) -> Option<Tag> {
+        tag_ids().iter().position(|x| x == id).map(|i| Tag(i as u8))
+    }
+
+    /// The tag whose stacks follow this gauge, if there is one.
+    pub fn backed_by(g: Gauge) -> Option<Tag> {
+        Tag::all().find(|t| t.def().backed_by == Some(g))
+    }
 
     #[inline]
     pub fn idx(self) -> usize {
-        self as usize
+        self.0 as usize
     }
 
     pub fn id(self) -> &'static str {
-        match self {
-            Tag::Shock => "shock",
-            Tag::Mark => "mark",
-            Tag::Overload => "overload",
-            Tag::Erosion => "erosion",
-            Tag::Shield => "shield",
-            Tag::Fortify => "fortify",
-        }
+        &tag_ids()[self.idx()]
+    }
+
+    #[inline]
+    pub fn def(self) -> &'static TagDef {
+        &content().tags[self.idx()]
     }
 
     pub fn max(self) -> i32 {
-        content().tag_num[self.idx()].max
+        self.def().max
     }
 
     /// Damage taken per stack, x10000 (negative = less).
     pub fn taken_bp(self) -> i64 {
-        content().tag_num[self.idx()].taken_bp as i64
+        self.def().num.taken_bp as i64
     }
 
     /// Damage dealt per stack, x10000.
     pub fn dealt_bp(self) -> i64 {
-        content().tag_num[self.idx()].dealt_bp as i64
+        self.def().num.dealt_bp as i64
     }
 
     /// Damage at the start of each round per stack, x10000 of max HP.
     pub fn dot_bp(self) -> i64 {
-        content().tag_num[self.idx()].dot_bp as i64
+        self.def().num.dot_bp as i64
     }
 
     pub fn name(self) -> String {
         crate::l10n::tr(&format!("tag.{}.name", self.id()))
     }
+}
+
+impl std::fmt::Debug for Tag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.id())
+    }
+}
+
+impl Serialize for Tag {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.id())
+    }
+}
+
+impl<'de> Deserialize<'de> for Tag {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let id = String::deserialize(d)?;
+        Tag::named(&id).ok_or_else(|| serde::de::Error::custom(format!("unknown tag {id}")))
+    }
+}
+
+/// A count per tag (stacks on a unit, stacks applied in a battle …): a small array indexed by
+/// `Tag::idx()`. It has room for `CAP` tags and uses as many as `tags.json` has; it is written
+/// out as a list of exactly that many numbers.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stacks([i32; Stacks::CAP]);
+
+impl Stacks {
+    /// The most tags `tags.json` may define (checked when it is read).
+    pub const CAP: usize = 12;
+
+    pub fn as_slice(&self) -> &[i32] {
+        &self.0[..Tag::count()]
+    }
+
+    pub fn iter(&self) -> std::slice::Iter<'_, i32> {
+        self.as_slice().iter()
+    }
+}
+
+impl std::ops::Index<usize> for Stacks {
+    type Output = i32;
+    #[inline]
+    fn index(&self, i: usize) -> &i32 {
+        &self.0[i]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Stacks {
+    #[inline]
+    fn index_mut(&mut self, i: usize) -> &mut i32 {
+        &mut self.0[i]
+    }
+}
+
+impl Serialize for Stacks {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        // A fixed-size list, as it was when the count was written into the code.
+        use serde::ser::SerializeTuple;
+        let v = self.as_slice();
+        let mut t = s.serialize_tuple(v.len())?;
+        for x in v {
+            t.serialize_element(x)?;
+        }
+        t.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Stacks {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let v = Vec::<i32>::deserialize(d)?;
+        let mut out = Stacks::default();
+        for (i, x) in v.into_iter().take(Stacks::CAP).enumerate() {
+            out.0[i] = x;
+        }
+        Ok(out)
+    }
+}
+
+/// How a tag's "damage taken" number combines with the rest.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TakenMode {
+    /// Per stack, added up with every other tag of this mode before multiplying.
+    #[default]
+    Add,
+    /// Once per hit while there is a stack, multiplied on after the added ones.
+    Mul,
+}
+
+/// A quantity of a fighter that a tag can stand for.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Gauge {
+    Shield,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -333,14 +454,12 @@ impl SkillDef {
                     }
                 }
                 Effect::Spread { tag } => v.push(*tag),
-                Effect::Amplify { .. } => {
-                    v.extend(Tag::ALL.iter().copied().filter(|t| *t != Tag::Shield))
-                }
+                Effect::Amplify { .. } => v.extend(Tag::stacking()),
                 _ => {}
             }
         }
         if self.trigger == Some(Trigger::TagConsumed) {
-            v.extend(Tag::ALL.iter().copied().filter(|t| *t != Tag::Shield));
+            v.extend(Tag::stacking());
         }
         dedup(v)
     }
@@ -351,10 +470,8 @@ impl SkillDef {
         for e in &self.effects {
             match e {
                 Effect::Apply { tag, .. } | Effect::Spread { tag } => v.push(*tag),
-                Effect::Shield { .. } => v.push(Tag::Shield),
-                Effect::Amplify { .. } => {
-                    v.extend(Tag::ALL.iter().copied().filter(|t| *t != Tag::Shield))
-                }
+                Effect::Shield { .. } => v.extend(Tag::backed_by(Gauge::Shield)),
+                Effect::Amplify { .. } => v.extend(Tag::stacking()),
                 _ => {}
             }
         }
@@ -468,19 +585,13 @@ impl TraitEffect {
             | TraitEffect::FeedOn { tag, .. } => {
                 vec![*tag]
             }
-            TraitEffect::Resonance { .. } | TraitEffect::ConsumeHeal { .. } => Tag::ALL
-                .iter()
-                .copied()
-                .filter(|t| *t != Tag::Shield)
-                .collect(),
-            TraitEffect::ShieldBurst { .. } => vec![Tag::Shield],
-            TraitEffect::MarkedGainPp { .. } => vec![Tag::Mark],
+            TraitEffect::Resonance { .. } | TraitEffect::ConsumeHeal { .. } => {
+                Tag::stacking().collect()
+            }
+            TraitEffect::ShieldBurst { .. } => Tag::backed_by(Gauge::Shield).into_iter().collect(),
+            TraitEffect::MarkedGainPp { .. } => vec![hooks::mark()],
             TraitEffect::Transmute { from, .. } => vec![*from],
-            TraitEffect::Overflow | TraitEffect::ConsumeBurst { .. } => Tag::ALL
-                .iter()
-                .copied()
-                .filter(|t| *t != Tag::Shield)
-                .collect(),
+            TraitEffect::Overflow | TraitEffect::ConsumeBurst { .. } => Tag::stacking().collect(),
             _ => vec![],
         }
     }
@@ -1319,6 +1430,20 @@ pub struct TagDef {
     pub num: TagNum,
     #[serde(default)]
     pub desc: String,
+    // The behaviours below are read by the battle rules only; clients are sent the fields above,
+    // as before.
+    /// How `taken_bp` combines.
+    #[serde(default, skip_serializing)]
+    pub taken_mode: TakenMode,
+    /// Stacks that wear off each time the round-start damage (`dot_bp`) ticks.
+    #[serde(default, skip_serializing)]
+    pub dot_decay: i32,
+    /// Stacks lost each time the bearer is hit; they count as consumed.
+    #[serde(default, skip_serializing)]
+    pub lose_on_hit: i32,
+    /// The stacks are not counted: there is one while this gauge of the bearer is above zero.
+    #[serde(default, skip_serializing)]
+    pub backed_by: Option<Gauge>,
 }
 
 // ---------------------------------------------------------------------------
@@ -1327,7 +1452,6 @@ pub struct TagDef {
 
 pub struct Content {
     pub tags: Vec<TagDef>,
-    pub tag_num: [TagNum; 6],
     pub skills: BTreeMap<String, SkillDef>,
     pub traits: BTreeMap<String, TraitDef>,
     pub exp_traits: Vec<ExpTraitDef>,
@@ -1483,15 +1607,8 @@ fn load() -> Content {
     // Content names are looked up in the active language from here on.
     crate::l10n::freeze();
     let tags: Vec<TagDef> = parse("tags.json");
-    let mut tag_num = [TagNum {
-        max: 1,
-        ..TagNum::default()
-    }; 6];
-    for t in &tags {
-        tag_num[t.id.idx()] = TagNum {
-            max: t.max,
-            ..t.num
-        };
+    for (i, t) in tags.iter().enumerate() {
+        assert_eq!(t.id.idx(), i, "tags.json: tag order");
     }
     let skills: Vec<SkillDef> = parse("skills.json");
     let traits: Vec<TraitDef> = parse("traits.json");
@@ -1549,7 +1666,6 @@ fn load() -> Content {
     );
     let mut c = Content {
         tags,
-        tag_num,
         skills: skills.into_iter().map(|s| (s.id.clone(), s)).collect(),
         traits: traits.into_iter().map(|t| (t.id.clone(), t)).collect(),
         exp_traits,
@@ -1951,14 +2067,14 @@ mod tests {
     fn tag_principle_every_tag_is_read_by_a_generic_rule() {
         // Principle 2: every tag (except the shield buffer) is read by at least one rule that reads any tag.
         let c = content();
-        for tag in Tag::ALL.iter().filter(|t| **t != Tag::Shield) {
+        for tag in Tag::stacking() {
             let generic = c.traits.values().any(|t| {
                 t.effects.iter().any(|e| {
                     matches!(
                         e,
                         TraitEffect::Resonance { .. } | TraitEffect::ConsumeHeal { .. }
                     )
-                }) && t.reads().contains(tag)
+                }) && t.reads().contains(&tag)
             });
             assert!(generic, "{tag:?} has no generic reader");
         }
@@ -1969,20 +2085,20 @@ mod tests {
         // Principle 1: each tag enemies write is also read by something on our side.
         let c = content();
         let enemy_writes: Vec<Tag> = c.enemies.values().flat_map(|e| e.writes()).collect();
-        for tag in Tag::ALL.iter().filter(|t| **t != Tag::Shield) {
-            if !enemy_writes.contains(tag) {
+        for tag in Tag::stacking() {
+            if !enemy_writes.contains(&tag) {
                 continue;
             }
             let ally_reads = c.classes.values().any(|cl| {
-                cl.skills.iter().any(|s| c.skills[s].reads().contains(tag))
+                cl.skills.iter().any(|s| c.skills[s].reads().contains(&tag))
                     || cl
                         .trait_pool
                         .iter()
-                        .any(|t| c.traits[t].reads().contains(tag))
+                        .any(|t| c.traits[t].reads().contains(&tag))
             }) || c
                 .exp_traits
                 .iter()
-                .any(|x| c.traits[&x.trait_id].reads().contains(tag));
+                .any(|x| c.traits[&x.trait_id].reads().contains(&tag));
             assert!(ally_reads, "{tag:?} is only a threat");
         }
     }

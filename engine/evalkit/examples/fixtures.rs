@@ -129,7 +129,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
         let mut grounding = 0;
         let has = |k: usize| mask & (1 << k) != 0;
         if has(0) {
-            enemy_tags.push((Tag::Mark, 1));
+            enemy_tags.push((Tag::named("mark").unwrap(), 1));
             allies.push(fixture(
                 "watchtower",
                 "瞭望塔",
@@ -149,7 +149,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         if has(2) {
-            ally_tags.push((Tag::Fortify, 1));
+            ally_tags.push((Tag::named("fortify").unwrap(), 1));
             allies.push(fixture(
                 "barricade",
                 "路障",

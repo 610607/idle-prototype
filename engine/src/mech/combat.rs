@@ -7,14 +7,20 @@
 
 use crate::data::hooks;
 use crate::data::{
-    balance, content, Act, ApplyTo, Cond, Effect, Gambit, ReactionEffect, Row, SkillKind, Stat,
-    Tag, TagBonus, TagEvent, Target, TraitEffect, Trigger,
+    balance, content, Act, ApplyTo, Cond, Effect, Gambit, Gauge, ReactionEffect, Row, SkillKind,
+    Stacks, Stat, Tag, TagBonus, TagEvent, TakenMode, Target, TraitEffect, Trigger,
 };
 use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::t;
 use serde::{Deserialize, Serialize};
 
 /// Rounds per wave before a battle times out (`battle_max_rounds` in balance.json).
+/// The tag that shadows the shield gauge: one stack while a unit has any shield.
+fn shield_tag() -> Option<Tag> {
+    static T: std::sync::OnceLock<Option<Tag>> = std::sync::OnceLock::new();
+    *T.get_or_init(|| Tag::backed_by(Gauge::Shield))
+}
+
 pub fn max_rounds() -> u8 {
     balance().battle_max_rounds
 }
@@ -184,7 +190,7 @@ pub struct SnapUnit {
     pub max_hp: i32,
     pub shield: i32,
     pub pp: i32,
-    pub tags: [i32; 6],
+    pub tags: Stacks,
     pub alive: bool,
     /// A facility standing with the defenders (no HP of its own on the field).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -204,7 +210,7 @@ pub struct UnitReport {
     pub taken: i32,
     pub healed: i32,
     pub reactions: i32,
-    pub tags_received: [i32; 6],
+    pub tags_received: Stacks,
     pub tags_consumed: i32,
 }
 
@@ -219,8 +225,8 @@ pub struct BattleReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lost_wave: Option<u8>,
     pub yield_bp: i32,
-    pub applied: [i32; 6],
-    pub consumed: [i32; 6],
+    pub applied: Stacks,
+    pub consumed: Stacks,
     pub warden_gain: i32,
     /// Tag reactions set off, by id (prototype rule; empty unless a side holds `tag_reactions`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -328,8 +334,8 @@ struct Unit {
     pp: i32,
     max_pp: i32,
     alive: bool,
-    tags: [i32; 6],
-    charge: [i32; 6],
+    tags: Stacks,
+    charge: Stacks,
     stats: [i32; 9],
     skills: Vec<String>,
     gambits: Vec<Gambit>,
@@ -339,7 +345,7 @@ struct Unit {
     taken: i32,
     healed: i32,
     reactions: i32,
-    tags_received: [i32; 6],
+    tags_received: Stacks,
     tags_consumed: i32,
 }
 
@@ -364,8 +370,8 @@ impl Unit {
             pp: spec.pp,
             max_pp: spec.pp,
             alive: true,
-            tags: [0; 6],
-            charge: [0; 6],
+            tags: Stacks::default(),
+            charge: Stacks::default(),
             stats: spec.stats,
             skills: spec.skills.clone(),
             gambits: spec.gambits.clone(),
@@ -375,7 +381,7 @@ impl Unit {
             taken: 0,
             healed: 0,
             reactions: 0,
-            tags_received: [0; 6],
+            tags_received: Stacks::default(),
             tags_consumed: 0,
         }
     }
@@ -385,11 +391,7 @@ impl Unit {
     }
 
     fn total_tags(&self) -> i32 {
-        Tag::ALL
-            .iter()
-            .filter(|t| **t != Tag::Shield)
-            .map(|t| self.tags[t.idx()])
-            .sum()
+        Tag::stacking().map(|t| self.tags[t.idx()]).sum()
     }
 }
 
@@ -416,8 +418,8 @@ struct Battle<'a> {
     next_id: u32,
     wave: u8,
     round: u8,
-    applied: [i32; 6],
-    consumed: [i32; 6],
+    applied: Stacks,
+    consumed: Stacks,
     warden_gain: i32,
     tag_reactions: Vec<(String, u32)>,
     /// Reactions each unit has made to the current action.
@@ -452,8 +454,8 @@ impl<'a> Battle<'a> {
             next_id: 1,
             wave: 0,
             round: 0,
-            applied: [0; 6],
-            consumed: [0; 6],
+            applied: Stacks::default(),
+            consumed: Stacks::default(),
             warden_gain: 0,
             tag_reactions: Vec::new(),
             reacted: Vec::new(),
@@ -943,70 +945,73 @@ impl<'a> Battle<'a> {
                     );
                 }
             }
-            let stacks = self.units[i].tags[Tag::Erosion.idx()];
-            if stacks <= 0 {
-                continue;
-            }
-            let dot = Tag::Erosion.dot_bp();
-            let base = ((self.units[i].max_hp as i64 * dot * stacks as i64) / 10_000).max(2) as i32;
-            let cut: i32 = self.units[i]
-                .effects
-                .iter()
-                .filter_map(|(_, e)| match e {
-                    TraitEffect::FeedOn {
-                        tag: Tag::Erosion,
-                        dot_cut_bp,
-                        ..
-                    } => Some(*dot_cut_bp),
-                    _ => None,
-                })
-                .max()
-                .unwrap_or(0);
-            let dmg = (base as i64 * (10_000 - cut as i64) / 10_000).max(1) as i32;
-            let taken = self.take_damage(i, dmg, None);
-            // Erosion wears off one stack per tick, so it pressures long fights without
-            // snowballing forever on a target that cannot cleanse.
-            self.units[i].tags[Tag::Erosion.idx()] = stacks - 1;
-            let formula = if self.rec() {
-                let mut f = t!(
-                    "battle.formula.erosion",
-                    max = self.units[i].max_hp,
-                    pct = pct(dot),
-                    stacks = stacks,
-                    n = base
-                );
-                if cut > 0 {
-                    f.push_str(&t!(
-                        "battle.formula.erosion_cut",
-                        pct = pct(cut as i64),
-                        n = dmg
-                    ));
+            for tag in Tag::all() {
+                // Tags that hurt at the start of a round (`dot_bp`), in file order; `dot_decay`
+                // stacks wear off each tick, so they pressure long fights without snowballing
+                // forever on a target that cannot cleanse.
+                let def = tag.def();
+                let stacks = self.units[i].tags[tag.idx()];
+                if def.num.dot_bp <= 0 || stacks <= 0 || !self.units[i].alive {
+                    continue;
                 }
-                Some(f)
-            } else {
-                None
-            };
-            let text = t!(
-                "battle.log.erosion",
-                name = self.units[i].name,
-                stacks = stacks,
-                hp = taken
-            );
-            let id = self.push(
-                LogKind::Dot,
-                None,
-                0,
-                None,
-                Some(i),
-                Some(Tag::Erosion.id()),
-                taken,
-                text,
-                formula,
-                vec![Tag::Erosion],
-            );
-            let side = self.units[i].side.other();
-            self.transmute(side, i, TagEvent::Tick, &[(Tag::Erosion, stacks)], id, 1);
-            self.check_death(i, id, 1);
+                let dot = tag.dot_bp();
+                let base =
+                    ((self.units[i].max_hp as i64 * dot * stacks as i64) / 10_000).max(2) as i32;
+                let cut: i32 = self.units[i]
+                    .effects
+                    .iter()
+                    .filter_map(|(_, e)| match e {
+                        TraitEffect::FeedOn {
+                            tag: t, dot_cut_bp, ..
+                        } if *t == tag => Some(*dot_cut_bp),
+                        _ => None,
+                    })
+                    .max()
+                    .unwrap_or(0);
+                let dmg = (base as i64 * (10_000 - cut as i64) / 10_000).max(1) as i32;
+                let taken = self.take_damage(i, dmg, None);
+                self.units[i].tags[tag.idx()] = (stacks - def.dot_decay).max(0);
+                let formula = if self.rec() {
+                    let mut f = t!(
+                        &format!("battle.formula.{}", tag.id()),
+                        max = self.units[i].max_hp,
+                        pct = pct(dot),
+                        stacks = stacks,
+                        n = base
+                    );
+                    if cut > 0 {
+                        f.push_str(&t!(
+                            &format!("battle.formula.{}_cut", tag.id()),
+                            pct = pct(cut as i64),
+                            n = dmg
+                        ));
+                    }
+                    Some(f)
+                } else {
+                    None
+                };
+                let text = t!(
+                    &format!("battle.log.{}", tag.id()),
+                    name = self.units[i].name,
+                    stacks = stacks,
+                    hp = taken
+                );
+                let id = self.push(
+                    LogKind::Dot,
+                    None,
+                    0,
+                    None,
+                    Some(i),
+                    Some(tag.id()),
+                    taken,
+                    text,
+                    formula,
+                    vec![tag],
+                );
+                let side = self.units[i].side.other();
+                self.transmute(side, i, TagEvent::Tick, &[(tag, stacks)], id, 1);
+                self.check_death(i, id, 1);
+            }
         }
     }
 
@@ -1028,11 +1033,9 @@ impl<'a> Battle<'a> {
             Cond::EnemyTagAtLeast { tag, n } => self
                 .living(opp)
                 .any(|i| self.units[i].tags[tag.idx()] >= *n),
-            Cond::AnyTagAtLeast { n } => self.living(opp).any(|i| {
-                Tag::ALL
-                    .iter()
-                    .any(|t| *t != Tag::Shield && self.units[i].tags[t.idx()] >= *n)
-            }),
+            Cond::AnyTagAtLeast { n } => self
+                .living(opp)
+                .any(|i| Tag::stacking().any(|t| self.units[i].tags[t.idx()] >= *n)),
             Cond::EnemyCountAtLeast { n } => self.living(opp).count() as i32 >= *n,
             Cond::WaveAtLeast { n } => self.wave as i32 >= *n,
             Cond::RoundAtLeast { n } => self.round as i32 >= *n,
@@ -1429,7 +1432,8 @@ impl<'a> Battle<'a> {
         if stacks <= 0 || !self.units[u].alive {
             return 0;
         }
-        if tag == Tag::Shield {
+        // A tag that shadows a gauge is never put on by hand.
+        if tag.def().backed_by.is_some() {
             return 0;
         }
         self.units[u].tags_received[tag.idx()] += stacks;
@@ -1513,7 +1517,7 @@ impl<'a> Battle<'a> {
                 }
             }
         }
-        if landed > 0 && tag == Tag::Mark {
+        if landed > 0 && tag == hooks::mark() {
             let gain = self.units[u].effects.iter().find_map(|(s, e)| match e {
                 TraitEffect::MarkedGainPp { pp } => Some((s.clone(), *pp)),
                 _ => None,
@@ -1537,7 +1541,7 @@ impl<'a> Battle<'a> {
                         1,
                         text,
                         None,
-                        vec![Tag::Mark],
+                        vec![tag],
                     );
                 }
             }
@@ -1552,7 +1556,7 @@ impl<'a> Battle<'a> {
             }
             self.consumed[tag.idx()] += n;
             self.units[by].tags_consumed += n;
-            if *tag == Tag::Shock && self.input.grounding > 0 {
+            if *tag == hooks::shock() && self.input.grounding > 0 {
                 let gain = self.input.grounding * n;
                 self.warden_gain += gain;
                 let text = t!("battle.log.grounding", n = n, gain = gain);
@@ -1566,7 +1570,7 @@ impl<'a> Battle<'a> {
                     gain,
                     text,
                     None,
-                    vec![Tag::Shock],
+                    vec![*tag],
                 );
             }
         }
@@ -1622,7 +1626,9 @@ impl<'a> Battle<'a> {
             self.units[d].shield -= absorbed;
             rem -= absorbed;
             if self.units[d].shield == 0 {
-                self.units[d].tags[Tag::Shield.idx()] = 0;
+                if let Some(t) = shield_tag() {
+                    self.units[d].tags[t.idx()] = 0;
+                }
                 broke = absorbed;
             }
         }
@@ -1666,7 +1672,7 @@ impl<'a> Battle<'a> {
                         back,
                         text,
                         None,
-                        vec![Tag::Shield],
+                        shield_tag().into_iter().collect(),
                     );
                     self.check_death(a, id, 2);
                 }
@@ -1691,7 +1697,9 @@ impl<'a> Battle<'a> {
             return 0;
         }
         self.units[to].shield += amount;
-        self.units[to].tags[Tag::Shield.idx()] = 1;
+        if let Some(t) = shield_tag() {
+            self.units[to].tags[t.idx()] = 1;
+        }
         self.units[by].healed += amount;
         amount
     }
@@ -1740,14 +1748,18 @@ impl<'a> Battle<'a> {
         }
         let mul = |f: &mut i64, bp: i64| *f = *f * (10_000 + bp) / 10_000;
 
-        let over = self.units[a].tags[Tag::Overload.idx()] as i64;
-        if over > 0 {
-            mul(&mut f, Tag::Overload.dealt_bp() * over);
+        // The attacker's own tags (`dealt_bp` per stack), in file order.
+        for tag in Tag::all() {
+            let (bp, n) = (tag.dealt_bp(), self.units[a].tags[tag.idx()] as i64);
+            if bp == 0 || n <= 0 {
+                continue;
+            }
+            mul(&mut f, bp * n);
             if rec {
                 notes.push(t!(
-                    "battle.note.self_overload",
-                    n = over,
-                    pct = pct(Tag::Overload.dealt_bp() * over)
+                    &format!("battle.note.self_{}", tag.id()),
+                    n = n,
+                    pct = pct(bp * n)
                 ));
             }
         }
@@ -1832,33 +1844,40 @@ impl<'a> Battle<'a> {
         let def = self.units[d].def as i64;
         let (base, k) = (balance().battle_def_base, balance().battle_def_k);
         let mitigated = raw * base / (base + def * k);
-        let shock = self.units[d].tags[Tag::Shock.idx()] as i64;
-        let dover = self.units[d].tags[Tag::Overload.idx()] as i64;
-        let mut mult: i64 =
-            10_000 + Tag::Shock.taken_bp() * shock + Tag::Overload.taken_bp() * dover;
+        // The target's tags (`taken_bp`): the per-stack ones add up first, in file order; then
+        // each once-per-hit one multiplies on and loses its `lose_on_hit` stacks, which count
+        // as consumed.
+        let mut mult: i64 = 10_000;
         let mut taken_notes = Vec::new();
-        if rec && shock > 0 {
-            taken_notes.push(t!(
-                "battle.note.shock",
-                n = shock,
-                pct = pct(Tag::Shock.taken_bp() * shock)
-            ));
+        for tag in Tag::all() {
+            let (def, n) = (tag.def(), self.units[d].tags[tag.idx()] as i64);
+            if def.taken_mode != TakenMode::Add || def.num.taken_bp == 0 {
+                continue;
+            }
+            mult += tag.taken_bp() * n;
+            if rec && n > 0 {
+                taken_notes.push(t!(
+                    &format!("battle.note.{}", tag.id()),
+                    n = n,
+                    pct = pct(tag.taken_bp() * n)
+                ));
+            }
         }
-        if rec && dover > 0 {
-            taken_notes.push(t!(
-                "battle.note.overload",
-                n = dover,
-                pct = pct(Tag::Overload.taken_bp() * dover)
-            ));
-        }
-        if self.units[d].tags[Tag::Fortify.idx()] > 0 {
-            mult = mult * (10_000 + Tag::Fortify.taken_bp()) / 10_000;
-            self.units[d].tags[Tag::Fortify.idx()] -= 1;
-            consumed.push((Tag::Fortify, 1));
+        for tag in Tag::all() {
+            let def = tag.def();
+            if def.taken_mode != TakenMode::Mul || self.units[d].tags[tag.idx()] <= 0 {
+                continue;
+            }
+            mult = mult * (10_000 + tag.taken_bp()) / 10_000;
+            let lost = def.lose_on_hit.min(self.units[d].tags[tag.idx()]);
+            if lost > 0 {
+                self.units[d].tags[tag.idx()] -= lost;
+                consumed.push((tag, lost));
+            }
             if rec {
                 taken_notes.push(t!(
-                    "battle.note.fortify",
-                    pct = pct(Tag::Fortify.taken_bp())
+                    &format!("battle.note.{}", tag.id()),
+                    pct = pct(tag.taken_bp())
                 ));
             }
         }
@@ -1873,7 +1892,7 @@ impl<'a> Battle<'a> {
             .sum();
         let burst_n: i64 = consumed
             .iter()
-            .filter(|(t, _)| *t != Tag::Fortify)
+            .filter(|(t, _)| t.def().lose_on_hit == 0)
             .map(|(_, n)| *n as i64)
             .sum();
         if burst_bp > 0 && burst_n > 0 {
@@ -1953,7 +1972,7 @@ impl<'a> Battle<'a> {
                         let amt = (self.units[t].max_hp as i64 * *ratio as i64 / 10_000) as i32;
                         let s = self.give_shield(a, t, amt);
                         parts.push(t!("battle.support.shield", n = s));
-                        tags.push(Tag::Shield);
+                        tags.extend(shield_tag());
                     }
                     Effect::Apply { tag, stacks, to } => {
                         let who = if *to == ApplyTo::SelfUnit { a } else { t };
@@ -2068,8 +2087,8 @@ impl<'a> Battle<'a> {
                 }
                 Effect::Amplify { stacks } => {
                     if self.units[target].alive {
-                        for tag in Tag::ALL {
-                            if tag != Tag::Shield && self.units[target].tags[tag.idx()] > 0 {
+                        for tag in Tag::stacking() {
+                            if self.units[target].tags[tag.idx()] > 0 {
                                 if self.add_tag(target, tag, *stacks, Some(id), 1, true) > 0 {
                                     applied.push(tag);
                                 }
@@ -2091,7 +2110,7 @@ impl<'a> Battle<'a> {
                     }
                 }
             }
-            for tag in Tag::ALL {
+            for tag in Tag::all() {
                 let n = self.units[a].charge[tag.idx()];
                 if n > 0 {
                     self.units[a].charge[tag.idx()] = 0;
@@ -2185,11 +2204,8 @@ impl<'a> Battle<'a> {
                 _ => None,
             });
             if let Some((src, th)) = res {
-                let hit = Tag::ALL.iter().find(|tg| {
-                    **tg != Tag::Shield
-                        && before[tg.idx()] < th
-                        && self.units[target].tags[tg.idx()] >= th
-                });
+                let hit = Tag::stacking()
+                    .find(|tg| before[tg.idx()] < th && self.units[target].tags[tg.idx()] >= th);
                 if let Some(tg) = hit {
                     self.units[a].resonance_used = true;
                     self.units[a].ap += 1;
@@ -2211,7 +2227,7 @@ impl<'a> Battle<'a> {
                         1,
                         text,
                         None,
-                        vec![*tg],
+                        vec![tg],
                     );
                 }
             }
@@ -2702,9 +2718,9 @@ mod tests {
         inp.grounding = 1;
         inp.defense = true;
         let r = simulate(&inp);
-        assert_eq!(r.warden_gain, r.consumed[Tag::Shock.idx()]);
+        assert_eq!(r.warden_gain, r.consumed[hooks::shock().idx()]);
         assert!(
-            r.consumed[Tag::Shock.idx()] > 0,
+            r.consumed[hooks::shock().idx()] > 0,
             "technician should consume shock"
         );
     }
@@ -2712,14 +2728,18 @@ mod tests {
     #[test]
     fn conductor_stores_shock_and_passes_it_on() {
         let mut v = ally("vanguard", "op:9");
-        v.effects
-            .push(("conductor".into(), TraitEffect::Absorb { tag: Tag::Shock }));
+        v.effects.push((
+            "conductor".into(),
+            TraitEffect::Absorb {
+                tag: hooks::shock(),
+            },
+        ));
         let mut inp = input(
             vec![v],
             vec![vec![enemy_spec("lamp_ghoul", 1, 10_000)]],
             true,
         );
-        inp.ally_tags = vec![(Tag::Shock, 1)];
+        inp.ally_tags = vec![(hooks::shock(), 1)];
         let r = simulate(&inp);
         assert!(
             r.log

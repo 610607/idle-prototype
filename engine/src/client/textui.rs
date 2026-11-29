@@ -155,7 +155,9 @@ pub fn samples() -> Vec<Command> {
             op: 2,
             gambits: vec![Gambit {
                 cond: Cond::EnemyCountAtLeast { n: 2 },
-                cond2: Some(Cond::EnemyHasTag { tag: Tag::Mark }),
+                cond2: Some(Cond::EnemyHasTag {
+                    tag: crate::data::hooks::mark(),
+                }),
                 act: Act::Skill {
                     skill: "skill_id".into(),
                 },
@@ -1734,8 +1736,7 @@ pub fn info(e: &mut Engine) -> String {
     records(&mut o, &v);
     library(&mut o, &v);
     line(&mut o, t!("cli.info.commands"));
-    let tag_ids: Vec<String> = Tag::ALL
-        .iter()
+    let tag_ids: Vec<String> = Tag::all()
         .map(|x| t!("cli.tag_id", id = x.id(), name = x.name()))
         .collect();
     for c in samples() {
@@ -2805,7 +2806,7 @@ mod tests {
     #[test]
     fn set_gambits_help_lists_every_choice() {
         let help = t!("cli.cmd.set_gambits");
-        let tag = Tag::Mark;
+        let tag = crate::data::hooks::mark();
         let conds = [
             Cond::Always,
             Cond::SelfHpBelow { pct: 0 },
