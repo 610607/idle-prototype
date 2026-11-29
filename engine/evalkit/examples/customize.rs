@@ -11,6 +11,7 @@ use evalkit::synergy;
 
 use idle_engine::data::{content, Stat};
 use idle_engine::kernel::rng::Rng;
+use idle_engine::mech::operative;
 use idle_engine::mech::state::Operative;
 use synergy::*;
 
@@ -19,7 +20,7 @@ const DRAWS: u64 = 4;
 /// The recruit in `slot`, rebuilt: `lock` forces one trait, `rarity` sets slots and attributes.
 fn recruit(class: &str, draw: u64, slot: u32, lock: Option<&str>, rarity: u8) -> Operative {
     let cl = &content().classes[class];
-    let mut op = member(class, draw + 100, slot, Traits::Random, None);
+    let mut op = member(class, draw + 100, slot, Traits::Random);
     let mut rng = Rng::new(draw * 31 + slot as u64 * 7 + 5);
     let slots = [1usize, 2, 2, 3][rarity as usize];
     let mut pool: Vec<String> = cl
@@ -50,11 +51,12 @@ fn score(team: &[usize; 3], at: usize, pool: &[Vec<Enc>], make: &dyn Fn(u64) -> 
                 if k == at {
                     make(d)
                 } else {
-                    member(CLASSES[*c], 0, k as u32 + 1, Traits::Random, None)
+                    member(CLASSES[*c], 0, k as u32 + 1, Traits::Random)
                 }
             })
             .collect();
-        f += ladder(&ops, pool).frontier;
+        let specs: Vec<_> = ops.iter().map(|o| operative::spec(o, None)).collect();
+        f += ladder(&specs, pool).frontier;
     }
     f / DRAWS as f64
 }
@@ -70,9 +72,10 @@ fn main() {
             let ops: Vec<Operative> = t
                 .iter()
                 .enumerate()
-                .map(|(k, c)| member(CLASSES[*c], 0, k as u32 + 1, Traits::Random, None))
+                .map(|(k, c)| member(CLASSES[*c], 0, k as u32 + 1, Traits::Random))
                 .collect();
-            ladder(&ops, &pool).frontier
+            let specs: Vec<_> = ops.iter().map(|o| operative::spec(o, None)).collect();
+            ladder(&specs, &pool).frontier
         })
         .collect();
 

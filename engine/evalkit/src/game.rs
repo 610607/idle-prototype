@@ -37,11 +37,11 @@ pub fn squad_units(st: &GameState, bare: bool) -> Vec<Vec<UnitSpec>> {
                 .member_ops(s.id)
                 .map(|op| {
                     if bare {
-                        let mut op = operative::with_item(op, None);
+                        let mut op = op.clone();
                         op.persona_mut().traits.clear();
-                        operative::spec(&op)
+                        operative::spec(&op, None)
                     } else {
-                        operative::spec(op)
+                        operative::spec(op, st.cycle.equipment(op))
                     }
                 })
                 .collect()

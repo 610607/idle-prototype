@@ -271,8 +271,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     }
     state.cycle.squads = sq;
     // Sealed equipment comes back out; filed doctrines start held.
-    state.cycle.inventory = state.org.sealed.clone();
-    state.cycle.doctrines = state.org.archive.clone();
+    state.cycle.restock(&state.org.sealed, &state.org.archive);
     crate::mech::unlocks::seat_departments(state);
     let n = state.cycle.number;
     state.event(
@@ -371,8 +370,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     for op in ops {
         state.cycle.entities.insert(op);
     }
-    state.cycle.inventory = state.org.sealed.clone();
-    state.cycle.doctrines = state.org.archive.clone();
+    state.cycle.restock(&state.org.sealed, &state.org.archive);
     let n = state.cycle.number;
     state.event(
         EventKind::Info,

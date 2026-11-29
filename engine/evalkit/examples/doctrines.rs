@@ -92,13 +92,10 @@ fn run_scaled(
                     .iter()
                     .enumerate()
                     .map(|(k, c)| {
-                        operative::spec(&member(
-                            CLASSES[*c],
-                            smp,
-                            k as u32 + 1,
-                            Traits::Random,
+                        operative::spec(
+                            &member(CLASSES[*c], smp, k as u32 + 1, Traits::Random),
                             None,
-                        ))
+                        )
                     })
                     .collect();
                 for s in specs.iter_mut() {

@@ -336,7 +336,7 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
         let team: Vec<_> = s
             .cycle
             .operatives()
-            .map(idle_engine::mech::operative::spec)
+            .map(|o| idle_engine::mech::operative::spec(o, s.cycle.equipment(o)))
             .collect();
         let input = idle_engine::mech::routes::route_battle(s, &team, gate, false);
         walk.lone_loses_gate = !idle_engine::mech::combat::simulate(&input).won();

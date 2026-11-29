@@ -39,13 +39,10 @@ fn team_specs(t: &[usize; 3], traits: synergy::Traits, sample: u64) -> Vec<UnitS
     t.iter()
         .enumerate()
         .map(|(slot, c)| {
-            operative::spec(&synergy::member(
-                synergy::CLASSES[*c],
-                sample,
-                slot as u32,
-                traits,
+            operative::spec(
+                &synergy::member(synergy::CLASSES[*c], sample, slot as u32, traits),
                 None,
-            ))
+            )
         })
         .collect()
 }
@@ -352,7 +349,7 @@ pub fn field_model(
 /// once per variant.
 fn field_samples(e: &Engine) -> Vec<(&'static str, Sample)> {
     let mut plain = e.state.clone();
-    plain.cycle.doctrines.clear(); // state-write: scratch copy without doctrines
+    plain.cycle.set_doctrines([]);
     let mut unarmed = e.state.clone();
     unarmed.cycle.armory.clear();
     let mut out = Vec::new();

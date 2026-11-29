@@ -1386,7 +1386,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         rarity_name: RARITY_NAMES[op.persona().rarity.min(3) as usize],
         origin: op.persona().origin.render(),
         stats: op.persona().stats,
-        derived: operative::derived(op),
+        derived: operative::derived(op, state.cycle.equipment(op)),
         traits,
         growing,
         skills,

@@ -70,13 +70,10 @@ pub fn profile() -> Profile {
             .iter()
             .enumerate()
             .map(|(slot, c)| {
-                operative::spec(&synergy::member(
-                    c,
-                    0,
-                    slot as u32,
-                    synergy::Traits::Bare,
+                operative::spec(
+                    &synergy::member(c, 0, slot as u32, synergy::Traits::Bare),
                     None,
-                ))
+                )
             })
             .collect();
         for encs in pool.iter().skip(1) {
@@ -363,13 +360,10 @@ pub fn lab_rows(p: &Profile) -> Vec<(Margins, Sample)> {
             .iter()
             .enumerate()
             .map(|(slot, c)| {
-                operative::spec(&synergy::member(
-                    c,
-                    0,
-                    slot as u32,
-                    synergy::Traits::Random,
+                operative::spec(
+                    &synergy::member(c, 0, slot as u32, synergy::Traits::Random),
                     None,
-                ))
+                )
             })
             .collect();
         let cls = |u: &UnitSpec| class_of(u, &classes);
@@ -489,13 +483,10 @@ pub fn pace(
         .iter()
         .enumerate()
         .map(|(slot, c)| {
-            operative::spec(&synergy::member(
-                synergy::CLASSES[*c],
-                0,
-                slot as u32,
-                synergy::Traits::Bare,
+            operative::spec(
+                &synergy::member(synergy::CLASSES[*c], 0, slot as u32, synergy::Traits::Bare),
                 None,
-            ))
+            )
         })
         .collect();
     let ref_classes: Vec<&str> = [0usize, 1, 2]

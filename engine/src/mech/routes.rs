@@ -24,7 +24,7 @@ pub fn squad_effect(
     members
         .iter()
         .filter_map(|id| state.op(*id))
-        .any(|o| operative::has_map_effect(o, f))
+        .any(|o| operative::has_map_effect(o, state.cycle.equipment(o), f))
 }
 
 /// Whether this map's routes walk through tiles that are claimable but not claimed yet
@@ -102,7 +102,7 @@ pub fn route_battle(
         defense: false,
         record,
     };
-    crate::mech::doctrine::apply(&cy.doctrines, &mut input);
+    crate::mech::doctrine::apply(cy.doctrines(), &mut input);
     crate::mech::armory::apply(&cy.armory, &mut input);
     input
 }
@@ -166,7 +166,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         .filter(|o| !o.fighter().down)
         .map(|o| Member {
             id: o.id.0,
-            spec: operative::spec(o),
+            spec: operative::spec(o, state.cycle.equipment(o)),
             max: crate::mech::medic::max_hp(state, o),
             hurt: Hurt {
                 damage: o.fighter().damage,
@@ -491,7 +491,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     let bonus = members
         .iter()
         .filter_map(|id| state.op(*id))
-        .map(operative::reveal_bonus)
+        .map(|o| operative::reveal_bonus(o, state.cycle.equipment(o)))
         .max()
         .unwrap_or(0);
     let radius = (1 + bonus - world::fog_penalty(&state.cycle)).max(1);

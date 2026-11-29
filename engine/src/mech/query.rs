@@ -16,8 +16,10 @@
 //! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
-use crate::kernel::entity::EntityId;
-use crate::mech::state::{Assignment, Candidate, Cycle, District, Operative, Squad, Tile, TileUse};
+use crate::kernel::entity::{Entity, EntityId};
+use crate::mech::state::{
+    Assignment, Candidate, Cycle, District, Operative, Squad, State, Tile, TileUse,
+};
 use serde::{Deserialize, Serialize};
 
 /// Where an operative is posted. Serialized as the view's `assignment` (same shape as the saved
@@ -171,8 +173,8 @@ impl Cycle {
     }
 
     /// The equipment an operative carries (by item id).
-    pub fn equipment<'a>(&'a self, op: &'a Operative) -> Option<&'a str> {
-        op.state.equipment.as_deref()
+    pub fn equipment(&self, op: &Operative) -> Option<&str> {
+        op.state.equipment.map(|id| self.def_of(id))
     }
 
     /// Operatives neither in a squad nor on a garrison, in roster order.
@@ -256,9 +258,15 @@ impl Cycle {
         self.candidates.len()
     }
 
-    /// Items in the stash, in the order they were received.
+    /// The definition id of an entity of this cycle (empty for a number that names nothing).
+    pub fn def_of(&self, id: EntityId) -> &str {
+        self.entities.get(id).map(|e| e.def.as_str()).unwrap_or("")
+    }
+
+    /// Items in the stash (by item id), in stash order: the order they came in, an item taken
+    /// off someone going to the end.
     pub fn inventory(&self) -> impl Iterator<Item = &str> + '_ {
-        self.inventory.iter().map(|s| s.as_str())
+        self.inventory.iter().map(|id| self.def_of(*id))
     }
 
     pub fn inventory_len(&self) -> usize {
@@ -267,27 +275,71 @@ impl Cycle {
 
     /// Whether this cycle has the item: in the stash or carried by someone on the roster.
     pub fn has_item(&self, id: &str) -> bool {
-        self.inventory.iter().any(|x| x == id)
-            || self
-                .operatives()
-                .any(|o| o.state.equipment.as_deref() == Some(id))
+        self.inventory().any(|x| x == id)
+            || self.operatives().any(|o| self.equipment(o) == Some(id))
     }
 
-    /// Doctrines held this cycle, in the order they were gained.
+    /// Doctrines held this cycle (by doctrine id), in the order they were gained.
     pub fn doctrines(&self) -> impl Iterator<Item = &str> + '_ {
-        self.doctrines.iter().map(|s| s.as_str())
+        self.doctrines.iter().map(|id| self.def_of(*id))
     }
 
     /// The held doctrines as a list (for functions that take one).
     pub fn held_doctrines(&self) -> Vec<String> {
-        self.doctrines.clone()
+        self.doctrines().map(String::from).collect()
     }
 
     pub fn holds_doctrine(&self, id: &str) -> bool {
-        self.doctrines.iter().any(|d| d == id)
+        self.doctrines().any(|d| d == id)
     }
 
     pub fn doctrine_count(&self) -> usize {
         self.doctrines.len()
+    }
+
+    // ---- instances (B3): items and doctrines are entities ----
+
+    /// Make an instance of definition `def` (an item, a doctrine): an entity with no blocks, numbered
+    /// from the high range. It is nowhere until the caller files it.
+    pub fn instance(&mut self, def: &str) -> EntityId {
+        let id = self.entities.alloc_high();
+        self.entities.insert(Entity::new(id, def, State::default()));
+        id
+    }
+
+    /// A new item, at the end of the stash.
+    pub fn stash(&mut self, def: &str) -> EntityId {
+        let id = self.instance(def);
+        self.inventory.push(id);
+        id
+    }
+
+    /// A new doctrine, held from now on.
+    pub fn hold_doctrine(&mut self, def: &str) -> EntityId {
+        let id = self.instance(def);
+        self.doctrines.push(id);
+        id
+    }
+
+    /// What a cycle starts with: the stash is exactly the sealed items and the held doctrines exactly
+    /// the filed ones. Instances are numbered in list order, items first.
+    pub fn restock(&mut self, sealed: &[String], archive: &[String]) {
+        for id in std::mem::take(&mut self.inventory) {
+            self.entities.remove(id);
+        }
+        for d in sealed {
+            self.stash(d);
+        }
+        self.set_doctrines(archive.iter().map(String::as_str));
+    }
+
+    /// Replace the held doctrines with instances of `defs`, in that order (scratch copies and tests).
+    pub fn set_doctrines<'a>(&mut self, defs: impl IntoIterator<Item = &'a str>) {
+        for id in std::mem::take(&mut self.doctrines) {
+            self.entities.remove(id);
+        }
+        for d in defs {
+            self.hold_doctrine(d);
+        }
     }
 }

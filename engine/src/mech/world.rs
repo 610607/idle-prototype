@@ -57,7 +57,9 @@ pub fn defender_for(state: &GameState, tile: u16) -> Option<u32> {
     c.garrisons()
         .find(|&(o, g)| {
             c.district_of(g) == Some(d)
-                && operative::has_map_effect(o, |e| matches!(e, TraitEffect::SharedGarrison))
+                && operative::has_map_effect(o, c.equipment(o), |e| {
+                    matches!(e, TraitEffect::SharedGarrison)
+                })
         })
         .map(|(o, _)| o.id.0)
 }

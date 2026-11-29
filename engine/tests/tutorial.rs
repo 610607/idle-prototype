@@ -56,7 +56,7 @@ fn recruit(seed: u64, class: &str) -> UnitSpec {
     };
     let mut op = operative::generate(&mut Rng::new(seed), 900, class, &origin);
     op.persona_mut().rarity = op.persona().rarity.min(1);
-    operative::spec(&op)
+    operative::spec(&op, None)
 }
 
 #[test]
@@ -217,7 +217,11 @@ fn the_gate_needs_a_second_operative() {
     for seed in 0..12 {
         let e = tutorial(seed);
         let s = &e.state;
-        let van: Vec<UnitSpec> = s.cycle.operatives().map(operative::spec).collect();
+        let van: Vec<UnitSpec> = s
+            .cycle
+            .operatives()
+            .map(|o| operative::spec(o, s.cycle.equipment(o)))
+            .collect();
         let g = gate(s);
         let alone = fight(s, &van, g);
         assert!(!alone.won(), "seed {seed}: a lone vanguard beat the gate");
@@ -547,7 +551,12 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     let opts = textui::Options::default();
     let gate = at("H7");
     // The lone vanguard at full health cannot win the gate.
-    let van: Vec<UnitSpec> = e.state.cycle.operatives().map(operative::spec).collect();
+    let van: Vec<UnitSpec> = e
+        .state
+        .cycle
+        .operatives()
+        .map(|o| operative::spec(o, e.state.cycle.equipment(o)))
+        .collect();
     assert!(!fight(&e.state, &van, gate).won());
     let order = ["I10", "G10", "H9", "G9", "F9", "F8", "H8", "H11", "I9"].map(at);
     let rank = |t: u16| order.iter().position(|x| *x == t).unwrap_or(order.len());

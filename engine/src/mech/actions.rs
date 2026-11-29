@@ -707,7 +707,7 @@ pub fn receive_item(state: &mut GameState, id: &str) {
             None,
         );
     } else {
-        state.cycle.inventory.push(id.to_string());
+        state.cycle.stash(id);
         state.event(
             EventKind::Drop,
             txt!("event.drop.item", item = name),
@@ -722,18 +722,19 @@ pub fn equip(state: &mut GameState, op_id: u32, item: Option<&str>) -> ActResult
     if state.op(op_id).is_none() {
         return Err(t!("err.no_op"));
     }
+    let mut new = None;
     if let Some(it) = item {
+        // Several of one item can be in the stash: the first in stash order is the one put on.
         let pos = state
             .cycle
-            .inventory
-            .iter()
+            .inventory()
             .position(|x| x == it)
             .ok_or_else(|| t!("err.no_item"))?;
-        state.cycle.inventory.remove(pos);
+        new = Some(state.cycle.inventory.remove(pos));
     }
     let op = state.op_mut(op_id).unwrap();
     let old = op.state.equipment.take();
-    op.state.equipment = item.map(|s| s.to_string());
+    op.state.equipment = new;
     if let Some(o) = old {
         state.cycle.inventory.push(o);
     }

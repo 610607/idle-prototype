@@ -96,13 +96,7 @@ pub enum Traits {
 
 /// One member: attributes fixed at the class mean (rarity R), traits either none or two drawn from
 /// the class pool, so scores compare compositions rather than dice.
-pub fn member(
-    class: &str,
-    sample: u64,
-    slot: u32,
-    traits: Traits,
-    equip: Option<&str>,
-) -> Operative {
+pub fn member(class: &str, sample: u64, slot: u32, traits: Traits) -> Operative {
     let cl = &content().classes[class];
     let mut rng = Rng::new(sample * 7919 + slot as u64 * 104_729 + class.len() as u64 * 31);
     let origin = operative::Origin {
@@ -128,7 +122,7 @@ pub fn member(
             op.persona_mut().traits = pool.into_iter().take(2).collect();
         }
     }
-    operative::with_item(&op, equip)
+    op
 }
 
 pub fn fight(allies: &[UnitSpec], e: &Enc, record: bool) -> BattleReport {
@@ -158,8 +152,8 @@ pub struct Score {
     pub reacts: std::collections::BTreeMap<String, f64>,
 }
 
-pub fn ladder(team: &[Operative], pool: &[Vec<Enc>]) -> Score {
-    let mut specs: Vec<UnitSpec> = team.iter().map(operative::spec).collect();
+pub fn ladder(team: &[UnitSpec], pool: &[Vec<Enc>]) -> Score {
+    let mut specs: Vec<UnitSpec> = team.to_vec();
     // `regen` on the command line: the map hands every member 6% max HP per round.
     if std::env::args().any(|a| a == "regen") {
         for s in specs.iter_mut() {

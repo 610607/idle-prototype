@@ -73,21 +73,16 @@ fn members(t: &[usize; 3], slot: Option<usize>, item: &Item) -> Vec<UnitSpec> {
     t.iter()
         .enumerate()
         .map(|(k, c)| {
-            let mut op = synergy::member(
-                synergy::CLASSES[*c],
-                0,
-                k as u32,
-                synergy::Traits::Bare,
-                None,
-            );
+            let mut op = synergy::member(synergy::CLASSES[*c], 0, k as u32, synergy::Traits::Bare);
+            let mut worn = None;
             if Some(k) == slot {
                 match item {
                     Item::Trait(id) => op.persona_mut().traits = vec![id.clone()],
-                    Item::Equip(id) => op = operative::with_item(&op, Some(id)),
+                    Item::Equip(id) => worn = Some(id.as_str()),
                     Item::Doctrine(_) => {}
                 }
             }
-            operative::spec(&op)
+            operative::spec(&op, worn)
         })
         .collect()
 }

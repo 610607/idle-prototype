@@ -22,7 +22,7 @@ fn main() {
             lock_trait: None,
         };
         let starters = ["vanguard", "marksman", "medic"]
-            .map(|c| operative::spec(&operative::generate(&mut rng, 1, c, &origin)));
+            .map(|c| operative::spec(&operative::generate(&mut rng, 1, c, &origin), None));
         for (i, t) in m.tiles() {
             if t.waves.is_empty() || t.terrain == Terrain::Hq {
                 continue;

@@ -587,8 +587,9 @@ A2 把读法收口时查出 13 处规格没写到的地方。下面是定下的�
 | B1 | 完成。`data/defs.rs` 的 `EntityDef` 和一张定义表（77 个 id，六类之间没有重名）；民兵和总部守卫写进 `content/defenders.json`，`hooks.rs` 的两组技能常数去掉。所有对照逐字节不变 |
 | B2 | 完成。`kernel/entity.rs` 的实体表；队员、候选人、封存的特别队员成为实体；`Cycle.operatives` 换成实体表加一份明写的花名册（带过来的特别队员编号小但排在后面，所以不能按编号排）；高位段发号器从 2^30 起。存档版本 7。局面摘要全部不变，5 份会话的存档摘要在局面对上以后重记。贪心 3×72 小时 121 到 127 秒 |
 | 重记对照物 | 完成（2026-11-29）。按现在的玩法重记：教学关、固定地图、解锁、推进目标都在里面，`SAVE_VERSION` 12。多了一条教学关的局面轨迹（`trace-tutorial.json`）。细节见 `engine/eval/golden/README.md` |
-| B5 | 完成。`mech/attrs.rs`：`attrs_of(&Probe, &Scene)` 按七段顺序收修正，`attrs(state, id, scene)` 只负责从实体表拼 `Probe`。队员、敌人、民兵、总部守卫、出战设施的数值都从它出；学说和军械仍然在整场战斗拼好以后才加（`doctrine::apply`、`armory::apply`），但加的就是管线第 6、7 段的那几条修正，同一份实现。军械按定义的类别标签分队员和民兵（`UnitSpec` 多了一个不进报告的 `def_id`）。民兵和总部守卫的生命、攻击在场合那一段从 `balance.json` 读。没有人物的单位属性 50、出战设施 55，是 `attrs.rs` 里的两个常数。`operative::with_item` 先留着：评估工具还在用“带着另一件装备的队员副本”，B3 把装备换成实例时改成 `Probe::with_item`。所有对照逐字节不变 |
-| B3、B4、C 段、D 段 | 按“顺序第四次调”往下做 |
+| B5 | 完成。`mech/attrs.rs`：`attrs_of(&Probe, &Scene)` 按七段顺序收修正，`attrs(state, id, scene)` 只负责从实体表拼 `Probe`。队员、敌人、民兵、总部守卫、出战设施的数值都从它出；学说和军械仍然在整场战斗拼好以后才加（`doctrine::apply`、`armory::apply`），但加的就是管线第 6、7 段的那几条修正，同一份实现。军械按定义的类别标签分队员和民兵（`UnitSpec` 多了一个不进报告的 `def_id`）。民兵和总部守卫的生命、攻击在场合那一段从 `balance.json` 读。没有人物的单位属性 50、出战设施 55，是 `attrs.rs` 里的两个常数。`operative::with_item` 先留着：评估工具还在用“带着另一件装备的队员副本”，B3 把装备换成实例时改成 `Probe::with_item`。所有对照逐字节不变（六个玩家 3×72 小时全部相等）；贪心 3×72 小时 125 秒 |
+| B3 | 完成。装备和学说成为实体表里的实例（没有任何状态块，编号从高位段发）；`Cycle.inventory`、`Cycle.doctrines` 存实例编号，顺序就是原来的顺序（按名字装时取库存里的第一件，卸下的排到末尾）；队员的 `equipment` 存实例编号。开局时按“封存的装备、存档的学说”的先后发号（`Cycle::restock`）。队员自己不再知道装的是什么定义，所以 `operative::spec`、`effects`、`derived`、`has_map_effect`、`reveal_bonus` 多了一个“装着什么”的参数：局面里的调用给 `Cycle::equipment(op)`，评估工具试装时直接给想试的那件，`with_item` 删掉。`doctrine::apply` 改成收一串定义 id。存档版本 13。所有对照逐字节不变 |
+| B4、C 段、D 段 | 按“顺序第四次调”往下做 |
 
 ## 顺序第四次调：先把重构做完，再回教学关（2026-11-29）
 

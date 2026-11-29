@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 12;
+pub const SAVE_VERSION: u32 = 13;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -275,9 +275,9 @@ pub struct State {
     /// Where an operative is posted. A relation kept here until the containers take it (C1, C3).
     #[serde(default)]
     pub assignment: Assignment,
-    /// The item an operative carries, by id. Until the equipment slot takes it (B3, C2).
+    /// The item an operative carries: the item's entity. Until the equipment slot takes it (C2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub equipment: Option<String>,
+    pub equipment: Option<EntityId>,
 }
 
 /// An operative: an entity whose definition is its class, with a persona and a fighter block.
@@ -585,7 +585,8 @@ pub struct Cycle {
     /// Fractional production carried between hours (x10000).
     #[serde(default)]
     pub carry: [i64; crate::mech::economy::RES_N],
-    pub inventory: Vec<String>,
+    /// The stash: item entities in the order they came in (an item taken off goes to the end).
+    pub inventory: Vec<EntityId>,
     pub stats: CycleStats,
     /// Progress toward special operatives' visible conditions.
     #[serde(default)]
@@ -596,8 +597,9 @@ pub struct Cycle {
     #[serde(default)]
     pub seen_facilities: Vec<String>,
     /// 条令 held this cycle (bought through research or brought from the knowledge base).
+    /// Doctrine entities, in the order they were gained.
     #[serde(default)]
-    pub doctrines: Vec<String>,
+    pub doctrines: Vec<EntityId>,
     /// Pending research draw: pick one of these.
     #[serde(default)]
     pub research_offers: Vec<String>,

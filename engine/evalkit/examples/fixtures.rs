@@ -118,13 +118,10 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
     for smp in 0..3u64 {
         let mut allies: Vec<UnitSpec> = Vec::new();
         if g > 0 {
-            allies.push(operative::spec(&member(
-                GARRISON[g - 1],
-                smp,
-                1,
-                Traits::Random,
+            allies.push(operative::spec(
+                &member(GARRISON[g - 1], smp, 1, Traits::Random),
                 None,
-            )));
+            ));
         }
         allies.extend(militia_units(8));
         let mut ally_tags = vec![];

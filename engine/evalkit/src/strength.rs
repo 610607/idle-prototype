@@ -117,7 +117,10 @@ fn squads(st: &GameState) -> Vec<Squad> {
         .manned_squads()
         .map(|s| {
             let ops: Vec<_> = st.cycle.member_ops(s.id).collect();
-            let specs: Vec<UnitSpec> = ops.iter().map(|op| operative::spec(op)).collect();
+            let specs: Vec<UnitSpec> = ops
+                .iter()
+                .map(|op| operative::spec(op, st.cycle.equipment(op)))
+                .collect();
             let classes = specs
                 .iter()
                 .zip(&ops)
@@ -213,9 +216,9 @@ pub fn strength(st: &GameState) -> Option<f64> {
     best(&squads(st), &st.cycle.held_doctrines()).map(|(_, s)| s)
 }
 
-/// State write: gives a scratch copy these doctrines (what-if readings; changes with B3).
+/// Gives a scratch copy these doctrines (what-if readings).
 fn set_doctrines(scratch: &mut GameState, held: &[String]) {
-    scratch.cycle.doctrines = held.to_vec(); // state-write: scratch copy for a what-if reading
+    scratch.cycle.set_doctrines(held.iter().map(String::as_str));
 }
 
 /// The frontier: fightable tiles of ring M + 1 next to an owned tile (M = deepest owned ring).

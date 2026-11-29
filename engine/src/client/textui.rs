@@ -2716,7 +2716,9 @@ mod tests {
             .take(2)
             .map(|x| x.id.clone())
             .collect();
-        e.state.cycle.inventory.extend(items.iter().cloned()); // state-write: test setup
+        for it in &items {
+            e.state.cycle.stash(it);
+        }
         let v = e.view();
         let text = board(&mut e, now, &opts) + &info(&mut e);
         assert!(!text.contains("cli."), "unresolved key in:\n{text}");

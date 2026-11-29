@@ -20,7 +20,7 @@ use crate::{l10n, t, txt};
 pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
     let mut input = BattleInput {
         kind: BattleKind::Route,
-        allies: vec![operative::spec(op)],
+        allies: vec![operative::spec(op, state.cycle.equipment(op))],
         waves: vec![],
         ally_tags: vec![],
         enemy_tags: vec![],
@@ -28,18 +28,18 @@ pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
         defense: false,
         record: false,
     };
-    crate::mech::doctrine::apply(&state.cycle.doctrines, &mut input);
+    crate::mech::doctrine::apply(state.cycle.doctrines(), &mut input);
     crate::mech::armory::apply(&state.cycle.armory, &mut input);
     input.allies[0].max_hp.max(1)
 }
 
 /// The operative's battle spec carrying their wounds (`None` when downed: they fight nowhere).
-pub fn spec_of(op: &Operative) -> Option<UnitSpec> {
+pub fn spec_of(cy: &Cycle, op: &Operative) -> Option<UnitSpec> {
     let f = op.fighter();
     if f.down {
         return None;
     }
-    let mut s = operative::spec(op);
+    let mut s = operative::spec(op, cy.equipment(op));
     s.damage = f.damage;
     Some(s)
 }

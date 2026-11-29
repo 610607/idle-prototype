@@ -198,7 +198,10 @@ pub fn surge_setup(
     let defender = defender.filter(|id| state.op(*id).is_some_and(|o| !o.fighter().down));
     let mut allies = Vec::new();
     if let Some(id) = defender {
-        if let Some(spec) = state.op(id).and_then(crate::mech::medic::spec_of) {
+        if let Some(spec) = state
+            .op(id)
+            .and_then(|o| crate::mech::medic::spec_of(cy, o))
+        {
             allies.push(spec);
         }
     }
@@ -268,7 +271,7 @@ pub fn surge_setup(
         defense: true,
         record: false,
     };
-    crate::mech::doctrine::apply(&cy.doctrines, &mut input);
+    crate::mech::doctrine::apply(cy.doctrines(), &mut input);
     crate::mech::armory::apply(&cy.armory, &mut input);
     Some(SurgeSetup {
         input,

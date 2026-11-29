@@ -133,7 +133,7 @@ pub fn pick(state: &mut GameState, id: &str) -> ActResult {
         .doctrine(id)
         .ok_or_else(|| t!("err.no_doctrine"))?;
     state.cycle.research_offers.clear();
-    state.cycle.doctrines.push(id.to_string());
+    state.cycle.hold_doctrine(id);
     let first = !state.org.known_doctrines.iter().any(|x| x == id);
     if first {
         state.org.known_doctrines.push(id.to_string());
@@ -184,9 +184,10 @@ pub fn archive(state: &mut GameState, id: &str, on: bool) -> ActResult {
 
 /// Hand the held doctrines to every ally in a battle. Stat doctrines change the numbers directly;
 /// the rest ride along as effects (rule changes are side-wide and fire once per side).
-pub fn apply(held: &[String], input: &mut BattleInput) {
+pub fn apply<S: AsRef<str>>(held: impl IntoIterator<Item = S>, input: &mut BattleInput) {
     let c = content();
     for id in held {
+        let id = id.as_ref();
         let Some(d) = c.doctrine(id) else {
             continue;
         };
@@ -253,7 +254,7 @@ mod tests {
         assert!(research(&mut s).is_err(), "pick before drawing again");
         assert!(pick(&mut s, "nope").is_err());
         pick(&mut s, &offers[1]).unwrap();
-        assert_eq!(s.cycle.doctrines, vec![offers[1].clone()]);
+        assert_eq!(s.cycle.held_doctrines(), vec![offers[1].clone()]);
         assert!(s.cycle.research_offers.is_empty());
         assert_eq!(
             research_cost(&s),
@@ -287,11 +288,11 @@ mod tests {
     #[test]
     fn held_doctrines_join_route_and_defence_battles() {
         let mut s = started(5);
-        s.cycle.doctrines = vec!["react".into(), "plating".into()];
+        s.cycle.set_doctrines(["react", "plating"]);
         let specs: Vec<_> = s
             .cycle
             .operatives()
-            .map(crate::mech::operative::spec)
+            .map(|o| crate::mech::operative::spec(o, s.cycle.equipment(o)))
             .collect();
         let tile = crate::kernel::geom::neighbors(crate::kernel::geom::HQ)
             .find(|n| !s.cycle.tiles[*n as usize].owned)
@@ -330,8 +331,8 @@ mod tests {
     #[test]
     fn archived_doctrines_start_the_next_cycle_held() {
         let mut s = started(9);
-        s.cycle.doctrines = vec!["react".into(), "etch".into()];
-        s.org.known_doctrines = s.cycle.doctrines.clone();
+        s.cycle.set_doctrines(["react", "etch"]);
+        s.org.known_doctrines = s.cycle.held_doctrines();
         archive(&mut s, "react", true).unwrap();
         assert!(
             archive(&mut s, "etch", true).is_err(),
@@ -343,7 +344,7 @@ mod tests {
         archive(&mut s, "react", false).unwrap();
         archive(&mut s, "etch", true).unwrap();
         choose_map(&mut s, 0).unwrap();
-        assert_eq!(s.cycle.doctrines, vec!["etch".to_string()]);
+        assert_eq!(s.cycle.held_doctrines(), vec!["etch".to_string()]);
         assert_eq!(s.cycle.research_count, 0);
     }
 }

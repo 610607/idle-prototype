@@ -39,7 +39,10 @@ fn base() -> GameState {
 
 /// The starting crew as battle units.
 fn crew(s: &GameState) -> Vec<UnitSpec> {
-    s.cycle.operatives().map(operative::spec).collect()
+    s.cycle
+        .operatives()
+        .map(|o| operative::spec(o, s.cycle.equipment(o)))
+        .collect()
 }
 
 /// A starting operative of `class`, generated the way `sim::choose_map` makes the crew, from a
@@ -57,7 +60,7 @@ fn starter(class: &str) -> UnitSpec {
     };
     let mut op = operative::generate(&mut Rng::new(SEED), 900, class, &origin);
     op.persona_mut().rarity = op.persona().rarity.min(1);
-    operative::spec(&op)
+    operative::spec(&op, None)
 }
 
 /// The first tile (in index order) on `ring` that `ok` accepts.
@@ -91,7 +94,7 @@ fn core_tile(s: &GameState) -> u16 {
 }
 
 fn hold_doctrines(s: &mut GameState, ids: &[&str]) {
-    s.cycle.doctrines = ids.iter().map(|d| d.to_string()).collect();
+    s.cycle.set_doctrines(ids.iter().copied());
 }
 
 fn set_armory(s: &mut GameState, level: i32) {

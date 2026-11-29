@@ -59,7 +59,28 @@ fn trial_tiles(st: &GameState, ops: &[Operative]) -> Vec<u16> {
 }
 
 fn score(st: &GameState, ops: &[Operative], tiles: &[u16]) -> Score {
-    let members: Vec<UnitSpec> = ops.iter().map(operative::spec).collect();
+    score_fit(st, ops, tiles, None)
+}
+
+/// `score` with member `fit.0` carrying item `fit.1` instead of their own (a what-if: the item is
+/// not an instance, so it cannot be put on a copy of the operative).
+fn score_fit(
+    st: &GameState,
+    ops: &[Operative],
+    tiles: &[u16],
+    fit: Option<(usize, &str)>,
+) -> Score {
+    let members: Vec<UnitSpec> = ops
+        .iter()
+        .enumerate()
+        .map(|(i, o)| {
+            let item = match fit {
+                Some((k, item)) if k == i => Some(item),
+                _ => st.cycle.equipment(o),
+            };
+            operative::spec(o, item)
+        })
+        .collect();
     tiles.iter().fold((0, 0), |(w, l), t| {
         let s = power::sample(&routes::route_battle(st, &members, *t, false), ring(*t));
         (w + s.won as usize, l + (s.left * 1000.0).round() as i64)
@@ -143,9 +164,7 @@ impl Bot {
                 let base = score(st, &members, tiles);
                 for item in &items {
                     for k in 0..members.len() {
-                        let mut trial = members.clone();
-                        trial[k] = operative::with_item(&trial[k], Some(item));
-                        let s = score(st, &trial, tiles);
+                        let s = score_fit(st, &members, tiles, Some((k, item)));
                         let gain = (s.0 as i64 - base.0 as i64, s.1 - base.1);
                         if s > base && best.as_ref().is_none_or(|b| gain > b.0) {
                             best = Some((gain, members[k].id.0, item.clone()));

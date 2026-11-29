@@ -336,7 +336,8 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
 /// The attributes of operative `id` in `state` (a roster member or a candidate), in `scene`.
 pub fn attrs(state: &GameState, id: u32, scene: &Scene) -> Option<Attrs> {
     let op = state.op(id)?;
-    Some(attrs_of(&crate::mech::operative::probe(op), scene))
+    let item = state.cycle.equipment(op);
+    Some(attrs_of(&crate::mech::operative::probe(op, item), scene))
 }
 
 /// Hand modifiers to a battle unit that is already built (stages 6 and 7 over a `BattleInput`).
@@ -409,7 +410,7 @@ mod tests {
                 },
             );
         }
-        let probe = crate::mech::operative::probe(op);
+        let probe = crate::mech::operative::probe(op, None);
         let whole = attrs_of(
             &probe,
             &Scene {
@@ -418,7 +419,7 @@ mod tests {
                 ..Scene::bare()
             },
         );
-        let mut u = crate::mech::operative::spec(op);
+        let mut u = crate::mech::operative::spec(op, None);
         put(&mut u, host(&held));
         let mods = faction(&levels, &u.def_id);
         put(&mut u, mods);
@@ -427,7 +428,7 @@ mod tests {
             (u.max_hp, u.atk, u.def, u.spd, u.pp)
         );
         assert_eq!(attrs(&state, op.id.0, &Scene::bare()).map(|a| a.hp), {
-            Some(crate::mech::operative::derived(op).hp)
+            Some(crate::mech::operative::derived(op, None).hp)
         });
     }
 }

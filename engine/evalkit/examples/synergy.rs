@@ -11,7 +11,6 @@ use evalkit::synergy::*;
 use idle_engine::data::content;
 use idle_engine::mech::combat::{LogKind, UnitSpec};
 use idle_engine::mech::operative;
-use idle_engine::mech::state::Operative;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -32,10 +31,12 @@ fn main() {
     for t in &ts {
         let mut f = 0.0;
         for smp in 0..samples {
-            let team: Vec<Operative> = t
+            let team: Vec<UnitSpec> = t
                 .iter()
                 .enumerate()
-                .map(|(k, c)| member(CLASSES[*c], smp, k as u32 + 1, traits, None))
+                .map(|(k, c)| {
+                    operative::spec(&member(CLASSES[*c], smp, k as u32 + 1, traits), None)
+                })
                 .collect();
             let s = ladder(&team, &pool);
             f += s.frontier;
@@ -175,7 +176,7 @@ fn main() {
         let team: Vec<UnitSpec> = ts[i]
             .iter()
             .enumerate()
-            .map(|(k, c)| operative::spec(&member(CLASSES[*c], 0, k as u32 + 1, traits, None)))
+            .map(|(k, c)| operative::spec(&member(CLASSES[*c], 0, k as u32 + 1, traits), None))
             .collect();
         for r in [2usize, 4, 6] {
             for e in pool[r].iter().take(3) {
@@ -225,12 +226,12 @@ fn equip_probe(
             for slot in 0..3 {
                 let mut f = 0.0;
                 for smp in 0..samples {
-                    let team: Vec<Operative> = ts[i]
+                    let team: Vec<UnitSpec> = ts[i]
                         .iter()
                         .enumerate()
                         .map(|(k, c)| {
                             let e = (k == slot).then_some(eq.id.as_str());
-                            member(CLASSES[*c], smp, k as u32 + 1, traits, e)
+                            operative::spec(&member(CLASSES[*c], smp, k as u32 + 1, traits), e)
                         })
                         .collect();
                     f += ladder(&team, pool).frontier;
