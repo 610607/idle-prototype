@@ -750,10 +750,15 @@ export function OpRow({ o, onClick, right }: { o: OpView; onClick?: () => void; 
 
 export function RosterPanel() {
   const { view, open, run } = useCtx();
-  const roster = (
-    <Section title={t('panels.roster.title')} icon="roster" hint={shows(view, 'hire') ? `${view.operatives.length}/${view.roster_cap}` : undefined}>
+  // Squad members are already on their squad's card just above (tap one for the detail page):
+  // this list is only who is left without a squad.
+  const inSquad = new Set(view.squads.flatMap((s) => s.members));
+  const loose = view.operatives.filter((o) => !inSquad.has(o.id));
+  const roster = !loose.length && !shows(view, 'hire') ? null : (
+    <Section title={t('panels.roster.loose')} icon="roster" hint={shows(view, 'hire') ? `${view.operatives.length}/${view.roster_cap}` : undefined}>
       <div className="list">
-        {view.operatives.map((o) => (
+        {loose.length === 0 ? <div className="empty">{t('panels.roster.loose_none')}</div> : null}
+        {loose.map((o) => (
           <OpRow key={o.id} o={o} onClick={() => open({ kind: 'op', op: o.id })} right={o.locked ? <Icon id="lock" className="faint" /> : null} />
         ))}
       </div>

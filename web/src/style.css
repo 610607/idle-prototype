@@ -1171,3 +1171,13 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
   .banners { bottom: calc(200px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .line.hint.fresh, .more-sheet, .peek, .work { animation: none; } }
+/* toasts drop from under the top pills, clear of the dock */
+.toast, .toast.error { top: calc(58px + env(safe-area-inset-top, 0px)); bottom: auto; }
+@media (max-width: 900px) {
+  .toast { top: calc(58px + env(safe-area-inset-top, 0px)); bottom: auto; }
+  /* five tabs still fit a phone: tighter, and the pill scrolls sideways rather than clip */
+  .navpill { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .navpill::-webkit-scrollbar { display: none; }
+  .navpill button { padding-left: 10px; padding-right: 10px; gap: 5px; flex: none; }
+}
+.build-row { align-items: center; gap: 10px; }

@@ -104,7 +104,7 @@ function Brackets({ x, y, color, className }: { x: number; y: number; color: str
 }
 
 export function Board() {
-  const { view, now, pages, routeEdit, setRouteEdit, focusTile, selectedTile, selectTile, game, toast } = useCtx();
+  const { view, now, pages, routeEdit, setRouteEdit, placing, setPlacing, run, focusTile, selectedTile, selectTile, game, toast } = useCtx();
   // A fixed map uses only part of the board: draw that rectangle (coordinates stay the board's).
   // A random map frames what is known so far (plus a margin), so the early game is not a speck
   // in a 15×15 sheet of fog; the frame widens as the squads uncover more.
@@ -163,6 +163,14 @@ export function Board() {
   }, [tiles, b.x, b.y, b.w, b.h]);
 
   const onTile = (tile: TileView) => {
+    if (placing) {
+      // The buildings tab handed over a facility: this tap says where it goes.
+      if (run({ cmd: 'build', tile: tile.i, facility: placing }, t('tile.build.done'))) {
+        setPlacing(null);
+        selectTile(tile.i);
+      }
+      return;
+    }
     if (routeEdit) {
       const r = routeEdit.route;
       if (r[r.length - 1] === tile.i) {

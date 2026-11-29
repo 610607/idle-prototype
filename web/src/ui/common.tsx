@@ -38,18 +38,23 @@ export interface Ctx {
   toast: (text: string, error?: boolean) => void;
   routeEdit: RouteEdit | null;
   setRouteEdit: (r: RouteEdit | null) => void;
+  /** A facility picked in the buildings tab, waiting for the player to tap the plot it goes on. */
+  placing: string | null;
+  setPlacing: (f: string | null) => void;
   focusTile: number | null;
   setFocusTile: (t: number | null) => void;
   /** Name of the workspace tab the trail started from. */
   tabName: string;
   /** Switch the workspace to the squads or a tab (closing any open pages). */
   goTab: (t: WorkTab) => void;
+  /** Close whatever is open over the map. */
+  toMap: () => void;
   /** Ask, then drop this game and go back to the start screen. */
   restart: () => void;
 }
 
 /** The workspace: the squads on top, then one of the tabs below them. */
-export type WorkTab = 'squads' | 'roster' | 'districts' | 'research' | 'hq';
+export type WorkTab = 'squads' | 'roster' | 'build' | 'districts' | 'research' | 'hq';
 
 export interface ConfirmAsk {
   title: string;

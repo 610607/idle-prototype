@@ -7,16 +7,18 @@ import { ReportSheet } from './BattleReport';
 import { Board, WASH } from './Board';
 import { ConfirmDialog, GameCtx, OUTCOME_NAMES, RES_KEYS, shows, SQUAD_HEX, useCtx, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
 import { fx, FxLayer } from './Fx';
+import { BuildPanel, PlaceBanner } from './Build';
 import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, RosterPanel, SquadsPanel, TideStrip } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { Dock, Pills, type NavId } from './Shell';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
-type Lower = Exclude<WorkTab, 'squads'>;
+type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
+/** One operative is already on the squad card; the roster joins the squads' sheet with a second, or hiring. */
+const rosterShown = (v: View) => v.operatives.length > 1 || !!v.candidates || !!v.inventory;
 const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolean }[] = [
-  // One operative is already on the squad card; the roster earns its tab with a second, or hiring.
-  { id: 'roster', name: t('app.tab.roster'), icon: 'roster', shown: (v) => v.operatives.length > 1 || !!v.candidates || !!v.inventory },
+    { id: 'build', name: t('app.tab.build'), icon: 'housing', shown: (v) => !!v.facilities },
   { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'policy') || shows(v, 'customize') || !v.pace) },
   { id: 'research', name: t('app.tab.research'), icon: 'trait-book', shown: (v) => !!v.research },
   { id: 'hq', name: t('app.tab.hq'), icon: 'org', shown: () => true },
@@ -87,6 +89,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const [view, setView] = useState<View>(() => game.view());
   const [now, setNow] = useState(() => game.now());
   const [mv, setMv] = useState<MobileView>('map');
+  const [placing, setPlacing] = useState<string | null>(null);
   const [lower, setLower] = useState<Lower>('hq');
   const [pages, setPages] = useState<Sheet[]>([]);
   const [tileSel, setTileSel] = useState<number | null>(null);
@@ -225,15 +228,20 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const lowers = LOWER.filter((x) => x.shown(view));
   // A tab that is not there (yet) falls back to the first one that is.
   const lowerTab: Lower = lowers.some((x) => x.id === lower) ? lower : lowers[0]!.id;
-  const tabName = mv === 'lower' ? lowers.find((x) => x.id === lowerTab)!.name : t('panels.squads.title');
+  const tabName = mv === 'lower' ? lowers.find((x) => x.id === lowerTab)!.name : t('app.tab.team');
 
   const goTab = useCallback((x: WorkTab) => {
     setPages([]);
-    if (x === 'squads') setMv('squads');
+    setPlacing(null);
+    if (x === 'squads' || x === 'roster') setMv('squads');
     else {
       setLower(x);
       setMv('lower');
     }
+  }, []);
+  const toMap = useCallback(() => {
+    setMv('map');
+    setPages([]);
   }, []);
   const restart = useCallback(() => {
     setAsk({
@@ -245,8 +253,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     });
   }, [onRestart]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, focusTile, setFocusTile, tabName, goTab, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, routeEdit, focusTile, tabName, goTab, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, placing, setPlacing, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, routeEdit, placing, focusTile, tabName, goTab, toMap, restart],
   );
 
   useEffect(() => {
@@ -255,15 +263,16 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       if (ask) setAsk(null);
       else if (pages.length) back();
       else if (routeEdit) setRouteEdit(null);
+      else if (placing) setPlacing(null);
       else if (tileSel !== null) setTileSel(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ask, pages.length, back, routeEdit, tileSel]);
+  }, [ask, pages.length, back, routeEdit, placing, tileSel]);
 
   const badge = (x: NavId) => {
     // The map's pending work is the 该做的事 line itself: no badge on top of it.
-    if (x === 'roster' && view.candidates?.length) return <span className="badge ink">{view.candidates.length}</span>;
+    if (x === 'squads' && view.candidates?.length) return <span className="badge ink">{view.candidates.length}</span>;
     if (x === 'districts') {
       const n = view.districts.filter((d) => d.policy_unlocked && !d.policy).length;
       return n ? <span className="badge ink">{n}</span> : null;
@@ -282,18 +291,14 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     return null;
   };
   // Phones show one column at a time: the map while editing a route, a page when one is open.
-  const mobileView = routeEdit ? 'map' : pages.length ? 'page' : mv;
+  const mobileView = routeEdit || placing ? 'map' : pages.length ? 'page' : mv;
   const nav: { id: NavId; name: string; icon: string }[] = [
     { id: 'map', name: t('app.tab.map'), icon: 'map' },
-    { id: 'squads', name: t('panels.squads.title'), icon: 'squad' },
+    { id: 'squads', name: t('app.tab.team'), icon: 'squad' },
     ...lowers,
   ];
 
   const current: NavId = mobileView === 'map' ? 'map' : mobileView === 'squads' ? 'squads' : mobileView === 'lower' ? lowerTab : 'map';
-  const toMap = () => {
-    setMv('map');
-    setPages([]);
-  };
   return (
     <GameCtx.Provider value={ctx}>
       <div className="app">
@@ -309,7 +314,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   <HintLine />
                 </div>
               ) : null}
-              <Dock items={nav} current={current} onGo={(id) => (id === 'map' ? toMap() : goTab(id))} badge={badge} routeEditor={routeEdit ? <RouteEditor /> : null} />
+              <Dock items={nav} current={current} onGo={(id) => (id === 'map' ? toMap() : goTab(id))} badge={badge} routeEditor={routeEdit ? <RouteEditor /> : placing ? <PlaceBanner /> : null} />
             </div>
             <div className="work">
               {/* Phones: this column is a sheet over the map; its head closes it. */}
@@ -324,6 +329,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   <>
                     <div className="pane squads-pane">
                       <SquadsPanel />
+                      {rosterShown(view) ? <RosterPanel /> : null}
                       {/* The surge forecast sits with the squads, leaving the map its height. */}
                       {view.threat ? <TideStrip /> : null}
                     </div>
@@ -337,7 +343,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                         ))}
                       </div>
                       <div className="pane">
-                        {lowerTab === 'roster' ? <RosterPanel /> : lowerTab === 'districts' ? <DistrictsPanel /> : lowerTab === 'research' ? <ResearchPanel /> : <HQPanel />}
+                        {lowerTab === 'build' ? <BuildPanel /> : lowerTab === 'districts' ? <DistrictsPanel /> : lowerTab === 'research' ? <ResearchPanel /> : <HQPanel />}
                       </div>
                     </div>
                   </>
