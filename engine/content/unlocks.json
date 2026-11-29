@@ -7,7 +7,7 @@
       "id": "build",
       "gates": ["build"],
       "facilities": ["scrapyard", "clinic", "housing"],
-      "when": { "own_tiles": { "n": 3 } }
+      "when": { "own_tiles": { "n": 2 } }
     },
     {
       "id": "hire",
@@ -67,7 +67,7 @@
     "tutorial": {
       "open": ["dispatch", "claim"],
       "when": {
-        "hire": { "own_tiles": { "n": 6 } },
+        "hire": { "own_tiles": { "n": 4 } },
         "healing": { "own_former": { "former": "clinic" } },
         "med_line": { "done": { "action": "heal", "n": 3 } }
       }

@@ -61,10 +61,11 @@
       },
       {
         "id": "striker",
-        "when": { "own_tiles": { "n": 6 } },
+        "when": { "own_tiles": { "n": 4 } },
         "give": { "candidate": { "class": "striker", "free": true, "joins": true } },
         "hint": true
       },
+      { "id": "striker_joined", "when": { "done": { "action": "hire", "n": 1 } }, "after": "striker", "hint": true },
       { "id": "dispatch_office", "when": { "done": { "action": "dispatch", "n": 5 } }, "hint": true },
       { "id": "routes", "when": { "department": { "id": "dispatch_office" } }, "hint": true },
       { "id": "gate_stop", "when": { "stopped_at": { "tile": "H7" } }, "hint": true },

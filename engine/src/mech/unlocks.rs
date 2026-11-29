@@ -543,23 +543,22 @@ mod tests {
         assert!(!is_open(&s, "build") && !is_open(&s, "hire"));
         let n = next(&s, 2);
         assert_eq!(n.len(), 2, "hire waits for build, the rest for grants");
-        assert_eq!((n[0].id.as_str(), n[0].have, n[0].need), ("build", 0, 3));
+        assert_eq!((n[0].id.as_str(), n[0].have, n[0].need), ("build", 0, 2));
         // The tutorial profile's own condition: a former clinic plot.
         assert_eq!((n[1].id.as_str(), n[1].have, n[1].need), ("healing", 0, 1));
         own(&mut s, tiles[0]);
-        own(&mut s, tiles[1]);
         refresh(&mut s);
         assert!(!is_open(&s, "build"));
-        assert_eq!((next(&s, 2)[0].have, next(&s, 2)[0].need), (2, 3));
-        own(&mut s, tiles[2]);
+        assert_eq!((next(&s, 2)[0].have, next(&s, 2)[0].need), (1, 2));
+        own(&mut s, tiles[1]);
         // Opened by the next instant of the timeline.
         let t = s.time;
         sim::advance(&mut s, t + 3600);
         assert!(is_open(&s, "build"));
         assert!(!is_open(&s, "hire"));
         let n = next(&s, 2);
-        assert_eq!((n[0].id.as_str(), n[0].have, n[0].need), ("hire", 3, 6));
-        // Housing is now buildable; building it does not open hiring, six tiles do (the tutorial
+        assert_eq!((n[0].id.as_str(), n[0].have, n[0].need), ("hire", 2, 4));
+        // Housing is now buildable; building it does not open hiring, four tiles do (the tutorial
         // profile's own condition, checked after the next command). A former clinic plot opens
         // healing.
         apply(
@@ -572,7 +571,7 @@ mod tests {
         .unwrap();
         assert!(!is_open(&s, "hire"));
         s.cycle.tiles[tiles[3] as usize].former = Some(hooks::CLINIC.into());
-        for t in &tiles[3..7] {
+        for t in &tiles[2..4] {
             own(&mut s, *t);
         }
         apply(

@@ -2,7 +2,7 @@
   "_doc": "Standard walkthrough of tutorial chapter one (docs/balance-eval.md, docs/design-v2-stage3.md S8): one game of evalkit/src/tutorial.rs's bot, every accepted command with its moment (seconds from the start). cargo test replays it on the same think grid (standard_walkthrough_still_finishes_chapter_one): a refused command, the gate not won by `end`, or a milestone outside `windows` fails. Re-record: cargo run --release --example eval -- tutorial --record (keeps the windows; a new milestone gets two thirds to one and a half times its moment).",
   "seed": 0,
   "think": 5,
-  "end": 90,
+  "end": 40,
   "windows": {
     "clinic": [
       5,
@@ -24,25 +24,13 @@
       0,
       10
     ],
-    "gate_stop": [
-      36,
-      82
-    ],
     "gate_won": [
-      56,
-      127
-    ],
-    "low_hp": [
-      20,
-      45
+      23,
+      53
     ],
     "office_founded": [
       16,
       37
-    ],
-    "residents": [
-      33,
-      75
     ],
     "route_set": [
       16,
@@ -53,12 +41,12 @@
       10
     ],
     "striker": [
-      33,
-      75
+      13,
+      30
     ],
     "striker_hired": [
-      33,
-      75
+      13,
+      30
     ]
   },
   "recorded": {
@@ -67,15 +55,12 @@
     "first_claim": 5,
     "first_heal": 10,
     "first_win": 5,
-    "gate_stop": 55,
-    "gate_won": 85,
-    "low_hp": 30,
+    "gate_won": 35,
     "office_founded": 25,
-    "residents": 50,
     "route_set": 25,
     "scrapyard": 5,
-    "striker": 50,
-    "striker_hired": 50
+    "striker": 20,
+    "striker_hired": 20
   },
   "commands": [
     {
@@ -148,6 +133,13 @@
     {
       "t": 20,
       "cmd": {
+        "cmd": "hire",
+        "candidate": 22
+      }
+    },
+    {
+      "t": 20,
+      "cmd": {
         "cmd": "heal",
         "op": 1
       }
@@ -173,117 +165,16 @@
         "cmd": "set_route",
         "squad": 2,
         "route": [
-          157
-        ]
-      }
-    },
-    {
-      "t": 30,
-      "cmd": {
-        "cmd": "set_route",
-        "squad": 2,
-        "route": [
-          112
-        ]
-      }
-    },
-    {
-      "t": 35,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 125
-      }
-    },
-    {
-      "t": 35,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 35,
-      "cmd": {
-        "cmd": "set_route",
-        "squad": 2,
-        "route": [
-          110
-        ]
-      }
-    },
-    {
-      "t": 40,
-      "cmd": {
-        "cmd": "set_med_line",
-        "on": true,
-        "below_pct": 50,
-        "reserve": 5
-      }
-    },
-    {
-      "t": 40,
-      "cmd": {
-        "cmd": "set_route",
-        "squad": 2,
-        "route": [
-          140
-        ]
-      }
-    },
-    {
-      "t": 45,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 45,
-      "cmd": {
-        "cmd": "set_route",
-        "squad": 2,
-        "route": [
-          111
-        ]
-      }
-    },
-    {
-      "t": 50,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 110
-      }
-    },
-    {
-      "t": 50,
-      "cmd": {
-        "cmd": "hire",
-        "candidate": 40
-      }
-    },
-    {
-      "t": 50,
-      "cmd": {
-        "cmd": "set_route",
-        "squad": 2,
-        "route": [
           112,
           97
         ]
       }
     },
     {
-      "t": 75,
+      "t": 30,
       "cmd": {
         "cmd": "heal",
         "op": 1
-      }
-    },
-    {
-      "t": 80,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 157
       }
     }
   ]

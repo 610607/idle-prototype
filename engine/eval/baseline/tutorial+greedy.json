@@ -627,12 +627,12 @@
     "payoff.auto_share.d1": [
       0.10526315789473684,
       0.08737864077669903,
-      0.10476190476190476,
+      0.10377358490566038,
       0.102803738317757,
       0.09090909090909091,
       0.10909090909090909,
       0.11214953271028037,
-      0.1
+      0.0990990990990991
     ],
     "payoff.auto_share.d2": [
       0.14414414414414414,
@@ -2465,34 +2465,34 @@
       null
     ],
     "tutorial.commands": [
-      25.0,
-      27.0,
-      21.0,
-      27.0,
-      26.0,
-      21.0,
-      24.0,
-      24.0
+      16.0,
+      16.0,
+      14.0,
+      16.0,
+      16.0,
+      16.0,
+      16.0,
+      14.0
     ],
     "tutorial.first_short": [
-      11.0,
-      11.0,
-      7.0,
-      10.0,
-      10.0,
-      7.0,
-      10.0,
-      7.0
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
     ],
     "tutorial.longest_idle": [
-      20.0,
-      25.0,
-      20.0,
-      20.0,
-      20.0,
-      20.0,
-      20.0,
-      20.0
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0
     ],
     "tutorial.secs.clinic": [
       10.0,
@@ -2535,14 +2535,14 @@
       10.0
     ],
     "tutorial.secs.first_short": [
-      52.0,
-      52.0,
-      30.0,
-      45.0,
-      45.0,
-      30.0,
-      45.0,
-      30.0
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
     ],
     "tutorial.secs.first_win": [
       5.0,
@@ -2555,33 +2555,33 @@
       5.0
     ],
     "tutorial.secs.gate_stop": [
-      52.0,
-      52.0,
-      60.0,
-      52.0,
-      52.0,
       null,
-      52.0,
-      60.0
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
     ],
     "tutorial.secs.gate_won": [
-      79.0,
-      109.0,
-      79.0,
-      99.0,
-      107.0,
-      65.0,
-      79.0,
-      123.0
+      35.0,
+      35.0,
+      35.0,
+      35.0,
+      35.0,
+      35.0,
+      35.0,
+      35.0
     ],
     "tutorial.secs.low_hp": [
-      30.0,
-      45.0,
+      null,
+      25.0,
       5.0,
-      30.0,
-      30.0,
+      25.0,
+      25.0,
       5.0,
-      30.0,
+      25.0,
       5.0
     ],
     "tutorial.secs.office_founded": [
@@ -2595,14 +2595,14 @@
       25.0
     ],
     "tutorial.secs.residents": [
-      50.0,
-      50.0,
-      55.0,
-      50.0,
-      50.0,
-      55.0,
-      50.0,
-      55.0
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
     ],
     "tutorial.secs.route_set": [
       25.0,
@@ -2625,44 +2625,44 @@
       5.0
     ],
     "tutorial.secs.striker": [
-      50.0,
-      50.0,
-      55.0,
-      50.0,
-      50.0,
-      55.0,
-      50.0,
-      55.0
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0
     ],
     "tutorial.secs.striker_hired": [
-      50.0,
-      50.0,
-      55.0,
-      50.0,
-      50.0,
-      55.0,
-      50.0,
-      55.0
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0
     ]
   },
   "commands": {
     "build": 432,
     "choose_map": 8,
-    "claim": 305,
+    "claim": 285,
     "claim_task": 71,
     "counter": 7,
     "dispatch": 40,
     "found_department": 47,
     "garrison": 292,
-    "heal": 70,
+    "heal": 55,
     "hire": 45,
     "leave_map": 8,
     "pick_doctrine": 60,
     "research": 60,
     "set_med_line": 8,
-    "set_route": 596,
+    "set_route": 562,
     "set_rule": 24,
     "upgrade": 359
   },
-  "build": "652f9d41"
+  "build": "455d39a0"
 }
