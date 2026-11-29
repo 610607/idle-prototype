@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 15;
+pub const SAVE_VERSION: u32 = 16;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -272,9 +272,10 @@ pub struct State {
     /// A district: residents, trust, talent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub district: Option<Box<District>>,
-    /// The item an operative carries: the item's entity. Until the equipment slot takes it (C2).
+    /// An operative's equipment slot: the container the item it carries is in. Opened when the
+    /// operative enters a cycle's store (`Cycle::admit`, `Cycle::muster`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub equipment: Option<EntityId>,
+    pub gear: Option<ContainerId>,
 }
 
 /// An operative: an entity whose definition is its class, with a persona and a fighter block.
@@ -361,7 +362,7 @@ impl SealedSpecial {
             State {
                 persona: Some(Box::new(self.persona.clone())),
                 fighter: Some(Fighter::default()),
-                equipment: None,
+                gear: None,
                 ..Default::default()
             },
         )
@@ -602,15 +603,9 @@ pub struct Cycle {
     /// Fractional production carried between hours (x10000).
     #[serde(default)]
     pub carry: [i64; crate::mech::economy::RES_N],
-    /// The stash: item entities in the order they came in (an item taken off goes to the end).
-    pub inventory: Vec<EntityId>,
     pub stats: CycleStats,
     #[serde(default)]
     pub core_cut: i32,
-    /// 条令 held this cycle (bought through research or brought from the knowledge base).
-    /// Doctrine entities, in the order they were gained.
-    #[serde(default)]
-    pub doctrines: Vec<EntityId>,
     /// Pending research draw: pick one of these.
     #[serde(default)]
     pub research_offers: Vec<String>,

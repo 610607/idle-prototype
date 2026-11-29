@@ -532,11 +532,10 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
     let (d, p) = (op.origin_district, op.origin_prof.clone());
     let name = op.name.clone();
     unassign(state, op_id);
+    // What they carried goes back to the stash.
+    state.cycle.unequip(op_id);
     let id = state.cycle.roster.remove(pos);
-    let op = state.cycle.entities.remove(id).expect("roster entity");
-    if let Some(eq) = op.state.equipment {
-        state.cycle.inventory.push(eq);
-    }
+    state.cycle.entities.remove(id).expect("roster entity");
     let note = match (d, p) {
         (Some(d), Some(p)) => {
             *state
@@ -713,22 +712,12 @@ pub fn equip(state: &mut GameState, op_id: u32, item: Option<&str>) -> ActResult
     if state.op(op_id).is_none() {
         return Err(t!("err.no_op"));
     }
-    let mut new = None;
-    if let Some(it) = item {
-        // Several of one item can be in the stash: the first in stash order is the one put on.
-        let pos = state
-            .cycle
-            .inventory()
-            .position(|x| x == it)
-            .ok_or_else(|| t!("err.no_item"))?;
-        new = Some(state.cycle.inventory.remove(pos));
-    }
-    let op = state.op_mut(op_id).unwrap();
-    let old = op.state.equipment.take();
-    op.state.equipment = new;
-    if let Some(o) = old {
-        state.cycle.inventory.push(o);
-    }
+    // Several of one item can be in the stash: the first in stash order is the one put on.
+    let new = match item {
+        Some(it) => Some(state.cycle.stashed(it).ok_or_else(|| t!("err.no_item"))?),
+        None => None,
+    };
+    state.cycle.equip(op_id, new);
     Ok(())
 }
 

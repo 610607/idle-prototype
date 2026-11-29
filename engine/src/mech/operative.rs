@@ -112,7 +112,7 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
         State {
             persona: Some(Box::new(persona)),
             fighter: Some(Fighter::default()),
-            equipment: None,
+            gear: None,
             ..Default::default()
         },
     )

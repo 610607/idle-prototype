@@ -16,7 +16,7 @@
 //! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
-use crate::data::defs::Deploy;
+use crate::data::defs::{cat, Deploy};
 use crate::data::{content, hooks, Row};
 use crate::kernel::entity::{
     ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, HIGH, TILE_BASE,
@@ -64,14 +64,35 @@ impl<'a> Built<'a> {
 pub const BENCH: ContainerId = ContainerId(0);
 /// The candidate pool: people who have turned up and are not hired yet.
 pub const POOL: ContainerId = ContainerId(1);
+/// The stash: items nobody carries, in the order they came in (an item taken off someone goes
+/// to the end).
+pub const STASH: ContainerId = ContainerId(2);
+/// The doctrine slots: doctrines held this cycle, in the order they were gained. They hang on the
+/// faction once there is one (C4); doctrines are global today.
+pub const SHELF: ContainerId = ContainerId(3);
+
+/// What a container is for (`Container::role`): `Cycle::fits` decides by it.
+pub mod role {
+    pub const BENCH: u16 = 0;
+    pub const POOL: u16 = 1;
+    /// A squad's lineup.
+    pub const LINEUP: u16 = 2;
+    /// An operative's equipment slot.
+    pub const GEAR: u16 = 3;
+    pub const STASH: u16 = 4;
+    pub const DOCTRINE: u16 = 5;
+}
+
 /// A lineup has a front and a back row.
 const ROWS: u16 = 2;
 
 /// A cycle's entity store as it starts: empty, with the bench and the candidate pool open.
 pub fn fresh_store() -> Store<State> {
     let mut s = Store::default();
-    assert_eq!(s.open(None, Shape::Bag), BENCH);
-    assert_eq!(s.open(None, Shape::Bag), POOL);
+    assert_eq!(s.open(None, role::BENCH, Shape::Bag), BENCH);
+    assert_eq!(s.open(None, role::POOL, Shape::Bag), POOL);
+    assert_eq!(s.open(None, role::STASH, Shape::Rows(1)), STASH);
+    assert_eq!(s.open(None, role::DOCTRINE, Shape::Rows(1)), SHELF);
     s
 }
 
@@ -308,7 +329,7 @@ impl Cycle {
 
     /// The equipment an operative carries (by item id).
     pub fn equipment(&self, op: &Operative) -> Option<&str> {
-        op.state.equipment.map(|id| self.def_of(id))
+        self.worn(op).map(|id| self.def_of(id))
     }
 
     /// Operatives neither in a squad nor on a garrison, in roster order.
@@ -388,7 +409,9 @@ impl Cycle {
     /// Form a squad: a new entity, last in order, with an empty lineup.
     pub fn add_squad(&mut self, mut squad: Squad) {
         let id = self.entities.alloc_high();
-        squad.lineup = self.entities.open(Some(id), Shape::Rows(ROWS));
+        squad.lineup = self
+            .entities
+            .open(Some(id), role::LINEUP, Shape::Rows(ROWS));
         self.entities.insert(Entity::new(
             id,
             hooks::KIND_SQUAD,
@@ -472,15 +495,30 @@ impl Cycle {
             return false;
         };
         let def = content().def(&e.def);
-        let fighter = def.and_then(|d| d.fighter.as_ref());
-        let kind = match c.owner.and_then(|o| self.entities.get(o)) {
-            // A squad's lineup takes what fights on the field.
-            Some(o) if o.state.squad.is_some() => {
-                fighter.is_some_and(|f| f.deploy == Deploy::Field)
-            }
-            Some(_) => false,
+        let fitting = |slot: &str| {
+            def.and_then(|d| d.fitting.as_ref())
+                .is_some_and(|f| f.slot == slot)
+        };
+        let kind = match c.role {
             // The bench and the candidate pool take people.
-            None => e.state.persona.is_some(),
+            role::BENCH | role::POOL => e.state.persona.is_some(),
+            // A squad's lineup takes what fights on the field.
+            role::LINEUP => def
+                .and_then(|d| d.fighter.as_ref())
+                .is_some_and(|f| f.deploy == Deploy::Field),
+            // An equipment slot takes what fits that slot on a host of its owner's category.
+            role::GEAR => {
+                let host = c
+                    .owner
+                    .and_then(|o| self.entities.get(o))
+                    .and_then(|o| content().def(&o.def));
+                def.and_then(|d| d.fitting.as_ref()).is_some_and(|f| {
+                    f.slot == cat::EQUIPMENT && host.is_some_and(|h| h.has_tag(&f.host))
+                })
+            }
+            role::STASH => fitting(cat::EQUIPMENT),
+            role::DOCTRINE => fitting(cat::DOCTRINE),
+            _ => false,
         };
         let free = match (c.shape, to.slot) {
             (Shape::Bag, None) => true,
@@ -582,7 +620,7 @@ impl Cycle {
     pub fn muster(&mut self, ops: Vec<Operative>, squad: u32, first: &[u32]) {
         self.roster = ops.iter().map(|o| o.id).collect();
         for op in ops {
-            self.entities.insert(op);
+            self.enter(op);
         }
         for id in self.roster_ids() {
             self.bench(id);
@@ -598,7 +636,88 @@ impl Cycle {
             container: POOL,
             slot: None,
         });
+        self.enter(op);
+    }
+
+    /// Put an operative's entity in the store, with its equipment slot.
+    fn enter(&mut self, mut op: Operative) {
+        op.state.gear = Some(self.entities.open(Some(op.id), role::GEAR, Shape::Slots(1)));
         self.entities.insert(op);
+    }
+
+    /// Put `id` at the end of an ordered container (the stash, the doctrine slots).
+    fn append(&mut self, c: ContainerId, id: EntityId) {
+        self.entities.take(id);
+        let last = self.entities.within(c).next_back().and_then(|(s, _)| s);
+        if last == Some(u16::MAX) {
+            // Out of order numbers: close the gaps.
+            let all: Vec<EntityId> = self.entities.within(c).map(|(_, e)| e).collect();
+            for (k, e) in all.into_iter().enumerate() {
+                self.entities.place(
+                    e,
+                    Place {
+                        container: c,
+                        slot: Some(k as u16),
+                    },
+                );
+            }
+            return self.append(c, id);
+        }
+        let to = Place {
+            container: c,
+            slot: Some(last.map_or(0, |s| s + 1)),
+        };
+        debug_assert!(
+            self.fits(id, to),
+            "{} does not belong there",
+            self.def_of(id)
+        );
+        self.entities.place(id, to);
+    }
+
+    /// The item entity an operative carries.
+    pub fn worn(&self, op: &Operative) -> Option<EntityId> {
+        self.entities.within(op.state.gear?).next().map(|(_, e)| e)
+    }
+
+    /// The first item of definition `def` in the stash.
+    pub fn stashed(&self, def: &str) -> Option<EntityId> {
+        self.entities
+            .within(STASH)
+            .map(|(_, e)| e)
+            .find(|e| self.def_of(*e) == def)
+    }
+
+    /// Take off what an operative carries: it goes to the end of the stash.
+    pub fn unequip(&mut self, op: u32) {
+        if let Some(old) = self.operative(op).and_then(|o| self.worn(o)) {
+            self.append(STASH, old);
+        }
+    }
+
+    /// Put item `item` (from the stash) on an operative, or nothing; what they carried goes to
+    /// the end of the stash.
+    pub fn equip(&mut self, op: u32, item: Option<EntityId>) {
+        let Some(gear) = self.operative(op).and_then(|o| o.state.gear) else {
+            return;
+        };
+        let old = self.entities.within(gear).next().map(|(_, e)| e);
+        if let Some(o) = old {
+            self.entities.take(o);
+        }
+        if let Some(new) = item {
+            let placed = self.place(
+                new,
+                Place {
+                    container: gear,
+                    slot: Some(0),
+                },
+            );
+            debug_assert!(placed, "{} is not equipment", self.def_of(new));
+        }
+        if let Some(o) = old {
+            self.append(STASH, o);
+        }
     }
 
     // ---- candidates, stash, doctrines ----
@@ -637,11 +756,11 @@ impl Cycle {
     /// Items in the stash (by item id), in stash order: the order they came in, an item taken
     /// off someone going to the end.
     pub fn inventory(&self) -> impl Iterator<Item = &str> + '_ {
-        self.inventory.iter().map(|id| self.def_of(*id))
+        self.entities.within(STASH).map(|(_, e)| self.def_of(e))
     }
 
     pub fn inventory_len(&self) -> usize {
-        self.inventory.len()
+        self.entities.within(STASH).len()
     }
 
     /// Whether this cycle has the item: in the stash or carried by someone on the roster.
@@ -652,7 +771,7 @@ impl Cycle {
 
     /// Doctrines held this cycle (by doctrine id), in the order they were gained.
     pub fn doctrines(&self) -> impl Iterator<Item = &str> + '_ {
-        self.doctrines.iter().map(|id| self.def_of(*id))
+        self.entities.within(SHELF).map(|(_, e)| self.def_of(e))
     }
 
     /// The held doctrines as a list (for functions that take one).
@@ -665,7 +784,7 @@ impl Cycle {
     }
 
     pub fn doctrine_count(&self) -> usize {
-        self.doctrines.len()
+        self.entities.within(SHELF).len()
     }
 
     // ---- instances (B3): items and doctrines are entities ----
@@ -681,21 +800,22 @@ impl Cycle {
     /// A new item, at the end of the stash.
     pub fn stash(&mut self, def: &str) -> EntityId {
         let id = self.instance(def);
-        self.inventory.push(id);
+        self.append(STASH, id);
         id
     }
 
     /// A new doctrine, held from now on.
     pub fn hold_doctrine(&mut self, def: &str) -> EntityId {
         let id = self.instance(def);
-        self.doctrines.push(id);
+        self.append(SHELF, id);
         id
     }
 
     /// What a cycle starts with: the stash is exactly the sealed items and the held doctrines exactly
     /// the filed ones. Instances are numbered in list order, items first.
     pub fn restock(&mut self, sealed: &[String], archive: &[String]) {
-        for id in std::mem::take(&mut self.inventory) {
+        let old: Vec<EntityId> = self.entities.within(STASH).map(|(_, e)| e).collect();
+        for id in old {
             self.entities.remove(id);
         }
         for d in sealed {
@@ -706,7 +826,8 @@ impl Cycle {
 
     /// Replace the held doctrines with instances of `defs`, in that order (scratch copies and tests).
     pub fn set_doctrines<'a>(&mut self, defs: impl IntoIterator<Item = &'a str>) {
-        for id in std::mem::take(&mut self.doctrines) {
+        let old: Vec<EntityId> = self.entities.within(SHELF).map(|(_, e)| e).collect();
+        for id in old {
             self.entities.remove(id);
         }
         for d in defs {
