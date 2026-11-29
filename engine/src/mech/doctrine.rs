@@ -4,8 +4,9 @@
 //! that go off light up the codex; a few doctrines can be filed in the 知识库 to start every cycle.
 
 use crate::data::hooks;
-use crate::data::{balance, content, DoctrineDef, OrgPerks, TraitEffect};
+use crate::data::{balance, content, DoctrineDef, OrgPerks};
 use crate::mech::actions::ActResult;
+use crate::mech::attrs;
 use crate::mech::combat::{BattleInput, BattleReport};
 use crate::mech::state::*;
 use crate::{l10n, t, txt};
@@ -191,21 +192,9 @@ pub fn apply(held: &[String], input: &mut BattleInput) {
         };
         for u in input.allies.iter_mut().filter(|u| !u.fixture) {
             for e in &d.effects {
-                match e {
-                    TraitEffect::Stat {
-                        hp,
-                        atk,
-                        def,
-                        spd,
-                        pp,
-                    } => {
-                        u.max_hp += hp;
-                        u.atk += atk;
-                        u.def += def;
-                        u.spd += spd;
-                        u.pp += pp;
-                    }
-                    _ => u.effects.push((format!("doctrine:{id}"), e.clone())),
+                match attrs::Mod::of_effect(e) {
+                    Some(m) => attrs::put(u, [m]),
+                    None => u.effects.push((format!("doctrine:{id}"), e.clone())),
                 }
             }
         }
@@ -238,6 +227,7 @@ pub fn note(state: &mut GameState, report: &BattleReport) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::TraitEffect;
     use crate::mech::sim::{choose_map, collapse, new_game};
 
     fn started(seed: u64) -> GameState {

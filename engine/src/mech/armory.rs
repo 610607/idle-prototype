@@ -116,16 +116,9 @@ pub fn total_bp(levels: &Levels, target: ArmoryTarget) -> (i64, i64) {
 /// Strengthen the allies of a battle: operatives by the squad tracks, militia and the HQ guard
 /// by the militia tracks. Facility fixtures stay as built.
 pub fn apply(levels: &Levels, input: &mut BattleInput) {
-    let squad = total_bp(levels, ArmoryTarget::Squad);
-    let militia = total_bp(levels, ArmoryTarget::Militia);
     for u in input.allies.iter_mut().filter(|u| !u.fixture) {
-        let (hp, atk) = if u.key.starts_with("op:") {
-            squad
-        } else {
-            militia
-        };
-        u.max_hp = (u.max_hp as i64 * hp / 10_000).max(1) as i32;
-        u.atk = (u.atk as i64 * atk / 10_000).max(1) as i32;
+        let mods = crate::mech::attrs::faction(levels, &u.def_id);
+        crate::mech::attrs::put(u, mods);
     }
 }
 

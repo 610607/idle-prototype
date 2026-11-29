@@ -1,0 +1,433 @@
+//! 属性管线：一个实体在某个场合下的数值，只在这里算。
+//!
+//! `attrs_of(&Probe, &Scene)` is the one place numbers come from. Modifiers are collected in a
+//! fixed order, which is part of the spec (every step is integer arithmetic that truncates):
+//!
+//! 1. the definition's base values (class, enemy, facility);
+//! 2. what the entity's own state gives (an operative's nine attributes);
+//! 3. its own effects (traits, then grown traits);
+//! 4. what sits in its slots (equipment);
+//! 5. the scene (ring and danger scaling for enemies, head-count for militia, the HQ guard);
+//! 6. the host container (doctrines);
+//! 7. the faction (军械, by the definition's category tag).
+//!
+//! `attrs(state, id, scene)` only builds the `Probe` from the entity table. Callers that measure
+//! something that is not in a state (evalkit) build a `Probe` themselves.
+//!
+//! Battles are still assembled in two moves — units first (stages 1 to 5), then the side-wide
+//! bonuses over the whole `BattleInput` (`doctrine::apply`, `armory::apply`). Those two hand the
+//! very same stage 6 and 7 modifiers to units that are already built, through [`put`].
+
+use crate::data::defs::{cat, Deploy, EntityDef};
+use crate::data::{balance, content, hooks, ArmoryTarget, Stat, TraitEffect};
+use crate::mech::armory::{self, Levels};
+use crate::mech::combat::UnitSpec;
+use crate::mech::state::{GameState, Persona};
+
+/// The attribute every fighter without a persona has (enemies, militia, the HQ guard).
+pub const PLAIN_STAT: i32 = 50;
+/// The attribute of a facility standing with the defenders.
+pub const SUPPORT_STAT: i32 = 55;
+
+/// The numbers of one entity in one scene.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Attrs {
+    pub hp: i32,
+    pub atk: i32,
+    pub def: i32,
+    pub spd: i32,
+    pub ap: i32,
+    pub pp: i32,
+    pub stats: [i32; 9],
+}
+
+/// One modifier. The three shapes are the three things today's rules do to a number.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Mod {
+    /// Plain addition (may go below 1: only `Floor` lifts it back).
+    Add {
+        hp: i32,
+        atk: i32,
+        def: i32,
+        spd: i32,
+        pp: i32,
+    },
+    /// HP and attack times a basis-point factor, rounded down.
+    Scale { hp_bp: i64, atk_bp: i64 },
+    /// HP and attack are at least 1.
+    Floor,
+}
+
+impl Mod {
+    pub fn add_def(def: i32) -> Mod {
+        Mod::Add {
+            hp: 0,
+            atk: 0,
+            def,
+            spd: 0,
+            pp: 0,
+        }
+    }
+
+    /// The modifier a stat effect stands for (other effects carry no numbers).
+    pub fn of_effect(e: &TraitEffect) -> Option<Mod> {
+        match e {
+            TraitEffect::Stat {
+                hp,
+                atk,
+                def,
+                spd,
+                pp,
+            } => Some(Mod::Add {
+                hp: *hp,
+                atk: *atk,
+                def: *def,
+                spd: *spd,
+                pp: *pp,
+            }),
+            _ => None,
+        }
+    }
+}
+
+impl Attrs {
+    pub fn put(&mut self, m: &Mod) {
+        match m {
+            Mod::Add {
+                hp,
+                atk,
+                def,
+                spd,
+                pp,
+            } => {
+                self.hp += hp;
+                self.atk += atk;
+                self.def += def;
+                self.spd += spd;
+                self.pp += pp;
+            }
+            Mod::Scale { hp_bp, atk_bp } => {
+                self.hp = (self.hp as i64 * hp_bp / 10_000) as i32;
+                self.atk = (self.atk as i64 * atk_bp / 10_000) as i32;
+            }
+            Mod::Floor => {
+                self.hp = self.hp.max(1);
+                self.atk = self.atk.max(1);
+            }
+        }
+    }
+
+    fn all(&mut self, mods: impl IntoIterator<Item = Mod>) {
+        for m in mods {
+            self.put(&m);
+        }
+    }
+}
+
+/// A self-contained description of an entity: enough to compute its attributes without a state.
+#[derive(Clone, Debug)]
+pub struct Probe<'a> {
+    /// Definition id (class, enemy, defender, facility).
+    pub def: &'a str,
+    /// Quality tier (an operative's rarity; 0 for everything else).
+    pub tier: u8,
+    /// The operative block, for entities that have one.
+    pub persona: Option<&'a Persona>,
+    /// Definitions of what sits in its slots (equipment).
+    pub fitted: Vec<&'a str>,
+}
+
+impl<'a> Probe<'a> {
+    /// A bare definition: no persona, nothing fitted.
+    pub fn plain(def: &'a str) -> Probe<'a> {
+        Probe {
+            def,
+            tier: 0,
+            persona: None,
+            fitted: vec![],
+        }
+    }
+
+    /// The same entity carrying `item` instead of whatever it has fitted.
+    pub fn with_item(mut self, item: Option<&'a str>) -> Probe<'a> {
+        self.fitted = item.into_iter().collect();
+        self
+    }
+
+    fn entity(&self) -> &'static EntityDef {
+        content()
+            .def(self.def)
+            .unwrap_or_else(|| panic!("{} has no definition", self.def))
+    }
+}
+
+/// Where the entity stands when its numbers are asked for.
+#[derive(Clone, Debug, Default)]
+pub struct Scene<'a> {
+    /// An enemy's ring and its strength multiplier (attention, modifiers), in basis points.
+    pub ring: Option<(i32, i32)>,
+    /// Militia workers behind a militia unit.
+    pub militia: i32,
+    /// Doctrines held by the host (stage 6). `None`: not asked for.
+    pub doctrines: Option<&'a [String]>,
+    /// The faction's 军械 (stage 7). `None`: not asked for.
+    pub armory: Option<&'a Levels>,
+}
+
+impl Scene<'_> {
+    /// Nothing around: the entity's own numbers (stages 1 to 4, and what stage 5 gives everywhere).
+    pub fn bare() -> Scene<'static> {
+        Scene::default()
+    }
+}
+
+/// Stage 2: an operative's nine attributes turned into numbers.
+fn own_state(d: &EntityDef, p: &Persona) -> Mod {
+    let s = |k: Stat| p.stats[k.idx()];
+    let atk = d
+        .fighter()
+        .atk_stat
+        .map(|k| (s(k) - 50) / 6)
+        .unwrap_or_default();
+    Mod::Add {
+        hp: (s(Stat::Con) + s(Stat::Siz) - 100) / 3,
+        atk,
+        def: (s(Stat::Con) - 50) / 15,
+        spd: (s(Stat::Dex) - 50) / 8,
+        pp: 0,
+    }
+}
+
+/// Stage 3: traits, then grown traits.
+fn own_effects(p: &Persona) -> Vec<Mod> {
+    let c = content();
+    p.traits
+        .iter()
+        .chain(p.exp_traits.iter())
+        .filter_map(|t| c.traits.get(t))
+        .flat_map(|t| t.effects.iter().filter_map(Mod::of_effect))
+        .collect()
+}
+
+/// Stage 4: what is fitted (equipment).
+fn fitted(items: &[&str]) -> Vec<Mod> {
+    let c = content();
+    items
+        .iter()
+        .filter_map(|id| c.equip(id))
+        .flat_map(|e| e.effects.iter().filter_map(Mod::of_effect))
+        .collect()
+}
+
+/// Stage 5: what the scene gives this definition.
+fn scene_mods(d: &EntityDef, scene: &Scene) -> Vec<Mod> {
+    let b = balance();
+    let mut out = Vec::new();
+    if let Some((ring, mult_bp)) = scene.ring {
+        let table = &b.enemy_ring_bp;
+        let ring_bp = table
+            .get(ring.max(0) as usize)
+            .or(table.last())
+            .copied()
+            .unwrap_or(10_000) as i64;
+        out.push(Mod::Scale {
+            hp_bp: ring_bp,
+            atk_bp: ring_bp,
+        });
+        out.push(Mod::Scale {
+            hp_bp: mult_bp as i64,
+            atk_bp: mult_bp as i64,
+        });
+        out.push(Mod::Floor);
+        out.push(Mod::add_def((ring - 1).max(0) / 2));
+    }
+    if d.id == hooks::MILITIA_UNIT {
+        let m = scene.militia;
+        out.push(Mod::Add {
+            hp: b.militia_base_hp + b.militia_hp_per * m,
+            atk: b.militia_atk_base + b.militia_atk_per_2 * m / 2,
+            def: m / 3,
+            spd: 0,
+            pp: 0,
+        });
+    }
+    if d.id == hooks::HQ_GUARD {
+        out.push(Mod::Add {
+            hp: b.hq_guard_hp,
+            atk: b.hq_guard_atk,
+            def: 0,
+            spd: 0,
+            pp: 0,
+        });
+    }
+    out
+}
+
+/// Stage 6: the stat part of the doctrines the host holds, in the order held.
+pub fn host(doctrines: &[String]) -> Vec<Mod> {
+    let c = content();
+    doctrines
+        .iter()
+        .filter_map(|id| c.doctrine(id))
+        .flat_map(|d| d.effects.iter().filter_map(Mod::of_effect))
+        .collect()
+}
+
+/// Stage 7: 军械. Operatives take the squad tracks; every other definition takes the militia tracks.
+pub fn faction(levels: &Levels, def: &str) -> Vec<Mod> {
+    let squad = content()
+        .def(def)
+        .is_some_and(|d| d.has_tag(cat::OPERATIVE));
+    let target = if squad {
+        ArmoryTarget::Squad
+    } else {
+        ArmoryTarget::Militia
+    };
+    let (hp_bp, atk_bp) = armory::total_bp(levels, target);
+    vec![Mod::Scale { hp_bp, atk_bp }, Mod::Floor]
+}
+
+/// The attributes of what `probe` describes, standing in `scene`.
+pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
+    let d = probe.entity();
+    let f = d.fighter();
+    let support = f.deploy == Deploy::Support;
+    // 1. Definition.
+    let mut a = Attrs {
+        hp: f.base.hp,
+        atk: f.base.atk,
+        def: f.base.def,
+        spd: f.base.spd,
+        ap: f.base.ap,
+        pp: f.base.pp,
+        stats: match probe.persona {
+            Some(p) => p.stats,
+            None if support => [SUPPORT_STAT; 9],
+            None => [PLAIN_STAT; 9],
+        },
+    };
+    if let Some(p) = probe.persona {
+        // 2. Own state.
+        a.put(&own_state(d, p));
+        // 3. Own effects.
+        a.all(own_effects(p));
+    }
+    // 4. Fitted items.
+    a.all(fitted(&probe.fitted));
+    if probe.persona.is_some() {
+        a.put(&Mod::Floor);
+    }
+    // 5. Scene.
+    a.all(scene_mods(d, scene));
+    // A facility standing with the defenders stays as built.
+    if !support {
+        // 6. Host container.
+        if let Some(held) = scene.doctrines {
+            a.all(host(held));
+        }
+        // 7. Faction.
+        if let Some(levels) = scene.armory {
+            a.all(faction(levels, probe.def));
+        }
+    }
+    a
+}
+
+/// The attributes of operative `id` in `state` (a roster member or a candidate), in `scene`.
+pub fn attrs(state: &GameState, id: u32, scene: &Scene) -> Option<Attrs> {
+    let op = state.op(id)?;
+    Some(attrs_of(&crate::mech::operative::probe(op), scene))
+}
+
+/// Hand modifiers to a battle unit that is already built (stages 6 and 7 over a `BattleInput`).
+pub fn put(u: &mut UnitSpec, mods: impl IntoIterator<Item = Mod>) {
+    let mut a = Attrs {
+        hp: u.max_hp,
+        atk: u.atk,
+        def: u.def,
+        spd: u.spd,
+        ap: u.ap,
+        pp: u.pp,
+        stats: u.stats,
+    };
+    a.all(mods);
+    u.max_hp = a.hp;
+    u.atk = a.atk;
+    u.def = a.def;
+    u.spd = a.spd;
+    u.pp = a.pp;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_step_rounds_down_on_its_own() {
+        let mut a = Attrs {
+            hp: 19,
+            atk: 7,
+            def: 0,
+            spd: 0,
+            ap: 0,
+            pp: 0,
+            stats: [PLAIN_STAT; 9],
+        };
+        a.put(&Mod::Scale {
+            hp_bp: 15_000,
+            atk_bp: 1_000,
+        });
+        assert_eq!((a.hp, a.atk), (28, 0));
+        a.put(&Mod::Floor);
+        assert_eq!((a.hp, a.atk), (28, 1));
+    }
+
+    #[test]
+    fn the_whole_pipeline_matches_the_two_step_assembly() {
+        // Stages 6 and 7 asked for in the scene give the same numbers as handing them to a unit
+        // built without them (what battles do).
+        let mut state = crate::mech::sim::new_game(7, 999_997_200, "test");
+        crate::mech::sim::choose_map(&mut state, 0).unwrap();
+        let op = state
+            .cycle
+            .operatives()
+            .next()
+            .expect("a starting operative");
+        let held: Vec<String> = content()
+            .doctrines
+            .iter()
+            .take(2)
+            .map(|d| d.id.clone())
+            .collect();
+        let mut levels = Levels::default();
+        for d in content().armory.iter() {
+            levels.insert(
+                d.id.clone(),
+                armory::Track {
+                    level: 3,
+                    breaks: 0,
+                },
+            );
+        }
+        let probe = crate::mech::operative::probe(op);
+        let whole = attrs_of(
+            &probe,
+            &Scene {
+                doctrines: Some(&held),
+                armory: Some(&levels),
+                ..Scene::bare()
+            },
+        );
+        let mut u = crate::mech::operative::spec(op);
+        put(&mut u, host(&held));
+        let mods = faction(&levels, &u.def_id);
+        put(&mut u, mods);
+        assert_eq!(
+            (whole.hp, whole.atk, whole.def, whole.spd, whole.pp),
+            (u.max_hp, u.atk, u.def, u.spd, u.pp)
+        );
+        assert_eq!(attrs(&state, op.id.0, &Scene::bare()).map(|a| a.hp), {
+            Some(crate::mech::operative::derived(op).hp)
+        });
+    }
+}

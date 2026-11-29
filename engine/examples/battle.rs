@@ -6,6 +6,7 @@ fn ally(class: &str, key: &str) -> UnitSpec {
     let cl = &content().classes[class];
     UnitSpec {
         key: key.into(),
+        def_id: class.into(),
         name: cl.name.clone(),
         icon: cl.icon.clone(),
         row: cl.row,

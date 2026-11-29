@@ -53,6 +53,7 @@ fn fixture(
 ) -> UnitSpec {
     UnitSpec {
         key: key.into(),
+        def_id: String::new(),
         name: name.into(),
         icon: "fac".into(),
         row: Row::Back,

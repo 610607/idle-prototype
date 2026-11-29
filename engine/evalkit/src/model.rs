@@ -125,6 +125,7 @@ pub fn profile() -> Profile {
     let c = idle_engine::data::content();
     let dummy = UnitSpec {
         key: "dummy".into(),
+        def_id: String::new(),
         name: String::new(),
         icon: String::new(),
         row: idle_engine::data::Row::Front,

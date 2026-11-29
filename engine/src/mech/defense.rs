@@ -7,6 +7,7 @@ use crate::data::hooks;
 use crate::data::maps::Pace;
 use crate::data::{balance, content, FacilityDef, FixtureDef, Row, Tag, TraitEffect};
 use crate::kernel::geom;
+use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::mech::combat::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::pressure;
@@ -31,8 +32,8 @@ pub fn next_surge_after(pace: &Pace, i: u16, t: i64) -> i64 {
 
 /// A defender that is not an operative (the HQ guard, a militia unit), from its definition
 /// (`defenders.json`): row, skills, default orders, defence, speed and points. Health and attack
-/// come from the balance table; `def_bonus` is added to the definition's defence.
-fn defender_unit(id: &str, name: &str, hp: i32, atk: i32, def_bonus: i32) -> UnitSpec {
+/// come from the balance table through the attribute pipeline (`mech::attrs`, the scene stage).
+fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
     let d = content()
         .def(id)
         .unwrap_or_else(|| panic!("defender {id} has no definition"));
@@ -41,18 +42,20 @@ fn defender_unit(id: &str, name: &str, hp: i32, atk: i32, def_bonus: i32) -> Uni
         Orders::Listed(g) => g.clone(),
         Orders::Auto => vec![],
     };
+    let a = attrs_of(&Probe::plain(id), scene);
     UnitSpec {
         key: d.id.clone(),
+        def_id: d.id.clone(),
         name: name.into(),
         icon: d.icon.clone(),
         row: f.row,
-        max_hp: hp,
-        atk,
-        def: f.base.def + def_bonus,
-        spd: f.base.spd,
-        ap: f.base.ap,
-        pp: f.base.pp,
-        stats: [50; 9],
+        max_hp: a.hp,
+        atk: a.atk,
+        def: a.def,
+        spd: a.spd,
+        ap: a.ap,
+        pp: a.pp,
+        stats: a.stats,
         skills: f.skills.clone(),
         gambits,
         effects: vec![],
@@ -64,18 +67,20 @@ fn defender_unit(id: &str, name: &str, hp: i32, atk: i32, def_bonus: i32) -> Uni
 
 /// A facility standing with the defenders (see `FixtureDef`).
 fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
+    let a = attrs_of(&Probe::plain(&f.id), &Scene::bare());
     UnitSpec {
         key: format!("fac:{}", f.id),
+        def_id: f.id.clone(),
         name: f.name.clone(),
         icon: f.icon.clone(),
         row: Row::Back,
-        max_hp: 1,
-        atk: fx.atk,
-        def: 0,
-        spd: 0,
-        ap: 0,
-        pp: 1,
-        stats: [55; 9],
+        max_hp: a.hp,
+        atk: a.atk,
+        def: a.def,
+        spd: a.spd,
+        ap: a.ap,
+        pp: a.pp,
+        stats: a.stats,
         skills: fx.skills.clone(),
         gambits: vec![],
         effects: fx
@@ -91,15 +96,12 @@ fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
 
 /// The base defenders of a tile: HQ guard at HQ, otherwise the district militia.
 pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<UnitSpec> {
-    let b = balance();
     let t = &state.cycle.tiles[tile as usize];
     if t.terrain == Terrain::Hq {
         return vec![defender_unit(
             hooks::HQ_GUARD,
             &t!("unit.hq_guard"),
-            b.hq_guard_hp,
-            b.hq_guard_atk,
-            0,
+            &Scene::bare(),
         )];
     }
     militia_units(economy::militia_of(calc, state.cycle.district_of(tile)))
@@ -132,7 +134,6 @@ pub fn militia_units(m: i32) -> Vec<UnitSpec> {
 
 /// One militia unit backed by `m` militia workers.
 pub fn militia_unit(m: i32) -> UnitSpec {
-    let b = balance();
     let name = if m > 0 {
         t!("unit.militia", n = m)
     } else {
@@ -141,9 +142,10 @@ pub fn militia_unit(m: i32) -> UnitSpec {
     defender_unit(
         hooks::MILITIA_UNIT,
         &name,
-        b.militia_base_hp + b.militia_hp_per * m,
-        b.militia_atk_base + b.militia_atk_per_2 * m / 2,
-        m / 3,
+        &Scene {
+            militia: m,
+            ..Scene::bare()
+        },
     )
 }
 

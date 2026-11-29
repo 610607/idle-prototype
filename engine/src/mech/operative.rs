@@ -5,6 +5,7 @@ use crate::data::{content, Stat, TraitEffect};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
+use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::mech::combat::UnitSpec;
 use crate::mech::state::{Fighter, Operative, Persona, State};
 use crate::txt;
@@ -150,58 +151,48 @@ pub struct Derived {
     pub tactic_slots: usize,
 }
 
-pub fn derived(op: &Operative) -> Derived {
-    let c = content();
-    let class = &c.classes[op.class()];
-    let s = |k: Stat| op.persona().stats[k.idx()];
-    let mut d = Derived {
-        hp: class.base.hp + (s(Stat::Con) + s(Stat::Siz) - 100) / 3,
-        atk: class.base.atk + (s(class.atk_stat) - 50) / 6,
-        def: class.base.def + (s(Stat::Con) - 50) / 15,
-        spd: class.base.spd + (s(Stat::Dex) - 50) / 8,
-        ap: class.base.ap,
-        pp: class.base.pp,
-        tactic_slots: tactic_slots(op),
-    };
-    for (_, e) in effects(op) {
-        if let TraitEffect::Stat {
-            hp,
-            atk,
-            def,
-            spd,
-            pp,
-        } = e
-        {
-            d.hp += hp;
-            d.atk += atk;
-            d.def += def;
-            d.spd += spd;
-            d.pp += pp;
-        }
+/// The self-contained description the attribute pipeline reads (`mech::attrs`).
+pub fn probe(op: &Operative) -> Probe<'_> {
+    Probe {
+        def: op.class(),
+        tier: op.persona().rarity,
+        persona: Some(op.persona()),
+        fitted: op.state.equipment.as_deref().into_iter().collect(),
     }
-    d.hp = d.hp.max(1);
-    d.atk = d.atk.max(1);
-    d
+}
+
+pub fn derived(op: &Operative) -> Derived {
+    let a = attrs_of(&probe(op), &Scene::bare());
+    Derived {
+        hp: a.hp,
+        atk: a.atk,
+        def: a.def,
+        spd: a.spd,
+        ap: a.ap,
+        pp: a.pp,
+        tactic_slots: tactic_slots(op),
+    }
 }
 
 pub fn spec(op: &Operative) -> UnitSpec {
     let c = content();
     let class = &c.classes[op.class()];
-    let d = derived(op);
+    let a = attrs_of(&probe(op), &Scene::bare());
     let mut gambits = op.persona().gambits.clone();
-    gambits.truncate(d.tactic_slots.max(1));
+    gambits.truncate(tactic_slots(op).max(1));
     UnitSpec {
         key: format!("op:{}", op.id.0),
+        def_id: op.class().to_string(),
         name: op.persona().name.render(),
         icon: class.icon.clone(),
         row: class.row,
-        max_hp: d.hp,
-        atk: d.atk,
-        def: d.def,
-        spd: d.spd,
-        ap: d.ap,
-        pp: d.pp,
-        stats: op.persona().stats,
+        max_hp: a.hp,
+        atk: a.atk,
+        def: a.def,
+        spd: a.spd,
+        ap: a.ap,
+        pp: a.pp,
+        stats: a.stats,
         skills: class.skills.clone(),
         gambits,
         effects: effects(op)

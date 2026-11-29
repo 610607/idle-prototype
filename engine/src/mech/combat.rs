@@ -7,9 +7,10 @@
 
 use crate::data::hooks;
 use crate::data::{
-    balance, content, Act, ApplyTo, BaseStats, Cond, Effect, Gambit, ReactionEffect, Row,
-    SkillKind, Stat, Tag, TagBonus, TagEvent, Target, TraitEffect, Trigger,
+    balance, content, Act, ApplyTo, Cond, Effect, Gambit, ReactionEffect, Row, SkillKind, Stat,
+    Tag, TagBonus, TagEvent, Target, TraitEffect, Trigger,
 };
+use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::t;
 use serde::{Deserialize, Serialize};
 
@@ -51,6 +52,10 @@ impl Side {
 pub struct UnitSpec {
     /// Stable key: "op:12" for operatives, enemy content id, "militia", "hq_guard".
     pub key: String,
+    /// Definition id (class, enemy, defender, facility). Not part of reports: it is only read
+    /// while the battle is being assembled (军械 goes by the definition's category).
+    #[serde(skip)]
+    pub def_id: String,
     pub name: String,
     pub icon: String,
     pub row: Row,
@@ -242,15 +247,6 @@ impl BattleReport {
 pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
     let c = content();
     let e = &c.enemies[id];
-    let table = &balance().enemy_ring_bp;
-    let ring_bp = table
-        .get(ring.max(0) as usize)
-        .or(table.last())
-        .copied()
-        .unwrap_or(10_000);
-    let scale = |v: i32| -> i32 {
-        ((v as i64 * ring_bp as i64 / 10_000) * mult_bp as i64 / 10_000).max(1) as i32
-    };
     let mut gambits = Vec::new();
     for s in &e.skills {
         let sk = &c.skills[s];
@@ -279,26 +275,26 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
         }
     }
     // Enemies scale with ring through their stats; their attributes stay average.
-    let BaseStats {
-        hp,
-        atk,
-        def,
-        spd,
-        ap,
-        pp,
-    } = e.base.clone();
+    let a = attrs_of(
+        &Probe::plain(id),
+        &Scene {
+            ring: Some((ring, mult_bp)),
+            ..Scene::bare()
+        },
+    );
     UnitSpec {
         key: e.id.clone(),
+        def_id: e.id.clone(),
         name: e.name.clone(),
         icon: e.icon.clone(),
         row: e.row,
-        max_hp: scale(hp),
-        atk: scale(atk),
-        def: def + (ring - 1).max(0) / 2,
-        spd,
-        ap,
-        pp,
-        stats: [50; 9],
+        max_hp: a.hp,
+        atk: a.atk,
+        def: a.def,
+        spd: a.spd,
+        ap: a.ap,
+        pp: a.pp,
+        stats: a.stats,
         skills: e.skills.clone(),
         gambits,
         effects: vec![],
@@ -2587,6 +2583,7 @@ mod tests {
         let cl = &c.classes[class];
         UnitSpec {
             key: key.into(),
+            def_id: class.into(),
             name: cl.name.clone(),
             icon: cl.icon.clone(),
             row: cl.row,
