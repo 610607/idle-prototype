@@ -4,6 +4,7 @@
 pub mod defs;
 pub mod hooks;
 pub mod maps;
+pub mod sentence;
 pub mod unlocks;
 
 use serde::{Deserialize, Serialize};
