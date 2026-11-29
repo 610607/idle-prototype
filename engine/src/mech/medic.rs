@@ -285,11 +285,7 @@ fn went_down(state: &mut GameState, id: u32, up_from: i64, wipe: bool) {
 pub fn after_battle(state: &mut GameState, report: &BattleReport) {
     let now = state.time;
     for u in &report.units {
-        let Some(id) = u
-            .key
-            .strip_prefix("op:")
-            .and_then(|s| s.parse::<u32>().ok())
-        else {
+        let Some(id) = u.entity.map(|e| e.0) else {
             continue;
         };
         if state.op(id).is_none() {

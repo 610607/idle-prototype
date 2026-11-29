@@ -250,7 +250,7 @@ fn matrix() -> Vec<(String, BattleInput)> {
         let shows = input.ally_tags != bare.ally_tags
             || input.enemy_tags != bare.enemy_tags
             || input.grounding != bare.grounding
-            || input.allies.iter().any(|u| u.fixture)
+            || input.allies.iter().any(|u| u.support())
             || input.allies[0].effects.len() != bare.allies[0].effects.len();
         assert!(shows, "facility {} does not reach the surge", f.id);
         out.push((format!("surge/{}", f.id), input));

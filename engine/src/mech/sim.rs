@@ -60,8 +60,11 @@ pub fn apply_battle_counters(
     won: bool,
     win_counter: &str,
 ) {
-    let key = format!("op:{}", op_id);
-    let Some(u) = report.units.iter().find(|u| u.key == key) else {
+    let Some(u) = report
+        .units
+        .iter()
+        .find(|u| u.entity == Some(crate::kernel::entity::EntityId(op_id)))
+    else {
         return;
     };
     let (shock, erosion, consumed, low) = (

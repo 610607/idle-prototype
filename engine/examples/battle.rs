@@ -21,7 +21,8 @@ fn ally(class: &str, key: &str) -> UnitSpec {
         gambits: cl.gambits.clone(),
         effects: vec![],
         start_tags: vec![],
-        fixture: false,
+        deploy: Default::default(),
+        entity: None,
         damage: 0,
     }
 }

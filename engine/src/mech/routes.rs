@@ -293,8 +293,11 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         inputs.push((tile, input.clone()));
         rounds += report.rounds;
         for m in party.iter_mut() {
-            let key = format!("op:{}", m.id);
-            if let Some(u) = report.units.iter().find(|u| u.key == key) {
+            if let Some(u) = report
+                .units
+                .iter()
+                .find(|u| u.entity == Some(crate::kernel::entity::EntityId(m.id)))
+            {
                 m.hurt = if !u.alive || u.hp <= 0 || report.outcome == Outcome::Wipe {
                     Hurt {
                         damage: m.max,
@@ -309,11 +312,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             }
         }
         for u in &report.units {
-            if let Some(id) = u
-                .key
-                .strip_prefix("op:")
-                .and_then(|s| s.parse::<u32>().ok())
-            {
+            if let Some(id) = u.entity.map(|e| e.0) {
                 let e = counters.entry(id).or_default();
                 *e.entry("shock_received".into()).or_insert(0) +=
                     u.tags_received[crate::data::hooks::shock().idx()];

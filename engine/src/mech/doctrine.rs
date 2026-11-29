@@ -191,11 +191,13 @@ pub fn apply<S: AsRef<str>>(held: impl IntoIterator<Item = S>, input: &mut Battl
         let Some(d) = c.doctrine(id) else {
             continue;
         };
-        for u in input.allies.iter_mut().filter(|u| !u.fixture) {
+        for u in input.allies.iter_mut().filter(|u| !u.support()) {
             for e in &d.effects {
                 match attrs::Mod::of_effect(e) {
                     Some(m) => attrs::put(u, [m]),
-                    None => u.effects.push((format!("doctrine:{id}"), e.clone())),
+                    None => u
+                        .effects
+                        .push((crate::mech::combat::Source::doctrine(id), e.clone())),
                 }
             }
         }
@@ -301,10 +303,9 @@ mod tests {
         for (u, base) in input.allies.iter().zip(&specs) {
             assert_eq!(u.max_hp, base.max_hp + 12);
             assert_eq!(u.def, base.def + 3);
-            assert!(u
-                .effects
-                .iter()
-                .any(|(src, e)| src == "doctrine:react" && *e == TraitEffect::TagReactions));
+            assert!(u.effects.iter().any(|(src, e)| *src
+                == crate::mech::combat::Source::doctrine("react")
+                && *e == TraitEffect::TagReactions));
         }
     }
 

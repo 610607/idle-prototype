@@ -22,7 +22,7 @@ pub fn ehp(u: &UnitSpec) -> f64 {
 pub fn side(units: &[UnitSpec]) -> f64 {
     let (h, d) = units
         .iter()
-        .filter(|u| !u.fixture)
+        .filter(|u| !u.support())
         .fold((0.0, 0.0), |(h, d), u| (h + ehp(u), d + u.atk as f64));
     (h * d).sqrt()
 }

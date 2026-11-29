@@ -2,6 +2,7 @@
 //! Holding keeps wardenship; losing costs 25. At 0 the tile is on alert: it stops producing but
 //! never drops further and is never lost without the player.
 
+use crate::data::defs::Deploy;
 use crate::data::defs::Orders;
 use crate::data::hooks;
 use crate::data::maps::Pace;
@@ -60,7 +61,8 @@ fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
         gambits,
         effects: vec![],
         start_tags: vec![],
-        fixture: false,
+        deploy: f.deploy,
+        entity: None,
         damage: 0,
     }
 }
@@ -86,10 +88,11 @@ fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
         effects: fx
             .effects
             .iter()
-            .map(|e| (format!("fac:{}", f.id), e.clone()))
+            .map(|e| (combat::Source::facility(&f.id), e.clone()))
             .collect(),
         start_tags: vec![],
-        fixture: true,
+        deploy: Deploy::Support,
+        entity: None,
         damage: 0,
     }
 }
@@ -217,7 +220,7 @@ pub fn surge_setup(
         .unwrap_or_default();
     let mut grounding = 0;
     let mut fixtures: Vec<String> = Vec::new();
-    let mut defender_effects: Vec<(String, TraitEffect)> = Vec::new();
+    let mut defender_effects: Vec<(combat::Source, TraitEffect)> = Vec::new();
     for (i, _) in cy.tiles() {
         if !cy.is_owned(i) || cy.is_alert(i) {
             continue;
@@ -246,7 +249,7 @@ pub fn surge_setup(
                     defender_effects.extend(
                         fx.defender_effects
                             .iter()
-                            .map(|e| (format!("fac:{}", f.id), e.clone())),
+                            .map(|e| (combat::Source::facility(&f.id), e.clone())),
                     );
                 }
             }
@@ -258,7 +261,7 @@ pub fn surge_setup(
     if let Some(p) = policy {
         ally_tags.extend(p.defender_tags.iter().cloned());
     }
-    for u in allies.iter_mut().filter(|u| !u.fixture) {
+    for u in allies.iter_mut().filter(|u| !u.support()) {
         u.effects.extend(defender_effects.iter().cloned());
     }
     let mut input = BattleInput {
@@ -524,16 +527,15 @@ mod tests {
             .input
             .allies
             .iter()
-            .any(|u| u.fixture && u.key == "fac:watchtower"));
+            .any(|u| u.support() && u.def_id == "watchtower"));
         // Clinics hand regen to the defenders instead of standing in line.
         s.cycle.build(a, "clinic");
         let calc = economy::calc(&s);
         let setup = surge_setup(&s, &calc, b, None, BattleKind::Surge).unwrap();
-        assert!(!setup.input.allies.iter().any(|u| u.fixture));
-        assert!(setup
-            .input
-            .allies
+        assert!(!setup.input.allies.iter().any(|u| u.support()));
+        assert!(setup.input.allies.iter().all(|u| u
+            .effects
             .iter()
-            .all(|u| u.effects.iter().any(|(src, _)| src == "fac:clinic")));
+            .any(|(src, _)| *src == combat::Source::facility("clinic"))));
     }
 }

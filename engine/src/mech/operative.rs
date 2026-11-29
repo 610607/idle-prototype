@@ -1,6 +1,7 @@
 //! Operatives: 底子 (nine fixed attributes), 本事 (skills and traits), 装备 (one item).
 //! No levels or XP; experience grows new traits from what they actually do.
 
+use crate::data::defs::Deploy;
 use crate::data::{content, Stat, TraitEffect};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
@@ -185,6 +186,7 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
     let mut gambits = op.persona().gambits.clone();
     gambits.truncate(tactic_slots(op).max(1));
     UnitSpec {
+        entity: Some(op.id),
         key: format!("op:{}", op.id.0),
         def_id: op.class().to_string(),
         name: op.persona().name.render(),
@@ -202,9 +204,10 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
         effects: effects(op, item)
             .into_iter()
             .filter(|(_, e)| !matches!(e, TraitEffect::Stat { .. }))
+            .map(|(s, e)| (s.into(), e))
             .collect(),
         start_tags: vec![],
-        fixture: false,
+        deploy: Deploy::Field,
         damage: 0,
     }
 }

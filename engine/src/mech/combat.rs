@@ -5,11 +5,13 @@
 //! points, no floats, fixed iteration order. The log is a cause chain: every reaction points at the
 //! entry that triggered it, and damage lines carry the formula that produced the number.
 
+use crate::data::defs::Deploy;
 use crate::data::hooks;
 use crate::data::{
     balance, content, Act, ApplyTo, Cond, Effect, Gambit, Gauge, ReactionEffect, Row, SkillKind,
     Stacks, Stat, Tag, TagBonus, TagEvent, TakenMode, Target, TraitEffect, Trigger,
 };
+use crate::kernel::entity::{EntityId, HIGH};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::t;
 use serde::{Deserialize, Serialize};
@@ -56,7 +58,12 @@ impl Side {
 /// Everything the battle needs to know about one combatant.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UnitSpec {
-    /// Stable key: "op:12" for operatives, enemy content id, "militia", "hq_guard".
+    /// The entity this unit is, when it is one that outlives the battle (an operative). Enemies,
+    /// militia and guards have none: the battle numbers them itself and forgets them afterwards.
+    #[serde(skip)]
+    pub entity: Option<EntityId>,
+    /// A label for reports and clients (operatives carry their number, the rest their definition
+    /// id). Nothing in the rules reads it: identity is `entity`.
     pub key: String,
     /// Definition id (class, enemy, defender, facility). Not part of reports: it is only read
     /// while the battle is being assembled (军械 goes by the definition's category).
@@ -75,17 +82,107 @@ pub struct UnitSpec {
     pub skills: Vec<String>,
     pub gambits: Vec<Gambit>,
     /// Combat-relevant effects from traits and equipment, with the id of their source.
-    pub effects: Vec<(String, TraitEffect)>,
+    pub effects: Vec<(Source, TraitEffect)>,
     pub start_tags: Vec<(Tag, i32)>,
-    /// A fixture (prototype): a facility standing with the defenders. It cannot be targeted, has no
-    /// turn of its own and never counts toward a side being alive; it only reacts (PP skills) and
-    /// lends its rule changes to its side.
+    /// How the unit stands in the fight (`FighterDef::deploy`). A supporting unit (a facility
+    /// standing with the defenders) cannot be targeted, has no turn of its own and never counts
+    /// toward a side being alive; it only reacts (PP skills) and lends its rule changes to its
+    /// side.
     #[serde(default)]
-    pub fixture: bool,
+    pub deploy: Deploy,
     /// HP missing when the battle starts (an operative's carried wounds, `mech::medic`): the unit
     /// starts at `max_hp - damage`, at least 1. Applied after every bonus to `max_hp`.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub damage: i32,
+}
+
+impl UnitSpec {
+    pub fn support(&self) -> bool {
+        self.deploy == Deploy::Support
+    }
+}
+
+/// Where an effect comes from: a definition id and the table it is in. Nothing reads the table
+/// off the id's spelling.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Source {
+    pub kind: SourceKind,
+    pub id: String,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceKind {
+    /// A trait or an item (they share one namespace), or a bare label from a test or a lab.
+    Trait,
+    Doctrine,
+    Facility,
+}
+
+impl Default for Source {
+    fn default() -> Source {
+        Source::from("")
+    }
+}
+
+impl From<&str> for Source {
+    fn from(id: &str) -> Source {
+        Source {
+            kind: SourceKind::Trait,
+            id: id.to_string(),
+        }
+    }
+}
+
+impl From<String> for Source {
+    fn from(id: String) -> Source {
+        Source {
+            kind: SourceKind::Trait,
+            id,
+        }
+    }
+}
+
+impl Source {
+    pub fn doctrine(id: &str) -> Source {
+        Source {
+            kind: SourceKind::Doctrine,
+            id: id.to_string(),
+        }
+    }
+    pub fn facility(id: &str) -> Source {
+        Source {
+            kind: SourceKind::Facility,
+            id: id.to_string(),
+        }
+    }
+    /// The name a log line shows.
+    fn name(&self) -> String {
+        let c = content();
+        match self.kind {
+            SourceKind::Trait => c
+                .traits
+                .get(&self.id)
+                .map(|t| t.name.clone())
+                .or_else(|| c.equip(&self.id).map(|e| e.name.clone()))
+                .unwrap_or_else(|| self.id.clone()),
+            SourceKind::Doctrine => match c.doctrine(&self.id) {
+                Some(d) => t!("battle.doctrine", name = d.name),
+                None => self.label(),
+            },
+            // A facility has no line of its own here yet: it shows as its label, as it did when
+            // sources were strings (kept as it was; see the refactor notes).
+            SourceKind::Facility => self.label(),
+        }
+    }
+    /// The `source` field of a log entry, spelled as it always was.
+    fn label(&self) -> String {
+        match self.kind {
+            SourceKind::Trait => self.id.clone(),
+            SourceKind::Doctrine => format!("doctrine:{}", self.id),
+            SourceKind::Facility => format!("fac:{}", self.id),
+        }
+    }
 }
 
 fn is_zero(v: &i32) -> bool {
@@ -193,12 +290,20 @@ pub struct SnapUnit {
     pub tags: Stacks,
     pub alive: bool,
     /// A facility standing with the defenders (no HP of its own on the field).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub fixture: bool,
+    #[serde(
+        default,
+        rename = "fixture",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub support: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UnitReport {
+    /// The entity this unit was (see `UnitSpec::entity`). Not kept in saved reports: whoever
+    /// settles a fight reads it from the report it just got.
+    #[serde(skip)]
+    pub entity: Option<EntityId>,
     pub key: String,
     pub name: String,
     pub icon: String,
@@ -305,7 +410,8 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
         gambits,
         effects: vec![],
         start_tags: e.start_tags.clone(),
-        fixture: false,
+        deploy: Deploy::Field,
+        entity: None,
         damage: 0,
     }
 }
@@ -316,7 +422,12 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
 
 #[derive(Clone, Debug)]
 struct Unit {
-    fixture: bool,
+    /// This unit's number for the length of the battle: its own entity number, or a temporary
+    /// one for a unit that is nobody outside it.
+    #[allow(dead_code)]
+    id: EntityId,
+    entity: Option<EntityId>,
+    support: bool,
     key: String,
     name: String,
     icon: String,
@@ -339,7 +450,7 @@ struct Unit {
     stats: [i32; 9],
     skills: Vec<String>,
     gambits: Vec<Gambit>,
-    effects: Vec<(String, TraitEffect)>,
+    effects: Vec<(Source, TraitEffect)>,
     resonance_used: bool,
     dealt: i32,
     taken: i32,
@@ -350,9 +461,11 @@ struct Unit {
 }
 
 impl Unit {
-    fn from_spec(spec: &UnitSpec, side: Side, slot: u8) -> Unit {
+    fn from_spec(spec: &UnitSpec, side: Side, slot: u8, id: EntityId) -> Unit {
         Unit {
-            fixture: spec.fixture,
+            id: spec.entity.unwrap_or(id),
+            entity: spec.entity,
+            support: spec.support(),
             key: spec.key.clone(),
             name: spec.name.clone(),
             icon: spec.icon.clone(),
@@ -497,7 +610,7 @@ impl<'a> Battle<'a> {
                     pp: u.pp,
                     tags: u.tags,
                     alive: u.alive,
-                    fixture: u.fixture,
+                    support: u.support,
                 })
                 .collect();
             self.log.push(LogEntry {
@@ -530,15 +643,22 @@ impl<'a> Battle<'a> {
         let same_row = self
             .units
             .iter()
-            .filter(|u| u.side == side && u.row == spec.row && !u.fixture)
+            .filter(|u| u.side == side && u.row == spec.row && !u.support)
             .count() as u8;
-        let mut u = Unit::from_spec(spec, side, same_row);
+        // Units that are nobody outside the battle get a number from the high band for as long
+        // as it lasts.
+        let mut u = Unit::from_spec(
+            spec,
+            side,
+            same_row,
+            EntityId(HIGH + self.units.len() as u32),
+        );
         let idx = self.units.len();
         // Start tags: spec, effects (some only in defence), and battle-wide tags.
-        let mut start: Vec<(Tag, i32, String)> = spec
+        let mut start: Vec<(Tag, i32, Source)> = spec
             .start_tags
             .iter()
-            .map(|(t, n)| (*t, *n, String::from("start")))
+            .map(|(t, n)| (*t, *n, Source::from("start")))
             .collect();
         for (src, e) in &spec.effects {
             if let TraitEffect::StartTag {
@@ -557,7 +677,7 @@ impl<'a> Battle<'a> {
             Side::Enemy => &self.input.enemy_tags,
         };
         for (t, n) in extra {
-            start.push((*t, *n, String::from("battle")));
+            start.push((*t, *n, Source::from("battle")));
         }
         u.resonance_used = false;
         self.units.push(u);
@@ -571,7 +691,7 @@ impl<'a> Battle<'a> {
         self.units
             .iter()
             .enumerate()
-            .filter(move |(_, u)| u.side == side && u.alive && !u.fixture)
+            .filter(move |(_, u)| u.side == side && u.alive && !u.support)
             .map(|(i, _)| i)
     }
 
@@ -587,7 +707,7 @@ impl<'a> Battle<'a> {
     fn side_alive(&self, side: Side) -> bool {
         self.units
             .iter()
-            .any(|u| u.side == side && u.alive && !u.fixture)
+            .any(|u| u.side == side && u.alive && !u.support)
     }
 
     // ---- main loop ---------------------------------------------------------
@@ -861,6 +981,7 @@ impl<'a> Battle<'a> {
             .iter()
             .filter(|u| u.side == Side::Ally)
             .map(|u| UnitReport {
+                entity: u.entity,
                 key: u.key.clone(),
                 name: u.name.clone(),
                 icon: u.icon.clone(),
@@ -896,7 +1017,7 @@ impl<'a> Battle<'a> {
 
     fn turn_order(&self) -> Vec<usize> {
         let mut order: Vec<usize> = (0..self.units.len())
-            .filter(|i| self.units[*i].alive && !self.units[*i].fixture)
+            .filter(|i| self.units[*i].alive && !self.units[*i].support)
             .collect();
         order.sort_by(|&a, &b| {
             let ua = &self.units[a];
@@ -915,7 +1036,7 @@ impl<'a> Battle<'a> {
 
     fn dots(&mut self) {
         for i in 0..self.units.len() {
-            if !self.units[i].alive || self.units[i].fixture {
+            if !self.units[i].alive || self.units[i].support {
                 continue;
             }
             let regen: i32 = self.units[i]
@@ -1210,7 +1331,7 @@ impl<'a> Battle<'a> {
 
     // ---- tags --------------------------------------------------------------
 
-    fn has_effect<F: Fn(&TraitEffect) -> bool>(&self, u: usize, f: F) -> Option<String> {
+    fn has_effect<F: Fn(&TraitEffect) -> bool>(&self, u: usize, f: F) -> Option<Source> {
         self.units[u]
             .effects
             .iter()
@@ -1223,7 +1344,7 @@ impl<'a> Battle<'a> {
         &self,
         side: Side,
         f: F,
-    ) -> Option<(String, TraitEffect)> {
+    ) -> Option<(Source, TraitEffect)> {
         self.present(side)
             .find_map(|u| self.units[u].effects.iter().find(|(_, e)| f(e)).cloned())
     }
@@ -1243,7 +1364,7 @@ impl<'a> Battle<'a> {
         if !self.units[target].alive || self.units[target].side == side {
             return out;
         }
-        let mut rules: Vec<(String, Tag, Tag, i32)> = Vec::new();
+        let mut rules: Vec<(Source, Tag, Tag, i32)> = Vec::new();
         for u in self.present(side) {
             for (src, e) in &self.units[u].effects {
                 if let TraitEffect::Transmute {
@@ -1274,7 +1395,7 @@ impl<'a> Battle<'a> {
                     });
                     let text = t!(
                         "battle.log.transmute",
-                        src = trait_name(&src),
+                        src = src.name(),
                         name = self.units[target].name,
                         from = from.name(),
                         verb = verb,
@@ -1287,7 +1408,7 @@ impl<'a> Battle<'a> {
                         depth,
                         None,
                         Some(target),
-                        Some(&src),
+                        Some(&src.label()),
                         landed,
                         text,
                         None,
@@ -1446,7 +1567,7 @@ impl<'a> Battle<'a> {
             let after = (before + stacks).min(tag.max());
             self.units[u].charge[tag.idx()] = after;
             if log && self.rec() && after > before {
-                let name = trait_name(&src);
+                let name = src.name();
                 let text = t!(
                     "battle.log.absorb_store",
                     name = self.units[u].name,
@@ -1461,7 +1582,7 @@ impl<'a> Battle<'a> {
                     depth,
                     Some(u),
                     None,
-                    Some(&src),
+                    Some(&src.label()),
                     after - before,
                     text,
                     None,
@@ -1495,7 +1616,7 @@ impl<'a> Battle<'a> {
                     if n > 0 && log && self.rec() {
                         let text = t!(
                             "battle.log.overflow",
-                            src = trait_name(&src),
+                            src = src.name(),
                             name = self.units[u].name,
                             n = n,
                             tag = tag.name(),
@@ -1507,7 +1628,7 @@ impl<'a> Battle<'a> {
                             depth + 1,
                             None,
                             Some(o),
-                            Some(&src),
+                            Some(&src.label()),
                             n,
                             text,
                             None,
@@ -1528,7 +1649,7 @@ impl<'a> Battle<'a> {
                     let text = t!(
                         "battle.log.marked_pp",
                         name = self.units[u].name,
-                        src = trait_name(&src),
+                        src = src.name(),
                         n = pp
                     );
                     self.push(
@@ -1537,7 +1658,7 @@ impl<'a> Battle<'a> {
                         depth,
                         Some(u),
                         None,
-                        Some(&src),
+                        Some(&src.label()),
                         1,
                         text,
                         None,
@@ -1595,7 +1716,7 @@ impl<'a> Battle<'a> {
                     let text = t!(
                         "battle.log.consume_heal",
                         name = self.units[by].name,
-                        src = trait_name(&src),
+                        src = src.name(),
                         n = total,
                         hp = healed
                     );
@@ -1605,7 +1726,7 @@ impl<'a> Battle<'a> {
                         depth,
                         Some(by),
                         None,
-                        Some(&src),
+                        Some(&src.label()),
                         healed,
                         text,
                         None,
@@ -1658,7 +1779,7 @@ impl<'a> Battle<'a> {
                     let text = t!(
                         "battle.log.shield_burst",
                         name = self.units[d].name,
-                        src = trait_name(&src),
+                        src = src.name(),
                         n = back,
                         target = self.units[a].name
                     );
@@ -1668,7 +1789,7 @@ impl<'a> Battle<'a> {
                         1,
                         Some(d),
                         Some(a),
-                        Some(&src),
+                        Some(&src.label()),
                         back,
                         text,
                         None,
@@ -1775,7 +1896,7 @@ impl<'a> Battle<'a> {
                         if rec {
                             notes.push(t!(
                                 "battle.note.feed_on",
-                                src = trait_name(src),
+                                src = src.name(),
                                 tag = tag.name(),
                                 n = n,
                                 pct = pct(*bp_per_stack as i64 * n)
@@ -1788,7 +1909,7 @@ impl<'a> Battle<'a> {
                     if rec {
                         notes.push(t!(
                             "battle.note.low_hp",
-                            src = trait_name(src),
+                            src = src.name(),
                             pct = pct(*bp as i64)
                         ));
                     }
@@ -1798,7 +1919,7 @@ impl<'a> Battle<'a> {
                     if rec {
                         notes.push(t!(
                             "battle.note.vs_tag",
-                            src = trait_name(src),
+                            src = src.name(),
                             tag = tag.name(),
                             pct = pct(*bp as i64)
                         ));
@@ -2126,7 +2247,7 @@ impl<'a> Battle<'a> {
                         let text = t!(
                             "battle.log.absorb_release",
                             name = self.units[a].name,
-                            src = trait_name(&src),
+                            src = src.name(),
                             n = landed,
                             tag = tag.name(),
                             target = self.units[target].name
@@ -2137,7 +2258,7 @@ impl<'a> Battle<'a> {
                             1,
                             Some(a),
                             Some(target),
-                            Some(&src),
+                            Some(&src.label()),
                             landed,
                             text,
                             None,
@@ -2212,7 +2333,7 @@ impl<'a> Battle<'a> {
                     let text = t!(
                         "battle.log.resonance",
                         name = self.units[a].name,
-                        src = trait_name(&src),
+                        src = src.name(),
                         target = self.units[target].name,
                         tag = tg.name(),
                         n = th
@@ -2223,7 +2344,7 @@ impl<'a> Battle<'a> {
                         1,
                         Some(a),
                         Some(target),
-                        Some(&src),
+                        Some(&src.label()),
                         1,
                         text,
                         None,
@@ -2369,7 +2490,7 @@ impl<'a> Battle<'a> {
                     continue;
                 }
                 // A fixture cannot step in front of a blow: it is not on the field to be hit.
-                if self.units[u].fixture && sk.effects.iter().any(|e| matches!(e, Effect::Guard)) {
+                if self.units[u].support && sk.effects.iter().any(|e| matches!(e, Effect::Guard)) {
                     continue;
                 }
                 if let Some(st) = sk.self_tag {
@@ -2576,20 +2697,6 @@ fn dedup_tags(v: &[Tag]) -> Vec<Tag> {
     out
 }
 
-fn trait_name(id: &str) -> String {
-    let c = content();
-    c.traits
-        .get(id)
-        .map(|t| t.name.clone())
-        .or_else(|| c.equip(id).map(|e| e.name.clone()))
-        .or_else(|| {
-            id.strip_prefix("doctrine:")
-                .and_then(|d| c.doctrine(d))
-                .map(|d| t!("battle.doctrine", name = d.name))
-        })
-        .unwrap_or_else(|| id.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2614,7 +2721,8 @@ mod tests {
             gambits: cl.gambits.clone(),
             effects: vec![],
             start_tags: vec![],
-            fixture: false,
+            deploy: Deploy::Field,
+            entity: None,
             damage: 0,
         }
     }

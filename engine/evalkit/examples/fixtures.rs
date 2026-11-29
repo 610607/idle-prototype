@@ -66,9 +66,10 @@ fn fixture(
         stats: [55; 9],
         skills: skills.iter().map(|s| s.to_string()).collect(),
         gambits: vec![],
-        effects: effects.into_iter().map(|e| (key.to_string(), e)).collect(),
+        effects: effects.into_iter().map(|e| (key.into(), e)).collect(),
         start_tags: vec![],
-        fixture: true,
+        deploy: idle_engine::data::defs::Deploy::Support,
+        entity: None,
         damage: 0,
     }
 }
@@ -159,7 +160,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         if has(3) {
-            for a in allies.iter_mut().filter(|a| !a.fixture) {
+            for a in allies.iter_mut().filter(|a| !a.support()) {
                 a.effects
                     .push(("clinic".into(), TraitEffect::Regen { bp: 600 }));
             }

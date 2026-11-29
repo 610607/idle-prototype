@@ -138,7 +138,8 @@ pub fn profile() -> Profile {
         gambits: vec![],
         effects: vec![],
         start_tags: vec![],
-        fixture: false,
+        deploy: Default::default(),
+        entity: None,
         damage: 0,
     };
     for id in c.enemies.keys() {
@@ -233,7 +234,7 @@ struct Squad {
 }
 
 fn squad(p: &Profile, input: &BattleInput, classes: &dyn Fn(&UnitSpec) -> Option<String>) -> Squad {
-    let allies: Vec<&UnitSpec> = input.allies.iter().filter(|u| !u.fixture).collect();
+    let allies: Vec<&UnitSpec> = input.allies.iter().filter(|u| !u.support()).collect();
     let mean_out = p.out.values().sum::<f64>() / p.out.len().max(1) as f64;
     let rate = |m: &BTreeMap<String, f64>, u: &UnitSpec, d: f64| {
         classes(u).and_then(|c| m.get(&c).copied()).unwrap_or(d)

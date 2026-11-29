@@ -373,7 +373,7 @@ fn field_samples(e: &Engine) -> Vec<(&'static str, Sample)> {
 fn field_model_rows(e: &Engine, p: &crate::model::Profile) -> Vec<(crate::model::Margins, Sample)> {
     let st = &e.state;
     let class = |u: &UnitSpec| {
-        let id: u32 = u.key.strip_prefix("op:")?.parse().ok()?;
+        let id = u.entity?.0;
         st.op(id).map(|o| o.def.clone())
     };
     let mut out = Vec::new();
