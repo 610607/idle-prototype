@@ -26,8 +26,11 @@ export interface Ctx {
   pages: Sheet[];
   /** Pop back to trail length n (0 = the tab itself). */
   popTo: (n: number) => void;
-  /** Tile shown in the workspace, outlined on the board. */
+  /** Tile outlined on the board: the one whose actions show under the map, or where the open
+   *  operative stands guard. */
   selectedTile: number | null;
+  /** Show a tile's actions under the map (null closes them). `open({ kind: 'tile' })` does the same. */
+  selectTile: (tile: number | null) => void;
   /** Ask before something hard to undo. */
   confirm: (c: ConfirmAsk) => void;
   /** Run a command; shows the error as a toast. Returns success. */
@@ -39,11 +42,14 @@ export interface Ctx {
   setFocusTile: (t: number | null) => void;
   /** Name of the workspace tab the trail started from. */
   tabName: string;
-  /** Switch the workspace to a tab (closing any open pages). */
-  goTab: (t: 'command' | 'roster' | 'districts' | 'research' | 'hq') => void;
+  /** Switch the workspace to the squads or a tab (closing any open pages). */
+  goTab: (t: WorkTab) => void;
   /** Ask, then drop this game and go back to the start screen. */
   restart: () => void;
 }
+
+/** The workspace: the squads on top, then one of the tabs below them. */
+export type WorkTab = 'squads' | 'roster' | 'districts' | 'research' | 'hq';
 
 export interface ConfirmAsk {
   title: string;

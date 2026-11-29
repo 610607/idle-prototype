@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { ArmoryView, HintView, OpView, PendingView, SquadView, TideView } from '../types';
 import { WASH } from './Board';
 import { Bar, Cost, fmtAgo, fmtClock, fmtIn, OUTCOME_NAMES, RES_KEYS, RES_NAMES, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
+import { Gauge } from './Fx';
 
 const PENDING_ICON: Record<string, string> = {
   map: 'map',
@@ -17,25 +18,6 @@ const PENDING_ICON: Record<string, string> = {
   alert_more: 'alert',
   defend_more: 'garrison',
 };
-
-// ---------------------------------------------------------------------------
-// 指挥 tab: what to do (tasks, squads) on the left; what is coming and what happened on the right.
-
-export function CommandPanel() {
-  const { view } = useCtx();
-  return (
-    <div className="split">
-      <div className="col">
-        <Apprentice />
-        <SquadsPanel />
-      </div>
-      <div className="col">
-        {view.threat ? <TideTable limit={10} /> : null}
-        <EventLog />
-      </div>
-    </div>
-  );
-}
 
 /** The forecast window (balance.tide_horizon) as one strip: every surge is a mark, lost ones stand out. */
 export function TideStrip() {
@@ -116,7 +98,7 @@ export function TideStrip() {
 }
 
 /** 见习任务: the next few "do it once" steps; hidden once every task is claimed. */
-function Apprentice() {
+export function Apprentice() {
   const { view, run } = useCtx();
   const tasks = view.tasks;
   if (!tasks || !tasks.open.length) return null;
@@ -147,9 +129,17 @@ function Apprentice() {
   );
 }
 
-export function PendingList() {
-  const { view, open, setFocusTile, setRouteEdit, goTab } = useCtx();
-  const items = view.pending;
+/** Order of the chips: trouble first, then what pays, then the rest. */
+const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more', 'defend_more', 'claim', 'candidate', 'route', 'policy', 'research', 'map'];
+/** More of one kind than this folds into a "+n" chip. */
+const NOW_PER_KIND = 2;
+
+/** 现在该做的事: one row of chips under the hint, merging the decisions waiting (待你决定), departments
+ *  ready to found, finished tasks, candidates, and the nearest unlock with its progress. Absent when
+ *  there is nothing to do, so it never sits empty. */
+export function NowRow() {
+  const { view, run, open, setFocusTile, setRouteEdit, goTab } = useCtx();
+  const [all, setAll] = useState(false);
   const act = (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
@@ -161,22 +151,79 @@ export function PendingList() {
       if (s) setRouteEdit({ squad: s.id, route: s.route.filter((i) => !view.tiles[i]!.owned) });
     } else if (p.tile !== undefined) open({ kind: 'tile', tile: p.tile }, true);
   };
+  const chips: ReactNode[] = [];
+  let folded = 0;
+  const pending = [...view.pending].sort((a, b) => NOW_ORDER.indexOf(a.kind) - NOW_ORDER.indexOf(b.kind));
+  const seen: Record<string, number> = {};
+  for (const [k, p] of pending.entries()) {
+    seen[p.kind] = (seen[p.kind] ?? 0) + 1;
+    if (!all && seen[p.kind]! > NOW_PER_KIND) {
+      folded++;
+      continue;
+    }
+    chips.push(
+      <button key={'p' + k} className={'now-chip ' + p.kind} onClick={() => act(p)} title={p.text}>
+        <Icon id={PENDING_ICON[p.kind] ?? 'event'} size={16} />
+        <span className="ellipsis">{p.text}</span>
+      </button>,
+    );
+  }
+  for (const d of view.departments.filter((d) => !d.founded && d.ready))
+    chips.push(
+      <button
+        key={'d' + d.id}
+        className={'now-chip act' + (d.can_found ? ' go' : '')}
+        disabled={!d.can_found}
+        title={d.desc}
+        onClick={() => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name }))}
+      >
+        <Icon id="org" size={16} />
+        <span className="ellipsis">{t('now.found', { name: d.name })}</span>
+        <Cost cost={d.cost} have={view.resources} />
+      </button>,
+    );
+  for (const x of view.tasks?.open.filter((x) => x.done) ?? [])
+    chips.push(
+      <button key={'t' + x.id} className="now-chip act go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name }))}>
+        <Icon id="check" size={16} />
+        <span className="ellipsis">{t('now.task', { name: x.name })}</span>
+      </button>,
+    );
+  // Candidates the pending list does not already point at.
+  for (const c of view.candidates ?? [])
+    if (!view.pending.some((p) => p.candidate === c.id))
+      chips.push(
+        <button key={'c' + c.id} className="now-chip candidate" onClick={() => open({ kind: 'candidate', candidate: c.id }, true)}>
+          <Icon id={c.op.icon} size={16} />
+          <span className="ellipsis">{t('now.candidate', { name: c.op.name })}</span>
+        </button>,
+      );
+  if (folded)
+    chips.push(
+      <button key="more" className="now-chip more" onClick={() => setAll(true)}>
+        {t('now.more', { n: folded })}
+      </button>,
+    );
+  const goal = view.next?.[0];
+  if (goal)
+    chips.push(
+      <button key="goal" className="now-chip goal" onClick={() => goTab('hq')} title={goal.hint}>
+        <Icon id="unlock" size={16} />
+        <span className="ellipsis">{t('now.goal', { name: goal.name, cond: goal.cond })}</span>
+        <span className="goal-bar">
+          <i style={{ width: `${Math.min(100, (goal.have * 100) / Math.max(1, goal.need))}%` }} />
+        </span>
+        <span className="num">
+          {goal.have}/{goal.need}
+        </span>
+      </button>,
+    );
+  if (!chips.length) return null;
   return (
-    <Section title={t('panels.pending.title')} icon="event" tone={view.pending.some((p) => p.kind === 'alert' || p.kind === 'defend') ? 'bad' : 'hazard'} hint={items.length ? t('panels.pending.count', { n: items.length }) : t('panels.pending.none')}>
-      {items.length === 0 ? (
-        <div className="empty">{t('panels.pending.empty')}</div>
-      ) : (
-        <div className="stack" style={{ gap: 6 }}>
-          {items.map((p, k) => (
-            <button key={k} className={'pending-item ' + p.kind} onClick={() => act(p)}>
-              <Icon id={PENDING_ICON[p.kind] ?? 'event'} />
-              <span className="grow small">{p.text}</span>
-              <Icon id="chevron-right" className="faint" />
-            </button>
-          ))}
-        </div>
-      )}
-    </Section>
+    <div className="now-row" role="region" aria-label={t('now.title')}>
+      <span className="now-tag">{t('now.title')}</span>
+      {chips}
+    </div>
   );
 }
 
@@ -250,9 +297,10 @@ export function HintLine({ compact }: { compact?: boolean }) {
     // On phones an older hint folds to two lines above the workspace; a tap opens it.
     <div
       key={`${h.t}:${h.text}`}
-      className={'hint-line' + (fresh ? ' fresh' : '') + (compact ? ' compact' : '') + (compact && !fresh && !open ? ' folded' : '')}
+      // Above the map on a phone an older hint also folds (style.css), to leave the map its room.
+      className={'hint-line' + (fresh ? ' fresh' : '') + (compact ? ' compact' : ' foldable') + (!fresh && !open ? ' folded' : '')}
       role="status"
-      onClick={compact ? () => setOpen((o) => !o) : undefined}
+      onClick={() => setOpen((o) => !o)}
     >
       <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
       <span className="hint-text">{h.text}</span>
@@ -280,7 +328,6 @@ function ChapterEndCard({ compact }: { compact?: boolean }) {
     <div className="ending-card">
       <h3>{t('panels.chapter_end.title')}</h3>
       <p>{end.text}</p>
-      <RecordList />
       <div className="row wrap" style={{ gap: 8 }}>
         {leave}
         <span className="tiny faint">{t('panels.chapter_end.stay')}</span>
@@ -407,62 +454,70 @@ export function TideRows({ rows }: { rows: TideView[] }) {
   );
 }
 
-export function TideTable({ limit }: { limit?: number }) {
-  const { game, view, open } = useCtx();
-  const rows = limit ? view.tide.slice(0, limit) : view.tide;
-  const lostOnly = view.tide.filter((e) => !e.held && !e.skipped);
-  const lost = view.tide.filter((e) => !e.held && !e.skipped).length;
-  return (
-    <Section
-      title={t('panels.tide.title')}
-      icon="tide"
-      tone="rust"
-      hint={
-        <span>
-          {t('panels.tide.hint', { n: view.tide.length, h: game.balance.tide_horizon / 3600 })}
-          {lost ? <b className="bad">{t('panels.tide.hint_lost', { n: lost })}</b> : null}
-        </span>
-      }
-    >
-      {lostOnly.length ? (
-        <div className="card striped bad" style={{ marginBottom: 10 }}>
-          <div className="small">
-            <b className="bad">{t('panels.tide.lost_head')}</b>
-            {t('panels.tide.lost_body', { tiles: [...new Set(lostOnly.map((e) => e.label))].join(t('panels.sep.list')) })}
-          </div>
-        </div>
-      ) : null}
-      {rows.length === 0 ? <div className="empty">{t('panels.tide.empty')}</div> : <TideRows rows={rows} />}
-      {limit && view.tide.length > limit ? (
-        <button className="btn small ghost" onClick={() => open({ kind: 'tide' })}>
-          {t('panels.tide.all', { n: view.tide.length })}
-        </button>
-      ) : null}
-    </Section>
-  );
-}
-
 export function SquadsPanel() {
   const { view } = useCtx();
   return (
-    <Section
-      title={t('panels.squads.title')}
-      icon="squad"
-      tone="elec"
-      hint={view.threat ? t('panels.squads.threat', { n: view.threat.value, level: (view.threat.level_bp / 10000).toFixed(1) }) : undefined}
-    >
+    <Section title={t('panels.squads.title')} icon="squad" tone="elec" hint={<MedHead />}>
       <div className="stack">
         {view.squads.map((s, i) => (
           <SquadCard key={s.id} s={s} color={SQUAD_HEX[i % SQUAD_HEX.length]!} />
         ))}
       </div>
-      {view.med_line ? <MedLineRow /> : null}
       {view.threat ? (
         <div className="small muted" style={{ marginTop: 6 }}>
+          {t('panels.squads.threat', { n: view.threat.value, level: (view.threat.level_bp / 10000).toFixed(1) })}
+          {t('panels.sep.list')}
           {t('panels.squads.threat_note', { x: (view.threat.strength_bp / 10000).toFixed(1), next: view.threat.next })}
         </div>
       ) : null}
     </Section>
+  );
+}
+
+/** Steps of the 用药线 controls: a tenth of max HP, and that many units of medicine. */
+const MED_STEP = 10;
+
+/** The squads' medicine: the stock, and the one global 用药线 (on/off, the line, the reserve). */
+function MedHead() {
+  const { view, run } = useCtx();
+  const have = view.resources.medicine ?? 0;
+  const m = view.med_line;
+  if (!have && !view.income[4] && !shows(view, 'medicine') && !m) return null;
+  const set = (on: boolean, below_pct: number, reserve: number) => run({ cmd: 'set_med_line', on, below_pct, reserve }, t('panels.med_line.saved'));
+  return (
+    <span className="med-head">
+      <Gauge value={have} res="medicine" className="res-item med-stock" title={RES_NAMES.medicine}>
+        <Icon id="res-medicine" size={16} />
+        <span className="num">{have}</span>
+      </Gauge>
+      {m ? (
+        <span className={'med-line' + (m.on ? ' on' : '')} title={t(m.on ? 'panels.med_line.on' : 'panels.med_line.off', { pct: m.below_pct, reserve: m.reserve })}>
+          <label className="switch">
+            <input type="checkbox" checked={m.on} onChange={(e) => set(e.target.checked, m.below_pct, m.reserve)} />
+            <b>{t('panels.med_line.title')}</b>
+          </label>
+          <span className="stepper">
+            <button aria-label={t('panels.med_line.lower')} title={t('panels.med_line.lower')} onClick={() => set(m.on, Math.max(MED_STEP, m.below_pct - MED_STEP), m.reserve)}>
+              <Icon id="minus" size={16} />
+            </button>
+            <span>{t('squads.med.below', { pct: m.below_pct })}</span>
+            <button aria-label={t('panels.med_line.higher')} title={t('panels.med_line.higher')} onClick={() => set(m.on, Math.min(100, m.below_pct + MED_STEP), m.reserve)}>
+              <Icon id="plus" size={16} />
+            </button>
+          </span>
+          <span className="stepper">
+            <button aria-label={t('panels.med_line.less')} title={t('panels.med_line.less')} onClick={() => set(m.on, m.below_pct, Math.max(0, m.reserve - MED_STEP))}>
+              <Icon id="minus" size={16} />
+            </button>
+            <span>{t('squads.med.reserve', { n: m.reserve })}</span>
+            <button aria-label={t('panels.med_line.more')} title={t('panels.med_line.more')} onClick={() => set(m.on, m.below_pct, m.reserve + MED_STEP)}>
+              <Icon id="plus" size={16} />
+            </button>
+          </span>
+          {m.short ? <span className="chip bad">{t('squads.med.short')}</span> : null}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -479,7 +534,8 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
       : trip
       ? trip.end - now <= 0
         ? t('panels.squad.arriving')
-        : t(s.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) })
+        : t(s.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) }) +
+          (trip.results.length ? t('panels.squad.heading', { tiles: trip.results.map((r) => r.label).join(t('panels.sep.list')) }) : '')
       : members.every((m) => m.health.down)
         ? t('panels.squad.all_down')
         : s.route.length
@@ -526,6 +582,12 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
             : t('panels.squad.last_patrol', { outcome: OUTCOME_NAMES[s.last.outcome] })}
           {s.last.forced ? t('panels.squad.forced') : null}
           {s.last.healed_at?.length ? t('panels.squad.healed_at', { tiles: s.last.healed_at.map((i) => view.tiles[i]!.label).join(t('panels.sep.list')) }) : null}
+          {RES_KEYS.filter((k) => (s.last!.loot[k] ?? 0) > 0).map((k) => (
+            <span key={k} className="res-item loot">
+              <Icon id={`res-${k}`} size={16} />
+              <span className="num">+{s.last!.loot[k]}</span>
+            </span>
+          ))}
         </div>
       ) : null}
       {stop ? (
@@ -562,37 +624,54 @@ const EVENT_ICON: Record<string, string> = {
   rule: 'rules',
   drop: 'equip',
   info: 'event',
+  unlock: 'unlock',
+  hint: 'report',
 };
 
-export function EventLog() {
+/** 动态, folded to its latest line (script hints have their own line above the map); a click
+ *  opens the recent history above it. */
+export function LogLine() {
   const { view, now, open, game } = useCtx();
-  const [all, setAll] = useState(false);
-  const events = all ? view.events : view.events.slice(0, 12);
+  const [expanded, setExpanded] = useState(false);
+  const last = view.events.find((e) => e.kind !== 'hint') ?? view.events[0];
+  if (!last) return null;
   return (
-    <Section title={t('panels.events.title')} icon="event">
-      <div className="list">
-        {events.map((e) => (
-          <div key={e.id} className="list-item small" style={{ alignItems: 'flex-start' }}>
-            <Icon id={EVENT_ICON[e.kind] ?? 'event'} className={e.kind === 'alert' || e.kind === 'surge_lost' ? 'bad' : e.kind === 'claimed' || e.kind === 'claimable' ? 'good' : 'faint'} />
-            <span className="grow">{e.text}</span>
-            {e.report !== undefined ? (
-              <button className="btn small ghost" onClick={() => open({ kind: 'report', title: e.text, load: () => game.report(e.report!) })}>
-                {t('panels.events.report')}
-              </button>
-            ) : null}
-            <span className="faint tiny" style={{ whiteSpace: 'nowrap' }}>
-              {fmtAgo(now - e.t)}
-            </span>
-          </div>
-        ))}
-      </div>
-      {!all && view.events.length > 12 ? (
-        <button className="btn small ghost" onClick={() => setAll(true)}>
-          {t('panels.events.more')}
-        </button>
+    <div className={'log-line' + (expanded ? ' open' : '')}>
+      {expanded ? (
+        <div className="log-list">
+          {view.events.slice(0, 40).map((e) => (
+            <div key={e.id} className="list-item small" style={{ alignItems: 'flex-start' }}>
+              <Icon id={EVENT_ICON[e.kind] ?? 'event'} className={eventTone(e.kind)} />
+              <span className="grow">{e.text}</span>
+              {e.report !== undefined ? (
+                <button className="btn small ghost" onClick={() => open({ kind: 'report', title: e.text, load: () => game.report(e.report!) })}>
+                  {t('panels.events.report')}
+                </button>
+              ) : null}
+              <span className="faint tiny" style={{ whiteSpace: 'nowrap' }}>
+                {fmtAgo(now - e.t)}
+              </span>
+            </div>
+          ))}
+        </div>
       ) : null}
-    </Section>
+      <button className="log-head" onClick={() => setExpanded((x) => !x)} aria-expanded={expanded}>
+        <span className="log-tag">{t('panels.events.title')}</span>
+        <span key={last.id} className="log-last">
+          <Icon id={EVENT_ICON[last.kind] ?? 'event'} className={eventTone(last.kind)} />
+          <span className="ellipsis">{last.text}</span>
+        </span>
+        <span className="faint tiny" style={{ whiteSpace: 'nowrap' }}>
+          {fmtAgo(now - last.t)}
+        </span>
+        <Icon id="chevron-right" className={'faint log-chev' + (expanded ? ' up' : '')} />
+      </button>
+    </div>
   );
+}
+
+function eventTone(kind: string): string {
+  return kind === 'alert' || kind === 'surge_lost' ? 'bad' : kind === 'claimed' || kind === 'claimable' || kind === 'unlock' ? 'good' : 'faint';
 }
 
 // ---------------------------------------------------------------------------
@@ -670,38 +749,6 @@ export function OpRow({ o, onClick, right }: { o: OpView; onClick?: () => void; 
   );
 }
 
-/** 用药线: on/off and the two lines (heal below a share of max HP; keep a reserve of medicine). */
-function MedLineRow() {
-  const { view, run } = useCtx();
-  const m = view.med_line!;
-  const set = (on: boolean, below_pct: number, reserve: number) =>
-    run({ cmd: 'set_med_line', on, below_pct, reserve }, t('panels.med_line.saved'));
-  return (
-    <div className="row wrap small" style={{ gap: 6, marginTop: 8 }}>
-      <b>{t('panels.med_line.title')}</b>
-      <span className={m.short ? 'bad' : 'muted'}>
-        {t(m.on ? 'panels.med_line.on' : 'panels.med_line.off', { pct: m.below_pct, reserve: m.reserve })}
-        {m.short ? t('panels.med_line.short') : ''}
-      </span>
-      <button className="btn small" onClick={() => set(!m.on, m.below_pct, m.reserve)}>
-        {t(m.on ? 'panels.med_line.turn_off' : 'panels.med_line.turn_on')}
-      </button>
-      <button className="btn small ghost" onClick={() => set(m.on, Math.max(10, m.below_pct - 10), m.reserve)}>
-        {t('panels.med_line.lower')}
-      </button>
-      <button className="btn small ghost" onClick={() => set(m.on, Math.min(100, m.below_pct + 10), m.reserve)}>
-        {t('panels.med_line.higher')}
-      </button>
-      <button className="btn small ghost" onClick={() => set(m.on, m.below_pct, Math.max(0, m.reserve - 10))}>
-        {t('panels.med_line.less')}
-      </button>
-      <button className="btn small ghost" onClick={() => set(m.on, m.below_pct, m.reserve + 10)}>
-        {t('panels.med_line.more')}
-      </button>
-    </div>
-  );
-}
-
 export function RosterPanel() {
   const { view, open, run } = useCtx();
   const roster = (
@@ -711,7 +758,6 @@ export function RosterPanel() {
           <OpRow key={o.id} o={o} onClick={() => open({ kind: 'op', op: o.id })} right={o.locked ? <Icon id="lock" className="faint" /> : null} />
         ))}
       </div>
-      {view.med_line ? <MedLineRow /> : null}
     </Section>
   );
   return (
@@ -834,11 +880,18 @@ export function DistrictsPanel() {
 // 总部 tab
 
 export function HQPanel() {
-  const { view, run, game, toast, restart } = useCtx();
+  const { view, run, game, toast } = useCtx();
   const org = view.org;
   const [saveText, setSaveText] = useState('');
   return (
     <>
+    {view.phase === 'active' ? (
+      <>
+        <Departments />
+        <NextUnlocks />
+        <Apprentice />
+      </>
+    ) : null}
     {view.phase === 'active' && view.armory?.length ? <ArmoryPanel /> : null}
     {/* Between cycles the map choice shows the 密室 at its top already. */}
     {view.phase === 'active' ? <RecordsPanel /> : null}
@@ -929,12 +982,6 @@ export function HQPanel() {
         ) : null}
 
         <Section title={t('panels.debug.title')} icon="clock">
-          <div className="row wrap" style={{ marginBottom: 8 }}>
-            <button className="btn danger" onClick={restart}>
-              {t('app.restart.button')}
-            </button>
-            <span className="small faint">{t('app.restart.hint')}</span>
-          </div>
           <details>
           <summary className="small muted" style={{ cursor: 'pointer' }}>{t('panels.debug.more')}</summary>
           {/* Skipping hours on a fixed map (whose hour is seconds) only piles up stock. */}

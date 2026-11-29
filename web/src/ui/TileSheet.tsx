@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { t as tr } from '../i18n';
 import { Icon } from '../icons';
 import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
-import { Cost, DIAL_NAMES, DryRunView, facilityDef, fmtIn, OUTCOME_NAMES, Page, Section, shows, TagIO, useCtx } from './common';
+import { Cost, DIAL_NAMES, DryRunView, facilityDef, fmtIn, OUTCOME_NAMES, Section, shows, TagIO, useCtx } from './common';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -27,43 +27,54 @@ export function formerText(game: import('../engine/client').Game, former: string
   return tr('tile.former.facility', { name: facilityDef(game, former)?.name ?? former });
 }
 
-export function TileSheet({ tile, onClose }: { tile: number; onClose: () => void }) {
+/** The selected tile's actions, right under the map: claim (with its price), dispatch per squad
+ *  (with the engine's preview), build, guard, the rift dial; the plain facts fold away below. */
+export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void }) {
   const { view, game } = useCtx();
   const t = view.tiles[tile]!;
   const district = t.district !== undefined ? view.districts.find((d) => d.id === t.district) : undefined;
   const former = formerText(game, t.former);
-  const title = (
-    <span>
-      {t.label} · {t.special ? SPECIAL_NAMES[t.special] : TERRAIN_NAMES[t.terrain]}
-      {former ? <span className="small"> · {former}</span> : null}
-      {district ? <span className="muted small"> · {district.name}</span> : null}
-    </span>
-  );
   const icon = t.terrain === 'hq' ? 'tile-hq' : t.terrain === 'rift' ? 'tile-rift' : t.terrain === 'barrier' ? 'tile-barrier' : t.revealed ? 'tile-city' : 'fog';
   const defense = t.border && shows(view, 'garrison');
   const build = t.owned && t.terrain === 'city' && !!view.facilities;
   const dial = t.owned && t.terrain === 'rift' && !!t.rift && shows(view, 'dial');
-  const aside =
-    defense || build || dial ? (
-      <>
-        {defense ? <DefenseBlock t={t} /> : null}
-        {build ? <BuildBlock t={t} /> : null}
-        {dial ? <DialBlock t={t} /> : null}
-      </>
-    ) : undefined;
+  const claim = t.claimable && shows(view, 'claim');
+  const enemies = !t.owned && t.revealed && t.enemies.length > 0;
   return (
-    <Page title={title} icon={icon} onClose={onClose} aside={aside}>
-      <Section title={tr('tile.overview.title')} icon={icon}>
-        <Status t={t} />
-        {!t.revealed && t.terrain !== 'barrier' ? <p className="muted small">{tr('tile.overview.fog')}</p> : null}
-        {t.terrain === 'barrier' ? <p className="muted small">{tr('tile.overview.barrier')}</p> : null}
-      </Section>
-      {t.claimable && shows(view, 'claim') ? <ClaimBlock t={t} /> : null}
-      {t.alert && shows(view, 'counter') ? <AlertBlock t={t} /> : null}
-      {!t.owned && t.revealed && t.enemies.length ? <EnemyBlock t={t} /> : null}
-      {district ? <DistrictLink id={district.id} /> : null}
-      {t.owned && t.terrain !== 'hq' && shows(view, 'counter') ? <AbandonBlock t={t} /> : null}
-    </Page>
+    <section className="tile-panel" aria-label={t.label}>
+      <div className="tile-panel-head">
+        <Icon id={icon} size={32} />
+        <div className="grow" style={{ minWidth: 0 }}>
+          <h3 className="ellipsis">
+            {t.label} · {t.special ? SPECIAL_NAMES[t.special] : TERRAIN_NAMES[t.terrain]}
+          </h3>
+          <div className="tiny muted ellipsis">
+            {[former, district?.name, t.revealed && t.terrain !== 'barrier' && t.terrain !== 'hq' ? tr('tile.panel.warden', { n: t.warden }) : '']
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+        </div>
+        <button className="btn ghost small" onClick={onClose} aria-label={tr('tile.panel.close')} title={tr('tile.panel.close')}>
+          <Icon id="close" size={16} />
+        </button>
+      </div>
+      <div className="tile-panel-body">
+        {claim ? <ClaimBlock t={t} /> : null}
+        {t.alert && shows(view, 'counter') ? <AlertBlock t={t} /> : null}
+        {enemies ? <EnemyBlock t={t} /> : null}
+        {build ? <BuildBlock t={t} /> : null}
+        {defense ? <DefenseBlock t={t} /> : null}
+        {dial ? <DialBlock t={t} /> : null}
+        {!t.revealed && t.terrain !== 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.fog')}</p> : null}
+        {t.terrain === 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.barrier')}</p> : null}
+        <details className="tile-more">
+          <summary>{tr('tile.overview.title')}</summary>
+          <Status t={t} />
+          {district ? <DistrictLink id={district.id} /> : null}
+          {t.owned && t.terrain !== 'hq' && shows(view, 'counter') ? <AbandonBlock t={t} /> : null}
+        </details>
+      </div>
+    </section>
   );
 }
 
@@ -134,34 +145,40 @@ function Confirm({ cmd, label, danger, okText, onDone }: { cmd: Command; label: 
 
 function ClaimBlock({ t }: { t: TileView }) {
   const { game, view } = useCtx();
-  const dry = useMemo(() => game.dryRun({ cmd: 'claim', tile: t.i }), [game, t.i]);
+  const dry = useMemo(() => game.dryRun({ cmd: 'claim', tile: t.i }), [game, t.i, view.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   // The claim line says whether the tile holds once claimed, and who holds it if nobody stationed would.
   const line = view.pending.find((p) => p.kind === 'claim' && p.tile === t.i);
   const guard = line?.op !== undefined ? view.operatives.find((o) => o.id === line.op) : undefined;
   return (
     <div className="card striped good">
       <Section title={t.terrain === 'rift' ? tr('tile.claim.title_rift') : tr('tile.claim.title')} icon="check" tone="good" hint={tr('tile.claim.hint')}>
-        {line && <p className="small" style={{ margin: '0 0 6px' }}>{line.text}</p>}
-        {view.claim_price ? (
-          <p className="small" style={{ margin: '0 0 6px' }}>
-            {tr('tile.claim.price')} <Cost cost={view.claim_price} have={view.resources} />
-          </p>
-        ) : null}
-        <DryRunView dry={dry} />
-        <div className="row" style={{ marginTop: 8, gap: 6 }}>
+        <div className="row wrap" style={{ gap: 8 }}>
           {guard && <ClaimButton tile={t.i} ok={dry.ok} guard={guard.id} label={tr('tile.claim.button_guard', { name: guard.name })} />}
           <ClaimButton tile={t.i} ok={dry.ok} label={tr('tile.claim.button')} plain={!!guard} />
+          {view.claim_price ? (
+            <span className="row small" style={{ gap: 6 }}>
+              <span className="muted">{tr('tile.claim.price')}</span>
+              <Cost cost={view.claim_price} have={view.resources} />
+            </span>
+          ) : null}
         </div>
+        {line && <p className="small muted" style={{ margin: '6px 0 0' }}>{line.text}</p>}
+        <details className="tile-more">
+          <summary>{tr('tile.confirm.preview')}</summary>
+          <DryRunView dry={dry} />
+        </details>
       </Section>
     </div>
   );
 }
 
 function ClaimButton({ tile, ok, guard, label, plain }: { tile: number; ok: boolean; guard?: number; label: string; plain?: boolean }) {
-  const { run } = useCtx();
+  const { run, view, selectTile } = useCtx();
   const cmd = guard === undefined ? { cmd: 'claim' as const, tile } : { cmd: 'claim' as const, tile, garrison: guard };
   return (
-    <button className={plain ? 'btn' : 'btn primary'} disabled={!ok} onClick={() => run(cmd, tr('tile.claim.done'))}>
+    // Once claimed there is nothing left to do here until building opens: put the actions away
+    // so the flip on the map is what the eye lands on.
+    <button className={plain ? 'btn' : 'btn primary'} disabled={!ok} onClick={() => run(cmd, tr('tile.claim.done')) && !view.facilities && selectTile(null)}>
       {label}
     </button>
   );
@@ -369,7 +386,7 @@ function DialBlock({ t }: { t: TileView }) {
 }
 
 function EnemyBlock({ t }: { t: TileView }) {
-  const { view, setRouteEdit, open, toast, game } = useCtx();
+  const { view, setRouteEdit, selectTile, toast, game } = useCtx();
   const routes = shows(view, 'routes');
   const dispatch = shows(view, 'dispatch');
   const adjacent = t.border || view.tiles.some((x) => x.owned && Math.abs((x.i % 15) - (t.i % 15)) + Math.abs(Math.floor(x.i / 15) - Math.floor(t.i / 15)) === 1);
@@ -401,7 +418,7 @@ function EnemyBlock({ t }: { t: TileView }) {
           </div>
         ))}
       </div>
-      <p className="small muted" style={{ margin: '8px 0' }}>
+      <p className="tiny faint" style={{ margin: '6px 0' }}>
         {routes ? tr('tile.enemy.help', { n: game.balance.warden_route_win, max: game.balance.warden_max }) : tr('tile.enemy.help_fight', { n: game.balance.warden_route_win, max: game.balance.warden_max })}
       </p>
       {routes ? (
@@ -421,7 +438,7 @@ function EnemyBlock({ t }: { t: TileView }) {
                   } else {
                     setRouteEdit({ squad: s.id, route: next });
                   }
-                  open(null);
+                  selectTile(null);
                 }}
               >
                 <Icon id="route" size={14} /> {tr('tile.enemy.add_route', { name: s.name })}
@@ -436,7 +453,7 @@ function EnemyBlock({ t }: { t: TileView }) {
 /** One squad's 派遣 to this tile: what the engine's preview says (win, how long, or why it would
  *  turn back), and the button. */
 function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
-  const { view, game, run, open } = useCtx();
+  const { view, game, run } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
   // view.revision changes with every state change, so the preview follows HP and stock.
   const p = useMemo(() => game.previewRoute(squad, [tile.i]), [game, squad, tile.i, view.revision, view.time]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -459,7 +476,8 @@ function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
         className={'btn' + (good && !busy ? ' primary' : '')}
         disabled={!p.ok || busy}
         onClick={() => {
-          if (run({ cmd: 'dispatch', squad, tile: tile.i }, tr('tile.enemy.dispatched', { name: s.name }))) open(null);
+          // The tile stays selected: the fight plays on it, and its claim shows up here after.
+          run({ cmd: 'dispatch', squad, tile: tile.i }, tr('tile.enemy.dispatched', { name: s.name }));
         }}
       >
         <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.name })}

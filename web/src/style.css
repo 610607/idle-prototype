@@ -200,10 +200,10 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 400; let
 }
 .clock .num { font-size: 24px; text-shadow: 0 0 6px rgba(224, 180, 60, 0.35); }
 
-.main { flex: 1; display: grid; grid-template-columns: minmax(360px, 520px) minmax(0, 1fr); min-height: 0; margin-top: 5px; }
+.main { flex: 1; display: grid; grid-template-columns: minmax(400px, 1.12fr) minmax(380px, 1fr); min-height: 0; margin-top: 5px; }
 /* the plotting desk: darker, with a faint drafting grid */
 .map-col {
-  overflow: auto; min-width: 0; padding: 14px 12px 24px; display: flex; flex-direction: column; gap: 12px;
+  overflow: auto; min-width: 0; padding: 12px 12px 0; display: flex; flex-direction: column; gap: 10px;
   background-color: var(--bg-2);
   background-image:
     linear-gradient(rgba(171, 165, 141, 0.035) 1px, transparent 1px),
@@ -228,7 +228,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 400; let
 .tab:hover { color: var(--ink-2); background: var(--panel-2); }
 .tab[aria-selected='true'] { color: var(--ink); background: var(--bg); border-color: var(--line-2); border-top-color: var(--hazard); border-bottom: 1px solid var(--bg); }
 .tab[aria-selected='true'] .icon { color: var(--hazard); }
-.pane { padding: 16px 18px 80px; display: flex; flex-direction: column; gap: 16px; }
+.pane { padding: 16px 18px 40px; display: flex; flex-direction: column; gap: 16px; }
 
 /* two columns once the workspace is wide enough */
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -243,10 +243,13 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 400; let
 @media (max-width: 900px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .main[data-mv='map'] .work { display: none; }
-  .main[data-mv='work'] .map-col { display: none; }
-  .map-col { border-right: 0; box-shadow: none; padding: 10px 8px 84px; }
+  .main:not([data-mv='map']) .map-col { display: none; }
+  .main[data-mv='squads'] .lower { display: none; }
+  .main[data-mv='lower'] .squads-pane { display: none; }
+  .map-col { border-right: 0; box-shadow: none; padding: 10px 8px 0; }
+  .work { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
   .work-tabs { display: none; }
-  .pane { padding: 12px 10px 90px; gap: 12px; }
+  .pane { padding: 12px 10px 24px; gap: 12px; }
   .topbar { padding: 6px 10px 8px; gap: 6px 8px; }
   /* phones: brand and clock share the first line, the resource gauges get the second */
   .brand { flex: 1; min-width: 0; overflow: hidden; }
@@ -297,7 +300,8 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 400; let
 }
 @media (prefers-reduced-motion: reduce) { .hint-line.fresh { animation: none; } }
 .hint-line.compact { font-size: 12.5px; padding: 6px 10px; box-shadow: none; }
-.hint-line.folded .hint-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.hint-line.compact.folded .hint-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+@media (max-width: 900px) { .hint-line.foldable.folded .hint-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; } }
 .hint-line.ending { border-left-color: var(--good); align-items: center; }
 .hint-line.ending .hint-tag { background: var(--good-dk); color: var(--ink); }
 /* the copy above the workspace only shows on phones, where the map column is hidden */
@@ -512,7 +516,10 @@ button.link:hover span { text-decoration: underline; }
 .board .tile:hover .hover { opacity: 1; }
 .board .hover { opacity: 0; }
 .board .label { font-family: var(--font-num); font-size: 12px; fill: var(--ink-3); }
-.legend { margin-top: 8px; border-top: 1px solid var(--line); }
+/* the legend folds into the frame's corner and opens over the map */
+.legend { position: absolute; left: 6px; bottom: 4px; z-index: 2; max-width: calc(100% - 12px); }
+.legend[open] { background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); }
+.legend:not([open]) > summary { background: rgba(15, 17, 13, 0.75); }
 .legend > summary {
   list-style: none; display: flex; align-items: center; gap: 6px; padding: 5px 6px 2px;
   font-family: var(--font-head); font-size: 13px; letter-spacing: 0.1em; color: var(--ink-3);
@@ -739,6 +746,7 @@ input[type='range'] { width: 100%; accent-color: var(--hazard); }
 .toast .icon { color: var(--hazard); }
 .toast.error { border-left-color: var(--bad); color: var(--bad-ink); }
 .toast.error .icon { color: var(--bad); }
+.toast { top: auto; bottom: 46px; }
 @media (max-width: 900px) { .toast { top: auto; right: 12px; left: 12px; bottom: 72px; max-width: none; } }
 
 .mapchoice { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
@@ -750,3 +758,222 @@ select, input[type='number'] { font: inherit; border: 1px solid var(--line-2); b
 details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 .flip { transform: scaleX(-1); }
 .mapchoice .card > svg { padding: 4px; background: var(--map-bg); border: 1px solid var(--line); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35); }
+
+/* ================================================================ layout pieces of the play screen
+   Left: hint, what to do now, the map, the selected tile's actions. Right: the squads (with the
+   medicine and the 用药线 in their header), then the tabs. The log is one line at the foot. */
+
+/* The column is as tall as the screen: the map takes what the hint, the chips and the selected
+   tile's actions leave, so all of them stay in sight together. Too little room: the column scrolls. */
+.map-col > * { flex: none; }
+.map-col > .board-frame { flex: 1 1 0; min-height: 260px; display: flex; flex-direction: column; }
+.map-col > .board-frame > .board { flex: 1 1 0; min-height: 0; height: 100%; }
+.map-col > :last-child { margin-bottom: 12px; }
+.m-only { display: none; }
+.log-slot.d-only { flex: none; }
+.squads-pane { padding-bottom: 6px; }
+.lower .work-tabs { padding-top: 6px; }
+@media (max-width: 900px) {
+  .m-only { display: block; }
+  .d-only { display: none !important; }
+  .map-col > :last-child { margin-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .map-col > .board-frame { min-height: 240px; padding: 4px 4px 2px; }
+}
+
+/* 现在该做的事: chips under the hint, gone when there is nothing to do */
+.now-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.now-tag, .log-tag {
+  flex: none; font-family: var(--font-head); font-size: 12px; letter-spacing: 0.08em; line-height: 1;
+  padding: 5px 6px 4px; background: var(--sunk); color: var(--ink-2); border: 1px solid var(--line);
+}
+.now-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 3px 10px 3px 7px;
+  border: 1px solid var(--line-2); border-left: 4px solid var(--ink-3); border-bottom-width: 2px; border-bottom-color: var(--sunk);
+  background: var(--panel-2); color: var(--ink); cursor: pointer; font-size: 12.5px; font-weight: 600; text-align: left;
+}
+.now-chip .ellipsis { max-width: 24em; min-width: 0; }
+.now-chip:hover { background: var(--panel-3); }
+.now-chip:active { transform: translateY(1px); }
+.now-chip:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.now-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
+.now-chip.claim { border-left-color: var(--good); }
+.now-chip.claim .icon { color: var(--good); }
+.now-chip.alert, .now-chip.defend, .now-chip.alert_more, .now-chip.defend_more { border-left-color: var(--bad); background: var(--bad-bg); }
+.now-chip.candidate, .now-chip.policy { border-left-color: var(--warn); }
+.now-chip.route { border-left-color: var(--hazard); }
+.now-chip.research { border-left-color: var(--elec); }
+.now-chip.act.go {
+  background: linear-gradient(var(--hazard-hi), var(--hazard)); color: var(--hazard-ink); border-color: var(--hazard-edge);
+  border-bottom-color: var(--hazard-dk); animation: ring 1.6s ease-in-out infinite;
+}
+.now-chip.act.go .icon { color: inherit; }
+.now-chip.more { border-left-color: var(--line-2); color: var(--ink-2); font-weight: 400; }
+.now-chip.goal { border-left-color: var(--elec); background: var(--sunk); color: var(--ink-2); font-weight: 400; }
+.now-chip .num { font-size: 16px; color: var(--ink); }
+.goal-bar { flex: none; width: 46px; height: 6px; background: var(--panel-3); position: relative; border: 1px solid var(--line); }
+.goal-bar i { position: absolute; inset: 0 auto 0 0; background: var(--elec); transition: width 0.6s ease-out; }
+@media (max-width: 900px) { .now-chip .ellipsis { max-width: 15em; } }
+
+/* the selected tile's actions: right under the map, and they stay in sight while the list scrolls */
+.tile-panel {
+  /* a steady height while a tile is selected, so the map does not jump as the actions change */
+  display: flex; flex-direction: column; flex: 0 0 36%; min-height: 150px; position: relative; z-index: 3;
+  background: var(--panel); border: 1px solid var(--line-2); border-top: 3px solid var(--hazard);
+  box-shadow: 0 -6px 0 rgba(0, 0, 0, 0.28), 0 3px 0 rgba(0, 0, 0, 0.32);
+  animation: panel-in 0.14s steps(3) both;
+}
+@keyframes panel-in { from { transform: translateY(8px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.tile-panel-head {
+  display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 8px; flex: none;
+  background: linear-gradient(var(--panel-2), var(--plate-head)); border-bottom: 1px solid var(--sunk);
+}
+.tile-panel-head h3 { font-size: 17px; line-height: 1.2; }
+.tile-panel-body { overflow: auto; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.tile-panel .section { box-shadow: none; }
+.tile-more > summary { padding: 2px 0; }
+.tile-more[open] > summary { margin-bottom: 6px; }
+.dispatch-row .btn { min-width: 8em; }
+
+
+/* the squads' medicine: stock and the one 用药线, in the squads' header */
+.section-title { flex-wrap: wrap; }
+.section-title .hint:has(.med-head) { color: var(--ink-2); flex: 1 1 auto; min-width: 0; }
+.med-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; font-size: 12px; }
+.med-stock { height: 26px; padding: 0 7px 0 5px; gap: 4px; background: var(--sunk); border: 1px solid var(--line); border-top-color: var(--sunk); }
+.med-stock .num { font-size: 19px; color: var(--ink); }
+.med-line { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 1px 4px; border: 1px dashed var(--line-2); }
+.med-line.on { border-style: solid; border-color: var(--good-dk); background: var(--good-bg); }
+.med-line b { color: var(--ink); font-weight: 600; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-2); background: var(--sunk); height: 24px; }
+.stepper button { border: 0; background: var(--panel-3); width: 22px; height: 22px; display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--ink); }
+.stepper button:hover { background: var(--panel-hi); }
+.stepper > span { padding: 0 6px; white-space: nowrap; color: var(--ink); }
+.med-line:not(.on) .stepper { opacity: 0.6; }
+.res-item.loot .num { color: var(--good); font-size: 16px; }
+.res-item.loot { margin-left: 6px; }
+
+/* 动态: one line; a click opens the history above it */
+.log-line { background: var(--panel); position: relative; }
+.log-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; border: 0; cursor: pointer; text-align: left; color: var(--ink);
+  padding: 6px 12px; font-size: 12.5px; background: linear-gradient(var(--panel-2), var(--panel));
+  box-shadow: inset 0 1px 0 var(--line), inset 0 2px 0 var(--sunk);
+}
+.log-head:hover { background: var(--panel-3); }
+.log-last { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; animation: log-in 0.5s steps(4) both; }
+@keyframes log-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+.log-chev { transform: rotate(-90deg); }
+.log-chev.up { transform: rotate(90deg); }
+.log-list { max-height: 42vh; overflow: auto; padding: 2px 12px; border-top: 1px solid var(--line); background: var(--bg-2); }
+.map-col .log-slot { border: 1px solid var(--line); }
+
+/* ================================================================ feedback
+   Gains bump their gauge and float their amount; loot flies home; a banner marks each unlock.
+   All of it is CSS on top of the game: nothing waits for it and nothing in it takes a click. */
+.res-item { position: relative; }
+.gauge-in { display: inline-flex; align-items: center; gap: inherit; }
+.gauge-in.bump { animation: bump 0.5s steps(5) 1; }
+@keyframes bump {
+  0% { transform: none; }
+  30% { transform: translateY(-3px) scale(1.14); color: var(--hazard-lit); }
+  100% { transform: none; }
+}
+.gain {
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); z-index: 6; pointer-events: none;
+  color: var(--good); font-size: 17px; text-shadow: 0 1px 0 var(--sunk), 0 0 4px var(--sunk);
+  animation: gain 1.2s ease-out both;
+}
+@keyframes gain {
+  0% { opacity: 0; transform: translate(-50%, -6px); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, 8px); }
+}
+.topbar .res-item.land { color: var(--hazard); }
+.topbar .res-item.land .num { color: var(--ink); }
+
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.fly {
+  position: fixed; left: 0; top: 0; color: var(--res-color); font-family: var(--font-num); font-size: 26px; line-height: 1;
+  text-shadow: 0 2px 0 var(--sunk), 0 0 6px rgba(0, 0, 0, 0.7); will-change: transform; white-space: nowrap;
+}
+.banners {
+  /* low over the map: the hint, the chips and the squads above stay readable */
+  position: fixed; bottom: 56px; left: 26.5%; transform: translateX(-50%); width: min(460px, calc(100% - 24px));
+  max-height: 40vh;
+  display: flex; flex-direction: column; gap: 6px; align-items: stretch;
+}
+.banner:nth-last-child(n + 3) { display: none; }
+.banner {
+  display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px;
+  background: var(--panel-2); border: 1px solid var(--hazard-edge); border-left: 6px solid var(--hazard);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4); animation: banner 3.4s ease-out both;
+}
+.banner.good { border-color: var(--good-dk); border-left-color: var(--good); }
+.banner-text { font-family: var(--font-head); font-size: 18px; letter-spacing: 0.06em; line-height: 1.25; }
+.banner-sub { font-size: 12px; color: var(--ink-2); }
+@keyframes banner {
+  0% { transform: translateY(-14px) scale(0.96); opacity: 0; }
+  7% { transform: none; opacity: 1; box-shadow: 0 0 0 3px var(--hazard), 0 4px 0 rgba(0, 0, 0, 0.4); }
+  22% { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4); }
+  85% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+.banner.good { animation-name: banner-good; }
+@keyframes banner-good {
+  0% { transform: translateY(-14px) scale(0.96); opacity: 0; }
+  7% { transform: none; opacity: 1; box-shadow: 0 0 0 3px var(--good), 0 4px 0 rgba(0, 0, 0, 0.4); }
+  22% { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4); }
+  85% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+/* phones: one banner at a time, low on the screen, so the hint and the chips stay readable */
+@media (max-width: 900px) {
+  .banners { left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); }
+  .banner:not(:last-child), .banner-sub { display: none; }
+  .banner { padding: 6px 10px; }
+  .banner-text { font-size: 15px; }
+}
+
+/* on the map: wardenship filling, a claimed tile flipping over, the fight itself */
+.board rect.warden { transition: width 0.8s ease-out; }
+.board rect.warden.up { fill: var(--hazard-lit); }
+.fx-claim { transform-box: fill-box; transform-origin: center; animation: claim-flip 0.9s ease-out both; }
+@keyframes claim-flip {
+  0% { opacity: 0.95; transform: scaleX(0.08); }
+  35% { opacity: 0.8; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+.fx-ring { transform-box: fill-box; transform-origin: center; animation: ring-out 1.1s ease-out both; }
+@keyframes ring-out { from { transform: scale(1); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+.fx-dmg { font-family: var(--font-num); font-size: 14px; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
+.fx-dmg.enemy { fill: var(--hazard-lit); }
+.fx-dmg.ally { fill: var(--bad); }
+.fx-word { font-family: var(--font-head); font-size: 9px; letter-spacing: 0.04em; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
+.fx-word.react { fill: var(--hazard-lit); font-size: 10px; }
+.fx-word.tag { font-size: 7px; }
+.fx-word.outcome { font-size: 12px; }
+.fx-word.win { fill: var(--good); }
+.fx-word.lose { fill: var(--bad); }
+.fx-token.fighting { transform-box: fill-box; transform-origin: center; animation: wobble 0.36s steps(2) infinite; }
+.fx-clash { animation: blink 0.5s steps(1) infinite; }
+@keyframes wobble { 50% { transform: translateX(1px) rotate(-3deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gauge-in.bump, .fx-token.fighting, .fx-clash, .log-last, .tile-panel, .now-chip.act.go { animation: none; }
+  .gain { animation: still 1.2s steps(1) both; transform: translateX(-50%); }
+  .banner, .banner.good { animation: still 3.4s steps(1) both; }
+  .fx-claim, .fx-ring { animation: none; display: none; }
+  .board rect.warden, .goal-bar i { transition: none; }
+}
+@keyframes still { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+
+/* inside the tile's actions, blocks sit flush: one plate is enough */
+.tile-panel .section { background: none; border: 0; box-shadow: none; }
+.tile-panel .section > .section-title {
+  background: none; box-shadow: none; padding: 0 0 4px; min-height: 0; border-bottom: 1px solid var(--line); margin-bottom: 6px;
+}
+.tile-panel .section > .section-title .section-badge { width: 20px; height: 20px; }
+.tile-panel .section > .section-title h3 { font-size: 15px; }
+.tile-panel .section > .section-body { padding: 0; }
+.tile-panel .card { padding: 8px 10px; }
+.tile-panel .card.striped { padding-top: 11px; }

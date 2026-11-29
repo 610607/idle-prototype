@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { BoardIcon } from '../icons';
 import type { TileView, View } from '../types';
 import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
 import type { Game } from '../engine/client';
+import { FightLayer, fightTiles } from './Fight';
+import { fx } from './Fx';
 
 const N = 15;
 const C = 32; // cell size: one 16px pixel icon sits at 1:1 in the middle
@@ -65,6 +67,22 @@ function tileIcon(t: TileView, game: Game): string | null {
   }
 }
 
+/** Smallest square frame around the known tiles, a margin of fog around them, inside the board. */
+const FRAME_MARGIN = 2;
+const FRAME_MIN = 7;
+function knownBounds(tiles: TileView[]): { x: number; y: number; w: number; h: number } {
+  let [x0, y0, x1, y1] = [N, N, -1, -1];
+  for (const t of tiles) {
+    if (!t.revealed && !t.owned) continue;
+    const [x, y] = xy(t.i);
+    [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+  }
+  if (x1 < 0) return { x: 0, y: 0, w: N, h: N };
+  const side = Math.min(N, Math.max(FRAME_MIN, x1 - x0 + 1 + FRAME_MARGIN * 2, y1 - y0 + 1 + FRAME_MARGIN * 2));
+  const fit = (lo: number, hi: number) => Math.max(0, Math.min(N - side, Math.round((lo + hi) / 2 - (side - 1) / 2)));
+  return { x: fit(x0, x1), y: fit(y0, y1), w: side, h: side };
+}
+
 /** Four L-shaped corner marks, like a viewfinder. */
 function Brackets({ x, y, color, className }: { x: number; y: number; color: string; className?: string }) {
   const a = 7;
@@ -85,17 +103,35 @@ function Brackets({ x, y, color, className }: { x: number; y: number; color: str
 }
 
 export function Board() {
-  const { view, now, open, pages, routeEdit, setRouteEdit, focusTile, selectedTile, game, toast } = useCtx();
+  const { view, now, pages, routeEdit, setRouteEdit, focusTile, selectedTile, selectTile, game, toast } = useCtx();
   // A fixed map uses only part of the board: draw that rectangle (coordinates stay the board's).
-  const b = view.bounds ?? { x: 0, y: 0, w: N, h: N };
+  // A random map frames what is known so far (plus a margin), so the early game is not a speck
+  // in a 15×15 sheet of fog; the frame widens as the squads uncover more.
+  const b = useMemo(() => view.bounds ?? knownBounds(view.tiles), [view.bounds, view.tiles]);
   const inside = (i: number) => {
     const [x, y] = xy(i);
     return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
   };
   const tiles = view.tiles;
-  const shown = view.bounds ? tiles.filter((t) => inside(t.i)) : tiles;
+  const shown = tiles.filter((t) => inside(t.i));
   const top = pages[pages.length - 1];
   const district = top?.kind === 'district' ? top.district : null;
+  const fighting = useMemo(() => fightTiles(view), [view]);
+  const flashes = useTileFlashes(tiles);
+
+  // Loot flies from a tile's centre on screen.
+  const svgRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    fx.setTilePoint((i) => {
+      const svg = svgRef.current;
+      const m = svg?.getScreenCTM();
+      if (!svg || !m || !svg.getClientRects().length) return null;
+      const [x, y] = center(i);
+      const p = new DOMPoint(x, y).matrixTransform(m);
+      return { x: p.x, y: p.y };
+    });
+    return () => fx.setTilePoint(() => null);
+  }, []);
 
   // First predicted outcome per border tile from the 12h tide table.
   const nextTide = useMemo(() => {
@@ -144,17 +180,19 @@ export function Board() {
       }
       return;
     }
-    open({ kind: 'tile', tile: tile.i }, true);
+    // A second click on the selected tile puts its actions away.
+    selectTile(selectedTile === tile.i ? null : tile.i);
   };
 
   const routes = view.squads
     .map((s, si) => ({ s, si, route: routeEdit?.squad === s.id ? routeEdit.route : s.route }))
-    .filter((r) => r.route.length > 0);
+    // A one-off dispatch is not a route: the squad marker shows where it goes.
+    .filter((r) => r.route.length > 0 && (!r.s.once || routeEdit?.squad === r.s.id));
 
   const [ox, oy, wide, high] = [b.x * C, b.y * C, b.w * C, b.h * C];
   return (
     <div className="board-frame">
-      <svg className="board" viewBox={`${ox - M} ${oy - M} ${wide + M + 2} ${high + M + 2}`} role="img" aria-label={t('board.map_label')}>
+      <svg ref={svgRef} className="board" viewBox={`${ox - M} ${oy - M} ${wide + M + 2} ${high + M + 2}`} role="img" aria-label={t('board.map_label')}>
         <defs>
           {/* fog: one continuous sheet with a faint diagonal hatch, darker than anything known */}
           <pattern id="fog" width="6" height="6" patternUnits="userSpaceOnUse">
@@ -220,7 +258,8 @@ export function Board() {
           const w = C - 1;
           const hidden = !t.revealed && t.terrain !== 'barrier';
           const wash = t.district !== undefined ? WASH[t.district % WASH.length]! : 'var(--steel)';
-          const icon = tileIcon(t, game);
+          // A tile being fought over draws its enemy in the fight layer.
+          const icon = fighting.has(t.i) && !t.owned && t.terrain === 'city' ? null : tileIcon(t, game);
           const tide = nextTide.get(t.i);
           const soon = t.next_surge !== undefined && t.next_surge - now < 1800;
           let ground: React.ReactNode;
@@ -291,7 +330,8 @@ export function Board() {
               {ground}
               {t.alert ? <rect x={px} y={py} width={w} height={w} fill="url(#alert)" /> : null}
               {icon ? (
-                <g>
+                // Beaten (claimable) ground keeps only a ghost of what lived there.
+                <g opacity={enemy && t.claimable ? 0.3 : undefined}>
                   {/* enemies sit on a dark token so the otherworld reads as pieces on the board */}
                   {enemy ? <rect x={px + 6.5} y={py + 3.5} width={19} height={19} fill={COL.token} stroke={COL.riftDk} strokeWidth={1} /> : null}
                   <BoardIcon id={icon} x={px + C / 2} y={py + C / 2 - 3} size={16} color={iconColor} accent={t.terrain === 'hq' ? 'var(--hazard-ink)' : undefined} />
@@ -302,9 +342,10 @@ export function Board() {
                 <g pointerEvents="none">
                   <rect x={px + 4} y={py + C - 7} width={C - 9} height={4} fill={COL.sunk} />
                   <rect
+                    className={'warden' + (flashes.get(t.i) === 'warden' ? ' up' : '')}
                     x={px + 5}
                     y={py + C - 6}
-                    width={Math.round(((C - 11) * Math.max(0, Math.min(100, t.warden))) / 100)}
+                    style={{ width: Math.round(((C - 11) * Math.max(0, Math.min(100, t.warden))) / 100) }}
                     height={2}
                     fill={t.owned ? (t.warden <= 25 ? COL.bad : COL.ink2) : COL.good}
                   />
@@ -372,27 +413,18 @@ export function Board() {
           );
         })}
 
-        {/* squads on the move: out along the walked path and back */}
-        {view.squads.map((s, si) => {
-          const trip = s.running;
-          if (!trip || trip.walked.length === 0) return null;
-          const span = Math.max(1, trip.end - trip.start);
-          const p = Math.max(0, Math.min(1, (now - trip.start) / span));
-          const path = [...trip.walked, ...trip.walked.slice(0, -1).reverse()];
-          const f = p * (path.length - 1);
-          const k = Math.floor(f);
-          const a = center(path[k]!);
-          const b = center(path[Math.min(path.length - 1, k + 1)]!);
-          const x = Math.round(a[0] + (b[0] - a[0]) * (f - k));
-          const y = Math.round(a[1] + (b[1] - a[1]) * (f - k));
-          const color = SQUAD_HEX[si % SQUAD_HEX.length];
-          return (
-            <g key={'m' + s.id} pointerEvents="none">
-              <rect x={x - 10} y={y - 10} width={20} height={20} fill={color} stroke={COL.sunk} strokeWidth={2} />
-              <BoardIcon id="squad" x={x} y={y} size={16} solid={COL.sunk} />
+        {/* squads on the move, fights played back on their tiles */}
+        <FightLayer game={game} view={view} />
+
+        {/* a tile just claimed flips to our colour with a flash */}
+        {[...flashes].map(([i, kind]) =>
+          kind === 'claim' ? (
+            <g key={'f' + i} pointerEvents="none">
+              <rect className="fx-claim" x={xy(i)[0] * C} y={xy(i)[1] * C} width={C - 1} height={C - 1} fill="var(--hazard)" />
+              <rect className="fx-ring" x={xy(i)[0] * C} y={xy(i)[1] * C} width={C - 1} height={C - 1} fill="none" stroke="var(--hazard)" strokeWidth={2} />
             </g>
-          );
-        })}
+          ) : null,
+        )}
 
         {district !== null
           ? tiles
@@ -428,10 +460,9 @@ function Legend({ view }: { view: View }) {
       {text}
     </span>
   );
-  // Open on wide screens; phones start with it folded to keep the map and the tide strip in view.
-  const [open] = useState(() => !window.matchMedia('(max-width: 900px)').matches);
+  // Folded by default: the map itself comes first.
   return (
-    <details className="legend" open={open}>
+    <details className="legend">
       <summary>{t('board.legend.title')}</summary>
       <div className="board-legend">
       {row(
@@ -532,4 +563,36 @@ function Legend({ view }: { view: View }) {
       </div>
     </details>
   );
+}
+
+/** Tiles that just changed for the better: claimed, or their wardenship went up. Each mark lasts
+ *  long enough for its animation (style.css) and is then dropped. */
+function useTileFlashes(tiles: TileView[]): Map<number, 'claim' | 'warden'> {
+  const prev = useRef<Map<number, { owned: boolean; warden: number }> | null>(null);
+  const [marks, setMarks] = useState<Map<number, 'claim' | 'warden'>>(new Map());
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = new Map(tiles.map((t) => [t.i, { owned: t.owned, warden: t.warden }]));
+    if (!before) return;
+    const fresh = new Map<number, 'claim' | 'warden'>();
+    for (const t of tiles) {
+      const b = before.get(t.i);
+      if (!b) continue;
+      if (t.owned && !b.owned) fresh.set(t.i, 'claim');
+      else if (!t.owned && t.warden > b.warden) fresh.set(t.i, 'warden');
+    }
+    if (!fresh.size) return;
+    setMarks((m) => new Map([...m, ...fresh]));
+    // Not cleared on the next change: the view is rebuilt every tick and the mark must still go.
+    window.setTimeout(
+      () =>
+        setMarks((m) => {
+          const n = new Map(m);
+          for (const k of fresh.keys()) n.delete(k);
+          return n;
+        }),
+      1400,
+    );
+  }, [tiles]);
+  return marks;
 }

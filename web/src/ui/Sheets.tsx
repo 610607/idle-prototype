@@ -87,7 +87,8 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
 function HealBlock({ o }: { o: OpView }) {
   const { view, run } = useCtx();
   const h = o.health;
-  const heal = h.heal;
+  // A squad member heals from the squad card; only someone outside a squad heals here.
+  const heal = o.assignment.t === 'squad' ? undefined : h.heal;
   const have = view.resources.medicine ?? 0;
   return (
     <div style={{ margin: '6px 0' }}>

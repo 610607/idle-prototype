@@ -5,21 +5,25 @@ import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board, WASH } from './Board';
-import { ConfirmDialog, fmtClock, fmtElapsed, fmtIncome, GameCtx, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet } from './common';
-import { ChapterEndDialog, CommandPanel, Departments, DistrictsPanel, HintLine, HQPanel, NextUnlocks, PendingList, RecordsPanel, RosterPanel, TideStrip } from './Panels';
+import { ConfirmDialog, fmtClock, fmtElapsed, fmtIncome, GameCtx, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
+import { fx, FxLayer, Gauge } from './Fx';
+import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, LogLine, NowRow, RecordsPanel, RosterPanel, SquadsPanel, TideStrip } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
-import { TileSheet } from './TileSheet';
+import { TilePanel } from './TileSheet';
 
-/** `map` only exists on phones, where the map and the workspace take turns. */
-type Tab = 'map' | 'command' | 'roster' | 'districts' | 'research' | 'hq';
-const TABS: { id: Exclude<Tab, 'map'>; name: string; icon: string }[] = [
-  { id: 'command', name: t('app.tab.command'), icon: 'squad' },
-  { id: 'roster', name: t('app.tab.roster'), icon: 'roster' },
-  { id: 'districts', name: t('app.tab.districts'), icon: 'trust' },
-  { id: 'research', name: t('app.tab.research'), icon: 'trait-book' },
-  { id: 'hq', name: t('app.tab.hq'), icon: 'org' },
+/** The tabs under the squads. Each shows only once it has something unlocked to show. */
+type Lower = Exclude<WorkTab, 'squads'>;
+const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolean }[] = [
+  // One operative is already on the squad card; the roster earns its tab with a second, or hiring.
+  { id: 'roster', name: t('app.tab.roster'), icon: 'roster', shown: (v) => v.operatives.length > 1 || !!v.candidates || !!v.inventory },
+  { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'policy') || shows(v, 'customize') || !v.pace) },
+  { id: 'research', name: t('app.tab.research'), icon: 'trait-book', shown: (v) => !!v.research },
+  { id: 'hq', name: t('app.tab.hq'), icon: 'org', shown: () => true },
 ];
+
+/** Phones show one of these at a time; wide screens show the map, the squads and a tab together. */
+type MobileView = 'map' | 'squads' | 'lower';
 
 function sameSheet(a: Sheet, b: Sheet): boolean {
   if (a.kind !== b.kind) return false;
@@ -47,20 +51,58 @@ function intervals(view: View): { redraw: number; save: number } {
   return view.pace ? { redraw: 1000, save: 3000 } : { redraw: 5000, save: 10_000 };
 }
 
+/** What got better between two views, shown as it happens: loot flying home from a won trip, and a
+ *  banner for each unlock (密室 records come as unlock lines), department and recruit. Runs before the new view renders,
+ *  so the gauges know which gains are still in the air. */
+function celebrate(prev: View, next: View) {
+  if (prev.phase !== 'active' || next.phase !== 'active') return;
+  const hq = next.tiles.find((x) => x.terrain === 'hq')?.i;
+  for (const s of next.squads) {
+    const p = prev.squads.find((x) => x.id === s.id);
+    const last = s.last;
+    if (!last || !p || p.last?.end === last.end) continue;
+    const items = RES_KEYS.filter((k) => (last.loot[k] ?? 0) > 0).map((k) => ({ res: k, n: last.loot[k]! }));
+    const from = last.results[last.results.length - 1]?.tile ?? last.walked[last.walked.length - 1] ?? hq;
+    if (items.length && from !== undefined) fx.emit({ kind: 'fly', tile: from, items });
+  }
+  const seen = prev.events[0]?.id ?? -1;
+  const fresh = next.events.filter((e) => e.id > seen);
+  for (const e of [...fresh].reverse()) {
+    if (e.kind === 'unlock') {
+      // A department's founding comes as an unlock line too: its own banner below says it.
+      if (next.departments.some((d) => d.founded && e.text.includes(d.name) && !prev.departments.find((x) => x.id === d.id)?.founded)) continue;
+      const goal = prev.next?.find((n) => e.text.includes(n.name));
+      fx.emit({ kind: 'banner', text: e.text, sub: goal?.hint, icon: 'unlock', tone: 'unlock' });
+    } else if (e.kind === 'core' || e.kind === 'special' || e.kind === 'drop' || e.kind === 'contiguous') {
+      fx.emit({ kind: 'banner', text: e.text, icon: e.kind === 'drop' ? 'equip' : e.kind === 'core' ? 'sp-core' : 'star', tone: 'good' });
+    }
+  }
+  for (const d of next.departments)
+    if (d.founded && !prev.departments.find((x) => x.id === d.id)?.founded) fx.emit({ kind: 'banner', text: t('fx.dept', { name: d.name }), sub: d.desc, icon: 'org', tone: 'good' });
+  for (const o of next.operatives)
+    if (!prev.operatives.some((x) => x.id === o.id)) fx.emit({ kind: 'banner', text: t('fx.recruit', { name: o.name }), sub: o.class_name, icon: o.icon, tone: 'good' });
+}
+
 export function App({ game, onRestart }: { game: Game; onRestart: () => void }) {
   const [view, setView] = useState<View>(() => game.view());
   const [now, setNow] = useState(() => game.now());
-  const [tab, setTab] = useState<Tab>(() => (window.matchMedia('(max-width: 900px)').matches ? 'map' : 'command'));
+  const [mv, setMv] = useState<MobileView>('map');
+  const [lower, setLower] = useState<Lower>('hq');
   const [pages, setPages] = useState<Sheet[]>([]);
+  const [tileSel, setTileSel] = useState<number | null>(null);
   const [ask, setAsk] = useState<ConfirmAsk | null>(null);
   const [toastMsg, setToast] = useState<{ text: string; error: boolean } | null>(null);
   const [routeEdit, setRouteEdit] = useState<RouteEdit | null>(null);
   const [focusTile, setFocusTile] = useState<number | null>(null);
   const lastRefresh = useRef(0);
+  const viewRef = useRef(view);
   const workRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
-    setView(game.view());
+    const next = game.view();
+    celebrate(viewRef.current, next);
+    viewRef.current = next;
+    setView(next);
     lastRefresh.current = Date.now();
   }, [game]);
 
@@ -116,18 +158,32 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     [game, refresh, toast],
   );
 
-  const open = useCallback((s: Sheet | null, reset?: boolean) => {
-    setPages((st) => {
-      if (!s) return [];
-      if (reset) return [s];
-      const top = st[st.length - 1];
-      return top && sameSheet(top, s) ? st : [...st, s];
-    });
+  const selectTile = useCallback((i: number | null) => {
+    setTileSel(i);
+    // On phones a tile's actions sit under the map: go there.
+    if (i !== null) {
+      setMv('map');
+      setPages([]);
+    }
   }, []);
+
+  const open = useCallback(
+    (s: Sheet | null, reset?: boolean) => {
+      // A tile is not a page: its actions show under the map.
+      if (s?.kind === 'tile') return selectTile(s.tile);
+      setPages((st) => {
+        if (!s) return [];
+        if (reset) return [s];
+        const top = st[st.length - 1];
+        return top && sameSheet(top, s) ? st : [...st, s];
+      });
+    },
+    [selectTile],
+  );
   // Dev builds only: lets scripts/text_dump.mjs open every sheet.
   useEffect(() => {
-    if (import.meta.env.DEV) Object.assign(window, { __idle: { open, game, view: () => game.view() } });
-  }, [open, game]);
+    if (import.meta.env.DEV) Object.assign(window, { __idle: { open, game, view: () => game.view(), refresh } });
+  }, [open, game, refresh]);
   const popTo = useCallback(
     (n: number) => {
       setPages((st) => st.slice(0, n));
@@ -150,22 +206,34 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     refresh();
   }, [toastMsg, refresh]);
 
+  // A selected tile that left the board (a new map) is dropped.
+  useEffect(() => {
+    if (tileSel !== null && (view.phase !== 'active' || !view.tiles[tileSel])) setTileSel(null);
+  }, [tileSel, view.phase, view.tiles]);
+
   const top = pages[pages.length - 1];
-  // What the open page points at on the map: the tile itself, or where an operative stands guard.
+  // What is outlined on the map: the selected tile, or where the open operative stands guard.
   const selectedTile = useMemo(() => {
-    if (top?.kind === 'tile') return top.tile;
+    if (tileSel !== null) return tileSel;
     if (top?.kind === 'op') {
       const a = view.operatives.find((o) => o.id === top.op)?.assignment;
       if (a?.t === 'garrison') return a.tile;
     }
     return null;
-  }, [top, view.operatives]);
-  const workTab: Exclude<Tab, 'map'> = tab === 'map' ? 'command' : tab;
-  const tabName = tab === 'map' ? t('app.tab.map') : TABS.find((t) => t.id === workTab)!.name;
+  }, [tileSel, top, view.operatives]);
 
-  const goTab = useCallback((t: Exclude<Tab, 'map'>) => {
-    setTab(t);
+  const lowers = LOWER.filter((x) => x.shown(view));
+  // A tab that is not there (yet) falls back to the first one that is.
+  const lowerTab: Lower = lowers.some((x) => x.id === lower) ? lower : lowers[0]!.id;
+  const tabName = mv === 'lower' ? lowers.find((x) => x.id === lowerTab)!.name : t('panels.squads.title');
+
+  const goTab = useCallback((x: WorkTab) => {
     setPages([]);
+    if (x === 'squads') setMv('squads');
+    else {
+      setLower(x);
+      setMv('lower');
+    }
   }, []);
   const restart = useCallback(() => {
     setAsk({
@@ -177,8 +245,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     });
   }, [onRestart]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, focusTile, setFocusTile, tabName, goTab, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, run, toast, routeEdit, focusTile, tabName, goTab, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, focusTile, setFocusTile, tabName, goTab, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, routeEdit, focusTile, tabName, goTab, restart],
   );
 
   useEffect(() => {
@@ -187,36 +255,40 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       if (ask) setAsk(null);
       else if (pages.length) back();
       else if (routeEdit) setRouteEdit(null);
+      else if (tileSel !== null) setTileSel(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ask, pages.length, back, routeEdit]);
+  }, [ask, pages.length, back, routeEdit, tileSel]);
 
   const alerts = view.pending.filter((p) => p.kind === 'alert' || p.kind === 'defend').length;
-  const badge = (t: Tab) => {
-    if (t === 'map' && view.pending.length) return <span className={'badge' + (alerts ? '' : ' ink')}>{view.pending.length}</span>;
-    if (t === 'command' && view.tasks?.open.some((x) => x.done)) return <span className="badge ink">!</span>;
-    if (t === 'roster' && view.candidates?.length) return <span className="badge ink">{view.candidates.length}</span>;
-    if (t === 'districts') {
+  const badge = (x: 'map' | 'squads' | Lower) => {
+    if (x === 'map' && view.pending.length) return <span className={'badge' + (alerts ? '' : ' ink')}>{view.pending.length}</span>;
+    if (x === 'roster' && view.candidates?.length) return <span className="badge ink">{view.candidates.length}</span>;
+    if (x === 'districts') {
       const n = view.districts.filter((d) => d.policy_unlocked && !d.policy).length;
       return n ? <span className="badge ink">{n}</span> : null;
     }
-    if (t === 'research') {
+    if (x === 'research') {
       const r = view.research;
       if (!r) return null;
       if (r.offers.length) return <span className="badge ink">{r.offers.length}</span>;
       return r.affordable && r.left ? <span className="badge ink">!</span> : null;
     }
-    // A breakthrough the player can pay for is a big moment: flag it on the HQ tab.
-    if (t === 'hq' && view.phase === 'active' && view.armory?.some((a) => a.next === 'breakthrough' && a.affordable)) return <span className="badge hazard">!</span>;
+    if (x === 'hq' && view.phase === 'active') {
+      // A department to found, a task to hand in, or a breakthrough the player can pay for.
+      if (view.departments.some((d) => d.can_found) || view.tasks?.open.some((k) => k.done) || view.armory?.some((a) => a.next === 'breakthrough' && a.affordable))
+        return <span className="badge hazard">!</span>;
+    }
     return null;
   };
-  const pick = (t: Tab) => {
-    setTab(t);
-    setPages([]);
-  };
-  // Phones show one column at a time: the map while editing a route or on the map tab, otherwise the workspace.
-  const mobileView = routeEdit ? 'map' : pages.length ? 'work' : tab === 'map' ? 'map' : 'work';
+  // Phones show one column at a time: the map while editing a route, a page when one is open.
+  const mobileView = routeEdit ? 'map' : pages.length ? 'page' : mv;
+  const nav: { id: 'map' | 'squads' | Lower; name: string; icon: string }[] = [
+    { id: 'map', name: t('app.tab.map'), icon: 'map' },
+    { id: 'squads', name: t('panels.squads.title'), icon: 'squad' },
+    ...lowers,
+  ];
 
   return (
     <GameCtx.Provider value={ctx}>
@@ -228,31 +300,42 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
           <div className="main" data-mv={mobileView}>
             <div className="map-col">
               <HintLine />
+              <NowRow />
               <Board />
               {routeEdit ? <RouteEditor /> : null}
-              {view.threat ? <TideStrip /> : null}
-              <NextUnlocks />
-              <Departments />
-              <PendingList />
+              {tileSel !== null && !routeEdit && view.tiles[tileSel] ? <TilePanel key={tileSel} tile={tileSel} onClose={() => setTileSel(null)} /> : null}
+              {/* Phones: the log sits under the map; wide screens keep it at the foot of the workspace. */}
+              <div className="log-slot m-only">
+                <LogLine />
+              </div>
             </div>
             <div className="work">
               {/* Phones show one column at a time: the hint follows the player into the workspace. */}
               <div className="work-hint">
                 <HintLine compact />
               </div>
-              <div className="work-tabs" role="tablist">
-                {TABS.filter((t) => t.id !== 'research' || view.research).map((t) => (
-                  <button key={t.id} className="tab" role="tab" aria-selected={!pages.length && workTab === t.id} onClick={() => pick(t.id)}>
-                    <Icon id={t.icon} /> {t.name}
-                    {badge(t.id)}
-                  </button>
-                ))}
-              </div>
               <div className="work-body" ref={workRef}>
                 {pages.length === 0 ? (
-                  <div className="pane">
-                    {workTab === 'command' ? <CommandPanel /> : workTab === 'roster' ? <RosterPanel /> : workTab === 'districts' ? <DistrictsPanel /> : workTab === 'research' ? <ResearchPanel /> : <HQPanel />}
-                  </div>
+                  <>
+                    <div className="pane squads-pane">
+                      <SquadsPanel />
+                      {/* The surge forecast sits with the squads, leaving the map column its height. */}
+                      {view.threat ? <TideStrip /> : null}
+                    </div>
+                    <div className="lower">
+                      <div className="work-tabs" role="tablist">
+                        {lowers.map((x) => (
+                          <button key={x.id} className="tab" role="tab" aria-selected={lowerTab === x.id} onClick={() => goTab(x.id)}>
+                            <Icon id={x.icon} /> {x.name}
+                            {badge(x.id)}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="pane">
+                        {lowerTab === 'roster' ? <RosterPanel /> : lowerTab === 'districts' ? <DistrictsPanel /> : lowerTab === 'research' ? <ResearchPanel /> : <HQPanel />}
+                      </div>
+                    </div>
+                  </>
                 ) : null}
                 {pages.map((s, k) => (
                   // Lower pages stay mounted (hidden) so going back keeps their state.
@@ -261,13 +344,20 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   </div>
                 ))}
               </div>
+              <div className="log-slot d-only">
+                <LogLine />
+              </div>
             </div>
             <nav className="bottom-nav">
-              {([{ id: 'map', name: t('app.tab.map'), icon: 'map' }, ...TABS.filter((t) => t.id !== 'research' || view.research)] as const).map((t) => (
-                <button key={t.id} aria-selected={mobileView === 'map' ? t.id === 'map' : !pages.length ? tab === t.id : false} onClick={() => pick(t.id)}>
-                  <Icon id={t.icon} />
-                  {t.name}
-                  {badge(t.id)}
+              {nav.map((x) => (
+                <button
+                  key={x.id}
+                  aria-selected={mobileView === 'map' ? x.id === 'map' : mobileView === 'squads' ? x.id === 'squads' : mobileView === 'lower' ? x.id === lowerTab : false}
+                  onClick={() => (x.id === 'map' ? (setMv('map'), setPages([])) : goTab(x.id))}
+                >
+                  <Icon id={x.icon} />
+                  {x.name}
+                  {badge(x.id)}
                 </button>
               ))}
             </nav>
@@ -275,6 +365,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
         )}
       </div>
       <ChapterEndDialog />
+      <FxLayer />
       {ask ? <ConfirmDialog ask={ask} onDone={() => setAsk(null)} /> : null}
       {toastMsg ? (
         <div className={'toast' + (toastMsg.error ? ' error' : '')} role="status">
@@ -289,7 +380,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
 function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
   switch (sheet.kind) {
     case 'tile':
-      return <TileSheet key={sheet.tile} tile={sheet.tile} onClose={onClose} />;
+      // Tiles open under the map (App.open); kept for the type.
+      return null;
     case 'op':
       return <OpSheet key={sheet.op} op={sheet.op} onClose={onClose} />;
     case 'candidate':
@@ -308,8 +400,9 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
 function TopBar() {
   const { view, now, game, restart } = useCtx();
   // While systems are still locked (the tutorial), a stock shows once there is any or it comes in,
-  // as on the text board; scrap always shows.
+  // as on the text board; scrap always shows. Medicine sits with the squads, next to the 用药线.
   const sparse = !!view.locked?.length;
+  const land = view.tiles.filter((x) => x.owned).length;
   return (
     <header className="topbar">
       <span className="brand">
@@ -322,19 +415,22 @@ function TopBar() {
       </span>
       {view.phase === 'active' ? (
         <div className="res">
+          <Gauge value={land} res="land" className="res-item land" title={t('app.res.land')}>
+            <Icon id="garrison" />
+            <span className="num">{land}</span>
+          </Gauge>
           {RES_KEYS.map((k, i) => {
+            if (k === 'medicine') return null;
             const cap = game.balance.storage_cap[k] ?? 0;
             const have = view.resources[k] ?? 0;
-            // Medicine shows once there is any, or a clinic makes it, or healing is open.
-            if (k === 'medicine' && !have && !view.income[i] && !shows(view, 'medicine')) return null;
-            if (sparse && k !== 'scrap' && k !== 'medicine' && !have && !view.income[i]) return null;
+            if (sparse && k !== 'scrap' && !have && !view.income[i]) return null;
             const full = have >= cap;
             return (
-              <span key={k} className={'res-item' + (full ? ' bad' : '')} title={full ? t('app.res.full', { name: RES_NAMES[k], cap }) : RES_NAMES[k]}>
+              <Gauge key={k} value={have} res={k} className={'res-item' + (full ? ' bad' : '')} title={full ? t('app.res.full', { name: RES_NAMES[k], cap }) : RES_NAMES[k]}>
                 <Icon id={`res-${k}`} />
                 <span className="num">{full ? `${have}/${cap}` : have}</span>
                 {view.income[i] ? <span className="rate">{fmtIncome(view, view.income[i]!)}</span> : null}
-              </span>
+              </Gauge>
             );
           })}
           {view.power ? (
