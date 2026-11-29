@@ -49,9 +49,8 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
     let tiles = cy.tiles().map(|(_, t)| t).filter(owned).count() as i64;
     let facilities = cy
         .tiles()
-        .map(|(_, t)| t)
-        .filter(owned)
-        .filter(|t| t.usage.facility().is_some())
+        .filter(|(_, t)| owned(t))
+        .filter(|(i, _)| cy.facility_on(*i).is_some())
         .count() as i64;
     let rifts = cy
         .tiles()

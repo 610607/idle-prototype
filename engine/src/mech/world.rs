@@ -118,7 +118,7 @@ pub fn reveal_frontier(c: &mut Cycle) {
             if !t.owned || t.alert() {
                 return None;
             }
-            let f = content().facility(t.usage.facility()?)?;
+            let f = content().facility(c.facility_on(i)?)?;
             (f.reveal > 0).then_some((i, f.reveal))
         })
         .collect();

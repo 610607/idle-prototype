@@ -12,8 +12,9 @@ use idle_engine::l10n::Text;
 use idle_engine::mech::combat::{self, UnitSpec};
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::operative::{self, Origin};
+use idle_engine::mech::query::Built;
 use idle_engine::mech::routes;
-use idle_engine::mech::state::{GameState, TileUse};
+use idle_engine::mech::state::GameState;
 
 const T0: i64 = 1_700_000_000;
 
@@ -154,9 +155,6 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
         let t = cy.tile_mut(plot);
         t.owned = true;
         t.warden = 100;
-        t.usage = TileUse::Facility {
-            id: "scrapyard".into(),
-        };
         t.waves.clear();
         let d = t.district.unwrap() as usize;
         cy.district_mut(d as u16).population = 8;
@@ -171,8 +169,9 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
         let h = cy.tile_mut(home);
         h.owned = true;
         h.warden = 100;
-        h.usage = TileUse::Housing;
         h.waves.clear();
+        cy.build(plot, "scrapyard");
+        cy.build(home, hooks::HOUSING);
     }
     let hourly = idle_engine::mech::economy::calc(&e.state).income[0];
     assert!(hourly > 0);
@@ -336,19 +335,19 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     // The former scrapyard: a working scrapyard with its own staff, no residents needed.
     win_and_claim(&mut e, at("I10"));
     assert!(!e.allows(&build));
-    let yard = TileUse::Facility {
-        id: "scrapyard".into(),
-    };
-    assert_eq!(e.state.cycle.tile(at("I10")).usage, yard);
+    assert_eq!(
+        e.state.cycle.building(at("I10")),
+        Built::Facility("scrapyard")
+    );
     assert!(e.view().income[0] > 0);
     // The former clinic: a working clinic, healing open; two tiles open building.
     win_and_claim(&mut e, at("G10"));
     let v = e.view();
     assert!(v.shows(System::Medicine) && v.shows(System::Build));
-    let clinic = TileUse::Facility {
-        id: hooks::CLINIC.into(),
-    };
-    assert_eq!(e.state.cycle.tile(at("G10")).usage, clinic);
+    assert_eq!(
+        e.state.cycle.building(at("G10")),
+        Built::Facility(hooks::CLINIC)
+    );
     assert!(v.income[4] > 0, "it makes medicine");
     win_and_claim(&mut e, at("H9"));
     assert!(e.allows(&build));

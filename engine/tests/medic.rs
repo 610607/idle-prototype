@@ -8,7 +8,7 @@ use idle_engine::mech::combat::{self, Outcome};
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::medic;
 use idle_engine::mech::sim;
-use idle_engine::mech::state::{GameState, Terrain, TileUse};
+use idle_engine::mech::state::{GameState, Terrain};
 
 const T0: i64 = 1_000_000_000 - 1_000_000_000 % 3600;
 
@@ -215,9 +215,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
             let t = e.state.cycle.tile_mut(c);
             t.owned = true;
             t.warden = 100;
-            t.usage = TileUse::Facility {
-                id: hooks::CLINIC.into(),
-            };
+            e.state.cycle.build(c, hooks::CLINIC);
         }
         let weak = ms[0];
         let max = max_of(&e.state, weak);
@@ -482,7 +480,7 @@ fn a_garrison_keeps_its_wounds() {
             let t = e.state.cycle.tile_mut(tile);
             t.owned = true;
             t.warden = 100;
-            t.usage = TileUse::Housing;
+            e.state.cycle.build(tile, hooks::HOUSING);
         }
         let id = members(&e.state)[0];
         e.command(&Command::Garrison {

@@ -3,13 +3,12 @@
 //! the cycle's otherworld core on the edge, and city tiles grouped into named districts.
 
 use crate::data::{balance, content, Tag};
+use crate::kernel::entity::ContainerId;
 use crate::kernel::geom::{self, ring, TILES};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
 use crate::mech::pressure;
-use crate::mech::state::{
-    Dial, District, MapPreview, RiftState, SpecialKind, Terrain, Tile, TileUse,
-};
+use crate::mech::state::{Dial, District, MapPreview, RiftState, SpecialKind, Terrain, Tile};
 use crate::txt;
 use std::collections::VecDeque;
 
@@ -33,8 +32,8 @@ fn blank_tile(terrain: Terrain) -> Tile {
         warden: 0,
         revealed: false,
         natives: 0,
-        usage: TileUse::None,
-        frozen: None,
+        site: ContainerId(u32::MAX),
+        guard: ContainerId(u32::MAX),
         ever_owned: false,
         danger_bp: 0,
         rift: None,
@@ -325,7 +324,6 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
                 t.owned = true;
                 t.warden = balance().warden_max;
                 t.revealed = true;
-                t.usage = TileUse::None;
             }
             Terrain::Barrier => {}
             Terrain::City | Terrain::Special | Terrain::Rift => {

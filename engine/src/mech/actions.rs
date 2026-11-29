@@ -7,9 +7,7 @@ use crate::kernel::geom::{self, TILES};
 use crate::mech::combat::{self, BattleKind};
 use crate::mech::economy;
 use crate::mech::operative;
-use crate::mech::state::{
-    Dial, EventKind, GameState, SealedSpecial, SpecialKind, Terrain, TileUse,
-};
+use crate::mech::state::{Dial, EventKind, GameState, SealedSpecial, SpecialKind, Terrain};
 use crate::mech::world;
 use crate::{l10n, t, txt};
 
@@ -43,7 +41,6 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     let district = t.district;
     let first = !t.ever_owned;
     let deepest_before = crate::mech::pressure::research_level(&state.cycle);
-    let frozen = t.frozen.clone();
     let price = crate::mech::cost::claim_price(state);
     if !state.cycle.resources.covers(&price) {
         return Err(t!("err.claim_cost", scrap = price.scrap));
@@ -53,14 +50,16 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
         let t = state.cycle.tile_mut(i as u16);
         t.owned = true;
         t.warden = balance().warden_max;
-        t.usage = match (terrain, frozen) {
-            (_, Some(u)) => u,
-            (Terrain::City, None) => TileUse::Housing,
-            _ => TileUse::None,
-        };
-        t.frozen = None;
         t.revealed = true;
         t.ever_owned = true;
+    }
+    // A building kept through the abandonment comes back; otherwise city tiles are housing.
+    if !state.cycle.reopen(tile) {
+        if terrain == Terrain::City {
+            state.cycle.build(tile, hooks::HOUSING);
+        } else {
+            state.cycle.raze(tile);
+        }
     }
     if let Some(d) = district {
         state.cycle.district_mut(d).population += natives;
@@ -152,10 +151,7 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     let district = t.district;
     let natives = t.natives;
     for id in state.cycle.roster_ids() {
-        if state
-            .op(id)
-            .is_some_and(|op| op.state.garrison == Some(tile))
-        {
+        if state.cycle.garrison_on(tile) == Some(id) {
             state.cycle.bench(id);
         }
     }
@@ -163,10 +159,8 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
         let t = state.cycle.tile_mut(i as u16);
         t.owned = false;
         t.warden = 0;
-        if t.usage != TileUse::None {
-            t.frozen = Some(std::mem::take(&mut t.usage));
-        }
     }
+    state.cycle.mothball(tile);
     if let Some(d) = district {
         let dd = state.cycle.district_mut(d);
         let leave = natives.min(dd.population);
@@ -186,7 +180,6 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
 /// Choose what an owned city tile is: housing (None) or a facility.
 pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActResult {
     let c = content();
-    let i = tile as usize;
     let t = state
         .cycle
         .tile_opt(tile)
@@ -194,15 +187,15 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
     if !t.owned || t.terrain != Terrain::City {
         return Err(t!("err.build_city_only"));
     }
-    let was_housing = t.usage == TileUse::Housing;
+    let was_housing = state.cycle.is_housing(tile);
     let district = t.district;
     match facility {
         None => {
-            state.cycle.tile_mut(i as u16).usage = TileUse::Housing;
+            state.cycle.build(tile, hooks::HOUSING);
         }
         Some(id) => {
             let f = c.facility(id).ok_or_else(|| t!("err.no_facility"))?;
-            if state.cycle.tile(i as u16).usage.facility() == Some(id) {
+            if state.cycle.facility_on(tile) == Some(id) {
                 return Err(t!("err.same_facility"));
             }
             let price = crate::mech::cost::build_price(state, id).unwrap_or_default();
@@ -210,7 +203,7 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
                 return Err(t!("err.not_enough_materials"));
             }
             state.cycle.resources.sub(&price);
-            state.cycle.tile_mut(i as u16).usage = TileUse::Facility { id: id.to_string() };
+            state.cycle.build(tile, id);
             // Turning homes into military posts costs goodwill right away.
             if was_housing && f.kind == FacilityKind::Defense {
                 if let Some(d) = district {
@@ -249,7 +242,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
         let clinic = district.is_some_and(|d| {
             state.cycle.district_tiles(d).any(|x| {
                 let tt = state.cycle.tile(x);
-                tt.owned && tt.usage.facility() == Some(hooks::CLINIC)
+                tt.owned && state.cycle.facility_on(x) == Some(hooks::CLINIC)
             })
         });
         let restore = if clinic {
@@ -573,8 +566,7 @@ pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<u16>) -> ActResu
         }
         // One operative per tile: the previous one goes idle.
         for id in state.cycle.roster_ids() {
-            let o = state.op(id).expect("roster entity");
-            if o.state.garrison == Some(t) && id != op_id {
+            if state.cycle.garrison_on(t) == Some(id) && id != op_id {
                 state.cycle.bench(id);
             }
         }

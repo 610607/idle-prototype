@@ -23,7 +23,7 @@ use crate::kernel::entity::{
 };
 use crate::mech::combat::UnitSpec;
 use crate::mech::operative;
-use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile, TileUse};
+use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile};
 use serde::{Deserialize, Serialize};
 
 /// Where an operative is posted. Serialized as the view's `assignment` (same shape as the saved
@@ -45,11 +45,12 @@ pub enum Built<'a> {
 }
 
 impl<'a> Built<'a> {
-    fn of(u: &'a TileUse) -> Self {
-        match u {
-            TileUse::None => Built::Empty,
-            TileUse::Housing => Built::Housing,
-            TileUse::Facility { id } => Built::Facility(id.as_str()),
+    /// A building by its definition id.
+    fn of(def: &'a str) -> Self {
+        if def == hooks::HOUSING {
+            Built::Housing
+        } else {
+            Built::Facility(def)
         }
     }
     pub fn facility(self) -> Option<&'a str> {
@@ -71,6 +72,15 @@ pub const STASH: ContainerId = ContainerId(2);
 /// faction once there is one (C4); doctrines are global today.
 pub const SHELF: ContainerId = ContainerId(3);
 
+/// The depot: buildings packed up off their tiles, in the order they went in. (The design's
+/// stash holds both items and buildings; they are two containers here so the item list stays
+/// exactly the items.)
+pub const DEPOT: ContainerId = ContainerId(4);
+/// Positions in a tile's building slots: the building in use, and one kept while the tile is
+/// abandoned.
+const IN_USE: u16 = 0;
+const KEPT: u16 = 1;
+
 /// What a container is for (`Container::role`): `Cycle::fits` decides by it.
 pub mod role {
     pub const BENCH: u16 = 0;
@@ -81,6 +91,11 @@ pub mod role {
     pub const GEAR: u16 = 3;
     pub const STASH: u16 = 4;
     pub const DOCTRINE: u16 = 5;
+    /// A tile's building slots.
+    pub const SITE: u16 = 6;
+    /// A tile's garrison slot.
+    pub const GUARD: u16 = 7;
+    pub const DEPOT: u16 = 8;
 }
 
 /// A lineup has a front and a back row.
@@ -93,6 +108,7 @@ pub fn fresh_store() -> Store<State> {
     assert_eq!(s.open(None, role::POOL, Shape::Bag), POOL);
     assert_eq!(s.open(None, role::STASH, Shape::Rows(1)), STASH);
     assert_eq!(s.open(None, role::DOCTRINE, Shape::Rows(1)), SHELF);
+    assert_eq!(s.open(None, role::DEPOT, Shape::Rows(1)), DEPOT);
     s
 }
 
@@ -156,9 +172,12 @@ impl Cycle {
         for id in old {
             self.entities.remove(id);
         }
-        for (i, t) in tiles.into_iter().enumerate() {
+        for (i, mut t) in tiles.into_iter().enumerate() {
+            let id = EntityId(TILE_BASE + i as u32);
+            t.site = self.entities.open(Some(id), role::SITE, Shape::Slots(2));
+            t.guard = self.entities.open(Some(id), role::GUARD, Shape::Slots(1));
             self.entities.insert(Entity::new(
-                EntityId(TILE_BASE + i as u32),
+                id,
                 hooks::KIND_TILE,
                 State {
                     ground: Some(t),
@@ -188,23 +207,102 @@ impl Cycle {
     }
 
     /// The building on a tile.
+    #[inline]
     pub fn building(&self, i: u16) -> Built<'_> {
-        Built::of(&self.tile(i).usage)
+        match self.in_site(i, IN_USE) {
+            Some(e) => Built::of(self.def_of(e)),
+            None => Built::Empty,
+        }
+    }
+
+    /// The building entity at position `k` of a tile's building slots.
+    #[inline]
+    fn in_site(&self, i: u16, k: u16) -> Option<EntityId> {
+        self.entities.in_slot(self.tile(i).site, k)
+    }
+
+    /// Put up a new building of definition `def` on a tile, in place of the one in use.
+    pub fn build(&mut self, i: u16, def: &str) {
+        self.raze(i);
+        let id = self.instance(def);
+        let to = Place {
+            container: self.tile(i).site,
+            slot: Some(IN_USE),
+        };
+        debug_assert!(self.fits(id, to), "{def} is not a building");
+        self.entities.place(id, to);
+    }
+
+    /// Pull down the building in use on a tile, if any.
+    pub fn raze(&mut self, i: u16) {
+        if let Some(old) = self.in_site(i, IN_USE) {
+            self.entities.remove(old);
+        }
+    }
+
+    /// An abandoned tile keeps its building, out of use.
+    pub fn mothball(&mut self, i: u16) {
+        if let Some(b) = self.in_site(i, IN_USE) {
+            let to = Place {
+                container: self.tile(i).site,
+                slot: Some(KEPT),
+            };
+            self.entities.place(b, to);
+        }
+    }
+
+    /// A retaken tile's kept building goes back into use; false when it kept none.
+    pub fn reopen(&mut self, i: u16) -> bool {
+        let Some(b) = self.in_site(i, KEPT) else {
+            return false;
+        };
+        self.raze(i);
+        let to = Place {
+            container: self.tile(i).site,
+            slot: Some(IN_USE),
+        };
+        self.entities.place(b, to);
+        true
+    }
+
+    /// Take the building in use off a tile and put it in the depot; the entity, if there was one.
+    /// No command reaches this yet (the warehouse comes after the refactor).
+    pub fn pack_up(&mut self, i: u16) -> Option<EntityId> {
+        let b = self.in_site(i, IN_USE)?;
+        self.append(DEPOT, b);
+        Some(b)
+    }
+
+    /// Set a building from the depot down on a tile; false (nothing moves) when it does not fit
+    /// or the tile has a building in use.
+    pub fn set_down(&mut self, b: EntityId, i: u16) -> bool {
+        let to = Place {
+            container: self.tile(i).site,
+            slot: Some(IN_USE),
+        };
+        self.place(b, to)
+    }
+
+    /// Buildings packed up in the depot (by definition id), in the order they went in.
+    pub fn depot(&self) -> impl Iterator<Item = (EntityId, &str)> + '_ {
+        self.entities
+            .within(DEPOT)
+            .map(|(_, e)| (e, self.def_of(e)))
     }
 
     /// The facility on a tile, if it has one.
     pub fn facility_on(&self, i: u16) -> Option<&str> {
-        self.tile(i).usage.facility()
+        self.building(i).facility()
     }
 
     pub fn is_housing(&self, i: u16) -> bool {
-        self.tile(i).usage == TileUse::Housing
+        self.building(i) == Built::Housing
     }
 
     /// What an abandoned tile keeps for when it is retaken (`Some(Built::Empty)` when it had no
     /// building; `None` when nothing is kept).
     pub fn frozen(&self, i: u16) -> Option<Built<'_>> {
-        self.tile(i).frozen.as_ref().map(Built::of)
+        self.in_site(i, KEPT).map(|e| Built::of(self.def_of(e)))
     }
 
     pub fn district_of(&self, i: u16) -> Option<u16> {
@@ -318,7 +416,7 @@ impl Cycle {
 
     /// Where an operative is posted (a candidate or a special not on the roster reads `Idle`).
     pub fn post(&self, op: &Operative) -> Post {
-        if let Some(tile) = op.state.garrison {
+        if let Some(tile) = self.guarding(op) {
             Post::Garrison { tile }
         } else if let Some(squad) = self.squad_of(op) {
             Post::Squad { squad }
@@ -340,15 +438,16 @@ impl Cycle {
 
     /// The operative garrisoned on `tile` (the first in roster order).
     pub fn garrison_on(&self, tile: u16) -> Option<u32> {
-        self.operatives()
-            .find(|o| o.state.garrison == Some(tile))
-            .map(|o| o.id.0)
+        self.entities
+            .within(self.tile_opt(tile)?.guard)
+            .next()
+            .map(|(_, e)| e.0)
     }
 
     /// Every garrisoned operative with its tile, in roster order.
     pub fn garrisons(&self) -> impl Iterator<Item = (&Operative, u16)> + '_ {
         self.operatives()
-            .filter_map(|o| o.state.garrison.map(|tile| (o, tile)))
+            .filter_map(|o| self.guarding(o).map(|tile| (o, tile)))
     }
 
     // ---- squads ----
@@ -458,10 +557,22 @@ impl Cycle {
 
     // ---- places: who is in which container ----
 
+    /// The tile an operative is garrisoned on: the tile whose garrison slot it is in.
+    pub fn guarding(&self, op: &Operative) -> Option<u16> {
+        let c = self.entities.container(op.at?.container)?;
+        if c.role != role::GUARD {
+            return None;
+        }
+        Some((c.owner?.0 - TILE_BASE) as u16)
+    }
+
     /// The squad an operative is in.
     pub fn squad_of(&self, op: &Operative) -> Option<u32> {
-        let owner = self.entities.container(op.at?.container)?.owner?;
-        Some(self.entities.get(owner)?.state.squad.as_deref()?.id)
+        let c = self.entities.container(op.at?.container)?;
+        if c.role != role::LINEUP {
+            return None;
+        }
+        Some(self.entities.get(c.owner?)?.state.squad.as_deref()?.id)
     }
 
     /// The row an operative stands in: read from its place in the lineup, none outside a squad.
@@ -518,6 +629,14 @@ impl Cycle {
             }
             role::STASH => fitting(cat::EQUIPMENT),
             role::DOCTRINE => fitting(cat::DOCTRINE),
+            // A tile's building slots and the depot take what can be placed as a building.
+            role::SITE | role::DEPOT => def
+                .and_then(|d| d.placeable.as_ref())
+                .is_some_and(|p| p.slot == cat::BUILDING),
+            // A tile's garrison slot takes what fights on the field.
+            role::GUARD => def
+                .and_then(|d| d.fighter.as_ref())
+                .is_some_and(|f| f.deploy == Deploy::Field),
             _ => false,
         };
         let free = match (c.shape, to.slot) {
@@ -566,10 +685,9 @@ impl Cycle {
 
     /// Send an operative to the bench: out of its squad, off its garrison.
     pub fn bench(&mut self, op: u32) {
-        let Some(o) = self.operative_mut(op) else {
+        if self.operative(op).is_none() {
             return;
-        };
-        o.state.garrison = None;
+        }
         self.entities.place(
             EntityId(op),
             Place {
@@ -606,13 +724,18 @@ impl Cycle {
         debug_assert!(placed, "an operative fits a lineup");
     }
 
-    /// Garrison an operative on a tile: off the bench and out of any squad. The tile's own slot
-    /// takes this over in C3.
+    /// Garrison an operative on a tile: into the tile's garrison slot, off the bench and out of
+    /// any squad. Whoever held the slot is the caller's to send away first.
     pub fn post_garrison(&mut self, op: u32, tile: u16) {
-        self.entities.take(EntityId(op));
-        if let Some(o) = self.operative_mut(op) {
-            o.state.garrison = Some(tile);
+        if self.operative(op).is_none() {
+            return;
         }
+        let to = Place {
+            container: self.tile(tile).guard,
+            slot: Some(0),
+        };
+        let placed = self.place(EntityId(op), to);
+        debug_assert!(placed, "an operative fits a garrison slot");
     }
 
     /// Start a cycle's roster: `ops` in hiring order, those in `first` in squad `squad` (in that

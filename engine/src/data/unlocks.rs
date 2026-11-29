@@ -184,7 +184,7 @@ fn one() -> i32 {
 }
 
 /// The pseudo facility id for housing in `facilities` lists and `Built` conditions.
-pub const HOUSING: &str = "housing";
+pub const HOUSING: &str = crate::data::hooks::HOUSING;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UnlockDef {

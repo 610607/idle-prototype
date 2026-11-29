@@ -222,7 +222,7 @@ pub fn surge_setup(
         if !other.owned || other.alert() {
             continue;
         }
-        let Some(f) = other.usage.facility().and_then(|id| c.facility(id)) else {
+        let Some(f) = cy.facility_on(i).and_then(|id| c.facility(id)) else {
             continue;
         };
         let staffed = f.jobs == 0
@@ -487,7 +487,6 @@ mod tests {
     }
 
     use super::*;
-    use crate::mech::state::TileUse;
 
     #[test]
     fn staffed_facilities_stand_with_nearby_defenders() {
@@ -516,9 +515,7 @@ mod tests {
             tt.owned = true;
             tt.warden = 100;
         }
-        s.cycle.tile_mut(a).usage = TileUse::Facility {
-            id: "watchtower".into(),
-        };
+        s.cycle.build(a, "watchtower");
         s.cycle.district_mut(d).population = 20;
         let calc = economy::calc(&s);
         let setup = surge_setup(&s, &calc, b, None, BattleKind::Surge)
@@ -529,9 +526,7 @@ mod tests {
             .iter()
             .any(|u| u.fixture && u.key == "fac:watchtower"));
         // Clinics hand regen to the defenders instead of standing in line.
-        s.cycle.tile_mut(a).usage = TileUse::Facility {
-            id: "clinic".into(),
-        };
+        s.cycle.build(a, "clinic");
         let calc = economy::calc(&s);
         let setup = surge_setup(&s, &calc, b, None, BattleKind::Surge).unwrap();
         assert!(!setup.input.allies.iter().any(|u| u.fixture));

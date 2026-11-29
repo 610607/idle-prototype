@@ -10,6 +10,8 @@ use super::Content;
 pub const MILITIA: &str = "militia";
 /// Facility whose district retakes more wardenship with a won counter.
 pub const CLINIC: &str = "clinic";
+/// 住宅：城区格子默认的建筑。不是设施（没有岗位和产出），只是一个可放置的定义。
+pub const HOUSING: &str = "housing";
 /// Facility shown as the source of the grounding (shock → wardenship) log lines.
 pub const GROUNDING_GRID: &str = "grounding_grid";
 /// Trait: a garrison with it raises its district's trust.
@@ -52,6 +54,7 @@ pub fn check(c: &Content) -> Vec<String> {
     };
     need(c.profession(MILITIA).is_some(), "profession", MILITIA);
     need(c.facility(CLINIC).is_some(), "facility", CLINIC);
+    need(c.def(HOUSING).is_some(), "building", HOUSING);
     need(
         c.facility(GROUNDING_GRID).is_some(),
         "facility",
@@ -95,6 +98,7 @@ pub fn all() -> Vec<&'static str> {
     let mut v = vec![
         MILITIA,
         CLINIC,
+        HOUSING,
         GROUNDING_GRID,
         SILVER_TONGUE,
         HUB_DOCTRINE,

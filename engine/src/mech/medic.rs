@@ -423,7 +423,7 @@ pub fn route_heal(cy: &Cycle, tile: u16) -> Option<i32> {
     if !t.owned || t.alert() {
         return None;
     }
-    let f = content().facility(t.usage.facility()?)?;
+    let f = content().facility(cy.facility_on(tile)?)?;
     if !f.medical {
         return None;
     }

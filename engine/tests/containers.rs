@@ -1,0 +1,107 @@
+//! The container operations behind "equip, send out, build, garrison"
+//! (docs/design-v2-refactor.md, C 段): one `fits` / `place` / `swap` for all of them.
+
+use idle_engine::client::api::Engine;
+use idle_engine::data::hooks;
+use idle_engine::kernel::entity::EntityId;
+use idle_engine::mech::commands::Command;
+use idle_engine::mech::query::{Built, Post};
+use idle_engine::mech::state::Terrain;
+
+const T0: i64 = 1_760_000_000;
+
+fn started(seed: u64) -> Engine {
+    let mut e = Engine::new(seed, T0, "test");
+    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    e
+}
+
+/// Two city tiles, owned and held, the first with a clinic and the second with housing.
+fn plots(e: &mut Engine) -> (u16, u16) {
+    let cy = &mut e.state.cycle;
+    let city: Vec<u16> = cy
+        .tiles()
+        .filter(|(_, t)| t.terrain == Terrain::City)
+        .map(|(i, _)| i)
+        .take(2)
+        .collect();
+    for i in &city {
+        let t = cy.tile_mut(*i);
+        t.owned = true;
+        t.warden = 100;
+    }
+    cy.build(city[0], hooks::CLINIC);
+    cy.build(city[1], hooks::HOUSING);
+    (city[0], city[1])
+}
+
+#[test]
+fn a_building_can_be_packed_up_and_set_down() {
+    let mut e = started(3);
+    let (a, b) = plots(&mut e);
+    let cy = &mut e.state.cycle;
+    let clinic = cy.pack_up(a).expect("a building in use");
+    assert_eq!(cy.building(a), Built::Empty);
+    assert_eq!(
+        cy.depot().collect::<Vec<_>>(),
+        vec![(clinic, hooks::CLINIC)]
+    );
+    // A tile with a building in use has no room; an empty one takes it.
+    assert!(!cy.set_down(clinic, b));
+    assert_eq!(cy.building(b), Built::Housing);
+    assert!(cy.set_down(clinic, a));
+    assert_eq!(cy.building(a), Built::Facility(hooks::CLINIC));
+    assert_eq!(cy.depot().count(), 0);
+    // The stash is for items: a packed building does not show up there.
+    cy.pack_up(a);
+    assert_eq!(cy.inventory_len(), 0);
+}
+
+#[test]
+fn an_abandoned_tile_keeps_its_building_out_of_use() {
+    let mut e = started(3);
+    let (a, _) = plots(&mut e);
+    let cy = &mut e.state.cycle;
+    cy.mothball(a);
+    assert_eq!(cy.building(a), Built::Empty);
+    assert_eq!(cy.frozen(a), Some(Built::Facility(hooks::CLINIC)));
+    assert!(cy.reopen(a));
+    assert_eq!(cy.building(a), Built::Facility(hooks::CLINIC));
+    assert_eq!(cy.frozen(a), None);
+    assert!(!cy.reopen(a));
+}
+
+#[test]
+fn people_and_buildings_do_not_fit_each_others_places() {
+    let mut e = started(3);
+    let (a, b) = plots(&mut e);
+    let sq = e.state.cycle.squad_at(0).id;
+    let ops: Vec<u32> = e.state.cycle.members(sq).collect();
+    e.command(&Command::Garrison {
+        op: ops[0],
+        tile: Some(b),
+    })
+    .unwrap();
+    let cy = &mut e.state.cycle;
+    let guard = cy.operative(ops[0]).unwrap();
+    assert_eq!(cy.post(guard), Post::Garrison { tile: b });
+    assert_eq!(cy.garrison_on(b), Some(ops[0]));
+    let clinic = cy.pack_up(a).unwrap();
+    cy.set_down(clinic, a);
+    // An operative is not a building and a building does not fight: neither swap goes through,
+    // and nothing has moved.
+    assert!(!cy.swap(EntityId(ops[0]), clinic));
+    assert!(!cy.swap(EntityId(ops[1]), clinic));
+    assert_eq!(cy.building(a), Built::Facility(hooks::CLINIC));
+    assert_eq!(cy.garrison_on(b), Some(ops[0]));
+    assert_eq!(cy.members(sq).collect::<Vec<_>>(), ops[1..].to_vec());
+    // Two operatives do swap: the garrison and a squad member trade places.
+    assert!(cy.swap(EntityId(ops[0]), EntityId(ops[1])));
+    assert_eq!(cy.garrison_on(b), Some(ops[1]));
+    let mut now: Vec<u32> = cy.members(sq).collect();
+    now.sort();
+    let mut want = vec![ops[0]];
+    want.extend(&ops[2..]);
+    want.sort();
+    assert_eq!(now, want);
+}

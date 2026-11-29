@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 16;
+pub const SAVE_VERSION: u32 = 17;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -59,26 +59,6 @@ impl Dial {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
-#[serde(tag = "t", rename_all = "snake_case")]
-pub enum TileUse {
-    #[default]
-    None,
-    Housing,
-    Facility {
-        id: String,
-    },
-}
-
-impl TileUse {
-    pub fn facility(&self) -> Option<&str> {
-        match self {
-            TileUse::Facility { id } => Some(id.as_str()),
-            _ => None,
-        }
-    }
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RiftState {
     pub kind: String,
@@ -99,11 +79,12 @@ pub struct Tile {
     /// Residents living here; they join the district when the tile is claimed.
     #[serde(default)]
     pub natives: i32,
-    #[serde(default)]
-    pub usage: TileUse,
-    /// Building kept while the tile is abandoned; restored when retaken.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub frozen: Option<TileUse>,
+    /// The building slots: position 0 holds the building in use, position 1 a building kept
+    /// while the tile is abandoned (it goes back to 0 when the tile is retaken). Opened when the
+    /// board is laid (`Cycle::set_tiles`).
+    pub site: ContainerId,
+    /// The garrison slot: the operative holding this tile.
+    pub guard: ContainerId,
     /// Owned at some point this cycle: results count a tile (and a rift) once, however often it
     /// is abandoned and retaken.
     #[serde(default)]
@@ -259,10 +240,6 @@ pub struct State {
     pub persona: Option<Box<Persona>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fighter: Option<Fighter>,
-    /// The tile an operative is garrisoned on. Kept here until the tile's garrison slot takes it
-    /// (C3); squad and bench are containers already (`Entity::at`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub garrison: Option<u16>,
     /// A board tile's own state (terrain, wardenship, what is built there…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<Tile>,

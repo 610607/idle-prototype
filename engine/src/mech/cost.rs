@@ -5,7 +5,7 @@
 
 use crate::data::maps::Costs;
 use crate::data::{balance, content, Resources};
-use crate::mech::state::{Cycle, GameState, TileUse};
+use crate::mech::state::{Cycle, GameState};
 #[cfg(test)]
 use crate::t;
 
@@ -62,8 +62,7 @@ pub fn claim_price(state: &GameState) -> Resources {
 /// How many of this facility stand on owned tiles.
 pub fn built(cy: &Cycle, facility: &str) -> u32 {
     cy.tiles()
-        .map(|(_, t)| t)
-        .filter(|t| t.owned && matches!(&t.usage, TileUse::Facility { id } if id == facility))
+        .filter(|(i, t)| t.owned && cy.facility_on(*i) == Some(facility))
         .count() as u32
 }
 

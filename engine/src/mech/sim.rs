@@ -901,11 +901,9 @@ mod tests {
             let tt = s.cycle.tile_mut(*t);
             tt.owned = true;
             tt.warden = 100;
-            tt.usage = TileUse::Housing;
+            s.cycle.build(*t, hooks::HOUSING);
         }
-        s.cycle.tile_mut(city[0]).usage = TileUse::Facility {
-            id: "outpost".into(),
-        };
+        s.cycle.build(city[0], "outpost");
         s.cycle.district_mut(0 as u16).population = 30;
         let lock = content().classes["vanguard"].trait_pool[0].clone();
         assert!(actions::customize(&mut s, 0, "militia", None, None, None).is_err());
@@ -940,7 +938,7 @@ mod tests {
             let tt = s.cycle.tile_mut(*t);
             tt.owned = true;
             tt.warden = 100;
-            tt.usage = TileUse::Housing;
+            s.cycle.build(*t, hooks::HOUSING);
         }
         let homes = city.len() as i32 * balance().housing_capacity;
         s.cycle.district_mut(0 as u16).population = 1;

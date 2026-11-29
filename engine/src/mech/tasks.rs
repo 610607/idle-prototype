@@ -27,8 +27,7 @@ pub fn done(state: &GameState, check: &str) -> bool {
             active
                 && cy
                     .tiles()
-                    .map(|(_, t)| t)
-                    .any(|t| t.owned && t.usage.facility().is_some())
+                    .any(|(i, t)| t.owned && cy.facility_on(i).is_some())
         }
         "research" => cy.research_count > 0,
         "hire" => st.hired > 0,

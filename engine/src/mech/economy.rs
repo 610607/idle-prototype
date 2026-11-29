@@ -9,7 +9,8 @@ use crate::data::hooks;
 use crate::data::{balance, content, FacilityKind};
 use crate::kernel::geom::{self, TILES};
 use crate::mech::operative::{self, Origin};
-use crate::mech::state::{Candidate, Dial, EventKind, GameState, SpecialKind, Terrain, TileUse};
+use crate::mech::query::Built;
+use crate::mech::state::{Candidate, Dial, EventKind, GameState, SpecialKind, Terrain};
 use crate::{l10n, txt};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -73,6 +74,9 @@ pub fn calc(state: &GameState) -> EconCalc {
     let b = balance();
     let cy = &state.cycle;
     let mut out = EconCalc::default();
+    // What stands on each tile, looked up once: the loops below ask many times per tile.
+    let built: Vec<Built<'_>> = cy.tiles().map(|(i, _)| cy.building(i)).collect();
+    let facility_on = |t: u16| built[t as usize].facility();
 
     // 1. Jobs and workers per district, filled by profession priority, facilities in tile order.
     let mut fac: Vec<FacilityCalc> = Vec::new();
@@ -88,22 +92,23 @@ pub fn calc(state: &GameState) -> EconCalc {
                 continue;
             }
             dc.owned += 1;
-            if tile.usage == TileUse::Housing {
+            let here = built[t as usize];
+            if here == Built::Housing {
                 dc.shelter += b.housing_capacity;
             }
             if tile.alert() {
                 continue;
             }
-            match &tile.usage {
-                TileUse::Housing => dc.housing += b.housing_capacity,
-                TileUse::Facility { id } => {
+            match here {
+                Built::Housing => dc.housing += b.housing_capacity,
+                Built::Facility(id) => {
                     if let Some(f) = c.facility(id) {
                         let fi = fac.len();
                         // A scripted building's own staff fill its jobs first.
                         let staff = tile.staff.clamp(0, f.jobs);
                         fac.push(FacilityCalc {
                             tile: t,
-                            facility: id.clone(),
+                            facility: id.to_string(),
                             jobs: f.jobs,
                             workers: staff,
                             ..Default::default()
@@ -117,7 +122,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                         }
                     }
                 }
-                TileUse::None => {}
+                Built::Empty => {}
             }
         }
         let mut free = d.population;
@@ -179,7 +184,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             for t in cy.district_tiles(d.id) {
                 let tt = cy.tile(t);
                 if tt.owned && !tt.alert() {
-                    if let Some(mdef) = tt.usage.facility().and_then(|m| c.facility(m)) {
+                    if let Some(mdef) = facility_on(t).and_then(|m| c.facility(m)) {
                         bonus += *mdef.district_bp.get(k).unwrap_or(&0) as i64;
                     }
                 }
@@ -220,7 +225,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                     landmark = true;
                 }
             }
-            if tile.usage != TileUse::Housing || tile.alert() {
+            if built[t as usize] != Built::Housing || tile.alert() {
                 continue;
             }
             for n in geom::neighbors(t) {
@@ -228,7 +233,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                 if !nt.owned || nt.alert() {
                     continue;
                 }
-                if let Some(f) = nt.usage.facility().and_then(|id| c.facility(id)) {
+                if let Some(f) = facility_on(n).and_then(|id| c.facility(id)) {
                     match f.kind {
                         FacilityKind::Service => service += f.trust,
                         FacilityKind::Production => service -= 3,
@@ -269,9 +274,8 @@ pub fn calc(state: &GameState) -> EconCalc {
         let needs_power = cy.district_tiles(d.id).any(|t| {
             let tt = cy.tile(t);
             tt.owned
-                && tt
-                    .usage
-                    .facility()
+                && cy
+                    .facility_on(t)
                     .and_then(|f| c.facility(f))
                     .is_some_and(|f| f.power > 0)
         });
@@ -296,7 +300,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                 if !tt.owned || tt.alert() {
                     return None;
                 }
-                let f = c.facility(tt.usage.facility()?)?;
+                let f = c.facility(facility_on(t)?)?;
                 let staffed = fac
                     .iter()
                     .any(|x| x.tile == t && (x.workers > 0 || x.jobs == 0));

@@ -25,6 +25,9 @@ pub mod cat {
     pub const EQUIPMENT: &str = "equipment";
     pub const DOCTRINE: &str = "doctrine";
     pub const POLICY: &str = "policy";
+    pub const HOUSING: &str = "housing";
+    /// 建筑槽（可放置的东西放进去的那个槽）。
+    pub const BUILDING: &str = "building";
     /// 不是队员的守军：街区民兵和总部守卫（军械的 `militia` 轨道给的就是它们）。
     pub const MILITIA: &str = "militia";
 }
@@ -232,7 +235,7 @@ pub fn of_facility(f: &FacilityDef) -> EntityDef {
         .unwrap_or_default();
     let mut d = EntityDef::new(&f.id, &f.icon, vec![cat::FACILITY.into(), kind]);
     d.placeable = Some(Placeable {
-        slot: "building".into(),
+        slot: cat::BUILDING.into(),
     });
     d.converter = Some(Converter {
         profession: f.profession.clone(),
@@ -261,6 +264,15 @@ pub fn of_facility(f: &FacilityDef) -> EntityDef {
         });
         d.effects = fx.effects.clone();
     }
+    d
+}
+
+/// 住宅：一个建筑定义，只有“可放置”一个接口（图标就是格子自己的，这里不给）。
+pub fn housing() -> EntityDef {
+    let mut d = EntityDef::new(crate::data::hooks::HOUSING, "", vec![cat::HOUSING.into()]);
+    d.placeable = Some(Placeable {
+        slot: cat::BUILDING.into(),
+    });
     d
 }
 

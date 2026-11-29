@@ -1529,6 +1529,7 @@ fn load() -> Content {
                     .iter()
                     .map(|x| ("facility", defs::of_facility(x))),
             )
+            .chain(std::iter::once(("building", defs::housing())))
             .chain(world.equipment.iter().map(|x| ("equip", defs::of_equip(x))))
             .chain(doctrines.iter().map(|x| ("doctrine", defs::of_doctrine(x))))
             .chain(
@@ -1869,6 +1870,7 @@ mod tests {
             .chain(c.enemies.keys().map(|s| s.as_str()))
             .chain(c.defenders.keys().map(|s| s.as_str()))
             .chain(c.facilities.iter().map(|x| x.id.as_str()))
+            .chain(std::iter::once(hooks::HOUSING))
             .chain(c.equipment.iter().map(|x| x.id.as_str()))
             .chain(c.doctrines.iter().map(|x| x.id.as_str()))
             .chain(c.policies.iter().map(|x| x.id.as_str()))

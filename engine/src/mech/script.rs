@@ -8,7 +8,7 @@
 use crate::data::maps::{hint_key, MapDef, ScriptEntry};
 use crate::data::{content, unlocks::Condition};
 use crate::mech::operative::{self, Origin};
-use crate::mech::state::{EventKind, GameState, TileUse};
+use crate::mech::state::{EventKind, GameState};
 use crate::txt;
 use serde::{Deserialize, Serialize};
 
@@ -104,9 +104,8 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     let g = &e.give;
     state.gain(&g.resources);
     if let (Some(t), Some(f)) = (g.tile, &g.facility) {
-        let tile = state.cycle.tile_mut(t);
-        tile.usage = TileUse::Facility { id: f.clone() };
-        tile.staff = g.staff;
+        state.cycle.build(t, f);
+        state.cycle.tile_mut(t).staff = g.staff;
     }
     if g.residents > 0 {
         if let Some(d) = g.tile.and_then(|t| state.cycle.tile(t).district) {

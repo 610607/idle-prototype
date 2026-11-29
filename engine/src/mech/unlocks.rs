@@ -8,7 +8,8 @@
 use crate::data::unlocks::{Action, Condition, DepartmentDef, System, UnlockDef, HOUSING};
 use crate::data::{content, hooks};
 use crate::mech::commands::Command;
-use crate::mech::state::{EventKind, GameState, Terrain, TileUse};
+use crate::mech::query::Built;
+use crate::mech::state::{EventKind, GameState, Terrain};
 use crate::{l10n, t, txt};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -224,13 +225,12 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
         ),
         Condition::Built { facility, n } => (
             cy.tiles()
-                .map(|(_, t)| t)
-                .filter(|t| {
+                .filter(|(i, t)| {
                     t.owned
-                        && match &t.usage {
-                            TileUse::Housing => facility == HOUSING,
-                            TileUse::Facility { id } => id == facility,
-                            TileUse::None => false,
+                        && match cy.building(*i) {
+                            Built::Housing => facility == HOUSING,
+                            Built::Facility(id) => id == facility,
+                            Built::Empty => false,
                         }
                 })
                 .count() as i32,
@@ -629,9 +629,7 @@ mod tests {
         own(&mut s, tiles[0]);
         assert_eq!(p(&s, Condition::OwnTile { tile: tiles[0] }), Some((1, 1)));
         assert_eq!(p(&s, Condition::OwnTiles { n: 4 }), Some((1, 4)));
-        s.cycle.tile_mut(tiles[0]).usage = TileUse::Facility {
-            id: hooks::CLINIC.into(),
-        };
+        s.cycle.build(tiles[0], hooks::CLINIC);
         let built = Condition::Built {
             facility: hooks::CLINIC.into(),
             n: 2,
