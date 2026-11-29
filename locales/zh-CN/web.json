@@ -574,7 +574,6 @@
   "shell.act.down": "倒下了",
   "shell.act.hp": "全队生命 {hp}/{max}",
   "shell.todo.less": "收起",
-  "shell.bar.idle": "点地图上的一格，这里会出现能做的事",
   "shell.bar.dispatch": "派{squad}去打 {tile}",
   "shell.bar.claim": "占领 {tile}",
   "shell.bar.go": "派出",

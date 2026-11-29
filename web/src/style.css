@@ -1007,7 +1007,7 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 .stage > .board-frame::before { content: none; }
 .board-scroll {
   position: absolute; inset: 0; overflow: auto; display: flex; scrollbar-width: none; overscroll-behavior: contain;
-  padding: calc(60px + env(safe-area-inset-top, 0px)) 12px var(--dock-h, 250px);
+  padding: calc(60px + env(safe-area-inset-top, 0px)) 12px var(--dock-h, 170px);
   /* the unknown runs on past the drawn tiles, so the map reads as the whole floor of the screen */
   background: repeating-linear-gradient(135deg, var(--map-fog) 0 7px, var(--map-fog-2) 7px 8.5px) local;
 }
@@ -1020,6 +1020,7 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 .stage .legend { bottom: auto; left: 10px; top: calc(58px + env(safe-area-inset-top, 0px)); }
 .stage-end { position: absolute; z-index: 5; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top, 0px)); padding: 0 10px; }
 .dock > * { pointer-events: auto; }
+.dock-play:empty { display: none; }
 
 /* floating pills over the top of the map */
 .pills {
@@ -1097,7 +1098,6 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
   display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 6px 6px 8px; border-radius: 28px; min-width: 0;
   background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--lamp);
 }
-.actionbar.idle { padding-left: 20px; }
 .actionbar.good { border-color: var(--hazard-edge); }
 .bar-plus { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2); cursor: pointer; display: grid; place-items: center; }
 .bar-plus:hover, .bar-plus.on { background: var(--panel-3); color: var(--ink); }

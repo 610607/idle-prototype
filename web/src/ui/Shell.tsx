@@ -156,7 +156,15 @@ const HINT_FRESH_SECS = 12;
 /** One line for what the squads are doing; a tap opens the squads. */
 function ActivityLine() {
   const { view, now, goTab } = useCtx();
-  if (!view.squads.length) return null;
+  // Only while there is something to watch: a squad out, down, or badly hurt. An idle, healthy squad takes no room.
+  const busy = view.squads.some((s) => {
+    const ms = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as View['operatives'];
+    if (!ms.length) return false;
+    const hp = ms.reduce((x, m) => x + m.health.hp, 0);
+    const max = ms.reduce((x, m) => x + m.health.max, 0);
+    return !!s.running || ms.every((m) => m.health.down) || hp * 2 < max;
+  });
+  if (!busy) return null;
   return (
     <button className="line activity" onClick={() => goTab('squads')}>
       <Icon id="chevron-right" className="faint" />
@@ -256,13 +264,8 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     () => (canFight && squad && tile ? game.previewRoute(squad.id, [tile.i]) : null),
     [game, canFight, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  if (!tile) {
-    return (
-      <div className="actionbar idle">
-        <span className="bar-text muted">{t('shell.bar.idle')}</span>
-      </div>
-    );
-  }
+  // Nothing selected, nothing to do here: the bar appears with a tile.
+  if (!tile) return null;
   let text: ReactNode;
   let sub: ReactNode = null;
   let tone = '';
