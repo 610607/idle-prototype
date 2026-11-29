@@ -1002,9 +1002,24 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
   background: radial-gradient(120% 80% at 50% 0%, #1d1930 0%, var(--bg-2) 70%);
   border-right: 1px solid var(--sunk);
 }
-.stage > .board-frame { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: calc(58px + env(safe-area-inset-top, 0px)) 8px 4px; border: 0; background: none; box-shadow: none; }
-.stage > .board-frame > .board { flex: 1 1 0; min-height: 0; height: 100%; }
-.stage-end { flex: none; padding: 0 10px 6px; }
+/* the map is the bottom layer: it fills the stage at a fixed scale and pans under the pills and the dock */
+.stage > .board-frame { position: absolute; inset: 0; padding: 0; border: 0; background: var(--map-fog); box-shadow: none; }
+.stage > .board-frame::before { content: none; }
+.board-scroll {
+  position: absolute; inset: 0; overflow: auto; display: flex; scrollbar-width: none; overscroll-behavior: contain;
+  padding: calc(60px + env(safe-area-inset-top, 0px)) 12px var(--dock-h, 250px);
+  /* the unknown runs on past the drawn tiles, so the map reads as the whole floor of the screen */
+  background: repeating-linear-gradient(135deg, var(--map-fog) 0 7px, var(--map-fog-2) 7px 8.5px) local;
+}
+@media (min-width: 901px) {
+  .dock { background: none; }
+  .dock-play { padding: 8px; border-radius: 26px; background: rgba(21, 19, 30, 0.88); border: 1px solid var(--line); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+}
+.board-scroll::-webkit-scrollbar { display: none; }
+.board-scroll > .board { flex: none; margin: auto; }
+.stage .legend { bottom: auto; left: 10px; top: calc(58px + env(safe-area-inset-top, 0px)); }
+.stage-end { position: absolute; z-index: 5; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top, 0px)); padding: 0 10px; }
+.dock > * { pointer-events: auto; }
 
 /* floating pills over the top of the map */
 .pills {
@@ -1041,8 +1056,9 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 
 /* the dock under the map: what the squads are doing, what to do next, the action bar, the tabs */
 .dock {
-  flex: none; position: relative; z-index: 5; display: flex; flex-direction: column; gap: 8px;
-  padding: 0 max(10px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding-top: 28px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(21, 19, 30, 0.9) 28px, var(--bg) 70px); display: flex; flex-direction: column; gap: 8px;
+  padding: 28px max(10px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
 }
 .dock-play { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .line {

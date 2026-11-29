@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { BoardIcon } from '../icons';
 import type { TileView, View } from '../types';
@@ -10,6 +10,7 @@ import { fx } from './Fx';
 const N = 15;
 const C = 32; // cell size: one 16px pixel icon sits at 1:1 in the middle
 const M = 14; // margin for coordinates
+const ZOOM = typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches ? 2 : 1.5; // screen pixels per map pixel: tiles keep one size, the map pans instead of shrinking to fit
 
 /** District paint; the values live in style.css (--wash-0 … --wash-9). */
 export const WASH = Array.from({ length: 10 }, (_, k) => `var(--wash-${k})`);
@@ -190,9 +191,36 @@ export function Board() {
     .filter((r) => r.route.length > 0 && (!r.s.once || routeEdit?.squad === r.s.id));
 
   const [ox, oy, wide, high] = [b.x * C, b.y * C, b.w * C, b.h * C];
+
+  // The map is the bottom layer: it keeps its scale and pans under the floating controls.
+  // It opens centred on the headquarters; when the drawn rectangle grows, what was on screen stays put.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const drawn = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const before = drawn.current;
+    drawn.current = { x: b.x, y: b.y };
+    if (before) {
+      el.scrollLeft += (before.x - b.x) * C * ZOOM;
+      el.scrollTop += (before.y - b.y) * C * ZOOM;
+      return;
+    }
+    const hq = tiles.find((t) => t.terrain === 'hq');
+    const svg = svgRef.current;
+    if (!hq || !svg) return;
+    const [cx, cy] = center(hq.i);
+    const cs = getComputedStyle(el);
+    const [pt, pb, pl, pr] = [cs.paddingTop, cs.paddingBottom, cs.paddingLeft, cs.paddingRight].map((v) => parseFloat(v) || 0);
+    const [sr, er] = [svg.getBoundingClientRect(), el.getBoundingClientRect()];
+    el.scrollLeft += sr.left - er.left + (cx - ox + M) * ZOOM - (pl + (el.clientWidth - pl - pr) / 2);
+    el.scrollTop += sr.top - er.top + (cy - oy + M) * ZOOM - (pt + (el.clientHeight - pt - pb) / 2);
+  }, [b.x, b.y]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="board-frame">
-      <svg ref={svgRef} className="board" viewBox={`${ox - M} ${oy - M} ${wide + M + 2} ${high + M + 2}`} role="img" aria-label={t('board.map_label')}>
+      <div className="board-scroll" ref={scrollRef}>
+      <svg ref={svgRef} className="board" style={{ width: (wide + M + 2) * ZOOM, height: (high + M + 2) * ZOOM }} viewBox={`${ox - M} ${oy - M} ${wide + M + 2} ${high + M + 2}`} role="img" aria-label={t('board.map_label')}>
         <defs>
           {/* fog: one continuous sheet with a faint diagonal hatch, darker than anything known */}
           <pattern id="fog" width="6" height="6" patternUnits="userSpaceOnUse">
@@ -436,6 +464,7 @@ export function Board() {
         {selectedTile !== null && !routeEdit ? <Brackets x={xy(selectedTile)[0] * C} y={xy(selectedTile)[1] * C} color={COL.hazard} /> : null}
         {focusTile !== null && focusTile !== selectedTile ? <Brackets x={xy(focusTile)[0] * C} y={xy(focusTile)[1] * C} color={COL.ink} className="pulse" /> : null}
       </svg>
+      </div>
       <Legend view={view} />
     </div>
   );
