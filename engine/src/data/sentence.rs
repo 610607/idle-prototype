@@ -3,9 +3,9 @@
 //! 学说、词条、装备、技能、反应、战术规则，以及设施和政策里和守城有关的部分，都写成同一种
 //! 句式：时机、条件、对象、结果、代价。每一段是一张封闭的清单。
 //!
-//! 这一步（D3）只加类型和翻译层：内容文件还是旧写法，读进来以后在这里翻译成句式；战斗仍然
-//! 读旧结构。翻译是无损的——每条句式都能翻回原来的写法，`tests` 里逐条核对，所以没有落下的
-//! 内容，也没有翻译时丢掉的字段。
+//! 内容文件还是旧写法，读进来以后在这里翻译成句式；战斗（`mech/battle.rs` 调度、
+//! `mech/effects.rs` 执行）只读句式。翻译是无损的——每条句式都能翻回原来的写法，`tests` 里
+//! 逐条核对，所以没有落下的内容，也没有翻译时丢掉的字段。
 
 use super::{
     balance, content, hooks, Act, ApplyTo, Cond, Effect, FacilityDef, Gambit, PolicyDef,
@@ -50,6 +50,8 @@ pub enum When {
     TagTick,
     /// 自己命中。
     OwnHit,
+    /// 自己被挂上标签。
+    Tagged,
     /// 自己的护盾破裂。
     ShieldBroken,
     /// 每隔多久（秒）。现有内容不用。
@@ -69,8 +71,6 @@ pub enum Check {
     SelfHasTag { tag: Tag },
     /// 这次事件说的就是这个标签（落下的、被消耗的、跳动的那个）。
     EventTag { tag: Tag },
-    /// 事件牵涉到这个标签：落下的就是它，或者牵涉到的对方带着它（被动技能的 `trigger_tag`）。
-    Involves { tag: Tag },
     /// 两个标签在对象身上碰到一起（反应表）。
     Pair { a: Tag, b: Tag },
     /// 这次行动把对象身上某个标签推到了这么多层。
@@ -399,7 +399,7 @@ pub fn of_trait(e: &TraitEffect) -> Sentence {
             }],
         ),
         TraitEffect::MarkedGainPp { pp } => {
-            Sentence::new(When::TagLanded, Who::Event, vec![O::GainPp { pp: *pp }])
+            Sentence::new(When::Tagged, Who::Own, vec![O::GainPp { pp: *pp }])
                 .given(Check::EventTag { tag: hooks::mark() })
         }
         TraitEffect::LowHpBonus { below, bp } => always(O::DamageMod {
@@ -543,9 +543,7 @@ pub fn to_trait(s: &Sentence) -> Option<TraitEffect> {
                 to: Rel::Attacker,
             }],
         ) => TraitEffect::ShieldBurst { bp: *bp },
-        (When::TagLanded, [Check::EventTag { tag }], [O::GainPp { pp }])
-            if *tag == hooks::mark() =>
-        {
+        (When::Tagged, [Check::EventTag { tag }], [O::GainPp { pp }]) if *tag == hooks::mark() => {
             TraitEffect::MarkedGainPp { pp: *pp }
         }
         (
@@ -740,8 +738,14 @@ pub fn of_skill(s: &SkillDef) -> Sentence {
         SkillKind::Passive => Who::Event,
     };
     let mut out = Sentence::new(when, who, s.effects.iter().map(of_effect).collect());
+    // 被动技能的 `trigger_tag`：标签落下时指落下的那个，挨打和被消耗时指挨打的人带着的。
+    // 另外两种时机不看它，内容里也不写（`tests` 会拦）。
     if let Some(tag) = s.trigger_tag {
-        out.conds.push(Check::Involves { tag });
+        match when {
+            When::TagLanded => out.conds.push(Check::EventTag { tag }),
+            When::AllyHit | When::TagConsumed => out.conds.push(Check::TargetHasTag { tag }),
+            _ => {}
+        }
     }
     if let Some(tag) = s.self_tag {
         out.conds.push(Check::SelfHasTag { tag });
@@ -775,7 +779,14 @@ pub fn to_skill(s: &Sentence) -> Option<SkillShape> {
     let (mut trigger_tag, mut self_tag) = (None, None);
     for c in &s.conds {
         match c {
-            Check::Involves { tag } if trigger_tag.is_none() => trigger_tag = Some(*tag),
+            Check::EventTag { tag } if trigger_tag.is_none() && s.when == When::TagLanded => {
+                trigger_tag = Some(*tag)
+            }
+            Check::TargetHasTag { tag }
+                if trigger_tag.is_none() && matches!(s.when, When::AllyHit | When::TagConsumed) =>
+            {
+                trigger_tag = Some(*tag)
+            }
             Check::SelfHasTag { tag } if self_tag.is_none() => self_tag = Some(*tag),
             _ => return None,
         }
@@ -1013,7 +1024,8 @@ pub struct Book {
     pub skills: BTreeMap<String, Sentence>,
     /// 词条、装备、学说（三者的 id 不重名，`tests` 会拦）。
     pub effects: BTreeMap<String, Vec<Sentence>>,
-    pub reactions: BTreeMap<String, Sentence>,
+    /// 反应表，顺序和内容文件一致（先写的先匹配）。
+    pub reactions: Vec<Sentence>,
     pub facilities: BTreeMap<String, FacilityDefense>,
     pub policies: BTreeMap<String, Vec<Sentence>>,
     /// 职业、敌人、守军的默认指令。
@@ -1040,7 +1052,7 @@ pub fn book() -> &'static Book {
             b.effects.insert(d.id.clone(), all(&d.effects));
         }
         for r in &c.reactions {
-            b.reactions.insert(r.id.clone(), of_reaction(r));
+            b.reactions.push(of_reaction(r));
         }
         for f in &c.facilities {
             b.facilities.insert(f.id.clone(), of_facility(f));

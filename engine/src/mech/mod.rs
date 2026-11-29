@@ -5,6 +5,7 @@ pub mod actions;
 pub mod advance;
 pub mod armory;
 pub mod attrs;
+pub mod battle;
 pub mod combat;
 pub mod commands;
 pub mod cost;
