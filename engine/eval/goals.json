@@ -192,16 +192,16 @@
       "id": "tutorial_chapter1",
       "kind": "experience",
       "level": "gate",
-      "text": "教学关第一章紧凑：标准走法的机器人一看到能做的就做，一两分钟打下门；中间没有长时间无事可做（两次操作之间不超过约二十秒）；第一次因为血量不够停下不在头两仗",
-      "doc": "docs/design-v2-stage3.md S8；docs/design-v2-tutorial.md 第一章；docs/balance-eval.md §教学关",
+      "text": "教学关第一章紧凑：标准走法的机器人一看到能做的就做，一分钟以内打下门；中间没有长时间无事可做（两次操作之间不超过约二十秒）；第一次因为血量不够停下不在头两仗",
+      "doc": "docs/design-v2-stage3.md S8、试玩反馈（一）；docs/design-v2-tutorial.md 第一章；docs/balance-eval.md §教学关",
       "run": "tutorial",
       "gate_personas": ["tutorial+greedy"],
       "checks": {
         "tutorial.secs.gate_won": [
-          { "stat": "p50", "min": 60, "max": 180, "missing_fails": true },
-          { "stat": "p90", "max": 300, "missing_fails": true, "watch": true }
+          { "stat": "p50", "min": 20, "max": 90, "missing_fails": true },
+          { "stat": "p90", "max": 150, "missing_fails": true, "watch": true }
         ],
-        "tutorial.commands": [{ "stat": "p50", "min": 15, "max": 40 }],
+        "tutorial.commands": [{ "stat": "p50", "min": 10, "max": 40 }],
         "tutorial.longest_idle": [
           { "stat": "p50", "max": 20 },
           { "stat": "p90", "max": 30, "watch": true }

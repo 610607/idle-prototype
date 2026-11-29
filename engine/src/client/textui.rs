@@ -1901,6 +1901,24 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         targets.push((wall, x.claimable, x.ring, x.i));
     }
     targets.sort();
+    // A fixed map's goal (its ending is winning a tile, the tutorial's gate) is always listed
+    // once it is next to the territory: the hints send the player there.
+    let goal = e
+        .state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|id| content().map(id))
+        .and_then(|m| match m.ending.as_ref().map(|x| &x.when) {
+            Some(crate::data::unlocks::Condition::WonTile { tile }) => Some(*tile),
+            _ => None,
+        });
+    if let Some(g) = goal.and_then(|g| targets.iter().position(|t| t.3 == g)) {
+        if g >= DISPATCH_SHOWN {
+            let t = targets.remove(g);
+            targets.insert(DISPATCH_SHOWN - 1, t);
+        }
+    }
     let mut out = vec![];
     for (wall, _, ring, tile) in targets.into_iter().take(DISPATCH_SHOWN) {
         let p = e.preview_route(squad, &[tile]);
@@ -2820,7 +2838,7 @@ mod tests {
         assert_eq!(v["next"][0]["id"], "build");
         assert_eq!(
             (v["next"][0]["have"].as_i64(), v["next"][0]["need"].as_i64()),
-            (Some(0), Some(3))
+            (Some(0), Some(2))
         );
         assert!(v["locked"]
             .as_array()

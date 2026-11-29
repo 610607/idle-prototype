@@ -298,7 +298,7 @@ fn dispatched(e: &Engine) -> i32 {
 }
 
 /// The tutorial map starts with the tutorial unlock profile: only dispatching and claiming;
-/// the former clinic opens healing, three tiles open building, six open hiring (with the
+/// the former clinic opens healing, two tiles open building, four open hiring (with the
 /// walk-in striker; docs/design-v2-tutorial.md chapter one, docs/unlocks.md).
 #[test]
 fn the_tutorial_opens_systems_as_chapter_one_goes() {
@@ -312,7 +312,7 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
         .iter()
         .map(|n| (n.id.as_str(), n.have, n.need))
         .collect();
-    assert_eq!(next, [("build", 0, 3), ("healing", 0, 1)]);
+    assert_eq!(next, [("build", 0, 2), ("healing", 0, 1)]);
     // What chapter one has no use for yet is not in the view at all.
     let json = e.view_json();
     for k in [
@@ -336,10 +336,10 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     };
     assert_eq!(e.state.cycle.tile(at("I10")).usage, yard);
     assert!(e.view().income[0] > 0);
-    // The former clinic: a working clinic, healing open, building still closed.
+    // The former clinic: a working clinic, healing open; two tiles open building.
     win_and_claim(&mut e, at("G10"));
     let v = e.view();
-    assert!(v.shows(System::Medicine) && !v.shows(System::Build));
+    assert!(v.shows(System::Medicine) && v.shows(System::Build));
     let clinic = TileUse::Facility {
         id: hooks::CLINIC.into(),
     };
@@ -351,10 +351,34 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     assert!(v.shows(System::Build) && !v.shows(System::Hire));
     assert_eq!(
         (v.next[0].id.as_str(), v.next[0].have, v.next[0].need),
-        ("hire", 3, 6)
+        ("hire", 3, 4)
     );
     assert!(!e.allows(&Command::Hire { candidate: 1 }));
     assert!(!v.shows(System::Research) && !v.shows(System::Routes));
+    // The fourth tile opens hiring and brings the walk-in striker.
+    win_and_claim(&mut e, at("G9"));
+    assert!(e.view().shows(System::Hire));
+    assert!(idle_engine::mech::script::fired(&e.state, "striker"));
+    // Hired, they join the squad and the hint sends the squad on to the gate.
+    let cand = e.state.cycle.candidates[0].id;
+    e.command(&Command::Hire { candidate: cand }).unwrap();
+    assert!(idle_engine::mech::script::fired(&e.state, "striker_joined"));
+    assert_eq!(
+        e.view().hint.unwrap().text,
+        idle_engine::l10n::tr("event.hint.tutorial.striker_joined")
+    );
+    // Next to the territory, the gate is in the text client's dispatch menu even with more
+    // targets than the menu lists.
+    win_and_claim(&mut e, at("H8"));
+    let items = idle_engine::client::textui::menu(&mut e, &Default::default());
+    let dispatches = items
+        .iter()
+        .filter(|i| matches!(i.cmd, Command::Dispatch { .. }))
+        .count();
+    assert!(dispatches >= 6, "{dispatches}");
+    assert!(items
+        .iter()
+        .any(|i| matches!(i.cmd, Command::Dispatch { tile, .. } if tile == at("H7"))));
 }
 
 /// S4 with chapter one's content: the lone vanguard wins the first fights and keeps what they
@@ -626,10 +650,9 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         "first_win",
         "scrapyard",
         "clinic",
-        "low_hp",
         "healed",
-        "residents",
         "striker",
+        "striker_joined",
         "dispatch_office",
         "gate_won",
     ] {

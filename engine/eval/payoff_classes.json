@@ -64,6 +64,7 @@
     "event.hint.tutorial.med_line": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.tutorial.residents": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.striker": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.striker_joined": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.tutorial.dispatch_office": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.tutorial.routes": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.tutorial.gate_stop": { "class": "hint", "tier": 0, "novel": false },
