@@ -1,7 +1,7 @@
 //! Game state. Everything here is saved; derived values (border, alerts, power) are recomputed.
 
 use crate::data::{Gambit, Resources};
-use crate::kernel::entity::{DefId, Entity, EntityId, Store};
+use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
 use crate::mech::combat::{BattleReport, Outcome};
@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 14;
+pub const SAVE_VERSION: u32 = 15;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -192,19 +192,6 @@ pub struct District {
     pub ever_contiguous: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
-#[serde(tag = "t", rename_all = "snake_case")]
-pub enum Assignment {
-    #[default]
-    Idle,
-    Squad {
-        squad: u32,
-    },
-    Garrison {
-        tile: u16,
-    },
-}
-
 /// 队员数据块：名字、出身、九项属性、特质、经历计数、战术规则、锁定。
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Persona {
@@ -272,9 +259,10 @@ pub struct State {
     pub persona: Option<Box<Persona>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fighter: Option<Fighter>,
-    /// Where an operative is posted. A relation kept here until the containers take it (C1, C3).
-    #[serde(default)]
-    pub assignment: Assignment,
+    /// The tile an operative is garrisoned on. Kept here until the tile's garrison slot takes it
+    /// (C3); squad and bench are containers already (`Entity::at`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub garrison: Option<u16>,
     /// A board tile's own state (terrain, wardenship, what is built there…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<Tile>,
@@ -373,7 +361,6 @@ impl SealedSpecial {
             State {
                 persona: Some(Box::new(self.persona.clone())),
                 fighter: Some(Fighter::default()),
-                assignment: Assignment::Idle,
                 equipment: None,
                 ..Default::default()
             },
@@ -442,7 +429,8 @@ pub struct Trip {
 pub struct Squad {
     pub id: u32,
     pub name: Text,
-    pub members: Vec<u32>,
+    /// The lineup: the container its members are in (`Cycle::members`).
+    pub lineup: ContainerId,
     pub route: Vec<u16>,
     #[serde(default)]
     pub trip: Option<Trip>,
@@ -461,6 +449,24 @@ pub struct Squad {
     /// own, one trip per tile still to clear.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advance: Option<Advance>,
+}
+
+impl Squad {
+    /// A squad with no route and nobody in it. `Cycle::add_squad` opens its lineup.
+    pub fn new(id: u32, name: Text) -> Self {
+        Squad {
+            id,
+            name,
+            lineup: ContainerId(u32::MAX),
+            route: vec![],
+            trip: None,
+            last: None,
+            trips: 0,
+            force: false,
+            once: false,
+            advance: None,
+        }
+    }
 }
 
 /// A squad's standing order to push toward `target` (`mech::advance`).

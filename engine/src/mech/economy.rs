@@ -587,7 +587,7 @@ pub fn push_candidate(
     let class = l10n::name("class", op.class());
     let rarity = operative::RARITY_NAMES[op.persona().rarity as usize];
     let entity = op.id;
-    state.cycle.entities.insert(op);
+    state.cycle.admit(op);
     state.cycle.candidates.push(Candidate {
         id: cid,
         entity,

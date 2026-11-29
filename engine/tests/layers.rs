@@ -246,7 +246,7 @@ fn accesses<'a>(text: &'a str, name: &str) -> Vec<&'a str> {
 fn clients_read_state_through_queries() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     // Types that only exist in the saved state's current shape.
-    const TYPES: [&str; 3] = ["Assignment", "TileUse", "Cycle"];
+    const TYPES: [&str; 2] = ["TileUse", "Cycle"];
     // The cycle's lists, read as `<cycle>.<list>` rather than through a query call.
     const LISTS: [&str; 9] = [
         "tiles",

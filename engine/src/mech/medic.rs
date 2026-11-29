@@ -12,7 +12,7 @@ use crate::data::{balance, content};
 use crate::mech::actions::ActResult;
 use crate::mech::combat::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::operative;
-use crate::mech::state::{Assignment, Cycle, EventKind, GameState, Hurt, Operative, Trace};
+use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
 use crate::{l10n, t, txt};
 
 /// An operative's max HP in a route fight: derived stats, then doctrines and the armory (the
@@ -56,9 +56,9 @@ pub fn hp_of(h: &Hurt, max: i32) -> i32 {
 /// Where an operative's health lives now: on the trip they are out on (their health when it is
 /// back), or at home on the fighter block.
 fn away_trip(cy: &Cycle, id: u32) -> Option<usize> {
-    cy.squads().position(|s| {
-        s.members.contains(&id) && s.trip.as_ref().is_some_and(|t| t.hp.contains_key(&id))
-    })
+    let squad = cy.squad_of(cy.operative(id)?)?;
+    cy.squads()
+        .position(|s| s.id == squad && s.trip.as_ref().is_some_and(|t| t.hp.contains_key(&id)))
 }
 
 /// An operative's health as the player sees it.
@@ -443,7 +443,7 @@ pub fn med_line(state: &mut GameState) {
     let ids: Vec<u32> = state
         .cycle
         .operatives()
-        .filter(|o| !matches!(o.state.assignment, Assignment::Idle))
+        .filter(|o| state.cycle.post(o) != crate::mech::query::Post::Idle)
         .map(|o| o.id.0)
         .collect();
     for id in ids {

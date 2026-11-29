@@ -105,7 +105,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         seed: 0,
         modifier: String::new(),
         started_at: 0,
-        entities: Default::default(),
+        entities: crate::mech::query::fresh_store(),
         roster: vec![],
         squads: vec![],
         candidates: vec![],
@@ -243,29 +243,11 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     for k in 0..squads {
         let id = state.next_id;
         state.next_id += 1;
-        sq.push(Squad {
-            id,
-            name: l10n::Text::item("names.squad", k as u16),
-            members: if k == 0 { first.clone() } else { vec![] },
-            route: vec![],
-            trip: None,
-            last: None,
-            trips: 0,
-            force: false,
-            once: false,
-            advance: None,
-        });
+        sq.push(Squad::new(id, l10n::Text::item("names.squad", k as u16)));
     }
-    for op in ops.iter_mut() {
-        if first.contains(&op.id.0) {
-            op.state.assignment = Assignment::Squad { squad: sq[0].id };
-        }
-    }
-    state.cycle.roster = ops.iter().map(|o| o.id).collect();
-    for op in ops {
-        state.cycle.entities.insert(op);
-    }
+    let lead = sq[0].id;
     state.cycle.set_squads(sq);
+    state.cycle.muster(ops, lead, &first);
     // Sealed equipment comes back out; filed doctrines start held.
     state.cycle.restock(&state.org.sealed, &state.org.archive);
     crate::mech::unlocks::seat_departments(state);
@@ -345,28 +327,9 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
         ops.push(sp.to_operative());
     }
     let sid = state.alloc_id();
-    for op in ops.iter_mut() {
-        if first.contains(&op.id.0) {
-            op.state.assignment = Assignment::Squad { squad: sid };
-        }
-    }
-    let only = vec![Squad {
-        id: sid,
-        name: l10n::Text::item("names.squad", 0),
-        members: first,
-        route: vec![],
-        trip: None,
-        last: None,
-        trips: 0,
-        force: false,
-        once: false,
-        advance: None,
-    }];
+    let only = vec![Squad::new(sid, l10n::Text::item("names.squad", 0))];
     state.cycle.set_squads(only);
-    state.cycle.roster = ops.iter().map(|o| o.id).collect();
-    for op in ops {
-        state.cycle.entities.insert(op);
-    }
+    state.cycle.muster(ops, sid, &first);
     state.cycle.restock(&state.org.sealed, &state.org.archive);
     let n = state.cycle.number;
     state.event(
@@ -865,7 +828,7 @@ fn check_specials(state: &mut GameState) {
         let op = operative::generate(&mut state.rng, id, &s.class, &origin);
         let cid = state.alloc_id();
         let entity = op.id;
-        state.cycle.entities.insert(op);
+        state.cycle.admit(op);
         // Specials jump the queue.
         state.cycle.candidates.insert(
             0,

@@ -161,7 +161,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         .filter(|o| !o.fighter().down)
         .map(|o| Member {
             id: o.id.0,
-            spec: operative::spec(o, state.cycle.equipment(o)),
+            spec: state.cycle.fielded(o),
             max: crate::mech::medic::max_hp(state, o),
             hurt: Hurt {
                 damage: o.fighter().damage,

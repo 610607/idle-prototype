@@ -11,16 +11,19 @@
 //! number order; the roster's hiring order is `Cycle::roster`, a candidate names its entity).
 //!
 //! Plain per-kind fields (`Tile::warden`, `Persona::stats`, `District::trust`, ...) are still
-//! read through the structs these queries return; the relation fields (`Squad::members`,
-//! `State::assignment`, `State::equipment`, `Tile::usage`, `Tile::frozen`,
+//! read through the structs these queries return; the relation fields (`State::garrison`,
+//! `State::equipment`, `Tile::usage`, `Tile::frozen`,
 //! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
-use crate::data::hooks;
-use crate::kernel::entity::{Entity, EntityId, DISTRICT_BASE, HIGH, TILE_BASE};
-use crate::mech::state::{
-    Assignment, Candidate, Cycle, District, Operative, Squad, State, Tile, TileUse,
+use crate::data::defs::Deploy;
+use crate::data::{content, hooks, Row};
+use crate::kernel::entity::{
+    ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, HIGH, TILE_BASE,
 };
+use crate::mech::combat::UnitSpec;
+use crate::mech::operative;
+use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile, TileUse};
 use serde::{Deserialize, Serialize};
 
 /// Where an operative is posted. Serialized as the view's `assignment` (same shape as the saved
@@ -55,6 +58,21 @@ impl<'a> Built<'a> {
             _ => None,
         }
     }
+}
+
+/// The bench: operatives on the roster who are in no squad and on no garrison.
+pub const BENCH: ContainerId = ContainerId(0);
+/// The candidate pool: people who have turned up and are not hired yet.
+pub const POOL: ContainerId = ContainerId(1);
+/// A lineup has a front and a back row.
+const ROWS: u16 = 2;
+
+/// A cycle's entity store as it starts: empty, with the bench and the candidate pool open.
+pub fn fresh_store() -> Store<State> {
+    let mut s = Store::default();
+    assert_eq!(s.open(None, Shape::Bag), BENCH);
+    assert_eq!(s.open(None, Shape::Bag), POOL);
+    s
 }
 
 impl Cycle {
@@ -279,10 +297,12 @@ impl Cycle {
 
     /// Where an operative is posted (a candidate or a special not on the roster reads `Idle`).
     pub fn post(&self, op: &Operative) -> Post {
-        match op.state.assignment {
-            Assignment::Idle => Post::Idle,
-            Assignment::Squad { squad } => Post::Squad { squad },
-            Assignment::Garrison { tile } => Post::Garrison { tile },
+        if let Some(tile) = op.state.garrison {
+            Post::Garrison { tile }
+        } else if let Some(squad) = self.squad_of(op) {
+            Post::Squad { squad }
+        } else {
+            Post::Idle
         }
     }
 
@@ -294,22 +314,20 @@ impl Cycle {
     /// Operatives neither in a squad nor on a garrison, in roster order.
     pub fn idle_operatives(&self) -> impl Iterator<Item = &Operative> + '_ {
         self.operatives()
-            .filter(|o| o.state.assignment == Assignment::Idle)
+            .filter(|o| o.at.is_some_and(|p| p.container == BENCH))
     }
 
     /// The operative garrisoned on `tile` (the first in roster order).
     pub fn garrison_on(&self, tile: u16) -> Option<u32> {
         self.operatives()
-            .find(|o| o.state.assignment == Assignment::Garrison { tile })
+            .find(|o| o.state.garrison == Some(tile))
             .map(|o| o.id.0)
     }
 
     /// Every garrisoned operative with its tile, in roster order.
     pub fn garrisons(&self) -> impl Iterator<Item = (&Operative, u16)> + '_ {
-        self.operatives().filter_map(|o| match o.state.assignment {
-            Assignment::Garrison { tile } => Some((o, tile)),
-            _ => None,
-        })
+        self.operatives()
+            .filter_map(|o| o.state.garrison.map(|tile| (o, tile)))
     }
 
     // ---- squads ----
@@ -367,9 +385,10 @@ impl Cycle {
         self.squads.len()
     }
 
-    /// Form a squad: a new entity, last in order.
-    pub fn add_squad(&mut self, squad: Squad) {
+    /// Form a squad: a new entity, last in order, with an empty lineup.
+    pub fn add_squad(&mut self, mut squad: Squad) {
         let id = self.entities.alloc_high();
+        squad.lineup = self.entities.open(Some(id), Shape::Rows(ROWS));
         self.entities.insert(Entity::new(
             id,
             hooks::KIND_SQUAD,
@@ -395,7 +414,7 @@ impl Cycle {
     pub fn members(&self, squad: u32) -> impl Iterator<Item = u32> + '_ {
         self.squad(squad)
             .into_iter()
-            .flat_map(|s| s.members.iter().copied())
+            .flat_map(|s| self.entities.within(s.lineup).map(|(_, e)| e.0))
     }
 
     /// A squad's members on the roster, in lineup order.
@@ -404,12 +423,182 @@ impl Cycle {
     }
 
     pub fn squad_size(&self, squad: u32) -> usize {
-        self.squad(squad).map_or(0, |s| s.members.len())
+        self.squad(squad)
+            .map_or(0, |s| self.entities.within(s.lineup).len())
     }
 
     /// Squads with at least one member, in id order.
     pub fn manned_squads(&self) -> impl Iterator<Item = &Squad> + '_ {
-        self.squads().filter(|s| !s.members.is_empty())
+        self.squads()
+            .filter(|s| self.entities.within(s.lineup).len() > 0)
+    }
+
+    // ---- places: who is in which container ----
+
+    /// The squad an operative is in.
+    pub fn squad_of(&self, op: &Operative) -> Option<u32> {
+        let owner = self.entities.container(op.at?.container)?.owner?;
+        Some(self.entities.get(owner)?.state.squad.as_deref()?.id)
+    }
+
+    /// The row an operative stands in: read from its place in the lineup, none outside a squad.
+    pub fn row(&self, op: &Operative) -> Option<Row> {
+        let at = op.at?;
+        match self.entities.container(at.container)?.shape {
+            Shape::Rows(rows) => Some(if at.slot? % rows == 0 {
+                Row::Front
+            } else {
+                Row::Back
+            }),
+            _ => None,
+        }
+    }
+
+    /// The operative as a battle unit where it stands now: its own numbers and what it carries,
+    /// in the row its place in the lineup gives.
+    pub fn fielded(&self, op: &Operative) -> UnitSpec {
+        let mut u = operative::spec(op, self.equipment(op));
+        if let Some(row) = self.row(op) {
+            u.row = row;
+        }
+        u
+    }
+
+    /// Whether entity `id` may be put at `to`: the container takes that kind of thing (by the
+    /// interfaces its definition declares) and the position is free.
+    pub fn fits(&self, id: EntityId, to: Place) -> bool {
+        let (Some(e), Some(c)) = (self.entities.get(id), self.entities.container(to.container))
+        else {
+            return false;
+        };
+        let def = content().def(&e.def);
+        let fighter = def.and_then(|d| d.fighter.as_ref());
+        let kind = match c.owner.and_then(|o| self.entities.get(o)) {
+            // A squad's lineup takes what fights on the field.
+            Some(o) if o.state.squad.is_some() => {
+                fighter.is_some_and(|f| f.deploy == Deploy::Field)
+            }
+            Some(_) => false,
+            // The bench and the candidate pool take people.
+            None => e.state.persona.is_some(),
+        };
+        let free = match (c.shape, to.slot) {
+            (Shape::Bag, None) => true,
+            (Shape::Slots(n), Some(k)) => {
+                k < n
+                    && self
+                        .entities
+                        .within(c.id)
+                        .all(|(s, x)| s != Some(k) || x == id)
+            }
+            (Shape::Rows(rows), Some(k)) => self
+                .entities
+                .within(c.id)
+                .all(|(s, x)| s.map(|s| s / rows) != Some(k / rows) || x == id),
+            _ => false,
+        };
+        kind && free
+    }
+
+    /// Put entity `id` at `to`, taking it out of wherever it was; false (and nothing moves) when
+    /// it does not fit.
+    pub fn place(&mut self, id: EntityId, to: Place) -> bool {
+        if !self.fits(id, to) {
+            return false;
+        }
+        self.entities.place(id, to);
+        true
+    }
+
+    /// Exchange the places of `a` and `b`; only when each fits where the other is.
+    pub fn swap(&mut self, a: EntityId, b: EntityId) -> bool {
+        let at = |id| self.entities.get(id).and_then(|e| e.at);
+        let (Some(pa), Some(pb)) = (at(a), at(b)) else {
+            return false;
+        };
+        // Each is judged with the other already out of the way.
+        self.entities.take(a);
+        self.entities.take(b);
+        let ok = self.fits(a, pb) && self.fits(b, pa);
+        let (ta, tb) = if ok { (pb, pa) } else { (pa, pb) };
+        self.entities.place(a, ta);
+        self.entities.place(b, tb);
+        ok
+    }
+
+    /// Send an operative to the bench: out of its squad, off its garrison.
+    pub fn bench(&mut self, op: u32) {
+        let Some(o) = self.operative_mut(op) else {
+            return;
+        };
+        o.state.garrison = None;
+        self.entities.place(
+            EntityId(op),
+            Place {
+                container: BENCH,
+                slot: None,
+            },
+        );
+    }
+
+    /// Put an operative at the end of a squad's lineup, in the row its class stands in.
+    pub fn enlist(&mut self, squad: u32, op: u32) {
+        self.bench(op);
+        let Some(lineup) = self.squad(squad).map(|s| s.lineup) else {
+            return;
+        };
+        let Some(class) = self.operative(op).map(|o| o.class().to_string()) else {
+            return;
+        };
+        let row = match content().classes[&class].row {
+            Row::Front => 0,
+            Row::Back => 1,
+        };
+        let next = self
+            .entities
+            .within(lineup)
+            .next_back()
+            .and_then(|(s, _)| s)
+            .map_or(0, |s| s / ROWS + 1);
+        let to = Place {
+            container: lineup,
+            slot: Some(next * ROWS + row),
+        };
+        let placed = self.place(EntityId(op), to);
+        debug_assert!(placed, "an operative fits a lineup");
+    }
+
+    /// Garrison an operative on a tile: off the bench and out of any squad. The tile's own slot
+    /// takes this over in C3.
+    pub fn post_garrison(&mut self, op: u32, tile: u16) {
+        self.entities.take(EntityId(op));
+        if let Some(o) = self.operative_mut(op) {
+            o.state.garrison = Some(tile);
+        }
+    }
+
+    /// Start a cycle's roster: `ops` in hiring order, those in `first` in squad `squad` (in that
+    /// order), the rest on the bench.
+    pub fn muster(&mut self, ops: Vec<Operative>, squad: u32, first: &[u32]) {
+        self.roster = ops.iter().map(|o| o.id).collect();
+        for op in ops {
+            self.entities.insert(op);
+        }
+        for id in self.roster_ids() {
+            self.bench(id);
+        }
+        for id in first {
+            self.enlist(squad, *id);
+        }
+    }
+
+    /// Take in a candidate's entity: it waits in the pool until hired or turned away.
+    pub fn admit(&mut self, mut op: Operative) {
+        op.at = Some(Place {
+            container: POOL,
+            slot: None,
+        });
+        self.entities.insert(op);
     }
 
     // ---- candidates, stash, doctrines ----

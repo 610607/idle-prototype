@@ -8,7 +8,7 @@ use crate::mech::combat::{self, BattleKind};
 use crate::mech::economy;
 use crate::mech::operative;
 use crate::mech::state::{
-    Assignment, Dial, EventKind, GameState, SealedSpecial, SpecialKind, Terrain, TileUse,
+    Dial, EventKind, GameState, SealedSpecial, SpecialKind, Terrain, TileUse,
 };
 use crate::mech::world;
 use crate::{l10n, t, txt};
@@ -152,10 +152,11 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     let district = t.district;
     let natives = t.natives;
     for id in state.cycle.roster_ids() {
-        if let Some(op) = state.op_mut(id) {
-            if op.state.assignment == (Assignment::Garrison { tile }) {
-                op.state.assignment = Assignment::Idle;
-            }
+        if state
+            .op(id)
+            .is_some_and(|op| op.state.garrison == Some(tile))
+        {
+            state.cycle.bench(id);
         }
     }
     {
@@ -340,6 +341,7 @@ pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
         }
     }
     state.cycle.roster.push(c.entity);
+    state.cycle.bench(c.entity.0);
     state.cycle.stats.hired += 1;
     if c.joins {
         join_first_squad(state, c.entity.0);
@@ -369,15 +371,12 @@ fn join_first_squad(state: &mut GameState, op: u32) {
     let Some(sq) = state
         .cycle
         .squads()
-        .find(|s| s.members.len() < size)
+        .find(|s| state.cycle.squad_size(s.id) < size)
         .map(|s| s.id)
     else {
         return;
     };
-    if let Some(o) = state.op_mut(op) {
-        o.state.assignment = Assignment::Squad { squad: sq };
-    }
-    state.squad_mut(sq).unwrap().members.push(op);
+    state.cycle.enlist(sq, op);
     let now = state.time;
     crate::mech::routes::try_start(state, sq, now);
 }
@@ -561,12 +560,7 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
 }
 
 pub fn unassign(state: &mut GameState, op_id: u32) {
-    for s in state.cycle.squads_mut() {
-        s.members.retain(|m| *m != op_id);
-    }
-    if let Some(op) = state.op_mut(op_id) {
-        op.state.assignment = Assignment::Idle;
-    }
+    state.cycle.bench(op_id);
 }
 
 pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<u16>) -> ActResult {
@@ -580,15 +574,15 @@ pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<u16>) -> ActResu
         }
         // One operative per tile: the previous one goes idle.
         for id in state.cycle.roster_ids() {
-            let o = state.op_mut(id).expect("roster entity");
-            if o.state.assignment == (Assignment::Garrison { tile: t }) && o.id != op_id {
-                o.state.assignment = Assignment::Idle;
+            let o = state.op(id).expect("roster entity");
+            if o.state.garrison == Some(t) && id != op_id {
+                state.cycle.bench(id);
             }
         }
     }
     unassign(state, op_id);
-    if let (Some(t), Some(op)) = (tile, state.op_mut(op_id)) {
-        op.state.assignment = Assignment::Garrison { tile: t };
+    if let Some(t) = tile {
+        state.cycle.post_garrison(op_id, t);
     }
     Ok(())
 }
@@ -608,18 +602,12 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
     }
     let old: Vec<u32> = state.cycle.members(squad).collect();
     for m in old {
-        if let Some(op) = state.op_mut(m) {
-            op.state.assignment = Assignment::Idle;
-        }
+        state.cycle.bench(m);
     }
     for m in members {
-        unassign(state, *m);
-        if let Some(op) = state.op_mut(*m) {
-            op.state.assignment = Assignment::Squad { squad };
-        }
+        state.cycle.enlist(squad, *m);
     }
     let s = state.squad_mut(squad).unwrap();
-    s.members = members.to_vec();
     // A changed squad abandons the trip in progress (nothing is lost; it just restarts).
     s.trip = None;
     let route = s.route.clone();
