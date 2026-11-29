@@ -54,7 +54,7 @@ pub enum When {
     Tagged,
     /// 自己的护盾破裂。
     ShieldBroken,
-    /// 每隔多久（秒）。现有内容不用。
+    /// 每隔多久（秒），按游戏时钟的整倍数算（`mech/timed.rs`）。现有内容不用。
     Every { secs: i64 },
 }
 
@@ -76,6 +76,9 @@ pub enum Check {
     Pair { a: Tag, b: Tag },
     /// 这次行动把对象身上某个标签推到了这么多层。
     AnyTagReached { n: i32 },
+    /// 对象的定义带这个类别标签（`data::defs::cat` 或内容自己起的）。局面里的实体才有类别，
+    /// 战斗里的单位不认。
+    Kind { cat: String },
 }
 
 /// 主对象，由指令或触发事件给出。
@@ -92,6 +95,8 @@ pub enum Who {
     Side,
     /// 对方全体。
     Foes,
+    /// 不由指令或事件给对象：局面里凡是满足条件的实体（定时效果用）。
+    Any,
 }
 
 /// 结果相对主对象再指的对象。
@@ -334,7 +339,7 @@ impl Sentence {
                 }
                 Check::Pair { a, b } => v.extend([*a, *b]),
                 Check::AnyTagReached { .. } => v.extend(Tag::stacking()),
-                Check::Rule(_) | Check::Defending => {}
+                Check::Rule(_) | Check::Defending | Check::Kind { .. } => {}
             }
         }
         for o in &self.then {

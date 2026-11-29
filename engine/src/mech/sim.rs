@@ -504,6 +504,9 @@ impl Timeline for GameState {
         for &i in border {
             next = next.min(defense::next_surge_after(pace, i, t));
         }
+        if let Some(at) = crate::mech::timed::next_after(&self.cycle, t) {
+            next = next.min(at);
+        }
         next
     }
 
@@ -517,6 +520,7 @@ impl Timeline for GameState {
             || border
                 .iter()
                 .any(|i| defense::next_surge_after(pace, *i, t - 1) == t)
+            || crate::mech::timed::next_after(&self.cycle, t - 1) == Some(t)
     }
 
     fn instant(&mut self, (border, pace): &(Vec<u16>, Pace), t: i64) {
@@ -607,6 +611,8 @@ fn process_instant(state: &mut GameState, border: &[u16], pace: &Pace, t: i64) {
     for id in &ids {
         routes::try_start(state, *id, t);
     }
+    // 5. Effects that happen every so often.
+    crate::mech::timed::run(state, t);
     crate::mech::unlocks::refresh(state);
     crate::mech::script::refresh(state);
 }

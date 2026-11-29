@@ -1234,6 +1234,8 @@ pub struct Content {
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
     pub defs: BTreeMap<crate::kernel::entity::DefId, defs::EntityDef>,
+    /// Definitions carrying an "every so often" effect, in id order (`mech/timed.rs`).
+    pub timed: Vec<crate::kernel::entity::DefId>,
     /// Ids used by two kinds (kept namespaced in `defs`; validation reports them).
     pub def_clashes: Vec<String>,
     pub balance: Balance,
@@ -1399,7 +1401,7 @@ fn load() -> Content {
     let unlocks: unlocks::Registry = parse("unlocks.json");
     let departments: unlocks::Departments = parse("departments.json");
     let maps: Vec<maps::MapDef> = parse("maps.json");
-    let table = defs::table(
+    let mut table = defs::table(
         classes
             .iter()
             .map(|x| ("class", defs::of_class(x)))
@@ -1421,6 +1423,14 @@ fn load() -> Content {
             ),
         &shared,
     );
+    if let Some(o) = OVERLAY.get() {
+        for x in &o.extras {
+            match table.by_id.get_mut(&x.id) {
+                Some(d) => d.extend(&x.tags, &x.effects),
+                None => panic!("overlay: no definition {}", x.id),
+            }
+        }
+    }
     let mut c = Content {
         tags,
         skills: skills.into_iter().map(|s| (s.id.clone(), s)).collect(),
@@ -1444,6 +1454,16 @@ fn load() -> Content {
         tasks,
         maps,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
+        timed: table
+            .by_id
+            .values()
+            .filter(|d| {
+                d.effects
+                    .iter()
+                    .any(|s| matches!(s.when, When::Every { .. }))
+            })
+            .map(|d| d.id.clone())
+            .collect(),
         defs: table.by_id,
         def_clashes: table.clashes,
         balance,
@@ -1589,6 +1609,18 @@ struct Overlay {
     classes: Vec<ClassDef>,
     #[serde(default)]
     facilities: Vec<FacilityDef>,
+    /// Extra category tags and effects for a definition (shipped or from this overlay), by id.
+    #[serde(default)]
+    extras: Vec<OverlayExtra>,
+}
+
+#[derive(Deserialize)]
+struct OverlayExtra {
+    id: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    effects: Vec<Sentence>,
 }
 
 /// Tests only: lay extra content (a JSON object, see `Overlay`) over the shipped files, before

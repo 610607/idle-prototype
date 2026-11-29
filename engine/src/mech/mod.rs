@@ -25,6 +25,7 @@ pub mod script;
 pub mod sim;
 pub mod state;
 pub mod tasks;
+pub mod timed;
 pub mod unlocks;
 pub mod world;
 

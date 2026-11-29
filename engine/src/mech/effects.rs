@@ -126,6 +126,8 @@ impl<'a> Battle<'a> {
                     && has(ev.target, *b)
             }
             Check::AnyTagReached { n } => self.reached(ev, *n).is_some(),
+            // A category belongs to an entity on the map; a unit in a battle has none.
+            Check::Kind { .. } => false,
         }
     }
 

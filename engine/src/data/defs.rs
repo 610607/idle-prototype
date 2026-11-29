@@ -127,7 +127,7 @@ pub struct EntityDef {
     pub converter: Option<Converter>,
     pub slots: Vec<SlotDef>,
     pub scoring: Option<Scoring>,
-    /// 这个东西带的效果。现在是旧的词条效果，D 段换成句式。
+    /// 这个东西带的效果（句式）。
     pub effects: Vec<super::sentence::Sentence>,
 }
 
@@ -166,6 +166,16 @@ impl EntityDef {
         self.scoring = self.scoring.take().or(other.scoring);
         self.slots.extend(other.slots);
         self.effects.extend(other.effects);
+    }
+
+    /// More category tags and effects for this definition (a test overlay's extras).
+    pub(super) fn extend(&mut self, tags: &[String], effects: &[super::sentence::Sentence]) {
+        for tag in tags {
+            if !self.has_tag(tag) {
+                self.tags.push(tag.clone());
+            }
+        }
+        self.effects.extend(effects.iter().cloned());
     }
 
     pub fn has_tag(&self, tag: &str) -> bool {
