@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 23;
+pub const SAVE_VERSION: u32 = 24;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -317,6 +317,9 @@ pub struct Candidate {
     /// Joins the first squad with room when hired.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub joins: bool,
+    /// 旧人重逢: someone left behind in an earlier cycle, back on the street (`Org::old_faces`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub familiar: bool,
 }
 
 /// A special operative kept across cycles (`Org::specials`): its number, definition and persona.
@@ -728,6 +731,40 @@ pub struct Org {
     /// The operative carried out of the last cycle; every cycle starts with them in the squad.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carried: Option<SealedSpecial>,
+    /// 旧人重逢池: ordinary operatives left behind at the last collapses, newest last, at most
+    /// `balance.old_faces_kept`. One may turn up again as a city candidate (`economy`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub old_faces: Vec<OldFace>,
+}
+
+/// `Org::old_faces`: what is remembered of someone left behind: name, class, rarity and one
+/// trait to know them by (one grown from experience if they had any, `grown`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OldFace {
+    pub name: Text,
+    pub def: DefId,
+    pub rarity: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grown: bool,
+}
+
+impl OldFace {
+    pub fn of(op: &Operative) -> Self {
+        let p = op.persona();
+        let (mark, grown) = match (p.exp_traits.first(), p.traits.first()) {
+            (Some(t), _) => (Some(t.clone()), true),
+            (None, t) => (t.cloned(), false),
+        };
+        OldFace {
+            name: p.name.clone(),
+            def: op.def.clone(),
+            rarity: p.rarity,
+            mark,
+            grown,
+        }
+    }
 }
 
 /// `Org::carry`: the operative marked to be carried and the traits they keep.

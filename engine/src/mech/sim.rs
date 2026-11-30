@@ -149,6 +149,7 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
             cycles: 0,
             carry: None,
             carried: None,
+            old_faces: vec![],
             rules,
             specials: vec![],
             met_specials: vec![],
@@ -450,6 +451,20 @@ pub fn collapse(state: &mut GameState) -> Result<(), String> {
         None => state.org.carried.take().filter(|c| here(c.id.0).is_some()),
     };
     let carried = state.org.carried.as_ref().map(|c| c.persona.name.clone());
+    // 旧人重逢池: the ordinary operatives not carried out are remembered, newest last.
+    let kept = state.org.carried.as_ref().map(|c| c.id);
+    let left: Vec<OldFace> = state
+        .cycle
+        .operatives()
+        .filter(|o| o.persona().special.is_none() && Some(o.id) != kept)
+        .map(OldFace::of)
+        .collect();
+    let faces = &mut state.org.old_faces;
+    faces.extend(left);
+    let cap = crate::data::balance().old_faces_kept;
+    if faces.len() > cap {
+        faces.drain(..faces.len() - cap);
+    }
     let pv = previews(&mut state.rng);
     let next = state.cycle.number + 1;
     state.cycle = empty_cycle(next, pv);
@@ -915,6 +930,7 @@ fn check_specials(state: &mut GameState) {
                 arrived: state.time,
                 free: false,
                 joins: false,
+                familiar: false,
             },
         );
         state.event(
@@ -1171,6 +1187,92 @@ mod tests {
         actions::retire(&mut s, id).unwrap();
         collapse(&mut s).unwrap();
         assert!(s.org.carried.is_none());
+    }
+
+    /// 旧人重逢池: a collapse remembers the ordinary operatives not carried out (name, class,
+    /// rarity, a grown trait before a rolled one), newest last and only the last few.
+    #[test]
+    fn a_collapse_remembers_who_was_left_behind() {
+        let mut s = started(2);
+        let ids: Vec<u32> = s.cycle.roster.iter().map(|e| e.0).collect();
+        assert!(ids.len() >= 2);
+        let (carried, grown) = (ids[0], ids[1]);
+        s.op_mut(grown).unwrap().persona_mut().exp_traits = vec!["g".into()];
+        actions::carry(&mut s, Some(carried), &[]).unwrap();
+        let want: Vec<OldFace> = ids[1..]
+            .iter()
+            .map(|id| OldFace::of(s.op(*id).unwrap()))
+            .collect();
+        collapse(&mut s).unwrap();
+        assert_eq!(s.org.old_faces, want);
+        let g = &s.org.old_faces[0];
+        assert_eq!((g.mark.as_deref(), g.grown), (Some("g"), true));
+        assert!(s.org.old_faces[1..].iter().all(|f| !f.grown));
+        // The carried one is not on the list.
+        assert!(s
+            .org
+            .old_faces
+            .iter()
+            .all(|f| Some(&f.name) != s.org.carried.as_ref().map(|c| &c.persona.name)));
+        // Only the newest are kept.
+        let cap = crate::data::balance().old_faces_kept;
+        for _ in 0..cap {
+            choose_map(&mut s, 0).unwrap();
+            collapse(&mut s).unwrap();
+        }
+        assert_eq!(s.org.old_faces.len(), cap);
+        assert!(!s.org.old_faces.contains(&want[0]));
+    }
+
+    /// 旧人重逢: someone remembered turns up as a city candidate now and then, with their name,
+    /// class, rarity and mark, and is taken off the list; hiring stays the player's call.
+    #[test]
+    fn an_old_face_turns_up_among_the_candidates() {
+        let mut s = started(3);
+        let mark = content().classes["vanguard"].trait_pool[0].clone();
+        let face = OldFace {
+            name: crate::txt!("name.person", family = "x", given = "y"),
+            def: "marksman".into(),
+            rarity: 1,
+            mark: Some(mark.clone()),
+            grown: false,
+        };
+        s.org.old_faces = vec![face.clone()];
+        let mut found = None;
+        for _ in 0..2000 {
+            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
+            let c = s.cycle.candidates.last().unwrap();
+            if c.familiar {
+                found = Some(c.id);
+                break;
+            }
+        }
+        let cid = found.expect("an old face turns up");
+        assert!(s.org.old_faces.is_empty());
+        let c = s.cycle.candidate(cid).unwrap();
+        let p = s.cycle.candidate_op(c).persona();
+        assert_eq!(p.name, face.name);
+        assert_eq!(s.cycle.candidate_op(c).class(), "marksman");
+        assert_eq!(p.rarity, 1);
+        assert!(p.traits.contains(&mark));
+        assert!(p.traits.len() <= operative::trait_slots(1));
+        // Nobody left to remember: no more familiar faces.
+        let before = s.cycle.candidates.len();
+        for _ in 0..50 {
+            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
+        }
+        assert!(s.cycle.candidates[before..].iter().all(|c| !c.familiar));
+        // A grown mark comes back as a grown trait.
+        s.org.old_faces = vec![OldFace {
+            grown: true,
+            ..face.clone()
+        }];
+        while !s.org.old_faces.is_empty() {
+            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
+        }
+        let c = s.cycle.candidates.last().unwrap();
+        assert!(c.familiar);
+        assert!(s.cycle.candidate_op(c).persona().exp_traits.contains(&mark));
     }
 
     /// A special kept from an earlier cycle comes back with its old number after the new crew, so

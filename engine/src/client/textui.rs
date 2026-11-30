@@ -544,6 +544,15 @@ fn hp_text(o: &OpView) -> String {
 
 /// Everything the web's operative page shows, one fact per line. `own` adds what only the
 /// player's operatives have (equipment, 战术); candidates show the rest, as on the web.
+/// 旧人重逢: the light touch on a candidate someone left behind before (empty otherwise).
+fn familiar(c: &crate::client::view::CandidateView) -> String {
+    if c.familiar {
+        t!("cli.op.familiar")
+    } else {
+        String::new()
+    }
+}
+
 fn op_line(o: &OpView, own: bool) -> String {
     let d = &o.derived;
     let sep = t!("cli.sep.item");
@@ -1843,7 +1852,7 @@ pub fn info(e: &mut Engine) -> String {
     if !v.candidates.is_empty() {
         line(&mut o, t!("cli.info.candidates"));
         for c in &v.candidates {
-            line(&mut o, op_line(&c.op, false));
+            line(&mut o, op_line(&c.op, false) + &familiar(c));
         }
     }
     if v.shows(System::Equipment) {
@@ -2506,7 +2515,8 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 rarity = o.rarity_name,
                 class = o.class_name,
                 traits = list(&traits),
-                cost = c.cost
+                cost = c.cost,
+                familiar = familiar(c)
             ),
             cmd: Command::Hire { candidate: c.id },
         });

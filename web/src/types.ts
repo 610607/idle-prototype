@@ -153,6 +153,8 @@ export interface CandidateView {
   arrived: number;
   op: OpView;
   cost: number;
+  /** 旧人重逢: someone left behind in an earlier cycle. */
+  familiar?: boolean;
 }
 
 export interface RiftView {

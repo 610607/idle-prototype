@@ -75,6 +75,8 @@
   "core_threat_cut": 200,
   "sealed_slots": 2,
   "carry_traits": [2, 2, 3, 4],
+  "old_faces_kept": 12,
+  "old_face_bp": 500,
   "research_base": 10,
   "research_step": 18,
   "reroll_base": 80,

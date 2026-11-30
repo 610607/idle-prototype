@@ -782,7 +782,11 @@ export function RosterPanel() {
                   key={c.id}
                   o={c.op}
                   onClick={() => open({ kind: 'candidate', candidate: c.id })}
-                  right={<span className="tiny faint">{c.source}</span>}
+                  right={
+                    <span className="tiny faint">
+                      {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null} {c.source}
+                    </span>
+                  }
                 />
               ))}
             </div>

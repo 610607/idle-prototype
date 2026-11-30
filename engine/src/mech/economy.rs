@@ -589,6 +589,12 @@ pub fn spawn_city_candidate_with(
     } else {
         "origin.city"
     };
+    // 旧人重逢: a street candidate (not one raised on purpose) may be someone left behind.
+    let face = if custom { None } else { old_face(state) };
+    let rolled_mark = face
+        .as_ref()
+        .filter(|f| !f.grown)
+        .and_then(|f| f.mark.clone());
     let origin = Origin {
         label: txt!(
             key,
@@ -600,11 +606,31 @@ pub fn spawn_city_candidate_with(
         flavor_trait: Some(&d.flavor),
         policy_trait: policy_trait.as_deref(),
         rarity_bonus_bp: (d.trust - 50).max(0) * 40,
-        min_rarity,
-        lock_trait: lock,
+        min_rarity: face.as_ref().map_or(min_rarity, |f| f.rarity),
+        lock_trait: rolled_mark.as_deref().or(lock),
     };
-    let op = operative::generate(&mut state.rng, id, class, &origin);
-    push_candidate(state, op, origin.label.clone());
+    let class = face.as_ref().map_or(class, |f| f.def.as_str());
+    let mut op = operative::generate(&mut state.rng, id, class, &origin);
+    if let Some(f) = &face {
+        operative::reunite(&mut op, f);
+    }
+    let cid = push_candidate(state, op, origin.label.clone());
+    if face.is_some() {
+        if let Some(c) = state.cycle.candidates.iter_mut().find(|c| c.id == cid) {
+            c.familiar = true;
+        }
+    }
+}
+
+/// 旧人重逢池: with `balance.old_face_bp`, someone from `Org::old_faces` (taken off the list).
+/// No roll while the list is empty, so a first cycle rolls as it always did.
+fn old_face(state: &mut GameState) -> Option<crate::mech::state::OldFace> {
+    if state.org.old_faces.is_empty() || !state.rng.chance_bp(balance().old_face_bp) {
+        return None;
+    }
+    let i = state.rng.below(state.org.old_faces.len() as u32) as usize;
+    let f = state.org.old_faces.remove(i);
+    content().classes.contains_key(&f.def).then_some(f)
 }
 
 pub fn spawn_rift_candidate(state: &mut GameState, tile: u16, kind: &str) {
@@ -648,6 +674,7 @@ pub fn push_candidate(
         arrived: state.time,
         free: false,
         joins: false,
+        familiar: false,
     });
     state.cycle.stats.candidates += 1;
     state.event(

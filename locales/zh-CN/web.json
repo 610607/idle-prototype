@@ -51,6 +51,7 @@
   "panels.candidates.title": "候选",
   "panels.candidates.queue": "排队 {n}",
   "panels.candidates.count": "{n} 人",
+  "panels.candidates.familiar": "看着眼熟",
   "panels.candidates.empty": "街区信任和人才积累会带来候选人；镇压的裂隙也会。",
   "panels.candidates.custom_open": "定制招募已开放：在街区页用居民换一名指定职业、词条或稀有度的候选。",
   "panels.inventory.title": "仓库",

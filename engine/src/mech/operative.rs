@@ -125,6 +125,38 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
     )
 }
 
+/// 旧人重逢: a freshly generated recruit (made with `min_rarity` and, for a rolled mark,
+/// `lock_trait` set from `face`) becomes the old face: their name and rarity, their mark kept;
+/// the rest stays as rolled.
+pub fn reunite(op: &mut Operative, face: &crate::mech::state::OldFace) {
+    let c = content();
+    let fixed = c
+        .classes
+        .get(&op.def)
+        .is_some_and(|k| !k.fixed_traits.is_empty());
+    let p = op.persona_mut();
+    // `min_rarity` may have rolled higher: back to theirs, with the rarity's stat lift.
+    let lift = (p.rarity as i32 - face.rarity as i32).max(0) * 4;
+    for s in p.stats.iter_mut() {
+        *s = (*s - lift).clamp(15, 90);
+    }
+    p.rarity = face.rarity;
+    if !fixed {
+        p.traits.truncate(trait_slots(face.rarity));
+    }
+    p.name = face.name.clone();
+    if let Some(m) = face.mark.as_ref().filter(|m| c.traits.contains_key(*m)) {
+        if face.grown {
+            p.exp_traits.push(m.clone());
+        } else if !p.traits.contains(m) {
+            p.traits.insert(0, m.clone());
+            if !fixed {
+                p.traits.truncate(trait_slots(face.rarity));
+            }
+        }
+    }
+}
+
 /// All effects that apply to this operative carrying `item` (traits, grown traits, equipment),
 /// tagged with their source id. The item is passed in because an operative only stores which item
 /// entity it carries: callers with a state ask `Cycle::equipment`, callers measuring a what-if

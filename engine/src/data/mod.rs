@@ -1009,6 +1009,10 @@ pub struct Balance {
     pub sealed_slots: usize,
     /// 带走: how many traits a carried operative keeps, by rarity (N/R/SR/SSR).
     pub carry_traits: [usize; 4],
+    /// 旧人重逢池: how many operatives left behind are remembered across cycles (newest kept).
+    pub old_faces_kept: usize,
+    /// 旧人重逢池: chance (basis points) that a city candidate is someone remembered instead.
+    pub old_face_bp: i32,
     /// Research: intel for the n-th draw of a cycle = base + step x n.
     #[serde(default = "default_research_base")]
     pub research_base: i64,

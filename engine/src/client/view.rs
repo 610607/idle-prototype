@@ -220,6 +220,9 @@ pub struct CandidateView {
     pub arrived: i64,
     pub op: OpView,
     pub cost: i64,
+    /// 旧人重逢: someone left behind in an earlier cycle (`Org::old_faces`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub familiar: bool,
 }
 
 #[derive(Serialize)]
@@ -2116,6 +2119,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 arrived: cd.arrived,
                 op: op_view(state, op),
                 cost: actions::hire_cost(cd, op.persona().special.is_some()),
+                familiar: cd.familiar,
             })
             .collect()
     });
