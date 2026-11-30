@@ -52,6 +52,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
           </span>
         ) : null}
       </div>
+      <IdlePill />
       {goal ? (
         <button className="pill round goal-ring" onClick={onGoal} title={t('now.goal', { name: goal.name, cond: goal.cond })} aria-label={t('now.goal', { name: goal.name, cond: goal.cond })}>
           <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden>
@@ -100,6 +101,64 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** Tones of the todos that are pure gains: taken with one tap, nothing to think over. */
+const COLLECT_TONES = ['go', 'research', 'candidate'];
+
+/** 挂机信息: a pill that drops a panel under the top bar with what each squad is doing, the gains
+ *  waiting to be taken and the latest log line. A formal run only (the tutorial is played seated). */
+function IdlePill() {
+  const { view, now } = useCtx();
+  const todos = useTodos();
+  const [open, setOpen] = useState(false);
+  if (view.pace) return null;
+  const collect = todos.filter((x) => COLLECT_TONES.includes(x.tone) && !x.disabled);
+  const squads = view.squads.filter((s) => s.members.length);
+  return (
+    <>
+      <button className={'pill idle-pill' + (collect.length ? ' has' : '')} onClick={() => setOpen((o) => !o)} aria-expanded={open} title={t('shell.idle.title')}>
+        <Icon id="clock" size={16} />
+        <span className="idle-word">{t('shell.idle.pill')}</span>
+        {collect.length ? <span className="num">{t('shell.idle.pill_n', { n: collect.length })}</span> : null}
+      </button>
+      {open ? (
+        <>
+          <div className="scrim clear" onClick={() => setOpen(false)} />
+          <div className="menu-pop idle-pop">
+            <div className="stack small" style={{ gap: 4 }}>
+              {squads.map((s, i) => {
+                const trip = s.running;
+                const mode = s.advance && !s.advance.stop ? t('shell.idle.advance', { tile: view.tiles[s.advance.target]?.label ?? '' }) : s.route.length ? t('shell.idle.route', { n: s.route.length }) : t('shell.idle.standby');
+                return (
+                  <div key={s.id} className="row" style={{ gap: 6 }}>
+                    <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
+                    <span className="grow ellipsis">{mode}</span>
+                    <span className="muted num">{trip ? (trip.end - now <= 0 ? t('shell.act.back') : fmtIn(trip.end - now)) : ''}</span>
+                  </div>
+                );
+              })}
+            </div>
+            {collect.length ? (
+              <div className="stack" style={{ gap: 4 }}>
+                <span className="faint tiny">{t('shell.idle.collect')}</span>
+                {collect.map((x) => (
+                  <button key={x.key} className={'todo ' + x.tone} onClick={x.go} title={x.text}>
+                    <Icon id={x.icon} size={16} />
+                    <span className="ellipsis grow">{x.text}</span>
+                    {x.cost}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="faint small">{t('shell.idle.nothing')}</span>
+            )}
+            <LogLine />
+          </div>
+        </>
+      ) : null}
+    </>
   );
 }
 
