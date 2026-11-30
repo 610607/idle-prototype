@@ -7,26 +7,11 @@
 
 use crate::data::unlocks::{Action, Condition, DepartmentDef, System, UnlockDef, HOUSING};
 use crate::data::{content, hooks};
-use crate::mech::commands::Command;
+use crate::mech::intent::Command;
 use crate::mech::query::Built;
+pub use crate::mech::state::Unlocks;
 use crate::mech::state::{EventKind, GameState, Terrain};
 use crate::{l10n, t, txt};
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
-
-/// A game's unlock state (absent when everything is open). The `done` counters live on the cycle
-/// (`Cycle::done`) and founded departments on the organisation (`Org::departments`): both are
-/// kept in every game, unlock state or not.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Unlocks {
-    /// The start profile (`unlocks.json`, `profiles`): its condition overrides apply.
-    pub profile: String,
-    /// Unlock ids open now.
-    pub open: BTreeSet<String>,
-    /// Tiles where a route fight was won (for `Condition::WonTile`).
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub won: BTreeSet<u16>,
-}
 
 /// How a game starts (the start configuration's unlock part). `Start::default()` is today's
 /// random-map game; `Start::tutorial()` opens only chapter one's opening.

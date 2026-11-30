@@ -16,9 +16,7 @@ use crate::{l10n, txt};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-/// Resource keys in the order of `EconCalc::income` and `Cycle::carry`.
-pub const RES_KEYS: [&str; RES_N] = ["scrap", "parts", "intel", "crystal", "medicine"];
-pub const RES_N: usize = 5;
+pub use crate::mech::state::{RES_KEYS, RES_N};
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct FacilityCalc {

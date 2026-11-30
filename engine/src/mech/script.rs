@@ -8,25 +8,9 @@
 use crate::data::maps::{hint_key, MapDef, ScriptEntry};
 use crate::data::{content, unlocks::Condition};
 use crate::mech::operative::{self, Origin};
+pub use crate::mech::state::Script;
 use crate::mech::state::{EventKind, GameState};
 use crate::txt;
-use serde::{Deserialize, Serialize};
-
-/// A fixed map's script state.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Script {
-    /// Entry ids that fired, in the order they fired.
-    pub fired: Vec<String>,
-    /// The entry whose hint is shown now (the latest hint that fired).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hint: Option<String>,
-    /// When that hint fired.
-    #[serde(default)]
-    pub hint_at: i64,
-    /// When the map's ending was reached (`MapDef::ending`): the chapter is over.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ended: Option<i64>,
-}
 
 /// The script state a cycle on `map` starts with (none when the map has no script).
 pub fn start(map: &MapDef) -> Option<Script> {

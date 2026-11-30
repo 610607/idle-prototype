@@ -4,10 +4,51 @@ use crate::data::Resources;
 use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
-use crate::mech::battle::{BattleReport, Outcome};
+use crate::mech::report::{BattleReport, Outcome};
 use crate::t;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Resource keys in the order of `EconCalc::income` and `Cycle::carry`.
+pub const RES_KEYS: [&str; RES_N] = ["scrap", "parts", "intel", "crystal", "medicine"];
+pub const RES_N: usize = 5;
+
+/// One track's progress in this cycle.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Track {
+    pub level: i32,
+    pub breaks: i32,
+}
+
+/// A fixed map's script state.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Script {
+    /// Entry ids that fired, in the order they fired.
+    pub fired: Vec<String>,
+    /// The entry whose hint is shown now (the latest hint that fired).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+    /// When that hint fired.
+    #[serde(default)]
+    pub hint_at: i64,
+    /// When the map's ending was reached (`MapDef::ending`): the chapter is over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<i64>,
+}
+
+/// A game's unlock state (absent when everything is open). The `done` counters live on the cycle
+/// (`Cycle::done`) and founded departments on the organisation (`Org::departments`): both are
+/// kept in every game, unlock state or not.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Unlocks {
+    /// The start profile (`unlocks.json`, `profiles`): its condition overrides apply.
+    pub profile: String,
+    /// Unlock ids open now.
+    pub open: BTreeSet<String>,
+    /// Tiles where a route fight was won (for `Condition::WonTile`).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub won: BTreeSet<u16>,
+}
 
 pub const SAVE_VERSION: u32 = 26;
 
@@ -417,7 +458,7 @@ pub struct Trip {
     /// Battle inputs per fought tile, kept in memory so a client can replay any fight with the
     /// full cause-chain log (combat is pure, so re-simulating gives the identical result).
     #[serde(skip)]
-    pub inputs: Vec<(u16, crate::mech::battle::BattleInput)>,
+    pub inputs: Vec<(u16, crate::mech::report::BattleInput)>,
     /// The tiles walked with the party's health after each (`Station`); in memory only.
     #[serde(skip)]
     pub chain: Vec<Station>,
@@ -645,7 +686,7 @@ pub struct Cycle {
     pub resources: Resources,
     /// Fractional production carried between hours (x10000).
     #[serde(default)]
-    pub carry: [i64; crate::mech::economy::RES_N],
+    pub carry: [i64; RES_N],
     pub stats: CycleStats,
     #[serde(default)]
     pub core_cut: i32,
@@ -663,13 +704,13 @@ pub struct Cycle {
     pub reactions: BTreeMap<String, u32>,
     /// 军械 levels this cycle, by track id.
     #[serde(default)]
-    pub armory: BTreeMap<String, crate::mech::armory::Track>,
+    pub armory: BTreeMap<String, Track>,
     /// 用药线 skipped a heal for lack of medicine since it last healed (said once, `mech::medic`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub med_short: bool,
     /// What is unlocked (`mech::unlocks`); `None` is everything open, as in random-map games.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unlocks: Option<crate::mech::unlocks::Unlocks>,
+    pub unlocks: Option<Unlocks>,
     /// The fixed map in play (`maps.json`); none on a random map.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map: Option<String>,
@@ -680,7 +721,7 @@ pub struct Cycle {
     /// A fixed map's script (`mech::script`): which entries fired, the hint shown now. None on
     /// random maps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub script: Option<crate::mech::script::Script>,
+    pub script: Option<Script>,
     /// Which district each tile is in, worked out from the districts' tile lists when first
     /// asked (`Cycle::district_of`): the lists are the one stored copy.
     #[serde(skip)]
@@ -727,11 +768,11 @@ pub struct Org {
     #[serde(default)]
     pub med_line: MedLine,
     /// Departments founded (`departments.json`): they stay, and every cycle starts with them.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
-    pub departments: std::collections::BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub departments: BTreeSet<String>,
     /// 规章和档案 (`unlocks.json`, `records`): what the organisation has done once, for good.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
-    pub records: std::collections::BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub records: BTreeSet<String>,
     /// 带走: who goes into the next cycle when this one is collapsed, and which traits they keep
     /// (`actions::carry`). A mark only, like sealing: nothing changes until the collapse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -868,7 +909,7 @@ pub enum Trace {
     /// how time is advanced does not change the result, so (time, command) pairs replay exactly.
     Command {
         t: i64,
-        cmd: crate::mech::commands::Command,
+        cmd: crate::mech::intent::Command,
     },
     /// Medicine spent on a heal (`mech::medic`): by the player, or by the 用药线 rule.
     Heal {

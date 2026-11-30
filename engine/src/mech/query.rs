@@ -22,8 +22,8 @@ use crate::kernel::entity::{
     ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE, HIGH,
     TILE_BASE,
 };
-use crate::mech::battle::UnitSpec;
 use crate::mech::operative;
+use crate::mech::report::UnitSpec;
 use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile};
 use serde::{Deserialize, Serialize};
 

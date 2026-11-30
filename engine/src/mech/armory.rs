@@ -9,15 +9,9 @@
 use crate::data::{content, ArmoryDef, ArmoryTarget, Resources};
 use crate::mech::actions::{spend, ActResult};
 use crate::mech::battle::BattleInput;
+pub use crate::mech::state::Track;
 use crate::mech::state::*;
 use crate::{t, txt};
-
-/// One track's progress in this cycle.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Track {
-    pub level: i32,
-    pub breaks: i32,
-}
 
 /// What pressing "upgrade" on a track does next.
 #[derive(Clone, Debug, PartialEq, Eq)]
