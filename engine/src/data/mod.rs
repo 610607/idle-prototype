@@ -23,7 +23,7 @@ use std::sync::OnceLock;
 /// stacks they hold and what a stack does are all data (`TagDef`); the order of the file is the
 /// order every rule walks them in (resonance, amplify, releasing stored charges).
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Tag(u8);
+pub struct Tag(u16);
 
 /// The tag ids in file order. Read from the embedded file on its own, since reading the rest of
 /// the content already needs to turn tag ids into tags.
@@ -36,9 +36,8 @@ fn tag_ids() -> &'static [String] {
         }
         let lines: Vec<Line> = parse("tags.json");
         assert!(
-            lines.len() <= Stacks::CAP,
-            "tags.json: at most {} tags",
-            Stacks::CAP
+            lines.len() <= u16::MAX as usize,
+            "tags.json: a tag is numbered by its line"
         );
         lines.into_iter().map(|l| l.id).collect()
     })
@@ -47,7 +46,7 @@ fn tag_ids() -> &'static [String] {
 impl Tag {
     /// Every tag, in file order.
     pub fn all() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
-        (0..tag_ids().len() as u8).map(Tag)
+        (0..tag_ids().len() as u16).map(Tag)
     }
 
     /// Every tag whose stacks are real stacks (not the shadow of a gauge, as the shield is).
@@ -60,7 +59,10 @@ impl Tag {
     }
 
     pub fn named(id: &str) -> Option<Tag> {
-        tag_ids().iter().position(|x| x == id).map(|i| Tag(i as u8))
+        tag_ids()
+            .iter()
+            .position(|x| x == id)
+            .map(|i| Tag(i as u16))
     }
 
     /// The tag whose stacks follow this gauge, if there is one.
@@ -125,18 +127,21 @@ impl<'de> Deserialize<'de> for Tag {
     }
 }
 
-/// A count per tag (stacks on a unit, stacks applied in a battle …): a small array indexed by
-/// `Tag::idx()`. It has room for `CAP` tags and uses as many as `tags.json` has; it is written
-/// out as a list of exactly that many numbers.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Stacks([i32; Stacks::CAP]);
+/// A count per tag (stacks on a unit, stacks applied in a battle …), indexed by `Tag::idx()`:
+/// one number for each line of `tags.json`, however many that is. It is written out as a list of
+/// exactly that many numbers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stacks(Box<[i32]>);
+
+impl Default for Stacks {
+    fn default() -> Stacks {
+        Stacks(vec![0; Tag::count()].into_boxed_slice())
+    }
+}
 
 impl Stacks {
-    /// The most tags `tags.json` may define (checked when it is read).
-    pub const CAP: usize = 12;
-
     pub fn as_slice(&self) -> &[i32] {
-        &self.0[..Tag::count()]
+        &self.0
     }
 
     pub fn iter(&self) -> std::slice::Iter<'_, i32> {
@@ -176,7 +181,7 @@ impl<'de> Deserialize<'de> for Stacks {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let v = Vec::<i32>::deserialize(d)?;
         let mut out = Stacks::default();
-        for (i, x) in v.into_iter().take(Stacks::CAP).enumerate() {
+        for (i, x) in v.into_iter().take(Tag::count()).enumerate() {
             out.0[i] = x;
         }
         Ok(out)

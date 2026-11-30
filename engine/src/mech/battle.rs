@@ -210,7 +210,7 @@ impl Unit {
 }
 
 /// What a sentence's conditions are checked against.
-#[derive(Copy, Clone)]
+#[derive(Clone)]
 struct Ev {
     own: usize,
     target: Option<usize>,
@@ -337,7 +337,7 @@ impl<'a> Battle<'a> {
                     max_hp: u.max_hp,
                     shield: u.shield,
                     pp: u.pp,
-                    tags: u.tags,
+                    tags: u.tags.clone(),
                     alive: u.alive,
                     support: u.support,
                 })
@@ -389,7 +389,7 @@ impl<'a> Battle<'a> {
         self.units.push(u);
         self.reacted.push(0);
         for (_, s) in &self.units[idx].rules {
-            if s.when != When::Enter || !self.all_hold(Ev::own(idx), s) {
+            if s.when != When::Enter || !self.all_hold(&Ev::own(idx), s) {
                 continue;
             }
             for o in &s.then {
@@ -655,7 +655,7 @@ impl<'a> Battle<'a> {
                 for a in allies {
                     let leaves = self.units[a].orders.iter().any(|g| {
                         g.on && g.act == (Do::Leave { planned: true })
-                            && g.conds.iter().all(|c| self.holds(Ev::own(a), c))
+                            && g.conds.iter().all(|c| self.holds(&Ev::own(a), c))
                     });
                     {
                         if leaves {
@@ -717,9 +717,9 @@ impl<'a> Battle<'a> {
                 taken: u.taken,
                 healed: u.healed,
                 reactions: u.reactions,
-                tags_received: u.tags_received,
+                tags_received: u.tags_received.clone(),
                 tags_consumed: u.tags_consumed,
-                end_tags: u.tags,
+                end_tags: u.tags.clone(),
             })
             .collect();
 
@@ -808,7 +808,7 @@ impl<'a> Battle<'a> {
     fn choose(&self, a: usize) -> Option<Choice> {
         let c = content();
         let me = &self.units[a];
-        let ok = |o: &Order| o.conds.iter().all(|c| self.holds(Ev::own(a), c));
+        let ok = |o: &Order| o.conds.iter().all(|c| self.holds(&Ev::own(a), c));
         for (ri, g) in me.orders.iter().enumerate() {
             if !g.on {
                 continue;
