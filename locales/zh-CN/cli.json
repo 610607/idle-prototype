@@ -331,7 +331,7 @@
   "cli.board.side_street": "（边街：没有政策，不出候选人）",
   "cli.board.specialty": "    专精 {name}：算 {count} 座，{pays}{next}",
   "cli.board.specialty_none": "还没到档",
-  "cli.board.specialty_pays": "第 {tier} 档（这类建筑产出 +{output}%，信任 +{trust}）",
+  "cli.board.specialty_pays": "第 {tier} 档（这类建筑产出 +{output}%，信任 +{trust}，民兵战力 +{militia}%）",
   "cli.board.specialty_next": "；到 {n} 座升下一档",
   "cli.board.depot": "库房里收着：{list}（不产出，可以摆回自己的民居格，或用 --json 的 place_building 指定格子）",
   "cli.board.claim_price": "下一次占领花费：{cost}（每占一格都更贵）",

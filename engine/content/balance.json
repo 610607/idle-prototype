@@ -105,7 +105,7 @@
       "works": { "output_bp": [1000, 2500] },
       "medical": { "output_bp": [1000, 2500], "trust": [2, 4] },
       "academic": { "output_bp": [1000, 2500] },
-      "guard": { "trust": [3, 6] },
+      "guard": { "trust": [3, 6], "militia_bp": [1500, 3000] },
       "market": { "trust": [3, 6] }
     }
   },

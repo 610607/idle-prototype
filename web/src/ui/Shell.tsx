@@ -299,7 +299,10 @@ function ActivityLine() {
  *  to do it carries the latest hint, so the two never stack up. */
 function TodoLine() {
   const { view, now } = useCtx();
-  const todos = useTodos();
+  const every = useTodos();
+  // A formal run keeps this line for what blocks play (alerts, defenses, routes to fix, claims);
+  // the gains that can wait sit under the idle pill. The tutorial shows everything here.
+  const todos = view.pace ? every : every.filter((x) => !COLLECT_TONES.includes(x.tone) && x.tone !== 'wait');
   const [all, setAll] = useState(false);
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {

@@ -84,6 +84,7 @@ cargo run --release --example eval -- timeline 0 --hours 48   # 单局逐小时�
 | 旧址对口（建筑放在曾是同一种建筑的地块上） | +25% | `former_bonus_bp` |
 | 街区专精（正式街区里同类建筑 2 / 4 座；对口旧址上的算两座） | +10% / +25% | `specialty` |
 
+| 守备专精（正式街区里守备类建筑 2 / 4 座） | 该街区民兵血量和攻击 +15% / +30% | `specialty.categories.guard.militia_bp` |
 | 邻格联动（四向挨着指定类别的建筑，每条规则算一次） | 工坊挨市集 +10%，医疗挨学术 +10%，学术挨工坊 −15% | `adjacency` |
 | 建筑升级（出产东西的设施，二级 / 三级） | +25% / +50% | `building_upgrade.output_bp` |
 

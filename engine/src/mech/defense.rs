@@ -106,18 +106,23 @@ pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Unit
             &Scene::bare(),
         )];
     }
-    militia_units(economy::militia_of(calc, state.cycle.district_of(tile)))
+    let district = state.cycle.district_of(tile);
+    // 守备专精: the same militia stands as if there were more of them.
+    let bp = district.map_or(0, |d| {
+        crate::mech::specialty::militia_bp(&crate::mech::specialty::of(&state.cycle, d))
+    });
+    militia_units(economy::militia_of(calc, district), bp)
 }
 
 /// District militia: one squad unit per `militia_per_unit` workers (at least one, at most three),
 /// the workers shared out between them.
-pub fn militia_units(m: i32) -> Vec<UnitSpec> {
+pub fn militia_units(m: i32, bonus_bp: i32) -> Vec<UnitSpec> {
     let b = balance();
     let n = (1 + m / b.militia_per_unit.max(1)).min(3);
     (0..n)
         .map(|k| {
             let share = m / n + if k < m % n { 1 } else { 0 };
-            let mut u = militia_unit(share);
+            let mut u = militia_unit(share, bonus_bp);
             if n > 1 {
                 u.key = format!("militia{}", k + 1);
                 u.name = t!(
@@ -134,8 +139,9 @@ pub fn militia_units(m: i32) -> Vec<UnitSpec> {
         .collect()
 }
 
-/// One militia unit backed by `m` militia workers.
-pub fn militia_unit(m: i32) -> UnitSpec {
+/// One militia unit backed by `m` militia workers, standing `bonus_bp` stronger than their
+/// number (守备专精).
+pub fn militia_unit(m: i32, bonus_bp: i32) -> UnitSpec {
     let name = if m > 0 {
         t!("unit.militia", n = m)
     } else {
@@ -146,6 +152,7 @@ pub fn militia_unit(m: i32) -> UnitSpec {
         &name,
         &Scene {
             militia: m,
+            militia_bp: bonus_bp,
             ..Scene::bare()
         },
     )

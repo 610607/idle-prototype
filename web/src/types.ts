@@ -237,7 +237,7 @@ export interface DistrictView {
   contiguous: boolean;
   /** 正式街区; false: 边街 (no policy, no talent). */
   formal: boolean;
-  specialty?: { id: string; name: string; count: number; tier: number; next: number | null; output_bp: number; trust: number }[];
+  specialty?: { id: string; name: string; count: number; tier: number; next: number | null; output_bp: number; trust: number; militia_pct: number }[];
   trust: number;
   trust_target: number;
   trust_factors: [string, number][];

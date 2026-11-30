@@ -387,6 +387,8 @@ pub struct SpecialtyView {
     pub next: Option<i32>,
     pub output_bp: i32,
     pub trust: i32,
+    /// How much stronger the district's militia stands, in percent.
+    pub militia_pct: i32,
 }
 
 #[derive(Serialize)]
@@ -2015,6 +2017,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                         next: l.next,
                         output_bp: l.output_bp,
                         trust: l.trust,
+                        militia_pct: l.militia_bp / 100,
                     })
                     .collect(),
                 trust: d.trust,

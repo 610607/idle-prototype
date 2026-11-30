@@ -18,6 +18,7 @@ pub struct Line {
     pub next: Option<i32>,
     pub output_bp: i32,
     pub trust: i32,
+    pub militia_bp: i32,
 }
 
 fn at(v: &[i32], tier: usize) -> i32 {
@@ -61,6 +62,7 @@ pub fn of(cy: &Cycle, district: u16) -> Vec<Line> {
                 next: sp.tiers.get(tier).copied(),
                 output_bp: at(&def.output_bp, tier),
                 trust: at(&def.trust, tier),
+                militia_bp: at(&def.militia_bp, tier),
             })
         })
         .collect()
@@ -114,6 +116,11 @@ pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
             })
         })
         .collect()
+}
+
+/// How much stronger a district's militia stands for its specialties (basis points).
+pub fn militia_bp(lines: &[Line]) -> i32 {
+    lines.iter().map(|l| l.militia_bp).sum()
 }
 
 /// Trust a district's specialties add up to.
@@ -207,6 +214,29 @@ mod tests {
             s.cycle.build(i, hooks::HOUSING);
         }
         (s, home, mine)
+    }
+
+    #[test]
+    fn guard_buildings_make_the_militia_stand_stronger() {
+        let (mut s, home, mine) = started();
+        s.cycle.district_mut(home).formal = true;
+        let guard: Vec<_> = content()
+            .facilities
+            .iter()
+            .filter(|f| f.category.as_deref() == Some("guard"))
+            .collect();
+        s.cycle.build(mine[0], &guard[0].id);
+        assert_eq!(militia_bp(&of(&s.cycle, home)), 0);
+        s.cycle.build(mine[1], &guard[0].id);
+        let bp = balance().specialty.categories["guard"].militia_bp[0];
+        assert!(bp > 0);
+        assert_eq!(militia_bp(&of(&s.cycle, home)), bp);
+        // The same militia fights as more heads.
+        let calc = crate::mech::economy::calc(&s);
+        let plain = crate::mech::defense::militia_units(10, 0);
+        let raised = crate::mech::defense::militia_units(10, bp);
+        assert!(raised[0].max_hp > plain[0].max_hp || raised[0].atk > plain[0].atk);
+        let _ = calc;
     }
 
     #[test]

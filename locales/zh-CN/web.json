@@ -64,7 +64,7 @@
   "panels.districts.side": "边街",
   "panels.districts.specialty_tier": "{name} {count} 座 · 第 {tier} 档",
   "panels.districts.specialty_count": "{name} {count}/{next}",
-  "panels.districts.specialty_hint": "同一类建筑在一个正式街区里凑够数就到一档：这类建筑产出更高，或者街区信任更高。建在对口旧址上的算两座",
+  "panels.districts.specialty_hint": "同一类建筑在一个正式街区里凑够数就到一档：这类建筑产出更高，或者街区信任更高；守备类还让这个街区的民兵更能打。建在对口旧址上的算两座",
   "panels.districts.to_side": "撤成边街",
   "panels.districts.to_formal": "立为正式街区",
   "panels.districts.made_side": "已撤成边街",

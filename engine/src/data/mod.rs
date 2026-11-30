@@ -884,6 +884,10 @@ pub struct Category {
     pub output_bp: Vec<i32>,
     #[serde(default)]
     pub trust: Vec<i32>,
+    /// How much stronger the district's militia stands (basis points on its head count in
+    /// battle), per tier.
+    #[serde(default)]
+    pub militia_bp: Vec<i32>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

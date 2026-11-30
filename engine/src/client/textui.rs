@@ -1583,7 +1583,8 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     "cli.board.specialty_pays",
                     tier = sp.tier,
                     output = sp.output_bp / 100,
-                    trust = sp.trust
+                    trust = sp.trust,
+                    militia = sp.militia_pct
                 )
             };
             let next = sp
