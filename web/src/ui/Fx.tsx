@@ -3,12 +3,14 @@
 // ignores the pointer) or waits for anything: commands run first, the show follows.
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
+import { t } from '../i18n';
 
 export type BannerTone = 'unlock' | 'good' | 'info';
 
 type FxEvent =
   | { kind: 'fly'; tile: number; items: { res: string; n: number }[] }
-  | { kind: 'banner'; text: string; sub?: string; icon: string; tone: BannerTone };
+  | { kind: 'banner'; text: string; sub?: string; icon: string; tone: BannerTone }
+  | { kind: 'reaction'; name: string; a: string; b: string; chain: number };
 
 type Listener = (e: FxEvent) => void;
 const listeners = new Set<Listener>();
@@ -47,15 +49,32 @@ interface Banner {
 }
 
 const BANNER_MS = 3400;
+const STRIP_MS = 1500;
+
+/** A tag reaction called out across the screen. One at a time: the next replaces it. */
+interface Strip {
+  id: number;
+  name: string;
+  a: string;
+  b: string;
+  chain: number;
+}
 const FLY_MS = 820;
 
 export function FxLayer() {
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [strip, setStrip] = useState<Strip | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
 
   useEffect(() => {
     const on: Listener = (e) => {
+      if (e.kind === 'reaction') {
+        const id = ++seq.current;
+        setStrip({ id, name: e.name, a: e.a, b: e.b, chain: e.chain });
+        window.setTimeout(() => setStrip((s) => (s?.id === id ? null : s)), STRIP_MS);
+        return;
+      }
       if (e.kind === 'banner') {
         const id = ++seq.current;
         // At most three at once: a burst of unlocks still reads as a burst.
@@ -102,6 +121,18 @@ export function FxLayer() {
 
   return (
     <div className="fx-layer" ref={layer} aria-hidden={banners.length === 0}>
+      {strip ? (
+        <div key={strip.id} className="rx-strip" style={{ ['--rx-a' as string]: `var(--tag-${strip.a})`, ['--rx-b' as string]: `var(--tag-${strip.b})` }}>
+          <span className="rx-a">
+            <Icon id={`tag-${strip.a}`} size={32} />
+          </span>
+          <span className="rx-name">{strip.name}</span>
+          <span className="rx-b">
+            <Icon id={`tag-${strip.b}`} size={32} />
+          </span>
+          {strip.chain > 1 ? <span className="rx-chain">{t('fx.chain', { n: strip.chain })}</span> : null}
+        </div>
+      ) : null}
       <div className="banners" role="status">
         {banners.map((b) => (
           <div key={b.id} className={'banner ' + b.tone}>

@@ -635,6 +635,8 @@
   "tile.panel.warden": "镇守度 {n}",
   "tile.panel.close": "收起",
   "app.res.land": "领地格数",
+  "fx.chain": "连锁 ×{n}",
+  "fx.rx_count": "{name}×{n}",
   "fx.dept": "成立了{name}",
   "fx.recruit": "新队员：{name}",
   "shell.menu": "更多",
