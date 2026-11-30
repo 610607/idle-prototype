@@ -1,6 +1,7 @@
 {
   "origin.hq": "总部老队员",
   "origin.city": "{district} · {profession}",
+  "origin.old_face": "以前见过的人",
   "origin.city_custom": "{district} · {profession} · 定制",
   "origin.rift": "{rift} {tile} · {resident}",
   "origin.special": "特别队员 · {side}",

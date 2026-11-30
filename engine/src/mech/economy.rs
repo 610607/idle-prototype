@@ -614,7 +614,12 @@ pub fn spawn_city_candidate_with(
     if let Some(f) = &face {
         operative::reunite(&mut op, f);
     }
-    let cid = push_candidate(state, op, origin.label.clone());
+    let label = if face.is_some() {
+        txt!("origin.old_face")
+    } else {
+        origin.label.clone()
+    };
+    let cid = push_candidate(state, op, label);
     if face.is_some() {
         if let Some(c) = state.cycle.candidates.iter_mut().find(|c| c.id == cid) {
             c.familiar = true;
@@ -625,10 +630,15 @@ pub fn spawn_city_candidate_with(
 /// 旧人重逢池: with `balance.old_face_bp`, someone from `Org::old_faces` (taken off the list).
 /// No roll while the list is empty, so a first cycle rolls as it always did.
 fn old_face(state: &mut GameState) -> Option<crate::mech::state::OldFace> {
-    if state.org.old_faces.is_empty() || !state.rng.chance_bp(balance().old_face_bp) {
+    // Only those noted in an earlier cycle: nobody dismissed today is back today.
+    let now = state.cycle.number;
+    let ready: Vec<usize> = (0..state.org.old_faces.len())
+        .filter(|i| state.org.old_faces[*i].cycle < now)
+        .collect();
+    if ready.is_empty() || !state.rng.chance_bp(balance().old_face_bp) {
         return None;
     }
-    let i = state.rng.below(state.org.old_faces.len() as u32) as usize;
+    let i = ready[state.rng.below(ready.len() as u32) as usize];
     let f = state.org.old_faces.remove(i);
     content().classes.contains_key(&f.def).then_some(f)
 }

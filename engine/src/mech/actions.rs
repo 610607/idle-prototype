@@ -7,7 +7,9 @@ use crate::kernel::geom::{self, TILES};
 use crate::mech::battle::{self, BattleKind};
 use crate::mech::economy;
 use crate::mech::operative;
-use crate::mech::state::{Dial, EventKind, GameState, SealedSpecial, SpecialKind, Terrain};
+use crate::mech::state::{
+    Dial, EventKind, GameState, OldFace, SealedSpecial, SpecialKind, Terrain,
+};
 use crate::mech::world;
 use crate::{l10n, t, txt};
 
@@ -509,6 +511,12 @@ pub fn dismiss(state: &mut GameState, candidate: u32) -> ActResult {
     {
         return Err(t!("err.special_no_dismiss"));
     }
+    // 旧人重逢池: sent away, remembered; they can only come back in a later cycle.
+    let face = OldFace::of(
+        state.cycle.candidate_op(&state.cycle.candidates[pos]),
+        state.cycle.number,
+    );
+    state.org.remember_faces([face]);
     let c = state.cycle.candidates.remove(pos);
     state.cycle.entities.remove(c.entity);
     Ok(())

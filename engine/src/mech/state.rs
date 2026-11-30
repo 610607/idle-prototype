@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 24;
+pub const SAVE_VERSION: u32 = 25;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -748,10 +748,25 @@ pub struct OldFace {
     pub mark: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub grown: bool,
+    /// The cycle number it was noted in: only cycles after that can bring them back.
+    #[serde(default)]
+    pub cycle: u32,
+}
+
+impl Org {
+    /// Note `faces` (newest last), keeping at most
+    /// `balance.old_faces_kept` of the newest.
+    pub fn remember_faces(&mut self, faces: impl IntoIterator<Item = OldFace>) {
+        self.old_faces.extend(faces);
+        let cap = crate::data::balance().old_faces_kept;
+        if self.old_faces.len() > cap {
+            self.old_faces.drain(..self.old_faces.len() - cap);
+        }
+    }
 }
 
 impl OldFace {
-    pub fn of(op: &Operative) -> Self {
+    pub fn of(op: &Operative, cycle: u32) -> Self {
         let p = op.persona();
         let (mark, grown) = match (p.exp_traits.first(), p.traits.first()) {
             (Some(t), _) => (Some(t.clone()), true),
@@ -763,6 +778,7 @@ impl OldFace {
             rarity: p.rarity,
             mark,
             grown,
+            cycle,
         }
     }
 }

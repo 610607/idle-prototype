@@ -457,14 +457,9 @@ pub fn collapse(state: &mut GameState) -> Result<(), String> {
         .cycle
         .operatives()
         .filter(|o| o.persona().special.is_none() && Some(o.id) != kept)
-        .map(OldFace::of)
+        .map(|o| OldFace::of(o, state.cycle.number))
         .collect();
-    let faces = &mut state.org.old_faces;
-    faces.extend(left);
-    let cap = crate::data::balance().old_faces_kept;
-    if faces.len() > cap {
-        faces.drain(..faces.len() - cap);
-    }
+    state.org.remember_faces(left);
     let pv = previews(&mut state.rng);
     let next = state.cycle.number + 1;
     state.cycle = empty_cycle(next, pv);
@@ -1197,11 +1192,12 @@ mod tests {
         let ids: Vec<u32> = s.cycle.roster.iter().map(|e| e.0).collect();
         assert!(ids.len() >= 2);
         let (carried, grown) = (ids[0], ids[1]);
+        let cycle_before = s.cycle.number;
         s.op_mut(grown).unwrap().persona_mut().exp_traits = vec!["g".into()];
         actions::carry(&mut s, Some(carried), &[]).unwrap();
         let want: Vec<OldFace> = ids[1..]
             .iter()
-            .map(|id| OldFace::of(s.op(*id).unwrap()))
+            .map(|id| OldFace::of(s.op(*id).unwrap(), cycle_before))
             .collect();
         collapse(&mut s).unwrap();
         assert_eq!(s.org.old_faces, want);
@@ -1236,7 +1232,9 @@ mod tests {
             rarity: 1,
             mark: Some(mark.clone()),
             grown: false,
+            cycle: 0,
         };
+        assert!(s.cycle.number > 0);
         s.org.old_faces = vec![face.clone()];
         let mut found = None;
         for _ in 0..2000 {
@@ -1250,6 +1248,7 @@ mod tests {
         let cid = found.expect("an old face turns up");
         assert!(s.org.old_faces.is_empty());
         let c = s.cycle.candidate(cid).unwrap();
+        assert_eq!(c.source, crate::txt!("origin.old_face"));
         let p = s.cycle.candidate_op(c).persona();
         assert_eq!(p.name, face.name);
         assert_eq!(s.cycle.candidate_op(c).class(), "marksman");
@@ -1273,6 +1272,41 @@ mod tests {
         let c = s.cycle.candidates.last().unwrap();
         assert!(c.familiar);
         assert!(s.cycle.candidate_op(c).persona().exp_traits.contains(&mark));
+    }
+
+    /// A dismissed ordinary candidate is remembered, but can only turn up in a later cycle.
+    #[test]
+    fn a_dismissed_candidate_comes_back_only_in_a_later_cycle() {
+        let mut s = started(5);
+        crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
+        let cid = s.cycle.candidates.last().unwrap().id;
+        let name = s
+            .cycle
+            .candidate_op(s.cycle.candidate(cid).unwrap())
+            .persona()
+            .name
+            .clone();
+        actions::dismiss(&mut s, cid).unwrap();
+        assert_eq!(s.org.old_faces.len(), 1);
+        assert_eq!(s.org.old_faces[0].name, name);
+        // Same cycle: never back.
+        for _ in 0..300 {
+            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
+        }
+        assert!(s.cycle.candidates.iter().all(|c| !c.familiar));
+        assert_eq!(s.org.old_faces.len(), 1);
+        // Next cycle: may be.
+        collapse(&mut s).unwrap();
+        choose_map(&mut s, 0).unwrap();
+        let mut back = false;
+        for _ in 0..2000 {
+            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
+            if s.cycle.candidates.last().unwrap().familiar {
+                back = true;
+                break;
+            }
+        }
+        assert!(back);
     }
 
     /// A special kept from an earlier cycle comes back with its old number after the new crew, so
