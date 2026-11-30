@@ -68,6 +68,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.alert && shows(view, 'counter') ? <AlertBlock t={t} /> : null}
         {enemies ? <EnemyBlock t={t} /> : null}
         {build ? <BuildBlock t={t} /> : null}
+        {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
         {defense ? <DefenseBlock t={t} /> : null}
         {dial ? <DialBlock t={t} /> : null}
         {!t.revealed && t.terrain !== 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.fog')}</p> : null}
@@ -283,6 +284,37 @@ function DefenseBlock({ t }: { t: TileView }) {
         </div>
       )}
     </Section>
+  );
+}
+
+/** Board width in tiles (the engine's `geom::N`). */
+const BOARD_N = 15;
+
+/** 重划: hand this tile of ours to a district next door (the engine says which moves it allows). */
+function ZoneBlock({ t }: { t: TileView }) {
+  const { view, game, run } = useCtx();
+  const [x, y] = [t.i % BOARD_N, Math.floor(t.i / BOARD_N)];
+  const next = [
+    x > 0 ? t.i - 1 : -1,
+    x < BOARD_N - 1 ? t.i + 1 : -1,
+    y > 0 ? t.i - BOARD_N : -1,
+    t.i + BOARD_N,
+  ]
+    .map((i) => view.tiles[i])
+    .filter((n): n is TileView => !!n && n.owned && n.district !== undefined && n.district !== t.district);
+  const options = [...new Set(next.map((n) => n.district!))]
+    .map((id) => view.districts.find((d) => d.id === id))
+    .filter((d): d is NonNullable<typeof d> => !!d && game.dryRun({ cmd: 'zone', tile: t.i, district: d.id }).ok);
+  if (!options.length) return null;
+  return (
+    <div className="row wrap" style={{ gap: 8 }}>
+      <span className="small muted">{tr('tile.zone.label')}</span>
+      {options.map((d) => (
+        <button key={d.id} className="btn small" title={tr('tile.zone.hint')} onClick={() => run({ cmd: 'zone', tile: t.i, district: d.id }, tr('tile.zone.done', { tile: t.label, name: d.name }))}>
+          {tr('tile.zone.to', { name: d.name })}
+        </button>
+      ))}
+    </div>
   );
 }
 
