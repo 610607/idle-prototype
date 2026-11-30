@@ -1,6 +1,6 @@
 //! Opening check: does the HQ hold its first surges with and without a garrison?
 use idle_engine::client::api::Engine;
-use idle_engine::kernel::geom::HQ;
+use idle_engine::data::board::hq;
 use idle_engine::mech::commands::Command;
 
 fn main() {
@@ -14,7 +14,7 @@ fn main() {
     for seed in 0..n {
         let mut e = Engine::new(seed, 1_700_000_000, "bal");
         e.command(&Command::ChooseMap { index: 0 }).unwrap();
-        let opts = e.garrison_options(HQ);
+        let opts = e.garrison_options(hq());
         let none = opts.iter().find(|o| o.op.is_none()).unwrap();
         if none.held {
             base += 1;

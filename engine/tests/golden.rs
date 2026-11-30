@@ -12,9 +12,9 @@
 //! (attributes, doctrines, armory, facilities, militia) is under the digest too. Everything that
 //! reaches into the state's shape is in the helpers of the first section: when the shape changes,
 //! those are the only places to adapt, and the digests say whether the battles stayed the same.
+use idle_engine::data::board;
 use idle_engine::data::sentence::of_gambit;
 use idle_engine::data::{balance, content, Act, Cond, Gambit, Target};
-use idle_engine::kernel::geom::{self, TILES};
 use idle_engine::kernel::hash::fnv64;
 use idle_engine::kernel::rng::Rng;
 use idle_engine::mech::armory::Track;
@@ -66,8 +66,8 @@ fn starter(class: &str) -> UnitSpec {
 
 /// The first tile (in index order) on `ring` that `ok` accepts.
 fn tile_on(s: &GameState, ring: i32, ok: impl Fn(&GameState, u16) -> bool) -> u16 {
-    (0..TILES as u16)
-        .find(|i| geom::ring(*i) == ring && ok(s, *i))
+    (0..board::tiles() as u16)
+        .find(|i| board::ring(*i) == ring && ok(s, *i))
         .unwrap_or_else(|| panic!("no fitting tile on ring {ring}"))
 }
 
@@ -89,7 +89,7 @@ fn set_waves(s: &mut GameState, i: u16, waves: Vec<Vec<String>>) {
 }
 
 fn core_tile(s: &GameState) -> u16 {
-    (0..TILES as u16)
+    (0..board::tiles() as u16)
         .find(|i| s.cycle.tile(*i).special == Some(SpecialKind::Core))
         .expect("the map has a core")
 }
@@ -253,7 +253,7 @@ fn matrix() -> Vec<(String, BattleInput)> {
         out.push((format!("surge/{}", f.id), input));
     }
     // The HQ's own guard.
-    out.push(("surge/hq".into(), surge(&s0, geom::HQ)));
+    out.push(("surge/hq".into(), surge(&s0, board::hq())));
 
     // Militia alone in 1, 2 and 3 units against the surge the held tile gets.
     let per = balance().militia_per_unit.max(1);
@@ -296,10 +296,10 @@ fn matrix() -> Vec<(String, BattleInput)> {
         routes::route_battle(&s0, &hurt, ring5, true),
     ));
     // Planned retreat: leave after the first wave of a tile with several.
-    let deep = (1..=geom::MAX_RING)
+    let deep = (1..=board::max_ring())
         .find_map(|r| {
-            (0..TILES as u16)
-                .find(|i| geom::ring(*i) == r && city(&s0, *i) && waves_of(&s0, *i) > 1)
+            (0..board::tiles() as u16)
+                .find(|i| board::ring(*i) == r && city(&s0, *i) && waves_of(&s0, *i) > 1)
         })
         .expect("a tile with more than one wave");
     let mut careful = veterans(&squad, 6, 2);

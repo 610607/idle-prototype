@@ -1,8 +1,8 @@
 //! Territory queries: border tiles, surge sources, attention, who defends what.
 
+use crate::data::board;
 use crate::data::content;
 use crate::data::sentence::MapMark;
-use crate::kernel::geom::{self, TILES};
 use crate::mech::operative;
 use crate::mech::pressure;
 use crate::mech::state::{Cycle, GameState, SpecialKind, Terrain};
@@ -22,24 +22,26 @@ pub fn is_border(c: &Cycle, i: u16) -> bool {
     if t.terrain == Terrain::Rift {
         return true;
     }
-    geom::neighbors(i).any(|n| is_hostile(c, n))
+    board::neighbors(i).any(|n| is_hostile(c, n))
 }
 
 pub fn border_tiles(c: &Cycle) -> Vec<u16> {
-    (0..TILES as u16).filter(|i| is_border(c, *i)).collect()
+    (0..board::tiles() as u16)
+        .filter(|i| is_border(c, *i))
+        .collect()
 }
 
 /// How many border tiles there would be with `claimed` owned as well: the same count as
 /// `border_tiles` on a copy of the board with that one tile taken, without copying the board.
 pub fn border_count_with(c: &Cycle, claimed: u16) -> usize {
-    (0..TILES as u16)
+    (0..board::tiles() as u16)
         .filter(|&i| {
             let (t, owned) = c.plot(i);
             if !owned && i != claimed {
                 return false;
             }
             t.terrain == Terrain::Rift
-                || geom::neighbors(i).any(|n| n != claimed && is_hostile(c, n))
+                || board::neighbors(i).any(|n| n != claimed && is_hostile(c, n))
         })
         .count()
 }
@@ -51,7 +53,7 @@ pub fn surge_source(c: &Cycle, i: u16) -> Option<u16> {
     if t.terrain == Terrain::Rift && owned {
         return Some(i);
     }
-    geom::neighbors(i)
+    board::neighbors(i)
         .filter(|n| is_hostile(c, *n))
         .max_by(|a, b| {
             let (da, db) = (pressure::depth(c, *a), pressure::depth(c, *b));
@@ -84,14 +86,14 @@ pub fn district_owned(c: &Cycle, d: u16) -> usize {
 
 /// Reveal fog around a tile. Returns how many tiles were newly revealed.
 pub fn reveal(c: &mut Cycle, center: u16, radius: i32) -> i32 {
-    let (cx, cy) = geom::xy(center);
+    let (cx, cy) = board::xy(center);
     let mut n = 0;
     for dy in -radius..=radius {
         for dx in -radius..=radius {
             if dx.abs() + dy.abs() > radius {
                 continue;
             }
-            if let Some(i) = geom::idx(cx + dx, cy + dy) {
+            if let Some(i) = board::idx(cx + dx, cy + dy) {
                 if !c.tile(i).revealed {
                     c.tile_mut(i).revealed = true;
                     n += 1;
@@ -104,14 +106,16 @@ pub fn reveal(c: &mut Cycle, center: u16, radius: i32) -> i32 {
 
 /// Tiles next to territory are always visible, so surge sources can always be seen.
 pub fn reveal_frontier(c: &mut Cycle) {
-    let owned: Vec<u16> = (0..TILES as u16).filter(|i| c.is_owned(*i)).collect();
+    let owned: Vec<u16> = (0..board::tiles() as u16)
+        .filter(|i| c.is_owned(*i))
+        .collect();
     for i in owned {
-        for n in geom::neighbors(i).collect::<Vec<_>>() {
+        for n in board::neighbors(i).collect::<Vec<_>>() {
             c.tile_mut(n).revealed = true;
         }
     }
     // Watchtowers see further.
-    let towers: Vec<(u16, i32)> = (0..TILES as u16)
+    let towers: Vec<(u16, i32)> = (0..board::tiles() as u16)
         .filter_map(|i| {
             if !c.is_owned(i) || c.is_alert(i) {
                 return None;

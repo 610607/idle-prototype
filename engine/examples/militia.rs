@@ -1,5 +1,5 @@
 //! Defence curve: how often base militia (0/4/8 workers) and one starter hold a surge, by source ring.
-use idle_engine::kernel::geom::ring;
+use idle_engine::data::board::ring;
 use idle_engine::mech::battle::{self, enemy_spec, BattleInput, BattleKind};
 use idle_engine::mech::defense::militia_units;
 use idle_engine::mech::state::Terrain;

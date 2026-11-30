@@ -1,11 +1,14 @@
 //! Content tables. The JSON files under `engine/content/` are embedded at compile time,
 //! parsed once, and shared by every platform. Rules code reads these; UIs only see view models.
 
+pub mod board;
 pub mod defs;
 pub mod hooks;
 pub mod maps;
 pub mod sentence;
 pub mod unlocks;
+
+pub use board::board;
 
 use sentence::{Check, Sentence, When, Who};
 use serde::{Deserialize, Serialize};
@@ -892,6 +895,8 @@ pub struct Category {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Balance {
+    /// The board's size and where the HQ sits (`data::board`).
+    pub board: board::Board,
     /// Volunteers = housed residents x trust / volunteer_div, capped.
     pub volunteer_div: i32,
     pub volunteer_cap: i32,
@@ -1438,6 +1443,17 @@ pub fn fingerprint(save_version: u32) -> String {
     crate::kernel::hash::fnv64(s.as_bytes())[..8].to_string()
 }
 
+/// `balance.json` with the balance patch (if any) laid over it.
+fn balance_value() -> serde_json::Value {
+    let mut v: serde_json::Value = parse("balance.json");
+    if let (Some(patch), Some(obj)) = (BALANCE_PATCH.get(), v.as_object_mut()) {
+        for (k, x) in patch {
+            obj.insert(k.clone(), x.clone());
+        }
+    }
+    v
+}
+
 fn load() -> Content {
     // Content names are looked up in the active language from here on.
     crate::l10n::freeze();
@@ -1460,15 +1476,8 @@ fn load() -> Content {
     }
     let prof: ProfessionsFile = parse("professions.json");
     let world: WorldFile = parse("world.json");
-    let balance: Balance = {
-        let mut v: serde_json::Value = parse("balance.json");
-        if let (Some(patch), Some(obj)) = (BALANCE_PATCH.get(), v.as_object_mut()) {
-            for (k, x) in patch {
-                obj.insert(k.clone(), x.clone());
-            }
-        }
-        serde_json::from_value(v).unwrap_or_else(|e| panic!("content/balance.json: {e}"))
-    };
+    let balance: Balance = serde_json::from_value(balance_value())
+        .unwrap_or_else(|e| panic!("content/balance.json: {e}"));
     let reactions: Vec<ReactionDef> = parse("reactions.json");
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let tasks: Vec<TaskDef> = parse("tasks.json");
@@ -1740,6 +1749,10 @@ pub fn balance() -> &'static Balance {
 pub fn validate() -> Vec<String> {
     let c = content();
     let mut errs = hooks::check(c);
+    errs.extend(c.balance.board.check());
+    if c.balance.board != *board() {
+        errs.push("balance.json board: patched after the board was first read".into());
+    }
     errs.extend(c.balance.pace().check("balance.json pace"));
     for m in &c.maps {
         errs.extend(m.check(c));
@@ -1854,7 +1867,7 @@ pub fn validate() -> Vec<String> {
     }
     // Rifts are never generated on ring 1 (see mapgen), so their enemy table starts at ring 2.
     for (terrain, first_ring) in [("city", 1), ("rift", 2)] {
-        for ring in first_ring..=7 {
+        for ring in first_ring..=board::max_ring() {
             let any = c
                 .enemies
                 .values()

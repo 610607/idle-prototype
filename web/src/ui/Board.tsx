@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { BoardIcon } from '../icons';
 import type { TileView, View } from '../types';
+import { board, xy } from '../board';
 import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
 import { fx } from './Fx';
 
-const N = 15;
 const C = 32; // cell size: one 16px pixel icon sits at 1:1 in the middle
 const M = 14; // margin for coordinates
 const ZOOM = typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches ? 2 : 1.5; // screen pixels per map pixel: tiles keep one size, the map pans instead of shrinking to fit
@@ -30,9 +30,6 @@ const COL = {
   ground: 'var(--map-ground)',
 };
 
-function xy(i: number): [number, number] {
-  return [i % N, Math.floor(i / N)];
-}
 function center(i: number): [number, number] {
   const [x, y] = xy(i);
   return [x * C + C / 2, y * C + C / 2];
@@ -72,16 +69,17 @@ function tileIcon(t: TileView, game: Game): string | null {
 const FRAME_MARGIN = 2;
 const FRAME_MIN = 7;
 function knownBounds(tiles: TileView[]): { x: number; y: number; w: number; h: number } {
-  let [x0, y0, x1, y1] = [N, N, -1, -1];
+  const { w, h } = board();
+  let [x0, y0, x1, y1] = [w, h, -1, -1];
   for (const t of tiles) {
     if (!t.revealed && !t.owned) continue;
     const [x, y] = xy(t.i);
     [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
   }
-  if (x1 < 0) return { x: 0, y: 0, w: N, h: N };
-  const side = Math.min(N, Math.max(FRAME_MIN, x1 - x0 + 1 + FRAME_MARGIN * 2, y1 - y0 + 1 + FRAME_MARGIN * 2));
-  const fit = (lo: number, hi: number) => Math.max(0, Math.min(N - side, Math.round((lo + hi) / 2 - (side - 1) / 2)));
-  return { x: fit(x0, x1), y: fit(y0, y1), w: side, h: side };
+  if (x1 < 0) return { x: 0, y: 0, w, h };
+  const side = Math.min(w, h, Math.max(FRAME_MIN, x1 - x0 + 1 + FRAME_MARGIN * 2, y1 - y0 + 1 + FRAME_MARGIN * 2));
+  const fit = (lo: number, hi: number, n: number) => Math.max(0, Math.min(n - side, Math.round((lo + hi) / 2 - (side - 1) / 2)));
+  return { x: fit(x0, x1, w), y: fit(y0, y1, h), w: side, h: side };
 }
 
 /** Four L-shaped corner marks, like a viewfinder. */
@@ -107,7 +105,7 @@ export function Board() {
   const { view, now, pages, routeEdit, setRouteEdit, placing, setPlacing, run, focusTile, selectedTile, selectTile, game, toast } = useCtx();
   // A fixed map uses only part of the board: draw that rectangle (coordinates stay the board's).
   // A random map frames what is known so far (plus a margin), so the early game is not a speck
-  // in a 15×15 sheet of fog; the frame widens as the squads uncover more.
+  // in a whole board of fog; the frame widens as the squads uncover more.
   const b = useMemo(() => view.bounds ?? knownBounds(view.tiles), [view.bounds, view.tiles]);
   const inside = (i: number) => {
     const [x, y] = xy(i);
@@ -148,7 +146,7 @@ export function Board() {
       const [x, y] = xy(t.i);
       if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h) continue;
       const right = x + 1 < b.x + b.w ? tiles[t.i + 1] : undefined;
-      const down = y + 1 < b.y + b.h ? tiles[t.i + N] : undefined;
+      const down = y + 1 < b.y + b.h ? tiles[t.i + board().w] : undefined;
       for (const [o, dir] of [
         [right, 'r'],
         [down, 'd'],

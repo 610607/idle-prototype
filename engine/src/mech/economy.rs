@@ -5,10 +5,10 @@
 //! the hourly amount exactly; trust, talent, growth, migration and rifts step once per hour of the
 //! pace (`Pace::hour_secs`). On a random map both are the one hourly settlement.
 
+use crate::data::board;
 use crate::data::hooks;
 use crate::data::sentence::MapMark;
 use crate::data::{balance, content, FacilityKind};
-use crate::kernel::geom::{self, TILES};
 use crate::mech::operative::{self, Origin};
 use crate::mech::query::Built;
 use crate::mech::state::{Candidate, Dial, EventKind, GameState, SpecialKind, Terrain};
@@ -253,7 +253,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             if !cy.is_owned(t) {
                 continue;
             }
-            for n in geom::neighbors(t) {
+            for n in board::neighbors(t) {
                 let nt = cy.tile(n);
                 if cy.is_owned(n) && nt.special == Some(SpecialKind::Landmark) {
                     landmark = true;
@@ -262,7 +262,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             if built[t as usize] != Built::Housing || cy.is_alert(t) {
                 continue;
             }
-            for n in geom::neighbors(t) {
+            for n in board::neighbors(t) {
                 let (nt, held) = cy.plot(n);
                 if !held || nt.warden <= 0 {
                     continue;
@@ -504,7 +504,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
 
     // Rifts: dial decides crystals, residents and otherworld talent.
     let ow_threshold = b.otherworld_talent_per_candidate * 100;
-    for i in 0..TILES {
+    for i in 0..board::tiles() {
         let (owned, alert) = (
             state.cycle.is_owned(i as u16),
             state.cycle.is_alert(i as u16),
@@ -651,7 +651,7 @@ pub fn spawn_rift_candidate(state: &mut GameState, tile: u16, kind: &str) {
         label: txt!(
             "origin.rift",
             rift = l10n::name("rift", kind),
-            tile = geom::label(tile),
+            tile = board::label(tile),
             resident = l10n::Text::new(&format!("rift.{kind}.resident"))
         ),
         district: None,

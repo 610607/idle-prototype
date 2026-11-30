@@ -1,9 +1,9 @@
 //! View models out: everything a client needs to draw, already decided. Clients never compute rules;
 //! they render these and send commands back.
 
+use crate::data::board;
 use crate::data::sentence::When;
 use crate::data::{balance, content, Gambit, OrgPerks, Resources, Stat, Tag};
-use crate::kernel::geom::{self, TILES};
 use crate::mech::actions;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::operative::{self, Derived, RARITY_NAMES};
@@ -641,7 +641,7 @@ pub fn advance_stop_view(st: &crate::mech::state::AdvanceStop) -> AdvanceStopVie
     AdvanceStopView {
         kind: st.kind,
         tile: st.tile,
-        label: st.tile.map(geom::label),
+        label: st.tile.map(board::label),
         text: st.why.render(),
     }
 }
@@ -651,10 +651,10 @@ fn advance_view(state: &GameState, squad: u32, a: &crate::mech::state::Advance) 
     let next = crate::mech::advance::next_fight(&state.cycle, &path);
     AdvanceView {
         target: a.target,
-        label: geom::label(a.target),
+        label: board::label(a.target),
         path,
         next,
-        next_label: next.map(geom::label),
+        next_label: next.map(board::label),
         stop: a.stop.as_ref().map(advance_stop_view),
     }
 }
@@ -1240,7 +1240,7 @@ fn cond_text(c: &crate::data::unlocks::Condition) -> String {
     use crate::data::unlocks::{Action, Condition, HOUSING};
     match c {
         Condition::Always | Condition::Never => t!("unlock.cond.always"),
-        Condition::OwnTile { tile } => t!("unlock.cond.own_tile", tile = geom::label(*tile)),
+        Condition::OwnTile { tile } => t!("unlock.cond.own_tile", tile = board::label(*tile)),
         Condition::OwnTiles { n } => t!("unlock.cond.own_tiles", n = n),
         Condition::Built { facility, n } => {
             let name = if facility == HOUSING {
@@ -1281,14 +1281,14 @@ fn cond_text(c: &crate::data::unlocks::Condition) -> String {
             },
             n = n
         ),
-        Condition::WonTile { tile } => t!("unlock.cond.won_tile", tile = geom::label(*tile)),
+        Condition::WonTile { tile } => t!("unlock.cond.won_tile", tile = board::label(*tile)),
         Condition::Department { id } => t!(
             "unlock.cond.department",
             name = crate::l10n::tr(&format!("department.{id}.name"))
         ),
         Condition::LowHp { pct } => t!("unlock.cond.low_hp", pct = pct),
         Condition::StoppedAt { tile } => {
-            t!("unlock.cond.stopped_at", tile = geom::label(*tile))
+            t!("unlock.cond.stopped_at", tile = board::label(*tile))
         }
     }
 }
@@ -1524,7 +1524,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
                 None => t!("view.status.idle"),
             }
         }
-        Post::Garrison { tile } => t!("view.status.garrison", tile = geom::label(tile)),
+        Post::Garrison { tile } => t!("view.status.garrison", tile = board::label(tile)),
     };
     OpView {
         id: op.id.0,
@@ -1640,7 +1640,7 @@ fn trip_view(t: &Trip) -> TripView {
             .iter()
             .map(|r| TileResultView {
                 tile: r.tile,
-                label: geom::label(r.tile),
+                label: board::label(r.tile),
                 outcome: r.outcome,
                 report: r.report,
             })
@@ -1649,7 +1649,7 @@ fn trip_view(t: &Trip) -> TripView {
         drops: t.drops.clone(),
         stopped: t.stopped_at.map(|tile| StopView {
             tile,
-            label: geom::label(tile),
+            label: board::label(tile),
             outcome: t.stop_outcome,
             report: t.stop_report,
             low_hp: t.stop_hp,
@@ -1680,7 +1680,7 @@ pub fn tide_view(entries: &[TideEntry]) -> Vec<TideView> {
         .map(|e| TideView {
             t: e.t,
             tile: e.tile,
-            label: geom::label(e.tile),
+            label: board::label(e.tile),
             held: e.held,
             lost_wave: e.lost_wave,
             total_waves: e.total_waves,
@@ -1918,7 +1918,7 @@ pub fn build(
             squads_on.entry(*t).or_default().push(s.id);
         }
     }
-    let tiles: Vec<TileView> = (0..TILES as u16)
+    let tiles: Vec<TileView> = (0..board::tiles() as u16)
         .map(|i| {
             let t = cy.tile(i);
             let is_border = border.contains(&i);
@@ -1950,7 +1950,7 @@ pub fn build(
                 .map(|f| (f.workers, f.jobs));
             TileView {
                 i,
-                label: geom::label(i),
+                label: board::label(i),
                 terrain: terrain_name(t),
                 ring: crate::mech::pressure::depth(cy, i),
                 revealed: t.revealed,
@@ -2188,7 +2188,7 @@ pub fn build(
     for i in alerts.into_iter().take(SHOWN_PER_KIND) {
         pending.push(PendingView {
             kind: "alert",
-            text: t!("view.pending.alert", tile = geom::label(i)),
+            text: t!("view.pending.alert", tile = board::label(i)),
             tile: Some(i),
             op: None,
             candidate: None,
@@ -2230,7 +2230,7 @@ pub fn build(
             kind: "claim",
             text: t!(
                 key,
-                tile = geom::label(i),
+                tile = board::label(i),
                 before = before,
                 after = after,
                 hold = hold
@@ -2305,7 +2305,7 @@ pub fn build(
             kind: "defend",
             text: t!(
                 "view.pending.defend",
-                tile = geom::label(e.tile),
+                tile = board::label(e.tile),
                 when = when,
                 wave = e.lost_wave.unwrap_or(1),
                 waves = e.total_waves
@@ -2324,7 +2324,7 @@ pub fn build(
                 text: t!(
                     "view.pending.parked",
                     squad = s.name,
-                    tile = geom::label(at)
+                    tile = board::label(at)
                 ),
                 tile: Some(at),
                 op: None,

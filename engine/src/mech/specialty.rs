@@ -107,7 +107,7 @@ pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
         .iter()
         .filter(|r| r.of == cat)
         .filter_map(|r| {
-            let near = crate::kernel::geom::neighbors(tile)
+            let near = crate::data::board::neighbors(tile)
                 .find(|n| category_on(cy, *n) == Some(r.near.as_str()))?;
             Some(Link {
                 near,
@@ -138,7 +138,7 @@ pub fn tiers(cy: &Cycle) -> usize {
 #[cfg(test)]
 mod link_tests {
     use super::*;
-    use crate::kernel::geom;
+    use crate::data::board;
     use crate::mech::commands::{apply, Command};
     use crate::mech::state::Terrain;
 
@@ -154,7 +154,7 @@ mod link_tests {
         };
         let (a, b) = (0..s.cycle.tile_count() as u16)
             .filter(|i| city(&s, *i))
-            .find_map(|i| geom::neighbors(i).find(|n| city(&s, *n)).map(|n| (i, n)))
+            .find_map(|i| board::neighbors(i).find(|n| city(&s, *n)).map(|n| (i, n)))
             .unwrap();
         for i in [a, b] {
             s.cycle.annex(i);
@@ -188,8 +188,8 @@ mod link_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::board;
     use crate::data::hooks;
-    use crate::kernel::geom;
     use crate::mech::commands::{apply, Command};
     use crate::mech::state::{GameState, Terrain};
 
@@ -197,7 +197,7 @@ mod tests {
     fn started() -> (GameState, u16, Vec<u16>) {
         let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
-        let home = geom::neighbors(geom::HQ)
+        let home = board::neighbors(board::hq())
             .find_map(|i| s.cycle.district_of(i))
             .unwrap();
         let mine: Vec<u16> = s

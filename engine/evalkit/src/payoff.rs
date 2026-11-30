@@ -40,7 +40,7 @@
 use crate::run::{Metrics, Persona, T0};
 use crate::strength::Mag;
 use idle_engine::client::api::Engine;
-use idle_engine::kernel::geom::{label, ring};
+use idle_engine::data::board::{label, ring};
 use idle_engine::mech::sim;
 use idle_engine::mech::state::{EventKind, Trace};
 use serde::Deserialize;

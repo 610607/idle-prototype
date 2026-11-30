@@ -446,7 +446,7 @@ pub fn seat_departments(state: &mut GameState) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kernel::geom;
+    use crate::data::board;
     use crate::mech::commands::apply;
     use crate::mech::sim;
 
@@ -461,7 +461,7 @@ mod tests {
         let mut v: Vec<u16> = (0..s.cycle.tile_count() as u16)
             .filter(|i| s.cycle.tile(*i).terrain == Terrain::City)
             .collect();
-        v.sort_by_key(|i| (geom::ring(*i), *i));
+        v.sort_by_key(|i| (board::ring(*i), *i));
         v
     }
 
@@ -480,7 +480,7 @@ mod tests {
     }
 
     fn near_hq(s: &GameState) -> u16 {
-        geom::neighbors(geom::HQ)
+        board::neighbors(board::hq())
             .find(|i| s.cycle.tile(*i).passable())
             .unwrap()
     }
@@ -704,7 +704,7 @@ mod tests {
         let far = city_tiles(&s)
             .into_iter()
             .rev()
-            .find(|t| !geom::neighbors(*t).any(|n| s.cycle.is_owned(n)))
+            .find(|t| !board::neighbors(*t).any(|n| s.cycle.is_owned(n)))
             .unwrap();
         let err = apply(&mut s, &Command::Dispatch { squad, tile: far }).unwrap_err();
         let members: Vec<u32> = s.cycle.members(squad).collect();

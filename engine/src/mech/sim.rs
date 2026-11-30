@@ -2,11 +2,11 @@
 //! returning, a surge, the hourly settlement), process everything due at that instant in a fixed
 //! order, then let the 规章 (automation rules) react. Forecasts run the same loop on a copy.
 
+use crate::data::board;
 use crate::data::hooks;
 use crate::data::maps::Pace;
 use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
-use crate::kernel::geom::TILES;
 use crate::kernel::rng::Rng;
 use crate::mech::actions;
 use crate::mech::battle::BattleReport;
@@ -212,7 +212,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     }
     // 快反规章: the first ring starts fully held.
     if level >= perks.rapid_response {
-        for i in 0..TILES as u16 {
+        for i in 0..board::tiles() as u16 {
             if crate::mech::pressure::starts_held(cy, i) {
                 cy.tile_mut(i).warden = b.warden_max;
             }
@@ -774,7 +774,7 @@ pub(crate) fn run_rules(state: &mut GameState) {
                     txt!(
                         "event.rule.claimed",
                         rule = l10n::name("rule", hooks::RULE_AUTO_CLAIM),
-                        tile = crate::kernel::geom::label(tile),
+                        tile = crate::data::board::label(tile),
                         before = before,
                         after = after
                     ),
@@ -843,7 +843,7 @@ pub(crate) fn run_rules(state: &mut GameState) {
                         txt!(
                             "event.rule.countered",
                             rule = l10n::name("rule", hooks::RULE_AUTO_COUNTER),
-                            tile = crate::kernel::geom::label(tile)
+                            tile = crate::data::board::label(tile)
                         ),
                         Some(tile),
                         None,
@@ -975,8 +975,8 @@ mod tests {
     }
 
     fn ring1_route(s: &GameState) -> Vec<u16> {
-        let hq = crate::kernel::geom::HQ;
-        let n = crate::kernel::geom::neighbors(hq)
+        let hq = crate::data::board::hq();
+        let n = crate::data::board::neighbors(hq)
             .find(|n| s.cycle.tile(*n).claimable_kind())
             .unwrap();
         vec![n]
@@ -1098,14 +1098,14 @@ mod tests {
         for t in claim {
             actions::claim(&mut s, t).unwrap();
         }
-        let owned_before: Vec<usize> = (0..TILES)
+        let owned_before: Vec<usize> = (0..board::tiles())
             .filter(|i| s.cycle.is_owned((*i) as u16))
             .collect();
         {
             let t = s.time + 3 * 24 * 3600;
             advance(&mut s, t);
         }
-        let owned_after: Vec<usize> = (0..TILES)
+        let owned_after: Vec<usize> = (0..board::tiles())
             .filter(|i| s.cycle.is_owned((*i) as u16))
             .collect();
         assert_eq!(

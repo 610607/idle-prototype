@@ -3,7 +3,7 @@
 //! these at their defaults.
 use super::{Bot, Focus};
 use idle_engine::client::api::Engine;
-use idle_engine::kernel::geom;
+use idle_engine::data::board;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::state::Dial;
 
@@ -105,7 +105,7 @@ impl Bot {
             if standing(t.district).is_none_or(|d| d.formal) {
                 continue;
             }
-            let next = geom::neighbors(t.i)
+            let next = board::neighbors(t.i)
                 .filter_map(|n| v.tiles.get(n as usize))
                 .filter(|n| n.owned)
                 .filter_map(|n| standing(n.district))

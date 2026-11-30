@@ -95,8 +95,8 @@ mod tests {
         );
         assert!(claim(&mut s, "route").is_err(), "not done yet");
         assert!(claim(&mut s, "win").is_err(), "not open yet");
-        let hq = crate::kernel::geom::HQ;
-        let n = crate::kernel::geom::neighbors(hq)
+        let hq = crate::data::board::hq();
+        let n = crate::data::board::neighbors(hq)
             .find(|n| s.cycle.tile(*n).claimable_kind() && !s.cycle.is_owned(*n))
             .unwrap();
         let sq = s.cycle.squad_at(0).id;

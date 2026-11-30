@@ -37,7 +37,7 @@ use crate::model::{self, Profile};
 use crate::run::{Metrics, CHECKPOINTS, T0};
 use crate::synergy;
 use idle_engine::client::api::Engine;
-use idle_engine::kernel::geom::{neighbors, ring};
+use idle_engine::data::board::{neighbors, ring};
 use idle_engine::mech::battle::{self, BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::state::{GameState, Trace};
 use idle_engine::{mech::doctrine, mech::operative, mech::routes};

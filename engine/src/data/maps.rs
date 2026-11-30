@@ -322,8 +322,8 @@ fn default_profile() -> String {
 impl MapDef {
     /// The board column and row of the map's top-left tile: the map sits in the middle.
     pub fn origin(&self) -> (i32, i32) {
-        let n = crate::kernel::geom::SIZE;
-        ((n - self.size[0]) / 2, (n - self.size[1]) / 2)
+        let b = super::board();
+        ((b.w - self.size[0]) / 2, (b.h - self.size[1]) / 2)
     }
 
     /// Whether board index `i` lies on the map.
@@ -333,7 +333,7 @@ impl MapDef {
 
     /// The map cell (column, row) of board index `i`, if it lies on the map.
     pub fn cell_of(&self, i: u16) -> Option<(i32, i32)> {
-        let (x, y) = crate::kernel::geom::xy(i);
+        let (x, y) = crate::data::board::xy(i);
         let (ox, oy) = self.origin();
         let (cx, cy) = (x - ox, y - oy);
         ((0..self.size[0]).contains(&cx) && (0..self.size[1]).contains(&cy)).then_some((cx, cy))
@@ -348,7 +348,7 @@ impl MapDef {
 
     /// The board index of the HQ.
     pub fn hq(&self) -> Option<u16> {
-        (0..crate::kernel::geom::TILES as u16)
+        (0..crate::data::board::tiles() as u16)
             .find(|i| self.tile(*i).is_some_and(|t| t.terrain == MapTerrain::Hq))
     }
 
@@ -356,8 +356,8 @@ impl MapDef {
     pub fn check(&self, c: &super::Content) -> Vec<String> {
         let ctx = format!("maps.json {}", self.id);
         let mut errs = self.pace.check(&ctx);
-        let n = crate::kernel::geom::SIZE;
-        if self.size[0] < 1 || self.size[1] < 1 || self.size[0] > n || self.size[1] > n {
+        let b = super::board();
+        if self.size[0] < 1 || self.size[1] < 1 || self.size[0] > b.w || self.size[1] > b.h {
             errs.push(format!("{ctx}: size must fit the board"));
         }
         if self.rows.len() != self.size[1] as usize
@@ -378,7 +378,7 @@ impl MapDef {
                 }
             }
         }
-        let hqs = (0..crate::kernel::geom::TILES as u16)
+        let hqs = (0..crate::data::board::tiles() as u16)
             .filter(|i| self.tile(*i).is_some_and(|t| t.terrain == MapTerrain::Hq))
             .count();
         if hqs != 1 {

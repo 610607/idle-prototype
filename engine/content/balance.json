@@ -1,4 +1,5 @@
 {
+  "board": {"w": 15, "h": 15, "hq": [7, 7]},
   "surge_interval": 14400,
   "surge_slots": 8,
   "warden_route_win": 34,

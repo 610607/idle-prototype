@@ -123,6 +123,74 @@ fn every_source_file_is_in_a_layer() {
     assert!(loose.is_empty(), "source files outside a layer: {loose:?}");
 }
 
+/// The engine layer does not know the board (docs/architecture.md): its size and where the HQ
+/// sits are game data (`balance.json` `board`, `data::board`). Outside test modules, comments and
+/// string literals, `src/kernel/` may not hold a number equal to the board's width, height, tile
+/// count or HQ index, nor a constant named like one.
+#[test]
+fn kernel_does_not_know_the_board() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let balance: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join("content/balance.json")).unwrap())
+            .unwrap();
+    let b = &balance["board"];
+    let n = |v: &serde_json::Value| v.as_i64().expect("balance.json board: a number");
+    let (w, h) = (n(&b["w"]), n(&b["h"]));
+    let hq = n(&b["hq"][1]) * w + n(&b["hq"][0]);
+    let banned = [w, h, w * h, hq];
+    const NAMES: [&str; 6] = ["SIZE", "TILES", "HQ", "CENTER", "CENTRE", "MAX_RING"];
+    let mut fs = Vec::new();
+    files(&root.join("src/kernel"), &mut fs);
+    let mut bad = Vec::new();
+    for f in fs {
+        let text = std::fs::read_to_string(&f).unwrap();
+        for (k, line) in body(&text).lines().enumerate() {
+            let c = code(line);
+            let at = format!("{}:{}", f.strip_prefix(root).unwrap().display(), k + 1);
+            // Numeric literals (`15`, `225u16`, `1_5`); not digits inside identifiers.
+            let chars: Vec<char> = c.chars().collect();
+            let mut i = 0;
+            while i < chars.len() {
+                let starts = chars[i].is_ascii_digit() && (i == 0 || !ident(chars[i - 1]));
+                if !starts {
+                    i += 1;
+                    continue;
+                }
+                let mut j = i;
+                while j < chars.len() && ident(chars[j]) {
+                    j += 1;
+                }
+                let lit: String = chars[i..j].iter().filter(|c| **c != '_').collect();
+                let digits: String = lit.chars().take_while(|c| c.is_ascii_digit()).collect();
+                let hex = lit.starts_with("0x") || lit.starts_with("0b") || lit.starts_with("0o");
+                let float = chars.get(j) == Some(&'.')
+                    && chars.get(j + 1).is_some_and(|c| c.is_ascii_digit());
+                if !hex && !float {
+                    if let Ok(v) = digits.parse::<i64>() {
+                        if banned.contains(&v) {
+                            bad.push(format!("{at}: {}", line.trim()));
+                        }
+                    }
+                }
+                i = j;
+            }
+            for name in NAMES {
+                let words = c.split(|ch: char| !ident(ch));
+                if words.clone().any(|x| x == name) {
+                    bad.push(format!("{at}: {}", line.trim()));
+                }
+            }
+        }
+    }
+    bad.dedup();
+    assert!(
+        bad.is_empty(),
+        "board size in the engine layer (keep it in balance.json `board`, read it through \
+         data::board):\n{}",
+        bad.join("\n")
+    );
+}
+
 /// Every content id in the content files except the apprentice tasks (their `check` names are a
 /// vocabulary of conditions that happens to share words with task ids).
 fn content_ids() -> std::collections::BTreeSet<String> {

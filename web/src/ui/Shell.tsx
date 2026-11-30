@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { PendingView, Resources, View } from '../types';
+import { adjacent } from '../board';
 import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
@@ -489,9 +490,7 @@ function TodoLine() {
 }
 
 function adjacentToLand(view: View, i: number): boolean {
-  const x = i % 15;
-  const y = Math.floor(i / 15);
-  return view.tiles.some((o) => o.owned && Math.abs((o.i % 15) - x) + Math.abs(Math.floor(o.i / 15) - y) === 1);
+  return view.tiles.some((o) => o.owned && adjacent(o.i, i));
 }
 
 /** The action bar: the selected tile's one main action with its preview and one button to do it.

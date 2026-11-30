@@ -515,7 +515,7 @@ pub fn pace(
             let cy = &e.state.cycle;
             let mut n = 0.0;
             for (i, tile) in cy.tiles() {
-                if idle_engine::kernel::geom::ring(i) != r
+                if idle_engine::data::board::ring(i) != r
                     || cy.is_owned(i)
                     || tile.waves.is_empty()
                     || matches!(

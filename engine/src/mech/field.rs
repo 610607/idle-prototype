@@ -8,9 +8,9 @@
 //! 预演也只有一个入口（[`preview`]）：进攻一条路线、守一次来潮、占一格以后守不守得住，都是
 //! “在局面的副本上把战场搭起来打一遍”，不动真的局面。
 
+use crate::data::board;
 use crate::data::sentence::{self, Sentence, Who};
 use crate::data::{balance, content, FacilityDef, Tag};
-use crate::kernel::geom;
 use crate::mech::battle::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::defense::{self, ClaimForecast};
 use crate::mech::economy::{self, EconCalc};
@@ -148,7 +148,7 @@ pub fn defenders(
     let mut seen: Vec<&str> = Vec::new();
     for (i, f) in working(state, calc) {
         let Some(fx) = &f.fixture else { continue };
-        if geom::manhattan(i, tile) > f.radius || seen.contains(&f.id.as_str()) {
+        if board::manhattan(i, tile) > f.radius || seen.contains(&f.id.as_str()) {
             continue;
         }
         seen.push(&f.id);
@@ -189,7 +189,7 @@ pub fn stage(
             let mut lent: Vec<(battle::Source, Sentence)> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
             for (i, f) in working(state, calc) {
-                if geom::manhattan(i, tile) <= f.radius {
+                if board::manhattan(i, tile) <= f.radius {
                     ally_tags.extend(sentence::side_tags(&f.defence, Who::Side));
                     enemy_tags.extend(sentence::side_tags(&f.defence, Who::Foes));
                     if let Some(fx) = &f.fixture {

@@ -1,9 +1,9 @@
 //! Player actions that change the map or the roster. Commands and 规章 (automation rules) both call
 //! these, so a rule does exactly what the player would have done by hand.
 
+use crate::data::board;
 use crate::data::hooks;
 use crate::data::{balance, content, FacilityKind, Resources};
-use crate::kernel::geom::{self, TILES};
 use crate::mech::battle::{self, BattleKind};
 use crate::mech::economy;
 use crate::mech::operative;
@@ -72,7 +72,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
             state.cycle.stats.rifts_suppressed += 1;
         }
     }
-    let label = geom::label(tile);
+    let label = board::label(tile);
     let text = match terrain {
         Terrain::Rift => txt!("event.claimed.rift", tile = label),
         Terrain::Special => txt!("event.claimed.special", tile = label),
@@ -176,7 +176,7 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     }
     state.event(
         EventKind::Info,
-        txt!("event.abandoned", tile = geom::label(tile)),
+        txt!("event.abandoned", tile = board::label(tile)),
         Some(tile),
         None,
         None,
@@ -262,7 +262,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
             EventKind::Info,
             txt!(
                 "event.counter.won",
-                tile = geom::label(tile),
+                tile = board::label(tile),
                 warden = restore
             ),
             Some(tile),
@@ -273,7 +273,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     } else {
         state.event(
             EventKind::Info,
-            txt!("event.counter.lost", tile = geom::label(tile)),
+            txt!("event.counter.lost", tile = board::label(tile)),
             Some(tile),
             None,
             Some(rid),
@@ -653,12 +653,12 @@ pub fn dispatch(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
     // One trip to a tile next door: it has to touch ground of ours that is not in alert (going
     // further is 推进, `mech::advance`).
     let cy = &state.cycle;
-    if cy.is_owned(tile) || !geom::neighbors(tile).any(|n| cy.is_owned(n) && !cy.is_alert(n)) {
-        return Err(t!("err.dispatch_far", tile = geom::label(tile)));
+    if cy.is_owned(tile) || !board::neighbors(tile).any(|n| cy.is_owned(n) && !cy.is_alert(n)) {
+        return Err(t!("err.dispatch_far", tile = board::label(tile)));
     }
     // Where routes walk through claimable tiles, there is nothing to fight there: claim it.
     if crate::mech::routes::passes_claimable(&state.cycle) && state.cycle.is_claimable(tile) {
-        return Err(t!("err.dispatch_claimable", tile = geom::label(tile)));
+        return Err(t!("err.dispatch_claimable", tile = board::label(tile)));
     }
     // Like a route, the downed stay home (`mech::medic`); with nobody standing there is no trip.
     if state.cycle.member_ops(squad).all(|o| o.fighter().down) {
@@ -775,7 +775,7 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
         let def = c.policy(p).ok_or_else(|| t!("err.no_policy"))?;
         if def.cohabit {
             let near_rift = state.cycle.district_tiles(d.id).any(|t| {
-                geom::neighbors(t).any(|n| {
+                board::neighbors(t).any(|n| {
                     let nt = state.cycle.tile(n);
                     state.cycle.is_owned(n) && nt.terrain == Terrain::Rift
                 })
@@ -827,13 +827,13 @@ pub fn border_after_claim(state: &GameState, tile: u16) -> (usize, usize) {
 }
 
 pub fn claimable_tiles(state: &GameState) -> Vec<u16> {
-    (0..TILES as u16)
+    (0..board::tiles() as u16)
         .filter(|i| state.cycle.is_claimable(*i))
         .collect()
 }
 
 pub fn alert_tiles(state: &GameState) -> Vec<u16> {
-    (0..TILES as u16)
+    (0..board::tiles() as u16)
         .filter(|i| state.cycle.is_alert(*i))
         .collect()
 }

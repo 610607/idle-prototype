@@ -182,7 +182,7 @@ pub fn parse_label(s: &str) -> Option<u16> {
         return None;
     }
     let row: i32 = ch.as_str().parse().ok()?;
-    crate::kernel::geom::idx(col as i32 - 'A' as i32, row - 1)
+    crate::data::board::idx(col as i32 - 'A' as i32, row - 1)
 }
 
 fn one() -> i32 {

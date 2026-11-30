@@ -5,9 +5,9 @@
 //! （主城或飞地）再占就是平价。倍数是万分比，整数算：每乘一次向上取整到万分之一，最后向上取整。
 //! 数在 `balance.json` 的 `costs`，固定地图可以在 `maps.json` 里整组换掉。
 
+use crate::data::board;
 use crate::data::maps::Costs;
 use crate::data::{balance, content, Resources};
-use crate::kernel::geom;
 use crate::mech::state::{Cycle, GameState};
 #[cfg(test)]
 use crate::t;
@@ -68,21 +68,21 @@ pub fn hq(cy: &Cycle) -> u16 {
         .as_deref()
         .and_then(|m| content().map(m))
         .and_then(|m| m.hq())
-        .unwrap_or(geom::HQ)
+        .unwrap_or(board::hq())
 }
 
 /// 飞地: the surcharge (basis points on top of the price) of claiming `tile` when no ground of
 /// ours is next to it; `None` when it joins ground we hold (or we hold nothing yet).
 pub fn enclave_bp(cy: &Cycle, tile: u16) -> Option<i64> {
-    if geom::neighbors(tile).any(|n| cy.is_owned(n)) {
+    if board::neighbors(tile).any(|n| cy.is_owned(n)) {
         return None;
     }
     let gap = (0..cy.tile_count() as u16)
         .filter(|i| cy.is_owned(*i))
-        .map(|i| geom::manhattan(i, tile) as i64)
+        .map(|i| board::manhattan(i, tile) as i64)
         .min()?;
     let c = of(cy);
-    let far = geom::manhattan(hq(cy), tile) as i64;
+    let far = board::manhattan(hq(cy), tile) as i64;
     Some(c.enclave_hq_bp * far + c.enclave_gap_bp * (gap - 1).max(0))
 }
 
@@ -155,12 +155,12 @@ mod tests {
                 t.terrain == Terrain::City && !s.cycle.is_owned(*i)
             })
             .collect();
-        v.sort_by_key(|i| (geom::ring(*i), *i));
+        v.sort_by_key(|i| (board::ring(*i), *i));
         // Each one next to the territory or to one before it (no 飞地 price in these tests).
         let mut joined: Vec<u16> = vec![];
         while let Some(k) = v
             .iter()
-            .position(|i| geom::neighbors(*i).any(|n| s.cycle.is_owned(n) || joined.contains(&n)))
+            .position(|i| board::neighbors(*i).any(|n| s.cycle.is_owned(n) || joined.contains(&n)))
         {
             joined.push(v.remove(k));
         }
@@ -250,7 +250,7 @@ mod tests {
         let mut s = started();
         let tiles = ripe(&mut s);
         // A tile among owned ground: claiming it does not lengthen the border.
-        for n in geom::neighbors(tiles[0]) {
+        for n in board::neighbors(tiles[0]) {
             if s.cycle.tile(n).passable() {
                 s.cycle.annex(n);
             }
@@ -324,13 +324,13 @@ mod tests {
         let c = of(&s.cycle);
         let base = claim_price(&s).scrap;
         // Next to the HQ: the plain price.
-        let near = geom::neighbors(geom::HQ).next().unwrap();
+        let near = board::neighbors(board::hq()).next().unwrap();
         assert_eq!(enclave_bp(&s.cycle, near), None);
         assert_eq!(claim_price_at(&s, near).scrap, base);
         // Three steps out in a straight line, nothing of ours next to it.
-        let (x, y) = geom::xy(geom::HQ);
-        let far = geom::idx(x + 3, y).unwrap();
-        if s.cycle.is_owned(far) || geom::neighbors(far).any(|n| s.cycle.is_owned(n)) {
+        let (x, y) = board::xy(board::hq());
+        let far = board::idx(x + 3, y).unwrap();
+        if s.cycle.is_owned(far) || board::neighbors(far).any(|n| s.cycle.is_owned(n)) {
             panic!("the test board owns more than expected");
         }
         let bp = 3 * c.enclave_hq_bp + 2 * c.enclave_gap_bp;
@@ -339,7 +339,7 @@ mod tests {
         assert!(claim_price_at(&s, far).scrap > base);
         // Once it is ours, the tile beside it joins it at the plain price.
         s.cycle.annex(far);
-        let beside = geom::idx(x + 4, y).unwrap();
+        let beside = board::idx(x + 4, y).unwrap();
         assert_eq!(enclave_bp(&s.cycle, beside), None);
     }
 }

@@ -5,8 +5,8 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::Bounds;
+use idle_engine::data::board;
 use idle_engine::data::{balance, content, hooks};
-use idle_engine::kernel::geom;
 use idle_engine::kernel::rng::Rng;
 use idle_engine::l10n::Text;
 use idle_engine::mech::battle::{self, UnitSpec};
@@ -79,14 +79,14 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
         Some(content().map(hooks::TUTORIAL_MAP).unwrap().pace)
     );
     for t in &v.tiles {
-        let (x, y) = geom::xy(t.i);
+        let (x, y) = board::xy(t.i);
         let inside = (b.x..b.x + b.w).contains(&x) && (b.y..b.y + b.h).contains(&y);
         if !inside {
             assert_eq!(t.terrain, "barrier", "{}", t.label);
         }
     }
     let s = &e.state;
-    assert_eq!(geom::label(hq(s)), "H10", "bottom middle of the 7x7");
+    assert_eq!(board::label(hq(s)), "H10", "bottom middle of the 7x7");
     let ops: Vec<_> = s.cycle.operatives().collect();
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].class(), "vanguard");
@@ -106,9 +106,9 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
         assert!(formers.contains(&f), "{f}");
     }
     let g = gate(s);
-    assert_eq!(geom::label(g), "H7", "three north of the HQ");
+    assert_eq!(board::label(g), "H7", "three north of the HQ");
     assert!(
-        idle_engine::mech::pressure::depth(&s.cycle, g) > geom::ring(g),
+        idle_engine::mech::pressure::depth(&s.cycle, g) > board::ring(g),
         "the tile's own level, not the ring"
     );
 }
@@ -116,7 +116,7 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
 #[test]
 fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
     let mut e = tutorial(0);
-    let north = hq(&e.state) - geom::SIZE as u16;
+    let north = hq(&e.state) - board::w() as u16;
     let sq = e.state.cycle.squads().next().unwrap().id;
     e.command(&Command::Dispatch {
         squad: sq,
@@ -233,10 +233,10 @@ fn the_gate_needs_a_second_operative() {
             pair.won(),
             "seed {seed}: vanguard and striker lost the gate"
         );
-        for n in geom::neighbors(hq(s)) {
+        for n in board::neighbors(hq(s)) {
             if !s.cycle.tile(n).waves.is_empty() {
                 let r = fight(s, &van, n);
-                assert!(r.won(), "seed {seed}: lost {}", geom::label(n));
+                assert!(r.won(), "seed {seed}: lost {}", board::label(n));
             }
         }
     }
@@ -267,7 +267,7 @@ fn sortie(e: &mut Engine, tile: u16) {
 /// Wait (at most a minute) until the next claim is affordable, then claim `tile` at the price
 /// the view shows. On the tutorial a claimable tile is not fought again: the scrapyard pays.
 fn claim(e: &mut Engine, tile: u16) {
-    assert!(e.state.cycle.is_claimable(tile), "{}", geom::label(tile));
+    assert!(e.state.cycle.is_claimable(tile), "{}", board::label(tile));
     let price = e.view().claim_price.unwrap();
     let mut t = e.state.time;
     while !e.state.cycle.resources.covers(&price) {
@@ -469,7 +469,7 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
         squad: sq,
         tile: at("H8"),
     };
-    assert!(!geom::neighbors(at("H8")).any(|n| e.state.cycle.is_owned(n)));
+    assert!(!board::neighbors(at("H8")).any(|n| e.state.cycle.is_owned(n)));
     assert!(e.command(&far).is_err(), "not next to the territory");
     let found = Command::FoundDepartment {
         department: "dispatch_office".into(),

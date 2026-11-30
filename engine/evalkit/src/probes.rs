@@ -19,7 +19,7 @@ use crate::power;
 use crate::run::{Metrics, CHECKPOINTS};
 use crate::{payoff, strength};
 use idle_engine::client::api::Engine;
-use idle_engine::kernel::geom::ring;
+use idle_engine::data::board::ring;
 use idle_engine::mech::sim;
 use idle_engine::mech::state::Trace;
 use idle_engine::{mech::battle::UnitSpec, mech::routes};
@@ -286,7 +286,7 @@ impl Pace {
 /// right now, on the shortest route from the territory (1 tile for M + 1, 2 tiles for M + 2):
 /// how hard the frontier is, whatever the bot chooses to fight. Unrevealed tiles count too.
 fn winnable(e: &Engine, deepest: i32, ahead: i32) -> Option<f64> {
-    use idle_engine::kernel::geom::neighbors;
+    use idle_engine::data::board::neighbors;
     let cy = &e.state.cycle;
     let squad = cy.manned_squads().next()?.id;
     let (mut win, mut all) = (0.0, 0.0);

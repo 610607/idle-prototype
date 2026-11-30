@@ -12,7 +12,7 @@
 use super::{Bot, Outpost};
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::View;
-use idle_engine::kernel::geom;
+use idle_engine::data::board;
 use idle_engine::mech::battle::Outcome;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::routes;
@@ -35,7 +35,7 @@ fn mainland(e: &Engine, n: usize) -> Vec<bool> {
     seen[hq as usize] = true;
     let mut stack = vec![hq];
     while let Some(i) = stack.pop() {
-        for k in geom::neighbors(i) {
+        for k in board::neighbors(i) {
             if (k as usize) < n && cy.is_owned(k) && !seen[k as usize] {
                 seen[k as usize] = true;
                 stack.push(k);
@@ -61,7 +61,7 @@ fn corridor(v: &View, rift: u16) -> Option<Vec<u16>> {
         t.revealed && !t.owned && t.terrain != "barrier"
     };
     let next_to_ours = |i: u16| {
-        geom::neighbors(i).any(|k| {
+        board::neighbors(i).any(|k| {
             let t = &v.tiles[k as usize];
             t.owned && !t.alert
         })
@@ -84,7 +84,7 @@ fn corridor(v: &View, rift: u16) -> Option<Vec<u16>> {
         if depth[i as usize] + 1 >= MAX_GAP {
             continue;
         }
-        for k in geom::neighbors(i) {
+        for k in board::neighbors(i) {
             if (k as usize) < n && from[k as usize].is_none() && open(k) {
                 from[k as usize] = Some(i);
                 depth[k as usize] = depth[i as usize] + 1;
@@ -160,7 +160,7 @@ impl Bot {
             .filter_map(|t| {
                 let gap = owned
                     .iter()
-                    .map(|&o| geom::manhattan(o, t.i) as i32)
+                    .map(|&o| board::manhattan(o, t.i) as i32)
                     .min()?;
                 (2..=MAX_GAP).contains(&gap).then_some((gap, t.ring, t.i))
             })
@@ -239,7 +239,7 @@ impl Bot {
                     && !t.claimable
                     && t.terrain != "barrier"
                     && !t.enemies.is_empty()
-                    && geom::neighbors(t.i).any(enclave)
+                    && board::neighbors(t.i).any(enclave)
             })
             .map(|t| (t.ring, t.i))
             .collect();
@@ -263,7 +263,7 @@ impl Bot {
             targets
                 .iter()
                 .map(|&(_, t)| vec![t])
-                .filter(|r| !geom::neighbors(r[0]).any(|k| main[k as usize]))
+                .filter(|r| !board::neighbors(r[0]).any(|k| main[k as usize]))
                 .find(|r| wins(e, squad, r).is_some())
         });
         match route {

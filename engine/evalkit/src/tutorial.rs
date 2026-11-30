@@ -12,9 +12,9 @@
 //! `eval tutorial --record` writes it again from the bot.
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::session::Entry;
+use idle_engine::data::board;
 use idle_engine::data::hooks;
 use idle_engine::data::unlocks::{parse_label, System};
-use idle_engine::kernel::geom;
 use idle_engine::mech::advance;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::script;
@@ -381,7 +381,7 @@ fn frontier(e: &mut Engine, walk: &mut Walk, now: i64) -> Option<u16> {
                 && !t.enemies.is_empty()
                 && !WALLS.iter().any(|(w, _, _)| parse_label(w) == Some(t.i))
                 && (rank(t.i).0 < ORDER.len()
-                    || geom::neighbors(t.i).any(|n| v.tiles[n as usize].owned))
+                    || board::neighbors(t.i).any(|n| v.tiles[n as usize].owned))
         })
         .map(|t| t.i)
         .collect();

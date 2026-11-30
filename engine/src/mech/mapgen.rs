@@ -2,9 +2,9 @@
 //! Barriers (rivers, viaducts, walls), rifts out toward the edge, a few special tiles,
 //! the cycle's otherworld core on the edge, and city tiles grouped into named districts.
 
+use crate::data::board::{self, ring};
 use crate::data::{balance, content, Tag};
 use crate::kernel::entity::ContainerId;
-use crate::kernel::geom::{self, ring, TILES};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
 use crate::mech::pressure;
@@ -49,19 +49,19 @@ fn blank_tile(terrain: Terrain) -> Tile {
 
 /// Every passable tile reachable from HQ?
 fn connected(tiles: &[Tile]) -> bool {
-    let mut seen = vec![false; TILES];
+    let mut seen = vec![false; board::tiles()];
     let mut q = VecDeque::new();
-    seen[geom::HQ as usize] = true;
-    q.push_back(geom::HQ);
+    seen[board::hq() as usize] = true;
+    q.push_back(board::hq());
     while let Some(i) = q.pop_front() {
-        for n in geom::neighbors(i) {
+        for n in board::neighbors(i) {
             if !seen[n as usize] && tiles[n as usize].passable() {
                 seen[n as usize] = true;
                 q.push_back(n);
             }
         }
     }
-    (0..TILES).all(|i| seen[i] || !tiles[i].passable())
+    (0..board::tiles()).all(|i| seen[i] || !tiles[i].passable())
 }
 
 fn place_barriers(rng: &mut Rng, tiles: &mut [Tile]) {
@@ -69,16 +69,18 @@ fn place_barriers(rng: &mut Rng, tiles: &mut [Tile]) {
     for _ in 0..lines {
         // Start on an edge and wander inward, like a river or an elevated road.
         let side = rng.below(4) as i32;
-        let pos = rng.range(1, geom::SIZE - 2);
+        let (w, h) = (board::w(), board::h());
+        // Top and bottom edges run along a row, left and right along a column.
+        let pos = rng.range(1, if side % 2 == 0 { w } else { h } - 2);
         let (mut x, mut y, dx, dy) = match side {
             0 => (pos, 0, 0, 1),
-            1 => (geom::SIZE - 1, pos, -1, 0),
-            2 => (pos, geom::SIZE - 1, 0, -1),
+            1 => (w - 1, pos, -1, 0),
+            2 => (pos, h - 1, 0, -1),
             _ => (0, pos, 1, 0),
         };
         let len = rng.range(5, 9);
         for _ in 0..len {
-            if let Some(i) = geom::idx(x, y) {
+            if let Some(i) = board::idx(x, y) {
                 if ring(i) >= 2 && tiles[i as usize].terrain == Terrain::City {
                     tiles[i as usize].terrain = Terrain::Barrier;
                     if !connected(tiles) {
@@ -101,7 +103,7 @@ fn place_barriers(rng: &mut Rng, tiles: &mut [Tile]) {
                     y += dy;
                 }
             }
-            if ring(geom::idx(x.clamp(0, 14), y.clamp(0, 14)).unwrap()) < 2 {
+            if ring(board::idx(x.clamp(0, w - 1), y.clamp(0, h - 1)).unwrap()) < 2 {
                 break;
             }
         }
@@ -115,7 +117,7 @@ fn place_rifts(rng: &mut Rng, tiles: &mut [Tile]) {
     let mut guard = 0;
     while placed < count && guard < 2000 {
         guard += 1;
-        let i = rng.below(TILES as u32) as u16;
+        let i = rng.below(board::tiles() as u32) as u16;
         let r = ring(i);
         if r < 2 || tiles[i as usize].terrain != Terrain::City {
             continue;
@@ -129,7 +131,7 @@ fn place_rifts(rng: &mut Rng, tiles: &mut [Tile]) {
         } else if !rng.chance_bp(1500 * r) {
             continue;
         }
-        if geom::neighbors(i).any(|n| tiles[n as usize].terrain == Terrain::Rift) {
+        if board::neighbors(i).any(|n| tiles[n as usize].terrain == Terrain::Rift) {
             continue;
         }
         let kind = rng.pick(&c.rift_kinds).unwrap();
@@ -148,12 +150,12 @@ fn place_rifts(rng: &mut Rng, tiles: &mut [Tile]) {
 
 fn place_special(rng: &mut Rng, tiles: &mut [Tile], kind: SpecialKind, rings: (i32, i32)) {
     for _ in 0..500 {
-        let i = rng.below(TILES as u32) as u16;
+        let i = rng.below(board::tiles() as u32) as u16;
         let r = ring(i);
         if r < rings.0 || r > rings.1 || tiles[i as usize].terrain != Terrain::City {
             continue;
         }
-        if geom::neighbors(i).any(|n| tiles[n as usize].terrain == Terrain::Special) {
+        if board::neighbors(i).any(|n| tiles[n as usize].terrain == Terrain::Special) {
             continue;
         }
         tiles[i as usize].terrain = Terrain::Special;
@@ -164,12 +166,12 @@ fn place_special(rng: &mut Rng, tiles: &mut [Tile], kind: SpecialKind, rings: (i
 
 fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
     let c = content();
-    let mut order: Vec<u16> = (0..TILES as u16)
+    let mut order: Vec<u16> = (0..board::tiles() as u16)
         .filter(|i| tiles[*i as usize].terrain == Terrain::City)
         .collect();
     rng.shuffle(&mut order);
     let mut groups: Vec<Vec<u16>> = Vec::new();
-    let mut owner: Vec<Option<usize>> = vec![None; TILES];
+    let mut owner: Vec<Option<usize>> = vec![None; board::tiles()];
     for &start in &order {
         if owner[start as usize].is_some() {
             continue;
@@ -182,7 +184,7 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
         while group.len() < target && !frontier.is_empty() {
             let pick = rng.below(frontier.len() as u32) as usize;
             let from = frontier[pick];
-            let mut opts: Vec<u16> = geom::neighbors(from)
+            let mut opts: Vec<u16> = board::neighbors(from)
                 .filter(|n| {
                     tiles[*n as usize].terrain == Terrain::City && owner[*n as usize].is_none()
                 })
@@ -206,7 +208,7 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
         }
         let mut best: Option<usize> = None;
         for &t in &groups[gi] {
-            for n in geom::neighbors(t) {
+            for n in board::neighbors(t) {
                 if let Some(o) = owner[n as usize] {
                     if o != gi
                         && groups[o].len() + groups[gi].len() <= 6
@@ -299,8 +301,10 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
     let b = balance();
     let m = c.modifier(modifier).unwrap_or(&c.modifiers[0]);
     let mut rng = Rng::new(seed);
-    let mut tiles: Vec<Tile> = (0..TILES).map(|_| blank_tile(Terrain::City)).collect();
-    tiles[geom::HQ as usize].terrain = Terrain::Hq;
+    let mut tiles: Vec<Tile> = (0..board::tiles())
+        .map(|_| blank_tile(Terrain::City))
+        .collect();
+    tiles[board::hq() as usize].terrain = Terrain::Hq;
 
     place_barriers(&mut rng, &mut tiles);
     place_rifts(&mut rng, &mut tiles);
@@ -335,7 +339,7 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
     }
 
     let mut owned = Vec::new();
-    for i in 0..TILES as u16 {
+    for i in 0..board::tiles() as u16 {
         let r = pressure::level_at(i);
         let t = &mut tiles[i as usize];
         t.revealed = ring(i) <= 1;
@@ -391,7 +395,7 @@ pub fn preview(seed: u64, modifier: &str) -> MapPreview {
     MapPreview {
         seed,
         modifier: modifier.to_string(),
-        barriers: (0..TILES as u16)
+        barriers: (0..board::tiles() as u16)
             .filter(|i| g.tiles[*i as usize].terrain == Terrain::Barrier)
             .collect(),
         rifts: g
@@ -444,7 +448,7 @@ pub fn open(
     entry: &str,
 ) -> Vec<u16> {
     let mut opened = Vec::new();
-    for i in 0..TILES as u16 {
+    for i in 0..board::tiles() as u16 {
         let Some(d) = map.tile(i).filter(|d| d.behind.as_deref() == Some(entry)) else {
             continue;
         };
@@ -472,10 +476,12 @@ pub fn open(
 pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
     use crate::data::maps::MapTerrain;
     let b = balance();
-    let mut tiles: Vec<Tile> = (0..TILES).map(|_| blank_tile(Terrain::Barrier)).collect();
+    let mut tiles: Vec<Tile> = (0..board::tiles())
+        .map(|_| blank_tile(Terrain::Barrier))
+        .collect();
     let mut owned = Vec::new();
-    let mut zone: Vec<Option<u16>> = vec![None; TILES];
-    for i in 0..TILES as u16 {
+    let mut zone: Vec<Option<u16>> = vec![None; board::tiles()];
+    for i in 0..board::tiles() as u16 {
         let Some(d) = map.tile(i) else { continue };
         // A later chapter's tile: barrier until its script entry fires (`open`).
         if d.behind.is_some() {
@@ -496,7 +502,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
         .enumerate()
         .map(|(k, d)| {
             let id = k as u16;
-            let members: Vec<u16> = (0..TILES as u16)
+            let members: Vec<u16> = (0..board::tiles() as u16)
                 .filter(|i| zone[*i as usize] == Some(id))
                 .collect();
             District {
@@ -593,7 +599,7 @@ mod tests {
                     assert!(!t.waves.is_empty(), "seed {seed}: tile {i} has no enemies");
                 }
             }
-            assert_eq!(g.owned, [geom::HQ]);
+            assert_eq!(g.owned, [board::hq()]);
         }
     }
 

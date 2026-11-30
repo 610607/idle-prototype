@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 // `t` is the tile throughout this file, so the text lookup goes by `tr`.
 import { t as tr } from '../i18n';
 import { Icon } from '../icons';
+import { adjacent as touches, board, xy } from '../board';
 import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
 import { Cost, DIAL_NAMES, DryRunView, facilityDef, fmtIn, OUTCOME_NAMES, Section, shows, TagIO, useCtx } from './common';
 
@@ -292,18 +293,16 @@ function DefenseBlock({ t }: { t: TileView }) {
   );
 }
 
-/** Board width in tiles (the engine's `geom::N`). */
-const BOARD_N = 15;
-
 /** 重划: hand this tile of ours to a district next door (the engine says which moves it allows). */
 function ZoneBlock({ t }: { t: TileView }) {
   const { view, game, run } = useCtx();
-  const [x, y] = [t.i % BOARD_N, Math.floor(t.i / BOARD_N)];
+  const { w } = board();
+  const [x, y] = xy(t.i);
   const next = [
     x > 0 ? t.i - 1 : -1,
-    x < BOARD_N - 1 ? t.i + 1 : -1,
-    y > 0 ? t.i - BOARD_N : -1,
-    t.i + BOARD_N,
+    x < w - 1 ? t.i + 1 : -1,
+    y > 0 ? t.i - w : -1,
+    t.i + w,
   ]
     .map((i) => view.tiles[i])
     .filter((n): n is TileView => !!n && n.owned && n.district !== undefined && n.district !== t.district);
@@ -470,7 +469,7 @@ function EnemyBlock({ t }: { t: TileView }) {
   const { view, setRouteEdit, selectTile, toast, game } = useCtx();
   const routes = shows(view, 'routes');
   const dispatch = shows(view, 'dispatch');
-  const adjacent = t.border || view.tiles.some((x) => x.owned && Math.abs((x.i % 15) - (t.i % 15)) + Math.abs(Math.floor(x.i / 15) - Math.floor(t.i / 15)) === 1);
+  const adjacent = t.border || view.tiles.some((x) => x.owned && touches(x.i, t.i));
   return (
     <Section title={tr('tile.enemy.title')} icon="wave" tone="rift" hint={tr('tile.enemy.waves', { n: t.enemies.length })}>
       {/* On a fixed map squads walk through a claimable tile without a fight (as the text client

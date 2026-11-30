@@ -16,8 +16,8 @@ mod tactics;
 
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::{OpView, TideView, View};
+use idle_engine::data::board;
 use idle_engine::data::{ArmoryTarget, Resources};
-use idle_engine::kernel::geom;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::query::Post;
 use std::collections::BTreeMap;
@@ -210,7 +210,7 @@ fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Optio
         {
             return Some(vec![*t]);
         }
-        for n in geom::neighbors(*t) {
+        for n in board::neighbors(*t) {
             let p = e.preview_route(squad, &[n, *t]);
             if p.ok
                 && p.stopped.is_none()
@@ -237,7 +237,7 @@ fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
                 && !t.owned
                 && t.terrain != "barrier"
                 && !t.enemies.is_empty()
-                && geom::neighbors(t.i).any(|n| {
+                && board::neighbors(t.i).any(|n| {
                     let n = &v.tiles[n as usize];
                     n.owned && !n.alert
                 })
@@ -1028,7 +1028,7 @@ impl Bot {
                             && t.terrain == "city"
                             && t.usage == "housing"
                             && t.district == Some(d)
-                            && (f == "outpost" || geom::manhattan(t.i, tile) <= 1)
+                            && (f == "outpost" || board::manhattan(t.i, tile) <= 1)
                     })
                     .map(|t| t.i)
                     .collect();

@@ -311,7 +311,7 @@ mod tests {
             .operatives()
             .map(|o| crate::mech::operative::spec(o, s.cycle.equipment(o)))
             .collect();
-        let tile = crate::kernel::geom::neighbors(crate::kernel::geom::HQ)
+        let tile = crate::data::board::neighbors(crate::data::board::hq())
             .find(|n| !s.cycle.is_owned(*n))
             .unwrap();
         let input = crate::mech::routes::route_battle(&s, &specs, tile, false);
@@ -330,7 +330,7 @@ mod tests {
         let mut report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
             &s,
             &[],
-            crate::kernel::geom::neighbors(crate::kernel::geom::HQ)
+            crate::data::board::neighbors(crate::data::board::hq())
                 .next()
                 .unwrap(),
             false,

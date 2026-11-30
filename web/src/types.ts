@@ -857,7 +857,15 @@ export interface TagDef {
 }
 
 /** The numbers from engine/content/balance.json that the web shows in its own text. */
+/** The board's size and the HQ's column and row (engine `balance.json` `board`). */
+export interface BoardSize {
+  w: number;
+  h: number;
+  hq: [number, number];
+}
+
 export interface Balance {
+  board: BoardSize;
   surge_interval: number;
   tide_horizon: number;
   trust_policy: number;

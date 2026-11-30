@@ -2,8 +2,8 @@
 //! bindings and (later) UniFFI wrap this one type, so web and iOS can't drift apart.
 
 use crate::client::view::{self, TideView};
+use crate::data::board;
 use crate::data::{balance, Resources};
-use crate::kernel::geom;
 use crate::kernel::save;
 use crate::l10n::Text;
 use crate::mech::battle::{self, BattleReport};
@@ -684,7 +684,7 @@ impl Engine {
                     t!("delta.none")
                 } else {
                     v.iter()
-                        .map(|t| geom::label(*t))
+                        .map(|t| board::label(*t))
                         .collect::<Vec<_>>()
                         .join(" ")
                 }
@@ -911,7 +911,7 @@ impl Engine {
                 Post::Idle => None,
                 Post::Garrison { tile: t } if t == tile => None,
                 Post::Garrison { tile: t } => {
-                    Some(t!("view.garrison.busy_garrison", tile = geom::label(t)))
+                    Some(t!("view.garrison.busy_garrison", tile = board::label(t)))
                 }
                 Post::Squad { squad } => cy
                     .squad(squad)
@@ -1012,7 +1012,7 @@ impl Engine {
                 let st = trip.chain.iter().find(|s| s.tile == tile);
                 RouteStep {
                     tile,
-                    label: geom::label(tile),
+                    label: board::label(tile),
                     fought: r.is_some(),
                     outcome: r.map(|r| r.outcome),
                     rounds: r.map(|r| r.rounds).unwrap_or(0),
@@ -1140,7 +1140,7 @@ mod tests {
     fn dry_run_leaves_state_alone() {
         let mut e = started();
         let before = e.save();
-        let tile = crate::kernel::geom::neighbors(crate::kernel::geom::HQ)
+        let tile = crate::data::board::neighbors(crate::data::board::hq())
             .next()
             .unwrap();
         let d = e.dry_run(&Command::Build {

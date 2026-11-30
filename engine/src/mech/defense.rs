@@ -2,12 +2,12 @@
 //! Holding keeps wardenship; losing costs 25. At 0 the tile is on alert: it stops producing but
 //! never drops further and is never lost without the player.
 
+use crate::data::board;
 use crate::data::defs::Deploy;
 use crate::data::defs::Orders;
 use crate::data::hooks;
 use crate::data::maps::Pace;
 use crate::data::{balance, content, FacilityDef, FixtureDef, Row};
-use crate::kernel::geom;
 use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::mech::battle::{self, BattleInput, BattleKind, UnitSpec};
 use crate::mech::economy::{self, EconCalc};
@@ -16,7 +16,7 @@ use crate::mech::state::{EventKind, GameState, Terrain, TideEntry};
 use crate::{l10n, t, txt};
 
 pub fn slot_of(pace: &Pace, i: u16) -> i64 {
-    let (x, y) = geom::xy(i);
+    let (x, y) = board::xy(i);
     ((x * 3 + y * 5) as i64).rem_euclid(pace.surge_slots.max(1))
 }
 
@@ -289,7 +289,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             rec.record = true;
             let full = battle::simulate(&rec);
             let rid = state.store_report(full);
-            let label = geom::label(tile);
+            let label = board::label(tile);
             let lost = report
                 .lost_wave
                 .map(|w| txt!("event.surge.lost_wave", wave = w))
@@ -364,7 +364,7 @@ mod tests {
             .flat_map(|d| d.tiles.iter().map(move |t| (d.id, *t)))
             .filter(|(_, t)| cy.tile(*t).terrain == Terrain::City)
             .flat_map(|(d, t)| {
-                geom::neighbors(t)
+                board::neighbors(t)
                     .filter(move |n| {
                         cy.district_of(*n) == Some(d)
                             && cy.tile(*n).terrain == Terrain::City

@@ -5,9 +5,9 @@
 //! 玩家可以立区、撤区（`SetFormal`），也可以把自己的一格划到隔壁街区（`Zone`）：那一格摊到的
 //! 居民跟着走，信任按人数加权。重划不花钱；告急的格子不能划。
 
+use crate::data::board;
 use crate::data::maps::Zoning;
 use crate::data::{balance, content};
-use crate::kernel::geom;
 use crate::mech::state::{Cycle, GameState};
 use crate::mech::world;
 use crate::t;
@@ -90,7 +90,7 @@ fn joined(tiles: &[u16]) -> bool {
     let mut seen = vec![first];
     let mut k = 0;
     while k < seen.len() {
-        for n in geom::neighbors(seen[k]) {
+        for n in board::neighbors(seen[k]) {
             if tiles.contains(&n) && !seen.contains(&n) {
                 seen.push(n);
             }
@@ -104,7 +104,7 @@ fn joined(tiles: &[u16]) -> bool {
 pub fn zone(state: &mut GameState, tile: u16, district: u16) -> ActResult {
     let cy = &state.cycle;
     cy.tile_opt(tile).ok_or_else(|| t!("err.no_tile"))?;
-    let label = geom::label(tile);
+    let label = board::label(tile);
     let from = match cy.district_of(tile) {
         Some(d) if cy.is_owned(tile) => d,
         _ => return Err(t!("err.zoning_tile", tile = label)),
@@ -120,7 +120,7 @@ pub fn zone(state: &mut GameState, tile: u16, district: u16) -> ActResult {
     }
     let ours = |d: u16| -> Vec<u16> { cy.district_tiles(d).filter(|t| cy.is_owned(*t)).collect() };
     let there = ours(district);
-    if !there.iter().any(|t| geom::adjacent(*t, tile)) {
+    if !there.iter().any(|t| board::adjacent(*t, tile)) {
         return Err(t!("err.zoning_apart", tile = label));
     }
     let c = caps(cy);
@@ -171,7 +171,7 @@ mod tests {
         let mut s = sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
         let cy = &s.cycle;
-        let home = geom::neighbors(geom::HQ)
+        let home = board::neighbors(board::hq())
             .find_map(|t| cy.district_of(t))
             .expect("a district at home");
         let next = cy
@@ -180,7 +180,7 @@ mod tests {
                 d.id != home
                     && d.tiles
                         .iter()
-                        .any(|t| cy.district_tiles(home).any(|h| geom::adjacent(h, *t)))
+                        .any(|t| cy.district_tiles(home).any(|h| board::adjacent(h, *t)))
             })
             .map(|d| d.id)
             .expect("a district next door");
@@ -213,7 +213,7 @@ mod tests {
             .iter()
             .copied()
             .find(|t| {
-                ours(home).iter().any(|h| geom::adjacent(*h, *t))
+                ours(home).iter().any(|h| board::adjacent(*h, *t))
                     && joined(&there.iter().copied().filter(|x| x != t).collect::<Vec<_>>())
             })
             .expect("a tile to move");

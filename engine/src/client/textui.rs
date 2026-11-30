@@ -8,9 +8,9 @@
 //! and action JSON, session directory. It reads and writes files, so it stays out of wasm.
 use crate::client::api::{Engine, RoutePreview};
 use crate::client::view::{OpView, View};
+use crate::data::board::{self};
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Stat, Tag, Target};
-use crate::kernel::geom;
 use crate::mech::battle::Outcome;
 use crate::mech::commands::Command;
 use crate::mech::state::{Dial, Phase};
@@ -328,7 +328,7 @@ pub fn parse_label(s: &str) -> Option<u16> {
     let mut ch = s.chars();
     let col = ch.next()?.to_ascii_uppercase();
     let row: i32 = ch.as_str().parse().ok()?;
-    geom::idx(col as i32 - 'A' as i32, row - 1)
+    board::idx(col as i32 - 'A' as i32, row - 1)
 }
 
 /// A JSON command where tiles may be written as board labels ("H7").
@@ -748,8 +748,9 @@ fn op_short(o: &OpView) -> String {
 /// ? unknown, X barrier, H headquarters.
 fn map(v: &View) -> String {
     // A fixed map draws only its own rectangle (board labels stay as they are).
-    let n = geom::SIZE;
-    let (x0, y0, w, h) = v.bounds.map_or((0, 0, n, n), |b| (b.x, b.y, b.w, b.h));
+    let (x0, y0, w, h) = v
+        .bounds
+        .map_or((0, 0, board::w(), board::h()), |b| (b.x, b.y, b.w, b.h));
     let mut o = String::from("    ");
     for x in x0..x0 + w {
         o.push((b'A' + x as u8) as char);
@@ -758,7 +759,7 @@ fn map(v: &View) -> String {
     for y in y0..y0 + h {
         o += &format!("{:>3} ", y + 1);
         for x in x0..x0 + w {
-            let tv = &v.tiles[geom::idx(x, y).unwrap() as usize];
+            let tv = &v.tiles[board::idx(x, y).unwrap() as usize];
             o.push(if tv.terrain == "hq" {
                 'H'
             } else if tv.terrain == "barrier" {
@@ -1320,7 +1321,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     line(&mut o, t!("cli.board.squads"));
     for s in &v.squads {
         let members: Vec<String> = s.members.iter().map(|id| op_name(&v, *id)).collect();
-        let route: Vec<String> = s.route.iter().map(|x| geom::label(*x)).collect();
+        let route: Vec<String> = s.route.iter().map(|x| board::label(*x)).collect();
         let last = s
             .last
             .as_ref()
@@ -1357,7 +1358,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     );
                 }
                 if !trip.healed_at.is_empty() {
-                    let at: Vec<String> = trip.healed_at.iter().map(|x| geom::label(*x)).collect();
+                    let at: Vec<String> = trip.healed_at.iter().map(|x| board::label(*x)).collect();
                     text += &t!("cli.board.route_healed", tiles = at.join(" "));
                 }
                 text
@@ -1397,7 +1398,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     list(&members)
                 },
                 route = if route.is_empty() && !s.parked.is_empty() {
-                    let kept: Vec<String> = s.parked.iter().map(|x| geom::label(*x)).collect();
+                    let kept: Vec<String> = s.parked.iter().map(|x| board::label(*x)).collect();
                     t!("cli.board.parked", route = kept.join("→"))
                 } else if route.is_empty() {
                     t!("cli.board.no_route")
@@ -1432,7 +1433,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             x.revealed
                 && !x.owned
                 && x.terrain != "barrier"
-                && geom::neighbors(x.i).any(|n| v.tiles[n as usize].owned)
+                && board::neighbors(x.i).any(|n| v.tiles[n as usize].owned)
         })
         .map(|x| {
             t!(
@@ -1719,7 +1720,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 },
                 tile = x.label,
                 name = name,
-                near = geom::label(l.near),
+                near = board::label(l.near),
                 category = l.category,
                 pct = l.pct.abs()
             )
@@ -2011,7 +2012,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         let ringed = rings.len();
         let mut tries = rings;
         tries.push(vec![*tile]);
-        tries.extend(geom::neighbors(*tile).map(|n| vec![n, *tile]));
+        tries.extend(board::neighbors(*tile).map(|n| vec![n, *tile]));
         for (k, r) in tries.into_iter().enumerate() {
             let p = e.preview_route(squad, &r);
             if !p.ok || (k < ringed && !p.closed) {
@@ -2030,7 +2031,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
             }
         }
         if let Some((r, p)) = best {
-            let labels: Vec<String> = r.iter().map(|x| geom::label(*x)).collect();
+            let labels: Vec<String> = r.iter().map(|x| board::label(*x)).collect();
             let key = if p.seconds.is_some() {
                 "cli.route.option_secs"
             } else {
@@ -2074,7 +2075,7 @@ fn laps_line(l: &crate::client::api::LapsPreview) -> String {
     use crate::client::api::Verdict;
     let n = l.laps.len();
     let last = l.laps.last().expect("a laps preview has a lap");
-    let at = last.tile.map(geom::label).unwrap_or_default();
+    let at = last.tile.map(board::label).unwrap_or_default();
     let station = last.station.unwrap_or(0);
     match last.verdict {
         Verdict::Clear if l.steady => t!("cli.board.laps_steady", n = n, hp = last.hp_pct),
@@ -2160,7 +2161,7 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
     // Next to ground of ours that is not in alert (`actions::dispatch`).
     let cy = &e.state.cycle;
     let near: Vec<bool> = (0..cy.tile_count() as u16)
-        .map(|i| geom::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n)))
+        .map(|i| board::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n)))
         .collect();
     for x in v.tiles.iter().filter(|x| {
         x.revealed
@@ -2233,7 +2234,7 @@ const DISPATCH_SHOWN: usize = 6;
 fn labels(tiles: &[u16]) -> String {
     tiles
         .iter()
-        .map(|x| geom::label(*x))
+        .map(|x| board::label(*x))
         .collect::<Vec<_>>()
         .join("→")
 }
@@ -2298,11 +2299,11 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         if !p.ok {
             continue;
         }
-        let next = p.next.map(geom::label).unwrap_or_default();
+        let next = p.next.map(board::label).unwrap_or_default();
         let label = match (&p.stop, &p.first) {
             (Some(st), _) => t!(
                 "cli.advance.option_stop",
-                tile = geom::label(tile),
+                tile = board::label(tile),
                 path = labels(&p.path),
                 why = st.text
             ),
@@ -2312,7 +2313,7 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
                 } else {
                     "cli.advance.option"
                 },
-                tile = geom::label(tile),
+                tile = board::label(tile),
                 path = labels(&p.path),
                 next = next,
                 outcome = outcome(f.outcome),
@@ -2488,12 +2489,12 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         });
     }
     if let Some(first) = hopeless.first() {
-        let labels: Vec<String> = hopeless.iter().map(|x| geom::label(*x)).collect();
+        let labels: Vec<String> = hopeless.iter().map(|x| board::label(*x)).collect();
         m.push(Item {
             label: t!(
                 "cli.menu.abandon",
                 tiles = labels.join(" "),
-                tile = geom::label(*first)
+                tile = board::label(*first)
             ),
             cmd: Command::Abandon { tile: *first },
         });
@@ -2519,7 +2520,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             m.push(Item {
                 label: t!(
                     "cli.menu.garrison",
-                    tile = geom::label(*tile),
+                    tile = board::label(*tile),
                     name = o.name,
                     hp = o.hp_left_pct,
                     busy = o
@@ -2622,7 +2623,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             label: t!(
                 "cli.menu.build",
                 name = f.name,
-                tile = geom::label(tile),
+                tile = board::label(tile),
                 district = district,
                 idle = idle,
                 jobs = f.jobs,
@@ -2707,7 +2708,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 label: t!(
                     "cli.menu.place_building",
                     name = crate::l10n::name("facility", d).render(),
-                    tile = geom::label(*tile)
+                    tile = board::label(*tile)
                 ),
                 cmd,
             });

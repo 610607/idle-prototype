@@ -15,9 +15,9 @@
 #[allow(dead_code)]
 use evalkit::synergy;
 
+use idle_engine::data::board::ring;
 use idle_engine::data::sentence::{Sentence, Switch};
 use idle_engine::data::{balance, Row, Tag};
-use idle_engine::kernel::geom::ring;
 use idle_engine::mech::battle::{self, enemy_spec, BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::defense::militia_units;
 use idle_engine::mech::state::Terrain;

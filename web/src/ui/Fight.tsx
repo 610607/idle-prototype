@@ -5,17 +5,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../engine/client';
 import { BoardIcon } from '../icons';
+import { xy } from '../board';
 import type { BattleReport, LogEntry, Outcome, SquadView, TripView, View } from '../types';
 import { reducedMotion } from './Fx';
 import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
 
 // Same grid as the board (Board.tsx).
-const N = 15;
 const C = 32;
 
 type Pt = [number, number];
 function center(i: number): Pt {
-  return [(i % N) * C + C / 2, Math.floor(i / N) * C + C / 2];
+  const [x, y] = xy(i);
+  return [x * C + C / 2, y * C + C / 2];
 }
 const lerp = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 

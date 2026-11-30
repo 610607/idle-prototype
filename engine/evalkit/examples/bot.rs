@@ -3,7 +3,7 @@
 use bot::step;
 use evalkit::bot;
 use idle_engine::client::api::Engine;
-use idle_engine::kernel::geom;
+use idle_engine::data::board;
 use idle_engine::mech::commands::Command;
 
 const T0: i64 = 1_700_000_000;
@@ -44,7 +44,7 @@ fn main() {
                         "  h{h} {} members {:?} route {:?} last {:?} down {}",
                         s.name,
                         s.members,
-                        s.route.iter().map(|t| geom::label(*t)).collect::<Vec<_>>(),
+                        s.route.iter().map(|t| board::label(*t)).collect::<Vec<_>>(),
                         last,
                         s.members
                             .iter()

@@ -17,7 +17,7 @@ use crate::game::{deepest_owned, fightable, spendable};
 use crate::probes::{Hour, Probes};
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::{self, session::Entry};
-use idle_engine::kernel::geom::ring;
+use idle_engine::data::board::ring;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::state::Trace;
 use serde::{Deserialize, Serialize};

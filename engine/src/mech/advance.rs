@@ -10,8 +10,8 @@
 //! Once the target is cleared the order ends with an event.
 
 use crate::data::balance;
+use crate::data::board;
 use crate::data::sentence::MapMark;
-use crate::kernel::geom;
 use crate::l10n::Text;
 use crate::mech::routes;
 use crate::mech::state::{
@@ -71,7 +71,7 @@ pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
         if !cy.is_owned(i) {
             continue;
         }
-        for v in geom::neighbors(i) {
+        for v in board::neighbors(i) {
             if cy.is_owned(v) || !enterable(cy, cross, fog, v) {
                 continue;
             }
@@ -90,7 +90,7 @@ pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
         if u == target {
             break;
         }
-        for v in geom::neighbors(u) {
+        for v in board::neighbors(u) {
             if cy.is_owned(v) || !enterable(cy, cross, fog, v) {
                 continue;
             }
@@ -136,7 +136,7 @@ pub fn order(state: &GameState, squad: u32, target: u16) -> Result<Vec<u16>, Str
     if target as usize >= cy.tile_count() {
         return Err(t!("err.no_tile"));
     }
-    let label = geom::label(target);
+    let label = board::label(target);
     let tile = cy.tile(target);
     let (cross, fog) = reach(state, squad);
     if !tile.passable() && !cross {
@@ -209,7 +209,7 @@ pub fn check(state: &GameState, squad: u32, route: &[u16]) -> Result<(), Advance
         .find(|r| r.outcome != crate::mech::battle::Outcome::Victory)
         .map(|r| r.tile);
     if let Some(at) = trip.stopped_at.or(lost) {
-        let label = geom::label(at);
+        let label = board::label(at);
         return Err(if trip.stop_hp {
             stop(
                 StopKind::LowHp,
@@ -249,7 +249,7 @@ pub fn prepare(state: &mut GameState, squad: u32) -> bool {
             txt!(
                 "event.advance.done",
                 squad = name,
-                tile = geom::label(target)
+                tile = board::label(target)
             ),
             Some(target),
             None,
@@ -261,7 +261,7 @@ pub fn prepare(state: &mut GameState, squad: u32) -> bool {
         None => Err(stop(
             StopKind::NoPath,
             None,
-            txt!("advance.why.no_path", tile = geom::label(target)),
+            txt!("advance.why.no_path", tile = board::label(target)),
         )),
         Some(way) => {
             let route = trip_route(&state.cycle, &way);
@@ -360,9 +360,9 @@ mod tests {
         let gate = tile("H7");
         let way = path(&s, sq, gate).expect("a way to the gate");
         assert_eq!(*way.last().unwrap(), gate);
-        assert!(geom::neighbors(way[0]).any(|n| s.cycle.is_owned(n)));
+        assert!(board::neighbors(way[0]).any(|n| s.cycle.is_owned(n)));
         for w in way.windows(2) {
-            assert!(geom::adjacent(w[0], w[1]));
+            assert!(board::adjacent(w[0], w[1]));
         }
         let route = trip_route(&s.cycle, &way);
         assert_eq!(route.last(), next_fight(&s.cycle, &way).as_ref());

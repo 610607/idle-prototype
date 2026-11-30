@@ -110,7 +110,7 @@ fn people_and_buildings_do_not_fit_each_others_places() {
 /// save, and every tile's district is read from the districts' own lists.
 #[test]
 fn territory_is_a_container_of_the_faction() {
-    use idle_engine::kernel::geom;
+    use idle_engine::data::board;
     use idle_engine::mech::query::{FACTION, LAND, SHELF};
     let mut e = started(3);
     let (a, b) = plots(&mut e);
@@ -118,7 +118,7 @@ fn territory_is_a_container_of_the_faction() {
     for c in [LAND, SHELF] {
         assert_eq!(cy.entities.container(c).unwrap().owner, Some(FACTION));
     }
-    let mut want = vec![geom::HQ, a, b];
+    let mut want = vec![board::hq(), a, b];
     want.sort();
     assert_eq!(cy.owned_tiles().collect::<Vec<_>>(), want);
     cy.cede(a);

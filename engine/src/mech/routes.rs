@@ -7,9 +7,9 @@
 //! back (`Trip::stopped_at`) and keeps patrolling the ground behind it, so idle offense never loses.
 //! Fighting through anyway is the player's call (`Command::Assault`), and a lost hard fight rests.
 
+use crate::data::board;
 use crate::data::sentence::MapMark;
 use crate::data::{balance, content, Resources};
-use crate::kernel::geom;
 use crate::mech::battle::{self, BattleInput, Outcome, UnitSpec};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
@@ -57,20 +57,20 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
         }
         let t = cy.tile(i);
         if !t.passable() && !cross {
-            return Err(t!("err.route_barrier", tile = geom::label(i)));
+            return Err(t!("err.route_barrier", tile = board::label(i)));
         }
         if !t.revealed && !fog {
-            return Err(t!("err.route_fog", tile = geom::label(i)));
+            return Err(t!("err.route_fog", tile = board::label(i)));
         }
         if route[..k].contains(&i) {
             return Err(t!("err.route_repeat"));
         }
         if k == 0 {
-            let ok = cy.is_owned(i) || geom::neighbors(i).any(|n| cy.is_owned(n));
+            let ok = cy.is_owned(i) || board::neighbors(i).any(|n| cy.is_owned(n));
             if !ok {
                 return Err(t!("err.route_start"));
             }
-        } else if !geom::adjacent(route[k - 1], i) {
+        } else if !board::adjacent(route[k - 1], i) {
             return Err(t!("err.route_adjacent"));
         }
     }
@@ -87,12 +87,12 @@ pub fn anchor(cy: &Cycle, route: &[u16]) -> Option<u16> {
 fn anchor_by(route: &[u16], home: impl Fn(u16) -> bool) -> Option<u16> {
     let (&first, &last) = (route.first()?, route.last()?);
     if home(first) {
-        return (route.len() >= 4 && geom::adjacent(first, last)).then_some(first);
+        return (route.len() >= 4 && board::adjacent(first, last)).then_some(first);
     }
     if route.len() < 3 {
         return None;
     }
-    geom::neighbors(first).find(|&w| home(w) && geom::adjacent(w, last) && !route.contains(&w))
+    board::neighbors(first).find(|&w| home(w) && board::adjacent(w, last) && !route.contains(&w))
 }
 
 /// The ground of ours a 环线 would come back to if it were not in alert: `Some` for a ring that
@@ -113,7 +113,7 @@ pub fn outpost(cy: &Cycle, route: &[u16]) -> Option<i64> {
     let home = |w: u16| cy.is_owned(w) && !cy.is_alert(w);
     let base = anchor(cy, route)
         .or_else(|| home(first).then_some(first))
-        .or_else(|| geom::neighbors(first).find(|&w| home(w)))?;
+        .or_else(|| board::neighbors(first).find(|&w| home(w)))?;
     let hq = crate::mech::cost::hq(cy);
     let mut seen = vec![hq];
     let mut k = 0;
@@ -121,26 +121,26 @@ pub fn outpost(cy: &Cycle, route: &[u16]) -> Option<i64> {
         if seen[k] == base {
             return None;
         }
-        for n in geom::neighbors(seen[k]) {
+        for n in board::neighbors(seen[k]) {
             if cy.is_owned(n) && !seen.contains(&n) {
                 seen.push(n);
             }
         }
         k += 1;
     }
-    Some(geom::manhattan(hq, base) as i64)
+    Some(board::manhattan(hq, base) as i64)
 }
 
 /// The smallest 环线 through `tile`: the 2×2 blocks holding it and one tile of ours (not in
 /// alert), as routes over the other three, starting next to ours.
 pub fn rings(cy: &Cycle, tile: u16) -> Vec<Vec<u16>> {
-    let (x, y) = geom::xy(tile);
+    let (x, y) = board::xy(tile);
     let mut out = vec![];
     for (dx, dy) in [(0, 0), (-1, 0), (0, -1), (-1, -1)] {
         // The block clockwise from its top-left corner.
         let cells: Vec<u16> = [(0, 0), (1, 0), (1, 1), (0, 1)]
             .into_iter()
-            .filter_map(|(a, b)| geom::idx(x + dx + a, y + dy + b))
+            .filter_map(|(a, b)| board::idx(x + dx + a, y + dy + b))
             .collect();
         if cells.len() < 4 {
             continue;
@@ -171,7 +171,7 @@ pub fn exclusive(state: &GameState, squad: u32, route: &[u16]) -> Result<(), Str
         {
             return Err(t!(
                 "err.route_taken",
-                tile = geom::label(i),
+                tile = board::label(i),
                 squad = s.name.clone()
             ));
         }
@@ -555,7 +555,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
         }
         wins += 1;
         let i = r.tile as usize;
-        let label = geom::label(r.tile);
+        let label = board::label(r.tile);
         let special = state.cycle.tile(i as u16).special;
         if special == Some(SpecialKind::Core) && !state.cycle.tile(i as u16).special_done {
             state.cycle.tile_mut(i as u16).special_done = true;
@@ -661,7 +661,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
         let lost_at = trip
             .results
             .last()
-            .map(|r| geom::label(r.tile))
+            .map(|r| board::label(r.tile))
             .unwrap_or_default();
         let rid = trip.results.last().and_then(|r| r.report);
         let key = match trip.outcome {
@@ -702,7 +702,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
             };
             state.event(
                 EventKind::Trip,
-                txt!(key, squad = name, tile = geom::label(at)),
+                txt!(key, squad = name, tile = board::label(at)),
                 Some(at),
                 None,
                 trip.stop_report,
@@ -767,7 +767,7 @@ fn stand_by_or_resume(state: &mut GameState, si: usize) {
         sq.parked = std::mem::take(&mut sq.route);
         state.event(
             EventKind::Trip,
-            txt!("event.trip.parked", squad = name, tile = geom::label(at)),
+            txt!("event.trip.parked", squad = name, tile = board::label(at)),
             Some(at),
             None,
             None,
@@ -789,7 +789,7 @@ fn stand_by_or_resume(state: &mut GameState, si: usize) {
         sq.deploy = true;
         state.event(
             EventKind::Trip,
-            txt!("event.trip.resumed", squad = name, tile = geom::label(at)),
+            txt!("event.trip.resumed", squad = name, tile = board::label(at)),
             Some(at),
             None,
             None,
@@ -818,7 +818,7 @@ mod tests {
                     && t.revealed
                     && t.passable()
                     && !t.waves.is_empty()
-                    && geom::neighbors(i).any(|n| cy.is_owned(n))
+                    && board::neighbors(i).any(|n| cy.is_owned(n))
             })
             .expect("a front tile")
     }
@@ -931,8 +931,8 @@ mod tests {
 
     /// The 2×2 block right-below the HQ: the three tiles around it, in walking order.
     fn block() -> [u16; 3] {
-        let (x, y) = geom::xy(geom::HQ);
-        [(1, 0), (1, 1), (0, 1)].map(|(a, b)| geom::idx(x + a, y + b).unwrap())
+        let (x, y) = board::xy(board::hq());
+        [(1, 0), (1, 1), (0, 1)].map(|(a, b)| board::idx(x + a, y + b).unwrap())
     }
 
     #[test]
@@ -946,9 +946,9 @@ mod tests {
         }
         let pace = s.cycle.pace();
         assert_eq!(anchor(&s.cycle, &ring), None, "all ours: starts at home");
-        let mut whole = vec![geom::HQ];
+        let mut whole = vec![board::hq()];
         whole.extend(ring);
-        assert_eq!(anchor(&s.cycle, &whole), Some(geom::HQ));
+        assert_eq!(anchor(&s.cycle, &whole), Some(board::hq()));
         assert_eq!(anchor(&s.cycle, &whole[..3]), None, "three tiles: no ring");
         crate::mech::actions::set_route(&mut s, sq, &whole).unwrap();
         let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
@@ -967,7 +967,7 @@ mod tests {
             pace.trip_secs(3 * pace.travel_owned, 0, 0)
         );
         // An anchor in alert is no anchor.
-        s.cycle.tile_mut(geom::HQ).warden = 0;
+        s.cycle.tile_mut(board::hq()).warden = 0;
         assert_eq!(anchor(&s.cycle, &whole), None);
     }
 
@@ -975,7 +975,7 @@ mod tests {
     fn a_ring_whose_ground_falls_into_alert_is_put_away_until_it_is_held_again() {
         let mut s = started(3);
         let sq = squad(&s);
-        let mut whole = vec![geom::HQ];
+        let mut whole = vec![board::hq()];
         for i in block() {
             s.cycle.annex(i);
             s.cycle.tile_mut(i).warden = balance().warden_max;
@@ -983,8 +983,8 @@ mod tests {
         }
         crate::mech::actions::set_route(&mut s, sq, &whole).unwrap();
         let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
-        s.cycle.tile_mut(geom::HQ).warden = 0;
-        assert_eq!(lost_ground(&s.cycle, &whole), Some(geom::HQ));
+        s.cycle.tile_mut(board::hq()).warden = 0;
+        assert_eq!(lost_ground(&s.cycle, &whole), Some(board::hq()));
         assert_eq!(lost_ground(&s.cycle, &whole[1..3]), None, "never a ring");
         // The lap under way is finished, then the squad stands by with the ring put away.
         let now = s.time;
@@ -996,7 +996,7 @@ mod tests {
         assert!(q.route.is_empty() && q.trip.is_none());
         assert_eq!(q.parked, whole);
         // Held again: the ring is taken up where it was.
-        s.cycle.tile_mut(geom::HQ).warden = balance().warden_max;
+        s.cycle.tile_mut(board::hq()).warden = balance().warden_max;
         assert!(try_start(&mut s, sq, trip.end));
         let q = s.cycle.squad(sq).unwrap();
         assert_eq!(q.route, whole);
@@ -1012,15 +1012,15 @@ mod tests {
             .find(|&i| {
                 s.cycle.tile(i).passable()
                     && !s.cycle.is_owned(i)
-                    && !geom::neighbors(i).any(|n| s.cycle.is_owned(n))
+                    && !board::neighbors(i).any(|n| s.cycle.is_owned(n))
             })
             .unwrap();
         s.cycle.annex(far);
         s.cycle.tile_mut(far).warden = balance().warden_max;
         s.cycle.tile_mut(far).revealed = true;
-        let steps = geom::manhattan(geom::HQ, far) as i64;
+        let steps = board::manhattan(board::hq(), far) as i64;
         assert_eq!(outpost(&s.cycle, &[far]), Some(steps));
-        assert_eq!(outpost(&s.cycle, &[geom::HQ]), None);
+        assert_eq!(outpost(&s.cycle, &[board::hq()]), None);
         crate::mech::actions::set_route(&mut s, sq, &[far]).unwrap();
         let first = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         assert_eq!(first.deploy, steps * balance().deploy_step_secs);
@@ -1062,9 +1062,9 @@ mod tests {
         assert_eq!(taken(&s.cycle, b), vec![f]);
         assert!(taken(&s.cycle, a).is_empty());
         // Standing routes share no ground of ours either; a one-off trip may cross it.
-        crate::mech::actions::set_route(&mut s, a, &[geom::HQ]).unwrap();
-        assert!(exclusive(&s, b, &[geom::HQ]).is_err());
+        crate::mech::actions::set_route(&mut s, a, &[board::hq()]).unwrap();
+        assert!(exclusive(&s, b, &[board::hq()]).is_err());
         s.cycle.squads_mut().find(|q| q.id == a).unwrap().once = true;
-        assert!(exclusive(&s, b, &[geom::HQ]).is_ok());
+        assert!(exclusive(&s, b, &[board::hq()]).is_ok());
     }
 }

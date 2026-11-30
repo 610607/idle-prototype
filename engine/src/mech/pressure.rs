@@ -1,14 +1,14 @@
 //! 难度和压力：一格的进攻难度、来潮强度、研究池开到哪。
 //!
 //! 玩法里凡是要问“这里有多难”“来潮有多强”“研究开到哪”的，都问这里，不直接读几何上的环
-//! （`kernel::geom::ring`）。设计 v2 分两步换实现（docs/design-v2-plan.md）：阶段 1 起来潮
+//! （`data::board::ring`）。设计 v2 分两步换实现（docs/design-v2-plan.md）：阶段 1 起来潮
 //! 强度跟统计分数走（[`threat`]）；进攻难度现在仍按环，阶段 2 换成按异界源算。换实现时只改
 //! 这个文件。
 //!
 //! 几何上的环仍然可以用来摆地图（障碍、裂隙、特殊格放在哪几环）和算视野，那些不是难度。
 
 use crate::data::balance;
-use crate::kernel::geom::{ring, TILES};
+use crate::data::board::{self, ring};
 use crate::mech::state::{Cycle, GameState};
 
 /// 一格的层级：0 是总部，越大越难。地图生成时用它定镇守度、原住民、敌人的波数和种类。
@@ -139,7 +139,9 @@ pub fn deepest_of(cy: &Cycle, tiles: &[u16]) -> i32 {
 
 /// 每一层有几格（显示和测试用）。
 pub fn tiles_at_level(level: i32) -> usize {
-    (0..TILES as u16).filter(|i| level_at(*i) == level).count()
+    (0..board::tiles() as u16)
+        .filter(|i| level_at(*i) == level)
+        .count()
 }
 
 #[cfg(test)]
@@ -148,7 +150,7 @@ mod tests {
 
     #[test]
     fn levels_follow_rings_for_now() {
-        assert_eq!(level_at(crate::kernel::geom::HQ), 0);
+        assert_eq!(level_at(crate::data::board::hq()), 0);
         assert_eq!(tiles_at_level(1), 8);
         assert_eq!(tiles_at_level(7), 56);
     }

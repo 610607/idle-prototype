@@ -2,8 +2,8 @@
 //! 其余队友接着打，路过医疗建筑回血，治疗按缺的比例指数收费，用药线在家自动治、守住保留线。
 
 use idle_engine::client::api::Engine;
+use idle_engine::data::board;
 use idle_engine::data::{balance, hooks};
-use idle_engine::kernel::geom;
 use idle_engine::mech::battle::{self, Outcome};
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::medic;
@@ -36,11 +36,11 @@ fn fronts(s: &GameState) -> Vec<u16> {
                 && t.revealed
                 && t.passable()
                 && !t.waves.is_empty()
-                && geom::neighbors(*i).any(|n| cy.is_owned(n))
+                && board::neighbors(*i).any(|n| cy.is_owned(n))
         })
         .map(|(i, _)| i)
         .collect();
-    v.sort_by_key(|i| (geom::ring(*i), *i));
+    v.sort_by_key(|i| (board::ring(*i), *i));
     v
 }
 
@@ -148,7 +148,7 @@ fn a_member_downed_on_the_way_is_carried_and_the_rest_fight_on() {
         let ms = members(&e.state);
         let f = fronts(&e.state);
         let Some((a, b)) = f.iter().find_map(|&a| {
-            geom::neighbors(a)
+            board::neighbors(a)
                 .find(|n| {
                     let t = e.state.cycle.tile(*n);
                     !e.state.cycle.is_owned(*n) && t.revealed && t.passable() && !t.waves.is_empty()
@@ -196,13 +196,13 @@ fn a_medical_building_on_the_way_heals_the_squad() {
         let sq = squad(&e.state);
         let ms = members(&e.state);
         let cy = &e.state.cycle;
-        let hq = geom::HQ;
+        let hq = board::hq();
         // An HQ neighbour to own as the clinic, with two unowned enemy tiles around it.
-        let pick = geom::neighbors(hq).find_map(|c| {
+        let pick = board::neighbors(hq).find_map(|c| {
             if cy.tile(c).terrain != Terrain::City {
                 return None;
             }
-            let around: Vec<u16> = geom::neighbors(c)
+            let around: Vec<u16> = board::neighbors(c)
                 .filter(|n| {
                     let t = cy.tile(*n);
                     *n != hq
@@ -475,7 +475,7 @@ fn a_garrison_keeps_its_wounds() {
     for seed in 0..10 {
         let mut e = started(seed);
         let cy = &e.state.cycle;
-        let Some(tile) = geom::neighbors(geom::HQ)
+        let Some(tile) = board::neighbors(board::hq())
             .find(|n| cy.tile(*n).terrain == Terrain::City && !cy.tile(*n).waves.is_empty())
         else {
             continue;

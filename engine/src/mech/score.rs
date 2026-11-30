@@ -193,7 +193,7 @@ mod tests {
     fn a_tile_on_alert_drops_out_of_the_score_and_the_threat() {
         let mut s = new_game(7, 1_000_000_000 - 1_000_000_000 % 3600, "test");
         choose_map(&mut s, 0).unwrap();
-        let tile = crate::kernel::geom::neighbors(crate::kernel::geom::HQ)
+        let tile = crate::data::board::neighbors(crate::data::board::hq())
             .find(|n| s.cycle.tile(*n).claimable_kind())
             .expect("a claimable neighbour of HQ");
         s.cycle.tile_mut(tile).warden = balance().warden_max;
