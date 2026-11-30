@@ -11,7 +11,15 @@ export class WasmEngine {
     static balance(): string;
     command(json: string): string;
     static content(): string;
+    /**
+     * Debug: run a debug command (`mech::scene::DebugCmd` as JSON); returns the ack JSON.
+     */
+    debug(json: string): string;
     dry_run(json: string): string;
+    /**
+     * Debug: this game written as a scene file.
+     */
+    export_scene(): string;
     garrison_options(tile: number): string;
     static load(save: string): WasmEngine;
     constructor(seed: number, now: number, device: string);
@@ -43,7 +51,23 @@ export class WasmEngine {
      */
     static resources(): string;
     revision(): number;
+    /**
+     * 本局套路（`Engine::routine`），JSON。
+     */
+    routine(): string;
     save(): string;
+    /**
+     * Debug: a built-in scene (`engine/scenes/<name>.json`, docs/debug.md) at `now`.
+     */
+    static scene(name: string, now: number, device: string): WasmEngine;
+    /**
+     * Debug: a scene from its JSON (an exported or hand-written scene file).
+     */
+    static scene_json(json: string, now: number, device: string): WasmEngine;
+    /**
+     * Debug: the built-in scene names, as a JSON array.
+     */
+    static scenes(): string;
     time(): number;
     trip_battle(squad: number, tile: number): string;
     view(): string;
@@ -58,7 +82,9 @@ export interface InitOutput {
     readonly wasmengine_balance: () => [number, number];
     readonly wasmengine_command: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_content: () => [number, number];
+    readonly wasmengine_debug: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_dry_run: (a: number, b: number, c: number) => [number, number];
+    readonly wasmengine_export_scene: (a: number) => [number, number];
     readonly wasmengine_garrison_options: (a: number, b: number) => [number, number];
     readonly wasmengine_load: (a: number, b: number) => [number, number, number];
     readonly wasmengine_new: (a: number, b: number, c: number, d: number) => number;
@@ -71,7 +97,11 @@ export interface InitOutput {
     readonly wasmengine_report: (a: number, b: number) => [number, number];
     readonly wasmengine_resources: () => [number, number];
     readonly wasmengine_revision: (a: number) => number;
+    readonly wasmengine_routine: (a: number) => [number, number];
     readonly wasmengine_save: (a: number) => [number, number];
+    readonly wasmengine_scene: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wasmengine_scene_json: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wasmengine_scenes: () => [number, number];
     readonly wasmengine_time: (a: number) => number;
     readonly wasmengine_trip_battle: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_view: (a: number) => [number, number];

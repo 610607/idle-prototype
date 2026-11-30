@@ -1,0 +1,10 @@
+{
+  "_doc": "The research pick is on screen: an archive stands, one doctrine is held, three to choose from.",
+  "seed": 0,
+  "elapsed_hours": 10,
+  "own": ["H7", "G8", "I8", "H9"],
+  "build": { "H9": "archive" },
+  "doctrines": ["react"],
+  "research_offer": true,
+  "resources": { "scrap": 180, "parts": 20, "intel": 40, "medicine": 20 }
+}

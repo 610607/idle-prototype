@@ -1,0 +1,23 @@
+{
+  "_doc": "The last hour before collapsing the cycle: a grown territory, buildings, doctrines and gear, the second cycle under way.",
+  "seed": 0,
+  "elapsed_hours": 70,
+  "org_exp": 260,
+  "cycles": 1,
+  "rules": { "auto_claim": true, "auto_recruit": true, "auto_counter": true },
+  "own": ["H7", "G8", "I8", "H9", "G7", "I7", "G9", "I9", "H6", "F8", "J8", "H10", "I6", "J7"],
+  "build": { "G7": "scrapyard", "I7": "workshop", "G9": "clinic", "I9": "archive", "H9": "generator", "F8": "market", "J8": "barricade" },
+  "crew": [
+    { "class": "vanguard", "rarity": 2, "squad": 0, "item": "riot_shield" },
+    { "class": "technician", "rarity": 1, "squad": 0 },
+    { "class": "marksman", "rarity": 2, "squad": 0 },
+    { "class": "striker", "rarity": 1, "squad": 1 },
+    { "class": "occultist", "rarity": 2, "squad": 1, "item": "rift_ink" },
+    { "class": "medic", "rarity": 1, "squad": 1 },
+    { "class": "combat_sapper", "rarity": 1, "guard": "H6" }
+  ],
+  "squads": [{ "route": ["H5"] }, { "route": ["E8"] }],
+  "doctrines": ["react", "ionize", "plating", "bloodhound", "etch"],
+  "armory": { "arms": 4, "armor": 2 },
+  "resources": { "scrap": 640, "parts": 120, "intel": 200, "crystal": 60, "medicine": 90 }
+}

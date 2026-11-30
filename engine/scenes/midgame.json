@@ -1,0 +1,22 @@
+{
+  "_doc": "A random map at hour 30: two squads on standing routes, the first ring held with five buildings, three doctrines.",
+  "seed": 0,
+  "elapsed_hours": 30,
+  "org_exp": 120,
+  "rules": { "auto_claim": true, "auto_recruit": true, "auto_counter": true },
+  "own": ["H7", "G8", "I8", "H9", "G7", "I7", "G9", "I9"],
+  "build": { "G7": "scrapyard", "I7": "workshop", "G9": "clinic", "I9": "archive", "H9": "generator" },
+  "crew": [
+    { "class": "vanguard", "rarity": 1, "squad": 0 },
+    { "class": "technician", "rarity": 1, "squad": 0 },
+    { "class": "marksman", "rarity": 2, "squad": 0 },
+    { "class": "striker", "rarity": 1, "squad": 1 },
+    { "class": "occultist", "rarity": 1, "squad": 1 },
+    { "class": "medic", "rarity": 0, "squad": 1, "hp_pct": 70 }
+  ],
+  "squads": [{ "route": ["H6"] }, { "route": ["F9"] }],
+  "doctrines": ["react", "ionize", "plating"],
+  "items": ["riot_shield"],
+  "threat": 100,
+  "resources": { "scrap": 260, "parts": 40, "intel": 60, "crystal": 8, "medicine": 60 }
+}

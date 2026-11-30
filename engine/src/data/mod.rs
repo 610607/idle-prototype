@@ -7,6 +7,7 @@ pub mod defs;
 pub mod hooks;
 pub mod maps;
 pub mod res;
+pub mod scene;
 pub mod sentence;
 pub mod stat;
 pub mod unlocks;

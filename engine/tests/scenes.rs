@@ -1,0 +1,150 @@
+//! 调试场景（docs/debug.md，`mech/scene.rs`）：每个内置场景都搭得出来、存读档往返不变、往后推
+//! 一段不崩；坏场景报得出错在哪；导出的场景搭得回来。
+use idle_engine::data::board;
+use idle_engine::data::scene;
+use idle_engine::kernel::save;
+use idle_engine::mech::query::Post;
+use idle_engine::mech::scene::{build, build_named, export};
+use idle_engine::mech::sim;
+use idle_engine::mech::state::{Cycle, GameState, Phase};
+
+const T0: i64 = 1_700_000_000;
+
+fn built(name: &str) -> GameState {
+    build_named(name, T0, "test").unwrap_or_else(|e| panic!("scene {name}: {e}"))
+}
+
+fn from_json(json: &str) -> Result<GameState, String> {
+    build(&scene::parse(json)?, T0, "test")
+}
+
+#[test]
+fn every_scene_file_is_listed_and_holds_no_text() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("scenes");
+    let mut files: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .map(|p| {
+            let text = std::fs::read_to_string(&p).unwrap();
+            assert!(
+                !text.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)),
+                "{} has display text",
+                p.display()
+            );
+            p.file_stem().unwrap().to_string_lossy().to_string()
+        })
+        .collect();
+    files.sort();
+    let listed: Vec<String> = scene::names().map(String::from).collect();
+    assert_eq!(
+        files, listed,
+        "engine/scenes/ and the list in data/scene.rs differ"
+    );
+}
+
+#[test]
+fn every_scene_builds_saves_loads_and_plays_on() {
+    for name in scene::names() {
+        let mut s = built(name);
+        assert!(s.debug, "{name}: a scene is a debug game");
+        assert_eq!(s.cycle.phase, Phase::Active, "{name}");
+        // Save and load give the same game, which goes on the same way.
+        let json = save::encode(&s);
+        let mut back: GameState = save::decode(&json).unwrap_or_else(|err| panic!("{name}: {err}"));
+        assert_eq!(save::encode(&back), json, "{name}: round trip");
+        assert!(back.debug, "{name}: the mark is saved");
+        let to = s.time + s.cycle.pace().hour_secs() * 3;
+        sim::advance(&mut s, to);
+        sim::advance(&mut back, to);
+        assert_eq!(
+            save::encode(&s),
+            save::encode(&back),
+            "{name}: the loaded copy plays on alike"
+        );
+    }
+}
+
+#[test]
+fn scenes_build_what_they_say() {
+    let s = built("midgame");
+    let cy = &s.cycle;
+    assert_eq!(cy.squad_count(), 2);
+    assert_eq!(cy.roster_size(), 6);
+    assert!(cy.holds_doctrine("react"));
+    assert_eq!(cy.owned_tiles().count(), 9, "HQ and the first ring");
+    assert_eq!(s.time, T0);
+    assert_eq!(s.time - cy.started_at, 30 * 3600);
+    assert_eq!(idle_engine::mech::pressure::threat(&s), 100);
+
+    let s = built("research_pick");
+    assert_eq!(s.cycle.research_offers.len(), 3);
+
+    let s = built("chapter2_reaction");
+    let cy = &s.cycle;
+    assert!(cy.holds_doctrine("react"));
+    assert_eq!(cy.roster_size(), 3, "vanguard, striker, marksman");
+    assert!(cy.candidates().next().is_none());
+
+    let s = built("surge_eve");
+    let tide = sim::forecast(&s, 3600);
+    let first = tide.iter().map(|x| x.t).min().expect("a surge is coming");
+    assert!(first - s.time <= 300, "the surge is minutes away");
+    assert!(tide
+        .iter()
+        .filter(|x| x.t == first)
+        .all(|x| board::label(x.tile) == "H7" && x.held));
+    assert!(s.cycle.garrisons().any(|(_, t)| board::label(t) == "H7"));
+
+    let s = built("low_medicine");
+    let low = s
+        .cycle
+        .operatives()
+        .filter(|o| o.fighter().damage > 0)
+        .count();
+    assert_eq!(low, 2);
+}
+
+#[test]
+fn bad_scenes_say_what_is_wrong() {
+    let err = |j: &str| from_json(j).err().unwrap();
+    assert!(err(r#"{"crew":[{"class":"nobody"}]}"#).contains("nobody"));
+    assert!(err(r#"{"own":["Z99"]}"#).contains("Z99"));
+    assert!(err(r#"{"doctrines":["no_such"]}"#).contains("no_such"));
+    assert!(err(r#"{"resources":{"gold":5}}"#).contains("gold"));
+    assert!(err(r#"{"map":"atlantis"}"#).contains("atlantis"));
+    assert!(err(r#"{"not_a_field":1}"#).contains("not_a_field"));
+    assert!(build_named("no_such_scene", T0, "test").is_err());
+}
+
+/// Where an operative stands, with the squad as its position in the squad list (squad numbers
+/// differ between two games).
+fn post(c: &Cycle, o: &idle_engine::mech::state::Operative) -> (u8, usize) {
+    match c.post(o) {
+        Post::Squad { squad } => (1, c.squads().position(|s| s.id == squad).unwrap()),
+        Post::Garrison { tile } => (2, tile as usize),
+        Post::Idle => (0, 0),
+    }
+}
+
+/// What a game exports as a scene builds into the same board, crew and holdings.
+#[test]
+fn exported_scenes_build_back() {
+    for name in ["midgame", "collapse_eve", "chapter2_reaction", "surge_eve"] {
+        let s = built(name);
+        let json = export(&s).to_json();
+        let back = from_json(&json).unwrap_or_else(|err| panic!("{name}: {err}\n{json}"));
+        let (a, b) = (&s.cycle, &back.cycle);
+        let owned = |c: &Cycle| c.owned_tiles().collect::<Vec<_>>();
+        assert_eq!(owned(a), owned(b), "{name}");
+        assert_eq!(a.roster_size(), b.roster_size(), "{name}");
+        assert_eq!(a.held_doctrines(), b.held_doctrines(), "{name}");
+        assert_eq!(a.resources, b.resources, "{name}");
+        for (x, y) in a.operatives().zip(b.operatives()) {
+            assert_eq!(x.def, y.def, "{name}");
+            assert_eq!(x.persona().traits, y.persona().traits, "{name}");
+            assert_eq!(x.persona().stats, y.persona().stats, "{name}");
+            assert_eq!(post(a, x), post(b, y), "{name}");
+        }
+    }
+}

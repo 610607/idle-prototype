@@ -742,6 +742,10 @@ impl Session {
         crate::l10n::set_locale(&m.lang)?;
         let plan = Schedule::parse(&m.schedule)?.visits(m.hours);
         let e = Engine::load(read(&dir.join(SAVE))?.trim())?;
+        // A debug game (docs/debug.md) is never played as a session.
+        if e.is_debug() {
+            return Err(t!("cli.session.err.debug"));
+        }
         let visits: Vec<VisitLog> = lines(&dir.join(VISITS))?;
         let n = visits.len();
         let done = dir.join(FINAL).exists();

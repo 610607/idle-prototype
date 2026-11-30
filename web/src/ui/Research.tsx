@@ -1,23 +1,25 @@
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { resIcon, resWith } from '../resources';
-import type { DoctrineView, Tag } from '../types';
-import { Section, TagChip, shows, useCtx } from './common';
+import type { DoctrineView } from '../types';
+import { Section, shows, useCtx } from './common';
+import { RoutineMarks, RoutinePanel, useRoutine } from './Routine';
 
 const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), t('research.rarity.rare')];
 
 // ---------------------------------------------------------------------------
 // 研究 tab: intel buys a draw of three doctrines; held ones join every battle this cycle; a few can
-// be filed in the knowledge base for later cycles. The reaction codex lights up as reactions go off.
+// be filed in the knowledge base for later cycles. 本局套路 (with the old reaction codex folded in)
+// shows what this cycle's squads can set off.
 
 export function ResearchPanel() {
   const { view } = useCtx();
-  // The tutorial lights the codex up before research opens: then the codex alone.
+  // The tutorial lights the codex up before research opens: then the routines alone.
   if (!shows(view, 'research')) {
     return (
       <div className="split">
         <div className="col">
-          <Codex />
+          <RoutinePanel />
         </div>
       </div>
     );
@@ -29,7 +31,7 @@ export function ResearchPanel() {
           <Archive />
         </div>
         <div className="col">
-          <Codex />
+          <RoutinePanel />
         </div>
       </div>
     );
@@ -42,7 +44,7 @@ export function ResearchPanel() {
         <Archive />
       </div>
       <div className="col">
-        <Codex />
+        <RoutinePanel />
       </div>
     </div>
   );
@@ -51,6 +53,7 @@ export function ResearchPanel() {
 function Draw() {
   const { view, run } = useCtx();
   const r = view.research;
+  const routine = useRoutine();
   if (!r) return null;
   return (
     <Section title={t('research.draw.title')} icon="trait-book" tone="elec" hint={t('research.draw.intel', { n: view.resources[resWith('research')] ?? 0 })}>
@@ -61,7 +64,7 @@ function Draw() {
           </div>
           <div className="stack" style={{ gap: 8 }}>
             {r.offers.map((d) => (
-              <DoctrineCard key={d.id} d={d}>
+              <DoctrineCard key={d.id} d={d} marks={<RoutineMarks marks={routine?.offers.find((x) => x.id === d.id)?.marks} />}>
                 <button className="btn small primary" onClick={() => run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.name }))}>
                   {t('research.draw.pick')}
                 </button>
@@ -174,7 +177,7 @@ export function Archive() {
   );
 }
 
-function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boolean; children?: React.ReactNode }) {
+function DoctrineCard({ d, compact, marks, children }: { d: DoctrineView; compact?: boolean; marks?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="card flat">
       <div className="row">
@@ -186,47 +189,12 @@ function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boo
         {children}
       </div>
       <div className={compact ? 'small muted' : 'small'}>{d.desc}</div>
+      {marks}
       {d.links_held.length ? (
         <div className="small good" style={{ marginTop: 2 }}>
           {t('research.card.links', { names: d.links_held.map((n) => t('research.card.link', { name: n })).join('') })}
         </div>
       ) : null}
     </div>
-  );
-}
-
-function Codex() {
-  const { view } = useCtx();
-  const r = view.research;
-  if (!r) return null;
-  const seen = r.codex.filter((e) => e.seen).length;
-  return (
-    <Section title={t('research.codex.title')} icon="trait-resonance" tone="rift" hint={`${seen}/${r.codex.length}`}>
-      {!r.reactions_on && view.phase === 'active' ? (
-        <div className="small muted" style={{ marginBottom: 8 }}>
-          {t('research.codex.locked')}
-        </div>
-      ) : null}
-      <div className="stack" style={{ gap: 8 }}>
-        {r.codex.map((e) => (
-          <div key={e.id} className={'card flat' + (e.seen ? '' : ' unseen')}>
-            <div className="row wrap" style={{ gap: 4 }}>
-              <TagChip tag={e.a.id as Tag} />
-              <span className="faint">+</span>
-              <TagChip tag={e.b.id as Tag} />
-              <span className="faint">→</span>
-              <b className={e.seen ? '' : 'faint'}>{e.name}</b>
-              <span className="grow" />
-              {e.seen ? (
-                <span className="tiny muted num">
-                  {t('research.codex.counts', { cycle: e.this_cycle, total: e.total })}
-                </span>
-              ) : null}
-            </div>
-            <div className={'small ' + (e.seen ? '' : 'muted')}>{e.seen ? e.text : t('research.codex.rumor', { text: e.text })}</div>
-          </div>
-        ))}
-      </div>
-    </Section>
   );
 }

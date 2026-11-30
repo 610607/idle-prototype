@@ -5,6 +5,7 @@ import { resKeys, resName, resIcon, resWith } from '../resources';
 import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../types';
 import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
+import { RoutineMarks, useRoutine } from './Routine';
 import { squadSize } from './Team';
 
 // ---------------------------------------------------------------------------
@@ -498,6 +499,7 @@ function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
 export function CandidateSheet({ candidate, onClose }: { candidate: number; onClose: () => void }) {
   const { view, run, game } = useCtx();
   const c = view.candidates?.find((x) => x.id === candidate);
+  const routine = useRoutine();
   const dry = useMemo(() => (c ? game.dryRun({ cmd: 'hire', candidate }) : null), [c, game, candidate]);
   if (!c)
     return (
@@ -512,6 +514,7 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
           {c.op.name} <Rarity r={c.op.rarity} name={c.op.rarity_name} />
           <span className="muted small">{c.op.class_name}</span>
           {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null}
+          <RoutineMarks marks={routine?.candidates.find((x) => x.id === candidate)?.marks} />
         </span>
       }
       icon={c.op.icon}

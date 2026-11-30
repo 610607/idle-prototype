@@ -903,7 +903,7 @@ pub struct CodexEntry {
     pub this_cycle: u32,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone, Debug)]
 pub struct TagChip {
     pub id: String,
     pub name: String,
@@ -937,7 +937,7 @@ pub struct ResearchView {
     pub total: usize,
 }
 
-fn tag_chip(t: crate::data::Tag) -> TagChip {
+pub(crate) fn tag_chip(t: crate::data::Tag) -> TagChip {
     let c = content();
     let d = c.tags.iter().find(|x| x.id == t);
     TagChip {
@@ -1099,6 +1099,9 @@ pub struct PreviewView {
 
 #[derive(Serialize)]
 pub struct View {
+    /// 调试局（从调试场景搭的，或用过调试命令，`mech::scene`）：客户端显眼地标出来。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub debug: bool,
     pub time: i64,
     pub revision: u64,
     pub phase: Phase,
@@ -1881,6 +1884,7 @@ pub fn build(
 
     if cy.phase != Phase::Active {
         return View {
+            debug: state.debug,
             time: state.time,
             revision: state.revision,
             phase: cy.phase,
@@ -2433,6 +2437,7 @@ pub fn build(
     let income: Vec<i64> = calc.income.iter().map(|v| v * mult / 100).collect();
     let fixed = fixed_map(state);
     View {
+        debug: state.debug,
         time: state.time,
         revision: state.revision,
         phase: cy.phase,

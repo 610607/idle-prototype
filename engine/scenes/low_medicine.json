@@ -1,0 +1,14 @@
+{
+  "_doc": "Medicine runs short: the medication line is on but the stock is under its reserve, two of the squad are below the line; the squad is at home with no orders yet.",
+  "seed": 0,
+  "elapsed_hours": 8,
+  "own": ["H7", "G8", "I8"],
+  "build": { "G8": "clinic" },
+  "med_line": { "on": true, "below_pct": 50, "reserve": 20 },
+  "crew": [
+    { "class": "vanguard", "rarity": 1, "squad": 0, "hp_pct": 30 },
+    { "class": "marksman", "rarity": 1, "squad": 0, "hp_pct": 40 },
+    { "class": "medic", "rarity": 1, "squad": 0 }
+  ],
+  "resources": { "scrap": 120, "parts": 10, "medicine": 8 }
+}

@@ -46,7 +46,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 26;
+pub const SAVE_VERSION: u32 = 27;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -877,6 +877,10 @@ pub struct GameState {
     pub cycle: Cycle,
     #[serde(default)]
     pub events: Vec<Event>,
+    /// 调试局：从调试场景搭出来，或者用过调试命令（`mech::scene`）。评估工具不收这样的局，
+    /// 网页和文字版显眼地标出来。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub debug: bool,
     /// Recent full battle reports (not saved; battles can be re-run from state if needed).
     #[serde(skip)]
     pub reports: Vec<(u32, BattleReport)>,

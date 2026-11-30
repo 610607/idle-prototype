@@ -6,6 +6,7 @@ import wasmUrl from './pkg/idle_engine_bg.wasm?url';
 import { setBoard } from '../board';
 import { setResources } from '../resources';
 import type {
+  RoutineView,
   AdvancePreview,
   Balance,
   BattleReport,
@@ -21,6 +22,13 @@ import type {
 
 const SAVE_KEY = 'idle-proto/v1/save';
 const OFFSET_KEY = 'idle-proto/v1/time-offset';
+const DEBUG_KEY = 'idle-proto/v1/debug-panel';
+
+export interface DebugAck {
+  ok: boolean;
+  error?: string;
+  report?: BattleReport;
+}
 
 export interface Ack {
   ok: boolean;
@@ -66,7 +74,19 @@ export class Game {
     // Debug entry: `?map=tutorial` starts a new game on that fixed map (maps.json), replacing the
     // saved one; the parameter is dropped from the address so a reload keeps playing it. Static
     // hosts may drop query strings: the start screen offers the same choice in the page.
-    const map = new URLSearchParams(window.location.search).get('map');
+    const params = new URLSearchParams(window.location.search);
+    // Debug entries (docs/debug.md): `?debug` shows the debug panel from now on (dev builds
+    // always show it); `?scene=<name>` builds that scene (engine/scenes/) in place of the save.
+    // Hosts that drop query strings keep a plain `#debug`.
+    if (params.has('debug') || window.location.hash === '#debug') Game.setDebugPanel(true);
+    const scene = params.get('scene');
+    if (scene) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('scene');
+      window.history.replaceState(null, '', url.toString());
+      return Game.fromScene(scene);
+    }
+    const map = params.get('map');
     if (map) {
       const url = new URL(window.location.href);
       url.searchParams.delete('map');
@@ -106,6 +126,85 @@ export class Game {
     Game.bootError = null;
     g.persist();
     return g;
+  }
+
+  /** Debug: a new game built from a scene (a built-in name, or a scene file's JSON text). The
+   *  scene's clock may run ahead of the wall clock (a surge minutes away): the time offset
+   *  makes up the difference. */
+  static fromScene(scene: string): Game {
+    const now = Math.floor(Date.now() / 1000);
+    const g = new Game(Game.sceneEngine(scene, now), 0, Game.content, Game.balanceJson);
+    g.syncClock();
+    Game.bootError = null;
+    g.persist();
+    return g;
+  }
+
+  private static sceneEngine(scene: string, now: number): WasmEngine {
+    return scene.trim().startsWith('{') ? WasmEngine.scene_json(scene, now, 'web') : WasmEngine.scene(scene, now, 'web');
+  }
+
+  /** Debug: the built-in scene names. */
+  static scenes(): string[] {
+    return JSON.parse(WasmEngine.scenes()) as string[];
+  }
+
+  /** Debug panel shown: dev builds always, otherwise once `?debug` was given. */
+  static debugPanel(): boolean {
+    if (import.meta.env.DEV) return true;
+    try {
+      return localStorage.getItem(DEBUG_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  static setDebugPanel(on: boolean): void {
+    try {
+      if (on) localStorage.setItem(DEBUG_KEY, '1');
+      else localStorage.removeItem(DEBUG_KEY);
+    } catch {
+      // storage unavailable: the panel shows in dev builds only
+    }
+  }
+
+  /** The engine's clock may be ahead of the wall clock (a scene, a debug skip): move the offset
+   *  so the next tick does not wait for the wall clock to catch up. */
+  private syncClock(): void {
+    const ahead = this.engine.time() - this.now();
+    if (ahead > 0) this.offset += ahead;
+  }
+
+  /** Debug: replace this game with a scene. Returns an error, or null. */
+  loadScene(scene: string): string | null {
+    try {
+      const e = Game.sceneEngine(scene, Math.floor(Date.now() / 1000));
+      this.engine.free();
+      this.engine = e;
+      this.offset = 0;
+      this.syncClock();
+      this.persist();
+      return null;
+    } catch (e) {
+      return String(e instanceof Error ? e.message : e);
+    }
+  }
+
+  /** Debug: run a debug command (`mech::scene::DebugCmd`, docs/debug.md). Not a player command:
+   *  the game is marked as a debug game. A fight comes back with its report. */
+  debug(cmd: object): DebugAck {
+    this.tick();
+    const ack = JSON.parse(this.engine.debug(JSON.stringify(cmd))) as DebugAck;
+    if (ack.ok) {
+      this.syncClock();
+      this.persist();
+    }
+    return ack;
+  }
+
+  /** Debug: this game written as a scene file. */
+  exportScene(): string {
+    return this.engine.export_scene();
   }
 
   /** Drop this game and its save (back to the start screen). */
@@ -169,6 +268,11 @@ export class Game {
   /** What an advance order on `tile` would do now: the way, the first trip, whether it sets out. */
   previewAdvance(squad: number, tile: number): AdvancePreview {
     return JSON.parse(this.engine.preview_advance(squad, tile)) as AdvancePreview;
+  }
+
+  /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers and candidates. */
+  routine(): RoutineView {
+    return JSON.parse(this.engine.routine()) as RoutineView;
   }
 
   report(id: number): BattleReport | null {

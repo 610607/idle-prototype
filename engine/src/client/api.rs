@@ -312,6 +312,11 @@ impl Engine {
         view::build(&self.state, &tide, &laps)
     }
 
+    /// 本局套路（`client::routine`）：不进视图，网页和文字版另取。
+    pub fn routine(&self) -> crate::client::routine::RoutineView {
+        crate::client::routine::routine_view(&self.state)
+    }
+
     pub fn view_json(&mut self) -> String {
         serde_json::to_string(&self.view()).unwrap()
     }

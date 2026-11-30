@@ -107,6 +107,7 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
         },
         cycle: empty_cycle(1, pv),
         events: vec![],
+        debug: false,
         reports: vec![],
         tide_log: None,
         trace: None,

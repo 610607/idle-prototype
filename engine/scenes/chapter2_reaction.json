@@ -1,0 +1,11 @@
+{
+  "_doc": "Tutorial chapter two opens: the gate H7 is won, the marksman joined, the reaction doctrine is held; the next fight east (the patrol drone at I7) can set off the first reaction.",
+  "map": "tutorial",
+  "elapsed_secs": 540,
+  "departments": ["dispatch_office"],
+  "done": { "dispatch": 5, "claim": 19, "hire": 2, "heal": 3, "route_win": 20 },
+  "own": ["H9", "G9", "I9", "G10", "I10", "H11", "G11", "I11", "F10", "J10", "F9", "J9", "F11", "J11", "H8", "G8", "I8", "F8", "J8", "H7"],
+  "script": "gate_won",
+  "hire_all": true,
+  "resources": { "scrap": 40, "medicine": 25 }
+}

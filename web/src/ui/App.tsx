@@ -13,6 +13,7 @@ import { BuildPanel, PlaceBanner } from './Build';
 import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, TideStrip } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
+import { DebugLayer } from './Debug';
 import { Dock, Pills, type NavId } from './Shell';
 import { PickSheet, RosterPanel, SquadsPanel } from './Team';
 
@@ -370,6 +371,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       </div>
       <ChapterEndDialog />
       <FxLayer />
+      <DebugLayer />
       {ask ? <ConfirmDialog ask={ask} onDone={() => setAsk(null)} /> : null}
       {toastMsg ? (
         <div className={'toast' + (toastMsg.error ? ' error' : '')} role="status">

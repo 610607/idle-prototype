@@ -503,6 +503,8 @@ export interface CycleResults {
 }
 
 export interface View {
+  /** 调试局: built from a debug scene or touched by a debug command (docs/debug.md). */
+  debug?: boolean;
   time: number;
   revision: number;
   phase: Phase;
@@ -660,6 +662,65 @@ export interface CodexEntry {
   text: string;
   total: number;
   this_cycle: number;
+}
+
+/** 本局套路 (engine `client/routine.rs`): one source of a tag, of the reaction table, or of a boost. */
+export interface RoutineSource {
+  kind: 'skill' | 'trait' | 'item' | 'doctrine' | 'enemy' | 'weather';
+  id: string;
+  name: string;
+  icon: string;
+  /** The operative or candidate carrying it. */
+  who: string | null;
+  at: 'squad' | 'roster' | 'stash' | 'held' | 'offer' | 'candidate' | 'foe';
+  /** Turns into the tag only once the foe carries this one. */
+  need: TagChip | null;
+  /** Taken first, then passed on to the foe. */
+  relay: boolean;
+  /** "who·what", ready to show. */
+  label: string;
+}
+
+export interface RoutineSide {
+  tag: TagChip;
+  givers: RoutineSource[];
+  /** Ours, one clause per person ("who·this、that"). */
+  grouped: string[];
+  /** Foes that carry this tag themselves (names). */
+  foes: string[];
+}
+
+export interface RoutineEntry {
+  id: string;
+  name: string;
+  seen: boolean;
+  text: string;
+  total: number;
+  this_cycle: number;
+  a: RoutineSide;
+  b: RoutineSide;
+  switch: RoutineSource[];
+  boosts: RoutineSource[];
+  boosts_grouped: string[];
+  squads: string[];
+  lacks: { tag: TagChip | null; text: string }[];
+  fixes: { lack: string; source: RoutineSource }[];
+}
+
+export interface RoutineMark {
+  kind: 'complete' | 'boost';
+  reaction: string;
+  label: string;
+}
+
+export interface RoutineView {
+  open: boolean;
+  openers: string[];
+  formed: RoutineEntry[];
+  half: RoutineEntry[];
+  rest: RoutineEntry[];
+  offers: { id: string; marks: RoutineMark[] }[];
+  candidates: { id: number; marks: RoutineMark[] }[];
 }
 
 export interface ResearchView {
