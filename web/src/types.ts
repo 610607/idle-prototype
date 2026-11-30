@@ -123,6 +123,7 @@ export interface OpView {
   equipment?: ItemView;
   special?: string;
   locked: boolean;
+  carry_cap: number;
   reads: Tag[];
   writes: Tag[];
 }
@@ -458,6 +459,8 @@ export interface OrgView {
     ended_at: number;
   }[];
   sealed_slots: number;
+  carry?: { op: number; name: string; traits: string[]; trait_names: string[] };
+  carried?: number;
 }
 
 export interface PreviewView {
@@ -897,6 +900,7 @@ export type Command =
   | { cmd: 'equip'; op: number; item: string | null }
   | { cmd: 'seal'; item: string; on: boolean }
   | { cmd: 'lock'; op: number; locked: boolean }
+  | { cmd: 'carry'; op?: number; traits?: string[] }
   | { cmd: 'research' }
   | { cmd: 'reroll' }
   | { cmd: 'claim_task'; task: string }

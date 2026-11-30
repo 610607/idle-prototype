@@ -28,6 +28,11 @@ pub struct Origin<'a> {
     pub lock_trait: Option<&'a str>,
 }
 
+/// 带走: how many traits (rolled and grown together) an operative of this rarity keeps.
+pub fn carry_cap(rarity: u8) -> usize {
+    crate::data::balance().carry_traits[rarity.min(3) as usize]
+}
+
 pub fn trait_slots(rarity: u8) -> usize {
     [1, 2, 2, 3][rarity.min(3) as usize]
 }

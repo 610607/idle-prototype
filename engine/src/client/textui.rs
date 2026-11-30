@@ -98,6 +98,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Equip { .. }
         | Command::Seal { .. }
         | Command::Lock { .. }
+        | Command::Carry { .. }
         | Command::Archive { .. } => Reach::Json,
         Command::SetRule { .. } | Command::ClaimTask { .. } => Reach::Auto,
         Command::Collapse => Reach::BetweenCycles,
@@ -197,6 +198,10 @@ pub fn samples() -> Vec<Command> {
         Command::Lock {
             op: 2,
             locked: true,
+        },
+        Command::Carry {
+            op: Some(2),
+            traits: vec!["trait_id".into()],
         },
         Command::Research,
         Command::Reroll,
@@ -572,6 +577,11 @@ fn op_line(o: &OpView, own: bool) -> String {
         } else {
             String::new()
         },
+        carry = if o.carry_cap > 0 {
+            t!("cli.op.carry", n = o.carry_cap)
+        } else {
+            String::new()
+        },
         ap = d.ap,
         pp = d.pp,
         stats = stats.join(" ")
@@ -880,6 +890,20 @@ fn hq(o: &mut String, v: &View) {
                 slots = g.sealed_slots,
                 list = none_or(&sealed, &t!("cli.sep.list"))
             ),
+        );
+    }
+    if v.shows(System::Collapse) {
+        line(
+            o,
+            match &g.carry {
+                Some(c) => t!(
+                    "cli.carry.picked",
+                    id = c.op,
+                    name = c.name,
+                    traits = none_or(&c.trait_names, &t!("cli.sep.list"))
+                ),
+                None => t!("cli.carry.none"),
+            },
         );
     }
     if !g.history.is_empty() {

@@ -124,6 +124,14 @@ pub enum Command {
         track: String,
     },
     Collapse,
+    /// 带走: mark the operative who goes into the next cycle and the traits they keep (no `op`
+    /// clears the mark). Takes effect at `Collapse`.
+    Carry {
+        #[serde(default)]
+        op: Option<u32>,
+        #[serde(default)]
+        traits: Vec<String>,
+    },
     /// Heal an operative with medicine to `hp` (full when absent); with too little medicine it
     /// heals as far as the medicine goes (`mech::medic::heal`).
     Heal {
@@ -265,6 +273,7 @@ pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
         Command::ClaimTask { task } => crate::mech::tasks::claim(state, task),
         Command::Upgrade { track } => crate::mech::armory::upgrade(state, track),
         Command::Collapse => sim::collapse(state),
+        Command::Carry { op, traits } => actions::carry(state, *op, traits),
         Command::Heal { op, hp } => crate::mech::medic::heal_command(state, *op, *hp),
         Command::SetMedLine {
             on,
@@ -342,7 +351,7 @@ impl Command {
             | Command::Archive { .. } => Some(System::Research),
             Command::ClaimTask { .. } => Some(System::Tasks),
             Command::Upgrade { .. } => Some(System::Armory),
-            Command::Collapse => Some(System::Collapse),
+            Command::Collapse | Command::Carry { .. } => Some(System::Collapse),
             Command::Heal { .. } => Some(System::Medicine),
             Command::SetMedLine { .. } => Some(System::MedLine),
         }

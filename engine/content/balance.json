@@ -74,6 +74,7 @@
   "core_crystal": 200,
   "core_threat_cut": 200,
   "sealed_slots": 2,
+  "carry_traits": [2, 2, 3, 4],
   "research_base": 10,
   "research_step": 18,
   "reroll_base": 80,

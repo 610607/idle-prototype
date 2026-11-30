@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 22;
+pub const SAVE_VERSION: u32 = 23;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -335,6 +335,19 @@ impl SealedSpecial {
             def: op.def.clone(),
             persona: op.persona().clone(),
         }
+    }
+
+    /// An ordinary operative as they leave a cycle: only the traits picked, experience under
+    /// way dropped, ties to the old map cut.
+    pub fn carried(op: &Operative, keep: &[String]) -> Self {
+        let mut s = Self::of(op);
+        let p = &mut s.persona;
+        p.traits.retain(|t| keep.contains(t));
+        p.exp_traits.retain(|t| keep.contains(t));
+        p.counters.clear();
+        p.origin_district = None;
+        p.locked = false;
+        s
     }
 
     /// The operative as it starts a cycle: idle, rested, carrying nothing.
@@ -708,6 +721,20 @@ pub struct Org {
     /// 规章和档案 (`unlocks.json`, `records`): what the organisation has done once, for good.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub records: std::collections::BTreeSet<String>,
+    /// 带走: who goes into the next cycle when this one is collapsed, and which traits they keep
+    /// (`actions::carry`). A mark only, like sealing: nothing changes until the collapse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carry: Option<CarryPick>,
+    /// The operative carried out of the last cycle; every cycle starts with them in the squad.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried: Option<SealedSpecial>,
+}
+
+/// `Org::carry`: the operative marked to be carried and the traits they keep.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CarryPick {
+    pub op: u32,
+    pub traits: Vec<String>,
 }
 
 /// 用药线: heal operatives at home below `below_pct` of max HP to full, as long as medicine stays

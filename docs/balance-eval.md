@@ -99,7 +99,7 @@ L2 指标按 id 记，每个种子一个值；`None` 表示这件事在这局没
 | `share.management/defense/exploration` | 本轮成果的三项占比 | |
 | `score_rate.peak_h`、`score_rate.h24_vs_peak` | 每小时成果最高的时刻；第 24 小时的速率占峰值的比例 | 轮回节奏 |
 | `stock_h.{scrap,parts,intel}.hN` | 库存折合几小时的收入（用最近 6 小时净增） | 库存水位 |
-| `spend_gap.max_h`、`spend_hours.share` | 最长的“无事可花”间隔；有花钱的小时占比 | |
+| `spend_gap.max_h`、`spend_gap.at_h`、`spend_hours.share` | 最长的“无事可花”间隔，它从第几小时开始（早是有东西被锁住，晚是这一轮买完了）；有花钱的小时占比 | |
 | `research.draws`、`hired` | 研究次数、招募人数 | |
 | `armory.level.hN`、`armory.breaks.hN` | 军械三条线的等级合计、突破次数合计（`docs/prototype-v2.md`） | |
 | `medic.spent.manual`、`medic.spent.auto` | 这一局花掉的医疗：亲手治疗、用药线自动治疗（`Trace::Heal`） | 阶段 3 S4 |

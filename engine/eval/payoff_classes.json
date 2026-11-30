@@ -53,6 +53,7 @@
     "event.surge.lost_warden": { "class": "surge", "tier": 0, "novel": false },
     "event.cycle_started": { "class": "cycle", "tier": 0, "novel": false },
     "event.collapsed": { "class": "cycle", "tier": 0, "novel": false },
+    "event.carried": { "class": "cycle", "tier": 0, "novel": false },
 
     "event.rule.claimed": { "class": "auto", "tier": 0 },
     "event.rule.hired": { "class": "auto", "tier": 0 },

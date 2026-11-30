@@ -850,6 +850,35 @@ pub fn is_landmark(state: &GameState, tile: u16) -> bool {
     state.cycle.tile(tile).special == Some(SpecialKind::Landmark)
 }
 
+/// `Command::Carry`: mark who is carried into the next cycle and which traits they keep.
+pub fn carry(state: &mut GameState, op: Option<u32>, traits: &[String]) -> ActResult {
+    let Some(id) = op else {
+        state.org.carry = None;
+        return Ok(());
+    };
+    let p = state.op(id).ok_or_else(|| t!("err.no_op"))?.persona();
+    if p.special.is_some() {
+        return Err(t!("err.carry_special"));
+    }
+    let cap = operative::carry_cap(p.rarity);
+    if traits.len() > cap {
+        return Err(t!("err.carry_traits", n = cap));
+    }
+    let own = |t: &String| p.traits.contains(t) || p.exp_traits.contains(t);
+    let twice = traits
+        .iter()
+        .enumerate()
+        .any(|(i, t)| traits[..i].contains(t));
+    if twice || !traits.iter().all(own) {
+        return Err(t!("err.carry_no_trait"));
+    }
+    state.org.carry = Some(crate::mech::state::CarryPick {
+        op: id,
+        traits: traits.to_vec(),
+    });
+    Ok(())
+}
+
 pub fn lock(state: &mut GameState, op_id: u32, locked: bool) -> ActResult {
     let op = state.op_mut(op_id).ok_or_else(|| t!("err.no_op"))?;
     op.persona_mut().locked = locked;

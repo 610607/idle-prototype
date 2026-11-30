@@ -291,6 +291,7 @@ impl Bot {
             }
         }
         self.found(e);
+        self.carry(e);
         self.districts(e);
         if self.policy.tactics {
             self.queue(e);
@@ -735,6 +736,44 @@ impl Bot {
 
     /// Found every department that can be founded now (cheap: they cost a little scrap, and in a
     /// game with everything open they change nothing else).
+    /// 带走: mark the rarest operative with the most traits for the next cycle, keeping as many
+    /// traits as their rarity allows (grown ones first: they cost a cycle to grow).
+    fn carry(&mut self, e: &mut Engine) {
+        if !self.every(24) {
+            return;
+        }
+        let v = e.view();
+        let Some(o) = v
+            .operatives
+            .iter()
+            .filter(|o| o.carry_cap > 0)
+            .max_by_key(|o| (o.rarity, o.traits.len(), std::cmp::Reverse(o.id)))
+        else {
+            return;
+        };
+        let mut traits: Vec<&idle_engine::client::view::TraitView> = o.traits.iter().collect();
+        traits.sort_by_key(|t| !t.exp);
+        let traits: Vec<String> = traits
+            .iter()
+            .take(o.carry_cap)
+            .map(|t| t.id.clone())
+            .collect();
+        let same = v
+            .org
+            .carry
+            .as_ref()
+            .is_some_and(|c| c.op == o.id && c.traits == traits);
+        if !same {
+            let _ = self.act(
+                e,
+                &Command::Carry {
+                    op: Some(o.id),
+                    traits,
+                },
+            );
+        }
+    }
+
     fn found(&mut self, e: &mut Engine) {
         let ready: Vec<String> = e
             .view()

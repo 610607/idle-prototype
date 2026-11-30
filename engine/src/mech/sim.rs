@@ -147,6 +147,8 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
         org: Org {
             exp: 0,
             cycles: 0,
+            carry: None,
+            carried: None,
             rules,
             specials: vec![],
             met_specials: vec![],
@@ -240,7 +242,8 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
         ops.push(sp.to_operative());
     }
     let squads = 1 + OrgPerks::count(&b.org_perks.squads, level);
-    let first: Vec<u32> = ops.iter().take(3).map(|o| o.id.0).collect();
+    let mut first: Vec<u32> = ops.iter().take(3).map(|o| o.id.0).collect();
+    join_carried(&state.org, &mut ops, &mut first);
     let mut sq = Vec::new();
     for k in 0..squads {
         let id = state.next_id;
@@ -324,10 +327,11 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
         op.persona_mut().rarity = op.persona().rarity.min(1);
         ops.push(op);
     }
-    let first: Vec<u32> = ops.iter().take(b.squad_size).map(|o| o.id.0).collect();
+    let mut first: Vec<u32> = ops.iter().take(b.squad_size).map(|o| o.id.0).collect();
     for sp in &state.org.specials {
         ops.push(sp.to_operative());
     }
+    join_carried(&state.org, &mut ops, &mut first);
     let sid = state.alloc_id();
     let only = vec![Squad::new(sid, l10n::Text::item("names.squad", 0))];
     state.cycle.set_squads(only);
@@ -437,6 +441,15 @@ pub fn collapse(state: &mut GameState) -> Result<(), String> {
             *slot = SealedSpecial::of(op);
         }
     }
+    // 带走: the marked operative with the traits picked; with no mark, whoever was carried in
+    // stays carried as they came, as long as they are still on the roster.
+    let pick = state.org.carry.take();
+    let here = |id: u32| state.cycle.operatives().find(|o| o.id.0 == id);
+    state.org.carried = match pick.as_ref().and_then(|p| here(p.op).map(|o| (o, p))) {
+        Some((op, p)) => Some(SealedSpecial::carried(op, &p.traits)),
+        None => state.org.carried.take().filter(|c| here(c.id.0).is_some()),
+    };
+    let carried = state.org.carried.as_ref().map(|c| c.persona.name.clone());
     let pv = previews(&mut state.rng);
     let next = state.cycle.number + 1;
     state.cycle = empty_cycle(next, pv);
@@ -447,7 +460,26 @@ pub fn collapse(state: &mut GameState) -> Result<(), String> {
         None,
         None,
     );
+    if let Some(name) = carried {
+        state.event(
+            EventKind::Info,
+            txt!("event.carried", name = name),
+            None,
+            None,
+            None,
+        );
+    }
     Ok(())
+}
+
+/// The operative carried out of the last cycle joins the roster and takes the last seat of the
+/// first squad (the squad stays its size; whoever sat there waits at home).
+fn join_carried(org: &crate::mech::state::Org, ops: &mut Vec<Operative>, first: &mut Vec<u32>) {
+    let Some(c) = &org.carried else { return };
+    ops.push(c.to_operative());
+    if let Some(last) = first.last_mut() {
+        *last = c.id.0;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1095,6 +1127,50 @@ mod tests {
         assert_eq!(s.cycle.previews.len(), 3);
         choose_map(&mut s, 1).unwrap();
         assert_eq!(s.cycle.number, 2);
+    }
+
+    /// 带走: the marked operative starts the next cycle in the first squad with only the traits
+    /// picked; with no new mark they are carried again as they came.
+    #[test]
+    fn the_carried_operative_starts_the_next_cycle_in_the_squad() {
+        let mut s = started(2);
+        let id = s.cycle.roster[0].0;
+        {
+            let p = s.op_mut(id).unwrap().persona_mut();
+            p.traits = vec!["a".into(), "b".into()];
+            p.exp_traits = vec!["c".into()];
+            p.counters.insert("kills".into(), 7);
+        }
+        let cap = operative::carry_cap(s.op(id).unwrap().persona().rarity);
+        let all: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
+        if cap < all.len() {
+            assert!(actions::carry(&mut s, Some(id), &all).is_err());
+        }
+        assert!(actions::carry(&mut s, Some(id), &["x".to_string()]).is_err());
+        let keep = vec!["a".to_string(), "c".to_string()];
+        actions::carry(&mut s, Some(id), &keep).unwrap();
+        let name = s.op(id).unwrap().persona().name.clone();
+        collapse(&mut s).unwrap();
+        assert!(s.org.carry.is_none());
+        choose_map(&mut s, 0).unwrap();
+        let p = s.op(id).expect("carried into the new cycle").persona();
+        assert_eq!(p.name, name);
+        assert_eq!(
+            (p.traits.clone(), p.exp_traits.clone()),
+            (vec!["a".to_string()], vec!["c".to_string()])
+        );
+        assert!(p.counters.is_empty());
+        let squad = s.cycle.squads().next().unwrap().id;
+        assert!(s.cycle.members(squad).any(|m| m == id));
+        assert_eq!(s.cycle.members(squad).count(), 3);
+        // No new mark: the same person, as they came.
+        collapse(&mut s).unwrap();
+        choose_map(&mut s, 0).unwrap();
+        assert_eq!(s.op(id).unwrap().persona().traits, vec!["a".to_string()]);
+        // Marked nobody and they left the roster: nobody is carried.
+        actions::retire(&mut s, id).unwrap();
+        collapse(&mut s).unwrap();
+        assert!(s.org.carried.is_none());
     }
 
     /// A special kept from an earlier cycle comes back with its old number after the new crew, so

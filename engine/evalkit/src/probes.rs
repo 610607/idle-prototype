@@ -521,6 +521,13 @@ impl Economy {
             "spend_gap.max_h".into(),
             gaps.iter().max().map(|x| *x as f64),
         );
+        // The hour the longest stretch starts: early means something is locked, late means the
+        // cycle ran out of things to buy.
+        let longest = (0..gaps.len()).rev().max_by_key(|i| gaps[*i]);
+        m.insert(
+            "spend_gap.at_h".into(),
+            longest.and_then(|i| self.spend_hours.get(i).map(|h| *h as f64)),
+        );
         m.insert(
             "spend_hours.share".into(),
             Some(self.spend_hours.len() as f64 / hours as f64),

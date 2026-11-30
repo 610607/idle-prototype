@@ -73,6 +73,7 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
             {shows(view, 'squad') || shows(view, 'garrison') ? <AssignBlock o={o} /> : null}
             {shows(view, 'equipment') ? <EquipBlock o={o} /> : null}
             {shows(view, 'gambits') ? <GambitEditor o={o} /> : null}
+            {shows(view, 'collapse') && o.carry_cap > 0 ? <CarryBlock o={o} /> : null}
             {shows(view, 'retire') ? <OpDanger o={o} onClose={onClose} /> : null}
           </>
         ) : undefined
@@ -342,6 +343,39 @@ function GambitEditor({ o }: { o: OpView }) {
           </button>
         </div>
       ) : null}
+    </Section>
+  );
+}
+
+/** 带走：收束时带这名队员进下一轮，逐条选留哪些特质。 */
+function CarryBlock({ o }: { o: OpView }) {
+  const { view, run } = useCtx();
+  const pick = view.org.carry?.op === o.id ? view.org.carry : null;
+  const [keep, setKeep] = useState<string[]>(() => pick?.traits ?? o.traits.slice(0, o.carry_cap).map((x) => x.id));
+  const full = keep.length >= o.carry_cap;
+  const toggle = (id: string) => setKeep((k) => (k.includes(id) ? k.filter((x) => x !== id) : k.length < o.carry_cap ? [...k, id] : k));
+  const other = view.org.carry && !pick ? view.org.carry.name : null;
+  return (
+    <Section title={t('sheets.carry.title')} icon="collapse" hint={t('sheets.carry.hint', { n: o.carry_cap })}>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {o.traits.map((tr) => (
+          <button key={tr.id} className={'chip' + (keep.includes(tr.id) ? ' good' : '')} disabled={!keep.includes(tr.id) && full} onClick={() => toggle(tr.id)}>
+            {tr.name}
+          </button>
+        ))}
+        {o.traits.length === 0 ? <span className="small muted">{t('sheets.carry.no_traits')}</span> : null}
+      </div>
+      {other ? <div className="small muted">{t('sheets.carry.other', { name: other })}</div> : null}
+      <div className="row wrap" style={{ marginTop: 6 }}>
+        <button className="btn small" onClick={() => run({ cmd: 'carry', op: o.id, traits: keep }, t('sheets.carry.done', { name: o.name }))}>
+          {pick ? t('sheets.carry.update') : t('sheets.carry.pick')}
+        </button>
+        {pick ? (
+          <button className="btn small ghost" onClick={() => run({ cmd: 'carry' }, t('sheets.carry.cleared'))}>
+            {t('sheets.carry.clear')}
+          </button>
+        ) : null}
+      </div>
     </Section>
   );
 }

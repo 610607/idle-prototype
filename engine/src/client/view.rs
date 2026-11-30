@@ -165,6 +165,9 @@ pub struct OpView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special: Option<String>,
     pub locked: bool,
+    /// 带走: how many traits they would keep if carried into the next cycle (0: a special, who
+    /// follows the organisation anyway).
+    pub carry_cap: usize,
     pub reads: Vec<Tag>,
     pub writes: Vec<Tag>,
 }
@@ -795,6 +798,21 @@ pub struct OrgView {
     pub perks: Gated<Vec<PerkView>>,
     pub history: Vec<HistoryView>,
     pub sealed_slots: usize,
+    /// 带走: who is marked to go into the next cycle, and the traits they keep.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carry: Option<CarryView>,
+    /// The operative carried in from the last cycle (their id on this cycle's roster).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carried: Option<u32>,
+}
+
+#[derive(Serialize)]
+pub struct CarryView {
+    pub op: u32,
+    pub name: String,
+    /// Trait ids kept.
+    pub traits: Vec<String>,
+    pub trait_names: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -1519,6 +1537,11 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         equipment,
         special: op.persona().special.clone(),
         locked: op.persona().locked,
+        carry_cap: if op.persona().special.is_some() {
+            0
+        } else {
+            operative::carry_cap(op.persona().rarity)
+        },
         reads,
         writes,
     }
@@ -1775,6 +1798,21 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             })
             .collect(),
         sealed_slots: b.sealed_slots + OrgPerks::count(&b.org_perks.sealed, level),
+        carry: state.org.carry.as_ref().and_then(|p| {
+            let op = state.op(p.op)?;
+            Some(CarryView {
+                op: p.op,
+                name: op.persona().name.render(),
+                traits: p.traits.clone(),
+                trait_names: p.traits.iter().map(|t| trait_view(t, false).name).collect(),
+            })
+        }),
+        carried: state
+            .org
+            .carried
+            .as_ref()
+            .map(|c| c.id.0)
+            .filter(|id| state.op(*id).is_some()),
     };
     let previews = cy
         .previews

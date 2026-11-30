@@ -1262,6 +1262,7 @@ function CycleBlock() {
                     <div className="small muted">
                       {t('panels.cycle.kept_list', {
                         exp: view.results?.total ?? 0,
+                        carry: view.org.carry?.name ?? t('panels.cycle.none_picked'),
                         sealed: view.sealed?.length ?? 0,
                         doctrines: (view.research?.archive ?? []).map((d) => d.name).join(t('panels.sep.list')) || t('panels.cycle.none_picked'),
                       })}

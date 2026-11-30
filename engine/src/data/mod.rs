@@ -1007,6 +1007,8 @@ pub struct Balance {
     /// Score points taken off the threat once the core is sealed.
     pub core_threat_cut: i32,
     pub sealed_slots: usize,
+    /// 带走: how many traits a carried operative keeps, by rarity (N/R/SR/SSR).
+    pub carry_traits: [usize; 4],
     /// Research: intel for the n-th draw of a cycle = base + step x n.
     #[serde(default = "default_research_base")]
     pub research_base: i64,

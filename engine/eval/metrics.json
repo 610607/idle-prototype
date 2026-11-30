@@ -46,6 +46,7 @@
     { "pattern": "score_rate.h24_vs_peak", "class": "result", "missing": "skip", "doc": "第 24 小时的每小时成果占峰值的比例" },
     { "pattern": "stock_h.{res}.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时的库存折合几小时收入" },
     { "pattern": "spend_gap.max_h", "class": "result", "missing": "skip", "doc": "最长的无事可花间隔（小时）" },
+    { "pattern": "spend_gap.at_h", "class": "result", "missing": "skip", "doc": "最长的无事可花间隔从第几小时开始" },
     { "pattern": "spend_hours.share", "class": "result", "missing": "skip", "doc": "有花钱的小时占比" },
     { "pattern": "research.draws", "class": "result", "missing": "skip", "doc": "研究次数" },
     { "pattern": "hired", "class": "result", "missing": "skip", "doc": "招募人数" },
