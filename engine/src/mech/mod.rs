@@ -26,10 +26,12 @@ pub mod score;
 pub mod script;
 pub mod sim;
 pub mod specialty;
+pub mod stash;
 pub mod state;
 pub mod tasks;
 pub mod timed;
 pub mod unlocks;
+pub mod wiring;
 pub mod world;
 pub mod zoning;
 

@@ -3,7 +3,7 @@
 
 use crate::data::board;
 use crate::data::hooks;
-use crate::data::{balance, content, FacilityKind, Resources};
+use crate::data::{balance, content, FacilityKind};
 use crate::mech::battle::{self, BattleKind};
 use crate::mech::economy;
 use crate::mech::operative;
@@ -11,7 +11,9 @@ use crate::mech::state::{Dial, EventKind, GameState, SealedSpecial, SpecialKind,
 use crate::mech::world;
 use crate::{l10n, t, txt};
 
-pub type ActResult = Result<(), String>;
+pub use crate::mech::cost::spend;
+pub use crate::mech::stash::receive_item;
+pub use crate::mech::wiring::ActResult;
 
 /// Claim `tile`, then station `guard` there.
 pub fn claim_with(state: &mut GameState, tile: u16, guard: Option<u32>) -> ActResult {
@@ -688,35 +690,6 @@ pub fn assault(state: &mut GameState, squad: u32) -> ActResult {
     Ok(())
 }
 
-pub fn receive_item(state: &mut GameState, id: &str) {
-    let b = balance();
-    let owned = state.cycle.has_item(id) || state.org.sealed.iter().any(|x| x == id);
-    let name = l10n::name("equip", id);
-    if owned {
-        // Duplicates turn into materials on arrival.
-        state.gain(&crate::data::Resources {
-            parts: b.salvage_parts,
-            ..Default::default()
-        });
-        state.event(
-            EventKind::Drop,
-            txt!("event.drop.salvaged", item = name, parts = b.salvage_parts),
-            None,
-            None,
-            None,
-        );
-    } else {
-        state.cycle.stash(id);
-        state.event(
-            EventKind::Drop,
-            txt!("event.drop.item", item = name),
-            None,
-            None,
-            None,
-        );
-    }
-}
-
 pub fn equip(state: &mut GameState, op_id: u32, item: Option<&str>) -> ActResult {
     if state.op(op_id).is_none() {
         return Err(t!("err.no_op"));
@@ -836,14 +809,6 @@ pub fn alert_tiles(state: &GameState) -> Vec<u16> {
     (0..board::tiles() as u16)
         .filter(|i| state.cycle.is_alert(*i))
         .collect()
-}
-
-pub fn spend(state: &mut GameState, cost: &Resources) -> ActResult {
-    if !state.cycle.resources.covers(cost) {
-        return Err(t!("err.not_enough_materials"));
-    }
-    state.cycle.resources.sub(cost);
-    Ok(())
 }
 
 pub fn is_landmark(state: &GameState, tile: u16) -> bool {

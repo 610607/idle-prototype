@@ -12,7 +12,7 @@ use crate::mech::state::{Cycle, GameState};
 use crate::mech::world;
 use crate::t;
 
-type ActResult = Result<(), String>;
+use crate::mech::wiring::ActResult;
 
 /// The caps of this cycle: the fixed map's own, or `balance.json`'s.
 pub fn caps(cy: &Cycle) -> Zoning {

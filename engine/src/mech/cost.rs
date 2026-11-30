@@ -9,7 +9,7 @@ use crate::data::board;
 use crate::data::maps::Costs;
 use crate::data::{balance, content, Resources};
 use crate::mech::state::{Cycle, GameState};
-#[cfg(test)]
+use crate::mech::wiring::ActResult;
 use crate::t;
 
 /// The cost numbers of this cycle: the fixed map's own, or `balance.json`'s.
@@ -111,6 +111,15 @@ pub fn build_price(state: &GameState, facility: &str) -> Option<Resources> {
         c.build_mult_bp,
         built(&state.cycle, facility),
     ))
+}
+
+/// Pay `cost` out of the cycle's resources, or refuse when they do not cover it.
+pub fn spend(state: &mut GameState, cost: &Resources) -> ActResult {
+    if !state.cycle.resources.covers(cost) {
+        return Err(t!("err.not_enough_materials"));
+    }
+    state.cycle.resources.sub(cost);
+    Ok(())
 }
 
 #[cfg(test)]

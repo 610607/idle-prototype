@@ -19,7 +19,10 @@ use std::path::{Path, PathBuf};
 /// （不归组测试不过），归到哪组见 docs/design-v2-decouple.md“分组”。
 const GROUPS: &[(&str, &[&str])] = &[
     // 存档里的东西、读写入口、这一局的节奏。
-    ("局面", &["state", "query", "pace", "report", "intent"]),
+    (
+        "局面",
+        &["state", "query", "pace", "report", "intent", "wiring"],
+    ),
     // 不认识任何“系统”的规则件：属性、战斗、队员、价格、难度、领地查询、计分、地图生成、定时句式。
     (
         "规则件",
@@ -36,6 +39,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "specialty",
             "mapgen",
             "timed",
+            "stash",
         ],
     ),
     // 城市经营。
@@ -59,12 +63,6 @@ const GROUPS: &[(&str, &[&str])] = &[
 /// 现有的往上引用（文件 → 被引用的文件），只许删不许加。每一条后面写的是这次被引用的东西和
 /// 方案里消掉它的那一步。
 const UPWARD: &[(&str, &str)] = &[
-    // 操作里的通用件下沉（第 3 步）：ActResult、spend、receive_item。
-    ("armory", "actions"),
-    ("doctrine", "actions"),
-    ("medic", "actions"),
-    ("tasks", "actions"),
-    ("routes", "actions"),
     // 预演并成一处（第 4 步）：field::preview 的“试走路线”“占格以后”两种。
     ("field", "actions"),
     ("field", "routes"),

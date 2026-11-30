@@ -5,10 +5,10 @@
 
 use crate::data::hooks;
 use crate::data::{balance, content, DoctrineDef, OrgPerks};
-use crate::mech::actions::ActResult;
 use crate::mech::attrs;
 use crate::mech::battle::{BattleInput, BattleReport};
 use crate::mech::state::*;
+use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
 
 /// The doctrine every first draw of a cycle offers while it is not held: the hub the rest wire into.

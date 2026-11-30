@@ -3,8 +3,8 @@
 //! done however the player got there.
 
 use crate::data::{content, TaskDef};
-use crate::mech::actions::ActResult;
 use crate::mech::state::*;
+use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
 
 /// How many open tasks the checklist shows at once.

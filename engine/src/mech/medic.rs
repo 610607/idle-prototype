@@ -9,10 +9,10 @@
 //! 低于线的人自动治满，医疗不会因此低于保留线。
 
 use crate::data::{balance, content};
-use crate::mech::actions::ActResult;
 use crate::mech::battle::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::operative;
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
+use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
 
 /// An operative's max HP in a route fight: derived stats, then doctrines and the armory (the

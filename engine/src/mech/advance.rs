@@ -21,7 +21,7 @@ use crate::{t, txt};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-type ActResult = Result<(), String>;
+use crate::mech::wiring::ActResult;
 
 /// Nothing left to fight there: owned, won over (claimable), a sealed core, or a barrier the
 /// squad walks across (routes walk through all of these without a fight).

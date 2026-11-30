@@ -685,7 +685,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     // Loot and drops.
     state.gain(&trip.loot);
     for d in &trip.drops {
-        crate::mech::actions::receive_item(state, d);
+        crate::mech::stash::receive_item(state, d);
     }
     // Experience.
     for (id, cs) in &trip.counters {

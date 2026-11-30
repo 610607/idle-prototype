@@ -9,7 +9,7 @@ use crate::mech::state::{GameState, Terrain};
 use crate::mech::world;
 use crate::t;
 
-type ActResult = Result<(), String>;
+use crate::mech::wiring::ActResult;
 
 /// A tile buildings can be rearranged on: ours, city ground, not in alert.
 fn plot(state: &GameState, tile: u16) -> ActResult {
