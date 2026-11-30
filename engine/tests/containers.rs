@@ -30,7 +30,7 @@ fn plots(e: &mut Engine) -> (u16, u16) {
         let t = cy.tile_mut(*i);
         t.warden = 100;
     }
-    cy.build(city[0], hooks::CLINIC);
+    cy.build(city[0], "clinic");
     cy.build(city[1], hooks::HOUSING);
     (city[0], city[1])
 }
@@ -42,15 +42,12 @@ fn a_building_can_be_packed_up_and_set_down() {
     let cy = &mut e.state.cycle;
     let clinic = cy.pack_up(a).expect("a building in use");
     assert_eq!(cy.building(a), Built::Empty);
-    assert_eq!(
-        cy.depot().collect::<Vec<_>>(),
-        vec![(clinic, hooks::CLINIC)]
-    );
+    assert_eq!(cy.depot().collect::<Vec<_>>(), vec![(clinic, "clinic")]);
     // A tile with a building in use has no room; an empty one takes it.
     assert!(!cy.set_down(clinic, b));
     assert_eq!(cy.building(b), Built::Housing);
     assert!(cy.set_down(clinic, a));
-    assert_eq!(cy.building(a), Built::Facility(hooks::CLINIC));
+    assert_eq!(cy.building(a), Built::Facility("clinic"));
     assert_eq!(cy.depot().count(), 0);
     // The stash is for items: a packed building does not show up there.
     cy.pack_up(a);
@@ -64,9 +61,9 @@ fn an_abandoned_tile_keeps_its_building_out_of_use() {
     let cy = &mut e.state.cycle;
     cy.mothball(a);
     assert_eq!(cy.building(a), Built::Empty);
-    assert_eq!(cy.frozen(a), Some(Built::Facility(hooks::CLINIC)));
+    assert_eq!(cy.frozen(a), Some(Built::Facility("clinic")));
     assert!(cy.reopen(a));
-    assert_eq!(cy.building(a), Built::Facility(hooks::CLINIC));
+    assert_eq!(cy.building(a), Built::Facility("clinic"));
     assert_eq!(cy.frozen(a), None);
     assert!(!cy.reopen(a));
 }
@@ -92,7 +89,7 @@ fn people_and_buildings_do_not_fit_each_others_places() {
     // and nothing has moved.
     assert!(!cy.swap(EntityId(ops[0]), clinic));
     assert!(!cy.swap(EntityId(ops[1]), clinic));
-    assert_eq!(cy.building(a), Built::Facility(hooks::CLINIC));
+    assert_eq!(cy.building(a), Built::Facility("clinic"));
     assert_eq!(cy.garrison_on(b), Some(ops[0]));
     assert_eq!(cy.members(sq).collect::<Vec<_>>(), ops[1..].to_vec());
     // Two operatives do swap: the garrison and a squad member trade places.

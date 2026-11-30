@@ -337,7 +337,13 @@ mod tests {
     use crate::mech::sim::{advance as run_to, new_map_game};
 
     fn tutorial() -> GameState {
-        new_map_game(0, 1_700_000_000, "test", crate::data::hooks::TUTORIAL_MAP).unwrap()
+        new_map_game(
+            0,
+            1_700_000_000,
+            "test",
+            &crate::data::start::start().tutorial_map,
+        )
+        .unwrap()
     }
 
     /// The tutorial with the road north (H8, the gate H7) already scouted.

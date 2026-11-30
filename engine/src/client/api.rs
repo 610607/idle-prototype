@@ -198,7 +198,7 @@ impl Engine {
         crate::mech::unlocks::check(&self.state, cmd).is_ok()
     }
 
-    /// A new game on fixed map `map` (`maps.json`), e.g. `data::hooks::TUTORIAL_MAP`.
+    /// A new game on fixed map `map` (`maps.json`), e.g. `data::start::start().tutorial_map`.
     pub fn new_map(seed: u64, now: i64, device: &str, map: &str) -> Result<Engine, String> {
         Ok(Engine::from_state(sim::new_map_game(
             seed, now, device, map,

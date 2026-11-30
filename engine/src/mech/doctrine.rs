@@ -3,7 +3,6 @@
 //! set of rule changes that multiply once they close a loop through the reaction table. Reactions
 //! that go off light up the codex; a few doctrines can be filed in the 知识库 to start every cycle.
 
-use crate::data::hooks;
 use crate::data::{balance, content, DoctrineDef, OrgPerks, Res, ResRole};
 use crate::mech::attrs;
 use crate::mech::battle::{BattleInput, BattleReport};
@@ -12,7 +11,9 @@ use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
 
 /// The doctrine every first draw of a cycle offers while it is not held: the hub the rest wire into.
-pub const HUB: &str = hooks::HUB_DOCTRINE;
+pub fn hub() -> &'static str {
+    &crate::data::start::start().hub_doctrine
+}
 
 pub fn research_cost(state: &GameState) -> i64 {
     let b = balance();
@@ -125,7 +126,7 @@ fn draw(state: &mut GameState, hub_first: bool) -> Vec<String> {
             .collect();
     }
     if hub_first {
-        if let Some(i) = pool.iter().position(|d| d.id == HUB) {
+        if let Some(i) = pool.iter().position(|d| d.id == hub()) {
             offers.push(pool.remove(i).id.clone());
         }
     }
@@ -264,7 +265,7 @@ mod tests {
         research(&mut s).unwrap();
         let offers = s.cycle.research_offers.clone();
         assert_eq!(offers.len(), 3);
-        assert_eq!(offers[0], HUB);
+        assert_eq!(offers[0], hub());
         let mut d = offers.clone();
         d.sort();
         d.dedup();
@@ -284,7 +285,7 @@ mod tests {
         );
         // The hub keeps coming back until it is held, and held ones never come back.
         research(&mut s).unwrap();
-        assert_eq!(s.cycle.research_offers[0], HUB);
+        assert_eq!(s.cycle.research_offers[0], hub());
         assert!(!s.cycle.research_offers.contains(&offers[1]));
     }
 

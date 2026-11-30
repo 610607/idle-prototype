@@ -250,7 +250,12 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     if report.won() {
         let clinic = district.is_some_and(|d| {
             state.cycle.district_tiles(d).any(|x| {
-                state.cycle.is_owned(x) && state.cycle.facility_on(x) == Some(hooks::CLINIC)
+                state.cycle.is_owned(x)
+                    && state
+                        .cycle
+                        .facility_on(x)
+                        .and_then(|f| content().facility(f))
+                        .is_some_and(|f| f.medical)
             })
         });
         let restore = if clinic {

@@ -6,7 +6,6 @@
 //! pace (`Pace::hour_secs`). On a random map both are the one hourly settlement.
 
 use crate::data::board;
-use crate::data::hooks;
 use crate::data::sentence::MapMark;
 use crate::data::{balance, content, FacilityKind, Res, ResRole};
 use crate::mech::operative::{self, Origin};
@@ -551,7 +550,7 @@ fn mixed_or_plain(state: &mut GameState, dc: &DistrictCalc, p: &str) -> String {
     let plain = c
         .profession(p)
         .map(|x| x.class.clone())
-        .unwrap_or_else(|| hooks::FALLBACK_CLASS.into());
+        .unwrap_or_else(|| crate::data::start::start().fallback_class.clone());
     for m in &c.mixed {
         let other = if m.a == p {
             &m.b

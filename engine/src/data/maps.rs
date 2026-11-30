@@ -166,7 +166,8 @@ pub struct MapDef {
     pub resources: super::Resources,
     pub pace: Pace,
     /// The unlock profile a game on this map starts with (`unlocks.json`, `profiles`).
-    #[serde(default = "default_profile")]
+    /// Left out: `start.json`'s `profile` (filled in when the content loads).
+    #[serde(default)]
     pub unlocks: String,
     /// Claim and building prices on this map, in place of `balance.json`'s `costs`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -318,10 +319,6 @@ pub struct Zoning {
 /// The text key of a scripted hint (`locales/<lang>/events.json`).
 pub fn hint_key(map: &str, entry: &str) -> String {
     format!("event.hint.{map}.{entry}")
-}
-
-fn default_profile() -> String {
-    super::hooks::PROFILE_DEFAULT.to_string()
 }
 
 impl MapDef {

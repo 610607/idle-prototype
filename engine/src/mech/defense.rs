@@ -5,7 +5,6 @@
 use crate::data::board;
 use crate::data::defs::Deploy;
 use crate::data::defs::Orders;
-use crate::data::hooks;
 use crate::data::maps::Pace;
 use crate::data::{balance, content, FacilityDef, FixtureDef, Row};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
@@ -101,7 +100,7 @@ pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Unit
     let t = state.cycle.tile(tile);
     if t.terrain == Terrain::Hq {
         return vec![defender_unit(
-            hooks::HQ_GUARD,
+            &crate::data::start::start().hq_guard,
             &t!("unit.hq_guard"),
             &Scene::bare(),
         )];
@@ -148,7 +147,7 @@ pub fn militia_unit(m: i32, bonus_bp: i32) -> UnitSpec {
         t!("unit.neighbours")
     };
     defender_unit(
-        hooks::MILITIA_UNIT,
+        &crate::data::start::start().militia_unit,
         &name,
         &Scene {
             militia: m,

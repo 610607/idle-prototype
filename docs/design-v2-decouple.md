@@ -545,7 +545,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | R4 | 事件总线：现有时机改成事件，游戏层发、规则层分发，行为不变 | R1 之后。**完成**（2026-11-30），见下面“R4 记录” |
 | R5 | 通用条件式；任务目标和解锁条件改成“等某个事件若干次”或“某个量达到多少” | R4 之后。**完成**（2026-11-30），见下面“R5 记录” |
 | R6 | 通用动词和动词登记表；内容文件改写成新写法 | R5 之后 |
-| R7 | 开局配置（开局三人、研究起点、兜底职业、教学地图和解锁档案）和诊所的反击加成改成数据 | 随时 |
+| R7 | 开局配置（开局三人、研究起点、兜底职业、教学地图和解锁档案）和诊所的反击加成改成数据 | 随时。**完成**（2026-11-30），见下面“R7 记录” |
 | R8 | 切出 `rules` 目录，`tests/layers.rs` 的层序改成六层；加“小游戏”测试 | 最后 |
 
 第一阶段剩下的第 4～13 步（预演搬进机制层、拆操作文件、三张登记表）和这里并行做：它们整理的是游戏层和客户端，动的文件大多不同。
@@ -724,6 +724,33 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 - 设计的例子 `{"read": "stacks", "of": "event_unit", …}` 里的 `event_unit` 写成 `target`；“我方、敌方”是 `allies`、`foes`，读一群人是“有人满足”。
 - 比较是四个词（`at_least`、`at_most`、`below`、`above`），另有 `count`（事件次数）和 `event`（眼前这件事）两种叶子。
 - 战斗里保留了专用条件做快速路径（数据写法已统一）。
+
+### R7 记录（2026-11-30）
+
+纯重构：`eval golden` 七条、`eval tutorial --check`、文字快照（改前改后逐字节相同，`content_view` 不带开局配置）、网页和存档都没变，`SAVE_VERSION` 没动。
+
+**新数据**：`content/start.json`（数据层 `data/start.rs` 的 `Start`，`data::start::start()` 取，`deny_unknown_fields`），读内容时 `Start::check` 校验每个 id 存在。
+
+| 字段 | 含义 | 以前 |
+|---|---|---|
+| `crew` | 每个周期开局的队员（职业类），一起成第一支小队 | `START_CREW` |
+| `hub_doctrine` | 研究池的起点学说 | `HUB_DOCTRINE`（`doctrine::HUB` 改成函数 `hub()`） |
+| `fallback_class` | 职业没写职业类时的兜底 | `FALLBACK_CLASS` |
+| `profile` | 随机地图的局用的解锁档案（必须全部开放）；`maps.json` 没写 `unlocks` 的地图也用它（读内容时填上） | `PROFILE_DEFAULT` |
+| `tutorial_map` | 新玩家开始的固定地图 | `TUTORIAL_MAP` |
+| `hq_guard`、`militia_unit` | 没人驻守时站在总部的守军、街区的民兵单位（`defenders.json`） | `HQ_GUARD`、`MILITIA_UNIT` |
+
+教学的解锁档案不再单列：`Start::tutorial()` 取教学地图自己写的 `unlocks`（`PROFILE_TUTORIAL` 去掉）。
+
+**诊所的反击加成**：不新增字段也不用句式，直接按设施已有的 `medical`（“医疗建筑”，路过回血用的同一个标记，现有内容只有诊所一个）：反击赢了，街区里有一座自己持有的医疗建筑，守备恢复取 `warden_counter_restore_clinic`，否则取 `warden_counter_restore`。`CLINIC` 去掉，机制层不再点名诊所。没用句式是因为它是一条命令的结算规则，不是建筑在某个时机对谁做的事；用句式要新增结果种类，和 R6 冲突。
+
+**`hooks.rs` 还剩**（留下的原因）：
+
+- `HOUSING`：定义是 `defs::housing()` 用代码造的，不在内容文件里；规则要知道“拆掉设施默认盖回什么”。认住宅仍看类别标签。
+- `KIND_TILE/SQUAD/DISTRICT/FACTION`：实体表里没有内容定义的几种实体的名字，不是内容 id，不是“开局配置”。
+- `RULE_AUTO_CLAIM/RECRUIT/COUNTER/MEDICATE/RESEARCH`：每条规章背后是 `mech::sim` 里的一段专门的代码，要改成数据得先有通用的“自动做某事”的句式，和 R6 缠在一起。
+
+测试里原来的 `hooks::CLINIC`、`TUTORIAL_MAP` 改成字面的 `"clinic"` 或 `start().tutorial_map`（机制层的测试模块不受 `tests/layers.rs` 检查）。
 
 ### 验收：一个很小的第二个游戏
 

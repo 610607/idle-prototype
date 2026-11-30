@@ -118,10 +118,10 @@ fn the_probe_changes_places_with_people_and_with_buildings() {
         slot: Some(0),
     };
     assert!(cy.place(EntityId(probe), to));
-    cy.build(b, hooks::CLINIC);
+    cy.build(b, "clinic");
     let clinic = cy.entities.in_slot(cy.tile(b).site, 0).unwrap();
     assert!(cy.swap(EntityId(probe), clinic));
-    assert_eq!(cy.building(a), Built::Facility(hooks::CLINIC));
+    assert_eq!(cy.building(a), Built::Facility("clinic"));
     assert_eq!(cy.building(b), Built::Facility(PROBE));
 
     // An ordinary operative and an ordinary building still do not: neither fits the other's

@@ -1,0 +1,9 @@
+{
+  "crew": ["vanguard", "marksman", "medic"],
+  "hub_doctrine": "react",
+  "fallback_class": "vanguard",
+  "profile": "default",
+  "tutorial_map": "tutorial",
+  "hq_guard": "hq_guard",
+  "militia_unit": "militia"
+}

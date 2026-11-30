@@ -5,9 +5,9 @@
 //! 有状态时，每条命令被接受以后、时间线上每个时刻处理完以后，按登记表的顺序检查一遍条件
 //! （[`refresh`]），新开的解锁写一条事件。
 
+use crate::data::content;
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::unlocks::{Condition, DepartmentDef, System, UnlockDef, HOUSING};
-use crate::data::{content, hooks};
 use crate::mech::intent::Command;
 pub use crate::mech::state::Unlocks;
 use crate::mech::state::{EventKind, GameState};
@@ -24,7 +24,7 @@ pub struct Start {
 impl Default for Start {
     fn default() -> Self {
         Start {
-            profile: hooks::PROFILE_DEFAULT.to_string(),
+            profile: crate::data::start::start().profile.clone(),
         }
     }
 }
@@ -32,7 +32,10 @@ impl Default for Start {
 impl Start {
     pub fn tutorial() -> Self {
         Start {
-            profile: hooks::PROFILE_TUTORIAL.to_string(),
+            profile: content()
+                .map(&crate::data::start::start().tutorial_map)
+                .map(|m| m.unlocks.clone())
+                .unwrap_or_default(),
         }
     }
 }
@@ -438,7 +441,7 @@ mod tests {
         for cmd in [
             Command::Research,
             Command::SetRule {
-                rule: hooks::RULE_AUTO_CLAIM.into(),
+                rule: crate::data::hooks::RULE_AUTO_CLAIM.into(),
                 on: true,
             },
             Command::Hire { candidate: 1 },
@@ -497,7 +500,7 @@ mod tests {
         )
         .unwrap();
         assert!(!is_open(&s, "hire"));
-        s.cycle.tile_mut(tiles[3]).former = Some(hooks::CLINIC.into());
+        s.cycle.tile_mut(tiles[3]).former = Some("clinic".into());
         for t in &tiles[2..4] {
             own(&mut s, *t);
         }
@@ -505,7 +508,7 @@ mod tests {
             &mut s,
             &Command::Build {
                 tile: tiles[1],
-                facility: Some(hooks::CLINIC.into()),
+                facility: Some("clinic".into()),
             },
         )
         .unwrap();
@@ -557,11 +560,8 @@ mod tests {
             p(&s, r#"{"read":"tiles_owned","at_least":4}"#),
             Some((1, 4))
         );
-        s.cycle.build(tiles[0], hooks::CLINIC);
-        let built = format!(
-            r#"{{"read":"built","id":"{}","at_least":2}}"#,
-            hooks::CLINIC
-        );
+        s.cycle.build(tiles[0], "clinic");
+        let built = format!(r#"{{"read":"built","id":"{}","at_least":2}}"#, "clinic");
         assert_eq!(p(&s, &built), Some((1, 2)));
         let former = format!(r#"{{"read":"owned_former","id":"{HOUSING}","at_least":1}}"#);
         assert_eq!(p(&s, &former), Some((0, 1)));
@@ -691,14 +691,20 @@ mod tests {
 
     #[test]
     fn founded_departments_survive_collapse_and_are_in_place_next_cycle() {
-        let mut s = sim::new_map_game(3, 1_000_000, "test", hooks::TUTORIAL_MAP).unwrap();
+        let mut s = sim::new_map_game(
+            3,
+            1_000_000,
+            "test",
+            &crate::data::start::start().tutorial_map,
+        )
+        .unwrap();
         let scrap = s.cycle.resources[crate::data::Res::get("scrap")];
         s.org.departments.insert("dispatch_office".into());
         grant(&mut s, "collapse");
         apply(&mut s, &Command::Collapse).unwrap();
         assert!(s.org.departments.contains("dispatch_office"));
         let before = unlock_events(&s).len();
-        sim::start_map(&mut s, hooks::TUTORIAL_MAP).unwrap();
+        sim::start_map(&mut s, &crate::data::start::start().tutorial_map).unwrap();
         assert!(system_open(&s, System::Routes), "in place at the start");
         assert_eq!(
             s.cycle.resources[crate::data::Res::get("scrap")],

@@ -995,7 +995,7 @@ pub fn research_view(state: &GameState) -> ResearchView {
         archive: state.org.archive.iter().filter_map(dv).collect(),
         archive_slots: crate::mech::doctrine::archive_slots(state),
         library: state.org.known_doctrines.iter().filter_map(dv).collect(),
-        reactions_on: cy.holds_doctrine(crate::mech::doctrine::HUB),
+        reactions_on: cy.holds_doctrine(crate::mech::doctrine::hub()),
         codex: c
             .reactions
             .iter()

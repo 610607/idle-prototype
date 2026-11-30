@@ -219,7 +219,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
             e.state.cycle.annex(c);
             let t = e.state.cycle.tile_mut(c);
             t.warden = 100;
-            e.state.cycle.build(c, hooks::CLINIC);
+            e.state.cycle.build(c, "clinic");
         }
         let weak = ms[0];
         let max = max_of(&e.state, weak);
@@ -522,7 +522,13 @@ fn a_garrison_keeps_its_wounds() {
 /// S5 with S4: a dispatch leaves the downed at home, and with nobody standing it is refused.
 #[test]
 fn a_dispatch_with_everyone_down_is_refused() {
-    let mut e = Engine::new_map(0, 1_700_000_000, "test", hooks::TUTORIAL_MAP).unwrap();
+    let mut e = Engine::new_map(
+        0,
+        1_700_000_000,
+        "test",
+        &idle_engine::data::start::start().tutorial_map,
+    )
+    .unwrap();
     let sq = squad(&e.state);
     let north = fronts(&e.state)[0];
     for id in members(&e.state) {

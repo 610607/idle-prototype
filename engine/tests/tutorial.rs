@@ -19,7 +19,13 @@ use idle_engine::mech::state::GameState;
 const T0: i64 = 1_700_000_000;
 
 fn tutorial(seed: u64) -> Engine {
-    Engine::new_map(seed, T0, "test", hooks::TUTORIAL_MAP).unwrap()
+    Engine::new_map(
+        seed,
+        T0,
+        "test",
+        &idle_engine::data::start::start().tutorial_map,
+    )
+    .unwrap()
 }
 
 fn hq(s: &GameState) -> u16 {
@@ -76,7 +82,12 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
     );
     assert_eq!(
         v.pace,
-        Some(content().map(hooks::TUTORIAL_MAP).unwrap().pace)
+        Some(
+            content()
+                .map(&idle_engine::data::start::start().tutorial_map)
+                .unwrap()
+                .pace
+        )
     );
     for t in &v.tiles {
         let (x, y) = board::xy(t.i);
@@ -351,10 +362,7 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     win_and_claim(&mut e, at("G10"));
     let v = e.view();
     assert!(v.shows(System::Medicine) && v.shows(System::Build));
-    assert_eq!(
-        e.state.cycle.building(at("G10")),
-        Built::Facility(hooks::CLINIC)
-    );
+    assert_eq!(e.state.cycle.building(at("G10")), Built::Facility("clinic"));
     assert!(v.income[4] > 0, "it makes medicine");
     win_and_claim(&mut e, at("H9"));
     assert!(e.allows(&build));
@@ -769,7 +777,10 @@ fn the_tutorial_cannot_be_left_before_the_gate() {
 fn a_long_absence_on_the_tutorial_is_capped() {
     let mut e = tutorial(0);
     win_and_claim(&mut e, at("I10"));
-    let cap = content().map(hooks::TUTORIAL_MAP).unwrap().offline_cap_secs;
+    let cap = content()
+        .map(&idle_engine::data::start::start().tutorial_map)
+        .unwrap()
+        .offline_cap_secs;
     assert!(cap > 0);
     let scrap = e.state.cycle.resources[idle_engine::data::Res::get("scrap")];
     let t = e.state.time;

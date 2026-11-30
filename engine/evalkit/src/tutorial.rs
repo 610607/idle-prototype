@@ -13,7 +13,6 @@
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::session::Entry;
 use idle_engine::data::board;
-use idle_engine::data::hooks;
 use idle_engine::data::unlocks::{parse_label, System};
 use idle_engine::mech::advance;
 use idle_engine::mech::commands::Command;
@@ -265,7 +264,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     if let Some(f) = v
         .facilities
         .iter()
-        .find(|f| f.id != hooks::CLINIC && f.affordable && f.visible)
+        .find(|f| f.id != "clinic" && f.affordable && f.visible)
     {
         let cap = idle_engine::data::balance().housing_capacity;
         let spot = v
@@ -484,7 +483,13 @@ pub fn play(seed: u64, think: i64, limit: i64) -> Walk {
 /// walk stopped. A multi-cycle run (`eval run --start tutorial`) plays the tutorial before `T0`,
 /// so that the random map after it starts at `T0` like every other measured game.
 pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) {
-    let mut e = Engine::new_map(seed, start, DEVICE, hooks::TUTORIAL_MAP).expect("tutorial map");
+    let mut e = Engine::new_map(
+        seed,
+        start,
+        DEVICE,
+        &idle_engine::data::start::start().tutorial_map,
+    )
+    .expect("tutorial map");
     e.state.trace = Some(Vec::new());
     let mut walk = Walk {
         lowest_hp_pct: 100,
@@ -705,7 +710,12 @@ pub fn load_standard_or_default() -> (u64, i64) {
 /// Plays the standard walkthrough back: each command at its moment, the clock advanced on the
 /// recording's grid. Err names the first command the game refused.
 pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
-    let mut e = Engine::new_map(s.seed, T0, DEVICE, hooks::TUTORIAL_MAP)?;
+    let mut e = Engine::new_map(
+        s.seed,
+        T0,
+        DEVICE,
+        &idle_engine::data::start::start().tutorial_map,
+    )?;
     let think = s.think.max(1);
     let mut at: BTreeMap<String, i64> = BTreeMap::new();
     let mut next = 0;

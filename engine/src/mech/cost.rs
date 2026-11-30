@@ -242,7 +242,7 @@ mod tests {
         assert_eq!(paid, [30, 45, 68, 102]);
         // Another kind starts from its own base price.
         assert_eq!(
-            build_price(&s, hooks::CLINIC).unwrap()[crate::data::Res::get("scrap")],
+            build_price(&s, "clinic").unwrap()[crate::data::Res::get("scrap")],
             45
         );
         // Back to housing is free, and the next scrapyard is cheaper again.
@@ -303,9 +303,9 @@ mod tests {
         let yard = content().facility("scrapyard").unwrap().cost.clone();
         assert_eq!(build_price(&s, "scrapyard").unwrap(), yard);
         let mut t = sim::new_game(3, 1_000_000, "test");
-        sim::start_map(&mut t, hooks::TUTORIAL_MAP).unwrap();
+        sim::start_map(&mut t, &crate::data::start::start().tutorial_map).unwrap();
         let c = content()
-            .map(hooks::TUTORIAL_MAP)
+            .map(&crate::data::start::start().tutorial_map)
             .unwrap()
             .costs
             .clone()

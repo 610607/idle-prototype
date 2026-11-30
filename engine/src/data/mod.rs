@@ -11,6 +11,7 @@ pub mod maps;
 pub mod res;
 pub mod scene;
 pub mod sentence;
+pub mod start;
 pub mod stat;
 pub mod unlocks;
 
@@ -1206,6 +1207,8 @@ pub struct Content {
     pub exp_traits: Vec<ExpTraitDef>,
     /// What happening to an operative adds to which experience counter (`counters.json`).
     pub counters: Vec<counters::CounterRule>,
+    /// How a new cycle starts (`start.json`).
+    pub start: start::Start,
     /// 经历计数表的订阅表：每种事件由哪几行听（`counters::index`）。
     pub counter_subs: Vec<Vec<u16>>,
     /// Map events some condition counts (`{"count": …}`), by `EventKind::idx`: the event bus keeps
@@ -1306,6 +1309,7 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../content/exp_traits.json"),
     ),
     ("counters.json", include_str!("../../content/counters.json")),
+    ("start.json", include_str!("../../content/start.json")),
     ("classes.json", include_str!("../../content/classes.json")),
     ("enemies.json", include_str!("../../content/enemies.json")),
     (
@@ -1389,6 +1393,7 @@ fn load() -> Content {
     let traits: Vec<TraitDef> = parse("traits.json");
     let exp_traits: Vec<ExpTraitDef> = parse("exp_traits.json");
     let counters: Vec<counters::CounterRule> = parse("counters.json");
+    let start: start::Start = parse("start.json");
     let mut classes: Vec<ClassDef> = parse("classes.json");
     let enemies: Vec<EnemyDef> = parse("enemies.json");
     let mut facilities: Vec<FacilityDef> = parse("facilities.json");
@@ -1410,7 +1415,12 @@ fn load() -> Content {
     let defenders: Vec<defs::DefenderDef> = parse("defenders.json");
     let unlocks: unlocks::Registry = parse("unlocks.json");
     let departments: unlocks::Departments = parse("departments.json");
-    let maps: Vec<maps::MapDef> = parse("maps.json");
+    let mut maps: Vec<maps::MapDef> = parse("maps.json");
+    for m in &mut maps {
+        if m.unlocks.is_empty() {
+            m.unlocks = start.profile.clone();
+        }
+    }
     let mut table = defs::table(
         classes
             .iter()
@@ -1449,6 +1459,7 @@ fn load() -> Content {
         counter_subs: counters::index(&counters),
         counted: [false; event::EventKind::N],
         counters,
+        start,
         classes: classes.into_iter().map(|c| (c.id.clone(), c)).collect(),
         enemies: enemies.into_iter().map(|e| (e.id.clone(), e)).collect(),
         facilities,
@@ -1763,6 +1774,7 @@ pub fn validate() -> Vec<String> {
     let c = content();
     let mut errs = hooks::check(c);
     errs.extend(counters::check(c));
+    errs.extend(c.start.check(c));
     errs.extend(c.balance.board.check());
     errs.extend(res::check());
     errs.extend(stat::check());

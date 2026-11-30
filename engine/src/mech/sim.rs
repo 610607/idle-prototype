@@ -165,7 +165,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
 
     // Starting crew from HQ, plus every special operative kept from earlier cycles.
     let mut ops = Vec::new();
-    for class in hooks::START_CREW {
+    for class in &crate::data::start::start().crew {
         let id = state.next_id;
         state.next_id += 1;
         let origin = Origin {
