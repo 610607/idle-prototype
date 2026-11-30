@@ -3,7 +3,7 @@
 
 use crate::data::defs::Deploy;
 use crate::data::event::{Event, EventKind as Happened};
-use crate::data::sentence::{self, MapMark, Sentence};
+use crate::data::sentence::{self, Sentence, Switch};
 use crate::data::{content, Stat, StatRole, Tag};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
@@ -263,7 +263,7 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
 }
 
 /// Map-layer effects an operative carries (routes / garrisons).
-pub fn has_map_effect(op: &Operative, item: Option<&str>, f: impl Fn(&MapMark) -> bool) -> bool {
+pub fn has_map_effect(op: &Operative, item: Option<&str>, f: impl Fn(&Switch) -> bool) -> bool {
     // Read in place: this is asked for every garrison at every settlement.
     let c = content();
     let p = op.persona();
@@ -282,7 +282,7 @@ pub fn reveal_bonus(op: &Operative, item: Option<&str>) -> i32 {
         .iter()
         .flat_map(|(_, e)| &e.then)
         .map(|o| match o {
-            sentence::Outcome::Map(MapMark::RevealBonus(tiles)) => *tiles,
+            sentence::Outcome::Modify(sentence::Modifier::Reveal { n }) => *n,
             _ => 0,
         })
         .sum()
@@ -463,6 +463,6 @@ mod tests {
         let op = generate(&mut Rng::new(1), 7, "old_postman", &origin());
         assert!(op.persona().traits.contains(&"barrier_runner".to_string()));
         assert_eq!(op.persona().rarity, 3);
-        assert!(has_map_effect(&op, None, |e| *e == MapMark::CrossBarrier));
+        assert!(has_map_effect(&op, None, |e| *e == Switch::CrossBarrier));
     }
 }

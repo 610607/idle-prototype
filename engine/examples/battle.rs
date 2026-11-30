@@ -41,11 +41,16 @@ fn main() {
         ]],
         ally_tags: vec![],
         enemy_tags: vec![],
-        // The grounding grid's own sentence says which tag it drains and how much it gives.
-        grounding: idle_engine::data::sentence::grounding(
-            &content().facility("grounding_grid").unwrap().defence,
-        )
-        .and_then(|(tag, n)| Grounding::of("grounding_grid", tag, n)),
+        // The grounding grid underfoot: its own sentence says which tag it drains and how much
+        // it gives.
+        scene: content()
+            .facility("grounding_grid")
+            .unwrap()
+            .defence
+            .iter()
+            .filter(|s| !s.opens())
+            .map(|s| (Source::site("grounding_grid"), s.clone()))
+            .collect(),
         defense: true,
         record: true,
     };

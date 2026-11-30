@@ -34,7 +34,7 @@ pub fn apply(cy: &mut Cycle, s: &Sentence) {
         return;
     }
     for o in &s.then {
-        if *o == Outcome::Swap {
+        if matches!(o, Outcome::Swap {}) {
             swap_first_pair(cy, s);
         }
     }

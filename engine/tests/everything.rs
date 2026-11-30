@@ -28,7 +28,7 @@ fn fight(allies: Vec<UnitSpec>, foes: Vec<UnitSpec>, defense: bool) -> u32 {
         waves: vec![foes],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: None,
+        scene: vec![],
         defense,
         record: true,
     })

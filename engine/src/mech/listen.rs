@@ -3,8 +3,7 @@
 //!
 //! 战斗的调度和句式的执行（`battle.rs`、`effects.rs`）在事情发生的地方发事件：
 //! `Ev::of(Event::new(EventKind::…).on(…).by(…))`，再说交给谁听（[`Ear`]）。这里决定谁在听、
-//! 按什么顺序、条件成立没有；交出来的句式由发事件的地方执行（R6 的动词登记表之前，执行还按
-//! 结果的种类写在各处）。
+//! 按什么顺序、条件成立没有；交出来的句式由发事件的地方交给 `verbs.rs` 执行（R6）。
 //!
 //! 顺序（都不用哈希表）：
 //!
@@ -15,6 +14,8 @@
 //! - 反应技能（[`Battle::responder`]）：这一方在场的单位按站位（前排先、槽位、入场先后），每个
 //!   单位里按技能的先后；第一个条件成立、付得起的出手，别人不再回应。
 //! - 反应表（[`Battle::reaction_row`]）：`reactions.json` 的行序，第一行成立的发生。
+//! - 场合的句式（[`Battle::heard_scene`]，守城时设施和政策给的）：`BattleInput::scene` 的
+//!   顺序（范围内的设施按格子顺序，脚下的，再是政策）。`who: side` 是我方的，`foes` 是敌方的。
 //!
 //! 常驻的句式（`always`：规则开关、伤害修正、跳动减伤）不是事件，按 [`Battle::standing`] 读。
 
@@ -109,12 +110,13 @@ pub(super) struct Heard<'s, 'a> {
 }
 
 impl<'s, 'a> Iterator for Heard<'s, 'a> {
-    type Item = (usize, &'s Source, &'s Sentence);
+    type Item = (usize, &'a Source, &'a Sentence);
 
     fn next(&mut self) -> Option<Self::Item> {
         let units = &self.b.units;
         while self.u < units.len() {
             let unit = &units[self.u];
+            let rules: &'a [(Source, Sentence)] = unit.rules;
             let hears = match self.side {
                 None => true,
                 Some(side) => unit.side == side && unit.alive,
@@ -122,7 +124,7 @@ impl<'s, 'a> Iterator for Heard<'s, 'a> {
             if hears {
                 let subs = unit.subs.of(self.kind);
                 while self.k < subs.len() {
-                    let (src, s) = &unit.rules[subs[self.k] as usize];
+                    let (src, s) = &rules[subs[self.k] as usize];
                     self.k += 1;
                     if self.b.all_hold(self.u, self.ev, s) {
                         return Some((self.u, src, s));
@@ -157,6 +159,33 @@ impl<'a> Battle<'a> {
             u: u.unwrap_or(self.units.len()),
             k: 0,
         }
+    }
+
+    /// 场合的句式（`BattleInput::scene`）里属于 `side` 这一方、听这个事件、条件成立的，按
+    /// 场合里的顺序。条件里的“自己”是 `own`（入场的人、消耗标签的人）。
+    pub(super) fn heard_scene<'s>(
+        &'s self,
+        side: Side,
+        own: usize,
+        ev: &'s Ev<'s>,
+    ) -> impl Iterator<Item = (&'a Source, &'a Sentence)> + 's {
+        let kind = ev.kind.expect("an event to dispatch");
+        let input: &'a BattleInput = self.input;
+        self.scene
+            .of(kind)
+            .iter()
+            .map(move |&i| {
+                let (src, s) = &input.scene[i as usize];
+                (src, s)
+            })
+            .filter(move |(_, s)| {
+                let mine = match s.who {
+                    Who::Side => side == Side::Ally,
+                    Who::Foes => side == Side::Enemy,
+                    _ => false,
+                };
+                mine && self.all_hold(own, ev, s)
+            })
     }
 
     /// 一个单位常驻的句式的结果（规则开关、伤害修正、跳动减伤），按身上的先后，不看条件。
@@ -195,7 +224,7 @@ impl<'a> Battle<'a> {
                     continue;
                 }
                 // A fixture cannot step in front of a blow: it is not on the field to be hit.
-                if unit.support && sen.then.contains(&Then::Guard) {
+                if unit.support && sen.then.contains(&Then::Guard {}) {
                     continue;
                 }
                 // What the moment itself asks of the one it happened to, then the skill's own

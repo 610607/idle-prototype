@@ -151,7 +151,7 @@ pub fn profile() -> Profile {
             waves: vec![vec![e]],
             ally_tags: vec![],
             enemy_tags: vec![],
-            grounding: None,
+            scene: vec![],
             defense: false,
             record: false,
         });
@@ -197,7 +197,7 @@ pub fn battle(allies: &[UnitSpec], e: &synergy::Enc) -> BattleInput {
         waves: e.waves.clone(),
         ally_tags: e.ally_tags.clone(),
         enemy_tags: e.enemy_tags.clone(),
-        grounding: None,
+        scene: vec![],
         defense: false,
         record: false,
     }

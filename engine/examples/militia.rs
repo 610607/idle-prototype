@@ -57,7 +57,7 @@ fn main() {
                     waves: waves.clone(),
                     ally_tags: vec![],
                     enemy_tags: vec![],
-                    grounding: None,
+                    scene: vec![],
                     defense: true,
                     record: false,
                 })
@@ -83,7 +83,7 @@ fn main() {
                 waves: full.clone(),
                 ally_tags: vec![],
                 enemy_tags: vec![],
-                grounding: None,
+                scene: vec![],
                 defense: false,
                 record: false,
             });

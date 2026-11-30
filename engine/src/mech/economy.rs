@@ -6,7 +6,7 @@
 //! pace (`Pace::hour_secs`). On a random map both are the one hourly settlement.
 
 use crate::data::board;
-use crate::data::sentence::MapMark;
+use crate::data::sentence::Switch;
 use crate::data::{balance, content, FacilityKind, Res, ResRole};
 use crate::mech::operative::{self, Origin};
 use crate::mech::query::Built;
@@ -316,7 +316,7 @@ pub fn calc(state: &GameState) -> EconCalc {
         }
         let talker = cy.garrisons().any(|(o, tile)| {
             cy.district_of(tile) == Some(d.id)
-                && operative::has_map_effect(o, cy.equipment(o), |m| *m == MapMark::TrustGarrison)
+                && operative::has_map_effect(o, cy.equipment(o), |m| *m == Switch::TrustGarrison)
         });
         if talker {
             factors.push(("trust.garrison", 3));

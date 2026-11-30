@@ -2,7 +2,7 @@
 
 use crate::data::board;
 use crate::data::content;
-use crate::data::sentence::MapMark;
+use crate::data::sentence::Switch;
 use crate::mech::operative;
 use crate::mech::pressure;
 use crate::mech::state::{Cycle, GameState, SpecialKind, Terrain};
@@ -75,7 +75,7 @@ pub fn defender_for(state: &GameState, tile: u16) -> Option<u32> {
     c.garrisons()
         .find(|&(o, g)| {
             c.district_of(g) == Some(d)
-                && operative::has_map_effect(o, c.equipment(o), |e| *e == MapMark::SharedGarrison)
+                && operative::has_map_effect(o, c.equipment(o), |e| *e == Switch::SharedGarrison)
         })
         .map(|(o, _)| o.id.0)
 }

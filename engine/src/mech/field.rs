@@ -9,7 +9,7 @@
 //! 在副本上执行操作的预演（试走路线、占格以后、守军候选）在 `mech/preview.rs`。
 
 use crate::data::board;
-use crate::data::sentence::{self, Sentence, Who};
+use crate::data::sentence::{self, Modifier, Sentence};
 use crate::data::{balance, content, FacilityDef, Tag};
 use crate::mech::battle::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::defense;
@@ -81,7 +81,11 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
                 }
             }
             if let Some(p) = policy_of(state, tile) {
-                mult = mult * (10_000 + sentence::surge_bp(&p.defence)) as i64 / 10_000;
+                let bp = sentence::modified(&p.defence, |m| match m {
+                    Modifier::Surge { bp } => *bp,
+                    _ => 0,
+                });
+                mult = mult * (10_000 + bp) as i64 / 10_000;
             }
             Some((
                 src.waves.iter().map(|w| wave(w, r, mult as i32)).collect(),
@@ -169,10 +173,16 @@ pub fn stage(
     let c = content();
     let cy = &state.cycle;
     let m = c.modifier(&cy.modifier);
-    let mut ally_tags: Vec<(Tag, i32)> = m.map(|m| m.ally_tags.clone()).unwrap_or_default();
-    let mut enemy_tags: Vec<(Tag, i32)> = m.map(|m| m.enemy_tags.clone()).unwrap_or_default();
+    let ally_tags: Vec<(Tag, i32)> = m.map(|m| m.ally_tags.clone()).unwrap_or_default();
+    let enemy_tags: Vec<(Tag, i32)> = m.map(|m| m.enemy_tags.clone()).unwrap_or_default();
     let mut allies = ours.stands;
-    let mut grounding = None;
+    let mut scene: Vec<(battle::Source, Sentence)> = Vec::new();
+    let site = |id: &str, all: &[Sentence], opens: bool| -> Vec<(battle::Source, Sentence)> {
+        all.iter()
+            .filter(|s| s.opens() == opens)
+            .map(|s| (battle::Source::site(id), s.clone()))
+            .collect()
+    };
     let (kind, defense) = match *occasion {
         Occasion::Route { tile } => (
             if cy.tile(tile).special == Some(SpecialKind::Core) {
@@ -183,14 +193,13 @@ pub fn stage(
             false,
         ),
         Occasion::Defence { tile, kind, calc } => {
-            // 范围内的设施：给守军和来犯的标签，借给每个守军的效果（同一种只借一次）；脚下
-            // 的接地网。然后是街区政策给守军的标签。
+            // 范围内的设施：开场给守军和来犯的（入场时的句式），借给每个守军的效果（同一种只借
+            // 一次）；脚下的设施另给它别的守城句式（接地）。然后是街区政策开场给守军的。
             let mut lent: Vec<(battle::Source, Sentence)> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
             for (i, f) in working(state, calc) {
                 if board::manhattan(i, tile) <= f.radius {
-                    ally_tags.extend(sentence::side_tags(&f.defence, Who::Side));
-                    enemy_tags.extend(sentence::side_tags(&f.defence, Who::Foes));
+                    scene.extend(site(&f.id, &f.defence, true));
                     if let Some(fx) = &f.fixture {
                         if !seen.contains(&f.id.as_str()) {
                             seen.push(&f.id);
@@ -202,14 +211,12 @@ pub fn stage(
                         }
                     }
                 }
-                if let Some((tag, g)) = sentence::grounding(&f.defence) {
-                    if i == tile && g > 0 {
-                        grounding = battle::Grounding::of(&f.id, tag, g);
-                    }
+                if i == tile {
+                    scene.extend(site(&f.id, &f.defence, false));
                 }
             }
             if let Some(p) = policy_of(state, tile) {
-                ally_tags.extend(sentence::side_tags(&p.defence, Who::Side));
+                scene.extend(site(&p.id, &p.defence, true));
             }
             for u in allies.iter_mut().filter(|u| !u.support()) {
                 u.effects.extend(lent.iter().cloned());
@@ -223,7 +230,7 @@ pub fn stage(
         waves: theirs.into_iter().map(|l| l.stands).collect(),
         ally_tags,
         enemy_tags,
-        grounding,
+        scene,
         defense,
         record,
     };

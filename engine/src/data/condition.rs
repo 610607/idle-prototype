@@ -48,6 +48,14 @@ pub enum Qty {
     /// 对象的定义带不带这个类别标签（`id`），带是 1。局面里的实体才有类别（定时句式），
     /// 战斗里的单位读出来总是 0。
     Cat,
+    /// 血量（R6，句式的 `add` 能改）。
+    Hp,
+    /// 反应点。
+    Pp,
+    /// 护盾。
+    Shield,
+    /// 这一场守城攒下的镇守度（一场一个数，不看 `of`）。
+    Warden,
     // ---- 游戏层登记的：地图上（这一轮的局面） ----
     /// 占着几格（总部不算）。
     TilesOwned,
@@ -142,6 +150,8 @@ impl Qty {
             Qty::HpPct => (BM, P::None, &[Own, Target, Allies, Foes, Roster]),
             Qty::Foes | Qty::Wave | Qty::Round | Qty::Defending => (B, P::None, &[]),
             Qty::Cat => (B, P::Id, &[Target]),
+            Qty::Hp | Qty::Pp | Qty::Shield => (B, P::None, UNITS),
+            Qty::Warden => (B, P::None, &[]),
             Qty::Owned | Qty::Won | Qty::StoppedAt => (M, P::Tile, &[]),
             Qty::Built => (M, P::OptId, &[]),
             Qty::OwnedFormer | Qty::Department | Qty::Specialty => (M, P::Id, &[]),
@@ -168,6 +178,16 @@ impl Qty {
             | Qty::FormalTrust
             | Qty::Levels => (M, P::None, &[]),
         }
+    }
+}
+
+impl Qty {
+    /// 句式的通用动词 `add`/`set` 能不能改它（R6）：现在只有战斗里的这几样。
+    pub fn writable(self) -> bool {
+        matches!(
+            self,
+            Qty::Stacks | Qty::Hp | Qty::Pp | Qty::Shield | Qty::Warden
+        )
     }
 }
 

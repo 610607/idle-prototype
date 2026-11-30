@@ -244,9 +244,7 @@ fn matrix() -> Vec<(String, BattleInput)> {
         build(&mut s, tile, &f.id);
         let input = surge(&s, tile);
         // The facility is staffed and in reach: it shows in the input beyond the militia count.
-        let shows = input.ally_tags != bare.ally_tags
-            || input.enemy_tags != bare.enemy_tags
-            || input.grounding != bare.grounding
+        let shows = input.scene != bare.scene
             || input.allies.iter().any(|u| u.support())
             || input.allies[0].effects.len() != bare.allies[0].effects.len();
         assert!(shows, "facility {} does not reach the surge", f.id);

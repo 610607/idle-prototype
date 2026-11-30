@@ -1,10 +1,12 @@
 //! 句式的执行（docs/design-v2-refactor.md“战斗内部改成读句式”）。
 //!
-//! 调度在 `battle.rs`：谁先动、按指令挑技能和对象、波次和回合。这里是每条句式真正生效的地方：
-//! 条件怎么判、主动技能和被动技能的各种结果、命中时的伤害修正、标签引起的转化和反应、回合开始
-//! 的再生和侵蚀、规则开关。两边是同一个 `Battle`，这个文件是 `battle.rs` 的子模块。
+//! 调度在 `battle.rs`：谁先动、按指令挑技能和对象、波次和回合。这里是战斗的规则：条件怎么判、
+//! 命中和伤害的算法（含常驻的伤害修正）、标签的挂和消耗、标签引起的转化和反应、回合开始的再生
+//! 和侵蚀。事情发生时在这里发事件、建执行的场合，句式的每一步交给 `verbs.rs` 的动词执行（R6）。
+//! 都是同一个 `Battle`，这个文件是 `battle.rs` 的子模块。
 
 use super::listen::{Ear, Ev};
+use super::verbs::{Cx, Mode};
 use super::*;
 use crate::data::condition::{Leaf, Qty, Whom};
 
@@ -17,17 +19,19 @@ impl<'a> Battle<'a> {
                 continue;
             }
             let round = Ev::of(Event::new(EventKind::RoundStart).on(i));
+            // Every regen the unit carries heals as one.
             let regen: i32 = self
-                .heard(Ear::On, &round)
-                .flat_map(|(_, _, s)| &s.then)
-                .filter_map(|o| match o {
-                    Then::HealShare {
+                .gather(Ear::On, &round, |o| match o {
+                    Then::Heal {
                         bp,
+                        of: Of::MaxHp,
+                        scale: None,
                         per: Per::Once,
                         to: Rel::Own,
                     } => Some(*bp),
                     _ => None,
                 })
+                .map(|(_, bp)| bp)
                 .sum();
             if regen > 0 {
                 let amount = (self.units[i].max_hp as i64 * regen as i64 / 10_000) as i32;
@@ -63,7 +67,7 @@ impl<'a> Battle<'a> {
                 let cut: i32 = self
                     .standing(i)
                     .filter_map(|(_, _, o)| match o {
-                        Then::DotCut { tag: t, bp } if *t == tag => Some(*bp),
+                        Then::Modify(Modifier::DotCut { tag: t, bp }) if *t == tag => Some(*bp),
                         _ => None,
                     })
                     .max()
@@ -224,55 +228,29 @@ impl<'a> Battle<'a> {
             return out;
         }
         let ev = Ev::of(e).with_tags(tags);
-        let mut rules: Vec<(Source, Tag, Tag, i32)> = Vec::new();
+        let mut rules: Vec<(&'a Source, Tag, &'a Then)> = Vec::new();
         for (_, src, s) in self.heard(Ear::Side(side), &ev) {
             for o in &s.then {
-                let (Then::Transmute { to, stacks }, Some(Check::EventTag { tag: from })) =
+                let (Then::Convert { .. }, Some(Check::EventTag { tag: from })) =
                     (o, s.conds.first())
                 else {
                     continue;
                 };
-                if !rules.iter().any(|r| r.0 == *src && r.1 == *from) {
-                    rules.push((src.clone(), *from, *to, *stacks));
+                if !rules.iter().any(|r| r.0 == src && r.1 == *from) {
+                    rules.push((src, *from, o));
                 }
             }
         }
-        for (src, from, to, stacks) in rules {
+        for (src, from, o) in rules {
             if !tags.iter().any(|(t, n)| *t == from && *n > 0) {
                 continue;
             }
-            let landed = self.add_tag(target, to, stacks, Some(cause), depth, false);
-            if landed > 0 {
-                out.push(to);
-                if self.rec() {
-                    let verb = t!(match e.kind {
-                        EventKind::TagConsumed => "battle.transmute.consumed",
-                        EventKind::TagLanded => "battle.transmute.applied",
-                        _ => "battle.transmute.tick",
-                    });
-                    let text = t!(
-                        "battle.log.transmute",
-                        src = src.name(),
-                        name = self.units[target].name,
-                        from = from.name(),
-                        verb = verb,
-                        n = landed,
-                        to = to.name()
-                    );
-                    self.push(
-                        LogKind::Tag,
-                        Some(cause),
-                        depth,
-                        None,
-                        Some(target),
-                        Some(&src.label()),
-                        landed,
-                        text,
-                        None,
-                        vec![from, to],
-                    );
-                }
-            }
+            let mut cx = Cx::new(Mode::Transmute, target, target)
+                .from(src)
+                .at(Some(cause), depth)
+                .event(e.kind, Some(from), 0);
+            self.perform(&mut cx, std::slice::from_ref(o));
+            out.extend(cx.applied);
         }
         out
     }
@@ -310,76 +288,12 @@ impl<'a> Battle<'a> {
             let Some(r) = self.reaction_row(&ev) else {
                 continue;
             };
-            let s = &r.rule;
             let (ra, rb) = r.pair();
-            let mut n = 0;
-            let mut parts = Vec::new();
-            for e in &s.then {
-                match e {
-                    Then::Consume { tags } => {
-                        for t in tags {
-                            let k = self.units[target].tags[t.idx()];
-                            if k > 0 {
-                                self.units[target].tags[t.idx()] = 0;
-                                consumed.push((*t, k));
-                                n += k;
-                            }
-                        }
-                    }
-                    Then::Burst {
-                        bp: bp_per_stack,
-                        of: Of::MaxHp,
-                        per: Per::ConsumedStack,
-                        to: Rel::Main,
-                    } => {
-                        let dmg =
-                            (self.units[target].max_hp as i64 * *bp_per_stack as i64 * n as i64
-                                / 10_000)
-                                .max(1) as i32;
-                        let hp = self.take_damage(target, dmg, Some(actor));
-                        parts.push(t!("battle.tag_reaction.burst", hp = hp));
-                    }
-                    Then::AddTag {
-                        tag,
-                        stacks,
-                        to: Rel::Main,
-                    } => {
-                        let k = self.add_tag(target, *tag, *stacks, Some(cause), depth, false);
-                        if k > 0 {
-                            added.push(*tag);
-                            parts.push(t!("battle.tag_reaction.apply", n = k, tag = tag.name()));
-                        }
-                    }
-                    Then::AddTag {
-                        tag,
-                        stacks,
-                        to: Rel::OtherFoes,
-                    } => {
-                        let others: Vec<usize> = self
-                            .living(self.units[target].side)
-                            .filter(|o| *o != target)
-                            .collect();
-                        let mut m = 0;
-                        for o in others {
-                            m += self.add_tag(o, *tag, *stacks, Some(cause), depth, false);
-                        }
-                        if m > 0 {
-                            parts.push(t!("battle.tag_reaction.spread", tag = tag.name(), n = m));
-                        }
-                    }
-                    Then::ExtraAction => {
-                        if self.units[actor].alive && !self.units[actor].resonance_used {
-                            self.units[actor].resonance_used = true;
-                            self.units[actor].ap += 1;
-                            parts.push(t!(
-                                "battle.tag_reaction.extra_action",
-                                name = self.units[actor].name
-                            ));
-                        }
-                    }
-                    _ => {}
-                }
-            }
+            let mut cx = Cx::new(Mode::Row, actor, target).at(Some(cause), depth);
+            self.perform(&mut cx, &r.rule.then);
+            consumed.extend(cx.consumed.iter().copied());
+            added.extend(cx.applied.iter().copied());
+            let (n, parts) = (cx.n, cx.bits);
             match self.tag_reactions.iter_mut().find(|(id, _)| *id == r.id) {
                 Some(x) => x.1 += 1,
                 None => self.tag_reactions.push((r.id.clone(), 1)),
@@ -428,7 +342,7 @@ impl<'a> Battle<'a> {
         }
         self.units[u].tags_received[tag.idx()] += stacks;
         // Tag as resource: absorbers store the stacks for their next attack instead.
-        if let Some(src) = self.units[u].switch(Switch::Absorb(tag)).cloned() {
+        if let Some(src) = self.units[u].switch(Switch::Absorb { tag }).cloned() {
             let before = self.units[u].charge[tag.idx()];
             let after = (before + stacks).min(tag.max());
             self.units[u].charge[tag.idx()] = after;
@@ -504,34 +418,19 @@ impl<'a> Battle<'a> {
         }
         if landed > 0 {
             let ev = Ev::of(Event::new(EventKind::Tagged).on(u).tag(tag));
-            let gain = self.heard(Ear::On, &ev).find_map(|(_, src, s)| {
-                s.then.iter().find_map(|o| match o {
-                    Then::GainPp { pp } => Some((src.clone(), *pp)),
-                    _ => None,
-                })
+            // The first of its sentences that hears it and gains points.
+            let gain = self.heard(Ear::On, &ev).find(|(_, _, s)| {
+                s.then
+                    .iter()
+                    .any(|o| matches!(o, Then::Add { q: Qty::Pp, .. }))
             });
-            if let Some((src, pp)) = gain {
-                self.units[u].pp += pp;
-                if log && self.rec() {
-                    let text = t!(
-                        "battle.log.marked_pp",
-                        name = self.units[u].name,
-                        src = src.name(),
-                        n = pp
-                    );
-                    self.push(
-                        LogKind::Tag,
-                        cause,
-                        depth,
-                        Some(u),
-                        None,
-                        Some(&src.label()),
-                        1,
-                        text,
-                        None,
-                        vec![tag],
-                    );
-                }
+            if let Some((_, src, s)) = gain {
+                let mut cx = Cx::new(Mode::Tagged, u, u)
+                    .from(src)
+                    .at(cause, depth)
+                    .event(EventKind::Tagged, Some(tag), 0)
+                    .quiet(!log);
+                self.perform(&mut cx, &s.then);
             }
         }
         landed
@@ -550,52 +449,47 @@ impl<'a> Battle<'a> {
             }
             self.consumed[tag.idx()] += n;
             self.units[by].tags_consumed += n;
-            let Some(g) = self.input.grounding.clone().filter(|g| g.per_stack > 0) else {
-                continue;
-            };
-            if *tag == g.tag {
-                let gain = g.per_stack * n;
-                self.warden_gain += gain;
-                let text = t!("battle.log.grounding", n = n, tag = tag.name(), gain = gain);
-                self.push(
-                    LogKind::Facility,
-                    Some(cause),
-                    depth,
-                    None,
-                    None,
-                    Some(&g.source),
-                    gain,
-                    text,
-                    None,
-                    vec![*tag],
-                );
+            // What the occasion makes of a consumed stack (grounding under a defence).
+            let ev = Ev::of(
+                Event::new(EventKind::TagConsumed)
+                    .by(by)
+                    .tag(*tag)
+                    .n(*n as i64),
+            );
+            let site: Vec<(&'a Source, &'a Sentence)> =
+                self.heard_scene(Side::Ally, by, &ev).collect();
+            for (src, s) in site {
+                let mut cx = Cx::new(Mode::Consumed, by, by)
+                    .from(src)
+                    .at(Some(cause), depth)
+                    .event(EventKind::TagConsumed, Some(*tag), *n);
+                self.perform(&mut cx, &s.then);
             }
         }
         let total: i32 = consumed.iter().map(|(_, n)| *n).sum();
         if total > 0 && self.units[by].alive {
+            // Every heal on consumption the unit carries heals as one.
             let heals = |o: &Then| match o {
-                Then::HealShare {
+                Then::Heal {
                     bp,
+                    of: Of::MaxHp,
+                    scale: None,
                     per: Per::ConsumedStack,
                     to: Rel::Own,
                 } => Some(*bp),
                 _ => None,
             };
             let ev = Ev::of(Event::new(EventKind::TagConsumed).by(by)).with_tags(consumed);
-            let heal_bp: i32 = self
-                .heard(Ear::By, &ev)
-                .flat_map(|(_, _, s)| &s.then)
-                .filter_map(heals)
-                .sum();
+            let heal_bp: i32 = self.gather(Ear::By, &ev, heals).map(|(_, bp)| bp).sum();
             if heal_bp > 0 {
                 let amount =
                     (self.units[by].max_hp as i64 * heal_bp as i64 * total as i64 / 10_000) as i32;
                 let healed = self.heal(by, by, amount);
                 if healed > 0 {
                     let src = self
-                        .heard(Ear::By, &ev)
-                        .find(|(_, _, s)| s.then.iter().any(|o| heals(o).is_some()))
-                        .map(|(_, src, _)| src.clone())
+                        .gather(Ear::By, &ev, heals)
+                        .next()
+                        .map(|(src, _)| src.clone())
                         .unwrap_or_default();
                     let text = t!(
                         "battle.log.consume_heal",
@@ -643,49 +537,32 @@ impl<'a> Battle<'a> {
             self.units[a].dealt += dmg;
         }
         if broke > 0 {
-            let mut e = Event::new(EventKind::ShieldBroken).on(d);
+            let mut e = Event::new(EventKind::ShieldBroken)
+                .on(d)
+                .about(Qty::Shield, broke as i64);
             if let Some(a) = attacker {
                 e = e.by(a);
             }
             let ev = Ev::of(e);
-            let burst = self.heard(Ear::On, &ev).find_map(|(_, src, s)| {
-                s.then.iter().find_map(|o| match o {
-                    Then::Burst {
-                        bp,
-                        of: Of::BrokenShield,
-                        to: Rel::Attacker,
-                        ..
-                    } => Some((src.clone(), *bp)),
-                    _ => None,
+            // The first of its sentences that hears it and strikes back at the attacker.
+            let burst = self.heard(Ear::On, &ev).find(|(_, _, s)| {
+                s.then.iter().any(|o| {
+                    matches!(
+                        o,
+                        Then::Hurt {
+                            of: Of::Event,
+                            to: Rel::Attacker,
+                            ..
+                        }
+                    )
                 })
             });
-            if let (Some(a), Some((src, bp))) = (attacker, burst) {
-                let back = (broke as i64 * bp as i64 / 10_000).max(1) as i32;
-                if self.units[a].alive {
-                    self.units[a].hp -= back;
-                    self.units[a].taken += back;
-                    self.units[d].dealt += back;
-                    let text = t!(
-                        "battle.log.shield_burst",
-                        name = self.units[d].name,
-                        src = src.name(),
-                        n = back,
-                        target = self.units[a].name
-                    );
-                    let id = self.push(
-                        LogKind::Tag,
-                        None,
-                        1,
-                        Some(d),
-                        Some(a),
-                        Some(&src.label()),
-                        back,
-                        text,
-                        None,
-                        shield_tag().into_iter().collect(),
-                    );
-                    self.check_death(a, id, 2);
-                }
+            if let (Some(_), Some((_, src, s))) = (attacker, burst) {
+                let mut cx = Cx::new(Mode::ShieldBroken, d, d)
+                    .from(src)
+                    .by(attacker)
+                    .event(EventKind::ShieldBroken, None, broke);
+                self.perform(&mut cx, &s.then);
             }
         }
         rem
@@ -780,7 +657,7 @@ impl<'a> Battle<'a> {
             ..Ev::none()
         };
         for (src, s, o) in self.standing(a) {
-            let Then::DamageMod { stage, bp, per } = o else {
+            let Then::Modify(Modifier::Damage { stage, bp, per }) = o else {
                 continue;
             };
             if !self.all_hold(a, &vs, s) {
@@ -907,18 +784,18 @@ impl<'a> Battle<'a> {
         let mut dmg = (mitigated * mult / 10_000).max(1) as i32;
         // Rule change: consumed stacks also tear off a slice of max HP, ignoring defence.
         let hit = Ev::of(Event::new(EventKind::TagConsumed).on(d).by(a)).with_tags(&consumed);
+        // Every burst on consumption the attacker carries adds to this one hit.
         let burst_bp: i64 = self
-            .heard(Ear::By, &hit)
-            .flat_map(|(_, _, s)| &s.then)
-            .filter_map(|o| match o {
-                Then::Burst {
+            .gather(Ear::By, &hit, |o| match o {
+                Then::Hurt {
                     bp,
                     of: Of::MaxHp,
                     per: Per::ConsumedStack,
                     to: Rel::Main,
-                } => Some(*bp as i64),
+                } => Some(*bp),
                 _ => None,
             })
+            .map(|(_, bp)| bp as i64)
             .sum();
         let burst_n: i64 = consumed
             .iter()
@@ -988,34 +865,9 @@ impl<'a> Battle<'a> {
         );
 
         if sen.who == (Who::Ordered { ally: true }) {
-            let mut parts = Vec::new();
-            let mut tags = Vec::new();
-            for e in &sen.then {
-                match e {
-                    Then::Heal { ratio, scale } => {
-                        let st = scale.map(|s| self.units[a].stats[s.idx()]).unwrap_or(50);
-                        let amt = (self.units[a].atk as i64 * *ratio as i64 / 10_000 * stat_bp(st)
-                            / 10_000) as i32;
-                        let h = self.heal(a, t, amt);
-                        parts.push(t!("battle.support.heal", hp = h));
-                    }
-                    Then::Shield { ratio } => {
-                        let amt = (self.units[t].max_hp as i64 * *ratio as i64 / 10_000) as i32;
-                        let s = self.give_shield(a, t, amt);
-                        parts.push(t!("battle.support.shield", n = s));
-                        tags.extend(shield_tag());
-                    }
-                    Then::AddTag { tag, stacks, to } => {
-                        let who = if *to == Rel::Own { a } else { t };
-                        let n = self.add_tag(who, *tag, *stacks, Some(id), 1, true);
-                        if n > 0 {
-                            parts.push(t!("battle.support.apply", n = n, tag = tag.name()));
-                            tags.push(*tag);
-                        }
-                    }
-                    _ => {}
-                }
-            }
+            let mut cx = Cx::new(Mode::Support, a, t).at(Some(id), 1);
+            self.perform(&mut cx, &sen.then);
+            let (parts, tags) = (cx.bits, cx.tags);
             if self.rec() {
                 let text = t!(
                     "battle.log.support",
@@ -1044,108 +896,23 @@ impl<'a> Battle<'a> {
             target = g;
         }
         let before = self.units[target].tags.clone();
-        let mut applied: Vec<Tag> = Vec::new();
-        let mut consumed: Vec<(Tag, i32)> = Vec::new();
-        let mut dealt = 0;
-        let mut formula = None;
-        let mut extra_text = Vec::new();
-
-        for e in &sen.then {
-            match e {
-                Then::SelfDamage { bp } => {
-                    let cost = (self.units[a].max_hp as i64 * *bp as i64 / 10_000).max(1) as i32;
-                    self.units[a].hp = (self.units[a].hp - cost).max(1);
-                    extra_text.push(t!("battle.extra.self_damage", n = cost));
-                }
-                Then::Damage {
-                    power,
-                    scale,
-                    consume,
-                    bonus,
-                } => {
-                    if !self.units[target].alive {
-                        continue;
-                    }
-                    let r = self.hit(a, target, *power, *scale, consume.as_ref(), bonus.as_ref());
-                    dealt += r.dealt;
-                    consumed.extend(r.consumed);
-                    formula = r.formula;
-                }
-                Then::AddTag { tag, stacks, to } => match to {
-                    Rel::Main => {
-                        if self.add_tag(target, *tag, *stacks, Some(id), 1, true) > 0 {
-                            applied.push(*tag);
-                        }
-                    }
-                    Rel::Own => {
-                        self.add_tag(a, *tag, *stacks, Some(id), 1, true);
-                    }
-                    Rel::AllFoes => {
-                        let opp: Vec<usize> = self.living(self.units[a].side.other()).collect();
-                        for o in opp {
-                            if self.add_tag(o, *tag, *stacks, Some(id), 1, true) > 0 && o == target
-                            {
-                                applied.push(*tag);
-                            }
-                        }
-                        extra_text.push(t!(
-                            "battle.extra.all_enemies",
-                            n = stacks,
-                            tag = tag.name()
-                        ));
-                    }
-                    Rel::Attacker | Rel::OtherFoes | Rel::AllAllies => {}
-                },
-                Then::Spread { tag } => {
-                    if self.units[target].tags[tag.idx()] > 0 {
-                        let others: Vec<usize> = self
-                            .living(self.units[target].side)
-                            .filter(|o| *o != target)
-                            .collect();
-                        let mut n = 0;
-                        for o in others {
-                            n += self.add_tag(o, *tag, 1, Some(id), 1, true);
-                        }
-                        if n > 0 {
-                            extra_text.push(t!("battle.extra.spread", tag = tag.name(), n = n));
-                        }
-                    }
-                }
-                Then::Amplify { stacks } => {
-                    if self.units[target].alive {
-                        for tag in Tag::stacking() {
-                            if self.units[target].tags[tag.idx()] > 0 {
-                                if self.add_tag(target, tag, *stacks, Some(id), 1, true) > 0 {
-                                    applied.push(tag);
-                                }
-                            }
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
+        let mut cx = Cx::new(Mode::Attack, a, target).at(Some(id), 1);
+        self.perform(&mut cx, &sen.then);
+        let mut applied = cx.applied;
+        let mut consumed = cx.consumed;
+        let dealt = cx.dealt;
+        let formula = cx.formula;
+        let extra_text = cx.extra;
 
         // On-hit traits and stored charges (tags as resources) land on the target.
         if self.units[target].alive && dealt > 0 {
             let hit = Ev::of(Event::new(EventKind::OwnHit).on(target).by(a));
-            let on_hit: Vec<(Tag, i32)> = self
-                .heard(Ear::By, &hit)
-                .flat_map(|(_, _, s)| &s.then)
-                .filter_map(|o| match o {
-                    Then::AddTag {
-                        tag,
-                        stacks,
-                        to: Rel::Main,
-                    } => Some((*tag, *stacks)),
-                    _ => None,
-                })
-                .collect();
-            for (tag, stacks) in on_hit {
-                if self.add_tag(target, tag, stacks, Some(id), 1, true) > 0 {
-                    applied.push(tag);
-                }
+            let on_hit: Vec<&'a Sentence> = self.heard(Ear::By, &hit).map(|(_, _, s)| s).collect();
+            let mut cx = Cx::new(Mode::OnHit, a, target).at(Some(id), 1);
+            for s in on_hit {
+                self.perform(&mut cx, &s.then);
             }
+            applied.extend(cx.applied);
             for tag in Tag::all() {
                 let n = self.units[a].charge[tag.idx()];
                 if n > 0 {
@@ -1154,7 +921,7 @@ impl<'a> Battle<'a> {
                     if landed > 0 {
                         applied.push(tag);
                         let src = self.units[a]
-                            .switch(Switch::Absorb(tag))
+                            .switch(Switch::Absorb { tag })
                             .cloned()
                             .unwrap_or_default();
                         let text = t!(
@@ -1224,35 +991,18 @@ impl<'a> Battle<'a> {
             let res = self
                 .heard(Ear::By, &ev)
                 .find_map(|(_, src, s)| match s.conds.first() {
-                    Some(Check::AnyTagReached { n }) if s.then.contains(&Then::ExtraAction) => {
-                        Some((src.clone(), *n))
+                    Some(Check::AnyTagReached { n }) if s.then.contains(&Then::ExtraAction {}) => {
+                        Some((src, s, *n))
                     }
                     _ => None,
                 });
-            if let Some((src, th)) = res {
+            if let Some((src, s, th)) = res {
                 if let Some(tg) = self.reached(&ev, th) {
-                    self.units[a].resonance_used = true;
-                    self.units[a].ap += 1;
-                    let text = t!(
-                        "battle.log.resonance",
-                        name = self.units[a].name,
-                        src = src.name(),
-                        target = self.units[target].name,
-                        tag = tg.name(),
-                        n = th
-                    );
-                    self.push(
-                        LogKind::Extra,
-                        Some(id),
-                        1,
-                        Some(a),
-                        Some(target),
-                        Some(&src.label()),
-                        1,
-                        text,
-                        None,
-                        vec![tg],
-                    );
+                    let mut cx = Cx::new(Mode::Resonance, a, target)
+                        .from(src)
+                        .at(Some(id), 1)
+                        .event(EventKind::TagLanded, Some(tg), th);
+                    self.perform(&mut cx, &s.then);
                 }
             }
         }
@@ -1408,84 +1158,17 @@ impl<'a> Battle<'a> {
             None,
             vec![],
         );
-        let mut guard = None;
-        let mut parts = Vec::new();
-        let mut applied = Vec::new();
-        let mut consumed = Vec::new();
-        let mut dealt = 0;
-        let mut formula = None;
         let t = what
             .on
             .expect("a reaction answers something that happened to someone");
-        for e in &sen.then {
-            match e {
-                Then::Guard => {
-                    guard = Some(u);
-                    parts.push(t!("battle.react.guard", name = self.units[t].name));
-                }
-                Then::AddTag { tag, stacks, to } => {
-                    let who = match to {
-                        Rel::Own => Some(u),
-                        Rel::Attacker => what.by,
-                        Rel::Main => Some(t),
-                        Rel::AllFoes | Rel::OtherFoes | Rel::AllAllies => None,
-                    };
-                    if let Some(w) = who {
-                        let n = self.add_tag(w, *tag, *stacks, Some(id), depth + 1, true);
-                        if n > 0 {
-                            parts.push(t!(
-                                "battle.react.apply",
-                                name = if w == u {
-                                    t!("battle.self")
-                                } else {
-                                    self.units[w].name.clone()
-                                },
-                                n = n,
-                                tag = tag.name()
-                            ));
-                            if self.units[w].side != self.units[u].side {
-                                applied.push(*tag);
-                            }
-                        }
-                    }
-                }
-                Then::Damage {
-                    power,
-                    scale,
-                    consume,
-                    bonus,
-                } => {
-                    if self.units[t].alive && self.units[t].side != self.units[u].side {
-                        let r = self.hit(u, t, *power, *scale, consume.as_ref(), bonus.as_ref());
-                        dealt += r.dealt;
-                        consumed.extend(r.consumed);
-                        formula = r.formula;
-                        parts.insert(
-                            0,
-                            t!(
-                                "battle.react.damage",
-                                name = self.units[t].name,
-                                dmg = r.dealt
-                            ),
-                        );
-                        let _ = r.killed;
-                    }
-                }
-                Then::Heal { ratio, scale } => {
-                    let st = scale.map(|s| self.units[u].stats[s.idx()]).unwrap_or(50);
-                    let amt = (self.units[u].atk as i64 * *ratio as i64 / 10_000 * stat_bp(st)
-                        / 10_000) as i32;
-                    let h = self.heal(u, t, amt);
-                    parts.push(t!("battle.react.heal", name = self.units[t].name, hp = h));
-                }
-                Then::Shield { ratio } => {
-                    let amt = (self.units[t].max_hp as i64 * *ratio as i64 / 10_000) as i32;
-                    let s = self.give_shield(u, t, amt);
-                    parts.push(t!("battle.react.shield", name = self.units[t].name, n = s));
-                }
-                _ => {}
-            }
-        }
+        let mut cx = Cx::new(Mode::React, u, t).by(what.by).at(Some(id), depth);
+        self.perform(&mut cx, &sen.then);
+        let guard = cx.guard;
+        let parts = cx.bits;
+        let mut applied = cx.applied;
+        let mut consumed = cx.consumed;
+        let dealt = cx.dealt;
+        let formula = cx.formula;
         if self.rec() {
             let why = t!(match what.kind {
                 EventKind::AllyTargeted => "battle.trigger.ally_targeted",

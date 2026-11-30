@@ -7,6 +7,7 @@
 //!
 //! 事件不进存档：战斗是纯函数，地图上的事件当场分发完。
 
+use super::condition::Qty;
 use super::sentence::When;
 use super::Tag;
 use serde::{Deserialize, Serialize};
@@ -162,6 +163,8 @@ pub struct Event<U> {
     pub by: Option<U>,
     /// 和哪个标签有关。
     pub tag: Option<Tag>,
+    /// 和哪个量有关（R6）：`n` 数的是什么。说到标签的事件是 `stacks`，护盾破裂是 `shield`。
+    pub q: Option<Qty>,
     /// 多少（层数、格数、次数；时钟是这一刻）。
     pub n: i64,
 }
@@ -173,6 +176,7 @@ impl<U> Event<U> {
             on: None,
             by: None,
             tag: None,
+            q: None,
             n: 0,
         }
     }
@@ -191,6 +195,15 @@ impl<U> Event<U> {
     pub fn tag(self, t: Tag) -> Event<U> {
         Event {
             tag: Some(t),
+            q: Some(Qty::Stacks),
+            ..self
+        }
+    }
+    /// 和哪个量有关，有多少。
+    pub fn about(self, q: Qty, n: i64) -> Event<U> {
+        Event {
+            q: Some(q),
+            n,
             ..self
         }
     }

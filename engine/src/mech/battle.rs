@@ -8,7 +8,7 @@
 use crate::data::defs::Deploy;
 use crate::data::event::{Event, EventKind};
 use crate::data::sentence::{
-    Check, Do, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
+    Check, Do, Modifier, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
 };
 use crate::data::{
     balance, content, Cond, Gauge, Row, Stacks, Stat, Tag, TagBonus, TakenMode, Target,
@@ -18,6 +18,7 @@ use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::mech::bus::Subs;
 use crate::t;
 use listen::{Ear, Ev};
+use verbs::{Cx, Mode};
 
 /// Rounds per wave before a battle times out (`battle_max_rounds` in balance.json).
 /// The tag that shadows the shield gauge: one stack while a unit has any shield.
@@ -43,8 +44,8 @@ fn stat_bp(stat: i32) -> i64 {
 }
 
 pub use crate::mech::report::{
-    BattleInput, BattleKind, BattleReport, Grounding, LogEntry, LogKind, Outcome, Side, SnapUnit,
-    Source, SourceKind, UnitReport, UnitSpec,
+    BattleInput, BattleKind, BattleReport, LogEntry, LogKind, Outcome, Side, SnapUnit, Source,
+    SourceKind, UnitReport, UnitSpec,
 };
 
 // ---------------------------------------------------------------------------
@@ -107,7 +108,7 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Debug)]
-struct Unit {
+struct Unit<'a> {
     /// This unit's number for the length of the battle: its own entity number, or a temporary
     /// one for a unit that is nobody outside it.
     #[allow(dead_code)]
@@ -137,8 +138,9 @@ struct Unit {
     skills: Vec<String>,
     /// Tactic rules, as orders.
     orders: Vec<Order>,
-    /// Everything this unit carries (traits, gear, doctrines, facility rules), as sentences.
-    rules: Vec<(Source, Sentence)>,
+    /// Everything this unit carries (traits, gear, doctrines, facility rules), as sentences:
+    /// borrowed from the battle's input, so a verb can run while the battle changes.
+    rules: &'a [(Source, Sentence)],
     /// Which of `rules` hear which event (and which are standing), in rule order.
     subs: Subs,
     /// Which of `skills` (by position) react to which event, in skill order.
@@ -152,8 +154,8 @@ struct Unit {
     tags_consumed: i32,
 }
 
-impl Unit {
-    fn from_spec(spec: &UnitSpec, side: Side, slot: u8, id: EntityId) -> Unit {
+impl<'a> Unit<'a> {
+    fn from_spec(spec: &'a UnitSpec, side: Side, slot: u8, id: EntityId) -> Unit<'a> {
         let c = content();
         Unit {
             id: spec.entity.unwrap_or(id),
@@ -181,7 +183,7 @@ impl Unit {
             stats: spec.stats.clone(),
             skills: spec.skills.clone(),
             orders: spec.orders.clone(),
-            rules: spec.effects.clone(),
+            rules: &spec.effects,
             subs: Subs::build(spec.effects.iter().map(|(_, s)| Some(s.when))),
             reacts: Subs::build(
                 spec.skills
@@ -207,10 +209,10 @@ impl Unit {
     }
 
     /// Whether this unit holds a rule switch (a standing sentence), and from what.
-    fn switch(&self, sw: Switch) -> Option<&Source> {
+    fn switch(&self, sw: Switch) -> Option<&'a Source> {
         self.subs.standing().iter().find_map(|&i| {
             let (src, s) = &self.rules[i as usize];
-            s.then.contains(&Then::Rule(sw)).then_some(src)
+            s.then.contains(&Then::Switch(sw)).then_some(src)
         })
     }
 }
@@ -233,7 +235,9 @@ struct HitResult {
 
 struct Battle<'a> {
     input: &'a BattleInput,
-    units: Vec<Unit>,
+    units: Vec<Unit<'a>>,
+    /// Which of the occasion's sentences (`BattleInput::scene`) hear which event.
+    scene: Subs,
     log: Vec<LogEntry>,
     next_id: u32,
     wave: u8,
@@ -270,6 +274,7 @@ impl<'a> Battle<'a> {
         Battle {
             input,
             units: Vec::new(),
+            scene: Subs::build(input.scene.iter().map(|(_, s)| Some(s.when))),
             log: Vec::new(),
             next_id: 1,
             wave: 0,
@@ -346,7 +351,7 @@ impl<'a> Battle<'a> {
 
     // ---- setup -------------------------------------------------------------
 
-    fn spawn(&mut self, spec: &UnitSpec, side: Side) {
+    fn spawn(&mut self, spec: &'a UnitSpec, side: Side) {
         let same_row = self
             .units
             .iter()
@@ -361,31 +366,32 @@ impl<'a> Battle<'a> {
             EntityId(HIGH + self.units.len() as u32),
         );
         let idx = self.units.len();
-        // Start tags: spec, effects (some only in defence), and battle-wide tags.
-        let mut start: Vec<(Tag, i32)> = spec.start_tags.clone();
         u.resonance_used = false;
         self.units.push(u);
         self.reacted.push(0);
+        // Start tags: the spec's, then what the unit's own sentences put on as it enters (some
+        // only in defence), the cycle's battle-wide tags, and what the occasion puts on everyone
+        // of its side (`scene`). Who hears is settled before any of it lands.
         let enter = Ev::of(Event::new(EventKind::Enter).on(idx));
-        for (_, _, s) in self.heard(Ear::On, &enter) {
-            for o in &s.then {
-                if let Then::AddTag {
-                    tag,
-                    stacks,
-                    to: Rel::Own | Rel::Main,
-                } = o
-                {
-                    start.push((*tag, *stacks));
-                }
-            }
+        let own: Vec<&'a Sentence> = self.heard(Ear::On, &enter).map(|(_, _, s)| s).collect();
+        let site: Vec<(&'a Source, &'a Sentence)> = self.heard_scene(side, idx, &enter).collect();
+        for &(tag, n) in &spec.start_tags {
+            self.add_tag(idx, tag, n, None, 0, false);
+        }
+        for s in own {
+            let mut cx = Cx::new(Mode::Enter, idx, idx);
+            self.perform(&mut cx, &s.then);
         }
         let extra = match side {
             Side::Ally => &self.input.ally_tags,
             Side::Enemy => &self.input.enemy_tags,
         };
-        start.extend(extra.iter().copied());
-        for (tag, n) in start {
+        for &(tag, n) in extra {
             self.add_tag(idx, tag, n, None, 0, false);
+        }
+        for (src, s) in site {
+            let mut cx = Cx::new(Mode::Enter, idx, idx).from(src);
+            self.perform(&mut cx, &s.then);
         }
     }
 
@@ -952,6 +958,8 @@ impl<'a> Battle<'a> {
 mod effects;
 #[path = "listen.rs"]
 mod listen;
+#[path = "verbs.rs"]
+mod verbs;
 
 #[cfg(test)]
 mod tests {
@@ -998,7 +1006,7 @@ mod tests {
             waves,
             ally_tags: vec![],
             enemy_tags: vec![],
-            grounding: None,
+            scene: vec![],
             defense: false,
             record,
         }
@@ -1080,7 +1088,14 @@ mod tests {
             true,
         );
         let shock = Tag::named("shock").unwrap();
-        inp.grounding = Grounding::of("grounding_grid", shock, 1);
+        let grid = content().facility("grounding_grid").unwrap();
+        inp.scene = grid
+            .defence
+            .iter()
+            .filter(|s| !s.opens())
+            .map(|s| (Source::site(&grid.id), s.clone()))
+            .collect();
+        assert!(!inp.scene.is_empty());
         inp.defense = true;
         let r = simulate(&inp);
         assert_eq!(r.warden_gain, r.consumed[shock.idx()]);
@@ -1094,8 +1109,10 @@ mod tests {
     fn conductor_stores_shock_and_passes_it_on() {
         let shock = Tag::named("shock").unwrap();
         let mut v = ally("vanguard", "op:9");
-        v.effects
-            .push(("conductor".into(), Sentence::rule(Switch::Absorb(shock))));
+        v.effects.push((
+            "conductor".into(),
+            Sentence::rule(Switch::Absorb { tag: shock }),
+        ));
         let mut inp = input(
             vec![v],
             vec![vec![enemy_spec("lamp_ghoul", 1, 10_000)]],

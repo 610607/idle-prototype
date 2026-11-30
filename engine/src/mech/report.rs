@@ -88,6 +88,9 @@ pub enum SourceKind {
     Trait,
     Doctrine,
     Facility,
+    /// What the occasion gives (`BattleInput::scene`): a facility or a policy around the fight.
+    /// Its log lines show its bare id, as grounding always did.
+    Site,
 }
 
 impl Default for Source {
@@ -127,6 +130,12 @@ impl Source {
             id: id.to_string(),
         }
     }
+    pub fn site(id: &str) -> Source {
+        Source {
+            kind: SourceKind::Site,
+            id: id.to_string(),
+        }
+    }
     /// The name a log line shows.
     pub(crate) fn name(&self) -> String {
         let c = content();
@@ -143,7 +152,7 @@ impl Source {
             },
             // A facility has no line of its own here yet: it shows as its label, as it did when
             // sources were strings (kept as it was; see the refactor notes).
-            SourceKind::Facility => self.label(),
+            SourceKind::Facility | SourceKind::Site => self.label(),
         }
     }
     /// The `source` field of a log entry, spelled as it always was.
@@ -152,6 +161,7 @@ impl Source {
             SourceKind::Trait => self.id.clone(),
             SourceKind::Doctrine => format!("doctrine:{}", self.id),
             SourceKind::Facility => format!("fac:{}", self.id),
+            SourceKind::Site => self.id.clone(),
         }
     }
 }
@@ -169,37 +179,21 @@ pub enum BattleKind {
     Counter,
 }
 
-/// Grounding under a defence: the facility that gives it (the source its log lines show), the tag
-/// it drains (named by the grounding sentence) and the wardenship gained per stack of that tag the
-/// attackers have consumed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Grounding {
-    pub source: String,
-    pub tag: Tag,
-    pub per_stack: i32,
-}
-
-impl Grounding {
-    pub fn of(source: &str, tag: Tag, per_stack: i32) -> Option<Grounding> {
-        Some(Grounding {
-            source: source.into(),
-            tag,
-            per_stack,
-        })
-    }
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BattleInput {
     pub kind: BattleKind,
     pub allies: Vec<UnitSpec>,
     pub waves: Vec<Vec<UnitSpec>>,
-    /// Extra tags every ally starts with (cycle modifier, facilities, policies).
+    /// Extra tags every ally starts with (the cycle modifier).
     pub ally_tags: Vec<(Tag, i32)>,
-    /// Extra tags every enemy starts with (watchtowers, street lamps).
+    /// Extra tags every enemy starts with (the cycle modifier).
     pub enemy_tags: Vec<(Tag, i32)>,
-    /// What stands under the fight and turns a consumed tag into wardenship, if anything.
-    pub grounding: Option<Grounding>,
+    /// What the occasion itself says (R6): the sentences of the facilities and the policy around
+    /// a defence. They hear the battle's events like a unit's own (`who`: `side` is the allies',
+    /// `foes` the enemies'): tags put on everyone entering, grounding turning consumed stacks
+    /// into wardenship.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scene: Vec<(Source, Sentence)>,
     /// Defence battles enable `defense_only` start tags.
     pub defense: bool,
     /// Keep the full log (previews and offline batches can skip it).

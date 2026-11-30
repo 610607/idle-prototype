@@ -17,9 +17,9 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("Enter", &["battle::spawn"]),
     ("RoundStart", &["effects::dots"]),
     // 反应技能。
-    ("AllyTargeted", &["effects::act"]),
-    ("AllyHit", &["effects::after_hit"]),
-    ("AllyLowHp", &["effects::after_hit"]),
+    ("AllyTargeted", &["effects::act", "verbs::emit"]),
+    ("AllyHit", &["effects::after_hit", "verbs::emit"]),
+    ("AllyLowHp", &["effects::after_hit", "verbs::emit"]),
     // 反应表（每个新落下的标签一次）、攻击者的“推到几层”、本方的规则改变、反应技能。
     (
         "TagLanded",
@@ -28,18 +28,21 @@ const EMITTERS: &[(&str, &[&str])] = &[
             "effects::act",
             "effects::settle",
             "effects::after_hit",
+            "verbs::emit",
         ],
     ),
     // 攻击者的爆发（算这一击的伤害时）、消耗者的回血、本方的规则改变（这一击消耗的、标签反应
-    // 消耗的各一次）、反应技能。
+    // 消耗的各一次）、反应技能；场合的句式（接地，每种被消耗的标签一次，R6）；动词 `emit`。
     (
         "TagConsumed",
         &[
+            "effects::note_consumed",
             "effects::note_consumed",
             "effects::hit",
             "effects::settle",
             "effects::settle",
             "effects::after_hit",
+            "verbs::emit",
         ],
     ),
     ("TagTick", &["effects::dots"]),

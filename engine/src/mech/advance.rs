@@ -11,7 +11,7 @@
 
 use crate::data::balance;
 use crate::data::board;
-use crate::data::sentence::MapMark;
+use crate::data::sentence::Switch;
 use crate::l10n::Text;
 use crate::mech::routes;
 use crate::mech::state::{
@@ -42,8 +42,8 @@ fn enterable(cy: &Cycle, cross: bool, fog: bool, i: u16) -> bool {
 fn reach(state: &GameState, squad: u32) -> (bool, bool) {
     let members: Vec<u32> = state.cycle.members(squad).collect();
     (
-        routes::squad_effect(state, &members, |e| *e == MapMark::CrossBarrier),
-        routes::squad_effect(state, &members, |e| *e == MapMark::FogWalk),
+        routes::squad_effect(state, &members, |e| *e == Switch::CrossBarrier),
+        routes::squad_effect(state, &members, |e| *e == Switch::FogWalk),
     )
 }
 

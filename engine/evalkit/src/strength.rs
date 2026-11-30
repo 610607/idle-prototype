@@ -146,7 +146,7 @@ fn armed(sq: &Squad, doctrines: &[String]) -> Vec<UnitSpec> {
         waves: vec![],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: None,
+        scene: vec![],
         defense: false,
         record: false,
     };

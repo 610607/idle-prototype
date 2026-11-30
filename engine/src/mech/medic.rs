@@ -24,7 +24,7 @@ pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
         waves: vec![],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: None,
+        scene: vec![],
         defense: false,
         record: false,
     };

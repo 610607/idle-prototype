@@ -544,7 +544,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | R3 | 资源和属性改成数据表：五种资源、九项属性不再是定长结构，客户端和评估工具按表画 | 可与 R1、R2 并行。**完成**（2026-11-30），见下面“R3 记录” |
 | R4 | 事件总线：现有时机改成事件，游戏层发、规则层分发，行为不变 | R1 之后。**完成**（2026-11-30），见下面“R4 记录” |
 | R5 | 通用条件式；任务目标和解锁条件改成“等某个事件若干次”或“某个量达到多少” | R4 之后。**完成**（2026-11-30），见下面“R5 记录” |
-| R6 | 通用动词和动词登记表；内容文件改写成新写法 | R5 之后 |
+| R6 | 通用动词和动词登记表；内容文件改写成新写法 | R5 之后。**完成**（2026-11-30），见下面“R6 记录” |
 | R7 | 开局配置（开局三人、研究起点、兜底职业、教学地图和解锁档案）和诊所的反击加成改成数据 | 随时。**完成**（2026-11-30），见下面“R7 记录” |
 | R8 | 切出 `rules` 目录，`tests/layers.rs` 的层序改成六层；加“小游戏”测试 | 最后 |
 
@@ -724,6 +724,93 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 - 设计的例子 `{"read": "stacks", "of": "event_unit", …}` 里的 `event_unit` 写成 `target`；“我方、敌方”是 `allies`、`foes`，读一群人是“有人满足”。
 - 比较是四个词（`at_least`、`at_most`、`below`、`above`），另有 `count`（事件次数）和 `event`（眼前这件事）两种叶子。
 - 战斗里保留了专用条件做快速路径（数据写法已统一）。
+
+### R6 记录（2026-11-30）
+
+行为不变：七条对照轨迹（`eval golden`，不带 `--bless`）全部 ok，教学关走法（`eval tutorial --check`）ok，109 场战斗对照（整份报告连日志取摘要）没变，所以日志顺序、随机数顺序都没变。`SAVE_VERSION` 没动（28）：存档里没有句式，局面数据也没变。`eval price` 改前改后的结果逐字节相同（注意：主干上提交的 `engine/eval/prices.json` 本来就和改前的代码重跑出来的不一样，63 行，是之前的提交没重记，不是 R6 引起的；这一步没有动它），本局套路（`mech/routine.rs`）的测试照过。
+
+**句式的“做什么”是一串动词**：内容里的 `"then": [旧结果…]` 改成 `"do": [步…]`，每一步是 `{"verb": 名字, 参数…}`。
+
+```json
+{"when": "tag_landed", "if": {"event": {"tag": "shock"}}, "who": "event",
+ "do": [{"verb": "add", "q": "stacks", "tag": "mark", "n": 1}, {"verb": "extra_action"}]}
+```
+
+**动词登记表**（数据层 `data/verb.rs`）：
+
+- `VERBS`：一行一个动词，名字、是通用的还是游戏层登记的、触发时执行还是常驻被读。下标就是 `Outcome::verb()`。
+- `Outcome`：一个动词一个变体，serde 按 `verb` 认名字（`deny_unknown_fields`，多写、少写参数都报错）；`Outcome::problems` 再查参数的搭配（比如 `add` 的 `tag` 只跟 `q: stacks`，`n` 和 `bp`+`of` 二选一，量必须是能写的），句式反序列化时逐步跑，读内容时就报出来。没有的动词名 serde 直接拒。
+- 执行函数在机制层：战斗里是 `mech/verbs.rs`（`battle` 的子模块，归“规则件”组）的 `RUN`，和 `VERBS` 同样下标的函数指针表，读内容时动词已经是枚举，所以执行是 `RUN[o.verb()]`，热循环里不查名字。测试拦着：登记表的名字和变体一一对上、每个“触发时执行”的动词在 `RUN` 里有函数（`leave` 由调度做、`swap` 在地图上 `mech/timed.rs`）。
+- 修正（`modify` 的 `what`：`Modifier`）和开关（`switch` 的 `rule`：`Switch`）也是两张封闭清单，由用到它的规则读（`Battle::standing`、`Unit::switch`、`sentence::modified`、`sentence::marked`）。
+
+| 通用动词 | 参数 | 意思 |
+|---|---|---|
+| `add` | `q`（量，R5 的 `Qty`）、`tag`、`n` 或 `bp`+`of`、`per`、`to` | 给对象的一个量加减。能写的量（`Qty::writable`）：`stacks`、`pp`、`shield`、`hp`（直接改，不过护盾、不致死）、`warden`（这一场的镇守度） |
+| `set` | `q`、`tags`、`n` | 把量设成 `n`，降下来的层数算被消耗 |
+| `convert` | `to`、`n` | 把事件里的标签（条件里点名的）转成另一个标签 |
+| `hurt` | `bp`、`of`、`per`、`to` | 直接扣血，不看防御 |
+| `heal` | `bp`、`of`、`scale`、`per`、`to` | 治疗 |
+| `emit` | `event`、`to` | 发一个反应技能听的战斗事件（被瞄准、挨打、残血、标签落下、被消耗） |
+| `modify` | `what` + 各自的参数 | 常驻的修正：`damage`（阶段、万分比、`per`）、`dot_cut`、`stats`、`surge`、`reveal` |
+| `switch` | `rule`（`absorb` 带 `tag`） | 规则开关：`chain_reactions`、`overflow`、`tag_reactions`、`absorb`，地图上的 `cross_barrier`、`fog_walk`、`shared_garrison`、`trust_garrison` |
+
+`of` 是按谁的什么算：`max_hp`（收到的人的最大生命）、`atk`（出手的人的攻击）、`event`（事件里的数，见下）；`per` 是算几次：`once`、`consumed_stack`、`{"own_stack": 标签}`。
+
+| 游戏层登记的动词 | 为什么不拆成通用动词 |
+|---|---|
+| `damage` | 命中、属性加成、防御、标签增伤减伤、消耗加成、日志公式：这就是这个游戏的伤害管线 |
+| `guard` | 替队友挡刀要改这一击的对象，是回合调度的事 |
+| `extra_action` | “每回合一次”的再动一次，和回合结构绑在一起 |
+| `spread` | “主对象带着才扩散、其余每人一层”：用 `add` 写要给对象和数量各加一种选择器，只有一个技能用 |
+| `amplify` | “对象身上已有的可叠加标签各加几层”：同上 |
+| `leave` | 指令里的离场（计划/紧急），由调度做 |
+| `swap` | 地图上交换两个实体的位置（定时句式） |
+
+**旧结果 → 新写法**（内容文件由转换脚本一次改完，不留旧写法的反序列化）：
+
+| 旧 | 新 |
+|---|---|
+| `{"add_tag": {"tag", "stacks", "to"}}` | `{"verb": "add", "q": "stacks", "tag", "n", "to"}`（`to` 是 `main` 不写） |
+| `{"gain_pp": {"pp"}}` | `add` `q: pp`、`n`、`to: own` |
+| `{"shield": {"ratio"}}` | `add` `q: shield`、`bp`、`of: max_hp` |
+| `{"self_damage": {"bp"}}` | `add` `q: hp`、`bp` 取负、`of: max_hp`、`to: own` |
+| `{"heal": {"ratio", "scale"}}` | `heal` `bp`、`of: atk`、`scale` |
+| `{"heal_share": {"bp", "per", "to"}}` | `heal` `bp`、`of: max_hp`、`per`、`to` |
+| `{"burst": {"bp", "of", "per", "to"}}` | `hurt`，`of: broken_shield` 改成 `of: event` |
+| `{"consume": {"tags"}}` | `set` `q: stacks`、`tags`（`n` 是 0 不写） |
+| `{"transmute": {"to", "stacks"}}` | `convert` `to`、`n` |
+| `{"stats": {…}}`、`{"damage_mod": {…}}`、`{"dot_cut": {…}}`、`{"surge_strength": {"bp"}}`、`{"map": {"reveal_bonus": n}}` | `modify` `what: stats/damage/dot_cut/surge/reveal`，参数原样（`reveal` 的数叫 `n`） |
+| `{"rule": "x"}`、`{"rule": {"absorb": T}}`、`{"map": "x"}` | `switch` `rule: x`（`absorb` 另写 `tag`） |
+| `{"rule": {"grounding": {"tag", "per_stack"}}}`（`when: always`） | 整条改写：`when: tag_consumed`，`if` 加上 `{"event": {"tag": T}}`，`do: [{"verb": "add", "q": "warden", "n": per_stack, "per": "consumed_stack"}]` |
+| `{"damage": …}`、`{"spread": {"tag"}}`、`{"amplify": {"stacks"}}`、`"guard"`、`"extra_action"`、`"swap"`、`{"leave": …}` | 同名的游戏层动词，`amplify` 的数叫 `n` |
+
+内部的数据类型也是这张表：`sentence::Outcome` 就是 `verb::Outcome`（一个动词一个变体，不再有翻译前后两份），评估工具、本局套路、属性管线这些按结果分析句式的地方直接按动词认（`Outcome::Add { q: Qty::Stacks, .. }` 等）。`MapMark` 并进了 `Switch`（`reveal_bonus` 是修正），`Switch::Grounding` 没有了。
+
+**执行收成一处**：战斗里每个动词一个函数（`mech/verbs.rs`），发事件的地方只建场合（`Cx`：哪种场合 `Mode`、谁出手、主对象、事件的数、原因和深度）、交出句式、读回结果拼日志。原来按种类写在 `effects.rs` 各处的执行都搬过去了：主动技能（对本方、进攻）、反应技能、反应表的一行、入场挂标签（单位自己的和场合给的）、命中时挂到对象身上、被挂标签时回能量、护盾破裂反伤、一方的标签转化、推到几层再动一次、接地。同一个动词在不同场合措辞不同（`battle.support.*`、`battle.react.*`、`battle.tag_reaction.*`……）、对象怎么找不同，都写在动词自己的函数里，和原来逐字一样。
+
+没有一条一条执行的几处（写在 `Battle::gather` 的说明里）：回合开始的再生、消耗回血、消耗爆裂是**发事件的地方把听到的几条加起来做一次**（两个再生来源是一次治疗、一行日志），这是游戏的合成规则，逐条执行会改日志；它们按动词读数（`heal`/`hurt` 加 `per`），不再按旧结果的种类。常驻的修正和开关本来就不执行。
+
+**R4、R5 遗留的几件**：
+
+- **执行收成一处**：见上。
+- **设施和政策守城时“给一方全体挂标签”、接地，改成事件加通用动词**：`BattleInput` 的 `grounding` 删掉，`ally_tags`/`enemy_tags` 只剩这一轮的修正（不是句式）；新加 `scene`：场合的句式（`field::stage` 放进去：范围内的设施和政策的入场句式，`Sentence::opens`；脚下那座设施的其余守城句式，也就是接地）。战斗里它们像单位身上的句式一样听事件（`listen.rs` 的 `heard_scene`，订阅表 `Battle::scene`），`who: side` 是我方的、`foes` 是敌方的：单位入场时听 `enter`，`add` 标签挂到入场的人身上；有人消耗了标签时（`note_consumed` 对每种被消耗的标签发一次 `tag_consumed`）接地的句式听到，`add` 镇守度。挂的先后和原来一样（身上的开场标签、自己的入场句式、这一轮的修正、场合的），日志来源仍是设施的 id（新的来源种类 `SourceKind::Site`）。`sentence::side_tags`、`grounding`、`surge_bp`、`battle::Grounding` 删掉；来潮强度改用 `sentence::modified` 读 `modify surge`。
+- **事件里“和哪个量有关”不再只有标签**：`data::event::Event` 加了 `q: Option<Qty>`（`n` 数的是什么）：说到标签的事件（`.tag(t)`）是 `stacks`，护盾破裂是 `shield`、`n` 是破掉的护盾量（`.about(q, n)`）。动词的 `of: event` 读的就是它（护盾反伤：`hurt` `of: event`）。
+- **量也要能由游戏层登记吗**：这一步没做，和量一样，动词登记表是数据层的一张封闭清单，分“通用/游戏层”两半（`VerbSpec::general`），执行函数在游戏层。理由和 R5 一样：读内容时名字就换成枚举，`match` 没有兜底，漏写执行函数或读法编译不过（或测试不过）；要让游戏层在运行时往数据层登记，就得在读内容之前按顺序注册、参数改成动态的，丢掉这些检查，而数据层也不能引用游戏层。R8 切 `rules` 目录时再把两张表各拆成“规则层的”和“游戏层的”两半。量的清单为动词加了四种战斗里能写的：`hp`、`pp`、`shield`、`warden`（`Qty::writable`）。
+
+**护栏**：`tests/events.rs` 的 `EMITTERS` 多了新的发出点（这是登记表不是豁免）：`effects::note_consumed` 多一处 `tag_consumed`（给场合的句式），`verbs::emit` 发五种反应技能听的事件；`tests/decouple.rs` 的 `GROUPS` 把 `verbs` 归进“规则件”；`UPWARD`、`CLIENT_RUNS`、`WHEN_ALLOWED`、`layers.rs`、`everything.rs` 的清单都没变（`field` 挑入场句式用 `Sentence::opens`，不自己认时机）。`verbs.rs` 里的字段避开了资源名（`parts` 叫 `bits`）。
+
+**用时**：`eval run greedy --seeds 3 --hours 72`，按 user CPU 时间（秒）：改前 343.6、346.9，改后 349.2、345.9（多 0.7%，在波动之内；改前另有两次 385.6、363.1 是和文字快照同时跑的，不算）。战斗里按名字查表的事没有：动词读内容时就是枚举，执行按下标取函数指针；单位身上的句式改成借战斗输入里的（`Unit::rules` 是 `&'a [..]`），不再每场复制一份。结果文件除 `build` 指纹外相同。
+
+**文字快照**：`text_snapshot` 改前改后只有一行不同：`## content` 段（`content_view` 的 JSON）里设施和政策的 `defence` 句式换成了新写法（`"then"` → `"do"`、接地那条整条改写）。其余（局面、战报、试运行、拒绝、文字版、轮回之间）逐字相同，玩家看到的效果说明文字没有变。网页的 `text_dump.mjs` 改前改后逐字节相同。
+
+**和上面设计不一样的地方**：
+
+- 设计说通用动词只留五个（改一个量、挂/消/转标签、发事件、移动实体、开关）。实际是八个：改量（`add`）、设量（`set`，取代“消标签”）、转（`convert`）、直接扣血（`hurt`）、治疗（`heal`）、发事件（`emit`）、修正（`modify`）、开关（`switch`）。治疗和扣血单列，是因为它们有“过不过护盾、记不记治疗量、能不能致死”的规矩，混进 `add hp` 会让一个动词带一串开关；“挂标签”就是 `add` `q: stacks`。“移动实体到某个容器”没有做：现有句式里没有（装备入库、队员入队是命令，不是句式），`swap` 是游戏层动词。
+- 设计把“扩散、增幅”算进通用的标签动词，这里留作游戏层动词（理由见上表）。“替队友挡刀、再行动一次、造成伤害”和设计一样是游戏层的。
+- 设计例子里的 `{"verb": "add_tag", "to": "event_unit", "tag": "lock", "stacks": 1}` 写成 `{"verb": "add", "q": "stacks", "tag": "lock", "n": 1}`，`to` 用原来的 `Rel`（`main`、`own`、`attacker`、`all_foes`、`other_foes`、`all_allies`）。
+- 动词登记表和量一样是数据层的封闭清单（见上）。
+- 再生、消耗回血、消耗爆裂仍由发事件的地方合成（见上）。
+- 两处理论上的差别（现有内容碰不到）：一条句式里写了两个回能量（`add pp`）的步，原来只取第一步，现在两步都做；接地的设施有两条接地句式时，原来合成一行日志，现在各记一行。
 
 ### R7 记录（2026-11-30）
 

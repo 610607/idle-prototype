@@ -122,7 +122,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
         allies.extend(militia_units(8, 0));
         let mut ally_tags = vec![];
         let mut enemy_tags = vec![];
-        let mut grounding = None;
+        let mut scene = vec![];
         let has = |k: usize| mask & (1 << k) != 0;
         if has(0) {
             enemy_tags.push((Tag::named("mark").unwrap(), 1));
@@ -135,10 +135,16 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         if has(1) {
-            grounding = idle_engine::data::sentence::grounding(
-                &content().facility("grounding_grid").unwrap().defence,
-            )
-            .and_then(|(tag, n)| battle::Grounding::of("grounding_grid", tag, n));
+            // The grid underfoot: what it says beyond the tags it puts on (grounding).
+            scene.extend(
+                content()
+                    .facility("grounding_grid")
+                    .unwrap()
+                    .defence
+                    .iter()
+                    .filter(|s| !s.opens())
+                    .map(|s| (battle::Source::site("grounding_grid"), s.clone())),
+            );
             allies.push(fixture(
                 "grounding_grid",
                 "接地网",
@@ -178,7 +184,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 waves: t.waves.clone(),
                 ally_tags: ally_tags.clone(),
                 enemy_tags: enemy_tags.clone(),
-                grounding: grounding.clone(),
+                scene: scene.clone(),
                 defense: true,
                 record: false,
             });

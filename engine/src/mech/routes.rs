@@ -9,7 +9,7 @@
 
 use crate::data::board;
 use crate::data::event::{Event, EventKind as Happened};
-use crate::data::sentence::MapMark;
+use crate::data::sentence::Switch;
 use crate::data::{balance, content, Resources};
 use crate::mech::battle::{self, BattleInput, Outcome, UnitSpec};
 use crate::mech::field::{self, Lineup, Occasion};
@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 pub fn squad_effect(
     state: &GameState,
     members: &[u32],
-    f: impl Fn(&MapMark) -> bool + Copy,
+    f: impl Fn(&Switch) -> bool + Copy,
 ) -> bool {
     members
         .iter()
@@ -81,8 +81,8 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
     if route.len() > b.route_max_len {
         return Err(t!("err.route_too_long", n = b.route_max_len));
     }
-    let cross = squad_effect(state, members, |e| *e == MapMark::CrossBarrier);
-    let fog = squad_effect(state, members, |e| *e == MapMark::FogWalk);
+    let cross = squad_effect(state, members, |e| *e == Switch::CrossBarrier);
+    let fog = squad_effect(state, members, |e| *e == Switch::FogWalk);
     for (k, &i) in route.iter().enumerate() {
         if i as usize >= cy.tile_count() {
             return Err(t!("err.no_tile"));

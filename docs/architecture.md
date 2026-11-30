@@ -28,13 +28,15 @@
 
 一个东西能不能放进某个位置，只有一个判断：`Cycle::fits`。它看容器的用途和这个实体的**定义**带不带对应的接口块（比如队列要“可出战、上场”，建筑槽要“可放置到建筑槽”）。放（`place`）和换位置（`swap`）都走它。所以一个同时声明可出战和可放置的定义，不用改任何规则就能进小队也能进建筑槽（`tests/probe.rs`）。
 
-**句式**（`data::sentence`）。所有效果是同一种句子：**什么时候**（`when`）、**条件**（`if`，通用的条件式，见下）、**对谁**（`who`）、**做什么**（`then`）、**代价**（`cost`）。技能是一条句式加卡面信息；特质、装备、学说的 `effects` 是句式列表；反应表每行是一条“这两个标签碰上时”的句式；设施和街区政策守城时给的东西写在 `defence` 句式里；战术规则读进来是“指令”（条件 + 用哪个技能 + 打谁）。内容文件里直接这样写：
+**句式**（`data::sentence`）。所有效果是同一种句子：**什么时候**（`when`）、**条件**（`if`，通用的条件式，见下）、**对谁**（`who`）、**做什么**（`do`，一串动词，见下）、**代价**（`cost`）。技能是一条句式加卡面信息；特质、装备、学说的 `effects` 是句式列表；反应表每行是一条“这两个标签碰上时”的句式；设施和街区政策守城时给的东西写在 `defence` 句式里（进战斗输入的 `scene`，像单位身上的句式一样听事件）；战术规则读进来是“指令”（条件 + 用哪个技能 + 打谁）。内容文件里直接这样写：
 
 ```json
-{"when": "tag_consumed", "if": {"event": {"tag": "shock"}}, "who": "event", "then": [{"transmute": {"stacks": 1, "to": "mark"}}]}
+{"when": "tag_consumed", "if": {"event": {"tag": "shock"}}, "who": "event", "do": [{"verb": "convert", "to": "mark", "n": 1}]}
 ```
 
-JSON 里写了没有的时机、条件或结果，加载时就报错。
+JSON 里写了没有的时机、条件或动词，或者动词的参数多了、少了、搭配不对，加载时就报错。
+
+**动词**（`data::verb`，R6）。`do` 里每一步是一个动词加参数，`{"verb": "add", "q": "stacks", "tag": "shock", "n": 2}`。动词登记表 `data::verb::VERBS` 分两半：通用动词（`add` 给一个量加减，量是条件式的量 `Qty`；`set`、`convert`、`hurt`、`heal`、`emit`，常驻的 `modify` 修正和 `switch` 开关）和游戏层登记的（`damage` 走命中防御的一击、`guard`、`extra_action`、`spread`、`amplify`、`leave`、`swap`）。战斗里的执行都在 `mech/verbs.rs`：按动词的下标取执行函数（`RUN`），日志措辞随场合（主动技能、反应、反应表、入场……）；常驻的修正和开关不执行，由用到它的规则读。清单和每种旧结果改成了什么见 [design-v2-decouple.md](design-v2-decouple.md)“R6 记录”。
 
 **条件式**（`data::condition`，R5）。句式的条件、解锁、部门、固定地图的编排和结局、见习任务、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读，战斗里的在 `mech/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
 
@@ -68,7 +70,8 @@ JSON 里写了没有的时机、条件或结果，加载时就报错。
 | `mech/attrs.rs` | 属性流水线：定义 → 自身状态 → 自身效果 → 装备 → 场合 → 学说 → 军械，按固定顺序算出一个单位的数值 |
 | `mech/field.rs` | 战场：把我方队列、对面队列和场合（进攻一格，或守一格）拼成一场战斗的输入；预演只有一个入口 `field::preview` |
 | `mech/battle.rs` | 战斗的调度：回合、行动顺序、按指令选技能和目标、日志 |
-| `mech/effects.rs` | 句式在战斗里的执行：伤害、标签、反应、被动、规则开关 |
+| `mech/effects.rs` | 战斗里的规则：命中和伤害的算法、标签的挂和消耗、反应、跳动；在事情发生的地方发事件、建执行的场合 |
+| `mech/verbs.rs` | 动词在战斗里的执行（`battle.rs` 的子模块）：每个动词一个函数，按登记表的下标查 |
 | `mech/bus.rs` | 事件总线：事件种类的订阅表（`Subs`）；地图上的事件（时钟、队员的经历）分发给“每隔多久”的句式和经历计数 |
 | `mech/listen.rs` | 战斗里的事件分发（`battle.rs` 的子模块）：谁听、按什么顺序、条件成立没有 |
 | `mech/timed.rs` | “每隔多久”的句式在地图上的执行，由时钟事件按整点格子触发 |
@@ -94,8 +97,8 @@ JSON 里写了没有的时机、条件或结果，加载时就报错。
 
 先想能不能用现有的时机、条件、结果拼出来。确实不行，再加词汇：
 
-1. 数据层：在 `data::sentence` 对应的枚举（时机 `When`、对象 `Who`、结果 `Outcome`、规则开关 `Switch`、地图标记 `MapMark`）加一个变体，写清楚字段的单位（数值用整数，百分比用万分比）。条件先试着用条件式拼；要读一个新的数，在量的登记表 `data::condition::Qty` 加一项，在读它的地方（战斗里 `mech/effects.rs` 的 `measure`，地图上 `mech/measure.rs`）写怎么读。
-2. 机制层：在执行句式的地方处理它（战斗里的在 `mech/effects.rs`，定时的在 `mech/timed.rs`，地图标记在用到它的规则里用 `operative::has_map_effect` 查）。新的时机是一种事件：`data::event::EventKind` 加一种、`When::event` 接上，在事情发生的地方发它（`Event::new(EventKind::…)`，战斗里交给 `listen.rs` 分发，地图上交给 `bus::emit`），再把发出点登记到 `tests/events.rs` 的 `EMITTERS`（没有发出点的种类测试不过）。
+1. 数据层：先试着用通用动词（`add` 改一个量、`modify` 修正、`switch` 开关……）写；不行再在 `data::verb` 加一个动词（`Outcome` 加一个变体、`VERBS` 加一行，`problems` 写参数的规矩），或在修正 `Modifier`、开关 `Switch` 加一种；时机 `When`、对象 `Who` 在 `data::sentence`。加变体时，写清楚字段的单位（数值用整数，百分比用万分比）。条件先试着用条件式拼；要读一个新的数，在量的登记表 `data::condition::Qty` 加一项，在读它的地方（战斗里 `mech/effects.rs` 的 `measure`，地图上 `mech/measure.rs`）写怎么读。
+2. 机制层：新动词在 `mech/verbs.rs` 写执行函数、填进 `RUN` 的同一个下标（测试拦着漏填）；定时的在 `mech/timed.rs`；修正和地图上的开关在用到它的规则里读（`sentence::modified`、`operative::has_map_effect`）。新的时机是一种事件：`data::event::EventKind` 加一种、`When::event` 接上，在事情发生的地方发它（`Event::new(EventKind::…)`，战斗里交给 `listen.rs` 分发，地图上交给 `bus::emit`），再把发出点登记到 `tests/events.rs` 的 `EMITTERS`（没有发出点的种类测试不过）。
 3. 再按上一节加内容。
 
 新的结果不要认具体的内容 id，也不要认“这是队员还是建筑”：要区分就给定义加接口块或类别标签。

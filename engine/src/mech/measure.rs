@@ -35,7 +35,16 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
             })),
             _ => None,
         },
-        Qty::Stacks | Qty::Foes | Qty::Wave | Qty::Round | Qty::Defending | Qty::Cat => None,
+        Qty::Stacks
+        | Qty::Foes
+        | Qty::Wave
+        | Qty::Round
+        | Qty::Defending
+        | Qty::Cat
+        | Qty::Hp
+        | Qty::Pp
+        | Qty::Shield
+        | Qty::Warden => None,
         Qty::TilesOwned => n(cy
             .tiles()
             .filter(|(i, t)| cy.is_owned(*i) && t.terrain != Terrain::Hq)

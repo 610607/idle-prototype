@@ -72,7 +72,7 @@ fn the_probe_fights_in_a_squad() {
         waves: vec![vec![battle::enemy_spec(&enemy, 0, 10_000)]],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: None,
+        scene: vec![],
         defense: false,
         record: false,
     });

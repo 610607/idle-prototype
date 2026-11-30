@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 
 use serde::Serialize;
 
+use crate::data::condition::Qty;
 use crate::data::sentence::{Check, Outcome, Rel, Sentence, Switch, When, Who};
 use crate::data::{content, Tag};
 use crate::mech::query::Post;
@@ -186,7 +187,12 @@ pub fn foe_tags(s: &Sentence) -> Vec<(Tag, Need)> {
     let mut out = Vec::new();
     for o in &s.then {
         match o {
-            Outcome::AddTag { tag, to, .. } => {
+            Outcome::Add {
+                q: Qty::Stacks,
+                tag: Some(tag),
+                to,
+                ..
+            } => {
                 let foe = match to {
                     Rel::AllFoes | Rel::OtherFoes | Rel::Attacker => true,
                     Rel::Main => main_is_foe(s),
@@ -196,12 +202,12 @@ pub fn foe_tags(s: &Sentence) -> Vec<(Tag, Need)> {
                     out.push((*tag, need));
                 }
             }
-            Outcome::Transmute { to, .. } => {
+            Outcome::Convert { to, .. } => {
                 if let Some(from) = event_tag(s) {
                     out.push((*to, Need::Tag { tag: from }));
                 }
             }
-            Outcome::Rule(Switch::Absorb(tag)) => out.push((*tag, Need::Taken)),
+            Outcome::Switch(Switch::Absorb { tag }) => out.push((*tag, Need::Taken)),
             _ => {}
         }
     }
@@ -213,7 +219,12 @@ fn self_tags(s: &Sentence) -> Vec<Tag> {
     s.then
         .iter()
         .filter_map(|o| match o {
-            Outcome::AddTag { tag, to, .. } => {
+            Outcome::Add {
+                q: Qty::Stacks,
+                tag: Some(tag),
+                to,
+                ..
+            } => {
                 let own = match to {
                     Rel::Own | Rel::AllAllies => true,
                     Rel::Main => matches!(s.who, Who::Ordered { ally: true } | Who::Own),
@@ -231,7 +242,12 @@ fn hostile_tags(s: &Sentence) -> Vec<Tag> {
     s.then
         .iter()
         .filter_map(|o| match o {
-            Outcome::AddTag { tag, to, .. } => {
+            Outcome::Add {
+                q: Qty::Stacks,
+                tag: Some(tag),
+                to,
+                ..
+            } => {
                 let ours = match to {
                     Rel::AllFoes | Rel::OtherFoes | Rel::Attacker => true,
                     Rel::Main => main_is_foe(s),
@@ -245,7 +261,7 @@ fn hostile_tags(s: &Sentence) -> Vec<Tag> {
 }
 
 fn opens_reactions(s: &Sentence) -> bool {
-    s.does(|o| *o == Outcome::Rule(Switch::TagReactions))
+    s.does(|o| *o == Outcome::Switch(Switch::TagReactions))
 }
 
 /// 能开反应表的学说（带 `tag_reactions` 开关的），按内容顺序。
@@ -291,12 +307,12 @@ fn foe_reads(s: &Sentence) -> BTreeSet<Tag> {
                 v.insert(*tag);
             }
             Outcome::Amplify { .. }
-            | Outcome::Rule(Switch::Overflow)
-            | Outcome::HealShare {
+            | Outcome::Switch(Switch::Overflow)
+            | Outcome::Heal {
                 per: Per::ConsumedStack,
                 ..
             }
-            | Outcome::Burst {
+            | Outcome::Hurt {
                 per: Per::ConsumedStack,
                 ..
             } => v.extend(Tag::stacking()),
@@ -314,7 +330,7 @@ fn boosts_pair(s: &Sentence, a: Tag, b: Tag) -> bool {
     if opens_reactions(s) {
         return false;
     }
-    if s.does(|o| *o == Outcome::Rule(Switch::ChainReactions)) {
+    if s.does(|o| *o == Outcome::Switch(Switch::ChainReactions)) {
         return true;
     }
     let r = foe_reads(s);
@@ -834,9 +850,13 @@ mod tests {
             when: When::Ordered,
             conds: vec![],
             who: Who::Ordered { ally: false },
-            then: vec![Outcome::AddTag {
-                tag: tag("shock"),
-                stacks: 1,
+            then: vec![Outcome::Add {
+                q: Qty::Stacks,
+                tag: Some(tag("shock")),
+                n: 1,
+                bp: 0,
+                of: None,
+                per: Default::default(),
                 to: Rel::Main,
             }],
             cost: Cost::default(),
