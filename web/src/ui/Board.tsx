@@ -429,6 +429,23 @@ export function Board() {
           );
         })}
 
+        {/* 邻格联动: a dot on the seam between two buildings that work on each other */}
+        {view.tiles.flatMap((t) =>
+          (t.links ?? []).map((l) => {
+            const [ax, ay] = center(t.i);
+            const [bx, by] = center(l.near);
+            const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
+            const up = l.pct >= 0;
+            return (
+              <g key={`l${t.i}-${l.near}`} pointerEvents="none">
+                <rect x={x - 4} y={y - 4} width={8} height={8} fill={up ? COL.good : COL.bad} stroke={COL.sunk} strokeWidth={1} />
+                <rect x={x - 2} y={y - 0.5} width={4} height={1} fill={COL.sunk} />
+                {up ? <rect x={x - 0.5} y={y - 2} width={1} height={4} fill={COL.sunk} /> : null}
+              </g>
+            );
+          }),
+        )}
+
         {/* district and territory lines */}
         <path d={edges.district} stroke={COL.ink3} strokeOpacity={0.55} strokeWidth={1} fill="none" strokeDasharray="2 2" pointerEvents="none" />
         <path d={edges.territory} stroke="var(--hazard-ink)" strokeWidth={4} fill="none" strokeLinecap="square" pointerEvents="none" />

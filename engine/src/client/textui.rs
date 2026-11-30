@@ -1656,6 +1656,36 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             t!("cli.board.raised", list = raised.join(&t!("cli.sep.comma"))),
         );
     }
+    // 邻格联动: which buildings gain or lose from what stands next to them.
+    let linked: Vec<String> = v
+        .tiles
+        .iter()
+        .flat_map(|x| x.links.iter().map(move |l| (x, l)))
+        .map(|(x, l)| {
+            let name = content()
+                .facility(&x.usage)
+                .map(|f| f.name.clone())
+                .unwrap_or(x.usage.clone());
+            t!(
+                if l.pct >= 0 {
+                    "cli.board.link_up"
+                } else {
+                    "cli.board.link_down"
+                },
+                tile = x.label,
+                name = name,
+                near = geom::label(l.near),
+                category = l.category,
+                pct = l.pct.abs()
+            )
+        })
+        .collect();
+    if !linked.is_empty() {
+        line(
+            &mut o,
+            t!("cli.board.links", list = linked.join(&t!("cli.sep.comma"))),
+        );
+    }
     // The ones held back by the district's specialty, so the way forward is visible.
     let held = v
         .tiles

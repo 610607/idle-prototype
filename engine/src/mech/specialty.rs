@@ -77,6 +77,45 @@ pub fn output_bp(lines: &[Line], def: &FacilityDef) -> i32 {
         .map_or(0, |l| l.output_bp)
 }
 
+/// One 邻格联动 in force: the neighbour that causes it and what it does to the output.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Link {
+    pub near: u16,
+    pub category: String,
+    pub output_bp: i32,
+}
+
+/// The category of the building working on a tile of ours (none on a tile in alert).
+fn category_on(cy: &Cycle, tile: u16) -> Option<&'static str> {
+    if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) || cy.is_alert(tile) {
+        return None;
+    }
+    let def = content().facility(cy.facility_on(tile)?)?;
+    def.category.as_deref()
+}
+
+/// 邻格联动: what a building of definition `def` gets on `tile` from the buildings on its four
+/// sides (`balance.json` `adjacency`), one link per rule.
+pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
+    let Some(cat) = def.category.as_deref() else {
+        return Vec::new();
+    };
+    balance()
+        .adjacency
+        .iter()
+        .filter(|r| r.of == cat)
+        .filter_map(|r| {
+            let near = crate::kernel::geom::neighbors(tile)
+                .find(|n| category_on(cy, *n) == Some(r.near.as_str()))?;
+            Some(Link {
+                near,
+                category: r.near.clone(),
+                output_bp: r.output_bp,
+            })
+        })
+        .collect()
+}
+
 /// Trust a district's specialties add up to.
 pub fn trust(lines: &[Line]) -> i32 {
     lines.iter().map(|l| l.trust).sum()
@@ -87,6 +126,56 @@ pub fn tiers(cy: &Cycle) -> usize {
     cy.districts()
         .map(|d| of(cy, d.id).iter().map(|l| l.tier).sum::<usize>())
         .sum()
+}
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+    use crate::kernel::geom;
+    use crate::mech::commands::{apply, Command};
+    use crate::mech::state::Terrain;
+
+    #[test]
+    fn a_neighbour_of_the_right_category_links_once() {
+        let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
+        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        // Two city tiles side by side, ours.
+        let city = |s: &crate::mech::state::GameState, i: u16| {
+            s.cycle
+                .tile_opt(i)
+                .is_some_and(|t| t.terrain == Terrain::City)
+        };
+        let (a, b) = (0..s.cycle.tile_count() as u16)
+            .filter(|i| city(&s, *i))
+            .find_map(|i| geom::neighbors(i).find(|n| city(&s, *n)).map(|n| (i, n)))
+            .unwrap();
+        for i in [a, b] {
+            s.cycle.annex(i);
+            s.cycle.tile_mut(i).warden = balance().warden_max;
+        }
+        let rule = balance()
+            .adjacency
+            .iter()
+            .find(|r| r.output_bp > 0)
+            .unwrap();
+        let kind = |cat: &str| {
+            content()
+                .facilities
+                .iter()
+                .find(|f| f.category.as_deref() == Some(cat))
+                .unwrap()
+        };
+        let (of, near) = (kind(&rule.of), kind(&rule.near));
+        s.cycle.build(a, &of.id);
+        assert!(links(&s.cycle, a, of).is_empty());
+        s.cycle.build(b, &near.id);
+        let got = links(&s.cycle, a, of);
+        assert_eq!(got.len(), 1);
+        assert_eq!((got[0].near, got[0].output_bp), (b, rule.output_bp));
+        // A neighbour in alert does nothing.
+        s.cycle.tile_mut(b).warden = 0;
+        assert!(links(&s.cycle, a, of).is_empty());
+    }
 }
 
 #[cfg(test)]

@@ -194,6 +194,11 @@ pub fn calc(state: &GameState) -> EconCalc {
                 bonus += *p.facility_bp.get(&f.facility).unwrap_or(&0) as i64;
             }
             bonus += crate::mech::specialty::output_bp(&specialty[&d.id], def) as i64;
+            // 邻格联动: what stands on the four sides.
+            bonus += crate::mech::specialty::links(cy, f.tile, def)
+                .iter()
+                .map(|l| l.output_bp as i64)
+                .sum::<i64>();
             // 建筑升级: each level above the first.
             let grade = (cy.building_level(f.tile) - 1).max(0) as usize;
             if grade > 0 {

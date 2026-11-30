@@ -274,6 +274,19 @@ pub struct TileView {
     /// 建筑升级: where the building on this tile of ours stands (absent when it has no levels).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upgrade: Option<BuildingLevelView>,
+    /// 邻格联动 this tile's building gets from its neighbours.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<LinkView>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct LinkView {
+    /// The neighbour that causes it.
+    pub near: u16,
+    /// That neighbour's category, by name.
+    pub category: String,
+    /// Output change in percent (negative: a mild drag).
+    pub pct: i32,
 }
 
 fn building_level(state: &GameState, i: u16) -> Option<BuildingLevelView> {
@@ -1913,6 +1926,22 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 squads: squads_on.get(&i).cloned().unwrap_or_default(),
                 workers,
                 former: if t.revealed { t.former.clone() } else { None },
+                links: if cy.is_owned(i) && !cy.is_alert(i) {
+                    cy.facility_on(i)
+                        .and_then(|f| content().facility(f))
+                        .filter(|def| !def.output.is_empty())
+                        .map(|def| crate::mech::specialty::links(cy, i, def))
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|l| LinkView {
+                            near: l.near,
+                            category: crate::l10n::name("category", &l.category).render(),
+                            pct: l.output_bp / 100,
+                        })
+                        .collect()
+                } else {
+                    vec![]
+                },
                 upgrade: if cy.is_owned(i) {
                     building_level(state, i)
                 } else {

@@ -851,6 +851,15 @@ struct WorldFile {
     rules: Vec<RuleDef>,
 }
 
+/// 邻格联动: a building of category `of` with a building of category `near` on one of its four
+/// sides makes this much more (or less; basis points). Once per rule, however many neighbours.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Adjacency {
+    pub of: String,
+    pub near: String,
+    pub output_bp: i32,
+}
+
 /// 建筑升级: what each level above the first costs and how much it adds to the building's
 /// output (basis points, by level reached). A level asks for the same tier of the building's
 /// category in its district.
@@ -1030,6 +1039,9 @@ pub struct Balance {
     pub zoning: maps::Zoning,
     /// 街区专精 (`mech::specialty`).
     pub specialty: Specialty,
+    /// 邻格联动 (`mech::specialty::links`): what a building of one category gets from standing
+    /// next to one of another.
+    pub adjacency: Vec<Adjacency>,
     /// 建筑升级 (`mech::layout::upgrade`).
     pub building_upgrade: BuildingUpgrade,
     /// Full warden: a tile can be claimed, counter-attacks restore towards it.

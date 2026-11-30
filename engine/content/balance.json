@@ -97,6 +97,7 @@
   "costs": { "claim_base": {}, "claim_mult_bp": 10000, "build_mult_bp": 10000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
   "former_bonus_bp": 2500,
   "former_share_bp": 1500,
+  "adjacency": [ { "of": "works", "near": "market", "output_bp": 1000 }, { "of": "medical", "near": "academic", "output_bp": 1000 }, { "of": "academic", "near": "works", "output_bp": -1500 } ],
   "building_upgrade": { "costs": [ { "scrap": 150, "parts": 40 }, { "scrap": 400, "parts": 120 } ], "output_bp": [2500, 5000] },
   "specialty": {
     "tiers": [2, 4],

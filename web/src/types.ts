@@ -202,6 +202,8 @@ export interface TileView {
   workers?: [number, number];
   /** 曾经的用途 of a fixed map's plot (a facility id or `housing`). */
   former?: string;
+  /** 邻格联动 this tile's building gets from its neighbours (output change in percent). */
+  links?: { near: number; category: string; pct: number }[];
   /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */
   upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; needs_tier?: number; pct: number; next_pct: number };
 }

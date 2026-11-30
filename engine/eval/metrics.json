@@ -4,6 +4,7 @@
     { "pattern": "owned.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时占有的格数" },
     { "pattern": "ring.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时最深的已占环" },
     { "pattern": "ops.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时的队员数" },
+    { "pattern": "city.links.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时全城邻格联动的净条数（加成算一、减益算负一）" },
     { "pattern": "city.upgrades.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时全城建筑升过的级数之和（二级算一、三级算二）" },
     { "pattern": "city.specialty.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时全城街区专精的档数之和" },
     { "pattern": "armory.level.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时各条军械的等级之和" },

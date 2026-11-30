@@ -221,6 +221,16 @@ impl Pace {
         m.insert(format!("ops.h{h}"), Some(cy.roster_size() as f64));
         let tiers = idle_engine::mech::specialty::tiers(cy);
         m.insert(format!("city.specialty.h{h}"), Some(tiers as f64));
+        let links: i32 = cy
+            .owned_tiles()
+            .filter_map(|t| {
+                let def = idle_engine::data::content().facility(cy.facility_on(t)?)?;
+                (!def.output.is_empty()).then(|| idle_engine::mech::specialty::links(cy, t, def))
+            })
+            .flatten()
+            .map(|l| l.output_bp.signum())
+            .sum();
+        m.insert(format!("city.links.h{h}"), Some(links as f64));
         m.insert(
             format!("city.upgrades.h{h}"),
             Some(cy.building_grades() as f64),

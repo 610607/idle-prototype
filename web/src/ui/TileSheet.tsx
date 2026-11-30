@@ -92,6 +92,11 @@ function Status({ t }: { t: TileView }) {
     if (t.terrain !== 'hq' && t.terrain !== 'barrier') items.push([tr('tile.status.level'), tr('tile.status.level_value', { n: t.ring })]);
   } else items.push([tr('tile.status.ring'), tr('tile.status.ring_value', { n: t.ring })]);
   if (t.former) items.push([tr('tile.status.former'), formerText(game, t.former)]);
+  for (const l of t.links ?? [])
+    items.push([
+      tr('tile.status.link'),
+      <span className={l.pct >= 0 ? 'good' : 'bad'}>{tr(l.pct >= 0 ? 'tile.status.link_up' : 'tile.status.link_down', { near: view.tiles[l.near]?.label ?? '', category: l.category, pct: Math.abs(l.pct) })}</span>,
+    ]);
   if (t.revealed && t.terrain !== 'barrier') {
     items.push([tr('tile.status.warden'), <span className={t.alert ? 'bad' : ''}>{t.warden} / 100{t.owned ? '' : tr('tile.status.warden_claimable')}</span>]);
   }

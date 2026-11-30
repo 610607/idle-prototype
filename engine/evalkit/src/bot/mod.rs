@@ -458,10 +458,21 @@ impl Bot {
                     })
                     .map_or(0, |sp| sp.count)
             };
+            // Then plots where the neighbours help it (邻格联动).
+            let def = idle_engine::data::content().facility(f);
+            let linked = |i: u16| {
+                def.map_or(0, |def| {
+                    idle_engine::mech::specialty::links(&e.state.cycle, i, def)
+                        .iter()
+                        .map(|l| l.output_bp)
+                        .sum::<i32>()
+                })
+            };
             plots.sort_by_key(|t| {
                 (
                     t.former.as_deref() != Some(f),
                     std::cmp::Reverse(same_category(t.district)),
+                    std::cmp::Reverse(linked(t.i)),
                 )
             });
             let spot = plots.into_iter().map(|t| (t.i, t.district)).find(|(i, d)| {

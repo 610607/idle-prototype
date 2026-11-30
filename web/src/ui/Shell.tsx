@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { PendingView, View } from '../types';
-import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { TilePanel } from './TileSheet';
@@ -154,11 +154,28 @@ function IdlePill() {
               {squads.map((s, i) => {
                 const trip = s.running;
                 const mode = s.advance && !s.advance.stop ? t('shell.idle.advance', { tile: view.tiles[s.advance.target]?.label ?? '' }) : s.route.length ? t('shell.idle.route', { n: s.route.length }) : t('shell.idle.standby');
+                // What the last trip brought home, per hour of that trip.
+                const last = s.last;
+                const span = last ? Math.max(1, last.end - last.start) : 1;
+                const rates = last ? RES_KEYS.map((k) => ({ k, v: ((last.loot[k] ?? 0) * 3600) / span })).filter((r) => r.v > 0) : [];
                 return (
-                  <div key={s.id} className="row" style={{ gap: 6 }}>
-                    <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
-                    <span className="grow ellipsis">{mode}</span>
-                    <span className="muted num">{trip ? (trip.end - now <= 0 ? t('shell.act.back') : fmtIn(trip.end - now)) : ''}</span>
+                  <div key={s.id} className="stack" style={{ gap: 0 }}>
+                    <div className="row" style={{ gap: 6 }}>
+                      <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
+                      <span className="grow ellipsis">{mode}</span>
+                      <span className="muted num">{trip ? (trip.end - now <= 0 ? t('shell.act.back') : fmtIn(trip.end - now)) : ''}</span>
+                    </div>
+                    {rates.length ? (
+                      <div className="row tiny muted" style={{ gap: 8 }} title={t('shell.idle.rate_hint')}>
+                        <span>{t('shell.idle.rate')}</span>
+                        {rates.map((r) => (
+                          <span key={r.k} className="row num" style={{ gap: 2 }} title={RES_NAMES[r.k]}>
+                            <Icon id={`res-${r.k}`} size={12} />
+                            {fmtRate(Math.round(r.v * 10) * 10)}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
