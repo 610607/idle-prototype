@@ -39,6 +39,10 @@ export class WasmEngine {
     preview_surge(tile: number, op: number): string;
     report(id: number): string;
     revision(): number;
+    /**
+     * 本局套路（`Engine::routine`），JSON。
+     */
+    routine(): string;
     save(): string;
     time(): number;
     trip_battle(squad: number, tile: number): string;
@@ -66,6 +70,7 @@ export interface InitOutput {
     readonly wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_report: (a: number, b: number) => [number, number];
     readonly wasmengine_revision: (a: number) => number;
+    readonly wasmengine_routine: (a: number) => [number, number];
     readonly wasmengine_save: (a: number) => [number, number];
     readonly wasmengine_time: (a: number) => number;
     readonly wasmengine_trip_battle: (a: number, b: number, c: number) => [number, number];

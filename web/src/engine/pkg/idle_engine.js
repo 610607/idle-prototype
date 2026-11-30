@@ -277,6 +277,22 @@ export class WasmEngine {
         return ret;
     }
     /**
+     * 本局套路（`Engine::routine`），JSON。
+     * @returns {string}
+     */
+    routine() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_routine(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @returns {string}
      */
     save() {

@@ -18,6 +18,7 @@ export const wasmengine_preview_route: (a: number, b: number, c: number, d: numb
 export const wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
 export const wasmengine_report: (a: number, b: number) => [number, number];
 export const wasmengine_revision: (a: number) => number;
+export const wasmengine_routine: (a: number) => [number, number];
 export const wasmengine_save: (a: number) => [number, number];
 export const wasmengine_time: (a: number) => number;
 export const wasmengine_trip_battle: (a: number, b: number, c: number) => [number, number];
