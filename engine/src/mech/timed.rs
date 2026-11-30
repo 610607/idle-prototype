@@ -6,7 +6,8 @@
 //! absence replays exactly the instants that second-by-second play would have had. The clock
 //! (`sim.rs`) asks [`next_after`] when the nearest such instant is and sends the clock event
 //! (`data::event::EventKind::Clock`) at every instant; the event bus (`mech/bus.rs`) finds the
-//! sentences due and hands each to [`apply`].
+//! sentences due and hands each to [`apply`]. The grid arithmetic and "which definitions are on
+//! the map" are the rules layer's (`rules::timed`); what such a sentence does is this game's.
 //!
 //! What such a sentence can do on the map so far: change the places of two entities (`swap`).
 
@@ -23,9 +24,7 @@ pub fn next_after(cy: &Cycle, t: i64) -> Option<i64> {
     if content().timed.is_empty() {
         return None;
     }
-    crate::mech::bus::on_clock(cy)
-        .map(|(_, secs, _)| (t.div_euclid(secs) + 1) * secs)
-        .min()
+    crate::rules::timed::next_after(crate::mech::bus::on_clock(cy).map(|(_, secs, _)| secs), t)
 }
 
 /// Carry out one timed sentence that the clock event reached (`mech::bus::emit`).
@@ -52,13 +51,7 @@ fn swap_first_pair(cy: &mut Cycle, s: &Sentence) {
         .map(|e| e.id)
         .filter(|id| !busy(cy, *id))
         .collect();
-    for (k, a) in who.iter().enumerate() {
-        for b in &who[k + 1..] {
-            if cy.swap(*a, *b) {
-                return;
-            }
-        }
-    }
+    crate::rules::place::swap_first_pair(&who, |a, b| cy.swap(a, b));
 }
 
 /// The conditions a timed sentence can put on an entity: its definition's category tags (the

@@ -1,23 +1,30 @@
-//! 条件式和量的登记表（docs/design-v2-decouple.md“第二阶段”R5，“R5 记录”）。
+//! 这个游戏的量的登记表（docs/design-v2-decouple.md“第二阶段”R5，“R5 记录”；R8 拆开）。
 //!
-//! 内容里所有“什么时候算成立”都写成同一种条件式（[`Condition`]）：
+//! 条件式的写法、组合、比较和进度是数据层的通用部分（`data::grammar::cond`，另一个游戏也能用）；
+//! 这里是这个游戏登记的那一半：能读哪些量（[`Qty`]）、在哪里读（[`Scope`]）、对谁读
+//! （[`Whom`]）、“眼前这件事”怎么写（[`EventFilter`]），以及每个量要什么参数。下面几个类型名是
+//! 通用类型套上这个游戏的词汇（`data::vocab::Game`），游戏里的代码照旧用它们。
 //!
-//! - 常量：`"always"`、`"never"`；
-//! - 组合：`{"all": [...]}`、`{"any": [...]}`、`{"not": {...}}`；
-//! - 读一个量和一个数比：`{"read": "tiles_owned", "at_least": 4}`，量的名字是 [`Qty`]，参数
-//!   （`of` 对谁读、`tag`、`tile`、`id`）看量要什么，比较是 `at_least`、`at_most`、`below`、
-//!   `above` 里的一个；
-//! - 某种事件发生过几次（这一轮）：`{"count": "dispatched", "at_least": 5}`，事件种类是
-//!   `data::event::EventKind`，计数由事件总线（`mech/bus.rs`）按订阅记；
-//! - 眼前这件事（只在战斗里的句式）：`{"event": {"tag": "shock"}}`、`{"event": {"reached": 3}}`。
-//!
-//! 句式的条件（`sentence::Sentence` 的 `if`）、解锁、部门、固定地图的编排和结局、见习任务、
-//! 特别队员的出现，都用它。量怎么读由游戏层写（地图上的在 `mech/measure.rs`，战斗里的在
-//! `mech/effects.rs`）；这里只管写法、组合和进度，不认识任何一个量的意思。
+//! 写法（见 `data::grammar::cond`）：`"always"`/`"never"`；`all`/`any`/`not`；
+//! `{"read": "tiles_owned", "at_least": 4}`；`{"count": "dispatched", "at_least": 5}`（这一轮，
+//! 事件总线记）；`{"event": {"tag": "shock"}}`、`{"event": {"reached": 3}}`（只在战斗里的句式）。
+//! 量怎么读由游戏层写（地图上的在 `mech/measure.rs`，战斗里的在 `mech/effects.rs`）。
 
-use super::event::EventKind;
+use super::grammar;
+use super::vocab::Game;
 use super::Tag;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
+
+pub use grammar::Cmp;
+
+/// 条件式（套上这个游戏的词汇）。
+pub type Condition = grammar::Condition<Game>;
+/// 读一个量和一个数比。
+pub type Reading = grammar::Reading<Game>;
+/// 某种事件这一轮发生过几次，和一个数比。
+pub type Counted = grammar::Counted<Game>;
+/// 条件式最底下的一样。
+pub type Leaf<'a> = grammar::Leaf<'a, Game>;
 
 /// 量的登记表：内容里能读的数。一张封闭的清单（和事件种类一样），加一种量就是在这里加一项，
 /// 在游戏层读它的地方加一支（`match` 没有兜底，编译器会提醒）。
@@ -126,7 +133,7 @@ pub enum Scope {
 
 /// 一个量要什么参数。
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-enum Param {
+pub(super) enum Param {
     None,
     OptTag,
     Tile,
@@ -136,7 +143,7 @@ enum Param {
 
 impl Qty {
     /// 能在哪里读、要什么参数、`of` 能写什么（空：不写 `of`）。
-    fn shape(self) -> (&'static [Scope], Param, &'static [Whom]) {
+    pub(super) fn shape(self) -> (&'static [Scope], Param, &'static [Whom]) {
         use Param as P;
         use Whom::*;
         const B: &[Scope] = &[Scope::Battle];
@@ -179,9 +186,7 @@ impl Qty {
             | Qty::Levels => (M, P::None, &[]),
         }
     }
-}
 
-impl Qty {
     /// 句式的通用动词 `add`/`set` 能不能改它（R6）：现在只有战斗里的这几样。
     pub fn writable(self) -> bool {
         matches!(
@@ -216,58 +221,6 @@ impl Whom {
     }
 }
 
-/// 和一个数怎么比。
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum Cmp {
-    /// ≥
-    AtLeast,
-    /// ≤
-    AtMost,
-    /// <
-    Below,
-    /// >
-    Above,
-}
-
-impl Cmp {
-    pub fn test(self, v: i32, n: i32) -> bool {
-        match self {
-            Cmp::AtLeast => v >= n,
-            Cmp::AtMost => v <= n,
-            Cmp::Below => v < n,
-            Cmp::Above => v > n,
-        }
-    }
-
-    /// 一群人里拿谁来比：往上比取最大的，往下比取最小的（“有人满足”）。
-    pub fn pick(self, vs: impl Iterator<Item = i32>) -> Option<i32> {
-        match self {
-            Cmp::AtLeast | Cmp::Above => vs.max(),
-            Cmp::AtMost | Cmp::Below => vs.min(),
-        }
-    }
-}
-
-/// 读一个量和一个数比。
-#[derive(Clone, Debug, PartialEq)]
-pub struct Reading {
-    pub q: Qty,
-    pub of: Option<Whom>,
-    pub tag: Option<Tag>,
-    pub tile: Option<u16>,
-    pub id: Option<String>,
-    pub cmp: Cmp,
-    pub n: i32,
-}
-
-/// 某种事件这一轮发生过几次，和一个数比。
-#[derive(Clone, Debug, PartialEq)]
-pub struct Counted {
-    pub event: EventKind,
-    pub cmp: Cmp,
-    pub n: i32,
-}
-
 /// 眼前这件事（战斗里）：和这个标签有关；把对象身上某个标签推到了这么多层。写了几样就要
 /// 几样都对。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -277,378 +230,6 @@ pub struct EventFilter {
     pub tag: Option<Tag>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reached: Option<i32>,
-}
-
-/// 条件式。
-#[derive(Clone, Debug, PartialEq)]
-pub enum Condition {
-    Always,
-    Never,
-    All(Vec<Condition>),
-    Any(Vec<Condition>),
-    Not(Box<Condition>),
-    Read(Reading),
-    Count(Counted),
-    Event(EventFilter),
-}
-
-/// 条件式最底下的一样：读出来的数交给 [`Condition::holds`] 和 [`Condition::progress`] 去比。
-#[derive(Clone, Copy, Debug)]
-pub enum Leaf<'a> {
-    Read(&'a Reading),
-    Count(&'a Counted),
-    /// 读出来是 1（是这件事）或 0。
-    Event(&'a EventFilter),
-}
-
-impl Condition {
-    /// 成立没有。`value` 给每一样底下的读数（`None`：没有可读的，比如一个人也没有）。
-    pub fn holds(&self, value: &mut dyn FnMut(Leaf) -> Option<i32>) -> bool {
-        match self {
-            Condition::Always => true,
-            Condition::Never => false,
-            Condition::All(xs) => xs.iter().all(|x| x.holds(value)),
-            Condition::Any(xs) => xs.iter().any(|x| x.holds(value)),
-            Condition::Not(x) => !x.holds(value),
-            Condition::Read(r) => value(Leaf::Read(r)).is_some_and(|v| r.cmp.test(v, r.n)),
-            Condition::Count(c) => value(Leaf::Count(c)).is_some_and(|v| c.cmp.test(v, c.n)),
-            Condition::Event(e) => value(Leaf::Event(e)).is_some_and(|v| v >= 1),
-        }
-    }
-
-    /// 进度 (有, 要)，“有”不超过“要”；`never` 是 None。往上数的读数和计数（`at_least`）给
-    /// 读数和门槛；别的比法、事件和“不”只给成立没有（1/1 或 0/1）；`all` 给成立了几项、一共
-    /// 几项；`any` 给成立没有。
-    pub fn progress(&self, value: &mut dyn FnMut(Leaf) -> Option<i32>) -> Option<(i32, i32)> {
-        let flag = |b: bool| Some((b as i32, 1));
-        match self {
-            Condition::Never => None,
-            Condition::Always => flag(true),
-            Condition::Read(r) if r.cmp == Cmp::AtLeast => {
-                let v = value(Leaf::Read(r)).unwrap_or(0);
-                Some((v.min(r.n), r.n))
-            }
-            Condition::Count(c) if c.cmp == Cmp::AtLeast => {
-                let v = value(Leaf::Count(c)).unwrap_or(0);
-                Some((v.min(c.n), c.n))
-            }
-            Condition::All(xs) => {
-                let have = xs.iter().filter(|x| x.holds(value)).count() as i32;
-                Some((have, xs.len() as i32))
-            }
-            _ => flag(self.holds(value)),
-        }
-    }
-
-    /// 要多少（和 [`Condition::progress`] 的“要”一样），不读局面。
-    pub fn need(&self) -> i32 {
-        match self {
-            Condition::Read(r) if r.cmp == Cmp::AtLeast => r.n,
-            Condition::Count(c) if c.cmp == Cmp::AtLeast => c.n,
-            Condition::All(xs) => xs.len() as i32,
-            _ => 1,
-        }
-    }
-
-    /// 自己和底下的每一项，先根后子。
-    pub fn walk(&self) -> Vec<&Condition> {
-        let mut out = vec![self];
-        let mut k = 0;
-        while k < out.len() {
-            match out[k] {
-                Condition::All(xs) | Condition::Any(xs) => out.extend(xs.iter()),
-                Condition::Not(x) => out.push(x),
-                _ => {}
-            }
-            k += 1;
-        }
-        out
-    }
-
-    /// 底下数的事件（事件总线按它订阅计数）。
-    pub fn counts(&self) -> impl Iterator<Item = EventKind> + '_ {
-        self.walk().into_iter().filter_map(|c| match c {
-            Condition::Count(x) => Some(x.event),
-            _ => None,
-        })
-    }
-
-    /// 底下点名的标签。
-    pub fn tags(&self) -> Vec<Tag> {
-        self.walk()
-            .into_iter()
-            .filter_map(|c| match c {
-                Condition::Read(r) => r.tag,
-                Condition::Event(e) => e.tag,
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// 写法上的问题：量放错了地方（战斗里读地图上的量）、参数缺了或多了、`of` 写错。
-    pub fn problems(&self, scope: Scope) -> Vec<String> {
-        let mut errs = Vec::new();
-        for c in self.walk() {
-            match c {
-                Condition::Read(r) => {
-                    let (scopes, param, ofs) = r.q.shape();
-                    let name = format!("{:?}", r.q);
-                    if !scopes.contains(&scope) {
-                        errs.push(format!("{name} is not read in {scope:?}"));
-                    }
-                    let want = |b: bool, what: &str, errs: &mut Vec<String>| {
-                        if !b {
-                            errs.push(format!("{name}: {what}"));
-                        }
-                    };
-                    want(param == Param::OptTag || r.tag.is_none(), "tag", &mut errs);
-                    want(
-                        (param == Param::Tile) == r.tile.is_some(),
-                        "tile",
-                        &mut errs,
-                    );
-                    want(
-                        match param {
-                            Param::Id => r.id.is_some(),
-                            Param::OptId => true,
-                            _ => r.id.is_none(),
-                        },
-                        "id",
-                        &mut errs,
-                    );
-                    let of_ok = match r.of {
-                        None => ofs.is_empty(),
-                        Some(o) => {
-                            ofs.contains(&o)
-                                && match scope {
-                                    Scope::Battle => o != Whom::Roster,
-                                    Scope::Map => o == Whom::Roster,
-                                }
-                        }
-                    };
-                    want(of_ok, "of", &mut errs);
-                }
-                Condition::Count(x) => {
-                    if scope != Scope::Map || !x.event.on_map() {
-                        errs.push(format!("{:?} is not counted in {scope:?}", x.event));
-                    }
-                }
-                Condition::Event(e) => {
-                    if scope != Scope::Battle {
-                        errs.push("an event is only at hand in a battle".into());
-                    }
-                    if e.tag.is_none() && e.reached.is_none() {
-                        errs.push("event: names nothing".into());
-                    }
-                }
-                _ => {}
-            }
-        }
-        errs
-    }
-
-    /// `n` 以上（一个量）。
-    pub fn at_least(q: Qty, n: i32) -> Condition {
-        Condition::Read(Reading {
-            q,
-            of: None,
-            tag: None,
-            tile: None,
-            id: None,
-            cmp: Cmp::AtLeast,
-            n,
-        })
-    }
-}
-
-// ---------------------------------------------------------------------------
-// 写法（JSON）
-
-/// 内容里的一个条件式：一个词（`always`、`never`），或者一个对象。
-#[derive(Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Raw {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    read: Option<Qty>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    count: Option<EventKind>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    event: Option<EventFilter>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    all: Option<Vec<Condition>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    any: Option<Vec<Condition>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    not: Option<Box<Condition>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    of: Option<Whom>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    tag: Option<Tag>,
-    #[serde(
-        default,
-        deserialize_with = "tile_opt",
-        skip_serializing_if = "Option::is_none"
-    )]
-    tile: Option<u16>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    at_least: Option<i32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    at_most: Option<i32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    below: Option<i32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    above: Option<i32>,
-}
-
-fn tile_opt<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u16>, D::Error> {
-    super::unlocks::tile_ref(d).map(Some)
-}
-
-impl Raw {
-    fn into_condition(self) -> Result<Condition, String> {
-        let heads = self.read.is_some() as u8
-            + self.count.is_some() as u8
-            + self.event.is_some() as u8
-            + self.all.is_some() as u8
-            + self.any.is_some() as u8
-            + self.not.is_some() as u8;
-        if heads != 1 {
-            return Err(
-                "a condition is exactly one of read, count, event, all, any, not".to_string(),
-            );
-        }
-        let cmps: Vec<(Cmp, i32)> = [
-            (Cmp::AtLeast, self.at_least),
-            (Cmp::AtMost, self.at_most),
-            (Cmp::Below, self.below),
-            (Cmp::Above, self.above),
-        ]
-        .into_iter()
-        .filter_map(|(c, n)| Some((c, n?)))
-        .collect();
-        let compares = self.read.is_some() || self.count.is_some();
-        let params = self.of.is_some() || self.tag.is_some() || self.tile.is_some();
-        if !compares && (!cmps.is_empty() || params || self.id.is_some()) {
-            return Err("only read and count take of, tag, tile, id or a comparison".into());
-        }
-        if self.count.is_some() && (params || self.id.is_some()) {
-            return Err("count takes only a comparison".into());
-        }
-        let cmp = || -> Result<(Cmp, i32), String> {
-            match cmps.as_slice() {
-                [c] => Ok(*c),
-                _ => {
-                    Err("read and count take exactly one of at_least, at_most, below, above".into())
-                }
-            }
-        };
-        Ok(if let Some(q) = self.read {
-            let (cmp, n) = cmp()?;
-            Condition::Read(Reading {
-                q,
-                of: self.of,
-                tag: self.tag,
-                tile: self.tile,
-                id: self.id,
-                cmp,
-                n,
-            })
-        } else if let Some(event) = self.count {
-            let (cmp, n) = cmp()?;
-            Condition::Count(Counted { event, cmp, n })
-        } else if let Some(e) = self.event {
-            Condition::Event(e)
-        } else if let Some(xs) = self.all {
-            Condition::All(xs)
-        } else if let Some(xs) = self.any {
-            Condition::Any(xs)
-        } else {
-            Condition::Not(self.not.unwrap())
-        })
-    }
-
-    fn of(c: &Condition) -> Raw {
-        let with = |cmp: Cmp, n: i32, mut r: Raw| {
-            match cmp {
-                Cmp::AtLeast => r.at_least = Some(n),
-                Cmp::AtMost => r.at_most = Some(n),
-                Cmp::Below => r.below = Some(n),
-                Cmp::Above => r.above = Some(n),
-            }
-            r
-        };
-        match c {
-            Condition::Always | Condition::Never => unreachable!("words"),
-            Condition::All(xs) => Raw {
-                all: Some(xs.clone()),
-                ..Raw::default()
-            },
-            Condition::Any(xs) => Raw {
-                any: Some(xs.clone()),
-                ..Raw::default()
-            },
-            Condition::Not(x) => Raw {
-                not: Some(x.clone()),
-                ..Raw::default()
-            },
-            Condition::Event(e) => Raw {
-                event: Some(e.clone()),
-                ..Raw::default()
-            },
-            Condition::Count(x) => with(
-                x.cmp,
-                x.n,
-                Raw {
-                    count: Some(x.event),
-                    ..Raw::default()
-                },
-            ),
-            Condition::Read(r) => with(
-                r.cmp,
-                r.n,
-                Raw {
-                    read: Some(r.q),
-                    of: r.of,
-                    tag: r.tag,
-                    tile: r.tile,
-                    id: r.id.clone(),
-                    ..Raw::default()
-                },
-            ),
-        }
-    }
-}
-
-impl Serialize for Condition {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Condition::Always => s.serialize_str("always"),
-            Condition::Never => s.serialize_str("never"),
-            c => Raw::of(c).serialize(s),
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for Condition {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        use serde::de::Error;
-        let v = serde_json::Value::deserialize(d)?;
-        match v {
-            serde_json::Value::String(w) => match w.as_str() {
-                "always" => Ok(Condition::Always),
-                "never" => Ok(Condition::Never),
-                _ => Err(D::Error::custom(format!(
-                    "condition: unknown word {w:?} (always, never, or an object)"
-                ))),
-            },
-            v => {
-                let raw: Raw = serde_json::from_value(v).map_err(D::Error::custom)?;
-                raw.into_condition().map_err(D::Error::custom)
-            }
-        }
-    }
 }
 
 #[cfg(test)]

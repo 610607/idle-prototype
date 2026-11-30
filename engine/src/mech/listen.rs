@@ -1,5 +1,9 @@
-//! 战斗里的事件分发（docs/design-v2-decouple.md“R4 记录”）：事件总线（`mech/bus.rs`）在战斗里
-//! 的那一半。是 `battle.rs` 的子模块，因为单位、站位和条件都在 `Battle` 里。
+//! 战斗里的事件分发（docs/design-v2-decouple.md“R4 记录”“R8 记录”）：事件总线在战斗里的那一半。
+//!
+//! 订阅表和“按听众的顺序、每个按表里的先后、条件成立的才交出来”是规则层的（`rules::bus`：
+//! `Subs`、`heard`）；`Battle` 实现规则层的接口 `Hall`（听众是单位，带着身上的句式和订阅表）。
+//! 留在这里的是这个游戏的：谁算“这一方在场的”、反应技能谁出手、反应表、场合的句式。它是
+//! `battle.rs` 的子模块，因为这几样要用单位的血量、站位、反应点。
 //!
 //! 战斗的调度和句式的执行（`battle.rs`、`effects.rs`）在事情发生的地方发事件：
 //! `Ev::of(Event::new(EventKind::…).on(…).by(…))`，再说交给谁听（[`Ear`]）。这里决定谁在听、
@@ -22,6 +26,7 @@
 use super::*;
 use crate::data::event::{Event, EventKind};
 use crate::data::ReactionDef;
+use crate::rules::bus::{self, Hall};
 
 /// 战斗里的一个事件，连同条件要看的东西。没有事件时（检查指令的条件）`kind` 是 None。
 #[derive(Clone, Copy)]
@@ -98,67 +103,53 @@ pub(super) enum Ear {
     Side(Side),
 }
 
-/// 听到一个事件的句式，按 [`Ear`] 的顺序，条件成立的才交出来：(单位, 来源, 句式)。
-pub(super) struct Heard<'s, 'a> {
-    b: &'s Battle<'a>,
-    ev: &'s Ev<'s>,
-    kind: EventKind,
-    /// None：只有 `u` 这一个单位听。
-    side: Option<Side>,
-    u: usize,
-    k: usize,
-}
+/// 一场战斗里的听众是单位（按入场先后），每个带着身上的句式和它们的订阅表（规则层的分发
+/// `rules::bus::heard` 按它们走）。
+impl<'a> Hall<'a, EventKind> for Battle<'a> {
+    type Rule = (Source, Sentence);
 
-impl<'s, 'a> Iterator for Heard<'s, 'a> {
-    type Item = (usize, &'a Source, &'a Sentence);
+    #[inline]
+    fn size(&self) -> usize {
+        self.units.len()
+    }
 
-    fn next(&mut self) -> Option<Self::Item> {
-        let units = &self.b.units;
-        while self.u < units.len() {
-            let unit = &units[self.u];
-            let rules: &'a [(Source, Sentence)] = unit.rules;
-            let hears = match self.side {
-                None => true,
-                Some(side) => unit.side == side && unit.alive,
-            };
-            if hears {
-                let subs = unit.subs.of(self.kind);
-                while self.k < subs.len() {
-                    let (src, s) = &rules[subs[self.k] as usize];
-                    self.k += 1;
-                    if self.b.all_hold(self.u, self.ev, s) {
-                        return Some((self.u, src, s));
-                    }
-                }
-            }
-            if self.side.is_none() {
-                break;
-            }
-            self.u += 1;
-            self.k = 0;
-        }
-        self.u = units.len();
-        None
+    #[inline]
+    fn subs(&self, u: usize) -> &Subs<EventKind> {
+        &self.units[u].subs
+    }
+
+    #[inline]
+    fn rules(&self, u: usize) -> &'a [(Source, Sentence)] {
+        self.units[u].rules
     }
 }
 
 impl<'a> Battle<'a> {
-    /// 分发一个事件给单位身上带的句式：谁听（`ear`）、按什么顺序、条件成立的才交出来。
-    pub(super) fn heard<'s>(&'s self, ear: Ear, ev: &'s Ev<'s>) -> Heard<'s, 'a> {
+    /// 分发一个事件给单位身上带的句式：谁听（`ear`）、按什么顺序、条件成立的才交出来
+    /// (单位, 来源, 句式)。顺序和条件由规则层的 `rules::bus::heard` 走；一方全体听时，只有
+    /// 这一方还站着的听。
+    pub(super) fn heard<'s>(
+        &'s self,
+        ear: Ear,
+        ev: &'s Ev<'s>,
+    ) -> impl Iterator<Item = (usize, &'a Source, &'a Sentence)> + 's {
         let kind = ev.kind.expect("an event to dispatch");
-        let (side, u) = match ear {
-            Ear::On => (None, ev.on),
-            Ear::By => (None, ev.by),
-            Ear::Side(side) => (Some(side), Some(0)),
+        let (side, only) = match ear {
+            Ear::On => (None, Some(ev.on.unwrap_or(self.units.len()))),
+            Ear::By => (None, Some(ev.by.unwrap_or(self.units.len()))),
+            Ear::Side(side) => (Some(side), None),
         };
-        Heard {
-            b: self,
-            ev,
+        bus::heard(
+            self,
             kind,
-            side,
-            u: u.unwrap_or(self.units.len()),
-            k: 0,
-        }
+            only,
+            move |u| {
+                let unit = &self.units[u];
+                side.is_some_and(|side| unit.side == side && unit.alive)
+            },
+            move |u, (_, s)| self.all_hold(u, ev, s),
+        )
+        .map(|(u, (src, s))| (u, src, s))
     }
 
     /// 场合的句式（`BattleInput::scene`）里属于 `side` 这一方、听这个事件、条件成立的，按

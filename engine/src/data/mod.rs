@@ -6,6 +6,7 @@ pub mod condition;
 pub mod counters;
 pub mod defs;
 pub mod event;
+pub mod grammar;
 pub mod hooks;
 pub mod maps;
 pub mod res;
@@ -15,6 +16,7 @@ pub mod start;
 pub mod stat;
 pub mod unlocks;
 pub mod verb;
+pub mod vocab;
 
 pub use res::{Res, ResDef, ResRole, Resources};
 pub use stat::{Stat, StatRole};

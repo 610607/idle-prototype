@@ -2,7 +2,8 @@
 //! 是 `battle.rs` 的子模块，因为单位、日志都在 `Battle` 里。
 //!
 //! 动词登记表（`data::verb::VERBS`）只有名字；执行函数在这张同样下标的表 [`RUN`] 里，读内容时
-//! 动词已经是枚举，所以执行是按下标取函数，不查名字。常驻的动词（`modify`、`switch`）不执行，
+//! 动词已经是枚举，所以执行是按下标取函数，不查名字（按下标取、和登记表对得上是规则层的
+//! `rules::verb`；每个函数做什么是这个游戏的战斗规则，所以这个文件留在游戏层）。常驻的动词（`modify`、`switch`）不执行，
 //! 由用到它的规则读（`Battle::standing`、`Unit::switch`）；`leave` 由调度做（指令里的离场），
 //! `swap` 在地图上（`mech/timed.rs`）。
 //!
@@ -164,11 +165,7 @@ const RUN: [Option<Run>; VERBS.len()] = [
 impl<'a> Battle<'a> {
     /// 按顺序做一串步。
     pub(super) fn perform(&mut self, cx: &mut Cx, steps: &[Then]) {
-        for o in steps {
-            if let Some(run) = RUN[o.verb()] {
-                run(self, cx, o);
-            }
-        }
+        crate::rules::verb::perform(steps, &RUN, |run: Run, o| run(self, cx, o));
     }
 
     /// 发事件的地方要自己合成的那几处：听到的句式里某种步，连同来源（按听的顺序）。
@@ -715,17 +712,9 @@ mod tests {
     /// 每个会在战斗里执行的动词都有执行函数；常驻的、离场、交换不在这里。
     #[test]
     fn every_verb_that_runs_in_a_battle_has_a_function() {
-        for (i, v) in VERBS.iter().enumerate() {
-            let elsewhere = matches!(v.name, "leave" | "swap");
-            assert_eq!(
-                RUN[i].is_some(),
-                v.runs && !elsewhere,
-                "{}: runs {} but table says {}",
-                v.name,
-                v.runs,
-                RUN[i].is_some()
-            );
-        }
+        let bad = crate::rules::verb::mismatches::<Then, Run>(&RUN, &["leave", "swap"]);
+        assert!(bad.is_empty(), "{bad:?}");
+        assert_eq!(RUN.len(), VERBS.len());
     }
 
     fn ally(class: &str, key: &str, skills: &[&str]) -> UnitSpec {

@@ -1,11 +1,17 @@
 //! The engine's layers only reach downwards (src/lib.rs, docs/architecture.md):
-//! l10n → kernel → data → mech → client. A file may use its own layer and the layers listed
-//! before it; test modules (`#[cfg(test)]` to the end of the file) are exempt, since they set up
-//! whole games.
+//! l10n → kernel → data → rules → mech → client. A file may use its own layer and the layers
+//! listed before it; test modules (`#[cfg(test)]` to the end of the file) are exempt, since they
+//! set up whole games.
+//!
+//! The engine layer, the data layer's generic part (`src/data/grammar/`) and the rules layer
+//! (`src/rules/`) are what another game reuses (docs/design-v2-decouple.md “R8 记录”): they may not
+//! use the rest of the data layer, nor name this game's content, resources, attributes, tags or
+//! types (`reusable_layers_know_no_game`), and the small second game (`tests/minigame.rs`) uses
+//! nothing else (`minigame_uses_only_the_reusable_layers`).
 
 use std::path::{Path, PathBuf};
 
-const ORDER: [&str; 5] = ["l10n", "kernel", "data", "mech", "client"];
+const ORDER: [&str; 6] = ["l10n", "kernel", "data", "rules", "mech", "client"];
 
 fn files(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap() {
@@ -592,6 +598,211 @@ fn mechanics_name_no_resource_or_attribute() {
     report(
         "a resource or attribute named in the mechanics layer (give the table a role, put the \
          amounts in balance.json, or count through `feeds`)",
+        bad,
+    );
+}
+
+/// Type names (`struct`, `enum`, `type`, `trait`) declared in the non-test code of these
+/// directories (files under `skip` left out). `top` keeps only items at the top of a file (not an
+/// associated type of a trait, nor a type local to a function). One-letter names (generic
+/// parameters) are left out.
+fn declared(dirs: &[PathBuf], skip: &[PathBuf], top: bool) -> std::collections::BTreeSet<String> {
+    let mut fs = Vec::new();
+    for d in dirs {
+        files(d, &mut fs);
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for f in fs {
+        if skip.iter().any(|s| f.starts_with(s)) {
+            continue;
+        }
+        let text = std::fs::read_to_string(&f).unwrap();
+        for line in body(&text).lines() {
+            if top && line.starts_with(char::is_whitespace) {
+                continue;
+            }
+            let c = code(line);
+            let words: Vec<&str> = c.split(|ch: char| !ident(ch)).collect();
+            for (k, w) in words.iter().enumerate() {
+                // An indented `type` is an associated type (`type Item = …` in an `impl`).
+                let assoc = *w == "type" && line.starts_with(char::is_whitespace);
+                if matches!(*w, "struct" | "enum" | "type" | "trait") && !assoc {
+                    if let Some(name) = words[k + 1..].iter().find(|x| !x.is_empty()) {
+                        if name.len() > 1 {
+                            out.insert(name.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The parts another game reuses (docs/design-v2-decouple.md “R8 记录”): the rules layer
+/// (`src/rules/`) and the data layer's generic part (`src/data/grammar/`). Outside test modules,
+/// comments and string contents they may not:
+///
+/// - use the rest of the data layer (`crate::data::…` other than `data::grammar`; from
+///   `data/grammar/mod.rs` no `super::`, from the other grammar files no `super::super`);
+/// - name a type this game declares in the game layer, the clients or the data layer's game part
+///   (`GameState`, `Battle`, `Qty`, `EventKind`, `Outcome`, `Tag`…), unless the reusable layers,
+///   the engine layer or the l10n layer declare a type of that name themselves;
+/// - write a content id, resource, attribute or tag id as a string, a resource or tag id as a
+///   word, or an attribute as a field (`.con`).
+#[test]
+fn reusable_layers_know_no_game() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let src = root.join("src");
+    let grammar = src.join("data/grammar");
+    let game = declared(
+        &[src.join("mech"), src.join("client"), src.join("data")],
+        std::slice::from_ref(&grammar),
+        false,
+    );
+    let reusable = declared(
+        &[
+            src.join("rules"),
+            grammar.clone(),
+            src.join("kernel"),
+            src.join("l10n"),
+        ],
+        &[],
+        true,
+    );
+    let banned: Vec<&String> = game.difference(&reusable).collect();
+    assert!(
+        ["GameState", "Battle", "Qty", "EventKind", "Outcome", "Tag"]
+            .iter()
+            .all(|t| banned.iter().any(|b| b == t)),
+        "the game's type names were not found: {banned:?}"
+    );
+    let res = table_ids("resources.json");
+    let stats = table_ids("stats.json");
+    let tags = table_ids("tags.json");
+    let mut lits = content_ids();
+    lits.extend(res.iter().chain(&stats).chain(&tags).cloned());
+    let words: Vec<&String> = res.iter().chain(&tags).collect();
+
+    let mut fs = Vec::new();
+    files(&src.join("rules"), &mut fs);
+    files(&grammar, &mut fs);
+    fs.sort();
+    assert!(fs.len() > 4, "the reusable layers are missing: {fs:?}");
+    let mut bad = Vec::new();
+    for f in fs {
+        let rel = f.strip_prefix(root).unwrap().display().to_string();
+        let top_of_grammar = f == grammar.join("mod.rs");
+        let text = std::fs::read_to_string(&f).unwrap();
+        for (n, line) in body(&text).lines().enumerate() {
+            if line.trim_start().starts_with("//") {
+                continue;
+            }
+            let at = format!("{rel}:{}: {}", n + 1, line.trim());
+            let c = code(line);
+            let mut from = 0;
+            while let Some(k) = c[from..].find("data::") {
+                if !c[from + k + "data::".len()..].starts_with("grammar") {
+                    bad.push(format!("{at}  (the data layer's game part)"));
+                }
+                from += k + 1;
+            }
+            if c.contains("super::super") || (top_of_grammar && c.contains("super::")) {
+                bad.push(format!("{at}  (out of data/grammar)"));
+            }
+            for (k, w) in c.match_indices(|ch: char| ident(ch)).fold(
+                Vec::<(usize, String)>::new(),
+                |mut acc, (i, s)| {
+                    match acc.last_mut() {
+                        Some((at, word)) if *at + word.len() == i => word.push_str(s),
+                        _ => acc.push((i, s.to_string())),
+                    }
+                    acc
+                },
+            ) {
+                let w = w.as_str();
+                // A qualified name (`V::Qty`, `Self::Scope`, `serde_json::Value`) is not this
+                // game's: a path into the game would go through `crate::mech` or `crate::data::…`,
+                // which the checks above catch. Nor is the name an associated type declares
+                // (`type Qty: …` in a trait).
+                // Nor is the left side of an associated type binding (`Iterator<Item = …>`).
+                let before = c[..k].trim_end();
+                let after = c[k + w.len()..].trim_start();
+                let binding = after.starts_with('=') && !after.starts_with("==");
+                let qualified = before.ends_with("::") || before.ends_with("type") || binding;
+                if !qualified && banned.iter().any(|b| *b == w) {
+                    bad.push(format!("{at}  (this game's type {w})"));
+                }
+                if words.iter().any(|x| *x == w) {
+                    bad.push(format!("{at}  (this game's resource or tag {w})"));
+                }
+            }
+            for s in &stats {
+                if !accesses(&c, s).is_empty() {
+                    bad.push(format!("{at}  (this game's attribute .{s})"));
+                }
+            }
+            for lit in line.split('"').skip(1).step_by(2) {
+                if lits.contains(lit) {
+                    bad.push(format!("{at}  (this game's id \"{lit}\")"));
+                }
+            }
+        }
+    }
+    bad.dedup();
+    report(
+        "the reusable layers (src/rules, src/data/grammar) know this game (give the game a trait \
+         to implement, or keep the code in the game layer)",
+        bad,
+    );
+}
+
+/// The small second game (`tests/minigame.rs`) is built only from the reusable layers: every path
+/// into the engine is `idle_engine::l10n`, `kernel`, `data::grammar` or `rules`, and it reads no
+/// file (its content is its own, written in the test).
+#[test]
+fn minigame_uses_only_the_reusable_layers() {
+    const ALLOWED: [&str; 4] = ["l10n", "kernel", "data::grammar", "rules"];
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(root.join("tests/minigame.rs")).unwrap();
+    let mut bad = Vec::new();
+    let mut paths = 0;
+    for (n, line) in text.lines().enumerate() {
+        let c = code(line);
+        let at = format!("tests/minigame.rs:{}: {}", n + 1, line.trim());
+        let mut from = 0;
+        while let Some(k) = c[from..].find("idle_engine") {
+            let after = &c[from + k + "idle_engine".len()..];
+            paths += 1;
+            let ok = after.strip_prefix("::").is_some_and(|p| {
+                ALLOWED
+                    .iter()
+                    .any(|a| p.starts_with(a) && !p[a.len()..].starts_with(ident))
+            });
+            if !ok {
+                bad.push(at.clone());
+            }
+            from += k + 1;
+        }
+        for reads in [
+            "include_str!",
+            "include_bytes!",
+            "read_to_string",
+            "fs::",
+            "env!",
+        ] {
+            if c.contains(reads) {
+                bad.push(at.clone());
+            }
+        }
+    }
+    assert!(
+        paths > 5,
+        "the mini game uses the engine through `idle_engine::…` paths"
+    );
+    report(
+        "the mini game reaches past the reusable layers (l10n, kernel, data::grammar, rules) or \
+         reads a file",
         bad,
     );
 }

@@ -19,10 +19,11 @@
 use crate::data::defs::{cat, Deploy};
 use crate::data::{balance, content, hooks, Row};
 use crate::kernel::entity::{
-    ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE, HIGH,
-    TILE_BASE,
+    Container, ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE,
+    HIGH, TILE_BASE,
 };
 use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile};
+use crate::rules;
 use serde::{Deserialize, Serialize};
 
 /// Where an operative is posted. Serialized as the view's `assignment` (same shape as the saved
@@ -118,6 +119,53 @@ pub fn fresh_store() -> Store<State> {
     assert_eq!(s.open(Some(FACTION), role::LAND, Shape::Bag), LAND);
     s.insert(Entity::new(FACTION, hooks::KIND_FACTION, State::default()));
     s
+}
+
+/// Whether entity `id` may be put at `to` in this store: the position is free (`rules::place`) and
+/// the container takes that kind of thing ([`takes`]).
+fn fits_in(store: &Store<State>, id: EntityId, to: Place) -> bool {
+    rules::place::fits(store, id, to, takes)
+}
+
+/// What each container role takes, by the interfaces the entity's definition declares: this
+/// game's rule for `rules::place::fits`.
+fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
+    let def = content().def(&e.def);
+    let fitting = |slot: &str| {
+        def.and_then(|d| d.fitting.as_ref())
+            .is_some_and(|f| f.slot == slot)
+    };
+    match c.role {
+        // The bench and the candidate pool take people.
+        role::BENCH | role::POOL => e.state.persona.is_some(),
+        // A squad's lineup takes what fights on the field.
+        role::LINEUP => def
+            .and_then(|d| d.fighter.as_ref())
+            .is_some_and(|f| f.deploy == Deploy::Field),
+        // An equipment slot takes what fits that slot on a host of its owner's category.
+        role::GEAR => {
+            let host = c
+                .owner
+                .and_then(|o| store.get(o))
+                .and_then(|o| content().def(&o.def));
+            def.and_then(|d| d.fitting.as_ref()).is_some_and(|f| {
+                f.slot == cat::EQUIPMENT && host.is_some_and(|h| h.has_tag(&f.host))
+            })
+        }
+        // A territory takes ground.
+        role::LAND => e.state.ground.is_some(),
+        role::STASH => fitting(cat::EQUIPMENT),
+        role::DOCTRINE => fitting(cat::DOCTRINE),
+        // A tile's building slots and the depot take what can be placed as a building.
+        role::SITE | role::DEPOT => def
+            .and_then(|d| d.placeable.as_ref())
+            .is_some_and(|p| p.slot == cat::BUILDING),
+        // A tile's garrison slot takes what fights on the field.
+        role::GUARD => def
+            .and_then(|d| d.fighter.as_ref())
+            .is_some_and(|f| f.deploy == Deploy::Field),
+        _ => false,
+    }
 }
 
 impl Cycle {
@@ -726,90 +774,20 @@ impl Cycle {
     }
 
     /// Whether entity `id` may be put at `to`: the container takes that kind of thing (by the
-    /// interfaces its definition declares) and the position is free.
+    /// interfaces its definition declares) and the position is free (`rules::place`).
     pub fn fits(&self, id: EntityId, to: Place) -> bool {
-        let (Some(e), Some(c)) = (self.entities.get(id), self.entities.container(to.container))
-        else {
-            return false;
-        };
-        let def = content().def(&e.def);
-        let fitting = |slot: &str| {
-            def.and_then(|d| d.fitting.as_ref())
-                .is_some_and(|f| f.slot == slot)
-        };
-        let kind = match c.role {
-            // The bench and the candidate pool take people.
-            role::BENCH | role::POOL => e.state.persona.is_some(),
-            // A squad's lineup takes what fights on the field.
-            role::LINEUP => def
-                .and_then(|d| d.fighter.as_ref())
-                .is_some_and(|f| f.deploy == Deploy::Field),
-            // An equipment slot takes what fits that slot on a host of its owner's category.
-            role::GEAR => {
-                let host = c
-                    .owner
-                    .and_then(|o| self.entities.get(o))
-                    .and_then(|o| content().def(&o.def));
-                def.and_then(|d| d.fitting.as_ref()).is_some_and(|f| {
-                    f.slot == cat::EQUIPMENT && host.is_some_and(|h| h.has_tag(&f.host))
-                })
-            }
-            // A territory takes ground.
-            role::LAND => e.state.ground.is_some(),
-            role::STASH => fitting(cat::EQUIPMENT),
-            role::DOCTRINE => fitting(cat::DOCTRINE),
-            // A tile's building slots and the depot take what can be placed as a building.
-            role::SITE | role::DEPOT => def
-                .and_then(|d| d.placeable.as_ref())
-                .is_some_and(|p| p.slot == cat::BUILDING),
-            // A tile's garrison slot takes what fights on the field.
-            role::GUARD => def
-                .and_then(|d| d.fighter.as_ref())
-                .is_some_and(|f| f.deploy == Deploy::Field),
-            _ => false,
-        };
-        let free = match (c.shape, to.slot) {
-            (Shape::Bag, None) => true,
-            (Shape::Slots(n), Some(k)) => {
-                k < n
-                    && self
-                        .entities
-                        .within(c.id)
-                        .all(|(s, x)| s != Some(k) || x == id)
-            }
-            (Shape::Rows(rows), Some(k)) => self
-                .entities
-                .within(c.id)
-                .all(|(s, x)| s.map(|s| s / rows) != Some(k / rows) || x == id),
-            _ => false,
-        };
-        kind && free
+        fits_in(&self.entities, id, to)
     }
 
     /// Put entity `id` at `to`, taking it out of wherever it was; false (and nothing moves) when
     /// it does not fit.
     pub fn place(&mut self, id: EntityId, to: Place) -> bool {
-        if !self.fits(id, to) {
-            return false;
-        }
-        self.entities.place(id, to);
-        true
+        rules::place::place(&mut self.entities, id, to, fits_in)
     }
 
     /// Exchange the places of `a` and `b`; only when each fits where the other is.
     pub fn swap(&mut self, a: EntityId, b: EntityId) -> bool {
-        let at = |id| self.entities.get(id).and_then(|e| e.at);
-        let (Some(pa), Some(pb)) = (at(a), at(b)) else {
-            return false;
-        };
-        // Each is judged with the other already out of the way.
-        self.entities.take(a);
-        self.entities.take(b);
-        let ok = self.fits(a, pb) && self.fits(b, pa);
-        let (ta, tb) = if ok { (pb, pa) } else { (pa, pb) };
-        self.entities.place(a, ta);
-        self.entities.place(b, tb);
-        ok
+        rules::place::swap(&mut self.entities, a, b, fits_in)
     }
 
     /// Send an operative to the bench: out of its squad, off its garrison.

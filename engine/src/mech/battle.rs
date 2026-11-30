@@ -7,6 +7,7 @@
 
 use crate::data::defs::Deploy;
 use crate::data::event::{Event, EventKind};
+use crate::data::grammar::Hears;
 use crate::data::sentence::{
     Check, Do, Modifier, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
 };
@@ -15,7 +16,7 @@ use crate::data::{
 };
 use crate::kernel::entity::{EntityId, HIGH};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
-use crate::mech::bus::Subs;
+use crate::rules::bus::Subs;
 use crate::t;
 use listen::{Ear, Ev};
 use verbs::{Cx, Mode};
@@ -142,9 +143,9 @@ struct Unit<'a> {
     /// borrowed from the battle's input, so a verb can run while the battle changes.
     rules: &'a [(Source, Sentence)],
     /// Which of `rules` hear which event (and which are standing), in rule order.
-    subs: Subs,
+    subs: Subs<EventKind>,
     /// Which of `skills` (by position) react to which event, in skill order.
-    reacts: Subs,
+    reacts: Subs<EventKind>,
     resonance_used: bool,
     dealt: i32,
     taken: i32,
@@ -184,12 +185,12 @@ impl<'a> Unit<'a> {
             skills: spec.skills.clone(),
             orders: spec.orders.clone(),
             rules: &spec.effects,
-            subs: Subs::build(spec.effects.iter().map(|(_, s)| Some(s.when))),
-            reacts: Subs::build(
-                spec.skills
-                    .iter()
-                    .map(|sid| c.skills.get(sid).map(|sk| sk.rule.when)),
-            ),
+            subs: Subs::build(spec.effects.iter().map(|(_, s)| s.when.hears())),
+            reacts: Subs::build(spec.skills.iter().map(|sid| {
+                c.skills
+                    .get(sid)
+                    .map_or(Hears::Nothing, |sk| sk.rule.when.hears())
+            })),
             resonance_used: false,
             dealt: 0,
             taken: 0,
@@ -237,7 +238,7 @@ struct Battle<'a> {
     input: &'a BattleInput,
     units: Vec<Unit<'a>>,
     /// Which of the occasion's sentences (`BattleInput::scene`) hear which event.
-    scene: Subs,
+    scene: Subs<EventKind>,
     log: Vec<LogEntry>,
     next_id: u32,
     wave: u8,
@@ -274,7 +275,7 @@ impl<'a> Battle<'a> {
         Battle {
             input,
             units: Vec::new(),
-            scene: Subs::build(input.scene.iter().map(|(_, s)| Some(s.when))),
+            scene: Subs::build(input.scene.iter().map(|(_, s)| s.when.hears())),
             log: Vec::new(),
             next_id: 1,
             wave: 0,

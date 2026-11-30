@@ -20,6 +20,10 @@
 //! （[`Outcome::problems`]）。执行的地方按 [`Outcome::verb`] 的下标查执行函数的表（战斗里是
 //! `mech/verbs.rs` 的 `RUN`），热循环里不查名字。
 //!
+//! 登记表一行的格式（[`VerbSpec`]）和动词要满足的接口（`grammar::Verb`）是数据层的通用部分
+//! （`data::grammar::verb`，R8）；按下标执行的表是规则层的 `rules::verb`。这里是这个游戏登记的
+//! 动词：通用的八个的参数（量、标签、`of`、`per`、`to`）也是这个游戏的写法。
+//!
 //! 修正（`modify` 的 `what`）和开关（`switch` 的 `rule`）的种类也是游戏层登记的清单
 //! （[`Modifier`]、[`Switch`]）：它们不执行，由用到它的规则去读。
 
@@ -28,31 +32,14 @@ use super::event::EventKind;
 use super::{Stat, Tag, TagBonus};
 use serde::{Deserialize, Serialize};
 
-/// 动词登记表的一行。
-#[derive(Clone, Copy, Debug)]
-pub struct VerbSpec {
-    /// 内容里写的名字（`"verb"` 的值）。
-    pub name: &'static str,
-    /// 通用动词（规则层）还是游戏层登记的。
-    pub general: bool,
-    /// 句式触发时执行（true），还是常驻、由规则去读（false）。
-    pub runs: bool,
-}
+pub use super::grammar::VerbSpec;
 
 const fn general(name: &'static str, runs: bool) -> VerbSpec {
-    VerbSpec {
-        name,
-        general: true,
-        runs,
-    }
+    VerbSpec::general(name, runs)
 }
 
 const fn game(name: &'static str) -> VerbSpec {
-    VerbSpec {
-        name,
-        general: false,
-        runs: true,
-    }
+    VerbSpec::own(name)
 }
 
 /// 动词登记表：下标就是 [`Outcome::verb`]。顺序和 [`Outcome`] 的变体一样（测试拦着）。
@@ -375,6 +362,13 @@ impl Outcome {
             _ => {}
         }
         errs
+    }
+}
+
+impl super::grammar::Verb for Outcome {
+    const SPECS: &'static [VerbSpec] = &VERBS;
+    fn verb(&self) -> usize {
+        Outcome::verb(self)
     }
 }
 

@@ -2,14 +2,17 @@
 //!
 //! 事件是“某件事发生了”：哪一种（[`EventKind`]）、发生在谁身上、谁引起的、和哪个标签有关、
 //! 多少。句式的时机（`sentence::When`）和经历计数表（`counters.json`）的 `on` 都是事件种类的
-//! 名字。游戏层在事情发生的地方发事件；规则层（`mech/bus.rs`，战斗里是 `mech/listen.rs`）找出
+//! 名字。游戏层在事情发生的地方发事件；规则层（`rules::bus`；地图上的分发在 `mech/bus.rs`，战斗里在 `mech/listen.rs`）找出
 //! 订阅它的句式和计数，按固定的顺序检查条件、交给执行的地方。
 //!
 //! 事件不进存档：战斗是纯函数，地图上的事件当场分发完。
+//!
+//! 事件的结构（[`Event`]）和种类要满足的接口（`grammar::Kind`）是数据层的通用部分
+//! （`data::grammar::event`，R8）；这里是这个游戏登记的种类。
 
-use super::condition::Qty;
+use super::grammar::{self, Hears, Kind};
 use super::sentence::When;
-use super::Tag;
+use super::vocab::Game;
 use serde::{Deserialize, Serialize};
 
 /// 事件种类。前十一种发生在一场战斗里，`Clock` 是地图上的时钟，接着七种是队员的经历（战斗打完、
@@ -153,62 +156,26 @@ impl When {
     }
 }
 
-/// 一件发生了的事。`U` 是游戏层给“谁”的编号：战斗里是单位的下标，地图上是队员的编号。
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub struct Event<U> {
-    pub kind: EventKind,
-    /// 发生在谁身上（挨打的、被挂标签的、入场的、记经历的队员）。
-    pub on: Option<U>,
-    /// 谁引起的（攻击者、挂标签的、消耗标签的）。
-    pub by: Option<U>,
-    /// 和哪个标签有关。
-    pub tag: Option<Tag>,
-    /// 和哪个量有关（R6）：`n` 数的是什么。说到标签的事件是 `stacks`，护盾破裂是 `shield`。
-    pub q: Option<Qty>,
-    /// 多少（层数、格数、次数；时钟是这一刻）。
-    pub n: i64,
+impl When {
+    /// 订阅表里这个时机听什么（`rules::bus::Subs`）：常驻的进常驻那一格，主动技能不进表。
+    pub fn hears(self) -> Hears<EventKind> {
+        match self {
+            When::Always => Hears::Standing,
+            w => w.event().map_or(Hears::Nothing, Hears::Event),
+        }
+    }
 }
 
-impl<U> Event<U> {
-    pub fn new(kind: EventKind) -> Event<U> {
-        Event {
-            kind,
-            on: None,
-            by: None,
-            tag: None,
-            q: None,
-            n: 0,
-        }
-    }
-    pub fn on(self, u: U) -> Event<U> {
-        Event {
-            on: Some(u),
-            ..self
-        }
-    }
-    pub fn by(self, u: U) -> Event<U> {
-        Event {
-            by: Some(u),
-            ..self
-        }
-    }
-    pub fn tag(self, t: Tag) -> Event<U> {
-        Event {
-            tag: Some(t),
-            q: Some(Qty::Stacks),
-            ..self
-        }
-    }
-    /// 和哪个量有关，有多少。
-    pub fn about(self, q: Qty, n: i64) -> Event<U> {
-        Event {
-            q: Some(q),
-            n,
-            ..self
-        }
-    }
-    pub fn n(self, n: i64) -> Event<U> {
-        Event { n, ..self }
+/// 一件发生了的事（`data::grammar::Event` 套上这个游戏的词汇）。`U` 是游戏层给“谁”的编号：
+/// 战斗里是单位的下标，地图上是队员的编号。
+pub type Event<U> = grammar::Event<Game, U>;
+
+impl Kind for EventKind {
+    const ALL: &'static [EventKind] = &EventKind::ALL;
+    type Slots = [u16; EventKind::N + 2];
+    const SLOTS: Self::Slots = [0; EventKind::N + 2];
+    fn index(self) -> usize {
+        self.idx()
     }
 }
 

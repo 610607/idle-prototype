@@ -3,13 +3,19 @@
 //! 量的名字是数据层的登记表 `data::condition::Qty`；这个游戏的每一个地图上的量在这里写一小段
 //! “怎么读”（[`read`]，没有兜底分支）。解锁、部门、固定地图的编排和结局、见习任务、特别队员都
 //! 经 [`holds`] 和 [`progress`] 读它们，不再各自数。“某种事件发生过几次”（`count`）由事件总线
-//! 记在 `Cycle::done`（`mech/bus.rs`）。
+//! 记在 `Cycle::done`（`mech/bus.rs`）。组合、比较、进度和“事件次数怎么读”是规则层的
+//! （`rules::cond`），这里给它这个游戏的读法（`World`）。
 
-use crate::data::condition::{Condition, Leaf, Qty, Reading, Whom};
+use crate::data::condition::{Condition, Qty, Reading, Whom};
+use crate::data::event::EventKind;
 use crate::data::unlocks::HOUSING;
+use crate::data::vocab::Game;
 use crate::data::Res;
 use crate::mech::query::Built;
 use crate::mech::state::{GameState, Phase, Terrain};
+use crate::rules;
+use crate::rules::bus::Counts;
+use crate::rules::cond::World;
 
 /// 读一个地图上的量（`None`：读一群人而一个人也没有；战斗里的量读不到）。
 pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
@@ -139,21 +145,24 @@ fn formal(state: &GameState) -> impl Iterator<Item = u16> + '_ {
         .map(|d| d.id)
 }
 
-fn value(state: &GameState, leaf: Leaf) -> Option<i32> {
-    match leaf {
-        Leaf::Read(r) => read(state, r),
-        Leaf::Count(c) => Some(state.cycle.done.get(&c.event).copied().unwrap_or(0) as i32),
-        // Nothing is at hand on the map.
-        Leaf::Event(_) => None,
+/// 地图上的局面怎么读条件式（规则层的 `rules::cond`）：量按 [`read`]，事件次数是事件总线记在
+/// `Cycle::done` 的；地图上没有“眼前这件事”。
+impl World<Game> for GameState {
+    fn read(&self, r: &Reading) -> Option<i32> {
+        read(self, r)
+    }
+
+    fn counts(&self) -> &Counts<EventKind> {
+        &self.cycle.done
     }
 }
 
 /// 条件成立没有。
 pub fn holds(state: &GameState, c: &Condition) -> bool {
-    c.holds(&mut |l| value(state, l))
+    rules::cond::holds(state, c)
 }
 
 /// 进度 (有, 要)，“有”不超过“要”；`never` 是 None（`Condition::progress`）。
 pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
-    c.progress(&mut |l| value(state, l))
+    rules::cond::progress(state, c)
 }
