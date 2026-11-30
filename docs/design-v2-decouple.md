@@ -455,4 +455,8 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 步 | 状态 |
 |---|---|
 | 量现状、方案、护栏 | 完成（本文、`engine/tests/decouple.rs`；顺手修了 `tests/layers.rs` 认测试模块的写法） |
-| 0 到 13 | 未开始 |
+| 0 | 不用做（对照物在开工时的主干上已经是最新的） |
+| 1 | 完成：新文件 `report.rs`、`intent.rs`；`Track`、`Script`、`Unlocks`、`RES_N`/`RES_KEYS` 挪进 `state.rs`。`UPWARD` 少 8 行 |
+| 2 | 完成：`Org::level()`；`bump_counter`、`apply_battle_counters`、`fielded` 挪到 `operative`。`UPWARD` 少 6 行 |
+| 3 | 完成：新文件 `wiring.rs`（`ActResult`）、`stash.rs`（`receive_item`）；`spend` 挪到 `cost`。`UPWARD` 少 5 行，剩第 4 步的 2 行 |
+| 4 到 13 | 未开始（第 12 步设计者定为不做） |
