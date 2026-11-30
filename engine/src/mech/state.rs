@@ -803,6 +803,15 @@ pub struct OldFace {
 }
 
 impl Org {
+    /// The organisation's level: how many of `balance.org_levels` its experience has reached.
+    pub fn level(&self) -> u32 {
+        crate::data::balance()
+            .org_levels
+            .iter()
+            .filter(|x| self.exp >= **x)
+            .count() as u32
+    }
+
     /// Note `faces` (newest last), keeping at most
     /// `balance.old_faces_kept` of the newest.
     pub fn remember_faces(&mut self, faces: impl IntoIterator<Item = OldFace>) {

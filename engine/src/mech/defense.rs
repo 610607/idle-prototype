@@ -256,7 +256,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
 
     // Experience for the operative who stood here, and the wounds they keep.
     if let Some(id) = setup.defender {
-        crate::mech::sim::apply_battle_counters(state, id, &report, held, "surges_held");
+        crate::mech::operative::apply_battle_counters(state, id, &report, held, "surges_held");
         crate::mech::medic::after_battle(state, &report);
     }
     let district = state.cycle.district_of(tile);

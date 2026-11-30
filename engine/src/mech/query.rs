@@ -22,8 +22,6 @@ use crate::kernel::entity::{
     ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE, HIGH,
     TILE_BASE,
 };
-use crate::mech::operative;
-use crate::mech::report::UnitSpec;
 use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile};
 use serde::{Deserialize, Serialize};
 
@@ -698,16 +696,6 @@ impl Cycle {
             }),
             _ => None,
         }
-    }
-
-    /// The operative as a battle unit where it stands now: its own numbers and what it carries,
-    /// in the row its place in the lineup gives.
-    pub fn fielded(&self, op: &Operative) -> UnitSpec {
-        let mut u = operative::spec(op, self.equipment(op));
-        if let Some(row) = self.row(op) {
-            u.row = row;
-        }
-        u
     }
 
     /// Whether entity `id` may be put at `to`: the container takes that kind of thing (by the

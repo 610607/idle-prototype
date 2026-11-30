@@ -20,14 +20,14 @@ pub fn research_cost(state: &GameState) -> i64 {
 }
 
 pub fn archive_slots(state: &GameState) -> usize {
-    let level = crate::mech::sim::org_level(state);
+    let level = state.org.level();
     let b = balance();
     b.archive_slots + OrgPerks::count(&b.org_perks.archive, level)
 }
 
 /// Doctrines that can still be drawn this cycle.
 pub fn pool(state: &GameState) -> Vec<&'static DoctrineDef> {
-    let level = crate::mech::sim::org_level(state);
+    let level = state.org.level();
     let cy = &state.cycle;
     let ring = crate::mech::pressure::research_level(cy);
     content()
@@ -41,7 +41,7 @@ pub fn pool(state: &GameState) -> Vec<&'static DoctrineDef> {
 /// The next ring that adds doctrines to this cycle's pool, and how many (at the current
 /// organisation level).
 pub fn next_unlock(state: &GameState) -> Option<(i32, usize)> {
-    let level = crate::mech::sim::org_level(state);
+    let level = state.org.level();
     let ring = crate::mech::pressure::research_level(&state.cycle);
     let c = content();
     let next = c

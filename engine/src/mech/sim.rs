@@ -9,7 +9,6 @@ use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::rng::Rng;
 use crate::mech::actions;
-use crate::mech::battle::BattleReport;
 use crate::mech::defense;
 use crate::mech::economy;
 use crate::mech::mapgen;
@@ -20,69 +19,12 @@ use crate::mech::world;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
 
+/// The organisation's level (`Org::level`).
 pub fn org_level(state: &GameState) -> u32 {
-    balance()
-        .org_levels
-        .iter()
-        .filter(|x| state.org.exp >= **x)
-        .count() as u32
+    state.org.level()
 }
 
-pub fn bump_counter(state: &mut GameState, op_id: u32, counter: &str, by: i32) {
-    let forecasting = state.tide_log.is_some();
-    let Some(op) = state.op_mut(op_id) else {
-        return;
-    };
-    let grown = operative::bump(op, counter, by);
-    let name = op.persona().name.clone();
-    if forecasting {
-        return;
-    }
-    for id in grown {
-        state.event(
-            EventKind::Trait,
-            txt!(
-                "event.trait_grown",
-                op = name.clone(),
-                name = l10n::name("trait", &id)
-            ),
-            None,
-            Some(op_id),
-            None,
-        );
-    }
-}
-
-pub fn apply_battle_counters(
-    state: &mut GameState,
-    op_id: u32,
-    report: &BattleReport,
-    won: bool,
-    win_counter: &str,
-) {
-    let Some(u) = report
-        .units
-        .iter()
-        .find(|u| u.entity == Some(crate::kernel::entity::EntityId(op_id)))
-    else {
-        return;
-    };
-    let (shock, erosion, consumed, low) = (
-        u.tags_received[hooks::shock().idx()],
-        u.tags_received[hooks::erosion().idx()],
-        u.tags_consumed,
-        u.alive && u.hp * 100 < u.max_hp * 30,
-    );
-    bump_counter(state, op_id, "shock_received", shock);
-    bump_counter(state, op_id, "erosion_received", erosion);
-    bump_counter(state, op_id, "tags_consumed", consumed);
-    if low {
-        bump_counter(state, op_id, "low_hp_survivals", 1);
-    }
-    if won {
-        bump_counter(state, op_id, win_counter, 1);
-    }
-}
+pub use crate::mech::operative::{apply_battle_counters, bump_counter};
 
 // ---------------------------------------------------------------------------
 // New game, map choice, cycle reset

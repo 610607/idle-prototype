@@ -287,7 +287,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         .filter(|o| !o.fighter().down)
         .map(|o| Member {
             id: o.id.0,
-            spec: state.cycle.fielded(o),
+            spec: operative::fielded(&state.cycle, o),
             max: crate::mech::medic::max_hp(state, o),
             hurt: Hurt {
                 damage: o.fighter().damage,
@@ -690,12 +690,12 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     // Experience.
     for (id, cs) in &trip.counters {
         for (k, v) in cs {
-            crate::mech::sim::bump_counter(state, *id, k, *v);
+            operative::bump_counter(state, *id, k, *v);
         }
     }
     if revealed > 0 {
         for id in &members {
-            crate::mech::sim::bump_counter(state, *id, "tiles_revealed", revealed);
+            operative::bump_counter(state, *id, "tiles_revealed", revealed);
         }
     }
     let deepest = crate::mech::pressure::deepest_of(&state.cycle, &trip.walked);

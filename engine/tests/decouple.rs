@@ -59,14 +59,6 @@ const GROUPS: &[(&str, &[&str])] = &[
 /// 现有的往上引用（文件 → 被引用的文件），只许删不许加。每一条后面写的是这次被引用的东西和
 /// 方案里消掉它的那一步。
 const UPWARD: &[(&str, &str)] = &[
-    // 编排里的规则件下沉（第 2 步）：org_level、bump_counter、apply_battle_counters、
-    // Cycle::fielded。
-    ("query", "operative"),
-    ("actions", "sim"),
-    ("defense", "sim"),
-    ("doctrine", "sim"),
-    ("economy", "sim"),
-    ("routes", "sim"),
     // 操作里的通用件下沉（第 3 步）：ActResult、spend、receive_item。
     ("armory", "actions"),
     ("doctrine", "actions"),

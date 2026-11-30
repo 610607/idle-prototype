@@ -84,7 +84,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     // A new ring brings its doctrines into the research pool.
     let deepest = crate::mech::pressure::research_level(&state.cycle);
     if deepest > deepest_before {
-        let level = crate::mech::sim::org_level(state);
+        let level = state.org.level();
         let n = content()
             .doctrines
             .iter()
@@ -735,8 +735,8 @@ pub fn seal(state: &mut GameState, item: &str, on: bool) -> ActResult {
     // start of every later cycle; it stays usable now. Unsealing only drops the mark, so the
     // item never exists twice (docs/game-issues.md 18).
     let b = balance();
-    let slots = b.sealed_slots
-        + crate::data::OrgPerks::count(&b.org_perks.sealed, crate::mech::sim::org_level(state));
+    let slots =
+        b.sealed_slots + crate::data::OrgPerks::count(&b.org_perks.sealed, state.org.level());
     let sealed = state.org.sealed.iter().position(|x| x == item);
     if on {
         if sealed.is_some() {
@@ -816,7 +816,7 @@ pub fn set_priority(state: &mut GameState, district: u16, priority: &[String]) -
 
 pub fn pool_cap(state: &GameState) -> usize {
     let b = balance();
-    b.pool_cap + crate::data::OrgPerks::count(&b.org_perks.pool, crate::mech::sim::org_level(state))
+    b.pool_cap + crate::data::OrgPerks::count(&b.org_perks.pool, state.org.level())
 }
 
 /// How many border tiles there would be after claiming `tile` (for the safe-claim rule and previews).

@@ -3,13 +3,13 @@
 
 use crate::data::defs::Deploy;
 use crate::data::sentence::{self, MapMark, Sentence};
-use crate::data::{content, Stat};
+use crate::data::{content, hooks, Stat};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
-use crate::mech::battle::UnitSpec;
-use crate::mech::state::{Fighter, Operative, Persona, State};
+use crate::mech::battle::{BattleReport, UnitSpec};
+use crate::mech::state::{Cycle, EventKind, Fighter, GameState, Operative, Persona, State};
 use crate::txt;
 
 pub const RARITY_NAMES: [&str; 4] = ["N", "R", "SR", "SSR"];
@@ -296,6 +296,76 @@ pub fn bump(op: &mut Operative, counter: &str, by: i32) -> Vec<String> {
         }
     }
     grown
+}
+
+/// The operative as a battle unit where it stands now: its own numbers and what it carries,
+/// in the row its place in the lineup gives.
+pub fn fielded(cy: &Cycle, op: &Operative) -> UnitSpec {
+    let mut u = spec(op, cy.equipment(op));
+    if let Some(row) = cy.row(op) {
+        u.row = row;
+    }
+    u
+}
+
+// ---------------------------------------------------------------------------
+// Experience counters (each fight's caller bumps them after the battle)
+// ---------------------------------------------------------------------------
+
+pub fn bump_counter(state: &mut GameState, op_id: u32, counter: &str, by: i32) {
+    let forecasting = state.tide_log.is_some();
+    let Some(op) = state.op_mut(op_id) else {
+        return;
+    };
+    let grown = bump(op, counter, by);
+    let name = op.persona().name.clone();
+    if forecasting {
+        return;
+    }
+    for id in grown {
+        state.event(
+            EventKind::Trait,
+            txt!(
+                "event.trait_grown",
+                op = name.clone(),
+                name = l10n::name("trait", &id)
+            ),
+            None,
+            Some(op_id),
+            None,
+        );
+    }
+}
+
+pub fn apply_battle_counters(
+    state: &mut GameState,
+    op_id: u32,
+    report: &BattleReport,
+    won: bool,
+    win_counter: &str,
+) {
+    let Some(u) = report
+        .units
+        .iter()
+        .find(|u| u.entity == Some(crate::kernel::entity::EntityId(op_id)))
+    else {
+        return;
+    };
+    let (shock, erosion, consumed, low) = (
+        u.tags_received[hooks::shock().idx()],
+        u.tags_received[hooks::erosion().idx()],
+        u.tags_consumed,
+        u.alive && u.hp * 100 < u.max_hp * 30,
+    );
+    bump_counter(state, op_id, "shock_received", shock);
+    bump_counter(state, op_id, "erosion_received", erosion);
+    bump_counter(state, op_id, "tags_consumed", consumed);
+    if low {
+        bump_counter(state, op_id, "low_hp_survivals", 1);
+    }
+    if won {
+        bump_counter(state, op_id, win_counter, 1);
+    }
 }
 
 #[cfg(test)]
