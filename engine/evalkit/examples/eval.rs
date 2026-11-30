@@ -2,7 +2,7 @@
 //! cleanly and reads the same for people and LLMs.
 //!
 //! ```text
-//! cargo run --release --example eval -- run [persona] [--start fresh|tutorial [--think S]] [--seeds N] [--hours H] [--until hours|plateau[:W[:tol]]] [--patch JSON] [--out FILE] [--sessions OUTDIR]
+//! cargo run --release --example eval -- run [persona] [--start fresh|tutorial [--think S]] [--seeds N] [--hours H] [--until hours|plateau[:W[:tol]]] [--cycles N] [--patch JSON] [--out FILE] [--sessions OUTDIR]
 //! cargo run --release --example eval -- session DIR… [--out FILE]   # replay play sessions (docs/eval-interface.md)
 //! cargo run --release --example eval -- session DIR… --bless        # add a missing view_sha / re-record save_sha
 //! cargo run --release --example eval -- check FILE [GOALS]       # goal checks (eval/goals.json)
@@ -158,7 +158,17 @@ fn main() {
             let from = arg(&args, "--start").unwrap_or_else(|| "fresh".into());
             let start = run::Start::parse(&from, think)
                 .unwrap_or_else(|| panic!("--start: fresh or tutorial, not {from}"));
-            let mut f = run::run_from(persona, &seeds, stop, threads, sessions.as_deref(), start);
+            // `--cycles N`: every seed plays N cycles back to back, each until `--until`.
+            let cycles: u32 = arg(&args, "--cycles").map_or(1, |s| s.parse().unwrap());
+            let mut f = if cycles > 1 {
+                assert!(
+                    start == run::Start::Fresh && sessions.is_none(),
+                    "--cycles: only from a fresh start, without --sessions"
+                );
+                run::run_cycles(persona, &seeds, stop, threads, cycles)
+            } else {
+                run::run_from(persona, &seeds, stop, threads, sessions.as_deref(), start)
+            };
             f.patch = patch;
             f.build = Some(idle_engine::mech::fingerprint());
             print_summary(&f);

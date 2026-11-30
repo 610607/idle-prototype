@@ -52,6 +52,10 @@ pub struct Probes {
     timeline: payoff::Timeline,
     /// The hour each department was founded (`dept.founded_h.*`).
     founded: BTreeMap<String, i64>,
+    /// Hours that ended with some squad on a 环线 (`squad.ring.total_h`) and with some squad
+    /// routing from a 飞地 (`squad.outpost.total_h`).
+    ring_h: u32,
+    outpost_h: u32,
     m: Metrics,
 }
 
@@ -66,6 +70,8 @@ impl Probes {
             series: strength::Series::new(),
             timeline: payoff::Timeline::new(),
             founded: BTreeMap::new(),
+            ring_h: 0,
+            outpost_h: 0,
             m: Metrics::new(),
         }
     }
@@ -87,6 +93,19 @@ impl Probes {
         self.series.on_hour(e, hour.h, hour.issued.values().sum());
         for id in &e.state.org.departments {
             self.founded.entry(id.clone()).or_insert(hour.h);
+        }
+        let cy = &e.state.cycle;
+        if cy
+            .squads()
+            .any(|s| idle_engine::mech::routes::anchor(cy, &s.route).is_some())
+        {
+            self.ring_h += 1;
+        }
+        if cy
+            .squads()
+            .any(|s| idle_engine::mech::routes::outpost(cy, &s.route).is_some())
+        {
+            self.outpost_h += 1;
         }
         if CHECKPOINTS.contains(&hour.h) {
             self.pace.checkpoint(e, hour.h, self.deepest, &mut self.m);
@@ -115,6 +134,8 @@ impl Probes {
             .copied()
             .unwrap_or(0);
         m.insert("dispatch.manual".into(), Some(dispatched as f64));
+        m.insert("squad.ring.total_h".into(), Some(self.ring_h as f64));
+        m.insert("squad.outpost.total_h".into(), Some(self.outpost_h as f64));
         m.insert(
             "claim.price_final".into(),
             Some(idle_engine::mech::cost::claim_price(&e.state).scrap as f64),
@@ -332,6 +353,8 @@ struct Fights {
     deep: Tally,
     inside: Tally,
     edge: Tally,
+    /// 环线 put away because the ground they come back to fell into alert (`event.trip.parked`).
+    parked: u32,
 }
 
 impl Fights {
@@ -350,10 +373,12 @@ impl Fights {
                         self.edge.add(held);
                     }
                 }
-                Trace::Command { .. }
-                | Trace::Event { .. }
-                | Trace::Heal { .. }
-                | Trace::Down { .. } => {}
+                Trace::Event { ref key, .. } => {
+                    if key == "event.trip.parked" {
+                        self.parked += 1;
+                    }
+                }
+                Trace::Command { .. } | Trace::Heal { .. } | Trace::Down { .. } => {}
             }
         }
     }
@@ -374,6 +399,7 @@ impl Fights {
             all: self.inside.all + self.edge.all,
         };
         m.insert("surge_lost.all".into(), lost(&all));
+        m.insert("squad.parked.count".into(), Some(self.parked as f64));
     }
 }
 

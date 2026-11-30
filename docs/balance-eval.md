@@ -40,9 +40,14 @@ cargo run --release --example eval -- timeline 0 --hours 48
 cargo run --release --example eval -- run greedy --seeds 8 --hours 168 --sessions /tmp/sess   # 每局也写成会话目录 /tmp/sess/greedy-s<种子>/
 cargo run --release --example eval -- session /tmp/llm/s0 /tmp/llm/s1 --out /tmp/llm.json     # 重放会话：同名指标 + llm.*
 cargo run --release --example eval -- run greedy --seeds 8 --until plateau --out /tmp/p.json   # 跑到成果不再上涨为止（最多 --hours，默认 336）
+cargo run --release --example eval -- run greedy --seeds 8 --cycles 2 --until plateau --out /tmp/c.json   # 连跑两局：变平就收束、带人进下一局（cycle.*）
 ```
 
 **按平台跑**（设计 v2 阶段 0，docs/design-v2-plan.md）：一局由玩家决定什么时候收束，所以评估要看成果停在哪、多久停住。`--until plateau[:W[:tol]]` 让每局跑到成果第一次在 W 小时里涨不到 tol（默认 48 小时、2%），最多 `--hours` 小时。每局都会记下 `stop.h`（跑了几小时）、`score.final`、`score.peak`、`score.drop`（最后比最高掉了多少）、`plateau.h`（平稳的那段从第几小时开始，没平稳过就缺）、`plateau.score`（平稳那段结束时的成果）；按小时跑的局也有这几项，只是不会提前停。运行文件里 `until` 记下停法，按小时跑的局没有这一项。
+
+**连跑多局**（`eval run greedy --cycles N [--until plateau] [--hours H]`，`run::play_cycles`）：每个种子连玩 N 局，每局按 `--until`/`--hours` 的停法玩到头（按平台跑就是成果变平时收束，否则到小时数收束），然后机器人收束（先按 `carry` 的规则标好带走的人，再 `collapse`），选第一张地图、开同样三条规章，接着玩下一局。第一局的读数和普通的局完全一样（同一个种子、同样的打法，逐项相等）；后面几局只按小时读格数和成果，记成 `cycle.*`：`cycle.owned_ratio.c{K}.h{N}`、`cycle.score_ratio.c{K}.h{N}` 是第 K 局第 N 小时的格数、成果除以第 1 局同一小时的（大于 1 就是带走的人和组织等级让这一局更快；两局地图不同，逐种子噪声大，要看多种子的中位数），`cycle.level.c{K}`、`cycle.carried.c{K}` 是第 K 局开局时的组织等级、有没有带进来的人，`cycle.exp.c{K}` 是第 K 局收束时入账的经验，`cycle.stop_h.c{K}`、`cycle.score_final.c{K}` 是第 K 局跑了几小时、最后的成果。人格名记成 `cycles<N>+<人格>`（如 `cycles2+greedy`），基线另存；运行文件记 `"cycles": N`。只能从普通开局跑，不写会话目录。不带 `--cycles` 时和原来一样只玩一局。
+
+带进下一局的人坐第一支小队的最后一个位置，原来坐那儿的人回家待命（`sim::join_carried`）。机器人带走的常是稀有的前排，开局三人里最后一位是医疗兵，结果第二局的小队成了两个前排加一个射手、没有医疗兵，第 24 小时只有第一局格数的四成（2 个种子，0.38～0.53）。所以机器人在每局第一次行动时看一眼（`Bot::seat_carried`）：带进来的人和队里某人同职业、回家的人的职业队里又没有，就把那个同职业的换成回家的人（`set_squad`）。换了以后第二局第 24 小时是第一局的 1.03～1.09 倍。真人玩家多半也会被这个座位规则坑一次，值得在引擎里改成“顶掉同职业的人”或者让玩家选。
 
 **放手不管探针**（设计 v2 阶段 1）：在第 24、72 小时各复制一份局面，之后两天不下任何命令，记下 `handsoff.surge_lost.h{N}`（平均每天失守几次来潮）、`handsoff.trip_lost.h{N}`（路线打输几仗，路线墙前会停，应当是 0）、`handsoff.owned_lost.h{N}`（少了几格地）、`handsoff.alerted.h{N}`（两天里新掉进告急的格数，占当时领地的比例）、`handsoff.day2_lost.h{N}`（第二天失守几次来潮：收敛时比第一天少）、`handsoff.growth.h{N}`（第二天成果涨了多少，收敛时接近 0）。复制出来的那份只用来量，不影响这一局。目标 `hands_off` 读这些。`cargo test` 里另有一条小规模收敛检验（`run::tests::hands_off_play_converges`）：参考玩法 6 小时后放手十天，成果要停住、路线不输、不丢地，最后一天不再有格子新掉进告急。
 
@@ -72,13 +77,15 @@ cargo run --release --example eval -- run greedy --seeds 8 --until plateau --out
   - 名册没满、又没有候选时：每天在干活人数最多的职业上定制招募一名 R 级保底的基础职业队员（`customize`），只花没工作的居民。
 - `sandbag`（压分，设计 v2 阶段 1）：`greedy` 打法，但会让威胁等级超过预算的占领和建造都不做。预算从 2 级起，每 24 小时涨一级，大约是参考玩家涨威胁速度的一半。它不在“六个人格”里（不跑基线全套），只用来和 `greedy` 对照，检验“压分不占便宜”（目标 `no_sandbagging`）。
 - 所有人格的小队停在墙前时，都会找一条能赢的新路线；找不到就继续巡逻。
+- 环线（2026-11-30 起，`Policy::rings`，设计见 `docs/design-v2-routes.md` 三）：找新路线时，对每个目标格先试经过它的 2×2 环线（`routes::rings`：三格加一格自己未告急的地，最后一步回到那格，不走回头路），预演全赢、至少打两场的取打得最多的一条；没有才用原来的一格、两格往返线。环线依托的地掉进告急时引擎把环线收起（`squad.parked`），机器人下一次行动给这队换路线。
+- 飞地（2026-11-30 起，`Policy::outposts`，`evalkit/src/bot/outposts.rs`，设计见 `docs/design-v2-routes.md` 六）：最深的已占环到第 3 环以后，每 6 次行动看一次：离领地 2～3 步、已探明的裂隙，最近的一处，最后一支有人的小队预演能全赢走廊的，就把路线设成“走廊 + 裂隙”；裂隙能占了只占裂隙（飞地：按裂隙计分、产晶体，比前线推过去早），走廊格不占（一格宽的走廊两面都是边界，规章在不拉长边界时会替你占）；之后这队从飞地出发，先跑以飞地为依托的环线，没有就打只挨着飞地的单格。飞地告急、环线被收起时原地等反击夺回，最多 24 次行动；飞地和总部连上了、或者从飞地出发没有能赢的仗，这处飞地就算结束，可以开下一处。
 - 占格要钱（阶段 3 S6，`docs/balance-model.md`“占格和建筑的价格”，现在只在教学关）：下一格的价格不是零时，所有人格占格前看价格，占完还要剩 60 废材（`CLAIM_RESERVE`，够一座基价的设施），不够就这一轮不再占，给建造、招募留钱；价格是零（随机地图的默认）就照旧占。文字版和机器人都开着的“稳妥占领”规章付得起就占，不留余量。
 - 部门（阶段 3 S5）：所有人格每次行动先把能成立的部门都成立了（`found_department`，花一点废材；全开的局里不多开什么）。`explorer` 另有“亲手开局”：每一轮头 5 次出征用亲手派遣（`dispatch`，打一格就回），之后才设路线；路线没解锁的局（教学关配置）里所有人格都只用派遣。
 - `@N` 后缀：每 N 小时才行动一次（如 `greedy@4`），其余时间交给自动规则。`tactician` 的“每 6 小时”“每天”按它的行动次数数，`@N` 时会相应变稀。
 
 两个人格之间的差距本身就是一项读数：差距比合格区间还宽，说明这个指标主要由玩家选择决定，数值管不住它。
 
-**盲区规则**：`eval run` 会列出 `commands.never`，即所有人格都没用过的命令。没人用的系统，它的数值就没被量过。六个人格合起来以后，局内命令只剩 `seal`、`lock` 没人用；`archive`、`collapse` 属于轮回，等轮回评估一起做。
+**盲区规则**：`eval run` 会列出 `commands.never`，即所有人格都没用过的命令。没人用的系统，它的数值就没被量过。六个人格合起来以后，局内命令只剩 `seal`、`lock` 没人用；`archive` 属于轮回，等轮回评估一起做；`collapse` 要看 `--cycles` 的跑法（连跑多局时机器人每局末收束）。
 
 以后要加的人格：用来找漏洞的随机合法策略（进化搜索 / MAP-Elites）；轮回评估时加会收束、进知识库、封存和锁定的人格。
 

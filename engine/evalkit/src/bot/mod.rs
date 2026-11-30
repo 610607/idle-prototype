@@ -4,12 +4,14 @@
 //! reports the ones no persona ever uses, its blind spots). Each [`Bot::step`] is one turn:
 //! claim, district settings, hire, garrison lost tiles, fill squads and send them on routes,
 //! squad care, build, research, armory, counter, defend. Nothing is kept between games except what the
-//! caller holds.
+//! caller holds; between the cycles of one game (`Bot::collapse`) only the command count is.
 //!
 //! The policy's focus changes what the bot builds first and how it runs its districts
-//! (`districts.rs`); `tactics` adds squad care (`tactics.rs`). Everything else is the same greedy
+//! (`districts.rs`); `tactics` adds squad care (`tactics.rs`); `outposts` opens 飞地 at rifts beyond
+//! the front (`outposts.rs`). Everything else is the same greedy
 //! play, so a persona's gap to `greedy` reads as the worth of what it does differently.
 mod districts;
+mod outposts;
 mod tactics;
 
 use idle_engine::client::api::Engine;
@@ -48,6 +50,12 @@ pub struct Policy {
     /// one fight and back) until the dispatch office could be founded, then routes as usual (the
     /// explorer's style; the reference play routes from the start).
     pub dispatch: bool,
+    /// 飞地 (`outposts.rs`): once the front is a few rings out, open a corridor to a rift beyond
+    /// it, claim the rift alone and run routes from it.
+    pub outposts: bool,
+    /// 环线: route a squad round a 2×2 ring back to our ground when it wins every fight of
+    /// it, instead of out and back (`ring_for`).
+    pub rings: bool,
 }
 
 /// What a persona puts first. Each focus other than `Expand` uses commands the reference play
@@ -80,6 +88,8 @@ impl Policy {
         assault: false,
         sandbag: false,
         dispatch: false,
+        outposts: true,
+        rings: true,
     };
 
     /// `GREEDY`, with research off when the environment sets `BOT_NORESEARCH` (the switch the
@@ -104,11 +114,28 @@ pub struct Bot {
     waited: u32,
     /// Walls already fought through once (`Policy::assault`).
     assaulted: std::collections::BTreeSet<u16>,
+    /// The 飞地 being opened or run (`outposts.rs`).
+    outpost: Option<Outpost>,
+}
+
+/// One 飞地 (`outposts.rs`): the squad that runs it, the rift it is built on and the corridor
+/// tiles left unclaimed on the way there.
+struct Outpost {
+    squad: u32,
+    rift: u16,
+    corridor: Vec<u16>,
+    /// Turns in a row its ring has been put away (the enclave in alert).
+    parked: u32,
 }
 
 /// One turn by `Policy::from_env`, for scripts that keep no count of commands.
 pub fn step(e: &mut Engine) {
     Bot::new(Policy::from_env()).step(e)
+}
+
+/// A squad with anyone in it.
+fn manned(s: &idle_engine::client::view::SquadView) -> bool {
+    !s.members.is_empty()
 }
 
 /// Idle the way the view says it: unassigned, or in a squad that no longer exists.
@@ -120,7 +147,28 @@ fn idle(v: &View, o: &OpView) -> bool {
     }
 }
 
-fn route_for(deep_first: bool, e: &mut Engine, squad: u32) -> Option<Vec<u16>> {
+/// The 2×2 ring through `tile` (`routes::rings`) that wins every fight and fights the most, at
+/// least two.
+fn ring_for(e: &Engine, squad: u32, tile: u16) -> Option<Vec<u16>> {
+    let mut best: Option<(usize, Vec<u16>)> = None;
+    for r in idle_engine::mech::routes::rings(&e.state.cycle, tile) {
+        let p = e.preview_route(squad, &r);
+        if !(p.ok
+            && p.closed
+            && p.stopped.is_none()
+            && p.outcome == Some(idle_engine::mech::battle::Outcome::Victory))
+        {
+            continue;
+        }
+        let n = p.steps.iter().filter(|s| s.fought).count();
+        if n >= 2 && best.as_ref().is_none_or(|b| n > b.0) {
+            best = Some((n, r));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Option<Vec<u16>> {
     let v = e.view();
     // Nearest revealed unowned passable tile that is not yet claimable; try 1- and 2-step routes.
     // (Deepest first in the explorer style.)
@@ -146,6 +194,13 @@ fn route_for(deep_first: bool, e: &mut Engine, squad: u32) -> Option<Vec<u16>> {
         scan = targets.len();
     }
     for (_, t) in targets.iter().take(scan) {
+        // 环线 first: a ring through the target back to our ground walks no way back, so it
+        // fights more per hour than going out and back (docs/design-v2-routes.md 三).
+        if rings {
+            if let Some(r) = ring_for(e, squad, *t) {
+                return Some(r);
+            }
+        }
         let p = e.preview_route(squad, &[*t]);
         if p.ok
             && p.stopped.is_none()
@@ -206,7 +261,22 @@ impl Bot {
             rerolled: None,
             waited: 0,
             assaulted: Default::default(),
+            outpost: None,
         }
+    }
+
+    /// 收束: mark who is carried (`carry`, whatever the turn), bank the cycle (`Collapse`) and
+    /// forget what this cycle's play kept (turns, walls, the outpost); the command count stays.
+    pub fn collapse(&mut self, e: &mut Engine) -> Result<(), String> {
+        self.turn = 0;
+        self.carry(e);
+        self.act(e, &Command::Collapse)?;
+        let used = std::mem::take(&mut self.used);
+        *self = Bot {
+            used,
+            ..Bot::new(self.policy)
+        };
+        Ok(())
     }
 
     /// Whether this turn is one of every `n`th (the first turn counts).
@@ -256,6 +326,7 @@ impl Bot {
     pub fn step(&mut self, e: &mut Engine) {
         self.turn += 1;
         let staffing = self.policy.staffing;
+        self.outpost_upkeep(e);
         let v = e.view();
         // Cautious play claims (and so widens the border) only while the forecast holds
         // everything, waiting at most `CLAIM_WAIT` turns in a row.
@@ -272,6 +343,10 @@ impl Bot {
                 .map(|t| t.i)
                 .collect::<Vec<_>>()
             {
+                // The corridor to an outpost stays open ground (`outposts.rs`).
+                if self.corridor().contains(&i) {
+                    continue;
+                }
                 // Where claims cost (and cost more each time, `mech::cost`): keep enough for a
                 // build. Free claims (random maps for now) keep nothing back.
                 let price = idle_engine::mech::cost::claim_price_at(&e.state, i);
@@ -289,6 +364,9 @@ impl Bot {
                     },
                 );
             }
+        }
+        if self.turn == 1 {
+            self.seat_carried(e);
         }
         self.found(e);
         self.carry(e);
@@ -353,6 +431,7 @@ impl Bot {
                 }
             }
         }
+        self.outpost_start(e);
         let v = e.view();
         for s in &v.squads {
             let mut members = s.members.clone();
@@ -371,6 +450,9 @@ impl Bot {
                     },
                 );
             }
+            if self.outpost_squad(s.id) && self.outpost_turn(e, s.id) {
+                continue;
+            }
             let v2 = e.view();
             let sq = v2.squads.iter().find(|x| x.id == s.id).unwrap();
             let stale = sq.route.is_empty()
@@ -381,7 +463,7 @@ impl Bot {
             // Stopped at a wall: look for a route it wins (keep patrolling if there is none).
             let wall = sq.last.as_ref().and_then(|l| l.stopped.as_ref());
             if !sq.members.is_empty() && (stale || wall.is_some()) {
-                if let Some(r) = route_for(self.policy.deep_first, e, s.id) {
+                if let Some(r) = route_for(self.policy.deep_first, self.policy.rings, e, s.id) {
                     let hand = if self.by_hand(e) && sq.running.is_none() {
                         dispatch_for(e, s.id)
                     } else {
@@ -739,7 +821,7 @@ impl Bot {
     /// 带走: mark the rarest operative with the most traits for the next cycle, keeping as many
     /// traits as their rarity allows (grown ones first: they cost a cycle to grow).
     fn carry(&mut self, e: &mut Engine) {
-        if !self.every(24) {
+        if self.turn > 0 && !self.every(24) {
             return;
         }
         let v = e.view();
@@ -772,6 +854,54 @@ impl Bot {
                 },
             );
         }
+    }
+
+    /// 带走, the cycle after: the carried operative takes the last seat of the first squad
+    /// (`sim::join_carried`) whoever sat there. When that leaves two of one class in the squad
+    /// and the one sent home was of a class the squad now lacks, swap the carried operative's
+    /// double for them, so the squad keeps the starting crew's mix of roles.
+    fn seat_carried(&mut self, e: &mut Engine) {
+        let v = e.view();
+        let Some(carried) = v.org.carried else { return };
+        let class = |id: u32| {
+            v.operatives
+                .iter()
+                .find(|o| o.id == id)
+                .map(|o| o.class.clone())
+        };
+        let Some(sq) = v.squads.iter().find(|s| s.members.contains(&carried)) else {
+            return;
+        };
+        let Some(own) = class(carried) else { return };
+        let Some(double) = sq
+            .members
+            .iter()
+            .copied()
+            .find(|&m| m != carried && class(m).as_deref() == Some(own.as_str()))
+        else {
+            return;
+        };
+        let held: Vec<String> = sq.members.iter().filter_map(|&m| class(m)).collect();
+        let Some(home) = v
+            .operatives
+            .iter()
+            .find(|o| idle(&v, o) && !held.contains(&o.class))
+            .map(|o| o.id)
+        else {
+            return;
+        };
+        let members = sq
+            .members
+            .iter()
+            .map(|&m| if m == double { home } else { m })
+            .collect();
+        let _ = self.act(
+            e,
+            &Command::SetSquad {
+                squad: sq.id,
+                members,
+            },
+        );
     }
 
     fn found(&mut self, e: &mut Engine) {

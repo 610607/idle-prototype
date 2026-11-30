@@ -247,6 +247,9 @@ pub struct RunFile {
     /// absent for a fresh start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<String>,
+    /// Cycles played back to back per seed (`eval run --cycles N`, `run_cycles`); absent for one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cycles: Option<u32>,
     pub patch: Option<String>,
     pub seeds: Vec<u64>,
     pub metrics: BTreeMap<String, Vec<Option<f64>>>,
@@ -536,6 +539,152 @@ pub fn play_after_tutorial(
         *used.entry(k.clone()).or_insert(0) += n;
     }
     (g, used)
+}
+
+/// `eval run --cycles N`: one seed played for `cycles` cycles back to back. Each cycle plays until
+/// `stop` (its hours, or its plateau: the bot ends a cycle when the score stops rising), then the
+/// bot collapses it (`Bot::collapse`: the carry mark, then `collapse`), takes the first map
+/// offered and turns the same rules on (`setup_cmds`), and plays on. The first cycle is measured
+/// as in `play_bot` (every metric, the payoff timeline); the later ones only by hour: tiles owned
+/// and score at the checkpoints, read against the first cycle at the same hour (`cycle.*`,
+/// docs/balance-eval.md §连跑多局). What a later cycle starts with is what collapsing gives: the
+/// carried operative and the organisation's level.
+pub fn play_cycles(
+    seed: u64,
+    persona: Persona,
+    stop: Stop,
+    cycles: u32,
+) -> (Game, BTreeMap<String, u32>) {
+    let (e, bot) = new_game(seed, persona);
+    let mut driver = Driver::Bot(persona, bot);
+    let mut g = measure_until(e, &mut driver, stop);
+    let Driver::Bot(_, bot) = &mut driver else {
+        unreachable!()
+    };
+    let mut e = Engine::from_state(g.e.state.clone());
+    e.state.trace = None;
+    let first = |k: &str, h: i64| g.metrics.get(&format!("{k}.h{h}")).copied().flatten();
+    let mut extra = Metrics::new();
+    for k in 2..=cycles {
+        let exp = e.state.org.exp;
+        if bot.collapse(&mut e).is_err() {
+            break;
+        }
+        extra.insert(
+            format!("cycle.exp.c{}", k - 1),
+            Some((e.state.org.exp - exp) as f64),
+        );
+        for cmd in setup_cmds() {
+            let _ = bot.act(&mut e, cmd);
+        }
+        let v = e.view();
+        extra.insert(format!("cycle.level.c{k}"), Some(v.org.level as f64));
+        extra.insert(
+            format!("cycle.carried.c{k}"),
+            Some(v.org.carried.is_some() as u8 as f64),
+        );
+        let r = play_cycle(&mut e, persona, bot, stop);
+        for (h, owned, score) in &r.checkpoints {
+            let ratio = |now: f64, then: Option<f64>| then.filter(|t| *t > 0.0).map(|t| now / t);
+            extra.insert(
+                format!("cycle.owned_ratio.c{k}.h{h}"),
+                ratio(*owned, first("owned", *h)),
+            );
+            extra.insert(
+                format!("cycle.score_ratio.c{k}.h{h}"),
+                ratio(*score, first("score", *h)),
+            );
+        }
+        extra.insert(format!("cycle.stop_h.c{k}"), Some(r.hours as f64));
+        extra.insert(format!("cycle.score_final.c{k}"), Some(r.score_final));
+    }
+    g.metrics.extend(extra);
+    let Driver::Bot(_, bot) = driver else {
+        unreachable!()
+    };
+    let setup = setup_cmds().iter().map(|cmd| Entry {
+        t: 0,
+        cmd: cmd.clone(),
+    });
+    g.journal.splice(0..0, setup);
+    (g, bot.used().clone())
+}
+
+/// A later cycle of `play_cycles`, read by hour only.
+struct CycleRead {
+    hours: i64,
+    /// (hour, tiles owned, score) at each checkpoint reached.
+    checkpoints: Vec<(i64, f64, f64)>,
+    score_final: f64,
+}
+
+/// Plays one cycle from now (its map just chosen) the way `measure_until` does, without probes:
+/// the bot's turn at the start of each hour it acts in, time in 5-minute steps, until `stop`.
+fn play_cycle(e: &mut Engine, persona: Persona, bot: &mut Bot, stop: Stop) -> CycleRead {
+    let base = e.state.time;
+    let mut scores = vec![idle_engine::mech::score::total(&e.state) as f64];
+    let mut checkpoints = Vec::new();
+    let mut played = stop.max_hours;
+    for h in 1..=stop.max_hours {
+        if persona.acts(h - 1) {
+            bot.step(e);
+        }
+        let t0 = base + (h - 1) * 3600;
+        for k in 1..=3600 / STEP {
+            e.advance(t0 + k * STEP);
+        }
+        if CHECKPOINTS.contains(&h) {
+            let owned = e.state.cycle.owned_tiles().count() as f64;
+            let score = idle_engine::mech::sim::cycle_results(&e.state).total as f64;
+            checkpoints.push((h, owned, score));
+        }
+        scores.push(idle_engine::mech::score::total(&e.state) as f64);
+        if stop.at_plateau && plateau_start(&scores, stop.window_h, stop.tol).is_some() {
+            played = h;
+            break;
+        }
+    }
+    CycleRead {
+        hours: played,
+        checkpoints,
+        score_final: scores.last().copied().unwrap_or(0.0),
+    }
+}
+
+/// [`run`] with every seed played for `cycles` cycles (`play_cycles`). The persona is named
+/// `cycles<N>+<persona>` in the run file, so it has a baseline of its own.
+pub fn run_cycles(
+    persona: Persona,
+    seeds: &[u64],
+    stop: Stop,
+    threads: usize,
+    cycles: u32,
+) -> RunFile {
+    let chunks: Vec<Vec<u64>> = (0..threads)
+        .map(|k| seeds.iter().copied().skip(k).step_by(threads).collect())
+        .collect();
+    let results: Vec<SeedResult> = std::thread::scope(|s| {
+        let hs: Vec<_> = chunks
+            .into_iter()
+            .map(|chunk| {
+                s.spawn(move || {
+                    chunk
+                        .into_iter()
+                        .map(|seed| {
+                            let (g, used) = play_cycles(seed, persona, stop, cycles);
+                            (seed, g.metrics, used)
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    let name = format!("cycles{cycles}+{}", persona.name());
+    let mut f = RunFile::collect(name, stop.max_hours, results);
+    f.until = stop.label();
+    f.cycles = Some(cycles);
+    f
 }
 
 /// One measured game.
@@ -869,6 +1018,29 @@ mod tests {
         assert_eq!(f.start.as_deref(), Some("tutorial"));
     }
 
+    /// `--cycles`: the bot collapses, carries someone in and plays the next cycle; the first
+    /// cycle reads exactly as a one-cycle game, and every id is registered.
+    #[test]
+    fn cycles_play_on_after_a_collapse() {
+        let (g, used) = play_cycles(0, Persona::REFERENCE, Stop::hours(6), 2);
+        assert_eq!(used.get("collapse"), Some(&1));
+        assert_eq!(used.get("choose_map"), Some(&2));
+        assert_eq!(g.metrics["cycle.stop_h.c2"], Some(6.0));
+        assert_eq!(g.metrics["cycle.carried.c2"], Some(1.0));
+        assert!(g.metrics["cycle.owned_ratio.c2.h6"].is_some_and(|r| r > 0.0));
+        let reg = crate::registry::load();
+        let bad: Vec<&String> = g
+            .metrics
+            .keys()
+            .filter(|id| crate::registry::find(&reg, id).is_none())
+            .collect();
+        assert!(bad.is_empty(), "unregistered metric ids: {bad:?}");
+        let (one, _) = play_bot(0, Persona::REFERENCE, Stop::hours(6));
+        let mut first = g.metrics.clone();
+        first.retain(|id, _| !id.starts_with("cycle."));
+        assert_eq!(first, one.metrics);
+    }
+
     #[test]
     fn plateau_is_the_first_flat_window() {
         // Rises for 4 hours, then flat: with a 2-hour window the plateau starts at hour 4.
@@ -941,8 +1113,9 @@ mod tests {
 
     #[test]
     fn hands_off_play_converges() {
-        // Six hours of the reference play, then nobody touches the game for ten days: the score
-        // settles (stores fill up, nothing new is claimed, built or hired), routes lose nothing
+        // Six hours of the reference play, then nobody touches the game for twelve days: the
+        // score settles (stores fill up, nothing new is claimed, built or hired; with the 环线
+        // the intel store takes about ten days to fill, so twelve), routes lose nothing
         // (they stop at walls), no ground is lost and nothing new falls to alert by the end
         // (design v2 阶段 1).
         use idle_engine::mech::score;
@@ -957,20 +1130,20 @@ mod tests {
             cy.tiles().filter(|&(i, _)| cy.is_alert(i)).count()
         };
         let mut late_alerts = Vec::new();
-        for h in 1..=240 {
+        for h in 1..=288 {
             e.advance(t0 + h * 3600);
             scores.push(score::total(&e.state) as f64);
-            if h >= 216 {
+            if h >= 264 {
                 late_alerts.push(alerts(&e));
             }
         }
         // Whatever could not hold has fallen to alert by the last day; nothing new falls then.
         assert!(
             late_alerts.windows(2).all(|w| w[0] == w[1]),
-            "still falling on day ten: {late_alerts:?}"
+            "still falling on day twelve: {late_alerts:?}"
         );
         let flat = plateau_start(&scores, PLATEAU_WINDOW_H, PLATEAU_TOL);
-        assert!(flat.is_some_and(|h| h < 192), "never settles: {scores:?}");
+        assert!(flat.is_some_and(|h| h < 240), "never settles: {scores:?}");
         let lost = e
             .state
             .trace

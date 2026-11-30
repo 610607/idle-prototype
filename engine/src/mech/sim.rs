@@ -486,9 +486,16 @@ pub fn collapse(state: &mut GameState) -> Result<(), String> {
 /// first squad (the squad stays its size; whoever sat there waits at home).
 fn join_carried(org: &crate::mech::state::Org, ops: &mut Vec<Operative>, first: &mut Vec<u32>) {
     let Some(c) = &org.carried else { return };
-    ops.push(c.to_operative());
-    if let Some(last) = first.last_mut() {
-        *last = c.id.0;
+    let op = c.to_operative();
+    // They take the seat of someone of their own class if the squad has one (the line-up keeps
+    // its shape); otherwise the last seat.
+    let same = first
+        .iter()
+        .position(|id| ops.iter().any(|o| o.id.0 == *id && o.def == op.def));
+    let seat = same.or(first.len().checked_sub(1));
+    ops.push(op);
+    if let Some(i) = seat {
+        first[i] = c.id.0;
     }
 }
 
