@@ -231,6 +231,8 @@
   "app.choose.go": "出发",
   "app.choose.pick": "选这张",
   "board.map_label": "城市地图",
+  "board.zoom.in": "放大地图",
+  "board.zoom.out": "缩小地图",
   "board.tile.owned": " · 领地",
   "board.tile.alert": " · 告急",
   "board.legend.title": "图例",

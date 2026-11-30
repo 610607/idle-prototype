@@ -1042,7 +1042,8 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 .stage > .board-frame::before { content: none; }
 .board-scroll {
   position: absolute; inset: 0; overflow: auto; display: flex; scrollbar-width: none; overscroll-behavior: contain;
-  padding: calc(60px + env(safe-area-inset-top, 0px)) 12px var(--dock-h, 170px);
+  /* room on every side, so any tile can be pulled clear of the pills, the bar and an open sheet */
+  padding: 45vh 45vw; touch-action: pan-x pan-y; cursor: grab;
   /* the unknown runs on past the drawn tiles, so the map reads as the whole floor of the screen */
   background: repeating-linear-gradient(135deg, var(--map-fog) 0 7px, var(--map-fog-2) 7px 8.5px) local;
 }
@@ -1052,6 +1053,16 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 }
 .board-scroll::-webkit-scrollbar { display: none; }
 .board-scroll > .board { flex: none; margin: auto; }
+.board-scroll.dragging { cursor: grabbing; }
+.board-scroll.dragging .tile { cursor: grabbing; }
+.map-zoom {
+  position: absolute; z-index: 5; right: max(10px, env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px));
+  display: flex; flex-direction: column; border-radius: 12px; overflow: hidden;
+  background: rgba(31, 28, 44, 0.92); border: 1px solid var(--line-2); box-shadow: var(--lamp);
+}
+.map-zoom button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink); background: none; border: 0; }
+.map-zoom button + button { border-top: 1px solid var(--line-2); }
+.map-zoom button:disabled { color: var(--ink-3); opacity: 0.5; }
 .stage .legend { bottom: auto; left: 10px; top: calc(58px + env(safe-area-inset-top, 0px)); }
 .stage-end { position: absolute; z-index: 5; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top, 0px)); padding: 0 10px; }
 .dock > * { pointer-events: auto; }
@@ -1365,7 +1376,7 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
   background: repeating-linear-gradient(135deg, var(--hazard) 0 8px, var(--hazard-hi) 8px 16px);
   border: 1px solid var(--hazard-dk); border-top: 0;
 }
-.debug-fab { position: fixed; right: 10px; top: calc(58px + env(safe-area-inset-top, 0px)); z-index: 30; opacity: 0.85; }
+.debug-fab { position: fixed; right: 10px; top: calc(156px + env(safe-area-inset-top, 0px)); z-index: 30; opacity: 0.85; }
 @media (min-width: 901px) { .debug-fab { top: auto; bottom: 12px; left: 10px; right: auto; } }
 .debug-panel {
   position: fixed; z-index: 35; top: 0; right: 0; bottom: 0; width: min(440px, 100%); overflow-y: auto;

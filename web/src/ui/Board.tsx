@@ -10,7 +10,23 @@ import { fx } from './Fx';
 
 const C = 32; // cell size: one 16px pixel icon sits at 1:1 in the middle
 const M = 14; // margin for coordinates
-const ZOOM = typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches ? 2 : 1.5; // screen pixels per map pixel: tiles keep one size, the map pans instead of shrinking to fit
+// Screen pixels per map pixel. The map pans under the controls and zooms by pinch, ctrl+wheel or
+// the two buttons; the chosen scale is remembered on this device.
+const ZOOM_DEFAULT = typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches ? 2 : 1.5;
+const ZOOM_MIN = 0.75;
+const ZOOM_MAX = 3;
+const ZOOM_STEP = 1.25;
+const ZOOM_KEY = 'idle-proto/v1/map-zoom';
+const DRAG_SLOP = 5; // a mouse press that moves further than this pans instead of clicking
+const clampZoom = (z: number) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+function savedZoom(): number {
+  try {
+    const z = Number(localStorage.getItem(ZOOM_KEY));
+    return z > 0 ? clampZoom(z) : ZOOM_DEFAULT;
+  } catch {
+    return ZOOM_DEFAULT;
+  }
+}
 
 /** District paint; the values live in style.css (--wash-0 … --wash-9). */
 export const WASH = Array.from({ length: 10 }, (_, k) => `var(--wash-${k})`);
@@ -210,14 +226,146 @@ export function Board() {
   // It opens centred on the headquarters; when the drawn rectangle grows, what was on screen stays put.
   const scrollRef = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ x: number; y: number } | null>(null);
+  const [zoom, setZoom] = useState(savedZoom);
+  const zoomRef = useRef(zoom);
+  // Zooming keeps the map point under the fingers (or the pointer, or the middle) where it was.
+  const anchor = useRef<{ u: number; v: number; cx: number; cy: number } | null>(null);
+  const zoomTo = (z: number, cx?: number, cy?: number) => {
+    const [el, svg] = [scrollRef.current, svgRef.current];
+    const next = clampZoom(z);
+    if (!el || !svg || next === zoomRef.current) return;
+    const [sr, er] = [svg.getBoundingClientRect(), el.getBoundingClientRect()];
+    const [px, py] = [cx ?? er.left + er.width / 2, cy ?? er.top + er.height / 2];
+    anchor.current = { u: (px - sr.left) / zoomRef.current, v: (py - sr.top) / zoomRef.current, cx: px, cy: py };
+    zoomRef.current = next;
+    setZoom(next);
+    try {
+      localStorage.setItem(ZOOM_KEY, String(next));
+    } catch {
+      // not remembered
+    }
+  };
+  useLayoutEffect(() => {
+    const [el, svg, a] = [scrollRef.current, svgRef.current, anchor.current];
+    anchor.current = null;
+    if (!el || !svg || !a) return;
+    const sr = svg.getBoundingClientRect();
+    el.scrollLeft += sr.left + a.u * zoom - a.cx;
+    el.scrollTop += sr.top + a.v * zoom - a.cy;
+  }, [zoom]);
+
+  // Pinch with two fingers, ctrl+wheel (a trackpad pinch), and dragging with the mouse.
+  const dragged = useRef(false);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    let pinch: { d: number; z: number } | null = null;
+    const span = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) pinch = { d: span(e), z: zoomRef.current };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      zoomTo((pinch.z * span(e)) / Math.max(1, pinch.d), (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null;
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoomTo(zoomRef.current * Math.exp(-e.deltaY / 300), e.clientX, e.clientY);
+    };
+    let drag: { x: number; y: number; l: number; t: number; on: boolean } | null = null;
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      dragged.current = false;
+      drag = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop, on: false };
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!drag) return;
+      const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
+      if (!drag.on && Math.hypot(dx, dy) < DRAG_SLOP) return;
+      drag.on = true;
+      dragged.current = true;
+      el.classList.add('dragging');
+      el.scrollLeft = drag.l - dx;
+      el.scrollTop = drag.t - dy;
+    };
+    const onUp = () => {
+      drag = null;
+      el.classList.remove('dragging');
+    };
+    // The click that ends a drag is not a tap on a tile.
+    const onClick = (e: MouseEvent) => {
+      if (!dragged.current) return;
+      dragged.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onUp);
+    el.addEventListener('click', onClick, true);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onUp);
+      el.removeEventListener('click', onClick, true);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The chosen tile stays in sight: when the bar or the sheet over the bottom of the map (or the
+  // pills at the top) would cover it, the map slides just far enough to clear it.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || selectedTile === null) return;
+    const stage = el.closest('.stage');
+    const dock = stage?.querySelector('.dock');
+    const reveal = () => {
+      const svg = svgRef.current;
+      const m = svg?.getScreenCTM();
+      if (!svg || !m) return;
+      const [tx, ty] = xy(selectedTile);
+      const a = new DOMPoint(tx * C, ty * C).matrixTransform(m);
+      const z = new DOMPoint((tx + 1) * C, (ty + 1) * C).matrixTransform(m);
+      const er = el.getBoundingClientRect();
+      const pad = 12;
+      const top = (stage?.querySelector('.pills')?.getBoundingClientRect().bottom ?? er.top) + pad;
+      const cover = dock?.querySelector('.dock-play')?.getBoundingClientRect().top ?? dock?.getBoundingClientRect().top ?? er.bottom;
+      // A sheet taller than the room left for the map: the tile goes right under the pills.
+      const bottom = Math.max(top + (z.y - a.y), Math.min(er.bottom, cover) - pad);
+      const dy = z.y > bottom ? z.y - bottom : a.y < top ? a.y - top : 0;
+      const dx = z.x > er.right - pad ? z.x - (er.right - pad) : a.x < er.left + pad ? a.x - (er.left + pad) : 0;
+      if (dx || dy) el.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+    };
+    const raf = requestAnimationFrame(reveal);
+    const ro = dock && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(reveal) : null;
+    if (ro && dock) ro.observe(dock);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+    };
+  }, [selectedTile]);
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const before = drawn.current;
     drawn.current = { x: b.x, y: b.y };
     if (before) {
-      el.scrollLeft += (before.x - b.x) * C * ZOOM;
-      el.scrollTop += (before.y - b.y) * C * ZOOM;
+      el.scrollLeft += (before.x - b.x) * C * zoomRef.current;
+      el.scrollTop += (before.y - b.y) * C * zoomRef.current;
       return;
     }
     const hq = tiles.find((t) => t.terrain === 'hq');
@@ -227,14 +375,14 @@ export function Board() {
     const cs = getComputedStyle(el);
     const [pt, pb, pl, pr] = [cs.paddingTop, cs.paddingBottom, cs.paddingLeft, cs.paddingRight].map((v) => parseFloat(v) || 0);
     const [sr, er] = [svg.getBoundingClientRect(), el.getBoundingClientRect()];
-    el.scrollLeft += sr.left - er.left + (cx - ox + M) * ZOOM - (pl + (el.clientWidth - pl - pr) / 2);
-    el.scrollTop += sr.top - er.top + (cy - oy + M) * ZOOM - (pt + (el.clientHeight - pt - pb) / 2);
+    el.scrollLeft += sr.left - er.left + (cx - ox + M) * zoomRef.current - (pl + (el.clientWidth - pl - pr) / 2);
+    el.scrollTop += sr.top - er.top + (cy - oy + M) * zoomRef.current - (pt + (el.clientHeight - pt - pb) / 2);
   }, [b.x, b.y]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="board-frame">
       <div className="board-scroll" ref={scrollRef}>
-      <svg ref={svgRef} className="board" style={{ width: (wide + M + 2) * ZOOM, height: (high + M + 2) * ZOOM }} viewBox={`${ox - M} ${oy - M} ${wide + M + 2} ${high + M + 2}`} role="img" aria-label={t('board.map_label')}>
+      <svg ref={svgRef} className="board" style={{ width: (wide + M + 2) * zoom, height: (high + M + 2) * zoom }} viewBox={`${ox - M} ${oy - M} ${wide + M + 2} ${high + M + 2}`} role="img" aria-label={t('board.map_label')}>
         <defs>
           {/* fog: one continuous sheet with a faint diagonal hatch, darker than anything known */}
           <pattern id="fog" width="6" height="6" patternUnits="userSpaceOnUse">
@@ -505,6 +653,14 @@ export function Board() {
       </svg>
       </div>
       <Legend view={view} />
+      <div className="map-zoom">
+        <button type="button" onClick={() => zoomTo(zoomRef.current * ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>
+        </button>
+        <button type="button" onClick={() => zoomTo(zoomRef.current / ZOOM_STEP)} disabled={zoom <= ZOOM_MIN} aria-label={t('board.zoom.out')} title={t('board.zoom.out')}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2z" fill="currentColor" /></svg>
+        </button>
+      </div>
     </div>
   );
 }
