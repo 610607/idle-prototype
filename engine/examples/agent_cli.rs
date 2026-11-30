@@ -343,6 +343,94 @@ fn main() {
                 show(&mut e, start, &opts);
             }
         }
-        _ => fail(t!("cli.run.usage")),
+        "scenes" | "scene" | "debug" | "export" => debug_cli(&a, &opts),
+        _ => fail(format!(
+            "{}\n{}",
+            t!("cli.run.usage"),
+            t!("cli.debug.usage")
+        )),
     }
+}
+
+/// The debug entries (docs/debug.md): scenes, debug commands, export. Not
+/// player commands: they mark the game as a debug game, and play sessions never reach them.
+fn debug_cli(a: &[String], opts: &Options) {
+    let cmd = a[1].as_str();
+    let arg = |i: usize| {
+        a.get(i)
+            .cloned()
+            .unwrap_or_else(|| fail(t!("cli.debug.usage")))
+    };
+    match cmd {
+        "scenes" => {
+            for name in Engine::scene_names() {
+                let doc = idle_engine::data::scene::get(name)
+                    .and_then(|d| d.ok())
+                    .and_then(|d| d.head.doc)
+                    .unwrap_or_default();
+                println!("{}", t!("cli.debug.scene_line", name = name, doc = doc));
+            }
+        }
+        "scene" => {
+            let (name, path) = (arg(2), arg(3));
+            let built = if name.ends_with(".json") {
+                let text = fs::read_to_string(&name)
+                    .unwrap_or_else(|_| fail(t!("cli.run.no_save", path = name)));
+                Engine::scene_from_json(&text, textui::T0, textui::DEVICE)
+            } else {
+                Engine::scene(&name, textui::T0, textui::DEVICE)
+            };
+            let mut e = built.unwrap_or_else(|err| fail(t!("cli.debug.bad_scene", err = err)));
+            save(&e, &path);
+            let since = e.state.time - MAX_WAIT * 3600;
+            show(&mut e, since, opts);
+        }
+        "debug" => {
+            let path = arg(2);
+            let mut e = load(&path);
+            let start = e.state.time;
+            for j in a.iter().skip(3) {
+                let ack: serde_json::Value = serde_json::from_str(&e.debug_json(j)).unwrap();
+                if ack["ok"].as_bool() == Some(true) {
+                    println!("{}", t!("cli.debug.ok", json = j));
+                } else {
+                    let err = ack["error"].as_str().unwrap_or_default().to_string();
+                    println!("{}", t!("cli.debug.fail", json = j, err = err));
+                }
+                if let Some(r) = ack.get("report") {
+                    print_fight(r);
+                }
+            }
+            save(&e, &path);
+            println!();
+            show(&mut e, start, opts);
+        }
+        "export" => println!("{}", load(&arg(2)).export_scene()),
+        _ => fail(t!("cli.debug.usage")),
+    }
+}
+
+/// A battle report's log, one line per entry, indented by cause depth, then the result.
+fn print_fight(r: &serde_json::Value) {
+    for e in r["log"].as_array().into_iter().flatten() {
+        let pad = "  ".repeat(e["depth"].as_u64().unwrap_or(0) as usize);
+        println!(
+            "{:>4} {}{}",
+            e["id"],
+            pad,
+            e["text"].as_str().unwrap_or_default()
+        );
+    }
+    let outcome: Option<idle_engine::mech::battle::Outcome> =
+        serde_json::from_value(r["outcome"].clone()).ok();
+    println!(
+        "{}",
+        t!(
+            "cli.debug.fight_result",
+            outcome = textui::outcome(outcome),
+            cleared = r["waves_cleared"],
+            total = r["total_waves"],
+            rounds = r["rounds"]
+        )
+    );
 }

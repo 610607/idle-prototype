@@ -26,6 +26,35 @@ impl WasmEngine {
             .map_err(|e| JsError::new(&e))
     }
 
+    /// Debug: a built-in scene (`engine/scenes/<name>.json`, docs/debug.md) at `now`.
+    pub fn scene(name: &str, now: f64, device: &str) -> Result<WasmEngine, JsError> {
+        Engine::scene(name, now as i64, device)
+            .map(|inner| WasmEngine { inner })
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Debug: a scene from its JSON (an exported or hand-written scene file).
+    pub fn scene_json(json: &str, now: f64, device: &str) -> Result<WasmEngine, JsError> {
+        Engine::scene_from_json(json, now as i64, device)
+            .map(|inner| WasmEngine { inner })
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Debug: the built-in scene names, as a JSON array.
+    pub fn scenes() -> String {
+        serde_json::to_string(&Engine::scene_names()).unwrap()
+    }
+
+    /// Debug: run a debug command (`mech::scene::DebugCmd` as JSON); returns the ack JSON.
+    pub fn debug(&mut self, json: &str) -> String {
+        self.inner.debug_json(json)
+    }
+
+    /// Debug: this game written as a scene file.
+    pub fn export_scene(&self) -> String {
+        self.inner.export_scene()
+    }
+
     pub fn load(save: &str) -> Result<WasmEngine, JsError> {
         Engine::load(save)
             .map(|inner| WasmEngine { inner })

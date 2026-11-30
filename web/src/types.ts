@@ -494,6 +494,8 @@ export interface CycleResults {
 }
 
 export interface View {
+  /** 调试局: built from a debug scene or touched by a debug command (docs/debug.md). */
+  debug?: boolean;
   time: number;
   revision: number;
   phase: Phase;

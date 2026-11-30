@@ -404,5 +404,10 @@
   "cli.advance.option_secs": "{tile}（路 {path}；先打 {next}，预演：{outcome}，{seconds}秒）",
   "cli.advance.option_stop": "{tile}（路 {path}；现在出不了门：{why}）",
   "cli.board.debug": "!! 调试局：从调试场景搭出来或用过调试命令，评估不计分 !!",
+  "cli.debug.usage": "调试（docs/debug.md，不进正常命令，局面会标成调试局）：\n  agent_cli scenes                                列出内置场景\n  agent_cli scene <场景名或场景文件> <存档>       搭一个场景存成存档，打印局面和菜单\n  agent_cli debug <存档> '<调试命令 JSON>'…        执行调试命令（可以连着写几条），存档，打印局面\n  agent_cli export <存档>                         把存档里的局面写成场景 JSON 打印出来",
+  "cli.debug.scene_line": "{name}：{doc}",
+  "cli.debug.bad_scene": "场景搭不出来：{err}",
+  "cli.debug.ok": "调试命令 {json}：好了",
+  "cli.debug.fail": "调试命令 {json}：没做成：{err}",
   "cli.session.err.debug": "这是调试局（从调试场景搭的或用过调试命令），不能当试玩会话玩"
 }
