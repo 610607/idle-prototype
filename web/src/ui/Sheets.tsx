@@ -419,7 +419,7 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
   return (
     <Page
       title={
-        <span className="row" style={{ gap: 8 }}>
+        <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {c.op.name} <Rarity r={c.op.rarity} name={c.op.rarity_name} />
           <span className="muted small">{c.op.class_name}</span>
           {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null}
