@@ -6,6 +6,7 @@ pub mod counters;
 pub mod defs;
 pub mod hooks;
 pub mod maps;
+pub mod scene;
 pub mod sentence;
 pub mod unlocks;
 

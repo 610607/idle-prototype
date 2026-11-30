@@ -272,5 +272,19 @@
   "err.map_not_done": "这一章还没打完，现在走不了",
   "err.advance_cleared": "{tile} 已经清掉了，不用再推进",
   "err.advance_no_path": "到不了 {tile}：路上隔着屏障或迷雾",
-  "err.advance_none": "{squad}没有在推进"
+  "err.advance_none": "{squad}没有在推进",
+  "err.scene.none": "没有叫 {name} 的场景",
+  "err.scene.bad": "场景读不懂：{err}",
+  "err.scene.not_object": "场景要写成一个 JSON 对象",
+  "err.scene.unknown": "{field} 写了不存在的东西：{id}",
+  "err.scene.bad_tile": "{field} 写了不在棋盘上的格子：{tile}",
+  "err.scene.step": "{field}（{id}）没搭成：{err}",
+  "err.scene.needs_class": "新加的队员要写职业（class）",
+  "err.scene.not_claimable": "这一格不能占",
+  "err.debug.bad": "调试命令读不懂：{err}",
+  "err.debug.no_cycle": "两轮之间不能用这条调试命令",
+  "err.debug.no_class_change": "调试命令不能改职业",
+  "err.debug.no_surge": "这一格不会来潮（不在边境上）",
+  "err.debug.nobody": "没有能出战的人",
+  "err.debug.no_foes": "这一格没有敌人，手填敌人再打"
 }

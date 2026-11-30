@@ -147,6 +147,28 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     }
 }
 
+/// Fire every entry up to and including `id` that has not fired yet, in order, whatever their
+/// conditions (a debug scene, `mech::scene`): what each gives is given, its hint said. Returns
+/// false when the map has no such entry.
+pub fn fire_through(state: &mut GameState, id: &str) -> bool {
+    let Some(map) = map_of(state) else {
+        return false;
+    };
+    let Some(last) = map.script.iter().position(|e| e.id == id) else {
+        return false;
+    };
+    if state.cycle.script.is_none() {
+        state.cycle.script = Some(Script::default());
+    }
+    for e in &map.script[..=last] {
+        if !fired(state, &e.id) {
+            fire(state, map, e);
+        }
+    }
+    crate::mech::unlocks::refresh(state);
+    true
+}
+
 /// The hint shown now: its text key and when it fired.
 pub fn current_hint(state: &GameState) -> Option<(String, i64)> {
     let s = state.cycle.script.as_ref()?;
