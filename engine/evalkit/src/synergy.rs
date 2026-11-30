@@ -166,13 +166,14 @@ pub fn ladder(team: &[UnitSpec], pool: &[Vec<Enc>]) -> Score {
     // `loop` on the command line: the reaction table plus the two transmutes that close the
     // shock → mark → erosion loop (the strongest stack in the doctrine probe).
     if std::env::args().any(|a| a == "loop") {
-        use idle_engine::data::hooks;
         use idle_engine::data::sentence::{Sentence, Switch, When};
+        let tag = |id: &str| Tag::named(id).unwrap_or_else(|| panic!("loop: no tag {id}"));
+        let (shock, mark, erosion) = (tag("shock"), tag("mark"), tag("erosion"));
         for s in specs.iter_mut() {
             for e in [
                 Sentence::rule(Switch::TagReactions),
-                Sentence::transmute(When::TagConsumed, hooks::shock(), hooks::mark(), 1),
-                Sentence::transmute(When::TagConsumed, hooks::mark(), hooks::erosion(), 2),
+                Sentence::transmute(When::TagConsumed, shock, mark, 1),
+                Sentence::transmute(When::TagConsumed, mark, erosion, 2),
             ] {
                 s.effects.push(("loop".into(), e));
             }

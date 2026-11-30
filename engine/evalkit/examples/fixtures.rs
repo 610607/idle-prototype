@@ -17,7 +17,7 @@ use evalkit::synergy;
 
 use idle_engine::data::board::ring;
 use idle_engine::data::sentence::{Sentence, Switch};
-use idle_engine::data::{balance, Row, Tag};
+use idle_engine::data::{balance, content, Row, Tag};
 use idle_engine::mech::battle::{self, enemy_spec, BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::defense::militia_units;
 use idle_engine::mech::state::Terrain;
@@ -135,7 +135,10 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         if has(1) {
-            grounding = battle::Grounding::of("grounding_grid", 1);
+            grounding = idle_engine::data::sentence::grounding(
+                &content().facility("grounding_grid").unwrap().defence,
+            )
+            .and_then(|(tag, n)| battle::Grounding::of("grounding_grid", tag, n));
             allies.push(fixture(
                 "grounding_grid",
                 "接地网",

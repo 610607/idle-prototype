@@ -495,10 +495,10 @@ impl<'a> Battle<'a> {
             let Some(g) = self.input.grounding.clone().filter(|g| g.per_stack > 0) else {
                 continue;
             };
-            if *tag == hooks::shock() {
+            if *tag == g.tag {
                 let gain = g.per_stack * n;
                 self.warden_gain += gain;
-                let text = t!("battle.log.grounding", n = n, gain = gain);
+                let text = t!("battle.log.grounding", n = n, tag = tag.name(), gain = gain);
                 self.push(
                     LogKind::Facility,
                     Some(cause),

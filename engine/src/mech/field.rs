@@ -202,9 +202,10 @@ pub fn stage(
                         }
                     }
                 }
-                let g = sentence::grounding(&f.defence);
-                if i == tile && g > 0 {
-                    grounding = battle::Grounding::of(&f.id, g);
+                if let Some((tag, g)) = sentence::grounding(&f.defence) {
+                    if i == tile && g > 0 {
+                        grounding = battle::Grounding::of(&f.id, tag, g);
+                    }
                 }
             }
             if let Some(p) = policy_of(state, tile) {

@@ -6,7 +6,8 @@
 //! 或删掉时会报出来。
 //!
 //! 能用数据说清的不放这里：谁是民兵看职业的 `defends`，守军的生命和攻击从哪来看定义的
-//! `backing`，接地的日志来源是带接地句式的那个设施，驻守涨信任是特质上的地图标记，什么算住宅
+//! `backing`，接地的日志来源是带接地句式的那个设施、导走哪个标签写在接地句式里，标签记到哪个
+//! 经历计数写在标签定义上（`received_counter`），驻守涨信任是特质上的地图标记，什么算住宅
 //! 看类别标签。留下来的每一项都是“规则要点名一个具体的东西”，各自的理由写在常量上。
 
 use super::Content;
@@ -24,25 +25,6 @@ pub const HUB_DOCTRINE: &str = "react";
 pub const FALLBACK_CLASS: &str = "vanguard";
 /// The crew every cycle starts with. Kept: the start of a cycle is a rule.
 pub const START_CREW: [&str; 3] = ["vanguard", "marksman", "medic"];
-/// Tags a rule outside the tag table names: grounding turns consumed shock into wardenship,
-/// operatives grow from the times they were given shock and erosion, and the text client's
-/// sample order names mark. Kept: these rules are about one tag each.
-pub const TAG_MARK: &str = "mark";
-pub const TAG_SHOCK: &str = "shock";
-pub const TAG_EROSION: &str = "erosion";
-
-fn tag(id: &str) -> crate::data::Tag {
-    crate::data::Tag::named(id).unwrap_or_else(|| panic!("hook: tag {id} is missing"))
-}
-pub fn mark() -> crate::data::Tag {
-    tag(TAG_MARK)
-}
-pub fn shock() -> crate::data::Tag {
-    tag(TAG_SHOCK)
-}
-pub fn erosion() -> crate::data::Tag {
-    tag(TAG_EROSION)
-}
 /// Definition ids of the things that are entities without a content definition yet: board tiles,
 /// squads, districts, factions (the entity table only needs a name for them).
 pub const KIND_TILE: &str = "tile";
@@ -77,9 +59,6 @@ pub fn check(c: &Content) -> Vec<String> {
             errs.push(format!("hook: {kind} {id} is named by code but missing"));
         }
     };
-    for t in [TAG_MARK, TAG_SHOCK, TAG_EROSION] {
-        need(crate::data::Tag::named(t).is_some(), "tag", t);
-    }
     need(c.facility(CLINIC).is_some(), "facility", CLINIC);
     need(c.def(HOUSING).is_some(), "building", HOUSING);
     need(c.doctrine(HUB_DOCTRINE).is_some(), "doctrine", HUB_DOCTRINE);
@@ -123,9 +102,6 @@ pub fn check(c: &Content) -> Vec<String> {
 /// Every content id named here, for the test that keeps other ids out of the mechanics layer.
 pub fn all() -> Vec<&'static str> {
     let mut v = vec![
-        TAG_MARK,
-        TAG_SHOCK,
-        TAG_EROSION,
         CLINIC,
         HOUSING,
         HUB_DOCTRINE,

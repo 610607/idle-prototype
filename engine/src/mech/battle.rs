@@ -6,7 +6,6 @@
 //! entry that triggered it, and damage lines carry the formula that produced the number.
 
 use crate::data::defs::Deploy;
-use crate::data::hooks;
 use crate::data::sentence::{
     Check, Do, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
 };
@@ -1101,29 +1100,29 @@ mod tests {
             ]],
             true,
         );
-        inp.grounding = Grounding::of("grounding_grid", 1);
+        let shock = Tag::named("shock").unwrap();
+        inp.grounding = Grounding::of("grounding_grid", shock, 1);
         inp.defense = true;
         let r = simulate(&inp);
-        assert_eq!(r.warden_gain, r.consumed[hooks::shock().idx()]);
+        assert_eq!(r.warden_gain, r.consumed[shock.idx()]);
         assert!(
-            r.consumed[hooks::shock().idx()] > 0,
+            r.consumed[shock.idx()] > 0,
             "technician should consume shock"
         );
     }
 
     #[test]
     fn conductor_stores_shock_and_passes_it_on() {
+        let shock = Tag::named("shock").unwrap();
         let mut v = ally("vanguard", "op:9");
-        v.effects.push((
-            "conductor".into(),
-            Sentence::rule(Switch::Absorb(hooks::shock())),
-        ));
+        v.effects
+            .push(("conductor".into(), Sentence::rule(Switch::Absorb(shock))));
         let mut inp = input(
             vec![v],
             vec![vec![enemy_spec("lamp_ghoul", 1, 10_000)]],
             true,
         );
-        inp.ally_tags = vec![(hooks::shock(), 1)];
+        inp.ally_tags = vec![(shock, 1)];
         let r = simulate(&inp);
         assert!(
             r.log

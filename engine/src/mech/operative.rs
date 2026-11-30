@@ -3,7 +3,7 @@
 
 use crate::data::defs::Deploy;
 use crate::data::sentence::{self, MapMark, Sentence};
-use crate::data::{content, hooks, Stat};
+use crate::data::{content, Stat, Tag};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
@@ -351,14 +351,12 @@ pub fn apply_battle_counters(
     else {
         return;
     };
-    let (shock, erosion, consumed, low) = (
-        u.tags_received[hooks::shock().idx()],
-        u.tags_received[hooks::erosion().idx()],
-        u.tags_consumed,
-        u.alive && u.hp * 100 < u.max_hp * 30,
-    );
-    bump_counter(state, op_id, "shock_received", shock);
-    bump_counter(state, op_id, "erosion_received", erosion);
+    let (consumed, low) = (u.tags_consumed, u.alive && u.hp * 100 < u.max_hp * 30);
+    for tag in Tag::all() {
+        if let Some(counter) = &tag.def().received_counter {
+            bump_counter(state, op_id, counter, u.tags_received[tag.idx()]);
+        }
+    }
     bump_counter(state, op_id, "tags_consumed", consumed);
     if low {
         bump_counter(state, op_id, "low_hp_survivals", 1);

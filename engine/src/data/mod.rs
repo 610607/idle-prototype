@@ -1292,6 +1292,10 @@ pub struct TagDef {
     /// route, a heal or going down clears them (`mech::routes::plan_trip`, `mech::medic`).
     #[serde(default, skip_serializing)]
     pub lingers: bool,
+    /// The operative experience counter (`exp_traits.json` `counter`) that the stacks of this tag
+    /// put on an operative in a fight add to, if any.
+    #[serde(default, skip_serializing)]
+    pub received_counter: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
