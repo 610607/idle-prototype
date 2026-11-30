@@ -2,6 +2,7 @@
 //! parsed once, and shared by every platform. Rules code reads these; UIs only see view models.
 
 pub mod board;
+pub mod counters;
 pub mod defs;
 pub mod hooks;
 pub mod maps;
@@ -706,6 +707,19 @@ pub struct ModifierDef {
     pub core_name: String,
 }
 
+/// What a special operative's arrival waits for (`world.json` `specials`): a number read off the
+/// cycle, which has to reach the special's `need`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpecialCondition {
+    /// The highest trust among the districts you hold land in.
+    TrustFull,
+    /// The deepest ring a route has reached.
+    RouteRing,
+    /// Surges held this cycle.
+    SurgesHeld,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpecialDef {
     pub id: String,
@@ -714,7 +728,7 @@ pub struct SpecialDef {
     pub name: String,
     #[serde(default)]
     pub side: String,
-    pub condition: String,
+    pub condition: SpecialCondition,
     pub need: i32,
     #[serde(default)]
     pub rule: String,
@@ -1307,6 +1321,8 @@ pub struct Content {
     pub skills: BTreeMap<String, SkillDef>,
     pub traits: BTreeMap<String, TraitDef>,
     pub exp_traits: Vec<ExpTraitDef>,
+    /// What happening to an operative adds to which experience counter (`counters.json`).
+    pub counters: Vec<counters::CounterRule>,
     pub classes: BTreeMap<String, ClassDef>,
     pub enemies: BTreeMap<String, EnemyDef>,
     pub facilities: Vec<FacilityDef>,
@@ -1396,6 +1412,7 @@ const FILES: &[(&str, &str)] = &[
         "exp_traits.json",
         include_str!("../../content/exp_traits.json"),
     ),
+    ("counters.json", include_str!("../../content/counters.json")),
     ("classes.json", include_str!("../../content/classes.json")),
     ("enemies.json", include_str!("../../content/enemies.json")),
     (
@@ -1478,6 +1495,7 @@ fn load() -> Content {
     let skills: Vec<SkillDef> = parse("skills.json");
     let traits: Vec<TraitDef> = parse("traits.json");
     let exp_traits: Vec<ExpTraitDef> = parse("exp_traits.json");
+    let counters: Vec<counters::CounterRule> = parse("counters.json");
     let mut classes: Vec<ClassDef> = parse("classes.json");
     let enemies: Vec<EnemyDef> = parse("enemies.json");
     let mut facilities: Vec<FacilityDef> = parse("facilities.json");
@@ -1535,6 +1553,7 @@ fn load() -> Content {
         skills: skills.into_iter().map(|s| (s.id.clone(), s)).collect(),
         traits: traits.into_iter().map(|t| (t.id.clone(), t)).collect(),
         exp_traits,
+        counters,
         classes: classes.into_iter().map(|c| (c.id.clone(), c)).collect(),
         enemies: enemies.into_iter().map(|e| (e.id.clone(), e)).collect(),
         facilities,
@@ -1763,6 +1782,7 @@ pub fn balance() -> &'static Balance {
 pub fn validate() -> Vec<String> {
     let c = content();
     let mut errs = hooks::check(c);
+    errs.extend(counters::check(c));
     errs.extend(c.balance.board.check());
     if c.balance.board != *board() {
         errs.push("balance.json board: patched after the board was first read".into());

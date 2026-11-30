@@ -1,6 +1,7 @@
 //! Operatives: 底子 (nine fixed attributes), 本事 (skills and traits), 装备 (one item).
 //! No levels or XP; experience grows new traits from what they actually do.
 
+use crate::data::counters::Event;
 use crate::data::defs::Deploy;
 use crate::data::sentence::{self, MapMark, Sentence};
 use crate::data::{content, Stat, Tag};
@@ -11,6 +12,7 @@ use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::mech::battle::{BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, Fighter, GameState, Operative, Persona, State};
 use crate::txt;
+use std::collections::BTreeMap;
 
 pub const RARITY_NAMES: [&str; 4] = ["N", "R", "SR", "SSR"];
 
@@ -337,12 +339,47 @@ pub fn bump_counter(state: &mut GameState, op_id: u32, counter: &str, by: i32) {
     }
 }
 
+/// Something happened to an operative: add it to every experience counter that counts it
+/// (`counters.json`, a tag's `received_counter`).
+pub fn note(state: &mut GameState, op_id: u32, ev: Event, by: i32) {
+    for counter in ev.counters() {
+        bump_counter(state, op_id, counter, by);
+    }
+}
+
+/// The same, written down for later (a trip's counters, applied on return): every counter the
+/// event counts gets an entry, even when `by` is 0.
+pub fn tally(into: &mut BTreeMap<String, i32>, ev: Event, by: i32) {
+    for counter in ev.counters() {
+        *into.entry(counter.to_string()).or_insert(0) += by;
+    }
+}
+
+/// What one fight did to one unit, as experience events, in the order they are counted: the
+/// stacks put on it (tag order), the stacks it consumed, standing on low HP, and `won` if its
+/// side won.
+pub fn battle_events(u: &crate::mech::report::UnitReport, won: Option<Event>) -> Vec<(Event, i32)> {
+    let mut v: Vec<(Event, i32)> = Tag::all()
+        .map(|t| (Event::TagReceived(t), u.tags_received[t.idx()]))
+        .collect();
+    v.push((Event::TagsConsumed, u.tags_consumed));
+    if u.alive && u.hp * 100 < u.max_hp * 30 {
+        v.push((Event::SurvivedLowHp, 1));
+    }
+    if let Some(w) = won {
+        v.push((w, 1));
+    }
+    v
+}
+
+/// After a fight the operative stood in: count what it did to them; `win` is what winning it
+/// counts as.
 pub fn apply_battle_counters(
     state: &mut GameState,
     op_id: u32,
     report: &BattleReport,
     won: bool,
-    win_counter: &str,
+    win: Event,
 ) {
     let Some(u) = report
         .units
@@ -351,18 +388,8 @@ pub fn apply_battle_counters(
     else {
         return;
     };
-    let (consumed, low) = (u.tags_consumed, u.alive && u.hp * 100 < u.max_hp * 30);
-    for tag in Tag::all() {
-        if let Some(counter) = &tag.def().received_counter {
-            bump_counter(state, op_id, counter, u.tags_received[tag.idx()]);
-        }
-    }
-    bump_counter(state, op_id, "tags_consumed", consumed);
-    if low {
-        bump_counter(state, op_id, "low_hp_survivals", 1);
-    }
-    if won {
-        bump_counter(state, op_id, win_counter, 1);
+    for (ev, by) in battle_events(u, won.then_some(win)) {
+        note(state, op_id, ev, by);
     }
 }
 
