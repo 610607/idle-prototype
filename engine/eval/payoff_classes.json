@@ -55,6 +55,7 @@
     "event.rule.hired": { "class": "auto", "tier": 0 },
     "event.rule.countered": { "class": "auto", "tier": 0 },
     "event.rule.med_short": { "class": "auto", "tier": 0 },
+    "event.rule.researched": { "class": "auto", "tier": 0 },
 
     "event.hint.tutorial.opening": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.tutorial.first_win": { "class": "hint", "tier": 0, "novel": false },
@@ -70,6 +71,13 @@
     "event.hint.tutorial.dispatch_office": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.tutorial.routes": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.tutorial.gate_stop": { "class": "hint", "tier": 0, "novel": false },
-    "event.hint.tutorial.gate_won": { "class": "hint", "tier": 2 }
+    "event.hint.tutorial.gate_won": { "class": "hint", "tier": 2 },
+    "event.hint.tutorial.observer_joined": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.first_reaction": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.archive": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.first_research": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.gear": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.equipped": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.nest_won": { "class": "hint", "tier": 2 }
   }
 }

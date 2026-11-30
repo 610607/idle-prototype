@@ -517,7 +517,7 @@ pub fn play_after_tutorial(
         crate::tutorial::play_at(seed, think, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
     let mut bot = Bot::new(persona.policy());
     assert!(
-        walk.at.contains_key("gate_won") && bot.act(&mut e, &Command::LeaveMap).is_ok(),
+        walk.at.contains_key(crate::tutorial::END) && bot.act(&mut e, &Command::LeaveMap).is_ok(),
         "seed {seed}: the walkthrough did not finish chapter one: {:?}",
         walk.at
     );

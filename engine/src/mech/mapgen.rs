@@ -386,6 +386,65 @@ pub fn preview(seed: u64, modifier: &str) -> MapPreview {
     }
 }
 
+/// One tile of a fixed map as its legend entry writes it.
+fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps::MapDef) {
+    use crate::data::maps::MapTerrain;
+    let b = balance();
+    t.terrain = match d.terrain {
+        MapTerrain::Hq => Terrain::Hq,
+        MapTerrain::City => Terrain::City,
+        MapTerrain::Barrier => Terrain::Barrier,
+    };
+    t.revealed = d.revealed;
+    t.former = d.former.clone();
+    match d.terrain {
+        MapTerrain::Hq => {
+            t.warden = b.warden_max;
+            t.revealed = true;
+            t.level = Some(d.level.unwrap_or(0));
+        }
+        MapTerrain::Barrier => t.level = Some(d.level.unwrap_or(0)),
+        MapTerrain::City => {
+            t.level = Some(d.level.unwrap_or(map.level));
+            t.warden = d.warden.unwrap_or(map.warden);
+            t.danger_bp = d.danger_bp.unwrap_or(10_000);
+            t.natives = d.natives;
+            t.waves = d.waves.clone();
+        }
+    }
+}
+
+/// The tiles of a fixed map that wait behind script entry `entry`: each is laid down now, shown,
+/// and joins its district. Returns the tiles opened.
+pub fn open(
+    cy: &mut crate::mech::state::Cycle,
+    map: &crate::data::maps::MapDef,
+    entry: &str,
+) -> Vec<u16> {
+    let mut opened = Vec::new();
+    for i in 0..TILES as u16 {
+        let Some(d) = map.tile(i).filter(|d| d.behind.as_deref() == Some(entry)) else {
+            continue;
+        };
+        let t = cy.tile_mut(i);
+        lay(t, d, map);
+        t.revealed = true;
+        if let Some(k) = d.district {
+            let tiles = &mut cy.district_mut(k).tiles;
+            if !tiles.contains(&i) {
+                tiles.push(i);
+                tiles.sort_unstable();
+            }
+        }
+        opened.push(i);
+    }
+    if !opened.is_empty() {
+        // District membership changed: the lookup is rebuilt on its next use.
+        cy.zoning = Default::default();
+    }
+    opened
+}
+
 /// A fixed map (`maps.json`) laid on the board: its grid in the middle, barrier all around.
 /// Every tile on it carries its own 难度档 (`Tile::level`); the HQ is owned.
 pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
@@ -396,30 +455,16 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
     let mut zone: Vec<Option<u16>> = vec![None; TILES];
     for i in 0..TILES as u16 {
         let Some(d) = map.tile(i) else { continue };
-        let t = &mut tiles[i as usize];
-        t.terrain = match d.terrain {
-            MapTerrain::Hq => Terrain::Hq,
-            MapTerrain::City => Terrain::City,
-            MapTerrain::Barrier => Terrain::Barrier,
-        };
-        t.revealed = d.revealed;
-        t.former = d.former.clone();
-        match d.terrain {
-            MapTerrain::Hq => {
-                owned.push(i);
-                t.warden = b.warden_max;
-                t.revealed = true;
-                t.level = Some(d.level.unwrap_or(0));
-            }
-            MapTerrain::Barrier => t.level = Some(d.level.unwrap_or(0)),
-            MapTerrain::City => {
-                t.level = Some(d.level.unwrap_or(map.level));
-                t.warden = d.warden.unwrap_or(map.warden);
-                t.danger_bp = d.danger_bp.unwrap_or(10_000);
-                t.natives = d.natives;
-                zone[i as usize] = d.district;
-                t.waves = d.waves.clone();
-            }
+        // A later chapter's tile: barrier until its script entry fires (`open`).
+        if d.behind.is_some() {
+            continue;
+        }
+        lay(&mut tiles[i as usize], d, map);
+        if d.terrain == MapTerrain::Hq {
+            owned.push(i);
+        }
+        if d.terrain == MapTerrain::City {
+            zone[i as usize] = d.district;
         }
     }
     let professions: Vec<String> = content().professions.iter().map(|p| p.id.clone()).collect();

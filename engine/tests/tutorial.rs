@@ -681,7 +681,22 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         hint.text,
         idle_engine::l10n::tr("event.hint.tutorial.gate_won")
     );
-    // The chapter is over: the record is kept, the way on to a formal run is first in the menu.
+    // The gate opens chapter two: the east of the map appears, the map is not over yet.
+    let v = e.view();
+    assert!(v.chapter_end.is_none());
+    for l in ["I7", "J7", "K7", "K8"] {
+        let tv = &v.tiles[at(l) as usize];
+        assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
+    }
+    assert_eq!(
+        e.command(&Command::LeaveMap),
+        Err(idle_engine::t!("err.map_not_done"))
+    );
+    // The nest in the north-east ends the map (chapter two's own walk is the walkthrough's,
+    // `evalkit::tutorial`): the record is kept, the way on to a formal run is first in the menu.
+    e.state.cycle.unlocks.as_mut().unwrap().won.insert(at("K8"));
+    t += 10;
+    e.advance(t);
     let v = e.view();
     assert!(v.chapter_end.is_some());
     let records: Vec<(&str, bool)> = v.records.iter().map(|r| (r.id.as_str(), r.done)).collect();

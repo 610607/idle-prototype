@@ -127,6 +127,10 @@ pub struct MapTileDef {
     /// Enemy ids per wave.
     #[serde(default)]
     pub waves: Vec<Vec<String>>,
+    /// A `script` entry of the map: until it fires the tile is barrier (and hidden); when it
+    /// fires the tile is laid down as written here and shown. A chapter's part of the map.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behind: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -181,6 +185,10 @@ pub struct MapDef {
     /// `balance.json`'s `med_line_reserve`: a map with a small medicine stock wants a small one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub med_reserve: Option<i64>,
+    /// The first research draw of a game on this map offers exactly these doctrines (those not
+    /// held yet), in place of a random three (`mech::doctrine`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub first_draw: Vec<String>,
     /// How the map ends (`mech::script`): once the condition holds the chapter is over, the
     /// organisation keeps the record and the player may leave for a formal run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -238,6 +246,12 @@ pub struct Gift {
     /// Unlock ids opened.
     #[serde(default)]
     pub unlock: Vec<String>,
+    /// A doctrine held from now on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doctrine: Option<String>,
+    /// A piece of equipment put in the stash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
 }
 
 /// A scripted candidate: a class, hired for nothing when `free`, straight into the first squad
@@ -369,6 +383,14 @@ impl MapDef {
             if t.terrain == MapTerrain::City && t.district.is_none() {
                 errs.push(format!("{ctx} {k}: city tiles need a district"));
             }
+            if let Some(b) = &t.behind {
+                if !self.script.iter().any(|e| &e.id == b) {
+                    errs.push(format!("{ctx} {k}: behind {b} is not a script entry"));
+                }
+                if t.terrain != MapTerrain::City {
+                    errs.push(format!("{ctx} {k}: only city tiles can be behind an entry"));
+                }
+            }
         }
         for d in &self.districts {
             if !c.district_traits.contains(&d.flavor) {
@@ -426,6 +448,12 @@ impl MapDef {
                     errs.push(format!("{at}: unknown unlock {u}"));
                 }
             }
+            if g.doctrine.as_ref().is_some_and(|d| c.doctrine(d).is_none()) {
+                errs.push(format!("{at}: unknown doctrine"));
+            }
+            if g.item.as_ref().is_some_and(|x| c.equip(x).is_none()) {
+                errs.push(format!("{at}: unknown item"));
+            }
             if e.hint {
                 let key = hint_key(&self.id, &e.id);
                 if !crate::l10n::has(&key) {
@@ -443,6 +471,11 @@ impl MapDef {
             let key = format!("event.ending.{}", self.id);
             if !crate::l10n::has(&key) {
                 errs.push(format!("{ctx}: no text {key}"));
+            }
+        }
+        for d in &self.first_draw {
+            if c.doctrine(d).is_none() {
+                errs.push(format!("{ctx}: first_draw has unknown doctrine {d}"));
             }
         }
         if self.offline_cap_secs < 0 {

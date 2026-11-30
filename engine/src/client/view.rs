@@ -1139,6 +1139,9 @@ fn cond_text(c: &crate::data::unlocks::Condition) -> String {
                 Action::SurgeHeld => "unlock.cond.done.surge_held",
                 Action::RouteWin => "unlock.cond.done.route_win",
                 Action::Heal => "unlock.cond.done.heal",
+                Action::Reaction => "unlock.cond.done.reaction",
+                Action::ReactionKind => "unlock.cond.done.reaction_kind",
+                Action::Equip => "unlock.cond.done.equip",
             },
             n = n
         ),

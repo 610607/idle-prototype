@@ -62,6 +62,8 @@ pub const RULE_AUTO_RECRUIT: &str = "auto_recruit";
 pub const RULE_AUTO_COUNTER: &str = "auto_counter";
 /// 用药线 (`mech::medic::med_line`); `Command::SetMedLine` sets it with its two lines.
 pub const RULE_AUTO_MEDICATE: &str = "auto_medicate";
+/// 研究队列: draws the next three as soon as the intel covers it (`mech::sim::run_rules`).
+pub const RULE_AUTO_RESEARCH: &str = "auto_research";
 /// Unlock profiles (`unlocks.json`, `profiles`) the start configurations name: random-map games
 /// start with everything open; the tutorial with chapter one's opening only.
 pub const PROFILE_DEFAULT: &str = "default";
@@ -97,6 +99,7 @@ pub fn check(c: &Content) -> Vec<String> {
         RULE_AUTO_RECRUIT,
         RULE_AUTO_COUNTER,
         RULE_AUTO_MEDICATE,
+        RULE_AUTO_RESEARCH,
     ] {
         need(c.rule(id).is_some(), "rule", id);
     }
@@ -108,6 +111,11 @@ pub fn check(c: &Content) -> Vec<String> {
         "unlock profile (all open)",
         PROFILE_DEFAULT,
     );
+    for d in &c.departments.departments {
+        for r in &d.rules_on {
+            need(c.rule(r).is_some(), "rule (department)", r);
+        }
+    }
     need(c.map(TUTORIAL_MAP).is_some(), "map", TUTORIAL_MAP);
     errs
 }
@@ -128,6 +136,7 @@ pub fn all() -> Vec<&'static str> {
         RULE_AUTO_RECRUIT,
         RULE_AUTO_COUNTER,
         RULE_AUTO_MEDICATE,
+        RULE_AUTO_RESEARCH,
         TUTORIAL_MAP,
     ];
     v.extend(START_CREW);

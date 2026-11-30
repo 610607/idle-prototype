@@ -32,6 +32,7 @@
     {"id": "auto_claim", "icon": "rule"},
     {"id": "auto_recruit", "icon": "rule"},
     {"id": "auto_counter", "icon": "rule"},
-    {"id": "auto_medicate", "icon": "rule"}
+    {"id": "auto_medicate", "icon": "rule"},
+    {"id": "auto_research", "icon": "rule"}
   ]
 }

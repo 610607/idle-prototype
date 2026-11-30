@@ -5,8 +5,8 @@
     "rows": [
       "XXXXXXX",
       "XXXXXXX",
-      "XXXGXXX",
-      "XhwgwlX",
+      "XXXGraE",
+      "Xhwgwln",
       "XlggglX",
       "XgcHsgX",
       "XglgglX"
@@ -20,6 +20,10 @@
       "c": { "terrain": "city", "district": 0, "former": "clinic", "danger_bp": 9000, "waves": [["grey_hound"]] },
       "s": { "terrain": "city", "district": 0, "former": "scrapyard", "danger_bp": 9000, "waves": [["grey_hound"]] },
       "h": { "terrain": "city", "district": 0, "former": "housing", "natives": 4, "waves": [["lamp_ghoul"]] },
+      "r": { "terrain": "city", "district": 0, "level": 2, "waves": [["rust_drone"]], "behind": "gate_won" },
+      "a": { "terrain": "city", "district": 0, "level": 2, "former": "archive", "waves": [["rust_drone", "lamp_ghoul"]], "behind": "gate_won" },
+      "E": { "terrain": "city", "district": 0, "level": 2, "waves": [["ink_etcher"]], "behind": "gate_won" },
+      "n": { "terrain": "city", "district": 0, "level": 2, "danger_bp": 13000, "waves": [["rust_drone", "signal_ghost", "signal_ghost"]], "behind": "gate_won" },
       "G": { "terrain": "city", "district": 0, "revealed": true, "level": 2, "danger_bp": 10000, "waves": [["substation_beast"]] }
     },
     "level": 1,
@@ -33,7 +37,8 @@
     "pass_claimable": true,
     "offline_cap_secs": 28800,
     "med_reserve": 5,
-    "ending": { "when": { "won_tile": { "tile": "H7" } }, "record": "north_road" },
+    "first_draw": ["plating", "shock_drill", "bounty"],
+    "ending": { "when": { "won_tile": { "tile": "K8" } }, "record": "north_road" },
     "script": [
       { "id": "opening", "when": "always", "hint": true },
       { "id": "first_win", "when": { "done": { "action": "route_win", "n": 1 } }, "hint": true },
@@ -69,7 +74,14 @@
       { "id": "dispatch_office", "when": { "done": { "action": "dispatch", "n": 5 } }, "hint": true },
       { "id": "routes", "when": { "department": { "id": "dispatch_office" } }, "hint": true },
       { "id": "gate_stop", "when": { "stopped_at": { "tile": "H7" } }, "hint": true },
-      { "id": "gate_won", "when": { "won_tile": { "tile": "H7" } }, "hint": true }
+      { "id": "gate_won", "when": { "won_tile": { "tile": "H7" } }, "give": { "candidate": { "class": "marksman", "free": true, "joins": true }, "doctrine": "react", "resources": { "medicine": 15 } }, "hint": true },
+      { "id": "observer_joined", "when": { "done": { "action": "hire", "n": 2 } }, "after": "gate_won", "hint": true },
+      { "id": "first_reaction", "when": { "done": { "action": "reaction", "n": 1 } }, "after": "gate_won", "hint": true },
+      { "id": "archive", "when": { "own_tile": { "tile": "J7" } }, "give": { "tile": "J7", "facility": "archive", "staff": 6, "resources": { "intel": 10 } }, "hint": true },
+      { "id": "first_research", "when": { "done": { "action": "research", "n": 1 } }, "hint": true },
+      { "id": "gear", "when": { "won_tile": { "tile": "K7" } }, "give": { "item": "tuning_fork", "unlock": ["equipment"], "resources": { "intel": 30, "medicine": 25 } }, "hint": true },
+      { "id": "equipped", "when": { "done": { "action": "equip", "n": 1 } }, "after": "gear", "hint": true },
+      { "id": "nest_won", "when": { "won_tile": { "tile": "K8" } }, "hint": true }
     ],
     "pace": {
       "travel_owned": 1,

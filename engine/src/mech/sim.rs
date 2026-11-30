@@ -677,6 +677,29 @@ pub(crate) fn run_rules(state: &mut GameState) {
     {
         crate::mech::medic::med_line(state);
     }
+    // 研究队列: the draw is paid as soon as it can be; the three wait for the player's pick.
+    if rules
+        .get(hooks::RULE_AUTO_RESEARCH)
+        .copied()
+        .unwrap_or(false)
+        && crate::mech::unlocks::rule_open(state, hooks::RULE_AUTO_RESEARCH)
+        && state.cycle.research_offers.is_empty()
+    {
+        let cost = crate::mech::doctrine::research_cost(state);
+        if crate::mech::doctrine::research(state).is_ok() {
+            state.event(
+                EventKind::Rule,
+                txt!(
+                    "event.rule.researched",
+                    rule = l10n::name("rule", hooks::RULE_AUTO_RESEARCH),
+                    cost = cost
+                ),
+                None,
+                None,
+                None,
+            );
+        }
+    }
     if rules.get(hooks::RULE_AUTO_CLAIM).copied().unwrap_or(false) {
         for tile in actions::claimable_tiles(state) {
             // Claims cost (`mech::cost`): nothing to weigh while the next one is unaffordable.

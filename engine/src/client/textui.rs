@@ -1909,10 +1909,10 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         targets.push((wall, x.claimable, x.ring, x.i));
     }
     targets.sort();
-    // A fixed map's goal (its ending is winning a tile, the tutorial's gate) is always listed
-    // once it is next to the territory: the hints send the player there.
-    let goal = goal_tile(e);
-    if let Some(g) = goal.and_then(|g| targets.iter().position(|t| t.3 == g)) {
+    // A fixed map's goals (the tiles its script and ending wait to see won: the tutorial's gate,
+    // the nest) are always listed once next to the territory: the hints send the player there.
+    let goals = goal_tiles(e);
+    if let Some(g) = targets.iter().position(|t| goals.contains(&t.3)) {
         if g >= DISPATCH_SHOWN {
             let t = targets.remove(g);
             targets.insert(DISPATCH_SHOWN - 1, t);
@@ -1998,7 +1998,7 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         .and_then(|s| s.advance.as_ref())
         .filter(|a| a.stop.is_none())
         .map(|a| a.target);
-    let goal = goal_tile(e);
+    let goals = goal_tiles(e);
     let cy = &e.state.cycle;
     let mut targets: Vec<(bool, usize, usize, u16)> = vec![];
     for x in v.tiles.iter().filter(|x| {
@@ -2012,7 +2012,7 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         let Some(way) = crate::mech::advance::path(&e.state, squad, x.i) else {
             continue;
         };
-        let is_goal = goal == Some(x.i);
+        let is_goal = goals.contains(&x.i);
         if way.len() < 2 && !is_goal {
             continue;
         }
@@ -2060,17 +2060,27 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
 /// Most advance targets listed per squad.
 const ADVANCE_SHOWN: usize = 4;
 
-/// The fixed map's goal tile (its ending is winning a tile, the tutorial's gate).
-fn goal_tile(e: &Engine) -> Option<u16> {
-    e.state
+/// The fixed map's goal tiles: those its script and ending wait to see won (the tutorial's gate, the nest).
+fn goal_tiles(e: &Engine) -> Vec<u16> {
+    use crate::data::unlocks::Condition;
+    let Some(m) = e
+        .state
         .cycle
         .map
         .as_deref()
         .and_then(|id| content().map(id))
-        .and_then(|m| match m.ending.as_ref().map(|x| &x.when) {
-            Some(crate::data::unlocks::Condition::WonTile { tile }) => Some(*tile),
+    else {
+        return vec![];
+    };
+    m.script
+        .iter()
+        .map(|x| &x.when)
+        .chain(m.ending.as_ref().map(|x| &x.when))
+        .filter_map(|c| match c {
+            Condition::WonTile { tile } => Some(*tile),
             _ => None,
         })
+        .collect()
 }
 
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {

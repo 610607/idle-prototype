@@ -103,6 +103,12 @@ pub enum Action {
     RouteWin,
     /// Heals by the player (`Command::Heal`; the 用药线 rule's do not count).
     Heal,
+    /// Tag reactions set off in fights (the cycle's own count, all kinds together).
+    Reaction,
+    /// Kinds of tag reaction set off in fights (the cycle's own count).
+    ReactionKind,
+    /// Equipment put on by the player.
+    Equip,
 }
 
 /// When an unlock opens. A closed list: a new kind of condition is a new variant here and its
@@ -365,6 +371,9 @@ pub struct DepartmentDef {
     /// An unlock that must be open before the department is listed at all (none: always).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shown_after: Option<String>,
+    /// Rules (规章) switched on when it is founded (the player may switch them off again).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules_on: Vec<String>,
     /// False while the automation it stands for is not built yet: foundable, grants nothing.
     #[serde(default)]
     pub wired: bool,

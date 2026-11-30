@@ -36,7 +36,7 @@
 | `{"own_tiles": {"n": 3}}` | 自己的格子不少于 n（总部不算） | 有几格/n |
 | `{"built": {"facility": "clinic", "n": 1}}` | 自己的地上这种建筑不少于 n 座（`housing` 是住房） | 有几座/n |
 | `{"own_former": {"former": "housing", "n": 1}}` | 自己的格子里“曾经的用途”（`Tile::former`，固定地图才有）是它的不少于 n 格（设施 id，或 `housing` 民居）；`n` 不写是 1 | 有几格/n |
-| `{"done": {"action": "dispatch", "n": 5}}` | 这一轮做过这件事不少于 n 次 | 几次/n |
+| `{"done": {"action": "dispatch", "n": 5}}` | 这一轮做过这件事不少于 n 次。能数的事：`dispatch`、`route`、`claim`、`build`、`hire`、`research`、`surge_held`、`route_win`、`heal`，第二章加了 `reaction`（战斗里触发反应的总次数）、`reaction_kind`（触发过几种反应）、`equip`（亲手给队员装上装备的次数） | 几次/n |
 | `{"won_tile": {"tile": 112}}` | 在这一格打赢过一场路线战斗 | 0/1 |
 | `{"department": {"id": "…"}}` | 这个部门成立了（见下面“部门”） | 0/1 |
 | `{"low_hp": {"pct": 50}}` | 花名册上有人倒下了，或者血量低于生命上限的 pct% | 0/1 |
@@ -116,9 +116,11 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | `id` | 条目 id（只在这张地图里唯一）。提示文字的 key 由它拼出来：`event.hint.<地图>.<id>`，在 `locales/<语言>/events.json`，一两句、不写数字；口气按世界观定稿（`design-v2-worldview.md`，在主干上）的多声部：街坊、诊所、废材站、招募用市井气，打仗、帮派、花费用冷嘲的台账口气，操作说明直白另起一句；自称“公所 / 我们”，对玩家说“你们” |
 | `when` | 条件，和解锁同一张清单（不能是 `never`） |
 | `after` | 前面某个条目触发过才检查这一条（可省） |
-| `give` | 送什么，可以几样一起（都可省）：`resources`（资源，进仓库，受上限）；`tile` + `facility` + `staff`（在这一格放一座建好的建筑，不花钱，自带 `staff` 名工人：他们先占这座建筑的岗位，不算街区居民、不要住房，存在 `Tile::staff`）；`residents`（`tile` 所在街区加这么多居民）；`candidate`：`{"class": "striker", "free": true, "joins": true}`（一名这个职业的候选人进招募列表，稀有度最高 R；`free` 招募不要钱，`joins` 招下来直接编进第一支有空位的小队）；`unlock`（解锁 id 的列表，直接授予） |
+| `give` | 送什么，可以几样一起（都可省）：`resources`（资源，进仓库，受上限）；`tile` + `facility` + `staff`（在这一格放一座建好的建筑，不花钱，自带 `staff` 名工人：他们先占这座建筑的岗位，不算街区居民、不要住房，存在 `Tile::staff`）；`residents`（`tile` 所在街区加这么多居民）；`candidate`：`{"class": "striker", "free": true, "joins": true}`（一名这个职业的候选人进招募列表，稀有度最高 R；`free` 招募不要钱，`joins` 招下来直接编进第一支有空位的小队）；`unlock`（解锁 id 的列表，直接授予）；`doctrine`（直接持有一条学说，已有就不重复给）；`item`（一件装备进仓库） |
 | `hint` | `true`：触发时说那句提示 |
 
+- **按章露出的地图**：图例里的格子可以写 `"behind": "<条目 id>"`。这条编排触发以前，这一格是屏障、看不见；触发时按图例铺出来、直接可见，并归进它的街区（`mech::mapgen::open`）。只有城市格能这样写。教学关东边四格挂在 `gate_won` 后面。
+- **第一次研究固定给哪三张**：地图可写 `"first_draw": ["plating", "shock_drill", "bounty"]`，这张地图上第一次研究给的就是这几条里还没持有的（`mech::doctrine::draw`），之后照常随机。
 - **状态**：`Cycle::script`（`mech::script::Script`）：触发过的条目 id（按触发顺序）、现在显示的提示是哪一条、什么时候出的。随机地图没有这块，不写进存档。`SAVE_VERSION` 10。
 - **检查时机**：开局（`sim::start_map` 的最后，所以 `"always"` 的条目在第 0 秒就出）、每条命令被接受以后（`commands::apply`，在解锁检查之后）、时间线每个时刻处理完以后（`sim::process_instant` 的最后）。一次检查里一条触发以后从头再查，直到没有新的；每触发一条也重查一遍解锁（送的诊所会开放治疗）。预报（`tide_log`）里不触发。
 - **提示**：触发时写一条事件（`EventKind::Hint`，key 是上面那个，爽点表里归为 `hint`：送东西的那几条算小爽点，其余是涓流），并成为“现在的提示”。局面数据的 `hint`（`view::HintView`：文字和时刻）是最新的一条，一直显示到下一条出来；文字版在局面最上面打印“[提示] …”，网页在地图上面一行。提示不挡任何操作。
@@ -172,6 +174,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | `cost` | 成立花多少（资源，不写是不花钱） |
 | `grants` | 成立以后开放的解锁 id；之后每一轮开局都直接开着 |
 | `shown_after` | 这个解锁开了才列出这个部门（不写是一直列出）；教学关第一章只列调度部门 |
+| `rules_on` | 成立时顺手打开的规章 id（可省）；玩家之后可以再关。研究部门打开“研究队列”（`auto_research`：情报够一次就自动研究，三条学说等玩家挑） |
 | `wired` | `false`：它管的自动化还没做，可以成立但 `grants` 必须为空（校验会拦） |
 
 首批六个（`docs/design-v2-content.md` 的草案）：

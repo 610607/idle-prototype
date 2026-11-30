@@ -178,6 +178,7 @@ fn action_of(cmd: &Command) -> Option<Action> {
         Command::Hire { .. } => Some(Action::Hire),
         Command::Research => Some(Action::Research),
         Command::Heal { .. } => Some(Action::Heal),
+        Command::Equip { item: Some(_), .. } => Some(Action::Equip),
         _ => None,
     }
 }
@@ -203,6 +204,8 @@ fn done(state: &GameState, a: Action) -> i32 {
         Action::SurgeHeld => st.surges_held,
         Action::RouteWin => st.route_wins,
         Action::Research => state.cycle.research_count as i32,
+        Action::Reaction => state.cycle.reactions.values().sum::<u32>() as i32,
+        Action::ReactionKind => state.cycle.reactions.len() as i32,
         _ => state.cycle.done.get(&a).copied().unwrap_or(0) as i32,
     }
 }
@@ -418,6 +421,9 @@ pub fn found(state: &mut GameState, id: &str) -> Result<(), String> {
     );
     for g in &d.grants {
         grant(state, g);
+    }
+    for r in &d.rules_on {
+        state.org.rules.insert(r.clone(), true);
     }
     refresh(state);
     Ok(())

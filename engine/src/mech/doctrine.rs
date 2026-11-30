@@ -107,6 +107,21 @@ pub fn reroll(state: &mut GameState) -> ActResult {
 fn draw(state: &mut GameState, hub_first: bool) -> Vec<String> {
     let mut pool: Vec<&DoctrineDef> = pool(state);
     let mut offers = Vec::new();
+    // A fixed map's first draw is written on the map.
+    let fixed = state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .map(|m| &m.first_draw)
+        .filter(|f| hub_first && state.cycle.research_count == 1 && !f.is_empty());
+    if let Some(f) = fixed {
+        return f
+            .iter()
+            .filter(|id| !state.cycle.holds_doctrine(id))
+            .cloned()
+            .collect();
+    }
     if hub_first {
         if let Some(i) = pool.iter().position(|d| d.id == HUB) {
             offers.push(pool.remove(i).id.clone());

@@ -2,8 +2,12 @@
   "_doc": "Standard walkthrough of tutorial chapter one (docs/balance-eval.md, docs/design-v2-stage3.md S8): one game of evalkit/src/tutorial.rs's bot, every accepted command with its moment (seconds from the start). cargo test replays it on the same think grid (standard_walkthrough_still_finishes_chapter_one): a refused command, the gate not won by `end`, or a milestone outside `windows` fails. Re-record: cargo run --release --example eval -- tutorial --record (keeps the windows; a new milestone gets two thirds to one and a half times its moment).",
   "seed": 0,
   "think": 5,
-  "end": 40,
+  "end": 85,
   "windows": {
+    "archive": [
+      43,
+      97
+    ],
     "clinic": [
       5,
       15
@@ -20,9 +24,25 @@
       0,
       10
     ],
+    "first_equip": [
+      43,
+      97
+    ],
     "first_heal": [
       5,
       15
+    ],
+    "first_pick": [
+      46,
+      105
+    ],
+    "first_reaction": [
+      30,
+      67
+    ],
+    "first_research": [
+      43,
+      97
     ],
     "first_win": [
       0,
@@ -31,6 +51,18 @@
     "gate_won": [
       23,
       53
+    ],
+    "gear": [
+      43,
+      97
+    ],
+    "low_hp": [
+      46,
+      105
+    ],
+    "nest_won": [
+      53,
+      120
     ],
     "office_founded": [
       16,
@@ -50,13 +82,21 @@
     ]
   },
   "recorded": {
+    "archive": 65,
     "clinic": 10,
     "dispatch_office": 20,
     "first_advance": 0,
     "first_claim": 5,
+    "first_equip": 65,
     "first_heal": 10,
+    "first_pick": 70,
+    "first_reaction": 45,
+    "first_research": 65,
     "first_win": 5,
     "gate_won": 35,
+    "gear": 65,
+    "low_hp": 70,
+    "nest_won": 80,
     "office_founded": 25,
     "scrapyard": 5,
     "striker": 20,
@@ -173,6 +213,128 @@
         "on": true,
         "below_pct": 50,
         "reserve": 5
+      }
+    },
+    {
+      "t": 35,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 112
+      }
+    },
+    {
+      "t": 35,
+      "cmd": {
+        "cmd": "hire",
+        "candidate": 41
+      }
+    },
+    {
+      "t": 35,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 35,
+      "cmd": {
+        "cmd": "advance",
+        "squad": 2,
+        "tile": 99
+      }
+    },
+    {
+      "t": 40,
+      "cmd": {
+        "cmd": "heal",
+        "op": 25
+      }
+    },
+    {
+      "t": 45,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 50,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 98
+      }
+    },
+    {
+      "t": 55,
+      "cmd": {
+        "cmd": "advance",
+        "squad": 2,
+        "tile": 100
+      }
+    },
+    {
+      "t": 65,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 99
+      }
+    },
+    {
+      "t": 65,
+      "cmd": {
+        "cmd": "research"
+      }
+    },
+    {
+      "t": 65,
+      "cmd": {
+        "cmd": "equip",
+        "op": 40,
+        "item": "tuning_fork"
+      }
+    },
+    {
+      "t": 65,
+      "cmd": {
+        "cmd": "advance",
+        "squad": 2,
+        "tile": 125
+      }
+    },
+    {
+      "t": 70,
+      "cmd": {
+        "cmd": "heal",
+        "op": 25
+      }
+    },
+    {
+      "t": 70,
+      "cmd": {
+        "cmd": "pick_doctrine",
+        "doctrine": "plating"
+      }
+    },
+    {
+      "t": 70,
+      "cmd": {
+        "cmd": "advance",
+        "squad": 2,
+        "tile": 115
+      }
+    },
+    {
+      "t": 75,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 75,
+      "cmd": {
+        "cmd": "research"
       }
     }
   ]

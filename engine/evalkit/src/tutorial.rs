@@ -28,7 +28,7 @@ const DEVICE: &str = "walk";
 
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
-pub const MILESTONES: [&str; 15] = [
+pub const MILESTONES: [&str; 22] = [
     "first_advance",
     "first_win",
     "first_claim",
@@ -44,10 +44,22 @@ pub const MILESTONES: [&str; 15] = [
     "striker_hired",
     "gate_stop",
     "gate_won",
+    "first_reaction",
+    "archive",
+    "first_research",
+    "first_pick",
+    "gear",
+    "first_equip",
+    "nest_won",
 ];
 
+/// The milestone that ends the walk: the map's ending.
+pub const END: &str = "nest_won";
+
 /// Milestones that are the player's own first command of a kind: the command's name.
-const BY_COMMAND: [(&str, &str); 5] = [
+const BY_COMMAND: [(&str, &str); 7] = [
+    ("first_pick", "pick_doctrine"),
+    ("first_equip", "equip"),
     ("first_claim", "claim"),
     ("first_heal", "heal"),
     ("office_founded", "found_department"),
@@ -56,7 +68,12 @@ const BY_COMMAND: [(&str, &str); 5] = [
 ];
 
 /// Milestones that are `script` entries of the map (the entry id is the milestone).
-const BY_SCRIPT: [&str; 9] = [
+const BY_SCRIPT: [&str; 14] = [
+    "first_reaction",
+    "archive",
+    "first_research",
+    "gear",
+    "nest_won",
     "first_win",
     "scrapyard",
     "clinic",
@@ -113,7 +130,14 @@ impl Walk {
 
 /// Preferred order of tiles to fight and claim: the plots with a past first, then toward the
 /// homes in the north-west and the gate.
-const ORDER: [&str; 9] = ["I10", "G10", "H9", "G9", "F9", "F8", "H11", "H8", "F10"];
+const ORDER: [&str; 12] = [
+    "J7", "I7", "K7", "I10", "G10", "H9", "G9", "F9", "F8", "H11", "H8", "F10",
+];
+
+/// The fights the squad goes for only once it would win them (a chapter's last fight), each with
+/// the tile before it on the road and the script entry the bot waits for first (it follows the
+/// hints: the gear before the nest), in the order the chapters reach them.
+const WALLS: [(&str, &str, Option<&str>); 2] = [("H7", "H8", None), ("K8", "K7", Some("equipped"))];
 
 fn rank(tile: u16) -> (usize, u16) {
     let pos = ORDER
@@ -247,11 +271,29 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
             );
         }
     }
+    // Research: pay for a draw when the intel covers it, keep the first of the three.
+    let v = e.view();
+    if v.research.is_open() {
+        let r = &*v.research;
+        if let Some(d) = r.offers.first() {
+            let doctrine = d.id.clone();
+            did |= try_cmd(e, walk, Command::PickDoctrine { doctrine });
+        } else if r.affordable && r.left > 0 {
+            did |= try_cmd(e, walk, Command::Research);
+        }
+    }
+    // Equipment: what lies in the stash goes on the last operative without any.
+    let v = e.view();
+    if let Some(item) = v.inventory.first().filter(|_| v.inventory.is_open()) {
+        if let Some(o) = v.operatives.iter().rev().find(|o| o.equipment.is_none()) {
+            let (op, item) = (o.id, Some(item.id.clone()));
+            did |= try_cmd(e, walk, Command::Equip { op, item });
+        }
+    }
     // 推进 (`advance`): toward the gate once the squad would win it, else toward the next tile
     // to win by `ORDER`. An order that stopped in front of a fight is dismissed first
     // (`stop_advance`), then the bot heals (above) and picks again.
     let v = e.view();
-    let h7 = parse_label("H7").unwrap();
     if let Some(st) = v.squads[0].advance.as_ref().and_then(|a| a.stop.as_ref()) {
         if matches!(st.kind, StopKind::LowHp | StopKind::Hurt) {
             walk.short(now);
@@ -260,11 +302,30 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     }
     let v = e.view();
     let current = v.squads[0].advance.as_ref().map(|a| a.target);
-    let pg = e.preview_advance(sq, h7);
-    // The gate once the squad would get through the whole road north in one go (the same test
-    // the route bot used): the order then takes it a tile per trip.
-    let road = e.preview_route(sq, &[parse_label("H8").unwrap(), h7]);
-    let gate_go = pg.ok && pg.can_go && road.ok && road.stopped.is_none();
+    // A wall once the squad would get through the road to it in one go (the same test the route
+    // bot used): the order then takes it a tile per trip.
+    let mut wall = None;
+    for (w, before, wait) in WALLS {
+        let (w, before) = (parse_label(w).unwrap(), parse_label(before).unwrap());
+        if wait.is_some_and(|id| !script::fired(&e.state, id)) {
+            break;
+        }
+        if !v.tiles[w as usize].revealed || v.tiles[w as usize].enemies.is_empty() {
+            continue;
+        }
+        let pg = e.preview_advance(sq, w);
+        if !pg.ok {
+            // Cleared already: the next wall.
+            continue;
+        }
+        let road = e.preview_route(sq, &[before, w]);
+        if pg.ok && pg.can_go && road.ok && road.stopped.is_none() {
+            wall = Some(w);
+        }
+        break;
+    }
+    let gate_go = wall.is_some();
+    let h7 = wall.unwrap_or(0);
     let want = if gate_go {
         Some(h7)
     } else if current.is_some() {
@@ -283,7 +344,6 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
 fn frontier(e: &mut Engine, walk: &mut Walk, now: i64) -> Option<u16> {
     let v = e.view();
     let sq = v.squads[0].id;
-    let h7 = parse_label("H7").unwrap();
     let mut targets: Vec<u16> = v
         .tiles
         .iter()
@@ -292,7 +352,7 @@ fn frontier(e: &mut Engine, walk: &mut Walk, now: i64) -> Option<u16> {
                 && !t.owned
                 && !t.claimable
                 && !t.enemies.is_empty()
-                && t.i != h7
+                && !WALLS.iter().any(|(w, _, _)| parse_label(w) == Some(t.i))
                 && (rank(t.i).0 < ORDER.len()
                     || geom::neighbors(t.i).any(|n| v.tiles[n as usize].owned))
         })
@@ -375,7 +435,7 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
             }
         }
         note(&e, &mut walk, t);
-        if walk.at.contains_key("gate_won") {
+        if walk.at.contains_key(END) {
             break;
         }
     }
@@ -616,7 +676,7 @@ pub fn check_standard(s: &Standard) -> Vec<String> {
     let mut bad = Vec::new();
     if r.ended.is_none() {
         bad.push(format!(
-            "the chapter did not end within {} s (gate H7 not won)",
+            "the chapter did not end within {} s (the last fight not won)",
             s.end
         ));
     }
@@ -645,7 +705,7 @@ fn window(t: i64) -> [i64; 2] {
 pub fn record(seed: u64, think: i64) -> Vec<String> {
     let w = play(seed, think, 3600);
     assert!(
-        w.at.contains_key("gate_won"),
+        w.at.contains_key(END),
         "the walkthrough did not finish chapter one: {:?}",
         w.at
     );
@@ -670,7 +730,7 @@ pub fn record(seed: u64, think: i64) -> Vec<String> {
         doc: old.map(|o| o.doc).unwrap_or_else(|| STANDARD_DOC.into()),
         seed,
         think,
-        end: w.at["gate_won"] + think,
+        end: w.at[END] + think,
         windows,
         recorded,
         commands: w.journal,
@@ -702,11 +762,21 @@ mod tests {
     fn the_walkthrough_finishes_chapter_one() {
         let w = play(0, 1, 1800);
         assert!(w.lone_loses_gate);
-        let won = w.at.get("gate_won").copied();
+        let gate = w.at.get("gate_won").copied();
+        assert!(gate.is_some(), "{w:?}");
+        assert!(w.at["striker_hired"] <= gate.unwrap());
+        // Chapter two: the reaction, the archive, the research, the gear, then the nest.
+        let won = w.at.get(END).copied();
         assert!(won.is_some(), "{w:?}");
-        assert!(w.at["striker_hired"] <= won.unwrap());
+        for k in ["first_reaction", "archive", "first_pick", "first_equip"] {
+            assert!(
+                w.at.get(k)
+                    .is_some_and(|t| *t >= gate.unwrap() && *t <= won.unwrap()),
+                "{k} {w:?}"
+            );
+        }
         let m = metrics(&w);
-        assert_eq!(m["tutorial.secs.gate_won"], won.map(|t| t as f64));
+        assert_eq!(m["tutorial.secs.gate_won"], gate.map(|t| t as f64));
         let reg = crate::registry::load();
         let bad: Vec<&String> = m
             .keys()
@@ -718,8 +788,9 @@ mod tests {
         assert!(w.longest_idle <= 30, "{}", w.longest_idle);
         // The first stop for lack of HP is not one of the first two fights.
         assert!(w.first_short.is_none_or(|n| n >= 3), "{:?}", w.first_short);
-        // The whole chapter, played at once, in a few minutes.
-        assert!(won.unwrap() <= 360, "{won:?}");
+        // Both chapters, played at once, in a few minutes.
+        assert!(gate.unwrap() <= 360, "{gate:?}");
+        assert!(won.unwrap() <= 720, "{won:?}");
         // Every accepted command is in the journal.
         assert_eq!(w.journal.len() as u32, w.commands);
     }

@@ -20,9 +20,10 @@
       "id": "research_office",
       "when": { "done": { "action": "research", "n": 1 } },
       "cost": { "scrap": 30 },
-      "grants": [],
+      "grants": ["research_queue"],
+      "rules_on": ["auto_research"],
       "shown_after": "research",
-      "wired": false
+      "wired": true
     },
     {
       "id": "planning_office",
