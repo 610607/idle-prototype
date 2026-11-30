@@ -31,6 +31,8 @@
   "panels.squad.no_route": "没有路线",
   "panels.squad.deploying": "（调防到飞地，多走{time}）",
   "panels.squad.parked": "环线依托的地告急，撤回待命",
+  "panels.squad.carried": "身上带着{tags}：下一仗还在，路线路过诊所或治疗才清掉",
+  "panels.squad.carried_tag": "{name}×{n}",
   "panels.squad.route": "路线",
   "panels.squad.details": "详情",
   "panels.squad.route_list": "路线：{tiles}",

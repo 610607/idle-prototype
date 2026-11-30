@@ -71,6 +71,8 @@ pub struct Health {
     pub up_at: Option<i64>,
     /// Out on a trip: `hp` is their health when it is back.
     pub away: bool,
+    /// Lingering tags they carry into the next route fight (`Fighter::tags`).
+    pub tags: Vec<(crate::data::Tag, i32)>,
 }
 
 impl Health {
@@ -95,6 +97,7 @@ fn record(state: &GameState, id: u32) -> Option<(Hurt, bool)> {
         Hurt {
             damage: f.damage,
             down: f.down,
+            tags: f.tags.clone(),
         },
         false,
     ))
@@ -111,6 +114,7 @@ pub fn health(state: &GameState, id: u32) -> Option<Health> {
         down: h.down,
         up_at: (!away && f.down && f.up_at > 0).then_some(f.up_at),
         away,
+        tags: h.tags,
     })
 }
 
@@ -135,6 +139,8 @@ fn set_record(state: &mut GameState, id: u32, h: Hurt) {
         if !h.down {
             f.up_at = 0;
         }
+        // A heal also clears what lingered from earlier fights.
+        f.tags = h.tags;
     }
 }
 
@@ -223,6 +229,7 @@ pub fn heal(
         Hurt {
             damage: to.min(h.max - 1),
             down: false,
+            tags: Vec::new(),
         },
     );
     let t = state.time;
@@ -317,6 +324,7 @@ pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip
         f.damage = h.damage;
         f.down = false;
         f.up_at = 0;
+        f.tags = h.tags.clone();
         if h.down {
             went_down(state, *id, trip.end, wipe);
         }

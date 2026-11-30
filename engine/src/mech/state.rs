@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 25;
+pub const SAVE_VERSION: u32 = 26;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -212,6 +212,11 @@ pub struct Fighter {
     /// out on the trip that downed them).
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub up_at: i64,
+    /// Tags carried out of the last route fight into the next (`TagDef::lingers`, only on maps
+    /// with `MapDef::carry_tags`); a medical building on the route, a heal or going down clears
+    /// them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<(crate::data::Tag, i32)>,
 }
 
 fn is_zero(v: &i32) -> bool {
@@ -229,6 +234,9 @@ pub struct Hurt {
     pub damage: i32,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub down: bool,
+    /// Lingering tags they come back with (`Fighter::tags`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<(crate::data::Tag, i32)>,
 }
 
 /// An entity's state, in blocks by interface (docs/design-v2-refactor.md, 目标类型): code asks

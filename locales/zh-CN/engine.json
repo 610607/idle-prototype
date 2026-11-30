@@ -187,6 +187,7 @@
   "view.pending.parked": "{tile} 告急停摆，{squad}已撤回总部待命：把它守回来，环线自动恢复（也可以另划路线）",
   "view.pending.no_route": "{squad}还没有路线",
   "view.pending.patrol_only": "{squad}的路线全在领地里，只在巡逻：给它一条通往领地外的路线，才会接着占地",
+  "view.pending.equip": "仓库里的「{item}」还没人带，给{op}装上",
   "view.pending.research_pick": "研究出了三条条令：挑一条",
   "view.pending.research_ready": "情报够研究一次条令（{cost} 情报）",
   "view.garrison.militia": "不派人（街坊自卫）",

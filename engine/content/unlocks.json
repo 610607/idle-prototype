@@ -37,6 +37,7 @@
     { "id": "research", "gates": ["research"], "facilities": ["archive"], "when": "never" },
     { "id": "research_queue", "gates": [], "rules": ["auto_research"], "when": "never", "after": "research" },
     { "id": "equipment", "gates": ["equipment"], "when": "never" },
+    { "id": "codex", "gates": ["codex"], "when": { "done": { "action": "reaction", "n": 1 } } },
     { "id": "gambits", "gates": ["gambits"], "when": "never" },
     {
       "id": "industry",

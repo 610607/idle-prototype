@@ -29,7 +29,7 @@ const DEVICE: &str = "walk";
 
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
-pub const MILESTONES: [&str; 23] = [
+pub const MILESTONES: [&str; 27] = [
     "first_dispatch",
     "first_win",
     "first_claim",
@@ -50,8 +50,12 @@ pub const MILESTONES: [&str; 23] = [
     "archive",
     "first_research",
     "first_pick",
+    "research_office",
+    "etched",
+    "first_route",
     "gear",
     "first_equip",
+    "second_reaction",
     "nest_won",
 ];
 
@@ -59,8 +63,9 @@ pub const MILESTONES: [&str; 23] = [
 pub const END: &str = "nest_won";
 
 /// Milestones that are the player's own first command of a kind: the command's name.
-const BY_COMMAND: [(&str, &str); 8] = [
+const BY_COMMAND: [(&str, &str); 9] = [
     ("first_dispatch", "dispatch"),
+    ("first_route", "set_route"),
     ("first_pick", "pick_doctrine"),
     ("first_equip", "equip"),
     ("first_claim", "claim"),
@@ -71,11 +76,14 @@ const BY_COMMAND: [(&str, &str); 8] = [
 ];
 
 /// Milestones that are `script` entries of the map (the entry id is the milestone).
-const BY_SCRIPT: [&str; 14] = [
+const BY_SCRIPT: [&str; 17] = [
     "first_reaction",
     "archive",
     "first_research",
+    "research_office",
+    "etched",
     "gear",
+    "second_reaction",
     "nest_won",
     "first_win",
     "scrapyard",
@@ -293,6 +301,13 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
             did |= try_cmd(e, walk, Command::Equip { op, item });
         }
     }
+    // The etcher's erosion stays on: the hint asks for a route past the clinic. The bot takes the
+    // shortest way over its own ground from a medical building to a fight it would win.
+    if script::fired(&e.state, "etched") && !script::fired(&e.state, "gear") {
+        if let Some(route) = clinic_route(e, sq) {
+            did |= try_cmd(e, walk, Command::SetRoute { squad: sq, route });
+        }
+    }
     // 推进 (`advance`): toward the gate once the squad would win it, else toward the next tile
     // to win by `ORDER`. An order that stopped in front of a fight is dismissed first
     // (`stop_advance`), then the bot heals (above) and picks again.
@@ -364,6 +379,54 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         did |= try_cmd(e, walk, Command::Advance { squad: sq, tile });
     }
     did
+}
+
+/// A route from a medical building of ours over our own ground to a fight next to it that the
+/// squad would win, the shortest first.
+fn clinic_route(e: &mut Engine, sq: u32) -> Option<Vec<u16>> {
+    let v = e.view();
+    let owned = |i: u16| v.tiles[i as usize].owned && !v.tiles[i as usize].alert;
+    let medical: Vec<u16> = v
+        .tiles
+        .iter()
+        .filter(|t| t.owned && idle_engine::mech::medic::route_heal(&e.state.cycle, t.i).is_some())
+        .map(|t| t.i)
+        .collect();
+    let mut ways: Vec<Vec<u16>> = Vec::new();
+    for m in medical {
+        // Breadth first over our ground; every fight next to a tile reached is a way.
+        let mut prev: BTreeMap<u16, u16> = BTreeMap::new();
+        let mut seen = vec![m];
+        let mut k = 0;
+        while k < seen.len() {
+            let at = seen[k];
+            k += 1;
+            for n in geom::neighbors(at) {
+                let t = &v.tiles[n as usize];
+                if owned(n) {
+                    if !seen.contains(&n) {
+                        prev.insert(n, at);
+                        seen.push(n);
+                    }
+                } else if t.revealed && !t.claimable && !t.enemies.is_empty() {
+                    let mut way = vec![n, at];
+                    let mut x = at;
+                    while let Some(&p) = prev.get(&x) {
+                        way.push(p);
+                        x = p;
+                    }
+                    way.reverse();
+                    ways.push(way);
+                }
+            }
+        }
+    }
+    ways.sort_by_key(|w| w.len());
+    ways.into_iter().find(|w| {
+        let p = e.preview_route(sq, w);
+        p.ok && p.stopped.is_none()
+            && p.outcome == Some(idle_engine::mech::battle::Outcome::Victory)
+    })
 }
 
 /// The next tile to push toward (not the gate), by `ORDER`: an `ORDER` tile anywhere on the way,

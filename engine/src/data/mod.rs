@@ -1282,6 +1282,11 @@ pub struct TagDef {
     /// The stacks are not counted: there is one while this gauge of the bearer is above zero.
     #[serde(default, skip_serializing)]
     pub backed_by: Option<Gauge>,
+    /// The stacks an operative still carries when a route fight ends stay on them into the next
+    /// fight, on maps that carry tags (`MapDef::carry_tags`), until a medical building on the
+    /// route, a heal or going down clears them (`mech::routes::plan_trip`, `mech::medic`).
+    #[serde(default, skip_serializing)]
+    pub lingers: bool,
 }
 
 // ---------------------------------------------------------------------------

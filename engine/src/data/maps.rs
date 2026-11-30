@@ -185,6 +185,11 @@ pub struct MapDef {
     /// again, and a manual dispatch to one is refused (claim it instead).
     #[serde(default)]
     pub pass_claimable: bool,
+    /// Once this script entry has fired, tags that linger (`TagDef::lingers`) stay on an operative
+    /// from one route fight to the next until a medical building on the route, a heal or going
+    /// down clears them (the tutorial teaches it in chapter two). None: they never do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carry_tags: Option<String>,
     /// Most seconds of absence one catch-up simulates (0: no bound); the rest of a longer absence
     /// is skipped as if the game had been paused (`mech::sim::advance`).
     #[serde(default)]
@@ -491,6 +496,11 @@ impl MapDef {
             let key = format!("event.ending.{}", self.id);
             if !crate::l10n::has(&key) {
                 errs.push(format!("{ctx}: no text {key}"));
+            }
+        }
+        if let Some(id) = &self.carry_tags {
+            if !self.script.iter().any(|e| &e.id == id) {
+                errs.push(format!("{ctx}: carry_tags names unknown script entry {id}"));
             }
         }
         for d in &self.first_draw {

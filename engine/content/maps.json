@@ -22,7 +22,7 @@
       "h": { "terrain": "city", "district": 0, "former": "housing", "natives": 4, "waves": [["lamp_ghoul"]] },
       "r": { "terrain": "city", "district": 0, "level": 2, "waves": [["rust_drone"]], "behind": "gate_won" },
       "a": { "terrain": "city", "district": 0, "level": 2, "former": "archive", "waves": [["rust_drone", "lamp_ghoul"]], "behind": "gate_won" },
-      "E": { "terrain": "city", "district": 0, "level": 2, "waves": [["ink_etcher"]], "behind": "gate_won" },
+      "E": { "terrain": "city", "district": 0, "level": 2, "waves": [["grey_hound", "ink_etcher"], ["ink_etcher"]], "behind": "gate_won" },
       "n": { "terrain": "city", "district": 0, "level": 2, "danger_bp": 13000, "waves": [["rust_drone", "signal_ghost", "signal_ghost"]], "behind": "gate_won" },
       "G": { "terrain": "city", "district": 0, "revealed": true, "level": 2, "danger_bp": 10000, "waves": [["substation_beast"]] }
     },
@@ -36,6 +36,7 @@
     "resources": { "scrap": 20, "parts": 0, "intel": 0, "crystal": 0, "medicine": 10 },
     "talent": false,
     "pass_claimable": true,
+    "carry_tags": "gate_won",
     "offline_cap_secs": 28800,
     "med_reserve": 5,
     "first_draw": ["plating", "shock_drill", "bounty"],
@@ -80,8 +81,11 @@
       { "id": "first_reaction", "when": { "done": { "action": "reaction", "n": 1 } }, "after": "gate_won", "hint": true },
       { "id": "archive", "when": { "own_tile": { "tile": "J7" } }, "give": { "tile": "J7", "facility": "archive", "staff": 6, "resources": { "intel": 10 } }, "hint": true },
       { "id": "first_research", "when": { "done": { "action": "research", "n": 1 } }, "hint": true },
-      { "id": "gear", "when": { "won_tile": { "tile": "K7" } }, "give": { "item": "tuning_fork", "unlock": ["equipment"], "resources": { "intel": 30, "medicine": 25 } }, "hint": true },
+      { "id": "research_office", "when": { "department": { "id": "research_office" } }, "after": "first_research", "hint": true },
+      { "id": "etched", "when": { "won_tile": { "tile": "K7" } }, "give": { "resources": { "intel": 30, "medicine": 25 } }, "hint": true },
+      { "id": "gear", "when": { "done": { "action": "route", "n": 1 } }, "after": "etched", "give": { "item": "rift_ink", "unlock": ["equipment"] }, "hint": true },
       { "id": "equipped", "when": { "done": { "action": "equip", "n": 1 } }, "after": "gear", "hint": true },
+      { "id": "second_reaction", "when": { "done": { "action": "reaction_kind", "n": 2 } }, "after": "equipped", "hint": true },
       { "id": "nest_won", "when": { "won_tile": { "tile": "K8" } }, "hint": true }
     ],
     "pace": {

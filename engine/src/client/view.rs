@@ -184,6 +184,18 @@ pub struct HealthView {
     pub away: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heal: Option<HealView>,
+    /// Tags they carry into the next route fight (maps that carry tags only).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub carried: Vec<CarriedTag>,
+}
+
+/// A lingering tag an operative carries, with its stacks.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct CarriedTag {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub n: i32,
 }
 
 /// What healing this operative would cost now.
@@ -1323,6 +1335,7 @@ fn pending_system(kind: &str) -> Option<crate::data::unlocks::System> {
         "defend" | "defend_more" => Some(System::Garrison),
         "route" => Some(System::Routes),
         "research" => Some(System::Research),
+        "equip" => Some(System::Equipment),
         _ => None,
     }
 }
@@ -1572,6 +1585,7 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
             up_in: None,
             away: false,
             heal: None,
+            carried: Vec::new(),
         };
     };
     let open = crate::mech::unlocks::system_open(state, crate::data::unlocks::System::Medicine);
@@ -1615,6 +1629,19 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
         up_in: h.up_at.map(|t| (t - state.time).max(0)),
         away: h.away,
         heal,
+        carried: h
+            .tags
+            .iter()
+            .map(|(tag, n)| {
+                let c = tag_chip(*tag);
+                CarriedTag {
+                    id: tag.id().to_string(),
+                    name: c.name,
+                    icon: c.icon,
+                    n: *n,
+                }
+            })
+            .collect(),
     }
 }
 
@@ -1893,7 +1920,9 @@ pub fn build(
             org,
             results: Gated::new(open(System::Score), || sim::cycle_results(state)),
             hire_cost: b.hire_cost_scrap,
-            research: Gated::new(open(System::Research), || research_view(state)),
+            research: Gated::new(open(System::Research) || open(System::Codex), || {
+                research_view(state)
+            }),
             armory: Gated::new(open(System::Armory), || armory_view(state)),
             tasks: Gated::new(open(System::Tasks), || tasks_view(state)),
             med_line: Gated::new(open(System::MedLine), || med_line_view(state)),
@@ -2372,7 +2401,29 @@ pub fn build(
         }
     }
 
+    // A staged game (the tutorial) points at gear lying in the stash while someone in a squad has
+    // nothing on; a random map leaves the stash to the player.
     if !unlocks::all_open(state) {
+        if let Some(x) = cy.inventory().next() {
+            let bare = cy
+                .squads()
+                .flat_map(|s| cy.member_ops(s.id))
+                .find(|o| cy.equipment(o).is_none());
+            if let Some(o) = bare {
+                pending.push(PendingView {
+                    kind: "equip",
+                    text: t!(
+                        "view.pending.equip",
+                        item = item_view(x).name,
+                        op = o.persona().name.clone()
+                    ),
+                    tile: None,
+                    op: Some(o.id.0),
+                    candidate: None,
+                    district: None,
+                });
+            }
+        }
         pending.retain(|p| pending_system(p.kind).is_none_or(open));
     }
 
@@ -2420,7 +2471,9 @@ pub fn build(
         org,
         results: Gated::new(open(System::Score), || sim::cycle_results(state)),
         hire_cost: b.hire_cost_scrap,
-        research: Gated::new(open(System::Research), || research_view(state)),
+        research: Gated::new(open(System::Research) || open(System::Codex), || {
+            research_view(state)
+        }),
         armory: Gated::new(open(System::Armory), || armory_view(state)),
         tasks: Gated::new(open(System::Tasks), || tasks_view(state)),
         med_line: Gated::new(open(System::MedLine), || med_line_view(state)),

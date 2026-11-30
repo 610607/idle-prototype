@@ -40,6 +40,34 @@ pub fn passes_claimable(cy: &crate::mech::state::Cycle) -> bool {
         .is_some_and(|m| m.pass_claimable)
 }
 
+/// Whether lingering tags stay on from one route fight to the next now: the map says so and the
+/// script entry it names has fired (`MapDef::carry_tags`).
+pub fn carries_tags(state: &GameState) -> bool {
+    state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .and_then(|m| m.carry_tags.as_deref())
+        .is_some_and(|id| crate::mech::script::fired(state, id))
+}
+
+/// What lingers (`TagDef::lingers`) on a unit after a fight: of each such tag, what it still
+/// carries or what landed on it during the fight, whichever is more (a short fight ends before
+/// the stacks wear off; they keep working on the way), at most the tag's cap.
+pub fn lingering(
+    end: &crate::data::Stacks,
+    received: &crate::data::Stacks,
+) -> Vec<(crate::data::Tag, i32)> {
+    content()
+        .tags
+        .iter()
+        .filter(|d| d.lingers)
+        .map(|d| (d.id, end[d.id.idx()].max(received[d.id.idx()]).min(d.max)))
+        .filter(|(_, n)| *n > 0)
+        .collect()
+}
+
 pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(), String> {
     let b = balance();
     let cy = &state.cycle;
@@ -261,6 +289,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             hurt: Hurt {
                 damage: o.fighter().damage,
                 down: false,
+                tags: o.fighter().tags.clone(),
             },
         })
         .collect();
@@ -300,6 +329,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     };
 
     let pass = passes_claimable(&state.cycle);
+    let carry = carries_tags(state);
     for &tile in &squad.route {
         let t = state.cycle.tile(tile).clone();
         let held = state.cycle.is_owned(tile);
@@ -331,9 +361,11 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                     for m in party.iter_mut() {
                         let gain = (m.max as i64 * bp as i64 / 10_000) as i32;
                         let hp = crate::mech::medic::hp_of(&m.hurt, m.max);
+                        // It also clears what lingered from earlier fights.
                         m.hurt = Hurt {
                             damage: (m.max - (hp + gain).min(m.max)).max(0),
                             down: false,
+                            tags: Vec::new(),
                         };
                     }
                 }
@@ -344,9 +376,13 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         let specs: Vec<UnitSpec> = party
             .iter()
             .filter(|m| !m.hurt.down)
-            .map(|m| UnitSpec {
-                damage: m.hurt.damage,
-                ..m.spec.clone()
+            .map(|m| {
+                let mut spec = UnitSpec {
+                    damage: m.hurt.damage,
+                    ..m.spec.clone()
+                };
+                spec.start_tags.extend(m.hurt.tags.iter().copied());
+                spec
             })
             .collect();
         if specs.is_empty() {
@@ -411,11 +447,17 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                     Hurt {
                         damage: m.max,
                         down: true,
+                        tags: Vec::new(),
                     }
                 } else {
                     Hurt {
                         damage: (u.max_hp - u.hp).max(0),
                         down: false,
+                        tags: if carry {
+                            lingering(&u.end_tags, &u.tags_received)
+                        } else {
+                            Vec::new()
+                        },
                     }
                 };
             }

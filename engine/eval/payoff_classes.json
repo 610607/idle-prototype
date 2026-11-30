@@ -80,8 +80,11 @@
     "event.hint.tutorial.first_reaction": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.archive": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.first_research": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.research_office": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.etched": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.gear": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.equipped": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.second_reaction": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.nest_won": { "class": "hint", "tier": 2 }
   }
 }

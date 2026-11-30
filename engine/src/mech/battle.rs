@@ -337,6 +337,10 @@ pub struct UnitReport {
     pub reactions: i32,
     pub tags_received: Stacks,
     pub tags_consumed: i32,
+    /// The stacks the unit still carries when the battle ends (what lingers into the next route
+    /// fight, `TagDef::lingers`). In memory only, like `entity`.
+    #[serde(skip)]
+    pub end_tags: Stacks,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1044,6 +1048,7 @@ impl<'a> Battle<'a> {
                 reactions: u.reactions,
                 tags_received: u.tags_received,
                 tags_consumed: u.tags_consumed,
+                end_tags: u.tags,
             })
             .collect();
 

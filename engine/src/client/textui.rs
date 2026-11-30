@@ -81,6 +81,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Research
         | Command::Reroll
         | Command::PickDoctrine { .. }
+        | Command::Equip { .. }
         | Command::Upgrade { .. }
         | Command::Heal { .. }
         | Command::SetMedLine { .. }
@@ -95,7 +96,6 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Retire { .. }
         | Command::SetPriority { .. }
         | Command::SetGambits { .. }
-        | Command::Equip { .. }
         | Command::Seal { .. }
         | Command::Lock { .. }
         | Command::Carry { .. }
@@ -530,7 +530,7 @@ fn gambit_line(o: &OpView, k: usize, g: &Gambit) -> String {
 /// Current health: "生命 a/b", downed with the timer, or as it will be when the trip is back.
 fn hp_text(o: &OpView) -> String {
     let h = &o.health;
-    if h.down {
+    let base = if h.down {
         match h.up_in {
             Some(s) => t!("cli.op.hp_down", max = h.max, s = s),
             None => t!("cli.op.hp_down_away", max = h.max),
@@ -539,7 +539,17 @@ fn hp_text(o: &OpView) -> String {
         t!("cli.op.hp_back", hp = h.hp, max = h.max)
     } else {
         t!("cli.op.hp", hp = h.hp, max = h.max)
+    };
+    // Tags that linger into the next route fight (maps that carry tags).
+    if h.carried.is_empty() {
+        return base;
     }
+    let tags: Vec<String> = h
+        .carried
+        .iter()
+        .map(|c| t!("cli.op.carried_tag", name = c.name, n = c.n))
+        .collect();
+    format!("{base}{}", t!("cli.op.carried", tags = list(&tags)))
 }
 
 /// Everything the web's operative page shows, one fact per line. `own` adds what only the
@@ -1483,25 +1493,33 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             },
         );
     }
-    if v.shows(System::Research) {
+    // The reaction codex can open before research does (the tutorial's first reaction): then
+    // only the held doctrines and the codex.
+    let research = v.shows(System::Research);
+    if research || v.shows(System::Codex) {
         let r = &v.research;
-        line(
-            &mut o,
-            t!(
-                "cli.board.doctrines",
-                n = r.held.len(),
-                left = r.left,
-                cost = r.cost,
-                step = r.step
-            ),
-        );
+        if !research {
+            line(&mut o, t!("cli.board.doctrines_held", n = r.held.len()));
+        }
+        if research {
+            line(
+                &mut o,
+                t!(
+                    "cli.board.doctrines",
+                    n = r.held.len(),
+                    left = r.left,
+                    cost = r.cost,
+                    step = r.step
+                ),
+            );
+        }
         for d in &r.held {
             line(
                 &mut o,
                 t!("cli.board.doctrine", name = d.name, desc = d.desc),
             );
         }
-        if let Some(ring) = r.unlock_ring {
+        if let Some(ring) = r.unlock_ring.filter(|_| research) {
             line(
                 &mut o,
                 t!("cli.board.doctrine_unlock", ring = ring, n = r.unlock_count),
@@ -1998,6 +2016,27 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         .copied()
         .collect();
     picks.extend(extra);
+    // Someone in the squad carries tags into the next fight: try a way past a medical building of
+    // ours first (passing it clears them).
+    let members: Vec<u32> = v
+        .squads
+        .iter()
+        .filter(|s| s.id == squad)
+        .flat_map(|s| s.members.iter().copied())
+        .collect();
+    let carrying = v
+        .operatives
+        .iter()
+        .any(|o| members.contains(&o.id) && !o.health.carried.is_empty());
+    let medical: Vec<u16> = if carrying {
+        v.tiles
+            .iter()
+            .filter(|x| x.owned && crate::mech::medic::route_heal(&e.state.cycle, x.i).is_some())
+            .map(|x| x.i)
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut out = vec![];
     for (ring, tile) in picks.iter() {
         let last = Some((*ring, *tile)) == extra;
@@ -2011,11 +2050,20 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         let rings = crate::mech::routes::rings(&e.state.cycle, *tile);
         let ringed = rings.len();
         let mut tries = rings;
+        let via = medical
+            .iter()
+            .filter_map(|&m| via_owned(&v, m, *tile))
+            .min_by_key(|r| r.len());
+        let vias = via.is_some() as usize;
+        if let Some(r) = via {
+            tries.insert(0, r);
+        }
+        let ringed = ringed + vias;
         tries.push(vec![*tile]);
         tries.extend(board::neighbors(*tile).map(|n| vec![n, *tile]));
         for (k, r) in tries.into_iter().enumerate() {
             let p = e.preview_route(squad, &r);
-            if !p.ok || (k < ringed && !p.closed) {
+            if !p.ok || (k >= vias && k < ringed && !p.closed) {
                 continue;
             }
             let win = p.outcome == Some(Outcome::Victory);
@@ -2032,6 +2080,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         }
         if let Some((r, p)) = best {
             let labels: Vec<String> = r.iter().map(|x| board::label(*x)).collect();
+            let via_medical = r.iter().any(|x| medical.contains(x));
             let key = if p.seconds.is_some() {
                 "cli.route.option_secs"
             } else {
@@ -2057,6 +2106,11 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                         } else {
                             String::new()
                         }
+                        + &if via_medical {
+                            t!("cli.route.via_medical")
+                        } else {
+                            String::new()
+                        }
                         + &chain_text(&p),
                     minutes = p.minutes,
                     seconds = p.seconds.unwrap_or(0)
@@ -2068,6 +2122,36 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         }
     }
     out
+}
+
+/// A route that sets out from `start` (ground of ours), keeps to ground of ours and ends on
+/// `target`: the shortest such way, or `None`.
+fn via_owned(v: &View, start: u16, target: u16) -> Option<Vec<u16>> {
+    let mut prev: std::collections::BTreeMap<u16, u16> = Default::default();
+    let mut seen = vec![start];
+    let mut k = 0;
+    while k < seen.len() {
+        let at = seen[k];
+        k += 1;
+        if geom::adjacent(at, target) {
+            let mut way = vec![target, at];
+            let mut x = at;
+            while let Some(&p) = prev.get(&x) {
+                way.push(p);
+                x = p;
+            }
+            way.reverse();
+            return Some(way);
+        }
+        for n in geom::neighbors(at) {
+            let t = &v.tiles[n as usize];
+            if t.owned && !t.alert && !seen.contains(&n) {
+                prev.insert(n, at);
+                seen.push(n);
+            }
+        }
+    }
+    None
 }
 
 /// 整圈连算: how a standing route goes when it is run lap after lap from here.
@@ -2400,6 +2484,29 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 m.push(Item {
                     label: t!("cli.menu.reroll", cost = r.reroll_cost),
                     cmd: Command::Reroll,
+                });
+            }
+        }
+    }
+    // Gear in the stash, for squad members with nothing on yet (the rest goes by `--json`).
+    if v.shows(System::Equipment) {
+        let squad: Vec<u32> = v
+            .squads
+            .iter()
+            .flat_map(|s| s.members.iter().copied())
+            .collect();
+        for x in v.inventory.iter() {
+            for o in v
+                .operatives
+                .iter()
+                .filter(|o| o.equipment.is_none() && squad.contains(&o.id))
+            {
+                m.push(Item {
+                    label: t!("cli.menu.equip", op = o.name, item = x.name, desc = x.desc),
+                    cmd: Command::Equip {
+                        op: o.id,
+                        item: Some(x.id.clone()),
+                    },
                 });
             }
         }

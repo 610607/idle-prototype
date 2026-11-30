@@ -48,10 +48,13 @@ pub enum System {
     Power,
     /// View block: 组织等级 (the organisation's level and its perks).
     OrgLevel,
+    /// View block: 反应图鉴 (the reaction codex, part of the 研究 block): open on its own before
+    /// research is.
+    Codex,
 }
 
 impl System {
-    pub const ALL: [System; 26] = [
+    pub const ALL: [System; 27] = [
         System::Dispatch,
         System::Routes,
         System::Squad,
@@ -78,6 +81,7 @@ impl System {
         System::Score,
         System::Power,
         System::OrgLevel,
+        System::Codex,
     ];
 }
 
