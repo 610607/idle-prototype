@@ -707,6 +707,17 @@ pub struct ModifierDef {
     pub core_name: String,
 }
 
+/// How a recruit's attributes are rolled: `base + roll(0..=spread) + class bias + rarity x
+/// per_rarity`, kept within `min..=max`.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct RecruitStats {
+    pub base: i32,
+    pub spread: i32,
+    pub per_rarity: i32,
+    pub min: i32,
+    pub max: i32,
+}
+
 /// What a special operative's arrival waits for (`world.json` `specials`): a number read off the
 /// cycle, which has to reach the special's `need`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1036,6 +1047,15 @@ pub struct Balance {
     pub sealed_slots: usize,
     /// 带走: how many traits a carried operative keeps, by rarity (N/R/SR/SSR).
     pub carry_traits: [usize; 4],
+    /// Recruits: how many traits a newly generated operative rolls, by rarity (N/R/SR/SSR).
+    pub trait_slots: [usize; 4],
+    /// Recruits: how each of the nine attributes is rolled.
+    pub recruit_stats: RecruitStats,
+    /// The rarity a special operative (`world.json` `specials`) always has.
+    pub special_rarity: u8,
+    /// Experience: a unit that ends a fight standing below this share of its max HP, in percent,
+    /// survived on low HP (`counters.json` `survived_low_hp`).
+    pub low_hp_survival_pct: i32,
     /// 旧人重逢池: how many operatives left behind are remembered across cycles (newest kept).
     pub old_faces_kept: usize,
     /// 旧人重逢池: chance (basis points) that a city candidate is someone remembered instead.

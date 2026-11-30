@@ -36,7 +36,7 @@ pub fn carry_cap(rarity: u8) -> usize {
 }
 
 pub fn trait_slots(rarity: u8) -> usize {
-    [1, 2, 2, 3][rarity.min(3) as usize]
+    crate::data::balance().trait_slots[rarity.min(3) as usize]
 }
 
 pub fn tactic_slots(op: &Operative) -> usize {
@@ -56,10 +56,12 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
         ])
         .unwrap_or(0) as u8;
     let rarity = rarity.max(origin.min_rarity.min(3));
+    let rs = crate::data::balance().recruit_stats;
     let mut stats = [0i32; 9];
     for s in Stat::ALL {
         let bias = class.bias.get(&s).copied().unwrap_or(0);
-        stats[s.idx()] = (35 + rng.range(0, 25) + bias + rarity as i32 * 4).clamp(15, 90);
+        stats[s.idx()] = (rs.base + rng.range(0, rs.spread) + bias + rarity as i32 * rs.per_rarity)
+            .clamp(rs.min, rs.max);
     }
     let mut traits: Vec<String> = class.fixed_traits.clone();
     if traits.is_empty() {
@@ -99,7 +101,11 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
     };
     let persona = Persona {
         name,
-        rarity: if class.side == "special" { 3 } else { rarity },
+        rarity: if class.side == "special" {
+            crate::data::balance().special_rarity
+        } else {
+            rarity
+        },
         origin: origin.label.clone(),
         origin_district: origin.district,
         origin_prof: origin.profession.map(|s| s.to_string()),
@@ -138,9 +144,10 @@ pub fn reunite(op: &mut Operative, face: &crate::mech::state::OldFace) {
         .is_some_and(|k| !k.fixed_traits.is_empty());
     let p = op.persona_mut();
     // `min_rarity` may have rolled higher: back to theirs, with the rarity's stat lift.
-    let lift = (p.rarity as i32 - face.rarity as i32).max(0) * 4;
+    let rs = crate::data::balance().recruit_stats;
+    let lift = (p.rarity as i32 - face.rarity as i32).max(0) * rs.per_rarity;
     for s in p.stats.iter_mut() {
-        *s = (*s - lift).clamp(15, 90);
+        *s = (*s - lift).clamp(rs.min, rs.max);
     }
     p.rarity = face.rarity;
     if !fixed {
@@ -363,7 +370,7 @@ pub fn battle_events(u: &crate::mech::report::UnitReport, won: Option<Event>) ->
         .map(|t| (Event::TagReceived(t), u.tags_received[t.idx()]))
         .collect();
     v.push((Event::TagsConsumed, u.tags_consumed));
-    if u.alive && u.hp * 100 < u.max_hp * 30 {
+    if u.alive && u.hp * 100 < u.max_hp * crate::data::balance().low_hp_survival_pct {
         v.push((Event::SurvivedLowHp, 1));
     }
     if let Some(w) = won {

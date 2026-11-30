@@ -22,7 +22,8 @@ fn recruit(class: &str, draw: u64, slot: u32, lock: Option<&str>, rarity: u8) ->
     let cl = &content().classes[class];
     let mut op = member(class, draw + 100, slot, Traits::Random);
     let mut rng = Rng::new(draw * 31 + slot as u64 * 7 + 5);
-    let slots = [1usize, 2, 2, 3][rarity as usize];
+    let b = idle_engine::data::balance();
+    let slots = b.trait_slots[rarity as usize];
     let mut pool: Vec<String> = cl
         .trait_pool
         .iter()
@@ -36,7 +37,11 @@ fn recruit(class: &str, draw: u64, slot: u32, lock: Option<&str>, rarity: u8) ->
     op.persona_mut().rarity = rarity;
     for s in Stat::ALL {
         op.persona_mut().stats[s.idx()] =
-            47 + rarity as i32 * 4 + cl.bias.get(&s).copied().unwrap_or(0);
+            // The middle of the roll.
+            b.recruit_stats.base
+                + b.recruit_stats.spread / 2
+                + rarity as i32 * b.recruit_stats.per_rarity
+                + cl.bias.get(&s).copied().unwrap_or(0);
     }
     op
 }
