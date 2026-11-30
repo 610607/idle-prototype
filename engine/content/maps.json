@@ -6,10 +6,10 @@
       "XXXXXXX",
       "XXXXXXX",
       "XXXGraE",
-      "Xhwgwln",
-      "XlggglX",
-      "XgcHsgX",
-      "XglgglX"
+      "Cfwgwln",
+      "YLggglX",
+      "QvcHsgX",
+      "TvlgglX"
     ],
     "legend": {
       "X": { "terrain": "barrier" },
@@ -24,15 +24,35 @@
       "a": { "terrain": "city", "district": 0, "level": 2, "former": "archive", "waves": [["rust_drone", "lamp_ghoul"]], "behind": "gate_won" },
       "E": { "terrain": "city", "district": 0, "level": 2, "waves": [["grey_hound", "ink_etcher"], ["ink_etcher"]], "behind": "gate_won" },
       "n": { "terrain": "city", "district": 0, "level": 2, "danger_bp": 13000, "waves": [["rust_drone", "signal_ghost", "signal_ghost"]], "behind": "gate_won" },
-      "G": { "terrain": "city", "district": 0, "revealed": true, "level": 2, "danger_bp": 10000, "waves": [["substation_beast"]] }
+      "G": { "terrain": "city", "district": 0, "revealed": true, "level": 2, "danger_bp": 10000, "waves": [["substation_beast"]] },
+      "f": { "terrain": "city", "district": 1, "former": "housing", "natives": 4, "waves": [["lamp_ghoul"]] },
+      "L": { "terrain": "city", "district": 1, "waves": [["lamp_ghoul"]] },
+      "v": { "terrain": "city", "district": 1, "danger_bp": 9000, "waves": [["grey_hound"]] },
+      "Q": { "terrain": "city", "district": 1, "level": 2, "waves": [["grey_hound", "lamp_ghoul"]], "behind": "nest_won" },
+      "C": { "terrain": "city", "district": 1, "level": 2, "former": "clinic", "waves": [["rust_drone", "grey_hound"]], "behind": "nest_won" },
+      "Y": { "terrain": "city", "district": 1, "level": 2, "former": "scrapyard", "waves": [["grey_hound", "grey_hound"]], "behind": "nest_won" },
+      "T": { "terrain": "city", "district": 2, "level": 3, "danger_bp": 40000, "waves": [["rust_drone", "grey_hound", "lamp_ghoul"], ["rust_drone", "rust_drone", "grey_hound"], ["signal_ghost", "signal_ghost", "rust_drone"], ["substation_beast"]], "behind": "nest_won" }
     },
     "level": 1,
     "warden": 66,
-    "districts": [{ "name": 0, "flavor": "street_smart" }],
+    "districts": [
+      { "name": 0, "flavor": "street_smart" },
+      { "name": 27, "flavor": "night_market_voice" },
+      { "name": 19, "flavor": "scavenger_eye" }
+    ],
     "crew": ["vanguard"],
     "unlocks": "tutorial",
-    "costs": { "claim_base": { "scrap": 8 }, "claim_mult_bp": 12500, "build_mult_bp": 15000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
-    "zoning": { "formal_max": 1, "size_max": 8 },
+    "costs": { "claim_base": { "scrap": 8 }, "claim_mult_bp": 11500, "build_mult_bp": 15000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
+    "zoning": { "formal_max": 1, "size_max": 8, "auto": false },
+    "adjacency": [
+      { "of": "works", "near": "works", "output_bp": 1500 },
+      { "of": "works", "near": "market", "output_bp": 1000 },
+      { "of": "medical", "near": "academic", "output_bp": 1000 },
+      { "of": "academic", "near": "works", "output_bp": -1500 }
+    ],
+    "building_upgrade": { "costs": [{ "scrap": 60, "parts": 6 }, { "scrap": 160, "parts": 40 }], "output_bp": [2500, 5000] },
+    "policies": ["night_watch_society", "market_day"],
+    "trust_policy": 50,
     "resources": { "scrap": 20, "parts": 0, "intel": 0, "crystal": 0, "medicine": 10 },
     "talent": false,
     "pass_claimable": true,
@@ -40,7 +60,7 @@
     "offline_cap_secs": 28800,
     "med_reserve": 5,
     "first_draw": ["plating", "shock_drill", "bounty"],
-    "ending": { "when": { "won_tile": { "tile": "K8" } }, "record": "north_road" },
+    "ending": { "when": { "done": { "action": "surge_held", "n": 1 } }, "record": "west_tide" },
     "script": [
       { "id": "opening", "when": "always", "hint": true },
       { "id": "first_win", "when": { "done": { "action": "route_win", "n": 1 } }, "hint": true },
@@ -86,7 +106,22 @@
       { "id": "gear", "when": { "done": { "action": "route", "n": 1 } }, "after": "etched", "give": { "item": "rift_ink", "unlock": ["equipment"] }, "hint": true },
       { "id": "equipped", "when": { "done": { "action": "equip", "n": 1 } }, "after": "gear", "hint": true },
       { "id": "second_reaction", "when": { "done": { "action": "reaction_kind", "n": 2 } }, "after": "equipped", "hint": true },
-      { "id": "nest_won", "when": { "won_tile": { "tile": "K8" } }, "hint": true }
+      { "id": "nest_won", "when": { "won_tile": { "tile": "K8" } }, "give": { "unlock": ["industry"], "resources": { "scrap": 260, "medicine": 40 } }, "hint": true },
+      { "id": "west_scrap", "when": { "own_tile": { "tile": "E9" } }, "after": "nest_won", "give": { "depot": "scrapyard" }, "hint": true },
+      { "id": "planning", "when": { "department": { "id": "planning_office" } }, "after": "west_scrap", "hint": true },
+      { "id": "moved", "when": { "done": { "action": "move", "n": 1 } }, "after": "planning", "hint": true },
+      { "id": "workshop", "when": { "built": { "facility": "workshop", "n": 1 } }, "after": "moved", "give": { "unlock": ["policy"] }, "hint": true },
+      { "id": "formal", "when": { "done": { "action": "formal", "n": 1 } }, "after": "workshop", "give": { "tile": "E9", "trust": 8, "residents": 8, "resources": { "scrap": 60, "parts": 6 } }, "hint": true },
+      { "id": "medic", "when": { "specialty": { "category": "medical", "tier": 1 } }, "after": "formal", "give": { "candidate": { "class": "medic", "free": true } }, "hint": true },
+      { "id": "medic_joined", "when": { "done": { "action": "hire", "n": 3 } }, "after": "medic", "hint": true },
+      { "id": "trusted", "when": { "trust": { "n": 50 } }, "after": "medic_joined", "hint": true },
+      { "id": "policy_set", "when": { "done": { "action": "policy", "n": 1 } }, "after": "trusted", "hint": true },
+      { "id": "upgraded", "when": { "done": { "action": "upgrade", "n": 1 } }, "after": "policy_set", "give": { "depot": "market" }, "hint": true },
+      { "id": "laid_out", "when": { "done": { "action": "auto_layout", "n": 1 } }, "after": "upgraded", "hint": true },
+      { "id": "tide_warning", "when": { "own_tile": { "tile": "E10" } }, "after": "laid_out", "give": { "unlock": ["threat", "garrison"], "tide": { "tile": "E10", "secs": 40 }, "tile": "E10", "residents": 8, "resources": { "scrap": 80 } }, "hint": true },
+      { "id": "guard_tier", "when": { "specialty": { "category": "guard", "tier": 1 } }, "after": "tide_warning", "hint": true },
+      { "id": "garrisoned", "when": { "done": { "action": "garrison", "n": 1 } }, "after": "tide_warning", "hint": true },
+      { "id": "tide_held", "when": { "done": { "action": "surge_held", "n": 1 } }, "after": "tide_warning", "hint": true }
     ],
     "pace": {
       "travel_owned": 1,
@@ -100,7 +135,7 @@
       "rest_bp": 500,
       "surge_interval": 0,
       "surge_slots": 8,
-      "tide_horizon": 0
+      "tide_horizon": 240
     }
   }
 ]

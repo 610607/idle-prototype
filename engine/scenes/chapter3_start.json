@@ -1,0 +1,12 @@
+{
+  "_doc": "Tutorial chapter three opens: the signal ghosts' nest (K8) is won, the west (old scrapyard E9, old hospital E8, the air-raid shelter E11 the tide comes from) has appeared, workshops and the like are open. Next: take E9, found the planning office, put the scrapyard from the depot back on its old plot.",
+  "map": "tutorial",
+  "elapsed_secs": 900,
+  "departments": ["dispatch_office", "research_office"],
+  "done": { "dispatch": 6, "claim": 14, "hire": 2, "heal": 6, "route": 1, "equip": 1 },
+  "own": ["I10", "G10", "H9", "G9", "H8", "H7", "I7", "J7", "K7", "F9", "F8", "F10", "H11", "K8"],
+  "script": "nest_won",
+  "hire_all": true,
+  "doctrines": ["plating", "etch"],
+  "resources": { "scrap": 160, "intel": 20, "medicine": 60 }
+}

@@ -4,7 +4,7 @@ import { Icon } from '../icons';
 import type { ArmoryView, HintView, OpView, PendingView, TideView } from '../types';
 import { WASH } from './Board';
 import { resIcon, resKeys, resName, resWith } from '../resources';
-import { Bar, Cost, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, TagIO, useCtx } from './common';
+import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, TagIO, useCtx } from './common';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
@@ -23,12 +23,16 @@ export const PENDING_ICON: Record<string, string> = {
 /** The forecast window (balance.tide_horizon) as one strip: every surge is a mark, lost ones stand out. */
 export function TideStrip() {
   const { game, view, now, open, setFocusTile } = useCtx();
-  const H = game.balance.tide_horizon;
-  const last = Math.round(H / 3600);
+  // A fast map (the tutorial) forecasts minutes ahead, by its own pace; ticks are minutes there.
+  const fast = fastPace(view);
+  const H = fast && view.pace ? view.pace.tide_horizon : game.balance.tide_horizon;
+  const unit = fast ? 60 : 3600;
+  const last = Math.max(1, Math.round(H / unit));
   const W = 480;
   const lost = view.tide.filter((e) => !e.held && !e.skipped).length;
   const x = (t: number) => 4 + ((t - now) / H) * (W - 8);
   const hours = Array.from({ length: last + 1 }, (_, k) => k);
+  const title = fast ? t('panels.tide_strip.title_min', { m: last }) : t('panels.tide_strip.title', { h: last });
   // Stack marks that land on the same few minutes.
   const lanes: number[] = [];
   const marks = view.tide
@@ -46,7 +50,7 @@ export function TideStrip() {
         <span className="section-badge">
           <Icon id="tide" />
         </span>
-        <h4>{t('panels.tide_strip.title', { h: last })}</h4>
+        <h4>{title}</h4>
         <span className="grow">
           {t('panels.tide_strip.count', { n: view.tide.length })}
           {lost ? <b className="bad">{t('panels.tide_strip.lost', { n: lost })}</b> : <span className="good">{t('panels.tide_strip.all_held')}</span>}
@@ -55,14 +59,14 @@ export function TideStrip() {
           {t('panels.tide_strip.full_table')}
         </button>
       </div>
-      <svg viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" role="img" aria-label={t('panels.tide_strip.aria', { h: last })}>
+      <svg viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" role="img" aria-label={title}>
         <rect x={0} y={4} width={W} height={22} fill="var(--sunk)" />
         {hours.map((h) => (
           <g key={h}>
-            <rect x={x(now + h * 3600) - 0.5} y={h % 4 === 0 ? 4 : 20} width={1} height={h % 4 === 0 ? 22 : 6} fill="var(--line)" />
-            {h % 3 === 0 ? (
-              <text x={x(now + h * 3600)} y={38} textAnchor={h === 0 ? 'start' : h === last ? 'end' : 'middle'}>
-                {h === 0 ? t('panels.tide_strip.now') : fmtClock(now + h * 3600)}
+            <rect x={x(now + h * unit) - 0.5} y={fast || h % 4 === 0 ? 4 : 20} width={1} height={fast || h % 4 === 0 ? 22 : 6} fill="var(--line)" />
+            {fast || h % 3 === 0 ? (
+              <text x={x(now + h * unit)} y={38} textAnchor={h === 0 ? 'start' : h === last ? 'end' : 'middle'}>
+                {h === 0 ? t('panels.tide_strip.now') : fast ? t('panels.tide_strip.in_min', { m: h }) : fmtClock(now + h * unit)}
               </text>
             ) : null}
           </g>
@@ -629,6 +633,22 @@ export function DistrictsPanel() {
               ) : null}
               {!d.formal ? <span className="chip">{t('panels.districts.side')}</span> : null}
             </div>
+            {d.owned > 0 && shows(view, 'layout') ? (
+              <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  className="chip"
+                  title={t('panels.districts.auto_hint')}
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    run({ cmd: 'auto_layout', district: d.id }, t('panels.districts.auto_done'));
+                  }}
+                >
+                  {t('panels.districts.auto')}
+                </span>
+              </div>
+            ) : null}
             {d.specialty?.length ? (
               <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {d.specialty.map((sp) => (

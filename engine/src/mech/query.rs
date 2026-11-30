@@ -368,6 +368,33 @@ impl Cycle {
         }
     }
 
+    /// Whether the building in use on a tile carries a 钉子 (自动摆放 leaves it alone).
+    pub fn building_pinned(&self, i: u16) -> bool {
+        self.in_site(i, IN_USE)
+            .and_then(|e| self.entities.get(e))
+            .is_some_and(|e| e.state.pinned)
+    }
+
+    /// Put a 钉子 on the building in use on a tile, or take it off; false when there is none.
+    pub fn pin_building(&mut self, i: u16, on: bool) -> bool {
+        match self
+            .in_site(i, IN_USE)
+            .and_then(|e| self.entities.get_mut(e))
+        {
+            Some(e) => {
+                e.state.pinned = on;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// A new building of this kind straight into the depot (a scripted gift).
+    pub fn into_depot(&mut self, def: &str) {
+        let id = self.instance(def);
+        self.append(DEPOT, id);
+    }
+
     /// Levels above the first over every building in use on our ground.
     pub fn building_grades(&self) -> i32 {
         self.owned_tiles()

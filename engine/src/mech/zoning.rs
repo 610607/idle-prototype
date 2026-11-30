@@ -44,7 +44,9 @@ pub fn on_claim(state: &mut GameState, tile: u16) {
         .districts()
         .filter(|x| x.id != d && x.formal && world::district_owned(cy, x.id) > 0)
         .count();
-    let formal = others < caps(cy).formal_max;
+    let c = caps(cy);
+    // Without `auto` no district is formal until the player says so.
+    let formal = c.auto && others < c.formal_max;
     set(state, d, formal);
 }
 

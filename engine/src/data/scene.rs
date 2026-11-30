@@ -169,6 +169,21 @@ pub struct Patch {
     /// 盖建筑：格子 → 设施 id（`facilities.json`，住宅也算），免费，和玩家建造走同一个入口。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub build: BTreeMap<String, String>,
+    /// 从库房摆出来：格子 → 设施 id（库房里要有这一种），和玩家摆回走同一个入口。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub place: BTreeMap<String, String>,
+    /// 立为正式街区的街区编号（和玩家立区走同一个入口）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub formal: Vec<u16>,
+    /// 建筑等级：格子 → 等级（2 是升过一次），不花钱，不看专精。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub levels: BTreeMap<String, i32>,
+    /// 打了钉子的建筑所在的格子。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pins: Vec<TileRef>,
+    /// 街区政策：街区编号 → 政策 id（不看信任）。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub policies: BTreeMap<u16, String>,
     /// 队员名单：写了就整张换掉开局的队员（场景用）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crew: Option<Vec<OpSpec>>,
@@ -184,6 +199,10 @@ pub struct Patch {
     /// 把候选池里的人全部招进来（免费）。
     #[serde(default, skip_serializing_if = "is_false")]
     pub hire_all: bool,
+    /// 驻守：格子 → 职业，名单上这个职业的第一个人（先找板凳上的）去驻守这一格；在
+    /// `hire_all` 之后，所以编排送来的人也能派。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub guards: BTreeMap<String, String>,
     /// 手里的学说（`doctrines.json`），加在已有的后面。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub doctrines: Vec<String>,
@@ -308,6 +327,14 @@ const FILES: &[(&str, &str)] = &[
     (
         "chapter2_reaction",
         include_str!("../../scenes/chapter2_reaction.json"),
+    ),
+    (
+        "chapter3_eve",
+        include_str!("../../scenes/chapter3_eve.json"),
+    ),
+    (
+        "chapter3_start",
+        include_str!("../../scenes/chapter3_start.json"),
     ),
     (
         "collapse_eve",

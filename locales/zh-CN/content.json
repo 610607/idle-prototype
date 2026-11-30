@@ -605,15 +605,17 @@
   "department.research_office.name": "研究部门",
   "department.research_office.desc": "有人专门盯着卷宗以后，情报一够就自动研究下一项，三条学说等你回来挑。",
   "department.planning_office.name": "规划部门",
-  "department.planning_office.desc": "以后管挪建筑、自动摆放和岗位。现在还没接上。",
+  "department.planning_office.desc": "管重摆：建筑随便挪、不花钱，一键自动摆放，打了钉子的不动。",
   "department.personnel_office.name": "人事部门",
   "department.personnel_office.desc": "以后按条件自动招人。现在还没接上。",
   "department.defense_office.name": "守备部门",
   "department.defense_office.desc": "以后自动反击、存守备的阵型。现在还没接上。",
   "unlock.threat.name": "威胁",
   "unlock.threat.hint": "地盘越亮，城底那个存在看得越清楚；来潮跟着它变强。",
-  "record.north_road.did": "打下信号幽灵的巢",
-  "record.north_road.got": "开放正式局",
   "record.glass_heart.did": "打下折光之心",
-  "record.glass_heart.got": "开放玻璃族第二层和第二个族"
+  "record.glass_heart.got": "开放玻璃族第二层和第二个族",
+  "unlock.layout.name": "重摆",
+  "unlock.layout.hint": "建筑随便挪、收进库房、自动摆放，打了钉子的不动。",
+  "record.west_tide.did": "守住西街的第一次来潮",
+  "record.west_tide.got": "开放正式局"
 }

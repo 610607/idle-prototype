@@ -412,5 +412,18 @@
   "cli.debug.ok": "调试命令 {json}：好了",
   "cli.debug.fail": "调试命令 {json}：没做成：{err}",
   "cli.debug.fight_result": "结果：{outcome}，打掉 {cleared}/{total} 波，{rounds} 回合",
-  "cli.session.err.debug": "这是调试局（从调试场景搭的或用过调试命令），不能当试玩会话玩"
+  "cli.session.err.debug": "这是调试局（从调试场景搭的或用过调试命令），不能当试玩会话玩",
+  "cli.cmd.auto_layout": "自动摆放：一个自己的街区里，库房里的建筑先摆到街区腾得出的民居格上，再把没打钉子的建筑两两对调，直到旧址加成和邻格联动不能再多（不花钱；告急的格子不动）",
+  "cli.cmd.pin_building": "给一格上的建筑打钉子（on 写 true），自动摆放就不挪它；false 拔掉",
+  "cli.board.pinned": "  打了钉子的：{list}",
+  "cli.board.pinned_one": "{tile} {name}",
+  "cli.menu.move_former": "把「{name}」从 {from} 挪回旧址 {to}（旧址产出 +{pct}%，不花钱）",
+  "cli.menu.auto_layout": "{district}自动摆放（{moves}）",
+  "cli.menu.auto_layout_to": "{name}到 {tile}",
+  "cli.menu.pin": "给 {tile} 的「{name}」打钉子（自动摆放不挪它）",
+  "cli.menu.unpin": "拔掉 {tile} 的「{name}」上的钉子",
+  "cli.board.tide_secs": "接下来 {span} 内来潮 {n} 次，预报会失守 {lost} 次{list}",
+  "cli.board.tide_one_secs": "{tile}（{when}后，从 {from} 来，{result}）",
+  "cli.board.tide_holds": "预报守得住",
+  "cli.board.tide_falls": "第{wave}/{waves}波守不住，镇守度{before}→{after}"
 }

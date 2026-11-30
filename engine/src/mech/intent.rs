@@ -188,6 +188,16 @@ pub enum Command {
         tile: u16,
         district: u16,
     },
+    /// 自动摆放 (`mech::layout::auto`): the buildings of a district of ours, the pinned ones
+    /// aside, change places (and come out of the depot) until no swap makes it better.
+    AutoLayout {
+        district: u16,
+    },
+    /// 钉子: 自动摆放 leaves the building on this tile where it is (or no longer does).
+    PinBuilding {
+        tile: u16,
+        on: bool,
+    },
     /// Found a department (`departments.json`): it stays with the organisation.
     FoundDepartment {
         department: String,
@@ -221,11 +231,13 @@ impl Command {
             Command::SetSquad { .. } => Some(System::Squad),
             Command::Garrison { .. } => Some(System::Garrison),
             Command::Claim { .. } => Some(System::Claim),
-            Command::Build { .. }
-            | Command::MoveBuilding { .. }
+            Command::Build { .. } | Command::UpgradeBuilding { .. } => Some(System::Build),
+            // Rearranging comes with the planning office (docs/unlocks.md).
+            Command::MoveBuilding { .. }
             | Command::StoreBuilding { .. }
-            | Command::UpgradeBuilding { .. }
-            | Command::PlaceBuilding { .. } => Some(System::Build),
+            | Command::PlaceBuilding { .. }
+            | Command::AutoLayout { .. }
+            | Command::PinBuilding { .. } => Some(System::Layout),
             Command::Counter { .. } | Command::Abandon { .. } => Some(System::Counter),
             Command::SetDial { .. } => Some(System::Dial),
             Command::Hire { .. } | Command::Dismiss { .. } => Some(System::Hire),

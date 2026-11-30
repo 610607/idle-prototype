@@ -112,11 +112,12 @@ fn check_contiguity(state: &mut GameState) {
         if d.contiguous {
             continue;
         }
-        if state
-            .cycle
-            .district_tiles(d.id)
-            .all(|t| state.cycle.is_owned(t))
-        {
+        // A district whose tiles a fixed map has not laid down yet (`behind`) is not joined up.
+        let joined = {
+            let mut tiles = state.cycle.district_tiles(d.id).peekable();
+            tiles.peek().is_some() && tiles.all(|t| state.cycle.is_owned(t))
+        };
+        if joined {
             let name = d.name.clone();
             let first = !d.ever_contiguous;
             state.cycle.district_mut(di as u16).contiguous = true;
@@ -731,9 +732,31 @@ pub fn seal(state: &mut GameState, item: &str, on: bool) -> ActResult {
     Ok(())
 }
 
+/// Whether this cycle's map lets a district choose the policy (a fixed map may name a few,
+/// `MapDef::policies`; otherwise every policy is offered).
+pub fn policy_offered(state: &GameState, policy: &str) -> bool {
+    state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .is_none_or(|m| m.policies.is_empty() || m.policies.iter().any(|p| p == policy))
+}
+
+/// The trust a formal district needs before it may choose a policy: the fixed map's own, or
+/// `balance.json`'s `trust_policy`.
+pub fn trust_policy(state: &GameState) -> i32 {
+    state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .and_then(|m| m.trust_policy)
+        .unwrap_or(balance().trust_policy)
+}
+
 /// Read-only check shared by the command and the view's policy list.
 pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> ActResult {
-    let b = balance();
     let c = content();
     let d = state
         .cycle
@@ -743,10 +766,13 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
         if !d.formal {
             return Err(t!("err.zoning_informal"));
         }
-        if d.trust < b.trust_policy {
-            return Err(t!("err.policy_trust", n = b.trust_policy));
+        if d.trust < trust_policy(state) {
+            return Err(t!("err.policy_trust", n = trust_policy(state)));
         }
         let def = c.policy(p).ok_or_else(|| t!("err.no_policy"))?;
+        if !policy_offered(state, p) {
+            return Err(t!("err.policy_not_here"));
+        }
         if def.cohabit {
             let near_rift = state.cycle.district_tiles(d.id).any(|t| {
                 board::neighbors(t).any(|n| {

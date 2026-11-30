@@ -8,6 +8,7 @@ use crate::data::{content, hooks, Resources};
 use crate::mech::state::{GameState, Terrain};
 use crate::mech::world;
 use crate::t;
+use std::collections::BTreeMap;
 
 use crate::mech::wiring::ActResult;
 
@@ -79,6 +80,180 @@ pub fn place(state: &mut GameState, tile: u16, facility: &str) -> ActResult {
     Ok(())
 }
 
+/// `Command::PinBuilding`: a 钉子 on the building of a tile of ours (自动摆放 leaves it where it
+/// is), or off again.
+pub fn pin(state: &mut GameState, tile: u16, on: bool) -> ActResult {
+    plot(state, tile)?;
+    if state.cycle.facility_on(tile).is_none() {
+        return Err(t!("err.layout_nothing", tile = board::label(tile)));
+    }
+    if state.cycle.building_pinned(tile) == on {
+        return Err(t!("err.pin_same"));
+    }
+    state.cycle.pin_building(tile, on);
+    Ok(())
+}
+
+/// The facility in use on every tile of ours not in alert (自动摆放's picture of the city).
+fn standing(cy: &crate::mech::state::Cycle) -> BTreeMap<u16, &'static str> {
+    cy.owned_tiles()
+        .filter(|t| !cy.is_alert(*t))
+        .filter_map(|t| {
+            let f = cy.facility_on(t)?;
+            content().facility(f).map(|d| (t, d.id.as_str()))
+        })
+        .collect()
+}
+
+/// What a building of `def` on `tile` is worth for 自动摆放, in basis points of its output: its
+/// old plot (`former_bonus_bp`; it also counts twice toward the district's specialty) and its
+/// 邻格联动 with the buildings `at` holds on its four sides.
+fn worth(
+    cy: &crate::mech::state::Cycle,
+    at: &BTreeMap<u16, &'static str>,
+    tile: u16,
+    def: &crate::data::FacilityDef,
+) -> i64 {
+    let mut v = 0;
+    if cy.tile(tile).former.as_deref() == Some(def.id.as_str()) {
+        v += crate::data::balance().former_bonus_bp as i64;
+    }
+    let Some(cat) = def.category.as_deref() else {
+        return v;
+    };
+    for r in crate::mech::specialty::rules(cy)
+        .iter()
+        .filter(|r| r.of == cat)
+    {
+        let near = board::neighbors(tile).any(|n| {
+            at.get(&n)
+                .and_then(|f| content().facility(f))
+                .and_then(|f| f.category.as_deref())
+                == Some(r.near.as_str())
+        });
+        if near {
+            v += r.output_bp as i64;
+        }
+    }
+    v
+}
+
+/// The worth of every building in `at` (see [`worth`]).
+fn total(cy: &crate::mech::state::Cycle, at: &BTreeMap<u16, &'static str>) -> i64 {
+    at.iter()
+        .filter_map(|(t, f)| content().facility(f).map(|d| worth(cy, at, *t, d)))
+        .sum()
+}
+
+/// `Command::AutoLayout` (自动摆放): within one district of ours, buildings waiting in the depot
+/// go onto homes the district can spare (it keeps a roof over everyone), then the buildings
+/// without a 钉子 change places two at a time while a swap makes the district's [`worth`] larger,
+/// the best swap first. Tiles in alert stay as they are. Nothing to improve is not an error: the
+/// event says so.
+pub fn auto(state: &mut GameState, district: u16) -> ActResult {
+    let cy = &state.cycle;
+    cy.district_opt(district)
+        .ok_or_else(|| t!("err.no_district"))?;
+    if world::district_owned(cy, district) == 0 {
+        return Err(t!("err.zoning_not_ours"));
+    }
+    let free: Vec<u16> = cy
+        .district_tiles(district)
+        .filter(|t| plot(state, *t).is_ok() && !cy.building_pinned(*t))
+        .collect();
+    let mut moved = 0;
+    let cap = crate::data::balance().housing_capacity;
+    loop {
+        let calc = crate::mech::economy::calc(state);
+        let cy = &state.cycle;
+        let spare = calc
+            .districts
+            .iter()
+            .find(|d| d.id == district)
+            .map_or(0, |d| d.housing - cy.district(district).population);
+        let homes: Vec<u16> = free.iter().copied().filter(|t| cy.is_housing(*t)).collect();
+        let kind = cy
+            .depot()
+            .find_map(|(_, f)| content().facility(f).map(|d| d.id.as_str()));
+        let (Some(kind), true) = (kind, spare >= cap && !homes.is_empty()) else {
+            break;
+        };
+        let at = standing(cy);
+        let base = total(cy, &at);
+        let best = homes
+            .iter()
+            .map(|h| {
+                let mut with = at.clone();
+                with.insert(*h, kind);
+                (total(cy, &with) - base, std::cmp::Reverse(*h))
+            })
+            .max()
+            .map(|(_, h)| h.0)
+            .expect("homes are not empty");
+        place(state, best, kind)?;
+        moved += 1;
+    }
+    for _ in 0..free.len() * free.len() {
+        let cy = &state.cycle;
+        let at = standing(cy);
+        let base = total(cy, &at);
+        let mut best: Option<(i64, u16, u16)> = None;
+        for (k, &a) in free.iter().enumerate() {
+            for &b in &free[k + 1..] {
+                if !at.contains_key(&a) && !at.contains_key(&b) {
+                    continue;
+                }
+                let mut with = at.clone();
+                let (fa, fb) = (with.remove(&a), with.remove(&b));
+                if let Some(f) = fa {
+                    with.insert(b, f);
+                }
+                if let Some(f) = fb {
+                    with.insert(a, f);
+                }
+                let gain = total(cy, &with) - base;
+                if gain > 0 && best.is_none_or(|(g, _, _)| gain > g) {
+                    best = Some((gain, a, b));
+                }
+            }
+        }
+        let Some((_, a, b)) = best else { break };
+        state.cycle.swap_buildings(a, b);
+        let (x, y) = (state.cycle.tile(a).staff, state.cycle.tile(b).staff);
+        state.cycle.tile_mut(a).staff = y;
+        state.cycle.tile_mut(b).staff = x;
+        moved += 1;
+    }
+    world::reveal_frontier(&mut state.cycle);
+    let name = state.cycle.district(district).name.clone();
+    let text = if moved > 0 {
+        crate::txt!("event.layout.auto", district = name, n = moved)
+    } else {
+        crate::txt!("event.layout.auto_same", district = name)
+    };
+    state.event(crate::mech::state::EventKind::Info, text, None, None, None);
+    Ok(())
+}
+
+/// What 自动摆放 would do to a district, without doing it: each building that would end up on a
+/// different tile, as (facility id, tile). Empty when nothing would move; `None` when the command
+/// would be refused.
+pub fn auto_preview(state: &GameState, district: u16) -> Option<Vec<(String, u16)>> {
+    let mut copy = state.clone();
+    copy.trace = None;
+    auto(&mut copy, district).ok()?;
+    let (before, after) = (&state.cycle, &copy.cycle);
+    Some(
+        after
+            .owned_tiles()
+            .filter_map(|t| {
+                let f = after.facility_on(t)?;
+                (before.facility_on(t) != Some(f)).then(|| (f.to_string(), t))
+            })
+            .collect(),
+    )
+}
+
 /// What stands between a building and its next level.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
@@ -90,6 +265,15 @@ pub enum Step {
     Ready(Resources),
 }
 
+/// The 建筑升级 table of this cycle: the fixed map's own, or `balance.json`'s.
+pub fn table(cy: &crate::mech::state::Cycle) -> &'static crate::data::BuildingUpgrade {
+    cy.map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .and_then(|m| m.building_upgrade.as_ref())
+        .unwrap_or(&crate::data::balance().building_upgrade)
+}
+
 /// 建筑升级: what the level of the building on a tile adds to its numbers, in basis points (0 at
 /// level one, and for a tile with no building).
 pub fn grade_bp(cy: &crate::mech::state::Cycle, tile: u16) -> i64 {
@@ -97,7 +281,7 @@ pub fn grade_bp(cy: &crate::mech::state::Cycle, tile: u16) -> i64 {
     if grade == 0 {
         return 0;
     }
-    let up = &crate::data::balance().building_upgrade.output_bp;
+    let up = &table(cy).output_bp;
     up.get(grade - 1).or(up.last()).copied().unwrap_or(0) as i64
 }
 
@@ -122,7 +306,7 @@ pub fn scales(def: &crate::data::FacilityDef) -> bool {
 /// something for have levels (`scales`); level n+1 asks for tier n of the building's category
 /// in its district.
 pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
-    let up = &crate::data::balance().building_upgrade;
+    let up = table(cy);
     let Some(def) = cy.facility_on(tile).and_then(|f| content().facility(f)) else {
         return Step::None;
     };

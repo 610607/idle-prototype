@@ -96,14 +96,22 @@ fn category_on(cy: &Cycle, tile: u16) -> Option<&'static str> {
     def.category.as_deref()
 }
 
+/// The 邻格联动 rules of this cycle: the fixed map's own, or `balance.json`'s.
+pub fn rules(cy: &Cycle) -> &'static [crate::data::Adjacency] {
+    cy.map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .and_then(|m| m.adjacency.as_deref())
+        .unwrap_or(&balance().adjacency)
+}
+
 /// 邻格联动: what a building of definition `def` gets on `tile` from the buildings on its four
 /// sides (`balance.json` `adjacency`), one link per rule.
 pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
     let Some(cat) = def.category.as_deref() else {
         return Vec::new();
     };
-    balance()
-        .adjacency
+    rules(cy)
         .iter()
         .filter(|r| r.of == cat)
         .filter_map(|r| {

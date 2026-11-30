@@ -1,0 +1,20 @@
+{
+  "_doc": "Tutorial chapter three, just before its end: the west is a formal district (scrapyard back on its old plot, a workshop beside it, the clinic back on the old hospital and raised a level with a pin in it, a market placed by auto layout, barricade and outpost, the night watch policy), the medic holds E10 and the first tide from the air-raid shelter reaches E10 in a few seconds.",
+  "map": "tutorial",
+  "elapsed_secs": 1380,
+  "departments": ["dispatch_office", "research_office", "planning_office"],
+  "done": { "dispatch": 6, "claim": 19, "hire": 3, "heal": 6, "route": 1, "equip": 1, "move": 1, "formal": 1, "policy": 1, "upgrade": 1, "auto_layout": 1 },
+  "own": ["I10", "G10", "H9", "G9", "H8", "H7", "I7", "J7", "K7", "F9", "F8", "F10", "H11", "K8", "F11", "E9", "E8", "E10"],
+  "script": "tide_warning",
+  "place": { "E9": "scrapyard", "G9": "market" },
+  "build": { "F9": "workshop", "E8": "clinic", "E10": "barricade", "F10": "outpost" },
+  "formal": [1],
+  "levels": { "E8": 2 },
+  "pins": ["E8"],
+  "policies": { "1": "night_watch_society" },
+  "hire_all": true,
+  "guards": { "E10": "medic" },
+  "doctrines": ["plating", "etch"],
+  "resources": { "scrap": 120, "parts": 20, "intel": 20, "medicine": 60 },
+  "run_secs": 33
+}

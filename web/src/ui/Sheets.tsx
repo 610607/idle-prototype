@@ -671,7 +671,7 @@ function DistrictPolicy({ d }: { d: DistrictView }) {
   const { game, run } = useCtx();
   const [dry, setDry] = useState<{ id: string | null; r: DryRun } | null>(null);
   return (
-    <Section title={t('sheets.policy.title')} icon="policy" tone="hazard" hint={d.policy_unlocked ? (d.policy ? t('sheets.policy.set') : t('sheets.policy.open')) : t('sheets.policy.locked', { n: game.balance.trust_policy })}>
+    <Section title={t('sheets.policy.title')} icon="policy" tone="hazard" hint={d.policy_unlocked ? (d.policy ? t('sheets.policy.set') : t('sheets.policy.open')) : (d.policy_options?.find((p) => p.reason)?.reason ?? t('sheets.policy.locked', { n: game.balance.trust_policy }))}>
       <div className="stack" style={{ gap: 6 }}>
         {(d.policy_options ?? []).map((p) => (
           <button

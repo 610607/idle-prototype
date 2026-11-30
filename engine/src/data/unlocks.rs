@@ -51,10 +51,12 @@ pub enum System {
     /// View block: 反应图鉴 (the reaction codex, part of the 研究 block): open on its own before
     /// research is.
     Codex,
+    /// 重摆: moving buildings between tiles, the depot, 自动摆放 and 钉子 (the planning office).
+    Layout,
 }
 
 impl System {
-    pub const ALL: [System; 27] = [
+    pub const ALL: [System; 28] = [
         System::Dispatch,
         System::Routes,
         System::Squad,
@@ -82,6 +84,7 @@ impl System {
         System::Power,
         System::OrgLevel,
         System::Codex,
+        System::Layout,
     ];
 }
 
@@ -113,6 +116,18 @@ pub enum Action {
     ReactionKind,
     /// Equipment put on by the player.
     Equip,
+    /// Buildings moved by the player (`Command::MoveBuilding`).
+    Move,
+    /// 立区 by the player (`Command::SetFormal` on).
+    Formal,
+    /// Policies chosen by the player (`Command::SetPolicy` with one).
+    Policy,
+    /// Building levels bought by the player (`Command::UpgradeBuilding`).
+    Upgrade,
+    /// 自动摆放 run by the player (`Command::AutoLayout`).
+    AutoLayout,
+    /// Operatives stationed by the player (`Command::Garrison` on a tile).
+    Garrison,
 }
 
 /// When an unlock opens. A closed list: a new kind of condition is a new variant here and its
@@ -160,6 +175,11 @@ pub enum Condition {
         #[serde(deserialize_with = "tile_ref")]
         tile: u16,
     },
+    /// 街区专精: a formal district of ours has reached `tier` of this building category.
+    Specialty { category: String, tier: i32 },
+    /// A formal district of ours trusts us at least `n` (the policy slot opens at
+    /// `balance.json`'s `trust_policy`).
+    Trust { n: i32 },
 }
 
 /// A board tile in a content file: its index, or its label (`"H7"`: column letter, row number).
@@ -230,6 +250,9 @@ pub struct Profile {
     /// Conditions that differ from the registry's in this profile.
     #[serde(default)]
     pub when: BTreeMap<String, Condition>,
+    /// Founding conditions of departments that differ from `departments.json`'s in this profile.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub departments: BTreeMap<String, Condition>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -438,6 +461,22 @@ impl Departments {
                         ));
                     }
                 }
+            }
+            for (did, c) in &p.departments {
+                if self.get(did).is_none() {
+                    errs.push(format!("profile {pid}: unknown department {did}"));
+                }
+                if matches!(c, Condition::Never) {
+                    errs.push(format!(
+                        "profile {pid}: department {did} can never be founded"
+                    ));
+                }
+                check_condition(
+                    &mut errs,
+                    &format!("department {did} (profile {pid})"),
+                    c,
+                    &facility_ok,
+                );
             }
         }
         errs

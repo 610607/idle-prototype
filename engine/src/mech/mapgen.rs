@@ -519,7 +519,8 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
                 flavor: d.flavor.clone(),
                 contiguous: false,
                 ever_contiguous: false,
-                formal: true,
+                // A map whose districts only become formal when the player says so.
+                formal: map.zoning.is_none_or(|z| z.auto),
             }
         })
         .collect();

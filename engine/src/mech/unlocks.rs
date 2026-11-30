@@ -164,6 +164,14 @@ fn action_of(cmd: &Command) -> Option<Action> {
         Command::Research => Some(Action::Research),
         Command::Heal { .. } => Some(Action::Heal),
         Command::Equip { item: Some(_), .. } => Some(Action::Equip),
+        Command::MoveBuilding { .. } | Command::PlaceBuilding { .. } => Some(Action::Move),
+        Command::SetFormal { on: true, .. } => Some(Action::Formal),
+        Command::SetPolicy {
+            policy: Some(_), ..
+        } => Some(Action::Policy),
+        Command::UpgradeBuilding { .. } => Some(Action::Upgrade),
+        Command::AutoLayout { .. } => Some(Action::AutoLayout),
+        Command::Garrison { tile: Some(_), .. } => Some(Action::Garrison),
         _ => None,
     }
 }
@@ -246,6 +254,25 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
                     .and_then(|a| a.stop.as_ref())
                     .is_some_and(|st| st.tile == Some(*tile))
         })),
+        // The best tier any formal district of ours has reached in this category.
+        Condition::Specialty { category, tier } => (
+            cy.districts()
+                .filter(|d| d.formal && crate::mech::world::district_owned(cy, d.id) > 0)
+                .flat_map(|d| crate::mech::specialty::of(cy, d.id))
+                .filter(|l| &l.category == category)
+                .map(|l| l.tier as i32)
+                .max()
+                .unwrap_or(0),
+            *tier,
+        ),
+        Condition::Trust { n } => (
+            cy.districts()
+                .filter(|d| d.formal && crate::mech::world::district_owned(cy, d.id) > 0)
+                .map(|d| d.trust)
+                .max()
+                .unwrap_or(0),
+            *n,
+        ),
     };
     Some((have.min(need), need))
 }
@@ -355,9 +382,21 @@ pub fn department_shown(state: &GameState, d: &DepartmentDef) -> bool {
     d.shown_after.as_deref().is_none_or(|u| is_open(state, u))
 }
 
+/// A department's founding condition in this game: the start profile's own, or its
+/// `departments.json` one.
+pub fn department_when<'a>(state: &GameState, d: &'a DepartmentDef) -> &'a Condition {
+    state
+        .cycle
+        .unlocks
+        .as_ref()
+        .and_then(|u| content().unlocks.profile(&u.profile))
+        .and_then(|p| p.departments.get(&d.id))
+        .unwrap_or(&d.when)
+}
+
 /// Progress toward founding a department, as (have, need).
 pub fn department_progress(state: &GameState, d: &DepartmentDef) -> (i32, i32) {
-    progress(state, &d.when).unwrap_or((0, 1))
+    progress(state, department_when(state, d)).unwrap_or((0, 1))
 }
 
 /// Whether a department could be founded now, and why not.

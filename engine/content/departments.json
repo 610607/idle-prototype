@@ -29,9 +29,9 @@
       "id": "planning_office",
       "when": { "done": { "action": "build", "n": 6 } },
       "cost": { "scrap": 40 },
-      "grants": [],
+      "grants": ["layout"],
       "shown_after": "industry",
-      "wired": false
+      "wired": true
     },
     {
       "id": "personnel_office",

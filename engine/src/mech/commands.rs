@@ -94,6 +94,8 @@ pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
             crate::mech::zoning::set_formal(state, *district, *on)
         }
         Command::Zone { tile, district } => crate::mech::zoning::zone(state, *tile, *district),
+        Command::AutoLayout { district } => crate::mech::layout::auto(state, *district),
+        Command::PinBuilding { tile, on } => crate::mech::layout::pin(state, *tile, *on),
         Command::FoundDepartment { department } => crate::mech::unlocks::found(state, department),
         Command::LeaveMap => sim::leave_map(state),
     };

@@ -266,6 +266,14 @@
   "unlock.cond.done.reaction": "触发 {n} 次反应",
   "unlock.cond.done.reaction_kind": "触发 {n} 种反应",
   "unlock.cond.done.equip": "装备 {n} 次",
+  "unlock.cond.done.move": "挪或摆 {n} 次建筑",
+  "unlock.cond.done.formal": "立 {n} 个街区",
+  "unlock.cond.done.policy": "定 {n} 次政策",
+  "unlock.cond.done.upgrade": "升 {n} 次建筑",
+  "unlock.cond.done.auto_layout": "自动摆放 {n} 次",
+  "unlock.cond.done.garrison": "派 {n} 次驻扎",
+  "unlock.cond.specialty": "一个街区的{name}到 {tier} 档",
+  "unlock.cond.trust": "一个街区的信任到 {n}",
   "view.pending.claim_quiet": "{tile} 可占领",
   "err.dispatch_far": "{tile} 不挨着自己的地（告急的不算）：单次出击只能打隔壁的格子",
   "err.dispatch_claimable": "{tile} 已经可以占领了：占下它就行，不用再打",
@@ -286,5 +294,7 @@
   "err.debug.no_class_change": "调试命令不能改职业",
   "err.debug.no_surge": "这一格不会来潮（不在边境上）",
   "err.debug.nobody": "没有能出战的人",
-  "err.debug.no_foes": "这一格没有敌人，手填敌人再打"
+  "err.debug.no_foes": "这一格没有敌人，手填敌人再打",
+  "err.pin_same": "这座建筑已经是这样了",
+  "err.policy_not_here": "这张地图上的街区只能从给定的几条政策里选"
 }

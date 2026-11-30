@@ -41,10 +41,12 @@
 | `{"department": {"id": "…"}}` | 这个部门成立了（见下面“部门”） | 0/1 |
 | `{"low_hp": {"pct": 50}}` | 花名册上有人倒下了，或者血量低于生命上限的 pct% | 0/1 |
 | `{"stopped_at": {"tile": "H7"}}` | 某支小队上一趟停在这一格前面（那一仗不是稳赢） | 0/1 |
+| `{"specialty": {"category": "medical", "tier": 1}}` | 自己有地的某个正式街区，这一类建筑（`facilities.json` 的 `category`）到了这一档专精（第三章加） | 最好的档/tier |
+| `{"trust": {"n": 50}}` | 自己有地的某个正式街区信任到了 n（第三章加） | 最高的信任/n |
 
 写格子的地方（`own_tile`、`won_tile`、`stopped_at`，以及编排里的 `tile`）可以写棋盘下标，也可以写格子的标签（`"H7"`：列字母、行号），读进来都是下标。
 
-`done` 能数的事（`data::unlocks::Action`）：`dispatch`（亲手派遣，`Command::Dispatch`）、`route`（玩家设的路线，`set_route` 不空）、`claim`、`build`、`hire`、`heal`（玩家的命令，规章代做的不算，用药线治的也不算）、`research`、`surge_held`、`route_win`（后三样读这一轮已有的统计）。前六样的计数在 `Cycle::done`，每一轮清零；有没有解锁状态都记（部门的条件要读）。`won_tile` 只在有解锁状态的局里记。
+`done` 能数的事（`data::unlocks::Action`）：`dispatch`（亲手派遣，`Command::Dispatch`）、`route`（玩家设的路线，`set_route` 不空）、`claim`、`build`、`hire`、`heal`（玩家的命令，规章代做的不算，用药线治的也不算）、`research`、`surge_held`、`route_win`（后三样读这一轮已有的统计）；第三章加了 `move`（挪建筑或从库房摆回，`move_building`、`place_building`）、`formal`（立区）、`policy`（定政策）、`upgrade`（建筑升级）、`auto_layout`（自动摆放）、`garrison`（派人驻扎）。前六样的计数在 `Cycle::done`，每一轮清零；有没有解锁状态都记（部门的条件要读）。`won_tile` 只在有解锁状态的局里记。
 
 加一种条件：数据层的 `Condition` 加一个变体，`mech/unlocks.rs` 的 `progress` 里算进度，`client/view.rs` 的 `cond_text` 和 `locales/` 里的 `unlock.cond.*` 写它的说法。
 
@@ -59,7 +61,7 @@
 
 固定地图在 `maps.json` 里用 `"unlocks": "<档案 id>"` 写开局用哪个档案，不写是 `default`；`sim::start_map`（`sim::new_map_game`、`Engine::new_map`、文字版 `--map`、网页 `?map=`）按它设解锁状态。校验要求档案存在。
 
-档案还可以有 `when`：`{解锁 id: 条件}`，这个档案里换掉登记表的条件（给 S7 正式局的壳用：那里第二章以后的系统写 `never`）。
+档案还可以有 `when`：`{解锁 id: 条件}`，这个档案里换掉登记表的条件（给 S7 正式局的壳用：那里第二章以后的系统写 `never`）；`departments`：`{部门 id: 条件}`，这个档案里换掉部门的成立条件（第三章：教学关的规划部门是“占下 2 块曾是废材站的地”，正式局照旧是“建造 6 次”）。
 
 ## 第一版的登记表
 
@@ -89,7 +91,8 @@
 | `arsenal` | 军械 | | never |
 | `tasks` | 见习任务 | | never |
 | `retire` | 退役、锁定、封存 | | never |
-| `threat` | 局面块“威胁”和来潮预报（`threat`：局面数据的 `threat`、`tide`） | | never（第三章） |
+| `threat` | 局面块“威胁”和来潮预报（`threat`：局面数据的 `threat`、`tide`） | | never（第三章由编排 `tide_warning` 授予） |
+| `layout` | 重摆（`layout`：`move_building`、`store_building`、`place_building`、`auto_layout`、`pin_building`） | | never（规划部门授予；第三章加。以前挪、收、摆回跟着 `build`） |
 | `collapse` | 收束；局面块“本轮成果”（`score`）、“组织等级”（`org_level`：局面数据的 `org.perks`，文字版的“组织：Lv.”一行） | | never |
 
 选地图（`choose_map`）和成立部门（`found_department`）不归任何命令组，永远能用；成立部门由每个部门自己的 `shown_after` 管。
@@ -117,7 +120,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | `id` | 条目 id（只在这张地图里唯一）。提示文字的 key 由它拼出来：`event.hint.<地图>.<id>`，在 `locales/<语言>/events.json`，一两句、不写数字；口气按世界观定稿（`design-v2-worldview.md`，在主干上）的多声部：街坊、诊所、废材站、招募用市井气，打仗、帮派、花费用冷嘲的台账口气，操作说明直白另起一句；自称“公所 / 我们”，对玩家说“你们” |
 | `when` | 条件，和解锁同一张清单（不能是 `never`） |
 | `after` | 前面某个条目触发过才检查这一条（可省） |
-| `give` | 送什么，可以几样一起（都可省）：`resources`（资源，进仓库，受上限）；`tile` + `facility` + `staff`（在这一格放一座建好的建筑，不花钱，自带 `staff` 名工人：他们先占这座建筑的岗位，不算街区居民、不要住房，存在 `Tile::staff`）；`residents`（`tile` 所在街区加这么多居民）；`candidate`：`{"class": "striker", "free": true, "joins": true}`（一名这个职业的候选人进招募列表，稀有度最高 R；`free` 招募不要钱，`joins` 招下来直接编进第一支有空位的小队）；`unlock`（解锁 id 的列表，直接授予）；`doctrine`（直接持有一条学说，已有就不重复给）；`item`（一件装备进仓库） |
+| `give` | 送什么，可以几样一起（都可省）：`resources`（资源，进仓库，受上限）；`tile` + `facility` + `staff`（在这一格放一座建好的建筑，不花钱，自带 `staff` 名工人：他们先占这座建筑的岗位，不算街区居民、不要住房，存在 `Tile::staff`）；`residents`（`tile` 所在街区加这么多居民）；`candidate`：`{"class": "striker", "free": true, "joins": true}`（一名这个职业的候选人进招募列表，稀有度最高 R；`free` 招募不要钱，`joins` 招下来直接编进第一支有空位的小队）；`unlock`（解锁 id 的列表，直接授予）；`doctrine`（直接持有一条学说，已有就不重复给）；`item`（一件装备进仓库）；第三章加了 `trust`（`tile` 所在街区的信任立刻加这么多，之后照常往目标漂）、`depot`（一座这种建筑进库房，等玩家摆）、`tide`：`{"tile": "E10", "secs": 40}`（`secs` 秒后这一格来一次潮，和定时来潮一样结算；守不住就再过 `secs` 秒再来，直到守住；不会把格子打到告急，那一格不是自己的就顺延。存在 `Script::tides`，时间线 `sim::process_instant` 第 2 步在定时来潮之后处理，预报里看得到） |
 | `hint` | `true`：触发时说那句提示 |
 
 - **按章露出的地图**：图例里的格子可以写 `"behind": "<条目 id>"`。这条编排触发以前，这一格是屏障、看不见；触发时按图例铺出来、直接可见，并归进它的街区（`mech::mapgen::open`）。只有城市格能这样写。教学关东边四格挂在 `gate_won` 后面。
@@ -126,6 +129,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 - **检查时机**：开局（`sim::start_map` 的最后，所以 `"always"` 的条目在第 0 秒就出）、每条命令被接受以后（`commands::apply`，在解锁检查之后）、时间线每个时刻处理完以后（`sim::process_instant` 的最后）。一次检查里一条触发以后从头再查，直到没有新的；每触发一条也重查一遍解锁（送的诊所会开放治疗）。预报（`tide_log`）里不触发。
 - **提示**：触发时写一条事件（`EventKind::Hint`，key 是上面那个，爽点表里归为 `hint`：送东西的那几条算小爽点，其余是涓流），并成为“现在的提示”。局面数据的 `hint`（`view::HintView`：文字和时刻）是最新的一条，一直显示到下一条出来；文字版在局面最上面打印“[提示] …”，网页在地图上面一行。提示不挡任何操作。
 - **地图上的其他开关**（`MapDef`）：`talent: false` 街区不攒人才（候选人只来自编排）；`pass_claimable: true` 路线穿过“可占领但还没占”的格子不再打，亲手派遣去这种格子被拒绝（`err.dispatch_claimable`）；`offline_cap_secs` 一次追赶最多算多少秒，再长的部分当作暂停（路上的小队、倒下的读条都顺延，按整小时跳，结算的格子不错位）；`med_reserve` 开局把用药线的保留线设成这个数；`carry_tags: "<条目 id>"` 这条编排触发以后，标签表里带 `lingers` 的标签（现在只有侵蚀）跨路线战斗保留：一仗打完，队员身上还有的或这一仗挨上的（取多的，不超过上限）记在队员身上（`Fighter::tags`、`Hurt::tags`），下一仗开局就挂着；路线经过自己的医疗建筑、治疗（亲手或用药线）、倒下都会清掉（`mech::routes::plan_trip`、`mech::medic`）。局面数据里队员血量带 `carried`，文字版写在血量后面，网页写在小队面板的队员行下面；有人带着标签时，文字版的路线菜单先试一条从医疗建筑出发、走自己的地到目标的路线，标出“路过诊所”。随机地图不写这个开关，行为和局面都不变；节奏里的 `rest_bp`：在家（或路线这一趟没打仗）的队员每过节奏上的一小时回这么多血（万分比），兜底用。
+- **第三章加的地图开关**（都只在写了的地图上生效，随机地图照旧读 `balance.json`）：`zoning.auto: false`（第一次占进一个街区不再自动立区，玩家亲手立区；地图上的街区开局都是边街）；`adjacency`（这张地图的邻格联动表，换掉 `balance.json` 的；教学关多一条“工坊类挨着工坊类 +15%”）；`building_upgrade`（这张地图的升级价和加成）；`policies`（街区只能从这几条政策里选，局面数据的政策列表也只列这几条）；`trust_policy`（定政策要的信任，换掉 `balance.json` 的）。
 - **加一种送的东西**：`Gift` 加字段，`MapDef::check` 里查引用，`mech::script::fire` 里送。
 
 教学关第一章的编排（`maps.json` 的 `tutorial`）：
@@ -162,7 +166,27 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | `gear` | 玩家设过 1 次路线（在 `etched` 之后） | 裂隙墨水瓶，授予 `equipment` | 捡到一瓶裂隙墨水，给一名队员装上 |
 | `equipped` | 亲手装备 1 次（在 `gear` 之后） | | 侵蚀碰上标记、碰上震荡又是别的反应，去打巢 |
 | `second_reaction` | 起过 2 种反应（在 `equipped` 之后） | | 图鉴又亮一格，反应能在一仗里接连起来 |
-| `nest_won` | 打赢 K8（巡逻机傀、两只信号幽灵） | | 打下巢了，一仗里接连起好几种反应 |
+| `nest_won` | 打赢 K8（巡逻机傀、两只信号幽灵） | 废材 260、医疗 40，授予 `industry`；西边露出来 | 打下巢了，巢里翻出废铁，西边露出来了 |
+
+第三章（2026-11-30，见 [教学关](design-v2-tutorial.md)“第三章”）。西边（E8～E11）挂在 `nest_won` 后面；F 列和 E8～E10 是 1 号街区“教会医院”，E11 防空洞口自成 2 号街区（第三档，强度 400%，第三章打不下，是来潮的源头）。章末从打下巢改成守住第一次来潮（`ending`：守住 1 次来潮，档案 `west_tide`）。
+
+| 条目 | 条件 | 送什么 | 提示（大意） |
+|---|---|---|---|
+| `west_scrap` | 占下 E9（曾是废料场） | 一座废材站进库房 | 成立规划部门，就能把它摆过去 |
+| `planning` | 规划部门成立（教学关档案里的条件：占下 2 块曾是废材站的地） | | 建筑随便挪、收、摆，不花钱；把库房里的废材站摆到旧址 |
+| `moved` | 挪或摆过 1 次 | | 摆回旧址产出多了；在旁边建工坊，挨着更多 |
+| `workshop` | 有 1 座工坊 | 授予 `policy`（立区、政策） | 工坊开工，岗位自动补人；把西边立成正式街区 |
+| `formal` | 立区 1 次 | E9 所在街区信任 +8、居民 8，废材 60、零件 6 | 每一类凑到几座看得到；把诊所建回医院旧址 |
+| `medic` | 某个正式街区医疗到一档 | 一名地下外伤医（免费，不进小队） | 街坊里出了个能人，招下她 |
+| `medic_joined` | 招募 3 次 | | 甲队满员，她先在家，守城用得上 |
+| `trusted` | 某个正式街区信任到 50（教学关的 `trust_policy`） | | 能定一条政策，两条里选一条 |
+| `policy_set` | 定过 1 次政策 | | 把诊所升到二级 |
+| `upgraded` | 升过 1 次建筑 | 一座集市进库房 | 给升过级的诊所打钉子，再自动摆放 |
+| `laid_out` | 自动摆放 1 次 | | 岗位自动补了人；把防空洞口旁边那格（E10）也占下来 |
+| `tide_warning` | 占下 E10 | 授予 `threat`、`garrison`；40 秒后 E10 来潮；E10 所在街区居民 8、废材 80 | 威胁和来潮预告出现了；建路障和哨所，派外伤医去驻守 |
+| `guard_tier` | 某个正式街区守备到一档 | | 路障加哨所是守备一档；看预告 |
+| `garrisoned` | 派过 1 次驻扎 | | 驻守的人不随小队出门 |
+| `tide_held` | 守住 1 次来潮 | | 第一次来潮守住了（同时是章末） |
 
 ## 收尾和密室（S7 临时收尾）
 
@@ -201,7 +225,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | 调度 `dispatch_office` | 亲手派遣 5 次 | 废材 15 | `routes` | 一直 |
 | 医务 `medical_office` | 有 1 座诊所 | 不花钱 | `med_line`（用药线；教学关里建诊所就已经开了） | `rules` 开了以后 |
 | 研究 `research_office` | 研究 1 次 | 废材 30 | 还没接上 | `research` 开了以后 |
-| 规划 `planning_office` | 建造 6 次 | 废材 40 | 还没接上 | `industry` 开了以后 |
+| 规划 `planning_office` | 建造 6 次（教学关：占下 2 块曾是废材站的地） | 废材 40 | `layout`（重摆、自动摆放、钉子；第三章接上） | `industry` 开了以后 |
 | 人事 `personnel_office` | 招募 4 次 | 废材 40 | 还没接上 | `rules` 开了以后 |
 | 守备 `defense_office` | 守住 3 次来潮 | 废材 40 | 还没接上 | `garrison` 开了以后 |
 
