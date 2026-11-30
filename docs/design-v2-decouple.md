@@ -550,7 +550,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 ### R3 记录（2026-11-30）
 
-纯重构：七条对照轨迹（`eval golden`）、文字快照（`text_snapshot`）、网页文字（`text_dump.mjs`）改前改后逐字节相同，`SAVE_VERSION` 没动，存档和局面数据的形状不变（`Resources` 仍写成按 id 的对象、医疗为 0 时不写；`income`、`carry`、属性仍是同样长的数组）。
+纯重构：七条对照轨迹（`eval golden`）、文字快照（`text_snapshot`）、网页文字（`text_dump.mjs`）改前改后逐字节相同，`SAVE_VERSION` 没动，存档和局面数据的形状不变（`Resources` 仍写成按 id 的对象、医疗为 0 时不写；`income`、`carry`、属性仍是同样长的数组）。`eval run greedy --seeds 3 --hours 72` 改前改后结果相同（除了 `build` 指纹），用时按 CPU 时间量（机器上同时有别的任务，墙钟不准）：改前 377.7、374.4 秒，改后 377.1、376.7 秒。
 
 **资源表** `content/resources.json`（`data::res`）：一行一种资源，文件顺序就是所有按资源排的列表（收入、零头、库存行）的顺序。
 
