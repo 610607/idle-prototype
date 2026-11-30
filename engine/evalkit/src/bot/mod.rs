@@ -562,7 +562,10 @@ impl Bot {
                 .filter_map(|t| {
                     let u = t.upgrade.as_ref().filter(|u| u.affordable)?;
                     let cost = u.cost.as_ref()?;
-                    (v.resources.scrap - cost.scrap >= ARM_RESERVE).then_some((cost.scrap, t.i))
+                    // Parts are what an armory breakthrough is short of: keep enough for one.
+                    let spare = v.resources.scrap - cost.scrap >= ARM_RESERVE
+                        && v.resources.parts - cost.parts >= PARTS_RESERVE;
+                    spare.then_some((cost.scrap, t.i))
                 })
                 .min();
             let Some((_, tile)) = pick else { break };
@@ -682,6 +685,8 @@ const SANDBAG_START_BP: i64 = 20_000;
 const SANDBAG_HOURS_PER_LEVEL: i64 = 24;
 /// Scrap the armory leaves for builds and hires.
 const ARM_RESERVE: i64 = 120;
+/// Parts a building upgrade leaves in the stores (an armory breakthrough takes up to this).
+const PARTS_RESERVE: i64 = 40;
 /// Most armory steps in one turn.
 const ARM_STEPS: usize = 6;
 
