@@ -460,7 +460,8 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 2 | 完成：`Org::level()`；`bump_counter`、`apply_battle_counters`、`fielded` 挪到 `operative`。`UPWARD` 少 6 行 |
 | 3 | 完成：新文件 `wiring.rs`（`ActResult`）、`stash.rs`（`receive_item`）；`spend` 挪到 `cost`。`UPWARD` 少 5 行，剩第 4 步的 2 行 |
 | 4 | 完成：新文件 `preview.rs`（预演组）：`route`（试走路线）、`claim`（占格以后）、`garrison`（守军候选，排好序）、`advance`（推进令）、`laps`（整圈连算）、`verdict` 和 `Verdict`/`Lap`/`LapsPreview`；守一次来潮改名 `field::surge` 留在战场组（规章和 `preview_surge` 用）；重放一场是 `routes::replay`。`field::preview`、`Ask`、`Forecast` 删掉；`claim` 的测试从 `defense` 挪到 `preview`。`view.rs` 只改了待办里的一处调用（`preview::claim`）。`UPWARD` 清零，`CLIENT_RUNS` 少 11 行，`RUNS` 去掉已经不存在的 `field::preview` |
-| 5 到 13 | 未开始（第 12 步设计者定为不做） |
+| 5 | 完成：新文件 `outlook.rs`（编排组）：读数 `Metrics`/`metrics`、逐项判断 `changes`（每项是 `Change { kind, before, after, better }`）、`dry_run`（复制局面、执行命令、往后推潮汐表）。`api.rs` 留 `pub use outlook::Metrics`，`Engine::dry_run` 只给每一项起名字、排数的格式（`t!`、`fmt_rate`）；现在往后的潮汐表仍由客户端的缓存传进去。`CLIENT_RUNS` 少 3 行，剩第 7 步的 1 行 |
+| 6 到 13 | 未开始（第 12 步设计者定为不做） |
 
 ## 第二阶段：引擎层、数据层、规则层可以拿去做别的游戏（2026-11-30 定）
 

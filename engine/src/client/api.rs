@@ -5,16 +5,14 @@ use crate::client::view::{self, TideView};
 use crate::data::board;
 use crate::data::{balance, Resources};
 use crate::kernel::save;
-use crate::l10n::Text;
 use crate::mech::battle::{self, BattleReport};
 use crate::mech::commands::{self, Command};
-use crate::mech::economy;
 use crate::mech::field;
+use crate::mech::outlook;
 use crate::mech::preview;
 use crate::mech::query::Post;
 use crate::mech::sim;
 use crate::mech::state::{GameState, Phase, TideEntry};
-use crate::mech::world;
 use crate::t;
 use serde::Serialize;
 
@@ -43,26 +41,8 @@ struct Ack<'a> {
     shape: Option<&'a str>,
 }
 
-#[derive(Serialize, Clone, PartialEq)]
-pub struct Metrics {
-    pub resources: Resources,
-    pub income: [i64; crate::mech::economy::RES_N],
-    pub power: (i32, i32),
-    pub border: usize,
-    pub alerts: usize,
-    pub claimable: usize,
-    pub held: usize,
-    pub lost: usize,
-    pub lost_tiles: Vec<u16>,
-    pub trust_targets: Vec<(Text, i32)>,
-    pub unhoused: i32,
-    pub housing: i32,
-    pub talent_rate: i32,
-    pub self_sufficient: bool,
-    pub roster: usize,
-    pub population: i32,
-    pub candidates: usize,
-}
+/// 试运行的读数在机制层（`mech/outlook.rs`），这里留原来的路径。
+pub use crate::mech::outlook::Metrics;
 
 /// One row of a red→green preview. `better` is the engine's verdict so the client only colours.
 #[derive(Serialize)]
@@ -336,48 +316,9 @@ impl Engine {
         serde_json::to_string(&self.view()).unwrap()
     }
 
-    fn metrics(state: &GameState, tide: &[TideEntry]) -> Metrics {
-        let calc = economy::calc(state);
-        let cy = &state.cycle;
-        let mut lost_tiles: Vec<u16> = tide
-            .iter()
-            .filter(|e| !e.held && !e.skipped_alert)
-            .map(|e| e.tile)
-            .collect();
-        lost_tiles.sort();
-        lost_tiles.dedup();
-        Metrics {
-            resources: cy.resources.clone(),
-            income: calc.income.map(|v| v / 100),
-            power: (calc.power_supply, calc.power_demand),
-            border: world::border_tiles(cy).len(),
-            alerts: crate::mech::actions::alert_tiles(state).len(),
-            claimable: crate::mech::actions::claimable_tiles(state).len(),
-            held: tide.iter().filter(|e| e.held).count(),
-            lost: tide.iter().filter(|e| !e.held && !e.skipped_alert).count(),
-            lost_tiles,
-            trust_targets: calc
-                .districts
-                .iter()
-                .filter(|d| d.owned > 0)
-                .map(|d| (cy.district(d.id).name.clone(), d.trust_target))
-                .collect(),
-            unhoused: calc.districts.iter().map(|d| d.unhoused).sum(),
-            housing: calc.districts.iter().map(|d| d.housing).sum(),
-            talent_rate: calc
-                .districts
-                .iter()
-                .map(|d| d.talent_rate.values().sum::<i32>())
-                .sum(),
-            self_sufficient: sim::self_sufficient(state),
-            roster: cy.roster_size(),
-            population: cy.districts().map(|d| d.population).sum(),
-            candidates: cy.candidate_count(),
-        }
-    }
-
-    fn deltas(a: &Metrics, b: &Metrics) -> Vec<Delta> {
-        let mut out = Vec::new();
+    /// One changed reading in words: its name and the numbers before and after.
+    fn delta(c: &outlook::Change) -> Delta {
+        use outlook::{Kind, Value};
         let names = [
             t!("delta.res.scrap"),
             t!("delta.res.parts"),
@@ -385,69 +326,29 @@ impl Engine {
             t!("delta.res.crystal"),
             t!("delta.res.medicine"),
         ];
-        let ra = [
-            a.resources.scrap,
-            a.resources.parts,
-            a.resources.intel,
-            a.resources.crystal,
-            a.resources.medicine,
-        ];
-        let rb = [
-            b.resources.scrap,
-            b.resources.parts,
-            b.resources.intel,
-            b.resources.crystal,
-            b.resources.medicine,
-        ];
-        for i in 0..names.len() {
-            if ra[i] != rb[i] {
-                out.push(Delta {
-                    label: names[i].clone(),
-                    before: ra[i].to_string(),
-                    after: rb[i].to_string(),
-                    better: rb[i] > ra[i],
-                });
-            }
-        }
-        for i in 0..names.len() {
-            if a.income[i] != b.income[i] {
-                out.push(Delta {
-                    label: t!("delta.income", res = names[i]),
-                    before: fmt_rate(a.income[i]),
-                    after: fmt_rate(b.income[i]),
-                    better: b.income[i] > a.income[i],
-                });
-            }
-        }
-        if a.power != b.power {
-            let ok_a = a.power.0 >= a.power.1;
-            let ok_b = b.power.0 >= b.power.1;
-            out.push(Delta {
-                label: t!("delta.power"),
-                before: format!("{}/{}", a.power.0, a.power.1),
-                after: format!("{}/{}", b.power.0, b.power.1),
-                better: (ok_b && !ok_a)
-                    || (ok_a == ok_b && (b.power.0 - b.power.1) >= (a.power.0 - a.power.1)),
-            });
-        }
-        if a.border != b.border {
-            out.push(Delta {
-                label: t!("delta.border"),
-                before: a.border.to_string(),
-                after: b.border.to_string(),
-                better: b.border < a.border,
-            });
-        }
-        if a.lost != b.lost || a.held != b.held {
-            out.push(Delta {
-                label: t!("delta.tide_lost", h = balance().tide_horizon / 3600),
-                before: t!("delta.times", n = a.lost),
-                after: t!("delta.times", n = b.lost),
-                better: b.lost < a.lost || (b.lost == a.lost && b.held >= a.held),
-            });
-        }
-        if a.lost_tiles != b.lost_tiles {
-            let fmt = |v: &Vec<u16>| {
+        let label = match &c.kind {
+            Kind::Resource(i) => names[*i].clone(),
+            Kind::Income(i) => t!("delta.income", res = names[*i]),
+            Kind::Power => t!("delta.power"),
+            Kind::Border => t!("delta.border"),
+            Kind::TideLost => t!("delta.tide_lost", h = balance().tide_horizon / 3600),
+            Kind::LostTiles => t!("delta.lost_tiles"),
+            Kind::Alerts => t!("delta.alerts"),
+            Kind::TrustTarget(name) => t!("delta.trust_target", district = name),
+            Kind::Housing => t!("delta.housing"),
+            Kind::Unhoused => t!("delta.unhoused"),
+            Kind::Talent => t!("delta.talent"),
+            Kind::SelfSufficient => t!("delta.self_sufficient"),
+            Kind::Roster => t!("delta.roster"),
+            Kind::Population => t!("delta.population"),
+            Kind::Candidates => t!("delta.candidates"),
+        };
+        let fmt = |v: &Value| match v {
+            Value::Count(n) => n.to_string(),
+            Value::Rate(v) => fmt_rate(*v),
+            Value::Power(supply, demand) => format!("{}/{}", supply, demand),
+            Value::Times(n) => t!("delta.times", n = *n),
+            Value::Tiles(v) => {
                 if v.is_empty() {
                     t!("delta.none")
                 } else {
@@ -456,122 +357,23 @@ impl Engine {
                         .collect::<Vec<_>>()
                         .join(" ")
                 }
-            };
-            out.push(Delta {
-                label: t!("delta.lost_tiles"),
-                before: fmt(&a.lost_tiles),
-                after: fmt(&b.lost_tiles),
-                better: b.lost_tiles.len() <= a.lost_tiles.len(),
-            });
-        }
-        if a.alerts != b.alerts {
-            out.push(Delta {
-                label: t!("delta.alerts"),
-                before: a.alerts.to_string(),
-                after: b.alerts.to_string(),
-                better: b.alerts < a.alerts,
-            });
-        }
-        for (name, ta) in &a.trust_targets {
-            if let Some((_, tb)) = b.trust_targets.iter().find(|(n, _)| n == name) {
-                if ta != tb {
-                    out.push(Delta {
-                        label: t!("delta.trust_target", district = name),
-                        before: ta.to_string(),
-                        after: tb.to_string(),
-                        better: tb > ta,
-                    });
-                }
             }
+            Value::Absent => "—".into(),
+            Value::Talent(r) => t!("delta.per_hour", v = format!("{:.1}", *r as f64 / 100.0)),
+            Value::Flag(v) => t!(if *v { "delta.yes" } else { "delta.no" }),
+        };
+        Delta {
+            label,
+            before: fmt(&c.before),
+            after: fmt(&c.after),
+            better: c.better,
         }
-        for (name, tb) in &b.trust_targets {
-            if !a.trust_targets.iter().any(|(n, _)| n == name) {
-                out.push(Delta {
-                    label: t!("delta.trust_target", district = name),
-                    before: "—".into(),
-                    after: tb.to_string(),
-                    better: true,
-                });
-            }
-        }
-        // Building over a home: residents stay for now but have nowhere to live later.
-        if a.housing != b.housing {
-            out.push(Delta {
-                label: t!("delta.housing"),
-                before: a.housing.to_string(),
-                after: b.housing.to_string(),
-                better: b.housing > a.housing,
-            });
-        }
-        if a.unhoused != b.unhoused {
-            out.push(Delta {
-                label: t!("delta.unhoused"),
-                before: a.unhoused.to_string(),
-                after: b.unhoused.to_string(),
-                better: b.unhoused < a.unhoused,
-            });
-        }
-        if a.talent_rate != b.talent_rate {
-            out.push(Delta {
-                label: t!("delta.talent"),
-                before: t!(
-                    "delta.per_hour",
-                    v = format!("{:.1}", a.talent_rate as f64 / 100.0)
-                ),
-                after: t!(
-                    "delta.per_hour",
-                    v = format!("{:.1}", b.talent_rate as f64 / 100.0)
-                ),
-                better: b.talent_rate > a.talent_rate,
-            });
-        }
-        if a.self_sufficient != b.self_sufficient {
-            let f = |v: bool| t!(if v { "delta.yes" } else { "delta.no" });
-            out.push(Delta {
-                label: t!("delta.self_sufficient"),
-                before: f(a.self_sufficient),
-                after: f(b.self_sufficient),
-                better: b.self_sufficient,
-            });
-        }
-        if a.roster != b.roster {
-            out.push(Delta {
-                label: t!("delta.roster"),
-                before: a.roster.to_string(),
-                after: b.roster.to_string(),
-                better: b.roster > a.roster,
-            });
-        }
-        if a.population != b.population {
-            out.push(Delta {
-                label: t!("delta.population"),
-                before: a.population.to_string(),
-                after: b.population.to_string(),
-                better: b.population > a.population,
-            });
-        }
-        // Only new candidates: hiring one away is already shown as a roster change.
-        if b.candidates > a.candidates {
-            out.push(Delta {
-                label: t!("delta.candidates"),
-                before: a.candidates.to_string(),
-                after: b.candidates.to_string(),
-                better: b.candidates > a.candidates,
-            });
-        }
-        out
     }
 
     /// Apply a command to a copy and say what changes, including the next 12 hours of tides.
     pub fn dry_run(&mut self, cmd: &Command) -> DryRun {
         let before_tide = self.tide().to_vec();
-        // Between cycles there is no map to measure (and `collapse` clears it).
-        let active = |s: &GameState| s.cycle.phase == Phase::Active;
-        let before = active(&self.state).then(|| Self::metrics(&self.state, &before_tide));
-        let mut copy = self.state.clone();
-        copy.reports.clear();
-        let r = commands::apply(&mut copy, cmd);
-        match r {
+        match outlook::dry_run(&self.state, &before_tide, cmd) {
             Err(e) => DryRun {
                 ok: false,
                 error: Some(e),
@@ -580,25 +382,14 @@ impl Engine {
                 tide_before: vec![],
                 tide_after: vec![],
             },
-            Ok(()) => {
-                let after_tide = if copy.cycle.phase == Phase::Active {
-                    sim::forecast(&copy, copy.cycle.pace().tide_horizon)
-                } else {
-                    vec![]
-                };
-                let after = active(&copy).then(|| Self::metrics(&copy, &after_tide));
-                DryRun {
-                    ok: true,
-                    error: None,
-                    irreversible: cmd.changes_shape(),
-                    deltas: match (&before, &after) {
-                        (Some(b), Some(a)) => Self::deltas(b, a),
-                        _ => vec![],
-                    },
-                    tide_before: view::tide_view(&before_tide),
-                    tide_after: view::tide_view(&after_tide),
-                }
-            }
+            Ok(o) => DryRun {
+                ok: true,
+                error: None,
+                irreversible: cmd.changes_shape(),
+                deltas: o.changes.iter().map(Self::delta).collect(),
+                tide_before: view::tide_view(&before_tide),
+                tide_after: view::tide_view(&o.tide_after),
+            },
         }
     }
 

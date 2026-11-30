@@ -17,6 +17,7 @@ pub mod layout;
 pub mod mapgen;
 pub mod medic;
 pub mod operative;
+pub mod outlook;
 pub mod pace;
 pub mod pressure;
 pub mod preview;
