@@ -336,6 +336,12 @@ export interface SquadView {
   parked?: number[];
   /** 推进 (`advance`): the target it pushes toward, the next fight, why it stopped. */
   advance?: AdvanceView;
+  /** 每小时净产出 of the standing route (its laps run ahead, medicine spent between laps taken off,
+   *  waits for the downed counted in), x100 per resource (scrap, parts, intel, crystal, medicine).
+   *  Absent without a standing route. */
+  net_per_hour?: number[];
+  /** 整圈耗药超标: the medicine above the 用药线 reserve pays for only this many more laps. */
+  med_laps_left?: number;
 }
 
 /** Why an advance stops (or would stop) before setting out. */
@@ -748,9 +754,13 @@ export type Verdict = 'clear' | 'losses' | 'wall' | 'low_hp' | 'lost';
 
 /** A standing route run several laps ahead (`Engine::preview_laps`). */
 export interface LapsPreview {
-  laps: { verdict: Verdict; station?: number; tile?: number; hp_pct: number; down: number }[];
+  laps: { verdict: Verdict; station?: number; tile?: number; hp_pct: number; down: number; secs: number; loot: Resources; med?: number }[];
   /** The last lap came back exactly as the one before: it keeps going. */
   steady: boolean;
+  /** 每小时净产出 over the laps, x100 per resource (as `SquadView.net_per_hour`). */
+  per_hour: number[];
+  /** 整圈耗药超标: laps the medicine still pays for. */
+  med_laps_left?: number;
 }
 
 /** What an advance order would do if given now (`Engine::preview_advance`). */

@@ -602,6 +602,15 @@ pub struct SquadView {
     /// 环线 put away while the ground it comes back to is in alert (`Squad::parked`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub parked: Vec<u16>,
+    /// 每小时净产出 of the standing route, from its laps run ahead (`api::laps_ahead`): loot less
+    /// the medicine the 用药线 spends on the squad, per hour of real time x100 (scrap, parts,
+    /// intel, crystal, medicine), waits for the downed counted in. Absent without a standing route.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub net_per_hour: Option<[i64; crate::mech::economy::RES_N]>,
+    /// 整圈耗药超标: the medicine stock pays for only this many more laps of the route
+    /// (`LapsPreview::med_laps_left`). Absent when it holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub med_laps_left: Option<u32>,
 }
 
 /// A squad's advance order (`mech::advance`).
@@ -1731,7 +1740,11 @@ fn perks(level: u32) -> Vec<PerkView> {
     out
 }
 
-pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
+pub fn build(
+    state: &GameState,
+    tide: &[TideEntry],
+    laps: &std::collections::BTreeMap<u32, crate::client::api::LapsPreview>,
+) -> View {
     use crate::data::unlocks::System;
     use crate::mech::unlocks;
     let c = content();
@@ -2105,6 +2118,8 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             once: s.once,
             advance: s.advance.as_ref().map(|a| advance_view(state, s.id, a)),
             parked: s.parked.clone(),
+            net_per_hour: laps.get(&s.id).map(|l| l.per_hour),
+            med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
         })
         .collect();
 

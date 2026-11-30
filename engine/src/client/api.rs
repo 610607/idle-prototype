@@ -22,9 +22,15 @@ struct TideCache {
     entries: Vec<TideEntry>,
 }
 
+struct LapsCache {
+    key: (u64, u32, i64, u32),
+    laps: std::collections::BTreeMap<u32, LapsPreview>,
+}
+
 pub struct Engine {
     pub state: GameState,
     tide: Option<TideCache>,
+    laps: Option<LapsCache>,
 }
 
 #[derive(Serialize)]
@@ -143,6 +149,18 @@ pub struct Lap {
     /// The party's health when it is back, percent.
     pub hp_pct: i32,
     pub down: u32,
+    /// How long the lap takes, seconds, with the wait for the downed to stand up before the next
+    /// one sets out.
+    pub secs: i64,
+    /// What the lap brings home.
+    pub loot: Resources,
+    /// Medicine the 用药线 spends on the squad once it is back from this lap.
+    #[serde(skip_serializing_if = "is_zero_i64")]
+    pub med: i64,
+}
+
+fn is_zero_i64(n: &i64) -> bool {
+    *n == 0
 }
 
 /// A standing route run several laps ahead with wounds carried from lap to lap.
@@ -151,6 +169,16 @@ pub struct LapsPreview {
     pub laps: Vec<Lap>,
     /// The last lap run came back exactly as the one before it and went through: it keeps going.
     pub steady: bool,
+    /// 每小时净产出 over the laps run: what they bring home less the medicine spent on the squad
+    /// between laps, per hour of real time x100 (scrap, parts, intel, crystal, medicine), the
+    /// laps' whole time (waits for the downed included) as the period.
+    pub per_hour: [i64; economy::RES_N],
+    /// 整圈耗药超标: set when the medicine stock above the 用药线's reserve runs out within
+    /// `balance.lap_med_warn` laps at the rate the route uses it (less the city's medicine
+    /// output), or the 用药线 already skipped healing the squad in the laps run. How many whole
+    /// laps the stock still pays for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub med_laps_left: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -209,6 +237,159 @@ fn verdict(trip: &crate::mech::state::Trip) -> (Verdict, Option<u32>, i32, u32) 
     (Verdict::Clear, None, hp, down)
 }
 
+/// 整圈连算 (`Engine::preview_laps`): the squad's standing route (or `route` taken up now) run
+/// `balance.lap_preview` laps ahead on a copy of the game, the way the clock plays them: a lap
+/// comes back, the 用药线 (when it is on) heals the squad, the downed are waited for, the next lap
+/// sets out. The laps' loot, time and medicine give the route's net output per hour.
+pub fn laps_ahead(state: &GameState, squad: u32, route: Option<&[u16]>) -> Option<LapsPreview> {
+    use crate::data::hooks::RULE_AUTO_MEDICATE;
+    use crate::mech::medic;
+    let sq = state.cycle.squad(squad)?;
+    if route.is_none() && (sq.route.is_empty() || sq.once || sq.advance.is_some()) {
+        return None;
+    }
+    let b = balance();
+    let mut copy = state.clone();
+    copy.reports.clear();
+    copy.tide_log = Some(Vec::new());
+    copy.trace = None;
+    if let Some(r) = route {
+        crate::mech::actions::set_route(&mut copy, squad, r).ok()?;
+    }
+    let medicate = copy
+        .org
+        .rules
+        .get(RULE_AUTO_MEDICATE)
+        .copied()
+        .unwrap_or(false);
+    // The 用药线 heals whoever is hurt at home now first: what it spends from here on is the
+    // squad's laps' wounds.
+    if medicate {
+        medic::med_line(&mut copy);
+    }
+    let members: Vec<u32> = copy.cycle.members(squad).collect();
+    let mut skipped = false;
+    // Heal the squad as the 用药线 would once a lap is back; the medicine it took.
+    let heal = |copy: &mut GameState, skipped: &mut bool| -> i64 {
+        if !medicate {
+            return 0;
+        }
+        let before = copy.cycle.resources.medicine;
+        medic::med_line(copy);
+        let line = copy.org.med_line.below_pct as i64;
+        *skipped |= members.iter().any(|&id| {
+            medic::health(copy, id)
+                .is_some_and(|h| !h.down && !h.away && (h.hp as i64) * 100 < line * h.max as i64)
+        });
+        before - copy.cycle.resources.medicine
+    };
+    let mut laps: Vec<Lap> = vec![];
+    let mut steady = false;
+    let mut before: Option<std::collections::BTreeMap<u32, crate::mech::state::Hurt>> = None;
+    for _ in 0..b.lap_preview {
+        if copy.cycle.squad(squad)?.trip.is_none() {
+            let t = copy.time;
+            if !crate::mech::routes::try_start(&mut copy, squad, t) {
+                // Nobody standing: the squad waits for the first of its downed to get up.
+                let up = members
+                    .iter()
+                    .filter_map(|&id| copy.op(id))
+                    .map(|o| o.fighter())
+                    .filter(|f| f.down && f.up_at > t)
+                    .map(|f| f.up_at)
+                    .min();
+                let Some(up) = up else {
+                    break;
+                };
+                copy.time = up;
+                medic::stand_up(&mut copy, up);
+                let med = heal(&mut copy, &mut skipped);
+                if let Some(l) = laps.last_mut() {
+                    l.secs += up - t;
+                    l.med += med;
+                }
+                if !crate::mech::routes::try_start(&mut copy, squad, up) {
+                    break;
+                }
+            }
+        }
+        let trip = copy.cycle.squad(squad)?.trip.clone()?;
+        // The lap under way was planned before this engine was loaded: its chain is not
+        // kept in a save, so it only moves the clock.
+        let known = !trip.chain.is_empty();
+        copy.time = copy.time.max(trip.end);
+        crate::mech::routes::commit_trip(&mut copy, squad);
+        let med = heal(&mut copy, &mut skipped);
+        if !known {
+            continue;
+        }
+        let (v, station, hp_pct, down) = verdict(&trip);
+        laps.push(Lap {
+            verdict: v,
+            station,
+            tile: trip.stopped_at,
+            hp_pct,
+            down,
+            secs: trip.end - trip.start,
+            loot: trip.loot.clone(),
+            med,
+        });
+        if v != Verdict::Clear {
+            break;
+        }
+        if before.as_ref() == Some(&trip.hp) {
+            steady = true;
+            break;
+        }
+        before = Some(trip.hp);
+    }
+    if laps.is_empty() {
+        return None;
+    }
+    let secs: i64 = laps.iter().map(|l| l.secs).sum::<i64>().max(1);
+    let mut net = [0i64; economy::RES_N];
+    for l in &laps {
+        for (k, key) in economy::RES_KEYS.iter().enumerate() {
+            net[k] += l.loot.get(key);
+        }
+        net[economy::RES_N - 1] -= l.med;
+    }
+    let per_hour = net.map(|v| v * 3600 * 100 / secs);
+    let med_laps_left = med_short(state, &laps, per_hour, skipped);
+    Some(LapsPreview {
+        laps,
+        steady,
+        per_hour,
+        med_laps_left,
+    })
+}
+
+/// 整圈耗药超标 (`LapsPreview::med_laps_left`): how many laps the medicine above the reserve
+/// still pays for, when that is under `balance.lap_med_warn` or the 用药线 already fell short.
+fn med_short(
+    state: &GameState,
+    laps: &[Lap],
+    per_hour: [i64; economy::RES_N],
+    skipped: bool,
+) -> Option<u32> {
+    if skipped {
+        return Some(0);
+    }
+    let med = economy::RES_N - 1;
+    // The city's medicine output, per hour of real time x100 (as `View::income`).
+    let pace = state.cycle.pace();
+    let city = economy::calc(state).income[med] * pace.output_mult / 100;
+    let burn = -(per_hour[med] + city);
+    if burn <= 0 {
+        return None;
+    }
+    let lap_secs = laps.iter().map(|l| l.secs).sum::<i64>() / laps.len() as i64;
+    let spare = (state.cycle.resources.medicine - state.org.med_line.reserve).max(0);
+    // Hours of stock x100 = spare x100 x100 / burn; laps = that x 3600 / lap_secs / 100.
+    let left = spare * 100 * 3600 / burn / lap_secs.max(1);
+    (left < balance().lap_med_warn as i64).then_some(left as u32)
+}
+
 /// What an advance order (`Command::Advance`) would do if given now (`Engine::preview_advance`).
 #[derive(Serialize)]
 pub struct AdvancePreview {
@@ -245,6 +426,7 @@ impl Engine {
         Engine {
             state: sim::new_game(seed, now, device),
             tide: None,
+            laps: None,
         }
     }
 
@@ -259,6 +441,7 @@ impl Engine {
         Engine {
             state: sim::new_game_with(seed, now, device, start),
             tide: None,
+            laps: None,
         }
     }
 
@@ -275,7 +458,11 @@ impl Engine {
     }
 
     pub fn from_state(state: GameState) -> Engine {
-        Engine { state, tide: None }
+        Engine {
+            state,
+            tide: None,
+            laps: None,
+        }
     }
 
     pub fn load(json: &str) -> Result<Engine, String> {
@@ -351,9 +538,30 @@ impl Engine {
         &self.tide.as_ref().unwrap().entries
     }
 
+    /// Every squad's standing route run ahead (`laps_ahead`), kept while nothing moved.
+    pub fn squad_laps(&mut self) -> &std::collections::BTreeMap<u32, LapsPreview> {
+        let trips = self.state.cycle.squads().map(|s| s.trips).sum::<u32>();
+        let (r, n, m) = self.tide_key();
+        let key = (r, n, m, trips);
+        if self.laps.as_ref().map(|c| c.key) != Some(key) {
+            let laps = if self.state.cycle.phase != Phase::Active {
+                Default::default()
+            } else {
+                self.state
+                    .cycle
+                    .squads()
+                    .filter_map(|s| laps_ahead(&self.state, s.id, None).map(|l| (s.id, l)))
+                    .collect()
+            };
+            self.laps = Some(LapsCache { key, laps });
+        }
+        &self.laps.as_ref().unwrap().laps
+    }
+
     pub fn view(&mut self) -> view::View {
         let tide = self.tide().to_vec();
-        view::build(&self.state, &tide)
+        let laps = self.squad_laps().clone();
+        view::build(&self.state, &tide, &laps)
     }
 
     pub fn view_json(&mut self) -> String {
@@ -847,54 +1055,7 @@ impl Engine {
     ///
     /// With `route`, it is that route taken up now instead (the route being drawn).
     pub fn preview_laps(&self, squad: u32, route: Option<&[u16]>) -> Option<LapsPreview> {
-        let sq = self.state.cycle.squad(squad)?;
-        if route.is_none() && (sq.route.is_empty() || sq.once || sq.advance.is_some()) {
-            return None;
-        }
-        let mut copy = self.state.clone();
-        copy.reports.clear();
-        copy.tide_log = Some(Vec::new());
-        copy.trace = None;
-        if let Some(r) = route {
-            crate::mech::actions::set_route(&mut copy, squad, r).ok()?;
-        }
-        let mut laps: Vec<Lap> = vec![];
-        let mut steady = false;
-        let mut before: Option<std::collections::BTreeMap<u32, crate::mech::state::Hurt>> = None;
-        for _ in 0..crate::data::balance().lap_preview {
-            if copy.cycle.squad(squad)?.trip.is_none() {
-                let t = copy.time;
-                if !crate::mech::routes::try_start(&mut copy, squad, t) {
-                    break;
-                }
-            }
-            let trip = copy.cycle.squad(squad)?.trip.clone()?;
-            // The lap under way was planned before this engine was loaded: its chain is not
-            // kept in a save, so it only moves the clock.
-            let known = !trip.chain.is_empty();
-            copy.time = copy.time.max(trip.end);
-            crate::mech::routes::commit_trip(&mut copy, squad);
-            if !known {
-                continue;
-            }
-            let (v, station, hp_pct, down) = verdict(&trip);
-            laps.push(Lap {
-                verdict: v,
-                station,
-                tile: trip.stopped_at,
-                hp_pct,
-                down,
-            });
-            if v != Verdict::Clear {
-                break;
-            }
-            if before.as_ref() == Some(&trip.hp) {
-                steady = true;
-                break;
-            }
-            before = Some(trip.hp);
-        }
-        (!laps.is_empty()).then_some(LapsPreview { laps, steady })
+        laps_ahead(&self.state, squad, route)
     }
 
     /// What an advance order on `tile` would do if the squad left now: the way, the first
@@ -1043,6 +1204,112 @@ mod tests {
         let own = e.preview_laps(sq, None).expect("a standing route");
         assert_eq!(own.laps[0].verdict, laps.laps[0].verdict);
         assert_eq!(own.laps[0].hp_pct, laps.laps[0].hp_pct);
+    }
+
+    /// A started game whose first squad stands on a one-tile route that leaves it hurt.
+    fn hurt_route() -> (Engine, u32) {
+        let mut e = started();
+        let v = e.view();
+        let sq = v.squads[0].id;
+        let route: Vec<u16> = v
+            .tiles
+            .iter()
+            .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")
+            .map(|t| vec![t.i])
+            .find(|r| {
+                let p = e.preview_route(sq, r);
+                p.ok && p.verdict == Some(Verdict::Clear) && p.hp_pct < 100
+            })
+            .expect("a tile the squad wins hurt");
+        e.command(&Command::SetRoute { squad: sq, route }).unwrap();
+        (e, sq)
+    }
+
+    #[test]
+    fn net_output_is_the_laps_loot_less_medicine_over_their_time() {
+        let mut e = started();
+        let sq = e.view().squads[0].id;
+        assert!(
+            e.view().squads[0].net_per_hour.is_none(),
+            "no standing route, no net output"
+        );
+        let (mut e, sq2) = hurt_route();
+        assert_eq!(sq, sq2);
+        // The 用药线 heals anyone short of full, with medicine to spare.
+        e.state
+            .org
+            .rules
+            .insert(crate::data::hooks::RULE_AUTO_MEDICATE.into(), true);
+        e.state.org.med_line = crate::mech::state::MedLine {
+            below_pct: 100,
+            reserve: 0,
+        };
+        e.state.cycle.resources.medicine = 10_000;
+        let before = e.save();
+        let l = e.preview_laps(sq, None).expect("a standing route");
+        assert_eq!(e.save(), before, "previews leave the game alone");
+        let secs: i64 = l.laps.iter().map(|x| x.secs).sum();
+        assert!(secs > 0);
+        let med: i64 = l.laps.iter().map(|x| x.med).sum();
+        assert!(med > 0, "the laps' wounds are healed with medicine");
+        let scrap: i64 = l.laps.iter().map(|x| x.loot.scrap).sum();
+        let loot_med: i64 = l.laps.iter().map(|x| x.loot.medicine).sum();
+        assert_eq!(l.per_hour[0], scrap * 3600 * 100 / secs);
+        assert_eq!(l.per_hour[4], (loot_med - med) * 3600 * 100 / secs);
+        // A big stock lasts: no flag.
+        assert_eq!(l.med_laps_left, None);
+        // The view carries the same numbers.
+        let v = e.view();
+        let s = v.squads.iter().find(|s| s.id == sq).unwrap();
+        assert_eq!(s.net_per_hour, Some(l.per_hour));
+        assert_eq!(s.med_laps_left, None);
+        // Without the 用药线 nothing is spent on the way: the net is the loot alone.
+        e.state
+            .org
+            .rules
+            .insert(crate::data::hooks::RULE_AUTO_MEDICATE.into(), false);
+        let off = e.preview_laps(sq, None).unwrap();
+        assert!(off.laps.iter().all(|x| x.med == 0));
+        assert_eq!(off.med_laps_left, None);
+    }
+
+    #[test]
+    fn a_route_the_medicine_cannot_keep_up_with_is_flagged() {
+        let (mut e, sq) = hurt_route();
+        e.state
+            .org
+            .rules
+            .insert(crate::data::hooks::RULE_AUTO_MEDICATE.into(), true);
+        e.state.org.med_line = crate::mech::state::MedLine {
+            below_pct: 100,
+            reserve: 0,
+        };
+        // Exactly enough for one lap's heal (as the preview measures it), less than the warning.
+        e.state.cycle.resources.medicine = 10_000;
+        let l = e.preview_laps(sq, None).unwrap();
+        let per_lap = l.laps.iter().map(|x| x.med).max().unwrap();
+        assert!(per_lap > 0);
+        e.state.cycle.resources.medicine = per_lap;
+        e.state.revision += 1;
+        let l = e.preview_laps(sq, None).unwrap();
+        let left = l
+            .med_laps_left
+            .expect("the stock runs out within the warning");
+        assert!(left < crate::data::balance().lap_med_warn);
+        let v = e.view();
+        let s = v.squads.iter().find(|s| s.id == sq).unwrap();
+        assert_eq!(s.med_laps_left, Some(left));
+        let json = serde_json::to_string(s).unwrap();
+        assert!(json.contains("\"med_laps_left\""));
+        // Nothing at all to heal with: the 用药线 skips the squad, flagged at zero laps.
+        e.state.cycle.resources.medicine = 0;
+        assert_eq!(e.preview_laps(sq, None).unwrap().med_laps_left, Some(0));
+        // Plenty again: the flag goes, and the view leaves the field out.
+        e.state.cycle.resources.medicine = 10_000;
+        e.state.revision += 1;
+        let v = e.view();
+        let s = v.squads.iter().find(|s| s.id == sq).unwrap();
+        assert!(!serde_json::to_string(s).unwrap().contains("med_laps_left"));
     }
 
     #[test]

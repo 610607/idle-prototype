@@ -176,10 +176,9 @@ function IdlePill() {
                         : s.route.length
                           ? t('shell.idle.route', { n: s.route.length })
                           : t('shell.idle.standby');
-                  // What the last trip brought home, per hour of that trip.
-                  const last = s.last;
-                  const span = last ? Math.max(1, last.end - last.start) : 1;
-                  const rates = last ? RES_KEYS.map((k) => ({ k, v: ((last.loot[k] ?? 0) * 3600) / span })).filter((x) => x.v > 0) : [];
+                  // 每小时净产出 of the standing route, from the engine's laps run ahead (x100).
+                  const net = s.net_per_hour;
+                  const rates = net ? RES_KEYS.map((k, j) => ({ k, v: net[j] ?? 0 })).filter((x) => x.v !== 0) : [];
                   return (
                     <div key={s.id} className="stack" style={{ gap: 0 }}>
                       <div className="row" style={{ gap: 6 }}>
@@ -193,10 +192,13 @@ function IdlePill() {
                           {rates.map((x) => (
                             <span key={x.k} className="row num" style={{ gap: 2 }} title={RES_NAMES[x.k]}>
                               <Icon id={`res-${x.k}`} size={12} />
-                              {fmtRate(Math.round(x.v * 10) * 10)}
+                              {fmtRate(x.v)}
                             </span>
                           ))}
+                          {s.med_laps_left !== undefined ? <span className="warn">{t('shell.idle.med_short', { n: s.med_laps_left })}</span> : null}
                         </div>
+                      ) : s.med_laps_left !== undefined ? (
+                        <div className="tiny warn">{t('shell.idle.med_short', { n: s.med_laps_left })}</div>
                       ) : null}
                     </div>
                   );
@@ -353,9 +355,13 @@ function blockRank(p: PendingView): number | null {
 
 /** The blockers of a formal run, most urgent first. */
 function useBlocks(): Todo[] {
-  const { view, setFocusTile, selectTile } = useCtx();
+  const { view, setFocusTile, selectTile, setRouteEdit } = useCtx();
   const act = usePendingAct();
   const out: (Todo & { rank: number; sub: number })[] = [];
+  const showRoute = (squad: number, route: number[]) => {
+    if (route.length) setFocusTile(route[0]!);
+    setRouteEdit({ squad, route });
+  };
   view.pending.forEach((p, k) => {
     const rank = blockRank(p);
     if (rank === null) return;
@@ -374,6 +380,10 @@ function useBlocks(): Todo[] {
     } else if (!s.advance && s.route.length && !s.parked?.length && s.last?.stopped) {
       const at = s.last.stopped;
       out.push({ key: 'w' + s.id, icon: 'route', text: t('shell.block.wall', { squad: s.name, tile: at.label }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => look(at.tile) });
+    } else if (!s.advance && s.route.length && s.med_laps_left !== undefined) {
+      // 整圈耗药超标: the route's laps use medicine faster than the stock lasts; a tap shows the route.
+      const route = s.route;
+      out.push({ key: 'm' + s.id, icon: 'route', text: t('shell.block.med_short', { squad: s.name, n: s.med_laps_left }), tone: 'wall', level: 'amber', rank: 2, sub: 1, go: () => showRoute(s.id, route) });
     }
   }
   return out.sort((a, b) => a.rank - b.rank || a.sub - b.sub);

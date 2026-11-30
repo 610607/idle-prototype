@@ -962,6 +962,9 @@ pub struct Balance {
     pub deploy_step_secs: i64,
     /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
     pub lap_preview: u32,
+    /// 整圈耗药超标: a standing route whose medicine use runs the stock above the 用药线's reserve
+    /// out within this many laps is flagged (`api::laps_ahead`).
+    pub lap_med_warn: u32,
     /// 巢穴强度: each tile's enemies get a multiplier drawn from this range (basis points, both
     /// ends included), so a ring has soft and hard nests.
     #[serde(default = "default_tile_danger_bp")]

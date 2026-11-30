@@ -1421,6 +1421,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         if let Some(l) = e.preview_laps(s.id, None) {
             line(&mut o, laps_line(&l));
         }
+        if let Some(net) = net_line(s, per_min) {
+            line(&mut o, net);
+        }
     }
     let front: Vec<String> = v
         .tiles
@@ -2081,6 +2084,43 @@ fn laps_line(l: &crate::client::api::LapsPreview) -> String {
         Verdict::LowHp => t!("cli.board.laps_low_hp", n = n, station = station, tile = at),
         Verdict::Lost => t!("cli.board.laps_lost", n = n, station = station),
     }
+}
+
+/// 每小时净产出 of a squad's standing route (per minute on a fast map), and 整圈耗药超标 when the
+/// medicine runs out within a few laps.
+fn net_line(s: &crate::client::view::SquadView, per_min: bool) -> Option<String> {
+    let net = s.net_per_hour?;
+    let parts: Vec<String> = crate::mech::economy::RES_KEYS
+        .iter()
+        .zip(net)
+        .filter(|(_, x)| *x != 0)
+        .map(|(key, x)| {
+            let v = if per_min {
+                x as f64 / 6000.0
+            } else {
+                x as f64 / 100.0
+            };
+            t!(
+                "cli.board.net_item",
+                name = t!(&format!("delta.res.{key}")),
+                v = format!("{v:+.1}")
+            )
+        })
+        .collect();
+    let list = if parts.is_empty() {
+        t!("cli.board.net_none")
+    } else {
+        parts.join(" ")
+    };
+    let mut out = if per_min {
+        t!("cli.board.net_min", list = list)
+    } else {
+        t!("cli.board.net", list = list)
+    };
+    if let Some(n) = s.med_laps_left {
+        out += &t!("cli.board.med_short", n = n);
+    }
+    Some(out)
 }
 
 /// The party's health after each fight of a previewed route (only worth a line from two fights).
