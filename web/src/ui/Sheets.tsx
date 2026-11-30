@@ -359,7 +359,8 @@ function CarryBlock({ o }: { o: OpView }) {
     <Section title={t('sheets.carry.title')} icon="collapse" hint={t('sheets.carry.hint', { n: o.carry_cap })}>
       <div className="row wrap" style={{ gap: 6 }}>
         {o.traits.map((tr) => (
-          <button key={tr.id} className={'chip' + (keep.includes(tr.id) ? ' good' : '')} disabled={!keep.includes(tr.id) && full} onClick={() => toggle(tr.id)}>
+          <button key={tr.id} className={'chip' + (keep.includes(tr.id) ? ' good' : '')} aria-pressed={keep.includes(tr.id)} disabled={!keep.includes(tr.id) && full} onClick={() => toggle(tr.id)}>
+            {keep.includes(tr.id) ? '✓ ' : ''}
             {tr.name}
           </button>
         ))}

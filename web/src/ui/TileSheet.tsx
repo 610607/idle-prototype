@@ -348,7 +348,7 @@ function BuildBlock({ t }: { t: TileView }) {
             t.upgrade.needs_tier !== undefined ? (
               <span className="small muted">{tr('tile.upgrade.needs', { tier: t.upgrade.needs_tier })}</span>
             ) : (
-              <button disabled={!t.upgrade.affordable} onClick={() => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'))} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
+              <button className="btn small" disabled={!t.upgrade.affordable} onClick={() => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'))} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
                 <span className="row" style={{ gap: 6 }}>
                   {tr('tile.upgrade.button', { pct: t.upgrade.next_pct })}
                   <Cost cost={t.upgrade.cost} have={view.resources} />
