@@ -37,6 +37,8 @@
     "event.trip.emergency": { "class": "trip", "tier": 0, "novel": false },
     "event.trip.wiped": { "class": "trip", "tier": 0, "novel": false },
     "event.trip.stopped": { "class": "trip", "tier": 0, "novel": false },
+    "event.trip.parked": { "class": "trip", "tier": 0, "novel": false },
+    "event.trip.resumed": { "class": "trip", "tier": 0, "novel": false },
     "event.trip.stopped_hp": { "class": "trip", "tier": 0, "novel": false },
     "event.advance.done": { "class": "trip", "tier": 1 },
     "event.advance.stopped": { "class": "trip", "tier": 0, "novel": false },

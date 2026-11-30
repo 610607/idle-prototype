@@ -79,8 +79,11 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
 /// again. The route and that tile make a ring of four tiles or more: the route starts on it or
 /// next to it, and ends next to it. `None`: an out-and-back route, the way home is the way out.
 pub fn anchor(cy: &Cycle, route: &[u16]) -> Option<u16> {
+    anchor_by(route, |w| cy.is_owned(w) && !cy.is_alert(w))
+}
+
+fn anchor_by(route: &[u16], home: impl Fn(u16) -> bool) -> Option<u16> {
     let (&first, &last) = (route.first()?, route.last()?);
-    let home = |w: u16| cy.is_owned(w) && !cy.is_alert(w);
     if home(first) {
         return (route.len() >= 4 && geom::adjacent(first, last)).then_some(first);
     }
@@ -88,6 +91,16 @@ pub fn anchor(cy: &Cycle, route: &[u16]) -> Option<u16> {
         return None;
     }
     geom::neighbors(first).find(|&w| home(w) && geom::adjacent(w, last) && !route.contains(&w))
+}
+
+/// The ground of ours a 环线 would come back to if it were not in alert: `Some` for a ring that
+/// has lost its footing (every tile it could close on is in alert), `None` for a ring that still
+/// closes and for a route that never was one.
+pub fn lost_ground(cy: &Cycle, route: &[u16]) -> Option<u16> {
+    if anchor(cy, route).is_some() {
+        return None;
+    }
+    anchor_by(route, |w| cy.is_owned(w))
 }
 
 /// The smallest 环线 through `tile`: the 2×2 blocks holding it and one tile of ours (not in
@@ -664,6 +677,7 @@ pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
     if state.cycle.squad_at(si).trip.is_some() {
         return false;
     }
+    stand_by_or_resume(state, si);
     // An advancing squad picks this trip's route itself, or stops (`mech::advance`).
     if state.cycle.squad_at(si).advance.is_some() && !crate::mech::advance::prepare(state, squad_id)
     {
@@ -675,6 +689,49 @@ pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
             true
         }
         None => false,
+    }
+}
+
+/// 环线失去依托: a standing ring whose ground fell into alert is put away and the squad stands
+/// by (the lap under way was finished: this runs between trips); a ring put away is taken up
+/// again once its ground is held and the route is still allowed.
+fn stand_by_or_resume(state: &mut GameState, si: usize) {
+    let sq = state.cycle.squad_at(si);
+    if sq.once || sq.advance.is_some() {
+        return;
+    }
+    let (id, name) = (sq.id, sq.name.clone());
+    if let Some(at) = lost_ground(&state.cycle, &sq.route) {
+        let sq = state.cycle.squad_at_mut(si);
+        sq.parked = std::mem::take(&mut sq.route);
+        state.event(
+            EventKind::Trip,
+            txt!("event.trip.parked", squad = name, tile = geom::label(at)),
+            Some(at),
+            None,
+            None,
+        );
+    } else if sq.route.is_empty() && !sq.parked.is_empty() {
+        let route = sq.parked.clone();
+        let Some(at) = anchor(&state.cycle, &route) else {
+            return;
+        };
+        let members: Vec<u32> = state.cycle.members(id).collect();
+        if members.is_empty()
+            || validate(state, &members, &route).is_err()
+            || exclusive(state, id, &route).is_err()
+        {
+            return;
+        }
+        let sq = state.cycle.squad_at_mut(si);
+        sq.route = std::mem::take(&mut sq.parked);
+        state.event(
+            EventKind::Trip,
+            txt!("event.trip.resumed", squad = name, tile = geom::label(at)),
+            Some(at),
+            None,
+            None,
+        );
     }
 }
 
@@ -850,6 +907,38 @@ mod tests {
         // An anchor in alert is no anchor.
         s.cycle.tile_mut(geom::HQ).warden = 0;
         assert_eq!(anchor(&s.cycle, &whole), None);
+    }
+
+    #[test]
+    fn a_ring_whose_ground_falls_into_alert_is_put_away_until_it_is_held_again() {
+        let mut s = started(3);
+        let sq = squad(&s);
+        let mut whole = vec![geom::HQ];
+        for i in block() {
+            s.cycle.annex(i);
+            s.cycle.tile_mut(i).warden = balance().warden_max;
+            whole.push(i);
+        }
+        crate::mech::actions::set_route(&mut s, sq, &whole).unwrap();
+        let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
+        s.cycle.tile_mut(geom::HQ).warden = 0;
+        assert_eq!(lost_ground(&s.cycle, &whole), Some(geom::HQ));
+        assert_eq!(lost_ground(&s.cycle, &whole[1..3]), None, "never a ring");
+        // The lap under way is finished, then the squad stands by with the ring put away.
+        let now = s.time;
+        assert!(!try_start(&mut s, sq, now), "still out");
+        assert_eq!(s.cycle.squad(sq).unwrap().route, whole);
+        s.cycle.squad_mut(sq).unwrap().trip = None;
+        assert!(!try_start(&mut s, sq, trip.end));
+        let q = s.cycle.squad(sq).unwrap();
+        assert!(q.route.is_empty() && q.trip.is_none());
+        assert_eq!(q.parked, whole);
+        // Held again: the ring is taken up where it was.
+        s.cycle.tile_mut(geom::HQ).warden = balance().warden_max;
+        assert!(try_start(&mut s, sq, trip.end));
+        let q = s.cycle.squad(sq).unwrap();
+        assert_eq!(q.route, whole);
+        assert!(q.parked.is_empty() && q.trip.as_ref().is_some_and(|t| t.closed));
     }
 
     #[test]

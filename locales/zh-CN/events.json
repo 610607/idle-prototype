@@ -42,6 +42,8 @@
   "event.trip.emergency": "{squad}在 {tile} 紧急撤退，带回 {pct}%",
   "event.trip.wiped": "{squad}在 {tile} 全灭撤回，带回 {pct}%",
   "event.trip.stopped": "{squad}打不过 {tile}，停在它前面巡逻（要硬打得下令）",
+  "event.trip.parked": "{tile} 告急停摆，{squad}走完这一圈撤回总部待命（守回来以后自动接着跑）",
+  "event.trip.resumed": "{tile} 守回来了，{squad}接着跑原来的环线",
   "event.trip.stopped_hp": "{squad}血量不够，打不过 {tile}，停在它前面巡逻（满血能赢：治疗以后接着打）",
   "event.medic.down": "{name}倒下了，回到家 {secs} 秒后自己站起来（治疗能马上站起来）",
   "event.medic.stood_up": "{name}站起来了：生命 {hp}/{max}",

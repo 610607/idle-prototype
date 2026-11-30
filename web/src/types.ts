@@ -327,6 +327,8 @@ export interface SquadView {
   force: boolean;
   /** A manual dispatch: the squad goes once and stands by when it is back. */
   once?: boolean;
+  /** 收起的环线：依托的地告急，小队撤回待命。 */
+  parked?: number[];
   /** 推进 (`advance`): the target it pushes toward, the next fight, why it stopped. */
   advance?: AdvanceView;
 }

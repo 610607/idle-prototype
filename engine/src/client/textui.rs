@@ -1361,7 +1361,10 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 } else {
                     list(&members)
                 },
-                route = if route.is_empty() {
+                route = if route.is_empty() && !s.parked.is_empty() {
+                    let kept: Vec<String> = s.parked.iter().map(|x| geom::label(*x)).collect();
+                    t!("cli.board.parked", route = kept.join("→"))
+                } else if route.is_empty() {
                     t!("cli.board.no_route")
                 } else {
                     route.join("→")

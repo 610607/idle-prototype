@@ -763,7 +763,11 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
       </Section>
       {shows(view, 'routes') ? (
         <Section title={t('sheets.squad.route')} icon="route" tone="elec" hint={t('sheets.squad.trips', { n: s.trips })}>
-          <div className="small">{s.route.length ? s.route.map((i) => view.tiles[i]!.label).join(' → ') : t('sheets.squad.no_route')}</div>
+          <div className="small">{s.route.length
+              ? s.route.map((i) => view.tiles[i]!.label).join(' → ')
+              : s.parked?.length
+                ? t('sheets.squad.parked', { route: s.parked.map((i) => view.tiles[i]!.label).join(' → ') })
+                : t('sheets.squad.no_route')}</div>
           <button className="btn small" style={{ marginTop: 6 }} onClick={() => setRouteEdit({ squad, route: s.route })} disabled={!s.members.length}>
             {t('sheets.squad.edit_route')}
           </button>

@@ -437,6 +437,11 @@ pub struct Squad {
     /// own, one trip per tile still to clear.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advance: Option<Advance>,
+    /// 环线 put away: the ground the ring came back to fell into alert, so the squad stands by
+    /// at headquarters with the route kept here; it is taken up again once that ground is held
+    /// (`mech::routes::try_start`). Setting another route drops it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parked: Vec<u16>,
 }
 
 impl Squad {
@@ -453,6 +458,7 @@ impl Squad {
             force: false,
             once: false,
             advance: None,
+            parked: vec![],
         }
     }
 }

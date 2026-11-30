@@ -181,6 +181,7 @@
   "view.pending.in_minutes": "{n} 分钟后",
   "view.pending.in_hours": "约 {n} 小时后",
   "view.pending.defend": "{tile} {when}的来潮会在第 {wave}/{waves} 波失守：换人驻扎或加强防线",
+  "view.pending.parked": "{tile} 告急停摆，{squad}已撤回总部待命：把它守回来，环线自动恢复（也可以另划路线）",
   "view.pending.no_route": "{squad}还没有路线",
   "view.pending.patrol_only": "{squad}的路线全在领地里，只在巡逻：给它一条通往领地外的路线，才会接着占地",
   "view.pending.research_pick": "研究出了三条条令：挑一条",

@@ -590,6 +590,9 @@ pub struct SquadView {
     /// 推进 (`Command::Advance`): the target it pushes toward, the next fight, why it stopped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub advance: Option<AdvanceView>,
+    /// 环线 put away while the ground it comes back to is in alert (`Squad::parked`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parked: Vec<u16>,
 }
 
 /// A squad's advance order (`mech::advance`).
@@ -2056,6 +2059,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             force: s.force,
             once: s.once,
             advance: s.advance.as_ref().map(|a| advance_view(state, s.id, a)),
+            parked: s.parked.clone(),
         })
         .collect();
 
@@ -2252,6 +2256,22 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
         });
     }
     for s in cy.manned_squads() {
+        let lost = crate::mech::routes::lost_ground(cy, &s.parked);
+        if let (true, Some(at)) = (s.route.is_empty(), lost) {
+            pending.push(PendingView {
+                kind: "route",
+                text: t!(
+                    "view.pending.parked",
+                    squad = s.name,
+                    tile = geom::label(at)
+                ),
+                tile: Some(at),
+                op: None,
+                candidate: None,
+                district: None,
+            });
+            continue;
+        }
         let text = if s.route.is_empty() {
             t!("view.pending.no_route", squad = s.name)
         } else if s.route.iter().all(|t| cy.is_owned(*t)) {

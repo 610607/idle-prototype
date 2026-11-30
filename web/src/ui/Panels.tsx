@@ -539,7 +539,9 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
         ? t('panels.squad.all_down')
         : s.route.length
           ? t('panels.squad.ready')
-          : routes
+          : s.parked?.length
+            ? t('panels.squad.parked')
+            : routes
             ? t('panels.squad.no_route')
             : t('panels.squad.idle_dispatch');
   return (
