@@ -69,11 +69,15 @@ pub enum EventKind {
     Healed,
     /// 玩家给人穿上了一件装备。
     Equipped,
+    /// 玩家挪了一座建筑，或从库房摆出一座（重摆）。
+    Rearranged,
+    /// 玩家让一个街区自动摆放了一次。
+    AutoLaidOut,
 }
 
 impl EventKind {
     /// 全部种类，按上面的顺序。
-    pub const ALL: [EventKind; 26] = [
+    pub const ALL: [EventKind; 28] = [
         EventKind::Enter,
         EventKind::RoundStart,
         EventKind::AllyTargeted,
@@ -100,6 +104,8 @@ impl EventKind {
         EventKind::Hired,
         EventKind::Healed,
         EventKind::Equipped,
+        EventKind::Rearranged,
+        EventKind::AutoLaidOut,
     ];
     /// 种类数（订阅表按它开格）。
     pub const N: usize = Self::ALL.len();

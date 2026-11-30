@@ -99,6 +99,14 @@ pub enum Qty {
     Active,
     /// 有几支小队的路线走出了自己的地。
     RoutesOut,
+    /// 有地的正式街区有几个（立区）。
+    Formal,
+    /// 有地的正式街区里，这一类建筑（`id`：设施的 `category`）到了第几档专精（取最高的）。
+    Specialty,
+    /// 有地的正式街区里最高的信任（政策槽看它）。
+    FormalTrust,
+    /// 占着的地上的建筑一共升过几级。
+    Levels,
 }
 
 /// 在哪里读：战斗里（句式的条件），还是地图上（解锁、任务、编排……）。
@@ -136,7 +144,7 @@ impl Qty {
             Qty::Cat => (B, P::Id, &[Target]),
             Qty::Owned | Qty::Won | Qty::StoppedAt => (M, P::Tile, &[]),
             Qty::Built => (M, P::OptId, &[]),
-            Qty::OwnedFormer | Qty::Department => (M, P::Id, &[]),
+            Qty::OwnedFormer | Qty::Department | Qty::Specialty => (M, P::Id, &[]),
             Qty::TilesOwned
             | Qty::RouteWins
             | Qty::SurgesHeld
@@ -155,7 +163,10 @@ impl Qty {
             | Qty::Archived
             | Qty::Cycles
             | Qty::Active
-            | Qty::RoutesOut => (M, P::None, &[]),
+            | Qty::RoutesOut
+            | Qty::Formal
+            | Qty::FormalTrust
+            | Qty::Levels => (M, P::None, &[]),
         }
     }
 }

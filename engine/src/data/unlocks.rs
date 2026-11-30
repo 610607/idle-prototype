@@ -51,10 +51,12 @@ pub enum System {
     /// View block: 反应图鉴 (the reaction codex, part of the 研究 block): open on its own before
     /// research is.
     Codex,
+    /// 重摆: moving buildings between tiles, the depot, 自动摆放 and 钉子 (the planning office).
+    Layout,
 }
 
 impl System {
-    pub const ALL: [System; 27] = [
+    pub const ALL: [System; 28] = [
         System::Dispatch,
         System::Routes,
         System::Squad,
@@ -82,6 +84,7 @@ impl System {
         System::Power,
         System::OrgLevel,
         System::Codex,
+        System::Layout,
     ];
 }
 
@@ -153,6 +156,9 @@ pub struct Profile {
     /// Conditions that differ from the registry's in this profile.
     #[serde(default)]
     pub when: BTreeMap<String, Condition>,
+    /// Founding conditions of departments that differ from `departments.json`'s in this profile.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub departments: BTreeMap<String, Condition>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -333,6 +339,18 @@ impl Departments {
             }
             if matches!(d.when, Condition::Never) {
                 errs.push(format!("department {}: can never be founded", d.id));
+            }
+        }
+        for (pid, p) in &reg.profiles {
+            for (did, c) in &p.departments {
+                if self.get(did).is_none() {
+                    errs.push(format!("profile {pid}: unknown department {did}"));
+                }
+                if matches!(c, Condition::Never) {
+                    errs.push(format!(
+                        "profile {pid}: department {did} can never be founded"
+                    ));
+                }
             }
         }
         errs

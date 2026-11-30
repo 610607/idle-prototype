@@ -499,6 +499,9 @@ impl Timeline for GameState {
         if let Some(at) = crate::mech::timed::next_after(&self.cycle, t) {
             next = next.min(at);
         }
+        if let Some(at) = crate::mech::script::next_tide_after(&self.cycle, t) {
+            next = next.min(at);
+        }
         next
     }
 
@@ -513,6 +516,7 @@ impl Timeline for GameState {
                 .iter()
                 .any(|i| defense::next_surge_after(pace, *i, t - 1) == t)
             || crate::mech::timed::next_after(&self.cycle, t - 1) == Some(t)
+            || crate::mech::script::next_tide_after(&self.cycle, t - 1) == Some(t)
     }
 
     fn instant(&mut self, (border, pace): &(Vec<u16>, Pace), t: i64) {
@@ -588,6 +592,8 @@ fn process_instant(state: &mut GameState, border: &[u16], pace: &Pace, t: i64) {
             defense::resolve_surge(state, &calc, i);
         }
     }
+    // The fixed map's scripted 来潮.
+    crate::mech::script::tides(state, &calc, t);
     // 3. Settlement: resources every interval, the rest once per hour of the pace.
     if t % pace.econ_interval == 0 {
         let hour = t % pace.hour_secs() == 0;

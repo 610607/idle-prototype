@@ -73,6 +73,9 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Build { .. }
         | Command::UpgradeBuilding { .. }
         | Command::PlaceBuilding { .. }
+        | Command::MoveBuilding { .. }
+        | Command::AutoLayout { .. }
+        | Command::PinBuilding { .. }
         | Command::Counter { .. }
         | Command::Abandon { .. }
         | Command::Hire { .. }
@@ -89,7 +92,6 @@ pub fn reach(cmd: &Command) -> Reach {
         Command::SetSquad { .. }
         | Command::SetDial { .. }
         | Command::Dismiss { .. }
-        | Command::MoveBuilding { .. }
         | Command::StoreBuilding { .. }
         | Command::Zone { .. }
         | Command::Customize { .. }
@@ -147,6 +149,8 @@ pub fn samples() -> Vec<Command> {
             district: 3,
         },
         Command::MoveBuilding { from: 97, to: 98 },
+        Command::AutoLayout { district: 3 },
+        Command::PinBuilding { tile: 97, on: true },
         Command::StoreBuilding { tile: 97 },
         Command::UpgradeBuilding { tile: 97 },
         Command::PlaceBuilding {
@@ -1269,7 +1273,47 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             )
         })
         .collect();
-    if v.tide.is_open() {
+    if v.tide.is_open() && wait_unit(&v) < 3600 {
+        // A fast map (the tutorial): every tide coming, by the second, where from and how it goes.
+        let each: Vec<String> = v
+            .tide
+            .iter()
+            .take(4)
+            .map(|x| {
+                t!(
+                    "cli.board.tide_one_secs",
+                    tile = x.label,
+                    when = clock_text((x.t - v.time).max(0)),
+                    from = board::label(x.source),
+                    result = if x.held {
+                        t!("cli.board.tide_holds")
+                    } else {
+                        t!(
+                            "cli.board.tide_falls",
+                            wave = x.lost_wave.unwrap_or(0),
+                            waves = x.total_waves,
+                            before = x.warden_before,
+                            after = x.warden_after
+                        )
+                    }
+                )
+            })
+            .collect();
+        line(
+            &mut o,
+            t!(
+                "cli.board.tide_secs",
+                span = clock_text(e.state.cycle.pace().tide_horizon),
+                n = v.tide.len(),
+                lost = lost.len(),
+                list = if each.is_empty() {
+                    String::new()
+                } else {
+                    t!("cli.colon_list", list = each.join(&t!("cli.sep.item")))
+                }
+            ),
+        );
+    } else if v.tide.is_open() {
         line(
             &mut o,
             t!(
@@ -1612,7 +1656,10 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 policy = d
                     .policy
                     .as_ref()
-                    .map(|p| t!("cli.board.policy", p = p))
+                    .map(|p| {
+                        let name = content().policy(p).map_or(p.clone(), |x| x.name.clone());
+                        t!("cli.board.policy", p = name)
+                    })
                     .unwrap_or_default()
                     + &if d.formal {
                         String::new()
@@ -1702,6 +1749,25 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         line(
             &mut o,
             t!("cli.board.raised", list = raised.join(&t!("cli.sep.comma"))),
+        );
+    }
+    // 钉子: the buildings 自动摆放 leaves where they are.
+    let pinned: Vec<String> = v
+        .tiles
+        .iter()
+        .filter(|x| x.pinned)
+        .map(|x| {
+            let name = content()
+                .facility(&x.usage)
+                .map(|f| f.name.clone())
+                .unwrap_or(x.usage.clone());
+            t!("cli.board.pinned_one", tile = x.label, name = name)
+        })
+        .collect();
+    if !pinned.is_empty() {
+        line(
+            &mut o,
+            t!("cli.board.pinned", list = pinned.join(&t!("cli.sep.comma"))),
         );
     }
     // 邻格联动: which buildings gain or lose from what stands next to them.
@@ -2807,13 +2873,17 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             .filter_map(homes)
             .filter(|(_, idle, _, _)| *idle > 0);
         let spot = if v.bounds.is_some() {
-            // A fixed map: the plot that used to be this building first, then a home whose
+            // A fixed map: a defence building where the next tide comes, then the plot that used
+            // to be this building, then one whose neighbours it links with, then a home whose
             // residents still have a roof once it is gone, then the rest.
+            let def = content().facility(&f.id);
             candidates
                 .max_by_key(|(i, idle, _, d)| {
                     let x = &v.tiles[*i as usize];
                     (
+                        def.map_or(0, |def| tide_pref(e, &v, def, *i)),
                         x.former.as_deref() == Some(f.id.as_str()),
+                        def.map_or(0, |def| link_gain(e, &v, def, *i)),
                         // Not the plot that was homes before: people live there.
                         x.former.as_deref() != Some(crate::data::unlocks::HOUSING),
                         d.housing - crate::data::balance().housing_capacity >= d.population,
@@ -2943,6 +3013,9 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 cmd,
             });
         }
+    }
+    if v.shows(System::Layout) {
+        layout_items(e, &v, &mut m);
     }
     for d in v
         .districts
@@ -3120,6 +3193,142 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         m.retain(|i| e.allows(&i.cmd));
     }
     m
+}
+
+/// How much a building suits a plot for the tide forecast: one that acts on the defenders near it
+/// (`defence`) wants the tile the tide comes for (2) or one within its reach (1); a defence
+/// building that only adds posts wants another plot of that tile's district (1).
+fn tide_pref(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) -> i32 {
+    let targets: Vec<u16> = v.tide.iter().map(|x| x.tile).collect();
+    if targets.is_empty() {
+        return 0;
+    }
+    if !def.defence.is_empty() {
+        if targets.contains(&tile) {
+            return 2;
+        }
+        let near = targets
+            .iter()
+            .any(|t| board::manhattan(*t, tile) <= def.radius);
+        return near as i32;
+    }
+    let same = targets
+        .iter()
+        .any(|t| *t != tile && e.state.cycle.district_of(*t) == e.state.cycle.district_of(tile));
+    (def.kind == crate::data::FacilityKind::Defense && same) as i32
+}
+
+/// The 邻格联动 (basis points) a building of `def` would get on `tile` from what stands on its
+/// four sides now.
+fn link_gain(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) -> i32 {
+    let Some(cat) = def.category.as_deref() else {
+        return 0;
+    };
+    crate::mech::specialty::rules(&e.state.cycle)
+        .iter()
+        .filter(|r| r.of == cat)
+        .filter(|r| {
+            board::neighbors(tile).any(|n| {
+                let x = &v.tiles[n as usize];
+                x.owned
+                    && content()
+                        .facility(&x.usage)
+                        .and_then(|f| f.category.as_deref())
+                        == Some(r.near.as_str())
+            })
+        })
+        .map(|r| r.output_bp)
+        .sum()
+}
+
+/// 重摆 in the menu: a building that stands off its old plot while that plot of ours is homes goes
+/// back onto it; 自动摆放 for each district where it would change something; a 钉子 for each
+/// building raised above its first level (the ones worth keeping where they are), and off again.
+fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
+    let name_of = |id: &str| {
+        content()
+            .facility(id)
+            .map(|f| f.name.clone())
+            .unwrap_or(id.to_string())
+    };
+    for x in v.tiles.iter().filter(|x| x.owned && !x.alert) {
+        let Some(f) = content().facility(&x.usage) else {
+            continue;
+        };
+        if x.former.as_deref() == Some(f.id.as_str()) {
+            continue;
+        }
+        let spot = v.tiles.iter().find(|y| {
+            y.owned
+                && !y.alert
+                && y.usage == crate::data::hooks::HOUSING
+                && y.former.as_deref() == Some(f.id.as_str())
+        });
+        let Some(y) = spot else { continue };
+        let cmd = Command::MoveBuilding { from: x.i, to: y.i };
+        if e.dry_run(&cmd).ok {
+            m.push(Item {
+                label: t!(
+                    "cli.menu.move_former",
+                    name = f.name,
+                    from = x.label,
+                    to = y.label,
+                    pct = crate::data::balance().former_bonus_bp / 100
+                ),
+                cmd,
+            });
+        }
+    }
+    for d in v.districts.iter().filter(|d| d.owned > 0) {
+        let cmd = Command::AutoLayout { district: d.id };
+        if !e.allows(&cmd) {
+            continue;
+        }
+        let Some(plan) = crate::mech::layout::auto_preview(&e.state, d.id) else {
+            continue;
+        };
+        if !plan.is_empty() {
+            let moves: Vec<String> = plan
+                .iter()
+                .map(|(f, tile)| {
+                    t!(
+                        "cli.menu.auto_layout_to",
+                        name = name_of(f),
+                        tile = board::label(*tile)
+                    )
+                })
+                .collect();
+            m.push(Item {
+                label: t!(
+                    "cli.menu.auto_layout",
+                    district = d.name,
+                    moves = moves.join(&t!("cli.sep.comma"))
+                ),
+                cmd,
+            });
+        }
+    }
+    for x in v.tiles.iter().filter(|x| x.owned && !x.alert) {
+        let raised = x.upgrade.as_ref().is_some_and(|u| u.level > 1);
+        if !(x.pinned || raised) || content().facility(&x.usage).is_none() {
+            continue;
+        }
+        m.push(Item {
+            label: t!(
+                if x.pinned {
+                    "cli.menu.unpin"
+                } else {
+                    "cli.menu.pin"
+                },
+                name = name_of(&x.usage),
+                tile = x.label
+            ),
+            cmd: Command::PinBuilding {
+                tile: x.i,
+                on: !x.pinned,
+            },
+        });
+    }
 }
 
 pub fn menu_text(e: &mut Engine, items: &[Item]) -> String {

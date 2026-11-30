@@ -500,7 +500,7 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
         1,
         "only the dispatch office in chapter one"
     );
-    // Claims get dearer: 8, 10, 13 scrap for the first three (maps.json costs, ×1.25).
+    // Claims get dearer: 8, 10, 11 scrap for the first three (maps.json costs, ×1.15, rounded up).
     let mut prices = vec![];
     for tile in ["I10", "G10", "H9"].map(at) {
         prices.push(e.view().claim_price.unwrap()[idle_engine::data::Res::get("scrap")]);
@@ -515,7 +515,7 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
             e.command(&Command::Heal { op: id, hp: None }).unwrap();
         }
     }
-    assert_eq!(prices, [8, 10, 13]);
+    assert_eq!(prices, [8, 10, 11]);
     // A claimable tile is not fought again: the dispatch is refused.
     sortie(&mut e, at("H8"));
     assert!(e.state.cycle.is_claimable(at("H8")));
@@ -725,16 +725,27 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         e.command(&Command::LeaveMap),
         Err(idle_engine::t!("err.map_not_done"))
     );
-    // The nest in the north-east ends the map (chapter two's own walk is the walkthrough's,
-    // `evalkit::tutorial`): the record is kept, the way on to a formal run is first in the menu.
+    // The nest in the north-east opens chapter three (the walk of chapters two and three is the
+    // walkthrough's, `evalkit::tutorial`): the west appears, the map is not over yet.
     e.state.cycle.unlocks.as_mut().unwrap().won.insert(at("K8"));
+    t += 10;
+    e.advance(t);
+    let v = e.view();
+    assert!(v.chapter_end.is_none());
+    for l in ["E8", "E9", "E10", "E11"] {
+        let tv = &v.tiles[at(l) as usize];
+        assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
+    }
+    // The first tide held ends the map: the record is kept, the way on to a formal run is
+    // first in the menu.
+    e.state.cycle.stats.surges_held += 1;
     t += 10;
     e.advance(t);
     let v = e.view();
     assert!(v.chapter_end.is_some());
     let records: Vec<(&str, bool)> = v.records.iter().map(|r| (r.id.as_str(), r.done)).collect();
-    assert_eq!(records, [("north_road", true), ("glass_heart", false)]);
-    assert!(e.state.org.records.contains("north_road"));
+    assert_eq!(records, [("west_tide", true), ("glass_heart", false)]);
+    assert!(e.state.org.records.contains("west_tide"));
     let items = textui::menu(&mut e, &opts);
     assert!(matches!(items[0].cmd, Command::LeaveMap));
     e.command(&Command::LeaveMap).unwrap();
@@ -743,7 +754,7 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     assert_eq!(v.previews.len(), 3);
     assert_eq!(v.records.len(), 2, "the page stays with the organisation");
     let text = textui::board(&mut e, T0, &opts);
-    assert!(text.contains(&idle_engine::l10n::tr("record.north_road.did")));
+    assert!(text.contains(&idle_engine::l10n::tr("record.west_tide.did")));
     // The formal run: a random map, everything open, the dispatch office in place for free.
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     assert!(e.state.cycle.unlocks.is_none());
@@ -763,7 +774,7 @@ fn the_tutorial_cannot_be_left_before_the_gate() {
     );
     let v = e.view();
     let records: Vec<(&str, bool)> = v.records.iter().map(|r| (r.id.as_str(), r.done)).collect();
-    assert_eq!(records, [("north_road", false), ("glass_heart", false)]);
+    assert_eq!(records, [("west_tide", false), ("glass_heart", false)]);
     // A random-map game has no page until something is kept.
     let mut r = Engine::new(0, T0, "test");
     r.command(&Command::ChooseMap { index: 0 }).unwrap();
@@ -806,14 +817,15 @@ fn a_long_absence_on_the_tutorial_is_capped() {
     );
 }
 
-/// 正式街区 are capped on the tutorial (`maps.json` zoning): the first district claimed into is
-/// formal, the ones after it are 边街 until the player says otherwise.
+/// 正式街区 are capped on the tutorial (`maps.json` zoning) and none is formal by itself: every
+/// district claimed into is a 边街 until the player makes one formal (chapter three), and there
+/// is room for one.
 #[test]
 fn the_tutorial_has_room_for_one_formal_district() {
     use idle_engine::mech::zoning;
     let mut e = tutorial(0);
     let caps = zoning::caps(&e.state.cycle);
-    assert_eq!((caps.formal_max, caps.size_max), (1, 8));
+    assert_eq!((caps.formal_max, caps.size_max, caps.auto), (1, 8, false));
     let ids: Vec<u16> = e.state.cycle.districts().map(|d| d.id).collect();
     let mut entered = 0;
     for d in ids {
@@ -835,11 +847,95 @@ fn the_tutorial_has_room_for_one_formal_district() {
         e.state.cycle.annex(t);
         zoning::on_claim(&mut e.state, t);
         entered += 1;
-        assert!(zoning::formal_count(&e.state.cycle) <= 1);
+        assert_eq!(zoning::formal_count(&e.state.cycle), 0);
     }
-    if entered >= 2 {
-        assert_eq!(zoning::formal_count(&e.state.cycle), 1);
-        let side = e.state.cycle.districts().filter(|d| !d.formal).count();
-        assert!(side >= 1);
+    assert!(entered >= 2, "the tutorial has two districts to claim into");
+    let ours: Vec<u16> = e
+        .state
+        .cycle
+        .districts()
+        .filter(|d| idle_engine::mech::world::district_owned(&e.state.cycle, d.id) > 0)
+        .map(|d| d.id)
+        .collect();
+    zoning::set_formal(&mut e.state, ours[0], true).unwrap();
+    assert_eq!(zoning::formal_count(&e.state.cycle), 1);
+    assert!(zoning::set_formal(&mut e.state, ours[1], true).is_err());
+}
+
+/// Chapter three's end (`chapter3_eve`): the scripted tide comes when it said, the medic and the
+/// west's defences hold it, the chapter is over. Without anyone stationed and without the
+/// barricade and outpost it is lost, and it comes again until one is held.
+#[test]
+fn the_first_tide_comes_on_time_and_ends_chapter_three() {
+    let mut e = Engine::scene("chapter3_eve", T0, "test").unwrap();
+    let e10 = at("E10");
+    let planned = e.state.cycle.script.as_ref().unwrap().tides.clone();
+    assert_eq!(planned.len(), 1);
+    assert_eq!(planned[0].tile, e10);
+    // The forecast sees it and says it holds; the tile shows when.
+    let v = e.view();
+    assert!(v.threat.is_open());
+    let first = v.tide.first().expect("the tide is in the forecast");
+    assert!(first.tile == e10 && first.held && first.source == at("E11"));
+    assert_eq!(v.tiles[e10 as usize].next_surge, Some(planned[0].at));
+    e.advance(planned[0].at + 1);
+    assert_eq!(e.state.cycle.stats.surges_held, 1);
+    assert!(e.state.cycle.script.as_ref().unwrap().tides.is_empty());
+    assert!(e.view().chapter_end.is_some());
+    assert!(idle_engine::mech::script::fired(&e.state, "tide_held"));
+    // Nobody stationed and no defence buildings: lost, and again a while later.
+    let mut bare = Engine::scene("chapter3_eve", T0, "test").unwrap();
+    let ops: Vec<u32> = bare.state.cycle.operatives().map(|o| o.id.0).collect();
+    for op in ops {
+        if bare.state.cycle.garrison_on(e10) == Some(op) {
+            bare.command(&Command::Garrison { op, tile: None }).unwrap();
+        }
     }
+    bare.state.cycle.raze(e10);
+    bare.state.cycle.raze(at("F10"));
+    let at0 = planned[0].at;
+    bare.advance(at0 + 1);
+    assert_eq!(bare.state.cycle.stats.surges_lost, 1);
+    assert!(bare.view().chapter_end.is_none());
+    let again = bare.state.cycle.script.as_ref().unwrap().tides.clone();
+    assert_eq!(again.len(), 1);
+    assert!(again[0].at > at0);
+}
+
+/// 自动摆放 in chapter three (`chapter3_start` built up to the clinic's level): the market sent to
+/// the depot goes next to the works, a pinned building stays where it is, and the plan the menu
+/// shows is what the command does.
+#[test]
+fn auto_layout_places_the_market_and_leaves_pins_alone() {
+    use idle_engine::mech::layout;
+    let mut e = Engine::scene("chapter3_eve", T0, "test").unwrap();
+    // Take the market back into the depot and pin the clinic.
+    let g9 = at("G9");
+    assert_eq!(e.state.cycle.facility_on(g9), Some("market"));
+    e.command(&Command::StoreBuilding { tile: g9 }).unwrap();
+    assert!(e.state.cycle.building_pinned(at("E8")));
+    let d = e.state.cycle.district_of(g9).unwrap();
+    let plan = layout::auto_preview(&e.state, d).unwrap();
+    assert!(plan.iter().any(|(f, _)| f == "market"), "{plan:?}");
+    e.command(&Command::AutoLayout { district: d }).unwrap();
+    for (f, tile) in &plan {
+        assert_eq!(e.state.cycle.facility_on(*tile), Some(f.as_str()));
+    }
+    let market = plan.iter().find(|(f, _)| f == "market").unwrap().1;
+    let works = |i: u16| {
+        e.state
+            .cycle
+            .facility_on(i)
+            .and_then(|f| content().facility(f))
+            .and_then(|f| f.category.clone())
+            == Some("works".into())
+    };
+    assert!(
+        board::neighbors(market).any(works),
+        "the market links with the works"
+    );
+    // Again: nothing left to improve, and the pinned clinic never moved.
+    assert_eq!(layout::auto_preview(&e.state, d), Some(vec![]));
+    assert_eq!(e.state.cycle.facility_on(at("E8")), Some("clinic"));
+    assert_eq!(e.state.cycle.building_level(at("E8")), 2);
 }

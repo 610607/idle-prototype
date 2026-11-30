@@ -30,6 +30,18 @@ pub struct Script {
     /// When the map's ending was reached (`MapDef::ending`): the chapter is over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<i64>,
+    /// 来潮 the script has sent (`Gift::tide`), each until one on its tile is held.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tides: Vec<PlannedTide>,
+}
+
+/// A scripted 来潮 on its way: it reaches `tile` at `at`; one not held comes again `every`
+/// seconds later.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedTide {
+    pub tile: u16,
+    pub at: i64,
+    pub every: i64,
 }
 
 /// A game's unlock state (absent when everything is open). The `done` counters live on the cycle
@@ -46,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 28;
+pub const SAVE_VERSION: u32 = 29;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -301,6 +313,9 @@ pub struct State {
     /// A building's levels above the first (`mech::layout::upgrade`); it travels with the building.
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub grade: u8,
+    /// 钉子: 自动摆放 leaves this building where it is (`mech::layout`); it travels with it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
 }
 
 fn is_zero_u8(v: &u8) -> bool {

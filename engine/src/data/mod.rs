@@ -1516,6 +1516,11 @@ pub fn map_conditions(c: &Content) -> impl Iterator<Item = (String, &condition::
         p.when
             .iter()
             .map(move |(id, w)| (format!("unlock {id} (profile {pid})"), w))
+            .chain(
+                p.departments
+                    .iter()
+                    .map(move |(id, w)| (format!("department {id} (profile {pid})"), w)),
+            )
     });
     let departments = c
         .departments

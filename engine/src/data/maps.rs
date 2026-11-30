@@ -175,6 +175,19 @@ pub struct MapDef {
     /// 正式街区的上限 on this map, in place of `balance.json`'s `zoning`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zoning: Option<Zoning>,
+    /// 邻格联动 on this map, in place of `balance.json`'s `adjacency`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adjacency: Option<Vec<super::Adjacency>>,
+    /// 建筑升级 prices and gains on this map, in place of `balance.json`'s `building_upgrade`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub building_upgrade: Option<super::BuildingUpgrade>,
+    /// The policies a district on this map may choose from (empty: all of them).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub policies: Vec<String>,
+    /// The trust a formal district needs for a policy, in place of `balance.json`'s
+    /// `trust_policy`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trust_policy: Option<i32>,
     /// 编排好的赠送和提示 (`mech::script`): each entry fires once, in this order, when its
     /// condition holds.
     #[serde(default)]
@@ -254,6 +267,9 @@ pub struct Gift {
     /// Residents joining the district of `tile`.
     #[serde(default)]
     pub residents: i32,
+    /// Trust the district of `tile` gains at once (it drifts back toward its target as usual).
+    #[serde(default)]
+    pub trust: i32,
     /// A candidate who walks in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub candidate: Option<GiftCandidate>,
@@ -266,6 +282,21 @@ pub struct Gift {
     /// A piece of equipment put in the stash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<String>,
+    /// A building (facility id) put in the depot, ready to be placed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depot: Option<String>,
+    /// A 来潮 on this tile `secs` from now (`mech::script`); one that is not held comes again
+    /// `secs` later, until one is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tide: Option<GiftTide>,
+}
+
+/// A scripted 来潮: on `tile`, `secs` after the entry fires.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GiftTide {
+    #[serde(deserialize_with = "super::unlocks::tile_ref")]
+    pub tile: u16,
+    pub secs: i64,
 }
 
 /// A scripted candidate: a class, hired for nothing when `free`, straight into the first squad
@@ -314,6 +345,10 @@ pub struct Costs {
 pub struct Zoning {
     pub formal_max: usize,
     pub size_max: usize,
+    /// True: the first claim into a district makes it formal while there is room. False: no
+    /// district is formal until the player says so (`SetFormal`).
+    #[serde(default = "yes")]
+    pub auto: bool,
 }
 
 /// The text key of a scripted hint (`locales/<lang>/events.json`).
@@ -457,7 +492,7 @@ impl MapDef {
                     errs.push(format!("{at}: tile {t} is not a city tile of the map"));
                 }
             }
-            if g.residents > 0 && g.tile.is_none() {
+            if (g.residents > 0 || g.trust != 0) && g.tile.is_none() {
                 errs.push(format!("{at}: residents need a tile (its district)"));
             }
             if let Some(cand) = &g.candidate {
@@ -475,6 +510,20 @@ impl MapDef {
             }
             if g.item.as_ref().is_some_and(|x| c.equip(x).is_none()) {
                 errs.push(format!("{at}: unknown item"));
+            }
+            if g.depot.as_ref().is_some_and(|f| c.facility(f).is_none()) {
+                errs.push(format!("{at}: unknown depot facility"));
+            }
+            if let Some(td) = &g.tide {
+                if self
+                    .tile(td.tile)
+                    .is_none_or(|d| d.terrain != MapTerrain::City)
+                {
+                    errs.push(format!("{at}: tide tile is not a city tile of the map"));
+                }
+                if td.secs < 1 {
+                    errs.push(format!("{at}: a tide needs a delay"));
+                }
             }
             if e.hint {
                 let key = hint_key(&self.id, &e.id);
@@ -498,6 +547,31 @@ impl MapDef {
         if let Some(id) = &self.carry_tags {
             if !self.script.iter().any(|e| &e.id == id) {
                 errs.push(format!("{ctx}: carry_tags names unknown script entry {id}"));
+            }
+        }
+        for p in &self.policies {
+            if c.policy(p).is_none() {
+                errs.push(format!("{ctx}: unknown policy {p}"));
+            }
+        }
+        if let Some(rules) = &self.adjacency {
+            for r in rules {
+                if !c
+                    .facilities
+                    .iter()
+                    .any(|f| f.category.as_deref() == Some(r.of.as_str()))
+                    || !c
+                        .facilities
+                        .iter()
+                        .any(|f| f.category.as_deref() == Some(r.near.as_str()))
+                {
+                    errs.push(format!("{ctx}: adjacency names an unknown category"));
+                }
+            }
+        }
+        if let Some(u) = &self.building_upgrade {
+            if u.costs.is_empty() || u.output_bp.is_empty() {
+                errs.push(format!("{ctx}: building_upgrade needs costs and gains"));
             }
         }
         for d in &self.first_draw {

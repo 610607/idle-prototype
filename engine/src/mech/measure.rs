@@ -103,7 +103,31 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
             .squads()
             .filter(|s| s.route.iter().any(|t| !cy.is_owned(*t)))
             .count()),
+        Qty::Formal => n(formal(state).count()),
+        Qty::Specialty => Some(
+            formal(state)
+                .flat_map(|d| crate::mech::specialty::of(cy, d))
+                .filter(|l| l.category == id)
+                .map(|l| l.tier as i32)
+                .max()
+                .unwrap_or(0),
+        ),
+        Qty::FormalTrust => Some(
+            formal(state)
+                .map(|d| cy.district(d).trust)
+                .max()
+                .unwrap_or(0),
+        ),
+        Qty::Levels => Some(cy.building_grades()),
     }
+}
+
+/// The formal districts we hold ground in.
+fn formal(state: &GameState) -> impl Iterator<Item = u16> + '_ {
+    let cy = &state.cycle;
+    cy.districts()
+        .filter(move |d| d.formal && crate::mech::world::district_owned(cy, d.id) > 0)
+        .map(|d| d.id)
 }
 
 fn value(state: &GameState, leaf: Leaf) -> Option<i32> {

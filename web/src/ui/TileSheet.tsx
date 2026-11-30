@@ -4,7 +4,7 @@ import { t as tr } from '../i18n';
 import { Icon } from '../icons';
 import { adjacent as touches, board, xy } from '../board';
 import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
-import { Cost, DIAL_NAMES, DryRunView, facilityDef, fmtIn, OUTCOME_NAMES, Section, shows, TagIO, useCtx } from './common';
+import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, OUTCOME_NAMES, Section, shows, TagIO, useCtx } from './common';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -225,7 +225,7 @@ function AlertBlock({ t }: { t: TileView }) {
 }
 
 function DefenseBlock({ t }: { t: TileView }) {
-  const { game, view, run, open } = useCtx();
+  const { game, view, run, open, now } = useCtx();
   const [opts, setOpts] = useState<GarrisonOption[] | null>(null);
   const current = t.garrison !== undefined ? view.operatives.find((o) => o.id === t.garrison) : undefined;
   const tide = view.tide.filter((e) => e.tile === t.i);
@@ -234,7 +234,11 @@ function DefenseBlock({ t }: { t: TileView }) {
     <Section title={tr('tile.defense.title')} icon="garrison" tone="hazard" hint={current ? tr('tile.defense.held_by', { name: current.name }) : tr('tile.defense.none')}>
       {tide.length ? (
         <div className="row wrap small" style={{ gap: 6, marginBottom: 8 }}>
-          <span className="muted">{tr('tile.defense.tide', { h: game.balance.tide_horizon / 3600 })}</span>
+          <span className="muted">
+            {fastPace(view) && view.pace
+              ? tr('tile.defense.tide_min', { m: Math.round(view.pace.tide_horizon / 60), s: Math.max(0, tide[0]!.t - now) })
+              : tr('tile.defense.tide', { h: game.balance.tide_horizon / 3600 })}
+          </span>
           {tide.map((e, k) => (
             // A surge on a tile already on alert is skipped (no wave is fought), so it has no lost wave.
             <span key={k} className={'chip ' + (e.skipped ? '' : e.held ? 'good' : 'bad')} style={e.skipped ? { color: 'var(--ink-3)' } : undefined}>
@@ -388,14 +392,21 @@ function BuildBlock({ t }: { t: TileView }) {
       </div>
       {hiddenCount > 0 ? <div className="faint tiny">{tr('tile.build.hidden', { n: hiddenCount })}</div> : null}
       {/* 重摆: a facility here can go into the depot; one from the depot can come onto homes. Free. */}
-      {current !== 'housing' && current !== 'none' && !t.alert ? (
+      {current !== 'housing' && current !== 'none' && !t.alert && shows(view, 'layout') ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <button onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</button>
           <button onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</button>
+          <button
+            className={t.pinned ? 'btn primary' : undefined}
+            title={tr('tile.layout.pin_hint')}
+            onClick={() => run({ cmd: 'pin_building', tile: t.i, on: !t.pinned }, tr(t.pinned ? 'tile.layout.unpinned' : 'tile.layout.pinned'))}
+          >
+            {tr(t.pinned ? 'tile.layout.unpin' : 'tile.layout.pin')}
+          </button>
           <span className="small muted">{tr('tile.layout.store_hint')}</span>
         </div>
       ) : null}
-      {current === 'housing' && !t.alert && view.depot?.length ? (
+      {current === 'housing' && !t.alert && view.depot?.length && shows(view, 'layout') ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <span className="small muted">{tr('tile.layout.depot')}</span>
           {[...new Set(view.depot)].map((id) => (

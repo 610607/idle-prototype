@@ -60,10 +60,11 @@
     { "id": "tasks", "gates": ["tasks"], "when": "never" },
     { "id": "retire", "gates": ["retire"], "when": "never" },
     { "id": "threat", "gates": ["threat"], "when": "never" },
+    { "id": "layout", "gates": ["layout"], "when": "never" },
     { "id": "collapse", "gates": ["collapse", "score", "org_level"], "when": "never" }
   ],
   "ungated_facilities": [],
-  "records": [{ "id": "north_road" }, { "id": "glass_heart" }],
+  "records": [{ "id": "west_tide" }, { "id": "glass_heart" }],
   "profiles": {
     "default": { "all": true },
     "tutorial": {
@@ -73,6 +74,9 @@
         "healing": { "read": "owned_former", "id": "clinic", "at_least": 1 },
         "med_line": { "count": "healed", "at_least": 3 },
         "research": { "read": "owned_former", "id": "archive", "at_least": 1 }
+      },
+      "departments": {
+        "planning_office": { "read": "owned_former", "id": "scrapyard", "at_least": 2 }
       }
     }
   }

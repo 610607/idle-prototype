@@ -782,5 +782,16 @@
   "dbg.export.scene": "导出成场景",
   "dbg.export.save": "导出存档",
   "dbg.hide": "以后不显示调试面板",
-  "dbg.hidden": "调试面板关了；地址后面加 ?debug 再打开"
+  "dbg.hidden": "调试面板关了；地址后面加 ?debug 再打开",
+  "panels.tide_strip.title_min": "潮汐 · {m} 分钟",
+  "panels.tide_strip.in_min": "{m} 分",
+  "panels.districts.auto": "自动摆放",
+  "panels.districts.auto_hint": "库房里的建筑摆到腾得出的民居格上，没打钉子的建筑两两对调，直到旧址和邻格加成不能再多。不花钱。",
+  "panels.districts.auto_done": "摆好了",
+  "tile.layout.pin": "打钉子",
+  "tile.layout.unpin": "拔钉子",
+  "tile.layout.pin_hint": "打了钉子，自动摆放就不挪它。",
+  "tile.layout.pinned": "钉住了",
+  "tile.layout.unpinned": "钉子拔掉了",
+  "tile.defense.tide_min": "{m} 分钟内来潮（下一次还有 {s} 秒）："
 }

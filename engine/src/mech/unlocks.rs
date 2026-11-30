@@ -166,6 +166,10 @@ fn played(cmd: &Command) -> Option<Event<u32>> {
         Command::Hire { .. } => Event::new(Happened::Hired),
         Command::Heal { .. } => Event::new(Happened::Healed),
         Command::Equip { item: Some(_), .. } => Event::new(Happened::Equipped),
+        Command::MoveBuilding { .. } | Command::PlaceBuilding { .. } => {
+            Event::new(Happened::Rearranged)
+        }
+        Command::AutoLayout { .. } => Event::new(Happened::AutoLaidOut),
         _ => return None,
     })
 }
@@ -292,9 +296,21 @@ pub fn department_shown(state: &GameState, d: &DepartmentDef) -> bool {
     d.shown_after.as_deref().is_none_or(|u| is_open(state, u))
 }
 
+/// A department's founding condition in this game: the start profile's own, or its
+/// `departments.json` one.
+pub fn department_when<'a>(state: &GameState, d: &'a DepartmentDef) -> &'a Condition {
+    state
+        .cycle
+        .unlocks
+        .as_ref()
+        .and_then(|u| content().unlocks.profile(&u.profile))
+        .and_then(|p| p.departments.get(&d.id))
+        .unwrap_or(&d.when)
+}
+
 /// Progress toward founding a department, as (have, need).
 pub fn department_progress(state: &GameState, d: &DepartmentDef) -> (i32, i32) {
-    progress(state, &d.when).unwrap_or((0, 1))
+    progress(state, department_when(state, d)).unwrap_or((0, 1))
 }
 
 /// Whether a department could be founded now, and why not.

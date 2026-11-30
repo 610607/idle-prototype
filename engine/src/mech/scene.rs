@@ -167,11 +167,17 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         || !p.clear.is_empty()
         || !p.warden.is_empty()
         || !p.build.is_empty()
+        || !p.place.is_empty()
+        || !p.formal.is_empty()
+        || !p.levels.is_empty()
+        || !p.pins.is_empty()
+        || !p.policies.is_empty()
         || p.crew.is_some()
         || !p.recruits.is_empty()
         || !p.squads.is_empty()
         || !p.candidates.is_empty()
         || p.hire_all
+        || !p.guards.is_empty()
         || !p.doctrines.is_empty()
         || !p.items.is_empty()
         || !p.resources.is_empty()
@@ -228,8 +234,15 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         let i = tile_of("scene.clear", t)?;
         clear(state, i);
     }
+    // Ground a later chapter of the script lays down (`behind`) is taken once the script has
+    // opened it, before the next entry fires.
+    let mut later: Vec<u16> = Vec::new();
     for t in &p.own {
         let i = tile_of("scene.own", t)?;
+        if p.script.is_some() && !state.cycle.tile(i).claimable_kind() {
+            later.push(i);
+            continue;
+        }
         claim(state, i).map_err(|e| step("scene.own", board::label(i), e))?;
     }
     for (k, v) in &p.warden {
@@ -239,9 +252,27 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     // A fixed map's script after the board: what it gives (a scripted building) lands on ground
     // already held, as when the player takes it.
     if let Some(id) = &p.script {
-        if !script::fire_through(state, id) {
+        let mut failed = None;
+        let ok = script::fire_through_with(state, id, |s| {
+            later.retain(|&i| {
+                if !s.cycle.tile(i).claimable_kind() {
+                    return true;
+                }
+                if let Err(e) = claim(s, i) {
+                    failed.get_or_insert(step("scene.own", board::label(i), e));
+                }
+                false
+            });
+        });
+        if !ok {
             return Err(t!("err.scene.unknown", field = "scene.script", id = id));
         }
+        if let Some(e) = failed {
+            return Err(e);
+        }
+    }
+    for i in later {
+        claim(state, i).map_err(|e| step("scene.own", board::label(i), e))?;
     }
     for (k, f) in &p.build {
         let i = tile_key("scene.build", k)?;
@@ -253,6 +284,49 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
             free(state, |s| actions::build(s, i, fac))
                 .map_err(|e| step("scene.build", board::label(i), e))?;
         }
+    }
+    for (k, f) in &p.place {
+        let i = tile_key("scene.place", k)?;
+        crate::mech::layout::place(state, i, f)
+            .map_err(|e| step("scene.place", board::label(i), e))?;
+    }
+    for d in &p.formal {
+        if state.cycle.district_opt(*d).is_none() {
+            return Err(t!("err.scene.unknown", field = "scene.formal", id = d));
+        }
+        if !state.cycle.district(*d).formal {
+            crate::mech::zoning::set_formal(state, *d, true)
+                .map_err(|e| step("scene.formal", d, e))?;
+        }
+    }
+    for (k, lv) in &p.levels {
+        let i = tile_key("scene.levels", k)?;
+        if state.cycle.facility_on(i).is_none() {
+            return Err(step(
+                "scene.levels",
+                board::label(i),
+                t!("err.layout_nothing", tile = board::label(i)),
+            ));
+        }
+        while state.cycle.building_level(i) < *lv {
+            state.cycle.raise_building(i);
+        }
+    }
+    for t in &p.pins {
+        let i = tile_of("scene.pins", t)?;
+        if !state.cycle.pin_building(i, true) {
+            return Err(step(
+                "scene.pins",
+                board::label(i),
+                t!("err.layout_nothing", tile = board::label(i)),
+            ));
+        }
+    }
+    for (d, pol) in &p.policies {
+        if state.cycle.district_opt(*d).is_none() || content().policy(pol).is_none() {
+            return Err(t!("err.scene.unknown", field = "scene.policies", id = pol));
+        }
+        state.cycle.district_mut(*d).policy = Some(pol.clone());
     }
     // People.
     if let Some(crew) = &p.crew {
@@ -273,6 +347,32 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         for c in ids {
             free(state, |s| actions::hire(s, c)).map_err(|e| step("scene.hire_all", c, e))?;
         }
+    }
+    for (k, class) in &p.guards {
+        let i = tile_key("scene.guards", k)?;
+        let in_squad: Vec<u32> = state
+            .cycle
+            .squads()
+            .flat_map(|s| {
+                state
+                    .cycle
+                    .member_ops(s.id)
+                    .map(|o| o.id.0)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let mut of_class: Vec<u32> = state
+            .cycle
+            .operatives()
+            .filter(|o| o.class() == class.as_str())
+            .map(|o| o.id.0)
+            .collect();
+        of_class.sort_by_key(|id| in_squad.contains(id));
+        let id = *of_class
+            .first()
+            .ok_or_else(|| t!("err.scene.unknown", field = "scene.guards", id = class))?;
+        actions::garrison(state, id, Some(i))
+            .map_err(|e| step("scene.guards", board::label(i), e))?;
     }
     // Things held.
     for d in &p.doctrines {

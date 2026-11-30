@@ -219,6 +219,8 @@ export interface TileView {
   former?: string;
   /** 邻格联动 this tile's building gets from its neighbours (output change in percent). */
   links?: { near: number; category: string; pct: number }[];
+  /** 钉子: auto layout leaves the building on this tile where it is. */
+  pinned?: boolean;
   /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */
   upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; needs_tier?: number; pct: number; next_pct: number };
 }
@@ -584,7 +586,7 @@ export interface HintView {
 export type UnlockSystem =
   | 'dispatch' | 'routes' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'counter' | 'retire' | 'collapse'
-  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex';
+  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout';
 
 export interface NextUnlock {
   id: string;
@@ -978,6 +980,8 @@ export type Command =
   | { cmd: 'set_formal'; district: number; on: boolean }
   | { cmd: 'zone'; tile: number; district: number }
   | { cmd: 'move_building'; from: number; to: number }
+  | { cmd: 'auto_layout'; district: number }
+  | { cmd: 'pin_building'; tile: number; on: boolean }
   | { cmd: 'store_building'; tile: number }
   | { cmd: 'upgrade_building'; tile: number }
   | { cmd: 'place_building'; tile: number; facility: string }

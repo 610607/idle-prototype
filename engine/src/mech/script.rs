@@ -9,7 +9,7 @@ use crate::data::maps::{hint_key, MapDef, ScriptEntry};
 use crate::data::{condition::Condition, content};
 use crate::mech::operative::{self, Origin};
 pub use crate::mech::state::Script;
-use crate::mech::state::{EventKind, GameState};
+use crate::mech::state::{EventKind, GameState, PlannedTide};
 use crate::txt;
 
 /// The script state a cycle on `map` starts with (none when the map has no script).
@@ -96,6 +96,12 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
             state.cycle.district_mut(d).population += g.residents;
         }
     }
+    if g.trust != 0 {
+        if let Some(d) = g.tile.and_then(|t| state.cycle.district_of(t)) {
+            let dd = state.cycle.district_mut(d);
+            dd.trust = (dd.trust + g.trust).clamp(0, 100);
+        }
+    }
     if let Some(c) = &g.candidate {
         let id = state.alloc_id();
         let origin = Origin {
@@ -128,10 +134,20 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     if let Some(x) = &g.item {
         state.cycle.stash(x);
     }
+    if let Some(f) = &g.depot {
+        state.cycle.into_depot(f);
+    }
     // The part of the map that waited behind this entry.
     crate::mech::mapgen::open(&mut state.cycle, map, &e.id);
     let now = state.time;
     let s = state.cycle.script.as_mut().unwrap();
+    if let Some(td) = &g.tide {
+        s.tides.push(PlannedTide {
+            tile: td.tile,
+            at: now + td.secs,
+            every: td.secs,
+        });
+    }
     s.fired.push(e.id.clone());
     if e.hint {
         s.hint = Some(e.id.clone());
@@ -151,6 +167,16 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
 /// conditions (a debug scene, `mech::scene`): what each gives is given, its hint said. Returns
 /// false when the map has no such entry.
 pub fn fire_through(state: &mut GameState, id: &str) -> bool {
+    fire_through_with(state, id, |_| {})
+}
+
+/// [`fire_through`], with `before` run ahead of every entry that fires (a scene claims the ground
+/// a chapter opened before the next entry gives a building on it).
+pub fn fire_through_with(
+    state: &mut GameState,
+    id: &str,
+    mut before: impl FnMut(&mut GameState),
+) -> bool {
     let Some(map) = map_of(state) else {
         return false;
     };
@@ -162,9 +188,11 @@ pub fn fire_through(state: &mut GameState, id: &str) -> bool {
     }
     for e in &map.script[..=last] {
         if !fired(state, &e.id) {
+            before(state);
             fire(state, map, e);
         }
     }
+    before(state);
     crate::mech::unlocks::refresh(state);
     true
 }
@@ -174,6 +202,58 @@ pub fn current_hint(state: &GameState) -> Option<(String, i64)> {
     let s = state.cycle.script.as_ref()?;
     let map = map_of(state)?;
     s.hint.as_ref().map(|id| (hint_key(&map.id, id), s.hint_at))
+}
+
+/// The next moment strictly after `t` a scripted 来潮 is due (`Gift::tide`).
+pub fn next_tide_after(cy: &crate::mech::state::Cycle, t: i64) -> Option<i64> {
+    cy.script
+        .as_ref()?
+        .tides
+        .iter()
+        .map(|x| x.at)
+        .filter(|at| *at > t)
+        .min()
+}
+
+/// Scripted 来潮 due at `t` come in (tile order, after the map's own): each is fought like any
+/// surge on its tile; one held is done, one not held comes again `every` seconds later.
+pub fn tides(state: &mut GameState, calc: &crate::mech::economy::EconCalc, t: i64) {
+    let Some(s) = state.cycle.script.as_ref() else {
+        return;
+    };
+    let mut due: Vec<u16> = s
+        .tides
+        .iter()
+        .filter(|x| x.at == t)
+        .map(|x| x.tile)
+        .collect();
+    if due.is_empty() {
+        return;
+    }
+    due.sort_unstable();
+    due.dedup();
+    for tile in due {
+        // A scripted tide teaches; it never knocks a tile into alert (a fixed map may not have
+        // counter-attacks open yet): a tile too low to take one loss is topped up first.
+        let loss = crate::data::balance().warden_surge_loss;
+        if state.cycle.is_owned(tile) && state.cycle.tile(tile).warden <= loss {
+            state.cycle.tile_mut(tile).warden = loss + 1;
+        }
+        // A tile that is not ours (given up since) takes no tide: it comes again later.
+        let held = state.cycle.is_owned(tile) && {
+            let held_before = state.cycle.stats.surges_held;
+            crate::mech::defense::resolve_surge(state, calc, tile);
+            state.cycle.stats.surges_held > held_before
+        };
+        let s = state.cycle.script.as_mut().unwrap();
+        if held {
+            s.tides.retain(|x| !(x.tile == tile && x.at == t));
+        } else {
+            for x in s.tides.iter_mut().filter(|x| x.tile == tile && x.at == t) {
+                x.at += x.every.max(1);
+            }
+        }
+    }
 }
 
 /// Whether a scripted entry has fired.

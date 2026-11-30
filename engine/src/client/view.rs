@@ -295,6 +295,9 @@ pub struct TileView {
     /// 邻格联动 this tile's building gets from its neighbours.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<LinkView>,
+    /// 钉子: 自动摆放 leaves the building on this tile where it is.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -310,7 +313,7 @@ pub struct LinkView {
 fn building_level(state: &GameState, i: u16) -> Option<BuildingLevelView> {
     use crate::mech::layout::{next_level, Step};
     let cy = &state.cycle;
-    let up = &balance().building_upgrade;
+    let up = crate::mech::layout::table(cy);
     let step = next_level(cy, i);
     if step == Step::None {
         return None;
@@ -713,7 +716,7 @@ pub fn departments_view(state: &GameState) -> Vec<DepartmentView> {
                 ready: founded || have >= need,
                 can_found: state.cycle.phase == Phase::Active
                     && unlocks::department_check(state, &d.id).is_ok(),
-                cond: cond_text(&d.when),
+                cond: cond_text(unlocks::department_when(state, d)),
                 have,
                 need,
                 cost: d.cost.clone(),
@@ -1286,6 +1289,8 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                 EventKind::Hired => "unlock.cond.done.hire",
                 EventKind::Healed => "unlock.cond.done.heal",
                 EventKind::Equipped => "unlock.cond.done.equip",
+                EventKind::Rearranged => "unlock.cond.done.move",
+                EventKind::AutoLaidOut => "unlock.cond.done.auto_layout",
                 _ => return t!("unlock.cond.other"),
             };
             t!(key, n = x.n)
@@ -1329,6 +1334,17 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                 (Qty::ReactionKinds, None, Cmp::AtLeast) => {
                     t!("unlock.cond.done.reaction_kind", n = n)
                 }
+                (Qty::Formal, None, Cmp::AtLeast) => t!("unlock.cond.done.formal", n = n),
+                (Qty::Policies, None, Cmp::AtLeast) => t!("unlock.cond.done.policy", n = n),
+                (Qty::Levels, None, Cmp::AtLeast) => t!("unlock.cond.done.upgrade", n = n),
+                (Qty::Garrisons, None, Cmp::AtLeast) => t!("unlock.cond.done.garrison", n = n),
+                (Qty::Hired, None, Cmp::AtLeast) => t!("unlock.cond.done.hire", n = n),
+                (Qty::Specialty, None, Cmp::AtLeast) => t!(
+                    "unlock.cond.specialty",
+                    name = crate::l10n::name("category", id).render(),
+                    tier = n
+                ),
+                (Qty::FormalTrust, None, Cmp::AtLeast) => t!("unlock.cond.trust", n = n),
                 _ => t!("unlock.cond.other"),
             }
         }
@@ -2032,8 +2048,14 @@ pub fn build(
                 special_done: t.special_done,
                 natives: if t.revealed { t.natives } else { 0 },
                 danger_pct: if t.revealed { t.danger() / 100 } else { 100 },
-                next_surge: is_border
-                    .then(|| crate::mech::defense::next_surge_after(&pace, i, state.time)),
+                next_surge: is_border.then(|| {
+                    let scripted = cy
+                        .script
+                        .as_ref()
+                        .and_then(|s| s.tides.iter().filter(|x| x.tile == i).map(|x| x.at).min());
+                    crate::mech::defense::next_surge_after(&pace, i, state.time)
+                        .min(scripted.unwrap_or(i64::MAX))
+                }),
                 surge_source: if is_border {
                     world::surge_source(cy, i)
                 } else {
@@ -2071,6 +2093,7 @@ pub fn build(
                 } else {
                     None
                 },
+                pinned: cy.is_owned(i) && cy.building_pinned(i),
             }
         })
         .collect();
@@ -2104,10 +2127,14 @@ pub fn build(
                     }
                 })
                 .collect();
-            let policy_unlocked = d.trust >= b.trust_policy;
+            // Only a formal district of ours can take a policy (a 边街 or a district not yet
+            // entered never shows the slot as open).
+            let policy_unlocked =
+                d.trust >= actions::trust_policy(state) && d.formal && dc.owned > 0;
             let policy_options = Gated::new(open(System::Policy), || {
                 c.policies
                     .iter()
+                    .filter(|p| actions::policy_offered(state, &p.id))
                     .map(|p| {
                         let r = actions::policy_check(state, d.id, Some(&p.id));
                         PolicyOption {
@@ -2315,7 +2342,11 @@ pub fn build(
         });
     }
     for d in cy.districts() {
-        if d.policy.is_none() && d.trust >= b.trust_policy && world::district_owned(cy, d.id) > 0 {
+        if d.policy.is_none()
+            && d.formal
+            && d.trust >= actions::trust_policy(state)
+            && world::district_owned(cy, d.id) > 0
+        {
             pending.push(PendingView {
                 kind: "policy",
                 text: t!("view.pending.policy", district = d.name, trust = d.trust),
