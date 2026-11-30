@@ -74,7 +74,8 @@ export class Game {
     const params = new URLSearchParams(window.location.search);
     // Debug entries (docs/debug.md): `?debug` shows the debug panel from now on (dev builds
     // always show it); `?scene=<name>` builds that scene (engine/scenes/) in place of the save.
-    if (params.has('debug')) Game.setDebugPanel(true);
+    // Hosts that drop query strings keep a plain `#debug`.
+    if (params.has('debug') || window.location.hash === '#debug') Game.setDebugPanel(true);
     const scene = params.get('scene');
     if (scene) {
       const url = new URL(window.location.href);
