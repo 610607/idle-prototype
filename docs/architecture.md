@@ -28,13 +28,15 @@
 
 一个东西能不能放进某个位置，只有一个判断：`Cycle::fits`。它看容器的用途和这个实体的**定义**带不带对应的接口块（比如队列要“可出战、上场”，建筑槽要“可放置到建筑槽”）。放（`place`）和换位置（`swap`）都走它。所以一个同时声明可出战和可放置的定义，不用改任何规则就能进小队也能进建筑槽（`tests/probe.rs`）。
 
-**句式**（`data::sentence`）。所有效果是同一种句子：**什么时候**（`when`）、**条件**（`conds`）、**对谁**（`who`）、**做什么**（`then`）、**代价**（`cost`）。技能是一条句式加卡面信息；特质、装备、学说的 `effects` 是句式列表；反应表每行是一条“这两个标签碰上时”的句式；设施和街区政策守城时给的东西写在 `defence` 句式里；战术规则读进来是“指令”（条件 + 用哪个技能 + 打谁）。内容文件里直接这样写：
+**句式**（`data::sentence`）。所有效果是同一种句子：**什么时候**（`when`）、**条件**（`if`，通用的条件式，见下）、**对谁**（`who`）、**做什么**（`then`）、**代价**（`cost`）。技能是一条句式加卡面信息；特质、装备、学说的 `effects` 是句式列表；反应表每行是一条“这两个标签碰上时”的句式；设施和街区政策守城时给的东西写在 `defence` 句式里；战术规则读进来是“指令”（条件 + 用哪个技能 + 打谁）。内容文件里直接这样写：
 
 ```json
-{"when": "tag_consumed", "conds": [{"event_tag": {"tag": "shock"}}], "who": "event", "then": [{"transmute": {"stacks": 1, "to": "mark"}}]}
+{"when": "tag_consumed", "if": {"event": {"tag": "shock"}}, "who": "event", "then": [{"transmute": {"stacks": 1, "to": "mark"}}]}
 ```
 
 JSON 里写了没有的时机、条件或结果，加载时就报错。
+
+**条件式**（`data::condition`，R5）。句式的条件、解锁、部门、固定地图的编排和结局、见习任务、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读，战斗里的在 `mech/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
 
 ## 各层的边界
 
@@ -70,6 +72,7 @@ JSON 里写了没有的时机、条件或结果，加载时就报错。
 | `mech/bus.rs` | 事件总线：事件种类的订阅表（`Subs`）；地图上的事件（时钟、队员的经历）分发给“每隔多久”的句式和经历计数 |
 | `mech/listen.rs` | 战斗里的事件分发（`battle.rs` 的子模块）：谁听、按什么顺序、条件成立没有 |
 | `mech/timed.rs` | “每隔多久”的句式在地图上的执行，由时钟事件按整点格子触发 |
+| `mech/measure.rs` | 地图上的量：条件式（解锁、部门、编排、任务、特别队员）在局面上怎么读 |
 
 战斗是纯函数：同样的输入给出同样的报告和日志。
 
@@ -91,7 +94,7 @@ JSON 里写了没有的时机、条件或结果，加载时就报错。
 
 先想能不能用现有的时机、条件、结果拼出来。确实不行，再加词汇：
 
-1. 数据层：在 `data::sentence` 对应的枚举（时机 `When`、条件 `Check`、对象 `Who`、结果 `Outcome`、规则开关 `Switch`、地图标记 `MapMark`）加一个变体，写清楚字段的单位（数值用整数，百分比用万分比）。
+1. 数据层：在 `data::sentence` 对应的枚举（时机 `When`、对象 `Who`、结果 `Outcome`、规则开关 `Switch`、地图标记 `MapMark`）加一个变体，写清楚字段的单位（数值用整数，百分比用万分比）。条件先试着用条件式拼；要读一个新的数，在量的登记表 `data::condition::Qty` 加一项，在读它的地方（战斗里 `mech/effects.rs` 的 `measure`，地图上 `mech/measure.rs`）写怎么读。
 2. 机制层：在执行句式的地方处理它（战斗里的在 `mech/effects.rs`，定时的在 `mech/timed.rs`，地图标记在用到它的规则里用 `operative::has_map_effect` 查）。新的时机是一种事件：`data::event::EventKind` 加一种、`When::event` 接上，在事情发生的地方发它（`Event::new(EventKind::…)`，战斗里交给 `listen.rs` 分发，地图上交给 `bus::emit`），再把发出点登记到 `tests/events.rs` 的 `EMITTERS`（没有发出点的种类测试不过）。
 3. 再按上一节加内容。
 

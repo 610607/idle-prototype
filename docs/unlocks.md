@@ -12,7 +12,7 @@
   "gates": ["hire", "squad"],
   "facilities": [],
   "rules": [],
-  "when": { "own_former": { "former": "housing", "n": 1 } },
+  "when": { "read": "owned_former", "id": "housing", "at_least": 1 },
   "after": "build"
 }
 ```
@@ -26,27 +26,33 @@
 | `when` | 开放条件，见下 |
 | `after` | 排在哪个解锁之后：那个开了才检查这一条。必须是表里更靠前的一条 |
 
-### 条件（封闭的清单）
+### 条件（条件式）
+
+R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”）：部门、固定地图的编排和结局、见习任务、特别队员的出现都用同一种写法。条件式是一个词（`"always"`、`"never"`）、一个组合（`{"all": […]}`、`{"any": […]}`、`{"not": …}`），或者底下的一项：
+
+- **读一个量**：`{"read": "<量>", 参数…, "at_least": n}`，比法是 `at_least`、`at_most`、`below`、`above` 里的一个。量的清单是 `data::condition::Qty`，地图上怎么读在 `mech/measure.rs`。
+- **某种事件这一轮发生过几次**：`{"count": "<事件>", "at_least": n}`。事件是 `data::event::EventKind` 里地图上的那几种；有条件数它的事件，事件总线（`mech/bus.rs`）把次数记在 `Cycle::done`，每一轮清零，有没有解锁状态都记（部门的条件要读）。
+
+现在内容里用到的：
 
 | 写法 | 什么时候算满足 | 进度 |
 |---|---|---|
 | `"always"` | 随时（只等 `after`） | 1/1 |
 | `"never"` | 只能被授予（`mech::unlocks::grant`：以后的部门、正式局的壳） | 不显示 |
-| `{"own_tile": {"tile": 112}}` | 这一格（棋盘下标）是自己的 | 0/1 |
-| `{"own_tiles": {"n": 3}}` | 自己的格子不少于 n（总部不算） | 有几格/n |
-| `{"built": {"facility": "clinic", "n": 1}}` | 自己的地上这种建筑不少于 n 座（`housing` 是住房） | 有几座/n |
-| `{"own_former": {"former": "housing", "n": 1}}` | 自己的格子里“曾经的用途”（`Tile::former`，固定地图才有）是它的不少于 n 格（设施 id，或 `housing` 民居）；`n` 不写是 1 | 有几格/n |
-| `{"done": {"action": "dispatch", "n": 5}}` | 这一轮做过这件事不少于 n 次。能数的事：`dispatch`、`route`、`claim`、`build`、`hire`、`research`、`surge_held`、`route_win`、`heal`，第二章加了 `reaction`（战斗里触发反应的总次数）、`reaction_kind`（触发过几种反应）、`equip`（亲手给队员装上装备的次数） | 几次/n |
-| `{"won_tile": {"tile": 112}}` | 在这一格打赢过一场路线战斗 | 0/1 |
-| `{"department": {"id": "…"}}` | 这个部门成立了（见下面“部门”） | 0/1 |
-| `{"low_hp": {"pct": 50}}` | 花名册上有人倒下了，或者血量低于生命上限的 pct% | 0/1 |
-| `{"stopped_at": {"tile": "H7"}}` | 某支小队上一趟停在这一格前面（那一仗不是稳赢） | 0/1 |
+| `{"read": "owned", "tile": "H7", "at_least": 1}` | 这一格是自己的 | 0/1 |
+| `{"read": "tiles_owned", "at_least": 3}` | 自己的格子不少于 n（总部不算） | 有几格/n |
+| `{"read": "built", "id": "clinic", "at_least": 1}` | 自己的地上这种建筑不少于 n 座（`housing` 是住房；不写 `id` 是任何设施） | 有几座/n |
+| `{"read": "owned_former", "id": "housing", "at_least": 1}` | 自己的格子里“曾经的用途”（`Tile::former`，固定地图才有）是它的不少于 n 格（设施 id，或 `housing` 民居） | 有几格/n |
+| `{"count": "dispatched", "at_least": 5}` | 这一轮玩家亲手做这件事不少于 n 次：`dispatched`（派遣、推进令）、`route_set`（设了不空的路线）、`claimed`、`built`、`hired`、`healed`（用药线治的不算）、`equipped`（亲手装上装备）。规章代做的都不算 | 几次/n |
+| `{"read": "research_draws", "at_least": 1}` 等 | 这一轮已有的统计：`research_draws`（抽过几次研究）、`surges_held`、`route_wins`、`reactions`（战斗里触发反应的总次数）、`reaction_kinds`（触发过几种反应） | 几次/n |
+| `{"read": "won", "tile": 112, "at_least": 1}` | 在这一格打赢过一场路线战斗（只在有解锁状态的局里记） | 0/1 |
+| `{"read": "department", "id": "…", "at_least": 1}` | 这个部门成立了（见下面“部门”） | 0/1 |
+| `{"read": "hp_pct", "of": "roster", "below": 50}` | 花名册上有人倒下了，或者血量低于生命上限的 pct% | 0/1 |
+| `{"read": "stopped_at", "tile": "H7", "at_least": 1}` | 某支小队上一趟停在这一格前面（那一仗不是稳赢） | 0/1 |
 
-写格子的地方（`own_tile`、`won_tile`、`stopped_at`，以及编排里的 `tile`）可以写棋盘下标，也可以写格子的标签（`"H7"`：列字母、行号），读进来都是下标。
+写格子的地方（`tile`，以及编排里的 `tile`）可以写棋盘下标，也可以写格子的标签（`"H7"`：列字母、行号），读进来都是下标。进度：`at_least` 的读数和计数是“有几/要几”，`all` 是“成立了几项/一共几项”，别的是 0/1。
 
-`done` 能数的事（`data::unlocks::Action`）：`dispatch`（亲手派遣，`Command::Dispatch`）、`route`（玩家设的路线，`set_route` 不空）、`claim`、`build`、`hire`、`heal`（玩家的命令，规章代做的不算，用药线治的也不算）、`research`、`surge_held`、`route_win`（后三样读这一轮已有的统计）。前六样的计数在 `Cycle::done`，每一轮清零；有没有解锁状态都记（部门的条件要读）。`won_tile` 只在有解锁状态的局里记。
-
-加一种条件：数据层的 `Condition` 加一个变体，`mech/unlocks.rs` 的 `progress` 里算进度，`client/view.rs` 的 `cond_text` 和 `locales/` 里的 `unlock.cond.*` 写它的说法。
+加一种量：`data::condition::Qty` 加一项（写明在哪里读、要什么参数），`mech/measure.rs` 的 `read` 里写怎么读（没有兜底分支，不写编译不过）；要在解锁和部门的清单里显示，`client/view.rs` 的 `cond_text` 和 `locales/` 里的 `unlock.cond.*` 写它的说法（没有说法的显示成“达成条件”，`view.rs` 的测试拦着内容里的解锁和部门条件）。
 
 ### 开局档案
 
@@ -177,7 +183,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 ```json
 {
   "id": "dispatch_office",
-  "when": { "done": { "action": "dispatch", "n": 5 } },
+  "when": { "count": "dispatched", "at_least": 5 },
   "cost": { "scrap": 15 },
   "grants": ["routes"],
   "wired": true
@@ -187,7 +193,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | 字段 | 意思 |
 |---|---|
 | `id` | 部门 id（内容 id，机制层不写死） |
-| `when` | 成立的条件，和解锁同一张条件清单（不能是 `never`） |
+| `when` | 成立的条件，和解锁一样是条件式（不能是 `never`） |
 | `cost` | 成立花多少（资源，不写是不花钱） |
 | `grants` | 成立以后开放的解锁 id；之后每一轮开局都直接开着 |
 | `shown_after` | 这个解锁开了才列出这个部门（不写是一直列出）；教学关第一章只列调度部门 |
@@ -205,7 +211,7 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 | 人事 `personnel_office` | 招募 4 次 | 废材 40 | 还没接上 | `rules` 开了以后 |
 | 守备 `defense_office` | 守住 3 次来潮 | 废材 40 | 还没接上 | `garrison` 开了以后 |
 
-“有 6 座建筑”先用“建造 6 次”代替（条件清单里没有“建筑总数”）。
+“有 6 座建筑”先用“建造 6 次”代替（`built` 不写 `id` 只数设施、不数住房，没有“建筑总数”这个量）。
 
 - **状态**：成立过的部门在 `Org::departments`（组织上，收束不清）。命令 `found_department` 检查：列出了、没成立过、条件满足、付得起；然后扣钱、记下、写事件 `event.department_founded`（`EventKind::Unlock`，爽点归 `unlock`），再逐个授予 `grants`（`mech::unlocks::grant`，有解锁状态时各写一条 `event.unlocked`）。
 - **开局**：`sim::start_map`、`sim::choose_map` 设好解锁状态以后调 `mech::unlocks::seat_departments`：每个成立过的部门的 `grants` 直接加进已开的集合，不写事件，不花钱。
@@ -214,10 +220,10 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 
 ## 代码
 
-- **状态**：`Cycle::unlocks: Option<mech::unlocks::Unlocks>`。`None` 就是全部开放，不写进存档。有状态时存：档案 id、已开的 id、打赢过的格子。`done` 的计数在 `Cycle::done`，成立的部门在 `Org::departments`，两样不管有没有解锁状态都存（阶段 3 S5 起，`SAVE_VERSION` 8）。
+- **状态**：`Cycle::unlocks: Option<mech::unlocks::Unlocks>`。`None` 就是全部开放，不写进存档。有状态时存：档案 id、已开的 id、打赢过的格子。`count` 的计数在 `Cycle::done`（事件种类 → 次数，R5 起由事件总线记，`SAVE_VERSION` 28），成立的部门在 `Org::departments`，两样不管有没有解锁状态都存（阶段 3 S5 起）。
 - **开局**：`sim::new_game_with(seed, now, device, &Start)`、`Engine::new_with(…)`；`Start::default()` 是 `default` 档案，`Start::tutorial()` 是教学关的档案。固定地图开局时用地图的 `unlocks` 档案（见上）。新开一轮（收束以后）是全部开放，S7 再定。
 - **命令**：`Command::system()` 是一个没有兜底分支的 `match`，新命令不归类编译不过。`commands::apply` 先查 `mech::unlocks::check`（命令组，加上 `build` 的建筑、`set_rule` 的规章），没开就拒绝，错误文字是 `err.locked`，写着差哪个解锁。
-- **检查时机**：命令被接受以后（`after_command`：先记数——这一步每局都做——再查条件），时间线每个时刻处理完以后（`sim::process_instant` 的最后），按登记表的顺序查一遍，一遍就够（`after` 只指向前面的）。新开的解锁写事件 `event.unlocked`（`EventKind::Unlock`，在 `engine/eval/payoff_classes.json` 归为 `unlock`）。全部开放时这些函数直接返回，不花时间。
+- **检查时机**：命令被接受以后（`after_command`：先把玩家做的事作为事件发给事件总线、由它记数——这一步每局都做——再查条件），时间线每个时刻处理完以后（`sim::process_instant` 的最后），按登记表的顺序查一遍，一遍就够（`after` 只指向前面的）。新开的解锁写事件 `event.unlocked`（`EventKind::Unlock`，在 `engine/eval/payoff_classes.json` 归为 `unlock`）。全部开放时这些函数直接返回，不花时间。
 - **局面数据**：没开的系统的块不出现（`view::Gated`：开着时序列化和原来的值一模一样，关着时整个键不写；Rust 这边读到的是空值）。现在挂上的块：`research`、`armory`、`tasks`、`facilities`、`candidates`、`inventory`、`sealed`、`org.rules`、`med_line`、街区的 `policy_options` 和 `customize`，队员血量里的治疗预览 `health.heal`（血量本身不挂解锁，一直显示），S7 起还有 `threat`、`tide`、`results`、`power`、`org.perks`；待你决定里属于没开系统的条目也去掉。另有两个新字段，全部开放时都不写：`locked`（还锁着的命令组）和 `next`（最近的一两个没开、`after` 已满足、不是 `never` 的解锁，带条件的说法、进度、目标和一句说明）。
 - **文字版**：菜单只列开着的命令（`Engine::allows`），锁着的块不打印，命令参考只列开着的命令，局面最后打印“接下来能解锁”。
 - **网页**：锁着的块不画（研究页签、候选人、仓库、封存、规章、军械、见习任务、建造），“接下来能解锁”固定在地图下面、待你决定上面。按钮层面的细节（驻扎、反击等按钮）留给 S9。
