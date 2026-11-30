@@ -4,7 +4,7 @@
 //! （docs/design-v2-plan.md），所以分数的每一项都有一个 id，可以单独取。各项权重在
 //! `balance.json` 的 `score`。
 
-use crate::data::balance;
+use crate::data::{balance, hooks};
 use crate::mech::state::{District, GameState, Terrain};
 use crate::mech::world;
 use serde::Serialize;
@@ -45,18 +45,21 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         owned_d.iter().map(|d| d.population as i64).sum::<i64>() / b.score_pop_div.max(1) as i64;
     // 告急的格子停产，也不算“手里有的”：丢了地，分数和威胁一起掉（docs/design-v2-outline.md
     // “威胁”），放手不管时守不住的格子掉进告急，威胁随之回落，其余的格子就守得住了。
-    let owned = |t: &&crate::mech::state::Tile| t.owned && t.terrain != Terrain::Hq && !t.alert();
-    let tiles = cy.tiles().map(|(_, t)| t).filter(owned).count() as i64;
+    let owned = |i: u16, t: &crate::mech::state::Tile| {
+        cy.is_owned(i) && t.terrain != Terrain::Hq && !cy.is_alert(i)
+    };
+    let tiles = cy.tiles().filter(|(i, t)| owned(*i, t)).count() as i64;
     let facilities = cy
         .tiles()
-        .filter(|(_, t)| owned(t))
+        .filter(|(i, t)| owned(*i, t))
         .filter(|(i, _)| cy.facility_on(*i).is_some())
         .count() as i64;
+    // 收在库房里的建筑（`mech::layout`）只按一小部分计分。
+    let stored = cy.depot().filter(|(_, d)| *d != hooks::HOUSING).count() as i64;
     let rifts = cy
         .tiles()
-        .map(|(_, t)| t)
-        .filter(owned)
-        .filter(|t| t.terrain == Terrain::Rift)
+        .filter(|(i, t)| owned(*i, t))
+        .filter(|(_, t)| t.terrain == Terrain::Rift)
         .count() as i64;
     let contiguous = cy.districts().filter(|d| d.contiguous).count() as i64;
     let items = cy.inventory_len() as i64
@@ -96,7 +99,7 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
             "facilities",
             "results.facilities",
             Management,
-            facilities * w.facility,
+            facilities * w.facility + stored * w.facility * w.stored_bp / 10_000,
         ),
         item("stock", "results.stock", Management, stock),
         item(
@@ -198,7 +201,7 @@ mod tests {
         let tile = tile as usize;
         let (score, threat) = (total(&s), crate::mech::pressure::threat(&s));
         s.cycle.tile_mut(tile as u16).warden = 0;
-        assert!(s.cycle.tile(tile as u16).alert());
+        assert!(s.cycle.is_alert(tile as u16));
         let w = balance().score.tile;
         assert!(total(&s) <= score - w, "{} vs {score}", total(&s));
         assert!(crate::mech::pressure::threat(&s) <= threat - w);

@@ -10,7 +10,7 @@
 
 use super::{
     BaseStats, ClassDef, DoctrineDef, EnemyDef, EquipDef, FacilityDef, Gambit, PolicyDef,
-    Resources, Row, Stat, Tag, TraitEffect,
+    Resources, Row, Stat, Tag,
 };
 use crate::kernel::entity::DefId;
 use serde::{Deserialize, Serialize};
@@ -49,7 +49,7 @@ pub enum Deploy {
 pub enum Orders {
     /// 写在定义里的一串。
     Listed(Vec<Gambit>),
-    /// 按技能生成（敌人：带“消耗某标签”的技能配“敌人有这个标签”的条件，见 `combat::enemy_spec`）。
+    /// 按技能生成（敌人：带“消耗某标签”的技能配“敌人有这个标签”的条件，见 `battle::enemy_spec`）。
     Auto,
 }
 
@@ -67,6 +67,19 @@ pub struct FighterDef {
     pub deploy: Deploy,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub start_tags: Vec<(Tag, i32)>,
+    /// 生命和攻击另有来处的守军（民兵、总部守卫）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backing: Option<Backing>,
+}
+
+/// 守军的生命和攻击从哪来（数字在 `balance.json`）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Backing {
+    /// 按身后的民兵人数算。
+    Workers,
+    /// 固定的一份（总部的岗）。
+    Post,
 }
 
 /// 可放置：能放进什么槽。
@@ -127,8 +140,8 @@ pub struct EntityDef {
     pub converter: Option<Converter>,
     pub slots: Vec<SlotDef>,
     pub scoring: Option<Scoring>,
-    /// 这个东西带的效果。现在是旧的词条效果，D 段换成句式。
-    pub effects: Vec<TraitEffect>,
+    /// 这个东西带的效果（句式）。
+    pub effects: Vec<super::sentence::Sentence>,
 }
 
 impl EntityDef {
@@ -147,6 +160,35 @@ impl EntityDef {
             scoring: None,
             effects: vec![],
         }
+    }
+
+    /// Take on the interface blocks of another definition of the same id (its tags too); a block
+    /// both have stays as it is here.
+    fn absorb(&mut self, other: EntityDef) {
+        for tag in other.tags {
+            if !self.has_tag(&tag) {
+                self.tags.push(tag);
+            }
+        }
+        self.placeable = self.placeable.take().or(other.placeable);
+        self.fighter = self.fighter.take().or(other.fighter);
+        self.mover = self.mover.take().or(other.mover);
+        self.passable = self.passable.take().or(other.passable);
+        self.fitting = self.fitting.take().or(other.fitting);
+        self.converter = self.converter.take().or(other.converter);
+        self.scoring = self.scoring.take().or(other.scoring);
+        self.slots.extend(other.slots);
+        self.effects.extend(other.effects);
+    }
+
+    /// More category tags and effects for this definition (a test overlay's extras).
+    pub(super) fn extend(&mut self, tags: &[String], effects: &[super::sentence::Sentence]) {
+        for tag in tags {
+            if !self.has_tag(tag) {
+                self.tags.push(tag.clone());
+            }
+        }
+        self.effects.extend(effects.iter().cloned());
     }
 
     pub fn has_tag(&self, tag: &str) -> bool {
@@ -173,6 +215,7 @@ pub struct DefenderDef {
     pub base: BaseStats,
     pub skills: Vec<String>,
     pub gambits: Vec<Gambit>,
+    pub backing: Backing,
 }
 
 fn tags(list: &[&str]) -> Vec<String> {
@@ -189,6 +232,7 @@ pub fn of_class(c: &ClassDef) -> EntityDef {
         orders: Orders::Listed(c.gambits.clone()),
         deploy: Deploy::Field,
         start_tags: vec![],
+        backing: None,
     });
     d.slots = vec![SlotDef {
         id: cat::EQUIPMENT.into(),
@@ -206,6 +250,7 @@ pub fn of_enemy(e: &EnemyDef) -> EntityDef {
         orders: Orders::Auto,
         deploy: Deploy::Field,
         start_tags: e.start_tags.clone(),
+        backing: None,
     });
     d
 }
@@ -224,6 +269,7 @@ pub fn of_defender(m: &DefenderDef) -> EntityDef {
         orders: Orders::Listed(m.gambits.clone()),
         deploy: Deploy::Field,
         start_tags: vec![],
+        backing: Some(m.backing),
     });
     d
 }
@@ -261,6 +307,7 @@ pub fn of_facility(f: &FacilityDef) -> EntityDef {
             orders: Orders::Listed(vec![]),
             deploy: Deploy::Support,
             start_tags: vec![],
+            backing: None,
         });
         d.effects = fx.effects.clone();
     }
@@ -308,10 +355,20 @@ pub fn of_policy(p: &PolicyDef) -> EntityDef {
 
 /// The one table, keyed by id. Ids are unique across kinds today; a clash would be kept under
 /// `<kind>:<id>` and reported in `clashes` (content validation fails on it).
-pub fn table(defs: impl IntoIterator<Item = (&'static str, EntityDef)>) -> Table {
+///
+/// An id in `shared` may come from several kinds on purpose (a test overlay's probe that is both
+/// a class and a facility): those become one definition carrying every interface block.
+pub fn table(defs: impl IntoIterator<Item = (&'static str, EntityDef)>, shared: &[DefId]) -> Table {
     let mut t = Table::default();
     for (kind, d) in defs {
-        if t.by_id.contains_key(&d.id) {
+        if shared.contains(&d.id) {
+            match t.by_id.get_mut(&d.id) {
+                Some(have) => have.absorb(d),
+                None => {
+                    t.by_id.insert(d.id.clone(), d);
+                }
+            }
+        } else if t.by_id.contains_key(&d.id) {
             t.clashes
                 .push(format!("definition id {} is used twice ({kind})", d.id));
             let key = format!("{kind}:{}", d.id);

@@ -61,6 +61,11 @@ impl Pace {
         (travel * 2 + fight).max(self.min_trip_secs)
     }
 
+    /// 环线一圈的时长：路只走一遍（`travel` 含回到起点的那一步），加上打的那几场。
+    pub fn loop_secs(&self, travel: i64, battles: i64, rounds: i64) -> i64 {
+        (self.trip_secs(0, battles, rounds) + travel).max(self.min_trip_secs)
+    }
+
     /// 自查：结算间隔要整除一小时，倍数要整除 3600，来潮要有时段。
     pub fn check(&self, ctx: &str) -> Vec<String> {
         let mut errs = Vec::new();
@@ -127,6 +132,10 @@ pub struct MapTileDef {
     /// Enemy ids per wave.
     #[serde(default)]
     pub waves: Vec<Vec<String>>,
+    /// A `script` entry of the map: until it fires the tile is barrier (and hidden); when it
+    /// fires the tile is laid down as written here and shown. A chapter's part of the map.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behind: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -162,6 +171,9 @@ pub struct MapDef {
     /// Claim and building prices on this map, in place of `balance.json`'s `costs`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub costs: Option<Costs>,
+    /// 正式街区的上限 on this map, in place of `balance.json`'s `zoning`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoning: Option<Zoning>,
     /// 编排好的赠送和提示 (`mech::script`): each entry fires once, in this order, when its
     /// condition holds.
     #[serde(default)]
@@ -181,6 +193,10 @@ pub struct MapDef {
     /// `balance.json`'s `med_line_reserve`: a map with a small medicine stock wants a small one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub med_reserve: Option<i64>,
+    /// The first research draw of a game on this map offers exactly these doctrines (those not
+    /// held yet), in place of a random three (`mech::doctrine`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub first_draw: Vec<String>,
     /// How the map ends (`mech::script`): once the condition holds the chapter is over, the
     /// organisation keeps the record and the player may leave for a formal run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -238,6 +254,12 @@ pub struct Gift {
     /// Unlock ids opened.
     #[serde(default)]
     pub unlock: Vec<String>,
+    /// A doctrine held from now on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doctrine: Option<String>,
+    /// A piece of equipment put in the stash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
 }
 
 /// A scripted candidate: a class, hired for nothing when `free`, straight into the first squad
@@ -274,6 +296,18 @@ pub struct Costs {
     pub claim_mult_bp: i64,
     /// Basis points (15000 = ×1.5 per building of the same kind).
     pub build_mult_bp: i64,
+    /// 飞地 (a claim with no ground of ours next to it): basis points added to the price per step
+    /// of distance from the HQ.
+    pub enclave_hq_bp: i64,
+    /// 飞地: basis points added per step of gap to the nearest ground of ours, beyond the first.
+    pub enclave_gap_bp: i64,
+}
+
+/// 正式街区的上限 (`mech::zoning`): how many, and how many tiles of ours each.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Zoning {
+    pub formal_max: usize,
+    pub size_max: usize,
 }
 
 /// The text key of a scripted hint (`locales/<lang>/events.json`).
@@ -369,6 +403,14 @@ impl MapDef {
             if t.terrain == MapTerrain::City && t.district.is_none() {
                 errs.push(format!("{ctx} {k}: city tiles need a district"));
             }
+            if let Some(b) = &t.behind {
+                if !self.script.iter().any(|e| &e.id == b) {
+                    errs.push(format!("{ctx} {k}: behind {b} is not a script entry"));
+                }
+                if t.terrain != MapTerrain::City {
+                    errs.push(format!("{ctx} {k}: only city tiles can be behind an entry"));
+                }
+            }
         }
         for d in &self.districts {
             if !c.district_traits.contains(&d.flavor) {
@@ -426,6 +468,12 @@ impl MapDef {
                     errs.push(format!("{at}: unknown unlock {u}"));
                 }
             }
+            if g.doctrine.as_ref().is_some_and(|d| c.doctrine(d).is_none()) {
+                errs.push(format!("{at}: unknown doctrine"));
+            }
+            if g.item.as_ref().is_some_and(|x| c.equip(x).is_none()) {
+                errs.push(format!("{at}: unknown item"));
+            }
             if e.hint {
                 let key = hint_key(&self.id, &e.id);
                 if !crate::l10n::has(&key) {
@@ -443,6 +491,11 @@ impl MapDef {
             let key = format!("event.ending.{}", self.id);
             if !crate::l10n::has(&key) {
                 errs.push(format!("{ctx}: no text {key}"));
+            }
+        }
+        for d in &self.first_draw {
+            if c.doctrine(d).is_none() {
+                errs.push(format!("{ctx}: first_draw has unknown doctrine {d}"));
             }
         }
         if self.offline_cap_secs < 0 {

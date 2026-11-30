@@ -6,6 +6,7 @@
 //! pace (`Pace::hour_secs`). On a random map both are the one hourly settlement.
 
 use crate::data::hooks;
+use crate::data::sentence::MapMark;
 use crate::data::{balance, content, FacilityKind};
 use crate::kernel::geom::{self, TILES};
 use crate::mech::operative::{self, Origin};
@@ -46,6 +47,9 @@ pub struct DistrictCalc {
     pub trust_target: i32,
     /// Catalog key of each factor and its trust; the view renders the text.
     pub trust_factors: Vec<(&'static str, i32)>,
+    /// 街区专精 (`mech::specialty`).
+    #[serde(skip)]
+    pub specialty: Vec<crate::mech::specialty::Line>,
     /// Talent gained per hour x100, per profession.
     pub talent_rate: BTreeMap<String, i32>,
     /// Residents gained per hour x10000 (0 when housing is full).
@@ -87,8 +91,7 @@ pub fn calc(state: &GameState) -> EconCalc {
         };
         let mut tiles_by_prof: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for t in cy.district_tiles(d.id) {
-            let tile = cy.tile(t);
-            if !tile.owned {
+            if !cy.is_owned(t) {
                 continue;
             }
             dc.owned += 1;
@@ -96,7 +99,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             if here == Built::Housing {
                 dc.shelter += b.housing_capacity;
             }
-            if tile.alert() {
+            if cy.is_alert(t) {
                 continue;
             }
             match here {
@@ -105,16 +108,22 @@ pub fn calc(state: &GameState) -> EconCalc {
                     if let Some(f) = c.facility(id) {
                         let fi = fac.len();
                         // A scripted building's own staff fill its jobs first.
-                        let staff = tile.staff.clamp(0, f.jobs);
+                        // 建筑升级: a defence building has more posts per level.
+                        let jobs = if f.kind == FacilityKind::Defense {
+                            crate::mech::layout::graded(cy, t, f.jobs)
+                        } else {
+                            f.jobs
+                        };
+                        let staff = cy.tile(t).staff.clamp(0, jobs);
                         fac.push(FacilityCalc {
                             tile: t,
                             facility: id.to_string(),
-                            jobs: f.jobs,
+                            jobs,
                             workers: staff,
                             ..Default::default()
                         });
                         if let Some(p) = &f.profession {
-                            *dc.jobs.entry(p.clone()).or_insert(0) += f.jobs;
+                            *dc.jobs.entry(p.clone()).or_insert(0) += jobs;
                             if staff > 0 {
                                 *dc.workers.entry(p.clone()).or_insert(0) += staff;
                             }
@@ -139,7 +148,13 @@ pub fn calc(state: &GameState) -> EconCalc {
         // Housed residents who trust you turn out as volunteers when the tide comes.
         let housed = d.population.min(dc.housing);
         dc.volunteers = (housed * d.trust / b.volunteer_div.max(1)).min(b.volunteer_cap);
-        dc.militia = dc.workers.get(hooks::MILITIA).copied().unwrap_or(0) + dc.volunteers;
+        let defending: i32 = c
+            .professions
+            .iter()
+            .filter(|p| p.defends)
+            .filter_map(|p| dc.workers.get(&p.id))
+            .sum();
+        dc.militia = defending + dc.volunteers;
         out.districts.push(dc);
     }
 
@@ -148,7 +163,7 @@ pub fn calc(state: &GameState) -> EconCalc {
     let mut demand = 0;
     for f in &fac {
         let def = c.facility(&f.facility).unwrap();
-        supply += def.supply * f.workers;
+        supply += crate::mech::layout::graded(cy, f.tile, def.supply * f.workers);
         if def.power > 0 && (f.workers > 0 || def.jobs == 0) {
             demand += def.power;
         }
@@ -162,6 +177,10 @@ pub fn calc(state: &GameState) -> EconCalc {
     };
 
     // 3. Output.
+    let specialty: BTreeMap<u16, Vec<crate::mech::specialty::Line>> = cy
+        .districts()
+        .map(|d| (d.id, crate::mech::specialty::of(cy, d.id)))
+        .collect();
     for f in fac.iter_mut() {
         let def = c.facility(&f.facility).unwrap();
         let d = cy.district(cy.district_of(f.tile).unwrap());
@@ -180,12 +199,25 @@ pub fn calc(state: &GameState) -> EconCalc {
                 bonus += *p.resource_bp.get(k).unwrap_or(&0) as i64;
                 bonus += *p.facility_bp.get(&f.facility).unwrap_or(&0) as i64;
             }
+            bonus += crate::mech::specialty::output_bp(&specialty[&d.id], def) as i64;
+            // 邻格联动: what stands on the four sides.
+            bonus += crate::mech::specialty::links(cy, f.tile, def)
+                .iter()
+                .map(|l| l.output_bp as i64)
+                .sum::<i64>();
+            // 建筑升级: each level above the first.
+            bonus += crate::mech::layout::grade_bp(cy, f.tile);
+            // 旧址对口: the plot used to be this very kind of building.
+            if cy.tile(f.tile).former.as_deref() == Some(f.facility.as_str()) {
+                bonus += b.former_bonus_bp as i64;
+            }
             // Markets boost their own district.
             for t in cy.district_tiles(d.id) {
-                let tt = cy.tile(t);
-                if tt.owned && !tt.alert() {
+                let (tt, held) = cy.plot(t);
+                if held && tt.warden > 0 {
                     if let Some(mdef) = facility_on(t).and_then(|m| c.facility(m)) {
-                        bonus += *mdef.district_bp.get(k).unwrap_or(&0) as i64;
+                        let bp = *mdef.district_bp.get(k).unwrap_or(&0);
+                        bonus += crate::mech::layout::graded(cy, t, bp) as i64;
                     }
                 }
             }
@@ -195,8 +227,11 @@ pub fn calc(state: &GameState) -> EconCalc {
         }
     }
     // Rifts.
-    for t in cy.tiles().map(|(_, t)| t) {
-        if let (true, false, Some(r)) = (t.owned, t.alert(), &t.rift) {
+    for (i, t) in cy.tiles() {
+        if t.rift.is_none() {
+            continue;
+        }
+        if let (true, false, Some(r)) = (cy.is_owned(i), cy.is_alert(i), &t.rift) {
             out.rift_crystal += b.rift_crystal[r.dial.idx()];
         }
     }
@@ -215,27 +250,28 @@ pub fn calc(state: &GameState) -> EconCalc {
         let mut rift_adj = 0;
         let mut landmark = false;
         for t in cy.district_tiles(d.id) {
-            let tile = cy.tile(t);
-            if !tile.owned {
+            if !cy.is_owned(t) {
                 continue;
             }
             for n in geom::neighbors(t) {
                 let nt = cy.tile(n);
-                if nt.owned && nt.special == Some(SpecialKind::Landmark) {
+                if cy.is_owned(n) && nt.special == Some(SpecialKind::Landmark) {
                     landmark = true;
                 }
             }
-            if built[t as usize] != Built::Housing || tile.alert() {
+            if built[t as usize] != Built::Housing || cy.is_alert(t) {
                 continue;
             }
             for n in geom::neighbors(t) {
-                let nt = cy.tile(n);
-                if !nt.owned || nt.alert() {
+                let (nt, held) = cy.plot(n);
+                if !held || nt.warden <= 0 {
                     continue;
                 }
                 if let Some(f) = facility_on(n).and_then(|id| c.facility(id)) {
                     match f.kind {
-                        FacilityKind::Service => service += f.trust,
+                        FacilityKind::Service => {
+                            service += crate::mech::layout::graded(cy, n, f.trust)
+                        }
                         FacilityKind::Production => service -= 3,
                         _ => {}
                     }
@@ -264,16 +300,12 @@ pub fn calc(state: &GameState) -> EconCalc {
         if dc.unhoused > 0 {
             factors.push(("trust.unhoused", -(dc.unhoused / 3).clamp(1, 20)));
         }
-        let alerts = cy
-            .district_tiles(d.id)
-            .filter(|t| cy.tile(*t).alert())
-            .count() as i32;
+        let alerts = cy.district_tiles(d.id).filter(|t| cy.is_alert(*t)).count() as i32;
         if alerts > 0 {
             factors.push(("trust.alerts", -15 * alerts));
         }
         let needs_power = cy.district_tiles(d.id).any(|t| {
-            let tt = cy.tile(t);
-            tt.owned
+            cy.is_owned(t)
                 && cy
                     .facility_on(t)
                     .and_then(|f| c.facility(f))
@@ -284,10 +316,15 @@ pub fn calc(state: &GameState) -> EconCalc {
         }
         let talker = cy.garrisons().any(|(o, tile)| {
             cy.district_of(tile) == Some(d.id)
-                && o.persona().traits.iter().any(|t| t == hooks::SILVER_TONGUE)
+                && operative::has_map_effect(o, cy.equipment(o), |m| *m == MapMark::TrustGarrison)
         });
         if talker {
             factors.push(("trust.garrison", 3));
+        }
+        dc.specialty = specialty.get(&d.id).cloned().unwrap_or_default();
+        let special = crate::mech::specialty::trust(&dc.specialty);
+        if special > 0 {
+            factors.push(("trust.specialty", special));
         }
         dc.trust_target = factors.iter().map(|(_, v)| *v).sum::<i32>().clamp(0, 100);
         dc.trust_factors = factors;
@@ -296,15 +333,16 @@ pub fn calc(state: &GameState) -> EconCalc {
         let training: i32 = cy
             .district_tiles(d.id)
             .filter_map(|t| {
-                let tt = cy.tile(t);
-                if !tt.owned || tt.alert() {
+                let (tt, held) = cy.plot(t);
+                if !held || tt.warden <= 0 {
                     return None;
                 }
                 let f = c.facility(facility_on(t)?)?;
                 let staffed = fac
                     .iter()
                     .any(|x| x.tile == t && (x.workers > 0 || x.jobs == 0));
-                (f.talent_bp > 0 && staffed).then_some(f.talent_bp)
+                (f.talent_bp > 0 && staffed)
+                    .then(|| crate::mech::layout::graded(cy, t, f.talent_bp))
             })
             .sum();
         dc.training_bp = training;
@@ -394,7 +432,18 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         .as_deref()
         .and_then(|m| c.map(m))
         .is_none_or(|m| m.talent);
-    for dc in calc.districts.iter().filter(|_| talent) {
+    // 边街 raise nobody (`mech::zoning`).
+    let formal: Vec<bool> = calc
+        .districts
+        .iter()
+        .map(|dc| state.cycle.district(dc.id).formal)
+        .collect();
+    for (_, dc) in calc
+        .districts
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| talent && formal[*k])
+    {
         for (p, rate) in &dc.talent_rate {
             let did = dc.id as usize;
             let v = state
@@ -457,8 +506,8 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     let ow_threshold = b.otherworld_talent_per_candidate * 100;
     for i in 0..TILES {
         let (owned, alert) = (
-            state.cycle.tile(i as u16).owned,
-            state.cycle.tile(i as u16).alert(),
+            state.cycle.is_owned(i as u16),
+            state.cycle.is_alert(i as u16),
         );
         let Some(r) = state.cycle.tile_mut(i as u16).rift.as_mut() else {
             continue;

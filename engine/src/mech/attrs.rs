@@ -18,10 +18,11 @@
 //! bonuses over the whole `BattleInput` (`doctrine::apply`, `armory::apply`). Those two hand the
 //! very same stage 6 and 7 modifiers to units that are already built, through [`put`].
 
-use crate::data::defs::{cat, Deploy, EntityDef};
-use crate::data::{balance, content, hooks, ArmoryTarget, Stat, TraitEffect};
+use crate::data::defs::{cat, Backing, Deploy, EntityDef};
+use crate::data::sentence::{Outcome, Sentence};
+use crate::data::{balance, content, ArmoryTarget, Stat};
 use crate::mech::armory::{self, Levels};
-use crate::mech::combat::UnitSpec;
+use crate::mech::battle::UnitSpec;
 use crate::mech::state::{GameState, Persona};
 
 /// The attribute every fighter without a persona has (enemies, militia, the HQ guard).
@@ -70,9 +71,9 @@ impl Mod {
     }
 
     /// The modifier a stat effect stands for (other effects carry no numbers).
-    pub fn of_effect(e: &TraitEffect) -> Option<Mod> {
-        match e {
-            TraitEffect::Stat {
+    pub fn of_effect(e: &Sentence) -> Option<Mod> {
+        e.then.iter().find_map(|o| match o {
+            Outcome::Stats {
                 hp,
                 atk,
                 def,
@@ -86,7 +87,7 @@ impl Mod {
                 pp: *pp,
             }),
             _ => None,
-        }
+        })
     }
 }
 
@@ -168,6 +169,8 @@ pub struct Scene<'a> {
     pub ring: Option<(i32, i32)>,
     /// Militia workers behind a militia unit.
     pub militia: i32,
+    /// How much stronger those workers stand than their number (守备专精), in basis points.
+    pub militia_bp: i32,
     /// Doctrines held by the host (stage 6). `None`: not asked for.
     pub doctrines: Option<&'a [String]>,
     /// The faction's 军械 (stage 7). `None`: not asked for.
@@ -241,17 +244,19 @@ fn scene_mods(d: &EntityDef, scene: &Scene) -> Vec<Mod> {
         out.push(Mod::Floor);
         out.push(Mod::add_def((ring - 1).max(0) / 2));
     }
-    if d.id == hooks::MILITIA_UNIT {
+    let backing = d.fighter.as_ref().and_then(|f| f.backing);
+    if backing == Some(Backing::Workers) {
         let m = scene.militia;
+        let up = |v: i32| (v as i64 * (10_000 + scene.militia_bp as i64) / 10_000) as i32;
         out.push(Mod::Add {
-            hp: b.militia_base_hp + b.militia_hp_per * m,
-            atk: b.militia_atk_base + b.militia_atk_per_2 * m / 2,
+            hp: up(b.militia_base_hp + b.militia_hp_per * m),
+            atk: up(b.militia_atk_base + b.militia_atk_per_2 * m / 2),
             def: m / 3,
             spd: 0,
             pp: 0,
         });
     }
-    if d.id == hooks::HQ_GUARD {
+    if backing == Some(Backing::Post) {
         out.push(Mod::Add {
             hp: b.hq_guard_hp,
             atk: b.hq_guard_atk,

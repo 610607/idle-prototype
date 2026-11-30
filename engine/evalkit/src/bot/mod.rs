@@ -150,7 +150,7 @@ fn route_for(deep_first: bool, e: &mut Engine, squad: u32) -> Option<Vec<u16>> {
         if p.ok
             && p.stopped.is_none()
             && p.outcome
-                .map(|o| o == idle_engine::mech::combat::Outcome::Victory)
+                .map(|o| o == idle_engine::mech::battle::Outcome::Victory)
                 .unwrap_or(false)
         {
             return Some(vec![*t]);
@@ -160,7 +160,7 @@ fn route_for(deep_first: bool, e: &mut Engine, squad: u32) -> Option<Vec<u16>> {
             if p.ok
                 && p.stopped.is_none()
                 && p.outcome
-                    .map(|o| o == idle_engine::mech::combat::Outcome::Victory)
+                    .map(|o| o == idle_engine::mech::battle::Outcome::Victory)
                     .unwrap_or(false)
             {
                 return Some(vec![n, *t]);
@@ -182,7 +182,10 @@ fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
                 && !t.owned
                 && t.terrain != "barrier"
                 && !t.enemies.is_empty()
-                && geom::neighbors(t.i).any(|n| v.tiles[n as usize].owned)
+                && geom::neighbors(t.i).any(|n| {
+                    let n = &v.tiles[n as usize];
+                    n.owned && !n.alert
+                })
         })
         .map(|t| (t.claimable as i32 * 100 + t.ring, t.i))
         .collect();
@@ -190,7 +193,7 @@ fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
     targets.into_iter().map(|(_, t)| t).find(|t| {
         let p = e.preview_route(squad, &[*t]);
         p.ok && p.steps.first().is_some_and(|s| s.fought)
-            && p.outcome == Some(idle_engine::mech::combat::Outcome::Victory)
+            && p.outcome == Some(idle_engine::mech::battle::Outcome::Victory)
     })
 }
 
@@ -271,7 +274,7 @@ impl Bot {
             {
                 // Where claims cost (and cost more each time, `mech::cost`): keep enough for a
                 // build. Free claims (random maps for now) keep nothing back.
-                let price = idle_engine::mech::cost::claim_price(&e.state);
+                let price = idle_engine::mech::cost::claim_price_at(&e.state, i);
                 let have = &e.state.cycle.resources;
                 if price != Resources::default()
                     && (have.scrap - price.scrap < CLAIM_RESERVE || !have.covers(&price))
@@ -399,7 +402,7 @@ impl Bot {
                 }
             }
             if let (true, Some(w)) = (self.policy.assault, wall) {
-                let mild = w.outcome == Some(idle_engine::mech::combat::Outcome::Planned);
+                let mild = w.outcome == Some(idle_engine::mech::battle::Outcome::Planned);
                 if mild && !sq.force && !self.assaulted.contains(&w.tile) {
                     let tile = w.tile;
                     if self.act(e, &Command::Assault { squad: s.id }).is_ok() {
@@ -440,31 +443,58 @@ impl Bot {
             if !opt.affordable {
                 continue;
             }
-            let spot = v
+            // Plots that used to be this kind of building first (旧址对口).
+            let mut plots: Vec<_> = v
                 .tiles
                 .iter()
                 .filter(|t| t.owned && t.terrain == "city" && t.usage == "housing")
-                .map(|t| (t.i, t.district))
-                .find(|(i, d)| {
-                    let Some(dv) = d.and_then(|d| v.districts.iter().find(|x| x.id == d)) else {
-                        return false;
-                    };
-                    if f == "outpost" && !border_districts.contains(&dv.id) {
-                        return false;
-                    }
-                    let fits = if staffing {
-                        dv.population - dv.employed >= (opt.jobs + 1) / 2
-                            && dv.population - (dv.housing - cap) <= cap
-                    } else {
-                        dv.housing - cap >= dv.population
-                    };
-                    fits && e
-                        .dry_run(&Command::Build {
-                            tile: *i,
-                            facility: Some(f.into()),
-                        })
-                        .ok
-                });
+                .collect();
+            // Then districts that already count towards this building's 专精 (same category).
+            let same_category = |d: Option<u16>| {
+                d.and_then(|d| v.districts.iter().find(|x| x.id == d))
+                    .and_then(|dv| {
+                        let cat = opt.category.as_deref()?;
+                        dv.specialty.iter().find(|sp| sp.name == cat)
+                    })
+                    .map_or(0, |sp| sp.count)
+            };
+            // Then plots where the neighbours help it (邻格联动).
+            let def = idle_engine::data::content().facility(f);
+            let linked = |i: u16| {
+                def.map_or(0, |def| {
+                    idle_engine::mech::specialty::links(&e.state.cycle, i, def)
+                        .iter()
+                        .map(|l| l.output_bp)
+                        .sum::<i32>()
+                })
+            };
+            plots.sort_by_key(|t| {
+                (
+                    t.former.as_deref() != Some(f),
+                    std::cmp::Reverse(same_category(t.district)),
+                    std::cmp::Reverse(linked(t.i)),
+                )
+            });
+            let spot = plots.into_iter().map(|t| (t.i, t.district)).find(|(i, d)| {
+                let Some(dv) = d.and_then(|d| v.districts.iter().find(|x| x.id == d)) else {
+                    return false;
+                };
+                if f == "outpost" && !border_districts.contains(&dv.id) {
+                    return false;
+                }
+                let fits = if staffing {
+                    dv.population - dv.employed >= (opt.jobs + 1) / 2
+                        && dv.population - (dv.housing - cap) <= cap
+                } else {
+                    dv.housing - cap >= dv.population
+                };
+                fits && e
+                    .dry_run(&Command::Build {
+                        tile: *i,
+                        facility: Some(f.into()),
+                    })
+                    .ok
+            });
             if let Some((i, _)) = spot {
                 let _ = self.act(
                     e,
@@ -476,9 +506,73 @@ impl Bot {
                 break;
             }
         }
+        // 重摆: a building whose kind has an empty old plot in the same district moves there.
+        let v = e.view();
+        let swap = v
+            .tiles
+            .iter()
+            .filter(|to| to.owned && to.usage == "housing" && to.former.is_some())
+            .find_map(|to| {
+                let kind = to.former.as_deref()?;
+                v.tiles
+                    .iter()
+                    .find(|from| {
+                        from.owned
+                            && from.usage == kind
+                            && from.former.as_deref() != Some(kind)
+                            && from.district == to.district
+                    })
+                    .map(|from| (from.i, to.i))
+            });
+        if let Some((from, to)) = swap {
+            let cmd = Command::MoveBuilding { from, to };
+            if e.dry_run(&cmd).ok {
+                let _ = self.act(e, &cmd);
+            }
+        }
+        // A building in the depot (its plot was given up) goes back onto the first free plot.
+        let v = e.view();
+        if let Some(kind) = v.depot.first() {
+            let plots = v
+                .tiles
+                .iter()
+                .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage == "housing");
+            for t in plots {
+                let cmd = Command::PlaceBuilding {
+                    tile: t.i,
+                    facility: kind.clone(),
+                };
+                if e.dry_run(&cmd).ok {
+                    let _ = self.act(e, &cmd);
+                    break;
+                }
+            }
+        }
+        self.zoning(e);
         self.medicate(e);
         self.research(e);
         self.arm(e);
+        // 建筑升级: whatever can take its next level, cheapest first, after the armory has
+        // taken its steps, keeping its reserve.
+        for _ in 0..ARM_STEPS {
+            let v = e.view();
+            let pick = v
+                .tiles
+                .iter()
+                .filter_map(|t| {
+                    let u = t.upgrade.as_ref().filter(|u| u.affordable)?;
+                    let cost = u.cost.as_ref()?;
+                    // Parts are what an armory breakthrough is short of: keep enough for one.
+                    let spare = v.resources.scrap - cost.scrap >= ARM_RESERVE
+                        && v.resources.parts - cost.parts >= PARTS_RESERVE;
+                    spare.then_some((cost.scrap, t.i))
+                })
+                .min();
+            let Some((_, tile)) = pick else { break };
+            if self.act(e, &Command::UpgradeBuilding { tile }).is_err() {
+                break;
+            }
+        }
         // Counter only what the preview says wins, like the engine's auto_counter rule: a lost counter
         // costs nothing but still counts its reactions, so blind retries farm the codex.
         let v = e.view();
@@ -591,6 +685,8 @@ const SANDBAG_START_BP: i64 = 20_000;
 const SANDBAG_HOURS_PER_LEVEL: i64 = 24;
 /// Scrap the armory leaves for builds and hires.
 const ARM_RESERVE: i64 = 120;
+/// Parts a building upgrade leaves in the stores (an armory breakthrough takes up to this).
+const PARTS_RESERVE: i64 = 40;
 /// Most armory steps in one turn.
 const ARM_STEPS: usize = 6;
 

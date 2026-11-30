@@ -13,7 +13,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::{balance, Cond, Gambit, Target};
 use idle_engine::kernel::geom::ring;
 use idle_engine::mech::actions::pool_cap;
-use idle_engine::mech::combat::UnitSpec;
+use idle_engine::mech::battle::UnitSpec;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::operative;
 use idle_engine::mech::routes;
@@ -194,20 +194,19 @@ impl Bot {
                 let found = {
                     let st = &e.state;
                     let slots = operative::tactic_slots(&members[k]);
-                    let start: Vec<Gambit> = members[k]
-                        .persona()
-                        .gambits
-                        .iter()
-                        .take(slots)
-                        .cloned()
-                        .collect();
+                    let start: Vec<Gambit> =
+                        idle_engine::data::sentence::rules(&members[k].persona().orders)
+                            .into_iter()
+                            .take(slots)
+                            .collect();
                     let mut cur = start.clone();
                     let mut trial = members.clone();
                     let mut best = score(st, &members, tiles).0;
                     for _ in 0..TACTIC_ROUNDS {
                         let mut improved = None;
                         for cand in edits(&cur) {
-                            trial[k].persona_mut().gambits = cand.clone();
+                            trial[k].persona_mut().orders =
+                                idle_engine::data::sentence::orders_of(&cand);
                             let s = score(st, &trial, tiles).0;
                             if s > best {
                                 best = s;
@@ -227,7 +226,8 @@ impl Bot {
                         gambits: gambits.clone(),
                     };
                     if self.act(e, &cmd).is_ok() {
-                        members[k].persona_mut().gambits = gambits;
+                        members[k].persona_mut().orders =
+                            idle_engine::data::sentence::orders_of(&gambits);
                     }
                 }
             }

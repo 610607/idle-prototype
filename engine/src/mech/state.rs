@@ -1,15 +1,15 @@
 //! Game state. Everything here is saved; derived values (border, alerts, power) are recomputed.
 
-use crate::data::{Gambit, Resources};
+use crate::data::Resources;
 use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
-use crate::mech::combat::{BattleReport, Outcome};
+use crate::mech::battle::{BattleReport, Outcome};
 use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 17;
+pub const SAVE_VERSION: u32 = 22;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,9 +70,6 @@ pub struct RiftState {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Tile {
     pub terrain: Terrain,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub district: Option<u16>,
-    pub owned: bool,
     /// 镇守度 0..=100.
     pub warden: i32,
     pub revealed: bool,
@@ -126,9 +123,6 @@ impl Tile {
         }
     }
 
-    pub fn alert(&self) -> bool {
-        self.owned && self.warden <= 0
-    }
     pub fn passable(&self) -> bool {
         self.terrain != Terrain::Barrier
     }
@@ -139,9 +133,6 @@ impl Tile {
             Terrain::Special => self.special != Some(SpecialKind::Core),
             _ => false,
         }
-    }
-    pub fn claimable(&self) -> bool {
-        !self.owned && self.claimable_kind() && self.warden >= crate::data::balance().warden_max
     }
 }
 
@@ -171,6 +162,13 @@ pub struct District {
     /// Joined up at some point this cycle (results count a district once).
     #[serde(default)]
     pub ever_contiguous: bool,
+    /// 正式街区 (policies, talent and candidates); false: 边街 (`mech::zoning`).
+    #[serde(default = "yes")]
+    pub formal: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// 队员数据块：名字、出身、九项属性、特质、经历计数、战术规则、锁定。
@@ -190,7 +188,8 @@ pub struct Persona {
     /// Traits grown from experience (do not use rarity slots).
     #[serde(default)]
     pub exp_traits: Vec<String>,
-    pub gambits: Vec<Gambit>,
+    /// Tactic rules, stored as orders (`data::sentence::Order`).
+    pub orders: Vec<crate::data::sentence::Order>,
     #[serde(default)]
     pub counters: BTreeMap<String, i32>,
     #[serde(default)]
@@ -253,6 +252,13 @@ pub struct State {
     /// operative enters a cycle's store (`Cycle::admit`, `Cycle::muster`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gear: Option<ContainerId>,
+    /// A building's levels above the first (`mech::layout::upgrade`); it travels with the building.
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub grade: u8,
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 /// An operative: an entity whose definition is its class, with a persona and a fighter block.
@@ -355,6 +361,21 @@ pub struct TileResult {
     pub report: Option<u32>,
 }
 
+/// One tile of a planned trip in walking order, with the party's health after it (整圈连算:
+/// wounds carry from fight to fight). Kept in memory only, like `Trip::inputs`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Station {
+    pub tile: u16,
+    /// A fight was fought here.
+    pub fought: bool,
+    /// A medical building of ours healed the party here.
+    pub healed: bool,
+    /// The party's health after this tile, percent of everyone's max HP together.
+    pub hp_pct: i32,
+    /// How many of the party are down after this tile.
+    pub down: u32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Trip {
     pub start: i64,
@@ -372,7 +393,10 @@ pub struct Trip {
     /// Battle inputs per fought tile, kept in memory so a client can replay any fight with the
     /// full cause-chain log (combat is pure, so re-simulating gives the identical result).
     #[serde(skip)]
-    pub inputs: Vec<(u16, crate::mech::combat::BattleInput)>,
+    pub inputs: Vec<(u16, crate::mech::battle::BattleInput)>,
+    /// The tiles walked with the party's health after each (`Station`); in memory only.
+    #[serde(skip)]
+    pub chain: Vec<Station>,
     /// The tile the squad stopped in front of: the fight there is not a sure win, so it was not
     /// fought (design v2: routes stop at walls). `None` when the route was walked to the end or
     /// the trip was a hard fight.
@@ -398,6 +422,13 @@ pub struct Trip {
     /// The turned-down fight would be won at full health: the squad stopped for lack of HP.
     #[serde(default)]
     pub stop_hp: bool,
+    /// 环线: the route is a ring back to ground of ours (`routes::anchor`) and was walked whole,
+    /// so there was no way back to walk.
+    #[serde(default)]
+    pub closed: bool,
+    /// 暗轨调防: seconds this trip took on top to get the squad to its outpost (`Squad::deploy`).
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub deploy: i64,
     /// Owned medical buildings passed on the way (each healed the squad once).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub healed_at: Vec<u16>,
@@ -427,6 +458,15 @@ pub struct Squad {
     /// own, one trip per tile still to clear.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advance: Option<Advance>,
+    /// 环线 put away: the ground the ring came back to fell into alert, so the squad stands by
+    /// at headquarters with the route kept here; it is taken up again once that ground is held
+    /// (`mech::routes::try_start`). Setting another route drops it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parked: Vec<u16>,
+    /// 暗轨调防: the route was just taken up and is based on an outpost (`routes::outpost`), so
+    /// the next trip takes the way there on top; cleared when that trip is planned.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deploy: bool,
 }
 
 impl Squad {
@@ -443,6 +483,8 @@ impl Squad {
             force: false,
             once: false,
             advance: None,
+            parked: vec![],
+            deploy: false,
         }
     }
 }
@@ -615,6 +657,10 @@ pub struct Cycle {
     /// random maps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script: Option<crate::mech::script::Script>,
+    /// Which district each tile is in, worked out from the districts' tile lists when first
+    /// asked (`Cycle::district_of`): the lists are the one stored copy.
+    #[serde(skip)]
+    pub(crate) zoning: std::sync::OnceLock<std::sync::Arc<[Option<u16>]>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

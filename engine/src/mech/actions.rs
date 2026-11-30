@@ -4,7 +4,7 @@
 use crate::data::hooks;
 use crate::data::{balance, content, FacilityKind, Resources};
 use crate::kernel::geom::{self, TILES};
-use crate::mech::combat::{self, BattleKind};
+use crate::mech::battle::{self, BattleKind};
 use crate::mech::economy;
 use crate::mech::operative;
 use crate::mech::state::{Dial, EventKind, GameState, SealedSpecial, SpecialKind, Terrain};
@@ -33,26 +33,27 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
         .cycle
         .tile_opt(tile)
         .ok_or_else(|| t!("err.no_tile"))?;
-    if !t.claimable() {
+    if !state.cycle.is_claimable(tile) {
         return Err(t!("err.warden_not_full"));
     }
     let terrain = t.terrain;
     let natives = t.natives;
-    let district = t.district;
+    let district = state.cycle.district_of(tile);
     let first = !t.ever_owned;
     let deepest_before = crate::mech::pressure::research_level(&state.cycle);
-    let price = crate::mech::cost::claim_price(state);
+    let price = crate::mech::cost::claim_price_at(state, tile);
     if !state.cycle.resources.covers(&price) {
         return Err(t!("err.claim_cost", scrap = price.scrap));
     }
     state.cycle.resources.sub(&price);
     {
+        state.cycle.annex(tile);
         let t = state.cycle.tile_mut(i as u16);
-        t.owned = true;
         t.warden = balance().warden_max;
         t.revealed = true;
         t.ever_owned = true;
     }
+    crate::mech::zoning::on_claim(state, tile);
     // A building kept through the abandonment comes back; otherwise city tiles are housing.
     if !state.cycle.reopen(tile) {
         if terrain == Terrain::City {
@@ -112,7 +113,7 @@ fn check_contiguity(state: &mut GameState) {
         if state
             .cycle
             .district_tiles(d.id)
-            .all(|t| state.cycle.tile(t).owned)
+            .all(|t| state.cycle.is_owned(t))
         {
             let name = d.name.clone();
             let first = !d.ever_contiguous;
@@ -138,17 +139,17 @@ fn check_contiguity(state: &mut GameState) {
     }
 }
 
-/// Give up a tile on alert. Its building is frozen and comes back when the tile is retaken.
+/// Give up a tile. A facility on it goes back to the depot; homes come back with the tile.
 pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     let i = tile as usize;
     let t = state
         .cycle
         .tile_opt(tile)
         .ok_or_else(|| t!("err.no_tile"))?;
-    if !t.owned || t.terrain == Terrain::Hq {
+    if !state.cycle.is_owned(tile) || t.terrain == Terrain::Hq {
         return Err(t!("err.cannot_abandon"));
     }
-    let district = t.district;
+    let district = state.cycle.district_of(tile);
     let natives = t.natives;
     for id in state.cycle.roster_ids() {
         if state.cycle.garrison_on(tile) == Some(id) {
@@ -156,11 +157,17 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
         }
     }
     {
+        state.cycle.cede(tile);
         let t = state.cycle.tile_mut(i as u16);
-        t.owned = false;
         t.warden = 0;
     }
-    state.cycle.mothball(tile);
+    // Buildings are things you keep: a facility goes back to the depot, to be set down
+    // elsewhere; plain homes stay with the plot.
+    if state.cycle.facility_on(tile).is_some() {
+        state.cycle.pack_up(tile);
+    } else {
+        state.cycle.mothball(tile);
+    }
     if let Some(d) = district {
         let dd = state.cycle.district_mut(d);
         let leave = natives.min(dd.population);
@@ -184,11 +191,11 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
         .cycle
         .tile_opt(tile)
         .ok_or_else(|| t!("err.no_tile"))?;
-    if !t.owned || t.terrain != Terrain::City {
+    if !state.cycle.is_owned(tile) || t.terrain != Terrain::City {
         return Err(t!("err.build_city_only"));
     }
     let was_housing = state.cycle.is_housing(tile);
-    let district = t.district;
+    let district = state.cycle.district_of(tile);
     match facility {
         None => {
             state.cycle.build(tile, hooks::HOUSING);
@@ -221,28 +228,27 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
 
 pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     let b = balance();
-    let t = state
+    state
         .cycle
         .tile_opt(tile)
         .ok_or_else(|| t!("err.no_tile"))?;
-    if !t.alert() {
+    if !state.cycle.is_alert(tile) {
         return Err(t!("err.no_alert"));
     }
-    let district = t.district;
+    let district = state.cycle.district_of(tile);
     let calc = economy::calc(state);
     let setup = crate::mech::defense::surge_setup(state, &calc, tile, None, BattleKind::Counter)
         .ok_or_else(|| t!("err.no_enemy"))?;
-    let report = combat::simulate(&setup.input);
+    let report = battle::simulate(&setup.input);
     crate::mech::doctrine::note(state, &report);
     crate::mech::medic::after_battle(state, &report);
     let mut rec = setup.input.clone();
     rec.record = true;
-    let rid = state.store_report(combat::simulate(&rec));
+    let rid = state.store_report(battle::simulate(&rec));
     if report.won() {
         let clinic = district.is_some_and(|d| {
             state.cycle.district_tiles(d).any(|x| {
-                let tt = state.cycle.tile(x);
-                tt.owned && state.cycle.facility_on(x) == Some(hooks::CLINIC)
+                state.cycle.is_owned(x) && state.cycle.facility_on(x) == Some(hooks::CLINIC)
             })
         });
         let restore = if clinic {
@@ -277,11 +283,12 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
 }
 
 pub fn set_dial(state: &mut GameState, tile: u16, dial: Dial) -> ActResult {
+    let held = state.cycle.tile_opt(tile).is_some() && state.cycle.is_owned(tile);
     let t = state
         .cycle
         .tile_mut_opt(tile)
         .ok_or_else(|| t!("err.no_tile"))?;
-    if !t.owned {
+    if !held {
         return Err(t!("err.not_suppressed"));
     }
     let r = t.rift.as_mut().ok_or_else(|| t!("err.not_rift"))?;
@@ -560,8 +567,8 @@ pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<u16>) -> ActResu
         return Err(t!("err.no_op"));
     }
     if let Some(t) = tile {
-        let tt = state.cycle.tile_opt(t).ok_or_else(|| t!("err.no_tile"))?;
-        if !tt.owned {
+        state.cycle.tile_opt(t).ok_or_else(|| t!("err.no_tile"))?;
+        if !state.cycle.is_owned(t) {
             return Err(t!("err.garrison_owned_only"));
         }
         // One operative per tile: the previous one goes idle.
@@ -616,8 +623,11 @@ pub fn set_route(state: &mut GameState, squad: u32, route: &[u16]) -> ActResult 
     }
     let members: Vec<u32> = state.cycle.members(squad).collect();
     crate::mech::routes::validate(state, &members, route)?;
+    crate::mech::routes::exclusive(state, squad, route)?;
     let s = state.squad_mut(squad).unwrap();
     s.route = route.to_vec();
+    s.parked.clear();
+    s.deploy = true;
     s.trip = None;
     s.once = false;
     s.advance = None;
@@ -639,6 +649,13 @@ pub fn dispatch(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
         return Err(t!("err.squad_empty"));
     }
     crate::mech::routes::validate(state, &members, &[tile])?;
+    crate::mech::routes::exclusive(state, squad, &[tile])?;
+    // One trip to a tile next door: it has to touch ground of ours that is not in alert (going
+    // further is 推进, `mech::advance`).
+    let cy = &state.cycle;
+    if cy.is_owned(tile) || !geom::neighbors(tile).any(|n| cy.is_owned(n) && !cy.is_alert(n)) {
+        return Err(t!("err.dispatch_far", tile = geom::label(tile)));
+    }
     // Where routes walk through claimable tiles, there is nothing to fight there: claim it.
     if crate::mech::routes::passes_claimable(&state.cycle) && state.cycle.is_claimable(tile) {
         return Err(t!("err.dispatch_claimable", tile = geom::label(tile)));
@@ -749,6 +766,9 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
         .district_opt(district)
         .ok_or_else(|| t!("err.no_district"))?;
     if let Some(p) = policy {
+        if !d.formal {
+            return Err(t!("err.zoning_informal"));
+        }
         if d.trust < b.trust_policy {
             return Err(t!("err.policy_trust", n = b.trust_policy));
         }
@@ -757,7 +777,7 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
             let near_rift = state.cycle.district_tiles(d.id).any(|t| {
                 geom::neighbors(t).any(|n| {
                     let nt = state.cycle.tile(n);
-                    nt.owned && nt.terrain == Terrain::Rift
+                    state.cycle.is_owned(n) && nt.terrain == Terrain::Rift
                 })
             });
             if !near_rift {
@@ -808,13 +828,13 @@ pub fn border_after_claim(state: &GameState, tile: u16) -> (usize, usize) {
 
 pub fn claimable_tiles(state: &GameState) -> Vec<u16> {
     (0..TILES as u16)
-        .filter(|i| state.cycle.tile(*i).claimable())
+        .filter(|i| state.cycle.is_claimable(*i))
         .collect()
 }
 
 pub fn alert_tiles(state: &GameState) -> Vec<u16> {
     (0..TILES as u16)
-        .filter(|i| state.cycle.tile(*i).alert())
+        .filter(|i| state.cycle.is_alert(*i))
         .collect()
 }
 
@@ -855,6 +875,6 @@ pub fn set_gambits(
             }
         }
     }
-    state.op_mut(op_id).unwrap().persona_mut().gambits = gambits;
+    state.op_mut(op_id).unwrap().persona_mut().orders = crate::data::sentence::orders_of(&gambits);
     Ok(())
 }

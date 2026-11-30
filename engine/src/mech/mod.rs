@@ -5,12 +5,14 @@ pub mod actions;
 pub mod advance;
 pub mod armory;
 pub mod attrs;
-pub mod combat;
+pub mod battle;
 pub mod commands;
 pub mod cost;
 pub mod defense;
 pub mod doctrine;
 pub mod economy;
+pub mod field;
+pub mod layout;
 pub mod mapgen;
 pub mod medic;
 pub mod operative;
@@ -21,10 +23,13 @@ pub mod routes;
 pub mod score;
 pub mod script;
 pub mod sim;
+pub mod specialty;
 pub mod state;
 pub mod tasks;
+pub mod timed;
 pub mod unlocks;
 pub mod world;
+pub mod zoning;
 
 /// Game version fingerprint (docs/eval-interface.md, manifest `build`): content, balance patch and
 /// the state's save version.

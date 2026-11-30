@@ -1,6 +1,6 @@
 //! Print one battle log: `cargo run --example battle`.
 use idle_engine::data::content;
-use idle_engine::mech::combat::*;
+use idle_engine::mech::battle::*;
 
 fn ally(class: &str, key: &str) -> UnitSpec {
     let cl = &content().classes[class];
@@ -18,10 +18,11 @@ fn ally(class: &str, key: &str) -> UnitSpec {
         pp: cl.base.pp,
         stats: [55; 9],
         skills: cl.skills.clone(),
-        gambits: cl.gambits.clone(),
+        orders: idle_engine::data::sentence::orders_of(&cl.gambits),
         effects: vec![],
         start_tags: vec![],
-        fixture: false,
+        deploy: Default::default(),
+        entity: None,
         damage: 0,
     }
 }
@@ -40,7 +41,7 @@ fn main() {
         ]],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: 1,
+        grounding: idle_engine::mech::battle::Grounding::of("grounding_grid", 1),
         defense: true,
         record: true,
     };

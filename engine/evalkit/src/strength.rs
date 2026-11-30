@@ -15,7 +15,7 @@
 //!   yardstick too: compare S across runs only under the same enemies.
 //! - Simulated ladder count L(state) (`ladder_won`): how many encounters of the full ladder, rungs
 //!   1..=13 (rings 1–7, then ring 7 at ×1.25 … ×3, `synergy::OVER`; 104 encounters), the best
-//!   squad wins in `combat::simulate`, doctrines applied as for S. It sees what the model cannot
+//!   squad wins in `battle::simulate`, doctrines applied as for S. It sees what the model cannot
 //!   (effect-only doctrines). The rungs past ring 7 keep it off the ceiling once the squad wins
 //!   rings 1–7 (around hour 72 today); `payoff.ladder.size` is the ladder's length, so a reading
 //!   at the size is a ceiling. It costs one battle per encounter and squad, so it is read only at
@@ -38,7 +38,7 @@ use crate::run::{Metrics, CHECKPOINTS, T0};
 use crate::synergy;
 use idle_engine::client::api::Engine;
 use idle_engine::kernel::geom::{neighbors, ring};
-use idle_engine::mech::combat::{self, BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::battle::{self, BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::state::{GameState, Trace};
 use idle_engine::{mech::doctrine, mech::operative, mech::routes};
 use std::sync::OnceLock;
@@ -146,7 +146,7 @@ fn armed(sq: &Squad, doctrines: &[String]) -> Vec<UnitSpec> {
         waves: vec![],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: 0,
+        grounding: None,
         defense: false,
         record: false,
     };
@@ -187,7 +187,7 @@ fn ladder_of(sq: &Squad, doctrines: &[String]) -> i32 {
     yardstick()
         .ladder
         .iter()
-        .filter(|e| combat::simulate(&model::battle(&allies, e)).won())
+        .filter(|e| battle::simulate(&model::battle(&allies, e)).won())
         .count() as i32
 }
 
@@ -231,7 +231,7 @@ fn frontier(st: &GameState) -> Vec<u16> {
 
 /// Whether the squad wins a simulated one-tile battle on `tile` (the state's doctrines apply).
 fn wins(st: &GameState, sq: &Squad, tile: u16) -> bool {
-    combat::simulate(&routes::route_battle(st, &sq.specs, tile, false)).won()
+    battle::simulate(&routes::route_battle(st, &sq.specs, tile, false)).won()
 }
 
 /// The model's strength of the squad on `tile` (the state's doctrines apply).

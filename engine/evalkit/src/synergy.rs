@@ -3,7 +3,7 @@
 //! members with or without traits, battles, and least-squares fits of team scores.
 use idle_engine::data::{content, Stat, Tag};
 use idle_engine::kernel::geom::ring;
-use idle_engine::mech::combat::{
+use idle_engine::mech::battle::{
     self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec,
 };
 use idle_engine::mech::state::{Operative, Terrain};
@@ -126,13 +126,13 @@ pub fn member(class: &str, sample: u64, slot: u32, traits: Traits) -> Operative 
 }
 
 pub fn fight(allies: &[UnitSpec], e: &Enc, record: bool) -> BattleReport {
-    combat::simulate(&BattleInput {
+    battle::simulate(&BattleInput {
         kind: BattleKind::Route,
         allies: allies.to_vec(),
         waves: e.waves.clone(),
         ally_tags: e.ally_tags.clone(),
         enemy_tags: e.enemy_tags.clone(),
-        grounding: 0,
+        grounding: None,
         defense: false,
         record,
     })
@@ -159,29 +159,20 @@ pub fn ladder(team: &[UnitSpec], pool: &[Vec<Enc>]) -> Score {
         for s in specs.iter_mut() {
             s.effects.push((
                 "regen".into(),
-                idle_engine::data::TraitEffect::Regen { bp: regen_bp() },
+                idle_engine::data::sentence::Sentence::regen(regen_bp()),
             ));
         }
     }
     // `loop` on the command line: the reaction table plus the two transmutes that close the
     // shock → mark → erosion loop (the strongest stack in the doctrine probe).
     if std::env::args().any(|a| a == "loop") {
-        use idle_engine::data::{Tag, TagEvent, TraitEffect};
+        use idle_engine::data::hooks;
+        use idle_engine::data::sentence::{Sentence, Switch, When};
         for s in specs.iter_mut() {
             for e in [
-                TraitEffect::TagReactions,
-                TraitEffect::Transmute {
-                    on: TagEvent::Consumed,
-                    from: Tag::Shock,
-                    to: Tag::Mark,
-                    stacks: 1,
-                },
-                TraitEffect::Transmute {
-                    on: TagEvent::Consumed,
-                    from: Tag::Mark,
-                    to: Tag::Erosion,
-                    stacks: 2,
-                },
+                Sentence::rule(Switch::TagReactions),
+                Sentence::transmute(When::TagConsumed, hooks::shock(), hooks::mark(), 1),
+                Sentence::transmute(When::TagConsumed, hooks::mark(), hooks::erosion(), 2),
             ] {
                 s.effects.push(("loop".into(), e));
             }
@@ -192,7 +183,9 @@ pub fn ladder(team: &[UnitSpec], pool: &[Vec<Enc>]) -> Score {
         for s in specs.iter_mut() {
             s.effects.push((
                 "reactions".into(),
-                idle_engine::data::TraitEffect::TagReactions,
+                idle_engine::data::sentence::Sentence::rule(
+                    idle_engine::data::sentence::Switch::TagReactions,
+                ),
             ));
         }
     }

@@ -12,6 +12,7 @@ import type {
   DryRun,
   GarrisonOption,
   RoutePreview,
+  LapsPreview,
   View,
 } from '../types';
 
@@ -39,6 +40,10 @@ export class Game {
   readonly content: ContentView;
   /** Balance numbers, for text that quotes them (never write them into components). */
   readonly balance: Balance;
+
+  /** The game as it was saved, before catching up to now (a loaded game only): what the player
+   *  left behind, for the summary of what happened while away. */
+  left: View | null = null;
 
   private constructor(engine: WasmEngine, offset: number, content: ContentView, balance: Balance) {
     this.engine = engine;
@@ -72,6 +77,7 @@ export class Game {
     if (saved) {
       try {
         const g = new Game(WasmEngine.load(saved), readOffset(), Game.content, Game.balanceJson);
+        g.left = g.view();
         g.tick();
         return g;
       } catch (e) {
@@ -148,6 +154,11 @@ export class Game {
 
   previewRoute(squad: number, route: number[]): RoutePreview {
     return JSON.parse(this.engine.preview_route(squad, JSON.stringify(route))) as RoutePreview;
+  }
+
+  /** A standing route run laps ahead; `route` is the one being drawn (omit for the squad's own). */
+  previewLaps(squad: number, route?: number[]): LapsPreview | null {
+    return JSON.parse(this.engine.preview_laps(squad, route ? JSON.stringify(route) : '')) as LapsPreview | null;
   }
 
   /** What an advance order on `tile` would do now: the way, the first trip, whether it sets out. */

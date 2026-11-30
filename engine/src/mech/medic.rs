@@ -10,7 +10,7 @@
 
 use crate::data::{balance, content};
 use crate::mech::actions::ActResult;
-use crate::mech::combat::{BattleInput, BattleKind, BattleReport, UnitSpec};
+use crate::mech::battle::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::operative;
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
 use crate::{l10n, t, txt};
@@ -24,7 +24,7 @@ pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
         waves: vec![],
         ally_tags: vec![],
         enemy_tags: vec![],
-        grounding: 0,
+        grounding: None,
         defense: false,
         record: false,
     };
@@ -285,11 +285,7 @@ fn went_down(state: &mut GameState, id: u32, up_from: i64, wipe: bool) {
 pub fn after_battle(state: &mut GameState, report: &BattleReport) {
     let now = state.time;
     for u in &report.units {
-        let Some(id) = u
-            .key
-            .strip_prefix("op:")
-            .and_then(|s| s.parse::<u32>().ok())
-        else {
+        let Some(id) = u.entity.map(|e| e.0) else {
             continue;
         };
         if state.op(id).is_none() {
@@ -419,8 +415,7 @@ pub fn rest(state: &mut GameState) {
 /// alert) with a medical building (`FacilityDef::medical`) heals `route_heal_bp`, plus
 /// `route_heal_level_bp` per level above the first (buildings have no levels yet: level 1).
 pub fn route_heal(cy: &Cycle, tile: u16) -> Option<i32> {
-    let t = cy.tile(tile);
-    if !t.owned || t.alert() {
+    if !cy.is_owned(tile) || cy.is_alert(tile) {
         return None;
     }
     let f = content().facility(cy.facility_on(tile)?)?;

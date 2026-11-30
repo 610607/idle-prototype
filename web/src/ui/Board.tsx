@@ -163,6 +163,14 @@ export function Board() {
   }, [tiles, b.x, b.y, b.w, b.h]);
 
   const onTile = (tile: TileView) => {
+    if (placing?.startsWith('@')) {
+      // 重摆: the building on that tile comes here (two buildings change places).
+      if (run({ cmd: 'move_building', from: Number(placing.slice(1)), to: tile.i }, t('tile.layout.moved'))) {
+        setPlacing(null);
+        selectTile(tile.i);
+      }
+      return;
+    }
     if (placing) {
       // The buildings tab handed over a facility: this tap says where it goes.
       if (run({ cmd: 'build', tile: tile.i, facility: placing }, t('tile.build.done'))) {
@@ -397,6 +405,14 @@ export function Board() {
                   <rect x={px + C - 8} y={py + 3} width={5} height={4} fill={COL.hazard} />
                 </g>
               ) : null}
+              {/* building level: one pip per level above the first, bottom-left */}
+              {t.upgrade && t.upgrade.level > 1 && !t.alert ? (
+                <g pointerEvents="none">
+                  {Array.from({ length: t.upgrade.level - 1 }, (_, k) => (
+                    <rect key={k} x={px + 3 + k * 5} y={py + w - 7} width={4} height={4} fill={COL.good} stroke={COL.sunk} strokeWidth={1} />
+                  ))}
+                </g>
+              ) : null}
               {t.claimable ? (
                 <rect x={px + 2} y={py + 2} width={w - 4} height={w - 4} fill="none" stroke={COL.good} strokeWidth={2} strokeDasharray="4 3" className="pulse" pointerEvents="none" />
               ) : null}
@@ -412,6 +428,23 @@ export function Board() {
             </g>
           );
         })}
+
+        {/* 邻格联动: a dot on the seam between two buildings that work on each other */}
+        {view.tiles.flatMap((t) =>
+          (t.links ?? []).map((l) => {
+            const [ax, ay] = center(t.i);
+            const [bx, by] = center(l.near);
+            const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
+            const up = l.pct >= 0;
+            return (
+              <g key={`l${t.i}-${l.near}`} pointerEvents="none">
+                <rect x={x - 4} y={y - 4} width={8} height={8} fill={up ? COL.good : COL.bad} stroke={COL.sunk} strokeWidth={1} />
+                <rect x={x - 2} y={y - 0.5} width={4} height={1} fill={COL.sunk} />
+                {up ? <rect x={x - 0.5} y={y - 2} width={1} height={4} fill={COL.sunk} /> : null}
+              </g>
+            );
+          }),
+        )}
 
         {/* district and territory lines */}
         <path d={edges.district} stroke={COL.ink3} strokeOpacity={0.55} strokeWidth={1} fill="none" strokeDasharray="2 2" pointerEvents="none" />

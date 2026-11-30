@@ -13,6 +13,7 @@ export const wasmengine_new: (a: number, b: number, c: number, d: number) => num
 export const wasmengine_new_map: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const wasmengine_parse_command: (a: number, b: number) => number;
 export const wasmengine_preview_advance: (a: number, b: number, c: number) => [number, number];
+export const wasmengine_preview_laps: (a: number, b: number, c: number, d: number) => [number, number];
 export const wasmengine_preview_route: (a: number, b: number, c: number, d: number) => [number, number];
 export const wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
 export const wasmengine_report: (a: number, b: number) => [number, number];

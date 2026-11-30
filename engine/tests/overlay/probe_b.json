@@ -1,0 +1,32 @@
+{
+  "classes": [
+    {
+      "id": "twin_op",
+      "icon": "class-vanguard",
+      "side": "city",
+      "row": "front",
+      "base": {"hp": 132, "atk": 16, "def": 10, "spd": 11, "ap": 1, "pp": 2},
+      "atk_stat": "str",
+      "skills": ["baton_strike"],
+      "gambits": [
+        {"if": {"t": "always"}, "do": {"t": "skill", "skill": "baton_strike"}, "target": "front_lowest"}
+      ]
+    }
+  ],
+  "facilities": [
+    {"id": "twin_fac", "icon": "fac-scrapyard", "kind": "production", "jobs": 2, "cost": {"scrap": 1}, "output": {"scrap": 3}},
+    {"id": "twin_fac_b", "icon": "fac-scrapyard", "kind": "production", "jobs": 2, "cost": {"scrap": 1}, "output": {"scrap": 3}},
+    {"id": "metronome", "icon": "fac-scrapyard", "kind": "production", "jobs": 2, "cost": {"scrap": 1}, "output": {"scrap": 3}}
+  ],
+  "extras": [
+    {"id": "twin_op", "tags": ["twin"]},
+    {"id": "twin_fac", "tags": ["twin"]},
+    {"id": "twin_fac_b", "tags": ["twin"]},
+    {
+      "id": "metronome",
+      "effects": [
+        {"when": {"every": {"secs": 600}}, "conds": [{"kind": {"cat": "twin"}}], "who": "any", "then": ["swap"]}
+      ]
+    }
+  ]
+}

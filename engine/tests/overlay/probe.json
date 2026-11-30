@@ -1,0 +1,26 @@
+{
+  "classes": [
+    {
+      "id": "probe",
+      "icon": "class-vanguard",
+      "side": "city",
+      "row": "front",
+      "base": {"hp": 132, "atk": 16, "def": 10, "spd": 11, "ap": 1, "pp": 2},
+      "atk_stat": "str",
+      "skills": ["baton_strike"],
+      "gambits": [
+        {"if": {"t": "always"}, "do": {"t": "skill", "skill": "baton_strike"}, "target": "front_lowest"}
+      ]
+    }
+  ],
+  "facilities": [
+    {
+      "id": "probe",
+      "icon": "fac-scrapyard",
+      "kind": "production",
+      "jobs": 2,
+      "cost": {"scrap": 1},
+      "output": {"scrap": 3}
+    }
+  ]
+}

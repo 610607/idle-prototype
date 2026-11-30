@@ -1,7 +1,8 @@
 //! View models out: everything a client needs to draw, already decided. Clients never compute rules;
 //! they render these and send commands back.
 
-use crate::data::{balance, content, Gambit, OrgPerks, Resources, Stat, Tag, Trigger};
+use crate::data::sentence::When;
+use crate::data::{balance, content, Gambit, OrgPerks, Resources, Stat, Tag};
 use crate::kernel::geom::{self, TILES};
 use crate::mech::actions;
 use crate::mech::economy::{self, EconCalc};
@@ -101,7 +102,19 @@ pub struct SkillView {
     pub reads: Vec<Tag>,
     pub writes: Vec<Tag>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub trigger: Option<Trigger>,
+    pub trigger: Option<&'static str>,
+}
+
+/// The moment a passive skill answers, under the ids the clients already know.
+fn trigger_of(s: &crate::data::SkillDef) -> Option<&'static str> {
+    match s.rule.when {
+        When::AllyTargeted => Some("ally_targeted"),
+        When::AllyHit => Some("ally_hit"),
+        When::TagLanded => Some("tag_applied"),
+        When::AllyLowHp => Some("ally_low_hp"),
+        When::TagConsumed => Some("tag_consumed"),
+        _ => None,
+    }
 }
 
 #[derive(Serialize)]
@@ -227,6 +240,10 @@ pub struct TileView {
     pub warden: i32,
     pub alert: bool,
     pub claimable: bool,
+    /// 飞地: claimable with no ground of ours next to it. What claiming it costs (the price
+    /// with the distance surcharge, `mech::cost::claim_price_at`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enclave_price: Option<Resources>,
     pub border: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district: Option<u16>,
@@ -254,6 +271,77 @@ pub struct TileView {
     /// 曾经的用途 of a fixed map's plot (a facility id or `housing`); absent on random maps.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub former: Option<String>,
+    /// 建筑升级: where the building on this tile of ours stands (absent when it has no levels).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upgrade: Option<BuildingLevelView>,
+    /// 邻格联动 this tile's building gets from its neighbours.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<LinkView>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct LinkView {
+    /// The neighbour that causes it.
+    pub near: u16,
+    /// That neighbour's category, by name.
+    pub category: String,
+    /// Output change in percent (negative: a mild drag).
+    pub pct: i32,
+}
+
+fn building_level(state: &GameState, i: u16) -> Option<BuildingLevelView> {
+    use crate::mech::layout::{next_level, Step};
+    let cy = &state.cycle;
+    let up = &balance().building_upgrade;
+    let step = next_level(cy, i);
+    if step == Step::None {
+        return None;
+    }
+    let level = cy.building_level(i);
+    let pct = |l: i32| match l {
+        ..=1 => 0,
+        l => {
+            up.output_bp
+                .get(l as usize - 2)
+                .or(up.output_bp.last())
+                .copied()
+                .unwrap_or(0)
+                / 100
+        }
+    };
+    let cost = up.costs.get(level as usize - 1).cloned();
+    Some(BuildingLevelView {
+        level,
+        max: up.costs.len() as i32 + 1,
+        affordable: matches!(&step, Step::Ready(c) if cy.resources.covers(c)),
+        needs_tier: match step {
+            Step::NeedsTier(n) => Some(n),
+            _ => None,
+        },
+        pct: pct(level),
+        next_pct: if cost.is_some() {
+            pct(level + 1)
+        } else {
+            pct(level)
+        },
+        cost,
+    })
+}
+
+#[derive(Serialize, Clone)]
+pub struct BuildingLevelView {
+    pub level: i32,
+    pub max: i32,
+    /// The next level's price (absent at the top level).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cost: Option<Resources>,
+    pub affordable: bool,
+    /// The tier of the building's category the district still has to reach first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needs_tier: Option<usize>,
+    /// Output bonus now and at the next level, in percent.
+    pub pct: i32,
+    pub next_pct: i32,
 }
 
 #[derive(Serialize, Clone)]
@@ -287,6 +375,22 @@ pub struct PolicyOption {
     pub reason: Option<String>,
 }
 
+/// 街区专精 of one category in a district (`mech::specialty`).
+#[derive(Serialize)]
+pub struct SpecialtyView {
+    pub id: String,
+    pub name: String,
+    /// Buildings counted (one on a plot that used to be the same counts twice).
+    pub count: i32,
+    pub tier: usize,
+    /// The count the next tier asks for.
+    pub next: Option<i32>,
+    pub output_bp: i32,
+    pub trust: i32,
+    /// How much stronger the district's militia stands, in percent.
+    pub militia_pct: i32,
+}
+
 #[derive(Serialize)]
 pub struct DistrictView {
     pub id: u16,
@@ -295,6 +399,10 @@ pub struct DistrictView {
     pub owned: usize,
     pub total: usize,
     pub contiguous: bool,
+    /// 正式街区; false: 边街 (no policy, no talent, `mech::zoning`).
+    pub formal: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub specialty: Vec<SpecialtyView>,
     pub trust: i32,
     pub trust_target: i32,
     pub trust_factors: Vec<(String, i32)>,
@@ -429,7 +537,7 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
 pub struct TripView {
     pub start: i64,
     pub end: i64,
-    pub outcome: crate::mech::combat::Outcome,
+    pub outcome: crate::mech::battle::Outcome,
     pub walked: Vec<u16>,
     pub results: Vec<TileResultView>,
     pub loot: Resources,
@@ -443,6 +551,9 @@ pub struct TripView {
     /// Owned medical buildings passed (each healed the squad).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub healed_at: Vec<u16>,
+    /// 暗轨调防: seconds on top of this trip to get the squad to its outpost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deploy_secs: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -450,7 +561,7 @@ pub struct StopView {
     pub tile: u16,
     pub label: String,
     /// How the fight there would end (the squad did not fight it).
-    pub outcome: Option<crate::mech::combat::Outcome>,
+    pub outcome: Option<crate::mech::battle::Outcome>,
     pub report: Option<u32>,
     /// At full health the squad would win it: it stopped for lack of HP.
     pub low_hp: bool,
@@ -460,7 +571,7 @@ pub struct StopView {
 pub struct TileResultView {
     pub tile: u16,
     pub label: String,
-    pub outcome: crate::mech::combat::Outcome,
+    pub outcome: crate::mech::battle::Outcome,
     pub report: Option<u32>,
 }
 
@@ -482,6 +593,9 @@ pub struct SquadView {
     /// 推进 (`Command::Advance`): the target it pushes toward, the next fight, why it stopped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub advance: Option<AdvanceView>,
+    /// 环线 put away while the ground it comes back to is in alert (`Squad::parked`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parked: Vec<u16>,
 }
 
 /// A squad's advance order (`mech::advance`).
@@ -588,6 +702,8 @@ pub struct FacilityOption {
     pub name: String,
     pub icon: String,
     pub kind: crate::data::FacilityKind,
+    /// 类别 name (what a district's specialty counts), if it has one.
+    pub category: Option<String>,
     pub profession: Option<String>,
     pub jobs: i32,
     pub power: i32,
@@ -850,8 +966,8 @@ pub fn research_view(state: &GameState) -> ResearchView {
                     } else {
                         t!("view.codex.unseen")
                     },
-                    a: tag_chip(r.a),
-                    b: tag_chip(r.b),
+                    a: tag_chip(r.pair().0),
+                    b: tag_chip(r.pair().1),
                     seen,
                     text: if seen { r.desc.clone() } else { r.hint.clone() },
                     total,
@@ -970,6 +1086,9 @@ pub struct View {
     pub inventory: Gated<Vec<ItemView>>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub sealed: Gated<Vec<ItemView>>,
+    /// 库房: buildings packed up (`mech::layout`), by facility id, in the order they went in.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub depot: Vec<String>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub facilities: Gated<Vec<FacilityOption>>,
     /// The 来潮 forecast; absent while the threat block is locked.
@@ -1126,6 +1245,9 @@ fn cond_text(c: &crate::data::unlocks::Condition) -> String {
                 Action::SurgeHeld => "unlock.cond.done.surge_held",
                 Action::RouteWin => "unlock.cond.done.route_win",
                 Action::Heal => "unlock.cond.done.heal",
+                Action::Reaction => "unlock.cond.done.reaction",
+                Action::ReactionKind => "unlock.cond.done.reaction_kind",
+                Action::Equip => "unlock.cond.done.equip",
             },
             n = n
         ),
@@ -1304,11 +1426,11 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
             id: s.id.clone(),
             name: s.name.clone(),
             icon: s.icon.clone(),
-            passive: s.kind == crate::data::SkillKind::Passive,
+            passive: s.passive(),
             desc: s.desc.clone(),
             reads: s.reads(),
             writes: s.writes(),
-            trigger: s.trigger,
+            trigger: trigger_of(s),
         })
         .collect();
     let growing: Vec<GrowingView> = c
@@ -1390,7 +1512,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         traits,
         growing,
         skills,
-        gambits: op.persona().gambits.clone(),
+        gambits: crate::data::sentence::rules(&op.persona().orders),
         assignment: post,
         status,
         health,
@@ -1500,6 +1622,7 @@ fn trip_view(t: &Trip) -> TripView {
         forced: t.forced,
         patrol: t.patrol,
         healed_at: t.healed_at.clone(),
+        deploy_secs: (t.deploy > 0).then_some(t.deploy),
     }
 }
 
@@ -1701,6 +1824,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             sealed: Gated::new(open(System::Retire), || {
                 state.org.sealed.iter().map(|s| item_view(s)).collect()
             }),
+            depot: vec![],
             facilities: Gated::new(open(System::Build), Vec::new),
             tide: Gated::new(open(System::Threat), Vec::new),
             pending: vec![PendingView {
@@ -1780,6 +1904,9 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 warden: if t.revealed { t.warden } else { 0 },
                 alert: cy.is_alert(i),
                 claimable: cy.is_claimable(i),
+                enclave_price: (cy.is_claimable(i)
+                    && crate::mech::cost::enclave_bp(cy, i).is_some())
+                .then(|| crate::mech::cost::claim_price_at(state, i)),
                 border: is_border,
                 district: if t.revealed { cy.district_of(i) } else { None },
                 usage,
@@ -1808,6 +1935,27 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 squads: squads_on.get(&i).cloned().unwrap_or_default(),
                 workers,
                 former: if t.revealed { t.former.clone() } else { None },
+                links: if cy.is_owned(i) && !cy.is_alert(i) {
+                    cy.facility_on(i)
+                        .and_then(|f| content().facility(f))
+                        .filter(|def| !def.output.is_empty())
+                        .map(|def| crate::mech::specialty::links(cy, i, def))
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|l| LinkView {
+                            near: l.near,
+                            category: crate::l10n::name("category", &l.category).render(),
+                            pct: l.output_bp / 100,
+                        })
+                        .collect()
+                } else {
+                    vec![]
+                },
+                upgrade: if cy.is_owned(i) {
+                    building_level(state, i)
+                } else {
+                    None
+                },
             }
         })
         .collect();
@@ -1864,6 +2012,21 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 owned: dc.owned,
                 total: cy.district_tiles(d.id).count(),
                 contiguous: d.contiguous,
+                formal: d.formal,
+                specialty: dc
+                    .specialty
+                    .iter()
+                    .map(|l| SpecialtyView {
+                        id: l.category.clone(),
+                        name: crate::l10n::name("category", &l.category).render(),
+                        count: l.count,
+                        tier: l.tier,
+                        next: l.next,
+                        output_bp: l.output_bp,
+                        trust: l.trust,
+                        militia_pct: l.militia_bp / 100,
+                    })
+                    .collect(),
                 trust: d.trust,
                 trust_target: dc.trust_target,
                 trust_factors: dc.trust_factors.iter().map(|(k, v)| (t!(k), *v)).collect(),
@@ -1900,6 +2063,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             force: s.force,
             once: s.once,
             advance: s.advance.as_ref().map(|a| advance_view(state, s.id, a)),
+            parked: s.parked.clone(),
         })
         .collect();
 
@@ -1933,6 +2097,10 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 name: f.name.clone(),
                 icon: f.icon.clone(),
                 kind: f.kind,
+                category: f
+                    .category
+                    .as_deref()
+                    .map(|c| crate::l10n::name("category", c).render()),
                 profession: f.profession.clone(),
                 jobs: f.jobs,
                 power: f.power,
@@ -1982,22 +2150,25 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             "view.pending.claim"
         };
         use crate::mech::defense;
-        let (hold, guard) = match defense::claim_forecast(state, i) {
-            // No surges on this map: nothing to hold.
-            _ if pace.surge_interval == 0 => (String::new(), None),
-            defense::ClaimForecast::Holds => (t!("view.pending.claim_holds"), None),
-            defense::ClaimForecast::Guard(op) => (
-                t!(
-                    "view.pending.claim_guard",
-                    name = state
-                        .op(op)
-                        .map(|o| o.persona().name.render())
-                        .unwrap_or_default()
+        let (hold, guard) =
+            match crate::mech::field::preview(state, crate::mech::field::Ask::Claim { tile: i })
+                .claim()
+            {
+                // No surges on this map: nothing to hold.
+                _ if pace.surge_interval == 0 => (String::new(), None),
+                defense::ClaimForecast::Holds => (t!("view.pending.claim_holds"), None),
+                defense::ClaimForecast::Guard(op) => (
+                    t!(
+                        "view.pending.claim_guard",
+                        name = state
+                            .op(op)
+                            .map(|o| o.persona().name.render())
+                            .unwrap_or_default()
+                    ),
+                    Some(op),
                 ),
-                Some(op),
-            ),
-            defense::ClaimForecast::Falls => (t!("view.pending.claim_falls"), None),
-        };
+                defense::ClaimForecast::Falls => (t!("view.pending.claim_falls"), None),
+            };
         pending.push(PendingView {
             kind: "claim",
             text: t!(
@@ -2089,6 +2260,22 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
         });
     }
     for s in cy.manned_squads() {
+        let lost = crate::mech::routes::lost_ground(cy, &s.parked);
+        if let (true, Some(at)) = (s.route.is_empty(), lost) {
+            pending.push(PendingView {
+                kind: "route",
+                text: t!(
+                    "view.pending.parked",
+                    squad = s.name,
+                    tile = geom::label(at)
+                ),
+                tile: Some(at),
+                op: None,
+                candidate: None,
+                district: None,
+            });
+            continue;
+        }
         let text = if s.route.is_empty() {
             t!("view.pending.no_route", squad = s.name)
         } else if s.route.iter().all(|t| cy.is_owned(*t)) {
@@ -2183,6 +2370,11 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
         locked: unlocks::locked_systems(state),
         next: next_view(state),
         departments: departments_view(state),
+        depot: cy
+            .depot()
+            .filter(|(_, d)| *d != crate::data::hooks::HOUSING)
+            .map(|(_, d)| d.to_string())
+            .collect(),
         claim_price: Some(crate::mech::cost::claim_price(state))
             .filter(|p| *p != Resources::default()),
         bounds: fixed.map(|f| f.0),
@@ -2252,11 +2444,11 @@ pub fn content_view() -> ContentView {
                 id: s.id.clone(),
                 name: s.name.clone(),
                 icon: s.icon.clone(),
-                passive: s.kind == crate::data::SkillKind::Passive,
+                passive: s.passive(),
                 desc: s.desc.clone(),
                 reads: s.reads(),
                 writes: s.writes(),
-                trigger: s.trigger,
+                trigger: trigger_of(s),
             })
             .collect(),
         classes: c

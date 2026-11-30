@@ -534,12 +534,15 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
       ? trip.end - now <= 0
         ? t('panels.squad.arriving')
         : t(s.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) }) +
-          (trip.results.length ? t('panels.squad.heading', { tiles: trip.results.map((r) => r.label).join(t('panels.sep.list')) }) : '')
+          (trip.results.length ? t('panels.squad.heading', { tiles: trip.results.map((r) => r.label).join(t('panels.sep.list')) }) : '') +
+          (trip.deploy_secs ? t('panels.squad.deploying', { time: fmtIn(trip.deploy_secs) }) : '')
       : members.every((m) => m.health.down)
         ? t('panels.squad.all_down')
         : s.route.length
           ? t('panels.squad.ready')
-          : routes
+          : s.parked?.length
+            ? t('panels.squad.parked')
+            : routes
             ? t('panels.squad.no_route')
             : t('panels.squad.idle_dispatch');
   return (
@@ -829,7 +832,7 @@ export function RosterPanel() {
 // 街区 tab
 
 export function DistrictsPanel() {
-  const { view, open } = useCtx();
+  const { view, open, run } = useCtx();
   const ds = [...view.districts].sort((a, b) => b.owned - a.owned || a.id - b.id);
   return (
     <Section title={t('panels.districts.title')} icon="trust" tone="good" hint={t('panels.districts.hint')}>
@@ -842,7 +845,33 @@ export function DistrictsPanel() {
                 {d.name}
               </h3>
               {d.policy ? <span className="chip good">{t('panels.districts.policy')}</span> : d.policy_unlocked ? <span className="chip warn">{t('panels.districts.policy_open')}</span> : null}
+              {d.owned > 0 && shows(view, 'policy') ? (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  className="chip"
+                  title={t(d.formal ? 'panels.districts.formal_hint' : 'panels.districts.side_hint')}
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    run({ cmd: 'set_formal', district: d.id, on: !d.formal }, t(d.formal ? 'panels.districts.made_side' : 'panels.districts.made_formal'));
+                  }}
+                >
+                  {t(d.formal ? 'panels.districts.to_side' : 'panels.districts.to_formal')}
+                </span>
+              ) : null}
+              {!d.formal ? <span className="chip">{t('panels.districts.side')}</span> : null}
             </div>
+            {d.specialty?.length ? (
+              <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {d.specialty.map((sp) => (
+                  <span key={sp.id} className="chip" title={t('panels.districts.specialty_hint')}>
+                    {sp.tier > 0
+                      ? t('panels.districts.specialty_tier', { name: sp.name, count: sp.count, tier: sp.tier })
+                      : t('panels.districts.specialty_count', { name: sp.name, count: sp.count, next: sp.next ?? sp.count })}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <div className="row small" style={{ gap: 10 }}>
               <span>
                 <span className="faint">{t('panels.districts.tiles')}</span> <span className="num">{d.owned}/{d.total}</span>

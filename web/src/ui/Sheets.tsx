@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../types';
-import { Bar, DryRunView, fmtIn, OUTCOME_NAMES, Page, Rarity, RES_KEYS, RES_NAMES, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
+import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, RES_KEYS, RES_NAMES, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
 
 // ---------------------------------------------------------------------------
@@ -714,8 +714,9 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
 // ---------------------------------------------------------------------------
 
 export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => void }) {
-  const { view, open, run, setRouteEdit } = useCtx();
+  const { view, open, run, setRouteEdit, game } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
+  const laps = useMemo(() => game.previewLaps(squad), [game, squad, view.revision, s.trips]); // eslint-disable-line react-hooks/exhaustive-deps
   const free = view.operatives.filter((o) => !s.members.includes(o.id));
   const edit = shows(view, 'squad');
   const trip = s.last ?? s.running;
@@ -763,7 +764,12 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
       </Section>
       {shows(view, 'routes') ? (
         <Section title={t('sheets.squad.route')} icon="route" tone="elec" hint={t('sheets.squad.trips', { n: s.trips })}>
-          <div className="small">{s.route.length ? s.route.map((i) => view.tiles[i]!.label).join(' → ') : t('sheets.squad.no_route')}</div>
+          <div className="small">{s.route.length
+              ? s.route.map((i) => view.tiles[i]!.label).join(' → ')
+              : s.parked?.length
+                ? t('sheets.squad.parked', { route: s.parked.map((i) => view.tiles[i]!.label).join(' → ') })
+                : t('sheets.squad.no_route')}</div>
+          <LapsLine laps={laps} view={view} />
           <button className="btn small" style={{ marginTop: 6 }} onClick={() => setRouteEdit({ squad, route: s.route })} disabled={!s.members.length}>
             {t('sheets.squad.edit_route')}
           </button>

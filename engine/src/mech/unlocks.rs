@@ -178,6 +178,7 @@ fn action_of(cmd: &Command) -> Option<Action> {
         Command::Hire { .. } => Some(Action::Hire),
         Command::Research => Some(Action::Research),
         Command::Heal { .. } => Some(Action::Heal),
+        Command::Equip { item: Some(_), .. } => Some(Action::Equip),
         _ => None,
     }
 }
@@ -203,6 +204,8 @@ fn done(state: &GameState, a: Action) -> i32 {
         Action::SurgeHeld => st.surges_held,
         Action::RouteWin => st.route_wins,
         Action::Research => state.cycle.research_count as i32,
+        Action::Reaction => state.cycle.reactions.values().sum::<u32>() as i32,
+        Action::ReactionKind => state.cycle.reactions.len() as i32,
         _ => state.cycle.done.get(&a).copied().unwrap_or(0) as i32,
     }
 }
@@ -215,18 +218,17 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
     let (have, need) = match c {
         Condition::Never => return None,
         Condition::Always => (1, 1),
-        Condition::OwnTile { tile } => flag(cy.tile_opt(*tile).is_some_and(|t| t.owned)),
+        Condition::OwnTile { tile } => flag(cy.tile_opt(*tile).is_some() && cy.is_owned(*tile)),
         Condition::OwnTiles { n } => (
             cy.tiles()
-                .map(|(_, t)| t)
-                .filter(|t| t.owned && t.terrain != Terrain::Hq)
+                .filter(|(i, t)| cy.is_owned(*i) && t.terrain != Terrain::Hq)
                 .count() as i32,
             *n,
         ),
         Condition::Built { facility, n } => (
             cy.tiles()
-                .filter(|(i, t)| {
-                    t.owned
+                .filter(|(i, _)| {
+                    cy.is_owned(*i)
                         && match cy.building(*i) {
                             Built::Housing => facility == HOUSING,
                             Built::Facility(id) => id == facility,
@@ -238,8 +240,7 @@ pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
         ),
         Condition::OwnFormer { former, n } => (
             cy.tiles()
-                .map(|(_, t)| t)
-                .filter(|t| t.owned && t.former.as_deref() == Some(former.as_str()))
+                .filter(|(i, t)| cy.is_owned(*i) && t.former.as_deref() == Some(former.as_str()))
                 .count() as i32,
             *n,
         ),
@@ -284,7 +285,7 @@ pub fn refresh(state: &mut GameState) {
         .squads()
         .filter_map(|s| s.last.as_ref())
         .flat_map(|t| t.results.iter())
-        .filter(|r| r.outcome == crate::mech::combat::Outcome::Victory)
+        .filter(|r| r.outcome == crate::mech::battle::Outcome::Victory)
         .map(|r| r.tile)
         .collect();
     let mut u = state.cycle.unlocks.take().unwrap();
@@ -421,6 +422,9 @@ pub fn found(state: &mut GameState, id: &str) -> Result<(), String> {
     for g in &d.grants {
         grant(state, g);
     }
+    for r in &d.rules_on {
+        state.org.rules.insert(r.clone(), true);
+    }
     refresh(state);
     Ok(())
 }
@@ -462,8 +466,8 @@ mod tests {
     }
 
     fn own(s: &mut GameState, tile: u16) {
+        s.cycle.annex(tile);
         let t = s.cycle.tile_mut(tile);
-        t.owned = true;
         t.warden = 100;
     }
 
@@ -700,7 +704,7 @@ mod tests {
         let far = city_tiles(&s)
             .into_iter()
             .rev()
-            .find(|t| !geom::neighbors(*t).any(|n| s.cycle.tile(n).owned))
+            .find(|t| !geom::neighbors(*t).any(|n| s.cycle.is_owned(n)))
             .unwrap();
         let err = apply(&mut s, &Command::Dispatch { squad, tile: far }).unwrap_err();
         let members: Vec<u32> = s.cycle.members(squad).collect();

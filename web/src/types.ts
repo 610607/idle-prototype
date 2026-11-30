@@ -1,4 +1,4 @@
-// Mirrors engine/src/client/view.rs, api.rs and combat.rs. The client renders these; it never decides rules.
+// Mirrors engine/src/client/view.rs, api.rs and mech/battle.rs. The client renders these; it never decides rules.
 
 export type Tag = 'shock' | 'mark' | 'overload' | 'erosion' | 'shield' | 'fortify';
 export const TAGS: Tag[] = ['shock', 'mark', 'overload', 'erosion', 'shield', 'fortify'];
@@ -182,6 +182,8 @@ export interface TileView {
   warden: number;
   alert: boolean;
   claimable: boolean;
+  /** 飞地: claimable with no ground of ours next to it; the price with the distance surcharge. */
+  enclave_price?: Resources;
   border: boolean;
   district?: number;
   usage: string;
@@ -200,6 +202,10 @@ export interface TileView {
   workers?: [number, number];
   /** 曾经的用途 of a fixed map's plot (a facility id or `housing`). */
   former?: string;
+  /** 邻格联动 this tile's building gets from its neighbours (output change in percent). */
+  links?: { near: number; category: string; pct: number }[];
+  /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */
+  upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; needs_tier?: number; pct: number; next_pct: number };
 }
 
 export interface TalentView {
@@ -229,6 +235,9 @@ export interface DistrictView {
   owned: number;
   total: number;
   contiguous: boolean;
+  /** 正式街区; false: 边街 (no policy, no talent). */
+  formal: boolean;
+  specialty?: { id: string; name: string; count: number; tier: number; next: number | null; output_bp: number; trust: number; militia_pct: number }[];
   trust: number;
   trust_target: number;
   trust_factors: [string, number][];
@@ -304,6 +313,8 @@ export interface TripView {
   patrol: boolean;
   /** Owned medical buildings passed (each healed the squad). */
   healed_at?: number[];
+  /** 暗轨调防：这一趟为了进驻飞地多走的秒数。 */
+  deploy_secs?: number;
 }
 
 export interface SquadView {
@@ -318,6 +329,8 @@ export interface SquadView {
   force: boolean;
   /** A manual dispatch: the squad goes once and stands by when it is back. */
   once?: boolean;
+  /** 收起的环线：依托的地告急，小队撤回待命。 */
+  parked?: number[];
   /** 推进 (`advance`): the target it pushes toward, the next fight, why it stopped. */
   advance?: AdvanceView;
 }
@@ -514,6 +527,8 @@ export interface View {
   departments: DepartmentView[];
   /** What the next claim costs (grows with every tile claimed this cycle); absent between cycles. */
   claim_price?: Resources;
+  /** 库房: buildings packed up, by facility id. */
+  depot?: string[];
   /** The part of the board a fixed map uses (absent: the whole board). */
   bounds?: Bounds;
   /** A fixed map's pace (absent on random maps). */
@@ -702,7 +717,8 @@ export interface GarrisonOption {
 export interface RoutePreview {
   ok: boolean;
   error?: string;
-  steps: { tile: number; label: string; fought: boolean; outcome: Outcome | null; rounds: number }[];
+  /** `hp_pct`: the party's health after this tile (整圈连算); absent for tiles never reached. */
+  steps: { tile: number; label: string; fought: boolean; outcome: Outcome | null; rounds: number; hp_pct?: number; down?: number; healed?: boolean }[];
   outcome: Outcome | null;
   minutes: number;
   /** Fixed maps only: the duration in seconds. */
@@ -713,6 +729,23 @@ export interface RoutePreview {
   stopped?: number;
   /** It would turn back for lack of HP (it wins that fight at full health). */
   low_hp?: boolean;
+  /** 环线: a ring back to ground of ours, no way back to walk. */
+  closed?: boolean;
+  /** 整圈连算的总评. */
+  verdict?: Verdict;
+  /** The fight it stops at, counted from one. */
+  station?: number;
+  /** The party's health when it is back, percent. */
+  hp_pct: number;
+}
+
+export type Verdict = 'clear' | 'losses' | 'wall' | 'low_hp' | 'lost';
+
+/** A standing route run several laps ahead (`Engine::preview_laps`). */
+export interface LapsPreview {
+  laps: { verdict: Verdict; station?: number; tile?: number; hp_pct: number; down: number }[];
+  /** The last lap came back exactly as the one before: it keeps going. */
+  steady: boolean;
 }
 
 /** What an advance order would do if given now (`Engine::preview_advance`). */
@@ -734,7 +767,7 @@ export interface AdvancePreview {
   stop?: AdvanceStopView;
 }
 
-// ---- combat.rs ----
+// ---- mech/battle.rs ----
 
 export interface SnapUnit {
   name: string;
@@ -815,6 +848,7 @@ export interface Balance {
   trust_policy: number;
   contiguity_trust: number;
   contiguity_output_bp: number;
+  former_bonus_bp: number;
   housing_capacity: number;
   warden_max: number;
   warden_route_win: number;
@@ -843,6 +877,12 @@ export type Command =
   | { cmd: 'garrison'; op: number; tile: number | null }
   | { cmd: 'claim'; tile: number; garrison?: number }
   | { cmd: 'build'; tile: number; facility: string | null }
+  | { cmd: 'set_formal'; district: number; on: boolean }
+  | { cmd: 'zone'; tile: number; district: number }
+  | { cmd: 'move_building'; from: number; to: number }
+  | { cmd: 'store_building'; tile: number }
+  | { cmd: 'upgrade_building'; tile: number }
+  | { cmd: 'place_building'; tile: number; facility: string }
   | { cmd: 'counter'; tile: number }
   | { cmd: 'abandon'; tile: number }
   | { cmd: 'set_dial'; tile: number; dial: Dial }

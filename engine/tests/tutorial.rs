@@ -9,7 +9,7 @@ use idle_engine::data::{balance, content, hooks};
 use idle_engine::kernel::geom;
 use idle_engine::kernel::rng::Rng;
 use idle_engine::l10n::Text;
-use idle_engine::mech::combat::{self, UnitSpec};
+use idle_engine::mech::battle::{self, UnitSpec};
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::operative::{self, Origin};
 use idle_engine::mech::query::Built;
@@ -40,8 +40,8 @@ fn gate(s: &GameState) -> u16 {
         .unwrap()
 }
 
-fn fight(s: &GameState, team: &[UnitSpec], tile: u16) -> combat::BattleReport {
-    combat::simulate(&routes::route_battle(s, team, tile, false))
+fn fight(s: &GameState, team: &[UnitSpec], tile: u16) -> battle::BattleReport {
+    battle::simulate(&routes::route_battle(s, team, tile, false))
 }
 
 fn recruit(seed: u64, class: &str) -> UnitSpec {
@@ -127,7 +127,7 @@ fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
     assert!(trip.end - trip.start <= 5, "{} s", trip.end - trip.start);
     e.advance(T0 + 5);
     let last = e.state.cycle.squad(sq).unwrap().last.clone().unwrap();
-    assert_eq!(last.outcome, combat::Outcome::Victory);
+    assert_eq!(last.outcome, battle::Outcome::Victory);
     assert!(e.state.cycle.is_claimable(north));
     e.command(&Command::Claim {
         tile: north,
@@ -152,12 +152,12 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
         .unwrap();
     {
         let cy = &mut e.state.cycle;
+        cy.annex(plot);
         let t = cy.tile_mut(plot);
-        t.owned = true;
         t.warden = 100;
         t.waves.clear();
-        let d = t.district.unwrap() as usize;
-        cy.district_mut(d as u16).population = 8;
+        let d = cy.district_of(plot).unwrap();
+        cy.district_mut(d).population = 8;
         // Homes for the workers, so nobody leaves at the hour's step.
         let home = cy
             .district(d as u16)
@@ -166,8 +166,8 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
             .copied()
             .find(|i| *i != plot)
             .unwrap();
+        cy.annex(home);
         let h = cy.tile_mut(home);
-        h.owned = true;
         h.warden = 100;
         h.waves.clear();
         cy.build(plot, "scrapyard");
@@ -203,11 +203,12 @@ fn random_maps_have_no_bounds_and_the_old_pace() {
     let mut e = Engine::new(0, T0, "test");
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     let json = e.view_json();
-    for k in ["\"bounds\"", "\"pace\"", "\"former\""] {
+    for k in ["\"bounds\"", "\"pace\""] {
         assert!(!json.contains(k), "{k}");
     }
     assert_eq!(e.state.cycle.pace(), balance().pace());
-    assert!(!e.save().contains("\"former\""));
+    // Random maps do have 旧址 (plots that used to make something), never plain housing ones.
+    assert!(!e.save().contains("\"former\":\"housing\""));
 }
 
 /// The gate: a lone vanguard loses; vanguard and striker at full health win. The first fights
@@ -458,6 +459,18 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
         route: vec![at("H9")],
     };
     assert!(!e.allows(&route), "routes wait for the dispatch office");
+    // So does 推进; until then a dispatch only reaches the tiles next door.
+    let push = Command::Advance {
+        squad: sq,
+        tile: at("H7"),
+    };
+    assert!(!e.allows(&push), "advance waits for the dispatch office");
+    let far = Command::Dispatch {
+        squad: sq,
+        tile: at("H8"),
+    };
+    assert!(!geom::neighbors(at("H8")).any(|n| e.state.cycle.is_owned(n)));
+    assert!(e.command(&far).is_err(), "not next to the territory");
     let found = Command::FoundDepartment {
         department: "dispatch_office".into(),
     };
@@ -523,6 +536,7 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     let v = e.view();
     assert!(v.shows(System::Routes));
     assert!(dept(&mut e).founded);
+    assert!(e.allows(&push), "advance comes with the office");
     assert!(v.next.iter().all(|n| n.id != "routes"));
     // H8 is claimable: the route walks through it to the gate and stops there.
     e.command(&Command::SetRoute {
@@ -681,7 +695,22 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         hint.text,
         idle_engine::l10n::tr("event.hint.tutorial.gate_won")
     );
-    // The chapter is over: the record is kept, the way on to a formal run is first in the menu.
+    // The gate opens chapter two: the east of the map appears, the map is not over yet.
+    let v = e.view();
+    assert!(v.chapter_end.is_none());
+    for l in ["I7", "J7", "K7", "K8"] {
+        let tv = &v.tiles[at(l) as usize];
+        assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
+    }
+    assert_eq!(
+        e.command(&Command::LeaveMap),
+        Err(idle_engine::t!("err.map_not_done"))
+    );
+    // The nest in the north-east ends the map (chapter two's own walk is the walkthrough's,
+    // `evalkit::tutorial`): the record is kept, the way on to a formal run is first in the menu.
+    e.state.cycle.unlocks.as_mut().unwrap().won.insert(at("K8"));
+    t += 10;
+    e.advance(t);
     let v = e.view();
     assert!(v.chapter_end.is_some());
     let records: Vec<(&str, bool)> = v.records.iter().map(|r| (r.id.as_str(), r.done)).collect();
@@ -747,4 +776,42 @@ fn a_long_absence_on_the_tutorial_is_capped() {
     let before = e.state.cycle.resources.clone();
     e.advance(target + 60);
     assert!(e.state.cycle.resources.scrap >= before.scrap);
+}
+
+/// 正式街区 are capped on the tutorial (`maps.json` zoning): the first district claimed into is
+/// formal, the ones after it are 边街 until the player says otherwise.
+#[test]
+fn the_tutorial_has_room_for_one_formal_district() {
+    use idle_engine::mech::zoning;
+    let mut e = tutorial(0);
+    let caps = zoning::caps(&e.state.cycle);
+    assert_eq!((caps.formal_max, caps.size_max), (1, 8));
+    let ids: Vec<u16> = e.state.cycle.districts().map(|d| d.id).collect();
+    let mut entered = 0;
+    for d in ids {
+        let Some(t) = e
+            .state
+            .cycle
+            .district_tiles(d)
+            .find(|t| !e.state.cycle.is_owned(*t))
+        else {
+            continue;
+        };
+        if e.state
+            .cycle
+            .district_tiles(d)
+            .any(|t| e.state.cycle.is_owned(t))
+        {
+            continue;
+        }
+        e.state.cycle.annex(t);
+        zoning::on_claim(&mut e.state, t);
+        entered += 1;
+        assert!(zoning::formal_count(&e.state.cycle) <= 1);
+    }
+    if entered >= 2 {
+        assert_eq!(zoning::formal_count(&e.state.cycle), 1);
+        let side = e.state.cycle.districts().filter(|d| !d.formal).count();
+        assert!(side >= 1);
+    }
 }

@@ -3,9 +3,9 @@
 ## 分层（docs/architecture.md）
 
 - 引擎源码分五层：本地化 `l10n` → 引擎 `kernel` → 数据 `data` → 机制 `mech` → 客户端 `client`，每层只用前面的层，`tests/layers.rs` 会拦。
-- 新词条只改数据层：`content/*.json` + `locales/`，用现有效果种类表达；表达不了才加效果种类（数据层枚举 + 机制层读它）。
-- 机制层不写死内容 id：代码要按名字认的内容登记在 `data/hooks.rs`，测试会拦。
-- 引擎层（时钟、存档信封、随机、几何）尽量不动；新的定时机制接 `mech/sim.rs` 的 `Timeline` 实现。
+- 新内容只改数据层：`content/*.json` + `locales/`，效果用句式写（什么时候、条件、对谁、做什么、代价，`data/sentence.rs`）；句式表达不了才加一种时机、条件或结果（数据层枚举 + 机制层执行它）。
+- 机制层没有特例：不写死内容 id（要按名字认的登记在 `data/hooks.rs`），不按 key 前缀或定义 id 判断“这是什么”，要区分就给定义加接口块或类别标签；`tests/layers.rs` 和 `tests/everything.rs` 会拦。
+- 引擎层（时钟、存档信封、随机、几何、实体表和容器）尽量不动。局面里的东西都是实体，放在容器里；能不能放只走 `Cycle::fits`，读写走 `mech/query.rs`。新的定时机制优先写成“每隔多久”的句式（`mech/timed.rs`），不行再接 `mech/sim.rs` 的 `Timeline` 实现。
 
 ## 文字和图像资源（docs/i18n.md）
 

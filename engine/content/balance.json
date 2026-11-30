@@ -32,6 +32,8 @@
   "threat_levels": [0, 0, 100, 220, 380, 580, 820, 1100],
   "storage_cap": { "scrap": 800, "parts": 200, "intel": 500, "crystal": 150, "medicine": 200 },
   "patrol_scrap": 1,
+  "deploy_step_secs": 120,
+  "lap_preview": 3,
   "tile_danger_bp": [10000, 10000],
   "talent_per_candidate": 240,
   "otherworld_talent_per_candidate": 200,
@@ -78,7 +80,7 @@
   "reroll_step": 60,
   "archive_slots": 1,
   "score_pop_div": 5,
-  "score": { "tile": 4, "facility": 6, "operative": 10, "item": 4, "doctrine": 8, "armory_level": 1, "armory_break": 10, "contiguous": 5, "rift": 15, "core": 120, "stock_div": { "scrap": 50, "parts": 10, "intel": 20, "crystal": 5 } },
+  "score": { "tile": 4, "facility": 6, "stored_bp": 2000, "operative": 10, "item": 4, "doctrine": 8, "armory_level": 1, "armory_break": 10, "contiguous": 5, "rift": 15, "core": 120, "stock_div": { "scrap": 50, "parts": 10, "intel": 20, "crystal": 5 } },
   "customize_base": 4,
   "customize_class": 3,
   "customize_lock": 4,
@@ -94,7 +96,22 @@
     "start_bonus_bp": 5000
   },
   "tide_horizon": 43200,
-  "costs": { "claim_base": {}, "claim_mult_bp": 10000, "build_mult_bp": 10000 },
+  "costs": { "claim_base": {}, "claim_mult_bp": 10000, "build_mult_bp": 10000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
+  "former_bonus_bp": 2500,
+  "former_share_bp": 1500,
+  "adjacency": [ { "of": "works", "near": "market", "output_bp": 1000 }, { "of": "medical", "near": "academic", "output_bp": 1000 }, { "of": "academic", "near": "works", "output_bp": -1500 } ],
+  "building_upgrade": { "costs": [ { "scrap": 150, "parts": 40 }, { "scrap": 400, "parts": 120 } ], "output_bp": [2500, 5000] },
+  "specialty": {
+    "tiers": [2, 4],
+    "categories": {
+      "works": { "output_bp": [1000, 2500] },
+      "medical": { "output_bp": [1000, 2500], "trust": [2, 4] },
+      "academic": { "output_bp": [1000, 2500] },
+      "guard": { "trust": [3, 6], "militia_bp": [1500, 3000] },
+      "market": { "trust": [3, 6] }
+    }
+  },
+  "zoning": { "formal_max": 99, "size_max": 99 },
   "warden_max": 100,
   "instructor_talent_bp": 2000,
   "cache_scrap": 80,

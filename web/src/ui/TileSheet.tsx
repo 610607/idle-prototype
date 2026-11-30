@@ -24,7 +24,12 @@ const SPECIAL_NAMES: Record<string, string> = {
 export function formerText(game: import('../engine/client').Game, former: string | undefined): string {
   if (!former) return '';
   if (former === 'housing') return tr('tile.former.housing');
-  return tr('tile.former.facility', { name: facilityDef(game, former)?.name ?? former });
+  const def = facilityDef(game, former);
+  const name = def?.name ?? former;
+  if (def && Object.keys(def.output ?? {}).length > 0) {
+    return tr('tile.former.bonus', { name, pct: Math.round(game.balance.former_bonus_bp / 100) });
+  }
+  return tr('tile.former.facility', { name });
 }
 
 /** The selected tile's actions, right under the map: claim (with its price), dispatch per squad
@@ -63,6 +68,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.alert && shows(view, 'counter') ? <AlertBlock t={t} /> : null}
         {enemies ? <EnemyBlock t={t} /> : null}
         {build ? <BuildBlock t={t} /> : null}
+        {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
         {defense ? <DefenseBlock t={t} /> : null}
         {dial ? <DialBlock t={t} /> : null}
         {!t.revealed && t.terrain !== 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.fog')}</p> : null}
@@ -86,6 +92,11 @@ function Status({ t }: { t: TileView }) {
     if (t.terrain !== 'hq' && t.terrain !== 'barrier') items.push([tr('tile.status.level'), tr('tile.status.level_value', { n: t.ring })]);
   } else items.push([tr('tile.status.ring'), tr('tile.status.ring_value', { n: t.ring })]);
   if (t.former) items.push([tr('tile.status.former'), formerText(game, t.former)]);
+  for (const l of t.links ?? [])
+    items.push([
+      tr('tile.status.link'),
+      <span className={l.pct >= 0 ? 'good' : 'bad'}>{tr(l.pct >= 0 ? 'tile.status.link_up' : 'tile.status.link_down', { near: view.tiles[l.near]?.label ?? '', category: l.category, pct: Math.abs(l.pct) })}</span>,
+    ]);
   if (t.revealed && t.terrain !== 'barrier') {
     items.push([tr('tile.status.warden'), <span className={t.alert ? 'bad' : ''}>{t.warden} / 100{t.owned ? '' : tr('tile.status.warden_claimable')}</span>]);
   }
@@ -155,10 +166,10 @@ function ClaimBlock({ t }: { t: TileView }) {
         <div className="row wrap" style={{ gap: 8 }}>
           {guard && <ClaimButton tile={t.i} ok={dry.ok} guard={guard.id} label={tr('tile.claim.button_guard', { name: guard.name })} />}
           <ClaimButton tile={t.i} ok={dry.ok} label={tr('tile.claim.button')} plain={!!guard} />
-          {view.claim_price ? (
+          {(t.enclave_price ?? view.claim_price) ? (
             <span className="row small" style={{ gap: 6 }}>
-              <span className="muted">{tr('tile.claim.price')}</span>
-              <Cost cost={view.claim_price} have={view.resources} />
+              <span className="muted">{tr(t.enclave_price ? 'tile.claim.price_enclave' : 'tile.claim.price')}</span>
+              <Cost cost={(t.enclave_price ?? view.claim_price)!} have={view.resources} />
             </span>
           ) : null}
         </div>
@@ -281,8 +292,39 @@ function DefenseBlock({ t }: { t: TileView }) {
   );
 }
 
-function BuildBlock({ t }: { t: TileView }) {
+/** Board width in tiles (the engine's `geom::N`). */
+const BOARD_N = 15;
+
+/** 重划: hand this tile of ours to a district next door (the engine says which moves it allows). */
+function ZoneBlock({ t }: { t: TileView }) {
   const { view, game, run } = useCtx();
+  const [x, y] = [t.i % BOARD_N, Math.floor(t.i / BOARD_N)];
+  const next = [
+    x > 0 ? t.i - 1 : -1,
+    x < BOARD_N - 1 ? t.i + 1 : -1,
+    y > 0 ? t.i - BOARD_N : -1,
+    t.i + BOARD_N,
+  ]
+    .map((i) => view.tiles[i])
+    .filter((n): n is TileView => !!n && n.owned && n.district !== undefined && n.district !== t.district);
+  const options = [...new Set(next.map((n) => n.district!))]
+    .map((id) => view.districts.find((d) => d.id === id))
+    .filter((d): d is NonNullable<typeof d> => !!d && game.dryRun({ cmd: 'zone', tile: t.i, district: d.id }).ok);
+  if (!options.length) return null;
+  return (
+    <div className="row wrap" style={{ gap: 8 }}>
+      <span className="small muted">{tr('tile.zone.label')}</span>
+      {options.map((d) => (
+        <button key={d.id} className="btn small" title={tr('tile.zone.hint')} onClick={() => run({ cmd: 'zone', tile: t.i, district: d.id }, tr('tile.zone.done', { tile: t.label, name: d.name }))}>
+          {tr('tile.zone.to', { name: d.name })}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function BuildBlock({ t }: { t: TileView }) {
+  const { view, game, run, setPlacing, toMap, selectTile } = useCtx();
   const [pick, setPick] = useState<string | null>(null);
   const [dry, setDry] = useState<DryRun | null>(null);
   const current = t.usage;
@@ -297,6 +339,27 @@ function BuildBlock({ t }: { t: TileView }) {
     current === 'housing' ? tr('tile.build.housing') : current === 'none' ? tr('tile.build.empty') : facilities.find((f) => f.id === current)?.name ?? current;
   return (
     <Section title={tr('tile.build.title')} icon="housing" tone="good" hint={tr('tile.build.now', { name: usageName })}>
+      {/* 建筑升级: the next level, its price, or what the district still has to reach. */}
+      {t.upgrade && !t.alert ? (
+        <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
+          <span className="chip">{tr('tile.upgrade.level', { level: t.upgrade.level, max: t.upgrade.max })}</span>
+          {t.upgrade.pct ? <span className="small good">{tr('tile.upgrade.bonus', { pct: t.upgrade.pct })}</span> : null}
+          {t.upgrade.cost ? (
+            t.upgrade.needs_tier !== undefined ? (
+              <span className="small muted">{tr('tile.upgrade.needs', { tier: t.upgrade.needs_tier })}</span>
+            ) : (
+              <button disabled={!t.upgrade.affordable} onClick={() => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'))} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
+                <span className="row" style={{ gap: 6 }}>
+                  {tr('tile.upgrade.button', { pct: t.upgrade.next_pct })}
+                  <Cost cost={t.upgrade.cost} have={view.resources} />
+                </span>
+              </button>
+            )
+          ) : (
+            <span className="small muted">{tr('tile.upgrade.maxed')}</span>
+          )}
+        </div>
+      ) : null}
       <div className="list">
         {current !== 'housing' ? (
           <button className={'list-item' + (pick === 'housing' ? ' selected' : '')} onClick={() => choose(null)}>
@@ -325,6 +388,24 @@ function BuildBlock({ t }: { t: TileView }) {
           ))}
       </div>
       {hiddenCount > 0 ? <div className="faint tiny">{tr('tile.build.hidden', { n: hiddenCount })}</div> : null}
+      {/* 重摆: a facility here can go into the depot; one from the depot can come onto homes. Free. */}
+      {current !== 'housing' && current !== 'none' && !t.alert ? (
+        <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+          <button onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</button>
+          <button onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</button>
+          <span className="small muted">{tr('tile.layout.store_hint')}</span>
+        </div>
+      ) : null}
+      {current === 'housing' && !t.alert && view.depot?.length ? (
+        <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+          <span className="small muted">{tr('tile.layout.depot')}</span>
+          {[...new Set(view.depot)].map((id) => (
+            <button key={id} onClick={() => run({ cmd: 'place_building', tile: t.i, facility: id }, tr('tile.layout.placed'))}>
+              {tr('tile.layout.place', { name: facilities.find((f) => f.id === id)?.name ?? id })}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {pick && dry ? (
         <div className="card flat" style={{ marginTop: 8 }}>
           <DryRunView dry={dry} />

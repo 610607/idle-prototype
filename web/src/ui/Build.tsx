@@ -62,6 +62,19 @@ function useBuildCtx() {
 /** Shown in the dock while a facility waits for its plot. */
 export function PlaceBanner() {
   const { view, placing, setPlacing } = useCtx();
+  if (placing?.startsWith('@')) {
+    const from = view.tiles[Number(placing.slice(1))];
+    const moved = (view.facilities ?? []).find((x) => x.id === from?.usage);
+    return (
+      <div className="route-mode-banner">
+        {moved ? <Icon id={moved.icon} size={24} /> : null}
+        <div className="grow">{tn('build.moving', { name: <b>{moved?.name ?? ''}</b>, tile: from?.label ?? '' })}</div>
+        <button className="btn small" onClick={() => setPlacing(null)}>
+          {t('build.cancel')}
+        </button>
+      </div>
+    );
+  }
   const f = (view.facilities ?? []).find((x) => x.id === placing);
   if (!f) return null;
   return (

@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
 import { t, type Key } from '../i18n';
 import { Icon } from '../icons';
-import type { Command, Delta, DryRun, Resources, Tag, UnlockSystem, View } from '../types';
+import type { Command, Delta, DryRun, LapsPreview, Resources, Tag, UnlockSystem, View } from '../types';
 
 // ---------------------------------------------------------------------------
 // App context: the engine, the latest view, and the few UI actions every panel needs.
@@ -41,6 +41,9 @@ export interface Ctx {
   /** A facility picked in the buildings tab, waiting for the player to tap the plot it goes on. */
   placing: string | null;
   setPlacing: (f: string | null) => void;
+  /** What changed while the player was away (shown once, in the idle dropdown). */
+  away: Away | null;
+  clearAway: () => void;
   focusTile: number | null;
   setFocusTile: (t: number | null) => void;
   /** Name of the workspace tab the trail started from. */
@@ -67,6 +70,28 @@ export interface ConfirmAsk {
 export interface RouteEdit {
   squad: number;
   route: number[];
+}
+
+/** What happened between leaving and coming back. */
+export interface Away {
+  secs: number;
+  res: { key: keyof Resources; n: number }[];
+  /** Tiles gained (negative: lost). */
+  tiles: number;
+  /** New log lines. */
+  events: number;
+}
+
+/** Shorter absences get no summary. */
+const AWAY_MIN_SECS = 300;
+
+export function awaySummary(prev: View, next: View): Away | null {
+  const secs = next.time - prev.time;
+  if (secs < AWAY_MIN_SECS || prev.cycle !== next.cycle || next.pace) return null;
+  const res = RES_KEYS.map((key) => ({ key, n: (next.resources[key] ?? 0) - (prev.resources[key] ?? 0) })).filter((r) => r.n !== 0);
+  const owned = (v: View) => v.tiles.filter((x) => x.owned).length;
+  const seen = prev.events[0]?.id ?? -1;
+  return { secs, res, tiles: owned(next) - owned(prev), events: next.events.filter((e) => e.id > seen).length };
 }
 
 export const GameCtx = createContext<Ctx | null>(null);
@@ -139,8 +164,25 @@ export function fmtElapsed(secs: number): string {
 }
 
 /** A facility's name and icon from the content (the build menu may still be locked). */
-export function facilityDef(game: Game, id: string): { name: string; icon: string } | undefined {
-  return (game.content.facilities as { id: string; name: string; icon: string }[]).find((f) => f.id === id);
+type FacilityLite = { id: string; name: string; icon: string; output?: Record<string, number> };
+export function facilityDef(game: Game, id: string): FacilityLite | undefined {
+  return (game.content.facilities as FacilityLite[]).find((f) => f.id === id);
+}
+
+/** 整圈连算: one line on how a standing route goes when run lap after lap. */
+export function LapsLine({ laps, view }: { laps: LapsPreview | null; view: View }) {
+  if (!laps || !laps.laps.length) return null;
+  const n = laps.laps.length;
+  const last = laps.laps[n - 1]!;
+  const tile = last.tile !== undefined ? view.tiles[last.tile]!.label : '';
+  const key = last.verdict === 'clear' ? (laps.steady ? 'laps.steady' : 'laps.clear') : `laps.${last.verdict}`;
+  const tone = last.verdict === 'clear' ? (laps.steady ? 'good' : 'muted') : 'warn';
+  return (
+    <div className={`small ${tone}`}>
+      {t('laps.title')}
+      {t(key as Key, { n, hp: last.hp_pct, down: last.down, station: last.station ?? 0, tile })}
+    </div>
+  );
 }
 
 export const OUTCOME_NAMES: Record<string, string> = {

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { PendingView, View } from '../types';
-import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { TilePanel } from './TileSheet';
@@ -52,6 +52,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
           </span>
         ) : null}
       </div>
+      <IdlePill />
       {goal ? (
         <button className="pill round goal-ring" onClick={onGoal} title={t('now.goal', { name: goal.name, cond: goal.cond })} aria-label={t('now.goal', { name: goal.name, cond: goal.cond })}>
           <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden>
@@ -100,6 +101,104 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** Tones of the todos that are pure gains: taken with one tap, nothing to think over. */
+const COLLECT_TONES = ['go', 'research', 'candidate'];
+
+/** 挂机信息: a pill that drops a panel under the top bar with what each squad is doing, the gains
+ *  waiting to be taken and the latest log line. A formal run only (the tutorial is played seated). */
+function IdlePill() {
+  const { view, now, away, clearAway } = useCtx();
+  const todos = useTodos();
+  const [open, setOpen] = useState(false);
+  // Back after a while: the panel opens by itself with what happened; closing it puts that away.
+  useEffect(() => {
+    if (away) setOpen(true);
+  }, [away]);
+  const close = () => {
+    setOpen(false);
+    clearAway();
+  };
+  if (view.pace) return null;
+  const collect = todos.filter((x) => COLLECT_TONES.includes(x.tone) && !x.disabled);
+  const squads = view.squads.filter((s) => s.members.length);
+  return (
+    <>
+      <button className={'pill idle-pill' + (collect.length ? ' has' : '')} onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} title={t('shell.idle.title')}>
+        <Icon id="clock" size={16} />
+        <span className="idle-word">{t('shell.idle.pill')}</span>
+        {collect.length ? <span className="num">{t('shell.idle.pill_n', { n: collect.length })}</span> : null}
+      </button>
+      {open ? (
+        <>
+          <div className="scrim clear" onClick={close} />
+          <div className="menu-pop idle-pop">
+            {away ? (
+              <div className="away-card stack" style={{ gap: 4 }}>
+                <b className="small">{t('shell.idle.away', { t: fmtIn(away.secs) })}</b>
+                <div className="row wrap small" style={{ gap: 8 }}>
+                  {away.res.map((r) => (
+                    <span key={r.key} className={'row num ' + (r.n > 0 ? 'good' : 'bad')} style={{ gap: 2 }} title={RES_NAMES[r.key]}>
+                      <Icon id={`res-${r.key}`} size={14} />
+                      {t(r.n > 0 ? 'shell.idle.gain' : 'shell.idle.loss', { n: Math.abs(r.n) })}
+                    </span>
+                  ))}
+                  {away.tiles ? <span className={away.tiles > 0 ? 'good' : 'bad'}>{t(away.tiles > 0 ? 'shell.idle.tiles_up' : 'shell.idle.tiles_down', { n: Math.abs(away.tiles) })}</span> : null}
+                  {away.events ? <span className="muted">{t('shell.idle.events', { n: away.events })}</span> : null}
+                </div>
+              </div>
+            ) : null}
+            <div className="stack small" style={{ gap: 4 }}>
+              {squads.map((s, i) => {
+                const trip = s.running;
+                const mode = s.advance && !s.advance.stop ? t('shell.idle.advance', { tile: view.tiles[s.advance.target]?.label ?? '' }) : s.route.length ? t('shell.idle.route', { n: s.route.length }) : t('shell.idle.standby');
+                // What the last trip brought home, per hour of that trip.
+                const last = s.last;
+                const span = last ? Math.max(1, last.end - last.start) : 1;
+                const rates = last ? RES_KEYS.map((k) => ({ k, v: ((last.loot[k] ?? 0) * 3600) / span })).filter((r) => r.v > 0) : [];
+                return (
+                  <div key={s.id} className="stack" style={{ gap: 0 }}>
+                    <div className="row" style={{ gap: 6 }}>
+                      <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
+                      <span className="grow ellipsis">{mode}</span>
+                      <span className="muted num">{trip ? (trip.end - now <= 0 ? t('shell.act.back') : fmtIn(trip.end - now)) : ''}</span>
+                    </div>
+                    {rates.length ? (
+                      <div className="row tiny muted" style={{ gap: 8 }} title={t('shell.idle.rate_hint')}>
+                        <span>{t('shell.idle.rate')}</span>
+                        {rates.map((r) => (
+                          <span key={r.k} className="row num" style={{ gap: 2 }} title={RES_NAMES[r.k]}>
+                            <Icon id={`res-${r.k}`} size={12} />
+                            {fmtRate(Math.round(r.v * 10) * 10)}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+            {collect.length ? (
+              <div className="stack" style={{ gap: 4 }}>
+                <span className="faint tiny">{t('shell.idle.collect')}</span>
+                {collect.map((x) => (
+                  <button key={x.key} className={'todo ' + x.tone} onClick={x.go} title={x.text}>
+                    <Icon id={x.icon} size={16} />
+                    <span className="ellipsis grow">{x.text}</span>
+                    {x.cost}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="faint small">{t('shell.idle.nothing')}</span>
+            )}
+            <LogLine />
+          </div>
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -200,7 +299,10 @@ function ActivityLine() {
  *  to do it carries the latest hint, so the two never stack up. */
 function TodoLine() {
   const { view, now } = useCtx();
-  const todos = useTodos();
+  const every = useTodos();
+  // A formal run keeps this line for what blocks play (alerts, defenses, routes to fix, claims);
+  // the gains that can wait sit under the idle pill. The tutorial shows everything here.
+  const todos = view.pace ? every : every.filter((x) => !COLLECT_TONES.includes(x.tone) && x.tone !== 'wait');
   const [all, setAll] = useState(false);
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {
@@ -264,6 +366,12 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     () => (canFight && squad && tile ? game.previewRoute(squad.id, [tile.i]) : null),
     [game, canFight, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // Further out: 推进 (once the dispatch office is there), the squad goes trip after trip.
+  const canPush = !!tile && !canFight && !tile.owned && tile.revealed && tile.enemies.length > 0 && !tile.claimable && shows(view, 'routes');
+  const push = useMemo(
+    () => (canPush && squad && tile ? game.previewAdvance(squad.id, tile.i) : null),
+    [game, canPush, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // Nothing selected, nothing to do here: the bar appears with a tile.
   if (!tile) return null;
   let text: ReactNode;
@@ -273,7 +381,13 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   if (tile.claimable && shows(view, 'claim')) {
     const dry = game.dryRun({ cmd: 'claim', tile: tile.i });
     text = t('shell.bar.claim', { tile: tile.label });
-    sub = view.claim_price ? <Cost cost={view.claim_price} have={view.resources} /> : null;
+    const price = tile.enclave_price ?? view.claim_price;
+    sub = price ? (
+      <>
+        {tile.enclave_price ? t('shell.bar.enclave') + ' ' : null}
+        <Cost cost={price} have={view.resources} />
+      </>
+    ) : null;
     tone = dry.ok ? 'good' : 'wait';
     button = (
       <button className="bar-go" disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
@@ -297,6 +411,26 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     button = (
       <button className="bar-go" disabled={!preview.ok || busy} onClick={() => run({ cmd: 'dispatch', squad: squad.id, tile: tile.i }, t('tile.enemy.dispatched', { name: squad.name }))}>
         {t('shell.bar.go')}
+      </button>
+    );
+  } else if (canPush && squad && push) {
+    const going = squad.advance?.target === tile.i && !squad.advance.stop;
+    text = t('shell.bar.advance', { squad: squad.name, tile: tile.label });
+    sub = going
+      ? t('shell.bar.advance_on')
+      : !push.ok
+        ? push.error
+        : push.stop
+          ? push.stop.text
+          : t('shell.bar.advance_way', { n: push.path.length });
+    tone = going ? 'wait' : push.ok && push.can_go ? 'good' : 'warn';
+    button = going ? (
+      <button className="bar-go" onClick={() => run({ cmd: 'stop_advance', squad: squad.id }, t('shell.bar.advance_stopped'))}>
+        {t('shell.bar.advance_stop')}
+      </button>
+    ) : (
+      <button className="bar-go" disabled={!push.ok} onClick={() => run({ cmd: 'advance', squad: squad.id, tile: tile.i }, t('shell.bar.advance_done', { squad: squad.name }))}>
+        {t('shell.bar.advance_go')}
       </button>
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {

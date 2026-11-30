@@ -8,7 +8,7 @@
 
 use crate::data::{content, ArmoryDef, ArmoryTarget, Resources};
 use crate::mech::actions::{spend, ActResult};
-use crate::mech::combat::BattleInput;
+use crate::mech::battle::BattleInput;
 use crate::mech::state::*;
 use crate::{t, txt};
 
@@ -116,7 +116,7 @@ pub fn total_bp(levels: &Levels, target: ArmoryTarget) -> (i64, i64) {
 /// Strengthen the allies of a battle: operatives by the squad tracks, militia and the HQ guard
 /// by the militia tracks. Facility fixtures stay as built.
 pub fn apply(levels: &Levels, input: &mut BattleInput) {
-    for u in input.allies.iter_mut().filter(|u| !u.fixture) {
+    for u in input.allies.iter_mut().filter(|u| !u.support()) {
         let mods = crate::mech::attrs::faction(levels, &u.def_id);
         crate::mech::attrs::put(u, mods);
     }

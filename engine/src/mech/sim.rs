@@ -4,12 +4,12 @@
 
 use crate::data::hooks;
 use crate::data::maps::Pace;
-use crate::data::{balance, content, OrgPerks, Tag};
+use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::geom::TILES;
 use crate::kernel::rng::Rng;
 use crate::mech::actions;
-use crate::mech::combat::BattleReport;
+use crate::mech::battle::BattleReport;
 use crate::mech::defense;
 use crate::mech::economy;
 use crate::mech::mapgen;
@@ -60,13 +60,16 @@ pub fn apply_battle_counters(
     won: bool,
     win_counter: &str,
 ) {
-    let key = format!("op:{}", op_id);
-    let Some(u) = report.units.iter().find(|u| u.key == key) else {
+    let Some(u) = report
+        .units
+        .iter()
+        .find(|u| u.entity == Some(crate::kernel::entity::EntityId(op_id)))
+    else {
         return;
     };
     let (shock, erosion, consumed, low) = (
-        u.tags_received[Tag::Shock.idx()],
-        u.tags_received[Tag::Erosion.idx()],
+        u.tags_received[hooks::shock().idx()],
+        u.tags_received[hooks::erosion().idx()],
         u.tags_consumed,
         u.alive && u.hp * 100 < u.max_hp * 30,
     );
@@ -123,6 +126,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         map: None,
         done: Default::default(),
         script: None,
+        zoning: Default::default(),
     }
 }
 
@@ -195,7 +199,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     cy.seed = p.seed;
     cy.modifier = p.modifier.clone();
     cy.started_at = state.time;
-    cy.set_tiles(g.tiles);
+    cy.set_tiles(g.tiles, &g.owned);
     cy.set_districts(g.districts);
     cy.resources = b.start_resources.clone();
     let perks = &b.org_perks;
@@ -292,7 +296,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     crate::mech::unlocks::seat_departments(state);
     let cy = &mut state.cycle;
     cy.started_at = state.time;
-    cy.set_tiles(g.tiles);
+    cy.set_tiles(g.tiles, &g.owned);
     cy.set_districts(g.districts);
     cy.resources = m.resources.clone();
     // A small map keeps a small medicine stock: its 用药线 starts with a reserve to match.
@@ -500,6 +504,9 @@ impl Timeline for GameState {
         for &i in border {
             next = next.min(defense::next_surge_after(pace, i, t));
         }
+        if let Some(at) = crate::mech::timed::next_after(&self.cycle, t) {
+            next = next.min(at);
+        }
         next
     }
 
@@ -513,6 +520,7 @@ impl Timeline for GameState {
             || border
                 .iter()
                 .any(|i| defense::next_surge_after(pace, *i, t - 1) == t)
+            || crate::mech::timed::next_after(&self.cycle, t - 1) == Some(t)
     }
 
     fn instant(&mut self, (border, pace): &(Vec<u16>, Pace), t: i64) {
@@ -603,6 +611,8 @@ fn process_instant(state: &mut GameState, border: &[u16], pace: &Pace, t: i64) {
     for id in &ids {
         routes::try_start(state, *id, t);
     }
+    // 5. Effects that happen every so often.
+    crate::mech::timed::run(state, t);
     crate::mech::unlocks::refresh(state);
     crate::mech::script::refresh(state);
 }
@@ -627,7 +637,7 @@ pub fn patrol_rates(state: &GameState) -> BTreeMap<u16, i32> {
         }
         let trips = pace.surge_interval * 100 / dur; // x100
         for &i in &s.route {
-            if state.cycle.tile(i).owned {
+            if state.cycle.is_owned(i) {
                 *out.entry(i).or_insert(0) += (b.warden_patrol as i64 * trips / 100) as i32;
             }
         }
@@ -646,7 +656,7 @@ pub fn self_sufficient(state: &GameState) -> bool {
     border.iter().all(|i| {
         let t = state.cycle.tile(*i);
         // Proven, not assumed: the last surge here was held, or patrols make up a loss.
-        !t.alert()
+        !state.cycle.is_alert(*i)
             && (t.last_surge == Some(true)
                 || patrol.get(i).copied().unwrap_or(0) >= b.warden_surge_loss)
     })
@@ -667,6 +677,29 @@ pub(crate) fn run_rules(state: &mut GameState) {
     {
         crate::mech::medic::med_line(state);
     }
+    // 研究队列: the draw is paid as soon as it can be; the three wait for the player's pick.
+    if rules
+        .get(hooks::RULE_AUTO_RESEARCH)
+        .copied()
+        .unwrap_or(false)
+        && crate::mech::unlocks::rule_open(state, hooks::RULE_AUTO_RESEARCH)
+        && state.cycle.research_offers.is_empty()
+    {
+        let cost = crate::mech::doctrine::research_cost(state);
+        if crate::mech::doctrine::research(state).is_ok() {
+            state.event(
+                EventKind::Rule,
+                txt!(
+                    "event.rule.researched",
+                    rule = l10n::name("rule", hooks::RULE_AUTO_RESEARCH),
+                    cost = cost
+                ),
+                None,
+                None,
+                None,
+            );
+        }
+    }
     if rules.get(hooks::RULE_AUTO_CLAIM).copied().unwrap_or(false) {
         for tile in actions::claimable_tiles(state) {
             // Claims cost (`mech::cost`): nothing to weigh while the next one is unaffordable.
@@ -676,6 +709,10 @@ pub(crate) fn run_rules(state: &mut GameState) {
                 .covers(&crate::mech::cost::claim_price(state))
             {
                 break;
+            }
+            // A 飞地 (no ground of ours next to it) is the player's call, never the rule's.
+            if crate::mech::cost::enclave_bp(&state.cycle, tile).is_some() {
+                continue;
             }
             let t = state.cycle.tile(tile);
             if t.terrain != Terrain::City {
@@ -741,7 +778,16 @@ pub(crate) fn run_rules(state: &mut GameState) {
         .unwrap_or(false)
     {
         for tile in actions::alert_tiles(state) {
-            if let Some((r, _)) = defense::preview(state, tile, None, false) {
+            if let Some((r, _)) = crate::mech::field::preview(
+                state,
+                crate::mech::field::Ask::Defence {
+                    tile,
+                    op: None,
+                    record: false,
+                },
+            )
+            .defence()
+            {
                 if r.won() && actions::counter(state, tile).is_ok() {
                     state.event(
                         EventKind::Rule,
@@ -898,8 +944,8 @@ mod tests {
             .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
             .collect();
         for t in &city {
+            s.cycle.annex(*t);
             let tt = s.cycle.tile_mut(*t);
-            tt.owned = true;
             tt.warden = 100;
             s.cycle.build(*t, hooks::HOUSING);
         }
@@ -935,8 +981,8 @@ mod tests {
             .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
             .collect();
         for t in &city {
+            s.cycle.annex(*t);
             let tt = s.cycle.tile_mut(*t);
-            tt.owned = true;
             tt.warden = 100;
             s.cycle.build(*t, hooks::HOUSING);
         }
@@ -985,7 +1031,7 @@ mod tests {
         assert!(tile.warden >= 100, "warden {}", tile.warden);
         assert!(actions::claimable_tiles(&s).contains(&r[0]));
         actions::claim(&mut s, r[0]).unwrap();
-        assert!(s.cycle.tile(r[0]).owned);
+        assert!(s.cycle.is_owned(r[0]));
     }
 
     #[test]
@@ -1003,14 +1049,14 @@ mod tests {
             actions::claim(&mut s, t).unwrap();
         }
         let owned_before: Vec<usize> = (0..TILES)
-            .filter(|i| s.cycle.tile((*i) as u16).owned)
+            .filter(|i| s.cycle.is_owned((*i) as u16))
             .collect();
         {
             let t = s.time + 3 * 24 * 3600;
             advance(&mut s, t);
         }
         let owned_after: Vec<usize> = (0..TILES)
-            .filter(|i| s.cycle.tile((*i) as u16).owned)
+            .filter(|i| s.cycle.is_owned((*i) as u16))
             .collect();
         assert_eq!(
             owned_before, owned_after,

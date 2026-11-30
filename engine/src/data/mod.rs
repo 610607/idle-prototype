@@ -4,8 +4,10 @@
 pub mod defs;
 pub mod hooks;
 pub mod maps;
+pub mod sentence;
 pub mod unlocks;
 
+use sentence::{Check, Sentence, When, Who};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -14,65 +16,186 @@ use std::sync::OnceLock;
 // Core enums shared with the rules code
 // ---------------------------------------------------------------------------
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Tag {
-    Shock,
-    Mark,
-    Overload,
-    Erosion,
-    Shield,
-    Fortify,
+/// A tag: one line of `tags.json`, known by its place in that file. Which tags exist, how many
+/// stacks they hold and what a stack does are all data (`TagDef`); the order of the file is the
+/// order every rule walks them in (resonance, amplify, releasing stored charges).
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Tag(u8);
+
+/// The tag ids in file order. Read from the embedded file on its own, since reading the rest of
+/// the content already needs to turn tag ids into tags.
+fn tag_ids() -> &'static [String] {
+    static IDS: OnceLock<Vec<String>> = OnceLock::new();
+    IDS.get_or_init(|| {
+        #[derive(Deserialize)]
+        struct Line {
+            id: String,
+        }
+        let lines: Vec<Line> = parse("tags.json");
+        assert!(
+            lines.len() <= Stacks::CAP,
+            "tags.json: at most {} tags",
+            Stacks::CAP
+        );
+        lines.into_iter().map(|l| l.id).collect()
+    })
 }
 
 impl Tag {
-    pub const ALL: [Tag; 6] = [
-        Tag::Shock,
-        Tag::Mark,
-        Tag::Overload,
-        Tag::Erosion,
-        Tag::Shield,
-        Tag::Fortify,
-    ];
+    /// Every tag, in file order.
+    pub fn all() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
+        (0..tag_ids().len() as u8).map(Tag)
+    }
+
+    /// Every tag whose stacks are real stacks (not the shadow of a gauge, as the shield is).
+    pub fn stacking() -> impl Iterator<Item = Tag> + Clone {
+        Tag::all().filter(|t| t.def().backed_by.is_none())
+    }
+
+    pub fn count() -> usize {
+        tag_ids().len()
+    }
+
+    pub fn named(id: &str) -> Option<Tag> {
+        tag_ids().iter().position(|x| x == id).map(|i| Tag(i as u8))
+    }
+
+    /// The tag whose stacks follow this gauge, if there is one.
+    pub fn backed_by(g: Gauge) -> Option<Tag> {
+        Tag::all().find(|t| t.def().backed_by == Some(g))
+    }
 
     #[inline]
     pub fn idx(self) -> usize {
-        self as usize
+        self.0 as usize
     }
 
     pub fn id(self) -> &'static str {
-        match self {
-            Tag::Shock => "shock",
-            Tag::Mark => "mark",
-            Tag::Overload => "overload",
-            Tag::Erosion => "erosion",
-            Tag::Shield => "shield",
-            Tag::Fortify => "fortify",
-        }
+        &tag_ids()[self.idx()]
+    }
+
+    #[inline]
+    pub fn def(self) -> &'static TagDef {
+        &content().tags[self.idx()]
     }
 
     pub fn max(self) -> i32 {
-        content().tag_num[self.idx()].max
+        self.def().max
     }
 
     /// Damage taken per stack, x10000 (negative = less).
     pub fn taken_bp(self) -> i64 {
-        content().tag_num[self.idx()].taken_bp as i64
+        self.def().num.taken_bp as i64
     }
 
     /// Damage dealt per stack, x10000.
     pub fn dealt_bp(self) -> i64 {
-        content().tag_num[self.idx()].dealt_bp as i64
+        self.def().num.dealt_bp as i64
     }
 
     /// Damage at the start of each round per stack, x10000 of max HP.
     pub fn dot_bp(self) -> i64 {
-        content().tag_num[self.idx()].dot_bp as i64
+        self.def().num.dot_bp as i64
     }
 
     pub fn name(self) -> String {
         crate::l10n::tr(&format!("tag.{}.name", self.id()))
     }
+}
+
+impl std::fmt::Debug for Tag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.id())
+    }
+}
+
+impl Serialize for Tag {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.id())
+    }
+}
+
+impl<'de> Deserialize<'de> for Tag {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let id = String::deserialize(d)?;
+        Tag::named(&id).ok_or_else(|| serde::de::Error::custom(format!("unknown tag {id}")))
+    }
+}
+
+/// A count per tag (stacks on a unit, stacks applied in a battle …): a small array indexed by
+/// `Tag::idx()`. It has room for `CAP` tags and uses as many as `tags.json` has; it is written
+/// out as a list of exactly that many numbers.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stacks([i32; Stacks::CAP]);
+
+impl Stacks {
+    /// The most tags `tags.json` may define (checked when it is read).
+    pub const CAP: usize = 12;
+
+    pub fn as_slice(&self) -> &[i32] {
+        &self.0[..Tag::count()]
+    }
+
+    pub fn iter(&self) -> std::slice::Iter<'_, i32> {
+        self.as_slice().iter()
+    }
+}
+
+impl std::ops::Index<usize> for Stacks {
+    type Output = i32;
+    #[inline]
+    fn index(&self, i: usize) -> &i32 {
+        &self.0[i]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Stacks {
+    #[inline]
+    fn index_mut(&mut self, i: usize) -> &mut i32 {
+        &mut self.0[i]
+    }
+}
+
+impl Serialize for Stacks {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        // A fixed-size list, as it was when the count was written into the code.
+        use serde::ser::SerializeTuple;
+        let v = self.as_slice();
+        let mut t = s.serialize_tuple(v.len())?;
+        for x in v {
+            t.serialize_element(x)?;
+        }
+        t.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Stacks {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let v = Vec::<i32>::deserialize(d)?;
+        let mut out = Stacks::default();
+        for (i, x) in v.into_iter().take(Stacks::CAP).enumerate() {
+            out.0[i] = x;
+        }
+        Ok(out)
+    }
+}
+
+/// How a tag's "damage taken" number combines with the rest.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TakenMode {
+    /// Per stack, added up with every other tag of this mode before multiplying.
+    #[default]
+    Add,
+    /// Once per hit while there is a stack, multiplied on after the added ones.
+    Mul,
+}
+
+/// A quantity of a fighter that a tag can stand for.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Gauge {
+    Shield,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -197,47 +320,10 @@ pub struct Gambit {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum SkillKind {
-    Active,
-    Passive,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub enum Range {
     Melee,
     Ranged,
     Support,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Trigger {
-    AllyTargeted,
-    AllyHit,
-    TagApplied,
-    AllyLowHp,
-    TagConsumed,
-}
-
-/// What happened to a tag on an enemy, for rule changes that turn one tag into another.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TagEvent {
-    Consumed,
-    Applied,
-    /// Erosion damage ticking at the start of a round.
-    Tick,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ApplyTo {
-    Target,
-    #[serde(rename = "self")]
-    SelfUnit,
-    Attacker,
-    AllEnemies,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -248,117 +334,39 @@ pub struct TagBonus {
     pub max: Option<i32>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum Effect {
-    Damage {
-        power: i32,
-        #[serde(default)]
-        scale: Option<Stat>,
-        #[serde(default)]
-        consume: Option<TagBonus>,
-        #[serde(default)]
-        bonus: Option<TagBonus>,
-    },
-    Apply {
-        tag: Tag,
-        stacks: i32,
-        to: ApplyTo,
-    },
-    Heal {
-        ratio: i32,
-        #[serde(default)]
-        scale: Option<Stat>,
-    },
-    Shield {
-        ratio: i32,
-    },
-    SelfDamage {
-        bp: i32,
-    },
-    Spread {
-        tag: Tag,
-    },
-    Amplify {
-        stacks: i32,
-    },
-    Guard,
-}
-
+/// A skill: what the card shows (name, icon, range) around one sentence. An active skill fires
+/// when an order picks it (`when: ordered`); a passive one at the moment its sentence names.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SkillDef {
     pub id: String,
     #[serde(default)]
     pub name: String,
     pub icon: String,
-    pub kind: SkillKind,
     pub range: Range,
-    #[serde(default)]
-    pub ap: i32,
-    #[serde(default)]
-    pub pp: i32,
-    #[serde(default)]
-    pub trigger: Option<Trigger>,
-    /// Passive fires only if the enemy involved carries this tag (or this tag was the one applied).
-    #[serde(default)]
-    pub trigger_tag: Option<Tag>,
-    /// Passive fires only while the reacting unit itself carries this tag.
-    #[serde(default)]
-    pub self_tag: Option<Tag>,
-    #[serde(default)]
-    pub target_ally: bool,
-    pub effects: Vec<Effect>,
+    #[serde(flatten)]
+    pub rule: Sentence,
     #[serde(default)]
     pub desc: String,
 }
 
 impl SkillDef {
+    pub fn passive(&self) -> bool {
+        self.rule.when != When::Ordered
+    }
+
+    /// Picks its target on its own side.
+    pub fn target_ally(&self) -> bool {
+        self.rule.who == (Who::Ordered { ally: true })
+    }
+
     /// Tags this skill reads (needs present to work well / consumes / triggers on).
     pub fn reads(&self) -> Vec<Tag> {
-        let mut v = Vec::new();
-        if let Some(t) = self.trigger_tag {
-            v.push(t);
-        }
-        if let Some(t) = self.self_tag {
-            v.push(t);
-        }
-        for e in &self.effects {
-            match e {
-                Effect::Damage { consume, bonus, .. } => {
-                    if let Some(c) = consume {
-                        v.push(c.tag);
-                    }
-                    if let Some(b) = bonus {
-                        v.push(b.tag);
-                    }
-                }
-                Effect::Spread { tag } => v.push(*tag),
-                Effect::Amplify { .. } => {
-                    v.extend(Tag::ALL.iter().copied().filter(|t| *t != Tag::Shield))
-                }
-                _ => {}
-            }
-        }
-        if self.trigger == Some(Trigger::TagConsumed) {
-            v.extend(Tag::ALL.iter().copied().filter(|t| *t != Tag::Shield));
-        }
-        dedup(v)
+        self.rule.reads()
     }
 
     /// Tags this skill writes (applies or gives).
     pub fn writes(&self) -> Vec<Tag> {
-        let mut v = Vec::new();
-        for e in &self.effects {
-            match e {
-                Effect::Apply { tag, .. } | Effect::Spread { tag } => v.push(*tag),
-                Effect::Shield { .. } => v.push(Tag::Shield),
-                Effect::Amplify { .. } => {
-                    v.extend(Tag::ALL.iter().copied().filter(|t| *t != Tag::Shield))
-                }
-                _ => {}
-            }
-        }
-        dedup(v)
+        self.rule.writes()
     }
 }
 
@@ -366,135 +374,6 @@ fn dedup(mut v: Vec<Tag>) -> Vec<Tag> {
     v.sort();
     v.dedup();
     v
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum TraitEffect {
-    Stat {
-        #[serde(default)]
-        hp: i32,
-        #[serde(default)]
-        atk: i32,
-        #[serde(default)]
-        def: i32,
-        #[serde(default)]
-        spd: i32,
-        #[serde(default)]
-        pp: i32,
-    },
-    StartTag {
-        tag: Tag,
-        stacks: i32,
-        #[serde(default)]
-        defense_only: bool,
-    },
-    OnHitApply {
-        tag: Tag,
-        stacks: i32,
-    },
-    BonusVsTag {
-        tag: Tag,
-        bp: i32,
-    },
-    /// Tag-as-resource: incoming stacks of `tag` are stored and handed to the next target instead.
-    Absorb {
-        tag: Tag,
-    },
-    /// Generic rule: when this unit's action brings any tag on its target to `threshold`, act again.
-    Resonance {
-        threshold: i32,
-    },
-    /// Generic rule: heal per stack of any tag this unit consumes.
-    ConsumeHeal {
-        bp: i32,
-    },
-    /// Own stacks of `tag` boost damage; DOT from it is cut.
-    FeedOn {
-        tag: Tag,
-        bp_per_stack: i32,
-        dot_cut_bp: i32,
-    },
-    ShieldBurst {
-        bp: i32,
-    },
-    MarkedGainPp {
-        pp: i32,
-    },
-    LowHpBonus {
-        below: i32,
-        bp: i32,
-    },
-    // Rule changes. These hold for the holder's whole side while the holder is standing, so one
-    // operative (or a doctrine given to everyone) rewires how the team's tags feed each other.
-    /// When this side consumes / applies `from` on an enemy, or `from` ticks on an enemy, that
-    /// enemy also gets `stacks` of `to`. One hop: tags it adds do not transmute again.
-    Transmute {
-        on: TagEvent,
-        from: Tag,
-        to: Tag,
-        stacks: i32,
-    },
-    /// A reaction can set off allies who already reacted to this action (twice per action at most;
-    /// PP and chain depth still bound it).
-    ChainReactions,
-    /// Stacks beyond a tag's cap on an enemy spill onto the enemy with the fewest of that tag.
-    Overflow,
-    /// Per unit: each stack this unit's skill consumes also deals `bp_per_stack` of the target's max HP.
-    ConsumeBurst {
-        bp_per_stack: i32,
-    },
-    /// Rule change (team-wide): this side's tags react with what the enemy already carries
-    /// (content/reactions.json).
-    TagReactions,
-    /// Per unit: heal `bp` of max HP at the start of every round (sustain handed in from the map).
-    Regen {
-        bp: i32,
-    },
-    // Map-layer effects (read by routes/garrisons, ignored in combat):
-    RevealBonus {
-        tiles: i32,
-    },
-    CrossBarrier,
-    FogWalk,
-    SharedGarrison,
-}
-
-impl TraitEffect {
-    pub fn reads(&self) -> Vec<Tag> {
-        match self {
-            TraitEffect::BonusVsTag { tag, .. }
-            | TraitEffect::Absorb { tag }
-            | TraitEffect::FeedOn { tag, .. } => {
-                vec![*tag]
-            }
-            TraitEffect::Resonance { .. } | TraitEffect::ConsumeHeal { .. } => Tag::ALL
-                .iter()
-                .copied()
-                .filter(|t| *t != Tag::Shield)
-                .collect(),
-            TraitEffect::ShieldBurst { .. } => vec![Tag::Shield],
-            TraitEffect::MarkedGainPp { .. } => vec![Tag::Mark],
-            TraitEffect::Transmute { from, .. } => vec![*from],
-            TraitEffect::Overflow | TraitEffect::ConsumeBurst { .. } => Tag::ALL
-                .iter()
-                .copied()
-                .filter(|t| *t != Tag::Shield)
-                .collect(),
-            _ => vec![],
-        }
-    }
-    pub fn writes(&self) -> Vec<Tag> {
-        match self {
-            TraitEffect::StartTag { tag, .. }
-            | TraitEffect::OnHitApply { tag, .. }
-            | TraitEffect::Absorb { tag } => {
-                vec![*tag]
-            }
-            TraitEffect::Transmute { to, .. } => vec![*to],
-            _ => vec![],
-        }
-    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -505,7 +384,7 @@ pub struct TraitDef {
     pub icon: String,
     #[serde(default)]
     pub flavor: String,
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
 }
@@ -698,6 +577,9 @@ pub struct FacilityDef {
     pub name: String,
     pub icon: String,
     pub kind: FacilityKind,
+    /// 类别 (`balance.json` `specialty.categories`): what a district's specialty counts.
+    #[serde(default)]
+    pub category: Option<String>,
     #[serde(default)]
     pub profession: Option<String>,
     #[serde(default)]
@@ -709,10 +591,10 @@ pub struct FacilityDef {
     pub cost: Resources,
     #[serde(default)]
     pub output: BTreeMap<String, i32>,
+    /// What it does for a defence within `radius`: tags for the defenders or the attackers,
+    /// grounding (`data::sentence`).
     #[serde(default)]
-    pub defender_tags: Vec<(Tag, i32)>,
-    #[serde(default)]
-    pub enemy_tags: Vec<(Tag, i32)>,
+    pub defence: Vec<Sentence>,
     #[serde(default)]
     pub radius: i32,
     #[serde(default)]
@@ -723,8 +605,6 @@ pub struct FacilityDef {
     pub talent_bp: i32,
     #[serde(default)]
     pub district_bp: BTreeMap<String, i32>,
-    #[serde(default)]
-    pub grounding: i32,
     /// 医疗建筑: a squad whose route passes this building on owned ground stands its downed up and
     /// heals everyone a share of max HP (`mech::medic::route_heal`, `route_heal_bp`).
     #[serde(default)]
@@ -745,9 +625,9 @@ pub struct FixtureDef {
     #[serde(default)]
     pub skills: Vec<String>,
     #[serde(default)]
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<Sentence>,
     #[serde(default)]
-    pub defender_effects: Vec<TraitEffect>,
+    pub defender_effects: Vec<Sentence>,
     /// What it does in battle, for the facility card.
     #[serde(default)]
     pub desc: String,
@@ -762,6 +642,10 @@ pub struct ProfessionDef {
     pub class: String,
     #[serde(default)]
     pub contribution: String,
+    /// Its workers are their district's militia: they stand on its border tiles when the tide
+    /// comes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub defends: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -837,14 +721,13 @@ pub struct PolicyDef {
     pub name: String,
     #[serde(default)]
     pub desc: String,
+    /// What it does for the district's defences: tags for the defenders, surge strength.
     #[serde(default)]
-    pub defender_tags: Vec<(Tag, i32)>,
+    pub defence: Vec<Sentence>,
     #[serde(default)]
     pub facility_bp: BTreeMap<String, i32>,
     #[serde(default)]
     pub resource_bp: BTreeMap<String, i32>,
-    #[serde(default)]
-    pub surge_bp: i32,
     #[serde(default)]
     pub recruit_trait: Option<String>,
     #[serde(default)]
@@ -860,7 +743,7 @@ pub struct EquipDef {
     pub name: String,
     pub icon: String,
     pub rarity: i32,
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
 }
@@ -884,7 +767,7 @@ pub struct DoctrineDef {
     /// Doctrines it wires into (shown on the offer when you already hold them).
     #[serde(default)]
     pub links: Vec<String>,
-    pub effects: Vec<TraitEffect>,
+    pub effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
 }
@@ -968,6 +851,45 @@ struct WorldFile {
     rules: Vec<RuleDef>,
 }
 
+/// 邻格联动: a building of category `of` with a building of category `near` on one of its four
+/// sides makes this much more (or less; basis points). Once per rule, however many neighbours.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Adjacency {
+    pub of: String,
+    pub near: String,
+    pub output_bp: i32,
+}
+
+/// 建筑升级: what each level above the first costs and how much it adds to the building's
+/// output (basis points, by level reached). A level asks for the same tier of the building's
+/// category in its district.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BuildingUpgrade {
+    pub costs: Vec<Resources>,
+    pub output_bp: Vec<i32>,
+}
+
+/// 街区专精: the counts that reach each tier, and what a tier of each category pays.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Specialty {
+    pub tiers: Vec<i32>,
+    pub categories: BTreeMap<String, Category>,
+}
+
+/// One building category: per tier, the output bonus of its buildings (basis points) and the
+/// trust it gives the district.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Category {
+    #[serde(default)]
+    pub output_bp: Vec<i32>,
+    #[serde(default)]
+    pub trust: Vec<i32>,
+    /// How much stronger the district's militia stands (basis points on its head count in
+    /// battle), per tier.
+    #[serde(default)]
+    pub militia_bp: Vec<i32>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Balance {
     /// Volunteers = housed residents x trust / volunteer_div, capped.
@@ -1035,6 +957,11 @@ pub struct Balance {
     pub storage_cap: Resources,
     /// Scrap a patrol brings back per owned border tile it walks (a squad stopped at a wall).
     pub patrol_scrap: i64,
+    /// 暗轨调防: seconds per step from headquarters a squad takes, once, to take up a route based
+    /// on ground of ours that is cut off from headquarters (`routes::outpost`).
+    pub deploy_step_secs: i64,
+    /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
+    pub lap_preview: u32,
     /// 巢穴强度: each tile's enemies get a multiplier drawn from this range (basis points, both
     /// ends included), so a ring has soft and hard nests.
     #[serde(default = "default_tile_danger_bp")]
@@ -1113,6 +1040,19 @@ pub struct Balance {
     pub tide_horizon: i64,
     /// Claim and building prices (`mech::cost`); a fixed map may bring its own.
     pub costs: maps::Costs,
+    /// 旧址对口: output bonus (basis points) of a facility on a plot that used to be one.
+    pub former_bonus_bp: i32,
+    /// Share (basis points) of a random map's city tiles that have a former use.
+    pub former_share_bp: i32,
+    /// 正式街区的上限 (`mech::zoning`); a fixed map may bring its own.
+    pub zoning: maps::Zoning,
+    /// 街区专精 (`mech::specialty`).
+    pub specialty: Specialty,
+    /// 邻格联动 (`mech::specialty::links`): what a building of one category gets from standing
+    /// next to one of another.
+    pub adjacency: Vec<Adjacency>,
+    /// 建筑升级 (`mech::layout::upgrade`).
+    pub building_upgrade: BuildingUpgrade,
     /// Full warden: a tile can be claimed, counter-attacks restore towards it.
     pub warden_max: i32,
     /// Talent gain per retired instructor of that profession in the district, x10000.
@@ -1214,6 +1154,8 @@ pub struct ScoreDef {
     pub tile: i64,
     /// Per facility on an owned tile.
     pub facility: i64,
+    /// 收在库房里的建筑按这个比例（万分比）算 `facility`。
+    pub stored_bp: i64,
     /// Per operative on the roster.
     pub operative: i64,
     /// Per item held, equipped or in the stash.
@@ -1238,6 +1180,7 @@ impl Default for ScoreDef {
         ScoreDef {
             tile: 4,
             facility: 6,
+            stored_bp: 2000,
             operative: 10,
             item: 4,
             doctrine: 8,
@@ -1263,11 +1206,9 @@ pub struct ReactionDef {
     pub id: String,
     #[serde(default)]
     pub name: String,
-    pub a: Tag,
-    pub b: Tag,
-    /// Tags whose stacks are all used up by the reaction.
-    pub consume: Vec<Tag>,
-    pub effects: Vec<ReactionEffect>,
+    /// When the two tags meet (`pair`), what is used up and what happens.
+    #[serde(flatten)]
+    pub rule: Sentence,
     #[serde(default)]
     pub desc: String,
     /// Codex hint shown before the reaction has ever gone off.
@@ -1275,24 +1216,18 @@ pub struct ReactionDef {
     pub hint: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum ReactionEffect {
-    /// Per consumed stack, this share of the target's max HP, ignoring defence.
-    Burst {
-        bp_per_stack: i32,
-    },
-    Apply {
-        tag: Tag,
-        stacks: i32,
-    },
-    /// Every other enemy gets `stacks` of `tag`.
-    Spread {
-        tag: Tag,
-        stacks: i32,
-    },
-    /// The unit that set it off acts once more (one extra action per round from any source).
-    ExtraAction,
+impl ReactionDef {
+    /// The two tags that meet.
+    pub fn pair(&self) -> (Tag, Tag) {
+        self.rule
+            .conds
+            .iter()
+            .find_map(|c| match c {
+                Check::Pair { a, b } => Some((*a, *b)),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("reaction {} names no pair of tags", self.id))
+    }
 }
 
 /// A tag's numbers, per stack (see `Tag::taken_bp` and friends). Unused ones stay 0.
@@ -1319,6 +1254,20 @@ pub struct TagDef {
     pub num: TagNum,
     #[serde(default)]
     pub desc: String,
+    // The behaviours below are read by the battle rules only; clients are sent the fields above,
+    // as before.
+    /// How `taken_bp` combines.
+    #[serde(default, skip_serializing)]
+    pub taken_mode: TakenMode,
+    /// Stacks that wear off each time the round-start damage (`dot_bp`) ticks.
+    #[serde(default, skip_serializing)]
+    pub dot_decay: i32,
+    /// Stacks lost each time the bearer is hit; they count as consumed.
+    #[serde(default, skip_serializing)]
+    pub lose_on_hit: i32,
+    /// The stacks are not counted: there is one while this gauge of the bearer is above zero.
+    #[serde(default, skip_serializing)]
+    pub backed_by: Option<Gauge>,
 }
 
 // ---------------------------------------------------------------------------
@@ -1327,7 +1276,6 @@ pub struct TagDef {
 
 pub struct Content {
     pub tags: Vec<TagDef>,
-    pub tag_num: [TagNum; 6],
     pub skills: BTreeMap<String, SkillDef>,
     pub traits: BTreeMap<String, TraitDef>,
     pub exp_traits: Vec<ExpTraitDef>,
@@ -1353,6 +1301,8 @@ pub struct Content {
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
     pub defs: BTreeMap<crate::kernel::entity::DefId, defs::EntityDef>,
+    /// Definitions carrying an "every so often" effect, in id order (`mech/timed.rs`).
+    pub timed: Vec<crate::kernel::entity::DefId>,
     /// Ids used by two kinds (kept namespaced in `defs`; validation reports them).
     pub def_clashes: Vec<String>,
     pub balance: Balance,
@@ -1483,22 +1433,22 @@ fn load() -> Content {
     // Content names are looked up in the active language from here on.
     crate::l10n::freeze();
     let tags: Vec<TagDef> = parse("tags.json");
-    let mut tag_num = [TagNum {
-        max: 1,
-        ..TagNum::default()
-    }; 6];
-    for t in &tags {
-        tag_num[t.id.idx()] = TagNum {
-            max: t.max,
-            ..t.num
-        };
+    for (i, t) in tags.iter().enumerate() {
+        assert_eq!(t.id.idx(), i, "tags.json: tag order");
     }
     let skills: Vec<SkillDef> = parse("skills.json");
     let traits: Vec<TraitDef> = parse("traits.json");
     let exp_traits: Vec<ExpTraitDef> = parse("exp_traits.json");
-    let classes: Vec<ClassDef> = parse("classes.json");
+    let mut classes: Vec<ClassDef> = parse("classes.json");
     let enemies: Vec<EnemyDef> = parse("enemies.json");
-    let facilities: Vec<FacilityDef> = parse("facilities.json");
+    let mut facilities: Vec<FacilityDef> = parse("facilities.json");
+    let mut shared: Vec<String> = Vec::new();
+    if let Some(o) = OVERLAY.get() {
+        shared.extend(o.classes.iter().map(|x| x.id.clone()));
+        shared.extend(o.facilities.iter().map(|x| x.id.clone()));
+        classes.extend(o.classes.iter().cloned());
+        facilities.extend(o.facilities.iter().cloned());
+    }
     let prof: ProfessionsFile = parse("professions.json");
     let world: WorldFile = parse("world.json");
     let balance: Balance = {
@@ -1518,7 +1468,7 @@ fn load() -> Content {
     let unlocks: unlocks::Registry = parse("unlocks.json");
     let departments: unlocks::Departments = parse("departments.json");
     let maps: Vec<maps::MapDef> = parse("maps.json");
-    let table = defs::table(
+    let mut table = defs::table(
         classes
             .iter()
             .map(|x| ("class", defs::of_class(x)))
@@ -1538,10 +1488,18 @@ fn load() -> Content {
                     .iter()
                     .map(|x| ("policy", defs::of_policy(x))),
             ),
+        &shared,
     );
+    if let Some(o) = OVERLAY.get() {
+        for x in &o.extras {
+            match table.by_id.get_mut(&x.id) {
+                Some(d) => d.extend(&x.tags, &x.effects),
+                None => panic!("overlay: no definition {}", x.id),
+            }
+        }
+    }
     let mut c = Content {
         tags,
-        tag_num,
         skills: skills.into_iter().map(|s| (s.id.clone(), s)).collect(),
         traits: traits.into_iter().map(|t| (t.id.clone(), t)).collect(),
         exp_traits,
@@ -1563,6 +1521,16 @@ fn load() -> Content {
         tasks,
         maps,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
+        timed: table
+            .by_id
+            .values()
+            .filter(|d| {
+                d.effects
+                    .iter()
+                    .any(|s| matches!(s.when, When::Every { .. }))
+            })
+            .map(|d| d.id.clone())
+            .collect(),
         defs: table.by_id,
         def_clashes: table.clashes,
         balance,
@@ -1599,13 +1567,27 @@ fn localize(c: &mut Content) {
     for x in &mut c.exp_traits {
         x.hint = text("exp_trait", &x.trait_id, "hint");
     }
+    // A test overlay's entries are never shown to a player: they go by their id.
+    let probe = |id: &str| {
+        OVERLAY.get().is_some_and(|o| {
+            o.classes.iter().any(|x| x.id == id) || o.facilities.iter().any(|x| x.id == id)
+        })
+    };
     for k in c.classes.values_mut() {
+        if probe(&k.id) {
+            k.name = k.id.clone();
+            continue;
+        }
         k.name = text("class", &k.id, "name");
     }
     for e in c.enemies.values_mut() {
         e.name = text("enemy", &e.id, "name");
     }
     for f in &mut c.facilities {
+        if probe(&f.id) {
+            f.name = f.id.clone();
+            continue;
+        }
         f.name = text("facility", &f.id, "name");
         f.desc = text("facility", &f.id, "desc");
         if let Some(fx) = &mut f.fixture {
@@ -1683,6 +1665,42 @@ fn localize(c: &mut Content) {
 
 static CONTENT: OnceLock<Content> = OnceLock::new();
 static BALANCE_PATCH: OnceLock<serde_json::Map<String, serde_json::Value>> = OnceLock::new();
+static OVERLAY: OnceLock<Overlay> = OnceLock::new();
+
+/// Extra content laid over the shipped files, for tests only (docs/design-v2-refactor.md, C5):
+/// definitions that exist to probe the engine and are not part of the game. An id listed under
+/// several kinds becomes one definition with every interface those kinds give.
+#[derive(Deserialize, Default)]
+struct Overlay {
+    #[serde(default)]
+    classes: Vec<ClassDef>,
+    #[serde(default)]
+    facilities: Vec<FacilityDef>,
+    /// Extra category tags and effects for a definition (shipped or from this overlay), by id.
+    #[serde(default)]
+    extras: Vec<OverlayExtra>,
+}
+
+#[derive(Deserialize)]
+struct OverlayExtra {
+    id: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    effects: Vec<Sentence>,
+}
+
+/// Tests only: lay extra content (a JSON object, see `Overlay`) over the shipped files, before
+/// content is first used.
+pub fn overlay(json: &str) -> Result<(), String> {
+    let o: Overlay = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    if CONTENT.get().is_some() {
+        return Err("content already loaded".into());
+    }
+    OVERLAY
+        .set(o)
+        .map_err(|_| "content already overlaid".to_string())
+}
 
 /// Experiments only: override top-level balance fields (a JSON object) before content is first
 /// used, so a probe can compare balance variants without editing `balance.json`.
@@ -1853,6 +1871,7 @@ pub fn validate() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sentence::{Outcome, Per};
 
     #[test]
     fn content_loads_and_references_resolve() {
@@ -1905,14 +1924,23 @@ mod tests {
     fn tag_principle_every_tag_is_read_by_a_generic_rule() {
         // Principle 2: every tag (except the shield buffer) is read by at least one rule that reads any tag.
         let c = content();
-        for tag in Tag::ALL.iter().filter(|t| **t != Tag::Shield) {
+        for tag in Tag::stacking() {
+            // The two generic readers: "any tag reached n stacks" and "per stack consumed".
             let generic = c.traits.values().any(|t| {
                 t.effects.iter().any(|e| {
-                    matches!(
-                        e,
-                        TraitEffect::Resonance { .. } | TraitEffect::ConsumeHeal { .. }
-                    )
-                }) && t.reads().contains(tag)
+                    e.conds
+                        .iter()
+                        .any(|c| matches!(c, Check::AnyTagReached { .. }))
+                        || e.does(|o| {
+                            matches!(
+                                o,
+                                Outcome::HealShare {
+                                    per: Per::ConsumedStack,
+                                    ..
+                                }
+                            )
+                        })
+                }) && t.reads().contains(&tag)
             });
             assert!(generic, "{tag:?} has no generic reader");
         }
@@ -1923,20 +1951,20 @@ mod tests {
         // Principle 1: each tag enemies write is also read by something on our side.
         let c = content();
         let enemy_writes: Vec<Tag> = c.enemies.values().flat_map(|e| e.writes()).collect();
-        for tag in Tag::ALL.iter().filter(|t| **t != Tag::Shield) {
-            if !enemy_writes.contains(tag) {
+        for tag in Tag::stacking() {
+            if !enemy_writes.contains(&tag) {
                 continue;
             }
             let ally_reads = c.classes.values().any(|cl| {
-                cl.skills.iter().any(|s| c.skills[s].reads().contains(tag))
+                cl.skills.iter().any(|s| c.skills[s].reads().contains(&tag))
                     || cl
                         .trait_pool
                         .iter()
-                        .any(|t| c.traits[t].reads().contains(tag))
+                        .any(|t| c.traits[t].reads().contains(&tag))
             }) || c
                 .exp_traits
                 .iter()
-                .any(|x| c.traits[&x.trait_id].reads().contains(tag));
+                .any(|x| c.traits[&x.trait_id].reads().contains(&tag));
             assert!(ally_reads, "{tag:?} is only a threat");
         }
     }

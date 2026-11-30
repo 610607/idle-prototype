@@ -145,9 +145,10 @@ pub fn classes_path() -> String {
 }
 
 /// Every class the file may name.
-const KNOWN: [&str; 26] = [
+const KNOWN: [&str; 27] = [
     "research",
     "armory",
+    "building",
     "contiguous",
     "core",
     "special",

@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board, WASH } from './Board';
-import { ConfirmDialog, GameCtx, OUTCOME_NAMES, RES_KEYS, shows, SQUAD_HEX, useCtx, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
+import { awaySummary, ConfirmDialog, GameCtx, LapsLine, OUTCOME_NAMES, RES_KEYS, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
 import { fx, FxLayer } from './Fx';
 import { BuildPanel, PlaceBanner } from './Build';
 import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, RosterPanel, SquadsPanel, TideStrip } from './Panels';
@@ -97,6 +97,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const [toastMsg, setToast] = useState<{ text: string; error: boolean } | null>(null);
   const [routeEdit, setRouteEdit] = useState<RouteEdit | null>(null);
   const [focusTile, setFocusTile] = useState<number | null>(null);
+  const [away, setAway] = useState<Away | null>(() => (game.left ? awaySummary(game.left, game.view()) : null));
+  const clearAway = useCallback(() => setAway(null), []);
   const lastRefresh = useRef(0);
   const viewRef = useRef(view);
   const workRef = useRef<HTMLDivElement>(null);
@@ -123,9 +125,12 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     const onHide = () => game.persist();
     const onShow = () => {
       if (document.visibilityState === 'visible') {
+        const left = viewRef.current;
         const n = game.tick();
         refresh();
-        if (n > 0) toast(t('app.away', { n }));
+        const sum = awaySummary(left, viewRef.current);
+        if (sum) setAway(sum);
+        else if (n > 0) toast(t('app.away', { n }));
       } else onHide();
     };
     document.addEventListener('visibilitychange', onShow);
@@ -253,8 +258,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     });
   }, [onRestart]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, placing, setPlacing, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, routeEdit, placing, focusTile, tabName, goTab, toMap, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, placing, setPlacing, away, clearAway, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, routeEdit, placing, away, clearAway, focusTile, tabName, goTab, toMap, restart],
   );
 
   useEffect(() => {
@@ -397,6 +402,7 @@ function RouteEditor() {
   const si = view.squads.findIndex((s) => s.id === edit.squad);
   const squad = view.squads[si]!;
   const preview = useMemo(() => (edit.route.length ? game.previewRoute(edit.squad, edit.route) : null), [game, edit]);
+  const laps = useMemo(() => (edit.route.length ? game.previewLaps(edit.squad, edit.route) : null), [game, edit]);
   return (
     <div className="route-mode-banner" style={{ ['--route-color' as string]: SQUAD_HEX[si] }}>
       <Icon id="route" />
@@ -429,6 +435,16 @@ function RouteEditor() {
               ) : preview.stopped !== undefined ? (
                 <div className="warn">{t('app.route.stops', { tile: view.tiles[preview.stopped]!.label, outcome: OUTCOME_NAMES[preview.outcome ?? 'emergency'] })}</div>
               ) : null}
+              {preview.steps.filter((s) => (s.fought || s.healed) && s.hp_pct !== undefined).length > 1 ? (
+                <div className="muted">
+                  {t('app.route.chain')}
+                  {preview.steps
+                    .filter((s) => (s.fought || s.healed) && s.hp_pct !== undefined)
+                    .map((s) => t(s.healed ? 'app.route.chain_heal' : 'app.route.chain_step', { tile: s.label, hp: s.hp_pct! }))
+                    .join(' → ')}
+                </div>
+              ) : null}
+              <LapsLine laps={laps} view={view} />
             </div>
           ) : (
             <div className="small bad">{preview.error}</div>

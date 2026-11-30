@@ -22,7 +22,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::kernel::geom::ring;
 use idle_engine::mech::sim;
 use idle_engine::mech::state::Trace;
-use idle_engine::{mech::combat::UnitSpec, mech::routes};
+use idle_engine::{mech::battle::UnitSpec, mech::routes};
 use std::collections::BTreeMap;
 
 /// One hour as the probes see it at its end.
@@ -219,6 +219,29 @@ impl Pace {
         let score = sim::cycle_results(&e.state).total;
         m.insert(format!("score.h{h}"), Some(score as f64));
         m.insert(format!("ops.h{h}"), Some(cy.roster_size() as f64));
+        let tiers = idle_engine::mech::specialty::tiers(cy);
+        m.insert(format!("city.specialty.h{h}"), Some(tiers as f64));
+        let links: i32 = cy
+            .owned_tiles()
+            .filter_map(|t| {
+                let def = idle_engine::data::content().facility(cy.facility_on(t)?)?;
+                (!def.output.is_empty()).then(|| idle_engine::mech::specialty::links(cy, t, def))
+            })
+            .flatten()
+            .map(|l| l.output_bp.signum())
+            .sum();
+        m.insert(format!("city.links.h{h}"), Some(links as f64));
+        let parked = cy.squads().filter(|s| !s.parked.is_empty()).count();
+        m.insert(format!("squad.parked.h{h}"), Some(parked as f64));
+        let posted = cy
+            .squads()
+            .filter(|s| idle_engine::mech::routes::outpost(cy, &s.route).is_some())
+            .count();
+        m.insert(format!("squad.outpost.h{h}"), Some(posted as f64));
+        m.insert(
+            format!("city.upgrades.h{h}"),
+            Some(cy.building_grades() as f64),
+        );
         let level: i32 = cy.armory.values().map(|t| t.level).sum();
         let breaks: i32 = cy.armory.values().map(|t| t.breaks).sum();
         m.insert(format!("armory.level.h{h}"), Some(level as f64));
@@ -268,7 +291,7 @@ fn winnable(e: &Engine, deepest: i32, ahead: i32) -> Option<f64> {
             continue;
         }
         all += 1.0;
-        if p.outcome == Some(idle_engine::mech::combat::Outcome::Victory) {
+        if p.outcome == Some(idle_engine::mech::battle::Outcome::Victory) {
             win += 1.0;
         }
     }

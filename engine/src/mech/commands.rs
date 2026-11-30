@@ -154,6 +154,34 @@ pub enum Command {
     StopAdvance {
         squad: u32,
     },
+    /// 重摆 (`mech::layout`): the buildings in use on two tiles of ours change places, free.
+    MoveBuilding {
+        from: u16,
+        to: u16,
+    },
+    /// 建筑升级: the building on a tile gains a level (`mech::layout::upgrade`).
+    UpgradeBuilding {
+        tile: u16,
+    },
+    /// The facility on a tile goes into the depot (it stops working and scores a fraction).
+    StoreBuilding {
+        tile: u16,
+    },
+    /// A building of this kind from the depot goes onto a plot of homes.
+    PlaceBuilding {
+        tile: u16,
+        facility: String,
+    },
+    /// 立区 / 撤区 (`mech::zoning`): a district of ours becomes a formal district or a 边街.
+    SetFormal {
+        district: u16,
+        on: bool,
+    },
+    /// 重划: a tile of ours goes over to the district next door, its residents with it.
+    Zone {
+        tile: u16,
+        district: u16,
+    },
     /// Found a department (`departments.json`): it stays with the organisation.
     FoundDepartment {
         department: String,
@@ -246,6 +274,16 @@ pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
         Command::Dispatch { squad, tile } => actions::dispatch(state, *squad, *tile),
         Command::Advance { squad, tile } => crate::mech::advance::advance(state, *squad, *tile),
         Command::StopAdvance { squad } => crate::mech::advance::stop_advance(state, *squad),
+        Command::MoveBuilding { from, to } => crate::mech::layout::move_building(state, *from, *to),
+        Command::StoreBuilding { tile } => crate::mech::layout::store(state, *tile),
+        Command::UpgradeBuilding { tile } => crate::mech::layout::upgrade(state, *tile),
+        Command::PlaceBuilding { tile, facility } => {
+            crate::mech::layout::place(state, *tile, facility)
+        }
+        Command::SetFormal { district, on } => {
+            crate::mech::zoning::set_formal(state, *district, *on)
+        }
+        Command::Zone { tile, district } => crate::mech::zoning::zone(state, *tile, *district),
         Command::FoundDepartment { department } => crate::mech::unlocks::found(state, department),
         Command::LeaveMap => sim::leave_map(state),
     };
@@ -263,9 +301,9 @@ impl Command {
     pub fn system(&self) -> Option<System> {
         match self {
             Command::ChooseMap { .. } => None,
-            Command::Dispatch { .. } | Command::Advance { .. } | Command::StopAdvance { .. } => {
-                Some(System::Dispatch)
-            }
+            Command::Dispatch { .. } => Some(System::Dispatch),
+            // 推进 comes with the dispatch office, like standing routes (docs/unlocks.md).
+            Command::Advance { .. } | Command::StopAdvance { .. } => Some(System::Routes),
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,
             // Only possible once the map's chapter is over (`sim::leave_map` checks).
@@ -274,7 +312,11 @@ impl Command {
             Command::SetSquad { .. } => Some(System::Squad),
             Command::Garrison { .. } => Some(System::Garrison),
             Command::Claim { .. } => Some(System::Claim),
-            Command::Build { .. } => Some(System::Build),
+            Command::Build { .. }
+            | Command::MoveBuilding { .. }
+            | Command::StoreBuilding { .. }
+            | Command::UpgradeBuilding { .. }
+            | Command::PlaceBuilding { .. } => Some(System::Build),
             Command::Counter { .. } | Command::Abandon { .. } => Some(System::Counter),
             Command::SetDial { .. } => Some(System::Dial),
             Command::Hire { .. } | Command::Dismiss { .. } => Some(System::Hire),
@@ -282,7 +324,10 @@ impl Command {
             Command::Retire { .. } | Command::Lock { .. } | Command::Seal { .. } => {
                 Some(System::Retire)
             }
-            Command::SetPolicy { .. } => Some(System::Policy),
+            // Districts are managed as one block: policies, standing and borders.
+            Command::SetPolicy { .. } | Command::SetFormal { .. } | Command::Zone { .. } => {
+                Some(System::Policy)
+            }
             Command::SetPriority { .. } => Some(System::Priority),
             // 用药线 belongs with the other medicine controls, not the general rules.
             Command::SetRule { rule, .. } if rule == hooks::RULE_AUTO_MEDICATE => {

@@ -26,8 +26,8 @@ fn plots(e: &mut Engine) -> (u16, u16) {
         .take(2)
         .collect();
     for i in &city {
+        cy.annex(*i);
         let t = cy.tile_mut(*i);
-        t.owned = true;
         t.warden = 100;
     }
     cy.build(city[0], hooks::CLINIC);
@@ -104,4 +104,42 @@ fn people_and_buildings_do_not_fit_each_others_places() {
     want.extend(&ops[2..]);
     want.sort();
     assert_eq!(now, want);
+}
+
+/// C4: a tile is owned exactly when it is in the faction's territory, the territory survives a
+/// save, and every tile's district is read from the districts' own lists.
+#[test]
+fn territory_is_a_container_of_the_faction() {
+    use idle_engine::kernel::geom;
+    use idle_engine::mech::query::{FACTION, LAND, SHELF};
+    let mut e = started(3);
+    let (a, b) = plots(&mut e);
+    let cy = &mut e.state.cycle;
+    for c in [LAND, SHELF] {
+        assert_eq!(cy.entities.container(c).unwrap().owner, Some(FACTION));
+    }
+    let mut want = vec![geom::HQ, a, b];
+    want.sort();
+    assert_eq!(cy.owned_tiles().collect::<Vec<_>>(), want);
+    cy.cede(a);
+    assert!(!cy.is_owned(a) && cy.is_owned(b));
+    cy.tile_mut(b).warden = 0;
+    assert!(cy.is_alert(b) && !cy.is_alert(a));
+
+    let back: idle_engine::mech::state::Cycle =
+        serde_json::from_str(&serde_json::to_string(&*cy).unwrap()).unwrap();
+    assert_eq!(
+        back.owned_tiles().collect::<Vec<_>>(),
+        cy.owned_tiles().collect::<Vec<_>>()
+    );
+    for d in back.districts() {
+        for &t in &d.tiles {
+            assert_eq!(back.district_of(t), Some(d.id));
+        }
+    }
+    let zoned: usize = back.districts().map(|d| d.tiles.len()).sum();
+    let listed = (0..back.tile_count() as u16)
+        .filter(|i| back.district_of(*i).is_some())
+        .count();
+    assert_eq!(zoned, listed);
 }

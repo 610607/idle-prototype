@@ -9,7 +9,8 @@
 //! and stops with the reason kept (`Advance::stop`, unrendered text), the squad standing by.
 //! Once the target is cleared the order ends with an event.
 
-use crate::data::{balance, TraitEffect};
+use crate::data::balance;
+use crate::data::sentence::MapMark;
 use crate::kernel::geom;
 use crate::l10n::Text;
 use crate::mech::routes;
@@ -25,9 +26,9 @@ type ActResult = Result<(), String>;
 /// Nothing left to fight there: owned, won over (claimable), a sealed core, or a barrier the
 /// squad walks across (routes walk through all of these without a fight).
 pub fn cleared(cy: &Cycle, i: u16) -> bool {
-    let t = cy.tile(i);
-    t.owned
-        || t.claimable()
+    let (t, owned) = cy.plot(i);
+    owned
+        || (t.claimable_kind() && t.warden >= balance().warden_max)
         || !t.passable()
         || (t.special == Some(SpecialKind::Core) && t.special_done)
 }
@@ -41,8 +42,8 @@ fn enterable(cy: &Cycle, cross: bool, fog: bool, i: u16) -> bool {
 fn reach(state: &GameState, squad: u32) -> (bool, bool) {
     let members: Vec<u32> = state.cycle.members(squad).collect();
     (
-        routes::squad_effect(state, &members, |e| matches!(e, TraitEffect::CrossBarrier)),
-        routes::squad_effect(state, &members, |e| matches!(e, TraitEffect::FogWalk)),
+        routes::squad_effect(state, &members, |e| *e == MapMark::CrossBarrier),
+        routes::squad_effect(state, &members, |e| *e == MapMark::FogWalk),
     )
 }
 
@@ -52,10 +53,14 @@ fn reach(state: &GameState, squad: u32) -> (bool, bool) {
 pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
     let cy = &state.cycle;
     let n = cy.tile_count();
-    if target as usize >= n || cy.tile(target).owned {
+    if target as usize >= n || cy.is_owned(target) {
         return None;
     }
     let (cross, fog) = reach(state, squad);
+    // Tiles other squads' routes hold are walked around (`routes::exclusive`).
+    let taken = routes::taken(cy, squad);
+    let enterable =
+        |cy: &Cycle, cross, fog, i: u16| enterable(cy, cross, fog, i) && !taken.contains(&i);
     if !enterable(cy, cross, fog, target) {
         return None;
     }
@@ -63,12 +68,11 @@ pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
     let mut prev: Vec<Option<u16>> = vec![None; n];
     let mut heap = BinaryHeap::new();
     for i in 0..n as u16 {
-        if !cy.tile(i).owned {
+        if !cy.is_owned(i) {
             continue;
         }
         for v in geom::neighbors(i) {
-            let vt = cy.tile(v);
-            if vt.owned || !enterable(cy, cross, fog, v) {
+            if cy.is_owned(v) || !enterable(cy, cross, fog, v) {
                 continue;
             }
             let cost = ((!cleared(cy, v)) as u32, 1);
@@ -87,7 +91,7 @@ pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
             break;
         }
         for v in geom::neighbors(u) {
-            if cy.tile(v).owned || !enterable(cy, cross, fog, v) {
+            if cy.is_owned(v) || !enterable(cy, cross, fog, v) {
                 continue;
             }
             let c = (cost.0 + (!cleared(cy, v)) as u32, cost.1 + 1);
@@ -202,7 +206,7 @@ pub fn check(state: &GameState, squad: u32, route: &[u16]) -> Result<(), Advance
     let lost = trip
         .results
         .iter()
-        .find(|r| r.outcome != crate::mech::combat::Outcome::Victory)
+        .find(|r| r.outcome != crate::mech::battle::Outcome::Victory)
         .map(|r| r.tile);
     if let Some(at) = trip.stopped_at.or(lost) {
         let label = geom::label(at);
@@ -356,7 +360,7 @@ mod tests {
         let gate = tile("H7");
         let way = path(&s, sq, gate).expect("a way to the gate");
         assert_eq!(*way.last().unwrap(), gate);
-        assert!(geom::neighbors(way[0]).any(|n| s.cycle.tile(n).owned));
+        assert!(geom::neighbors(way[0]).any(|n| s.cycle.is_owned(n)));
         for w in way.windows(2) {
             assert!(geom::adjacent(w[0], w[1]));
         }
@@ -413,7 +417,7 @@ mod tests {
         let s = tutorial();
         let sq = s.cycle.squad_at(0).id;
         let owned = (0..s.cycle.tile_count() as u16)
-            .find(|&i| s.cycle.tile(i).owned)
+            .find(|&i| s.cycle.is_owned(i))
             .unwrap();
         assert!(order(&s, sq, owned).is_err());
         let fogged = (0..s.cycle.tile_count() as u16)

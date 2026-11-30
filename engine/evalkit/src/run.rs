@@ -517,7 +517,7 @@ pub fn play_after_tutorial(
         crate::tutorial::play_at(seed, think, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
     let mut bot = Bot::new(persona.policy());
     assert!(
-        walk.at.contains_key("gate_won") && bot.act(&mut e, &Command::LeaveMap).is_ok(),
+        walk.at.contains_key(crate::tutorial::END) && bot.act(&mut e, &Command::LeaveMap).is_ok(),
         "seed {seed}: the walkthrough did not finish chapter one: {:?}",
         walk.at
     );
@@ -771,7 +771,7 @@ impl RunFile {
 /// next ring with their wardenship.
 pub fn timeline(seed: u64, persona: Persona, hours: i64) {
     let (mut e, mut bot) = new_game(seed, persona);
-    println!("hour owned ring squads ops claimable next_ring_warden");
+    println!("hour owned ring squads ops claimable stock[scrap,parts,intel,crystal] armory[level+breaks] next_ring_warden");
     for h in 1..=hours {
         if persona.acts(h - 1) {
             bot.step(&mut e);
@@ -784,12 +784,20 @@ pub fn timeline(seed: u64, persona: Persona, hours: i64) {
             .map(|t| cy.tile(t).warden)
             .filter(|w| *w > 0)
             .collect();
+        let r = &cy.resources;
+        let armory: Vec<String> = cy
+            .armory
+            .values()
+            .map(|t| format!("{}+{}", t.level, t.breaks))
+            .collect();
         println!(
-            "{h} {} {deepest} {} {} {} {:?}",
+            "{h} {} {deepest} {} {} {} {:?} [{}] {:?}",
             cy.owned_tiles().count(),
             cy.manned_squads().count(),
             cy.roster_size(),
             cy.tiles().filter(|&(i, _)| cy.is_claimable(i)).count(),
+            [r.scrap, r.parts, r.intel, r.crystal],
+            armory.join(" "),
             warden
         );
     }
@@ -816,7 +824,17 @@ mod tests {
                 e.advance(T0 + h * 3600);
             }
             assert!(e.state.cycle.unlocks.is_some(), "{}", style.name());
-            assert!(!bot.used().contains_key("research"), "{}", style.name());
+            // Random maps have plots that used to be an archive, so research may open by
+            // owning one; what must hold is that nothing locked got through.
+            let research_open = idle_engine::mech::unlocks::system_open(
+                &e.state,
+                idle_engine::data::unlocks::System::Research,
+            );
+            assert!(
+                research_open || !bot.used().contains_key("research"),
+                "{}",
+                style.name()
+            );
         }
     }
 

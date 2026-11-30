@@ -14,6 +14,8 @@ use std::collections::VecDeque;
 
 pub struct GeneratedMap {
     pub tiles: Vec<Tile>,
+    /// The tiles owned from the start (the HQ).
+    pub owned: Vec<u16>,
     pub districts: Vec<District>,
 }
 
@@ -27,8 +29,6 @@ impl GeneratedMap {
 fn blank_tile(terrain: Terrain) -> Tile {
     Tile {
         terrain,
-        district: None,
-        owned: false,
         warden: 0,
         revealed: false,
         natives: 0,
@@ -120,8 +120,13 @@ fn place_rifts(rng: &mut Rng, tiles: &mut [Tile]) {
         if r < 2 || tiles[i as usize].terrain != Terrain::City {
             continue;
         }
-        // Outer rings are likelier.
-        if !rng.chance_bp(1500 * r) {
+        // The first one is close in (ring 2 or 3): crystal, which the first armory breakthrough
+        // needs, is within reach on every map. After it, outer rings are likelier.
+        if placed == 0 {
+            if r > 3 {
+                continue;
+            }
+        } else if !rng.chance_bp(1500 * r) {
             continue;
         }
         if geom::neighbors(i).any(|n| tiles[n as usize].terrain == Terrain::Rift) {
@@ -228,9 +233,6 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
         let id = out.len() as u16;
         let mut tiles_sorted = g.clone();
         tiles_sorted.sort();
-        for &t in &tiles_sorted {
-            tiles[t as usize].district = Some(id);
-        }
         let name = names
             .get(id as usize)
             .map(|&i| Text::item("names.district", i))
@@ -250,6 +252,7 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
             flavor,
             contiguous: false,
             ever_contiguous: false,
+            formal: true,
         });
     }
     out
@@ -315,13 +318,30 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
     let mut danger_rng = Rng::new(seed ^ 0x9e37_79b9_7f4a_7c15);
     let [danger_lo, danger_hi] = b.tile_danger_bp;
 
+    // 旧址 (former uses) draw from their own stream too: some city plots used to be a building
+    // that makes something, and that kind of building does better there (`mech::economy`).
+    let mut former_rng = Rng::new(seed ^ 0x5bd1_e995_c2b2_ae35);
+    let makers: Vec<&str> = c
+        .facilities
+        .iter()
+        .filter(|f| !f.output.is_empty())
+        .map(|f| f.id.as_str())
+        .collect();
+    for t in tiles.iter_mut().filter(|t| t.terrain == Terrain::City) {
+        let pick = former_rng.below(makers.len().max(1) as u32) as usize;
+        if former_rng.chance_bp(b.former_share_bp) && !makers.is_empty() {
+            t.former = Some(makers[pick].to_string());
+        }
+    }
+
+    let mut owned = Vec::new();
     for i in 0..TILES as u16 {
         let r = pressure::level_at(i);
         let t = &mut tiles[i as usize];
         t.revealed = ring(i) <= 1;
         match t.terrain {
             Terrain::Hq => {
-                t.owned = true;
+                owned.push(i);
                 t.warden = balance().warden_max;
                 t.revealed = true;
             }
@@ -359,7 +379,11 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
             }
         }
     }
-    GeneratedMap { tiles, districts }
+    GeneratedMap {
+        tiles,
+        owned,
+        districts,
+    }
 }
 
 pub fn preview(seed: u64, modifier: &str) -> MapPreview {
@@ -384,38 +408,85 @@ pub fn preview(seed: u64, modifier: &str) -> MapPreview {
     }
 }
 
+/// One tile of a fixed map as its legend entry writes it.
+fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps::MapDef) {
+    use crate::data::maps::MapTerrain;
+    let b = balance();
+    t.terrain = match d.terrain {
+        MapTerrain::Hq => Terrain::Hq,
+        MapTerrain::City => Terrain::City,
+        MapTerrain::Barrier => Terrain::Barrier,
+    };
+    t.revealed = d.revealed;
+    t.former = d.former.clone();
+    match d.terrain {
+        MapTerrain::Hq => {
+            t.warden = b.warden_max;
+            t.revealed = true;
+            t.level = Some(d.level.unwrap_or(0));
+        }
+        MapTerrain::Barrier => t.level = Some(d.level.unwrap_or(0)),
+        MapTerrain::City => {
+            t.level = Some(d.level.unwrap_or(map.level));
+            t.warden = d.warden.unwrap_or(map.warden);
+            t.danger_bp = d.danger_bp.unwrap_or(10_000);
+            t.natives = d.natives;
+            t.waves = d.waves.clone();
+        }
+    }
+}
+
+/// The tiles of a fixed map that wait behind script entry `entry`: each is laid down now, shown,
+/// and joins its district. Returns the tiles opened.
+pub fn open(
+    cy: &mut crate::mech::state::Cycle,
+    map: &crate::data::maps::MapDef,
+    entry: &str,
+) -> Vec<u16> {
+    let mut opened = Vec::new();
+    for i in 0..TILES as u16 {
+        let Some(d) = map.tile(i).filter(|d| d.behind.as_deref() == Some(entry)) else {
+            continue;
+        };
+        let t = cy.tile_mut(i);
+        lay(t, d, map);
+        t.revealed = true;
+        if let Some(k) = d.district {
+            let tiles = &mut cy.district_mut(k).tiles;
+            if !tiles.contains(&i) {
+                tiles.push(i);
+                tiles.sort_unstable();
+            }
+        }
+        opened.push(i);
+    }
+    if !opened.is_empty() {
+        // District membership changed: the lookup is rebuilt on its next use.
+        cy.zoning = Default::default();
+    }
+    opened
+}
+
 /// A fixed map (`maps.json`) laid on the board: its grid in the middle, barrier all around.
 /// Every tile on it carries its own 难度档 (`Tile::level`); the HQ is owned.
 pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
     use crate::data::maps::MapTerrain;
     let b = balance();
     let mut tiles: Vec<Tile> = (0..TILES).map(|_| blank_tile(Terrain::Barrier)).collect();
+    let mut owned = Vec::new();
+    let mut zone: Vec<Option<u16>> = vec![None; TILES];
     for i in 0..TILES as u16 {
         let Some(d) = map.tile(i) else { continue };
-        let t = &mut tiles[i as usize];
-        t.terrain = match d.terrain {
-            MapTerrain::Hq => Terrain::Hq,
-            MapTerrain::City => Terrain::City,
-            MapTerrain::Barrier => Terrain::Barrier,
-        };
-        t.revealed = d.revealed;
-        t.former = d.former.clone();
-        match d.terrain {
-            MapTerrain::Hq => {
-                t.owned = true;
-                t.warden = b.warden_max;
-                t.revealed = true;
-                t.level = Some(d.level.unwrap_or(0));
-            }
-            MapTerrain::Barrier => t.level = Some(d.level.unwrap_or(0)),
-            MapTerrain::City => {
-                t.level = Some(d.level.unwrap_or(map.level));
-                t.warden = d.warden.unwrap_or(map.warden);
-                t.danger_bp = d.danger_bp.unwrap_or(10_000);
-                t.natives = d.natives;
-                t.district = d.district;
-                t.waves = d.waves.clone();
-            }
+        // A later chapter's tile: barrier until its script entry fires (`open`).
+        if d.behind.is_some() {
+            continue;
+        }
+        lay(&mut tiles[i as usize], d, map);
+        if d.terrain == MapTerrain::Hq {
+            owned.push(i);
+        }
+        if d.terrain == MapTerrain::City {
+            zone[i as usize] = d.district;
         }
     }
     let professions: Vec<String> = content().professions.iter().map(|p| p.id.clone()).collect();
@@ -426,7 +497,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
         .map(|(k, d)| {
             let id = k as u16;
             let members: Vec<u16> = (0..TILES as u16)
-                .filter(|i| tiles[*i as usize].district == Some(id))
+                .filter(|i| zone[*i as usize] == Some(id))
                 .collect();
             District {
                 id,
@@ -442,15 +513,31 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
                 flavor: d.flavor.clone(),
                 contiguous: false,
                 ever_contiguous: false,
+                formal: true,
             }
         })
         .collect();
-    GeneratedMap { tiles, districts }
+    GeneratedMap {
+        tiles,
+        owned,
+        districts,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn some_city_plots_have_a_former_use_that_makes_something() {
+        let m = generate(99, "static_turbulence");
+        let c = content();
+        let former: Vec<&str> = m.tiles.iter().filter_map(|t| t.former.as_deref()).collect();
+        assert!(!former.is_empty());
+        for id in former {
+            assert!(!c.facility(id).unwrap().output.is_empty(), "{id}");
+        }
+    }
 
     #[test]
     fn same_seed_same_map() {
@@ -473,6 +560,12 @@ mod tests {
                 .filter(|t| t.terrain == Terrain::Rift)
                 .count();
             assert!((6..=12).contains(&rifts), "seed {seed}: {rifts} rifts");
+            let near = g
+                .tiles
+                .iter()
+                .enumerate()
+                .any(|(i, t)| t.terrain == Terrain::Rift && ring(i as u16) <= 3);
+            assert!(near, "seed {seed}: no rift within ring 3");
             assert_eq!(
                 g.tiles
                     .iter()
@@ -492,7 +585,7 @@ mod tests {
             for (i, t) in g.tiles.iter().enumerate() {
                 if t.terrain == Terrain::City {
                     assert!(
-                        t.district.is_some(),
+                        g.districts.iter().any(|d| d.tiles.contains(&(i as u16))),
                         "seed {seed}: city tile {i} without district"
                     );
                 }
@@ -500,7 +593,7 @@ mod tests {
                     assert!(!t.waves.is_empty(), "seed {seed}: tile {i} has no enemies");
                 }
             }
-            assert!(g.tiles[geom::HQ as usize].owned);
+            assert_eq!(g.owned, [geom::HQ]);
         }
     }
 

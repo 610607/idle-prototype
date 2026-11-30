@@ -2,8 +2,12 @@
   "_doc": "Standard walkthrough of tutorial chapter one (docs/balance-eval.md, docs/design-v2-stage3.md S8): one game of evalkit/src/tutorial.rs's bot, every accepted command with its moment (seconds from the start). cargo test replays it on the same think grid (standard_walkthrough_still_finishes_chapter_one): a refused command, the gate not won by `end`, or a milestone outside `windows` fails. Re-record: cargo run --release --example eval -- tutorial --record (keeps the windows; a new milestone gets two thirds to one and a half times its moment).",
   "seed": 0,
   "think": 5,
-  "end": 40,
+  "end": 70,
   "windows": {
+    "archive": [
+      43,
+      97
+    ],
     "clinic": [
       5,
       15
@@ -13,16 +17,36 @@
       30
     ],
     "first_advance": [
-      0,
-      5
+      16,
+      38
     ],
     "first_claim": [
       0,
       10
     ],
+    "first_dispatch": [
+      0,
+      5
+    ],
+    "first_equip": [
+      43,
+      97
+    ],
     "first_heal": [
       5,
       15
+    ],
+    "first_pick": [
+      46,
+      105
+    ],
+    "first_reaction": [
+      30,
+      67
+    ],
+    "first_research": [
+      43,
+      97
     ],
     "first_win": [
       0,
@@ -31,6 +55,18 @@
     "gate_won": [
       23,
       53
+    ],
+    "gear": [
+      43,
+      97
+    ],
+    "low_hp": [
+      46,
+      105
+    ],
+    "nest_won": [
+      53,
+      120
     ],
     "office_founded": [
       16,
@@ -50,14 +86,23 @@
     ]
   },
   "recorded": {
+    "archive": 50,
     "clinic": 10,
     "dispatch_office": 20,
-    "first_advance": 0,
+    "first_advance": 30,
     "first_claim": 5,
+    "first_dispatch": 0,
+    "first_equip": 55,
     "first_heal": 10,
+    "first_pick": 55,
+    "first_reaction": 40,
+    "first_research": 50,
     "first_win": 5,
-    "gate_won": 35,
-    "office_founded": 25,
+    "gate_won": 30,
+    "gear": 55,
+    "low_hp": 55,
+    "nest_won": 65,
+    "office_founded": 30,
     "scrapyard": 5,
     "striker": 20,
     "striker_hired": 20
@@ -66,7 +111,7 @@
     {
       "t": 0,
       "cmd": {
-        "cmd": "advance",
+        "cmd": "dispatch",
         "squad": 2,
         "tile": 143
       }
@@ -81,7 +126,7 @@
     {
       "t": 5,
       "cmd": {
-        "cmd": "advance",
+        "cmd": "dispatch",
         "squad": 2,
         "tile": 141
       }
@@ -103,7 +148,7 @@
     {
       "t": 10,
       "cmd": {
-        "cmd": "advance",
+        "cmd": "dispatch",
         "squad": 2,
         "tile": 127
       }
@@ -118,7 +163,7 @@
     {
       "t": 15,
       "cmd": {
-        "cmd": "advance",
+        "cmd": "dispatch",
         "squad": 2,
         "tile": 126
       }
@@ -134,7 +179,7 @@
       "t": 20,
       "cmd": {
         "cmd": "hire",
-        "candidate": 26
+        "candidate": 22
       }
     },
     {
@@ -147,20 +192,42 @@
     {
       "t": 20,
       "cmd": {
-        "cmd": "advance",
+        "cmd": "dispatch",
+        "squad": 2,
+        "tile": 112
+      }
+    },
+    {
+      "t": 25,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 112
+      }
+    },
+    {
+      "t": 25,
+      "cmd": {
+        "cmd": "dispatch",
         "squad": 2,
         "tile": 97
       }
     },
     {
-      "t": 25,
+      "t": 30,
+      "cmd": {
+        "cmd": "hire",
+        "candidate": 32
+      }
+    },
+    {
+      "t": 30,
       "cmd": {
         "cmd": "found_department",
         "department": "dispatch_office"
       }
     },
     {
-      "t": 25,
+      "t": 30,
       "cmd": {
         "cmd": "heal",
         "op": 1
@@ -169,10 +236,89 @@
     {
       "t": 30,
       "cmd": {
+        "cmd": "advance",
+        "squad": 2,
+        "tile": 99
+      }
+    },
+    {
+      "t": 35,
+      "cmd": {
         "cmd": "set_med_line",
         "on": true,
         "below_pct": 50,
         "reserve": 5
+      }
+    },
+    {
+      "t": 35,
+      "cmd": {
+        "cmd": "heal",
+        "op": 21
+      }
+    },
+    {
+      "t": 40,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 50,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 99
+      }
+    },
+    {
+      "t": 50,
+      "cmd": {
+        "cmd": "research"
+      }
+    },
+    {
+      "t": 50,
+      "cmd": {
+        "cmd": "advance",
+        "squad": 2,
+        "tile": 100
+      }
+    },
+    {
+      "t": 55,
+      "cmd": {
+        "cmd": "pick_doctrine",
+        "doctrine": "plating"
+      }
+    },
+    {
+      "t": 55,
+      "cmd": {
+        "cmd": "equip",
+        "op": 31,
+        "item": "tuning_fork"
+      }
+    },
+    {
+      "t": 55,
+      "cmd": {
+        "cmd": "advance",
+        "squad": 2,
+        "tile": 115
+      }
+    },
+    {
+      "t": 60,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 60,
+      "cmd": {
+        "cmd": "research"
       }
     }
   ]

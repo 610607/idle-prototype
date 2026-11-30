@@ -7,7 +7,7 @@ use crate::data::hooks;
 use crate::data::{balance, content, DoctrineDef, OrgPerks};
 use crate::mech::actions::ActResult;
 use crate::mech::attrs;
-use crate::mech::combat::{BattleInput, BattleReport};
+use crate::mech::battle::{BattleInput, BattleReport};
 use crate::mech::state::*;
 use crate::{l10n, t, txt};
 
@@ -107,6 +107,21 @@ pub fn reroll(state: &mut GameState) -> ActResult {
 fn draw(state: &mut GameState, hub_first: bool) -> Vec<String> {
     let mut pool: Vec<&DoctrineDef> = pool(state);
     let mut offers = Vec::new();
+    // A fixed map's first draw is written on the map.
+    let fixed = state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .map(|m| &m.first_draw)
+        .filter(|f| hub_first && state.cycle.research_count == 1 && !f.is_empty());
+    if let Some(f) = fixed {
+        return f
+            .iter()
+            .filter(|id| !state.cycle.holds_doctrine(id))
+            .cloned()
+            .collect();
+    }
     if hub_first {
         if let Some(i) = pool.iter().position(|d| d.id == HUB) {
             offers.push(pool.remove(i).id.clone());
@@ -191,11 +206,13 @@ pub fn apply<S: AsRef<str>>(held: impl IntoIterator<Item = S>, input: &mut Battl
         let Some(d) = c.doctrine(id) else {
             continue;
         };
-        for u in input.allies.iter_mut().filter(|u| !u.fixture) {
+        for u in input.allies.iter_mut().filter(|u| !u.support()) {
             for e in &d.effects {
                 match attrs::Mod::of_effect(e) {
                     Some(m) => attrs::put(u, [m]),
-                    None => u.effects.push((format!("doctrine:{id}"), e.clone())),
+                    None => u
+                        .effects
+                        .push((crate::mech::battle::Source::doctrine(id), e.clone())),
                 }
             }
         }
@@ -228,7 +245,7 @@ pub fn note(state: &mut GameState, report: &BattleReport) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::TraitEffect;
+    use crate::data::sentence::{Sentence, Switch};
     use crate::mech::sim::{choose_map, collapse, new_game};
 
     fn started(seed: u64) -> GameState {
@@ -295,23 +312,22 @@ mod tests {
             .map(|o| crate::mech::operative::spec(o, s.cycle.equipment(o)))
             .collect();
         let tile = crate::kernel::geom::neighbors(crate::kernel::geom::HQ)
-            .find(|n| !s.cycle.tile(*n).owned)
+            .find(|n| !s.cycle.is_owned(*n))
             .unwrap();
         let input = crate::mech::routes::route_battle(&s, &specs, tile, false);
         for (u, base) in input.allies.iter().zip(&specs) {
             assert_eq!(u.max_hp, base.max_hp + 12);
             assert_eq!(u.def, base.def + 3);
-            assert!(u
-                .effects
-                .iter()
-                .any(|(src, e)| src == "doctrine:react" && *e == TraitEffect::TagReactions));
+            assert!(u.effects.iter().any(|(src, e)| *src
+                == crate::mech::battle::Source::doctrine("react")
+                && *e == Sentence::rule(Switch::TagReactions)));
         }
     }
 
     #[test]
     fn reactions_light_up_the_codex_once() {
         let mut s = started(5);
-        let mut report = crate::mech::combat::simulate(&crate::mech::routes::route_battle(
+        let mut report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
             &s,
             &[],
             crate::kernel::geom::neighbors(crate::kernel::geom::HQ)

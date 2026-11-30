@@ -1,12 +1,14 @@
 //! Operatives: 底子 (nine fixed attributes), 本事 (skills and traits), 装备 (one item).
 //! No levels or XP; experience grows new traits from what they actually do.
 
-use crate::data::{content, Stat, TraitEffect};
+use crate::data::defs::Deploy;
+use crate::data::sentence::{self, MapMark, Sentence};
+use crate::data::{content, Stat};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
-use crate::mech::combat::UnitSpec;
+use crate::mech::battle::UnitSpec;
 use crate::mech::state::{Fighter, Operative, Persona, State};
 use crate::txt;
 
@@ -97,7 +99,7 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
         stats,
         traits,
         exp_traits: vec![],
-        gambits: class.gambits.clone(),
+        orders: crate::data::sentence::orders_of(&class.gambits),
         counters: Default::default(),
         special: if class.side == "special" {
             Some(class_id.to_string())
@@ -122,7 +124,7 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
 /// tagged with their source id. The item is passed in because an operative only stores which item
 /// entity it carries: callers with a state ask `Cycle::equipment`, callers measuring a what-if
 /// pass whatever they are trying.
-pub fn effects(op: &Operative, item: Option<&str>) -> Vec<(String, TraitEffect)> {
+pub fn effects(op: &Operative, item: Option<&str>) -> Vec<(String, Sentence)> {
     let c = content();
     let mut out = Vec::new();
     let p = op.persona();
@@ -182,9 +184,10 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
     let c = content();
     let class = &c.classes[op.class()];
     let a = attrs_of(&probe(op, item), &Scene::bare());
-    let mut gambits = op.persona().gambits.clone();
-    gambits.truncate(tactic_slots(op).max(1));
+    let mut orders = op.persona().orders.clone();
+    orders.truncate(tactic_slots(op).max(1));
     UnitSpec {
+        entity: Some(op.id),
         key: format!("op:{}", op.id.0),
         def_id: op.class().to_string(),
         name: op.persona().name.render(),
@@ -198,31 +201,39 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
         pp: a.pp,
         stats: a.stats,
         skills: class.skills.clone(),
-        gambits,
+        orders,
         effects: effects(op, item)
             .into_iter()
-            .filter(|(_, e)| !matches!(e, TraitEffect::Stat { .. }))
+            .filter(|(_, e)| !e.only_stats())
+            .map(|(s, e)| (s.into(), e))
             .collect(),
         start_tags: vec![],
-        fixture: false,
+        deploy: Deploy::Field,
         damage: 0,
     }
 }
 
 /// Map-layer effects an operative carries (routes / garrisons).
-pub fn has_map_effect(
-    op: &Operative,
-    item: Option<&str>,
-    f: impl Fn(&TraitEffect) -> bool,
-) -> bool {
-    effects(op, item).iter().any(|(_, e)| f(e))
+pub fn has_map_effect(op: &Operative, item: Option<&str>, f: impl Fn(&MapMark) -> bool) -> bool {
+    // Read in place: this is asked for every garrison at every settlement.
+    let c = content();
+    let p = op.persona();
+    p.traits
+        .iter()
+        .chain(p.exp_traits.iter())
+        .filter_map(|t| c.traits.get(t))
+        .any(|d| sentence::marked(&d.effects, &f))
+        || item
+            .and_then(|eq| c.equip(eq))
+            .is_some_and(|d| sentence::marked(&d.effects, &f))
 }
 
 pub fn reveal_bonus(op: &Operative, item: Option<&str>) -> i32 {
     effects(op, item)
         .iter()
-        .map(|(_, e)| match e {
-            TraitEffect::RevealBonus { tiles } => *tiles,
+        .flat_map(|(_, e)| &e.then)
+        .map(|o| match o {
+            sentence::Outcome::Map(MapMark::RevealBonus(tiles)) => *tiles,
             _ => 0,
         })
         .sum()
@@ -308,9 +319,6 @@ mod tests {
         let op = generate(&mut Rng::new(1), 7, "old_postman", &origin());
         assert!(op.persona().traits.contains(&"barrier_runner".to_string()));
         assert_eq!(op.persona().rarity, 3);
-        assert!(has_map_effect(&op, None, |e| matches!(
-            e,
-            TraitEffect::CrossBarrier
-        )));
+        assert!(has_map_effect(&op, None, |e| *e == MapMark::CrossBarrier));
     }
 }

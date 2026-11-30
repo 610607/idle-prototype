@@ -15,9 +15,10 @@
 #[allow(dead_code)]
 use evalkit::synergy;
 
-use idle_engine::data::{balance, Row, Tag, TraitEffect};
+use idle_engine::data::sentence::{Sentence, Switch};
+use idle_engine::data::{balance, Row, Tag};
 use idle_engine::kernel::geom::ring;
-use idle_engine::mech::combat::{self, enemy_spec, BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::battle::{self, enemy_spec, BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::defense::militia_units;
 use idle_engine::mech::state::Terrain;
 use idle_engine::{mech::mapgen, mech::operative};
@@ -44,13 +45,7 @@ const SHORT: [&str; 8] = [
     "工兵",
 ];
 
-fn fixture(
-    key: &str,
-    name: &str,
-    atk: i32,
-    skills: &[&str],
-    effects: Vec<TraitEffect>,
-) -> UnitSpec {
+fn fixture(key: &str, name: &str, atk: i32, skills: &[&str], effects: Vec<Sentence>) -> UnitSpec {
     UnitSpec {
         key: key.into(),
         def_id: String::new(),
@@ -65,10 +60,11 @@ fn fixture(
         pp: 1,
         stats: [55; 9],
         skills: skills.iter().map(|s| s.to_string()).collect(),
-        gambits: vec![],
-        effects: effects.into_iter().map(|e| (key.to_string(), e)).collect(),
+        orders: vec![],
+        effects: effects.into_iter().map(|e| (key.into(), e)).collect(),
         start_tags: vec![],
-        fixture: true,
+        deploy: idle_engine::data::defs::Deploy::Support,
+        entity: None,
         damage: 0,
     }
 }
@@ -123,13 +119,13 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 None,
             ));
         }
-        allies.extend(militia_units(8));
+        allies.extend(militia_units(8, 0));
         let mut ally_tags = vec![];
         let mut enemy_tags = vec![];
-        let mut grounding = 0;
+        let mut grounding = None;
         let has = |k: usize| mask & (1 << k) != 0;
         if has(0) {
-            enemy_tags.push((Tag::Mark, 1));
+            enemy_tags.push((Tag::named("mark").unwrap(), 1));
             allies.push(fixture(
                 "watchtower",
                 "瞭望塔",
@@ -139,7 +135,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         if has(1) {
-            grounding = 1;
+            grounding = battle::Grounding::of("grounding_grid", 1);
             allies.push(fixture(
                 "grounding_grid",
                 "接地网",
@@ -149,7 +145,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         if has(2) {
-            ally_tags.push((Tag::Fortify, 1));
+            ally_tags.push((Tag::named("fortify").unwrap(), 1));
             allies.push(fixture(
                 "barricade",
                 "路障",
@@ -159,9 +155,8 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
             ));
         }
         if has(3) {
-            for a in allies.iter_mut().filter(|a| !a.fixture) {
-                a.effects
-                    .push(("clinic".into(), TraitEffect::Regen { bp: 600 }));
+            for a in allies.iter_mut().filter(|a| !a.support()) {
+                a.effects.push(("clinic".into(), Sentence::regen(600)));
             }
         }
         if has(4) {
@@ -170,17 +165,17 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 "研究所",
                 1,
                 &[],
-                vec![TraitEffect::TagReactions],
+                vec![Sentence::rule(Switch::TagReactions)],
             ));
         }
         for t in tiles {
-            let r = combat::simulate(&BattleInput {
+            let r = battle::simulate(&BattleInput {
                 kind: BattleKind::Surge,
                 allies: allies.clone(),
                 waves: t.waves.clone(),
                 ally_tags: ally_tags.clone(),
                 enemy_tags: enemy_tags.clone(),
-                grounding,
+                grounding: grounding.clone(),
                 defense: true,
                 record: false,
             });

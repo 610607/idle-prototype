@@ -108,7 +108,7 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
         state.cycle.tile_mut(t).staff = g.staff;
     }
     if g.residents > 0 {
-        if let Some(d) = g.tile.and_then(|t| state.cycle.tile(t).district) {
+        if let Some(d) = g.tile.and_then(|t| state.cycle.district_of(t)) {
             state.cycle.district_mut(d).population += g.residents;
         }
     }
@@ -136,6 +136,16 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     for u in &g.unlock {
         crate::mech::unlocks::grant(state, u);
     }
+    if let Some(d) = &g.doctrine {
+        if !state.cycle.holds_doctrine(d) {
+            state.cycle.hold_doctrine(d);
+        }
+    }
+    if let Some(x) = &g.item {
+        state.cycle.stash(x);
+    }
+    // The part of the map that waited behind this entry.
+    crate::mech::mapgen::open(&mut state.cycle, map, &e.id);
     let now = state.time;
     let s = state.cycle.script.as_mut().unwrap();
     s.fired.push(e.id.clone());

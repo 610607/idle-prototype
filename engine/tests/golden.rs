@@ -8,16 +8,17 @@
 //! `GOLDEN_BLESS=1 cargo test --test golden` and commit the file.
 //!
 //! The inputs come from the game's own builders (`routes::route_battle`, `defense::surge_setup`,
-//! `combat::enemy_spec`, `operative::spec`) on one fixed game, so the way a battle is put together
+//! `battle::enemy_spec`, `operative::spec`) on one fixed game, so the way a battle is put together
 //! (attributes, doctrines, armory, facilities, militia) is under the digest too. Everything that
 //! reaches into the state's shape is in the helpers of the first section: when the shape changes,
 //! those are the only places to adapt, and the digests say whether the battles stayed the same.
+use idle_engine::data::sentence::of_gambit;
 use idle_engine::data::{balance, content, Act, Cond, Gambit, Target};
 use idle_engine::kernel::geom::{self, TILES};
 use idle_engine::kernel::hash::fnv64;
 use idle_engine::kernel::rng::Rng;
 use idle_engine::mech::armory::Track;
-use idle_engine::mech::combat::{self, BattleInput, BattleKind, BattleReport, Outcome, UnitSpec};
+use idle_engine::mech::battle::{self, BattleInput, BattleKind, BattleReport, Outcome, UnitSpec};
 use idle_engine::mech::commands::{self, Command};
 use idle_engine::mech::state::{GameState, SpecialKind, Terrain};
 use idle_engine::mech::{defense, economy, operative, routes, sim};
@@ -236,11 +237,7 @@ fn matrix() -> Vec<(String, BattleInput)> {
     let bare = surge(&held, tile);
     out.push(("surge/bare".into(), bare.clone()));
     for f in &c.facilities {
-        if f.defender_tags.is_empty()
-            && f.enemy_tags.is_empty()
-            && f.fixture.is_none()
-            && f.grounding == 0
-        {
+        if f.defence.is_empty() && f.fixture.is_none() {
             continue;
         }
         let mut s = held.clone();
@@ -250,7 +247,7 @@ fn matrix() -> Vec<(String, BattleInput)> {
         let shows = input.ally_tags != bare.ally_tags
             || input.enemy_tags != bare.enemy_tags
             || input.grounding != bare.grounding
-            || input.allies.iter().any(|u| u.fixture)
+            || input.allies.iter().any(|u| u.support())
             || input.allies[0].effects.len() != bare.allies[0].effects.len();
         assert!(shows, "facility {} does not reach the surge", f.id);
         out.push((format!("surge/{}", f.id), input));
@@ -261,7 +258,7 @@ fn matrix() -> Vec<(String, BattleInput)> {
     // Militia alone in 1, 2 and 3 units against the surge the held tile gets.
     let per = balance().militia_per_unit.max(1);
     for n in 1..=3 {
-        let allies = defense::militia_units((n - 1) * per + 2);
+        let allies = defense::militia_units((n - 1) * per + 2, 0);
         assert_eq!(allies.len(), n as usize);
         out.push((
             format!("militia/{n}"),
@@ -287,9 +284,12 @@ fn matrix() -> Vec<(String, BattleInput)> {
     ));
     // Emergency retreat: the same fight, the first of the crew calls it when hurt.
     let mut hurt = squad.clone();
-    hurt[0].gambits.insert(
+    hurt[0].orders.insert(
         0,
-        gambit(Cond::SelfHpBelow { pct: 60 }, Act::RetreatEmergency),
+        of_gambit(&gambit(
+            Cond::SelfHpBelow { pct: 60 },
+            Act::RetreatEmergency,
+        )),
     );
     out.push((
         "retreat/emergency".into(),
@@ -304,8 +304,8 @@ fn matrix() -> Vec<(String, BattleInput)> {
         .expect("a tile with more than one wave");
     let mut careful = veterans(&squad, 6, 2);
     careful[1]
-        .gambits
-        .push(gambit(Cond::Always, Act::RetreatPlanned));
+        .orders
+        .push(of_gambit(&gambit(Cond::Always, Act::RetreatPlanned)));
     out.push((
         "retreat/planned".into(),
         routes::route_battle(&s0, &careful, deep, true),
@@ -362,7 +362,7 @@ fn battles_match_the_golden_file() {
     );
     let now: Vec<Case> = matrix()
         .iter()
-        .map(|(name, input)| case(name, &combat::simulate(input)))
+        .map(|(name, input)| case(name, &battle::simulate(input)))
         .collect();
     let mut names: Vec<&str> = now.iter().map(|c| c.name.as_str()).collect();
     names.sort();

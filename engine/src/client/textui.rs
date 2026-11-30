@@ -11,7 +11,7 @@ use crate::client::view::{OpView, View};
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Stat, Tag, Target};
 use crate::kernel::geom;
-use crate::mech::combat::Outcome;
+use crate::mech::battle::Outcome;
 use crate::mech::commands::Command;
 use crate::mech::state::{Dial, Phase};
 use crate::t;
@@ -71,10 +71,13 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Garrison { .. }
         | Command::Claim { .. }
         | Command::Build { .. }
+        | Command::UpgradeBuilding { .. }
+        | Command::PlaceBuilding { .. }
         | Command::Counter { .. }
         | Command::Abandon { .. }
         | Command::Hire { .. }
         | Command::SetPolicy { .. }
+        | Command::SetFormal { .. }
         | Command::Research
         | Command::Reroll
         | Command::PickDoctrine { .. }
@@ -85,6 +88,9 @@ pub fn reach(cmd: &Command) -> Reach {
         Command::SetSquad { .. }
         | Command::SetDial { .. }
         | Command::Dismiss { .. }
+        | Command::MoveBuilding { .. }
+        | Command::StoreBuilding { .. }
+        | Command::Zone { .. }
         | Command::Customize { .. }
         | Command::Retire { .. }
         | Command::SetPriority { .. }
@@ -123,6 +129,21 @@ pub fn samples() -> Vec<Command> {
             tile: 97,
             facility: Some("scrapyard".into()),
         },
+        Command::SetFormal {
+            district: 3,
+            on: true,
+        },
+        Command::Zone {
+            tile: 97,
+            district: 3,
+        },
+        Command::MoveBuilding { from: 97, to: 98 },
+        Command::StoreBuilding { tile: 97 },
+        Command::UpgradeBuilding { tile: 97 },
+        Command::PlaceBuilding {
+            tile: 97,
+            facility: "scrapyard".into(),
+        },
         Command::Counter { tile: 97 },
         Command::Abandon { tile: 97 },
         Command::SetDial {
@@ -155,7 +176,9 @@ pub fn samples() -> Vec<Command> {
             op: 2,
             gambits: vec![Gambit {
                 cond: Cond::EnemyCountAtLeast { n: 2 },
-                cond2: Some(Cond::EnemyHasTag { tag: Tag::Mark }),
+                cond2: Some(Cond::EnemyHasTag {
+                    tag: crate::data::hooks::mark(),
+                }),
                 act: Act::Skill {
                     skill: "skill_id".into(),
                 },
@@ -747,13 +770,22 @@ fn former(f: Option<&str>) -> String {
     match f {
         None => String::new(),
         Some("housing") => t!("cli.board.former_housing"),
-        Some(id) => t!(
-            "cli.board.former",
-            name = content()
-                .facility(id)
+        Some(id) => {
+            let def = content().facility(id);
+            let name = def
                 .map(|x| x.name.clone())
-                .unwrap_or_else(|| id.to_string())
-        ),
+                .unwrap_or_else(|| id.to_string());
+            // 旧址对口: a building that makes something does better on its old plot.
+            if def.is_some_and(|x| !x.output.is_empty()) {
+                t!(
+                    "cli.board.former_bonus",
+                    name = name,
+                    pct = crate::data::balance().former_bonus_bp / 100
+                )
+            } else {
+                t!("cli.board.former", name = name)
+            }
+        }
     }
 }
 
@@ -1150,6 +1182,17 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             ),
         );
     }
+    if !v.depot.is_empty() {
+        let names: Vec<String> = v
+            .depot
+            .iter()
+            .map(|d| crate::l10n::name("facility", d).render())
+            .collect();
+        line(
+            &mut o,
+            t!("cli.board.depot", list = names.join(&t!("cli.sep.comma"))),
+        );
+    }
     if let (Some(p), true) = (&v.claim_price, v.shows(System::Claim)) {
         line(
             &mut o,
@@ -1289,6 +1332,8 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             .unwrap_or_else(|| t!("cli.board.never"));
         let state = if s.force {
             t!("cli.board.force_next")
+        } else if let Some(d) = s.running.as_ref().and_then(|r| r.deploy_secs) {
+            t!("cli.board.deploying", mins = d / 60)
         } else if s.running.is_some() {
             t!("cli.board.on_road")
         } else if !s.members.is_empty()
@@ -1318,7 +1363,10 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 } else {
                     list(&members)
                 },
-                route = if route.is_empty() {
+                route = if route.is_empty() && !s.parked.is_empty() {
+                    let kept: Vec<String> = s.parked.iter().map(|x| geom::label(*x)).collect();
+                    t!("cli.board.parked", route = kept.join("→"))
+                } else if route.is_empty() {
                     t!("cli.board.no_route")
                 } else {
                     route.join("→")
@@ -1336,6 +1384,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         );
         if let Some(a) = &s.advance {
             line(&mut o, advance_line(a));
+        }
+        if let Some(l) = e.preview_laps(s.id, None) {
+            line(&mut o, laps_line(&l));
         }
     }
     let front: Vec<String> = v
@@ -1524,8 +1575,41 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     .as_ref()
                     .map(|p| t!("cli.board.policy", p = p))
                     .unwrap_or_default()
+                    + &if d.formal {
+                        String::new()
+                    } else {
+                        t!("cli.board.side_street")
+                    }
             ),
         );
+        // 街区专精: per category, how many count and what the tier reached pays.
+        for sp in &d.specialty {
+            let pays = if sp.tier == 0 {
+                t!("cli.board.specialty_none")
+            } else {
+                t!(
+                    "cli.board.specialty_pays",
+                    tier = sp.tier,
+                    output = sp.output_bp / 100,
+                    trust = sp.trust,
+                    militia = sp.militia_pct
+                )
+            };
+            let next = sp
+                .next
+                .map(|n| t!("cli.board.specialty_next", n = n))
+                .unwrap_or_default();
+            line(
+                &mut o,
+                t!(
+                    "cli.board.specialty",
+                    name = sp.name,
+                    count = sp.count,
+                    pays = pays,
+                    next = next
+                ),
+            );
+        }
     }
     if empty > 0 {
         line(&mut o, t!("cli.board.empty_districts", n = empty));
@@ -1556,6 +1640,70 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         &mut o,
         t!("cli.board.facilities", list = none_or(&names, " ")),
     );
+    // 建筑升级: the buildings above their first level, by tile.
+    let raised: Vec<String> = v
+        .tiles
+        .iter()
+        .filter_map(|x| Some((x, x.upgrade.as_ref().filter(|u| u.level > 1)?)))
+        .map(|(x, u)| {
+            let name = content()
+                .facility(&x.usage)
+                .map(|f| f.name.clone())
+                .unwrap_or(x.usage.clone());
+            t!(
+                "cli.board.raised_one",
+                tile = x.label,
+                name = name,
+                level = u.level,
+                pct = u.pct
+            )
+        })
+        .collect();
+    if !raised.is_empty() {
+        line(
+            &mut o,
+            t!("cli.board.raised", list = raised.join(&t!("cli.sep.comma"))),
+        );
+    }
+    // 邻格联动: which buildings gain or lose from what stands next to them.
+    let linked: Vec<String> = v
+        .tiles
+        .iter()
+        .flat_map(|x| x.links.iter().map(move |l| (x, l)))
+        .map(|(x, l)| {
+            let name = content()
+                .facility(&x.usage)
+                .map(|f| f.name.clone())
+                .unwrap_or(x.usage.clone());
+            t!(
+                if l.pct >= 0 {
+                    "cli.board.link_up"
+                } else {
+                    "cli.board.link_down"
+                },
+                tile = x.label,
+                name = name,
+                near = geom::label(l.near),
+                category = l.category,
+                pct = l.pct.abs()
+            )
+        })
+        .collect();
+    if !linked.is_empty() {
+        line(
+            &mut o,
+            t!("cli.board.links", list = linked.join(&t!("cli.sep.comma"))),
+        );
+    }
+    // The ones held back by the district's specialty, so the way forward is visible.
+    let held = v
+        .tiles
+        .iter()
+        .filter_map(|x| x.upgrade.as_ref()?.needs_tier)
+        .count();
+    if held > 0 {
+        line(&mut o, t!("cli.board.upgrade_held", n = held));
+    }
     if v.chapter_end.is_some() {
         records(&mut o, &v);
     }
@@ -1734,8 +1882,7 @@ pub fn info(e: &mut Engine) -> String {
     records(&mut o, &v);
     library(&mut o, &v);
     line(&mut o, t!("cli.info.commands"));
-    let tag_ids: Vec<String> = Tag::ALL
-        .iter()
+    let tag_ids: Vec<String> = Tag::all()
         .map(|x| t!("cli.tag_id", id = x.id(), name = x.name()))
         .collect();
     for c in samples() {
@@ -1823,11 +1970,15 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         let tv = &v.tiles[*tile as usize];
         let foes = foes_of(tv);
         let mut best: Option<(Vec<u16>, RoutePreview)> = None;
-        let mut tries = vec![vec![*tile]];
+        // 环线 first (no way back to walk), when the squad gets round it whole.
+        let rings = crate::mech::routes::rings(&e.state.cycle, *tile);
+        let ringed = rings.len();
+        let mut tries = rings;
+        tries.push(vec![*tile]);
         tries.extend(geom::neighbors(*tile).map(|n| vec![n, *tile]));
-        for r in tries {
+        for (k, r) in tries.into_iter().enumerate() {
             let p = e.preview_route(squad, &r);
-            if !p.ok {
+            if !p.ok || (k < ringed && !p.closed) {
                 continue;
             }
             let win = p.outcome == Some(Outcome::Victory);
@@ -1864,9 +2015,12 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                             t!("cli.route.low_hp")
                         } else if p.stopped.is_some() && v.bounds.is_some() {
                             t!("cli.route.stops")
+                        } else if p.closed {
+                            t!("cli.route.closed")
                         } else {
                             String::new()
-                        },
+                        }
+                        + &chain_text(&p),
                     minutes = p.minutes,
                     seconds = p.seconds.unwrap_or(0)
                 ),
@@ -1877,6 +2031,44 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         }
     }
     out
+}
+
+/// 整圈连算: how a standing route goes when it is run lap after lap from here.
+fn laps_line(l: &crate::client::api::LapsPreview) -> String {
+    use crate::client::api::Verdict;
+    let n = l.laps.len();
+    let last = l.laps.last().expect("a laps preview has a lap");
+    let at = last.tile.map(geom::label).unwrap_or_default();
+    let station = last.station.unwrap_or(0);
+    match last.verdict {
+        Verdict::Clear if l.steady => t!("cli.board.laps_steady", n = n, hp = last.hp_pct),
+        Verdict::Clear => t!("cli.board.laps_clear", n = n, hp = last.hp_pct),
+        Verdict::Losses => t!("cli.board.laps_losses", n = n, down = last.down),
+        Verdict::Wall => t!("cli.board.laps_wall", n = n, station = station, tile = at),
+        Verdict::LowHp => t!("cli.board.laps_low_hp", n = n, station = station, tile = at),
+        Verdict::Lost => t!("cli.board.laps_lost", n = n, station = station),
+    }
+}
+
+/// The party's health after each fight of a previewed route (only worth a line from two fights).
+fn chain_text(p: &RoutePreview) -> String {
+    let steps: Vec<String> = p
+        .steps
+        .iter()
+        .filter(|s| s.fought || s.healed)
+        .filter_map(|s| {
+            let key = if s.healed {
+                "cli.route.chain_heal"
+            } else {
+                "cli.route.chain_step"
+            };
+            s.hp_pct.map(|hp| t!(key, tile = s.label, hp = hp))
+        })
+        .collect();
+    if steps.len() < 2 {
+        return String::new();
+    }
+    t!("cli.route.chain", chain = steps.join("→"))
 }
 
 /// One-tile targets a squad standing by can be dispatched to, nearest first, with the preview.
@@ -1892,13 +2084,18 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
     // ones (fighting there again still brings loot, which pays for the next claim), and walls
     // (a fight the squad would turn down) last.
     let mut targets: Vec<(bool, bool, i32, u16)> = vec![];
+    // Next to ground of ours that is not in alert (`actions::dispatch`).
+    let cy = &e.state.cycle;
+    let near: Vec<bool> = (0..cy.tile_count() as u16)
+        .map(|i| geom::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n)))
+        .collect();
     for x in v.tiles.iter().filter(|x| {
         x.revealed
             && !x.owned
             && !(pass && x.claimable)
             && x.terrain != "barrier"
             && !x.enemies.is_empty()
-            && geom::neighbors(x.i).any(|n| v.tiles[n as usize].owned)
+            && near[x.i as usize]
     }) {
         let p = e.preview_route(squad, &[x.i]);
         if !p.ok {
@@ -1908,10 +2105,10 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         targets.push((wall, x.claimable, x.ring, x.i));
     }
     targets.sort();
-    // A fixed map's goal (its ending is winning a tile, the tutorial's gate) is always listed
-    // once it is next to the territory: the hints send the player there.
-    let goal = goal_tile(e);
-    if let Some(g) = goal.and_then(|g| targets.iter().position(|t| t.3 == g)) {
+    // A fixed map's goals (the tiles its script and ending wait to see won: the tutorial's gate,
+    // the nest) are always listed once next to the territory: the hints send the player there.
+    let goals = goal_tiles(e);
+    if let Some(g) = targets.iter().position(|t| goals.contains(&t.3)) {
         if g >= DISPATCH_SHOWN {
             let t = targets.remove(g);
             targets.insert(DISPATCH_SHOWN - 1, t);
@@ -1997,7 +2194,7 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         .and_then(|s| s.advance.as_ref())
         .filter(|a| a.stop.is_none())
         .map(|a| a.target);
-    let goal = goal_tile(e);
+    let goals = goal_tiles(e);
     let cy = &e.state.cycle;
     let mut targets: Vec<(bool, usize, usize, u16)> = vec![];
     for x in v.tiles.iter().filter(|x| {
@@ -2011,7 +2208,7 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         let Some(way) = crate::mech::advance::path(&e.state, squad, x.i) else {
             continue;
         };
-        let is_goal = goal == Some(x.i);
+        let is_goal = goals.contains(&x.i);
         if way.len() < 2 && !is_goal {
             continue;
         }
@@ -2059,17 +2256,27 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
 /// Most advance targets listed per squad.
 const ADVANCE_SHOWN: usize = 4;
 
-/// The fixed map's goal tile (its ending is winning a tile, the tutorial's gate).
-fn goal_tile(e: &Engine) -> Option<u16> {
-    e.state
+/// The fixed map's goal tiles: those its script and ending wait to see won (the tutorial's gate, the nest).
+fn goal_tiles(e: &Engine) -> Vec<u16> {
+    use crate::data::unlocks::Condition;
+    let Some(m) = e
+        .state
         .cycle
         .map
         .as_deref()
         .and_then(|id| content().map(id))
-        .and_then(|m| match m.ending.as_ref().map(|x| &x.when) {
-            Some(crate::data::unlocks::Condition::WonTile { tile }) => Some(*tile),
+    else {
+        return vec![];
+    };
+    m.script
+        .iter()
+        .map(|x| &x.when)
+        .chain(m.ending.as_ref().map(|x| &x.when))
+        .filter_map(|c| match c {
+            Condition::WonTile { tile } => Some(*tile),
             _ => None,
         })
+        .collect()
 }
 
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
@@ -2151,8 +2358,15 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     // No price in the view: claims are free on this map (and the labels say no cost).
     let claim_ok = v.claim_price.as_ref().is_none_or(|p| v.resources.covers(p));
     let claim_cost = v.claim_price.as_ref().map(cost_text);
-    for p in v.pending.iter().filter(|p| p.kind == "claim" && claim_ok) {
+    for p in v.pending.iter().filter(|p| p.kind == "claim") {
         if let Some(tile) = p.tile {
+            // A 飞地 has its own price (distance surcharge), said on its line.
+            let far = v.tiles[tile as usize].enclave_price.as_ref();
+            if !far.map_or(claim_ok, |f| v.resources.covers(f)) {
+                continue;
+            }
+            let far_cost = far.map(|f| t!("cli.menu.enclave_cost", cost = cost_text(f)));
+            let claim_cost = far_cost.or(claim_cost.clone());
             if let Some(op) = p.op.and_then(|id| e.state.op(id)) {
                 m.push(Item {
                     label: match &claim_cost {
@@ -2342,14 +2556,88 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 scrap = f.cost.scrap,
                 parts = f.cost.parts,
                 deltas = none_or(&deltas, &t!("cli.sep.comma")),
-                desc = if built {
-                    String::new()
-                } else {
-                    t!("cli.menu.desc", desc = f.desc)
-                }
+                desc = f
+                    .category
+                    .as_ref()
+                    .map(|c| t!("cli.menu.category", name = c))
+                    .unwrap_or_default()
+                    + &if built {
+                        String::new()
+                    } else {
+                        t!("cli.menu.desc", desc = f.desc)
+                    }
             ),
             cmd,
         });
+    }
+    // 建筑升级: every building that can take its next level now.
+    for x in v.tiles.iter() {
+        let Some(u) = x.upgrade.as_ref() else {
+            continue;
+        };
+        let (Some(cost), true) = (u.cost.as_ref(), u.affordable) else {
+            continue;
+        };
+        let name = content()
+            .facility(&x.usage)
+            .map(|f| f.name.clone())
+            .unwrap_or(x.usage.clone());
+        m.push(Item {
+            label: t!(
+                "cli.menu.upgrade_building",
+                name = name,
+                tile = x.label,
+                level = u.level + 1,
+                pct = u.next_pct,
+                scrap = cost.scrap,
+                parts = cost.parts
+            ),
+            cmd: Command::UpgradeBuilding { tile: x.i },
+        });
+    }
+    // 立区: a 边街 of ours can be made a formal district while there is room for one.
+    if v.shows(System::Policy) {
+        for d in v.districts.iter().filter(|d| d.owned > 0 && !d.formal) {
+            let cmd = Command::SetFormal {
+                district: d.id,
+                on: true,
+            };
+            if e.dry_run(&cmd).ok {
+                m.push(Item {
+                    label: t!("cli.menu.set_formal", district = d.name),
+                    cmd,
+                });
+            }
+        }
+    }
+    // 库房: each kind packed up, back onto the first plot of homes that takes it.
+    let mut kinds: Vec<&String> = v.depot.iter().collect();
+    kinds.dedup();
+    for d in kinds {
+        let spot = v
+            .tiles
+            .iter()
+            .filter(|x| {
+                x.owned && !x.alert && x.terrain == "city" && x.usage == crate::data::hooks::HOUSING
+            })
+            .map(|x| Command::PlaceBuilding {
+                tile: x.i,
+                facility: d.clone(),
+            })
+            .find(|c| e.dry_run(c).ok);
+        if let Some(cmd) = spot {
+            let Command::PlaceBuilding { tile, .. } = &cmd else {
+                continue;
+            };
+            m.push(Item {
+                label: t!(
+                    "cli.menu.place_building",
+                    name = crate::l10n::name("facility", d).render(),
+                    tile = geom::label(*tile)
+                ),
+                cmd,
+            });
+        }
     }
     for d in v
         .districts
@@ -2462,7 +2750,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 });
             }
         }
-        if v.shows(System::Dispatch) {
+        if v.shows(System::Routes) {
             if let Some(a) = &s.advance {
                 m.push(Item {
                     label: t!("cli.menu.stop_advance", squad = s.name, target = a.label),
@@ -2805,7 +3093,7 @@ mod tests {
     #[test]
     fn set_gambits_help_lists_every_choice() {
         let help = t!("cli.cmd.set_gambits");
-        let tag = Tag::Mark;
+        let tag = crate::data::hooks::mark();
         let conds = [
             Cond::Always,
             Cond::SelfHpBelow { pct: 0 },
