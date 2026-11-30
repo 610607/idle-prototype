@@ -993,6 +993,10 @@ pub struct Balance {
     pub tide_horizon: i64,
     /// Claim and building prices (`mech::cost`); a fixed map may bring its own.
     pub costs: maps::Costs,
+    /// 旧址对口: output bonus (basis points) of a facility on a plot that used to be one.
+    pub former_bonus_bp: i32,
+    /// Share (basis points) of a random map's city tiles that have a former use.
+    pub former_share_bp: i32,
     /// 正式街区的上限 (`mech::zoning`); a fixed map may bring its own.
     pub zoning: maps::Zoning,
     /// Full warden: a tile can be claimed, counter-attacks restore towards it.

@@ -313,6 +313,22 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
     let mut danger_rng = Rng::new(seed ^ 0x9e37_79b9_7f4a_7c15);
     let [danger_lo, danger_hi] = b.tile_danger_bp;
 
+    // 旧址 (former uses) draw from their own stream too: some city plots used to be a building
+    // that makes something, and that kind of building does better there (`mech::economy`).
+    let mut former_rng = Rng::new(seed ^ 0x5bd1_e995_c2b2_ae35);
+    let makers: Vec<&str> = c
+        .facilities
+        .iter()
+        .filter(|f| !f.output.is_empty())
+        .map(|f| f.id.as_str())
+        .collect();
+    for t in tiles.iter_mut().filter(|t| t.terrain == Terrain::City) {
+        let pick = former_rng.below(makers.len().max(1) as u32) as usize;
+        if former_rng.chance_bp(b.former_share_bp) && !makers.is_empty() {
+            t.former = Some(makers[pick].to_string());
+        }
+    }
+
     let mut owned = Vec::new();
     for i in 0..TILES as u16 {
         let r = pressure::level_at(i);
@@ -506,6 +522,17 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn some_city_plots_have_a_former_use_that_makes_something() {
+        let m = generate(99, "static_turbulence");
+        let c = content();
+        let former: Vec<&str> = m.tiles.iter().filter_map(|t| t.former.as_deref()).collect();
+        assert!(!former.is_empty());
+        for id in former {
+            assert!(!c.facility(id).unwrap().output.is_empty(), "{id}");
+        }
+    }
 
     #[test]
     fn same_seed_same_map() {

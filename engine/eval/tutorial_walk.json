@@ -2,7 +2,7 @@
   "_doc": "Standard walkthrough of tutorial chapter one (docs/balance-eval.md, docs/design-v2-stage3.md S8): one game of evalkit/src/tutorial.rs's bot, every accepted command with its moment (seconds from the start). cargo test replays it on the same think grid (standard_walkthrough_still_finishes_chapter_one): a refused command, the gate not won by `end`, or a milestone outside `windows` fails. Re-record: cargo run --release --example eval -- tutorial --record (keeps the windows; a new milestone gets two thirds to one and a half times its moment).",
   "seed": 0,
   "think": 5,
-  "end": 85,
+  "end": 80,
   "windows": {
     "archive": [
       43,
@@ -86,23 +86,23 @@
     ]
   },
   "recorded": {
-    "archive": 65,
+    "archive": 55,
     "clinic": 10,
     "dispatch_office": 20,
-    "first_advance": 25,
+    "first_advance": 30,
     "first_claim": 5,
     "first_dispatch": 0,
-    "first_equip": 70,
+    "first_equip": 65,
     "first_heal": 10,
-    "first_pick": 70,
-    "first_reaction": 45,
-    "first_research": 65,
+    "first_pick": 60,
+    "first_reaction": 40,
+    "first_research": 55,
     "first_win": 5,
-    "gate_won": 35,
-    "gear": 70,
-    "low_hp": 70,
-    "nest_won": 80,
-    "office_founded": 25,
+    "gate_won": 30,
+    "gear": 65,
+    "low_hp": 65,
+    "nest_won": 75,
+    "office_founded": 30,
     "scrapyard": 5,
     "striker": 20,
     "striker_hired": 20
@@ -200,16 +200,30 @@
     {
       "t": 25,
       "cmd": {
-        "cmd": "found_department",
-        "department": "dispatch_office"
+        "cmd": "claim",
+        "tile": 112
       }
     },
     {
       "t": 25,
       "cmd": {
-        "cmd": "advance",
+        "cmd": "dispatch",
         "squad": 2,
         "tile": 97
+      }
+    },
+    {
+      "t": 30,
+      "cmd": {
+        "cmd": "hire",
+        "candidate": 32
+      }
+    },
+    {
+      "t": 30,
+      "cmd": {
+        "cmd": "found_department",
+        "department": "dispatch_office"
       }
     },
     {
@@ -220,17 +234,11 @@
       }
     },
     {
-      "t": 35,
+      "t": 30,
       "cmd": {
-        "cmd": "claim",
-        "tile": 112
-      }
-    },
-    {
-      "t": 35,
-      "cmd": {
-        "cmd": "hire",
-        "candidate": 37
+        "cmd": "advance",
+        "squad": 2,
+        "tile": 99
       }
     },
     {
@@ -245,9 +253,8 @@
     {
       "t": 35,
       "cmd": {
-        "cmd": "advance",
-        "squad": 2,
-        "tile": 99
+        "cmd": "heal",
+        "op": 21
       }
     },
     {
@@ -258,14 +265,7 @@
       }
     },
     {
-      "t": 40,
-      "cmd": {
-        "cmd": "heal",
-        "op": 21
-      }
-    },
-    {
-      "t": 55,
+      "t": 50,
       "cmd": {
         "cmd": "advance",
         "squad": 2,
@@ -273,17 +273,23 @@
       }
     },
     {
-      "t": 60,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 65,
+      "t": 55,
       "cmd": {
         "cmd": "claim",
         "tile": 99
+      }
+    },
+    {
+      "t": 55,
+      "cmd": {
+        "cmd": "research"
+      }
+    },
+    {
+      "t": 60,
+      "cmd": {
+        "cmd": "pick_doctrine",
+        "doctrine": "plating"
       }
     },
     {
@@ -293,22 +299,15 @@
       }
     },
     {
-      "t": 70,
-      "cmd": {
-        "cmd": "pick_doctrine",
-        "doctrine": "plating"
-      }
-    },
-    {
-      "t": 70,
+      "t": 65,
       "cmd": {
         "cmd": "equip",
-        "op": 36,
+        "op": 31,
         "item": "tuning_fork"
       }
     },
     {
-      "t": 70,
+      "t": 65,
       "cmd": {
         "cmd": "advance",
         "squad": 2,
@@ -316,16 +315,24 @@
       }
     },
     {
-      "t": 75,
+      "t": 70,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 98
+      }
+    },
+    {
+      "t": 70,
       "cmd": {
         "cmd": "heal",
         "op": 1
       }
     },
     {
-      "t": 75,
+      "t": 70,
       "cmd": {
-        "cmd": "research"
+        "cmd": "pick_doctrine",
+        "doctrine": "etch"
       }
     }
   ]

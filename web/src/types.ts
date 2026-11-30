@@ -823,6 +823,7 @@ export interface Balance {
   trust_policy: number;
   contiguity_trust: number;
   contiguity_output_bp: number;
+  former_bonus_bp: number;
   housing_capacity: number;
   warden_max: number;
   warden_route_win: number;

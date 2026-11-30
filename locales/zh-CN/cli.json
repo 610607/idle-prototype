@@ -104,6 +104,7 @@
   "cli.board.squad": "  {name}（id {id}）：{members}；路线 {route}{stale}；{state}；{last}",
   "cli.board.front_tile": "{tile}({ring}圈{terrain}，镇守{warden}{claim})",
   "cli.board.former": "，曾是{name}",
+  "cli.board.former_bonus": "，曾是{name}（再建{name}产出 +{pct}%）",
   "cli.board.former_housing": "，曾是民居",
   "cli.board.claimable": "，可占领",
   "cli.board.front": "  领地旁的格子：{tiles}",

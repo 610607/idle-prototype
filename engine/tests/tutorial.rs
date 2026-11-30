@@ -203,11 +203,12 @@ fn random_maps_have_no_bounds_and_the_old_pace() {
     let mut e = Engine::new(0, T0, "test");
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     let json = e.view_json();
-    for k in ["\"bounds\"", "\"pace\"", "\"former\""] {
+    for k in ["\"bounds\"", "\"pace\""] {
         assert!(!json.contains(k), "{k}");
     }
     assert_eq!(e.state.cycle.pace(), balance().pace());
-    assert!(!e.save().contains("\"former\""));
+    // Random maps do have 旧址 (plots that used to make something), never plain housing ones.
+    assert!(!e.save().contains("\"former\":\"housing\""));
 }
 
 /// The gate: a lone vanguard loses; vanguard and striker at full health win. The first fights

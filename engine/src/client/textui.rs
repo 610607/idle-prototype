@@ -768,13 +768,22 @@ fn former(f: Option<&str>) -> String {
     match f {
         None => String::new(),
         Some("housing") => t!("cli.board.former_housing"),
-        Some(id) => t!(
-            "cli.board.former",
-            name = content()
-                .facility(id)
+        Some(id) => {
+            let def = content().facility(id);
+            let name = def
                 .map(|x| x.name.clone())
-                .unwrap_or_else(|| id.to_string())
-        ),
+                .unwrap_or_else(|| id.to_string());
+            // 旧址对口: a building that makes something does better on its old plot.
+            if def.is_some_and(|x| !x.output.is_empty()) {
+                t!(
+                    "cli.board.former_bonus",
+                    name = name,
+                    pct = crate::data::balance().former_bonus_bp / 100
+                )
+            } else {
+                t!("cli.board.former", name = name)
+            }
+        }
     }
 }
 

@@ -139,8 +139,9 @@ export function fmtElapsed(secs: number): string {
 }
 
 /** A facility's name and icon from the content (the build menu may still be locked). */
-export function facilityDef(game: Game, id: string): { name: string; icon: string } | undefined {
-  return (game.content.facilities as { id: string; name: string; icon: string }[]).find((f) => f.id === id);
+type FacilityLite = { id: string; name: string; icon: string; output?: Record<string, number> };
+export function facilityDef(game: Game, id: string): FacilityLite | undefined {
+  return (game.content.facilities as FacilityLite[]).find((f) => f.id === id);
 }
 
 export const OUTCOME_NAMES: Record<string, string> = {

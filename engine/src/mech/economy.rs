@@ -186,6 +186,10 @@ pub fn calc(state: &GameState) -> EconCalc {
                 bonus += *p.resource_bp.get(k).unwrap_or(&0) as i64;
                 bonus += *p.facility_bp.get(&f.facility).unwrap_or(&0) as i64;
             }
+            // 旧址对口: the plot used to be this very kind of building.
+            if cy.tile(f.tile).former.as_deref() == Some(f.facility.as_str()) {
+                bonus += b.former_bonus_bp as i64;
+            }
             // Markets boost their own district.
             for t in cy.district_tiles(d.id) {
                 let (tt, held) = cy.plot(t);

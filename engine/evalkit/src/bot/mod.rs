@@ -443,31 +443,33 @@ impl Bot {
             if !opt.affordable {
                 continue;
             }
-            let spot = v
+            // Plots that used to be this kind of building first (旧址对口).
+            let mut plots: Vec<_> = v
                 .tiles
                 .iter()
                 .filter(|t| t.owned && t.terrain == "city" && t.usage == "housing")
-                .map(|t| (t.i, t.district))
-                .find(|(i, d)| {
-                    let Some(dv) = d.and_then(|d| v.districts.iter().find(|x| x.id == d)) else {
-                        return false;
-                    };
-                    if f == "outpost" && !border_districts.contains(&dv.id) {
-                        return false;
-                    }
-                    let fits = if staffing {
-                        dv.population - dv.employed >= (opt.jobs + 1) / 2
-                            && dv.population - (dv.housing - cap) <= cap
-                    } else {
-                        dv.housing - cap >= dv.population
-                    };
-                    fits && e
-                        .dry_run(&Command::Build {
-                            tile: *i,
-                            facility: Some(f.into()),
-                        })
-                        .ok
-                });
+                .collect();
+            plots.sort_by_key(|t| t.former.as_deref() != Some(f));
+            let spot = plots.into_iter().map(|t| (t.i, t.district)).find(|(i, d)| {
+                let Some(dv) = d.and_then(|d| v.districts.iter().find(|x| x.id == d)) else {
+                    return false;
+                };
+                if f == "outpost" && !border_districts.contains(&dv.id) {
+                    return false;
+                }
+                let fits = if staffing {
+                    dv.population - dv.employed >= (opt.jobs + 1) / 2
+                        && dv.population - (dv.housing - cap) <= cap
+                } else {
+                    dv.housing - cap >= dv.population
+                };
+                fits && e
+                    .dry_run(&Command::Build {
+                        tile: *i,
+                        facility: Some(f.into()),
+                    })
+                    .ok
+            });
             if let Some((i, _)) = spot {
                 let _ = self.act(
                     e,

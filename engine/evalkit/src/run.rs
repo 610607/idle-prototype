@@ -816,7 +816,17 @@ mod tests {
                 e.advance(T0 + h * 3600);
             }
             assert!(e.state.cycle.unlocks.is_some(), "{}", style.name());
-            assert!(!bot.used().contains_key("research"), "{}", style.name());
+            // Random maps have plots that used to be an archive, so research may open by
+            // owning one; what must hold is that nothing locked got through.
+            let research_open = idle_engine::mech::unlocks::system_open(
+                &e.state,
+                idle_engine::data::unlocks::System::Research,
+            );
+            assert!(
+                research_open || !bot.used().contains_key("research"),
+                "{}",
+                style.name()
+            );
         }
     }
 

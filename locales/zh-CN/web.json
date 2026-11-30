@@ -551,6 +551,7 @@
   "common.rate.per_min": "{v}/分",
   "tile.former.housing": "曾是民居",
   "tile.former.facility": "曾是{name}",
+  "tile.former.bonus": "曾是{name}（再建{name}产出 +{pct}%）",
   "tile.status.level": "难度",
   "tile.status.level_value": "第 {n} 档",
   "tile.status.former": "曾经的用途",

@@ -24,7 +24,12 @@ const SPECIAL_NAMES: Record<string, string> = {
 export function formerText(game: import('../engine/client').Game, former: string | undefined): string {
   if (!former) return '';
   if (former === 'housing') return tr('tile.former.housing');
-  return tr('tile.former.facility', { name: facilityDef(game, former)?.name ?? former });
+  const def = facilityDef(game, former);
+  const name = def?.name ?? former;
+  if (def && Object.keys(def.output ?? {}).length > 0) {
+    return tr('tile.former.bonus', { name, pct: Math.round(game.balance.former_bonus_bp / 100) });
+  }
+  return tr('tile.former.facility', { name });
 }
 
 /** The selected tile's actions, right under the map: claim (with its price), dispatch per squad
