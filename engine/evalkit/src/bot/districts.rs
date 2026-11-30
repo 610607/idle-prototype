@@ -3,6 +3,7 @@
 //! these at their defaults.
 use super::{Bot, Focus};
 use idle_engine::client::api::Engine;
+use idle_engine::kernel::geom;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::state::Dial;
 
@@ -69,6 +70,54 @@ impl Bot {
                         },
                     );
                 }
+            }
+        }
+    }
+
+    /// 立区和重划 (at most one step a turn): a 边街 becomes a formal district while there is room
+    /// for one; otherwise a built-up tile of a 边街 that touches a formal district with room goes
+    /// over to it, so its building counts toward that district's 专精.
+    pub(super) fn zoning(&mut self, e: &mut Engine) {
+        let v = e.view();
+        let caps = idle_engine::mech::zoning::caps(&e.state.cycle);
+        let formal = v.districts.iter().filter(|d| d.formal && d.owned > 0);
+        if formal.count() < caps.formal_max {
+            let best = v
+                .districts
+                .iter()
+                .filter(|d| !d.formal && d.owned > 0 && d.owned as usize <= caps.size_max)
+                .max_by_key(|d| (d.owned, std::cmp::Reverse(d.id)));
+            if let Some(d) = best {
+                let cmd = Command::SetFormal {
+                    district: d.id,
+                    on: true,
+                };
+                let _ = self.act(e, &cmd);
+                return;
+            }
+        }
+        let standing = |id: Option<u16>| v.districts.iter().find(|d| Some(d.id) == id);
+        for t in v
+            .tiles
+            .iter()
+            .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage != "housing")
+        {
+            if standing(t.district).is_none_or(|d| d.formal) {
+                continue;
+            }
+            let next = geom::neighbors(t.i)
+                .filter_map(|n| v.tiles.get(n as usize))
+                .filter(|n| n.owned)
+                .filter_map(|n| standing(n.district))
+                .find(|d| d.formal && (d.owned as usize) < caps.size_max);
+            let Some(d) = next else { continue };
+            let cmd = Command::Zone {
+                tile: t.i,
+                district: d.id,
+            };
+            if e.dry_run(&cmd).ok {
+                let _ = self.act(e, &cmd);
+                return;
             }
         }
     }

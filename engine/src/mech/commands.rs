@@ -159,6 +159,10 @@ pub enum Command {
         from: u16,
         to: u16,
     },
+    /// 建筑升级: the building on a tile gains a level (`mech::layout::upgrade`).
+    UpgradeBuilding {
+        tile: u16,
+    },
     /// The facility on a tile goes into the depot (it stops working and scores a fraction).
     StoreBuilding {
         tile: u16,
@@ -272,6 +276,7 @@ pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
         Command::StopAdvance { squad } => crate::mech::advance::stop_advance(state, *squad),
         Command::MoveBuilding { from, to } => crate::mech::layout::move_building(state, *from, *to),
         Command::StoreBuilding { tile } => crate::mech::layout::store(state, *tile),
+        Command::UpgradeBuilding { tile } => crate::mech::layout::upgrade(state, *tile),
         Command::PlaceBuilding { tile, facility } => {
             crate::mech::layout::place(state, *tile, facility)
         }
@@ -310,6 +315,7 @@ impl Command {
             Command::Build { .. }
             | Command::MoveBuilding { .. }
             | Command::StoreBuilding { .. }
+            | Command::UpgradeBuilding { .. }
             | Command::PlaceBuilding { .. } => Some(System::Build),
             Command::Counter { .. } | Command::Abandon { .. } => Some(System::Counter),
             Command::SetDial { .. } => Some(System::Dial),

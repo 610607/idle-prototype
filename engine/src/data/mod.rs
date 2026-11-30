@@ -851,6 +851,15 @@ struct WorldFile {
     rules: Vec<RuleDef>,
 }
 
+/// 建筑升级: what each level above the first costs and how much it adds to the building's
+/// output (basis points, by level reached). A level asks for the same tier of the building's
+/// category in its district.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BuildingUpgrade {
+    pub costs: Vec<Resources>,
+    pub output_bp: Vec<i32>,
+}
+
 /// 街区专精: the counts that reach each tier, and what a tier of each category pays.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Specialty {
@@ -1021,6 +1030,8 @@ pub struct Balance {
     pub zoning: maps::Zoning,
     /// 街区专精 (`mech::specialty`).
     pub specialty: Specialty,
+    /// 建筑升级 (`mech::layout::upgrade`).
+    pub building_upgrade: BuildingUpgrade,
     /// Full warden: a tile can be claimed, counter-attacks restore towards it.
     pub warden_max: i32,
     /// Talent gain per retired instructor of that profession in the district, x10000.

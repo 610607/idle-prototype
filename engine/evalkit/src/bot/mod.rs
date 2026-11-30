@@ -519,9 +519,46 @@ impl Bot {
                 let _ = self.act(e, &cmd);
             }
         }
+        // A building in the depot (its plot was given up) goes back onto the first free plot.
+        let v = e.view();
+        if let Some(kind) = v.depot.first() {
+            let plots = v
+                .tiles
+                .iter()
+                .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage == "housing");
+            for t in plots {
+                let cmd = Command::PlaceBuilding {
+                    tile: t.i,
+                    facility: kind.clone(),
+                };
+                if e.dry_run(&cmd).ok {
+                    let _ = self.act(e, &cmd);
+                    break;
+                }
+            }
+        }
+        self.zoning(e);
         self.medicate(e);
         self.research(e);
         self.arm(e);
+        // 建筑升级: whatever can take its next level, cheapest first, after the armory has
+        // taken its steps, keeping its reserve.
+        for _ in 0..ARM_STEPS {
+            let v = e.view();
+            let pick = v
+                .tiles
+                .iter()
+                .filter_map(|t| {
+                    let u = t.upgrade.as_ref().filter(|u| u.affordable)?;
+                    let cost = u.cost.as_ref()?;
+                    (v.resources.scrap - cost.scrap >= ARM_RESERVE).then_some((cost.scrap, t.i))
+                })
+                .min();
+            let Some((_, tile)) = pick else { break };
+            if self.act(e, &Command::UpgradeBuilding { tile }).is_err() {
+                break;
+            }
+        }
         // Counter only what the preview says wins, like the engine's auto_counter rule: a lost counter
         // costs nothing but still counts its reactions, so blind retries farm the codex.
         let v = e.view();

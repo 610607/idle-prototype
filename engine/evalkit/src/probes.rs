@@ -221,6 +221,10 @@ impl Pace {
         m.insert(format!("ops.h{h}"), Some(cy.roster_size() as f64));
         let tiers = idle_engine::mech::specialty::tiers(cy);
         m.insert(format!("city.specialty.h{h}"), Some(tiers as f64));
+        m.insert(
+            format!("city.upgrades.h{h}"),
+            Some(cy.building_grades() as f64),
+        );
         let level: i32 = cy.armory.values().map(|t| t.level).sum();
         let breaks: i32 = cy.armory.values().map(|t| t.breaks).sum();
         m.insert(format!("armory.level.h{h}"), Some(level as f64));

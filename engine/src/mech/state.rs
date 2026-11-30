@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 21;
+pub const SAVE_VERSION: u32 = 22;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -252,6 +252,13 @@ pub struct State {
     /// operative enters a cycle's store (`Cycle::admit`, `Cycle::muster`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gear: Option<ContainerId>,
+    /// A building's levels above the first (`mech::layout::upgrade`); it travels with the building.
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub grade: u8,
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 /// An operative: an entity whose definition is its class, with a persona and a fighter block.

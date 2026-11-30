@@ -71,6 +71,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Garrison { .. }
         | Command::Claim { .. }
         | Command::Build { .. }
+        | Command::UpgradeBuilding { .. }
         | Command::PlaceBuilding { .. }
         | Command::Counter { .. }
         | Command::Abandon { .. }
@@ -138,6 +139,7 @@ pub fn samples() -> Vec<Command> {
         },
         Command::MoveBuilding { from: 97, to: 98 },
         Command::StoreBuilding { tile: 97 },
+        Command::UpgradeBuilding { tile: 97 },
         Command::PlaceBuilding {
             tile: 97,
             facility: "scrapyard".into(),
@@ -1629,6 +1631,40 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         &mut o,
         t!("cli.board.facilities", list = none_or(&names, " ")),
     );
+    // 建筑升级: the buildings above their first level, by tile.
+    let raised: Vec<String> = v
+        .tiles
+        .iter()
+        .filter_map(|x| Some((x, x.upgrade.as_ref().filter(|u| u.level > 1)?)))
+        .map(|(x, u)| {
+            let name = content()
+                .facility(&x.usage)
+                .map(|f| f.name.clone())
+                .unwrap_or(x.usage.clone());
+            t!(
+                "cli.board.raised_one",
+                tile = x.label,
+                name = name,
+                level = u.level,
+                pct = u.pct
+            )
+        })
+        .collect();
+    if !raised.is_empty() {
+        line(
+            &mut o,
+            t!("cli.board.raised", list = raised.join(&t!("cli.sep.comma"))),
+        );
+    }
+    // The ones held back by the district's specialty, so the way forward is visible.
+    let held = v
+        .tiles
+        .iter()
+        .filter_map(|x| x.upgrade.as_ref()?.needs_tier)
+        .count();
+    if held > 0 {
+        line(&mut o, t!("cli.board.upgrade_held", n = held));
+    }
     if v.chapter_end.is_some() {
         records(&mut o, &v);
     }
@@ -2454,6 +2490,31 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                     }
             ),
             cmd,
+        });
+    }
+    // 建筑升级: every building that can take its next level now.
+    for x in v.tiles.iter() {
+        let Some(u) = x.upgrade.as_ref() else {
+            continue;
+        };
+        let (Some(cost), true) = (u.cost.as_ref(), u.affordable) else {
+            continue;
+        };
+        let name = content()
+            .facility(&x.usage)
+            .map(|f| f.name.clone())
+            .unwrap_or(x.usage.clone());
+        m.push(Item {
+            label: t!(
+                "cli.menu.upgrade_building",
+                name = name,
+                tile = x.label,
+                level = u.level + 1,
+                pct = u.next_pct,
+                scrap = cost.scrap,
+                parts = cost.parts
+            ),
+            cmd: Command::UpgradeBuilding { tile: x.i },
         });
     }
     // 立区: a 边街 of ours can be made a formal district while there is room for one.

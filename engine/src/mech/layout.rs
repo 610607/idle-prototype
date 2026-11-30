@@ -3,7 +3,7 @@
 //! 花钱。告急的格子上的建筑不能挪、不能收。收在库房里的建筑不产出，只按 `score.stored_bp`
 //! 的比例计分（`mech::score`）。
 
-use crate::data::{content, hooks};
+use crate::data::{content, hooks, Resources};
 use crate::kernel::geom;
 use crate::mech::state::{GameState, Terrain};
 use crate::mech::world;
@@ -79,6 +79,79 @@ pub fn place(state: &mut GameState, tile: u16, facility: &str) -> ActResult {
     Ok(())
 }
 
+/// What stands between a building and its next level.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Step {
+    /// Nothing to upgrade here: no building, or one that makes nothing.
+    None,
+    Maxed,
+    /// The district has not reached this tier of the building's category yet.
+    NeedsTier(usize),
+    Ready(Resources),
+}
+
+/// 建筑升级: the next level of the building on a tile. Only buildings that make something have
+/// levels for now; level n+1 asks for tier n of the building's category in its district.
+pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
+    let up = &crate::data::balance().building_upgrade;
+    let Some(def) = cy.facility_on(tile).and_then(|f| content().facility(f)) else {
+        return Step::None;
+    };
+    let Some(cat) = def.category.as_deref().filter(|_| !def.output.is_empty()) else {
+        return Step::None;
+    };
+    let level = cy.building_level(tile) as usize;
+    let Some(cost) = up.costs.get(level - 1) else {
+        return Step::Maxed;
+    };
+    let tier = cy
+        .district_of(tile)
+        .map(|d| crate::mech::specialty::of(cy, d))
+        .and_then(|lines| lines.into_iter().find(|l| l.category == cat))
+        .map_or(0, |l| l.tier);
+    if tier < level {
+        return Step::NeedsTier(level);
+    }
+    Step::Ready(cost.clone())
+}
+
+/// `Command::UpgradeBuilding`: the building on a tile gains a level.
+pub fn upgrade(state: &mut GameState, tile: u16) -> ActResult {
+    plot(state, tile)?;
+    let label = geom::label(tile);
+    let cost = match next_level(&state.cycle, tile) {
+        Step::None => return Err(t!("err.upgrade_nothing", tile = label)),
+        Step::Maxed => return Err(t!("err.upgrade_maxed", tile = label)),
+        Step::NeedsTier(n) => return Err(t!("err.upgrade_tier", tier = n)),
+        Step::Ready(c) => c,
+    };
+    if !state.cycle.resources.covers(&cost) {
+        return Err(t!("err.not_enough_materials"));
+    }
+    state.cycle.resources.sub(&cost);
+    state.cycle.raise_building(tile);
+    let name = state
+        .cycle
+        .facility_on(tile)
+        .map(|f| crate::l10n::name("facility", f));
+    if let Some(name) = name {
+        let level = state.cycle.building_level(tile);
+        state.event(
+            crate::mech::state::EventKind::Info,
+            crate::txt!(
+                "event.building.upgraded",
+                name = name,
+                tile = label,
+                level = level
+            ),
+            Some(tile),
+            None,
+            None,
+        );
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,6 +201,35 @@ mod tests {
         s.cycle.tile_mut(a).warden = 0;
         assert!(apply(&mut s, &Command::MoveBuilding { from: b, to: a }).is_err());
         assert!(apply(&mut s, &Command::StoreBuilding { tile: a }).is_err());
+    }
+
+    #[test]
+    fn a_building_gains_a_level_once_its_district_specialises() {
+        let (mut s, a, b) = started();
+        let up = Command::UpgradeBuilding { tile: a };
+        s.cycle.resources.scrap = 10_000;
+        s.cycle.resources.parts = 10_000;
+        // Homes have no levels; one scrapyard alone is no specialty yet.
+        s.cycle.tile_mut(a).former = None;
+        assert!(apply(&mut s, &Command::UpgradeBuilding { tile: b }).is_err());
+        assert_eq!(next_level(&s.cycle, a), Step::NeedsTier(1));
+        assert!(apply(&mut s, &up).is_err());
+        // On its old plot it counts twice: tier one, so level two.
+        s.cycle.tile_mut(a).former = Some("scrapyard".into());
+        let d = s.cycle.district_of(a).unwrap();
+        s.cycle.district_mut(d).formal = true;
+        let cost = balance().building_upgrade.costs[0].clone();
+        apply(&mut s, &up).unwrap();
+        assert_eq!(s.cycle.building_level(a), 2);
+        assert_eq!(s.cycle.resources.scrap, 10_000 - cost.scrap);
+        // Level three asks for tier two.
+        assert_eq!(next_level(&s.cycle, a), Step::NeedsTier(2));
+        // The level goes with the building.
+        if s.cycle.district_of(b) == Some(d) {
+            apply(&mut s, &Command::MoveBuilding { from: a, to: b }).unwrap();
+            assert_eq!(s.cycle.building_level(b), 2);
+            assert_eq!(s.cycle.building_level(a), 1);
+        }
     }
 
     #[test]

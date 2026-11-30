@@ -330,6 +330,27 @@ function BuildBlock({ t }: { t: TileView }) {
           ))}
       </div>
       {hiddenCount > 0 ? <div className="faint tiny">{tr('tile.build.hidden', { n: hiddenCount })}</div> : null}
+      {/* 建筑升级: the next level, its price, or what the district still has to reach. */}
+      {t.upgrade && !t.alert ? (
+        <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+          <span className="chip">{tr('tile.upgrade.level', { level: t.upgrade.level, max: t.upgrade.max })}</span>
+          {t.upgrade.pct ? <span className="small good">{tr('tile.upgrade.bonus', { pct: t.upgrade.pct })}</span> : null}
+          {t.upgrade.cost ? (
+            t.upgrade.needs_tier !== undefined ? (
+              <span className="small muted">{tr('tile.upgrade.needs', { tier: t.upgrade.needs_tier })}</span>
+            ) : (
+              <button disabled={!t.upgrade.affordable} onClick={() => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'))} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
+                <span className="row" style={{ gap: 6 }}>
+                  {tr('tile.upgrade.button', { pct: t.upgrade.next_pct })}
+                  <Cost cost={t.upgrade.cost} have={view.resources} />
+                </span>
+              </button>
+            )
+          ) : (
+            <span className="small muted">{tr('tile.upgrade.maxed')}</span>
+          )}
+        </div>
+      ) : null}
       {/* 重摆: a facility here can go into the depot; one from the depot can come onto homes. Free. */}
       {current !== 'housing' && current !== 'none' && !t.alert ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>

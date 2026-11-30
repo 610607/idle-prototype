@@ -194,6 +194,12 @@ pub fn calc(state: &GameState) -> EconCalc {
                 bonus += *p.facility_bp.get(&f.facility).unwrap_or(&0) as i64;
             }
             bonus += crate::mech::specialty::output_bp(&specialty[&d.id], def) as i64;
+            // 建筑升级: each level above the first.
+            let grade = (cy.building_level(f.tile) - 1).max(0) as usize;
+            if grade > 0 {
+                let up = &b.building_upgrade.output_bp;
+                bonus += up.get(grade - 1).or(up.last()).copied().unwrap_or(0) as i64;
+            }
             // 旧址对口: the plot used to be this very kind of building.
             if cy.tile(f.tile).former.as_deref() == Some(f.facility.as_str()) {
                 bonus += b.former_bonus_bp as i64;

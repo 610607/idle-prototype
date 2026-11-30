@@ -271,6 +271,64 @@ pub struct TileView {
     /// 曾经的用途 of a fixed map's plot (a facility id or `housing`); absent on random maps.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub former: Option<String>,
+    /// 建筑升级: where the building on this tile of ours stands (absent when it has no levels).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upgrade: Option<BuildingLevelView>,
+}
+
+fn building_level(state: &GameState, i: u16) -> Option<BuildingLevelView> {
+    use crate::mech::layout::{next_level, Step};
+    let cy = &state.cycle;
+    let up = &balance().building_upgrade;
+    let step = next_level(cy, i);
+    if step == Step::None {
+        return None;
+    }
+    let level = cy.building_level(i);
+    let pct = |l: i32| match l {
+        ..=1 => 0,
+        l => {
+            up.output_bp
+                .get(l as usize - 2)
+                .or(up.output_bp.last())
+                .copied()
+                .unwrap_or(0)
+                / 100
+        }
+    };
+    let cost = up.costs.get(level as usize - 1).cloned();
+    Some(BuildingLevelView {
+        level,
+        max: up.costs.len() as i32 + 1,
+        affordable: matches!(&step, Step::Ready(c) if cy.resources.covers(c)),
+        needs_tier: match step {
+            Step::NeedsTier(n) => Some(n),
+            _ => None,
+        },
+        pct: pct(level),
+        next_pct: if cost.is_some() {
+            pct(level + 1)
+        } else {
+            pct(level)
+        },
+        cost,
+    })
+}
+
+#[derive(Serialize, Clone)]
+pub struct BuildingLevelView {
+    pub level: i32,
+    pub max: i32,
+    /// The next level's price (absent at the top level).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cost: Option<Resources>,
+    pub affordable: bool,
+    /// The tier of the building's category the district still has to reach first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needs_tier: Option<usize>,
+    /// Output bonus now and at the next level, in percent.
+    pub pct: i32,
+    pub next_pct: i32,
 }
 
 #[derive(Serialize, Clone)]
@@ -1855,6 +1913,11 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 squads: squads_on.get(&i).cloned().unwrap_or_default(),
                 workers,
                 former: if t.revealed { t.former.clone() } else { None },
+                upgrade: if cy.is_owned(i) {
+                    building_level(state, i)
+                } else {
+                    None
+                },
             }
         })
         .collect();

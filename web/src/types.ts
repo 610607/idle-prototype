@@ -202,6 +202,8 @@ export interface TileView {
   workers?: [number, number];
   /** 曾经的用途 of a fixed map's plot (a facility id or `housing`). */
   former?: string;
+  /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */
+  upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; needs_tier?: number; pct: number; next_pct: number };
 }
 
 export interface TalentView {
@@ -857,6 +859,7 @@ export type Command =
   | { cmd: 'zone'; tile: number; district: number }
   | { cmd: 'move_building'; from: number; to: number }
   | { cmd: 'store_building'; tile: number }
+  | { cmd: 'upgrade_building'; tile: number }
   | { cmd: 'place_building'; tile: number; facility: string }
   | { cmd: 'counter'; tile: number }
   | { cmd: 'abandon'; tile: number }

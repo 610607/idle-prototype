@@ -29,6 +29,7 @@
   "event.research.done": "研究完成：条令「{name}」",
   "event.research.new": "研究完成：条令「{name}」（新）",
   "event.research.unlocked": "占到第 {ring} 圈：研究池多了 {n} 条条令",
+  "event.building.upgraded": "{tile} 的{name}升到 {level} 级",
   "event.armory.level": "军械「{name}」升到 {level} 级",
   "event.armory.breakthrough": "军械「{name}」突破（第 {n} 次）：整条线的加成再乘一档",
   "event.codex_lit": "图鉴点亮：第一次触发反应「{name}」",

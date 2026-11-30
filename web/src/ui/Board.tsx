@@ -405,6 +405,14 @@ export function Board() {
                   <rect x={px + C - 8} y={py + 3} width={5} height={4} fill={COL.hazard} />
                 </g>
               ) : null}
+              {/* building level: one pip per level above the first, bottom-left */}
+              {t.upgrade && t.upgrade.level > 1 && !t.alert ? (
+                <g pointerEvents="none">
+                  {Array.from({ length: t.upgrade.level - 1 }, (_, k) => (
+                    <rect key={k} x={px + 3 + k * 5} y={py + w - 7} width={4} height={4} fill={COL.good} stroke={COL.sunk} strokeWidth={1} />
+                  ))}
+                </g>
+              ) : null}
               {t.claimable ? (
                 <rect x={px + 2} y={py + 2} width={w - 4} height={w - 4} fill="none" stroke={COL.good} strokeWidth={2} strokeDasharray="4 3" className="pulse" pointerEvents="none" />
               ) : null}

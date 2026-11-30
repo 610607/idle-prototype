@@ -353,6 +353,30 @@ impl Cycle {
         }
     }
 
+    /// The level of the building in use on a tile (1 = as built; 0 when there is none).
+    pub fn building_level(&self, i: u16) -> i32 {
+        self.in_site(i, IN_USE)
+            .and_then(|e| self.entities.get(e))
+            .map_or(0, |e| 1 + e.state.grade as i32)
+    }
+
+    /// The building in use on a tile gains a level.
+    pub fn raise_building(&mut self, i: u16) {
+        if let Some(e) = self
+            .in_site(i, IN_USE)
+            .and_then(|e| self.entities.get_mut(e))
+        {
+            e.state.grade += 1;
+        }
+    }
+
+    /// Levels above the first over every building in use on our ground.
+    pub fn building_grades(&self) -> i32 {
+        self.owned_tiles()
+            .map(|t| (self.building_level(t) - 1).max(0))
+            .sum()
+    }
+
     /// Buildings packed up in the depot (by definition id), in the order they went in.
     pub fn depot(&self) -> impl Iterator<Item = (EntityId, &str)> + '_ {
         self.entities
