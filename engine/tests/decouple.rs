@@ -54,19 +54,15 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("进度", &["unlocks", "tasks", "script"]),
     // 跨系统的玩家操作（要按系统拆开）。
     ("操作", &["actions"]),
-    // 在局面副本上试一遍（`mech/preview.rs` 落地时放这里）。
-    ("预演", &[]),
-    // 时钟、命令分发。
-    ("编排", &["sim", "commands"]),
+    // 在局面副本上试一遍：试走路线、整圈连算、占格以后、守军候选、推进令。
+    ("预演", &["preview"]),
+    // 时钟、命令分发、试运行。
+    ("编排", &["sim", "commands", "outlook"]),
 ];
 
 /// 现有的往上引用（文件 → 被引用的文件），只许删不许加。每一条后面写的是这次被引用的东西和
 /// 方案里消掉它的那一步。
-const UPWARD: &[(&str, &str)] = &[
-    // 预演并成一处（第 4 步）：field::preview 的“试走路线”“占格以后”两种。
-    ("field", "actions"),
-    ("field", "routes"),
-];
+const UPWARD: &[(&str, &str)] = &[];
 
 /// 客户端调了不算违规的地方：`Engine` 的入口本来就是“执行命令”“推进时钟”“取潮汐表”。
 const CLIENT_ENTRY: &[(&str, &str, &str)] = &[
@@ -75,34 +71,13 @@ const CLIENT_ENTRY: &[(&str, &str, &str)] = &[
     ("src/client/api.rs", "tide", "sim::forecast"),
 ];
 
-/// 不改局面、但等于把规则跑一遍的机制层函数：战斗模拟、拼战斗、预演、往后推演潮汐。
-const RUNS: &[&str] = &[
-    "battle::simulate",
-    "field::preview",
-    "field::stage",
-    "sim::forecast",
-];
+/// 不改局面、但等于把规则跑一遍的机制层函数：战斗模拟、拼战斗、往后推演潮汐。预演组
+/// （`mech/preview.rs`）和 `field::surge` 是给客户端取结果的入口，不在这里。
+const RUNS: &[&str] = &["battle::simulate", "field::stage", "sim::forecast"];
 
 /// 客户端里直接跑规则的地方（文件、所在函数、调了什么），只许删不许加。后面写的是方案里搬走它
 /// 的那一步。
 const CLIENT_RUNS: &[(&str, &str, &str)] = &[
-    // 整圈连算（第 4 步，搬到 mech/preview.rs）。
-    ("src/client/api.rs", "laps_ahead", "actions::set_route"),
-    ("src/client/api.rs", "laps_ahead", "medic::med_line"),
-    ("src/client/api.rs", "laps_ahead", "medic::stand_up"),
-    ("src/client/api.rs", "laps_ahead", "routes::commit_trip"),
-    ("src/client/api.rs", "laps_ahead", "routes::try_start"),
-    ("src/client/api.rs", "laps_ahead", "state.clone()"),
-    // 守军候选、预演来潮、试走路线、重放一场、待办里的占格预判（第 4 步）。
-    ("src/client/api.rs", "garrison_options", "field::preview"),
-    ("src/client/api.rs", "preview_surge", "field::preview"),
-    ("src/client/api.rs", "preview_route", "field::preview"),
-    ("src/client/api.rs", "trip_battle", "battle::simulate"),
-    ("src/client/view.rs", "build", "field::preview"),
-    // 试运行的读数和对比（第 5 步，搬到 mech/outlook.rs）。
-    ("src/client/api.rs", "dry_run", "commands::apply"),
-    ("src/client/api.rs", "dry_run", "sim::forecast"),
-    ("src/client/api.rs", "dry_run", "state.clone()"),
     // 文字版菜单里“反击能不能解除告急”的试跑（第 7 步，改用 Engine::dry_run 或机制层的判断）。
     ("src/client/textui.rs", "menu", "state.clone()"),
 ];

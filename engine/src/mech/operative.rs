@@ -1,9 +1,10 @@
 //! Operatives: 底子 (nine fixed attributes), 本事 (skills and traits), 装备 (one item).
 //! No levels or XP; experience grows new traits from what they actually do.
 
+use crate::data::counters::Event;
 use crate::data::defs::Deploy;
 use crate::data::sentence::{self, MapMark, Sentence};
-use crate::data::{content, hooks, Stat, StatRole};
+use crate::data::{content, Stat, StatRole, Tag};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
@@ -11,6 +12,7 @@ use crate::mech::attrs::{attrs_of, Probe, Scene};
 use crate::mech::battle::{BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, Fighter, GameState, Operative, Persona, State};
 use crate::txt;
+use std::collections::BTreeMap;
 
 pub const RARITY_NAMES: [&str; 4] = ["N", "R", "SR", "SSR"];
 
@@ -34,7 +36,7 @@ pub fn carry_cap(rarity: u8) -> usize {
 }
 
 pub fn trait_slots(rarity: u8) -> usize {
-    [1, 2, 2, 3][rarity.min(3) as usize]
+    crate::data::balance().trait_slots[rarity.min(3) as usize]
 }
 
 pub fn tactic_slots(op: &Operative) -> usize {
@@ -58,10 +60,12 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
         ])
         .unwrap_or(0) as u8;
     let rarity = rarity.max(origin.min_rarity.min(3));
+    let rs = crate::data::balance().recruit_stats;
     let mut stats = vec![0i32; Stat::count()];
     for s in Stat::all() {
         let bias = class.bias.get(&s).copied().unwrap_or(0);
-        stats[s.idx()] = (35 + rng.range(0, 25) + bias + rarity as i32 * 4).clamp(15, 90);
+        stats[s.idx()] = (rs.base + rng.range(0, rs.spread) + bias + rarity as i32 * rs.per_rarity)
+            .clamp(rs.min, rs.max);
     }
     let mut traits: Vec<String> = class.fixed_traits.clone();
     if traits.is_empty() {
@@ -101,7 +105,11 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
     };
     let persona = Persona {
         name,
-        rarity: if class.side == "special" { 3 } else { rarity },
+        rarity: if class.side == "special" {
+            crate::data::balance().special_rarity
+        } else {
+            rarity
+        },
         origin: origin.label.clone(),
         origin_district: origin.district,
         origin_prof: origin.profession.map(|s| s.to_string()),
@@ -140,9 +148,10 @@ pub fn reunite(op: &mut Operative, face: &crate::mech::state::OldFace) {
         .is_some_and(|k| !k.fixed_traits.is_empty());
     let p = op.persona_mut();
     // `min_rarity` may have rolled higher: back to theirs, with the rarity's stat lift.
-    let lift = (p.rarity as i32 - face.rarity as i32).max(0) * 4;
+    let rs = crate::data::balance().recruit_stats;
+    let lift = (p.rarity as i32 - face.rarity as i32).max(0) * rs.per_rarity;
     for s in p.stats.iter_mut() {
-        *s = (*s - lift).clamp(15, 90);
+        *s = (*s - lift).clamp(rs.min, rs.max);
     }
     p.rarity = face.rarity;
     if !fixed {
@@ -341,12 +350,47 @@ pub fn bump_counter(state: &mut GameState, op_id: u32, counter: &str, by: i32) {
     }
 }
 
+/// Something happened to an operative: add it to every experience counter that counts it
+/// (`counters.json`, a tag's `received_counter`).
+pub fn note(state: &mut GameState, op_id: u32, ev: Event, by: i32) {
+    for counter in ev.counters() {
+        bump_counter(state, op_id, counter, by);
+    }
+}
+
+/// The same, written down for later (a trip's counters, applied on return): every counter the
+/// event counts gets an entry, even when `by` is 0.
+pub fn tally(into: &mut BTreeMap<String, i32>, ev: Event, by: i32) {
+    for counter in ev.counters() {
+        *into.entry(counter.to_string()).or_insert(0) += by;
+    }
+}
+
+/// What one fight did to one unit, as experience events, in the order they are counted: the
+/// stacks put on it (tag order), the stacks it consumed, standing on low HP, and `won` if its
+/// side won.
+pub fn battle_events(u: &crate::mech::report::UnitReport, won: Option<Event>) -> Vec<(Event, i32)> {
+    let mut v: Vec<(Event, i32)> = Tag::all()
+        .map(|t| (Event::TagReceived(t), u.tags_received[t.idx()]))
+        .collect();
+    v.push((Event::TagsConsumed, u.tags_consumed));
+    if u.alive && u.hp * 100 < u.max_hp * crate::data::balance().low_hp_survival_pct {
+        v.push((Event::SurvivedLowHp, 1));
+    }
+    if let Some(w) = won {
+        v.push((w, 1));
+    }
+    v
+}
+
+/// After a fight the operative stood in: count what it did to them; `win` is what winning it
+/// counts as.
 pub fn apply_battle_counters(
     state: &mut GameState,
     op_id: u32,
     report: &BattleReport,
     won: bool,
-    win_counter: &str,
+    win: Event,
 ) {
     let Some(u) = report
         .units
@@ -355,20 +399,8 @@ pub fn apply_battle_counters(
     else {
         return;
     };
-    let (shock, erosion, consumed, low) = (
-        u.tags_received[hooks::shock().idx()],
-        u.tags_received[hooks::erosion().idx()],
-        u.tags_consumed,
-        u.alive && u.hp * 100 < u.max_hp * 30,
-    );
-    bump_counter(state, op_id, "shock_received", shock);
-    bump_counter(state, op_id, "erosion_received", erosion);
-    bump_counter(state, op_id, "tags_consumed", consumed);
-    if low {
-        bump_counter(state, op_id, "low_hp_survivals", 1);
-    }
-    if won {
-        bump_counter(state, op_id, win_counter, 1);
+    for (ev, by) in battle_events(u, won.then_some(win)) {
+        note(state, op_id, ev, by);
     }
 }
 

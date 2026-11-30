@@ -536,7 +536,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         .map(|(o, _)| o.id.0)
         .collect();
     for id in rift_garrisons {
-        operative::bump_counter(state, id, "rift_garrison_hours", 1);
+        operative::note(state, id, crate::data::counters::Event::RiftGarrisonHour, 1);
     }
     let _ = c;
 }

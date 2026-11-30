@@ -8,6 +8,7 @@
 //! Fighting through anyway is the player's call (`Command::Assault`), and a lost hard fight rests.
 
 use crate::data::board;
+use crate::data::counters::Event;
 use crate::data::sentence::MapMark;
 use crate::data::{balance, content, Resources};
 use crate::mech::battle::{self, BattleInput, Outcome, UnitSpec};
@@ -231,6 +232,20 @@ pub fn route_battle(
         .map(|f| f.0)
         .unwrap_or_default();
     field::stage(state, &occasion, Lineup::of(members), theirs, record)
+}
+
+/// Replay the fight for `tile` from a squad's running or last trip with the full cause-chain log.
+pub fn replay(state: &GameState, squad: u32, tile: u16) -> Option<battle::BattleReport> {
+    let s = state.cycle.squad(squad)?;
+    let trip = s
+        .trip
+        .as_ref()
+        .filter(|t| t.inputs.iter().any(|(i, _)| *i == tile))
+        .or(s.last.as_ref())?;
+    let (_, input) = trip.inputs.iter().find(|(i, _)| *i == tile)?;
+    let mut rec = input.clone();
+    rec.record = true;
+    Some(battle::simulate(&rec))
 }
 
 fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resources {
@@ -468,16 +483,9 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         for u in &report.units {
             if let Some(id) = u.entity.map(|e| e.0) {
                 let e = counters.entry(id).or_default();
-                *e.entry("shock_received".into()).or_insert(0) +=
-                    u.tags_received[crate::data::hooks::shock().idx()];
-                *e.entry("erosion_received".into()).or_insert(0) +=
-                    u.tags_received[crate::data::hooks::erosion().idx()];
-                *e.entry("tags_consumed".into()).or_insert(0) += u.tags_consumed;
-                if u.alive && u.hp * 100 < u.max_hp * 30 {
-                    *e.entry("low_hp_survivals".into()).or_insert(0) += 1;
-                }
-                if report.won() {
-                    *e.entry("route_wins".into()).or_insert(0) += 1;
+                let won = report.won().then_some(Event::RouteFightWon);
+                for (ev, by) in operative::battle_events(u, won) {
+                    operative::tally(e, ev, by);
                 }
             }
         }
@@ -679,7 +687,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     }
     if revealed > 0 {
         for id in &members {
-            operative::bump_counter(state, *id, "tiles_revealed", revealed);
+            operative::note(state, *id, Event::TilesRevealed, revealed);
         }
     }
     let deepest = crate::mech::pressure::deepest_of(&state.cycle, &trip.walked);

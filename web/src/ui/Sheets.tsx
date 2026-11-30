@@ -5,6 +5,7 @@ import { resKeys, resName, resIcon, resWith } from '../resources';
 import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../types';
 import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
+import { squadSize } from './Team';
 
 // ---------------------------------------------------------------------------
 // Gambit wording
@@ -49,8 +50,16 @@ const TARGET_NAMES: Record<Target, string> = {
 
 // ---------------------------------------------------------------------------
 
+type OpTab = 'stats' | 'skills' | 'traits' | 'equip';
+/** The detail tab last looked at: going from one operative to the next keeps it. */
+let lastOpTab: OpTab = 'stats';
+
+/** 队员详情: the operative large on top (art, name, class, rarity, health, where they are), then
+ *  tabs: 属性, 技能和战术, 特质, 装备. Every tab stays mounted so an unsaved tactic list survives a
+ *  look at another tab. */
 export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
-  const { view } = useCtx();
+  const { view, game } = useCtx();
+  const [tab, setTab] = useState<OpTab>(lastOpTab);
   const o = view.operatives.find((x) => x.id === op);
   if (!o)
     return (
@@ -58,29 +67,72 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
         <p className="muted">{t('sheets.op.missing')}</p>
       </Page>
     );
+  const tabs: [OpTab, string, string][] = [
+    ['stats', t('team.op.tab.stats'), 'hp'],
+    ['skills', shows(view, 'gambits') ? t('team.op.tab.skills') : t('sheets.op.skills'), 'skill'],
+    ['traits', t('sheets.op.traits'), 'trait'],
+    ...(shows(view, 'equipment') ? [['equip', t('sheets.equip.title'), 'equip'] as [OpTab, string, string]] : []),
+  ];
+  const cur: OpTab = tabs.some((x) => x[0] === tab) ? tab : 'stats';
+  const go = (x: OpTab) => {
+    lastOpTab = x;
+    setTab(x);
+  };
+  const ci = game.content.classes.find((c) => c[0] === o.class)?.[2];
   return (
-    <Page
-      title={
-        <span className="row" style={{ gap: 8 }}>
-          {o.name} <Rarity r={o.rarity} name={o.rarity_name} />
-          <span className="muted small">{o.class_name}</span>
-        </span>
-      }
-      icon={o.icon}
-      onClose={onClose}
-      aside={
-        shows(view, 'squad') || shows(view, 'garrison') || shows(view, 'equipment') || shows(view, 'gambits') || shows(view, 'retire') ? (
-          <>
-            {shows(view, 'squad') || shows(view, 'garrison') ? <AssignBlock o={o} /> : null}
-            {shows(view, 'equipment') ? <EquipBlock o={o} /> : null}
-            {shows(view, 'gambits') ? <GambitEditor o={o} /> : null}
-            {shows(view, 'collapse') && o.carry_cap > 0 ? <CarryBlock o={o} /> : null}
-            {shows(view, 'retire') ? <OpDanger o={o} onClose={onClose} /> : null}
-          </>
-        ) : undefined
-      }
-    >
-      <OpDetail o={o} />
+    <Page title={o.name} onClose={onClose}>
+      <div className={`op-hero rar-${o.rarity}`}>
+        <div className={'op-hero-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
+          <Icon id={o.icon} size={96} />
+          {o.locked ? (
+            <span className="op-card-lock">
+              <Icon id="lock" size={16} />
+            </span>
+          ) : null}
+        </div>
+        <div className="op-hero-info">
+          <h2 className="op-hero-name">{o.name}</h2>
+          <div className="row wrap" style={{ gap: 6 }}>
+            <Rarity r={o.rarity} name={o.rarity_name} />
+            <span className="row small" style={{ gap: 4 }}>
+              {ci ? <Icon id={ci} size={16} /> : null}
+              {o.class_name}
+            </span>
+          </div>
+          <div className="small muted">
+            {o.origin} · {o.status}
+            {o.special ? t('sheets.op.special') : ''}
+          </div>
+          <TagIO reads={o.reads} writes={o.writes} />
+          <HealBlock o={o} />
+        </div>
+      </div>
+      {shows(view, 'squad') || shows(view, 'garrison') ? <AssignBlock o={o} /> : null}
+      <div className="op-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+        {tabs.map(([id, name, icon]) => (
+          <button key={id} role="tab" aria-selected={cur === id} onClick={() => go(id)}>
+            <Icon id={icon} size={16} />
+            <span>{name}</span>
+          </button>
+        ))}
+      </div>
+      <div className="op-tab-body" role="tabpanel" hidden={cur !== 'stats'}>
+        <OpStats o={o} />
+        {shows(view, 'retire') ? <OpDanger o={o} onClose={onClose} /> : null}
+      </div>
+      <div className="op-tab-body" role="tabpanel" hidden={cur !== 'skills'}>
+        <OpSkills o={o} />
+        {shows(view, 'gambits') ? <GambitEditor o={o} /> : null}
+      </div>
+      <div className="op-tab-body" role="tabpanel" hidden={cur !== 'traits'}>
+        <OpTraits o={o} />
+        {shows(view, 'collapse') && o.carry_cap > 0 ? <CarryBlock o={o} /> : null}
+      </div>
+      {shows(view, 'equipment') ? (
+        <div className="op-tab-body" role="tabpanel" hidden={cur !== 'equip'}>
+          <EquipBlock o={o} />
+        </div>
+      ) : null}
     </Page>
   );
 }
@@ -115,9 +167,8 @@ function HealBlock({ o }: { o: OpView }) {
   );
 }
 
+/** A candidate's whole sheet on one page (the operative's own page splits these into tabs). */
 export function OpDetail({ o }: { o: OpView }) {
-  const { game } = useCtx();
-  const d = o.derived;
   return (
     <>
       <div className="small muted">
@@ -125,6 +176,18 @@ export function OpDetail({ o }: { o: OpView }) {
         {o.special ? t('sheets.op.special') : ''}
       </div>
       <HealBlock o={o} />
+      <OpStats o={o} />
+      <OpTraits o={o} />
+      <OpSkills o={o} />
+    </>
+  );
+}
+
+function OpStats({ o }: { o: OpView }) {
+  const { game } = useCtx();
+  const d = o.derived;
+  return (
+    <>
       <div className="stat-tiles">
         {(
           [
@@ -156,65 +219,80 @@ export function OpDetail({ o }: { o: OpView }) {
           ))}
         </div>
       </details>
-      <Section title={t('sheets.op.traits')} icon="trait" tone="hazard" hint={t('sheets.op.traits_hint')}>
-        <div className="stack" style={{ gap: 6 }}>
-          {o.traits.map((tr) => (
-            <div key={tr.id} className={'trait' + (tr.exp ? ' exp' : '')}>
-              <div className="row" style={{ gap: 6 }}>
-                <Icon id={tr.icon} size={16} />
-                <b>{tr.name}</b>
-                {tr.exp ? <span className="chip warn">{t('sheets.op.exp')}</span> : null}
-                <span className="grow" />
-                <TagIO reads={tr.reads} writes={tr.writes} />
-              </div>
-              <div className="small muted">{tr.desc}</div>
-            </div>
-          ))}
-          {o.growing.map((g) => (
-            <div key={g.id} className="trait" style={{ borderStyle: 'dashed' }}>
-              <div className="row small">
-                <Icon id="talent" size={14} />
-                <span>{t('sheets.op.growing', { name: g.name })}</span>
-                <span className="grow" />
-                <span className="num faint">
-                  {g.have}/{g.need}
-                </span>
-              </div>
-              <div className="tiny faint">{g.hint}</div>
-              <Bar value={g.have} max={g.need} tone="warn" />
-            </div>
-          ))}
-        </div>
-      </Section>
-      <Section title={t('sheets.op.skills')} icon="skill" tone="rust">
-        <div className="stack" style={{ gap: 6 }}>
-          {o.skills.map((s) => (
-            <div key={s.id} className="trait">
-              <div className="row" style={{ gap: 6 }}>
-                <Icon id={s.icon} size={16} />
-                <b>{s.name}</b>
-                <span className="chip">{s.passive ? t('sheets.op.skill_passive') : t('sheets.op.skill_active')}</span>
-                <span className="grow" />
-                <TagIO reads={s.reads} writes={s.writes} />
-              </div>
-              <div className="small muted">{s.desc}</div>
-            </div>
-          ))}
-        </div>
-      </Section>
     </>
   );
 }
 
+function OpTraits({ o }: { o: OpView }) {
+  return (
+    <Section title={t('sheets.op.traits')} icon="trait" tone="hazard" hint={t('sheets.op.traits_hint')}>
+      <div className="stack" style={{ gap: 6 }}>
+        {o.traits.map((tr) => (
+          <div key={tr.id} className={'trait' + (tr.exp ? ' exp' : '')}>
+            <div className="row" style={{ gap: 6 }}>
+              <Icon id={tr.icon} size={16} />
+              <b>{tr.name}</b>
+              {tr.exp ? <span className="chip warn">{t('sheets.op.exp')}</span> : null}
+              <span className="grow" />
+              <TagIO reads={tr.reads} writes={tr.writes} />
+            </div>
+            <div className="small muted">{tr.desc}</div>
+          </div>
+        ))}
+        {o.growing.map((g) => (
+          <div key={g.id} className="trait" style={{ borderStyle: 'dashed' }}>
+            <div className="row small">
+              <Icon id="talent" size={14} />
+              <span>{t('sheets.op.growing', { name: g.name })}</span>
+              <span className="grow" />
+              <span className="num faint">
+                {g.have}/{g.need}
+              </span>
+            </div>
+            <div className="tiny faint">{g.hint}</div>
+            <Bar value={g.have} max={g.need} tone="warn" />
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function OpSkills({ o }: { o: OpView }) {
+  return (
+    <Section title={t('sheets.op.skills')} icon="skill" tone="rust">
+      <div className="stack" style={{ gap: 6 }}>
+        {o.skills.map((s) => (
+          <div key={s.id} className="trait">
+            <div className="row" style={{ gap: 6 }}>
+              <Icon id={s.icon} size={16} />
+              <b>{s.name}</b>
+              <span className="chip">{s.passive ? t('sheets.op.skill_passive') : t('sheets.op.skill_active')}</span>
+              <span className="grow" />
+              <TagIO reads={s.reads} writes={s.writes} />
+            </div>
+            <div className="small muted">{s.desc}</div>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function AssignBlock({ o }: { o: OpView }) {
-  const { view, run, open } = useCtx();
+  const { game, view, run, open } = useCtx();
   const a = o.assignment;
   return (
     <Section title={t('sheets.assign.title')} icon="squad" tone="elec" hint={o.status}>
       <div className="row wrap">
+        {shows(view, 'squad') && a.t === 'squad' ? (
+          <button className="btn small" onClick={() => open({ kind: 'pick', squad: a.squad, replace: o.id })}>
+            <Icon id="roster" size={16} /> {t('team.op.swap')}
+          </button>
+        ) : null}
         {(shows(view, 'squad') ? view.squads : []).map((s, i) => {
           const inIt = s.members.includes(o.id);
-          const full = !inIt && s.members.length >= 3;
+          const full = !inIt && s.members.length >= squadSize(game);
           return (
             <button
               key={s.id}
@@ -271,11 +349,21 @@ function EquipBlock({ o }: { o: OpView }) {
         <div className="empty">{t('sheets.equip.none')}</div>
       )}
       {view.inventory?.length ? (
-        <div className="row wrap" style={{ marginTop: 6 }}>
+        <div className="list" style={{ marginTop: 6 }}>
           {view.inventory.map((it, k) => (
-            <button key={k} className="btn small" onClick={() => run({ cmd: 'equip', op: o.id, item: it.id }, t('sheets.equip.equipped', { item: it.name }))} title={it.desc}>
-              <Icon id={it.icon} size={14} /> {it.name}
-            </button>
+            <div key={k} className="list-item">
+              <span className="op-avatar">
+                <Icon id={it.icon} size={32} />
+              </span>
+              <div className="grow">
+                <b>{it.name}</b>
+                <div className="small muted">{it.desc}</div>
+                <TagIO reads={it.reads} writes={it.writes} />
+              </div>
+              <button className="btn small" onClick={() => run({ cmd: 'equip', op: o.id, item: it.id }, t('sheets.equip.equipped', { item: it.name }))}>
+                {t('team.equip.put_on')}
+              </button>
+            </div>
           ))}
         </div>
       ) : null}
@@ -754,7 +842,6 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
   const { view, open, run, setRouteEdit, game } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
   const laps = useMemo(() => game.previewLaps(squad), [game, squad, view.revision, s.trips]); // eslint-disable-line react-hooks/exhaustive-deps
-  const free = view.operatives.filter((o) => !s.members.includes(o.id));
   const edit = shows(view, 'squad');
   const trip = s.last ?? s.running;
   return (
@@ -764,7 +851,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
       onClose={onClose}
       aside={trip ? <TripBlock squad={squad} /> : undefined}
     >
-      <Section title={t('sheets.squad.members')} icon="roster" hint={`${s.members.length}/3`}>
+      <Section title={t('sheets.squad.members')} icon="roster" hint={`${s.members.length}/${squadSize(game)}`}>
         <div className="list">
           {s.members.map((id) => {
             const o = view.operatives.find((x) => x.id === id);
@@ -788,15 +875,10 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
             ) : null;
           })}
         </div>
-        {edit && s.members.length < 3 && free.length ? (
-          <div className="row wrap" style={{ marginTop: 6 }}>
-            {free.map((o) => (
-              <button key={o.id} className="btn small" onClick={() => run({ cmd: 'set_squad', squad, members: [...s.members, o.id] }, t('sheets.assign.joined', { op: o.name, squad: s.name }))}>
-                <Icon id={o.icon} size={14} /> {o.name}
-                <span className="faint tiny">{o.status}</span>
-              </button>
-            ))}
-          </div>
+        {edit ? (
+          <button className="btn small" style={{ marginTop: 6 }} onClick={() => open({ kind: 'pick', squad })}>
+            <Icon id="roster" size={16} /> {t('team.squad.pick')}
+          </button>
         ) : null}
       </Section>
       {shows(view, 'routes') ? (

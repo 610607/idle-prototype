@@ -2,6 +2,7 @@
 //! parsed once, and shared by every platform. Rules code reads these; UIs only see view models.
 
 pub mod board;
+pub mod counters;
 pub mod defs;
 pub mod hooks;
 pub mod maps;
@@ -28,7 +29,7 @@ use std::sync::OnceLock;
 /// stacks they hold and what a stack does are all data (`TagDef`); the order of the file is the
 /// order every rule walks them in (resonance, amplify, releasing stored charges).
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Tag(u8);
+pub struct Tag(u16);
 
 /// The tag ids in file order. Read from the embedded file on its own, since reading the rest of
 /// the content already needs to turn tag ids into tags.
@@ -41,9 +42,8 @@ fn tag_ids() -> &'static [String] {
         }
         let lines: Vec<Line> = parse("tags.json");
         assert!(
-            lines.len() <= Stacks::CAP,
-            "tags.json: at most {} tags",
-            Stacks::CAP
+            lines.len() <= u16::MAX as usize,
+            "tags.json: a tag is numbered by its line"
         );
         lines.into_iter().map(|l| l.id).collect()
     })
@@ -52,7 +52,7 @@ fn tag_ids() -> &'static [String] {
 impl Tag {
     /// Every tag, in file order.
     pub fn all() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
-        (0..tag_ids().len() as u8).map(Tag)
+        (0..tag_ids().len() as u16).map(Tag)
     }
 
     /// Every tag whose stacks are real stacks (not the shadow of a gauge, as the shield is).
@@ -65,7 +65,10 @@ impl Tag {
     }
 
     pub fn named(id: &str) -> Option<Tag> {
-        tag_ids().iter().position(|x| x == id).map(|i| Tag(i as u8))
+        tag_ids()
+            .iter()
+            .position(|x| x == id)
+            .map(|i| Tag(i as u16))
     }
 
     /// The tag whose stacks follow this gauge, if there is one.
@@ -130,18 +133,21 @@ impl<'de> Deserialize<'de> for Tag {
     }
 }
 
-/// A count per tag (stacks on a unit, stacks applied in a battle …): a small array indexed by
-/// `Tag::idx()`. It has room for `CAP` tags and uses as many as `tags.json` has; it is written
-/// out as a list of exactly that many numbers.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Stacks([i32; Stacks::CAP]);
+/// A count per tag (stacks on a unit, stacks applied in a battle …), indexed by `Tag::idx()`:
+/// one number for each line of `tags.json`, however many that is. It is written out as a list of
+/// exactly that many numbers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stacks(Box<[i32]>);
+
+impl Default for Stacks {
+    fn default() -> Stacks {
+        Stacks(vec![0; Tag::count()].into_boxed_slice())
+    }
+}
 
 impl Stacks {
-    /// The most tags `tags.json` may define (checked when it is read).
-    pub const CAP: usize = 12;
-
     pub fn as_slice(&self) -> &[i32] {
-        &self.0[..Tag::count()]
+        &self.0
     }
 
     pub fn iter(&self) -> std::slice::Iter<'_, i32> {
@@ -181,7 +187,7 @@ impl<'de> Deserialize<'de> for Stacks {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let v = Vec::<i32>::deserialize(d)?;
         let mut out = Stacks::default();
-        for (i, x) in v.into_iter().take(Stacks::CAP).enumerate() {
+        for (i, x) in v.into_iter().take(Tag::count()).enumerate() {
             out.0[i] = x;
         }
         Ok(out)
@@ -571,6 +577,30 @@ pub struct ModifierDef {
     pub core_name: String,
 }
 
+/// How a recruit's attributes are rolled: `base + roll(0..=spread) + class bias + rarity x
+/// per_rarity`, kept within `min..=max`.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct RecruitStats {
+    pub base: i32,
+    pub spread: i32,
+    pub per_rarity: i32,
+    pub min: i32,
+    pub max: i32,
+}
+
+/// What a special operative's arrival waits for (`world.json` `specials`): a number read off the
+/// cycle, which has to reach the special's `need`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpecialCondition {
+    /// The highest trust among the districts you hold land in.
+    TrustFull,
+    /// The deepest ring a route has reached.
+    RouteRing,
+    /// Surges held this cycle.
+    SurgesHeld,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpecialDef {
     pub id: String,
@@ -579,7 +609,7 @@ pub struct SpecialDef {
     pub name: String,
     #[serde(default)]
     pub side: String,
-    pub condition: String,
+    pub condition: SpecialCondition,
     pub need: i32,
     #[serde(default)]
     pub rule: String,
@@ -894,6 +924,15 @@ pub struct Balance {
     pub sealed_slots: usize,
     /// 带走: how many traits a carried operative keeps, by rarity (N/R/SR/SSR).
     pub carry_traits: [usize; 4],
+    /// Recruits: how many traits a newly generated operative rolls, by rarity (N/R/SR/SSR).
+    pub trait_slots: [usize; 4],
+    /// Recruits: how each of the nine attributes is rolled.
+    pub recruit_stats: RecruitStats,
+    /// The rarity a special operative (`world.json` `specials`) always has.
+    pub special_rarity: u8,
+    /// Experience: a unit that ends a fight standing below this share of its max HP, in percent,
+    /// survived on low HP (`counters.json` `survived_low_hp`).
+    pub low_hp_survival_pct: i32,
     /// 旧人重逢池: how many operatives left behind are remembered across cycles (newest kept).
     pub old_faces_kept: usize,
     /// 旧人重逢池: chance (basis points) that a city candidate is someone remembered instead.
@@ -1160,6 +1199,10 @@ pub struct TagDef {
     /// route, a heal or going down clears them (`mech::routes::plan_trip`, `mech::medic`).
     #[serde(default, skip_serializing)]
     pub lingers: bool,
+    /// The operative experience counter (`exp_traits.json` `counter`) that the stacks of this tag
+    /// put on an operative in a fight add to, if any.
+    #[serde(default, skip_serializing)]
+    pub received_counter: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -1171,6 +1214,8 @@ pub struct Content {
     pub skills: BTreeMap<String, SkillDef>,
     pub traits: BTreeMap<String, TraitDef>,
     pub exp_traits: Vec<ExpTraitDef>,
+    /// What happening to an operative adds to which experience counter (`counters.json`).
+    pub counters: Vec<counters::CounterRule>,
     pub classes: BTreeMap<String, ClassDef>,
     pub enemies: BTreeMap<String, EnemyDef>,
     pub facilities: Vec<FacilityDef>,
@@ -1265,6 +1310,7 @@ const FILES: &[(&str, &str)] = &[
         "exp_traits.json",
         include_str!("../../content/exp_traits.json"),
     ),
+    ("counters.json", include_str!("../../content/counters.json")),
     ("classes.json", include_str!("../../content/classes.json")),
     ("enemies.json", include_str!("../../content/enemies.json")),
     (
@@ -1347,6 +1393,7 @@ fn load() -> Content {
     let skills: Vec<SkillDef> = parse("skills.json");
     let traits: Vec<TraitDef> = parse("traits.json");
     let exp_traits: Vec<ExpTraitDef> = parse("exp_traits.json");
+    let counters: Vec<counters::CounterRule> = parse("counters.json");
     let mut classes: Vec<ClassDef> = parse("classes.json");
     let enemies: Vec<EnemyDef> = parse("enemies.json");
     let mut facilities: Vec<FacilityDef> = parse("facilities.json");
@@ -1404,6 +1451,7 @@ fn load() -> Content {
         skills: skills.into_iter().map(|s| (s.id.clone(), s)).collect(),
         traits: traits.into_iter().map(|t| (t.id.clone(), t)).collect(),
         exp_traits,
+        counters,
         classes: classes.into_iter().map(|c| (c.id.clone(), c)).collect(),
         enemies: enemies.into_iter().map(|e| (e.id.clone(), e)).collect(),
         facilities,
@@ -1632,6 +1680,7 @@ pub fn balance() -> &'static Balance {
 pub fn validate() -> Vec<String> {
     let c = content();
     let mut errs = hooks::check(c);
+    errs.extend(counters::check(c));
     errs.extend(c.balance.board.check());
     errs.extend(res::check());
     errs.extend(stat::check());

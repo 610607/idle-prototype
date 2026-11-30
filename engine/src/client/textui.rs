@@ -106,6 +106,14 @@ pub fn reach(cmd: &Command) -> Reach {
 }
 
 /// One example of every command, for the reference in `info` (a test checks none is missing).
+/// The tag the command samples name: `mark` (the example the help text has always shown), or the
+/// first tag of the table if this content has no `mark`.
+fn sample_tag() -> Tag {
+    Tag::named("mark")
+        .or_else(|| Tag::all().next())
+        .expect("tags.json has at least one tag")
+}
+
 pub fn samples() -> Vec<Command> {
     vec![
         Command::ChooseMap { index: 0 },
@@ -177,9 +185,7 @@ pub fn samples() -> Vec<Command> {
             op: 2,
             gambits: vec![Gambit {
                 cond: Cond::EnemyCountAtLeast { n: 2 },
-                cond2: Some(Cond::EnemyHasTag {
-                    tag: crate::data::hooks::mark(),
-                }),
+                cond2: Some(Cond::EnemyHasTag { tag: sample_tag() }),
                 act: Act::Skill {
                     skill: "skill_id".into(),
                 },
@@ -3281,7 +3287,7 @@ mod tests {
     #[test]
     fn set_gambits_help_lists_every_choice() {
         let help = t!("cli.cmd.set_gambits");
-        let tag = crate::data::hooks::mark();
+        let tag = sample_tag();
         let conds = [
             Cond::Always,
             Cond::SelfHpBelow { pct: 0 },

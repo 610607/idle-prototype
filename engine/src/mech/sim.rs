@@ -5,7 +5,7 @@
 use crate::data::board;
 use crate::data::hooks;
 use crate::data::maps::Pace;
-use crate::data::{balance, content, OrgPerks};
+use crate::data::{balance, content, OrgPerks, SpecialCondition};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::rng::Rng;
 use crate::mech::actions;
@@ -769,16 +769,7 @@ pub(crate) fn run_rules(state: &mut GameState) {
         .unwrap_or(false)
     {
         for tile in actions::alert_tiles(state) {
-            if let Some((r, _)) = crate::mech::field::preview(
-                state,
-                crate::mech::field::Ask::Defence {
-                    tile,
-                    op: None,
-                    record: false,
-                },
-            )
-            .defence()
-            {
+            if let Some((r, _)) = crate::mech::field::surge(state, tile, None, false) {
                 if r.won() && actions::counter(state, tile).is_ok() {
                     state.event(
                         EventKind::Rule,
@@ -803,16 +794,15 @@ pub fn special_progress(state: &GameState, id: &str) -> (i32, i32) {
         return (0, 0);
     };
     let cy = &state.cycle;
-    let have = match s.condition.as_str() {
-        "trust_full" => cy
+    let have = match s.condition {
+        SpecialCondition::TrustFull => cy
             .districts()
             .filter(|d| world::district_owned(cy, d.id) > 0)
             .map(|d| d.trust)
             .max()
             .unwrap_or(0),
-        "route_ring" => cy.stats.max_ring,
-        "surges_held" => cy.stats.surges_held,
-        _ => 0,
+        SpecialCondition::RouteRing => cy.stats.max_ring,
+        SpecialCondition::SurgesHeld => cy.stats.surges_held,
     };
     (have.min(s.need), s.need)
 }

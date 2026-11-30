@@ -459,7 +459,9 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 1 | 完成：新文件 `report.rs`、`intent.rs`；`Track`、`Script`、`Unlocks`、`RES_N`/`RES_KEYS` 挪进 `state.rs`。`UPWARD` 少 8 行 |
 | 2 | 完成：`Org::level()`；`bump_counter`、`apply_battle_counters`、`fielded` 挪到 `operative`。`UPWARD` 少 6 行 |
 | 3 | 完成：新文件 `wiring.rs`（`ActResult`）、`stash.rs`（`receive_item`）；`spend` 挪到 `cost`。`UPWARD` 少 5 行，剩第 4 步的 2 行 |
-| 4 到 13 | 未开始（第 12 步设计者定为不做） |
+| 4 | 完成：新文件 `preview.rs`（预演组）：`route`（试走路线）、`claim`（占格以后）、`garrison`（守军候选，排好序）、`advance`（推进令）、`laps`（整圈连算）、`verdict` 和 `Verdict`/`Lap`/`LapsPreview`；守一次来潮改名 `field::surge` 留在战场组（规章和 `preview_surge` 用）；重放一场是 `routes::replay`。`field::preview`、`Ask`、`Forecast` 删掉；`claim` 的测试从 `defense` 挪到 `preview`。`view.rs` 只改了待办里的一处调用（`preview::claim`）。`UPWARD` 清零，`CLIENT_RUNS` 少 11 行，`RUNS` 去掉已经不存在的 `field::preview` |
+| 5 | 完成：新文件 `outlook.rs`（编排组）：读数 `Metrics`/`metrics`、逐项判断 `changes`（每项是 `Change { kind, before, after, better }`）、`dry_run`（复制局面、执行命令、往后推潮汐表）。`api.rs` 留 `pub use outlook::Metrics`，`Engine::dry_run` 只给每一项起名字、排数的格式（`t!`、`fmt_rate`）；现在往后的潮汐表仍由客户端的缓存传进去。`CLIENT_RUNS` 少 3 行，剩第 7 步的 1 行 |
+| 6 到 13 | 未开始（第 12 步设计者定为不做） |
 
 ## 第二阶段：引擎层、数据层、规则层可以拿去做别的游戏（2026-11-30 定）
 
@@ -537,8 +539,8 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 | 步 | 做什么 | 备注 |
 |---|---|---|
-| R1 | 标签上限去掉（`Stacks` 不再是定长 12 格）；`hooks.rs` 里三个点名的标签去掉：接地换哪个标签写在接地句式里，标签定义上写“被施加时记到哪个计数”，文字版示例取标签表第一个 | |
-| R2 | 计数写成数据：经历计数的名字（受过感电、残血活下来、路线胜场、守住来潮……）不再出现在代码里；队员生成的数字（各稀有度特质格数、属性基础值和上下限、稀有度加成、残血线）进 `balance.json` | 和 R1 同一批 |
+| R1 | 标签上限去掉（`Stacks` 不再是定长 12 格）；`hooks.rs` 里三个点名的标签去掉：接地换哪个标签写在接地句式里，标签定义上写“被施加时记到哪个计数”，文字版示例取标签表第一个 | **完成**：`Stacks` 是按 `tags.json` 种数开的 `Box<[i32]>`（`Tag` 编号改 `u16`；不再是 `Copy`，战斗的 `Ev` 改按引用传），贪心 3×72 小时没变慢，没换内联写法；接地句式写成 `{"grounding": {"tag": "shock", "per_stack": 1}}`；标签定义加 `received_counter`；文字版示例按 id 取 `mark`（没有就取第一个），没改成第一个，免得帮助文字变 |
+| R2 | 计数写成数据：经历计数的名字（受过感电、残血活下来、路线胜场、守住来潮……）不再出现在代码里；队员生成的数字（各稀有度特质格数、属性基础值和上下限、稀有度加成、残血线）进 `balance.json` | **完成**：`content/counters.json`（`data/counters.rs` 的 `Event`：哪种事记到哪个计数），机制层只报事件（`operative::note`、`tally`、`battle_events`）；特别队员的三种条件是现读的量，改成数据层枚举 `SpecialCondition`；`balance.json` 加 `trait_slots`、`recruit_stats`、`special_rarity`、`low_hp_survival_pct` |
 | R3 | 资源和属性改成数据表：五种资源、九项属性不再是定长结构，客户端和评估工具按表画 | 可与 R1、R2 并行。**完成**（2026-11-30），见下面“R3 记录” |
 | R4 | 事件总线：现有时机改成事件，游戏层发、规则层分发，行为不变 | R1 之后 |
 | R5 | 通用条件式；任务目标和解锁条件改成“等某个事件若干次”或“某个量达到多少” | R4 之后 |

@@ -5,18 +5,17 @@
 //! 的防守队列——驻守的队员、民兵或总部守卫、范围内站进来的守城建筑。场合决定其余的一切：对面
 //! 是谁、多强，两边开场带什么标签，守军从周围的建筑和街区政策借到什么，学说和军备怎么加。
 //!
-//! 预演也只有一个入口（[`preview`]）：进攻一条路线、守一次来潮、占一格以后守不守得住，都是
-//! “在局面的副本上把战场搭起来打一遍”，不动真的局面。
+//! 守一次来潮的预演（[`surge`]）也在这里：只在当前局面上把战场搭起来打一遍，规章也要用。要先
+//! 在副本上执行操作的预演（试走路线、占格以后、守军候选）在 `mech/preview.rs`。
 
 use crate::data::board;
 use crate::data::sentence::{self, Sentence, Who};
 use crate::data::{balance, content, FacilityDef, Tag};
 use crate::mech::battle::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
-use crate::mech::defense::{self, ClaimForecast};
+use crate::mech::defense;
 use crate::mech::economy::{self, EconCalc};
-use crate::mech::state::{GameState, SpecialKind, Trip};
+use crate::mech::state::{GameState, SpecialKind};
 use crate::mech::{pressure, world};
-use crate::t;
 
 /// 一方的队列：按位置排好的参战者。前后排写在每个人身上，同一排里先进来的站前面。
 #[derive(Clone, Debug, Default)]
@@ -203,9 +202,10 @@ pub fn stage(
                         }
                     }
                 }
-                let g = sentence::grounding(&f.defence);
-                if i == tile && g > 0 {
-                    grounding = battle::Grounding::of(&f.id, g);
+                if let Some((tag, g)) = sentence::grounding(&f.defence) {
+                    if i == tile && g > 0 {
+                        grounding = battle::Grounding::of(&f.id, tag, g);
+                    }
                 }
             }
             if let Some(p) = policy_of(state, tile) {
@@ -233,80 +233,13 @@ pub fn stage(
 }
 
 // ---------------------------------------------------------------------------
-// 预演
+// 守一次来潮
 // ---------------------------------------------------------------------------
 
-/// 想预演什么。
-#[derive(Clone, Copy)]
-pub enum Ask<'a> {
-    /// 小队现在带着这条路线出发。
-    Route { squad: u32, route: &'a [u16] },
-    /// 这一格的下一次来潮；`op` 换一个驻守的人试（`Some(None)` 是没人驻守），`record` 要不要
-    /// 完整的战斗记录。
-    Defence {
-        tile: u16,
-        op: Option<Option<u32>>,
-        record: bool,
-    },
-    /// 占下这一格以后，来潮守不守得住。
-    Claim { tile: u16 },
-}
-
-/// 预演的结果，和问的是什么一一对应。
-pub enum Forecast {
-    /// 这一趟会怎么走；走不了时是原因。
-    Route(Result<Trip, String>),
-    /// 战报和来潮的来处；这一格不会被打时没有。
-    Defence(Option<(BattleReport, u16)>),
-    Claim(ClaimForecast),
-}
-
-impl Forecast {
-    pub fn trip(self) -> Result<Trip, String> {
-        match self {
-            Forecast::Route(r) => r,
-            _ => Err(t!("err.route_empty")),
-        }
-    }
-
-    pub fn defence(self) -> Option<(BattleReport, u16)> {
-        match self {
-            Forecast::Defence(r) => r,
-            _ => None,
-        }
-    }
-
-    pub fn claim(self) -> ClaimForecast {
-        match self {
-            Forecast::Claim(c) => c,
-            _ => ClaimForecast::Holds,
-        }
-    }
-}
-
-/// 预演的唯一入口：不动 `state`。
-pub fn preview(state: &GameState, ask: Ask) -> Forecast {
-    match ask {
-        Ask::Route { squad, route } => Forecast::Route(route_trip(state, squad, route)),
-        Ask::Defence { tile, op, record } => Forecast::Defence(defence(state, tile, op, record)),
-        Ask::Claim { tile } => Forecast::Claim(claim(state, tile)),
-    }
-}
-
-fn route_trip(state: &GameState, squad: u32, route: &[u16]) -> Result<Trip, String> {
-    let mut copy = state.clone();
-    copy.reports.clear();
-    copy.tide_log = Some(Vec::new());
-    copy.trace = None;
-    crate::mech::actions::set_route(&mut copy, squad, route)?;
-    if let Some(sq) = copy.squad_mut(squad) {
-        sq.trip = None;
-    }
-    let t = copy.time;
-    crate::mech::routes::plan_trip(&mut copy, squad, t).ok_or_else(|| t!("err.route_empty"))
-}
-
-fn defence(
+/// 在当前局面上把这一格的下一次来潮打一遍，不动 `state`：`op` 换一个驻守的人试（`Some(None)`
+/// 是没人驻守），`record` 要不要完整的战斗记录。返回战报和来潮的来处；这一格不会被打时没有。
+/// 先执行别的操作再打的预演（试走路线、占格以后、守军候选）在 `mech/preview.rs`。
+pub fn surge(
     state: &GameState,
     tile: u16,
     op: Option<Option<u32>>,
@@ -316,36 +249,4 @@ fn defence(
     let mut setup = defense::surge_setup(state, &calc, tile, op, BattleKind::Surge)?;
     setup.input.record = record;
     Some((battle::simulate(&setup.input), setup.source))
-}
-
-/// What the surges on a claimable tile would do once it is claimed. The claim line shows it, so
-/// the cost of a claim is seen before leaving, not after (docs/design-v2-outline.md 原则 5).
-fn claim(state: &GameState, tile: u16) -> ClaimForecast {
-    use crate::mech::query::Post;
-    let mut s = state.clone();
-    s.reports.clear();
-    s.trace = None;
-    if crate::mech::actions::claim(&mut s, tile).is_err() {
-        return ClaimForecast::Holds;
-    }
-    let holds = |op: Option<Option<u32>>| {
-        defence(&s, tile, op, false)
-            .map(|(r, _)| r.won())
-            .unwrap_or(true)
-    };
-    if holds(None) {
-        return ClaimForecast::Holds;
-    }
-    let cy = &s.cycle;
-    let idle = cy.idle_operatives();
-    let squad = cy
-        .operatives()
-        .filter(|o| matches!(cy.post(o), Post::Squad { .. }));
-    let guard = idle
-        .chain(squad)
-        .map(|o| o.id.0)
-        .find(|id| holds(Some(Some(*id))));
-    guard
-        .map(ClaimForecast::Guard)
-        .unwrap_or(ClaimForecast::Falls)
 }

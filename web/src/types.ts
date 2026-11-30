@@ -891,6 +891,8 @@ export interface Balance {
   warden_counter_restore_clinic: number;
   storage_cap: Resources;
   org_perks: { archive: number[] };
+  /** Members per squad. */
+  squad_size: number;
 }
 
 export interface ContentView {

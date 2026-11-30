@@ -153,8 +153,11 @@ pub enum Switch {
     TagReactions,
     /// 落到自己身上的这个标签先存着，转给下一个对象。
     Absorb(Tag),
-    /// 接地：对方每次给本方挂感电时少挂这么多层。
-    Grounding(i32),
+    /// 接地：对方每消耗一层这个标签，守方得 `per_stack` 点镇守度。
+    Grounding {
+        tag: Tag,
+        per_stack: i32,
+    },
 }
 
 /// 地图层的标记（路线和驻扎读，战斗不读）。
@@ -493,15 +496,19 @@ pub fn side_tags(all: &[Sentence], who: Who) -> Vec<(Tag, i32)> {
         .collect()
 }
 
-/// 接地：对方每消耗一层感电，守方得多少镇守度。
-pub fn grounding(all: &[Sentence]) -> i32 {
-    all.iter()
-        .flat_map(|s| &s.then)
-        .map(|o| match o {
-            Outcome::Rule(Switch::Grounding(n)) => *n,
-            _ => 0,
-        })
-        .sum()
+/// 接地：对方每消耗一层哪个标签、守方得多少镇守度（同一个标签的几条加起来）。没有接地是 None。
+pub fn grounding(all: &[Sentence]) -> Option<(Tag, i32)> {
+    let mut found: Option<(Tag, i32)> = None;
+    for o in all.iter().flat_map(|s| &s.then) {
+        if let Outcome::Rule(Switch::Grounding { tag, per_stack }) = o {
+            match &mut found {
+                None => found = Some((*tag, *per_stack)),
+                Some((t, n)) if t == tag => *n += per_stack,
+                Some(_) => {}
+            }
+        }
+    }
+    found
 }
 
 /// 来潮强度的万分比修正。

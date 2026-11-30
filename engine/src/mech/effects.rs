@@ -112,7 +112,7 @@ impl<'a> Battle<'a> {
     }
 
     /// One condition of a sentence or an order.
-    pub(super) fn holds(&self, ev: Ev, c: &Check) -> bool {
+    pub(super) fn holds(&self, ev: &Ev, c: &Check) -> bool {
         let has = |u: Option<usize>, tag: Tag| u.is_some_and(|u| self.units[u].tags[tag.idx()] > 0);
         match c {
             Check::Rule(c) => self.cond_ok(ev.own, c),
@@ -131,13 +131,13 @@ impl<'a> Battle<'a> {
         }
     }
 
-    pub(super) fn all_hold(&self, ev: Ev, s: &Sentence) -> bool {
+    pub(super) fn all_hold(&self, ev: &Ev, s: &Sentence) -> bool {
         s.conds.iter().all(|c| self.holds(ev, c))
     }
 
     /// The first tag this action pushed to `n` stacks on the target.
-    pub(super) fn reached(&self, ev: Ev, n: i32) -> Option<Tag> {
-        let (t, before) = (ev.target?, ev.before?);
+    pub(super) fn reached(&self, ev: &Ev, n: i32) -> Option<Tag> {
+        let (t, before) = (ev.target?, ev.before.as_ref()?);
         Tag::stacking().find(|tg| before[tg.idx()] < n && self.units[t].tags[tg.idx()] >= n)
     }
 
@@ -246,7 +246,7 @@ impl<'a> Battle<'a> {
                 ..Ev::on(actor, target)
             };
             // The table in file order; the first row that fits this tag is the one that happens.
-            let Some(r) = c.reactions.iter().find(|r| self.all_hold(ev, &r.rule)) else {
+            let Some(r) = c.reactions.iter().find(|r| self.all_hold(&ev, &r.rule)) else {
                 continue;
             };
             let s = &r.rule;
@@ -449,7 +449,7 @@ impl<'a> Battle<'a> {
             let gain = self.units[u]
                 .outs(When::Tagged)
                 .find_map(|(src, s, o)| match o {
-                    Then::GainPp { pp } if self.all_hold(ev, s) => Some((src.clone(), *pp)),
+                    Then::GainPp { pp } if self.all_hold(&ev, s) => Some((src.clone(), *pp)),
                     _ => None,
                 });
             if let Some((src, pp)) = gain {
@@ -495,10 +495,10 @@ impl<'a> Battle<'a> {
             let Some(g) = self.input.grounding.clone().filter(|g| g.per_stack > 0) else {
                 continue;
             };
-            if *tag == hooks::shock() {
+            if *tag == g.tag {
                 let gain = g.per_stack * n;
                 self.warden_gain += gain;
-                let text = t!("battle.log.grounding", n = n, gain = gain);
+                let text = t!("battle.log.grounding", n = n, tag = tag.name(), gain = gain);
                 self.push(
                     LogKind::Facility,
                     Some(cause),
@@ -713,7 +713,7 @@ impl<'a> Battle<'a> {
             let Then::DamageMod { stage, bp, per } = o else {
                 continue;
             };
-            if !self.all_hold(Ev::on(a, d), s) {
+            if !self.all_hold(&Ev::on(a, d), s) {
                 continue;
             }
             match (stage, per) {
@@ -976,7 +976,7 @@ impl<'a> Battle<'a> {
         ) {
             target = g;
         }
-        let before = self.units[target].tags;
+        let before = self.units[target].tags.clone();
         let mut applied: Vec<Tag> = Vec::new();
         let mut consumed: Vec<(Tag, i32)> = Vec::new();
         let mut dealt = 0;
@@ -1177,7 +1177,7 @@ impl<'a> Battle<'a> {
                 }
             });
             if let Some((src, th)) = res {
-                if let Some(tg) = self.reached(ev, th) {
+                if let Some(tg) = self.reached(&ev, th) {
                     self.units[a].resonance_used = true;
                     self.units[a].ap += 1;
                     let text = t!(
@@ -1336,7 +1336,7 @@ impl<'a> Battle<'a> {
                     }
                     _ => self.units[t].alive,
                 };
-                fits && self.all_hold(ev, sen)
+                fits && self.all_hold(&ev, sen)
             });
             if let Some(i) = fires {
                 let sid = self.units[u].skills[i].clone();

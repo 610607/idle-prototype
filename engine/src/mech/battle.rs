@@ -6,7 +6,6 @@
 //! entry that triggered it, and damage lines carry the formula that produced the number.
 
 use crate::data::defs::Deploy;
-use crate::data::hooks;
 use crate::data::sentence::{
     Check, Do, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
 };
@@ -210,7 +209,7 @@ impl Unit {
 }
 
 /// What a sentence's conditions are checked against.
-#[derive(Copy, Clone)]
+#[derive(Clone)]
 struct Ev {
     own: usize,
     target: Option<usize>,
@@ -337,7 +336,7 @@ impl<'a> Battle<'a> {
                     max_hp: u.max_hp,
                     shield: u.shield,
                     pp: u.pp,
-                    tags: u.tags,
+                    tags: u.tags.clone(),
                     alive: u.alive,
                     support: u.support,
                 })
@@ -389,7 +388,7 @@ impl<'a> Battle<'a> {
         self.units.push(u);
         self.reacted.push(0);
         for (_, s) in &self.units[idx].rules {
-            if s.when != When::Enter || !self.all_hold(Ev::own(idx), s) {
+            if s.when != When::Enter || !self.all_hold(&Ev::own(idx), s) {
                 continue;
             }
             for o in &s.then {
@@ -655,7 +654,7 @@ impl<'a> Battle<'a> {
                 for a in allies {
                     let leaves = self.units[a].orders.iter().any(|g| {
                         g.on && g.act == (Do::Leave { planned: true })
-                            && g.conds.iter().all(|c| self.holds(Ev::own(a), c))
+                            && g.conds.iter().all(|c| self.holds(&Ev::own(a), c))
                     });
                     {
                         if leaves {
@@ -717,9 +716,9 @@ impl<'a> Battle<'a> {
                 taken: u.taken,
                 healed: u.healed,
                 reactions: u.reactions,
-                tags_received: u.tags_received,
+                tags_received: u.tags_received.clone(),
                 tags_consumed: u.tags_consumed,
-                end_tags: u.tags,
+                end_tags: u.tags.clone(),
             })
             .collect();
 
@@ -808,7 +807,7 @@ impl<'a> Battle<'a> {
     fn choose(&self, a: usize) -> Option<Choice> {
         let c = content();
         let me = &self.units[a];
-        let ok = |o: &Order| o.conds.iter().all(|c| self.holds(Ev::own(a), c));
+        let ok = |o: &Order| o.conds.iter().all(|c| self.holds(&Ev::own(a), c));
         for (ri, g) in me.orders.iter().enumerate() {
             if !g.on {
                 continue;
@@ -1101,29 +1100,29 @@ mod tests {
             ]],
             true,
         );
-        inp.grounding = Grounding::of("grounding_grid", 1);
+        let shock = Tag::named("shock").unwrap();
+        inp.grounding = Grounding::of("grounding_grid", shock, 1);
         inp.defense = true;
         let r = simulate(&inp);
-        assert_eq!(r.warden_gain, r.consumed[hooks::shock().idx()]);
+        assert_eq!(r.warden_gain, r.consumed[shock.idx()]);
         assert!(
-            r.consumed[hooks::shock().idx()] > 0,
+            r.consumed[shock.idx()] > 0,
             "technician should consume shock"
         );
     }
 
     #[test]
     fn conductor_stores_shock_and_passes_it_on() {
+        let shock = Tag::named("shock").unwrap();
         let mut v = ally("vanguard", "op:9");
-        v.effects.push((
-            "conductor".into(),
-            Sentence::rule(Switch::Absorb(hooks::shock())),
-        ));
+        v.effects
+            .push(("conductor".into(), Sentence::rule(Switch::Absorb(shock))));
         let mut inp = input(
             vec![v],
             vec![vec![enemy_spec("lamp_ghoul", 1, 10_000)]],
             true,
         );
-        inp.ally_tags = vec![(hooks::shock(), 1)];
+        inp.ally_tags = vec![(shock, 1)];
         let r = simulate(&inp);
         assert!(
             r.log

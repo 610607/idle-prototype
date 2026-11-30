@@ -15,6 +15,8 @@ export type Sheet =
   | { kind: 'district'; district: number }
   | { kind: 'report'; title: string; load: () => import('../types').BattleReport | null }
   | { kind: 'squad'; squad: number }
+  /** 选人: every operative as a card, to put into a squad; `replace` swaps out that member. */
+  | { kind: 'pick'; squad: number; replace?: number }
   | { kind: 'tide' };
 
 export interface Ctx {
@@ -220,6 +222,8 @@ export function pageLabel(view: View, s: Sheet): string {
       return t('common.crumb.report');
     case 'squad':
       return view.squads.find((q) => q.id === s.squad)?.name ?? t('common.crumb.squad');
+    case 'pick':
+      return t('common.crumb.pick');
     case 'tide':
       return t('common.crumb.tide');
   }

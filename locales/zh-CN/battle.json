@@ -32,7 +32,7 @@
   "battle.log.absorb_release": "{name}「{src}」把存下的 {n} 层 [{tag}] 转给 {target}",
   "battle.log.overflow": "「{src}」：{name} 身上放不下的 {n} 层 [{tag}] 溢到 {target}",
   "battle.log.marked_pp": "{name}「{src}」：被盯上了，PP +{n}",
-  "battle.log.grounding": "接地网导走 {n} 层 [震荡]：本格镇守度 +{gain}",
+  "battle.log.grounding": "接地网导走 {n} 层 [{tag}]：本格镇守度 +{gain}",
   "battle.log.consume_heal": "{name}「{src}」：拆掉 {n} 层标签，恢复 {hp} 生命",
   "battle.log.shield_burst": "{name}「{src}」：护盾碎裂，把 {n} 点还给 {target}",
   "battle.log.resonance": "{name}「{src}」：{target} 的 [{tag}] 叠到 {n} 层，额外行动一次",

@@ -10,10 +10,11 @@ import { Board, WASH } from './Board';
 import { awaySummary, ConfirmDialog, GameCtx, LapsLine, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
 import { fx, FxLayer } from './Fx';
 import { BuildPanel, PlaceBanner } from './Build';
-import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, RosterPanel, SquadsPanel, TideStrip } from './Panels';
+import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, TideStrip } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { Dock, Pills, type NavId } from './Shell';
+import { PickSheet, RosterPanel, SquadsPanel } from './Team';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
 type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
@@ -42,6 +43,8 @@ function sameSheet(a: Sheet, b: Sheet): boolean {
       return a.district === (b as typeof a).district;
     case 'squad':
       return a.squad === (b as typeof a).squad;
+    case 'pick':
+      return a.squad === (b as typeof a).squad && a.replace === (b as typeof a).replace;
     case 'tide':
       return true;
     case 'report':
@@ -393,6 +396,8 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
       return <ReportSheet title={sheet.title} load={sheet.load} onClose={onClose} />;
     case 'squad':
       return <SquadSheet squad={sheet.squad} onClose={onClose} />;
+    case 'pick':
+      return <PickSheet squad={sheet.squad} replace={sheet.replace} onClose={onClose} />;
     case 'tide':
       return <TideSheet onClose={onClose} />;
   }
