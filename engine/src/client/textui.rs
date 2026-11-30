@@ -1385,6 +1385,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         if let Some(a) = &s.advance {
             line(&mut o, advance_line(a));
         }
+        if let Some(l) = e.preview_laps(s.id, None) {
+            line(&mut o, laps_line(&l));
+        }
     }
     let front: Vec<String> = v
         .tiles
@@ -2016,7 +2019,8 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                             t!("cli.route.closed")
                         } else {
                             String::new()
-                        },
+                        }
+                        + &chain_text(&p),
                     minutes = p.minutes,
                     seconds = p.seconds.unwrap_or(0)
                 ),
@@ -2027,6 +2031,44 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         }
     }
     out
+}
+
+/// 整圈连算: how a standing route goes when it is run lap after lap from here.
+fn laps_line(l: &crate::client::api::LapsPreview) -> String {
+    use crate::client::api::Verdict;
+    let n = l.laps.len();
+    let last = l.laps.last().expect("a laps preview has a lap");
+    let at = last.tile.map(geom::label).unwrap_or_default();
+    let station = last.station.unwrap_or(0);
+    match last.verdict {
+        Verdict::Clear if l.steady => t!("cli.board.laps_steady", n = n, hp = last.hp_pct),
+        Verdict::Clear => t!("cli.board.laps_clear", n = n, hp = last.hp_pct),
+        Verdict::Losses => t!("cli.board.laps_losses", n = n, down = last.down),
+        Verdict::Wall => t!("cli.board.laps_wall", n = n, station = station, tile = at),
+        Verdict::LowHp => t!("cli.board.laps_low_hp", n = n, station = station, tile = at),
+        Verdict::Lost => t!("cli.board.laps_lost", n = n, station = station),
+    }
+}
+
+/// The party's health after each fight of a previewed route (only worth a line from two fights).
+fn chain_text(p: &RoutePreview) -> String {
+    let steps: Vec<String> = p
+        .steps
+        .iter()
+        .filter(|s| s.fought || s.healed)
+        .filter_map(|s| {
+            let key = if s.healed {
+                "cli.route.chain_heal"
+            } else {
+                "cli.route.chain_step"
+            };
+            s.hp_pct.map(|hp| t!(key, tile = s.label, hp = hp))
+        })
+        .collect();
+    if steps.len() < 2 {
+        return String::new();
+    }
+    t!("cli.route.chain", chain = steps.join("→"))
 }
 
 /// One-tile targets a squad standing by can be dispatched to, nearest first, with the preview.

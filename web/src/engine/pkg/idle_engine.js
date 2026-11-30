@@ -194,6 +194,28 @@ export class WasmEngine {
         }
     }
     /**
+     * A standing route run several laps ahead (`Engine::preview_laps`), as JSON (`null` when
+     * the squad has none). `route_json` is the route being drawn, or `""` for the squad's own.
+     * @param {number} squad
+     * @param {string} route_json
+     * @returns {string}
+     */
+    preview_laps(squad, route_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const val2 = +squad;
+            const ptr0 = passStringToWasm0(route_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.wasmengine_preview_laps(this.__wbg_ptr, val2, ptr0, len0);
+            deferred3_0 = ret[0];
+            deferred3_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * @param {number} squad
      * @param {string} route_json
      * @returns {string}

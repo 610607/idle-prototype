@@ -960,6 +960,8 @@ pub struct Balance {
     /// 暗轨调防: seconds per step from headquarters a squad takes, once, to take up a route based
     /// on ground of ours that is cut off from headquarters (`routes::outpost`).
     pub deploy_step_secs: i64,
+    /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
+    pub lap_preview: u32,
     /// 巢穴强度: each tile's enemies get a multiplier drawn from this range (basis points, both
     /// ends included), so a ring has soft and hard nests.
     #[serde(default = "default_tile_danger_bp")]

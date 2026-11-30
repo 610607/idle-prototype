@@ -33,6 +33,7 @@
   "storage_cap": { "scrap": 800, "parts": 200, "intel": 500, "crystal": 150, "medicine": 200 },
   "patrol_scrap": 1,
   "deploy_step_secs": 120,
+  "lap_preview": 3,
   "tile_danger_bp": [10000, 10000],
   "talent_per_candidate": 240,
   "otherworld_talent_per_candidate": 200,

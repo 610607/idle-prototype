@@ -12,6 +12,7 @@ import type {
   DryRun,
   GarrisonOption,
   RoutePreview,
+  LapsPreview,
   View,
 } from '../types';
 
@@ -153,6 +154,11 @@ export class Game {
 
   previewRoute(squad: number, route: number[]): RoutePreview {
     return JSON.parse(this.engine.preview_route(squad, JSON.stringify(route))) as RoutePreview;
+  }
+
+  /** A standing route run laps ahead; `route` is the one being drawn (omit for the squad's own). */
+  previewLaps(squad: number, route?: number[]): LapsPreview | null {
+    return JSON.parse(this.engine.preview_laps(squad, route ? JSON.stringify(route) : '')) as LapsPreview | null;
   }
 
   /** What an advance order on `tile` would do now: the way, the first trip, whether it sets out. */

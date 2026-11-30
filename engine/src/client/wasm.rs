@@ -88,6 +88,13 @@ impl WasmEngine {
         serde_json::to_string(&self.inner.preview_route(squad, &route)).unwrap()
     }
 
+    /// A standing route run several laps ahead (`Engine::preview_laps`), as JSON (`null` when
+    /// the squad has none). `route_json` is the route being drawn, or `""` for the squad's own.
+    pub fn preview_laps(&self, squad: u32, route_json: &str) -> String {
+        let route: Option<Vec<u16>> = serde_json::from_str(route_json).ok();
+        serde_json::to_string(&self.inner.preview_laps(squad, route.as_deref())).unwrap()
+    }
+
     /// What an advance order on `tile` would do now (`Engine::preview_advance`), as JSON.
     pub fn preview_advance(&self, squad: u32, tile: u16) -> String {
         serde_json::to_string(&self.inner.preview_advance(squad, tile)).unwrap()

@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
 import { t, type Key } from '../i18n';
 import { Icon } from '../icons';
-import type { Command, Delta, DryRun, Resources, Tag, UnlockSystem, View } from '../types';
+import type { Command, Delta, DryRun, LapsPreview, Resources, Tag, UnlockSystem, View } from '../types';
 
 // ---------------------------------------------------------------------------
 // App context: the engine, the latest view, and the few UI actions every panel needs.
@@ -167,6 +167,22 @@ export function fmtElapsed(secs: number): string {
 type FacilityLite = { id: string; name: string; icon: string; output?: Record<string, number> };
 export function facilityDef(game: Game, id: string): FacilityLite | undefined {
   return (game.content.facilities as FacilityLite[]).find((f) => f.id === id);
+}
+
+/** 整圈连算: one line on how a standing route goes when run lap after lap. */
+export function LapsLine({ laps, view }: { laps: LapsPreview | null; view: View }) {
+  if (!laps || !laps.laps.length) return null;
+  const n = laps.laps.length;
+  const last = laps.laps[n - 1]!;
+  const tile = last.tile !== undefined ? view.tiles[last.tile]!.label : '';
+  const key = last.verdict === 'clear' ? (laps.steady ? 'laps.steady' : 'laps.clear') : `laps.${last.verdict}`;
+  const tone = last.verdict === 'clear' ? (laps.steady ? 'good' : 'muted') : 'warn';
+  return (
+    <div className={`small ${tone}`}>
+      {t('laps.title')}
+      {t(key as Key, { n, hp: last.hp_pct, down: last.down, station: last.station ?? 0, tile })}
+    </div>
+  );
 }
 
 export const OUTCOME_NAMES: Record<string, string> = {

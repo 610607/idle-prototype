@@ -361,6 +361,21 @@ pub struct TileResult {
     pub report: Option<u32>,
 }
 
+/// One tile of a planned trip in walking order, with the party's health after it (整圈连算:
+/// wounds carry from fight to fight). Kept in memory only, like `Trip::inputs`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Station {
+    pub tile: u16,
+    /// A fight was fought here.
+    pub fought: bool,
+    /// A medical building of ours healed the party here.
+    pub healed: bool,
+    /// The party's health after this tile, percent of everyone's max HP together.
+    pub hp_pct: i32,
+    /// How many of the party are down after this tile.
+    pub down: u32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Trip {
     pub start: i64,
@@ -379,6 +394,9 @@ pub struct Trip {
     /// full cause-chain log (combat is pure, so re-simulating gives the identical result).
     #[serde(skip)]
     pub inputs: Vec<(u16, crate::mech::battle::BattleInput)>,
+    /// The tiles walked with the party's health after each (`Station`); in memory only.
+    #[serde(skip)]
+    pub chain: Vec<Station>,
     /// The tile the squad stopped in front of: the fight there is not a sure win, so it was not
     /// fought (design v2: routes stop at walls). `None` when the route was walked to the end or
     /// the trip was a hard fight.

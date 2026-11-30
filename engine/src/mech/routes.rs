@@ -13,7 +13,9 @@ use crate::kernel::geom;
 use crate::mech::battle::{self, BattleInput, Outcome, UnitSpec};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
-use crate::mech::state::{Cycle, EventKind, GameState, Hurt, SpecialKind, TileResult, Trip};
+use crate::mech::state::{
+    Cycle, EventKind, GameState, Hurt, SpecialKind, Station, TileResult, Trip,
+};
 use crate::mech::world;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
@@ -276,6 +278,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     let mut outcome = Outcome::Victory;
     let mut counters: BTreeMap<u32, BTreeMap<String, i32>> = BTreeMap::new();
     let mut inputs = Vec::new();
+    let mut chain = Vec::new();
     let forced = squad.force;
     let mut stopped_at = None;
     let mut stop_report = None;
@@ -309,6 +312,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             // Already won over: walk through, the claim is the player's to make.
             walked.push(tile);
             travel += step;
+            chain.push(station(&party, tile, false, false));
             continue;
         }
         if held || !t.passable() || (t.special == Some(SpecialKind::Core) && t.special_done) {
@@ -319,8 +323,10 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             }
             // A medical building on the way: the downed stand up, everyone heals, once per
             // building (a route never repeats a tile).
+            let mut healed = false;
             if let Some(bp) = crate::mech::medic::route_heal(&state.cycle, tile) {
                 if !healed_at.contains(&tile) {
+                    healed = true;
                     healed_at.push(tile);
                     for m in party.iter_mut() {
                         let gain = (m.max as i64 * bp as i64 / 10_000) as i32;
@@ -332,6 +338,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                     }
                 }
             }
+            chain.push(station(&party, tile, false, healed));
             continue;
         }
         let specs: Vec<UnitSpec> = party
@@ -413,6 +420,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 };
             }
         }
+        chain.push(station(&party, tile, true, false));
         for u in &report.units {
             if let Some(id) = u.entity.map(|e| e.0) {
                 let e = counters.entry(id).or_default();
@@ -493,6 +501,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         drops,
         counters,
         inputs,
+        chain,
         stopped_at,
         stop_report,
         stop_outcome,
@@ -503,6 +512,22 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         healed_at,
         closed,
     })
+}
+
+/// The party's health after `tile`, for the trip's chain.
+fn station(party: &[Member], tile: u16, fought: bool, healed: bool) -> Station {
+    let max: i64 = party.iter().map(|m| m.max as i64).sum();
+    let hp: i64 = party
+        .iter()
+        .map(|m| crate::mech::medic::hp_of(&m.hurt, m.max) as i64)
+        .sum();
+    Station {
+        tile,
+        fought,
+        healed,
+        hp_pct: (hp * 100 / max.max(1)) as i32,
+        down: party.iter().filter(|m| m.hurt.down).count() as u32,
+    }
 }
 
 /// One operative on a trip: their battle spec at full health, max HP and health so far.

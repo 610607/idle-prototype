@@ -717,7 +717,8 @@ export interface GarrisonOption {
 export interface RoutePreview {
   ok: boolean;
   error?: string;
-  steps: { tile: number; label: string; fought: boolean; outcome: Outcome | null; rounds: number }[];
+  /** `hp_pct`: the party's health after this tile (整圈连算); absent for tiles never reached. */
+  steps: { tile: number; label: string; fought: boolean; outcome: Outcome | null; rounds: number; hp_pct?: number; down?: number; healed?: boolean }[];
   outcome: Outcome | null;
   minutes: number;
   /** Fixed maps only: the duration in seconds. */
@@ -730,6 +731,21 @@ export interface RoutePreview {
   low_hp?: boolean;
   /** 环线: a ring back to ground of ours, no way back to walk. */
   closed?: boolean;
+  /** 整圈连算的总评. */
+  verdict?: Verdict;
+  /** The fight it stops at, counted from one. */
+  station?: number;
+  /** The party's health when it is back, percent. */
+  hp_pct: number;
+}
+
+export type Verdict = 'clear' | 'losses' | 'wall' | 'low_hp' | 'lost';
+
+/** A standing route run several laps ahead (`Engine::preview_laps`). */
+export interface LapsPreview {
+  laps: { verdict: Verdict; station?: number; tile?: number; hp_pct: number; down: number }[];
+  /** The last lap came back exactly as the one before: it keeps going. */
+  steady: boolean;
 }
 
 /** What an advance order would do if given now (`Engine::preview_advance`). */
