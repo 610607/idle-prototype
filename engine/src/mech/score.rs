@@ -4,7 +4,7 @@
 //! （docs/design-v2-plan.md），所以分数的每一项都有一个 id，可以单独取。各项权重在
 //! `balance.json` 的 `score`。
 
-use crate::data::balance;
+use crate::data::{balance, hooks};
 use crate::mech::state::{District, GameState, Terrain};
 use crate::mech::world;
 use serde::Serialize;
@@ -54,6 +54,8 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         .filter(|(i, t)| owned(*i, t))
         .filter(|(i, _)| cy.facility_on(*i).is_some())
         .count() as i64;
+    // 收在库房里的建筑（`mech::layout`）只按一小部分计分。
+    let stored = cy.depot().filter(|(_, d)| *d != hooks::HOUSING).count() as i64;
     let rifts = cy
         .tiles()
         .filter(|(i, t)| owned(*i, t))
@@ -97,7 +99,7 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
             "facilities",
             "results.facilities",
             Management,
-            facilities * w.facility,
+            facilities * w.facility + stored * w.facility * w.stored_bp / 10_000,
         ),
         item("stock", "results.stock", Management, stock),
         item(

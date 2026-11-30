@@ -71,6 +71,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Garrison { .. }
         | Command::Claim { .. }
         | Command::Build { .. }
+        | Command::PlaceBuilding { .. }
         | Command::Counter { .. }
         | Command::Abandon { .. }
         | Command::Hire { .. }
@@ -85,6 +86,8 @@ pub fn reach(cmd: &Command) -> Reach {
         Command::SetSquad { .. }
         | Command::SetDial { .. }
         | Command::Dismiss { .. }
+        | Command::MoveBuilding { .. }
+        | Command::StoreBuilding { .. }
         | Command::Customize { .. }
         | Command::Retire { .. }
         | Command::SetPriority { .. }
@@ -122,6 +125,12 @@ pub fn samples() -> Vec<Command> {
         Command::Build {
             tile: 97,
             facility: Some("scrapyard".into()),
+        },
+        Command::MoveBuilding { from: 97, to: 98 },
+        Command::StoreBuilding { tile: 97 },
+        Command::PlaceBuilding {
+            tile: 97,
+            facility: "scrapyard".into(),
         },
         Command::Counter { tile: 97 },
         Command::Abandon { tile: 97 },
@@ -1150,6 +1159,17 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     t!("cli.paren", x = alerts.join(" "))
                 }
             ),
+        );
+    }
+    if !v.depot.is_empty() {
+        let names: Vec<String> = v
+            .depot
+            .iter()
+            .map(|d| crate::l10n::name("facility", d).render())
+            .collect();
+        line(
+            &mut o,
+            t!("cli.board.depot", list = names.join(&t!("cli.sep.comma"))),
         );
     }
     if let (Some(p), true) = (&v.claim_price, v.shows(System::Claim)) {
@@ -2379,6 +2399,35 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             ),
             cmd,
         });
+    }
+    // 库房: each kind packed up, back onto the first plot of homes that takes it.
+    let mut kinds: Vec<&String> = v.depot.iter().collect();
+    kinds.dedup();
+    for d in kinds {
+        let spot = v
+            .tiles
+            .iter()
+            .filter(|x| {
+                x.owned && !x.alert && x.terrain == "city" && x.usage == crate::data::hooks::HOUSING
+            })
+            .map(|x| Command::PlaceBuilding {
+                tile: x.i,
+                facility: d.clone(),
+            })
+            .find(|c| e.dry_run(c).ok);
+        if let Some(cmd) = spot {
+            let Command::PlaceBuilding { tile, .. } = &cmd else {
+                continue;
+            };
+            m.push(Item {
+                label: t!(
+                    "cli.menu.place_building",
+                    name = crate::l10n::name("facility", d).render(),
+                    tile = geom::label(*tile)
+                ),
+                cmd,
+            });
+        }
     }
     for d in v
         .districts

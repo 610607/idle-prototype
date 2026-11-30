@@ -987,6 +987,9 @@ pub struct View {
     pub inventory: Gated<Vec<ItemView>>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub sealed: Gated<Vec<ItemView>>,
+    /// 库房: buildings packed up (`mech::layout`), by facility id, in the order they went in.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub depot: Vec<String>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub facilities: Gated<Vec<FacilityOption>>,
     /// The 来潮 forecast; absent while the threat block is locked.
@@ -1721,6 +1724,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
             sealed: Gated::new(open(System::Retire), || {
                 state.org.sealed.iter().map(|s| item_view(s)).collect()
             }),
+            depot: vec![],
             facilities: Gated::new(open(System::Build), Vec::new),
             tide: Gated::new(open(System::Threat), Vec::new),
             pending: vec![PendingView {
@@ -2209,6 +2213,11 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
         locked: unlocks::locked_systems(state),
         next: next_view(state),
         departments: departments_view(state),
+        depot: cy
+            .depot()
+            .filter(|(_, d)| *d != crate::data::hooks::HOUSING)
+            .map(|(_, d)| d.to_string())
+            .collect(),
         claim_price: Some(crate::mech::cost::claim_price(state))
             .filter(|p| *p != Resources::default()),
         bounds: fixed.map(|f| f.0),

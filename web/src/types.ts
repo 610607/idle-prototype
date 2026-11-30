@@ -516,6 +516,8 @@ export interface View {
   departments: DepartmentView[];
   /** What the next claim costs (grows with every tile claimed this cycle); absent between cycles. */
   claim_price?: Resources;
+  /** 库房: buildings packed up, by facility id. */
+  depot?: string[];
   /** The part of the board a fixed map uses (absent: the whole board). */
   bounds?: Bounds;
   /** A fixed map's pace (absent on random maps). */
@@ -847,6 +849,9 @@ export type Command =
   | { cmd: 'garrison'; op: number; tile: number | null }
   | { cmd: 'claim'; tile: number; garrison?: number }
   | { cmd: 'build'; tile: number; facility: string | null }
+  | { cmd: 'move_building'; from: number; to: number }
+  | { cmd: 'store_building'; tile: number }
+  | { cmd: 'place_building'; tile: number; facility: string }
   | { cmd: 'counter'; tile: number }
   | { cmd: 'abandon'; tile: number }
   | { cmd: 'set_dial'; tile: number; dial: Dial }

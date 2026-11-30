@@ -78,7 +78,7 @@
   "reroll_step": 60,
   "archive_slots": 1,
   "score_pop_div": 5,
-  "score": { "tile": 4, "facility": 6, "operative": 10, "item": 4, "doctrine": 8, "armory_level": 1, "armory_break": 10, "contiguous": 5, "rift": 15, "core": 120, "stock_div": { "scrap": 50, "parts": 10, "intel": 20, "crystal": 5 } },
+  "score": { "tile": 4, "facility": 6, "stored_bp": 2000, "operative": 10, "item": 4, "doctrine": 8, "armory_level": 1, "armory_break": 10, "contiguous": 5, "rift": 15, "core": 120, "stock_div": { "scrap": 50, "parts": 10, "intel": 20, "crystal": 5 } },
   "customize_base": 4,
   "customize_class": 3,
   "customize_lock": 4,

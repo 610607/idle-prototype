@@ -325,6 +325,23 @@ function BuildBlock({ t }: { t: TileView }) {
           ))}
       </div>
       {hiddenCount > 0 ? <div className="faint tiny">{tr('tile.build.hidden', { n: hiddenCount })}</div> : null}
+      {/* 重摆: a facility here can go into the depot; one from the depot can come onto homes. Free. */}
+      {current !== 'housing' && current !== 'none' && !t.alert ? (
+        <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+          <button onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</button>
+          <span className="small muted">{tr('tile.layout.store_hint')}</span>
+        </div>
+      ) : null}
+      {current === 'housing' && !t.alert && view.depot?.length ? (
+        <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+          <span className="small muted">{tr('tile.layout.depot')}</span>
+          {[...new Set(view.depot)].map((id) => (
+            <button key={id} onClick={() => run({ cmd: 'place_building', tile: t.i, facility: id }, tr('tile.layout.placed'))}>
+              {tr('tile.layout.place', { name: facilities.find((f) => f.id === id)?.name ?? id })}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {pick && dry ? (
         <div className="card flat" style={{ marginTop: 8 }}>
           <DryRunView dry={dry} />

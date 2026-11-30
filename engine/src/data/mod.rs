@@ -1094,6 +1094,8 @@ pub struct ScoreDef {
     pub tile: i64,
     /// Per facility on an owned tile.
     pub facility: i64,
+    /// 收在库房里的建筑按这个比例（万分比）算 `facility`。
+    pub stored_bp: i64,
     /// Per operative on the roster.
     pub operative: i64,
     /// Per item held, equipped or in the stash.
@@ -1118,6 +1120,7 @@ impl Default for ScoreDef {
         ScoreDef {
             tile: 4,
             facility: 6,
+            stored_bp: 2000,
             operative: 10,
             item: 4,
             doctrine: 8,

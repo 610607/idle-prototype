@@ -317,7 +317,6 @@ impl Cycle {
     }
 
     /// Take the building in use off a tile and put it in the depot; the entity, if there was one.
-    /// No command reaches this yet (the warehouse comes after the refactor).
     pub fn pack_up(&mut self, i: u16) -> Option<EntityId> {
         let b = self.in_site(i, IN_USE)?;
         self.append(DEPOT, b);
@@ -332,6 +331,26 @@ impl Cycle {
             slot: Some(IN_USE),
         };
         self.place(b, to)
+    }
+
+    /// The buildings in use on two tiles change places.
+    pub fn swap_buildings(&mut self, a: u16, b: u16) {
+        let (x, y) = (self.in_site(a, IN_USE), self.in_site(b, IN_USE));
+        let site = |cy: &Self, i: u16| Place {
+            container: cy.tile(i).site,
+            slot: Some(IN_USE),
+        };
+        if let Some(x) = x {
+            self.append(DEPOT, x);
+        }
+        if let Some(y) = y {
+            let to = site(self, a);
+            self.entities.place(y, to);
+        }
+        if let Some(x) = x {
+            let to = site(self, b);
+            self.entities.place(x, to);
+        }
     }
 
     /// Buildings packed up in the depot (by definition id), in the order they went in.

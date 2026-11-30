@@ -154,6 +154,20 @@ pub enum Command {
     StopAdvance {
         squad: u32,
     },
+    /// 重摆 (`mech::layout`): the buildings in use on two tiles of ours change places, free.
+    MoveBuilding {
+        from: u16,
+        to: u16,
+    },
+    /// The facility on a tile goes into the depot (it stops working and scores a fraction).
+    StoreBuilding {
+        tile: u16,
+    },
+    /// A building of this kind from the depot goes onto a plot of homes.
+    PlaceBuilding {
+        tile: u16,
+        facility: String,
+    },
     /// Found a department (`departments.json`): it stays with the organisation.
     FoundDepartment {
         department: String,
@@ -246,6 +260,11 @@ pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
         Command::Dispatch { squad, tile } => actions::dispatch(state, *squad, *tile),
         Command::Advance { squad, tile } => crate::mech::advance::advance(state, *squad, *tile),
         Command::StopAdvance { squad } => crate::mech::advance::stop_advance(state, *squad),
+        Command::MoveBuilding { from, to } => crate::mech::layout::move_building(state, *from, *to),
+        Command::StoreBuilding { tile } => crate::mech::layout::store(state, *tile),
+        Command::PlaceBuilding { tile, facility } => {
+            crate::mech::layout::place(state, *tile, facility)
+        }
         Command::FoundDepartment { department } => crate::mech::unlocks::found(state, department),
         Command::LeaveMap => sim::leave_map(state),
     };
@@ -274,7 +293,10 @@ impl Command {
             Command::SetSquad { .. } => Some(System::Squad),
             Command::Garrison { .. } => Some(System::Garrison),
             Command::Claim { .. } => Some(System::Claim),
-            Command::Build { .. } => Some(System::Build),
+            Command::Build { .. }
+            | Command::MoveBuilding { .. }
+            | Command::StoreBuilding { .. }
+            | Command::PlaceBuilding { .. } => Some(System::Build),
             Command::Counter { .. } | Command::Abandon { .. } => Some(System::Counter),
             Command::SetDial { .. } => Some(System::Dial),
             Command::Hire { .. } | Command::Dismiss { .. } => Some(System::Hire),
