@@ -18,12 +18,20 @@ fn files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The non-test part of a source file.
+/// The non-test part of a source file: everything before its test module (`#[cfg(test)]`
+/// followed by a `mod`). A `#[cfg(test)]` on a single import or statement (`mech/cost.rs` has
+/// one near the top) does not end the file's real code.
 fn body(text: &str) -> &str {
-    match text.find("#[cfg(test)]") {
-        Some(i) => &text[..i],
-        None => text,
+    let mut from = 0;
+    while let Some(k) = text[from..].find("#[cfg(test)]") {
+        let at = from + k;
+        let rest = text[at + "#[cfg(test)]".len()..].trim_start();
+        if rest.starts_with("mod ") || rest.starts_with("pub mod ") {
+            return &text[..at];
+        }
+        from = at + 1;
     }
+    text
 }
 
 /// Layers a source text refers to through `crate::<layer>`, including grouped imports
