@@ -54,6 +54,14 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("SurgeHeld", &["defense::resolve_surge"]),
     ("TilesRevealed", &["routes::commit_trip"]),
     ("RiftGarrisonHour", &["economy::hour_step"]),
+    // 玩家亲手做的事（R5）：命令被接受以后，按命令认出来。
+    ("Dispatched", &["unlocks::played"]),
+    ("RouteSet", &["unlocks::played"]),
+    ("Claimed", &["unlocks::played"]),
+    ("Built", &["unlocks::played"]),
+    ("Hired", &["unlocks::played"]),
+    ("Healed", &["unlocks::played"]),
+    ("Equipped", &["unlocks::played"]),
 ];
 
 /// 机制层里可以认时机枚举（`When`）的文件，和为什么。

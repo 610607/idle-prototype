@@ -2,6 +2,7 @@
 //! parsed once, and shared by every platform. Rules code reads these; UIs only see view models.
 
 pub mod board;
+pub mod condition;
 pub mod counters;
 pub mod defs;
 pub mod event;
@@ -590,19 +591,6 @@ pub struct RecruitStats {
     pub max: i32,
 }
 
-/// What a special operative's arrival waits for (`world.json` `specials`): a number read off the
-/// cycle, which has to reach the special's `need`.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SpecialCondition {
-    /// The highest trust among the districts you hold land in.
-    TrustFull,
-    /// The deepest ring a route has reached.
-    RouteRing,
-    /// Surges held this cycle.
-    SurgesHeld,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpecialDef {
     pub id: String,
@@ -611,8 +599,8 @@ pub struct SpecialDef {
     pub name: String,
     #[serde(default)]
     pub side: String,
-    pub condition: SpecialCondition,
-    pub need: i32,
+    /// When they turn up (a condition read on the map, `data::condition`).
+    pub when: condition::Condition,
     #[serde(default)]
     pub rule: String,
     #[serde(default)]
@@ -727,8 +715,8 @@ pub struct TaskDef {
     pub name: String,
     #[serde(default)]
     pub desc: String,
-    /// Which state check marks it done (see `tasks::done`).
-    pub check: String,
+    /// When it is done (a condition read on the map, `data::condition`).
+    pub when: condition::Condition,
     /// Shown once this task has been claimed.
     #[serde(default)]
     pub after: Option<String>,
@@ -1220,6 +1208,9 @@ pub struct Content {
     pub counters: Vec<counters::CounterRule>,
     /// 经历计数表的订阅表：每种事件由哪几行听（`counters::index`）。
     pub counter_subs: Vec<Vec<u16>>,
+    /// Map events some condition counts (`{"count": …}`), by `EventKind::idx`: the event bus keeps
+    /// a per-cycle count of these (`Cycle::done`).
+    pub counted: [bool; event::EventKind::N],
     pub classes: BTreeMap<String, ClassDef>,
     pub enemies: BTreeMap<String, EnemyDef>,
     pub facilities: Vec<FacilityDef>,
@@ -1456,6 +1447,7 @@ fn load() -> Content {
         traits: traits.into_iter().map(|t| (t.id.clone(), t)).collect(),
         exp_traits,
         counter_subs: counters::index(&counters),
+        counted: [false; event::EventKind::N],
         counters,
         classes: classes.into_iter().map(|c| (c.id.clone(), c)).collect(),
         enemies: enemies.into_iter().map(|e| (e.id.clone(), e)).collect(),
@@ -1491,8 +1483,93 @@ fn load() -> Content {
         unlocks,
         departments,
     };
+    let counted: Vec<event::EventKind> = map_conditions(&c)
+        .flat_map(|(_, x)| x.counts().collect::<Vec<_>>())
+        .collect();
+    for k in counted {
+        c.counted[k.idx()] = true;
+    }
     localize(&mut c);
     c
+}
+
+/// Every condition read on the map (unlocks and their profiles, departments, fixed maps' scripts
+/// and endings, tasks, specials), with where it is written.
+pub fn map_conditions(c: &Content) -> impl Iterator<Item = (String, &condition::Condition)> {
+    let unlocks = c
+        .unlocks
+        .unlocks
+        .iter()
+        .map(|u| (format!("unlock {}", u.id), &u.when));
+    let profiles = c.unlocks.profiles.iter().flat_map(|(pid, p)| {
+        p.when
+            .iter()
+            .map(move |(id, w)| (format!("unlock {id} (profile {pid})"), w))
+    });
+    let departments = c
+        .departments
+        .departments
+        .iter()
+        .map(|d| (format!("department {}", d.id), &d.when));
+    let maps = c.maps.iter().flat_map(|m| {
+        m.script
+            .iter()
+            .map(move |e| (format!("map {} script {}", m.id, e.id), &e.when))
+            .chain(
+                m.ending
+                    .iter()
+                    .map(move |e| (format!("map {} ending", m.id), &e.when)),
+            )
+    });
+    let tasks = c.tasks.iter().map(|t| (format!("task {}", t.id), &t.when));
+    let specials = c
+        .specials
+        .iter()
+        .map(|s| (format!("special {}", s.id), &s.when));
+    unlocks
+        .chain(profiles)
+        .chain(departments)
+        .chain(maps)
+        .chain(tasks)
+        .chain(specials)
+}
+
+/// What a condition read on the map names must exist: buildings, departments, resources,
+/// experience counters, tiles.
+fn check_map_condition(c: &Content, ctx: &str, x: &condition::Condition) -> Vec<String> {
+    use condition::{Condition as C, Qty};
+    let mut errs: Vec<String> = x
+        .problems(condition::Scope::Map)
+        .into_iter()
+        .map(|e| format!("{ctx}: {e}"))
+        .collect();
+    for leaf in x.walk() {
+        let C::Read(r) = leaf else { continue };
+        let id = r.id.as_deref().unwrap_or_default();
+        let known = match r.q {
+            Qty::Built | Qty::OwnedFormer => {
+                r.id.is_none() || id == unlocks::HOUSING || c.facility(id).is_some()
+            }
+            Qty::Department => c.departments.get(id).is_some(),
+            Qty::Res => Res::named(id).is_some(),
+            Qty::Counter => {
+                c.counters.iter().any(|x| x.counter == id)
+                    || c.tags
+                        .iter()
+                        .any(|t| t.received_counter.as_deref() == Some(id))
+            }
+            _ => true,
+        };
+        if !known {
+            errs.push(format!("{ctx}: {:?} of unknown {id}", r.q));
+        }
+        if let Some(t) = r.tile {
+            if (t as usize) >= board::tiles() {
+                errs.push(format!("{ctx}: tile {t} is off the board"));
+            }
+        }
+    }
+    errs
 }
 
 /// Content data holds ids and numbers only; names and descriptions come from the active locale's
@@ -1761,7 +1838,10 @@ pub fn validate() -> Vec<String> {
         c.unlocks
             .check(|f| c.facility(f).is_some(), |r| c.rule(r).is_some()),
     );
-    errs.extend(c.departments.check(&c.unlocks, |f| c.facility(f).is_some()));
+    errs.extend(c.departments.check(&c.unlocks));
+    for (ctx, x) in map_conditions(c) {
+        errs.extend(check_map_condition(c, &ctx, x));
+    }
     for p in &c.professions {
         if !c.classes.contains_key(&p.class) {
             errs.push(format!("profession {}: unknown class {}", p.id, p.class));

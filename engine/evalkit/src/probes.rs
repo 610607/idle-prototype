@@ -130,7 +130,7 @@ impl Probes {
             .state
             .cycle
             .done
-            .get(&idle_engine::data::unlocks::Action::Dispatch)
+            .get(&idle_engine::data::event::EventKind::Dispatched)
             .copied()
             .unwrap_or(0);
         m.insert("dispatch.manual".into(), Some(dispatched as f64));

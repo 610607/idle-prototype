@@ -17,6 +17,7 @@ pub mod field;
 pub mod intent;
 pub mod layout;
 pub mod mapgen;
+pub mod measure;
 pub mod medic;
 pub mod operative;
 pub mod outlook;

@@ -5,7 +5,7 @@
 use crate::data::board;
 use crate::data::hooks;
 use crate::data::maps::Pace;
-use crate::data::{balance, content, OrgPerks, SpecialCondition};
+use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::rng::Rng;
 use crate::mech::actions;
@@ -797,18 +797,7 @@ pub fn special_progress(state: &GameState, id: &str) -> (i32, i32) {
     let Some(s) = c.special(id) else {
         return (0, 0);
     };
-    let cy = &state.cycle;
-    let have = match s.condition {
-        SpecialCondition::TrustFull => cy
-            .districts()
-            .filter(|d| world::district_owned(cy, d.id) > 0)
-            .map(|d| d.trust)
-            .max()
-            .unwrap_or(0),
-        SpecialCondition::RouteRing => cy.stats.max_ring,
-        SpecialCondition::SurgesHeld => cy.stats.surges_held,
-    };
-    (have.min(s.need), s.need)
+    crate::mech::measure::progress(state, &s.when).unwrap_or((0, s.when.need()))
 }
 
 fn check_specials(state: &mut GameState) {

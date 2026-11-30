@@ -2522,7 +2522,7 @@ const ADVANCE_SHOWN: usize = 4;
 
 /// The fixed map's goal tiles: those its script and ending wait to see won (the tutorial's gate, the nest).
 fn goal_tiles(e: &Engine) -> Vec<u16> {
-    use crate::data::unlocks::Condition;
+    use crate::data::condition::{Condition, Qty, Reading};
     let Some(m) = e
         .state
         .cycle
@@ -2536,8 +2536,13 @@ fn goal_tiles(e: &Engine) -> Vec<u16> {
         .iter()
         .map(|x| &x.when)
         .chain(m.ending.as_ref().map(|x| &x.when))
+        .flat_map(|c| c.walk())
         .filter_map(|c| match c {
-            Condition::WonTile { tile } => Some(*tile),
+            Condition::Read(Reading {
+                q: Qty::Won,
+                tile: Some(t),
+                ..
+            }) => Some(*t),
             _ => None,
         })
         .collect()

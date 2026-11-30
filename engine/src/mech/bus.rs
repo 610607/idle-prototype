@@ -5,7 +5,8 @@
 //!
 //! - **地图上的事件**走 [`emit`]：时钟（`Clock`）交给“每隔多久”的句式（`mech/timed.rs` 执行），
 //!   队员的经历交给经历计数（`counters.json` 和标签定义的 `received_counter`）。出征路上的经历
-//!   先用 [`tally`] 记在这一趟上，回城时再记到人身上。
+//!   先用 [`tally`] 记在这一趟上，回城时再记到人身上。有条件式数它（`{"count": …}`，读内容时
+//!   记在 `Content::counted`）的事件，这一轮的次数记在 `Cycle::done`（R5）。
 //! - **战斗里的事件**在 `mech/listen.rs`（战斗的子模块，单位和条件都在 `Battle` 里）：谁在听、
 //!   按什么顺序、条件成立的才交出去。订阅表是这里的 [`Subs`]。
 //!
@@ -98,6 +99,10 @@ pub fn emit(state: &mut GameState, ev: Event<u32>) {
             crate::mech::timed::apply(&mut state.cycle, s);
         }
         return;
+    }
+    // Some condition counts it (`{"count": …}`): one more this cycle.
+    if content().counted[ev.kind.idx()] {
+        *state.cycle.done.entry(ev.kind).or_insert(0) += 1;
     }
     let Some(op) = ev.on else {
         return;

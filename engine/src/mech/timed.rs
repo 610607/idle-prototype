@@ -10,6 +10,7 @@
 //!
 //! What such a sentence can do on the map so far: change the places of two entities (`swap`).
 
+use crate::data::condition::{Leaf, Qty};
 use crate::data::content;
 use crate::data::defs::EntityDef;
 use crate::data::sentence::{Check, Outcome, Sentence, Who};
@@ -60,10 +61,17 @@ fn swap_first_pair(cy: &mut Cycle, s: &Sentence) {
     }
 }
 
-/// The conditions a timed sentence can put on an entity: its definition's category tags.
+/// The conditions a timed sentence can put on an entity: its definition's category tags (the
+/// `cat` quantity, written out or inside a condition); nothing else can be read on an entity.
 fn meets(d: &EntityDef, s: &Sentence) -> bool {
     s.conds.iter().all(|c| match c {
         Check::Kind { cat } => d.has_tag(cat),
+        Check::General(c) => c.holds(&mut |l| match l {
+            Leaf::Read(r) if r.q == Qty::Cat => {
+                Some(d.has_tag(r.id.as_deref().unwrap_or_default()) as i32)
+            }
+            _ => None,
+        }),
         _ => false,
     })
 }

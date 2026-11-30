@@ -5,12 +5,12 @@
 //! 有状态时，每条命令被接受以后、时间线上每个时刻处理完以后，按登记表的顺序检查一遍条件
 //! （[`refresh`]），新开的解锁写一条事件。
 
-use crate::data::unlocks::{Action, Condition, DepartmentDef, System, UnlockDef, HOUSING};
+use crate::data::event::{Event, EventKind as Happened};
+use crate::data::unlocks::{Condition, DepartmentDef, System, UnlockDef, HOUSING};
 use crate::data::{content, hooks};
 use crate::mech::intent::Command;
-use crate::mech::query::Built;
 pub use crate::mech::state::Unlocks;
-use crate::mech::state::{EventKind, GameState, Terrain};
+use crate::mech::state::{EventKind, GameState};
 use crate::{l10n, t, txt};
 
 /// How a game starts (the start configuration's unlock part). `Start::default()` is today's
@@ -152,106 +152,40 @@ pub fn check(state: &GameState, cmd: &Command) -> Result<(), String> {
     }
 }
 
-/// What an accepted command counts toward (`Condition::Done`).
-fn action_of(cmd: &Command) -> Option<Action> {
-    match cmd {
+/// What the player did with an accepted command, as an event (the conditions' `count`, R5).
+fn played(cmd: &Command) -> Option<Event<u32>> {
+    Some(match cmd {
         // An advance order is sent by hand too (its trips after the first are not).
-        Command::Dispatch { .. } | Command::Advance { .. } => Some(Action::Dispatch),
-        Command::SetRoute { route, .. } if !route.is_empty() => Some(Action::Route),
-        Command::Claim { .. } => Some(Action::Claim),
-        Command::Build { .. } => Some(Action::Build),
-        Command::Hire { .. } => Some(Action::Hire),
-        Command::Research => Some(Action::Research),
-        Command::Heal { .. } => Some(Action::Heal),
-        Command::Equip { item: Some(_), .. } => Some(Action::Equip),
-        _ => None,
-    }
+        Command::Dispatch { .. } | Command::Advance { .. } => Event::new(Happened::Dispatched),
+        Command::SetRoute { route, .. } if !route.is_empty() => Event::new(Happened::RouteSet),
+        Command::Claim { .. } => Event::new(Happened::Claimed),
+        Command::Build { .. } => Event::new(Happened::Built),
+        Command::Hire { .. } => Event::new(Happened::Hired),
+        Command::Heal { .. } => Event::new(Happened::Healed),
+        Command::Equip { item: Some(_), .. } => Event::new(Happened::Equipped),
+        _ => return None,
+    })
 }
 
-/// Counts an action toward `Condition::Done` (in every game: departments read it too).
-pub fn bump(state: &mut GameState, a: Action) {
-    *state.cycle.done.entry(a).or_insert(0) += 1;
-}
-
-/// After an accepted command: count it, then check the conditions (when there is unlock state).
+/// After an accepted command: say what the player did (the event bus counts it, in every game:
+/// departments read it too), then check the conditions (when there is unlock state).
 pub fn after_command(state: &mut GameState, cmd: &Command) {
-    if let Some(a) = action_of(cmd) {
-        bump(state, a);
+    if let Some(ev) = played(cmd) {
+        crate::mech::bus::emit(state, ev);
     }
     if state.cycle.unlocks.is_some() {
         refresh(state);
     }
 }
 
-fn done(state: &GameState, a: Action) -> i32 {
-    let st = &state.cycle.stats;
-    match a {
-        Action::SurgeHeld => st.surges_held,
-        Action::RouteWin => st.route_wins,
-        Action::Research => state.cycle.research_count as i32,
-        Action::Reaction => state.cycle.reactions.values().sum::<u32>() as i32,
-        Action::ReactionKind => state.cycle.reactions.len() as i32,
-        _ => state.cycle.done.get(&a).copied().unwrap_or(0) as i32,
-    }
-}
-
-/// Progress toward a condition as (have, need), `have` capped at `need`; `None` for `Never`.
+/// Progress toward a condition as (have, need), `have` capped at `need`; `None` for `never`.
 /// Works without unlock state too (won tiles are only tracked with it).
 pub fn progress(state: &GameState, c: &Condition) -> Option<(i32, i32)> {
-    let cy = &state.cycle;
-    let flag = |b: bool| (b as i32, 1);
-    let (have, need) = match c {
-        Condition::Never => return None,
-        Condition::Always => (1, 1),
-        Condition::OwnTile { tile } => flag(cy.tile_opt(*tile).is_some() && cy.is_owned(*tile)),
-        Condition::OwnTiles { n } => (
-            cy.tiles()
-                .filter(|(i, t)| cy.is_owned(*i) && t.terrain != Terrain::Hq)
-                .count() as i32,
-            *n,
-        ),
-        Condition::Built { facility, n } => (
-            cy.tiles()
-                .filter(|(i, _)| {
-                    cy.is_owned(*i)
-                        && match cy.building(*i) {
-                            Built::Housing => facility == HOUSING,
-                            Built::Facility(id) => id == facility,
-                            Built::Empty => false,
-                        }
-                })
-                .count() as i32,
-            *n,
-        ),
-        Condition::OwnFormer { former, n } => (
-            cy.tiles()
-                .filter(|(i, t)| cy.is_owned(*i) && t.former.as_deref() == Some(former.as_str()))
-                .count() as i32,
-            *n,
-        ),
-        Condition::Done { action, n } => (done(state, *action), *n),
-        Condition::WonTile { tile } => {
-            flag(cy.unlocks.as_ref().is_some_and(|u| u.won.contains(tile)))
-        }
-        Condition::Department { id } => flag(state.org.departments.contains(id)),
-        Condition::LowHp { pct } => flag(cy.operatives().any(|o| {
-            crate::mech::medic::health(state, o.id.0)
-                .is_some_and(|h| h.down || h.hp * 100 < pct * h.max)
-        })),
-        // A route turned back in front of it, or an advance stopped before fighting it.
-        Condition::StoppedAt { tile } => flag(cy.squads().any(|s| {
-            s.last.as_ref().is_some_and(|l| l.stopped_at == Some(*tile))
-                || s.advance
-                    .as_ref()
-                    .and_then(|a| a.stop.as_ref())
-                    .is_some_and(|st| st.tile == Some(*tile))
-        })),
-    };
-    Some((have.min(need), need))
+    crate::mech::measure::progress(state, c)
 }
 
 fn met(state: &GameState, c: &Condition) -> bool {
-    progress(state, c).is_some_and(|(h, n)| h >= n)
+    crate::mech::measure::holds(state, c)
 }
 
 fn after_met(u: &Unlocks, def: &UnlockDef) -> bool {
@@ -434,6 +368,7 @@ mod tests {
     use crate::data::board;
     use crate::mech::commands::apply;
     use crate::mech::sim;
+    use crate::mech::state::Terrain;
 
     fn tutorial(seed: u64) -> GameState {
         let mut s = sim::new_game_with(seed, 1_000_000, "test", &Start::tutorial());
@@ -525,7 +460,7 @@ mod tests {
         // The manual dispatch is open and counted.
         let near = near_hq(&s);
         apply(&mut s, &Command::Dispatch { squad, tile: near }).unwrap();
-        assert_eq!(s.cycle.done[&Action::Dispatch], 1);
+        assert_eq!(s.cycle.done[&Happened::Dispatched], 1);
     }
 
     #[test]
@@ -580,7 +515,7 @@ mod tests {
         // The 用药线 waits for three heals by hand.
         assert!(!system_open(&s, System::MedLine));
         for _ in 0..3 {
-            bump(&mut s, Action::Heal);
+            crate::mech::bus::emit(&mut s, Event::new(Happened::Healed));
         }
         refresh(&mut s);
         assert!(system_open(&s, System::MedLine));
@@ -611,39 +546,50 @@ mod tests {
     fn every_condition_kind_reports_progress() {
         let mut s = tutorial(7);
         let tiles = city_tiles(&s);
-        let p = |s: &GameState, c: Condition| progress(s, &c);
-        assert_eq!(p(&s, Condition::Never), None);
-        assert_eq!(p(&s, Condition::Always), Some((1, 1)));
-        assert_eq!(p(&s, Condition::OwnTile { tile: tiles[0] }), Some((0, 1)));
+        let p = |s: &GameState, c: &str| progress(s, &serde_json::from_str(c).unwrap());
+        let tile = |t: u16| format!(r#"{{"read":"owned","tile":{t},"at_least":1}}"#);
+        assert_eq!(p(&s, r#""never""#), None);
+        assert_eq!(p(&s, r#""always""#), Some((1, 1)));
+        assert_eq!(p(&s, &tile(tiles[0])), Some((0, 1)));
         own(&mut s, tiles[0]);
-        assert_eq!(p(&s, Condition::OwnTile { tile: tiles[0] }), Some((1, 1)));
-        assert_eq!(p(&s, Condition::OwnTiles { n: 4 }), Some((1, 4)));
+        assert_eq!(p(&s, &tile(tiles[0])), Some((1, 1)));
+        assert_eq!(
+            p(&s, r#"{"read":"tiles_owned","at_least":4}"#),
+            Some((1, 4))
+        );
         s.cycle.build(tiles[0], hooks::CLINIC);
-        let built = Condition::Built {
-            facility: hooks::CLINIC.into(),
-            n: 2,
-        };
-        assert_eq!(p(&s, built), Some((1, 2)));
-        let former = Condition::OwnFormer {
-            former: HOUSING.into(),
-            n: 1,
-        };
-        assert_eq!(p(&s, former.clone()), Some((0, 1)));
+        let built = format!(
+            r#"{{"read":"built","id":"{}","at_least":2}}"#,
+            hooks::CLINIC
+        );
+        assert_eq!(p(&s, &built), Some((1, 2)));
+        let former = format!(r#"{{"read":"owned_former","id":"{HOUSING}","at_least":1}}"#);
+        assert_eq!(p(&s, &former), Some((0, 1)));
         s.cycle.tile_mut(tiles[0]).former = Some(HOUSING.into());
-        assert_eq!(p(&s, former), Some((1, 1)));
-        let done = |a| Condition::Done { action: a, n: 3 };
-        bump(&mut s, Action::Dispatch);
-        bump(&mut s, Action::Dispatch);
+        assert_eq!(p(&s, &former), Some((1, 1)));
+        // Dispatches are counted by the event bus (the dispatch office counts them).
+        crate::mech::bus::emit(&mut s, Event::new(Happened::Dispatched));
+        crate::mech::bus::emit(&mut s, Event::new(Happened::Dispatched));
         s.cycle.stats.surges_held = 5;
-        assert_eq!(p(&s, done(Action::Dispatch)), Some((2, 3)));
-        assert_eq!(p(&s, done(Action::SurgeHeld)), Some((3, 3)));
-        assert_eq!(p(&s, Condition::WonTile { tile: tiles[1] }), Some((0, 1)));
-        let dept = Condition::Department {
-            id: "dispatch_office".into(),
-        };
-        assert_eq!(p(&s, dept.clone()), Some((0, 1)));
+        assert_eq!(
+            p(&s, r#"{"count":"dispatched","at_least":3}"#),
+            Some((2, 3))
+        );
+        assert_eq!(
+            p(&s, r#"{"read":"surges_held","at_least":3}"#),
+            Some((3, 3))
+        );
+        let won = format!(r#"{{"read":"won","tile":{},"at_least":1}}"#, tiles[1]);
+        assert_eq!(p(&s, &won), Some((0, 1)));
+        let dept = r#"{"read":"department","id":"dispatch_office","at_least":1}"#;
+        assert_eq!(p(&s, dept), Some((0, 1)));
         s.org.departments.insert("dispatch_office".into());
         assert_eq!(p(&s, dept), Some((1, 1)));
+        let low = r#"{"read":"hp_pct","of":"roster","below":50}"#;
+        assert_eq!(p(&s, low), Some((0, 1)));
+        let both =
+            r#"{"all":[{"read":"tiles_owned","at_least":1},{"read":"tiles_owned","at_least":9}]}"#;
+        assert_eq!(p(&s, both), Some((1, 2)));
     }
 
     #[test]
@@ -772,7 +718,7 @@ mod tests {
         for _ in 0..5 {
             dispatch_and_return(&mut s, near);
         }
-        assert_eq!(s.cycle.done[&Action::Dispatch], 5);
+        assert_eq!(s.cycle.done[&Happened::Dispatched], 5);
         s.cycle.resources[crate::data::Res::get("scrap")] += 100;
         apply(
             &mut s,

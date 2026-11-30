@@ -25,7 +25,7 @@
     {
       "id": "metronome",
       "effects": [
-        {"when": {"every": {"secs": 600}}, "conds": [{"kind": {"cat": "twin"}}], "who": "any", "then": ["swap"]}
+        {"when": {"every": {"secs": 600}}, "if": {"read": "cat", "of": "target", "id": "twin", "at_least": 1}, "who": "any", "then": ["swap"]}
       ]
     }
   ]

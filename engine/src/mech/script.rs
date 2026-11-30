@@ -1,12 +1,12 @@
 //! 固定地图的编排（`maps.json` 里每张地图的 `script`，docs/unlocks.md“编排好的赠送和提示”）：
-//! 一串条目，每条一个条件（和解锁同一张条件清单），满足时送一次东西（资源、一座配好人手的建筑、
+//! 一串条目，每条一个条件（条件式，`data::condition`，和解锁一样），满足时送一次东西（资源、一座配好人手的建筑、
 //! 居民、一名候选人、解锁），或者说一句提示，或者两样都有。哪些条目送过了存在存档里
 //! （`Cycle::script`），每条只送一次。随机地图没有这块状态，这里的函数直接返回。
 //!
 //! 提示不挡操作：只是一行字，局面数据里给出“现在的提示”，同时记进事件日志。
 
 use crate::data::maps::{hint_key, MapDef, ScriptEntry};
-use crate::data::{content, unlocks::Condition};
+use crate::data::{condition::Condition, content};
 use crate::mech::operative::{self, Origin};
 pub use crate::mech::state::Script;
 use crate::mech::state::{EventKind, GameState};
@@ -22,7 +22,7 @@ fn map_of(state: &GameState) -> Option<&'static MapDef> {
 }
 
 fn met(state: &GameState, c: &Condition) -> bool {
-    crate::mech::unlocks::progress(state, c).is_some_and(|(h, n)| h >= n)
+    crate::mech::measure::holds(state, c)
 }
 
 /// Fire every entry whose condition holds, in order, until nothing more fires (a gift can make a

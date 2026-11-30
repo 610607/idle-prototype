@@ -11,8 +11,9 @@ use super::sentence::When;
 use super::Tag;
 use serde::{Deserialize, Serialize};
 
-/// 事件种类。前十一种发生在一场战斗里，`Clock` 是地图上的时钟，其余是队员的经历（战斗打完、
-/// 出征回城、守城、驻守时报给经历计数）。
+/// 事件种类。前十一种发生在一场战斗里，`Clock` 是地图上的时钟，接着七种是队员的经历（战斗打完、
+/// 出征回城、守城、驻守时报给经历计数），最后几种是玩家亲手做的事（命令被接受以后，R5：解锁、
+/// 任务、编排的“做过几次”数的就是它们）。
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EventKind {
@@ -54,11 +55,25 @@ pub enum EventKind {
     TilesRevealed,
     /// 驻守在裂隙格上过了一小时（数：1）。
     RiftGarrisonHour,
+    /// 玩家亲手派遣了一次（派遣、推进令）。
+    Dispatched,
+    /// 玩家设了一条不空的路线。
+    RouteSet,
+    /// 玩家占了一格。
+    Claimed,
+    /// 玩家建了一座建筑（住房也算）。
+    Built,
+    /// 玩家招了一个人。
+    Hired,
+    /// 玩家亲手治疗了一次（用药线的不算）。
+    Healed,
+    /// 玩家给人穿上了一件装备。
+    Equipped,
 }
 
 impl EventKind {
     /// 全部种类，按上面的顺序。
-    pub const ALL: [EventKind; 19] = [
+    pub const ALL: [EventKind; 26] = [
         EventKind::Enter,
         EventKind::RoundStart,
         EventKind::AllyTargeted,
@@ -78,6 +93,13 @@ impl EventKind {
         EventKind::SurgeHeld,
         EventKind::TilesRevealed,
         EventKind::RiftGarrisonHour,
+        EventKind::Dispatched,
+        EventKind::RouteSet,
+        EventKind::Claimed,
+        EventKind::Built,
+        EventKind::Hired,
+        EventKind::Healed,
+        EventKind::Equipped,
     ];
     /// 种类数（订阅表按它开格）。
     pub const N: usize = Self::ALL.len();
@@ -94,6 +116,11 @@ impl EventKind {
 
     /// 队员的经历：经历计数表能听的只有这些。
     pub fn experience(self) -> bool {
+        self.idx() > EventKind::Clock.idx() && self.idx() <= EventKind::RiftGarrisonHour.idx()
+    }
+
+    /// 地图上发生、能按“这一轮几次”数的（条件式的 `count`）：经历和玩家做的事，不含时钟。
+    pub fn on_map(self) -> bool {
         self.idx() > EventKind::Clock.idx()
     }
 }

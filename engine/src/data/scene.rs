@@ -8,7 +8,7 @@
 //! 报清楚哪个字段的哪个 id 不对。资源和属性一律写成“名字 → 数值”的表。
 
 use crate::data::board;
-use crate::data::unlocks::Action;
+use crate::data::event::EventKind;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -146,9 +146,9 @@ pub struct Patch {
     /// 建立这些部门（`departments.json`），免费，照常开它给的解锁和规章。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub departments: Vec<String>,
-    /// 玩家做过的事的次数（解锁和部门的条件读它），动作 → 次数。
+    /// 这一轮各种事件发生过几次（条件式的 `count` 读它），事件种类 → 次数。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub done: BTreeMap<Action, u32>,
+    pub done: BTreeMap<EventKind, u32>,
     /// 规章开关，规章 id → 开不开。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rules: BTreeMap<String, bool>,

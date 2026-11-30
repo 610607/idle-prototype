@@ -6,6 +6,7 @@
 
 use super::listen::{Ear, Ev};
 use super::*;
+use crate::data::condition::{Leaf, Qty, Whom};
 
 impl<'a> Battle<'a> {
     // ---- start-of-round erosion -------------------------------------------
@@ -135,6 +136,57 @@ impl<'a> Battle<'a> {
             Check::AnyTagReached { n } => self.reached(ev, *n).is_some(),
             // A category belongs to an entity on the map; a unit in a battle has none.
             Check::Kind { .. } => false,
+            Check::General(c) => c.holds(&mut |l| self.measure(own, ev, l)),
+        }
+    }
+
+    /// A quantity read in a battle (`data::condition`, R5), for the unit `own` that carries the
+    /// condition: `None` when there is nobody to read it on.
+    fn measure(&self, own: usize, ev: &Ev, leaf: Leaf) -> Option<i32> {
+        let r = match leaf {
+            Leaf::Event(e) => {
+                let tag = e.tag.is_none_or(|t| ev.names(t));
+                let reached = e.reached.is_none_or(|n| self.reached(ev, n).is_some());
+                return Some((tag && reached) as i32);
+            }
+            // Events are counted on the map, not in a battle.
+            Leaf::Count(_) => return None,
+            Leaf::Read(r) => r,
+        };
+        let me = &self.units[own];
+        let units = |w: Option<Whom>| -> Vec<usize> {
+            match w {
+                Some(Whom::Own) => vec![own],
+                Some(Whom::Target) => ev.on.into_iter().collect(),
+                Some(Whom::Allies) => self.living(me.side).collect(),
+                Some(Whom::Foes) => self.living(me.side.other()).collect(),
+                _ => vec![],
+            }
+        };
+        let per = |f: &dyn Fn(&Unit) -> i32| {
+            r.cmp
+                .pick(units(r.of).into_iter().map(|u| f(&self.units[u])))
+        };
+        match r.q {
+            Qty::Stacks => per(&|u| match r.tag {
+                Some(t) => u.tags[t.idx()],
+                None => Tag::stacking().map(|t| u.tags[t.idx()]).max().unwrap_or(0),
+            }),
+            Qty::HpPct => per(&|u| {
+                if u.max_hp <= 0 {
+                    0
+                } else {
+                    (u.hp as i64 * 100 / u.max_hp as i64) as i32
+                }
+            }),
+            Qty::Foes => Some(self.living(me.side.other()).count() as i32),
+            Qty::Wave => Some(self.wave as i32),
+            Qty::Round => Some(self.round as i32),
+            Qty::Defending => Some(self.input.defense as i32),
+            // A category belongs to an entity on the map; a unit in a battle has none.
+            Qty::Cat => Some(0),
+            // Read on the map (`mech::measure`), never in a battle.
+            _ => None,
         }
     }
 

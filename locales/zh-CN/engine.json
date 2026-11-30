@@ -266,6 +266,8 @@
   "unlock.cond.done.reaction": "触发 {n} 次反应",
   "unlock.cond.done.reaction_kind": "触发 {n} 种反应",
   "unlock.cond.done.equip": "装备 {n} 次",
+  "unlock.cond.and": "{a}，{b}",
+  "unlock.cond.other": "达成条件",
   "view.pending.claim_quiet": "{tile} 可占领",
   "err.dispatch_far": "{tile} 不挨着自己的地（告急的不算）：单次出击只能打隔壁的格子",
   "err.dispatch_claimable": "{tile} 已经可以占领了：占下它就行，不用再打",

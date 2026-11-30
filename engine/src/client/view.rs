@@ -866,7 +866,7 @@ pub fn tasks_view(state: &GameState) -> TasksView {
                 name: t.name.clone(),
                 desc: t.desc.clone(),
                 reward: t.reward.clone(),
-                done: crate::mech::tasks::done(state, &t.check),
+                done: crate::mech::tasks::done(state, t),
             })
             .collect(),
         claimed: state.org.tasks_done.len(),
@@ -1253,60 +1253,86 @@ impl View {
 /// How many closed unlocks the view lists as next (docs/design-v2-stage3.md S3: one or two).
 const NEXT_SHOWN: usize = 2;
 
-fn cond_text(c: &crate::data::unlocks::Condition) -> String {
-    use crate::data::unlocks::{Action, Condition, HOUSING};
+/// A condition (`data::condition`) in words, for the unlock and department lists. The shapes the
+/// content writes have their own words; anything else is said generically (`unlock.cond.other`,
+/// parts of an `all` joined with `unlock.cond.and`).
+fn cond_text(c: &crate::data::condition::Condition) -> String {
+    use crate::data::condition::{Cmp, Condition, Qty, Whom};
+    use crate::data::event::EventKind;
+    use crate::data::unlocks::HOUSING;
+    let building = |id: &str, housing: &str| {
+        if id == HOUSING {
+            t!(housing)
+        } else {
+            content()
+                .facility(id)
+                .map(|f| f.name.clone())
+                .unwrap_or_else(|| id.to_string())
+        }
+    };
     match c {
         Condition::Always | Condition::Never => t!("unlock.cond.always"),
-        Condition::OwnTile { tile } => t!("unlock.cond.own_tile", tile = board::label(*tile)),
-        Condition::OwnTiles { n } => t!("unlock.cond.own_tiles", n = n),
-        Condition::Built { facility, n } => {
-            let name = if facility == HOUSING {
-                t!("unlock.cond.housing")
-            } else {
-                content()
-                    .facility(facility)
-                    .map(|f| f.name.clone())
-                    .unwrap_or_else(|| facility.clone())
+        Condition::All(xs) if !xs.is_empty() => xs
+            .iter()
+            .map(cond_text)
+            .reduce(|a, b| t!("unlock.cond.and", a = a, b = b))
+            .unwrap_or_default(),
+        Condition::Count(x) if x.cmp == Cmp::AtLeast => {
+            let key = match x.event {
+                EventKind::Dispatched => "unlock.cond.done.dispatch",
+                EventKind::RouteSet => "unlock.cond.done.route",
+                EventKind::Claimed => "unlock.cond.done.claim",
+                EventKind::Built => "unlock.cond.done.build",
+                EventKind::Hired => "unlock.cond.done.hire",
+                EventKind::Healed => "unlock.cond.done.heal",
+                EventKind::Equipped => "unlock.cond.done.equip",
+                _ => return t!("unlock.cond.other"),
             };
-            t!("unlock.cond.built", n = n, name = name)
+            t!(key, n = x.n)
         }
-        Condition::OwnFormer { former, n } => {
-            let name = if former == HOUSING {
-                t!("unlock.cond.former_housing")
-            } else {
-                content()
-                    .facility(former)
-                    .map(|f| f.name.clone())
-                    .unwrap_or_else(|| former.clone())
-            };
-            t!("unlock.cond.own_former", n = n, name = name)
+        Condition::Read(r) => {
+            let n = r.n;
+            let tile = || r.tile.map(board::label).unwrap_or_default();
+            let id = r.id.as_deref().unwrap_or_default();
+            match (r.q, r.of, r.cmp) {
+                (Qty::TilesOwned, None, Cmp::AtLeast) => t!("unlock.cond.own_tiles", n = n),
+                (Qty::Owned, None, Cmp::AtLeast) if n == 1 => {
+                    t!("unlock.cond.own_tile", tile = tile())
+                }
+                (Qty::Won, None, Cmp::AtLeast) if n == 1 => {
+                    t!("unlock.cond.won_tile", tile = tile())
+                }
+                (Qty::StoppedAt, None, Cmp::AtLeast) if n == 1 => {
+                    t!("unlock.cond.stopped_at", tile = tile())
+                }
+                (Qty::Built, None, Cmp::AtLeast) if r.id.is_some() => t!(
+                    "unlock.cond.built",
+                    n = n,
+                    name = building(id, "unlock.cond.housing")
+                ),
+                (Qty::OwnedFormer, None, Cmp::AtLeast) => t!(
+                    "unlock.cond.own_former",
+                    n = n,
+                    name = building(id, "unlock.cond.former_housing")
+                ),
+                (Qty::Department, None, Cmp::AtLeast) if n == 1 => t!(
+                    "unlock.cond.department",
+                    name = crate::l10n::tr(&format!("department.{id}.name"))
+                ),
+                (Qty::HpPct, Some(Whom::Roster), Cmp::Below) => t!("unlock.cond.low_hp", pct = n),
+                (Qty::ResearchDraws, None, Cmp::AtLeast) => {
+                    t!("unlock.cond.done.research", n = n)
+                }
+                (Qty::SurgesHeld, None, Cmp::AtLeast) => t!("unlock.cond.done.surge_held", n = n),
+                (Qty::RouteWins, None, Cmp::AtLeast) => t!("unlock.cond.done.route_win", n = n),
+                (Qty::Reactions, None, Cmp::AtLeast) => t!("unlock.cond.done.reaction", n = n),
+                (Qty::ReactionKinds, None, Cmp::AtLeast) => {
+                    t!("unlock.cond.done.reaction_kind", n = n)
+                }
+                _ => t!("unlock.cond.other"),
+            }
         }
-        Condition::Done { action, n } => t!(
-            match action {
-                Action::Dispatch => "unlock.cond.done.dispatch",
-                Action::Route => "unlock.cond.done.route",
-                Action::Claim => "unlock.cond.done.claim",
-                Action::Build => "unlock.cond.done.build",
-                Action::Hire => "unlock.cond.done.hire",
-                Action::Research => "unlock.cond.done.research",
-                Action::SurgeHeld => "unlock.cond.done.surge_held",
-                Action::RouteWin => "unlock.cond.done.route_win",
-                Action::Heal => "unlock.cond.done.heal",
-                Action::Reaction => "unlock.cond.done.reaction",
-                Action::ReactionKind => "unlock.cond.done.reaction_kind",
-                Action::Equip => "unlock.cond.done.equip",
-            },
-            n = n
-        ),
-        Condition::WonTile { tile } => t!("unlock.cond.won_tile", tile = board::label(*tile)),
-        Condition::Department { id } => t!(
-            "unlock.cond.department",
-            name = crate::l10n::tr(&format!("department.{id}.name"))
-        ),
-        Condition::LowHp { pct } => t!("unlock.cond.low_hp", pct = pct),
-        Condition::StoppedAt { tile } => {
-            t!("unlock.cond.stopped_at", tile = board::label(*tile))
-        }
+        _ => t!("unlock.cond.other"),
     }
 }
 
@@ -1808,7 +1834,7 @@ pub fn build(
                 let (have, need) = if cy.phase == Phase::Active {
                     sim::special_progress(state, &s.id)
                 } else {
-                    (0, s.need)
+                    (0, s.when.need())
                 };
                 SpecialView {
                     id: s.id.clone(),
@@ -2576,4 +2602,26 @@ pub struct ResourceView {
     #[serde(flatten)]
     pub def: crate::data::ResDef,
     pub name: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every unlock and department condition the content writes has its own words (none falls back
+    /// to the generic `unlock.cond.other`).
+    #[test]
+    fn every_shown_condition_has_words() {
+        let c = content();
+        let other = t!("unlock.cond.other");
+        let mut n = 0;
+        for (ctx, x) in crate::data::map_conditions(c) {
+            if !(ctx.starts_with("unlock") || ctx.starts_with("department")) {
+                continue;
+            }
+            assert_ne!(cond_text(x), other, "{ctx}");
+            n += 1;
+        }
+        assert!(n > 10, "{n}");
+    }
 }

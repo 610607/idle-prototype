@@ -10,12 +10,12 @@
     {"id": "dense_fog", "favored_tag": "erosion", "ally_tags": [], "enemy_tags": [], "fog_penalty": 1, "core_enemy": "mist_heart"}
   ],
   "specials": [
-    {"id": "old_postman", "class": "old_postman", "condition": "trust_full", "need": 100},
-    {"id": "fog_man", "class": "fog_man", "condition": "route_ring", "need": 6},
-    {"id": "operator", "class": "operator", "condition": "surges_held", "need": 30}
+    {"id": "old_postman", "class": "old_postman", "when": {"read": "max_trust", "at_least": 100}},
+    {"id": "fog_man", "class": "fog_man", "when": {"read": "max_ring", "at_least": 6}},
+    {"id": "operator", "class": "operator", "when": {"read": "surges_held", "at_least": 30}}
   ],
   "policies": [
-    {"id": "night_watch_society", "defence": [{"when": "enter", "conds": ["defending"], "who": "side", "then": [{"add_tag": {"stacks": 1, "tag": "fortify", "to": "main"}}]}], "facility_bp": {"workshop": -5000}},
+    {"id": "night_watch_society", "defence": [{"when": "enter", "if": {"read": "defending", "at_least": 1}, "who": "side", "then": [{"add_tag": {"stacks": 1, "tag": "fortify", "to": "main"}}]}], "facility_bp": {"workshop": -5000}},
     {"id": "market_day", "resource_bp": {"scrap": 2000}, "defence": [{"when": "always", "who": "side", "then": [{"surge_strength": {"bp": 500}}]}]},
     {"id": "apprenticeship", "recruit_trait": "precise", "talent_bp": -2500},
     {"id": "cohabitation", "cohabit": true}
@@ -23,10 +23,10 @@
   "equipment": [
     {"id": "riot_shield", "icon": "equip-shield", "rarity": 1, "effects": [{"when": "enter", "who": "own", "then": [{"add_tag": {"stacks": 1, "tag": "fortify", "to": "own"}}]}, {"when": "always", "who": "own", "then": [{"stats": {"def": 3}}]}]},
     {"id": "tuning_fork", "icon": "equip-fork", "rarity": 1, "effects": [{"when": "own_hit", "who": "event", "then": [{"add_tag": {"stacks": 1, "tag": "shock", "to": "main"}}]}]},
-    {"id": "spotter_scope", "icon": "equip-scope", "rarity": 2, "effects": [{"when": "always", "conds": [{"target_has_tag": {"tag": "mark"}}], "who": "own", "then": [{"damage_mod": {"bp": 2000, "stage": "vs_tag"}}]}]},
+    {"id": "spotter_scope", "icon": "equip-scope", "rarity": 2, "effects": [{"when": "always", "if": {"read": "stacks", "of": "target", "tag": "mark", "at_least": 1}, "who": "own", "then": [{"damage_mod": {"bp": 2000, "stage": "vs_tag"}}]}]},
     {"id": "rift_ink", "icon": "equip-ink", "rarity": 2, "effects": [{"when": "own_hit", "who": "event", "then": [{"add_tag": {"stacks": 1, "tag": "erosion", "to": "main"}}]}]},
     {"id": "capacitor", "icon": "equip-capacitor", "rarity": 3, "effects": [{"when": "always", "who": "own", "then": [{"rule": {"absorb": "shock"}}]}]},
-    {"id": "resonance_coil", "icon": "equip-coil", "rarity": 3, "effects": [{"when": "tag_landed", "conds": [{"any_tag_reached": {"n": 3}}], "who": "event", "then": ["extra_action"], "cost": {"per_round": 1}}]}
+    {"id": "resonance_coil", "icon": "equip-coil", "rarity": 3, "effects": [{"when": "tag_landed", "if": {"event": {"reached": 3}}, "who": "event", "then": ["extra_action"], "cost": {"per_round": 1}}]}
   ],
   "rules": [
     {"id": "auto_claim", "icon": "rule"},
