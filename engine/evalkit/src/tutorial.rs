@@ -401,7 +401,7 @@ fn clinic_route(e: &mut Engine, sq: u32) -> Option<Vec<u16>> {
         while k < seen.len() {
             let at = seen[k];
             k += 1;
-            for n in geom::neighbors(at) {
+            for n in board::neighbors(at) {
                 let t = &v.tiles[n as usize];
                 if owned(n) {
                     if !seen.contains(&n) {

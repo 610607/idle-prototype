@@ -14,6 +14,7 @@ export const PENDING_ICON: Record<string, string> = {
   route: 'route',
   defend: 'garrison',
   research: 'trait-book',
+  equip: 'equip',
   alert_more: 'alert',
   defend_more: 'garrison',
 };
@@ -129,7 +130,7 @@ export function Apprentice() {
 }
 
 /** Order of the chips: trouble first, then what pays, then the rest. */
-export const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more', 'defend_more', 'claim', 'candidate', 'route', 'policy', 'research', 'map'];
+export const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more', 'defend_more', 'claim', 'candidate', 'route', 'policy', 'research', 'equip', 'map'];
 /** More of one kind than this folds into a "+n" chip. */
 const NOW_PER_KIND = 2;
 
@@ -568,6 +569,13 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
             </button>
             <HpBar o={m} />
             <HealButton o={m} />
+            {m.health.carried?.length ? (
+              <div className="small warn" style={{ flexBasis: '100%' }}>
+                {t('panels.squad.carried', {
+                  tags: m.health.carried.map((c) => t('panels.squad.carried_tag', { name: c.name, n: c.n })).join(t('panels.sep.list')),
+                })}
+              </div>
+            ) : null}
           </div>
         ))}
       </div>

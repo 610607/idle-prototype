@@ -1,7 +1,7 @@
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { DoctrineView, Tag } from '../types';
-import { Section, TagChip, useCtx } from './common';
+import { Section, TagChip, shows, useCtx } from './common';
 
 const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), t('research.rarity.rare')];
 
@@ -11,6 +11,16 @@ const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), 
 
 export function ResearchPanel() {
   const { view } = useCtx();
+  // The tutorial lights the codex up before research opens: then the codex alone.
+  if (!shows(view, 'research')) {
+    return (
+      <div className="split">
+        <div className="col">
+          <Codex />
+        </div>
+      </div>
+    );
+  }
   if (view.phase !== 'active') {
     return (
       <div className="split">

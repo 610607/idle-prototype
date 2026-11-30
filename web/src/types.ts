@@ -138,6 +138,9 @@ export interface HealthView {
   /** Out on a trip: `hp` is their health when it is back. */
   away: boolean;
   heal?: { full: number; reach: number; steps: { hp: number; cost: number }[] };
+  /** Tags they carry into the next route fight (maps that carry tags): a medical building on the
+   *  route or a heal clears them. */
+  carried?: { id: string; name: string; icon: string; n: number }[];
 }
 
 export interface MedLineView {
@@ -415,7 +418,7 @@ export interface TideView {
 }
 
 export interface PendingView {
-  kind: 'map' | 'alert' | 'alert_more' | 'claim' | 'candidate' | 'policy' | 'route' | 'defend' | 'defend_more' | 'research';
+  kind: 'map' | 'alert' | 'alert_more' | 'claim' | 'candidate' | 'policy' | 'route' | 'defend' | 'defend_more' | 'research' | 'equip';
   text: string;
   tile?: number;
   op?: number;
@@ -570,7 +573,7 @@ export interface HintView {
 export type UnlockSystem =
   | 'dispatch' | 'routes' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'counter' | 'retire' | 'collapse'
-  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level';
+  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex';
 
 export interface NextUnlock {
   id: string;

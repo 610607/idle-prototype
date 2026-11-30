@@ -289,12 +289,18 @@ interface Todo {
 
 /** What a tap on one of the engine's pending entries does. */
 function usePendingAct(): (p: PendingView) => void {
-  const { view, open, setFocusTile, setRouteEdit, goTab, selectTile } = useCtx();
+  const { view, open, run, setFocusTile, setRouteEdit, goTab, selectTile } = useCtx();
   return (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
     else if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
     else if (p.kind === 'research') goTab('research');
+    else if (p.kind === 'equip' && p.op !== undefined) {
+      // The staged game's nudge: one tap puts the stash's first item on the operative it names.
+      const it = view.inventory?.[0];
+      if (it) run({ cmd: 'equip', op: p.op, item: it.id }, t('sheets.equip.equipped', { item: it.name }));
+      else open({ kind: 'op', op: p.op }, true);
+    }
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
     else if (p.kind === 'route') {
       const s = view.squads.find((s) => p.text.startsWith(s.name));
@@ -465,7 +471,7 @@ function TodoLine() {
   const first = todos[0];
   return (
     <>
-      {hint && (fresh || !first) ? (
+      {hint && (fresh || !first || view.pace) ? (
         <div key={`${hint.t}:${hint.text}`} className={'line hint' + (fresh ? ' fresh' : '')} role="status">
           <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
           <span className="hint-text">{hint.text}</span>

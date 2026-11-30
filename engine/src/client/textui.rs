@@ -2133,7 +2133,7 @@ fn via_owned(v: &View, start: u16, target: u16) -> Option<Vec<u16>> {
     while k < seen.len() {
         let at = seen[k];
         k += 1;
-        if geom::adjacent(at, target) {
+        if board::adjacent(at, target) {
             let mut way = vec![target, at];
             let mut x = at;
             while let Some(&p) = prev.get(&x) {
@@ -2143,7 +2143,7 @@ fn via_owned(v: &View, start: u16, target: u16) -> Option<Vec<u16>> {
             way.reverse();
             return Some(way);
         }
-        for n in geom::neighbors(at) {
+        for n in board::neighbors(at) {
             let t = &v.tiles[n as usize];
             if t.owned && !t.alert && !seen.contains(&n) {
                 prev.insert(n, at);
