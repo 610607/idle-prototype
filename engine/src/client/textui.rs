@@ -1534,32 +1534,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         if !r.offers.is_empty() && opts.research {
             line(&mut o, t!("cli.board.offers"));
         }
-        if r.reactions_on {
-            line(&mut o, t!("cli.board.codex"));
-            for c in &r.codex {
-                line(
-                    &mut o,
-                    if c.seen {
-                        t!(
-                            "cli.board.codex_seen",
-                            a = c.a.name,
-                            b = c.b.name,
-                            name = c.name,
-                            text = c.text,
-                            n = c.this_cycle
-                        )
-                    } else {
-                        t!("cli.board.codex_rumor", text = c.text)
-                    },
-                );
-            }
-        } else {
-            let hub = content()
-                .doctrine("react")
-                .map(|d| d.name.clone())
-                .unwrap_or_default();
-            line(&mut o, t!("cli.board.codex_off", doctrine = hub));
-        }
+        routine_lines(&mut o, &e.routine());
     }
     if v.shows(System::Armory) {
         let pct = |target: crate::data::ArmoryTarget| {
@@ -1864,6 +1839,130 @@ fn next_lines(o: &mut String, v: &View) {
                 hint = n.hint
             ),
         );
+    }
+}
+
+/// 本局套路：成形的、差一半的（缺什么、谁能补），其余的反应照图鉴写（见过的写效果，没见过
+/// 的只写传闻）。判断全在 `mech::routine`，这里只排版。
+fn routine_lines(o: &mut String, r: &crate::client::routine::RoutineView) {
+    use crate::client::routine::{RoutineEntry, SideView};
+    let side = |s: &SideView| {
+        let mut who: Vec<String> = s.grouped.clone();
+        if !s.foes.is_empty() {
+            who.push(t!(
+                "cli.routine.foes",
+                tag = s.tag.name,
+                names = list(&s.foes)
+            ));
+        }
+        t!(
+            "cli.routine.side",
+            tag = s.tag.name,
+            who = who.join(&t!("cli.routine.lack_sep"))
+        )
+    };
+    let head = |key: &str, x: &RoutineEntry| {
+        t!(
+            key,
+            name = x.name,
+            a = x.a.tag.name,
+            b = x.b.tag.name,
+            text = if x.seen {
+                x.text.clone()
+            } else {
+                t!("cli.routine.rumor", text = x.text)
+            },
+            n = x.this_cycle,
+            total = x.total
+        )
+    };
+    line(o, t!("cli.routine.title"));
+    if !r.open {
+        line(o, t!("cli.routine.off", names = list(&r.openers)));
+    }
+    if r.formed.is_empty() {
+        line(o, t!("cli.routine.none"));
+    }
+    for x in &r.formed {
+        line(o, head("cli.routine.formed", x));
+        line(o, side(&x.a));
+        line(o, side(&x.b));
+        if !x.boosts.is_empty() {
+            line(
+                o,
+                t!(
+                    "cli.routine.boosts",
+                    list = x.boosts_grouped.join(&t!("cli.routine.lack_sep"))
+                ),
+            );
+        }
+    }
+    if !r.half.is_empty() {
+        line(o, t!("cli.routine.half_title"));
+    }
+    for x in &r.half {
+        line(o, head("cli.routine.half", x));
+        for s in [&x.a, &x.b]
+            .into_iter()
+            .filter(|s| !s.givers.is_empty() || !s.foes.is_empty())
+        {
+            line(o, side(s));
+        }
+        // 反应表没开在最上面说过一次，这里只列缺的标签。
+        let lacks: Vec<String> = x
+            .lacks
+            .iter()
+            .filter(|l| l.tag.is_some() || r.open)
+            .map(|l| l.text.clone())
+            .collect();
+        if !lacks.is_empty() {
+            line(
+                o,
+                t!(
+                    "cli.routine.lacks",
+                    list = lacks.join(&t!("cli.routine.lack_sep"))
+                ),
+            );
+        }
+        if !x.fixes.is_empty() {
+            let f: Vec<String> = x
+                .fixes
+                .iter()
+                .map(|f| t!("cli.routine.fix", src = f.source.label, lack = f.lack))
+                .collect();
+            line(o, t!("cli.routine.fixes", list = list(&f)));
+        }
+    }
+    if !r.rest.is_empty() {
+        line(o, t!("cli.routine.rest_title"));
+    }
+    for c in &r.rest {
+        line(
+            o,
+            if c.seen {
+                t!(
+                    "cli.board.codex_seen",
+                    a = c.a.tag.name,
+                    b = c.b.tag.name,
+                    name = c.name,
+                    text = c.text,
+                    n = c.this_cycle
+                )
+            } else {
+                t!("cli.board.codex_rumor", text = c.text)
+            },
+        );
+    }
+}
+
+/// 研究的牌、候选人身上的套路标记（“补全：短路”“加强：锁定”），接在菜单那一行后面。
+fn marks_suffix(marks: Option<&Vec<crate::client::routine::MarkView>>) -> String {
+    match marks {
+        Some(m) if !m.is_empty() => {
+            let l: Vec<String> = m.iter().map(|x| x.label.clone()).collect();
+            t!("cli.menu.marks", marks = list(&l))
+        }
+        _ => String::new(),
     }
 }
 
@@ -2445,6 +2544,7 @@ fn goal_tiles(e: &Engine) -> Vec<u16> {
 
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let v = e.view();
+    let routine = e.routine();
     let mut m: Vec<Item> = vec![];
     if v.phase != Phase::Active {
         for p in &v.previews {
@@ -2479,8 +2579,10 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 } else {
                     t!("cli.menu.links", links = list(&o.links_held))
                 };
+                let marks = routine.offers.iter().find(|x| x.id == o.id);
                 m.push(Item {
-                    label: t!("cli.menu.pick", name = o.name, links = links, desc = o.desc),
+                    label: t!("cli.menu.pick", name = o.name, links = links, desc = o.desc)
+                        + &marks_suffix(marks.map(|x| &x.marks)),
                     cmd: Command::PickDoctrine {
                         doctrine: o.id.clone(),
                     },
@@ -2671,6 +2773,12 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 traits = list(&traits),
                 cost = c.cost,
                 familiar = familiar(c)
+            ) + &marks_suffix(
+                routine
+                    .candidates
+                    .iter()
+                    .find(|x| x.id == c.id)
+                    .map(|x| &x.marks),
             ),
             cmd: Command::Hire { candidate: c.id },
         });
@@ -3421,10 +3529,7 @@ mod tests {
         assert!(text.contains(&t!("cli.board.next")));
         let build = &content().unlocks.get("build").unwrap();
         assert!(text.contains(&build.hint));
-        let hub = content()
-            .doctrine(crate::data::hooks::HUB_DOCTRINE)
-            .unwrap();
-        assert!(!text.contains(&t!("cli.board.codex_off", doctrine = hub.name)));
+        assert!(!text.contains(&t!("cli.routine.title")));
         let info = info(&mut e);
         assert!(!info.contains(&t!("cli.info.facilities")));
         assert!(!info.contains(r#"{"cmd":"research"}"#));

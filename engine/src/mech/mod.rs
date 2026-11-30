@@ -24,6 +24,7 @@ pub mod preview;
 pub mod query;
 pub mod report;
 pub mod routes;
+pub mod routine;
 pub mod score;
 pub mod script;
 pub mod sim;

@@ -5,6 +5,7 @@ import init, { WasmEngine } from './pkg/idle_engine.js';
 import wasmUrl from './pkg/idle_engine_bg.wasm?url';
 import { setBoard } from '../board';
 import type {
+  RoutineView,
   AdvancePreview,
   Balance,
   BattleReport,
@@ -166,6 +167,11 @@ export class Game {
   /** What an advance order on `tile` would do now: the way, the first trip, whether it sets out. */
   previewAdvance(squad: number, tile: number): AdvancePreview {
     return JSON.parse(this.engine.preview_advance(squad, tile)) as AdvancePreview;
+  }
+
+  /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers and candidates. */
+  routine(): RoutineView {
+    return JSON.parse(this.engine.routine()) as RoutineView;
   }
 
   report(id: number): BattleReport | null {

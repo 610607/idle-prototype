@@ -903,7 +903,7 @@ pub struct CodexEntry {
     pub this_cycle: u32,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone, Debug)]
 pub struct TagChip {
     pub id: String,
     pub name: String,
@@ -937,7 +937,7 @@ pub struct ResearchView {
     pub total: usize,
 }
 
-fn tag_chip(t: crate::data::Tag) -> TagChip {
+pub(crate) fn tag_chip(t: crate::data::Tag) -> TagChip {
     let c = content();
     let d = c.tags.iter().find(|x| x.id == t);
     TagChip {

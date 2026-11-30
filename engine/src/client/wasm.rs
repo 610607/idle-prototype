@@ -100,6 +100,11 @@ impl WasmEngine {
         serde_json::to_string(&self.inner.preview_advance(squad, tile)).unwrap()
     }
 
+    /// 本局套路（`Engine::routine`），JSON。
+    pub fn routine(&self) -> String {
+        serde_json::to_string(&self.inner.routine()).unwrap()
+    }
+
     pub fn content() -> String {
         Engine::content_json()
     }

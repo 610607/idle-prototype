@@ -6,6 +6,7 @@ import { Icon } from '../icons';
 import type { OpView, SquadView, Tag } from '../types';
 import { Bar, fmtIn, OUTCOME_NAMES, Page, RES_KEYS, RES_NAMES, Section, shows, SQUAD_HEX, TAG_HEX, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
+import { RoutineMarks, useRoutine } from './Routine';
 
 /** The squad shown on the formation page; kept across page visits (the panel unmounts under a page). */
 let shownSquad: number | null = null;
@@ -432,6 +433,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
 
 export function RosterPanel() {
   const { view, open, run } = useCtx();
+  const routine = useRoutine();
   // Squad members are already on their squad's cards just above (tap one for the detail page):
   // this grid is only who is left without a squad.
   const inSquad = new Set(view.squads.flatMap((s) => s.members));
@@ -476,6 +478,7 @@ export function RosterPanel() {
                     right={
                       <span className="tiny faint">
                         {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null} {c.source}
+                        <RoutineMarks marks={routine?.candidates.find((x) => x.id === c.id)?.marks} />
                       </span>
                     }
                   />
