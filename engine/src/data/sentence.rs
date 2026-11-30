@@ -9,14 +9,23 @@
 //! 战术规则有两种写法：玩家编辑、职业默认用的两条件写法（`Gambit`），和存下来、战斗里用的
 //! 指令（[`Order`]）；这里负责互相翻译。
 
+use super::condition::{Cmp, Condition, EventFilter, Qty, Reading, Scope, Whom};
 use super::{Act, Cond, Gambit, Gauge, Stat, Tag, TagBonus, Target};
 use serde::{Deserialize, Serialize};
 
 /// 一条效果：`when` 的时候，如果 `conds` 都成立，对 `who` 依次做 `then`，付 `cost`。
+///
+/// 内容里条件写成通用的条件式（`"if"`，`data::condition`）；读入时翻译一次成 `conds`：认得出
+/// 的写法翻成战斗里的快速路径（[`Check`] 的专用变体），其余的整个留成 [`Check::General`]。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Sentence {
     pub when: When,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        rename = "if",
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "compiled"
+    )]
     pub conds: Vec<Check>,
     pub who: Who,
     pub then: Vec<Outcome>,
@@ -58,7 +67,8 @@ pub enum When {
     Every { secs: i64 },
 }
 
-/// 条件。战术规则的条件原样保留，另加几种只有效果用得到的。
+/// 读入以后的条件（R5 起内容里不再这样写，见 [`compiled`]）。战术规则的条件原样保留（指令
+/// 里存的就是它），另加几种战斗里常用、走快速路径的；别的条件式整个放进 `General`。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Check {
@@ -79,6 +89,8 @@ pub enum Check {
     /// 对象的定义带这个类别标签（`data::defs::cat` 或内容自己起的）。局面里的实体才有类别，
     /// 战斗里的单位不认。
     Kind { cat: String },
+    /// 别的条件式，逐项按量的登记表读（`mech/effects.rs`、`mech/timed.rs`）。
+    General(Condition),
 }
 
 /// 主对象，由指令或触发事件给出。
@@ -344,6 +356,13 @@ impl Sentence {
                 }
                 Check::Pair { a, b } => v.extend([*a, *b]),
                 Check::AnyTagReached { .. } => v.extend(Tag::stacking()),
+                Check::General(c) => {
+                    names_event |= c
+                        .walk()
+                        .iter()
+                        .any(|x| matches!(x, Condition::Event(EventFilter { tag: Some(_), .. })));
+                    v.extend(c.tags());
+                }
                 Check::Rule(_) | Check::Defending | Check::Kind { .. } => {}
             }
         }
@@ -478,6 +497,189 @@ pub fn marked(all: &[Sentence], f: impl Fn(&MapMark) -> bool) -> bool {
 /// 一组句式里有没有这个规则开关。
 pub fn switched(all: &[Sentence], sw: Switch) -> bool {
     all.iter().any(|s| s.does(|o| *o == Outcome::Rule(sw)))
+}
+
+// ---------------------------------------------------------------------------
+// 条件式 ⇄ 读入以后的条件
+
+/// 句式的 `if`：内容里写通用的条件式，读入时翻成 `Vec<Check>`（全部成立），写出时翻回去。
+pub mod compiled {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(v: &[Check], s: S) -> Result<S::Ok, S::Error> {
+        decompile(v).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Check>, D::Error> {
+        let c = Condition::deserialize(d)?;
+        let errs = c.problems(Scope::Battle);
+        if !errs.is_empty() {
+            return Err(serde::de::Error::custom(errs.join("; ")));
+        }
+        Ok(compile(&c))
+    }
+}
+
+fn read(q: Qty, of: Option<Whom>, tag: Option<Tag>, cmp: Cmp, n: i32) -> Condition {
+    Condition::Read(Reading {
+        q,
+        of,
+        tag,
+        tile: None,
+        id: None,
+        cmp,
+        n,
+    })
+}
+
+fn has(of: Whom, tag: Tag) -> Condition {
+    read(Qty::Stacks, Some(of), Some(tag), Cmp::AtLeast, 1)
+}
+
+fn event_tag(tag: Tag) -> Condition {
+    Condition::Event(EventFilter {
+        tag: Some(tag),
+        reached: None,
+    })
+}
+
+/// 一个条件式翻成全部成立的一串条件：认得出的写法走快速路径。
+pub fn compile(c: &Condition) -> Vec<Check> {
+    match c {
+        Condition::Always => vec![],
+        Condition::All(xs) => {
+            if let Some(p) = pair(xs) {
+                return vec![p];
+            }
+            xs.iter().flat_map(compile).collect()
+        }
+        c => vec![quick(c).unwrap_or_else(|| Check::General(c.clone()))],
+    }
+}
+
+/// 两个标签碰到一起（反应表）：这件事是其中一个，对象两个都带着。
+fn pair(xs: &[Condition]) -> Option<Check> {
+    let [Condition::Any(either), x, y] = xs else {
+        return None;
+    };
+    let [Condition::Event(ea), Condition::Event(eb)] = either.as_slice() else {
+        return None;
+    };
+    let (a, b) = (ea.tag?, eb.tag?);
+    (ea.reached.is_none()
+        && eb.reached.is_none()
+        && *x == has(Whom::Target, a)
+        && *y == has(Whom::Target, b))
+    .then_some(Check::Pair { a, b })
+}
+
+fn quick(c: &Condition) -> Option<Check> {
+    if let Condition::Event(e) = c {
+        return match (e.tag, e.reached) {
+            (Some(tag), None) => Some(Check::EventTag { tag }),
+            (None, Some(n)) => Some(Check::AnyTagReached { n }),
+            _ => None,
+        };
+    }
+    let Condition::Read(r) = c else {
+        return None;
+    };
+    if r.tile.is_some() {
+        return None;
+    }
+    let one = r.cmp == Cmp::AtLeast && r.n == 1;
+    let rule = |c: Cond| Some(Check::Rule(c));
+    match (r.q, r.of, r.tag, r.id.as_deref(), r.cmp) {
+        (Qty::Defending, None, None, None, _) if one => Some(Check::Defending),
+        (Qty::Cat, Some(Whom::Target), None, Some(cat), _) if one => Some(Check::Kind {
+            cat: cat.to_string(),
+        }),
+        (Qty::Stacks, Some(Whom::Target), Some(tag), None, _) if one => {
+            Some(Check::TargetHasTag { tag })
+        }
+        (Qty::Stacks, Some(Whom::Own), Some(tag), None, _) if one => {
+            Some(Check::SelfHasTag { tag })
+        }
+        (Qty::Stacks, Some(Whom::Foes), Some(tag), None, _) if one => {
+            rule(Cond::EnemyHasTag { tag })
+        }
+        (Qty::Stacks, Some(Whom::Foes), Some(tag), None, Cmp::AtLeast) => {
+            rule(Cond::EnemyTagAtLeast { tag, n: r.n })
+        }
+        (Qty::Stacks, Some(Whom::Foes), None, None, Cmp::AtLeast) => {
+            rule(Cond::AnyTagAtLeast { n: r.n })
+        }
+        (Qty::HpPct, Some(Whom::Own), None, None, Cmp::Below) => {
+            rule(Cond::SelfHpBelow { pct: r.n })
+        }
+        (Qty::HpPct, Some(Whom::Own), None, None, Cmp::AtLeast) => {
+            rule(Cond::SelfHpAbove { pct: r.n })
+        }
+        (Qty::HpPct, Some(Whom::Allies), None, None, Cmp::Below) => {
+            rule(Cond::AllyHpBelow { pct: r.n })
+        }
+        (Qty::Foes, None, None, None, Cmp::AtLeast) => rule(Cond::EnemyCountAtLeast { n: r.n }),
+        (Qty::Wave, None, None, None, Cmp::AtLeast) => rule(Cond::WaveAtLeast { n: r.n }),
+        (Qty::Round, None, None, None, Cmp::AtLeast) => rule(Cond::RoundAtLeast { n: r.n }),
+        _ => None,
+    }
+}
+
+/// 读入以后的一串条件翻回条件式（[`compile`] 的反方向）。
+pub fn decompile(v: &[Check]) -> Condition {
+    let mut xs: Vec<Condition> = v.iter().filter_map(back).collect();
+    match xs.len() {
+        0 => Condition::Always,
+        1 => xs.pop().unwrap(),
+        _ => Condition::All(xs),
+    }
+}
+
+fn back(c: &Check) -> Option<Condition> {
+    let at_least = |q, of, tag, n| read(q, of, tag, Cmp::AtLeast, n);
+    Some(match c {
+        Check::Defending => at_least(Qty::Defending, None, None, 1),
+        Check::TargetHasTag { tag } => has(Whom::Target, *tag),
+        Check::SelfHasTag { tag } => has(Whom::Own, *tag),
+        Check::EventTag { tag } => event_tag(*tag),
+        Check::Pair { a, b } => Condition::All(vec![
+            Condition::Any(vec![event_tag(*a), event_tag(*b)]),
+            has(Whom::Target, *a),
+            has(Whom::Target, *b),
+        ]),
+        Check::AnyTagReached { n } => Condition::Event(EventFilter {
+            tag: None,
+            reached: Some(*n),
+        }),
+        Check::Kind { cat } => Condition::Read(Reading {
+            q: Qty::Cat,
+            of: Some(Whom::Target),
+            tag: None,
+            tile: None,
+            id: Some(cat.clone()),
+            cmp: Cmp::AtLeast,
+            n: 1,
+        }),
+        Check::General(c) => c.clone(),
+        Check::Rule(r) => match r {
+            Cond::Always => return None,
+            Cond::SelfHpBelow { pct } => read(Qty::HpPct, Some(Whom::Own), None, Cmp::Below, *pct),
+            Cond::SelfHpAbove { pct } => at_least(Qty::HpPct, Some(Whom::Own), None, *pct),
+            Cond::AllyHpBelow { pct } => {
+                read(Qty::HpPct, Some(Whom::Allies), None, Cmp::Below, *pct)
+            }
+            Cond::EnemyHasTag { tag } => has(Whom::Foes, *tag),
+            Cond::SelfHasTag { tag } => has(Whom::Own, *tag),
+            Cond::EnemyTagAtLeast { tag, n } => {
+                at_least(Qty::Stacks, Some(Whom::Foes), Some(*tag), *n)
+            }
+            Cond::AnyTagAtLeast { n } => at_least(Qty::Stacks, Some(Whom::Foes), None, *n),
+            Cond::EnemyCountAtLeast { n } => at_least(Qty::Foes, None, None, *n),
+            Cond::WaveAtLeast { n } => at_least(Qty::Wave, None, None, *n),
+            Cond::RoundAtLeast { n } => at_least(Qty::Round, None, None, *n),
+        },
+    })
 }
 
 // ---------------------------------------------------------------------------

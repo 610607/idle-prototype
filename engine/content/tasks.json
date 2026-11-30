@@ -1,15 +1,15 @@
 [
-  {"id": "route", "check": "route_set", "reward": {"scrap": 30}},
-  {"id": "win", "check": "route_win", "after": "route", "reward": {"parts": 4}},
-  {"id": "claim", "check": "claim", "after": "win", "reward": {"intel": 10}},
-  {"id": "research", "check": "research", "after": "claim", "reward": {"intel": 10}},
-  {"id": "garrison", "check": "garrison", "after": "claim", "reward": {"parts": 4}},
-  {"id": "build", "check": "build", "after": "claim", "reward": {"scrap": 40}},
-  {"id": "hire", "check": "hire", "after": "claim", "reward": {"scrap": 40}},
-  {"id": "reaction", "check": "reaction", "after": "research", "reward": {"intel": 15}},
-  {"id": "counter", "check": "counter", "after": "garrison", "reward": {"scrap": 60}},
-  {"id": "policy", "check": "policy", "after": "build", "reward": {"parts": 6}},
-  {"id": "archive", "check": "archive", "after": "reaction", "reward": {"intel": 10}},
-  {"id": "customize", "check": "customize", "after": "hire", "reward": {"scrap": 50}},
-  {"id": "collapse", "check": "collapse", "after": "counter", "reward": {}}
+  {"id": "route", "when": {"any": [{"read": "route_wins", "at_least": 1}, {"read": "routes_out", "at_least": 1}]}, "reward": {"scrap": 30}},
+  {"id": "win", "when": {"read": "route_wins", "at_least": 1}, "after": "route", "reward": {"parts": 4}},
+  {"id": "claim", "when": {"read": "tiles_claimed", "at_least": 1}, "after": "win", "reward": {"intel": 10}},
+  {"id": "research", "when": {"read": "research_draws", "at_least": 1}, "after": "claim", "reward": {"intel": 10}},
+  {"id": "garrison", "when": {"read": "garrisons", "at_least": 1}, "after": "claim", "reward": {"parts": 4}},
+  {"id": "build", "when": {"all": [{"read": "active", "at_least": 1}, {"read": "built", "at_least": 1}]}, "after": "claim", "reward": {"scrap": 40}},
+  {"id": "hire", "when": {"read": "hired", "at_least": 1}, "after": "claim", "reward": {"scrap": 40}},
+  {"id": "reaction", "when": {"read": "codex", "at_least": 1}, "after": "research", "reward": {"intel": 15}},
+  {"id": "counter", "when": {"read": "counters_won", "at_least": 1}, "after": "garrison", "reward": {"scrap": 60}},
+  {"id": "policy", "when": {"read": "policies", "at_least": 1}, "after": "build", "reward": {"parts": 6}},
+  {"id": "archive", "when": {"read": "archived", "at_least": 1}, "after": "reaction", "reward": {"intel": 10}},
+  {"id": "customize", "when": {"read": "customized", "at_least": 1}, "after": "hire", "reward": {"scrap": 50}},
+  {"id": "collapse", "when": {"read": "cycles", "at_least": 1}, "after": "counter", "reward": {}}
 ]

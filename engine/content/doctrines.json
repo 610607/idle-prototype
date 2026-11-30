@@ -1,9 +1,9 @@
 [
   {"id": "react", "icon": "trait-resonance", "rarity": 1, "links": ["ionize", "bloodhound", "etch", "spall", "burst"], "effects": [{"when": "always", "who": "own", "then": [{"rule": "tag_reactions"}]}]},
-  {"id": "ionize", "icon": "tag-mark", "rarity": 1, "links": ["react", "bloodhound"], "effects": [{"when": "tag_consumed", "conds": [{"event_tag": {"tag": "shock"}}], "who": "event", "then": [{"transmute": {"stacks": 1, "to": "mark"}}]}]},
-  {"id": "bloodhound", "icon": "tag-erosion", "rarity": 2, "links": ["react", "ionize", "etch"], "effects": [{"when": "tag_consumed", "conds": [{"event_tag": {"tag": "mark"}}], "who": "event", "then": [{"transmute": {"stacks": 2, "to": "erosion"}}]}]},
-  {"id": "etch", "icon": "tag-shock", "rarity": 1, "links": ["react", "bloodhound"], "effects": [{"when": "tag_tick", "conds": [{"event_tag": {"tag": "erosion"}}], "who": "event", "then": [{"transmute": {"stacks": 1, "to": "shock"}}]}]},
-  {"id": "spall", "icon": "tag-fortify", "rarity": 1, "links": ["react", "ionize"], "effects": [{"when": "tag_consumed", "conds": [{"event_tag": {"tag": "fortify"}}], "who": "event", "then": [{"transmute": {"stacks": 1, "to": "shock"}}]}]},
+  {"id": "ionize", "icon": "tag-mark", "rarity": 1, "links": ["react", "bloodhound"], "effects": [{"when": "tag_consumed", "if": {"event": {"tag": "shock"}}, "who": "event", "then": [{"transmute": {"stacks": 1, "to": "mark"}}]}]},
+  {"id": "bloodhound", "icon": "tag-erosion", "rarity": 2, "links": ["react", "ionize", "etch"], "effects": [{"when": "tag_consumed", "if": {"event": {"tag": "mark"}}, "who": "event", "then": [{"transmute": {"stacks": 2, "to": "erosion"}}]}]},
+  {"id": "etch", "icon": "tag-shock", "rarity": 1, "links": ["react", "bloodhound"], "effects": [{"when": "tag_tick", "if": {"event": {"tag": "erosion"}}, "who": "event", "then": [{"transmute": {"stacks": 1, "to": "shock"}}]}]},
+  {"id": "spall", "icon": "tag-fortify", "rarity": 1, "links": ["react", "ionize"], "effects": [{"when": "tag_consumed", "if": {"event": {"tag": "fortify"}}, "who": "event", "then": [{"transmute": {"stacks": 1, "to": "shock"}}]}]},
   {"id": "burst", "icon": "trait-burst", "rarity": 2, "links": ["react", "overflow"], "effects": [{"when": "tag_consumed", "who": "event", "then": [{"burst": {"bp": 300, "of": "max_hp", "per": "consumed_stack", "to": "main"}}]}]},
   {"id": "overflow", "icon": "wave", "rarity": 2, "links": ["react", "burst"], "effects": [{"when": "always", "who": "own", "then": [{"rule": "overflow"}]}]},
   {"id": "chain", "icon": "trait-conductor", "rarity": 3, "level": 2, "links": [], "effects": [{"when": "always", "who": "own", "then": [{"rule": "chain_reactions"}]}]},
@@ -12,11 +12,11 @@
   {"id": "overclock", "icon": "trait-bolt", "rarity": 2, "level": 2, "links": ["react"], "effects": [{"when": "always", "who": "own", "then": [{"stats": {"atk": 3, "spd": 2}}]}]},
   {"id": "spotter", "icon": "trait-eye", "rarity": 3, "level": 3, "links": ["react", "bloodhound"], "effects": [{"when": "always", "who": "own", "then": [{"stats": {"pp": 1}}]}]},
   {"id": "shock_drill", "icon": "tag-shock", "rarity": 1, "ring": 2, "links": ["react", "ionize"], "effects": [{"when": "own_hit", "who": "event", "then": [{"add_tag": {"stacks": 1, "tag": "shock", "to": "main"}}]}]},
-  {"id": "bounty", "icon": "tag-mark", "rarity": 2, "ring": 2, "links": ["ionize", "bloodhound"], "effects": [{"when": "always", "conds": [{"target_has_tag": {"tag": "mark"}}], "who": "own", "then": [{"damage_mod": {"bp": 2500, "stage": "vs_tag"}}]}]},
-  {"id": "last_stand", "icon": "trait-scar", "rarity": 2, "ring": 3, "links": [], "effects": [{"when": "always", "conds": [{"rule": {"pct": 40, "t": "self_hp_below"}}], "who": "own", "then": [{"damage_mod": {"bp": 4000, "stage": "low_hp"}}]}]},
-  {"id": "resonant_core", "icon": "trait-resonance", "rarity": 3, "ring": 3, "links": ["react", "burst"], "effects": [{"when": "tag_landed", "conds": [{"any_tag_reached": {"n": 3}}], "who": "event", "then": ["extra_action"], "cost": {"per_round": 1}}]},
+  {"id": "bounty", "icon": "tag-mark", "rarity": 2, "ring": 2, "links": ["ionize", "bloodhound"], "effects": [{"when": "always", "if": {"read": "stacks", "of": "target", "tag": "mark", "at_least": 1}, "who": "own", "then": [{"damage_mod": {"bp": 2500, "stage": "vs_tag"}}]}]},
+  {"id": "last_stand", "icon": "trait-scar", "rarity": 2, "ring": 3, "links": [], "effects": [{"when": "always", "if": {"read": "hp_pct", "of": "self", "below": 40}, "who": "own", "then": [{"damage_mod": {"bp": 4000, "stage": "low_hp"}}]}]},
+  {"id": "resonant_core", "icon": "trait-resonance", "rarity": 3, "ring": 3, "links": ["react", "burst"], "effects": [{"when": "tag_landed", "if": {"event": {"reached": 3}}, "who": "event", "then": ["extra_action"], "cost": {"per_round": 1}}]},
   {"id": "siphon", "icon": "skill-bloom", "rarity": 2, "ring": 4, "links": ["react", "burst"], "effects": [{"when": "tag_consumed", "who": "event", "then": [{"heal_share": {"bp": 400, "per": "consumed_stack", "to": "own"}}]}]},
   {"id": "veteran_kit", "icon": "trait-gear", "rarity": 2, "ring": 4, "links": [], "effects": [{"when": "always", "who": "own", "then": [{"stats": {"atk": 4, "def": 2, "hp": 20}}]}]},
   {"id": "bulwark", "icon": "tag-shield", "rarity": 2, "ring": 5, "links": ["spall"], "effects": [{"when": "enter", "who": "own", "then": [{"add_tag": {"stacks": 3, "tag": "shield", "to": "own"}}]}]},
-  {"id": "cascade", "icon": "tag-overload", "rarity": 3, "ring": 5, "links": ["react", "ionize", "etch"], "effects": [{"when": "tag_landed", "conds": [{"event_tag": {"tag": "shock"}}], "who": "event", "then": [{"transmute": {"stacks": 1, "to": "erosion"}}]}]}
+  {"id": "cascade", "icon": "tag-overload", "rarity": 3, "ring": 5, "links": ["react", "ionize", "etch"], "effects": [{"when": "tag_landed", "if": {"event": {"tag": "shock"}}, "who": "event", "then": [{"transmute": {"stacks": 1, "to": "erosion"}}]}]}
 ]

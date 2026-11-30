@@ -299,11 +299,11 @@ fn win_and_claim(e: &mut Engine, tile: u16) {
 }
 
 fn dispatched(e: &Engine) -> i32 {
-    use idle_engine::data::unlocks::Action;
+    use idle_engine::data::event::EventKind;
     e.state
         .cycle
         .done
-        .get(&Action::Dispatch)
+        .get(&EventKind::Dispatched)
         .copied()
         .unwrap_or(0) as i32
 }

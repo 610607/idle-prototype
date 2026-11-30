@@ -536,7 +536,12 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         .map(|(o, _)| o.id.0)
         .collect();
     for id in rift_garrisons {
-        operative::note(state, id, crate::data::counters::Event::RiftGarrisonHour, 1);
+        crate::mech::bus::emit(
+            state,
+            crate::data::event::Event::new(crate::data::event::EventKind::RiftGarrisonHour)
+                .on(id)
+                .n(1),
+        );
     }
     let _ = c;
 }

@@ -3,14 +3,14 @@
   "departments": [
     {
       "id": "dispatch_office",
-      "when": { "done": { "action": "dispatch", "n": 5 } },
+      "when": { "count": "dispatched", "at_least": 5 },
       "cost": { "scrap": 15 },
       "grants": ["routes"],
       "wired": true
     },
     {
       "id": "medical_office",
-      "when": { "built": { "facility": "clinic", "n": 1 } },
+      "when": { "read": "built", "id": "clinic", "at_least": 1 },
       "cost": {},
       "grants": ["med_line"],
       "shown_after": "rules",
@@ -18,7 +18,7 @@
     },
     {
       "id": "research_office",
-      "when": { "done": { "action": "research", "n": 1 } },
+      "when": { "read": "research_draws", "at_least": 1 },
       "cost": { "scrap": 30 },
       "grants": ["research_queue"],
       "rules_on": ["auto_research"],
@@ -27,7 +27,7 @@
     },
     {
       "id": "planning_office",
-      "when": { "done": { "action": "build", "n": 6 } },
+      "when": { "count": "built", "at_least": 6 },
       "cost": { "scrap": 40 },
       "grants": ["layout"],
       "shown_after": "industry",
@@ -35,7 +35,7 @@
     },
     {
       "id": "personnel_office",
-      "when": { "done": { "action": "hire", "n": 4 } },
+      "when": { "count": "hired", "at_least": 4 },
       "cost": { "scrap": 40 },
       "grants": [],
       "shown_after": "rules",
@@ -43,7 +43,7 @@
     },
     {
       "id": "defense_office",
-      "when": { "done": { "action": "surge_held", "n": 3 } },
+      "when": { "read": "surges_held", "at_least": 3 },
       "cost": { "scrap": 40 },
       "grants": [],
       "shown_after": "garrison",

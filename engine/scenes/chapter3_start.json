@@ -3,7 +3,7 @@
   "map": "tutorial",
   "elapsed_secs": 900,
   "departments": ["dispatch_office", "research_office"],
-  "done": { "dispatch": 6, "claim": 14, "hire": 2, "heal": 6, "route": 1, "equip": 1 },
+  "done": { "dispatched": 6, "claimed": 14, "hired": 2, "healed": 6, "route_set": 1, "equipped": 1 },
   "own": ["I10", "G10", "H9", "G9", "H8", "H7", "I7", "J7", "K7", "F9", "F8", "F10", "H11", "K8"],
   "script": "nest_won",
   "hire_all": true,

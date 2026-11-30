@@ -274,6 +274,8 @@
   "unlock.cond.done.garrison": "派 {n} 次驻扎",
   "unlock.cond.specialty": "一个街区的{name}到 {tier} 档",
   "unlock.cond.trust": "一个街区的信任到 {n}",
+  "unlock.cond.and": "{a}，{b}",
+  "unlock.cond.other": "达成条件",
   "view.pending.claim_quiet": "{tile} 可占领",
   "err.dispatch_far": "{tile} 不挨着自己的地（告急的不算）：单次出击只能打隔壁的格子",
   "err.dispatch_claimable": "{tile} 已经可以占领了：占下它就行，不用再打",

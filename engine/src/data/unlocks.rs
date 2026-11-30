@@ -88,99 +88,9 @@ impl System {
     ];
 }
 
-/// Things a `Condition::Done` counts.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Action {
-    /// Manual dispatches (`Command::Dispatch`).
-    Dispatch,
-    /// Routes of several tiles set by the player.
-    Route,
-    /// Claims by the player.
-    Claim,
-    /// Builds by the player (housing included).
-    Build,
-    /// Hires by the player.
-    Hire,
-    /// Research draws paid for (the cycle's own count).
-    Research,
-    /// Surges held (the cycle's own count).
-    SurgeHeld,
-    /// Route fights won (the cycle's own count).
-    RouteWin,
-    /// Heals by the player (`Command::Heal`; the 用药线 rule's do not count).
-    Heal,
-    /// Tag reactions set off in fights (the cycle's own count, all kinds together).
-    Reaction,
-    /// Kinds of tag reaction set off in fights (the cycle's own count).
-    ReactionKind,
-    /// Equipment put on by the player.
-    Equip,
-    /// Buildings moved by the player (`Command::MoveBuilding`).
-    Move,
-    /// 立区 by the player (`Command::SetFormal` on).
-    Formal,
-    /// Policies chosen by the player (`Command::SetPolicy` with one).
-    Policy,
-    /// Building levels bought by the player (`Command::UpgradeBuilding`).
-    Upgrade,
-    /// 自动摆放 run by the player (`Command::AutoLayout`).
-    AutoLayout,
-    /// Operatives stationed by the player (`Command::Garrison` on a tile).
-    Garrison,
-}
-
-/// When an unlock opens. A closed list: a new kind of condition is a new variant here and its
-/// check in `mech::unlocks`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Condition {
-    /// Open as soon as its `after` is (or at once).
-    Always,
-    /// Only a grant opens it (`mech::unlocks::grant`: a department, the cycle shell).
-    Never,
-    /// This tile (board index, or a label like `"H7"` in content files) is owned.
-    OwnTile {
-        #[serde(deserialize_with = "tile_ref")]
-        tile: u16,
-    },
-    /// At least `n` tiles are owned, the HQ not counted.
-    OwnTiles { n: i32 },
-    /// At least `n` owned tiles have this building (`housing` or a facility id).
-    Built {
-        facility: String,
-        #[serde(default = "one")]
-        n: i32,
-    },
-    /// At least `n` owned tiles used to be this (`Tile::former`: `housing` or a facility id;
-    /// only fixed maps have former uses).
-    OwnFormer {
-        former: String,
-        #[serde(default = "one")]
-        n: i32,
-    },
-    /// The action was done at least `n` times this cycle.
-    Done { action: Action, n: i32 },
-    /// A route fight on this tile (board index) was won.
-    WonTile {
-        #[serde(deserialize_with = "tile_ref")]
-        tile: u16,
-    },
-    /// The department is founded (`departments.json`, `Org::departments`).
-    Department { id: String },
-    /// Someone on the roster is down or below `pct` percent of their max HP.
-    LowHp { pct: i32 },
-    /// A squad's last trip stopped in front of this tile (the fight there was not a sure win).
-    StoppedAt {
-        #[serde(deserialize_with = "tile_ref")]
-        tile: u16,
-    },
-    /// 街区专精: a formal district of ours has reached `tier` of this building category.
-    Specialty { category: String, tier: i32 },
-    /// A formal district of ours trusts us at least `n` (the policy slot opens at
-    /// `balance.json`'s `trust_policy`).
-    Trust { n: i32 },
-}
+/// When an unlock opens: a condition (`data::condition`, R5). `"always"`: as soon as its `after`
+/// is; `"never"`: only a grant opens it (`mech::unlocks::grant`: a department, the cycle shell).
+pub use super::condition::Condition;
 
 /// A board tile in a content file: its index, or its label (`"H7"`: column letter, row number).
 pub fn tile_ref<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
@@ -207,10 +117,6 @@ pub fn parse_label(s: &str) -> Option<u16> {
     }
     let row: i32 = ch.as_str().parse().ok()?;
     crate::data::board::idx(col as i32 - 'A' as i32, row - 1)
-}
-
-fn one() -> i32 {
-    1
 }
 
 /// The pseudo facility id for housing in `facilities` lists and `Built` conditions.
@@ -333,7 +239,6 @@ impl Registry {
                     errs.push(format!("unlock {}: unknown rule {r}", u.id));
                 }
             }
-            check_condition(&mut errs, &u.id, &u.when, &facility_ok);
         }
         for s in System::ALL {
             let n = self.unlocks.iter().filter(|u| u.gates.contains(&s)).count();
@@ -373,9 +278,6 @@ impl Registry {
                 if self.get(id).is_none() {
                     errs.push(format!("unlock profile {pid}: unknown unlock {id}"));
                 }
-            }
-            for (id, c) in &p.when {
-                check_condition(&mut errs, &format!("{id} (profile {pid})"), c, &facility_ok);
             }
         }
         errs
@@ -421,7 +323,7 @@ impl Departments {
     }
 
     /// Problems with the departments against the unlock registry.
-    pub fn check(&self, reg: &Registry, facility_ok: impl Fn(&str) -> bool) -> Vec<String> {
+    pub fn check(&self, reg: &Registry) -> Vec<String> {
         let mut errs = Vec::new();
         for (k, d) in self.departments.iter().enumerate() {
             if self.departments[..k].iter().any(|x| x.id == d.id) {
@@ -438,30 +340,8 @@ impl Departments {
             if matches!(d.when, Condition::Never) {
                 errs.push(format!("department {}: can never be founded", d.id));
             }
-            check_condition(
-                &mut errs,
-                &format!("department {}", d.id),
-                &d.when,
-                &facility_ok,
-            );
-        }
-        for u in &reg.unlocks {
-            if let Condition::Department { id } = &u.when {
-                if self.get(id).is_none() {
-                    errs.push(format!("unlock {}: unknown department {id}", u.id));
-                }
-            }
         }
         for (pid, p) in &reg.profiles {
-            for (uid, c) in &p.when {
-                if let Condition::Department { id } = c {
-                    if self.get(id).is_none() {
-                        errs.push(format!(
-                            "unlock {uid} (profile {pid}): unknown department {id}"
-                        ));
-                    }
-                }
-            }
             for (did, c) in &p.departments {
                 if self.get(did).is_none() {
                     errs.push(format!("profile {pid}: unknown department {did}"));
@@ -471,31 +351,8 @@ impl Departments {
                         "profile {pid}: department {did} can never be founded"
                     ));
                 }
-                check_condition(
-                    &mut errs,
-                    &format!("department {did} (profile {pid})"),
-                    c,
-                    &facility_ok,
-                );
             }
         }
         errs
-    }
-}
-
-/// A condition that names a building or former use must name a known one.
-fn check_condition(
-    errs: &mut Vec<String>,
-    ctx: &str,
-    c: &Condition,
-    facility_ok: &impl Fn(&str) -> bool,
-) {
-    let f = match c {
-        Condition::Built { facility, .. } => facility,
-        Condition::OwnFormer { former, .. } => former,
-        _ => return,
-    };
-    if f != HOUSING && !facility_ok(f) {
-        errs.push(format!("unlock {ctx}: condition on unknown facility {f}"));
     }
 }

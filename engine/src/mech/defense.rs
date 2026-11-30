@@ -261,7 +261,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             id,
             &report,
             held,
-            crate::data::counters::Event::SurgeHeld,
+            crate::data::event::Event::new(crate::data::event::EventKind::SurgeHeld),
         );
         crate::mech::medic::after_battle(state, &report);
     }

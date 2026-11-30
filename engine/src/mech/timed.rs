@@ -4,61 +4,32 @@
 //! that definition has a place in the cycle, at the instants the game clock reaches a whole
 //! multiple of N — the same grid the settlement uses, so nothing has to be saved and a long
 //! absence replays exactly the instants that second-by-second play would have had. The clock
-//! (`sim.rs`) asks [`next_after`] when the nearest such instant is and calls [`run`] at it.
+//! (`sim.rs`) asks [`next_after`] when the nearest such instant is and sends the clock event
+//! (`data::event::EventKind::Clock`) at every instant; the event bus (`mech/bus.rs`) finds the
+//! sentences due and hands each to [`apply`].
 //!
 //! What such a sentence can do on the map so far: change the places of two entities (`swap`).
 
+use crate::data::condition::{Leaf, Qty};
 use crate::data::content;
 use crate::data::defs::EntityDef;
-use crate::data::sentence::{Check, Outcome, Sentence, When, Who};
-use crate::kernel::entity::{DefId, EntityId, TILE_BASE};
+use crate::data::sentence::{Check, Outcome, Sentence, Who};
+use crate::kernel::entity::{EntityId, TILE_BASE};
 use crate::mech::query::role;
-use crate::mech::state::{Cycle, GameState};
-
-/// The timed sentences in force: those of every definition with an entity placed somewhere, in
-/// definition order, once per definition however many entities of it there are.
-fn in_force(cy: &Cycle) -> Vec<(&'static DefId, i64, &'static Sentence)> {
-    let c = content();
-    let mut out = Vec::new();
-    for id in &c.timed {
-        if !cy.entities.iter().any(|e| e.def == *id && e.at.is_some()) {
-            continue;
-        }
-        for s in &c.defs[id].effects {
-            if let When::Every { secs } = s.when {
-                if secs > 0 {
-                    out.push((id, secs, s));
-                }
-            }
-        }
-    }
-    out
-}
+use crate::mech::state::Cycle;
 
 /// The first instant after `t` at which a timed effect happens.
 pub fn next_after(cy: &Cycle, t: i64) -> Option<i64> {
     if content().timed.is_empty() {
         return None;
     }
-    in_force(cy)
-        .iter()
-        .map(|(_, secs, _)| (t.div_euclid(*secs) + 1) * secs)
+    crate::mech::bus::on_clock(cy)
+        .map(|(_, secs, _)| (t.div_euclid(secs) + 1) * secs)
         .min()
 }
 
-/// Everything timed that happens exactly at `t`.
-pub fn run(state: &mut GameState, t: i64) {
-    if content().timed.is_empty() {
-        return;
-    }
-    for (_, secs, s) in in_force(&state.cycle) {
-        if t.rem_euclid(secs) == 0 {
-            apply(&mut state.cycle, s);
-        }
-    }
-}
-
-fn apply(cy: &mut Cycle, s: &Sentence) {
+/// Carry out one timed sentence that the clock event reached (`mech::bus::emit`).
+pub fn apply(cy: &mut Cycle, s: &Sentence) {
     if s.who != Who::Any {
         return;
     }
@@ -90,10 +61,17 @@ fn swap_first_pair(cy: &mut Cycle, s: &Sentence) {
     }
 }
 
-/// The conditions a timed sentence can put on an entity: its definition's category tags.
+/// The conditions a timed sentence can put on an entity: its definition's category tags (the
+/// `cat` quantity, written out or inside a condition); nothing else can be read on an entity.
 fn meets(d: &EntityDef, s: &Sentence) -> bool {
     s.conds.iter().all(|c| match c {
         Check::Kind { cat } => d.has_tag(cat),
+        Check::General(c) => c.holds(&mut |l| match l {
+            Leaf::Read(r) if r.q == Qty::Cat => {
+                Some(d.has_tag(r.id.as_deref().unwrap_or_default()) as i32)
+            }
+            _ => None,
+        }),
         _ => false,
     })
 }

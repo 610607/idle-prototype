@@ -1,6 +1,6 @@
 //! 见习任务 (apprentice tasks): one to three "do it once" tasks per system, unlocked one after
-//! another, each with a small reward. No scripted tutorial: the checks read the state, so a task is
-//! done however the player got there.
+//! another, each with a small reward. No scripted tutorial: the conditions read the state
+//! (`data::condition`, `mech::measure`), so a task is done however the player got there.
 
 use crate::data::{content, TaskDef};
 use crate::mech::state::*;
@@ -10,36 +10,9 @@ use crate::{l10n, t, txt};
 /// How many open tasks the checklist shows at once.
 pub const SHOWN: usize = 3;
 
-pub fn done(state: &GameState, check: &str) -> bool {
-    let cy = &state.cycle;
-    let st = &cy.stats;
-    let active = cy.phase == Phase::Active;
-    match check {
-        "route_set" => {
-            st.route_wins > 0
-                || cy
-                    .squads()
-                    .any(|s| s.route.iter().any(|t| !cy.is_owned(*t)))
-        }
-        "route_win" => st.route_wins > 0,
-        "claim" => st.tiles_claimed > 0,
-        "build" => {
-            active
-                && cy
-                    .tiles()
-                    .any(|(i, _)| cy.is_owned(i) && cy.facility_on(i).is_some())
-        }
-        "research" => cy.research_count > 0,
-        "hire" => st.hired > 0,
-        "garrison" => cy.garrisons().next().is_some(),
-        "reaction" => !state.org.codex.is_empty(),
-        "counter" => st.counters_won > 0,
-        "policy" => cy.districts().any(|d| d.policy.is_some()),
-        "archive" => !state.org.archive.is_empty(),
-        "customize" => st.customized > 0,
-        "collapse" => state.org.cycles > 0,
-        _ => false,
-    }
+/// Whether a task's condition holds now (`TaskDef::when`, read by `mech::measure`).
+pub fn done(state: &GameState, t: &TaskDef) -> bool {
+    crate::mech::measure::holds(state, &t.when)
 }
 
 /// Open tasks in order: not yet claimed, and whatever they follow has been claimed.
@@ -59,7 +32,7 @@ pub fn claim(state: &mut GameState, id: &str) -> ActResult {
         .into_iter()
         .find(|t| t.id == id)
         .ok_or_else(|| t!("err.task_unavailable"))?;
-    if !done(state, &t.check) {
+    if !done(state, t) {
         return Err(t!("err.task_not_done"));
     }
     let has_reward = !t.reward.is_zero();

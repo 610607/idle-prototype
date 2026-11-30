@@ -814,12 +814,12 @@ fn lost_in(tide: &[TideView]) -> usize {
 impl Bot {
     /// Whether this turn's sorties go by hand (`Policy::dispatch`).
     fn by_hand(&self, e: &Engine) -> bool {
-        use idle_engine::data::unlocks::Action;
+        use idle_engine::data::event::EventKind;
         let done = e
             .state
             .cycle
             .done
-            .get(&Action::Dispatch)
+            .get(&EventKind::Dispatched)
             .copied()
             .unwrap_or(0);
         (self.policy.dispatch && done < HAND_DISPATCHES)

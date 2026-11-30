@@ -53,12 +53,12 @@ pub struct Unlocks {
     pub profile: String,
     /// Unlock ids open now.
     pub open: BTreeSet<String>,
-    /// Tiles where a route fight was won (for `Condition::WonTile`).
+    /// Tiles where a route fight was won (the conditions' `won` quantity).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 28;
+pub const SAVE_VERSION: u32 = 29;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -727,10 +727,12 @@ pub struct Cycle {
     /// The fixed map in play (`maps.json`); none on a random map.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map: Option<String>,
-    /// Player actions this cycle, for `Condition::Done` (unlocks and departments). Kept whether or
-    /// not the game has unlock state, so departments can be founded in every game.
+    /// How many times each counted event happened this cycle (the conditions' `count`, R5): kept
+    /// by the event bus (`mech::bus::emit`) for the kinds some condition counts
+    /// (`Content::counted`), whether or not the game has unlock state, so departments can be
+    /// founded in every game.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub done: BTreeMap<crate::data::unlocks::Action, u32>,
+    pub done: BTreeMap<crate::data::event::EventKind, u32>,
     /// A fixed map's script (`mech::script`): which entries fired, the hint shown now. None on
     /// random maps.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -542,8 +542,8 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | R1 | 标签上限去掉（`Stacks` 不再是定长 12 格）；`hooks.rs` 里三个点名的标签去掉：接地换哪个标签写在接地句式里，标签定义上写“被施加时记到哪个计数”，文字版示例取标签表第一个 | **完成**：`Stacks` 是按 `tags.json` 种数开的 `Box<[i32]>`（`Tag` 编号改 `u16`；不再是 `Copy`，战斗的 `Ev` 改按引用传），贪心 3×72 小时没变慢，没换内联写法；接地句式写成 `{"grounding": {"tag": "shock", "per_stack": 1}}`；标签定义加 `received_counter`；文字版示例按 id 取 `mark`（没有就取第一个），没改成第一个，免得帮助文字变 |
 | R2 | 计数写成数据：经历计数的名字（受过感电、残血活下来、路线胜场、守住来潮……）不再出现在代码里；队员生成的数字（各稀有度特质格数、属性基础值和上下限、稀有度加成、残血线）进 `balance.json` | **完成**：`content/counters.json`（`data/counters.rs` 的 `Event`：哪种事记到哪个计数），机制层只报事件（`operative::note`、`tally`、`battle_events`）；特别队员的三种条件是现读的量，改成数据层枚举 `SpecialCondition`；`balance.json` 加 `trait_slots`、`recruit_stats`、`special_rarity`、`low_hp_survival_pct` |
 | R3 | 资源和属性改成数据表：五种资源、九项属性不再是定长结构，客户端和评估工具按表画 | 可与 R1、R2 并行。**完成**（2026-11-30），见下面“R3 记录” |
-| R4 | 事件总线：现有时机改成事件，游戏层发、规则层分发，行为不变 | R1 之后 |
-| R5 | 通用条件式；任务目标和解锁条件改成“等某个事件若干次”或“某个量达到多少” | R4 之后 |
+| R4 | 事件总线：现有时机改成事件，游戏层发、规则层分发，行为不变 | R1 之后。**完成**（2026-11-30），见下面“R4 记录” |
+| R5 | 通用条件式；任务目标和解锁条件改成“等某个事件若干次”或“某个量达到多少” | R4 之后。**完成**（2026-11-30），见下面“R5 记录” |
 | R6 | 通用动词和动词登记表；内容文件改写成新写法 | R5 之后 |
 | R7 | 开局配置（开局三人、研究起点、兜底职业、教学地图和解锁档案）和诊所的反击加成改成数据 | 随时 |
 | R8 | 切出 `rules` 目录，`tests/layers.rs` 的层序改成六层；加“小游戏”测试 | 最后 |
@@ -575,6 +575,155 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 - 事件文字 `event.cache`（`{scrap}` `{parts}`）、`event.clue`（`{intel}`）、`event.core_sealed`（`{crystal}`）、`event.drop.salvaged`（`{parts}`）按资源 id 取参数：改了对应奖励里的资源，要一起改这几句文字（存档存的是 key 和参数，所以没改成列表）。`err.not_enough_scrap`、`err.scrap_short`、`err.intel_short` 和网页 `research.draw.intel` 的文字里直接写着“废材”“情报”。
 - 网页：资源的颜色是 CSS 变量 `--res-<id>`；名字先取 `common.res.<id>`。资源表另走 `WasmEngine.resources()`（`content()` 的形状没动）。
 - 评估工具：`stock_h.<id>` 三个指标（`evalkit::game::SPENDABLE`，登记在 `eval/metrics.json`）点名废材、零件、情报；机器人的零件保留量按 id 取零件；`examples/bot.rs`、`custcost.rs`、`population.rs` 按下标或 id 打固定的列。测试里按 id 取资源（`Res::get`）。
+
+### R4 记录（2026-11-30）
+
+纯重构：七条对照轨迹（`eval golden`）、109 场战斗对照（`tests/golden.rs`）、文字快照（`text_snapshot`）改前改后逐字节相同，`SAVE_VERSION` 没动，事件不进存档（战斗是纯函数，地图上的事件当场分发完）。R4 是在 R3 的分支（`b7ed767`，主干加 R3）上做的。
+
+**事件的结构**（数据层，`data/event.rs`）：
+
+- `EventKind`：事件种类，一张封闭的清单，19 种。战斗里 11 种（`enter`、`round_start`、`ally_targeted`、`ally_hit`、`ally_low_hp`、`tag_landed`、`tag_consumed`、`tag_tick`、`own_hit`、`tagged`、`shield_broken`），地图上的时钟 `clock`，队员的经历 7 种（`tag_received`、`tags_consumed`、`survived_low_hp`、`route_fight_won`、`surge_held`、`tiles_revealed`、`rift_garrison_hour`）。
+- `Event<U> { kind, on, by, tag, n }`：哪一种、发生在谁身上、谁引起的、和哪个标签有关、多少（层数、格数、次数；时钟是这一刻）。`U` 是游戏层给“谁”的编号：战斗里是单位下标，地图上是队员编号。
+- 句式的时机就是事件名：`When::event()` 把时机对到事件种类（`always` 常驻、`ordered` 由指令挑，都不是事件；`every` 听 `clock`，间隔是订阅自己的筛选）。
+- R2 的计数事件并进来了，不留两套：`data::counters::Event` 删掉，`counters.json` 的 `on` 就是 `EventKind`（只许经历类，校验查），另加可选的 `tag`（只记这个标签被挂上；现有内容没用）。标签定义的 `received_counter` 仍然听 `tag_received`。`operative::note`、`tally` 删掉，改成发事件。
+
+**订阅表**：`mech/bus.rs` 的 `Subs`：一张句式表按事件种类分好的下标（外加常驻那一格），表内按句式的先后，用计数排序建，不用哈希表。单位入场时给它身上的句式建一份（`Unit::subs`），给它的技能按技能先后建一份（`Unit::reacts`，反应技能用）；经历计数表在读内容时建一份（`Content::counter_subs`）；听时钟的是 `Content::timed`（原来就有）里局面上放着的定义。原来战斗里每次都要把单位身上的句式整张按时机筛一遍（`outs(When)`），反应还要按技能 id 查一次技能表，现在直接取那一格。
+
+**谁发、谁分发**：
+
+- 游戏层在事情发生的地方发事件，种类写明：`Event::new(EventKind::…)`。地图上交给 `bus::emit`（出征路上的经历先用 `bus::tally` 记在这一趟上，回城再记）；战斗里交给 `mech/listen.rs`（`battle.rs` 的子模块，单位、站位和条件都在 `Battle` 里），并说明给谁听（`Ear`）。
+- 分发决定谁在听、按什么顺序、条件成立没有，条件成立的句式交回发事件的地方执行。执行还按结果的种类写在各处（伤害、挂标签、回血、转化……），等 R6 的动词登记表再收成一处。
+- 条件统一由分发检查。原来回血（回合开始、消耗回血）、爆发、命中挂标签、护盾破裂、转化这几处不看句式的条件（转化只看第一个条件），现在都看；现有内容里这些句式没有条件，或者只有原来就看的那一个，所以行为不变。两处理论上的差别（现有内容碰不到）：一个单位带几条“推到 n 层多行动一次”而 n 不同时，现在取第一条条件成立的，原来取第一条再判断；`tagged`、`enter` 的条件里“对象”现在是事情发生在的那个单位，原来是空的。
+
+**分发的顺序**（和改前一模一样，所以日志顺序、战斗结果不变；战斗里不用随机数，地图上分发不碰随机数）：
+
+| 听众 | 用在 | 顺序 |
+|---|---|---|
+| `Ear::On` / `Ear::By`：事情发生在谁身上 / 谁引起的，他身上的句式 | 入场、回合开始、被挂标签、护盾破裂 / 命中、消耗回血、消耗爆发、推到几层 | 身上的先后（`UnitSpec::effects`：特质、装备、学说、设施规则） |
+| `Ear::Side`：一方在场的全体的规则改变（标签转化） | 标签落下、被消耗、跳动 | 在场的单位（站着的，含只支援的）按入场先后，每人按身上的先后；同一个来源、同一个起始标签只转化一次 |
+| `Battle::responder`：反应技能 | 被瞄准、挨打、残血、标签落下、被消耗 | 在场的单位按站位（前排先、槽位、入场先后），每人按技能先后；第一个条件成立、付得起的出手 |
+| `Battle::reaction_row`：反应表 | 标签落下（每个新落下的标签一次） | `reactions.json` 的行序，第一行成立的发生 |
+| 时钟 | 每一刻 | 局面上放着的定义按 id，每个定义里按句式先后；谁到点在这一刻开始时定下 |
+| 经历计数 | 队员的经历 | 先标签定义的 `received_counter`，再 `counters.json` 的行序 |
+
+和“一件事发生、所有订阅者一起听”不一样的地方：**分阶段投递**。同一件事在不同的时候由不同的听众听，发出点就有几处，这是原来的先后，改了就改玩法。例如一击消耗了标签：算这一击伤害时攻击者的“消耗爆发”先听（它加在这一击上），这一击结算完消耗者回血、本方的转化再听，再往后（标签落下、挨打的反应之后）反应技能才听。标签反应又消耗了标签，算第二件事，再发一次。
+
+**改成事件的时机**：`When` 里除了 `always`、`ordered` 的全部 12 种，加上 7 种经历。每种从哪里发写在 `tests/events.rs` 的 `EMITTERS`：
+
+| 事件 | 发出点 |
+|---|---|
+| `enter` | `battle::spawn` |
+| `round_start`、`tag_tick` | `effects::dots` |
+| `ally_targeted`、`own_hit` | `effects::act` |
+| `ally_hit`、`ally_low_hp` | `effects::after_hit` |
+| `tag_landed` | `effects::tag_reactions`（反应表）、`act`（推到几层）、`settle`（转化）、`after_hit`（反应技能） |
+| `tag_consumed` | `effects::hit`（爆发）、`note_consumed`（回血）、`settle` 两处（这一击的、标签反应的转化）、`after_hit`（反应技能） |
+| `tagged`、`shield_broken` | `effects::add_tag`、`effects::take_damage` |
+| `clock` | `sim::process_instant`（原来直接调 `timed::run`） |
+| `tag_received`、`tags_consumed`、`survived_low_hp` | `operative::battle_events` |
+| `route_fight_won`、`tiles_revealed` | `routes::plan_trip`、`routes::commit_trip` |
+| `surge_held` | `defense::resolve_surge` |
+| `rift_garrison_hour` | `economy::hour_step` |
+
+顺手把 `effects::act` 和 `run_reaction` 里一模一样的“消耗回血 → 转化 → 标签反应 → 反应消耗的再转化”合成 `effects::settle`（`act` 里多出来的“同一方就不往下”是空操作：进攻的对象总在对面）；反应的上下文 `ReactCtx` 换成事件本身。
+
+**还没改的**：
+
+- `always`（常驻）：规则开关、伤害修正、跳动减伤、属性加成。它们不是“发生了什么”，是一直在的；战斗里按 `Battle::standing` 读（也用订阅表的常驻那一格），属性管线照旧。
+- `ordered`（主动技能）：由指令挑（`battle::choose`），不是事件。
+- 设施和政策守城时 `enter` 给一方全体挂的标签（`who` 是 `side`、`foes`）和接地：拼战斗输入时读（`sentence::side_tags`、`grounding`，在 `field`/`defense`），开打时作为输入里的标签挂上，不经过 `enter` 事件。改成事件要把“给一方全体挂标签”做成通用动词，和 R6 缠在一起。
+- 地图上的定时步骤（起身、回城、来潮、结算、规章……）是游戏层的时钟表（第一阶段第 10 步 `BEATS`），不是句式的时机，不在 R4。
+- 局面里的事件记录（`mech::state::EventKind`，玩家看到的日志，进存档）不是总线上的事件，名字撞了，机制层里总线的种类在 `operative`、`routes` 里写成 `Happened`。
+- 句式还听不到经历类事件（战斗外没有句式解释器）；R5 让任务目标和解锁条件“等某个事件若干次”时，再给它们加订阅者。
+- 规则层还没切出目录（R8）：`bus.rs`、`listen.rs` 都在机制层，归“规则件”组；`listen.rs` 因为要用 `Battle` 的私有字段，只能做 `battle` 的子模块，R8 要给它一个接口（单位、条件、站位）才搬得出去。
+
+**护栏**：`tests/events.rs`（新）两条：`every_event_has_its_emitters`——`EventKind` 每一种都有发出点，发出点（文件、函数、几处）和 `EMITTERS` 逐条相等，`Event::new` 的种类必须写明；`only_the_bus_picks_sentences_by_time`——机制层里认时机枚举 `When` 的只有 `bus`（建订阅表、找听时钟的句式）、`battle`（入场建订阅表、主动技能）、`routine`（只读推导），别处不许自己按时机挑句式。`tests/decouple.rs` 的 `GROUPS` 把 `bus`、`listen` 归进“规则件”，两张清单没变（`UPWARD` 仍是空的）；`tests/layers.rs`、`tests/everything.rs` 没改。原来只设“每个变体有且只有一个发出点”的想法改成了上面的清单：标签落下、被消耗按分阶段投递本来就有几处。
+
+**用时**：`eval run greedy --seeds 3 --hours 72`，改前改后的程序交替各跑两次，按 user CPU 时间（秒）：改前 365.1、373.8，改后 367.0、377.0（多 0.5%～0.8%，在机器上别的任务的波动之内，没有另做优化）。结果文件除 `build` 指纹外相同。
+
+**和上面设计不一样的地方**：
+
+- 设计说“同一个事件有多条句式在等时，先后按定义表里的顺序 + 实体编号”。战斗里实际是上面那张表：一个单位身上按 `UnitSpec::effects` 的先后（不是定义表的先后），一方的规则改变按入场先后，反应按站位。照原样保留，否则日志顺序会变。
+- 事件里“和哪个量有关”现在只有标签；量的登记表在 R5/R6。
+- 分阶段投递（上面）。
+- `counters.json` 的行多了可选的 `tag`。
+
+### R5 记录（2026-11-30）
+
+行为不变：七条对照轨迹（`eval golden`，不带 `--bless`）全部 ok，教学关走法（`eval tutorial --check`）ok，109 场战斗对照没变。存档结构变了（`Cycle::done` 的键从“动作”换成事件种类），`SAVE_VERSION` 27 → 28，不写迁移；对照轨迹不读存档，没有重记。
+
+**条件式**（数据层，`data/condition.rs`）：内容里所有“什么时候算成立”都是同一种写法。
+
+| 写法 | 意思 |
+|---|---|
+| `"always"`、`"never"` | 常量 |
+| `{"all": […]}`、`{"any": […]}`、`{"not": …}` | 组合 |
+| `{"read": "<量>", "of": …, "tag": …, "tile": …, "id": …, "at_least": n}` | 读一个量和一个数比；比法是 `at_least`、`at_most`、`below`、`above` 里恰好一个；参数看量要什么（读入时查，多了少了都报错） |
+| `{"count": "<事件>", "at_least": n}` | 这一轮某种事件发生过几次（只在地图上） |
+| `{"event": {"tag": "shock"}}`、`{"event": {"reached": 3}}` | 眼前这件事（只在战斗里的句式）：和这个标签有关；把对象身上某个标签推到了几层 |
+
+`of` 是对谁读：战斗里 `self`、`target`（事件发生在的单位）、`allies`（我方还站着的，含自己）、`foes`；地图上 `roster`（花名册）。读一群人是“有人满足”：往上比取最大的，往下比取最小的，一个人也没有就不成立。进度（解锁和部门显示的“有/要”）：`at_least` 的读数和计数是读数和门槛，`all` 是成立了几项/一共几项，别的是 0/1。写法上的错（量放错了地方、参数不对）读内容时就报（句式在反序列化时，地图上的在 `data::validate`，还查设施、部门、资源、计数名、格子存在）。
+
+**量的登记表**：`data::condition::Qty`，一张封闭的清单（和 R4 的事件种类一样放在数据层），每一项写明在哪里读（战斗/地图）、要什么参数、`of` 能写什么。
+
+| 类 | 量 |
+|---|---|
+| 数据定义的（按数据表的 id 读） | `stacks`（标签层数，`tag` 不写是层数最高的那种可叠加标签）、`res`（资源存量）、`counter`（经历计数，`of: roster`） |
+| 游戏层登记的，战斗里 | `hp_pct`、`foes`、`wave`、`round`、`defending`、`cat`（定义的类别标签；战斗里的单位读出 0，定时句式读实体） |
+| 游戏层登记的，地图上 | `hp_pct`（`of: roster`，倒下算 0）、`tiles_owned`、`owned`、`won`、`stopped_at`、`built`、`owned_former`、`department`、`route_wins`、`surges_held`、`research_draws`、`reactions`、`reaction_kinds`、`tiles_claimed`、`hired`、`counters_won`、`customized`、`max_ring`、`max_trust`、`garrisons`、`policies`、`codex`、`archived`、`cycles`、`active`、`routes_out` |
+
+怎么读是游戏层的事：地图上的在 `mech/measure.rs` 的 `read`（一个没有兜底分支的 `match`，加一项量不写读法编译不过），战斗里的在 `mech/effects.rs` 的 `Battle::measure`。解锁、部门、编排、结局、任务、特别队员都经 `measure::holds`/`progress` 读，原来 `unlocks::progress`、`tasks::done`、`sim::special_progress` 里各自的数法删掉了。
+
+**“等某个事件若干次”走事件总线**：`EventKind` 加了七种玩家亲手做的事（`dispatched`、`route_set`、`claimed`、`built`、`hired`、`healed`、`equipped`），命令被接受以后由 `unlocks::played` 按命令认出来发给 `bus::emit`（认法和原来 `action_of` 一样：推进令也算派遣，空路线不算，规章代做的不算）。读内容时把所有地图条件里的 `count` 收成订阅（`Content::counted`）；`bus::emit` 对订阅了的种类在 `Cycle::done`（事件种类 → 次数，每一轮清零）加一。所以没有条件数的事不再记（原来八种动作全记）；`Cycle::done` 不在局面数据里，对照轨迹不受影响。`EventKind::experience()` 改成只认七种经历，新加 `on_map()`（经历 + 玩家的事，`count` 只许数这些）。`tests/events.rs` 的 `EMITTERS` 多了这七种的发出点（这是登记表不是豁免清单；`UPWARD`、`CLIENT_RUNS`、`WHEN_ALLOWED`、`layers.rs`、`everything.rs` 的清单都没变长）。
+
+**旧写法 → 新写法**（内容文件由转换脚本一次改完，不留旧写法的反序列化）：
+
+| 旧 | 新 |
+|---|---|
+| 解锁 `{"own_tile": {"tile": T}}` | `{"read": "owned", "tile": T, "at_least": 1}` |
+| `{"own_tiles": {"n": N}}` | `{"read": "tiles_owned", "at_least": N}` |
+| `{"built": {"facility": F, "n": N}}` | `{"read": "built", "id": F, "at_least": N}` |
+| `{"own_former": {"former": F, "n": N}}` | `{"read": "owned_former", "id": F, "at_least": N}` |
+| `{"done": {"action": "dispatch/route/claim/build/hire/heal/equip", "n": N}}` | `{"count": "dispatched/route_set/claimed/built/hired/healed/equipped", "at_least": N}` |
+| `{"done": {"action": "research/surge_held/route_win/reaction/reaction_kind", "n": N}}`（原来就是现读的统计） | `{"read": "research_draws/surges_held/route_wins/reactions/reaction_kinds", "at_least": N}` |
+| `{"won_tile": {"tile": T}}`、`{"stopped_at": …}`、`{"department": {"id": D}}` | `{"read": "won"/"stopped_at", "tile": T, "at_least": 1}`、`{"read": "department", "id": D, "at_least": 1}` |
+| `{"low_hp": {"pct": P}}` | `{"read": "hp_pct", "of": "roster", "below": P}` |
+| 任务 `"check": "route_set"` | `"when": {"any": [route_wins ≥ 1, routes_out ≥ 1]}` |
+| 任务 `route_win`、`claim`、`research`、`hire`、`garrison`、`reaction`、`counter`、`policy`、`archive`、`customize`、`collapse` | `route_wins`、`tiles_claimed`、`research_draws`、`hired`、`garrisons`、`codex`、`counters_won`、`policies`、`archived`、`customized`、`cycles` ≥ 1 |
+| 任务 `build` | `{"all": [active ≥ 1, built ≥ 1]}`（不写 `id` 是任何设施） |
+| 特别队员 `"condition": "trust_full"/"route_ring"/"surges_held", "need": N` | `"when": {"read": "max_trust"/"max_ring"/"surges_held", "at_least": N}` |
+| 句式 `"conds": […]` | `"if": 条件式`（多条是 `all`，空的不写） |
+| `"defending"` | `{"read": "defending", "at_least": 1}` |
+| `{"target_has_tag"/"self_has_tag": {"tag": T}}` | `{"read": "stacks", "of": "target"/"self", "tag": T, "at_least": 1}` |
+| `{"event_tag": {"tag": T}}` | `{"event": {"tag": T}}` |
+| `{"pair": {"a": A, "b": B}}` | `{"all": [{"any": [{"event": {"tag": A}}, {"event": {"tag": B}}]}, stacks target A ≥ 1, stacks target B ≥ 1]}` |
+| `{"any_tag_reached": {"n": N}}` | `{"event": {"reached": N}}` |
+| `{"kind": {"cat": C}}` | `{"read": "cat", "of": "target", "id": C, "at_least": 1}` |
+| `{"rule": {"t": "self_hp_below", "pct": P}}` 等战术条件 | `hp_pct` self below P；`self_hp_above` → `at_least`；`ally_hp_below` → `of: allies`；`enemy_has_tag`/`enemy_tag_at_least` → `stacks` foes；`any_tag_at_least` → `stacks` foes 不写 tag；`enemy_count_at_least` → `foes`；`wave_at_least`/`round_at_least` → `wave`/`round` |
+| 场景 `done` 的键 `dispatch` 等 | `dispatched` 等；`research`、`surge_held`、`route_win`、`reaction`、`reaction_kind` 去掉（条件从来不读它们） |
+
+**战斗里的快速路径**：句式的 `if` 读入时翻一次（`sentence::compiled`/`compile`）：认得出的写法翻成原来的专用条件（`Check::TargetHasTag`、`Pair`、`EventTag`、`Rule(Cond::…)` ……），战斗代码、反应表的推导、本局套路这些按 `Check` 认东西的地方一行没改；认不出的整个放进 `Check::General`，由 `Battle::measure` 按登记表读（定时句式在 `timed::meets` 读 `cat`）。写出时翻回条件式（`decompile`），句式的 JSON 来回测试照样过。所以热循环没变慢。`pair` 的写法比原来长：快速路径的 `Pair` 认“这件事的标签是 A 或 B”用的是事件的主标签，`General` 里的 `event.tag` 用的是“这件事说到了这个标签”（含一起落下的几种），写成别的形状时两者在一起落下几种标签时可能不同——现有内容都走快速路径。
+
+**没改的**：
+
+- **战术规则**（`Gambit` 的 `Cond`，玩家编辑的两条件写法）：它是命令和局面数据的协议（网页编辑器、文字版、机器人都按它），存下来的指令也是 `Check::Rule(Cond)`。只是句式里出现的战术条件改成了条件式。要统一得改协议，留着。
+- **规则层的目录**（R8）：`measure.rs` 在机制层“进度”组（`tests/decouple.rs` 的 `GROUPS`）；量的登记表和条件式在数据层。
+- **事件里“和哪个量有关”**仍然只有标签；事件不带量。和动词登记表（R6，“改一个量”）一起做。
+- **局面里没有登记成量的**：时间、威胁、某类建筑总数（含住房）。用到再加。
+- 出征路上的经历先记在这一趟上（`bus::tally`），回城时直接记到人身上，不经 `bus::emit`，所以 `count` 数经历类事件时数不到出征路上的（现有内容不数经历）。
+
+**显示**：解锁和部门的条件说法（`view::cond_text`）按新写法认，现有内容的每一条说法和以前逐字一致（`view.rs` 的测试拦着内容里没有说法的条件）；认不出的说成 `unlock.cond.other`，`all` 用 `unlock.cond.and` 连起来（两个新文字）。文字版的目标格（`goal_tiles`）在编排和结局的条件里找 `won`。
+
+**用时**：`eval run greedy --seeds 3 --hours 72`，按 user CPU 时间（秒）：改前 368.1、370.8，改后 349.6、345.3（没有变慢；差的这几秒是机器上别的任务的波动，改前那两次和另一个代理的构建同时跑）。四份结果文件除 `build` 指纹外完全相同。
+
+**文字快照**：`text_snapshot` 改前改后只有一行不同：`## content` 段（`content_view` 的 JSON）里设施和政策的 `defence` 句式，`"conds":["defending"]` 变成 `"if":{"read":"defending","at_least":1}`。其余（局面、战报、试运行、拒绝、文字版、轮回之间）逐字相同。网页的 `text_dump.mjs` 改前改后逐字节相同。
+
+**和上面设计不一样的地方**：
+
+- 量的登记表是数据层的一张封闭清单（`Qty`），不是游戏层按名字登记的表：和 R4 的事件种类一样，名字读内容时就换成枚举，`match` 没有兜底，漏写读法编译不过。代价是另一个游戏要改这张清单（R8 切目录时再看要不要拆成“数据定义的”和“游戏登记的”两半）。
+- 设计的例子 `{"read": "stacks", "of": "event_unit", …}` 里的 `event_unit` 写成 `target`；“我方、敌方”是 `allies`、`foes`，读一群人是“有人满足”。
+- 比较是四个词（`at_least`、`at_most`、`below`、`above`），另有 `count`（事件次数）和 `event`（眼前这件事）两种叶子。
+- 战斗里保留了专用条件做快速路径（数据写法已统一）。
 
 ### 验收：一个很小的第二个游戏
 
