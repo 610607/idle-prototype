@@ -1187,3 +1187,4 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .idle-pill.has { color: var(--ink); border-color: var(--warn); }
 .idle-pop .todo { width: 100%; }
 @media (max-width: 480px) { .idle-pill { padding: 0 8px; } .idle-pill .idle-word { display: none; } }
+.away-card { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2, transparent); }

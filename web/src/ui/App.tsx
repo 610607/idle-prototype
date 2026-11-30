@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board, WASH } from './Board';
-import { ConfirmDialog, GameCtx, OUTCOME_NAMES, RES_KEYS, shows, SQUAD_HEX, useCtx, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
+import { awaySummary, ConfirmDialog, GameCtx, OUTCOME_NAMES, RES_KEYS, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
 import { fx, FxLayer } from './Fx';
 import { BuildPanel, PlaceBanner } from './Build';
 import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, RosterPanel, SquadsPanel, TideStrip } from './Panels';
@@ -97,6 +97,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const [toastMsg, setToast] = useState<{ text: string; error: boolean } | null>(null);
   const [routeEdit, setRouteEdit] = useState<RouteEdit | null>(null);
   const [focusTile, setFocusTile] = useState<number | null>(null);
+  const [away, setAway] = useState<Away | null>(() => (game.left ? awaySummary(game.left, game.view()) : null));
+  const clearAway = useCallback(() => setAway(null), []);
   const lastRefresh = useRef(0);
   const viewRef = useRef(view);
   const workRef = useRef<HTMLDivElement>(null);
@@ -123,9 +125,12 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     const onHide = () => game.persist();
     const onShow = () => {
       if (document.visibilityState === 'visible') {
+        const left = viewRef.current;
         const n = game.tick();
         refresh();
-        if (n > 0) toast(t('app.away', { n }));
+        const sum = awaySummary(left, viewRef.current);
+        if (sum) setAway(sum);
+        else if (n > 0) toast(t('app.away', { n }));
       } else onHide();
     };
     document.addEventListener('visibilitychange', onShow);
@@ -253,8 +258,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     });
   }, [onRestart]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, placing, setPlacing, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, routeEdit, placing, focusTile, tabName, goTab, toMap, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, placing, setPlacing, away, clearAway, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, routeEdit, placing, away, clearAway, focusTile, tabName, goTab, toMap, restart],
   );
 
   useEffect(() => {

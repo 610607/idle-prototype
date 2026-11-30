@@ -41,6 +41,9 @@ export interface Ctx {
   /** A facility picked in the buildings tab, waiting for the player to tap the plot it goes on. */
   placing: string | null;
   setPlacing: (f: string | null) => void;
+  /** What changed while the player was away (shown once, in the idle dropdown). */
+  away: Away | null;
+  clearAway: () => void;
   focusTile: number | null;
   setFocusTile: (t: number | null) => void;
   /** Name of the workspace tab the trail started from. */
@@ -67,6 +70,28 @@ export interface ConfirmAsk {
 export interface RouteEdit {
   squad: number;
   route: number[];
+}
+
+/** What happened between leaving and coming back. */
+export interface Away {
+  secs: number;
+  res: { key: keyof Resources; n: number }[];
+  /** Tiles gained (negative: lost). */
+  tiles: number;
+  /** New log lines. */
+  events: number;
+}
+
+/** Shorter absences get no summary. */
+const AWAY_MIN_SECS = 300;
+
+export function awaySummary(prev: View, next: View): Away | null {
+  const secs = next.time - prev.time;
+  if (secs < AWAY_MIN_SECS || prev.cycle !== next.cycle || next.pace) return null;
+  const res = RES_KEYS.map((key) => ({ key, n: (next.resources[key] ?? 0) - (prev.resources[key] ?? 0) })).filter((r) => r.n !== 0);
+  const owned = (v: View) => v.tiles.filter((x) => x.owned).length;
+  const seen = prev.events[0]?.id ?? -1;
+  return { secs, res, tiles: owned(next) - owned(prev), events: next.events.filter((e) => e.id > seen).length };
 }
 
 export const GameCtx = createContext<Ctx | null>(null);

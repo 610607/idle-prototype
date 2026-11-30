@@ -40,6 +40,10 @@ export class Game {
   /** Balance numbers, for text that quotes them (never write them into components). */
   readonly balance: Balance;
 
+  /** The game as it was saved, before catching up to now (a loaded game only): what the player
+   *  left behind, for the summary of what happened while away. */
+  left: View | null = null;
+
   private constructor(engine: WasmEngine, offset: number, content: ContentView, balance: Balance) {
     this.engine = engine;
     this.offset = offset;
@@ -72,6 +76,7 @@ export class Game {
     if (saved) {
       try {
         const g = new Game(WasmEngine.load(saved), readOffset(), Game.content, Game.balanceJson);
+        g.left = g.view();
         g.tick();
         return g;
       } catch (e) {

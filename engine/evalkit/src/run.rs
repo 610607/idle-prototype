@@ -771,7 +771,7 @@ impl RunFile {
 /// next ring with their wardenship.
 pub fn timeline(seed: u64, persona: Persona, hours: i64) {
     let (mut e, mut bot) = new_game(seed, persona);
-    println!("hour owned ring squads ops claimable next_ring_warden");
+    println!("hour owned ring squads ops claimable stock[scrap,parts,intel,crystal] armory[level+breaks] next_ring_warden");
     for h in 1..=hours {
         if persona.acts(h - 1) {
             bot.step(&mut e);
@@ -784,12 +784,20 @@ pub fn timeline(seed: u64, persona: Persona, hours: i64) {
             .map(|t| cy.tile(t).warden)
             .filter(|w| *w > 0)
             .collect();
+        let r = &cy.resources;
+        let armory: Vec<String> = cy
+            .armory
+            .values()
+            .map(|t| format!("{}+{}", t.level, t.breaks))
+            .collect();
         println!(
-            "{h} {} {deepest} {} {} {} {:?}",
+            "{h} {} {deepest} {} {} {} {:?} [{}] {:?}",
             cy.owned_tiles().count(),
             cy.manned_squads().count(),
             cy.roster_size(),
             cy.tiles().filter(|&(i, _)| cy.is_claimable(i)).count(),
+            [r.scrap, r.parts, r.intel, r.crystal],
+            armory.join(" "),
             warden
         );
     }

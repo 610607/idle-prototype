@@ -110,23 +110,46 @@ const COLLECT_TONES = ['go', 'research', 'candidate'];
 /** 挂机信息: a pill that drops a panel under the top bar with what each squad is doing, the gains
  *  waiting to be taken and the latest log line. A formal run only (the tutorial is played seated). */
 function IdlePill() {
-  const { view, now } = useCtx();
+  const { view, now, away, clearAway } = useCtx();
   const todos = useTodos();
   const [open, setOpen] = useState(false);
+  // Back after a while: the panel opens by itself with what happened; closing it puts that away.
+  useEffect(() => {
+    if (away) setOpen(true);
+  }, [away]);
+  const close = () => {
+    setOpen(false);
+    clearAway();
+  };
   if (view.pace) return null;
   const collect = todos.filter((x) => COLLECT_TONES.includes(x.tone) && !x.disabled);
   const squads = view.squads.filter((s) => s.members.length);
   return (
     <>
-      <button className={'pill idle-pill' + (collect.length ? ' has' : '')} onClick={() => setOpen((o) => !o)} aria-expanded={open} title={t('shell.idle.title')}>
+      <button className={'pill idle-pill' + (collect.length ? ' has' : '')} onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} title={t('shell.idle.title')}>
         <Icon id="clock" size={16} />
         <span className="idle-word">{t('shell.idle.pill')}</span>
         {collect.length ? <span className="num">{t('shell.idle.pill_n', { n: collect.length })}</span> : null}
       </button>
       {open ? (
         <>
-          <div className="scrim clear" onClick={() => setOpen(false)} />
+          <div className="scrim clear" onClick={close} />
           <div className="menu-pop idle-pop">
+            {away ? (
+              <div className="away-card stack" style={{ gap: 4 }}>
+                <b className="small">{t('shell.idle.away', { t: fmtIn(away.secs) })}</b>
+                <div className="row wrap small" style={{ gap: 8 }}>
+                  {away.res.map((r) => (
+                    <span key={r.key} className={'row num ' + (r.n > 0 ? 'good' : 'bad')} style={{ gap: 2 }} title={RES_NAMES[r.key]}>
+                      <Icon id={`res-${r.key}`} size={14} />
+                      {t(r.n > 0 ? 'shell.idle.gain' : 'shell.idle.loss', { n: Math.abs(r.n) })}
+                    </span>
+                  ))}
+                  {away.tiles ? <span className={away.tiles > 0 ? 'good' : 'bad'}>{t(away.tiles > 0 ? 'shell.idle.tiles_up' : 'shell.idle.tiles_down', { n: Math.abs(away.tiles) })}</span> : null}
+                  {away.events ? <span className="muted">{t('shell.idle.events', { n: away.events })}</span> : null}
+                </div>
+              </div>
+            ) : null}
             <div className="stack small" style={{ gap: 4 }}>
               {squads.map((s, i) => {
                 const trip = s.running;
