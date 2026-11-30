@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { PendingView, View } from '../types';
+import type { PendingView, Resources, View } from '../types';
 import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
@@ -86,7 +86,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
               </span>
             </div>
             {game.offset ? <span className="chip warn">{t('app.fast_forward', { h: Math.round(game.offset / 3600) })}</span> : null}
-            <LogLine />
+            {view.pace ? <LogLine /> : null}
             <button
               className="btn small"
               onClick={() => {
@@ -104,90 +104,158 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
   );
 }
 
-/** Tones of the todos that are pure gains: taken with one tap, nothing to think over. */
-const COLLECT_TONES = ['go', 'research', 'candidate'];
-
-/** 挂机信息: a pill that drops a panel under the top bar with what each squad is doing, the gains
- *  waiting to be taken and the latest log line. A formal run only (the tutorial is played seated). */
+/** 挂机信息 (docs/design-v2-ui.md §2): a pill that drops a panel under the top bar with what happened
+ *  while away, what each squad is doing, the gains taken with one tap right there, and the log. It
+ *  lights up while something waits to be taken. A formal run only (the tutorial is played seated). */
 function IdlePill() {
-  const { view, now, away, clearAway } = useCtx();
-  const todos = useTodos();
+  const { view, now, away, clearAway, run, open: openSheet, goTab, game } = useCtx();
   const [open, setOpen] = useState(false);
-  // Back after a while: the panel opens by itself with what happened; closing it puts that away.
-  useEffect(() => {
-    if (away) setOpen(true);
-  }, [away]);
+  // Hire previews, once per view: the button is off when the roster is full or scrap is short.
+  const hire = useMemo(
+    () => new Map((view.candidates ?? []).map((c) => [c.id, game.dryRun({ cmd: 'hire', candidate: c.id }).ok])),
+    [game, view.candidates, view.revision], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  if (view.pace) return null;
   const close = () => {
     setOpen(false);
     clearAway();
   };
-  if (view.pace) return null;
-  const collect = todos.filter((x) => COLLECT_TONES.includes(x.tone) && !x.disabled);
+  const r = view.research;
+  const offers = r?.offers ?? [];
+  // Ready to draw: the engine lists it only while the pool still has something to give.
+  const draw = !!r && !offers.length && view.pending.some((p) => p.kind === 'research');
+  const cands = view.candidates ?? [];
+  const tasks = view.tasks?.open.filter((x) => x.done) ?? [];
+  const depts = view.departments.filter((d) => !d.founded && d.ready);
+  // What the badge counts: everything here that one tap takes, and the summary of an absence until
+  // the panel has shown it.
+  const n = (offers.length || draw ? 1 : 0) + cands.filter((c) => hire.get(c.id)).length + tasks.length + depts.filter((d) => d.can_found).length + (away && !open ? 1 : 0);
+  const any = offers.length || draw || cands.length || tasks.length || depts.length;
   const squads = view.squads.filter((s) => s.members.length);
+  const label = n ? t('shell.idle.pill_has', { n }) : t('shell.idle.title');
   return (
     <>
-      <button className={'pill idle-pill' + (collect.length ? ' has' : '')} onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} title={t('shell.idle.title')}>
-        <Icon id="clock" size={16} />
+      <button className={'pill idle-pill' + (n ? ' has' : '')} onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-label={label} title={label}>
+        {n ? <Icon id="clock" size={16} /> : <span className="idle-dot" aria-hidden />}
         <span className="idle-word">{t('shell.idle.pill')}</span>
-        {collect.length ? <span className="num">{t('shell.idle.pill_n', { n: collect.length })}</span> : null}
+        {n ? <span className="num">{t('shell.idle.pill_n', { n })}</span> : null}
+        <Icon id="chevron-right" size={12} className={'idle-caret' + (open ? ' open' : '')} />
       </button>
       {open ? (
         <>
           <div className="scrim clear" onClick={close} />
-          <div className="menu-pop idle-pop">
+          <div className="menu-pop idle-pop" role="dialog" aria-label={t('shell.idle.title')}>
             {away ? (
               <div className="away-card stack" style={{ gap: 4 }}>
                 <b className="small">{t('shell.idle.away', { t: fmtIn(away.secs) })}</b>
                 <div className="row wrap small" style={{ gap: 8 }}>
-                  {away.res.map((r) => (
-                    <span key={r.key} className={'row num ' + (r.n > 0 ? 'good' : 'bad')} style={{ gap: 2 }} title={RES_NAMES[r.key]}>
-                      <Icon id={`res-${r.key}`} size={14} />
-                      {t(r.n > 0 ? 'shell.idle.gain' : 'shell.idle.loss', { n: Math.abs(r.n) })}
+                  {away.res.map((x) => (
+                    <span key={x.key} className={'row num ' + (x.n > 0 ? 'good' : 'bad')} style={{ gap: 2 }} title={RES_NAMES[x.key]}>
+                      <Icon id={`res-${x.key}`} size={14} />
+                      {t(x.n > 0 ? 'shell.idle.gain' : 'shell.idle.loss', { n: Math.abs(x.n) })}
                     </span>
                   ))}
                   {away.tiles ? <span className={away.tiles > 0 ? 'good' : 'bad'}>{t(away.tiles > 0 ? 'shell.idle.tiles_up' : 'shell.idle.tiles_down', { n: Math.abs(away.tiles) })}</span> : null}
                   {away.events ? <span className="muted">{t('shell.idle.events', { n: away.events })}</span> : null}
+                  {!away.res.length && !away.tiles && !away.events ? <span className="muted">{t('shell.idle.away_quiet')}</span> : null}
                 </div>
               </div>
             ) : null}
-            <div className="stack small" style={{ gap: 4 }}>
-              {squads.map((s, i) => {
-                const trip = s.running;
-                const mode = s.advance && !s.advance.stop ? t('shell.idle.advance', { tile: view.tiles[s.advance.target]?.label ?? '' }) : s.route.length ? t('shell.idle.route', { n: s.route.length }) : t('shell.idle.standby');
-                // What the last trip brought home, per hour of that trip.
-                const last = s.last;
-                const span = last ? Math.max(1, last.end - last.start) : 1;
-                const rates = last ? RES_KEYS.map((k) => ({ k, v: ((last.loot[k] ?? 0) * 3600) / span })).filter((r) => r.v > 0) : [];
-                return (
-                  <div key={s.id} className="stack" style={{ gap: 0 }}>
-                    <div className="row" style={{ gap: 6 }}>
-                      <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
-                      <span className="grow ellipsis">{mode}</span>
-                      <span className="muted num">{trip ? (trip.end - now <= 0 ? t('shell.act.back') : fmtIn(trip.end - now)) : ''}</span>
-                    </div>
-                    {rates.length ? (
-                      <div className="row tiny muted" style={{ gap: 8 }} title={t('shell.idle.rate_hint')}>
-                        <span>{t('shell.idle.rate')}</span>
-                        {rates.map((r) => (
-                          <span key={r.k} className="row num" style={{ gap: 2 }} title={RES_NAMES[r.k]}>
-                            <Icon id={`res-${r.k}`} size={12} />
-                            {fmtRate(Math.round(r.v * 10) * 10)}
-                          </span>
-                        ))}
+            {squads.length ? (
+              <div className="stack small" style={{ gap: 6 }}>
+                <span className="faint tiny">{t('shell.idle.squads')}</span>
+                {squads.map((s) => {
+                  const i = view.squads.indexOf(s);
+                  const trip = s.running;
+                  const mode = s.advance?.stop
+                    ? t('shell.idle.advance_stop', { why: s.advance.stop.text })
+                    : s.advance
+                      ? t('shell.idle.advance', { tile: s.advance.label })
+                      : s.parked?.length
+                        ? t('shell.idle.parked')
+                        : s.route.length
+                          ? t('shell.idle.route', { n: s.route.length })
+                          : t('shell.idle.standby');
+                  // What the last trip brought home, per hour of that trip.
+                  const last = s.last;
+                  const span = last ? Math.max(1, last.end - last.start) : 1;
+                  const rates = last ? RES_KEYS.map((k) => ({ k, v: ((last.loot[k] ?? 0) * 3600) / span })).filter((x) => x.v > 0) : [];
+                  return (
+                    <div key={s.id} className="stack" style={{ gap: 0 }}>
+                      <div className="row" style={{ gap: 6 }}>
+                        <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
+                        <span className="grow ellipsis">{mode}</span>
+                        <span className="muted num">{trip ? (trip.end - now <= 0 ? t('shell.act.back') : fmtIn(trip.end - now)) : ''}</span>
                       </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-            {collect.length ? (
-              <div className="stack" style={{ gap: 4 }}>
+                      {rates.length ? (
+                        <div className="row wrap tiny muted" style={{ gap: 8 }} title={t('shell.idle.rate_hint')}>
+                          <span>{t('shell.idle.rate')}</span>
+                          {rates.map((x) => (
+                            <span key={x.k} className="row num" style={{ gap: 2 }} title={RES_NAMES[x.k]}>
+                              <Icon id={`res-${x.k}`} size={12} />
+                              {fmtRate(Math.round(x.v * 10) * 10)}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+            {any ? (
+              <div className="stack" style={{ gap: 6 }}>
                 <span className="faint tiny">{t('shell.idle.collect')}</span>
-                {collect.map((x) => (
-                  <button key={x.key} className={'todo ' + x.tone} onClick={x.go} title={x.text}>
-                    <Icon id={x.icon} size={16} />
-                    <span className="ellipsis grow">{x.text}</span>
-                    {x.cost}
+                {offers.length ? (
+                  <div className="collect-group">
+                    <div className="row small" style={{ gap: 6 }}>
+                      <Icon id="trait-book" size={16} />
+                      <span className="grow">{t('shell.idle.research_pick')}</span>
+                      <button className="link-btn" onClick={() => goTab('research')}>
+                        {t('shell.idle.details')}
+                      </button>
+                    </div>
+                    {offers.map((d) => (
+                      <button key={d.id} className="todo offer" title={d.desc} onClick={() => run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.name }))}>
+                        <Icon id={d.icon} size={16} />
+                        <span className="grow stack" style={{ gap: 0, minWidth: 0 }}>
+                          <span className="ellipsis">{d.name}</span>
+                          <span className="offer-desc">{d.desc}</span>
+                        </span>
+                        <span className="chip tiny">{RARITY[d.rarity] ?? ''}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : draw && r ? (
+                  <button className="todo go" disabled={!r.affordable} onClick={() => run({ cmd: 'research' })}>
+                    <Icon id="trait-book" size={16} />
+                    <span className="ellipsis grow">{t('shell.idle.research_draw')}</span>
+                    <Cost cost={{ intel: r.cost } as Resources} have={view.resources} />
+                  </button>
+                ) : null}
+                {cands.map((c) => (
+                  <div key={'c' + c.id} className="collect-row">
+                    <button className="todo" onClick={() => openSheet({ kind: 'candidate', candidate: c.id }, true)} title={t('shell.idle.candidate_open')}>
+                      <Icon id={c.op.icon} size={16} />
+                      <span className="ellipsis grow">{t('shell.idle.candidate', { name: c.op.name, class: c.op.class_name })}</span>
+                    </button>
+                    <button className="todo go flex-none" disabled={!hire.get(c.id)} onClick={() => run({ cmd: 'hire', candidate: c.id }, t('sheets.candidate.hired', { name: c.op.name }))}>
+                      {c.cost ? t('shell.idle.hire_cost', { cost: c.cost }) : t('shell.idle.hire_free')}
+                    </button>
+                  </div>
+                ))}
+                {tasks.map((x) => (
+                  <button key={'t' + x.id} className="todo go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name }))} title={x.desc}>
+                    <Icon id="check" size={16} />
+                    <span className="ellipsis grow">{t('now.task', { name: x.name })}</span>
+                    <Cost cost={x.reward} />
+                  </button>
+                ))}
+                {depts.map((d) => (
+                  <button key={'d' + d.id} className={'todo ' + (d.can_found ? 'go' : '')} disabled={!d.can_found} title={d.desc} onClick={() => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name }))}>
+                    <Icon id="org" size={16} />
+                    <span className="ellipsis grow">{t('now.found', { name: d.name })}</span>
+                    <Cost cost={d.cost} have={view.resources} />
                   </button>
                 ))}
               </div>
@@ -202,21 +270,24 @@ function IdlePill() {
   );
 }
 
+const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), t('research.rarity.rare')];
+
 interface Todo {
   key: string;
   icon: string;
   text: string;
   tone: string;
+  /** How loud a blocker is: red for what is lost if left, amber for a squad that stopped. */
+  level?: 'red' | 'amber';
   cost?: ReactNode;
   disabled?: boolean;
   go: () => void;
 }
 
-/** Everything waiting on the player, most urgent first: the engine's pending list, departments ready
- *  to found, finished tasks, candidates. */
-function useTodos(): Todo[] {
-  const { view, run, open, setFocusTile, setRouteEdit, goTab, selectTile } = useCtx();
-  const act = (p: PendingView) => {
+/** What a tap on one of the engine's pending entries does. */
+function usePendingAct(): (p: PendingView) => void {
+  const { view, open, setFocusTile, setRouteEdit, goTab, selectTile } = useCtx();
+  return (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
     else if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
@@ -227,6 +298,13 @@ function useTodos(): Todo[] {
       if (s) setRouteEdit({ squad: s.id, route: s.route.filter((i) => !view.tiles[i]!.owned) });
     } else if (p.tile !== undefined) selectTile(p.tile);
   };
+}
+
+/** Everything waiting on the player, most urgent first: the engine's pending list, departments ready
+ *  to found, finished tasks, candidates. The tutorial's line and the map's peek. */
+function useTodos(): Todo[] {
+  const { view, run, open } = useCtx();
+  const act = usePendingAct();
   const out: Todo[] = [];
   const pending = [...view.pending].sort((a, b) => NOW_ORDER.indexOf(a.kind) - NOW_ORDER.indexOf(b.kind));
   pending.forEach((p, k) => out.push({ key: 'p' + k, icon: PENDING_ICON[p.kind] ?? 'event', text: p.text, tone: p.kind, go: () => act(p) }));
@@ -247,6 +325,58 @@ function useTodos(): Todo[] {
       out.push({ key: 'c' + c.id, icon: c.op.icon, text: t('now.candidate', { name: c.op.name }), tone: 'candidate', go: () => open({ kind: 'candidate', candidate: c.id }, true) });
   // What can be done right now comes before what is still waiting on a stock.
   return out.sort((a, b) => Number(!!a.disabled) - Number(!!b.disabled));
+}
+
+/** Where a blocker ranks (docs/design-v2-ui.md §3.2): 0 the surge breaks through, 1 a route's ground
+ *  is lost and its squad stands by, 2 a squad stopped at a wall or has nothing to do; then the
+ *  decisions that block nothing but still need a thought (a policy, land to claim). Gains are not
+ *  here: they wait under the idle pill. */
+function blockRank(p: PendingView): number | null {
+  switch (p.kind) {
+    case 'alert':
+    case 'defend':
+    case 'alert_more':
+    case 'defend_more':
+      return 0;
+    case 'route':
+      return p.tile !== undefined ? 1 : 2;
+    case 'policy':
+      return 3;
+    case 'claim':
+      return 4;
+    case 'map':
+      return 5;
+    default:
+      return null;
+  }
+}
+
+/** The blockers of a formal run, most urgent first. */
+function useBlocks(): Todo[] {
+  const { view, setFocusTile, selectTile } = useCtx();
+  const act = usePendingAct();
+  const out: (Todo & { rank: number; sub: number })[] = [];
+  view.pending.forEach((p, k) => {
+    const rank = blockRank(p);
+    if (rank === null) return;
+    out.push({ key: 'p' + k, icon: PENDING_ICON[p.kind] ?? 'event', text: p.text, tone: p.kind, level: rank < 2 ? 'red' : rank === 2 ? 'amber' : undefined, rank, sub: NOW_ORDER.indexOf(p.kind), go: () => act(p) });
+  });
+  const look = (tile: number) => {
+    setFocusTile(tile);
+    selectTile(tile);
+  };
+  for (const s of view.squads) {
+    if (!s.members.length) continue;
+    const stop = s.advance?.stop;
+    if (s.advance && stop) {
+      const tile = stop.tile ?? s.advance.target;
+      out.push({ key: 'a' + s.id, icon: 'alert', text: t('shell.block.advance', { squad: s.name, why: stop.text }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => look(tile) });
+    } else if (!s.advance && s.route.length && !s.parked?.length && s.last?.stopped) {
+      const at = s.last.stopped;
+      out.push({ key: 'w' + s.id, icon: 'route', text: t('shell.block.wall', { squad: s.name, tile: at.label }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => look(at.tile) });
+    }
+  }
+  return out.sort((a, b) => a.rank - b.rank || a.sub - b.sub);
 }
 
 /** How long a new hint stays marked as new, in seconds of game time. */
@@ -300,9 +430,10 @@ function ActivityLine() {
 function TodoLine() {
   const { view, now } = useCtx();
   const every = useTodos();
-  // A formal run keeps this line for what blocks play (alerts, defenses, routes to fix, claims);
-  // the gains that can wait sit under the idle pill. The tutorial shows everything here.
-  const todos = view.pace ? every : every.filter((x) => !COLLECT_TONES.includes(x.tone) && x.tone !== 'wait');
+  const blocks = useBlocks();
+  // A formal run keeps this line for what blocks play, the most urgent one up front (§3.2); the
+  // gains sit under the idle pill. The tutorial is played seated and shows everything here.
+  const todos = view.pace ? every : blocks;
   const [all, setAll] = useState(false);
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {
@@ -314,7 +445,7 @@ function TodoLine() {
   const hint = view.chapter_end ? null : (view.hint ?? last);
   const fresh = !!hint && now - hint.t < HINT_FRESH_SECS;
   const row = (x: Todo) => (
-    <button key={x.key} className={'todo ' + x.tone} disabled={x.disabled} onClick={x.go} title={x.text}>
+    <button key={x.key} className={'todo ' + x.tone + (x.level ? ' lv-' + x.level : '')} disabled={x.disabled} onClick={x.go} title={x.text}>
       <Icon id={x.icon} size={16} />
       <span className="ellipsis grow">{x.text}</span>
       {x.cost}
@@ -332,7 +463,7 @@ function TodoLine() {
       {first ? (
         <div className={'line todos' + (all ? ' open' : '')}>
           {all ? <div className="todo-list">{todos.slice(1).map(row)}</div> : null}
-          <div className="todo-first">
+          <div className={'todo-first' + (first.level ? ' lv-' + first.level : '')}>
             <span className="dot" aria-hidden />
             {row(first)}
             {todos.length > 1 ? (
