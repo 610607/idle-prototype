@@ -20,7 +20,7 @@
 
 use crate::data::defs::{cat, Backing, Deploy, EntityDef};
 use crate::data::sentence::{Outcome, Sentence};
-use crate::data::{balance, content, ArmoryTarget, Stat};
+use crate::data::{balance, content, ArmoryTarget, Stat, StatRole};
 use crate::mech::armory::{self, Levels};
 use crate::mech::battle::UnitSpec;
 use crate::mech::state::{GameState, Persona};
@@ -39,7 +39,8 @@ pub struct Attrs {
     pub spd: i32,
     pub ap: i32,
     pub pp: i32,
-    pub stats: [i32; 9],
+    /// One per attribute (`stats.json` order).
+    pub stats: Vec<i32>,
 }
 
 /// One modifier. The three shapes are the three things today's rules do to a number.
@@ -184,19 +185,21 @@ impl Scene<'_> {
     }
 }
 
-/// Stage 2: an operative's nine attributes turned into numbers.
+/// Stage 2: an operative's attributes turned into numbers. Which attributes feed HP, defence and
+/// speed is `stats.json` (`feeds`); each counts from 50, the sum is divided once.
 fn own_state(d: &EntityDef, p: &Persona) -> Mod {
     let s = |k: Stat| p.stats[k.idx()];
+    let fed = |role: StatRole| Stat::feeding(role).map(|k| s(k) - 50).sum::<i32>();
     let atk = d
         .fighter()
         .atk_stat
         .map(|k| (s(k) - 50) / 6)
         .unwrap_or_default();
     Mod::Add {
-        hp: (s(Stat::Con) + s(Stat::Siz) - 100) / 3,
+        hp: fed(StatRole::Hp) / 3,
         atk,
-        def: (s(Stat::Con) - 50) / 15,
-        spd: (s(Stat::Dex) - 50) / 8,
+        def: fed(StatRole::Def) / 15,
+        spd: fed(StatRole::Spd) / 8,
         pp: 0,
     }
 }
@@ -306,9 +309,9 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
         ap: f.base.ap,
         pp: f.base.pp,
         stats: match probe.persona {
-            Some(p) => p.stats,
-            None if support => [SUPPORT_STAT; 9],
-            None => [PLAIN_STAT; 9],
+            Some(p) => p.stats.clone(),
+            None if support => Stat::flat(SUPPORT_STAT),
+            None => Stat::flat(PLAIN_STAT),
         },
     };
     if let Some(p) = probe.persona {
@@ -354,7 +357,7 @@ pub fn put(u: &mut UnitSpec, mods: impl IntoIterator<Item = Mod>) {
         spd: u.spd,
         ap: u.ap,
         pp: u.pp,
-        stats: u.stats,
+        stats: std::mem::take(&mut u.stats),
     };
     a.all(mods);
     u.max_hp = a.hp;
@@ -362,6 +365,7 @@ pub fn put(u: &mut UnitSpec, mods: impl IntoIterator<Item = Mod>) {
     u.def = a.def;
     u.spd = a.spd;
     u.pp = a.pp;
+    u.stats = a.stats;
 }
 
 #[cfg(test)]
@@ -377,7 +381,7 @@ mod tests {
             spd: 0,
             ap: 0,
             pp: 0,
-            stats: [PLAIN_STAT; 9],
+            stats: Stat::flat(PLAIN_STAT),
         };
         a.put(&Mod::Scale {
             hp_bp: 15_000,

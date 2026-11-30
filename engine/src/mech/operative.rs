@@ -3,7 +3,7 @@
 
 use crate::data::defs::Deploy;
 use crate::data::sentence::{self, MapMark, Sentence};
-use crate::data::{content, hooks, Stat};
+use crate::data::{content, hooks, Stat, StatRole};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
@@ -38,7 +38,11 @@ pub fn trait_slots(rarity: u8) -> usize {
 }
 
 pub fn tactic_slots(op: &Operative) -> usize {
-    (2 + (op.persona().stats[Stat::Int.idx()] - 30).max(0) / 20) as usize
+    let stats = &op.persona().stats;
+    let fed: i32 = Stat::feeding(StatRole::Research)
+        .map(|s| (stats[s.idx()] - 30).max(0))
+        .sum();
+    (2 + fed / 20) as usize
 }
 
 pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Operative {
@@ -54,8 +58,8 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
         ])
         .unwrap_or(0) as u8;
     let rarity = rarity.max(origin.min_rarity.min(3));
-    let mut stats = [0i32; 9];
-    for s in Stat::ALL {
+    let mut stats = vec![0i32; Stat::count()];
+    for s in Stat::all() {
         let bias = class.bias.get(&s).copied().unwrap_or(0);
         stats[s.idx()] = (35 + rng.range(0, 25) + bias + rarity as i32 * 4).clamp(15, 90);
     }

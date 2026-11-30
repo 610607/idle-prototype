@@ -228,7 +228,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
             let m = max_of(&e.state, *id);
             set_damage(&mut e.state, *id, m / 2);
         }
-        e.state.cycle.resources.medicine = 77;
+        e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 77;
         if e.command(&Command::SetRoute {
             squad: sq,
             route: vec![a, c, b],
@@ -270,7 +270,11 @@ fn a_medical_building_on_the_way_heals_the_squad() {
                     .min(u.max_hp)
             );
         }
-        assert_eq!(e.state.cycle.resources.medicine, 77, "no medicine spent");
+        assert_eq!(
+            e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
+            77,
+            "no medicine spent"
+        );
         return;
     }
     panic!("no seed had a clinic between two fights");
@@ -286,30 +290,33 @@ fn healing_costs_by_the_missing_share_and_stops_where_the_medicine_does() {
     let h = medic::health(&e.state, id).unwrap();
     let half = max / 2;
     let cost = medic::cost_to(&h, half);
-    e.state.cycle.resources.medicine = 1000;
+    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 1000;
     e.command(&Command::Heal {
         op: id,
         hp: Some(half),
     })
     .unwrap();
     assert_eq!(medic::health(&e.state, id).unwrap().hp, half);
-    assert_eq!(e.state.cycle.resources.medicine, 1000 - cost);
+    assert_eq!(
+        e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
+        1000 - cost
+    );
     // From half to full costs less than the same amount healed lower down.
     let h = medic::health(&e.state, id).unwrap();
     assert!(medic::cost_to(&h, max) < cost + medic::heal_cost(max, max / 2, 0));
     // Short of medicine: as far as it goes.
-    e.state.cycle.resources.medicine = 3;
+    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 3;
     e.command(&Command::Heal { op: id, hp: None }).unwrap();
     let after = medic::health(&e.state, id).unwrap();
     assert!(after.hp > half && after.hp < max, "{}", after.hp);
-    assert!(e.state.cycle.resources.medicine <= 3);
-    let left = e.state.cycle.resources.medicine;
+    assert!(e.state.cycle.resources[idle_engine::data::Res::get("medicine")] <= 3);
+    let left = e.state.cycle.resources[idle_engine::data::Res::get("medicine")];
     assert!(medic::cost_to(&after, after.hp + 1) > left);
     // Nothing left to pay with, or nothing to heal: refused.
-    e.state.cycle.resources.medicine = 0;
+    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 0;
     assert!(e.command(&Command::Heal { op: id, hp: None }).is_err());
     set_damage(&mut e.state, id, 0);
-    e.state.cycle.resources.medicine = 100;
+    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 100;
     assert!(e.command(&Command::Heal { op: id, hp: None }).is_err());
     // Healing a downed operative stands them up.
     let later = e.state.time + 999;
@@ -321,7 +328,7 @@ fn healing_costs_by_the_missing_share_and_stops_where_the_medicine_does() {
     let h = medic::health(&e.state, id).unwrap();
     assert!(!h.down && h.hp == max && h.up_at.is_none());
     assert_eq!(
-        e.state.cycle.resources.medicine,
+        e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
         100 - balance().heal_full_cost
     );
 }
@@ -334,7 +341,7 @@ fn the_med_line_heals_at_home_and_keeps_the_reserve() {
     let ms = members(&e.state);
     let max = max_of(&e.state, ms[0]);
     set_damage(&mut e.state, ms[0], max * 6 / 10);
-    e.state.cycle.resources.medicine = 100;
+    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 100;
     e.command(&Command::SetMedLine {
         on: true,
         below_pct: 50,
@@ -345,18 +352,24 @@ fn the_med_line_heals_at_home_and_keeps_the_reserve() {
     let t = e.state.time;
     e.advance(t + 3600);
     assert_eq!(medic::health(&e.state, ms[0]).unwrap().hp, max);
-    assert_eq!(e.state.cycle.resources.medicine, 100 - cost);
+    assert_eq!(
+        e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
+        100 - cost
+    );
     // Above the line: left alone.
     let m1 = max_of(&e.state, ms[1]);
     set_damage(&mut e.state, ms[1], m1 * 4 / 10);
     // Below it, but healing would dip under the reserve: left alone, said once.
     set_damage(&mut e.state, ms[0], max * 6 / 10);
-    e.state.cycle.resources.medicine = 20 + cost - 1;
+    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 20 + cost - 1;
     let t = e.state.time;
     e.advance(t + 3600);
     assert!(medic::health(&e.state, ms[0]).unwrap().hp < max);
     assert!(medic::health(&e.state, ms[1]).unwrap().hp < max_of(&e.state, ms[1]));
-    assert_eq!(e.state.cycle.resources.medicine, 20 + cost - 1);
+    assert_eq!(
+        e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
+        20 + cost - 1
+    );
     assert!(e.state.cycle.med_short);
     let said = e
         .state
@@ -434,7 +447,7 @@ fn hands_off_the_medicine_settles_and_the_squad_stops() {
         members: vec![lone],
     })
     .unwrap();
-    e.state.cycle.resources.medicine = 60;
+    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 60;
     e.state
         .org
         .rules
@@ -449,7 +462,7 @@ fn hands_off_the_medicine_settles_and_the_squad_stops() {
         let id = members(&e.state)[0];
         let f = e.state.op(id).unwrap().fighter().clone();
         (
-            e.state.cycle.resources.medicine,
+            e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
             f,
             e.state.cycle.squad_at(0).last.as_ref().map(|l| l.stop_hp),
         )

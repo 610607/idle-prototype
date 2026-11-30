@@ -37,24 +37,11 @@ fn scaled(base: &Resources, growth_bp: i32, k: i32) -> Resources {
         }
         c
     };
-    Resources {
-        scrap: f(base.scrap),
-        parts: f(base.parts),
-        intel: f(base.intel),
-        crystal: f(base.crystal),
-        medicine: f(base.medicine),
-    }
+    base.map(f)
 }
 
 fn times_bp(base: &Resources, bp: i64) -> Resources {
-    let f = |v: i64| v * bp / 10_000;
-    Resources {
-        scrap: f(base.scrap),
-        parts: f(base.parts),
-        intel: f(base.intel),
-        crystal: f(base.crystal),
-        medicine: f(base.medicine),
-    }
+    base.map(|v| v * bp / 10_000)
 }
 
 /// The next step on a track and its cost.

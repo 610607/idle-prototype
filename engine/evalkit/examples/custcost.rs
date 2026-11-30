@@ -158,8 +158,12 @@ fn main() {
                     }
                     let (a, b) = (&ctl.state.cycle, &x.state.cycle);
                     let s = &mut sums[g][k];
-                    s.scrap += (a.resources.scrap - b.resources.scrap) as f64;
-                    s.parts += (a.resources.parts - b.resources.parts) as f64;
+                    s.scrap += (a.resources[idle_engine::data::Res::get("scrap")]
+                        - b.resources[idle_engine::data::Res::get("scrap")])
+                        as f64;
+                    s.parts += (a.resources[idle_engine::data::Res::get("parts")]
+                        - b.resources[idle_engine::data::Res::get("parts")])
+                        as f64;
                     // The order itself is one extra candidate; count only the natural ones lost.
                     s.candidates += (a.stats.candidates - (b.stats.candidates - 1)) as f64;
                     s.lost += (b.stats.surges_lost - a.stats.surges_lost) as f64;

@@ -539,7 +539,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 |---|---|---|
 | R1 | 标签上限去掉（`Stacks` 不再是定长 12 格）；`hooks.rs` 里三个点名的标签去掉：接地换哪个标签写在接地句式里，标签定义上写“被施加时记到哪个计数”，文字版示例取标签表第一个 | |
 | R2 | 计数写成数据：经历计数的名字（受过感电、残血活下来、路线胜场、守住来潮……）不再出现在代码里；队员生成的数字（各稀有度特质格数、属性基础值和上下限、稀有度加成、残血线）进 `balance.json` | 和 R1 同一批 |
-| R3 | 资源和属性改成数据表：五种资源、九项属性不再是定长结构，客户端和评估工具按表画 | 可与 R1、R2 并行 |
+| R3 | 资源和属性改成数据表：五种资源、九项属性不再是定长结构，客户端和评估工具按表画 | 可与 R1、R2 并行。**完成**（2026-11-30），见下面“R3 记录” |
 | R4 | 事件总线：现有时机改成事件，游戏层发、规则层分发，行为不变 | R1 之后 |
 | R5 | 通用条件式；任务目标和解锁条件改成“等某个事件若干次”或“某个量达到多少” | R4 之后 |
 | R6 | 通用动词和动词登记表；内容文件改写成新写法 | R5 之后 |
@@ -547,6 +547,32 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | R8 | 切出 `rules` 目录，`tests/layers.rs` 的层序改成六层；加“小游戏”测试 | 最后 |
 
 第一阶段剩下的第 4～13 步（预演搬进机制层、拆操作文件、三张登记表）和这里并行做：它们整理的是游戏层和客户端，动的文件大多不同。
+
+### R3 记录（2026-11-30）
+
+纯重构：七条对照轨迹（`eval golden`）、文字快照（`text_snapshot`）、网页文字（`text_dump.mjs`）改前改后逐字节相同，`SAVE_VERSION` 没动，存档和局面数据的形状不变（`Resources` 仍写成按 id 的对象、医疗为 0 时不写；`income`、`carry`、属性仍是同样长的数组）。
+
+**资源表** `content/resources.json`（`data::res`）：一行一种资源，文件顺序就是所有按资源排的列表（收入、零头、库存行）的顺序。
+
+| 字段 | 意思 |
+|---|---|
+| `id`、`icon` | 名字是 `delta.res.<id>`（网页 `common.res.<id>`） |
+| `roles` | 规则要点名某种资源时问角色：`currency`（招募、换一批花它，库存行总显示它）、`research`（研究花它）、`healing`（治疗、用药线、整圈耗药）、`rift`（裂隙每小时的产出）。每个角色恰好一种资源，内容校验查 |
+| `aside` | 不进库存行，自己一行，到这个系统开放才显示（医疗） |
+| `omit_zero` | 为 0 时存档和局面数据里不写（医疗比别的资源晚加，保持原样） |
+
+`data::Resources` 是按表下标的一串数（`Res` 是表里的下标，和 `Tag` 一样），读写用 `r[Res::with(ResRole::…)]`。固定的进账改成 `balance.json` 里的一组资源，不再在字段名里点名：`patrol_loot`、`loot_city`、`loot_rift`、`cache`、`clue`、`salvage`、`surge_residue`、`rift_residue`、`core_reward`；`hire_cost_scrap` → `hire_cost`（通货），`rift_crystal` → `rift_yield`（裂隙资源）。这些奖励的事件文字的参数按资源 id 命名（`Resources::args`），存档里的事件和以前一样。`score.stock_div` 里没写的资源不算库存分。没有资源登记成钩子。
+
+**属性表** `content/stats.json`（`data::stat`）：`id`，名字是 `stat.<id>.name`；`feeds` 写它进哪条公式：`hp`、`def`、`spd`（`mech::attrs` 第 2 段，各项从 50 起算、加起来再除）、`research`（队员带来的研究格数）。攻击仍看职业的 `atk_stat`。`Stat` 从枚举改成表里的下标，队员的属性是按表排的一串数。
+
+**护栏**：`tests/layers.rs` 的 `mechanics_name_no_resource_or_attribute`：机制层非测试代码里不许有资源 id、属性 id 的字符串、字段名（`.scrap`）、枚举名（`Stat::Con`），也不许有和两张表一样长的数组。原有的“机制层不写死内容 id”也自动把两张表的 id 算进去了。
+
+**还假设了具体资源或数量的地方**（都在机制层外）：
+
+- 公式的形状还在代码里：生命 ÷3、防御 ÷15、速度 ÷8、攻击 ÷6，都从 50 起算；研究格数 2 + (属性 − 30) ÷ 20；没有人格的单位属性一律 50（设施 55）。
+- 事件文字 `event.cache`（`{scrap}` `{parts}`）、`event.clue`（`{intel}`）、`event.core_sealed`（`{crystal}`）、`event.drop.salvaged`（`{parts}`）按资源 id 取参数：改了对应奖励里的资源，要一起改这几句文字（存档存的是 key 和参数，所以没改成列表）。`err.not_enough_scrap`、`err.scrap_short`、`err.intel_short` 和网页 `research.draw.intel` 的文字里直接写着“废材”“情报”。
+- 网页：资源的颜色是 CSS 变量 `--res-<id>`；名字先取 `common.res.<id>`。资源表另走 `WasmEngine.resources()`（`content()` 的形状没动）。
+- 评估工具：`stock_h.<id>` 三个指标（`evalkit::game::SPENDABLE`，登记在 `eval/metrics.json`）点名废材、零件、情报；机器人的零件保留量按 id 取零件；`examples/bot.rs`、`custcost.rs`、`population.rs` 按下标或 id 打固定的列。测试里按 id 取资源（`Res::get`）。
 
 ### 验收：一个很小的第二个游戏
 

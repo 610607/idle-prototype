@@ -48,7 +48,7 @@ pub struct UnitSpec {
     pub spd: i32,
     pub ap: i32,
     pub pp: i32,
-    pub stats: [i32; 9],
+    pub stats: Vec<i32>,
     pub skills: Vec<String>,
     /// Tactic rules, as orders.
     pub orders: Vec<Order>,

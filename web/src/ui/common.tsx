@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
 import { t, type Key } from '../i18n';
 import { Icon } from '../icons';
+import { resKeys, resIcon } from '../resources';
 import type { Command, Delta, DryRun, LapsPreview, Resources, Tag, UnlockSystem, View } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -75,7 +76,7 @@ export interface RouteEdit {
 /** What happened between leaving and coming back. */
 export interface Away {
   secs: number;
-  res: { key: keyof Resources; n: number }[];
+  res: { key: string; n: number }[];
   /** Tiles gained (negative: lost). */
   tiles: number;
   /** New log lines. */
@@ -88,7 +89,7 @@ const AWAY_MIN_SECS = 300;
 export function awaySummary(prev: View, next: View): Away | null {
   const secs = next.time - prev.time;
   if (secs < AWAY_MIN_SECS || prev.cycle !== next.cycle || next.pace) return null;
-  const res = RES_KEYS.map((key) => ({ key, n: (next.resources[key] ?? 0) - (prev.resources[key] ?? 0) })).filter((r) => r.n !== 0);
+  const res = resKeys().map((key) => ({ key, n: (next.resources[key] ?? 0) - (prev.resources[key] ?? 0) })).filter((r) => r.n !== 0);
   const owned = (v: View) => v.tiles.filter((x) => x.owned).length;
   const seen = prev.events[0]?.id ?? -1;
   return { secs, res, tiles: owned(next) - owned(prev), events: next.events.filter((e) => e.id > seen).length };
@@ -104,14 +105,6 @@ export function useCtx(): Ctx {
 // ---------------------------------------------------------------------------
 // Formatting
 
-export const RES_KEYS: (keyof Resources)[] = ['scrap', 'parts', 'intel', 'crystal', 'medicine'];
-export const RES_NAMES: Record<keyof Resources, string> = {
-  scrap: t('common.res.scrap'),
-  parts: t('common.res.parts'),
-  intel: t('common.res.intel'),
-  crystal: t('common.res.crystal'),
-  medicine: t('common.res.medicine'),
-};
 
 export function fmtIn(secs: number): string {
   if (secs <= 0) return t('common.time.now');
@@ -269,13 +262,13 @@ export function TagIO({ reads, writes }: { reads: Tag[]; writes: Tag[] }) {
 }
 
 export function Cost({ cost, have }: { cost: Resources; have?: Resources }) {
-  const parts = RES_KEYS.filter((k) => (cost[k] ?? 0) > 0);
+  const parts = resKeys().filter((k) => (cost[k] ?? 0) > 0);
   if (!parts.length) return <span className="faint">{t('common.cost.free')}</span>;
   return (
     <span className="row" style={{ gap: 8 }}>
       {parts.map((k) => (
         <span key={k} className={'res-item ' + (have && (have[k] ?? 0) < (cost[k] ?? 0) ? 'bad' : '')}>
-          <Icon id={`res-${k}`} size={16} />
+          <Icon id={resIcon(k)} size={16} />
           <span className="num">{cost[k]}</span>
         </span>
       ))}

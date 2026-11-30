@@ -116,15 +116,15 @@ fn held_tile(s: &mut GameState) -> u16 {
     let d = s.cycle.district_of(tile).unwrap() as usize;
     s.cycle.tile_mut(tile).warden = balance().warden_max;
     s.cycle.district_mut(d as u16).population = 40;
-    s.cycle.resources.scrap = 10_000;
-    s.cycle.resources.parts = 10_000;
+    s.cycle.resources[idle_engine::data::Res::get("scrap")] = 10_000;
+    s.cycle.resources[idle_engine::data::Res::get("parts")] = 10_000;
     let claim = Command::Claim {
         tile,
         garrison: Some(guard),
     };
     commands::apply(s, &claim).unwrap();
     // Claims cost scrap (阶段 3 S6); the stock is part of the threat, so put it back.
-    s.cycle.resources.scrap = 10_000;
+    s.cycle.resources[idle_engine::data::Res::get("scrap")] = 10_000;
     tile
 }
 

@@ -3,7 +3,7 @@
 
 use crate::client::view::{self, TideView};
 use crate::data::board;
-use crate::data::{balance, Resources};
+use crate::data::{balance, Res, ResRole, Resources};
 use crate::kernel::save;
 use crate::l10n::Text;
 use crate::mech::battle::{self, BattleReport};
@@ -45,7 +45,7 @@ struct Ack<'a> {
 #[derive(Serialize, Clone, PartialEq)]
 pub struct Metrics {
     pub resources: Resources,
-    pub income: [i64; crate::mech::economy::RES_N],
+    pub income: Vec<i64>,
     pub power: (i32, i32),
     pub border: usize,
     pub alerts: usize,
@@ -170,9 +170,9 @@ pub struct LapsPreview {
     /// The last lap run came back exactly as the one before it and went through: it keeps going.
     pub steady: bool,
     /// 每小时净产出 over the laps run: what they bring home less the medicine spent on the squad
-    /// between laps, per hour of real time x100 (scrap, parts, intel, crystal, medicine), the
+    /// between laps, per hour of real time x100 (one per resource, `resources.json` order), the
     /// laps' whole time (waits for the downed included) as the period.
-    pub per_hour: [i64; economy::RES_N],
+    pub per_hour: Vec<i64>,
     /// 整圈耗药超标: set when the medicine stock above the 用药线's reserve runs out within
     /// `balance.lap_med_warn` laps at the rate the route uses it (less the city's medicine
     /// output), or the 用药线 already skipped healing the squad in the laps run. How many whole
@@ -274,14 +274,15 @@ pub fn laps_ahead(state: &GameState, squad: u32, route: Option<&[u16]>) -> Optio
         if !medicate {
             return 0;
         }
-        let before = copy.cycle.resources.medicine;
+        let healing = Res::with(ResRole::Healing);
+        let before = copy.cycle.resources[healing];
         medic::med_line(copy);
         let line = copy.org.med_line.below_pct as i64;
         *skipped |= members.iter().any(|&id| {
             medic::health(copy, id)
                 .is_some_and(|h| !h.down && !h.away && (h.hp as i64) * 100 < line * h.max as i64)
         });
-        before - copy.cycle.resources.medicine
+        before - copy.cycle.resources[healing]
     };
     let mut laps: Vec<Lap> = vec![];
     let mut steady = false;
@@ -347,15 +348,16 @@ pub fn laps_ahead(state: &GameState, squad: u32, route: Option<&[u16]>) -> Optio
         return None;
     }
     let secs: i64 = laps.iter().map(|l| l.secs).sum::<i64>().max(1);
-    let mut net = [0i64; economy::RES_N];
+    let mut net = Res::zeros();
+    let healing = Res::with(ResRole::Healing).idx();
     for l in &laps {
-        for (k, key) in economy::RES_KEYS.iter().enumerate() {
-            net[k] += l.loot.get(key);
+        for (k, n) in net.iter_mut().zip(l.loot.amounts()) {
+            *k += n;
         }
-        net[economy::RES_N - 1] -= l.med;
+        net[healing] -= l.med;
     }
-    let per_hour = net.map(|v| v * 3600 * 100 / secs);
-    let med_laps_left = med_short(state, &laps, per_hour, skipped);
+    let per_hour: Vec<i64> = net.iter().map(|v| v * 3600 * 100 / secs).collect();
+    let med_laps_left = med_short(state, &laps, &per_hour, skipped);
     Some(LapsPreview {
         laps,
         steady,
@@ -366,16 +368,12 @@ pub fn laps_ahead(state: &GameState, squad: u32, route: Option<&[u16]>) -> Optio
 
 /// 整圈耗药超标 (`LapsPreview::med_laps_left`): how many laps the medicine above the reserve
 /// still pays for, when that is under `balance.lap_med_warn` or the 用药线 already fell short.
-fn med_short(
-    state: &GameState,
-    laps: &[Lap],
-    per_hour: [i64; economy::RES_N],
-    skipped: bool,
-) -> Option<u32> {
+fn med_short(state: &GameState, laps: &[Lap], per_hour: &[i64], skipped: bool) -> Option<u32> {
     if skipped {
         return Some(0);
     }
-    let med = economy::RES_N - 1;
+    let healing = Res::with(ResRole::Healing);
+    let med = healing.idx();
     // The city's medicine output, per hour of real time x100 (as `View::income`).
     let pace = state.cycle.pace();
     let city = economy::calc(state).income[med] * pace.output_mult / 100;
@@ -384,7 +382,7 @@ fn med_short(
         return None;
     }
     let lap_secs = laps.iter().map(|l| l.secs).sum::<i64>() / laps.len() as i64;
-    let spare = (state.cycle.resources.medicine - state.org.med_line.reserve).max(0);
+    let spare = (state.cycle.resources[healing] - state.org.med_line.reserve).max(0);
     // Hours of stock x100 = spare x100 x100 / burn; laps = that x 3600 / lap_secs / 100.
     let left = spare * 100 * 3600 / burn / lap_secs.max(1);
     (left < balance().lap_med_warn as i64).then_some(left as u32)
@@ -580,7 +578,7 @@ impl Engine {
         lost_tiles.dedup();
         Metrics {
             resources: cy.resources.clone(),
-            income: calc.income.map(|v| v / 100),
+            income: calc.income.iter().map(|v| v / 100).collect(),
             power: (calc.power_supply, calc.power_demand),
             border: world::border_tiles(cy).len(),
             alerts: crate::mech::actions::alert_tiles(state).len(),
@@ -610,27 +608,9 @@ impl Engine {
 
     fn deltas(a: &Metrics, b: &Metrics) -> Vec<Delta> {
         let mut out = Vec::new();
-        let names = [
-            t!("delta.res.scrap"),
-            t!("delta.res.parts"),
-            t!("delta.res.intel"),
-            t!("delta.res.crystal"),
-            t!("delta.res.medicine"),
-        ];
-        let ra = [
-            a.resources.scrap,
-            a.resources.parts,
-            a.resources.intel,
-            a.resources.crystal,
-            a.resources.medicine,
-        ];
-        let rb = [
-            b.resources.scrap,
-            b.resources.parts,
-            b.resources.intel,
-            b.resources.crystal,
-            b.resources.medicine,
-        ];
+        let names: Vec<String> = Res::all().map(Res::name).collect();
+        let ra = a.resources.amounts();
+        let rb = b.resources.amounts();
         for i in 0..names.len() {
             if ra[i] != rb[i] {
                 out.push(Delta {
@@ -1096,6 +1076,11 @@ impl Engine {
         serde_json::to_string(&view::content_view()).unwrap()
     }
 
+    /// The resource table (`view::resources_view`).
+    pub fn resources_json() -> String {
+        serde_json::to_string(&view::resources_view()).unwrap()
+    }
+
     pub fn balance_json() -> String {
         serde_json::to_string(balance()).unwrap()
     }
@@ -1244,7 +1229,7 @@ mod tests {
             below_pct: 100,
             reserve: 0,
         };
-        e.state.cycle.resources.medicine = 10_000;
+        e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
         let before = e.save();
         let l = e.preview_laps(sq, None).expect("a standing route");
         assert_eq!(e.save(), before, "previews leave the game alone");
@@ -1252,8 +1237,16 @@ mod tests {
         assert!(secs > 0);
         let med: i64 = l.laps.iter().map(|x| x.med).sum();
         assert!(med > 0, "the laps' wounds are healed with medicine");
-        let scrap: i64 = l.laps.iter().map(|x| x.loot.scrap).sum();
-        let loot_med: i64 = l.laps.iter().map(|x| x.loot.medicine).sum();
+        let scrap: i64 = l
+            .laps
+            .iter()
+            .map(|x| x.loot[crate::data::Res::get("scrap")])
+            .sum();
+        let loot_med: i64 = l
+            .laps
+            .iter()
+            .map(|x| x.loot[crate::data::Res::get("medicine")])
+            .sum();
         assert_eq!(l.per_hour[0], scrap * 3600 * 100 / secs);
         assert_eq!(l.per_hour[4], (loot_med - med) * 3600 * 100 / secs);
         // A big stock lasts: no flag.
@@ -1285,11 +1278,11 @@ mod tests {
             reserve: 0,
         };
         // Exactly enough for one lap's heal (as the preview measures it), less than the warning.
-        e.state.cycle.resources.medicine = 10_000;
+        e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
         let l = e.preview_laps(sq, None).unwrap();
         let per_lap = l.laps.iter().map(|x| x.med).max().unwrap();
         assert!(per_lap > 0);
-        e.state.cycle.resources.medicine = per_lap;
+        e.state.cycle.resources[crate::data::Res::get("medicine")] = per_lap;
         e.state.revision += 1;
         let l = e.preview_laps(sq, None).unwrap();
         let left = l
@@ -1302,10 +1295,10 @@ mod tests {
         let json = serde_json::to_string(s).unwrap();
         assert!(json.contains("\"med_laps_left\""));
         // Nothing at all to heal with: the 用药线 skips the squad, flagged at zero laps.
-        e.state.cycle.resources.medicine = 0;
+        e.state.cycle.resources[crate::data::Res::get("medicine")] = 0;
         assert_eq!(e.preview_laps(sq, None).unwrap().med_laps_left, Some(0));
         // Plenty again: the flag goes, and the view leaves the field out.
-        e.state.cycle.resources.medicine = 10_000;
+        e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
         e.state.revision += 1;
         let v = e.view();
         let s = v.squads.iter().find(|s| s.id == sq).unwrap();

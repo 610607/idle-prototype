@@ -12,13 +12,10 @@ pub fn receive_item(state: &mut GameState, id: &str) {
     let name = l10n::name("equip", id);
     if owned {
         // Duplicates turn into materials on arrival.
-        state.gain(&crate::data::Resources {
-            parts: b.salvage_parts,
-            ..Default::default()
-        });
+        state.gain(&b.salvage);
         state.event(
             EventKind::Drop,
-            txt!("event.drop.salvaged", item = name, parts = b.salvage_parts),
+            b.salvage.args(txt!("event.drop.salvaged", item = name)),
             None,
             None,
             None,

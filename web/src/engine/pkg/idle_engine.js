@@ -270,6 +270,22 @@ export class WasmEngine {
         }
     }
     /**
+     * The resource table, as JSON (`Engine::resources_json`).
+     * @returns {string}
+     */
+    static resources() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_resources();
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @returns {number}
      */
     revision() {

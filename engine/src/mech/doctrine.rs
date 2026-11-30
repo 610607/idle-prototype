@@ -4,7 +4,7 @@
 //! that go off light up the codex; a few doctrines can be filed in the 知识库 to start every cycle.
 
 use crate::data::hooks;
-use crate::data::{balance, content, DoctrineDef, OrgPerks};
+use crate::data::{balance, content, DoctrineDef, OrgPerks, Res, ResRole};
 use crate::mech::attrs;
 use crate::mech::battle::{BattleInput, BattleReport};
 use crate::mech::state::*;
@@ -66,13 +66,14 @@ pub fn research(state: &mut GameState) -> ActResult {
         return Err(t!("err.research_pick_first"));
     }
     let cost = research_cost(state);
-    if state.cycle.resources.intel < cost {
+    let research = Res::with(ResRole::Research);
+    if state.cycle.resources[research] < cost {
         return Err(t!("err.intel_short", cost = cost));
     }
     if pool(state).is_empty() {
         return Err(t!("err.research_exhausted"));
     }
-    state.cycle.resources.intel -= cost;
+    state.cycle.resources[research] -= cost;
     state.cycle.research_count += 1;
     state.cycle.research_offers = draw(state, true);
     Ok(())
@@ -93,10 +94,11 @@ pub fn reroll(state: &mut GameState) -> ActResult {
         return Err(t!("err.reroll_exhausted"));
     }
     let cost = reroll_cost(state);
-    if state.cycle.resources.scrap < cost {
+    let currency = Res::with(ResRole::Currency);
+    if state.cycle.resources[currency] < cost {
         return Err(t!("err.scrap_short", cost = cost));
     }
-    state.cycle.resources.scrap -= cost;
+    state.cycle.resources[currency] -= cost;
     state.cycle.rerolls += 1;
     state.cycle.research_offers = draw(state, false);
     Ok(())
@@ -258,7 +260,7 @@ mod tests {
     fn research_draws_three_and_offers_the_hub_first() {
         let mut s = started(3);
         assert!(research(&mut s).is_err(), "no intel at the start");
-        s.cycle.resources.intel = 100;
+        s.cycle.resources[crate::data::Res::get("intel")] = 100;
         research(&mut s).unwrap();
         let offers = s.cycle.research_offers.clone();
         assert_eq!(offers.len(), 3);
@@ -267,7 +269,10 @@ mod tests {
         d.sort();
         d.dedup();
         assert_eq!(d.len(), 3, "offers are distinct");
-        assert_eq!(s.cycle.resources.intel, 100 - balance().research_base);
+        assert_eq!(
+            s.cycle.resources[crate::data::Res::get("intel")],
+            100 - balance().research_base
+        );
         assert!(research(&mut s).is_err(), "pick before drawing again");
         assert!(pick(&mut s, "nope").is_err());
         pick(&mut s, &offers[1]).unwrap();
@@ -286,13 +291,16 @@ mod tests {
     #[test]
     fn reroll_swaps_the_offers_for_scrap() {
         let mut s = started(11);
-        s.cycle.resources.intel = 100;
-        s.cycle.resources.scrap = 1000;
+        s.cycle.resources[crate::data::Res::get("intel")] = 100;
+        s.cycle.resources[crate::data::Res::get("scrap")] = 1000;
         assert!(reroll(&mut s).is_err(), "nothing to reroll yet");
         research(&mut s).unwrap();
         let before = s.cycle.research_offers.clone();
         reroll(&mut s).unwrap();
-        assert_eq!(s.cycle.resources.scrap, 1000 - balance().reroll_base);
+        assert_eq!(
+            s.cycle.resources[crate::data::Res::get("scrap")],
+            1000 - balance().reroll_base
+        );
         assert_eq!(s.cycle.research_offers.len(), 3);
         assert!(s.cycle.research_offers.iter().all(|o| !before.contains(o)));
         assert_eq!(

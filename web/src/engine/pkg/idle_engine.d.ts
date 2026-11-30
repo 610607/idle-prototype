@@ -38,6 +38,10 @@ export class WasmEngine {
      */
     preview_surge(tile: number, op: number): string;
     report(id: number): string;
+    /**
+     * The resource table, as JSON (`Engine::resources_json`).
+     */
+    static resources(): string;
     revision(): number;
     save(): string;
     time(): number;
@@ -65,6 +69,7 @@ export interface InitOutput {
     readonly wasmengine_preview_route: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_report: (a: number, b: number) => [number, number];
+    readonly wasmengine_resources: () => [number, number];
     readonly wasmengine_revision: (a: number) => number;
     readonly wasmengine_save: (a: number) => [number, number];
     readonly wasmengine_time: (a: number) => number;

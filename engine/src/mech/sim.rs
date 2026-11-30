@@ -55,7 +55,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         squads: vec![],
         candidates: vec![],
         resources: Default::default(),
-        carry: [0; economy::RES_N],
+        carry: crate::data::Res::zeros(),
         stats: Default::default(),
         core_cut: 0,
         research_offers: vec![],
@@ -149,8 +149,8 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     cy.resources = b.start_resources.clone();
     let perks = &b.org_perks;
     if level >= perks.start_bonus {
-        cy.resources.scrap += b.start_resources.scrap * perks.start_bonus_bp / 10_000;
-        cy.resources.parts += b.start_resources.parts * perks.start_bonus_bp / 10_000;
+        cy.resources
+            .add(&b.start_resources.map(|v| v * perks.start_bonus_bp / 10_000));
     }
     // 快反规章: the first ring starts fully held.
     if level >= perks.rapid_response {

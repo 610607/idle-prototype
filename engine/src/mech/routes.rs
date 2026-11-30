@@ -241,7 +241,7 @@ fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resou
     let mut loot = Resources::default();
     match (t.terrain, t.special) {
         (crate::mech::state::Terrain::Rift, _) => {
-            loot.crystal += b.loot_rift_crystal * r;
+            loot.add(&b.loot_rift.map(|v| v * r));
             if state.rng.chance_bp(b.equip_drop_bp + r as i32 * 150) {
                 let weights: Vec<i32> = c
                     .equipment
@@ -254,14 +254,13 @@ fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resou
             }
         }
         (_, Some(SpecialKind::Cache)) if !t.special_done => {
-            loot.scrap += b.cache_scrap;
-            loot.parts += b.cache_parts;
+            loot.add(&b.cache);
         }
         (_, Some(SpecialKind::Clue)) if !t.special_done => {
-            loot.intel += b.clue_intel;
+            loot.add(&b.clue);
         }
         (_, Some(SpecialKind::Core)) => {}
-        _ => loot.scrap += b.loot_city_scrap * r,
+        _ => loot.add(&b.loot_city.map(|v| v * r)),
     }
     loot
 }
@@ -504,13 +503,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             });
             outcome = report.outcome;
             let y = report.yield_bp as i64;
-            loot = Resources {
-                scrap: loot.scrap * y / 10_000,
-                parts: loot.parts * y / 10_000,
-                intel: loot.intel * y / 10_000,
-                crystal: loot.crystal * y / 10_000,
-                medicine: loot.medicine * y / 10_000,
-            };
+            loot = loot.map(|v| v * y / 10_000);
             if outcome == Outcome::Wipe {
                 drops.clear();
             }
@@ -519,7 +512,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     }
     let patrol = results.is_empty();
     if patrol {
-        loot.scrap += b.patrol_scrap * patrolled;
+        loot.add(&b.patrol_loot.map(|v| v * patrolled));
     }
     // 环线: the whole ring walked, the last step is onto the ground it started from; any other
     // trip walks its way back.
@@ -606,20 +599,16 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
             state.cycle.tile_mut(i as u16).special_done = true;
             state.cycle.stats.core_sealed = true;
             state.cycle.core_cut += b.core_threat_cut;
-            state.gain(&Resources {
-                crystal: b.core_crystal,
-                ..Default::default()
-            });
+            state.gain(&b.core_reward);
             let core = l10n::Text::new(&format!("modifier.{}.core_name", state.cycle.modifier));
             state.event(
                 EventKind::Core,
-                txt!(
+                b.core_reward.args(txt!(
                     "event.core_sealed",
                     core = core,
                     tile = label.clone(),
-                    cut = b.core_threat_cut,
-                    crystal = b.core_crystal
-                ),
+                    cut = b.core_threat_cut
+                )),
                 Some(r.tile),
                 None,
                 None,
@@ -631,14 +620,9 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
         {
             state.cycle.tile_mut(i as u16).special_done = true;
             let text = if special == Some(SpecialKind::Cache) {
-                txt!(
-                    "event.cache",
-                    tile = label.clone(),
-                    scrap = b.cache_scrap,
-                    parts = b.cache_parts
-                )
+                b.cache.args(txt!("event.cache", tile = label.clone()))
             } else {
-                txt!("event.clue", tile = label.clone(), intel = b.clue_intel)
+                b.clue.args(txt!("event.clue", tile = label.clone()))
             };
             state.event(EventKind::Info, text, Some(r.tile), None, None);
         }
@@ -971,7 +955,10 @@ mod tests {
         crate::mech::actions::set_route(&mut s, sq, &[border]).unwrap();
         let trip = s.cycle.squad_at(0).trip.clone().unwrap();
         assert!(trip.patrol && trip.stopped_at.is_none());
-        assert_eq!(trip.loot.scrap, balance().patrol_scrap);
+        assert_eq!(
+            trip.loot[crate::data::Res::get("scrap")],
+            balance().patrol_loot[crate::data::Res::get("scrap")]
+        );
     }
 
     /// The 2×2 block right-below the HQ: the three tiles around it, in walking order.

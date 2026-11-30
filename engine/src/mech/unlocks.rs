@@ -719,11 +719,13 @@ mod tests {
         }
         let d = content().departments.get("dispatch_office").unwrap();
         assert_eq!(department_progress(&s, d), (5, 5));
-        s.cycle.resources.scrap = d.cost.scrap - 1;
+        s.cycle.resources[crate::data::Res::get("scrap")] =
+            d.cost[crate::data::Res::get("scrap")] - 1;
         assert_eq!(apply(&mut s, &found), Err(t!("err.not_enough_materials")));
-        s.cycle.resources.scrap = d.cost.scrap + 7;
+        s.cycle.resources[crate::data::Res::get("scrap")] =
+            d.cost[crate::data::Res::get("scrap")] + 7;
         apply(&mut s, &found).unwrap();
-        assert_eq!(s.cycle.resources.scrap, 7);
+        assert_eq!(s.cycle.resources[crate::data::Res::get("scrap")], 7);
         assert!(s.org.departments.contains("dispatch_office"));
         assert!(system_open(&s, System::Routes));
         assert!(apply(&mut s, &found).is_err(), "only once");
@@ -744,7 +746,7 @@ mod tests {
     #[test]
     fn founded_departments_survive_collapse_and_are_in_place_next_cycle() {
         let mut s = sim::new_map_game(3, 1_000_000, "test", hooks::TUTORIAL_MAP).unwrap();
-        let scrap = s.cycle.resources.scrap;
+        let scrap = s.cycle.resources[crate::data::Res::get("scrap")];
         s.org.departments.insert("dispatch_office".into());
         grant(&mut s, "collapse");
         apply(&mut s, &Command::Collapse).unwrap();
@@ -752,7 +754,11 @@ mod tests {
         let before = unlock_events(&s).len();
         sim::start_map(&mut s, hooks::TUTORIAL_MAP).unwrap();
         assert!(system_open(&s, System::Routes), "in place at the start");
-        assert_eq!(s.cycle.resources.scrap, scrap, "free");
+        assert_eq!(
+            s.cycle.resources[crate::data::Res::get("scrap")],
+            scrap,
+            "free"
+        );
         assert!(s.cycle.done.is_empty(), "the counters are per cycle");
         assert_eq!(unlock_events(&s).len(), before, "nothing new to announce");
         assert!(next(&s, 2).iter().all(|n| n.id != "routes"));
@@ -767,7 +773,7 @@ mod tests {
             dispatch_and_return(&mut s, near);
         }
         assert_eq!(s.cycle.done[&Action::Dispatch], 5);
-        s.cycle.resources.scrap += 100;
+        s.cycle.resources[crate::data::Res::get("scrap")] += 100;
         apply(
             &mut s,
             &Command::FoundDepartment {

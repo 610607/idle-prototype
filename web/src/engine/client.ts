@@ -4,12 +4,14 @@
 import init, { WasmEngine } from './pkg/idle_engine.js';
 import wasmUrl from './pkg/idle_engine_bg.wasm?url';
 import { setBoard } from '../board';
+import { setResources } from '../resources';
 import type {
   AdvancePreview,
   Balance,
   BattleReport,
   Command,
   ContentView,
+  ResourceDef,
   DryRun,
   GarrisonOption,
   RoutePreview,
@@ -60,6 +62,7 @@ export class Game {
     Game.content = JSON.parse(WasmEngine.content()) as ContentView;
     Game.balanceJson = JSON.parse(WasmEngine.balance()) as Balance;
     setBoard(Game.balanceJson.board);
+    setResources(JSON.parse(WasmEngine.resources()) as ResourceDef[]);
     // Debug entry: `?map=tutorial` starts a new game on that fixed map (maps.json), replacing the
     // saved one; the parameter is dropped from the address so a reload keeps playing it. Static
     // hosts may drop query strings: the start screen offers the same choice in the page.

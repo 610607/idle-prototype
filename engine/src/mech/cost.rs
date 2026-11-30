@@ -45,13 +45,7 @@ pub fn grow(v: i64, mult_bp: i64, n: u32) -> i64 {
 
 /// Every resource of `base` grown `n` times.
 pub fn grow_all(base: &Resources, mult_bp: i64, n: u32) -> Resources {
-    Resources {
-        scrap: grow(base.scrap, mult_bp, n),
-        parts: grow(base.parts, mult_bp, n),
-        intel: grow(base.intel, mult_bp, n),
-        crystal: grow(base.crystal, mult_bp, n),
-        medicine: grow(base.medicine, mult_bp, n),
-    }
+    base.map(|v| grow(v, mult_bp, n))
 }
 
 /// What the next claim costs: tiles claimed this cycle so far count (retaking an abandoned tile
@@ -141,10 +135,7 @@ mod tests {
     fn started() -> GameState {
         // The numbers S6 was written with (the tutorial itself is tuned in `maps.json`).
         let tutorial = Some(Costs {
-            claim_base: Resources {
-                scrap: 10,
-                ..Default::default()
-            },
+            claim_base: Resources::of(crate::data::Res::get("scrap"), 10),
             claim_mult_bp: 13_500,
             build_mult_bp: 15_000,
             enclave_hq_bp: 1_000,
@@ -184,34 +175,41 @@ mod tests {
     fn claims_charge_the_growing_price_and_are_refused_when_short() {
         let mut s = started();
         let tiles = ripe(&mut s);
-        s.cycle.resources.scrap = 10 + 14 + 19;
+        s.cycle.resources[crate::data::Res::get("scrap")] = 10 + 14 + 19;
         for (k, want) in [10, 14, 19].into_iter().enumerate() {
-            assert_eq!(claim_price(&s).scrap, want);
+            assert_eq!(claim_price(&s)[crate::data::Res::get("scrap")], want);
             let claim = Command::Claim {
                 tile: tiles[k],
                 garrison: None,
             };
             apply(&mut s, &claim).unwrap();
         }
-        assert_eq!(s.cycle.resources.scrap, 0);
-        assert_eq!(claim_price(&s).scrap, 25);
+        assert_eq!(s.cycle.resources[crate::data::Res::get("scrap")], 0);
+        assert_eq!(claim_price(&s)[crate::data::Res::get("scrap")], 25);
         let claim = Command::Claim {
             tile: tiles[3],
             garrison: None,
         };
-        assert_eq!(apply(&mut s, &claim), Err(t!("err.claim_cost", scrap = 25)));
+        assert_eq!(
+            apply(&mut s, &claim),
+            Err(t!(
+                "err.claim_cost",
+                name = crate::data::Res::get("scrap").name(),
+                n = 25
+            ))
+        );
         assert!(!s.cycle.is_owned(tiles[3]));
-        s.cycle.resources.scrap = 25;
+        s.cycle.resources[crate::data::Res::get("scrap")] = 25;
         apply(&mut s, &claim).unwrap();
-        assert_eq!(s.cycle.resources.scrap, 0);
+        assert_eq!(s.cycle.resources[crate::data::Res::get("scrap")], 0);
     }
 
     #[test]
     fn buildings_of_a_kind_get_dearer_and_housing_stays_free() {
         let mut s = started();
         let tiles = ripe(&mut s);
-        s.cycle.resources.scrap = 10_000;
-        s.cycle.resources.parts = 10_000;
+        s.cycle.resources[crate::data::Res::get("scrap")] = 10_000;
+        s.cycle.resources[crate::data::Res::get("parts")] = 10_000;
         for t in &tiles[..6] {
             apply(
                 &mut s,
@@ -234,12 +232,19 @@ mod tests {
                 },
             )
             .unwrap();
-            assert_eq!(before.scrap - s.cycle.resources.scrap, price.scrap);
-            paid.push(price.scrap);
+            assert_eq!(
+                before[crate::data::Res::get("scrap")]
+                    - s.cycle.resources[crate::data::Res::get("scrap")],
+                price[crate::data::Res::get("scrap")]
+            );
+            paid.push(price[crate::data::Res::get("scrap")]);
         }
         assert_eq!(paid, [30, 45, 68, 102]);
         // Another kind starts from its own base price.
-        assert_eq!(build_price(&s, hooks::CLINIC).unwrap().scrap, 45);
+        assert_eq!(
+            build_price(&s, hooks::CLINIC).unwrap()[crate::data::Res::get("scrap")],
+            45
+        );
         // Back to housing is free, and the next scrapyard is cheaper again.
         let before = s.cycle.resources.clone();
         apply(
@@ -251,7 +256,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(s.cycle.resources, before);
-        assert_eq!(build_price(&s, "scrapyard").unwrap().scrap, 102);
+        assert_eq!(
+            build_price(&s, "scrapyard").unwrap()[crate::data::Res::get("scrap")],
+            102
+        );
     }
 
     #[test]
@@ -267,19 +275,22 @@ mod tests {
         s.org.rules.insert(hooks::RULE_AUTO_CLAIM.into(), true);
         let owned = |s: &GameState| s.cycle.owned_tiles().count();
         let mut rich = s.clone();
-        rich.cycle.resources.scrap = 10_000;
+        rich.cycle.resources[crate::data::Res::get("scrap")] = 10_000;
         sim::run_rules(&mut rich);
         let took = owned(&rich) - owned(&s);
         assert!(took > 0, "something to claim");
-        s.cycle.resources.scrap = 9;
+        s.cycle.resources[crate::data::Res::get("scrap")] = 9;
         let n = owned(&s);
         sim::run_rules(&mut s);
         assert_eq!(owned(&s), n, "cannot pay the first claim");
-        assert_eq!(s.cycle.resources.scrap, 9);
-        s.cycle.resources.scrap = 10 + 14;
+        assert_eq!(s.cycle.resources[crate::data::Res::get("scrap")], 9);
+        s.cycle.resources[crate::data::Res::get("scrap")] = 10 + 14;
         sim::run_rules(&mut s);
         assert_eq!(owned(&s), n + took.min(2));
-        assert!(s.cycle.resources.scrap < 19, "stops when it cannot pay");
+        assert!(
+            s.cycle.resources[crate::data::Res::get("scrap")] < 19,
+            "stops when it cannot pay"
+        );
     }
 
     #[test]
@@ -299,13 +310,23 @@ mod tests {
             .costs
             .clone()
             .unwrap();
-        assert_eq!(claim_price(&t).scrap, c.claim_base.scrap);
+        assert_eq!(
+            claim_price(&t)[crate::data::Res::get("scrap")],
+            c.claim_base[crate::data::Res::get("scrap")]
+        );
         t.cycle.stats.tiles_claimed = 2;
         assert_eq!(
-            claim_price(&t).scrap,
-            grow(c.claim_base.scrap, c.claim_mult_bp, 2)
+            claim_price(&t)[crate::data::Res::get("scrap")],
+            grow(
+                c.claim_base[crate::data::Res::get("scrap")],
+                c.claim_mult_bp,
+                2
+            )
         );
-        assert!(claim_price(&t).scrap > c.claim_base.scrap);
+        assert!(
+            claim_price(&t)[crate::data::Res::get("scrap")]
+                > c.claim_base[crate::data::Res::get("scrap")]
+        );
     }
 
     #[test]
@@ -331,11 +352,14 @@ mod tests {
     fn an_enclave_pays_for_its_distance_and_its_neighbours_do_not() {
         let mut s = started();
         let c = of(&s.cycle);
-        let base = claim_price(&s).scrap;
+        let base = claim_price(&s)[crate::data::Res::get("scrap")];
         // Next to the HQ: the plain price.
         let near = board::neighbors(board::hq()).next().unwrap();
         assert_eq!(enclave_bp(&s.cycle, near), None);
-        assert_eq!(claim_price_at(&s, near).scrap, base);
+        assert_eq!(
+            claim_price_at(&s, near)[crate::data::Res::get("scrap")],
+            base
+        );
         // Three steps out in a straight line, nothing of ours next to it.
         let (x, y) = board::xy(board::hq());
         let far = board::idx(x + 3, y).unwrap();
@@ -344,8 +368,11 @@ mod tests {
         }
         let bp = 3 * c.enclave_hq_bp + 2 * c.enclave_gap_bp;
         assert_eq!(enclave_bp(&s.cycle, far), Some(bp));
-        assert_eq!(claim_price_at(&s, far).scrap, grow(base, 10_000 + bp, 1));
-        assert!(claim_price_at(&s, far).scrap > base);
+        assert_eq!(
+            claim_price_at(&s, far)[crate::data::Res::get("scrap")],
+            grow(base, 10_000 + bp, 1)
+        );
+        assert!(claim_price_at(&s, far)[crate::data::Res::get("scrap")] > base);
         // Once it is ours, the tile beside it joins it at the plain price.
         s.cycle.annex(far);
         let beside = board::idx(x + 4, y).unwrap();

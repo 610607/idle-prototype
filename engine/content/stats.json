@@ -1,0 +1,11 @@
+[
+  { "id": "str" },
+  { "id": "con", "feeds": ["hp", "def"] },
+  { "id": "siz", "feeds": ["hp"] },
+  { "id": "dex", "feeds": ["spd"] },
+  { "id": "app" },
+  { "id": "int", "feeds": ["research"] },
+  { "id": "pow" },
+  { "id": "edu" },
+  { "id": "luk" }
+]

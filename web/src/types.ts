@@ -3,13 +3,22 @@
 export type Tag = 'shock' | 'mark' | 'overload' | 'erosion' | 'shield' | 'fortify';
 export const TAGS: Tag[] = ['shock', 'mark', 'overload', 'erosion', 'shield', 'fortify'];
 
-export interface Resources {
-  scrap: number;
-  parts: number;
-  intel: number;
-  crystal: number;
-  /** 医疗 (absent while 0). */
-  medicine?: number;
+/** An amount of each resource by id (engine `data::Resources`; a resource marked `omit_zero` is
+ *  absent while 0). Which resources there are is `ContentView.resources`. */
+export type Resources = Record<string, number | undefined>;
+
+/** What a rule needs one particular resource for (engine `data::ResRole`). */
+export type ResRole = 'currency' | 'research' | 'healing' | 'rift';
+
+/** One line of the resource table (engine `content/resources.json`). */
+export interface ResourceDef {
+  id: string;
+  icon: string;
+  roles?: ResRole[];
+  /** Has a line of its own, shown once this system is open. */
+  aside?: UnlockSystem;
+  omit_zero?: boolean;
+  name: string;
 }
 
 export type Outcome = 'victory' | 'planned' | 'emergency' | 'wipe';

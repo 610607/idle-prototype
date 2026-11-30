@@ -138,7 +138,11 @@ impl Probes {
         m.insert("squad.outpost.total_h".into(), Some(self.outpost_h as f64));
         m.insert(
             "claim.price_final".into(),
-            Some(idle_engine::mech::cost::claim_price(&e.state).scrap as f64),
+            Some(
+                idle_engine::mech::cost::claim_price(&e.state)
+                    [idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                    as f64,
+            ),
         );
         self.economy.finish(e, hours, m);
         self.pace.finish(m);
@@ -504,7 +508,7 @@ impl Economy {
 
     fn checkpoint(&self, h: i64, m: &mut Metrics) {
         m.insert(format!("intel_in.h{h}"), Some(self.intel_in as f64));
-        for (k, name) in ["scrap", "parts", "intel"].iter().enumerate() {
+        for (k, name) in crate::game::SPENDABLE.iter().enumerate() {
             // Stock in hours of income (net gain over the last 6 hours, production and loot):
             // how long the pile would take to earn again.
             let recent = &self.gains[self.gains.len().saturating_sub(6)..];

@@ -9,10 +9,6 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Resource keys in the order of `EconCalc::income` and `Cycle::carry`.
-pub const RES_KEYS: [&str; RES_N] = ["scrap", "parts", "intel", "crystal", "medicine"];
-pub const RES_N: usize = 5;
-
 /// One track's progress in this cycle.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Track {
@@ -224,7 +220,8 @@ pub struct Persona {
     pub origin_district: Option<u16>,
     #[serde(default)]
     pub origin_prof: Option<String>,
-    pub stats: [i32; 9],
+    /// One per attribute (`stats.json` order).
+    pub stats: Vec<i32>,
     pub traits: Vec<String>,
     /// Traits grown from experience (do not use rarity slots).
     #[serde(default)]
@@ -477,7 +474,7 @@ pub struct Trip {
     /// A hard fight (`Command::Assault`): every tile fought, a loss always sends the squad to rest.
     #[serde(default)]
     pub forced: bool,
-    /// No hostile tile fought: the trip only walked owned ground (yields `patrol_scrap`).
+    /// No hostile tile fought: the trip only walked owned ground (yields `patrol_loot`).
     #[serde(default)]
     pub patrol: bool,
     /// Who went (the members standing when it set out) and their health when it is back; written
@@ -684,9 +681,10 @@ pub struct Cycle {
     /// Pool first, then the queue beyond `pool_cap` (never dropped).
     pub candidates: Vec<Candidate>,
     pub resources: Resources,
-    /// Fractional production carried between hours (x10000).
-    #[serde(default)]
-    pub carry: [i64; RES_N],
+    /// Fractional production carried between hours (x10000), one per resource
+    /// (`resources.json` order).
+    #[serde(default = "crate::data::Res::zeros")]
+    pub carry: Vec<i64>,
     pub stats: CycleStats,
     #[serde(default)]
     pub core_cut: i32,

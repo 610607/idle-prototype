@@ -108,6 +108,11 @@ impl WasmEngine {
         Engine::balance_json()
     }
 
+    /// The resource table, as JSON (`Engine::resources_json`).
+    pub fn resources() -> String {
+        Engine::resources_json()
+    }
+
     /// Parse-check a command without running it (lets the client validate saved macros).
     pub fn parse_command(json: &str) -> bool {
         serde_json::from_str::<Command>(json).is_ok()

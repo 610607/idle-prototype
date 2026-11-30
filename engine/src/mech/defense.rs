@@ -263,17 +263,11 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     if held {
         state.cycle.stats.surges_held += 1;
         let residue = if state.cycle.tile(tile).terrain == Terrain::Rift {
-            crate::data::Resources {
-                crystal: b.rift_residue_crystal,
-                ..Default::default()
-            }
+            &b.rift_residue
         } else {
-            crate::data::Resources {
-                intel: b.surge_residue_intel,
-                ..Default::default()
-            }
+            &b.surge_residue
         };
-        state.gain(&residue);
+        state.gain(residue);
         if let Some(d) = district {
             let dd = state.cycle.district_mut(d);
             dd.trust = (dd.trust + 1).min(100);

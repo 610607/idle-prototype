@@ -58,7 +58,7 @@ fn fixture(key: &str, name: &str, atk: i32, skills: &[&str], effects: Vec<Senten
         spd: 0,
         ap: 0,
         pp: 1,
-        stats: [55; 9],
+        stats: idle_engine::data::Stat::flat(55),
         skills: skills.iter().map(|s| s.to_string()).collect(),
         orders: vec![],
         effects: effects.into_iter().map(|e| (key.into(), e)).collect(),

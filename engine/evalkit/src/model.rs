@@ -133,7 +133,7 @@ pub fn profile() -> Profile {
         spd: 1,
         ap: 0,
         pp: 0,
-        stats: [50; 9],
+        stats: idle_engine::data::Stat::flat(50),
         skills: vec![],
         orders: vec![],
         effects: vec![],

@@ -99,10 +99,35 @@ pub struct Summary {
     pub doctrines: usize,
     pub reactions: u64,
     pub lit: usize,
-    pub scrap: i64,
-    pub parts: i64,
-    pub intel: i64,
-    pub crystal: i64,
+    /// The stock line's resources (those without a line of their own), keyed by resource id.
+    #[serde(flatten)]
+    pub stock: Stock,
+}
+
+/// Resource amounts keyed by resource id, in `resources.json` order (`Summary::stock`).
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Stock(pub Vec<(String, i64)>);
+
+impl Serialize for Stock {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut m = s.serialize_map(Some(self.0.len()))?;
+        for (k, v) in &self.0 {
+            m.serialize_entry(k, v)?;
+        }
+        m.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Stock {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let m: std::collections::BTreeMap<String, i64> = Deserialize::deserialize(d)?;
+        Ok(Stock(
+            crate::data::Res::all()
+                .filter_map(|r| m.get(r.id()).map(|v| (r.id().to_string(), *v)))
+                .collect(),
+        ))
+    }
 }
 
 /// One item of a visit's actions. `id` and `label` are set for menu picks (`label` is an
@@ -438,10 +463,12 @@ pub fn summarize(e: &mut Engine) -> Summary {
         doctrines: v.research.held.len(),
         reactions: e.state.cycle.reactions.values().map(|n| *n as u64).sum(),
         lit: v.research.codex.iter().filter(|c| c.seen).count(),
-        scrap: v.resources.scrap,
-        parts: v.resources.parts,
-        intel: v.resources.intel,
-        crystal: v.resources.crystal,
+        stock: Stock(
+            crate::data::Res::all()
+                .filter(|r| r.def().aside.is_none())
+                .map(|r| (r.id().to_string(), v.resources[r]))
+                .collect(),
+        ),
     }
 }
 

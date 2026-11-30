@@ -5,8 +5,13 @@ pub mod board;
 pub mod defs;
 pub mod hooks;
 pub mod maps;
+pub mod res;
 pub mod sentence;
+pub mod stat;
 pub mod unlocks;
+
+pub use res::{Res, ResDef, ResRole, Resources};
+pub use stat::{Stat, StatRole};
 
 pub use board::board;
 
@@ -199,54 +204,6 @@ pub enum TakenMode {
 #[serde(rename_all = "snake_case")]
 pub enum Gauge {
     Shield,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Stat {
-    Str,
-    Con,
-    Siz,
-    Dex,
-    App,
-    Int,
-    Pow,
-    Edu,
-    Luk,
-}
-
-impl Stat {
-    pub const ALL: [Stat; 9] = [
-        Stat::Str,
-        Stat::Con,
-        Stat::Siz,
-        Stat::Dex,
-        Stat::App,
-        Stat::Int,
-        Stat::Pow,
-        Stat::Edu,
-        Stat::Luk,
-    ];
-    #[inline]
-    pub fn idx(self) -> usize {
-        self as usize
-    }
-    pub fn id(self) -> &'static str {
-        match self {
-            Stat::Str => "str",
-            Stat::Con => "con",
-            Stat::Siz => "siz",
-            Stat::Dex => "dex",
-            Stat::App => "app",
-            Stat::Int => "int",
-            Stat::Pow => "pow",
-            Stat::Edu => "edu",
-            Stat::Luk => "luk",
-        }
-    }
-    pub fn name(self) -> String {
-        crate::l10n::tr(&format!("stat.{}.name", self.id()))
-    }
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -476,93 +433,6 @@ impl EnemyDef {
 // ---------------------------------------------------------------------------
 // Economy content
 // ---------------------------------------------------------------------------
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Resources {
-    #[serde(default)]
-    pub scrap: i64,
-    #[serde(default)]
-    pub parts: i64,
-    #[serde(default)]
-    pub intel: i64,
-    #[serde(default)]
-    pub crystal: i64,
-    /// 医疗: what healing operatives costs (`mech::medic`).
-    #[serde(default, skip_serializing_if = "is_zero_i64")]
-    pub medicine: i64,
-}
-
-fn is_zero_i64(v: &i64) -> bool {
-    *v == 0
-}
-
-impl Resources {
-    pub fn covers(&self, cost: &Resources) -> bool {
-        self.scrap >= cost.scrap
-            && self.parts >= cost.parts
-            && self.intel >= cost.intel
-            && self.crystal >= cost.crystal
-            && self.medicine >= cost.medicine
-    }
-    pub fn sub(&mut self, cost: &Resources) {
-        self.scrap -= cost.scrap;
-        self.parts -= cost.parts;
-        self.intel -= cost.intel;
-        self.crystal -= cost.crystal;
-        self.medicine -= cost.medicine;
-    }
-    pub fn add(&mut self, other: &Resources) {
-        self.scrap += other.scrap;
-        self.parts += other.parts;
-        self.intel += other.intel;
-        self.crystal += other.crystal;
-        self.medicine += other.medicine;
-    }
-    pub fn get(&self, key: &str) -> i64 {
-        match key {
-            "scrap" => self.scrap,
-            "parts" => self.parts,
-            "intel" => self.intel,
-            "crystal" => self.crystal,
-            "medicine" => self.medicine,
-            _ => 0,
-        }
-    }
-    /// Each amount held down to `cap`'s (a stock already above it is left as it is).
-    pub fn cap_to(&mut self, before: &Resources, cap: &Resources) {
-        let f = |now: i64, was: i64, cap: i64| if now > cap { was.max(cap) } else { now };
-        self.scrap = f(self.scrap, before.scrap, cap.scrap);
-        self.parts = f(self.parts, before.parts, cap.parts);
-        self.intel = f(self.intel, before.intel, cap.intel);
-        self.crystal = f(self.crystal, before.crystal, cap.crystal);
-        self.medicine = f(self.medicine, before.medicine, cap.medicine);
-    }
-    pub fn add_key(&mut self, key: &str, v: i64) {
-        match key {
-            "scrap" => self.scrap += v,
-            "parts" => self.parts += v,
-            "intel" => self.intel += v,
-            "crystal" => self.crystal += v,
-            "medicine" => self.medicine += v,
-            _ => {}
-        }
-    }
-    /// True when every component is at least half of `cost` (used for "half-affordable" reveals).
-    pub fn half_covers(&self, cost: &Resources) -> bool {
-        self.scrap * 2 >= cost.scrap
-            && self.parts * 2 >= cost.parts
-            && self.intel * 2 >= cost.intel
-            && self.crystal * 2 >= cost.crystal
-            && self.medicine * 2 >= cost.medicine
-    }
-    pub fn is_zero(&self) -> bool {
-        self.scrap == 0
-            && self.parts == 0
-            && self.intel == 0
-            && self.crystal == 0
-            && self.medicine == 0
-    }
-}
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -960,8 +830,8 @@ pub struct Balance {
     pub threat_levels: Vec<i64>,
     /// Most of each resource the stores hold; income past it is lost.
     pub storage_cap: Resources,
-    /// Scrap a patrol brings back per owned border tile it walks (a squad stopped at a wall).
-    pub patrol_scrap: i64,
+    /// What a patrol brings back per owned border tile it walks (a squad stopped at a wall).
+    pub patrol_loot: Resources,
     /// 暗轨调防: seconds per step from headquarters a squad takes, once, to take up a route based
     /// on ground of ours that is cut off from headquarters (`routes::outpost`).
     pub deploy_step_secs: i64,
@@ -993,15 +863,20 @@ pub struct Balance {
     pub trust_start: i32,
     pub trust_policy: i32,
     pub hq_power: i32,
-    pub hire_cost_scrap: i64,
+    /// A hire's price in the currency (`ResRole::Currency`).
+    pub hire_cost: i64,
     pub start_resources: Resources,
-    pub rift_crystal: [i64; 3],
+    /// What an owned rift puts out each hour by dial, in the rift resource (`ResRole::Rift`).
+    pub rift_yield: [i64; 3],
     pub rift_surge_bp: [i32; 3],
-    pub loot_city_scrap: i64,
-    pub loot_rift_crystal: i64,
+    /// Loot of a won city / rift tile, times its attack level.
+    pub loot_city: Resources,
+    pub loot_rift: Resources,
     pub equip_drop_bp: i32,
-    pub salvage_parts: i64,
-    pub surge_residue_intel: i64,
+    /// What a duplicate item turns into.
+    pub salvage: Resources,
+    /// Left behind by a surge held off an ordinary tile.
+    pub surge_residue: Resources,
     pub contiguity_trust: i32,
     pub contiguity_output_bp: i32,
     pub militia_base_hp: i32,
@@ -1010,8 +885,10 @@ pub struct Balance {
     pub militia_atk_per_2: i32,
     pub hq_guard_hp: i32,
     pub hq_guard_atk: i32,
-    pub rift_residue_crystal: i64,
-    pub core_crystal: i64,
+    /// Left behind by a surge held off a rift.
+    pub rift_residue: Resources,
+    /// Sealing the core.
+    pub core_reward: Resources,
     /// Score points taken off the threat once the core is sealed.
     pub core_threat_cut: i32,
     pub sealed_slots: usize,
@@ -1071,9 +948,9 @@ pub struct Balance {
     pub warden_max: i32,
     /// Talent gain per retired instructor of that profession in the district, x10000.
     pub instructor_talent_bp: i32,
-    pub cache_scrap: i64,
-    pub cache_parts: i64,
-    pub clue_intel: i64,
+    /// A supply cache / a clue tile, the first time it is won.
+    pub cache: Resources,
+    pub clue: Resources,
     /// Share of a trip's loot brought back after an emergency retreat / a wipe, x10000.
     pub yield_emergency_bp: i32,
     pub yield_wipe_bp: i32,
@@ -1185,7 +1062,8 @@ pub struct ScoreDef {
     pub rift: i64,
     /// For the sealed core.
     pub core: i64,
-    /// Resources in stock: one point per this many of each (stock counts low).
+    /// Resources in stock: one point per this many of each (stock counts low); a resource left
+    /// out (zero) does not count.
     pub stock_div: Resources,
 }
 
@@ -1203,13 +1081,8 @@ impl Default for ScoreDef {
             contiguous: 5,
             rift: 15,
             core: 120,
-            stock_div: Resources {
-                scrap: 50,
-                parts: 10,
-                intel: 20,
-                crystal: 5,
-                medicine: 0,
-            },
+            // No stock counts unless `balance.json` says how much of each makes a point.
+            stock_div: Resources::default(),
         }
     }
 }
@@ -1381,6 +1254,11 @@ impl Content {
 /// Every content file, embedded once: `load` parses them and `fingerprint` hashes them.
 const FILES: &[(&str, &str)] = &[
     ("tags.json", include_str!("../../content/tags.json")),
+    (
+        "resources.json",
+        include_str!("../../content/resources.json"),
+    ),
+    ("stats.json", include_str!("../../content/stats.json")),
     ("skills.json", include_str!("../../content/skills.json")),
     ("traits.json", include_str!("../../content/traits.json")),
     (
@@ -1755,6 +1633,15 @@ pub fn validate() -> Vec<String> {
     let c = content();
     let mut errs = hooks::check(c);
     errs.extend(c.balance.board.check());
+    errs.extend(res::check());
+    errs.extend(stat::check());
+    for f in &c.facilities {
+        for k in f.output.keys() {
+            if Res::named(k).is_none() {
+                errs.push(format!("facility {}: output {k} is not a resource", f.id));
+            }
+        }
+    }
     if c.balance.board != *board() {
         errs.push("balance.json board: patched after the board was first read".into());
     }

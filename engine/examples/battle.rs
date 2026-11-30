@@ -16,7 +16,7 @@ fn ally(class: &str, key: &str) -> UnitSpec {
         spd: cl.base.spd,
         ap: cl.base.ap,
         pp: cl.base.pp,
-        stats: [55; 9],
+        stats: idle_engine::data::Stat::flat(55),
         skills: cl.skills.clone(),
         orders: idle_engine::data::sentence::orders_of(&cl.gambits),
         effects: vec![],

@@ -945,7 +945,10 @@ pub fn timeline(seed: u64, persona: Persona, hours: i64) {
             cy.manned_squads().count(),
             cy.roster_size(),
             cy.tiles().filter(|&(i, _)| cy.is_claimable(i)).count(),
-            [r.scrap, r.parts, r.intel, r.crystal],
+            idle_engine::data::Res::all()
+                .filter(|x| x.def().aside.is_none())
+                .map(|x| r[x])
+                .collect::<Vec<_>>(),
             armory.join(" "),
             warden
         );

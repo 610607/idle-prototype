@@ -3,7 +3,7 @@
 
 use crate::data::board;
 use crate::data::sentence::When;
-use crate::data::{balance, content, Gambit, OrgPerks, Resources, Stat, Tag};
+use crate::data::{balance, content, Gambit, OrgPerks, Res, ResRole, Resources, Stat, Tag};
 use crate::mech::actions;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::operative::{self, Derived, RARITY_NAMES};
@@ -149,7 +149,7 @@ pub struct OpView {
     pub rarity: u8,
     pub rarity_name: &'static str,
     pub origin: String,
-    pub stats: [i32; 9],
+    pub stats: Vec<i32>,
     pub derived: Derived,
     pub traits: Vec<TraitView>,
     pub growing: Vec<GrowingView>,
@@ -618,7 +618,7 @@ pub struct SquadView {
     /// the medicine the 用药线 spends on the squad, per hour of real time x100 (scrap, parts,
     /// intel, crystal, medicine), waits for the downed counted in. Absent without a standing route.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub net_per_hour: Option<[i64; crate::mech::economy::RES_N]>,
+    pub net_per_hour: Option<Vec<i64>>,
     /// 整圈耗药超标: the medicine stock pays for only this many more laps of the route
     /// (`LapsPreview::med_laps_left`). Absent when it holds.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -978,8 +978,9 @@ pub fn research_view(state: &GameState) -> ResearchView {
         reroll_ok: active
             && !cy.research_offers.is_empty()
             && !crate::mech::doctrine::pool(state).is_empty()
-            && cy.resources.scrap >= crate::mech::doctrine::reroll_cost(state),
-        affordable: active && cy.resources.intel >= cost,
+            && cy.resources[Res::with(ResRole::Currency)]
+                >= crate::mech::doctrine::reroll_cost(state),
+        affordable: active && cy.resources[Res::with(ResRole::Research)] >= cost,
         left: if active {
             crate::mech::doctrine::pool(state).len()
         } else {
@@ -1107,7 +1108,8 @@ pub struct View {
     pub previews: Vec<PreviewView>,
     pub resources: Resources,
     /// Income per hour x100 per resource (scrap, parts, intel, crystal, medicine).
-    pub income: [i64; crate::mech::economy::RES_N],
+    /// One per resource (`resources.json` order).
+    pub income: Vec<i64>,
     /// 电力 (supply, demand, efficiency bp); absent while locked.
     #[serde(skip_serializing_if = "Gated::closed")]
     pub power: Gated<(i32, i32, i32)>,
@@ -1550,7 +1552,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         rarity: op.persona().rarity,
         rarity_name: RARITY_NAMES[op.persona().rarity.min(3) as usize],
         origin: op.persona().origin.render(),
-        stats: op.persona().stats,
+        stats: op.persona().stats.clone(),
         derived: operative::derived(op, state.cycle.equipment(op)),
         traits,
         growing,
@@ -1590,7 +1592,7 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
     };
     let open = crate::mech::unlocks::system_open(state, crate::data::unlocks::System::Medicine);
     let heal = (open && !h.full()).then(|| {
-        let have = state.cycle.resources.medicine;
+        let have = state.cycle.resources[Res::with(ResRole::Healing)];
         let step = (h.max as i64 * balance().heal_step_pct.max(1) as i64 / 100).max(1) as i32;
         let mut steps = Vec::new();
         let mut hp = h.hp - h.hp % step + step;
@@ -1887,7 +1889,7 @@ pub fn build(
             modifier: None,
             previews,
             resources: Resources::default(),
-            income: [0; crate::mech::economy::RES_N],
+            income: Res::zeros(),
             power: Gated::new(open(System::Power), || (0, 0, 10_000)),
             threat: Gated::new(open(System::Threat), || {
                 crate::mech::pressure::reading(state)
@@ -1919,7 +1921,7 @@ pub fn build(
             events,
             org,
             results: Gated::new(open(System::Score), || sim::cycle_results(state)),
-            hire_cost: b.hire_cost_scrap,
+            hire_cost: b.hire_cost,
             research: Gated::new(open(System::Research) || open(System::Codex), || {
                 research_view(state)
             }),
@@ -2147,7 +2149,7 @@ pub fn build(
             once: s.once,
             advance: s.advance.as_ref().map(|a| advance_view(state, s.id, a)),
             parked: s.parked.clone(),
-            net_per_hour: laps.get(&s.id).map(|l| l.per_hour),
+            net_per_hour: laps.get(&s.id).map(|l| l.per_hour.clone()),
             med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
         })
         .collect();
@@ -2389,7 +2391,9 @@ pub fn build(
         });
     } else {
         let cost = crate::mech::doctrine::research_cost(state);
-        if cy.resources.intel >= cost && !crate::mech::doctrine::pool(state).is_empty() {
+        if cy.resources[Res::with(ResRole::Research)] >= cost
+            && !crate::mech::doctrine::pool(state).is_empty()
+        {
             pending.push(PendingView {
                 kind: "research",
                 text: t!("view.pending.research_ready", cost = cost),
@@ -2429,7 +2433,7 @@ pub fn build(
 
     // Per hour of real time: a fixed map's hour of output comes `output_mult` times an hour.
     let mult = pace.output_mult;
-    let income = calc.income.map(|v| v * mult / 100);
+    let income: Vec<i64> = calc.income.iter().map(|v| v * mult / 100).collect();
     let fixed = fixed_map(state);
     View {
         time: state.time,
@@ -2470,7 +2474,7 @@ pub fn build(
         events,
         org,
         results: Gated::new(open(System::Score), || sim::cycle_results(state)),
-        hire_cost: b.hire_cost_scrap,
+        hire_cost: b.hire_cost,
         research: Gated::new(open(System::Research) || open(System::Codex), || {
             research_view(state)
         }),
@@ -2528,25 +2532,7 @@ pub fn content_view() -> ContentView {
         tags: c.tags.clone(),
         professions: c.professions.clone(),
         facilities: c.facilities.clone(),
-        stats: Stat::ALL
-            .iter()
-            .map(|s| {
-                (
-                    match s {
-                        Stat::Str => "str",
-                        Stat::Con => "con",
-                        Stat::Siz => "siz",
-                        Stat::Dex => "dex",
-                        Stat::App => "app",
-                        Stat::Int => "int",
-                        Stat::Pow => "pow",
-                        Stat::Edu => "edu",
-                        Stat::Luk => "luk",
-                    },
-                    s.name(),
-                )
-            })
-            .collect(),
+        stats: Stat::all().map(|s| (s.id(), s.name())).collect(),
         skills: c
             .skills
             .values()
@@ -2569,4 +2555,23 @@ pub fn content_view() -> ContentView {
         policies: c.policies.clone(),
         rift_kinds: c.rift_kinds.clone(),
     }
+}
+
+/// The resource table (`resources.json`) for the client, in order, with each name. Apart from
+/// `content_view`, whose shape stays as it was.
+pub fn resources_view() -> Vec<ResourceView> {
+    Res::all()
+        .map(|r| ResourceView {
+            def: r.def().clone(),
+            name: r.name(),
+        })
+        .collect()
+}
+
+/// One line of the resource table, for the client.
+#[derive(Serialize)]
+pub struct ResourceView {
+    #[serde(flatten)]
+    pub def: crate::data::ResDef,
+    pub name: String,
 }

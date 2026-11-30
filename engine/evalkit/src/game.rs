@@ -21,10 +21,14 @@ pub fn fightable(st: &GameState) -> impl Iterator<Item = u16> + '_ {
         .map(|(i, _)| i)
 }
 
-/// Scrap, parts and intel in stock.
+/// The resources the stock metrics follow (`stock_h.<id>`, `eval/metrics.json`). Named here,
+/// not read from the resource table: each one is a registered metric.
+pub const SPENDABLE: [&str; 3] = ["scrap", "parts", "intel"];
+
+/// The `SPENDABLE` resources in stock.
 pub fn spendable(st: &GameState) -> [i64; 3] {
     let r = &st.cycle.resources;
-    [r.scrap, r.parts, r.intel]
+    SPENDABLE.map(|id| r[idle_engine::data::Res::get(id)])
 }
 
 /// Members of every non-empty squad as battle units (before doctrines; `route_battle` adds them).

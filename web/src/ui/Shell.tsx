@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { PendingView, Resources, View } from '../types';
+import type { PendingView, View } from '../types';
 import { adjacent } from '../board';
-import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, RES_KEYS, RES_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { resKeys, resName, resIcon, resWith } from '../resources';
+import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { TilePanel } from './TileSheet';
@@ -31,14 +32,14 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
           <Icon id="garrison" />
           <span className="num">{land}</span>
         </Gauge>
-        {RES_KEYS.map((k, i) => {
+        {resKeys().map((k, i) => {
           const cap = game.balance.storage_cap[k] ?? 0;
           const have = view.resources[k] ?? 0;
-          if (sparse && k !== 'scrap' && !have && !view.income[i]) return null;
+          if (sparse && k !== resWith('currency') && !have && !view.income[i]) return null;
           const full = have >= cap;
           return (
-            <Gauge key={k} value={have} res={k} className={'res-item' + (full ? ' bad' : '')} title={full ? t('app.res.full', { name: RES_NAMES[k], cap }) : RES_NAMES[k]}>
-              <Icon id={`res-${k}`} />
+            <Gauge key={k} value={have} res={k} className={'res-item' + (full ? ' bad' : '')} title={full ? t('app.res.full', { name: resName(k), cap }) : resName(k)}>
+              <Icon id={resIcon(k)} />
               <span className="num">{have}</span>
               {view.income[i] ? <span className="rate">{fmtIncome(view, view.income[i]!)}</span> : null}
             </Gauge>
@@ -151,8 +152,8 @@ function IdlePill() {
                 <b className="small">{t('shell.idle.away', { t: fmtIn(away.secs) })}</b>
                 <div className="row wrap small" style={{ gap: 8 }}>
                   {away.res.map((x) => (
-                    <span key={x.key} className={'row num ' + (x.n > 0 ? 'good' : 'bad')} style={{ gap: 2 }} title={RES_NAMES[x.key]}>
-                      <Icon id={`res-${x.key}`} size={14} />
+                    <span key={x.key} className={'row num ' + (x.n > 0 ? 'good' : 'bad')} style={{ gap: 2 }} title={resName(x.key)}>
+                      <Icon id={resIcon(x.key)} size={14} />
                       {t(x.n > 0 ? 'shell.idle.gain' : 'shell.idle.loss', { n: Math.abs(x.n) })}
                     </span>
                   ))}
@@ -179,7 +180,7 @@ function IdlePill() {
                           : t('shell.idle.standby');
                   // 每小时净产出 of the standing route, from the engine's laps run ahead (x100).
                   const net = s.net_per_hour;
-                  const rates = net ? RES_KEYS.map((k, j) => ({ k, v: net[j] ?? 0 })).filter((x) => x.v !== 0) : [];
+                  const rates = net ? resKeys().map((k, j) => ({ k, v: net[j] ?? 0 })).filter((x) => x.v !== 0) : [];
                   return (
                     <div key={s.id} className="stack" style={{ gap: 0 }}>
                       <div className="row" style={{ gap: 6 }}>
@@ -191,8 +192,8 @@ function IdlePill() {
                         <div className="row wrap tiny muted" style={{ gap: 8 }} title={t('shell.idle.rate_hint')}>
                           <span>{t('shell.idle.rate')}</span>
                           {rates.map((x) => (
-                            <span key={x.k} className="row num" style={{ gap: 2 }} title={RES_NAMES[x.k]}>
-                              <Icon id={`res-${x.k}`} size={12} />
+                            <span key={x.k} className="row num" style={{ gap: 2 }} title={resName(x.k)}>
+                              <Icon id={resIcon(x.k)} size={12} />
                               {fmtRate(x.v)}
                             </span>
                           ))}
@@ -233,7 +234,7 @@ function IdlePill() {
                   <button className="todo go" disabled={!r.affordable} onClick={() => run({ cmd: 'research' })}>
                     <Icon id="trait-book" size={16} />
                     <span className="ellipsis grow">{t('shell.idle.research_draw')}</span>
-                    <Cost cost={{ intel: r.cost } as Resources} have={view.resources} />
+                    <Cost cost={{ [resWith('research')]: r.cost }} have={view.resources} />
                   </button>
                 ) : null}
                 {cands.map((c) => (

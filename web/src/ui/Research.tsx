@@ -1,5 +1,6 @@
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
+import { resIcon, resWith } from '../resources';
 import type { DoctrineView, Tag } from '../types';
 import { Section, TagChip, shows, useCtx } from './common';
 
@@ -52,7 +53,7 @@ function Draw() {
   const r = view.research;
   if (!r) return null;
   return (
-    <Section title={t('research.draw.title')} icon="trait-book" tone="elec" hint={t('research.draw.intel', { n: view.resources.intel })}>
+    <Section title={t('research.draw.title')} icon="trait-book" tone="elec" hint={t('research.draw.intel', { n: view.resources[resWith('research')] ?? 0 })}>
       {r.offers.length ? (
         <>
           <div className="small muted" style={{ marginBottom: 6 }}>
@@ -69,7 +70,7 @@ function Draw() {
           </div>
           <div className="row" style={{ marginTop: 8 }}>
             <button className="btn small" disabled={!r.reroll_ok} onClick={() => run({ cmd: 'reroll' })}>
-              <Icon id="res-scrap" size={14} /> {t('research.draw.reroll', { n: r.reroll_cost })}
+              <Icon id={resIcon(resWith('currency'))} size={14} /> {t('research.draw.reroll', { n: r.reroll_cost })}
             </button>
             <span className="small faint">{t('research.draw.reroll_note')}</span>
           </div>

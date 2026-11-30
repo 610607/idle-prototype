@@ -236,8 +236,8 @@ mod tests {
     fn a_building_gains_a_level_once_its_district_specialises() {
         let (mut s, a, b) = started();
         let up = Command::UpgradeBuilding { tile: a };
-        s.cycle.resources.scrap = 10_000;
-        s.cycle.resources.parts = 10_000;
+        s.cycle.resources[crate::data::Res::get("scrap")] = 10_000;
+        s.cycle.resources[crate::data::Res::get("parts")] = 10_000;
         // Homes have no levels; one scrapyard alone is no specialty yet.
         s.cycle.tile_mut(a).former = None;
         assert!(apply(&mut s, &Command::UpgradeBuilding { tile: b }).is_err());
@@ -250,7 +250,10 @@ mod tests {
         let cost = balance().building_upgrade.costs[0].clone();
         apply(&mut s, &up).unwrap();
         assert_eq!(s.cycle.building_level(a), 2);
-        assert_eq!(s.cycle.resources.scrap, 10_000 - cost.scrap);
+        assert_eq!(
+            s.cycle.resources[crate::data::Res::get("scrap")],
+            10_000 - cost[crate::data::Res::get("scrap")]
+        );
         // Level three asks for tier two.
         assert_eq!(next_level(&s.cycle, a), Step::NeedsTier(2));
         // The level goes with the building.

@@ -206,7 +206,9 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     // A candidate the player can take.
     let v = e.view();
     for c in v.candidates.iter() {
-        if c.cost <= v.resources.scrap && try_cmd(e, walk, Command::Hire { candidate: c.id }) {
+        if c.cost <= v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+            && try_cmd(e, walk, Command::Hire { candidate: c.id })
+        {
             did = true;
         }
     }
@@ -233,14 +235,22 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     }
     // Heal whoever is home and below two thirds, as far as the medicine goes.
     let v = e.view();
-    if v.shows(System::Medicine) && v.resources.medicine > 0 {
+    if v.shows(System::Medicine)
+        && v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Healing)] > 0
+    {
         for o in &v.operatives {
             let h = &o.health;
             let hurt = h.down || h.hp * 3 < h.max * 2;
             // Worth a click: it heals fully, or at least a third of the way.
             let worth = |x: &idle_engine::client::view::HealView| {
                 x.reach > h.hp
-                    && (x.full <= v.resources.medicine || v.resources.medicine * 3 >= x.full)
+                    && (x.full
+                        <= v.resources
+                            [idle_engine::data::Res::with(idle_engine::data::ResRole::Healing)]
+                        || v.resources
+                            [idle_engine::data::Res::with(idle_engine::data::ResRole::Healing)]
+                            * 3
+                            >= x.full)
             };
             if hurt
                 && h.heal.as_ref().is_some_and(worth)

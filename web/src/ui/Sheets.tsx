@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
+import { resKeys, resName, resIcon, resWith } from '../resources';
 import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../types';
-import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, RES_KEYS, RES_NAMES, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
+import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
 
 // ---------------------------------------------------------------------------
@@ -90,7 +91,7 @@ function HealBlock({ o }: { o: OpView }) {
   const h = o.health;
   // A squad member heals from the squad card; only someone outside a squad heals here.
   const heal = o.assignment.t === 'squad' ? undefined : h.heal;
-  const have = view.resources.medicine ?? 0;
+  const have = view.resources[resWith('healing')] ?? 0;
   return (
     <div style={{ margin: '6px 0' }}>
       <HpBar o={o} />
@@ -838,10 +839,10 @@ function TripBlock({ squad }: { squad: number }) {
       </div>
       <div className="row wrap small" style={{ gap: 10, marginTop: 6 }}>
         <span className="muted">{t('sheets.trip.loot')}</span>
-        {RES_KEYS.filter((k) => (trip.loot[k] ?? 0) > 0).map((k) => (
+        {resKeys().filter((k) => (trip.loot[k] ?? 0) > 0).map((k) => (
           <span key={k} className="res-item">
-            <Icon id={`res-${k}`} size={14} />
-            {RES_NAMES[k]} <span className="num">{trip.loot[k]}</span>
+            <Icon id={resIcon(k)} size={14} />
+            {resName(k)} <span className="num">{trip.loot[k]}</span>
           </span>
         ))}
         {trip.drops.map((d, k) => (

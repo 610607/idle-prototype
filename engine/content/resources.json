@@ -1,0 +1,7 @@
+[
+  { "id": "scrap", "icon": "res-scrap", "roles": ["currency"] },
+  { "id": "parts", "icon": "res-parts" },
+  { "id": "intel", "icon": "res-intel", "roles": ["research"] },
+  { "id": "crystal", "icon": "res-crystal", "roles": ["rift"] },
+  { "id": "medicine", "icon": "res-medicine", "roles": ["healing"], "aside": "medicine", "omit_zero": true }
+]

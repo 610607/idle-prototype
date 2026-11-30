@@ -276,9 +276,12 @@ impl Bot {
                 let cost = if op.persona().special.is_some() {
                     0
                 } else {
-                    b.hire_cost_scrap
+                    b.hire_cost
                 };
-                if st.cycle.resources.scrap < cost + HIRE_RESERVE {
+                if st.cycle.resources
+                    [idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                    < cost + HIRE_RESERVE
+                {
                     continue;
                 }
                 for (squad, members, tiles) in &squads {

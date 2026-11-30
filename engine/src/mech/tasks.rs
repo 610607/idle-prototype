@@ -101,9 +101,12 @@ mod tests {
             .unwrap();
         let sq = s.cycle.squad_at(0).id;
         crate::mech::actions::set_route(&mut s, sq, &[n]).unwrap();
-        let scrap = s.cycle.resources.scrap;
+        let scrap = s.cycle.resources[crate::data::Res::get("scrap")];
         claim(&mut s, "route").unwrap();
-        assert_eq!(s.cycle.resources.scrap, scrap + 30);
+        assert_eq!(
+            s.cycle.resources[crate::data::Res::get("scrap")],
+            scrap + 30
+        );
         assert!(claim(&mut s, "route").is_err(), "pays once");
         assert_eq!(open(&s)[0].id, "win");
     }

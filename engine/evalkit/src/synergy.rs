@@ -111,7 +111,7 @@ pub fn member(class: &str, sample: u64, slot: u32, traits: Traits) -> Operative 
     };
     let mut op = operative::generate(&mut rng, slot, class, &origin);
     op.persona_mut().rarity = 1;
-    for s in Stat::ALL {
+    for s in Stat::all() {
         op.persona_mut().stats[s.idx()] = 47 + 4 + cl.bias.get(&s).copied().unwrap_or(0);
     }
     match traits {

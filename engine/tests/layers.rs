@@ -537,3 +537,61 @@ fn mechanics_do_not_branch_on_definition_ids() {
         bad,
     );
 }
+
+/// The ids of one table file (`content/<file>`), in file order.
+fn table_ids(file: &str) -> Vec<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("content")
+        .join(file);
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// Resources and attributes are data (`resources.json`, `stats.json`, docs/design-v2-decouple.md
+/// R3): the mechanics name neither by id. A rule that needs one particular resource asks for the
+/// one with a role (`Res::with(ResRole::…)`), a fixed reward is a resource list in
+/// `balance.json`, and an attribute counts through what it feeds (`Stat::feeding`). Looks for the
+/// ids as string literals, as field names (`.scrap`), as enum variants (`Stat::Con`), and for
+/// arrays as long as either table.
+#[test]
+fn mechanics_name_no_resource_or_attribute() {
+    let res = table_ids("resources.json");
+    let stats = table_ids("stats.json");
+    let ids: Vec<&String> = res.iter().chain(&stats).collect();
+    let lens = [format!(";{}]", res.len()), format!(";{}]", stats.len())];
+    let mut bad = Vec::new();
+    for (f, n, raw, c) in mech_lines() {
+        let at = format!("{f}:{n}: {}", raw.trim());
+        for lit in raw.split('"').skip(1).step_by(2) {
+            if ids.iter().any(|id| *id == lit) {
+                bad.push(at.clone());
+            }
+        }
+        let words: Vec<&str> = c.split(|ch: char| !ident(ch) && ch != ':').collect();
+        for id in &ids {
+            if !accesses(&c, id).is_empty() {
+                bad.push(at.clone());
+            }
+            let mut variant = id.to_string();
+            variant[..1].make_ascii_uppercase();
+            if words.iter().any(|w| *w == format!("Stat::{variant}")) {
+                bad.push(at.clone());
+            }
+        }
+        let flat: String = c.split_whitespace().collect();
+        if lens.iter().any(|p| flat.contains(p.as_str())) {
+            bad.push(at.clone());
+        }
+    }
+    bad.dedup();
+    report(
+        "a resource or attribute named in the mechanics layer (give the table a role, put the \
+         amounts in balance.json, or count through `feeds`)",
+        bad,
+    );
+}

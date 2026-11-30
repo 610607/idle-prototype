@@ -8,7 +8,7 @@
 //! 不花医疗）；回城后读条（[`stand_up`]）。用药线（[`med_line`]）是一条常设规则：在家、血量
 //! 低于线的人自动治满，医疗不会因此低于保留线。
 
-use crate::data::{balance, content};
+use crate::data::{balance, content, Res, ResRole};
 use crate::mech::battle::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::operative;
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
@@ -202,7 +202,8 @@ pub fn heal(
     if !h.down && target <= h.hp {
         return Err(t!("err.heal.not_more"));
     }
-    let have = state.cycle.resources.medicine;
+    let healing = Res::with(ResRole::Healing);
+    let have = state.cycle.resources[healing];
     let from = if h.down { h.max } else { h.max - h.hp };
     let mut to = h.max - target;
     if heal_cost(h.max, from, to) > have {
@@ -222,7 +223,7 @@ pub fn heal(
         to = lo;
     }
     let cost = heal_cost(h.max, from, to);
-    state.cycle.resources.medicine -= cost;
+    state.cycle.resources[healing] -= cost;
     set_record(
         state,
         id,
@@ -457,7 +458,7 @@ pub fn med_line(state: &mut GameState) {
             continue;
         }
         let cost = cost_to(&h, h.max);
-        if state.cycle.resources.medicine - cost < line.reserve {
+        if state.cycle.resources[Res::with(ResRole::Healing)] - cost < line.reserve {
             if !state.cycle.med_short && state.tide_log.is_none() {
                 state.cycle.med_short = true;
                 let name = state.op(id).unwrap().persona().name.clone();

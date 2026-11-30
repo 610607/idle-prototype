@@ -10,7 +10,7 @@ use crate::client::api::{Engine, RoutePreview};
 use crate::client::view::{OpView, View};
 use crate::data::board::{self};
 use crate::data::unlocks::System;
-use crate::data::{content, Act, Cond, Gambit, Stat, Tag, Target};
+use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
 use crate::mech::battle::Outcome;
 use crate::mech::commands::Command;
 use crate::mech::state::{Dial, Phase};
@@ -282,24 +282,27 @@ pub fn outcome(o: Option<Outcome>) -> String {
     })
 }
 
+/// An amount of one resource, as "废材120".
+fn res_item(r: Res, n: i64) -> String {
+    t!("cli.armory.cost", name = r.name(), n = n)
+}
+
 /// A cost as "废材120 晶体30": the nonzero resources only.
 fn cost_text(c: &crate::data::Resources) -> String {
-    let parts: Vec<String> = [
-        ("scrap", c.scrap),
-        ("parts", c.parts),
-        ("intel", c.intel),
-        ("crystal", c.crystal),
-    ]
-    .iter()
-    .filter(|(_, n)| *n > 0)
-    .map(|(k, n)| {
-        t!(
-            "cli.armory.cost",
-            name = t!(&format!("delta.res.{k}")),
-            n = n
-        )
-    })
-    .collect();
+    let parts: Vec<String> = c
+        .iter()
+        .filter(|(_, n)| *n > 0)
+        .map(|(r, n)| res_item(r, n))
+        .collect();
+    parts.join(" ")
+}
+
+/// A building's price, as "废材60 零件0": every resource some facility costs, zero or not.
+fn build_cost_text(c: &crate::data::Resources) -> String {
+    let parts: Vec<String> = Res::all()
+        .filter(|&r| content().facilities.iter().any(|f| f.cost[r] != 0))
+        .map(|r| res_item(r, c[r]))
+        .collect();
     parts.join(" ")
 }
 
@@ -579,8 +582,7 @@ fn op_line(o: &OpView, own: bool) -> String {
         spd = d.spd,
         status = o.status
     )];
-    let stats: Vec<String> = Stat::ALL
-        .iter()
+    let stats: Vec<String> = Stat::all()
         .map(|s| t!("cli.op.stat", name = s.name(), n = o.stats[s.idx()]))
         .collect();
     out.push(t!(
@@ -1057,66 +1059,66 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     // A fast map counts per minute and leaves out what it has none of; a random map keeps the
     // old hourly line.
     let per_min = v.pace.is_some_and(|p| p.hour_secs() < 3600);
+    // The stock line holds every resource without a line of its own; one with its own line
+    // (`aside`) gets it once its system is open.
+    let aside = |r: Res| r.def().aside.is_some_and(|sys| v.shows(sys));
     if per_min {
         let rate_min = |x: i64| format!("{:.1}", x as f64 / 6000.0);
         let mut parts = vec![];
-        for (k, key) in crate::mech::economy::RES_KEYS.iter().enumerate() {
-            let have = match k {
-                0 => res.scrap,
-                1 => res.parts,
-                2 => res.intel,
-                3 => res.crystal,
-                _ => res.medicine,
-            };
-            // Medicine has its own line once healing is open.
-            if k == 4 && v.shows(System::Medicine) {
+        for r in Res::all() {
+            let (have, income) = (res[r], v.income[r.idx()]);
+            if aside(r) {
                 continue;
             }
-            if k == 0 || have > 0 || v.income[k] > 0 {
+            if r.is(ResRole::Currency) || have > 0 || income > 0 {
                 parts.push(t!(
                     "cli.board.res_item",
-                    name = t!(&format!("delta.res.{key}")),
+                    name = r.name(),
                     n = have,
-                    rate = rate_min(v.income[k])
+                    rate = rate_min(income)
                 ));
             }
         }
         line(&mut o, t!("cli.board.res_min", list = parts.join(" ")));
-        if v.shows(System::Medicine) {
+        for r in Res::all().filter(|&r| aside(r)) {
             line(
                 &mut o,
                 t!(
-                    "cli.board.medicine_min",
-                    n = res.medicine,
-                    rate = rate_min(v.income[4])
+                    "cli.board.res_aside_min",
+                    name = r.name(),
+                    n = res[r],
+                    rate = rate_min(v.income[r.idx()])
                 ),
             );
         }
     } else {
+        let stock = || Res::all().filter(|r| r.def().aside.is_none());
+        let have: Vec<String> = stock().map(|r| res_item(r, res[r])).collect();
+        let rates: Vec<String> = stock()
+            .map(|r| t!("cli.board.res_rate", rate = rate(v.income[r.idx()])))
+            .collect();
         line(
             &mut o,
             t!(
                 "cli.board.res",
-                scrap = res.scrap,
-                parts = res.parts,
-                intel = res.intel,
-                crystal = res.crystal,
-                is = rate(v.income[0]),
-                ip = rate(v.income[1]),
-                ii = rate(v.income[2]),
-                ic = rate(v.income[3])
+                list = have.join(" "),
+                rates = rates.join("/")
             ),
         );
-        if res.medicine > 0 || v.income[4] > 0 || v.shows(System::Medicine) {
-            line(
-                &mut o,
-                t!(
-                    "cli.board.medicine",
-                    n = res.medicine,
-                    rate = rate(v.income[4]),
-                    cap = crate::data::balance().storage_cap.medicine
-                ),
-            );
+        for r in Res::all().filter(|r| r.def().aside.is_some()) {
+            let income = v.income[r.idx()];
+            if res[r] > 0 || income > 0 || aside(r) {
+                line(
+                    &mut o,
+                    t!(
+                        "cli.board.res_aside",
+                        name = r.name(),
+                        n = res[r],
+                        rate = rate(income),
+                        cap = crate::data::balance().storage_cap[r]
+                    ),
+                );
+            }
         }
     }
     if v.med_line.is_open() {
@@ -1140,33 +1142,25 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         );
     }
     let cap = &crate::data::balance().storage_cap;
-    let full = |have: i64, cap: i64| {
-        if have >= cap {
-            t!("cli.board.cap_full")
-        } else {
-            String::new()
-        }
-    };
+    let stock = || Res::all().filter(|r| r.def().aside.is_none());
     // With systems still locked the storage cap only matters once a stock gets near it.
-    let near_cap = res.scrap * 2 >= cap.scrap
-        || res.parts * 2 >= cap.parts
-        || res.intel * 2 >= cap.intel
-        || res.crystal * 2 >= cap.crystal;
+    let near_cap = stock().any(|r| res[r] * 2 >= cap[r]);
     if v.locked.is_empty() || near_cap {
-        line(
-            &mut o,
-            t!(
-                "cli.board.cap",
-                scrap = cap.scrap,
-                parts = cap.parts,
-                intel = cap.intel,
-                crystal = cap.crystal,
-                fs = full(res.scrap, cap.scrap),
-                fp = full(res.parts, cap.parts),
-                fi = full(res.intel, cap.intel),
-                fc = full(res.crystal, cap.crystal)
-            ),
-        );
+        let list: Vec<String> = stock()
+            .map(|r| {
+                t!(
+                    "cli.board.cap_item",
+                    name = r.name(),
+                    n = cap[r],
+                    full = if res[r] >= cap[r] {
+                        t!("cli.board.cap_full")
+                    } else {
+                        String::new()
+                    }
+                )
+            })
+            .collect();
+        line(&mut o, t!("cli.board.cap", list = list.join(" ")));
     }
     if v.power.is_open() {
         line(
@@ -1342,7 +1336,13 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     .map(|x| format!("{}{}", x.label, outcome(Some(x.outcome))))
                     .collect();
                 let mut text = if trip.patrol {
-                    t!("cli.board.trip_patrol", scrap = trip.loot.scrap)
+                    t!(
+                        "cli.board.trip_patrol",
+                        loot = match cost_text(&trip.loot) {
+                            x if x.is_empty() => res_item(Res::with(ResRole::Currency), 0),
+                            x => x,
+                        }
+                    )
                 } else if r.is_empty() {
                     t!("cli.board.trip_none", outcome = outcome(Some(trip.outcome)))
                 } else {
@@ -1905,8 +1905,7 @@ pub fn info(e: &mut Engine) -> String {
                     name = f.name,
                     jobs = f.jobs,
                     power = f.power,
-                    scrap = f.cost.scrap,
-                    parts = f.cost.parts,
+                    cost = build_cost_text(&f.cost),
                     desc = f.desc
                 ),
             );
@@ -2174,12 +2173,11 @@ fn laps_line(l: &crate::client::api::LapsPreview) -> String {
 /// 每小时净产出 of a squad's standing route (per minute on a fast map), and 整圈耗药超标 when the
 /// medicine runs out within a few laps.
 fn net_line(s: &crate::client::view::SquadView, per_min: bool) -> Option<String> {
-    let net = s.net_per_hour?;
-    let parts: Vec<String> = crate::mech::economy::RES_KEYS
-        .iter()
-        .zip(net)
+    let net = s.net_per_hour.as_ref()?;
+    let parts: Vec<String> = Res::all()
+        .zip(net.iter().copied())
         .filter(|(_, x)| *x != 0)
-        .map(|(key, x)| {
+        .map(|(r, x)| {
             let v = if per_min {
                 x as f64 / 6000.0
             } else {
@@ -2187,7 +2185,7 @@ fn net_line(s: &crate::client::view::SquadView, per_min: bool) -> Option<String>
             };
             t!(
                 "cli.board.net_item",
-                name = t!(&format!("delta.res.{key}")),
+                name = r.name(),
                 v = format!("{v:+.1}")
             )
         })
@@ -2653,7 +2651,12 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         }
     }
     // Hires the player can pay for.
-    for c in v.candidates.iter().filter(|c| v.resources.scrap >= c.cost) {
+    let currency = Res::with(ResRole::Currency);
+    for c in v
+        .candidates
+        .iter()
+        .filter(|c| v.resources[currency] >= c.cost)
+    {
         let o = &c.op;
         let traits: Vec<String> = o.traits.iter().map(|x| x.name.clone()).collect();
         m.push(Item {
@@ -2735,8 +2738,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 idle = idle,
                 jobs = f.jobs,
                 power = f.power,
-                scrap = f.cost.scrap,
-                parts = f.cost.parts,
+                cost = build_cost_text(&f.cost),
                 deltas = none_or(&deltas, &t!("cli.sep.comma")),
                 desc = f
                     .category
@@ -2771,8 +2773,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 tile = x.label,
                 level = u.level + 1,
                 pct = u.next_pct,
-                scrap = cost.scrap,
-                parts = cost.parts
+                cost = build_cost_text(cost)
             ),
             cmd: Command::UpgradeBuilding { tile: x.i },
         });
@@ -2856,7 +2857,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if h.reach <= o.health.hp && !(o.health.down && h.reach > 0) {
             continue;
         }
-        let have = v.resources.medicine;
+        let have = v.resources[Res::with(ResRole::Healing)];
         let label = if h.full <= have {
             t!(
                 "cli.menu.heal_full",
@@ -3039,8 +3040,14 @@ pub fn summary(e: &mut Engine) -> String {
     let st = e.state.cycle.stats.clone();
     let lit = v.research.codex.iter().filter(|c| c.seen).count();
     let held: Vec<String> = v.research.held.iter().map(|d| d.name.clone()).collect();
+    // The currency and what research costs, keyed by resource id.
+    let stock: Vec<String> = [ResRole::Currency, ResRole::Research]
+        .map(Res::with)
+        .iter()
+        .map(|&r| format!("{}={}", r.id(), v.resources[r]))
+        .collect();
     format!(
-        "h={} owned={} ring={} held={} lost={} alerts={} exp={} ops={} doctrines={} reactions={} lit={} scrap={} intel={} [{}]",
+        "h={} owned={} ring={} held={} lost={} alerts={} exp={} ops={} doctrines={} reactions={} lit={} {} [{}]",
         hour(e, &v),
         v.tiles.iter().filter(|x| x.owned).count(),
         st.max_ring,
@@ -3052,8 +3059,7 @@ pub fn summary(e: &mut Engine) -> String {
         held.len(),
         e.state.cycle.reactions.values().sum::<u32>(),
         lit,
-        v.resources.scrap,
-        v.resources.intel,
+        stock.join(" "),
         held.join(",")
     )
 }
@@ -3229,7 +3235,7 @@ mod tests {
         assert!(!text.contains("cli."), "unresolved key in:\n{text}");
         for o in &v.operatives {
             assert!(text.contains(&o.origin));
-            for s in Stat::ALL {
+            for s in Stat::all() {
                 assert!(text.contains(&t!("cli.op.stat", name = s.name(), n = o.stats[s.idx()])));
             }
             assert!(o.growing.iter().all(|g| text.contains(&g.hint)));

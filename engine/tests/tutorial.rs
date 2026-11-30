@@ -95,7 +95,10 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
     assert_eq!(s.cycle.members(sq).collect::<Vec<_>>(), vec![ops[0].id.0]);
     assert_eq!(s.cycle.owned_tiles().collect::<Vec<_>>(), vec![hq(s)]);
     let res = &s.cycle.resources;
-    assert!(res.scrap < balance().start_resources.scrap);
+    assert!(
+        res[idle_engine::data::Res::get("scrap")]
+            < balance().start_resources[idle_engine::data::Res::get("scrap")]
+    );
     // The plots know what they used to be, and the ring does not decide how hard a tile is.
     let formers: Vec<&str> = s
         .cycle
@@ -175,13 +178,13 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
     }
     let hourly = idle_engine::mech::economy::calc(&e.state).income[0];
     assert!(hourly > 0);
-    let start = e.state.cycle.resources.scrap;
+    let start = e.state.cycle.resources[idle_engine::data::Res::get("scrap")];
     let mut t = e.state.time;
     let mut seen = vec![];
     for _ in 0..12 {
         t += 1;
         e.advance(t);
-        seen.push(e.state.cycle.resources.scrap - start);
+        seen.push(e.state.cycle.resources[idle_engine::data::Res::get("scrap")] - start);
     }
     // Nothing comes in between settlements; something comes at each one.
     let first = (5 - T0 % 5) % 5;
@@ -191,7 +194,7 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
         e.advance(t);
     }
     // Six settlements (one hour of the map) bring in exactly one hourly amount.
-    let gained = e.state.cycle.resources.scrap - start;
+    let gained = e.state.cycle.resources[idle_engine::data::Res::get("scrap")] - start;
     assert_eq!(gained, hourly / 10_000, "{seen:?}");
     // The view counts per hour of real time.
     let v = e.view();
@@ -278,13 +281,16 @@ fn claim(e: &mut Engine, tile: u16) {
         );
         e.advance(t);
     }
-    let before = e.state.cycle.resources.scrap;
+    let before = e.state.cycle.resources[idle_engine::data::Res::get("scrap")];
     e.command(&Command::Claim {
         tile,
         garrison: None,
     })
     .unwrap();
-    assert_eq!(before - e.state.cycle.resources.scrap, price.scrap);
+    assert_eq!(
+        before - e.state.cycle.resources[idle_engine::data::Res::get("scrap")],
+        price[idle_engine::data::Res::get("scrap")]
+    );
 }
 
 fn win_and_claim(e: &mut Engine, tile: u16) {
@@ -434,16 +440,16 @@ fn the_vanguard_carries_wounds_until_the_clinic_heals_them() {
     assert!(e.allows(&heal));
     assert!(e.view().operatives[0].health.heal.is_some(), "cost preview");
     let before = medic::health(&e.state, id).unwrap();
-    let med = e.state.cycle.resources.medicine;
+    let med = e.state.cycle.resources[idle_engine::data::Res::get("medicine")];
     assert!(med > 0, "a small stock to start with");
     e.command(&heal).unwrap();
     let after = medic::health(&e.state, id).unwrap();
     assert!(after.hp > before.hp);
-    assert!(e.state.cycle.resources.medicine < med);
+    assert!(e.state.cycle.resources[idle_engine::data::Res::get("medicine")] < med);
     // The clinic makes more.
     let t = e.state.time;
     e.advance(t + 60);
-    assert!(e.state.cycle.resources.medicine > 0);
+    assert!(e.state.cycle.resources[idle_engine::data::Res::get("medicine")] > 0);
 }
 
 /// Chapter one's opening by hand: five dispatches (each fights once and the squad stands by),
@@ -489,13 +495,15 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     // Claims get dearer: 8, 10, 13 scrap for the first three (maps.json costs, ×1.25).
     let mut prices = vec![];
     for tile in ["I10", "G10", "H9"].map(at) {
-        prices.push(e.view().claim_price.unwrap().scrap);
+        prices.push(e.view().claim_price.unwrap()[idle_engine::data::Res::get("scrap")]);
         let d = dept(&mut e);
         assert_eq!((d.have, d.need), (dispatched(&e).min(5), 5));
         win_and_claim(&mut e, tile);
         // Heal between fights with what the clinic makes, as a player would.
         let id = e.state.cycle.members(sq).next().unwrap();
-        if e.allows(&Command::Heal { op: id, hp: None }) && e.state.cycle.resources.medicine > 0 {
+        if e.allows(&Command::Heal { op: id, hp: None })
+            && e.state.cycle.resources[idle_engine::data::Res::get("medicine")] > 0
+        {
             e.command(&Command::Heal { op: id, hp: None }).unwrap();
         }
     }
@@ -530,9 +538,12 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     }
     let d = dept(&mut e);
     assert!(d.ready && d.can_found, "{:?}", e.state.cycle.resources);
-    let scrap = e.state.cycle.resources.scrap;
+    let scrap = e.state.cycle.resources[idle_engine::data::Res::get("scrap")];
     e.command(&found).unwrap();
-    assert_eq!(scrap - e.state.cycle.resources.scrap, d.cost.scrap);
+    assert_eq!(
+        scrap - e.state.cycle.resources[idle_engine::data::Res::get("scrap")],
+        d.cost[idle_engine::data::Res::get("scrap")]
+    );
     let v = e.view();
     assert!(v.shows(System::Routes));
     assert!(dept(&mut e).founded);
@@ -760,22 +771,28 @@ fn a_long_absence_on_the_tutorial_is_capped() {
     win_and_claim(&mut e, at("I10"));
     let cap = content().map(hooks::TUTORIAL_MAP).unwrap().offline_cap_secs;
     assert!(cap > 0);
-    let scrap = e.state.cycle.resources.scrap;
+    let scrap = e.state.cycle.resources[idle_engine::data::Res::get("scrap")];
     let t = e.state.time;
     let target = t + 30 * 24 * 3600;
     e.advance(target);
     assert_eq!(e.state.time, target);
-    let gained = e.state.cycle.resources.scrap - scrap;
+    let gained = e.state.cycle.resources[idle_engine::data::Res::get("scrap")] - scrap;
     // The scrapyard ran for the capped time (storage caps it), not for a month.
     assert!(gained > 0);
     let mut short = tutorial(0);
     win_and_claim(&mut short, at("I10"));
     short.advance(t + cap);
-    assert_eq!(short.state.cycle.resources.scrap - scrap, gained);
+    assert_eq!(
+        short.state.cycle.resources[idle_engine::data::Res::get("scrap")] - scrap,
+        gained
+    );
     // And it goes on afterwards: the next settlement still comes.
     let before = e.state.cycle.resources.clone();
     e.advance(target + 60);
-    assert!(e.state.cycle.resources.scrap >= before.scrap);
+    assert!(
+        e.state.cycle.resources[idle_engine::data::Res::get("scrap")]
+            >= before[idle_engine::data::Res::get("scrap")]
+    );
 }
 
 /// 正式街区 are capped on the tutorial (`maps.json` zoning): the first district claimed into is

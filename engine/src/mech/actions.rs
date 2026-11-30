@@ -3,7 +3,7 @@
 
 use crate::data::board;
 use crate::data::hooks;
-use crate::data::{balance, content, FacilityKind};
+use crate::data::{balance, content, FacilityKind, Res, ResRole};
 use crate::mech::battle::{self, BattleKind};
 use crate::mech::economy;
 use crate::mech::operative;
@@ -44,8 +44,8 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     let first = !t.ever_owned;
     let deepest_before = crate::mech::pressure::research_level(&state.cycle);
     let price = crate::mech::cost::claim_price_at(state, tile);
-    if !state.cycle.resources.covers(&price) {
-        return Err(t!("err.claim_cost", scrap = price.scrap));
+    if let Some(r) = state.cycle.resources.short_of(&price) {
+        return Err(t!("err.claim_cost", name = r.name(), n = price[r]));
     }
     state.cycle.resources.sub(&price);
     {
@@ -320,10 +320,11 @@ pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
         .special
         .is_some();
     let cost = hire_cost(&state.cycle.candidates[pos], is_special);
-    if state.cycle.resources.scrap < cost {
+    let currency = Res::with(ResRole::Currency);
+    if state.cycle.resources[currency] < cost {
         return Err(t!("err.not_enough_scrap"));
     }
-    state.cycle.resources.scrap -= cost;
+    state.cycle.resources[currency] -= cost;
     let c = state.cycle.candidates.remove(pos);
     let op = state
         .cycle
@@ -358,12 +359,12 @@ pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
     Ok(())
 }
 
-/// What hiring this candidate costs in scrap: nothing for specials and scripted walk-ins.
+/// What hiring this candidate costs in the currency: nothing for specials and scripted walk-ins.
 pub fn hire_cost(c: &crate::mech::state::Candidate, special: bool) -> i64 {
     if special || c.free {
         0
     } else {
-        balance().hire_cost_scrap
+        balance().hire_cost
     }
 }
 

@@ -352,7 +352,10 @@ impl Bot {
                 let price = idle_engine::mech::cost::claim_price_at(&e.state, i);
                 let have = &e.state.cycle.resources;
                 if price != Resources::default()
-                    && (have.scrap - price.scrap < CLAIM_RESERVE || !have.covers(&price))
+                    && (have[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                        - price[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                        < CLAIM_RESERVE
+                        || !have.covers(&price))
                 {
                     break;
                 }
@@ -381,7 +384,8 @@ impl Bot {
         let mut roster = v.operatives.len();
         for c in &v.candidates {
             if roster < cap
-                && v.resources.scrap >= c.cost + HIRE_RESERVE
+                && v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                    >= c.cost + HIRE_RESERVE
                 && self.act(e, &Command::Hire { candidate: c.id }).is_ok()
             {
                 roster += 1;
@@ -646,9 +650,17 @@ impl Bot {
                     let u = t.upgrade.as_ref().filter(|u| u.affordable)?;
                     let cost = u.cost.as_ref()?;
                     // Parts are what an armory breakthrough is short of: keep enough for one.
-                    let spare = v.resources.scrap - cost.scrap >= ARM_RESERVE
-                        && v.resources.parts - cost.parts >= PARTS_RESERVE;
-                    spare.then_some((cost.scrap, t.i))
+                    let spare = v.resources
+                        [idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                        - cost[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                        >= ARM_RESERVE
+                        && v.resources[idle_engine::data::Res::get("parts")]
+                            - cost[idle_engine::data::Res::get("parts")]
+                            >= PARTS_RESERVE;
+                    spare.then_some((
+                        cost[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)],
+                        t.i,
+                    ))
                 })
                 .min();
             let Some((_, tile)) = pick else { break };
@@ -690,7 +702,8 @@ impl Bot {
             );
         }
         let v = e.view();
-        let mut have = v.resources.medicine;
+        let mut have =
+            v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Healing)];
         let line = v.med_line.below_pct.max(1) as i64;
         for o in v
             .operatives
@@ -1057,11 +1070,22 @@ impl Bot {
             let pick = v
                 .armory
                 .iter()
-                .filter(|a| a.affordable && v.resources.scrap - a.cost.scrap >= ARM_RESERVE)
+                .filter(|a| {
+                    a.affordable
+                        && v.resources
+                            [idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                            - a.cost
+                                [idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                            >= ARM_RESERVE
+                })
                 .min_by_key(|a| {
                     let militia = a.target == ArmoryTarget::Militia;
                     let weight = if militia != losing { 2 } else { 1 };
-                    (a.next != "breakthrough", a.cost.scrap * weight)
+                    (
+                        a.next != "breakthrough",
+                        a.cost[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                            * weight,
+                    )
                 })
                 .map(|a| a.id.clone());
             let Some(track) = pick else { return };
@@ -1112,7 +1136,8 @@ impl Bot {
                 && best.id != "react"
                 && self.rerolled != Some(draw)
                 && v.research.reroll_ok
-                && v.resources.scrap >= v.research.reroll_cost + REROLL_RESERVE
+                && v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
+                    >= v.research.reroll_cost + REROLL_RESERVE
             {
                 self.rerolled = Some(draw);
                 if self.act(e, &Command::Reroll).is_ok() {

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Game } from '../engine/client';
 import { t, tn } from '../i18n';
 import { board } from '../board';
+import { resKeys } from '../resources';
 import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board, WASH } from './Board';
-import { awaySummary, ConfirmDialog, GameCtx, LapsLine, OUTCOME_NAMES, RES_KEYS, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
+import { awaySummary, ConfirmDialog, GameCtx, LapsLine, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
 import { fx, FxLayer } from './Fx';
 import { BuildPanel, PlaceBanner } from './Build';
 import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, RosterPanel, SquadsPanel, TideStrip } from './Panels';
@@ -64,7 +65,7 @@ function celebrate(prev: View, next: View) {
     const p = prev.squads.find((x) => x.id === s.id);
     const last = s.last;
     if (!last || !p || p.last?.end === last.end) continue;
-    const items = RES_KEYS.filter((k) => (last.loot[k] ?? 0) > 0).map((k) => ({ res: k, n: last.loot[k]! }));
+    const items = resKeys().filter((k) => (last.loot[k] ?? 0) > 0).map((k) => ({ res: k, n: last.loot[k]! }));
     const from = last.results[last.results.length - 1]?.tile ?? last.walked[last.walked.length - 1] ?? hq;
     if (items.length && from !== undefined) fx.emit({ kind: 'fly', tile: from, items });
   }

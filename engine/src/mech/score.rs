@@ -73,11 +73,12 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         .sum();
     let r = &cy.resources;
     let d = &w.stock_div;
-    let per = |v: i64, div: i64| v.max(0) / div.max(1);
-    let stock = per(r.scrap, d.scrap)
-        + per(r.parts, d.parts)
-        + per(r.intel, d.intel)
-        + per(r.crystal, d.crystal);
+    // A resource without a divisor does not count.
+    let stock = r
+        .iter()
+        .filter(|&(k, _)| d[k] > 0)
+        .map(|(k, v)| v.max(0) / d[k])
+        .sum::<i64>();
     let item = |id, key, group, value| Item {
         id,
         key,
@@ -164,29 +165,25 @@ mod tests {
         s.cycle.resources = cap.clone();
         let score = total(&s);
         let threat = crate::mech::pressure::threat(&s);
-        s.gain(&Resources {
-            scrap: 500,
-            parts: 50,
-            intel: 50,
-            crystal: 50,
-            medicine: 50,
-        });
+        s.gain(&cap.map(|_| 50));
+        s.gain(&Resources::of(crate::data::Res::get("scrap"), 500));
         assert_eq!(s.cycle.resources, cap, "income past the cap is lost");
         assert_eq!(total(&s), score);
         assert_eq!(crate::mech::pressure::threat(&s), threat);
         // Spending makes room again; stock already above the cap is not taken away.
-        s.cycle.resources.scrap -= 100;
-        s.gain(&Resources {
-            scrap: 30,
-            ..Default::default()
-        });
-        assert_eq!(s.cycle.resources.scrap, cap.scrap - 70);
-        s.cycle.resources.parts = cap.parts + 40;
-        s.gain(&Resources {
-            parts: 5,
-            ..Default::default()
-        });
-        assert_eq!(s.cycle.resources.parts, cap.parts + 40);
+        s.cycle.resources[crate::data::Res::get("scrap")] -= 100;
+        s.gain(&Resources::of(crate::data::Res::get("scrap"), 30));
+        assert_eq!(
+            s.cycle.resources[crate::data::Res::get("scrap")],
+            cap[crate::data::Res::get("scrap")] - 70
+        );
+        s.cycle.resources[crate::data::Res::get("parts")] =
+            cap[crate::data::Res::get("parts")] + 40;
+        s.gain(&Resources::of(crate::data::Res::get("parts"), 5));
+        assert_eq!(
+            s.cycle.resources[crate::data::Res::get("parts")],
+            cap[crate::data::Res::get("parts")] + 40
+        );
     }
 
     #[test]

@@ -8,15 +8,13 @@
 use crate::data::board;
 use crate::data::hooks;
 use crate::data::sentence::MapMark;
-use crate::data::{balance, content, FacilityKind};
+use crate::data::{balance, content, FacilityKind, Res, ResRole};
 use crate::mech::operative::{self, Origin};
 use crate::mech::query::Built;
 use crate::mech::state::{Candidate, Dial, EventKind, GameState, SpecialKind, Terrain};
 use crate::{l10n, txt};
 use serde::Serialize;
 use std::collections::BTreeMap;
-
-pub use crate::mech::state::{RES_KEYS, RES_N};
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct FacilityCalc {
@@ -62,20 +60,25 @@ pub struct EconCalc {
     pub power_bp: i32,
     pub districts: Vec<DistrictCalc>,
     pub facilities: Vec<FacilityCalc>,
-    /// Income per hour x10000.
-    pub income: [i64; RES_N],
-    pub rift_crystal: i64,
+    /// Income per hour x10000, one per resource (`resources.json` order).
+    pub income: Vec<i64>,
+    /// What the owned rifts put out per hour, in the rift resource (`ResRole::Rift`).
+    pub rift: i64,
 }
 
+/// Where an output key (a resource id) goes in `EconCalc::income`.
 fn key_idx(k: &str) -> usize {
-    RES_KEYS.iter().position(|x| *x == k).unwrap_or(0)
+    Res::named(k).map(Res::idx).unwrap_or(0)
 }
 
 pub fn calc(state: &GameState) -> EconCalc {
     let c = content();
     let b = balance();
     let cy = &state.cycle;
-    let mut out = EconCalc::default();
+    let mut out = EconCalc {
+        income: Res::zeros(),
+        ..EconCalc::default()
+    };
     // What stands on each tile, looked up once: the loops below ask many times per tile.
     let built: Vec<Built<'_>> = cy.tiles().map(|(i, _)| cy.building(i)).collect();
     let facility_on = |t: u16| built[t as usize].facility();
@@ -230,10 +233,10 @@ pub fn calc(state: &GameState) -> EconCalc {
             continue;
         }
         if let (true, false, Some(r)) = (cy.is_owned(i), cy.is_alert(i), &t.rift) {
-            out.rift_crystal += b.rift_crystal[r.dial.idx()];
+            out.rift += b.rift_yield[r.dial.idx()];
         }
     }
-    out.income[3] += out.rift_crystal * 10_000;
+    out.income[Res::with(ResRole::Rift).idx()] += out.rift * 10_000;
 
     // 4. Trust targets and talent rates.
     for dc in out.districts.iter_mut() {
@@ -379,8 +382,8 @@ pub fn settle(state: &mut GameState, hour: bool) {
     let per_hour = crate::mech::pace::of(&state.cycle).settles_per_hour();
     let whole = pay(&mut state.cycle.carry, &calc.income, per_hour);
     let mut income = crate::data::Resources::default();
-    for k in 0..RES_N {
-        income.add_key(RES_KEYS[k], whole[k]);
+    for r in Res::all() {
+        income[r] += whole[r.idx()];
     }
     state.gain(&income);
     if hour {
@@ -391,10 +394,10 @@ pub fn settle(state: &mut GameState, hour: bool) {
 /// One settlement's whole resources out of an hourly income (x10000), `per_hour` settlements to
 /// the hour. The carry is in 1/10000 of a resource times `per_hour`, so each settlement adds the
 /// full hourly rate and an hour's settlements together pay out exactly the hourly amount.
-pub fn pay(carry: &mut [i64; RES_N], income: &[i64; RES_N], per_hour: i64) -> [i64; RES_N] {
+pub fn pay(carry: &mut [i64], income: &[i64], per_hour: i64) -> Vec<i64> {
     let unit = 10_000 * per_hour.max(1);
-    let mut out = [0; RES_N];
-    for k in 0..RES_N {
+    let mut out = vec![0; income.len()];
+    for k in 0..income.len() {
         let total = carry[k] + income[k];
         out[k] = total / unit;
         carry[k] = total % unit;
@@ -719,16 +722,17 @@ mod tests {
     fn short_settlements_add_up_to_the_hour() {
         let income = [37_000, 12_345, 9_999, 250_001, 4_321];
         for per_hour in [1, 6, 720] {
-            let (mut carry, mut hourly) = ([0; RES_N], [0; RES_N]);
-            let (mut sum, mut want) = ([0; RES_N], [0; RES_N]);
+            let n = income.len();
+            let (mut carry, mut hourly) = (vec![0; n], vec![0; n]);
+            let (mut sum, mut want) = (vec![0; n], vec![0; n]);
             for _ in 0..5 {
                 let w = pay(&mut hourly, &income, 1);
-                for k in 0..RES_N {
+                for k in 0..n {
                     want[k] += w[k];
                 }
                 for _ in 0..per_hour {
                     let got = pay(&mut carry, &income, per_hour);
-                    for k in 0..RES_N {
+                    for k in 0..n {
                         sum[k] += got[k];
                     }
                 }

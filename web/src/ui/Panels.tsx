@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
+import { resKeys, resName, resIcon, resWith, resIndex } from '../resources';
 import type { ArmoryView, HintView, OpView, PendingView, SquadView, TideView } from '../types';
 import { WASH } from './Board';
-import { Bar, Cost, fmtAgo, fmtClock, fmtIn, OUTCOME_NAMES, RES_KEYS, RES_NAMES, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
+import { Bar, Cost, fmtAgo, fmtClock, fmtIn, OUTCOME_NAMES, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
@@ -106,7 +107,7 @@ export function Apprentice() {
     <Section title={t('panels.tasks.title')} icon="check" tone="hazard" hint={`${tasks.claimed}/${tasks.total}`}>
       <div className="stack" style={{ gap: 6 }}>
         {tasks.open.map((x) => {
-          const reward = RES_KEYS.filter((k) => (x.reward[k] ?? 0) > 0).map((k) => `${RES_NAMES[k]} +${x.reward[k]}`);
+          const reward = resKeys().filter((k) => (x.reward[k] ?? 0) > 0).map((k) => `${resName(k)} +${x.reward[k]}`);
           return (
             <div key={x.id} className={'task-item' + (x.done ? ' done' : '')}>
               <div className="row">
@@ -480,14 +481,15 @@ const MED_STEP = 10;
 /** The squads' medicine: the stock, and the one global 用药线 (on/off, the line, the reserve). */
 function MedHead() {
   const { view, run } = useCtx();
-  const have = view.resources.medicine ?? 0;
+  const med = resWith('healing');
+  const have = view.resources[med] ?? 0;
   const m = view.med_line;
-  if (!have && !view.income[4] && !shows(view, 'medicine') && !m) return null;
+  if (!have && !view.income[resIndex(med)] && !shows(view, 'medicine') && !m) return null;
   const set = (on: boolean, below_pct: number, reserve: number) => run({ cmd: 'set_med_line', on, below_pct, reserve }, t('panels.med_line.saved'));
   return (
     <span className="med-head">
-      <span className="res-item med-stock" title={RES_NAMES.medicine}>
-        <Icon id="res-medicine" size={16} />
+      <span className="res-item med-stock" title={resName(med)}>
+        <Icon id={resIcon(med)} size={16} />
         <span className="num">{have}</span>
       </span>
       {m ? (
@@ -592,9 +594,9 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
             : t('panels.squad.last_patrol', { outcome: OUTCOME_NAMES[s.last.outcome] })}
           {s.last.forced ? t('panels.squad.forced') : null}
           {s.last.healed_at?.length ? t('panels.squad.healed_at', { tiles: s.last.healed_at.map((i) => view.tiles[i]!.label).join(t('panels.sep.list')) }) : null}
-          {RES_KEYS.filter((k) => (s.last!.loot[k] ?? 0) > 0).map((k) => (
+          {resKeys().filter((k) => (s.last!.loot[k] ?? 0) > 0).map((k) => (
             <span key={k} className="res-item loot">
-              <Icon id={`res-${k}`} size={16} />
+              <Icon id={resIcon(k)} size={16} />
               <span className="num">+{s.last!.loot[k]}</span>
             </span>
           ))}
@@ -720,7 +722,8 @@ export function HealButton({ o }: { o: OpView }) {
   const h = o.health;
   const heal = h.heal;
   if (!heal || h.away || (!h.down && h.hp >= h.max)) return null;
-  const have = view.resources.medicine ?? 0;
+  const med = resWith('healing');
+  const have = view.resources[med] ?? 0;
   const full = heal.full <= have;
   const some = heal.reach > h.hp || (h.down && heal.reach > 0);
   return (
@@ -730,7 +733,7 @@ export function HealButton({ o }: { o: OpView }) {
       title={full ? undefined : t('sheets.heal.short', { reach: heal.reach })}
       onClick={() => run({ cmd: 'heal', op: o.id }, t('sheets.heal.done', { name: o.name }))}
     >
-      <Icon id="res-medicine" size={14} />
+      <Icon id={resIcon(med)} size={14} />
       {full ? t('panels.heal.full', { cost: heal.full }) : some ? t('panels.heal.part', { reach: heal.reach, cost: have }) : t('panels.heal.none', { cost: heal.full })}
     </button>
   );
