@@ -29,7 +29,7 @@ const DEVICE: &str = "walk";
 
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
-pub const MILESTONES: [&str; 27] = [
+pub const MILESTONES: [&str; 42] = [
     "first_dispatch",
     "first_win",
     "first_claim",
@@ -57,10 +57,48 @@ pub const MILESTONES: [&str; 27] = [
     "first_equip",
     "second_reaction",
     "nest_won",
+    "west_scrap",
+    "planning",
+    "moved",
+    "workshop",
+    "formal",
+    "medic",
+    "medic_joined",
+    "trusted",
+    "policy_set",
+    "upgraded",
+    "laid_out",
+    "tide_warning",
+    "guard_tier",
+    "garrisoned",
+    "tide_held",
 ];
 
 /// The milestone that ends the walk: the map's ending.
-pub const END: &str = "nest_won";
+pub const END: &str = "tide_held";
+
+/// Where chapter three starts: chapter two's last fight.
+pub const CH3_FROM: &str = "nest_won";
+
+/// Chapter three's milestones (the `script` entries after the nest): the chapter's own share of
+/// the walk is measured from `CH3_FROM` to `END`.
+pub const CHAPTER3: [&str; 15] = [
+    "west_scrap",
+    "planning",
+    "moved",
+    "workshop",
+    "formal",
+    "medic",
+    "medic_joined",
+    "trusted",
+    "policy_set",
+    "upgraded",
+    "laid_out",
+    "tide_warning",
+    "guard_tier",
+    "garrisoned",
+    "tide_held",
+];
 
 /// Milestones that are the player's own first command of a kind: the command's name.
 const BY_COMMAND: [(&str, &str); 9] = [
@@ -76,7 +114,7 @@ const BY_COMMAND: [(&str, &str); 9] = [
 ];
 
 /// Milestones that are `script` entries of the map (the entry id is the milestone).
-const BY_SCRIPT: [&str; 17] = [
+const BY_SCRIPT: [&str; 32] = [
     "first_reaction",
     "archive",
     "first_research",
@@ -94,6 +132,21 @@ const BY_SCRIPT: [&str; 17] = [
     "striker",
     "gate_stop",
     "gate_won",
+    "west_scrap",
+    "planning",
+    "moved",
+    "workshop",
+    "formal",
+    "medic",
+    "medic_joined",
+    "trusted",
+    "policy_set",
+    "upgraded",
+    "laid_out",
+    "tide_warning",
+    "guard_tier",
+    "garrisoned",
+    "tide_held",
 ];
 
 /// What a walkthrough measured.
@@ -111,6 +164,9 @@ pub struct Walk {
     pub longest_idle: i64,
     /// When that stretch ended (seconds from the start).
     pub idle_until: i64,
+    /// Longest stretch with nothing to do in chapter three (from the nest to the chapter's end,
+    /// the wait for the tide included).
+    pub ch3_idle: i64,
     /// Claims made.
     pub claims: u32,
     /// Lowest HP share (percent) the vanguard came home with.
@@ -141,9 +197,21 @@ impl Walk {
 
 /// Preferred order of tiles to fight and claim: the plots with a past first, then toward the
 /// homes in the north-west and the gate.
-const ORDER: [&str; 12] = [
-    "J7", "I7", "K7", "I10", "G10", "H9", "G9", "F9", "F8", "H11", "H8", "F10",
+const ORDER: [&str; 15] = [
+    "J7", "I7", "K7", "I10", "G10", "H9", "G9", "F9", "F8", "H11", "H8", "F10", "E9", "E8", "E10",
 ];
+
+/// Chapter three's ground (the west the nest opens): once the nest is won the bot fights and
+/// claims only these, as its hints ask, and leaves the rest of the board alone.
+const WEST_TILES: [&str; 7] = ["E9", "F9", "F8", "E8", "E10", "F10", "F11"];
+
+fn west_only(e: &Engine) -> bool {
+    script::fired(&e.state, "nest_won")
+}
+
+fn is_west(tile: u16) -> bool {
+    WEST_TILES.iter().any(|l| parse_label(l) == Some(tile))
+}
 
 /// The fights the squad goes for only once it would win them (a chapter's last fight), each with
 /// the tile before it on the road and the script entry the bot waits for first (it follows the
@@ -179,10 +247,11 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     let v = e.view();
     let sq = v.squads[0].id;
     // Claims, cheapest path first, as long as the price is covered.
+    let west = west_only(e);
     let mut claimable: Vec<u16> = v
         .tiles
         .iter()
-        .filter(|t| t.claimable)
+        .filter(|t| t.claimable && (!west || is_west(t.i)))
         .map(|t| t.i)
         .collect();
     claimable.sort_by_key(|t| rank(*t));
@@ -260,12 +329,18 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
             }
         }
     }
-    // A second scrapyard once there are hands for it, on a home that leaves everyone a roof.
+    // Chapter three: the city (rearranging, the district, policy, levels, the first tide).
+    if script::fired(&e.state, "nest_won") {
+        did |= city(e, walk);
+    }
+    // A second scrapyard once there are hands for it, on a home that leaves everyone a roof
+    // (chapters one and two; chapter three builds what its hints ask for).
     let v = e.view();
+    let early = !script::fired(&e.state, "nest_won");
     if let Some(f) = v
         .facilities
         .iter()
-        .find(|f| f.id != hooks::CLINIC && f.affordable && f.visible)
+        .find(|f| early && f.id != hooks::CLINIC && f.affordable && f.visible)
     {
         let cap = idle_engine::data::balance().housing_capacity;
         let spot = v
@@ -391,6 +466,235 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     did
 }
 
+/// A tile by its label.
+fn at(label: &str) -> u16 {
+    parse_label(label).unwrap()
+}
+
+/// A build if that building is open and paid for.
+fn build(e: &mut Engine, walk: &mut Walk, tile: u16, facility: &str) -> bool {
+    let v = e.view();
+    let open = v
+        .facilities
+        .iter()
+        .any(|f| f.id == facility && f.visible && f.affordable);
+    open && try_cmd(
+        e,
+        walk,
+        Command::Build {
+            tile,
+            facility: Some(facility.to_string()),
+        },
+    )
+}
+
+/// The district of the west (the plot that used to be a scrapyard).
+const WEST: &str = "E9";
+
+/// Chapter three, step by step as its hints ask: the scrapyard back onto its old plot, a
+/// workshop next to it, the west made a formal district, the clinic back on the old hospital,
+/// the medic hired (the candidate loop does it), a policy, the clinic raised a level, a 钉子 on
+/// it and 自动摆放, then a barricade on the tile the tide comes for, an outpost on another home
+/// of that district and whoever is on the bench stationed on that tile.
+fn city(e: &mut Engine, walk: &mut Walk) -> bool {
+    let mut did = false;
+    let v = e.view();
+    // What waits in the depot goes onto its old plot; a building off its old plot while that
+    // plot of ours is homes goes back onto it.
+    if v.shows(System::Layout) && !script::fired(&e.state, "upgraded") {
+        let places: Vec<(u16, String)> = v
+            .depot
+            .iter()
+            .filter_map(|f| {
+                let to = v.tiles.iter().find(|y| {
+                    y.owned
+                        && !y.alert
+                        && y.usage == hooks::HOUSING
+                        && y.former.as_deref() == Some(f.as_str())
+                })?;
+                Some((to.i, f.clone()))
+            })
+            .collect();
+        for (tile, facility) in places {
+            did |= try_cmd(e, walk, Command::PlaceBuilding { tile, facility });
+        }
+        let v = e.view();
+        let moves: Vec<(u16, u16)> = v
+            .tiles
+            .iter()
+            .filter(|x| {
+                x.owned
+                    && !x.alert
+                    && x.usage != hooks::HOUSING
+                    && x.former.as_deref() != Some(x.usage.as_str())
+            })
+            .filter_map(|x| {
+                let to = v.tiles.iter().find(|y| {
+                    y.owned
+                        && !y.alert
+                        && y.usage == hooks::HOUSING
+                        && y.former.as_deref() == Some(x.usage.as_str())
+                })?;
+                Some((x.i, to.i))
+            })
+            .collect();
+        for (from, to) in moves {
+            did |= try_cmd(e, walk, Command::MoveBuilding { from, to });
+        }
+    }
+    let west = e.view().tiles[at(WEST) as usize].district;
+    // The workshop on a home of ours next to a scrapyard, not the old homes (people live there).
+    if script::fired(&e.state, "moved") && !script::fired(&e.state, "workshop") {
+        let v = e.view();
+        let spot = v
+            .tiles
+            .iter()
+            .filter(|x| x.owned && !x.alert && x.usage == hooks::HOUSING && x.former.is_none())
+            .filter(|x| board::neighbors(x.i).any(|n| v.tiles[n as usize].usage == "scrapyard"))
+            .min_by_key(|x| x.i)
+            .map(|x| x.i);
+        if let Some(tile) = spot {
+            did |= build(e, walk, tile, "workshop");
+        }
+    }
+    // 立区: the west.
+    if script::fired(&e.state, "workshop") {
+        let v = e.view();
+        if let Some(d) = west.filter(|d| v.districts.iter().any(|x| x.id == *d && !x.formal)) {
+            did |= try_cmd(
+                e,
+                walk,
+                Command::SetFormal {
+                    district: d,
+                    on: true,
+                },
+            );
+        }
+    }
+    // The clinic back on the old hospital.
+    if script::fired(&e.state, "formal") {
+        let v = e.view();
+        let spot = v
+            .tiles
+            .iter()
+            .find(|x| {
+                x.owned && x.former.as_deref() == Some(hooks::CLINIC) && x.usage == hooks::HOUSING
+            })
+            .map(|x| x.i);
+        if let Some(tile) = spot {
+            did |= build(e, walk, tile, hooks::CLINIC);
+        }
+    }
+    // A policy: the first one offered.
+    if script::fired(&e.state, "trusted") {
+        let v = e.view();
+        let pick = v.districts.iter().find_map(|d| {
+            if d.policy.is_some() || !d.policy_options.is_open() {
+                return None;
+            }
+            let p = d.policy_options.iter().find(|p| p.available)?;
+            Some((d.id, p.id.clone()))
+        });
+        if let Some((district, policy)) = pick {
+            did |= try_cmd(
+                e,
+                walk,
+                Command::SetPolicy {
+                    district,
+                    policy: Some(policy),
+                },
+            );
+        }
+    }
+    // A level for every building that can take one now.
+    if script::fired(&e.state, "policy_set") {
+        let v = e.view();
+        let ready: Vec<u16> = v
+            .tiles
+            .iter()
+            .filter(|x| x.upgrade.as_ref().is_some_and(|u| u.affordable))
+            .map(|x| x.i)
+            .collect();
+        for tile in ready {
+            did |= try_cmd(e, walk, Command::UpgradeBuilding { tile });
+        }
+    }
+    // A 钉子 on what was raised, then 自动摆放 where it changes something.
+    if script::fired(&e.state, "upgraded") && !script::fired(&e.state, "laid_out") {
+        let v = e.view();
+        let raised: Vec<u16> = v
+            .tiles
+            .iter()
+            .filter(|x| !x.pinned && x.upgrade.as_ref().is_some_and(|u| u.level > 1))
+            .map(|x| x.i)
+            .collect();
+        for tile in raised {
+            did |= try_cmd(e, walk, Command::PinBuilding { tile, on: true });
+        }
+        let v = e.view();
+        let ds: Vec<u16> = v
+            .districts
+            .iter()
+            .filter(|d| d.owned > 0)
+            .map(|d| d.id)
+            .collect();
+        let changes = |district: u16| {
+            idle_engine::mech::layout::auto_preview(&e.state, district)
+                .is_some_and(|p| !p.is_empty())
+        };
+        let district = ds.iter().copied().find(|d| changes(*d)).unwrap_or(ds[0]);
+        did |= try_cmd(e, walk, Command::AutoLayout { district });
+    }
+    // The tide: a barricade on the tile it comes for, an outpost on another home of that
+    // district (not the old homes: residents live there), whoever is on the bench on that tile.
+    if script::fired(&e.state, "tide_warning") {
+        let v = e.view();
+        if let Some(target) = v.tide.first().map(|x| x.tile) {
+            if v.tiles[target as usize].usage == hooks::HOUSING {
+                did |= build(e, walk, target, "barricade");
+            }
+            let v = e.view();
+            let d = v.tiles[target as usize].district;
+            let guarded = v
+                .tiles
+                .iter()
+                .any(|x| x.district == d && x.usage == "outpost");
+            let spot = v
+                .tiles
+                .iter()
+                .filter(|x| x.owned && x.district == d && x.usage == hooks::HOUSING)
+                .find(|x| x.former.as_deref() != Some(hooks::HOUSING))
+                .map(|x| x.i);
+            if let (false, Some(tile)) = (guarded, spot) {
+                did |= build(e, walk, tile, "outpost");
+            }
+            let v = e.view();
+            let squad: Vec<u32> = v
+                .squads
+                .iter()
+                .flat_map(|s| s.members.iter().copied())
+                .collect();
+            let free = v.tiles[target as usize].garrison.is_none();
+            if let Some(op) = v
+                .operatives
+                .iter()
+                .find(|o| free && !squad.contains(&o.id))
+                .map(|o| o.id)
+            {
+                did |= try_cmd(
+                    e,
+                    walk,
+                    Command::Garrison {
+                        op,
+                        tile: Some(target),
+                    },
+                );
+            }
+        }
+    }
+    did
+}
+
 /// A route from a medical building of ours over our own ground to a fight next to it that the
 /// squad would win, the shortest first.
 fn clinic_route(e: &mut Engine, sq: u32) -> Option<Vec<u16>> {
@@ -444,11 +748,13 @@ fn clinic_route(e: &mut Engine, sq: u32) -> Option<Vec<u16>> {
 fn frontier(e: &mut Engine, walk: &mut Walk, now: i64) -> Option<u16> {
     let v = e.view();
     let sq = v.squads[0].id;
+    let west = west_only(e);
     let mut targets: Vec<u16> = v
         .tiles
         .iter()
         .filter(|t| {
-            t.revealed
+            (!west || is_west(t.i))
+                && t.revealed
                 && !t.owned
                 && !t.claimable
                 && !t.enemies.is_empty()
@@ -515,6 +821,9 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
                 walk.longest_idle = now - last_act;
                 walk.idle_until = now;
             }
+            if walk.at.contains_key(CH3_FROM) {
+                walk.ch3_idle = walk.ch3_idle.max(now - last_act.max(walk.at[CH3_FROM]));
+            }
             last_act = now;
         }
         t += think;
@@ -536,6 +845,10 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
         }
         note(&e, &mut walk, t);
         if walk.at.contains_key(END) {
+            // The wait for the chapter's last event (the tide) counts too: nothing left to do.
+            if let Some(from) = walk.at.get(CH3_FROM).copied() {
+                walk.ch3_idle = walk.ch3_idle.max(t - last_act.max(from));
+            }
             break;
         }
     }
@@ -623,6 +936,7 @@ pub fn print(think: i64, seeds: u64) {
         "longest_idle",
         col(&|w| format!("{}@{}", w.longest_idle, w.idle_until))
     );
+    println!("  {:<16} {}", "ch3 s/cmd/idle", col(&ch3_line));
     println!(
         "  {:<16} {}",
         "lowest_hp_pct",
@@ -647,7 +961,30 @@ pub fn metrics(w: &Walk) -> BTreeMap<String, Option<f64>> {
         "tutorial.first_short".into(),
         w.first_short.map(|n| n as f64),
     );
+    // Chapter three on its own: how long, how many commands, the longest wait (the tide's too).
+    let (from, to) = (w.at.get(CH3_FROM).copied(), w.at.get(END).copied());
+    m.insert(
+        "tutorial.ch3.secs".into(),
+        from.zip(to).map(|(a, b)| (b - a) as f64),
+    );
+    m.insert(
+        "tutorial.ch3.commands".into(),
+        from.map(|a| w.journal.iter().filter(|x| x.t >= a).count() as f64),
+    );
+    m.insert("tutorial.ch3.idle".into(), to.map(|_| w.ch3_idle as f64));
     m
+}
+
+/// Chapter three's own readings, for `eval tutorial`: (seconds, commands, longest wait).
+fn ch3_line(w: &Walk) -> String {
+    let m = metrics(w);
+    let f = |k: &str| m[k].map_or("-".into(), |x| format!("{x}"));
+    format!(
+        "{}/{}/{}",
+        f("tutorial.ch3.secs"),
+        f("tutorial.ch3.commands"),
+        f("tutorial.ch3.idle")
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -888,9 +1225,28 @@ mod tests {
         assert!(w.longest_idle <= 30, "{}", w.longest_idle);
         // The first stop for lack of HP is not one of the first two fights.
         assert!(w.first_short.is_none_or(|n| n >= 3), "{:?}", w.first_short);
-        // Both chapters, played at once, in a few minutes.
+        // Chapter three, step by step in the order its hints ask, after the nest.
+        let mut prev = w.at["nest_won"];
+        for k in [
+            "planning",
+            "moved",
+            "workshop",
+            "formal",
+            "medic",
+            "policy_set",
+            "upgraded",
+            "laid_out",
+            "tide_held",
+        ] {
+            let at = w.at.get(k).copied();
+            assert!(at.is_some_and(|t| t >= prev), "{k} {w:?}");
+            prev = at.unwrap();
+        }
+        let m = metrics(&w);
+        assert!(m["tutorial.ch3.secs"].is_some_and(|s| s > 0.0), "{m:?}");
+        // The three chapters, played at once, in a few minutes.
         assert!(gate.unwrap() <= 360, "{gate:?}");
-        assert!(won.unwrap() <= 720, "{won:?}");
+        assert!(won.unwrap() <= 1200, "{won:?}");
         // Every accepted command is in the journal.
         assert_eq!(w.journal.len() as u32, w.commands);
     }

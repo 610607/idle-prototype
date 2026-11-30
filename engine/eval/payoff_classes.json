@@ -11,6 +11,8 @@
     "event.armory.breakthrough": { "class": "armory", "tier": 2 },
     "event.armory.level": { "class": "armory", "tier": 0 },
     "event.building.upgraded": { "class": "building", "tier": 0 },
+    "event.layout.auto": { "class": "building", "tier": 0 },
+    "event.layout.auto_same": { "class": "building", "tier": 0, "novel": false },
     "event.research.unlocked": { "class": "claimed", "tier": 0 },
     "event.contiguous": { "class": "contiguous", "tier": 1 },
     "event.core_sealed": { "class": "core", "tier": 1 },
@@ -85,6 +87,21 @@
     "event.hint.tutorial.gear": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.equipped": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.tutorial.second_reaction": { "class": "hint", "tier": 1 },
-    "event.hint.tutorial.nest_won": { "class": "hint", "tier": 2 }
+    "event.hint.tutorial.nest_won": { "class": "hint", "tier": 2 },
+    "event.hint.tutorial.west_scrap": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.planning": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.moved": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.workshop": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.formal": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.medic": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.medic_joined": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.trusted": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.policy_set": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.upgraded": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.laid_out": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.tide_warning": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.guard_tier": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.garrisoned": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.tide_held": { "class": "hint", "tier": 2 }
   }
 }

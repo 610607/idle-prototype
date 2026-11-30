@@ -201,7 +201,7 @@
           { "stat": "p50", "min": 20, "max": 90, "missing_fails": true },
           { "stat": "p90", "max": 150, "missing_fails": true, "watch": true }
         ],
-        "tutorial.commands": [{ "stat": "p50", "min": 10, "max": 40 }],
+        "tutorial.commands": [{ "stat": "p50", "min": 10, "max": 120 }],
         "tutorial.longest_idle": [
           { "stat": "p50", "max": 20 },
           { "stat": "p90", "max": 30, "watch": true }
@@ -209,6 +209,27 @@
         "tutorial.first_short": [{ "stat": "p10", "min": 3 }],
         "tutorial.secs.first_short": [{ "stat": "p50", "min": 20, "max": 120, "watch": true }],
         "tutorial.secs.low_hp": [{ "stat": "p50", "min": 10, "max": 90, "watch": true }]
+      }
+    },
+    {
+      "id": "tutorial_chapter3",
+      "kind": "experience",
+      "level": "gate",
+      "text": "教学关第三章（城市）紧凑：标准走法的机器人从打下巢到守住第一次来潮在几分钟以内；每一步都有事做，两次操作之间、连同等来潮的那一段不超过约一分钟；命令十几到五十条",
+      "doc": "docs/design-v2-tutorial.md 第三章；docs/design-v2-plan.md 阶段 5；docs/balance-eval.md §教学关",
+      "run": "tutorial",
+      "gate_personas": ["tutorial+greedy"],
+      "checks": {
+        "tutorial.ch3.secs": [
+          { "stat": "p50", "min": 120, "max": 420, "missing_fails": true },
+          { "stat": "p90", "max": 600, "missing_fails": true, "watch": true }
+        ],
+        "tutorial.ch3.commands": [{ "stat": "p50", "min": 15, "max": 50 }],
+        "tutorial.ch3.idle": [
+          { "stat": "p50", "max": 60 },
+          { "stat": "p90", "max": 90, "watch": true }
+        ],
+        "tutorial.secs.tide_held": [{ "stat": "p50", "min": 200, "max": 600, "watch": true }]
       }
     },
     {
