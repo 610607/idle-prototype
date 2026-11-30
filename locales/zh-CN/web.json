@@ -637,6 +637,7 @@
   "app.res.land": "领地格数",
   "fx.chain": "连锁 ×{n}",
   "fx.rx_count": "{name}×{n}",
+  "fx.rx_prev": "{name} →",
   "fx.dept": "成立了{name}",
   "fx.recruit": "新队员：{name}",
   "shell.menu": "更多",

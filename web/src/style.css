@@ -971,14 +971,19 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rx-a) 55%, #000) 22%, #000 50%, color-mix(in srgb, var(--rx-b) 55%, #000) 78%, transparent);
   border-block: 2px solid var(--hazard-lit);
   color: #fff;
-  animation: rx-strip 1.5s ease-out both;
+  animation: rx-strip 0.27s ease-out both;
 }
-.rx-strip .rx-name { font-family: var(--font-head); font-size: 28px; letter-spacing: 0.12em; text-shadow: 0 2px 0 #000; animation: rx-name 1.5s ease-out both; }
+/* each reaction of the fight comes into the same strip: the tags fly in again, the name pops */
+.rx-strip.leaving { animation: rx-strip-out 0.25s ease-in both; }
+.rx-strip .rx-name { font-family: var(--font-head); font-size: 28px; letter-spacing: 0.12em; text-shadow: 0 2px 0 #000; animation: rx-name 0.33s ease-out both; }
 .rx-strip .rx-a { color: var(--rx-a); animation: rx-in-l 0.2s ease-in both; }
 .rx-strip .rx-b { color: var(--rx-b); animation: rx-in-r 0.2s ease-in both; }
-.rx-strip .rx-chain { position: absolute; right: max(16px, 12%); bottom: -12px; padding: 1px 8px; background: var(--hazard-lit); color: #000; font-family: var(--font-num); font-size: 14px; animation: rx-name 1.5s ease-out both; }
-@keyframes rx-strip { 0% { opacity: 0; transform: scaleY(0.1); } 12% { opacity: 1; transform: scaleY(1.15); } 18% { transform: scaleY(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes rx-name { 0%, 12% { opacity: 0; transform: scale(2.2); } 22% { opacity: 1; transform: scale(1); } }
+.rx-strip .rx-chain { position: absolute; right: max(16px, 12%); bottom: -12px; padding: 1px 8px; background: var(--hazard-lit); color: #000; font-family: var(--font-num); font-size: 14px; animation: rx-name 0.33s ease-out both; }
+.rx-strip .rx-prev { position: absolute; left: max(16px, 12%); top: -12px; padding: 1px 8px; background: #000; border: 1px solid var(--hazard-lit); color: var(--hazard-lit); font-family: var(--font-head); font-size: 12px; letter-spacing: 0.08em; animation: rx-prev 0.3s ease-out both; }
+@keyframes rx-strip { 0% { opacity: 0; transform: scaleY(0.1); } 66% { opacity: 1; transform: scaleY(1.15); } 100% { transform: scaleY(1); } }
+@keyframes rx-strip-out { to { opacity: 0; transform: scaleY(0.6); } }
+@keyframes rx-name { 0%, 45% { opacity: 0; transform: scale(2.2); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes rx-prev { from { opacity: 0; transform: translateX(30%); } to { opacity: 1; transform: none; } }
 @keyframes rx-in-l { from { transform: translateX(-40vw); } to { transform: none; } }
 @keyframes rx-in-r { from { transform: translateX(40vw); } to { transform: none; } }
 .fx-word.win { fill: var(--good); }
@@ -992,7 +997,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   .gain { animation: still 1.2s steps(1) both; transform: translateX(-50%); }
   .banner, .banner.good { animation: still 3.4s steps(1) both; }
   .fx-claim, .fx-ring { animation: none; display: none; }
-  .rx-strip, .rx-strip .rx-name, .rx-strip .rx-a, .rx-strip .rx-b, .rx-strip .rx-chain { animation: still 1.5s steps(1) both; }
+  .rx-strip, .rx-strip.leaving, .rx-strip .rx-name, .rx-strip .rx-a, .rx-strip .rx-b, .rx-strip .rx-chain, .rx-strip .rx-prev { animation: none; }
   .board rect.warden, .goal-bar i { transition: none; }
 }
 @keyframes still { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }

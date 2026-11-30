@@ -45,12 +45,125 @@ interface Seg {
   from: Pt;
   to: Pt;
   /** A fight on this tile (the squad stands in front of it). */
-  fight?: { tile: number; outcome: Outcome; report: BattleReport | null };
+  fight?: { tile: number; outcome: Outcome; report: BattleReport | null; play?: Play };
+}
+
+/** When each log entry of a fight plays: its slot starts at `start`, it lands at `at`; a reaction
+ *  shows for `life` seconds (until the next one goes off, at most `RX_SECS`). */
+interface Play {
+  start: number[];
+  at: number[];
+  len: number[];
+  life: number[];
+}
+
+/** The play time a fight wants: every reaction its own beat, the rest of the log squeezed up.
+ *  Zero for a fight without reactions (it keeps the time the engine gives it). */
+function wantSecs(report: BattleReport | null, shown: (e: LogEntry) => boolean): number {
+  if (!report) return 0;
+  const R = report.log.filter(shown).length;
+  return R ? R * RX_GAP + (report.log.length - R) * ENTRY_MIN : 0;
+}
+
+/** Spread a fight's log over its play window. Without reactions every entry gets the same slot;
+ *  with them a reaction gets `RX_GAP` (more when there is room, proportionally less when the
+ *  window is short) and goes off a little into its slot, the other entries share what is left. */
+function schedule(report: BattleReport, shown: (e: LogEntry) => boolean, t0: number, t1: number): Play {
+  const log = report.log;
+  const L = log.length;
+  const span = Math.max(0, t1 - t0);
+  const rx = log.map(shown);
+  const R = rx.filter(Boolean).length;
+  const N = L - R;
+  let r = 0;
+  let n = span / Math.max(1, L);
+  if (R > 0) {
+    const need = R * RX_GAP + N * ENTRY_MIN;
+    if (span <= need) {
+      const f = span / need;
+      r = RX_GAP * f;
+      n = ENTRY_MIN * f;
+    } else if (N === 0) {
+      r = span / R;
+    } else {
+      r = Math.max(RX_GAP, (2 * span) / L);
+      n = (span - R * r) / N;
+      if (n < ENTRY_MIN) {
+        n = ENTRY_MIN;
+        r = (span - N * n) / R;
+      }
+    }
+  }
+  const play: Play = { start: [], at: [], len: [], life: [] };
+  let c = t0;
+  for (let j = 0; j < L; j++) {
+    const len = rx[j] ? r : n;
+    play.start.push(c);
+    play.len.push(len);
+    play.at.push(c + (rx[j] ? len * RX_LEAD : len / 2));
+    c += len;
+  }
+  let next = Infinity;
+  for (let j = L - 1; j >= 0; j--) {
+    play.life[j] = rx[j] ? Math.min(RX_SECS, next - play.at[j]!) : 0;
+    if (rx[j]) next = play.at[j]!;
+  }
+  return play;
+}
+
+/** The last entry that has landed by `t` (-1 before the first). */
+function landed(play: Play, t: number): number {
+  let lo = 0;
+  let hi = play.at.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (play.at[m]! <= t) lo = m + 1;
+    else hi = m;
+  }
+  return lo - 1;
+}
+
+/** Fights with reactions borrow play time from the walking around them: first from the walk after
+ *  (the fight closes later and the squad hurries on to where it really is), then from the walk
+ *  before (it hurries there and starts sooner). A walk keeps at least `WALK_KEEP` of its time, so a
+ *  fight that cannot get all it wants plays squeezed. Fights never move into each other and the
+ *  trip ends when the engine says. */
+function stretch(segs: Seg[], end: number, shown: (e: LogEntry) => boolean): void {
+  const d = segs.map((g) => g.t1 - g.t0);
+  const keep = d.map((x, i) => (segs[i]!.fight ? x : x * WALK_KEEP));
+  let moved = false;
+  segs.forEach((g, k) => {
+    if (!g.fight) return;
+    let extra = wantSecs(g.fight.report, shown) - d[k]!;
+    for (const dir of [1, -1]) {
+      if (extra <= 0) break;
+      const run: number[] = [];
+      for (let i = k + dir; i >= 0 && i < segs.length && !segs[i]!.fight; i += dir) run.push(i);
+      const spare = run.reduce((a, i) => a + Math.max(0, d[i]! - keep[i]!), 0);
+      const take = Math.min(extra, spare);
+      if (take <= 0) continue;
+      for (const i of run) d[i]! -= (take * Math.max(0, d[i]! - keep[i]!)) / spare;
+      d[k]! += take;
+      extra -= take;
+      moved = true;
+    }
+  });
+  if (moved) {
+    let t = segs[0]?.t0 ?? 0;
+    segs.forEach((g, i) => {
+      g.t0 = t;
+      t += d[i]!;
+      g.t1 = t;
+    });
+    segs[segs.length - 1]!.t1 = end;
+  }
+  for (const g of segs) if (g.fight?.report?.log.length) g.fight.play = schedule(g.fight.report, shown, g.t0, g.t1);
 }
 
 /** The trip as moves and fights in time. The engine counts a trip as the walk there and back plus
- *  the fights (`Pace::trip_secs`); a map without a pace gets a fixed share for its fights. */
-function timeline(game: Game, view: View, s: SquadView, trip: TripView): Seg[] {
+ *  the fights (`Pace::trip_secs`); a map without a pace gets a fixed share for its fights. The
+ *  replay then gives fights with reactions longer to play (`stretch`). */
+function timeline(game: Game, view: View, s: SquadView, trip: TripView, shown: (e: LogEntry) => boolean): Seg[] {
   const hq = view.tiles.find((t) => t.terrain === 'hq')?.i ?? trip.walked[0] ?? 0;
   const dur = Math.max(1, trip.end - trip.start);
   const fights = trip.results.map((r) => ({ r, report: fightReport(game, s.id, trip, r.tile) }));
@@ -92,6 +205,7 @@ function timeline(game: Game, view: View, s: SquadView, trip: TripView): Seg[] {
     }
   }
   segs.push({ t0: t, t1: trip.end, from: at, to: center(hq) });
+  stretch(segs, trip.end, shown);
   return segs;
 }
 
@@ -108,6 +222,15 @@ const BREAK_SECS = 0.7;
 const RX_CLASH = 0.2;
 const RX_SECS = 1.7;
 const DROP_SECS = 0.25;
+// A fight with reactions plays slower than the engine counts it, so each one reads on its own: a
+// reaction gets this long before the next entry (the clash and the name, held long enough to read),
+// going off this share into it (the moment before it holds still); the other entries make do with
+// as little as `ENTRY_MIN` each. The extra time comes out of the walking, which keeps at least
+// `WALK_KEEP` of its own (the squad hurries, it does not jump).
+const RX_GAP = 1.4;
+const RX_LEAD = 0.12;
+const ENTRY_MIN = 0.08;
+const WALK_KEEP = 0.3;
 
 /** A log entry that is a tag reaction going off (`source` is the reaction, `tags` the pair). */
 function isRx(e: LogEntry): boolean {
@@ -195,14 +318,16 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
 
   const calm = reducedMotion();
   const rxName = (id: string | undefined) => view.research?.codex.find((c) => c.id === id)?.name;
+  // The reactions this layer shows (the codex names them), which also set a fight's pace.
+  const shown = (e: LogEntry) => isRx(e) && !!rxName(e.source);
   // Reactions that went off this frame; announced across the screen after the render.
-  const fresh: { key: string; name: string; a: Tag; b: Tag; chain: number }[] = [];
+  const fresh: { key: string; fight: string; name: string; a: Tag; b: Tag; chain: number }[] = [];
   useEffect(() => {
     for (const r of fresh) {
       if (announced.has(r.key)) continue;
       if (announced.size > 256) announced.clear();
       announced.add(r.key);
-      fx.emit({ kind: 'reaction', name: r.name, a: r.a, b: r.b, chain: r.chain });
+      fx.emit({ kind: 'reaction', fight: r.fight, name: r.name, a: r.a, b: r.b, chain: r.chain });
     }
   });
   const out: React.ReactNode[] = [];
@@ -213,11 +338,11 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     const trip = s.running;
     if (!trip) return;
     const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
-    const segs = timeline(game, view, s, trip);
+    const segs = timeline(game, view, s, trip, shown);
     // Enemy tokens of this trip's fights: whole until beaten, then broken, then gone.
     for (const g of segs) {
       if (!g.fight) continue;
-      const { tile, outcome, report } = g.fight;
+      const { tile, outcome, report, play } = g.fight;
       const [cx, cy] = center(tile);
       const icon = view.tiles[tile]?.enemies[0]?.[0]?.icon;
       if (!icon) continue;
@@ -232,16 +357,14 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       let hit = 0;
       // A reaction going off on it: held still and white through the clash, then knocked about.
       let rxAge = -1;
-      if (report && report.log.length && t >= g.t0 && t < g.t1) {
-        const L = report.log.length;
-        const pos = ((t - g.t0) / (g.t1 - g.t0)) * L - 0.5;
-        const j = Math.max(0, Math.min(L - 1, Math.floor(pos)));
+      if (report && play && t >= g.t0 && t < g.t1) {
+        const j = Math.max(0, landed(play, t));
         const e = report.log[j]!;
-        if (e.amount > 0 && sideOf(e.snap, e.target) === 'enemy') hit = Math.max(0, 1 - (pos - j) * 2);
+        if (e.amount > 0 && sideOf(e.snap, e.target) === 'enemy') hit = Math.max(0, 1 - (t - play.at[j]!) / Math.max(0.1, play.len[j]! / 2));
         for (let k = j; k >= 0; k--) {
-          const age = t - (g.t0 + ((k + 0.5) / L) * (g.t1 - g.t0));
+          const age = t - play.at[k]!;
           if (age > RX_CLASH + 0.35) break;
-          if (age >= 0 && isRx(report.log[k]!) && rxName(report.log[k]!.source)) {
+          if (age >= 0 && shown(report.log[k]!)) {
             rxAge = age;
             break;
           }
@@ -271,12 +394,11 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     let allyDrop: (tag: Tag) => number = () => 0;
     let shake = false;
     if (g.fight) {
-      const { tile, outcome, report } = g.fight;
+      const { tile, outcome, report, play } = g.fight;
       const [cx, cy] = center(tile);
-      const L = report?.log.length ?? 0;
-      const span = g.t1 - g.t0;
-      const timeOf = (j: number) => g.t0 + ((j + 0.5) / Math.max(1, L)) * span;
-      const cur = L ? Math.min(L - 1, Math.floor(f * L)) : -1;
+      const timeOf = (j: number) => play!.at[j]!;
+      // The last entry that has landed: the state on the map is the state after it.
+      const cur = report && play ? landed(play, t) : -1;
       const snap = cur >= 0 ? report!.log.slice(0, cur + 1).reverse().find((e) => e.snap)?.snap : undefined;
       const enemyHp = report ? hpOf(snap, 'enemy') : 1 - f;
       allyHp = report ? hpOf(snap, 'ally') : null;
@@ -328,9 +450,12 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           const age = t - timeOf(j);
           const rx = isRx(e) ? rxName(e.source) : undefined;
           if (rx) chain += 1;
-          if (rx && age >= 0 && age <= RX_SECS) {
+          // Shown until the next reaction goes off, so two never sit on top of each other.
+          const life = play!.life[j]!;
+          if (rx && age >= 0 && age <= life) {
             const [a, b] = [e.tags![0]!, e.tags![1]!];
-            if (age < 0.6) fresh.push({ key: `${s.id}:${trip.start}:${tile}:${e.id}`, name: rx, a, b, chain });
+            const fight = `${s.id}:${trip.start}:${tile}`;
+            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, fight, name: rx, a, b, chain });
             if (age < RX_CLASH && !calm) {
               // The two tags close in on each other; everything else holds.
               const q = age / RX_CLASH;
@@ -343,7 +468,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
               );
             } else {
               const q = calm ? 1 : Math.min(1, (age - RX_CLASH) / 0.5);
-              const fadeRx = Math.max(0, Math.min(1, (RX_SECS - age) / 0.4));
+              const fadeRx = Math.max(0, Math.min(1, (life - age) / Math.min(0.4, life * 0.25)));
               const grow = calm ? 1 : 1 + Math.max(0, 1 - (age - RX_CLASH) / 0.14) * 0.8;
               pops.push(
                 <g key={`rb${s.id}:${e.id}`} opacity={fadeRx}>
