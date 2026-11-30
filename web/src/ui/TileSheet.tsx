@@ -287,7 +287,7 @@ function DefenseBlock({ t }: { t: TileView }) {
 }
 
 function BuildBlock({ t }: { t: TileView }) {
-  const { view, game, run } = useCtx();
+  const { view, game, run, setPlacing, toMap, selectTile } = useCtx();
   const [pick, setPick] = useState<string | null>(null);
   const [dry, setDry] = useState<DryRun | null>(null);
   const current = t.usage;
@@ -333,6 +333,7 @@ function BuildBlock({ t }: { t: TileView }) {
       {/* 重摆: a facility here can go into the depot; one from the depot can come onto homes. Free. */}
       {current !== 'housing' && current !== 'none' && !t.alert ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
+          <button onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</button>
           <button onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</button>
           <span className="small muted">{tr('tile.layout.store_hint')}</span>
         </div>

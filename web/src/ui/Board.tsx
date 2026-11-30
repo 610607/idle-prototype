@@ -163,6 +163,14 @@ export function Board() {
   }, [tiles, b.x, b.y, b.w, b.h]);
 
   const onTile = (tile: TileView) => {
+    if (placing?.startsWith('@')) {
+      // 重摆: the building on that tile comes here (two buildings change places).
+      if (run({ cmd: 'move_building', from: Number(placing.slice(1)), to: tile.i }, t('tile.layout.moved'))) {
+        setPlacing(null);
+        selectTile(tile.i);
+      }
+      return;
+    }
     if (placing) {
       // The buildings tab handed over a facility: this tap says where it goes.
       if (run({ cmd: 'build', tile: tile.i, facility: placing }, t('tile.build.done'))) {

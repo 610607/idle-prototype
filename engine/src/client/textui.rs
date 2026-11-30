@@ -1572,6 +1572,33 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     }
             ),
         );
+        // 街区专精: per category, how many count and what the tier reached pays.
+        for sp in &d.specialty {
+            let pays = if sp.tier == 0 {
+                t!("cli.board.specialty_none")
+            } else {
+                t!(
+                    "cli.board.specialty_pays",
+                    tier = sp.tier,
+                    output = sp.output_bp / 100,
+                    trust = sp.trust
+                )
+            };
+            let next = sp
+                .next
+                .map(|n| t!("cli.board.specialty_next", n = n))
+                .unwrap_or_default();
+            line(
+                &mut o,
+                t!(
+                    "cli.board.specialty",
+                    name = sp.name,
+                    count = sp.count,
+                    pays = pays,
+                    next = next
+                ),
+            );
+        }
     }
     if empty > 0 {
         line(&mut o, t!("cli.board.empty_districts", n = empty));
@@ -2415,11 +2442,16 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 scrap = f.cost.scrap,
                 parts = f.cost.parts,
                 deltas = none_or(&deltas, &t!("cli.sep.comma")),
-                desc = if built {
-                    String::new()
-                } else {
-                    t!("cli.menu.desc", desc = f.desc)
-                }
+                desc = f
+                    .category
+                    .as_ref()
+                    .map(|c| t!("cli.menu.category", name = c))
+                    .unwrap_or_default()
+                    + &if built {
+                        String::new()
+                    } else {
+                        t!("cli.menu.desc", desc = f.desc)
+                    }
             ),
             cmd,
         });

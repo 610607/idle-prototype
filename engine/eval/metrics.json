@@ -4,6 +4,7 @@
     { "pattern": "owned.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时占有的格数" },
     { "pattern": "ring.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时最深的已占环" },
     { "pattern": "ops.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时的队员数" },
+    { "pattern": "city.specialty.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时全城街区专精的档数之和" },
     { "pattern": "armory.level.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时各条军械的等级之和" },
     { "pattern": "armory.breaks.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时各条军械的突破次数之和" },
     { "pattern": "score.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时的本轮成果" },

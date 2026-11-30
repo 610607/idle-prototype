@@ -577,6 +577,9 @@ pub struct FacilityDef {
     pub name: String,
     pub icon: String,
     pub kind: FacilityKind,
+    /// 类别 (`balance.json` `specialty.categories`): what a district's specialty counts.
+    #[serde(default)]
+    pub category: Option<String>,
     #[serde(default)]
     pub profession: Option<String>,
     #[serde(default)]
@@ -848,6 +851,23 @@ struct WorldFile {
     rules: Vec<RuleDef>,
 }
 
+/// 街区专精: the counts that reach each tier, and what a tier of each category pays.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Specialty {
+    pub tiers: Vec<i32>,
+    pub categories: BTreeMap<String, Category>,
+}
+
+/// One building category: per tier, the output bonus of its buildings (basis points) and the
+/// trust it gives the district.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Category {
+    #[serde(default)]
+    pub output_bp: Vec<i32>,
+    #[serde(default)]
+    pub trust: Vec<i32>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Balance {
     /// Volunteers = housed residents x trust / volunteer_div, capped.
@@ -999,6 +1019,8 @@ pub struct Balance {
     pub former_share_bp: i32,
     /// 正式街区的上限 (`mech::zoning`); a fixed map may bring its own.
     pub zoning: maps::Zoning,
+    /// 街区专精 (`mech::specialty`).
+    pub specialty: Specialty,
     /// Full warden: a tile can be claimed, counter-attacks restore towards it.
     pub warden_max: i32,
     /// Talent gain per retired instructor of that profession in the district, x10000.

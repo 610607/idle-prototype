@@ -23,6 +23,7 @@ pub mod routes;
 pub mod score;
 pub mod script;
 pub mod sim;
+pub mod specialty;
 pub mod state;
 pub mod tasks;
 pub mod timed;

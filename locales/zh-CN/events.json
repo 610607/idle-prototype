@@ -18,7 +18,7 @@
   "event.claimed.special": "{tile} 占下了特殊格",
   "event.claimed.city": "{tile} 占领，{n} 名居民归入",
   "event.contiguous": "{district} 连片：产出 +{output}%，信任目标 +{trust}",
-  "event.abandoned": "放弃了 {tile}，建筑冻结，夺回后原样恢复",
+  "event.abandoned": "放弃了 {tile}；上面的设施收进库房，可以摆到别处",
   "event.counter.won": "{tile} 反击成功，镇守度回到 {warden}",
   "event.counter.lost": "{tile} 反击失败，仍然告急",
   "event.hired": "招募了 {name}",

@@ -139,7 +139,7 @@ fn check_contiguity(state: &mut GameState) {
     }
 }
 
-/// Give up a tile on alert. Its building is frozen and comes back when the tile is retaken.
+/// Give up a tile. A facility on it goes back to the depot; homes come back with the tile.
 pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     let i = tile as usize;
     let t = state
@@ -161,7 +161,13 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
         let t = state.cycle.tile_mut(i as u16);
         t.warden = 0;
     }
-    state.cycle.mothball(tile);
+    // Buildings are things you keep: a facility goes back to the depot, to be set down
+    // elsewhere; plain homes stay with the plot.
+    if state.cycle.facility_on(tile).is_some() {
+        state.cycle.pack_up(tile);
+    } else {
+        state.cycle.mothball(tile);
+    }
     if let Some(d) = district {
         let dd = state.cycle.district_mut(d);
         let leave = natives.min(dd.population);

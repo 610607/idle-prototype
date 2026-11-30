@@ -304,6 +304,20 @@ pub struct PolicyOption {
     pub reason: Option<String>,
 }
 
+/// 街区专精 of one category in a district (`mech::specialty`).
+#[derive(Serialize)]
+pub struct SpecialtyView {
+    pub id: String,
+    pub name: String,
+    /// Buildings counted (one on a plot that used to be the same counts twice).
+    pub count: i32,
+    pub tier: usize,
+    /// The count the next tier asks for.
+    pub next: Option<i32>,
+    pub output_bp: i32,
+    pub trust: i32,
+}
+
 #[derive(Serialize)]
 pub struct DistrictView {
     pub id: u16,
@@ -314,6 +328,8 @@ pub struct DistrictView {
     pub contiguous: bool,
     /// 正式街区; false: 边街 (no policy, no talent, `mech::zoning`).
     pub formal: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub specialty: Vec<SpecialtyView>,
     pub trust: i32,
     pub trust_target: i32,
     pub trust_factors: Vec<(String, i32)>,
@@ -607,6 +623,8 @@ pub struct FacilityOption {
     pub name: String,
     pub icon: String,
     pub kind: crate::data::FacilityKind,
+    /// 类别 name (what a district's specialty counts), if it has one.
+    pub category: Option<String>,
     pub profession: Option<String>,
     pub jobs: i32,
     pub power: i32,
@@ -1894,6 +1912,19 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 total: cy.district_tiles(d.id).count(),
                 contiguous: d.contiguous,
                 formal: d.formal,
+                specialty: dc
+                    .specialty
+                    .iter()
+                    .map(|l| SpecialtyView {
+                        id: l.category.clone(),
+                        name: crate::l10n::name("category", &l.category).render(),
+                        count: l.count,
+                        tier: l.tier,
+                        next: l.next,
+                        output_bp: l.output_bp,
+                        trust: l.trust,
+                    })
+                    .collect(),
                 trust: d.trust,
                 trust_target: dc.trust_target,
                 trust_factors: dc.trust_factors.iter().map(|(k, v)| (t!(k), *v)).collect(),
@@ -1963,6 +1994,10 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 name: f.name.clone(),
                 icon: f.icon.clone(),
                 kind: f.kind,
+                category: f
+                    .category
+                    .as_deref()
+                    .map(|c| crate::l10n::name("category", c).render()),
                 profession: f.profession.clone(),
                 jobs: f.jobs,
                 power: f.power,

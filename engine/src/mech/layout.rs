@@ -131,6 +131,18 @@ mod tests {
     }
 
     #[test]
+    fn a_lost_plot_sends_its_facility_to_the_depot() {
+        let (mut s, a, b) = started();
+        apply(&mut s, &Command::Abandon { tile: a }).unwrap();
+        assert_eq!(s.cycle.depot().count(), 1);
+        assert_eq!(s.cycle.frozen(a), None);
+        // Homes stay with their plot and come back when it is retaken.
+        apply(&mut s, &Command::Abandon { tile: b }).unwrap();
+        assert_eq!(s.cycle.depot().count(), 1);
+        assert!(s.cycle.frozen(b).is_some());
+    }
+
+    #[test]
     fn a_stored_building_scores_a_fifth_and_comes_back_for_free() {
         let (mut s, a, b) = started();
         let w = &balance().score;

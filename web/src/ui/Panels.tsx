@@ -858,6 +858,17 @@ export function DistrictsPanel() {
               ) : null}
               {!d.formal ? <span className="chip">{t('panels.districts.side')}</span> : null}
             </div>
+            {d.specialty?.length ? (
+              <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {d.specialty.map((sp) => (
+                  <span key={sp.id} className="chip" title={t('panels.districts.specialty_hint')}>
+                    {sp.tier > 0
+                      ? t('panels.districts.specialty_tier', { name: sp.name, count: sp.count, tier: sp.tier })
+                      : t('panels.districts.specialty_count', { name: sp.name, count: sp.count, next: sp.next ?? sp.count })}
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <div className="row small" style={{ gap: 10 }}>
               <span>
                 <span className="faint">{t('panels.districts.tiles')}</span> <span className="num">{d.owned}/{d.total}</span>

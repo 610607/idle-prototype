@@ -47,6 +47,9 @@ pub struct DistrictCalc {
     pub trust_target: i32,
     /// Catalog key of each factor and its trust; the view renders the text.
     pub trust_factors: Vec<(&'static str, i32)>,
+    /// 街区专精 (`mech::specialty`).
+    #[serde(skip)]
+    pub specialty: Vec<crate::mech::specialty::Line>,
     /// Talent gained per hour x100, per profession.
     pub talent_rate: BTreeMap<String, i32>,
     /// Residents gained per hour x10000 (0 when housing is full).
@@ -168,6 +171,10 @@ pub fn calc(state: &GameState) -> EconCalc {
     };
 
     // 3. Output.
+    let specialty: BTreeMap<u16, Vec<crate::mech::specialty::Line>> = cy
+        .districts()
+        .map(|d| (d.id, crate::mech::specialty::of(cy, d.id)))
+        .collect();
     for f in fac.iter_mut() {
         let def = c.facility(&f.facility).unwrap();
         let d = cy.district(cy.district_of(f.tile).unwrap());
@@ -186,6 +193,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                 bonus += *p.resource_bp.get(k).unwrap_or(&0) as i64;
                 bonus += *p.facility_bp.get(&f.facility).unwrap_or(&0) as i64;
             }
+            bonus += crate::mech::specialty::output_bp(&specialty[&d.id], def) as i64;
             // 旧址对口: the plot used to be this very kind of building.
             if cy.tile(f.tile).former.as_deref() == Some(f.facility.as_str()) {
                 bonus += b.former_bonus_bp as i64;
@@ -296,6 +304,11 @@ pub fn calc(state: &GameState) -> EconCalc {
         });
         if talker {
             factors.push(("trust.garrison", 3));
+        }
+        dc.specialty = specialty.get(&d.id).cloned().unwrap_or_default();
+        let special = crate::mech::specialty::trust(&dc.specialty);
+        if special > 0 {
+            factors.push(("trust.specialty", special));
         }
         dc.trust_target = factors.iter().map(|(_, v)| *v).sum::<i32>().clamp(0, 100);
         dc.trust_factors = factors;

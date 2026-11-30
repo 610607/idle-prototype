@@ -97,6 +97,16 @@
   "costs": { "claim_base": {}, "claim_mult_bp": 10000, "build_mult_bp": 10000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
   "former_bonus_bp": 2500,
   "former_share_bp": 1500,
+  "specialty": {
+    "tiers": [2, 4],
+    "categories": {
+      "works": { "output_bp": [1000, 2500] },
+      "medical": { "output_bp": [1000, 2500], "trust": [2, 4] },
+      "academic": { "output_bp": [1000, 2500] },
+      "guard": { "trust": [3, 6] },
+      "market": { "trust": [3, 6] }
+    }
+  },
   "zoning": { "formal_max": 99, "size_max": 99 },
   "warden_max": 100,
   "instructor_talent_bp": 2000,

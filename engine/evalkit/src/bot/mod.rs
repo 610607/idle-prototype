@@ -449,7 +449,21 @@ impl Bot {
                 .iter()
                 .filter(|t| t.owned && t.terrain == "city" && t.usage == "housing")
                 .collect();
-            plots.sort_by_key(|t| t.former.as_deref() != Some(f));
+            // Then districts that already count towards this building's 专精 (same category).
+            let same_category = |d: Option<u16>| {
+                d.and_then(|d| v.districts.iter().find(|x| x.id == d))
+                    .and_then(|dv| {
+                        let cat = opt.category.as_deref()?;
+                        dv.specialty.iter().find(|sp| sp.name == cat)
+                    })
+                    .map_or(0, |sp| sp.count)
+            };
+            plots.sort_by_key(|t| {
+                (
+                    t.former.as_deref() != Some(f),
+                    std::cmp::Reverse(same_category(t.district)),
+                )
+            });
             let spot = plots.into_iter().map(|t| (t.i, t.district)).find(|(i, d)| {
                 let Some(dv) = d.and_then(|d| v.districts.iter().find(|x| x.id == d)) else {
                     return false;
@@ -479,6 +493,30 @@ impl Bot {
                     },
                 );
                 break;
+            }
+        }
+        // 重摆: a building whose kind has an empty old plot in the same district moves there.
+        let v = e.view();
+        let swap = v
+            .tiles
+            .iter()
+            .filter(|to| to.owned && to.usage == "housing" && to.former.is_some())
+            .find_map(|to| {
+                let kind = to.former.as_deref()?;
+                v.tiles
+                    .iter()
+                    .find(|from| {
+                        from.owned
+                            && from.usage == kind
+                            && from.former.as_deref() != Some(kind)
+                            && from.district == to.district
+                    })
+                    .map(|from| (from.i, to.i))
+            });
+        if let Some((from, to)) = swap {
+            let cmd = Command::MoveBuilding { from, to };
+            if e.dry_run(&cmd).ok {
+                let _ = self.act(e, &cmd);
             }
         }
         self.medicate(e);
