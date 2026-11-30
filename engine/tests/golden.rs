@@ -258,7 +258,7 @@ fn matrix() -> Vec<(String, BattleInput)> {
     // Militia alone in 1, 2 and 3 units against the surge the held tile gets.
     let per = balance().militia_per_unit.max(1);
     for n in 1..=3 {
-        let allies = defense::militia_units((n - 1) * per + 2);
+        let allies = defense::militia_units((n - 1) * per + 2, 0);
         assert_eq!(allies.len(), n as usize);
         out.push((
             format!("militia/{n}"),

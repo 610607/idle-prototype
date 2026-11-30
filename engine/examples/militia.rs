@@ -65,16 +65,16 @@ fn main() {
             };
             n[r] += 1;
             for (k, mm) in [0, 4, 8].iter().enumerate() {
-                if fight(militia_units(*mm)) {
+                if fight(militia_units(*mm, 0)) {
                     rows[r][k] += 1;
                 }
             }
             for (k, s) in starters.iter().enumerate() {
-                if fight([vec![s.clone()], militia_units(0)].concat()) {
+                if fight([vec![s.clone()], militia_units(0, 0)].concat()) {
                     rows[r][3 + k] += 1;
                 }
             }
-            if fight([vec![starters[0].clone()], militia_units(8)].concat()) {
+            if fight([vec![starters[0].clone()], militia_units(8, 0)].concat()) {
                 rows[r][6] += 1;
             }
             let sq = battle::simulate(&BattleInput {

@@ -55,7 +55,7 @@ fn everything_that_can_fight_fights() {
             // supports.
             let mut ours = vec![unit(id)];
             if support {
-                ours.push(defense::militia_unit(4));
+                ours.push(defense::militia_unit(4, 0));
             }
             fought += fight(ours, vec![battle::enemy_spec(enemy, 1, 10_000)], defending);
             // On the other side, whatever it is.
@@ -63,7 +63,7 @@ fn everything_that_can_fight_fights() {
             if support {
                 theirs.push(battle::enemy_spec(enemy, 1, 10_000));
             }
-            fought += fight(vec![defense::militia_unit(4)], theirs, defending);
+            fought += fight(vec![defense::militia_unit(4, 0)], theirs, defending);
         }
         // Against itself.
         fight(vec![unit(id)], vec![unit(id)], false);

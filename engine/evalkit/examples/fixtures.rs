@@ -119,7 +119,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 None,
             ));
         }
-        allies.extend(militia_units(8));
+        allies.extend(militia_units(8, 0));
         let mut ally_tags = vec![];
         let mut enemy_tags = vec![];
         let mut grounding = None;
