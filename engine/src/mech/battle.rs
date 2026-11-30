@@ -6,6 +6,7 @@
 //! entry that triggered it, and damage lines carry the formula that produced the number.
 
 use crate::data::defs::Deploy;
+use crate::data::event::{Event, EventKind};
 use crate::data::sentence::{
     Check, Do, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
 };
@@ -14,7 +15,9 @@ use crate::data::{
 };
 use crate::kernel::entity::{EntityId, HIGH};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
+use crate::mech::bus::Subs;
 use crate::t;
+use listen::{Ear, Ev};
 
 /// Rounds per wave before a battle times out (`battle_max_rounds` in balance.json).
 /// The tag that shadows the shield gauge: one stack while a unit has any shield.
@@ -136,6 +139,10 @@ struct Unit {
     orders: Vec<Order>,
     /// Everything this unit carries (traits, gear, doctrines, facility rules), as sentences.
     rules: Vec<(Source, Sentence)>,
+    /// Which of `rules` hear which event (and which are standing), in rule order.
+    subs: Subs,
+    /// Which of `skills` (by position) react to which event, in skill order.
+    reacts: Subs,
     resonance_used: bool,
     dealt: i32,
     taken: i32,
@@ -147,6 +154,7 @@ struct Unit {
 
 impl Unit {
     fn from_spec(spec: &UnitSpec, side: Side, slot: u8, id: EntityId) -> Unit {
+        let c = content();
         Unit {
             id: spec.entity.unwrap_or(id),
             entity: spec.entity,
@@ -174,6 +182,12 @@ impl Unit {
             skills: spec.skills.clone(),
             orders: spec.orders.clone(),
             rules: spec.effects.clone(),
+            subs: Subs::build(spec.effects.iter().map(|(_, s)| Some(s.when))),
+            reacts: Subs::build(
+                spec.skills
+                    .iter()
+                    .map(|sid| c.skills.get(sid).map(|sk| sk.rule.when)),
+            ),
             resonance_used: false,
             dealt: 0,
             taken: 0,
@@ -192,47 +206,12 @@ impl Unit {
         Tag::stacking().map(|t| self.tags[t.idx()]).sum()
     }
 
-    /// The results of this unit's rules for one moment, in rule order.
-    fn outs(&self, when: When) -> impl Iterator<Item = (&Source, &Sentence, &Then)> {
-        self.rules
-            .iter()
-            .filter(move |(_, s)| s.when == when)
-            .flat_map(|(src, s)| s.then.iter().map(move |o| (src, s, o)))
-    }
-
-    /// Whether this unit holds a rule switch, and from what.
+    /// Whether this unit holds a rule switch (a standing sentence), and from what.
     fn switch(&self, sw: Switch) -> Option<&Source> {
-        self.outs(When::Always)
-            .find(|(_, _, o)| **o == Then::Rule(sw))
-            .map(|(src, _, _)| src)
-    }
-}
-
-/// What a sentence's conditions are checked against.
-#[derive(Clone)]
-struct Ev {
-    own: usize,
-    target: Option<usize>,
-    /// The tag the event is about (the one that landed, was consumed, or ticked).
-    tag: Option<Tag>,
-    /// The target's tags before this action, for "reached n stacks".
-    before: Option<Stacks>,
-}
-
-impl Ev {
-    fn own(own: usize) -> Ev {
-        Ev {
-            own,
-            target: None,
-            tag: None,
-            before: None,
-        }
-    }
-    fn on(own: usize, target: usize) -> Ev {
-        Ev {
-            target: Some(target),
-            ..Ev::own(own)
-        }
+        self.subs.standing().iter().find_map(|&i| {
+            let (src, s) = &self.rules[i as usize];
+            s.then.contains(&Then::Rule(sw)).then_some(src)
+        })
     }
 }
 
@@ -387,10 +366,8 @@ impl<'a> Battle<'a> {
         u.resonance_used = false;
         self.units.push(u);
         self.reacted.push(0);
-        for (_, s) in &self.units[idx].rules {
-            if s.when != When::Enter || !self.all_hold(&Ev::own(idx), s) {
-                continue;
-            }
+        let enter = Ev::of(Event::new(EventKind::Enter).on(idx));
+        for (_, _, s) in self.heard(Ear::On, &enter) {
             for o in &s.then {
                 if let Then::AddTag {
                     tag,
@@ -654,7 +631,7 @@ impl<'a> Battle<'a> {
                 for a in allies {
                     let leaves = self.units[a].orders.iter().any(|g| {
                         g.on && g.act == (Do::Leave { planned: true })
-                            && g.conds.iter().all(|c| self.holds(&Ev::own(a), c))
+                            && g.conds.iter().all(|c| self.holds(a, &Ev::none(), c))
                     });
                     {
                         if leaves {
@@ -807,7 +784,7 @@ impl<'a> Battle<'a> {
     fn choose(&self, a: usize) -> Option<Choice> {
         let c = content();
         let me = &self.units[a];
-        let ok = |o: &Order| o.conds.iter().all(|c| self.holds(&Ev::own(a), c));
+        let ok = |o: &Order| o.conds.iter().all(|c| self.holds(a, &Ev::none(), c));
         for (ri, g) in me.orders.iter().enumerate() {
             if !g.on {
                 continue;
@@ -973,6 +950,8 @@ impl<'a> Battle<'a> {
 
 #[path = "effects.rs"]
 mod effects;
+#[path = "listen.rs"]
+mod listen;
 
 #[cfg(test)]
 mod tests {

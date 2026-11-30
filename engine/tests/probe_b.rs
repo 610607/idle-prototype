@@ -7,12 +7,19 @@
 //! This file is its own test program, so the overlay touches no other test.
 
 use idle_engine::client::api::Engine;
+use idle_engine::data::event::{Event, EventKind};
 use idle_engine::data::{self, content};
 use idle_engine::kernel::entity::{EntityId, Place};
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::query::Built;
+use idle_engine::mech::state::GameState;
 use idle_engine::mech::state::{Terrain, Trip};
-use idle_engine::mech::timed;
+use idle_engine::mech::{bus, timed};
+
+/// The clock reaching `t`: the event the clock sends at every instant (`mech::bus::emit`).
+fn clock(state: &mut GameState, t: i64) {
+    bus::emit(state, Event::new(EventKind::Clock).n(t));
+}
 
 const T0: i64 = 1_760_000_000;
 const EVERY: i64 = 600;
@@ -156,13 +163,13 @@ fn a_tile_in_alert_keeps_its_building() {
     cy.build(b.tiles[2], TWIN_FAC_B);
     cy.tile_mut(b.tiles[2]).warden = 0;
     assert!(cy.is_alert(b.tiles[2]));
-    timed::run(&mut b.e.state, first_beat());
+    clock(&mut b.e.state, first_beat());
     let cy = &mut b.e.state.cycle;
     assert_eq!(cy.building(b.tiles[1]), Built::Facility(TWIN_FAC));
     assert_eq!(cy.building(b.tiles[2]), Built::Facility(TWIN_FAC_B));
     // Once the alert is over the same beat exchanges them.
     cy.tile_mut(b.tiles[2]).warden = 100;
-    timed::run(&mut b.e.state, first_beat());
+    clock(&mut b.e.state, first_beat());
     let cy = &b.e.state.cycle;
     assert_eq!(cy.building(b.tiles[1]), Built::Facility(TWIN_FAC_B));
     assert_eq!(cy.building(b.tiles[2]), Built::Facility(TWIN_FAC));
@@ -181,11 +188,11 @@ fn a_squad_out_fighting_keeps_its_lineup() {
     }))
     .unwrap();
     b.e.state.cycle.squad_mut(b.squad).unwrap().trip = Some(trip);
-    timed::run(&mut b.e.state, first_beat());
+    clock(&mut b.e.state, first_beat());
     assert_eq!((at(&b.e, b.ops[0]), at(&b.e, b.ops[1])), (p0, p1));
     // Home again, the same beat exchanges them.
     b.e.state.cycle.squad_mut(b.squad).unwrap().trip = None;
-    timed::run(&mut b.e.state, first_beat());
+    clock(&mut b.e.state, first_beat());
     assert_eq!((at(&b.e, b.ops[0]), at(&b.e, b.ops[1])), (p1, p0));
 }
 

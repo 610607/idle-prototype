@@ -4,6 +4,7 @@
 pub mod board;
 pub mod counters;
 pub mod defs;
+pub mod event;
 pub mod hooks;
 pub mod maps;
 pub mod res;
@@ -1217,6 +1218,8 @@ pub struct Content {
     pub exp_traits: Vec<ExpTraitDef>,
     /// What happening to an operative adds to which experience counter (`counters.json`).
     pub counters: Vec<counters::CounterRule>,
+    /// 经历计数表的订阅表：每种事件由哪几行听（`counters::index`）。
+    pub counter_subs: Vec<Vec<u16>>,
     pub classes: BTreeMap<String, ClassDef>,
     pub enemies: BTreeMap<String, EnemyDef>,
     pub facilities: Vec<FacilityDef>,
@@ -1452,6 +1455,7 @@ fn load() -> Content {
         skills: skills.into_iter().map(|s| (s.id.clone(), s)).collect(),
         traits: traits.into_iter().map(|t| (t.id.clone(), t)).collect(),
         exp_traits,
+        counter_subs: counters::index(&counters),
         counters,
         classes: classes.into_iter().map(|c| (c.id.clone(), c)).collect(),
         enemies: enemies.into_iter().map(|e| (e.id.clone(), e)).collect(),

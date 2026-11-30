@@ -4,6 +4,7 @@
 //! 条件怎么判、主动技能和被动技能的各种结果、命中时的伤害修正、标签引起的转化和反应、回合开始
 //! 的再生和侵蚀、规则开关。两边是同一个 `Battle`，这个文件是 `battle.rs` 的子模块。
 
+use super::listen::{Ear, Ev};
 use super::*;
 
 impl<'a> Battle<'a> {
@@ -14,9 +15,11 @@ impl<'a> Battle<'a> {
             if !self.units[i].alive || self.units[i].support {
                 continue;
             }
-            let regen: i32 = self.units[i]
-                .outs(When::RoundStart)
-                .filter_map(|(_, _, o)| match o {
+            let round = Ev::of(Event::new(EventKind::RoundStart).on(i));
+            let regen: i32 = self
+                .heard(Ear::On, &round)
+                .flat_map(|(_, _, s)| &s.then)
+                .filter_map(|o| match o {
                     Then::HealShare {
                         bp,
                         per: Per::Once,
@@ -56,8 +59,8 @@ impl<'a> Battle<'a> {
                 let dot = tag.dot_bp();
                 let base =
                     ((self.units[i].max_hp as i64 * dot * stacks as i64) / 10_000).max(2) as i32;
-                let cut: i32 = self.units[i]
-                    .outs(When::Always)
+                let cut: i32 = self
+                    .standing(i)
                     .filter_map(|(_, _, o)| match o {
                         Then::DotCut { tag: t, bp } if *t == tag => Some(*bp),
                         _ => None,
@@ -105,25 +108,29 @@ impl<'a> Battle<'a> {
                     vec![tag],
                 );
                 let side = self.units[i].side.other();
-                self.transmute(side, i, When::TagTick, &[(tag, stacks)], id, 1);
+                self.transmute(
+                    side,
+                    Event::new(EventKind::TagTick).on(i),
+                    &[(tag, stacks)],
+                    id,
+                    1,
+                );
                 self.check_death(i, id, 1);
             }
         }
     }
 
-    /// One condition of a sentence or an order.
-    pub(super) fn holds(&self, ev: &Ev, c: &Check) -> bool {
+    /// One condition of a sentence or an order, for the unit `own` that carries it.
+    pub(super) fn holds(&self, own: usize, ev: &Ev, c: &Check) -> bool {
         let has = |u: Option<usize>, tag: Tag| u.is_some_and(|u| self.units[u].tags[tag.idx()] > 0);
         match c {
-            Check::Rule(c) => self.cond_ok(ev.own, c),
+            Check::Rule(c) => self.cond_ok(own, c),
             Check::Defending => self.input.defense,
-            Check::TargetHasTag { tag } => has(ev.target, *tag),
-            Check::SelfHasTag { tag } => has(Some(ev.own), *tag),
-            Check::EventTag { tag } => ev.tag == Some(*tag),
+            Check::TargetHasTag { tag } => has(ev.on, *tag),
+            Check::SelfHasTag { tag } => has(Some(own), *tag),
+            Check::EventTag { tag } => ev.names(*tag),
             Check::Pair { a, b } => {
-                (ev.tag == Some(*a) || ev.tag == Some(*b))
-                    && has(ev.target, *a)
-                    && has(ev.target, *b)
+                (ev.tag == Some(*a) || ev.tag == Some(*b)) && has(ev.on, *a) && has(ev.on, *b)
             }
             Check::AnyTagReached { n } => self.reached(ev, *n).is_some(),
             // A category belongs to an entity on the map; a unit in a battle has none.
@@ -131,13 +138,13 @@ impl<'a> Battle<'a> {
         }
     }
 
-    pub(super) fn all_hold(&self, ev: &Ev, s: &Sentence) -> bool {
-        s.conds.iter().all(|c| self.holds(ev, c))
+    pub(super) fn all_hold(&self, own: usize, ev: &Ev, s: &Sentence) -> bool {
+        s.conds.iter().all(|c| self.holds(own, ev, c))
     }
 
     /// The first tag this action pushed to `n` stacks on the target.
     pub(super) fn reached(&self, ev: &Ev, n: i32) -> Option<Tag> {
-        let (t, before) = (ev.target?, ev.before.as_ref()?);
+        let (t, before) = (ev.on?, ev.before?);
         Tag::stacking().find(|tg| before[tg.idx()] < n && self.units[t].tags[tg.idx()] >= n)
     }
 
@@ -149,24 +156,25 @@ impl<'a> Battle<'a> {
             .find_map(|u| self.units[u].switch(sw).cloned())
     }
 
-    /// Rule change: `side` did `event` with `tags` on enemy `target`; matching transmutes add their
-    /// tag to the same target. Each distinct rule fires once per event. Returns the tags that landed.
+    /// Rule change: `side` did `e` (on an enemy, with `tags`); matching transmutes add their tag
+    /// to the same target. Each distinct rule fires once per event. Returns the tags that landed.
     pub(super) fn transmute(
         &mut self,
         side: Side,
-        target: usize,
-        event: When,
+        e: Event<usize>,
         tags: &[(Tag, i32)],
         cause: u32,
         depth: u8,
     ) -> Vec<Tag> {
         let mut out = Vec::new();
+        let target = e.on.expect("rule changes act on someone");
         if !self.units[target].alive || self.units[target].side == side {
             return out;
         }
+        let ev = Ev::of(e).with_tags(tags);
         let mut rules: Vec<(Source, Tag, Tag, i32)> = Vec::new();
-        for u in self.present(side) {
-            for (src, s, o) in self.units[u].outs(event) {
+        for (_, src, s) in self.heard(Ear::Side(side), &ev) {
+            for o in &s.then {
                 let (Then::Transmute { to, stacks }, Some(Check::EventTag { tag: from })) =
                     (o, s.conds.first())
                 else {
@@ -185,9 +193,9 @@ impl<'a> Battle<'a> {
             if landed > 0 {
                 out.push(to);
                 if self.rec() {
-                    let verb = t!(match event {
-                        When::TagConsumed => "battle.transmute.consumed",
-                        When::TagLanded => "battle.transmute.applied",
+                    let verb = t!(match e.kind {
+                        EventKind::TagConsumed => "battle.transmute.consumed",
+                        EventKind::TagLanded => "battle.transmute.applied",
                         _ => "battle.transmute.tick",
                     });
                     let text = t!(
@@ -236,17 +244,18 @@ impl<'a> Battle<'a> {
         {
             return (consumed, added);
         }
-        let c = content();
         for new in dedup_tags(applied) {
             if !self.units[target].alive {
                 break;
             }
-            let ev = Ev {
-                tag: Some(new),
-                ..Ev::on(actor, target)
-            };
+            let ev = Ev::of(
+                Event::new(EventKind::TagLanded)
+                    .on(target)
+                    .by(actor)
+                    .tag(new),
+            );
             // The table in file order; the first row that fits this tag is the one that happens.
-            let Some(r) = c.reactions.iter().find(|r| self.all_hold(&ev, &r.rule)) else {
+            let Some(r) = self.reaction_row(&ev) else {
                 continue;
             };
             let s = &r.rule;
@@ -442,16 +451,13 @@ impl<'a> Battle<'a> {
             }
         }
         if landed > 0 {
-            let ev = Ev {
-                tag: Some(tag),
-                ..Ev::own(u)
-            };
-            let gain = self.units[u]
-                .outs(When::Tagged)
-                .find_map(|(src, s, o)| match o {
-                    Then::GainPp { pp } if self.all_hold(&ev, s) => Some((src.clone(), *pp)),
+            let ev = Ev::of(Event::new(EventKind::Tagged).on(u).tag(tag));
+            let gain = self.heard(Ear::On, &ev).find_map(|(_, src, s)| {
+                s.then.iter().find_map(|o| match o {
+                    Then::GainPp { pp } => Some((src.clone(), *pp)),
                     _ => None,
-                });
+                })
+            });
             if let Some((src, pp)) = gain {
                 self.units[u].pp += pp;
                 if log && self.rec() {
@@ -523,19 +529,21 @@ impl<'a> Battle<'a> {
                 } => Some(*bp),
                 _ => None,
             };
-            let heal_bp: i32 = self.units[by]
-                .outs(When::TagConsumed)
-                .filter_map(|(_, _, o)| heals(o))
+            let ev = Ev::of(Event::new(EventKind::TagConsumed).by(by)).with_tags(consumed);
+            let heal_bp: i32 = self
+                .heard(Ear::By, &ev)
+                .flat_map(|(_, _, s)| &s.then)
+                .filter_map(heals)
                 .sum();
             if heal_bp > 0 {
                 let amount =
                     (self.units[by].max_hp as i64 * heal_bp as i64 * total as i64 / 10_000) as i32;
                 let healed = self.heal(by, by, amount);
                 if healed > 0 {
-                    let src = self.units[by]
-                        .outs(When::TagConsumed)
-                        .find(|(_, _, o)| heals(o).is_some())
-                        .map(|(src, _, _)| src.clone())
+                    let src = self
+                        .heard(Ear::By, &ev)
+                        .find(|(_, _, s)| s.then.iter().any(|o| heals(o).is_some()))
+                        .map(|(_, src, _)| src.clone())
                         .unwrap_or_default();
                     let text = t!(
                         "battle.log.consume_heal",
@@ -583,9 +591,13 @@ impl<'a> Battle<'a> {
             self.units[a].dealt += dmg;
         }
         if broke > 0 {
-            let burst = self.units[d]
-                .outs(When::ShieldBroken)
-                .find_map(|(src, _, o)| match o {
+            let mut e = Event::new(EventKind::ShieldBroken).on(d);
+            if let Some(a) = attacker {
+                e = e.by(a);
+            }
+            let ev = Ev::of(e);
+            let burst = self.heard(Ear::On, &ev).find_map(|(_, src, s)| {
+                s.then.iter().find_map(|o| match o {
                     Then::Burst {
                         bp,
                         of: Of::BrokenShield,
@@ -593,7 +605,8 @@ impl<'a> Battle<'a> {
                         ..
                     } => Some((src.clone(), *bp)),
                     _ => None,
-                });
+                })
+            });
             if let (Some(a), Some((src, bp))) = (attacker, burst) {
                 let back = (broke as i64 * bp as i64 / 10_000).max(1) as i32;
                 if self.units[a].alive {
@@ -709,11 +722,16 @@ impl<'a> Battle<'a> {
             }
         }
         // The attacker's standing damage rules, in the order it carries them.
-        for (src, s, o) in self.units[a].outs(When::Always) {
+        // Standing rules are no event: only who is being hit matters to their conditions.
+        let vs = Ev {
+            on: Some(d),
+            ..Ev::none()
+        };
+        for (src, s, o) in self.standing(a) {
             let Then::DamageMod { stage, bp, per } = o else {
                 continue;
             };
-            if !self.all_hold(&Ev::on(a, d), s) {
+            if !self.all_hold(a, &vs, s) {
                 continue;
             }
             match (stage, per) {
@@ -836,9 +854,11 @@ impl<'a> Battle<'a> {
         }
         let mut dmg = (mitigated * mult / 10_000).max(1) as i32;
         // Rule change: consumed stacks also tear off a slice of max HP, ignoring defence.
-        let burst_bp: i64 = self.units[a]
-            .outs(When::TagConsumed)
-            .filter_map(|(_, _, o)| match o {
+        let hit = Ev::of(Event::new(EventKind::TagConsumed).on(d).by(a)).with_tags(&consumed);
+        let burst_bp: i64 = self
+            .heard(Ear::By, &hit)
+            .flat_map(|(_, _, s)| &s.then)
+            .filter_map(|o| match o {
                 Then::Burst {
                     bp,
                     of: Of::MaxHp,
@@ -964,13 +984,8 @@ impl<'a> Battle<'a> {
         // Offensive: allies of the target may step in front.
         let mut target = t;
         if let Some(g) = self.react(
-            When::AllyTargeted,
+            Event::new(EventKind::AllyTargeted).on(t).by(a),
             self.units[t].side,
-            ReactCtx {
-                target: t,
-                attacker: Some(a),
-                tag: None,
-            },
             id,
             1,
         ) {
@@ -1061,9 +1076,11 @@ impl<'a> Battle<'a> {
 
         // On-hit traits and stored charges (tags as resources) land on the target.
         if self.units[target].alive && dealt > 0 {
-            let on_hit: Vec<(Tag, i32)> = self.units[a]
-                .outs(When::OwnHit)
-                .filter_map(|(_, _, o)| match o {
+            let hit = Ev::of(Event::new(EventKind::OwnHit).on(target).by(a));
+            let on_hit: Vec<(Tag, i32)> = self
+                .heard(Ear::By, &hit)
+                .flat_map(|(_, _, s)| &s.then)
+                .filter_map(|o| match o {
                     Then::AddTag {
                         tag,
                         stacks,
@@ -1146,36 +1163,20 @@ impl<'a> Battle<'a> {
             }
             self.fill(id, text, formula, dedup_tags(&tags), dealt, rule_note);
         }
-        self.note_consumed(a, &consumed, id, 1);
-        let side = self.units[a].side;
-        let mut more = self.transmute(side, target, When::TagConsumed, &consumed, id, 1);
-        let landed: Vec<(Tag, i32)> = dedup_tags(&applied).iter().map(|t| (*t, 1)).collect();
-        more.extend(self.transmute(side, target, When::TagLanded, &landed, id, 1));
-        applied.extend(more);
-        let (rc, ra) = self.tag_reactions(side, a, target, &applied, id, 1);
-        if !rc.is_empty() {
-            self.note_consumed(a, &rc, id, 1);
-            let more = self.transmute(side, target, When::TagConsumed, &rc, id, 1);
-            applied.extend(more);
-            consumed.extend(rc);
-        }
-        applied.extend(ra);
+        self.settle(a, target, &mut applied, &mut consumed, id, 1);
         self.check_death(target, id, 1);
 
         // Generic rule: any tag reaching the threshold grants one extra action per round.
         if self.units[a].alive && !self.units[a].resonance_used {
-            let ev = Ev {
-                before: Some(before),
-                ..Ev::on(a, target)
-            };
-            let res = self.units[a].outs(When::TagLanded).find_map(|(src, s, o)| {
-                match (o, s.conds.first()) {
-                    (Then::ExtraAction, Some(Check::AnyTagReached { n })) => {
+            let ev = Ev::of(Event::new(EventKind::TagLanded).on(target).by(a)).with_before(&before);
+            let res = self
+                .heard(Ear::By, &ev)
+                .find_map(|(_, src, s)| match s.conds.first() {
+                    Some(Check::AnyTagReached { n }) if s.then.contains(&Then::ExtraAction) => {
                         Some((src.clone(), *n))
                     }
                     _ => None,
-                }
-            });
+                });
             if let Some((src, th)) = res {
                 if let Some(tg) = self.reached(&ev, th) {
                     self.units[a].resonance_used = true;
@@ -1207,6 +1208,57 @@ impl<'a> Battle<'a> {
         self.after_hit(a, target, &applied, &consumed, id, 1);
     }
 
+    /// After an action of `by` on `t`: what the stacks it consumed and put on do, in causal
+    /// order — `by` heals on what it consumed, the rule changes of its side turn consumed and
+    /// landed stacks into others, the tags react with what `t` carries (`reactions.json`), and
+    /// what those reactions consumed counts and turns too. `applied` and `consumed` grow by
+    /// everything that followed. Nothing past the heal happens between units of one side.
+    pub(super) fn settle(
+        &mut self,
+        by: usize,
+        t: usize,
+        applied: &mut Vec<Tag>,
+        consumed: &mut Vec<(Tag, i32)>,
+        cause: u32,
+        depth: u8,
+    ) {
+        self.note_consumed(by, consumed, cause, depth);
+        if self.units[t].side == self.units[by].side {
+            return;
+        }
+        let side = self.units[by].side;
+        let mut more = self.transmute(
+            side,
+            Event::new(EventKind::TagConsumed).on(t),
+            consumed,
+            cause,
+            depth,
+        );
+        let landed: Vec<(Tag, i32)> = dedup_tags(applied).iter().map(|x| (*x, 1)).collect();
+        more.extend(self.transmute(
+            side,
+            Event::new(EventKind::TagLanded).on(t),
+            &landed,
+            cause,
+            depth,
+        ));
+        applied.extend(more);
+        let (rc, ra) = self.tag_reactions(side, by, t, applied, cause, depth);
+        if !rc.is_empty() {
+            self.note_consumed(by, &rc, cause, depth);
+            let more = self.transmute(
+                side,
+                Event::new(EventKind::TagConsumed).on(t),
+                &rc,
+                cause,
+                depth,
+            );
+            applied.extend(more);
+            consumed.extend(rc);
+        }
+        applied.extend(ra);
+    }
+
     /// Fire the reactions an offensive hit can cause, in causal order.
     pub(super) fn after_hit(
         &mut self,
@@ -1224,13 +1276,8 @@ impl<'a> Battle<'a> {
         for tag in dedup_tags(applied) {
             if self.units[target].alive {
                 self.react(
-                    When::TagLanded,
+                    Event::new(EventKind::TagLanded).on(target).by(a).tag(tag),
                     side,
-                    ReactCtx {
-                        target,
-                        attacker: Some(a),
-                        tag: Some(tag),
-                    },
                     cause,
                     depth,
                 );
@@ -1238,26 +1285,16 @@ impl<'a> Battle<'a> {
         }
         if self.units[target].alive {
             self.react(
-                When::AllyHit,
+                Event::new(EventKind::AllyHit).on(target).by(a),
                 side,
-                ReactCtx {
-                    target,
-                    attacker: Some(a),
-                    tag: None,
-                },
                 cause,
                 depth,
             );
         }
         if consumed.iter().any(|(_, n)| *n > 0) && self.units[target].alive {
             self.react(
-                When::TagConsumed,
+                Event::new(EventKind::TagConsumed).on(target).by(a),
                 side,
-                ReactCtx {
-                    target,
-                    attacker: Some(a),
-                    tag: None,
-                },
                 cause,
                 depth,
             );
@@ -1265,13 +1302,8 @@ impl<'a> Battle<'a> {
         let low = balance().battle_low_hp_pct;
         if self.units[target].alive && self.units[target].hp_pct_lt(low) {
             self.react(
-                When::AllyLowHp,
+                Event::new(EventKind::AllyLowHp).on(target).by(a),
                 self.units[target].side,
-                ReactCtx {
-                    target,
-                    attacker: Some(a),
-                    tag: None,
-                },
                 cause,
                 depth,
             );
@@ -1280,81 +1312,32 @@ impl<'a> Battle<'a> {
 
     // ---- reactions ---------------------------------------------------------
 
+    /// A battle event that PP reactions can answer: the first responder on `side`
+    /// (`listen::Battle::responder`) pays and acts. Returns who stepped in front, for a guard.
     pub(super) fn react(
         &mut self,
-        trigger: When,
+        e: Event<usize>,
         side: Side,
-        ctx: ReactCtx,
         cause: u32,
         depth: u8,
     ) -> Option<usize> {
         if depth > chain_depth() {
             return None;
         }
-        let mut order: Vec<usize> = self.present(side).collect();
-        order.sort_by(|&x, &y| self.default_cmp(x, y));
-        let limit = if self.side_switch(side, Switch::ChainReactions).is_some() {
-            2
-        } else {
-            1
-        };
+        let (u, i) = self.responder(side, &Ev::of(e))?;
         let c = content();
-        for u in order {
-            if self.reacted[u] >= limit || self.units[u].pp <= 0 || !self.units[u].alive {
-                continue;
-            }
-            let low_hp = trigger == When::AllyLowHp;
-            if Some(u) == ctx.attacker && !low_hp {
-                continue;
-            }
-            let t = ctx.target;
-            let ev = Ev {
-                tag: ctx.tag,
-                ..Ev::on(u, t)
-            };
-            let fires = self.units[u].skills.iter().position(|sid| {
-                let Some(sen) = c.skills.get(sid).map(|s| &s.rule) else {
-                    return false;
-                };
-                if sen.when != trigger || self.units[u].pp < sen.cost.pp {
-                    return false;
-                }
-                // A fixture cannot step in front of a blow: it is not on the field to be hit.
-                if self.units[u].support && sen.then.contains(&Then::Guard) {
-                    return false;
-                }
-                // What the moment itself asks of the one it happened to, then the skill's own
-                // conditions.
-                let fits = match sen.when {
-                    When::AllyTargeted => {
-                        t != u && self.units[t].alive && self.units[t].side == side
-                    }
-                    When::AllyLowHp => {
-                        self.units[t].alive
-                            && self.units[t].side == side
-                            && self.units[t].hp_pct_lt(balance().battle_low_hp_pct)
-                    }
-                    _ => self.units[t].alive,
-                };
-                fits && self.all_hold(&ev, sen)
-            });
-            if let Some(i) = fires {
-                let sid = self.units[u].skills[i].clone();
-                self.units[u].pp -= c.skills[&sid].rule.cost.pp;
-                self.units[u].reactions += 1;
-                self.reacted[u] += 1;
-                return self.run_reaction(u, &sid, trigger, ctx, cause, depth);
-            }
-        }
-        None
+        let sid = self.units[u].skills[i].clone();
+        self.units[u].pp -= c.skills[&sid].rule.cost.pp;
+        self.units[u].reactions += 1;
+        self.reacted[u] += 1;
+        self.run_reaction(u, &sid, e, cause, depth)
     }
 
     pub(super) fn run_reaction(
         &mut self,
         u: usize,
         sid: &str,
-        trigger: When,
-        ctx: ReactCtx,
+        what: Event<usize>,
         cause: u32,
         depth: u8,
     ) -> Option<usize> {
@@ -1366,7 +1349,7 @@ impl<'a> Battle<'a> {
             Some(cause),
             depth,
             Some(u),
-            Some(ctx.target),
+            what.on,
             Some(sid),
             0,
             String::new(),
@@ -1379,7 +1362,9 @@ impl<'a> Battle<'a> {
         let mut consumed = Vec::new();
         let mut dealt = 0;
         let mut formula = None;
-        let t = ctx.target;
+        let t = what
+            .on
+            .expect("a reaction answers something that happened to someone");
         for e in &sen.then {
             match e {
                 Then::Guard => {
@@ -1389,7 +1374,7 @@ impl<'a> Battle<'a> {
                 Then::AddTag { tag, stacks, to } => {
                     let who = match to {
                         Rel::Own => Some(u),
-                        Rel::Attacker => ctx.attacker,
+                        Rel::Attacker => what.by,
                         Rel::Main => Some(t),
                         Rel::AllFoes | Rel::OtherFoes | Rel::AllAllies => None,
                     };
@@ -1450,11 +1435,11 @@ impl<'a> Battle<'a> {
             }
         }
         if self.rec() {
-            let why = t!(match trigger {
-                When::AllyTargeted => "battle.trigger.ally_targeted",
-                When::AllyHit => "battle.trigger.ally_hit",
-                When::TagLanded => "battle.trigger.tag_applied",
-                When::AllyLowHp => "battle.trigger.ally_low_hp",
+            let why = t!(match what.kind {
+                EventKind::AllyTargeted => "battle.trigger.ally_targeted",
+                EventKind::AllyHit => "battle.trigger.ally_hit",
+                EventKind::TagLanded => "battle.trigger.tag_applied",
+                EventKind::AllyLowHp => "battle.trigger.ally_low_hp",
                 _ => "battle.trigger.tag_consumed",
             });
             let mut text = t!(
@@ -1471,40 +1456,18 @@ impl<'a> Battle<'a> {
             }
             let mut tags: Vec<Tag> = applied.clone();
             tags.extend(consumed.iter().map(|(t, _)| *t));
-            if let Some(tt) = ctx.tag {
+            if let Some(tt) = what.tag {
                 tags.push(tt);
             }
             self.fill(id, text, formula, dedup_tags(&tags), dealt, None);
         }
-        self.note_consumed(u, &consumed, id, depth + 1);
-        if self.units[t].side != self.units[u].side {
-            let side = self.units[u].side;
-            let mut more = self.transmute(side, t, When::TagConsumed, &consumed, id, depth + 1);
-            let landed: Vec<(Tag, i32)> = dedup_tags(&applied).iter().map(|x| (*x, 1)).collect();
-            more.extend(self.transmute(side, t, When::TagLanded, &landed, id, depth + 1));
-            applied.extend(more);
-            let (rc, ra) = self.tag_reactions(side, u, t, &applied, id, depth + 1);
-            if !rc.is_empty() {
-                self.note_consumed(u, &rc, id, depth + 1);
-                let more = self.transmute(side, t, When::TagConsumed, &rc, id, depth + 1);
-                applied.extend(more);
-                consumed.extend(rc);
-            }
-            applied.extend(ra);
-        }
+        self.settle(u, t, &mut applied, &mut consumed, id, depth + 1);
         if dealt > 0 {
             self.check_death(t, id, depth + 1);
             self.after_hit(u, t, &applied, &consumed, id, depth + 1);
         }
         guard
     }
-}
-
-#[derive(Copy, Clone)]
-pub(super) struct ReactCtx {
-    pub(super) target: usize,
-    pub(super) attacker: Option<usize>,
-    pub(super) tag: Option<Tag>,
 }
 
 pub(super) fn dedup_tags(v: &[Tag]) -> Vec<Tag> {

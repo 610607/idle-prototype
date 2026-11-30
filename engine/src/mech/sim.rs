@@ -603,8 +603,11 @@ fn process_instant(state: &mut GameState, border: &[u16], pace: &Pace, t: i64) {
     for id in &ids {
         routes::try_start(state, *id, t);
     }
-    // 5. Effects that happen every so often.
-    crate::mech::timed::run(state, t);
+    // 5. Effects that happen every so often: the clock event.
+    crate::mech::bus::emit(
+        state,
+        crate::data::event::Event::new(crate::data::event::EventKind::Clock).n(t),
+    );
     crate::mech::unlocks::refresh(state);
     crate::mech::script::refresh(state);
 }

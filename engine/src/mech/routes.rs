@@ -8,7 +8,7 @@
 //! Fighting through anyway is the player's call (`Command::Assault`), and a lost hard fight rests.
 
 use crate::data::board;
-use crate::data::counters::Event;
+use crate::data::event::{Event, EventKind as Happened};
 use crate::data::sentence::MapMark;
 use crate::data::{balance, content, Resources};
 use crate::mech::battle::{self, BattleInput, Outcome, UnitSpec};
@@ -483,9 +483,9 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         for u in &report.units {
             if let Some(id) = u.entity.map(|e| e.0) {
                 let e = counters.entry(id).or_default();
-                let won = report.won().then_some(Event::RouteFightWon);
-                for (ev, by) in operative::battle_events(u, won) {
-                    operative::tally(e, ev, by);
+                let won = report.won().then(|| Event::new(Happened::RouteFightWon));
+                for ev in operative::battle_events(u, won) {
+                    crate::mech::bus::tally(e, &ev);
                 }
             }
         }
@@ -687,7 +687,12 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     }
     if revealed > 0 {
         for id in &members {
-            operative::note(state, *id, Event::TilesRevealed, revealed);
+            crate::mech::bus::emit(
+                state,
+                Event::new(Happened::TilesRevealed)
+                    .on(*id)
+                    .n(revealed as i64),
+            );
         }
     }
     let deepest = crate::mech::pressure::deepest_of(&state.cycle, &trip.walked);
