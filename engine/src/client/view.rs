@@ -2236,25 +2236,22 @@ pub fn build(
             "view.pending.claim"
         };
         use crate::mech::defense;
-        let (hold, guard) =
-            match crate::mech::field::preview(state, crate::mech::field::Ask::Claim { tile: i })
-                .claim()
-            {
-                // No surges on this map: nothing to hold.
-                _ if pace.surge_interval == 0 => (String::new(), None),
-                defense::ClaimForecast::Holds => (t!("view.pending.claim_holds"), None),
-                defense::ClaimForecast::Guard(op) => (
-                    t!(
-                        "view.pending.claim_guard",
-                        name = state
-                            .op(op)
-                            .map(|o| o.persona().name.render())
-                            .unwrap_or_default()
-                    ),
-                    Some(op),
+        let (hold, guard) = match crate::mech::preview::claim(state, i) {
+            // No surges on this map: nothing to hold.
+            _ if pace.surge_interval == 0 => (String::new(), None),
+            defense::ClaimForecast::Holds => (t!("view.pending.claim_holds"), None),
+            defense::ClaimForecast::Guard(op) => (
+                t!(
+                    "view.pending.claim_guard",
+                    name = state
+                        .op(op)
+                        .map(|o| o.persona().name.render())
+                        .unwrap_or_default()
                 ),
-                defense::ClaimForecast::Falls => (t!("view.pending.claim_falls"), None),
-            };
+                Some(op),
+            ),
+            defense::ClaimForecast::Falls => (t!("view.pending.claim_falls"), None),
+        };
         pending.push(PendingView {
             kind: "claim",
             text: t!(

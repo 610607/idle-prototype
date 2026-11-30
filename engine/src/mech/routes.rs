@@ -233,6 +233,20 @@ pub fn route_battle(
     field::stage(state, &occasion, Lineup::of(members), theirs, record)
 }
 
+/// Replay the fight for `tile` from a squad's running or last trip with the full cause-chain log.
+pub fn replay(state: &GameState, squad: u32, tile: u16) -> Option<battle::BattleReport> {
+    let s = state.cycle.squad(squad)?;
+    let trip = s
+        .trip
+        .as_ref()
+        .filter(|t| t.inputs.iter().any(|(i, _)| *i == tile))
+        .or(s.last.as_ref())?;
+    let (_, input) = trip.inputs.iter().find(|(i, _)| *i == tile)?;
+    let mut rec = input.clone();
+    rec.record = true;
+    Some(battle::simulate(&rec))
+}
+
 fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resources {
     let b = balance();
     let c = content();

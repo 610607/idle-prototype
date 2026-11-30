@@ -183,7 +183,7 @@ pub fn surge_setup(
     })
 }
 
-/// What the surges on a claimable tile would do once it is claimed (`field::preview`).
+/// What the surges on a claimable tile would do once it is claimed (`preview::claim`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClaimForecast {
     /// Holds with nobody stationed there (or takes no surges).
@@ -323,34 +323,6 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn the_claim_forecast_names_who_holds_and_they_do() {
-        use crate::mech::{actions, sim};
-        for seed in 0..4u64 {
-            let mut s = sim::new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
-            sim::choose_map(&mut s, 0).unwrap();
-            for tile in actions::claimable_tiles(&s) {
-                let f = field::preview(&s, field::Ask::Claim { tile }).claim();
-                let mut c = s.clone();
-                let guard = match f {
-                    ClaimForecast::Guard(op) => Some(op),
-                    _ => None,
-                };
-                actions::claim_with(&mut c, tile, guard).unwrap();
-                let ask = field::Ask::Defence {
-                    tile,
-                    op: None,
-                    record: false,
-                };
-                let held = field::preview(&c, ask).defence().map(|(r, _)| r.won());
-                match f {
-                    ClaimForecast::Falls => assert_eq!(held, Some(false), "{seed}/{tile}"),
-                    _ => assert_ne!(held, Some(false), "{seed}/{tile}: {f:?}"),
-                }
-            }
-        }
-    }
-
     use super::*;
 
     #[test]

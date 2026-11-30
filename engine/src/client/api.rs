@@ -9,7 +9,8 @@ use crate::l10n::Text;
 use crate::mech::battle::{self, BattleReport};
 use crate::mech::commands::{self, Command};
 use crate::mech::economy;
-use crate::mech::field::{self, Ask};
+use crate::mech::field;
+use crate::mech::preview;
 use crate::mech::query::Post;
 use crate::mech::sim;
 use crate::mech::state::{GameState, Phase, TideEntry};
@@ -121,65 +122,8 @@ fn is_zero_u32(n: &u32) -> bool {
     *n == 0
 }
 
-/// How a whole lap ends, in one word (整圈连算的总评).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Verdict {
-    /// Walked to the end, everyone standing.
-    Clear,
-    /// Walked to the end, but somebody went down on the way.
-    Losses,
-    /// Turned back in front of a fight it would not win even at full health.
-    Wall,
-    /// Turned back in front of a fight it would win at full health: wounds stopped it.
-    LowHp,
-    /// A hard fight that was lost.
-    Lost,
-}
-
-/// One lap of a standing route run ahead (`Engine::preview_laps`).
-#[derive(Clone, Debug, Serialize)]
-pub struct Lap {
-    pub verdict: Verdict,
-    /// The fight it stops at, counted from one along the route.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub station: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
-    /// The party's health when it is back, percent.
-    pub hp_pct: i32,
-    pub down: u32,
-    /// How long the lap takes, seconds, with the wait for the downed to stand up before the next
-    /// one sets out.
-    pub secs: i64,
-    /// What the lap brings home.
-    pub loot: Resources,
-    /// Medicine the 用药线 spends on the squad once it is back from this lap.
-    #[serde(skip_serializing_if = "is_zero_i64")]
-    pub med: i64,
-}
-
-fn is_zero_i64(n: &i64) -> bool {
-    *n == 0
-}
-
-/// A standing route run several laps ahead with wounds carried from lap to lap.
-#[derive(Clone, Debug, Serialize)]
-pub struct LapsPreview {
-    pub laps: Vec<Lap>,
-    /// The last lap run came back exactly as the one before it and went through: it keeps going.
-    pub steady: bool,
-    /// 每小时净产出 over the laps run: what they bring home less the medicine spent on the squad
-    /// between laps, per hour of real time x100 (scrap, parts, intel, crystal, medicine), the
-    /// laps' whole time (waits for the downed included) as the period.
-    pub per_hour: [i64; economy::RES_N],
-    /// 整圈耗药超标: set when the medicine stock above the 用药线's reserve runs out within
-    /// `balance.lap_med_warn` laps at the rate the route uses it (less the city's medicine
-    /// output), or the 用药线 already skipped healing the squad in the laps run. How many whole
-    /// laps the stock still pays for.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub med_laps_left: Option<u32>,
-}
+/// 整圈连算的类型在机制层（`mech/preview.rs`），这里留原来的路径。
+pub use crate::mech::preview::{Lap, LapsPreview, Verdict};
 
 #[derive(Serialize)]
 pub struct RoutePreview {
@@ -212,182 +156,6 @@ pub struct RoutePreview {
     pub station: Option<u32>,
     /// The party's health when it is back, percent.
     pub hp_pct: i32,
-}
-
-/// The lap's verdict, the number of the fight it stops at, and the health it comes back with.
-fn verdict(trip: &crate::mech::state::Trip) -> (Verdict, Option<u32>, i32, u32) {
-    let end = trip.chain.last();
-    let down = end.map(|s| s.down).unwrap_or(0);
-    let hp = end.map(|s| s.hp_pct).unwrap_or(100);
-    let fights = trip.results.len() as u32;
-    if trip.stopped_at.is_some() {
-        let v = if trip.stop_hp {
-            Verdict::LowHp
-        } else {
-            Verdict::Wall
-        };
-        return (v, Some(fights + 1), hp, down);
-    }
-    if trip.outcome != battle::Outcome::Victory {
-        return (Verdict::Lost, Some(fights.max(1)), hp, down);
-    }
-    if down > 0 {
-        return (Verdict::Losses, None, hp, down);
-    }
-    (Verdict::Clear, None, hp, down)
-}
-
-/// 整圈连算 (`Engine::preview_laps`): the squad's standing route (or `route` taken up now) run
-/// `balance.lap_preview` laps ahead on a copy of the game, the way the clock plays them: a lap
-/// comes back, the 用药线 (when it is on) heals the squad, the downed are waited for, the next lap
-/// sets out. The laps' loot, time and medicine give the route's net output per hour.
-pub fn laps_ahead(state: &GameState, squad: u32, route: Option<&[u16]>) -> Option<LapsPreview> {
-    use crate::data::hooks::RULE_AUTO_MEDICATE;
-    use crate::mech::medic;
-    let sq = state.cycle.squad(squad)?;
-    if route.is_none() && (sq.route.is_empty() || sq.once || sq.advance.is_some()) {
-        return None;
-    }
-    let b = balance();
-    let mut copy = state.clone();
-    copy.reports.clear();
-    copy.tide_log = Some(Vec::new());
-    copy.trace = None;
-    if let Some(r) = route {
-        crate::mech::actions::set_route(&mut copy, squad, r).ok()?;
-    }
-    let medicate = copy
-        .org
-        .rules
-        .get(RULE_AUTO_MEDICATE)
-        .copied()
-        .unwrap_or(false);
-    // The 用药线 heals whoever is hurt at home now first: what it spends from here on is the
-    // squad's laps' wounds.
-    if medicate {
-        medic::med_line(&mut copy);
-    }
-    let members: Vec<u32> = copy.cycle.members(squad).collect();
-    let mut skipped = false;
-    // Heal the squad as the 用药线 would once a lap is back; the medicine it took.
-    let heal = |copy: &mut GameState, skipped: &mut bool| -> i64 {
-        if !medicate {
-            return 0;
-        }
-        let before = copy.cycle.resources.medicine;
-        medic::med_line(copy);
-        let line = copy.org.med_line.below_pct as i64;
-        *skipped |= members.iter().any(|&id| {
-            medic::health(copy, id)
-                .is_some_and(|h| !h.down && !h.away && (h.hp as i64) * 100 < line * h.max as i64)
-        });
-        before - copy.cycle.resources.medicine
-    };
-    let mut laps: Vec<Lap> = vec![];
-    let mut steady = false;
-    let mut before: Option<std::collections::BTreeMap<u32, crate::mech::state::Hurt>> = None;
-    for _ in 0..b.lap_preview {
-        if copy.cycle.squad(squad)?.trip.is_none() {
-            let t = copy.time;
-            if !crate::mech::routes::try_start(&mut copy, squad, t) {
-                // Nobody standing: the squad waits for the first of its downed to get up.
-                let up = members
-                    .iter()
-                    .filter_map(|&id| copy.op(id))
-                    .map(|o| o.fighter())
-                    .filter(|f| f.down && f.up_at > t)
-                    .map(|f| f.up_at)
-                    .min();
-                let Some(up) = up else {
-                    break;
-                };
-                copy.time = up;
-                medic::stand_up(&mut copy, up);
-                let med = heal(&mut copy, &mut skipped);
-                if let Some(l) = laps.last_mut() {
-                    l.secs += up - t;
-                    l.med += med;
-                }
-                if !crate::mech::routes::try_start(&mut copy, squad, up) {
-                    break;
-                }
-            }
-        }
-        let trip = copy.cycle.squad(squad)?.trip.clone()?;
-        // The lap under way was planned before this engine was loaded: its chain is not
-        // kept in a save, so it only moves the clock.
-        let known = !trip.chain.is_empty();
-        copy.time = copy.time.max(trip.end);
-        crate::mech::routes::commit_trip(&mut copy, squad);
-        let med = heal(&mut copy, &mut skipped);
-        if !known {
-            continue;
-        }
-        let (v, station, hp_pct, down) = verdict(&trip);
-        laps.push(Lap {
-            verdict: v,
-            station,
-            tile: trip.stopped_at,
-            hp_pct,
-            down,
-            secs: trip.end - trip.start,
-            loot: trip.loot.clone(),
-            med,
-        });
-        if v != Verdict::Clear {
-            break;
-        }
-        if before.as_ref() == Some(&trip.hp) {
-            steady = true;
-            break;
-        }
-        before = Some(trip.hp);
-    }
-    if laps.is_empty() {
-        return None;
-    }
-    let secs: i64 = laps.iter().map(|l| l.secs).sum::<i64>().max(1);
-    let mut net = [0i64; economy::RES_N];
-    for l in &laps {
-        for (k, key) in economy::RES_KEYS.iter().enumerate() {
-            net[k] += l.loot.get(key);
-        }
-        net[economy::RES_N - 1] -= l.med;
-    }
-    let per_hour = net.map(|v| v * 3600 * 100 / secs);
-    let med_laps_left = med_short(state, &laps, per_hour, skipped);
-    Some(LapsPreview {
-        laps,
-        steady,
-        per_hour,
-        med_laps_left,
-    })
-}
-
-/// 整圈耗药超标 (`LapsPreview::med_laps_left`): how many laps the medicine above the reserve
-/// still pays for, when that is under `balance.lap_med_warn` or the 用药线 already fell short.
-fn med_short(
-    state: &GameState,
-    laps: &[Lap],
-    per_hour: [i64; economy::RES_N],
-    skipped: bool,
-) -> Option<u32> {
-    if skipped {
-        return Some(0);
-    }
-    let med = economy::RES_N - 1;
-    // The city's medicine output, per hour of real time x100 (as `View::income`).
-    let pace = state.cycle.pace();
-    let city = economy::calc(state).income[med] * pace.output_mult / 100;
-    let burn = -(per_hour[med] + city);
-    if burn <= 0 {
-        return None;
-    }
-    let lap_secs = laps.iter().map(|l| l.secs).sum::<i64>() / laps.len() as i64;
-    let spare = (state.cycle.resources.medicine - state.org.med_line.reserve).max(0);
-    // Hours of stock x100 = spare x100 x100 / burn; laps = that x 3600 / lap_secs / 100.
-    let left = spare * 100 * 3600 / burn / lap_secs.max(1);
-    (left < balance().lap_med_warn as i64).then_some(left as u32)
 }
 
 /// What an advance order (`Command::Advance`) would do if given now (`Engine::preview_advance`).
@@ -538,7 +306,7 @@ impl Engine {
         &self.tide.as_ref().unwrap().entries
     }
 
-    /// Every squad's standing route run ahead (`laps_ahead`), kept while nothing moved.
+    /// Every squad's standing route run ahead (`preview::laps`), kept while nothing moved.
     pub fn squad_laps(&mut self) -> &std::collections::BTreeMap<u32, LapsPreview> {
         let trips = self.state.cycle.squads().map(|s| s.trips).sum::<u32>();
         let (r, n, m) = self.tide_key();
@@ -550,7 +318,7 @@ impl Engine {
                 self.state
                     .cycle
                     .squads()
-                    .filter_map(|s| laps_ahead(&self.state, s.id, None).map(|l| (s.id, l)))
+                    .filter_map(|s| preview::laps(&self.state, s.id, None).map(|l| (s.id, l)))
                     .collect()
             };
             self.laps = Some(LapsCache { key, laps });
@@ -853,112 +621,59 @@ impl Engine {
     pub fn garrison_options(&self, tile: u16) -> Vec<GarrisonOption> {
         let cy = &self.state.cycle;
         let current = cy.garrison_on(tile);
-        let mut out = Vec::new();
-        let summarize = |r: &BattleReport| {
-            let (hp, max) = r
-                .units
-                .iter()
-                .filter(|u| u.side == battle::Side::Ally)
-                .fold((0, 0), |a, u| (a.0 + u.hp.max(0), a.1 + u.max_hp));
-            (
-                r.won(),
-                r.lost_wave,
-                r.total_waves,
-                r.rounds,
-                if max > 0 { hp * 100 / max } else { 0 },
-                r.warden_gain,
-            )
-        };
-        if let Some((r, _)) = field::preview(
-            &self.state,
-            Ask::Defence {
-                tile,
-                op: Some(None),
-                record: false,
-            },
-        )
-        .defence()
-        {
-            let (held, lw, tw, rounds, hp, wg) = summarize(&r);
-            out.push(GarrisonOption {
-                op: None,
-                name: t!("view.garrison.militia"),
-                icon: "militia".into(),
-                current: current.is_none(),
-                busy: None,
-                held,
-                lost_wave: lw,
-                total_waves: tw,
-                rounds,
-                hp_left_pct: hp,
-                warden_gain: wg,
-            });
-        }
-        for o in cy.operatives() {
-            let Some((r, _)) = field::preview(
-                &self.state,
-                Ask::Defence {
-                    tile,
-                    op: Some(Some(o.id.0)),
-                    record: false,
-                },
-            )
-            .defence() else {
-                continue;
-            };
-            let (held, lw, tw, rounds, hp, wg) = summarize(&r);
-            let busy = match cy.post(o) {
-                Post::Idle => None,
-                Post::Garrison { tile: t } if t == tile => None,
-                Post::Garrison { tile: t } => {
-                    Some(t!("view.garrison.busy_garrison", tile = board::label(t)))
+        preview::garrison(&self.state, tile)
+            .into_iter()
+            .map(|g| {
+                let Some(o) = g.op.and_then(|id| self.state.op(id)) else {
+                    return GarrisonOption {
+                        op: None,
+                        name: t!("view.garrison.militia"),
+                        icon: "militia".into(),
+                        current: current.is_none(),
+                        busy: None,
+                        held: g.held,
+                        lost_wave: g.lost_wave,
+                        total_waves: g.total_waves,
+                        rounds: g.rounds,
+                        hp_left_pct: g.hp_left_pct,
+                        warden_gain: g.warden_gain,
+                    };
+                };
+                let busy = match cy.post(o) {
+                    Post::Idle => None,
+                    Post::Garrison { tile: t } if t == tile => None,
+                    Post::Garrison { tile: t } => {
+                        Some(t!("view.garrison.busy_garrison", tile = board::label(t)))
+                    }
+                    Post::Squad { squad } => cy
+                        .squad(squad)
+                        .map(|s| t!("view.garrison.busy_squad", squad = s.name)),
+                };
+                let icon = crate::data::content()
+                    .classes
+                    .get(o.class())
+                    .map(|c| c.icon.clone())
+                    .unwrap_or_default();
+                GarrisonOption {
+                    op: Some(o.id.0),
+                    name: o.persona().name.render(),
+                    icon,
+                    current: current == Some(o.id.0),
+                    busy,
+                    held: g.held,
+                    lost_wave: g.lost_wave,
+                    total_waves: g.total_waves,
+                    rounds: g.rounds,
+                    hp_left_pct: g.hp_left_pct,
+                    warden_gain: g.warden_gain,
                 }
-                Post::Squad { squad } => cy
-                    .squad(squad)
-                    .map(|s| t!("view.garrison.busy_squad", squad = s.name)),
-            };
-            let icon = crate::data::content()
-                .classes
-                .get(o.class())
-                .map(|c| c.icon.clone())
-                .unwrap_or_default();
-            out.push(GarrisonOption {
-                op: Some(o.id.0),
-                name: o.persona().name.render(),
-                icon,
-                current: current == Some(o.id.0),
-                busy,
-                held,
-                lost_wave: lw,
-                total_waves: tw,
-                rounds,
-                hp_left_pct: hp,
-                warden_gain: wg,
-            });
-        }
-        // Holding first, then fewer rounds; the current choice stays visible anyway.
-        out.sort_by_key(|g| {
-            (
-                !g.held,
-                std::cmp::Reverse(g.lost_wave.unwrap_or(99)),
-                std::cmp::Reverse(g.hp_left_pct),
-            )
-        });
-        out
+            })
+            .collect()
     }
 
     /// Full logged report of the next surge on `tile` with `op` (None = current setup).
     pub fn preview_surge(&self, tile: u16, op: Option<Option<u32>>) -> Option<BattleReport> {
-        field::preview(
-            &self.state,
-            Ask::Defence {
-                tile,
-                op: op,
-                record: true,
-            },
-        )
-        .defence()
-        .map(|(r, _)| r)
+        field::surge(&self.state, tile, op, true).map(|(r, _)| r)
     }
 
     pub fn report(&self, id: u32) -> Option<&BattleReport> {
@@ -971,16 +686,7 @@ impl Engine {
 
     /// Replay a fight from a squad's running or last trip with the full cause-chain log.
     pub fn trip_battle(&self, squad: u32, tile: u16) -> Option<BattleReport> {
-        let s = self.state.cycle.squad(squad)?;
-        let trip = s
-            .trip
-            .as_ref()
-            .filter(|t| t.inputs.iter().any(|(i, _)| *i == tile))
-            .or(s.last.as_ref())?;
-        let (_, input) = trip.inputs.iter().find(|(i, _)| *i == tile)?;
-        let mut rec = input.clone();
-        rec.record = true;
-        Some(battle::simulate(&rec))
+        crate::mech::routes::replay(&self.state, squad, tile)
     }
 
     /// What a route would do if the squad left now with it.
@@ -1001,7 +707,7 @@ impl Engine {
             station: None,
             hp_pct: 0,
         };
-        let trip = match field::preview(&self.state, Ask::Route { squad, route }).trip() {
+        let trip = match preview::route(&self.state, squad, route) {
             Ok(trip) => trip,
             Err(e) => return empty(e),
         };
@@ -1022,7 +728,7 @@ impl Engine {
                 }
             })
             .collect();
-        let (v, station, hp_pct, _) = verdict(&trip);
+        let (v, station, hp_pct, _) = preview::verdict(&trip);
         RoutePreview {
             ok: true,
             error: None,
@@ -1055,14 +761,14 @@ impl Engine {
     ///
     /// With `route`, it is that route taken up now instead (the route being drawn).
     pub fn preview_laps(&self, squad: u32, route: Option<&[u16]>) -> Option<LapsPreview> {
-        laps_ahead(&self.state, squad, route)
+        preview::laps(&self.state, squad, route)
     }
 
     /// What an advance order on `tile` would do if the squad left now: the way, the first
     /// trip's preview, and whether it sets out or why not.
     pub fn preview_advance(&self, squad: u32, tile: u16) -> AdvancePreview {
-        let path = match crate::mech::advance::order(&self.state, squad, tile) {
-            Ok(p) => p,
+        let f = match preview::advance(&self.state, squad, tile) {
+            Ok(f) => f,
             Err(e) => {
                 return AdvancePreview {
                     ok: false,
@@ -1076,19 +782,15 @@ impl Engine {
                 }
             }
         };
-        let cy = &self.state.cycle;
-        let route = crate::mech::advance::trip_route(cy, &path);
-        let next = crate::mech::advance::next_fight(cy, &path);
-        let stop = crate::mech::advance::check(&self.state, squad, &route).err();
         AdvancePreview {
             ok: true,
             error: None,
-            first: Some(self.preview_route(squad, &route)),
-            can_go: stop.is_none(),
-            stop: stop.as_ref().map(view::advance_stop_view),
-            path,
-            route,
-            next,
+            first: Some(self.preview_route(squad, &f.route)),
+            can_go: f.stop.is_none(),
+            stop: f.stop.as_ref().map(view::advance_stop_view),
+            path: f.path,
+            route: f.route,
+            next: f.next,
         }
     }
 

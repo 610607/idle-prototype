@@ -19,6 +19,7 @@ pub mod medic;
 pub mod operative;
 pub mod pace;
 pub mod pressure;
+pub mod preview;
 pub mod query;
 pub mod report;
 pub mod routes;
