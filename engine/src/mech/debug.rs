@@ -1,5 +1,6 @@
 //! 调试命令（docs/debug.md）：运行中改局面。用的是场景的同一张改动清单（`mech::scene::apply`），
-//! 外加几样只在运行中有意义的：往后推时间、打一次来潮、弹出研究、整局换成一个场景。
+//! 外加几样只在运行中有意义的：往后推时间、打一次来潮、弹出研究、直接打一仗（战斗沙盘，
+//! `mech::sandbox`）、整局换成一个场景。
 //!
 //! 它们不是玩家命令（`mech::intent::Command`）：不进命令表、不进命令记录和会话协议，评估机器人
 //! 碰不到；用过一次，局面就标成调试局（`GameState::debug`），评估工具不收这样的局。
@@ -9,6 +10,7 @@ use crate::data::scene::{OpSpec, Patch, TileRef};
 use crate::mech::battle::BattleReport;
 use crate::mech::doctrine;
 use crate::mech::economy;
+use crate::mech::sandbox::{self, FightSpec};
 use crate::mech::scene::{self, active, free, set_resources, tile_of};
 use crate::mech::state::GameState;
 use crate::mech::{defense, sim};
@@ -43,6 +45,8 @@ pub enum DebugCmd {
     Surge { tile: TileRef },
     /// 弹出研究三选一（免费）。
     Research,
+    /// 直接打一仗，只出战报，不改局面（战斗沙盘）。
+    Fight(FightSpec),
     /// 换成一个内置场景（整局换掉，时间接着现在）。
     Scene { name: String },
 }
@@ -60,6 +64,10 @@ pub fn debugged(
     state: &GameState,
     cmd: &DebugCmd,
 ) -> Result<(Option<GameState>, DebugOut), String> {
+    if let DebugCmd::Fight(f) = cmd {
+        let report = Some(sandbox::fight(state, f)?);
+        return Ok((None, DebugOut { report }));
+    }
     let mut next = state.clone();
     let out = debug(&mut next, cmd)?;
     Ok((Some(next), out))
@@ -67,6 +75,11 @@ pub fn debugged(
 
 /// 执行一条调试命令。除了直接打一仗（不改局面），都会把局面标成调试局。
 pub fn debug(state: &mut GameState, cmd: &DebugCmd) -> Result<DebugOut, String> {
+    if let DebugCmd::Fight(f) = cmd {
+        return Ok(DebugOut {
+            report: Some(sandbox::fight(state, f)?),
+        });
+    }
     match cmd {
         DebugCmd::Patch { patch } => scene::apply(state, patch)?,
         DebugCmd::Give { resources } => {
@@ -117,6 +130,7 @@ pub fn debug(state: &mut GameState, cmd: &DebugCmd) -> Result<DebugOut, String> 
         DebugCmd::Scene { name } => {
             *state = scene::build_named(name, state.time, &state.device.clone())?;
         }
+        DebugCmd::Fight(_) => unreachable!(),
     }
     state.debug = true;
     state.revision += 1;

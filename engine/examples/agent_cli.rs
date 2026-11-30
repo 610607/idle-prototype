@@ -343,7 +343,7 @@ fn main() {
                 show(&mut e, start, &opts);
             }
         }
-        "scenes" | "scene" | "debug" | "export" => debug_cli(&a, &opts),
+        "scenes" | "scene" | "debug" | "export" | "fight" => debug_cli(&a, &opts),
         _ => fail(format!(
             "{}\n{}",
             t!("cli.run.usage"),
@@ -352,7 +352,7 @@ fn main() {
     }
 }
 
-/// The debug entries (docs/debug.md): scenes, debug commands, export. Not
+/// The debug entries (docs/debug.md): scenes, debug commands, export, the battle sandbox. Not
 /// player commands: they mark the game as a debug game, and play sessions never reach them.
 fn debug_cli(a: &[String], opts: &Options) {
     let cmd = a[1].as_str();
@@ -406,6 +406,25 @@ fn debug_cli(a: &[String], opts: &Options) {
             show(&mut e, start, opts);
         }
         "export" => println!("{}", load(&arg(2)).export_scene()),
+        "fight" => {
+            let mut e = load(&arg(2));
+            let spec = arg(3);
+            let body = spec.trim().trim_start_matches('{').trim_start();
+            let json = if body.starts_with('}') {
+                r#"{"dbg":"fight"}"#.to_string()
+            } else {
+                format!(r#"{{"dbg":"fight",{body}"#)
+            };
+            let ack: serde_json::Value = serde_json::from_str(&e.debug_json(&json)).unwrap();
+            match ack.get("report") {
+                Some(r) => print_fight(r),
+                None => fail(t!(
+                    "cli.debug.fail",
+                    json = spec,
+                    err = ack["error"].as_str().unwrap_or_default()
+                )),
+            }
+        }
         _ => fail(t!("cli.debug.usage")),
     }
 }

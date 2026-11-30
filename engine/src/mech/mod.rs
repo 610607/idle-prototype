@@ -26,6 +26,7 @@ pub mod query;
 pub mod report;
 pub mod routes;
 pub mod routine;
+pub mod sandbox;
 pub mod scene;
 pub mod score;
 pub mod script;

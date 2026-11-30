@@ -1,5 +1,5 @@
 // Debug entries (docs/debug.md): the 调试局 badge, and a debug panel that builds scenes, runs debug
-// commands and exports the game. The panel shows in dev builds, or once
+// commands, exports the game and fights sandbox battles. The panel shows in dev builds, or once
 // the page was opened with `?debug`; a play test never sees it. Debug commands are not player
 // commands: the engine marks the game as a debug game, and evaluation never scores it.
 import { useMemo, useState } from 'react';
@@ -29,6 +29,19 @@ export function DebugLayer() {
   );
 }
 
+/** "grey_hound, lamp_ghoul / rust_drone" → waves of enemy ids. */
+function waves(text: string): string[][] {
+  return text
+    .split('/')
+    .map((w) =>
+      w
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    )
+    .filter((w) => w.length);
+}
+
 function DebugPanel({ onClose }: { onClose: () => void }) {
   const { game, view, toast, open, selectedTile } = useCtx();
   const scenes = useMemo(() => Game.scenes(), []);
@@ -36,6 +49,10 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
   const [sceneText, setSceneText] = useState('');
   const [cmdText, setCmdText] = useState('');
   const [out, setOut] = useState('');
+  const [squad, setSquad] = useState<number | ''>(view.squads[0]?.id ?? '');
+  const [foes, setFoes] = useState('');
+  const [level, setLevel] = useState(1);
+  const [fullHp, setFullHp] = useState(true);
   const active = view.phase === 'active';
   const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
 
@@ -109,6 +126,9 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
               <button className="btn small" onClick={() => send({ dbg: 'surge', tile: tile.i })}>
                 {t('dbg.tile.surge')}
               </button>
+              <button className="btn small" onClick={() => send({ dbg: 'fight', tile: tile.i, squad: squad === '' ? undefined : squad, full_hp: fullHp })}>
+                {t('dbg.tile.fight')}
+              </button>
             </div>
           ) : (
             <div className="small faint">{t('dbg.tile.none')}</div>
@@ -129,6 +149,36 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
             }}
           >
             {t('dbg.cmd.run')}
+          </button>
+        </Section>
+      ) : null}
+
+      {active ? (
+        <Section title={t('dbg.fight.section')} icon="report">
+          <div className="row wrap">
+            <select value={squad} onChange={(e) => setSquad(e.target.value === '' ? '' : Number(e.target.value))} aria-label={t('dbg.fight.squad')}>
+              {view.squads.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <label className="small">
+              {t('dbg.fight.level')}{' '}
+              <input type="number" min={1} value={level} onChange={(e) => setLevel(Math.max(1, Number(e.target.value) || 1))} style={{ width: 56 }} />
+            </label>
+            <label className="switch small">
+              <input type="checkbox" checked={fullHp} onChange={(e) => setFullHp(e.target.checked)} />
+              {t('dbg.fight.full_hp')}
+            </label>
+          </div>
+          <input className="debug-input" value={foes} onChange={(e) => setFoes(e.target.value)} placeholder={t('dbg.fight.foes_placeholder')} aria-label={t('dbg.fight.foes')} />
+          <button
+            className="btn small primary"
+            disabled={!waves(foes).length}
+            onClick={() => send({ dbg: 'fight', squad: squad === '' ? undefined : squad, enemies: waves(foes), level, full_hp: fullHp })}
+          >
+            {t('dbg.fight.run')}
           </button>
         </Section>
       ) : null}

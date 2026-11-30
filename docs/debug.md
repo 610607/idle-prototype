@@ -1,11 +1,12 @@
-# 调试：场景文件、调试命令
+# 调试：场景文件、调试命令、战斗沙盘
 
 2026-11-30。起因：想看某个中期画面，只能按教学走法一条条发命令推进；想看“某个编队打某种敌人”要先玩到那里。现在可以直接用数据描述一个局面，让引擎搭出来；运行中也能用调试命令改局面、直接打一仗。
 
-两样东西共用一套代码（机制层 `engine/src/mech/scene.rs`）：
+三样东西共用一套代码（机制层 `engine/src/mech/scene.rs`）：
 
 - **场景文件**（`engine/scenes/<名字>.json`）：从新局开始，按一张改动清单把局面搭出来。
 - **调试命令**（`mech/debug.rs`）：运行中改局面，用的是同一张改动清单，外加几样只在运行中有意义的。
+- **战斗沙盘**（`mech/sandbox.rs`）：给定双方直接打一场，出战报和逐条日志，不改局面。
 
 搭出来的局面走的都是正规入口（占格走 `actions::claim`，盖建筑走 `actions::build`，排人走 `Cycle::enlist`、`Cycle::place`，研究走 `doctrine::research`……），所以是合法局面：能存档、能读档、能接着正常玩。要花钱的步骤先把资源换成足够多，做完再换回来（不花钱）。
 
@@ -133,9 +134,28 @@ JSON，`dbg` 说是哪一条：
 | `warden` | `{"dbg":"warden","tile":"H7","value":0}` | 直接定一格的镇守度 |
 | `surge` | `{"dbg":"surge","tile":"H7"}` | 这一格现在来一次潮，照常结算（守住、失守、告急） |
 | `research` | `{"dbg":"research"}` | 弹出研究三选一（免费） |
+| `fight` | 见“战斗沙盘” | 直接打一仗，只出战报，不改局面 |
 | `scene` | `{"dbg":"scene","name":"midgame"}` | 整局换成一个内置场景，时间接着现在 |
 
-调试命令在局面的副本上执行，做成了才换上去：一张清单做到一半出错，局面一点不动，回一句为什么。做成的命令都会把局面标成调试局。
+调试命令在局面的副本上执行，做成了才换上去：一张清单做到一半出错，局面一点不动，回一句为什么。除了 `fight`，做成的命令都会把局面标成调试局。
+
+## 战斗沙盘
+
+```json
+{"dbg":"fight","squad":4,"enemies":[["grey_hound","lamp_ghoul"],["rust_drone"]],"level":2,"full_hp":true}
+{"dbg":"fight","tile":"G8"}
+{"dbg":"fight","crew":[{"class":"technician"},{"class":"marksman"},{"class":"occultist"}],"enemies":[["rust_drone"]]}
+```
+
+| 字段 | 意思 |
+|---|---|
+| `squad` | 哪支小队出战（不写是第一支有人的）。倒下的人不上，除非 `full_hp` |
+| `crew` | 手填队员（写了就不用小队），格式同场景里的队员 |
+| `tile` | 打这一格的敌人（路线战斗的敌人和场合）；手填敌人时它只给场合，不写是总部 |
+| `enemies`、`level`、`strength_bp` | 手填敌人：一波一行的敌人 id，层级（默认 1），强度（万分比，默认 10000） |
+| `full_hp` | 满血出战 |
+
+拼战斗走战场的正规入口（`field::stage`：气候、学说、军械都照算），打走 `battle::simulate`，所以和真打一样。结果是完整战报（含逐条因果日志和每一步的场面快照）：网页用战报页的回放器放（暂停、单步、拖动、1×/2×/4×），文字版逐条打印。
 
 ## 各入口
 
@@ -145,6 +165,7 @@ JSON，`dbg` 说是哪一条：
 - 调试面板：开发构建（`npm run dev`）里一直有；正式构建要在地址后面加一次 `?debug`（记在本机，面板里可以关掉）。左下角“调试”按钮打开，手机宽度下是整屏的侧页。里面有：
   - 场景：选一个内置场景搭；或粘贴场景 JSON（导出的也行）搭。
   - 调试命令：资源补到仓库上限、弹出研究、往后推一小时、翻开地图；在地图上选中一格后，可以对它“清掉 / 直接占下 / 来一次潮 / 和它打一仗”；任意调试命令 JSON。
+  - 战斗沙盘：选小队、填敌人（逗号隔开，斜杠分波）、层级、满血，开打后打开战报回放。
   - 导出：导出成场景、导出存档。
 - wasm 接口（`client/wasm.rs`）：`WasmEngine.scene(name, now, device)`、`scene_json(json, now, device)`、`scenes()`、`debug(json)`、`export_scene()`；网页包装在 `web/src/engine/client.ts`（`Game.fromScene`、`loadScene`、`debug`、`exportScene`）。
 
@@ -156,15 +177,16 @@ cargo run --release --example agent_cli -- scene midgame /tmp/m.json           #
 cargo run --release --example agent_cli -- scene my_scene.json /tmp/m.json     # 搭一个场景文件
 cargo run --release --example agent_cli -- debug /tmp/m.json '{"dbg":"give","resources":{"scrap":100}}' '{"dbg":"skip","hours":1}'
 cargo run --release --example agent_cli -- export /tmp/m.json > my_scene.json  # 局面写成场景
+cargo run --release --example agent_cli -- fight /tmp/m.json '{"enemies":[["rust_drone"]],"full_hp":true}'
 ```
 
 搭好的存档照常用 `show`、`do` 玩。文字在 `locales/zh-CN/cli.json`（`cli.debug.*`）。
 
 ### 测试和评估工具
 
-- Rust 里：`Engine::scene(name, now, device)`、`Engine::scene_from_json(json, now, device)`、`Engine::debug(&DebugCmd)` / `debug_json(json)`、`Engine::export_scene()`；机制层直接用 `mech::scene::build` / `build_named` / `apply`、`mech::debug::debug`。
+- Rust 里：`Engine::scene(name, now, device)`、`Engine::scene_from_json(json, now, device)`、`Engine::debug(&DebugCmd)` / `debug_json(json)`、`Engine::export_scene()`；机制层直接用 `mech::scene::build` / `build_named` / `apply`、`mech::debug::debug`、`mech::sandbox::fight`。
 - `tests/scenes.rs`：每个内置场景都搭得出来、存读档往返不变、读回来的副本和原来的往后推三“小时”逐字节一样；场景说的东西真搭出来了；坏场景报得出错在哪；导出的场景搭回来，格子、队员（职业、特质、属性、位置）、学说、资源都一样。
-- `tests/debug.rs`：正常局不带标记、场景带；调试命令改得动局面并标成调试局；没做成的命令说清为什么、局面一点不动。
+- `tests/debug.rs`：正常局不带标记、场景带；调试命令改得动局面并标成调试局；没做成的命令说清为什么、局面一点不动；战斗沙盘出战报、不改局面，`reaction_squad` 打得出三种反应。
 
 ### 截图脚本
 
@@ -174,6 +196,7 @@ npm run wasm                                                  # 引擎改过才�
 node scripts/scene_shots.mjs /tmp/shots                       # 每个内置场景一张，390×844
 node scripts/scene_shots.mjs /tmp/shots midgame surge_eve --size 1280x800 --debug --port 5344
 node scripts/scene_shots.mjs /tmp/shots research_pick --click ".dock >> text=研究" --suffix _tab
+node scripts/scene_shots.mjs /tmp/shots reaction_squad --debug --fill ".debug-input=rust_drone, grey_hound" --click "text=开打" --suffix _fight
 ```
 
 `--click <选择器>` 点一下、`--fill <选择器>=<文字>` 填一个输入框，按写的顺序在截图前做（Playwright 的选择器），`--suffix` 加在文件名后面，同一个场景可以截好几张。

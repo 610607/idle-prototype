@@ -86,3 +86,33 @@ fn refused_debug_commands_say_why_and_change_nothing() {
     assert!(!e.is_debug());
 }
 
+/// The battle sandbox: a report with its full log, nothing changed; it fights the squad, a
+/// hand-written crew, a tile's enemies or hand-written waves.
+#[test]
+fn the_sandbox_fights_and_changes_nothing() {
+    let mut e = Engine::scene("reaction_squad", T0, "test").unwrap();
+    let before = e.save();
+    let drone =
+        r#"{"dbg":"fight","enemies":[["rust_drone","grey_hound"]],"level":2,"full_hp":true}"#;
+    for json in [
+        r#"{"dbg":"fight","tile":"I6","full_hp":true}"#,
+        drone,
+        r#"{"dbg":"fight","crew":[{"class":"vanguard"},{"class":"medic"}],"enemies":[["lamp_ghoul"]]}"#,
+    ] {
+        let ack = e.debug_json(json);
+        assert!(
+            ack.contains("\"report\"") && ack.contains("\"log\""),
+            "{json}: {ack}"
+        );
+    }
+    assert_eq!(e.save(), before, "the sandbox changes nothing");
+    // This squad sets off three kinds of reaction against a drone and a hound.
+    let out = e.debug(&serde_json::from_str(drone).unwrap()).unwrap();
+    let kinds = out.report.unwrap().reactions.len();
+    assert!(kinds >= 3, "{kinds} kinds of reaction");
+    // Nothing to fight (headquarters, no enemies written), an unknown enemy: said why.
+    let ack = e.debug_json(r#"{"dbg":"fight"}"#);
+    assert!(ack.contains("\"ok\":false"), "{ack}");
+    let ack = e.debug_json(r#"{"dbg":"fight","enemies":[["dragon"]]}"#);
+    assert!(ack.contains("dragon"), "{ack}");
+}
