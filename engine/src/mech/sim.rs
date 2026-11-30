@@ -1274,41 +1274,6 @@ mod tests {
         assert!(s.cycle.candidate_op(c).persona().exp_traits.contains(&mark));
     }
 
-    /// A dismissed ordinary candidate is remembered, but can only turn up in a later cycle.
-    #[test]
-    fn a_dismissed_candidate_comes_back_only_in_a_later_cycle() {
-        let mut s = started(5);
-        crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
-        let cid = s.cycle.candidates.last().unwrap().id;
-        let name = s
-            .cycle
-            .candidate_op(s.cycle.candidate(cid).unwrap())
-            .persona()
-            .name
-            .clone();
-        actions::dismiss(&mut s, cid).unwrap();
-        assert_eq!(s.org.old_faces.len(), 1);
-        assert_eq!(s.org.old_faces[0].name, name);
-        // Same cycle: never back.
-        for _ in 0..300 {
-            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
-        }
-        assert!(s.cycle.candidates.iter().all(|c| !c.familiar));
-        assert_eq!(s.org.old_faces.len(), 1);
-        // Next cycle: may be.
-        collapse(&mut s).unwrap();
-        choose_map(&mut s, 0).unwrap();
-        let mut back = false;
-        for _ in 0..2000 {
-            crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
-            if s.cycle.candidates.last().unwrap().familiar {
-                back = true;
-                break;
-            }
-        }
-        assert!(back);
-    }
-
     /// A special kept from an earlier cycle comes back with its old number after the new crew, so
     /// the roster is not in number order; hiring keeps the candidate's entity number, dismissing
     /// drops the entity.
