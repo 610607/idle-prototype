@@ -121,6 +121,9 @@ pub struct RoutePreview {
     /// It would turn back for lack of HP (it wins that fight at full health).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub low_hp: bool,
+    /// 环线: a ring back to ground of ours, walked whole, with no way back to walk.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
 }
 
 /// What an advance order (`Command::Advance`) would do if given now (`Engine::preview_advance`).
@@ -702,6 +705,7 @@ impl Engine {
             drops: vec![],
             stopped: None,
             low_hp: false,
+            closed: false,
         };
         let trip = match field::preview(&self.state, Ask::Route { squad, route }).trip() {
             Ok(trip) => trip,
@@ -739,6 +743,7 @@ impl Engine {
             drops: trip.drops,
             stopped: trip.stopped_at,
             low_hp: trip.stop_hp,
+            closed: trip.closed,
         }
     }
 

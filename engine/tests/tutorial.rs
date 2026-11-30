@@ -458,6 +458,18 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
         route: vec![at("H9")],
     };
     assert!(!e.allows(&route), "routes wait for the dispatch office");
+    // So does 推进; until then a dispatch only reaches the tiles next door.
+    let push = Command::Advance {
+        squad: sq,
+        tile: at("H7"),
+    };
+    assert!(!e.allows(&push), "advance waits for the dispatch office");
+    let far = Command::Dispatch {
+        squad: sq,
+        tile: at("H8"),
+    };
+    assert!(!geom::neighbors(at("H8")).any(|n| e.state.cycle.is_owned(n)));
+    assert!(e.command(&far).is_err(), "not next to the territory");
     let found = Command::FoundDepartment {
         department: "dispatch_office".into(),
     };
@@ -523,6 +535,7 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     let v = e.view();
     assert!(v.shows(System::Routes));
     assert!(dept(&mut e).founded);
+    assert!(e.allows(&push), "advance comes with the office");
     assert!(v.next.iter().all(|n| n.id != "routes"));
     // H8 is claimable: the route walks through it to the gate and stops there.
     e.command(&Command::SetRoute {

@@ -31,7 +31,7 @@
     "districts": [{ "name": 0, "flavor": "street_smart" }],
     "crew": ["vanguard"],
     "unlocks": "tutorial",
-    "costs": { "claim_base": { "scrap": 8 }, "claim_mult_bp": 12500, "build_mult_bp": 15000 },
+    "costs": { "claim_base": { "scrap": 8 }, "claim_mult_bp": 12500, "build_mult_bp": 15000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
     "resources": { "scrap": 20, "parts": 0, "intel": 0, "crystal": 0, "medicine": 10 },
     "talent": false,
     "pass_claimable": true,

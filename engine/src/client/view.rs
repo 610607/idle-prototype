@@ -240,6 +240,10 @@ pub struct TileView {
     pub warden: i32,
     pub alert: bool,
     pub claimable: bool,
+    /// 飞地: claimable with no ground of ours next to it. What claiming it costs (the price
+    /// with the distance surcharge, `mech::cost::claim_price_at`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enclave_price: Option<Resources>,
     pub border: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district: Option<u16>,
@@ -1796,6 +1800,9 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 warden: if t.revealed { t.warden } else { 0 },
                 alert: cy.is_alert(i),
                 claimable: cy.is_claimable(i),
+                enclave_price: (cy.is_claimable(i)
+                    && crate::mech::cost::enclave_bp(cy, i).is_some())
+                .then(|| crate::mech::cost::claim_price_at(state, i)),
                 border: is_border,
                 district: if t.revealed { cy.district_of(i) } else { None },
                 usage,

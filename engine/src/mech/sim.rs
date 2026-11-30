@@ -710,6 +710,10 @@ pub(crate) fn run_rules(state: &mut GameState) {
             {
                 break;
             }
+            // A 飞地 (no ground of ours next to it) is the player's call, never the rule's.
+            if crate::mech::cost::enclave_bp(&state.cycle, tile).is_some() {
+                continue;
+            }
             let t = state.cycle.tile(tile);
             if t.terrain != Terrain::City {
                 continue;

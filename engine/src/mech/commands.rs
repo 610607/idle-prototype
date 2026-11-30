@@ -263,9 +263,9 @@ impl Command {
     pub fn system(&self) -> Option<System> {
         match self {
             Command::ChooseMap { .. } => None,
-            Command::Dispatch { .. } | Command::Advance { .. } | Command::StopAdvance { .. } => {
-                Some(System::Dispatch)
-            }
+            Command::Dispatch { .. } => Some(System::Dispatch),
+            // 推进 comes with the dispatch office, like standing routes (docs/unlocks.md).
+            Command::Advance { .. } | Command::StopAdvance { .. } => Some(System::Routes),
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,
             // Only possible once the map's chapter is over (`sim::leave_map` checks).

@@ -61,6 +61,11 @@ impl Pace {
         (travel * 2 + fight).max(self.min_trip_secs)
     }
 
+    /// 环线一圈的时长：路只走一遍（`travel` 含回到起点的那一步），加上打的那几场。
+    pub fn loop_secs(&self, travel: i64, battles: i64, rounds: i64) -> i64 {
+        (self.trip_secs(0, battles, rounds) + travel).max(self.min_trip_secs)
+    }
+
     /// 自查：结算间隔要整除一小时，倍数要整除 3600，来潮要有时段。
     pub fn check(&self, ctx: &str) -> Vec<String> {
         let mut errs = Vec::new();
@@ -288,6 +293,11 @@ pub struct Costs {
     pub claim_mult_bp: i64,
     /// Basis points (15000 = ×1.5 per building of the same kind).
     pub build_mult_bp: i64,
+    /// 飞地 (a claim with no ground of ours next to it): basis points added to the price per step
+    /// of distance from the HQ.
+    pub enclave_hq_bp: i64,
+    /// 飞地: basis points added per step of gap to the nearest ground of ours, beyond the first.
+    pub enclave_gap_bp: i64,
 }
 
 /// The text key of a scripted hint (`locales/<lang>/events.json`).

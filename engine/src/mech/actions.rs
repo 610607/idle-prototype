@@ -41,7 +41,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     let district = state.cycle.district_of(tile);
     let first = !t.ever_owned;
     let deepest_before = crate::mech::pressure::research_level(&state.cycle);
-    let price = crate::mech::cost::claim_price(state);
+    let price = crate::mech::cost::claim_price_at(state, tile);
     if !state.cycle.resources.covers(&price) {
         return Err(t!("err.claim_cost", scrap = price.scrap));
     }
@@ -616,6 +616,7 @@ pub fn set_route(state: &mut GameState, squad: u32, route: &[u16]) -> ActResult 
     }
     let members: Vec<u32> = state.cycle.members(squad).collect();
     crate::mech::routes::validate(state, &members, route)?;
+    crate::mech::routes::exclusive(state, squad, route)?;
     let s = state.squad_mut(squad).unwrap();
     s.route = route.to_vec();
     s.trip = None;
@@ -639,6 +640,13 @@ pub fn dispatch(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
         return Err(t!("err.squad_empty"));
     }
     crate::mech::routes::validate(state, &members, &[tile])?;
+    crate::mech::routes::exclusive(state, squad, &[tile])?;
+    // One trip to a tile next door: it has to touch ground of ours that is not in alert (going
+    // further is 推进, `mech::advance`).
+    let cy = &state.cycle;
+    if cy.is_owned(tile) || !geom::neighbors(tile).any(|n| cy.is_owned(n) && !cy.is_alert(n)) {
+        return Err(t!("err.dispatch_far", tile = geom::label(tile)));
+    }
     // Where routes walk through claimable tiles, there is nothing to fight there: claim it.
     if crate::mech::routes::passes_claimable(&state.cycle) && state.cycle.is_claimable(tile) {
         return Err(t!("err.dispatch_claimable", tile = geom::label(tile)));

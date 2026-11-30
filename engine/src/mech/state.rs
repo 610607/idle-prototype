@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 19;
+pub const SAVE_VERSION: u32 = 20;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -390,6 +390,10 @@ pub struct Trip {
     /// The turned-down fight would be won at full health: the squad stopped for lack of HP.
     #[serde(default)]
     pub stop_hp: bool,
+    /// 环线: the route is a ring back to ground of ours (`routes::anchor`) and was walked whole,
+    /// so there was no way back to walk.
+    #[serde(default)]
+    pub closed: bool,
     /// Owned medical buildings passed on the way (each healed the squad once).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub healed_at: Vec<u16>,

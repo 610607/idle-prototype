@@ -264,6 +264,12 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     () => (canFight && squad && tile ? game.previewRoute(squad.id, [tile.i]) : null),
     [game, canFight, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // Further out: 推进 (once the dispatch office is there), the squad goes trip after trip.
+  const canPush = !!tile && !canFight && !tile.owned && tile.revealed && tile.enemies.length > 0 && !tile.claimable && shows(view, 'routes');
+  const push = useMemo(
+    () => (canPush && squad && tile ? game.previewAdvance(squad.id, tile.i) : null),
+    [game, canPush, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // Nothing selected, nothing to do here: the bar appears with a tile.
   if (!tile) return null;
   let text: ReactNode;
@@ -273,7 +279,13 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   if (tile.claimable && shows(view, 'claim')) {
     const dry = game.dryRun({ cmd: 'claim', tile: tile.i });
     text = t('shell.bar.claim', { tile: tile.label });
-    sub = view.claim_price ? <Cost cost={view.claim_price} have={view.resources} /> : null;
+    const price = tile.enclave_price ?? view.claim_price;
+    sub = price ? (
+      <>
+        {tile.enclave_price ? t('shell.bar.enclave') + ' ' : null}
+        <Cost cost={price} have={view.resources} />
+      </>
+    ) : null;
     tone = dry.ok ? 'good' : 'wait';
     button = (
       <button className="bar-go" disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
@@ -297,6 +309,26 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     button = (
       <button className="bar-go" disabled={!preview.ok || busy} onClick={() => run({ cmd: 'dispatch', squad: squad.id, tile: tile.i }, t('tile.enemy.dispatched', { name: squad.name }))}>
         {t('shell.bar.go')}
+      </button>
+    );
+  } else if (canPush && squad && push) {
+    const going = squad.advance?.target === tile.i && !squad.advance.stop;
+    text = t('shell.bar.advance', { squad: squad.name, tile: tile.label });
+    sub = going
+      ? t('shell.bar.advance_on')
+      : !push.ok
+        ? push.error
+        : push.stop
+          ? push.stop.text
+          : t('shell.bar.advance_way', { n: push.path.length });
+    tone = going ? 'wait' : push.ok && push.can_go ? 'good' : 'warn';
+    button = going ? (
+      <button className="bar-go" onClick={() => run({ cmd: 'stop_advance', squad: squad.id }, t('shell.bar.advance_stopped'))}>
+        {t('shell.bar.advance_stop')}
+      </button>
+    ) : (
+      <button className="bar-go" disabled={!push.ok} onClick={() => run({ cmd: 'advance', squad: squad.id, tile: tile.i }, t('shell.bar.advance_done', { squad: squad.name }))}>
+        {t('shell.bar.advance_go')}
       </button>
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {

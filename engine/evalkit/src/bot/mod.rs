@@ -182,7 +182,10 @@ fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
                 && !t.owned
                 && t.terrain != "barrier"
                 && !t.enemies.is_empty()
-                && geom::neighbors(t.i).any(|n| v.tiles[n as usize].owned)
+                && geom::neighbors(t.i).any(|n| {
+                    let n = &v.tiles[n as usize];
+                    n.owned && !n.alert
+                })
         })
         .map(|t| (t.claimable as i32 * 100 + t.ring, t.i))
         .collect();
@@ -271,7 +274,7 @@ impl Bot {
             {
                 // Where claims cost (and cost more each time, `mech::cost`): keep enough for a
                 // build. Free claims (random maps for now) keep nothing back.
-                let price = idle_engine::mech::cost::claim_price(&e.state);
+                let price = idle_engine::mech::cost::claim_price_at(&e.state, i);
                 let have = &e.state.cycle.resources;
                 if price != Resources::default()
                     && (have.scrap - price.scrap < CLAIM_RESERVE || !have.covers(&price))

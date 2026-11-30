@@ -1824,11 +1824,15 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         let tv = &v.tiles[*tile as usize];
         let foes = foes_of(tv);
         let mut best: Option<(Vec<u16>, RoutePreview)> = None;
-        let mut tries = vec![vec![*tile]];
+        // 环线 first (no way back to walk), when the squad gets round it whole.
+        let rings = crate::mech::routes::rings(&e.state.cycle, *tile);
+        let ringed = rings.len();
+        let mut tries = rings;
+        tries.push(vec![*tile]);
         tries.extend(geom::neighbors(*tile).map(|n| vec![n, *tile]));
-        for r in tries {
+        for (k, r) in tries.into_iter().enumerate() {
             let p = e.preview_route(squad, &r);
-            if !p.ok {
+            if !p.ok || (k < ringed && !p.closed) {
                 continue;
             }
             let win = p.outcome == Some(Outcome::Victory);
@@ -1865,6 +1869,8 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                             t!("cli.route.low_hp")
                         } else if p.stopped.is_some() && v.bounds.is_some() {
                             t!("cli.route.stops")
+                        } else if p.closed {
+                            t!("cli.route.closed")
                         } else {
                             String::new()
                         },
@@ -1893,13 +1899,18 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
     // ones (fighting there again still brings loot, which pays for the next claim), and walls
     // (a fight the squad would turn down) last.
     let mut targets: Vec<(bool, bool, i32, u16)> = vec![];
+    // Next to ground of ours that is not in alert (`actions::dispatch`).
+    let cy = &e.state.cycle;
+    let near: Vec<bool> = (0..cy.tile_count() as u16)
+        .map(|i| geom::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n)))
+        .collect();
     for x in v.tiles.iter().filter(|x| {
         x.revealed
             && !x.owned
             && !(pass && x.claimable)
             && x.terrain != "barrier"
             && !x.enemies.is_empty()
-            && geom::neighbors(x.i).any(|n| v.tiles[n as usize].owned)
+            && near[x.i as usize]
     }) {
         let p = e.preview_route(squad, &[x.i]);
         if !p.ok {
@@ -2162,8 +2173,15 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     // No price in the view: claims are free on this map (and the labels say no cost).
     let claim_ok = v.claim_price.as_ref().is_none_or(|p| v.resources.covers(p));
     let claim_cost = v.claim_price.as_ref().map(cost_text);
-    for p in v.pending.iter().filter(|p| p.kind == "claim" && claim_ok) {
+    for p in v.pending.iter().filter(|p| p.kind == "claim") {
         if let Some(tile) = p.tile {
+            // A 飞地 has its own price (distance surcharge), said on its line.
+            let far = v.tiles[tile as usize].enclave_price.as_ref();
+            if !far.map_or(claim_ok, |f| v.resources.covers(f)) {
+                continue;
+            }
+            let far_cost = far.map(|f| t!("cli.menu.enclave_cost", cost = cost_text(f)));
+            let claim_cost = far_cost.or(claim_cost.clone());
             if let Some(op) = p.op.and_then(|id| e.state.op(id)) {
                 m.push(Item {
                     label: match &claim_cost {
@@ -2473,7 +2491,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 });
             }
         }
-        if v.shows(System::Dispatch) {
+        if v.shows(System::Routes) {
             if let Some(a) = &s.advance {
                 m.push(Item {
                     label: t!("cli.menu.stop_advance", squad = s.name, target = a.label),

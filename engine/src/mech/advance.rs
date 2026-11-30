@@ -57,6 +57,10 @@ pub fn path(state: &GameState, squad: u32, target: u16) -> Option<Vec<u16>> {
         return None;
     }
     let (cross, fog) = reach(state, squad);
+    // Tiles other squads' routes hold are walked around (`routes::exclusive`).
+    let taken = routes::taken(cy, squad);
+    let enterable =
+        |cy: &Cycle, cross, fog, i: u16| enterable(cy, cross, fog, i) && !taken.contains(&i);
     if !enterable(cy, cross, fog, target) {
         return None;
     }

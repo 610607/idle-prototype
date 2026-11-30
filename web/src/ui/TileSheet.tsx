@@ -155,10 +155,10 @@ function ClaimBlock({ t }: { t: TileView }) {
         <div className="row wrap" style={{ gap: 8 }}>
           {guard && <ClaimButton tile={t.i} ok={dry.ok} guard={guard.id} label={tr('tile.claim.button_guard', { name: guard.name })} />}
           <ClaimButton tile={t.i} ok={dry.ok} label={tr('tile.claim.button')} plain={!!guard} />
-          {view.claim_price ? (
+          {(t.enclave_price ?? view.claim_price) ? (
             <span className="row small" style={{ gap: 6 }}>
-              <span className="muted">{tr('tile.claim.price')}</span>
-              <Cost cost={view.claim_price} have={view.resources} />
+              <span className="muted">{tr(t.enclave_price ? 'tile.claim.price_enclave' : 'tile.claim.price')}</span>
+              <Cost cost={(t.enclave_price ?? view.claim_price)!} have={view.resources} />
             </span>
           ) : null}
         </div>

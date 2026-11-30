@@ -182,6 +182,8 @@ export interface TileView {
   warden: number;
   alert: boolean;
   claimable: boolean;
+  /** 飞地: claimable with no ground of ours next to it; the price with the distance surcharge. */
+  enclave_price?: Resources;
   border: boolean;
   district?: number;
   usage: string;
@@ -713,6 +715,8 @@ export interface RoutePreview {
   stopped?: number;
   /** It would turn back for lack of HP (it wins that fight at full health). */
   low_hp?: boolean;
+  /** 环线: a ring back to ground of ours, no way back to walk. */
+  closed?: boolean;
 }
 
 /** What an advance order would do if given now (`Engine::preview_advance`). */

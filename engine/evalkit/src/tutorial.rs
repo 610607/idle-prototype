@@ -15,6 +15,7 @@ use idle_engine::client::textui::session::Entry;
 use idle_engine::data::hooks;
 use idle_engine::data::unlocks::{parse_label, System};
 use idle_engine::kernel::geom;
+use idle_engine::mech::advance;
 use idle_engine::mech::commands::Command;
 use idle_engine::mech::script;
 use idle_engine::mech::state::{StopKind, Trace};
@@ -28,8 +29,8 @@ const DEVICE: &str = "walk";
 
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
-pub const MILESTONES: [&str; 22] = [
-    "first_advance",
+pub const MILESTONES: [&str; 23] = [
+    "first_dispatch",
     "first_win",
     "first_claim",
     "scrapyard",
@@ -39,6 +40,7 @@ pub const MILESTONES: [&str; 22] = [
     "first_short",
     "dispatch_office",
     "office_founded",
+    "first_advance",
     "residents",
     "striker",
     "striker_hired",
@@ -57,7 +59,8 @@ pub const MILESTONES: [&str; 22] = [
 pub const END: &str = "nest_won";
 
 /// Milestones that are the player's own first command of a kind: the command's name.
-const BY_COMMAND: [(&str, &str); 7] = [
+const BY_COMMAND: [(&str, &str); 8] = [
+    ("first_dispatch", "dispatch"),
     ("first_pick", "pick_doctrine"),
     ("first_equip", "equip"),
     ("first_claim", "claim"),
@@ -176,7 +179,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         .collect();
     claimable.sort_by_key(|t| rank(*t));
     for tile in claimable {
-        let price = e.view().claim_price.unwrap_or_default();
+        let price = idle_engine::mech::cost::claim_price_at(&e.state, tile);
         if !e.state.cycle.resources.covers(&price) {
             break;
         }
@@ -323,6 +326,30 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
             wall = Some(w);
         }
         break;
+    }
+    // Before the dispatch office there is no 推进: the same targets, one trip at a time by hand,
+    // to the first tile on the way that still has a fight (it has to be next to the territory).
+    if !v.shows(System::Routes) {
+        if v.squads[0].running.is_some() {
+            return did;
+        }
+        let target = match wall {
+            Some(w) => Some(w),
+            None => frontier(e, walk, now),
+        };
+        let first = target
+            .and_then(|t| advance::path(&e.state, sq, t))
+            .and_then(|way| {
+                way.into_iter()
+                    .find(|&i| !advance::cleared(&e.state.cycle, i))
+            });
+        if let Some(tile) = first {
+            let p = e.preview_route(sq, &[tile]);
+            if p.ok && p.stopped.is_none() {
+                did |= try_cmd(e, walk, Command::Dispatch { squad: sq, tile });
+            }
+        }
+        return did;
     }
     let gate_go = wall.is_some();
     let h7 = wall.unwrap_or(0);
