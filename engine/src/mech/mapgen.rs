@@ -120,8 +120,13 @@ fn place_rifts(rng: &mut Rng, tiles: &mut [Tile]) {
         if r < 2 || tiles[i as usize].terrain != Terrain::City {
             continue;
         }
-        // Outer rings are likelier.
-        if !rng.chance_bp(1500 * r) {
+        // The first one is close in (ring 2 or 3): crystal, which the first armory breakthrough
+        // needs, is within reach on every map. After it, outer rings are likelier.
+        if placed == 0 {
+            if r > 3 {
+                continue;
+            }
+        } else if !rng.chance_bp(1500 * r) {
             continue;
         }
         if geom::neighbors(i).any(|n| tiles[n as usize].terrain == Terrain::Rift) {
@@ -555,6 +560,12 @@ mod tests {
                 .filter(|t| t.terrain == Terrain::Rift)
                 .count();
             assert!((6..=12).contains(&rifts), "seed {seed}: {rifts} rifts");
+            let near = g
+                .tiles
+                .iter()
+                .enumerate()
+                .any(|(i, t)| t.terrain == Terrain::Rift && ring(i as u16) <= 3);
+            assert!(near, "seed {seed}: no rift within ring 3");
             assert_eq!(
                 g.tiles
                     .iter()
