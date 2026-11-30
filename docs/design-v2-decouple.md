@@ -546,7 +546,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | R5 | 通用条件式；任务目标和解锁条件改成“等某个事件若干次”或“某个量达到多少” | R4 之后。**完成**（2026-11-30），见下面“R5 记录” |
 | R6 | 通用动词和动词登记表；内容文件改写成新写法 | R5 之后。**完成**（2026-11-30），见下面“R6 记录” |
 | R7 | 开局配置（开局三人、研究起点、兜底职业、教学地图和解锁档案）和诊所的反击加成改成数据 | 随时。**完成**（2026-11-30），见下面“R7 记录” |
-| R8 | 切出 `rules` 目录，`tests/layers.rs` 的层序改成六层；加“小游戏”测试 | 最后 |
+| R8 | 切出 `rules` 目录，`tests/layers.rs` 的层序改成六层；加“小游戏”测试 | 最后。**完成**（2026-11-30），见下面“R8 记录” |
 
 第一阶段剩下的第 4～13 步（预演搬进机制层、拆操作文件、三张登记表）和这里并行做：它们整理的是游戏层和客户端，动的文件大多不同。
 
@@ -839,6 +839,101 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 测试里原来的 `hooks::CLINIC`、`TUTORIAL_MAP` 改成字面的 `"clinic"` 或 `start().tutorial_map`（机制层的测试模块不受 `tests/layers.rs` 检查）。
 
+### R8 记录（2026-11-30）
+
+纯重构：七条对照轨迹（`eval golden`，不带 `--bless`）全部 ok，教学关走法（`eval tutorial --check`）ok，109 场战斗对照没变，文字快照（`text_snapshot`）改前改后逐字节相同（sha256 `c4e12882…c9131c`，主干上 R6 之后的快照，没有重记 `eval/golden/text_snapshot.txt.xz`），`SAVE_VERSION` 没动（28），存档、局面数据、内容 JSON 的样子都没变。
+
+**最终的目录和层序**（`tests/layers.rs` 的 `ORDER`）：
+
+```
+本地化 l10n → 引擎 kernel → 数据 data → 规则 rules → 游戏 mech → 客户端 client
+               └──── 可复用：引擎层 + data::grammar + 规则层 ────┘
+```
+
+游戏层沿用 `mech` 这个目录名（文档里叫游戏层），没有改名：改名要动全部调用处和评估工具，收益只是名字。
+
+| 层 | 目录 | 模块 |
+|---|---|---|
+| 本地化 | `src/l10n/` | 不变 |
+| 引擎 | `src/kernel/` | 不变：时钟、存档信封、随机、几何、哈希、实体表和容器 |
+| 数据·通用部分 | `src/data/grammar/`（新） | `cond`（条件式的写法、组合、比较、进度、JSON，从原来的 `data/condition.rs` 搬来，`git mv`）、`event`（`Event<V, U>`、事件种类的接口 `Kind`、`Hears`）、`verb`（`VerbSpec`、动词的接口 `Verb`）、`mod`（一个游戏的词汇 `Vocab`） |
+| 数据·这个游戏 | `src/data/` 其余 | `condition`（量 `Qty`、`Scope`、`Whom`、`EventFilter`；`Condition`/`Reading`/`Counted`/`Leaf` 是通用类型套上这个游戏的词汇的别名）、`event`（`EventKind`，实现 `Kind`；`Event<U>` 是别名）、`verb`（`Outcome`、`VERBS`，实现 `Verb`）、`vocab`（新：`Game`，实现 `Vocab`）、其余不变 |
+| 规则 | `src/rules/`（新） | `bus`（订阅表 `Subs`、听众接口 `Hall` 和按顺序分发 `heard`、事件计数 `Counts`/`count`；原来的 `mech/bus.rs` `git mv` 过来再拆）、`cond`（`World`：游戏给读法，这里 `holds`/`progress`）、`verb`（`perform` 按下标执行、`mismatches` 对表）、`timed`（`placed`、`next_after`、`due`）、`place`（`free`、`fits`、`place`、`swap`、`swap_first_pair`） |
+| 游戏 | `src/mech/` | 全部原来的文件；`bus.rs` 只剩地图上的分发（时钟、经历计数、事件计数），`listen.rs` 和 `verbs.rs` 仍是 `battle` 的子模块（见下） |
+
+**“规则件”组逐个核对**（`tests/decouple.rs` 的 `GROUPS`，组名改成“游戏件”）：
+
+| 文件 | 归哪 | 为什么 |
+|---|---|---|
+| `bus` | 拆开：订阅表、分发、计数 → `rules::bus`；时钟交给定时句式、经历计数 → 游戏 | 经历计数表（`counters.json`）、`Cycle`、`GameState` 是这个游戏的 |
+| `listen` | 拆开：“按听众顺序、每个按表里的先后、条件成立的交出来” → `rules::bus::heard`；`Battle` 实现 `Hall` | “这一方在场的”（站着、同一边）、反应技能谁出手（站位、反应点、链式反应开关）、反应表、场合的句式都是这个游戏的战斗规则 |
+| `verbs` | 拆开：按下标取执行函数、执行表和登记表对得上 → `rules::verb`；每个函数 → 游戏 | 每个动词在战斗里做什么（日志措辞、护盾、能不能致死）是这个游戏的 |
+| `timed` | 拆开：哪些定义在局面上、下一刻、这一刻轮到谁、找第一对换得成的 → `rules::timed`、`rules::place`；交换的条件（类别标签）、“正忙”（出征、告急）→ 游戏 | |
+| `query` 的 `fits`/`place`/`swap`（局面组） | 拆开：位置空不空、放、交换 → `rules::place`；每种容器收什么（`takes`）→ 游戏 | 容器用途 `role::*` 和接口块是这个游戏的 |
+| `measure`（进度组） | 拆开：组合、比较、进度、事件次数 → `rules::cond`；每个量怎么读 → 游戏（`GameState` 实现 `World`） | |
+| `attrs` | 游戏 | 设计里把“属性管线”列在规则层，但现在的七段（定义、自身、效果、装备、场合、学说、军械）每段都是这个游戏的系统；通用的只有“按固定顺序加起来”，抽出来只剩一个循环 |
+| `battle`、`effects` | 游戏 | 回合结构、命中防御伤害、标签反应 |
+| `operative`、`armory`、`cost`、`pressure`、`score`、`world`、`specialty`、`mapgen`、`stash` | 游戏 | 队员、军械、价格、难度、领地、计分、地图生成、装备入库，都是这个游戏的 |
+
+设计里规则层还有“标签、资源账本”：标签层数（`Stacks`、`tags.json`）和资源（`Resources`、`resources.json`）是按这个游戏的内容表开的，留在数据层的游戏部分；另一个游戏自己有资源表（小游戏就是），用不上这两样。
+
+**通用/游戏两半怎么拆的**：通用的一半是“格式和机制”，游戏的一半是“清单和意思”。游戏用自己的枚举实现规则层认的 trait，规则层和 `data::grammar` 不用为它改一行；读内容时名字就换成枚举，热循环里不查名字，全部是泛型（单态化），没有动态分发。
+
+| | 通用的一半（`data::grammar`、`rules`） | 这个游戏登记的一半 | “漏写”怎么拦 |
+|---|---|---|---|
+| 量 | 条件式的写法（`read`/`count`/`event`、`all`/`any`/`not`、四种比较、参数 `of`/`tag`/`tile`/`id`）、组合、比较、进度、`count` 的读法（`rules::cond`） | `Qty` 的清单和参数规矩（`Vocab::read_problems`）、每个量怎么读（`mech/measure.rs` 的 `read`、`mech/effects.rs` 的 `Battle::measure`） | 不变：`read` 是没有兜底的 `match`，加一个量不写读法编译不过 |
+| 事件 | `Event<V, U>` 的结构（种类、在谁身上、谁引起、标签、量、多少）、订阅表、按顺序分发、这一轮的计数 | `EventKind` 的清单（实现 `Kind`），谁发、在哪发（`tests/events.rs` 的 `EMITTERS`） | 订阅表的格子数是 `Kind::Slots`（这个游戏是 `[u16; EventKind::N + 2]`，长度写在类型里）；格子数和种类数对不上时 `Subs::build` 第一次建表就断言失败（启动时校验，原来是编译期的定长数组）；发出点照旧由 `tests/events.rs` 查 |
+| 动词 | 登记表一行的格式（`VerbSpec`：名字、通用还是游戏独有、触发时执行还是常驻）、动词的接口（`Verb`：第几行）、按下标执行（`rules::verb::perform`）、执行表和登记表对得上（`mismatches`） | `Outcome` 和 `VERBS`（实现 `Verb`），每个动词的执行函数（`mech/verbs.rs` 的 `RUN`） | 不变：`Outcome::verb` 没有兜底；`RUN` 的类型是 `[Option<Run>; VERBS.len()]`，长度不对编译不过；哪个该有函数由测试按登记表查（改用 `rules::verb::mismatches`） |
+| 容器 | 位置空不空（形状：一袋、槽、前后排）、放、交换、找第一对换得成的 | 每种容器收什么（`mech/query.rs` 的 `takes`，看定义的接口块） | 不变 |
+| 定时 | 哪些定义放在局面上、下一刻、这一刻轮到谁 | “每隔多久”的句式做什么（`swap`） | 不变 |
+
+通用动词（`add`、`set`、`convert`、`hurt`、`heal`、`emit`、`modify`、`switch`）在登记表里仍标着“通用”，但它们的参数（量、标签、`of`、`per`、`to` 的写法）和执行都是这个游戏的：规则层认识的是“动词登记表”这个格式，不认识某一个动词。另一个游戏写自己的通用动词（小游戏的 `add` 给一种资源加数）。
+
+**R4～R6 留到 R8 的事，逐项**：
+
+| 出处 | 遗留 | 结果 |
+|---|---|---|
+| R4 | 规则层切出目录，`bus.rs`、`listen.rs` 在机制层 | 做了：`src/rules/` 和 `src/data/grammar/`；`bus` 拆成两半（上表） |
+| R4 | `listen.rs` 要用 `Battle` 的私有字段，只能做 `battle` 的子模块，要给它一个接口才搬得出去 | 做了一半：接口是 `rules::bus::Hall`（听众数、某个听众的订阅表和句式表，句式表按 `'a` 借出，所以分发出来的句式能在之后改战斗时留着），分发的循环搬进规则层（`rules::bus::heard`，“谁听”“条件成立没有”由调用方给两个闭包）。剩下的（这一方在场的、反应技能、反应表、场合的句式）是这个游戏的战斗规则，本来就该在游戏层，所以 `listen.rs` 仍是 `battle` 的子模块：它们读单位的血量、站位、反应点，挪出去只会把 `Battle` 的字段全部公开，换不来复用 |
+| R5 | `measure.rs` 在机制层“进度”组；量的登记表和条件式在数据层 | 做了：条件式搬进 `data::grammar::cond`，读法的组合搬进 `rules::cond`，`measure.rs` 只剩这个游戏的读法（实现 `World`），留在游戏层“进度”组 |
+| R5 | 量的登记表是封闭清单，另一个游戏要改它；要不要拆成“数据定义的”和“游戏登记的”两半 | 做了前一半：另一个游戏用自己的 `Qty`（`Vocab::Qty`），不改这张清单也不改规则层。没有把这个游戏的 `Qty` 再拆成“数据定义的（`stacks`、`res`、`counter`）”和“游戏登记的”：前三个读的是这个游戏的内容表（`tags.json`、`resources.json`、`counters.json`），读法也是这个游戏的（`counter` 读花名册里最大的、`stacks` 不写标签取最高的），放进规则层就得把这几张表也搬进去 |
+| R6 | 量也要能由游戏层登记 | 做了：同上，量的清单是游戏的枚举，通过 `Vocab` 交给通用部分 |
+| R6 | 动词登记表拆成“规则层的”和“游戏层的”两半 | 做了：格式、接口、按下标执行、对表在通用部分；`VERBS` 和 `Outcome` 是游戏登记的（上表）。“通用动词”的参数仍是这个游戏的写法（上面说明） |
+| R6 | 事件里“和哪个量有关” | R6 已做；R8 把“说到标签的事件数的是哪个量”做成 `Vocab::STACKS`（这个游戏是 `stacks`，小游戏没有标签是 None） |
+
+**护栏**：
+
+- `tests/layers.rs`：层序改成六层（`l10n → kernel → data → rules → mech → client`）。新加两条：`reusable_layers_know_no_game`——`src/rules/`、`src/data/grammar/` 的非测试代码不许用数据层的其余部分（`data::` 后面只能是 `grammar`，`grammar/mod.rs` 不许 `super::`），不许写这个游戏在游戏层、客户端、数据层游戏部分声明的类型名（自动从源码收，减去可复用的几层自己声明的；带路径的 `V::Qty` 和关联类型的绑定不算），不许把内容 id、资源、属性、标签 id 写成字符串，不许把资源、标签 id 写成词、属性写成字段；`minigame_uses_only_the_reusable_layers`——`tests/minigame.rs` 里每个 `idle_engine::…` 路径只能是 `l10n`、`kernel`、`data::grammar`、`rules`，不许读文件。`layers_only_reach_down` 照旧扫注释里的 `crate::…`，所以数据层的注释写 `rules` 不写 `crate::rules`。
+- `tests/decouple.rs`：“规则件”组改名“游戏件”并写明通用的一半已经在 `src/rules/`；`GROUPS` 的文件没变（`bus`、`listen`、`verbs`、`timed` 还在游戏层）。
+- 现有清单都没变长：`UPWARD` 空、`CLIENT_RUNS` 1 行、`EMITTERS`、`WHEN_ALLOWED`、`layers.rs`、`everything.rs` 的清单不变。
+
+**小游戏**（`engine/tests/minigame.rs`，三个测试）：一块菜地。三种资源（种子、麦子、钱）、三格菜地（槽）、一间农舍（院子，一袋）。农舍每 30 秒：有种子且地没种满就种一棵（`plant`）、有熟的就收（`harvest`，收成 1～3 捆随机）；每 120 秒麦子够四捆就卖（`sell`）；“收过三回以后”每收一回退一颗种子（`count`）；每卖一回进五块（听 `sold`）。苗每 60 秒长一岁（`grow`），两岁算熟。自己的量 `res`/`growing`/`ripe`、事件 `clock`/`planted`/`harvested`/`sold`、动词 `add`/`plant`/`grow`/`harvest`/`sell`（登记表 + 执行表）、时机 `{"every": n}` 或事件名，内容是测试里的一段 JSON。断言：开头四分钟逐刻的结果（种、长、收、退种子、卖）；一次跳一小时和每 7 秒推一次的存档逐字节相同；存档往返后接着玩一样、版本不对的存档读不进；写法错的条件式、没有的动词、多余的参数、没有的资源都在读的时候报出来；订阅表按事件分好。
+
+用到的部件：时钟（实现 `Timeline`，`clock::advance`）、存档信封（实现 `Saved`，`encode`/`decode`/`info`）、随机（`Rng::range`）、实体表和容器（`Store`、槽和一袋、`rules::place::fits`/`place`/`swap`）、事件总线（`Subs`、`Hall`、`heard`、`count`、`Counts`）、条件式（`Condition<Farm>` 的读写和校验、`rules::cond::holds`/`World`）、量、动词（`Verb`、`VerbSpec`、`rules::verb::perform`/`mismatches`）、定时句式（`rules::timed::placed`/`next_after`/`due`）；本地化层只经存档信封报错的文字用到。没用上的：方格几何（`kernel::geom`，菜地是槽不是方格）、“眼前这件事”（`event` 条件，菜地上没有，`Filter = ()`）、`rules::cond::progress`、`rules::place::swap_first_pair`（这个游戏的定时交换用它）、标签和属性（菜地用不上，`Tag = ()`，`STACKS` 是 None；设计里验收写的“两项属性、两个标签”没有做，属性管线在游戏层）。
+
+**另一个游戏要复用，做这几步**：
+
+1. 依赖这个 crate，只用 `kernel`、`data::grammar`、`rules`（和 `l10n`）。
+2. 写自己的词汇：量、事件种类、对谁读、标签、“眼前这件事”、在哪里读，各是一个类型（用不上的写 `()`）；一个空结构体实现 `data::grammar::Vocab`（参数的规矩写在 `read_problems` 等里），事件种类实现 `Kind`（`Slots` 是 `[u16; 种类数 + 2]`）。
+3. 写自己的动词枚举（serde 按 `verb` 认）和登记表（`[VerbSpec; n]`），实现 `Verb`；执行表是 `[Option<fn(…)>; n]`，执行走 `rules::verb::perform`，测试里用 `rules::verb::mismatches` 对表。
+4. 写自己的内容格式（时机、条件式 `Condition<自己的词汇>`、一串动词），读入时跑 `problems`、收 `counts()`、建 `Subs`。
+5. 局面：用 `kernel::entity::Store` 放实体、开容器，写“每种容器收什么”交给 `rules::place::fits`；局面实现 `rules::cond::World`（量怎么读、事件计数在哪）、`kernel::clock::Timeline`（下一刻用 `rules::timed::next_after`）、`kernel::save::Saved`。
+6. 事件：在事情发生的地方发 `Event`，`rules::bus::count` 记次数，听众实现 `Hall`，用 `rules::bus::heard` 找出要做的句式。
+
+`tests/minigame.rs` 就是按这几步写的，连测试约 680 行。
+
+**还剩的耦合**：
+
+- 只有一个 crate：另一个游戏依赖它会一起编进这个游戏的内容（`include_str!` 的 JSON、`locales/`）和游戏层，只是不调用。物理上拆成两个 crate（引擎层 + `data::grammar` + 规则层一个）是下一步，这次没做。
+- 本地化层的文字目录是这个游戏的：存档信封报错用的 `err.save.*` 在 `locales/` 里。
+- 引擎层还有这个游戏的痕迹：实体编号的分段（`TILE_BASE`、`DISTRICT_BASE`、`FACTION_BASE`）、实体上的 `tier`/`tags`、时钟的 `HOUR`（“每小时结算”）。
+- 条件式的参数是固定的几个（`of`、`tag`、`tile`、`id`），`tile` 是一个下标；要别的参数得挤进 `id` 或改通用部分。事件的字段也是固定的（在谁身上、谁引起、标签、量、多少）。
+- 句式本身（`Sentence`：时机、对象、代价、战斗的快速路径 `Check`）是这个游戏的格式，没有通用的句式；小游戏自己写了一个最小的“时机、条件、做什么”。
+- 订阅表的下标是 `u16`：一张句式表最多 65535 条。
+- 属性管线、标签层数、资源账本还是这个游戏的（上面“规则件”核对）。
+
+**用时**：`eval run greedy --seeds 3 --hours 72`，改前改后的程序交替各跑两次，按 user CPU 时间（秒）：改前 345.9、345.6，改后 353.9、353.4（多 2.2%，在百分之五以内，没有另做优化；两次都多，可能是订阅表的格子改成按 `AsRef<[u16]>` 取、分发多了两个闭包）。结果文件除 `build` 指纹外相同。
+
 ### 验收：一个很小的第二个游戏
 
-放在 `engine/tests/` 下，只依赖引擎层、数据层、规则层：自己的三种资源、两项属性、两个标签；一个不是回合制战斗的玩法（比如工人在格子间搬东西，每隔几秒结算一次）；自己登记两三个量和一个动词，写五六条句式。它能跑通、规则层没有为它改一行，才算达标；之后规则层每次改动都跑它。
+放在 `engine/tests/` 下，只依赖引擎层、数据层、规则层：自己的三种资源、两项属性、两个标签；一个不是回合制战斗的玩法（比如工人在格子间搬东西，每隔几秒结算一次）；自己登记两三个量和一个动词，写五六条句式。它能跑通、规则层没有为它改一行，才算达标；之后规则层每次改动都跑它。（R8 做成了 `engine/tests/minigame.rs`，和这里写的不一样的地方见“R8 记录”。）
