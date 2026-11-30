@@ -627,6 +627,7 @@ pub fn set_route(state: &mut GameState, squad: u32, route: &[u16]) -> ActResult 
     let s = state.squad_mut(squad).unwrap();
     s.route = route.to_vec();
     s.parked.clear();
+    s.deploy = true;
     s.trip = None;
     s.once = false;
     s.advance = None;

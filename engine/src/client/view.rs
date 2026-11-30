@@ -551,6 +551,9 @@ pub struct TripView {
     /// Owned medical buildings passed (each healed the squad).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub healed_at: Vec<u16>,
+    /// 暗轨调防: seconds on top of this trip to get the squad to its outpost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deploy_secs: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -1619,6 +1622,7 @@ fn trip_view(t: &Trip) -> TripView {
         forced: t.forced,
         patrol: t.patrol,
         healed_at: t.healed_at.clone(),
+        deploy_secs: (t.deploy > 0).then_some(t.deploy),
     }
 }
 

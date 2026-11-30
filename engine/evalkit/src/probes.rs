@@ -233,6 +233,11 @@ impl Pace {
         m.insert(format!("city.links.h{h}"), Some(links as f64));
         let parked = cy.squads().filter(|s| !s.parked.is_empty()).count();
         m.insert(format!("squad.parked.h{h}"), Some(parked as f64));
+        let posted = cy
+            .squads()
+            .filter(|s| idle_engine::mech::routes::outpost(cy, &s.route).is_some())
+            .count();
+        m.insert(format!("squad.outpost.h{h}"), Some(posted as f64));
         m.insert(
             format!("city.upgrades.h{h}"),
             Some(cy.building_grades() as f64),

@@ -408,6 +408,9 @@ pub struct Trip {
     /// so there was no way back to walk.
     #[serde(default)]
     pub closed: bool,
+    /// 暗轨调防: seconds this trip took on top to get the squad to its outpost (`Squad::deploy`).
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub deploy: i64,
     /// Owned medical buildings passed on the way (each healed the squad once).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub healed_at: Vec<u16>,
@@ -442,6 +445,10 @@ pub struct Squad {
     /// (`mech::routes::try_start`). Setting another route drops it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parked: Vec<u16>,
+    /// 暗轨调防: the route was just taken up and is based on an outpost (`routes::outpost`), so
+    /// the next trip takes the way there on top; cleared when that trip is planned.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deploy: bool,
 }
 
 impl Squad {
@@ -459,6 +466,7 @@ impl Squad {
             once: false,
             advance: None,
             parked: vec![],
+            deploy: false,
         }
     }
 }

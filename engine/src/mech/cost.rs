@@ -63,7 +63,7 @@ pub fn claim_price(state: &GameState) -> Resources {
 }
 
 /// The HQ of this cycle's board: the fixed map's, or the centre.
-fn hq(cy: &Cycle) -> u16 {
+pub fn hq(cy: &Cycle) -> u16 {
     cy.map
         .as_deref()
         .and_then(|m| content().map(m))

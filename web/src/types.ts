@@ -313,6 +313,8 @@ export interface TripView {
   patrol: boolean;
   /** Owned medical buildings passed (each healed the squad). */
   healed_at?: number[];
+  /** 暗轨调防：这一趟为了进驻飞地多走的秒数。 */
+  deploy_secs?: number;
 }
 
 export interface SquadView {

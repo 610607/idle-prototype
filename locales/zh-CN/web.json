@@ -29,6 +29,7 @@
   "panels.squad.all_down": "全员倒下 · 站起来以前出不了门",
   "panels.squad.ready": "待命",
   "panels.squad.no_route": "没有路线",
+  "panels.squad.deploying": "（调防到飞地，多走{time}）",
   "panels.squad.parked": "环线依托的地告急，撤回待命",
   "panels.squad.route": "路线",
   "panels.squad.details": "详情",

@@ -100,6 +100,7 @@
   "cli.board.ready": "待命",
   "cli.board.nobody": "无人",
   "cli.board.no_route": "未定",
+  "cli.board.deploying": "在路上（调防到飞地，这一趟多走 {mins} 分钟）",
   "cli.board.parked": "待命（环线 {route} 依托的地告急，先收起，守回来自动恢复）",
   "cli.board.stale": "（路线上的格子都已镇守度满或已占领，再走没有收益）",
   "cli.board.squad": "  {name}（id {id}）：{members}；路线 {route}{stale}；{state}；{last}",

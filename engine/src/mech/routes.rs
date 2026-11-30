@@ -103,6 +103,32 @@ pub fn lost_ground(cy: &Cycle, route: &[u16]) -> Option<u16> {
     anchor_by(route, |w| cy.is_owned(w))
 }
 
+/// 暗轨调防: how many steps from headquarters the ground a route sets out from is, when that
+/// ground is an outpost (ours, not in alert, and cut off from headquarters: no way there over
+/// ground of ours). `None` for a route that sets out from the ground around headquarters.
+pub fn outpost(cy: &Cycle, route: &[u16]) -> Option<i64> {
+    let &first = route.first()?;
+    let home = |w: u16| cy.is_owned(w) && !cy.is_alert(w);
+    let base = anchor(cy, route)
+        .or_else(|| home(first).then_some(first))
+        .or_else(|| geom::neighbors(first).find(|&w| home(w)))?;
+    let hq = crate::mech::cost::hq(cy);
+    let mut seen = vec![hq];
+    let mut k = 0;
+    while k < seen.len() {
+        if seen[k] == base {
+            return None;
+        }
+        for n in geom::neighbors(seen[k]) {
+            if cy.is_owned(n) && !seen.contains(&n) {
+                seen.push(n);
+            }
+        }
+        k += 1;
+    }
+    Some(geom::manhattan(hq, base) as i64)
+}
+
 /// The smallest 环线 through `tile`: the 2×2 blocks holding it and one tile of ours (not in
 /// alert), as routes over the other three, starting next to ours.
 pub fn rings(cy: &Cycle, tile: u16) -> Vec<Vec<u16>> {
@@ -260,6 +286,15 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             s.force = false;
         }
     }
+    // 暗轨调防: the first trip of a route based on an outpost takes the way there on top.
+    let deploy = if squad.deploy {
+        if let Some(s) = state.squad_mut(squad_id) {
+            s.deploy = false;
+        }
+        outpost(&state.cycle, &squad.route).unwrap_or(0) * b.deploy_step_secs
+    } else {
+        0
+    };
 
     let pass = passes_claimable(&state.cycle);
     for &tile in &squad.route {
@@ -449,7 +484,8 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     };
     Some(Trip {
         start,
-        end: start + duration,
+        end: start + duration + deploy,
+        deploy,
         results,
         walked,
         outcome,
@@ -725,6 +761,7 @@ fn stand_by_or_resume(state: &mut GameState, si: usize) {
         }
         let sq = state.cycle.squad_at_mut(si);
         sq.route = std::mem::take(&mut sq.parked);
+        sq.deploy = true;
         state.event(
             EventKind::Trip,
             txt!("event.trip.resumed", squad = name, tile = geom::label(at)),
@@ -939,6 +976,38 @@ mod tests {
         let q = s.cycle.squad(sq).unwrap();
         assert_eq!(q.route, whole);
         assert!(q.parked.is_empty() && q.trip.as_ref().is_some_and(|t| t.closed));
+    }
+
+    #[test]
+    fn the_first_trip_from_an_outpost_takes_the_way_there_on_top() {
+        let mut s = started(3);
+        let sq = squad(&s);
+        // A tile taken with nothing of ours next to it.
+        let far = (0..s.cycle.tile_count() as u16)
+            .find(|&i| {
+                s.cycle.tile(i).passable()
+                    && !s.cycle.is_owned(i)
+                    && !geom::neighbors(i).any(|n| s.cycle.is_owned(n))
+            })
+            .unwrap();
+        s.cycle.annex(far);
+        s.cycle.tile_mut(far).warden = balance().warden_max;
+        s.cycle.tile_mut(far).revealed = true;
+        let steps = geom::manhattan(geom::HQ, far) as i64;
+        assert_eq!(outpost(&s.cycle, &[far]), Some(steps));
+        assert_eq!(outpost(&s.cycle, &[geom::HQ]), None);
+        crate::mech::actions::set_route(&mut s, sq, &[far]).unwrap();
+        let first = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
+        assert_eq!(first.deploy, steps * balance().deploy_step_secs);
+        assert!(!s.cycle.squad(sq).unwrap().deploy, "paid once");
+        s.cycle.squad_mut(sq).unwrap().trip = None;
+        assert!(try_start(&mut s, sq, first.end));
+        let next = s.cycle.squad(sq).unwrap().trip.clone().unwrap();
+        assert_eq!(next.deploy, 0);
+        assert_eq!(
+            first.end - first.start,
+            next.end - next.start + first.deploy
+        );
     }
 
     #[test]

@@ -1332,6 +1332,8 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             .unwrap_or_else(|| t!("cli.board.never"));
         let state = if s.force {
             t!("cli.board.force_next")
+        } else if let Some(d) = s.running.as_ref().and_then(|r| r.deploy_secs) {
+            t!("cli.board.deploying", mins = d / 60)
         } else if s.running.is_some() {
             t!("cli.board.on_road")
         } else if !s.members.is_empty()
