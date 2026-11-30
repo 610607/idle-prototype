@@ -402,5 +402,7 @@
   "cli.menu.stop_advance": "{squad} 取消推进（目标 {target}）",
   "cli.advance.option": "{tile}（路 {path}；先打 {next}，预演：{outcome}，{minutes}分钟）",
   "cli.advance.option_secs": "{tile}（路 {path}；先打 {next}，预演：{outcome}，{seconds}秒）",
-  "cli.advance.option_stop": "{tile}（路 {path}；现在出不了门：{why}）"
+  "cli.advance.option_stop": "{tile}（路 {path}；现在出不了门：{why}）",
+  "cli.board.debug": "!! 调试局：从调试场景搭出来或用过调试命令，评估不计分 !!",
+  "cli.session.err.debug": "这是调试局（从调试场景搭的或用过调试命令），不能当试玩会话玩"
 }

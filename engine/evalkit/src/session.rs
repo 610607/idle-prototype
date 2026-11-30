@@ -119,6 +119,19 @@ pub fn load(dir: &Path) -> Result<Option<Session>, String> {
         return Ok(None);
     }
     let fin: Final = serde_json::from_str(&read(&fpath)?).map_err(|e| io(&fpath, e))?;
+    // A debug game (built from a scene or touched by a debug command, docs/debug.md) is not
+    // scored.
+    let spath = dir.join(proto::SAVE);
+    if spath.exists() {
+        let debug = idle_engine::client::api::Engine::load(read(&spath)?.trim())
+            .is_ok_and(|e| e.is_debug());
+        if debug {
+            return Err(format!(
+                "{}: a debug game (docs/debug.md), not scored",
+                spath.display()
+            ));
+        }
+    }
     let journal = proto::read_journal(dir)?;
     let vpath = dir.join(proto::VISITS);
     let visits = if vpath.exists() {

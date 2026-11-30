@@ -1029,10 +1029,13 @@ fn between(v: &View, since: i64) -> String {
 
 pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     let v = e.view();
-    if v.phase != Phase::Active {
-        return between(&v, since);
-    }
     let mut o = String::new();
+    if v.debug {
+        line(&mut o, t!("cli.board.debug"));
+    }
+    if v.phase != Phase::Active {
+        return o + &between(&v, since);
+    }
     let res = &v.resources;
     let rate = |x: i64| format!("{:.1}", x as f64 / 100.0);
     line(

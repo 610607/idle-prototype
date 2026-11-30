@@ -1098,6 +1098,9 @@ pub struct PreviewView {
 
 #[derive(Serialize)]
 pub struct View {
+    /// 调试局（从调试场景搭的，或用过调试命令，`mech::scene`）：客户端显眼地标出来。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub debug: bool,
     pub time: i64,
     pub revision: u64,
     pub phase: Phase,
@@ -1879,6 +1882,7 @@ pub fn build(
 
     if cy.phase != Phase::Active {
         return View {
+            debug: state.debug,
             time: state.time,
             revision: state.revision,
             phase: cy.phase,
@@ -2429,6 +2433,7 @@ pub fn build(
     let income = calc.income.map(|v| v * mult / 100);
     let fixed = fixed_map(state);
     View {
+        debug: state.debug,
         time: state.time,
         revision: state.revision,
         phase: cy.phase,

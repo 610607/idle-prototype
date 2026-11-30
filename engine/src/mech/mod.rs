@@ -8,6 +8,7 @@ pub mod attrs;
 pub mod battle;
 pub mod commands;
 pub mod cost;
+pub mod debug;
 pub mod defense;
 pub mod doctrine;
 pub mod economy;

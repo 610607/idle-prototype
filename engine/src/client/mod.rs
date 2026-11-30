@@ -2,6 +2,7 @@
 //! 试玩的文字版，`wasm` 是网页的绑定。规则不写在这里：这里只组合机制层的结果给人看。
 
 pub mod api;
+pub mod debug;
 pub mod routine;
 pub mod textui;
 pub mod view;
