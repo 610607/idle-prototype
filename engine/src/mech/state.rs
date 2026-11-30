@@ -9,7 +9,7 @@ use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const SAVE_VERSION: u32 = 20;
+pub const SAVE_VERSION: u32 = 21;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -162,6 +162,13 @@ pub struct District {
     /// Joined up at some point this cycle (results count a district once).
     #[serde(default)]
     pub ever_contiguous: bool,
+    /// 正式街区 (policies, talent and candidates); false: 边街 (`mech::zoning`).
+    #[serde(default = "yes")]
+    pub formal: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// 队员数据块：名字、出身、九项属性、特质、经历计数、战术规则、锁定。

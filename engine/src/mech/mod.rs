@@ -28,6 +28,7 @@ pub mod tasks;
 pub mod timed;
 pub mod unlocks;
 pub mod world;
+pub mod zoning;
 
 /// Game version fingerprint (docs/eval-interface.md, manifest `build`): content, balance patch and
 /// the state's save version.

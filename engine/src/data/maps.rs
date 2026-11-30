@@ -171,6 +171,9 @@ pub struct MapDef {
     /// Claim and building prices on this map, in place of `balance.json`'s `costs`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub costs: Option<Costs>,
+    /// 正式街区的上限 on this map, in place of `balance.json`'s `zoning`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoning: Option<Zoning>,
     /// 编排好的赠送和提示 (`mech::script`): each entry fires once, in this order, when its
     /// condition holds.
     #[serde(default)]
@@ -298,6 +301,13 @@ pub struct Costs {
     pub enclave_hq_bp: i64,
     /// 飞地: basis points added per step of gap to the nearest ground of ours, beyond the first.
     pub enclave_gap_bp: i64,
+}
+
+/// 正式街区的上限 (`mech::zoning`): how many, and how many tiles of ours each.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Zoning {
+    pub formal_max: usize,
+    pub size_max: usize,
 }
 
 /// The text key of a scripted hint (`locales/<lang>/events.json`).

@@ -95,6 +95,7 @@
   },
   "tide_horizon": 43200,
   "costs": { "claim_base": {}, "claim_mult_bp": 10000, "build_mult_bp": 10000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
+  "zoning": { "formal_max": 99, "size_max": 99 },
   "warden_max": 100,
   "instructor_talent_bp": 2000,
   "cache_scrap": 80,

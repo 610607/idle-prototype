@@ -53,6 +53,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
         t.revealed = true;
         t.ever_owned = true;
     }
+    crate::mech::zoning::on_claim(state, tile);
     // A building kept through the abandonment comes back; otherwise city tiles are housing.
     if !state.cycle.reopen(tile) {
         if terrain == Terrain::City {
@@ -757,6 +758,9 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
         .district_opt(district)
         .ok_or_else(|| t!("err.no_district"))?;
     if let Some(p) = policy {
+        if !d.formal {
+            return Err(t!("err.zoning_informal"));
+        }
         if d.trust < b.trust_policy {
             return Err(t!("err.policy_trust", n = b.trust_policy));
         }

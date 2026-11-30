@@ -168,6 +168,16 @@ pub enum Command {
         tile: u16,
         facility: String,
     },
+    /// 立区 / 撤区 (`mech::zoning`): a district of ours becomes a formal district or a 边街.
+    SetFormal {
+        district: u16,
+        on: bool,
+    },
+    /// 重划: a tile of ours goes over to the district next door, its residents with it.
+    Zone {
+        tile: u16,
+        district: u16,
+    },
     /// Found a department (`departments.json`): it stays with the organisation.
     FoundDepartment {
         department: String,
@@ -265,6 +275,10 @@ pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
         Command::PlaceBuilding { tile, facility } => {
             crate::mech::layout::place(state, *tile, facility)
         }
+        Command::SetFormal { district, on } => {
+            crate::mech::zoning::set_formal(state, *district, *on)
+        }
+        Command::Zone { tile, district } => crate::mech::zoning::zone(state, *tile, *district),
         Command::FoundDepartment { department } => crate::mech::unlocks::found(state, department),
         Command::LeaveMap => sim::leave_map(state),
     };
@@ -304,7 +318,10 @@ impl Command {
             Command::Retire { .. } | Command::Lock { .. } | Command::Seal { .. } => {
                 Some(System::Retire)
             }
-            Command::SetPolicy { .. } => Some(System::Policy),
+            // Districts are managed as one block: policies, standing and borders.
+            Command::SetPolicy { .. } | Command::SetFormal { .. } | Command::Zone { .. } => {
+                Some(System::Policy)
+            }
             Command::SetPriority { .. } => Some(System::Priority),
             // 用药线 belongs with the other medicine controls, not the general rules.
             Command::SetRule { rule, .. } if rule == hooks::RULE_AUTO_MEDICATE => {

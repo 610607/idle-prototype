@@ -76,6 +76,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Abandon { .. }
         | Command::Hire { .. }
         | Command::SetPolicy { .. }
+        | Command::SetFormal { .. }
         | Command::Research
         | Command::Reroll
         | Command::PickDoctrine { .. }
@@ -88,6 +89,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Dismiss { .. }
         | Command::MoveBuilding { .. }
         | Command::StoreBuilding { .. }
+        | Command::Zone { .. }
         | Command::Customize { .. }
         | Command::Retire { .. }
         | Command::SetPriority { .. }
@@ -125,6 +127,14 @@ pub fn samples() -> Vec<Command> {
         Command::Build {
             tile: 97,
             facility: Some("scrapyard".into()),
+        },
+        Command::SetFormal {
+            district: 3,
+            on: true,
+        },
+        Command::Zone {
+            tile: 97,
+            district: 3,
         },
         Command::MoveBuilding { from: 97, to: 98 },
         Command::StoreBuilding { tile: 97 },
@@ -1546,6 +1556,11 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     .as_ref()
                     .map(|p| t!("cli.board.policy", p = p))
                     .unwrap_or_default()
+                    + &if d.formal {
+                        String::new()
+                    } else {
+                        t!("cli.board.side_street")
+                    }
             ),
         );
     }
@@ -2399,6 +2414,21 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             ),
             cmd,
         });
+    }
+    // 立区: a 边街 of ours can be made a formal district while there is room for one.
+    if v.shows(System::Policy) {
+        for d in v.districts.iter().filter(|d| d.owned > 0 && !d.formal) {
+            let cmd = Command::SetFormal {
+                district: d.id,
+                on: true,
+            };
+            if e.dry_run(&cmd).ok {
+                m.push(Item {
+                    label: t!("cli.menu.set_formal", district = d.name),
+                    cmd,
+                });
+            }
+        }
     }
     // 库房: each kind packed up, back onto the first plot of homes that takes it.
     let mut kinds: Vec<&String> = v.depot.iter().collect();

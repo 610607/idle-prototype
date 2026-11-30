@@ -398,7 +398,18 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         .as_deref()
         .and_then(|m| c.map(m))
         .is_none_or(|m| m.talent);
-    for dc in calc.districts.iter().filter(|_| talent) {
+    // 边街 raise nobody (`mech::zoning`).
+    let formal: Vec<bool> = calc
+        .districts
+        .iter()
+        .map(|dc| state.cycle.district(dc.id).formal)
+        .collect();
+    for (_, dc) in calc
+        .districts
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| talent && formal[*k])
+    {
         for (p, rate) in &dc.talent_rate {
             let did = dc.id as usize;
             let v = state

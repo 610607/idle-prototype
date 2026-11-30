@@ -247,6 +247,7 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
             flavor,
             contiguous: false,
             ever_contiguous: false,
+            formal: true,
         });
     }
     out
@@ -491,6 +492,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
                 flavor: d.flavor.clone(),
                 contiguous: false,
                 ever_contiguous: false,
+                formal: true,
             }
         })
         .collect();

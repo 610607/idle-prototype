@@ -993,6 +993,8 @@ pub struct Balance {
     pub tide_horizon: i64,
     /// Claim and building prices (`mech::cost`); a fixed map may bring its own.
     pub costs: maps::Costs,
+    /// 正式街区的上限 (`mech::zoning`); a fixed map may bring its own.
+    pub zoning: maps::Zoning,
     /// Full warden: a tile can be claimed, counter-attacks restore towards it.
     pub warden_max: i32,
     /// Talent gain per retired instructor of that profession in the district, x10000.

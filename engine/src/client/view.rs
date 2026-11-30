@@ -312,6 +312,8 @@ pub struct DistrictView {
     pub owned: usize,
     pub total: usize,
     pub contiguous: bool,
+    /// 正式街区; false: 边街 (no policy, no talent, `mech::zoning`).
+    pub formal: bool,
     pub trust: i32,
     pub trust_target: i32,
     pub trust_factors: Vec<(String, i32)>,
@@ -1891,6 +1893,7 @@ pub fn build(state: &GameState, tide: &[TideEntry]) -> View {
                 owned: dc.owned,
                 total: cy.district_tiles(d.id).count(),
                 contiguous: d.contiguous,
+                formal: d.formal,
                 trust: d.trust,
                 trust_target: dc.trust_target,
                 trust_factors: dc.trust_factors.iter().map(|(k, v)| (t!(k), *v)).collect(),

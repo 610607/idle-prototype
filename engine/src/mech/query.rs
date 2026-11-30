@@ -434,6 +434,11 @@ impl Cycle {
             .and_then(|e| e.state.district.as_deref_mut())
     }
 
+    /// District borders changed: the tile-to-district lookup is rebuilt on its next use.
+    pub fn rezoned(&mut self) {
+        self.zoning = Default::default();
+    }
+
     /// A district's tiles, in the district's order (the order map generation gave them).
     pub fn district_tiles(&self, d: u16) -> impl Iterator<Item = u16> + '_ {
         self.district(d).tiles.iter().copied()

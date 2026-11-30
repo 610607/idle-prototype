@@ -776,3 +776,41 @@ fn a_long_absence_on_the_tutorial_is_capped() {
     e.advance(target + 60);
     assert!(e.state.cycle.resources.scrap >= before.scrap);
 }
+
+/// 正式街区 are capped on the tutorial (`maps.json` zoning): the first district claimed into is
+/// formal, the ones after it are 边街 until the player says otherwise.
+#[test]
+fn the_tutorial_has_room_for_one_formal_district() {
+    use idle_engine::mech::zoning;
+    let mut e = tutorial(0);
+    let caps = zoning::caps(&e.state.cycle);
+    assert_eq!((caps.formal_max, caps.size_max), (1, 8));
+    let ids: Vec<u16> = e.state.cycle.districts().map(|d| d.id).collect();
+    let mut entered = 0;
+    for d in ids {
+        let Some(t) = e
+            .state
+            .cycle
+            .district_tiles(d)
+            .find(|t| !e.state.cycle.is_owned(*t))
+        else {
+            continue;
+        };
+        if e.state
+            .cycle
+            .district_tiles(d)
+            .any(|t| e.state.cycle.is_owned(t))
+        {
+            continue;
+        }
+        e.state.cycle.annex(t);
+        zoning::on_claim(&mut e.state, t);
+        entered += 1;
+        assert!(zoning::formal_count(&e.state.cycle) <= 1);
+    }
+    if entered >= 2 {
+        assert_eq!(zoning::formal_count(&e.state.cycle), 1);
+        let side = e.state.cycle.districts().filter(|d| !d.formal).count();
+        assert!(side >= 1);
+    }
+}

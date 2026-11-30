@@ -79,7 +79,7 @@
 | `equipment` | 装备 | | never |
 | `gambits` | 战术规则 | | never |
 | `industry` | 局面块“电力”（`power`） | 工坊、发电站、市场、训练场 | never |
-| `policy` | 政策 | | never |
+| `policy` | 政策；街区的立区、撤区（`set_formal`）和划格（`zone`） | | never |
 | `customize` | 定制招募 | | never |
 | `priority` | 岗位顺序 | | never |
 | `garrison` | 驻扎 | 哨所、路障、瞭望塔、路灯、接地网 | never |

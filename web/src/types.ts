@@ -231,6 +231,8 @@ export interface DistrictView {
   owned: number;
   total: number;
   contiguous: boolean;
+  /** 正式街区; false: 边街 (no policy, no talent). */
+  formal: boolean;
   trust: number;
   trust_target: number;
   trust_factors: [string, number][];
@@ -849,6 +851,8 @@ export type Command =
   | { cmd: 'garrison'; op: number; tile: number | null }
   | { cmd: 'claim'; tile: number; garrison?: number }
   | { cmd: 'build'; tile: number; facility: string | null }
+  | { cmd: 'set_formal'; district: number; on: boolean }
+  | { cmd: 'zone'; tile: number; district: number }
   | { cmd: 'move_building'; from: number; to: number }
   | { cmd: 'store_building'; tile: number }
   | { cmd: 'place_building'; tile: number; facility: string }
