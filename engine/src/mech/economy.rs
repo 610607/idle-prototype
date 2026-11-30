@@ -108,16 +108,22 @@ pub fn calc(state: &GameState) -> EconCalc {
                     if let Some(f) = c.facility(id) {
                         let fi = fac.len();
                         // A scripted building's own staff fill its jobs first.
-                        let staff = cy.tile(t).staff.clamp(0, f.jobs);
+                        // 建筑升级: a defence building has more posts per level.
+                        let jobs = if f.kind == FacilityKind::Defense {
+                            crate::mech::layout::graded(cy, t, f.jobs)
+                        } else {
+                            f.jobs
+                        };
+                        let staff = cy.tile(t).staff.clamp(0, jobs);
                         fac.push(FacilityCalc {
                             tile: t,
                             facility: id.to_string(),
-                            jobs: f.jobs,
+                            jobs,
                             workers: staff,
                             ..Default::default()
                         });
                         if let Some(p) = &f.profession {
-                            *dc.jobs.entry(p.clone()).or_insert(0) += f.jobs;
+                            *dc.jobs.entry(p.clone()).or_insert(0) += jobs;
                             if staff > 0 {
                                 *dc.workers.entry(p.clone()).or_insert(0) += staff;
                             }
@@ -157,7 +163,7 @@ pub fn calc(state: &GameState) -> EconCalc {
     let mut demand = 0;
     for f in &fac {
         let def = c.facility(&f.facility).unwrap();
-        supply += def.supply * f.workers;
+        supply += crate::mech::layout::graded(cy, f.tile, def.supply * f.workers);
         if def.power > 0 && (f.workers > 0 || def.jobs == 0) {
             demand += def.power;
         }
@@ -200,11 +206,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                 .map(|l| l.output_bp as i64)
                 .sum::<i64>();
             // 建筑升级: each level above the first.
-            let grade = (cy.building_level(f.tile) - 1).max(0) as usize;
-            if grade > 0 {
-                let up = &b.building_upgrade.output_bp;
-                bonus += up.get(grade - 1).or(up.last()).copied().unwrap_or(0) as i64;
-            }
+            bonus += crate::mech::layout::grade_bp(cy, f.tile);
             // 旧址对口: the plot used to be this very kind of building.
             if cy.tile(f.tile).former.as_deref() == Some(f.facility.as_str()) {
                 bonus += b.former_bonus_bp as i64;
@@ -214,7 +216,8 @@ pub fn calc(state: &GameState) -> EconCalc {
                 let (tt, held) = cy.plot(t);
                 if held && tt.warden > 0 {
                     if let Some(mdef) = facility_on(t).and_then(|m| c.facility(m)) {
-                        bonus += *mdef.district_bp.get(k).unwrap_or(&0) as i64;
+                        let bp = *mdef.district_bp.get(k).unwrap_or(&0);
+                        bonus += crate::mech::layout::graded(cy, t, bp) as i64;
                     }
                 }
             }
@@ -266,7 +269,9 @@ pub fn calc(state: &GameState) -> EconCalc {
                 }
                 if let Some(f) = facility_on(n).and_then(|id| c.facility(id)) {
                     match f.kind {
-                        FacilityKind::Service => service += f.trust,
+                        FacilityKind::Service => {
+                            service += crate::mech::layout::graded(cy, n, f.trust)
+                        }
                         FacilityKind::Production => service -= 3,
                         _ => {}
                     }
@@ -336,7 +341,8 @@ pub fn calc(state: &GameState) -> EconCalc {
                 let staffed = fac
                     .iter()
                     .any(|x| x.tile == t && (x.workers > 0 || x.jobs == 0));
-                (f.talent_bp > 0 && staffed).then_some(f.talent_bp)
+                (f.talent_bp > 0 && staffed)
+                    .then(|| crate::mech::layout::graded(cy, t, f.talent_bp))
             })
             .sum();
         dc.training_bp = training;

@@ -90,14 +90,43 @@ pub enum Step {
     Ready(Resources),
 }
 
-/// 建筑升级: the next level of the building on a tile. Only buildings that make something have
-/// levels for now; level n+1 asks for tier n of the building's category in its district.
+/// 建筑升级: what the level of the building on a tile adds to its numbers, in basis points (0 at
+/// level one, and for a tile with no building).
+pub fn grade_bp(cy: &crate::mech::state::Cycle, tile: u16) -> i64 {
+    let grade = (cy.building_level(tile) - 1).max(0) as usize;
+    if grade == 0 {
+        return 0;
+    }
+    let up = &crate::data::balance().building_upgrade.output_bp;
+    up.get(grade - 1).or(up.last()).copied().unwrap_or(0) as i64
+}
+
+/// One of a building's numbers at the level of the building on `tile`.
+pub fn graded(cy: &crate::mech::state::Cycle, tile: u16, v: i32) -> i32 {
+    (v as i64 * (10_000 + grade_bp(cy, tile)) / 10_000) as i32
+}
+
+/// Does a level change anything this kind of building does? What a level scales: its output,
+/// the power it supplies, the trust it gives the homes next to it, its bonus to the district's
+/// output, its training bonus, and the posts of a defence building.
+pub fn scales(def: &crate::data::FacilityDef) -> bool {
+    !def.output.is_empty()
+        || def.supply > 0
+        || def.trust > 0
+        || !def.district_bp.is_empty()
+        || def.talent_bp > 0
+        || (def.kind == crate::data::FacilityKind::Defense && def.jobs > 0)
+}
+
+/// 建筑升级: the next level of the building on a tile. Only buildings a level changes
+/// something for have levels (`scales`); level n+1 asks for tier n of the building's category
+/// in its district.
 pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
     let up = &crate::data::balance().building_upgrade;
     let Some(def) = cy.facility_on(tile).and_then(|f| content().facility(f)) else {
         return Step::None;
     };
-    let Some(cat) = def.category.as_deref().filter(|_| !def.output.is_empty()) else {
+    let Some(cat) = def.category.as_deref().filter(|_| scales(def)) else {
         return Step::None;
     };
     let level = cy.building_level(tile) as usize;
@@ -230,6 +259,37 @@ mod tests {
             assert_eq!(s.cycle.building_level(b), 2);
             assert_eq!(s.cycle.building_level(a), 1);
         }
+    }
+
+    #[test]
+    fn a_level_also_raises_what_a_building_that_makes_nothing_does() {
+        let (mut s, a, b) = started();
+        // Homes and buildings a level changes nothing for have none.
+        assert_eq!(next_level(&s.cycle, b), Step::None);
+        // A generator supplies more power per level; an outpost has more posts.
+        s.cycle.raze(a);
+        s.cycle.build(a, "generator");
+        s.cycle.tile_mut(a).staff = 4;
+        assert_ne!(next_level(&s.cycle, a), Step::None);
+        let before = crate::mech::economy::calc(&s).power_supply;
+        s.cycle.raise_building(a);
+        let after = crate::mech::economy::calc(&s).power_supply;
+        let bp = balance().building_upgrade.output_bp[0] as i64;
+        assert_eq!(grade_bp(&s.cycle, a), bp);
+        assert!(after > before, "{after} > {before}");
+        s.cycle.raze(b);
+        s.cycle.build(b, "outpost");
+        let posts = |s: &GameState| {
+            crate::mech::economy::calc(s)
+                .facilities
+                .iter()
+                .find(|f| f.tile == b)
+                .unwrap()
+                .jobs
+        };
+        let one = posts(&s);
+        s.cycle.raise_building(b);
+        assert_eq!(posts(&s) as i64, one as i64 * (10_000 + bp) / 10_000);
     }
 
     #[test]
