@@ -49,7 +49,10 @@ pub fn carries_tags(state: &GameState) -> bool {
         .as_deref()
         .and_then(|m| content().map(m))
         .and_then(|m| m.carry_tags.as_deref())
-        .is_some_and(|id| crate::mech::script::fired(state, id))
+        .is_some_and(|id| {
+            let script = state.cycle.script.as_ref();
+            script.is_some_and(|s| s.fired.iter().any(|x| x == id))
+        })
 }
 
 /// What lingers (`TagDef::lingers`) on a unit after a fight: of each such tag, what it still
