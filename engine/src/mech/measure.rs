@@ -63,16 +63,13 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
             let t = r.tile?;
             flag(cy.unlocks.as_ref().is_some_and(|u| u.won.contains(&t)))
         }
-        // A route turned back in front of it, or an advance stopped before fighting it.
+        // A trip turned back in front of it.
         Qty::StoppedAt => {
             let t = r.tile?;
-            flag(cy.squads().any(|s| {
-                s.last.as_ref().is_some_and(|l| l.stopped_at == Some(t))
-                    || s.advance
-                        .as_ref()
-                        .and_then(|a| a.stop.as_ref())
-                        .is_some_and(|st| st.tile == Some(t))
-            }))
+            flag(
+                cy.squads()
+                    .any(|s| s.last.as_ref().is_some_and(|l| l.stopped_at == Some(t))),
+            )
         }
         Qty::Built => n(cy
             .tiles()

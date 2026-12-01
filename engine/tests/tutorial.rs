@@ -133,11 +133,7 @@ fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
     let mut e = tutorial(0);
     let north = hq(&e.state) - board::w() as u16;
     let sq = e.state.cycle.squads().next().unwrap().id;
-    e.command(&Command::Dispatch {
-        squad: sq,
-        tile: north,
-    })
-    .unwrap();
+    e.command(&once(sq, north)).unwrap();
     let trip = e.state.cycle.squad(sq).unwrap().trip.clone().unwrap();
     assert!(trip.end - trip.start <= 5, "{} s", trip.end - trip.start);
     e.advance(T0 + 5);
@@ -265,11 +261,20 @@ fn squad(e: &Engine) -> u32 {
     e.state.cycle.squads().next().unwrap().id
 }
 
-/// One manual dispatch of the first squad to `tile`, to its return: it stands by afterwards.
+/// 出击一趟 to one tile (the way there filled in by the engine).
+fn once(squad: u32, tile: u16) -> Command {
+    Command::Sortie {
+        squad,
+        anchors: vec![tile],
+        repeat: false,
+    }
+}
+
+/// One 出击一趟 of the first squad to `tile`, to its return: it stands by afterwards.
 /// Nobody is healed by hand here: wounds carry over (S4).
 fn sortie(e: &mut Engine, tile: u16) {
     let sq = squad(e);
-    e.command(&Command::Dispatch { squad: sq, tile }).unwrap();
+    e.command(&once(sq, tile)).unwrap();
     let end = e.state.cycle.squad(sq).unwrap().trip.as_ref().unwrap().end;
     e.advance(end);
     let s = e.state.cycle.squad(sq).unwrap();
@@ -391,14 +396,13 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     // targets than the menu lists.
     win_and_claim(&mut e, at("H8"));
     let items = idle_engine::client::textui::menu(&mut e, &Default::default());
-    let dispatches = items
-        .iter()
-        .filter(|i| matches!(i.cmd, Command::Dispatch { .. }))
-        .count();
+    let ones = |i: &&idle_engine::client::textui::Item| matches!(&i.cmd, Command::Sortie { repeat: false, anchors, .. } if anchors.len() == 1);
+    let dispatches = items.iter().filter(ones).count();
     assert!(dispatches >= 6, "{dispatches}");
     assert!(items
         .iter()
-        .any(|i| matches!(i.cmd, Command::Dispatch { tile, .. } if tile == at("H7"))));
+        .filter(ones)
+        .any(|i| matches!(&i.cmd, Command::Sortie { anchors, .. } if anchors[0] == at("H7"))));
 }
 
 /// S4 with chapter one's content: the lone vanguard wins the first fights and keeps what they
@@ -414,7 +418,7 @@ fn the_vanguard_carries_wounds_until_the_clinic_heals_them() {
     let mut fights = 0;
     // Fight around the HQ (not the clinic plot) until the preview turns the squad back.
     for tile in ["H9", "I10", "H11", "I9", "I11", "J10", "H8"].map(at) {
-        let p = e.preview_route(sq, &[tile]);
+        let p = e.preview_sortie(sq, &[tile], false);
         if !p.ok {
             continue;
         }
@@ -440,7 +444,7 @@ fn the_vanguard_carries_wounds_until_the_clinic_heals_them() {
     // No medicine yet: resting at home (slowly) gets them back on their feet, so the clinic
     // plot is never out of reach.
     let mut t = e.state.time;
-    while e.preview_route(sq, &[at("G10")]).stopped.is_some() {
+    while e.preview_sortie(sq, &[at("G10")], false).stopped.is_some() {
         t += 1;
         assert!(t < e.state.cycle.started_at + 600, "stuck without medicine");
         e.advance(t);
@@ -469,23 +473,30 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     use idle_engine::data::unlocks::System;
     let mut e = tutorial(0);
     let sq = squad(&e);
-    let route = Command::SetRoute {
+    let route = Command::Sortie {
         squad: sq,
-        route: vec![at("H9")],
+        anchors: vec![at("H9")],
+        repeat: true,
     };
-    assert!(!e.allows(&route), "routes wait for the dispatch office");
-    // So does 推进; until then a dispatch only reaches the tiles next door.
-    let push = Command::Advance {
-        squad: sq,
-        tile: at("H7"),
-    };
-    assert!(!e.allows(&push), "advance waits for the dispatch office");
-    let far = Command::Dispatch {
-        squad: sq,
-        tile: at("H8"),
-    };
+    assert!(
+        !e.allows(&route),
+        "standing routes wait for the dispatch office"
+    );
+    // A one-off reaches further from the start: the way there is filled in.
+    let far = once(sq, at("H8"));
     assert!(!board::neighbors(at("H8")).any(|n| e.state.cycle.is_owned(n)));
-    assert!(e.command(&far).is_err(), "not next to the territory");
+    assert!(e.allows(&far));
+    let p = e.preview_sortie(sq, &[at("H8")], false);
+    if e.state.cycle.tile(at("H8")).revealed {
+        assert!(
+            p.ok && p.route.len() == 2 && p.route[1] == at("H8"),
+            "{:?}",
+            p.route
+        );
+    } else {
+        let fog = idle_engine::t!("err.route_fog", tile = "H8");
+        assert_eq!(p.error, Some(fog), "not scouted yet");
+    }
     let found = Command::FoundDepartment {
         department: "dispatch_office".into(),
     };
@@ -517,15 +528,10 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
         }
     }
     assert_eq!(prices, [8, 10, 11]);
-    // A claimable tile is not fought again: the dispatch is refused.
+    // A claimable tile is not fought again: a one-off with no fight on it is refused.
     sortie(&mut e, at("H8"));
     assert!(e.state.cycle.is_claimable(at("H8")));
-    assert!(e
-        .command(&Command::Dispatch {
-            squad: sq,
-            tile: at("H8")
-        })
-        .is_err());
+    assert!(e.command(&once(sq, at("H8"))).is_err());
     for tile in ["H11", "I9"].map(at) {
         if dispatched(&e) >= 5 {
             break;
@@ -556,12 +562,13 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     let v = e.view();
     assert!(v.shows(System::Routes));
     assert!(dept(&mut e).founded);
-    assert!(e.allows(&push), "advance comes with the office");
+    assert!(e.allows(&route), "standing routes come with the office");
     assert!(v.next.iter().all(|n| n.id != "routes"));
     // H8 is claimable: the route walks through it to the gate and stops there.
-    e.command(&Command::SetRoute {
+    e.command(&Command::Sortie {
         squad: sq,
-        route: vec![at("H8"), at("H7")],
+        anchors: vec![at("H8"), at("H7")],
+        repeat: true,
     })
     .unwrap();
     let trip = e.state.cycle.squad(sq).unwrap().trip.clone().unwrap();
@@ -635,14 +642,16 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         }
         // Fighting: a route through the gate once it would be won, else the next tile.
         let s = &v.squads[0];
-        let gate_route = items.iter().find_map(|it| match &it.cmd {
-            Command::SetRoute { route, .. } if route.last() == Some(&gate) => Some(route.clone()),
-            Command::Dispatch { tile, .. } if *tile == gate => Some(vec![gate]),
+        let to_gate = |c: &Command| match c {
+            Command::Sortie {
+                anchors, repeat, ..
+            } if anchors.last() == Some(&gate) => Some((anchors.clone(), *repeat)),
             _ => None,
-        });
+        };
+        let gate_route = items.iter().find_map(|it| to_gate(&it.cmd));
         let gate_wins = gate_route
             .as_ref()
-            .is_some_and(|r| e.preview_route(sq, r).stopped.is_none());
+            .is_some_and(|(r, rep)| e.preview_sortie(sq, r, *rep).stopped.is_none());
         let stale = s
             .route
             .iter()
@@ -650,19 +659,28 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         let fight_cmd = items
             .iter()
             .filter(|it| match &it.cmd {
-                Command::Dispatch { tile, .. } => {
-                    *tile != gate && e.preview_route(sq, &[*tile]).stopped.is_none()
+                Command::Sortie {
+                    anchors,
+                    repeat: false,
+                    ..
+                } => {
+                    anchors.last() != Some(&gate)
+                        && s.running.is_none()
+                        && e.preview_sortie(sq, anchors, false).stopped.is_none()
                 }
-                Command::SetRoute { route, .. } => {
-                    route.last() != Some(&gate)
+                Command::Sortie {
+                    anchors,
+                    repeat: true,
+                    ..
+                } => {
+                    anchors.last() != Some(&gate)
                         && stale
-                        && e.preview_route(sq, route).stopped.is_none()
+                        && e.preview_sortie(sq, anchors, true).stopped.is_none()
                 }
                 _ => false,
             })
             .min_by_key(|it| match &it.cmd {
-                Command::Dispatch { tile, .. } => rank(*tile),
-                Command::SetRoute { route, .. } => rank(*route.last().unwrap()),
+                Command::Sortie { anchors, .. } => rank(*anchors.last().unwrap()),
                 _ => 99,
             })
             .map(|it| it.cmd.clone());
@@ -670,11 +688,7 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
             (Some((_, c)), _) => Some(c),
             (None, true) => items
                 .iter()
-                .find(|it| match &it.cmd {
-                    Command::SetRoute { route, .. } => route.last() == Some(&gate),
-                    Command::Dispatch { tile, .. } => *tile == gate,
-                    _ => false,
-                })
+                .find(|it| to_gate(&it.cmd).is_some())
                 .map(|it| it.cmd.clone()),
             (None, false) => fight_cmd,
         };

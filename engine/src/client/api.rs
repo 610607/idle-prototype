@@ -105,11 +105,18 @@ fn is_zero_u32(n: &u32) -> bool {
 /// 整圈连算的类型在机制层（`mech/preview.rs`），这里留原来的路径。
 pub use crate::mech::preview::{Lap, LapsPreview, Verdict};
 
+/// 出击预演 (`Engine::preview_sortie`): what `Command::Sortie` with these anchors would do now.
 #[derive(Serialize)]
-pub struct RoutePreview {
+pub struct SortiePreview {
+    /// The order would be accepted.
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    pub anchors: Vec<u16>,
+    pub repeat: bool,
+    /// The whole route, the way between the anchors filled in (empty when refused).
+    pub route: Vec<u16>,
+    /// Every tile of the route with what happens there on the first trip.
     pub steps: Vec<RouteStep>,
     pub outcome: Option<crate::mech::report::Outcome>,
     pub minutes: i64,
@@ -118,17 +125,17 @@ pub struct RoutePreview {
     pub seconds: Option<i64>,
     pub loot: Resources,
     pub drops: Vec<String>,
-    /// The route would turn back in front of this tile (not a sure win there), fighting nothing
+    /// The trip would turn back in front of this tile (not a sure win there), fighting nothing
     /// past it; `outcome` then says how the turned-down fight would end.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stopped: Option<u16>,
     /// It would turn back for lack of HP (it wins that fight at full health).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub low_hp: bool,
-    /// 环线: a ring back to ground of ours, walked whole, with no way back to walk.
+    /// 环线: it comes back around to ground of ours, walked whole, with no way back to walk.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
-    /// 整圈连算的总评; absent when the route is refused.
+    /// 整圈连算的总评 of the first trip; absent when the order is refused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Verdict>,
     /// The fight it stops at, counted from one along the route.
@@ -136,29 +143,23 @@ pub struct RoutePreview {
     pub station: Option<u32>,
     /// The party's health when it is back, percent.
     pub hp_pct: i32,
+    /// 在家等: it would stay at home first, and why (then sets out by itself).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wait: Option<view::WaitView>,
+    /// Tiles other squads hold against this route (多队互斥), each with who holds it.
+    pub locks: Vec<LockView>,
+    /// 循环出击: the route run several laps ahead (整圈连算).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub laps: Option<LapsPreview>,
 }
 
-/// What an advance order (`Command::Advance`) would do if given now (`Engine::preview_advance`).
+/// A tile another squad's route holds (`routes::locks`).
 #[derive(Serialize)]
-pub struct AdvancePreview {
-    /// The order would be accepted (the target is reachable and not cleared yet).
-    pub ok: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    /// The way from the territory to the target, in walking order.
-    pub path: Vec<u16>,
-    /// The first trip's route: up to and including the next fight.
-    pub route: Vec<u16>,
-    /// The next tile it would fight.
-    pub next: Option<u16>,
-    /// The first trip, previewed like any route (`preview_route`).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub first: Option<RoutePreview>,
-    /// It would set out now (an order is accepted either way; when not, it stops at once).
-    pub can_go: bool,
-    /// Why it would not set out now.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub stop: Option<view::AdvanceStopView>,
+pub struct LockView {
+    pub tile: u16,
+    pub label: String,
+    pub squad: u32,
+    pub name: String,
 }
 
 fn fmt_rate(v: i64) -> String {
@@ -489,11 +490,28 @@ impl Engine {
         crate::mech::routes::replay(&self.state, squad, tile)
     }
 
-    /// What a route would do if the squad left now with it.
-    pub fn preview_route(&self, squad: u32, route: &[u16]) -> RoutePreview {
-        let empty = |e: String| RoutePreview {
-            ok: false,
-            error: Some(e),
+    /// 出击预演: what `Command::Sortie { squad, anchors, repeat }` would do if given now: the
+    /// filled-in route, each tile of the first trip, whether it closes, whether it would wait at
+    /// home first, what other squads hold, and for a standing route the laps run ahead.
+    pub fn preview_sortie(&self, squad: u32, anchors: &[u16], repeat: bool) -> SortiePreview {
+        let f = preview::sortie(&self.state, squad, anchors, repeat);
+        let cy = &self.state.cycle;
+        let locks = f
+            .locks
+            .iter()
+            .map(|&(tile, by)| LockView {
+                tile,
+                label: board::label(tile),
+                squad: by,
+                name: cy.squad(by).map(|s| s.name.render()).unwrap_or_default(),
+            })
+            .collect();
+        let mut out = SortiePreview {
+            ok: f.error.is_none(),
+            error: f.error,
+            anchors: anchors.to_vec(),
+            repeat,
+            route: f.route.clone(),
             steps: vec![],
             outcome: None,
             minutes: 0,
@@ -506,12 +524,15 @@ impl Engine {
             verdict: None,
             station: None,
             hp_pct: 0,
+            wait: f.wait.as_ref().map(|w| view::wait_view(&self.state, w)),
+            locks,
+            laps: f.laps,
         };
-        let trip = match preview::route(&self.state, squad, route) {
-            Ok(trip) => trip,
-            Err(e) => return empty(e),
+        let Some(trip) = f.trip else {
+            return out;
         };
-        let steps = route
+        out.steps = f
+            .route
             .iter()
             .map(|&tile| {
                 let r = trip.results.iter().find(|r| r.tile == tile);
@@ -529,69 +550,21 @@ impl Engine {
             })
             .collect();
         let (v, station, hp_pct, _) = preview::verdict(&trip);
-        RoutePreview {
-            ok: true,
-            error: None,
-            verdict: Some(v),
-            station,
-            hp_pct,
-            steps,
-            outcome: Some(match trip.stopped_at {
-                Some(_) => trip.stop_outcome.unwrap_or(trip.outcome),
-                None => trip.outcome,
-            }),
-            minutes: (trip.end - trip.start + 59) / 60,
-            seconds: self
-                .state
-                .cycle
-                .map
-                .is_some()
-                .then_some(trip.end - trip.start),
-            loot: trip.loot,
-            drops: trip.drops,
-            stopped: trip.stopped_at,
-            low_hp: trip.stop_hp,
-            closed: trip.closed,
-        }
-    }
-
-    /// 整圈连算: the squad's standing route run `balance.lap_preview` laps ahead from where it
-    /// stands (the lap under way first), wounds carried from lap to lap. `None` for a squad with
-    /// no standing route (standing by, a single dispatch, an advance).
-    ///
-    /// With `route`, it is that route taken up now instead (the route being drawn).
-    pub fn preview_laps(&self, squad: u32, route: Option<&[u16]>) -> Option<LapsPreview> {
-        preview::laps(&self.state, squad, route)
-    }
-
-    /// What an advance order on `tile` would do if the squad left now: the way, the first
-    /// trip's preview, and whether it sets out or why not.
-    pub fn preview_advance(&self, squad: u32, tile: u16) -> AdvancePreview {
-        let f = match preview::advance(&self.state, squad, tile) {
-            Ok(f) => f,
-            Err(e) => {
-                return AdvancePreview {
-                    ok: false,
-                    error: Some(e),
-                    path: vec![],
-                    route: vec![],
-                    next: None,
-                    first: None,
-                    can_go: false,
-                    stop: None,
-                }
-            }
-        };
-        AdvancePreview {
-            ok: true,
-            error: None,
-            first: Some(self.preview_route(squad, &f.route)),
-            can_go: f.stop.is_none(),
-            stop: f.stop.as_ref().map(view::advance_stop_view),
-            path: f.path,
-            route: f.route,
-            next: f.next,
-        }
+        out.verdict = Some(v);
+        out.station = station;
+        out.hp_pct = hp_pct;
+        out.outcome = Some(match trip.stopped_at {
+            Some(_) => trip.stop_outcome.unwrap_or(trip.outcome),
+            None => trip.outcome,
+        });
+        out.minutes = (trip.end - trip.start + 59) / 60;
+        out.seconds = cy.map.is_some().then_some(trip.end - trip.start);
+        out.loot = trip.loot;
+        out.drops = trip.drops;
+        out.stopped = trip.stopped_at;
+        out.low_hp = trip.stop_hp;
+        out.closed = trip.closed;
+        out
     }
 
     pub fn content_json() -> String {
@@ -674,19 +647,20 @@ mod tests {
         let mut e = started();
         let v = e.view();
         let sq = v.squads[0].id;
-        assert!(e.preview_laps(sq, None).is_none(), "no standing route yet");
+        assert!(
+            preview::laps(&e.state, sq, None).is_none(),
+            "no standing route yet"
+        );
         let route: Vec<u16> = v
             .tiles
             .iter()
             .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")
             .map(|t| vec![t.i])
-            .find(|r| e.preview_route(sq, r).ok)
+            .find(|r| e.preview_sortie(sq, r, true).ok)
             .expect("a tile to walk to");
         let before = e.save();
-        let one = e.preview_route(sq, &route);
-        let laps = e
-            .preview_laps(sq, Some(&route))
-            .expect("laps of a drawn route");
+        let one = e.preview_sortie(sq, &route, true);
+        let laps = one.laps.clone().expect("laps of a drawn route");
         assert_eq!(e.save(), before, "previews leave the game alone");
         // The first lap run ahead is the lap the route preview shows.
         assert_eq!(Some(laps.laps[0].verdict), one.verdict);
@@ -703,12 +677,13 @@ mod tests {
             assert_eq!(laps.laps[n - 1].hp_pct, laps.laps[n - 2].hp_pct);
         }
         // Taken up for real, the squad's own laps are the same ones.
-        e.command(&Command::SetRoute {
+        e.command(&Command::Sortie {
             squad: sq,
-            route: route.clone(),
+            anchors: route.clone(),
+            repeat: true,
         })
         .unwrap();
-        let own = e.preview_laps(sq, None).expect("a standing route");
+        let own = preview::laps(&e.state, sq, None).expect("a standing route");
         assert_eq!(own.laps[0].verdict, laps.laps[0].verdict);
         assert_eq!(own.laps[0].hp_pct, laps.laps[0].hp_pct);
     }
@@ -724,11 +699,16 @@ mod tests {
             .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")
             .map(|t| vec![t.i])
             .find(|r| {
-                let p = e.preview_route(sq, r);
+                let p = e.preview_sortie(sq, r, true);
                 p.ok && p.verdict == Some(Verdict::Clear) && p.hp_pct < 100
             })
             .expect("a tile the squad wins hurt");
-        e.command(&Command::SetRoute { squad: sq, route }).unwrap();
+        e.command(&Command::Sortie {
+            squad: sq,
+            anchors: route,
+            repeat: true,
+        })
+        .unwrap();
         (e, sq)
     }
 
@@ -753,7 +733,7 @@ mod tests {
         };
         e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
         let before = e.save();
-        let l = e.preview_laps(sq, None).expect("a standing route");
+        let l = preview::laps(&e.state, sq, None).expect("a standing route");
         assert_eq!(e.save(), before, "previews leave the game alone");
         let secs: i64 = l.laps.iter().map(|x| x.secs).sum();
         assert!(secs > 0);
@@ -783,7 +763,7 @@ mod tests {
             .org
             .rules
             .insert(crate::data::hooks::RULE_AUTO_MEDICATE.into(), false);
-        let off = e.preview_laps(sq, None).unwrap();
+        let off = preview::laps(&e.state, sq, None).unwrap();
         assert!(off.laps.iter().all(|x| x.med == 0));
         assert_eq!(off.med_laps_left, None);
     }
@@ -801,12 +781,12 @@ mod tests {
         };
         // Exactly enough for one lap's heal (as the preview measures it), less than the warning.
         e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
-        let l = e.preview_laps(sq, None).unwrap();
+        let l = preview::laps(&e.state, sq, None).unwrap();
         let per_lap = l.laps.iter().map(|x| x.med).max().unwrap();
         assert!(per_lap > 0);
         e.state.cycle.resources[crate::data::Res::get("medicine")] = per_lap;
         e.state.revision += 1;
-        let l = e.preview_laps(sq, None).unwrap();
+        let l = preview::laps(&e.state, sq, None).unwrap();
         let left = l
             .med_laps_left
             .expect("the stock runs out within the warning");
@@ -818,7 +798,10 @@ mod tests {
         assert!(json.contains("\"med_laps_left\""));
         // Nothing at all to heal with: the 用药线 skips the squad, flagged at zero laps.
         e.state.cycle.resources[crate::data::Res::get("medicine")] = 0;
-        assert_eq!(e.preview_laps(sq, None).unwrap().med_laps_left, Some(0));
+        assert_eq!(
+            preview::laps(&e.state, sq, None).unwrap().med_laps_left,
+            Some(0)
+        );
         // Plenty again: the flag goes, and the view leaves the field out.
         e.state.cycle.resources[crate::data::Res::get("medicine")] = 10_000;
         e.state.revision += 1;
@@ -842,9 +825,10 @@ mod tests {
             .collect();
         let mut set = false;
         for t in targets {
-            if e.command(&Command::SetRoute {
+            if e.command(&Command::Sortie {
                 squad: sq,
-                route: vec![t],
+                anchors: vec![t],
+                repeat: true,
             })
             .is_ok()
             {

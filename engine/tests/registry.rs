@@ -114,9 +114,10 @@ fn walk(mut s: GameState, hours: i64) {
                 let sq = s.cycle.squad_at(0).id;
                 let _ = commands::apply(
                     &mut s,
-                    &Command::SetRoute {
+                    &Command::Sortie {
                         squad: sq,
-                        route: vec![tile],
+                        anchors: vec![tile],
+                        repeat: true,
                     },
                 );
             }

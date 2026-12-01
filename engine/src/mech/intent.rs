@@ -14,9 +14,19 @@ pub enum Command {
     ChooseMap {
         index: usize,
     },
-    SetRoute {
+    /// 出击 (docs/design-v2-routes.md 八): the squad walks the route through `anchors` (the way
+    /// between them filled in, `mech::routes::fill`) out from the territory and back. `repeat`:
+    /// 循环出击, the standing route it keeps walking (taken up when the trip under way is back; no
+    /// anchors clears it); else 出击 1 趟, a one-off that goes next, the standing route staying.
+    Sortie {
         squad: u32,
-        route: Vec<u16>,
+        anchors: Vec<u16>,
+        #[serde(default)]
+        repeat: bool,
+    },
+    /// 召回: the trip under way still comes back, then the squad stays home with no route.
+    Recall {
+        squad: u32,
     },
     SetSquad {
         squad: u32,
@@ -144,22 +154,6 @@ pub enum Command {
         below_pct: i32,
         reserve: i64,
     },
-    /// Send a squad to fight one tile once (validated like a one-tile route, previewed the same
-    /// way); it comes back and is idle, with no route.
-    Dispatch {
-        squad: u32,
-        tile: u16,
-    },
-    /// 推进: the squad pushes toward `tile` on its own, one trip per tile still to clear on the
-    /// way (`mech::advance`), until it is cleared or a trip would not go well.
-    Advance {
-        squad: u32,
-        tile: u16,
-    },
-    /// Drop a squad's advance order; a trip under way still comes back.
-    StopAdvance {
-        squad: u32,
-    },
     /// 重摆 (`mech::layout`): the buildings in use on two tiles of ours change places, free.
     MoveBuilding {
         from: u16,
@@ -220,14 +214,17 @@ impl Command {
     pub fn system(&self) -> Option<System> {
         match self {
             Command::ChooseMap { .. } => None,
-            Command::Dispatch { .. } => Some(System::Dispatch),
-            // 推进 comes with the dispatch office, like standing routes (docs/unlocks.md).
-            Command::Advance { .. } | Command::StopAdvance { .. } => Some(System::Routes),
+            // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the
+            // hard fight (docs/unlocks.md). Calling a squad home is always possible.
+            Command::Sortie { repeat: false, .. } | Command::Recall { .. } => {
+                Some(System::Dispatch)
+            }
+            Command::Sortie { repeat: true, .. } => Some(System::Routes),
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,
             // Only possible once the map's chapter is over (`sim::leave_map` checks).
             Command::LeaveMap => None,
-            Command::SetRoute { .. } | Command::Assault { .. } => Some(System::Routes),
+            Command::Assault { .. } => Some(System::Routes),
             Command::SetSquad { .. } => Some(System::Squad),
             Command::Garrison { .. } => Some(System::Garrison),
             Command::Claim { .. } => Some(System::Claim),

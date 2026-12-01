@@ -16,7 +16,7 @@
     { "class": "medic", "rarity": 1, "squad": 1 },
     { "class": "combat_sapper", "rarity": 1, "guard": "H6" }
   ],
-  "squads": [{ "route": ["H5"] }, { "route": ["E8"] }],
+  "squads": [{ "anchors": ["H5"] }, { "anchors": ["E8"] }],
   "doctrines": ["react", "ionize", "plating", "bloodhound", "etch"],
   "armory": { "arms": 4, "armor": 2 },
   "resources": { "scrap": 640, "parts": 120, "intel": 200, "crystal": 60, "medicine": 90 }

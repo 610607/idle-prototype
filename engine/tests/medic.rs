@@ -59,9 +59,10 @@ fn health_carries_from_one_fight_to_the_next() {
     let mut e = started(5);
     let sq = squad(&e.state);
     let tile = fronts(&e.state)[0];
-    e.command(&Command::SetRoute {
+    e.command(&Command::Sortie {
         squad: sq,
-        route: vec![tile],
+        anchors: vec![tile],
+        repeat: true,
     })
     .unwrap();
     let first = e.state.cycle.squad_at(0).trip.clone().unwrap();
@@ -103,24 +104,27 @@ fn the_downed_stay_home_until_their_timer_runs_out() {
         f.down = true;
         f.up_at = up;
     }
-    e.command(&Command::SetRoute {
+    e.command(&Command::Sortie {
         squad: sq,
-        route: vec![tile],
+        anchors: vec![tile],
+        repeat: true,
     })
     .unwrap();
     let trip = e.state.cycle.squad_at(0).trip.clone().unwrap();
     assert!(!trip.hp.contains_key(&ms[2]), "the downed stays home");
     assert!(trip.hp.contains_key(&ms[0]) && trip.hp.contains_key(&ms[1]));
     assert_eq!(e.state.cycle.members(sq).count(), 3, "still in the squad");
-    // Everyone down: the squad cannot set out.
+    // Everyone down: the squad cannot set out (the trip under way called off first).
+    e.state.cycle.squad_at_mut(0).trip = None;
     for id in &ms {
         let f = e.state.op_mut(*id).unwrap().fighter_mut();
         f.down = true;
         f.up_at = up;
     }
-    e.command(&Command::SetRoute {
+    e.command(&Command::Sortie {
         squad: sq,
-        route: vec![tile],
+        anchors: vec![tile],
+        repeat: true,
     })
     .unwrap();
     assert!(e.state.cycle.squad_at(0).trip.is_none());
@@ -162,9 +166,10 @@ fn a_member_downed_on_the_way_is_carried_and_the_rest_fight_on() {
         let weak = ms[0];
         let max = max_of(&e.state, weak);
         set_damage(&mut e.state, weak, max - 1);
-        e.command(&Command::SetRoute {
+        e.command(&Command::Sortie {
             squad: sq,
-            route: vec![a, b],
+            anchors: vec![a, b],
+            repeat: true,
         })
         .unwrap();
         let trip = e.state.cycle.squad_at(0).trip.clone().unwrap();
@@ -230,9 +235,10 @@ fn a_medical_building_on_the_way_heals_the_squad() {
             set_damage(&mut e.state, *id, m / 2);
         }
         e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 77;
-        if e.command(&Command::SetRoute {
+        if e.command(&Command::Sortie {
             squad: sq,
-            route: vec![a, c, b],
+            anchors: vec![a, c, b],
+            repeat: true,
         })
         .is_err()
         {
@@ -398,9 +404,10 @@ fn a_squad_stops_for_hp_and_says_so() {
             .unwrap();
             let m = max_of(&c.state, ms[0]);
             set_damage(&mut c.state, ms[0], m * 9 / 10);
-            c.command(&Command::SetRoute {
+            c.command(&Command::Sortie {
                 squad: sq,
-                route: vec![tile],
+                anchors: vec![tile],
+                repeat: true,
             })
             .unwrap();
             let trip = c.state.cycle.squad_at(0).trip.clone().unwrap();
@@ -434,9 +441,10 @@ fn a_squad_stops_for_hp_and_says_so() {
 }
 
 /// Left alone with the 用药线 on and no medicine coming in: it heals while the stock is above the
-/// reserve, then the squad stops for HP and nothing changes any more.
+/// reserve; after that the squad waits at home below the line (random maps do not rest back up;
+/// it would go again by itself once medicine comes in). Nothing changes any more.
 #[test]
-fn hands_off_the_medicine_settles_and_the_squad_stops() {
+fn hands_off_the_medicine_settles_and_the_squad_waits_at_home() {
     // A random map (no clinic, so no medicine comes in; its routes fight a won tile again, where
     // the tutorial's walk through it), the vanguard alone on the nearest tile.
     let mut e = started(0);
@@ -454,33 +462,33 @@ fn hands_off_the_medicine_settles_and_the_squad_stops() {
         .rules
         .insert(hooks::RULE_AUTO_MEDICATE.into(), true);
     e.state.org.med_line.reserve = 20;
-    e.command(&Command::SetRoute {
+    e.command(&Command::Sortie {
         squad: sq,
-        route: vec![north],
+        anchors: vec![north],
+        repeat: true,
     })
     .unwrap();
-    let snap = |e: &Engine| {
-        let id = members(&e.state)[0];
-        let f = e.state.op(id).unwrap().fighter().clone();
-        (
-            e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
-            f,
-            e.state.cycle.squad_at(0).last.as_ref().map(|l| l.stop_hp),
-        )
-    };
+    let med = |e: &Engine| e.state.cycle.resources[idle_engine::data::Res::get("medicine")];
     let t = e.state.time;
     e.advance(t + 24 * 3600);
-    let a = snap(&e);
+    let a = med(&e);
+    let trips = e.state.cycle.squad_at(0).trips;
     e.advance(t + 30 * 3600);
-    let b = snap(&e);
-    assert_eq!(a, b, "settled");
-    assert!(a.0 >= 20 && a.0 < 60, "medicine {}", a.0);
-    assert_eq!(a.2, Some(true), "stopped for HP");
-    assert!(e
-        .state
-        .events
-        .iter()
-        .any(|x| x.text.key == "event.rule.med_short"));
+    assert_eq!(a, med(&e), "settled");
+    assert!((20..60).contains(&a), "medicine {a}");
+    let q = e.state.cycle.squad_at(0);
+    assert_eq!(q.trips, trips, "settled: no more trips");
+    assert!(q.trip.is_none());
+    assert_eq!(
+        q.wait.as_ref().map(|w| w.kind),
+        Some(idle_engine::mech::state::WaitKind::Hurt)
+    );
+    let keys: Vec<&str> = e.state.events.iter().map(|x| x.text.key.as_str()).collect();
+    assert!(keys.contains(&"event.rule.med_short"));
+    assert!(
+        keys.contains(&"event.trip.wait_hurt"),
+        "waited at home for the line"
+    );
 }
 
 /// Surges and counters: a garrison keeps the wounds a defence fight leaves.
@@ -522,7 +530,7 @@ fn a_garrison_keeps_its_wounds() {
 
 /// S5 with S4: a dispatch leaves the downed at home, and with nobody standing it is refused.
 #[test]
-fn a_dispatch_with_everyone_down_is_refused() {
+fn a_sortie_with_everyone_down_waits_at_home() {
     let mut e = Engine::new_map(
         0,
         1_700_000_000,
@@ -535,14 +543,17 @@ fn a_dispatch_with_everyone_down_is_refused() {
     for id in members(&e.state) {
         e.state.op_mut(id).unwrap().fighter_mut().down = true;
     }
-    let err = e
-        .command(&Command::Dispatch {
-            squad: sq,
-            tile: north,
-        })
-        .unwrap_err();
-    let name = e.state.cycle.squad(sq).unwrap().name.clone();
-    assert_eq!(err, idle_engine::t!("err.squad_all_down", squad = name));
+    e.command(&Command::Sortie {
+        squad: sq,
+        anchors: vec![north],
+        repeat: false,
+    })
+    .unwrap();
     let s = e.state.cycle.squad(sq).unwrap();
-    assert!(s.trip.is_none() && s.route.is_empty() && !s.once);
+    assert!(
+        s.trip.is_none() && s.once.is_some(),
+        "waits with the one-off"
+    );
+    let w = s.wait.as_ref().expect("says why");
+    assert_eq!(w.kind, idle_engine::mech::state::WaitKind::Down);
 }

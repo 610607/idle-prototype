@@ -112,21 +112,11 @@ impl WasmEngine {
         serde_json::to_string(&self.inner.preview_surge(tile, choice)).unwrap()
     }
 
-    pub fn preview_route(&self, squad: u32, route_json: &str) -> String {
-        let route: Vec<u16> = serde_json::from_str(route_json).unwrap_or_default();
-        serde_json::to_string(&self.inner.preview_route(squad, &route)).unwrap()
-    }
-
-    /// A standing route run several laps ahead (`Engine::preview_laps`), as JSON (`null` when
-    /// the squad has none). `route_json` is the route being drawn, or `""` for the squad's own.
-    pub fn preview_laps(&self, squad: u32, route_json: &str) -> String {
-        let route: Option<Vec<u16>> = serde_json::from_str(route_json).ok();
-        serde_json::to_string(&self.inner.preview_laps(squad, route.as_deref())).unwrap()
-    }
-
-    /// What an advance order on `tile` would do now (`Engine::preview_advance`), as JSON.
-    pub fn preview_advance(&self, squad: u32, tile: u16) -> String {
-        serde_json::to_string(&self.inner.preview_advance(squad, tile)).unwrap()
+    /// 出击预演 (`Engine::preview_sortie`), as JSON. `anchors_json` is the anchors as a JSON
+    /// array of tile indices.
+    pub fn preview_sortie(&self, squad: u32, anchors_json: &str, repeat: bool) -> String {
+        let anchors: Vec<u16> = serde_json::from_str(anchors_json).unwrap_or_default();
+        serde_json::to_string(&self.inner.preview_sortie(squad, &anchors, repeat)).unwrap()
     }
 
     /// 本局套路（`Engine::routine`），JSON。

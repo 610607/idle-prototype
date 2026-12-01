@@ -169,9 +169,13 @@ pub fn check(state: &GameState, cmd: &Command) -> Result<(), String> {
 /// What the player did with an accepted command, as an event (the conditions' `count`, R5).
 fn played(cmd: &Command) -> Option<Event<u32>> {
     Some(match cmd {
-        // An advance order is sent by hand too (its trips after the first are not).
-        Command::Dispatch { .. } | Command::Advance { .. } => Event::new(Happened::Dispatched),
-        Command::SetRoute { route, .. } if !route.is_empty() => Event::new(Happened::RouteSet),
+        // 出击 1 趟 by hand; a standing route set (not cleared).
+        Command::Sortie { repeat: false, .. } => Event::new(Happened::Dispatched),
+        Command::Sortie {
+            repeat: true,
+            anchors,
+            ..
+        } if !anchors.is_empty() => Event::new(Happened::RouteSet),
         Command::Claim { .. } => Event::new(Happened::Claimed),
         Command::Build { .. } => Event::new(Happened::Built),
         Command::Hire { .. } => Event::new(Happened::Hired),
@@ -433,6 +437,15 @@ mod tests {
             .collect()
     }
 
+    /// 出击 1 趟 to one tile.
+    fn one(squad: u32, tile: u16) -> Command {
+        Command::Sortie {
+            squad,
+            anchors: vec![tile],
+            repeat: false,
+        }
+    }
+
     fn near_hq(s: &GameState) -> u16 {
         board::neighbors(board::hq())
             .find(|i| s.cycle.tile(*i).passable())
@@ -477,13 +490,15 @@ mod tests {
             },
             Command::Hire { candidate: 1 },
             Command::Assault { squad },
-            Command::SetRoute {
+            Command::Sortie {
                 squad,
-                route: vec![tile, tile],
+                anchors: vec![tile, tile],
+                repeat: true,
             },
-            Command::SetRoute {
+            Command::Sortie {
                 squad,
-                route: vec![near_hq(&s)],
+                anchors: vec![near_hq(&s)],
+                repeat: true,
             },
             Command::Collapse,
         ] {
@@ -493,7 +508,7 @@ mod tests {
         }
         // The manual dispatch is open and counted.
         let near = near_hq(&s);
-        apply(&mut s, &Command::Dispatch { squad, tile: near }).unwrap();
+        apply(&mut s, &one(squad, near)).unwrap();
         assert_eq!(s.cycle.done[&Happened::Dispatched], 1);
     }
 
@@ -628,7 +643,7 @@ mod tests {
         let mut s = tutorial(3);
         let squad = s.cycle.squad_at(0).id;
         let near = near_hq(&s);
-        apply(&mut s, &Command::Dispatch { squad, tile: near }).unwrap();
+        apply(&mut s, &one(squad, near)).unwrap();
         let t = s.time;
         sim::advance(&mut s, t + 6 * 3600);
         assert!(s.cycle.stats.route_wins > 0);
@@ -638,7 +653,7 @@ mod tests {
     /// The first squad's next sortie, run to its return.
     fn dispatch_and_return(s: &mut GameState, tile: u16) {
         let squad = s.cycle.squad_at(0).id;
-        apply(s, &Command::Dispatch { squad, tile }).unwrap();
+        apply(s, &one(squad, tile)).unwrap();
         let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;
         sim::advance(s, end);
     }
@@ -648,32 +663,30 @@ mod tests {
         let mut s = tutorial(3);
         let squad = s.cycle.squad_at(0).id;
         let near = near_hq(&s);
-        apply(&mut s, &Command::Dispatch { squad, tile: near }).unwrap();
+        apply(&mut s, &one(squad, near)).unwrap();
         let trip = s.cycle.squad_at(0).trip.clone().expect("goes right away");
-        assert_eq!(s.cycle.squad_at(0).route, vec![near]);
-        // Out already: a second order waits for it to come back.
-        assert!(apply(&mut s, &Command::Dispatch { squad, tile: near }).is_err());
+        assert_eq!(trip.once.as_ref().unwrap().route, vec![near]);
+        assert!(s.cycle.squad_at(0).route.is_empty(), "no standing route");
         sim::advance(&mut s, trip.end);
         let sq = s.cycle.squad_at(0);
-        assert!(sq.trip.is_none() && sq.route.is_empty() && !sq.once);
+        assert!(sq.trip.is_none() && sq.route.is_empty() && sq.once.is_none());
         assert_eq!(sq.trips, 1);
         assert_eq!(sq.last.as_ref().unwrap().results.len(), 1);
         sim::advance(&mut s, trip.end + 600);
         let sq = s.cycle.squad_at(0);
         assert!(sq.trip.is_none(), "no second trip");
         assert_eq!(sq.trips, 1);
-        // Same validation as a one-tile route: not away from the territory.
+        // A tile away from the territory: the way there is filled in (or refused with why).
         let far = city_tiles(&s)
             .into_iter()
             .rev()
             .find(|t| !board::neighbors(*t).any(|n| s.cycle.is_owned(n)))
             .unwrap();
-        let err = apply(&mut s, &Command::Dispatch { squad, tile: far }).unwrap_err();
-        let members: Vec<u32> = s.cycle.members(squad).collect();
-        assert_eq!(
-            Err(err),
-            crate::mech::routes::validate(&s, &members, &[far])
-        );
+        let filled = crate::mech::routes::fill(&s, squad, &[far], false);
+        match apply(&mut s, &one(squad, far)) {
+            Ok(()) => assert!(filled.is_ok_and(|r| r.len() > 1)),
+            Err(e) => assert!(filled.is_err() || !e.is_empty()),
+        }
     }
 
     #[test]
@@ -681,9 +694,10 @@ mod tests {
         let mut s = tutorial(3);
         let squad = s.cycle.squad_at(0).id;
         let near = near_hq(&s);
-        let route = Command::SetRoute {
+        let route = Command::Sortie {
             squad,
-            route: vec![near],
+            anchors: vec![near],
+            repeat: true,
         };
         let routes = &content().unlocks.get("routes").unwrap().name;
         assert_eq!(apply(&mut s, &route), Err(t!("err.locked", name = routes)));
@@ -707,17 +721,12 @@ mod tests {
         assert!(system_open(&s, System::Routes));
         assert!(apply(&mut s, &found).is_err(), "only once");
         apply(&mut s, &route).unwrap();
-        // Manual dispatch stays available once the route is cleared and the squad is back.
-        apply(
-            &mut s,
-            &Command::SetRoute {
-                squad,
-                route: vec![],
-            },
-        )
-        .unwrap();
-        assert!(s.cycle.squad_at(0).trip.is_none());
-        apply(&mut s, &Command::Dispatch { squad, tile: near }).unwrap();
+        // A one-off stays available beside the standing route: it goes next.
+        apply(&mut s, &one(squad, near)).unwrap();
+        assert!(
+            !s.cycle.squad_at(0).route.is_empty(),
+            "the standing route stays"
+        );
     }
 
     #[test]

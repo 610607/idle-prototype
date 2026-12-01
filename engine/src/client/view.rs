@@ -583,12 +583,21 @@ pub struct SquadView {
     pub deepest: i32,
     /// A hard fight is ordered for the next trip.
     pub force: bool,
-    /// The route is a manual dispatch: the squad goes once and stands by when it is back.
+    /// `route` is a one-off (出击 1 趟): waiting to go, or the trip under way. Its standing
+    /// route, if any, is `loop_route` and is taken up again when it is back.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub once: bool,
-    /// 推进 (`Command::Advance`): the target it pushes toward, the next fight, why it stopped.
+    /// The anchors `route` was set by (`Command::Sortie`); the tiles between were filled in.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub anchors: Vec<u16>,
+    /// The standing route (循环出击) and its anchors, when `route` is a one-off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub loop_route: Vec<u16>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub loop_anchors: Vec<u16>,
+    /// 在家等: why the squad stays at home with a route to walk (it sets out by itself after).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub advance: Option<AdvanceView>,
+    pub wait: Option<WaitView>,
     /// 环线 put away while the ground it comes back to is in alert (`Squad::parked`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub parked: Vec<u16>,
@@ -603,49 +612,60 @@ pub struct SquadView {
     pub med_laps_left: Option<u32>,
 }
 
-/// A squad's advance order (`mech::advance`).
-#[derive(Serialize, Clone, Debug)]
-pub struct AdvanceView {
-    pub target: u16,
-    pub label: String,
-    /// The way from the territory to the target as the board stands (empty: no way now).
-    pub path: Vec<u16>,
-    /// The next tile it fights: the first one on the way not cleared yet.
-    pub next: Option<u16>,
-    pub next_label: Option<String>,
-    /// Set when it stopped before a trip; the squad stands by until a new order.
-    pub stop: Option<AdvanceStopView>,
+/// The route a squad view shows: the one-off under way or waiting to go, else the standing route.
+struct Shown {
+    route: Vec<u16>,
+    anchors: Vec<u16>,
+    once: bool,
 }
 
-/// Why an advance stops (or would stop) before setting out.
-#[derive(Serialize, Clone, Debug)]
-pub struct AdvanceStopView {
-    pub kind: crate::mech::state::StopKind,
-    /// The fight it turned down, when that is the reason.
-    pub tile: Option<u16>,
-    pub label: Option<String>,
-    pub text: String,
-}
-
-pub fn advance_stop_view(st: &crate::mech::state::AdvanceStop) -> AdvanceStopView {
-    AdvanceStopView {
-        kind: st.kind,
-        tile: st.tile,
-        label: st.tile.map(board::label),
-        text: st.why.render(),
+fn route_of(s: &crate::mech::state::Squad) -> Shown {
+    let once = s
+        .trip
+        .as_ref()
+        .and_then(|t| t.once.as_ref())
+        .or(s.once.as_ref());
+    match once {
+        Some(l) => Shown {
+            route: l.route.clone(),
+            anchors: l.anchors.clone(),
+            once: true,
+        },
+        None => Shown {
+            route: s.route.clone(),
+            anchors: s.anchors.clone(),
+            once: false,
+        },
     }
 }
 
-fn advance_view(state: &GameState, squad: u32, a: &crate::mech::state::Advance) -> AdvanceView {
-    let path = crate::mech::advance::path(state, squad, a.target).unwrap_or_default();
-    let next = crate::mech::advance::next_fight(&state.cycle, &path);
-    AdvanceView {
-        target: a.target,
-        label: board::label(a.target),
-        path,
-        next,
-        next_label: next.map(board::label),
-        stop: a.stop.as_ref().map(advance_stop_view),
+/// Why a squad stays at home (`Squad::wait`).
+#[derive(Serialize, Clone, Debug)]
+pub struct WaitView {
+    pub kind: crate::mech::state::WaitKind,
+    /// Who it waits for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub op: Option<u32>,
+    pub text: String,
+}
+
+pub fn wait_view(state: &GameState, w: &crate::mech::state::Wait) -> WaitView {
+    use crate::mech::state::WaitKind;
+    let name =
+        w.op.and_then(|id| state.op(id))
+            .map(|o| o.persona().name.clone());
+    let text = match (w.kind, name) {
+        (WaitKind::Hurt, Some(name)) => t!(
+            "view.squad.wait_hurt",
+            name = name,
+            pct = state.org.med_line.below_pct
+        ),
+        _ => t!("view.squad.wait_down"),
+    };
+    WaitView {
+        kind: w.kind,
+        op: w.op,
+        text,
     }
 }
 
@@ -1917,8 +1937,15 @@ pub fn build(
     let pace = cy.pace();
     let mut squads_on: BTreeMap<u16, Vec<u32>> = BTreeMap::new();
     for s in cy.squads() {
-        for t in &s.route {
-            squads_on.entry(*t).or_default().push(s.id);
+        let mut on: Vec<u16> = s.route.clone();
+        on.extend(
+            route_of(s)
+                .route
+                .into_iter()
+                .filter(|t| !s.route.contains(t)),
+        );
+        for t in on {
+            squads_on.entry(t).or_default().push(s.id);
         }
     }
     let tiles: Vec<TileView> = (0..board::tiles() as u16)
@@ -2120,14 +2147,25 @@ pub fn build(
             id: s.id,
             name: s.name.render(),
             members: cy.members(s.id).collect(),
-            route: s.route.clone(),
+            route: route_of(s).route.clone(),
             running: s.trip.as_ref().map(trip_view),
             last: s.last.as_ref().map(trip_view),
             trips: s.trips,
-            deepest: crate::mech::pressure::deepest_of(cy, &s.route),
+            deepest: crate::mech::pressure::deepest_of(cy, &route_of(s).route),
             force: s.force,
-            once: s.once,
-            advance: s.advance.as_ref().map(|a| advance_view(state, s.id, a)),
+            once: route_of(s).once,
+            anchors: route_of(s).anchors.clone(),
+            loop_route: if route_of(s).once {
+                s.route.clone()
+            } else {
+                vec![]
+            },
+            loop_anchors: if route_of(s).once {
+                s.anchors.clone()
+            } else {
+                vec![]
+            },
+            wait: s.wait.as_ref().map(|w| wait_view(state, w)),
             parked: s.parked.clone(),
             net_per_hour: laps.get(&s.id).map(|l| l.per_hour.clone()),
             med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
@@ -2338,9 +2376,25 @@ pub fn build(
             });
             continue;
         }
-        let text = if s.route.is_empty() {
+        if let Some(w) = &s.wait {
+            pending.push(PendingView {
+                kind: "route",
+                text: t!(
+                    "view.pending.wait",
+                    squad = s.name,
+                    why = wait_view(state, w).text
+                ),
+                tile: None,
+                op: w.op,
+                candidate: None,
+                district: None,
+            });
+            continue;
+        }
+        let shown = route_of(s);
+        let text = if shown.route.is_empty() {
             t!("view.pending.no_route", squad = s.name)
-        } else if s.route.iter().all(|t| cy.is_owned(*t)) {
+        } else if !shown.once && s.route.iter().all(|t| cy.is_owned(*t)) {
             t!("view.pending.patrol_only", squad = s.name)
         } else {
             continue;

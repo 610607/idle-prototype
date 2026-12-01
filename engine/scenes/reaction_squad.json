@@ -1,5 +1,5 @@
 {
-  "_doc": "A squad that sets off three reactions (shock+mark, shock+erosion, mark+erosion) standing by the rift I6, its route set on it.",
+  "_doc": "A squad that sets off three reactions (shock+mark, shock+erosion, mark+erosion) standing by the rift I6, its standing route set on it.",
   "seed": 0,
   "elapsed_hours": 6,
   "own": ["H7", "I7", "I8"],
@@ -10,6 +10,6 @@
     { "class": "vanguard", "rarity": 1 }
   ],
   "doctrines": ["react"],
-  "squads": [{ "route": ["I6"] }],
+  "squads": [{ "anchors": ["I6"] }],
   "resources": { "scrap": 150, "parts": 20, "medicine": 40 }
 }

@@ -102,12 +102,12 @@ pub struct OpSpec {
     pub locked: Option<bool>,
 }
 
-/// 一支小队：路线（按走的顺序）。
+/// 一支小队：循环出击的锚点（按走的顺序，中间的格子由引擎补，`Command::Sortie`）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SquadSpec {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub route: Vec<TileRef>,
+    pub anchors: Vec<TileRef>,
 }
 
 /// 用药线。

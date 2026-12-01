@@ -1,7 +1,6 @@
 //! 机制层：游戏状态和全部规则。每个文件是一块机制；它们读数据层的定义（`crate::data`），按
 //! 引擎层的时钟推进（`crate::kernel::clock`，接入点在 [`sim`]），玩家操作从 [`commands`] 进来。
 
-pub mod advance;
 pub mod armory;
 pub mod attrs;
 pub mod battle;

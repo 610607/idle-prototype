@@ -6,7 +6,7 @@
 //!
 //! `session` is the play-session protocol on top (docs/eval-interface.md): schedule, observation
 //! and action JSON, session directory. It reads and writes files, so it stays out of wasm.
-use crate::client::api::{Engine, RoutePreview};
+use crate::client::api::{Engine, SortiePreview};
 use crate::client::view::{OpView, View};
 use crate::data::board::{self};
 use crate::data::unlocks::System;
@@ -61,10 +61,8 @@ pub enum Reach {
 /// No catch-all arm on purpose: adding a command means choosing how the text client offers it.
 pub fn reach(cmd: &Command) -> Reach {
     match cmd {
-        Command::SetRoute { .. }
-        | Command::Dispatch { .. }
-        | Command::Advance { .. }
-        | Command::StopAdvance { .. }
+        Command::Sortie { .. }
+        | Command::Recall { .. }
         | Command::FoundDepartment { .. }
         | Command::LeaveMap
         | Command::Assault { .. }
@@ -119,9 +117,10 @@ fn sample_tag() -> Tag {
 pub fn samples() -> Vec<Command> {
     vec![
         Command::ChooseMap { index: 0 },
-        Command::SetRoute {
+        Command::Sortie {
             squad: 4,
-            route: vec![97, 96],
+            anchors: vec![97, 95],
+            repeat: true,
         },
         Command::SetSquad {
             squad: 4,
@@ -235,9 +234,7 @@ pub fn samples() -> Vec<Command> {
             below_pct: 50,
             reserve: 20,
         },
-        Command::Dispatch { squad: 4, tile: 97 },
-        Command::Advance { squad: 4, tile: 95 },
-        Command::StopAdvance { squad: 4 },
+        Command::Recall { squad: 4 },
         Command::FoundDepartment {
             department: "dispatch_office".into(),
         },
@@ -357,7 +354,7 @@ pub fn parse_json(j: &str) -> Result<Command, String> {
         if let Some(t) = o.get_mut("tile") {
             fix(t);
         }
-        if let Some(serde_json::Value::Array(r)) = o.get_mut("route") {
+        if let Some(serde_json::Value::Array(r)) = o.get_mut("anchors") {
             r.iter_mut().for_each(fix);
         }
     }
@@ -1472,6 +1469,8 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             t!("cli.board.deploying", mins = d / 60)
         } else if s.running.is_some() {
             t!("cli.board.on_road")
+        } else if let Some(w) = &s.wait {
+            t!("cli.board.waiting", why = w.text)
         } else if !s.members.is_empty()
             && s.members.iter().all(|id| {
                 v.operatives
@@ -1507,9 +1506,12 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 } else {
                     route.join("→")
                 },
-                stale = if s.once {
-                    t!("cli.board.dispatch_once")
-                } else if stale {
+                stale = if s.once && !s.loop_route.is_empty() {
+                    let kept: Vec<String> = s.loop_route.iter().map(|x| board::label(*x)).collect();
+                    t!("cli.board.once_then_loop", route = kept.join("→"))
+                } else if s.once {
+                    t!("cli.board.once")
+                } else if !route.is_empty() && stale {
                     t!("cli.board.stale")
                 } else {
                     String::new()
@@ -1518,10 +1520,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 last = last
             ),
         );
-        if let Some(a) = &s.advance {
-            line(&mut o, advance_line(a));
-        }
-        if let Some(l) = e.preview_laps(s.id, None) {
+        if let Some(l) = e.squad_laps().get(&s.id).cloned() {
             line(&mut o, laps_line(&l));
         }
         if let Some(net) = net_line(s, per_min) {
@@ -2383,6 +2382,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         Vec::new()
     };
     let mut out = vec![];
+    let mut seen: std::collections::BTreeSet<Vec<u16>> = Default::default();
     for (ring, tile) in picks.iter() {
         let last = Some((*ring, *tile)) == extra;
         if out.len() >= 4 && !last {
@@ -2390,7 +2390,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         }
         let tv = &v.tiles[*tile as usize];
         let foes = foes_of(tv);
-        let mut best: Option<(Vec<u16>, RoutePreview)> = None;
+        let mut best: Option<(Vec<u16>, SortiePreview)> = None;
         // 环线 first (no way back to walk), when the squad gets round it whole.
         let rings = crate::mech::routes::rings(&e.state.cycle, *tile);
         let ringed = rings.len();
@@ -2407,7 +2407,7 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
         tries.push(vec![*tile]);
         tries.extend(board::neighbors(*tile).map(|n| vec![n, *tile]));
         for (k, r) in tries.into_iter().enumerate() {
-            let p = e.preview_route(squad, &r);
+            let p = e.preview_sortie(squad, &r, true);
             if !p.ok || (k >= vias && k < ringed && !p.closed) {
                 continue;
             }
@@ -2423,8 +2423,10 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                 break;
             }
         }
+        // Two targets can share their best route: list it once.
+        let best = best.filter(|(_, p)| seen.insert(p.route.clone()));
         if let Some((r, p)) = best {
-            let labels: Vec<String> = r.iter().map(|x| board::label(*x)).collect();
+            let labels: Vec<String> = p.route.iter().map(|x| board::label(*x)).collect();
             let via_medical = r.iter().any(|x| medical.contains(x));
             let key = if p.seconds.is_some() {
                 "cli.route.option_secs"
@@ -2553,7 +2555,7 @@ fn net_line(s: &crate::client::view::SquadView, per_min: bool) -> Option<String>
 }
 
 /// The party's health after each fight of a previewed route (only worth a line from two fights).
-fn chain_text(p: &RoutePreview) -> String {
+fn chain_text(p: &SortiePreview) -> String {
     let steps: Vec<String> = p
         .steps
         .iter()
@@ -2573,53 +2575,106 @@ fn chain_text(p: &RoutePreview) -> String {
     t!("cli.route.chain", chain = steps.join("→"))
 }
 
-/// One-tile targets a squad standing by can be dispatched to, nearest first, with the preview.
-fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
+/// 出击 1 趟 targets for a squad, nearest first, with the preview: tiles with enemies next to the
+/// territory (a one-tile trip), then tiles further out whose way the engine fills in (the fixed
+/// map's goals first, then fewest fights on the way). Each is the anchors to send and the label.
+fn once_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
     let v = e.view();
+    let goals = crate::mech::script::goal_tiles(&e.state);
     // Tiles next to the territory with enemies: the ones not claimable yet first, then claimable
     // ones (fighting there again still brings loot, which pays for the next claim), and walls
-    // (a fight the squad would turn down) last. Only those a dispatch would take
-    // (`routes::dispatch_ready`: next door, not one to claim instead, somebody standing).
-    let mut targets: Vec<(bool, bool, i32, u16)> = vec![];
-    let near: Vec<&crate::client::view::TileView> = v
+    // (a fight the squad would turn down) last.
+    let mut near: Vec<(bool, bool, i32, u16)> = vec![];
+    // Further out: goals first, then fewest fights, then the shortest way.
+    let mut far: Vec<(bool, usize, usize, u16)> = vec![];
+    let candidates: Vec<u16> = v
         .tiles
         .iter()
-        .filter(|x| {
-            x.revealed
-                && x.terrain != "barrier"
-                && !x.enemies.is_empty()
-                && crate::mech::routes::dispatch_ready(&e.state, squad, x.i).is_ok()
-        })
+        .filter(|x| x.revealed && !x.owned && x.terrain != "barrier" && !x.enemies.is_empty())
+        .map(|x| x.i)
         .collect();
-    for x in near {
-        let p = e.preview_route(squad, &[x.i]);
-        if !p.ok {
+    let mut previews: std::collections::BTreeMap<u16, SortiePreview> = Default::default();
+    for i in candidates {
+        let next_door = board::neighbors(i).any(|n| {
+            let t = &v.tiles[n as usize];
+            t.owned && !t.alert
+        });
+        // The way first (cheap); only the ones listed are previewed in full.
+        let Ok(route) = crate::mech::routes::fill(&e.state, squad, &[i], false) else {
             continue;
+        };
+        if next_door && route.len() == 1 {
+            let p = e.preview_sortie(squad, &[i], false);
+            if !p.ok {
+                continue;
+            }
+            let wall = !p.steps.first().is_some_and(|s| s.fought);
+            near.push((
+                wall,
+                v.tiles[i as usize].claimable,
+                v.tiles[i as usize].ring,
+                i,
+            ));
+            previews.insert(i, p);
+        } else {
+            let cy = &e.state.cycle;
+            let fights = route
+                .iter()
+                .filter(|&&t| crate::mech::routes::fights_on(cy, t))
+                .count();
+            if fights > 0 {
+                far.push((!goals.contains(&i), fights, route.len(), i));
+            }
         }
-        let wall = !p.steps.first().is_some_and(|s| s.fought);
-        targets.push((wall, x.claimable, x.ring, x.i));
     }
-    targets.sort();
+    near.sort();
+    far.sort();
     // A fixed map's goals (the tiles its script and ending wait to see won: the tutorial's gate,
     // the nest) are always listed once next to the territory: the hints send the player there.
-    let goals = crate::mech::script::goal_tiles(&e.state);
-    if let Some(g) = targets.iter().position(|t| goals.contains(&t.3)) {
+    if let Some(g) = near.iter().position(|t| goals.contains(&t.3)) {
         if g >= DISPATCH_SHOWN {
-            let t = targets.remove(g);
-            targets.insert(DISPATCH_SHOWN - 1, t);
+            let t = near.remove(g);
+            near.insert(DISPATCH_SHOWN - 1, t);
         }
     }
     let mut out = vec![];
-    for (wall, _, ring, tile) in targets.into_iter().take(DISPATCH_SHOWN) {
-        let p = e.preview_route(squad, &[tile]);
+    let picks = near
+        .into_iter()
+        .take(DISPATCH_SHOWN)
+        .map(|(wall, _, ring, tile)| (wall, ring, tile))
+        .chain(
+            far.into_iter()
+                .take(FAR_SHOWN)
+                .map(|(_, _, _, tile)| (false, v.tiles[tile as usize].ring, tile)),
+        );
+    let picks: Vec<(bool, i32, u16)> = picks.collect();
+    for (wall, ring, tile) in picks {
+        if !previews.contains_key(&tile) {
+            let p = e.preview_sortie(squad, &[tile], false);
+            if !p.ok {
+                continue;
+            }
+            previews.insert(tile, p);
+        }
+        let p = &previews[&tile];
         let tv = &v.tiles[tile as usize];
         let key = if p.seconds.is_some() {
             "cli.dispatch.option_secs"
         } else {
             "cli.dispatch.option"
         };
+        let wait = p
+            .wait
+            .as_ref()
+            .map(|w| t!("cli.sortie.waits", why = w.text))
+            .unwrap_or_default();
+        let way = if p.route.len() > 1 {
+            t!("cli.sortie.way", route = labels(&p.route))
+        } else {
+            String::new()
+        };
         out.push((
-            tile,
+            vec![tile],
             t!(
                 key,
                 // A plot with a past says so (empty on random maps).
@@ -2628,19 +2683,20 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
                         &t!("cli.sep.comma"),
                         &t!("cli.dispatch.former_sep"),
                         1
-                    ),
+                    )
+                    + &way,
                 ring = ring,
                 danger = tv.danger_pct,
                 warden = tv.warden,
                 terrain = terrain(tv.terrain),
                 foes = foes_of(tv),
-                outcome = if wall && p.low_hp {
+                outcome = if p.stopped.is_some() && p.low_hp {
                     t!("cli.dispatch.wall_hp")
-                } else if wall {
+                } else if wall || p.stopped.is_some() {
                     t!("cli.dispatch.wall")
                 } else {
                     outcome(p.outcome)
-                },
+                } + &wait,
                 minutes = p.minutes,
                 seconds = p.seconds.unwrap_or(0)
             ),
@@ -2649,8 +2705,10 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
     out
 }
 
-/// Most dispatch targets listed per squad.
+/// Most 出击 1 趟 targets next to the territory listed per squad.
 const DISPATCH_SHOWN: usize = 6;
+/// Most 出击 1 趟 targets further out listed per squad.
+const FAR_SHOWN: usize = 4;
 
 fn labels(tiles: &[u16]) -> String {
     tiles
@@ -2659,97 +2717,6 @@ fn labels(tiles: &[u16]) -> String {
         .collect::<Vec<_>>()
         .join("→")
 }
-
-/// A squad's advance order on the board: target, the way and the next fight, or why it stopped.
-fn advance_line(a: &crate::client::view::AdvanceView) -> String {
-    match &a.stop {
-        Some(st) => t!("cli.board.advance_stopped", target = a.label, why = st.text),
-        None => t!(
-            "cli.board.advance",
-            target = a.label,
-            path = if a.path.is_empty() {
-                t!("cli.none")
-            } else {
-                labels(&a.path)
-            },
-            next = a.next_label.clone().unwrap_or_else(|| a.label.clone())
-        ),
-    }
-}
-
-/// Targets an advance order can be given to, with the preview: the fixed map's goal, then the
-/// nearest tiles with enemies two or more steps out (the ones next to the territory are dispatch
-/// targets), fewest fights on the way first.
-fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
-    let v = e.view();
-    let current = v
-        .squads
-        .iter()
-        .find(|s| s.id == squad)
-        .and_then(|s| s.advance.as_ref())
-        .filter(|a| a.stop.is_none())
-        .map(|a| a.target);
-    let goals = crate::mech::script::goal_tiles(&e.state);
-    let cy = &e.state.cycle;
-    let mut targets: Vec<(bool, usize, usize, u16)> = vec![];
-    for x in v.tiles.iter().filter(|x| {
-        x.revealed
-            && !x.owned
-            && x.terrain != "barrier"
-            && !x.enemies.is_empty()
-            && Some(x.i) != current
-            && !crate::mech::advance::cleared(cy, x.i)
-    }) {
-        let Some(way) = crate::mech::advance::path(&e.state, squad, x.i) else {
-            continue;
-        };
-        let is_goal = goals.contains(&x.i);
-        if way.len() < 2 && !is_goal {
-            continue;
-        }
-        let fights = way
-            .iter()
-            .filter(|&&i| !crate::mech::advance::cleared(cy, i))
-            .count();
-        targets.push((!is_goal, fights, way.len(), x.i));
-    }
-    targets.sort();
-    let mut out = vec![];
-    for (_, _, _, tile) in targets.into_iter().take(ADVANCE_SHOWN) {
-        let p = e.preview_advance(squad, tile);
-        if !p.ok {
-            continue;
-        }
-        let next = p.next.map(board::label).unwrap_or_default();
-        let label = match (&p.stop, &p.first) {
-            (Some(st), _) => t!(
-                "cli.advance.option_stop",
-                tile = board::label(tile),
-                path = labels(&p.path),
-                why = st.text
-            ),
-            (None, Some(f)) => t!(
-                if f.seconds.is_some() {
-                    "cli.advance.option_secs"
-                } else {
-                    "cli.advance.option"
-                },
-                tile = board::label(tile),
-                path = labels(&p.path),
-                next = next,
-                outcome = outcome(f.outcome),
-                minutes = f.minutes,
-                seconds = f.seconds.unwrap_or(0)
-            ),
-            (None, None) => continue,
-        };
-        out.push((tile, label));
-    }
-    out
-}
-
-/// Most advance targets listed per squad.
-const ADVANCE_SHOWN: usize = 4;
 
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let v = e.view();
@@ -3257,32 +3224,29 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if s.members.is_empty() {
             continue;
         }
-        if s.running.is_none() && v.shows(System::Dispatch) {
-            for (tile, label) in dispatch_options(e, s.id) {
-                m.push(Item {
-                    label: t!("cli.menu.dispatch", squad = s.name, target = label),
-                    cmd: Command::Dispatch { squad: s.id, tile },
-                });
-            }
-        }
-        if v.shows(System::Routes) {
-            if let Some(a) = &s.advance {
-                m.push(Item {
-                    label: t!("cli.menu.stop_advance", squad = s.name, target = a.label),
-                    cmd: Command::StopAdvance { squad: s.id },
-                });
-            }
-            if s.running.is_none() {
-                for (tile, label) in advance_options(e, s.id) {
+        // 出击: one group, each item says whether it goes once or keeps going round.
+        if v.shows(System::Dispatch) {
+            if s.running.is_none() && !s.once {
+                for (anchors, label) in once_options(e, s.id) {
                     m.push(Item {
-                        label: t!("cli.menu.advance", squad = s.name, target = label),
-                        cmd: Command::Advance { squad: s.id, tile },
+                        label: t!("cli.menu.sortie_once", squad = s.name, target = label),
+                        cmd: Command::Sortie {
+                            squad: s.id,
+                            anchors,
+                            repeat: false,
+                        },
                     });
                 }
             }
+            if !s.route.is_empty() || !s.parked.is_empty() || s.once {
+                m.push(Item {
+                    label: t!("cli.menu.recall", squad = s.name),
+                    cmd: Command::Recall { squad: s.id },
+                });
+            }
         }
         if let Some(st) = s.last.as_ref().and_then(|l| l.stopped.as_ref()) {
-            // A hard fight goes down a route; a dispatch that stopped has none left.
+            // A hard fight goes down a route; a one-off that stopped has none left.
             if !s.force && !s.route.is_empty() {
                 m.push(Item {
                     label: t!(
@@ -3298,13 +3262,18 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if !v.shows(System::Routes) {
             continue;
         }
-        for (route, label) in route_options(e, s.id) {
-            if route == s.route {
+        let current = if s.once { &s.loop_anchors } else { &s.anchors };
+        for (anchors, label) in route_options(e, s.id) {
+            if &anchors == current {
                 continue;
             }
             m.push(Item {
-                label: t!("cli.menu.route", squad = s.name, route = label),
-                cmd: Command::SetRoute { squad: s.id, route },
+                label: t!("cli.menu.sortie_loop", squad = s.name, route = label),
+                cmd: Command::Sortie {
+                    squad: s.id,
+                    anchors,
+                    repeat: true,
+                },
             });
         }
     }
@@ -3585,7 +3554,7 @@ mod tests {
             let now = e.state.time;
             e.advance(now + MAX_WAIT * 3600);
         }
-        for k in ["set_route", "claim", "build"] {
+        for k in ["sortie", "claim", "build"] {
             assert!(kinds.contains(k), "menu never offered {k}: {kinds:?}");
         }
     }
@@ -3865,11 +3834,11 @@ mod tests {
         assert!(items.iter().all(|i| e.allows(&i.cmd)));
         assert!(items.iter().all(|i| matches!(
             &i.cmd,
-            Command::Claim { .. } | Command::Dispatch { .. } | Command::Advance { .. }
+            Command::Claim { .. } | Command::Sortie { repeat: false, .. } | Command::Recall { .. }
         )));
         assert!(items
             .iter()
-            .any(|i| matches!(&i.cmd, Command::Dispatch { .. })));
+            .any(|i| matches!(&i.cmd, Command::Sortie { repeat: false, .. })));
         let text = board(&mut e, 0, &opts);
         assert!(text.contains(&t!("cli.board.departments")));
         let dept = content().departments.get("dispatch_office").unwrap();

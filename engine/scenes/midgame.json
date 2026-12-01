@@ -14,7 +14,7 @@
     { "class": "occultist", "rarity": 1, "squad": 1 },
     { "class": "medic", "rarity": 0, "squad": 1, "hp_pct": 70 }
   ],
-  "squads": [{ "route": ["H6"] }, { "route": ["F9"] }],
+  "squads": [{ "anchors": ["H6"] }, { "anchors": ["F9"] }],
   "doctrines": ["react", "ionize", "plating"],
   "items": ["riot_shield"],
   "threat": 100,

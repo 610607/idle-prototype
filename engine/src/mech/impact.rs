@@ -2,7 +2,7 @@
 //! 有人的小队打一场它眼下要打的仗，比较前后；再按本局套路（`mech::routine`）说它能补上或加强
 //! 哪种反应；对哪支小队都没影响时，说缺什么。
 //!
-//! 每支小队打哪一仗：推进令的下一格；挂着路线的，上一趟停下的那一格（墙），没停过就是路线上第一
+//! 每支小队打哪一仗：挂着路线的（下一趟要走的，跑一趟的优先），上一趟停下的那一格（墙），没停过就是路线上第一
 //! 个要打的格；都没有就是领地边上派得出去的格子里最难打的一格（下一堵墙，学说的差别在那里才
 //! 看得出）；再没有就是上一趟打的最后一格。打的时候人人满血、
 //! 不带上一场留下的标签，只看学说本身。战斗是确定的，所以一场就是结论。
@@ -12,7 +12,6 @@
 use serde::Serialize;
 
 use crate::data::board;
-use crate::mech::advance;
 use crate::mech::battle;
 use crate::mech::report::{BattleReport, Side, UnitSpec};
 use crate::mech::routes;
@@ -310,41 +309,39 @@ fn combos(r: &routine::Routines, id: &str) -> Vec<Combo> {
         .collect()
 }
 
+/// 一格挨着自己没告急的地（出击 1 趟一步就到）。
+fn next_door(cy: &crate::mech::state::Cycle, i: u16) -> bool {
+    !cy.is_owned(i) && board::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n))
+}
+
 /// 一格眼下有没有仗可打：没清掉、看得见、有敌人。
 fn fightable(state: &GameState, i: u16) -> bool {
     let cy = &state.cycle;
     let t = cy.tile(i);
-    !advance::cleared(cy, i) && t.revealed && !t.waves.is_empty()
+    !routes::cleared(cy, i) && t.revealed && !t.waves.is_empty()
 }
 
-/// 小队 `squad` 眼下可能要打的仗在哪几格（见文件头）：推进令、路线各是一格；什么都没定时是领地
+/// 小队 `squad` 眼下可能要打的仗在哪几格（见文件头）：路线是一格；什么都没定时是领地
 /// 边上派得出去的每一格（`research` 取其中最难的一场）；再没有就是上一趟打的最后一格。
 pub fn targets(state: &GameState, squad: u32) -> Vec<u16> {
     let cy = &state.cycle;
     let Some(s) = cy.squad(squad) else {
         return vec![];
     };
-    if let Some(a) = &s.advance {
-        if let Some(t) = advance::path(state, squad, a.target)
-            .and_then(|p| advance::next_fight(cy, &p))
-            .filter(|&t| fightable(state, t))
-        {
-            return vec![t];
-        }
-    }
-    if !s.route.is_empty() {
+    let route = s.next_route();
+    if !route.is_empty() {
         let wall = s
             .trip
             .as_ref()
             .or(s.last.as_ref())
             .and_then(|t| t.stopped_at)
             .filter(|&t| fightable(state, t));
-        if let Some(t) = wall.or_else(|| s.route.iter().copied().find(|&t| fightable(state, t))) {
+        if let Some(t) = wall.or_else(|| route.iter().copied().find(|&t| fightable(state, t))) {
             return vec![t];
         }
     }
     let next: Vec<u16> = board::all()
-        .filter(|&i| fightable(state, i) && routes::dispatch_ready(state, squad, i).is_ok())
+        .filter(|&i| fightable(state, i) && next_door(cy, i))
         .collect();
     if !next.is_empty() {
         return next;

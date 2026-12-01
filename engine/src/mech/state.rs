@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 30;
+pub const SAVE_VERSION: u32 = 31;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -510,6 +510,10 @@ pub struct Trip {
     /// Owned medical buildings passed on the way (each healed the squad once).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub healed_at: Vec<u16>,
+    /// This trip is a one-off (出击 1 趟): its route and anchors. `None` for a lap of the
+    /// standing route.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub once: Option<Leg>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -528,14 +532,18 @@ pub struct Squad {
     /// The next trip is a hard fight (`Command::Assault`); cleared when that trip is planned.
     #[serde(default)]
     pub force: bool,
-    /// The route is a manual dispatch (`Command::Dispatch`): it is cleared when the trip comes
-    /// back, so the squad goes once and is idle afterwards.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub once: bool,
-    /// 推进 (`Command::Advance`, `mech::advance`): the squad pushes toward a target tile on its
-    /// own, one trip per tile still to clear.
+    /// 出击 1 趟 (`Command::Sortie` with `repeat: false`) waiting to go: the next trip walks it
+    /// instead of the standing route, which stays and is taken up again when that trip is back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub advance: Option<Advance>,
+    pub once: Option<Leg>,
+    /// The anchors the player set the standing route by (`route` is them with the way between
+    /// filled in, `mech::routes::fill`); kept while the route is put away (`parked`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub anchors: Vec<u16>,
+    /// Why the squad stays at home with a route to walk (`mech::routes::waiting`); it sets out by
+    /// itself once that is over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait: Option<Wait>,
     /// 环线 put away: the ground the ring came back to fell into alert, so the squad stands by
     /// at headquarters with the route kept here; it is taken up again once that ground is held
     /// (`mech::routes::try_start`). Setting another route drops it.
@@ -559,47 +567,50 @@ impl Squad {
             last: None,
             trips: 0,
             force: false,
-            once: false,
-            advance: None,
+            once: None,
+            anchors: vec![],
+            wait: None,
             parked: vec![],
             deploy: false,
         }
     }
 }
 
-/// A squad's standing order to push toward `target` (`mech::advance`).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Advance {
-    pub target: u16,
-    /// Set when it stopped before a trip: the squad stands by until a new order.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stop: Option<AdvanceStop>,
+impl Squad {
+    /// The route the next trip walks: the one-off waiting to go, else the standing route.
+    pub fn next_route(&self) -> &[u16] {
+        match &self.once {
+            Some(l) => &l.route,
+            None => &self.route,
+        }
+    }
 }
 
-/// Why an advance stopped before setting out.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct AdvanceStop {
-    pub kind: StopKind,
-    /// The next fight it turned down, when the reason is that fight.
+/// One route as the player gave it (`Command::Sortie`): the anchors, and the whole way with the
+/// tiles between them filled in (`mech::routes::fill`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Leg {
+    pub anchors: Vec<u16>,
+    pub route: Vec<u16>,
+}
+
+/// Why a squad with a route stays at home (`mech::routes::waiting`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wait {
+    pub kind: WaitKind,
+    /// Who it waits for (the first one in the lineup), when that is one operative.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tile: Option<u16>,
-    /// The reason as text kept unrendered (`events.json`, `event.advance.why.*`).
-    pub why: Text,
+    pub op: Option<u32>,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum StopKind {
-    /// The next fight would not be won, even at full health.
-    Lose,
-    /// The next fight is won at full health but not now.
-    LowHp,
-    /// Someone in the squad is down or below the 用药线 (`MedLine::below_pct`).
+pub enum WaitKind {
+    /// The 用药线 is on and someone is below it (or down) and cannot be healed now: medicine or
+    /// rest first.
     Hurt,
-    /// The stretch of unclaimed tiles to walk is longer than a route may be.
-    TooFar,
-    /// No way to the target any more.
-    NoPath,
+    /// Everybody in the squad is down.
+    Down,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -88,9 +88,9 @@
         "hint": true
       },
       { "id": "striker_joined", "when": { "count": "hired", "at_least": 1 }, "after": "striker", "hint": true },
-      { "id": "dispatch_office", "when": { "count": "dispatched", "at_least": 5 }, "hint": true },
-      { "id": "routes", "when": { "read": "department", "id": "dispatch_office", "at_least": 1 }, "hint": true },
-      { "id": "gate_stop", "when": { "read": "stopped_at", "tile": "H7", "at_least": 1 }, "hint": true },
+      { "id": "dispatch_office", "when": { "all": [{ "count": "dispatched", "at_least": 5 }, { "not": { "read": "won", "tile": "H7", "at_least": 1 } }] }, "hint": true },
+      { "id": "routes", "when": { "all": [{ "read": "department", "id": "dispatch_office", "at_least": 1 }, { "not": { "read": "won", "tile": "H7", "at_least": 1 } }] }, "hint": true },
+      { "id": "gate_stop", "when": { "all": [{ "read": "stopped_at", "tile": "H7", "at_least": 1 }, { "not": { "read": "won", "tile": "H7", "at_least": 1 } }] }, "hint": true },
       { "id": "gate_won", "when": { "read": "won", "tile": "H7", "at_least": 1 }, "give": { "candidate": { "class": "marksman", "free": true, "joins": true }, "doctrine": "react", "resources": { "medicine": 15 } }, "hint": true },
       { "id": "observer_joined", "when": { "count": "hired", "at_least": 2 }, "after": "gate_won", "hint": true },
       { "id": "first_reaction", "when": { "read": "reactions", "at_least": 1 }, "after": "gate_won", "hint": true },

@@ -275,7 +275,7 @@ fn main() {
                         let squad: serde_json::Value =
                             next.parse::<u32>().map(Into::into).unwrap_or(next.into());
                         json.push(
-                            serde_json::json!({"cmd": "set_route", "squad": squad, "route": route})
+                            serde_json::json!({"cmd": "sortie", "squad": squad, "anchors": route, "repeat": true})
                                 .to_string(),
                         );
                         i += 2;

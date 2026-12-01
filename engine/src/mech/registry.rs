@@ -6,8 +6,8 @@ use crate::mech::intent::Command;
 use crate::mech::state::GameState;
 use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule};
 use crate::mech::{
-    advance, armory, doctrine, economy, layout, medic, roster, routes, script, sim, specials,
-    squads, stash, tasks, territory, timed, unlocks, zoning,
+    armory, doctrine, economy, layout, medic, roster, routes, script, sim, specials, squads, stash,
+    tasks, territory, timed, unlocks, zoning,
 };
 use crate::t;
 
@@ -17,7 +17,7 @@ pub const COMMANDS: &[CommandFn] = &[
     sim::command,       // 选图、收束、离开固定地图
     territory::command, // 占格、反击、弃格、裂隙档位
     roster::command,    // 驻守、招募、辞退、定制、退役、战术、锁定、带走一人
-    squads::command,    // 设路线、编队、强攻、派遣
+    squads::command,    // 出击、召回、编队、强攻
     layout::command,    // 建造、挪、收起、升级、摆放、自动布局、固定
     economy::command,   // 政策、岗位优先
     stash::command,     // 穿戴、封存
@@ -25,7 +25,6 @@ pub const COMMANDS: &[CommandFn] = &[
     tasks::command,     // 领见习任务
     armory::command,    // 军械升级
     medic::command,     // 治疗、用药线
-    advance::command,   // 推进令、停下
     zoning::command,    // 正式街区、划区
     unlocks::command,   // 成立部门
     command,            // 规章开关

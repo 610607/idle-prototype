@@ -26,7 +26,7 @@
   "med_line_reserve": 20,
   "min_trip_secs": 60,
   "econ_interval": 3600,
-  "route_max_len": 6,
+  "route_max_len": 8,
   "squad_size": 3,
   "enemy_ring_bp": [10000, 10000, 18000, 40000, 44000, 64000, 72000, 84000],
   "surge_level_bp": [10000, 10000, 12000, 16000, 18000, 22000, 24000, 27000],

@@ -485,15 +485,15 @@ fn squad_id(state: &mut GameState, k: usize) -> u32 {
 
 fn set_squad(state: &mut GameState, k: usize, sq: &SquadSpec) -> Result<(), String> {
     let id = squad_id(state, k);
-    if sq.route.is_empty() {
+    if sq.anchors.is_empty() {
         return Ok(());
     }
-    let route = sq
-        .route
+    let anchors = sq
+        .anchors
         .iter()
-        .map(|t| tile_of("scene.squads.route", t))
+        .map(|t| tile_of("scene.squads.anchors", t))
         .collect::<Result<Vec<u16>, String>>()?;
-    crate::mech::squads::set_route(state, id, &route).map_err(|e| step("scene.squads", k, e))
+    crate::mech::squads::sortie(state, id, &anchors, true).map_err(|e| step("scene.squads", k, e))
 }
 
 /// 一个新人（还不在名单上）：按职业生成，再按 `spec` 改。
@@ -717,7 +717,7 @@ pub fn export(state: &GameState) -> SceneDef {
     p.squads = cy
         .squads()
         .map(|s| SquadSpec {
-            route: s.route.iter().map(|i| TileRef::of(*i)).collect(),
+            anchors: s.anchors.iter().map(|i| TileRef::of(*i)).collect(),
         })
         .collect();
     let mut crew = Vec::new();

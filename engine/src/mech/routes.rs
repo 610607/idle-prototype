@@ -16,7 +16,7 @@ use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
 use crate::mech::report::{BattleInput, Outcome, UnitSpec};
 use crate::mech::state::{
-    Cycle, EventKind, GameState, Hurt, SpecialKind, Station, TileResult, Trip,
+    Cycle, EventKind, GameState, Hurt, SpecialKind, Station, TileResult, Trip, Wait, WaitKind,
 };
 use crate::mech::world;
 use crate::{l10n, t, txt};
@@ -40,26 +40,6 @@ pub fn passes_claimable(cy: &crate::mech::state::Cycle) -> bool {
         .as_deref()
         .and_then(|m| content().map(m))
         .is_some_and(|m| m.pass_claimable)
-}
-
-/// Whether `squad` may be dispatched to `tile` (`squads::dispatch`), past the checks every route
-/// makes: the tile is next to ground of ours that is not in alert (going further is 推进,
-/// `mech::advance`), it is not one routes walk through as claimable (claim it instead), and
-/// somebody in the squad is standing (the downed stay home, `mech::medic`). The text client lists
-/// dispatch targets with it.
-pub fn dispatch_ready(state: &GameState, squad: u32, tile: u16) -> Result<(), String> {
-    let cy = &state.cycle;
-    if cy.is_owned(tile) || !board::neighbors(tile).any(|n| cy.is_owned(n) && !cy.is_alert(n)) {
-        return Err(t!("err.dispatch_far", tile = board::label(tile)));
-    }
-    if passes_claimable(cy) && cy.is_claimable(tile) {
-        return Err(t!("err.dispatch_claimable", tile = board::label(tile)));
-    }
-    if cy.member_ops(squad).all(|o| o.fighter().down) {
-        let name = cy.squad(squad).map(|s| s.name.clone());
-        return Err(t!("err.squad_all_down", squad = name.unwrap_or_default()));
-    }
-    Ok(())
 }
 
 /// Whether lingering tags stay on from one route fight to the next now: the map says so and the
@@ -130,22 +110,80 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
     Ok(())
 }
 
-/// 环线: the ground of ours (not in alert) a route comes back to without walking its way
-/// again. The route and that tile make a ring of four tiles or more: the route starts on it or
-/// next to it, and ends next to it. `None`: an out-and-back route, the way home is the way out.
-pub fn anchor(cy: &Cycle, route: &[u16]) -> Option<u16> {
-    anchor_by(route, |w| cy.is_owned(w) && !cy.is_alert(w))
+/// 环线: how a route comes back to ground of ours without walking its way again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Closure {
+    /// The ground of ours it sets out from (the first tile, or the one next to it).
+    pub base: u16,
+    /// Steps from the last tile back to `base` over ground of ours: one when the last tile is
+    /// next to `base`, more when it comes back onto another tile of the same stretch.
+    pub steps: i64,
 }
 
-fn anchor_by(route: &[u16], home: impl Fn(u16) -> bool) -> Option<u16> {
+/// 环线: the ground of ours (not in alert) a route comes back to without walking its way
+/// again. `None`: an out-and-back route, the way home is the way out.
+pub fn anchor(cy: &Cycle, route: &[u16]) -> Option<u16> {
+    closure(cy, route).map(|c| c.base)
+}
+
+/// How the route closes (`Closure`), with ground of ours in alert not counted.
+pub fn closure(cy: &Cycle, route: &[u16]) -> Option<Closure> {
+    closure_by(cy.tile_count(), route, |w| {
+        cy.is_owned(w) && !cy.is_alert(w)
+    })
+}
+
+/// The route closes when its last tile is next to ground of ours (`home`) that is joined, over
+/// ground of ours off the route, to the ground it set out from: the first tile when that is ours,
+/// else a tile of ours next to it. The walk back over our ground counts by its tiles; it is taken
+/// only when it is no longer than the route itself (else the squad walks its way back), and the
+/// whole ring has four tiles or more (no stepping out and straight back).
+fn closure_by(n: usize, route: &[u16], home: impl Fn(u16) -> bool) -> Option<Closure> {
     let (&first, &last) = (route.first()?, route.last()?);
-    if home(first) {
-        return (route.len() >= 4 && board::adjacent(first, last)).then_some(first);
-    }
-    if route.len() < 3 {
+    let at_home = home(first);
+    let starts: Vec<u16> = if at_home {
+        vec![first]
+    } else {
+        board::neighbors(first)
+            .filter(|&w| home(w) && !route.contains(&w))
+            .collect()
+    };
+    if starts.is_empty() {
         return None;
     }
-    board::neighbors(first).find(|&w| home(w) && board::adjacent(w, last) && !route.contains(&w))
+    // Over ground of ours off the route (the start itself may be the first tile).
+    let walk = |w: u16| home(w) && (!route.contains(&w) || (at_home && w == first));
+    let mut dist: Vec<Option<i64>> = vec![None; n];
+    let mut queue = std::collections::VecDeque::new();
+    for w in board::neighbors(last).filter(|&w| walk(w)) {
+        if dist[w as usize].is_none() {
+            dist[w as usize] = Some(1);
+            queue.push_back(w);
+        }
+    }
+    let mut found: Option<Closure> = None;
+    while let Some(u) = queue.pop_front() {
+        let d = dist[u as usize].unwrap_or(0);
+        if starts.contains(&u) {
+            found = Some(Closure { base: u, steps: d });
+            break;
+        }
+        // The first tile of the route is only ever the end of the way back.
+        if at_home && u == first {
+            continue;
+        }
+        for v in board::neighbors(u) {
+            if walk(v) && dist[v as usize].is_none() {
+                dist[v as usize] = Some(d + 1);
+                queue.push_back(v);
+            }
+        }
+    }
+    let c = found?;
+    let len = route.len() as i64;
+    // Moves around the ring: along the route, out from the base, back to it.
+    let ring = (len - 1) + (!at_home) as i64 + c.steps;
+    (ring >= 4 && c.steps <= len).then_some(c)
 }
 
 /// The ground of ours a 环线 would come back to if it were not in alert: `Some` for a ring that
@@ -155,7 +193,7 @@ pub fn lost_ground(cy: &Cycle, route: &[u16]) -> Option<u16> {
     if anchor(cy, route).is_some() {
         return None;
     }
-    anchor_by(route, |w| cy.is_owned(w))
+    closure_by(cy.tile_count(), route, |w| cy.is_owned(w)).map(|c| c.base)
 }
 
 /// 暗轨调防: how many steps from headquarters the ground a route sets out from is, when that
@@ -212,33 +250,232 @@ pub fn rings(cy: &Cycle, tile: u16) -> Vec<Vec<u16>> {
     out
 }
 
-/// 多队互斥: a tile not ours on another squad's route (standing, dispatch or advance trip) is
-/// taken; two standing routes share no tile at all, ground of ours included.
-pub fn exclusive(state: &GameState, squad: u32, route: &[u16]) -> Result<(), String> {
-    let cy = &state.cycle;
+/// 多队互斥: the tiles other squads hold against a route of `squad`, each with the squad that
+/// holds it. A tile not ours on any route of another squad (its standing route, or a one-off
+/// waiting or under way) is held against every route; a standing route (`repeat`) also keeps
+/// off every tile of the other standing routes, ground of ours included. A one-off may cross
+/// another squad's standing route on ground of ours.
+pub fn locks(cy: &Cycle, squad: u32, repeat: bool) -> Vec<(u16, u32)> {
+    let mut out: Vec<(u16, u32)> = Vec::new();
     for s in cy.squads().filter(|s| s.id != squad) {
-        let standing = !s.once && s.advance.is_none();
-        if let Some(&i) = route
+        let ones = s
+            .once
             .iter()
-            .find(|i| s.route.contains(i) && (standing || !cy.is_owned(**i)))
-        {
-            return Err(t!(
-                "err.route_taken",
-                tile = board::label(i),
-                squad = s.name.clone()
-            ));
+            .chain(s.trip.as_ref().and_then(|t| t.once.as_ref()))
+            .flat_map(|l| l.route.iter().map(|&i| (i, false)));
+        let standing = s.route.iter().map(|&i| (i, true));
+        for (i, on_loop) in standing.chain(ones) {
+            let held = !cy.is_owned(i) || (repeat && on_loop);
+            if held && !out.iter().any(|(t, _)| *t == i) {
+                out.push((i, s.id));
+            }
         }
+    }
+    out
+}
+
+/// A route of `squad` may not step on what other squads hold (`locks`).
+pub fn exclusive(state: &GameState, squad: u32, route: &[u16], repeat: bool) -> Result<(), String> {
+    let cy = &state.cycle;
+    let locks = locks(cy, squad, repeat);
+    if let Some(&(i, by)) = route
+        .iter()
+        .find_map(|i| locks.iter().find(|(t, _)| t == i))
+    {
+        let name = cy.squad(by).map(|s| s.name.clone()).unwrap_or_default();
+        return Err(t!("err.route_taken", tile = board::label(i), squad = name));
     }
     Ok(())
 }
 
-/// Tiles not ours that other squads' routes hold (`exclusive`): an advance walks around them.
-pub fn taken(cy: &Cycle, squad: u32) -> Vec<u16> {
-    cy.squads()
-        .filter(|s| s.id != squad)
-        .flat_map(|s| s.route.iter().copied())
-        .filter(|i| !cy.is_owned(*i))
-        .collect()
+/// Nothing left to fight there: owned, won over (claimable), a sealed core, or a barrier the
+/// squad walks across. The way between anchors goes around fights where it can.
+pub fn cleared(cy: &Cycle, i: u16) -> bool {
+    let (t, owned) = cy.plot(i);
+    owned
+        || (t.claimable_kind() && t.warden >= balance().warden_max)
+        || !t.passable()
+        || (t.special == Some(SpecialKind::Core) && t.special_done)
+}
+
+/// Whether a trip fights on this tile (as `plan_trip` walks it): not ours, passable, not a sealed
+/// core, not a claimable tile this map walks through.
+pub fn fights_on(cy: &Cycle, i: u16) -> bool {
+    let (t, owned) = cy.plot(i);
+    !owned
+        && t.passable()
+        && !(t.special == Some(SpecialKind::Core) && t.special_done)
+        && !(passes_claimable(cy) && cy.is_claimable(i))
+}
+
+/// Whether the squad crosses barriers and walks in the fog (`validate`'s rules).
+fn reach(state: &GameState, squad: u32) -> (bool, bool) {
+    let members: Vec<u32> = state.cycle.members(squad).collect();
+    (
+        squad_effect(state, &members, |e| *e == Switch::CrossBarrier),
+        squad_effect(state, &members, |e| *e == Switch::FogWalk),
+    )
+}
+
+/// 锚点补路 (`Command::Sortie`): the whole route through `anchors`, in order. The first anchor is
+/// reached from the territory over tiles not ours (unless it is ours or next to ours); between
+/// two anchors not next to each other the way is filled in. A filled-in way never steps on a
+/// tile already on the route or on a later anchor, goes around barriers and the fog (unless the
+/// squad crosses them) and around what other squads hold (`locks`), and takes the fewest fights,
+/// then the fewest steps; ties go to the lower tile index, so the same board always fills the
+/// same way. Anchors that are each next to the one before give exactly those tiles.
+pub fn fill(
+    state: &GameState,
+    squad: u32,
+    anchors: &[u16],
+    repeat: bool,
+) -> Result<Vec<u16>, String> {
+    let cy = &state.cycle;
+    let n = cy.tile_count();
+    let (cross, fog) = reach(state, squad);
+    let locks = locks(cy, squad, repeat);
+    let locked = |i: u16| locks.iter().find(|(t, _)| *t == i).map(|(_, s)| *s);
+    for (k, &a) in anchors.iter().enumerate() {
+        if a as usize >= n {
+            return Err(t!("err.no_tile"));
+        }
+        let t = cy.tile(a);
+        if !t.passable() && !cross {
+            return Err(t!("err.route_barrier", tile = board::label(a)));
+        }
+        if !t.revealed && !fog {
+            return Err(t!("err.route_fog", tile = board::label(a)));
+        }
+        if anchors[..k].contains(&a) {
+            return Err(t!("err.route_repeat"));
+        }
+        if let Some(by) = locked(a) {
+            let name = cy.squad(by).map(|s| s.name.clone()).unwrap_or_default();
+            return Err(t!("err.route_taken", tile = board::label(a), squad = name));
+        }
+    }
+    let enterable = |i: u16| {
+        let t = cy.tile(i);
+        (t.passable() || cross) && (t.revealed || fog) && locked(i).is_none()
+    };
+    let mut route: Vec<u16> = Vec::new();
+    for (k, &a) in anchors.iter().enumerate() {
+        let later = &anchors[k + 1..];
+        let free = |v: u16| v == a || (enterable(v) && !route.contains(&v) && !later.contains(&v));
+        let way = match route.last() {
+            None if cy.is_owned(a) || board::neighbors(a).any(|w| cy.is_owned(w)) => Some(vec![a]),
+            // From the territory: start next to ground of ours, walk tiles not ours.
+            None => {
+                let sources: Vec<u16> = (0..n as u16)
+                    .filter(|&i| cy.is_owned(i))
+                    .flat_map(board::neighbors)
+                    .filter(|&v| !cy.is_owned(v) && free(v))
+                    .collect();
+                shortest(cy, &sources, a, |v| !cy.is_owned(v) && free(v))
+            }
+            Some(&from) if board::adjacent(from, a) => Some(vec![a]),
+            Some(&from) => {
+                let sources: Vec<u16> = board::neighbors(from).filter(|&v| free(v)).collect();
+                shortest(cy, &sources, a, free)
+            }
+        };
+        let way = way.ok_or_else(|| t!("err.route_no_way", tile = board::label(a)))?;
+        route.extend(way);
+    }
+    let max = balance().route_max_len;
+    if route.len() > max {
+        return Err(t!("err.route_too_long", n = max));
+    }
+    Ok(route)
+}
+
+/// The cheapest way from any of `sources` (each one step in) to `target` over tiles `ok` allows:
+/// fewest fights (`cleared` tiles cost none), then fewest steps, ties to the lower index. The
+/// tiles in walking order, the first a source, the last `target`.
+fn shortest(
+    cy: &Cycle,
+    sources: &[u16],
+    target: u16,
+    ok: impl Fn(u16) -> bool,
+) -> Option<Vec<u16>> {
+    use std::cmp::Reverse;
+    let n = cy.tile_count();
+    let mut best: Vec<Option<(u32, u32)>> = vec![None; n];
+    let mut prev: Vec<Option<u16>> = vec![None; n];
+    let mut heap = std::collections::BinaryHeap::new();
+    for &v in sources {
+        let cost = ((!cleared(cy, v)) as u32, 1);
+        if best[v as usize].is_none_or(|b| cost < b) {
+            best[v as usize] = Some(cost);
+            prev[v as usize] = None;
+            heap.push(Reverse((cost, v)));
+        }
+    }
+    while let Some(Reverse((cost, u))) = heap.pop() {
+        if best[u as usize] != Some(cost) {
+            continue;
+        }
+        if u == target {
+            break;
+        }
+        for v in board::neighbors(u) {
+            if !ok(v) {
+                continue;
+            }
+            let c = (cost.0 + (!cleared(cy, v)) as u32, cost.1 + 1);
+            if best[v as usize].is_none_or(|b| c < b) {
+                best[v as usize] = Some(c);
+                prev[v as usize] = Some(u);
+                heap.push(Reverse((c, v)));
+            }
+        }
+    }
+    best[target as usize]?;
+    let mut out = vec![target];
+    let mut at = target;
+    while let Some(p) = prev[at as usize] {
+        out.push(p);
+        at = p;
+    }
+    out.reverse();
+    Some(out)
+}
+
+/// 在家等: why a squad with a route to walk stays at home now. With the 用药线 on, someone
+/// down or below it whom it could not heal: the squad waits for medicine or rest and sets out by
+/// itself once everyone is over the line. Without it, only a squad with nobody standing waits.
+pub fn waiting(state: &GameState, squad: u32) -> Option<Wait> {
+    let cy = &state.cycle;
+    if cy.members(squad).next().is_none() {
+        return None;
+    }
+    let medicate = state
+        .org
+        .rules
+        .get(crate::data::hooks::RULE_AUTO_MEDICATE)
+        .copied()
+        .unwrap_or(false);
+    if medicate {
+        let line = state.org.med_line.below_pct as i64;
+        for id in cy.members(squad) {
+            let Some(h) = crate::mech::medic::health(state, id) else {
+                continue;
+            };
+            if !h.away && (h.down || (h.hp as i64) * 100 < line * h.max as i64) {
+                return Some(Wait {
+                    kind: WaitKind::Hurt,
+                    op: Some(id),
+                });
+            }
+        }
+    }
+    if cy.member_ops(squad).all(|o| o.fighter().down) {
+        return Some(Wait {
+            kind: WaitKind::Down,
+            op: None,
+        });
+    }
+    None
 }
 
 /// The fight for `tile` on a route: the squad's lineup and the tile's waves, handed to the field.
@@ -312,10 +549,12 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     let pace = crate::mech::pace::of(&state.cycle);
     let squad = state.cycle.squads().find(|s| s.id == squad_id)?.clone();
     let members: Vec<u32> = state.cycle.members(squad_id).collect();
-    if squad.route.is_empty() || members.is_empty() {
+    // A one-off waiting to go comes first; the standing route stays for the trips after it.
+    let route = squad.next_route().to_vec();
+    if route.is_empty() || members.is_empty() {
         return None;
     }
-    if validate(state, &members, &squad.route).is_err() {
+    if validate(state, &members, &route).is_err() {
         return None;
     }
     // Who goes: the members standing now, with their wounds (`mech::medic`). The downed stay home
@@ -360,19 +599,22 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             s.force = false;
         }
     }
-    // 暗轨调防: the first trip of a route based on an outpost takes the way there on top.
-    let deploy = if squad.deploy {
+    // 暗轨调防: the first trip of a standing route based on an outpost takes the way there on
+    // top; a one-off from an outpost takes it every time.
+    let deploy = if squad.once.is_some() {
+        outpost(&state.cycle, &route).unwrap_or(0) * b.deploy_step_secs
+    } else if squad.deploy {
         if let Some(s) = state.squad_mut(squad_id) {
             s.deploy = false;
         }
-        outpost(&state.cycle, &squad.route).unwrap_or(0) * b.deploy_step_secs
+        outpost(&state.cycle, &route).unwrap_or(0) * b.deploy_step_secs
     } else {
         0
     };
 
     let pass = passes_claimable(&state.cycle);
     let carry = carries_tags(state);
-    for &tile in &squad.route {
+    for &tile in &route {
         let t = state.cycle.tile(tile).clone();
         let held = state.cycle.is_owned(tile);
         let step = if held {
@@ -547,14 +789,14 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     if patrol {
         loot.add(&b.patrol_loot.map(|v| v * patrolled));
     }
-    // 环线: the whole ring walked, the last step is onto the ground it started from; any other
-    // trip walks its way back.
-    let closed = stopped_at.is_none()
-        && walked.len() == squad.route.len()
-        && anchor(&state.cycle, &squad.route).is_some();
-    let duration = if closed {
+    // 环线: the whole ring walked, the last steps are back over ground of ours to the ground it
+    // started from, a step a tile; any other trip walks its way back.
+    let ring = closure(&state.cycle, &route)
+        .filter(|_| stopped_at.is_none() && walked.len() == route.len());
+    let closed = ring.is_some();
+    let duration = if let Some(c) = ring {
         pace.loop_secs(
-            travel + pace.travel_owned,
+            travel + c.steps * pace.travel_owned,
             results.len() as i64,
             rounds as i64,
         )
@@ -582,6 +824,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         stop_hp,
         healed_at,
         closed,
+        once: None,
     })
 }
 
@@ -829,14 +1072,10 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     let sq = state.cycle.squad_at_mut(si);
     sq.trips += 1;
     sq.last = Some(trip);
-    // A manual dispatch goes once.
-    if sq.once {
-        sq.once = false;
-        sq.route.clear();
-    }
 }
 
-/// Start a trip if the squad is idle and able. Returns true if one started.
+/// Start a trip if the squad is idle and able. Returns true if one started. A squad that has to
+/// wait at home (`waiting`) keeps why in `Squad::wait` and says so once.
 pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
     let Some(si) = state.cycle.squads().position(|s| s.id == squad_id) else {
         return false;
@@ -845,14 +1084,43 @@ pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
         return false;
     }
     stand_by_or_resume(state, si);
-    // An advancing squad picks this trip's route itself, or stops (`mech::advance`).
-    if state.cycle.squad_at(si).advance.is_some() && !crate::mech::advance::prepare(state, squad_id)
-    {
+    // A one-off the board no longer allows (ground lost, a tile taken) is dropped.
+    if let Some(leg) = state.cycle.squad_at(si).once.clone() {
+        let members: Vec<u32> = state.cycle.members(squad_id).collect();
+        if validate(state, &members, &leg.route).is_err() {
+            state.cycle.squad_at_mut(si).once = None;
+        }
+    }
+    if state.cycle.squad_at(si).next_route().is_empty() {
+        state.cycle.squad_at_mut(si).wait = None;
         return false;
     }
+    let wait = waiting(state, squad_id);
+    if wait.is_some() {
+        let sq = state.cycle.squad_at(si);
+        if sq.wait != wait {
+            let name = sq.name.clone();
+            let w = wait.clone().unwrap();
+            let text = match (w.kind, w.op.and_then(|id| state.op(id))) {
+                (WaitKind::Hurt, Some(o)) => txt!(
+                    "event.trip.wait_hurt",
+                    squad = name,
+                    name = o.persona().name.clone(),
+                    pct = state.org.med_line.below_pct
+                ),
+                _ => txt!("event.trip.wait_down", squad = name),
+            };
+            state.event(EventKind::Trip, text, None, w.op, None);
+            state.cycle.squad_at_mut(si).wait = wait;
+        }
+        return false;
+    }
+    state.cycle.squad_at_mut(si).wait = None;
     match plan_trip(state, squad_id, at) {
-        Some(trip) => {
-            state.cycle.squad_at_mut(si).trip = Some(trip);
+        Some(mut trip) => {
+            let sq = state.cycle.squad_at_mut(si);
+            trip.once = sq.once.take();
+            sq.trip = Some(trip);
             true
         }
         None => false,
@@ -864,9 +1132,6 @@ pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
 /// again once its ground is held and the route is still allowed.
 fn stand_by_or_resume(state: &mut GameState, si: usize) {
     let sq = state.cycle.squad_at(si);
-    if sq.once || sq.advance.is_some() {
-        return;
-    }
     let (id, name) = (sq.id, sq.name.clone());
     if let Some(at) = lost_ground(&state.cycle, &sq.route) {
         let sq = state.cycle.squad_at_mut(si);
@@ -886,7 +1151,7 @@ fn stand_by_or_resume(state: &mut GameState, si: usize) {
         let members: Vec<u32> = state.cycle.members(id).collect();
         if members.is_empty()
             || validate(state, &members, &route).is_err()
-            || exclusive(state, id, &route).is_err()
+            || exclusive(state, id, &route, true).is_err()
         {
             return;
         }
@@ -907,6 +1172,7 @@ fn stand_by_or_resume(state: &mut GameState, si: usize) {
 mod tests {
     use super::*;
     use crate::mech::sim::{advance, choose_map, new_game};
+    use crate::mech::state::Leg;
 
     fn started(seed: u64) -> GameState {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
@@ -933,6 +1199,14 @@ mod tests {
         s.cycle.squad_at(0).id
     }
 
+    /// 循环出击 on these anchors, the trip under way called off (as setting a route used to).
+    fn set(s: &mut GameState, sq: u32, anchors: &[u16]) -> Result<(), String> {
+        if let Some(q) = s.cycle.squad_mut(sq) {
+            q.trip = None;
+        }
+        crate::mech::squads::sortie(s, sq, anchors, true)
+    }
+
     /// Make `tile` a fight no starting squad wins.
     fn wall(s: &mut GameState, tile: u16) {
         let strongest = content()
@@ -955,7 +1229,7 @@ mod tests {
         copy.cycle.squad_at_mut(0).route = vec![tile];
         let t = copy.time;
         let preview = plan_trip(&mut copy, sq, t).unwrap();
-        crate::mech::squads::set_route(&mut s, sq, &[tile]).unwrap();
+        set(&mut s, sq, &[tile]).unwrap();
         let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;
         advance(&mut s, end + 1);
         let done = s.cycle.squad_at(0).last.as_ref().unwrap();
@@ -976,7 +1250,7 @@ mod tests {
         let (sq, tile) = (squad(&s), front(&s));
         wall(&mut s, tile);
         let before = s.reports.len();
-        crate::mech::squads::set_route(&mut s, sq, &[tile]).unwrap();
+        set(&mut s, sq, &[tile]).unwrap();
         let trip = s.cycle.squad_at(0).trip.clone().unwrap();
         assert_eq!(trip.stopped_at, Some(tile));
         assert!(trip.stop_outcome.is_some_and(|o| o != Outcome::Victory));
@@ -1029,7 +1303,7 @@ mod tests {
                 (0..cy.tile_count() as u16).find(|&i| cy.is_owned(i) && world::is_border(cy, i))
             })
             .unwrap();
-        crate::mech::squads::set_route(&mut s, sq, &[border]).unwrap();
+        set(&mut s, sq, &[border]).unwrap();
         let trip = s.cycle.squad_at(0).trip.clone().unwrap();
         assert!(trip.patrol && trip.stopped_at.is_none());
         assert_eq!(
@@ -1054,26 +1328,49 @@ mod tests {
             s.cycle.tile_mut(i).warden = balance().warden_max;
         }
         let pace = s.cycle.pace();
-        assert_eq!(anchor(&s.cycle, &ring), None, "all ours: starts at home");
+        // All ours: it starts at home and comes back over the HQ, two steps.
+        assert_eq!(
+            closure(&s.cycle, &ring),
+            Some(Closure {
+                base: ring[0],
+                steps: 2
+            })
+        );
         let mut whole = vec![board::hq()];
         whole.extend(ring);
         assert_eq!(anchor(&s.cycle, &whole), Some(board::hq()));
-        assert_eq!(anchor(&s.cycle, &whole[..3]), None, "three tiles: no ring");
-        crate::mech::squads::set_route(&mut s, sq, &whole).unwrap();
+        assert_eq!(
+            anchor(&s.cycle, &whole[..2]),
+            None,
+            "out and straight back: no ring"
+        );
+        set(&mut s, sq, &whole).unwrap();
         let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         assert!(trip.closed);
         assert_eq!(
             trip.end - trip.start,
             pace.loop_secs(5 * pace.travel_owned, 0, 0)
         );
-        // The same tiles as a line (not ending next to its start): there and back.
-        let line = [whole[1], whole[0], whole[3]];
-        crate::mech::squads::set_route(&mut s, sq, &line).unwrap();
+        // Out and straight back: there and back.
+        let line = [whole[0], whole[1]];
+        set(&mut s, sq, &line).unwrap();
         let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         assert!(!trip.closed);
         assert_eq!(
             trip.end - trip.start,
-            pace.trip_secs(3 * pace.travel_owned, 0, 0)
+            pace.trip_secs(2 * pace.travel_owned, 0, 0)
+        );
+        // Ending next to another tile of the same stretch of ours: it closes over it, the
+        // steps back counted by tile (here the end is next to b, b next to the start a).
+        let around = [whole[1], whole[0], whole[3]];
+        let c = closure(&s.cycle, &around).expect("closes over the fourth tile");
+        assert_eq!((c.base, c.steps), (whole[1], 2));
+        set(&mut s, sq, &around).unwrap();
+        let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
+        assert!(trip.closed);
+        assert_eq!(
+            trip.end - trip.start,
+            pace.loop_secs(5 * pace.travel_owned, 0, 0)
         );
         // An anchor in alert is no anchor.
         s.cycle.tile_mut(board::hq()).warden = 0;
@@ -1090,7 +1387,7 @@ mod tests {
             s.cycle.tile_mut(i).warden = balance().warden_max;
             whole.push(i);
         }
-        crate::mech::squads::set_route(&mut s, sq, &whole).unwrap();
+        set(&mut s, sq, &whole).unwrap();
         let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         s.cycle.tile_mut(board::hq()).warden = 0;
         assert_eq!(lost_ground(&s.cycle, &whole), Some(board::hq()));
@@ -1130,7 +1427,7 @@ mod tests {
         let steps = board::manhattan(board::hq(), far) as i64;
         assert_eq!(outpost(&s.cycle, &[far]), Some(steps));
         assert_eq!(outpost(&s.cycle, &[board::hq()]), None);
-        crate::mech::squads::set_route(&mut s, sq, &[far]).unwrap();
+        set(&mut s, sq, &[far]).unwrap();
         let first = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         assert_eq!(first.deploy, steps * balance().deploy_step_secs);
         assert!(!s.cycle.squad(sq).unwrap().deploy, "paid once");
@@ -1164,16 +1461,151 @@ mod tests {
         let b = other.id;
         s.cycle.add_squad(other);
         let f = front(&s);
-        crate::mech::squads::set_route(&mut s, a, &[f]).unwrap();
-        // A tile not ours on another squad's route: taken, for a route and for a dispatch.
-        assert!(crate::mech::squads::set_route(&mut s, b, &[f]).is_err());
-        assert!(exclusive(&s, b, &[f]).is_err());
-        assert_eq!(taken(&s.cycle, b), vec![f]);
-        assert!(taken(&s.cycle, a).is_empty());
-        // Standing routes share no ground of ours either; a one-off trip may cross it.
-        crate::mech::squads::set_route(&mut s, a, &[board::hq()]).unwrap();
-        assert!(exclusive(&s, b, &[board::hq()]).is_err());
-        s.cycle.squads_mut().find(|q| q.id == a).unwrap().once = true;
-        assert!(exclusive(&s, b, &[board::hq()]).is_ok());
+        set(&mut s, a, &[f]).unwrap();
+        // A tile not ours on another squad's route: taken, for a standing route and a one-off.
+        assert!(set(&mut s, b, &[f]).is_err());
+        assert!(exclusive(&s, b, &[f], true).is_err());
+        assert!(exclusive(&s, b, &[f], false).is_err());
+        assert_eq!(locks(&s.cycle, b, false), vec![(f, a)]);
+        assert!(locks(&s.cycle, a, true).is_empty());
+        // Standing routes share no ground of ours either; a one-off of the other squad may
+        // cross it.
+        set(&mut s, a, &[board::hq()]).unwrap();
+        assert!(exclusive(&s, b, &[board::hq()], true).is_err());
+        assert!(exclusive(&s, b, &[board::hq()], false).is_ok());
+        // Ground of ours on a one-off holds against nobody.
+        let q = s.cycle.squads_mut().find(|q| q.id == a).unwrap();
+        q.once = Some(Leg {
+            anchors: q.route.clone(),
+            route: std::mem::take(&mut q.route),
+        });
+        assert!(exclusive(&s, b, &[board::hq()], true).is_ok());
+    }
+
+    /// Two tiles two steps apart with nothing in the way, the first next to ours.
+    fn gap(s: &GameState) -> Option<(u16, u16, u16)> {
+        let cy = &s.cycle;
+        let open = |i: u16| cy.tile(i).passable() && cy.tile(i).revealed && !cy.is_owned(i);
+        (0..cy.tile_count() as u16).find_map(|a| {
+            if !open(a) || !board::neighbors(a).any(|n| cy.is_owned(n)) {
+                return None;
+            }
+            board::neighbors(a)
+                .filter(|&m| open(m))
+                .flat_map(|m| board::neighbors(m).map(move |c| (m, c)))
+                .find(|&(_, c)| c != a && open(c) && !board::adjacent(a, c))
+                .map(|(m, c)| (a, m, c))
+        })
+    }
+
+    #[test]
+    fn anchors_next_to_each_other_are_the_route_and_gaps_are_filled() {
+        let s = started(5);
+        let sq = squad(&s);
+        let (a, m, c) = gap(&s).expect("an open stretch");
+        assert_eq!(fill(&s, sq, &[a, m, c], false).unwrap(), vec![a, m, c]);
+        let filled = fill(&s, sq, &[a, c], false).unwrap();
+        assert_eq!(filled.len(), 3);
+        assert_eq!((filled[0], filled[2]), (a, c));
+        assert!(board::adjacent(filled[0], filled[1]) && board::adjacent(filled[1], filled[2]));
+        // The way is filled from the territory to a tile further out.
+        let far = fill(&s, sq, &[c], false).unwrap();
+        assert_eq!(*far.last().unwrap(), c);
+        assert!(board::neighbors(far[0]).any(|n| s.cycle.is_owned(n)));
+        assert!(validate(&s, &s.cycle.members(sq).collect::<Vec<_>>(), &far).is_ok());
+        // A repeated anchor is refused, the same board fills the same way.
+        assert!(fill(&s, sq, &[a, c, a], false).is_err());
+        assert_eq!(fill(&s, sq, &[a, c], true).unwrap(), filled);
+    }
+
+    #[test]
+    fn a_one_off_keeps_the_standing_route_and_a_new_one_waits_for_the_trip() {
+        let mut s = started(5);
+        let sq = squad(&s);
+        let border = (0..s.cycle.tile_count() as u16)
+            .find(|&i| s.cycle.is_owned(i) && world::is_border(&s.cycle, i))
+            .unwrap();
+        set(&mut s, sq, &[border]).unwrap();
+        let lap = s
+            .cycle
+            .squad(sq)
+            .unwrap()
+            .trip
+            .clone()
+            .expect("out on a lap");
+        assert!(lap.once.is_none());
+        // A one-off given while out goes next; the standing route stays.
+        let f = front(&s);
+        crate::mech::squads::sortie(&mut s, sq, &[f], false).unwrap();
+        assert_eq!(s.cycle.squad(sq).unwrap().route, vec![border]);
+        assert!(s.cycle.squad(sq).unwrap().once.is_some());
+        advance(&mut s, lap.end);
+        let q = s.cycle.squad(sq).unwrap();
+        let one = q.trip.clone().expect("the one-off set out");
+        assert_eq!(one.once.as_ref().unwrap().route, vec![f]);
+        assert!(q.once.is_none() && q.route == vec![border]);
+        // A new standing route while out: the trip under way is kept, the route is taken up
+        // when it is back.
+        let other = f;
+        crate::mech::squads::sortie(&mut s, sq, &[other], true).unwrap();
+        assert_eq!(
+            s.cycle.squad(sq).unwrap().trip.as_ref().map(|t| t.start),
+            Some(one.start)
+        );
+        advance(&mut s, one.end);
+        let q = s.cycle.squad(sq).unwrap();
+        assert_eq!(q.route, vec![other]);
+        assert!(q.trip.as_ref().is_some_and(|t| t.once.is_none()));
+        // 召回: the trip under way comes back, then nothing more.
+        let end = q.trip.as_ref().unwrap().end;
+        crate::mech::squads::recall(&mut s, sq).unwrap();
+        advance(&mut s, end + 3600);
+        let q = s.cycle.squad(sq).unwrap();
+        assert!(q.trip.is_none() && q.route.is_empty());
+        assert!(crate::mech::squads::recall(&mut s, sq).is_err());
+        // A one-off with no fight on it is refused.
+        let e = crate::mech::squads::sortie(&mut s, sq, &[border], false).unwrap_err();
+        assert_eq!(e, t!("err.sortie_no_fight", tile = board::label(border)));
+    }
+
+    #[test]
+    fn below_the_med_line_the_squad_waits_at_home_and_goes_by_itself() {
+        let mut s = started(5);
+        let sq = squad(&s);
+        s.org
+            .rules
+            .insert(crate::data::hooks::RULE_AUTO_MEDICATE.into(), true);
+        s.org.med_line = crate::mech::state::MedLine {
+            below_pct: 60,
+            reserve: 0,
+        };
+        let id = s.cycle.members(sq).next().unwrap();
+        let max = crate::mech::medic::health(&s, id).unwrap().max;
+        s.op_mut(id).unwrap().fighter_mut().damage = max * 3 / 4;
+        let healing = crate::data::Res::with(crate::data::ResRole::Healing);
+        s.cycle.resources[healing] = 0;
+        let f = front(&s);
+        crate::mech::squads::sortie(&mut s, sq, &[f], true).unwrap();
+        let q = s.cycle.squad(sq).unwrap();
+        assert!(q.trip.is_none(), "waits");
+        assert_eq!(
+            q.wait.as_ref().map(|w| (w.kind, w.op)),
+            Some((WaitKind::Hurt, Some(id)))
+        );
+        assert!(s
+            .events
+            .iter()
+            .any(|e| e.text.key == "event.trip.wait_hurt"));
+        // Medicine comes in: the 用药线 heals and the squad sets out by itself.
+        s.cycle.resources[healing] = 10_000;
+        let t = s.time + 3600;
+        advance(&mut s, t);
+        let q = s.cycle.squad(sq).unwrap();
+        assert!((q.trip.is_some() || q.trips > 0) && q.wait.is_none());
+        // With the 用药线 off nobody waits for wounds.
+        let mut s = started(5);
+        s.op_mut(id).unwrap().fighter_mut().damage = max * 3 / 4;
+        crate::mech::squads::sortie(&mut s, sq, &[f], true).unwrap();
+        assert!(s.cycle.squad(sq).unwrap().trip.is_some());
     }
 }

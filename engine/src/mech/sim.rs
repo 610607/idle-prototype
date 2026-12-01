@@ -746,8 +746,8 @@ mod tests {
         let mut b = started(11);
         let r = ring1_route(&a);
         let sq = a.cycle.squad_at(0).id;
-        crate::mech::squads::set_route(&mut a, sq, &r).unwrap();
-        crate::mech::squads::set_route(&mut b, sq, &r).unwrap();
+        crate::mech::squads::sortie(&mut a, sq, &r, true).unwrap();
+        crate::mech::squads::sortie(&mut b, sq, &r, true).unwrap();
         let t = a.time + 24 * 3600;
         advance(&mut a, t);
         // b gets there in small steps: online and offline must agree.
@@ -767,7 +767,7 @@ mod tests {
         let mut s = started(3);
         let r = ring1_route(&s);
         let sq = s.cycle.squad_at(0).id;
-        crate::mech::squads::set_route(&mut s, sq, &r).unwrap();
+        crate::mech::squads::sortie(&mut s, sq, &r, true).unwrap();
         let t = s.time + 6 * 3600;
         advance(&mut s, t);
         let tile = s.cycle.tile(r[0]);
@@ -782,7 +782,7 @@ mod tests {
         let mut s = started(5);
         let r = ring1_route(&s);
         let sq = s.cycle.squad_at(0).id;
-        crate::mech::squads::set_route(&mut s, sq, &r).unwrap();
+        crate::mech::squads::sortie(&mut s, sq, &r, true).unwrap();
         {
             let t = s.time + 5 * 3600;
             advance(&mut s, t);
@@ -812,7 +812,7 @@ mod tests {
         let mut s = started(8);
         let r = ring1_route(&s);
         let sq = s.cycle.squad_at(0).id;
-        crate::mech::squads::set_route(&mut s, sq, &r).unwrap();
+        crate::mech::squads::sortie(&mut s, sq, &r, true).unwrap();
         let tide = forecast(&s, 12 * 3600);
         assert!(!tide.is_empty());
         let mut real = s.clone();

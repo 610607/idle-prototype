@@ -9,26 +9,70 @@ use crate::mech::defense::ClaimForecast;
 use crate::mech::economy;
 use crate::mech::field;
 use crate::mech::report::BattleReport;
-use crate::mech::state::{AdvanceStop, GameState, Trip};
-use crate::t;
+use crate::mech::state::{GameState, Trip, Wait};
 use serde::Serialize;
 
 // ---------------------------------------------------------------------------
 // 试走路线、占格以后
 // ---------------------------------------------------------------------------
 
-/// What the squad's trip would be if it left now with `route`; why not when it cannot.
-pub fn route(state: &GameState, squad: u32, route: &[u16]) -> Result<Trip, String> {
+/// 出击预演 (`Engine::preview_sortie`): what a `Command::Sortie` with these anchors would do.
+pub struct SortieForecast {
+    /// The whole route, the way between the anchors filled in (empty when refused).
+    pub route: Vec<u16>,
+    /// Why the order would be refused.
+    pub error: Option<String>,
+    /// The trip it would walk if it left now (the order accepted); its `closed` says whether it
+    /// comes back around to ground of ours.
+    pub trip: Option<Trip>,
+    /// It would stay at home first, and why (`routes::waiting`).
+    pub wait: Option<Wait>,
+    /// Tiles other squads hold against this route (`routes::locks`), with the squad holding it.
+    pub locks: Vec<(u16, u32)>,
+    /// 循环出击: the route run several laps ahead (`laps`).
+    pub laps: Option<LapsPreview>,
+}
+
+/// What `Command::Sortie { squad, anchors, repeat }` would do if given now: the filled-in route,
+/// the trip as it would go if the squad left now (planned the way the real trip is), whether it
+/// would wait at home first, what other squads hold, and for a standing route the laps ahead.
+pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> SortieForecast {
+    let locks = crate::mech::routes::locks(&state.cycle, squad, repeat);
+    let mut out = SortieForecast {
+        route: vec![],
+        error: None,
+        trip: None,
+        wait: None,
+        locks,
+        laps: None,
+    };
     let mut copy = state.clone();
     copy.reports.clear();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
-    crate::mech::squads::set_route(&mut copy, squad, route)?;
-    if let Some(sq) = copy.squad_mut(squad) {
-        sq.trip = None;
+    if let Err(e) = crate::mech::squads::order(&mut copy, squad, anchors, repeat) {
+        out.error = Some(e);
+        return out;
     }
+    let Some(sq) = copy.squad_mut(squad) else {
+        return out;
+    };
+    // As if it left now: the trip under way called off, the route given walked first.
+    sq.trip = None;
+    if repeat {
+        sq.once = None;
+    }
+    out.route = sq.next_route().to_vec();
+    if out.route.is_empty() {
+        return out;
+    }
+    out.wait = crate::mech::routes::waiting(&copy, squad);
     let t = copy.time;
-    crate::mech::routes::plan_trip(&mut copy, squad, t).ok_or_else(|| t!("err.route_empty"))
+    out.trip = crate::mech::routes::plan_trip(&mut copy, squad, t);
+    if repeat {
+        out.laps = laps(state, squad, Some(anchors));
+    }
+    out
 }
 
 /// What the surges on a claimable tile would do once it is claimed. The claim line shows it, so
@@ -123,37 +167,6 @@ pub fn garrison(state: &GameState, tile: u16) -> Vec<GarrisonForecast> {
 }
 
 // ---------------------------------------------------------------------------
-// 推进令
-// ---------------------------------------------------------------------------
-
-/// What an advance order (`Command::Advance`) on `tile` would do if given now.
-pub struct AdvanceForecast {
-    /// The way from the territory to the target, in walking order.
-    pub path: Vec<u16>,
-    /// The first trip's route: up to and including the next fight.
-    pub route: Vec<u16>,
-    /// The next tile it would fight.
-    pub next: Option<u16>,
-    /// Why it would not set out now (`None`: it would).
-    pub stop: Option<AdvanceStop>,
-}
-
-/// The advance order's way, first trip and whether it sets out now; why the order is refused.
-pub fn advance(state: &GameState, squad: u32, tile: u16) -> Result<AdvanceForecast, String> {
-    let path = crate::mech::advance::order(state, squad, tile)?;
-    let cy = &state.cycle;
-    let route = crate::mech::advance::trip_route(cy, &path);
-    let next = crate::mech::advance::next_fight(cy, &path);
-    let stop = crate::mech::advance::check(state, squad, &route).err();
-    Ok(AdvanceForecast {
-        path,
-        route,
-        next,
-        stop,
-    })
-}
-
-// ---------------------------------------------------------------------------
 // 整圈连算
 // ---------------------------------------------------------------------------
 
@@ -240,15 +253,15 @@ pub fn verdict(trip: &Trip) -> (Verdict, Option<u32>, i32, u32) {
     (Verdict::Clear, None, hp, down)
 }
 
-/// 整圈连算 (`Engine::preview_laps`): the squad's standing route (or `route` taken up now) run
+/// 整圈连算: the squad's standing route (or the one through `anchors` taken up now) run
 /// `balance.lap_preview` laps ahead on a copy of the game, the way the clock plays them: a lap
 /// comes back, the 用药线 (when it is on) heals the squad, the downed are waited for, the next lap
 /// sets out. The laps' loot, time and medicine give the route's net output per hour.
-pub fn laps(state: &GameState, squad: u32, route: Option<&[u16]>) -> Option<LapsPreview> {
+pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<LapsPreview> {
     use crate::data::hooks::RULE_AUTO_MEDICATE;
     use crate::mech::medic;
     let sq = state.cycle.squad(squad)?;
-    if route.is_none() && (sq.route.is_empty() || sq.once || sq.advance.is_some()) {
+    if anchors.is_none() && sq.route.is_empty() {
         return None;
     }
     let b = balance();
@@ -256,9 +269,13 @@ pub fn laps(state: &GameState, squad: u32, route: Option<&[u16]>) -> Option<Laps
     copy.reports.clear();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
-    if let Some(r) = route {
-        crate::mech::squads::set_route(&mut copy, squad, r).ok()?;
+    if let Some(a) = anchors {
+        crate::mech::squads::order(&mut copy, squad, a, true).ok()?;
+        // Taken up now: the trip under way is called off.
+        copy.squad_mut(squad)?.trip = None;
     }
+    // Only the standing route's laps: a one-off waiting to go is left out.
+    copy.squad_mut(squad)?.once = None;
     let medicate = copy
         .org
         .rules
@@ -318,9 +335,9 @@ pub fn laps(state: &GameState, squad: u32, route: Option<&[u16]>) -> Option<Laps
             }
         }
         let trip = copy.cycle.squad(squad)?.trip.clone()?;
-        // The lap under way was planned before this engine was loaded: its chain is not
-        // kept in a save, so it only moves the clock.
-        let known = !trip.chain.is_empty();
+        // The lap under way was planned before this engine was loaded (its chain is not kept
+        // in a save), or it is a one-off: it only moves the clock.
+        let known = !trip.chain.is_empty() && trip.once.is_none();
         copy.time = copy.time.max(trip.end);
         crate::mech::routes::commit_trip(&mut copy, squad);
         let med = heal(&mut copy, &mut skipped);
