@@ -5,22 +5,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../engine/client';
 import { BoardIcon } from '../icons';
-import { xy } from '../board';
 import type { BattleReport, LogEntry, Outcome, SquadView, Tag, TripView, View } from '../types';
 import { t as tr } from '../i18n';
 import { fx, reducedMotion } from './Fx';
 import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
 import { reactionRows } from './Floats';
 import { noteSeen, revealed, useGlossary } from './Term';
+import { iso } from './iso';
+import { Diamond, EnemyPiece } from './IsoPieces';
 
-// Same grid as the board (Board.tsx).
-const C = 32;
-
+// The board's isometric grid (iso.ts): a point is a tile's centre on its top face.
 type Pt = [number, number];
-function center(i: number): Pt {
-  const [x, y] = xy(i);
-  return [x * C + C / 2, y * C + C / 2];
-}
+const center = (i: number): Pt => iso(i);
 const lerp = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 
 /** Fight replays per trip and tile; a trip's fights never change once it has set out. */
@@ -368,7 +364,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       const won = outcome === 'victory';
       if (won && t >= g.t1) {
         const p = (t - g.t1) / BREAK_SECS;
-        if (p < 1 && !calm) tokens.set(tile, <Shards key={'b' + tile} x={cx} y={cy - 3} p={p} />);
+        if (p < 1 && !calm) tokens.set(tile, <Shards key={'b' + tile} x={cx} y={cy - 16} p={p} />);
         else if (!tokens.has(tile)) tokens.set(tile, null);
         continue;
       }
@@ -395,10 +391,10 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
         tile,
         <g key={'tok' + tile} transform={jolt ? `translate(${jolt} 0)` : undefined}>
           <g className={t >= g.t0 && t < g.t1 && !calm && !held ? 'fx-token fighting' : 'fx-token'}>
-            <rect x={cx - 9.5} y={cy - 12.5} width={19} height={19} fill="var(--map-token)" stroke="var(--rift-dk)" strokeWidth={1} />
-            <BoardIcon id={icon} x={cx} y={cy - 3} size={16} color="var(--rift-lt)" />
-            {hit > 0 && !calm ? <rect x={cx - 9.5} y={cy - 12.5} width={19} height={19} fill="var(--ink)" opacity={0.6 * hit} /> : null}
-            {held ? <rect x={cx - 9.5} y={cy - 12.5} width={19} height={19} fill="var(--ink)" opacity={0.85} /> : null}
+            <EnemyPiece icon={icon} cx={cx} cy={cy} />
+            {/* a hit, and a reaction holding still, light the enemy up */}
+            {hit > 0 && !calm ? <g className="fx-lit" opacity={0.6 * hit}><EnemyPiece icon={icon} cx={cx} cy={cy} /></g> : null}
+            {held ? <g className="fx-lit" opacity={0.85}><EnemyPiece icon={icon} cx={cx} cy={cy} /></g> : null}
           </g>
         </g>,
       );
@@ -455,14 +451,15 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       }
       shake = outcome !== 'victory' && f > 0.65;
       // The tile under fire, and its enemies' health across its foot.
-      const [tx, ty] = [cx - C / 2, cy - C / 2];
+      // Under the enemy's feet: its health across the tile's front; its tags over its head.
+      const [hx, hy, hw] = [cx - 14, cy + 8, 28];
       out.push(
         <g key={'hp' + s.id} pointerEvents="none">
-          <rect className="fx-clash" x={tx + 0.5} y={ty + 0.5} width={C - 2} height={C - 2} fill="none" stroke="var(--bad)" strokeWidth={2} />
-          <rect x={tx + 2} y={ty + C - 8} width={C - 5} height={6} fill="var(--map-bg)" stroke="var(--rift-dk)" strokeWidth={1} />
-          <rect x={tx + 3} y={ty + C - 7} width={Math.max(0, (C - 7) * enemyHp.hp)} height={4} fill={enemyLow ? 'var(--bad)' : 'var(--rift-lt)'} />
-          {enemyHp.shield > 0 ? <rect x={tx + 3 + (C - 7) * enemyHp.hp} y={ty + C - 7} width={(C - 7) * enemyHp.shield} height={4} fill="var(--tag-shield)" /> : null}
-          {enemyTags.length ? <Pips tags={enemyTags} x={cx} y={ty - 5} drop={dropFor('enemy')} /> : null}
+          <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5 }} color="--bad" className="fx-clash" />
+          <rect x={hx} y={hy} width={hw} height={6} fill="var(--map-bg)" stroke="var(--rift-dk)" strokeWidth={1} />
+          <rect x={hx + 1} y={hy + 1} width={Math.max(0, (hw - 2) * enemyHp.hp)} height={4} fill={enemyLow ? 'var(--bad)' : 'var(--rift-lt)'} />
+          {enemyHp.shield > 0 ? <rect x={hx + 1 + (hw - 2) * enemyHp.hp} y={hy + 1} width={(hw - 2) * enemyHp.shield} height={4} fill="var(--tag-shield)" /> : null}
+          {enemyTags.length ? <Pips tags={enemyTags} x={cx} y={cy - 50} drop={dropFor('enemy')} /> : null}
         </g>,
       );
       // Damage numbers and words for the entries already played.
@@ -488,8 +485,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
               const d = 16 * (1 - q * q);
               pops.push(
                 <g key={`rc${s.id}:${e.id}`}>
-                  <BoardIcon id={`tag-${a}`} x={cx - d - 3} y={cy - 3} size={12} color={TAG_HEX[a]} />
-                  <BoardIcon id={`tag-${b}`} x={cx + d + 3} y={cy - 3} size={12} color={TAG_HEX[b]} />
+                  <BoardIcon id={`tag-${a}`} x={cx - d - 3} y={cy - 18} size={12} color={TAG_HEX[a]} />
+                  <BoardIcon id={`tag-${b}`} x={cx + d + 3} y={cy - 18} size={12} color={TAG_HEX[b]} />
                 </g>,
               );
             } else if (!calm && age < RX_CLASH + 0.5) {
@@ -497,8 +494,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
               const q = (age - RX_CLASH) / 0.5;
               pops.push(
                 <g key={`rb${s.id}:${e.id}`}>
-                  <rect x={cx - 10 - q * 20} y={cy - 13 - q * 20} width={20 + q * 40} height={20 + q * 40} fill="none" stroke={TAG_HEX[a]} strokeWidth={3 * (1 - q)} />
-                  <rect x={cx - 10 - q * 12} y={cy - 13 - q * 12} width={20 + q * 24} height={20 + q * 24} fill="none" stroke={TAG_HEX[b]} strokeWidth={3 * (1 - q)} />
+                  <rect x={cx - 10 - q * 20} y={cy - 28 - q * 20} width={20 + q * 40} height={20 + q * 40} fill="none" stroke={TAG_HEX[a]} strokeWidth={3 * (1 - q)} />
+                  <rect x={cx - 10 - q * 12} y={cy - 28 - q * 12} width={20 + q * 24} height={20 + q * 24} fill="none" stroke={TAG_HEX[b]} strokeWidth={3 * (1 - q)} />
                 </g>,
               );
             }
@@ -512,14 +509,14 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             const name = game.content.skills.find((k) => k.id === e.source)?.name;
             if (name)
               pops.push(
-                <text key={`w${s.id}:${e.id}`} className="fx-word react" x={cx} y={cy - 22 - rise} textAnchor="middle" opacity={fade}>
+                <text key={`w${s.id}:${e.id}`} className="fx-word react" x={cx} y={cy - 46 - rise} textAnchor="middle" opacity={fade}>
                   {name}
                 </text>,
               );
           }
           if (e.amount > 0 && age <= POP_SECS && ['action', 'dot', 'extra', 'reaction', 'facility'].includes(e.kind)) {
             const onEnemy = side === 'enemy';
-            const [px, py] = onEnemy ? [cx + jit, cy - 6] : [x - jit, y - 10];
+            const [px, py] = onEnemy ? [cx + jit, cy - 24] : [x - jit, y - 10];
             pops.push(
               <text key={`d${s.id}:${e.id}`} className={'fx-dmg ' + (onEnemy ? 'enemy' : 'ally')} x={px} y={py - rise} textAnchor="middle" opacity={fade}>
                 {onEnemy ? e.amount : -e.amount}
@@ -532,7 +529,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             const name = game.content.tags.find((d) => d.id === tag)?.name ?? tag;
             const onEnemy = side === 'enemy';
             pops.push(
-              <text key={`t${s.id}:${e.id}`} className="fx-word tag" x={(onEnemy ? cx : x) + 12} y={(onEnemy ? cy : y) + 6 - rise} fill={TAG_HEX[tag]} opacity={fade}>
+              <text key={`t${s.id}:${e.id}`} className="fx-word tag" x={(onEnemy ? cx : x) + 12} y={(onEnemy ? cy - 16 : y) + 6 - rise} fill={TAG_HEX[tag]} opacity={fade}>
                 {name}
               </text>,
             );
@@ -552,7 +549,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           key={'o' + s.id + h.fight.tile}
           className={'fx-word outcome ' + (won ? 'win' : 'lose')}
           x={cx}
-          y={cy - 20 - (calm ? 0 : Math.min(1, age / 0.35) * 8)}
+          y={cy - 46 - (calm ? 0 : Math.min(1, age / 0.35) * 8)}
           textAnchor="middle"
           opacity={Math.min(1, (WORD_SECS - age) / 0.4)}
         >
