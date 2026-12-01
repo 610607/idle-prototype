@@ -1460,6 +1460,17 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     let at: Vec<String> = trip.healed_at.iter().map(|x| board::label(*x)).collect();
                     text += &t!("cli.board.route_healed", tiles = at.join(" "));
                 }
+                if !trip.passed.is_empty() {
+                    let at: Vec<String> = trip
+                        .passed
+                        .iter()
+                        .map(|x| t!("cli.route.pass_item", tile = x.label, name = x.name))
+                        .collect();
+                    text += &t!(
+                        "cli.board.route_passed",
+                        list = at.join(&t!("cli.sep.list"))
+                    );
+                }
                 text
             })
             .unwrap_or_else(|| t!("cli.board.never"));
@@ -2249,6 +2260,9 @@ fn tile_card(
     for r in &x.active {
         line(o, t!("cli.term.tile_active", text = r.line));
     }
+    for r in &x.pass {
+        line(o, t!("cli.term.tile_pass", text = r.line));
+    }
     if !x.can.is_empty() {
         let names: Vec<String> = x
             .can
@@ -2463,7 +2477,8 @@ fn route_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                         } else {
                             String::new()
                         }
-                        + &chain_text(&p),
+                        + &chain_text(&p)
+                        + &pass_text(&p),
                     minutes = p.minutes,
                     seconds = p.seconds.unwrap_or(0)
                 ),
@@ -2557,6 +2572,56 @@ fn net_line(s: &crate::client::view::SquadView, per_min: bool) -> Option<String>
         out += &t!("cli.board.med_short", n = n);
     }
     Some(out)
+}
+
+/// 路过 and reactions of a previewed trip: what the buildings on the way give, station by
+/// station, and the reactions each fight is expected to set off (unknown ones only as unknown).
+fn pass_text(p: &SortiePreview) -> String {
+    let mut out = String::new();
+    let passed: Vec<String> = p
+        .steps
+        .iter()
+        .flat_map(|s| {
+            s.passed.iter().map(move |x| {
+                t!(
+                    "cli.route.pass_item",
+                    tile = s.label,
+                    name = x.name.clone()
+                        + &t!(
+                            "cli.route.pass_effects",
+                            effects = x.effects.join(&t!("cli.sep.comma"))
+                        )
+                )
+            })
+        })
+        .collect();
+    if !passed.is_empty() {
+        out += &t!("cli.route.passes", list = passed.join(&t!("cli.sep.list")));
+    }
+    let fights: Vec<String> = p
+        .steps
+        .iter()
+        .filter(|s| !s.reactions.is_empty())
+        .map(|s| {
+            let names: Vec<String> = s
+                .reactions
+                .iter()
+                .map(|r| t!("cli.route.reaction", name = r.name, n = r.n))
+                .collect();
+            t!(
+                "cli.route.pass_item",
+                tile = s.label,
+                name = names.join(&t!("cli.sep.comma"))
+            )
+        })
+        .collect();
+    if !fights.is_empty() {
+        out += &t!(
+            "cli.route.reactions",
+            list = fights.join(&t!("cli.sep.list"))
+        );
+    }
+    out
 }
 
 /// The party's health after each fight of a previewed route (only worth a line from two fights).
@@ -2701,7 +2766,8 @@ fn once_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                     t!("cli.dispatch.wall")
                 } else {
                     outcome(p.outcome)
-                } + &wait,
+                } + &wait
+                    + &pass_text(p),
                 minutes = p.minutes,
                 seconds = p.seconds.unwrap_or(0)
             ),

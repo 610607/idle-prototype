@@ -529,6 +529,16 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
     }
 }
 
+/// 路过: one pass row of the reaction table that went off on a trip, and where.
+#[derive(Serialize, Clone, Debug)]
+pub struct PassedView {
+    pub tile: u16,
+    pub label: String,
+    /// The reaction row id (its glossary card is `reaction.<id>`).
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Serialize)]
 pub struct TripView {
     pub start: i64,
@@ -544,9 +554,13 @@ pub struct TripView {
     pub forced: bool,
     /// Only walked owned ground.
     pub patrol: bool,
-    /// Owned medical buildings passed (each healed the squad).
+    /// Owned medical buildings passed that healed the squad.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub healed_at: Vec<u16>,
+    /// 路过: what the buildings of ours on the way gave (the pass rows that went off), in walking
+    /// order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub passed: Vec<PassedView>,
     /// 暗轨调防: seconds on top of this trip to get the squad to its outpost.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deploy_secs: Option<i64>,
@@ -1683,6 +1697,19 @@ fn trip_view(t: &Trip) -> TripView {
         forced: t.forced,
         patrol: t.patrol,
         healed_at: t.healed_at.clone(),
+        passed: t
+            .passed
+            .iter()
+            .filter_map(|(tile, id)| {
+                let r = crate::data::content().reaction(id)?;
+                Some(PassedView {
+                    tile: *tile,
+                    label: board::label(*tile),
+                    id: id.clone(),
+                    name: r.name.clone(),
+                })
+            })
+            .collect(),
         deploy_secs: (t.deploy > 0).then_some(t.deploy),
         once: t.once.is_some(),
     }

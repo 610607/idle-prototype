@@ -96,6 +96,56 @@ pub struct RouteStep {
     /// A medical building of ours healed the party here.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub healed: bool,
+    /// 路过: what the building of ours here gave the squad (the pass rows that go off here).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub passed: Vec<PassStep>,
+    /// The fight here is fought with something passing gave (on the party or on a foe).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub boosted: bool,
+    /// Reactions the fight here is expected to set off, in the order they first go off. One
+    /// never recorded in the codex says only that it is unknown.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reactions: Vec<ReactionHint>,
+}
+
+/// 路过: one pass row going off at a station of a previewed trip.
+#[derive(Serialize, Clone, Debug)]
+pub struct PassStep {
+    /// The reaction row id; its glossary card is `term`.
+    pub id: String,
+    pub term: String,
+    pub name: String,
+    /// The building's origin tag that meets the squad.
+    pub tag: String,
+    /// The state tag it gives, how many stacks, to whom (`squad` or `foe`: one foe of the next
+    /// fight); absent for a row that only does something (heals, banks the loot).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives: Option<GiftView>,
+    /// What it does, with today's numbers (the glossary's effects of the row).
+    pub effects: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct GiftView {
+    pub tag: String,
+    pub n: i32,
+    pub to: crate::data::GiftTo,
+}
+
+/// A reaction a previewed fight is expected to set off. Rows the codex has recorded give their
+/// id and name; one never recorded has neither (`known: false`, the name is the unknown mark), so
+/// the preview does not tell which row it is.
+#[derive(Serialize, Clone, Debug)]
+pub struct ReactionHint {
+    pub known: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// The glossary card (`reaction.<id>`), known rows only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub term: Option<String>,
+    pub name: String,
+    /// How many times it goes off in that fight.
+    pub n: u32,
 }
 
 fn is_zero_u32(n: &u32) -> bool {
@@ -160,6 +210,52 @@ pub struct LockView {
     pub label: String,
     pub squad: u32,
     pub name: String,
+}
+
+/// 路过: a pass row as a previewed station shows it.
+fn pass_step(id: &str) -> Option<PassStep> {
+    let r = crate::data::content().reaction(id)?;
+    let crate::data::ReactionRow::Pass(p) = &r.row else {
+        return None;
+    };
+    Some(PassStep {
+        id: r.id.clone(),
+        term: format!("reaction.{}", r.id),
+        name: r.name.clone(),
+        tag: p.tag.id().to_string(),
+        gives: p.give.map(|g| GiftView {
+            tag: g.tag.id().to_string(),
+            n: g.n,
+            to: g.to,
+        }),
+        effects: crate::client::glossary::pass_effects(p),
+    })
+}
+
+/// A reaction a previewed fight sets off: named once the codex has it, otherwise only unknown.
+fn reaction_hint(state: &crate::mech::state::GameState, id: &str, n: u32) -> ReactionHint {
+    let known = state.org.codex.get(id).copied().unwrap_or(0) > 0;
+    let name = crate::data::content()
+        .reaction(id)
+        .map(|r| r.name.clone())
+        .unwrap_or_default();
+    if known {
+        ReactionHint {
+            known,
+            id: Some(id.to_string()),
+            term: Some(format!("reaction.{id}")),
+            name,
+            n,
+        }
+    } else {
+        ReactionHint {
+            known,
+            id: None,
+            term: None,
+            name: t!("view.reaction.unknown"),
+            n,
+        }
+    }
 }
 
 fn fmt_rate(v: i64) -> String {
@@ -551,6 +647,18 @@ impl Engine {
                     hp_pct: st.map(|s| s.hp_pct),
                     down: st.map(|s| s.down).unwrap_or(0),
                     healed: st.is_some_and(|s| s.healed),
+                    passed: st
+                        .map(|s| s.passed.iter().filter_map(|id| pass_step(id)).collect())
+                        .unwrap_or_default(),
+                    boosted: st.is_some_and(|s| s.boosted),
+                    reactions: st
+                        .map(|s| {
+                            s.reactions
+                                .iter()
+                                .map(|(id, n)| reaction_hint(&self.state, id, *n))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                 }
             })
             .collect();

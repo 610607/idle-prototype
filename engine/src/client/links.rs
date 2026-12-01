@@ -88,8 +88,12 @@ pub struct TileInfo {
     pub tags: Vec<TileTag>,
     /// 眼下正在生效的（同格、相邻、叠到门槛）。
     pub active: Vec<TileRow>,
-    /// 这一格的标签还能参与的反应（id，表里的先后；已经在生效的不重复）。
+    /// 这一格的标签还能参与的反应（id，表里的先后；已经在生效的、路过的不重复）。
     pub can: Vec<String>,
+    /// 路过：小队路过这一格的建筑时它给什么（反应表的路过行；同一种标签一趟只碰一次，碰
+    /// 等级最高的那座，这里不管路线，只列这座建筑会给的）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pass: Vec<TileRow>,
 }
 
 /// 这一局玩家知道的、带标签的东西，算一次给所有反应用。
@@ -433,6 +437,9 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
             .into_iter()
             .map(|(r, with)| tile_row(state, r, with))
             .collect();
+        let pass: Vec<TileRow> = crate::mech::reactions::pass_rows(cy, i)
+            .map(|r| tile_row(state, r, With::Pass))
+            .collect();
         // 能参与的：这一格带的（敌人会挂给我方的不算：反应在敌人身上起）标签被哪些行点到。
         let mine: Vec<Tag> = tags
             .iter()
@@ -442,7 +449,7 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
         let mut can: Vec<String> = Vec::new();
         for at in crate::data::Occasion::ALL {
             for r in crate::mech::reactions::rows(cy, at) {
-                if active.iter().any(|a| a.id == r.id) || can.contains(&r.id) {
+                if active.iter().chain(&pass).any(|a| a.id == r.id) || can.contains(&r.id) {
                     continue;
                 }
                 // “两边同一个标签”的同格行要脚下的地块带着标签（有旧址）。
@@ -467,6 +474,7 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
             tags,
             active,
             can,
+            pass,
         });
     }
     out
@@ -494,6 +502,7 @@ fn tile_row(state: &GameState, r: &ReactionDef, with: With) -> TileRow {
             ),
             Some(tile),
         ),
+        With::Pass => (t!("glossary.tile.with_pass"), None),
         With::District { district, count } => (
             t!(
                 "glossary.tile.with_district",

@@ -578,6 +578,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         return None;
     }
     let mut healed_at = Vec::new();
+    let mut passed_at: Vec<(u16, String)> = Vec::new();
     let mut stop_hp = false;
     let mut walked = Vec::new();
     let mut results = Vec::new();
@@ -648,6 +649,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                     continue;
                 };
                 passed.push(r.id.clone());
+                passed_at.push((tile, r.id.clone()));
                 healed |= pass_by(p, &mut party, &mut foe_gifts);
                 if p.then
                     .contains(&crate::data::sentence::Outcome::Switch(Switch::Bank))
@@ -788,6 +790,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 outcome: report.outcome,
                 rounds: report.rounds,
                 report: None,
+                boosted,
             });
         } else {
             let mut rec = input.clone();
@@ -799,6 +802,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 outcome: report.outcome,
                 rounds: report.rounds,
                 report: Some(rid),
+                boosted,
             });
             outcome = report.outcome;
             let y = report.yield_bp as i64;
@@ -852,6 +856,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         hp: party.into_iter().map(|m| (m.id, m.hurt)).collect(),
         stop_hp,
         healed_at,
+        passed: passed_at,
         closed,
         once: None,
     })
@@ -1174,6 +1179,19 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
                     t: trip.end,
                     tile: r.tile,
                     won: r.outcome == Outcome::Victory,
+                    boosted: r.boosted,
+                }),
+        );
+        tr.extend(
+            trip.passed
+                .iter()
+                .filter_map(|(tile, id)| match &content().reaction(id)?.row {
+                    crate::data::ReactionRow::Pass(p) => Some(crate::mech::state::Trace::Pass {
+                        t: trip.end,
+                        tile: *tile,
+                        tag: p.tag,
+                    }),
+                    _ => None,
                 }),
         );
     }
@@ -1715,5 +1733,115 @@ mod tests {
         s.op_mut(id).unwrap().fighter_mut().damage = max * 3 / 4;
         crate::mech::squads::sortie(&mut s, sq, &[f], true).unwrap();
         assert!(s.cycle.squad(sq).unwrap().trip.is_some());
+    }
+
+    /// A front tile and a tile of ours next to it, ours held (not in alert) with a building that
+    /// carries `tag` on it.
+    fn by_building(s: &mut GameState, tag: &str) -> (u16, u16) {
+        let f = front(s);
+        let o = board::neighbors(f)
+            .find(|&n| s.cycle.is_owned(n) && n != board::hq())
+            .or_else(|| board::neighbors(f).find(|&n| s.cycle.is_owned(n)))
+            .unwrap();
+        build_tagged(s, o, tag);
+        (o, f)
+    }
+
+    fn build_tagged(s: &mut GameState, tile: u16, tag: &str) {
+        let tag = crate::data::Tag::named(tag).unwrap();
+        let def = content()
+            .facilities
+            .iter()
+            .find(|d| d.tags.contains(&tag))
+            .unwrap();
+        s.cycle.tile_mut(tile).warden = balance().warden_max;
+        s.cycle.build(tile, &def.id);
+    }
+
+    fn row_of(tag: &str) -> &'static crate::data::ReactionDef {
+        let tag = crate::data::Tag::named(tag).unwrap();
+        content()
+            .rows(crate::data::Occasion::Pass)
+            .find(|r| matches!(&r.row, crate::data::ReactionRow::Pass(p) if p.tag == tag))
+            .unwrap()
+    }
+
+    #[test]
+    fn passing_a_building_gives_its_tag_into_the_next_fight_and_home_clears_it() {
+        let mut s = started(5);
+        let sq = squad(&s);
+        let (o, f) = by_building(&mut s, "guard");
+        let row = row_of("guard");
+        let crate::data::ReactionRow::Pass(p) = &row.row else {
+            unreachable!()
+        };
+        let gift = p.give.unwrap();
+        s.cycle.squad_at_mut(0).route = vec![o, f];
+        let t = s.time;
+        let mut copy = s.clone();
+        let trip = plan_trip(&mut copy, sq, t).unwrap();
+        let at = trip.chain.iter().find(|x| x.tile == o).unwrap();
+        assert_eq!(at.passed, vec![row.id.clone()]);
+        assert_eq!(trip.passed, vec![(o, row.id.clone())]);
+        let (_, input) = trip.inputs.iter().find(|(i, _)| *i == f).unwrap();
+        assert!(input
+            .allies
+            .iter()
+            .all(|a| a.start_tags.contains(&(gift.tag, gift.n))));
+        assert!(trip.results.iter().any(|r| r.tile == f && r.boosted));
+        // Back home, what lasts the trip is gone.
+        set(&mut s, sq, &[o, f]).unwrap();
+        let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;
+        advance(&mut s, end + 1);
+        for o in s.cycle.member_ops(sq) {
+            assert!(o.fighter().tags.iter().all(|(t, _)| t.def().lingers()));
+        }
+    }
+
+    #[test]
+    fn a_gift_for_the_foes_goes_on_one_of_them() {
+        let mut s = started(5);
+        let sq = squad(&s);
+        let (o, f) = by_building(&mut s, "academic");
+        let crate::data::ReactionRow::Pass(p) = &row_of("academic").row else {
+            unreachable!()
+        };
+        let gift = p.give.unwrap();
+        assert_eq!(gift.to, crate::data::GiftTo::Foe);
+        s.cycle.squad_at_mut(0).route = vec![o, f];
+        let t = s.time;
+        let trip = plan_trip(&mut s.clone(), sq, t).unwrap();
+        let (_, input) = trip.inputs.iter().find(|(i, _)| *i == f).unwrap();
+        let marked = input.waves[0]
+            .iter()
+            .filter(|e| e.start_tags.contains(&(gift.tag, gift.n)))
+            .count();
+        assert_eq!(marked, 1);
+    }
+
+    #[test]
+    fn one_kind_of_building_meets_a_squad_once_a_trip_at_the_highest_level() {
+        let mut s = started(5);
+        let (o, f) = by_building(&mut s, "guard");
+        let other = board::neighbors(o).find(|&n| n != f).unwrap();
+        s.cycle.annex(other);
+        build_tagged(&mut s, other, "guard");
+        let route = vec![other, o, f];
+        let rows = crate::mech::reactions::passes(&s.cycle, &route);
+        assert_eq!(
+            rows.iter().map(|(t, _)| *t).collect::<Vec<_>>(),
+            vec![other]
+        );
+        // The one further on is higher: that one.
+        s.cycle.raise_building(o);
+        let rows = crate::mech::reactions::passes(&s.cycle, &route);
+        assert_eq!(rows.iter().map(|(t, _)| *t).collect::<Vec<_>>(), vec![o]);
+        // A building on ground in alert gives nothing.
+        s.cycle.tile_mut(o).warden = 0;
+        let rows = crate::mech::reactions::passes(&s.cycle, &route);
+        assert_eq!(
+            rows.iter().map(|(t, _)| *t).collect::<Vec<_>>(),
+            vec![other]
+        );
     }
 }

@@ -162,6 +162,7 @@
   "view.customize.need_workers": "在岗满 {n} 人才能带新人",
   "view.customize.locked": "本轮有街区连片，或完成一轮之后开放",
   "view.codex.unseen": "？？？",
+  "view.reaction.unknown": "✦ 未知反应 ？",
   "view.routine.src.squad": "{who}·{thing}",
   "view.routine.src.roster": "{who}（未编队）·{thing}",
   "view.routine.src.stash": "仓库·{thing}",
@@ -428,5 +429,6 @@
   "glossary.tile.with_near_gets": "挨着 {tile} 的{name}",
   "glossary.tile.with_near_gives": "让 {tile} 的{name}得到",
   "glossary.tile.with_district": "{name}里叠到 {n} 层",
+  "glossary.tile.with_pass": "小队路过时",
   "glossary.tile.row": "{name}（{with}）→ {effects}"
 }

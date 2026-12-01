@@ -879,6 +879,7 @@ pub fn enemy_gives(e: &crate::data::EnemyDef) -> Vec<Tag> {
 /// - 状态类：编成的小队（连同持有的学说）能让敌人身上出现的（按“要先有”推到不变，含还会碰上
 ///   的敌人自带的、气候给的），队里的东西会挂到自己人身上的，敌人会挂到我方身上的。
 /// - 归属类：自己的地上正在用的建筑带的、地块带的。
+/// - 路过：自己的地上正在用的建筑路过时给的状态类标签（反应表的路过行）。
 ///
 /// 只说“有没有”，不评价该不该选。只读。
 pub fn supplied(state: &GameState) -> BTreeSet<Tag> {
@@ -923,6 +924,12 @@ pub fn supplied(state: &GameState) -> BTreeSet<Tag> {
         out.extend(cy.plot_tags(i));
         if !cy.is_alert(i) {
             out.extend(cy.building_tags(i).iter().copied());
+        }
+        // 路过: what a building of ours gives a squad passing it.
+        for r in crate::mech::reactions::pass_rows(cy, i) {
+            if let crate::data::ReactionRow::Pass(p) = &r.row {
+                out.extend(p.give.map(|g| g.tag));
+            }
         }
     }
     out

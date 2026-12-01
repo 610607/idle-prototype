@@ -232,6 +232,8 @@ pub enum With {
     Near { tile: u16, gets: bool },
     /// 叠到门槛：这一格所在的街区里，这个标签叠到了 `count` 层。
     District { district: u16, count: i32 },
+    /// 路过：小队路过这一格的建筑时（不在 `in_force` 里：路过的时候才碰）。
+    Pass,
 }
 
 /// 这一格眼下正在生效、和它有关的城市里的行（地块详情，docs/design-v2-one-vocabulary.md）：

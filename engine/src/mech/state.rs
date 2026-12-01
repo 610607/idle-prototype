@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 31;
+pub const SAVE_VERSION: u32 = 32;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -437,6 +437,9 @@ pub struct TileResult {
     pub rounds: u32,
     #[serde(default)]
     pub report: Option<u32>,
+    /// Fought with something passing a building of ours gave (`Station::boosted`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub boosted: bool,
 }
 
 /// One tile of a planned trip in walking order, with the party's health after it (整圈连算:
@@ -513,9 +516,12 @@ pub struct Trip {
     /// 暗轨调防: seconds this trip took on top to get the squad to its outpost (`Squad::deploy`).
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub deploy: i64,
-    /// Owned medical buildings passed on the way (each healed the squad once).
+    /// Owned medical buildings passed on the way that healed the squad.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub healed_at: Vec<u16>,
+    /// 路过: the pass rows of the reaction table that went off on the way, where (row ids).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passed: Vec<(u16, String)>,
     /// This trip is a one-off (出击 1 趟): its route and anchors. `None` for a lap of the
     /// standing route.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -936,6 +942,14 @@ pub enum Trace {
         t: i64,
         tile: u16,
         won: bool,
+        /// Fought with something passing a building gave.
+        boosted: bool,
+    },
+    /// 路过: a pass row of the reaction table went off for a squad (the building's origin tag).
+    Pass {
+        t: i64,
+        tile: u16,
+        tag: crate::data::Tag,
     },
     Surge {
         t: i64,
