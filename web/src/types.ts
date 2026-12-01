@@ -329,12 +329,23 @@ export interface TripView {
   stopped: { tile: number; label: string; outcome: Outcome | null; report: number | null; low_hp: boolean } | null;
   forced: boolean;
   patrol: boolean;
-  /** Owned medical buildings passed (each healed the squad). */
+  /** Owned medical buildings passed that healed the squad. */
   healed_at?: number[];
+  /** 路过: the pass rows of the reaction table that went off on the way, in walking order
+   *  (`id` is the row: its card is `reaction.<id>`). */
+  passed?: PassedView[];
   /** 暗轨调防：这一趟为了进驻飞地多走的秒数。 */
   deploy_secs?: number;
   /** This trip is a one-off (出击一趟), not a lap of the standing route. */
   once?: boolean;
+}
+
+/** 路过: one pass row that went off on a trip, and where (engine `client/view.rs` `PassedView`). */
+export interface PassedView {
+  tile: number;
+  label: string;
+  id: string;
+  name: string;
 }
 
 export interface SquadView {
@@ -816,6 +827,48 @@ export interface GarrisonOption {
   warden_gain: number;
 }
 
+/** One tile of a previewed trip (engine `client/api.rs` `RouteStep`). */
+export interface RouteStep {
+  tile: number;
+  label: string;
+  fought: boolean;
+  outcome: Outcome | null;
+  rounds: number;
+  hp_pct?: number;
+  down?: number;
+  healed?: boolean;
+  /** 路过: what the building of ours here gives the squad (the pass rows that go off here). */
+  passed?: PassStep[];
+  /** The fight here is fought with something passing gave (on the party or on a foe). */
+  boosted?: boolean;
+  /** Reactions the fight here is expected to set off. Unknown ones (never in the codex) carry
+   *  no id: `known: false`, `name` is the unknown mark. */
+  reactions?: ReactionHint[];
+}
+
+/** 路过: one pass row going off at a station of a previewed trip (engine `PassStep`). */
+export interface PassStep {
+  id: string;
+  /** Its card: `reaction.<id>`. */
+  term: string;
+  name: string;
+  /** The building's origin tag. */
+  tag: Tag;
+  /** The state tag given, stacks, to whom (`foe`: one foe of the next fight); absent for rows
+   *  that only do something (heal, bank the loot). */
+  gives?: { tag: Tag; n: number; to: 'squad' | 'foe' };
+  effects: string[];
+}
+
+/** A reaction a previewed fight is expected to set off (engine `ReactionHint`). */
+export interface ReactionHint {
+  known: boolean;
+  id?: string;
+  term?: string;
+  name: string;
+  n: number;
+}
+
 /** 出击预演 (`Engine::preview_sortie`): what a `sortie` with these anchors would do now. */
 export interface SortiePreview {
   /** The order would be accepted. */
@@ -826,7 +879,7 @@ export interface SortiePreview {
   /** The whole route, the way between the anchors filled in (empty when refused). */
   route: number[];
   /** `hp_pct`: the party's health after this tile (整圈连算); absent for tiles never reached. */
-  steps: { tile: number; label: string; fought: boolean; outcome: Outcome | null; rounds: number; hp_pct?: number; down?: number; healed?: boolean }[];
+  steps: RouteStep[];
   outcome: Outcome | null;
   minutes: number;
   /** Fixed maps only: the duration in seconds. */
@@ -950,7 +1003,7 @@ export interface TagDef {
 }
 
 /** 场合 of a reaction row (engine `data::Occasion`). */
-export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked';
+export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass';
 
 /** One row of the reaction table on a card (engine `client/glossary.rs` `RowView`). */
 export interface GlossaryRow {
@@ -998,6 +1051,8 @@ export interface TileInfo {
   active: { id: string; term: string; name: string; with: string; tile?: number; effects: string[]; line: string }[];
   /** Reaction ids this tile's tags can still take part in. */
   can: string[];
+  /** 路过: what the building here gives a squad passing it (same shape as `active`). */
+  pass?: { id: string; term: string; name: string; with: string; tile?: number; effects: string[]; line: string }[];
 }
 
 /** 词条卡 (engine `client/glossary.rs` `Term`). */
