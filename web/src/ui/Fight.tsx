@@ -354,14 +354,14 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
   // Reactions that went off this frame; sent up beside their tile after the render.
   // A reaction going off here for the first time is named on the spot, and known everywhere from
   // then on (`noteSeen`), though the engine files it only when the trip comes back.
-  const fresh: { key: string; id: string; tile: number; name: string; effect?: string; tag: Tag }[] = [];
+  const fresh: { key: string; id: string; tile: number; name: string; effect?: string; amount?: number; tag: Tag }[] = [];
   useEffect(() => {
     for (const r of fresh) {
       if (announced.has(r.key)) continue;
       if (announced.size > 256) announced.clear();
       announced.add(r.key);
       noteSeen(game, r.id);
-      fx.emit({ kind: 'reaction', tile: r.tile, name: r.name, effect: r.effect, tag: r.tag });
+      fx.emit({ kind: 'reaction', tile: r.tile, name: r.name, effect: r.effect, amount: r.amount, tag: r.tag });
     }
   });
   const out: React.ReactNode[] = [];
@@ -500,7 +500,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             // Its name and what it did go up beside the tile (`Floats.tsx`): the damage it dealt,
             // else its effect as the card words it.
             const effect = e.amount > 0 ? tr('fx.float.dmg', { n: e.amount }) : (row.by ? row.effects[0] : row.effects[1] ?? row.effects[0]);
-            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, id: row.id, tile, name: row.name, effect, tag: b });
+            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, id: row.id, tile, name: row.name, effect, amount: e.amount > 0 ? e.amount : undefined, tag: b });
             if (age < RX_CLASH && !calm) {
               // The two tags close in on each other; everything else holds.
               const q = age / RX_CLASH;

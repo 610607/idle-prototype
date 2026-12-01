@@ -65,6 +65,26 @@ function savedZoom(): number | null {
 /** A length in screen pixels on the device grid. */
 const dev = (v: number) => Math.round(v * dpr()) / dpr();
 
+/** Where, on screen, what covers the bottom of the map starts: the bar, the plan or a sheet over
+ *  the map, else the nav keys. */
+function coverTop(el: HTMLElement): number {
+  const dock = el.closest('.stage')?.querySelector('.dock');
+  const play = dock?.querySelector('.dock-play')?.getBoundingClientRect();
+  if (play && play.height > 0) return play.top;
+  return dock?.getBoundingClientRect().top ?? el.getBoundingClientRect().bottom;
+}
+
+/** The part of the map left in sight between the pills at the top and what covers the bottom. */
+function clearRect(el: HTMLElement): { left: number; right: number; top: number; bottom: number } {
+  const er = el.getBoundingClientRect();
+  const pills = el.closest('.stage')?.querySelector('.pills')?.getBoundingClientRect();
+  const top = Math.max(er.top, pills?.bottom ?? er.top);
+  return { left: er.left, right: er.right, top, bottom: Math.max(top + 1, Math.min(er.bottom, coverTop(el))) };
+}
+
+/** Rough extent of what stands on a tile (a bust, a building), around its centre, in map pixels. */
+const BODY = { half: 20, up: 42, down: 4 };
+
 /** District paint; the values live in style.css (--wash-0 … --wash-9). */
 export const WASH = Array.from({ length: 10 }, (_, k) => `var(--wash-${k})`);
 
@@ -143,6 +163,34 @@ function knownBounds(tiles: TileView[]): { x: number; y: number; w: number; h: n
   const side = Math.min(w, h, Math.max(FRAME_MIN, x1 - x0 + 1 + FRAME_MARGIN * 2, y1 - y0 + 1 + FRAME_MARGIN * 2));
   const fit = (lo: number, hi: number, n: number) => Math.max(0, Math.min(n - side, Math.round((lo + hi) / 2 - (side - 1) / 2)));
   return { x: fit(x0, x1, w), y: fit(y0, y1, h), w: side, h: side };
+}
+
+/** Our ground and one ring of tiles around it (inside the drawn rectangle `b`), as a map-pixel box
+ *  with room for what stands on it: what the map opens on. Null before anything is ours. */
+function homeBox(tiles: TileView[], b: { x: number; y: number; w: number; h: number }) {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const t of tiles) {
+    if (!t.owned) continue;
+    const [x, y] = xy(t.i);
+    for (const [dx, dy] of [
+      [-1, -1],
+      [1, 1],
+    ] as const) {
+      const [gx, gy] = [Math.max(b.x, Math.min(b.x + b.w - 1, x + dx)), Math.max(b.y, Math.min(b.y + b.h - 1, y + dy))];
+      const [cx, cy] = gridPt(gx, gy);
+      [x0, y0, x1, y1] = [Math.min(x0, cx), Math.min(y0, cy), Math.max(x1, cx), Math.max(y1, cy)];
+    }
+    // the other two corners of the ring (the diamond's left and right)
+    for (const [gx, gy] of [
+      [Math.max(b.x, x - 1), Math.min(b.y + b.h - 1, y + 1)],
+      [Math.min(b.x + b.w - 1, x + 1), Math.max(b.y, y - 1)],
+    ]) {
+      const [cx, cy] = gridPt(gx!, gy!);
+      [x0, y0, x1, y1] = [Math.min(x0, cx), Math.min(y0, cy), Math.max(x1, cx), Math.max(y1, cy)];
+    }
+  }
+  if (!Number.isFinite(x0)) return null;
+  return { x: x0 - SX, y: y0 - SY - BODY.up, w: x1 - x0 + 2 * SX, h: y1 - y0 + 2 * SY + BODY.up + 8 };
 }
 
 /** The map-pixel rectangle the drawn tiles take, with room for what stands on them. */
@@ -296,14 +344,20 @@ export function Board() {
     const m = svg?.getScreenCTM();
     if (!svg || !m) return null;
     const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+    // Everything under the point, front to back. What has thinned out to show the ground behind
+    // it (`veiled`, our buildings under the 行军镜头) does not take a tap on its upper body.
+    const hits: { x: TileView; body: boolean }[] = [];
     for (let k = shown.length - 1; k >= 0; k--) {
       const x = shown[k]!;
       const [cx, cy] = seat(x);
-      const tall = !!tilePiece(x, game);
-      if (onDiamond(p.x, p.y, cx, cy)) return x;
-      if (tall && Math.abs(p.x - cx) <= 16 && p.y >= cy - 40 && p.y <= cy) return x;
+      const piece = tilePiece(x, game);
+      if (onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
+      else if (piece && !veiled.has(x.i) && !(lens && piece.kind === 'building') && Math.abs(p.x - cx) <= 16 && p.y >= cy - 40 && p.y <= cy) hits.push({ x, body: true });
     }
-    return null;
+    const first = hits[0];
+    // 点穿: a tap on the upper body of the tile already selected goes through to the ground behind.
+    if (first?.body && !plan && first.x.i === selectedTile) return hits.find((h) => !h.body && h.x.i !== first.x.i)?.x ?? first.x;
+    return first?.x ?? null;
   };
   const [hover, setHover] = useState<number | null>(null);
 
@@ -322,13 +376,24 @@ export function Board() {
   const drawn = useRef<{ x: number; y: number } | null>(null);
   const [zoom, setZoom] = useState(() => savedZoom() ?? 0);
   const zoomRef = useRef(zoom);
-  // The first zoom: the one remembered, else the largest that fits the board across the screen.
+  // What the map opens on: our ground and one ring around it (the whole drawn board before
+  // anything is ours).
+  const home = useMemo(() => homeBox(tiles, b), [tiles, b]);
+  const homeRef = useRef(home);
+  homeRef.current = home;
+  /** The largest whole zoom that fits a map-pixel box in sight (between the pills and the bar). */
+  const fitZoom = (box: { w: number; h: number }, el: HTMLElement | null, widthOnly = false): number => {
+    const lv = zoomLevels();
+    const c = el ? clearRect(el) : { left: 0, right: 390, top: 0, bottom: 600 };
+    const [w, h] = [c.right - c.left - 16, c.bottom - c.top - 16];
+    return [...lv].reverse().find((x) => box.w * x <= w && (widthOnly || box.h * x <= h)) ?? lv[0]!;
+  };
+  // The first zoom: the one remembered, else the largest that shows our ground and a ring around
+  // it in sight; the minus key (and 全图) still go out to the whole board.
   useLayoutEffect(() => {
     if (zoomRef.current) return;
     const el = scrollRef.current;
-    const width = el?.clientWidth || 390;
-    const lv = zoomLevels();
-    const z = [...lv].reverse().find((x) => vb.w * x <= width - 16) ?? lv[0]!;
+    const z = home ? fitZoom(home, el) : fitZoom(vb, el, true);
     zoomRef.current = z;
     setZoom(z);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -344,6 +409,7 @@ export function Board() {
     anchor.current = { u: (px - sr.left) / zoomRef.current, v: (py - sr.top) / zoomRef.current, cx: px, cy: py };
     zoomRef.current = next;
     setZoom(next);
+    setWhole(false);
     if (!keep) return;
     try {
       localStorage.setItem(ZOOM_KEY, String(next));
@@ -360,16 +426,55 @@ export function Board() {
     el.scrollTop += sr.top + a.v * zoom - a.cy;
   }, [zoom]);
 
+  /** Bring map point (mx, my) to the middle of what is in sight, at zoom `z`. */
+  const look = (mx: number, my: number, z: number) => {
+    const [el, svg] = [scrollRef.current, svgRef.current];
+    if (!el || !svg) return;
+    const c = clearRect(el);
+    const [px, py] = [(c.left + c.right) / 2, (c.top + c.bottom) / 2];
+    if (z !== zoomRef.current) {
+      anchor.current = { u: mx - vb.x, v: my - vb.y, cx: px, cy: py };
+      zoomRef.current = z;
+      setZoom(z);
+      try {
+        localStorage.setItem(ZOOM_KEY, String(z));
+      } catch {
+        // not remembered
+      }
+      return;
+    }
+    const sr = svg.getBoundingClientRect();
+    el.scrollBy({ left: Math.round(sr.left + (mx - vb.x) * z - px), top: Math.round(sr.top + (my - vb.y) * z - py), behavior: 'smooth' });
+  };
+  /** 全图: the whole drawn board in sight (as far as the zoom goes), then back to our ground. */
+  const [whole, setWhole] = useState(false);
+  const toggleWhole = () => {
+    const el = scrollRef.current;
+    const box = !whole || !home ? vb : home;
+    const z = !whole || !home ? fitZoom(vb, el) : fitZoom(home, el);
+    look(box.x + box.w / 2, box.y + box.h / 2, z);
+    setWhole(!whole && !!home);
+  };
+
   // Room on every side, in whole screen pixels, so any tile can be pulled clear of the pills, the
-  // bar and an open sheet (style.css has the same in viewport units as a first guess).
-  const [pad, setPad] = useState<[number, number] | null>(null);
+  // bar and an open sheet (style.css has the same in viewport units as a first guess). Below, the
+  // room grows by what covers the map's bottom (the bar, the plan): the last row can still be
+  // pulled up into the part left in sight above it.
+  const [pad, setPad] = useState<{ x: number; top: number; bottom: number } | null>(null);
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const fit = () => setPad([dev(el.clientWidth * 0.45), dev(el.clientHeight * 0.45)]);
+    const fit = () => {
+      const h = el.clientHeight;
+      const cover = Math.max(0, el.getBoundingClientRect().bottom - coverTop(el));
+      const next = { x: dev(el.clientWidth * 0.45), top: dev(h * 0.45), bottom: dev(Math.max(h * 0.45, cover + (h - cover) * 0.45)) };
+      setPad((p) => (p && p.x === next.x && p.top === next.top && p.bottom === next.bottom ? p : next));
+    };
     fit();
+    const dock = el.closest('.stage')?.querySelector('.dock');
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
     ro?.observe(el);
+    if (dock) ro?.observe(dock);
     return () => ro?.disconnect();
   }, []);
 
@@ -469,8 +574,15 @@ export function Board() {
   // The chosen tile stays in sight: when the bar or the sheet over the bottom of the map (or the
   // pills at the top) would cover it, the map slides just far enough to clear it.
   // While planning, what is kept in sight is the whole plan: its anchors and the way between them.
+  // A station picked on the route strip is what has to be in sight then.
   const planStart = plan ? planHome(view, planRoute) : undefined;
-  const keptTiles = plan ? [...plan.anchors, ...planRoute, ...(planStart !== undefined ? [planStart] : [])] : selectedTile !== null ? [selectedTile] : [];
+  const keptTiles = plan
+    ? plan.sel !== undefined && onRoute.has(plan.sel)
+      ? [plan.sel]
+      : [...plan.anchors, ...planRoute, ...(planStart !== undefined ? [planStart] : [])]
+    : selectedTile !== null
+      ? [selectedTile]
+      : [];
   const kept = keptTiles.length
     ? keptTiles.map(iso).reduce(([x0, y0, x1, y1], [x, y]) => [Math.min(x0, x - SX), Math.min(y0, y - SY - 40), Math.max(x1, x + SX), Math.max(y1, y + SY + 24)], [Infinity, Infinity, -Infinity, -Infinity])
     : null;
@@ -479,8 +591,7 @@ export function Board() {
     const el = scrollRef.current;
     if (!el || kept === null) return;
     const [x0, y0, x1, y1] = kept;
-    const stage = el.closest('.stage');
-    const dock = stage?.querySelector('.dock');
+    const dock = el.closest('.stage')?.querySelector('.dock');
     const reveal = () => {
       const svg = svgRef.current;
       const m = svg?.getScreenCTM();
@@ -489,10 +600,10 @@ export function Board() {
       const z = new DOMPoint(x1, y1).matrixTransform(m);
       const er = el.getBoundingClientRect();
       const pad = 12;
-      const top = (stage?.querySelector('.pills')?.getBoundingClientRect().bottom ?? er.top) + pad;
-      const cover = dock?.querySelector('.dock-play')?.getBoundingClientRect().top ?? dock?.getBoundingClientRect().top ?? er.bottom;
+      const c = clearRect(el);
+      const top = c.top + pad;
       // A sheet taller than the room left for the map: the tile goes right under the pills.
-      const bottom = Math.max(top + (z.y - a.y), Math.min(er.bottom, cover) - pad);
+      const bottom = Math.max(top + (z.y - a.y), c.bottom - pad);
       // Taller or wider than the room: its top (left) edge wins.
       const dy = z.y > bottom ? Math.min(z.y - bottom, a.y - top) : a.y < top ? a.y - top : 0;
       const dx = z.x > er.right - pad ? Math.min(z.x - (er.right - pad), a.x - (er.left + pad)) : a.x < er.left + pad ? a.x - (er.left + pad) : 0;
@@ -505,7 +616,8 @@ export function Board() {
       cancelAnimationFrame(raf);
       ro?.disconnect();
     };
-  }, [keptKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Again once the room below has grown with the bar (the last rows can then come up).
+  }, [keptKey, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || !zoom || !pad) return;
@@ -516,13 +628,16 @@ export function Board() {
       el.scrollTop += (before.y - vb.y) * zoomRef.current;
       return;
     }
+    // Our ground (and a ring around it) in the middle of what is in sight; else the headquarters.
     const hq = tiles.find((x) => x.terrain === 'hq');
     const svg = svgRef.current;
-    if (!hq || !svg) return;
-    const [cx, cy] = iso(hq.i);
-    const [sr, er] = [svg.getBoundingClientRect(), el.getBoundingClientRect()];
-    el.scrollLeft += Math.round(sr.left - er.left + (cx - vb.x) * zoomRef.current - el.clientWidth / 2);
-    el.scrollTop += Math.round(sr.top - er.top + (cy - vb.y) * zoomRef.current - el.clientHeight / 2);
+    const h = homeRef.current;
+    if ((!hq && !h) || !svg) return;
+    const [cx, cy] = h ? [h.x + h.w / 2, h.y + h.h / 2] : iso(hq!.i);
+    const sr = svg.getBoundingClientRect();
+    const c = clearRect(el);
+    el.scrollLeft += Math.round(sr.left + (cx - vb.x) * zoomRef.current - (c.left + c.right) / 2);
+    el.scrollTop += Math.round(sr.top + (cy - vb.y) * zoomRef.current - (c.top + c.bottom) / 2);
   }, [vb.x, vb.y, zoom > 0, pad !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const z = zoom || 1;
@@ -536,6 +651,30 @@ export function Board() {
     const info = glossary.tiles.find((x) => x.tile === i);
     return [...new Set((info?.tags ?? []).filter((x) => x.from === 'foe' || x.from === 'weather').map((x) => x.tag))];
   };
+  // What stands in front of the tiles being looked at (the selected one; the plan's) and hides
+  // them thins out, and lets a tap through to the ground behind it.
+  const veiled = useMemo(() => {
+    const targets = new Set(plan ? [...plan.anchors, ...planRoute, ...(plan.sel !== undefined ? [plan.sel] : [])] : selectedTile !== null ? [selectedTile] : []);
+    const out = new Set<number>();
+    if (!targets.size) return out;
+    const order = new Map(shown.map((x, k) => [x.i, k]));
+    const tall = (x: TileView) => !!tilePiece(x, game);
+    for (const ti of targets) {
+      const t = tiles[ti];
+      const k = order.get(ti);
+      if (!t || k === undefined) continue;
+      const [tx, ty] = seat(t);
+      // the target's ground, and its own piece when it has one
+      const top = ty - (tall(t) ? BODY.up : 12);
+      for (const p of shown.slice(k + 1)) {
+        if (targets.has(p.i) || !tall(p)) continue;
+        const [px, py] = seat(p);
+        if (Math.abs(px - tx) < BODY.half + SX - 8 && py - BODY.up < ty + 12 && py + BODY.down > top) out.add(p.i);
+      }
+    }
+    return out;
+  }, [plan, planRoute.join(','), selectedTile, shown, tiles, game]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const plates = shown.filter((x) => {
     const p = tilePiece(x, game);
     if (p?.kind !== 'enemy' || fighting.has(x.i) || x.claimable) return false;
@@ -580,12 +719,15 @@ export function Board() {
     const soon = x.next_surge !== undefined && x.next_surge - now < 1800;
     const ghost = piece?.kind === 'enemy' && x.claimable;
     const faded = lens && ((piece?.kind === 'building' && x.terrain !== 'hq') || (piece?.kind === 'enemy' && !onRoute.has(x.i)));
+    const veil = veiled.has(x.i);
     standing.push(
-      <g key={x.i} pointerEvents="none">
-        {piece?.kind === 'building' ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={faded ? 0.4 : undefined} /> : null}
-        {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} cx={cx} cy={cy} opacity={ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
+      <g key={x.i} pointerEvents="none" className={veil ? 'veiled' : undefined}>
+        {piece?.kind === 'building' ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
+        {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
         {piece?.kind === 'mark' ? (
-          <MarkPiece icon={piece.icon} cx={cx} cy={cy} color={x.terrain === 'special' ? COL.hazard : COL.rift} />
+          <g opacity={veil ? 0.35 : undefined}>
+            <MarkPiece icon={piece.icon} cx={cx} cy={cy} color={x.terrain === 'special' ? COL.hazard : COL.rift} />
+          </g>
         ) : null}
         {/* wardenship: progress toward claim on unowned tiles, stability on owned ones, at the tile's front */}
         {x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq' && (x.owned || x.warden > 0) ? (
@@ -629,8 +771,10 @@ export function Board() {
   const hovered = hover !== null ? tiles[hover] : undefined;
   return (
     <div className="board-frame">
-      <div className="board-scroll" ref={scrollRef} style={pad ? { padding: `${pad[1]}px ${pad[0]}px` } : undefined}>
-        <div className="board-world" style={{ width: W, height: H }}>
+      {/* The room goes round the board as its margin, not as the scroller's padding: the room below
+          can be more than the screen is tall once a plan covers half of it. */}
+      <div className="board-scroll" ref={scrollRef} style={pad ? { padding: 0 } : undefined}>
+        <div className="board-world" style={{ width: W, height: H, ...(pad ? { margin: `${pad.top}px ${pad.x}px ${pad.bottom}px` } : null) }}>
           <svg
             ref={svgRef}
             className="board"
@@ -677,6 +821,22 @@ export function Board() {
 
             {/* squads on the move, fights played back on their tiles */}
             <FightLayer game={game} view={view} />
+
+            {/* the tile looked at, over whatever stands on it: its ground ring again, and a
+                seal-red marker over its head */}
+            {(() => {
+              const at = plan ? (plan.sel !== undefined && onRoute.has(plan.sel) ? plan.sel : null) : selectedTile;
+              const x = at !== null ? tiles[at] : undefined;
+              if (!x || placing) return null;
+              const [cx, cy] = seat(x);
+              const tall = !!tilePiece(x, game);
+              return (
+                <g pointerEvents="none" className="sel-mark">
+                  {tall ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--seal" opacity={0.9} /> : null}
+                  <SelCaret cx={cx} cy={cy - (tall ? BODY.up + 8 : SY + 6)} />
+                </g>
+              );
+            })()}
           </svg>
           {/* clear lettering over the pixels: the plan's numbered stops, the enemies' tag plates */}
           <div className="board-marks">
@@ -713,6 +873,13 @@ export function Board() {
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, -1))} disabled={zoom <= zoomLevels()[0]!} aria-label={t('board.zoom.out')} title={t('board.zoom.out')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2z" fill="currentColor" /></svg>
         </button>
+        <button type="button" onClick={toggleWhole} aria-pressed={whole} aria-label={t(whole ? 'board.zoom.home' : 'board.zoom.whole')} title={t(whole ? 'board.zoom.home' : 'board.zoom.whole')}>
+          {whole ? (
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M7 1l6 5h-2v7H8V9H6v4H3V6H1z" fill="currentColor" /></svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M1 1h5v2H3v3H1zM8 1h5v5h-2V3H8zM1 8h2v3h3v2H1zM11 8h2v5H8v-2h3z" fill="currentColor" /></svg>
+          )}
+        </button>
       </div>
     </div>
   );
@@ -721,6 +888,22 @@ export function Board() {
 /** The art for a 邻格联动 stud (plus or minus). */
 function artPin(up: boolean) {
   return artFor(up ? 'pin-plus' : 'pin-minus');
+}
+
+/** The marker over the tile looked at: a seal-red stair triangle pointing down at (cx, cy), with
+ *  a dark rim so it reads over any ground. */
+function SelCaret({ cx, cy }: { cx: number; cy: number }) {
+  const rows = [11, 9, 7, 5, 3, 1];
+  return (
+    <g className="sel-caret">
+      {rows.map((w, k) => (
+        <rect key={'o' + k} x={cx - (w + 2) / 2} y={cy - rows.length + k - 1} width={w + 2} height={2} fill={COL.sunk} />
+      ))}
+      {rows.map((w, k) => (
+        <rect key={k} x={cx - w / 2} y={cy - rows.length + k} width={w} height={1} fill="var(--seal)" />
+      ))}
+    </g>
+  );
 }
 
 /** A small pixel pennant (a stair triangle) hanging from (cx, cy). */

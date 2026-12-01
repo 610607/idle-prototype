@@ -19,10 +19,14 @@ export function CodexPanel({ open: start }: { open?: string }) {
   const g = useGlossary();
   const [open, setOpen] = useState<string | null>(start ?? null);
   const groups = g.terms.filter((x) => x.kind === 'at' && x.groups?.length);
-  const battle = groups.flatMap((x) => x.groups!).filter((gr) => gr.at === 'target').flatMap((gr) => gr.rows);
-  const found = battle.filter((r) => r.known).length;
+  // The battle rows counted apart: the base table, and the second-stage rows research added.
+  const battle = groups.flatMap((x) => x.groups!).filter((gr) => gr.at === 'target');
+  const base = battle.filter((gr) => !gr.research).flatMap((gr) => gr.rows);
+  const added = battle.filter((gr) => gr.research).flatMap((gr) => gr.rows);
+  const count = (rows: GlossaryRow[]) => ({ found: rows.filter((r) => r.known).length, total: rows.length });
+  const hint = added.length ? `${t('codex.hint', count(base))}${t('panels.sep.list')}${t('codex.hint_research', count(added))}` : t('codex.hint', count(base));
   return (
-    <Section id="codex-panel" title={t('codex.title')} icon="trait-book" tone="rift" hint={t('codex.hint', { found, total: battle.length })}>
+    <Section id="codex-panel" title={t('codex.title')} icon="trait-book" tone="rift" hint={hint}>
       <div className="tiny faint" style={{ marginBottom: 6 }}>
         {t('codex.note')}
       </div>

@@ -201,23 +201,35 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           ) : null}
         </div>
       </div>
-      {loop.length ? <div className="small faint">{t('panels.squad.route_list', { tiles: label(loop) })}</div> : null}
-      {trip ? <Bar value={now - trip.start} max={trip.end - trip.start} /> : null}
-      {trip ? <PassedLine passed={trip.passed} label={t('panels.squad.passed_now')} /> : <PassedLine passed={s.last?.passed} label={t('panels.squad.passed_last')} />}
-      {s.last ? (
-        <div className={'small ' + (s.last.outcome === 'victory' ? 'good' : 'bad')}>
-          {s.last.results.length
-            ? t('panels.squad.last_results', { outcome: OUTCOME_NAMES[s.last.outcome], results: s.last.results.map((r) => r.label).join(t('panels.sep.list')) })
-            : t('panels.squad.last_patrol', { outcome: OUTCOME_NAMES[s.last.outcome] })}
-          {s.last.forced ? t('panels.squad.forced') : null}
-          {s.last.healed_at?.length ? t('panels.squad.healed_at', { tiles: s.last.healed_at.map((i) => view.tiles[i]!.label).join(t('panels.sep.list')) }) : null}
-          {resKeys().filter((k) => (s.last!.loot[k] ?? 0) > 0).map((k) => (
-            <span key={k} className="res-item loot">
-              <Icon id={resIcon(k)} size={16} />
-              <span className="num">+{s.last!.loot[k]}</span>
-            </span>
-          ))}
-        </div>
+      {/* 行程: the standing route, what this trip (or the last) passed and how the last one went;
+          folded, so the card shows the board and its plates first */}
+      {loop.length || trip || s.last ? (
+        <details className="squad-trip">
+          <summary>
+            <Icon id="route" size={16} />
+            {t('panels.squad.trip')}
+          </summary>
+          <div className="stack" style={{ gap: 6 }}>
+            {trip ? <Bar value={now - trip.start} max={trip.end - trip.start} /> : null}
+            {loop.length ? <div className="small faint">{t('panels.squad.route_list', { tiles: label(loop) })}</div> : null}
+            {trip ? <PassedLine passed={trip.passed} label={t('panels.squad.passed_now')} /> : <PassedLine passed={s.last?.passed} label={t('panels.squad.passed_last')} />}
+            {s.last ? (
+              <div className={'small ' + (s.last.outcome === 'victory' ? 'good' : 'bad')}>
+                {s.last.results.length
+                  ? t('panels.squad.last_results', { outcome: OUTCOME_NAMES[s.last.outcome], results: s.last.results.map((r) => r.label).join(t('panels.sep.list')) })
+                  : t('panels.squad.last_patrol', { outcome: OUTCOME_NAMES[s.last.outcome] })}
+                {s.last.forced ? t('panels.squad.forced') : null}
+                {s.last.healed_at?.length ? t('panels.squad.healed_at', { tiles: s.last.healed_at.map((i) => view.tiles[i]!.label).join(t('panels.sep.list')) }) : null}
+                {resKeys().filter((k) => (s.last!.loot[k] ?? 0) > 0).map((k) => (
+                  <span key={k} className="res-item loot">
+                    <Icon id={resIcon(k)} size={16} />
+                    <span className="num">+{s.last!.loot[k]}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </details>
       ) : null}
       {stop ? (
         <div className="row wrap small warn stop-line" style={{ gap: 6 }}>

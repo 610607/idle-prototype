@@ -2,7 +2,7 @@
 // stocks, the current goal (a ring) and a menu; at the bottom sit one line for what the squads are
 // doing, one line for what to do next, the action bar (the selected tile's one main action) and a
 // small tab pill that shows a peek on a long press. Everything shows one line and opens in place.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { PendingView, SquadView, View } from '../types';
@@ -28,35 +28,49 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
   const pct = goal ? Math.min(1, goal.have / Math.max(1, goal.need)) : 0;
   const R = 15;
   const C = 2 * Math.PI * R;
-  return (
-    <div className="pills">
-      <div className="pill res-pill">
+  // The stocks shown: our ground, every resource that has something going on, the power.
+  const stocks = resKeys()
+    .map((k, i) => ({ k, i, have: view.resources[k] ?? 0, cap: game.balance.storage_cap[k] ?? 0 }))
+    .filter((x) => !(sparse && x.k !== resWith('currency') && !x.have && !view.income[x.i]));
+  const items: { key: string; node: ReactNode }[] = [
+    {
+      key: 'land',
+      node: (
         <Gauge value={land} res="land" className="res-item land" title={t('app.res.land')}>
           <Icon id="garrison" />
           <span className="num">{land}</span>
         </Gauge>
-        {resKeys().map((k, i) => {
-          const cap = game.balance.storage_cap[k] ?? 0;
-          const have = view.resources[k] ?? 0;
-          if (sparse && k !== resWith('currency') && !have && !view.income[i]) return null;
-          const full = have >= cap;
-          return (
-            <Gauge key={k} value={have} res={k} className={'res-item' + (full ? ' bad' : '')} title={full ? t('app.res.full', { name: resName(k), cap }) : resName(k)}>
-              <Icon id={resIcon(k)} />
-              <span className="num">{have}</span>
-              {view.income[i] ? <span className="rate">{fmtIncome(view, view.income[i]!)}</span> : null}
-            </Gauge>
-          );
-        })}
-        {view.power ? (
-          <span className={'res-item ' + (view.power[0] < view.power[1] ? 'bad' : '')} title={t('app.res.power')}>
-            <Icon id="power" />
-            <span className="num">
-              {view.power[0]}/{view.power[1]}
-            </span>
-          </span>
-        ) : null}
-      </div>
+      ),
+    },
+    ...stocks.map(({ k, i, have, cap }) => ({
+      key: k,
+      node: (
+        <Gauge value={have} res={k} className={'res-item' + (have >= cap ? ' bad' : '')} title={have >= cap ? t('app.res.full', { name: resName(k), cap }) : resName(k)}>
+          <Icon id={resIcon(k)} />
+          <span className="num">{have}</span>
+          {view.income[i] ? <span className="rate">{fmtIncome(view, view.income[i]!)}</span> : null}
+        </Gauge>
+      ),
+    })),
+    ...(view.power
+      ? [
+          {
+            key: 'power',
+            node: (
+              <span className={'res-item ' + (view.power[0] < view.power[1] ? 'bad' : '')} title={t('app.res.power')}>
+                <Icon id="power" />
+                <span className="num">
+                  {view.power[0]}/{view.power[1]}
+                </span>
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <div className="pills">
+      <ResPill items={items} stocks={stocks} land={land} />
       <IdlePill />
       {goal ? (
         <button className="pill round goal-ring" onClick={onGoal} title={t('now.goal', { name: goal.name, cond: goal.cond })} aria-label={t('now.goal', { name: goal.name, cond: goal.cond })}>
@@ -110,6 +124,93 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** The stocks on their plaque: an icon and a number each, as many as fit in one line; the rest
+ *  wait behind a "+n" at the end. A tap opens all of them with their names, caps and rates. */
+function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNode }[]; stocks: { k: string; i: number; have: number; cap: number }[]; land: number }) {
+  const { view } = useCtx();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  const [fit, setFit] = useState(items.length);
+  const keys = items.map((x) => x.key).join(',');
+  // How many fit: measured with all of them laid out (the hidden ones keep their width).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const slots = [...el.querySelectorAll<HTMLElement>(':scope > .res-slot')];
+      const more = el.querySelector<HTMLElement>(':scope > .res-more');
+      const cs = getComputedStyle(el);
+      const gap = parseFloat(cs.columnGap) || 0;
+      const room = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      const widths = slots.map((s) => s.offsetWidth);
+      const all = widths.reduce((a, w) => a + w, 0) + gap * Math.max(0, widths.length - 1);
+      let n = widths.length;
+      if (all > room + 0.5) {
+        const tail = (more?.offsetWidth ?? 28) + gap;
+        let used = 0;
+        n = 0;
+        while (n < widths.length && used + widths[n]! + (n ? gap : 0) + tail <= room + 0.5) used += widths[n++]! + (n > 1 ? gap : 0);
+      }
+      setFit((f) => (f === n ? f : n));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [keys, view.revision]);
+  const hidden = items.length - fit;
+  return (
+    <>
+      <button ref={ref} className="pill res-pill" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t('shell.res.all')} title={t('shell.res.all')}>
+        {items.map((x, k) => (
+          <span key={x.key} className={'res-slot' + (k >= fit ? ' res-off' : '')} aria-hidden={k >= fit || undefined}>
+            {x.node}
+          </span>
+        ))}
+        {/* how many more: three dots and the count (not "+n": the idle pill next door counts gains that way) */}
+        <span className={'res-more num' + (hidden > 0 ? '' : ' res-off')} title={t('shell.res.more', { n: Math.max(1, hidden) })}>
+          <span className="dots" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+          {Math.max(1, hidden)}
+        </span>
+      </button>
+      {open ? (
+        <>
+          <div className="scrim clear" onClick={() => setOpen(false)} />
+          <div className="menu-pop res-pop" role="dialog" aria-label={t('shell.res.all')}>
+            <div className="res-row">
+              <Icon id="garrison" size={16} />
+              <span className="grow">{t('app.res.land')}</span>
+              <span className="num">{land}</span>
+            </div>
+            {stocks.map(({ k, i, have, cap }) => (
+              <div key={k} className={'res-row' + (have >= cap ? ' bad' : '')}>
+                <Icon id={resIcon(k)} size={16} />
+                <span className="grow">{resName(k)}</span>
+                <span className="num">{t('shell.res.have_cap', { have, cap })}</span>
+                <span className="num res-rate">{view.income[i] ? fmtIncome(view, view.income[i]!) : ''}</span>
+              </div>
+            ))}
+            {view.power ? (
+              <div className={'res-row' + (view.power[0] < view.power[1] ? ' bad' : '')}>
+                <Icon id="power" size={16} />
+                <span className="grow">{t('app.res.power')}</span>
+                <span className="num">
+                  {view.power[0]}/{view.power[1]}
+                </span>
+                <span className="res-rate" />
+              </div>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+    </>
   );
 }
 

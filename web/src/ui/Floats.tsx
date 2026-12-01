@@ -133,6 +133,8 @@ interface Float {
   tile: number;
   name: string;
   effect?: string;
+  /** The damage it dealt, summed over the times counted in `n`. */
+  amount?: number;
   tag?: Tag;
   /** When it starts rising (ms, `performance.now`). */
   at: number;
@@ -166,9 +168,16 @@ export function BoardFloats({ scrollRef, point, half }: { scrollRef: RefObject<H
       setList((l) => {
         const live = l.filter((f) => f.at + LIFE_MS > now);
         const waiting = live.find((f) => f.tile === e.tile && f.name === e.name && f.at > now);
-        if (waiting) return live.map((f) => (f === waiting ? { ...f, n: f.n + 1 } : f));
+        // The same one again while it waits: one word, its count up and its damage the sum of
+        // both ("短路×2 −24" is what the two did together).
+        if (waiting)
+          return live.map((f) => {
+            if (f !== waiting) return f;
+            const amount = f.amount !== undefined || e.amount !== undefined ? (f.amount ?? 0) + (e.amount ?? 0) : undefined;
+            return { ...f, n: f.n + 1, amount, effect: amount !== undefined ? t('fx.float.dmg', { n: amount }) : f.effect };
+          });
         const last = Math.max(now, ...live.filter((f) => f.tile === e.tile).map((f) => f.at + STAGGER_MS));
-        return [...live, { id: ++seq.current, tile: e.tile, name: e.name, effect: e.effect, tag: e.tag, at: last, delay: last - now, n: 1 }];
+        return [...live, { id: ++seq.current, tile: e.tile, name: e.name, effect: e.effect, amount: e.amount, tag: e.tag, at: last, delay: last - now, n: 1 }];
       });
     };
     return fx.on(add);

@@ -142,6 +142,9 @@ export function PlanBar() {
             {t('shell.bar.switch')}
           </button>
         ) : null}
+        <button className="btn small ghost plan-cancel" onClick={done}>
+          {t('plan.cancel')}
+        </button>
       </div>
       {/* The head and the orders stay put; what is between scrolls when the bar runs out of room. */}
       <div className="plan-body">
@@ -188,9 +191,6 @@ export function PlanBar() {
             {t('plan.clear_loop')}
           </button>
         ) : null}
-        <button className="btn small ghost" onClick={done}>
-          {t('plan.cancel')}
-        </button>
       </div>
     </div>
   );

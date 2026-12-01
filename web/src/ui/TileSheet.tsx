@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 // `t` is the tile throughout this file, so the text lookup goes by `tr`.
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 import { Icon } from '../icons';
 import { board, xy } from '../board';
 import type { Command, DefendRowView, Dial, DryRun, GarrisonOption, MusterView, TileView, View } from '../types';
@@ -143,6 +143,32 @@ export function TileTagsBrief({ tile }: { tile: number }) {
   );
 }
 
+/** A line from the engine with the buildings it names (`ids`: facility ids, any may be missing)
+ *  opening their cards: each name's first occurrence becomes a link. */
+function FacilityNames({ text, ids }: { text: string; ids: (string | undefined)[] }) {
+  const g = useGlossary();
+  const names = [...new Set(ids)]
+    .map((id) => (id ? g.terms.find((x) => x.id === `facility.${id}`) : undefined))
+    .filter((x): x is NonNullable<typeof x> => !!x && !!x.name && text.includes(x.name))
+    .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name));
+  if (!names.length) return <>{text}</>;
+  const out: React.ReactNode[] = [];
+  let at = 0;
+  for (const x of names) {
+    const k = text.indexOf(x.name, at);
+    if (k < 0) continue;
+    out.push(text.slice(at, k));
+    out.push(
+      <Term key={x.id} id={x.id}>
+        {x.name}
+      </Term>,
+    );
+    at = k + x.name.length;
+  }
+  out.push(text.slice(at));
+  return <>{out}</>;
+}
+
 const FROM_KEY = {
   building: 'tile.tags.from.building',
   plot: 'tile.tags.from.plot',
@@ -156,7 +182,7 @@ const FROM_KEY = {
  *  reactions its tags can still take part in. From the glossary (`client/links.rs`); the plot's
  *  old use and the building's 邻格联动 live here only. No gain worked out for an empty plot. */
 function TileTagsBlock({ t }: { t: TileView }) {
-  const { game } = useCtx();
+  const { game, view } = useCtx();
   const g = useGlossary();
   const info = g.tiles.find((x) => x.tile === t.i);
   const rows = reactionRows(g);
@@ -175,7 +201,9 @@ function TileTagsBlock({ t }: { t: TileView }) {
             {tags.map((x, k) => (
               <span key={k} className="row" style={{ gap: 2 }}>
                 <TagChip tag={x.tag} />
-                <span className="tiny faint">{x.by}</span>
+                <span className="tiny faint">
+                  <FacilityNames text={x.by} ids={[from === 'building' ? t.usage : from === 'plot' ? t.former : undefined]} />
+                </span>
               </span>
             ))}
           </div>
@@ -187,7 +215,9 @@ function TileTagsBlock({ t }: { t: TileView }) {
             {info.active.map((r, k) => (
               <div key={k} className="row wrap small tile-rx" style={{ gap: 4 }}>
                 <ReactionChip term={r.term} name={r.name} />
-                <span className="tiny muted">{r.with}</span>
+                <span className="tiny muted">
+                  <FacilityNames text={r.with} ids={[r.tile !== undefined ? view.tiles[r.tile]?.usage : undefined, t.usage, t.former]} />
+                </span>
               </div>
             ))}
           </div>
@@ -539,7 +569,12 @@ function BuildBlock({ t }: { t: TileView }) {
   const usageName =
     current === 'housing' ? tr('tile.build.housing') : current === 'none' ? tr('tile.build.empty') : facilities.find((f) => f.id === current)?.name ?? current;
   return (
-    <Section title={tr('tile.build.title')} icon="housing" tone="good" hint={tr('tile.build.now', { name: usageName })}>
+    <Section
+      title={tr('tile.build.title')}
+      icon="housing"
+      tone="good"
+      hint={current !== 'housing' && current !== 'none' ? tn('tile.build.now', { name: <Term id={'facility.' + current}>{usageName}</Term> }) : tr('tile.build.now', { name: usageName })}
+    >
       {/* What the building here carries and reads (带/读), as on every other card. */}
       {current !== 'housing' && current !== 'none' ? (
         <div style={{ marginBottom: 8 }}>
@@ -595,7 +630,9 @@ function BuildBlock({ t }: { t: TileView }) {
               <Icon id={f.icon} size={20} />
               <div className="grow">
                 <div className="row" style={{ gap: 6 }}>
-                  <b>{f.name}</b>
+                  <b>
+                    <Term id={'facility.' + f.id}>{f.name}</Term>
+                  </b>
                   {f.jobs ? <span className="faint tiny">{tr('tile.build.jobs', { n: f.jobs })}</span> : null}
                   {f.power ? <span className="faint tiny">{tr('tile.build.power', { n: f.power })}</span> : null}
                 </div>

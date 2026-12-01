@@ -330,7 +330,22 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   };
   // Phones show one column at a time: the map while planning, a page when one is open.
   const mobileView = plan || placing ? 'map' : pages.length ? 'page' : mv;
-  const current: NavId = mobileView === 'map' ? 'map' : mobileView === 'squads' ? 'squads' : mobileView === 'lower' ? lowerTab : 'map';
+  // A page lights the key it belongs to: someone, a squad, a pick or a candidate → 队伍; a district
+  // → its tab; the rest (a report, the surge table) the key it was opened from.
+  const pageNav = (s: Sheet | undefined): NavId => {
+    switch (s?.kind) {
+      case 'op':
+      case 'squad':
+      case 'pick':
+      case 'candidate':
+        return 'squads';
+      case 'district':
+        return lowers.some((x) => x.id === 'districts') ? 'districts' : 'map';
+      default:
+        return mv === 'squads' ? 'squads' : mv === 'lower' ? lowerTab : 'map';
+    }
+  };
+  const current: NavId = mobileView === 'map' ? 'map' : mobileView === 'squads' ? 'squads' : mobileView === 'lower' ? lowerTab : pageNav(pages[0]);
   // Four square keys (docs/design-v2-ui.md §七.1): the map, the squads, and the tabs folded in two —
   // 营造 (buildings, districts) and 总部 (research, the HQ). A key goes to its group's open tab, or
   // its first; a group with two tabs shows them as tabs at the top of its sheet.
@@ -361,7 +376,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   <HintLine />
                 </div>
               ) : null}
-              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || nav.find((x) => x.id === id)?.tabs.includes(current) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : null} />
+              {/* The lit key again: back to the map; from a page under it, to its list. */}
+              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : null} />
             </div>
             <div className="work">
               {/* Phones: this column is a sheet over the map; its head closes it. */}

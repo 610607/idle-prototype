@@ -17,12 +17,50 @@ import { useCtx } from './common';
 // A route's fights are worked out when the squad sets off and played back on the way; the engine
 // files a reaction in the codex only when the trip comes back. The replay calls `noteSeen` the
 // moment a reaction goes off, and from then on every card, the codex and the reports here show it
-// known (the glossary carries the real name and effects of an unfound row as `reveal`). Kept in
-// memory per game: the engine's own record takes over at the return.
+// known (the glossary carries the real name and effects of an unfound row as `reveal`). Kept per
+// game, and on this device for the save it belongs to (a reload before the squad is back still
+// shows the names); the engine's own record takes over at the return. Another save or a new cycle
+// starts empty.
 
 const seenBy = new WeakMap<Game, Set<string>>();
 let seenRev = 0;
 const seenSubs = new Set<() => void>();
+const SEEN_KEY = 'idle-proto/v1/rx-seen';
+/** Which save (and cycle) the game in play is: what the stored ids belong to. */
+const saveOf = new WeakMap<Game, string>();
+
+function readSeen(save: string): string[] {
+  try {
+    const x = JSON.parse(localStorage.getItem(SEEN_KEY) ?? 'null') as { save?: string; ids?: string[] } | null;
+    return x?.save === save && Array.isArray(x.ids) ? x.ids : [];
+  } catch {
+    return [];
+  }
+}
+function writeSeen(save: string, ids: string[]) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ save, ids }));
+  } catch {
+    // not kept on this device; the names still show until the page is left
+  }
+}
+
+/** The ids already seen in this save on this device, joined to the game's set once per save. */
+function hydrateSeen(game: Game, save: string): boolean {
+  const was = saveOf.get(game);
+  if (was === save) return false;
+  saveOf.set(game, save);
+  const ids = readSeen(save);
+  let set = seenBy.get(game);
+  if (!set) seenBy.set(game, (set = new Set()));
+  const before = set.size;
+  // a new cycle of the same game: last cycle's table is gone
+  if (was !== undefined) set.clear();
+  ids.forEach((id) => set.add(id));
+  // what this game already holds belongs to this save now (and replaces another save's list)
+  writeSeen(save, [...set]);
+  return was !== undefined || set.size !== before;
+}
 
 /** A reaction went off on screen: show it known from now on. */
 export function noteSeen(game: Game, id: string) {
@@ -30,6 +68,8 @@ export function noteSeen(game: Game, id: string) {
   if (!set) seenBy.set(game, (set = new Set()));
   if (set.has(id)) return;
   set.add(id);
+  const save = saveOf.get(game);
+  if (save) writeSeen(save, [...set]);
   seenRev++;
   seenSubs.forEach((f) => f());
 }
@@ -78,6 +118,8 @@ let cache: { game: Game; rev: number; seen: number; g: Glossary } | null = null;
 export function useGlossary(): Glossary {
   const { game, view } = useCtx();
   const seen = useSeenRev();
+  // Names seen before a reload: back from this device's store (another save's are dropped).
+  if (hydrateSeen(game, `${view.started_at}:${view.cycle}`)) cache = null;
   if (!raw || raw.game !== game || raw.rev !== view.revision) {
     raw = { game, rev: view.revision, g: game.glossary() };
   }

@@ -11,7 +11,8 @@ export type FxEvent =
   | { kind: 'fly'; tile: number; items: { res: string; n: number }[] }
   | { kind: 'banner'; text: string; sub?: string; icon: string; tone: BannerTone }
   /** A reaction on a tile: its name (as on its card) and, short, what it did; `tag` colours it. */
-  | { kind: 'reaction'; tile: number; name: string; effect?: string; tag?: string };
+  /** `amount`: the damage it dealt (its `effect` words it), summed when the same one goes off again. */
+  | { kind: 'reaction'; tile: number; name: string; effect?: string; amount?: number; tag?: string };
 
 type Listener = (e: FxEvent) => void;
 const listeners = new Set<Listener>();
