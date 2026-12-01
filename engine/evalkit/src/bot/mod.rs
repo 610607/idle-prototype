@@ -2,7 +2,8 @@
 //!
 //! A [`Bot`] plays one game by a [`Policy`] and counts the commands the engine accepted (`eval`
 //! reports the ones no persona ever uses, its blind spots). Each [`Bot::step`] is one turn:
-//! claim, district settings, hire, garrison lost tiles, fill squads and send them on routes,
+//! claim, district settings, hire, garrison lost tiles, swap a member the 用药线 holds at home
+//! for a rested idle one, fill squads and send them on routes,
 //! squad care, build, research, armory, counter, defend. Nothing is kept between games except what the
 //! caller holds; between the cycles of one game (`Bot::collapse`) only the command count is.
 //!
@@ -494,6 +495,7 @@ impl Bot {
                 }
             }
         }
+        self.relieve(e, &mut pool);
         self.outpost_start(e);
         let v = e.view();
         for s in &v.squads {
@@ -585,6 +587,16 @@ impl Bot {
             .any(|d| border_districts.contains(&d.id) && d.militia < 8 && d.owned >= 2);
         if short_of_militia && self.policy.focus != Focus::Economy {
             wants.push("outpost");
+        }
+        // A squad held at home by the 用药线 with no clinic at all (no medicine coming in): one
+        // clinic first.
+        let held = v.squads.iter().any(|s| {
+            s.wait
+                .as_ref()
+                .is_some_and(|w| w.kind == idle_engine::mech::state::WaitKind::Hurt)
+        });
+        if held && !v.tiles.iter().any(|t| t.usage == "clinic") {
+            wants.push("clinic");
         }
         wants.extend(build_order(self.policy.focus));
         for f in wants {
@@ -766,6 +778,51 @@ impl Bot {
 }
 
 impl Bot {
+    /// 换人: a squad held at home by the 用药线 (someone below the line and no medicine to heal
+    /// them) swaps each member below the line, or down, for an idle operative standing at or
+    /// above it, from `pool` (the idle not kept for garrisons). The one swapped out rests at home.
+    fn relieve(&mut self, e: &mut Engine, pool: &mut Vec<u32>) {
+        use idle_engine::mech::state::WaitKind;
+        let v = e.view();
+        let line = v.med_line.below_pct.max(1) as i64;
+        let fit = |o: &OpView| {
+            let h = &o.health;
+            !h.down && !h.away && (h.hp as i64) * 100 >= line * h.max as i64
+        };
+        for s in &v.squads {
+            if !s.wait.as_ref().is_some_and(|w| w.kind == WaitKind::Hurt) {
+                continue;
+            }
+            let mut members = s.members.clone();
+            for m in members.iter_mut() {
+                let Some(o) = v.operatives.iter().find(|o| o.id == *m) else {
+                    continue;
+                };
+                if fit(o) {
+                    continue;
+                }
+                let Some(k) = pool.iter().position(|id| {
+                    v.operatives
+                        .iter()
+                        .find(|o| o.id == *id)
+                        .is_some_and(|o| fit(o))
+                }) else {
+                    break;
+                };
+                *m = pool.remove(k);
+            }
+            if members != s.members {
+                let _ = self.act(
+                    e,
+                    &Command::SetSquad {
+                        squad: s.id,
+                        members,
+                    },
+                );
+            }
+        }
+    }
+
     /// Health care: the 用药线 on with its default lines as soon as it opens (it heals squads and
     /// garrisons at home), and by hand what the rule leaves: anyone downed or below the line,
     /// healed to full when the medicine left stays above `HEAL_RESERVE`.
