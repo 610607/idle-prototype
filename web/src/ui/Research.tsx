@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { resIcon, resWith } from '../resources';
-import type { DoctrineView, ImpactView, OfferImpact } from '../types';
+import type { DoctrineView, ImpactView } from '../types';
 import { Section, shows, useCtx } from './common';
+import { CarryIO } from './Term';
 import { RoutinePanel } from './Routine';
 
 const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), t('research.rarity.rare')];
@@ -51,7 +52,8 @@ export function ResearchPanel() {
   );
 }
 
-/** What each offer does for the squads now (engine `client/impact.rs`), only while there are offers. */
+/** What each offer does for the squads now (engine `client/impact.rs`), only while there are offers.
+ *  Not shown on the cards (that would pick for the player); only the bar after a pick reads it. */
 function useImpact(): ImpactView | null {
   const { game, view } = useCtx();
   const n = view.research?.offers.length ?? 0;
@@ -90,7 +92,7 @@ function Draw() {
           </div>
           <div className="stack" style={{ gap: 8 }}>
             {r.offers.map((d) => (
-              <DoctrineCard key={d.id} d={d} marks={<Impact o={impact?.offers.find((x) => x.id === d.id)} none={impact?.none ?? null} />}>
+              <DoctrineCard key={d.id} d={d}>
                 <button className="btn small primary" onClick={() => pick(d)}>
                   {t('research.draw.pick')}
                 </button>
@@ -136,28 +138,6 @@ function Draw() {
         </div>
       ) : null}
     </Section>
-  );
-}
-
-/** Under a card: what it would do for each squad now, the routines it completes or boosts, and when it
- * does nothing, why. */
-function Impact({ o, none }: { o?: OfferImpact; none: string | null }) {
-  if (!o && !none) return null;
-  return (
-    <div className="impact">
-      {o?.idle ? <b className="idle">{t('research.impact.idle')}</b> : <b className="muted">{t('research.impact.title')}</b>}
-      {o?.combos.map((c) => (
-        <span key={c.kind + c.reactions.join()} className={c.kind === 'boost' ? 'rift' : 'good'}>
-          {c.text}
-        </span>
-      ))}
-      {o?.lines.map((l, i) => (
-        <span key={i} className={l.change ? (l.change.better ? 'good' : 'bad') : 'idle'}>
-          {l.text}
-        </span>
-      ))}
-      {none ? <span className="idle">{none}</span> : null}
-    </div>
   );
 }
 
@@ -258,7 +238,9 @@ export function Archive() {
   );
 }
 
-function DoctrineCard({ d, compact, marks, children }: { d: DoctrineView; compact?: boolean; marks?: React.ReactNode; children?: React.ReactNode }) {
+/** A doctrine: name, rarity, text, and what it puts on and reads (带/读; a read tag is lit when
+ *  someone can give it now). */
+function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boolean; children?: React.ReactNode }) {
   return (
     <div className="card flat">
       <div className="row">
@@ -270,7 +252,7 @@ function DoctrineCard({ d, compact, marks, children }: { d: DoctrineView; compac
         {children}
       </div>
       <div className={compact ? 'small muted' : 'small'}>{d.desc}</div>
-      {marks}
+      <CarryIO id={'doctrine.' + d.id} />
       {d.links_held.length ? (
         <div className="small good" style={{ marginTop: 2 }}>
           {t('research.card.links', { names: d.links_held.map((n) => t('research.card.link', { name: n })).join('') })}
