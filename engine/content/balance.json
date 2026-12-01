@@ -18,7 +18,6 @@
   "get_up_secs": 1800,
   "get_up_hp_bp": 1000,
   "route_heal_bp": 3000,
-  "route_heal_level_bp": 1000,
   "heal_full_cost": 40,
   "heal_growth_bp": 40000,
   "heal_step_pct": 25,

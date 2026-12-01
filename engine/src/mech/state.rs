@@ -452,6 +452,12 @@ pub struct Station {
     pub hp_pct: i32,
     /// How many of the party are down after this tile.
     pub down: u32,
+    /// 路过: the pass rows of the reaction table that went off here (ids, table order).
+    pub passed: Vec<String>,
+    /// The fight here was fought with something passing gave (on the party or on a foe).
+    pub boosted: bool,
+    /// Reactions the fight here set off, by id, how many times.
+    pub reactions: Vec<(String, u32)>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -67,7 +67,7 @@ pub fn lingering(
     content()
         .tags
         .iter()
-        .filter(|d| d.lingers)
+        .filter(|d| d.lingers())
         .map(|d| (d.id, end[d.id.idx()].max(received[d.id.idx()]).min(d.max)))
         .filter(|(_, n)| *n > 0)
         .collect()
@@ -614,6 +614,11 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
 
     let pass = passes_claimable(&state.cycle);
     let carry = carries_tags(state);
+    // 路过 (反应表的路过行): where on the route each origin tag meets the squad, once a lap.
+    let passing = crate::mech::reactions::passes(&state.cycle, &route);
+    // What passing put on the next fight's foes; banked loot (中途入库).
+    let mut foe_gifts: Vec<(crate::data::Tag, i32)> = Vec::new();
+    let mut banked: Option<(Resources, usize)> = None;
     for &tile in &route {
         let t = state.cycle.tile(tile).clone();
         let held = state.cycle.is_owned(tile);
@@ -635,26 +640,27 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             if held && world::is_border(&state.cycle, tile) {
                 patrolled += 1;
             }
-            // A medical building on the way: the downed stand up, everyone heals, once per
-            // building (a route never repeats a tile).
+            // 路过: the buildings here meet the squad (the rows `passes` put on this tile).
             let mut healed = false;
-            if let Some(bp) = crate::mech::medic::route_heal(&state.cycle, tile) {
-                if !healed_at.contains(&tile) {
-                    healed = true;
-                    healed_at.push(tile);
-                    for m in party.iter_mut() {
-                        let gain = (m.max as i64 * bp as i64 / 10_000) as i32;
-                        let hp = crate::mech::medic::hp_of(&m.hurt, m.max);
-                        // It also clears what lingered from earlier fights.
-                        m.hurt = Hurt {
-                            damage: (m.max - (hp + gain).min(m.max)).max(0),
-                            down: false,
-                            tags: Vec::new(),
-                        };
-                    }
+            let mut passed = Vec::new();
+            for (_, r) in passing.iter().filter(|(at, _)| *at == tile) {
+                let crate::data::ReactionRow::Pass(p) = &r.row else {
+                    continue;
+                };
+                passed.push(r.id.clone());
+                healed |= pass_by(p, &mut party, &mut foe_gifts);
+                if p.then
+                    .contains(&crate::data::sentence::Outcome::Switch(Switch::Bank))
+                {
+                    banked = Some((loot.clone(), drops.len()));
                 }
             }
-            chain.push(station(&party, tile, false, healed));
+            if healed {
+                healed_at.push(tile);
+            }
+            let mut st = station(&party, tile, false, healed);
+            st.passed = passed;
+            chain.push(st);
             continue;
         }
         let specs: Vec<UnitSpec> = party
@@ -674,14 +680,24 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             stop_hp = true;
             break;
         }
-        let input = route_battle(state, &specs, tile, false);
+        // Fought with something passing gave: a tag that lasts the trip on someone standing, or
+        // one waiting for the foes.
+        let boosted = !foe_gifts.is_empty()
+            || party
+                .iter()
+                .filter(|m| !m.hurt.down)
+                .any(|m| m.hurt.tags.iter().any(|(t, _)| !t.def().lingers()));
+        let mut input = route_battle(state, &specs, tile, false);
+        gift_foe(&mut input, tile, &foe_gifts);
         let report = battle::simulate(&input);
         if !report.won() && !forced {
             // Would the squad win it at full health? Then it stopped for lack of HP.
             let hurt = party.iter().any(|m| m.hurt.down || m.hurt.damage > 0);
             if hurt {
                 let full: Vec<UnitSpec> = party.iter().map(|m| m.spec.clone()).collect();
-                stop_hp = battle::simulate(&route_battle(state, &full, tile, false)).won();
+                let mut at_full = route_battle(state, &full, tile, false);
+                gift_foe(&mut at_full, tile, &foe_gifts);
+                stop_hp = battle::simulate(&at_full).won();
             }
             // Not a sure win: turn back in front of it (combat is deterministic, so this is the
             // fight the squad would have lost). Keep why, once per wall.
@@ -718,6 +734,8 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         }
         walked.push(tile);
         travel += step;
+        // What passing put on the foes went into this fight.
+        foe_gifts.clear();
         crate::mech::doctrine::note(state, &report);
         inputs.push((tile, input.clone()));
         rounds += report.rounds;
@@ -734,19 +752,25 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                         tags: Vec::new(),
                     }
                 } else {
+                    let mut tags = if carry {
+                        lingering(&u.end_tags, &u.tags_received)
+                    } else {
+                        Vec::new()
+                    };
+                    // What passing gave and the fight did not use up stays for the trip.
+                    tags.extend(left_of_trip(&m.hurt.tags, &u.end_tags));
                     Hurt {
                         damage: (u.max_hp - u.hp).max(0),
                         down: false,
-                        tags: if carry {
-                            lingering(&u.end_tags, &u.tags_received)
-                        } else {
-                            Vec::new()
-                        },
+                        tags,
                     }
                 };
             }
         }
-        chain.push(station(&party, tile, true, false));
+        let mut st = station(&party, tile, true, false);
+        st.boosted = boosted;
+        st.reactions = report.reactions.clone();
+        chain.push(st);
         for u in &report.units {
             if let Some(id) = u.entity.map(|e| e.0) {
                 let e = counters.entry(id).or_default();
@@ -778,9 +802,14 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             });
             outcome = report.outcome;
             let y = report.yield_bp as i64;
-            loot = loot.map(|v| v * y / 10_000);
+            // 中途入库: what was banked on the way is kept whole; the rest is cut.
+            let (kept, kept_drops) = banked.clone().unwrap_or_default();
+            let mut rest = loot.clone();
+            rest.sub(&kept);
+            loot = kept;
+            loot.add(&rest.map(|v| v * y / 10_000));
             if outcome == Outcome::Wipe {
-                drops.clear();
+                drops.truncate(kept_drops);
             }
             break;
         }
@@ -828,6 +857,84 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     })
 }
 
+/// 路过 one pass row: what it gives goes on everyone standing (to the cap of the tag) or waits for
+/// the next fight's foes; what it does happens now. Whether it healed.
+fn pass_by(
+    p: &crate::data::PassRow,
+    party: &mut [Member],
+    foe_gifts: &mut Vec<(crate::data::Tag, i32)>,
+) -> bool {
+    use crate::data::sentence::Outcome as Step;
+    let mut healed = false;
+    if let Some(g) = p.give {
+        match g.to {
+            crate::data::GiftTo::Squad => {
+                for m in party.iter_mut().filter(|m| !m.hurt.down) {
+                    add_stacks(&mut m.hurt.tags, g.tag, g.n);
+                }
+            }
+            crate::data::GiftTo::Foe => add_stacks(foe_gifts, g.tag, g.n),
+        }
+    }
+    for o in &p.then {
+        match o {
+            // The downed stand up, everyone heals.
+            Step::Heal { bp, .. } => {
+                healed = true;
+                for m in party.iter_mut() {
+                    let gain = (m.max as i64 * *bp as i64 / 10_000) as i32;
+                    let hp = crate::mech::medic::hp_of(&m.hurt, m.max);
+                    m.hurt.damage = (m.max - (hp + gain).min(m.max)).max(0);
+                    m.hurt.down = false;
+                }
+            }
+            Step::Set { tags, .. } => {
+                for m in party.iter_mut() {
+                    m.hurt.tags.retain(|(t, _)| !tags.contains(t));
+                }
+            }
+            _ => {}
+        }
+    }
+    healed
+}
+
+/// `n` more stacks of `tag`, to its cap.
+fn add_stacks(tags: &mut Vec<(crate::data::Tag, i32)>, tag: crate::data::Tag, n: i32) {
+    let max = tag.def().max;
+    match tags.iter_mut().find(|(t, _)| *t == tag) {
+        Some((_, k)) => *k = (*k + n).min(max),
+        None => tags.push((tag, n.min(max))),
+    }
+}
+
+/// Of the tags that last the trip (`Lasts::Trip`) a member went into a fight with, what is left
+/// at its end (no more than went in: what the fight itself put on goes with it).
+fn left_of_trip(
+    went_in: &[(crate::data::Tag, i32)],
+    end: &crate::data::Stacks,
+) -> Vec<(crate::data::Tag, i32)> {
+    went_in
+        .iter()
+        .filter(|(t, _)| !t.def().lingers())
+        .map(|&(t, n)| (t, n.min(end[t.idx()])))
+        .filter(|(_, n)| *n > 0)
+        .collect()
+}
+
+/// What passing put on the next fight's foes goes on one enemy of its first wave, picked by the
+/// tile (so a preview and the trip pick the same one).
+fn gift_foe(input: &mut BattleInput, tile: u16, gifts: &[(crate::data::Tag, i32)]) {
+    if gifts.is_empty() {
+        return;
+    }
+    let Some(first) = input.waves.first_mut().filter(|w| !w.is_empty()) else {
+        return;
+    };
+    let k = ((tile as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 33) as usize % first.len();
+    first[k].start_tags.extend(gifts.iter().copied());
+}
+
 /// The party's health after `tile`, for the trip's chain.
 fn station(party: &[Member], tile: u16, fought: bool, healed: bool) -> Station {
     let max: i64 = party.iter().map(|m| m.max as i64).sum();
@@ -841,6 +948,7 @@ fn station(party: &[Member], tile: u16, fought: bool, healed: bool) -> Station {
         healed,
         hp_pct: (hp * 100 / max.max(1)) as i32,
         down: party.iter().filter(|m| m.hurt.down).count() as u32,
+        ..Default::default()
     }
 }
 

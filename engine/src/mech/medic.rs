@@ -4,11 +4,11 @@
 //! 每场战斗用它开打、打完写回：路线在出发时把整趟打完（`routes::plan_trip`），每人回来时的血量
 //! 记在这一趟上（`Trip::hp`），回城时写回；守城和反击当场写回（[`after_battle`]）。
 //!
-//! 站起来有三种办法：治疗（[`heal`]，花医疗）；路线经过自己领地上的医疗建筑（[`route_heal`]，
-//! 不花医疗）；回城后读条（[`stand_up`]）。用药线（[`med_line`]）是一条常设规则：在家、血量
+//! 站起来有三种办法：治疗（[`heal`]，花医疗）；路线经过自己领地上的医疗建筑（反应表的路过行，
+//! [`route_heal`]，不花医疗）；回城后读条（[`stand_up`]）。用药线（[`med_line`]）是一条常设规则：在家、血量
 //! 低于线的人自动治满，医疗不会因此低于保留线。
 
-use crate::data::{balance, content, Res, ResRole};
+use crate::data::{balance, Res, ResRole};
 use crate::mech::operative;
 use crate::mech::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
@@ -395,7 +395,13 @@ pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip
         f.damage = h.damage;
         f.down = false;
         f.up_at = 0;
-        f.tags = h.tags.clone();
+        // 只管这一趟的标签（路过建筑给的）回到家清零；一直带着的留着。
+        f.tags = h
+            .tags
+            .iter()
+            .copied()
+            .filter(|(t, _)| t.def().lingers())
+            .collect();
         if h.down {
             went_down(state, *id, trip.end, wipe);
         }
@@ -506,20 +512,24 @@ pub fn rest(state: &mut GameState) {
 // ---------------------------------------------------------------------------
 // Medical buildings on the way
 
-/// How much a route passing `tile` heals, in basis points of max HP: an owned tile (not on
-/// alert) with a medical building (`FacilityDef::medical`) heals `route_heal_bp`, plus
-/// `route_heal_level_bp` per level above the first (buildings have no levels yet: level 1).
+/// How much a route passing `tile` heals, in basis points of max HP: what the pass rows of the
+/// reaction table (`mech::reactions::pass_rows`) the building there meets heal (an owned tile
+/// not in alert). Whether that building is the one of its kind the trip meets is
+/// `mech::reactions::passes`.
 pub fn route_heal(cy: &Cycle, tile: u16) -> Option<i32> {
-    if !cy.is_owned(tile) || cy.is_alert(tile) {
-        return None;
-    }
-    let f = content().facility(cy.facility_on(tile)?)?;
-    if !f.medical {
-        return None;
-    }
-    let b = balance();
-    let level = 1;
-    Some(b.route_heal_bp + b.route_heal_level_bp * (level - 1))
+    use crate::data::sentence::Outcome;
+    let bp: i32 = crate::mech::reactions::pass_rows(cy, tile)
+        .filter_map(|r| match &r.row {
+            crate::data::ReactionRow::Pass(p) => Some(p.then.iter()),
+            _ => None,
+        })
+        .flatten()
+        .map(|o| match o {
+            Outcome::Heal { bp, .. } => *bp,
+            _ => 0,
+        })
+        .sum();
+    (bp > 0).then_some(bp)
 }
 
 // ---------------------------------------------------------------------------

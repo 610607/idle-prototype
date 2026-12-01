@@ -313,6 +313,48 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
     out
 }
 
+// ---- 路过 ----
+
+/// 路过: the pass rows a squad would meet on `tile` if it walks by (the building's origin tags),
+/// before the once-a-trip rule (`passes`). None on ground not ours or in alert.
+pub fn pass_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static ReactionDef> + '_ {
+    let tags = tags_on(cy, tile);
+    rows(cy, Occasion::Pass).filter(move |r| match &r.row {
+        ReactionRow::Pass(p) => tags.contains(&p.tag),
+        _ => false,
+    })
+}
+
+/// 路过: where on `route` each pass row goes off, in walking order. Each origin tag meets the
+/// squad once a trip (a lap of a standing route): at its highest-level building on the route,
+/// the first one walked to of those as high.
+pub fn passes(cy: &Cycle, route: &[u16]) -> Vec<(u16, &'static ReactionDef)> {
+    // Per tag: the tile chosen and its level.
+    let mut best: Vec<(Tag, u16, i32)> = Vec::new();
+    for &tile in route {
+        let level = cy.building_level(tile);
+        for &tag in tags_on(cy, tile) {
+            match best.iter_mut().find(|(t, ..)| *t == tag) {
+                Some(b) if level > b.2 => *b = (tag, tile, level),
+                Some(_) => {}
+                None => best.push((tag, tile, level)),
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for &tile in route {
+        for r in rows(cy, Occasion::Pass) {
+            let ReactionRow::Pass(p) = &r.row else {
+                continue;
+            };
+            if best.iter().any(|&(t, at, _)| t == p.tag && at == tile) {
+                out.push((tile, r));
+            }
+        }
+    }
+    out
+}
+
 /// Tiers reached over all districts (evaluation: how specialised the city is).
 pub fn tiers(cy: &Cycle) -> usize {
     cy.districts()

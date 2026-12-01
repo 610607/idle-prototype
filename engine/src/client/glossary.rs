@@ -153,6 +153,7 @@ fn at_id(at: Occasion) -> &'static str {
         Occasion::Tile => "tile",
         Occasion::Adjacent => "adjacent",
         Occasion::Stacked => "stacked",
+        Occasion::Pass => "pass",
     }
 }
 
@@ -162,6 +163,7 @@ fn at_icon(at: Occasion) -> &'static str {
         Occasion::Tile => "tile-city",
         Occasion::Adjacent => "map",
         Occasion::Stacked => "star",
+        Occasion::Pass => "route",
     }
 }
 
@@ -365,6 +367,16 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
             t!("glossary.when.stacked", tag = p.tag.name(), n = p.reach),
             p.then.iter().map(|o| step_of(o, Some(p.tag))).collect(),
         ),
+        ReactionRow::Pass(p) => {
+            let mut tags = vec![p.tag];
+            tags.extend(p.give.map(|g| g.tag));
+            (
+                "give",
+                tags,
+                t!("glossary.when.pass", tag = p.tag.name()),
+                pass_effects(p),
+            )
+        }
     };
     let known = at != Occasion::Target || state.org.codex.get(&r.id).copied().unwrap_or(0) > 0;
     let name = if known {
@@ -406,6 +418,30 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
     }
 }
 
+/// 路过的行出什么：给的标签（给谁）、当场得到的。
+pub fn pass_effects(p: &crate::data::PassRow) -> Vec<String> {
+    use crate::data::sentence::Switch;
+    use crate::data::GiftTo;
+    let mut v = Vec::new();
+    if let Some(g) = &p.give {
+        v.push(match g.to {
+            GiftTo::Squad => t!("glossary.do.give_squad", n = g.n, tag = g.tag.name()),
+            GiftTo::Foe => t!("glossary.do.give_foe", n = g.n, tag = g.tag.name()),
+        });
+    }
+    for o in &p.then {
+        match o {
+            Outcome::Heal { .. } => {
+                v.push(step(o));
+                v.push(t!("glossary.do.stand_up"));
+            }
+            Outcome::Switch(Switch::Bank) => v.push(t!("glossary.do.bank")),
+            o => v.push(step(o)),
+        }
+    }
+    v
+}
+
 /// 这一行和这个标签有没有关系：点了它，或者是“两边同一个标签”而它是归属类（城市里的行）。
 pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
     match &r.row {
@@ -415,6 +451,13 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
             Meet::Any(SameTag::Same) => !tag.is_state(),
         },
         ReactionRow::Stacked(p) => p.tag == tag,
+        ReactionRow::Pass(p) => {
+            p.tag == tag
+                || p.give.is_some_and(|g| g.tag == tag)
+                || p.then
+                    .iter()
+                    .any(|o| matches!(o, Outcome::Set { tags, .. } if tags.contains(&tag)))
+        }
     }
 }
 
@@ -476,8 +519,10 @@ fn own_lines(tag: Tag) -> Vec<String> {
     if d.lose_on_hit > 0 {
         v.push(t!("glossary.tag.lose_on_hit", n = d.lose_on_hit));
     }
-    if d.lingers {
+    if d.lingers() {
         v.push(t!("glossary.tag.lingers"));
+    } else if d.lasts == Some(crate::data::Lasts::Trip) {
+        v.push(t!("glossary.tag.trip"));
     }
     v
 }
@@ -750,6 +795,14 @@ pub fn carries_reads<'a>(rules: impl IntoIterator<Item = &'a Sentence>) -> (Vec<
 pub fn facility_tags(def: &crate::data::FacilityDef) -> (Vec<Tag>, Vec<Tag>) {
     let (mut w, mut r) = carries_reads(&def.defence);
     w.extend(def.tags.iter().copied());
+    // 路过时给出去的状态标签。
+    for row in content().rows(Occasion::Pass).filter(|x| !x.dormant) {
+        if let ReactionRow::Pass(p) = &row.row {
+            if def.tags.contains(&p.tag) {
+                w.extend(p.give.map(|g| g.tag));
+            }
+        }
+    }
     for row in content().rows(Occasion::Adjacent).filter(|x| !x.dormant) {
         if let ReactionRow::Adjacent(x) = &row.row {
             if let Meet::Pair(a, b) = x.meet {

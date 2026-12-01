@@ -351,6 +351,7 @@
   "reaction.medical_2.name": "医疗专精二档",
   "reaction.works_1.name": "工坊专精一档",
   "reaction.works_2.name": "工坊专精二档",
+  "reaction.pass_medical.name": "路过医疗",
   "doctrine.react.name": "反应协议",
   "doctrine.react.desc": "打开标签反应表：两种标签在同一个敌人身上相遇就起反应（见图鉴）。别的条令大多要接在它上面才会相乘。",
   "doctrine.ionize.name": "电离标定",

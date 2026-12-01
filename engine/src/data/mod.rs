@@ -51,6 +51,26 @@ pub enum TagFamily {
     Origin,
 }
 
+/// 状态类标签在队员身上留多久（`tags.json` 的 `lasts`，docs/design-v2-one-vocabulary.md
+/// “第 4 步”）。战斗里被用掉、被打掉的照旧当场没。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lasts {
+    /// 只管这一趟：路过建筑给的，没用掉的留到下一场、再下一场，回到家清零。
+    Trip,
+    /// 一直带着：在会带标签的地图上（`MapDef::carry_tags`），一仗打完身上还有的或这一仗挨上的
+    /// 记在队员身上，下一仗开局就挂着，回家也不清；路线经过医疗建筑、治疗、倒下才清
+    /// （`mech::routes::plan_trip`、`mech::medic`）。
+    Always,
+}
+
+impl TagDef {
+    /// 一直带着（[`Lasts::Always`]）。
+    pub fn lingers(&self) -> bool {
+        self.lasts == Some(Lasts::Always)
+    }
+}
+
 /// The tag ids in tag order and how many of them are state tags. Read from the embedded file on
 /// its own, since reading the rest of the content already needs to turn tag ids into tags.
 fn tag_ids() -> &'static (Vec<String>, usize) {
@@ -550,8 +570,9 @@ pub struct FacilityDef {
     pub talent_bp: i32,
     #[serde(default)]
     pub district_bp: BTreeMap<String, i32>,
-    /// 医疗建筑: a squad whose route passes this building on owned ground stands its downed up and
-    /// heals everyone a share of max HP (`mech::medic::route_heal`, `route_heal_bp`).
+    /// 诊所: a district with one restores more wardenship when a counter-attack wins
+    /// (`warden_counter_restore_clinic`). What passing it on a route does is the reaction table's
+    /// pass row for its origin tag, not this.
     #[serde(default)]
     pub medical: bool,
     /// Stands with the defenders of surges within `radius` (one per facility kind per battle).
@@ -852,10 +873,9 @@ pub struct Balance {
     /// their own pace), with `get_up_hp_bp` of max HP.
     pub get_up_secs: i64,
     pub get_up_hp_bp: i32,
-    /// Passing an owned medical building on a route: everyone heals this share of max HP, plus
-    /// `route_heal_level_bp` per building level above the first (levels do not exist yet).
+    /// Passing an owned medical building on a route: everyone heals this share of max HP (the
+    /// reaction table's pass row reads it, `{"balance": "route_heal_bp"}`).
     pub route_heal_bp: i32,
-    pub route_heal_level_bp: i32,
     /// Healing (`mech::medic::heal_cost`): healing from missing fraction m to full costs
     /// `heal_full_cost` x (2^(g m) - 1) / (2^g - 1) medicine, g = `heal_growth_bp` / 10000; a partial
     /// heal pays the difference between where it starts and where it ends.
@@ -1168,7 +1188,7 @@ pub struct ReactionDef {
     pub hint: String,
 }
 
-/// 场合：两个标签在哪里碰上。“路过”还没有。
+/// 场合：两个标签在哪里碰上。
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Occasion {
@@ -1180,14 +1200,17 @@ pub enum Occasion {
     Adjacent,
     /// 叠到门槛：一个街区里同一个标签的层数。
     Stacked,
+    /// 路过：小队走过自己的、没告急的格子，和格子上的建筑碰一次。
+    Pass,
 }
 
 impl Occasion {
-    pub const ALL: [Occasion; 4] = [
+    pub const ALL: [Occasion; 5] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
         Occasion::Stacked,
+        Occasion::Pass,
     ];
 
     #[inline]
@@ -1207,6 +1230,8 @@ pub enum ReactionRow {
     /// 这一边是建筑，那一边是挨着的建筑。
     Adjacent(Touch),
     Stacked(Pile),
+    /// 这一边是路过的小队，那一边是格子上的建筑。
+    Pass(PassRow),
 }
 
 impl ReactionRow {
@@ -1216,6 +1241,7 @@ impl ReactionRow {
             ReactionRow::Tile(_) => Occasion::Tile,
             ReactionRow::Adjacent(_) => Occasion::Adjacent,
             ReactionRow::Stacked(_) => Occasion::Stacked,
+            ReactionRow::Pass(_) => Occasion::Pass,
         }
     }
 }
@@ -1288,6 +1314,48 @@ pub struct Pile {
     pub then: Vec<sentence::Outcome>,
 }
 
+/// 路过：小队走过自己的、没告急的格子上带 `tag` 的建筑。同一种标签一趟（循环是一圈）只碰
+/// 一次，碰等级最高的那座（一样高取路上先到的）。行分两半，至少写一半：
+///
+/// - “给”（`give`）：建筑把几层状态标签给路过的队伍（站着的每个人），或者记在这一趟上、下一场
+///   开场挂到一名敌人身上。
+/// - “碰”（`do`）：队伍当场得到什么。只认三种步：治疗（`heal`，`of: max_hp`、`to: all_allies`：
+///   倒下的也站起来）、用掉标签（`set` 层数为零）、中途入库（`switch` 的 `bank`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PassRow {
+    /// 建筑带的归属类标签。
+    pub tag: Tag,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub give: Option<PassGift>,
+    #[serde(
+        rename = "do",
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "verb::steps"
+    )]
+    pub then: Vec<sentence::Outcome>,
+}
+
+/// 路过时给的：几层哪个状态标签，给谁。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassGift {
+    pub tag: Tag,
+    pub n: i32,
+    #[serde(default)]
+    pub to: GiftTo,
+}
+
+/// 路过给的标签落在谁身上。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GiftTo {
+    /// 路过的队伍里站着的每个人，下一场进场时带着。
+    #[default]
+    Squad,
+    /// 下一场开场，一名敌人（按格子定，预演和实战一样）。
+    Foe,
+}
+
 impl ReactionDef {
     /// 战斗里的一行（同一目标身上）的句式。
     pub fn in_battle(&self) -> Option<&Sentence> {
@@ -1341,6 +1409,35 @@ impl ReactionDef {
                     "a building that meets something gets `modify output`",
                 );
             }
+            ReactionRow::Pass(p) => {
+                use condition::Qty;
+                use sentence::{Of, Per, Rel, Switch};
+                bad(p.tag.is_state(), "a squad passes a building's origin tag");
+                bad(
+                    p.give.is_none() && p.then.is_empty(),
+                    "a pass row gives (`give`) or does (`do`) something",
+                );
+                if let Some(g) = &p.give {
+                    bad(!g.tag.is_state(), "a pass row gives a state tag");
+                    bad(g.n < 1, "a pass row gives at least one stack");
+                }
+                bad(
+                    !p.then.iter().all(|o| match o {
+                        Outcome::Heal {
+                            of, per, to, scale, ..
+                        } => {
+                            *of == Of::MaxHp
+                                && *per == Per::Once
+                                && *to == Rel::AllAllies
+                                && scale.is_none()
+                        }
+                        Outcome::Set { q, n, .. } => *q == Qty::Stacks && *n == 0,
+                        Outcome::Switch(Switch::Bank) => true,
+                        _ => false,
+                    }),
+                    "a pass row does `heal` (max_hp, all_allies), `set` stacks to 0 or `switch` bank",
+                );
+            }
             ReactionRow::Stacked(p) => {
                 bad(p.tag.is_state(), "a district stacks origin tags");
                 bad(p.reach < 1, "`reach` is at least one");
@@ -1364,7 +1461,7 @@ impl ReactionDef {
 /// 反应表按场合分好的行号（表里的先后不变）；叠到门槛的行再按标签分组。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ReactionIndex {
-    by_occasion: [Vec<u16>; 4],
+    by_occasion: [Vec<u16>; 5],
     piles: Vec<(Tag, Vec<u16>)>,
 }
 
@@ -1428,11 +1525,10 @@ pub struct TagDef {
     /// Sent to clients (a tag that is a gauge's shadow is drawn with the gauge, not as a chip).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backed_by: Option<Gauge>,
-    /// The stacks an operative still carries when a route fight ends stay on them into the next
-    /// fight, on maps that carry tags (`MapDef::carry_tags`), until a medical building on the
-    /// route, a heal or going down clears them (`mech::routes::plan_trip`, `mech::medic`).
+    /// 标签留多久（状态类必写）：`trip` 只管这一趟（路过建筑给的留到这一趟回家），`always` 一直
+    /// 带着（会带标签的地图上打完一场还留在身上，过医疗建筑、治疗、倒下才清）。见 [`Lasts`]。
     #[serde(default, skip_serializing)]
-    pub lingers: bool,
+    pub lasts: Option<Lasts>,
     /// The operative experience counter (`exp_traits.json` `counter`) that the stacks of this tag
     /// put on an operative in a fight add to, if any.
     #[serde(default, skip_serializing)]
@@ -2208,6 +2304,12 @@ pub fn validate() -> Vec<String> {
         if t.id.is_state() && t.max < 1 {
             errs.push(format!(
                 "tag {:?}: a state tag holds at least one stack",
+                t.id
+            ));
+        }
+        if t.id.is_state() != t.lasts.is_some() {
+            errs.push(format!(
+                "tag {:?}: a state tag says how long it lasts (`lasts`), an origin tag does not",
                 t.id
             ));
         }

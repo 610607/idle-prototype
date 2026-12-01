@@ -335,6 +335,8 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
             }],
         },
         ReactionRow::Stacked(p) => vec![tag_side(state, k, p.tag)],
+        // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。
+        ReactionRow::Pass(p) => vec![tag_side(state, k, p.tag)],
     };
     let has = |s: &LinkSide| s.who.iter().any(|c| c.now);
     let ready = !sides.is_empty() && sides.iter().all(has);

@@ -20,5 +20,6 @@
   {"id": "medical_1", "at": "stacked", "tag": "medical", "reach": 2, "do": [{"verb": "modify", "what": "output", "bp": 1000}, {"verb": "modify", "what": "trust", "n": 2}]},
   {"id": "medical_2", "at": "stacked", "tag": "medical", "reach": 4, "do": [{"verb": "modify", "what": "output", "bp": 2500}, {"verb": "modify", "what": "trust", "n": 4}]},
   {"id": "works_1", "at": "stacked", "tag": "works", "reach": 2, "do": [{"verb": "modify", "what": "output", "bp": 1000}]},
-  {"id": "works_2", "at": "stacked", "tag": "works", "reach": 4, "do": [{"verb": "modify", "what": "output", "bp": 2500}]}
+  {"id": "works_2", "at": "stacked", "tag": "works", "reach": 4, "do": [{"verb": "modify", "what": "output", "bp": 2500}]},
+  {"id": "pass_medical", "at": "pass", "tag": "medical", "do": [{"verb": "heal", "bp": {"balance": "route_heal_bp"}, "of": "max_hp", "to": "all_allies"}, {"verb": "set", "q": "stacks", "tags": ["erosion"]}]}
 ]
