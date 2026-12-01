@@ -767,6 +767,8 @@ export interface ResearchView {
   archive: DoctrineView[];
   archive_slots: number;
   library: DoctrineView[];
+  /** The hub doctrine (余波, the doctrine graph's root) is held. Reactions need no doctrine any
+   *  more; this only decides whether the "start from the hub" hint shows. */
   reactions_on: boolean;
   codex: CodexEntry[];
   known: number;
@@ -867,6 +869,8 @@ export interface ReactionHint {
   term?: string;
   name: string;
   n: number;
+  /** A row research added (第二段反应, reads a reaction card); said of unknown ones too. */
+  second?: boolean;
 }
 
 /** 出击预演 (`Engine::preview_sortie`): what a `sortie` with these anchors would do now. */
@@ -933,6 +937,8 @@ export interface SnapUnit {
   max_hp: number;
   shield: number;
   pp: number;
+  /** Stacks per held tag, in `ContentView.tags` order: the state tags, then the reaction cards
+   *  (反应牌: 1 while the card is on, cleared at the end of its round). */
   tags: number[];
   alive: boolean;
   fixture?: boolean;
@@ -982,17 +988,19 @@ export interface BattleReport {
   applied: number[];
   consumed: number[];
   warden_gain: number;
-  /** Tag reactions set off, by id (only when the reaction doctrine is held). */
+  /** Tag reactions set off, by id (the base rows and the second-stage rows research added). */
   reactions?: [string, number][];
   units: UnitReport[];
   log: LogEntry[];
 }
 
-export type TagFamily = 'state' | 'origin';
+/** 状态类 (stacks, used up), 反应牌 (a reaction's card: left on the target by a reaction until the
+ *  round ends, named after it, never stacked; drawn like a state chip on a dark ground in gold,
+ *  with ✦ before it) or 归属类 (where a thing comes from). */
+export type TagFamily = 'state' | 'reaction' | 'origin';
 
 export interface TagDef {
   id: Tag;
-  /** 状态类 (stacks, used up) or 归属类 (where a thing comes from). */
   family: TagFamily;
   name: string;
   icon: string;
@@ -1022,6 +1030,10 @@ export interface GlossaryRow {
   /** A battle row not yet found: its real name and effects, for the moment the replay sets it off
    *  (the engine files it at the return; the web shows it known from that moment on). */
   reveal?: { name: string; effects: string[]; line: string };
+  /** A row research added (第二段反应): the doctrine that opens it, its card and whether it is held. */
+  by?: { doctrine: string; name: string; held: boolean };
+  /** A base battle row: the reaction card it leaves on the target (a tag id, the row's own id). */
+  card?: Tag;
 }
 
 /** One thing carrying a tag a reaction asks for (engine `client/links.rs` `Carrier`). */
@@ -1065,7 +1077,9 @@ export interface GlossaryTerm {
   text: string;
   family?: TagFamily;
   lines?: string[];
-  groups?: { at: Occasion; name: string; rows: GlossaryRow[] }[];
+  /** By occasion; 战斗里 comes twice: the base table, then the rows research added
+   *  (`research: true`, named “战斗里 · 研究加的”). */
+  groups?: { at: Occasion; name: string; research?: boolean; rows: GlossaryRow[] }[];
   row?: GlossaryRow;
   see?: string[];
   /** A reaction's card: who carries the tags it asks for now. */
