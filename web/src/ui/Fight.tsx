@@ -11,7 +11,7 @@ import { t as tr } from '../i18n';
 import { fx, reducedMotion } from './Fx';
 import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
 import { reactionRows } from './Floats';
-import { useGlossary } from './Term';
+import { noteSeen, revealed, useGlossary } from './Term';
 
 // Same grid as the board (Board.tsx).
 const C = 32;
@@ -337,12 +337,15 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
   const rows = reactionRows(useGlossary());
   const shown = (e: LogEntry) => isRx(e) && rows.has(e.source!);
   // Reactions that went off this frame; sent up beside their tile after the render.
-  const fresh: { key: string; tile: number; name: string; effect?: string; tag: Tag }[] = [];
+  // A reaction going off here for the first time is named on the spot, and known everywhere from
+  // then on (`noteSeen`), though the engine files it only when the trip comes back.
+  const fresh: { key: string; id: string; tile: number; name: string; effect?: string; tag: Tag }[] = [];
   useEffect(() => {
     for (const r of fresh) {
       if (announced.has(r.key)) continue;
       if (announced.size > 256) announced.clear();
       announced.add(r.key);
+      noteSeen(game, r.id);
       fx.emit({ kind: 'reaction', tile: r.tile, name: r.name, effect: r.effect, tag: r.tag });
     }
   });
@@ -467,7 +470,9 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
         for (let j = 0; j <= cur; j++) {
           const e = report.log[j]!;
           const age = t - timeOf(j);
-          const row = isRx(e) ? rows.get(e.source!) : undefined;
+          // A reaction on screen is named, found or not (see `noteSeen`).
+          const found = isRx(e) ? rows.get(e.source!) : undefined;
+          const row = found && revealed(found);
           // Shown until the next reaction goes off, so two never sit on top of each other.
           const life = play!.life[j]!;
           if (row && age >= 0 && age <= life) {
@@ -476,7 +481,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             // Its name and what it did go up beside the tile (`Floats.tsx`): the damage it dealt,
             // else its effect as the card words it.
             const effect = e.amount > 0 ? tr('fx.float.dmg', { n: e.amount }) : row.effects[1] ?? row.effects[0];
-            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, tile, name: row.name, effect, tag: b });
+            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, id: row.id, tile, name: row.name, effect, tag: b });
             if (age < RX_CLASH && !calm) {
               // The two tags close in on each other; everything else holds.
               const q = age / RX_CLASH;

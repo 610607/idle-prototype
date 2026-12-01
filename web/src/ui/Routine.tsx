@@ -2,12 +2,14 @@ import { useMemo } from 'react';
 import { t } from '../i18n';
 import type { RoutineEntry, RoutineMark, RoutineSide, RoutineView } from '../types';
 import { Section, TagChip, useCtx } from './common';
-import { Term } from './Term';
+import { Term, useGlossary } from './Term';
+import { reactionRows } from './Floats';
 
 // ---------------------------------------------------------------------------
 // 本局套路 (engine `mech/routine.rs`, `client/routine.rs`): the reactions this cycle's squads can
-// set off, who brings each half and what boosts it; the rest as the old codex (unseen ones stay a
-// rumour). What is half there and what would fill it is not shown: that would pick for the player.
+// set off, who brings each half and what boosts it. The whole table, every occasion, is the codex
+// under it (`Codex.tsx`). What is half there and what would fill it is not shown: that would pick
+// for the player.
 
 /** The engine's 本局套路 (not part of the view: `Game.routine`), once per revision. */
 export function useRoutine(): RoutineView | null {
@@ -19,8 +21,6 @@ export function useRoutine(): RoutineView | null {
 export function RoutinePanel() {
   const r = useRoutine();
   if (!r) return null;
-  const seen = [...r.formed, ...r.rest].filter((e) => e.seen).length;
-  const total = r.formed.length + r.rest.length;
   return (
     <Section id="routine-panel" title={t('research.routine.title')} icon="trait-resonance" tone="rift" hint={t('research.routine.hint', { formed: r.formed.length })}>
       {!r.open ? <div className="small warn" style={{ marginBottom: 6 }}>{t('research.routine.off', { names: r.openers.join(t('research.routine.sep')) })}</div> : null}
@@ -33,24 +33,15 @@ export function RoutinePanel() {
           <Entry key={e.id} e={e} formed />
         ))}
       </div>
-      {r.rest.length ? (
-        <details style={{ marginTop: 12 }}>
-          <summary className="small muted" style={{ cursor: 'pointer' }}>
-            {t('research.routine.rest', { seen, total })}
-          </summary>
-          <div className="stack" style={{ gap: 8, marginTop: 6 }}>
-            {r.rest.map((e) => (
-              <Entry key={e.id} e={e} />
-            ))}
-          </div>
-        </details>
-      ) : null}
     </Section>
   );
 }
 
-function Entry({ e, formed }: { e: RoutineEntry; formed?: boolean }) {
+function Entry({ e: engine, formed }: { e: RoutineEntry; formed?: boolean }) {
   const sep = t('research.routine.sep');
+  // Its name from the glossary: a reaction seen in a replay reads known here at once.
+  const row = reactionRows(useGlossary()).get(engine.id);
+  const e = row?.known && !engine.seen ? { ...engine, seen: true, name: row.name, text: row.effects.join(t('term.sep')) } : engine;
   const sides = [e.a, e.b].filter((s) => s.givers.length || s.foes.length);
   return (
     <div className={'card flat' + (formed ? '' : ' unseen')} style={{ minWidth: 0 }}>

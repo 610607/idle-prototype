@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 import type { Game } from '../engine/client';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { Glossary, GlossaryRow, GlossaryTerm, Tag, TagDef } from '../types';
+import type { Glossary, GlossaryRow, GlossaryTerm, ReactionLinks, Tag, TagDef } from '../types';
 import { useCtx } from './common';
 
 // ---------------------------------------------------------------------------
@@ -12,12 +12,70 @@ import { useCtx } from './common';
 // words on the card open further cards and the card steps back; tapping outside closes it. On a
 // phone it rises from the bottom as a small sheet, leaving the screen above it visible.
 
-/** The engine's glossary, once per revision. */
-let cache: { game: Game; rev: number; g: Glossary } | null = null;
+// ---- reactions seen on this device before the engine files them ----
+//
+// A route's fights are worked out when the squad sets off and played back on the way; the engine
+// files a reaction in the codex only when the trip comes back. The replay calls `noteSeen` the
+// moment a reaction goes off, and from then on every card, the codex and the reports here show it
+// known (the glossary carries the real name and effects of an unfound row as `reveal`). Kept in
+// memory per game: the engine's own record takes over at the return.
+
+const seenBy = new WeakMap<Game, Set<string>>();
+let seenRev = 0;
+const seenSubs = new Set<() => void>();
+
+/** A reaction went off on screen: show it known from now on. */
+export function noteSeen(game: Game, id: string) {
+  let set = seenBy.get(game);
+  if (!set) seenBy.set(game, (set = new Set()));
+  if (set.has(id)) return;
+  set.add(id);
+  seenRev++;
+  seenSubs.forEach((f) => f());
+}
+
+function useSeenRev(): number {
+  return useSyncExternalStore(
+    (f) => {
+      seenSubs.add(f);
+      return () => seenSubs.delete(f);
+    },
+    () => seenRev,
+  );
+}
+
+/** A row as known: its real name and effects in place of the rumour. */
+export function revealed(row: GlossaryRow): GlossaryRow {
+  if (!row.reveal) return row;
+  return { ...row, known: true, name: row.reveal.name, effects: row.reveal.effects, line: row.reveal.line, rumor: undefined, reveal: undefined };
+}
+
+/** The glossary with the rows seen here (and not yet filed by the engine) shown known. */
+function withSeen(g: Glossary, seen: Set<string> | undefined): Glossary {
+  if (!seen?.size) return g;
+  const fix = (r: GlossaryRow) => (r.reveal && seen.has(r.id) ? revealed(r) : r);
+  return {
+    ...g,
+    terms: g.terms.map((x) => {
+      const row = x.row ? fix(x.row) : undefined;
+      const groups = x.groups?.map((gr) => ({ ...gr, rows: gr.rows.map(fix) }));
+      if (row && row !== x.row) return { ...x, name: row.name, text: row.effects.join(t('term.sep')), row, groups };
+      return { ...x, groups };
+    }),
+  };
+}
+
+/** The engine's glossary, once per revision (and again when a reaction is seen in a replay). */
+let raw: { game: Game; rev: number; g: Glossary } | null = null;
+let cache: { game: Game; rev: number; seen: number; g: Glossary } | null = null;
 export function useGlossary(): Glossary {
   const { game, view } = useCtx();
-  if (!cache || cache.game !== game || cache.rev !== view.revision) {
-    cache = { game, rev: view.revision, g: game.glossary() };
+  const seen = useSeenRev();
+  if (!raw || raw.game !== game || raw.rev !== view.revision) {
+    raw = { game, rev: view.revision, g: game.glossary() };
+  }
+  if (!cache || cache.game !== game || cache.rev !== view.revision || cache.seen !== seen) {
+    cache = { game, rev: view.revision, seen, g: withSeen(raw.g, seenBy.get(game)) };
   }
   return cache.g;
 }
@@ -140,6 +198,7 @@ const KIND_KEY = {
   word: 'term.kind.word',
   at: 'term.kind.at',
   family: 'term.kind.family',
+  facility: 'term.kind.facility',
 } as const;
 
 function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
@@ -159,7 +218,9 @@ function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
           ))}
         </ul>
       ) : null}
+      {term.kind === 'facility' ? <CarryIO id={term.id} /> : null}
       {term.row ? <Row row={term.row} self /> : null}
+      {term.links ? <LinksView links={term.links} /> : null}
       {term.groups?.map((gr) => (
         <div key={gr.at} className="term-group">
           <div className="tiny muted">
@@ -172,7 +233,7 @@ function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
           </div>
         </div>
       ))}
-      {term.kind !== 'tag' && term.see?.length ? (
+      {term.kind !== 'tag' && term.kind !== 'facility' && term.see?.length ? (
         <div className="row wrap term-see" style={{ gap: 6 }}>
           {term.see.map((s) =>
             s.startsWith('tag.') ? <TagChipFor key={s} id={s.slice('tag.'.length)} /> : <Term key={s} id={s} />,
@@ -185,7 +246,7 @@ function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
 }
 
 /** One row of the reaction table: who meets whom, then what it does (or the rumour). */
-function Row({ row, self }: { row: GlossaryRow; self?: boolean }) {
+export function Row({ row, self }: { row: GlossaryRow; self?: boolean }) {
   return (
     <div className={'term-row' + (row.known ? '' : ' unseen')}>
       <div className="row wrap" style={{ gap: 4 }}>
@@ -204,6 +265,39 @@ function Row({ row, self }: { row: GlossaryRow; self?: boolean }) {
       ) : (
         <div className="small muted">{t('term.rumor', { text: row.rumor ?? '' })}</div>
       )}
+    </div>
+  );
+}
+
+/** 现有已知联动: who carries each tag the reaction asks for, side by side, then whether both are
+ *  there now. Only facts the player already has; no numbers worked out for them. */
+export function LinksView({ links }: { links: ReactionLinks }) {
+  return (
+    <div className="links">
+      <div className="tiny muted">{t('term.links.title')}</div>
+      <div className="links-cols">
+        {links.sides.map((s, k) => (
+          <div key={k} className="links-col">
+            <div className="row wrap tiny" style={{ gap: 4 }}>
+              {s.tag ? <TagChip tag={s.tag} /> : null}
+              <span className="muted">{s.tag ? t('term.links.carry') : s.name}</span>
+            </div>
+            {s.who.length ? (
+              <ul className="links-who small">
+                {s.who.map((c, j) => (
+                  <li key={j} className={c.now ? '' : 'faint'}>
+                    {c.term ? <Term id={c.term}>{c.name}</Term> : c.name}
+                    {c.detail ? <span className="tiny muted">{t('term.links.detail', { x: c.detail })}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="small faint">{t('term.links.nobody')}</div>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className={'small ' + (links.ready ? 'good' : 'warn')}>{links.verdict}</div>
     </div>
   );
 }

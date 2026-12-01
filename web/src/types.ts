@@ -976,13 +976,45 @@ export interface GlossaryRow {
   effects: string[];
   rumor?: string;
   line: string;
+  /** A battle row not yet found: its real name and effects, for the moment the replay sets it off
+   *  (the engine files it at the return; the web shows it known from that moment on). */
+  reveal?: { name: string; effects: string[]; line: string };
+}
+
+/** One thing carrying a tag a reaction asks for (engine `client/links.rs` `Carrier`). */
+export interface LinkCarrier {
+  kind: 'facility' | 'plot' | 'squad' | 'foe' | 'foe_gives' | 'weather';
+  name: string;
+  /** Its card (a building). */
+  term?: string;
+  detail?: string;
+  line: string;
+  /** There now (a building not yet built, a foe that only puts it on the squad: listed, not counted). */
+  now: boolean;
+}
+
+/** 现有已知联动 of a reaction: who carries each tag it asks for. */
+export interface ReactionLinks {
+  sides: { tag?: Tag; name: string; who: LinkCarrier[] }[];
+  ready: boolean;
+  verdict: string;
+}
+
+/** A tile's tags and reactions (engine `client/links.rs` `TileInfo`). */
+export interface TileInfo {
+  tile: number;
+  tags: { tag: Tag; from: 'building' | 'plot' | 'foe' | 'foe_gives' | 'weather'; by: string }[];
+  /** Rows in force now: 同格, 相邻 (with `tile`), 叠到门槛. */
+  active: { id: string; term: string; name: string; with: string; tile?: number; effects: string[]; line: string }[];
+  /** Reaction ids this tile's tags can still take part in. */
+  can: string[];
 }
 
 /** 词条卡 (engine `client/glossary.rs` `Term`). */
 export interface GlossaryTerm {
-  /** `tag.<id>`, `reaction.<id>`, `word.<id>`, `at.<occasion>`, `family.<family>`. */
+  /** `tag.<id>`, `reaction.<id>`, `word.<id>`, `at.<occasion>`, `family.<family>`, `facility.<id>`. */
   id: string;
-  kind: 'tag' | 'reaction' | 'word' | 'at' | 'family';
+  kind: 'tag' | 'reaction' | 'word' | 'at' | 'family' | 'facility';
   name: string;
   icon: string;
   text: string;
@@ -991,6 +1023,8 @@ export interface GlossaryTerm {
   groups?: { at: Occasion; name: string; rows: GlossaryRow[] }[];
   row?: GlossaryRow;
   see?: string[];
+  /** A reaction's card: who carries the tags it asks for now. */
+  links?: ReactionLinks;
 }
 
 export interface Glossary {
@@ -1000,6 +1034,8 @@ export interface Glossary {
   /** What each doctrine and building puts on (带) and reads (读), by `doctrine.<id>` /
    *  `facility.<id>` (skills, traits and items carry theirs in the view). */
   carries: Record<string, { writes: Tag[]; reads: Tag[] }>;
+  /** Each revealed tile's tags and reactions (tiles with none are left out). */
+  tiles: TileInfo[];
 }
 
 /** The numbers from engine/content/balance.json that the web shows in its own text. */

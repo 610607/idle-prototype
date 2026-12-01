@@ -5,7 +5,8 @@ import { Icon } from '../icons';
 import { adjacent as touches, board, xy } from '../board';
 import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
 import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, OUTCOME_NAMES, Section, shows, TagIO, useCtx } from './common';
-import { CarryIO, Term } from './Term';
+import { CarryIO, TagChip, Term, useGlossary } from './Term';
+import { reactionRows } from './Floats';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -37,10 +38,9 @@ export function formerText(game: import('../engine/client').Game, former: string
 /** The selected tile's actions, right under the map: claim (with its price), dispatch per squad
  *  (with the engine's preview), build, guard, the rift dial; the plain facts fold away below. */
 export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void }) {
-  const { view, game } = useCtx();
+  const { view } = useCtx();
   const t = view.tiles[tile]!;
   const district = t.district !== undefined ? view.districts.find((d) => d.id === t.district) : undefined;
-  const former = formerText(game, t.former);
   const icon = t.terrain === 'hq' ? 'tile-hq' : t.terrain === 'rift' ? 'tile-rift' : t.terrain === 'barrier' ? 'tile-barrier' : t.revealed ? 'tile-city' : 'fog';
   const defense = t.border && shows(view, 'garrison');
   const build = t.owned && t.terrain === 'city' && !!view.facilities;
@@ -56,7 +56,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
             {t.label} · {t.special ? SPECIAL_NAMES[t.special] : TERRAIN_NAMES[t.terrain]}
           </h3>
           <div className="tiny muted ellipsis">
-            {[former, district?.name, t.revealed && t.terrain !== 'barrier' && t.terrain !== 'hq' ? tr('tile.panel.warden', { n: t.warden }) : '']
+            {[district?.name, t.revealed && t.terrain !== 'barrier' && t.terrain !== 'hq' ? tr('tile.panel.warden', { n: t.warden }) : '']
               .filter(Boolean)
               .join(' · ')}
           </div>
@@ -73,6 +73,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
         {defense ? <DefenseBlock t={t} /> : null}
         {dial ? <DialBlock t={t} /> : null}
+        <TileTagsBlock t={t} />
         {!t.revealed && t.terrain !== 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.fog')}</p> : null}
         {t.terrain === 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.barrier')}</p> : null}
         <details className="tile-more">
@@ -87,20 +88,14 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
 }
 
 function Status({ t }: { t: TileView }) {
-  const { view, now, game } = useCtx();
+  const { view, now } = useCtx();
   // [label, value, the label's glossary card]
   const items: [string, React.ReactNode, string?][] = [];
   // A fixed map's tiles carry their own level (档), not a ring.
   if (view.bounds) {
     if (t.terrain !== 'hq' && t.terrain !== 'barrier') items.push([tr('tile.status.level'), tr('tile.status.level_value', { n: t.ring })]);
   } else items.push([tr('tile.status.ring'), tr('tile.status.ring_value', { n: t.ring })]);
-  if (t.former) items.push([tr('tile.status.former'), formerText(game, t.former), 'at.tile']);
-  for (const l of t.links ?? [])
-    items.push([
-      tr('tile.status.link'),
-      <span className={l.pct >= 0 ? 'good' : 'bad'}>{tr(l.pct >= 0 ? 'tile.status.link_up' : 'tile.status.link_down', { near: view.tiles[l.near]?.label ?? '', category: l.category, pct: Math.abs(l.pct) })}</span>,
-      'at.adjacent',
-    ]);
+  // 旧址 and 邻格联动 are in the tags-and-reactions block (`TileTagsBlock`), not here.
   if (t.revealed && t.terrain !== 'barrier') {
     items.push([tr('tile.status.warden'), <span className={t.alert ? 'bad' : ''}>{t.warden} / 100{t.owned ? '' : tr('tile.status.warden_claimable')}</span>, 'word.warden']);
   }
@@ -119,6 +114,95 @@ function Status({ t }: { t: TileView }) {
         <FragmentKV key={k} k={term ? <Term id={term}>{k}</Term> : k} v={v} />
       ))}
     </dl>
+  );
+}
+
+/** The selected tile's tags in brief, for the bar under the map: its tags once each (the foes'
+ *  put-on-the-squad ones left out) and how many reaction rows are in force on it. */
+export function TileTagsBrief({ tile }: { tile: number }) {
+  const g = useGlossary();
+  const info = g.tiles.find((x) => x.tile === tile);
+  if (!info) return null;
+  const tags = [...new Set(info.tags.filter((x) => x.from !== 'foe_gives').map((x) => x.tag))];
+  if (!tags.length && !info.active.length) return null;
+  return (
+    <span className="row tile-brief" style={{ gap: 3 }}>
+      {tags.map((x) => (
+        <TagChip key={x} tag={x} />
+      ))}
+      {info.active.length ? <span className="tiny good">{tr('tile.tags.active_n', { n: info.active.length })}</span> : null}
+    </span>
+  );
+}
+
+const FROM_KEY = {
+  building: 'tile.tags.from.building',
+  plot: 'tile.tags.from.plot',
+  foe: 'tile.tags.from.foe',
+  foe_gives: 'tile.tags.from.foe_gives',
+  weather: 'tile.tags.from.weather',
+} as const;
+
+/** This tile's tags (the building's, the plot's old use, the foes' seen here, the weather's), the
+ *  rows of the reaction table in force on it now (同格, 相邻, 叠到门槛: with whom, and what), and the
+ *  reactions its tags can still take part in. From the glossary (`client/links.rs`); the plot's
+ *  old use and the building's 邻格联动 live here only. No gain worked out for an empty plot. */
+function TileTagsBlock({ t }: { t: TileView }) {
+  const { game } = useCtx();
+  const g = useGlossary();
+  const info = g.tiles.find((x) => x.tile === t.i);
+  const rows = reactionRows(g);
+  // A plot that used to be homes carries no tag; its old use is still worth a line.
+  const housing = t.former === 'housing' ? formerText(game, t.former) : '';
+  if (!info && !housing) return null;
+  const froms = (['building', 'plot', 'foe', 'weather', 'foe_gives'] as const)
+    .map((from) => ({ from, tags: info?.tags.filter((x) => x.from === from) ?? [] }))
+    .filter((x) => x.tags.length);
+  return (
+    <Section title={tr('tile.tags.title')} icon="trait-resonance" tone="rift" hint={info?.active.length ? tr('tile.tags.active_n', { n: info.active.length }) : undefined}>
+      <div className="stack" style={{ gap: 6 }}>
+        {froms.map(({ from, tags }) => (
+          <div key={from} className="row wrap small" style={{ gap: 4 }}>
+            <span className="muted">{tr(FROM_KEY[from])}</span>
+            {tags.map((x, k) => (
+              <span key={k} className="row" style={{ gap: 2 }}>
+                <TagChip tag={x.tag} />
+                <span className="tiny faint">{x.by}</span>
+              </span>
+            ))}
+          </div>
+        ))}
+        {housing ? <div className="small muted">{housing}</div> : null}
+        {info?.active.length ? (
+          <div className="stack" style={{ gap: 2 }}>
+            <div className="tiny muted">{tr('tile.tags.active')}</div>
+            {info.active.map((r, k) => (
+              <div key={k} className="small tile-rx">
+                <Term id={r.term}>
+                  <b>{r.name}</b>
+                </Term>{' '}
+                <span className="muted">{r.with}</span>{' '}
+                <span className="good">→ {r.effects.join(tr('term.sep'))}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {info?.can.length ? (
+          <div className="row wrap small" style={{ gap: 4 }}>
+            <span className="tiny muted">{tr('tile.tags.can')}</span>
+            {info.can.map((id) => {
+              const r = rows.get(id);
+              return (
+                <Term key={id} id={`reaction.${id}`}>
+                  <span className={'chip' + (r?.known ? '' : ' faint')}>{r?.name ?? id}</span>
+                </Term>
+              );
+            })}
+          </div>
+        ) : null}
+        {(!t.usage || t.usage === 'none' || t.usage === 'housing') && info?.tags.some((x) => x.from === 'plot') ? <div className="tiny faint">{tr('tile.tags.empty_hint')}</div> : null}
+      </div>
+    </Section>
   );
 }
 

@@ -12,7 +12,7 @@ import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, s
 import { Gauge } from './Fx';
 import { setFloatsOn, useFloatsOn } from './Floats';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
-import { TilePanel } from './TileSheet';
+import { TilePanel, TileTagsBrief } from './TileSheet';
 
 export type NavId = 'map' | WorkTab;
 
@@ -588,6 +588,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {
     text = t('shell.bar.build', { tile: tile.label });
+    sub = <TileTagsBrief tile={tile.i} />
     button = (
       <button className="bar-go" onClick={onMore}>
         {t('shell.bar.open')}
@@ -595,7 +596,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     );
   } else {
     text = t('shell.bar.tile', { tile: tile.label });
-    sub = !tile.revealed ? t('tile.overview.fog') : tile.terrain === 'barrier' ? t('tile.overview.barrier') : tile.claimable && view.pace ? t('tile.dispatch.claim_first') : null;
+    sub = !tile.revealed ? t('tile.overview.fog') : tile.terrain === 'barrier' ? t('tile.overview.barrier') : tile.claimable && view.pace ? t('tile.dispatch.claim_first') : <TileTagsBrief tile={tile.i} />;
   }
   return (
     <div className={'actionbar ' + tone}>

@@ -1415,5 +1415,22 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
 .term-group { display: flex; flex-direction: column; gap: 4px; }
 .term-row { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); display: flex; flex-direction: column; gap: 2px; }
 .term-row.unseen { background: transparent; border-style: dashed; }
+/* 现有已知联动: who carries each side, two columns that fold to one on a narrow screen. */
+.links { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.links-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.links-col { min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); display: flex; flex-direction: column; gap: 4px; }
+.links-who { margin: 0; padding-left: 16px; overflow-wrap: anywhere; }
+/* 反应图鉴 */
+.codex-head { display: flex; align-items: baseline; gap: 6px; }
+.codex-list { gap: 4px; }
+.codex-row { border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.codex-row.unseen { border-style: dashed; }
+.codex-row.open { background: var(--panel-2); }
+.codex-pick { width: 100%; display: flex; align-items: center; gap: 6px; min-width: 0; border: 0; background: transparent; text-align: left; }
+.codex-kind { flex: none; }
+.codex-detail { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+/* 地块的标签和反应 */
+.tile-rx { overflow-wrap: anywhere; }
+.tile-brief { flex-wrap: wrap; min-width: 0; }
 @media (min-width: 901px) { .term-veil { justify-content: flex-end; padding-right: 16px; } }
 @media (prefers-reduced-motion: reduce) { .term-card { animation: none; } }

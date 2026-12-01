@@ -3,7 +3,8 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
-import { shieldLike, stateTags, Term } from './Term';
+import { shieldLike, stateTags, Term, useGlossary } from './Term';
+import { reactionRows } from './Floats';
 
 export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
   const report = useMemo(load, [load]);
@@ -276,8 +277,9 @@ function Summary({ report }: { report: Report }) {
 }
 
 function ReactionLine({ reactions }: { reactions: [string, number][] }) {
-  const { view } = useCtx();
-  const name = (id: string) => view.research?.codex.find((e) => e.id === id)?.name ?? id;
+  // Named from the glossary: a reaction seen in a replay reads known here at once.
+  const rows = reactionRows(useGlossary());
+  const name = (id: string) => rows.get(id)?.name ?? id;
   return (
     <div className="row wrap small" style={{ gap: 6 }}>
       <Icon id="trait-resonance" size={14} />

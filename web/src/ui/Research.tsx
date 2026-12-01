@@ -6,13 +6,14 @@ import type { DoctrineView, ImpactView } from '../types';
 import { Section, shows, useCtx } from './common';
 import { CarryIO } from './Term';
 import { RoutinePanel } from './Routine';
+import { CodexPanel } from './Codex';
 
 const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), t('research.rarity.rare')];
 
 // ---------------------------------------------------------------------------
 // 研究 tab: intel buys a draw of three doctrines; held ones join every battle this cycle; a few can
-// be filed in the knowledge base for later cycles. 本局套路 (with the old reaction codex folded in)
-// shows what this cycle's squads can set off.
+// be filed in the knowledge base for later cycles. 本局套路 shows what this cycle's squads can set off;
+// the 反应图鉴 under it, the whole reaction table and who carries what (`Codex.tsx`).
 
 export function ResearchPanel() {
   const { view } = useCtx();
@@ -22,6 +23,7 @@ export function ResearchPanel() {
       <div className="split">
         <div className="col">
           <RoutinePanel />
+          <CodexPanel />
         </div>
       </div>
     );
@@ -34,6 +36,7 @@ export function ResearchPanel() {
         </div>
         <div className="col">
           <RoutinePanel />
+          <CodexPanel />
         </div>
       </div>
     );
@@ -47,6 +50,7 @@ export function ResearchPanel() {
       </div>
       <div className="col">
         <RoutinePanel />
+        <CodexPanel />
       </div>
     </div>
   );
