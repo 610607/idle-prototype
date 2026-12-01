@@ -24,9 +24,9 @@ use crate::t;
 /// 一张词条卡。
 #[derive(Serialize, Clone, Debug)]
 pub struct Term {
-    /// `tag.<id>`、`reaction.<id>`、`word.<id>`、`at.<场合>`、`family.<族>`。
+    /// `tag.<id>`、`reaction.<id>`、`word.<id>`、`at.<场合>`、`family.<族>`、`facility.<id>`。
     pub id: String,
-    /// tag / reaction / word / at / family。
+    /// tag / reaction / word / at / family / facility。
     pub kind: &'static str,
     pub name: String,
     pub icon: String,
@@ -47,6 +47,18 @@ pub struct Term {
     /// 卡里还能点开的词（词条 id）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub see: Vec<String>,
+    /// 反应的卡：眼下这一局谁带着它要的标签（`client::links`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub links: Option<crate::client::links::Links>,
+}
+
+/// 没碰出过的战斗行的真名和效果：只给网页在回放到它的那一刻揭晓用（引擎要等这一趟回来结算
+/// 才记进图鉴）。文字版没有回放，不读它。
+#[derive(Serialize, Clone, Debug)]
+pub struct Reveal {
+    pub name: String,
+    pub effects: Vec<String>,
+    pub line: String,
 }
 
 /// 一个场合下的几行。
@@ -83,6 +95,9 @@ pub struct RowView {
     pub rumor: Option<String>,
     /// 一句话写完（文字版和窄屏用）。
     pub line: String,
+    /// 没碰出过时：真名和效果（见 [`Reveal`]）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<Reveal>,
 }
 
 /// 一样东西带什么、读什么。
@@ -103,6 +118,8 @@ pub struct Glossary {
     /// 条令和建筑带什么、读什么，键是 `doctrine.<id>`、`facility.<id>`（技能、特质、装备的
     /// 在视图里，`reads`/`writes`）。不放进视图：视图的样子不因为界面改动而变。
     pub carries: BTreeMap<String, CarryRead>,
+    /// 揭开了的格子各自带的标签、正在生效的反应、还能参与的反应（地块详情）。
+    pub tiles: Vec<crate::client::links::TileInfo>,
 }
 
 impl Glossary {
@@ -355,15 +372,23 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
     } else {
         t!("view.codex.unseen")
     };
-    let line = if known {
-        t!(
-            "glossary.row.known",
-            name = name,
-            when = when,
-            effects = effects.join(&t!("glossary.sep"))
-        )
+    let known_line = t!(
+        "glossary.row.known",
+        name = r.name,
+        when = when,
+        effects = effects.join(&t!("glossary.sep"))
+    );
+    let (line, reveal) = if known {
+        (known_line, None)
     } else {
-        t!("glossary.row.rumor", when = when, text = r.hint)
+        (
+            t!("glossary.row.rumor", when = when, text = r.hint),
+            Some(Reveal {
+                name: r.name.clone(),
+                effects: effects.clone(),
+                line: known_line,
+            }),
+        )
     };
     RowView {
         id: r.id.clone(),
@@ -377,11 +402,12 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
         effects: if known { effects } else { vec![] },
         rumor: (!known).then(|| r.hint.clone()),
         line,
+        reveal,
     }
 }
 
 /// 这一行和这个标签有没有关系：点了它，或者是“两边同一个标签”而它是归属类（城市里的行）。
-fn mentions(r: &ReactionDef, tag: Tag) -> bool {
+pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
     match &r.row {
         ReactionRow::Target(_) => r.pair().is_some_and(|(a, b)| a == tag || b == tag),
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match x.meet {
@@ -474,10 +500,11 @@ fn tag_term(state: &GameState, tag: Tag) -> Term {
         groups: groups(state, |r| mentions(r, tag)),
         row: None,
         see: vec![format!("family.{}", family_id(family))],
+        links: None,
     }
 }
 
-fn reaction_term(state: &GameState, r: &ReactionDef) -> Term {
+fn reaction_term(state: &GameState, k: &crate::client::links::Known, r: &ReactionDef) -> Term {
     let row = row_view(state, r);
     let mut see: Vec<String> = row.tags.iter().map(|t| format!("tag.{t}")).collect();
     see.dedup();
@@ -497,6 +524,7 @@ fn reaction_term(state: &GameState, r: &ReactionDef) -> Term {
         groups: vec![],
         row: Some(row),
         see,
+        links: Some(crate::client::links::links(state, k, r)),
     }
 }
 
@@ -513,6 +541,7 @@ fn occasion_term(state: &GameState, at: Occasion) -> Term {
         groups: groups(state, |r| r.row.occasion() == at),
         row: None,
         see: vec![],
+        links: None,
     }
 }
 
@@ -537,6 +566,7 @@ fn family_term(f: TagFamily) -> Term {
         groups: vec![],
         row: None,
         see: tags,
+        links: None,
     }
 }
 
@@ -640,20 +670,23 @@ fn word_term(state: &GameState, id: &str, icon: &str) -> Term {
         groups: vec![],
         row: None,
         see: see.into_iter().map(str::to_string).collect(),
+        links: None,
     }
 }
 
 /// 全部词条：标签（状态类在前）、反应（这一局在用的行，表里的先后）、场合、族、用语。
 pub fn glossary(state: &GameState) -> Glossary {
+    let known = crate::client::links::Known::of(state);
     let mut terms: Vec<Term> = Tag::all().map(|t| tag_term(state, t)).collect();
     for at in Occasion::ALL {
         terms.extend(
-            crate::mech::reactions::rows(&state.cycle, at).map(|r| reaction_term(state, r)),
+            crate::mech::reactions::rows(&state.cycle, at).map(|r| reaction_term(state, &known, r)),
         );
     }
     terms.extend(Occasion::ALL.iter().map(|&at| occasion_term(state, at)));
     terms.extend([TagFamily::State, TagFamily::Origin].map(family_term));
     terms.extend(WORDS.iter().map(|(id, icon)| word_term(state, id, icon)));
+    terms.extend(known.facilities().map(facility_term));
     let supplied: BTreeSet<Tag> = crate::mech::routine::supplied(state);
     let c = content();
     let mut carries = BTreeMap::new();
@@ -669,6 +702,31 @@ pub fn glossary(state: &GameState) -> Glossary {
         terms,
         supplied: supplied.into_iter().collect(),
         carries,
+        tiles: crate::client::links::tiles(state, &known),
+    }
+}
+
+/// 建筑的卡：名字、说明，带什么、读什么（卡里能接着点开的标签）。只给这一局开了的或者建成了的。
+fn facility_term(f: &crate::data::FacilityDef) -> Term {
+    let (w, r) = facility_tags(f);
+    let mut see: Vec<String> = w
+        .iter()
+        .chain(&r)
+        .map(|t| format!("tag.{}", t.id()))
+        .collect();
+    see.dedup();
+    Term {
+        id: format!("facility.{}", f.id),
+        kind: "facility",
+        name: f.name.clone(),
+        icon: f.icon.clone(),
+        text: f.desc.clone(),
+        family: None,
+        lines: vec![],
+        groups: vec![],
+        row: None,
+        see,
+        links: None,
     }
 }
 
@@ -762,6 +820,109 @@ mod tests {
             .unwrap();
         assert!(origin.groups.iter().all(|x| x.at != Occasion::Target));
         assert!(!origin.groups.is_empty());
+    }
+
+    /// 没碰出过的战斗行带着真名（给网页回放时揭晓），文字版的词条、图鉴和 `info` 都不露它。
+    #[test]
+    fn unfound_rows_carry_the_name_only_for_the_replay() {
+        let mut e = started();
+        let g = glossary(&e.state);
+        let hidden: Vec<&ReactionDef> =
+            crate::mech::reactions::rows(&e.state.cycle, Occasion::Target)
+                .filter(|r| e.state.org.codex.get(&r.id).copied().unwrap_or(0) == 0)
+                .collect();
+        assert!(!hidden.is_empty());
+        for r in &hidden {
+            let row = g
+                .get(&format!("reaction.{}", r.id))
+                .unwrap()
+                .row
+                .clone()
+                .unwrap();
+            assert!(!row.known);
+            let rv = row.reveal.expect("reveal");
+            assert_eq!(rv.name, r.name);
+            assert!(!rv.effects.is_empty());
+        }
+        for x in &g.terms {
+            if let Some(row) = &x.row {
+                assert_eq!(row.known, row.reveal.is_none(), "{}", x.id);
+            }
+        }
+        // The glossary part of `info` (the command list after it uses everyday words).
+        let info = crate::client::textui::info(&mut e);
+        let from = info.find(&t!("cli.info.glossary")).unwrap();
+        let to = info.find(&t!("cli.info.commands")).unwrap_or(info.len());
+        let text = info[from..to].to_string()
+            + &crate::client::textui::term(&e, &t!("cli.term.codex_word"));
+        let text = hidden.iter().fold(text, |s, r| {
+            s + &crate::client::textui::term(&e, &format!("reaction.{}", r.id))
+        });
+        // A rumour may hint at the name by itself (锈穿); that is the content's own wording.
+        let text = hidden.iter().fold(text, |s, r| s.replace(&r.hint, ""));
+        for r in &hidden {
+            assert!(!text.contains(&r.name), "{} leaks", r.id);
+        }
+    }
+
+    /// 每条反应都有联动：战斗行两边（或同一个标签一边），城市行按它的形状；“凑得出”只在每边
+    /// 都有眼下就在的东西时说。
+    #[test]
+    fn every_reaction_lists_its_links() {
+        let e = started();
+        let g = glossary(&e.state);
+        for x in g.terms.iter().filter(|x| x.kind == "reaction") {
+            let l = x.links.as_ref().expect("links");
+            assert!(!l.sides.is_empty(), "{}", x.id);
+            assert_eq!(
+                l.ready,
+                l.sides.iter().all(|s| s.who.iter().any(|c| c.now)),
+                "{}",
+                x.id
+            );
+            assert!(!l.verdict.is_empty());
+        }
+    }
+
+    /// 地块详情里相邻场合“得到”的行，和视图里这一格的邻格联动一一对上。
+    #[test]
+    fn tile_rows_match_the_view_links() {
+        use crate::mech::reactions::{in_force, With};
+        let mut e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        let v = e.view();
+        let g = glossary(&e.state);
+        let cy = &e.state.cycle;
+        let mut seen_links = 0;
+        for tv in &v.tiles {
+            let has_output = cy
+                .facility_on(tv.i)
+                .and_then(|f| content().facility(f))
+                .is_some_and(|d| !d.output.is_empty());
+            if !has_output {
+                continue;
+            }
+            let gets = in_force(cy, tv.i)
+                .iter()
+                .filter(|(_, w)| matches!(w, With::Near { gets: true, .. }))
+                .count();
+            assert_eq!(gets, tv.links.len(), "{}", tv.label);
+            seen_links += gets;
+            let info = g.tiles.iter().find(|x| x.tile == tv.i);
+            assert_eq!(
+                info.map_or(0, |x| x.active.len()),
+                in_force(cy, tv.i).len(),
+                "{}",
+                tv.label
+            );
+        }
+        let _ = seen_links;
+        // Every revealed plot with an old use shows its tag on the tile.
+        for (i, t) in e.state.cycle.tiles() {
+            if t.revealed && e.state.cycle.plot_tags(i).next().is_some() {
+                let x = g.tiles.iter().find(|x| x.tile == i).expect("tile info");
+                assert!(x.tags.iter().any(|tt| tt.from == "plot"));
+            }
+        }
     }
 
     /// 城市里的行的数是表里现在的数。

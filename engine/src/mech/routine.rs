@@ -827,6 +827,53 @@ pub fn routines(state: &GameState) -> Routines {
     out
 }
 
+/// 这一局我方手里能往敌人身上挂标签的来源：编队和未编队的队员身上的技能、特质、装备，持有的
+/// 学说（反应图鉴的“现有已知联动”，docs/design-v2-one-vocabulary.md）。不含仓库、研究的牌和
+/// 候选人：那些还不在手里。只说谁带，不判断凑不凑得齐。
+pub fn our_givers(state: &GameState) -> Vec<Giver> {
+    let cy = &state.cycle;
+    let mut things: Vec<Thing<'static>> = cy
+        .doctrines()
+        .filter_map(|id| doctrine(id, Spot::Held))
+        .collect();
+    for op in cy.operatives() {
+        let spot = match cy.post(op) {
+            Post::Squad { squad } => Spot::Squad { squad, op: op.id.0 },
+            _ => Spot::Roster { op: op.id.0 },
+        };
+        things.extend(carried(op, cy.equipment(op), spot));
+    }
+    givers_of(&things)
+}
+
+/// 一种敌人自带的标签：开场自带的、技能挂给自己（或同伴）的。
+pub fn enemy_carries(e: &crate::data::EnemyDef) -> Vec<Tag> {
+    let c = content();
+    let mut tags: Vec<Tag> = e.start_tags.iter().map(|(t, _)| *t).collect();
+    for s in &e.skills {
+        if let Some(sk) = c.skills.get(s) {
+            tags.extend(self_tags(&sk.rule));
+        }
+    }
+    tags.sort();
+    tags.dedup();
+    tags
+}
+
+/// 一种敌人会挂到我方身上的标签。
+pub fn enemy_gives(e: &crate::data::EnemyDef) -> Vec<Tag> {
+    let c = content();
+    let mut tags: Vec<Tag> = e
+        .skills
+        .iter()
+        .filter_map(|s| c.skills.get(s))
+        .flat_map(|sk| hostile_tags(&sk.rule))
+        .collect();
+    tags.sort();
+    tags.dedup();
+    tags
+}
+
 /// 这一局眼下有人能给的标签（“读什么”的插座亮不亮，docs/design-v2-one-vocabulary.md）：
 ///
 /// - 状态类：编成的小队（连同持有的学说）能让敌人身上出现的（按“要先有”推到不变，含还会碰上

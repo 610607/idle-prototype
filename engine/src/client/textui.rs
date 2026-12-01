@@ -2122,6 +2122,10 @@ pub fn info(e: &mut Engine) -> String {
     for x in &g.terms {
         glossary_card(&mut o, x);
     }
+    line(&mut o, t!("cli.info.tiles"));
+    for x in &g.tiles {
+        tile_card(&mut o, &g, x);
+    }
     line(&mut o, t!("cli.info.commands"));
     let tag_ids: Vec<String> = Tag::states()
         .map(|x| t!("cli.tag_id", id = x.id(), name = x.name()))
@@ -2185,8 +2189,86 @@ fn glossary_card(o: &mut String, x: &crate::client::glossary::Term) {
             line(o, t!("cli.term.row", text = r.line));
         }
     }
+    if let Some(l) = &x.links {
+        links_lines(o, l, "");
+    }
     if !x.see.is_empty() {
         line(o, t!("cli.term.see", list = list(&x.see)));
+    }
+}
+
+/// 一条反应的“现有已知联动”：每一边带它要的标签的有谁，凑不凑得出（`client::links`）。
+fn links_lines(o: &mut String, l: &crate::client::links::Links, pad: &str) {
+    line(o, t!("cli.term.links", pad = pad, verdict = l.verdict));
+    for s in &l.sides {
+        let who: Vec<String> = s.who.iter().map(|c| c.line.clone()).collect();
+        line(
+            o,
+            t!(
+                "cli.term.links_side",
+                pad = pad,
+                side = s.name,
+                who = if who.is_empty() {
+                    t!("cli.term.links_nobody")
+                } else {
+                    who.join(&t!("cli.sep.item"))
+                }
+            ),
+        );
+    }
+}
+
+/// 一格的标签、正在生效的反应、还能参与的反应（地块详情，`client::links::TileInfo`）。
+fn tile_card(
+    o: &mut String,
+    g: &crate::client::glossary::Glossary,
+    x: &crate::client::links::TileInfo,
+) {
+    line(o, t!("cli.term.tile_head", tile = board::label(x.tile)));
+    let tags: Vec<String> = x
+        .tags
+        .iter()
+        .map(|tt| {
+            t!(
+                &format!("cli.term.tile_tag.{}", tt.from),
+                tag = tt.tag.name(),
+                by = tt.by
+            )
+        })
+        .collect();
+    if !tags.is_empty() {
+        line(
+            o,
+            t!("cli.term.tile_tags", list = tags.join(&t!("cli.sep.item"))),
+        );
+    }
+    for r in &x.active {
+        line(o, t!("cli.term.tile_active", text = r.line));
+    }
+    if !x.can.is_empty() {
+        let names: Vec<String> = x
+            .can
+            .iter()
+            .filter_map(|id| g.get(&format!("reaction.{id}")))
+            .map(|r| t!("cli.term.index_item", id = r.id, name = r.name))
+            .collect();
+        line(o, t!("cli.term.tile_can", list = list(&names)));
+    }
+}
+
+/// 反应图鉴：这一局在用的反应表，按场合分组，每一行下面是现有已知联动。
+fn codex_lines(o: &mut String, g: &crate::client::glossary::Glossary) {
+    line(o, t!("cli.term.codex"));
+    for at in g.terms.iter().filter(|x| x.kind == "at") {
+        line(o, t!("cli.term.group", name = at.name));
+        for gr in &at.groups {
+            for r in &gr.rows {
+                line(o, t!("cli.term.row", text = r.line));
+                if let Some(l) = g.get(&r.term).and_then(|x| x.links.as_ref()) {
+                    links_lines(o, l, "    ");
+                }
+            }
+        }
     }
 }
 
@@ -2194,7 +2276,20 @@ fn glossary_card(o: &mut String, x: &crate::client::glossary::Term) {
 pub fn term(e: &Engine, q: &str) -> String {
     let g = e.glossary();
     let mut o = String::new();
-    match g.find(q.trim()) {
+    let q = q.trim();
+    // 一格（“C3”）：这一格的标签和反应。
+    if let Some(i) = parse_label(q) {
+        match g.tiles.iter().find(|x| x.tile == i) {
+            Some(x) => tile_card(&mut o, &g, x),
+            None => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
+        }
+        return o;
+    }
+    if q == t!("cli.term.codex_word") || q == "codex" {
+        codex_lines(&mut o, &g);
+        return o;
+    }
+    match g.find(q) {
         Some(x) => glossary_card(&mut o, x),
         None => {
             if !q.trim().is_empty() {

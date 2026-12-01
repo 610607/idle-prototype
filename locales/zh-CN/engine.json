@@ -402,5 +402,22 @@
   "glossary.word.trust.text": "街区对你的信任，起始 {start}。到 {policy} 能定政策；信任高，住得下的居民会出来当志愿民兵。",
   "glossary.word.med_line.name": "用药线",
   "glossary.word.med_line.text": "队员在家、血量低于这条线时自动用医疗治满；医疗不会因此低于保留线。",
-  "glossary.word.med_line.now": "现在：低于 {pct}% 自动治，医疗留着 {reserve}"
+  "glossary.word.med_line.now": "现在：低于 {pct}% 自动治，医疗留着 {reserve}",
+  "glossary.link.side": "带{tag}的",
+  "glossary.link.side_same": "曾经就是那种建筑的地块",
+  "glossary.link.carrier": "{name}（{detail}）",
+  "glossary.link.built": "建在 {tiles}",
+  "glossary.link.not_built": "还没建",
+  "glossary.link.plot": "曾是{name}的地块",
+  "glossary.link.foe_at": "在 {tiles}",
+  "glossary.link.foe_gives": "会挂给小队，在 {tiles}",
+  "glossary.link.weather": "这一局的气候，敌人开场带着",
+  "glossary.link.ready": "两边现在都有人带：凑得出",
+  "glossary.link.ready_one": "现在有人带",
+  "glossary.link.lack": "还缺：{list}",
+  "glossary.tile.with_plot": "和脚下的地块",
+  "glossary.tile.with_near_gets": "挨着 {tile} 的{name}",
+  "glossary.tile.with_near_gives": "让 {tile} 的{name}得到",
+  "glossary.tile.with_district": "{name}里叠到 {n} 层",
+  "glossary.tile.row": "{name}（{with}）→ {effects}"
 }

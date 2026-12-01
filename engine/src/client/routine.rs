@@ -103,7 +103,7 @@ pub struct RoutineView {
     pub candidates: Vec<CandidateMarks>,
 }
 
-fn thing_name(kind: Kind, id: &str) -> (String, String) {
+pub(crate) fn thing_name(kind: Kind, id: &str) -> (String, String) {
     let c = content();
     let pick = |n: Option<(&String, &String)>| {
         n.map(|(a, b)| (a.clone(), b.clone()))
@@ -145,7 +145,7 @@ fn placed(at: &str, who: Option<&str>, thing: &str) -> String {
     }
 }
 
-fn source(state: &GameState, o: &Origin, need: Need) -> SourceView {
+pub(crate) fn source(state: &GameState, o: &Origin, need: Need) -> SourceView {
     let cy = &state.cycle;
     let (name, icon) = thing_name(o.kind, &o.id);
     let op_name = |id: u32| cy.operative(id).map(|x| x.persona().name.render());
@@ -180,7 +180,7 @@ fn source(state: &GameState, o: &Origin, need: Need) -> SourceView {
 }
 
 /// 同一个人（或同一处）给的几样并成一句：“梁晓光·震击盾撞、警戒掩护”。
-fn grouped(givers: &[SourceView]) -> Vec<String> {
+pub(crate) fn grouped(givers: &[SourceView]) -> Vec<String> {
     let mut keys: Vec<(&str, Option<&str>)> = Vec::new();
     for g in givers {
         let k = (g.at.as_str(), g.who.as_deref());

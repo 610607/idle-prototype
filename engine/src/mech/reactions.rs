@@ -64,6 +64,14 @@ fn on_plot<'a>(
     tile: u16,
     def: &'a FacilityDef,
 ) -> impl Iterator<Item = (&'static Touch, Tag)> + 'a {
+    plot_rows(cy, tile, def).map(|(_, t, tag)| (t, tag))
+}
+
+fn plot_rows<'a>(
+    cy: &'a Cycle,
+    tile: u16,
+    def: &'a FacilityDef,
+) -> impl Iterator<Item = (&'static ReactionDef, &'static Touch, Tag)> + 'a {
     rows(cy, Occasion::Tile).filter_map(move |r| {
         let ReactionRow::Tile(t) = &r.row else {
             return None;
@@ -74,7 +82,7 @@ fn on_plot<'a>(
         let tag = t
             .meet
             .met(&def.tags, |x| cy.plot_tags(tile).any(|p| p == x))?;
-        Some((t, tag))
+        Some((r, t, tag))
     })
 }
 
@@ -213,6 +221,96 @@ pub fn militia_bp(lines: &[Line]) -> i32 {
 /// Trust a district's stacks add up to.
 pub fn trust(lines: &[Line]) -> i32 {
     lines.iter().map(|l| l.trust).sum()
+}
+
+/// 一行城市里的反应和一格有关时，是和谁一起碰出来的。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum With {
+    /// 同格：脚下的地块。
+    Plot,
+    /// 相邻：这一格的建筑因为挨着 `tile` 得到效果（`gets`），或者让 `tile` 上的建筑得到。
+    Near { tile: u16, gets: bool },
+    /// 叠到门槛：这一格所在的街区里，这个标签叠到了 `count` 层。
+    District { district: u16, count: i32 },
+}
+
+/// 这一格眼下正在生效、和它有关的城市里的行（地块详情，docs/design-v2-one-vocabulary.md）：
+/// 同格（建筑和脚下的地块）、相邻（它得到的，和它让四边的建筑得到的）、叠到门槛（它所在的
+/// 街区里它带的标签到了的那一档）。按场合、表里的先后。不是自己的地、警戒中、没有建筑的格子
+/// 没有。只读。
+pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
+    let c = content();
+    let mut out = Vec::new();
+    if tags_on(cy, tile).is_empty() {
+        return out;
+    }
+    let Some(def) = cy.facility_on(tile).and_then(|f| c.facility(f)) else {
+        return out;
+    };
+    out.extend(plot_rows(cy, tile, def).map(|(r, ..)| (r, With::Plot)));
+    for r in rows(cy, Occasion::Adjacent) {
+        let ReactionRow::Adjacent(t) = &r.row else {
+            continue;
+        };
+        // What it gets: one link per row, from the first neighbour that does it (as `links`).
+        if let Some(n) = crate::data::board::neighbors(tile).find(|&n| {
+            t.meet
+                .met(&def.tags, |x| tags_on(cy, n).contains(&x))
+                .is_some()
+        }) {
+            out.push((
+                r,
+                With::Near {
+                    tile: n,
+                    gets: true,
+                },
+            ));
+        }
+        // What it gives: each neighbour that gets this row from it (and from no earlier side).
+        for n in crate::data::board::neighbors(tile) {
+            if tags_on(cy, n).is_empty() {
+                continue;
+            }
+            let Some(ndef) = cy.facility_on(n).and_then(|f| c.facility(f)) else {
+                continue;
+            };
+            let first = crate::data::board::neighbors(n).find(|&m| {
+                t.meet
+                    .met(&ndef.tags, |x| tags_on(cy, m).contains(&x))
+                    .is_some()
+            });
+            if first == Some(tile) {
+                out.push((
+                    r,
+                    With::Near {
+                        tile: n,
+                        gets: false,
+                    },
+                ));
+            }
+        }
+    }
+    if let Some(d) = cy.district_of(tile) {
+        for line in stacks(cy, d) {
+            if line.tier == 0 || !def.tags.contains(&line.tag) {
+                continue;
+            }
+            if let Some(r) = c
+                .piles()
+                .find(|(t, _)| *t == line.tag)
+                .and_then(|(_, mut tiers)| tiers.nth(line.tier - 1))
+            {
+                out.push((
+                    r,
+                    With::District {
+                        district: d,
+                        count: line.count,
+                    },
+                ));
+            }
+        }
+    }
+    out
 }
 
 /// Tiers reached over all districts (evaluation: how specialised the city is).
