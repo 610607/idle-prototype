@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
-import { t, tn } from '../i18n';
+import { t, tn, type Key } from '../i18n';
 import { board } from '../board';
 import { resKeys } from '../resources';
 import { Icon } from '../icons';
@@ -29,6 +29,25 @@ const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolea
   { id: 'research', name: t('app.tab.research'), icon: 'trait-book', shown: (v) => !!v.research },
   { id: 'hq', name: t('app.tab.hq'), icon: 'org', shown: () => true },
 ];
+
+/** The bottom keys past the map and the squads: each folds some of the tabs above. */
+const NAV_GROUPS: { name: Key; icon: string; tabs: Lower[] }[] = [
+  { name: 'app.nav.city', icon: 'housing', tabs: ['build', 'districts'] },
+  { name: 'app.tab.hq', icon: 'org', tabs: ['research', 'hq'] },
+];
+
+/** A bottom key: where it goes (`id`) and the tabs it stands for (lit while one of them is open). */
+export type NavItem = { id: NavId; name: string; icon: string; tabs: NavId[] };
+
+/** A key's badge: the first of its tabs that has one. */
+function navBadge(nav: NavItem[], id: NavId, badge: (x: NavId) => ReactNode): ReactNode {
+  const item = nav.find((x) => x.id === id);
+  for (const x of item?.tabs ?? [id]) {
+    const b = badge(x);
+    if (b) return b;
+  }
+  return null;
+}
 
 /** Phones show one of these at a time; wide screens show the map, the squads and a tab together. */
 type MobileView = 'map' | 'squads' | 'lower';
@@ -311,12 +330,22 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   };
   // Phones show one column at a time: the map while planning, a page when one is open.
   const mobileView = plan || placing ? 'map' : pages.length ? 'page' : mv;
-  const nav: { id: NavId; name: string; icon: string }[] = [
-    { id: 'squads', name: t('app.tab.team'), icon: 'squad' },
-    ...lowers,
-  ];
-
   const current: NavId = mobileView === 'map' ? 'map' : mobileView === 'squads' ? 'squads' : mobileView === 'lower' ? lowerTab : 'map';
+  // Four square keys (docs/design-v2-ui.md §七.1): the map, the squads, and the tabs folded in two —
+  // 营造 (buildings, districts) and 总部 (research, the HQ). A key goes to its group's open tab, or
+  // its first; a group with two tabs shows them as tabs at the top of its sheet.
+  const groupOf = (x: NavId) => NAV_GROUPS.find((g) => g.tabs.includes(x as Lower));
+  const nav: NavItem[] = [
+    { id: 'map', name: t('app.tab.map'), icon: 'map', tabs: ['map'] },
+    { id: 'squads', name: t('app.tab.team'), icon: 'squad', tabs: ['squads', 'roster'] },
+    ...NAV_GROUPS.flatMap((g) => {
+      const tabs = lowers.filter((x) => g.tabs.includes(x.id)).map((x) => x.id);
+      if (!tabs.length) return [];
+      const id = tabs.includes(lowerTab) ? lowerTab : tabs[0]!;
+      return [{ id, name: tabs.length > 1 ? t(g.name) : lowers.find((x) => x.id === id)!.name, icon: g.icon, tabs }];
+    }),
+  ];
+  const groupTabs = mv === 'lower' ? lowers.filter((x) => groupOf(lowerTab)?.tabs.includes(x.id)) : [];
   return (
     <GameCtx.Provider value={ctx}>
       <div className="app">
@@ -332,7 +361,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   <HintLine />
                 </div>
               ) : null}
-              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || id === current ? toMap() : goTab(id))} badge={badge} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : null} />
+              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || nav.find((x) => x.id === id)?.tabs.includes(current) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : null} />
             </div>
             <div className="work">
               {/* Phones: this column is a sheet over the map; its head closes it. */}
@@ -352,8 +381,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                       {view.threat ? <TideStrip /> : null}
                     </div>
                     <div className="lower">
-                      <div className="work-tabs" role="tablist">
-                        {lowers.map((x) => (
+                      <div className="work-tabs" role="tablist" hidden={groupTabs.length < 2}>
+                        {groupTabs.map((x) => (
                           <button key={x.id} className="tab" role="tab" aria-selected={lowerTab === x.id} onClick={() => goTab(x.id)}>
                             <Icon id={x.icon} /> {x.name}
                             {badge(x.id)}

@@ -13,6 +13,7 @@ import { setFloatsOn, useFloatsOn } from './Floats';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { TilePanel, TileTagsBrief } from './TileSheet';
 import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
+import type { NavItem } from './App';
 
 export type NavId = 'map' | WorkTab;
 
@@ -595,9 +596,9 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
 
 const LONG_PRESS_MS = 420;
 
-/** The tab pill: a tap goes there, a long press opens a peek of that tab above the pill without
- *  leaving the map. */
-function NavPill({ items, current, onGo, badge }: { items: { id: NavId; name: string; icon: string }[]; current: NavId; onGo: (id: NavId) => void; badge: (id: NavId) => ReactNode }) {
+/** The nav keys: four square keys (the open one in seal red, the rest bone). A tap goes there, a
+ *  long press opens a peek of that page above the keys without leaving the map. */
+function NavKeys({ items, current, onGo, badge }: { items: NavItem[]; current: NavId; onGo: (id: NavId) => void; badge: (id: NavId) => ReactNode }) {
   const [peek, setPeek] = useState<NavId | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const held = useRef(false);
@@ -631,11 +632,12 @@ function NavPill({ items, current, onGo, badge }: { items: { id: NavId; name: st
           </div>
         </>
       ) : null}
-      <nav className="navpill" aria-label={t('shell.nav')}>
+      <nav className="navkeys" aria-label={t('shell.nav')}>
         {items.map((x) => (
           <button
             key={x.id}
-            aria-selected={current === x.id}
+            className={'nav-key ' + (x.tabs.includes(current) ? 'p9-seal' : 'p9-bone')}
+            aria-selected={x.tabs.includes(current)}
             onPointerDown={() => down(x.id)}
             onPointerUp={up}
             onPointerLeave={up}
@@ -650,8 +652,8 @@ function NavPill({ items, current, onGo, badge }: { items: { id: NavId; name: st
               onGo(x.id);
             }}
           >
-            <Icon id={x.icon} />
-            <span>{x.name}</span>
+            <Icon id={x.icon} size={16} />
+            <span className="nav-name">{x.name}</span>
             {badge(x.id)}
           </button>
         ))}
@@ -741,7 +743,7 @@ export function Dock({
   badge,
   routeEditor,
 }: {
-  items: { id: NavId; name: string; icon: string }[];
+  items: NavItem[];
   current: NavId;
   onGo: (id: NavId) => void;
   badge: (id: NavId) => ReactNode;
@@ -764,7 +766,7 @@ export function Dock({
         {plan ? null : <TodoLine />}
         {routeEditor ?? <ActionBar more={more} onMore={() => (tile === null ? selectTile(null) : setMore((m) => !m))} />}
       </div>
-      <NavPill items={items} current={current} onGo={onGo} badge={badge} />
+      <NavKeys items={items} current={current} onGo={onGo} badge={badge} />
     </div>
   );
 }
