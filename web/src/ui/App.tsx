@@ -412,8 +412,9 @@ function RouteEditor() {
   const edit = routeEdit!;
   const si = view.squads.findIndex((s) => s.id === edit.squad);
   const squad = view.squads[si]!;
-  const preview = useMemo(() => (edit.route.length ? game.previewRoute(edit.squad, edit.route) : null), [game, edit]);
-  const laps = useMemo(() => (edit.route.length ? game.previewLaps(edit.squad, edit.route) : null), [game, edit]);
+  // The tiles clicked are the anchors of a 循环出击 (the engine fills any gap between them).
+  const preview = useMemo(() => (edit.route.length ? game.previewSortie(edit.squad, edit.route, true) : null), [game, edit]);
+  const laps = preview?.laps ?? null;
   return (
     <div className="route-mode-banner" style={{ ['--route-color' as string]: SQUAD_HEX[si] }}>
       <Icon id="route" />
@@ -466,7 +467,7 @@ function RouteEditor() {
         className="btn primary small"
         disabled={!!preview && !preview.ok}
         onClick={() => {
-          if (run({ cmd: 'set_route', squad: edit.squad, route: edit.route }, t('app.route.saved', { squad: squad.name }))) setRouteEdit(null);
+          if (run({ cmd: 'sortie', squad: edit.squad, anchors: edit.route, repeat: true }, t('app.route.saved', { squad: squad.name }))) setRouteEdit(null);
         }}
       >
         {t('app.route.save')}

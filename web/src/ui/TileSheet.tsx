@@ -616,7 +616,7 @@ function EnemyBlock({ t }: { t: TileView }) {
                 className="btn small"
                 onClick={() => {
                   const next = s.route.includes(t.i) ? s.route : [...s.route, t.i];
-                  const p = game.previewRoute(s.id, next);
+                  const p = game.previewSortie(s.id, next, true);
                   if (!p.ok) {
                     toast(p.error ?? tr('tile.enemy.route_blocked'), true);
                     setRouteEdit({ squad: s.id, route: s.route });
@@ -635,13 +635,13 @@ function EnemyBlock({ t }: { t: TileView }) {
   );
 }
 
-/** One squad's 派遣 to this tile: what the engine's preview says (win, how long, or why it would
+/** One squad's 出击一趟 to this tile: what the engine's preview says (win, how long, or why it would
  *  turn back), and the button. */
 function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
   const { view, game, run } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
   // view.revision changes with every state change, so the preview follows HP and stock.
-  const p = useMemo(() => game.previewRoute(squad, [tile.i]), [game, squad, tile.i, view.revision, view.time]); // eslint-disable-line react-hooks/exhaustive-deps
+  const p = useMemo(() => game.previewSortie(squad, [tile.i], false), [game, squad, tile.i, view.revision, view.time]); // eslint-disable-line react-hooks/exhaustive-deps
   const busy = !!s.running;
   const wall = p.ok && p.stopped !== undefined;
   const secs = p.seconds ?? p.minutes * 60;
@@ -662,7 +662,7 @@ function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
         disabled={!p.ok || busy}
         onClick={() => {
           // The tile stays selected: the fight plays on it, and its claim shows up here after.
-          run({ cmd: 'dispatch', squad, tile: tile.i }, tr('tile.enemy.dispatched', { name: s.name }));
+          run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, tr('tile.enemy.dispatched', { name: s.name }));
         }}
       >
         <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.name })}

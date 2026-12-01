@@ -175,10 +175,10 @@ function IdlePill() {
                 {squads.map((s) => {
                   const i = view.squads.indexOf(s);
                   const trip = s.running;
-                  const mode = s.advance?.stop
-                    ? t('shell.idle.advance_stop', { why: s.advance.stop.text })
-                    : s.advance
-                      ? t('shell.idle.advance', { tile: s.advance.label })
+                  const mode = s.wait
+                    ? t('shell.idle.wait', { why: s.wait.text })
+                    : s.once && !trip
+                      ? t('shell.idle.once', { tile: view.tiles[s.route[s.route.length - 1]!]!.label })
                       : s.parked?.length
                         ? t('shell.idle.parked')
                         : s.route.length
@@ -369,7 +369,7 @@ function blockRank(p: PendingView): number | null {
 
 /** The blockers of a formal run, most urgent first. */
 function useBlocks(): Todo[] {
-  const { view, setFocusTile, selectTile, setRouteEdit } = useCtx();
+  const { view, setFocusTile, selectTile, setRouteEdit, open } = useCtx();
   const act = usePendingAct();
   const out: (Todo & { rank: number; sub: number })[] = [];
   const showRoute = (squad: number, route: number[]) => {
@@ -387,14 +387,12 @@ function useBlocks(): Todo[] {
   };
   for (const s of view.squads) {
     if (!s.members.length) continue;
-    const stop = s.advance?.stop;
-    if (s.advance && stop) {
-      const tile = stop.tile ?? s.advance.target;
-      out.push({ key: 'a' + s.id, icon: 'alert', text: t('shell.block.advance', { squad: s.name, why: stop.text }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => look(tile) });
-    } else if (!s.advance && s.route.length && !s.parked?.length && s.last?.stopped) {
+    if (s.wait) {
+      out.push({ key: 'a' + s.id, icon: 'alert', text: t('shell.block.wait', { squad: s.name, why: s.wait.text }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => open({ kind: 'squad', squad: s.id }) });
+    } else if (!s.once && s.route.length && !s.parked?.length && s.last?.stopped) {
       const at = s.last.stopped;
       out.push({ key: 'w' + s.id, icon: 'route', text: t('shell.block.wall', { squad: s.name, tile: at.label }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => look(at.tile) });
-    } else if (!s.advance && s.route.length && s.med_laps_left !== undefined) {
+    } else if (!s.once && s.route.length && s.med_laps_left !== undefined) {
       // 整圈耗药超标: the route's laps use medicine faster than the stock lasts; a tap shows the route.
       const route = s.route;
       out.push({ key: 'm' + s.id, icon: 'route', text: t('shell.block.med_short', { squad: s.name, n: s.med_laps_left }), tone: 'wall', level: 'amber', rank: 2, sub: 1, go: () => showRoute(s.id, route) });
@@ -516,13 +514,13 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
   const canFight = !!tile && !tile.owned && tile.revealed && tile.enemies.length > 0 && shows(view, 'dispatch') && (tile.border || adjacentToLand(view, tile.i)) && !(tile.claimable && view.pace);
   const preview = useMemo(
-    () => (canFight && squad && tile ? game.previewRoute(squad.id, [tile.i]) : null),
+    () => (canFight && squad && tile ? game.previewSortie(squad.id, [tile.i], false) : null),
     [game, canFight, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  // Further out: 推进 (once the dispatch office is there), the squad goes trip after trip.
-  const canPush = !!tile && !canFight && !tile.owned && tile.revealed && tile.enemies.length > 0 && !tile.claimable && shows(view, 'routes');
+  // Further out: 出击一趟 to that tile, the way there filled in by the engine.
+  const canPush = !!tile && !canFight && !tile.owned && tile.revealed && tile.enemies.length > 0 && !tile.claimable && shows(view, 'dispatch');
   const push = useMemo(
-    () => (canPush && squad && tile ? game.previewAdvance(squad.id, tile.i) : null),
+    () => (canPush && squad && tile ? game.previewSortie(squad.id, [tile.i], false) : null),
     [game, canPush, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Nothing selected, nothing to do here: the bar appears with a tile.
@@ -562,27 +560,31 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
           : t('tile.dispatch.preview', { outcome: OUTCOME_NAMES[preview.outcome ?? 'victory'], time: fmtIn(secs) });
     tone = busy ? 'wait' : good ? 'good' : 'warn';
     button = (
-      <button className="bar-go" disabled={!preview.ok || busy} onClick={() => run({ cmd: 'dispatch', squad: squad.id, tile: tile.i }, t('tile.enemy.dispatched', { name: squad.name }))}>
+      <button className="bar-go" disabled={!preview.ok || busy} onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, t('tile.enemy.dispatched', { name: squad.name }))}>
         {t('shell.bar.go')}
       </button>
     );
   } else if (canPush && squad && push) {
-    const going = squad.advance?.target === tile.i && !squad.advance.stop;
+    // The squad already on its way there (a one-off to this tile): it can be called home.
+    const going = !!squad.once && squad.route[squad.route.length - 1] === tile.i;
+    const wall = push.ok && push.stopped !== undefined;
     text = t('shell.bar.advance', { squad: squad.name, tile: tile.label });
     sub = going
       ? t('shell.bar.advance_on')
       : !push.ok
         ? push.error
-        : push.stop
-          ? push.stop.text
-          : t('shell.bar.advance_way', { n: push.path.length });
-    tone = going ? 'wait' : push.ok && push.can_go ? 'good' : 'warn';
+        : push.wait
+          ? push.wait.text
+          : wall
+            ? t(push.low_hp ? 'shell.bar.wall_hp' : 'shell.bar.wall', { outcome: OUTCOME_NAMES[push.outcome ?? 'emergency'] })
+            : t('shell.bar.advance_way', { n: push.route.length });
+    tone = going ? 'wait' : push.ok && !push.wait && !wall ? 'good' : 'warn';
     button = going ? (
-      <button className="bar-go" onClick={() => run({ cmd: 'stop_advance', squad: squad.id }, t('shell.bar.advance_stopped'))}>
+      <button className="bar-go" onClick={() => run({ cmd: 'recall', squad: squad.id }, t('shell.bar.advance_stopped'))}>
         {t('shell.bar.advance_stop')}
       </button>
     ) : (
-      <button className="bar-go" disabled={!push.ok} onClick={() => run({ cmd: 'advance', squad: squad.id, tile: tile.i }, t('shell.bar.advance_done', { squad: squad.name }))}>
+      <button className="bar-go" disabled={!push.ok} onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, t('shell.bar.advance_done', { squad: squad.name }))}>
         {t('shell.bar.advance_go')}
       </button>
     );

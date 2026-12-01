@@ -9,7 +9,6 @@ import type {
   RoutineView,
   ImpactView,
   Glossary,
-  AdvancePreview,
   Balance,
   BattleReport,
   Command,
@@ -17,8 +16,7 @@ import type {
   ResourceDef,
   DryRun,
   GarrisonOption,
-  RoutePreview,
-  LapsPreview,
+  SortiePreview,
   View,
 } from '../types';
 
@@ -258,18 +256,10 @@ export class Game {
     return JSON.parse(this.engine.preview_surge(tile, code)) as BattleReport | null;
   }
 
-  previewRoute(squad: number, route: number[]): RoutePreview {
-    return JSON.parse(this.engine.preview_route(squad, JSON.stringify(route))) as RoutePreview;
-  }
-
-  /** A standing route run laps ahead; `route` is the one being drawn (omit for the squad's own). */
-  previewLaps(squad: number, route?: number[]): LapsPreview | null {
-    return JSON.parse(this.engine.preview_laps(squad, route ? JSON.stringify(route) : '')) as LapsPreview | null;
-  }
-
-  /** What an advance order on `tile` would do now: the way, the first trip, whether it sets out. */
-  previewAdvance(squad: number, tile: number): AdvancePreview {
-    return JSON.parse(this.engine.preview_advance(squad, tile)) as AdvancePreview;
+  /** 出击预演: what a `sortie` with these anchors would do now (filled-in route, each tile, closure,
+   *  waiting at home, other squads' locks; for `repeat` the laps run ahead). */
+  previewSortie(squad: number, anchors: number[], repeat: boolean): SortiePreview {
+    return JSON.parse(this.engine.preview_sortie(squad, JSON.stringify(anchors), repeat)) as SortiePreview;
   }
 
   /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers and candidates. */

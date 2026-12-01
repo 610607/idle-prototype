@@ -845,7 +845,9 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
 export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => void }) {
   const { view, open, run, setRouteEdit, game } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
-  const laps = useMemo(() => game.previewLaps(squad), [game, squad, view.revision, s.trips]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The squad's own standing route run laps ahead (as if taken up now).
+  const own = (s.once ? s.loop_anchors : s.anchors) ?? [];
+  const laps = useMemo(() => (own.length ? (game.previewSortie(squad, own, true).laps ?? null) : null), [game, squad, view.revision, s.trips]); // eslint-disable-line react-hooks/exhaustive-deps
   const edit = shows(view, 'squad');
   const trip = s.last ?? s.running;
   return (

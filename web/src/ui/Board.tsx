@@ -204,7 +204,7 @@ export function Board() {
         setRouteEdit({ ...routeEdit, route: r.slice(0, r.indexOf(tile.i) + 1) });
       } else {
         const next = [...r, tile.i];
-        const p = game.previewRoute(routeEdit.squad, next);
+        const p = game.previewSortie(routeEdit.squad, next, true);
         // An empty squad may still draw its route; the engine's text for that is err.route_empty.
         if (!p.ok && p.error && p.error !== t('err.route_empty')) {
           toast(p.error, true);
@@ -219,9 +219,10 @@ export function Board() {
   };
 
   const routes = view.squads
-    .map((s, si) => ({ s, si, route: routeEdit?.squad === s.id ? routeEdit.route : s.route }))
-    // A one-off dispatch is not a route: the squad marker shows where it goes.
-    .filter((r) => r.route.length > 0 && (!r.s.once || routeEdit?.squad === r.s.id));
+    // A one-off (出击一趟) is not drawn as a route: the squad marker shows where it goes; its
+    // standing route, if any, still is.
+    .map((s, si) => ({ s, si, route: routeEdit?.squad === s.id ? routeEdit.route : s.once ? (s.loop_route ?? []) : s.route }))
+    .filter((r) => r.route.length > 0);
 
   const [ox, oy, wide, high] = [b.x * C, b.y * C, b.w * C, b.h * C];
 

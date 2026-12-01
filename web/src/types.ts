@@ -345,12 +345,18 @@ export interface SquadView {
   trips: number;
   deepest: number;
   force: boolean;
-  /** A manual dispatch: the squad goes once and stands by when it is back. */
+  /** `route` is a one-off (出击一趟): waiting to go, or the trip under way. The standing route, if
+   *  any, is `loop_route` and is taken up again when it is back. */
   once?: boolean;
+  /** The anchors `route` was set by (`sortie`); the tiles between were filled in by the engine. */
+  anchors?: number[];
+  /** The standing route (循环出击) and its anchors, when `route` is a one-off. */
+  loop_route?: number[];
+  loop_anchors?: number[];
   /** 收起的环线：依托的地告急，小队撤回待命。 */
   parked?: number[];
-  /** 推进 (`advance`): the target it pushes toward, the next fight, why it stopped. */
-  advance?: AdvanceView;
+  /** 在家等: why the squad stays at home with a route to walk (it sets out by itself after). */
+  wait?: WaitView;
   /** 每小时净产出 of the standing route (its laps run ahead, medicine spent between laps taken off,
    *  waits for the downed counted in), x100 per resource (scrap, parts, intel, crystal, medicine).
    *  Absent without a standing route. */
@@ -359,28 +365,12 @@ export interface SquadView {
   med_laps_left?: number;
 }
 
-/** Why an advance stops (or would stop) before setting out. */
-export type AdvanceStopKind = 'lose' | 'low_hp' | 'hurt' | 'too_far' | 'no_path';
-
-export interface AdvanceStopView {
-  kind: AdvanceStopKind;
-  /** The fight it turned down, when that is the reason. */
-  tile: number | null;
-  label: string | null;
+/** Why a squad stays at home (`Squad::wait`): `hurt` someone is below the 用药线 and cannot be
+ *  healed now; `down` everybody is down. */
+export interface WaitView {
+  kind: 'hurt' | 'down';
+  op?: number;
   text: string;
-}
-
-/** A squad's advance order (`mech::advance`). */
-export interface AdvanceView {
-  target: number;
-  label: string;
-  /** The way from the territory to the target as the board stands (empty: no way now). */
-  path: number[];
-  /** The next tile it fights: the first one on the way not cleared yet. */
-  next: number | null;
-  next_label: string | null;
-  /** Set when it stopped before a trip; the squad stands by until a new order. */
-  stop: AdvanceStopView | null;
 }
 
 /** A department (engine/content/departments.json): founded or how far along its condition is. */
@@ -822,9 +812,15 @@ export interface GarrisonOption {
   warden_gain: number;
 }
 
-export interface RoutePreview {
+/** 出击预演 (`Engine::preview_sortie`): what a `sortie` with these anchors would do now. */
+export interface SortiePreview {
+  /** The order would be accepted. */
   ok: boolean;
   error?: string;
+  anchors: number[];
+  repeat: boolean;
+  /** The whole route, the way between the anchors filled in (empty when refused). */
+  route: number[];
   /** `hp_pct`: the party's health after this tile (整圈连算); absent for tiles never reached. */
   steps: { tile: number; label: string; fought: boolean; outcome: Outcome | null; rounds: number; hp_pct?: number; down?: number; healed?: boolean }[];
   outcome: Outcome | null;
@@ -837,19 +833,28 @@ export interface RoutePreview {
   stopped?: number;
   /** It would turn back for lack of HP (it wins that fight at full health). */
   low_hp?: boolean;
-  /** 环线: a ring back to ground of ours, no way back to walk. */
+  /** 环线: comes back around to ground of ours, no way back to walk. */
   closed?: boolean;
-  /** 整圈连算的总评. */
+  /** 整圈连算的总评 of the first trip. */
   verdict?: Verdict;
   /** The fight it stops at, counted from one. */
   station?: number;
   /** The party's health when it is back, percent. */
   hp_pct: number;
+  /** 在家等: it would stay at home first, and why. */
+  wait?: WaitView;
+  /** Tiles other squads hold against this route (多队互斥), each with who holds it. */
+  locks: { tile: number; label: string; squad: number; name: string }[];
+  /** 循环出击: the route run several laps ahead (整圈连算). */
+  laps?: LapsPreview;
 }
+
+/** The old name, kept for the screens that only read a trip's preview. */
+export type RoutePreview = SortiePreview;
 
 export type Verdict = 'clear' | 'losses' | 'wall' | 'low_hp' | 'lost';
 
-/** A standing route run several laps ahead (`Engine::preview_laps`). */
+/** A standing route run several laps ahead (`SortiePreview.laps`). */
 export interface LapsPreview {
   laps: { verdict: Verdict; station?: number; tile?: number; hp_pct: number; down: number; secs: number; loot: Resources; med?: number }[];
   /** The last lap came back exactly as the one before: it keeps going. */
@@ -858,25 +863,6 @@ export interface LapsPreview {
   per_hour: number[];
   /** 整圈耗药超标: laps the medicine still pays for. */
   med_laps_left?: number;
-}
-
-/** What an advance order would do if given now (`Engine::preview_advance`). */
-export interface AdvancePreview {
-  /** The order would be accepted (the target is reachable and not cleared yet). */
-  ok: boolean;
-  error?: string;
-  /** The way from the territory to the target, in walking order. */
-  path: number[];
-  /** The first trip's route: up to and including the next fight. */
-  route: number[];
-  /** The next tile it would fight. */
-  next: number | null;
-  /** The first trip, previewed like any route. */
-  first?: RoutePreview;
-  /** It would set out now (when not, an accepted order stops at once). */
-  can_go: boolean;
-  /** Why it would not set out now. */
-  stop?: AdvanceStopView;
 }
 
 // ---- mech/battle.rs ----
@@ -1078,7 +1064,10 @@ export interface ContentView {
 
 export type Command =
   | { cmd: 'choose_map'; index: number }
-  | { cmd: 'set_route'; squad: number; route: number[] }
+  /** 出击: `repeat` false goes once (出击一趟), true keeps going round (循环出击; no anchors clears it). */
+  | { cmd: 'sortie'; squad: number; anchors: number[]; repeat: boolean }
+  /** 召回: the trip under way comes back, then the squad stays home with no route. */
+  | { cmd: 'recall'; squad: number }
   | { cmd: 'assault'; squad: number }
   | { cmd: 'set_squad'; squad: number; members: number[] }
   | { cmd: 'garrison'; op: number; tile: number | null }
@@ -1116,8 +1105,5 @@ export type Command =
   | { cmd: 'collapse' }
   | { cmd: 'heal'; op: number; hp?: number }
   | { cmd: 'set_med_line'; on: boolean; below_pct: number; reserve: number }
-  | { cmd: 'dispatch'; squad: number; tile: number }
-  | { cmd: 'advance'; squad: number; tile: number }
-  | { cmd: 'stop_advance'; squad: number }
   | { cmd: 'found_department'; department: string }
   | { cmd: 'leave_map' };

@@ -138,7 +138,9 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
         : t(s.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) }) +
           (trip.results.length ? t('panels.squad.heading', { tiles: trip.results.map((r) => r.label).join(t('panels.sep.list')) }) : '') +
           (trip.deploy_secs ? t('panels.squad.deploying', { time: fmtIn(trip.deploy_secs) }) : '')
-      : members.every((m) => m.health.down)
+      : s.wait
+        ? t('panels.squad.wait', { why: s.wait.text })
+        : members.every((m) => m.health.down)
         ? t('panels.squad.all_down')
         : s.route.length
           ? t('panels.squad.ready')
