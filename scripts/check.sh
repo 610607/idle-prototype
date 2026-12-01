@@ -20,10 +20,11 @@ step() {
 if [ "$1" != "web" ]; then
   cd engine || exit 1
   step fmt cargo fmt --check
-  step engine_tests cargo test --profile fast -p idle_engine
+  # 引擎和评估工具的测试一条命令一起跑（--workspace）：分开按包跑，两边用的依赖选项不一样，
+  # 引擎每换一步就要重编一遍。
+  step tests cargo test --profile fast --workspace
   step golden cargo run --profile fast -p evalkit --example eval -- golden
   step tutorial cargo run --profile fast -p evalkit --example eval -- tutorial --check
-  step evalkit_tests cargo test --profile fast -p evalkit
   cd ../web || exit 1
   step wasm npm run wasm
 else

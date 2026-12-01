@@ -32,9 +32,11 @@ panic = "abort"
 
 # 检查用：测试和评估工具用这一档编译（`--profile fast`）。不做全程序优化、多路并行，
 # 编得快；算出来的结果和 release 一样。release 留给 WebAssembly（要体积小）。
+# `panic` 写成 unwind：测试本来就按 unwind 编，评估工具要是按 abort 编，两边轮流跑时引擎每次都得重编一遍。
 [profile.fast]
 inherits = "release"
 opt-level = 2
 lto = false
 codegen-units = 16
 incremental = true
+panic = "unwind"
