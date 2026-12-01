@@ -5,7 +5,7 @@ import type { ArmoryView, HintView, OpView, PendingView, TideView } from '../typ
 import { WASH } from './Board';
 import { resIcon, resKeys, resName, resWith } from '../resources';
 import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, TagIO, useCtx } from './common';
-import { openTerm, Term } from './Term';
+import { TagChip, Term } from './Term';
 import { startPlan } from './Plan';
 
 export const PENDING_ICON: Record<string, string> = {
@@ -656,10 +656,11 @@ export function DistrictsPanel() {
             {d.specialty?.length ? (
               <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {d.specialty.map((sp) => (
-                  <span key={sp.id} className="chip term plain" title={t('panels.districts.specialty_hint')} onClick={() => openTerm('tag.' + sp.id, true)}>
-                    {sp.tier > 0
-                      ? t('panels.districts.specialty_tier', { name: sp.name, count: sp.count, tier: sp.tier })
-                      : t('panels.districts.specialty_count', { name: sp.name, count: sp.count, next: sp.next ?? sp.count })}
+                  <span key={sp.id} className="row" style={{ gap: 3 }} title={t('panels.districts.specialty_hint')}>
+                    <TagChip tag={sp.id} />
+                    <span className="tiny muted">
+                      {sp.tier > 0 ? t('panels.districts.specialty_tier', { count: sp.count, tier: sp.tier }) : t('panels.districts.specialty_count', { count: sp.count, next: sp.next ?? sp.count })}
+                    </span>
                   </span>
                 ))}
               </div>

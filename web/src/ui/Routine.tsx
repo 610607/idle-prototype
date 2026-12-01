@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { t } from '../i18n';
 import type { RoutineEntry, RoutineMark, RoutineSide, RoutineView } from '../types';
 import { Section, TagChip, useCtx } from './common';
-import { Term, useGlossary } from './Term';
+import { ReactionChip, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 
 // ---------------------------------------------------------------------------
@@ -50,13 +50,10 @@ function Entry({ e: engine, formed }: { e: RoutineEntry; formed?: boolean }) {
         <span className="faint">+</span>
         <TagChip tag={e.b.tag.id} />
         <span className="faint">→</span>
-        <Term id={`reaction.${e.id}`}>
-          <b className={e.seen ? '' : 'faint'}>{e.name}</b>
-        </Term>
+        <ReactionChip term={`reaction.${e.id}`} name={e.name} known={e.seen} />
         <span className="grow" />
         {e.seen ? <span className="tiny muted num">{t('research.codex.counts', { cycle: e.this_cycle, total: e.total })}</span> : null}
       </div>
-      <div className={'small ' + (e.seen ? '' : 'muted')}>{e.seen ? e.text : t('research.codex.rumor', { text: e.text })}</div>
       {sides.length ? (
         <div className="stack small" style={{ gap: 2, marginTop: 4 }}>
           {sides.map((s) => (
@@ -87,7 +84,7 @@ export function RoutineMarks({ marks }: { marks?: RoutineMark[] }) {
   return (
     <span className="row wrap" style={{ gap: 4 }}>
       {marks.map((m) => (
-        <span key={m.kind + m.reaction} className="chip tiny rift">
+        <span key={m.kind + m.reaction} className="chip">
           {m.label}
         </span>
       ))}

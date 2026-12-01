@@ -227,7 +227,7 @@ function Stations({ p }: { p: SortiePreview | null }) {
           ))}
           {s.boosted ? (
             <Term id="at.pass" plain>
-              <span className="chip good plan-boost">
+              <span className="chip plan-boost">
                 <Icon id="route" size={16} />
                 {t('plan.station.boosted')}
               </span>

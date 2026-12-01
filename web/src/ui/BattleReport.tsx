@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
-import { shieldLike, stateTags, Term, useGlossary } from './Term';
+import { ReactionChip, shieldLike, stateTags, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 
 export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
@@ -285,11 +285,7 @@ function ReactionLine({ reactions }: { reactions: [string, number][] }) {
       <Icon id="trait-resonance" size={14} />
       <span className="muted">{t('report.reactions')}</span>
       {reactions.map(([id, n]) => (
-        <Term key={id} id={'reaction.' + id} plain>
-          <span className="chip">
-            {name(id)} <span className="num">×{n}</span>
-          </span>
-        </Term>
+        <ReactionChip key={id} term={'reaction.' + id} name={name(id)} n={n} known={rows.get(id)?.known ?? true} />
       ))}
     </div>
   );

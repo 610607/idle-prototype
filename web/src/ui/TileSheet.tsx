@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import { board, xy } from '../board';
 import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
 import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, shows, TagIO, useCtx } from './common';
-import { CarryIO, PassById, TagChip, Term, useGlossary } from './Term';
+import { CarryIO, PassById, ReactionChip, TagChip, Term, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 import { sortieLine, sortieTarget, startPlan } from './Plan';
 
@@ -178,12 +178,9 @@ function TileTagsBlock({ t }: { t: TileView }) {
           <div className="stack" style={{ gap: 2 }}>
             <div className="tiny muted">{tr('tile.tags.active')}</div>
             {info.active.map((r, k) => (
-              <div key={k} className="small tile-rx">
-                <Term id={r.term}>
-                  <b>{r.name}</b>
-                </Term>{' '}
-                <span className="muted">{r.with}</span>{' '}
-                <span className="good">→ {r.effects.join(tr('term.sep'))}</span>
+              <div key={k} className="row wrap small tile-rx" style={{ gap: 4 }}>
+                <ReactionChip term={r.term} name={r.name} />
+                <span className="tiny muted">{r.with}</span>
               </div>
             ))}
           </div>
@@ -203,11 +200,7 @@ function TileTagsBlock({ t }: { t: TileView }) {
             <span className="tiny muted">{tr('tile.tags.can')}</span>
             {info.can.map((id) => {
               const r = rows.get(id);
-              return (
-                <Term key={id} id={`reaction.${id}`}>
-                  <span className={'chip' + (r?.known ? '' : ' faint')}>{r?.name ?? id}</span>
-                </Term>
-              );
+              return <ReactionChip key={id} term={`reaction.${id}`} name={r?.name ?? id} known={!!r?.known} />;
             })}
           </div>
         ) : null}

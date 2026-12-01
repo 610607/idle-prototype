@@ -3,9 +3,9 @@
 import { useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { OpView, SquadView, Tag } from '../types';
+import type { OpView, SquadView } from '../types';
 import { resIcon, resIndex, resKeys, resName, resWith } from '../resources';
-import { Bar, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TAG_HEX, TagIO, useCtx } from './common';
+import { Bar, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { PassedLine, Term } from './Term';
@@ -251,19 +251,6 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
 // ---------------------------------------------------------------------------
 // Operative card: the formation slot, the pick grid and the roster use the same one.
 
-/** A tag as its icon only (the name in the tooltip); `n` counts stacks. */
-function TagDot({ tag, n, carried }: { tag: Tag | string; n?: number; carried?: boolean }) {
-  const { game } = useCtx();
-  const def = game.content.tags.find((d) => d.id === tag);
-  const title = def ? t('common.tag.title', { name: def.name, desc: def.desc }) : tag;
-  return (
-    <span className={'tag-dot' + (carried ? ' carried' : '')} style={{ color: TAG_HEX[tag as Tag] }} title={title}>
-      <Icon id={`tag-${tag}`} size={16} />
-      {n !== undefined && n > 1 ? <span className="num">{n}</span> : null}
-    </span>
-  );
-}
-
 export function OpCard({
   o,
   onClick,
@@ -307,10 +294,10 @@ export function OpCard({
         {o.writes.length || o.health.carried?.length ? (
           <span className="op-card-tags">
             {o.writes.map((w) => (
-              <TagDot key={'w' + w} tag={w} />
+              <TagChip key={'w' + w} tag={w} />
             ))}
             {o.health.carried?.map((c) => (
-              <TagDot key={'c' + c.id} tag={c.id} n={c.n} carried />
+              <TagChip key={'c' + c.id} tag={c.id} n={c.n} />
             ))}
           </span>
         ) : null}

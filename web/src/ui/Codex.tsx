@@ -52,13 +52,16 @@ function CodexRow({ row, open, onPick }: { row: GlossaryRow; open: boolean; onPi
   return (
     <div className={'codex-row' + (open ? ' open' : '') + (row.known ? '' : ' unseen')}>
       <button className="list-item codex-pick" aria-expanded={open} onClick={onPick}>
-        <span className="chip tiny codex-kind">{t(KIND_KEY[row.kind])}</span>
-        <b className={'grow ellipsis' + (row.known ? '' : ' faint')}>{row.name}</b>
-        <span className="row" style={{ gap: 2 }}>
+        <span className="row wrap grow codex-sum" style={{ gap: 3 }}>
           {row.tags.map((x, k) => (
             <TagChip key={k} tag={x} />
           ))}
+          <span className="faint">→</span>
+          <span className={'chip rx-chip' + (row.known ? '' : ' unseen')}>
+            <span className="chip-name">{row.known ? row.name : t('term.rx_unknown')}</span>
+          </span>
         </span>
+        <span className="tiny faint codex-kind">{t(KIND_KEY[row.kind])}</span>
       </button>
       {open ? (
         <div className="codex-detail">

@@ -181,7 +181,7 @@ export function TermSheet() {
           ) : null}
           {term.icon ? <Icon id={term.icon} size={20} /> : null}
           <b className="grow">{term.name}</b>
-          <span className="tiny faint">{t(KIND_KEY[term.kind])}</span>
+          <span className="term-kind">{t(KIND_KEY[term.kind])}</span>
           <button className="btn ghost small" onClick={closeTerms} aria-label={t('term.close')} title={t('term.close')}>
             <Icon id="close" size={14} />
           </button>
@@ -250,11 +250,7 @@ export function Row({ row, self }: { row: GlossaryRow; self?: boolean }) {
   return (
     <div className={'term-row' + (row.known ? '' : ' unseen')}>
       <div className="row wrap" style={{ gap: 4 }}>
-        {self ? null : (
-          <Term id={row.term}>
-            <b className={row.known ? '' : 'faint'}>{row.name}</b>
-          </Term>
-        )}
+        {self ? null : <ReactionChip term={row.term} name={row.name} known={row.known} />}
         {row.tags.map((x) => (
           <TagChipFor key={x} id={x} />
         ))}
@@ -306,52 +302,51 @@ function TagChipFor({ id }: { id: string }) {
   return <TagChip tag={id} />;
 }
 
-/** Tag colours: a state tag has its own (`--tag-<id>` in style.css), an origin tag the brass. */
+/** Tag colours: a state tag has its own (`--tag-<id>` in style.css), an origin tag the brass. The
+ *  board and the fight draw with these. */
 export function tagColor(tag: Tag): string {
   return `var(--tag-${tag}, var(--hazard-lit))`;
 }
 
+/** A tag plate's fill: the tag's colour, darkened for light lettering (`--tagfill-<id>`). */
+function tagFill(tag: Tag): string {
+  return `var(--tagfill-${tag}, var(--tagfill-origin))`;
+}
+
 /**
- * A tag, the same everywhere: its icon and name, a square frame for an origin tag and a round one
- * for a state tag. `mode`: `write` (带, a plug: filled), `read` (读, a socket: hollow; lit when
- * someone can give the tag now, grey otherwise — a fact, not advice), `solid` (a badge in the
- * tag's colour). Tap opens the tag's card.
+ * 标签牌 (docs/design-v2-ui.md §八): a tag, the same everywhere — a solid hard-edged plate in the
+ * tag's colour, its icon in a dark well, its name, and the stack count when there is one. Origin
+ * and state tags share the shape; what kind it is, and what it does, is on the card a tap opens.
  */
-export function TagChip({ tag, n, mode }: { tag: Tag; n?: number; mode?: 'read' | 'write' | 'solid' }) {
+export function TagChip({ tag, n }: { tag: Tag; n?: number }) {
   const { game } = useCtx();
-  const g = useGlossary();
   const inCard = useContext(InCard);
   const def = tagDef(game, tag);
-  const fam = def?.family ?? 'state';
-  const off = mode === 'read' && !g.supplied.includes(tag);
-  const cls =
-    'chip tag fam-' +
-    fam +
-    (mode === 'read' ? ' io-read' : mode === 'write' ? ' io-write' : '') +
-    (mode === 'solid' ? ' solid' : '') +
-    (off ? ' off' : '');
-  const style = mode === 'solid' ? { background: tagColor(tag) } : { color: tagColor(tag) };
-  const title =
-    (def ? t('common.tag.title', { name: def.name, desc: def.desc }) : tag) +
-    (mode === 'read' ? (off ? t('common.tag.read_off') : t('common.tag.read')) : mode === 'write' ? t('common.tag.write') : '');
   return (
-    <span className={cls} style={style} title={title} {...opener(`tag.${tag}`, !inCard)}>
-      <Icon id={def?.icon ?? `tag-${tag}`} size={16} />
-      {def?.name ?? tag}
+    <span className="chip tag" style={{ '--tc': tagFill(tag) } as React.CSSProperties} title={def?.name ?? tag} {...opener(`tag.${tag}`, !inCard)}>
+      <span className="chip-ico">
+        <Icon id={def?.icon ?? `tag-${tag}`} size={16} />
+      </span>
+      <span className="chip-name">{def?.name ?? tag}</span>
       {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
     </span>
   );
 }
 
-/** A reaction by name, as a chip that opens its card; `n` counts how many times it goes off. One
- *  not found yet (`known` false) shows only the unknown mark the engine gives and opens the
- *  battle occasion's card, which lists the rows still unfound, not which one this is. */
+/** 反应牌: a reaction, the same shape as a tag plate, dark with gold lettering and a ✦ before it
+ *  (style.css); `n` counts how many times it goes off. One not found yet (`known` false) reads
+ *  as the unknown reaction and opens the battle occasion's card, which lists the rows still
+ *  unfound, not which one this is. `icon` (a pass row: its building's origin) sits in a well. */
 export function ReactionChip({ term, name, n, known = true, icon }: { term?: string; name: string; n?: number; known?: boolean; icon?: string }) {
   return (
     <Term id={known && term ? term : 'at.target'} plain>
       <span className={'chip rx-chip' + (known ? '' : ' unseen')}>
-        {icon ? <Icon id={icon} size={16} /> : null}
-        {name}
+        {icon ? (
+          <span className="chip-ico">
+            <Icon id={icon} size={16} />
+          </span>
+        ) : null}
+        <span className="chip-name">{known ? name : t('term.rx_unknown')}</span>
         {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
       </span>
     </Term>
@@ -406,25 +401,26 @@ export function PassedLine({ passed, label }: { passed: PassedView[] | undefined
   );
 }
 
-/** 带/读 of a doctrine or a building (`doctrine.<id>` / `facility.<id>`), from the glossary. */
+/** What a doctrine or a building puts on and plays off (`doctrine.<id>` / `facility.<id>`), from the glossary. */
 export function CarryIO({ id }: { id: string }) {
   const g = useGlossary();
   const x = g.carries[id];
   return x ? <TagIO reads={x.reads} writes={x.writes} /> : null;
 }
 
-/** "带" and "读" rows: what a skill, trait, item, doctrine or building puts on and reads. */
+/** What a skill, trait, item, doctrine or building puts on and what it plays off: two short
+ *  lists of tag plates, a word before each; how is on each tag's card. */
 export function TagIO({ reads, writes }: { reads: Tag[]; writes: Tag[] }) {
   if (!reads.length && !writes.length) return null;
   return (
     <span className="row wrap tag-io" style={{ gap: 4 }}>
       {writes.length ? <span className="faint tiny">{t('common.tag.writes')}</span> : null}
       {writes.map((w) => (
-        <TagChip key={'w' + w} tag={w} mode="write" />
+        <TagChip key={'w' + w} tag={w} />
       ))}
       {reads.length ? <span className="faint tiny">{t('common.tag.reads')}</span> : null}
       {reads.map((r) => (
-        <TagChip key={'r' + r} tag={r} mode="read" />
+        <TagChip key={'r' + r} tag={r} />
       ))}
     </span>
   );
