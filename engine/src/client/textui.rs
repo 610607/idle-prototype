@@ -112,7 +112,7 @@ pub fn reach(cmd: &Command) -> Reach {
 /// first tag of the table if this content has no `mark`.
 fn sample_tag() -> Tag {
     Tag::named("mark")
-        .or_else(|| Tag::all().next())
+        .or_else(|| Tag::states().next())
         .expect("tags.json has at least one tag")
 }
 
@@ -2125,7 +2125,7 @@ pub fn info(e: &mut Engine) -> String {
     records(&mut o, &v);
     library(&mut o, &v);
     line(&mut o, t!("cli.info.commands"));
-    let tag_ids: Vec<String> = Tag::all()
+    let tag_ids: Vec<String> = Tag::states()
         .map(|x| t!("cli.tag_id", id = x.id(), name = x.name()))
         .collect();
     for c in samples() {

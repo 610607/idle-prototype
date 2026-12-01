@@ -378,7 +378,7 @@ pub fn battle_events(
         Some(id) => e.on(id.0),
         None => e,
     };
-    let mut v: Vec<Event<u32>> = Tag::all()
+    let mut v: Vec<Event<u32>> = Tag::states()
         .map(|t| {
             let n = u.tags_received[t.idx()] as i64;
             on(Event::new(Happened::TagReceived).tag(t).n(n))

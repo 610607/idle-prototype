@@ -2508,7 +2508,8 @@ pub struct ContentView {
 pub fn content_view() -> ContentView {
     let c = content();
     ContentView {
-        tags: c.tags.clone(),
+        // The state tags (what a fighter stacks), as before; the origin tags have no card yet.
+        tags: c.tags.iter().filter(|t| t.id.is_state()).cloned().collect(),
         professions: c.professions.clone(),
         facilities: c.facilities.clone(),
         stats: Stat::all().map(|s| (s.id(), s.name())).collect(),

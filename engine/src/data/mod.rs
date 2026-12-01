@@ -32,47 +32,80 @@ use std::sync::OnceLock;
 // Core enums shared with the rules code
 // ---------------------------------------------------------------------------
 
-/// A tag: one line of `tags.json`, known by its place in that file. Which tags exist, how many
-/// stacks they hold and what a stack does are all data (`TagDef`); the order of the file is the
-/// order every rule walks them in (resonance, amplify, releasing stored charges).
+/// A tag: one line of `tags.json`. Which tags exist, which family each belongs to, how many
+/// stacks they hold and what a stack does are all data (`TagDef`); adding a tag is one line there
+/// and its text. Tags are numbered once, when the file is read: the state tags first, in file
+/// order (the order every battle rule walks them in: resonance, amplify, releasing stored
+/// charges), then the origin tags, in file order.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Tag(u16);
 
-/// The tag ids in file order. Read from the embedded file on its own, since reading the rest of
-/// the content already needs to turn tag ids into tags.
-fn tag_ids() -> &'static [String] {
-    static IDS: OnceLock<Vec<String>> = OnceLock::new();
+/// 标签的族 (docs/design-v2-one-vocabulary.md): the two kinds of tag share one table and one
+/// reaction table.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TagFamily {
+    /// 状态类: a condition something is in. It stacks, and reactions use it up.
+    State,
+    /// 归属类: where something comes from. It is never used up.
+    Origin,
+}
+
+/// The tag ids in tag order and how many of them are state tags. Read from the embedded file on
+/// its own, since reading the rest of the content already needs to turn tag ids into tags.
+fn tag_ids() -> &'static (Vec<String>, usize) {
+    static IDS: OnceLock<(Vec<String>, usize)> = OnceLock::new();
     IDS.get_or_init(|| {
         #[derive(Deserialize)]
         struct Line {
             id: String,
+            family: TagFamily,
         }
-        let lines: Vec<Line> = parse("tags.json");
+        let mut lines: Vec<Line> = parse("tags.json");
         assert!(
             lines.len() <= u16::MAX as usize,
             "tags.json: a tag is numbered by its line"
         );
-        lines.into_iter().map(|l| l.id).collect()
+        // Stable: within a family the file order stays.
+        lines.sort_by_key(|l| l.family != TagFamily::State);
+        let states = lines
+            .iter()
+            .filter(|l| l.family == TagFamily::State)
+            .count();
+        (lines.into_iter().map(|l| l.id).collect(), states)
     })
 }
 
 impl Tag {
-    /// Every tag, in file order.
+    /// Every tag of both families, in tag order.
     pub fn all() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
-        (0..tag_ids().len() as u16).map(Tag)
+        (0..tag_ids().0.len() as u16).map(Tag)
+    }
+
+    /// Every state tag, in file order: the ones a fighter carries stacks of (`Stacks` has one
+    /// number for each).
+    pub fn states() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
+        (0..tag_ids().1 as u16).map(Tag)
+    }
+
+    /// Every origin tag, in file order.
+    pub fn origins() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
+        (tag_ids().1 as u16..tag_ids().0.len() as u16).map(Tag)
     }
 
     /// Every tag whose stacks are real stacks (not the shadow of a gauge, as the shield is).
     pub fn stacking() -> impl Iterator<Item = Tag> + Clone {
-        Tag::all().filter(|t| t.def().backed_by.is_none())
+        Tag::states().filter(|t| t.def().backed_by.is_none())
     }
 
-    pub fn count() -> usize {
-        tag_ids().len()
+    /// How many state tags there are (the length of a `Stacks`).
+    pub fn state_count() -> usize {
+        tag_ids().1
     }
 
     pub fn named(id: &str) -> Option<Tag> {
         tag_ids()
+            .0
             .iter()
             .position(|x| x == id)
             .map(|i| Tag(i as u16))
@@ -80,7 +113,21 @@ impl Tag {
 
     /// The tag whose stacks follow this gauge, if there is one.
     pub fn backed_by(g: Gauge) -> Option<Tag> {
-        Tag::all().find(|t| t.def().backed_by == Some(g))
+        Tag::states().find(|t| t.def().backed_by == Some(g))
+    }
+
+    #[inline]
+    pub fn family(self) -> TagFamily {
+        if self.idx() < tag_ids().1 {
+            TagFamily::State
+        } else {
+            TagFamily::Origin
+        }
+    }
+
+    #[inline]
+    pub fn is_state(self) -> bool {
+        self.family() == TagFamily::State
     }
 
     #[inline]
@@ -89,7 +136,7 @@ impl Tag {
     }
 
     pub fn id(self) -> &'static str {
-        &tag_ids()[self.idx()]
+        &tag_ids().0[self.idx()]
     }
 
     #[inline]
@@ -140,15 +187,16 @@ impl<'de> Deserialize<'de> for Tag {
     }
 }
 
-/// A count per tag (stacks on a unit, stacks applied in a battle …), indexed by `Tag::idx()`:
-/// one number for each line of `tags.json`, however many that is. It is written out as a list of
-/// exactly that many numbers.
+/// A count per state tag (stacks on a unit, stacks applied in a battle …), indexed by
+/// `Tag::idx()`: one number for each state tag of `tags.json`, however many that is (origin tags
+/// are not counted in stacks and have no place here). It is written out as a list of exactly that
+/// many numbers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stacks(Box<[i32]>);
 
 impl Default for Stacks {
     fn default() -> Stacks {
-        Stacks(vec![0; Tag::count()].into_boxed_slice())
+        Stacks(vec![0; Tag::state_count()].into_boxed_slice())
     }
 }
 
@@ -194,7 +242,7 @@ impl<'de> Deserialize<'de> for Stacks {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let v = Vec::<i32>::deserialize(d)?;
         let mut out = Stacks::default();
-        for (i, x) in v.into_iter().take(Tag::count()).enumerate() {
+        for (i, x) in v.into_iter().take(Tag::state_count()).enumerate() {
             out.0[i] = x;
         }
         Ok(out)
@@ -1166,6 +1214,10 @@ pub struct TagNum {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TagDef {
     pub id: Tag,
+    /// 族: a state (stacks, used up by reactions) or an origin (never used up). Clients are sent
+    /// the state tags only, as before (`client::view::content_view`).
+    #[serde(skip_serializing)]
+    pub family: TagFamily,
     #[serde(default)]
     pub name: String,
     pub icon: String,
@@ -1388,7 +1440,9 @@ fn balance_value() -> serde_json::Value {
 fn load() -> Content {
     // Content names are looked up in the active language from here on.
     crate::l10n::freeze();
-    let tags: Vec<TagDef> = parse("tags.json");
+    // In tag order (`Tag::idx`): the state tags, then the origin tags.
+    let mut tags: Vec<TagDef> = parse("tags.json");
+    tags.sort_by_key(|t| t.id);
     for (i, t) in tags.iter().enumerate() {
         assert_eq!(t.id.idx(), i, "tags.json: tag order");
     }
@@ -1850,6 +1904,57 @@ pub fn validate() -> Vec<String> {
                 if !d.skills.contains(s) {
                     errs.push(format!("{}: gambit skill {s} not in its skills", d.id));
                 }
+            }
+        }
+    }
+    // Stacks are counted of state tags only: a fighter, a skill or a battle sentence that names
+    // an origin tag would have nowhere to count it.
+    let battle = c
+        .skills
+        .values()
+        .map(|s| (&s.id, &s.rule))
+        .chain(
+            c.traits
+                .values()
+                .flat_map(|t| t.effects.iter().map(move |e| (&t.id, e))),
+        )
+        .chain(
+            c.equipment
+                .iter()
+                .flat_map(|x| x.effects.iter().map(move |e| (&x.id, e))),
+        )
+        .chain(
+            c.doctrines
+                .iter()
+                .flat_map(|x| x.effects.iter().map(move |e| (&x.id, e))),
+        )
+        .chain(
+            c.facilities
+                .iter()
+                .flat_map(|x| x.defence.iter().map(move |e| (&x.id, e))),
+        )
+        .chain(
+            c.policies
+                .iter()
+                .flat_map(|x| x.defence.iter().map(move |e| (&x.id, e))),
+        )
+        .chain(c.reactions.iter().map(|r| (&r.id, &r.rule)));
+    for (id, s) in battle {
+        for t in s.reads().into_iter().chain(s.writes()) {
+            if !t.is_state() {
+                errs.push(format!(
+                    "{id}: {t:?} is not a state tag, a battle cannot stack it"
+                ));
+            }
+        }
+    }
+    for e in c.enemies.values() {
+        for (t, _) in &e.start_tags {
+            if !t.is_state() {
+                errs.push(format!(
+                    "{}: starts with {t:?}, which is not a state tag",
+                    e.id
+                ));
             }
         }
     }

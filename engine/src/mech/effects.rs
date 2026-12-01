@@ -52,7 +52,7 @@ impl<'a> Battle<'a> {
                     );
                 }
             }
-            for tag in Tag::all() {
+            for tag in Tag::states() {
                 // Tags that hurt at the start of a round (`dot_bp`), in file order; `dot_decay`
                 // stacks wear off each tick, so they pressure long fights without snowballing
                 // forever on a target that cannot cleanse.
@@ -636,7 +636,7 @@ impl<'a> Battle<'a> {
         let mul = |f: &mut i64, bp: i64| *f = *f * (10_000 + bp) / 10_000;
 
         // The attacker's own tags (`dealt_bp` per stack), in file order.
-        for tag in Tag::all() {
+        for tag in Tag::states() {
             let (bp, n) = (tag.dealt_bp(), self.units[a].tags[tag.idx()] as i64);
             if bp == 0 || n <= 0 {
                 continue;
@@ -749,7 +749,7 @@ impl<'a> Battle<'a> {
         // as consumed.
         let mut mult: i64 = 10_000;
         let mut taken_notes = Vec::new();
-        for tag in Tag::all() {
+        for tag in Tag::states() {
             let (def, n) = (tag.def(), self.units[d].tags[tag.idx()] as i64);
             if def.taken_mode != TakenMode::Add || def.num.taken_bp == 0 {
                 continue;
@@ -763,7 +763,7 @@ impl<'a> Battle<'a> {
                 ));
             }
         }
-        for tag in Tag::all() {
+        for tag in Tag::states() {
             let def = tag.def();
             if def.taken_mode != TakenMode::Mul || self.units[d].tags[tag.idx()] <= 0 {
                 continue;
@@ -913,7 +913,7 @@ impl<'a> Battle<'a> {
                 self.perform(&mut cx, &s.then);
             }
             applied.extend(cx.applied);
-            for tag in Tag::all() {
+            for tag in Tag::states() {
                 let n = self.units[a].charge[tag.idx()];
                 if n > 0 {
                     self.units[a].charge[tag.idx()] = 0;
