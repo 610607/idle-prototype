@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
-import { heldTags, ReactionChip, shieldLike, stateTags, useGlossary } from './Term';
+import { heldTags, ReactionChip, shieldLike, stateTags, Term, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 
 export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
@@ -148,7 +148,7 @@ export function BattleReport({ report }: { report: Report }) {
                 setCursor(k);
               }}
             >
-              {e.kind === 'round' ? t('report.log.round', { n: e.round }) : e.text}
+              {e.kind === 'round' ? t('report.log.round', { n: e.round }) : <EntryText e={e} />}
               {e.tags && e.tags.length && e.kind !== 'wave' ? (
                 <span style={{ marginLeft: 6 }}>
                   {e.tags.map((t) => (
@@ -162,6 +162,23 @@ export function BattleReport({ report }: { report: Report }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** A log line as the engine wrote it; a building that entered the surge (守城, `source`
+ *  `fac:<id>`) has its name open the building's card. */
+function EntryText({ e }: { e: LogEntry }) {
+  const g = useGlossary();
+  const id = e.source?.startsWith('fac:') ? e.source.slice('fac:'.length) : undefined;
+  const name = id ? g.terms.find((x) => x.id === `facility.${id}`)?.name : undefined;
+  const at = name ? e.text.indexOf(name) : -1;
+  if (!id || !name || at < 0) return <>{e.text}</>;
+  return (
+    <>
+      {e.text.slice(0, at)}
+      <Term id={`facility.${id}`}>{name}</Term>
+      {e.text.slice(at + name.length)}
+    </>
   );
 }
 

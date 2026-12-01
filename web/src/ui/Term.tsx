@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 import type { Game } from '../engine/client';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { DoctrineView, Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
+import type { DefendRowView, DoctrineView, Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
 import { useCtx } from './common';
 
 // ---------------------------------------------------------------------------
@@ -529,6 +529,76 @@ export function PassById({ term, name }: { term: string; name: string }) {
   const origin = tags.find((x) => tagDef(game, x)?.family === 'origin');
   const gives = tags.filter((x) => tagDef(game, x)?.family === 'state').map((tag) => ({ tag }));
   return <PassItem term={term} name={name} origin={origin} gives={gives} />;
+}
+
+/** A building named in a line (守城时入场, a report's source): its icon and name as a plate;
+ *  opens the building's card. */
+export function FacilityChip({ id, name, icon }: { id: string; name: string; icon?: string }) {
+  const inCard = useContext(InCard);
+  const g = useGlossary();
+  const term = `facility.${id}`;
+  const has = g.terms.some((x) => x.id === term);
+  return (
+    <span className="chip fac-chip" title={name} {...(has ? opener(term, !inCard) : {})}>
+      {icon ? (
+        <span className="chip-ico">
+          <Icon id={icon} size={16} />
+        </span>
+      ) : null}
+      <span className="chip-name">{name}</span>
+    </span>
+  );
+}
+
+/** 守城: what one defend row puts on the field — the state tag it gives as a plate (`to` words it
+ *  as for the defenders or for the foes unless `bare`), or, for a row that only does something
+ *  (医疗, 市集), the row as a reaction plate with its building tag's icon; what it does is on the
+ *  card either opens. */
+export function DefendGives({ row, bare }: { row: DefendRowView; bare?: boolean }) {
+  const { game } = useCtx();
+  if (row.gives) {
+    return (
+      <span className="row defend-gives" style={{ gap: 3 }}>
+        {bare ? null : <span className="tiny muted">{t(row.gives.to === 'foes' ? 'defend.to.foes' : 'defend.to.defenders')}</span>}
+        <TagChip tag={row.gives.tag} n={row.gives.n} />
+      </span>
+    );
+  }
+  return <ReactionChip term={row.term} name={row.name} icon={tagDef(game, row.tag)?.icon} />;
+}
+
+/** 守城时: a building's defend rows in a line, `label` (opens the occasion's card) first. */
+export function DefendLine({ rows, label }: { rows: DefendRowView[] | undefined; label: string }) {
+  if (!rows?.length) return null;
+  return (
+    <span className="row wrap defend-line" style={{ gap: 4 }}>
+      <Term id="at.defend">
+        <span className="tiny muted">{label}</span>
+      </Term>
+      {rows.map((r) => (
+        <DefendGives key={r.id} row={r} />
+      ))}
+    </span>
+  );
+}
+
+/** A tile named in a line: its label; selects it on the map. */
+export function TileLink({ tile }: { tile: number }) {
+  const { view, selectTile, setFocusTile } = useCtx();
+  const x = view.tiles[tile];
+  if (!x) return null;
+  return (
+    <button
+      className="tile-link num"
+      onClick={(e) => {
+        e.stopPropagation();
+        selectTile(tile);
+        setFocusTile(tile);
+      }}
+    >
+      {x.label}
+    </button>
+  );
 }
 
 /** 路过 on a trip (`TripView.passed`): `label` first, then each pass row where it went off. */

@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react';
 import { t as tr } from '../i18n';
 import { Icon } from '../icons';
 import { board, xy } from '../board';
-import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
+import type { Command, DefendRowView, Dial, DryRun, GarrisonOption, MusterView, TileView, View } from '../types';
 import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, shows, TagIO, useCtx } from './common';
-import { CarryIO, PassById, ReactionChip, TagChip, Term, useGlossary } from './Term';
+import { CarryIO, DefendGives, DefendLine, FacilityChip, PassById, ReactionChip, TagChip, Term, TileLink, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 import { sortieLine, sortieTarget, startPlan } from './Plan';
 
@@ -72,7 +72,14 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {enemies ? <EnemyBlock t={t} /> : null}
         {build ? <BuildBlock t={t} /> : null}
         {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
-        {defense ? <DefenseBlock t={t} /> : null}
+        {defense ? (
+          <DefenseBlock t={t} />
+        ) : t.border && t.owned && !t.alert ? (
+          // Before stationing opens, the buildings that would enter are still worth seeing.
+          <Section title={tr('tile.defense.title')} icon="garrison" tone="hazard">
+            <MusterLine t={t} />
+          </Section>
+        ) : null}
         {dial ? <DialBlock t={t} /> : null}
         <TileTagsBlock t={t} />
         {!t.revealed && t.terrain !== 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.fog')}</p> : null}
@@ -195,6 +202,7 @@ function TileTagsBlock({ t }: { t: TileView }) {
             ))}
           </div>
         ) : null}
+        {info?.defend?.length ? <DefendHere t={t} rows={info.defend} /> : null}
         {info?.can.length ? (
           <div className="row wrap small" style={{ gap: 4 }}>
             <span className="tiny muted">{tr('tile.tags.can')}</span>
@@ -207,6 +215,57 @@ function TileTagsBlock({ t }: { t: TileView }) {
         {(!t.usage || t.usage === 'none' || t.usage === 'housing') && info?.tags.some((x) => x.from === 'plot') ? <div className="tiny faint">{tr('tile.tags.empty_hint')}</div> : null}
       </div>
     </Section>
+  );
+}
+
+/** Our border tiles a building on tile `i` would enter for: `i` itself and its four neighbours,
+ *  those that are ours and on the border (whichever building goes there; `FacilityOption.defend`
+ *  says what it brings). */
+export function borderReach(view: View, i: number): number[] {
+  const { w } = board();
+  const [x, y] = xy(i);
+  return [i, y > 0 ? i - w : -1, x < w - 1 ? i + 1 : -1, i + w, x > 0 ? i - 1 : -1].filter((j) => {
+    const n = view.tiles[j];
+    return !!n && n.owned && n.border;
+  });
+}
+
+/** The border tiles the building on tile `i` enters for at the next surge there: the engine's
+ *  `TileView.muster` read the other way round (so a building over the cap, stopped, or next to a
+ *  tile on alert is left out, as the engine leaves it out). */
+function musterFrom(view: View, i: number): number[] {
+  return view.tiles.filter((x) => x.muster?.some((m) => m.tile === i)).map((x) => x.i);
+}
+
+/** 守城 on a building's own tile: what it brings when a surge hits here or a border tile next
+ *  door (the rows from the building's option, so the plates say whom they go on), then the border
+ *  tiles it enters for now. */
+function DefendHere({ t, rows }: { t: TileView; rows: { id: string; term: string; name: string }[] }) {
+  const { view, game } = useCtx();
+  const g = useGlossary();
+  const opt = view.facilities?.find((f) => f.id === t.usage);
+  const full: DefendRowView[] = rows.map((r) => {
+    const known = opt?.defend?.find((d) => d.id === r.id);
+    if (known) return known;
+    const tags = g.terms.find((x) => x.id === r.term)?.row?.tags ?? [];
+    const tag = tags.find((x) => game.content.tags.find((d) => d.id === x)?.family === 'origin') ?? tags[0] ?? '';
+    return { id: r.id, term: r.term, name: r.name, tag, effects: [] };
+  });
+  const held = musterFrom(view, t.i);
+  return (
+    <div className="row wrap small defend-here" style={{ gap: 4 }}>
+      <DefendLine rows={full} label={tr('tile.tags.defend')} />
+      {held.length ? (
+        <span className="row wrap" style={{ gap: 4 }}>
+          <span className="tiny muted">{tr('tile.tags.defend_held')}</span>
+          {held.map((i) => (
+            <TileLink key={i} tile={i} />
+          ))}
+        </span>
+      ) : (
+        <span className="tiny faint">{tr('tile.tags.defend_idle')}</span>
+      )}
+    </div>
   );
 }
 
@@ -339,6 +398,7 @@ function DefenseBlock({ t }: { t: TileView }) {
           ))}
         </div>
       ) : null}
+      <MusterLine t={t} />
       {!opts ? (
         <button className="btn" onClick={load}>
           <Icon id="garrison" size={16} /> {tr('tile.defense.pick')}
@@ -388,6 +448,52 @@ function DefenseBlock({ t }: { t: TileView }) {
   );
 }
 
+/** The groups 守城时入场 is sorted into: what goes on the defenders, what goes on the foes, and
+ *  the rows that put no tag on anyone (医疗's mending between waves, 市集's extra spoils). */
+const MUSTER_GROUPS = [
+  { key: 'defenders', title: 'defend.to.defenders', pick: (m: MusterView) => m.row.gives?.to === 'defenders' },
+  { key: 'foes', title: 'defend.to.foes', pick: (m: MusterView) => m.row.gives?.to === 'foes' },
+  { key: 'other', title: 'defend.to.other', pick: (m: MusterView) => !m.row.gives },
+] as const;
+
+/** 守城时入场: the buildings that enter when the next surge hits this border tile (the engine's
+ *  `TileView.muster`, already counted in the forecast above), each with what it brings, under who
+ *  it goes on. Names only; what each does is on the cards. Nothing on a tile on alert (its surges
+ *  are skipped). */
+function MusterLine({ t }: { t: TileView }) {
+  if (!t.owned || t.alert) return null;
+  const muster = t.muster ?? [];
+  return (
+    <div className="muster" style={{ marginBottom: 8 }}>
+      <Term id="at.defend">
+        <span className="small muted">{tr('tile.defense.muster')}</span>
+      </Term>
+      {muster.length ? (
+        MUSTER_GROUPS.map((gr) => {
+          const items = muster.filter(gr.pick);
+          if (!items.length) return null;
+          return (
+            <div key={gr.key} className="muster-group">
+              <span className="tiny muted muster-head">{tr(gr.title)}</span>
+              <span className="row wrap" style={{ gap: 6 }}>
+                {items.map((m, k) => (
+                  <span key={k} className="row muster-item" style={{ gap: 3 }}>
+                    <span className="tiny faint num">{m.label}</span>
+                    <FacilityChip id={m.facility} name={m.name} icon={m.icon} />
+                    <DefendGives row={m.row} bare />
+                  </span>
+                ))}
+              </span>
+            </div>
+          );
+        })
+      ) : (
+        <div className="small faint">{tr('tile.defense.muster_none')}</div>
+      )}
+    </div>
+  );
+}
+
 /** 重划: hand this tile of ours to a district next door (the engine says which moves it allows). */
 function ZoneBlock({ t }: { t: TileView }) {
   const { view, game, run } = useCtx();
@@ -425,6 +531,7 @@ function BuildBlock({ t }: { t: TileView }) {
   const facilities = view.facilities ?? [];
   const options = facilities.filter((f) => f.visible);
   const hiddenCount = facilities.length - options.length;
+  const reach = borderReach(view, t.i);
   const choose = (id: string | null) => {
     setPick(id ?? 'housing');
     setDry(game.dryRun({ cmd: 'build', tile: t.i, facility: id }));
@@ -460,6 +567,17 @@ function BuildBlock({ t }: { t: TileView }) {
           )}
         </div>
       ) : null}
+      {/* 守城时: which border tiles a building here would stand by; each option says what it brings. */}
+      {reach.length && options.some((f) => f.defend?.length) ? (
+        <div className="row wrap small" style={{ gap: 4, marginBottom: 6 }}>
+          <Term id="at.defend">
+            <span className="tiny muted">{tr('tile.build.defend_reach')}</span>
+          </Term>
+          {reach.map((i) => (
+            <TileLink key={i} tile={i} />
+          ))}
+        </div>
+      ) : null}
       <div className="list">
         {current !== 'housing' ? (
           <button className={'list-item' + (pick === 'housing' ? ' selected' : '')} onClick={() => choose(null)}>
@@ -483,6 +601,7 @@ function BuildBlock({ t }: { t: TileView }) {
                 </div>
                 <div className="small muted">{f.desc}</div>
                 <CarryIO id={'facility.' + f.id} />
+                {reach.length ? <DefendLine rows={f.defend} label={tr('tile.build.defend')} /> : null}
               </div>
               <Cost cost={f.cost} have={view.resources} />
             </button>
