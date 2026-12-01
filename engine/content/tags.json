@@ -4,5 +4,10 @@
   { "id": "overload", "family": "state", "icon": "tag-overload", "max": 3, "dealt_bp": 1500, "taken_bp": 800 },
   { "id": "erosion", "family": "state", "icon": "tag-erosion", "max": 6, "dot_bp": 400, "dot_decay": 1, "lingers": true, "received_counter": "erosion_received" },
   { "id": "shield", "family": "state", "icon": "tag-shield", "max": 1, "backed_by": "shield" },
-  { "id": "fortify", "family": "state", "icon": "tag-fortify", "max": 2, "taken_bp": -3000, "taken_mode": "mul", "lose_on_hit": 1 }
+  { "id": "fortify", "family": "state", "icon": "tag-fortify", "max": 2, "taken_bp": -3000, "taken_mode": "mul", "lose_on_hit": 1 },
+  { "id": "works", "family": "origin", "icon": "fac-workshop" },
+  { "id": "medical", "family": "origin", "icon": "fac-clinic" },
+  { "id": "academic", "family": "origin", "icon": "fac-archive" },
+  { "id": "guard", "family": "origin", "icon": "fac-barricade" },
+  { "id": "market", "family": "origin", "icon": "fac-market" }
 ]

@@ -50,7 +50,7 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `{"read": "hp_pct", "of": "roster", "below": 50}` | 花名册上有人倒下了，或者血量低于生命上限的 pct% | 0/1 |
 | `{"read": "stopped_at", "tile": "H7", "at_least": 1}` | 某支小队上一趟停在这一格前面（那一仗不是稳赢） | 0/1 |
 | `{"count": "rearranged", "at_least": 1}`、`{"count": "auto_laid_out", "at_least": 1}` | 第三章加的两种玩家的事：挪或从库房摆出建筑（`move_building`、`place_building`）、自动摆放（`auto_layout`） | 几次/n |
-| `{"read": "specialty", "id": "medical", "at_least": 1}` | 自己有地的正式街区里，这一类建筑（`facilities.json` 的 `category`）到了第几档专精，取最高的（第三章加） | 最高的档/n |
+| `{"read": "specialty", "id": "medical", "at_least": 1}` | 自己有地的正式街区里，带这个归属类标签的建筑（`facilities.json` 的 `tags`，标签在 `tags.json`）到了第几档专精，取最高的（第三章加） | 最高的档/n |
 | `{"read": "formal_trust", "at_least": 50}` | 自己有地的正式街区里最高的信任（政策槽看它；第三章加） | 信任/n |
 | `{"read": "formal", "at_least": 1}`、`{"read": "levels", "at_least": 1}` | 有地的正式街区几个（立区）；占着的地上的建筑一共升过几级（第三章加；定政策、派驻扎用已有的 `policies`、`garrisons`） | 几个/n |
 

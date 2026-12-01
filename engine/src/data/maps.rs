@@ -556,16 +556,10 @@ impl MapDef {
         }
         if let Some(rules) = &self.adjacency {
             for r in rules {
-                if !c
-                    .facilities
-                    .iter()
-                    .any(|f| f.category.as_deref() == Some(r.of.as_str()))
-                    || !c
-                        .facilities
-                        .iter()
-                        .any(|f| f.category.as_deref() == Some(r.near.as_str()))
+                if !c.facilities.iter().any(|f| f.tags.contains(&r.of))
+                    || !c.facilities.iter().any(|f| f.tags.contains(&r.near))
                 {
-                    errs.push(format!("{ctx}: adjacency names an unknown category"));
+                    errs.push(format!("{ctx}: adjacency names a tag no building carries"));
                 }
             }
         }

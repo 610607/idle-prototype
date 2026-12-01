@@ -222,7 +222,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             // 建筑升级: each level above the first.
             bonus += crate::mech::layout::grade_bp(cy, f.tile);
             // 旧址对口: the plot used to be this very kind of building.
-            if cy.tile(f.tile).former.as_deref() == Some(f.facility.as_str()) {
+            if cy.old_use(f.tile, &f.facility).is_some() {
                 bonus += b.former_bonus_bp as i64;
             }
             // Markets boost their own district.

@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 29;
+pub const SAVE_VERSION: u32 = 30;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -153,7 +153,8 @@ pub struct Tile {
     /// 难度档 of a fixed map's tile (in place of the ring, `mech::pressure`); none on random maps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<i32>,
-    /// 曾经的用途 of a fixed map's plot: the facility id (or `housing`) it suits.
+    /// 曾经的用途: the facility id (or `housing`) this plot used to be. Set through
+    /// `Cycle::set_former`: the plot's entity carries that building's origin tags.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub former: Option<String>,
     /// Workers who came with a scripted building (`mech::script`): they fill its jobs before the

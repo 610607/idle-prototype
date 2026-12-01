@@ -504,6 +504,11 @@ pub enum FacilityKind {
     Training,
 }
 
+/// The first tag's id, or nothing (`FacilityDef::tags` as clients read it).
+fn first_tag_id<S: serde::Serializer>(tags: &[Tag], s: S) -> Result<S::Ok, S::Error> {
+    tags.first().map(|t| t.id()).serialize(s)
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FacilityDef {
     pub id: String,
@@ -511,9 +516,15 @@ pub struct FacilityDef {
     pub name: String,
     pub icon: String,
     pub kind: FacilityKind,
-    /// 类别 (`balance.json` `specialty.categories`): what a district's specialty counts.
-    #[serde(default)]
-    pub category: Option<String>,
+    /// 归属类标签 (`tags.json`, family `origin`): where this building belongs. 街区专精 counts
+    /// them and 邻格联动 reads them. Clients are still sent the first one as `category`, as they
+    /// were when a building had one category.
+    #[serde(
+        default,
+        rename(serialize = "category"),
+        serialize_with = "first_tag_id"
+    )]
+    pub tags: Vec<Tag>,
     #[serde(default)]
     pub profession: Option<String>,
     #[serde(default)]
@@ -800,8 +811,8 @@ struct WorldFile {
 /// sides makes this much more (or less; basis points). Once per rule, however many neighbours.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Adjacency {
-    pub of: String,
-    pub near: String,
+    pub of: Tag,
+    pub near: Tag,
     pub output_bp: i32,
 }
 
@@ -1221,6 +1232,8 @@ pub struct TagDef {
     #[serde(default)]
     pub name: String,
     pub icon: String,
+    /// The most stacks a fighter holds (state tags; an origin tag is not stacked on a fighter).
+    #[serde(default)]
     pub max: i32,
     #[serde(flatten)]
     pub num: TagNum,
@@ -1946,6 +1959,32 @@ pub fn validate() -> Vec<String> {
                     "{id}: {t:?} is not a state tag, a battle cannot stack it"
                 ));
             }
+        }
+    }
+    for t in &c.tags {
+        if t.id.is_state() && t.max < 1 {
+            errs.push(format!(
+                "tag {:?}: a state tag holds at least one stack",
+                t.id
+            ));
+        }
+    }
+    for f in &c.facilities {
+        for t in &f.tags {
+            if t.is_state() {
+                errs.push(format!("facility {}: {t:?} is not an origin tag", f.id));
+            }
+        }
+    }
+    for (id, cat) in &c.balance.specialty.categories {
+        if !Tag::named(id).is_some_and(|t| !t.is_state()) {
+            errs.push(format!("balance.json specialty: {id} is not an origin tag"));
+        }
+        let _ = cat;
+    }
+    for r in &c.balance.adjacency {
+        if r.of.is_state() || r.near.is_state() {
+            errs.push("balance.json adjacency: names a tag that is not an origin tag".into());
         }
     }
     for e in c.enemies.values() {

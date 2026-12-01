@@ -16,7 +16,8 @@ use crate::kernel::entity::DefId;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// 类别标签（定义的 `tags`）。城市那边的类别和战斗标签将来进同一张标签表（D1），现在只是字符串。
+/// 类别标签（定义的 `tags`）：这个定义算哪一类东西，容器收什么、军械给谁按它认，是字符串。
+/// 标签表（`tags.json`）里的归属类标签是另一回事，在定义的 `origins` 里。
 pub mod cat {
     /// 队员（职业）。
     pub const OPERATIVE: &str = "operative";
@@ -132,6 +133,9 @@ pub struct EntityDef {
     pub icon: String,
     /// 类别标签（[`cat`]）。
     pub tags: Vec<String>,
+    /// 归属类标签（`tags.json` 里族是 `origin` 的）：这种东西的出身，放到哪都带着。现在只有
+    /// 设施有。
+    pub origins: Vec<Tag>,
     pub placeable: Option<Placeable>,
     pub fighter: Option<FighterDef>,
     pub mover: Option<Mover>,
@@ -150,6 +154,7 @@ impl EntityDef {
             id: id.to_string(),
             icon: icon.to_string(),
             tags,
+            origins: vec![],
             placeable: None,
             fighter: None,
             mover: None,
@@ -168,6 +173,11 @@ impl EntityDef {
         for tag in other.tags {
             if !self.has_tag(&tag) {
                 self.tags.push(tag);
+            }
+        }
+        for tag in other.origins {
+            if !self.origins.contains(&tag) {
+                self.origins.push(tag);
             }
         }
         self.placeable = self.placeable.take().or(other.placeable);
@@ -280,6 +290,7 @@ pub fn of_facility(f: &FacilityDef) -> EntityDef {
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default();
     let mut d = EntityDef::new(&f.id, &f.icon, vec![cat::FACILITY.into(), kind]);
+    d.origins = f.tags.clone();
     d.placeable = Some(Placeable {
         slot: cat::BUILDING.into(),
     });

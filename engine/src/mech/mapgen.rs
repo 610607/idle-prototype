@@ -455,6 +455,8 @@ pub fn open(
         let t = cy.tile_mut(i);
         lay(t, d, map);
         t.revealed = true;
+        // The plot carries the tags of what it used to be from now on.
+        cy.set_former(i, d.former.as_deref());
         if let Some(k) = d.district {
             let tiles = &mut cy.district_mut(k).tiles;
             if !tiles.contains(&i) {

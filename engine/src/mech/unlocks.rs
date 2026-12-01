@@ -531,7 +531,7 @@ mod tests {
         )
         .unwrap();
         assert!(!is_open(&s, "hire"));
-        s.cycle.tile_mut(tiles[3]).former = Some("clinic".into());
+        s.cycle.set_former(tiles[3], Some("clinic"));
         for t in &tiles[2..4] {
             own(&mut s, *t);
         }
@@ -596,7 +596,7 @@ mod tests {
         assert_eq!(p(&s, &built), Some((1, 2)));
         let former = format!(r#"{{"read":"owned_former","id":"{HOUSING}","at_least":1}}"#);
         assert_eq!(p(&s, &former), Some((0, 1)));
-        s.cycle.tile_mut(tiles[0]).former = Some(HOUSING.into());
+        s.cycle.set_former(tiles[0], Some(HOUSING));
         assert_eq!(p(&s, &former), Some((1, 1)));
         // Dispatches are counted by the event bus (the dispatch office counts them).
         crate::mech::bus::emit(&mut s, Event::new(Happened::Dispatched));

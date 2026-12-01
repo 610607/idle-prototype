@@ -928,8 +928,7 @@ fn auto_layout_places_the_market_and_leaves_pins_alone() {
             .cycle
             .facility_on(i)
             .and_then(|f| content().facility(f))
-            .and_then(|f| f.category.clone())
-            == Some("works".into())
+            .is_some_and(|f| f.tags.iter().any(|t| t.id() == "works"))
     };
     assert!(
         board::neighbors(market).any(works),
@@ -939,4 +938,31 @@ fn auto_layout_places_the_market_and_leaves_pins_alone() {
     assert_eq!(layout::auto_preview(&e.state, d), Some(vec![]));
     assert_eq!(e.state.cycle.facility_on(at("E8")), Some("clinic"));
     assert_eq!(e.state.cycle.building_level(at("E8")), 2);
+}
+
+/// Ground the script lays down later (`behind`) carries the tags of what it used to be, like the
+/// ground laid at the start.
+#[test]
+fn ground_opened_later_carries_the_tags_of_its_former_use() {
+    let e = tutorial(1);
+    let mut s = e.state.clone();
+    let map = content()
+        .map(&idle_engine::data::start::start().tutorial_map)
+        .unwrap();
+    let mut later = 0;
+    for entry in &map.script {
+        for i in idle_engine::mech::mapgen::open(&mut s.cycle, map, &entry.id) {
+            later += s.cycle.tile(i).former.is_some() as usize;
+        }
+    }
+    assert!(later > 0, "the tutorial opens no old plots later");
+    for (i, t) in s.cycle.tiles() {
+        let want: Vec<_> = t
+            .former
+            .as_deref()
+            .and_then(|f| content().facility(f))
+            .map(|f| f.tags.clone())
+            .unwrap_or_default();
+        assert_eq!(s.cycle.plot_tags(i).collect::<Vec<_>>(), want, "tile {i}");
+    }
 }

@@ -133,21 +133,17 @@ fn worth(
     def: &crate::data::FacilityDef,
 ) -> i64 {
     let mut v = 0;
-    if cy.tile(tile).former.as_deref() == Some(def.id.as_str()) {
+    if cy.old_use(tile, &def.id).is_some() {
         v += crate::data::balance().former_bonus_bp as i64;
     }
-    let Some(cat) = def.category.as_deref() else {
-        return v;
-    };
     for r in crate::mech::specialty::rules(cy)
         .iter()
-        .filter(|r| r.of == cat)
+        .filter(|r| def.tags.contains(&r.of))
     {
         let near = board::neighbors(tile).any(|n| {
             at.get(&n)
                 .and_then(|f| content().facility(f))
-                .and_then(|f| f.category.as_deref())
-                == Some(r.near.as_str())
+                .is_some_and(|f| f.tags.contains(&r.near))
         });
         if near {
             v += r.output_bp as i64;
@@ -334,9 +330,9 @@ pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
     let Some(def) = cy.facility_on(tile).and_then(|f| content().facility(f)) else {
         return Step::None;
     };
-    let Some(cat) = def.category.as_deref().filter(|_| scales(def)) else {
+    if def.tags.is_empty() || !scales(def) {
         return Step::None;
-    };
+    }
     let level = cy.building_level(tile) as usize;
     let Some(cost) = up.costs.get(level - 1) else {
         return Step::Maxed;
@@ -344,8 +340,12 @@ pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
     let tier = cy
         .district_of(tile)
         .map(|d| crate::mech::specialty::of(cy, d))
-        .and_then(|lines| lines.into_iter().find(|l| l.category == cat))
-        .map_or(0, |l| l.tier);
+        .into_iter()
+        .flatten()
+        .filter(|l| def.tags.contains(&l.tag))
+        .map(|l| l.tier)
+        .max()
+        .unwrap_or(0);
     if tier < level {
         return Step::NeedsTier(level);
     }
@@ -489,12 +489,12 @@ mod tests {
         s.cycle.resources[crate::data::Res::get("scrap")] = 10_000;
         s.cycle.resources[crate::data::Res::get("parts")] = 10_000;
         // Homes have no levels; one scrapyard alone is no specialty yet.
-        s.cycle.tile_mut(a).former = None;
+        s.cycle.set_former(a, None);
         assert!(apply(&mut s, &Command::UpgradeBuilding { tile: b }).is_err());
         assert_eq!(next_level(&s.cycle, a), Step::NeedsTier(1));
         assert!(apply(&mut s, &up).is_err());
         // On its old plot it counts twice: tier one, so level two.
-        s.cycle.tile_mut(a).former = Some("scrapyard".into());
+        s.cycle.set_former(a, Some("scrapyard"));
         let d = s.cycle.district_of(a).unwrap();
         s.cycle.district_mut(d).formal = true;
         let cost = balance().building_upgrade.costs[0].clone();

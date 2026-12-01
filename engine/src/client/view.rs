@@ -1312,7 +1312,7 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                 (Qty::Hired, None, Cmp::AtLeast) => t!("unlock.cond.done.hire", n = n),
                 (Qty::Specialty, None, Cmp::AtLeast) => t!(
                     "unlock.cond.specialty",
-                    name = crate::l10n::name("category", id).render(),
+                    name = crate::l10n::name("tag", id).render(),
                     tier = n
                 ),
                 (Qty::FormalTrust, None, Cmp::AtLeast) => t!("unlock.cond.trust", n = n),
@@ -2008,7 +2008,7 @@ pub fn build(
                         .into_iter()
                         .map(|l| LinkView {
                             near: l.near,
-                            category: crate::l10n::name("category", &l.category).render(),
+                            category: l.tag.name(),
                             pct: l.output_bp / 100,
                         })
                         .collect()
@@ -2083,8 +2083,8 @@ pub fn build(
                     .specialty
                     .iter()
                     .map(|l| SpecialtyView {
-                        id: l.category.clone(),
-                        name: crate::l10n::name("category", &l.category).render(),
+                        id: l.tag.id().to_string(),
+                        name: l.tag.name(),
                         count: l.count,
                         tier: l.tier,
                         next: l.next,
@@ -2166,10 +2166,7 @@ pub fn build(
                 name: f.name.clone(),
                 icon: f.icon.clone(),
                 kind: f.kind,
-                category: f
-                    .category
-                    .as_deref()
-                    .map(|c| crate::l10n::name("category", c).render()),
+                category: f.tags.first().map(|t| t.name()),
                 profession: f.profession.clone(),
                 jobs: f.jobs,
                 power: f.power,

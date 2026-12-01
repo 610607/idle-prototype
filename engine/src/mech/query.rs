@@ -17,7 +17,7 @@
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
 use crate::data::defs::{cat, Deploy};
-use crate::data::{balance, content, hooks, Row};
+use crate::data::{balance, content, hooks, Row, Tag};
 use crate::kernel::entity::{
     Container, ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE,
     HIGH, TILE_BASE,
@@ -168,6 +168,15 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
     }
 }
 
+/// The tags a plot carries for what it used to be: the origin tags of that building (none for
+/// homes, which have none).
+fn plot_tags(former: Option<&str>) -> Vec<String> {
+    former
+        .and_then(|f| content().def(f))
+        .map(|d| d.origins.iter().map(|t| t.id().to_string()).collect())
+        .unwrap_or_default()
+}
+
 impl Cycle {
     // ---- tiles ----
 
@@ -232,18 +241,63 @@ impl Cycle {
             let id = EntityId(TILE_BASE + i as u32);
             t.site = self.entities.open(Some(id), role::SITE, Shape::Slots(2));
             t.guard = self.entities.open(Some(id), role::GUARD, Shape::Slots(1));
-            self.entities.insert(Entity::new(
+            let tags = plot_tags(t.former.as_deref());
+            let mut e = Entity::new(
                 id,
                 hooks::KIND_TILE,
                 State {
                     ground: Some(t),
                     ..Default::default()
                 },
-            ));
+            );
+            e.tags = tags;
+            self.entities.insert(e);
         }
         for &i in owned {
             self.annex(i);
         }
+    }
+
+    /// 曾经的用途: note what a plot used to be (a facility id or the homes, or nothing). The plot
+    /// carries the origin tags of that building from then on (the tile entity's `tags`).
+    pub fn set_former(&mut self, i: u16, former: Option<&str>) {
+        let id = EntityId(TILE_BASE + i as u32);
+        let Some(e) = self.entities.get_mut(id) else {
+            panic!("no tile {i} on this board")
+        };
+        e.tags = plot_tags(former);
+        if let Some(t) = e.state.ground.as_mut() {
+            t.former = former.map(str::to_string);
+        }
+    }
+
+    /// The origin tags a plot carries (those of the building it used to be).
+    pub fn plot_tags(&self, i: u16) -> impl Iterator<Item = Tag> + '_ {
+        self.entities
+            .get(EntityId(TILE_BASE + i as u32))
+            .into_iter()
+            .flat_map(|e| e.tags.iter().filter_map(|t| Tag::named(t)))
+    }
+
+    /// The origin tags of the building in use on a tile (its definition's).
+    pub fn building_tags(&self, i: u16) -> &'static [Tag] {
+        match self.in_site(i, IN_USE) {
+            Some(e) => content()
+                .def(self.def_of(e))
+                .map_or(&[], |d| d.origins.as_slice()),
+            None => &[],
+        }
+    }
+
+    /// 旧址对口: the origin tag a building of definition `def` on this plot shares with the plot,
+    /// when the plot used to be that very kind of building (none otherwise: another building
+    /// with the same tag does not count).
+    pub fn old_use(&self, i: u16, def: &str) -> Option<Tag> {
+        if self.tile(i).former.as_deref() != Some(def) {
+            return None;
+        }
+        let own = &content().def(def)?.origins;
+        self.plot_tags(i).find(|t| own.contains(t))
     }
 
     /// Owned: the tile is in the faction's territory.

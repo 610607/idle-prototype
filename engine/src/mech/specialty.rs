@@ -1,15 +1,16 @@
-//! 街区专精: every facility has a category (`FacilityDef::category`); a formal district with
-//! enough buildings of one category reaches a tier of it, and the tier pays the buildings of
-//! that category (output) or the whole district (trust). A building on a plot that used to be
-//! one counts twice. 边街 have no specialty. Numbers: `balance.json` `specialty`.
+//! 街区专精: a building carries origin tags (`FacilityDef::tags`); a formal district with enough
+//! buildings of one tag reaches a tier of it, and the tier pays the buildings carrying that tag
+//! (output) or the whole district (trust). A building on a plot that used to be one counts twice
+//! (`Cycle::old_use`: the plot carries the same tag). 边街 have no specialty. Numbers:
+//! `balance.json` `specialty`.
 
-use crate::data::{balance, content, FacilityDef};
+use crate::data::{balance, content, FacilityDef, Tag};
 use crate::mech::state::Cycle;
 
-/// One category in one district.
+/// One origin tag in one district.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
-    pub category: String,
+    pub tag: Tag,
     /// Buildings counted (old-plot matches twice).
     pub count: i32,
     /// 0 = none yet; 1.. = the tier reached.
@@ -29,13 +30,13 @@ fn at(v: &[i32], tier: usize) -> i32 {
     }
 }
 
-/// The categories present in a district, in the order of `balance.json`.
+/// The origin tags present in a district, in the order of `balance.json`.
 pub fn of(cy: &Cycle, district: u16) -> Vec<Line> {
     let (b, c) = (balance(), content());
     if !cy.district(district).formal {
         return Vec::new();
     }
-    let mut counts: std::collections::BTreeMap<&str, i32> = Default::default();
+    let mut counts: std::collections::BTreeMap<Tag, i32> = Default::default();
     for t in cy.district_tiles(district) {
         if !cy.is_owned(t) || cy.is_alert(t) {
             continue;
@@ -43,20 +44,21 @@ pub fn of(cy: &Cycle, district: u16) -> Vec<Line> {
         let Some(def) = cy.facility_on(t).and_then(|f| c.facility(f)) else {
             continue;
         };
-        let Some(cat) = def.category.as_deref() else {
-            continue;
-        };
-        let twice = cy.tile(t).former.as_deref() == Some(def.id.as_str());
-        *counts.entry(cat).or_default() += if twice { 2 } else { 1 };
+        // The plot adds its own layer of the tag it shares with a building of its old kind.
+        let old = cy.old_use(t, &def.id);
+        for &tag in &def.tags {
+            *counts.entry(tag).or_default() += if old == Some(tag) { 2 } else { 1 };
+        }
     }
     let sp = &b.specialty;
     sp.categories
         .iter()
         .filter_map(|(id, def)| {
-            let count = *counts.get(id.as_str())?;
+            let tag = Tag::named(id)?;
+            let count = *counts.get(&tag)?;
             let tier = sp.tiers.iter().filter(|n| count >= **n).count();
             Some(Line {
-                category: id.clone(),
+                tag,
                 count,
                 tier,
                 next: sp.tiers.get(tier).copied(),
@@ -70,30 +72,28 @@ pub fn of(cy: &Cycle, district: u16) -> Vec<Line> {
 
 /// Output bonus (basis points) a district's specialty gives this kind of building.
 pub fn output_bp(lines: &[Line], def: &FacilityDef) -> i32 {
-    let Some(cat) = def.category.as_deref() else {
-        return 0;
-    };
     lines
         .iter()
-        .find(|l| l.category == cat)
-        .map_or(0, |l| l.output_bp)
+        .filter(|l| def.tags.contains(&l.tag))
+        .map(|l| l.output_bp)
+        .sum()
 }
 
 /// One 邻格联动 in force: the neighbour that causes it and what it does to the output.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Link {
     pub near: u16,
-    pub category: String,
+    /// The neighbour's tag that does it.
+    pub tag: Tag,
     pub output_bp: i32,
 }
 
-/// The category of the building working on a tile of ours (none on a tile in alert).
-fn category_on(cy: &Cycle, tile: u16) -> Option<&'static str> {
+/// The origin tags of the building working on a tile of ours (none on a tile in alert).
+fn tags_on(cy: &Cycle, tile: u16) -> &'static [Tag] {
     if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) || cy.is_alert(tile) {
-        return None;
+        return &[];
     }
-    let def = content().facility(cy.facility_on(tile)?)?;
-    def.category.as_deref()
+    cy.building_tags(tile)
 }
 
 /// The 邻格联动 rules of this cycle: the fixed map's own, or `balance.json`'s.
@@ -108,18 +108,15 @@ pub fn rules(cy: &Cycle) -> &'static [crate::data::Adjacency] {
 /// 邻格联动: what a building of definition `def` gets on `tile` from the buildings on its four
 /// sides (`balance.json` `adjacency`), one link per rule.
 pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
-    let Some(cat) = def.category.as_deref() else {
-        return Vec::new();
-    };
     rules(cy)
         .iter()
-        .filter(|r| r.of == cat)
+        .filter(|r| def.tags.contains(&r.of))
         .filter_map(|r| {
-            let near = crate::data::board::neighbors(tile)
-                .find(|n| category_on(cy, *n) == Some(r.near.as_str()))?;
+            let near =
+                crate::data::board::neighbors(tile).find(|n| tags_on(cy, *n).contains(&r.near))?;
             Some(Link {
                 near,
-                category: r.near.clone(),
+                tag: r.near,
                 output_bp: r.output_bp,
             })
         })
@@ -173,14 +170,14 @@ mod link_tests {
             .iter()
             .find(|r| r.output_bp > 0)
             .unwrap();
-        let kind = |cat: &str| {
+        let kind = |tag: Tag| {
             content()
                 .facilities
                 .iter()
-                .find(|f| f.category.as_deref() == Some(cat))
+                .find(|f| f.tags.contains(&tag))
                 .unwrap()
         };
-        let (of, near) = (kind(&rule.of), kind(&rule.near));
+        let (of, near) = (kind(rule.of), kind(rule.near));
         s.cycle.build(a, &of.id);
         assert!(links(&s.cycle, a, of).is_empty());
         s.cycle.build(b, &near.id);
@@ -218,7 +215,7 @@ mod tests {
         for &i in &mine {
             s.cycle.annex(i);
             s.cycle.tile_mut(i).warden = balance().warden_max;
-            s.cycle.tile_mut(i).former = None;
+            s.cycle.set_former(i, None);
             s.cycle.build(i, hooks::HOUSING);
         }
         (s, home, mine)
@@ -231,7 +228,7 @@ mod tests {
         let guard: Vec<_> = content()
             .facilities
             .iter()
-            .filter(|f| f.category.as_deref() == Some("guard"))
+            .filter(|f| f.tags.contains(&Tag::named("guard").unwrap()))
             .collect();
         s.cycle.build(mine[0], &guard[0].id);
         assert_eq!(militia_bp(&of(&s.cycle, home)), 0);
@@ -248,6 +245,41 @@ mod tests {
     }
 
     #[test]
+    fn a_plot_carries_the_tags_of_what_it_used_to_be() {
+        let (mut s, _, mine) = started();
+        // As the map was laid: every plot with a former use carries that building's tags.
+        let mut seen = 0;
+        for (i, t) in s.cycle.tiles() {
+            let want: Vec<Tag> = t
+                .former
+                .as_deref()
+                .and_then(|f| content().facility(f))
+                .map(|f| f.tags.clone())
+                .unwrap_or_default();
+            assert_eq!(s.cycle.plot_tags(i).collect::<Vec<_>>(), want, "tile {i}");
+            seen += want.len();
+        }
+        assert!(seen > 0);
+        let works = Tag::named("works").unwrap();
+        s.cycle.set_former(mine[0], Some("scrapyard"));
+        assert_eq!(s.cycle.plot_tags(mine[0]).collect::<Vec<_>>(), vec![works]);
+        assert_eq!(s.cycle.old_use(mine[0], "scrapyard"), Some(works));
+        // Another building with the same tag is not what the plot used to be.
+        assert_eq!(s.cycle.old_use(mine[0], "workshop"), None);
+        // Homes have no tag to leave behind.
+        s.cycle.set_former(mine[0], Some(hooks::HOUSING));
+        assert_eq!(s.cycle.plot_tags(mine[0]).count(), 0);
+        // The tags survive a save.
+        s.cycle.set_former(mine[0], Some("scrapyard"));
+        let json = serde_json::to_string(&s).unwrap();
+        let back: GameState = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            back.cycle.plot_tags(mine[0]).collect::<Vec<_>>(),
+            vec![works]
+        );
+    }
+
+    #[test]
     fn enough_of_one_category_reaches_a_tier_and_an_old_plot_counts_twice() {
         let (mut s, home, mine) = started();
         let sp = &balance().specialty;
@@ -258,7 +290,7 @@ mod tests {
             (1, 0, Some(sp.tiers[0]))
         );
         // The same building on a plot that used to be one counts twice: the first tier.
-        s.cycle.tile_mut(mine[0]).former = Some("scrapyard".into());
+        s.cycle.set_former(mine[0], Some("scrapyard"));
         let l = of(&s.cycle, home);
         assert_eq!((l[0].count, l[0].tier), (2, 1));
         assert_eq!(l[0].output_bp, sp.categories["works"].output_bp[0]);
