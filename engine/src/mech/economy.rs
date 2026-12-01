@@ -11,7 +11,8 @@ use crate::data::{balance, content, FacilityKind, Res, ResRole};
 use crate::mech::operative::{self, Origin};
 use crate::mech::query::Built;
 use crate::mech::state::{Candidate, Dial, EventKind, GameState, SpecialKind, Terrain};
-use crate::{l10n, txt};
+use crate::mech::wiring::ActResult;
+use crate::{l10n, t, txt};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -778,6 +779,65 @@ pub fn militia_of(calc: &EconCalc, district: Option<u16>) -> i32 {
         .and_then(|d| calc.districts.iter().find(|x| x.id == d))
         .map(|x| x.militia)
         .unwrap_or(0)
+}
+
+/// Read-only check shared by the command and the view's policy list.
+pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> ActResult {
+    let c = content();
+    let d = state
+        .cycle
+        .district_opt(district)
+        .ok_or_else(|| t!("err.no_district"))?;
+    if let Some(p) = policy {
+        if !d.formal {
+            return Err(t!("err.zoning_informal"));
+        }
+        if d.trust < trust_policy(state) {
+            return Err(t!("err.policy_trust", n = trust_policy(state)));
+        }
+        let def = c.policy(p).ok_or_else(|| t!("err.no_policy"))?;
+        if !policy_offered(state, p) {
+            return Err(t!("err.policy_not_here"));
+        }
+        if def.cohabit {
+            let near_rift = state.cycle.district_tiles(d.id).any(|t| {
+                board::neighbors(t).any(|n| {
+                    let nt = state.cycle.tile(n);
+                    state.cycle.is_owned(n) && nt.terrain == Terrain::Rift
+                })
+            });
+            if !near_rift {
+                return Err(t!("err.policy_needs_rift"));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn set_policy(state: &mut GameState, district: u16, policy: Option<&str>) -> ActResult {
+    policy_check(state, district, policy)?;
+    state.cycle.district_mut(district).policy = policy.map(|s| s.to_string());
+    Ok(())
+}
+
+pub fn set_priority(state: &mut GameState, district: u16, priority: &[String]) -> ActResult {
+    let c = content();
+    let d = state
+        .cycle
+        .district_mut_opt(district)
+        .ok_or_else(|| t!("err.no_district"))?;
+    let mut p: Vec<String> = priority
+        .iter()
+        .filter(|x| c.profession(x).is_some())
+        .cloned()
+        .collect();
+    for prof in &c.professions {
+        if !p.contains(&prof.id) {
+            p.push(prof.id.clone());
+        }
+    }
+    d.priority = p;
+    Ok(())
 }
 
 #[cfg(test)]

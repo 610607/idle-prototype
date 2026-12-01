@@ -1815,7 +1815,7 @@ pub fn build(
                     .unwrap_or_else(|| h.modifier.clone()),
             })
             .collect(),
-        sealed_slots: b.sealed_slots + OrgPerks::count(&b.org_perks.sealed, level),
+        sealed_slots: crate::mech::stash::sealed_slots(state),
         carry: state.org.carry.as_ref().and_then(|p| {
             let op = state.op(p.op)?;
             Some(CarryView {

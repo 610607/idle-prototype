@@ -135,3 +135,26 @@ pub fn fog_penalty(c: &Cycle) -> i32 {
         .map(|m| m.fog_penalty)
         .unwrap_or(0)
 }
+
+/// How many border tiles there would be after claiming `tile` (for the safe-claim rule and previews).
+pub fn border_after_claim(state: &GameState, tile: u16) -> (usize, usize) {
+    let before = border_tiles(&state.cycle).len();
+    let after = border_count_with(&state.cycle, tile);
+    (before, after)
+}
+
+pub fn claimable_tiles(state: &GameState) -> Vec<u16> {
+    (0..board::tiles() as u16)
+        .filter(|i| state.cycle.is_claimable(*i))
+        .collect()
+}
+
+pub fn alert_tiles(state: &GameState) -> Vec<u16> {
+    (0..board::tiles() as u16)
+        .filter(|i| state.cycle.is_alert(*i))
+        .collect()
+}
+
+pub fn is_landmark(state: &GameState, tile: u16) -> bool {
+    state.cycle.tile(tile).special == Some(SpecialKind::Landmark)
+}

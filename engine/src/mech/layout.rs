@@ -4,7 +4,7 @@
 //! 的比例计分（`mech::score`）。
 
 use crate::data::board;
-use crate::data::{content, hooks, Resources};
+use crate::data::{content, hooks, FacilityKind, Resources};
 use crate::mech::state::{GameState, Terrain};
 use crate::mech::world;
 use crate::t;
@@ -367,6 +367,48 @@ pub fn upgrade(state: &mut GameState, tile: u16) -> ActResult {
             None,
             None,
         );
+    }
+    Ok(())
+}
+
+/// Choose what an owned city tile is: housing (None) or a facility.
+pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActResult {
+    let c = content();
+    let t = state
+        .cycle
+        .tile_opt(tile)
+        .ok_or_else(|| t!("err.no_tile"))?;
+    if !state.cycle.is_owned(tile) || t.terrain != Terrain::City {
+        return Err(t!("err.build_city_only"));
+    }
+    let was_housing = state.cycle.is_housing(tile);
+    let district = state.cycle.district_of(tile);
+    match facility {
+        None => {
+            state.cycle.build(tile, hooks::HOUSING);
+        }
+        Some(id) => {
+            let f = c.facility(id).ok_or_else(|| t!("err.no_facility"))?;
+            if state.cycle.facility_on(tile) == Some(id) {
+                return Err(t!("err.same_facility"));
+            }
+            let price = crate::mech::cost::build_price(state, id).unwrap_or_default();
+            if !state.cycle.resources.covers(&price) {
+                return Err(t!("err.not_enough_materials"));
+            }
+            state.cycle.resources.sub(&price);
+            state.cycle.build(tile, id);
+            // Turning homes into military posts costs goodwill right away.
+            if was_housing && f.kind == FacilityKind::Defense {
+                if let Some(d) = district {
+                    let dd = state.cycle.district_mut(d);
+                    dd.trust = (dd.trust - 5).max(0);
+                }
+            }
+            if f.reveal > 0 {
+                world::reveal_frontier(&mut state.cycle);
+            }
+        }
     }
     Ok(())
 }

@@ -8,13 +8,14 @@ use crate::data::maps::Pace;
 use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::rng::Rng;
-use crate::mech::actions;
 use crate::mech::defense;
 use crate::mech::economy;
 use crate::mech::mapgen;
 use crate::mech::operative::{self, Origin};
+use crate::mech::roster;
 use crate::mech::routes;
 use crate::mech::state::*;
+use crate::mech::territory;
 use crate::mech::world;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
@@ -702,7 +703,7 @@ pub(crate) fn run_rules(state: &mut GameState) {
         }
     }
     if rules.get(hooks::RULE_AUTO_CLAIM).copied().unwrap_or(false) {
-        for tile in actions::claimable_tiles(state) {
+        for tile in world::claimable_tiles(state) {
             // Claims cost (`mech::cost`): nothing to weigh while the next one is unaffordable.
             if !state
                 .cycle
@@ -719,8 +720,8 @@ pub(crate) fn run_rules(state: &mut GameState) {
             if t.terrain != Terrain::City {
                 continue;
             }
-            let (before, after) = actions::border_after_claim(state, tile);
-            if after <= before && actions::claim(state, tile).is_ok() {
+            let (before, after) = world::border_after_claim(state, tile);
+            if after <= before && territory::claim(state, tile).is_ok() {
                 state.event(
                     EventKind::Rule,
                     txt!(
@@ -742,7 +743,7 @@ pub(crate) fn run_rules(state: &mut GameState) {
         .copied()
         .unwrap_or(false)
     {
-        let cap = actions::pool_cap(state);
+        let cap = roster::pool_cap(state);
         let picks: Vec<u32> = state
             .cycle
             .candidate_ops()
@@ -758,7 +759,7 @@ pub(crate) fn run_rules(state: &mut GameState) {
                 .find(|c| c.id == id)
                 .map(|c| state.cycle.candidate_op(c).persona().name.clone())
                 .unwrap_or_default();
-            if actions::hire(state, id).is_ok() {
+            if roster::hire(state, id).is_ok() {
                 state.event(
                     EventKind::Rule,
                     txt!(
@@ -778,9 +779,9 @@ pub(crate) fn run_rules(state: &mut GameState) {
         .copied()
         .unwrap_or(false)
     {
-        for tile in actions::alert_tiles(state) {
+        for tile in world::alert_tiles(state) {
             if let Some((r, _)) = crate::mech::field::surge(state, tile, None, false) {
-                if r.won() && actions::counter(state, tile).is_ok() {
+                if r.won() && territory::counter(state, tile).is_ok() {
                     state.event(
                         EventKind::Rule,
                         txt!(
@@ -898,6 +899,7 @@ pub fn forecast(state: &GameState, secs: i64) -> Vec<TideEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mech::actions;
 
     fn started(seed: u64) -> GameState {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
