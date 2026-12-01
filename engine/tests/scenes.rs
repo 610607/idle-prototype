@@ -82,7 +82,7 @@ fn scenes_build_what_they_say() {
 
     let s = built("chapter2_reaction");
     let cy = &s.cycle;
-    assert!(cy.holds_doctrine("react"));
+    assert!(!cy.holds_doctrine("react"), "reactions need no doctrine");
     assert_eq!(cy.roster_size(), 3, "vanguard, striker, marksman");
     assert!(cy.candidates().next().is_none());
 

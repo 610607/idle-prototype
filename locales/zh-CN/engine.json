@@ -334,7 +334,7 @@
   "glossary.row.rumor": "？？？：{when} → 传闻：{text}",
   "glossary.row.by": "（研究「{name}」加的）",
   "glossary.at.target.name": "战斗里",
-  "glossary.at.target.text": "同一个目标身上：战斗里，两种状态类标签挂在同一个敌人身上就起反应，本来就有，不用先研究。反应打出后在目标身上留下同名的反应牌；研究能加第二段反应，读这些牌。",
+  "glossary.at.target.text": "同一个目标身上：战斗里，两种状态类标签挂在同一个单位身上就起反应（我方打在敌人身上，敌人也会打在我方身上），本来就有，不用先研究。反应打出后在目标身上留下同名的反应牌；研究能加第二段反应，读这些牌。",
   "glossary.at.target.research": "{at} · 研究加的",
   "glossary.at.tile.name": "同格",
   "glossary.at.tile.text": "一座建筑和它脚下的地块：两边带的标签碰上。",
