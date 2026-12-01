@@ -29,3 +29,12 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# 检查用：测试和评估工具用这一档编译（`--profile fast`）。不做全程序优化、多路并行，
+# 编得快；算出来的结果和 release 一样。release 留给 WebAssembly（要体积小）。
+[profile.fast]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+incremental = true

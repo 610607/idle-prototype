@@ -44,6 +44,8 @@
 
 ## 检查
 
+- 整套检查一条命令：`scripts/check.sh`（约一分半；只动了网页用 `scripts/check.sh web`）。子代理也用它，不要自己拼命令。
+- 测试和评估工具一律用 `--profile fast` 编译和运行（`cargo test --profile fast`、`cargo run --profile fast -p evalkit --example eval -- …`）；`--release` 那一档是给 WebAssembly 的，单线程做全程序优化，编一次要几分钟。两档算出来的结果相同。
 - 引擎：`cargo fmt`、`cargo test`（在 `engine/`）。
 - 改了引擎要重编 WebAssembly：`npm run wasm`（在 `web/`，编好的 `pkg/` 要提交）。
 - 网页：`npx tsc --noEmit -p .`（在 `web/`）。

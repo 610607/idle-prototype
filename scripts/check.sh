@@ -1,0 +1,34 @@
+#!/bin/bash
+# 提交前的整套检查。测试和评估工具用 fast 档编译（engine/Cargo.toml），只有 WebAssembly 用 release。
+# 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
+#   scripts/check.sh          全套
+#   scripts/check.sh web      只查网页（没动引擎和数据时）
+cd "$(dirname "$0")/.." || exit 1
+log=$(mktemp)
+fail=0
+step() {
+  local name=$1 t0=$SECONDS
+  shift
+  "$@" >"$log" 2>&1
+  local rc=$?
+  if [ $rc -ne 0 ]; then
+    fail=1
+    tail -40 "$log"
+  fi
+  echo "$name=$rc ($((SECONDS - t0))s)"
+}
+if [ "$1" != "web" ]; then
+  cd engine || exit 1
+  step fmt cargo fmt --check
+  step engine_tests cargo test --profile fast -p idle_engine
+  step golden cargo run --profile fast -p evalkit --example eval -- golden
+  step tutorial cargo run --profile fast -p evalkit --example eval -- tutorial --check
+  step evalkit_tests cargo test --profile fast -p evalkit
+  cd ../web || exit 1
+  step wasm npm run wasm
+else
+  cd web || exit 1
+fi
+step tsc npx tsc --noEmit -p .
+echo ALLDONE
+exit $fail
