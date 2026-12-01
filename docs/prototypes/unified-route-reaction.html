@@ -1,0 +1,2267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>界城 · 统一「出击—返回」与全局标签反应交互原型</title>
+  <!--
+    交互原型基线（2026-12-01）：
+    - 基于 web/src/ 现有骨架验证「统一出击—返回 + 锚点寻路 + 规划态自动推演反应 + 运行态上浮渐隐动画字符」交互逻辑；
+    - 视觉表现后续仍需进一步风格化打磨，本文件零外部依赖，可直接用浏览器打开调试修改。
+  -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #100e17;
+    }
+    .rx-chk {
+      accent-color: #d9a64a;
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       直接沿用 web/src/style.css 的「界城 (Jiecheng)」变量与现有 UI 结构
+       ===================================================================== */
+    .jc-app {
+      --bg: #15131e;
+      --bg-2: #100e17;
+      --panel: #1f1c2c;
+      --panel-2: #282438;
+      --panel-3: #342f49;
+      --panel-hi: #413b5a;
+      --plate-head: #231f31;
+      --sunk: #0b0a11;
+      --line: #3b3652;
+      --line-2: #585175;
+      --ink: #f2e8d0;
+      --ink-2: #c2b8a4;
+      --ink-3: #8e8799;
+      --steel-lt: #aaa3bb;
+
+      --hazard: #d9a64a;
+      --hazard-hi: #efc66e;
+      --hazard-dk: #7d5a1f;
+      --hazard-ink: #17120a;
+      --hazard-edge: #b08532;
+      --hazard-lit: #f6d98f;
+      --hazard-dim: #4a3a1e;
+
+      --rust: #c4622d;
+      --bad: #db5e42;
+      --bad-bg: rgba(219, 94, 66, 0.14);
+      --good: #98b96f;
+      --good-bg: rgba(152, 185, 111, 0.14);
+      --warn: #e39a3e;
+      --rift: #9d8ac6;
+      --rift-lt: #c3b5ea;
+      --rift-dk: #4b3e70;
+      --elec: #58c7d6;
+      --elec-dk: #256a78;
+
+      --squad-0: #58c7d6;
+
+      --map-bg: #0b0a11;
+      --map-fog: #100e18;
+      --map-fog-2: #1a1727;
+      --map-ground: #2b2739;
+      --map-barrier: #3e3852;
+      --map-barrier-hi: #5b5476;
+      --map-barrier-lo: #1c1929;
+      --map-chunk: #4a4363;
+      --map-chunk-dk: #2c273d;
+      --map-rift: #2b2440;
+      --map-crack: #8f7bd0;
+      --map-hq: #4c4637;
+      --map-token: #161322;
+      --wash-0: #4c5f4e;
+
+      --r: 2px;
+      --font-head: 'Noto Serif SC', 'Songti SC', 'Noto Sans SC', serif;
+      --font-ui: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+      --font-num: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      --drop: 0 2px 0 rgba(0, 0, 0, 0.36);
+      --lamp: 0 6px 18px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(217, 166, 74, 0.08);
+
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow: hidden;
+    }
+
+    .jc-app * { box-sizing: border-box; }
+    .jc-app button { font: inherit; color: inherit; }
+    .jc-app h1, .jc-app h2, .jc-app h3, .jc-app h4 {
+      font-family: var(--font-head);
+      margin: 0;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+    }
+    .jc-app .num {
+      font-family: var(--font-num);
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .jc-app .muted { color: var(--ink-2); }
+    .jc-app .faint { color: var(--ink-3); }
+    .jc-app .good { color: var(--good); }
+    .jc-app .bad { color: var(--bad); }
+    .jc-app .warn { color: var(--warn); }
+    .jc-app .elec-txt { color: var(--elec); }
+    .jc-app .row { display: flex; align-items: center; gap: 8px; }
+    .jc-app .wrap { flex-wrap: wrap; }
+    .jc-app .grow { flex: 1; min-width: 0; }
+    .jc-app .stack { display: flex; flex-direction: column; gap: 8px; }
+    .jc-app .small { font-size: 12.5px; }
+    .jc-app .tiny { font-size: 12px; }
+    .jc-app .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ---- 舞台与全屏棋盘 (.stage / .board-scroll / svg.board) ---- */
+    .main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      position: relative;
+    }
+    .stage {
+      grid-column: 1;
+      grid-row: 1;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: radial-gradient(120% 80% at 50% 0%, #1d1930 0%, var(--bg-2) 70%);
+    }
+    .board-frame { position: absolute; inset: 0; background: var(--map-fog); }
+    .board-scroll {
+      position: absolute;
+      inset: 0;
+      overflow: auto;
+      display: flex;
+      scrollbar-width: none;
+      overscroll-behavior: contain;
+      padding: 36vh 36vw;
+      touch-action: pan-x pan-y;
+      cursor: grab;
+      background: repeating-linear-gradient(135deg, var(--map-fog) 0 7px, var(--map-fog-2) 7px 8.5px) local;
+    }
+    .board-scroll::-webkit-scrollbar { display: none; }
+    .board-scroll.dragging { cursor: grabbing; }
+    .board-scroll > .board {
+      flex: none;
+      margin: auto;
+      display: block;
+      user-select: none;
+      shape-rendering: crispEdges;
+    }
+    .board .tile { cursor: pointer; }
+    .board .tile:hover .hover-ring { opacity: 1; }
+    .board .hover-ring { opacity: 0; transition: opacity 0.1s; }
+    .board .label {
+      font-family: var(--font-num);
+      font-size: 9px;
+      fill: var(--ink-3);
+    }
+
+    /* ---- 顶部悬浮胶囊 (.pills) 与右上设置菜单 (.menu-pop) ---- */
+    .pills, .dock {
+      width: 100%;
+      max-width: 760px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .pills {
+      position: absolute;
+      z-index: 8;
+      top: 8px;
+      left: 0;
+      right: 0;
+      padding: 0 10px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      pointer-events: none;
+    }
+    .pill {
+      pointer-events: auto;
+      height: 42px;
+      border-radius: 21px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 14px;
+      background: rgba(31, 28, 44, 0.92);
+      border: 1px solid var(--line-2);
+      color: var(--ink);
+      box-shadow: var(--lamp);
+      backdrop-filter: blur(8px);
+    }
+    .pill.res-pill {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .pill.res-pill::-webkit-scrollbar { display: none; }
+    .res-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .pill .res-item .num { font-size: 16px; }
+    .pill .res-item.land { color: var(--hazard); }
+    .pill .res-item.land .num { color: var(--ink); }
+    .pill.round {
+      flex: none;
+      width: 42px;
+      padding: 0;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+    .pill.round:hover, .idle-pill:hover { background: var(--panel-3); }
+    .idle-pill {
+      flex: none;
+      gap: 6px;
+      padding: 0 12px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--ink-2);
+    }
+    .idle-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+    .dots { display: flex; gap: 4px; }
+    .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-2); display: block; }
+
+    .menu-wrap { position: relative; pointer-events: auto; }
+    .menu-pop {
+      position: absolute;
+      z-index: 12;
+      top: 48px;
+      right: 0;
+      width: 268px;
+      padding: 12px;
+      border-radius: 16px;
+      background: var(--panel);
+      border: 1px solid var(--line-2);
+      box-shadow: var(--lamp);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .menu-pop.hidden { display: none; }
+
+    /* 轻吐司提示（锚点冲突等） */
+    .toast-bar {
+      position: absolute;
+      z-index: 9;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 16px;
+      background: var(--panel-3);
+      border: 1px solid var(--warn);
+      color: var(--ink);
+      font-size: 12.5px;
+      box-shadow: var(--lamp);
+      pointer-events: none;
+    }
+    .toast-bar.hidden { display: none; }
+
+    .map-zoom {
+      position: absolute;
+      z-index: 5;
+      right: 10px;
+      top: 60px;
+      display: flex;
+      flex-direction: column;
+      border-radius: 12px;
+      overflow: hidden;
+      background: rgba(31, 28, 44, 0.92);
+      border: 1px solid var(--line-2);
+      box-shadow: var(--lamp);
+    }
+    .map-zoom button {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      background: none;
+      border: 0;
+      cursor: pointer;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .map-zoom button + button { border-top: 1px solid var(--line-2); }
+    .map-zoom button:hover { background: var(--panel-3); }
+
+    /* ---- 底部悬浮操作坞 (.dock / .dock-play / .tile-panel / .route-mode-banner / .navpill) ---- */
+    .dock {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 6;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 24px 10px 10px;
+      background: linear-gradient(to bottom, transparent, rgba(21, 19, 30, 0.9) 26px, var(--bg) 70px);
+    }
+    @media (min-width: 901px) {
+      .dock { background: none; }
+      .dock-play {
+        padding: 8px;
+        border-radius: 22px;
+        background: rgba(21, 19, 30, 0.92);
+        border: 1px solid var(--line);
+        backdrop-filter: blur(8px);
+      }
+    }
+    .dock > * { pointer-events: auto; }
+    .dock-play { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 30px;
+      padding: 3px 8px;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font-size: 13px;
+      text-align: left;
+      width: 100%;
+    }
+    .mini-hp {
+      flex: none;
+      width: 44px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--sunk);
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+    .mini-hp i { display: block; height: 100%; background: var(--good); transition: width 0.3s; }
+
+    /* 地块详情面板 (.more-sheet > .tile-panel —— 平时点格子的默认行为！) */
+    .more-sheet {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--line-2);
+      background: var(--panel);
+      box-shadow: var(--lamp);
+      max-height: 40vh;
+      overflow-y: auto;
+    }
+    .more-sheet.hidden { display: none; }
+    .tile-panel-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+    .tile-panel-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+
+    /* 统一「出击—返回」规划面板 & 建造摆放面板 (.route-mode-banner) */
+    .route-mode-banner {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      position: relative;
+      border: 1px solid var(--line-2);
+      border-radius: 16px;
+      padding: 12px 12px 10px;
+      background: var(--panel-2);
+      box-shadow: var(--drop);
+      overflow: hidden;
+    }
+    .route-mode-banner::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 4px;
+      background: var(--route-color, var(--squad-0));
+    }
+    .route-mode-banner > .grow { flex: 1 1 16em; min-width: 0; }
+
+    .navpill {
+      align-self: center;
+      display: flex;
+      gap: 2px;
+      padding: 4px;
+      border-radius: 26px;
+      max-width: 100%;
+      overflow-x: auto;
+      background: rgba(31, 28, 44, 0.94);
+      border: 1px solid var(--line-2);
+      box-shadow: var(--lamp);
+    }
+    .navpill button {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 20px;
+      border: 0;
+      background: none;
+      color: var(--ink-3);
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .navpill button[aria-selected='true'] { background: var(--panel-3); color: var(--ink); }
+    .navpill button[aria-selected='true'] svg { color: var(--hazard); }
+    .badge-dot {
+      position: absolute;
+      top: 5px;
+      right: 7px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--hazard-lit);
+      box-shadow: 0 0 6px var(--hazard);
+    }
+
+    /* ---- 按钮、芯片与右侧抽屉 (.btn / .chip / .work) ---- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--line-2);
+      border-bottom: 3px solid var(--sunk);
+      border-radius: var(--r);
+      background: linear-gradient(var(--panel-hi), var(--panel-3));
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.small { padding: 3px 9px; font-size: 12px; }
+    .btn.ghost { background: none; border-color: var(--line); border-bottom-width: 1px; color: var(--ink-2); }
+    .btn.primary {
+      background: linear-gradient(var(--hazard-hi), var(--hazard));
+      color: var(--hazard-ink);
+      border-color: var(--hazard-edge);
+      border-bottom-color: var(--hazard-dk);
+      font-weight: 700;
+    }
+    .btn.elec {
+      background: rgba(88, 199, 214, 0.16);
+      color: var(--elec);
+      border-color: var(--elec);
+      border-bottom-color: var(--elec-dk);
+      font-weight: 700;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(21, 19, 30, 0.88);
+      border: 1px solid var(--line-2);
+      color: var(--ink-2);
+      border-radius: 11px;
+      white-space: nowrap;
+    }
+    .chip.cat {
+      border-radius: 2px;
+      border-color: var(--hazard-edge);
+      background: rgba(217, 166, 74, 0.15);
+      color: var(--hazard-lit);
+    }
+    .chip.state {
+      border-radius: 999px;
+      border-color: var(--elec);
+      background: rgba(88, 199, 214, 0.14);
+      color: var(--elec);
+    }
+    .chip.mystery {
+      border-color: var(--hazard);
+      background: rgba(217, 166, 74, 0.2);
+      color: var(--hazard-lit);
+    }
+
+    .work {
+      grid-column: 1;
+      grid-row: 1;
+      z-index: 7;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--line-2);
+      border-radius: 20px;
+      box-shadow: var(--lamp);
+    }
+    .work.hidden { display: none; }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px 10px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+    }
+    .sheet-head h2 { flex: 1; font-size: 17px; }
+    .work-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+    @media (min-width: 901px) {
+      .main { --sheet-w: min(430px, 44vw); }
+      .work { justify-self: end; width: var(--sheet-w); margin: 12px 12px 12px 0; }
+      .main.sheet-open .pills { right: calc(var(--sheet-w) + 12px); width: auto; }
+      .main.sheet-open .dock {
+        max-width: min(760px, calc(100% - var(--sheet-w) - 24px));
+        margin-right: calc(var(--sheet-w) + 24px);
+      }
+      .main.sheet-open .map-zoom { right: calc(var(--sheet-w) + 22px); }
+    }
+    @media (max-width: 900px) {
+      .work { margin: 15vh 8px 66px; }
+      .main.sheet-open .dock-play, .main.sheet-open .map-zoom { display: none; }
+    }
+
+    .section {
+      --tone: var(--steel-lt);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-top-color: var(--line-2);
+      box-shadow: var(--drop);
+    }
+    .section.tone-good { --tone: var(--good); }
+    .section.tone-rift { --tone: var(--rift); }
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5px 10px 5px 5px;
+      min-height: 34px;
+      background: linear-gradient(var(--panel-2), var(--plate-head));
+      border-bottom: 1px solid var(--sunk);
+    }
+    .section-badge {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      background: var(--sunk);
+      color: var(--tone);
+      box-shadow: inset 0 0 0 2px var(--tone);
+    }
+    .section-title h3 { font-size: 15px; }
+    .section-title .hint { color: var(--ink-3); font-size: 12px; margin-left: auto; }
+    .section-body { padding: 10px; }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 9px 10px;
+    }
+    .card.unseen { background: transparent; border-style: dashed; }
+
+    /* =====================================================================
+       实时反应动画字符层 (#fx-float-host) ——
+       1. 无胶囊背景框：纯动画字符上浮并逐渐淡化消失（播完自动 remove，绝不重绘闪烁）
+       2. 在规划阶段（出击路线规划 或 建造摆放规划）中严格不显示
+       3. 可在右上角「⋯ 设置」菜单中随时关闭
+       ===================================================================== */
+    .fx-float-host {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .fx-fade-word {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      font-family: var(--font-head);
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      color: var(--elec);
+      text-shadow:
+        0 1px 0 #0b0a11,
+        0 -1px 0 #0b0a11,
+        1px 0 0 #0b0a11,
+        -1px 0 0 #0b0a11,
+        0 2px 6px rgba(0, 0, 0, 0.85);
+      animation: word-rise-fade 1.55s cubic-bezier(0.22, 0.8, 0.32, 1) forwards;
+    }
+    .fx-fade-word.tone-new {
+      color: var(--hazard-lit);
+      font-size: 15px;
+    }
+    .fx-fade-word.tone-good {
+      color: var(--good);
+    }
+    .fx-fade-word.tone-bad {
+      color: var(--bad);
+    }
+
+    @keyframes word-rise-fade {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -2px) scale(0.92);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -10px) scale(1);
+      }
+      58% {
+        opacity: 0.92;
+        transform: translate(-50%, -20px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -32px) scale(0.97);
+      }
+    }
+
+    @keyframes dash-march {
+      to { stroke-dashoffset: -12; }
+    }
+    .svg-return-dashed {
+      animation: dash-march 0.85s linear infinite;
+    }
+  </style>
+</head>
+<body>
+  <div class="jc-app">
+    <div id="main-grid" class="main">
+
+      <!-- 底层 32×32 像素棋盘舞台 -->
+      <div class="stage">
+        <div class="board-frame">
+          <div id="board-scroll" class="board-scroll">
+            <svg id="board-svg" class="board" shape-rendering="crispEdges"></svg>
+          </div>
+        </div>
+
+        <!-- 实时反应纯动画字符挂载层（仅追加并自然淡出销毁，绝不 innerHTML 刷屏） -->
+        <div id="fx-float-host" class="fx-float-host"></div>
+
+        <!-- 轻吐司 -->
+        <div id="toast-bar" class="toast-bar hidden"></div>
+
+        <!-- 顶部悬浮胶囊栏 (.pills —— 沿用 Shell.tsx) -->
+        <div class="pills">
+          <div class="pill res-pill">
+            <span class="res-item" title="废材">
+              <span class="px-ico" data-ico="scrap"></span>
+              <span id="res-scrap" class="num">180</span>
+            </span>
+            <span class="res-item" title="零件">
+              <span class="px-ico" data-ico="parts"></span>
+              <span id="res-parts" class="num">45</span>
+            </span>
+            <span class="res-item" title="线索">
+              <span class="px-ico" data-ico="intel"></span>
+              <span id="res-intel" class="num">12</span>
+            </span>
+            <span class="res-item land" title="已占领地">
+              <span class="px-ico" data-ico="land"></span>
+              <span class="num">6/14</span>
+            </span>
+          </div>
+
+          <button id="btn-speed-pill" class="pill idle-pill" title="切换挂机步速">
+            <span class="idle-dot"></span>
+            <span id="speed-label">1× 步速</span>
+          </button>
+
+          <!-- 右上三点菜单（含设置开关：可关闭实时反应飘字 + 快捷测试载入） -->
+          <div class="menu-wrap">
+            <button id="btn-menu" class="pill round" title="设置与调试">
+              <span class="dots"><i></i><i></i><i></i></span>
+            </button>
+            <div id="menu-pop" class="menu-pop hidden">
+              <div class="small"><b>显示设置</b></div>
+              <label class="row small" style="cursor:pointer;justify-content:space-between;">
+                <span>棋盘实时反应动画字符</span>
+                <input id="chk-rx-float" type="checkbox" checked class="rx-chk" />
+              </label>
+              <div class="tiny faint">（注：进入出击规划或建造摆放时，实时反应飘字也会自动隐藏不打扰规划）</div>
+              <hr style="border:0;border-top:1px solid var(--line);" />
+              <div class="small"><b>快捷载入规划示例</b></div>
+              <div class="stack" style="gap:5px;">
+                <button data-preset="p2" class="btn small">示例 A：直冲核心（破盾超时）</button>
+                <button data-preset="p3" class="btn small">示例 B：锚定[档案室]➔核心（锁定!）</button>
+                <button data-preset="p4" class="btn small">示例 C：建[工坊]+闭合回程（✦未知反应）</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧缩放钮 -->
+        <div class="map-zoom">
+          <button id="zoom-in" title="放大">+</button>
+          <button id="zoom-out" title="缩小">−</button>
+        </div>
+
+        <!-- 底部悬浮操作坞 (.dock —— 沿用 Shell.tsx) -->
+        <div class="dock">
+          <div id="dock-play" class="dock-play">
+            <!-- 平时点击格子的默认行为：显示地块详情 (TilePanel) -->
+            <div id="more-sheet" class="more-sheet hidden"></div>
+
+            <!-- 小队常驻状态行 + 进入「规划出击」入口 -->
+            <div class="line" style="background:rgba(31,28,44,0.75);border-radius:12px;border:1px solid var(--line);">
+              <b style="color:var(--squad-0);">一队</b>
+              <span class="mini-hp"><i id="squad-hp-bar" style="width:100%;"></i></span>
+              <span id="activity-text" class="grow ellipsis small muted">待命中 · 点击任意格子查看详情</span>
+              <button id="btn-toggle-plan" class="btn elec small">规划出击</button>
+            </div>
+
+            <!-- 仅在「出击规划态」或「建造摆放态」展开的规划条 -->
+            <div id="plan-bar-slot"></div>
+          </div>
+
+          <!-- 底部导航胶囊 (.navpill) -->
+          <nav class="navpill" aria-label="主导航">
+            <button data-tab="map" aria-selected="true">
+              <span class="px-ico" data-ico="map"></span>地图
+            </button>
+            <button data-tab="build" aria-selected="false">
+              <span class="px-ico" data-ico="workshop"></span>建造
+            </button>
+            <button data-tab="research" aria-selected="false">
+              <span class="px-ico" data-ico="book"></span>研究·反应表
+              <span id="rx-badge" class="badge-dot" style="display:none;"></span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- 右侧/底部抽屉 (.work —— 建造 & 反应表) -->
+      <aside id="work-sheet" class="work hidden">
+        <div class="sheet-head">
+          <h2 id="sheet-title">建造</h2>
+          <button id="sheet-close" class="btn ghost small">✕ 关闭</button>
+        </div>
+        <div id="sheet-body" class="work-body"></div>
+      </aside>
+
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 像素 SVG 图标（16×16 整数网格，与 icons.tsx 保持一致）
+    // =========================================================================
+    const PIXEL_SVG = {
+      scrap: `<rect x="2" y="9" width="5" height="4" fill="#c4622d"/><rect x="6" y="5" width="7" height="4" fill="#d9824c"/><rect x="9" y="10" width="5" height="3" fill="#8f431d"/>`,
+      parts: `<rect x="5" y="2" width="6" height="12" fill="#aaa3bb"/><rect x="2" y="5" width="12" height="6" fill="#aaa3bb"/><rect x="6" y="6" width="4" height="4" fill="#15131e"/>`,
+      intel: `<rect x="3" y="2" width="10" height="12" fill="#d4ad5f"/><rect x="5" y="5" width="6" height="1" fill="#17120a"/><rect x="5" y="8" width="6" height="1" fill="#17120a"/><rect x="5" y="11" width="4" height="1" fill="#17120a"/>`,
+      land: `<rect x="2" y="2" width="5" height="5" fill="#d9a64a"/><rect x="9" y="2" width="5" height="5" fill="#d9a64a"/><rect x="2" y="9" width="5" height="5" fill="#d9a64a"/><rect x="9" y="9" width="5" height="5" fill="none" stroke="#d9a64a" stroke-width="1.5"/>`,
+      map: `<rect x="2" y="3" width="4" height="10" fill="currentColor" opacity=".85"/><rect x="6" y="4" width="4" height="10" fill="currentColor" opacity=".55"/><rect x="10" y="3" width="4" height="10" fill="currentColor"/>`,
+      book: `<rect x="3" y="2" width="10" height="12" fill="currentColor"/><rect x="5" y="4" width="6" height="2" fill="#15131e"/><rect x="5" y="8" width="4" height="1.5" fill="#15131e"/>`,
+      route: `<rect x="2" y="11" width="3" height="3" fill="#58c7d6"/><rect x="5" y="12" width="5" height="1.5" fill="#58c7d6"/><rect x="9" y="6" width="1.5" height="7" fill="#58c7d6"/><rect x="9" y="5" width="4" height="1.5" fill="#58c7d6"/><rect x="11" y="3" width="3" height="3" fill="#d9a64a"/>`,
+      hq: `<rect x="4" y="4" width="8" height="8" fill="#d9a64a"/><rect x="6" y="6" width="4" height="4" fill="#17120a"/>`,
+      archive: `<rect x="3" y="2" width="10" height="12" fill="#f2e8d0"/><rect x="5" y="4" width="6" height="1.5" fill="#282438"/><rect x="5" y="7" width="6" height="1.5" fill="#282438"/><rect x="5" y="10" width="4" height="1.5" fill="#58c7d6"/>`,
+      workshop: `<rect x="3" y="9" width="10" height="4" fill="#d9a64a"/><rect x="5" y="6" width="6" height="3" fill="#aaa3bb"/><rect x="7" y="3" width="2" height="3" fill="#f2e8d0"/>`,
+      clinic: `<rect x="6" y="2" width="4" height="12" fill="#98b96f"/><rect x="2" y="6" width="12" height="4" fill="#98b96f"/>`,
+      salvage: `<rect x="2" y="4" width="12" height="9" fill="#c4622d"/><rect x="2" y="7" width="12" height="2" fill="#17120a"/><rect x="6" y="6" width="4" height="4" fill="#efc66e"/>`,
+      ruin: `<rect x="3" y="10" width="10" height="3" fill="#8e8799"/><rect x="4" y="6" width="3" height="4" fill="#6d6880"/><rect x="10" y="7" width="2" height="3" fill="#6d6880"/>`,
+      foe_sentry: `<rect x="5" y="3" width="6" height="10" fill="#c3b5ea"/><rect x="3" y="6" width="10" height="4" fill="#9d8ac6"/><rect x="6" y="6" width="1.5" height="2" fill="#161322"/><rect x="8.5" y="6" width="1.5" height="2" fill="#161322"/>`,
+      foe_thorn: `<rect x="3" y="5" width="10" height="8" fill="#9d8ac6"/><rect x="2" y="3" width="3" height="3" fill="#c3b5ea"/><rect x="11" y="3" width="3" height="3" fill="#c3b5ea"/><rect x="5" y="8" width="2" height="2" fill="#161322"/><rect x="9" y="8" width="2" height="2" fill="#161322"/>`,
+      foe_moth: `<rect x="2" y="4" width="5" height="7" fill="#c3b5ea"/><rect x="9" y="4" width="5" height="7" fill="#c3b5ea"/><rect x="7" y="3" width="2" height="10" fill="#d9a64a"/>`,
+      foe_rust: `<rect x="4" y="5" width="8" height="7" fill="#98b96f"/><rect x="2" y="8" width="2" height="4" fill="#c4622d"/><rect x="12" y="8" width="2" height="4" fill="#c4622d"/><rect x="5" y="7" width="2" height="2" fill="#161322"/><rect x="9" y="7" width="2" height="2" fill="#161322"/>`,
+      core_prism: `<polygon points="8,1 15,8 8,15 1,8" fill="#efc66e"/><polygon points="8,4 12,8 8,12 4,8" fill="#58c7d6"/><rect x="7" y="7" width="2" height="2" fill="#17120a"/>`,
+      tag_shock: `<polygon points="9,1 4,9 8,9 7,15 12,7 8,7" fill="#58c7d6"/>`,
+      tag_mark: `<rect x="7" y="1" width="2" height="4" fill="#e05a47"/><rect x="7" y="11" width="2" height="4" fill="#e05a47"/><rect x="1" y="7" width="4" height="2" fill="#e05a47"/><rect x="11" y="7" width="4" height="2" fill="#e05a47"/><rect x="6" y="6" width="4" height="4" fill="#e05a47"/>`,
+      tag_erode: `<rect x="6" y="2" width="4" height="3" fill="#98b96f"/><rect x="4" y="5" width="8" height="5" fill="#98b96f"/><rect x="5" y="10" width="2" height="4" fill="#98b96f"/><rect x="9" y="11" width="2" height="3" fill="#98b96f"/>`,
+    };
+
+    function iconHtml(id, size = 16) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" shape-rendering="crispEdges" style="flex:none;vertical-align:-3px;">${PIXEL_SVG[id] || ''}</svg>`;
+    }
+
+    document.querySelectorAll('.px-ico').forEach((el) => {
+      el.innerHTML = iconHtml(el.dataset.ico, 16);
+    });
+
+    // =========================================================================
+    // 2. 棋盘定义（7×6 网格，打通 C2 西北走廊，保证任意锚点点击顺序均可顺畅寻路）
+    // =========================================================================
+    const C = 32;
+    const BW = 7, BH = 6;
+    const idx = (x, y) => y * BW + x;
+    const xy = (i) => [i % BW, Math.floor(i / BW)];
+    const labelOf = (i) => `${String.fromCharCode(65 + (i % BW))}${Math.floor(i / BW) + 1}`;
+    const isAdj = (a, b) => {
+      const [ax, ay] = xy(a), [bx, by] = xy(b);
+      return Math.abs(ax - bx) + Math.abs(ay - by) === 1;
+    };
+
+    const TILES = Array.from({ length: BW * BH }, (_, i) => ({
+      i,
+      label: labelOf(i),
+      revealed: false,
+      owned: false,
+      terrain: 'city',
+      usage: 'none',
+      warden: 0,
+    }));
+
+    function setTile(x, y, props) {
+      Object.assign(TILES[idx(x, y)], { revealed: true, ...props });
+    }
+
+    // y = 0: 北缘屏障
+    setTile(2, 0, { terrain: 'barrier', name: '北境残垣' });
+    setTile(3, 0, { terrain: 'barrier', name: '晶化高架' });
+    setTile(4, 0, { terrain: 'barrier', name: '坍塌断桥' });
+
+    // y = 1: C2 折射镜卫, D2 折光之心(小核心), E2 折射灯蛾
+    setTile(1, 1, { terrain: 'barrier', name: '折光晶壁' });
+    setTile(2, 1, {
+      terrain: 'city',
+      name: '折射镜卫',
+      icon: 'foe_sentry',
+      warden: 35,
+      baseSec: 7,
+      baseCost: 13,
+      enemyWrites: ['震荡'],
+      desc: '把守核心西侧走廊的镜面体，受击产生(震荡)。',
+    });
+    const BOSS_TILE = idx(3, 1); // D2
+    setTile(3, 1, {
+      terrain: 'special',
+      isBoss: true,
+      name: '折光之心',
+      icon: 'core_prism',
+      warden: 0,
+      enemyWrites: ['震荡'],
+      desc: '第四章小核心：每回合初重结护盾；护盾破裂瞬间自挂满层(震荡)。无反应直冲将在第15回合超时折返。',
+    });
+    setTile(4, 1, {
+      terrain: 'city',
+      name: '折射灯蛾',
+      icon: 'foe_moth',
+      warden: 80,
+      baseSec: 6,
+      baseCost: 11,
+      enemyWrites: ['标记'],
+      givesMark: true,
+      desc: '自带(标记)的发光群落；击杀后可顺带校准(标记)，再赢 1 趟镇守度即满 100 可占领。',
+    });
+    setTile(5, 1, { terrain: 'barrier', name: '封锁断墙' });
+
+    // y = 2: C3 棱镜哨卫, D3 玻璃棘甲体, E3 残响徘徊者, F3 玻璃裂隙
+    setTile(2, 2, {
+      terrain: 'city',
+      name: '棱镜哨卫',
+      icon: 'foe_sentry',
+      warden: 45,
+      baseSec: 7,
+      baseCost: 13,
+      enemyWrites: ['震荡'],
+      desc: '前哨警戒体，受击外壳共振产生(震荡)。',
+    });
+    setTile(3, 2, {
+      terrain: 'city',
+      name: '玻璃棘甲体',
+      icon: 'foe_thorn',
+      warden: 60,
+      baseSec: 15,
+      baseCost: 34,
+      enemyWrites: ['震荡'],
+      desc: '正北门重甲守卫。平砍耗血重；若小队途经[档案室]或[工坊]带标进场，可触发锁定/短路速杀。',
+    });
+    setTile(4, 2, {
+      terrain: 'city',
+      name: '残响徘徊者',
+      icon: 'foe_sentry',
+      warden: 70,
+      baseSec: 8,
+      baseCost: 13,
+      enemyWrites: ['震荡'],
+      desc: '东侧走廊游荡体，规划返回路线经过此处可顺路清剿，零回头空步。',
+    });
+    setTile(5, 2, { terrain: 'rift', name: '玻璃裂隙', warden: 20, desc: '未收容的异界裂口。' });
+
+    // y = 3: B4 锈蚀甲虫, C4 [档案室], D4 北门空地, E4 [诊所]
+    setTile(1, 3, {
+      terrain: 'city',
+      name: '锈蚀甲虫',
+      icon: 'foe_rust',
+      warden: 50,
+      baseSec: 7,
+      baseCost: 12,
+      enemyWrites: ['侵蚀'],
+      givesErode: true,
+      desc: '西门外的甲虫，击杀后武器沾染一次性(侵蚀)带入下一场战斗。',
+    });
+    setTile(2, 3, {
+      terrain: 'city',
+      owned: true,
+      district: 0,
+      usage: 'archive',
+      name: '档案室',
+      icon: 'archive',
+      cat: '学术',
+      warden: 100,
+      pitstop: { mark: true, text: '[学术]➔携(标记)' },
+      desc: '己方建筑 [学术]：出击路线途经此格时，下一场战斗自动向敌首领挂上(标记)。',
+    });
+    setTile(3, 3, {
+      terrain: 'city',
+      owned: true,
+      district: 0,
+      usage: 'none',
+      name: '北门空置地块',
+      icon: null,
+      warden: 100,
+      desc: '主城正北门必经空置街格。可在「建造」中把[工坊]摆放在此，直接赋能途经路线！',
+    });
+    setTile(4, 3, {
+      terrain: 'city',
+      owned: true,
+      district: 0,
+      usage: 'clinic',
+      name: '诊所',
+      icon: 'clinic',
+      cat: '医疗',
+      warden: 100,
+      pitstop: { heal: 65, text: '[医疗]➔恢复65%生命' },
+      desc: '己方建筑 [医疗]：路线途经此格时恢复 65% 生命。',
+    });
+    setTile(5, 3, { terrain: 'barrier', name: '塌方街口' });
+
+    // y = 4: C5 [废材站], D5 [总部 HQ], E5 旧工坊空地
+    setTile(1, 4, { terrain: 'barrier', name: '旧城墙' });
+    setTile(2, 4, {
+      terrain: 'city',
+      owned: true,
+      district: 0,
+      usage: 'salvage',
+      name: '废材站',
+      icon: 'salvage',
+      cat: '采集',
+      warden: 100,
+      desc: '己方建筑 [采集]：持续产出废材；紧挨[修械]建筑时触发邻格反应「就近取材」。',
+    });
+    const HQ_TILE = idx(3, 4); // D5
+    setTile(3, 4, {
+      terrain: 'hq',
+      owned: true,
+      district: 0,
+      name: '总部',
+      icon: 'hq',
+      cat: '据点',
+      warden: 100,
+      desc: '指挥总部（D5）。所有「出击—返回」路线的起点与最终返回锚点。',
+    });
+    setTile(4, 4, {
+      terrain: 'city',
+      owned: true,
+      district: 0,
+      usage: 'none',
+      former: '修械',
+      name: '东侧空地(曾是工坊)',
+      icon: 'ruin',
+      warden: 100,
+      desc: '旧址为[修械]的空置街格：在此建造[工坊]可触发同格旧址反应「熟路增产 ×2」。',
+    });
+    setTile(5, 4, { terrain: 'barrier', name: '暗河断口' });
+
+    // =========================================================================
+    // 3. 全局同一张反应表
+    // =========================================================================
+    const REACTIONS = {
+      lockon: {
+        id: 'lockon',
+        occasion: '同一目标（战斗）',
+        a: { name: '标记', kind: 'state', ico: 'tag_mark' },
+        b: { name: '震荡', kind: 'state', ico: 'tag_shock' },
+        name: '锁定',
+        text: '校准集火震荡裂口，造成高额必中暴击并延长破防窗口。',
+        seen: true,
+        cycleCount: 3,
+      },
+      pit_archive: {
+        id: 'pit_archive',
+        occasion: '队伍路过（建筑➔战斗）',
+        a: { name: '学术', kind: 'cat', ico: 'archive' },
+        b: { name: '出击小队', kind: 'state', ico: 'route' },
+        name: '勘测赋标',
+        text: '路线途经[档案室]时携带勘测引子，进场自动向敌方首领挂上(标记)。',
+        seen: true,
+        cycleCount: 2,
+      },
+      adj_salvage: {
+        id: 'adj_salvage',
+        occasion: '相邻格子（城建联动）',
+        a: { name: '修械', kind: 'cat', ico: 'workshop' },
+        b: { name: '采集', kind: 'cat', ico: 'salvage' },
+        name: '就近取材',
+        text: '[工坊]与[废材站]相邻时省去转运损耗，零件产出效率 +35%。',
+        seen: true,
+        cycleCount: 1,
+      },
+      short_circuit: {
+        id: 'short_circuit',
+        occasion: '同一目标（战斗）',
+        a: { name: '侵蚀', kind: 'state', ico: 'tag_erode' },
+        b: { name: '震荡', kind: 'state', ico: 'tag_shock' },
+        name: '短路',
+        text: '酸蚀渗入震荡裂纹，炸出最大生命比例伤害并封死下回合护盾重结。',
+        seen: false,
+        cycleCount: 0,
+      },
+      former_match: {
+        id: 'former_match',
+        occasion: '同格重叠（旧址匹配）',
+        a: { name: '修械', kind: 'cat', ico: 'workshop' },
+        b: { name: '旧址:修械', kind: 'cat', ico: 'ruin' },
+        name: '旧址熟路',
+        text: '在曾是工坊的地块重建[修械]建筑，沿用旧管线使基础产出 ×2。',
+        seen: false,
+        cycleCount: 0,
+      },
+    };
+
+    // =========================================================================
+    // 4. 状态模型（默认点格看详情 vs 出击规划态锚点寻路）
+    // =========================================================================
+    const state = {
+      zoom: window.innerWidth < 600 ? 2.15 : 2.55,
+      activeTab: 'map',
+      selectedTile: null,
+      routePlanning: false,
+      placingWorkshop: false,
+      hoverPlot: null,
+      workshopTile: null,
+
+      anchors: [idx(3, 2)],
+      committedAnchors: [idx(3, 2)],
+
+      running: true,
+      loopMode: true,
+      speed: 1,
+      squadTile: HQ_TILE,
+      squadHp: 100,
+      lapCount: 0,
+      runTimer: null,
+
+      showFloatRx: true,
+      tileHistory: {},
+    };
+
+    const nextFloatAt = {};
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-bar');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function effectiveTile(i, customWs = state.workshopTile) {
+      const base = TILES[i];
+      if (customWs === i) {
+        return {
+          ...base,
+          usage: 'workshop',
+          name: '工坊',
+          icon: 'workshop',
+          cat: '修械',
+          pitstop: { erode: true, text: '[修械]➔携(侵蚀)' },
+          desc: '已建成的 [修械] 建筑：出击途经时武器淬上一次性(侵蚀)，进场碰(震荡)触发「短路」！',
+        };
+      }
+      return base;
+    }
+
+    // =========================================================================
+    // 5. 锚点式路线求解器（严格保护所有已点击锚点，不自交拼接）
+    // =========================================================================
+    function bfsSegment(from, to, blockedSet) {
+      if (from === to) return [from];
+      const q = [[from]];
+      const visited = new Set([from]);
+      while (q.length > 0) {
+        const path = q.shift();
+        const cur = path[path.length - 1];
+        const [cx, cy] = xy(cur);
+        const nbs = [];
+        if (cy > 0) nbs.push(cur - BW);
+        if (cx < BW - 1) nbs.push(cur + 1);
+        if (cy < BH - 1) nbs.push(cur + BW);
+        if (cx > 0) nbs.push(cur - 1);
+
+        for (const nb of nbs) {
+          if (visited.has(nb)) continue;
+          const t = effectiveTile(nb);
+          if (!t.revealed || t.terrain === 'barrier') continue;
+          if (nb !== to && blockedSet.has(nb)) continue;
+          const next = [...path, nb];
+          if (nb === to) return next;
+          visited.add(nb);
+          q.push(next);
+        }
+      }
+      return null;
+    }
+
+    function solveAnchoredRoute(anchorList) {
+      if (!anchorList || anchorList.length === 0) {
+        return { ok: true, path: [HQ_TILE], closedLoop: false };
+      }
+
+      const full = [HQ_TILE];
+      const used = new Set([HQ_TILE]);
+
+      for (let k = 0; k < anchorList.length; k++) {
+        const target = anchorList[k];
+        const isLast = k === anchorList.length - 1;
+        const blocked = new Set(used);
+        blocked.delete(full[full.length - 1]);
+        if (isLast && target === HQ_TILE && full.length >= 3) {
+          blocked.delete(HQ_TILE);
+        }
+
+        const seg = bfsSegment(full[full.length - 1], target, blocked);
+        if (!seg) return { ok: false };
+
+        for (let s = 1; s < seg.length; s++) {
+          full.push(seg[s]);
+          used.add(seg[s]);
+        }
+      }
+
+      let closedLoop = false;
+      const hasOutsideStep = full.some((ti) => !effectiveTile(ti).owned);
+      const tail = full[full.length - 1];
+      if (tail === HQ_TILE && full.length >= 4 && hasOutsideStep) {
+        closedLoop = true;
+      } else if (hasOutsideStep && full.length >= 4 && effectiveTile(tail).owned && isAdj(tail, HQ_TILE)) {
+        full.push(HQ_TILE);
+        closedLoop = true;
+      }
+
+      return { ok: true, path: full, closedLoop };
+    }
+
+    function tryInsertAnchor(existingAnchors, newTile) {
+      if (newTile === HQ_TILE) {
+        const res = solveAnchoredRoute([...existingAnchors, HQ_TILE]);
+        return res.ok ? [...existingAnchors, HQ_TILE] : null;
+      }
+      const t = effectiveTile(newTile);
+      const hasEnemyAnchor = existingAnchors.some((a) => !effectiveTile(a).owned);
+      if (t.owned && t.pitstop && !t.pitstop.heal && hasEnemyAnchor) {
+        const frontTry = [newTile, ...existingAnchors];
+        if (solveAnchoredRoute(frontTry).ok) return frontTry;
+      }
+      const appendTry = [...existingAnchors, newTile];
+      if (solveAnchoredRoute(appendTry).ok) return appendTry;
+
+      for (let pos = existingAnchors.length - 1; pos >= 0; pos--) {
+        const candidate = [
+          ...existingAnchors.slice(0, pos),
+          newTile,
+          ...existingAnchors.slice(pos),
+        ];
+        if (solveAnchoredRoute(candidate).ok) return candidate;
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 6. 规划阶段确定性反应推演
+    // =========================================================================
+    function simulateRoute(anchorList, customWs = state.workshopTile) {
+      const solved = solveAnchoredRoute(anchorList);
+      if (!solved.ok) return { ok: false };
+
+      const path = solved.path;
+      const closedLoop = solved.closedLoop;
+      const perTile = {};
+      const chainEvents = [];
+
+      let hp = 100;
+      let hasMark = false;
+      let hasErode = false;
+      let secTotal = 0;
+      let stopTile = null;
+      let stopWhy = '';
+
+      for (let k = 0; k < path.length; k++) {
+        const ti = path[k];
+        const t = effectiveTile(ti, customWs);
+        if (k > 0) secTotal += 2;
+        if (!perTile[ti]) perTile[ti] = { win: null, hasMystery: false, reactions: [] };
+
+        if (t.owned && t.pitstop && !(closedLoop && k === path.length - 1)) {
+          if (t.pitstop.mark) {
+            hasMark = true;
+            perTile[ti].reactions.push('勘测赋标');
+            chainEvents.push({ label: t.label, name: t.name, text: '[学术]➔携(标记)', kind: 'plug' });
+          }
+          if (t.pitstop.erode) {
+            hasErode = true;
+            perTile[ti].reactions.push('工坊淬蚀');
+            chainEvents.push({ label: t.label, name: t.name, text: '[修械]➔携(侵蚀)', kind: 'plug' });
+          }
+          if (t.pitstop.heal) {
+            hp = Math.min(100, hp + t.pitstop.heal);
+            perTile[ti].reactions.push('医疗恢复');
+            chainEvents.push({ label: t.label, name: t.name, text: '[医疗]➔恢复生命', kind: 'plug' });
+          }
+        }
+
+        if (!t.owned && t.terrain === 'city' && t.icon && stopTile === null) {
+          let sec = t.baseSec || 8;
+          let cost = t.baseCost || 14;
+          const rxs = [];
+
+          if (ti === idx(3, 2) || ti === idx(2, 2) || ti === idx(2, 1) || ti === idx(4, 2)) {
+            if (hasMark) {
+              sec -= 3;
+              cost -= 8;
+              rxs.push({ text: '锁定', mystery: false });
+            }
+            if (hasErode && ti === idx(3, 2)) {
+              sec -= 4;
+              cost -= 10;
+              const seen = REACTIONS.short_circuit.seen;
+              rxs.push({ text: seen ? '短路' : '✦未知反应？', mystery: !seen });
+              if (!seen) perTile[ti].hasMystery = true;
+            }
+          }
+          if (t.givesMark) {
+            hasMark = true;
+            rxs.push({ text: '捕获(标记)', mystery: false });
+          }
+          if (t.givesErode) {
+            hasErode = true;
+            rxs.push({ text: '沾染(侵蚀)', mystery: false });
+          }
+
+          hp -= Math.max(4, cost);
+          secTotal += Math.max(3, sec);
+          if (hp <= 0) {
+            stopTile = ti;
+            stopWhy = `${t.label}(${t.name}) 力竭折返`;
+            perTile[ti].win = false;
+            chainEvents.push({ label: t.label, name: t.name, text: '力竭折返', kind: 'bad' });
+          } else {
+            perTile[ti].win = true;
+            if (rxs.length) {
+              chainEvents.push({
+                label: t.label,
+                name: t.name,
+                text: rxs.map((r) => r.text).join(' + '),
+                kind: rxs.some((r) => r.mystery) ? 'mystery' : 'good',
+              });
+            }
+          }
+        }
+
+        if (t.isBoss && stopTile === null) {
+          if (!hasMark && !hasErode) {
+            secTotal += 20;
+            stopTile = ti;
+            stopWhy = `${t.label}(折光之心) 护盾每回合重结，15回合超时折返`;
+            perTile[ti].win = false;
+            chainEvents.push({ label: t.label, name: t.name, text: '护盾重结·超时败', kind: 'bad' });
+          } else {
+            let bSec = 13;
+            let bCost = 25;
+            const rxs = [];
+            if (hasMark) {
+              bSec -= 3;
+              bCost -= 8;
+              rxs.push({ text: '锁定×2', mystery: false });
+            }
+            if (hasErode) {
+              bSec -= 4;
+              bCost -= 9;
+              const seen = REACTIONS.short_circuit.seen;
+              rxs.push({ text: seen ? '短路' : '✦未知反应？', mystery: !seen });
+              if (!seen) perTile[ti].hasMystery = true;
+            }
+            hp -= Math.max(8, bCost);
+            secTotal += bSec;
+            if (hp <= 0) {
+              stopTile = ti;
+              stopWhy = `${t.label} 破盾成功但余血不足（可锚定 E4[诊所] 闭合回程）`;
+              perTile[ti].win = false;
+              chainEvents.push({ label: t.label, name: t.name, text: '余血不足折返', kind: 'bad' });
+            } else {
+              perTile[ti].win = true;
+              chainEvents.push({
+                label: t.label,
+                name: t.name,
+                text: rxs.map((r) => r.text).join(' + '),
+                kind: rxs.some((r) => r.mystery) ? 'mystery' : 'good',
+              });
+            }
+          }
+        }
+      }
+
+      const emptyBackSteps = !closedLoop && path.length > 1 ? path.length - 1 : 0;
+      secTotal += emptyBackSteps * 2;
+
+      return {
+        ok: true,
+        path,
+        closedLoop,
+        perTile,
+        chainEvents,
+        secTotal,
+        hpLeft: Math.max(0, hp),
+        stopTile,
+        stopWhy,
+        emptyBackSteps,
+      };
+    }
+
+    // =========================================================================
+    // 7. 实时反应纯动画字符发射器（无胶囊框、逐渐淡化销毁、规划中与设置关闭时不显示）
+    // =========================================================================
+    function clearAllFloatingWords() {
+      const host = document.getElementById('fx-float-host');
+      if (host) host.innerHTML = '';
+    }
+
+    function spawnFadingReactionWord(tileIdx, text, tone = 'elec') {
+      if (!state.showFloatRx || state.routePlanning || state.placingWorkshop) return;
+
+      const now = performance.now();
+      const scheduled = Math.max(now, nextFloatAt[tileIdx] || 0);
+      nextFloatAt[tileIdx] = scheduled + 280;
+
+      setTimeout(() => {
+        if (!state.showFloatRx || state.routePlanning || state.placingWorkshop) return;
+        const svg = document.getElementById('board-svg');
+        const m = svg?.getScreenCTM();
+        if (!m) return;
+        const [x, y] = xy(tileIdx);
+        const pt = new DOMPoint(x * C + C / 2, y * C + 4).matrixTransform(m);
+
+        const el = document.createElement('span');
+        el.className = `fx-fade-word tone-${tone}`;
+        el.textContent = text;
+        el.style.left = `${pt.x}px`;
+        el.style.top = `${pt.y}px`;
+
+        const host = document.getElementById('fx-float-host');
+        host.appendChild(el);
+        el.addEventListener('animationend', () => el.remove(), { once: true });
+      }, scheduled - now);
+    }
+
+    function recordReaction(tileIdx, rxName, unlockId) {
+      if (!state.tileHistory[tileIdx]) state.tileHistory[tileIdx] = {};
+      state.tileHistory[tileIdx][rxName] = (state.tileHistory[tileIdx][rxName] || 0) + 1;
+      if (unlockId) {
+        const rx = REACTIONS[unlockId];
+        if (!rx.seen) {
+          rx.seen = true;
+          document.getElementById('rx-badge').style.display = 'block';
+        }
+        rx.cycleCount += 1;
+        if (state.activeTab === 'research') renderWorkSheet();
+      }
+      if (state.selectedTile === tileIdx && !state.routePlanning && !state.placingWorkshop) {
+        renderTilePanel();
+      }
+    }
+
+    // =========================================================================
+    // 8. 棋盘点击分发：默认看地块详情 vs 进入规划后锚定/取消路线
+    // =========================================================================
+    function onBoardTileClick(ti) {
+      const t = effectiveTile(ti);
+
+      if (state.placingWorkshop) {
+        if (t.owned && TILES[ti].usage === 'none') {
+          state.workshopTile = ti;
+          state.placingWorkshop = false;
+          state.hoverPlot = null;
+          if (TILES[ti].former === '修械' && !REACTIONS.former_match.seen) {
+            recordReaction(ti, '旧址熟路 ×2', 'former_match');
+          }
+          state.selectedTile = ti;
+          renderAll();
+          spawnFadingReactionWord(ti, TILES[ti].former === '修械' ? '★新 旧址熟路 ×2' : '工坊落成', 'new');
+        }
+        return;
+      }
+
+      if (state.routePlanning) {
+        if (!t.revealed || t.terrain === 'barrier') return;
+
+        const existingPos = state.anchors.indexOf(ti);
+        if (existingPos >= 0) {
+          const nextAnchors = state.anchors.filter((x) => x !== ti);
+          if (solveAnchoredRoute(nextAnchors).ok) {
+            state.anchors = nextAnchors;
+          } else {
+            showToast('取消该中转锚点后剩余节点无法直连，请先取消末端锚点');
+          }
+          renderAll();
+          return;
+        }
+
+        const inserted = tryInsertAnchor(state.anchors, ti);
+        if (!inserted) {
+          showToast('该格与当前已锚定路线存在折返重踩冲突，可再次点击已有锚点取消后再试');
+          return;
+        }
+        state.anchors = inserted;
+        renderAll();
+        return;
+      }
+
+      state.selectedTile = state.selectedTile === ti ? null : ti;
+      renderBoardSVG();
+      renderTilePanel();
+    }
+
+    // =========================================================================
+    // 9. 后台挂机出击循环执行器
+    // =========================================================================
+    function startExecution(loop) {
+      const solved = solveAnchoredRoute(state.anchors);
+      if (!solved.ok || solved.path.length < 2) return;
+
+      state.committedAnchors = [...state.anchors];
+      state.routePlanning = false;
+      state.placingWorkshop = false;
+      state.running = true;
+      state.loopMode = loop;
+      state.lapCount = 0;
+
+      if (state.runTimer) clearTimeout(state.runTimer);
+
+      const buildTrack = () => {
+        const s = solveAnchoredRoute(state.committedAnchors);
+        const out = s.path.map((ti) => ({ ti, emptyBack: false }));
+        const back = s.closedLoop
+          ? []
+          : s.path.slice(0, -1).reverse().map((ti) => ({ ti, emptyBack: true }));
+        return { track: [...out, ...back], closedLoop: s.closedLoop };
+      };
+
+      let stepIdx = 0;
+      let carryMark = false;
+      let carryErode = false;
+
+      renderAll();
+
+      const stepDelay = () => Math.round(820 / state.speed);
+
+      const tick = () => {
+        if (!state.running) return;
+        const { track, closedLoop } = buildTrack();
+        if (stepIdx >= track.length) stepIdx = 0;
+
+        const cur = track[stepIdx];
+        state.squadTile = cur.ti;
+        const t = effectiveTile(cur.ti);
+
+        if (!cur.emptyBack && !(closedLoop && stepIdx === track.length - 1)) {
+          if (t.owned && t.pitstop) {
+            if (t.pitstop.mark) {
+              carryMark = true;
+              recordReaction(cur.ti, '勘测赋标', 'pit_archive');
+              spawnFadingReactionWord(cur.ti, '勘测赋标', 'elec');
+            }
+            if (t.pitstop.erode) {
+              carryErode = true;
+              recordReaction(cur.ti, '工坊淬蚀');
+              spawnFadingReactionWord(cur.ti, '工坊淬蚀', 'good');
+            }
+            if (t.pitstop.heal) {
+              state.squadHp = Math.min(100, state.squadHp + t.pitstop.heal);
+              recordReaction(cur.ti, '路过治疗');
+              spawnFadingReactionWord(cur.ti, '+生命恢复', 'good');
+            }
+          }
+
+          if (!t.owned && t.terrain === 'city' && t.icon) {
+            if (carryMark && (cur.ti === idx(3, 2) || cur.ti === idx(2, 2) || cur.ti === idx(2, 1) || cur.ti === idx(4, 2))) {
+              recordReaction(cur.ti, '锁定', 'lockon');
+              spawnFadingReactionWord(cur.ti, '锁定', 'elec');
+            }
+            if (carryErode && cur.ti === idx(3, 2)) {
+              const first = !REACTIONS.short_circuit.seen;
+              recordReaction(cur.ti, '短路', 'short_circuit');
+              spawnFadingReactionWord(cur.ti, first ? '★新 短路' : '短路', first ? 'new' : 'good');
+            }
+            if (t.givesMark) {
+              carryMark = true;
+              spawnFadingReactionWord(cur.ti, '携(标记)', 'elec');
+            }
+            if (t.givesErode) {
+              carryErode = true;
+              spawnFadingReactionWord(cur.ti, '携(侵蚀)', 'good');
+            }
+            state.squadHp = Math.max(22, state.squadHp - (carryMark || carryErode ? 9 : 18));
+            TILES[cur.ti].warden = Math.min(100, TILES[cur.ti].warden + 20);
+            document.getElementById('res-scrap').textContent = String(Number(document.getElementById('res-scrap').textContent) + 10);
+          }
+
+          if (t.isBoss) {
+            if (!carryMark && !carryErode) {
+              recordReaction(cur.ti, '破盾超时');
+              spawnFadingReactionWord(cur.ti, '护盾重结·折返', 'bad');
+              state.running = false;
+              state.squadTile = HQ_TILE;
+              renderAll();
+              return;
+            }
+            spawnFadingReactionWord(cur.ti, '碎盾·震荡', 'elec');
+            if (carryMark) {
+              recordReaction(cur.ti, '锁定', 'lockon');
+              spawnFadingReactionWord(cur.ti, '锁定 ×2', 'elec');
+            }
+            if (carryErode) {
+              const first = !REACTIONS.short_circuit.seen;
+              recordReaction(cur.ti, '短路', 'short_circuit');
+              spawnFadingReactionWord(cur.ti, first ? '★新 短路' : '短路', first ? 'new' : 'good');
+            }
+            state.squadHp = Math.max(25, state.squadHp - 16);
+            TILES[cur.ti].warden = Math.min(100, TILES[cur.ti].warden + 35);
+          }
+        }
+
+        renderBoardSVG();
+        renderDock();
+        if (state.selectedTile !== null && !state.routePlanning) renderTilePanel();
+
+        stepIdx += 1;
+        if (stepIdx >= track.length) {
+          state.lapCount += 1;
+          if (!state.loopMode) {
+            state.runTimer = setTimeout(() => {
+              state.running = false;
+              state.squadTile = HQ_TILE;
+              renderAll();
+            }, stepDelay());
+            return;
+          }
+          stepIdx = 0;
+          carryMark = false;
+          carryErode = false;
+          state.squadHp = Math.min(100, state.squadHp + 30);
+        }
+
+        state.runTimer = setTimeout(tick, stepDelay());
+      };
+
+      tick();
+    }
+
+    function enterRoutePlanning(initialAnchor = null) {
+      clearAllFloatingWords();
+      state.placingWorkshop = false;
+      state.selectedTile = null;
+      state.routePlanning = true;
+      if (initialAnchor !== null) {
+        state.anchors = [initialAnchor];
+      } else {
+        state.anchors = [...state.committedAnchors];
+      }
+      renderAll();
+    }
+
+    // =========================================================================
+    // 10. 渲染像素 SVG 棋盘、地块详情 (TilePanel) 与规划底栏
+    // =========================================================================
+    function renderBoardSVG() {
+      const svg = document.getElementById('board-svg');
+      const padL = 14, padT = 14;
+      const vw = padL + BW * C + 4;
+      const vh = padT + BH * C + 4;
+      svg.setAttribute('viewBox', `${-padL} ${-padT} ${vw} ${vh}`);
+      svg.style.width = `${vw * state.zoom}px`;
+      svg.style.height = `${vh * state.zoom}px`;
+
+      const previewWs =
+        state.placingWorkshop && state.hoverPlot !== null ? state.hoverPlot : state.workshopTile;
+      const activeAnchors = state.routePlanning ? state.anchors : state.committedAnchors;
+      const sim = simulateRoute(activeAnchors, previewWs);
+
+      const terrSegs = [];
+      for (let i = 0; i < TILES.length; i++) {
+        const [x, y] = xy(i);
+        const t = effectiveTile(i, previewWs);
+        if (x + 1 < BW) {
+          const r = effectiveTile(i + 1, previewWs);
+          if (t.owned !== r.owned) terrSegs.push(`M${(x + 1) * C - 0.5} ${y * C}V${(y + 1) * C}`);
+        }
+        if (y + 1 < BH) {
+          const d = effectiveTile(i + BW, previewWs);
+          if (t.owned !== d.owned) terrSegs.push(`M${x * C} ${(y + 1) * C - 0.5}H${(x + 1) * C}`);
+        }
+      }
+
+      const tilesSvg = TILES.map((_, i) => {
+        const t = effectiveTile(i, previewWs);
+        const [x, y] = xy(i);
+        const px = x * C, py = y * C, w = C - 1;
+        const canPlaceHere = state.placingWorkshop && t.owned && TILES[i].usage === 'none';
+
+        let ground = '';
+        if (!t.revealed && t.terrain !== 'barrier') {
+          ground = `<rect x="${px}" y="${py}" width="${C}" height="${C}" fill="url(#fog)" />`;
+        } else if (t.terrain === 'barrier') {
+          ground = `
+            <rect x="${px}" y="${py}" width="${w}" height="${w}" fill="url(#rubble)" />
+            <rect x="${px}" y="${py}" width="${w}" height="2" fill="var(--map-barrier-hi)" />
+            <rect x="${px}" y="${py}" width="2" height="${w}" fill="var(--map-barrier-hi)" />
+            <rect x="${px}" y="${py + w - 3}" width="${w}" height="3" fill="var(--map-barrier-lo)" />
+          `;
+        } else if (t.terrain === 'hq') {
+          ground = `
+            <rect x="${px}" y="${py}" width="${w}" height="${w}" fill="url(#hq)" />
+            <rect x="${px + 3}" y="${py + 3}" width="${w - 6}" height="${w - 6}" fill="var(--map-hq)" />
+          `;
+        } else if (t.terrain === 'rift') {
+          ground = `
+            <rect x="${px}" y="${py}" width="${w}" height="${w}" fill="var(--map-rift)" />
+            <rect x="${px}" y="${py}" width="${w}" height="${w}" fill="url(#crack)" />
+          `;
+        } else if (t.owned) {
+          ground = `
+            <rect x="${px}" y="${py}" width="${w}" height="${w}" fill="var(--wash-0)" />
+            <rect x="${px}" y="${py}" width="${w}" height="${w}" fill="url(#grain)" />
+            <rect x="${px}" y="${py}" width="${w}" height="1" fill="#fff" opacity="0.16" />
+          `;
+        } else {
+          ground = `
+            <rect x="${px}" y="${py}" width="${w}" height="${w}" fill="var(--map-ground)" />
+            <rect x="${px}" y="${py}" width="${w}" height="1" fill="#fff" opacity="0.06" />
+          `;
+        }
+
+        let iconPart = '';
+        if (t.revealed && t.icon) {
+          const isEnemy = !t.owned && (t.terrain === 'city' || t.isBoss);
+          const tokenBox = isEnemy
+            ? `<rect x="${px + 6.5}" y="${py + 3.5}" width="19" height="19" fill="var(--map-token)" stroke="${t.isBoss ? 'var(--hazard)' : 'var(--rift-dk)'}" stroke-width="1" />`
+            : '';
+          iconPart = `${tokenBox}<g transform="translate(${px + 8}, ${py + 5})">${PIXEL_SVG[t.icon] || ''}</g>`;
+        }
+
+        let wardenPart = '';
+        if (t.revealed && !t.owned && t.terrain !== 'barrier' && t.warden > 0) {
+          const barW = Math.round(((C - 9) * Math.min(100, t.warden)) / 100);
+          wardenPart = `
+            <rect x="${px + 4}" y="${py + C - 6}" width="${C - 9}" height="3.5" fill="var(--map-bg)" />
+            <rect x="${px + 4}" y="${py + C - 6}" width="${barW}" height="3.5" fill="${t.warden >= 100 ? 'var(--good)' : 'var(--elec)'}" />
+          `;
+        }
+
+        let planMark = '';
+        if (state.routePlanning || state.placingWorkshop) {
+          const pCell = sim?.perTile?.[i];
+          if (pCell && pCell.win !== null) {
+            planMark += `<rect x="${px + 1}" y="${py + 1}" width="${w - 2}" height="${w - 2}" fill="none" stroke="${pCell.win ? 'var(--good)' : 'var(--bad)'}" stroke-width="1.6" />`;
+          }
+          if (pCell?.hasMystery) {
+            planMark += `
+              <rect x="${px + w - 9}" y="${py + 1}" width="8" height="8" fill="var(--hazard)" />
+              <text x="${px + w - 5}" y="${py + 7.5}" text-anchor="middle" font-size="7" font-weight="900" fill="#17120a">?</text>
+            `;
+          }
+          if (canPlaceHere) {
+            planMark += `<rect x="${px + 1}" y="${py + 1}" width="${w - 2}" height="${w - 2}" fill="none" stroke="var(--hazard)" stroke-width="1.5" stroke-dasharray="3 2" />`;
+          }
+        }
+
+        let brackets = '';
+        if (!state.routePlanning && state.selectedTile === i) {
+          const a = 6, bw = 2, s = C - 1;
+          brackets = `
+            <g fill="var(--hazard)">
+              <rect x="${px}" y="${py}" width="${a}" height="${bw}" /><rect x="${px}" y="${py}" width="${bw}" height="${a}" />
+              <rect x="${px + s - a}" y="${py}" width="${a}" height="${bw}" /><rect x="${px + s - bw}" y="${py}" width="${bw}" height="${a}" />
+              <rect x="${px}" y="${py + s - bw}" width="${a}" height="${bw}" /><rect x="${px}" y="${py + s - a}" width="${bw}" height="${a}" />
+              <rect x="${px + s - a}" y="${py + s - bw}" width="${a}" height="${bw}" /><rect x="${px + s - bw}" y="${py + s - a}" width="${bw}" height="${a}" />
+            </g>
+          `;
+        }
+
+        return `
+          <g class="tile" data-ti="${i}">
+            ${ground}
+            <rect class="hover-ring" x="${px + 0.5}" y="${py + 0.5}" width="${w - 1}" height="${w - 1}" fill="none" stroke="#fff" stroke-opacity="0.28" />
+            ${iconPart}
+            ${wardenPart}
+            ${planMark}
+            ${brackets}
+          </g>
+        `;
+      }).join('');
+
+      let routeSvg = '';
+      if (sim.ok && sim.path.length >= 2) {
+        const pts = sim.path.map((ti) => {
+          const [x, y] = xy(ti);
+          return [x * C + C / 2, y * C + C / 2];
+        });
+        const outPoly = pts.map(([x, y]) => `${x},${y}`).join(' ');
+        routeSvg += `<polyline points="${outPoly}" fill="none" stroke="var(--squad-0)" stroke-width="${state.routePlanning ? 2.5 : 1.8}" stroke-linejoin="round" stroke-linecap="round" opacity="${state.routePlanning ? 0.96 : 0.55}" pointer-events="none" />`;
+
+        if (!sim.closedLoop) {
+          const backPoly = [...pts].reverse().map(([x, y]) => `${x + 3},${y + 3}`).join(' ');
+          routeSvg += `<polyline points="${backPoly}" fill="none" stroke="var(--hazard)" stroke-width="1.4" stroke-dasharray="3.5 2.5" opacity="${state.routePlanning ? 0.85 : 0.42}" class="svg-return-dashed" pointer-events="none" />`;
+        }
+
+        activeAnchors.forEach((ti, idxOrder) => {
+          const [x, y] = xy(ti);
+          routeSvg += `
+            <g pointer-events="none">
+              <rect x="${x * C + 1}" y="${y * C + 1}" width="9.5" height="9.5" fill="var(--squad-0)" stroke="#0b0a11" stroke-width="1" />
+              <text x="${x * C + 5.75}" y="${y * C + 8}" text-anchor="middle" font-size="7" font-weight="900" fill="#0b0a11">${idxOrder + 1}</text>
+            </g>
+          `;
+        });
+      }
+
+      const [sx, sy] = xy(state.running ? state.squadTile : HQ_TILE);
+      const squadToken = `
+        <g pointer-events="none" transform="translate(${sx * C + C - 9}, ${sy * C + 2})">
+          <rect width="7" height="7" fill="var(--squad-0)" stroke="#0b0a11" stroke-width="1" />
+        </g>
+      `;
+
+      const coordX = Array.from({ length: BW }, (_, k) => `<text x="${k * C + C / 2}" y="-4" text-anchor="middle" class="label">${String.fromCharCode(65 + k)}</text>`).join('');
+      const coordY = Array.from({ length: BH }, (_, k) => `<text x="-4" y="${k * C + C / 2 + 3}" text-anchor="end" class="label">${k + 1}</text>`).join('');
+
+      svg.innerHTML = `
+        <defs>
+          <pattern id="fog" width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="var(--map-fog)" />
+            <rect x="0" y="5" width="1" height="1" fill="var(--map-fog-2)" />
+            <rect x="1" y="4" width="1" height="1" fill="var(--map-fog-2)" />
+            <rect x="2" y="3" width="1" height="1" fill="var(--map-fog-2)" />
+            <rect x="3" y="2" width="1" height="1" fill="var(--map-fog-2)" />
+            <rect x="4" y="1" width="1" height="1" fill="var(--map-fog-2)" />
+            <rect x="5" y="0" width="1" height="1" fill="var(--map-fog-2)" />
+          </pattern>
+          <pattern id="rubble" width="9" height="9" patternUnits="userSpaceOnUse">
+            <rect width="9" height="9" fill="var(--map-barrier)" />
+            <rect x="0" y="0" width="4" height="3" fill="var(--map-chunk)" />
+            <rect x="5" y="1" width="3" height="3" fill="var(--map-chunk-dk)" />
+            <rect x="1" y="5" width="3" height="3" fill="var(--map-chunk)" />
+            <rect x="6" y="6" width="3" height="2" fill="var(--map-chunk-dk)" />
+          </pattern>
+          <pattern id="grain" width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect x="1" y="1" width="1" height="1" fill="#000" opacity="0.18" />
+            <rect x="4" y="3" width="1" height="1" fill="#fff" opacity="0.07" />
+          </pattern>
+          <pattern id="crack" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect x="1" y="2" width="2" height="1" fill="var(--map-crack)" opacity="0.7" />
+            <rect x="3" y="3" width="1" height="2" fill="var(--map-crack)" opacity="0.7" />
+            <rect x="5" y="6" width="2" height="1" fill="var(--map-crack)" opacity="0.5" />
+          </pattern>
+          <pattern id="hq" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="3" height="6" fill="var(--hazard)" />
+            <rect x="3" width="3" height="6" fill="var(--hazard-ink)" />
+          </pattern>
+        </defs>
+        ${coordX}
+        ${coordY}
+        <rect x="-1" y="-1" width="${BW * C + 1}" height="${BH * C + 1}" fill="var(--map-bg)" />
+        ${tilesSvg}
+        <path d="${terrSegs.join('')}" fill="none" stroke="var(--hazard)" stroke-width="1.1" stroke-opacity="0.75" pointer-events="none" />
+        ${routeSvg}
+        ${squadToken}
+      `;
+
+      svg.querySelectorAll('.tile').forEach((g) => {
+        const ti = Number(g.getAttribute('data-ti'));
+        g.addEventListener('click', () => onBoardTileClick(ti));
+        g.addEventListener('mouseenter', () => {
+          if (state.placingWorkshop && TILES[ti].owned && TILES[ti].usage === 'none') {
+            state.hoverPlot = ti;
+            renderBoardSVG();
+            renderDock();
+          }
+        });
+        g.addEventListener('mouseleave', () => {
+          if (state.placingWorkshop && state.hoverPlot === ti) {
+            state.hoverPlot = null;
+            renderBoardSVG();
+            renderDock();
+          }
+        });
+      });
+    }
+
+    function renderTilePanel() {
+      const box = document.getElementById('more-sheet');
+      if (state.routePlanning || state.placingWorkshop || state.selectedTile === null) {
+        box.classList.add('hidden');
+        return;
+      }
+      const ti = state.selectedTile;
+      const t = effectiveTile(ti);
+      const hist = Object.entries(state.tileHistory[ti] || {});
+
+      box.classList.remove('hidden');
+
+      if (!t.revealed) {
+        box.innerHTML = `
+          <div class="tile-panel-head">
+            <div class="grow"><h3>${t.label} · 未探明迷雾</h3></div>
+            <button id="close-tile-panel" class="btn ghost small">✕</button>
+          </div>
+          <div class="tile-panel-body small muted">需先推进清剿相邻街格以揭开此处迷雾。</div>
+        `;
+      } else {
+        const isTargetable = t.terrain !== 'barrier' && ti !== HQ_TILE;
+        const enemyTagHtml = (t.enemyWrites || [])
+          .map((w) => `<span class="chip state">(${w})</span>`)
+          .join(' ');
+        const canBuildHere = t.owned && TILES[ti].usage === 'none';
+
+        box.innerHTML = `
+          <div class="tile-panel-head">
+            ${t.icon ? iconHtml(t.icon, 22) : ''}
+            <div class="grow">
+              <h3 style="font-size:15px;">${t.label} · ${t.name || '街格'}</h3>
+              <div class="tiny muted">
+                ${t.owned ? '己方领地' : t.terrain === 'barrier' ? '天险障碍' : `敌占区 · 镇守度 ${t.warden}/100`}
+                ${t.former ? ` · 曾是${t.former}` : ''}
+              </div>
+            </div>
+            <button id="close-tile-panel" class="btn ghost small">✕</button>
+          </div>
+          <div class="tile-panel-body small">
+            <div class="row wrap" style="gap:6px;">
+              ${t.cat ? `<span class="chip cat">[${t.cat}]</span>` : ''}
+              ${enemyTagHtml ? `<span class="faint">敌方携带：</span>${enemyTagHtml}` : ''}
+            </div>
+            <div class="muted">${t.desc || '不可通行的坍塌障碍。'}</div>
+            ${
+              hist.length
+                ? `<div class="row wrap" style="gap:5px;"><span class="faint">累计触发反应：</span>${hist.map(([k, n]) => `<span class="chip">${k} ×${n}</span>`).join('')}</div>`
+                : ''
+            }
+            <div class="row wrap" style="gap:8px;margin-top:2px;">
+              ${
+                isTargetable
+                  ? `<button id="btn-plan-to-here" class="btn primary small">${iconHtml('route', 14)} 规划出击至此</button>`
+                  : ''
+              }
+              ${
+                canBuildHere
+                  ? `<button id="btn-build-here" class="btn small">${iconHtml('workshop', 14)} 在此建造[工坊]</button>`
+                  : ''
+              }
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById('close-tile-panel').onclick = () => {
+        state.selectedTile = null;
+        renderTilePanel();
+        renderBoardSVG();
+      };
+      const btnPlanHere = document.getElementById('btn-plan-to-here');
+      if (btnPlanHere) {
+        btnPlanHere.onclick = () => enterRoutePlanning(ti);
+      }
+      const btnBuildHere = document.getElementById('btn-build-here');
+      if (btnBuildHere) {
+        btnBuildHere.onclick = () => {
+          state.workshopTile = ti;
+          if (TILES[ti].former === '修械' && !REACTIONS.former_match.seen) {
+            recordReaction(ti, '旧址熟路 ×2', 'former_match');
+          }
+          renderAll();
+          spawnFadingReactionWord(ti, TILES[ti].former === '修械' ? '★新 旧址熟路 ×2' : '工坊落成', 'new');
+        };
+      }
+    }
+
+    function renderDock() {
+      document.getElementById('squad-hp-bar').style.width = `${state.squadHp}%`;
+      const actText = document.getElementById('activity-text');
+      const btnTogglePlan = document.getElementById('btn-toggle-plan');
+      const slot = document.getElementById('plan-bar-slot');
+
+      if (state.routePlanning) {
+        actText.innerHTML = `<span class="elec-txt">出击规划中（实时飘字已暂停）</span> · 点格子<b>锚定</b>，再次点该锚点<b>取消</b>`;
+        btnTogglePlan.textContent = '退出规划';
+      } else if (state.placingWorkshop) {
+        actText.innerHTML = `<span class="warn">建造摆放中（实时飘字已暂停）</span> · 悬停或点击 D4 / E5 空地`;
+        btnTogglePlan.textContent = '规划出击';
+      } else if (state.running) {
+        const s = solveAnchoredRoute(state.committedAnchors);
+        actText.innerHTML = `<span class="good">${state.loopMode ? `循环出击中（第 ${state.lapCount + 1} 趟）` : '单趟出击中'}</span> · 途经 ${s.path.map(labelOf).join('→')}${s.closedLoop ? '' : '⇢原路回'}`;
+        btnTogglePlan.textContent = '修改路线';
+      } else {
+        actText.textContent = '总部待命中 · 点击任意格子查看地块详情';
+        btnTogglePlan.textContent = '规划出击';
+      }
+
+      if (state.placingWorkshop) {
+        const previewWs = state.hoverPlot !== null ? state.hoverPlot : null;
+        let previewHtml = `<span class="faint">请将鼠标悬停或点击棋盘上闪烁虚线框的空地（D4 北门空地 或 E5 旧工坊址）</span>`;
+        if (previewWs !== null) {
+          const items = [];
+          if (TILES[previewWs].former === '修械') {
+            items.push(REACTIONS.former_match.seen ? '同格：旧址熟路 ×2' : '同格：✦ 未知反应 ？（旧址）');
+          }
+          for (let n = 0; n < TILES.length; n++) {
+            if (isAdj(previewWs, n) && effectiveTile(n, previewWs).cat === '采集') {
+              items.push('邻格 C5：就近取材 +35%');
+            }
+          }
+          const routeSim = simulateRoute(state.committedAnchors, previewWs);
+          if (routeSim.ok && routeSim.path.includes(previewWs)) {
+            items.push('赋能现役路线：[修械]➔携(侵蚀)，下游将触发新战斗反应！');
+          }
+          previewHtml = items.length
+            ? `<span class="good">自动演算反应：</span>` + items.map((x) => `<span class="chip mystery">${x}</span>`).join(' ')
+            : `<span class="muted">落点 ${labelOf(previewWs)} 无相邻联动（若路线经过此格可赋予[修械]携侵蚀）</span>`;
+        }
+
+        slot.innerHTML = `
+          <div class="route-mode-banner" style="--route-color:var(--hazard);">
+            ${iconHtml('workshop', 20)}
+            <div class="grow stack" style="gap:4px;">
+              <div class="small"><b>摆放「工坊」</b> <span class="chip cat">[修械]</span></div>
+              <div class="small row wrap" style="gap:5px;">${previewHtml}</div>
+            </div>
+            <button id="btn-cancel-ws" class="btn small ghost">取消摆放</button>
+          </div>
+        `;
+        document.getElementById('btn-cancel-ws').onclick = () => {
+          state.placingWorkshop = false;
+          state.hoverPlot = null;
+          renderAll();
+        };
+        return;
+      }
+
+      if (!state.routePlanning) {
+        slot.innerHTML = '';
+        return;
+      }
+
+      const sim = simulateRoute(state.anchors);
+      const anchorChips = state.anchors.length
+        ? state.anchors
+            .map(
+              (ti, k) =>
+                `<button data-unanchor="${ti}" class="chip state" style="cursor:pointer;" title="点击取消该锚点">锚${k + 1}:${labelOf(ti)} ✕</button>`
+            )
+            .join(' ')
+        : `<span class="faint">尚未点击锚点（在棋盘上点选建筑或敌格即可锚定，再次点击该格取消）</span>`;
+
+      const returnNote = sim.closedLoop
+        ? `<span class="good">[已闭合返回·0空步]</span>`
+        : sim.path.length > 1
+          ? `<span class="warn">⇢ 未画返回段，默认原路退回(${sim.emptyBackSteps}步)</span>`
+          : '';
+
+      const rxChainHtml = sim.chainEvents.length
+        ? sim.chainEvents
+            .map((ev) => {
+              const cls = ev.kind === 'mystery' ? 'mystery' : ev.kind === 'plug' ? 'cat' : 'state';
+              const toneStyle = ev.kind === 'bad' ? 'border-color:var(--bad);color:var(--bad);' : '';
+              return `<span class="chip ${cls}" style="${toneStyle}">${ev.label}: ${ev.text}</span>`;
+            })
+            .join(' <span class="faint">→</span> ')
+        : `<span class="faint">沿途暂无触发反应</span>`;
+
+      const verdictHtml =
+        sim.path.length < 2
+          ? ''
+          : sim.stopTile !== null
+            ? `<div class="small bad"><b>预演折返：</b>${sim.stopWhy}</div>`
+            : `<div class="small"><b class="good">预演全通</b> · 整趟耗时 ${sim.secTotal}s · 回城余血 ${sim.hpLeft}%</div>`;
+
+      slot.innerHTML = `
+        <div class="route-mode-banner" style="--route-color:var(--squad-0);">
+          ${iconHtml('route', 18)}
+          <div class="grow stack" style="gap:5px;">
+            <div class="small row wrap" style="gap:5px;">
+              <b>锚点：</b>${anchorChips}
+              ${sim.path.length > 1 ? `<span class="muted">（完整路线：${sim.path.map(labelOf).join('→')} ${returnNote}）</span>` : ''}
+            </div>
+            <div class="small row wrap" style="gap:4px;">
+              <span class="faint">路线反应演算：</span>${rxChainHtml}
+            </div>
+            ${verdictHtml}
+          </div>
+          <div class="row wrap" style="gap:6px;">
+            <button id="btn-commit-once" class="btn elec small" ${sim.path.length < 2 ? 'disabled' : ''}>出击 1 趟</button>
+            <button id="btn-commit-loop" class="btn primary small" ${sim.path.length < 2 ? 'disabled' : ''}>循环出击</button>
+            <button id="btn-clear-anchors" class="btn small" ${!state.anchors.length ? 'disabled' : ''}>清空锚点</button>
+            <button id="btn-cancel-plan" class="btn small ghost">取消</button>
+          </div>
+        </div>
+      `;
+
+      slot.querySelectorAll('[data-unanchor]').forEach((b) => {
+        b.onclick = () => onBoardTileClick(Number(b.dataset.unanchor));
+      });
+      document.getElementById('btn-commit-once').onclick = () => startExecution(false);
+      document.getElementById('btn-commit-loop').onclick = () => startExecution(true);
+      document.getElementById('btn-clear-anchors').onclick = () => {
+        state.anchors = [];
+        renderAll();
+      };
+      document.getElementById('btn-cancel-plan').onclick = () => {
+        state.routePlanning = false;
+        renderAll();
+      };
+    }
+
+    function renderWorkSheet() {
+      const main = document.getElementById('main-grid');
+      const sheet = document.getElementById('work-sheet');
+      const title = document.getElementById('sheet-title');
+      const body = document.getElementById('sheet-body');
+
+      if (state.activeTab === 'map') {
+        sheet.classList.add('hidden');
+        main.classList.remove('sheet-open');
+        return;
+      }
+
+      sheet.classList.remove('hidden');
+      main.classList.add('sheet-open');
+
+      if (state.activeTab === 'build') {
+        title.textContent = '建造（BuildPanel）';
+        body.innerHTML = `
+          <div class="section tone-good">
+            <div class="section-title">
+              <span class="section-badge">${iconHtml('workshop', 16)}</span>
+              <h3>可建造设施</h3>
+              <span class="hint">${state.workshopTile !== null ? '已建 1 座' : '空置地块 2'}</span>
+            </div>
+            <div class="section-body stack">
+              <div class="card stack" style="gap:6px;">
+                <div class="row">
+                  ${iconHtml('workshop', 22)}
+                  <div class="grow">
+                    <b>工坊</b> <span class="chip cat">[修械]</span>
+                    <div class="tiny muted">路过时为小队武器淬上(侵蚀)；紧挨[采集]增产，建于旧工坊址产出 ×2。</div>
+                  </div>
+                  <button id="btn-place-ws" class="btn primary small">
+                    ${state.workshopTile !== null ? '移位重摆' : '摆放'}
+                  </button>
+                </div>
+              </div>
+              <div class="tiny faint">进入摆放态后实时飘字自动暂停，悬停在 D4 或 E5 上可在底栏看到自动推演出的跨界反应。</div>
+            </div>
+          </div>
+        `;
+        document.getElementById('btn-place-ws').onclick = () => {
+          clearAllFloatingWords();
+          state.routePlanning = false;
+          state.selectedTile = null;
+          state.workshopTile = null;
+          state.placingWorkshop = true;
+          setTab('map');
+        };
+      } else if (state.activeTab === 'research') {
+        title.textContent = '本局套路 · 全局反应表（RoutinePanel）';
+        document.getElementById('rx-badge').style.display = 'none';
+        const all = Object.values(REACTIONS);
+        const seenCnt = all.filter((r) => r.seen).length;
+        const sideChip = (s) =>
+          `<span class="chip ${s.kind === 'cat' ? 'cat' : 'state'}">${iconHtml(s.ico, 12)}${s.kind === 'cat' ? `[${s.name}]` : `(${s.name})`}</span>`;
+
+        body.innerHTML = `
+          <div class="section tone-rift">
+            <div class="section-title">
+              <span class="section-badge">${iconHtml('book', 16)}</span>
+              <h3>一套标签 · 跨界反应记录</h3>
+              <span class="hint">已记录 ${seenCnt}/${all.length}</span>
+            </div>
+            <div class="section-body stack">
+              <div class="tiny faint">战斗目标、队伍路过建筑、街区相邻与地块旧址共用同一张反应表。</div>
+              ${all
+                .map((r) =>
+                  r.seen
+                    ? `
+                    <div class="card stack" style="gap:4px;">
+                      <div class="row wrap" style="gap:4px;">
+                        ${sideChip(r.a)} <span class="faint">+</span> ${sideChip(r.b)}
+                        <span class="faint">→</span> <b class="good">${r.name}</b>
+                        <span class="grow"></span>
+                        <span class="tiny muted num">${r.occasion} · ${r.cycleCount}次</span>
+                      </div>
+                      <div class="small muted">${r.text}</div>
+                    </div>`
+                    : `
+                    <div class="card unseen stack" style="gap:4px;">
+                      <div class="row wrap" style="gap:4px;">
+                        ${sideChip(r.a)} <span class="faint">+</span> ${sideChip(r.b)}
+                        <span class="faint">→</span> <b class="warn">✦ 未记录的反应 ？</b>
+                        <span class="grow"></span>
+                        <span class="tiny faint">${r.occasion}</span>
+                      </div>
+                      <div class="small faint">传闻：规划路线或试摆建筑凑齐条件时可提前预知存在未知反应，实战触发后自动记录。</div>
+                    </div>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function setTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.navpill button').forEach((b) => {
+        b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+      });
+      renderWorkSheet();
+    }
+
+    function renderAll() {
+      renderBoardSVG();
+      renderTilePanel();
+      renderDock();
+      renderWorkSheet();
+    }
+
+    // =========================================================================
+    // 11. 绑定平移、缩放、设置开关与快捷示例
+    // =========================================================================
+    const scroller = document.getElementById('board-scroll');
+    let dragState = null;
+    scroller.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      dragState = { x: e.clientX, y: e.clientY, l: scroller.scrollLeft, t: scroller.scrollTop, moved: false };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragState) return;
+      const dx = e.clientX - dragState.x, dy = e.clientY - dragState.y;
+      if (!dragState.moved && Math.hypot(dx, dy) > 5) {
+        dragState.moved = true;
+        scroller.classList.add('dragging');
+      }
+      if (dragState.moved) {
+        scroller.scrollLeft = dragState.l - dx;
+        scroller.scrollTop = dragState.t - dy;
+      }
+    });
+    window.addEventListener('pointerup', () => {
+      dragState = null;
+      scroller.classList.remove('dragging');
+    });
+
+    document.getElementById('zoom-in').onclick = () => {
+      state.zoom = Math.min(3.6, +(state.zoom + 0.3).toFixed(2));
+      renderBoardSVG();
+    };
+    document.getElementById('zoom-out').onclick = () => {
+      state.zoom = Math.max(1.5, +(state.zoom - 0.3).toFixed(2));
+      renderBoardSVG();
+    };
+
+    document.getElementById('btn-speed-pill').onclick = () => {
+      state.speed = state.speed === 1 ? 2 : 1;
+      document.getElementById('speed-label').textContent = `${state.speed}× 步速`;
+    };
+
+    document.getElementById('btn-toggle-plan').onclick = () => {
+      if (state.routePlanning) {
+        state.routePlanning = false;
+        renderAll();
+      } else {
+        enterRoutePlanning();
+      }
+    };
+
+    const menuPop = document.getElementById('menu-pop');
+    document.getElementById('btn-menu').onclick = (e) => {
+      e.stopPropagation();
+      menuPop.classList.toggle('hidden');
+    };
+    document.addEventListener('click', (e) => {
+      if (!menuPop.contains(e.target) && e.target.id !== 'btn-menu') {
+        menuPop.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('chk-rx-float').onchange = (e) => {
+      state.showFloatRx = e.target.checked;
+      if (!state.showFloatRx) clearAllFloatingWords();
+    };
+
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.onclick = () => {
+        menuPop.classList.add('hidden');
+        clearAllFloatingWords();
+        state.placingWorkshop = false;
+        state.selectedTile = null;
+        state.routePlanning = true;
+        const p = btn.dataset.preset;
+        if (p === 'p2') {
+          state.workshopTile = null;
+          state.anchors = [BOSS_TILE];
+        } else if (p === 'p3') {
+          state.workshopTile = null;
+          state.anchors = [idx(2, 3), BOSS_TILE];
+        } else if (p === 'p4') {
+          state.workshopTile = idx(3, 3);
+          state.anchors = [idx(2, 3), idx(3, 3), BOSS_TILE, idx(4, 1), idx(4, 3)];
+        }
+        renderAll();
+      };
+    });
+
+    document.querySelectorAll('.navpill button').forEach((btn) => {
+      btn.onclick = () => setTab(btn.dataset.tab);
+    });
+    document.getElementById('sheet-close').onclick = () => setTab('map');
+
+    renderAll();
+    requestAnimationFrame(() => {
+      scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
+      scroller.scrollTop = (scroller.scrollHeight - scroller.clientHeight) / 2;
+      startExecution(true);
+    });
+  </script>
+</body>
+</html>
