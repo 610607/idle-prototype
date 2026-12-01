@@ -232,6 +232,13 @@ fn main() {
             show(&mut e, since, &opts);
         }
         "info" => print!("{}", textui::info(&mut load(&path))),
+        "term" => print!(
+            "{}",
+            textui::term(
+                &load(&path),
+                &a.get(3..).map(|x| x.join(" ")).unwrap_or_default()
+            )
+        ),
         "summary" => println!("{}", textui::summary(&mut load(&path))),
         "do" => {
             let mut e = load(&path);

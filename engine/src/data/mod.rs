@@ -1401,8 +1401,7 @@ pub struct TagNum {
 pub struct TagDef {
     pub id: Tag,
     /// 族: a state (stacks, used up by reactions) or an origin (never used up). Clients are sent
-    /// the state tags only, as before (`client::view::content_view`).
-    #[serde(skip_serializing)]
+    /// every tag with its family (`client::view::content_view`).
     pub family: TagFamily,
     #[serde(default)]
     pub name: String,
@@ -1426,7 +1425,8 @@ pub struct TagDef {
     #[serde(default, skip_serializing)]
     pub lose_on_hit: i32,
     /// The stacks are not counted: there is one while this gauge of the bearer is above zero.
-    #[serde(default, skip_serializing)]
+    /// Sent to clients (a tag that is a gauge's shadow is drawn with the gauge, not as a chip).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backed_by: Option<Gauge>,
     /// The stacks an operative still carries when a route fight ends stay on them into the next
     /// fight, on maps that carry tags (`MapDef::carry_tags`), until a medical building on the
@@ -1976,10 +1976,11 @@ fn localize(c: &mut Content) {
         r.desc = text("rule", &r.id, "desc");
     }
     for r in &mut c.reactions {
-        // The codex lists the battle rows; the city rows are told by the district and the
-        // building they pay.
+        // Every row has a name (the glossary card shows it); the battle rows also have the
+        // codex's effect text and rumour, the city rows are told by the district and the
+        // building they pay (and the glossary writes their effect from the row itself).
+        r.name = text("reaction", &r.id, "name");
         if r.in_battle().is_some() {
-            r.name = text("reaction", &r.id, "name");
             r.desc = text("reaction", &r.id, "desc");
             r.hint = text("reaction", &r.id, "hint");
         }

@@ -1,11 +1,14 @@
 //! 本局套路的视图：把 `mech::routine` 推导出的结果翻成名字和文字。网页的研究面板和文字版的
 //! 局面都读它；判断全在机制层，这里只取数、起名字。
+//!
+//! 只给“已经成形”的套路和图鉴；机制层还推得出“差一半、谁能补上”（研究评估、调试用），这里
+//! 不给玩家看（docs/design-v2-one-vocabulary.md“已定的”第 6 条：不替玩家算该选哪个）。
 
 use serde::Serialize;
 
 use crate::client::view::{tag_chip, TagChip};
 use crate::data::{content, Tag};
-use crate::mech::routine::{self, Giver, Kind, Lack, MarkKind, Need, Origin, Routine, Spot};
+use crate::mech::routine::{self, Giver, Kind, MarkKind, Need, Origin, Routine, Spot};
 use crate::mech::state::GameState;
 use crate::t;
 
@@ -40,20 +43,6 @@ pub struct SideView {
     pub foes: Vec<String>,
 }
 
-/// 还缺的一样：缺哪个标签（缺的是反应表时为空），和一句话。
-#[derive(Serialize, Clone, Debug)]
-pub struct LackView {
-    pub tag: Option<TagChip>,
-    pub text: String,
-}
-
-#[derive(Serialize, Clone, Debug)]
-pub struct FixView {
-    /// 补的是哪个缺口（短句）。
-    pub lack: String,
-    pub source: SourceView,
-}
-
 /// 一条套路（也是图鉴的一项）。
 #[derive(Serialize, Clone, Debug)]
 pub struct RoutineEntry {
@@ -73,14 +62,11 @@ pub struct RoutineEntry {
     pub boosts_grouped: Vec<String>,
     /// 凑得齐它的小队（名字）。
     pub squads: Vec<String>,
-    /// 还缺什么。
-    pub lacks: Vec<LackView>,
-    pub fixes: Vec<FixView>,
 }
 
 #[derive(Serialize, Clone, Debug)]
 pub struct MarkView {
-    /// complete / boost。
+    /// boost（“补全”一类的标记不给：那是在替玩家算该拿哪个）。
     pub kind: MarkKind,
     pub reaction: String,
     /// “补全：短路”“加强：锁定”（没见过的反应写两个标签）。
@@ -108,9 +94,8 @@ pub struct RoutineView {
     pub openers: Vec<String>,
     /// 现在的编队凑得齐的。
     pub formed: Vec<RoutineEntry>,
-    /// 差一半的：缺什么、谁能补上。
-    pub half: Vec<RoutineEntry>,
-    /// 其余的反应（图鉴）。
+    /// 其余的反应（图鉴）。“差一半、用哪张能补”不再单列（docs/design-v2-one-vocabulary.md
+    /// “已定的”第 6 条），它们在这里和别的一样只写名字、说明和次数。
     pub rest: Vec<RoutineEntry>,
     /// 研究三选一的牌上的标记。
     pub offers: Vec<OfferMarks>,
@@ -237,22 +222,6 @@ fn side(state: &GameState, tag: Tag, givers: &[Giver]) -> SideView {
     }
 }
 
-fn lack_view(l: Lack, openers: &[String]) -> LackView {
-    match l {
-        Lack::Tag { tag } => LackView {
-            tag: Some(tag_chip(tag)),
-            text: t!("view.routine.lack.tag", tag = tag.name()),
-        },
-        Lack::Switch => LackView {
-            tag: None,
-            text: t!(
-                "view.routine.lack.switch",
-                names = openers.join(&t!("view.routine.sep"))
-            ),
-        },
-    }
-}
-
 /// 一个反应在图鉴里的样子（名字、说明、次数），套路的两边先空着。
 fn entry(state: &GameState, id: &str, a: Tag, b: Tag) -> RoutineEntry {
     let c = content();
@@ -277,12 +246,10 @@ fn entry(state: &GameState, id: &str, a: Tag, b: Tag) -> RoutineEntry {
         boosts: vec![],
         boosts_grouped: vec![],
         squads: vec![],
-        lacks: vec![],
-        fixes: vec![],
     }
 }
 
-fn routine_entry(state: &GameState, x: &Routine, openers: &[String]) -> RoutineEntry {
+fn routine_entry(state: &GameState, x: &Routine) -> RoutineEntry {
     let cy = &state.cycle;
     let boosts: Vec<SourceView> = x
         .boosts
@@ -303,18 +270,6 @@ fn routine_entry(state: &GameState, x: &Routine, openers: &[String]) -> RoutineE
             .squads
             .iter()
             .filter_map(|s| cy.squad(*s).map(|s| s.name.render()))
-            .collect(),
-        lacks: x.lacks.iter().map(|l| lack_view(*l, openers)).collect(),
-        fixes: x
-            .fixes
-            .iter()
-            .map(|f| FixView {
-                lack: match f.lack {
-                    Lack::Tag { tag } => tag.name(),
-                    Lack::Switch => t!("view.routine.fix.switch"),
-                },
-                source: source(state, &f.from, Need::Nothing),
-            })
             .collect(),
         ..entry(state, &x.reaction, x.a, x.b)
     }
@@ -346,6 +301,14 @@ fn mark(state: &GameState, m: &routine::Mark) -> MarkView {
     }
 }
 
+/// 给玩家看的标记：只留“加强一条已经成形的套路”，“补全”不给（它是从“差一半”推出来的）。
+fn shown_marks(state: &GameState, ms: &[routine::Mark]) -> Vec<MarkView> {
+    ms.iter()
+        .filter(|m| m.kind == MarkKind::Boost)
+        .map(|m| mark(state, m))
+        .collect()
+}
+
 pub fn routine_view(state: &GameState) -> RoutineView {
     let c = content();
     let r = routine::routines(state);
@@ -353,33 +316,23 @@ pub fn routine_view(state: &GameState) -> RoutineView {
         .iter()
         .filter_map(|id| c.doctrine(id).map(|d| d.name.clone()))
         .collect();
-    let formed: Vec<RoutineEntry> = r
-        .formed
-        .iter()
-        .map(|x| routine_entry(state, x, &openers))
-        .collect();
-    let half: Vec<RoutineEntry> = r
-        .half
-        .iter()
-        .map(|x| routine_entry(state, x, &openers))
-        .collect();
+    let formed: Vec<RoutineEntry> = r.formed.iter().map(|x| routine_entry(state, x)).collect();
     let rest = c
         .pairs()
-        .filter(|(x, ..)| !r.formed.iter().chain(&r.half).any(|y| y.reaction == x.id))
+        .filter(|(x, ..)| !r.formed.iter().any(|y| y.reaction == x.id))
         .map(|(x, a, b)| entry(state, &x.id, a, b))
         .collect();
     RoutineView {
         open: r.open,
         openers,
         formed,
-        half,
         rest,
         offers: r
             .offers
             .iter()
             .map(|(id, ms)| OfferMarks {
                 id: id.clone(),
-                marks: ms.iter().map(|m| mark(state, m)).collect(),
+                marks: shown_marks(state, ms),
             })
             .collect(),
         candidates: r
@@ -387,7 +340,7 @@ pub fn routine_view(state: &GameState) -> RoutineView {
             .iter()
             .map(|(id, ms)| CandidateMarks {
                 id: *id,
-                marks: ms.iter().map(|m| mark(state, m)).collect(),
+                marks: shown_marks(state, ms),
             })
             .collect(),
     }

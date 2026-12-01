@@ -827,6 +827,60 @@ pub fn routines(state: &GameState) -> Routines {
     out
 }
 
+/// 这一局眼下有人能给的标签（“读什么”的插座亮不亮，docs/design-v2-one-vocabulary.md）：
+///
+/// - 状态类：编成的小队（连同持有的学说）能让敌人身上出现的（按“要先有”推到不变，含还会碰上
+///   的敌人自带的、气候给的），队里的东西会挂到自己人身上的，敌人会挂到我方身上的。
+/// - 归属类：自己的地上正在用的建筑带的、地块带的。
+///
+/// 只说“有没有”，不评价该不该选。只读。
+pub fn supplied(state: &GameState) -> BTreeSet<Tag> {
+    let cy = &state.cycle;
+    let w = World {
+        foes: foe_givers(state),
+        taken: taken_tags(state),
+    };
+    let held: Vec<String> = cy.doctrines().map(str::to_string).collect();
+    let mut out: BTreeSet<Tag> = w.taken.clone();
+    out.extend(w.foes.iter().map(|g| g.tag));
+    let mut squads: Vec<Option<u32>> = cy.manned_squads().map(|s| Some(s.id)).collect();
+    if squads.is_empty() {
+        squads.push(None);
+    }
+    for sq in squads {
+        let mut things: Vec<Thing<'static>> = held
+            .iter()
+            .filter_map(|id| doctrine(id, Spot::Held))
+            .collect();
+        if let Some(sq) = sq {
+            for op in cy.member_ops(sq) {
+                things.extend(carried(
+                    op,
+                    cy.equipment(op),
+                    Spot::Squad {
+                        squad: sq,
+                        op: op.id.0,
+                    },
+                ));
+            }
+        }
+        out.extend(
+            things
+                .iter()
+                .flat_map(|th| &th.rules)
+                .flat_map(|s| s.writes()),
+        );
+        out.extend(Pool::new(sq, things, &w).on_foes);
+    }
+    for i in cy.owned_tiles() {
+        out.extend(cy.plot_tags(i));
+        if !cy.is_alert(i) {
+            out.extend(cy.building_tags(i).iter().copied());
+        }
+    }
+    out
+}
+
 /// 一条学说放进某支小队，为什么起不了作用（研究三选一的“用不上”，`mech::impact`）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "why", rename_all = "snake_case")]

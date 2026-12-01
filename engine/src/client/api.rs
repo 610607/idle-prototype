@@ -317,6 +317,11 @@ impl Engine {
         crate::client::routine::routine_view(&self.state)
     }
 
+    /// 词条（`client::glossary`）：不进视图，网页按版本号取一次，文字版的 `term`、`info` 读它。
+    pub fn glossary(&self) -> crate::client::glossary::Glossary {
+        crate::client::glossary::glossary(&self.state)
+    }
+
     /// 研究三选一每张牌对现在的队伍有什么影响（`client::impact`）：不进视图，只在有待选的牌时
     /// 有内容，网页打开研究页时取，文字版接在菜单的牌后面。
     pub fn research_impact(&self) -> crate::client::impact::ImpactView {

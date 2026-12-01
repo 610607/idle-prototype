@@ -2504,8 +2504,9 @@ pub struct ContentView {
 pub fn content_view() -> ContentView {
     let c = content();
     ContentView {
-        // The state tags (what a fighter stacks), as before; the origin tags have no card yet.
-        tags: c.tags.iter().filter(|t| t.id.is_state()).cloned().collect(),
+        // Every tag, in tag order (the state tags first: a fighter's stacks are numbered by
+        // them), each with its family.
+        tags: c.tags.clone(),
         professions: c.professions.clone(),
         facilities: c.facilities.clone(),
         stats: Stat::all().map(|s| (s.id(), s.name())).collect(),

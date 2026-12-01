@@ -37,7 +37,7 @@ fn gain(then: &[Outcome]) -> Gain {
 
 /// The rows of one occasion that are in force this cycle: every row that is not `dormant`, and
 /// the dormant ones the fixed map switches on.
-fn rows(cy: &Cycle, at: Occasion) -> impl Iterator<Item = &'static ReactionDef> + '_ {
+pub fn rows(cy: &Cycle, at: Occasion) -> impl Iterator<Item = &'static ReactionDef> + '_ {
     let on: &'static [String] = cy
         .map
         .as_deref()

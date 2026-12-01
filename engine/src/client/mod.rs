@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod debug;
+pub mod glossary;
 pub mod impact;
 pub mod routine;
 pub mod textui;

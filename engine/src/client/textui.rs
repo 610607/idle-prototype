@@ -470,6 +470,45 @@ fn rw(reads: &[Tag], writes: &[Tag]) -> String {
     }
 }
 
+/// 带什么、读什么（docs/design-v2-one-vocabulary.md）：读的标签眼下没人能给时注明。只是事实，
+/// 不评价该不该选。
+fn carry_read(
+    carries: &std::collections::BTreeMap<String, crate::client::glossary::CarryRead>,
+    key: &str,
+    supplied: &std::collections::BTreeSet<Tag>,
+) -> String {
+    let Some(x) = carries.get(key) else {
+        return String::new();
+    };
+    let (writes, reads) = (x.writes.as_slice(), x.reads.as_slice());
+    if reads.is_empty() && writes.is_empty() {
+        return String::new();
+    }
+    let r: Vec<String> = reads
+        .iter()
+        .map(|x| {
+            if supplied.contains(x) {
+                x.name()
+            } else {
+                t!("cli.rw.unsupplied", tag = x.name())
+            }
+        })
+        .collect();
+    t!(
+        "cli.rw.line",
+        writes = if writes.is_empty() {
+            t!("cli.rw.none")
+        } else {
+            tags(writes)
+        },
+        reads = if r.is_empty() {
+            t!("cli.rw.none")
+        } else {
+            list(&r)
+        }
+    )
+}
+
 /// A combat condition in words (the web's 战术 editor wording).
 fn cond_text(c: &Cond) -> String {
     match c {
@@ -1566,10 +1605,13 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 ),
             );
         }
+        let supplied = crate::mech::routine::supplied(&e.state);
+        let carries = e.glossary().carries;
         for d in &r.held {
             line(
                 &mut o,
-                t!("cli.board.doctrine", name = d.name, desc = d.desc),
+                t!("cli.board.doctrine", name = d.name, desc = d.desc)
+                    + &carry_read(&carries, &format!("doctrine.{}", d.id), &supplied),
             );
         }
         if let Some(ring) = r.unlock_ring.filter(|_| research) {
@@ -1911,8 +1953,8 @@ fn next_lines(o: &mut String, v: &View) {
     }
 }
 
-/// 本局套路：成形的、差一半的（缺什么、谁能补），其余的反应照图鉴写（见过的写效果，没见过
-/// 的只写传闻）。判断全在 `mech::routine`，这里只排版。
+/// 本局套路：成形的，其余的反应照图鉴写（见过的写效果，没见过的只写传闻）。判断全在
+/// `mech::routine`，这里只排版；“差一半、谁能补”不写（不替玩家算）。
 fn routine_lines(o: &mut String, r: &crate::client::routine::RoutineView) {
     use crate::client::routine::{RoutineEntry, SideView};
     let side = |s: &SideView| {
@@ -1966,42 +2008,6 @@ fn routine_lines(o: &mut String, r: &crate::client::routine::RoutineView) {
             );
         }
     }
-    if !r.half.is_empty() {
-        line(o, t!("cli.routine.half_title"));
-    }
-    for x in &r.half {
-        line(o, head("cli.routine.half", x));
-        for s in [&x.a, &x.b]
-            .into_iter()
-            .filter(|s| !s.givers.is_empty() || !s.foes.is_empty())
-        {
-            line(o, side(s));
-        }
-        // 反应表没开在最上面说过一次，这里只列缺的标签。
-        let lacks: Vec<String> = x
-            .lacks
-            .iter()
-            .filter(|l| l.tag.is_some() || r.open)
-            .map(|l| l.text.clone())
-            .collect();
-        if !lacks.is_empty() {
-            line(
-                o,
-                t!(
-                    "cli.routine.lacks",
-                    list = lacks.join(&t!("cli.routine.lack_sep"))
-                ),
-            );
-        }
-        if !x.fixes.is_empty() {
-            let f: Vec<String> = x
-                .fixes
-                .iter()
-                .map(|f| t!("cli.routine.fix", src = f.source.label, lack = f.lack))
-                .collect();
-            line(o, t!("cli.routine.fixes", list = list(&f)));
-        }
-    }
     if !r.rest.is_empty() {
         line(o, t!("cli.routine.rest_title"));
     }
@@ -2033,21 +2039,6 @@ fn marks_suffix(marks: Option<&Vec<crate::client::routine::MarkView>>) -> String
         }
         _ => String::new(),
     }
-}
-
-/// 研究的牌对现在的队伍有什么影响（每支小队一句，套路上的几句；用不上的写原因），接在菜单那一行
-/// 后面。和网页的牌上写的一样（`client::impact`）。
-fn impact_suffix(v: &crate::client::impact::ImpactView, id: &str) -> String {
-    let Some(o) = v.offers.iter().find(|x| x.id == id) else {
-        return String::new();
-    };
-    let mut l: Vec<String> = o.combos.iter().map(|c| c.text.clone()).collect();
-    l.extend(o.lines.iter().map(|x| x.text.clone()));
-    l.extend(v.none.clone());
-    if l.is_empty() {
-        return String::new();
-    }
-    t!("cli.menu.impact", list = l.join(&t!("cli.menu.impact_sep")))
 }
 
 /// Full skill and trait text (with equipment), candidates, the stash, facilities, policies, the
@@ -2084,6 +2075,8 @@ pub fn info(e: &mut Engine) -> String {
             );
         }
     }
+    let supplied = crate::mech::routine::supplied(&e.state);
+    let carries = e.glossary().carries;
     if v.shows(System::Build) {
         line(&mut o, t!("cli.info.facilities"));
         for f in v.facilities.iter().filter(|f| f.visible) {
@@ -2096,7 +2089,7 @@ pub fn info(e: &mut Engine) -> String {
                     power = f.power,
                     cost = build_cost_text(&f.cost),
                     desc = f.desc
-                ),
+                ) + &carry_read(&carries, &format!("facility.{}", f.id), &supplied),
             );
         }
     }
@@ -2124,6 +2117,11 @@ pub fn info(e: &mut Engine) -> String {
     hq(&mut o, &v);
     records(&mut o, &v);
     library(&mut o, &v);
+    line(&mut o, t!("cli.info.glossary"));
+    let g = e.glossary();
+    for x in &g.terms {
+        glossary_card(&mut o, x);
+    }
     line(&mut o, t!("cli.info.commands"));
     let tag_ids: Vec<String> = Tag::states()
         .map(|x| t!("cli.tag_id", id = x.id(), name = x.name()))
@@ -2145,6 +2143,70 @@ pub fn info(e: &mut Engine) -> String {
                 )
             ),
         );
+    }
+    o
+}
+
+// ---------------------------------------------------------------------------
+// 词条
+
+/// 一张词条卡写成几行（和网页的卡同一份内容，`client::glossary`）。
+fn glossary_card(o: &mut String, x: &crate::client::glossary::Term) {
+    let family = x
+        .family
+        .filter(|_| x.kind == "tag")
+        .map(|f| {
+            t!(match f {
+                crate::data::TagFamily::State => "glossary.family.state.name",
+                crate::data::TagFamily::Origin => "glossary.family.origin.name",
+            })
+        })
+        .map(|f| t!("cli.paren", x = f))
+        .unwrap_or_default();
+    line(
+        o,
+        t!(
+            "cli.term.head",
+            name = x.name,
+            id = x.id,
+            family = family,
+            text = x.text
+        ),
+    );
+    for l in &x.lines {
+        line(o, t!("cli.term.line", text = l));
+    }
+    if let Some(r) = &x.row {
+        line(o, t!("cli.term.line", text = r.line));
+    }
+    for g in &x.groups {
+        line(o, t!("cli.term.group", name = g.name));
+        for r in &g.rows {
+            line(o, t!("cli.term.row", text = r.line));
+        }
+    }
+    if !x.see.is_empty() {
+        line(o, t!("cli.term.see", list = list(&x.see)));
+    }
+}
+
+/// 查一个词条（id、去掉前缀的 id 或名字）；不给词或查不到时列出全部词条的 id 和名字。
+pub fn term(e: &Engine, q: &str) -> String {
+    let g = e.glossary();
+    let mut o = String::new();
+    match g.find(q.trim()) {
+        Some(x) => glossary_card(&mut o, x),
+        None => {
+            if !q.trim().is_empty() {
+                line(&mut o, t!("cli.term.missing", q = q));
+            }
+            let all: Vec<String> = g
+                .terms
+                .iter()
+                .map(|x| t!("cli.term.index_item", id = x.id, name = x.name))
+                .collect();
+            line(&mut o, t!("cli.term.index", list = list(&all)));
+        }
     }
     o
 }
@@ -2597,12 +2659,8 @@ const ADVANCE_SHOWN: usize = 4;
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let v = e.view();
     let routine = e.routine();
-    // Only while there are offers to pick from (it fights each offer out once per squad).
-    let impact = if v.research.offers.is_empty() {
-        Default::default()
-    } else {
-        e.research_impact()
-    };
+    let supplied = crate::mech::routine::supplied(&e.state);
+    let carries = e.glossary().carries;
     let mut m: Vec<Item> = vec![];
     if v.phase != Phase::Active {
         for p in &v.previews {
@@ -2637,10 +2695,10 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 } else {
                     t!("cli.menu.links", links = list(&o.links_held))
                 };
-                // The routine marks (补全/加强) are said in the impact, in words.
+                // 只写它带什么、读什么（读的标签眼下有没有人给），不替玩家算对队伍的影响。
                 m.push(Item {
                     label: t!("cli.menu.pick", name = o.name, links = links, desc = o.desc)
-                        + &impact_suffix(&impact, &o.id),
+                        + &carry_read(&carries, &format!("doctrine.{}", o.id), &supplied),
                     cmd: Command::PickDoctrine {
                         doctrine: o.id.clone(),
                     },
