@@ -213,6 +213,9 @@ export interface TileView {
   danger_pct: number;
   next_surge?: number;
   surge_source?: number;
+  /** 守城时入场: buildings entering when the next surge hits this tile (border tiles of ours
+   * not in alert); the surge forecast already counts them. */
+  muster?: MusterView[];
   enemies: EnemyBrief[][];
   squads: number[];
   workers?: [number, number];
@@ -419,6 +422,34 @@ export interface FacilityOption {
   desc: string;
   visible: boolean;
   affordable: boolean;
+  /** 守城时: what it gives when a surge hits the border tile it stands on or next to. */
+  defend?: DefendRowView[];
+}
+
+/** A defend row of the reaction table (engine `client/view.rs` `DefendRowView`). */
+export interface DefendRowView {
+  /** Reaction id; its glossary card is `term`. */
+  id: string;
+  term: string;
+  name: string;
+  /** The building's origin tag that meets the row. */
+  tag: Tag;
+  /** State tag given at the start, stacks, to whom (`defenders`: each defender; `foes`: each
+   * enemy as its wave comes in); absent for a row that only does something. */
+  gives?: { tag: Tag; n: number; to: 'defenders' | 'foes' };
+  /** Effects with today's numbers. */
+  effects: string[];
+}
+
+/** 守城时入场: one building entering a surge and the row it meets (engine `MusterView`). */
+export interface MusterView {
+  /** The tile the building stands on. */
+  tile: number;
+  label: string;
+  facility: string;
+  name: string;
+  icon: string;
+  row: DefendRowView;
 }
 
 export interface TideView {
@@ -1011,7 +1042,7 @@ export interface TagDef {
 }
 
 /** 场合 of a reaction row (engine `data::Occasion`). */
-export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass';
+export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend';
 
 /** One row of the reaction table on a card (engine `client/glossary.rs` `RowView`). */
 export interface GlossaryRow {
@@ -1065,6 +1096,9 @@ export interface TileInfo {
   can: string[];
   /** 路过: what the building here gives a squad passing it (same shape as `active`). */
   pass?: { id: string; term: string; name: string; with: string; tile?: number; effects: string[]; line: string }[];
+  /** 守城: what the building here gives when a surge hits this tile or a border tile next to it
+   * (same shape as `active`). */
+  defend?: { id: string; term: string; name: string; with: string; tile?: number; effects: string[]; line: string }[];
 }
 
 /** 词条卡 (engine `client/glossary.rs` `Term`). */
