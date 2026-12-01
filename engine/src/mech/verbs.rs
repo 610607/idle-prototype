@@ -72,6 +72,8 @@ pub(super) struct Cx<'a> {
     pub(super) dealt: i32,
     pub(super) formula: Option<String>,
     pub(super) guard: Option<usize>,
+    /// 这一步伤到的人（主对象以外的也在里面），发事件的地方看他们倒没倒。
+    pub(super) struck: Vec<usize>,
     /// 记不记日志（入场时挂的标签不记）。
     pub(super) log: bool,
 }
@@ -97,6 +99,7 @@ impl<'a> Cx<'a> {
             dealt: 0,
             formula: None,
             guard: None,
+            struck: Vec::new(),
             log: true,
         }
     }
@@ -160,6 +163,8 @@ const RUN: [Option<Run>; VERBS.len()] = [
     Some(amplify),
     None, // leave：指令里的离场，由调度做
     None, // swap：地图上（mech/timed.rs）
+    Some(interrupt),
+    Some(echo),
 ];
 
 impl<'a> Battle<'a> {
@@ -193,6 +198,7 @@ fn name_or_self(b: &Battle, w: usize, me: usize) -> String {
 fn share(b: &Battle, cx: &Cx, of: Of, bp: i32, to: usize, k: i64) -> i64 {
     let base = match of {
         Of::MaxHp => b.units[to].max_hp as i64,
+        Of::Def => b.units[to].def as i64,
         Of::Atk => b.units[cx.actor].atk as i64,
         Of::Event => cx.n as i64,
     };
@@ -277,6 +283,25 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
             if k < 0 {
                 cx.extra.push(t!("battle.extra.self_damage", n = -k));
             }
+        }
+        // 削防: the defence drops for the rest of the fight, never below zero.
+        Qty::Def if cx.mode == Mode::Row && *to == Rel::Main => {
+            let t = cx.main;
+            let before = b.units[t].def;
+            let k = share(
+                b,
+                cx,
+                of.expect("checked on load"),
+                *bp,
+                t,
+                times(b, cx, *per),
+            ) as i32;
+            b.units[t].def = (before + k).max(0);
+            cx.bits.push(t!(
+                "battle.tag_reaction.def",
+                name = b.units[t].name,
+                n = b.units[t].def - before
+            ));
         }
         // Wardenship under a defence: so much per stack the event counts.
         Qty::Warden if cx.mode == Mode::Consumed => {
@@ -476,6 +501,19 @@ fn hurt(b: &mut Battle, cx: &mut Cx, o: &Then) {
             let hp = b.take_damage(t, dmg, Some(cx.actor));
             cx.bits.push(t!("battle.tag_reaction.burst", hp = hp));
         }
+        // 群伤: everyone standing on the other side takes the share of their own max HP.
+        Mode::Row if *to == Rel::AllFoes => {
+            let k = times(b, cx, *per);
+            let foes: Vec<usize> = b.living(b.units[cx.actor].side.other()).collect();
+            let mut hp = 0;
+            for &u in &foes {
+                let dmg = share(b, cx, *of, *bp, u, k).max(1) as i32;
+                hp += b.take_damage(u, dmg, Some(cx.actor));
+                cx.struck.push(u);
+            }
+            cx.bits
+                .push(t!("battle.tag_reaction.burst_all", n = foes.len(), hp = hp));
+        }
         // Striking back at whoever broke the shield: straight off the HP, past any shield.
         Mode::ShieldBroken if *to == Rel::Attacker => {
             let (d, Some(a)) = (cx.main, cx.by) else {
@@ -525,6 +563,18 @@ fn heal(b: &mut Battle, cx: &mut Cx, o: &Then) {
     else {
         return;
     };
+    // A row of the reaction table heals everyone standing on the side that set it off.
+    if cx.mode == Mode::Row && *to == Rel::AllAllies {
+        let k = times(b, cx, *per);
+        let allies: Vec<usize> = b.living(b.units[cx.actor].side).collect();
+        let mut hp = 0;
+        for u in allies {
+            let amt = share(b, cx, *of, *bp, u, k) as i32;
+            hp += b.heal(cx.actor, u, amt);
+        }
+        cx.bits.push(t!("battle.tag_reaction.heal_all", hp = hp));
+        return;
+    }
     if !matches!(cx.mode, Mode::Support | Mode::React) {
         return;
     }
@@ -631,10 +681,11 @@ fn guard(b: &mut Battle, cx: &mut Cx, _: &Then) {
 
 fn extra_action(b: &mut Battle, cx: &mut Cx, _: &Then) {
     let a = cx.actor;
-    if !b.units[a].alive || b.units[a].resonance_used {
+    if !b.units[a].alive {
         return;
     }
     match cx.mode {
+        // A row's own cost says how often (`per_round`); it still spends the round's resonance.
         Mode::Row => {
             b.units[a].resonance_used = true;
             b.units[a].ap += 1;
@@ -643,7 +694,7 @@ fn extra_action(b: &mut Battle, cx: &mut Cx, _: &Then) {
                 name = b.units[a].name
             ));
         }
-        Mode::Resonance => {
+        Mode::Resonance if !b.units[a].resonance_used => {
             let tg = cx.tag.expect("the tag that reached the threshold");
             b.units[a].resonance_used = true;
             b.units[a].ap += 1;
@@ -671,6 +722,42 @@ fn extra_action(b: &mut Battle, cx: &mut Cx, _: &Then) {
         }
         _ => {}
     }
+}
+
+/// 打断: the main target skips its next action.
+fn interrupt(b: &mut Battle, cx: &mut Cx, _: &Then) {
+    if cx.mode != Mode::Row {
+        return;
+    }
+    let t = cx.main;
+    if b.units[t].alive {
+        b.units[t].skip += 1;
+        cx.bits
+            .push(t!("battle.tag_reaction.interrupt", name = b.units[t].name));
+    }
+}
+
+/// 再打一次: the reaction whose card this row read goes off again — its steps once more, using
+/// up nothing (the stacks it used up the first time count again, `cx.n`).
+fn echo(b: &mut Battle, cx: &mut Cx, _: &Then) {
+    if cx.mode != Mode::Row {
+        return;
+    }
+    let Some(rule) = cx
+        .tag
+        .filter(|t| t.is_card())
+        .and_then(|t| content().reaction(t.id()))
+        .and_then(|r| r.in_battle())
+    else {
+        return;
+    };
+    let steps: Vec<Then> = rule
+        .then
+        .iter()
+        .filter(|o| !matches!(o, Then::Set { .. } | Then::Echo {}))
+        .cloned()
+        .collect();
+    b.perform(cx, &steps);
 }
 
 fn spread(b: &mut Battle, cx: &mut Cx, o: &Then) {

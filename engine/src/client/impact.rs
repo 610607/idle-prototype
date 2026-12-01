@@ -4,9 +4,9 @@
 use serde::Serialize;
 
 use crate::client::routine::reaction_name;
-use crate::data::{board, content};
+use crate::data::board;
 use crate::mech::impact::{self, Change, Combo, Idle, Reading};
-use crate::mech::routine::{self, Unmet};
+use crate::mech::routine::Unmet;
 use crate::mech::state::GameState;
 use crate::t;
 
@@ -76,7 +76,7 @@ fn reading_name(r: Reading) -> String {
     }
 }
 
-fn idle_text(state: &GameState, squad: &str, tile: &str, why: Idle) -> String {
+fn idle_text(squad: &str, tile: &str, why: Idle) -> String {
     match why {
         Idle::NoFight => t!("view.impact.idle.no_fight", squad = squad),
         Idle::Steady => t!("view.impact.idle.steady", squad = squad, tile = tile),
@@ -86,19 +86,6 @@ fn idle_text(state: &GameState, squad: &str, tile: &str, why: Idle) -> String {
         }
         Idle::Unmet(Unmet::AnyTag) => t!("view.impact.idle.any_tag", squad = squad),
         Idle::Unmet(Unmet::Pair) => t!("view.impact.idle.pair", squad = squad),
-        Idle::Unmet(Unmet::Switch) => {
-            let c = content();
-            let names: Vec<String> = routine::openers()
-                .iter()
-                .filter(|id| !state.cycle.holds_doctrine(id))
-                .filter_map(|id| c.doctrine(id).map(|d| d.name.clone()))
-                .collect();
-            t!(
-                "view.impact.idle.switch",
-                squad = squad,
-                names = names.join(&t!("view.routine.sep"))
-            )
-        }
     }
 }
 
@@ -155,7 +142,7 @@ pub fn impact_view(state: &GameState) -> ImpactView {
                                 after = value(c.reading, c.after)
                             )),
                         ),
-                        (None, Some(why)) => (idle_text(state, &squad, &tile, why), None),
+                        (None, Some(why)) => (idle_text(&squad, &tile, why), None),
                         (None, None) => (String::new(), None),
                     };
                     ImpactLine {

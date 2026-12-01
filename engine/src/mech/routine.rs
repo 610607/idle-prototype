@@ -2,8 +2,9 @@
 //!
 //! 全部从数据推导：谁能往敌人身上挂哪个标签，读的是技能、特质、装备、学说的句式
 //! （`data::sentence`）里“挂标签”“转化”“转手”的结果；反应要的两个标签读反应表的 `pair`；
-//! “反应表开着”读规则开关 `tag_reactions`；“加强”读句式里读到的标签和 `chain_reactions`。
-//! 不认任何内容 id。只读，不改局面。
+//! 基本反应本来就有（第 5 步去掉了“反应表要先打开”的锁）；“加强”读句式里读到的标签和给反应加
+//! 东西的开关（研究加的第二段反应 `open_row`、余波 `afterglow`）。不认任何内容 id。只读，不改
+//! 局面。
 //!
 //! 战斗里反应只在敌人身上发生（`mech/effects.rs` 的 `tag_reactions`），所以这里只算“落到
 //! 敌人身上的标签”。敌人自己带的标签（开场自带、技能挂给自己）也算半边：我方挂上另一半就会
@@ -86,8 +87,6 @@ pub struct Giver {
 pub enum Lack {
     /// 缺一个能往敌人身上挂这个标签的来源。
     Tag { tag: Tag },
-    /// 反应表没开（没有带 `tag_reactions` 开关的东西）。
-    Switch,
 }
 
 /// 现成的、能补上一样缺口的东西。
@@ -97,7 +96,7 @@ pub struct Fix {
     pub from: Origin,
 }
 
-/// 一条套路：一个反应，以及这一局谁给它的两个标签、谁开反应表、谁在加强它。
+/// 一条套路：一个反应，以及这一局谁给它的两个标签、谁在加强它。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Routine {
     /// 反应 id。
@@ -107,9 +106,7 @@ pub struct Routine {
     /// 给 `a`、`b` 的来源（我方的在前，敌人自带的在后）。
     pub givers_a: Vec<Giver>,
     pub givers_b: Vec<Giver>,
-    /// 开反应表的来源。
-    pub switch: Vec<Origin>,
-    /// 在加强它的东西（学说、特质、装备）：读它的两个标签之一，或让反应连锁。
+    /// 在加强它的东西（学说、特质、装备）：读它的两个标签之一，或给反应加东西。
     pub boosts: Vec<Origin>,
     /// 凑得齐它的小队（成形的）；差一半的是最接近的那一支。
     pub squads: Vec<u32>,
@@ -140,8 +137,6 @@ pub struct Mark {
 /// 这一局的套路。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Routines {
-    /// 反应表开着没有：编队里或学说里有带 `tag_reactions` 开关的东西。
-    pub open: bool,
     /// 现在的编队凑得齐的，按反应表的顺序。
     pub formed: Vec<Routine>,
     /// 我方能给其中一个标签、还没成形的，按反应表的顺序。
@@ -260,18 +255,14 @@ fn hostile_tags(s: &Sentence) -> Vec<Tag> {
         .collect()
 }
 
-fn opens_reactions(s: &Sentence) -> bool {
-    s.does(|o| *o == Outcome::Switch(Switch::TagReactions))
-}
-
-/// 能开反应表的学说（带 `tag_reactions` 开关的），按内容顺序。
-pub fn openers() -> Vec<String> {
-    content()
-        .doctrines
-        .iter()
-        .filter(|d| d.effects.iter().any(opens_reactions))
-        .map(|d| d.id.clone())
-        .collect()
+/// 给反应加东西的句式：打开研究加的第二段反应（`open_row`），或让反应牌多留（`afterglow`）。
+fn adds_to_reactions(s: &Sentence) -> bool {
+    s.does(|o| {
+        matches!(
+            o,
+            Outcome::Switch(Switch::OpenRow { .. } | Switch::Afterglow)
+        )
+    })
 }
 
 /// 这条句式读敌人身上的哪些标签（要对象带着、因它落下/被消耗/发作而触发、消耗它、按它加成）。
@@ -325,12 +316,9 @@ fn foe_reads(s: &Sentence) -> BTreeSet<Tag> {
     v
 }
 
-/// 这条句式加强哪两个标签的反应：读到敌人身上其中一个，或让反应连锁。开反应表的不算。
+/// 这条句式加强哪两个标签的反应：读到敌人身上其中一个，或给反应加东西。
 fn boosts_pair(s: &Sentence, a: Tag, b: Tag) -> bool {
-    if opens_reactions(s) {
-        return false;
-    }
-    if s.does(|o| *o == Outcome::Switch(Switch::ChainReactions)) {
+    if adds_to_reactions(s) {
         return true;
     }
     let r = foe_reads(s);
@@ -427,14 +415,6 @@ fn givers_of(things: &[Thing]) -> Vec<Giver> {
     out
 }
 
-fn switches_of(things: &[Thing]) -> Vec<Origin> {
-    things
-        .iter()
-        .filter(|th| th.rules.iter().any(|s| opens_reactions(s)))
-        .map(|th| th.from.clone())
-        .collect()
-}
-
 /// 还会碰上的敌人（地图上还没拿下的格子里的）自带的标签：开场自带的、技能挂给自己的。
 /// 按敌人 id 的顺序。
 fn foe_givers(state: &GameState) -> Vec<Giver> {
@@ -508,7 +488,6 @@ fn taken_tags(state: &GameState) -> BTreeSet<Tag> {
 struct Pool {
     squad: Option<u32>,
     ours: Vec<Giver>,
-    switch: Vec<Origin>,
     /// 能读来判断“加强”的东西：学说、成员的特质和装备。
     boosters: Vec<Thing<'static>>,
     /// 敌人身上能出现的标签（我方能挂的、敌人自带的，按“要先有”反复推到不变）。
@@ -547,7 +526,6 @@ struct World {
 impl Pool {
     fn new(squad: Option<u32>, things: Vec<Thing<'static>>, w: &World) -> Pool {
         let ours = givers_of(&things);
-        let switch = switches_of(&things);
         let on_foes = reach(&ours, &w.foes, &w.taken);
         let boosters = things
             .into_iter()
@@ -556,7 +534,6 @@ impl Pool {
         Pool {
             squad,
             ours,
-            switch,
             boosters,
             on_foes,
         }
@@ -585,9 +562,6 @@ impl Pool {
                 lacks.push(Lack::Tag { tag: t });
             }
         }
-        if self.switch.is_empty() {
-            lacks.push(Lack::Switch);
-        }
         (lacks, oa || ob)
     }
 }
@@ -595,7 +569,6 @@ impl Pool {
 /// 一样东西能补上哪些缺口（按这支小队的局面判断“要先有”）。
 fn fills(th: &Thing, lacks: &[Lack], pool: &Pool, w: &World) -> Vec<Lack> {
     let gs = givers_of(std::slice::from_ref(th));
-    let opens = !switches_of(std::slice::from_ref(th)).is_empty();
     lacks
         .iter()
         .copied()
@@ -603,7 +576,6 @@ fn fills(th: &Thing, lacks: &[Lack], pool: &Pool, w: &World) -> Vec<Lack> {
             Lack::Tag { tag } => gs
                 .iter()
                 .any(|g| g.tag == *tag && usable(g, &pool.on_foes, &w.taken)),
-            Lack::Switch => opens,
         })
         .collect()
 }
@@ -694,10 +666,7 @@ pub fn routines(state: &GameState) -> Routines {
     }
     let spare = spare(state);
 
-    let mut out = Routines {
-        open: pools.iter().any(|p| !p.switch.is_empty()),
-        ..Routines::default()
-    };
+    let mut out = Routines::default();
     for (r, a, b) in c.pairs() {
         let judged: Vec<(&Pool, Vec<Lack>, bool)> = pools
             .iter()
@@ -714,12 +683,10 @@ pub fn routines(state: &GameState) -> Routines {
         let routine = |ps: &[&Pool], lacks: Vec<Lack>| {
             let mut ga = Vec::new();
             let mut gb = Vec::new();
-            let mut switch = Vec::new();
             let mut boosts = Vec::new();
             for p in ps {
                 ga.extend(p.ours_for(a, &w));
                 gb.extend(p.ours_for(b, &w));
-                switch.extend(p.switch.iter().cloned());
                 for th in &p.boosters {
                     if th.rules.iter().any(|s| boosts_pair(s, a, b)) {
                         boosts.push(th.from.clone());
@@ -732,7 +699,6 @@ pub fn routines(state: &GameState) -> Routines {
             }
             dedup_givers(&mut ga);
             dedup_givers(&mut gb);
-            dedup_origins(&mut switch);
             dedup_origins(&mut boosts);
             // 已经是给标签的来源的，不再算“加强”。
             boosts.retain(|o| !ga.iter().chain(&gb).any(|g| g.from == *o));
@@ -742,7 +708,6 @@ pub fn routines(state: &GameState) -> Routines {
                 b,
                 givers_a: ga,
                 givers_b: gb,
-                switch,
                 boosts,
                 squads: ps.iter().filter_map(|p| p.squad).collect(),
                 lacks,
@@ -943,9 +908,7 @@ pub enum Unmet {
     Tag { tag: Tag },
     /// 它要敌人身上先有标签，队里没人能往敌人身上挂任何标签。
     AnyTag,
-    /// 它加强反应，反应表没开。
-    Switch,
-    /// 它开反应表（或让反应连锁），队里凑不齐任何一种反应的两个标签。
+    /// 它给反应加东西（第二段反应、余波），队里凑不齐任何一种反应的两个标签。
     Pair,
 }
 
@@ -978,20 +941,12 @@ pub fn unmet(state: &GameState, squad: u32, id: &str) -> Option<Unmet> {
             l.is_empty() && some
         })
     };
-    let opens = d.effects.iter().any(opens_reactions);
-    let chains = d
-        .effects
-        .iter()
-        .any(|s| s.does(|o| *o == Outcome::Switch(Switch::ChainReactions)));
+    let adds = d.effects.iter().any(adds_to_reactions);
     // 我方能往敌人身上挂的标签（“要先有”的满足了才算）。
     let ours = pool.ours.iter().any(|g| usable(g, &pool.on_foes, &w.taken));
-    let closed = pool.switch.is_empty();
-    if opens || chains {
+    if adds {
         if !ours {
             return Some(Unmet::AnyTag);
-        }
-        if closed {
-            return Some(Unmet::Switch);
         }
         return (!formed()).then_some(Unmet::Pair);
     }
@@ -999,16 +954,9 @@ pub fn unmet(state: &GameState, squad: u32, id: &str) -> Option<Unmet> {
     if reads.is_empty() {
         return None;
     }
-    // 读任何一种标签（消耗、溢出这类）：没人挂就是缺标签；有人挂但反应表没开，多半没有东西
-    // 去消耗它们。
+    // 读任何一种标签（消耗、溢出这类）：没人挂就是缺标签。
     if reads.len() >= Tag::stacking().count() {
-        return if !ours {
-            Some(Unmet::AnyTag)
-        } else if closed {
-            Some(Unmet::Switch)
-        } else {
-            None
-        };
+        return (!ours).then_some(Unmet::AnyTag);
     }
     if reads.iter().any(|t| pool.on_foes.contains(t)) {
         return None;
@@ -1065,71 +1013,47 @@ mod tests {
         );
     }
 
-    /// 编队里的人给了两个标签、反应表开着，这个反应就成形；给的人和学说都点到名。
+    /// 编队里的人给了两个标签，这个反应就成形（不用先研究什么）；给的人都点到名。
     #[test]
     fn a_squad_with_both_halves_forms_the_routine() {
         let mut s = started(5);
-        let c = content();
-        let hub = c
-            .doctrines
-            .iter()
-            .find(|d| d.effects.iter().any(opens_reactions))
-            .unwrap()
-            .id
-            .clone();
-        s.cycle.set_doctrines([hub.as_str()]);
+        s.cycle.set_doctrines([]);
         let r = routines(&s);
         for x in &r.formed {
             assert!(x.lacks.is_empty());
-            assert!(!x.switch.is_empty());
             assert!(!x.squads.is_empty());
             let ours = |gs: &[Giver]| gs.iter().any(|g| g.from.spot != Spot::Foe);
             assert!(ours(&x.givers_a) || ours(&x.givers_b), "{}", x.reaction);
         }
         for x in &r.half {
             assert!(!x.lacks.is_empty(), "{}", x.reaction);
+            assert!(x.lacks.iter().all(|l| matches!(l, Lack::Tag { .. })));
         }
-        // Without the switch nothing forms, and everything near says so.
-        s.cycle.set_doctrines([]);
-        let r = routines(&s);
-        assert!(r.formed.is_empty());
-        assert!(r.half.iter().all(|x| x.lacks.contains(&Lack::Switch)));
-        assert!(!r.open);
     }
 
-    /// 研究的牌能开反应表时，差一半里“只缺开关”的那几条会点它的名，牌上也有“补全”。
+    /// 给反应加东西的学说（第二段反应）加强每一条成形的套路，研究牌上有“加强”。
     #[test]
-    fn an_offer_that_opens_the_table_completes_the_routines_that_only_lack_it() {
+    fn a_doctrine_that_adds_to_reactions_boosts_every_formed_routine() {
         let mut s = started(5);
         let c = content();
-        let hub = c
+        let adder = c
             .doctrines
             .iter()
-            .find(|d| d.effects.iter().any(opens_reactions))
+            .find(|d| {
+                d.effects
+                    .iter()
+                    .any(|e| e.does(|o| matches!(o, Outcome::Switch(Switch::OpenRow { .. }))))
+            })
             .unwrap()
             .id
             .clone();
         s.cycle.set_doctrines([]);
-        s.cycle.research_offers = vec![hub.clone()];
+        s.cycle.research_offers = vec![adder.clone()];
         let r = routines(&s);
-        let only_switch: Vec<&Routine> = r
-            .half
-            .iter()
-            .filter(|x| x.lacks == vec![Lack::Switch])
-            .collect();
-        for x in &only_switch {
-            assert!(x
-                .fixes
-                .iter()
-                .any(|f| f.from.spot == Spot::Offer && f.from.id == hub));
-        }
-        let marks = &r.offers.iter().find(|(id, _)| *id == hub).unwrap().1;
+        let marks = &r.offers.iter().find(|(id, _)| *id == adder).unwrap().1;
         assert_eq!(
-            marks
-                .iter()
-                .filter(|m| m.kind == MarkKind::Complete)
-                .count(),
-            only_switch.len()
+            marks.iter().filter(|m| m.kind == MarkKind::Boost).count(),
+            r.formed.len()
         );
     }
 }

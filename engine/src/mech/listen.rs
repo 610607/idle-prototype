@@ -17,7 +17,10 @@
 //!   单位里按身上的先后。
 //! - 反应技能（[`Battle::responder`]）：这一方在场的单位按站位（前排先、槽位、入场先后），每个
 //!   单位里按技能的先后；第一个条件成立、付得起的出手，别人不再回应。
-//! - 反应表（[`Battle::reaction_row`]）：`reactions.json` 的行序，第一行成立的发生。
+//! - 反应表（[`Battle::reaction_rows`]）：`reactions.json` 的行序。一个状态标签落下，第一行
+//!   成立的发生；一张反应牌落下，读它的行（研究加的）都发生。研究加的行只对打开了它的一方
+//!   （`switch open_row`）开着；写了代价的行按代价限次（同一个出手的人每回合几次、对同一个
+//!   目标每场几次）。
 //! - 场合的句式（[`Battle::heard_scene`]，守城时设施和政策给的）：`BattleInput::scene` 的
 //!   顺序（范围内的设施按格子顺序，脚下的，再是政策）。`who: side` 是我方的，`foes` 是敌方的。
 //!
@@ -25,7 +28,7 @@
 
 use super::*;
 use crate::data::event::{Event, EventKind};
-use crate::data::ReactionDef;
+use crate::data::{ReactionDef, RowId};
 use crate::rules::bus::{self, Hall};
 
 /// 战斗里的一个事件，连同条件要看的东西。没有事件时（检查指令的条件）`kind` 是 None。
@@ -193,11 +196,7 @@ impl<'a> Battle<'a> {
         let kind = ev.kind.expect("an event to react to");
         let mut order: Vec<usize> = self.present(side).collect();
         order.sort_by(|&x, &y| self.default_cmp(x, y));
-        let limit = if self.side_switch(side, Switch::ChainReactions).is_some() {
-            2
-        } else {
-            1
-        };
+        let limit = 1;
         let c = content();
         let t = ev.on.expect("a reaction needs someone it happened to");
         for u in order {
@@ -239,16 +238,38 @@ impl<'a> Battle<'a> {
         None
     }
 
-    /// 反应表（`reactions.json`）里“同一目标身上”的行：这一个标签落下时，第一行条件成立的
-    /// 那一行和它的句式。
-    pub(super) fn reaction_row(
-        &self,
-        ev: &Ev,
-    ) -> Option<(&'static ReactionDef, &'static Sentence)> {
+    /// 反应表（`reactions.json`）里“同一目标身上”的行：这一个标签落下时，按表里的先后，对
+    /// `side` 开着、条件成立、代价还付得起的行和它们的句式。
+    pub(super) fn reaction_rows<'s>(
+        &'s self,
+        side: Side,
+        ev: &'s Ev<'s>,
+    ) -> impl Iterator<Item = (RowId, &'static ReactionDef, &'static Sentence)> + 's {
         let own = ev.by.expect("a reaction is caused by someone");
+        let target = ev.on.expect("a reaction happens to someone");
         content()
-            .battle_rows()
-            .filter(|(_, s)| s.when.event() == ev.kind)
-            .find(|(_, s)| self.all_hold(own, ev, s))
+            .battle_rows_ix()
+            .filter(move |(_, _, s)| s.when.event() == ev.kind)
+            .filter(move |(row, r, _)| {
+                !r.dormant
+                    || self
+                        .side_switch(side, Switch::OpenRow { row: *row })
+                        .is_some()
+            })
+            .filter(move |(row, _, s)| {
+                let used = |u: usize, per_target: bool| {
+                    self.row_uses
+                        .iter()
+                        .filter(|x| **x == (u, *row, per_target))
+                        .count()
+                };
+                s.cost
+                    .per_round
+                    .is_none_or(|n| used(own, false) < n as usize)
+                    && s.cost
+                        .per_target
+                        .is_none_or(|n| used(target, true) < n as usize)
+            })
+            .filter(move |(_, _, s)| self.all_hold(own, ev, s))
     }
 }

@@ -146,6 +146,9 @@ pub struct ReactionHint {
     pub name: String,
     /// How many times it goes off in that fight.
     pub n: u32,
+    /// A row research added (第二段反应: it reads a reaction card); said of unknown ones too.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub second: bool,
 }
 
 fn is_zero_u32(n: &u32) -> bool {
@@ -235,10 +238,9 @@ fn pass_step(id: &str) -> Option<PassStep> {
 /// A reaction a previewed fight sets off: named once the codex has it, otherwise only unknown.
 fn reaction_hint(state: &crate::mech::state::GameState, id: &str, n: u32) -> ReactionHint {
     let known = state.org.codex.get(id).copied().unwrap_or(0) > 0;
-    let name = crate::data::content()
-        .reaction(id)
-        .map(|r| r.name.clone())
-        .unwrap_or_default();
+    let row = crate::data::content().reaction(id);
+    let name = row.map(|r| r.name.clone()).unwrap_or_default();
+    let second = row.is_some_and(|r| r.by_research());
     if known {
         ReactionHint {
             known,
@@ -246,6 +248,7 @@ fn reaction_hint(state: &crate::mech::state::GameState, id: &str, n: u32) -> Rea
             term: Some(format!("reaction.{id}")),
             name,
             n,
+            second,
         }
     } else {
         ReactionHint {
@@ -254,6 +257,7 @@ fn reaction_hint(state: &crate::mech::state::GameState, id: &str, n: u32) -> Rea
             term: None,
             name: t!("view.reaction.unknown"),
             n,
+            second,
         }
     }
 }

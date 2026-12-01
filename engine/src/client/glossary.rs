@@ -61,12 +61,16 @@ pub struct Reveal {
     pub line: String,
 }
 
-/// 一个场合下的几行。
+/// 一个场合下的几行。“战斗里”分两组：基本表（本来就有的），和研究加的（第二段反应，
+/// `research` 为真，名字是“战斗里 · 研究加的”）。
 #[derive(Serialize, Clone, Debug)]
 pub struct RowGroup {
     pub at: Occasion,
     /// 场合的名字（“战斗里”“同格”……）。
     pub name: String,
+    /// 研究加的行（第二段反应）。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub research: bool,
     pub rows: Vec<RowView>,
 }
 
@@ -98,6 +102,20 @@ pub struct RowView {
     /// 没碰出过时：真名和效果（见 [`Reveal`]）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reveal: Option<Reveal>,
+    /// 研究加的行（第二段反应）：打开它的条令的词条 id（`doctrine.<id>`）和名字，持有没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<RowBy>,
+    /// 基本表的行打出后留下的反应牌（标签 id，和行同名）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub card: Option<String>,
+}
+
+/// 研究加的行由哪条条令打开。
+#[derive(Serialize, Clone, Debug)]
+pub struct RowBy {
+    pub doctrine: String,
+    pub name: String,
+    pub held: bool,
 }
 
 /// 一样东西带什么、读什么。
@@ -170,6 +188,7 @@ fn at_icon(at: Occasion) -> &'static str {
 fn family_id(f: TagFamily) -> &'static str {
     match f {
         TagFamily::State => "state",
+        TagFamily::Reaction => "reaction",
         TagFamily::Origin => "origin",
     }
 }
@@ -227,6 +246,7 @@ fn rel(r: Rel) -> String {
 fn of_text(of: Of) -> String {
     t!(match of {
         Of::MaxHp => "glossary.of.max_hp",
+        Of::Def => "glossary.of.def",
         Of::Atk => "glossary.of.atk",
         Of::Event => "glossary.of.event",
     })
@@ -250,6 +270,18 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
             n = n,
             tag = tag.name()
         ),
+        Outcome::Add {
+            q: Qty::Def,
+            bp,
+            to,
+            ..
+        } => t!(
+            "glossary.do.add_def",
+            to = rel(*to),
+            pct = signed_pct(*bp as i64)
+        ),
+        Outcome::Interrupt {} => t!("glossary.do.interrupt"),
+        Outcome::Echo {} => t!("glossary.do.echo"),
         Outcome::Hurt { bp, of, per, to } => {
             let key = if *per == Per::ConsumedStack {
                 "glossary.do.hurt_per"
@@ -299,6 +331,9 @@ fn effects_of(s: &Sentence) -> Vec<String> {
     if let Some(n) = s.cost.per_round {
         v.push(t!("glossary.do.per_round", n = n));
     }
+    if let Some(n) = s.cost.per_target {
+        v.push(t!("glossary.do.per_target", n = n));
+    }
     v
 }
 
@@ -306,17 +341,24 @@ fn effects_of(s: &Sentence) -> Vec<String> {
 pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
     let at = r.row.occasion();
     let (kind, tags, when, effects): (&'static str, Vec<Tag>, String, Vec<String>) = match &r.row {
-        ReactionRow::Target(s) => {
-            let (a, b) = r
-                .pair()
-                .unwrap_or((Tag::states().next().unwrap(), Tag::states().next().unwrap()));
-            (
+        ReactionRow::Target(s) => match r.pair() {
+            Some((a, b)) => (
                 "meet",
                 vec![a, b],
                 t!("glossary.when.target", a = a.name(), b = b.name()),
                 effects_of(s),
-            )
-        }
+            ),
+            // 第二段反应：读反应牌。
+            None => {
+                let cards = r.card_reads();
+                let when = if cards.len() == Tag::cards().len() {
+                    t!("glossary.when.any_card")
+                } else {
+                    t!("glossary.when.card", card = card_names(state, &cards))
+                };
+                ("meet", cards, when, effects_of(s))
+            }
+        },
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => {
             let tile = at == Occasion::Tile;
             let (tags, when) = match x.meet {
@@ -390,11 +432,17 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
         when = when,
         effects = effects.join(&t!("glossary.sep"))
     );
+    // 研究加的行：写明是哪条条令加的。
+    let by = r
+        .opener()
+        .map(|d| t!("glossary.row.by", name = d.name))
+        .unwrap_or_default();
+    let known_line = known_line + &by;
     let (line, reveal) = if known {
         (known_line, None)
     } else {
         (
-            t!("glossary.row.rumor", when = when, text = r.hint),
+            t!("glossary.row.rumor", when = when, text = r.hint) + &by,
             Some(Reveal {
                 name: r.name.clone(),
                 effects: effects.clone(),
@@ -415,7 +463,33 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
         rumor: (!known).then(|| r.hint.clone()),
         line,
         reveal,
+        by: r.opener().map(|d| RowBy {
+            doctrine: format!("doctrine.{}", d.id),
+            name: d.name.clone(),
+            held: state.cycle.holds_doctrine(&d.id),
+        }),
+        card: (!r.dormant)
+            .then(|| Tag::card_of(&r.id))
+            .flatten()
+            .map(|t| t.id().to_string()),
     }
+}
+
+/// 反应牌的名字：见过那条反应的写名字，没见过的写“？？？”（牌和反应同名，不能先露出来）。
+fn card_name(state: &GameState, t: Tag) -> String {
+    if state.org.codex.get(t.id()).copied().unwrap_or(0) > 0 {
+        t.name()
+    } else {
+        t!("view.codex.unseen")
+    }
+}
+
+fn card_names(state: &GameState, cards: &[Tag]) -> String {
+    cards
+        .iter()
+        .map(|t| card_name(state, *t))
+        .collect::<Vec<_>>()
+        .join(&t!("glossary.sep"))
 }
 
 /// 路过的行出什么：给的标签（给谁）、当场得到的。
@@ -445,7 +519,11 @@ pub fn pass_effects(p: &crate::data::PassRow) -> Vec<String> {
 /// 这一行和这个标签有没有关系：点了它，或者是“两边同一个标签”而它是归属类（城市里的行）。
 pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
     match &r.row {
-        ReactionRow::Target(_) => r.pair().is_some_and(|(a, b)| a == tag || b == tag),
+        ReactionRow::Target(_) => {
+            r.pair().is_some_and(|(a, b)| a == tag || b == tag)
+                || r.card_reads().contains(&tag)
+                || (!r.dormant && Tag::card_of(&r.id) == Some(tag))
+        }
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match x.meet {
             Meet::Pair(a, b) => a == tag || b == tag,
             Meet::Any(SameTag::Same) => !tag.is_state(),
@@ -461,18 +539,24 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
     }
 }
 
-/// 这一局在用的行，按场合分组，只要 `keep` 留下的。
+/// 这一局在用的行，按场合分组，只要 `keep` 留下的。“战斗里”的基本表和研究加的分成两组。
 fn groups(state: &GameState, keep: impl Fn(&ReactionDef) -> bool) -> Vec<RowGroup> {
     Occasion::ALL
         .iter()
-        .filter_map(|&at| {
+        .flat_map(|&at| [(at, false), (at, true)])
+        .filter_map(|(at, research)| {
             let rows: Vec<RowView> = crate::mech::reactions::rows(&state.cycle, at)
-                .filter(|r| keep(r))
+                .filter(|r| r.by_research() == research && keep(r))
                 .map(|r| row_view(state, r))
                 .collect();
             (!rows.is_empty()).then(|| RowGroup {
                 at,
-                name: at_name(at),
+                name: if research {
+                    t!("glossary.at.target.research", at = at_name(at))
+                } else {
+                    at_name(at)
+                },
+                research,
                 rows,
             })
         })
@@ -530,23 +614,54 @@ fn own_lines(tag: Tag) -> Vec<String> {
 fn tag_term(state: &GameState, tag: Tag) -> Term {
     let d = tag.def();
     let family = tag.family();
+    let mut see = vec![format!("family.{}", family_id(family))];
+    // 反应牌：名字跟着它的反应，没碰出过之前不露；卡上能点到它的反应。
+    let name = if tag.is_card() {
+        see.push(format!("reaction.{}", tag.id()));
+        card_name(state, tag)
+    } else {
+        d.name.clone()
+    };
     Term {
         id: format!("tag.{}", tag.id()),
         kind: "tag",
-        name: d.name.clone(),
+        name,
         icon: d.icon.clone(),
         text: d.desc.clone(),
         family: Some(family),
-        lines: if tag.is_state() {
-            own_lines(tag)
-        } else {
-            vec![]
+        lines: match family {
+            TagFamily::State => own_lines(tag),
+            TagFamily::Reaction => card_lines(state, tag),
+            TagFamily::Origin => vec![],
         },
         groups: groups(state, |r| mentions(r, tag)),
         row: None,
-        see: vec![format!("family.{}", family_id(family))],
+        see,
         links: None,
     }
+}
+
+/// 反应牌的几行：留多久（持有「余波」一类开关时多留一回合）。
+fn card_lines(state: &GameState, _tag: Tag) -> Vec<String> {
+    let mut v = vec![t!("glossary.tag.round")];
+    let longer: Vec<String> = state
+        .cycle
+        .doctrines()
+        .filter_map(|id| content().doctrine(id))
+        .filter(|d| {
+            d.effects.iter().any(|s| {
+                s.does(|o| *o == Outcome::Switch(crate::data::sentence::Switch::Afterglow))
+            })
+        })
+        .map(|d| d.name.clone())
+        .collect();
+    if !longer.is_empty() {
+        v.push(t!(
+            "glossary.tag.round_longer",
+            by = longer.join(&t!("glossary.sep"))
+        ));
+    }
+    v
 }
 
 fn reaction_term(state: &GameState, k: &crate::client::links::Known, r: &ReactionDef) -> Term {
@@ -729,14 +844,24 @@ pub fn glossary(state: &GameState) -> Glossary {
         );
     }
     terms.extend(Occasion::ALL.iter().map(|&at| occasion_term(state, at)));
-    terms.extend([TagFamily::State, TagFamily::Origin].map(family_term));
+    terms.extend([TagFamily::State, TagFamily::Reaction, TagFamily::Origin].map(family_term));
     terms.extend(WORDS.iter().map(|(id, icon)| word_term(state, id, icon)));
     terms.extend(known.facilities().map(facility_term));
     let supplied: BTreeSet<Tag> = crate::mech::routine::supplied(state);
     let c = content();
     let mut carries = BTreeMap::new();
     for d in &c.doctrines {
-        let (writes, reads) = carries_reads(&d.effects);
+        let (writes, mut reads) = carries_reads(&d.effects);
+        // 打开第二段反应的条令读那一行读的反应牌。
+        for s in &d.effects {
+            for o in &s.then {
+                if let Outcome::Switch(crate::data::sentence::Switch::OpenRow { row }) = o {
+                    reads.extend(row.def().card_reads());
+                }
+            }
+        }
+        reads.sort();
+        reads.dedup();
         carries.insert(format!("doctrine.{}", d.id), CarryRead { writes, reads });
     }
     for f in &c.facilities {

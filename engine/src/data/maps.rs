@@ -555,7 +555,9 @@ impl MapDef {
             }
         }
         for id in &self.reactions {
-            if !c.reaction(id).is_some_and(|r| r.dormant) {
+            if !c.reaction(id).is_some_and(|r| {
+                r.dormant && matches!(r.row, crate::data::ReactionRow::Adjacent(_))
+            }) {
                 errs.push(format!(
                     "{ctx}: {id} is not a reaction row waiting to be switched on"
                 ));

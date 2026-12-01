@@ -180,7 +180,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 "研究所",
                 1,
                 &[],
-                vec![Sentence::rule(Switch::TagReactions)],
+                vec![Sentence::rule(Switch::Afterglow)],
             ));
         }
         for t in tiles {

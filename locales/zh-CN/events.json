@@ -77,7 +77,7 @@
   "event.hint.tutorial.gate_stop": "甲队打不过变电所，停在了门前。等人手够了、血量满了再打。",
   "event.hint.tutorial.gate_won": "打下变电所了，东边的路通了。门后救出一名观测手，招募他。",
   "event.hint.tutorial.observer_joined": "观测手会给敌人打上标记。往东去打巡逻机傀，看防暴卫的震荡碰上标记会怎样。",
-  "event.hint.tutorial.first_reaction": "防暴卫的震荡碰上了标记，起了一次反应。反应图鉴开了，在研究页里；空着的格子等别的标签去碰。",
+  "event.hint.tutorial.first_reaction": "防暴卫的震荡和观测手的标记第一次在同一个敌人身上相遇，起了一次反应，敌人身上还留下一张同名的反应牌。反应本来就有，不用先研究；反应图鉴开了，在研究页里，空着的格子等别的标签去碰。",
   "event.hint.tutorial.archive": "这里以前是档案室，占下后会自动产情报。情报够了，去研究一次。",
   "event.hint.tutorial.first_research": "研究出了三条条令，挑一条，全队生效。研究完还得回来点下一次：成立研究部门，情报一够就自动研究。",
   "event.hint.tutorial.gear": "巡路时捡到一瓶裂隙墨水，是蚀刻手掉的：带上它，打出去就挂侵蚀。给一名队员装上。",

@@ -2003,9 +2003,6 @@ fn routine_lines(o: &mut String, r: &crate::client::routine::RoutineView) {
         )
     };
     line(o, t!("cli.routine.title"));
-    if !r.open {
-        line(o, t!("cli.routine.off", names = list(&r.openers)));
-    }
     if r.formed.is_empty() {
         line(o, t!("cli.routine.none"));
     }
@@ -2177,6 +2174,7 @@ fn glossary_card(o: &mut String, x: &crate::client::glossary::Term) {
         .map(|f| {
             t!(match f {
                 crate::data::TagFamily::State => "glossary.family.state.name",
+                crate::data::TagFamily::Reaction => "glossary.family.reaction.name",
                 crate::data::TagFamily::Origin => "glossary.family.origin.name",
             })
         })
@@ -2606,7 +2604,17 @@ fn pass_text(p: &SortiePreview) -> String {
             let names: Vec<String> = s
                 .reactions
                 .iter()
-                .map(|r| t!("cli.route.reaction", name = r.name, n = r.n))
+                .map(|r| {
+                    t!(
+                        if r.second {
+                            "cli.route.reaction_second"
+                        } else {
+                            "cli.route.reaction"
+                        },
+                        name = r.name,
+                        n = r.n
+                    )
+                })
                 .collect();
             t!(
                 "cli.route.pass_item",

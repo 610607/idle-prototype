@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 32;
+pub const SAVE_VERSION: u32 = 33;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -944,6 +944,10 @@ pub enum Trace {
         won: bool,
         /// Fought with something passing a building gave.
         boosted: bool,
+        /// Tag reactions this fight set off (every row of the battle table), and of them how many
+        /// were rows research added (第二段反应).
+        reactions: u32,
+        second: u32,
     },
     /// 路过: a pass row of the reaction table went off for a squad (the building's origin tag).
     Pass {

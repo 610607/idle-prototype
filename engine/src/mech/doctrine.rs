@@ -374,7 +374,7 @@ mod tests {
             assert_eq!(u.def, base.def + 3);
             assert!(u.effects.iter().any(|(src, e)| *src
                 == crate::mech::report::Source::doctrine("react")
-                && *e == Sentence::rule(Switch::TagReactions)));
+                && *e == Sentence::rule(Switch::Afterglow)));
         }
     }
 

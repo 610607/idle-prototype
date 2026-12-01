@@ -47,8 +47,23 @@ pub struct Tag(u16);
 pub enum TagFamily {
     /// 状态类: a condition something is in. It stacks, and reactions use it up.
     State,
+    /// 反应牌: a reaction that just went off leaves one of these, named after it, on the target
+    /// until the round ends (docs/design-v2-one-vocabulary.md“第 5 步”). It does not stack; rows
+    /// of the reaction table can read it (第二段反应).
+    Reaction,
     /// 归属类: where something comes from. It is never used up.
     Origin,
+}
+
+impl TagFamily {
+    /// Tag order: state tags, then reaction cards (both held on a fighter), then origin tags.
+    fn rank(self) -> u8 {
+        match self {
+            TagFamily::State => 0,
+            TagFamily::Reaction => 1,
+            TagFamily::Origin => 2,
+        }
+    }
 }
 
 /// 状态类标签在队员身上留多久（`tags.json` 的 `lasts`，docs/design-v2-one-vocabulary.md
@@ -62,6 +77,8 @@ pub enum Lasts {
     /// 记在队员身上，下一仗开局就挂着，回家也不清；路线经过医疗建筑、治疗、倒下才清
     /// （`mech::routes::plan_trip`、`mech::medic`）。
     Always,
+    /// 只到这一回合结束：反应牌（反应族必写这一种；持有「余波」开关的一方打出的多留一回合）。
+    Round,
 }
 
 impl TagDef {
@@ -71,10 +88,11 @@ impl TagDef {
     }
 }
 
-/// The tag ids in tag order and how many of them are state tags. Read from the embedded file on
-/// its own, since reading the rest of the content already needs to turn tag ids into tags.
-fn tag_ids() -> &'static (Vec<String>, usize) {
-    static IDS: OnceLock<(Vec<String>, usize)> = OnceLock::new();
+/// The tag ids in tag order, how many of them are state tags and how many are held on a fighter
+/// (state tags and reaction cards). Read from the embedded file on its own, since reading the rest
+/// of the content already needs to turn tag ids into tags.
+fn tag_ids() -> &'static (Vec<String>, usize, usize) {
+    static IDS: OnceLock<(Vec<String>, usize, usize)> = OnceLock::new();
     IDS.get_or_init(|| {
         #[derive(Deserialize)]
         struct Line {
@@ -87,13 +105,68 @@ fn tag_ids() -> &'static (Vec<String>, usize) {
             "tags.json: a tag is numbered by its line"
         );
         // Stable: within a family the file order stays.
-        lines.sort_by_key(|l| l.family != TagFamily::State);
-        let states = lines
-            .iter()
-            .filter(|l| l.family == TagFamily::State)
-            .count();
-        (lines.into_iter().map(|l| l.id).collect(), states)
+        lines.sort_by_key(|l| l.family.rank());
+        let count = |f: TagFamily| lines.iter().filter(|l| l.family == f).count();
+        let states = count(TagFamily::State);
+        let held = states + count(TagFamily::Reaction);
+        (lines.into_iter().map(|l| l.id).collect(), states, held)
     })
+}
+
+/// 反应表的行 id，按表里的先后编号（`reactions.json` 的行号）。规则开关点名一行时用它
+/// （`Switch::OpenRow`），这样开关仍是一个小的、能比较的值。和标签一样，读内容之前单独读一遍
+/// 文件里的 id。
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RowId(u16);
+
+fn row_ids() -> &'static Vec<String> {
+    static IDS: OnceLock<Vec<String>> = OnceLock::new();
+    IDS.get_or_init(|| {
+        #[derive(Deserialize)]
+        struct Line {
+            id: String,
+        }
+        let lines: Vec<Line> = parse("reactions.json");
+        lines.into_iter().map(|l| l.id).collect()
+    })
+}
+
+impl RowId {
+    pub fn named(id: &str) -> Option<RowId> {
+        row_ids()
+            .iter()
+            .position(|x| x == id)
+            .map(|i| RowId(i as u16))
+    }
+
+    pub fn id(self) -> &'static str {
+        &row_ids()[self.0 as usize]
+    }
+
+    /// 这一行（`Content::reactions` 里的下标就是行号）。
+    pub fn def(self) -> &'static ReactionDef {
+        &content().reactions[self.0 as usize]
+    }
+}
+
+impl std::fmt::Debug for RowId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.id())
+    }
+}
+
+impl Serialize for RowId {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.id())
+    }
+}
+
+impl<'de> Deserialize<'de> for RowId {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let id = String::deserialize(d)?;
+        RowId::named(&id)
+            .ok_or_else(|| serde::de::Error::custom(format!("unknown reaction row {id}")))
+    }
 }
 
 impl Tag {
@@ -102,15 +175,25 @@ impl Tag {
         (0..tag_ids().0.len() as u16).map(Tag)
     }
 
-    /// Every state tag, in file order: the ones a fighter carries stacks of (`Stacks` has one
-    /// number for each).
+    /// Every state tag, in file order: the ones a fighter carries stacks of.
     pub fn states() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
         (0..tag_ids().1 as u16).map(Tag)
     }
 
+    /// Every reaction card, in file order.
+    pub fn cards() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
+        (tag_ids().1 as u16..tag_ids().2 as u16).map(Tag)
+    }
+
+    /// Every tag a fighter can hold (state tags, then reaction cards): `Stacks` has one number
+    /// for each.
+    pub fn held() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
+        (0..tag_ids().2 as u16).map(Tag)
+    }
+
     /// Every origin tag, in file order.
     pub fn origins() -> impl DoubleEndedIterator<Item = Tag> + ExactSizeIterator + Clone {
-        (tag_ids().1 as u16..tag_ids().0.len() as u16).map(Tag)
+        (tag_ids().2 as u16..tag_ids().0.len() as u16).map(Tag)
     }
 
     /// Every tag whose stacks are real stacks (not the shadow of a gauge, as the shield is).
@@ -118,9 +201,9 @@ impl Tag {
         Tag::states().filter(|t| t.def().backed_by.is_none())
     }
 
-    /// How many state tags there are (the length of a `Stacks`).
-    pub fn state_count() -> usize {
-        tag_ids().1
+    /// How many tags a fighter can hold (the length of a `Stacks`).
+    pub fn held_count() -> usize {
+        tag_ids().2
     }
 
     pub fn named(id: &str) -> Option<Tag> {
@@ -138,8 +221,11 @@ impl Tag {
 
     #[inline]
     pub fn family(self) -> TagFamily {
-        if self.idx() < tag_ids().1 {
+        let (_, states, held) = tag_ids();
+        if self.idx() < *states {
             TagFamily::State
+        } else if self.idx() < *held {
+            TagFamily::Reaction
         } else {
             TagFamily::Origin
         }
@@ -148,6 +234,23 @@ impl Tag {
     #[inline]
     pub fn is_state(self) -> bool {
         self.family() == TagFamily::State
+    }
+
+    /// A reaction card (反应牌).
+    #[inline]
+    pub fn is_card(self) -> bool {
+        self.family() == TagFamily::Reaction
+    }
+
+    /// Held on a fighter (a state tag or a reaction card): it has a place in `Stacks`.
+    #[inline]
+    pub fn is_held(self) -> bool {
+        self.idx() < tag_ids().2
+    }
+
+    /// The reaction card a row of the reaction table leaves (the card with the row's id).
+    pub fn card_of(row: &str) -> Option<Tag> {
+        Tag::named(row).filter(|t| t.is_card())
     }
 
     #[inline]
@@ -183,8 +286,10 @@ impl Tag {
         self.def().num.dot_bp as i64
     }
 
+    /// A reaction card is named after its reaction (the same text, kept once in `locales/`).
     pub fn name(self) -> String {
-        crate::l10n::tr(&format!("tag.{}.name", self.id()))
+        let kind = if self.is_card() { "reaction" } else { "tag" };
+        crate::l10n::tr(&format!("{kind}.{}.name", self.id()))
     }
 }
 
@@ -207,16 +312,16 @@ impl<'de> Deserialize<'de> for Tag {
     }
 }
 
-/// A count per state tag (stacks on a unit, stacks applied in a battle …), indexed by
-/// `Tag::idx()`: one number for each state tag of `tags.json`, however many that is (origin tags
-/// are not counted in stacks and have no place here). It is written out as a list of exactly that
-/// many numbers.
+/// A count per held tag (stacks on a unit, stacks applied in a battle …), indexed by
+/// `Tag::idx()`: one number for each state tag and each reaction card of `tags.json`, however many
+/// that is (origin tags are not counted in stacks and have no place here). It is written out as a
+/// list of exactly that many numbers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stacks(Box<[i32]>);
 
 impl Default for Stacks {
     fn default() -> Stacks {
-        Stacks(vec![0; Tag::state_count()].into_boxed_slice())
+        Stacks(vec![0; Tag::held_count()].into_boxed_slice())
     }
 }
 
@@ -262,7 +367,7 @@ impl<'de> Deserialize<'de> for Stacks {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let v = Vec::<i32>::deserialize(d)?;
         let mut out = Stacks::default();
-        for (i, x) in v.into_iter().take(Tag::state_count()).enumerate() {
+        for (i, x) in v.into_iter().take(Tag::held_count()).enumerate() {
             out.0[i] = x;
         }
         Ok(out)
@@ -1175,7 +1280,9 @@ pub struct ReactionDef {
     pub id: String,
     #[serde(default)]
     pub name: String,
-    /// 默认不开的行：地图点名才开（`maps.json` 的 `reactions`）。
+    /// 默认不开的行：相邻的行由地图点名才开（`maps.json` 的 `reactions`）；战斗里的行由研究
+    /// 加进来：持有带这一行的开关（`switch open_row`）的条令，这一方打出的反应才读它（第二段
+    /// 反应）。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dormant: bool,
     /// 场合和这一行的内容。
@@ -1357,6 +1464,42 @@ pub enum GiftTo {
 }
 
 impl ReactionDef {
+    /// 研究加的战斗里的行（第二段反应）：默认不开，条令打开。
+    pub fn by_research(&self) -> bool {
+        self.dormant && self.in_battle().is_some()
+    }
+
+    /// 这一行读的反应牌：点名的那几张；条件里写的是“落下的是一张反应牌”（`family: reaction`）
+    /// 就是全部。
+    pub fn card_reads(&self) -> Vec<Tag> {
+        let Some(s) = self.in_battle() else {
+            return Vec::new();
+        };
+        let any = s.conds.iter().any(|c| {
+            matches!(c, Check::General(g) if g.walk().iter().any(|x| matches!(
+                x,
+                condition::Condition::Event(condition::EventFilter {
+                    family: Some(TagFamily::Reaction),
+                    ..
+                })
+            )))
+        });
+        if any {
+            return Tag::cards().collect();
+        }
+        s.reads().into_iter().filter(|t| t.is_card()).collect()
+    }
+
+    /// 打开这一行的条令（研究加的行才有），按内容顺序第一条。
+    pub fn opener(&self) -> Option<&'static DoctrineDef> {
+        let me = RowId::named(&self.id)?;
+        content().doctrines.iter().find(|d| {
+            d.effects.iter().any(|s| {
+                s.does(|o| *o == sentence::Outcome::Switch(sentence::Switch::OpenRow { row: me }))
+            })
+        })
+    }
+
     /// 战斗里的一行（同一目标身上）的句式。
     pub fn in_battle(&self) -> Option<&Sentence> {
         match &self.row {
@@ -1387,7 +1530,21 @@ impl ReactionDef {
                 .all(|o| matches!(o, Outcome::Modify(m) if ok(m)))
         };
         match &self.row {
-            ReactionRow::Target(_) => bad(self.pair().is_none(), "names no pair of tags"),
+            // A base row is two tags meeting; a row research adds reads a reaction card.
+            ReactionRow::Target(s) => {
+                if self.dormant {
+                    bad(
+                        self.card_reads().is_empty(),
+                        "a row research adds reads a reaction card",
+                    );
+                    bad(
+                        s.when != sentence::When::TagLanded,
+                        "a row research adds goes off as a card lands",
+                    )
+                } else {
+                    bad(self.pair().is_none(), "names no pair of tags")
+                }
+            }
             ReactionRow::Tile(t) | ReactionRow::Adjacent(t) => {
                 let tile = self.row.occasion() == Occasion::Tile;
                 bad(
@@ -1630,6 +1787,17 @@ impl Content {
     pub fn battle_rows(&self) -> impl Iterator<Item = (&ReactionDef, &Sentence)> + Clone + '_ {
         self.rows(Occasion::Target)
             .filter_map(|r| Some((r, r.in_battle()?)))
+    }
+    /// 战斗里的行连同行号，按表里的先后。
+    pub fn battle_rows_ix(
+        &self,
+    ) -> impl Iterator<Item = (RowId, &ReactionDef, &Sentence)> + Clone + '_ {
+        self.reaction_index.by_occasion[Occasion::Target.idx()]
+            .iter()
+            .filter_map(|&i| {
+                let r = &self.reactions[i as usize];
+                Some((RowId(i), r, r.in_battle()?))
+            })
     }
     /// 战斗里的行和各自相遇的两个标签，按表里的先后。
     pub fn pairs(&self) -> impl Iterator<Item = (&ReactionDef, Tag, Tag)> + Clone + '_ {
@@ -1995,8 +2163,14 @@ fn localize(c: &mut Content) {
         crate::l10n::tr(&key)
     }
     for t in &mut c.tags {
-        t.name = text("tag", t.id.id(), "name");
-        t.desc = text("tag", t.id.id(), "desc");
+        // A reaction card is named after its reaction; what a card is, is said once for all.
+        if t.id.is_card() {
+            t.name = text("reaction", t.id.id(), "name");
+            t.desc = crate::l10n::tr("tag.card.desc");
+        } else {
+            t.name = text("tag", t.id.id(), "name");
+            t.desc = text("tag", t.id.id(), "desc");
+        }
     }
     for s in c.skills.values_mut() {
         s.name = text("skill", &s.id, "name");
@@ -2284,10 +2458,18 @@ pub fn validate() -> Vec<String> {
         )
         .chain(c.battle_rows().map(|(r, s)| (&r.id, s)));
     for (id, s) in battle {
-        for t in s.reads().into_iter().chain(s.writes()) {
+        for t in s.writes() {
             if !t.is_state() {
                 errs.push(format!(
                     "{id}: {t:?} is not a state tag, a battle cannot stack it"
+                ));
+            }
+        }
+        // A reaction card is read like a state tag (第二段反应), never put on by hand.
+        for t in s.reads() {
+            if !t.is_held() {
+                errs.push(format!(
+                    "{id}: {t:?} is not held in a battle, nothing can read it there"
                 ));
             }
         }
@@ -2301,17 +2483,38 @@ pub fn validate() -> Vec<String> {
         }
     }
     for t in &c.tags {
-        if t.id.is_state() && t.max < 1 {
+        if t.id.is_held() && t.max < 1 {
             errs.push(format!(
                 "tag {:?}: a state tag holds at least one stack",
                 t.id
             ));
         }
-        if t.id.is_state() != t.lasts.is_some() {
+        if t.id.is_held() != t.lasts.is_some() {
             errs.push(format!(
-                "tag {:?}: a state tag says how long it lasts (`lasts`), an origin tag does not",
+                "tag {:?}: a state tag or a card says how long it lasts (`lasts`), an origin tag does not",
                 t.id
             ));
+        }
+        // 反应牌: one, for the round, named after a row of the battle table.
+        if t.id.is_card() != (t.lasts == Some(Lasts::Round)) {
+            errs.push(format!(
+                "tag {:?}: a reaction card, and only a card, lasts the round",
+                t.id
+            ));
+        }
+        if t.id.is_card() {
+            if t.max != 1 {
+                errs.push(format!("tag {:?}: a reaction card does not stack", t.id));
+            }
+            if !c
+                .reaction(t.id.id())
+                .is_some_and(|r| r.in_battle().is_some())
+            {
+                errs.push(format!(
+                    "tag {:?}: a reaction card is named after a battle row",
+                    t.id
+                ));
+            }
         }
     }
     for f in &c.facilities {
@@ -2321,13 +2524,43 @@ pub fn validate() -> Vec<String> {
             }
         }
     }
+    // Rows a doctrine opens (`switch open_row`): the battle rows research adds.
+    let opened: Vec<RowId> = c
+        .doctrines
+        .iter()
+        .flat_map(|d| &d.effects)
+        .flat_map(|s| &s.then)
+        .filter_map(|o| match o {
+            sentence::Outcome::Switch(sentence::Switch::OpenRow { row }) => Some(*row),
+            _ => None,
+        })
+        .collect();
     for r in &c.reactions {
         errs.extend(r.problems());
-        if r.dormant && !matches!(r.row, ReactionRow::Adjacent(_)) {
-            errs.push(format!(
-                "reaction {}: only an adjacent row waits for a map to switch it on",
+        let opens = RowId::named(&r.id).is_some_and(|x| opened.contains(&x));
+        match &r.row {
+            // A map switches on a dormant adjacent row (`maps.json` `reactions`).
+            ReactionRow::Adjacent(_) => {}
+            // Research adds a dormant battle row; a base row leaves its card.
+            ReactionRow::Target(_) => {
+                if r.dormant != opens {
+                    errs.push(format!(
+                        "reaction {}: a battle row is dormant exactly when a doctrine opens it",
+                        r.id
+                    ));
+                }
+                if !r.dormant && Tag::card_of(&r.id).is_none() {
+                    errs.push(format!(
+                        "reaction {}: a base battle row leaves a reaction card of its name (tags.json)",
+                        r.id
+                    ));
+                }
+            }
+            _ if r.dormant => errs.push(format!(
+                "reaction {}: only an adjacent or a battle row waits to be switched on",
                 r.id
-            ));
+            )),
+            _ => {}
         }
     }
     // The tiers of one stacked tag climb.

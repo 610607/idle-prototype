@@ -1180,6 +1180,8 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
                     tile: r.tile,
                     won: r.outcome == Outcome::Victory,
                     boosted: r.boosted,
+                    reactions: fought_reactions(&trip, r.tile, false),
+                    second: fought_reactions(&trip, r.tile, true),
                 }),
         );
         tr.extend(
@@ -1198,6 +1200,18 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     let sq = state.cycle.squad_at_mut(si);
     sq.trips += 1;
     sq.last = Some(trip);
+}
+
+/// Reactions the fight at `tile` of a trip set off (only the rows research added: `second`).
+fn fought_reactions(trip: &Trip, tile: u16, second: bool) -> u32 {
+    let Some(s) = trip.chain.iter().find(|s| s.tile == tile && s.fought) else {
+        return 0;
+    };
+    s.reactions
+        .iter()
+        .filter(|(id, _)| !second || content().reaction(id).is_some_and(|x| x.by_research()))
+        .map(|(_, n)| *n)
+        .sum()
 }
 
 /// Start a trip if the squad is idle and able. Returns true if one started. A squad that has to

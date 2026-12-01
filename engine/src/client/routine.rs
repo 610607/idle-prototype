@@ -56,6 +56,7 @@ pub struct RoutineEntry {
     pub this_cycle: u32,
     pub a: SideView,
     pub b: SideView,
+    /// 开反应表的来源。第 5 步起没有这道锁，恒为空（网页界面跟上以后去掉）。
     pub switch: Vec<SourceView>,
     pub boosts: Vec<SourceView>,
     /// 在加强它的，同一个人（同一处）的并成一句。
@@ -88,9 +89,9 @@ pub struct CandidateMarks {
 /// 本局套路。
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct RoutineView {
-    /// 反应表开着没有。
+    /// 反应表开着没有。第 5 步起基本反应本来就有，恒为真（网页界面跟上以后去掉）。
     pub open: bool,
-    /// 能开反应表的学说（没开时提示去研究它）。
+    /// 能开反应表的学说。第 5 步起没有这道锁，恒为空（网页界面跟上以后去掉）。
     pub openers: Vec<String>,
     /// 现在的编队凑得齐的。
     pub formed: Vec<RoutineEntry>,
@@ -259,11 +260,7 @@ fn routine_entry(state: &GameState, x: &Routine) -> RoutineEntry {
     RoutineEntry {
         a: side(state, x.a, &x.givers_a),
         b: side(state, x.b, &x.givers_b),
-        switch: x
-            .switch
-            .iter()
-            .map(|o| source(state, o, Need::Nothing))
-            .collect(),
+        switch: Vec::new(),
         boosts_grouped: grouped(&boosts),
         boosts,
         squads: x
@@ -312,10 +309,6 @@ fn shown_marks(state: &GameState, ms: &[routine::Mark]) -> Vec<MarkView> {
 pub fn routine_view(state: &GameState) -> RoutineView {
     let c = content();
     let r = routine::routines(state);
-    let openers: Vec<String> = routine::openers()
-        .iter()
-        .filter_map(|id| c.doctrine(id).map(|d| d.name.clone()))
-        .collect();
     let formed: Vec<RoutineEntry> = r.formed.iter().map(|x| routine_entry(state, x)).collect();
     let rest = c
         .pairs()
@@ -323,8 +316,8 @@ pub fn routine_view(state: &GameState) -> RoutineView {
         .map(|(x, a, b)| entry(state, &x.id, a, b))
         .collect();
     RoutineView {
-        open: r.open,
-        openers,
+        open: true,
+        openers: Vec::new(),
         formed,
         rest,
         offers: r

@@ -151,7 +151,10 @@ impl<'a> Battle<'a> {
             Leaf::Event(e) => {
                 let tag = e.tag.is_none_or(|t| ev.names(t));
                 let reached = e.reached.is_none_or(|n| self.reached(ev, n).is_some());
-                return Some((tag && reached) as i32);
+                let family = e
+                    .family
+                    .is_none_or(|f| ev.tag.is_some_and(|t| t.family() == f));
+                return Some((tag && reached && family) as i32);
             }
             // Events are counted on the map, not in a battle.
             Leaf::Count(_) => return None,
@@ -176,6 +179,8 @@ impl<'a> Battle<'a> {
                 Some(t) => u.tags[t.idx()],
                 None => Tag::stacking().map(|t| u.tags[t.idx()]).max().unwrap_or(0),
             }),
+            Qty::Cards => per(&|u| Tag::cards().filter(|t| u.tags[t.idx()] > 0).count() as i32),
+            Qty::Def => per(&|u| u.def),
             Qty::HpPct => per(&|u| {
                 if u.max_hp <= 0 {
                     0
@@ -255,8 +260,12 @@ impl<'a> Battle<'a> {
         out
     }
 
-    /// Rule change: tags `side` just put on enemy `target` react with what it already carries
-    /// (content/reactions.json, first match per new tag). Returns (stacks consumed, tags added).
+    /// The reaction table (content/reactions.json): tags `side` just put on enemy `target` react
+    /// with what it already carries, the first row that fits each new tag. A row that goes off
+    /// leaves its reaction card on the target (反应牌, the tag with the row's id) until the round
+    /// ends — a round longer when `side` holds 余波 (`Switch::Afterglow`) — and every row research
+    /// opened for `side` that reads the card goes off in turn (第二段反应). Returns (stacks
+    /// consumed, tags added).
     pub(super) fn tag_reactions(
         &mut self,
         side: Side,
@@ -268,10 +277,7 @@ impl<'a> Battle<'a> {
     ) -> (Vec<(Tag, i32)>, Vec<Tag>) {
         let mut consumed = Vec::new();
         let mut added = Vec::new();
-        if applied.is_empty()
-            || self.units[target].side == side
-            || self.side_switch(side, Switch::TagReactions).is_none()
-        {
+        if applied.is_empty() || self.units[target].side == side {
             return (consumed, added);
         }
         for new in dedup_tags(applied) {
@@ -285,42 +291,114 @@ impl<'a> Battle<'a> {
                     .tag(new),
             );
             // The table in file order; the first row that fits this tag is the one that happens.
-            let Some((r, rule)) = self.reaction_row(&ev) else {
+            let Some((row, r, rule)) = self.reaction_rows(side, &ev).next() else {
                 continue;
             };
-            let Some((ra, rb)) = r.pair() else { continue };
             let mut cx = Cx::new(Mode::Row, actor, target).at(Some(cause), depth);
             self.perform(&mut cx, &rule.then);
+            let n = cx.n;
+            let id = self.fired(row, r, &mut cx, None, cause, depth);
             consumed.extend(cx.consumed.iter().copied());
             added.extend(cx.applied.iter().copied());
-            let (n, parts) = (cx.n, cx.bits);
-            match self.tag_reactions.iter_mut().find(|(id, _)| *id == r.id) {
-                Some(x) => x.1 += 1,
-                None => self.tag_reactions.push((r.id.clone(), 1)),
+            self.settle_row(&cx, id, depth);
+            // 反应牌, and what reads it.
+            let Some(card) = Tag::card_of(&r.id) else {
+                continue;
+            };
+            if !self.units[target].alive {
+                continue;
             }
-            let text = t!(
-                "battle.log.tag_reaction",
-                reaction = r.name,
-                name = self.units[target].name,
-                a = ra.name(),
-                b = rb.name(),
-                parts = parts.join(&t!("battle.sep.comma"))
+            let stay = self.side_switch(side, Switch::Afterglow).is_some() as u8;
+            self.units[target].tags[card.idx()] = 1;
+            self.units[target].card_until[card.idx()] = (self.round + stay) as i32;
+            let ev = Ev::of(
+                Event::new(EventKind::TagLanded)
+                    .on(target)
+                    .by(actor)
+                    .tag(card),
             );
-            let id = self.push(
-                LogKind::Tag,
-                Some(cause),
-                depth,
-                Some(actor),
-                Some(target),
-                Some(&r.id),
-                n,
-                text,
-                None,
-                vec![ra, rb],
-            );
-            self.check_death(target, id, depth + 1);
+            let second: Vec<_> = self.reaction_rows(side, &ev).collect();
+            for (row, r, rule) in second {
+                if !self.units[target].alive {
+                    break;
+                }
+                let mut cx = Cx::new(Mode::Row, actor, target)
+                    .at(Some(id), depth + 1)
+                    .event(EventKind::TagLanded, Some(card), n);
+                self.perform(&mut cx, &rule.then);
+                let id2 = self.fired(row, r, &mut cx, Some(card), id, depth + 1);
+                consumed.extend(cx.consumed.iter().copied());
+                added.extend(cx.applied.iter().copied());
+                self.settle_row(&cx, id2, depth + 1);
+            }
         }
         (consumed, added)
+    }
+
+    /// A row of the table went off (`cx` is what it did): count it against its costs and for the
+    /// report, and write the log line. `card` is the reaction card a second-stage row read.
+    fn fired(
+        &mut self,
+        row: RowId,
+        r: &ReactionDef,
+        cx: &mut Cx,
+        card: Option<Tag>,
+        cause: u32,
+        depth: u8,
+    ) -> u32 {
+        let (actor, target) = (cx.actor, cx.main);
+        self.row_uses.push((actor, row, false));
+        self.row_uses.push((target, row, true));
+        match self.tag_reactions.iter_mut().find(|(id, _)| *id == r.id) {
+            Some(x) => x.1 += 1,
+            None => self.tag_reactions.push((r.id.clone(), 1)),
+        }
+        let parts = std::mem::take(&mut cx.bits).join(&t!("battle.sep.comma"));
+        let (text, tags) = match (card, r.pair()) {
+            (None, Some((a, b))) => (
+                t!(
+                    "battle.log.tag_reaction",
+                    reaction = r.name,
+                    name = self.units[target].name,
+                    a = a.name(),
+                    b = b.name(),
+                    parts = parts
+                ),
+                vec![a, b],
+            ),
+            _ => (
+                t!(
+                    "battle.log.tag_reaction_card",
+                    reaction = r.name,
+                    name = self.units[target].name,
+                    card = card.map(Tag::name).unwrap_or_default(),
+                    parts = parts
+                ),
+                card.into_iter().collect(),
+            ),
+        };
+        self.push(
+            LogKind::Tag,
+            Some(cause),
+            depth,
+            Some(actor),
+            Some(target),
+            Some(&r.id),
+            cx.n,
+            text,
+            None,
+            tags,
+        )
+    }
+
+    /// Who a row struck may have fallen: the target, then everyone else it hurt.
+    fn settle_row(&mut self, cx: &Cx, id: u32, depth: u8) {
+        self.check_death(cx.main, id, depth + 1);
+        for &u in &cx.struck {
+            if u != cx.main {
+                self.check_death(u, id, depth + 1);
+            }
+        }
     }
 
     /// Add stacks of a tag. Returns how many stacks actually landed.

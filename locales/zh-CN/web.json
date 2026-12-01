@@ -141,7 +141,7 @@
   "research.draw.all_done": "这一轮能研究的条令都拿到了",
   "research.draw.left": "还有 {n} 条可研究；每次研究价格 +{step}",
   "research.draw.intel_source": "情报来自档案室（文员）、线索格和守城后的残留。",
-  "research.draw.reactions_first": "先拿「反应协议」：它打开标签反应表，别的条令大多接在它上面才会相乘。",
+  "research.draw.reactions_first": "反应本来就有，不用先研究。「余波」是条令图的起点：反应牌多留一回合，别的条令大多接在它后面。",
   "research.draw.unlock": "占到第 {ring} 圈的格子，研究池再多 {n} 条条令",
   "research.held.title": "本轮条令",
   "research.held.hint": "{n} 条 · 图鉴 {known}/{total}",

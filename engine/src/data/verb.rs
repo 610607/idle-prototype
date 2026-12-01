@@ -14,7 +14,7 @@
 //!   （`switch`）。
 //! - **游戏层登记的动词**：这个游戏独有的复杂动作——走命中、防御、增伤管线的一击（`damage`）、
 //!   替队友挡刀（`guard`）、再行动一次（`extra_action`）、扩散（`spread`）、增幅（`amplify`）、
-//!   离场（`leave`）、交换位置（`swap`）。
+//!   离场（`leave`）、交换位置（`swap`）、打断（`interrupt`）、把引出它的反应再打一次（`echo`）。
 //!
 //! 读内容时就把名字换成枚举（serde 按 `verb` 认），参数多了、少了、搭配不对都报错
 //! （[`Outcome::problems`]）。执行的地方按 [`Outcome::verb`] 的下标查执行函数的表（战斗里是
@@ -29,7 +29,7 @@
 
 use super::condition::Qty;
 use super::event::EventKind;
-use super::{Stat, Tag, TagBonus};
+use super::{RowId, Stat, Tag, TagBonus};
 use serde::{Deserialize, Serialize};
 
 pub use super::grammar::VerbSpec;
@@ -43,7 +43,7 @@ const fn game(name: &'static str) -> VerbSpec {
 }
 
 /// 动词登记表：下标就是 [`Outcome::verb`]。顺序和 [`Outcome`] 的变体一样（测试拦着）。
-pub const VERBS: [VerbSpec; 15] = [
+pub const VERBS: [VerbSpec; 17] = [
     general("add", true),
     general("set", true),
     general("convert", true),
@@ -59,6 +59,8 @@ pub const VERBS: [VerbSpec; 15] = [
     game("amplify"),
     game("leave"),
     game("swap"),
+    game("interrupt"),
+    game("echo"),
 ];
 
 /// 一步：一个动词和它的参数。读入时按 `verb` 认，参数由 [`Outcome::problems`] 再查一遍。
@@ -68,7 +70,8 @@ pub enum Outcome {
     // ---- 通用动词 ----
     /// 给对象的一个量加 `n`，或按 `of` 的万分比 `bp` 加（可以是负的）。能写的量：`stacks`
     /// （标签层数，`tag` 必写）、`pp`（反应点）、`shield`（护盾）、`hp`（血量：直接改，不过
-    /// 护盾、不致死）、`warden`（这一场的镇守度，一场一个，不看 `to`）。`per` 是算几次。
+    /// 护盾、不致死）、`def`（防御，这一场里一直算，不低于零）、`warden`（这一场的镇守度，一场
+    /// 一个，不看 `to`）。`per` 是算几次。
     Add {
         q: Qty,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -146,6 +149,11 @@ pub enum Outcome {
     Leave { planned: bool },
     /// 交换位置（地图上的定时句式）。
     Swap {},
+    /// 打断：主对象跳过它的下一次行动（这一回合还没动就是这一回合的，否则是下一回合的）。
+    Interrupt {},
+    /// 再打一次：把引出这一行的那条反应（事件里落下的反应牌是它的名字）的效果再做一遍，不再
+    /// 用掉标签（第二段反应“那一下效果加倍”）。
+    Echo {},
 }
 
 /// 常驻的修正（`{"verb": "modify", "what": …}`）：由用到它的规则读，不执行。
@@ -192,9 +200,13 @@ pub enum Modifier {
 #[serde(tag = "rule", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Switch {
     // 战斗里（整队共用，持有者站着就生效）
-    ChainReactions,
     Overflow,
-    TagReactions,
+    /// 余波：这一方打出的反应留下的反应牌多留一回合。
+    Afterglow,
+    /// 研究加的反应表的行（第二段反应，`dormant` 的战斗行）：这一方打出的反应读它。
+    OpenRow {
+        row: RowId,
+    },
     /// 落到自己身上的这个标签先存着，转给下一个对象。
     Absorb {
         tag: Tag,
@@ -229,6 +241,8 @@ pub enum Rel {
 pub enum Of {
     /// 收到的那个人的最大生命。
     MaxHp,
+    /// 收到的那个人的防御。
+    Def,
     /// 句式持有者的攻击。
     Atk,
     /// 事件里的那个数（`data::event::Event` 的 `n`，量是事件的 `q`，比如刚破掉的护盾）。
@@ -294,6 +308,8 @@ impl Outcome {
             Outcome::Amplify { .. } => 12,
             Outcome::Leave { .. } => 13,
             Outcome::Swap {} => 14,
+            Outcome::Interrupt {} => 15,
+            Outcome::Echo {} => 16,
         }
     }
 
@@ -341,8 +357,12 @@ impl Outcome {
                     "write either `n` or `bp` with `of`",
                 );
                 bad(
-                    of.is_some() && !matches!(q, Qty::Shield | Qty::Hp),
-                    "only `shield` and `hp` take a share of something",
+                    of.is_some() && !matches!(q, Qty::Shield | Qty::Hp | Qty::Def),
+                    "only `shield`, `hp` and `def` take a share of something",
+                );
+                bad(
+                    (*q == Qty::Def) != (*of == Some(Of::Def)),
+                    "`def` changes by a share of the defence (`of: def`), and only it does",
                 );
             }
             Outcome::Set { q, tags, n } => {
@@ -350,9 +370,15 @@ impl Outcome {
                 bad(tags.is_empty(), "name at least one tag");
                 bad(*n < 0, "`n` cannot be negative");
             }
-            Outcome::Hurt { of, .. } => bad(*of == Of::Atk, "hurt takes `max_hp` or `event`"),
+            Outcome::Hurt { of, .. } => bad(
+                matches!(of, Of::Atk | Of::Def),
+                "hurt takes `max_hp` or `event`",
+            ),
             Outcome::Heal { of, scale, .. } => {
-                bad(*of == Of::Event, "heal takes `max_hp` or `atk`");
+                bad(
+                    matches!(of, Of::Event | Of::Def),
+                    "heal takes `max_hp` or `atk`",
+                );
                 bad(
                     scale.is_some() && *of != Of::Atk,
                     "`scale` goes with `of: atk`",
@@ -457,6 +483,8 @@ mod tests {
             Outcome::Amplify { n: 1 },
             Outcome::Leave { planned: true },
             Outcome::Swap {},
+            Outcome::Interrupt {},
+            Outcome::Echo {},
         ]
     }
 

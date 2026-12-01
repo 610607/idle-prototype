@@ -65,8 +65,10 @@ fn doctrines() -> Vec<Doctrine> {
         },
         Doctrine {
             id: "chain",
-            name: "连锁：每人每次可反应两次",
-            effects: vec![Sentence::rule(Switch::ChainReactions)],
+            name: "连锁：第二段反应，那一下加倍",
+            effects: vec![Sentence::rule(Switch::OpenRow {
+                row: idle_engine::data::RowId::named("chain").unwrap(),
+            })],
         },
         Doctrine {
             id: "overflow",
@@ -75,8 +77,8 @@ fn doctrines() -> Vec<Doctrine> {
         },
         Doctrine {
             id: "react",
-            name: "标签反应表（6 条）",
-            effects: vec![Sentence::rule(Switch::TagReactions)],
+            name: "余波：反应牌多留一回合",
+            effects: vec![Sentence::rule(Switch::Afterglow)],
         },
         Doctrine {
             id: "burst",
@@ -245,7 +247,7 @@ fn main() {
             for react in [false, true] {
                 let mut effects = vec![Sentence::consume_burst(bp)];
                 if react {
-                    effects.push(Sentence::rule(Switch::TagReactions));
+                    effects.push(Sentence::rule(Switch::Afterglow));
                 }
                 effects.extend(floor.clone());
                 ds.push(Doctrine {

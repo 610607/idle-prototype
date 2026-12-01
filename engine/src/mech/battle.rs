@@ -12,7 +12,8 @@ use crate::data::sentence::{
     Check, Do, Modifier, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
 };
 use crate::data::{
-    balance, content, Cond, Gauge, Row, Stacks, Stat, Tag, TagBonus, TakenMode, Target,
+    balance, content, Cond, Gauge, ReactionDef, Row, RowId, Stacks, Stat, Tag, TagBonus, TakenMode,
+    Target,
 };
 use crate::kernel::entity::{EntityId, HIGH};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
@@ -134,6 +135,10 @@ struct Unit<'a> {
     max_pp: i32,
     alive: bool,
     tags: Stacks,
+    /// The last round each reaction card on this unit stays (`TagFamily::Reaction`).
+    card_until: Stacks,
+    /// Actions this unit will skip (打断, `interrupt`).
+    skip: i32,
     charge: Stacks,
     stats: Vec<i32>,
     skills: Vec<String>,
@@ -180,6 +185,8 @@ impl<'a> Unit<'a> {
             max_pp: spec.pp,
             alive: true,
             tags: Stacks::default(),
+            card_until: Stacks::default(),
+            skip: 0,
             charge: Stacks::default(),
             stats: spec.stats.clone(),
             skills: spec.skills.clone(),
@@ -247,6 +254,9 @@ struct Battle<'a> {
     consumed: Stacks,
     warden_gain: i32,
     tag_reactions: Vec<(String, u32)>,
+    /// Rows of the reaction table gone off, for their costs: (who, row, false) for the one who set
+    /// it off this round, (who, row, true) for the one it happened to this wave.
+    row_uses: Vec<(usize, RowId, bool)>,
     /// Reactions each unit has made to the current action.
     reacted: Vec<u8>,
 }
@@ -284,6 +294,7 @@ impl<'a> Battle<'a> {
             consumed: Stacks::default(),
             warden_gain: 0,
             tag_reactions: Vec::new(),
+            row_uses: Vec::new(),
             reacted: Vec::new(),
         }
     }
@@ -444,6 +455,7 @@ impl<'a> Battle<'a> {
                 r
             });
             self.reacted = vec![0; self.units.len()];
+            self.row_uses.clear();
             for spec in wave {
                 self.spawn(spec, Side::Enemy);
             }
@@ -492,7 +504,14 @@ impl<'a> Battle<'a> {
                     u.ap = u.max_ap;
                     u.pp = u.max_pp;
                     u.resonance_used = false;
+                    // 反应牌 stay to the end of their round.
+                    for card in Tag::cards() {
+                        if u.card_until[card.idx()] < r as i32 {
+                            u.tags[card.idx()] = 0;
+                        }
+                    }
                 }
+                self.row_uses.retain(|x| x.2);
                 if self.rec() {
                     self.push(
                         LogKind::Round,
@@ -524,6 +543,28 @@ impl<'a> Battle<'a> {
                         safety += 1;
                         if !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
                             break;
+                        }
+                        // 打断: this action is lost.
+                        if self.units[actor].skip > 0 {
+                            self.units[actor].skip -= 1;
+                            self.units[actor].ap -= 1;
+                            if self.rec() {
+                                let text =
+                                    t!("battle.log.interrupted", name = self.units[actor].name);
+                                self.push(
+                                    LogKind::Tag,
+                                    None,
+                                    0,
+                                    None,
+                                    Some(actor),
+                                    None,
+                                    0,
+                                    text,
+                                    None,
+                                    vec![],
+                                );
+                            }
+                            continue;
                         }
                         match self.choose(actor) {
                             Some(Choice::Skill {
@@ -1127,6 +1168,77 @@ mod tests {
                 .any(|e| e.source.as_deref() == Some("conductor")),
             "conductor should fire"
         );
+    }
+
+    /// 基本反应不用研究；打出来留下同名的反应牌；研究加的行（打开了的一方）读这张牌接着打出。
+    #[test]
+    fn reactions_leave_cards_that_research_rows_read() {
+        // The vanguard shocks; a foe that starts eroded short-circuits (`backflow` reads it).
+        let erosion = Tag::named("erosion").unwrap();
+        let row = content().reaction("backflow").unwrap();
+        assert!(row.by_research());
+        let card = Tag::card_of("short_circuit").unwrap();
+        assert_eq!(row.card_reads(), vec![card]);
+        let run = |open: bool| {
+            let mut allies = squad();
+            if open {
+                for u in allies.iter_mut() {
+                    u.effects.push((
+                        "test".into(),
+                        Sentence::rule(Switch::OpenRow {
+                            row: RowId::named(&row.id).unwrap(),
+                        }),
+                    ));
+                }
+            }
+            let mut inp = input(
+                allies,
+                vec![vec![enemy_spec("lamp_ghoul", 3, 10_000)]],
+                true,
+            );
+            inp.enemy_tags = vec![(erosion, 4)];
+            simulate(&inp)
+        };
+        let fired = |r: &BattleReport, id: &str| r.reactions.iter().any(|(x, _)| x == id);
+        let closed = run(false);
+        assert!(fired(&closed, "short_circuit"), "{:?}", closed.reactions);
+        assert!(
+            !fired(&closed, &row.id),
+            "a research row waits to be opened"
+        );
+        assert!(closed
+            .log
+            .iter()
+            .any(|e| e.snap.iter().any(|u| u.tags[card.idx()] > 0)));
+        let open = run(true);
+        assert!(fired(&open, &row.id), "{:?}", open.reactions);
+    }
+
+    /// 导电甲打断：固守的敌人挨了震荡，跳过下一次行动。
+    #[test]
+    fn conductive_armor_interrupts() {
+        let fortify = Tag::named("fortify").unwrap();
+        // Every hit shocks (the 电击操典 doctrine's sentence).
+        let mut v = ally("vanguard", "op:1");
+        for s in &content().doctrine("shock_drill").unwrap().effects {
+            v.effects.push(("test".into(), s.clone()));
+        }
+        let mut inp = input(
+            vec![v],
+            vec![vec![enemy_spec("lamp_ghoul", 3, 10_000)]],
+            true,
+        );
+        inp.enemy_tags = vec![(fortify, 2)];
+        let r = simulate(&inp);
+        assert!(
+            r.reactions.iter().any(|(x, _)| x == "conductive_armor"),
+            "{:?}",
+            r.log.iter().map(|e| &e.text).collect::<Vec<_>>()
+        );
+        let foe = r.log[0].snap.iter().find(|u| u.side == Side::Enemy);
+        let name = foe.map(|u| u.name.clone()).unwrap_or_default();
+        let skipped = t!("battle.log.interrupted", name = name);
+        assert!(r.log.iter().any(|e| e.text == skipped));
     }
 
     #[test]

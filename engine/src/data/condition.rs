@@ -12,7 +12,7 @@
 
 use super::grammar;
 use super::vocab::Game;
-use super::Tag;
+use super::{Tag, TagFamily};
 use serde::{Deserialize, Serialize};
 
 pub use grammar::Cmp;
@@ -35,6 +35,8 @@ pub enum Qty {
     /// 标签层数（`tag`，不写是对象身上层数最高的那种可叠加标签）。战斗里，`of`：自己、对象、
     /// 我方、敌方。
     Stacks,
+    /// 身上有几张反应牌（几种反应留下的，牌不叠层）。战斗里，`of` 同上。
+    Cards,
     /// 资源存量（`id` 是 `resources.json` 的 id）。
     Res,
     /// 经历计数（`id` 是计数的名字，`counters.json` 或标签定义的 `received_counter`），
@@ -61,6 +63,8 @@ pub enum Qty {
     Pp,
     /// 护盾。
     Shield,
+    /// 防御（句式的 `add` 能按比例改，这一场里一直算）。
+    Def,
     /// 这一场守城攒下的镇守度（一场一个数，不看 `of`）。
     Warden,
     // ---- 游戏层登记的：地图上（这一轮的局面） ----
@@ -152,12 +156,13 @@ impl Qty {
         const UNITS: &[Whom] = &[Own, Target, Allies, Foes];
         match self {
             Qty::Stacks => (B, P::OptTag, UNITS),
+            Qty::Cards => (B, P::None, UNITS),
             Qty::Res => (M, P::Id, &[]),
             Qty::Counter => (M, P::Id, &[Roster]),
             Qty::HpPct => (BM, P::None, &[Own, Target, Allies, Foes, Roster]),
             Qty::Foes | Qty::Wave | Qty::Round | Qty::Defending => (B, P::None, &[]),
             Qty::Cat => (B, P::Id, &[Target]),
-            Qty::Hp | Qty::Pp | Qty::Shield => (B, P::None, UNITS),
+            Qty::Hp | Qty::Pp | Qty::Shield | Qty::Def => (B, P::None, UNITS),
             Qty::Warden => (B, P::None, &[]),
             Qty::Owned | Qty::Won | Qty::StoppedAt => (M, P::Tile, &[]),
             Qty::Built => (M, P::OptId, &[]),
@@ -191,7 +196,7 @@ impl Qty {
     pub fn writable(self) -> bool {
         matches!(
             self,
-            Qty::Stacks | Qty::Hp | Qty::Pp | Qty::Shield | Qty::Warden
+            Qty::Stacks | Qty::Hp | Qty::Pp | Qty::Shield | Qty::Def | Qty::Warden
         )
     }
 }
@@ -221,8 +226,8 @@ impl Whom {
     }
 }
 
-/// 眼前这件事（战斗里）：和这个标签有关；把对象身上某个标签推到了这么多层。写了几样就要
-/// 几样都对。
+/// 眼前这件事（战斗里）：和这个标签有关；把对象身上某个标签推到了这么多层；说的标签是这一族
+/// 的（`"family": "reaction"`：落下的是一张反应牌）。写了几样就要几样都对。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EventFilter {
@@ -230,6 +235,8 @@ pub struct EventFilter {
     pub tag: Option<Tag>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reached: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<TagFamily>,
 }
 
 #[cfg(test)]

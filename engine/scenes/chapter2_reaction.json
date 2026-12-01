@@ -1,5 +1,5 @@
 {
-  "_doc": "Tutorial chapter two opens: the gate H7 is won, the marksman joined, the reaction doctrine is held; the next fight east (the patrol drone at I7) can set off the first reaction.",
+  "_doc": "Tutorial chapter two opens: the gate H7 is won, the marksman joined (reactions need no doctrine); the next fight east (the patrol drone at I7) can set off the first reaction.",
   "map": "tutorial",
   "elapsed_secs": 540,
   "departments": ["dispatch_office"],

@@ -1,12 +1,12 @@
 [
-  {"id": "react", "icon": "trait-resonance", "rarity": 1, "links": ["ionize", "bloodhound", "etch", "spall", "burst"], "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "tag_reactions"}]}]},
+  {"id": "react", "icon": "trait-resonance", "rarity": 1, "links": ["ionize", "bloodhound", "etch", "spall", "burst"], "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "afterglow"}]}]},
   {"id": "ionize", "icon": "tag-mark", "rarity": 1, "links": ["react", "bloodhound"], "effects": [{"when": "tag_consumed", "if": {"event": {"tag": "shock"}}, "who": "event", "do": [{"verb": "convert", "to": "mark", "n": 1}]}]},
   {"id": "bloodhound", "icon": "tag-erosion", "rarity": 2, "links": ["react", "ionize", "etch"], "effects": [{"when": "tag_consumed", "if": {"event": {"tag": "mark"}}, "who": "event", "do": [{"verb": "convert", "to": "erosion", "n": 2}]}]},
   {"id": "etch", "icon": "tag-shock", "rarity": 1, "links": ["react", "bloodhound"], "effects": [{"when": "tag_tick", "if": {"event": {"tag": "erosion"}}, "who": "event", "do": [{"verb": "convert", "to": "shock", "n": 1}]}]},
   {"id": "spall", "icon": "tag-fortify", "rarity": 1, "links": ["react", "ionize"], "effects": [{"when": "tag_consumed", "if": {"event": {"tag": "fortify"}}, "who": "event", "do": [{"verb": "convert", "to": "shock", "n": 1}]}]},
   {"id": "burst", "icon": "trait-burst", "rarity": 2, "links": ["react", "overflow"], "effects": [{"when": "tag_consumed", "who": "event", "do": [{"verb": "hurt", "bp": 300, "of": "max_hp", "per": "consumed_stack"}]}]},
   {"id": "overflow", "icon": "wave", "rarity": 2, "links": ["react", "burst"], "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "overflow"}]}]},
-  {"id": "chain", "icon": "trait-conductor", "rarity": 3, "level": 2, "links": [], "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "chain_reactions"}]}]},
+  {"id": "chain", "icon": "trait-conductor", "rarity": 3, "level": 2, "links": ["react", "backflow", "execute"], "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "open_row", "row": "chain"}]}]},
   {"id": "field_dressing", "icon": "skill-patch", "rarity": 1, "links": [], "effects": [{"when": "round_start", "who": "own", "do": [{"verb": "heal", "bp": 300, "of": "max_hp", "to": "own"}]}]},
   {"id": "plating", "icon": "trait-shield", "rarity": 1, "links": [], "effects": [{"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "hp": 12, "def": 3}]}]},
   {"id": "overclock", "icon": "trait-bolt", "rarity": 2, "level": 2, "links": ["react"], "effects": [{"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "atk": 3, "spd": 2}]}]},
@@ -18,5 +18,7 @@
   {"id": "siphon", "icon": "skill-bloom", "rarity": 2, "ring": 4, "links": ["react", "burst"], "effects": [{"when": "tag_consumed", "who": "event", "do": [{"verb": "heal", "bp": 400, "of": "max_hp", "per": "consumed_stack", "to": "own"}]}]},
   {"id": "veteran_kit", "icon": "trait-gear", "rarity": 2, "ring": 4, "links": [], "effects": [{"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "hp": 20, "atk": 4, "def": 2}]}]},
   {"id": "bulwark", "icon": "tag-shield", "rarity": 2, "ring": 5, "links": ["spall"], "effects": [{"when": "enter", "who": "own", "do": [{"verb": "add", "q": "shield", "bp": 2000, "of": "max_hp", "to": "own"}]}]},
+  {"id": "backflow", "icon": "skill-bloom", "rarity": 2, "ring": 2, "links": ["react", "chain"], "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "open_row", "row": "backflow"}]}]},
+  {"id": "execute", "icon": "skill-snipe", "rarity": 2, "ring": 3, "links": ["react", "chain", "ionize"], "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "open_row", "row": "execute"}]}]},
   {"id": "cascade", "icon": "tag-overload", "rarity": 3, "ring": 5, "links": ["react", "ionize", "etch"], "effects": [{"when": "tag_landed", "if": {"event": {"tag": "shock"}}, "who": "event", "do": [{"verb": "convert", "to": "erosion", "n": 1}]}]}
 ]

@@ -162,15 +162,14 @@ pub fn ladder(team: &[UnitSpec], pool: &[Vec<Enc>]) -> Score {
             ));
         }
     }
-    // `loop` on the command line: the reaction table plus the two transmutes that close the
-    // shock → mark → erosion loop (the strongest stack in the doctrine probe).
+    // `loop` on the command line: the two transmutes that close the shock → mark → erosion loop
+    // (the strongest stack in the doctrine probe; the reaction table is always on).
     if std::env::args().any(|a| a == "loop") {
-        use idle_engine::data::sentence::{Sentence, Switch, When};
+        use idle_engine::data::sentence::{Sentence, When};
         let tag = |id: &str| Tag::named(id).unwrap_or_else(|| panic!("loop: no tag {id}"));
         let (shock, mark, erosion) = (tag("shock"), tag("mark"), tag("erosion"));
         for s in specs.iter_mut() {
             for e in [
-                Sentence::rule(Switch::TagReactions),
                 Sentence::transmute(When::TagConsumed, shock, mark, 1),
                 Sentence::transmute(When::TagConsumed, mark, erosion, 2),
             ] {
@@ -178,13 +177,13 @@ pub fn ladder(team: &[UnitSpec], pool: &[Vec<Enc>]) -> Score {
             }
         }
     }
-    // `react` on the command line: the prototype tag-reaction table is on for the squad.
+    // `react` on the command line: the squad's reaction cards stay a round longer (余波).
     if std::env::args().any(|a| a == "react") {
         for s in specs.iter_mut() {
             s.effects.push((
                 "reactions".into(),
                 idle_engine::data::sentence::Sentence::rule(
-                    idle_engine::data::sentence::Switch::TagReactions,
+                    idle_engine::data::sentence::Switch::Afterglow,
                 ),
             ));
         }

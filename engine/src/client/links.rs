@@ -322,7 +322,31 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
     let sides = match &r.row {
         ReactionRow::Target(_) => match r.pair() {
             Some((a, b)) => pair(a, b),
-            None => vec![],
+            // 第二段反应：打开它的条令；读一种反应牌的，再加上碰出那种反应的两个标签。
+            None => {
+                let mut v: Vec<LinkSide> = r
+                    .opener()
+                    .map(|d| LinkSide {
+                        tag: None,
+                        name: t!("glossary.link.side_research"),
+                        who: vec![Carrier {
+                            kind: "squad",
+                            name: d.name.clone(),
+                            term: None,
+                            detail: String::new(),
+                            line: d.name.clone(),
+                            now: state.cycle.holds_doctrine(&d.id),
+                        }],
+                    })
+                    .into_iter()
+                    .collect();
+                if let [card] = r.card_reads()[..] {
+                    if let Some((a, b)) = content().reaction(card.id()).and_then(|x| x.pair()) {
+                        v.extend(pair(a, b));
+                    }
+                }
+                v
+            }
         },
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match x.meet {
             Meet::Pair(a, b) => pair(a, b),

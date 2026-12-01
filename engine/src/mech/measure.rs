@@ -50,6 +50,8 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         | Qty::Hp
         | Qty::Pp
         | Qty::Shield
+        | Qty::Def
+        | Qty::Cards
         | Qty::Warden => None,
         Qty::TilesOwned => n(cy
             .tiles()

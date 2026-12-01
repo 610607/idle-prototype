@@ -36,7 +36,8 @@ fn gain(then: &[Outcome]) -> Gain {
 }
 
 /// The rows of one occasion that are in force this cycle: every row that is not `dormant`, and
-/// the dormant ones the fixed map switches on.
+/// the dormant ones the fixed map switches on. The battle rows research adds (第二段反应) are all
+/// listed: whether one goes off is the holder side's switch (`switch open_row`), fight by fight.
 pub fn rows(cy: &Cycle, at: Occasion) -> impl Iterator<Item = &'static ReactionDef> + '_ {
     let on: &'static [String] = cy
         .map
@@ -45,7 +46,7 @@ pub fn rows(cy: &Cycle, at: Occasion) -> impl Iterator<Item = &'static ReactionD
         .map_or(&[], |m| m.reactions.as_slice());
     content()
         .rows(at)
-        .filter(move |r| !r.dormant || on.contains(&r.id))
+        .filter(move |r| !r.dormant || r.in_battle().is_some() || on.contains(&r.id))
 }
 
 /// The origin tags of the building working on a tile of ours (none on a tile in alert).

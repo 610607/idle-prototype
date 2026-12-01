@@ -20,10 +20,12 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("AllyTargeted", &["effects::act", "verbs::emit"]),
     ("AllyHit", &["effects::after_hit", "verbs::emit"]),
     ("AllyLowHp", &["effects::after_hit", "verbs::emit"]),
-    // 反应表（每个新落下的标签一次）、攻击者的“推到几层”、本方的规则改变、反应技能。
+    // 反应表（每个新落下的标签一次，每张留下的反应牌一次）、攻击者的“推到几层”、本方的规则
+    // 改变、反应技能。
     (
         "TagLanded",
         &[
+            "effects::tag_reactions",
             "effects::tag_reactions",
             "effects::act",
             "effects::settle",

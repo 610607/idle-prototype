@@ -91,7 +91,7 @@
       { "id": "dispatch_office", "when": { "all": [{ "count": "dispatched", "at_least": 5 }, { "not": { "read": "won", "tile": "H7", "at_least": 1 } }] }, "hint": true },
       { "id": "routes", "when": { "all": [{ "read": "department", "id": "dispatch_office", "at_least": 1 }, { "not": { "read": "won", "tile": "H7", "at_least": 1 } }] }, "hint": true },
       { "id": "gate_stop", "when": { "all": [{ "read": "stopped_at", "tile": "H7", "at_least": 1 }, { "not": { "read": "won", "tile": "H7", "at_least": 1 } }] }, "hint": true },
-      { "id": "gate_won", "when": { "read": "won", "tile": "H7", "at_least": 1 }, "give": { "candidate": { "class": "marksman", "free": true, "joins": true }, "doctrine": "react", "resources": { "medicine": 15 } }, "hint": true },
+      { "id": "gate_won", "when": { "read": "won", "tile": "H7", "at_least": 1 }, "give": { "candidate": { "class": "marksman", "free": true, "joins": true }, "resources": { "medicine": 15 } }, "hint": true },
       { "id": "observer_joined", "when": { "count": "hired", "at_least": 2 }, "after": "gate_won", "hint": true },
       { "id": "first_reaction", "when": { "read": "reactions", "at_least": 1 }, "after": "gate_won", "hint": true },
       { "id": "archive", "when": { "read": "owned", "tile": "J7", "at_least": 1 }, "give": { "tile": "J7", "facility": "archive", "staff": 6, "resources": { "intel": 10 } }, "hint": true },

@@ -123,9 +123,12 @@ pub struct Cost {
     pub ap: i32,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub pp: i32,
-    /// 每回合最多几次；共用“每回合一次”计数器的句式写同一个数。
+    /// 每回合最多几次。反应表的行：同一个出手的人每回合最多打出几次（`mech::listen`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub per_round: Option<u8>,
+    /// 反应表的行：对同一个目标一场最多打出几次。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_target: Option<u8>,
 }
 
 fn is_zero(v: &i32) -> bool {
@@ -380,6 +383,7 @@ fn event_tag(tag: Tag) -> Condition {
     Condition::Event(EventFilter {
         tag: Some(tag),
         reached: None,
+        family: None,
     })
 }
 
@@ -415,9 +419,9 @@ fn pair(xs: &[Condition]) -> Option<Check> {
 
 fn quick(c: &Condition) -> Option<Check> {
     if let Condition::Event(e) = c {
-        return match (e.tag, e.reached) {
-            (Some(tag), None) => Some(Check::EventTag { tag }),
-            (None, Some(n)) => Some(Check::AnyTagReached { n }),
+        return match (e.tag, e.reached, e.family) {
+            (Some(tag), None, None) => Some(Check::EventTag { tag }),
+            (None, Some(n), None) => Some(Check::AnyTagReached { n }),
             _ => None,
         };
     }
@@ -490,6 +494,7 @@ fn back(c: &Check) -> Option<Condition> {
         Check::AnyTagReached { n } => Condition::Event(EventFilter {
             tag: None,
             reached: Some(*n),
+            family: None,
         }),
         Check::Kind { cat } => Condition::Read(Reading {
             q: Qty::Cat,
