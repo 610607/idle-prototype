@@ -226,6 +226,64 @@ fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Optio
     targets.first().map(|(_, t)| vec![*t])
 }
 
+/// 路过 (docs/design-v2-one-vocabulary.md 第 4 步): a standing route with one building of ours put
+/// in front of it, when the preview says the loop does better that way: it wins where it did
+/// not, or it wins as before, fights as many, comes back healthier and takes at most a fifth
+/// longer. Tried: for each origin tag the reaction table has a pass row for, the building of
+/// ours carrying it nearest to the route's first tile (not already on the route).
+fn with_building(e: &Engine, squad: u32, r: Vec<u16>) -> Vec<u16> {
+    use idle_engine::client::api::SortiePreview;
+    use idle_engine::data::{content, Occasion, ReactionRow};
+    let won = |p: &SortiePreview| {
+        p.ok && p.stopped.is_none()
+            && p.outcome == Some(idle_engine::mech::report::Outcome::Victory)
+    };
+    let fights = |p: &SortiePreview| p.steps.iter().filter(|s| s.fought).count();
+    let base = e.preview_sortie(squad, &r, true);
+    if !base.ok {
+        return r;
+    }
+    let cy = &e.state.cycle;
+    let Some(&first) = r.first() else {
+        return r;
+    };
+    let mut tried: Vec<u16> = Vec::new();
+    for row in content().rows(Occasion::Pass) {
+        if !matches!(row.row, ReactionRow::Pass(_)) {
+            continue;
+        }
+        let near = (0..cy.tile_count() as u16)
+            .filter(|&t| {
+                !base.route.contains(&t)
+                    && !tried.contains(&t)
+                    && idle_engine::mech::reactions::pass_rows(cy, t).any(|x| x.id == row.id)
+            })
+            .min_by_key(|&t| (board::manhattan(t, first), t));
+        if let Some(t) = near {
+            tried.push(t);
+        }
+    }
+    let mut best: Option<(Vec<u16>, SortiePreview)> = None;
+    for t in tried {
+        let mut anchors = vec![t];
+        anchors.extend(r.iter().copied());
+        let p = e.preview_sortie(squad, &anchors, true);
+        if !won(&p) {
+            continue;
+        }
+        let bar = best.as_ref().map_or(&base, |b| &b.1);
+        let better = if !won(bar) {
+            true
+        } else {
+            fights(&p) >= fights(bar) && p.hp_pct > bar.hp_pct && p.minutes * 5 <= base.minutes * 6
+        };
+        if better {
+            best = Some((anchors, p));
+        }
+    }
+    best.map_or(r, |b| b.0)
+}
+
 /// The nearest tile next to the territory a one-fight dispatch wins (none: route as usual).
 fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
     let v = e.view();
@@ -469,6 +527,7 @@ impl Bot {
             let wall = sq.last.as_ref().and_then(|l| l.stopped.as_ref());
             if !sq.members.is_empty() && (stale || wall.is_some()) {
                 if let Some(r) = route_for(self.policy.deep_first, self.policy.rings, e, s.id) {
+                    let r = with_building(e, s.id, r);
                     let hand = if self.by_hand(e) && sq.running.is_none() {
                         dispatch_for(e, s.id)
                     } else {

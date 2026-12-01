@@ -359,17 +359,31 @@ struct Fights {
     edge: Tally,
     /// 环线 put away because the ground they come back to fell into alert (`event.trip.parked`).
     parked: u32,
+    /// 路过: route fights in all and those fought with something passing a building gave; how
+    /// often each origin tag's pass rows went off.
+    routed: u32,
+    boosted: u32,
+    passes: BTreeMap<String, u32>,
 }
 
 impl Fights {
     fn step(&mut self, traces: &[Trace], deepest: i32) {
         for tr in traces {
             match *tr {
-                Trace::Route { tile, won, .. } => match ring(tile) - deepest {
-                    ..=0 => self.inner.add(won),
-                    1 => self.front.add(won),
-                    _ => self.deep.add(won),
-                },
+                Trace::Route {
+                    tile, won, boosted, ..
+                } => {
+                    self.routed += 1;
+                    self.boosted += boosted as u32;
+                    match ring(tile) - deepest {
+                        ..=0 => self.inner.add(won),
+                        1 => self.front.add(won),
+                        _ => self.deep.add(won),
+                    }
+                }
+                Trace::Pass { tag, .. } => {
+                    *self.passes.entry(tag.id().to_string()).or_default() += 1;
+                }
                 Trace::Surge { tile, held, .. } => {
                     if ring(tile) <= deepest - 2 {
                         self.inside.add(held);
@@ -404,6 +418,19 @@ impl Fights {
         };
         m.insert("surge_lost.all".into(), lost(&all));
         m.insert("squad.parked.count".into(), Some(self.parked as f64));
+        // 路过: every origin tag the reaction table has a pass row for, zero when it never went
+        // off; the share of route fights fought with what passing gave.
+        for r in idle_engine::data::content().rows(idle_engine::data::Occasion::Pass) {
+            if let idle_engine::data::ReactionRow::Pass(p) = &r.row {
+                let id = p.tag.id().to_string();
+                let n = self.passes.get(&id).copied().unwrap_or(0);
+                m.insert(format!("pass.n.{id}"), Some(n as f64));
+            }
+        }
+        m.insert(
+            "pass.fight_share".into(),
+            (self.routed > 0).then(|| self.boosted as f64 / self.routed as f64),
+        );
     }
 }
 
