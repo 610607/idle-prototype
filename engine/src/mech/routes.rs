@@ -599,10 +599,10 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             s.force = false;
         }
     }
-    // 暗轨调防: the first trip of a standing route based on an outpost takes the way there on
-    // top; a one-off from an outpost takes it every time.
+    // 暗轨调防: the first lap of a standing route based on an outpost takes the way there on
+    // top (a one-off going first leaves it for that lap).
     let deploy = if squad.once.is_some() {
-        outpost(&state.cycle, &route).unwrap_or(0) * b.deploy_step_secs
+        0
     } else if squad.deploy {
         if let Some(s) = state.squad_mut(squad_id) {
             s.deploy = false;

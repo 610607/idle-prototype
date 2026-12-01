@@ -14,10 +14,10 @@ use idle_engine::client::api::Engine;
 use idle_engine::client::textui::session::Entry;
 use idle_engine::data::unlocks::{parse_label, System};
 use idle_engine::data::{board, hooks};
-use idle_engine::mech::advance;
 use idle_engine::mech::intent::Command;
+use idle_engine::mech::routes;
 use idle_engine::mech::script;
-use idle_engine::mech::state::{StopKind, Trace};
+use idle_engine::mech::state::{Trace, WaitKind};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -28,7 +28,7 @@ const DEVICE: &str = "walk";
 
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
-pub const MILESTONES: [&str; 42] = [
+pub const MILESTONES: [&str; 41] = [
     "first_dispatch",
     "first_win",
     "first_claim",
@@ -39,7 +39,6 @@ pub const MILESTONES: [&str; 42] = [
     "first_short",
     "dispatch_office",
     "office_founded",
-    "first_advance",
     "residents",
     "striker",
     "striker_hired",
@@ -152,18 +151,27 @@ pub const CHAPTER3: [&str; 15] = [
     "tide_held",
 ];
 
-/// Milestones that are the player's own first command of a kind: the command's name.
-const BY_COMMAND: [(&str, &str); 9] = [
-    ("first_dispatch", "dispatch"),
-    ("first_route", "set_route"),
+/// Milestones that are the player's own first command of a kind: the command's kind
+/// ([`kind`]: the name, a sortie split into going once and going round).
+const BY_COMMAND: [(&str, &str); 8] = [
+    ("first_dispatch", "sortie_once"),
+    ("first_route", "sortie_loop"),
     ("first_pick", "pick_doctrine"),
     ("first_equip", "equip"),
     ("first_claim", "claim"),
     ("first_heal", "heal"),
     ("office_founded", "found_department"),
-    ("first_advance", "advance"),
     ("striker_hired", "hire"),
 ];
+
+/// A command's kind for [`BY_COMMAND`]: its name, with 出击 split into once and round.
+fn kind(cmd: &Command) -> String {
+    match cmd {
+        Command::Sortie { repeat: false, .. } => "sortie_once".into(),
+        Command::Sortie { repeat: true, .. } => "sortie_loop".into(),
+        _ => idle_engine::client::textui::cmd_name(cmd),
+    }
+}
 
 /// Milestones that are `script` entries of the map (the entry id is the milestone).
 const BY_SCRIPT: [&str; 32] = [
@@ -443,26 +451,35 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         }
     }
     // The etcher's erosion stays on: the hint asks for a route past the clinic. The bot takes the
-    // shortest way over its own ground from a medical building to a fight it would win.
+    // shortest way over its own ground from a medical building to a fight it would win, as a
+    // standing route (循环出击); once it has served (the gear came), it calls the squad home
+    // (召回) and goes on one trip at a time.
+    let v = e.view();
     if script::fired(&e.state, "etched") && !script::fired(&e.state, "gear") {
         if let Some(route) = clinic_route(e, sq) {
-            did |= try_cmd(e, walk, Command::SetRoute { squad: sq, route });
+            did |= try_cmd(
+                e,
+                walk,
+                Command::Sortie {
+                    squad: sq,
+                    anchors: route,
+                    repeat: true,
+                },
+            );
         }
+    } else if script::fired(&e.state, "gear")
+        && v.squads[0].loop_route.len() + v.squads[0].route.len() > 0
+        && !v.squads[0].once
+    {
+        did |= try_cmd(e, walk, Command::Recall { squad: sq });
     }
-    // 推进 (`advance`): toward the gate once the squad would win it, else toward the next tile
-    // to win by `ORDER`. An order that stopped in front of a fight is dismissed first
-    // (`stop_advance`), then the bot heals (above) and picks again.
+    // 出击一趟: to the wall once the squad would get through the road to it in one go, else to
+    // the next tile to win by `ORDER` (the way there filled in by the engine). One at a time:
+    // the next when the squad is home.
     let v = e.view();
-    if let Some(st) = v.squads[0].advance.as_ref().and_then(|a| a.stop.as_ref()) {
-        if matches!(st.kind, StopKind::LowHp | StopKind::Hurt) {
-            walk.short(now);
-        }
-        did |= try_cmd(e, walk, Command::StopAdvance { squad: sq });
+    if v.squads[0].running.is_some() || v.squads[0].once {
+        return did;
     }
-    let v = e.view();
-    let current = v.squads[0].advance.as_ref().map(|a| a.target);
-    // A wall once the squad would get through the road to it in one go (the same test the route
-    // bot used): the order then takes it a tile per trip.
     let mut wall = None;
     for (w, before, wait) in WALLS {
         let (w, before) = (parse_label(w).unwrap(), parse_label(before).unwrap());
@@ -472,52 +489,30 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         if !v.tiles[w as usize].revealed || v.tiles[w as usize].enemies.is_empty() {
             continue;
         }
-        let pg = e.preview_advance(sq, w);
-        if !pg.ok {
-            // Cleared already: the next wall.
+        if routes::cleared(&e.state.cycle, w) {
+            // Won already: the next wall.
             continue;
         }
-        let road = e.preview_route(sq, &[before, w]);
-        if pg.ok && pg.can_go && road.ok && road.stopped.is_none() {
-            wall = Some(w);
+        let road = e.preview_sortie(sq, &[before, w], false);
+        if road.ok && road.stopped.is_none() && road.wait.is_none() {
+            wall = Some(vec![before, w]);
         }
         break;
     }
-    // Before the dispatch office there is no 推进: the same targets, one trip at a time by hand,
-    // to the first tile on the way that still has a fight (it has to be next to the territory).
-    if !v.shows(System::Routes) {
-        if v.squads[0].running.is_some() {
-            return did;
-        }
-        let target = match wall {
-            Some(w) => Some(w),
-            None => frontier(e, walk, now),
-        };
-        let first = target
-            .and_then(|t| advance::path(&e.state, sq, t))
-            .and_then(|way| {
-                way.into_iter()
-                    .find(|&i| !advance::cleared(&e.state.cycle, i))
-            });
-        if let Some(tile) = first {
-            let p = e.preview_route(sq, &[tile]);
-            if p.ok && p.stopped.is_none() {
-                did |= try_cmd(e, walk, Command::Dispatch { squad: sq, tile });
-            }
-        }
-        return did;
-    }
-    let gate_go = wall.is_some();
-    let h7 = wall.unwrap_or(0);
-    let want = if gate_go {
-        Some(h7)
-    } else if current.is_some() {
-        None
-    } else {
-        frontier(e, walk, now)
+    let anchors = match wall {
+        Some(w) => Some(w),
+        None => frontier(e, walk, now).map(|t| vec![t]),
     };
-    if let Some(tile) = want.filter(|t| Some(*t) != current) {
-        did |= try_cmd(e, walk, Command::Advance { squad: sq, tile });
+    if let Some(anchors) = anchors {
+        did |= try_cmd(
+            e,
+            walk,
+            Command::Sortie {
+                squad: sq,
+                anchors,
+                repeat: false,
+            },
+        );
     }
     did
 }
@@ -791,7 +786,7 @@ fn clinic_route(e: &mut Engine, sq: u32) -> Option<Vec<u16>> {
     }
     ways.sort_by_key(|w| w.len());
     ways.into_iter().find(|w| {
-        let p = e.preview_route(sq, w);
+        let p = e.preview_sortie(sq, w, true);
         p.ok && p.stopped.is_none()
             && p.outcome == Some(idle_engine::mech::report::Outcome::Victory)
     })
@@ -820,14 +815,15 @@ fn frontier(e: &mut Engine, walk: &mut Walk, now: i64) -> Option<u16> {
         .collect();
     targets.sort_by_key(|t| rank(*t));
     for tile in targets {
-        let p = e.preview_advance(sq, tile);
+        let p = e.preview_sortie(sq, &[tile], false);
         if !p.ok {
             continue;
         }
-        if let Some(st) = &p.stop {
-            if matches!(st.kind, StopKind::LowHp | StopKind::Hurt) {
-                walk.short(now);
-            }
+        let hurt = p.wait.as_ref().is_some_and(|w| w.kind == WaitKind::Hurt);
+        if (p.stopped.is_some() && p.low_hp) || hurt {
+            walk.short(now);
+        }
+        if p.stopped.is_some() || p.wait.is_some() {
             continue;
         }
         return Some(tile);
@@ -930,11 +926,7 @@ fn play_with(seed: u64, think: i64, limit: i64, start: i64, skip_guard: bool) ->
         })
         .collect();
     for (k, name) in BY_COMMAND {
-        if let Some(x) = walk
-            .journal
-            .iter()
-            .find(|x| idle_engine::client::textui::cmd_name(&x.cmd) == name)
-        {
+        if let Some(x) = walk.journal.iter().find(|x| kind(&x.cmd) == name) {
             walk.at.insert(k, x.t);
         }
     }
@@ -1161,7 +1153,7 @@ pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
                     x.t
                 ));
             }
-            let name = idle_engine::client::textui::cmd_name(&x.cmd);
+            let name = kind(&x.cmd);
             e.command(&x.cmd).map_err(|err| {
                 format!(
                     "command {} of {} (t={} s, {}) was refused: {err}\n  {}",

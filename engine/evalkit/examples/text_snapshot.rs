@@ -20,9 +20,10 @@ fn json<T: serde::Serialize>(x: &T) -> String {
 fn refusals() -> Vec<Command> {
     let mut v = textui::samples();
     v.extend([
-        Command::SetRoute {
+        Command::Sortie {
             squad: 999,
-            route: vec![0],
+            anchors: vec![0],
+            repeat: true,
         },
         Command::Garrison {
             op: 999,
@@ -81,7 +82,7 @@ fn snapshot(o: &mut String, e: &mut Engine, label: &str, seen: &mut u32) {
                 o,
                 "## route {}\n{}",
                 s.id,
-                json(&e.preview_route(s.id, &s.route))
+                json(&e.preview_sortie(s.id, &s.anchors, !s.once))
             )
             .unwrap();
         }

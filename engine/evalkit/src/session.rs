@@ -780,9 +780,10 @@ mod tests {
     fn unreadable_or_mixed_sessions_are_refused() {
         let root = tmp("refuse");
         let d = |name: &str| root.join(name);
-        fake(&d("p2"), 2, "a", 0, true);
+        let other = proto::PROTOCOL + 1;
+        fake(&d("p2"), other, "a", 0, true);
         let err = load(&d("p2")).err().unwrap();
-        assert!(err.contains("protocol 2"), "{err}");
+        assert!(err.contains(&format!("protocol {other}")), "{err}");
         assert!(replay_dirs(&[d("p2")], 1).is_err());
 
         fake(&d("open"), proto::PROTOCOL, "a", 0, false);

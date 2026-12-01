@@ -311,7 +311,7 @@ fn winnable(e: &Engine, deepest: i32, ahead: i32) -> Option<f64> {
                 .map(|n| vec![n, i])
         };
         let Some(route) = route else { continue };
-        let p = e.preview_route(squad, &route);
+        let p = e.preview_sortie(squad, &route, true);
         if !p.ok {
             continue;
         }
@@ -446,7 +446,7 @@ impl Medic {
             .state
             .cycle
             .squads()
-            .filter(|s| s.last.as_ref().is_some_and(|l| l.stop_hp))
+            .filter(|s| s.wait.is_some() || s.last.as_ref().is_some_and(|l| l.stop_hp))
             .count() as f64;
         self.stopped_h += stopped * (t_h - self.last_h).max(0.0);
         self.last_h = t_h;

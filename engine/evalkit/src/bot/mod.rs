@@ -152,7 +152,7 @@ fn idle(v: &View, o: &OpView) -> bool {
 fn ring_for(e: &Engine, squad: u32, tile: u16) -> Option<Vec<u16>> {
     let mut best: Option<(usize, Vec<u16>)> = None;
     for r in idle_engine::mech::routes::rings(&e.state.cycle, tile) {
-        let p = e.preview_route(squad, &r);
+        let p = e.preview_sortie(squad, &r, true);
         if !(p.ok
             && p.closed
             && p.stopped.is_none()
@@ -201,7 +201,7 @@ fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Optio
                 return Some(r);
             }
         }
-        let p = e.preview_route(squad, &[*t]);
+        let p = e.preview_sortie(squad, &[*t], true);
         if p.ok
             && p.stopped.is_none()
             && p.outcome
@@ -211,7 +211,7 @@ fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Optio
             return Some(vec![*t]);
         }
         for n in board::neighbors(*t) {
-            let p = e.preview_route(squad, &[n, *t]);
+            let p = e.preview_sortie(squad, &[n, *t], true);
             if p.ok
                 && p.stopped.is_none()
                 && p.outcome
@@ -246,8 +246,9 @@ fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
         .collect();
     targets.sort();
     targets.into_iter().map(|(_, t)| t).find(|t| {
-        let p = e.preview_route(squad, &[*t]);
-        p.ok && p.steps.first().is_some_and(|s| s.fought)
+        let p = e.preview_sortie(squad, &[*t], false);
+        p.ok && p.route.len() == 1
+            && p.steps.first().is_some_and(|s| s.fought)
             && p.outcome == Some(idle_engine::mech::report::Outcome::Victory)
     })
 }
@@ -474,15 +475,23 @@ impl Bot {
                         None
                     };
                     if let Some(tile) = hand {
-                        let _ = self.act(e, &Command::Dispatch { squad: s.id, tile });
-                    } else if self.by_hand(e) && sq.running.is_some() {
-                        // Out on a dispatch: the next one when it is back.
-                    } else if r != sq.route {
                         let _ = self.act(
                             e,
-                            &Command::SetRoute {
+                            &Command::Sortie {
                                 squad: s.id,
-                                route: r,
+                                anchors: vec![tile],
+                                repeat: false,
+                            },
+                        );
+                    } else if self.by_hand(e) && sq.running.is_some() {
+                        // Out on a dispatch: the next one when it is back.
+                    } else if r != sq.route && r != sq.anchors {
+                        let _ = self.act(
+                            e,
+                            &Command::Sortie {
+                                squad: s.id,
+                                anchors: r,
+                                repeat: true,
                             },
                         );
                     }
@@ -823,9 +832,10 @@ impl Bot {
             .copied()
             .unwrap_or(0);
         (self.policy.dispatch && done < HAND_DISPATCHES)
-            || !e.allows(&Command::SetRoute {
+            || !e.allows(&Command::Sortie {
                 squad: 0,
-                route: vec![0],
+                anchors: vec![0],
+                repeat: true,
             })
     }
 

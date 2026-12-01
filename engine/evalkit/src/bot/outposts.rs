@@ -47,7 +47,7 @@ fn mainland(e: &Engine, n: usize) -> Vec<bool> {
 
 /// A preview that wins every fight on the way and does not stop.
 fn wins(e: &Engine, squad: u32, route: &[u16]) -> Option<usize> {
-    let p = e.preview_route(squad, route);
+    let p = e.preview_sortie(squad, route, true);
     (p.ok && p.stopped.is_none() && p.outcome == Some(Outcome::Victory))
         .then(|| p.steps.iter().filter(|s| s.fought).count())
 }
@@ -147,7 +147,7 @@ impl Bot {
             .squads
             .iter()
             .rev()
-            .find(|s| super::manned(s) && s.advance.is_none() && !s.once)
+            .find(|s| super::manned(s) && !s.once)
             .map(|s| s.id)
         else {
             return;
@@ -173,9 +173,10 @@ impl Bot {
             if wins(e, squad, &route).is_none() {
                 continue;
             }
-            let cmd = Command::SetRoute {
+            let cmd = Command::Sortie {
                 squad,
-                route: route.clone(),
+                anchors: route.clone(),
+                repeat: true,
             };
             if self.act(e, &cmd).is_ok() {
                 let corridor = route[..route.len() - 1].to_vec();
@@ -210,7 +211,9 @@ impl Bot {
             if o.parked <= WAIT {
                 return true;
             }
+            // Given up: call the squad home (the ring put away goes) before routing it anew.
             self.outpost = None;
+            let _ = self.act(e, &Command::Recall { squad });
             return false;
         }
         o.parked = 0;
@@ -267,8 +270,17 @@ impl Bot {
                 .find(|r| wins(e, squad, r).is_some())
         });
         match route {
-            Some(r) if r == sq.route => true,
-            Some(r) => self.act(e, &Command::SetRoute { squad, route: r }).is_ok(),
+            Some(r) if r == sq.route || r == sq.anchors => true,
+            Some(r) => self
+                .act(
+                    e,
+                    &Command::Sortie {
+                        squad,
+                        anchors: r,
+                        repeat: true,
+                    },
+                )
+                .is_ok(),
             None => {
                 self.outpost = None;
                 false

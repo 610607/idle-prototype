@@ -2,7 +2,7 @@
 {"t":0,"cmd":{"cmd":"set_rule","rule":"auto_claim","on":true}}
 {"t":0,"cmd":{"cmd":"set_rule","rule":"auto_recruit","on":true}}
 {"t":0,"cmd":{"cmd":"set_rule","rule":"auto_counter","on":true}}
-{"t":0,"cmd":{"cmd":"set_route","squad":4,"route":[97]}}
+{"t":0,"cmd":{"cmd":"sortie","squad":4,"anchors":[97],"repeat":true}}
 {"t":0,"cmd":{"cmd":"upgrade","track":"arms"}}
 {"t":86400,"cmd":{"cmd":"claim_task","task":"route"}}
 {"t":86400,"cmd":{"cmd":"claim","tile":97}}
@@ -14,7 +14,7 @@
 {"t":345600,"cmd":{"cmd":"claim_task","task":"research"}}
 {"t":345600,"cmd":{"cmd":"claim_task","task":"garrison"}}
 {"t":345600,"cmd":{"cmd":"research"}}
-{"t":345600,"cmd":{"cmd":"set_route","squad":4,"route":[96]}}
+{"t":345600,"cmd":{"cmd":"sortie","squad":4,"anchors":[96],"repeat":true}}
 {"t":432000,"cmd":{"cmd":"claim_task","task":"hire"}}
 {"t":432000,"cmd":{"cmd":"pick_doctrine","doctrine":"burst"}}
 {"t":432000,"cmd":{"cmd":"claim","tile":96}}

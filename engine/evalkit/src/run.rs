@@ -1002,7 +1002,7 @@ mod tests {
         for c in [
             "leave_map",
             "found_department",
-            "advance",
+            "sortie",
             "heal",
             "set_med_line",
             "choose_map",
