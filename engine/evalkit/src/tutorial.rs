@@ -230,6 +230,11 @@ pub struct Walk {
     pub lone_loses_gate: bool,
     /// Seconds played when the walk stopped (the chapter's end, or the limit).
     pub end: i64,
+    /// This walk skips the guard buildings chapter three teaches (barricade and outpost) and
+    /// only garrisons someone: the tide must not be held that way ([`play_without_guard`]).
+    pub skip_guard: bool,
+    /// Tides lost before the walk stopped.
+    pub tides_lost: i32,
 }
 
 impl Walk {
@@ -699,7 +704,7 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
     if script::fired(&e.state, "tide_warning") {
         let v = e.view();
         if let Some(target) = v.tide.first().map(|x| x.tile) {
-            if v.tiles[target as usize].usage == hooks::HOUSING {
+            if !walk.skip_guard && v.tiles[target as usize].usage == hooks::HOUSING {
                 did |= build(e, walk, target, "barricade");
             }
             let v = e.view();
@@ -714,7 +719,7 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
                 .filter(|x| x.owned && x.district == d && x.usage == hooks::HOUSING)
                 .find(|x| x.former.as_deref() != Some(hooks::HOUSING))
                 .map(|x| x.i);
-            if let (false, Some(tile)) = (guarded, spot) {
+            if let (false, Some(tile), false) = (guarded, spot, walk.skip_guard) {
                 did |= build(e, walk, tile, "outpost");
             }
             let v = e.view();
@@ -839,6 +844,16 @@ pub fn play(seed: u64, think: i64, limit: i64) -> Walk {
 /// walk stopped. A multi-cycle run (`eval run --start tutorial`) plays the tutorial before `T0`,
 /// so that the random map after it starts at `T0` like every other measured game.
 pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) {
+    play_with(seed, think, limit, start, false)
+}
+
+/// [`play`] without the guard buildings of chapter three: everything else as taught, the
+/// garrison included. The tide is meant to be lost that way (the chapter teaches the guard).
+pub fn play_without_guard(seed: u64, think: i64, limit: i64) -> Walk {
+    play_with(seed, think, limit, T0, true).0
+}
+
+fn play_with(seed: u64, think: i64, limit: i64, start: i64, skip_guard: bool) -> (Walk, Engine) {
     let mut e = Engine::new_map(
         seed,
         start,
@@ -849,6 +864,7 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
     e.state.trace = Some(Vec::new());
     let mut walk = Walk {
         lowest_hp_pct: 100,
+        skip_guard,
         ..Default::default()
     };
     let gate = parse_label("H7").unwrap();
@@ -901,6 +917,7 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
         }
     }
     walk.end = t.min(limit);
+    walk.tides_lost = e.state.cycle.stats.surges_lost;
     walk.journal = e
         .state
         .trace
@@ -1348,6 +1365,26 @@ mod tests {
         assert!(won.unwrap() <= 1200, "{won:?}");
         // Every accepted command is in the journal.
         assert_eq!(w.journal.len() as u32, w.commands);
+    }
+
+    /// Chapter three's tide needs what the chapter teaches: with the barricade and the outpost
+    /// (and someone garrisoned) the first tide holds; garrisoning alone loses it again and again.
+    #[test]
+    fn the_tide_needs_the_guard() {
+        for seed in [0, 3, 7] {
+            let w = play(seed, 5, 1800);
+            let warn = w.at["tide_warning"];
+            assert_eq!(w.tides_lost, 0, "seed {seed}: {w:?}");
+            assert!(w.at.contains_key("guard_tier") && w.at.contains_key("garrisoned"));
+            let bare = play_without_guard(seed, 5, warn + 200);
+            assert!(!bare.at.contains_key("guard_tier"), "seed {seed}");
+            assert!(bare.at.contains_key("garrisoned"), "seed {seed}");
+            assert!(
+                !bare.at.contains_key(END),
+                "seed {seed}: held without the guard"
+            );
+            assert!(bare.tides_lost >= 3, "seed {seed}: {}", bare.tides_lost);
+        }
     }
 
     /// A walk that starts earlier plays the same game, shifted (`eval run --start tutorial`
