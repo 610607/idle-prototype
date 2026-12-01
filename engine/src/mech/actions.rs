@@ -659,21 +659,8 @@ pub fn dispatch(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
     }
     crate::mech::routes::validate(state, &members, &[tile])?;
     crate::mech::routes::exclusive(state, squad, &[tile])?;
-    // One trip to a tile next door: it has to touch ground of ours that is not in alert (going
-    // further is 推进, `mech::advance`).
-    let cy = &state.cycle;
-    if cy.is_owned(tile) || !board::neighbors(tile).any(|n| cy.is_owned(n) && !cy.is_alert(n)) {
-        return Err(t!("err.dispatch_far", tile = board::label(tile)));
-    }
-    // Where routes walk through claimable tiles, there is nothing to fight there: claim it.
-    if crate::mech::routes::passes_claimable(&state.cycle) && state.cycle.is_claimable(tile) {
-        return Err(t!("err.dispatch_claimable", tile = board::label(tile)));
-    }
-    // Like a route, the downed stay home (`mech::medic`); with nobody standing there is no trip.
-    if state.cycle.member_ops(squad).all(|o| o.fighter().down) {
-        let name = state.cycle.squad(squad).map(|s| s.name.clone());
-        return Err(t!("err.squad_all_down", squad = name.unwrap_or_default()));
-    }
+    // A tile next door, not one to claim instead, somebody standing.
+    crate::mech::routes::dispatch_ready(state, squad, tile)?;
     let s = state.squad_mut(squad).unwrap();
     s.route = vec![tile];
     s.once = true;

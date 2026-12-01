@@ -41,6 +41,26 @@ pub fn passes_claimable(cy: &crate::mech::state::Cycle) -> bool {
         .is_some_and(|m| m.pass_claimable)
 }
 
+/// Whether `squad` may be dispatched to `tile` (`actions::dispatch`), past the checks every route
+/// makes: the tile is next to ground of ours that is not in alert (going further is 推进,
+/// `mech::advance`), it is not one routes walk through as claimable (claim it instead), and
+/// somebody in the squad is standing (the downed stay home, `mech::medic`). The text client lists
+/// dispatch targets with it.
+pub fn dispatch_ready(state: &GameState, squad: u32, tile: u16) -> Result<(), String> {
+    let cy = &state.cycle;
+    if cy.is_owned(tile) || !board::neighbors(tile).any(|n| cy.is_owned(n) && !cy.is_alert(n)) {
+        return Err(t!("err.dispatch_far", tile = board::label(tile)));
+    }
+    if passes_claimable(cy) && cy.is_claimable(tile) {
+        return Err(t!("err.dispatch_claimable", tile = board::label(tile)));
+    }
+    if cy.member_ops(squad).all(|o| o.fighter().down) {
+        let name = cy.squad(squad).map(|s| s.name.clone());
+        return Err(t!("err.squad_all_down", squad = name.unwrap_or_default()));
+    }
+    Ok(())
+}
+
 /// Whether lingering tags stay on from one route fight to the next now: the map says so and the
 /// script entry it names has fired (`MapDef::carry_tags`).
 pub fn carries_tags(state: &GameState) -> bool {

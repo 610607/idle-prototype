@@ -21,6 +21,29 @@ fn map_of(state: &GameState) -> Option<&'static MapDef> {
     content().map(state.cycle.map.as_deref()?)
 }
 
+/// The fixed map's goal tiles: those its script and ending wait to see won (the tutorial's gate,
+/// the nest), in script order then the ending's. None on a random map.
+pub fn goal_tiles(state: &GameState) -> Vec<u16> {
+    use crate::data::condition::{Qty, Reading};
+    let Some(m) = map_of(state) else {
+        return vec![];
+    };
+    m.script
+        .iter()
+        .map(|x| &x.when)
+        .chain(m.ending.as_ref().map(|x| &x.when))
+        .flat_map(|c| c.walk())
+        .filter_map(|c| match c {
+            Condition::Read(Reading {
+                q: Qty::Won,
+                tile: Some(t),
+                ..
+            }) => Some(*t),
+            _ => None,
+        })
+        .collect()
+}
+
 fn met(state: &GameState, c: &Condition) -> bool {
     crate::mech::measure::holds(state, c)
 }

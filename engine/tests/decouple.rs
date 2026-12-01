@@ -87,10 +87,7 @@ const RUNS: &[&str] = &["battle::simulate", "field::stage", "sim::forecast"];
 
 /// 客户端里直接跑规则的地方（文件、所在函数、调了什么），只许删不许加。后面写的是方案里搬走它
 /// 的那一步。
-const CLIENT_RUNS: &[(&str, &str, &str)] = &[
-    // 文字版菜单里“反击能不能解除告急”的试跑（第 7 步，改用 Engine::dry_run 或机制层的判断）。
-    ("src/client/textui.rs", "menu", "state.clone()"),
-];
+const CLIENT_RUNS: &[(&str, &str, &str)] = &[];
 
 fn files(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap() {

@@ -462,7 +462,8 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 4 | 完成：新文件 `preview.rs`（预演组）：`route`（试走路线）、`claim`（占格以后）、`garrison`（守军候选，排好序）、`advance`（推进令）、`laps`（整圈连算）、`verdict` 和 `Verdict`/`Lap`/`LapsPreview`；守一次来潮改名 `field::surge` 留在战场组（规章和 `preview_surge` 用）；重放一场是 `routes::replay`。`field::preview`、`Ask`、`Forecast` 删掉；`claim` 的测试从 `defense` 挪到 `preview`。`view.rs` 只改了待办里的一处调用（`preview::claim`）。`UPWARD` 清零，`CLIENT_RUNS` 少 11 行，`RUNS` 去掉已经不存在的 `field::preview` |
 | 5 | 完成：新文件 `outlook.rs`（编排组）：读数 `Metrics`/`metrics`、逐项判断 `changes`（每项是 `Change { kind, before, after, better }`）、`dry_run`（复制局面、执行命令、往后推潮汐表）。`api.rs` 留 `pub use outlook::Metrics`，`Engine::dry_run` 只给每一项起名字、排数的格式（`t!`、`fmt_rate`）；现在往后的潮汐表仍由客户端的缓存传进去。`CLIENT_RUNS` 少 3 行，剩第 7 步的 1 行 |
 | 6 | 完成：治疗档位 `medic::heal_plan`（`HealView`/`HealStep` 挪进 `medic`，`view` 留 `pub use`）；建筑升级加成 `layout::level_bp(cy, level)`（`grade_bp` 改用它）；定制条件 `economy::customize_enough(dc, 职业)`（`actions::customize` 的两处判断也改用它；按表本该叫 `customize_blockers`，但视图和命令要的都只是“这个职业人手够不够”，一个布尔够用）；换一批 `doctrine::can_reroll`（`reroll` 改用它，视图只多一个“局在进行”）；经历进度 `operative::growth`；人才进度 `economy::talent_progress`（连同 `talent_threshold`、`rift_talent_threshold`、`rift_talent_pct`，`hour_step` 也改用前两个）；政策可选 `economy::policy_open`（视图里两处共用；`trust_policy`、`policy_offered` 从 `actions` 挪进 `economy`，`actions` 留 `pub use`）。没搬：总部状态里的 `sealed_slots`（和 `actions` 里封存的判断是同一条算式，不在表里，留给第 8 步拆 `actions` 时一起放）。文字快照、文字版输出、`eval golden` 前后一致，清单不变 |
-| 6 到 13 | 未开始（第 12 步设计者定为不做） |
+| 7 | 完成：派遣的三条条件（挨着没告急的己方格、不是该占的格、有人站着）合成 `routes::dispatch_ready`，`actions::dispatch` 在路线检查之后调它，文字版 `dispatch_options` 用它筛候选（挑哪几个、怎么排留在客户端）；目标格是 `script::goal_tiles`；菜单里的反击试跑改成 `outlook::counter_lifts`（编排组：副本上执行反击命令，看这一格还告不告急），客户端不再复制局面。`CLIENT_RUNS` 清空 |
+| 8 到 13 | 未开始（第 12 步设计者定为不做） |
 
 ## 第二阶段：引擎层、数据层、规则层可以拿去做别的游戏（2026-11-30 定）
 

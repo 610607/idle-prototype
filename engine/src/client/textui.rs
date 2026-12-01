@@ -2403,30 +2403,23 @@ fn chain_text(p: &RoutePreview) -> String {
 
 /// One-tile targets a squad standing by can be dispatched to, nearest first, with the preview.
 fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
-    // Nobody standing: the dispatch would be refused (`actions::dispatch`).
-    if e.state.cycle.member_ops(squad).all(|o| o.fighter().down) {
-        return vec![];
-    }
     let v = e.view();
-    // Where routes walk through claimable tiles, a dispatch there is refused: claim it instead.
-    let pass = crate::mech::routes::passes_claimable(&e.state.cycle);
     // Tiles next to the territory with enemies: the ones not claimable yet first, then claimable
     // ones (fighting there again still brings loot, which pays for the next claim), and walls
-    // (a fight the squad would turn down) last.
+    // (a fight the squad would turn down) last. Only those a dispatch would take
+    // (`routes::dispatch_ready`: next door, not one to claim instead, somebody standing).
     let mut targets: Vec<(bool, bool, i32, u16)> = vec![];
-    // Next to ground of ours that is not in alert (`actions::dispatch`).
-    let cy = &e.state.cycle;
-    let near: Vec<bool> = (0..cy.tile_count() as u16)
-        .map(|i| board::neighbors(i).any(|n| cy.is_owned(n) && !cy.is_alert(n)))
+    let near: Vec<&crate::client::view::TileView> = v
+        .tiles
+        .iter()
+        .filter(|x| {
+            x.revealed
+                && x.terrain != "barrier"
+                && !x.enemies.is_empty()
+                && crate::mech::routes::dispatch_ready(&e.state, squad, x.i).is_ok()
+        })
         .collect();
-    for x in v.tiles.iter().filter(|x| {
-        x.revealed
-            && !x.owned
-            && !(pass && x.claimable)
-            && x.terrain != "barrier"
-            && !x.enemies.is_empty()
-            && near[x.i as usize]
-    }) {
+    for x in near {
         let p = e.preview_route(squad, &[x.i]);
         if !p.ok {
             continue;
@@ -2437,7 +2430,7 @@ fn dispatch_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
     targets.sort();
     // A fixed map's goals (the tiles its script and ending wait to see won: the tutorial's gate,
     // the nest) are always listed once next to the territory: the hints send the player there.
-    let goals = goal_tiles(e);
+    let goals = crate::mech::script::goal_tiles(&e.state);
     if let Some(g) = targets.iter().position(|t| goals.contains(&t.3)) {
         if g >= DISPATCH_SHOWN {
             let t = targets.remove(g);
@@ -2524,7 +2517,7 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
         .and_then(|s| s.advance.as_ref())
         .filter(|a| a.stop.is_none())
         .map(|a| a.target);
-    let goals = goal_tiles(e);
+    let goals = crate::mech::script::goal_tiles(&e.state);
     let cy = &e.state.cycle;
     let mut targets: Vec<(bool, usize, usize, u16)> = vec![];
     for x in v.tiles.iter().filter(|x| {
@@ -2585,34 +2578,6 @@ fn advance_options(e: &mut Engine, squad: u32) -> Vec<(u16, String)> {
 
 /// Most advance targets listed per squad.
 const ADVANCE_SHOWN: usize = 4;
-
-/// The fixed map's goal tiles: those its script and ending wait to see won (the tutorial's gate, the nest).
-fn goal_tiles(e: &Engine) -> Vec<u16> {
-    use crate::data::condition::{Condition, Qty, Reading};
-    let Some(m) = e
-        .state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|id| content().map(id))
-    else {
-        return vec![];
-    };
-    m.script
-        .iter()
-        .map(|x| &x.when)
-        .chain(m.ending.as_ref().map(|x| &x.when))
-        .flat_map(|c| c.walk())
-        .filter_map(|c| match c {
-            Condition::Read(Reading {
-                q: Qty::Won,
-                tile: Some(t),
-                ..
-            }) => Some(*t),
-            _ => None,
-        })
-        .collect()
-}
 
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let v = e.view();
@@ -2764,9 +2729,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     // Counters the auto rule did not take (it only takes predicted wins).
     let mut hopeless = vec![];
     for x in v.tiles.iter().filter(|x| x.alert) {
-        let mut copy = Engine::from_state(e.state.clone());
-        let ok = copy.command(&Command::Counter { tile: x.i }).is_ok();
-        if !(ok && !copy.view().tiles[x.i as usize].alert) {
+        if !crate::mech::outlook::counter_lifts(&e.state, x.i) {
             hopeless.push(x.i);
             continue;
         }

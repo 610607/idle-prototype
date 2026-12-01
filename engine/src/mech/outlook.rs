@@ -286,6 +286,14 @@ pub struct Outlook {
     pub tide_after: Vec<TideEntry>,
 }
 
+/// 反击 `tile` 能不能解除告急：在局面的副本上执行反击命令，命令被接受并且之后这一格不再告急。
+/// 不动 `state`。文字版拿它挑菜单里的反击和“守不住就放弃”。
+pub fn counter_lifts(state: &GameState, tile: u16) -> bool {
+    let mut copy = state.clone();
+    let ok = commands::apply(&mut copy, &Command::Counter { tile }).is_ok();
+    ok && !copy.cycle.is_alert(tile)
+}
+
 /// 在局面的副本上执行 `cmd`，说会变什么；`tide` 是现在往后的潮汐表（`sim::forecast`，客户端
 /// 有缓存）。命令被拒绝时是原因。不动 `state`。
 pub fn dry_run(state: &GameState, tide: &[TideEntry], cmd: &Command) -> Result<Outlook, String> {
