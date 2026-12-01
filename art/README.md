@@ -139,3 +139,8 @@ node art/tools/flat.mjs     渲染 flat/samples.json → out/flat/<配方>.png�
 ## 16×16 图标（`../icons/`）
 
 现有图标还是旧的“民防 × 锈蚀”风格，格式和工具见 `icons/README.md`，翻新放在头像之后。
+
+## 3D 等轴地形、沉降圆章与像素九宫格 UI 贴图（`parts/terrain` & `out/ui`）
+
+- **`recipes/terrain.json` → `out/terrain/`**：5 类 3D 石崖地块（`slab-dist1`、`slab-dist2`、`slab-wild`、`slab-rift`、`slab-fog`，`74×60`，顶面精确 `64×32` 2:1 等轴网格）、8 类街区规划沉降浮雕圆章（`tok-*`）、格缝正负铆钉（`pin-plus` / `pin-minus`）及 3D 火漆印章（`wax-seal`）。
+- **`out/ui/`**：同色板像素阶梯切角九宫格边框贴图（`parchment.png` 旧羊皮纸卷宗、`stone.png` 黑石铜钉条、`niche.png` 暗石肖像龛、`seal-btn.png` 朱砂按键、`bone-btn.png` 骨白按键）。
