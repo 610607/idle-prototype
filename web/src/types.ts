@@ -725,6 +725,29 @@ export interface RoutineView {
   candidates: { id: number; marks: RoutineMark[] }[];
 }
 
+/** 研究三选一的一张牌对一支小队的影响 (engine `client/impact.rs`). */
+export interface ImpactLine {
+  squad: string;
+  /** The card's line: the reading that moved most, or why it does nothing for this squad. */
+  text: string;
+  change: { reading: 'win' | 'waves' | 'lost' | 'rounds' | 'dealt' | 'reactions'; before: number; after: number; better: boolean } | null;
+  /** After the pick: "一队：打完掉血 从 A 到 B". */
+  delta: string | null;
+}
+
+export interface OfferImpact {
+  id: string;
+  lines: ImpactLine[];
+  combos: { kind: 'lights' | 'half' | 'boost'; reactions: string[]; names: string[]; text: string }[];
+  /** Nothing for any squad and nothing for the routines: the card says the team cannot use it now. */
+  idle: boolean;
+}
+
+export interface ImpactView {
+  offers: OfferImpact[];
+  none: string | null;
+}
+
 export interface ResearchView {
   cost: number;
   step: number;

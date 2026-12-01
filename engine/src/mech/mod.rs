@@ -14,6 +14,7 @@ pub mod defense;
 pub mod doctrine;
 pub mod economy;
 pub mod field;
+pub mod impact;
 pub mod intent;
 pub mod layout;
 pub mod mapgen;

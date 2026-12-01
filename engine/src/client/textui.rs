@@ -2035,6 +2035,21 @@ fn marks_suffix(marks: Option<&Vec<crate::client::routine::MarkView>>) -> String
     }
 }
 
+/// 研究的牌对现在的队伍有什么影响（每支小队一句，套路上的几句；用不上的写原因），接在菜单那一行
+/// 后面。和网页的牌上写的一样（`client::impact`）。
+fn impact_suffix(v: &crate::client::impact::ImpactView, id: &str) -> String {
+    let Some(o) = v.offers.iter().find(|x| x.id == id) else {
+        return String::new();
+    };
+    let mut l: Vec<String> = o.combos.iter().map(|c| c.text.clone()).collect();
+    l.extend(o.lines.iter().map(|x| x.text.clone()));
+    l.extend(v.none.clone());
+    if l.is_empty() {
+        return String::new();
+    }
+    t!("cli.menu.impact", list = l.join(&t!("cli.menu.impact_sep")))
+}
+
 /// Full skill and trait text (with equipment), candidates, the stash, facilities, policies, the
 /// 总部 page (organisation, rules, special operatives, sealed items, past cycles), the 知识库
 /// and the command reference.
@@ -2582,6 +2597,12 @@ const ADVANCE_SHOWN: usize = 4;
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     let v = e.view();
     let routine = e.routine();
+    // Only while there are offers to pick from (it fights each offer out once per squad).
+    let impact = if v.research.offers.is_empty() {
+        Default::default()
+    } else {
+        e.research_impact()
+    };
     let mut m: Vec<Item> = vec![];
     if v.phase != Phase::Active {
         for p in &v.previews {
@@ -2616,10 +2637,10 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 } else {
                     t!("cli.menu.links", links = list(&o.links_held))
                 };
-                let marks = routine.offers.iter().find(|x| x.id == o.id);
+                // The routine marks (补全/加强) are said in the impact, in words.
                 m.push(Item {
                     label: t!("cli.menu.pick", name = o.name, links = links, desc = o.desc)
-                        + &marks_suffix(marks.map(|x| &x.marks)),
+                        + &impact_suffix(&impact, &o.id),
                     cmd: Command::PickDoctrine {
                         doctrine: o.id.clone(),
                     },

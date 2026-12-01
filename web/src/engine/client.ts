@@ -7,6 +7,7 @@ import { setBoard } from '../board';
 import { setResources } from '../resources';
 import type {
   RoutineView,
+  ImpactView,
   AdvancePreview,
   Balance,
   BattleReport,
@@ -273,6 +274,11 @@ export class Game {
   /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers and candidates. */
   routine(): RoutineView {
     return JSON.parse(this.engine.routine()) as RoutineView;
+  }
+
+  /** 研究三选一每张牌对现在的队伍有什么影响 (engine `client/impact.rs`); empty without offers. */
+  researchImpact(): ImpactView {
+    return JSON.parse(this.engine.research_impact()) as ImpactView;
   }
 
   report(id: number): BattleReport | null {

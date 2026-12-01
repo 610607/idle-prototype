@@ -317,6 +317,12 @@ impl Engine {
         crate::client::routine::routine_view(&self.state)
     }
 
+    /// 研究三选一每张牌对现在的队伍有什么影响（`client::impact`）：不进视图，只在有待选的牌时
+    /// 有内容，网页打开研究页时取，文字版接在菜单的牌后面。
+    pub fn research_impact(&self) -> crate::client::impact::ImpactView {
+        crate::client::impact::impact_view(&self.state)
+    }
+
     pub fn view_json(&mut self) -> String {
         serde_json::to_string(&self.view()).unwrap()
     }

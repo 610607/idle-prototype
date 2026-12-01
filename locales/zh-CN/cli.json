@@ -260,6 +260,8 @@
   "cli.menu.research": "研究：花 {cost} 情报抽三条条令（之后会出现三选一）",
   "cli.menu.links": "（接得上：{links}）",
   "cli.menu.marks": "【{marks}】",
+  "cli.menu.impact": "〔对现在的队伍：{list}〕",
+  "cli.menu.impact_sep": "；",
   "cli.menu.equip": "给{op}装上「{item}」：{desc}",
   "cli.menu.pick": "要条令「{name}」{links}：{desc}",
   "cli.menu.reroll": "换一批条令（{cost} 废材）",

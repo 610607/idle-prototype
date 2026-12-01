@@ -134,6 +134,11 @@ impl WasmEngine {
         serde_json::to_string(&self.inner.routine()).unwrap()
     }
 
+    /// 研究三选一每张牌对现在的队伍有什么影响（`Engine::research_impact`），JSON。
+    pub fn research_impact(&self) -> String {
+        serde_json::to_string(&self.inner.research_impact()).unwrap()
+    }
+
     pub fn content() -> String {
         Engine::content_json()
     }

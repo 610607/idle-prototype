@@ -828,6 +828,88 @@ pub fn routines(state: &GameState) -> Routines {
     out
 }
 
+/// 一条学说放进某支小队，为什么起不了作用（研究三选一的“用不上”，`mech::impact`）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "why", rename_all = "snake_case")]
+pub enum Unmet {
+    /// 它读敌人身上的这个标签，队里没人能挂上（连同学说和敌人自带的也凑不出来）。
+    Tag { tag: Tag },
+    /// 它要敌人身上先有标签，队里没人能往敌人身上挂任何标签。
+    AnyTag,
+    /// 它加强反应，反应表没开。
+    Switch,
+    /// 它开反应表（或让反应连锁），队里凑不齐任何一种反应的两个标签。
+    Pair,
+}
+
+/// 学说 `id` 加到小队 `squad`（连同已有的学说）里以后，按句式判断它缺什么才起得了作用；不缺
+/// 或判断不出时没有。只读。
+pub fn unmet(state: &GameState, squad: u32, id: &str) -> Option<Unmet> {
+    let c = content();
+    let d = c.doctrine(id)?;
+    let cy = &state.cycle;
+    let w = World {
+        foes: foe_givers(state),
+        taken: taken_tags(state),
+    };
+    let mut things: Vec<Thing<'static>> = cy
+        .doctrines()
+        .filter_map(|h| doctrine(h, Spot::Held))
+        .collect();
+    things.extend(doctrine(id, Spot::Offer));
+    for op in cy.member_ops(squad) {
+        things.extend(carried(
+            op,
+            cy.equipment(op),
+            Spot::Squad { squad, op: op.id.0 },
+        ));
+    }
+    let pool = Pool::new(Some(squad), things, &w);
+    let formed = || {
+        c.reactions.iter().any(|r| {
+            let (a, b) = r.pair();
+            let (l, some) = pool.lacks(a, b, &w);
+            l.is_empty() && some
+        })
+    };
+    let opens = d.effects.iter().any(opens_reactions);
+    let chains = d
+        .effects
+        .iter()
+        .any(|s| s.does(|o| *o == Outcome::Switch(Switch::ChainReactions)));
+    // 我方能往敌人身上挂的标签（“要先有”的满足了才算）。
+    let ours = pool.ours.iter().any(|g| usable(g, &pool.on_foes, &w.taken));
+    let closed = pool.switch.is_empty();
+    if opens || chains {
+        if !ours {
+            return Some(Unmet::AnyTag);
+        }
+        if closed {
+            return Some(Unmet::Switch);
+        }
+        return (!formed()).then_some(Unmet::Pair);
+    }
+    let reads: BTreeSet<Tag> = d.effects.iter().flat_map(foe_reads).collect();
+    if reads.is_empty() {
+        return None;
+    }
+    // 读任何一种标签（消耗、溢出这类）：没人挂就是缺标签；有人挂但反应表没开，多半没有东西
+    // 去消耗它们。
+    if reads.len() >= Tag::stacking().count() {
+        return if !ours {
+            Some(Unmet::AnyTag)
+        } else if closed {
+            Some(Unmet::Switch)
+        } else {
+            None
+        };
+    }
+    if reads.iter().any(|t| pool.on_foes.contains(t)) {
+        return None;
+    }
+    reads.into_iter().next().map(|tag| Unmet::Tag { tag })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -320,17 +320,22 @@ fn routine_entry(state: &GameState, x: &Routine, openers: &[String]) -> RoutineE
     }
 }
 
-fn mark(state: &GameState, m: &routine::Mark) -> MarkView {
+/// 反应的名字：见过的写名字，没见过的写它的两个标签。
+pub(crate) fn reaction_name(state: &GameState, id: &str) -> String {
     let c = content();
-    let seen = state.org.codex.get(&m.reaction).copied().unwrap_or(0) > 0;
-    let name = match c.reaction(&m.reaction) {
+    let seen = state.org.codex.get(id).copied().unwrap_or(0) > 0;
+    match c.reaction(id) {
         Some(r) if seen => r.name.clone(),
         Some(r) => {
             let (a, b) = r.pair();
             t!("view.routine.pair", a = a.name(), b = b.name())
         }
-        None => m.reaction.clone(),
-    };
+        None => id.to_string(),
+    }
+}
+
+fn mark(state: &GameState, m: &routine::Mark) -> MarkView {
+    let name = reaction_name(state, &m.reaction);
     MarkView {
         kind: m.kind,
         reaction: m.reaction.clone(),

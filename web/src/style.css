@@ -425,6 +425,13 @@ button.link:hover span { text-decoration: underline; }
 .callout.rift { --tone: var(--rift); }
 .callout .num { color: var(--tone, var(--ink)); font-size: 18px; }
 
+/* research: what a card does for the squads now, and the gain once it is picked */
+.impact { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 2px; font-size: 12px; overflow-wrap: anywhere; }
+.impact .idle { color: var(--ink-3); }
+@keyframes gain-in { from { transform: scaleY(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.gainbar { flex-direction: column; align-items: stretch; gap: 4px; --tone: var(--good); animation: gain-in 0.22s steps(5) both; transform-origin: top; margin-bottom: 8px; }
+.gainbar .delta { overflow-wrap: anywhere; }
+
 .divider { border: 0; border-top: 1px dashed var(--line); margin: 8px 0; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 13px; margin: 0; }
 .kv dt { color: var(--ink-3); }
