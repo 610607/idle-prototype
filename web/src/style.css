@@ -1183,6 +1183,11 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .plan-tag { flex: none; white-space: nowrap; font-weight: 700; color: var(--ink-2); margin-right: 2px; }
 .plan-chain { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plan-loopline { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
+/* 沿路: one row per station with something on it (路过 rows, 带着路过的标签打, 预计反应), chips that wrap */
+.plan-stations { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 0; border-top: 1px dashed var(--line); }
+.plan-station { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.plan-st-tile { flex: none; min-width: 2.4em; font-size: 13px; color: var(--ink-2); }
+.plan-boost { border-style: dashed; }
 .plan-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .plan-acts .bar-go { flex: 1 1 8em; }
 .plan-acts .btn { min-height: 40px; }
@@ -1427,6 +1432,10 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
 .chip.tag.solid { border-color: transparent; }
 .chip.tag:focus-visible, .term:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
 .tag-io { min-width: 0; }
+/* a reaction by name (预计反应, 路过 rows): opens its card; one not found yet is dashed and dim */
+.chip.rx-chip { cursor: pointer; color: var(--rift); background: transparent; }
+.chip.rx-chip.unseen { color: var(--ink-3); border-style: dashed; }
+.pass-item, .passed-line { min-width: 0; }
 .term { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
 .term.plain { text-decoration: none; }
 .term-veil { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.18); display: flex; align-items: flex-end; justify-content: center; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }

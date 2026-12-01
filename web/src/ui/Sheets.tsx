@@ -7,7 +7,7 @@ import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section,
 import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { squadSize } from './Team';
-import { Term } from './Term';
+import { PassedLine, Term } from './Term';
 import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
 
 // ---------------------------------------------------------------------------
@@ -934,6 +934,7 @@ function TripBlock({ squad }: { squad: number }) {
         ))}
         {trip.results.length === 0 ? <div className="empty">{t('sheets.trip.patrol_only')}</div> : null}
       </div>
+      <PassedLine passed={trip.passed} label={t('sheets.trip.passed')} />
       <div className="row wrap small" style={{ gap: 10, marginTop: 6 }}>
         <span className="muted">{t('sheets.trip.loot')}</span>
         {resKeys().filter((k) => (trip.loot[k] ?? 0) > 0).map((k) => (

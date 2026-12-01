@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 import type { Game } from '../engine/client';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { Glossary, GlossaryRow, GlossaryTerm, ReactionLinks, Tag, TagDef } from '../types';
+import type { Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
 import { useCtx } from './common';
 
 // ---------------------------------------------------------------------------
@@ -340,6 +340,69 @@ export function TagChip({ tag, n, mode }: { tag: Tag; n?: number; mode?: 'read' 
       {def?.name ?? tag}
       {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
     </span>
+  );
+}
+
+/** A reaction by name, as a chip that opens its card; `n` counts how many times it goes off. One
+ *  not found yet (`known` false) shows only the unknown mark the engine gives and opens the
+ *  battle occasion's card, which lists the rows still unfound, not which one this is. */
+export function ReactionChip({ term, name, n, known = true, icon }: { term?: string; name: string; n?: number; known?: boolean; icon?: string }) {
+  return (
+    <Term id={known && term ? term : 'at.target'} plain>
+      <span className={'chip rx-chip' + (known ? '' : ' unseen')}>
+        {icon ? <Icon id={icon} size={16} /> : null}
+        {name}
+        {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
+      </span>
+    </Term>
+  );
+}
+
+/** 路过: one pass row, the same everywhere — the row as a chip (the building's origin tag's icon
+ *  and the row's name; opens its card), then the state tag it puts on as a tag chip (`to: foe`:
+ *  on a foe of the next fight). What it does in words is on the card. */
+export function PassItem({ term, name, origin, gives }: { term: string; name: string; origin?: Tag; gives?: { tag: Tag; n?: number; to?: 'squad' | 'foe' }[] }) {
+  const { game } = useCtx();
+  const icon = (origin && tagDef(game, origin)?.icon) || 'route';
+  return (
+    <span className="row wrap pass-item" style={{ gap: 3 }}>
+      <ReactionChip term={term} name={name} icon={icon} />
+      {gives?.map((x, k) => (
+        <span key={k} className="row" style={{ gap: 3 }}>
+          {x.to === 'foe' ? <span className="tiny muted">{t('pass.to_foe')}</span> : null}
+          <TagChip tag={x.tag} n={x.n} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A pass row known by its card id only (a tile's 路过 line, a trip's passes): its building tag
+ *  and the state tags it gives come from its row in the glossary. */
+export function PassById({ term, name }: { term: string; name: string }) {
+  const { game } = useCtx();
+  const g = useGlossary();
+  const tags = g.terms.find((x) => x.id === term)?.row?.tags ?? [];
+  const origin = tags.find((x) => tagDef(game, x)?.family === 'origin');
+  const gives = tags.filter((x) => tagDef(game, x)?.family === 'state').map((tag) => ({ tag }));
+  return <PassItem term={term} name={name} origin={origin} gives={gives} />;
+}
+
+/** 路过 on a trip (`TripView.passed`): `label` first, then each pass row where it went off. */
+export function PassedLine({ passed, label }: { passed: PassedView[] | undefined; label: string }) {
+  if (!passed?.length) return null;
+  return (
+    <div className="row wrap small passed-line" style={{ gap: 4 }}>
+      <Term id="at.pass">
+        <span className="tiny muted">{label}</span>
+      </Term>
+      {passed.map((x, k) => (
+        <span key={k} className="row" style={{ gap: 3 }}>
+          <span className="tiny faint">{x.label}</span>
+          <PassById term={`reaction.${x.id}`} name={x.name} />
+        </span>
+      ))}
+    </div>
   );
 }
 

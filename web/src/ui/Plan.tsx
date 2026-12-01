@@ -10,6 +10,7 @@ import { Icon } from '../icons';
 import { adjacent } from '../board';
 import type { SortiePreview, SquadView, View } from '../types';
 import { fmtIn, LapsLine, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx } from './common';
+import { PassItem, ReactionChip, Term } from './Term';
 
 /** The plan being drawn: which squad, and the anchors in the order tapped. */
 export interface Plan {
@@ -165,6 +166,7 @@ export function PlanBar() {
                 .join(' → ')}
             </div>
           ) : null}
+          <Stations p={planFocus(pv)} />
           {lp?.ok && lp.laps?.laps.length && !lp.wait ? (
             <div className="plan-loopline">
               <span className="plan-tag small">{t('plan.loop')}</span>
@@ -203,6 +205,40 @@ export function PlanBar() {
           {t('plan.cancel')}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** 沿路, station by station (only the stations with something on them): what the building of ours
+ *  there puts on (路过), whether the fight there is fought with what passing gave, and the
+ *  reactions the fight is expected to set off — all as chips that open their cards. From the
+ *  preview (`RouteStep`); nothing worked out here. */
+function Stations({ p }: { p: SortiePreview | null }) {
+  const steps = (p?.ok ? p.steps : []).filter((s) => s.passed?.length || s.reactions?.length || s.boosted);
+  if (!steps.length) return null;
+  return (
+    <div className="plan-stations">
+      <div className="tiny muted">{t('plan.station.title')}</div>
+      {steps.map((s, k) => (
+        <div key={k} className="plan-station">
+          <b className="plan-st-tile">{s.label}</b>
+          {s.passed?.map((x) => (
+            <PassItem key={x.id} term={x.term} name={x.name} origin={x.tag} gives={x.gives ? [x.gives] : undefined} />
+          ))}
+          {s.boosted ? (
+            <Term id="at.pass" plain>
+              <span className="chip good plan-boost">
+                <Icon id="route" size={16} />
+                {t('plan.station.boosted')}
+              </span>
+            </Term>
+          ) : null}
+          {s.reactions?.length ? <span className="tiny muted">{t('plan.station.rx')}</span> : null}
+          {s.reactions?.map((r, j) => (
+            <ReactionChip key={j} term={r.term} name={r.name} n={r.n} known={r.known} />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

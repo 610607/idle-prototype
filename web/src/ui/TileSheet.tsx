@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import { board, xy } from '../board';
 import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
 import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, shows, TagIO, useCtx } from './common';
-import { CarryIO, TagChip, Term, useGlossary } from './Term';
+import { CarryIO, PassById, TagChip, Term, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 import { sortieLine, sortieTarget, startPlan } from './Plan';
 
@@ -185,6 +185,16 @@ function TileTagsBlock({ t }: { t: TileView }) {
                 <span className="muted">{r.with}</span>{' '}
                 <span className="good">→ {r.effects.join(tr('term.sep'))}</span>
               </div>
+            ))}
+          </div>
+        ) : null}
+        {info?.pass?.length ? (
+          <div className="row wrap small" style={{ gap: 4 }}>
+            <Term id="at.pass">
+              <span className="tiny muted">{tr('tile.tags.pass')}</span>
+            </Term>
+            {info.pass.map((r) => (
+              <PassById key={r.id} term={r.term} name={r.name} />
             ))}
           </div>
         ) : null}

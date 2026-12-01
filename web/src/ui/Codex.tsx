@@ -6,7 +6,7 @@ import { LinksView, TagChip, Term, useGlossary } from './Term';
 
 // ---------------------------------------------------------------------------
 // 反应图鉴 (docs/design-v2-one-vocabulary.md): every row of this cycle's reaction table, grouped by
-// occasion (战斗里 / 同格 / 相邻 / 叠到门槛), both kinds of row (给 and 碰). A battle row nobody has set
+// occasion (战斗里 / 同格 / 相邻 / 叠到门槛 / 路过), both kinds of row (给 and 碰). A battle row nobody has set
 // off yet is "？？？" with its rumour; the city's rows are known from the start. Pick a row to see
 // 现有已知联动: who in this cycle carries each tag it asks for, and whether both sides are there now.
 // Everything comes from the glossary (`client/glossary.rs`, `client/links.rs`), so a reaction seen

@@ -8,7 +8,7 @@ import { resIcon, resIndex, resKeys, resName, resWith } from '../resources';
 import { Bar, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TAG_HEX, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
-import { Term } from './Term';
+import { PassedLine, Term } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
 
 /** The squad shown on the formation page; kept across page visits (the panel unmounts under a page). */
@@ -213,6 +213,7 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
       ))}
       {loop.length ? <div className="small faint">{t('panels.squad.route_list', { tiles: label(loop) })}</div> : null}
       {trip ? <Bar value={now - trip.start} max={trip.end - trip.start} /> : null}
+      {trip ? <PassedLine passed={trip.passed} label={t('panels.squad.passed_now')} /> : <PassedLine passed={s.last?.passed} label={t('panels.squad.passed_last')} />}
       {s.last ? (
         <div className={'small ' + (s.last.outcome === 'victory' ? 'good' : 'bad')}>
           {s.last.results.length
