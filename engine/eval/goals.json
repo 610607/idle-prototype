@@ -192,7 +192,7 @@
       "id": "tutorial_chapter1",
       "kind": "experience",
       "level": "gate",
-      "text": "教学关第一章紧凑：标准走法的机器人一看到能做的就做，一分钟以内打下门；中间没有长时间无事可做（两次操作之间不超过约二十秒）；第一次因为血量不够停下不在头两仗",
+      "text": "教学关第一章紧凑：标准走法的机器人一看到能做的就做，一分钟以内打下门；第一章里没有长时间无事可做（这一章每步都有事做，门槛最紧：最长一段 p50 不超过 15 秒，按章的门槛见 docs/balance-eval.md §教学关“每章的闲置门槛”）；第一次因为血量不够停下不在头两仗",
       "doc": "docs/design-v2-stage3.md S8、试玩反馈（一）；docs/design-v2-tutorial.md 第一章；docs/balance-eval.md §教学关",
       "run": "tutorial",
       "gate_personas": ["tutorial+greedy"],
@@ -202,9 +202,9 @@
           { "stat": "p90", "max": 150, "missing_fails": true, "watch": true }
         ],
         "tutorial.commands": [{ "stat": "p50", "min": 10, "max": 120 }],
-        "tutorial.longest_idle": [
-          { "stat": "p50", "max": 20 },
-          { "stat": "p90", "max": 30, "watch": true }
+        "tutorial.ch1.idle": [
+          { "stat": "p50", "max": 15, "missing_fails": true },
+          { "stat": "p90", "max": 20, "missing_fails": true, "watch": true }
         ],
         "tutorial.first_short": [{ "stat": "p10", "min": 3 }],
         "tutorial.secs.first_short": [{ "stat": "p50", "min": 20, "max": 120, "watch": true }],
@@ -212,10 +212,25 @@
       }
     },
     {
+      "id": "tutorial_chapter2",
+      "kind": "experience",
+      "level": "gate",
+      "text": "教学关第二章（碰）紧凑：标准走法的机器人从打下门到打下巢，中间没有长时间无事可做（有等研究、等推进的空档，最长一段 p50 不超过 15 秒，见 docs/balance-eval.md §教学关“每章的闲置门槛”）",
+      "doc": "docs/design-v2-tutorial.md 第二章；docs/balance-eval.md §教学关",
+      "run": "tutorial",
+      "gate_personas": ["tutorial+greedy"],
+      "checks": {
+        "tutorial.ch2.idle": [
+          { "stat": "p50", "max": 15, "missing_fails": true },
+          { "stat": "p90", "max": 45, "missing_fails": true, "watch": true }
+        ]
+      }
+    },
+    {
       "id": "tutorial_chapter3",
       "kind": "experience",
       "level": "gate",
-      "text": "教学关第三章（城市）紧凑：标准走法的机器人从打下巢到守住第一次来潮在几分钟以内；每一步都有事做，两次操作之间、连同等来潮的那一段不超过约一分钟；命令十几到五十条",
+      "text": "教学关第三章（城市）紧凑：标准走法的机器人从打下巢到守住第一次来潮在几分钟以内；有等来潮这种自然空档，最长一段（连同等来潮）p50 不超过 40 秒；命令十几到五十条",
       "doc": "docs/design-v2-tutorial.md 第三章；docs/design-v2-plan.md 阶段 5；docs/balance-eval.md §教学关",
       "run": "tutorial",
       "gate_personas": ["tutorial+greedy"],
@@ -226,8 +241,8 @@
         ],
         "tutorial.ch3.commands": [{ "stat": "p50", "min": 15, "max": 50 }],
         "tutorial.ch3.idle": [
-          { "stat": "p50", "max": 60 },
-          { "stat": "p90", "max": 90, "watch": true }
+          { "stat": "p50", "max": 40, "missing_fails": true },
+          { "stat": "p90", "max": 60, "missing_fails": true, "watch": true }
         ],
         "tutorial.secs.tide_held": [{ "stat": "p50", "min": 200, "max": 600, "watch": true }]
       }

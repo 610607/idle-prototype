@@ -100,10 +100,12 @@
     { "pattern": "llm.invalid", "class": "llm", "missing": "skip", "doc": "行动里失败项的占比（失败项 ÷ 全部行动项）；会话过期时不输出" },
     { "pattern": "tutorial.secs.{x}", "class": "result", "missing": "late", "doc": "教学关走法机器人（evalkit/src/tutorial.rs）从开局到里程碑 x 的秒数（first_win、scrapyard、clinic、low_hp、first_short 即第一次因为血量不够停下、dispatch_office、striker、gate_stop、gate_won，第二章的 first_reaction、archive、first_research、first_pick、gear、first_equip、nest_won，第三章的 west_scrap、planning、moved、workshop、formal、medic、trusted、policy_set、upgraded、laid_out、guard_tier、garrisoned、tide_held 等）；没到就是没发生。只有 eval run --start tutorial 的结果有" },
     { "pattern": "tutorial.commands", "class": "result", "missing": "skip", "doc": "教学关标准走法打完三章用了几条命令" },
-    { "pattern": "tutorial.longest_idle", "class": "result", "missing": "skip", "doc": "教学关标准走法里两次操作之间最长隔了几秒（玩家无事可做的最长一段）" },
+    { "pattern": "tutorial.longest_idle", "class": "result", "missing": "skip", "doc": "教学关走法三章合计、两次操作之间最长隔了几秒（玩家无事可做的最长一段）；只观察，门槛按章看 tutorial.<章>.idle" },
     { "pattern": "tutorial.first_short", "class": "result", "missing": "late", "doc": "教学关标准走法第几场仗之前第一次因为血量不够停下" },
     { "pattern": "tutorial.ch3.secs", "class": "result", "missing": "late", "doc": "教学关第三章（城市）自己的长度：走法机器人打下信号幽灵的巢（nest_won）到守住第一次来潮（tide_held）的秒数；没打完就是没发生" },
     { "pattern": "tutorial.ch3.commands", "class": "result", "missing": "skip", "doc": "教学关第三章用了几条命令（打下巢以后被接受的命令）" },
-    { "pattern": "tutorial.ch3.idle", "class": "result", "missing": "late", "doc": "教学关第三章里两次操作之间最长隔了几秒，等来潮的那一段也算（玩家无事可做的最长一段）" }
+    { "pattern": "tutorial.ch1.idle", "class": "result", "missing": "late", "doc": "教学关第一章（开局到打下门 gate_won）里玩家无事可做的最长一段：两次操作之间、开局到第一步、最后一步到打下门，取最长的秒数；没打完就是没发生" },
+    { "pattern": "tutorial.ch2.idle", "class": "result", "missing": "late", "doc": "教学关第二章（打下门到打下巢 nest_won）里玩家无事可做的最长一段，读法同 tutorial.ch1.idle" },
+    { "pattern": "tutorial.ch3.idle", "class": "result", "missing": "late", "doc": "教学关第三章（打下巢到守住来潮 tide_held）里玩家无事可做的最长一段，等来潮的那一段也算，读法同 tutorial.ch1.idle" }
   ]
 }

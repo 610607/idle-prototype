@@ -79,6 +79,59 @@ pub const END: &str = "tide_held";
 /// Where chapter three starts: chapter two's last fight.
 pub const CH3_FROM: &str = "nest_won";
 
+/// The chapters as the walk measures them: id (the `<ch>` of `tutorial.<ch>.idle`), the milestone
+/// it starts at (the previous chapter's last fight; the first starts at 0) and the one that ends it.
+pub const CHAPTERS: [(&str, Option<&str>, &str); 3] = [
+    ("ch1", None, "gate_won"),
+    ("ch2", Some("gate_won"), CH3_FROM),
+    ("ch3", Some(CH3_FROM), END),
+];
+
+/// Longest stretch with nothing to do inside one chapter (`from`..`to` of [`CHAPTERS`]): between two
+/// moves, from the chapter's start to its first move and from its last move to its end (the wait
+/// for the chapter's last fight or the tide counts too). `at` gives a milestone's moment, `moves`
+/// the moments of the accepted commands in order. None when the chapter was not finished.
+pub fn chapter_idle(
+    at: impl Fn(&str) -> Option<i64>,
+    moves: &[i64],
+    from: Option<&str>,
+    to: &str,
+) -> Option<i64> {
+    let a = match from {
+        None => 0,
+        Some(k) => at(k)?,
+    };
+    let b = at(to)?;
+    let mut prev = a;
+    let mut most = 0;
+    for &t in moves.iter().filter(|t| **t > a && **t <= b) {
+        most = most.max(t - prev);
+        prev = t;
+    }
+    Some(most.max(b - prev))
+}
+
+/// The most a single game may sit idle in each chapter (`tutorial.<ch>.idle`): the `p90` upper
+/// bound of that metric in `engine/eval/goals.json`, where the per-chapter bands live. A single
+/// walk past it is a large regression (the band on the median is the gate in `eval review`).
+pub fn idle_limits() -> BTreeMap<&'static str, i64> {
+    let goals = crate::review::load(&crate::review::goals_path());
+    CHAPTERS
+        .iter()
+        .map(|(ch, _, _)| {
+            let id = format!("tutorial.{ch}.idle");
+            let max = goals
+                .iter()
+                .filter_map(|g| g.checks.get(&id))
+                .flatten()
+                .find(|b| b.stat == "p90")
+                .and_then(|b| b.max)
+                .unwrap_or_else(|| panic!("goals.json: no p90 band with a max on {id}"));
+            (*ch, max as i64)
+        })
+        .collect()
+}
+
 /// Chapter three's milestones (the `script` entries after the nest): the chapter's own share of
 /// the walk is measured from `CH3_FROM` to `END`.
 pub const CHAPTER3: [&str; 15] = [
@@ -163,9 +216,8 @@ pub struct Walk {
     pub longest_idle: i64,
     /// When that stretch ended (seconds from the start).
     pub idle_until: i64,
-    /// Longest stretch with nothing to do in chapter three (from the nest to the chapter's end,
-    /// the wait for the tide included).
-    pub ch3_idle: i64,
+    /// Longest stretch with nothing to do in each finished chapter ([`chapter_idle`]), by id.
+    pub chapter_idle: BTreeMap<&'static str, i64>,
     /// Claims made.
     pub claims: u32,
     /// Lowest HP share (percent) the vanguard came home with.
@@ -824,9 +876,6 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
                 walk.longest_idle = now - last_act;
                 walk.idle_until = now;
             }
-            if walk.at.contains_key(CH3_FROM) {
-                walk.ch3_idle = walk.ch3_idle.max(now - last_act.max(walk.at[CH3_FROM]));
-            }
             last_act = now;
         }
         t += think;
@@ -848,10 +897,6 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
         }
         note(&e, &mut walk, t);
         if walk.at.contains_key(END) {
-            // The wait for the chapter's last event (the tide) counts too: nothing left to do.
-            if let Some(from) = walk.at.get(CH3_FROM).copied() {
-                walk.ch3_idle = walk.ch3_idle.max(t - last_act.max(from));
-            }
             break;
         }
     }
@@ -874,6 +919,12 @@ pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) 
             .find(|x| idle_engine::client::textui::cmd_name(&x.cmd) == name)
         {
             walk.at.insert(k, x.t);
+        }
+    }
+    let moves: Vec<i64> = walk.journal.iter().map(|x| x.t).collect();
+    for (ch, from, to) in CHAPTERS {
+        if let Some(idle) = chapter_idle(|k| walk.at.get(k).copied(), &moves, from, to) {
+            walk.chapter_idle.insert(ch, idle);
         }
     }
     if std::env::var("WALK_LOG").is_ok_and(|x| x == seed.to_string()) {
@@ -942,6 +993,17 @@ pub fn print(think: i64, seeds: u64) {
     println!("  {:<16} {}", "ch3 s/cmd/idle", col(&ch3_line));
     println!(
         "  {:<16} {}",
+        "idle ch1/ch2/ch3",
+        col(&|w| {
+            CHAPTERS
+                .iter()
+                .map(|(ch, _, _)| w.chapter_idle.get(ch).map_or("-".into(), |x| x.to_string()))
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+    );
+    println!(
+        "  {:<16} {}",
         "lowest_hp_pct",
         col(&|w| w.lowest_hp_pct.to_string())
     );
@@ -974,7 +1036,13 @@ pub fn metrics(w: &Walk) -> BTreeMap<String, Option<f64>> {
         "tutorial.ch3.commands".into(),
         from.map(|a| w.journal.iter().filter(|x| x.t >= a).count() as f64),
     );
-    m.insert("tutorial.ch3.idle".into(), to.map(|_| w.ch3_idle as f64));
+    // Each chapter's longest wait (its band is in goals.json, per chapter).
+    for (ch, _, _) in CHAPTERS {
+        m.insert(
+            format!("tutorial.{ch}.idle"),
+            w.chapter_idle.get(ch).map(|x| *x as f64),
+        );
+    }
     m
 }
 
@@ -1024,6 +1092,8 @@ pub struct Standard {
 pub struct Replayed {
     pub at: BTreeMap<String, i64>,
     pub ended: Option<i64>,
+    /// Longest stretch with nothing to do in each finished chapter ([`chapter_idle`]).
+    pub idle: BTreeMap<&'static str, i64>,
 }
 
 /// Reads the standard walkthrough.
@@ -1104,9 +1174,17 @@ pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
             s.commands.len() - next
         ));
     }
+    let moves: Vec<i64> = s.commands.iter().map(|x| x.t).collect();
+    let idle = CHAPTERS
+        .iter()
+        .filter_map(|(ch, from, to)| {
+            chapter_idle(|k| at.get(k).copied(), &moves, *from, to).map(|x| (*ch, x))
+        })
+        .collect();
     Ok(Replayed {
         at,
         ended: script::ended(&e.state).map(|x| x - T0),
+        idle,
     })
 }
 
@@ -1124,6 +1202,16 @@ pub fn check_standard(s: &Standard) -> Vec<String> {
             "the chapter did not end within {} s (the last fight not won)",
             s.end
         ));
+    }
+    // No chapter leaves the player idle longer than its own limit (goals.json, per chapter).
+    for (ch, max) in idle_limits() {
+        match r.idle.get(ch) {
+            None => bad.push(format!("chapter {ch} not finished, its idle time unknown")),
+            Some(x) if *x > max => bad.push(format!(
+                "chapter {ch}: {x} s with nothing to do, more than its limit {max} s"
+            )),
+            _ => {}
+        }
     }
     for (k, [lo, hi]) in &s.windows {
         match r.at.get(k) {
@@ -1228,9 +1316,12 @@ mod tests {
             .filter(|id| crate::registry::find(&reg, id).is_none())
             .collect();
         assert!(bad.is_empty(), "unregistered metric ids: {bad:?}");
-        // Never long with nothing to do (the S8 target is about twenty seconds; goals.json
-        // holds the band, this only catches a large regression).
-        assert!(w.longest_idle <= 30, "{}", w.longest_idle);
+        // Never long with nothing to do, chapter by chapter (each chapter's limit is in
+        // goals.json; this only catches a large regression, the band on the median is the gate).
+        for (ch, max) in idle_limits() {
+            let idle = w.chapter_idle.get(ch).copied();
+            assert!(idle.is_some_and(|x| x <= max), "{ch}: {idle:?} > {max}");
+        }
         // The first stop for lack of HP is not one of the first two fights.
         assert!(w.first_short.is_none_or(|n| n >= 3), "{:?}", w.first_short);
         // Chapter three, step by step in the order its hints ask, after the nest.

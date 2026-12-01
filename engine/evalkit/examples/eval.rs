@@ -339,6 +339,13 @@ fn main() {
                         s.recorded.get(k).map_or("-".into(), |t| t.to_string())
                     );
                 }
+                for (ch, max) in tutorial::idle_limits() {
+                    let now = r.as_ref().and_then(|r| r.idle.get(ch));
+                    println!(
+                        "  idle {ch:<11} {:>5}  limit {max}",
+                        now.map_or("-".into(), |t| t.to_string())
+                    );
+                }
                 for b in &bad {
                     println!("FAIL {b}");
                 }
