@@ -1,0 +1,342 @@
+{
+ "defaults": {
+  "size": 48,
+  "yaw": 28,
+  "pitch": 6
+ },
+ "items": [
+  {
+   "id": "human-vanguard",
+   "rig": "person",
+   "parts": [
+    "body-human",
+    "face-plain",
+    "hair-short",
+    "outfit-vanguard",
+    "head-riot-helmet"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "cloth-wine",
+    "3": "steel",
+    "4": "skin-light",
+    "5": "hair-brown",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "human-medic",
+   "rig": "person",
+   "parts": [
+    "body-human",
+    "face-plain",
+    "hair-bun",
+    "outfit-medic"
+   ],
+   "slots": {
+    "1": "cloth-white",
+    "2": "cloth-wine",
+    "3": "brass",
+    "4": "skin-dark",
+    "5": "hair-black",
+    "6": "hair-black"
+   }
+  },
+  {
+   "id": "night-marksman",
+   "rig": "person",
+   "parts": [
+    "body-night",
+    "face-night",
+    "hair-long",
+    "outfit-marksman"
+   ],
+   "slots": {
+    "1": "cloth-black",
+    "2": "cloth-wine",
+    "3": "steel",
+    "4": "skin-night",
+    "5": "hair-white",
+    "6": "glow-red"
+   }
+  },
+  {
+   "id": "mist-postman",
+   "rig": "person",
+   "parts": [
+    "body-mist",
+    "face-glow",
+    "outfit-postman",
+    "head-peaked-cap"
+   ],
+   "slots": {
+    "1": "cloth-teal",
+    "2": "cloth-teal",
+    "3": "brass",
+    "4": "skin-mist",
+    "5": "hair-black",
+    "6": "glow-teal"
+   },
+   "offset": -1
+  },
+  {
+   "id": "crystal-striker",
+   "rig": "person",
+   "parts": [
+    "body-crystal",
+    "face-glow",
+    "outfit-striker"
+   ],
+   "slots": {
+    "1": "leather",
+    "2": "cloth-wine",
+    "3": "steel",
+    "4": "skin-crystal",
+    "5": "hair-black",
+    "6": "glow-elec"
+   }
+  },
+  {
+   "id": "clockwork-sapper",
+   "rig": "person",
+   "parts": [
+    "body-clockwork",
+    "face-clockwork",
+    "outfit-technician",
+    "gear-windkey",
+    "gear-goggles"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "cloth-white",
+    "3": "steel",
+    "4": "brass",
+    "5": "hair-black",
+    "6": "glow-amber"
+   }
+  },
+  {
+   "id": "echo-occultist",
+   "rig": "person",
+   "parts": [
+    "body-echo",
+    "face-glow",
+    "outfit-occultist",
+    "head-hood",
+    "fx-halo"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "cloth-indigo",
+    "3": "brass",
+    "4": "skin-echo",
+    "5": "hair-black",
+    "6": "glow-violet"
+   }
+  },
+  {
+   "id": "human-technician",
+   "rig": "person",
+   "parts": [
+    "body-human",
+    "face-plain",
+    "hair-slick",
+    "outfit-technician",
+    "gear-antenna",
+    "gear-monocle"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "cloth-white",
+    "3": "brass",
+    "4": "skin-tan",
+    "5": "hair-red",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "human-gentleman",
+   "rig": "person",
+   "parts": [
+    "body-human",
+    "face-plain",
+    "hair-slick",
+    "outfit-coat",
+    "head-top-hat",
+    "gear-monocle"
+   ],
+   "slots": {
+    "1": "cloth-wine",
+    "2": "cloth-black",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-blonde",
+    "6": "hair-brown"
+   },
+   "offset": -3
+  },
+  {
+   "id": "human-sapper",
+   "rig": "person",
+   "parts": [
+    "body-human",
+    "face-plain",
+    "hair-short",
+    "outfit-striker",
+    "gear-respirator",
+    "gear-goggles"
+   ],
+   "slots": {
+    "1": "cloth-olive",
+    "2": "cloth-olive",
+    "3": "steel",
+    "4": "skin-tan",
+    "5": "hair-black",
+    "6": "hair-brown"
+   }
+  },
+  {
+   "id": "enemy-lamp-man",
+   "rig": "person",
+   "parts": [
+    "body-lamp",
+    "outfit-coat"
+   ],
+   "slots": {
+    "1": "cloth-black",
+    "2": "cloth-black",
+    "3": "rust",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-amber"
+   },
+   "offset": -2
+  },
+  {
+   "id": "enemy-patrol-puppet",
+   "rig": "person",
+   "parts": [
+    "body-clockwork",
+    "face-clockwork",
+    "outfit-coat",
+    "head-peaked-cap"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "cloth-indigo",
+    "3": "steel",
+    "4": "rust",
+    "5": "hair-black",
+    "6": "glow-red"
+   },
+   "offset": -1
+  },
+  {
+   "id": "hound-fog",
+   "rig": "beast",
+   "parts": [
+    "body-hound",
+    "face-hound"
+   ],
+   "slots": {
+    "1": "fur-grey",
+    "2": "ink",
+    "3": "steel",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-teal"
+   },
+   "yaw": 55
+  },
+  {
+   "id": "hound-brass",
+   "rig": "beast",
+   "parts": [
+    "body-hound",
+    "face-hound",
+    "head-horns"
+   ],
+   "slots": {
+    "1": "rust",
+    "2": "ink",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-amber"
+   },
+   "yaw": 55
+  },
+  {
+   "id": "hound-crystal",
+   "rig": "beast",
+   "parts": [
+    "body-hound",
+    "face-hound",
+    "head-spikes"
+   ],
+   "slots": {
+    "1": "cloth-indigo",
+    "2": "ink",
+    "3": "skin-crystal",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-elec"
+   },
+   "yaw": 55
+  },
+  {
+   "id": "hound-static",
+   "rig": "beast",
+   "parts": [
+    "body-hound",
+    "face-hound",
+    "head-coil"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "ink",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-elec"
+   },
+   "yaw": 55
+  },
+  {
+   "id": "wisp-arc",
+   "rig": "orb",
+   "parts": [
+    "body-wisp",
+    "face-eye",
+    "fx-sparks"
+   ],
+   "slots": {
+    "1": "steel",
+    "2": "ink",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-elec"
+   },
+   "yaw": 14
+  },
+  {
+   "id": "wisp-turbulence",
+   "rig": "orb",
+   "parts": [
+    "body-wisp",
+    "face-eye",
+    "head-crown"
+   ],
+   "slots": {
+    "1": "skin-echo",
+    "2": "ink",
+    "3": "brass",
+    "4": "skin-light",
+    "5": "hair-black",
+    "6": "glow-red"
+   },
+   "yaw": 14
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+  "note": "旧址：石地基上一栋雾色的旧楼虚影。",
+  "shapes": [
+    {"box": [0, 3.4, 0], "size": [5, 0.6, 5], "round": 0.3, "mat": "stone"},
+    {"box": [0, -0.4, 0], "size": [3.2, 3.2, 3.2], "mat": "skin-mist"},
+    {"octa": [0, -4.6, 0], "r": 3.6, "tall": 0.5, "mat": "skin-mist"},
+    {"box": [0, 0.2, 0], "size": [4, 0.5, 4], "mat": "glow-teal", "on": ["skin-mist"], "op": "paint"}
+  ]
+}

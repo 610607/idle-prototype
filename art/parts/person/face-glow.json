@@ -1,0 +1,8 @@
+{
+  "note": "发光的眼（6 用 glow-*）和一道浅嘴缝，晶裔、雾裔、回声体用",
+  "shapes": [
+    {"ellipsoid": [3.5, -4.5, 8], "r": [2.2, 1.4, 3], "shade": -2, "on": ["4"], "mirror": true, "op": "paint"},
+    {"ellipsoid": [3.5, -4.5, 8], "r": [1.6, 0.9, 3], "mat": "6", "on": ["4"], "mirror": true, "op": "paint"},
+    {"ellipsoid": [0, 2, 8], "r": [2, 0.5, 3], "shade": -2, "on": ["4"], "op": "paint"}
+  ]
+}

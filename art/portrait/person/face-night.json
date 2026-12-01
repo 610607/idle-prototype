@@ -1,9 +1,0 @@
-{
-  "note": "夜裔五官：细长红眼（6）、挑眉、薄嘴、小獠牙",
-  "shapes": [
-    {"ellipsoid": [3.6, -4.5, 8], "r": [1.8, 0.55, 3], "rot": [0, 0, -12], "mat": "6", "on": ["4"], "mirror": true, "op": "paint"},
-    {"ellipsoid": [3.9, -6.9, 8], "r": [2.4, 0.5, 3], "rot": [0, 0, -18], "mat": "5", "tone": 1, "on": ["4"], "mirror": true, "op": "paint"},
-    {"ellipsoid": [0, 1.8, 8], "r": [2, 0.4, 3], "shade": -2, "on": ["4"], "op": "paint"},
-    {"ellipsoid": [1.2, 2.5, 8], "r": [0.4, 0.6, 3], "mat": "bone", "tone": 3, "on": ["4"], "mirror": true, "op": "paint"}
-  ]
-}

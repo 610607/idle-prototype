@@ -15,6 +15,12 @@ brass        #2e1d14 #6b4220 #a8742e #dcae52 #fbe8a0 shiny
 steel        #191a24 #383a4c #63677a #9ca0b0 #e2e4ec shiny
 rust         #200e0a #4a1e12 #7c3418 #b05a28 #e0904a
 glass        #10203a #1e4068 #3a78a0 #7ec4dc #f0ffff shiny
+# 建筑
+brick        #1e0e12 #451c1e #74322a #a4553a #d08458
+slate        #0e0d18 #1e1d30 #343350 #545474 #8486a4
+stone        #1a1820 #3a3642 #625c66 #938a8e #c8beb8
+plaster      #2a2230 #5a4c58 #9a8a8e #cdbfb8 #f2e8dc
+wood         #1c100c #3e2418 #6a4026 #976038 #c48c54
 # 布和皮革
 cloth-indigo #120f1e #241f3c #3c3562 #5f578e #8a82b8
 cloth-wine   #1c0a14 #3e1424 #6e2436 #a03e4a #cf6a68
