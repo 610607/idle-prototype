@@ -364,6 +364,11 @@ struct Fights {
     routed: u32,
     boosted: u32,
     passes: BTreeMap<String, u32>,
+    /// 反应: tag reactions route fights set off, of them the rows research added (第二段反应),
+    /// and the fights with at least one of those.
+    reactions: u32,
+    second: u32,
+    second_fights: u32,
 }
 
 impl Fights {
@@ -371,10 +376,18 @@ impl Fights {
         for tr in traces {
             match *tr {
                 Trace::Route {
-                    tile, won, boosted, ..
+                    tile,
+                    won,
+                    boosted,
+                    reactions,
+                    second,
+                    ..
                 } => {
                     self.routed += 1;
                     self.boosted += boosted as u32;
+                    self.reactions += reactions;
+                    self.second += second;
+                    self.second_fights += (second > 0) as u32;
                     match ring(tile) - deepest {
                         ..=0 => self.inner.add(won),
                         1 => self.front.add(won),
@@ -431,6 +444,12 @@ impl Fights {
             "pass.fight_share".into(),
             (self.routed > 0).then(|| self.boosted as f64 / self.routed as f64),
         );
+        // 反应: per route fight, all of them and the second-stage ones research added; the
+        // share of route fights with a second-stage reaction.
+        let per = |n: u32| (self.routed > 0).then(|| n as f64 / self.routed as f64);
+        m.insert("react.per_fight".into(), per(self.reactions));
+        m.insert("react.second.per_fight".into(), per(self.second));
+        m.insert("react.second.fight_share".into(), per(self.second_fights));
     }
 }
 

@@ -2,7 +2,7 @@
   "_doc": "Standard walkthrough of tutorial chapter one (docs/balance-eval.md, docs/design-v2-stage3.md S8): one game of evalkit/src/tutorial.rs's bot, every accepted command with its moment (seconds from the start). cargo test replays it on the same think grid (standard_walkthrough_still_finishes_chapter_one): a refused command, the gate not won by `end`, or a milestone outside `windows` fails. Re-record: cargo run --release --example eval -- tutorial --record (keeps the windows; a new milestone gets two thirds to one and a half times its moment).",
   "seed": 0,
   "think": 5,
-  "end": 195,
+  "end": 200,
   "windows": {
     "archive": [
       26,
@@ -175,32 +175,32 @@
     "first_research": 45,
     "first_route": 50,
     "first_win": 5,
-    "formal": 105,
-    "garrisoned": 145,
+    "formal": 120,
+    "garrisoned": 150,
     "gate_won": 30,
     "gear": 50,
-    "guard_tier": 145,
-    "laid_out": 145,
+    "guard_tier": 150,
+    "laid_out": 150,
     "low_hp": 30,
-    "medic": 110,
-    "medic_joined": 115,
-    "moved": 105,
+    "medic": 125,
+    "medic_joined": 130,
+    "moved": 120,
     "nest_won": 70,
     "office_founded": 25,
-    "planning": 105,
-    "policy_set": 115,
+    "planning": 120,
+    "policy_set": 130,
     "research_office": 70,
-    "residents": 95,
+    "residents": 110,
     "scrapyard": 5,
     "second_reaction": 60,
     "striker": 20,
     "striker_hired": 20,
-    "tide_held": 190,
-    "tide_warning": 145,
-    "trusted": 115,
-    "upgraded": 145,
-    "west_scrap": 105,
-    "workshop": 105
+    "tide_held": 195,
+    "tide_warning": 150,
+    "trusted": 130,
+    "upgraded": 150,
+    "west_scrap": 120,
+    "workshop": 120
   },
   "commands": [
     {
@@ -473,7 +473,7 @@
       "t": 60,
       "cmd": {
         "cmd": "pick_doctrine",
-        "doctrine": "etch"
+        "doctrine": "react"
       }
     },
     {
@@ -503,14 +503,21 @@
       }
     },
     {
-      "t": 85,
+      "t": 90,
       "cmd": {
         "cmd": "heal",
         "op": 1
       }
     },
     {
-      "t": 85,
+      "t": 100,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 100,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -521,14 +528,14 @@
       }
     },
     {
-      "t": 90,
+      "t": 105,
       "cmd": {
         "cmd": "claim",
         "tile": 125
       }
     },
     {
-      "t": 90,
+      "t": 105,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -539,21 +546,14 @@
       }
     },
     {
-      "t": 95,
+      "t": 110,
       "cmd": {
         "cmd": "claim",
         "tile": 110
       }
     },
     {
-      "t": 95,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 95,
+      "t": 110,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -564,14 +564,14 @@
       }
     },
     {
-      "t": 100,
+      "t": 115,
       "cmd": {
         "cmd": "claim",
         "tile": 140
       }
     },
     {
-      "t": 100,
+      "t": 115,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -582,28 +582,28 @@
       }
     },
     {
-      "t": 105,
+      "t": 120,
       "cmd": {
         "cmd": "claim",
         "tile": 124
       }
     },
     {
-      "t": 105,
+      "t": 120,
       "cmd": {
         "cmd": "found_department",
         "department": "planning_office"
       }
     },
     {
-      "t": 105,
+      "t": 120,
       "cmd": {
         "cmd": "heal",
         "op": 1
       }
     },
     {
-      "t": 105,
+      "t": 120,
       "cmd": {
         "cmd": "place_building",
         "tile": 124,
@@ -611,7 +611,7 @@
       }
     },
     {
-      "t": 105,
+      "t": 120,
       "cmd": {
         "cmd": "build",
         "tile": 125,
@@ -619,7 +619,7 @@
       }
     },
     {
-      "t": 105,
+      "t": 120,
       "cmd": {
         "cmd": "set_formal",
         "district": 1,
@@ -627,7 +627,7 @@
       }
     },
     {
-      "t": 105,
+      "t": 120,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -638,14 +638,21 @@
       }
     },
     {
-      "t": 110,
+      "t": 125,
       "cmd": {
         "cmd": "claim",
         "tile": 109
       }
     },
     {
-      "t": 110,
+      "t": 125,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 125,
       "cmd": {
         "cmd": "build",
         "tile": 109,
@@ -653,21 +660,21 @@
       }
     },
     {
-      "t": 115,
+      "t": 130,
       "cmd": {
         "cmd": "hire",
-        "candidate": 98
+        "candidate": 99
       }
     },
     {
-      "t": 115,
+      "t": 130,
       "cmd": {
         "cmd": "heal",
-        "op": 1
+        "op": 21
       }
     },
     {
-      "t": 115,
+      "t": 130,
       "cmd": {
         "cmd": "set_policy",
         "district": 1,
@@ -675,7 +682,7 @@
       }
     },
     {
-      "t": 115,
+      "t": 130,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -686,28 +693,28 @@
       }
     },
     {
-      "t": 120,
+      "t": 135,
       "cmd": {
         "cmd": "claim",
         "tile": 139
       }
     },
     {
-      "t": 120,
+      "t": 135,
       "cmd": {
         "cmd": "heal",
         "op": 1
       }
     },
     {
-      "t": 130,
+      "t": 145,
       "cmd": {
         "cmd": "heal",
         "op": 21
       }
     },
     {
-      "t": 130,
+      "t": 145,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -718,28 +725,21 @@
       }
     },
     {
-      "t": 135,
+      "t": 150,
       "cmd": {
         "cmd": "claim",
         "tile": 155
       }
     },
     {
-      "t": 135,
-      "cmd": {
-        "cmd": "heal",
-        "op": 21
-      }
-    },
-    {
-      "t": 145,
+      "t": 150,
       "cmd": {
         "cmd": "upgrade_building",
         "tile": 109
       }
     },
     {
-      "t": 145,
+      "t": 150,
       "cmd": {
         "cmd": "pin_building",
         "tile": 109,
@@ -747,14 +747,14 @@
       }
     },
     {
-      "t": 145,
+      "t": 150,
       "cmd": {
         "cmd": "auto_layout",
         "district": 0
       }
     },
     {
-      "t": 145,
+      "t": 150,
       "cmd": {
         "cmd": "build",
         "tile": 139,
@@ -762,7 +762,7 @@
       }
     },
     {
-      "t": 145,
+      "t": 150,
       "cmd": {
         "cmd": "build",
         "tile": 140,
@@ -770,15 +770,15 @@
       }
     },
     {
-      "t": 145,
+      "t": 150,
       "cmd": {
         "cmd": "garrison",
-        "op": 97,
+        "op": 98,
         "tile": 139
       }
     },
     {
-      "t": 165,
+      "t": 175,
       "cmd": {
         "cmd": "upgrade_building",
         "tile": 124

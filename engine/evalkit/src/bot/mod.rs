@@ -862,6 +862,16 @@ const CLAIM_RESERVE: i64 = 60;
 /// condition in `departments.json`).
 const HAND_DISPATCHES: u32 = 5;
 
+/// A doctrine that opens a second-stage row of the reaction table (`switch open_row`).
+fn adds_row(id: &str) -> bool {
+    use idle_engine::data::sentence::{Outcome, Switch};
+    idle_engine::data::content().doctrine(id).is_some_and(|d| {
+        d.effects
+            .iter()
+            .any(|s| s.does(|o| matches!(o, Outcome::Switch(Switch::OpenRow { .. }))))
+    })
+}
+
 /// The research focus swaps a draw whose best offer wires into fewer held doctrines than this.
 const REROLL_LINKS: usize = 2;
 
@@ -1126,7 +1136,10 @@ impl Bot {
     }
 
     /// Claims finished tasks; then, when the policy researches, researches whenever intel allows and
-    /// keeps the offer that wires into the most held doctrines, the hub first on ties.
+    /// keeps the offer that wires into the most held doctrines; on ties, one that adds a
+    /// second-stage row to the reaction table (第二段反应) first. (The hub came first on ties while
+    /// it switched the reaction table on; since step 5 the reactions need no doctrine and the hub
+    /// only keeps reaction cards a round longer.)
     /// 军械: spend what is left after builds, hires and research, cheapest step first. A
     /// breakthrough is taken as soon as it is affordable (it unblocks the track); the militia
     /// tracks weigh double while the forecast loses nothing, the squad tracks while it does.
@@ -1192,7 +1205,7 @@ impl Bot {
                 .research
                 .offers
                 .iter()
-                .max_by_key(|o| (o.links_held.len(), o.id == "react", -(o.rarity)))
+                .max_by_key(|o| (o.links_held.len(), adds_row(&o.id), -(o.rarity)))
                 .unwrap();
             // A draw that wires into fewer than two held doctrines: the research focus swaps it
             // once. (Every level-1 doctrine but two links to the hub, which the first draw always
@@ -1200,7 +1213,6 @@ impl Bot {
             let draw = e.state.cycle.research_count;
             if self.policy.focus == Focus::Research
                 && best.links_held.len() < REROLL_LINKS
-                && best.id != "react"
                 && self.rerolled != Some(draw)
                 && v.research.reroll_ok
                 && v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]

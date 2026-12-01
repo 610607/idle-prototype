@@ -277,7 +277,9 @@ impl<'a> Battle<'a> {
     ) -> (Vec<(Tag, i32)>, Vec<Tag>) {
         let mut consumed = Vec::new();
         let mut added = Vec::new();
-        // Either side sets reactions off on the other (the table needs no switch any more).
+        // Either side sets reactions off on the other: the table needs no switch any more, so the
+        // foes' tags meeting on the squad react too (docs/design-v2-one-vocabulary.md “5 重理
+        // 反应表” has both ways measured).
         if applied.is_empty() || self.units[target].side == side {
             return (consumed, added);
         }

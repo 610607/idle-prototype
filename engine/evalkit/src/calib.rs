@@ -16,8 +16,16 @@ use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::routes;
 
 pub const FIELD_HOURS: [i64; 4] = [6, 12, 24, 48];
-/// What `calibrate` switches off in the field, to price it (on/off comparison).
-pub const VARIANTS: [&str; 5] = ["full", "no_doctrines", "no_traits", "neither", "no_armory"];
+/// What `calibrate` switches off in the field, to price it (on/off comparison). `no_second`: the
+/// doctrines that add second-stage rows to the reaction table (第二段反应) are left out.
+pub const VARIANTS: [&str; 6] = [
+    "full",
+    "no_doctrines",
+    "no_traits",
+    "neither",
+    "no_armory",
+    "no_second",
+];
 const BINS: [f64; 8] = [0.25, 0.5, 0.7, 1.0, 1.5, 2.0, 4.0, 8.0];
 /// The reference team of docs/balance-curves-research.md: vanguard, marksman, medic.
 const REFERENCE: [usize; 3] = [0, 1, 2];
@@ -352,11 +360,35 @@ fn field_samples(e: &Engine) -> Vec<(&'static str, Sample)> {
     plain.cycle.set_doctrines([]);
     let mut unarmed = e.state.clone();
     unarmed.cycle.armory.clear();
+    let mut first = e.state.clone();
+    let opens = |id: &str| {
+        idle_engine::data::content().doctrine(id).is_some_and(|d| {
+            d.effects.iter().any(|s| {
+                s.does(|o| {
+                    matches!(
+                        o,
+                        idle_engine::data::sentence::Outcome::Switch(
+                            idle_engine::data::sentence::Switch::OpenRow { .. }
+                        )
+                    )
+                })
+            })
+        })
+    };
+    let kept: Vec<String> = e
+        .state
+        .cycle
+        .doctrines()
+        .filter(|d| !opens(d))
+        .map(str::to_string)
+        .collect();
+    first.cycle.set_doctrines(kept.iter().map(String::as_str));
     let mut out = Vec::new();
     for v in VARIANTS {
         let state = match v {
             "full" | "no_traits" => &e.state,
             "no_armory" => &unarmed,
+            "no_second" => &first,
             _ => &plain,
         };
         for specs in squad_units(&e.state, v == "no_traits" || v == "neither") {
