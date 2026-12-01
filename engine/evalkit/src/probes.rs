@@ -369,6 +369,10 @@ struct Fights {
     reactions: u32,
     second: u32,
     second_fights: u32,
+    /// 守城入场: surges fought, buildings that entered them, reactions read off what they gave.
+    surges: u32,
+    mustered: u32,
+    muster_reactions: u32,
 }
 
 impl Fights {
@@ -397,7 +401,16 @@ impl Fights {
                 Trace::Pass { tag, .. } => {
                     *self.passes.entry(tag.id().to_string()).or_default() += 1;
                 }
-                Trace::Surge { tile, held, .. } => {
+                Trace::Surge {
+                    tile,
+                    held,
+                    muster,
+                    muster_reactions,
+                    ..
+                } => {
+                    self.surges += 1;
+                    self.mustered += muster;
+                    self.muster_reactions += muster_reactions;
                     if ring(tile) <= deepest - 2 {
                         self.inside.add(held);
                     } else {
@@ -450,6 +463,13 @@ impl Fights {
         m.insert("react.per_fight".into(), per(self.reactions));
         m.insert("react.second.per_fight".into(), per(self.second));
         m.insert("react.second.fight_share".into(), per(self.second_fights));
+        // 守城入场: per surge fought, buildings entering and the reactions what they gave set off.
+        let per_surge = |n: u32| (self.surges > 0).then(|| n as f64 / self.surges as f64);
+        m.insert("defend.muster.per_surge".into(), per_surge(self.mustered));
+        m.insert(
+            "defend.reactions.per_surge".into(),
+            per_surge(self.muster_reactions),
+        );
     }
 }
 

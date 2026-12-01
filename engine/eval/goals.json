@@ -137,6 +137,17 @@
       }
     },
     {
+      "id": "city_holds_the_border",
+      "kind": "experience",
+      "level": "watch",
+      "text": "城里怎么摆影响边界守不守得住：来潮打来时旁边的建筑真的带着类别标签入场，给的标签真的碰出反应",
+      "doc": "docs/design-v2-one-vocabulary.md“6 守城入场”。区间是第一版的估计：平均不到半座等于边界旁边没人放建筑，入场给的标签几乎碰不出反应说明给的不对路",
+      "checks": {
+        "defend.muster.per_surge": [{ "stat": "p50", "min": 0.5, "personas": ["greedy"] }],
+        "defend.reactions.per_surge": [{ "stat": "p50", "min": 0.3, "personas": ["greedy"] }]
+      }
+    },
+    {
       "id": "score_curve",
       "kind": "experience",
       "level": "watch",

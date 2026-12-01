@@ -623,10 +623,25 @@ impl Bot {
                         .sum::<i32>()
                 })
             };
+            // Then, for a building that gives a tag when a surge comes (守城入场: 守备、学术、
+            // 工坊), the plot that enters the most border tiles' defences: itself if it is on the
+            // border, and each border tile next to it.
+            let gives_in_defence = opt.defend.iter().any(|r| r.gives.is_some());
+            let border: Vec<u16> = v.tiles.iter().filter(|t| t.border).map(|t| t.i).collect();
+            let covers = |i: u16| {
+                if !gives_in_defence {
+                    return 0;
+                }
+                std::iter::once(i)
+                    .chain(idle_engine::data::board::neighbors(i))
+                    .filter(|n| border.contains(n))
+                    .count()
+            };
             plots.sort_by_key(|t| {
                 (
                     t.former.as_deref() != Some(f),
                     std::cmp::Reverse(same_category(t.district)),
+                    std::cmp::Reverse(covers(t.i)),
                     std::cmp::Reverse(linked(t.i)),
                 )
             });
