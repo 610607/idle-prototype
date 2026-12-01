@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>界城 · 原版雕塑胸像回归 & 地图/街区规划双备选方案原型</title>
+  <!--
+    交互与视觉方向备选原型（2026-12-01）：
+    - 人物/敌人回归初版 9dbd275（48×48）圆雕像素胸像；队员界面采用方案 A「左龛右铭」横排档案卡（1× 48×48 / 详情页 2× 96×96）；
+    - 地图与建筑街区规划并列保留两套备选空间方案：
+      · 备选方案一：正交微俯方格沙盘（全程不转 45°，配 yaw=0° 正面微俯落地建筑，规划态零旋转显影）；
+      · 备选方案二：2:1 菱形等轴沙盘 + 规划态原位「沉降筹码化」（配 yaw=45° 等轴落地建筑，规划态收拢高耸屋顶为菱形黄铜印章）；
+    - 本文件零外部依赖，可直接用浏览器离线打开查阅或继续调试。
+  -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #100e17;
+    }
+    .jc-app {
+      --bg: #15131e;
+      --bg-2: #100e17;
+      --panel: #1f1c2c;
+      --panel-2: #282438;
+      --panel-3: #342f49;
+      --sunk: #0b0a11;
+      --line: #3b3652;
+      --line-2: #585175;
+      --ink: #f2e8d0;
+      --ink-2: #c2b8a4;
+      --ink-3: #8e8799;
+      --hazard: #d9a64a;
+      --hazard-hi: #efc66e;
+      --hazard-ink: #17120a;
+      --good: #98b96f;
+      --bad: #db5e42;
+      --elec: #58c7d6;
+      --font-head: 'Noto Serif SC', 'Songti SC', 'Noto Sans SC', serif;
+      --font-num: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(110% 80% at 50% 15%, #1f1a33 0%, #0e0c15 75%);
+      color: var(--ink);
+      font-family: 'Noto Sans SC', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    .jc-app * { box-sizing: border-box; }
+    .jc-app h2, .jc-app h3, .jc-app p { margin: 0; }
+    .jc-app code {
+      font-family: var(--font-num);
+      font-size: 11.5px;
+      padding: 0 4px;
+      background: rgba(11, 10, 17, 0.7);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      color: var(--hazard-hi);
+    }
+    .px-art {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+      flex-shrink: 0;
+    }
+    .font-head { font-family: var(--font-head); font-weight: 900; letter-spacing: 0.03em; }
+    .num { font-family: var(--font-num); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* 顶部双排悬浮控制栏 */
+    .top-bar {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .pill {
+      pointer-events: auto;
+      min-height: 36px;
+      padding: 3px 10px;
+      border-radius: 18px;
+      background: rgba(31, 28, 44, 0.94);
+      border: 1px solid var(--line-2);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+    .seg-btn {
+      padding: 4px 10px;
+      border-radius: 13px;
+      border: 0;
+      background: none;
+      color: var(--ink-3);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active {
+      background: var(--hazard);
+      color: var(--hazard-ink);
+      font-weight: 800;
+    }
+    .seg-btn.active-cyan {
+      background: var(--elec);
+      color: #09181d;
+      font-weight: 800;
+    }
+
+    /* 舞台画布 */
+    .stage-wrap {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      padding: 86px 8px 96px;
+      scrollbar-width: none;
+    }
+    .stage-wrap::-webkit-scrollbar { display: none; }
+
+    @keyframes floatFade {
+      0% { transform: translateY(4px) scale(0.92); opacity: 0; }
+      18% { transform: translateY(-2px) scale(1); opacity: 0.95; }
+      78% { transform: translateY(-14px) scale(1); opacity: 0.72; }
+      100% { transform: translateY(-22px) scale(0.96); opacity: 0; }
+    }
+    .rx-float {
+      animation: floatFade 3.4s ease-out infinite;
+      pointer-events: none;
+    }
+
+    /* 覆盖面板 */
+    .overlay-pane {
+      position: absolute;
+      inset: 54px 12px 62px;
+      max-width: 980px;
+      margin: 0 auto;
+      z-index: 15;
+      background: rgba(21, 19, 30, 0.97);
+      border: 1px solid var(--line-2);
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      padding: 16px 18px;
+      overflow-y: auto;
+    }
+    .overlay-pane.hidden { display: none; }
+
+    .tag-plug {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 5px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 2px;
+      background: rgba(88, 199, 214, 0.14);
+      border: 1px solid currentColor;
+    }
+    .tag-socket {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 999px;
+      background: rgba(219, 94, 66, 0.14);
+      border: 1px dashed currentColor;
+    }
+
+    /* 方案 A 定稿 + 原版 9dbd275 (48×48) 雕塑胸像 */
+    .op-card-a {
+      display: grid;
+      grid-template-columns: 68px minmax(0, 1fr);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--rar, var(--hazard));
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.38);
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .op-card-a:hover { background: var(--panel-2); border-color: var(--line-2); }
+    .op-card-a.active {
+      background: var(--panel-2);
+      border-color: var(--hazard-hi);
+      box-shadow: 0 0 0 1px var(--hazard-hi), 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    .niche-arch {
+      position: relative;
+      width: 68px;
+      height: 72px;
+      background:
+        radial-gradient(76% 72% at 50% 62%, color-mix(in srgb, var(--rar) 28%, #221d35) 0%, var(--sunk) 96%);
+      border-right: 1px solid var(--line);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+      padding-bottom: 4px;
+    }
+    .niche-arch.otherworld {
+      background:
+        radial-gradient(78% 74% at 50% 58%, rgba(157, 138, 198, 0.32) 0%, #141022 68%, var(--sunk) 98%);
+    }
+    .niche-arch::before {
+      content: '';
+      position: absolute;
+      inset: 4px 5px 0;
+      border: 1px solid rgba(242, 232, 208, 0.13);
+      border-bottom: 0;
+      border-radius: 26px 26px 0 0;
+      pointer-events: none;
+    }
+    .niche-arch-lg {
+      position: relative;
+      width: 124px;
+      height: 128px;
+      background:
+        radial-gradient(76% 72% at 50% 62%, color-mix(in srgb, var(--rar) 32%, #241e38) 0%, var(--sunk) 96%);
+      border: 1px solid var(--line-2);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+      padding-bottom: 6px;
+      flex-shrink: 0;
+    }
+    .niche-arch-lg::before {
+      content: '';
+      position: absolute;
+      inset: 6px 8px 0;
+      border: 1px solid rgba(242, 232, 208, 0.16);
+      border-bottom: 0;
+      border-radius: 48px 48px 0 0;
+      pointer-events: none;
+    }
+    .hp-bar {
+      height: 6px;
+      background: var(--sunk);
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .hp-bar i { display: block; height: 100%; background: var(--good); }
+
+    /* 底部 Dock */
+    .bottom-dock {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 8px;
+      max-width: 920px;
+      margin: 0 auto;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .bottom-dock > * { pointer-events: auto; }
+    .dock-card {
+      padding: 7px 13px;
+      border-radius: 15px;
+      background: rgba(25, 22, 36, 0.94);
+      border: 1px solid var(--line-2);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .navpill {
+      align-self: center;
+      display: flex;
+      gap: 3px;
+      padding: 4px;
+      border-radius: 24px;
+      background: rgba(31, 28, 44, 0.95);
+      border: 1px solid var(--line-2);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+    }
+    .navpill button {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 17px;
+      border: 0;
+      background: none;
+      color: var(--ink-3);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .navpill button.active {
+      background: var(--panel-3);
+      color: var(--ink);
+    }
+
+    /* 独立面板与网格布局（零外部依赖） */
+    .cursor-pointer { cursor: pointer; }
+    .scheme-label { font-size: 12px; font-weight: 700; color: var(--hazard-hi); padding: 0 4px 0 8px; }
+    .explain-bar { min-height: 30px; padding: 4px 12px; border-radius: 12px; font-size: 12px; color: var(--ink-2); }
+    .team-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (min-width: 900px) {
+      .team-layout { grid-template-columns: 7fr 5fr; }
+    }
+    .panel-box {
+      padding: 12px;
+      background: #191625;
+      border: 1px solid var(--line);
+    }
+    .panel-box-hi {
+      padding: 14px;
+      background: #191625;
+      border: 1px solid var(--line-2);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .roster-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 600px) {
+      .roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .op-body {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .row-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .op-name {
+      font-size: 13px;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .op-badge {
+      font-size: 11px;
+      padding: 1px 6px;
+      background: #15131e;
+      border: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .hp-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0;
+    }
+    .hp-row .hp-bar { flex: 1; }
+    .note-box {
+      font-size: 12px;
+      color: var(--ink-2);
+      line-height: 1.55;
+      background: #12101b;
+      padding: 10px;
+      border: 1px solid var(--line);
+    }
+    .gallery-stack { display: flex; flex-direction: column; gap: 18px; }
+    .gallery-sec { padding-top: 14px; border-top: 1px solid var(--line); }
+    .gallery-title { font-size: 15px; margin-bottom: 4px; }
+    .gallery-desc { font-size: 12px; color: var(--ink-2); margin-bottom: 10px; line-height: 1.5; }
+    .gallery-grid-6 {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+    }
+    .gallery-grid-9 {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .gal-card {
+      padding: 8px;
+      border-radius: 8px;
+      background: #191625;
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    .gal-pair { display: flex; align-items: flex-end; gap: 6px; }
+    .gal-id {
+      font-size: 11px;
+      color: var(--ink-2);
+      font-family: var(--font-num);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tool-btn {
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+    .tool-btn.active-gold {
+      background: var(--hazard);
+      color: var(--hazard-ink);
+      border-color: var(--hazard-hi);
+    }
+    .tool-btn.active-cyan {
+      background: var(--elec);
+      color: #09181d;
+      border-color: #7ef2ff;
+    }
+    .brush-btn {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      border: 1px solid var(--line);
+      background: #191625;
+      color: var(--ink-3);
+      cursor: pointer;
+    }
+    .brush-btn.b1 { background: #2a4454; color: #7ef2ff; border-color: #58c7d6; font-weight: 700; }
+    .brush-btn.b2 { background: #3d3929; color: #efc66e; border-color: #efc66e; font-weight: 700; }
+    .brush-btn.b0 { background: #2b2838; color: #f2e8d0; border-color: #8e8799; font-weight: 700; }
+    .pill-tag-gold {
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--hazard);
+      color: var(--hazard-ink);
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .btn-ghost {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--panel-3);
+      color: var(--ink);
+      border: 1px solid var(--line-2);
+      cursor: pointer;
+    }
+    .c-cyan { color: var(--elec); }
+    .c-cyan-hi { color: #7ef2ff; }
+    .c-gold { color: var(--hazard-hi); }
+    .c-good { color: var(--good); }
+    .c-muted { color: var(--ink-3); }
+    .c-sep { color: var(--line-2); }
+    .txt-xs { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="jc-app">
+
+    <!-- 顶部栏：第一排切「地图两套备选方案」，第二排切「常态 / 建筑街区规划 / 出击路线规划」 -->
+    <header class="top-bar">
+      <div class="top-row">
+        <div id="scheme-switch" class="pill" style="padding:3px;">
+          <span class="scheme-label">备选空间方案：</span>
+          <button data-scheme="ortho" class="seg-btn active-cyan">备选一：正交微俯方格（全程不转 45°）</button>
+          <button data-scheme="iso-token" class="seg-btn">备选二：2:1 菱形等轴 + 规划原位沉降印章</button>
+        </div>
+
+        <div id="mode-switch" class="pill" style="padding:3px;">
+          <button data-mode="normal" class="seg-btn">◆ 沙盘常态</button>
+          <button data-mode="city" class="seg-btn active">🏛 建筑街区规划透镜</button>
+          <button data-mode="route" class="seg-btn">⚔ 出击路线规划</button>
+        </div>
+      </div>
+
+      <!-- 当前方案一句话说明条 -->
+      <div id="scheme-explain" class="pill explain-bar"></div>
+    </header>
+
+    <!-- 地图舞台 -->
+    <main class="stage-wrap">
+      <svg id="board-svg" width="880" height="520" viewBox="0 0 880 520" style="max-width:100%;height:auto;user-select:none;"></svg>
+    </main>
+
+    <!-- 标签页 2：方案 A 队伍界面 + 回退至最初始版 9dbd275 原汁原味雕塑胸像 -->
+    <section id="pane-team" class="overlay-pane hidden">
+      <div class="team-layout">
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="font-head c-cyan" style="font-size:14px;">◆ 方案 A「左龛右铭」× 初版 9dbd275 雕塑胸像 (48×48 原生 1:1)</span>
+            <span class="txt-xs c-good">✓ 已 100% 回退至初版三维凹陷眼窝与克制石膏灰光影</span>
+          </div>
+          <div id="roster-grid" class="roster-grid"></div>
+        </div>
+
+        <aside id="op-sheet-preview" class="panel-box-hi"></aside>
+      </div>
+    </section>
+
+    <!-- 标签页 3：最初始版 9dbd275 18 尊原版胸像 + 备选一正交微俯建筑 + 备选二等轴建筑对照 -->
+    <section id="pane-gallery" class="overlay-pane hidden">
+      <div class="gallery-stack">
+        <div>
+          <h2 class="font-head gallery-title c-gold">18 尊初版雕塑胸像（commit 9dbd275 · 左 96×96 2× · 右 48×48 1×）</h2>
+          <p class="gallery-desc">
+            用三维布尔减法挖出真实凹陷眼窝配眉骨投影，眼白采用克制灰调 <code>#c8c2d0 (tone 2)</code> 而非刺眼纯白，体块干净如微缩国际象棋；<code>1×</code> 嵌方案 A 拱龛、<code>2×</code> 嵌详情页。
+          </p>
+          <div id="gallery-portraits" class="gallery-grid-6"></div>
+        </div>
+        <div class="gallery-sec">
+          <h2 class="font-head gallery-title c-cyan">备选一专用：9 栋正交微俯落地建筑（yaw=0°, pitch=34° · 左 72×72 2× · 右 36×36 1×）</h2>
+          <p class="gallery-desc">底边纯水平并补齐厚石板地基，严丝合缝贴合正交方格，切入街区或出击规划无需旋转镜头。</p>
+          <div id="gallery-ortho-bld" class="gallery-grid-9"></div>
+        </div>
+        <div class="gallery-sec">
+          <h2 class="font-head gallery-title c-gold">备选二专用：9 栋 2:1 菱形等轴落地建筑（yaw=45°, pitch=30° · 左 80×80 2× · 右 40×40 1×）</h2>
+          <p class="gallery-desc">补齐石砌底座消除悬空感；常态立于 2:1 菱形格，切入街区规划态时原位下沉收拢为扁平黄铜类别印章。</p>
+          <div id="gallery-iso-bld" class="gallery-grid-9"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部操作坞（随模式切换建筑互换 / 街区画笔 / 出击锚点控制） -->
+    <footer class="bottom-dock">
+      <div id="board-dock" class="dock-card"></div>
+
+      <nav class="navpill">
+        <button data-view="map" class="active">地图与建筑街区规划双备选实测</button>
+        <button data-view="team">队员界面 · 方案 A × 原版胸像</button>
+        <button data-view="gallery">原版胸像与双视角落地建筑图鉴</button>
+      </nav>
+    </footer>
+
+  </div>
+
+  <script>
+    const ASSET_BUNDLE = {"sprites":{"portraits/clockwork-sapper":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACwUlEQVR4nO2YsWsUQRTGr5U0KVIYwSCSIqSIIEEkRQoLK6sYCGkkYJGgrYWksLMRwc7K4jqtxMY+SMoU+QNShRQpgoiks5jwDXzL5/PN3kr2ZqbYgY+73Ttuf7/ZN293bzQaxjCGMYxh1DhmbswGTWmeTkOB/5yPw5dXK+Hk60ZM9TKEJjiC9xTQVCWjM64Cum0FKLh+92ZZCRz80/hbePnoTgzhuc20CXx8tlpGAgd9c3gSA4nnu/sRDsDYd3p20ey3EhTAfgi8WF/MK4GDHbzbaATWXo/Dw7UnYeX2XCOg+1XAg89eSlYAkPO3FuOsIykxwiv4wuxc/hLCAQGB8mCwzWAbAniFGCABrNAIxJAiAiwHhWMAzbNCWAW2wdnJXkJcpAhLh++5nxIpcASfI9kE2DoBR1ALrtsssTb4rAIqES4Pmih8s/94J4qylSIqwDPEz7KeBRzcg7di+B6TEii2kFkeVoAS7EJc1GypxUtoJGXkhWIKyHjroNitRBs8wzLxBLK3T0+CM62vCp8SKA7fJqA1nxIgfPEzgCuyXax8ZftkrXMR6wNNsTWgAryt0Jnm46R9PvAWdnEJ+wCjsYvWA69CQpPq9Ra4GgEr0+Xmraoy6gqfKqMq4DkmSWhbLd6F7ADI4Y+jsLW5587y8tKDGP1PqCr4Xz9//xMIfXg/jlIUwPtqwEfShQBrA/gqBbRtfv+8F97uP46gXQS0jIrcRttygcD203t/lYsNv0NJiiHZRFJ1Djhvvyepa8NmqiIp+K5BiXkLPCWSDb7L7KeSEmBZTR0ewVOYN7tWEmCTwO3C70VC26M3g7iyts0wn8wmQVt4NoNrS6T6e99RcO1kvZ0Fr8f3Da3gvV7w8CP4MXuw/wFri14v7MXu2vBWwopgATMenPeZd6FT8KndbvBCwwMgKtCW1fsLrcA2XeGvAG5XuuukbT7pAAAAAElFTkSuQmCC","portraits/crystal-striker":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACYElEQVR4nO2YMUoDURCGtxWbFBYqqCA5goUo5ACSygOksRA8gkcIYpnKwiN4BEvLnEHEKoV9iif/kj/MDrNvd5NJ3ou48BOTqPm+N/PehimK/+uPXvt7vYCk5ljpAvjL61u4vBrungSAP79m4e7+sSKwExWR8FKAFcFr2UoQnqBaAM/xHpKlhOx7wiOT6SyMnj7KnymQpQQFjo77S/DveSgfGVYH7+P3spFg+wBYRwrIamR1QgHEgq8TQLKpQAw+JoAkF+gKrwWuh89pJdZZ/eQCTfBawIJnkkh0FZASEj6JQBv4ugpI8JOzm3QCgLE2aWzVAUzopAJSAgC6v62VrksWAgBhRfCoAbMVAPDPPITxNFRaBlB4ndEtlJWA/NImW0i/brVT8mPU2rDcE3WnTxarbwno/WBt6Gzax5KQm7eNQNL2kQIalnBNR2lyeC1h3WGzhy8WAvq7TdMNLCuBYiERu1llDc+L45OdFSg6VCJrgdjXhp0QsG5sMYGtybDHrVgCdRKnvYPKwHcr4xUOrhg5IuSYEHkf31YyGV0s8zDol/AM/4ajyI1NrzW8JUAACSzBkcH5YRktIIe+7jNTC14LcBKNADQmYFVAC7iO4Nusvm4ZwuqVr5Pj1JpDX3cBDSxXSvf8KoEIh73uQ1+WWJaZzz3A5cbeSAtRQq6O58rLPSIF8Ny1CvwgPHrCW/uB1ca+cZGQx6MHaCysBkTQVi4Sdee7dwgvj1zXKljHoCe0dcNzFZBnu5UmsFgIbd3s1obXEjpdoa3/ocFdV19LIPgAwHCjypLLyMpYkLG0hf8Fzg7x2KfamqkAAAAASUVORK5CYII=","portraits/echo-occultist":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACbElEQVR4nO2YIU4EMRSG1xIEBLkCDAq/bk+AxJBgSPYSCBwSwQFWcQISEgRH4BCIlQgkfsg/8G/evn2vnRnaTkl2kj+zYPp9fW2n7WSye3bP7knyXJ0tGy/7e4cbGZt16wHk22Ozla+Pn/fpybzN9eVDm6pEJPx8tlhDIvgbgQgiRfD/0SUID6D7u1c3BGZVqpAgfAhcChAY8JRghYpLyGHTR0AOK86N4hJcWYbAhyqBd3YJgHNlwduD7SKgJYoJWPAtzHS+EQvcEkDkUltEQvZy2/B03jwvVxu5XbyYIoTXVTg6OC5bBQ3/uWraaInz2U1UAPAcStkF0ABh0DAgPQFKePCjCqBxNKyBLQFWwYLXAtklKIBGYwKAZyBhwVOgWBW0AAGtXvcELHgKYI5lg+8qAFhGC3jwowlwS6ErwB0oUpUAJQjgjX2rIu1HzoFnZxSrQkjAmg9SwIKnQLEKhJZRPXnX8NMK4KUEelMPl6BADb3vSViptve1hAaWkTtUCx4dMBq8lAiBh3p/9IM9n3Y4KeiYQDXwk1+BPhJV3Q3x67z+yv6XKrAXeULjfY93tJT7/9GrgQYlNPdH8naOv71ttJYpKkEBefMAIO9CiwldsxSTkPBdrlQ8cEui2IEmJhAD9g76xQRSxDsjZ5XgTjQHePa7IT32Q6vN+9OFeY0SOxdnm8jWxLXmAcARgAytTnKBLvAM7zmH3lwnl+gDj8Z5kB8CrudIEgm56sSgeChHUkzwJBO677IJ+CGrlDfJk1Xhr0tnF+hsSyrPvqFlMQQVS5HNHSViIn2BvW9Blg8a9+1s4C/xzsh9e/8bTL19/mmkZgkAAAAASUVORK5CYII=","portraits/enemy-lamp-man":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAByUlEQVR4nO2XTUoDQRCFs9WIiAvJSgVB3LkJLjyAiyzdCB7BM3gIj+KRvMnIC7zwUlT1ZJKZdAW64aEZM+b7pvqnMpu10UYbk4352VWH1ObYawD872fV/X4+nZ4EgAGOfC8X3er2+rQk+PRZAQqklyAk4RlUgUkr4YFrFaxEKpESvFeFVNXggvUAuZApgLWA3F+er1N9h7KLVXceLxTQ36sL6JP24O12quCoQgoB3SYRnSaIXbxMOgG9FgnovWkFMGUIp4u8CWQRIHwTaAJNoAk0AbeV4EnsCWgbkUrANnOAY+PmNXNpBAinHakXK5CmnWZ/bwG97wJalTRfK70WuZQ04NGIRKpPlyGjCdQanD6LmztX4GKeaPHaAaiP969NXl/e1nl8eN4KJChSm3kzAENgRAWsCKoDAfxMIcEpYYG9p0/4FAIE55RR0EgijYCCKyygkKgansDRJfqmDOG8v+O6rRByNJFop7FP2YPU6nj3Ti5i4SMID163TwSvo/spMjl8CaBPoFQFvn80iQjek4iu86kPER5NQhdsSeSQCpW23YMloh1n7HiH3mhnBf7JkCmwL7SCj3rYscP0PrDv9N0lhNaDbteG7x+mZZMzUstpQAAAAABJRU5ErkJggg==","portraits/enemy-patrol-puppet":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACZUlEQVR4nO2ZsUoDQRCGr1VBJYVEi0QwiJ2NioTUFmJlE7ARtBB8BLGytPAJLPIIKS19FrH0HSJz8B9zk5m9W73sXHELP8utyH7/7txubibLuta1rnUNbWNtexErb+YS9O30LVquJv4K3QoTNOnry0cjBiand2lNAD5GFvhoOMmV3AAgOOD7bL40JoEhgPe2BulNaLFP8KTz8ZUKzKEBDrnsAKAAS+C7e6MCKATfCgPjs4tcHJIDVa06lPw+oMmm148lwQykjfd3hjnw/ub6kpIfo1g1wB4eHJdg6Rlj1GvQ0OWg53cP0OQEQbGvKQTuaoAmnN8c5ZNb8FUmYN7FBE329f1THJ33D0/FKRS7E/i/pHcAznsYkCJDZJD6kAluMvkOEOjic1aIG+DjWOGQAQqhpGFEExGYBm8Z0EzwcZcXmUKEpIURwfMQ0ky4hVDGwsh6BzR4axfc7oEQPCRPJ/c7QJrASvOew1sG3OFDBqgHvGXAHT5jNzKPdwBTT+P85waNtQY+YwZIzyf90krTM8ZxzrcibGTDjzpLrXpprSaTVdZZ73ZkxjRpwP3jJaZVwbc+jCiVQt/BIQP8W9ibuWgyzSJzQvyD3y0TEYK3cqQyrdIqAwBHFo7D1jHhaoCDc1jkf0J5UGnALaViQQJO+zsSXnJnkhmRWWlrlWUYyd2xstUrNaKl1K1dsHYGoudQbaFxE1Y9IKaAwQ2EdqHxgkdVMUOe/9o4Vj3GcGMmtGLGf6oydeHxPv3bRFOFvBjwxktPKGisGlorPTVmQKu61Ll968gqgjR6GsFElZFYYKt6U3f1fwGkJXFVYQrF2wAAAABJRU5ErkJggg==","portraits/hound-brass":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACCElEQVR4nO2YO04DMRCGtwUkhBAFDShlqoiCipIyJSVXoKXkEByDCnEEDkLBIdIb/RG/NIz8GC/EM5GwNMV6peT7/FjPeJr+2x63o4OT5M0wuwH+5XGVahJ4F1aSAiUJ9H0+r9PT9XlTcuewtT8vSVBgfXmaHm4XRcmW4E6bFNASWkBLyPdhZoEShJNLCAKri7Mf79/ul2lxfOi/TwDw8Xq3DUoAjpByFiiBfsiFE6CEFkAfJfDMfnd4Ni2hBdDHGcAzRj+cAEaZoAjuAy2AZYMIJTB9S0hwKQA5wEuBEOtfNvn1kYFlxNEPK1CCpwC/OpgNuYRCLCMLfE0irICGp0AoiRx82rxvIwcuBSjhIqBTBo444aVAC36oQAm8tlw0uMtGtoBr4Br4UAHCM1rQErgGP+w8yAnUgGugLhI5+N/CukjILPKvwYecCZTYFfwQAa57/uHN1bIbsHQmDJXonQmCl75gQ1ML/LjeeDq0QAt+eG4kYVuCWsByOrtfteQErCf0Xgu4w/cIuK3/uQKtTDWEQO6w40VWK+12r5GZK+XgW7WDFnGp0HiZKwUkfE/NPFRA30bz1C2BWwSGSkgBgsyBd9sP8jrdEpYa2kVAhmXTWop/NwFrhDjUmGLPgXarC0oSPeF+3aIFdLVluXJxKS1bEq1wrYstErlkrifcs9GpkJFawHvhvwAc4eM0VSugdwAAAABJRU5ErkJggg==","portraits/hound-crystal":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACB0lEQVR4nO2YvUpEMRBGbysWir1uY2FpY6P7BGJvp+CjWIps6bP4CJY+hZWF/RZXRviW4WMySS4kkwUDw4IL6zmZyd9M0//4H+OOw4PjWSKaY9EQ8Jfn93l99eRKDCsIgcf7TVJA/p4TDBucAYbE9+er9XgCgAPg2+f3/PD6sQPV2Tk5OhtbQDIAiZu7zS4b+G6vBCQLIoHZH7J8JioRCGh4LTacgJ59hIggWGwvBCyhIevfg7dmfygBhtdlwwEBRLhEqu6/trMJrzMgn6er21iJ1Oxj7/cEIBEmYM3+z3b+C2ydAghwLaCzgEOuK7g184CXEFCRYAGG71pGKfBcrfPC1eUDgaYSJeBcJrxYNTgLyG83EwA8ogSag8E5mr7eLAEPOAfrSTQX4INoKWyIBHaTFuBdJVrCSzRdzKh7/LPry4sqOJ3F1Lppei5AojYTALd2L+tsaHqoyY9bW6AOFtDw4QIT7Uw5QRZIbcFdBbyREvAOPC63vRUIh68RCKv/pQLeHUpf+sLLx6rp3BtZZyP0dYZ+J8OXPvbD+kXc70RoeK/hxRLdn5fcMpTPkgaX9yjqJqEFdAuxFj5sPaD2c9Cl8GEC3MTNLVpvSw0XKI0hDjVcsZdAp+C7H2r6sVMaXiOg+6Gm38yl0N6jKOwws3pCtW2X8OuEdZmrifDb6JS4kZaA18L/AroF1/JGHYUaAAAAAElFTkSuQmCC","portraits/hound-fog":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABu0lEQVR4nO2YPU4DQQxGt0U0FIiKAyAKREXBESiocw4aOg5DleNwFG6waJAsWdb4byH+vFJGsqIkUvLeeGbHnmU5j/PoOy4vrtYRaI5NY4AfP4/r68vBlGgrSALvbx+qwPjcE4QNLwP0/cP9Uz8BgtMEeHZurm97CwxIOcs8O7sQ4Fngs99y+SxGBuTSainAIbnECJmV3QjMhFqufwueMsBnv5WAB8+DBCjgEll4noHWAhJ+JgCXmMF/rd+/MQPnAtAsyOc6zTjBcwEPvlRAA7eWiwSXy6dEIAIugS3wUgGCp/CgObAFz6NcwAK2QCESM/i/wkIkBrB8hv93nHQ/kMSp4EsEaN3THz4/3qUBtTOhVCKbCQLXnmClpcX4cbnxZEgBD768NuKwnqAUiJzO0ApVE4ie0LsWgMNnBGDrf6uAV6m2EJgdduO9VnLLLg3endF9p4T3egcpAunQ+H0nBYfP9MylArMrw/EaueCymqLSNlO7RszAw/YDrX0POtNDQwR4RDZtpPmHCUSjxaFGJfYWaFhfoElkAn7dIgVktxW5coG0lp6EF9C+OCIxK+YyAa9GF6UijYBn4X8A2CD+dcix6mYAAAAASUVORK5CYII=","portraits/hound-static":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACIElEQVR4nO2YvUpDQRBGbys2FjYKAQsLq2ApKa2tfAULC1srn8UipZX4QFZikcLCPsUNE/jCx7CzP9Hd2Qu5MCAJxHN2Zmfv7DAcnsPT73N8dDJKeHPs9Qj41/fP+PD4EpXoVhACr8sPU0A+Twm6PakM4PubxV1/AoCzBDg7Z+eXfQsIpF5lzs4kBDgLvPpdls8QyYAurS4FGJIlJHRWJiMQEuqy/mPwyACvflcCKXgOCCDcJUrhOQOTF3CXCMH/rsdthMBZwDULuq9jtQHPAin4pgIWeCgscF0+TQRywDVwDLypAOARKWgGjsFzNBeIAcdAUxJVRELwf4W1Yj47rSchwLqH/zd8NQGWqAH/dHuxi6oCqHv848X1VREossj75/P9fnx7nm/hqx9skCjNBMC5AQi4hIBL6TR7tZAfD3UPBMMgAC/nhwWOfVC1jFgi1PYgwCHlAWiUigbH5xLuL3cCwwIAC2VGQu+Bqp0oBb9eLXcgoX0QA2/SSlMC1krj4BNBq5Q4Y24C+9Q/9gC+d61/7i5YTfxt1b/uSK4CofrnMwARa6UuEpgVpAwYhC+0AI1ysoag5m1UXxmidARUNq1EzsCvh/6mY6Z1jZh7WxESaCaBOSEFnbv6bgIcqZXOHf7dBHLDum5p8lbKArpNlqy4NaI238jWtUq31y1aQE9bOVcusQHI5TCz7oRKrl3c5wE9sZWG+3X7EBg7c8FL4TfQyt1mLrqJjQAAAABJRU5ErkJggg==","portraits/human-gentleman":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACh0lEQVR4nO2Yv2tTURiGs9o4lBKCiG2FBocMcTJDCBk6lJKlkKVQnJwkgpOTi5uD+Bc4OXbRycHBSRy6tWMHB4cO/RMKDre8B97w8eU7p/cm995zUnLgJbdJ0/M853znB200Km7NB5uZlar7Ldx8oIP+gZmkJABzPJma0eDP9p5nj9q7LslISAFrtAEtwR82t9IT8JUK4dcCVba8ApRYKQFrFtYCZbe8AnINIEkcbuz87/fJXE7f9WYhvBTQYrVK6JNWwkr4N/tPZ7PgO9BqLyldMr6TV4+wnoFB93GcEkJnAPHVNsCKJEr9z0qoIKyV9yfd+iXQ4b9fL11+fh46CERCyddkBW6uvmT/L3/M5frbRxctmZSABa4FGAgwWmQlBJA/H17N4MfdFy4UqFViUXjk09GhS3QBwFigIXBCy2ckioA8bfFMUJaJjITVgUzt64ACHMnhTtuJcMQ1YAg+qgBgz35fzAkACu8h+FyXUDIzwFnAKxYvQfX6sBavTDQBeeOUoFLAt/tEFwC4BJJlQom88LVf6NAZRp3bKSPrOo9AtJMYnfW2W3MC1oz44Ll4o1ynWUK8UuutU2+TScE3VAkhoZEObZ1R/yshO8dzHvBk4K3G2cgjkBw8270QyLMOkhQA1Pn0dfZ1NA7efZ5stFySkgAMwBmKMG87/WzU6rhQAM9JSHDxSmAJLpOUAMEx2ogE9UkkIyDBrTLxzYYlEOUaESoZwlmf4305Q3yuTUSOvF6ocpR1GRGeYtZ3KxfR8D4IC54zw+Bn3/cpUjl8COAugdAs8PdLk/DBWxK+9znqRYRLk5ALNiSyzAyFtt2lJXw7TtmxDr3Szgr8kSIlsCi0vnLkEbgF6YkesmPftnwAAAAASUVORK5CYII=","portraits/human-medic":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACE0lEQVR4nO2ZvUoDQRDHr/WjEIsUNoJIkGAn2JlKLSxFECwsJYj4CvoAgoUvkNewDRYWgj6JiC8QmSX/MIyzH97tZSeShT8xl5D7/eZ2do+zqhZjMRaj9bGytDaWKc2UNAB7e3Xvctw/ddnt7tuV4FUmWA7OBcxJyGrzaAIbnS07Aj5wn4CpaRSDDwkUl2gK/y8EivVCDngIFJGo27gafDEBrPMx8BD86vL67AXoZHTS57tLNU8Xh15wWfliAj54CMjcHOy5SPhiAgSjgfrAj7q98XZncwpOfyP0vkgPoKKA1KpM4bBaijUxryyuCL1yOHweSrF9gIBfRx+ugnzKEDSqT59zUXMCCDUvQGV/4LhPwoQAB+UCvIlNC/BpAgmz8JoEb95UATpWXECCAo6Dm4SXEtr0MA9fTQRClfaJmRGoJhIp4CbhMfBUYm4FqsQrYV4gdttgXkDb2OZK4GX09muH5gK9HSMPtOQA/Nfn9zT0Hnl8GDp4yvnZwJYEViAOzMEpBE0xI8CfQstqxwQwjYr8r4BDy3BgLZocvc5MxAdeJ9rValUkBi8bOHY8NO2yS9SFrytAUyubhA/+/Xrgkmv6aI2fRYIvjxI+JhEDDcFj5Wos4Vvfh/0TlzqQMXC+7Ga7CnIZzAGvLbWtbHj0I/RjqWt86HshaL7RZb9ngkRM5K/AGnhrtxvYaHCCJpHAMqnwP6krWCumMldLAAAAAElFTkSuQmCC","portraits/human-sapper":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACzElEQVR4nO2YMUscQRiGr42mEAmH2eIgIsFCCJhDwkWutBArU6WxEU1IcXW4QtKkCaZNlcImpE1jlUYkRTr9AVZiGfIXVt7Fd3n3c+Z25eZ2ttiBl/XW5fZ5ZmZnvttOp21ta1vbfG3+0ULKxGap3BR6a7ibp/EyhBsdfipEJVQmNm/WtFct+CSJtecb8SXKoMtGIapEFXgXtMIzUSTsA4ooeNJdzlMmgGtql8ANceOjP1dZ9t+Ncziev775l34/+VX4n4WnwIfhSr0SuNlweSkXGHw8SV8NdnJAe54jYeG/7fUzeHxX7QJnX3ZzUEA+TVa8Ao/nFjMJF3hv4Un90wg3AwSmB4PPDD5zakEMkABWaARilKtd4P/v4/Ti60H6Y387gyIggvOAHzxbzWEV2CaKAMABWhZcN3r9MpNBFFzPRVmJAIfew1GjyyhCUF+iCrB3OSI4Kpz2vi/R9gIA/z2/TDd73XtTBucQ/N9OI5touzGh8RDjoSYojliNKMbzPoloAoDEfgABBdUlFSE8BbgqNUYAR537VsDuAdF7XwUQ1j2sfQBrwV3wGJGoAgREucBAAMdGw6sEet0KoHxQcDvnGwHPBhD2usooeCN7X5tK2PrHLpmNg2fjj/uyXbexAp07iVYgZrMFXqME9CWWjV7D+sgnkSSRSmfstgx3XYYipz/f53n75kUG60p/vVefhIV3CWAJxXWfx1uFADSqgAveCugPe/S6CuCzT6KWt9VVel+njULjyL8ZOwq8bmYirHVcQY8r/EMDWZbiHLHgIiwREDtlpoEnOKrV7MVWsliYfsElbLU5DbyOAKec69kJJsHVhTcJCe8LpYJI6PIYGnQSPBeAqSVc6/ssouC6egUbBTtPZwGt4EE3PHyJru2ulIFNim+vCL4a6Y10I3oItOs7XLv1TMoNbjS8Cddz/HjX3VXDVy++ws6XqvC3TUnJ9wFTGrwAAAAASUVORK5CYII=","portraits/human-technician":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACr0lEQVR4nO2ZsUocURSGp5WAiAQLwWXTyRYrqFiopEgRJEWKGBKsF0EQrKysbOxWfIVtQlKlCwRsRFKkCCQP4ANYLZI2xYT/wr8cj+feHXdn54ziwM8Os47zfWfOvXdGs+xpe9oez/ZsaiZHvDlG2gD+/ehl3llt+EuwklZS5wB+szHnJ0DIi7et/Pp4KwT7SLfdDImJ4NiXw7YvPIEJzxCeMogGdRVIwbP6Ep7HJKybgISPCVjRLfXvupfvv2pWK0D4UarPfJifD9BXX9/5VT8lkKo+BZDKBTR8bPAWgUcq7385XfbPu3fy+3Q3JAZPgdb0rJ+ABa4FGAueAojLAL6PAPKp82YAvf5iMQT7qD4Hc63hkYONlRB3AcBYoClwQst9xEUA0x4ujGCfoGwTGQmrg3PR/y4CrCSeICHCiktAXW0ZrL44z00AsD8v/9wRADSOIfhet5BsHVcB3gV8YvASVI8Pa/Ai7YXnAd5NQFZQgkqB2OwjJbiYVSoAcAkk24QSw+A5jSKVL2JcOSWoHLhFBAhfafUpgFuvBaw7EoPHMZfqZ+rtiRJWe9QSPlMthKQqHRNzg5cScr8IeG3grY13o4hA7eC5PQqB2GPDgxHQjw8PViAm0Vpcq6cAoG76f2/lx+WvQc66vQCPfHy/Vy8JzkASWIIjgEZqIyD/ZP7t815+cvQ6gKYEeAfYRi7/0OBFZatAYGd7aQAMWF15/oyU5H5lIlafU8A6bkla44OZqEgMvmjQYqlBrkUqgy9S/VhiAmit0iSGVR6vllZ1JSQk8TkMXA/8UiTk9GjB4bE6Bc935mHQGp4TwNgSsfm97EhwOXuVdhesOb5s6IktePglcm5n7gOWCqGtxW5seC2hRTCAGQvO+k4CW+ATe9zgQsMLIFIgldXlRhJYpyj8f3OXPTOBupf3AAAAAElFTkSuQmCC","portraits/human-vanguard":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACuklEQVR4nO2ZMWsVQRSFt1ULgwRBkafFq+wj8ngESwmCpaUQC4OFdbBQsLBI4S+weH9AsLCwlhR2WlpYiYWFhb3FyhlylpObO/tm3XVmAlk4ZNlNdr/v7uy8NzdNc7adbfVuF85ttJrSPMkbgZ/Ob7Xbm/Mu1UsQ/PuPXx38m9W7EJUoLmKHhoJ78F6KSeDGv9v2WJ4ffuvgV9s7HTyPeQKPHj/LL+HBD4kVyC4xVmB2Z++EQDYJ3ARDRaNDSH96wTkIIAqP3F7cyydBiFgW+ys3PH/l6jwAFxFIkdi4sYgeB7wG4JpsTwFjGACoHmcbjm3OPDhngb0UE1g3TerLCrgUkewCqUmRqFbAzjhVCHgzybroWC8uwEoevthtl7PL7cH9u112bm6FYxoc08Re5KxTKQUIjf2fb1+Fnxa4WgEAf/r4JVQZ+xSAFKuP85T0JLCfFV4lCI38+fq+g+fTsFJVCyioCmA/JsD9ImsDK6CQlFD4mEDR1ZlK6MubIsDfKy5gQQmn4FXCWwlvuqwevjkS6Kt0TKwageZIIgW8SnhubK2cWoEm8UlUL+B9aJ0qgb6vD8U/eb3o+c9P9kJnLvbZgFw7vxmSvaEVW/+qDOApYcN+KeC9TnVfcSaDj0mwuxYDZyigT0Abw5M3gD14eyMuGR8+eL0W3gqsK87otmNK9ZGDlx9C7D80bCDJpBZm1FqhrwOBi3sQMTBKIp6ABz56qckFvBeAWKmYAIEAbgW8/pF2Lkav1vDHtofJSqb2hgg0v77sBGIVtwv+SV5kHbs6FIZ25SCg1+oDn6xXpAJ2HA8VWG7tHhNgLPili7MQCE/+BDRD2osAi10HgRxC+MkEKOFVb2hzNwatAfR/EcDF7M2GCnjAhGb0CUz6fYkSVuRfBBTYA5+0+lYC4Q0QO8Xa2FkoBmyTCv8XRPShjYs1lekAAAAASUVORK5CYII=","portraits/mist-postman":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACbElEQVR4nO2ZMUoDQRSG06pNiiBBMEoUCwttQpAUKQQ9QCyEFNpHwTukkhzAA1haiIUHyBFSWYiVlaU3WHkLv7x9ebOZ2Ux2JrADP0kWsvv9u29nhv/VatWoRjWqgbG1UU9cFZo5A92bjJ0V1ERR6ChM0EXvpy9eDLSHw3JNAN5FJvBG5yxV6QYAwQG/XgdzxyQwBPDNnVb5JrTaJ3jS3fm+CsyhAQ4FeQKAAiyBn+w2/oHy4KMw0OtepuKQHGjRXYdKXw/oYteDUUYwA2nHm9t7KfDBcTejYFMongKBHh2cZmDpN47Rp4Tmuri6DWciD8xWQQzQBZ/f35KH8eP6GiB4LgJZGwPcBAFIIy5mojBAIPS9SFkFNUDAs+Q3Gf3M0u8wQFB0HIraAOnj+zNjwPb9QLkFN6DByyeimQgGn2dAvtTRGpAmOKiNAa18guyLtJqX4DZ3n6/sQUxwWCmb0glqwBZ8Ue0Hi1pcN3ZR5EFy4O5Fu/LaDBsD0aRypohwkQk+9QZdxGj7gC0EzULcTN72QftfqeAcXoIgocjbA2kLXymhL8BN2weCoxTClMYhtZDmACzP6dWEVjIaCEUnpjSORyvyhabzyB2t19lK2/PI0kAeZGOA50FYCLXzezWg1bUMq2QSp6V03Nh0MkiebjpJv92cO7/39YJPjwhwAcIDXZuUGuCj/mEKX0rghVnGNVY3ieBb9YYaO64E3gWOUuplewZe69+1kUFJtSv4ykxozQwbE0XbT3IiWNqEr0aeC7j31hMaGrYwvEvjAq21nrwZ0LoupvndVaYmiPd1QLaJisBq7Sate2N79/8ALDhtxUnGdx8AAAAASUVORK5CYII=","portraits/night-marksman":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACmUlEQVR4nO2YMWsUQRiGrzVnISEEC8HCQ1IEbMIVKQ6rI1im0ULEUq5IbWltHULKK1LkB4h1SiEEu2Ap/oJgGYuRd+E93v3yze5eMjezxS28kOyFzPN8883M7g0G62t9ra/1FbuGj54EpjRL50uhj2Zfqvy6/hN6L0O4f7ehyvnZ9yqAt+mdhIIrPH+3AvisNxJt8J5AbyQsPAW6wDPFJDz4+whgkWeXsAu2a+9beApklcBAV5e/w/t3nxurvwx89lnAYDEBD7wJfn98sBDIOgsKF6t4DF4DAQSzenr8bfUShEfV/t7cugGMjVbdCgA8C7xKEMaDtQEcWm5353VNgj/jMyS7AMFYQUYXJ8E1VgD3igpQgtVWWE8AoQBaiFLZBdgiNx8P7rRLuJgvQkk7CxTQnSibABcywbF4taV0DcTaqFcCWn0VsC3VWwHdaXRhe9UnsJXILsCF6FWaAl71VYDwRQW8anPhxmZAd6FiAmwjr9IxeCtgn4eyC/BxQCt+/ePcBbcCOgvFBSjRBE54TyBrCw3MOtCt8L4CRd4JUgoUea20AvvjaXj54lUU/vFw0xUo9l5cF5iGt4ezWnCPUk+3n1cCTC8E6ofR1A3gKaASxQUG5nvQNgFvFor1v5X4Ofu0iAeuM4BMtkbh2cZWlew7DwfU6s8nb2oSDO5rjkbjKhBgsh5eF18Pw8mHvWpQXawEQxRUQ2BWHsFsYLayfKWCAQBPCW+3IZgFZdBKsbWychEu1NlkdEfAk9Es87cUSQ4fg3hImnauZBKrgG9qI93BkkjoHp8atMu58WCJpkMqZWLnRrJZaNtBUkDbR46kAvhn3oBMG1hT9JTWR42kuxEl2kSWgY2BJ62+lUA4QJfgzGAsZFO6wv8HGZAZa1MD35wAAAAASUVORK5CYII=","portraits/wisp-arc":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAB6UlEQVR4nO2YIU5EMRCGawkGCwLFIQgaRTgAwSK4Axq1J0Ag9gicAYXcMxAEYsV6xCNDMpt/h5l23tvXdpv0T0YQyOv3ddr3WkLo6enp6enJkOOjkwGrNk84v18OVLG/QeDPr/Xwunzblkcm9fy94Dc/w7BYDaoEQstCCSmjjZFFgh5K8JqABZ6SeHh8Ki8xBT4mYElYnZ41+8CjgJTI2oWx8F6By6vbfxLZ4McIeOCLC4yZfUuGoVGAJbLvARqEBtMgZWIb+PTsYgceBWgPzLoP8EHaR2r9vUkWzjzBc0mB4PxojoLnltIACE6DLp5f/oogeeao6OeP99X29zfXdzvgsqTEbJEfMWvmER6L4bGKCgTRhZQAAaAAdYGLu1FcACU0AYTniknIfVBEgCVwH1gdQAGtA5ZAkWM3DUJvE6sLsjzwVQSwGFKDZ/AUfDGBlIS2ZGLwRWcfBfAoIM81sqq8/70SsYqBV5t9j4QHvAq8dR/2AleHt06IUyS0q2TWe0DqnD5GwroHZ78Lxx7uFdCWDd4BilzoLQHtvO9Z98U6kBKwLi2x2edk3wOp4CFPkziI/4/GEhOo+rHyBpeQFDh4+CAOeM3BB3iNokATS4fDAngeagY+CIHm4Dn4NW5aoEl4TtPwPRPyCzit9C2DTXdyAAAAAElFTkSuQmCC","portraits/wisp-turbulence":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAACA0lEQVR4nO2Wq07EQBiFxxIMAkVCgkCvw6EIColCY7EkCCyKJyColSgSEh6AoJA8AGLlihV4RMlpcjaHn5npBTKXpH9y0ulum37fXNpxbqqpphpdmxtbTW6G0QX4h8tZM0ZC78nWCXjwx+Npc3G090siBsX7cNR2EmgfiB2FLij8Tum/jOK/lIXVXlVIDf6b7W637a/lvAwBQhCcv6Ftw/9wDE3BLALoVcCsFk1zcnDVtnF8ul+sg3NcqwIcjewChFeB6/PnNjhH0Ma1aOt9WRcxQdDDFEAbYPs7hy00R4DA6HWOWNbeBywEsBgRFVBwRGUpAUEkuQTh+0QlNJxaEMAxqURfgRi8JqnAkN4PyRDaLvIkEngIHuaDtBUaBUBzgRM+qYAFWy0/O2PnPZNUAA+wH6bbm7s2gGxe5uvg/O31ff3/yfHZD3CbJBJWQHtY4TWE1xQtgGtUAKPAcDSKE1B4JiZh10EyASsRGgEV8I1ASCDZW0i3CV1roA98FgENIX3wBO+CT/41Dkn4pkwMPtteSLcCdl9jk/39H5OIJQaerff7SPQBzw6vEn2Bi4NnjZEoBp41RKI4eDdAoEh4J9+Got73Q4p7pJhEsfDObPJ8EkXDuw6BoqcOS6eQFSge3kXWQBXwLiBQxdRh+QSqgXdGoDp4Fnen1QtUCc+qGn6qEfUNu2y0rHsifY8AAAAASUVORK5CYII=","buildings/fac-archive":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABfElEQVR4nO3WPWoCQRwFcNsQ8kFIIQE/itQi5KMIVp5AgmATCFikSFpPICGFhU0ukCJFKmuP4QE8gHdIEfkPvOU57DATZmZni3nwcIsd5+d/VrHRyMnJyckJkuOj8z9uas9BBPS7+1Ldrh5Va4HEtIBj4M+slw4J2PNkeYDTgW/DbrVHjs0W87XC6UDGASgd3E3jQwFDAQSqDNdrXaoKEOuiIXGkKJAAcRl33RkUawR6cdYOi8TRjMczVdmEoSiOEzi+DzA0GFDe6P3ju8Dd3ozUZmjZRPlah6GnJ80wzyRPjqGMLJuoCQacVD6s1AvJQFeoPHMusHarX0wyCBBvbIPqQBMMDQp83W2sUABtsGhARpqgvMYEiwpEZXMd6gqrBCgb4Jrvc4EFA/Jx1gooCz8XS1UTMgTwqtn1Q06fXoxQH6DAUO9jtkH/A2SYN84VKt9YG7AMFuWvl22iOrAymCsUv3/JYDaovD7cD9PDTFDgagPTU1tYTk5OouwBQXx0W4d1KiQAAAAASUVORK5CYII=","buildings/fac-clinic":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABM0lEQVR4nO3WMQrCMBQG4K4iimMRFHF0KigOjk4ODg4dRBzEwRM4e4AOXdw8SSddHFy8gYfwBpUXiITYJq9N0wTJDz+UQNKPvCWe5+LyR2k2OinUtOMnFPa4JqTWQHkYX2NQGcwYtCisNqgI9t4tvhWtaYFibozFZFXbjcLGcxSjRlcGB4Xz99uDGhIOEEFlN5gFpbCuP1AbNWzeLNfpbDoXQrMQMhh0NAzUgc9bQoqBykbJwmgrA5aBimBagKf7CwXFwLQD6TcPxcK0jZgH8lAsTPsNsmt0/RLFhXC1ANl140AZ1kqgVSPOg1oNND7iMDySH0OrBrZbvjpwMl4RJAaKBQKMVvnhSh+VGKgMyMMqff5joHlArbAiUB5YKwwLNQ6TQfu9wA4YHwqyDubi4uIizgfDV1UVW7PVogAAAABJRU5ErkJggg==","buildings/fac-generator":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABiklEQVR4nO3WL08DQRQE8LP8CWkIogKaCkJQFwSCIAhBViCQVdWQoCr7CVB1RVaeInwMJAqFQCLxFUtmm7lMNnfn3u6JfcmENr1kf3mTbSmKPHnyxJvRdO1SG1oHuJdP53qJJO5v4/qJJJDIXgH3dgbu66Nyz7N7D0N6hVQgXvM9/qa2FQpSYPW6cNcX52mROPz77cFncTn0QCKTA3Hw5nftfpYTj5uMDj0OqPHBblpgiAMIWwSwmpfbCJCJikPep9tt8T3CyoHF5wi2i+fMkcQBwIMVp0hsV3GMKVIvRdP2GOJYPcLqn+7GdkgCuRkc2ATU7eJ5oMqTozpmSP/1MS9rALeDaLVafYhjTIG8uXityLB6fN6EM6+ZQBykSK2+qVrzDRLIm8lt8AJo9W3biwJ8vD2rvzaIRLT6LqApbjW7qnNzOnTHg30fHKzVd9WL580uCXHYInFMWH0bzgxYSMUK5G9tWH10nCLDtFWvifpPQwjuqj4ZLES2VZ8UphPWntqTJ0+ePHkizT/lPXofJR5fTAAAAABJRU5ErkJggg==","buildings/fac-housing":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABGklEQVR4nO3WMQrCMBQG4K4iFnFy0A6OnUSd3N0cHCqIk4foEZwcPICzh3DzBEJvVHmBJ49H0jTYJB3eDz8NgYaPR6BNEolEIpFIJP9kOBjXsQ0qANG1up5+66gwgEDLVa76PG5VYQ+esBcUyWFYxGB3s6zO0olqEKAJFh1og1EgRVIgIjuHtoFxICI50Ms04bDH7e4MNE0yXyy7B37eL4U8792AFArvA84bEJFNUBOM4rwDm6A2mHdgXV1UTRO1wYIBoQjh0CaYNyBCOJCuERoUCAcVRalKJ4VFIEzOBZiOpn6QFEon6gIEXKfAhHzqdFB+F22wznFtoSYghwX9q9FBo8LaQLP5Mj7MBN2sD/2C8fQWJpFIJPp8AbQr3ZHrmzwUAAAAAElFTkSuQmCC","buildings/fac-market":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABHUlEQVR4nO3XvwrCMBAG8Kz+GTp0cKjiUBwdRTqUzj6FY3Fw9iEER9e+kW8i4gtEvsBJCEnH3BXugyOtCv1xSVprjEaj0Uwji1lhuQ3JAPe69BajOCjhPu+vKzFQQhAOoxhorGvhOR1f60NeJC42tKcoLoTid9W8zN9FXPBxH0ah6BwLjoCXbmfbevWH+kCcZ5/aFHBsPbJtFAJWxTK5OWLQ7MBwDY6tRxYgOhjbLP4ubsuaZ4qf56MrrEOMIZQNlwKi0FVA6RaDDtNGYgcCR9OOzzCKAqKa22CLbSMPSBAAN13vjvfr0hW+Y1+HftEN3AeyIAkIUIj0p1iBkwUa74kiFmi8v/4+NASyv5+EUAKKeHkKQyhxMI1Go5lofkbLLVsKkGB5AAAAAElFTkSuQmCC","buildings/fac-streetlamp":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABCklEQVR4nO3XPQrCQBQE4LQiiqUGFAtrEbQQS2sLkRwgYGFhm8paPIWFhYWV5CgewEosvcPKLLzwXIKVsIPZgSGwaT42ZH+iqCqp11pG17fnIwA9ni9zv67Mdt43x1POgxQcChi63uxsKZBlQEFSAPM0NuaWFrMmxRjeUeC+1SsyAP8eKMgyqIx7xekA04kHtlQwCdY8AVKsf26AwvpHD5zOFtxAyhkECCcZAeJEQ4m8ZENOXMT+iaMA/EGogQDJKZpuN5Ejvwv0jpTrZZJktu59BDtKs9H2cw0V2P5wts/JeFmg9Az2uiNbgXpB6goQYNQbTiM1VGZUwyh+Fg2lgrmhhYWEhISEVDhvXVGWORZJyEQAAAAASUVORK5CYII=","buildings/fac-watchtower":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABjklEQVR4nO2YvUoDURCFtxUtUgaJYiHWgiJiIeITWGxpIRYW1j6CWIjYpPAF8ih5r5WzcMJhmL17wb0/4A4cCHvJzJf5uZOkaf6T7e8tOqg0x84IRL1/bLq2fevs82JwALICoOry4qEM5BCghTw+Oq8PUCGrBSRkUcCfp+tdn3nC2WpxkB8QAV/vznpA6PZ02YOElBUSwQAFOICOwWUFZGkBBkhmLwY4OSThKMCw1ACMyWZ2SAUdA8xSZg4IAuqgxPRjNkCdXK/sClQUkAH5pUCh9axYiTVg6Hn2AbEgzJhm1stgckiv/2wP8j7U8yKAfL39anuF1l62MmufeSAxezkZoO0/bg57F+r6ywqp5WWfaYlZZj0bAk0OqD+I7NpjZu0gJe1DOFx/fg/ecwrqXdaNuW4OlyfTQRIOQvDnxxc3gLdh9AzvgQg4GSScAIoach4LSN1c3U+bRYhOPcchQPXBD5dsUEIfwFt1sT6SmfYopxeZnnQQ/mrsU0BWB0cjZJVwtOr+fpttttlmG7dfFcKhTntuLk0AAAAASUVORK5CYII=","buildings/fac-workshop":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABd0lEQVR4nO3Wv0oDQRAG8LQihiApRMyR2iKIWl0lgr1I7FMKtlf4OBYWqcRH8BF8AB/DfmUGvnOY3J+5uHu7xQ58XHIDuV9mN3eZTHLl8lMfm1OHxLbsFKHc16ZOcsga+POZHvDwYOa+3x84hFst5o7ORcMgGritVoyLAgTq7bF01eU5Bwg6Eo7yfLtk4N1ZMQ6yCVa+vHLkNNEvpsec4MAuGEII6uNICQ60wtDjqd08/b0OBdwHhvNNQIo3IGDAWWHAtU3QG1ICKRYYIvtAUWbLkvNvIH0ALiCniPcWmF5ugnlbakyPvj1+jRIrJ9oF031v+1DvP0C7JtoFk8vsdYIy9DzFxXSvbaJNsKBAiaQ9pbEWWHCgBkmkBRYM2BSgh8CiAJOdoI5+rAUFrtfVzr0vKeD11X2NtEJHA0rkEKgVOD064XhBDoH2AQHzgtsH2gbUsGB/+/ugGjgazArFfTAarA9KSQKmC5hicZEWTFeysFy5ckWoX44p1J6Bl0W3AAAAAElFTkSuQmCC","buildings/tile-hq":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAABdklEQVR4nO3WMUpDQRAG4NcGMYqVjRHEyioQ0+UIKUQCBhvFM3iClClygBzCOp0nCOQAucuGefDLOE52N755u1u8gR9CiuFjs5mdqmpYZ71LR1kuNnXeXlZuMv5w+L5p/8Y4wIADEMmKlCfHQ7j720m5QEoxQA3H72I23PZ7464uBt483A3TI4FD1stVDeEomaRICaS8Tue/UhxQnmZ24P7rWQVquKJOMCtQPmvFACWsKKAGwyA+FWiOpIbAaE8a/WMpMUDMSHMoRwIqgRzqw/GYIakRNaR3NQYagqGX2SLBRwoBQlDACIDw/RBLhNlJajMvBOV3Vm7a5j9z6FnToCGY6ejhQLd7rxMD9cGSAENQunu+9asVII8G5FACHoOZA+UwjsFqO6E5kBrMZp91cDIhID4nAQL5OHqKgmYBVmybOQWaFPgfqA/YP7/+SStrWAxUA0pY61u2D8qByWExUAIOboZ5YT4opRiYLKCKg3XVVVdd/a0DkaejLq6caFsAAAAASUVORK5CYII=","buildings-ortho/fac-archive":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAABJ0lEQVR4nGNgGAWjYBSMgiEOuDkF/iPjAXfA7xcLwPjOuiAwpqsDQRZ0Ne2AY5hjkB20okQPLh8f3kc7R8F8DLMIhNEdBHIMCGc7KcDV0CSkQAa2tC35HxJSAsYgi2AhghwyMMeAsIq8DVidiXEAGFPVUcgOAhkO8z02x+jJioAxTA0frwQY09RByNGG7hgb0ySwOEwNXRwEcwwhDHIcTRwklVfwP+vFBbiDQOmDWEwzB134/wHFQUL8ckRhmocQCBMbOrAcRvVcBgshZAtIxTRxkJysAdmYpg4CpQkQH4TxsZHVUz3bI/uWWAfBHEUTByXFpJHlIJoVjIPWQegWEYtp4iBkbGXmBMZSEgpEYao7iFiL6eIgBixNV1IxVR0zCkbBKBhOAABCrnx0g3KjWQAAAABJRU5ErkJggg==","buildings-ortho/fac-clinic":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAA30lEQVR4nGNgGAWjYCQDbk6B/+RgmjnmxL4dZGGqO4oSx9DEUUPOQR8SPOB4wByE7AhceGQ7aNBFGTYHDZpETddcBittk2LSKMJUcRDIkJwDq/5bdTWBsZaSAVmYqqGD7KAonwi4JQIKVmCMzsbGH3QO4uOVoE2UgRyE7ChiMVUdJGJiAcZcUnJwB4HwgIQQA1IuAxmK7iBcDkBmU91BMEeZGAegOGhAogzZQXKyBoPLQSEhJYPXQQOWy5AdBEpDMAyKPmwYZDEuTJN2NT4L6eoYZEcNmm7QKBgFo2C4AAB+QmRj4E1jXgAAAABJRU5ErkJggg==","buildings-ortho/fac-generator":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAABO0lEQVR4nO2VrQoCURSEt/qDiBgMKgYRkxhMBhGjwWA0mRVMxn0Cn8Bo3CQ+htFk8gGMdsOVuTDLYV0NwtmLcAcGz94T5tth3Q0CLy+vP1BzcTCwaw4rgOwuxto5FAAeTxMDYXYGlWzGeVOFXNlcz5HZLGcGMzzsd60xOwGK9mEM4AyI4adF1wLJhjADaNqsxGfqMM/7wdyOcwtEgGjbs+Z1q5S3Xk9aelCEkUAIJQyMc7SDHX57jaoelGyHQAjltTR3gMwUCA19A8KsCsRA3Hk4qKUCYZdZQwwkEEOTJixmPEfqQLhrAmGWMNwBCDCqQAxECGDkP4nmLjMghiCQQElLIPV3kQysl4tvMDjji1GtnSTUatwxo3bNmp8ImufcqcIQ6FNoGqxzoMwbCsQXPy3w287Ly8vL6we9ADZQu/OLsysvAAAAAElFTkSuQmCC","buildings-ortho/fac-housing":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAA3ElEQVR4nGNgGAWjYBSMglFAW8DNKfAfhgfaLWDHXGiJ+L8k1AqM6eIo5BDAhkEOKTHSAmOaOwgWAtgwyCGuMnIomOahhM9BIAwKFZBD5PiEwJimoQQy+Oz+HXgdhBxdMIdpKRnQxlHEOAg5QcMcNuAOQnYUCA8KByE7iqYOynJQI9pBMEfR1EEyAjwkOQiEae6gKB+IJaTgkeMgkGNgGGTR/y8HwBhmMYyPLEZTB5kYBwxuBw14lMEcRIpj+HglaOcgOVkDrBhkKT5M0wqWHEwTx4yCUTAKRgGNAADu//vA2fEvVAAAAABJRU5ErkJggg==","buildings-ortho/fac-market":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAA6klEQVR4nGNgGAWjYBSMglFAHuDmFPhPCNPVMeezMsD4w7tPKDSMvcDOi36OIsVBdAk5Qg46cugM2EG4HEt1R+FzEMghIAfRNTpBhoEMzVMx+9/fswCFBuHwkAFIXyAD7VQkwAZvSJACY1gakRHgGTgHTU+w+P//QgIYgxwCwwProC8HwBjZQXYiKuCoQ6aR2TRzEAhjdRA0OtExSI5mWR9kKbIj0B2U5aD2X84h47+AgtV/PVkRMB5QB4Gic1A5CIbR5QbUQdjkaFbH4avp8TmWri0BBiJCb9RBDASik+6OGQWjYBSMguEEAEq03inWpEUWAAAAAElFTkSuQmCC","buildings-ortho/fac-streetlamp":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAA+UlEQVR4nGNgGAV0ANycAv9BeKDdAQYgh/x+seD/nXVBA+8okAMePXkDxsnpVf/nLNgwcI5CdgwIgxwDwiCHDZijNiRI/f9/IQEeQiA2SGxAHIPsIGQ88A76cgAFjzpoUDsI5igLK5//klIqA+8YBmj2B+UwkIMGvGAcdRAxjgHVYSCc7aTwX09WZHA4CpaoB9wxDIMtygadg2ANM2QHDWjzIySkBN7kADkIhEFidHcUyMKWtiUoDgJhUOKWkzX4b2IcQF9HITsI5hBYCPHxSoAdNWAOAmGYg0AhAxOju4NAluPCdA8hBqQchgvT1TGjYBSMglEwCugIADR2JJE4hp7iAAAAAElFTkSuQmCC","buildings-ortho/fac-watchtower":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAABV0lEQVR4nO3WMUoDQRQG4G2DKVJYhJCEFGIZBCVIiiA5gciWFouFRWxzBLEQSZMiF7BIJR4hhQfwAB7D/sk/8Mtj3FkEnTcp5sFPNsmw8/H27bJFkcugDlodQVI7XAFy//AsZblMi2JXgCGIKHOYhvggDUuGqQOdnV7aorBpHQiQ4eDEDvNa9eTj5Uq2y7H0O20XgvidiY4CRt4rkc+d3M1HsqnOZXbU/QExAxE1HhzK4uLYBaAQygSETdAZYkLdSQbykwTEyxUKMMCZgnQXdJJ1iJdn70BJh9ofaBwz+jKaofRAA/T2VH4HKCJ096KBcOL148ph+IRuAhHV647ioHDS6WTuwg6FZokgYKKBCvVSVjcvuis8jv6yxqH2N/TjPxZMQE0b6S5GH2qCQrOB3/AfQVGHGiDk5vrWJQTS6/AZDcS7punu+e26f0Pp/HVdrly5cu1jfQETEMyO2aq8OgAAAABJRU5ErkJggg==","buildings-ortho/fac-workshop":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAABLElEQVR4nO3WOwrCQBAG4LQiioiFiC7WFkHUKpUI9iIRLC0F2xQewINYWFiJR/AIHsBjpB+ZhZExL5O4awLuwBD4CTvfkmyIZf1TXTcdKNrwKsTAfQOlQBEG/Fs5UNVKAx6XZTlAhME+ezbYvRZgVijIGw1gN+tLjKg39YOiBlBGoHlXSIxWEC6MfVo5wAE8+xkIF70f1rJxOA7kGSEIRyDKtGEIJKZbieAgygikDUW7TgLxjO4lpPLHlhXEM2d/NKBiQXjlL/CnTCuInx5sHEjHPSnTAgoO4Uc6TaYcxL+8eVoZCBdyXe9tt9jy18K/hQbH5fVaWw0qCCJUoSDRG4ZAWVspaDJelAsU9cgMKA6U99grA1nsxU7TOBg7mGn5SfumlWJMmTJlSmM9AUOwjznGggDrAAAAAElFTkSuQmCC","buildings-ortho/tile-hq":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAABLklEQVR4nGNgGG6Am1PgPzIecMd0Ne0AYxvTJDAeMEchOwbZQQPiKHTHoDuI7o4CWaYib4PVQSBxIX45+jtoVlfffy0lA7Aj4sP74I4BiYEw3R10Z13Q/7P7d/yP8omAOwIZD4iDQKEEw8iOATmS7g5aUaIHthgZ0y2E0As/XA5CdhQ2PVRzDHoWByXibCcFvA5Cz3VUy3noDgI5BoT1ZEWwRhUMwxyBjGnqIJDvB6WDsDlmwByEyzF0dRCyowhhmFpY4qaag0CGggykBFO1foNVppRgqhaUIMPwJWBiMFVDx8Q4gGIH8fFKUC8NyckawMuc/18OgDHMInQ2jI+ujqoOgoUQMQ7C5jiaOojcqKOZgwZFGgI5CB2D0hWpmKo5jRqYKo4ZBaNgFIyCkQYAYsC45LxM8C8AAAAASUVORK5CYII="},"bounds":{"portraits/clockwork-sapper":{"w":48,"h":48,"minX":8,"maxX":40,"minY":7,"maxY":47},"portraits/crystal-striker":{"w":48,"h":48,"minX":7,"maxX":40,"minY":2,"maxY":47},"portraits/echo-occultist":{"w":48,"h":48,"minX":8,"maxX":40,"minY":4,"maxY":47},"portraits/enemy-lamp-man":{"w":48,"h":48,"minX":8,"maxX":40,"minY":4,"maxY":47},"portraits/enemy-patrol-puppet":{"w":48,"h":48,"minX":8,"maxX":40,"minY":5,"maxY":47},"portraits/hound-brass":{"w":48,"h":48,"minX":9,"maxX":40,"minY":2,"maxY":47},"portraits/hound-crystal":{"w":48,"h":48,"minX":9,"maxX":40,"minY":3,"maxY":47},"portraits/hound-fog":{"w":48,"h":48,"minX":9,"maxX":40,"minY":3,"maxY":47},"portraits/hound-static":{"w":48,"h":48,"minX":9,"maxX":40,"minY":3,"maxY":47},"portraits/human-gentleman":{"w":48,"h":48,"minX":8,"maxX":40,"minY":0,"maxY":47},"portraits/human-medic":{"w":48,"h":48,"minX":8,"maxX":40,"minY":4,"maxY":47},"portraits/human-sapper":{"w":48,"h":48,"minX":7,"maxX":40,"minY":5,"maxY":47},"portraits/human-technician":{"w":48,"h":48,"minX":8,"maxX":40,"minY":3,"maxY":47},"portraits/human-vanguard":{"w":48,"h":48,"minX":7,"maxX":41,"minY":3,"maxY":47},"portraits/mist-postman":{"w":48,"h":48,"minX":8,"maxX":40,"minY":5,"maxY":47},"portraits/night-marksman":{"w":48,"h":48,"minX":8,"maxX":40,"minY":5,"maxY":47},"portraits/wisp-arc":{"w":48,"h":48,"minX":8,"maxX":39,"minY":8,"maxY":45},"portraits/wisp-turbulence":{"w":48,"h":48,"minX":11,"maxX":36,"minY":4,"maxY":45},"buildings/fac-archive":{"w":40,"h":40,"minX":6,"maxX":33,"minY":8,"maxY":33},"buildings/fac-clinic":{"w":40,"h":40,"minX":6,"maxX":33,"minY":4,"maxY":32},"buildings/fac-generator":{"w":40,"h":40,"minX":10,"maxX":29,"minY":5,"maxY":30},"buildings/fac-housing":{"w":40,"h":40,"minX":8,"maxX":31,"minY":11,"maxY":32},"buildings/fac-market":{"w":40,"h":40,"minX":12,"maxX":26,"minY":7,"maxY":31},"buildings/fac-streetlamp":{"w":40,"h":40,"minX":13,"maxX":26,"minY":1,"maxY":29},"buildings/fac-watchtower":{"w":40,"h":40,"minX":8,"maxX":31,"minY":1,"maxY":32},"buildings/fac-workshop":{"w":40,"h":40,"minX":7,"maxX":33,"minY":3,"maxY":33},"buildings/tile-hq":{"w":40,"h":40,"minX":7,"maxX":32,"minY":0,"maxY":32},"buildings-ortho/fac-archive":{"w":36,"h":36,"minX":9,"maxX":26,"minY":8,"maxY":28},"buildings-ortho/fac-clinic":{"w":36,"h":36,"minX":7,"maxX":26,"minY":5,"maxY":28},"buildings-ortho/fac-generator":{"w":36,"h":36,"minX":10,"maxX":25,"minY":6,"maxY":26},"buildings-ortho/fac-housing":{"w":36,"h":36,"minX":10,"maxX":25,"minY":9,"maxY":27},"buildings-ortho/fac-market":{"w":36,"h":36,"minX":9,"maxX":26,"minY":9,"maxY":26},"buildings-ortho/fac-streetlamp":{"w":36,"h":36,"minX":13,"maxX":22,"minY":2,"maxY":25},"buildings-ortho/fac-watchtower":{"w":36,"h":36,"minX":10,"maxX":25,"minY":2,"maxY":27},"buildings-ortho/fac-workshop":{"w":36,"h":36,"minX":8,"maxX":27,"minY":1,"maxY":27},"buildings-ortho/tile-hq":{"w":36,"h":36,"minX":8,"maxX":27,"minY":1,"maxY":26}}};
+    const SPRITES = ASSET_BUNDLE.sprites;
+    const BOUNDS = ASSET_BUNDLE.bounds;
+
+    // 建筑类别元数据（平面符号 + 类别色 + 名称，用于筹码化与纯2D蓝图，以及邻格联动演算）
+    const BLD_META = {
+      'fac-housing':    { name: '民居', cat: '居住', sym: '⌂', color: '#8ab4d8' },
+      'fac-market':     { name: '集市', cat: '市集', sym: '⚖', color: '#e6b86a' },
+      'fac-clinic':     { name: '诊所', cat: '医疗', sym: '✚', color: '#84cc96' },
+      'tile-hq':        { name: '总部', cat: '核心', sym: '★', color: '#efc66e' },
+      'fac-generator':  { name: '发电机', cat: '供能', sym: '⚡', color: '#58c7d6', ambientRx: '⚡稳压谐振' },
+      'fac-workshop':   { name: '工坊', cat: '工坊', sym: '⚙', color: '#df8c59', ambientRx: '🔥余热回收' },
+      'fac-archive':    { name: '档案馆', cat: '学术', sym: '❖', color: '#b99ce8' },
+      'fac-streetlamp': { name: '煤气灯', cat: '守备', sym: '🕯', color: '#e5cf78' },
+      'fac-watchtower': { name: '瞭望塔', cat: '守备', sym: '⚑', color: '#98b96f' },
+    };
+
+    // 街区配色（design-v2-city.md：正式街区 一区 / 二区 + 边街）
+    const DISTRICTS = {
+      1: { name: '一区(医居重心)', fill: '#2a4454', border: '#58c7d6' },
+      2: { name: '二区(工守重心)', fill: '#3d3929', border: '#efc66e' },
+      0: { name: '边街(未立区)',   fill: '#2b2838', border: '#756d8f' },
+    };
+
+    // 邻格正负联动规则（实时演算格缝 +/- 栓！）
+    function calcAdjacency(b1, b2) {
+      if (!b1 || !b2) return null;
+      const c1 = BLD_META[b1]?.cat, c2 = BLD_META[b2]?.cat;
+      const pair = [c1, c2].sort().join('+');
+      if (pair === '居住+市集' || pair === '医疗+市集' || pair === '居住+学术' || pair === '居住+守备' || pair === '供能+工坊' || pair === '守备+守备') return '+';
+      if (pair === '居住+工坊' || pair === '医疗+供能' || pair === '学术+市集') return '−';
+      return null;
+    }
+
+    const COLS = ['D', 'E', 'F', 'G', 'H', 'I'];
+    const ROWS = [4, 5, 6, 7, 8, 9];
+
+    // 棋盘地块（含建筑背包槽、旧址 former、街区 district、锁 lock）
+    const CELLS = [
+      { x: 1, y: 0, kind: 'enemy', sprite: 'portraits/hound-fog', name: '雾族猎犬', sym: '犬', warden: 35, rx: '⚡感电+💧潮湿 → 导电链' },
+      { x: 2, y: 0, kind: 'enemy', sprite: 'portraits/wisp-arc', name: '电弧浮球', sym: '球', warden: 60, rx: '🔥灼烧+⚡带电 → 超载爆裂' },
+      { x: 3, y: 0, kind: 'enemy', sprite: 'portraits/enemy-patrol-puppet', name: '发条巡逻傀儡', sym: '傀', warden: 25, rx: '🔥引燃+🛢油污 → 烈焰障' },
+      { x: 4, y: 0, kind: 'rift',  sprite: 'portraits/echo-occultist', name: '残响裂隙源', sym: '裂', warden: 15, rx: '⚡电弧+🔮裂隙 → 坍缩震荡' },
+
+      { x: 0, y: 1, kind: 'enemy', sprite: 'portraits/wisp-turbulence', name: '乱流冠冕球', sym: '乱', warden: 50, rx: '⚡感电+🌪乱流 → 磁暴扩散' },
+      { x: 0, y: 2, kind: 'enemy', sprite: 'portraits/clockwork-sapper', name: '失控机偶工兵', sym: '偶', warden: 40, rx: '⚡感电+⚙金属 → 过载麻痹' },
+      { x: 0, y: 3, kind: 'enemy', sprite: 'portraits/enemy-lamp-man', name: '提灯巡夜人', sym: '灯', warden: 70, rx: '⚡电弧+🕯煤气 → 爆燃冲击' },
+
+      // 自有城区的建筑、街区与旧址（特意设计几处可互换吃 ×2 旧址与消解负向邻格！）
+      { x: 1, y: 1, kind: 'owned', district: 1, bld: 'fac-housing',   former: null,         lock: null },
+      { x: 2, y: 1, kind: 'owned', district: 1, bld: 'fac-market',    former: '医疗',       lock: null }, // 底下压着旧诊所！把诊所挪来此格直接 ×2 且挨市集得 [+]
+      { x: 3, y: 1, kind: 'owned', district: 1, bld: 'fac-housing',   former: null,         lock: null },
+
+      { x: 1, y: 2, kind: 'owned', district: 1, bld: 'fac-clinic',    former: '医疗',       lock: '🔗' }, // 诊所在旧诊所上 → 医疗 ×2！
+      { x: 2, y: 2, kind: 'hq',    district: 1, bld: 'tile-hq',       former: null,         lock: '📌' },
+      { x: 3, y: 2, kind: 'owned', district: 2, bld: 'fac-generator', former: null,         lock: null },
+
+      { x: 1, y: 3, kind: 'owned', district: 2, bld: 'fac-workshop',  former: '工坊',       lock: null }, // 工坊在旧工坊上 → 工坊 ×2！（但紧挨上方诊所/民居可调优）
+      { x: 2, y: 3, kind: 'owned', district: 2, bld: 'fac-archive',   former: null,         lock: null },
+      { x: 3, y: 3, kind: 'owned', district: 2, bld: 'fac-streetlamp',former: null,         lock: null },
+      { x: 3, y: 4, kind: 'owned', district: 2, bld: null,            former: '守备',       lock: null }, // 空地露出半透明「旧守备 ×2」暗纹！
+
+      { x: 4, y: 1, kind: 'enemy', sprite: 'portraits/hound-static', name: '静电猎犬', sym: '电', warden: 65, rx: '⚡引雷+⚡静电 → 连锁闪击' },
+      { x: 4, y: 2, kind: 'enemy', sprite: 'portraits/hound-brass',  name: '黄铜角犬', sym: '角', warden: 45, rx: '🔥高温+🛡铜甲 → 熔甲破防' },
+      { x: 4, y: 3, kind: 'enemy', sprite: 'portraits/enemy-lamp-man',name: '提灯看守', sym: '看', warden: 80, rx: '💡强光+🌫暗雾 → 驱散致盲' },
+      { x: 4, y: 4, kind: 'owned', district: 0, bld: 'fac-watchtower',former: '守备',       lock: '🔗' }, // 边街哨塔
+
+      { x: 1, y: 4, kind: 'enemy', sprite: 'portraits/wisp-arc', name: '游荡电球', sym: '球', warden: 55, rx: '⚡超导共鸣' },
+      { x: 2, y: 4, kind: 'rift',  sprite: 'portraits/hound-crystal', name: '晶簇裂隙犬', sym: '晶', warden: 20, rx: '🔨重击+💎晶化 → 碎晶溅射' },
+    ];
+
+    const cellMap = new Map(CELLS.map((c) => [`${c.x},${c.y}`, c]));
+
+    let scheme = 'ortho';       // 'ortho' | 'iso-token'
+    let mode = 'city';          // 'normal' | 'city' | 'route'
+    let cityTool = 'swap';      // 'swap' | 'paint'
+    let paintBrush = 1;         // 1 | 2 | 0
+    let pickedKey = null;       // 单指点选拿起的建筑源格
+    let selectedKey = '1,2';
+    let anchors = ['4,2', '4,1'];
+
+    const SCHEME_DESC = {
+      'ortho': '【备选方案一 · 正交微俯方格沙盘】棋盘全程保持横平竖直方格不转 45°；常态摆初版圆雕胸像 + 正面微俯落地建筑(yaw=0°，底边水平贴合方格)；切入街区或出击规划时镜头零旋转，正交格缝直接亮 [+/−] 栓、旧址 ×2 与连片街区框，可直接对接现有 Board.tsx。',
+      'iso-token': '【备选方案二 · 2:1 等轴原位沉降印章式】全程保持 2:1 菱形等轴视角（不转回方格）；常态展示 45° 等轴落地建筑，切入街区规划时高耸屋顶原位下沉收拢为贴合菱形砖面的扁平黄铜类别印章，彻底解除跨格遮挡并露出四条斜边上的 [+/−] 栓与旧址 ×2。',
+    };
+
+    function buildFullRoute(anchorKeys) {
+      if (!anchorKeys.length) return [];
+      const parse = (k) => k.split(',').map(Number);
+      const owned = CELLS.filter((c) => c.kind === 'owned' || c.kind === 'hq');
+      const [ax0, ay0] = parse(anchorKeys[0]);
+      let start = [2, 2], bestD = 999;
+      for (const o of owned) {
+        const d = Math.abs(o.x - ax0) + Math.abs(o.y - ay0);
+        if (d < bestD) { bestD = d; start = [o.x, o.y]; }
+      }
+      const pts = [start];
+      for (const k of anchorKeys) {
+        const [tx, ty] = parse(k);
+        let [cx, cy] = pts[pts.length - 1];
+        while (cx !== tx || cy !== ty) {
+          if (cx !== tx) cx += tx > cx ? 1 : -1;
+          else cy += ty > cy ? 1 : -1;
+          pts.push([cx, cy]);
+        }
+      }
+      return pts;
+    }
+
+    function countDistrictSummary(dId) {
+      const tiles = CELLS.filter((c) => (c.kind === 'owned' || c.kind === 'hq') && c.district === dId);
+      const counts = {};
+      for (const t of tiles) {
+        if (!t.bld) continue;
+        const cat = BLD_META[t.bld]?.cat;
+        if (!cat || cat === '核心') continue;
+        const mult = t.former === cat ? 2 : 1;
+        counts[cat] = (counts[cat] ?? 0) + mult;
+      }
+      const tags = Object.entries(counts).map(([k, v]) => `${k}${v}${v >= 2 ? '(Ⅰ档)' : ''}`).join(' · ');
+      return `${DISTRICTS[dId].name} [${tiles.length}/8格] ${tags || '暂无计数'}`;
+    }
+
+    function renderDock() {
+      document.getElementById('scheme-explain').textContent = SCHEME_DESC[scheme];
+      const dock = document.getElementById('board-dock');
+      if (mode === 'normal') {
+        const c = cellMap.get(selectedKey);
+        const info = c
+          ? `${COLS[c.x]}${ROWS[c.y]} · ${c.bld ? BLD_META[c.bld].name : c.name || '空地'}${c.former ? ` (旧${c.former})` : ''}`
+          : '点击任意格子查看详情';
+        dock.innerHTML = `
+          <div class="row-wrap">
+            <span><b class="c-cyan">一队</b> 巡弋 H6→H5</span>
+            <span class="c-sep">|</span>
+            <span class="c-gold">当前选中：${info}</span>
+          </div>
+          <span class="txt-xs c-muted">常态不画满屏红绿线，仅飘局部渐隐反应字</span>
+        `;
+      } else if (mode === 'city') {
+        const pickedCell = pickedKey ? cellMap.get(pickedKey) : null;
+        dock.innerHTML = `
+          <div class="row-wrap">
+            <button data-ctool="swap" class="tool-btn ${cityTool === 'swap' ? 'active-gold' : ''}">🔄 两步点选互换建筑</button>
+            <button data-ctool="paint" class="tool-btn ${cityTool === 'paint' ? 'active-cyan' : ''}">🎨 涂色重划街区</button>
+            ${cityTool === 'paint' ? `
+              <span class="row-wrap" style="gap:4px;margin-left:4px;">
+                <button data-brush="1" class="brush-btn ${paintBrush === 1 ? 'b1' : ''}">一区(青)</button>
+                <button data-brush="2" class="brush-btn ${paintBrush === 2 ? 'b2' : ''}">二区(金)</button>
+                <button data-brush="0" class="brush-btn ${paintBrush === 0 ? 'b0' : ''}">边街(灰)</button>
+              </span>
+            ` : `
+              <span class="txt-xs c-gold" style="margin-left:4px;">
+                ${pickedCell ? `已拿起 [${COLS[pickedCell.x]}${ROWS[pickedCell.y]} ${pickedCell.bld ? BLD_META[pickedCell.bld].name : '空位'}]，请点目标领地格互换（试把瞭望塔挪到 G8 旧守备空地吃 ×2！）` : '点任意领地建筑拿起 → 再点另一领地格零代价互换，格缝 [+/−] 与 ×2 实时重算'}
+              </span>
+            `}
+          </div>
+          <div class="row-wrap txt-xs" style="gap:12px;">
+            <span class="c-cyan-hi">${countDistrictSummary(1)}</span>
+            <span class="c-gold">${countDistrictSummary(2)}</span>
+          </div>
+        `;
+        dock.querySelectorAll('[data-ctool]').forEach((b) => {
+          b.onclick = () => { cityTool = b.getAttribute('data-ctool'); pickedKey = null; renderBoard(); };
+        });
+        dock.querySelectorAll('[data-brush]').forEach((b) => {
+          b.onclick = () => { paintBrush = Number(b.getAttribute('data-brush')); renderDock(); };
+        });
+      } else {
+        dock.innerHTML = `
+          <div class="row-wrap">
+            <span class="pill-tag-gold">出击锚点寻路</span>
+            <span class="txt-xs">已锚定 <b class="num c-gold">${anchors.length}</b> 格：${anchors.map((k) => { const [x, y] = k.split(',').map(Number); return COLS[x] + ROWS[y]; }).join(' → ') || '点击任意格设锚点'}（再点锚点取消）</span>
+          </div>
+          <button id="btn-clear-route" class="btn-ghost">清空锚点</button>
+        `;
+        const clr = document.getElementById('btn-clear-route');
+        if (clr) clr.onclick = () => { anchors = []; renderBoard(); };
+      }
+    }
+
+    // 处理地块点击（常态选格 / 街区透镜互换或涂色 / 出击规划设锚点）
+    function handleCellClick(key) {
+      const c = cellMap.get(key);
+      if (!c) return;
+      if (mode === 'normal') {
+        selectedKey = key;
+      } else if (mode === 'city') {
+        const isOwned = c.kind === 'owned' || c.kind === 'hq';
+        if (!isOwned) return;
+        if (cityTool === 'paint') {
+          if (c.kind !== 'hq') c.district = paintBrush;
+        } else {
+          if (!pickedKey) {
+            if (c.kind === 'hq') return;
+            pickedKey = key;
+          } else if (pickedKey === key) {
+            pickedKey = null;
+          } else {
+            const src = cellMap.get(pickedKey);
+            if (src && c.kind !== 'hq') {
+              const tmp = src.bld;
+              src.bld = c.bld;
+              c.bld = tmp;
+            }
+            pickedKey = null;
+          }
+        }
+      } else if (mode === 'route') {
+        const idx = anchors.indexOf(key);
+        if (idx >= 0) anchors.splice(idx, 1);
+        else anchors.push(key);
+      }
+      renderBoard();
+    }
+
+    // ================== 渲染器 1：正交网格（服务「方案一：正交微俯方格」与「方案三的纯2D战略蓝图态」） ==================
+    function renderOrthoGrid(pure2DBlueprint) {
+      const svg = document.getElementById('board-svg');
+      const cw = 96, ch = 84;
+      const ox = 166, oy = 30;
+      const isCity = mode === 'city';
+      const isRoute = mode === 'route';
+      const fullRoute = isRoute ? buildFullRoute(anchors) : [[3, 2], [4, 2], [4, 1]];
+      const routeSet = new Set(fullRoute.map(([x, y]) => `${x},${y}`));
+
+      let out = `
+        <defs>
+          <pattern id="fog-ortho" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+            <line x1="0" y1="0" x2="0" y2="10" stroke="#1b1829" stroke-width="2" />
+          </pattern>
+        </defs>
+        <rect width="880" height="520" fill="${pure2DBlueprint ? '#101622' : 'url(#fog-ortho)'}" opacity="0.85" />
+      `;
+
+      // 坐标轴字母数字
+      COLS.forEach((col, gx) => {
+        out += `<text x="${ox + gx * cw + cw / 2}" y="${oy - 10}" text-anchor="middle" fill="#8e8799" font-size="12" font-family="monospace">${col}</text>`;
+      });
+      ROWS.forEach((row, gy) => {
+        out += `<text x="${ox - 16}" y="${oy + gy * ch + ch / 2 + 4}" text-anchor="middle" fill="#8e8799" font-size="12" font-family="monospace">${row}</text>`;
+      });
+
+      // 背景空网格虚线
+      for (let gy = 0; gy < 5; gy++) {
+        for (let gx = 0; gx < 5; gx++) {
+          if (!cellMap.has(`${gx},${gy}`)) {
+            out += `<rect x="${ox + gx * cw + 2}" y="${oy + gy * ch + 2}" width="${cw - 4}" height="${ch - 4}" rx="4" fill="rgba(20,18,30,0.45)" stroke="#242036" stroke-width="1" />`;
+          }
+        }
+      }
+
+      // 绘制地块石板与内容
+      const sorted = [...CELLS].sort((a, b) => a.y - b.y || a.x - b.x);
+      let piecesLayer = '';
+      let pinsLayer = '';
+      let fxLayer = '';
+
+      for (const c of sorted) {
+        const key = `${c.x},${c.y}`;
+        const x = ox + c.x * cw, y = oy + c.y * ch;
+        const cx = x + cw / 2, cy = y + ch / 2;
+        const isOwned = c.kind === 'owned' || c.kind === 'hq';
+        const dist = DISTRICTS[c.district ?? 0];
+        const isPicked = pickedKey === key;
+        const isSel = mode === 'normal' && selectedKey === key;
+        const anchorIdx = anchors.indexOf(key);
+        const onRoute = isRoute && routeSet.has(key);
+
+        const tileFill = isOwned
+          ? (isCity ? dist.fill : '#364452')
+          : c.kind === 'rift' ? '#2b2044' : '#262235';
+        const tileStroke = isPicked
+          ? '#ffffff'
+          : anchorIdx >= 0
+          ? '#efc66e'
+          : isSel
+          ? '#efc66e'
+          : isOwned && isCity
+          ? dist.border
+          : isOwned
+          ? '#b88d3d'
+          : onRoute
+          ? '#58c7d6'
+          : '#3e3856';
+        const sw = isPicked || anchorIdx >= 0 || isSel ? 2.6 : isOwned && isCity ? 2 : 1.2;
+
+        // 方案一非纯2D时：给正交方格加 5px 前立面石砖厚度，瞬间拥有桌游立体砖台质感！
+        out += `<g class="cursor-pointer" data-cell="${key}">`;
+        if (!pure2DBlueprint) {
+          out += `<rect x="${x + 3}" y="${y + ch - 8}" width="${cw - 6}" height="6" rx="2" fill="#0d0b14" />`;
+        }
+        out += `<rect x="${x + 3}" y="${y + 3}" width="${cw - 6}" height="${ch - (pure2DBlueprint ? 6 : 10)}" rx="4" fill="${tileFill}" stroke="${tileStroke}" stroke-width="${sw}" />`;
+
+        // 旧址暗纹 & 对口 ×2 金框（常态空地显示半透明暗纹；街区规划透镜全显！）
+        if (c.former) {
+          const matched = c.bld && BLD_META[c.bld]?.cat === c.former;
+          if (!c.bld) {
+            out += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="${isCity ? '#efc66e' : 'rgba(242,232,208,0.38)'}" font-size="11" font-weight="700">旧${c.former} ×2</text>`;
+          } else if (isCity) {
+            out += `
+              <rect x="${x + 7}" y="${y + 7}" width="${cw - 14}" height="${ch - (pure2DBlueprint ? 14 : 18)}" rx="3" fill="none" stroke="${matched ? '#efc66e' : 'rgba(242,232,208,0.22)'}" stroke-width="1.2" stroke-dasharray="${matched ? 'none' : '3 2'}" />
+              <text x="${x + cw - 9}" y="${y + ch - (pure2DBlueprint ? 10 : 14)}" text-anchor="end" fill="${matched ? '#efc66e' : '#8e8799'}" font-size="10.5" font-weight="800">${matched ? `★${c.former}×2` : `旧${c.former}`}</text>
+            `;
+          }
+        }
+
+        // 街区规划角标：锁 📌 / 环线软保护 🔗 / 街区名简称
+        if (isCity && isOwned) {
+          out += `<text x="${x + 9}" y="${y + 16}" fill="${dist.border}" font-size="10" font-weight="700">${c.district === 1 ? '一区' : c.district === 2 ? '二区' : '边街'}</text>`;
+          if (c.lock) {
+            out += `<text x="${x + cw - 10}" y="${y + 16}" text-anchor="end" font-size="11">${c.lock}</text>`;
+          }
+        }
+
+        // 敌人镇守条
+        if (c.warden !== undefined) {
+          const bw = cw - 24;
+          out += `
+            <rect x="${x + 12}" y="${y + ch - 16}" width="${bw}" height="4" rx="2" fill="#0b0a11" />
+            <rect x="${x + 12}" y="${y + ch - 16}" width="${bw * (c.warden / 100)}" height="4" rx="2" fill="#98b96f" />
+          `;
+        }
+        out += `</g>`;
+
+        // 放置棋子或建筑：纯2D战略蓝图只画几何徽章；方案一画 yaw=0 正面微俯立体建筑与 9dbd275 原版胸像！
+        if (pure2DBlueprint) {
+          if (c.bld) {
+            const m = BLD_META[c.bld];
+            piecesLayer += `
+              <g pointer-events="none" opacity="${isRoute ? 0.45 : 1}">
+                <rect x="${cx - 24}" y="${cy - 18}" width="48" height="30" rx="4" fill="#141b29" stroke="${m.color}" stroke-width="1.6" />
+                <text x="${cx}" y="${cy - 1}" text-anchor="middle" fill="${m.color}" font-size="14" font-weight="900">${m.sym} ${m.name}</text>
+              </g>
+            `;
+          } else if (c.sprite) {
+            piecesLayer += `
+              <g pointer-events="none">
+                <circle cx="${cx}" cy="${cy - 4}" r="16" fill="#1c162b" stroke="${c.kind === 'rift' ? '#c3b5ea' : '#db5e42'}" stroke-width="1.6" />
+                <text x="${cx}" y="${cy + 1}" text-anchor="middle" fill="#f2e8d0" font-size="12" font-weight="800">${c.sym}</text>
+              </g>
+            `;
+          }
+        } else {
+          // 方案一（正交微俯方格）：使用 buildings-ortho (36×36, yaw=0°) 与原版 9dbd275 (48×48) 1:1 / 1.5x 贴地摆放！
+          if (c.bld) {
+            const spKey = `buildings-ortho/${c.bld}`;
+            const imgW = isCity ? 48 : 54; // 规划态略微收紧留出四周格缝栓与底角 ×2 标签！
+            const baseBottomY = isCity ? (y + ch - 22) : (y + ch - 16);
+            const b = BOUNDS[spKey];
+            const scale = imgW / b.w;
+            const imgX = Math.round(cx - ((b.minX + b.maxX + 1) / 2) * scale);
+            const imgY = Math.round(baseBottomY - (b.maxY + 1) * scale);
+            const shW = ((b.maxX - b.minX + 1) * scale) * 0.9;
+            piecesLayer += `
+              <g pointer-events="none" opacity="${isRoute ? 0.38 : 1}">
+                <rect x="${cx - shW / 2}" y="${baseBottomY - 4}" width="${shW}" height="6" rx="3" fill="rgba(7,6,13,0.58)" />
+                <image href="${SPRITES[spKey]}" x="${imgX}" y="${imgY}" width="${imgW}" height="${imgW}" class="px-art" />
+                ${isCity ? `<text x="${x + 9}" y="${y + ch - 14}" fill="#f2e8d0" font-size="10.5" font-weight="700">${BLD_META[c.bld].name}</text>` : ''}
+              </g>
+            `;
+          } else if (c.sprite) {
+            // 原版 48×48 雕塑胸像 1:1 整数像素立在正交石板上！
+            const b = BOUNDS[c.sprite];
+            const imgX = Math.round(cx - (b.minX + b.maxX + 1) / 2);
+            const footY = y + ch - 19;
+            const imgY = Math.round(footY - (b.maxY + 1));
+            piecesLayer += `
+              <g pointer-events="none" opacity="${isCity ? 0.55 : 1}">
+                <ellipse cx="${cx}" cy="${footY - 2}" rx="15" ry="5" fill="rgba(7,6,13,0.6)" />
+                <image href="${SPRITES[c.sprite]}" x="${imgX}" y="${imgY}" width="48" height="48" class="px-art" />
+              </g>
+            `;
+          }
+        }
+
+        // 建筑街区规划透镜：在正交右邻缝与下邻缝中央绘制绿 [+] / 红 [−] 联动栓！
+        if (isCity && c.bld) {
+          const right = cellMap.get(`${c.x + 1},${c.y}`);
+          if (right && right.bld) {
+            const sign = calcAdjacency(c.bld, right.bld);
+            if (sign) {
+              const ex = x + cw, ey = cy - 2;
+              const col = sign === '+' ? '#98b96f' : '#db5e42';
+              pinsLayer += `
+                <g pointer-events="none">
+                  <circle cx="${ex}" cy="${ey}" r="9" fill="#12101b" stroke="${col}" stroke-width="2" />
+                  <text x="${ex}" y="${ey + 4}" text-anchor="middle" fill="${col}" font-size="13" font-weight="900">${sign}</text>
+                </g>
+              `;
+            }
+          }
+          const down = cellMap.get(`${c.x},${c.y + 1}`);
+          if (down && down.bld) {
+            const sign = calcAdjacency(c.bld, down.bld);
+            if (sign) {
+              const ex = cx, ey = y + ch - 2;
+              const col = sign === '+' ? '#98b96f' : '#db5e42';
+              pinsLayer += `
+                <g pointer-events="none">
+                  <circle cx="${ex}" cy="${ey}" r="9" fill="#12101b" stroke="${col}" stroke-width="2" />
+                  <text x="${ex}" y="${ey + 4}" text-anchor="middle" fill="${col}" font-size="13" font-weight="900">${sign}</text>
+                </g>
+              `;
+            }
+          }
+        }
+
+        // 常态无胶囊渐隐飘字
+        if (mode === 'normal' && c.bld && BLD_META[c.bld]?.ambientRx) {
+          fxLayer += `
+            <g class="rx-float" style="animation-delay:${(c.x * 0.9) % 2.4}s">
+              <text x="${cx}" y="${y + 18}" text-anchor="middle" fill="#efc66e" font-size="11.5" font-weight="800" stroke="#0b0a11" stroke-width="3" paint-order="stroke">${BLD_META[c.bld].ambientRx}</text>
+            </g>
+          `;
+        }
+      }
+
+      // 路线层（街区规划态退为低调淡虚线，出击规划态高亮实线+反应字）
+      let routeLayer = '';
+      if (fullRoute.length > 1) {
+        const ptsStr = fullRoute.map(([rx, ry]) => `${ox + rx * cw + cw / 2},${oy + ry * ch + ch / 2}`).join(' ');
+        routeLayer += `
+          <polyline points="${ptsStr}" fill="none" stroke="#0b0a11" stroke-width="${isCity ? 3 : 5}" opacity="${isCity ? 0.35 : 0.7}" pointer-events="none" />
+          <polyline points="${ptsStr}" fill="none" stroke="#58c7d6" stroke-width="${isCity ? 1.8 : 3}" stroke-dasharray="${isRoute ? 'none' : '5 4'}" opacity="${isCity ? 0.45 : 0.95}" pointer-events="none" />
+        `;
+        if (isRoute) {
+          anchors.forEach((k, idx) => {
+            const [ax, ay] = k.split(',').map(Number);
+            const px = ox + ax * cw + cw - 16, py = oy + ay * ch + 18;
+            routeLayer += `
+              <g pointer-events="none">
+                <circle cx="${px}" cy="${py}" r="9.5" fill="#d9a64a" stroke="#17120a" stroke-width="2" />
+                <text x="${px}" y="${py + 4}" text-anchor="middle" fill="#17120a" font-size="11.5" font-weight="900" font-family="monospace">${idx + 1}</text>
+              </g>
+            `;
+          });
+          fullRoute.slice(1).forEach(([rx, ry]) => {
+            const c = cellMap.get(`${rx},${ry}`);
+            if (c && c.rx) {
+              const px = ox + rx * cw + cw / 2, py = oy + ry * ch + 16;
+              routeLayer += `<text x="${px}" y="${py}" text-anchor="middle" fill="#7ef2ff" font-size="11.5" font-weight="800" stroke="#0b0a11" stroke-width="3.2" paint-order="stroke" pointer-events="none">${c.rx}</text>`;
+            }
+          });
+        }
+      }
+
+      svg.innerHTML = out + routeLayer + piecesLayer + pinsLayer + fxLayer;
+      svg.querySelectorAll('[data-cell]').forEach((el) => {
+        el.onclick = () => handleCellClick(el.getAttribute('data-cell'));
+      });
+    }
+
+    // ================== 渲染器 2：2:1 菱形等轴网格（服务「方案二：规划态原位沉降印章」及「方案三的常态景观」） ==================
+    function renderIsoGrid() {
+      const svg = document.getElementById('board-svg');
+      const tw = 104, th = 52;
+      const cx0 = 440, cy0 = 76;
+      const iso = (gx, gy) => [cx0 + (gx - gy) * (tw / 2), cy0 + (gx + gy) * (th / 2)];
+      const isCity = mode === 'city';
+      const isRoute = mode === 'route';
+      const fullRoute = isRoute ? buildFullRoute(anchors) : [[3, 2], [4, 2], [4, 1]];
+      const routeSet = new Set(fullRoute.map(([x, y]) => `${x},${y}`));
+
+      let out = `
+        <defs>
+          <pattern id="fog-iso" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+            <line x1="0" y1="0" x2="0" y2="10" stroke="#1b1829" stroke-width="2" />
+          </pattern>
+        </defs>
+        <rect width="880" height="520" fill="url(#fog-iso)" opacity="0.7" />
+      `;
+
+      for (let i = 0; i <= 5; i++) {
+        const [x1, y1] = iso(i, 0), [x2, y2] = iso(i, 5);
+        out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#262238" stroke-width="1" />`;
+        const [x3, y3] = iso(0, i), [x4, y4] = iso(5, i);
+        out += `<line x1="${x3}" y1="${y3}" x2="${x4}" y2="${y4}" stroke="#262238" stroke-width="1" />`;
+      }
+      COLS.slice(0, 5).forEach((col, gx) => {
+        const [lx, ly] = iso(gx + 0.5, -0.35);
+        out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#8e8799" font-size="12" font-family="monospace">${col}</text>`;
+      });
+      ROWS.slice(0, 5).forEach((row, gy) => {
+        const [lx, ly] = iso(-0.35, gy + 0.5);
+        out += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="#8e8799" font-size="12" font-family="monospace">${row}</text>`;
+      });
+
+      const sorted = [...CELLS].sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.x - b.x);
+      let piecesLayer = '';
+      let pinsLayer = '';
+      let fxLayer = '';
+
+      for (const c of sorted) {
+        const key = `${c.x},${c.y}`;
+        const [px, py] = iso(c.x + 0.5, c.y + 0.5);
+        const pts = `${px},${py - th / 2 + 1} ${px + tw / 2 - 1},${py} ${px},${py + th / 2 - 1} ${px - tw / 2 + 1},${py}`;
+        const rimPts = `${px - tw / 2 + 1},${py} ${px},${py + th / 2 - 1} ${px + tw / 2 - 1},${py} ${px + tw / 2 - 1},${py + 5} ${px},${py + th / 2 + 4} ${px - tw / 2 + 1},${py + 5}`;
+        const isOwned = c.kind === 'owned' || c.kind === 'hq';
+        const dist = DISTRICTS[c.district ?? 0];
+        const isPicked = pickedKey === key;
+        const isSel = mode === 'normal' && selectedKey === key;
+        const anchorIdx = anchors.indexOf(key);
+        const onRoute = isRoute && routeSet.has(key);
+
+        const fill = isOwned ? (isCity ? dist.fill : '#435564') : c.kind === 'rift' ? '#2c2246' : '#282436';
+        const stroke = isPicked ? '#ffffff' : anchorIdx >= 0 || isSel ? '#efc66e' : isOwned && isCity ? dist.border : isOwned ? '#c99842' : onRoute ? '#58c7d6' : '#433d5c';
+        const sw = isPicked || anchorIdx >= 0 || isSel ? 2.5 : isOwned ? 1.8 : 1;
+
+        out += `
+          <g class="cursor-pointer" data-cell="${key}">
+            <polygon points="${rimPts}" fill="#100e19" />
+            <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
+          </g>
+        `;
+
+        // 方案二核心：切入「建筑街区规划透镜」时，高耸立体屋顶原位下沉收起，化作贴死在菱形砖面上的扁平印章筹码！
+        if (isCity && isOwned) {
+          const matched = c.former && c.bld && BLD_META[c.bld]?.cat === c.former;
+          if (c.bld) {
+            const m = BLD_META[c.bld];
+            const chipW = 28, chipH = 14;
+            const chipPts = `${px},${py - chipH} ${px + chipW},${py} ${px},${py + chipH} ${px - chipW},${py}`;
+            piecesLayer += `
+              <g pointer-events="none">
+                <polygon points="${chipPts}" fill="#141220" stroke="${matched ? '#efc66e' : m.color}" stroke-width="1.8" />
+                <text x="${px}" y="${py + 4}" text-anchor="middle" fill="${m.color}" font-size="11.5" font-weight="900">${m.sym}${m.name}</text>
+                ${c.former ? `<text x="${px}" y="${py + 21}" text-anchor="middle" fill="${matched ? '#efc66e' : '#9a93a8'}" font-size="9.5" font-weight="800">${matched ? '★×2' : `旧${c.former}`}</text>` : ''}
+                ${c.lock ? `<text x="${px}" y="${py - 15}" text-anchor="middle" font-size="10">${c.lock}</text>` : ''}
+              </g>
+            `;
+          } else if (c.former) {
+            piecesLayer += `<text x="${px}" y="${py + 4}" text-anchor="middle" fill="#efc66e" font-size="11" font-weight="800" pointer-events="none">旧${c.former} ×2</text>`;
+          }
+
+          // 斜边中点 [+/-] 联动栓
+          if (c.bld) {
+            const right = cellMap.get(`${c.x + 1},${c.y}`);
+            if (right && right.bld) {
+              const sign = calcAdjacency(c.bld, right.bld);
+              if (sign) {
+                const [nx, ny] = iso(c.x + 1, c.y + 0.5);
+                const col = sign === '+' ? '#98b96f' : '#db5e42';
+                pinsLayer += `
+                  <g pointer-events="none">
+                    <circle cx="${nx}" cy="${ny}" r="8.5" fill="#12101b" stroke="${col}" stroke-width="1.8" />
+                    <text x="${nx}" y="${ny + 4}" text-anchor="middle" fill="${col}" font-size="12" font-weight="900">${sign}</text>
+                  </g>
+                `;
+              }
+            }
+            const down = cellMap.get(`${c.x},${c.y + 1}`);
+            if (down && down.bld) {
+              const sign = calcAdjacency(c.bld, down.bld);
+              if (sign) {
+                const [nx, ny] = iso(c.x + 0.5, c.y + 1);
+                const col = sign === '+' ? '#98b96f' : '#db5e42';
+                pinsLayer += `
+                  <g pointer-events="none">
+                    <circle cx="${nx}" cy="${ny}" r="8.5" fill="#12101b" stroke="${col}" stroke-width="1.8" />
+                    <text x="${nx}" y="${ny + 4}" text-anchor="middle" fill="${col}" font-size="12" font-weight="900">${sign}</text>
+                  </g>
+                `;
+              }
+            }
+          }
+        } else {
+          // 常态或出击规划态：摆立体等轴建筑 + 原版 9dbd275 48×48 雕塑胸像
+          if (c.bld) {
+            const spKey = `buildings/${c.bld}`;
+            const b = BOUNDS[spKey];
+            const imgSize = 66;
+            const scale = imgSize / b.w;
+            const halfSpanX = ((b.maxX - b.minX + 1) / 2) * scale;
+            const frontCornerY = py + Math.min(13, halfSpanX * 0.48);
+            const imgX = Math.round(px - ((b.minX + b.maxX + 1) / 2) * scale);
+            const imgY = Math.round(frontCornerY - (b.maxY + 0.5) * scale);
+            const shW = Math.max(12, halfSpanX * 0.85), shH = shW * 0.5;
+            const shadowPoly = `${px},${py - shH} ${px + shW},${py} ${px + shW + 8},${py + 2.5} ${px + 7},${py + shH + 2.5} ${px},${py + shH}`;
+            piecesLayer += `
+              <g pointer-events="none" opacity="${isRoute ? 0.36 : 1}">
+                <polygon points="${shadowPoly}" fill="rgba(7,6,13,0.48)" />
+                <image href="${SPRITES[spKey]}" x="${imgX}" y="${imgY}" width="${imgSize}" height="${imgSize}" class="px-art" />
+              </g>
+            `;
+          } else if (c.former && !isRoute) {
+            piecesLayer += `<text x="${px}" y="${py + 4}" text-anchor="middle" fill="rgba(242,232,208,0.4)" font-size="10.5" font-weight="700" pointer-events="none">旧${c.former}</text>`;
+          }
+        }
+
+        // 敌方棋子（原版 9dbd275 48×48 1:1 整数像素）
+        if (c.sprite) {
+          const b = BOUNDS[c.sprite];
+          const footY = py + 7;
+          const imgX = Math.round(px - (b.minX + b.maxX + 1) / 2);
+          const imgY = Math.round(footY - (b.maxY + 1));
+          piecesLayer += `
+            <g pointer-events="none" opacity="${isCity ? 0.48 : 1}">
+              <ellipse cx="${px}" cy="${footY - 2}" rx="14" ry="6" fill="rgba(7,6,13,0.58)" />
+              <image href="${SPRITES[c.sprite]}" x="${imgX}" y="${imgY}" width="48" height="48" class="px-art" />
+            </g>
+          `;
+        }
+
+        if (mode === 'normal' && c.bld && BLD_META[c.bld]?.ambientRx) {
+          fxLayer += `
+            <g class="rx-float" style="animation-delay:${(c.x * 0.9) % 2.4}s">
+              <text x="${px}" y="${py - 28}" text-anchor="middle" fill="#efc66e" font-size="11.5" font-weight="800" stroke="#0b0a11" stroke-width="3" paint-order="stroke">${BLD_META[c.bld].ambientRx}</text>
+            </g>
+          `;
+        }
+      }
+
+      let routeLayer = '';
+      if (fullRoute.length > 1) {
+        const ptsStr = fullRoute.map(([rx, ry]) => {
+          const [px, py] = iso(rx + 0.5, ry + 0.5);
+          return `${px},${py + 2}`;
+        }).join(' ');
+        routeLayer += `
+          <polyline points="${ptsStr}" fill="none" stroke="#0b0a11" stroke-width="${isCity ? 3 : 5}" opacity="${isCity ? 0.3 : 0.7}" pointer-events="none" />
+          <polyline points="${ptsStr}" fill="none" stroke="#58c7d6" stroke-width="${isCity ? 1.6 : 3}" stroke-dasharray="${isRoute ? 'none' : '5 4'}" opacity="${isCity ? 0.42 : 0.95}" pointer-events="none" />
+        `;
+        if (isRoute) {
+          anchors.forEach((k, idx) => {
+            const [ax, ay] = k.split(',').map(Number);
+            const [px, py] = iso(ax + 0.5, ay + 0.5);
+            routeLayer += `
+              <g pointer-events="none">
+                <circle cx="${px + 22}" cy="${py - 12}" r="9.5" fill="#d9a64a" stroke="#17120a" stroke-width="2" />
+                <text x="${px + 22}" y="${py - 8}" text-anchor="middle" fill="#17120a" font-size="11.5" font-weight="900" font-family="monospace">${idx + 1}</text>
+              </g>
+            `;
+          });
+          fullRoute.slice(1).forEach(([rx, ry]) => {
+            const c = cellMap.get(`${rx},${ry}`);
+            if (c && c.rx) {
+              const [px, py] = iso(rx + 0.5, ry + 0.5);
+              routeLayer += `<text x="${px}" y="${py - 34}" text-anchor="middle" fill="#7ef2ff" font-size="11.5" font-weight="800" stroke="#0b0a11" stroke-width="3.2" paint-order="stroke" pointer-events="none">${c.rx}</text>`;
+            }
+          });
+        }
+      }
+
+      svg.innerHTML = out + routeLayer + piecesLayer + pinsLayer + fxLayer;
+      svg.querySelectorAll('[data-cell]').forEach((el) => {
+        el.onclick = () => handleCellClick(el.getAttribute('data-cell'));
+      });
+    }
+
+    function renderBoard() {
+      renderDock();
+      if (scheme === 'ortho') renderOrthoGrid(false);
+      else renderIsoGrid();
+    }
+
+    // ================== 标签页 2：方案 A × 最初始版 9dbd275 雕塑胸像 ==================
+    const OPERATIVES = [
+      { id: 'portraits/echo-occultist', name: '残响·维拉', cls: '秘术', race: '回声体', side: 'otherworld', rar: '#d9a64a', rarTxt: 'Ⅲ', hp: 78, plug: '🔮裂隙', sock: null },
+      { id: 'portraits/human-gentleman', name: '旧街·霍克', cls: '调查员', race: '人类', side: 'city', rar: '#58c7d6', rarTxt: 'Ⅱ', hp: 95, plug: '💡强光', sock: null },
+      { id: 'portraits/human-technician', name: '铜镜·艾达', cls: '技师', race: '人类', side: 'city', rar: '#d9a64a', rarTxt: 'Ⅲ', hp: 88, plug: '⚡电弧', sock: '💧潮湿×1' },
+      { id: 'portraits/crystal-striker', name: '棱锋·科尔', cls: '突击', race: '晶裔', side: 'otherworld', rar: '#c3b5ea', rarTxt: 'Ⅲ', hp: 90, plug: '💎晶化', sock: '🔥灼烧×1' },
+      { id: 'portraits/human-medic', name: '白鸽·诺拉', cls: '医官', race: '人类', side: 'city', rar: '#58c7d6', rarTxt: 'Ⅱ', hp: 100, plug: '🌿净愈', sock: null },
+      { id: 'portraits/human-sapper', name: '爆破·格雷', cls: '工兵', race: '人类', side: 'city', rar: '#58c7d6', rarTxt: 'Ⅱ', hp: 84, plug: '🔥引燃', sock: null },
+      { id: 'portraits/human-vanguard', name: '铁卫·林恩', cls: '前卫', race: '人类', side: 'city', rar: '#58c7d6', rarTxt: 'Ⅱ', hp: 92, plug: '⚡感电', sock: null },
+      { id: 'portraits/night-marksman', name: '鸦羽·索恩', cls: '射手', race: '夜裔', side: 'otherworld', rar: '#d9a64a', rarTxt: 'Ⅲ', hp: 85, plug: '🩸流血', sock: null },
+      { id: 'portraits/mist-postman', name: '信使·温特', cls: '斥候', race: '雾裔', side: 'otherworld', rar: '#98b96f', rarTxt: 'Ⅱ', hp: 91, plug: '💧潮湿', sock: null },
+      { id: 'portraits/clockwork-sapper', name: '齿轮·托比', cls: '机偶', race: '发条造物', side: 'city', rar: '#d9a64a', rarTxt: 'Ⅲ', hp: 96, plug: '⚙震荡', sock: null },
+    ];
+    let activeOpId = 'portraits/echo-occultist';
+
+    function renderTeamPane() {
+      document.getElementById('roster-grid').innerHTML = OPERATIVES.map((o) => `
+        <div class="op-card-a ${activeOpId === o.id ? 'active' : ''}" data-op="${o.id}" style="--rar:${o.rar}">
+          <div class="niche-arch ${o.side === 'otherworld' ? 'otherworld' : ''}">
+            <img src="${SPRITES[o.id]}" width="48" height="48" class="px-art" alt="${o.name}" />
+          </div>
+          <div class="op-body">
+            <div class="row-between">
+              <b class="op-name">${o.name}</b>
+              <span class="op-badge" style="color:${o.rar}">${o.cls}·${o.rarTxt}</span>
+            </div>
+            <div class="hp-row">
+              <div class="hp-bar"><i style="width:${o.hp}%"></i></div>
+              <span class="num txt-xs" style="color:#c2b8a4">${o.hp}%</span>
+            </div>
+            <div class="row-wrap" style="gap:6px;">
+              <span class="tag-plug c-cyan">${o.plug}</span>
+              ${o.sock ? `<span class="tag-socket c-gold">${o.sock}</span>` : '<span class="c-muted" style="font-size:11px;">状态净空</span>'}
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      const sel = OPERATIVES.find((o) => o.id === activeOpId) || OPERATIVES[0];
+      document.getElementById('op-sheet-preview').innerHTML = `
+        <div class="row-between" style="border-bottom:1px solid var(--line);padding-bottom:8px;">
+          <span class="font-head c-gold" style="font-size:14px;">OpSheet 详情头栏 (96×96 严格 2× 原版胸像)</span>
+          <span class="num txt-xs c-muted">commit 9dbd275</span>
+        </div>
+        <div style="display:flex;gap:14px;align-items:center;">
+          <div class="niche-arch-lg" style="--rar:${sel.rar}">
+            <img src="${SPRITES[sel.id]}" width="96" height="96" class="px-art" alt="${sel.name}" />
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <h3 class="font-head" style="font-size:16px;color:var(--ink);">${sel.name}</h3>
+            <div class="txt-xs" style="color:var(--ink-2);">${sel.race} · ${sel.cls} · ${sel.rarTxt}阶</div>
+            <div class="row-wrap" style="gap:6px;padding-top:2px;">
+              <span class="tag-plug c-cyan">${sel.plug}</span>
+              ${sel.sock ? `<span class="tag-socket c-gold">${sel.sock}</span>` : ''}
+            </div>
+          </div>
+        </div>
+        <p class="note-box">
+          左侧方案 A 壁龛（<code>68×72px</code>）内嵌初版 <code>48×48</code> 雕塑胸像 <code>1:1</code> 整数像素直出，四周留有恰当的呼吸暗晕，既不空旷也不破坏第一版温润克制的圆雕光影。
+        </p>
+      `;
+
+      document.querySelectorAll('[data-op]').forEach((el) => {
+        el.onclick = () => { activeOpId = el.getAttribute('data-op'); renderTeamPane(); };
+      });
+    }
+
+    // ================== 标签页 3：图鉴 ==================
+    document.getElementById('gallery-portraits').innerHTML = Object.keys(SPRITES)
+      .filter((k) => k.startsWith('portraits/'))
+      .map((k) => `
+        <div class="gal-card">
+          <div class="gal-pair">
+            <img src="${SPRITES[k]}" width="96" height="96" class="px-art" alt="${k}" />
+            <img src="${SPRITES[k]}" width="48" height="48" class="px-art" alt="${k}" />
+          </div>
+          <span class="gal-id">${k.replace('portraits/', '')}</span>
+        </div>
+      `).join('');
+
+    document.getElementById('gallery-ortho-bld').innerHTML = Object.keys(SPRITES)
+      .filter((k) => k.startsWith('buildings-ortho/'))
+      .map((k) => `
+        <div class="gal-card">
+          <div class="gal-pair">
+            <img src="${SPRITES[k]}" width="72" height="72" class="px-art" alt="${k}" />
+            <img src="${SPRITES[k]}" width="36" height="36" class="px-art" alt="${k}" />
+          </div>
+          <span class="gal-id">${k.replace('buildings-ortho/', '')}</span>
+        </div>
+      `).join('');
+
+    document.getElementById('gallery-iso-bld').innerHTML = Object.keys(SPRITES)
+      .filter((k) => k.startsWith('buildings/'))
+      .map((k) => `
+        <div class="gal-card">
+          <div class="gal-pair">
+            <img src="${SPRITES[k]}" width="80" height="80" class="px-art" alt="${k}" />
+            <img src="${SPRITES[k]}" width="40" height="40" class="px-art" alt="${k}" />
+          </div>
+          <span class="gal-id">${k.replace('buildings/', '')}</span>
+        </div>
+      `).join('');
+
+    // ================== 顶栏与底栏切换绑定 ==================
+    document.querySelectorAll('#scheme-switch button').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('#scheme-switch button').forEach((b) => b.classList.remove('active-cyan'));
+        btn.classList.add('active-cyan');
+        scheme = btn.dataset.scheme;
+        renderBoard();
+      };
+    });
+
+    document.querySelectorAll('#mode-switch button').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('#mode-switch button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = btn.dataset.mode;
+        pickedKey = null;
+        renderBoard();
+      };
+    });
+
+    document.querySelectorAll('.navpill button').forEach((btn) => {
+      btn.onclick = () => {
+        const v = btn.dataset.view;
+        document.querySelectorAll('.navpill button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+        document.getElementById('pane-team').classList.toggle('hidden', v !== 'team');
+        document.getElementById('pane-gallery').classList.toggle('hidden', v !== 'gallery');
+        document.querySelector('.top-bar').style.display = v === 'map' ? 'flex' : 'none';
+        document.getElementById('board-dock').style.display = v === 'map' ? 'flex' : 'none';
+      };
+    });
+
+    renderTeamPane();
+    renderBoard();
+  </script>
+</body>
+</html>
