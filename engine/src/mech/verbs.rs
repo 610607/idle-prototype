@@ -262,6 +262,12 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
                     .push(t!("battle.react.shield", name = b.units[t].name, n = s));
             }
         }
+        // 入场时带的护盾（像开场的标签一样不记日志）。
+        Qty::Shield if cx.mode == Mode::Enter => {
+            let t = cx.main;
+            let amt = share(b, cx, of.expect("checked on load"), *bp, t, 1) as i32;
+            b.give_shield(cx.actor, t, amt);
+        }
         // Paying with blood: straight off the HP, past any shield, never below 1.
         Qty::Hp if cx.mode == Mode::Attack && *to == Rel::Own => {
             let a = cx.actor;

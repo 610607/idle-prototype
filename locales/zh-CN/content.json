@@ -388,7 +388,7 @@
   "doctrine.veteran_kit.name": "老兵配给",
   "doctrine.veteran_kit.desc": "我方每人生命 +20、攻击 +4、防御 +2。",
   "doctrine.bulwark.name": "壁垒",
-  "doctrine.bulwark.desc": "我方每人开战时带 3 层 [护盾]。",
+  "doctrine.bulwark.desc": "我方每人开战时带相当于自己最大生命 20% 的 [护盾]。",
   "doctrine.cascade.name": "连锁过载",
   "doctrine.cascade.desc": "我方给敌人挂 [震荡] 时，它再挂 1 层 [侵蚀]。",
   "armory.arms.name": "武器改装",

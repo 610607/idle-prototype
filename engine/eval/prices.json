@@ -29,8 +29,8 @@
   },
   "bulwark": {
     "kind": "doctrine",
-    "mean": 0.0,
-    "best": 0.0,
+    "mean": 0.1,
+    "best": 0.1,
     "threat": 8,
     "surge_pct": 0.31
   },

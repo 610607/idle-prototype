@@ -90,7 +90,7 @@
   {"name":"doctrine/resonant_core","outcome":"victory","rounds":17,"waves_cleared":2,"total_waves":2,"log":124,"digest":"40dd51a86e9dfb3f"},
   {"name":"doctrine/siphon","outcome":"victory","rounds":18,"waves_cleared":2,"total_waves":2,"log":124,"digest":"811162b22eae77d6"},
   {"name":"doctrine/veteran_kit","outcome":"victory","rounds":15,"waves_cleared":2,"total_waves":2,"log":102,"digest":"6c8e89677e1e3283"},
-  {"name":"doctrine/bulwark","outcome":"victory","rounds":18,"waves_cleared":2,"total_waves":2,"log":124,"digest":"811162b22eae77d6"},
+  {"name":"doctrine/bulwark","outcome":"victory","rounds":17,"waves_cleared":2,"total_waves":2,"log":123,"digest":"3826cc88f6061fb4"},
   {"name":"doctrine/cascade","outcome":"victory","rounds":17,"waves_cleared":2,"total_waves":2,"log":132,"digest":"45e01b717f1b52f8"},
   {"name":"doctrine/none","outcome":"victory","rounds":18,"waves_cleared":2,"total_waves":2,"log":124,"digest":"811162b22eae77d6"},
   {"name":"armory/level3","outcome":"victory","rounds":15,"waves_cleared":2,"total_waves":2,"log":104,"digest":"99d16a78f321724a"},

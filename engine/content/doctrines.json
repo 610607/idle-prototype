@@ -17,6 +17,6 @@
   {"id": "resonant_core", "icon": "trait-resonance", "rarity": 3, "ring": 3, "links": ["react", "burst"], "effects": [{"when": "tag_landed", "if": {"event": {"reached": 3}}, "who": "event", "do": [{"verb": "extra_action"}], "cost": {"per_round": 1}}]},
   {"id": "siphon", "icon": "skill-bloom", "rarity": 2, "ring": 4, "links": ["react", "burst"], "effects": [{"when": "tag_consumed", "who": "event", "do": [{"verb": "heal", "bp": 400, "of": "max_hp", "per": "consumed_stack", "to": "own"}]}]},
   {"id": "veteran_kit", "icon": "trait-gear", "rarity": 2, "ring": 4, "links": [], "effects": [{"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "hp": 20, "atk": 4, "def": 2}]}]},
-  {"id": "bulwark", "icon": "tag-shield", "rarity": 2, "ring": 5, "links": ["spall"], "effects": [{"when": "enter", "who": "own", "do": [{"verb": "add", "q": "stacks", "tag": "shield", "n": 3, "to": "own"}]}]},
+  {"id": "bulwark", "icon": "tag-shield", "rarity": 2, "ring": 5, "links": ["spall"], "effects": [{"when": "enter", "who": "own", "do": [{"verb": "add", "q": "shield", "bp": 2000, "of": "max_hp", "to": "own"}]}]},
   {"id": "cascade", "icon": "tag-overload", "rarity": 3, "ring": 5, "links": ["react", "ionize", "etch"], "effects": [{"when": "tag_landed", "if": {"event": {"tag": "shock"}}, "who": "event", "do": [{"verb": "convert", "to": "erosion", "n": 1}]}]}
 ]

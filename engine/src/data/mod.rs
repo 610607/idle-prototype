@@ -2195,6 +2195,14 @@ pub fn validate() -> Vec<String> {
                 ));
             }
         }
+        // 护盾这类标签只是一个数值的显示，挂层数挂不上（「壁垒」曾经这样写，什么也没发生）。
+        for (t, _, _) in s.then.iter().filter_map(|o| o.tag_added()) {
+            if let Some(g) = t.def().backed_by {
+                errs.push(format!(
+                    "{id}: {t:?} only shows the {g:?} gauge, add the gauge (`q`) instead of stacks"
+                ));
+            }
+        }
     }
     for t in &c.tags {
         if t.id.is_state() && t.max < 1 {

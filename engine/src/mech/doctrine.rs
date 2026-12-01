@@ -379,6 +379,56 @@ mod tests {
     }
 
     #[test]
+    fn bulwark_puts_a_shield_on_everyone_as_they_enter() {
+        // 「壁垒」：开战时每人带最大生命一定比例的护盾（曾经写成挂护盾“层数”，什么也没挂上）。
+        let shields = |held: &[&str]| {
+            let mut s = started(5);
+            s.cycle.set_doctrines(held.iter().copied());
+            let specs: Vec<_> = s
+                .cycle
+                .operatives()
+                .map(|o| crate::mech::operative::spec(o, s.cycle.equipment(o)))
+                .collect();
+            let tile = crate::data::board::neighbors(crate::data::board::hq())
+                .find(|n| !s.cycle.is_owned(*n))
+                .unwrap();
+            let report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
+                &s, &specs, tile, true,
+            ));
+            let first = &report
+                .log
+                .first()
+                .expect("a recorded battle has a log")
+                .snap;
+            first
+                .iter()
+                .filter(|u| u.side == crate::mech::report::Side::Ally && !u.support)
+                .map(|u| (u.shield, u.max_hp))
+                .collect::<Vec<_>>()
+        };
+        let bp = content()
+            .doctrine("bulwark")
+            .unwrap()
+            .effects
+            .iter()
+            .flat_map(|e| &e.then)
+            .find_map(|o| match o {
+                crate::data::verb::Outcome::Add { bp, .. } => Some(*bp),
+                _ => None,
+            })
+            .unwrap();
+        assert!(bp > 0);
+        let without = shields(&[]);
+        let with = shields(&["bulwark"]);
+        assert!(!with.is_empty());
+        assert!(without.iter().all(|(sh, _)| *sh == 0));
+        for (sh, max_hp) in with {
+            assert_eq!(sh, (max_hp as i64 * bp as i64 / 10_000) as i32);
+            assert!(sh > 0);
+        }
+    }
+
+    #[test]
     fn reactions_light_up_the_codex_once() {
         let mut s = started(5);
         let mut report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
