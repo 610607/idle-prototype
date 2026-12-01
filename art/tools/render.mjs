@@ -182,7 +182,10 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const LIGHT = norm([-0.62, -0.72, 0.55]);
 const BOUNCE = norm([0.9, 0.1, -0.2]);
 
-export function render(recipe, parts, ramps, N = recipe.size ?? 48) {
+// size 写一个数是正方形，写 [宽, 高] 是长方形；zoom 是一个单位画几格像素（默认 1）。
+export const dims = (r) => (Array.isArray(r.size) ? r.size : [r.size ?? 48, r.size ?? 48]);
+export function render(recipe, parts, ramps) {
+  const [N, M] = dims(recipe), Z = recipe.zoom ?? 1;
   const list = recipe.parts.map((p) => parts[p.includes('/') ? p : `${recipe.rig}/${p}`] ?? fail(`${recipe.id}: 没有部件 ${p}`));
   list.sort((a, b) => LAYERS.indexOf(a.layer) - LAYERS.indexOf(b.layer));
   const resolve = (m) => {
@@ -255,11 +258,11 @@ export function render(recipe, parts, ramps, N = recipe.size ?? 48) {
 
   // 2×2 采样：过半命中才算画上；颜色取多数。
   const px = [];
-  for (let j = 0; j < N; j++) {
+  for (let j = 0; j < M; j++) {
     for (let i = 0; i < N; i++) {
       const hits = [];
       for (const [sx, sy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
-        const h = sample(i + sx - N / 2, j + sy - N / 2);
+        const h = sample((i + sx - N / 2) / Z, (j + sy - M / 2) / Z);
         if (h) hits.push(h);
       }
       if (hits.length < 2) {
@@ -286,10 +289,10 @@ export function render(recipe, parts, ramps, N = recipe.size ?? 48) {
       px.push({ ramp, tone, depth: Math.min(...hs.map((h) => h.depth)), who: h0.who });
     }
   }
-  const at = (i, j) => (i < 0 || j < 0 || i >= N || j >= N ? null : px[j * N + i]);
+  const at = (i, j) => (i < 0 || j < 0 || i >= N || j >= M ? null : px[j * N + i]);
   // 部件交界处深度跳得多，后面那一格压到最暗，前后才分得开。
   const out = px.map((p) => p && { ...p });
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
     const p = at(i, j);
     if (!p || ramps[p.ramp].glow) continue;
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -299,7 +302,7 @@ export function render(recipe, parts, ramps, N = recipe.size ?? 48) {
   }
   // 外轮廓：墨线；挨着自发光的地方用发光色的暗级，像光晕。
   const img = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
     const p = out[j * N + i];
     if (p) {
       img.push(ramps[p.ramp].cols[p.tone]);
@@ -345,8 +348,9 @@ export function png(w, h, get) {
 }
 
 // 预览：每个配方 3× 一张、旁边 1×，底色是网页面板色。
-function sheet(imgs, N) {
-  const per = 6, cw = 3 * N + N + 24, ch = 3 * N + 16;
+function sheet(imgs, [N, M]) {
+  const big = N > 64 ? 1 : N > 40 ? 2 : 3;
+  const per = N > 64 ? 4 : 6, cw = big * N + N + 24, ch = big * M + 16;
   const W = per * cw + 8, H = Math.ceil(imgs.length / per) * ch + 8;
   const bg = [hex('#1f1c2c'), hex('#282438')];
   return png(W, H, (x, y) => {
@@ -355,9 +359,9 @@ function sheet(imgs, N) {
     if (x < 8 || y < 8 || k >= imgs.length || lx >= cw - 8 || ly >= ch - 8) return hex('#15131e');
     const img = imgs[k];
     const panel = bg[Math.floor(k / per) % 2];
-    if (lx >= 4 && lx < 4 + 3 * N && ly >= 4 && ly < 4 + 3 * N) return img[Math.floor((ly - 4) / 3) * N + Math.floor((lx - 4) / 3)] ?? panel;
-    const x1 = lx - (8 + 3 * N), y1 = ly - 4;
-    if (x1 >= 0 && x1 < N && y1 >= 0 && y1 < N) return img[y1 * N + x1] ?? panel;
+    if (lx >= 4 && lx < 4 + big * N && ly >= 4 && ly < 4 + big * M) return img[Math.floor((ly - 4) / big) * N + Math.floor((lx - 4) / big)] ?? panel;
+    const x1 = lx - (8 + big * N), y1 = ly - 4;
+    if (x1 >= 0 && x1 < N && y1 >= 0 && y1 < M) return img[y1 * N + x1] ?? panel;
     return panel;
   });
 }
@@ -377,10 +381,11 @@ if (isMain) {
     mkdirSync(join(root, 'out', group), { recursive: true });
     const imgs = todo.map((r) => {
       const img = render(r, parts, ramps);
-      writeFileSync(join(root, 'out', group, `${r.id}.png`), png(r.size ?? 48, r.size ?? 48, (x, y) => img[y * (r.size ?? 48) + x]));
+      const [w, h] = dims(r);
+      writeFileSync(join(root, 'out', group, `${r.id}.png`), png(w, h, (x, y) => img[y * w + x]));
       return img;
     });
-    const size = todo[0].size ?? 48;
+    const size = dims(todo[0]);
     if (!only.length) writeFileSync(join(root, 'out', `${group}.png`), sheet(imgs, size));
     else preview.push(...imgs.map((img) => [img, size]));
     n += todo.length;

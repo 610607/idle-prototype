@@ -1,8 +1,13 @@
 {
  "defaults": {
-  "size": 48,
+  "size": [
+   96,
+   72
+  ],
   "yaw": 28,
-  "pitch": 6
+  "pitch": 6,
+  "zoom": 2.6,
+  "offset": -5
  },
  "items": [
   {
@@ -77,7 +82,7 @@
     "5": "hair-black",
     "6": "glow-teal"
    },
-   "offset": -1
+   "offset": -6
   },
   {
    "id": "crystal-striker",
@@ -173,7 +178,7 @@
     "5": "hair-blonde",
     "6": "hair-brown"
    },
-   "offset": -3
+   "offset": -8
   },
   {
    "id": "human-sapper",
@@ -210,7 +215,7 @@
     "5": "hair-black",
     "6": "glow-amber"
    },
-   "offset": -2
+   "offset": -7
   },
   {
    "id": "enemy-patrol-puppet",
@@ -229,7 +234,7 @@
     "5": "hair-black",
     "6": "glow-red"
    },
-   "offset": -1
+   "offset": -6
   },
   {
    "id": "hound-fog",
