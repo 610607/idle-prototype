@@ -1,0 +1,40 @@
+# 头像色板：一行一条色阶，从最暗到最亮五级。暗部往夜靛偏，亮部往暖黄偏。
+# 名字  暗0 暗1 中2 亮3 高光4  [标记]
+#   shiny 金属/玻璃：有镜面高光     glow 自发光：不吃光照
+ink          #0b0910 #0b0910 #0b0910 #0b0910 #0b0910
+# 皮肤
+skin-light   #4a2a35 #8a4f48 #c47f62 #e8ad86 #fbd8b4
+skin-tan     #3a2128 #6e3b33 #a5634a #cf8d65 #eebb8c
+skin-dark    #24161f #45262a #6c3d33 #935a44 #b97f5e
+skin-night   #2c2840 #5c5878 #9894b4 #cdcbe0 #f2f0fa
+skin-crystal #1d1f4a #3b4c8e #5e8cc8 #96d0ec #e6fbff shiny
+skin-mist    #232a36 #45535f #6f8288 #a2b4b0 #d6e2da
+skin-echo    #241a3c #4a3577 #7b62b4 #b19ae0 #ece0ff
+# 金属
+brass        #2e1d14 #6b4220 #a8742e #dcae52 #fbe8a0 shiny
+steel        #191a24 #383a4c #63677a #9ca0b0 #e2e4ec shiny
+rust         #200e0a #4a1e12 #7c3418 #b05a28 #e0904a
+glass        #10203a #1e4068 #3a78a0 #7ec4dc #f0ffff shiny
+# 布和皮革
+cloth-indigo #120f1e #241f3c #3c3562 #5f578e #8a82b8
+cloth-wine   #1c0a14 #3e1424 #6e2436 #a03e4a #cf6a68
+cloth-teal   #0a1a1e #143438 #225a5a #3a8a82 #6cc0aa
+cloth-olive  #1a1a12 #34321e #59532f #857a46 #b5a768
+cloth-white  #2a2836 #575468 #8f8ca0 #c4c2cc #f0eef2
+cloth-black  #0c0b12 #18161f #26232f #3a3646 #57526a
+leather      #1e1014 #3e2218 #6a3e24 #965e34 #c08a52
+bone         #3a3028 #6e604e #a8987c #d6c8a8 #f6ecd4
+# 头发、毛
+hair-black   #0c0a12 #1a1622 #2c2636 #463e52 #6e6680
+hair-brown   #1c0f10 #3c1e16 #63341e #8e5228 #b87a3e
+hair-blonde  #3a2a1a #7a5a2a #b88c3c #e0bc5c #f8e49a
+hair-white   #3a3648 #6e6a80 #a8a4b6 #d8d6e2 #fbfaff
+hair-red     #2a0e12 #561a1a #8c2e20 #c04e2a #e88048
+fur-grey     #16141c #2e2a36 #4e4a58 #77727e #a8a2a8
+# 眼睛、灯、能量（自发光）
+eye-white    #4a4458 #8a8498 #c8c2d0 #ece8f0 #ffffff
+glow-amber   #6b3a10 #b0601a #e89a30 #ffd060 #fff4c0 glow
+glow-teal    #0e3a40 #1a6e70 #2eb0a8 #6ae8d0 #d0fff0 glow
+glow-red     #400a10 #801820 #c83030 #f06048 #ffc0a0 glow
+glow-violet  #2a1050 #5a2a9a #9a5ae0 #c8a0ff #f4e8ff glow
+glow-elec    #0e2a5a #1e5aa0 #3a9ae6 #8ad0ff #f0fbff glow
