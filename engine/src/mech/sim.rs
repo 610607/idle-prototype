@@ -20,6 +20,20 @@ use crate::mech::world;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::ChooseMap { index } => choose_map(state, *index),
+        Command::Collapse => collapse(state),
+        Command::LeaveMap => leave_map(state),
+        _ => return None,
+    })
+}
+
 /// The organisation's level (`Org::level`).
 pub fn org_level(state: &GameState) -> u32 {
     state.org.level()

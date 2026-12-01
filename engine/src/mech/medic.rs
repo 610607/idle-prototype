@@ -15,6 +15,23 @@ use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
 use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::Heal { op, hp } => heal_command(state, *op, *hp),
+        Command::SetMedLine {
+            on,
+            below_pct,
+            reserve,
+        } => set_med_line(state, *on, *below_pct, *reserve),
+        _ => return None,
+    })
+}
+
 /// An operative's max HP in a route fight: derived stats, then doctrines and the armory (the
 /// same steps `routes::route_battle` takes). Missing HP and every heal are measured against it.
 pub fn max_hp(state: &GameState, op: &Operative) -> i32 {

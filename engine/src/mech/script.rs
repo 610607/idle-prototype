@@ -48,6 +48,11 @@ fn met(state: &GameState, c: &Condition) -> bool {
     crate::mech::measure::holds(state, c)
 }
 
+/// [`refresh`] after an accepted command (`registry::AFTER_COMMAND`).
+pub fn refresh_after(state: &mut GameState, _cmd: &crate::mech::intent::Command) {
+    refresh(state);
+}
+
 /// Fire every entry whose condition holds, in order, until nothing more fires (a gift can make a
 /// later condition true). Called after each accepted command and each instant of the timeline.
 pub fn refresh(state: &mut GameState) {

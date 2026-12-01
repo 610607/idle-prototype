@@ -7,6 +7,19 @@ use crate::mech::state::{EventKind, GameState};
 use crate::mech::wiring::ActResult;
 use crate::{t, txt};
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::Equip { op, item } => equip(state, *op, item.as_deref()),
+        Command::Seal { item, on } => seal(state, item, *on),
+        _ => return None,
+    })
+}
+
 pub fn receive_item(state: &mut GameState, id: &str) {
     let b = balance();
     let owned = state.cycle.has_item(id) || state.org.sealed.iter().any(|x| x == id);

@@ -23,6 +23,19 @@ use std::collections::BinaryHeap;
 
 use crate::mech::wiring::ActResult;
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::Advance { squad, tile } => advance(state, *squad, *tile),
+        Command::StopAdvance { squad } => stop_advance(state, *squad),
+        _ => return None,
+    })
+}
+
 /// Nothing left to fight there: owned, won over (claimable), a sealed core, or a barrier the
 /// squad walks across (routes walk through all of these without a fight).
 pub fn cleared(cy: &Cycle, i: u16) -> bool {

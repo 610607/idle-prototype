@@ -12,6 +12,21 @@ use crate::mech::wiring::ActResult;
 use crate::mech::world;
 use crate::{t, txt};
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::Claim { tile, garrison } => claim_with(state, *tile, *garrison),
+        Command::Counter { tile } => counter(state, *tile),
+        Command::Abandon { tile } => abandon(state, *tile),
+        Command::SetDial { tile, dial } => set_dial(state, *tile, *dial),
+        _ => return None,
+    })
+}
+
 /// Claim `tile`, then station `guard` there.
 pub fn claim_with(state: &mut GameState, tile: u16, guard: Option<u32>) -> ActResult {
     if let Some(op) = guard {

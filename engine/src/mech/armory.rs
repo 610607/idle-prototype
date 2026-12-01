@@ -14,6 +14,18 @@ use crate::mech::state::*;
 use crate::mech::wiring::ActResult;
 use crate::{t, txt};
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::Upgrade { track } => upgrade(state, track),
+        _ => return None,
+    })
+}
+
 /// What pressing "upgrade" on a track does next.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Next {

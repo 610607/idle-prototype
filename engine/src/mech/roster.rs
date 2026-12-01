@@ -8,6 +8,38 @@ use crate::mech::state::{EventKind, GameState, SealedSpecial};
 use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::Garrison { op, tile } => garrison(state, *op, *tile),
+        Command::Hire { candidate } => hire(state, *candidate),
+        Command::Dismiss { candidate } => dismiss(state, *candidate),
+        Command::Customize {
+            district,
+            profession,
+            class,
+            lock,
+            rarity,
+        } => customize(
+            state,
+            *district,
+            profession,
+            class.as_deref(),
+            lock.as_deref(),
+            *rarity,
+        ),
+        Command::Retire { op } => retire(state, *op),
+        Command::SetGambits { op, gambits } => set_gambits(state, *op, gambits.clone()),
+        Command::Lock { op, locked } => lock(state, *op, *locked),
+        Command::Carry { op, traits } => carry(state, *op, traits),
+        _ => return None,
+    })
+}
+
 pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
     let b = balance();
     let pos = state

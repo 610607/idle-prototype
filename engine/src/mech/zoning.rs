@@ -14,6 +14,19 @@ use crate::t;
 
 use crate::mech::wiring::ActResult;
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::SetFormal { district, on } => set_formal(state, *district, *on),
+        Command::Zone { tile, district } => zone(state, *tile, *district),
+        _ => return None,
+    })
+}
+
 /// The caps of this cycle: the fixed map's own, or `balance.json`'s.
 pub fn caps(cy: &Cycle) -> Zoning {
     cy.map

@@ -12,6 +12,24 @@ use std::collections::BTreeMap;
 
 use crate::mech::wiring::ActResult;
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::Build { tile, facility } => build(state, *tile, facility.as_deref()),
+        Command::MoveBuilding { from, to } => move_building(state, *from, *to),
+        Command::StoreBuilding { tile } => store(state, *tile),
+        Command::UpgradeBuilding { tile } => upgrade(state, *tile),
+        Command::PlaceBuilding { tile, facility } => place(state, *tile, facility),
+        Command::AutoLayout { district } => auto(state, *district),
+        Command::PinBuilding { tile, on } => pin(state, *tile, *on),
+        _ => return None,
+    })
+}
+
 /// A tile buildings can be rearranged on: ours, city ground, not in alert.
 fn plot(state: &GameState, tile: u16) -> ActResult {
     let cy = &state.cycle;

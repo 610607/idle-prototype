@@ -6,6 +6,21 @@ use crate::mech::state::GameState;
 use crate::mech::wiring::ActResult;
 use crate::t;
 
+/// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
+pub fn command(
+    state: &mut crate::mech::state::GameState,
+    cmd: &crate::mech::intent::Command,
+) -> Option<crate::mech::wiring::ActResult> {
+    use crate::mech::intent::Command;
+    Some(match cmd {
+        Command::SetRoute { squad, route } => set_route(state, *squad, route),
+        Command::SetSquad { squad, members } => set_squad(state, *squad, members),
+        Command::Assault { squad } => assault(state, *squad),
+        Command::Dispatch { squad, tile } => dispatch(state, *squad, *tile),
+        _ => return None,
+    })
+}
+
 pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResult {
     let b = balance();
     if members.len() > b.squad_size {
