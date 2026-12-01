@@ -70,9 +70,16 @@ pub fn auto_claim(state: &mut GameState) {
 /// 规章“自动反击”（`hooks::RULE_AUTO_COUNTER`，`registry::RULES`）：告急的格子先在当前局面上预演
 /// 一场来潮，打得赢就反击。
 pub fn auto_counter(state: &mut GameState) {
+    // 经济只在局面变了以后重算：一次反击（不管成没成）会动局面，预演不会。
+    let mut calc = None;
     for tile in world::alert_tiles(state) {
-        if let Some((r, _)) = crate::mech::field::surge(state, tile, None, false) {
-            if r.won() && counter(state, tile).is_ok() {
+        let c = calc.get_or_insert_with(|| economy::calc(state));
+        if let Some((r, _)) = crate::mech::field::surge_with(state, c, tile, None, false) {
+            if !r.won() {
+                continue;
+            }
+            calc = None;
+            if counter(state, tile).is_ok() {
                 state.event(
                     EventKind::Rule,
                     txt!(

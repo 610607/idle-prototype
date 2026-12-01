@@ -115,7 +115,7 @@ impl Bot {
                 tile: t.i,
                 district: d.id,
             };
-            if e.dry_run(&cmd).ok {
+            if e.accepts(&cmd) {
                 let _ = self.act(e, &cmd);
                 return;
             }
@@ -129,7 +129,7 @@ impl Bot {
         let tile = v
             .tiles
             .iter()
-            .filter(|t| t.alert && !e.dry_run(&Command::Counter { tile: t.i }).ok)
+            .filter(|t| t.alert && !e.accepts(&Command::Counter { tile: t.i }))
             .min_by_key(|t| (t.natives, t.i))
             .map(|t| t.i);
         if let Some(tile) = tile {

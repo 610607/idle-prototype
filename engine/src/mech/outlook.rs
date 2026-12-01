@@ -294,6 +294,14 @@ pub fn counter_lifts(state: &GameState, tile: u16) -> bool {
     ok && !copy.cycle.is_alert(tile)
 }
 
+/// Whether `cmd` would be accepted now: applied to a copy, nothing forecast. The cheap half of
+/// [`dry_run`], for callers that only ask yes or no.
+pub fn accepts(state: &GameState, cmd: &Command) -> bool {
+    let mut copy = state.clone();
+    copy.reports.clear();
+    commands::apply(&mut copy, cmd).is_ok()
+}
+
 /// 在局面的副本上执行 `cmd`，说会变什么；`tide` 是现在往后的潮汐表（`sim::forecast`，客户端
 /// 有缓存）。命令被拒绝时是原因。不动 `state`。
 pub fn dry_run(state: &GameState, tide: &[TideEntry], cmd: &Command) -> Result<Outlook, String> {

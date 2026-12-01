@@ -252,8 +252,18 @@ pub fn surge(
     op: Option<Option<u32>>,
     record: bool,
 ) -> Option<(BattleReport, u16)> {
-    let calc = economy::calc(state);
-    let mut setup = defense::surge_setup(state, &calc, tile, op, BattleKind::Surge)?;
+    surge_with(state, &economy::calc(state), tile, op, record)
+}
+
+/// [`surge`] with the economy already worked out for this `state` (one `calc` for many tiles).
+pub fn surge_with(
+    state: &GameState,
+    calc: &economy::EconCalc,
+    tile: u16,
+    op: Option<Option<u32>>,
+    record: bool,
+) -> Option<(BattleReport, u16)> {
+    let mut setup = defense::surge_setup(state, calc, tile, op, BattleKind::Surge)?;
     setup.input.record = record;
     Some((battle::simulate(&setup.input), setup.source))
 }

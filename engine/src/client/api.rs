@@ -380,6 +380,11 @@ impl Engine {
         }
     }
 
+    /// Whether a command would be accepted now ([`Engine::dry_run`]'s `ok`, without the forecast).
+    pub fn accepts(&self, cmd: &Command) -> bool {
+        outlook::accepts(&self.state, cmd)
+    }
+
     /// Apply a command to a copy and say what changes, including the next 12 hours of tides.
     pub fn dry_run(&mut self, cmd: &Command) -> DryRun {
         let before_tide = self.tide().to_vec();

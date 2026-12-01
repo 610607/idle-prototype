@@ -651,6 +651,34 @@ fn play_cycle(e: &mut Engine, persona: Persona, bot: &mut Bot, stop: Stop) -> Cy
     }
 }
 
+/// `play` for every seed on up to `threads` threads. Seeds are handed out one at a time (a free
+/// thread takes the next one), so a few long games do not leave the other threads idle. The
+/// results come in no particular order ([`RunFile::collect`] sorts them by seed).
+fn per_seed(
+    seeds: &[u64],
+    threads: usize,
+    play: impl Fn(u64) -> SeedResult + Sync,
+) -> Vec<SeedResult> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let (next, play) = (&next, &play);
+    std::thread::scope(|s| {
+        let hs: Vec<_> = (0..threads.clamp(1, seeds.len().max(1)))
+            .map(|_| {
+                s.spawn(move || {
+                    let mut out = vec![];
+                    while let Some(&seed) =
+                        seeds.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                    {
+                        out.push(play(seed));
+                    }
+                    out
+                })
+            })
+            .collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    })
+}
+
 /// [`run`] with every seed played for `cycles` cycles (`play_cycles`). The persona is named
 /// `cycles<N>+<persona>` in the run file, so it has a baseline of its own.
 pub fn run_cycles(
@@ -660,25 +688,9 @@ pub fn run_cycles(
     threads: usize,
     cycles: u32,
 ) -> RunFile {
-    let chunks: Vec<Vec<u64>> = (0..threads)
-        .map(|k| seeds.iter().copied().skip(k).step_by(threads).collect())
-        .collect();
-    let results: Vec<SeedResult> = std::thread::scope(|s| {
-        let hs: Vec<_> = chunks
-            .into_iter()
-            .map(|chunk| {
-                s.spawn(move || {
-                    chunk
-                        .into_iter()
-                        .map(|seed| {
-                            let (g, used) = play_cycles(seed, persona, stop, cycles);
-                            (seed, g.metrics, used)
-                        })
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    let results = per_seed(seeds, threads, |seed| {
+        let (g, used) = play_cycles(seed, persona, stop, cycles);
+        (seed, g.metrics, used)
     });
     let name = format!("cycles{cycles}+{}", persona.name());
     let mut f = RunFile::collect(name, stop.max_hours, results);
@@ -788,36 +800,18 @@ pub fn run_from(
         start == Start::Fresh || sessions.is_none(),
         "--sessions only for a fresh start"
     );
-    let chunks: Vec<Vec<u64>> = (0..threads)
-        .map(|k| seeds.iter().copied().skip(k).step_by(threads).collect())
-        .collect();
-    let results: Vec<SeedResult> = std::thread::scope(|s| {
-        let hs: Vec<_> = chunks
-            .into_iter()
-            .map(|chunk| {
-                s.spawn(move || {
-                    chunk
-                        .into_iter()
-                        .map(|seed| {
-                            let (mut g, used) = match start {
-                                Start::Fresh => play_bot(seed, persona, stop),
-                                Start::Tutorial { think } => {
-                                    play_after_tutorial(seed, persona, stop, think)
-                                }
-                            };
-                            if let Some(out) = sessions {
-                                let dir = out.join(format!("{}-s{seed}", persona.name()));
-                                let hours = g.hours;
-                                crate::session::write_bot(&dir, seed, persona, hours, &mut g)
-                                    .unwrap_or_else(|e| panic!("{e}"));
-                            }
-                            (seed, g.metrics, used)
-                        })
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    let results = per_seed(seeds, threads, |seed| {
+        let (mut g, used) = match start {
+            Start::Fresh => play_bot(seed, persona, stop),
+            Start::Tutorial { think } => play_after_tutorial(seed, persona, stop, think),
+        };
+        if let Some(out) = sessions {
+            let dir = out.join(format!("{}-s{seed}", persona.name()));
+            let hours = g.hours;
+            crate::session::write_bot(&dir, seed, persona, hours, &mut g)
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+        (seed, g.metrics, used)
     });
     let mut f = RunFile::collect(start.persona_name(persona), stop.max_hours, results);
     f.until = stop.label();

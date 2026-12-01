@@ -584,12 +584,10 @@ impl Bot {
                 } else {
                     dv.housing - cap >= dv.population
                 };
-                fits && e
-                    .dry_run(&Command::Build {
-                        tile: *i,
-                        facility: Some(f.into()),
-                    })
-                    .ok
+                fits && e.accepts(&Command::Build {
+                    tile: *i,
+                    facility: Some(f.into()),
+                })
             });
             if let Some((i, _)) = spot {
                 let _ = self.act(
@@ -622,7 +620,7 @@ impl Bot {
             });
         if let Some((from, to)) = swap {
             let cmd = Command::MoveBuilding { from, to };
-            if e.dry_run(&cmd).ok {
+            if e.accepts(&cmd) {
                 let _ = self.act(e, &cmd);
             }
         }
@@ -638,7 +636,7 @@ impl Bot {
                     tile: t.i,
                     facility: kind.clone(),
                 };
-                if e.dry_run(&cmd).ok {
+                if e.accepts(&cmd) {
                     let _ = self.act(e, &cmd);
                     break;
                 }
@@ -682,7 +680,7 @@ impl Bot {
         let v = e.view();
         for t in v.tiles.iter().filter(|t| t.alert) {
             let cmd = Command::Counter { tile: t.i };
-            if e.dry_run(&cmd).ok {
+            if e.accepts(&cmd) {
                 let _ = self.act(e, &cmd);
             }
         }
