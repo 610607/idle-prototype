@@ -4,7 +4,7 @@ import { Icon } from '../icons';
 import { resIcon, resWith } from '../resources';
 import type { DoctrineView, ImpactView } from '../types';
 import { Section, shows, useCtx } from './common';
-import { CarryIO } from './Term';
+import { CarryIO, TermText } from './Term';
 import { RoutinePanel } from './Routine';
 import { CodexPanel } from './Codex';
 
@@ -233,7 +233,7 @@ export function Archive() {
             />
             <Icon id={d.icon} size={16} />
             <span>
-              <b>{d.name}</b> <span className="muted">{d.desc}</span>
+              <b>{d.name}</b> <span className="muted"><TermText text={d.desc} /></span>
             </span>
           </label>
         ))}
@@ -255,7 +255,9 @@ function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boo
         <span className="grow" />
         {children}
       </div>
-      <div className={compact ? 'small muted' : 'small'}>{d.desc}</div>
+      <div className={compact ? 'small muted' : 'small'}>
+        <TermText text={d.desc} />
+      </div>
       <CarryIO id={'doctrine.' + d.id} />
       {d.links_held.length ? (
         <div className="small good" style={{ marginTop: 2 }}>

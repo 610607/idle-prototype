@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { t } from '../i18n';
 import type { GlossaryRow } from '../types';
 import { Section } from './common';
-import { LinksView, TagChip, Term, useGlossary } from './Term';
+import { DoctrineLink, LinksView, RowTags, Term, TermText, useGlossary } from './Term';
 
 // ---------------------------------------------------------------------------
 // 反应图鉴 (docs/design-v2-one-vocabulary.md): every row of this cycle's reaction table, grouped by
-// occasion (战斗里 / 同格 / 相邻 / 叠到门槛 / 路过), both kinds of row (给 and 碰). A battle row nobody has set
+// occasion (战斗里 / 战斗里 · 研究加的 / 同格 / 相邻 / 叠到门槛 / 路过), both kinds of row (给 and 碰). A battle row nobody has set
 // off yet is "？？？" with its rumour; the city's rows are known from the start. Pick a row to see
 // 现有已知联动: who in this cycle carries each tag it asks for, and whether both sides are there now.
 // Everything comes from the glossary (`client/glossary.rs`, `client/links.rs`), so a reaction seen
-// in a replay reads known here at once.
+// in a replay reads known here at once. A row research added (第二段反应) reads a reaction card: its
+// left side is that card, its reaction has two ✦, and it is faint while its doctrine is not held.
 
 const KIND_KEY = { meet: 'codex.kind.meet', give: 'codex.kind.give', stack: 'codex.kind.stack' } as const;
 
@@ -28,7 +29,7 @@ export function CodexPanel({ open: start }: { open?: string }) {
       <div className="stack" style={{ gap: 10 }}>
         {groups.map((x) =>
           x.groups!.map((gr) => (
-            <div key={gr.at} className="codex-group">
+            <div key={gr.at + (gr.research ? ':research' : '')} className="codex-group">
               <div className="small muted codex-head">
                 <Term id={x.id}>{gr.name}</Term>
                 <span className="tiny faint num">{gr.rows.length}</span>
@@ -50,14 +51,12 @@ function CodexRow({ row, open, onPick }: { row: GlossaryRow; open: boolean; onPi
   const g = useGlossary();
   const links = open ? g.terms.find((x) => x.id === row.term)?.links : undefined;
   return (
-    <div className={'codex-row' + (open ? ' open' : '') + (row.known ? '' : ' unseen')}>
+    <div className={'codex-row' + (open ? ' open' : '') + (row.known ? '' : ' unseen') + (row.by && !row.by.held ? ' off' : '')}>
       <button className="list-item codex-pick" aria-expanded={open} onClick={onPick}>
         <span className="row wrap grow codex-sum" style={{ gap: 3 }}>
-          {row.tags.map((x, k) => (
-            <TagChip key={k} tag={x} />
-          ))}
+          <RowTags tags={row.tags} />
           <span className="faint">→</span>
-          <span className={'chip rx-chip' + (row.known ? '' : ' unseen')}>
+          <span className={'chip rx-chip' + (row.known ? '' : ' unseen') + (row.by ? ' second' : '')}>
             <span className="chip-name">{row.known ? row.name : t('term.rx_unknown')}</span>
           </span>
         </span>
@@ -65,9 +64,12 @@ function CodexRow({ row, open, onPick }: { row: GlossaryRow; open: boolean; onPi
       </button>
       {open ? (
         <div className="codex-detail">
-          <div className="small muted">{row.when}</div>
+          <div className="small muted">
+            <TermText text={row.when} />
+          </div>
           {row.known ? <div className="small">→ {row.effects.join(t('term.sep'))}</div> : <div className="small muted">{t('term.rumor', { text: row.rumor ?? '' })}</div>}
           <div className="row wrap tiny" style={{ gap: 6 }}>
+            {row.by ? <DoctrineLink id={row.by.doctrine} name={row.by.name} held={row.by.held} /> : null}
             <Term id={row.term}>{t('codex.card')}</Term>
           </div>
           {links ? <LinksView links={links} /> : null}

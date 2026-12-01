@@ -23,7 +23,6 @@ export function RoutinePanel() {
   if (!r) return null;
   return (
     <Section id="routine-panel" title={t('research.routine.title')} icon="trait-resonance" tone="rift" hint={t('research.routine.hint', { formed: r.formed.length })}>
-      {!r.open ? <div className="small warn" style={{ marginBottom: 6 }}>{t('research.routine.off', { names: r.openers.join(t('research.routine.sep')) })}</div> : null}
       <div className="tiny faint" style={{ marginBottom: 8 }}>
         {t('research.routine.note')}
       </div>

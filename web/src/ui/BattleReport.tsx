@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
-import { ReactionChip, shieldLike, stateTags, useGlossary } from './Term';
+import { heldTags, ReactionChip, shieldLike, stateTags, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 
 export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
@@ -222,7 +222,7 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
       </div>
       <HpShieldBar hp={u.hp} max={u.max_hp} shield={shield} tone={tone} />
       <div className="tags">
-        {stateTags(game).map((d, k) => ((u.tags[k] ?? 0) > 0 && !shieldLike(d) ? <TagChip key={d.id} tag={d.id} n={u.tags[k]} /> : null))}
+        {heldTags(game).map((d, k) => ((u.tags[k] ?? 0) > 0 && !shieldLike(d) ? <TagChip key={d.id} tag={d.id} n={u.tags[k]} /> : null))}
         {u.pp > 0 ? <span className="faint tiny">PP {u.pp}</span> : null}
       </div>
     </div>
@@ -285,7 +285,7 @@ function ReactionLine({ reactions }: { reactions: [string, number][] }) {
       <Icon id="trait-resonance" size={14} />
       <span className="muted">{t('report.reactions')}</span>
       {reactions.map(([id, n]) => (
-        <ReactionChip key={id} term={'reaction.' + id} name={name(id)} n={n} known={rows.get(id)?.known ?? true} />
+        <ReactionChip key={id} term={'reaction.' + id} name={name(id)} n={n} known={rows.get(id)?.known ?? true} second={!!rows.get(id)?.by} />
       ))}
     </div>
   );

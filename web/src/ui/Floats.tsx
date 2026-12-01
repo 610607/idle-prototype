@@ -65,7 +65,8 @@ export function reactionRows(g: Glossary): Map<string, GlossaryRow> {
 
 /** What a row did, short: its effects in one line (a combat row's first effect is what it used up). */
 function rowEffect(row: GlossaryRow): string | undefined {
-  if (row.at === 'target') return row.effects[1] ?? row.effects[0];
+  // A base combat row's first effect is what it used up; a second-stage row (研究加的) uses nothing up.
+  if (row.at === 'target') return row.by ? row.effects[0] : (row.effects[1] ?? row.effects[0]);
   return row.effects.length ? row.effects.join(t('fx.float.sep')) : undefined;
 }
 

@@ -10,7 +10,7 @@ import { t as tr } from '../i18n';
 import { fx, reducedMotion } from './Fx';
 import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
 import { reactionRows } from './Floats';
-import { noteSeen, revealed, useGlossary } from './Term';
+import { heldTags, noteSeen, revealed, useGlossary } from './Term';
 import { iso } from './iso';
 import { Diamond, EnemyPiece } from './IsoPieces';
 
@@ -237,31 +237,49 @@ function isRx(e: LogEntry): boolean {
 /** Reactions already sent up beside their tile, so each goes up once. */
 const announced = new Set<string>();
 
-/** The most stacks of each tag anyone on a side carries (the shield has its own bar). */
-function tagsOf(game: Game, snap: LogEntry['snap'], side: 'ally' | 'enemy'): [Tag, number][] {
-  const out: [Tag, number][] = [];
+/** A tag held in a fight: its stacks, and whether it is a reaction card (反应牌). */
+type Held = [Tag, number, boolean];
+
+/** The most stacks of each tag anyone on a side carries (the shield has its own bar), then the
+ *  reaction cards on anyone of that side. */
+function tagsOf(game: Game, snap: LogEntry['snap'], side: 'ally' | 'enemy'): Held[] {
+  const out: Held[] = [];
   if (!snap) return out;
-  // A fighter's stacks are numbered by the state tags, in tag order (`content.tags`).
-  game.content.tags.filter((d) => d.family === 'state').forEach((d, k) => {
+  // A fighter's stacks are numbered by the state tags, then the reaction cards, in tag order.
+  heldTags(game).forEach((d, k) => {
     const tag = d.id;
     if (d.backed_by) return;
     let n = 0;
     for (const u of snap) if (u.side === side && u.alive && !u.fixture) n = Math.max(n, u.tags[k] ?? 0);
-    if (n > 0) out.push([tag, n]);
+    if (n > 0) out.push([tag, n, d.family === 'reaction']);
   });
   return out;
 }
 
-/** Tag pips over a token: the icon in the tag's colour, one tick under it per stack. */
-function Pips({ tags, x, y, drop }: { tags: [Tag, number][]; x: number; y: number; drop: (tag: Tag) => number }) {
+/** How a tag reads on the map: its own icon in its colour; a reaction card is the gold ✦ (which
+ *  card it is shows on the report and the cards, not here, so an unfound one gives nothing away). */
+function pipLook(game: Game, tag: Tag): [string, string] {
+  return game.content.tags.find((d) => d.id === tag)?.family === 'reaction' ? ['star', 'var(--gold)'] : [`tag-${tag}`, TAG_HEX[tag]];
+}
+
+/** Tag pips over a token: the icon in the tag's colour, one tick under it per stack; a reaction
+ *  card on a dark plate. */
+function Pips({ tags, x, y, drop }: { tags: Held[]; x: number; y: number; drop: (tag: Tag) => number }) {
   const W = 9;
   const x0 = x - (tags.length * W) / 2 + W / 2;
   return (
     <g pointerEvents="none">
-      {tags.map(([tag, n], k) => {
+      {tags.map(([tag, n, card], k) => {
         const px = x0 + k * W;
         const py = y - drop(tag);
         const ticks = Math.min(n, 4);
+        if (card)
+          return (
+            <g key={tag}>
+              <rect x={px - 4.5} y={py - 4.5} width={9} height={9} fill="#1b1712" stroke="var(--gold)" strokeWidth={0.75} />
+              <BoardIcon id="star" x={px} y={py} size={7} color="var(--gold)" />
+            </g>
+          );
         return (
           <g key={tag}>
             <rect x={px - 4.5} y={py - 4.5} width={9} height={9} fill="var(--map-bg)" opacity={0.85} />
@@ -331,7 +349,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
   const calm = reducedMotion();
   // The reactions this layer shows (rows of the reaction table), which also set a fight's pace.
   const rows = reactionRows(useGlossary());
-  const shown = (e: LogEntry) => isRx(e) && rows.has(e.source!);
+  // A second-stage row (研究加的) reads one card, so its entry carries that card alone.
+  const shown = (e: LogEntry) => e.kind === 'tag' && !!e.source && rows.has(e.source);
   // Reactions that went off this frame; sent up beside their tile after the render.
   // A reaction going off here for the first time is named on the spot, and known everywhere from
   // then on (`noteSeen`), though the engine files it only when the trip comes back.
@@ -406,7 +425,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     let [x, y] = lerp(g.from, g.to, f);
     let allyHp: { hp: number; shield: number } | null = null;
     let allyLow = false;
-    let allyTags: [Tag, number][] = [];
+    let allyTags: Held[] = [];
     let allyDrop: (tag: Tag) => number = () => 0;
     let shake = false;
     if (g.fight) {
@@ -468,16 +487,19 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           const e = report.log[j]!;
           const age = t - timeOf(j);
           // A reaction on screen is named, found or not (see `noteSeen`).
-          const found = isRx(e) ? rows.get(e.source!) : undefined;
+          const found = shown(e) ? rows.get(e.source!) : undefined;
           const row = found && revealed(found);
           // Shown until the next reaction goes off, so two never sit on top of each other.
           const life = play!.life[j]!;
           if (row && age >= 0 && age <= life) {
-            const [a, b] = [e.tags![0]!, e.tags![1]!];
+            // Two tags meeting; a second-stage reaction is a card meeting another (two ✦).
+            const [a, b] = [e.tags![0]!, e.tags![1] ?? e.tags![0]!];
+            const [ia, ca] = pipLook(game, a);
+            const [ib, cb] = pipLook(game, b);
             const fight = `${s.id}:${trip.start}:${tile}`;
             // Its name and what it did go up beside the tile (`Floats.tsx`): the damage it dealt,
             // else its effect as the card words it.
-            const effect = e.amount > 0 ? tr('fx.float.dmg', { n: e.amount }) : row.effects[1] ?? row.effects[0];
+            const effect = e.amount > 0 ? tr('fx.float.dmg', { n: e.amount }) : (row.by ? row.effects[0] : row.effects[1] ?? row.effects[0]);
             if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, id: row.id, tile, name: row.name, effect, tag: b });
             if (age < RX_CLASH && !calm) {
               // The two tags close in on each other; everything else holds.
@@ -485,8 +507,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
               const d = 16 * (1 - q * q);
               pops.push(
                 <g key={`rc${s.id}:${e.id}`}>
-                  <BoardIcon id={`tag-${a}`} x={cx - d - 3} y={cy - 18} size={12} color={TAG_HEX[a]} />
-                  <BoardIcon id={`tag-${b}`} x={cx + d + 3} y={cy - 18} size={12} color={TAG_HEX[b]} />
+                  <BoardIcon id={ia} x={cx - d - 3} y={cy - 18} size={12} color={ca} />
+                  <BoardIcon id={ib} x={cx + d + 3} y={cy - 18} size={12} color={cb} />
                 </g>,
               );
             } else if (!calm && age < RX_CLASH + 0.5) {
@@ -494,8 +516,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
               const q = (age - RX_CLASH) / 0.5;
               pops.push(
                 <g key={`rb${s.id}:${e.id}`}>
-                  <rect x={cx - 10 - q * 20} y={cy - 28 - q * 20} width={20 + q * 40} height={20 + q * 40} fill="none" stroke={TAG_HEX[a]} strokeWidth={3 * (1 - q)} />
-                  <rect x={cx - 10 - q * 12} y={cy - 28 - q * 12} width={20 + q * 24} height={20 + q * 24} fill="none" stroke={TAG_HEX[b]} strokeWidth={3 * (1 - q)} />
+                  <rect x={cx - 10 - q * 20} y={cy - 28 - q * 20} width={20 + q * 40} height={20 + q * 40} fill="none" stroke={ca} strokeWidth={3 * (1 - q)} />
+                  <rect x={cx - 10 - q * 12} y={cy - 28 - q * 12} width={20 + q * 24} height={20 + q * 24} fill="none" stroke={cb} strokeWidth={3 * (1 - q)} />
                 </g>,
               );
             }

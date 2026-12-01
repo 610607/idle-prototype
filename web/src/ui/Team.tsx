@@ -317,7 +317,17 @@ function SquadTags({ s, members }: { s: SquadView; members: OpView[] }) {
     take(g.carries[`doctrine.${d.id}`]?.writes ?? [], onFoe((src) => src.at === 'held' && src.id === d.id, (l) => l.startsWith(heldLine) && l.includes(d.name)));
   }
   for (const m of members) for (const c of m.health.carried ?? []) carry.set(c.id, (carry.get(c.id) ?? 0) + c.n);
-  const reactions = routine.open ? routine.formed.filter((e) => e.squads.includes(s.name)) : [];
+  const reactions = routine.formed.filter((e) => e.squads.includes(s.name));
+  // 第二段反应: a row research added, its doctrine held, reading the cards this squad's own
+  // reactions leave. One that reads one card wants that card; one that reads several (叠浪: a card
+  // already there, then another reaction) wants two different ones.
+  const cards = new Set<string>(reactions.map((e) => e.id));
+  const seconds = g.terms
+    .filter((x) => x.kind === 'at')
+    .flatMap((x) => x.groups ?? [])
+    .filter((gr) => gr.research)
+    .flatMap((gr) => gr.rows)
+    .filter((r) => r.by?.held && r.tags.filter((c) => cards.has(c)).length >= Math.min(2, r.tags.length));
   const none = <span className="tiny faint">{t('team.tags.none')}</span>;
   return (
     <div className="squad-tags">
@@ -336,6 +346,9 @@ function SquadTags({ s, members }: { s: SquadView; members: OpView[] }) {
             const known = e.seen || !!term?.row?.known;
             return <ReactionChip key={e.id} term={term?.id} name={known ? (term?.name ?? e.name) : e.name} known={known} />;
           })}
+          {seconds.map((r) => (
+            <ReactionChip key={r.id} term={r.term} name={r.name} known={r.known} second />
+          ))}
           {!trigger.size && !reactions.length ? none : null}
         </span>
       </div>

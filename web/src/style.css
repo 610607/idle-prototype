@@ -1543,6 +1543,18 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .chip.rx-chip .chip-ico { margin-left: 2px; }
 .chip.rx-chip.unseen { color: #a89c86; }
 .chip.rx-chip.unseen::before { color: #a89c86; }
+/* 第二段反应 (a row research added, reading a card): the same plate with two ✦ */
+.chip.rx-chip.second::before { content: '\2726\2726'; letter-spacing: -3px; padding-right: 3px; }
+/* a doctrine named on a row (the row is faint while it is not held) */
+.chip.doc-chip { height: 22px; gap: 3px; padding: 0 5px 0 0; font-size: 11.5px; font-weight: 900; cursor: pointer; background: #cdb98c; color: var(--ink); border: 2px solid var(--edge); position: relative; }
+.chip.doc-chip .chip-ico { width: 18px; height: 18px; }
+.chip.doc-chip::after { content: ''; position: absolute; inset: -8px -1px; }
+.chip.doc-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
+.term-row.off, .codex-row.off { opacity: 0.55; }
+/* a tag or reaction named in a sentence: its icon and name in its colour, a reaction with ✦ */
+.tag-word { display: inline-flex; align-items: center; gap: 1px; font-weight: 900; vertical-align: -2px; }
+.tag-word.rx-word { color: #7a5a12; }
+.tag-word.rx-word::before { content: '\2726'; margin-right: 1px; }
 .plan-boost { background: #355e39; color: #f6eed9; }
 
 /* ---- plates inside a parchment piece ---- */

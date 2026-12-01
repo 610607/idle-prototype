@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 import type { Game } from '../engine/client';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
+import type { DoctrineView, Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
 import { useCtx } from './common';
 
 // ---------------------------------------------------------------------------
@@ -54,9 +54,16 @@ export function revealed(row: GlossaryRow): GlossaryRow {
 function withSeen(g: Glossary, seen: Set<string> | undefined): Glossary {
   if (!seen?.size) return g;
   const fix = (r: GlossaryRow) => (r.reveal && seen.has(r.id) ? revealed(r) : r);
+  // A reaction card (反应牌) is named after its reaction: known from the same moment.
+  const cardName = (id: string) => g.terms.find((x) => x.id === `reaction.${id}`)?.row?.reveal?.name;
   return {
     ...g,
     terms: g.terms.map((x) => {
+      if (x.kind === 'tag' && x.family === 'reaction') {
+        const id = x.id.slice('tag.'.length);
+        const name = seen.has(id) ? cardName(id) : undefined;
+        if (name) x = { ...x, name };
+      }
       const row = x.row ? fix(x.row) : undefined;
       const groups = x.groups?.map((gr) => ({ ...gr, rows: gr.rows.map(fix) }));
       if (row && row !== x.row) return { ...x, name: row.name, text: row.effects.join(t('term.sep')), row, groups };
@@ -113,6 +120,12 @@ export function stateTags(game: Game): TagDef[] {
   return game.content.tags.filter((d) => d.family === 'state');
 }
 
+/** The tags a fighter's stacks are numbered by (`SnapUnit.tags`): the state tags, then the
+ *  reaction cards (反应牌), in tag order. */
+export function heldTags(game: Game): TagDef[] {
+  return game.content.tags.filter((d) => d.family === 'state' || d.family === 'reaction');
+}
+
 /** A tag that is the shadow of a gauge (the shield): its bar shows it, not a chip. */
 export function shieldLike(d: TagDef): boolean {
   return !!d.backed_by;
@@ -152,10 +165,23 @@ export function Term({ id, children, plain }: { id: string; children?: ReactNode
 /** Inside the card, words push onto the trail; elsewhere they start a fresh one. */
 const InCard = createContext(false);
 
+/** A doctrine by its card id (`doctrine.<id>`): the research view lists every one this cycle
+ *  shows (held, offered, archived, the library). */
+function findDoctrine(research: { held: DoctrineView[]; offers: DoctrineView[]; archive: DoctrineView[]; library: DoctrineView[] } | undefined, id: string): DoctrineView | undefined {
+  if (!research || !id.startsWith('doctrine.')) return undefined;
+  const key = id.slice('doctrine.'.length);
+  for (const list of [research.held, research.offers, research.archive, research.library]) {
+    const d = list.find((x) => x.id === key);
+    if (d) return d;
+  }
+  return undefined;
+}
+
 /** The open card, at the bottom of the screen. Mounted once (App). */
 export function TermSheet() {
   const ids = useSyncExternalStore(subscribe, () => trail);
   const g = useGlossary();
+  const { view } = useCtx();
   useEffect(() => {
     if (!ids.length) return;
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && closeTerms();
@@ -163,25 +189,25 @@ export function TermSheet() {
     return () => window.removeEventListener('keydown', esc);
   }, [ids.length]);
   if (!ids.length) return null;
-  const term = g.terms.find((x) => x.id === ids[ids.length - 1]);
-  if (!term) return null;
-  const body = (
-    <InCard.Provider value={true}>
-      <Card term={term} g={g} />
-    </InCard.Provider>
-  );
+  const id = ids[ids.length - 1]!;
+  const term = g.terms.find((x) => x.id === id);
+  // A doctrine has no glossary term of its own: its card is drawn from the research view.
+  const doctrine = term ? undefined : findDoctrine(view.research, id);
+  if (!term && !doctrine) return null;
+  const head = term ? { icon: term.icon, name: term.name, kind: KIND_KEY[term.kind] } : { icon: doctrine!.icon, name: doctrine!.name, kind: 'term.kind.doctrine' as const };
+  const body = <InCard.Provider value={true}>{term ? <Card term={term} g={g} /> : <DoctrineBody d={doctrine!} />}</InCard.Provider>;
   return (
     <div className="term-veil" onClick={closeTerms}>
-      <div className="term-card" role="dialog" aria-label={term.name} onClick={(e) => e.stopPropagation()}>
+      <div className="term-card" role="dialog" aria-label={head.name} onClick={(e) => e.stopPropagation()}>
         <div className="term-head">
           {ids.length > 1 ? (
             <button className="btn ghost small" onClick={() => emit(ids.slice(0, -1))} aria-label={t('term.back')} title={t('term.back')}>
               <Icon id="chevron-right" size={14} className="flip" />
             </button>
           ) : null}
-          {term.icon ? <Icon id={term.icon} size={20} /> : null}
-          <b className="grow">{term.name}</b>
-          <span className="term-kind">{t(KIND_KEY[term.kind])}</span>
+          {head.icon ? <Icon id={head.icon} size={20} /> : null}
+          <b className="grow">{head.name}</b>
+          <span className="term-kind">{t(head.kind)}</span>
           <button className="btn ghost small" onClick={closeTerms} aria-label={t('term.close')} title={t('term.close')}>
             <Icon id="close" size={14} />
           </button>
@@ -189,6 +215,74 @@ export function TermSheet() {
         <div className="term-body">{body}</div>
       </div>
     </div>
+  );
+}
+
+/** A doctrine's card: whether it is held, its text (the tags and reactions it names open their
+ *  own cards) and what it puts on and reads. */
+function DoctrineBody({ d }: { d: DoctrineView }) {
+  return (
+    <>
+      <div className={'small ' + (d.held ? 'good' : 'muted')}>{t(d.held ? 'term.doctrine.held' : 'term.doctrine.not_held')}</div>
+      <div className="small">
+        <TermText text={d.desc} />
+      </div>
+      <CarryIO id={`doctrine.${d.id}`} />
+    </>
+  );
+}
+
+/** A doctrine named on a row (`by`): its icon and name; opens its card. Faint while not held. */
+export function DoctrineLink({ id, name, held }: { id: string; name: string; held: boolean }) {
+  const { view } = useCtx();
+  const inCard = useContext(InCard);
+  const d = findDoctrine(view.research, id);
+  if (!d) return <span className={'chip doc-chip' + (held ? '' : ' off')}><span className="chip-name">{name}</span></span>;
+  return (
+    <span className={'chip doc-chip' + (held ? '' : ' off')} title={name} {...opener(id, !inCard)}>
+      <span className="chip-ico">
+        <Icon id={d.icon} size={16} />
+      </span>
+      <span className="chip-name">{name}</span>
+    </span>
+  );
+}
+
+/**
+ * A line of text whose tag and reaction names (written `[震荡]` or `〔短路〕`, as the content's
+ * descriptions do) open their cards: a tag as its icon and name in its colour, a reaction card as
+ * ✦ and its name. Anything else stays as written.
+ */
+export function TermText({ text }: { text: string }) {
+  const { game } = useCtx();
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(/\[([^\]]+)\]|〔([^〕]+)〕/g)) {
+    const name = m[1] ?? m[2]!;
+    const def = game.content.tags.find((d) => d.name === name);
+    if (!def) continue;
+    parts.push(text.slice(last, m.index));
+    parts.push(<TagWord key={m.index} def={def} />);
+    last = m.index + m[0].length;
+  }
+  parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
+function TagWord({ def }: { def: TagDef }) {
+  const inCard = useContext(InCard);
+  if (def.family === 'reaction') {
+    return (
+      <span className="term tag-word rx-word" {...opener(`reaction.${def.id}`, !inCard)}>
+        {def.name}
+      </span>
+    );
+  }
+  return (
+    <span className="term tag-word" style={{ color: tagFill(def.id) }} {...opener(`tag.${def.id}`, !inCard)}>
+      <Icon id={def.icon} size={14} />
+      {def.name}
+    </span>
   );
 }
 
@@ -220,9 +314,19 @@ function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
       ) : null}
       {term.kind === 'facility' ? <CarryIO id={term.id} /> : null}
       {term.row ? <Row row={term.row} self /> : null}
+      {term.row?.card ? (
+        <div className="row wrap" style={{ gap: 6 }}>
+          <span className="tiny muted">{t('term.card_left')}</span>
+          <TagChip tag={term.row.card} />
+        </div>
+      ) : null}
       {term.links ? <LinksView links={term.links} /> : null}
-      {term.groups?.map((gr) => (
-        <div key={gr.at} className="term-group">
+      {term.groups
+        // A reaction card lives only in a fight: the city's rows that read no tag in particular
+        // (同格) say nothing about it.
+        ?.filter((gr) => !(term.kind === 'tag' && term.family === 'reaction' && gr.at !== 'target'))
+        .map((gr) => (
+        <div key={gr.at + (gr.research ? ':research' : '')} className="term-group">
           <div className="tiny muted">
             <Term id={`at.${gr.at}`}>{gr.name}</Term>
           </div>
@@ -245,23 +349,50 @@ function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
   );
 }
 
-/** One row of the reaction table: who meets whom, then what it does (or the rumour). */
+/** One row of the reaction table: who meets whom, then what it does (or the rumour). A row
+ *  research added (第二段反应) names the doctrine that opens it, faint while that is not held. */
 export function Row({ row, self }: { row: GlossaryRow; self?: boolean }) {
   return (
-    <div className={'term-row' + (row.known ? '' : ' unseen')}>
+    <div className={'term-row' + (row.known ? '' : ' unseen') + (row.by && !row.by.held ? ' off' : '')}>
       <div className="row wrap" style={{ gap: 4 }}>
-        {self ? null : <ReactionChip term={row.term} name={row.name} known={row.known} />}
-        {row.tags.map((x) => (
-          <TagChipFor key={x} id={x} />
-        ))}
+        {self ? null : <ReactionChip term={row.term} name={row.name} known={row.known} second={!!row.by} />}
+        <RowTags tags={row.tags} />
+        {row.by ? <DoctrineLink id={row.by.doctrine} name={row.by.name} held={row.by.held} /> : null}
       </div>
-      <div className="small muted">{row.when}</div>
+      <div className="small muted">
+        <TermText text={row.when} />
+      </div>
       {row.known ? (
         <div className="small">→ {row.effects.join(t('term.sep'))}</div>
       ) : (
         <div className="small muted">{t('term.rumor', { text: row.rumor ?? '' })}</div>
       )}
     </div>
+  );
+}
+
+/** The tags a row reads, as plates. A row that reads every reaction card (叠浪: any card) shows
+ *  one plate for the whole family instead of each card. */
+export function RowTags({ tags }: { tags: Tag[] }) {
+  const { game } = useCtx();
+  const cards = game.content.tags.filter((d) => d.family === 'reaction');
+  if (tags.length > 1 && cards.length && cards.every((d) => tags.includes(d.id))) return <AnyCardChip />;
+  return (
+    <>
+      {tags.map((x) => (
+        <TagChip key={x} tag={x} />
+      ))}
+    </>
+  );
+}
+
+/** Any reaction card: the plate of the 反应牌 family; opens the family's card. */
+function AnyCardChip() {
+  const inCard = useContext(InCard);
+  return (
+    <span className="chip rx-chip" {...opener('family.reaction', !inCard)}>
+      <span className="chip-name">{t('term.any_card')}</span>
+    </span>
   );
 }
 
@@ -322,6 +453,7 @@ export function TagChip({ tag, n }: { tag: Tag; n?: number }) {
   const { game } = useCtx();
   const inCard = useContext(InCard);
   const def = tagDef(game, tag);
+  if (def?.family === 'reaction') return <CardChip tag={tag} />;
   return (
     <span className="chip tag" style={{ '--tc': tagFill(tag) } as React.CSSProperties} title={def?.name ?? tag} {...opener(`tag.${tag}`, !inCard)}>
       <span className="chip-ico">
@@ -333,14 +465,30 @@ export function TagChip({ tag, n }: { tag: Tag; n?: number }) {
   );
 }
 
+/** A reaction card (反应牌) on someone: drawn as its reaction, ✦ and the name in gold on dark; one
+ *  whose reaction has not been found yet reads as the unknown reaction and does not give its name
+ *  away. It opens the card's own card (named "？？？" until then too). */
+function CardChip({ tag }: { tag: Tag }) {
+  const g = useGlossary();
+  const inCard = useContext(InCard);
+  const row = g.terms.find((x) => x.id === `reaction.${tag}`)?.row;
+  const name = row?.known ? row.name : t('term.rx_unknown');
+  return (
+    <span className={'chip rx-chip' + (row?.known ? '' : ' unseen')} title={name} {...opener(`tag.${tag}`, !inCard)}>
+      <span className="chip-name">{name}</span>
+    </span>
+  );
+}
+
 /** 反应牌: a reaction, the same shape as a tag plate, dark with gold lettering and a ✦ before it
- *  (style.css); `n` counts how many times it goes off. One not found yet (`known` false) reads
+ *  (style.css); `n` counts how many times it goes off; a second-stage one (a row research added,
+ *  `second`) has two ✦. One not found yet (`known` false) reads
  *  as the unknown reaction and opens the battle occasion's card, which lists the rows still
  *  unfound, not which one this is. `icon` (a pass row: its building's origin) sits in a well. */
-export function ReactionChip({ term, name, n, known = true, icon }: { term?: string; name: string; n?: number; known?: boolean; icon?: string }) {
+export function ReactionChip({ term, name, n, known = true, icon, second }: { term?: string; name: string; n?: number; known?: boolean; icon?: string; second?: boolean }) {
   return (
     <Term id={known && term ? term : 'at.target'} plain>
-      <span className={'chip rx-chip' + (known ? '' : ' unseen')}>
+      <span className={'chip rx-chip' + (known ? '' : ' unseen') + (second ? ' second' : '')}>
         {icon ? (
           <span className="chip-ico">
             <Icon id={icon} size={16} />
@@ -419,9 +567,7 @@ export function TagIO({ reads, writes }: { reads: Tag[]; writes: Tag[] }) {
         <TagChip key={'w' + w} tag={w} />
       ))}
       {reads.length ? <span className="faint tiny">{t('common.tag.reads')}</span> : null}
-      {reads.map((r) => (
-        <TagChip key={'r' + r} tag={r} />
-      ))}
+      <RowTags tags={reads} />
     </span>
   );
 }
