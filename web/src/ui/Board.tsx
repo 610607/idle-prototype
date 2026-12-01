@@ -564,7 +564,9 @@ export function Board() {
         {district !== null && x.district === district ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5 }} color="--hazard" /> : null}
         {x.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
         {hover === x.i && !hidden ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
-        {selectedTile === x.i && !plan ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
+        {/* while planning: the station selected on the route strip, lit under the route's ring */}
+        {plan && plan.sel === x.i && onRoute.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.7} /> : null}
+        {(plan ? plan.sel === x.i && onRoute.has(x.i) : selectedTile === x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
         {focusTile === x.i && focusTile !== selectedTile ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--ink" className="pulse" /> : null}
         {flashes.get(x.i) === 'claim' ? (
           <g pointerEvents="none">
@@ -692,7 +694,7 @@ export function Board() {
               ? plan.anchors.map((i, k) => {
                   const [cx, cy] = iso(i);
                   return (
-                    <span key={'a' + i} className={'iso-pin num' + (z < 1 ? ' small' : '')} style={{ ...screen(cx - 22, cy + 3), '--pin': SQUAD_HEX[planSi % SQUAD_HEX.length] } as React.CSSProperties}>
+                    <span key={'a' + i} className={'iso-pin num' + (z < 1 ? ' small' : '') + (plan.sel === i ? ' on' : '')} style={{ ...screen(cx - 22, cy + 3), '--pin': SQUAD_HEX[planSi % SQUAD_HEX.length] } as React.CSSProperties}>
                       {k + 1}
                     </span>
                   );

@@ -1,14 +1,14 @@
 // 队伍: the formation (编队), the pick page (选人) and the roster outside the squads.
 // The operative's own page (队员详情) is OpSheet in Sheets.tsx.
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { OpView, SquadView } from '../types';
+import type { OpView, RoutineSource, SquadView, Tag } from '../types';
 import { resIcon, resIndex, resKeys, resName, resWith } from '../resources';
 import { Bar, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
-import { PassedLine, Term } from './Term';
+import { PassedLine, ReactionChip, Term, useGlossary } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
 
 /** The squad shown on the formation page; kept across page visits (the panel unmounts under a page). */
@@ -158,7 +158,7 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
             : routes
             ? t('panels.squad.no_route')
             : t('panels.squad.idle_dispatch');
-  const carried = members.filter((m) => m.health.carried?.length);
+  const hurt = members.filter((m) => m.health.heal && !m.health.away && (m.health.down || m.health.hp < m.health.max));
   return (
     <div className="squad-card" style={{ ['--squad' as string]: color }}>
       <div className="squad-head">
@@ -185,32 +185,22 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
         </div>
         <div className="small muted squad-status">{status}</div>
       </div>
-      <div className="slots">
-        {/* Empty slots only once the player can fill them (before that the squad is fixed). */}
-        {Array.from({ length: edit ? Math.max(size, members.length) : members.length }, (_, k) => {
-          const m = members[k];
-          if (m) return <OpCard key={m.id} o={m} onClick={() => open({ kind: 'op', op: m.id })} foot={<HealButton o={m} />} />;
-          return (
-            <button key={'e' + k} className="slot-empty" onClick={() => open({ kind: 'pick', squad: s.id })} aria-label={t('team.slot.add')}>
-              <Icon id="plus" size={32} />
-              <span className="small">{t('team.slot.add')}</span>
-            </button>
-          );
-        })}
-      </div>
-      {carried.map((m) => (
-        <div key={m.id} className="small warn row" style={{ gap: 4, alignItems: 'flex-start' }}>
-          <Icon id={m.icon} size={16} />
-          <span>
-            {t('team.squad.carried_who', {
-              name: m.name,
-              text: t('panels.squad.carried', {
-                tags: m.health.carried!.map((c) => t('panels.squad.carried_tag', { name: c.name, n: c.n })).join(t('panels.sep.list')),
-              }),
-            })}
-          </span>
+      <div className="formation">
+        <Formation s={s} members={members} canAdd={edit && members.length < size} />
+        <div className="squad-info">
+          <SquadTags s={s} members={members} />
+          {hurt.length ? (
+            <div className="squad-heal">
+              {hurt.map((m) => (
+                <span key={m.id} className="row" style={{ gap: 6 }}>
+                  <b className="small ellipsis">{m.name}</b>
+                  <HealButton o={m} />
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
-      ))}
+      </div>
       {loop.length ? <div className="small faint">{t('panels.squad.route_list', { tiles: label(loop) })}</div> : null}
       {trip ? <Bar value={now - trip.start} max={trip.end - trip.start} /> : null}
       {trip ? <PassedLine passed={trip.passed} label={t('panels.squad.passed_now')} /> : <PassedLine passed={s.last?.passed} label={t('panels.squad.passed_last')} />}
@@ -248,14 +238,118 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
   );
 }
 
+/**
+ * 阵盘 (docs/design-v2-ui.md §七 7): two rows of three stone niches, the front row nearest the
+ * dashed line that says where the enemy stands. Who stands in which row is their class's (the
+ * engine's `front`); a niche holds the 48px bust at one pixel per pixel, the name under it and a
+ * thin health line. A tap on someone opens their page (换人 is there); a tap on an empty niche
+ * opens 选人 while the squad has room, otherwise the niche is only a faded one.
+ */
+function Formation({ s, members, canAdd }: { s: SquadView; members: OpView[]; canAdd: boolean }) {
+  const { open } = useCtx();
+  const rows = [members.filter((m) => m.front), members.filter((m) => !m.front)];
+  const cols = Math.max(3, ...rows.map((r) => r.length));
+  return (
+    <div className="formation-board" role="group" aria-label={t('team.formation.title')}>
+      <div className="foe-side">{t('team.formation.foe')}</div>
+      {rows.map((row, r) => (
+        <div key={r} className="niche-row" style={{ gridTemplateColumns: `auto repeat(${cols}, minmax(0, 1fr))` }}>
+          <span className="niche-row-name">{t(r ? 'row.back' : 'row.front')}</span>
+          {Array.from({ length: cols }, (_, k) => {
+            const m = row[k];
+            if (!m)
+              return (
+                <button key={'e' + k} className="niche empty" disabled={!canAdd} onClick={() => open({ kind: 'pick', squad: s.id })} aria-label={t('team.slot.add')} title={canAdd ? t('team.slot.add') : undefined}>
+                  <span className="niche-art">{canAdd ? <Icon id="plus" size={16} /> : null}</span>
+                </button>
+              );
+            const h = m.health;
+            const pct = h.down ? 0 : Math.round((h.hp * 100) / Math.max(1, h.max));
+            return (
+              <button key={m.id} className={`niche filled rar-${m.rarity}` + (h.down ? ' down' : '')} onClick={() => open({ kind: 'op', op: m.id })} title={m.status}>
+                <span className={'niche-art' + (m.side === 'otherworld' ? ' otherworld' : '')}>
+                  <Icon id={m.icon} size={48} />
+                </span>
+                <span className="niche-name ellipsis">{m.name}</span>
+                <span className={'niche-hp ' + (h.down || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good')} aria-hidden>
+                  <i style={{ width: `${pct}%` }} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 小队的携带 / 触发 (docs/design-v2-ui.md §八“后来定的”4): two sets of plates and nothing else.
+ * 携带: the tags the squad has on itself — what its members, their gear and the doctrines held put
+ * on our side, and what they carry into the next fight. 触发: the tags it can put on an enemy, then
+ * the reactions it can set off (both halves there: the engine's 本局套路 `formed` for this squad).
+ * Which of a source's tags go on the enemy is the engine's call (`routine` givers are the ones
+ * that land on a foe); the rest of what a member or doctrine puts on is taken as carried.
+ */
+function SquadTags({ s, members }: { s: SquadView; members: OpView[] }) {
+  const { game, view } = useCtx();
+  const g = useGlossary();
+  const routine = useMemo(() => game.routine(), [game, view.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const order = (a: Tag, b: Tag) => game.content.tags.findIndex((d) => d.id === a) - game.content.tags.findIndex((d) => d.id === b);
+  // Who puts which tag on a foe, as the engine works it out (mech/routine `foe_tags`): the
+  // routines formed now carry it per source; every reaction card's 现有已知联动 lists it per
+  // person or doctrine (one line each, in the engine's own words) for the rows not formed.
+  const givers = routine.formed.flatMap((e) => [e.a, e.b].flatMap((side) => side.givers.map((src) => ({ src, tag: side.tag.id as Tag }))));
+  const linked = g.terms.flatMap((x) => (x.kind === 'reaction' && x.links ? x.links.sides : [])).flatMap((side) => (side.tag ? side.who.filter((c) => c.kind === 'squad').map((c) => ({ line: c.name, tag: side.tag! })) : []));
+  const onFoe = (pred: (src: RoutineSource) => boolean, line: (l: string) => boolean) => new Set([...givers.filter((x) => pred(x.src)).map((x) => x.tag), ...linked.filter((x) => line(x.line)).map((x) => x.tag)]);
+  const trigger = new Set<Tag>();
+  const carry = new Map<Tag, number | undefined>();
+  const take = (writes: Tag[], foe: Set<Tag>) => {
+    foe.forEach((x) => trigger.add(x));
+    for (const w of writes) if (!foe.has(w) && !carry.has(w)) carry.set(w, undefined);
+  };
+  const heldLine = t('view.routine.src.held', { thing: '' });
+  for (const m of members) {
+    const mine = t('view.routine.src.squad', { who: m.name, thing: '' });
+    take(m.writes, onFoe((src) => src.at === 'squad' && src.who === m.name, (l) => l.startsWith(mine)));
+  }
+  for (const d of view.research?.held ?? []) {
+    take(g.carries[`doctrine.${d.id}`]?.writes ?? [], onFoe((src) => src.at === 'held' && src.id === d.id, (l) => l.startsWith(heldLine) && l.includes(d.name)));
+  }
+  for (const m of members) for (const c of m.health.carried ?? []) carry.set(c.id, (carry.get(c.id) ?? 0) + c.n);
+  const reactions = routine.open ? routine.formed.filter((e) => e.squads.includes(s.name)) : [];
+  const none = <span className="tiny faint">{t('team.tags.none')}</span>;
+  return (
+    <div className="squad-tags">
+      <div className="tag-group">
+        <span className="tag-group-name">{t('team.tags.carry')}</span>
+        <span className="tag-group-chips">{carry.size ? [...carry.keys()].sort(order).map((tag) => <TagChip key={tag} tag={tag} n={carry.get(tag)} />) : none}</span>
+      </div>
+      <div className="tag-group">
+        <span className="tag-group-name">{t('team.tags.trigger')}</span>
+        <span className="tag-group-chips">
+          {[...trigger].sort(order).map((tag) => (
+            <TagChip key={tag} tag={tag} />
+          ))}
+          {reactions.map((e) => {
+            const term = g.terms.find((x) => x.id === `reaction.${e.id}`);
+            const known = e.seen || !!term?.row?.known;
+            return <ReactionChip key={e.id} term={term?.id} name={known ? (term?.name ?? e.name) : e.name} known={known} />;
+          })}
+          {!trigger.size && !reactions.length ? none : null}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Operative card: the formation slot, the pick grid and the roster use the same one.
+// Operative card: the pick grid and the roster use it.
 
 export function OpCard({
   o,
   onClick,
   mark,
-  foot,
   selected,
   disabled,
 }: {
@@ -263,8 +357,6 @@ export function OpCard({
   onClick: () => void;
   /** A corner label: which squad they are in, guarding, … */
   mark?: ReactNode;
-  /** Under the card, outside its button (a heal button). */
-  foot?: ReactNode;
   selected?: boolean;
   disabled?: boolean;
 }) {
@@ -302,7 +394,6 @@ export function OpCard({
           </span>
         ) : null}
       </button>
-      {foot}
     </div>
   );
 }

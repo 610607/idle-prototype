@@ -1165,25 +1165,13 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 }
 .plan-bar::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 4px; background: var(--route-color, var(--hazard)); }
 .plan-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
-.plan-anchors { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.plan-chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 8px 2px 4px; cursor: pointer;
-  background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); font-size: 14px; font-weight: 600;
-}
-.plan-chip .icon { color: var(--ink-3); }
 .plan-pin {
   display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px;
   background: var(--route-color, var(--hazard)); color: var(--map-bg); font-family: var(--font-num); font-size: 13px; line-height: 1;
 }
 .plan-lines { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .plan-tag { flex: none; white-space: nowrap; font-weight: 700; color: var(--ink-2); margin-right: 2px; }
-.plan-chain { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plan-loopline { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
-/* 沿路: one row per station with something on it (路过 rows, 带着路过的标签打, 预计反应), chips that wrap */
-.plan-stations { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 0; border-top: 1px dashed var(--line); }
-.plan-station { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
-.plan-st-tile { flex: none; min-width: 2.4em; font-size: 13px; color: var(--ink-2); }
-.plan-boost { border-style: dashed; }
 .plan-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .plan-acts .bar-go { flex: 1 1 8em; }
 .plan-acts .btn { min-height: 40px; }
@@ -1296,17 +1284,7 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
 .squad-acts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .squad-status { grid-column: 1 / -1; }
 
-/* the slots: big cards side by side, an empty slot is a dashed "+" */
-.slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
-.slot-empty {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 168px;
-  border: 2px dashed var(--line-2); background: rgba(0, 0, 0, 0.18); color: var(--ink-3); cursor: pointer;
-}
-.slot-empty:hover { color: var(--hazard); border-color: var(--hazard-dk); background: var(--panel-3); }
-.slot-empty:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
-
 .op-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.op-card > .btn { width: 100%; white-space: normal; line-height: 1.2; padding: 3px 4px 2px; }
 .op-card-main {
   position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; min-width: 0; flex: 1;
   padding: 0 0 6px; text-align: left; cursor: pointer; color: inherit;
@@ -1344,21 +1322,17 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
 .pick-row button.chip[aria-pressed='true'] { background: var(--hazard); color: var(--hazard-ink); border-color: var(--hazard); }
 .pick-row .seg button { min-height: 36px; }
 
-/* 队员详情: the operative large on top, tabs below */
-.op-hero { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: start; }
-.op-hero-art {
-  position: relative; display: grid; place-items: center; width: 128px; height: 160px;
-  background: var(--sunk); border: 1px solid var(--line-2); border-top: 6px solid var(--rar); box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
-}
+/* 队员详情: the operative large on top, tabs below; the bust at 96px (a whole multiple of its
+   pixels) in a niche whose inside is exactly that */
+.op-hero { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 12px; align-items: start; }
+.op-hero-art { position: relative; display: grid; place-items: center; width: 116px; height: 116px; }
 .op-hero-art.otherworld { color: var(--rift-lt); }
 .op-hero-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .op-hero-name { font-size: 26px; line-height: 1.1; overflow-wrap: anywhere; }
 .op-hero-info .hp { flex-wrap: wrap; }
 .op-hero-info .hp-bar { flex: 1 1 auto; max-width: 160px; }
 @container ws (max-width: 420px) {
-  .op-hero { grid-template-columns: 104px minmax(0, 1fr); gap: 10px; }
-  .op-hero-art { width: 104px; height: 132px; }
-  .op-hero-art > .icon { width: 80px; height: 80px; }
+  .op-hero { gap: 10px; }
   .op-hero-name { font-size: 22px; }
 }
 .op-tabs { display: grid; gap: 3px; position: sticky; top: 58px; z-index: 1; background: var(--bg); padding: 4px 0; border-bottom: 1px solid var(--line-2); }
@@ -1715,11 +1689,41 @@ button.line:hover { background: #26221c; }
 .bar-go { height: auto; min-height: 44px; min-width: 64px; padding: 0 10px; font-size: 15px; }
 .bar-go:disabled { background: none; color: var(--seal-ink); }
 .bar-go.alt:disabled { color: #171310; }
-.plan-bar { padding: 0; gap: 6px; max-height: 46vh; }
+.plan-bar { padding: 0; gap: 6px; max-height: 46vh; overflow: hidden; }
+.plan-head, .plan-acts { flex: none; }
+.plan-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .plan-bar::before { left: 0; right: 0; top: -6px; height: 4px; }
-.plan-chip { background: var(--bone-hi); border: 2px solid var(--line-2); min-height: 40px; }
 .plan-pin { color: #f8efe0; font-size: 13px; font-weight: 900; }
-.plan-stations { border-top: 2px dashed var(--line); }
+/* 路线条: stations of one width in a row that slides sideways, the buildings passed between them
+   on the dashed line of the way; the selected station in seal red, the ones past a fall faded */
+.route-strip { flex: none; display: flex; align-items: stretch; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 4px 8px 2px; scrollbar-width: thin; }
+.route-cell { flex: none; display: flex; align-items: stretch; scroll-snap-align: start; }
+.route-station {
+  flex: none; width: 132px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px;
+  background: #e5d8bc; border: 2px solid var(--line-2); box-shadow: inset 0 1px 0 #f6ecd4, 2px 2px 0 var(--hard);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.route-station:hover { background: var(--bone-hi); }
+.route-station.on { background: var(--bone-hi); border-color: var(--seal); box-shadow: inset 0 0 0 2px var(--seal), 2px 2px 0 var(--hard); }
+.route-station.on .route-st-head b { color: var(--seal); }
+.route-station.fell { border-color: var(--seal); }
+.route-station.unreach { opacity: 0.5; border-style: dashed; background: rgba(255, 255, 255, 0.12); box-shadow: none; }
+.route-station:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+.route-st-head { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 15px; }
+.route-dot { flex: none; width: 12px; height: 12px; background: var(--route-color, var(--hazard)); border: 2px solid var(--edge); }
+.route-hp { font-weight: 900; }
+.route-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; max-width: 100%; }
+.route-chips .chip, .route-sel .chip { max-width: 100%; }
+.route-gap { position: relative; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 20px; padding: 0 6px; }
+.route-gap::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--route-color, var(--line-2)); }
+.route-pass { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px 3px; background: #ddcfae; border: 2px solid var(--line); }
+.route-pass.unreach { opacity: 0.5; }
+.route-pass .chip.rx-chip { height: 22px; font-size: 11.5px; }
+.route-pass .chip-ico { width: 18px; height: 18px; }
+.route-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding-top: 6px; border-top: 2px dashed var(--line); }
+.route-sel-name { font-size: 15px; color: var(--seal); }
+/* 败退: a seal stamped before the verdict */
+.route-seal { display: inline-block; margin-right: 6px; padding: 0 6px; background: var(--seal); color: var(--seal-ink); border: 2px solid var(--edge); font-weight: 900; transform: rotate(-4deg); }
 .route-mode-banner { padding: 0; }
 .route-mode-banner::before { top: -6px; }
 .more-sheet { padding: 0; overflow: hidden; }
@@ -1754,8 +1758,6 @@ button.line:hover { background: #26221c; }
 .squad-tab[aria-selected='true'] { background: var(--bone-hi); color: #171310; border-color: var(--seal); box-shadow: inset 0 3px 0 var(--squad), 0 0 0 2px var(--seal); }
 .squad-card { box-shadow: inset 4px 0 0 var(--squad); }
 .squad-head h3 { color: var(--squad); }
-.slot-empty { border: 10px solid transparent; border-image: var(--u-niche) 5 fill / 10px stretch; image-rendering: pixelated; background: none; opacity: 0.55; color: #ede3cc; }
-.slot-empty:hover { opacity: 0.8; color: #f3d58c; background: none; }
 .op-card-main { padding: 0 0 6px; border-top-width: 4px; border-top-color: var(--rar); box-shadow: none; }
 .op-card-main:hover { background: var(--bone-hi); }
 .op-card.selected .op-card-main { border-color: var(--seal); border-top-color: var(--seal); box-shadow: inset 0 0 0 1px var(--seal); }
@@ -1764,12 +1766,50 @@ button.line:hover { background: #26221c; }
 .op-card-rar { font-size: 11px; font-weight: 900; text-shadow: 1px 1px 0 var(--hard); }
 .op-card-mark { top: 50px; }
 .op-card-tags { gap: 3px; }
-.op-hero-art { border-top-width: 10px; color: #ede3cc; }
+.op-hero-art { color: #ede3cc; }
 .op-avatar { background: #191614; border: 2px solid var(--edge); color: #ede3cc; box-shadow: none; }
 .rar-0 { --rar: #786955; }
 .rar-1 { --rar: #355e39; }
 .rar-2 { --rar: #1f5452; }
 .rar-3 { --rar: #5a3f85; }
+/* 阵盘: two rows of three stone niches under a dashed line on the enemy's side; the squad's two
+   sets of plates beside it when the sheet is wide, under it on a phone */
+.formation { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.formation-board { align-self: center; width: 100%; max-width: 300px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.squad-info { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@container ws (min-width: 440px) {
+  .formation { flex-direction: row; align-items: flex-start; }
+  .formation-board { align-self: flex-start; flex: none; width: 248px; }
+  .squad-info { flex: 1 1 0; padding-top: 22px; }
+}
+.foe-side { display: flex; align-items: center; gap: 6px; color: var(--seal); font-size: 12px; letter-spacing: 0.1em; }
+.foe-side::before, .foe-side::after { content: ''; flex: 1 1 0; border-top: 2px dashed var(--seal); }
+.niche-row { display: grid; align-items: start; gap: 6px; }
+.niche-row-name { align-self: center; writing-mode: vertical-rl; font-size: 12px; letter-spacing: 0.2em; color: var(--ink-3); }
+.niche { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 0 0 2px; background: none; border: 0; color: var(--ink); cursor: pointer; }
+.niche-art {
+  display: grid; place-items: center; width: 68px; height: 68px; color: #ede3cc;
+  border: 10px solid transparent; border-image: var(--u-niche) 5 fill / 10px stretch; image-rendering: pixelated;
+}
+.niche-art.otherworld { color: var(--rift-lt); }
+.niche:hover .niche-art { filter: brightness(1.12); }
+.niche:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+.niche.down .niche-art .icon { filter: grayscale(1); opacity: 0.55; }
+.niche-name { max-width: 100%; font-size: 13px; font-weight: 900; line-height: 1.2; }
+.niche-hp { display: block; width: 56px; height: 8px; background: #3a3028; border: 2px solid var(--edge); }
+.niche-hp > i { display: block; height: 100%; background: #8fb46a; }
+.niche-hp.warn > i { background: #d99a45; }
+.niche-hp.bad > i { background: #d4604a; }
+.niche.empty { cursor: default; }
+.niche.empty .niche-art { opacity: 0.4; color: #f3d58c; }
+.niche.empty:not(:disabled) { cursor: pointer; }
+.niche.empty:not(:disabled):hover .niche-art { opacity: 0.75; filter: none; }
+.squad-tags { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tag-group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; }
+.tag-group-name { line-height: 26px; font-size: 12.5px; font-weight: 900; color: var(--ink-3); letter-spacing: 0.08em; }
+.tag-group-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; min-height: 26px; }
+.tag-group .chip { max-width: 100%; }
+.squad-heal { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 
 /* ---- 总部 / 研究 ---- */
 .arm.gate { background: #e5d8bc; border-color: var(--seal); }
@@ -1791,7 +1831,6 @@ button.line:hover { background: #26221c; }
 .btn.ghost:active { border-bottom-width: 2px; }
 .btn.danger:hover, .btn.primary:hover, .btn.selected:hover { background: none; }
 .dispatch-row .btn { min-width: 0; }
-.op-card > .btn { white-space: normal; padding: 0 2px; }
 
 /* rows that grew with the bigger keys */
 .squad-head { grid-template-columns: auto minmax(0, 1fr); }
@@ -1821,6 +1860,8 @@ button.line:hover { background: #26221c; }
   background: var(--pin); color: var(--hazard-ink); border: 2px solid var(--map-bg); box-shadow: 2px 2px 0 var(--map-bg);
   font-size: 13px; font-weight: 900; line-height: 1;
 }
+/* the stop selected on the route strip: seal red, ringed in light */
+.iso-pin.on { background: var(--seal); color: #f8efe0; border-color: #f3d58c; z-index: 1; }
 /* zoomed out the tiles shrink, and the stops with them */
 .iso-pin.small { min-width: 14px; height: 14px; padding: 0 2px; font-size: 10px; border-width: 1px; box-shadow: 1px 1px 0 var(--map-bg); }
 /* an enemy's tags: plates at its feet, the same plates as everywhere (Term.tsx TagChip) */
