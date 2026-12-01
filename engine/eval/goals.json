@@ -125,6 +125,18 @@
       }
     },
     {
+      "id": "city_on_the_route",
+      "kind": "experience",
+      "level": "watch",
+      "text": "城市是路线的一段：路线经过的己方建筑给的标签真的带进战斗，但不是每一仗都靠它",
+      "doc": "docs/design-v2-one-vocabulary.md“4 路过场合”；docs/design-v2-city.md 六类途经效果。区间是第一版的估计：一成以下等于没人走建筑，一半以上说明路线离不开建筑、刷屏规则没起作用",
+      "checks": {
+        "pass.fight_share": [{ "stat": "p50", "min": 0.10, "max": 0.50, "personas": ["greedy"] }],
+        "pass.n.guard": [{ "stat": "p50", "min": 1, "personas": ["greedy"] }],
+        "pass.n.works": [{ "stat": "p50", "min": 1, "personas": ["greedy"] }]
+      }
+    },
+    {
       "id": "score_curve",
       "kind": "experience",
       "level": "watch",
