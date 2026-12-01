@@ -1217,7 +1217,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 @media (max-width: 900px) {
   /* phones: a sheet from the bottom; the top of the map stays in sight, the tab pill under it */
   .work { margin: 16vh 6px calc(70px + env(safe-area-inset-bottom, 0px)); }
-  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .stage-end { display: none; }
+  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .stage-end, .main:not([data-mv='map']) .map-zoom { display: none; }
   .pill { gap: 10px; padding: 0 12px; }
   .pill .res-item .rate { display: inline; font-size: 10.5px; }
   .toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
