@@ -1,0 +1,13 @@
+{
+  "note": "细长眼：眼睛扁、虹膜小、睫毛平直，嘴是一字线。6 眼色",
+  "shapes": [
+    {"ellipse": [18, 19.9, 3.1, 1.8], "mat": "eye-white", "tone": 4, "mirror": true},
+    {"ellipse": [18.6, 20, 1.6, 2], "mat": "6", "tone": 2, "mirror": true},
+    {"ellipse": [18.6, 20.2, 0.8, 1.1], "mat": "6", "tone": 0, "mirror": true},
+    {"px": [[18, 19]], "mat": "eye-white", "tone": 4, "mirror": true},
+    {"line": [[14.4, 18.3], [21.8, 17.8]], "w": 1.6, "mat": "ink", "tone": 0, "mirror": true},
+    {"line": [[13.4, 19.4], [14.6, 18.3]], "w": 1, "mat": "ink", "tone": 0, "mirror": true},
+    {"px": [[24, 23]], "mat": "4", "tone": 3},
+    {"px": [[23, 26], [24, 26]], "mat": "4", "tone": 1}
+  ]
+}

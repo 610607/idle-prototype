@@ -109,9 +109,21 @@ node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tm
 
 `face-plain` 是上眼线（墨）+ 眼白 + 深色虹膜（槽 6）+ 粗眉（槽 5，固定最暗级）+ 鼻底一道暗影 + 墨色嘴线和下唇高光。1× 下靠“眉-眼”两道深色横线读出脸，嘴只留一道线。夜裔、发光眼也都先描一圈深色再填眼色，眼睛才不会被肤色吃掉。
 
+## 平面二次元头像（`flat/`，试稿）
+
+和立体头像并列的另一套风格：二维形体（`ellipse`、`poly`、`rect`、`line`、`px` 单点）按图层叠，每个形体直接写色阶（赛璐璐式两三级明暗），`mirror` 左右对称，`op: "shade"` 把已有颜色压暗/提亮（刘海在额头上的影子），部件写 `"line": true` 时边上一圈压到本色最暗级，最后自动描墨线外轮廓。
+
+```
+node art/tools/flat.mjs     渲染 flat/samples.json → out/flat/<配方>.png（48×36）+ out/flat.png（2× 和 1×）
+```
+
+- 画布 48×36，2× 显示正好填满队伍卡片的头像栏（96×72）。脸占满画面高度，脸心在 x=24。
+- 图层：`back` 后发 → `body` 头颈 → `outfit` 衣服 → `face` 五官 → `hair` 前发 → `brow` 眉 → `head` 帽 → `gear` 小件 → `fx`。
+- 换色槽同立体头像：1 主色、2 副色、3 金属、4 肤色、5 发色、6 眼色。
+
 ## 建筑（`parts/building`）
 
-一格 32 像素，建筑画满一格：石板地基（`base-pad`，比格子小一圈）上放楼体。单位还是像素，地面 y≈8，往上是负 y，占地约 ±9。
+一格 32 像素，建筑画满一格。地基 `base-pad` 可选（地图格自己有底色，配方里默认不放）。`buildings-tilt` 是同一批建筑的正面角度（侧转 0°、俯视 35°），给整张地图斜着看的试稿用。单位还是像素，地面 y≈8，往上是负 y，占地约 ±9。
 
 - 每种设施一个楼体部件：`body-hall` 厂房、`body-dynamo` 发电机、`body-clinic` 诊所、`body-lamppost` 路灯、`body-tower` 瞭望塔、`body-stalls` 集市摊位、`body-hq` 总部钟楼；屋顶、烟囱、电弧另做部件（`roof-sawtooth`、`gear-chimney`、`fx-arc`），能给别的楼用。
 - 配方 id 和网页图标 id 一样（`fac-workshop`、`tile-hq`），接入时直接按 id 换。

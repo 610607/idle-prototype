@@ -44,3 +44,5 @@ glow-teal    #0e3a40 #1a6e70 #2eb0a8 #6ae8d0 #d0fff0 glow
 glow-red     #400a10 #801820 #c83030 #f06048 #ffc0a0 glow
 glow-violet  #2a1050 #5a2a9a #9a5ae0 #c8a0ff #f4e8ff glow
 glow-elec    #0e2a5a #1e5aa0 #3a9ae6 #8ad0ff #f0fbff glow
+# 平面头像用
+blush        #5a2030 #903848 #c85a68 #e8848c #fcb8b8

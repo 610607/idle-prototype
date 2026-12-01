@@ -1,0 +1,11 @@
+{
+  "note": "晶簇：发间斜插几根晶体，右肩一簇。",
+  "line": 1,
+  "shapes": [
+    {"poly": [[29, 6], [33, -2], [34, 7]], "mat": "skin-crystal", "tone": 3},
+    {"poly": [[33, 7], [38, 1], [37, 9]], "mat": "skin-crystal", "tone": 4},
+    {"poly": [[14, 6], [12, -1], [17, 4]], "mat": "skin-crystal", "tone": 2},
+    {"poly": [[36, 36], [37, 29], [40, 34]], "mat": "skin-crystal", "tone": 3},
+    {"poly": [[39, 36], [42, 30], [42, 36]], "mat": "skin-crystal", "tone": 4}
+  ]
+}

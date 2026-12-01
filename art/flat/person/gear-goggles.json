@@ -1,0 +1,9 @@
+{
+  "note": "护目镜：推到额头上的一副圆镜片和皮带。",
+  "shapes": [
+    {"line": [[11, 8], [37, 8]], "w": 1.6, "mat": "leather", "tone": 1},
+    {"ellipse": [19, 8, 3, 2.6], "mat": "brass", "tone": 3, "mirror": true},
+    {"ellipse": [19, 8, 1.8, 1.6], "mat": "glass", "tone": 3, "mirror": true},
+    {"px": [[18, 7]], "mat": "glass", "tone": 4, "mirror": true}
+  ]
+}

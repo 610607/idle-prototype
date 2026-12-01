@@ -1,0 +1,9 @@
+{
+  "note": "回声体：没有嘴和鼻，一对发光的大眼（6），眼下一道光痕。",
+  "shapes": [
+    {"ellipse": [18, 19.6, 3, 2.8], "mat": "6", "tone": 3, "mirror": true},
+    {"ellipse": [18, 19.4, 1.6, 1.5], "mat": "6", "tone": 4, "mirror": true},
+    {"line": [[14.4, 17], [21.6, 16.6]], "w": 1.2, "mat": "ink", "tone": 0, "mirror": true},
+    {"line": [[18, 23], [17, 27]], "w": 0.9, "mat": "6", "tone": 2, "mirror": true}
+  ]
+}
