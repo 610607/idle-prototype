@@ -21,6 +21,10 @@ export class WasmEngine {
      */
     export_scene(): string;
     garrison_options(tile: number): string;
+    /**
+     * 词条（`Engine::glossary`），JSON。
+     */
+    glossary(): string;
     static load(save: string): WasmEngine;
     constructor(seed: number, now: number, device: string);
     /**
@@ -90,6 +94,7 @@ export interface InitOutput {
     readonly wasmengine_dry_run: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_export_scene: (a: number) => [number, number];
     readonly wasmengine_garrison_options: (a: number, b: number) => [number, number];
+    readonly wasmengine_glossary: (a: number) => [number, number];
     readonly wasmengine_load: (a: number, b: number) => [number, number, number];
     readonly wasmengine_new: (a: number, b: number, c: number, d: number) => number;
     readonly wasmengine_new_map: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];

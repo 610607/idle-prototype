@@ -144,6 +144,22 @@ export class WasmEngine {
         }
     }
     /**
+     * 词条（`Engine::glossary`），JSON。
+     * @returns {string}
+     */
+    glossary() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_glossary(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @param {string} save
      * @returns {WasmEngine}
      */
