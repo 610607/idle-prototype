@@ -4,7 +4,6 @@
 
 use crate::data::board;
 use crate::data::hooks;
-use crate::data::maps::Pace;
 use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::rng::Rng;
@@ -12,10 +11,12 @@ use crate::mech::defense;
 use crate::mech::economy;
 use crate::mech::mapgen;
 use crate::mech::operative::{self, Origin};
+use crate::mech::registry::BEATS;
 use crate::mech::roster;
 use crate::mech::routes;
 use crate::mech::state::*;
 use crate::mech::territory;
+use crate::mech::wiring::{Beat, Frame};
 use crate::mech::world;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
@@ -462,11 +463,11 @@ fn join_carried(org: &crate::mech::state::Org, ops: &mut Vec<Operative>, first: 
 // ---------------------------------------------------------------------------
 
 /// The clock's view of a game: what happens when, and in which order at one instant. The loop
-/// itself is `kernel::clock`; a new periodic mechanic adds its next time to `next_event`, its
-/// check to `due` and its step to `instant`.
+/// itself is `kernel::clock`; the steps and their order at one instant are the table
+/// `registry::BEATS`. A new periodic mechanic writes a `Beat` and adds one row there.
 impl Timeline for GameState {
     /// The border and the pace, fixed for one instant.
-    type Frame = (Vec<u16>, Pace);
+    type Frame = Frame;
 
     fn now(&self) -> i64 {
         self.time
@@ -489,53 +490,30 @@ impl Timeline for GameState {
         }
     }
 
-    fn frame(&self) -> (Vec<u16>, Pace) {
-        (
-            world::border_tiles(&self.cycle),
-            crate::mech::pace::of(&self.cycle),
-        )
+    fn frame(&self) -> Frame {
+        Frame {
+            border: world::border_tiles(&self.cycle),
+            pace: crate::mech::pace::of(&self.cycle),
+        }
     }
 
-    fn next_event(&self, (border, pace): &(Vec<u16>, Pace)) -> i64 {
+    fn next_event(&self, f: &Frame) -> i64 {
         let t = self.time;
-        let every = pace.econ_interval;
-        let mut next = (t / every + 1) * every;
-        for s in self.cycle.squads() {
-            if let Some(trip) = &s.trip {
-                next = next.min(trip.end.max(t + 1));
-            }
-        }
-        if let Some(up) = crate::mech::medic::next_up(&self.cycle, t) {
-            next = next.min(up);
-        }
-        for &i in border {
-            next = next.min(defense::next_surge_after(pace, i, t));
-        }
-        if let Some(at) = crate::mech::timed::next_after(&self.cycle, t) {
-            next = next.min(at);
-        }
-        if let Some(at) = crate::mech::script::next_tide_after(&self.cycle, t) {
-            next = next.min(at);
-        }
-        next
+        BEATS
+            .iter()
+            .filter_map(|b| (b.next)(self, f, t))
+            .min()
+            .expect("the settlement always has a next instant")
     }
 
-    fn due(&self, (border, pace): &(Vec<u16>, Pace), t: i64) -> bool {
-        t % pace.econ_interval == 0
-            || self
-                .cycle
-                .squads()
-                .any(|s| s.trip.as_ref().is_some_and(|x| x.end == t))
-            || crate::mech::medic::next_up(&self.cycle, t - 1) == Some(t)
-            || border
-                .iter()
-                .any(|i| defense::next_surge_after(pace, *i, t - 1) == t)
-            || crate::mech::timed::next_after(&self.cycle, t - 1) == Some(t)
-            || crate::mech::script::next_tide_after(&self.cycle, t - 1) == Some(t)
+    fn due(&self, f: &Frame, t: i64) -> bool {
+        BEATS.iter().any(|b| (b.due)(self, f, t))
     }
 
-    fn instant(&mut self, (border, pace): &(Vec<u16>, Pace), t: i64) {
-        process_instant(self, border, pace, t);
+    fn instant(&mut self, f: &Frame, t: i64) {
+        for b in BEATS {
+            (b.step)(self, f, t);
+        }
     }
 }
 
@@ -584,54 +562,38 @@ fn skip(state: &mut GameState, gap: i64) {
     }
 }
 
-fn process_instant(state: &mut GameState, border: &[u16], pace: &Pace, t: i64) {
-    // 0. Downed operatives whose timer ran out stand up.
-    crate::mech::medic::stand_up(state, t);
-    // 1. Trips returning (in squad order), then start the next trip right away.
-    let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
-    for id in &ids {
-        let ends = state
-            .cycle
-            .squads()
-            .find(|s| s.id == *id)
-            .and_then(|s| s.trip.as_ref())
-            .is_some_and(|x| x.end <= t);
-        if ends {
-            routes::commit_trip(state, *id);
-        }
+/// 时钟：来潮。地图自己的（按格子顺序，边境在这一刻固定）和固定地图编排的，共用回城之后、来潮之前
+/// 算一次的经济数，所以是一步。
+pub const SURGE: Beat = Beat {
+    name: "surge",
+    next: |s, f, t| {
+        [
+            defense::surge_next(f, t),
+            crate::mech::script::next_tide_after(&s.cycle, t),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+    },
+    due: |s, f, t| {
+        defense::surge_due(f, t) || crate::mech::script::next_tide_after(&s.cycle, t - 1) == Some(t)
+    },
+    step: |state, f, t| {
+        let calc = economy::calc(state);
+        defense::surges(state, &calc, f, t);
+        crate::mech::script::tides(state, &calc, t);
+    },
+};
+
+/// 时钟：整点记一次防线自给（跟着结算，自己不定时刻）。
+pub const SELF_SUFFICIENT: Beat = Beat::each_instant("self_sufficient", |state, f, t| {
+    if t % f.pace.econ_interval == 0 && t % f.pace.hour_secs() == 0 {
+        self_sufficiency_tick(state);
     }
-    // 2. Surges due now (tile order). Border is fixed for this instant.
-    let calc = economy::calc(state);
-    for &i in border {
-        if defense::next_surge_after(pace, i, t - 1) == t {
-            defense::resolve_surge(state, &calc, i);
-        }
-    }
-    // The fixed map's scripted 来潮.
-    crate::mech::script::tides(state, &calc, t);
-    // 3. Settlement: resources every interval, the rest once per hour of the pace.
-    if t % pace.econ_interval == 0 {
-        let hour = t % pace.hour_secs() == 0;
-        economy::settle(state, hour);
-        if hour {
-            self_sufficiency_tick(state);
-            crate::mech::medic::rest(state);
-        }
-    }
-    // 4. Rules and special operatives react.
-    run_rules(state);
-    check_specials(state);
-    for id in &ids {
-        routes::try_start(state, *id, t);
-    }
-    // 5. Effects that happen every so often: the clock event.
-    crate::mech::bus::emit(
-        state,
-        crate::data::event::Event::new(crate::data::event::EventKind::Clock).n(t),
-    );
-    crate::mech::unlocks::refresh(state);
-    crate::mech::script::refresh(state);
-}
+});
+
+/// 时钟：规章（每一刻都跑）。
+pub const RULES: Beat = Beat::each_instant("standing_rules", |state, _, _| run_rules(state));
 
 /// Patrol gain per surge interval on each owned border tile, from current routes.
 pub fn patrol_rates(state: &GameState) -> BTreeMap<u16, i32> {
@@ -810,88 +772,6 @@ pub(crate) fn run_rules(state: &mut GameState) {
                 }
             }
         }
-    }
-}
-
-pub fn special_progress(state: &GameState, id: &str) -> (i32, i32) {
-    let c = content();
-    let Some(s) = c.special(id) else {
-        return (0, 0);
-    };
-    crate::mech::measure::progress(state, &s.when).unwrap_or((0, s.when.need()))
-}
-
-fn check_specials(state: &mut GameState) {
-    if state.tide_log.is_some() {
-        return;
-    }
-    let c = content();
-    for s in &c.specials {
-        let (have, need) = special_progress(state, &s.id);
-        if have < need {
-            continue;
-        }
-        let recruited = state
-            .org
-            .specials
-            .iter()
-            .any(|o| o.persona.special.as_deref() == Some(&s.id));
-        let waiting = state
-            .cycle
-            .candidate_ops()
-            .any(|(_, x)| x.persona().special.as_deref() == Some(&s.id));
-        let present = state
-            .cycle
-            .operatives()
-            .any(|o| o.persona().special.as_deref() == Some(&s.id));
-        if recruited || waiting || present {
-            continue;
-        }
-        if !state.org.met_specials.contains(&s.id) {
-            state.org.met_specials.push(s.id.clone());
-        }
-        let id = state.alloc_id();
-        let origin = Origin {
-            label: txt!(
-                "origin.special",
-                side = l10n::Text::new(&format!("special.{}.side", s.id))
-            ),
-            district: None,
-            profession: None,
-            flavor_trait: None,
-            policy_trait: None,
-            rarity_bonus_bp: 0,
-            min_rarity: 0,
-            lock_trait: None,
-        };
-        let op = operative::generate(&mut state.rng, id, &s.class, &origin);
-        let cid = state.alloc_id();
-        let entity = op.id;
-        state.cycle.admit(op);
-        // Specials jump the queue.
-        state.cycle.candidates.insert(
-            0,
-            Candidate {
-                id: cid,
-                entity,
-                source: origin.label.clone(),
-                arrived: state.time,
-                free: false,
-                joins: false,
-                familiar: false,
-            },
-        );
-        state.event(
-            EventKind::Special,
-            txt!(
-                "event.special_arrived",
-                name = l10n::name("special", &s.id),
-                rule = l10n::Text::new(&format!("special.{}.rule", s.id))
-            ),
-            None,
-            None,
-            None,
-        );
     }
 }
 
@@ -1236,7 +1116,9 @@ mod tests {
         let mut s = started(4);
         s.cycle.stats.surges_held = 10_000;
         s.cycle.stats.max_ring = 100;
-        check_specials(&mut s);
+        let f = s.frame();
+        let now = s.time;
+        (crate::mech::specials::ARRIVE.step)(&mut s, &f, now);
         let (cid, eid) = {
             let c = s.cycle.candidates().next().unwrap();
             assert!(s.cycle.candidate_op(c).persona().special.is_some());

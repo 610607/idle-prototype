@@ -1776,7 +1776,7 @@ pub fn build(
             .iter()
             .map(|s| {
                 let (have, need) = if cy.phase == Phase::Active {
-                    sim::special_progress(state, &s.id)
+                    crate::mech::specials::progress(state, &s.id)
                 } else {
                     (0, s.when.need())
                 };

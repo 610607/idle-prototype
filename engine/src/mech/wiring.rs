@@ -4,6 +4,46 @@
 /// What a player action returns: done, or why not (the refusal text).
 pub type ActResult = Result<(), String>;
 
+/// 这一刻固定不变的东西：边境（这一刻开始时的）和这一局的节奏。
+pub struct Frame {
+    pub border: Vec<u16>,
+    pub pace: crate::data::maps::Pace,
+}
+
+/// 一个定时步骤（登记在 `registry::BEATS`，同一瞬间的先后就是那张表的顺序）。
+pub struct Beat {
+    pub name: &'static str,
+    /// 严格晚于 `t` 的下一次；没有就 None（“每一刻都做一下”的步骤也是 None）。
+    pub next: fn(&crate::mech::state::GameState, &Frame, i64) -> Option<i64>,
+    /// 这一刻 `t` 有没有它的事（各自照写，不从 `next` 推）。
+    pub due: fn(&crate::mech::state::GameState, &Frame, i64) -> bool,
+    /// 这一刻要做的事；“是不是我的时间”在函数里自己判断。
+    pub step: fn(&mut crate::mech::state::GameState, &Frame, i64),
+}
+
+impl Beat {
+    /// 每一刻都跑一下、自己不让时钟停下来的步骤（`next` 是 None，`due` 是 false）。
+    pub const fn each_instant(
+        name: &'static str,
+        step: fn(&mut crate::mech::state::GameState, &Frame, i64),
+    ) -> Beat {
+        Beat {
+            name,
+            next: no_next,
+            due: not_due,
+            step,
+        }
+    }
+}
+
+fn no_next(_: &crate::mech::state::GameState, _: &Frame, _: i64) -> Option<i64> {
+    None
+}
+
+fn not_due(_: &crate::mech::state::GameState, _: &Frame, _: i64) -> bool {
+    false
+}
+
 /// 一个系统处理命令的函数（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，并且返回
 /// None 之前不碰局面。
 pub type CommandFn =

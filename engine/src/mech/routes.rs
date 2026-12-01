@@ -604,6 +604,45 @@ struct Member {
     hurt: Hurt,
 }
 
+/// 时钟：出征回城（按小队顺序，`registry::BEATS`）。
+pub const RETURN: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
+    name: "return",
+    next: |s, _, t| {
+        s.cycle
+            .squads()
+            .filter_map(|q| q.trip.as_ref().map(|trip| trip.end.max(t + 1)))
+            .min()
+    },
+    due: |s, _, t| {
+        s.cycle
+            .squads()
+            .any(|q| q.trip.as_ref().is_some_and(|x| x.end == t))
+    },
+    step: |state, _, t| {
+        let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
+        for id in &ids {
+            let ends = state
+                .cycle
+                .squads()
+                .find(|s| s.id == *id)
+                .and_then(|s| s.trip.as_ref())
+                .is_some_and(|x| x.end <= t);
+            if ends {
+                commit_trip(state, *id);
+            }
+        }
+    },
+};
+
+/// 时钟：空闲的小队出发（按小队顺序；每一刻都看一遍）。
+pub const DEPART: crate::mech::wiring::Beat =
+    crate::mech::wiring::Beat::each_instant("depart", |state, _, t| {
+        let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
+        for id in &ids {
+            try_start(state, *id, t);
+        }
+    });
+
 /// Apply a finished trip.
 pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     let b = balance();

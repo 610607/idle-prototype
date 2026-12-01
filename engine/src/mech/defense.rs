@@ -29,6 +29,30 @@ pub fn next_surge_after(pace: &Pace, i: u16, t: i64) -> i64 {
     phase + k * pace.surge_interval
 }
 
+/// The first border surge strictly after `t` (the clock's `next`; the border is the instant's).
+pub fn surge_next(f: &crate::mech::wiring::Frame, t: i64) -> Option<i64> {
+    f.border
+        .iter()
+        .map(|&i| next_surge_after(&f.pace, i, t))
+        .min()
+}
+
+/// Whether a border surge comes in exactly at `t`.
+pub fn surge_due(f: &crate::mech::wiring::Frame, t: i64) -> bool {
+    f.border
+        .iter()
+        .any(|i| next_surge_after(&f.pace, *i, t - 1) == t)
+}
+
+/// The border surges due at `t`, in tile order (the border is fixed for the instant).
+pub fn surges(state: &mut GameState, calc: &EconCalc, f: &crate::mech::wiring::Frame, t: i64) {
+    for &i in &f.border {
+        if next_surge_after(&f.pace, i, t - 1) == t {
+            resolve_surge(state, calc, i);
+        }
+    }
+}
+
 /// A unit straight from a definition that can fight, with no person behind it (the HQ guard, a
 /// militia unit; any other definition with a fighter block works the same): row, skills, default
 /// orders, and the numbers the attribute pipeline gives it in `scene` (`mech::attrs`).

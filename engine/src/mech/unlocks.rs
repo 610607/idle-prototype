@@ -211,6 +211,10 @@ fn after_met(u: &Unlocks, def: &UnlockDef) -> bool {
     def.after.as_ref().is_none_or(|a| u.open.contains(a))
 }
 
+/// 时钟：每一刻处理完以后查一遍解锁（`registry::BEATS`）。
+pub const REFRESH: crate::mech::wiring::Beat =
+    crate::mech::wiring::Beat::each_instant("unlocks", |s, _, _| refresh(s));
+
 /// Check every closed unlock in registry order and open those whose condition holds (an unlock's
 /// `after` is always listed earlier, so one pass is enough). Each one opened writes an event.
 pub fn refresh(state: &mut GameState) {

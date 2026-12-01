@@ -2,8 +2,11 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
-use idle_engine::mech::commands::Command;
-use idle_engine::mech::registry::COMMANDS;
+use idle_engine::data::board;
+use idle_engine::kernel::clock::Timeline;
+use idle_engine::mech::commands::{self, Command};
+use idle_engine::mech::registry::{BEATS, COMMANDS};
+use idle_engine::mech::state::GameState;
 
 const T0: i64 = 1_000_000_000 - 1_000_000_000 % 3600;
 
@@ -29,4 +32,88 @@ fn every_command_has_exactly_one_handler() {
         }
         assert_eq!(takers, 1, "{cmd:?} 有 {takers} 个系统处理，应该恰好一个");
     }
+}
+
+/// 同一瞬间的先后：改了 `BEATS` 的顺序要同时改这份单子，diff 里看得见。
+#[test]
+fn beats_keep_their_order() {
+    let names: Vec<&str> = BEATS.iter().map(|b| b.name).collect();
+    assert_eq!(
+        names,
+        [
+            "stand_up",
+            "return",
+            "surge",
+            "settle",
+            "self_sufficient",
+            "rest",
+            "standing_rules",
+            "specials",
+            "depart",
+            "every",
+            "unlocks",
+            "script",
+        ]
+    );
+}
+
+/// Unowned tiles with enemies next to the territory, nearest the HQ first.
+fn fronts(s: &GameState) -> Vec<u16> {
+    let cy = &s.cycle;
+    let mut v: Vec<u16> = cy
+        .tiles()
+        .filter(|(i, t)| {
+            !cy.is_owned(*i)
+                && t.revealed
+                && t.passable()
+                && !t.waves.is_empty()
+                && board::neighbors(*i).any(|n| cy.is_owned(n))
+        })
+        .map(|(i, _)| i)
+        .collect();
+    v.sort_by_key(|i| (board::ring(*i), *i));
+    v
+}
+
+/// 一刻一刻地走时钟：结算总有下一次（`next_event` 的 `min` 不落空，展开时会 panic）；一瞬之内
+/// 小队不增不减、顺序不变（“回城”和“出发”各自取一次名单，和原来取一次一样）。
+fn walk(mut s: GameState, hours: i64) {
+    let end = s.time + hours * 3600;
+    let mut instants = 0;
+    while s.time < end {
+        let f = s.frame();
+        let t = s.next_event(&f).min(end);
+        assert!(t > s.time);
+        s.set_now(t);
+        let before: Vec<u32> = s.cycle.squads().map(|q| q.id).collect();
+        if s.due(&f, t) {
+            s.instant(&f, t);
+            instants += 1;
+        }
+        let after: Vec<u32> = s.cycle.squads().map(|q| q.id).collect();
+        assert_eq!(before, after, "第 {t} 秒这一刻里小队变了");
+        // 有人出门才有回城、来潮以外的事。
+        if s.cycle.squads().all(|q| q.trip.is_none()) {
+            if let Some(tile) = fronts(&s).first().copied() {
+                let sq = s.cycle.squad_at(0).id;
+                let _ = commands::apply(
+                    &mut s,
+                    &Command::SetRoute {
+                        squad: sq,
+                        route: vec![tile],
+                    },
+                );
+            }
+        }
+    }
+    assert!(instants > 10, "只走了 {instants} 刻");
+}
+
+#[test]
+fn the_clock_walks_a_random_map_and_the_tutorial() {
+    let mut e = Engine::new(3, T0, "test");
+    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    walk(e.state, 24);
+    let e = Engine::new_map(3, T0, "test", "tutorial").unwrap();
+    walk(e.state, 2);
 }

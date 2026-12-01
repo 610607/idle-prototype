@@ -48,6 +48,10 @@ fn met(state: &GameState, c: &Condition) -> bool {
     crate::mech::measure::holds(state, c)
 }
 
+/// 时钟：每一刻处理完以后走一遍编排（`registry::BEATS`）。
+pub const REFRESH: crate::mech::wiring::Beat =
+    crate::mech::wiring::Beat::each_instant("script", |s, _, _| refresh(s));
+
 /// [`refresh`] after an accepted command (`registry::AFTER_COMMAND`).
 pub fn refresh_after(state: &mut GameState, _cmd: &crate::mech::intent::Command) {
     refresh(state);

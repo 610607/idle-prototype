@@ -49,7 +49,7 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("OwnHit", &["effects::act"]),
     ("Tagged", &["effects::add_tag"]),
     ("ShieldBroken", &["effects::take_damage"]),
-    ("Clock", &["sim::process_instant"]),
+    ("Clock", &["timed::clock"]),
     ("TagReceived", &["operative::battle_events"]),
     ("TagsConsumed", &["operative::battle_events"]),
     ("SurvivedLowHp", &["operative::battle_events"]),

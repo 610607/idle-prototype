@@ -388,6 +388,22 @@ pub fn hourly(state: &mut GameState) {
     settle(state, true);
 }
 
+/// 时钟：结算，资源每个结算间隔一次，其余每小时一次（`registry::BEATS`）。结算的时间格永远有
+/// 下一次，所以时钟总能找到下一刻。
+pub const SETTLE: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
+    name: "settle",
+    next: |_, f, t| {
+        let every = f.pace.econ_interval;
+        Some((t / every + 1) * every)
+    },
+    due: |_, f, t| t % f.pace.econ_interval == 0,
+    step: |state, f, t| {
+        if t % f.pace.econ_interval == 0 {
+            settle(state, t % f.pace.hour_secs() == 0);
+        }
+    },
+};
+
 /// One economy settlement: this interval's share of the hourly income (with fractional carry,
 /// capped by storage), then, when `hour` is set, the hour's step for everything else.
 pub fn settle(state: &mut GameState, hour: bool) {

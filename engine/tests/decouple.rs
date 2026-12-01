@@ -58,8 +58,11 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("战场", &["field", "defense"]),
     // 出征：路线、推进。
     ("出征", &["routes", "advance"]),
-    // 一局的进度：地图上的量（条件式怎么读，R5）、解锁、见习任务、固定地图的编排。
-    ("进度", &["measure", "unlocks", "tasks", "script"]),
+    // 一局的进度：地图上的量（条件式怎么读，R5）、解锁、见习任务、固定地图的编排、特别队员。
+    (
+        "进度",
+        &["measure", "unlocks", "tasks", "script", "specials"],
+    ),
     // 玩家操作（第 8 步按系统拆开）：领地、人员、小队；`actions` 只剩转发，第 13 步删。
     ("操作", &["actions", "territory", "roster", "squads"]),
     // 在局面副本上试一遍：试走路线、整圈连算、占格以后、守军候选、推进令、研究候选的影响。

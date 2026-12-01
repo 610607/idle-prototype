@@ -36,6 +36,7 @@ pub mod scene;
 pub mod score;
 pub mod script;
 pub mod sim;
+pub mod specials;
 pub mod specialty;
 pub mod squads;
 pub mod stash;

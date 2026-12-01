@@ -402,6 +402,22 @@ pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip
     }
 }
 
+/// 时钟：倒下的人到点起身（`registry::BEATS`）。
+pub const STAND_UP: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
+    name: "stand_up",
+    next: |s, _, t| next_up(&s.cycle, t),
+    due: |s, _, t| next_up(&s.cycle, t - 1) == Some(t),
+    step: |s, _, t| stand_up(s, t),
+};
+
+/// 时钟：整点在家休养（跟着结算，自己不定时刻）。
+pub const REST: crate::mech::wiring::Beat =
+    crate::mech::wiring::Beat::each_instant("rest", |s, f, t| {
+        if t % f.pace.econ_interval == 0 && t % f.pace.hour_secs() == 0 {
+            rest(s);
+        }
+    });
+
 /// The earliest time after `t` a downed operative stands up.
 pub fn next_up(cy: &Cycle, t: i64) -> Option<i64> {
     cy.operatives()

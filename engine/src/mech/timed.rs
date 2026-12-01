@@ -19,6 +19,22 @@ use crate::kernel::entity::{EntityId, TILE_BASE};
 use crate::mech::query::role;
 use crate::mech::state::Cycle;
 
+/// 时钟：每隔多久的句式（`registry::BEATS`）。每一刻都发时钟事件，到点的句式由事件总线挑出来。
+pub const EVERY: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
+    name: "every",
+    next: |s, _, t| next_after(&s.cycle, t),
+    due: |s, _, t| next_after(&s.cycle, t - 1) == Some(t),
+    step: clock,
+};
+
+/// The clock event at instant `t`.
+fn clock(state: &mut crate::mech::state::GameState, _: &crate::mech::wiring::Frame, t: i64) {
+    crate::mech::bus::emit(
+        state,
+        crate::data::event::Event::new(crate::data::event::EventKind::Clock).n(t),
+    );
+}
+
 /// The first instant after `t` at which a timed effect happens.
 pub fn next_after(cy: &Cycle, t: i64) -> Option<i64> {
     if content().timed.is_empty() {
