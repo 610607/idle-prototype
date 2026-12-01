@@ -1,6 +1,7 @@
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { Cost, Section, useCtx } from './common';
+import { CarryIO } from './Term';
 
 /** The buildings tab: what can be built (pick one, then tap its plot on the map) and what stands where. */
 export function BuildPanel() {
@@ -22,6 +23,7 @@ export function BuildPanel() {
                     <b>{f.name}</b> {f.built ? <span className="faint small">{t('build.built', { n: f.built })}</span> : null}
                   </div>
                   <div className="small muted">{f.desc}</div>
+                  <CarryIO id={'facility.' + f.id} />
                   <Cost cost={f.cost} have={view.resources} />
                 </div>
                 <button className="btn primary small" disabled={!f.affordable || !plots.length} onClick={() => { setPlacing(f.id); goMap(); }}>

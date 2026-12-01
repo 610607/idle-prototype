@@ -5,6 +5,7 @@ import { Icon } from '../icons';
 import { adjacent as touches, board, xy } from '../board';
 import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
 import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, OUTCOME_NAMES, Section, shows, TagIO, useCtx } from './common';
+import { CarryIO, Term } from './Term';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -87,19 +88,21 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
 
 function Status({ t }: { t: TileView }) {
   const { view, now, game } = useCtx();
-  const items: [string, React.ReactNode][] = [];
+  // [label, value, the label's glossary card]
+  const items: [string, React.ReactNode, string?][] = [];
   // A fixed map's tiles carry their own level (档), not a ring.
   if (view.bounds) {
     if (t.terrain !== 'hq' && t.terrain !== 'barrier') items.push([tr('tile.status.level'), tr('tile.status.level_value', { n: t.ring })]);
   } else items.push([tr('tile.status.ring'), tr('tile.status.ring_value', { n: t.ring })]);
-  if (t.former) items.push([tr('tile.status.former'), formerText(game, t.former)]);
+  if (t.former) items.push([tr('tile.status.former'), formerText(game, t.former), 'at.tile']);
   for (const l of t.links ?? [])
     items.push([
       tr('tile.status.link'),
       <span className={l.pct >= 0 ? 'good' : 'bad'}>{tr(l.pct >= 0 ? 'tile.status.link_up' : 'tile.status.link_down', { near: view.tiles[l.near]?.label ?? '', category: l.category, pct: Math.abs(l.pct) })}</span>,
+      'at.adjacent',
     ]);
   if (t.revealed && t.terrain !== 'barrier') {
-    items.push([tr('tile.status.warden'), <span className={t.alert ? 'bad' : ''}>{t.warden} / 100{t.owned ? '' : tr('tile.status.warden_claimable')}</span>]);
+    items.push([tr('tile.status.warden'), <span className={t.alert ? 'bad' : ''}>{t.warden} / 100{t.owned ? '' : tr('tile.status.warden_claimable')}</span>, 'word.warden']);
   }
   if (t.revealed && !t.owned && t.terrain !== 'barrier' && t.terrain !== 'hq' && t.danger_pct !== 100)
     items.push([tr('tile.status.danger'), <span className={t.danger_pct > 100 ? 'bad' : 'good'}>{tr('tile.status.danger_value', { n: t.danger_pct })}</span>]);
@@ -108,18 +111,18 @@ function Status({ t }: { t: TileView }) {
   if (t.frozen) items.push([tr('tile.status.frozen'), t.frozen]);
   if (t.rift) items.push([tr('tile.status.rift'), tr('tile.status.rift_value', { name: t.rift.name, resident: t.rift.resident, n: t.rift.residents })]);
   if (t.next_surge !== undefined)
-    items.push([tr('tile.status.next_surge'), tr('tile.status.next_surge_value', { in: fmtIn(t.next_surge - now), from: view.tiles[t.surge_source ?? 0]?.label })]);
+    items.push([tr('tile.status.next_surge'), tr('tile.status.next_surge_value', { in: fmtIn(t.next_surge - now), from: view.tiles[t.surge_source ?? 0]?.label }), 'word.surge']);
   if (t.squads.length) items.push([tr('tile.status.squads'), t.squads.map((id) => view.squads.find((s) => s.id === id)?.name).join(tr('tile.status.squads_sep'))]);
   return (
     <dl className="kv">
-      {items.map(([k, v]) => (
-        <FragmentKV key={k} k={k} v={v} />
+      {items.map(([k, v, term]) => (
+        <FragmentKV key={k} k={term ? <Term id={term}>{k}</Term> : k} v={v} />
       ))}
     </dl>
   );
 }
 
-function FragmentKV({ k, v }: { k: string; v: React.ReactNode }) {
+function FragmentKV({ k, v }: { k: React.ReactNode; v: React.ReactNode }) {
   return (
     <>
       <dt>{k}</dt>
@@ -201,7 +204,7 @@ function AlertBlock({ t }: { t: TileView }) {
   const report = useMemo(() => game.previewSurge(t.i, undefined), [game, t.i]);
   return (
     <div className="card striped bad">
-      <Section title={tr('tile.alert.title')} icon="alert" tone="bad" hint={tr('tile.alert.hint')}>
+      <Section title={<Term id="word.alert">{tr('tile.alert.title')}</Term>} icon="alert" tone="bad" hint={tr('tile.alert.hint')}>
         <p className="small muted" style={{ margin: 0 }}>
           {tr('tile.alert.body', { n: game.balance.warden_counter_restore, clinic: game.balance.warden_counter_restore_clinic })}
         </p>
@@ -342,6 +345,12 @@ function BuildBlock({ t }: { t: TileView }) {
     current === 'housing' ? tr('tile.build.housing') : current === 'none' ? tr('tile.build.empty') : facilities.find((f) => f.id === current)?.name ?? current;
   return (
     <Section title={tr('tile.build.title')} icon="housing" tone="good" hint={tr('tile.build.now', { name: usageName })}>
+      {/* What the building here carries and reads (带/读), as on every other card. */}
+      {current !== 'housing' && current !== 'none' ? (
+        <div style={{ marginBottom: 8 }}>
+          <CarryIO id={'facility.' + current} />
+        </div>
+      ) : null}
       {/* 建筑升级: the next level, its price, or what the district still has to reach. */}
       {t.upgrade && !t.alert ? (
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
@@ -385,6 +394,7 @@ function BuildBlock({ t }: { t: TileView }) {
                   {f.power ? <span className="faint tiny">{tr('tile.build.power', { n: f.power })}</span> : null}
                 </div>
                 <div className="small muted">{f.desc}</div>
+                <CarryIO id={'facility.' + f.id} />
               </div>
               <Cost cost={f.cost} have={view.resources} />
             </button>
