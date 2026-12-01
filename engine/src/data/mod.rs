@@ -983,6 +983,9 @@ pub struct Balance {
     /// their own pace), with `get_up_hp_bp` of max HP.
     pub get_up_secs: i64,
     pub get_up_hp_bp: i32,
+    /// 在家休养 on random maps (`maps::Pace::rest_bp`): the squad at home, or walking its own
+    /// ground, gets back this much of max HP each hour, in basis points. Fixed maps bring their own.
+    pub rest_bp: i64,
     /// Passing an owned medical building on a route: everyone heals this share of max HP (the
     /// reaction table's pass row reads it, `{"balance": "route_heal_bp"}`).
     pub route_heal_bp: i32,
@@ -1170,7 +1173,7 @@ impl Balance {
             econ_interval: self.econ_interval,
             output_mult: 1,
             get_up_secs: self.get_up_secs,
-            rest_bp: 0,
+            rest_bp: self.rest_bp,
             surge_interval: self.surge_interval,
             surge_slots: self.surge_slots,
             tide_horizon: self.tide_horizon,

@@ -359,23 +359,23 @@ fn the_med_line_heals_at_home_and_keeps_the_reserve() {
     let t = e.state.time;
     e.advance(t + 3600);
     assert_eq!(medic::health(&e.state, ms[0]).unwrap().hp, max);
-    assert_eq!(
-        e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
-        100 - cost
-    );
+    // 在家休养 may have closed a little of the wound first, so the heal costs at most `cost`.
+    let left = e.state.cycle.resources[idle_engine::data::Res::get("medicine")];
+    assert!(left < 100 && left >= 100 - cost, "{left}");
     // Above the line: left alone.
     let m1 = max_of(&e.state, ms[1]);
     set_damage(&mut e.state, ms[1], m1 * 4 / 10);
     // Below it, but healing would dip under the reserve: left alone, said once.
     set_damage(&mut e.state, ms[0], max * 6 / 10);
-    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 20 + cost - 1;
+    // (Short by half the cost: 在家休养 closes a little of the wound before the line looks.)
+    e.state.cycle.resources[idle_engine::data::Res::get("medicine")] = 20 + cost / 2;
     let t = e.state.time;
     e.advance(t + 3600);
     assert!(medic::health(&e.state, ms[0]).unwrap().hp < max);
     assert!(medic::health(&e.state, ms[1]).unwrap().hp < max_of(&e.state, ms[1]));
     assert_eq!(
         e.state.cycle.resources[idle_engine::data::Res::get("medicine")],
-        20 + cost - 1
+        20 + cost / 2
     );
     assert!(e.state.cycle.med_short);
     let said = e

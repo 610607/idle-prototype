@@ -208,6 +208,9 @@ pub struct MedLineView {
     pub reserve: i64,
     /// The rule skipped a heal for lack of medicine since it last healed.
     pub short: bool,
+    /// 在家休养: what anyone at home (or walking their own ground) gets back each hour of the
+    /// map's pace, in basis points of max HP (`Pace::rest_bp`; 0 is no rest).
+    pub rest_bp: i64,
 }
 
 #[derive(Serialize)]
@@ -2668,6 +2671,7 @@ pub fn med_line_view(state: &GameState) -> MedLineView {
         below_pct: state.org.med_line.below_pct,
         reserve: state.org.med_line.reserve,
         short: state.cycle.med_short,
+        rest_bp: state.cycle.pace().rest_bp,
     }
 }
 

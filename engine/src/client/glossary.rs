@@ -200,7 +200,7 @@ pub fn at_name(at: Occasion) -> String {
 }
 
 /// 万分比写成百分数（去掉多余的零）。
-fn pct(bp: i64) -> String {
+pub(crate) fn pct(bp: i64) -> String {
     if bp % 100 == 0 {
         (bp / 100).to_string()
     } else {
@@ -866,15 +866,16 @@ fn word_term(state: &GameState, id: &str, icon: &str) -> Term {
         ),
         "med_line" => {
             let m = &state.org.med_line;
-            (
-                t!("glossary.word.med_line.text"),
-                vec![t!(
-                    "glossary.word.med_line.now",
-                    pct = m.below_pct,
-                    reserve = m.reserve
-                )],
-                vec![],
-            )
+            let mut lines = vec![t!(
+                "glossary.word.med_line.now",
+                pct = m.below_pct,
+                reserve = m.reserve
+            )];
+            let rest = state.cycle.pace().rest_bp;
+            if rest > 0 {
+                lines.push(t!("glossary.word.med_line.rest", pct = pct(rest)));
+            }
+            (t!("glossary.word.med_line.text"), lines, vec![])
         }
         _ => (String::new(), vec![], vec![]),
     };
@@ -1055,11 +1056,16 @@ mod tests {
             }
             assert!(!x.name.is_empty(), "{}", x.id);
         }
-        // A state tag's card lists the battle rows it meets in; an origin tag's, the city ones.
+        // A state tag's card lists the battle rows it meets in, and the rows that give it
+        // (passing, defending); an origin tag's, the city ones.
         let state = g
             .get(&format!("tag.{}", Tag::states().next().unwrap().id()))
             .unwrap();
-        assert!(state.groups.iter().all(|x| x.at == Occasion::Target));
+        assert!(state.groups.iter().any(|x| x.at == Occasion::Target));
+        assert!(state
+            .groups
+            .iter()
+            .all(|x| matches!(x.at, Occasion::Target | Occasion::Pass | Occasion::Defend)));
         let origin = g
             .get(&format!("tag.{}", Tag::origins().next().unwrap().id()))
             .unwrap();

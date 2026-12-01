@@ -103,6 +103,7 @@
   "cli.board.med_line_on": "用药线：开，血量低于 {pct}% 的人在家时自动治满，医疗留着 {reserve} 不动{short}",
   "cli.board.med_line_off": "用药线：关（打开后血量低于 {pct}% 的人在家时自动治满，医疗留着 {reserve} 不动）",
   "cli.board.med_line_short": "；医疗不够，最近有人没治",
+  "cli.board.rest": "在家休养：在家（或只在自己地上走）的队员每小时回 {pct}% 最大生命",
   "cli.op.hp": "生命{hp}/{max}",
   "cli.op.carried": "，身上带着{tags}（下一仗还在，路过诊所或治疗才清掉）",
   "cli.op.carried_tag": "{name}×{n}",

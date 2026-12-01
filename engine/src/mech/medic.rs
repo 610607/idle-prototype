@@ -5,7 +5,7 @@
 //! 记在这一趟上（`Trip::hp`），回城时写回；守城和反击当场写回（[`after_battle`]）。
 //!
 //! 站起来有三种办法：治疗（[`heal`]，花医疗）；路线经过自己领地上的医疗建筑（反应表的路过行，
-//! [`route_heal`]，不花医疗）；回城后读条（[`stand_up`]）。用药线（[`med_line`]）是一条常设规则：在家、血量
+//! [`route_heal`]，不花医疗）；回城后读条（[`stand_up`]）。在家休养（[`rest`]）每小时回一点血。用药线（[`med_line`]）是一条常设规则：在家、血量
 //! 低于线的人自动治满，医疗不会因此低于保留线。
 
 use crate::data::{balance, Res, ResRole};
@@ -465,7 +465,8 @@ pub fn stand_up(state: &mut GameState, t: i64) {
     }
 }
 
-/// 在家休养 (`Pace::rest_bp`, fixed maps only): once an hour of the pace, everyone at home (not
+/// 在家休养 (`Pace::rest_bp`: `balance.json` on random maps, the map's own pace on fixed maps):
+/// once an hour of the pace, everyone at home (not
 /// out on a trip, not downed) gets back `rest_bp` of max HP. A floor, not a cure: medicine is
 /// much faster, but nobody is stuck with no medicine and no fight they can win.
 pub fn rest(state: &mut GameState) {

@@ -17,6 +17,7 @@
   "battle_round_secs": 10,
   "get_up_secs": 1800,
   "get_up_hp_bp": 1000,
+  "rest_bp": 300,
   "route_heal_bp": 3000,
   "heal_full_cost": 40,
   "heal_growth_bp": 40000,

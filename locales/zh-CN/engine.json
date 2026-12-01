@@ -435,6 +435,7 @@
   "glossary.word.med_line.name": "用药线",
   "glossary.word.med_line.text": "队员在家、血量低于这条线时自动用医疗治满；医疗不会因此低于保留线。",
   "glossary.word.med_line.now": "现在：低于 {pct}% 自动治，医疗留着 {reserve}",
+  "glossary.word.med_line.rest": "在家休养：在家（或只在自己地上走）的队员每小时回 {pct}% 最大生命。比用药慢得多，只是兜底，没药的时候也不会一直停着。",
   "glossary.link.side": "带{tag}的",
   "glossary.link.side_research": "打开它的研究",
   "glossary.link.side_same": "曾经就是那种建筑的地块",

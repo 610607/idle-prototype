@@ -1207,6 +1207,15 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 }
             ),
         );
+        if m.rest_bp > 0 {
+            line(
+                &mut o,
+                t!(
+                    "cli.board.rest",
+                    pct = crate::client::glossary::pct(m.rest_bp)
+                ),
+            );
+        }
     }
     let cap = &crate::data::balance().storage_cap;
     let stock = || Res::all().filter(|r| r.def().aside.is_none());

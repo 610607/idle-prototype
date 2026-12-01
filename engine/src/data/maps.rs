@@ -28,7 +28,7 @@ pub struct Pace {
     /// 倒下的队员回到家以后多久站起来（读条）。
     pub get_up_secs: i64,
     /// 在家休养：没出门、没倒下的队员每过节奏上的一小时回这么多血（生命上限的万分比）。
-    /// 0 是不回（随机地图）。只是兜底，免得没药又打不动的时候卡死。
+    /// 随机地图读 `balance.json` 的 `rest_bp`。0 是不回。只是兜底，免得没药又打不动的时候卡死。
     #[serde(default)]
     pub rest_bp: i64,
     /// 每格多久来一次潮；0 是不来潮。
@@ -599,7 +599,11 @@ mod tests {
             min_trip_secs: 2,
             ..p
         };
-        assert_eq!(p.rest_bp, 0, "random maps do not rest");
+        assert_eq!(
+            p.rest_bp,
+            crate::data::balance().rest_bp,
+            "random maps rest by balance.json"
+        );
         assert!(fast.check("fast").is_empty());
         assert_eq!((fast.hour_secs(), fast.settles_per_hour()), (30, 6));
         assert_eq!(fast.trip_secs(1, 1, 9), 5);

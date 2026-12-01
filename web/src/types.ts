@@ -158,6 +158,8 @@ export interface MedLineView {
   below_pct: number;
   reserve: number;
   short: boolean;
+  /** 在家休养: HP back each hour at home, basis points of max HP (0: no rest). */
+  rest_bp: number;
 }
 
 export interface CandidateView {
