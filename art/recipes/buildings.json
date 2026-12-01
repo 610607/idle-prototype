@@ -1,83 +1,104 @@
 {
- "defaults": {
-  "size": 32,
-  "rig": "building",
-  "yaw": 38,
-  "pitch": 30,
-  "offset": 2
- },
- "items": [
-  {
-   "id": "fac-workshop",
-   "parts": [
-    "body-hall",
-    "roof-sawtooth",
-    "gear-chimney"
-   ],
-   "slots": {
-    "1": "brick"
-   }
+  "defaults": {
+    "size": 40,
+    "zoom": 1.18,
+    "rig": "building",
+    "yaw": 45,
+    "pitch": 30,
+    "offset": 1.6
   },
-  {
-   "id": "fac-generator",
-   "parts": [
-    "body-dynamo",
-    "fx-arc"
-   ],
-   "slots": {
-    "1": "brass",
-    "2": "rust"
-   }
-  },
-  {
-   "id": "fac-clinic",
-   "parts": [
-    "body-clinic"
-   ],
-   "slots": {
-    "1": "plaster",
-    "2": "cloth-teal",
-    "3": "glow-red"
-   }
-  },
-  {
-   "id": "fac-streetlamp",
-   "parts": [
-    "body-lamppost"
-   ],
-   "slots": {
-    "1": "steel"
-   }
-  },
-  {
-   "id": "fac-watchtower",
-   "parts": [
-    "body-tower"
-   ],
-   "slots": {
-    "1": "wood",
-    "2": "slate"
-   }
-  },
-  {
-   "id": "fac-market",
-   "parts": [
-    "body-stalls"
-   ],
-   "slots": {
-    "1": "cloth-wine",
-    "2": "cloth-white"
-   }
-  },
-  {
-   "id": "tile-hq",
-   "parts": [
-    "body-hq"
-   ],
-   "slots": {
-    "1": "plaster",
-    "2": "cloth-indigo"
-   }
-  }
- ]
+  "items": [
+    {
+      "id": "fac-workshop",
+      "parts": [
+        "body-hall",
+        "roof-sawtooth",
+        "gear-chimney"
+      ],
+      "slots": {
+        "1": "brick"
+      }
+    },
+    {
+      "id": "fac-generator",
+      "parts": [
+        "body-dynamo",
+        "fx-arc"
+      ],
+      "slots": {
+        "1": "brass",
+        "2": "rust"
+      }
+    },
+    {
+      "id": "fac-clinic",
+      "parts": [
+        "body-clinic"
+      ],
+      "slots": {
+        "1": "plaster",
+        "2": "cloth-teal",
+        "3": "glow-red"
+      }
+    },
+    {
+      "id": "fac-streetlamp",
+      "parts": [
+        "body-lamppost"
+      ],
+      "slots": {
+        "1": "steel"
+      }
+    },
+    {
+      "id": "fac-watchtower",
+      "parts": [
+        "body-tower"
+      ],
+      "slots": {
+        "1": "wood",
+        "2": "slate"
+      }
+    },
+    {
+      "id": "fac-market",
+      "parts": [
+        "body-stalls"
+      ],
+      "slots": {
+        "1": "cloth-wine",
+        "2": "cloth-white"
+      }
+    },
+    {
+      "id": "tile-hq",
+      "parts": [
+        "body-hq"
+      ],
+      "slots": {
+        "1": "plaster",
+        "2": "cloth-indigo"
+      }
+    },
+    {
+      "id": "fac-housing",
+      "parts": [
+        "body-house"
+      ],
+      "slots": {
+        "1": "plaster",
+        "2": "brick"
+      }
+    },
+    {
+      "id": "fac-archive",
+      "parts": [
+        "body-archive"
+      ],
+      "slots": {
+        "1": "slate",
+        "2": "cloth-indigo"
+      }
+    }
+  ]
 }
