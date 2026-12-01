@@ -80,7 +80,7 @@ cargo run --release --example eval -- run greedy --seeds 8 --cycles 2 --until pl
 - 环线（2026-11-30 起，`Policy::rings`，设计见 `docs/design-v2-routes.md` 三）：找新路线时，对每个目标格先试经过它的 2×2 环线（`routes::rings`：三格加一格自己未告急的地，最后一步回到那格，不走回头路），预演全赢、至少打两场的取打得最多的一条；没有才用原来的一格、两格往返线。环线依托的地掉进告急时引擎把环线收起（`squad.parked`），机器人下一次行动给这队换路线。
 - 飞地（2026-11-30 起，`Policy::outposts`，`evalkit/src/bot/outposts.rs`，设计见 `docs/design-v2-routes.md` 六）：最深的已占环到第 3 环以后，每 6 次行动看一次：离领地 2～3 步、已探明的裂隙，最近的一处，最后一支有人的小队预演能全赢走廊的，就把路线设成“走廊 + 裂隙”；裂隙能占了只占裂隙（飞地：按裂隙计分、产晶体，比前线推过去早），走廊格不占（一格宽的走廊两面都是边界，规章在不拉长边界时会替你占）；之后这队从飞地出发，先跑以飞地为依托的环线，没有就打只挨着飞地的单格。飞地告急、环线被收起时原地等反击夺回，最多 24 次行动；飞地和总部连上了、或者从飞地出发没有能赢的仗，这处飞地就算结束，可以开下一处。
 - 占格要钱（阶段 3 S6，`docs/balance-model.md`“占格和建筑的价格”，现在只在教学关）：下一格的价格不是零时，所有人格占格前看价格，占完还要剩 60 废材（`CLAIM_RESERVE`，够一座基价的设施），不够就这一轮不再占，给建造、招募留钱；价格是零（随机地图的默认）就照旧占。文字版和机器人都开着的“稳妥占领”规章付得起就占，不留余量。
-- 部门（阶段 3 S5）：所有人格每次行动先把能成立的部门都成立了（`found_department`，花一点废材；全开的局里不多开什么）。`explorer` 另有“亲手开局”：每一轮头 5 次出征用亲手派遣（`dispatch`，打一格就回），之后才设路线；路线没解锁的局（教学关配置）里所有人格都只用派遣。
+- 部门（阶段 3 S5）：所有人格每次行动先把能成立的部门都成立了（`found_department`，花一点废材；全开的局里不多开什么）。`explorer` 另有“亲手开局”：每一轮头 5 次出征用出击一趟（`sortie` 的 `repeat: false`，打挨着领地的一格就回），之后才设循环出击；循环出击没解锁的局（教学关配置）里所有人格都只用出击一趟。
 - `@N` 后缀：每 N 小时才行动一次（如 `greedy@4`），其余时间交给自动规则。`tactician` 的“每 6 小时”“每天”按它的行动次数数，`@N` 时会相应变稀。
 
 两个人格之间的差距本身就是一项读数：差距比合格区间还宽，说明这个指标主要由玩家选择决定，数值管不住它。
@@ -353,7 +353,7 @@ L1 实战（`calibrate field greedy`，机器人第 6/12/24/48 小时的真实�
 
 阶段 3 S8 起，教学关第一章（`--map tutorial`，节奏按秒）进了评估的正常流程。
 
-**走法机器人**（`evalkit/src/tutorial.rs`）：一个看局面的小机器人，每 `think` 秒看一眼，能做的都做：按固定的偏好顺序打格子、占格（钱够就占）、收下送来的人、成立部门、开用药线、治伤（低于三分之二血、药够治满或至少治三分之一才点）、有人手就多建一座废材站、路线能过门就画到门口，否则亲手派遣。`think` 1 是一看到就做的玩家，5～8 秒是先读一遍再动手的玩家。它量出各里程碑的秒数（`tutorial.secs.<里程碑>`：`first_win`、`first_claim`、`scrapyard`、`clinic`、`low_hp`、`first_heal`、`first_short`、`dispatch_office`、`office_founded`、`route_set`、`residents`、`striker`、`striker_hired`、`gate_stop`、`gate_won`）、用了几条命令（`tutorial.commands`）、两次操作之间最长隔了几秒（`tutorial.longest_idle`，三章合计，只观察；按章的是 `tutorial.ch1.idle`、`tutorial.ch2.idle`、`tutorial.ch3.idle`，见下面“每章的闲置门槛”；都是玩家无事可做的最长一段，真人读字的时间没算进去）、第几仗之前第一次因为血量不够停下（`tutorial.first_short`，时刻是 `tutorial.secs.first_short`）。
+**走法机器人**（`evalkit/src/tutorial.rs`）：一个看局面的小机器人，每 `think` 秒看一眼，能做的都做：按固定的偏好顺序打格子、占格（钱够就占）、收下送来的人、成立部门、开用药线、治伤（低于三分之二血、药够治满或至少治三分之一才点）、有人手就多建一座废材站、出击一趟（门能一趟打过去就打门，否则按偏好顺序打下一格，远处的格子路上由引擎补），第二章按提示定一条路过诊所的循环出击路线，拿到装备以后召回。`think` 1 是一看到就做的玩家，5～8 秒是先读一遍再动手的玩家。它量出各里程碑的秒数（`tutorial.secs.<里程碑>`：`first_win`、`first_claim`、`scrapyard`、`clinic`、`low_hp`、`first_heal`、`first_short`、`dispatch_office`、`office_founded`、`route_set`、`residents`、`striker`、`striker_hired`、`gate_stop`、`gate_won`）、用了几条命令（`tutorial.commands`）、两次操作之间最长隔了几秒（`tutorial.longest_idle`，三章合计，只观察；按章的是 `tutorial.ch1.idle`、`tutorial.ch2.idle`、`tutorial.ch3.idle`，见下面“每章的闲置门槛”；都是玩家无事可做的最长一段，真人读字的时间没算进去）、第几仗之前第一次因为血量不够停下（`tutorial.first_short`，时刻是 `tutorial.secs.first_short`）。
 
 ```bash
 cargo run --release --example eval -- tutorial [--think 1] [--seeds 4]       # 每个种子一列，看各里程碑
@@ -366,7 +366,7 @@ cargo run --release --example eval -- review /tmp/tg.json                    # �
 
 **目标**：`goals.json` 的 `tutorial_chapter1`（`"run": "tutorial"`，只读这种跑法的结果，门槛只由 `tutorial+greedy` 判）：打下门的时刻 p50 在 20～90 秒（p90 不超过 150 秒，只观察），两次操作之间最长 p50 不超过 20 秒（2026-12-01 起改成按章判，第一章 15 秒，见下面“每章的闲置门槛”），命令 10～40 条，第一次血量不够不在头两仗；第一次血量不够的时刻和第一次掉到一半血的时刻只观察。试玩反馈（一）之前打下门的窗口是 60～180 秒、p90 300 秒、命令 15～40 条，章节变短以后（见下面“试玩反馈（一）的数”）按设计者的意见改窄。基线（2026-11-29，8 个种子，`think` 1，72 小时）：打下门 p50 35 秒，最长等待 p50 5 秒，命令 p50 16 条；整章没有一次因为血量不够停下（`tutorial.first_short` 没有读数，门槛记为无法判断）。
 
-**盲区**：普通开局里 `leave_map` 没人用（随机地图没有章末），`heal`、`dispatch`、`found_department`、`set_med_line` 也几乎只在教学关有意义；`--start tutorial` 的跑法里这五条都有人用，看 `commands.never` 要看这种跑法的结果。
+**盲区**：普通开局里 `leave_map` 没人用（随机地图没有章末），`heal`、`found_department`、`set_med_line` 也几乎只在教学关有意义；`--start tutorial` 的跑法里这几条都有人用，看 `commands.never` 要看这种跑法的结果。召回（`recall`）只有两处有人用：走法机器人在第二章的“路过诊所”循环路线完成任务以后召回小队、回到一趟一趟地打；飞地机器人等反击等满 24 次行动、放弃一处飞地时召回那支小队（随机地图上不一定每局都碰上）。
 
 **标准走法**（`engine/eval/tutorial_walk.json`）：走法机器人在种子 0、`think` 5 下打的一局，记下每条被接受的命令和时刻，外加每个里程碑的窗口（`windows`，开局后的秒数，闭区间）。`cargo test` 的 `standard_walkthrough_still_finishes_chapter_one` 按同样的步长重放：哪条命令被拒绝（写明第几条、第几秒、什么命令、引擎的理由）、到 `end` 还没打下门、哪个里程碑落在窗口外，都会失败。改了第一章的数（`maps.json` 的教学关、`unlocks.json` 的教学关配置、敌人、节奏）以后这个测试不过，说明标准走法走不通了：先看是不是有意的；有意的就重录。
 
@@ -405,6 +405,8 @@ cargo run --release --example eval -- tutorial --record    # 用机器人重录�
 - **整关时长不变**：照做时来潮还是预告后 40 秒守住，走法的命令、时刻和每章闲置与改之前逐条相同（三种 `think` 各 16 个种子的 `eval tutorial` 输出逐字一致），标准走法不用重录。
 
 **第三章对随机地图的影响**：规划部门接上了（`wired` 和说明变了），六个参考玩家的局面轨迹每小时的局面摘要都变了，事件逐条相同；把规划部门临时改回没接上时六条完全一致，所以只是那一行。
+
+**出击—返回以后的教学关（2026-12-01）**：派遣、推进、设路线并成出击（[出征设计](design-v2-routes.md) 八）以后，走法机器人改发出击一趟，一趟能打好几格。第一章打下门 30 秒（原来 32～35），每章闲置没超线；第三章变快了，`think` 1 的 p50 从 134 秒到 116 秒，低于 `tutorial_chapter3` 的 120 秒。改法是把第三章编排的来潮从预告后 40 秒挪到 45 秒（只改 `maps.json` 教学关 E10 那一条），之后 `tutorial+greedy` 的第三章 p50 是 122 秒，各章门槛全过，`the_tide_needs_the_guard` 照旧通过。标准走法重录（窗口不动）。
 
 ## 新系统怎么接入
 

@@ -113,7 +113,7 @@
       { "id": "policy_set", "when": { "read": "policies", "at_least": 1 }, "after": "trusted", "hint": true },
       { "id": "upgraded", "when": { "read": "levels", "at_least": 1 }, "after": "policy_set", "give": { "depot": "market" }, "hint": true },
       { "id": "laid_out", "when": { "count": "auto_laid_out", "at_least": 1 }, "after": "upgraded", "hint": true },
-      { "id": "tide_warning", "when": { "read": "owned", "tile": "E10", "at_least": 1 }, "after": "laid_out", "give": { "unlock": ["threat", "garrison"], "tide": { "tile": "E10", "secs": 40 }, "tile": "E10", "residents": 8, "resources": { "scrap": 80 } }, "hint": true },
+      { "id": "tide_warning", "when": { "read": "owned", "tile": "E10", "at_least": 1 }, "after": "laid_out", "give": { "unlock": ["threat", "garrison"], "tide": { "tile": "E10", "secs": 45 }, "tile": "E10", "residents": 8, "resources": { "scrap": 80 } }, "hint": true },
       { "id": "guard_tier", "when": { "read": "specialty", "id": "guard", "at_least": 1 }, "after": "tide_warning", "hint": true },
       { "id": "garrisoned", "when": { "read": "garrisons", "at_least": 1 }, "after": "tide_warning", "hint": true },
       { "id": "tide_held", "when": { "read": "surges_held", "at_least": 1 }, "after": "tide_warning", "hint": true }

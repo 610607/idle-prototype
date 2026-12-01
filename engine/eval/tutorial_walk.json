@@ -2,7 +2,7 @@
   "_doc": "Standard walkthrough of tutorial chapter one (docs/balance-eval.md, docs/design-v2-stage3.md S8): one game of evalkit/src/tutorial.rs's bot, every accepted command with its moment (seconds from the start). cargo test replays it on the same think grid (standard_walkthrough_still_finishes_chapter_one): a refused command, the gate not won by `end`, or a milestone outside `windows` fails. Re-record: cargo run --release --example eval -- tutorial --record (keeps the windows; a new milestone gets two thirds to one and a half times its moment).",
   "seed": 0,
   "think": 5,
-  "end": 190,
+  "end": 195,
   "windows": {
     "archive": [
       26,
@@ -195,7 +195,7 @@
     "second_reaction": 60,
     "striker": 20,
     "striker_hired": 20,
-    "tide_held": 185,
+    "tide_held": 190,
     "tide_warning": 145,
     "trusted": 115,
     "upgraded": 145,
