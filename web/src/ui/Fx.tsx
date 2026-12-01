@@ -1,16 +1,17 @@
 // Feedback that rides on top of the page: loot flying from a tile to the resource gauges, and
-// short banners for unlocks, new departments and recruits. Nothing here blocks input (the layer
+// short banners for unlocks, new departments and recruits. Reactions on the map go up beside their
+// tile (`Floats.tsx`); they come through here too. Nothing here blocks input (the layer
 // ignores the pointer) or waits for anything: commands run first, the show follows.
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons';
-import { t } from '../i18n';
 
 export type BannerTone = 'unlock' | 'good' | 'info';
 
-type FxEvent =
+export type FxEvent =
   | { kind: 'fly'; tile: number; items: { res: string; n: number }[] }
   | { kind: 'banner'; text: string; sub?: string; icon: string; tone: BannerTone }
-  | { kind: 'reaction'; fight: string; name: string; a: string; b: string; chain: number };
+  /** A reaction on a tile: its name (as on its card) and, short, what it did; `tag` colours it. */
+  | { kind: 'reaction'; tile: number; name: string; effect?: string; tag?: string };
 
 type Listener = (e: FxEvent) => void;
 const listeners = new Set<Listener>();
@@ -21,6 +22,11 @@ let tilePoint: (tile: number) => { x: number; y: number } | null = () => null;
 export const fx = {
   emit(e: FxEvent) {
     for (const l of listeners) l(e);
+  },
+  /** Listen; returns the way to stop. */
+  on(l: Listener): () => void {
+    listeners.add(l);
+    return () => listeners.delete(l);
   },
   setTilePoint(f: typeof tilePoint) {
     tilePoint = f;
@@ -49,50 +55,16 @@ interface Banner {
 }
 
 const BANNER_MS = 3400;
-/** How long the strip stays after the last reaction it called out, and how long it takes to go. */
-const STRIP_MS = 1500;
-const STRIP_OUT_MS = 250;
-
-/** Tag reactions called out across the screen. One strip per fight: the reactions of one fight
- *  come into the same strip one after another (the one before stays readable beside it, with the
- *  chain count), so a quick chain never wipes a name before it can be read. */
-interface Strip {
-  id: number;
-  fight: string;
-  /** Bumped on each reaction that comes into the strip (replays its entrance). */
-  k: number;
-  name: string;
-  prev?: string;
-  a: string;
-  b: string;
-  chain: number;
-  leaving: boolean;
-}
 const FLY_MS = 820;
 
 export function FxLayer() {
   const [banners, setBanners] = useState<Banner[]>([]);
-  const [strip, setStrip] = useState<Strip | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
-  const stripTimers = useRef<number[]>([]);
 
   useEffect(() => {
     const on: Listener = (e) => {
-      if (e.kind === 'reaction') {
-        const k = ++seq.current;
-        setStrip((s) =>
-          s && s.fight === e.fight
-            ? { ...s, k, name: e.name, prev: s.name !== e.name ? s.name : s.prev, a: e.a, b: e.b, chain: e.chain, leaving: false }
-            : { id: k, fight: e.fight, k, name: e.name, a: e.a, b: e.b, chain: e.chain, leaving: false },
-        );
-        stripTimers.current.forEach((x) => window.clearTimeout(x));
-        stripTimers.current = [
-          window.setTimeout(() => setStrip((s) => (s?.k === k ? { ...s, leaving: true } : s)), STRIP_MS),
-          window.setTimeout(() => setStrip((s) => (s?.k === k ? null : s)), STRIP_MS + STRIP_OUT_MS),
-        ];
-        return;
-      }
+      if (e.kind === 'reaction') return;
       if (e.kind === 'banner') {
         const id = ++seq.current;
         // At most three at once: a burst of unlocks still reads as a burst.
@@ -134,39 +106,11 @@ export function FxLayer() {
     listeners.add(on);
     return () => {
       listeners.delete(on);
-      stripTimers.current.forEach((x) => window.clearTimeout(x));
     };
   }, []);
 
   return (
     <div className="fx-layer" ref={layer} aria-hidden={banners.length === 0}>
-      {strip ? (
-        <div
-          key={strip.id}
-          className={'rx-strip' + (strip.leaving ? ' leaving' : '')}
-          style={{ ['--rx-a' as string]: `var(--tag-${strip.a})`, ['--rx-b' as string]: `var(--tag-${strip.b})` }}
-        >
-          {strip.prev ? (
-            <span key={'p' + strip.k} className="rx-prev">
-              {t('fx.rx_prev', { name: strip.prev })}
-            </span>
-          ) : null}
-          <span key={'a' + strip.k} className="rx-a">
-            <Icon id={`tag-${strip.a}`} size={32} />
-          </span>
-          <span key={'n' + strip.k} className="rx-name">
-            {strip.name}
-          </span>
-          <span key={'b' + strip.k} className="rx-b">
-            <Icon id={`tag-${strip.b}`} size={32} />
-          </span>
-          {strip.chain > 1 ? (
-            <span key={'c' + strip.k} className="rx-chain">
-              {t('fx.chain', { n: strip.chain })}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
       <div className="banners" role="status">
         {banners.map((b) => (
           <div key={b.id} className={'banner ' + b.tone}>

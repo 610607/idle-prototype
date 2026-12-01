@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
-import { OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
+import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
 import { shieldLike, stateTags, Term } from './Term';
 
 export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
@@ -201,6 +201,7 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
   const cls = 'unit ' + u.side + (u.alive ? '' : ' dead') + (actor === u.name ? ' actor' : '') + (target === u.name ? ' target' : '');
   const pct = Math.max(0, Math.min(100, (u.hp / Math.max(1, u.max_hp)) * 100));
   const tone = pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good';
+  const shield = u.alive ? Math.max(0, u.shield) : 0;
   return (
     <div className={cls}>
       <div className="row" style={{ gap: 4 }}>
@@ -211,13 +212,15 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
         </span>
         <span className="num tiny">
           {u.hp}/{u.max_hp}
+          {shield > 0 ? (
+            <span className="shield-num" title={t('report.unit.shield', { n: shield })}>
+              {t('report.unit.shield_num', { n: shield })}
+            </span>
+          ) : null}
         </span>
       </div>
-      <div className={'bar ' + tone} style={{ marginTop: 2 }}>
-        <i style={{ width: pct + '%' }} />
-      </div>
+      <HpShieldBar hp={u.hp} max={u.max_hp} shield={shield} tone={tone} />
       <div className="tags">
-        {u.shield > 0 ? <span className="chip tiny">{t('report.unit.shield', { n: u.shield })}</span> : null}
         {stateTags(game).map((d, k) => ((u.tags[k] ?? 0) > 0 && !shieldLike(d) ? <TagChip key={d.id} tag={d.id} n={u.tags[k]} /> : null))}
         {u.pp > 0 ? <span className="faint tiny">PP {u.pp}</span> : null}
       </div>

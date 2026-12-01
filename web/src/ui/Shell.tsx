@@ -10,6 +10,7 @@ import { adjacent } from '../board';
 import { resKeys, resName, resIcon, resWith } from '../resources';
 import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
+import { setFloatsOn, useFloatsOn } from './Floats';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { TilePanel } from './TileSheet';
 
@@ -19,6 +20,7 @@ export type NavId = 'map' | WorkTab;
 export function Pills({ onGoal }: { onGoal: () => void }) {
   const { view, now, game, restart } = useCtx();
   const [menu, setMenu] = useState(false);
+  const floats = useFloatsOn();
   const sparse = !!view.locked?.length;
   const land = view.tiles.filter((x) => x.owned).length;
   const goal = view.next?.[0];
@@ -89,6 +91,10 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
             </div>
             {game.offset ? <span className="chip warn">{t('app.fast_forward', { h: Math.round(game.offset / 3600) })}</span> : null}
             {view.pace ? <LogLine /> : null}
+            <label className="switch small">
+              <input type="checkbox" checked={floats} onChange={(e) => setFloatsOn(e.target.checked)} />
+              {t('shell.menu.rx_floats')}
+            </label>
             <button
               className="btn small"
               onClick={() => {

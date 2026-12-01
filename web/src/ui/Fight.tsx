@@ -10,6 +10,8 @@ import type { BattleReport, LogEntry, Outcome, SquadView, Tag, TripView, View } 
 import { t as tr } from '../i18n';
 import { fx, reducedMotion } from './Fx';
 import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
+import { reactionRows } from './Floats';
+import { useGlossary } from './Term';
 
 // Same grid as the board (Board.tsx).
 const C = 32;
@@ -236,7 +238,7 @@ function isRx(e: LogEntry): boolean {
   return e.kind === 'tag' && !!e.source && (e.tags?.length ?? 0) >= 2;
 }
 
-/** Reactions already announced across the screen, so each is announced once. */
+/** Reactions already sent up beside their tile, so each goes up once. */
 const announced = new Set<string>();
 
 /** The most stacks of each tag anyone on a side carries (the shield has its own bar). */
@@ -284,7 +286,20 @@ function sideOf(snap: LogEntry['snap'], name: string | undefined): 'ally' | 'ene
   return snap.find((u) => u.name === name)?.side ?? null;
 }
 
-function hpOf(snap: LogEntry['snap'], side: 'ally' | 'enemy'): number {
+/** A side's health and shield as parts of one bar: past the top the whole bar is health plus
+ *  shield, so both squeeze to fit. */
+function hpOf(snap: LogEntry['snap'], side: 'ally' | 'enemy'): { hp: number; shield: number } {
+  if (!snap) return { hp: 1, shield: 0 };
+  const us = snap.filter((u) => u.side === side && !u.fixture);
+  const max = us.reduce((a, u) => a + u.max_hp, 0);
+  const hp = us.reduce((a, u) => a + Math.max(0, u.hp), 0);
+  const shield = us.reduce((a, u) => a + (u.alive ? Math.max(0, u.shield) : 0), 0);
+  const whole = Math.max(max, hp + shield);
+  return whole ? { hp: hp / whole, shield: shield / whole } : { hp: 1, shield: 0 };
+}
+
+/** Health share of a side (shield left out): what its colour goes by. */
+function share(snap: LogEntry['snap'], side: 'ally' | 'enemy'): number {
   if (!snap) return 1;
   const us = snap.filter((u) => u.side === side && !u.fixture);
   const max = us.reduce((a, u) => a + u.max_hp, 0);
@@ -318,17 +333,17 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
   }, [running, game]);
 
   const calm = reducedMotion();
-  const rxName = (id: string | undefined) => view.research?.codex.find((c) => c.id === id)?.name;
-  // The reactions this layer shows (the codex names them), which also set a fight's pace.
-  const shown = (e: LogEntry) => isRx(e) && !!rxName(e.source);
-  // Reactions that went off this frame; announced across the screen after the render.
-  const fresh: { key: string; fight: string; name: string; a: Tag; b: Tag; chain: number }[] = [];
+  // The reactions this layer shows (rows of the reaction table), which also set a fight's pace.
+  const rows = reactionRows(useGlossary());
+  const shown = (e: LogEntry) => isRx(e) && rows.has(e.source!);
+  // Reactions that went off this frame; sent up beside their tile after the render.
+  const fresh: { key: string; tile: number; name: string; effect?: string; tag: Tag }[] = [];
   useEffect(() => {
     for (const r of fresh) {
       if (announced.has(r.key)) continue;
       if (announced.size > 256) announced.clear();
       announced.add(r.key);
-      fx.emit({ kind: 'reaction', fight: r.fight, name: r.name, a: r.a, b: r.b, chain: r.chain });
+      fx.emit({ kind: 'reaction', tile: r.tile, name: r.name, effect: r.effect, tag: r.tag });
     }
   });
   const out: React.ReactNode[] = [];
@@ -390,7 +405,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     const g = segs.find((x) => t >= x.t0 && t < x.t1) ?? segs[segs.length - 1]!;
     const f = g.t1 > g.t0 ? Math.max(0, Math.min(1, (t - g.t0) / (g.t1 - g.t0))) : 1;
     let [x, y] = lerp(g.from, g.to, f);
-    let allyHp: number | null = null;
+    let allyHp: { hp: number; shield: number } | null = null;
+    let allyLow = false;
     let allyTags: [Tag, number][] = [];
     let allyDrop: (tag: Tag) => number = () => 0;
     let shake = false;
@@ -401,8 +417,10 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       // The last entry that has landed: the state on the map is the state after it.
       const cur = report && play ? landed(play, t) : -1;
       const snap = cur >= 0 ? report!.log.slice(0, cur + 1).reverse().find((e) => e.snap)?.snap : undefined;
-      const enemyHp = report ? hpOf(snap, 'enemy') : 1 - f;
+      const enemyHp = report ? hpOf(snap, 'enemy') : { hp: 1 - f, shield: 0 };
+      const enemyLow = (report ? share(snap, 'enemy') : 1 - f) < 0.3;
       allyHp = report ? hpOf(snap, 'ally') : null;
+      allyLow = share(snap, 'ally') < 0.3;
       // A tag that has just landed drops into place.
       const dropFor = (side: 'ally' | 'enemy') => (tag: Tag) => {
         if (calm || !report) return 0;
@@ -439,24 +457,26 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
         <g key={'hp' + s.id} pointerEvents="none">
           <rect className="fx-clash" x={tx + 0.5} y={ty + 0.5} width={C - 2} height={C - 2} fill="none" stroke="var(--bad)" strokeWidth={2} />
           <rect x={tx + 2} y={ty + C - 8} width={C - 5} height={6} fill="var(--map-bg)" stroke="var(--rift-dk)" strokeWidth={1} />
-          <rect x={tx + 3} y={ty + C - 7} width={Math.max(0, (C - 7) * enemyHp)} height={4} fill={enemyHp < 0.3 ? 'var(--bad)' : 'var(--rift-lt)'} />
+          <rect x={tx + 3} y={ty + C - 7} width={Math.max(0, (C - 7) * enemyHp.hp)} height={4} fill={enemyLow ? 'var(--bad)' : 'var(--rift-lt)'} />
+          {enemyHp.shield > 0 ? <rect x={tx + 3 + (C - 7) * enemyHp.hp} y={ty + C - 7} width={(C - 7) * enemyHp.shield} height={4} fill="var(--tag-shield)" /> : null}
           {enemyTags.length ? <Pips tags={enemyTags} x={cx} y={ty - 5} drop={dropFor('enemy')} /> : null}
         </g>,
       );
       // Damage numbers and words for the entries already played.
       if (report) {
-        let chain = 0;
         for (let j = 0; j <= cur; j++) {
           const e = report.log[j]!;
           const age = t - timeOf(j);
-          const rx = isRx(e) ? rxName(e.source) : undefined;
-          if (rx) chain += 1;
+          const row = isRx(e) ? rows.get(e.source!) : undefined;
           // Shown until the next reaction goes off, so two never sit on top of each other.
           const life = play!.life[j]!;
-          if (rx && age >= 0 && age <= life) {
+          if (row && age >= 0 && age <= life) {
             const [a, b] = [e.tags![0]!, e.tags![1]!];
             const fight = `${s.id}:${trip.start}:${tile}`;
-            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, fight, name: rx, a, b, chain });
+            // Its name and what it did go up beside the tile (`Floats.tsx`): the damage it dealt,
+            // else its effect as the card words it.
+            const effect = e.amount > 0 ? tr('fx.float.dmg', { n: e.amount }) : row.effects[1] ?? row.effects[0];
+            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, tile, name: row.name, effect, tag: b });
             if (age < RX_CLASH && !calm) {
               // The two tags close in on each other; everything else holds.
               const q = age / RX_CLASH;
@@ -467,33 +487,13 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
                   <BoardIcon id={`tag-${b}`} x={cx + d + 3} y={cy - 3} size={12} color={TAG_HEX[b]} />
                 </g>,
               );
-            } else {
-              const q = calm ? 1 : Math.min(1, (age - RX_CLASH) / 0.5);
-              const fadeRx = Math.max(0, Math.min(1, (life - age) / Math.min(0.4, life * 0.25)));
-              const grow = calm ? 1 : 1 + Math.max(0, 1 - (age - RX_CLASH) / 0.14) * 0.8;
+            } else if (!calm && age < RX_CLASH + 0.5) {
+              // Then two rings burst out from the tile.
+              const q = (age - RX_CLASH) / 0.5;
               pops.push(
-                <g key={`rb${s.id}:${e.id}`} opacity={fadeRx}>
-                  {q < 1 ? (
-                    <>
-                      <rect x={cx - 10 - q * 20} y={cy - 13 - q * 20} width={20 + q * 40} height={20 + q * 40} fill="none" stroke={TAG_HEX[a]} strokeWidth={3 * (1 - q)} />
-                      <rect x={cx - 10 - q * 12} y={cy - 13 - q * 12} width={20 + q * 24} height={20 + q * 24} fill="none" stroke={TAG_HEX[b]} strokeWidth={3 * (1 - q)} />
-                    </>
-                  ) : null}
-                  <g transform={`translate(${cx} ${cy - 24}) scale(${grow})`}>
-                    <text className="fx-word rx" x={0} y={0} textAnchor="middle" fill={TAG_HEX[b]}>
-                      {rx}
-                    </text>
-                  </g>
-                  {chain > 1 ? (
-                    <text className="fx-word rx-chain" x={cx} y={cy - 38} textAnchor="middle">
-                      {tr('fx.chain', { n: chain })}
-                    </text>
-                  ) : null}
-                  {e.amount > 0 ? (
-                    <text className="fx-dmg rx" x={cx} y={cy + 2 - (calm ? 0 : Math.min(1, (age - RX_CLASH) / POP_SECS) * 10)} textAnchor="middle" fill={TAG_HEX[a]}>
-                      {e.amount}
-                    </text>
-                  ) : null}
+                <g key={`rb${s.id}:${e.id}`}>
+                  <rect x={cx - 10 - q * 20} y={cy - 13 - q * 20} width={20 + q * 40} height={20 + q * 40} fill="none" stroke={TAG_HEX[a]} strokeWidth={3 * (1 - q)} />
+                  <rect x={cx - 10 - q * 12} y={cy - 13 - q * 12} width={20 + q * 24} height={20 + q * 24} fill="none" stroke={TAG_HEX[b]} strokeWidth={3 * (1 - q)} />
                 </g>,
               );
             }
@@ -554,14 +554,6 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           {OUTCOME_NAMES[h.fight.outcome]}
         </text>,
       );
-      // What went off in this fight, under the result.
-      const went = (h.fight.report?.reactions ?? []).map(([id, n]) => [rxName(id), n] as const).filter(([name]) => name);
-      if (went.length)
-        pops.push(
-          <text key={'or' + s.id + h.fight.tile} className="fx-word rx-sum" x={cx} y={cy - 9} textAnchor="middle" opacity={Math.min(1, (WORD_SECS - age) / 0.4)}>
-            {went.map(([name, n]) => tr('fx.rx_count', { name: name!, n })).join(' ')}
-          </text>,
-        );
     }
     if (shake && !calm) x += Math.sin(t * 70) * 2.5;
     x = Math.round(x);
@@ -573,7 +565,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
         {allyHp !== null ? (
           <>
             <rect x={x - 10} y={y + 12} width={20} height={4} fill="var(--sunk)" />
-            <rect x={x - 9} y={y + 13} width={Math.max(0, 18 * allyHp)} height={2} fill={allyHp < 0.3 ? 'var(--bad)' : 'var(--good)'} />
+            <rect x={x - 9} y={y + 13} width={Math.max(0, 18 * allyHp.hp)} height={2} fill={allyLow ? 'var(--bad)' : 'var(--good)'} />
+            {allyHp.shield > 0 ? <rect x={x - 9 + 18 * allyHp.hp} y={y + 13} width={18 * allyHp.shield} height={2} fill="var(--tag-shield)" /> : null}
           </>
         ) : null}
         {allyTags.length ? <Pips tags={allyTags} x={x} y={y - 17} drop={allyDrop} /> : null}

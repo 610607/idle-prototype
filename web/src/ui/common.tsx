@@ -255,6 +255,20 @@ export function Bar({ value, max, tone }: { value: number; max: number; tone?: '
   );
 }
 
+/** Health with the shield on its end, in the shield's colour. Past the top the bar holds health
+ *  plus shield, so both squeeze to fit. */
+export function HpShieldBar({ hp, max, shield, tone }: { hp: number; max: number; shield: number; tone?: 'good' | 'bad' | 'warn' }) {
+  const whole = Math.max(1, max, hp + shield);
+  const h = (Math.max(0, hp) / whole) * 100;
+  const s = (Math.max(0, shield) / whole) * 100;
+  return (
+    <div className={'bar ' + (tone ?? '')} style={{ marginTop: 2 }}>
+      <i style={{ width: h + '%' }} />
+      {s > 0 ? <i className="shield" style={{ left: h + '%', width: s + '%' }} /> : null}
+    </div>
+  );
+}
+
 export function Rarity({ r, name }: { r: number; name: string }) {
   return <span className={`rarity r${r}`}>{name}</span>;
 }

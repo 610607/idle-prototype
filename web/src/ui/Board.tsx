@@ -7,6 +7,7 @@ import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
 import { fx } from './Fx';
+import { BoardFloats } from './Floats';
 import { Term } from './Term';
 
 const C = 32; // cell size: one 16px pixel icon sits at 1:1 in the middle
@@ -137,17 +138,18 @@ export function Board() {
 
   // Loot flies from a tile's centre on screen.
   const svgRef = useRef<SVGSVGElement>(null);
+  const tilePoint = (i: number) => {
+    const svg = svgRef.current;
+    const m = svg?.getScreenCTM();
+    if (!svg || !m || !svg.getClientRects().length) return null;
+    const [x, y] = center(i);
+    const p = new DOMPoint(x, y).matrixTransform(m);
+    return { x: p.x, y: p.y };
+  };
   useEffect(() => {
-    fx.setTilePoint((i) => {
-      const svg = svgRef.current;
-      const m = svg?.getScreenCTM();
-      if (!svg || !m || !svg.getClientRects().length) return null;
-      const [x, y] = center(i);
-      const p = new DOMPoint(x, y).matrixTransform(m);
-      return { x: p.x, y: p.y };
-    });
+    fx.setTilePoint(tilePoint);
     return () => fx.setTilePoint(() => null);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // First predicted outcome per border tile from the 12h tide table.
   const nextTide = useMemo(() => {
@@ -653,6 +655,8 @@ export function Board() {
         {focusTile !== null && focusTile !== selectedTile ? <Brackets x={xy(focusTile)[0] * C} y={xy(focusTile)[1] * C} color={COL.ink} className="pulse" /> : null}
       </svg>
       </div>
+      {/* reactions rising beside their tiles */}
+      <BoardFloats scrollRef={scrollRef} point={tilePoint} half={(C / 2) * zoom} />
       <Legend view={view} />
       <div className="map-zoom">
         <button type="button" onClick={() => zoomTo(zoomRef.current * ZOOM_STEP)} disabled={zoom >= ZOOM_MAX} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
