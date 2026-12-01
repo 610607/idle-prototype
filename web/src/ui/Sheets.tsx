@@ -7,6 +7,7 @@ import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section,
 import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { squadSize } from './Team';
+import { Term } from './Term';
 
 // ---------------------------------------------------------------------------
 // Gambit wording
@@ -587,7 +588,7 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
         <div className="tiny muted">{d.flavor.desc}</div>
       </div>
 
-      <Section title={t('sheets.district.trust', { n: d.trust })} icon="trust" tone="good" hint={t('sheets.district.trust_hint', { n: d.trust_target })}>
+      <Section title={<Term id="word.trust">{t('sheets.district.trust', { n: d.trust })}</Term>} icon="trust" tone="good" hint={t('sheets.district.trust_hint', { n: d.trust_target })}>
         <Bar value={d.trust} max={100} tone={d.trust >= 60 ? 'good' : d.trust < 35 ? 'bad' : undefined} />
         <div className="stack" style={{ gap: 2, marginTop: 6 }}>
           {d.trust_factors.map(([k, v]) => (

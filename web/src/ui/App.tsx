@@ -16,6 +16,7 @@ import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from '.
 import { DebugLayer } from './Debug';
 import { Dock, Pills, type NavId } from './Shell';
 import { PickSheet, RosterPanel, SquadsPanel } from './Team';
+import { TermSheet } from './Term';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
 type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
@@ -370,6 +371,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
         )}
       </div>
       <ChapterEndDialog />
+      <TermSheet />
       <FxLayer />
       <DebugLayer />
       {ask ? <ConfirmDialog ask={ask} onDone={() => setAsk(null)} /> : null}

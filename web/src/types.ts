@@ -1,7 +1,8 @@
 // Mirrors engine/src/client/view.rs, api.rs and mech/battle.rs. The client renders these; it never decides rules.
 
-export type Tag = 'shock' | 'mark' | 'overload' | 'erosion' | 'shield' | 'fortify';
-export const TAGS: Tag[] = ['shock', 'mark', 'overload', 'erosion', 'shield', 'fortify'];
+/** A tag id (engine `content/tags.json`). Which tags there are, and their family, is
+ *  `ContentView.tags`; nothing here names one. */
+export type Tag = string;
 
 /** An amount of each resource by id (engine `data::Resources`; a resource marked `omit_zero` is
  *  absent while 0). Which resources there are is `ContentView.resources`. */
@@ -705,12 +706,11 @@ export interface RoutineEntry {
   boosts: RoutineSource[];
   boosts_grouped: string[];
   squads: string[];
-  lacks: { tag: TagChip | null; text: string }[];
-  fixes: { lack: string; source: RoutineSource }[];
 }
 
 export interface RoutineMark {
-  kind: 'complete' | 'boost';
+  /** Only boosts reach the player (the engine keeps 补全 to itself: it would pick for them). */
+  kind: 'boost';
   reaction: string;
   label: string;
 }
@@ -719,7 +719,6 @@ export interface RoutineView {
   open: boolean;
   openers: string[];
   formed: RoutineEntry[];
-  half: RoutineEntry[];
   rest: RoutineEntry[];
   offers: { id: string; marks: RoutineMark[] }[];
   candidates: { id: number; marks: RoutineMark[] }[];
@@ -946,12 +945,61 @@ export interface BattleReport {
   log: LogEntry[];
 }
 
+export type TagFamily = 'state' | 'origin';
+
 export interface TagDef {
   id: Tag;
+  /** 状态类 (stacks, used up) or 归属类 (where a thing comes from). */
+  family: TagFamily;
   name: string;
   icon: string;
   max: number;
   desc: string;
+  /** Set when the tag is the shadow of a gauge (the shield): drawn with the gauge, not as a chip. */
+  backed_by?: string;
+}
+
+/** 场合 of a reaction row (engine `data::Occasion`). */
+export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked';
+
+/** One row of the reaction table on a card (engine `client/glossary.rs` `RowView`). */
+export interface GlossaryRow {
+  id: string;
+  /** Its own card. */
+  term: string;
+  at: Occasion;
+  name: string;
+  known: boolean;
+  kind: 'meet' | 'give' | 'stack';
+  tags: Tag[];
+  when: string;
+  effects: string[];
+  rumor?: string;
+  line: string;
+}
+
+/** 词条卡 (engine `client/glossary.rs` `Term`). */
+export interface GlossaryTerm {
+  /** `tag.<id>`, `reaction.<id>`, `word.<id>`, `at.<occasion>`, `family.<family>`. */
+  id: string;
+  kind: 'tag' | 'reaction' | 'word' | 'at' | 'family';
+  name: string;
+  icon: string;
+  text: string;
+  family?: TagFamily;
+  lines?: string[];
+  groups?: { at: Occasion; name: string; rows: GlossaryRow[] }[];
+  row?: GlossaryRow;
+  see?: string[];
+}
+
+export interface Glossary {
+  terms: GlossaryTerm[];
+  /** Tags someone can give right now (a 读 socket is lit for these). */
+  supplied: Tag[];
+  /** What each doctrine and building puts on (带) and reads (读), by `doctrine.<id>` /
+   *  `facility.<id>` (skills, traits and items carry theirs in the view). */
+  carries: Record<string, { writes: Tag[]; reads: Tag[] }>;
 }
 
 /** The numbers from engine/content/balance.json that the web shows in its own text. */

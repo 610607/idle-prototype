@@ -8,6 +8,7 @@ import { resIcon, resIndex, resKeys, resName, resWith } from '../resources';
 import { Bar, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TAG_HEX, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
+import { Term } from './Term';
 
 /** The squad shown on the formation page; kept across page visits (the panel unmounts under a page). */
 let shownSquad: number | null = null;
@@ -46,7 +47,7 @@ export function SquadsPanel() {
       {s ? <SquadCard key={s.id} s={s} color={SQUAD_HEX[k % SQUAD_HEX.length]!} /> : null}
       {view.threat ? (
         <div className="small muted" style={{ marginTop: 6 }}>
-          {t('panels.squads.threat', { n: view.threat.value, level: (view.threat.level_bp / 10000).toFixed(1) })}
+          <Term id="word.threat">{t('panels.squads.threat', { n: view.threat.value, level: (view.threat.level_bp / 10000).toFixed(1) })}</Term>
           {t('panels.sep.list')}
           {t('panels.squads.threat_note', { x: (view.threat.strength_bp / 10000).toFixed(1), next: view.threat.next })}
         </div>
@@ -90,7 +91,9 @@ function MedHead() {
         <span className={'med-line' + (m.on ? ' on' : '')} title={t(m.on ? 'panels.med_line.on' : 'panels.med_line.off', { pct: m.below_pct, reserve: m.reserve })}>
           <label className="switch">
             <input type="checkbox" checked={m.on} onChange={(e) => set(e.target.checked, m.below_pct, m.reserve)} />
-            <b>{t('panels.med_line.title')}</b>
+            <Term id="word.med_line">
+              <b>{t('panels.med_line.title')}</b>
+            </Term>
           </label>
           <span className="stepper">
             <button aria-label={t('panels.med_line.lower')} title={t('panels.med_line.lower')} onClick={() => set(m.on, Math.max(MED_STEP, m.below_pct - MED_STEP), m.reserve)}>

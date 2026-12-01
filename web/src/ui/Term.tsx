@@ -1,0 +1,274 @@
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import type { Game } from '../engine/client';
+import { t } from '../i18n';
+import { Icon } from '../icons';
+import type { Glossary, GlossaryRow, GlossaryTerm, Tag, TagDef } from '../types';
+import { useCtx } from './common';
+
+// ---------------------------------------------------------------------------
+// 词条卡 (docs/design-v2-one-vocabulary.md): one card per tag, reaction row, occasion and
+// recurring word, the same everywhere. Everything on it comes from the engine
+// (`client/glossary.rs`, `Game.glossary`); the web only lays it out. Tap a word to open its card;
+// words on the card open further cards and the card steps back; tapping outside closes it. On a
+// phone it rises from the bottom as a small sheet, leaving the screen above it visible.
+
+/** The engine's glossary, once per revision. */
+let cache: { game: Game; rev: number; g: Glossary } | null = null;
+export function useGlossary(): Glossary {
+  const { game, view } = useCtx();
+  if (!cache || cache.game !== game || cache.rev !== view.revision) {
+    cache = { game, rev: view.revision, g: game.glossary() };
+  }
+  return cache.g;
+}
+
+// The open cards, oldest first: a tiny store so any chip anywhere can open one.
+let trail: string[] = [];
+const listeners = new Set<() => void>();
+function emit(next: string[]) {
+  trail = next;
+  listeners.forEach((f) => f());
+}
+function subscribe(f: () => void) {
+  listeners.add(f);
+  return () => listeners.delete(f);
+}
+
+/** Open a term's card on top of the ones already open (the first one opens a fresh trail when
+ *  `fresh` is set). */
+export function openTerm(id: string, fresh?: boolean) {
+  if (trail[trail.length - 1] === id) return;
+  emit(fresh ? [id] : [...trail, id]);
+}
+
+function closeTerms() {
+  emit([]);
+}
+
+/** A tag definition (engine `content/tags.json`), by id. */
+export function tagDef(game: Game, tag: Tag): TagDef | undefined {
+  return game.content.tags.find((d) => d.id === tag);
+}
+
+/** The state tags in tag order: what a fighter's stacks are numbered by. */
+export function stateTags(game: Game): TagDef[] {
+  return game.content.tags.filter((d) => d.family === 'state');
+}
+
+/** A tag that is the shadow of a gauge (the shield): its bar shows it, not a chip. */
+export function shieldLike(d: TagDef): boolean {
+  return !!d.backed_by;
+}
+
+/** The handlers that make an inline element open a card without setting off what it sits in. */
+function opener(id: string, fresh: boolean) {
+  const go = (e: { stopPropagation: () => void; preventDefault: () => void }) => {
+    e.stopPropagation();
+    e.preventDefault();
+    openTerm(id, fresh);
+  };
+  return {
+    role: 'button',
+    tabIndex: 0,
+    onClick: go,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') go(e);
+    },
+  };
+}
+
+/** A word that opens its card: `id` is a term id (`word.alert`, `reaction.lock_on`, `at.adjacent`…).
+ *  Without children it shows the term's name. */
+export function Term({ id, children, plain }: { id: string; children?: ReactNode; plain?: boolean }) {
+  const g = useGlossary();
+  const inCard = useContext(InCard);
+  const term = g.terms.find((x) => x.id === id);
+  if (!term) return <>{children}</>;
+  return (
+    <span className={'term' + (plain ? ' plain' : '')} {...opener(id, !inCard)}>
+      {children ?? term.name}
+    </span>
+  );
+}
+
+/** Inside the card, words push onto the trail; elsewhere they start a fresh one. */
+const InCard = createContext(false);
+
+/** The open card, at the bottom of the screen. Mounted once (App). */
+export function TermSheet() {
+  const ids = useSyncExternalStore(subscribe, () => trail);
+  const g = useGlossary();
+  useEffect(() => {
+    if (!ids.length) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && closeTerms();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [ids.length]);
+  if (!ids.length) return null;
+  const term = g.terms.find((x) => x.id === ids[ids.length - 1]);
+  if (!term) return null;
+  const body = (
+    <InCard.Provider value={true}>
+      <Card term={term} g={g} />
+    </InCard.Provider>
+  );
+  return (
+    <div className="term-veil" onClick={closeTerms}>
+      <div className="term-card" role="dialog" aria-label={term.name} onClick={(e) => e.stopPropagation()}>
+        <div className="term-head">
+          {ids.length > 1 ? (
+            <button className="btn ghost small" onClick={() => emit(ids.slice(0, -1))} aria-label={t('term.back')} title={t('term.back')}>
+              <Icon id="chevron-right" size={14} className="flip" />
+            </button>
+          ) : null}
+          {term.icon ? <Icon id={term.icon} size={20} /> : null}
+          <b className="grow">{term.name}</b>
+          <span className="tiny faint">{t(KIND_KEY[term.kind])}</span>
+          <button className="btn ghost small" onClick={closeTerms} aria-label={t('term.close')} title={t('term.close')}>
+            <Icon id="close" size={14} />
+          </button>
+        </div>
+        <div className="term-body">{body}</div>
+      </div>
+    </div>
+  );
+}
+
+const KIND_KEY = {
+  tag: 'term.kind.tag',
+  reaction: 'term.kind.reaction',
+  word: 'term.kind.word',
+  at: 'term.kind.at',
+  family: 'term.kind.family',
+} as const;
+
+function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
+  return (
+    <>
+      {term.kind === 'tag' && term.family ? (
+        <div className="row wrap" style={{ gap: 6 }}>
+          <TagChipFor id={term.id.slice('tag.'.length)} />
+          <Term id={`family.${term.family}`} />
+        </div>
+      ) : null}
+      {term.text ? <div className="small">{term.text}</div> : null}
+      {term.lines?.length ? (
+        <ul className="term-lines small">
+          {term.lines.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ul>
+      ) : null}
+      {term.row ? <Row row={term.row} self /> : null}
+      {term.groups?.map((gr) => (
+        <div key={gr.at} className="term-group">
+          <div className="tiny muted">
+            <Term id={`at.${gr.at}`}>{gr.name}</Term>
+          </div>
+          <div className="stack" style={{ gap: 4 }}>
+            {gr.rows.map((r) => (
+              <Row key={r.id} row={r} />
+            ))}
+          </div>
+        </div>
+      ))}
+      {term.kind !== 'tag' && term.see?.length ? (
+        <div className="row wrap term-see" style={{ gap: 6 }}>
+          {term.see.map((s) =>
+            s.startsWith('tag.') ? <TagChipFor key={s} id={s.slice('tag.'.length)} /> : <Term key={s} id={s} />,
+          )}
+        </div>
+      ) : null}
+      {g.terms.length === 0 ? <div className="empty">{t('term.none')}</div> : null}
+    </>
+  );
+}
+
+/** One row of the reaction table: who meets whom, then what it does (or the rumour). */
+function Row({ row, self }: { row: GlossaryRow; self?: boolean }) {
+  return (
+    <div className={'term-row' + (row.known ? '' : ' unseen')}>
+      <div className="row wrap" style={{ gap: 4 }}>
+        {self ? null : (
+          <Term id={row.term}>
+            <b className={row.known ? '' : 'faint'}>{row.name}</b>
+          </Term>
+        )}
+        {row.tags.map((x) => (
+          <TagChipFor key={x} id={x} />
+        ))}
+      </div>
+      <div className="small muted">{row.when}</div>
+      {row.known ? (
+        <div className="small">→ {row.effects.join(t('term.sep'))}</div>
+      ) : (
+        <div className="small muted">{t('term.rumor', { text: row.rumor ?? '' })}</div>
+      )}
+    </div>
+  );
+}
+
+function TagChipFor({ id }: { id: string }) {
+  return <TagChip tag={id} />;
+}
+
+/** Tag colours: a state tag has its own (`--tag-<id>` in style.css), an origin tag the brass. */
+export function tagColor(tag: Tag): string {
+  return `var(--tag-${tag}, var(--hazard-lit))`;
+}
+
+/**
+ * A tag, the same everywhere: its icon and name, a square frame for an origin tag and a round one
+ * for a state tag. `mode`: `write` (带, a plug: filled), `read` (读, a socket: hollow; lit when
+ * someone can give the tag now, grey otherwise — a fact, not advice), `solid` (a badge in the
+ * tag's colour). Tap opens the tag's card.
+ */
+export function TagChip({ tag, n, mode }: { tag: Tag; n?: number; mode?: 'read' | 'write' | 'solid' }) {
+  const { game } = useCtx();
+  const g = useGlossary();
+  const inCard = useContext(InCard);
+  const def = tagDef(game, tag);
+  const fam = def?.family ?? 'state';
+  const off = mode === 'read' && !g.supplied.includes(tag);
+  const cls =
+    'chip tag fam-' +
+    fam +
+    (mode === 'read' ? ' io-read' : mode === 'write' ? ' io-write' : '') +
+    (mode === 'solid' ? ' solid' : '') +
+    (off ? ' off' : '');
+  const style = mode === 'solid' ? { background: tagColor(tag) } : { color: tagColor(tag) };
+  const title =
+    (def ? t('common.tag.title', { name: def.name, desc: def.desc }) : tag) +
+    (mode === 'read' ? (off ? t('common.tag.read_off') : t('common.tag.read')) : mode === 'write' ? t('common.tag.write') : '');
+  return (
+    <span className={cls} style={style} title={title} {...opener(`tag.${tag}`, !inCard)}>
+      <Icon id={def?.icon ?? `tag-${tag}`} size={16} />
+      {def?.name ?? tag}
+      {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
+    </span>
+  );
+}
+
+/** 带/读 of a doctrine or a building (`doctrine.<id>` / `facility.<id>`), from the glossary. */
+export function CarryIO({ id }: { id: string }) {
+  const g = useGlossary();
+  const x = g.carries[id];
+  return x ? <TagIO reads={x.reads} writes={x.writes} /> : null;
+}
+
+/** "带" and "读" rows: what a skill, trait, item, doctrine or building puts on and reads. */
+export function TagIO({ reads, writes }: { reads: Tag[]; writes: Tag[] }) {
+  if (!reads.length && !writes.length) return null;
+  return (
+    <span className="row wrap tag-io" style={{ gap: 4 }}>
+      {writes.length ? <span className="faint tiny">{t('common.tag.writes')}</span> : null}
+      {writes.map((w) => (
+        <TagChip key={'w' + w} tag={w} mode="write" />
+      ))}
+      {reads.length ? <span className="faint tiny">{t('common.tag.reads')}</span> : null}
+      {reads.map((r) => (
+        <TagChip key={'r' + r} tag={r} mode="read" />
+      ))}
+    </span>
+  );
+}

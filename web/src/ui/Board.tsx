@@ -7,6 +7,7 @@ import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
 import { fx } from './Fx';
+import { Term } from './Term';
 
 const C = 32; // cell size: one 16px pixel icon sits at 1:1 in the middle
 const M = 14; // margin for coordinates
@@ -678,7 +679,7 @@ function Legend({ view }: { view: View }) {
   // Only what this map can show: no surges, garrisons or rifts before their systems open.
   const threat = !!view.threat;
   const rifts = view.tiles.some((x) => x.terrain === 'rift' && (x.revealed || x.owned));
-  const row = (swatch: React.ReactNode, text: string) => (
+  const row = (swatch: React.ReactNode, text: React.ReactNode) => (
     <span>
       {swatch}
       {text}
@@ -749,7 +750,7 @@ function Legend({ view }: { view: View }) {
           <rect x="7" y="4" width="2" height="5" fill={COL.ink} />
           <rect x="7" y="10" width="2" height="2" fill={COL.ink} />
         </Swatch>,
-        t('board.legend.alert'),
+        <Term id="word.alert">{t('board.legend.alert')}</Term>,
       )}
       {threat && row(
         <Swatch>
@@ -770,7 +771,7 @@ function Legend({ view }: { view: View }) {
           <rect x="0" y="6" width="16" height="4" fill={COL.sunk} />
           <rect x="1" y="7" width="9" height="2" fill={COL.good} />
         </Swatch>,
-        t('board.legend.warden'),
+        <Term id="word.warden">{t('board.legend.warden')}</Term>,
       )}
       {(view.squads.length > 1 || shows(view, 'routes')) && row(
         <Swatch>

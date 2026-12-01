@@ -197,15 +197,11 @@ export function squadColor(view: View, squadId: number): string {
   return SQUAD_HEX[i % SQUAD_HEX.length] ?? 'var(--ink-2)';
 }
 
-/** Tag colours; the values live in style.css (--tag-*). */
-export const TAG_HEX: Record<Tag, string> = {
-  shock: 'var(--tag-shock)',
-  mark: 'var(--tag-mark)',
-  overload: 'var(--tag-overload)',
-  erosion: 'var(--tag-erosion)',
-  shield: 'var(--tag-shield)',
-  fortify: 'var(--tag-fortify)',
-};
+/** Tag colours: a state tag's lives in style.css (`--tag-<id>`); an origin tag (no colour of its
+ *  own) takes the brass. Any tag id works: the table is read from the content (`Term.tsx`). */
+export const TAG_HEX: Record<Tag, string> = new Proxy({} as Record<Tag, string>, {
+  get: (_, id) => `var(--tag-${String(id)}, var(--hazard-lit))`,
+});
 
 /** Short name of a workspace page, for breadcrumbs. */
 export function pageLabel(view: View, s: Sheet): string {
@@ -232,38 +228,8 @@ export function pageLabel(view: View, s: Sheet): string {
 // ---------------------------------------------------------------------------
 // Small components
 
-export function TagChip({ tag, n, mode }: { tag: Tag; n?: number; mode?: 'read' | 'write' | 'solid' }) {
-  const { game } = useCtx();
-  const def = game.content.tags.find((d) => d.id === tag);
-  const cls = 'chip' + (mode === 'read' ? ' read' : '') + (mode === 'solid' ? ' solid' : '');
-  const style = mode === 'solid' ? { background: TAG_HEX[tag] } : { color: TAG_HEX[tag] };
-  const title =
-    (def ? t('common.tag.title', { name: def.name, desc: def.desc }) : tag) +
-    (mode === 'read' ? t('common.tag.read') : mode === 'write' ? t('common.tag.write') : '');
-  return (
-    <span className={cls} style={style} title={title}>
-      <Icon id={`tag-${tag}`} size={16} />
-      {def?.name ?? tag}
-      {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
-    </span>
-  );
-}
-
-/** "Reads" and "writes" tag rows: how a trait, skill or enemy plugs into the tag web. */
-export function TagIO({ reads, writes }: { reads: Tag[]; writes: Tag[] }) {
-  if (!reads.length && !writes.length) return null;
-  return (
-    <span className="row wrap" style={{ gap: 4 }}>
-      {writes.map((w) => (
-        <TagChip key={'w' + w} tag={w} mode="write" />
-      ))}
-      {reads.length ? <span className="faint tiny">{t('common.tag.reads')}</span> : null}
-      {reads.map((r) => (
-        <TagChip key={'r' + r} tag={r} mode="read" />
-      ))}
-    </span>
-  );
-}
+// The tag chip and the 带/读 rows live with the glossary card they open (`Term.tsx`).
+export { TagChip, TagIO } from './Term';
 
 export function Cost({ cost, have }: { cost: Resources; have?: Resources }) {
   const parts = resKeys().filter((k) => (cost[k] ?? 0) > 0);

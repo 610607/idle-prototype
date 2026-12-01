@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../engine/client';
 import { BoardIcon } from '../icons';
 import { xy } from '../board';
-import { TAGS } from '../types';
 import type { BattleReport, LogEntry, Outcome, SquadView, Tag, TripView, View } from '../types';
 import { t as tr } from '../i18n';
 import { fx, reducedMotion } from './Fx';
@@ -241,11 +240,13 @@ function isRx(e: LogEntry): boolean {
 const announced = new Set<string>();
 
 /** The most stacks of each tag anyone on a side carries (the shield has its own bar). */
-function tagsOf(snap: LogEntry['snap'], side: 'ally' | 'enemy'): [Tag, number][] {
+function tagsOf(game: Game, snap: LogEntry['snap'], side: 'ally' | 'enemy'): [Tag, number][] {
   const out: [Tag, number][] = [];
   if (!snap) return out;
-  TAGS.forEach((tag, k) => {
-    if (tag === 'shield') return;
+  // A fighter's stacks are numbered by the state tags, in tag order (`content.tags`).
+  game.content.tags.filter((d) => d.family === 'state').forEach((d, k) => {
+    const tag = d.id;
+    if (d.backed_by) return;
     let n = 0;
     for (const u of snap) if (u.side === side && u.alive && !u.fixture) n = Math.max(n, u.tags[k] ?? 0);
     if (n > 0) out.push([tag, n]);
@@ -413,9 +414,9 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
         }
         return 0;
       };
-      allyTags = tagsOf(snap, 'ally');
+      allyTags = tagsOf(game, snap, 'ally');
       allyDrop = dropFor('ally');
-      const enemyTags = tagsOf(snap, 'enemy');
+      const enemyTags = tagsOf(game, snap, 'enemy');
       // Lunge toward the enemy on our own hits.
       if (!calm && report && cur >= 0) {
         const e = report.log[cur]!;

@@ -426,8 +426,6 @@ button.link:hover span { text-decoration: underline; }
 .callout .num { color: var(--tone, var(--ink)); font-size: 18px; }
 
 /* research: what a card does for the squads now, and the gain once it is picked */
-.impact { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 2px; font-size: 12px; overflow-wrap: anywhere; }
-.impact .idle { color: var(--ink-3); }
 @keyframes gain-in { from { transform: scaleY(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
 .gainbar { flex-direction: column; align-items: stretch; gap: 4px; --tone: var(--good); animation: gain-in 0.22s steps(5) both; transform-origin: top; margin-bottom: 8px; }
 .gainbar .delta { overflow-wrap: anywhere; }
@@ -1394,3 +1392,34 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
 .debug-panel .section-body { display: flex; flex-direction: column; gap: 8px; }
 .debug-panel select { max-width: 100%; }
 .debug-input { width: 100%; font: inherit; font-size: 12.5px; border: 1px solid var(--line-2); background: var(--sunk); padding: 4px 6px; color: var(--ink); }
+
+/* ---------------------------------------------------------------------------
+   词条卡 and tag chips (docs/design-v2-one-vocabulary.md): an origin tag has a square frame, a
+   state tag a round one; 带 is a plug (filled), 读 a socket (hollow), grey while nobody can give
+   the tag now. */
+.chip.tag { cursor: pointer; border-width: 1.5px; border-color: currentColor; background: transparent; }
+.chip.tag.fam-state { border-radius: 999px; }
+.chip.tag.fam-origin { border-radius: 2px; }
+.chip.tag.io-write { background: color-mix(in srgb, currentColor 26%, transparent); border-style: solid; }
+.chip.tag.io-read { background: transparent; border-style: solid; box-shadow: inset 0 0 0 1.5px var(--bg); }
+.chip.tag.io-read.off { color: var(--ink-3) !important; border-style: dashed; opacity: 0.7; }
+.chip.tag.solid { border-color: transparent; }
+.chip.tag:focus-visible, .term:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
+.tag-io { min-width: 0; }
+.term { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
+.term.plain { text-decoration: none; }
+.term-veil { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.18); display: flex; align-items: flex-end; justify-content: center; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+.term-card {
+  width: 100%; max-width: 420px; max-height: 56vh; display: flex; flex-direction: column; min-height: 0;
+  background: var(--panel); border: 1px solid var(--line-2); border-radius: 16px; box-shadow: var(--lamp);
+  animation: line-in 0.18s ease-out both;
+}
+.term-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--line); }
+.term-head .flip { transform: scaleX(-1); }
+.term-body { overflow-y: auto; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.term-lines { margin: 0; padding-left: 18px; }
+.term-group { display: flex; flex-direction: column; gap: 4px; }
+.term-row { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); display: flex; flex-direction: column; gap: 2px; }
+.term-row.unseen { background: transparent; border-style: dashed; }
+@media (min-width: 901px) { .term-veil { justify-content: flex-end; padding-right: 16px; } }
+@media (prefers-reduced-motion: reduce) { .term-card { animation: none; } }

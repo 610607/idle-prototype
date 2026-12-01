@@ -5,6 +5,7 @@ import type { ArmoryView, HintView, OpView, PendingView, TideView } from '../typ
 import { WASH } from './Board';
 import { resIcon, resKeys, resName, resWith } from '../resources';
 import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, TagIO, useCtx } from './common';
+import { openTerm, Term } from './Term';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
@@ -431,7 +432,9 @@ export function TideRows({ rows }: { rows: TideView[] }) {
           <th>{t('panels.tide.col_time')}</th>
           <th>{t('panels.tide.col_tile')}</th>
           <th>{t('panels.tide.col_result')}</th>
-          <th>{t('panels.tide.col_warden')}</th>
+          <th>
+            <Term id="word.warden">{t('panels.tide.col_warden')}</Term>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -652,7 +655,7 @@ export function DistrictsPanel() {
             {d.specialty?.length ? (
               <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {d.specialty.map((sp) => (
-                  <span key={sp.id} className="chip" title={t('panels.districts.specialty_hint')}>
+                  <span key={sp.id} className="chip term plain" title={t('panels.districts.specialty_hint')} onClick={() => openTerm('tag.' + sp.id, true)}>
                     {sp.tier > 0
                       ? t('panels.districts.specialty_tier', { name: sp.name, count: sp.count, tier: sp.tier })
                       : t('panels.districts.specialty_count', { name: sp.name, count: sp.count, next: sp.next ?? sp.count })}
@@ -677,7 +680,9 @@ export function DistrictsPanel() {
             </div>
             {d.owned ? (
               <div className="row small">
-                <span className="faint">{t('panels.districts.trust')}</span>
+                <Term id="word.trust">
+                  <span className="faint">{t('panels.districts.trust')}</span>
+                </Term>
                 <div className="grow">
                   <Bar value={d.trust} max={100} tone={d.trust >= 60 ? 'good' : d.trust < 35 ? 'bad' : undefined} />
                 </div>

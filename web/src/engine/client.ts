@@ -8,6 +8,7 @@ import { setResources } from '../resources';
 import type {
   RoutineView,
   ImpactView,
+  Glossary,
   AdvancePreview,
   Balance,
   BattleReport,
@@ -277,6 +278,11 @@ export class Game {
   }
 
   /** 研究三选一每张牌对现在的队伍有什么影响 (engine `client/impact.rs`); empty without offers. */
+  /** 词条 (engine `client/glossary.rs`): every card's content, and which tags someone can give. */
+  glossary(): Glossary {
+    return JSON.parse(this.engine.glossary()) as Glossary;
+  }
+
   researchImpact(): ImpactView {
     return JSON.parse(this.engine.research_impact()) as ImpactView;
   }

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { BattleReport as Report, LogEntry, SnapUnit, Tag } from '../types';
-import { TAGS } from '../types';
+import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
 import { OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
+import { shieldLike, stateTags, Term } from './Term';
 
 export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
   const report = useMemo(load, [load]);
@@ -185,6 +185,7 @@ function Field({ snap, actor, target }: { snap: SnapUnit[]; actor?: string; targ
 }
 
 function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: string }) {
+  const { game } = useCtx();
   if (u.fixture) {
     return (
       <div className={'unit ally fixture' + (actor === u.name ? ' actor' : '')} title={t('report.unit.fixture_title')}>
@@ -217,7 +218,7 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
       </div>
       <div className="tags">
         {u.shield > 0 ? <span className="chip tiny">{t('report.unit.shield', { n: u.shield })}</span> : null}
-        {TAGS.map((t, k) => (u.tags[k] ?? 0) > 0 && t !== 'shield' ? <TagChip key={t} tag={t as Tag} n={u.tags[k]} /> : null)}
+        {stateTags(game).map((d, k) => ((u.tags[k] ?? 0) > 0 && !shieldLike(d) ? <TagChip key={d.id} tag={d.id} n={u.tags[k]} /> : null))}
         {u.pp > 0 ? <span className="faint tiny">PP {u.pp}</span> : null}
       </div>
     </div>
@@ -256,7 +257,7 @@ function Summary({ report }: { report: Report }) {
       </table>
       <div className="row wrap small" style={{ gap: 6, marginTop: 6 }}>
         <span className="muted">{t('report.stats.tags')}</span>
-        {game.content.tags.map((t, k) =>
+        {stateTags(game).map((t, k) =>
           report.applied[k] || report.consumed[k] ? (
             <span key={t.id} className="row" style={{ gap: 2 }}>
               <TagChip tag={t.id} />
@@ -279,9 +280,11 @@ function ReactionLine({ reactions }: { reactions: [string, number][] }) {
       <Icon id="trait-resonance" size={14} />
       <span className="muted">{t('report.reactions')}</span>
       {reactions.map(([id, n]) => (
-        <span key={id} className="chip">
-          {name(id)} <span className="num">×{n}</span>
-        </span>
+        <Term key={id} id={'reaction.' + id} plain>
+          <span className="chip">
+            {name(id)} <span className="num">×{n}</span>
+          </span>
+        </Term>
       ))}
     </div>
   );
