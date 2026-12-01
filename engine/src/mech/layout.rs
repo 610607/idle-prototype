@@ -124,32 +124,24 @@ fn standing(cy: &crate::mech::state::Cycle) -> BTreeMap<u16, &'static str> {
 }
 
 /// What a building of `def` on `tile` is worth for 自动摆放, in basis points of its output: its
-/// old plot (`former_bonus_bp`; it also counts twice toward the district's specialty) and its
-/// 邻格联动 with the buildings `at` holds on its four sides.
+/// old plot (the reaction table's 同格 rows; the plot also gives it a layer toward the district's
+/// stacks) and its 邻格联动 (the 相邻 rows) with the buildings `at` holds on its four sides.
 fn worth(
     cy: &crate::mech::state::Cycle,
     at: &BTreeMap<u16, &'static str>,
     tile: u16,
     def: &crate::data::FacilityDef,
 ) -> i64 {
-    let mut v = 0;
-    if cy.old_use(tile, &def.id).is_some() {
-        v += crate::data::balance().former_bonus_bp as i64;
-    }
-    for r in crate::mech::specialty::rules(cy)
-        .iter()
-        .filter(|r| def.tags.contains(&r.of))
-    {
-        let near = board::neighbors(tile).any(|n| {
-            at.get(&n)
-                .and_then(|f| content().facility(f))
-                .is_some_and(|f| f.tags.contains(&r.near))
-        });
-        if near {
-            v += r.output_bp as i64;
-        }
-    }
-    v
+    let near = |n: u16| {
+        at.get(&n)
+            .and_then(|f| content().facility(f))
+            .map_or(&[][..], |f| f.tags.as_slice())
+    };
+    crate::mech::reactions::plot_bp(cy, tile, def) as i64
+        + crate::mech::reactions::links_with(cy, tile, def, near)
+            .iter()
+            .map(|l| l.output_bp as i64)
+            .sum::<i64>()
 }
 
 /// The worth of every building in `at` (see [`worth`]).
@@ -339,7 +331,7 @@ pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
     };
     let tier = cy
         .district_of(tile)
-        .map(|d| crate::mech::specialty::of(cy, d))
+        .map(|d| crate::mech::reactions::stacks(cy, d))
         .into_iter()
         .flatten()
         .filter(|l| def.tags.contains(&l.tag))

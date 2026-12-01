@@ -244,13 +244,13 @@ impl Pace {
         let score = sim::cycle_results(&e.state).total;
         m.insert(format!("score.h{h}"), Some(score as f64));
         m.insert(format!("ops.h{h}"), Some(cy.roster_size() as f64));
-        let tiers = idle_engine::mech::specialty::tiers(cy);
+        let tiers = idle_engine::mech::reactions::tiers(cy);
         m.insert(format!("city.specialty.h{h}"), Some(tiers as f64));
         let links: i32 = cy
             .owned_tiles()
             .filter_map(|t| {
                 let def = idle_engine::data::content().facility(cy.facility_on(t)?)?;
-                (!def.output.is_empty()).then(|| idle_engine::mech::specialty::links(cy, t, def))
+                (!def.output.is_empty()).then(|| idle_engine::mech::reactions::links(cy, t, def))
             })
             .flatten()
             .map(|l| l.output_bp.signum())

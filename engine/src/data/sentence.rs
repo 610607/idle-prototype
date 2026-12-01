@@ -635,7 +635,7 @@ mod tests {
             .skills
             .values()
             .map(|s| &s.rule)
-            .chain(c.reactions.iter().map(|r| &r.rule))
+            .chain(c.battle_rows().map(|(_, s)| s))
             .chain(c.traits.values().flat_map(|t| &t.effects))
             .chain(c.equipment.iter().flat_map(|e| &e.effects))
             .chain(c.doctrines.iter().flat_map(|d| &d.effects))

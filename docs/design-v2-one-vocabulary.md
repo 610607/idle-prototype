@@ -233,7 +233,21 @@
 - `tags.json` 加了五条归属类标签：`works` 工坊、`medical` 医疗、`academic` 学术、`guard` 守备、`market` 市集（id 沿用原来的类别名）。名字从 `category.<id>.name` 挪到 `tag.<id>.name`，各加一句说明。图标暂时借用同类建筑的（`fac-*`），等界面那一步画。
 - **建筑**：`facilities.json` 的 `"category": "works"` 改成 `"tags": ["works"]`（可以带不止一个）。读入后在设施定义 `FacilityDef::tags` 和定义表 `EntityDef::origins` 里；局面上问一格的建筑带什么标签是 `Cycle::building_tags`。建筑实体自己的 `tags` 不重复存，出身跟着定义走。
 - **地块**：曾经的用途仍然记着是哪一种建筑（`Tile::former`：界面要显示“曾是诊所”，解锁条件要数“占下几块曾是诊所的地”），同时地块实体的 `tags`（`kernel::entity::Entity::tags`，以前一直空着）带上那种建筑的归属类标签。两样一起写：铺地图时（`Cycle::set_tiles`）、固定地图后来才铺开的地块（`mapgen::open`）和 `Cycle::set_former`。读是 `Cycle::plot_tags`。曾是民居的地块没有标签。
-- 原来读类别的地方都改成读标签：街区专精（按标签数）、邻格联动（`balance.json` 的 `adjacency` 读成标签）、建筑升级要的档、自动摆放的估值、文字版的邻格预估、地图校验。旧址对口（产出加成、专精里多算一座）改成问 `Cycle::old_use`：建筑和脚下地块带同一个标签，**并且地块曾经就是这种建筑**才算。后半句是为了不改玩法留的：现在废材站盖在曾是工坊的地上不算对口，虽然两者都是工坊类。
+- 原来读类别的地方都改成读标签：街区专精（按标签数）、邻格联动（`balance.json` 的 `adjacency` 读成标签）、建筑升级要的档、自动摆放的估值、文字版的邻格预估、地图校验。旧址对口（产出加成、专精里多算一座）改成问 `Cycle::old_use`（1c 里并进反应表的“同格”行，这个函数没有了）：建筑和脚下地块带同一个标签，**并且地块曾经就是这种建筑**才算。后半句是为了不改玩法留的：现在废材站盖在曾是工坊的地上不算对口，虽然两者都是工坊类。
 - 视图不变：设施的 `category`（给客户端时写第一个标签的 id）、可建列表里的类别名、街区专精、邻格联动、地块的 `former` 都是原来的字段和内容。
 - 存档：地块实体多了 `tags`，`SAVE_VERSION` 29 → 30，旧存档作废。
 - 这一版队员和敌人不带归属类标签。没有归属类标签的建筑（现在没有）也就没有旧址对口。
+
+### 1c 反应表每行写场合，邻格联动和街区专精是表里的行
+
+- `reactions.json` 每行必写场合 `"at"`：`target` 同一目标身上（原来的六条战斗反应，句式不变）、`tile` 同格（建筑和脚下的地块）、`adjacent` 相邻（建筑和四边的建筑）、`stacked` 叠到门槛（正式街区里一个标签的层数）。“路过”还没有。读入后是 `data::ReactionDef { id, dormant, row: ReactionRow }`，`Content::rows(场合)` 按表里的先后给出一个场合的行。
+- 行分两种。**碰**：两个标签相遇，这一边得到 `do` 里写的东西。**给**：这个场合下那一边把碰上的标签给这一边几层（`give`）。城市里三种场合的 `do` 都是常驻的修正（`modify`），新加三种：`output`（建筑产出的万分比）、`trust`（街区信任）、`militia`（街区民兵强度的万分比）。
+- **相邻**（原 `balance.json` 的 `adjacency`，三行）：`{"id": "works_by_market", "at": "adjacent", "meet": ["works", "market"], "do": [{"verb": "modify", "what": "output", "bp": 1000}]}`。`meet` 的前一个是这一边带的标签，后一个是邻居带的；一行算一次。
+- **叠到门槛**（原 `balance.json` 的 `specialty`，五个标签各两档）：一档一行，`{"id": "guard_1", "at": "stacked", "tag": "guard", "reach": 2, "do": [{"verb": "modify", "what": "trust", "n": 3}, {"verb": "modify", "what": "militia", "bp": 1500}]}`。同一个标签的几行门槛递增，只算到了的最高一档；`output` 给街区里带这个标签的建筑，`trust`、`militia` 给街区。街区面板里几条专精的先后是标签在表里第一次出现的先后（和原来一样：学术、守备、市集、医疗、工坊）。
+- **同格**（原来写在代码里的旧址对口）：两行，都带 `"was_this": true`（地块曾经就是这种建筑才算，1b 里说的那半句）。给：`{"id": "old_plot_layer", "at": "tile", "meet": "same", "was_this": true, "give": 1}`，地块把标签给建筑一层，所以对口的建筑在街区里算两层。碰：`old_plot`，产出加成。加成的数还在 `balance.json`（`former_bonus_bp`，网页和文字版的说明也读它），表里写成 `{"balance": "former_bonus_bp"}`，读表时换成数（`eval --patch` 改它照样生效）。
+- **地图自己的行**：教学地图原来自带一张邻格联动表（比默认多一条“工坊挨工坊”）。现在这一条也在反应表里，带 `"dormant": true`（默认不开），地图用 `"reactions": ["works_by_works"]` 点名打开。`maps.json` 的 `adjacency` 字段没有了。
+- **执行**：`balance.json` 的 `adjacency`、`specialty` 两张表和 `mech/specialty.rs` 删掉了。城市里三种场合的行都由 `mech/reactions.rs` 读（`plot_bp`、`links`、`stacks`），算产出、信任、民兵、建筑升级要的档、自动摆放估值、文字版邻格预估的地方都来问它。战斗里的行仍然是句式，标签落到单位身上时由事件总线执行（`mech/listen.rs` 的 `reaction_row`），从同一张表里取 `target` 场合的行。图鉴、套路只列战斗里的行。
+- 读内容时的校验：城市里的行只能点归属类标签；一行要么给、要么碰；同一个标签的门槛要递增；地图点名的行必须是 `dormant` 的。
+- 城市里的行这一版没有名字和说明（`locales/` 里没加），玩家看到的仍然是街区面板的专精、建筑上的邻格联动和旧址加成，文字和视图字段都没变。等词条卡那一步再给。
+- 存档结构没变（`SAVE_VERSION` 仍是 30）。
+- 评估工具：指标（`city.specialty.h{N}`、邻格联动的读数）和机器人照旧，只是改成问 `mech::reactions`。专精和邻格联动的数不在 `balance.json` 里了，`eval pace --patch` 改不到它们，要改就改 `reactions.json`。

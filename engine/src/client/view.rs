@@ -371,7 +371,7 @@ pub struct PolicyOption {
     pub reason: Option<String>,
 }
 
-/// 街区专精 of one category in a district (`mech::specialty`).
+/// 街区专精 of one category in a district (`mech::reactions`).
 #[derive(Serialize)]
 pub struct SpecialtyView {
     pub id: String,
@@ -971,9 +971,8 @@ pub fn research_view(state: &GameState) -> ResearchView {
         library: state.org.known_doctrines.iter().filter_map(dv).collect(),
         reactions_on: cy.holds_doctrine(crate::mech::doctrine::hub()),
         codex: c
-            .reactions
-            .iter()
-            .map(|r| {
+            .pairs()
+            .map(|(r, a, b)| {
                 let total = state.org.codex.get(&r.id).copied().unwrap_or(0);
                 let seen = total > 0;
                 CodexEntry {
@@ -983,8 +982,8 @@ pub fn research_view(state: &GameState) -> ResearchView {
                     } else {
                         t!("view.codex.unseen")
                     },
-                    a: tag_chip(r.pair().0),
-                    b: tag_chip(r.pair().1),
+                    a: tag_chip(a),
+                    b: tag_chip(b),
                     seen,
                     text: if seen { r.desc.clone() } else { r.hint.clone() },
                     total,
@@ -2003,7 +2002,7 @@ pub fn build(
                     cy.facility_on(i)
                         .and_then(|f| content().facility(f))
                         .filter(|def| !def.output.is_empty())
-                        .map(|def| crate::mech::specialty::links(cy, i, def))
+                        .map(|def| crate::mech::reactions::links(cy, i, def))
                         .unwrap_or_default()
                         .into_iter()
                         .map(|l| LinkView {

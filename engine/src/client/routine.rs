@@ -326,10 +326,10 @@ pub(crate) fn reaction_name(state: &GameState, id: &str) -> String {
     let seen = state.org.codex.get(id).copied().unwrap_or(0) > 0;
     match c.reaction(id) {
         Some(r) if seen => r.name.clone(),
-        Some(r) => {
-            let (a, b) = r.pair();
-            t!("view.routine.pair", a = a.name(), b = b.name())
-        }
+        Some(r) => match r.pair() {
+            Some((a, b)) => t!("view.routine.pair", a = a.name(), b = b.name()),
+            None => r.name.clone(),
+        },
         None => id.to_string(),
     }
 }
@@ -364,13 +364,9 @@ pub fn routine_view(state: &GameState) -> RoutineView {
         .map(|x| routine_entry(state, x, &openers))
         .collect();
     let rest = c
-        .reactions
-        .iter()
-        .filter(|x| !r.formed.iter().chain(&r.half).any(|y| y.reaction == x.id))
-        .map(|x| {
-            let (a, b) = x.pair();
-            entry(state, &x.id, a, b)
-        })
+        .pairs()
+        .filter(|(x, ..)| !r.formed.iter().chain(&r.half).any(|y| y.reaction == x.id))
+        .map(|(x, a, b)| entry(state, &x.id, a, b))
         .collect();
     RoutineView {
         open: r.open,

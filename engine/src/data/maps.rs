@@ -175,9 +175,9 @@ pub struct MapDef {
     /// 正式街区的上限 on this map, in place of `balance.json`'s `zoning`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zoning: Option<Zoning>,
-    /// 邻格联动 on this map, in place of `balance.json`'s `adjacency`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub adjacency: Option<Vec<super::Adjacency>>,
+    /// Rows of the reaction table that are off by default (`dormant`) and on on this map.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reactions: Vec<String>,
     /// 建筑升级 prices and gains on this map, in place of `balance.json`'s `building_upgrade`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub building_upgrade: Option<super::BuildingUpgrade>,
@@ -554,13 +554,11 @@ impl MapDef {
                 errs.push(format!("{ctx}: unknown policy {p}"));
             }
         }
-        if let Some(rules) = &self.adjacency {
-            for r in rules {
-                if !c.facilities.iter().any(|f| f.tags.contains(&r.of))
-                    || !c.facilities.iter().any(|f| f.tags.contains(&r.near))
-                {
-                    errs.push(format!("{ctx}: adjacency names a tag no building carries"));
-                }
+        for id in &self.reactions {
+            if !c.reaction(id).is_some_and(|r| r.dormant) {
+                errs.push(format!(
+                    "{ctx}: {id} is not a reaction row waiting to be switched on"
+                ));
             }
         }
         if let Some(u) = &self.building_upgrade {

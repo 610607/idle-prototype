@@ -549,7 +549,7 @@ impl Bot {
             let def = idle_engine::data::content().facility(f);
             let linked = |i: u16| {
                 def.map_or(0, |def| {
-                    idle_engine::mech::specialty::links(&e.state.cycle, i, def)
+                    idle_engine::mech::reactions::links(&e.state.cycle, i, def)
                         .iter()
                         .map(|l| l.output_bp)
                         .sum::<i32>()

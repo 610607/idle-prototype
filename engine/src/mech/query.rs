@@ -289,17 +289,6 @@ impl Cycle {
         }
     }
 
-    /// 旧址对口: the origin tag a building of definition `def` on this plot shares with the plot,
-    /// when the plot used to be that very kind of building (none otherwise: another building
-    /// with the same tag does not count).
-    pub fn old_use(&self, i: u16, def: &str) -> Option<Tag> {
-        if self.tile(i).former.as_deref() != Some(def) {
-            return None;
-        }
-        let own = &content().def(def)?.origins;
-        self.plot_tags(i).find(|t| own.contains(t))
-    }
-
     /// Owned: the tile is in the faction's territory.
     #[inline]
     pub fn is_owned(&self, i: u16) -> bool {

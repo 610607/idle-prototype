@@ -56,9 +56,9 @@ pub struct DistrictCalc {
     pub trust_target: i32,
     /// Catalog key of each factor and its trust; the view renders the text.
     pub trust_factors: Vec<(&'static str, i32)>,
-    /// 街区专精 (`mech::specialty`).
+    /// 街区专精 (`mech::reactions`: the origin tags stacked in the district).
     #[serde(skip)]
-    pub specialty: Vec<crate::mech::specialty::Line>,
+    pub specialty: Vec<crate::mech::reactions::Line>,
     /// Talent gained per hour x100, per profession.
     pub talent_rate: BTreeMap<String, i32>,
     /// Residents gained per hour x10000 (0 when housing is full).
@@ -191,9 +191,9 @@ pub fn calc(state: &GameState) -> EconCalc {
     };
 
     // 3. Output.
-    let specialty: BTreeMap<u16, Vec<crate::mech::specialty::Line>> = cy
+    let specialty: BTreeMap<u16, Vec<crate::mech::reactions::Line>> = cy
         .districts()
-        .map(|d| (d.id, crate::mech::specialty::of(cy, d.id)))
+        .map(|d| (d.id, crate::mech::reactions::stacks(cy, d.id)))
         .collect();
     for f in fac.iter_mut() {
         let def = c.facility(&f.facility).unwrap();
@@ -213,18 +213,16 @@ pub fn calc(state: &GameState) -> EconCalc {
                 bonus += *p.resource_bp.get(k).unwrap_or(&0) as i64;
                 bonus += *p.facility_bp.get(&f.facility).unwrap_or(&0) as i64;
             }
-            bonus += crate::mech::specialty::output_bp(&specialty[&d.id], def) as i64;
+            bonus += crate::mech::reactions::output_bp(&specialty[&d.id], def) as i64;
             // 邻格联动: what stands on the four sides.
-            bonus += crate::mech::specialty::links(cy, f.tile, def)
+            bonus += crate::mech::reactions::links(cy, f.tile, def)
                 .iter()
                 .map(|l| l.output_bp as i64)
                 .sum::<i64>();
             // 建筑升级: each level above the first.
             bonus += crate::mech::layout::grade_bp(cy, f.tile);
-            // 旧址对口: the plot used to be this very kind of building.
-            if cy.old_use(f.tile, &f.facility).is_some() {
-                bonus += b.former_bonus_bp as i64;
-            }
+            // 旧址对口: the plot under it used to be this very kind of building.
+            bonus += crate::mech::reactions::plot_bp(cy, f.tile, def) as i64;
             // Markets boost their own district.
             for t in cy.district_tiles(d.id) {
                 let (tt, held) = cy.plot(t);
@@ -336,7 +334,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             factors.push(("trust.garrison", 3));
         }
         dc.specialty = specialty.get(&d.id).cloned().unwrap_or_default();
-        let special = crate::mech::specialty::trust(&dc.specialty);
+        let special = crate::mech::reactions::trust(&dc.specialty);
         if special > 0 {
             factors.push(("trust.specialty", special));
         }

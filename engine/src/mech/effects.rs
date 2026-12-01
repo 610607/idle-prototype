@@ -285,12 +285,12 @@ impl<'a> Battle<'a> {
                     .tag(new),
             );
             // The table in file order; the first row that fits this tag is the one that happens.
-            let Some(r) = self.reaction_row(&ev) else {
+            let Some((r, rule)) = self.reaction_row(&ev) else {
                 continue;
             };
-            let (ra, rb) = r.pair();
+            let Some((ra, rb)) = r.pair() else { continue };
             let mut cx = Cx::new(Mode::Row, actor, target).at(Some(cause), depth);
-            self.perform(&mut cx, &r.rule.then);
+            self.perform(&mut cx, &rule.then);
             consumed.extend(cx.consumed.iter().copied());
             added.extend(cx.applied.iter().copied());
             let (n, parts) = (cx.n, cx.bits);

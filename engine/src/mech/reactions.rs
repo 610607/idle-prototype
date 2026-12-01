@@ -1,0 +1,433 @@
+//! 反应表在城市里的读法（`reactions.json`，docs/design-v2-one-vocabulary.md）。战斗里的行
+//! （同一目标身上）是句式，标签落到单位身上时由事件总线执行（`mech::listen`）；这里读其余
+//! 三种场合的行，它们的结果都是常驻的修正（`modify`），算产出、信任、民兵的地方来问：
+//!
+//! - 同格：建筑和脚下的地块。“给”的行让地块把它带的标签给建筑一层（算进街区的层数），
+//!   “碰”的行给建筑产出。
+//! - 相邻：建筑和四边的建筑，一行算一次。
+//! - 叠到门槛：正式街区里一个标签的层数到了哪一档，这一档给带这个标签的建筑（产出）或者
+//!   整个街区（信任、民兵）。边街不叠。
+//!
+//! 警戒中的地块上的建筑不算数。
+
+use crate::data::sentence::{Modifier, Outcome};
+use crate::data::{content, FacilityDef, Occasion, ReactionDef, ReactionRow, Tag, Touch};
+use crate::mech::state::Cycle;
+
+/// What a row's standing modifiers add up to.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Gain {
+    output_bp: i32,
+    trust: i32,
+    militia_bp: i32,
+}
+
+fn gain(then: &[Outcome]) -> Gain {
+    let mut g = Gain::default();
+    for o in then {
+        match o {
+            Outcome::Modify(Modifier::Output { bp }) => g.output_bp += bp,
+            Outcome::Modify(Modifier::Trust { n }) => g.trust += n,
+            Outcome::Modify(Modifier::Militia { bp }) => g.militia_bp += bp,
+            _ => {}
+        }
+    }
+    g
+}
+
+/// The rows of one occasion that are in force this cycle: every row that is not `dormant`, and
+/// the dormant ones the fixed map switches on.
+fn rows(cy: &Cycle, at: Occasion) -> impl Iterator<Item = &'static ReactionDef> + '_ {
+    let on: &'static [String] = cy
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .map_or(&[], |m| m.reactions.as_slice());
+    content()
+        .rows(at)
+        .filter(move |r| !r.dormant || on.contains(&r.id))
+}
+
+/// The origin tags of the building working on a tile of ours (none on a tile in alert).
+fn tags_on(cy: &Cycle, tile: u16) -> &'static [Tag] {
+    if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) || cy.is_alert(tile) {
+        return &[];
+    }
+    cy.building_tags(tile)
+}
+
+// ---- 同格 ----
+
+/// The tile rows a building of `def` meets on `tile`, with the plot's tag each one meets.
+fn on_plot<'a>(
+    cy: &'a Cycle,
+    tile: u16,
+    def: &'a FacilityDef,
+) -> impl Iterator<Item = (&'static Touch, Tag)> + 'a {
+    rows(cy, Occasion::Tile).filter_map(move |r| {
+        let ReactionRow::Tile(t) = &r.row else {
+            return None;
+        };
+        if t.was_this && cy.tile(tile).former.as_deref() != Some(def.id.as_str()) {
+            return None;
+        }
+        let tag = t
+            .meet
+            .met(&def.tags, |x| cy.plot_tags(tile).any(|p| p == x))?;
+        Some((t, tag))
+    })
+}
+
+/// 同格: output (basis points) a building of `def` gets from the plot under it.
+pub fn plot_bp(cy: &Cycle, tile: u16, def: &FacilityDef) -> i32 {
+    on_plot(cy, tile, def)
+        .map(|(t, _)| gain(&t.then).output_bp)
+        .sum()
+}
+
+// ---- 相邻 ----
+
+/// One 邻格联动 in force: the neighbour that causes it and what it does to the output.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Link {
+    pub near: u16,
+    /// The neighbour's tag that does it.
+    pub tag: Tag,
+    pub output_bp: i32,
+}
+
+/// 相邻: what a building of `def` gets on `tile` when `near` says what tags stand on each of its
+/// four sides, one link per row.
+pub fn links_with<F>(cy: &Cycle, tile: u16, def: &FacilityDef, near: F) -> Vec<Link>
+where
+    F: Fn(u16) -> &'static [Tag],
+{
+    rows(cy, Occasion::Adjacent)
+        .filter_map(|r| {
+            let ReactionRow::Adjacent(t) = &r.row else {
+                return None;
+            };
+            crate::data::board::neighbors(tile).find_map(|n| {
+                let tag = t.meet.met(&def.tags, |x| near(n).contains(&x))?;
+                Some(Link {
+                    near: n,
+                    tag,
+                    output_bp: gain(&t.then).output_bp,
+                })
+            })
+        })
+        .collect()
+}
+
+/// 相邻: what a building of `def` gets on `tile` from the buildings on its four sides now.
+pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
+    links_with(cy, tile, def, |n| tags_on(cy, n))
+}
+
+// ---- 叠到门槛 ----
+
+/// One origin tag stacked in one district.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line {
+    pub tag: Tag,
+    /// Layers counted: one per building carrying the tag, and what its plot gives it.
+    pub count: i32,
+    /// 0 = none yet; 1.. = the tier reached.
+    pub tier: usize,
+    /// The count the next tier asks for, if there is one.
+    pub next: Option<i32>,
+    pub output_bp: i32,
+    pub trust: i32,
+    pub militia_bp: i32,
+}
+
+/// The origin tags stacked in a district, in the order of the reaction table.
+pub fn stacks(cy: &Cycle, district: u16) -> Vec<Line> {
+    let c = content();
+    if !cy.district(district).formal {
+        return Vec::new();
+    }
+    let mut counts: std::collections::BTreeMap<Tag, i32> = Default::default();
+    for t in cy.district_tiles(district) {
+        if !cy.is_owned(t) || cy.is_alert(t) {
+            continue;
+        }
+        let Some(def) = cy.facility_on(t).and_then(|f| c.facility(f)) else {
+            continue;
+        };
+        for &tag in &def.tags {
+            *counts.entry(tag).or_default() += 1;
+        }
+        // What the plot gives the building.
+        for (row, tag) in on_plot(cy, t, def) {
+            if row.give > 0 {
+                *counts.entry(tag).or_default() += row.give;
+            }
+        }
+    }
+    c.piles()
+        .filter_map(|(tag, tiers)| {
+            let count = *counts.get(&tag)?;
+            let mut line = Line {
+                tag,
+                count,
+                tier: 0,
+                next: None,
+                output_bp: 0,
+                trust: 0,
+                militia_bp: 0,
+            };
+            for r in tiers {
+                let ReactionRow::Stacked(p) = &r.row else {
+                    continue;
+                };
+                if count < p.reach {
+                    line.next = Some(p.reach);
+                    break;
+                }
+                // Only the highest tier reached pays.
+                let g = gain(&p.then);
+                line.tier += 1;
+                (line.output_bp, line.trust, line.militia_bp) =
+                    (g.output_bp, g.trust, g.militia_bp);
+            }
+            Some(line)
+        })
+        .collect()
+}
+
+/// Output bonus (basis points) a district's stacks give this kind of building.
+pub fn output_bp(lines: &[Line], def: &FacilityDef) -> i32 {
+    lines
+        .iter()
+        .filter(|l| def.tags.contains(&l.tag))
+        .map(|l| l.output_bp)
+        .sum()
+}
+
+/// How much stronger a district's militia stands for its stacks (basis points).
+pub fn militia_bp(lines: &[Line]) -> i32 {
+    lines.iter().map(|l| l.militia_bp).sum()
+}
+
+/// Trust a district's stacks add up to.
+pub fn trust(lines: &[Line]) -> i32 {
+    lines.iter().map(|l| l.trust).sum()
+}
+
+/// Tiers reached over all districts (evaluation: how specialised the city is).
+pub fn tiers(cy: &Cycle) -> usize {
+    cy.districts()
+        .map(|d| stacks(cy, d.id).iter().map(|l| l.tier).sum::<usize>())
+        .sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::board;
+    use crate::data::hooks;
+    use crate::data::Meet;
+    use crate::mech::state::{GameState, Terrain};
+    use crate::mech::{commands::apply, intent::Command};
+
+    fn tag(id: &str) -> Tag {
+        Tag::named(id).unwrap()
+    }
+
+    /// The first row of an occasion that is on everywhere.
+    fn row(at: Occasion) -> &'static ReactionDef {
+        content().rows(at).find(|r| !r.dormant).unwrap()
+    }
+
+    /// What the stacked rows of a tag pay at a tier (1..).
+    fn tier(id: &str, n: usize) -> (i32, Gain) {
+        let (_, mut rows) = content().piles().find(|(t, _)| *t == tag(id)).unwrap();
+        match &rows.nth(n - 1).unwrap().row {
+            ReactionRow::Stacked(p) => (p.reach, gain(&p.then)),
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn a_neighbour_with_the_right_tag_links_once() {
+        let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
+        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        // Two city tiles side by side, ours.
+        let city = |s: &GameState, i: u16| {
+            s.cycle
+                .tile_opt(i)
+                .is_some_and(|t| t.terrain == Terrain::City)
+        };
+        let (a, b) = (0..s.cycle.tile_count() as u16)
+            .filter(|i| city(&s, *i))
+            .find_map(|i| board::neighbors(i).find(|n| city(&s, *n)).map(|n| (i, n)))
+            .unwrap();
+        for i in [a, b] {
+            s.cycle.annex(i);
+            s.cycle.tile_mut(i).warden = crate::data::balance().warden_max;
+            s.cycle.set_former(i, None);
+        }
+        let ReactionRow::Adjacent(rule) = &row(Occasion::Adjacent).row else {
+            unreachable!()
+        };
+        let Meet::Pair(mine, theirs) = rule.meet else {
+            unreachable!()
+        };
+        let bp = gain(&rule.then).output_bp;
+        assert!(bp != 0);
+        let kind = |tag: Tag| {
+            content()
+                .facilities
+                .iter()
+                .find(|f| f.tags.contains(&tag))
+                .unwrap()
+        };
+        let (of, near) = (kind(mine), kind(theirs));
+        s.cycle.build(a, &of.id);
+        assert!(links(&s.cycle, a, of).is_empty());
+        s.cycle.build(b, &near.id);
+        let got = links(&s.cycle, a, of);
+        assert_eq!(got.len(), 1);
+        assert_eq!((got[0].near, got[0].tag, got[0].output_bp), (b, theirs, bp));
+        // A neighbour in alert does nothing.
+        s.cycle.tile_mut(b).warden = 0;
+        assert!(links(&s.cycle, a, of).is_empty());
+    }
+
+    #[test]
+    fn a_dormant_row_waits_for_a_map_to_name_it() {
+        let c = content();
+        let asleep: Vec<_> = c.reactions.iter().filter(|r| r.dormant).collect();
+        assert!(!asleep.is_empty());
+        let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
+        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        assert!(rows(&s.cycle, Occasion::Adjacent).all(|r| !r.dormant));
+        let map = c.maps.iter().find(|m| !m.reactions.is_empty()).unwrap();
+        s.cycle.map = Some(map.id.clone());
+        let on: Vec<_> = rows(&s.cycle, Occasion::Adjacent)
+            .filter(|r| r.dormant)
+            .map(|r| r.id.clone())
+            .collect();
+        assert_eq!(on, map.reactions);
+    }
+
+    /// A started game with four owned city plots in one district.
+    fn started() -> (GameState, u16, Vec<u16>) {
+        let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
+        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        let home = board::neighbors(board::hq())
+            .find_map(|i| s.cycle.district_of(i))
+            .unwrap();
+        let mine: Vec<u16> = s
+            .cycle
+            .district_tiles(home)
+            .filter(|i| s.cycle.tile(*i).terrain == Terrain::City)
+            .take(4)
+            .collect();
+        assert_eq!(mine.len(), 4);
+        for &i in &mine {
+            s.cycle.annex(i);
+            s.cycle.tile_mut(i).warden = crate::data::balance().warden_max;
+            s.cycle.set_former(i, None);
+            s.cycle.build(i, hooks::HOUSING);
+        }
+        (s, home, mine)
+    }
+
+    #[test]
+    fn guard_buildings_make_the_militia_stand_stronger() {
+        let (mut s, home, mine) = started();
+        s.cycle.district_mut(home).formal = true;
+        let guard: Vec<_> = content()
+            .facilities
+            .iter()
+            .filter(|f| f.tags.contains(&tag("guard")))
+            .collect();
+        let (reach, pays) = tier("guard", 1);
+        assert!(pays.militia_bp > 0);
+        for &t in mine.iter().take(reach as usize - 1) {
+            s.cycle.build(t, &guard[0].id);
+        }
+        assert_eq!(militia_bp(&stacks(&s.cycle, home)), 0);
+        s.cycle.build(mine[reach as usize - 1], &guard[0].id);
+        assert_eq!(militia_bp(&stacks(&s.cycle, home)), pays.militia_bp);
+        // The same militia fights as more heads.
+        let plain = crate::mech::defense::militia_units(10, 0);
+        let raised = crate::mech::defense::militia_units(10, pays.militia_bp);
+        assert!(raised[0].max_hp > plain[0].max_hp || raised[0].atk > plain[0].atk);
+    }
+
+    #[test]
+    fn a_plot_carries_the_tags_of_what_it_used_to_be() {
+        let (mut s, _, mine) = started();
+        // As the map was laid: every plot with a former use carries that building's tags.
+        let mut seen = 0;
+        for (i, t) in s.cycle.tiles() {
+            let want: Vec<Tag> = t
+                .former
+                .as_deref()
+                .and_then(|f| content().facility(f))
+                .map(|f| f.tags.clone())
+                .unwrap_or_default();
+            assert_eq!(s.cycle.plot_tags(i).collect::<Vec<_>>(), want, "tile {i}");
+            seen += want.len();
+        }
+        assert!(seen > 0);
+        let works = tag("works");
+        s.cycle.set_former(mine[0], Some("scrapyard"));
+        assert_eq!(s.cycle.plot_tags(mine[0]).collect::<Vec<_>>(), vec![works]);
+        // Homes have no tag to leave behind.
+        s.cycle.set_former(mine[0], Some(hooks::HOUSING));
+        assert_eq!(s.cycle.plot_tags(mine[0]).count(), 0);
+        // The tags survive a save.
+        s.cycle.set_former(mine[0], Some("scrapyard"));
+        let json = serde_json::to_string(&s).unwrap();
+        let back: GameState = serde_json::from_str(&json).unwrap();
+        assert_eq!(
+            back.cycle.plot_tags(mine[0]).collect::<Vec<_>>(),
+            vec![works]
+        );
+    }
+
+    #[test]
+    fn a_building_meets_the_plot_it_used_to_stand_on() {
+        let (mut s, _, mine) = started();
+        let c = content();
+        let (yard, shop) = (
+            c.facility("scrapyard").unwrap(),
+            c.facility("workshop").unwrap(),
+        );
+        assert_eq!(plot_bp(&s.cycle, mine[0], yard), 0);
+        s.cycle.set_former(mine[0], Some("scrapyard"));
+        assert_eq!(
+            plot_bp(&s.cycle, mine[0], yard),
+            crate::data::balance().former_bonus_bp
+        );
+        // Another building with the same tag is not what the plot used to be.
+        assert!(shop.tags.contains(&tag("works")));
+        assert_eq!(plot_bp(&s.cycle, mine[0], shop), 0);
+    }
+
+    #[test]
+    fn enough_of_one_tag_reaches_a_tier_and_an_old_plot_gives_one_more_layer() {
+        let (mut s, home, mine) = started();
+        let (reach, pays) = tier("works", 1);
+        assert_eq!(reach, 2);
+        s.cycle.build(mine[0], "scrapyard");
+        let l = stacks(&s.cycle, home);
+        assert_eq!((l[0].count, l[0].tier, l[0].next), (1, 0, Some(reach)));
+        // The same building on a plot that used to be one: the plot gives its layer too.
+        s.cycle.set_former(mine[0], Some("scrapyard"));
+        let l = stacks(&s.cycle, home);
+        assert_eq!((l[0].count, l[0].tier), (2, 1));
+        assert_eq!(l[0].next, Some(tier("works", 2).0));
+        assert_eq!(l[0].output_bp, pays.output_bp);
+        // 边街 do not stack; a tile in alert does not count.
+        s.cycle.district_mut(home).formal = false;
+        assert!(stacks(&s.cycle, home).is_empty());
+        s.cycle.district_mut(home).formal = true;
+        s.cycle.tile_mut(mine[0]).warden = 0;
+        assert!(stacks(&s.cycle, home).is_empty());
+    }
+}

@@ -698,8 +698,7 @@ pub fn routines(state: &GameState) -> Routines {
         open: pools.iter().any(|p| !p.switch.is_empty()),
         ..Routines::default()
     };
-    for r in &c.reactions {
-        let (a, b) = r.pair();
+    for (r, a, b) in c.pairs() {
         let judged: Vec<(&Pool, Vec<Lack>, bool)> = pools
             .iter()
             .map(|p| {
@@ -866,8 +865,7 @@ pub fn unmet(state: &GameState, squad: u32, id: &str) -> Option<Unmet> {
     }
     let pool = Pool::new(Some(squad), things, &w);
     let formed = || {
-        c.reactions.iter().any(|r| {
-            let (a, b) = r.pair();
+        c.pairs().any(|(_, a, b)| {
             let (l, some) = pool.lacks(a, b, &w);
             l.is_empty() && some
         })

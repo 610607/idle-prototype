@@ -807,15 +807,6 @@ struct WorldFile {
     rules: Vec<RuleDef>,
 }
 
-/// 邻格联动: a building of category `of` with a building of category `near` on one of its four
-/// sides makes this much more (or less; basis points). Once per rule, however many neighbours.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Adjacency {
-    pub of: Tag,
-    pub near: Tag,
-    pub output_bp: i32,
-}
-
 /// 建筑升级: what each level above the first costs and how much it adds to the building's
 /// output (basis points, by level reached). A level asks for the same tier of the building's
 /// category in its district.
@@ -823,27 +814,6 @@ pub struct Adjacency {
 pub struct BuildingUpgrade {
     pub costs: Vec<Resources>,
     pub output_bp: Vec<i32>,
-}
-
-/// 街区专精: the counts that reach each tier, and what a tier of each category pays.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Specialty {
-    pub tiers: Vec<i32>,
-    pub categories: BTreeMap<String, Category>,
-}
-
-/// One building category: per tier, the output bonus of its buildings (basis points) and the
-/// trust it gives the district.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Category {
-    #[serde(default)]
-    pub output_bp: Vec<i32>,
-    #[serde(default)]
-    pub trust: Vec<i32>,
-    /// How much stronger the district's militia stands (basis points on its head count in
-    /// battle), per tier.
-    #[serde(default)]
-    pub militia_bp: Vec<i32>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1023,17 +993,13 @@ pub struct Balance {
     pub tide_horizon: i64,
     /// Claim and building prices (`mech::cost`); a fixed map may bring its own.
     pub costs: maps::Costs,
-    /// 旧址对口: output bonus (basis points) of a facility on a plot that used to be one.
+    /// 旧址对口: output bonus (basis points) of a facility on a plot that used to be one (the
+    /// reaction table's `old_plot` row names this number).
     pub former_bonus_bp: i32,
     /// Share (basis points) of a random map's city tiles that have a former use.
     pub former_share_bp: i32,
     /// 正式街区的上限 (`mech::zoning`); a fixed map may bring its own.
     pub zoning: maps::Zoning,
-    /// 街区专精 (`mech::specialty`).
-    pub specialty: Specialty,
-    /// 邻格联动 (`mech::specialty::links`): what a building of one category gets from standing
-    /// next to one of another.
-    pub adjacency: Vec<Adjacency>,
     /// 建筑升级 (`mech::layout::upgrade`).
     pub building_upgrade: BuildingUpgrade,
     /// Full warden: a tile can be claimed, counter-attacks restore towards it.
@@ -1180,32 +1146,241 @@ impl Default for ScoreDef {
 }
 
 /// Two different tags meeting on one enemy (prototype, see docs/gameplay-exploration.md).
+/// 反应表的一行（`reactions.json`，docs/design-v2-one-vocabulary.md）。同一张表管战斗里两个
+/// 标签在一个单位身上相遇，也管城市里建筑和地块、建筑和邻居、一个街区里叠起来的归属类标签。
+/// 每行写明场合（`at`）；行分两种：“碰”（两个标签相遇，出效果 `do`）和“给”（这个场合下
+/// 那一边把标签给这一边，`give`）。
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ReactionDef {
     pub id: String,
     #[serde(default)]
     pub name: String,
-    /// When the two tags meet (`pair`), what is used up and what happens.
+    /// 默认不开的行：地图点名才开（`maps.json` 的 `reactions`）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dormant: bool,
+    /// 场合和这一行的内容。
     #[serde(flatten)]
-    pub rule: Sentence,
+    pub row: ReactionRow,
     #[serde(default)]
     pub desc: String,
-    /// Codex hint shown before the reaction has ever gone off.
+    /// Codex hint shown before the reaction has ever gone off (battle rows).
     #[serde(default)]
     pub hint: String,
 }
 
+/// 场合：两个标签在哪里碰上。“路过”还没有。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Occasion {
+    /// 同一个目标身上：战斗里，两个状态类标签挂在同一个单位身上。
+    Target,
+    /// 同格：一座建筑和它脚下的地块。
+    Tile,
+    /// 相邻：一座建筑和四边的建筑。
+    Adjacent,
+    /// 叠到门槛：一个街区里同一个标签的层数。
+    Stacked,
+}
+
+impl Occasion {
+    pub const ALL: [Occasion; 4] = [
+        Occasion::Target,
+        Occasion::Tile,
+        Occasion::Adjacent,
+        Occasion::Stacked,
+    ];
+
+    #[inline]
+    pub fn idx(self) -> usize {
+        self as usize
+    }
+}
+
+/// 一行的内容，按场合（`"at"`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "at", rename_all = "snake_case")]
+pub enum ReactionRow {
+    /// 战斗里的一句：什么时候、条件（哪两个标签）、对谁、做什么、代价。
+    Target(Sentence),
+    /// 这一边是建筑，那一边是脚下的地块。
+    Tile(Touch),
+    /// 这一边是建筑，那一边是挨着的建筑。
+    Adjacent(Touch),
+    Stacked(Pile),
+}
+
+impl ReactionRow {
+    pub fn occasion(&self) -> Occasion {
+        match self {
+            ReactionRow::Target(_) => Occasion::Target,
+            ReactionRow::Tile(_) => Occasion::Tile,
+            ReactionRow::Adjacent(_) => Occasion::Adjacent,
+            ReactionRow::Stacked(_) => Occasion::Stacked,
+        }
+    }
+}
+
+/// 城市里两样东西碰上（同格、相邻）：这一边带的标签碰上那一边带的。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Touch {
+    pub meet: Meet,
+    /// 只在那一边曾经就是这一边这种东西时才算（同格：地块曾经就是这种建筑）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub was_this: bool,
+    /// “碰”：这一边得到什么（常驻的修正，`modify`）。
+    #[serde(
+        rename = "do",
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "verb::steps"
+    )]
+    pub then: Vec<sentence::Outcome>,
+    /// “给”：那一边把碰上的那个标签给这一边几层。
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub give: i32,
+}
+
+fn is_zero_i32(v: &i32) -> bool {
+    *v == 0
+}
+
+/// 哪两个标签碰上。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Meet {
+    /// `["甲", "乙"]`：这一边带甲，那一边带乙。
+    Pair(Tag, Tag),
+    /// `"same"`：两边带着同一个标签，哪个都行。
+    Any(SameTag),
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SameTag {
+    Same,
+}
+
+impl Meet {
+    /// 这一边带 `mine`、那一边带不带由 `theirs` 说：碰上了的话，是那一边的哪个标签。
+    pub fn met(&self, mine: &[Tag], theirs: impl Fn(Tag) -> bool) -> Option<Tag> {
+        match *self {
+            Meet::Pair(a, b) => (mine.contains(&a) && theirs(b)).then_some(b),
+            Meet::Any(SameTag::Same) => mine.iter().copied().find(|t| theirs(*t)),
+        }
+    }
+
+    fn tags(&self) -> Vec<Tag> {
+        match *self {
+            Meet::Pair(a, b) => vec![a, b],
+            Meet::Any(_) => vec![],
+        }
+    }
+}
+
+/// 叠到门槛：一个街区里 `tag` 到了 `reach` 层。同一个标签的几行门槛递增，只算到了的最高
+/// 一档。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Pile {
+    pub tag: Tag,
+    pub reach: i32,
+    /// 这一档给什么（常驻的修正）：`output` 给街区里带这个标签的建筑，`trust`、`militia` 给街区。
+    #[serde(rename = "do", with = "verb::steps")]
+    pub then: Vec<sentence::Outcome>,
+}
+
 impl ReactionDef {
-    /// The two tags that meet.
-    pub fn pair(&self) -> (Tag, Tag) {
-        self.rule
-            .conds
-            .iter()
-            .find_map(|c| match c {
-                Check::Pair { a, b } => Some((*a, *b)),
-                _ => None,
-            })
-            .unwrap_or_else(|| panic!("reaction {} names no pair of tags", self.id))
+    /// 战斗里的一行（同一目标身上）的句式。
+    pub fn in_battle(&self) -> Option<&Sentence> {
+        match &self.row {
+            ReactionRow::Target(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    /// The two tags that meet on one target (battle rows).
+    pub fn pair(&self) -> Option<(Tag, Tag)> {
+        self.in_battle()?.conds.iter().find_map(|c| match c {
+            Check::Pair { a, b } => Some((*a, *b)),
+            _ => None,
+        })
+    }
+
+    /// 这一行在读内容时查得出的毛病。
+    fn problems(&self) -> Vec<String> {
+        use sentence::{Modifier, Outcome};
+        let mut errs = Vec::new();
+        let mut bad = |b: bool, msg: &str| {
+            if b {
+                errs.push(format!("reaction {}: {msg}", self.id));
+            }
+        };
+        let only = |then: &[Outcome], ok: fn(&Modifier) -> bool| {
+            then.iter()
+                .all(|o| matches!(o, Outcome::Modify(m) if ok(m)))
+        };
+        match &self.row {
+            ReactionRow::Target(_) => bad(self.pair().is_none(), "names no pair of tags"),
+            ReactionRow::Tile(t) | ReactionRow::Adjacent(t) => {
+                let tile = self.row.occasion() == Occasion::Tile;
+                bad(
+                    t.meet.tags().iter().any(|x| x.is_state()),
+                    "buildings and plots carry origin tags",
+                );
+                bad(
+                    (t.give != 0) == !t.then.is_empty(),
+                    "a row either gives (`give`) or meets (`do`)",
+                );
+                bad(t.give < 0, "`give` cannot be negative");
+                bad(t.give != 0 && !tile, "only a plot gives its tag so far");
+                bad(
+                    t.was_this && !tile,
+                    "`was_this` is about the plot under a building",
+                );
+                bad(
+                    !only(&t.then, |m| matches!(m, Modifier::Output { .. })),
+                    "a building that meets something gets `modify output`",
+                );
+            }
+            ReactionRow::Stacked(p) => {
+                bad(p.tag.is_state(), "a district stacks origin tags");
+                bad(p.reach < 1, "`reach` is at least one");
+                bad(
+                    !only(&p.then, |m| {
+                        matches!(
+                            m,
+                            Modifier::Output { .. }
+                                | Modifier::Trust { .. }
+                                | Modifier::Militia { .. }
+                        )
+                    }),
+                    "a stack gives `modify` output, trust or militia",
+                );
+            }
+        }
+        errs
+    }
+}
+
+/// 反应表按场合分好的行号（表里的先后不变）；叠到门槛的行再按标签分组。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ReactionIndex {
+    by_occasion: [Vec<u16>; 4],
+    piles: Vec<(Tag, Vec<u16>)>,
+}
+
+impl ReactionIndex {
+    fn of(rows: &[ReactionDef]) -> Self {
+        let mut ix = ReactionIndex::default();
+        for (i, r) in rows.iter().enumerate() {
+            ix.by_occasion[r.row.occasion().idx()].push(i as u16);
+            if let ReactionRow::Stacked(p) = &r.row {
+                match ix.piles.iter_mut().find(|(t, _)| *t == p.tag) {
+                    Some((_, v)) => v.push(i as u16),
+                    None => ix.piles.push((p.tag, vec![i as u16])),
+                }
+            }
+        }
+        ix
     }
 }
 
@@ -1294,7 +1469,10 @@ pub struct Content {
     pub policies: Vec<PolicyDef>,
     pub equipment: Vec<EquipDef>,
     pub rules: Vec<RuleDef>,
+    /// 反应表（`reactions.json`），所有场合的行，表里的先后。
     pub reactions: Vec<ReactionDef>,
+    /// 反应表按场合分好的行号（[`Content::rows`]）。
+    pub reaction_index: ReactionIndex,
     pub doctrines: Vec<DoctrineDef>,
     pub armory: Vec<ArmoryDef>,
     pub tasks: Vec<TaskDef>,
@@ -1345,6 +1523,31 @@ impl Content {
     }
     pub fn reaction(&self, id: &str) -> Option<&ReactionDef> {
         self.reactions.iter().find(|r| r.id == id)
+    }
+    /// 反应表里一个场合的行，按表里的先后。
+    pub fn rows(&self, at: Occasion) -> impl Iterator<Item = &ReactionDef> + Clone + '_ {
+        self.reaction_index.by_occasion[at.idx()]
+            .iter()
+            .map(|&i| &self.reactions[i as usize])
+    }
+    /// 战斗里的行（同一目标身上）和它们的句式，按表里的先后。
+    pub fn battle_rows(&self) -> impl Iterator<Item = (&ReactionDef, &Sentence)> + Clone + '_ {
+        self.rows(Occasion::Target)
+            .filter_map(|r| Some((r, r.in_battle()?)))
+    }
+    /// 战斗里的行和各自相遇的两个标签，按表里的先后。
+    pub fn pairs(&self) -> impl Iterator<Item = (&ReactionDef, Tag, Tag)> + Clone + '_ {
+        self.rows(Occasion::Target)
+            .filter_map(|r| r.pair().map(|(a, b)| (r, a, b)))
+    }
+    /// 叠到门槛的行，按标签分组（标签按在表里第一次出现的先后，组里按表里的先后）。
+    pub fn piles(
+        &self,
+    ) -> impl Iterator<Item = (Tag, impl Iterator<Item = &ReactionDef> + '_)> + '_ {
+        self.reaction_index
+            .piles
+            .iter()
+            .map(|(t, v)| (*t, v.iter().map(|&i| &self.reactions[i as usize])))
     }
     pub fn rule(&self, id: &str) -> Option<&RuleDef> {
         self.rules.iter().find(|r| r.id == id)
@@ -1450,6 +1653,27 @@ fn balance_value() -> serde_json::Value {
     v
 }
 
+/// Replace every `{"balance": "<name>"}` in a content file by that top-level number of
+/// `balance.json` (patched or not).
+fn from_balance(v: &mut serde_json::Value, balance: &serde_json::Value) {
+    use serde_json::Value;
+    match v {
+        Value::Object(m) => {
+            if let (1, Some(Value::String(k))) = (m.len(), m.get("balance")) {
+                let n = balance
+                    .get(k)
+                    .filter(|n| n.is_number())
+                    .unwrap_or_else(|| panic!("balance.json has no number {k}"));
+                *v = n.clone();
+                return;
+            }
+            m.values_mut().for_each(|x| from_balance(x, balance));
+        }
+        Value::Array(a) => a.iter_mut().for_each(|x| from_balance(x, balance)),
+        _ => {}
+    }
+}
+
 fn load() -> Content {
     // Content names are looked up in the active language from here on.
     crate::l10n::freeze();
@@ -1478,7 +1702,12 @@ fn load() -> Content {
     let world: WorldFile = parse("world.json");
     let balance: Balance = serde_json::from_value(balance_value())
         .unwrap_or_else(|e| panic!("content/balance.json: {e}"));
-    let reactions: Vec<ReactionDef> = parse("reactions.json");
+    // A number in the reaction table may be written as the name of a top-level number of
+    // `balance.json` (`{"balance": "former_bonus_bp"}`), so one number has one home.
+    let mut rows: serde_json::Value = parse("reactions.json");
+    from_balance(&mut rows, &balance_value());
+    let reactions: Vec<ReactionDef> =
+        serde_json::from_value(rows).unwrap_or_else(|e| panic!("content/reactions.json: {e}"));
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let tasks: Vec<TaskDef> = parse("tasks.json");
     let armory: Vec<ArmoryDef> = parse("armory_tracks.json");
@@ -1542,6 +1771,7 @@ fn load() -> Content {
         policies: world.policies,
         equipment: world.equipment,
         rules: world.rules,
+        reaction_index: ReactionIndex::of(&reactions),
         reactions,
         doctrines,
         armory,
@@ -1746,9 +1976,13 @@ fn localize(c: &mut Content) {
         r.desc = text("rule", &r.id, "desc");
     }
     for r in &mut c.reactions {
-        r.name = text("reaction", &r.id, "name");
-        r.desc = text("reaction", &r.id, "desc");
-        r.hint = text("reaction", &r.id, "hint");
+        // The codex lists the battle rows; the city rows are told by the district and the
+        // building they pay.
+        if r.in_battle().is_some() {
+            r.name = text("reaction", &r.id, "name");
+            r.desc = text("reaction", &r.id, "desc");
+            r.hint = text("reaction", &r.id, "hint");
+        }
     }
     for d in &mut c.doctrines {
         d.name = text("doctrine", &d.id, "name");
@@ -1951,7 +2185,7 @@ pub fn validate() -> Vec<String> {
                 .iter()
                 .flat_map(|x| x.defence.iter().map(move |e| (&x.id, e))),
         )
-        .chain(c.reactions.iter().map(|r| (&r.id, &r.rule)));
+        .chain(c.battle_rows().map(|(r, s)| (&r.id, s)));
     for (id, s) in battle {
         for t in s.reads().into_iter().chain(s.writes()) {
             if !t.is_state() {
@@ -1976,15 +2210,27 @@ pub fn validate() -> Vec<String> {
             }
         }
     }
-    for (id, cat) in &c.balance.specialty.categories {
-        if !Tag::named(id).is_some_and(|t| !t.is_state()) {
-            errs.push(format!("balance.json specialty: {id} is not an origin tag"));
+    for r in &c.reactions {
+        errs.extend(r.problems());
+        if r.dormant && !matches!(r.row, ReactionRow::Adjacent(_)) {
+            errs.push(format!(
+                "reaction {}: only an adjacent row waits for a map to switch it on",
+                r.id
+            ));
         }
-        let _ = cat;
     }
-    for r in &c.balance.adjacency {
-        if r.of.is_state() || r.near.is_state() {
-            errs.push("balance.json adjacency: names a tag that is not an origin tag".into());
+    // The tiers of one stacked tag climb.
+    for (tag, rows) in c.piles() {
+        let reach: Vec<i32> = rows
+            .filter_map(|r| match &r.row {
+                ReactionRow::Stacked(p) => Some(p.reach),
+                _ => None,
+            })
+            .collect();
+        if reach.windows(2).any(|w| w[0] >= w[1]) {
+            errs.push(format!(
+                "reactions.json: the stacked rows of {tag:?} do not climb"
+            ));
         }
     }
     for e in c.enemies.values() {

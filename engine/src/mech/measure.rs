@@ -121,7 +121,7 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         Qty::Formal => n(formal(state).count()),
         Qty::Specialty => Some(
             formal(state)
-                .flat_map(|d| crate::mech::specialty::of(cy, d))
+                .flat_map(|d| crate::mech::reactions::stacks(cy, d))
                 .filter(|l| l.tag.id() == id)
                 .map(|l| l.tier as i32)
                 .max()

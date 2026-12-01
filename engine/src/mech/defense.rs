@@ -133,7 +133,7 @@ pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Unit
     let district = state.cycle.district_of(tile);
     // 守备专精: the same militia stands as if there were more of them.
     let bp = district.map_or(0, |d| {
-        crate::mech::specialty::militia_bp(&crate::mech::specialty::of(&state.cycle, d))
+        crate::mech::reactions::militia_bp(&crate::mech::reactions::stacks(&state.cycle, d))
     });
     militia_units(economy::militia_of(calc, district), bp)
 }

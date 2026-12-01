@@ -3205,19 +3205,16 @@ fn tide_pref(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) ->
 /// The 邻格联动 (basis points) a building of `def` would get on `tile` from what stands on its
 /// four sides now.
 fn link_gain(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) -> i32 {
-    crate::mech::specialty::rules(&e.state.cycle)
+    let near = |n: u16| {
+        let x = &v.tiles[n as usize];
+        content()
+            .facility(&x.usage)
+            .filter(|_| x.owned)
+            .map_or(&[][..], |f| f.tags.as_slice())
+    };
+    crate::mech::reactions::links_with(&e.state.cycle, tile, def, near)
         .iter()
-        .filter(|r| def.tags.contains(&r.of))
-        .filter(|r| {
-            board::neighbors(tile).any(|n| {
-                let x = &v.tiles[n as usize];
-                x.owned
-                    && content()
-                        .facility(&x.usage)
-                        .is_some_and(|f| f.tags.contains(&r.near))
-            })
-        })
-        .map(|r| r.output_bp)
+        .map(|l| l.output_bp)
         .sum()
 }
 

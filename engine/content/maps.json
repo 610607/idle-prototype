@@ -44,12 +44,7 @@
     "unlocks": "tutorial",
     "costs": { "claim_base": { "scrap": 8 }, "claim_mult_bp": 11500, "build_mult_bp": 15000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
     "zoning": { "formal_max": 1, "size_max": 8, "auto": false },
-    "adjacency": [
-      { "of": "works", "near": "works", "output_bp": 1500 },
-      { "of": "works", "near": "market", "output_bp": 1000 },
-      { "of": "medical", "near": "academic", "output_bp": 1000 },
-      { "of": "academic", "near": "works", "output_bp": -1500 }
-    ],
+    "reactions": ["works_by_works"],
     "building_upgrade": { "costs": [{ "scrap": 60, "parts": 6 }, { "scrap": 160, "parts": 40 }], "output_bp": [2500, 5000] },
     "policies": ["night_watch_society", "market_day"],
     "trust_policy": 50,

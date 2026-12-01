@@ -38,7 +38,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "pressure",
             "score",
             "world",
-            "specialty",
+            "reactions",
             "mapgen",
             "timed",
             "stash",

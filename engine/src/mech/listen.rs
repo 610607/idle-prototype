@@ -239,13 +239,16 @@ impl<'a> Battle<'a> {
         None
     }
 
-    /// 反应表（`reactions.json`）：这一个标签落下时，表里第一行条件成立的那一行。
-    pub(super) fn reaction_row(&self, ev: &Ev) -> Option<&'static ReactionDef> {
+    /// 反应表（`reactions.json`）里“同一目标身上”的行：这一个标签落下时，第一行条件成立的
+    /// 那一行和它的句式。
+    pub(super) fn reaction_row(
+        &self,
+        ev: &Ev,
+    ) -> Option<(&'static ReactionDef, &'static Sentence)> {
         let own = ev.by.expect("a reaction is caused by someone");
         content()
-            .reactions
-            .iter()
-            .filter(|r| r.rule.when.event() == ev.kind)
-            .find(|r| self.all_hold(own, ev, &r.rule))
+            .battle_rows()
+            .filter(|(_, s)| s.when.event() == ev.kind)
+            .find(|(_, s)| self.all_hold(own, ev, s))
     }
 }
