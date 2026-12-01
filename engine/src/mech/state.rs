@@ -959,6 +959,10 @@ pub enum Trace {
         t: i64,
         tile: u16,
         held: bool,
+        /// 守城入场的建筑有几座（`defense::muster_buildings`）。
+        muster: u32,
+        /// 读入场给的标签的反应打出了几次（`defense::muster_reactions`）。
+        muster_reactions: u32,
     },
     /// An event-log entry, by kind and text key (the log itself keeps only the latest ones): the
     /// payoff timeline (docs/balance-eval.md §爽点时间轴) is built from these.
@@ -976,17 +980,9 @@ pub enum Trace {
         cmd: crate::mech::intent::Command,
     },
     /// Medicine spent on a heal (`mech::medic`): by the player, or by the 用药线 rule.
-    Heal {
-        t: i64,
-        cost: i64,
-        auto: bool,
-    },
+    Heal { t: i64, cost: i64, auto: bool },
     /// An operative went down (HP 0); `wipe` when the whole trip party went down together.
-    Down {
-        t: i64,
-        op: u32,
-        wipe: bool,
-    },
+    Down { t: i64, op: u32, wipe: bool },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

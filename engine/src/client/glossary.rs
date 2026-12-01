@@ -172,6 +172,7 @@ fn at_id(at: Occasion) -> &'static str {
         Occasion::Adjacent => "adjacent",
         Occasion::Stacked => "stacked",
         Occasion::Pass => "pass",
+        Occasion::Defend => "defend",
     }
 }
 
@@ -182,6 +183,7 @@ fn at_icon(at: Occasion) -> &'static str {
         Occasion::Adjacent => "map",
         Occasion::Stacked => "star",
         Occasion::Pass => "route",
+        Occasion::Defend => "surge",
     }
 }
 
@@ -419,6 +421,16 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 pass_effects(p),
             )
         }
+        ReactionRow::Defend(p) => {
+            let mut tags = vec![p.tag];
+            tags.extend(p.give.map(|g| g.tag));
+            (
+                "give",
+                tags,
+                t!("glossary.when.defend", tag = p.tag.name()),
+                defend_effects(p),
+            )
+        }
     };
     let known = at != Occasion::Target || state.org.codex.get(&r.id).copied().unwrap_or(0) > 0;
     let name = if known {
@@ -516,6 +528,43 @@ pub fn pass_effects(p: &crate::data::PassRow) -> Vec<String> {
     v
 }
 
+/// 守城的行出什么：开场给的标签（给哪一边）、每打完一波替守军做的、守住时多拿的。
+pub fn defend_effects(p: &crate::data::DefendRow) -> Vec<String> {
+    use crate::data::sentence::Switch;
+    use crate::data::DefendTo;
+    let mut v = Vec::new();
+    if let Some(g) = &p.give {
+        v.push(match g.to {
+            DefendTo::Defenders => {
+                t!("glossary.do.defend_defenders", n = g.n, tag = g.tag.name())
+            }
+            DefendTo::Foes => t!("glossary.do.defend_foes", n = g.n, tag = g.tag.name()),
+        });
+    }
+    let mut between = Vec::new();
+    for o in &p.then {
+        match o {
+            Outcome::Heal { bp, of, .. } => between.push(t!(
+                "glossary.do.defend_heal",
+                pct = pct(*bp as i64),
+                of = of_text(*of)
+            )),
+            Outcome::Set { tags, n: 0, .. } => {
+                between.push(t!("glossary.do.defend_clear", tags = tag_names(tags)))
+            }
+            Outcome::Switch(Switch::Spoils) => v.push(t!("glossary.do.spoils")),
+            o => v.push(step(o)),
+        }
+    }
+    if !between.is_empty() {
+        v.push(t!(
+            "glossary.do.between_waves",
+            list = between.join(&t!("glossary.sep_clause"))
+        ));
+    }
+    v
+}
+
 /// 这一行和这个标签有没有关系：点了它，或者是“两边同一个标签”而它是归属类（城市里的行）。
 pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
     match &r.row {
@@ -530,6 +579,13 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
         },
         ReactionRow::Stacked(p) => p.tag == tag,
         ReactionRow::Pass(p) => {
+            p.tag == tag
+                || p.give.is_some_and(|g| g.tag == tag)
+                || p.then
+                    .iter()
+                    .any(|o| matches!(o, Outcome::Set { tags, .. } if tags.contains(&tag)))
+        }
+        ReactionRow::Defend(p) => {
             p.tag == tag
                 || p.give.is_some_and(|g| g.tag == tag)
                 || p.then
@@ -695,7 +751,10 @@ fn occasion_term(state: &GameState, at: Occasion) -> Term {
         kind: "at",
         name: at_name(at),
         icon: at_icon(at).to_string(),
-        text: t!(&format!("glossary.at.{id}.text")),
+        text: t!(
+            &format!("glossary.at.{id}.text"),
+            max = balance().defend_layers_max
+        ),
         family: None,
         lines: vec![],
         groups: groups(state, |r| r.row.occasion() == at),
@@ -915,7 +974,7 @@ pub fn carries_reads<'a>(rules: impl IntoIterator<Item = &'a Sentence>) -> (Vec<
     (w, r)
 }
 
-/// 一种建筑带的（它的归属类标签、守城时给出去的）和读的（守城句式读的、相邻的行里它碰的
+/// 一种建筑带的（它的归属类标签、守城句式和守城入场时给出去的、路过时给的）和读的（守城句式读的、相邻的行里它碰的
 /// 那一边）。按内容里默认在用的行（不含地图才打开的）。
 pub fn facility_tags(def: &crate::data::FacilityDef) -> (Vec<Tag>, Vec<Tag>) {
     let (mut w, mut r) = carries_reads(&def.defence);
@@ -923,6 +982,14 @@ pub fn facility_tags(def: &crate::data::FacilityDef) -> (Vec<Tag>, Vec<Tag>) {
     // 路过时给出去的状态标签。
     for row in content().rows(Occasion::Pass).filter(|x| !x.dormant) {
         if let ReactionRow::Pass(p) = &row.row {
+            if def.tags.contains(&p.tag) {
+                w.extend(p.give.map(|g| g.tag));
+            }
+        }
+    }
+    // 守城时给出去的状态标签。
+    for row in content().rows(Occasion::Defend).filter(|x| !x.dormant) {
+        if let ReactionRow::Defend(p) = &row.row {
             if def.tags.contains(&p.tag) {
                 w.extend(p.give.map(|g| g.tag));
             }

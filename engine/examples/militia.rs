@@ -59,6 +59,7 @@ fn main() {
                     ally_tags: vec![],
                     enemy_tags: vec![],
                     scene: vec![],
+                    mend: vec![],
                     defense: true,
                     record: false,
                 })
@@ -85,6 +86,7 @@ fn main() {
                 ally_tags: vec![],
                 enemy_tags: vec![],
                 scene: vec![],
+                mend: vec![],
                 defense: false,
                 record: false,
             });

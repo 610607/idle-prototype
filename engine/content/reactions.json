@@ -28,5 +28,10 @@
   {"id": "pass_academic", "at": "pass", "tag": "academic", "give": {"tag": "mark", "n": 1, "to": "foe"}},
   {"id": "pass_works", "at": "pass", "tag": "works", "give": {"tag": "overload", "n": 1}},
   {"id": "pass_market", "at": "pass", "tag": "market", "do": [{"verb": "switch", "rule": "bank"}]},
-  {"id": "pass_medical", "at": "pass", "tag": "medical", "do": [{"verb": "heal", "bp": {"balance": "route_heal_bp"}, "of": "max_hp", "to": "all_allies"}, {"verb": "set", "q": "stacks", "tags": ["erosion"]}]}
+  {"id": "pass_medical", "at": "pass", "tag": "medical", "do": [{"verb": "heal", "bp": {"balance": "route_heal_bp"}, "of": "max_hp", "to": "all_allies"}, {"verb": "set", "q": "stacks", "tags": ["erosion"]}]},
+  {"id": "defend_guard", "at": "defend", "tag": "guard", "give": {"tag": "fortify", "n": 1, "to": "defenders"}},
+  {"id": "defend_academic", "at": "defend", "tag": "academic", "give": {"tag": "mark", "n": 1, "to": "foes"}},
+  {"id": "defend_works", "at": "defend", "tag": "works", "give": {"tag": "overload", "n": 1, "to": "foes"}},
+  {"id": "defend_medical", "at": "defend", "tag": "medical", "do": [{"verb": "heal", "bp": {"balance": "defend_heal_bp"}, "of": "max_hp", "to": "all_allies"}, {"verb": "set", "q": "stacks", "tags": ["erosion"]}]},
+  {"id": "defend_market", "at": "defend", "tag": "market", "do": [{"verb": "switch", "rule": "spoils"}]}
 ]

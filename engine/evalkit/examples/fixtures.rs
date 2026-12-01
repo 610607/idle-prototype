@@ -191,6 +191,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 ally_tags: ally_tags.clone(),
                 enemy_tags: enemy_tags.clone(),
                 scene: scene.clone(),
+                mend: vec![],
                 defense: true,
                 record: false,
             });

@@ -64,6 +64,8 @@
   "volunteer_cap": 6,
   "surge_strength_bp": 7000,
   "defense_wave_heal_bp": 1500,
+  "defend_layers_max": 2,
+  "defend_heal_bp": 1000,
   "militia_per_unit": 4,
   "militia_base_hp": 60,
   "militia_hp_per": 12,

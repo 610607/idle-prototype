@@ -469,6 +469,24 @@ fn rw(reads: &[Tag], writes: &[Tag]) -> String {
 
 /// 带什么、读什么（docs/design-v2-one-vocabulary.md）：读的标签眼下没人能给时注明。只是事实，
 /// 不评价该不该选。
+/// 建造候选守城时给相邻的边界格什么：“〔守城时：守城守备（守军各挂 1 层固守……）〕”。
+fn defend_rows_text(rows: &[crate::client::view::DefendRowView]) -> String {
+    if rows.is_empty() {
+        return String::new();
+    }
+    let items: Vec<String> = rows
+        .iter()
+        .map(|r| {
+            t!(
+                "cli.defend.item",
+                name = r.name,
+                effects = r.effects.join(&t!("cli.sep.comma"))
+            )
+        })
+        .collect();
+    t!("cli.defend.line", list = items.join(&t!("cli.sep.item")))
+}
+
 fn carry_read(
     carries: &std::collections::BTreeMap<String, crate::client::glossary::CarryRead>,
     key: &str,
@@ -1372,6 +1390,28 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             ),
         );
     }
+    // 守城时入场：接下来几次来潮打到的格子，各有哪些建筑入场。
+    if v.tide.is_open() {
+        let mut seen: Vec<u16> = Vec::new();
+        for x in v.tide.iter() {
+            if seen.contains(&x.tile) || seen.len() >= 4 {
+                continue;
+            }
+            seen.push(x.tile);
+            if let Some(tv) = v.tiles.iter().find(|tv| tv.i == x.tile) {
+                if !tv.muster.is_empty() {
+                    line(
+                        &mut o,
+                        t!(
+                            "cli.board.muster",
+                            tile = x.label,
+                            list = muster_list(&tv.muster)
+                        ),
+                    );
+                }
+            }
+        }
+    }
     if v.results.is_open() {
         line(
             &mut o,
@@ -2101,7 +2141,8 @@ pub fn info(e: &mut Engine) -> String {
                     power = f.power,
                     cost = build_cost_text(&f.cost),
                     desc = f.desc
-                ) + &carry_read(&carries, &format!("facility.{}", f.id), &supplied),
+                ) + &carry_read(&carries, &format!("facility.{}", f.id), &supplied)
+                    + &defend_rows_text(&f.defend),
             );
         }
     }
@@ -2136,7 +2177,13 @@ pub fn info(e: &mut Engine) -> String {
     }
     line(&mut o, t!("cli.info.tiles"));
     for x in &g.tiles {
-        tile_card(&mut o, &g, x);
+        let m = v
+            .tiles
+            .iter()
+            .find(|tv| tv.i == x.tile)
+            .map(|tv| tv.muster.clone())
+            .unwrap_or_default();
+        tile_card(&mut o, &g, x, &m);
     }
     line(&mut o, t!("cli.info.commands"));
     let tag_ids: Vec<String> = Tag::states()
@@ -2231,11 +2278,42 @@ fn links_lines(o: &mut String, l: &crate::client::links::Links, pad: &str) {
     }
 }
 
-/// 一格的标签、正在生效的反应、还能参与的反应（地块详情，`client::links::TileInfo`）。
+/// 守城时入场的建筑，一座一项：“C3 瞭望塔 守城守备（守军各挂 1 层固守……）”。
+fn muster_list(m: &[crate::client::view::MusterView]) -> String {
+    m.iter()
+        .map(|x| {
+            t!(
+                "cli.muster.item",
+                tile = x.label,
+                building = x.name,
+                name = x.row.name,
+                effects = x.row.effects.join(&t!("cli.sep.comma"))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(&t!("cli.sep.item"))
+}
+
+/// 来潮打到 `tile` 时入场的建筑（边界上自己的、没告急的格子；别的格子没有）。
+fn muster_of(e: &Engine, tile: u16) -> Vec<crate::client::view::MusterView> {
+    let cy = &e.state.cycle;
+    if !cy.is_owned(tile)
+        || cy.is_alert(tile)
+        || !crate::mech::world::border_tiles(cy).contains(&tile)
+    {
+        return vec![];
+    }
+    let calc = crate::mech::economy::calc(&e.state);
+    crate::client::view::muster_view(&e.state, &calc, tile)
+}
+
+/// 一格的标签、正在生效的反应、还能参与的反应（地块详情，`client::links::TileInfo`），和来潮
+/// 打到它时入场的建筑。
 fn tile_card(
     o: &mut String,
     g: &crate::client::glossary::Glossary,
     x: &crate::client::links::TileInfo,
+    muster: &[crate::client::view::MusterView],
 ) {
     line(o, t!("cli.term.tile_head", tile = board::label(x.tile)));
     let tags: Vec<String> = x
@@ -2260,6 +2338,12 @@ fn tile_card(
     }
     for r in &x.pass {
         line(o, t!("cli.term.tile_pass", text = r.line));
+    }
+    for r in &x.defend {
+        line(o, t!("cli.term.tile_defend", text = r.line));
+    }
+    if !muster.is_empty() {
+        line(o, t!("cli.term.tile_muster", list = muster_list(muster)));
     }
     if !x.can.is_empty() {
         let names: Vec<String> = x
@@ -2295,8 +2379,13 @@ pub fn term(e: &Engine, q: &str) -> String {
     let q = q.trim();
     // 一格（“C3”）：这一格的标签和反应。
     if let Some(i) = parse_label(q) {
+        let m = muster_of(e, i);
         match g.tiles.iter().find(|x| x.tile == i) {
-            Some(x) => tile_card(&mut o, &g, x),
+            Some(x) => tile_card(&mut o, &g, x, &m),
+            None if !m.is_empty() => {
+                line(&mut o, t!("cli.term.tile_head", tile = board::label(i)));
+                line(&mut o, t!("cli.term.tile_muster", list = muster_list(&m)));
+            }
             None => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
         }
         return o;

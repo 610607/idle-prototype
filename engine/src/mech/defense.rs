@@ -186,6 +186,8 @@ pub struct SurgeSetup {
     pub input: BattleInput,
     pub source: u16,
     pub defender: Option<u32>,
+    /// 守城入场的建筑和它们碰上的行（`field::muster`，已经拼进 `input`）。
+    pub muster: Vec<field::Muster>,
 }
 
 /// Build the defence battle for `tile`: the defence lineup, the surge's waves and the occasion,
@@ -204,6 +206,7 @@ pub fn surge_setup(
         input: field::stage(state, &occasion, ours, theirs, false),
         source: source?,
         defender,
+        muster: field::muster(state, calc, tile),
     })
 }
 
@@ -275,6 +278,8 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             t: state.time,
             tile,
             held,
+            muster: muster_buildings(&setup.muster),
+            muster_reactions: muster_reactions(&setup.muster, &report),
         });
     }
 
@@ -298,6 +303,10 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             &b.surge_residue
         };
         state.gain(residue);
+        // 守城入场的市集一类：守住的话多拿几份。
+        for _ in 0..setup.muster.iter().map(|m| m.spoils()).sum::<i32>() {
+            state.gain(residue);
+        }
         if let Some(d) = district {
             let dd = state.cycle.district_mut(d);
             dd.trust = (dd.trust + 1).min(100);
@@ -343,6 +352,34 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             }
         }
     }
+}
+
+/// 入场的建筑有几座（一座碰上几行也算一座）。
+pub fn muster_buildings(m: &[field::Muster]) -> u32 {
+    let mut tiles: Vec<u16> = m.iter().map(|x| x.tile).collect();
+    tiles.sort_unstable();
+    tiles.dedup();
+    tiles.len() as u32
+}
+
+/// 一场来潮里，读入场给的标签的反应打出了几次（反应表战斗里的基本行，两个标签里有一个是入场
+/// 时给的）。
+pub fn muster_reactions(m: &[field::Muster], report: &crate::mech::report::BattleReport) -> u32 {
+    let given: Vec<crate::data::Tag> = m.iter().filter_map(|x| x.gift()).map(|g| g.tag).collect();
+    if given.is_empty() {
+        return 0;
+    }
+    report
+        .reactions
+        .iter()
+        .filter(|(id, _)| {
+            content()
+                .reaction(id)
+                .and_then(|r| r.pair())
+                .is_some_and(|(a, b)| given.contains(&a) || given.contains(&b))
+        })
+        .map(|(_, n)| *n)
+        .sum()
 }
 
 #[cfg(test)]
@@ -395,5 +432,83 @@ mod tests {
             .effects
             .iter()
             .any(|(src, _)| *src == crate::mech::report::Source::facility("clinic"))));
+    }
+
+    /// 守城入场：被打的那一格和四边己方格子上正在用的建筑带着类别标签入场，同一种最多算
+    /// `defend_layers_max` 座（先算被打的那一格）；停工的不算；给的标签进战报，来源是建筑。
+    #[test]
+    fn buildings_next_to_a_surge_enter_with_their_tags() {
+        use crate::data::{DefendTo, Occasion, ReactionRow, Tag};
+        let mut s = crate::mech::sim::new_game(2, 1_000_000_000 - 1_000_000_000 % 3600, "test");
+        crate::mech::sim::choose_map(&mut s, 0).unwrap();
+        let cy = &s.cycle;
+        let city = |t: u16| cy.tile(t).terrain == Terrain::City;
+        // A city tile the surges can reach, with two city neighbours of the same district.
+        let (b, near) = cy
+            .districts()
+            .flat_map(|d| d.tiles.iter().map(move |t| (d.id, *t)))
+            .filter(|(_, t)| city(*t) && !cy.tile(*t).waves.is_empty())
+            .find_map(|(d, t)| {
+                let n: Vec<u16> = board::neighbors(t)
+                    .filter(|n| cy.district_of(*n) == Some(d) && city(*n))
+                    .take(2)
+                    .collect();
+                (n.len() == 2).then_some((t, n))
+            })
+            .unwrap();
+        let d = s.cycle.district_of(b).unwrap();
+        for t in [b, near[0], near[1]] {
+            s.cycle.annex(t);
+            s.cycle.tile_mut(t).warden = 100;
+            s.cycle.set_former(t, None);
+        }
+        // The guard row and a guard building with few jobs.
+        let row = content()
+            .rows(Occasion::Defend)
+            .find(|r| {
+                matches!(&r.row, ReactionRow::Defend(p)
+                    if p.give.is_some_and(|g| g.to == DefendTo::Defenders))
+            })
+            .unwrap();
+        let ReactionRow::Defend(p) = &row.row else {
+            unreachable!()
+        };
+        let gift = p.give.unwrap();
+        let guard = content()
+            .facilities
+            .iter()
+            // One with no defence of its own, so what it gives shows on its own.
+            .filter(|f| f.tags.contains(&p.tag) && f.jobs > 0 && f.defence.is_empty())
+            .min_by_key(|f| f.jobs)
+            .unwrap();
+        for t in [near[1], b, near[0]] {
+            s.cycle.build(t, &guard.id);
+        }
+        s.cycle.district_mut(d).population = 30;
+        let calc = economy::calc(&s);
+        let m = field::muster(&s, &calc, b);
+        let ours: Vec<u16> = m
+            .iter()
+            .filter(|x| x.row.id == row.id)
+            .map(|x| x.tile)
+            .collect();
+        let cap = balance().defend_layers_max as usize;
+        assert_eq!(ours.len(), cap.min(3));
+        assert_eq!(ours[0], b, "the tile the surge hits comes first");
+        let setup = surge_setup(&s, &calc, b, None, BattleKind::Surge).unwrap();
+        assert_eq!(muster_buildings(&setup.muster), cap.min(3) as u32);
+        let mut input = setup.input.clone();
+        input.record = true;
+        let r = battle::simulate(&input);
+        let fortify: Tag = gift.tag;
+        assert!(r.log.iter().any(|l| {
+            l.source.as_deref() == Some(&format!("fac:{}", guard.id)) && l.tags.contains(&fortify)
+        }));
+        // Nobody at work: nothing enters.
+        s.cycle.district_mut(d).population = 0;
+        let calc = economy::calc(&s);
+        assert!(field::muster(&s, &calc, b)
+            .iter()
+            .all(|x| x.facility.jobs == 0));
     }
 }

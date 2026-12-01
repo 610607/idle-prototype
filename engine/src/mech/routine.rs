@@ -897,6 +897,12 @@ pub fn supplied(state: &GameState) -> BTreeSet<Tag> {
                 out.extend(p.give.map(|g| g.tag));
             }
         }
+        // 守城: what a building of ours gives when a surge comes to it or next to it.
+        for r in crate::mech::reactions::defend_rows(cy, i) {
+            if let crate::data::ReactionRow::Defend(p) = &r.row {
+                out.extend(p.give.map(|g| g.tag));
+            }
+        }
     }
     out
 }

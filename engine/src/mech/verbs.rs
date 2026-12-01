@@ -43,6 +43,8 @@ pub(super) enum Mode {
     Resonance,
     /// 场合的句式听到标签被消耗（接地）。
     Consumed,
+    /// 守城时入场的建筑，每打完一波对一名还站着的守军（主对象）做的（反应表守城行的 `do`）。
+    Mend,
 }
 
 /// 一次执行的场合，连同执行攒下的结果（发事件的地方读回去拼日志）。
@@ -422,7 +424,12 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
                 cx.applied.push(tag);
             }
         }
-        Mode::Tagged | Mode::ShieldBroken | Mode::Transmute | Mode::Resonance | Mode::Consumed => {}
+        Mode::Tagged
+        | Mode::ShieldBroken
+        | Mode::Transmute
+        | Mode::Resonance
+        | Mode::Consumed
+        | Mode::Mend => {}
     }
 }
 
@@ -430,7 +437,7 @@ fn set(b: &mut Battle, cx: &mut Cx, o: &Then) {
     let Then::Set { tags, n, .. } = o else {
         return;
     };
-    if cx.mode != Mode::Row {
+    if !matches!(cx.mode, Mode::Row | Mode::Mend) {
         return;
     }
     let t = cx.main;
@@ -563,6 +570,14 @@ fn heal(b: &mut Battle, cx: &mut Cx, o: &Then) {
     else {
         return;
     };
+    // A building that entered a defence mends one defender at a time, between waves.
+    if cx.mode == Mode::Mend {
+        let t = cx.main;
+        let amt = share(b, cx, *of, *bp, t, times(b, cx, *per)) as i32;
+        let hp = b.heal(t, t, amt);
+        cx.dealt += hp;
+        return;
+    }
     // A row of the reaction table heals everyone standing on the side that set it off.
     if cx.mode == Mode::Row && *to == Rel::AllAllies {
         let k = times(b, cx, *per);
@@ -849,6 +864,7 @@ mod tests {
             ally_tags: vec![],
             enemy_tags: vec![(shock, 1)],
             scene: vec![],
+            mend: vec![],
             defense: false,
             record: true,
         };

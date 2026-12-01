@@ -402,8 +402,90 @@ impl<'a> Battle<'a> {
             self.add_tag(idx, tag, n, None, 0, false);
         }
         for (src, s) in site {
+            let before = self.units[idx].tags.clone();
             let mut cx = Cx::new(Mode::Enter, idx, idx).from(src);
             self.perform(&mut cx, &s.then);
+            // A building entering a defence (反应表的守城行): the report says who gave what.
+            if self.rec() && src.kind == crate::mech::report::SourceKind::Building {
+                for o in &s.then {
+                    let Then::Add { tag: Some(tag), .. } = o else {
+                        continue;
+                    };
+                    let n = self.units[idx].tags[tag.idx()] - before[tag.idx()];
+                    if n <= 0 {
+                        continue;
+                    }
+                    let text = t!(
+                        "battle.log.muster",
+                        src = src.name(),
+                        name = self.units[idx].name,
+                        n = n,
+                        tag = tag.name()
+                    );
+                    self.push(
+                        LogKind::Facility,
+                        None,
+                        0,
+                        None,
+                        Some(idx),
+                        Some(&src.label()),
+                        n,
+                        text,
+                        None,
+                        vec![*tag],
+                    );
+                }
+            }
+        }
+    }
+
+    /// 守城时入场的建筑，打完一波以后对每个还站着的守军做它们的 `do`（`BattleInput::mend`）。
+    fn mend(&mut self) {
+        let input = self.input;
+        for (src, steps) in &input.mend {
+            let allies: Vec<usize> = self.living(Side::Ally).collect();
+            for a in allies {
+                let mut cx = Cx::new(Mode::Mend, a, a).from(src);
+                self.perform(&mut cx, steps);
+                let healed = cx.dealt;
+                let cleared: Vec<Tag> = cx.consumed.iter().map(|(t, _)| *t).collect();
+                if self.rec() && (healed > 0 || !cleared.is_empty()) {
+                    let names: Vec<String> = cleared.iter().map(|t| t.name()).collect();
+                    let text = match (healed > 0, cleared.is_empty()) {
+                        (true, true) => t!(
+                            "battle.log.mend_heal",
+                            src = src.name(),
+                            name = self.units[a].name,
+                            hp = healed
+                        ),
+                        (false, _) => t!(
+                            "battle.log.mend_clear",
+                            src = src.name(),
+                            name = self.units[a].name,
+                            tags = names.join(&t!("battle.sep.list"))
+                        ),
+                        (true, false) => t!(
+                            "battle.log.mend_both",
+                            src = src.name(),
+                            name = self.units[a].name,
+                            hp = healed,
+                            tags = names.join(&t!("battle.sep.list"))
+                        ),
+                    };
+                    self.push(
+                        LogKind::Facility,
+                        None,
+                        0,
+                        None,
+                        Some(a),
+                        Some(&src.label()),
+                        healed,
+                        text,
+                        None,
+                        cleared,
+                    );
+                }
+            }
         }
     }
 
@@ -671,6 +753,11 @@ impl<'a> Battle<'a> {
                         );
                     }
                 }
+            }
+
+            // Buildings that entered the defence patch the defenders up too (反应表的守城行).
+            if input.defense && (wi as u8) + 1 < total_waves {
+                self.mend();
             }
 
             // Planned retreat is only possible between waves.
@@ -1049,6 +1136,7 @@ mod tests {
             ally_tags: vec![],
             enemy_tags: vec![],
             scene: vec![],
+            mend: vec![],
             defense: false,
             record,
         }
@@ -1066,6 +1154,45 @@ mod tests {
             serde_json::to_string(&a).unwrap(),
             serde_json::to_string(&b).unwrap()
         );
+    }
+
+    /// 守城时入场的医疗一类：每打完一波（最后一波不算）给还站着的守军回血、清标签，战报写建筑。
+    #[test]
+    fn a_building_that_entered_mends_the_defenders_between_waves() {
+        use crate::data::{content, Occasion, ReactionRow};
+        let (row, steps) = content()
+            .rows(Occasion::Defend)
+            .find_map(|r| match &r.row {
+                ReactionRow::Defend(p) if !p.between_waves().is_empty() => {
+                    Some((r, p.between_waves()))
+                }
+                _ => None,
+            })
+            .expect("a defend row that mends");
+        let ReactionRow::Defend(p) = &row.row else {
+            unreachable!()
+        };
+        let fac = content()
+            .facilities
+            .iter()
+            .find(|f| f.tags.contains(&p.tag))
+            .unwrap();
+        let wave = || vec![enemy_spec("grey_hound", 1, 10_000)];
+        let mut inp = input(squad(), vec![wave(), wave()], true);
+        inp.defense = true;
+        let plain = simulate(&inp);
+        inp.mend = vec![(Source::building(&fac.id), steps)];
+        let mended = simulate(&inp);
+        let label = format!("fac:{}", fac.id);
+        let lines: Vec<&LogEntry> = mended
+            .log
+            .iter()
+            .filter(|l| l.source.as_deref() == Some(label.as_str()))
+            .collect();
+        assert!(!lines.is_empty());
+        assert!(lines.iter().all(|l| l.wave == 1));
+        let hp = |r: &BattleReport| r.units.iter().map(|u| u.hp).sum::<i32>();
+        assert!(hp(&mended) >= hp(&plain));
     }
 
     #[test]

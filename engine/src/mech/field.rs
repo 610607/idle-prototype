@@ -9,8 +9,9 @@
 //! 在副本上执行操作的预演（试走路线、占格以后、守军候选）在 `mech/preview.rs`。
 
 use crate::data::board;
+use crate::data::sentence::Outcome;
 use crate::data::sentence::{self, Modifier, Sentence};
-use crate::data::{balance, content, FacilityDef, Tag};
+use crate::data::{balance, content, FacilityDef, ReactionDef, ReactionRow, Tag};
 use crate::mech::battle::{self, enemy_spec};
 use crate::mech::defense;
 use crate::mech::economy::{self, EconCalc};
@@ -124,6 +125,61 @@ fn working<'a>(
     })
 }
 
+/// 守城入场的一座建筑和它碰上的一行（反应表的守城行）。
+#[derive(Clone, Copy, Debug)]
+pub struct Muster {
+    /// 建筑在哪一格。
+    pub tile: u16,
+    pub facility: &'static FacilityDef,
+    pub row: &'static ReactionDef,
+}
+
+impl Muster {
+    /// 这一行守住时多拿几份残骸（`switch spoils`）。
+    pub fn spoils(&self) -> i32 {
+        match &self.row.row {
+            ReactionRow::Defend(p) => p.spoils(),
+            _ => 0,
+        }
+    }
+
+    /// 给的状态标签和给哪一边。
+    pub fn gift(&self) -> Option<crate::data::DefendGift> {
+        match &self.row.row {
+            ReactionRow::Defend(p) => p.give,
+            _ => None,
+        }
+    }
+}
+
+/// 守城入场（docs/design-v2-one-vocabulary.md 第 6 步）：来潮打到 `tile` 时，这一格自己的建筑和
+/// 上下左右己方格子上正在用的建筑（停工、告急的不算）带着归属类标签入场，各碰上守城的行。同一
+/// 种标签每多一座多算一次，最多 `defend_layers_max` 座：先算被打的那一格，再按四边的顺序。
+pub fn muster(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Muster> {
+    let cy = &state.cycle;
+    let cap = balance().defend_layers_max.max(0) as usize;
+    let near: Vec<u16> = std::iter::once(tile)
+        .chain(board::neighbors(tile))
+        .collect();
+    let mut here: Vec<(u16, &'static FacilityDef)> = working(state, calc)
+        .filter(|(i, _)| near.contains(i))
+        .collect();
+    here.sort_by_key(|(i, _)| near.iter().position(|n| n == i));
+    let mut out: Vec<Muster> = Vec::new();
+    for (i, f) in here {
+        for row in crate::mech::reactions::defend_rows(cy, i) {
+            if out.iter().filter(|m| m.row.id == row.id).count() < cap {
+                out.push(Muster {
+                    tile: i,
+                    facility: f,
+                    row,
+                });
+            }
+        }
+    }
+    out
+}
+
 /// 守 `tile` 的防守队列：驻守的队员（倒下的不算；`override_op` 是预演时换一个人试试），民兵或
 /// 总部守卫，范围内站进来的守城建筑（同一种只站一个）。返回队列和驻守的队员。
 pub fn defenders(
@@ -178,6 +234,7 @@ pub fn stage(
     let enemy_tags: Vec<(Tag, i32)> = m.map(|m| m.enemy_tags.clone()).unwrap_or_default();
     let mut allies = ours.stands;
     let mut scene: Vec<(crate::mech::report::Source, Sentence)> = Vec::new();
+    let mut mend: Vec<(crate::mech::report::Source, Vec<Outcome>)> = Vec::new();
     let site =
         |id: &str, all: &[Sentence], opens: bool| -> Vec<(crate::mech::report::Source, Sentence)> {
             all.iter()
@@ -218,6 +275,20 @@ pub fn stage(
             if let Some(p) = policy_of(state, tile) {
                 scene.extend(site(&p.id, &p.defence, true));
             }
+            // 守城入场：建筑带着归属类标签，开场给一边挂状态标签，每打完一波替守军做一件事。
+            for m in muster(state, calc, tile) {
+                let ReactionRow::Defend(p) = &m.row.row else {
+                    continue;
+                };
+                let src = crate::mech::report::Source::building(&m.facility.id);
+                if let Some(opening) = p.opening() {
+                    scene.push((src.clone(), opening));
+                }
+                let steps = p.between_waves();
+                if !steps.is_empty() {
+                    mend.push((src, steps));
+                }
+            }
             for u in allies.iter_mut().filter(|u| !u.support()) {
                 u.effects.extend(lent.iter().cloned());
             }
@@ -231,6 +302,7 @@ pub fn stage(
         ally_tags,
         enemy_tags,
         scene,
+        mend,
         defense,
         record,
     };

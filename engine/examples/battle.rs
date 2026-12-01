@@ -52,6 +52,7 @@ fn main() {
             .filter(|s| !s.opens())
             .map(|s| (Source::site("grounding_grid"), s.clone()))
             .collect(),
+        mend: vec![],
         defense: true,
         record: true,
     };

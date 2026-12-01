@@ -953,6 +953,11 @@ pub struct Balance {
     pub surge_strength_bp: i32,
     /// Defence battles: living defenders heal this share of max HP between waves.
     pub defense_wave_heal_bp: i32,
+    /// 守城入场（反应表的守城行）：同一种类别标签最多算几座入场的建筑（给的层数上限）。
+    pub defend_layers_max: i32,
+    /// 守城时医疗类建筑每打完一波给守军回的血（最大生命的万分比；守城行读它，
+    /// `{"balance": "defend_heal_bp"}`）。
+    pub defend_heal_bp: i32,
     /// Militia workers per extra militia unit in a surge (max 3 units).
     pub militia_per_unit: i32,
     pub surge_interval: i64,
@@ -1309,15 +1314,18 @@ pub enum Occasion {
     Stacked,
     /// 路过：小队走过自己的、没告急的格子，和格子上的建筑碰一次。
     Pass,
+    /// 守城：来潮打到一格时，这一格和四边己方格子上正在用的建筑带着类别标签入场。
+    Defend,
 }
 
 impl Occasion {
-    pub const ALL: [Occasion; 5] = [
+    pub const ALL: [Occasion; 6] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
         Occasion::Stacked,
         Occasion::Pass,
+        Occasion::Defend,
     ];
 
     #[inline]
@@ -1339,6 +1347,8 @@ pub enum ReactionRow {
     Stacked(Pile),
     /// 这一边是路过的小队，那一边是格子上的建筑。
     Pass(PassRow),
+    /// 这一边是守城的一方（守军和来犯的敌人），那一边是入场的建筑。
+    Defend(DefendRow),
 }
 
 impl ReactionRow {
@@ -1349,6 +1359,7 @@ impl ReactionRow {
             ReactionRow::Adjacent(_) => Occasion::Adjacent,
             ReactionRow::Stacked(_) => Occasion::Stacked,
             ReactionRow::Pass(_) => Occasion::Pass,
+            ReactionRow::Defend(_) => Occasion::Defend,
         }
     }
 }
@@ -1461,6 +1472,90 @@ pub enum GiftTo {
     Squad,
     /// 下一场开场，一名敌人（按格子定，预演和实战一样）。
     Foe,
+}
+
+/// 守城：来潮打到一格时，入场的建筑（被打的那一格自己的，和四边己方格子上正在用的；停工、
+/// 告急的不算）带着 `tag`。同一种标签每多一座入场的建筑这一行多算一次，最多算
+/// `balance.json` 的 `defend_layers_max` 次（层数上限）。行分两半，至少写一半：
+///
+/// - “给”（`give`）：开场给守军各几层（`to: defenders`），或者给来犯的敌人各几层（`to: foes`，
+///   每一波进场的敌人都给）。是普通的状态标签，留到这一场来潮打完。
+/// - “碰”（`do`）：只认三种步。治疗（`heal`，`of: max_hp`、`to: all_allies`）和用掉标签（`set`
+///   层数为零）在每打完一波、下一波来之前对每个还站着的守军做；`switch` 的 `spoils` 是守住的话
+///   多拿一份残骸。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DefendRow {
+    /// 入场的建筑带的归属类标签。
+    pub tag: Tag,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub give: Option<DefendGift>,
+    #[serde(
+        rename = "do",
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "verb::steps"
+    )]
+    pub then: Vec<sentence::Outcome>,
+}
+
+/// 守城时给的：几层哪个状态标签，给哪一边。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DefendGift {
+    pub tag: Tag,
+    pub n: i32,
+    pub to: DefendTo,
+}
+
+/// 守城时给的标签落在哪一边。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DefendTo {
+    /// 守军各一份（开场）。
+    Defenders,
+    /// 来犯的敌人各一份（每一波进场时）。
+    Foes,
+}
+
+impl DefendRow {
+    /// 开场给的写成一句入场的句式（场合的句式，`who`：守军是 `side`，敌人是 `foes`）。
+    pub fn opening(&self) -> Option<Sentence> {
+        let g = self.give?;
+        Some(Sentence {
+            when: sentence::When::Enter,
+            conds: vec![],
+            who: match g.to {
+                DefendTo::Defenders => sentence::Who::Side,
+                DefendTo::Foes => sentence::Who::Foes,
+            },
+            then: vec![sentence::Outcome::Add {
+                q: condition::Qty::Stacks,
+                tag: Some(g.tag),
+                n: g.n,
+                bp: 0,
+                of: None,
+                per: sentence::Per::Once,
+                to: sentence::Rel::Main,
+            }],
+            cost: Default::default(),
+        })
+    }
+
+    /// 每打完一波替每个守军做的步（`do` 里除了开关的）。
+    pub fn between_waves(&self) -> Vec<sentence::Outcome> {
+        self.then
+            .iter()
+            .filter(|o| !matches!(o, sentence::Outcome::Switch(_)))
+            .cloned()
+            .collect()
+    }
+
+    /// 守住时多拿几份残骸（`switch spoils`）。
+    pub fn spoils(&self) -> i32 {
+        self.then
+            .iter()
+            .filter(|o| matches!(o, sentence::Outcome::Switch(sentence::Switch::Spoils)))
+            .count() as i32
+    }
 }
 
 impl ReactionDef {
@@ -1595,6 +1690,38 @@ impl ReactionDef {
                     "a pass row does `heal` (max_hp, all_allies), `set` stacks to 0 or `switch` bank",
                 );
             }
+            ReactionRow::Defend(p) => {
+                use condition::Qty;
+                use sentence::{Of, Per, Rel, Switch};
+                bad(
+                    p.tag.is_state(),
+                    "a building enters a defence with its origin tag",
+                );
+                bad(
+                    p.give.is_none() && p.then.is_empty(),
+                    "a defend row gives (`give`) or does (`do`) something",
+                );
+                if let Some(g) = &p.give {
+                    bad(!g.tag.is_state(), "a defend row gives a state tag");
+                    bad(g.n < 1, "a defend row gives at least one stack");
+                }
+                bad(
+                    !p.then.iter().all(|o| match o {
+                        Outcome::Heal {
+                            of, per, to, scale, ..
+                        } => {
+                            *of == Of::MaxHp
+                                && *per == Per::Once
+                                && *to == Rel::AllAllies
+                                && scale.is_none()
+                        }
+                        Outcome::Set { q, n, .. } => *q == Qty::Stacks && *n == 0,
+                        Outcome::Switch(Switch::Spoils) => true,
+                        _ => false,
+                    }),
+                    "a defend row does `heal` (max_hp, all_allies), `set` stacks to 0 or `switch` spoils",
+                );
+            }
             ReactionRow::Stacked(p) => {
                 bad(p.tag.is_state(), "a district stacks origin tags");
                 bad(p.reach < 1, "`reach` is at least one");
@@ -1618,7 +1745,7 @@ impl ReactionDef {
 /// 反应表按场合分好的行号（表里的先后不变）；叠到门槛的行再按标签分组。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ReactionIndex {
-    by_occasion: [Vec<u16>; 5],
+    by_occasion: [Vec<u16>; 6],
     piles: Vec<(Tag, Vec<u16>)>,
 }
 

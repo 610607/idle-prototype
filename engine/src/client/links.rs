@@ -94,6 +94,10 @@ pub struct TileInfo {
     /// 等级最高的那座，这里不管路线，只列这座建筑会给的）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pass: Vec<TileRow>,
+    /// 守城：来潮打到这一格或相邻的边界格时，这一格的建筑入场给什么（反应表的守城行；同一种
+    /// 标签最多算几座、停工的不算，见 `mech::field::muster`，这里只列这座建筑会给的）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub defend: Vec<TileRow>,
 }
 
 /// 这一局玩家知道的、带标签的东西，算一次给所有反应用。
@@ -365,6 +369,8 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
         ReactionRow::Stacked(p) => vec![tag_side(state, k, p.tag)],
         // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。
         ReactionRow::Pass(p) => vec![tag_side(state, k, p.tag)],
+        // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）。
+        ReactionRow::Defend(p) => vec![tag_side(state, k, p.tag)],
     };
     let has = |s: &LinkSide| s.who.iter().any(|c| c.now);
     let ready = !sides.is_empty() && sides.iter().all(has);
@@ -464,6 +470,9 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
         let pass: Vec<TileRow> = crate::mech::reactions::pass_rows(cy, i)
             .map(|r| tile_row(state, r, With::Pass))
             .collect();
+        let defend: Vec<TileRow> = crate::mech::reactions::defend_rows(cy, i)
+            .map(|r| tile_row(state, r, With::Defend))
+            .collect();
         // 能参与的：这一格带的（敌人会挂给我方的不算：反应在敌人身上起）标签被哪些行点到。
         let mine: Vec<Tag> = tags
             .iter()
@@ -473,7 +482,13 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
         let mut can: Vec<String> = Vec::new();
         for at in crate::data::Occasion::ALL {
             for r in crate::mech::reactions::rows(cy, at) {
-                if active.iter().chain(&pass).any(|a| a.id == r.id) || can.contains(&r.id) {
+                if active
+                    .iter()
+                    .chain(&pass)
+                    .chain(&defend)
+                    .any(|a| a.id == r.id)
+                    || can.contains(&r.id)
+                {
                     continue;
                 }
                 // “两边同一个标签”的同格行要脚下的地块带着标签（有旧址）。
@@ -499,6 +514,7 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
             active,
             can,
             pass,
+            defend,
         });
     }
     out
@@ -527,6 +543,7 @@ fn tile_row(state: &GameState, r: &ReactionDef, with: With) -> TileRow {
             Some(tile),
         ),
         With::Pass => (t!("glossary.tile.with_pass"), None),
+        With::Defend => (t!("glossary.tile.with_defend"), None),
         With::District { district, count } => (
             t!(
                 "glossary.tile.with_district",

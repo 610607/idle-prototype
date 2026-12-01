@@ -235,6 +235,8 @@ pub enum With {
     District { district: u16, count: i32 },
     /// 路过：小队路过这一格的建筑时（不在 `in_force` 里：路过的时候才碰）。
     Pass,
+    /// 守城：来潮打到这一格或相邻的边界格时（不在 `in_force` 里：守城的时候才碰）。
+    Defend,
 }
 
 /// 这一格眼下正在生效、和它有关的城市里的行（地块详情，docs/design-v2-one-vocabulary.md）：
@@ -356,6 +358,18 @@ pub fn passes(cy: &Cycle, route: &[u16]) -> Vec<(u16, &'static ReactionDef)> {
         }
     }
     out
+}
+
+// ---- 守城 ----
+
+/// 守城: the defend rows the building on `tile` enters a defence with (its origin tags), before
+/// the cap on layers (`mech::field::muster` picks who enters). None on ground not ours or in alert.
+pub fn defend_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static ReactionDef> + '_ {
+    let tags = tags_on(cy, tile);
+    rows(cy, Occasion::Defend).filter(move |r| match &r.row {
+        ReactionRow::Defend(p) => tags.contains(&p.tag),
+        _ => false,
+    })
 }
 
 /// Tiers reached over all districts (evaluation: how specialised the city is).

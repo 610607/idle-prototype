@@ -91,6 +91,9 @@ pub enum SourceKind {
     /// What the occasion gives (`BattleInput::scene`): a facility or a policy around the fight.
     /// Its log lines show its bare id, as grounding always did.
     Site,
+    /// A building entering a defence with its origin tag (反应表的守城行): its log lines name the
+    /// building.
+    Building,
 }
 
 impl Default for Source {
@@ -136,6 +139,12 @@ impl Source {
             id: id.to_string(),
         }
     }
+    pub fn building(id: &str) -> Source {
+        Source {
+            kind: SourceKind::Building,
+            id: id.to_string(),
+        }
+    }
     /// The name a log line shows.
     pub(crate) fn name(&self) -> String {
         let c = content();
@@ -153,6 +162,10 @@ impl Source {
             // A facility has no line of its own here yet: it shows as its label, as it did when
             // sources were strings (kept as it was; see the refactor notes).
             SourceKind::Facility | SourceKind::Site => self.label(),
+            SourceKind::Building => c
+                .facility(&self.id)
+                .map(|f| f.name.clone())
+                .unwrap_or_else(|| self.label()),
         }
     }
     /// The `source` field of a log entry, spelled as it always was.
@@ -160,7 +173,7 @@ impl Source {
         match self.kind {
             SourceKind::Trait => self.id.clone(),
             SourceKind::Doctrine => format!("doctrine:{}", self.id),
-            SourceKind::Facility => format!("fac:{}", self.id),
+            SourceKind::Facility | SourceKind::Building => format!("fac:{}", self.id),
             SourceKind::Site => self.id.clone(),
         }
     }
@@ -194,6 +207,10 @@ pub struct BattleInput {
     /// into wardenship.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scene: Vec<(Source, Sentence)>,
+    /// What buildings entering a defence do for every defender still standing after each wave
+    /// but the last (反应表的守城行的 `do`: heal, use up tags), in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mend: Vec<(Source, Vec<crate::data::sentence::Outcome>)>,
     /// Defence battles enable `defense_only` start tags.
     pub defense: bool,
     /// Keep the full log (previews and offline batches can skip it).

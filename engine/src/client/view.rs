@@ -267,6 +267,10 @@ pub struct TileView {
     pub next_surge: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surge_source: Option<u16>,
+    /// 守城时入场：下次来潮打到这一格时，哪几座建筑带着类别标签入场、各给什么（边界上自己的、
+    /// 没告急的格子才有；来潮预演已经把它们算进去）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub muster: Vec<MusterView>,
     pub enemies: Vec<Vec<EnemyBrief>>,
     pub squads: Vec<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -283,6 +287,77 @@ pub struct TileView {
     /// 钉子: 自动摆放 leaves the building on this tile where it is.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+}
+
+/// 守城时入场的一行（反应表的守城行）：哪个类别标签、开场给什么、做什么。
+#[derive(Serialize, Clone, Debug)]
+pub struct DefendRowView {
+    /// 反应 id；词条是 `term`。
+    pub id: String,
+    pub term: String,
+    pub name: String,
+    /// 建筑带的、碰上这一行的归属类标签。
+    pub tag: String,
+    /// 开场给的状态标签、层数、给哪一边（`defenders` 守军各一份，`foes` 来犯的敌人各一份）；
+    /// 只做事的行（回血、多拿残骸）没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gives: Option<DefendGiftView>,
+    /// 效果，带现在的数（词条里这一行的效果）。
+    pub effects: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct DefendGiftView {
+    pub tag: String,
+    pub n: i32,
+    pub to: crate::data::DefendTo,
+}
+
+/// 守城时入场：来潮打到这一格时入场的一座建筑和它碰上的一行（`mech::field::muster`）。
+#[derive(Serialize, Clone, Debug)]
+pub struct MusterView {
+    /// 建筑在哪一格。
+    pub tile: u16,
+    pub label: String,
+    pub facility: String,
+    pub name: String,
+    pub icon: String,
+    pub row: DefendRowView,
+}
+
+pub fn defend_row_view(r: &crate::data::ReactionDef) -> Option<DefendRowView> {
+    let crate::data::ReactionRow::Defend(p) = &r.row else {
+        return None;
+    };
+    Some(DefendRowView {
+        id: r.id.clone(),
+        term: format!("reaction.{}", r.id),
+        name: r.name.clone(),
+        tag: p.tag.id().to_string(),
+        gives: p.give.map(|g| DefendGiftView {
+            tag: g.tag.id().to_string(),
+            n: g.n,
+            to: g.to,
+        }),
+        effects: crate::client::glossary::defend_effects(p),
+    })
+}
+
+/// 来潮打到 `tile` 时入场的建筑（地块详情的“守城时入场”，文字版同一份）。
+pub fn muster_view(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<MusterView> {
+    crate::mech::field::muster(state, calc, tile)
+        .into_iter()
+        .filter_map(|m| {
+            Some(MusterView {
+                tile: m.tile,
+                label: board::label(m.tile),
+                facility: m.facility.id.clone(),
+                name: m.facility.name.clone(),
+                icon: m.facility.icon.clone(),
+                row: defend_row_view(m.row)?,
+            })
+        })
+        .collect()
 }
 
 #[derive(Serialize, Clone)]
@@ -760,6 +835,10 @@ pub struct FacilityOption {
     pub desc: String,
     pub visible: bool,
     pub affordable: bool,
+    /// 守城时入场给什么：建在边界格上或挨着边界格（上下左右）时，来潮打到那一格它带着类别标签
+    /// 入场碰上的行（反应表的守城行）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub defend: Vec<DefendRowView>,
 }
 
 #[derive(Serialize)]
@@ -2048,6 +2127,11 @@ pub fn build(
                 } else {
                     None
                 },
+                muster: if is_border && cy.is_owned(i) && !cy.is_alert(i) {
+                    muster_view(state, &calc, i)
+                } else {
+                    vec![]
+                },
                 enemies: if t.revealed && !cy.is_owned(i) {
                     t.waves
                         .iter()
@@ -2250,6 +2334,13 @@ pub fn build(
                 built: crate::mech::cost::built(cy, &f.id),
                 desc: f.desc.clone(),
                 visible: cy.resources.half_covers(&f.cost),
+                defend: crate::mech::reactions::rows(cy, crate::data::Occasion::Defend)
+                    .filter(|r| match &r.row {
+                        crate::data::ReactionRow::Defend(p) => f.tags.contains(&p.tag),
+                        _ => false,
+                    })
+                    .filter_map(defend_row_view)
+                    .collect(),
             })
             .collect()
     });

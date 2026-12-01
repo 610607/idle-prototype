@@ -100,6 +100,7 @@ fn score(specs: &[UnitSpec], doctrine: Option<&str>, pool: &[Vec<synergy::Enc>])
                 ally_tags: e.ally_tags.clone(),
                 enemy_tags: e.enemy_tags.clone(),
                 scene: vec![],
+                mend: vec![],
                 defense: false,
                 record: false,
             };
