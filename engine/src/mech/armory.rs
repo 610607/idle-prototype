@@ -7,9 +7,8 @@
 //! next to the doctrines (route fights, surges, counters).
 
 use crate::data::{content, ArmoryDef, ArmoryTarget, Resources};
-use crate::mech::battle::BattleInput;
 use crate::mech::cost::spend;
-pub use crate::mech::state::Track;
+use crate::mech::report::BattleInput;
 use crate::mech::state::*;
 use crate::mech::wiring::ActResult;
 use crate::{t, txt};

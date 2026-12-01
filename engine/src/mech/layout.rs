@@ -435,9 +435,9 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
 mod tests {
     use super::*;
     use crate::data::balance;
-    use crate::mech::commands::{apply, Command};
     use crate::mech::score;
     use crate::mech::sim;
+    use crate::mech::{commands::apply, intent::Command};
 
     /// A random map with two more city tiles of ours, the first with a scrapyard.
     fn started() -> (GameState, u16, u16) {

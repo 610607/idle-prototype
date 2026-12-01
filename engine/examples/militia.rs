@@ -1,7 +1,8 @@
 //! Defence curve: how often base militia (0/4/8 workers) and one starter hold a surge, by source ring.
 use idle_engine::data::board::ring;
-use idle_engine::mech::battle::{self, enemy_spec, BattleInput, BattleKind};
+use idle_engine::mech::battle::{self, enemy_spec};
 use idle_engine::mech::defense::militia_units;
+use idle_engine::mech::report::{BattleInput, BattleKind};
 use idle_engine::mech::state::Terrain;
 use idle_engine::{kernel::rng::Rng, mech::mapgen, mech::operative};
 
@@ -50,7 +51,7 @@ fn main() {
                         .collect::<Vec<_>>()
                 })
                 .collect();
-            let fight = |allies: Vec<battle::UnitSpec>| {
+            let fight = |allies: Vec<idle_engine::mech::report::UnitSpec>| {
                 battle::simulate(&BattleInput {
                     kind: BattleKind::Surge,
                     allies,

@@ -15,7 +15,7 @@ use idle_engine::client::textui::session::Entry;
 use idle_engine::data::unlocks::{parse_label, System};
 use idle_engine::data::{board, hooks};
 use idle_engine::mech::advance;
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 use idle_engine::mech::script;
 use idle_engine::mech::state::{StopKind, Trace};
 use serde::{Deserialize, Serialize};
@@ -736,7 +736,7 @@ fn clinic_route(e: &mut Engine, sq: u32) -> Option<Vec<u16>> {
     ways.into_iter().find(|w| {
         let p = e.preview_route(sq, w);
         p.ok && p.stopped.is_none()
-            && p.outcome == Some(idle_engine::mech::battle::Outcome::Victory)
+            && p.outcome == Some(idle_engine::mech::report::Outcome::Victory)
     })
 }
 

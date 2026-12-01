@@ -3,9 +3,8 @@
 //! members with or without traits, battles, and least-squares fits of team scores.
 use idle_engine::data::board::ring;
 use idle_engine::data::{content, Stat, Tag};
-use idle_engine::mech::battle::{
-    self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec,
-};
+use idle_engine::mech::battle::{self, enemy_spec};
+use idle_engine::mech::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use idle_engine::mech::state::{Operative, Terrain};
 use idle_engine::{kernel::rng::Rng, mech::mapgen, mech::operative};
 

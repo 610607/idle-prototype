@@ -18,8 +18,9 @@ use evalkit::synergy;
 use idle_engine::data::board::ring;
 use idle_engine::data::sentence::{Sentence, Switch};
 use idle_engine::data::{balance, content, Row, Tag};
-use idle_engine::mech::battle::{self, enemy_spec, BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::battle::{self, enemy_spec};
 use idle_engine::mech::defense::militia_units;
+use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::state::Terrain;
 use idle_engine::{mech::mapgen, mech::operative};
 use synergy::{member, Traits};
@@ -143,7 +144,12 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                     .defence
                     .iter()
                     .filter(|s| !s.opens())
-                    .map(|s| (battle::Source::site("grounding_grid"), s.clone())),
+                    .map(|s| {
+                        (
+                            idle_engine::mech::report::Source::site("grounding_grid"),
+                            s.clone(),
+                        )
+                    }),
             );
             allies.push(fixture(
                 "grounding_grid",

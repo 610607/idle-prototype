@@ -63,8 +63,8 @@ const GROUPS: &[(&str, &[&str])] = &[
         "进度",
         &["measure", "unlocks", "tasks", "script", "specials"],
     ),
-    // 玩家操作（第 8 步按系统拆开）：领地、人员、小队；`actions` 只剩转发，第 13 步删。
-    ("操作", &["actions", "territory", "roster", "squads"]),
+    // 玩家操作（第 8 步按系统拆开）：领地、人员、小队。
+    ("操作", &["territory", "roster", "squads"]),
     // 在局面副本上试一遍：试走路线、整圈连算、占格以后、守军候选、推进令、研究候选的影响。
     ("预演", &["preview", "impact"]),
     // 时钟、命令分发、登记表、试运行。

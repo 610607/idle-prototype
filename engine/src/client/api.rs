@@ -5,14 +5,14 @@ use crate::client::view::{self, TideView};
 use crate::data::board;
 use crate::data::{balance, Resources};
 use crate::kernel::save;
-use crate::mech::battle::{self, BattleReport};
-use crate::mech::commands::{self, Command};
 use crate::mech::field;
 use crate::mech::outlook;
 use crate::mech::preview;
 use crate::mech::query::Post;
+use crate::mech::report::BattleReport;
 use crate::mech::sim;
 use crate::mech::state::{GameState, Phase, TideEntry};
+use crate::mech::{commands, intent::Command};
 use crate::t;
 use serde::Serialize;
 
@@ -84,7 +84,7 @@ pub struct RouteStep {
     pub tile: u16,
     pub label: String,
     pub fought: bool,
-    pub outcome: Option<battle::Outcome>,
+    pub outcome: Option<crate::mech::report::Outcome>,
     pub rounds: u32,
     /// The party's health after this tile, percent (整圈连算: wounds carry on); absent for the
     /// tiles the squad never reaches.
@@ -111,7 +111,7 @@ pub struct RoutePreview {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     pub steps: Vec<RouteStep>,
-    pub outcome: Option<battle::Outcome>,
+    pub outcome: Option<crate::mech::report::Outcome>,
     pub minutes: i64,
     /// The duration in seconds, on a fixed map only (its pace counts in seconds).
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -8,8 +8,7 @@
 use crate::data::maps::{hint_key, MapDef, ScriptEntry};
 use crate::data::{condition::Condition, content};
 use crate::mech::operative::{self, Origin};
-pub use crate::mech::state::Script;
-use crate::mech::state::{EventKind, GameState, PlannedTide};
+use crate::mech::state::{EventKind, GameState, PlannedTide, Script};
 use crate::txt;
 
 /// The script state a cycle on `map` starts with (none when the map has no script).

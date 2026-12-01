@@ -4,7 +4,6 @@
 use crate::data::board;
 use crate::data::sentence::When;
 use crate::data::{balance, content, Gambit, OrgPerks, Res, ResRole, Resources, Stat, Tag};
-use crate::mech::actions;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::operative::{self, Derived, RARITY_NAMES};
 use crate::mech::query::{Built, Post};
@@ -464,7 +463,7 @@ pub struct CustomizeClass {
 fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeView {
     let c = content();
     let b = balance();
-    let unlocked = actions::customize_unlocked(state);
+    let unlocked = crate::mech::roster::customize_unlocked(state);
     let workers = |p: &str| dc.workers.get(p).copied().unwrap_or(0);
     let class_entry = |id: &str, mixed: bool, reason: Option<String>| {
         let cl = &c.classes[id];
@@ -534,7 +533,7 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
 pub struct TripView {
     pub start: i64,
     pub end: i64,
-    pub outcome: crate::mech::battle::Outcome,
+    pub outcome: crate::mech::report::Outcome,
     pub walked: Vec<u16>,
     pub results: Vec<TileResultView>,
     pub loot: Resources,
@@ -558,7 +557,7 @@ pub struct StopView {
     pub tile: u16,
     pub label: String,
     /// How the fight there would end (the squad did not fight it).
-    pub outcome: Option<crate::mech::battle::Outcome>,
+    pub outcome: Option<crate::mech::report::Outcome>,
     pub report: Option<u32>,
     /// At full health the squad would win it: it stopped for lack of HP.
     pub low_hp: bool,
@@ -568,7 +567,7 @@ pub struct StopView {
 pub struct TileResultView {
     pub tile: u16,
     pub label: String,
-    pub outcome: crate::mech::battle::Outcome,
+    pub outcome: crate::mech::report::Outcome,
     pub report: Option<u32>,
 }
 
@@ -1753,7 +1752,7 @@ pub fn build(
     let b = balance();
     let cy = &state.cycle;
     let open = |s: System| unlocks::system_open(state, s);
-    let level = sim::org_level(state);
+    let level = state.org.level();
     let org = OrgView {
         level,
         exp: state.org.exp,
@@ -2061,7 +2060,7 @@ pub fn build(
                     .iter()
                     .filter(|p| economy::policy_offered(state, &p.id))
                     .map(|p| {
-                        let r = actions::policy_check(state, d.id, Some(&p.id));
+                        let r = crate::mech::economy::policy_check(state, d.id, Some(&p.id));
                         PolicyOption {
                             id: p.id.clone(),
                             name: p.name.clone(),
@@ -2137,7 +2136,7 @@ pub fn build(
         .collect();
 
     let operatives: Vec<OpView> = cy.operatives().map(|o| op_view(state, o)).collect();
-    let cap = actions::pool_cap(state);
+    let cap = crate::mech::roster::pool_cap(state);
     let candidates = Gated::new(open(System::Hire), || {
         cy.candidate_ops()
             .take(cap)
@@ -2146,7 +2145,7 @@ pub fn build(
                 source: cd.source.render(),
                 arrived: cd.arrived,
                 op: op_view(state, op),
-                cost: actions::hire_cost(cd, op.persona().special.is_some()),
+                cost: crate::mech::roster::hire_cost(cd, op.persona().special.is_some()),
                 familiar: cd.familiar,
             })
             .collect()
@@ -2187,7 +2186,7 @@ pub fn build(
     let mut pending = Vec::new();
     // Long lists of the same kind fold into one line that opens the tide table.
     const SHOWN_PER_KIND: usize = 3;
-    let alerts = actions::alert_tiles(state);
+    let alerts = crate::mech::world::alert_tiles(state);
     if alerts.len() > SHOWN_PER_KIND {
         pending.push(PendingView {
             kind: "alert_more",
@@ -2208,9 +2207,9 @@ pub fn build(
             district: None,
         });
     }
-    for i in actions::claimable_tiles(state) {
+    for i in crate::mech::world::claimable_tiles(state) {
         let t = cy.tile(i);
-        let (before, after) = actions::border_after_claim(state, i);
+        let (before, after) = crate::mech::world::border_after_claim(state, i);
         let key = if t.terrain == Terrain::Rift {
             "view.pending.suppress"
         } else if pace.surge_interval == 0 {

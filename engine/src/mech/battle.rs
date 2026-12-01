@@ -44,9 +44,9 @@ fn stat_bp(stat: i32) -> i64 {
     10_000 + (stat - b.battle_stat_pivot).max(0) as i64 * b.battle_stat_step_bp
 }
 
-pub use crate::mech::report::{
-    BattleInput, BattleKind, BattleReport, LogEntry, LogKind, Outcome, Side, SnapUnit, Source,
-    SourceKind, UnitReport, UnitSpec,
+use crate::mech::report::{
+    BattleInput, BattleReport, LogEntry, LogKind, Outcome, Side, SnapUnit, Source, UnitReport,
+    UnitSpec,
 };
 
 // ---------------------------------------------------------------------------
@@ -1002,7 +1002,7 @@ mod tests {
 
     fn input(allies: Vec<UnitSpec>, waves: Vec<Vec<UnitSpec>>, record: bool) -> BattleInput {
         BattleInput {
-            kind: BattleKind::Route,
+            kind: crate::mech::report::BattleKind::Route,
             allies,
             waves,
             ally_tags: vec![],

@@ -9,8 +9,8 @@
 //! `cargo run --release --example synergy [bare|traits] [equip]`
 use evalkit::synergy::*;
 use idle_engine::data::content;
-use idle_engine::mech::battle::{LogKind, UnitSpec};
 use idle_engine::mech::operative;
+use idle_engine::mech::report::{LogKind, UnitSpec};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

@@ -8,10 +8,11 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::{self, content, hooks};
 use idle_engine::kernel::entity::{EntityId, Place};
-use idle_engine::mech::battle::{self, BattleInput, BattleKind};
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::battle;
 use idle_engine::mech::economy;
+use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
+use idle_engine::mech::report::{BattleInput, BattleKind};
 use idle_engine::mech::state::Terrain;
 
 const T0: i64 = 1_760_000_000;

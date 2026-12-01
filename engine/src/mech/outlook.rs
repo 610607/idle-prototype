@@ -3,8 +3,8 @@
 
 use crate::data::{Res, Resources};
 use crate::l10n::Text;
-use crate::mech::commands::{self, Command};
 use crate::mech::state::{GameState, Phase, TideEntry};
+use crate::mech::{commands, intent::Command};
 use crate::mech::{economy, sim, world};
 use serde::Serialize;
 
@@ -47,8 +47,8 @@ pub fn metrics(state: &GameState, tide: &[TideEntry]) -> Metrics {
         income: calc.income.iter().map(|v| v / 100).collect(),
         power: (calc.power_supply, calc.power_demand),
         border: world::border_tiles(cy).len(),
-        alerts: crate::mech::actions::alert_tiles(state).len(),
-        claimable: crate::mech::actions::claimable_tiles(state).len(),
+        alerts: crate::mech::world::alert_tiles(state).len(),
+        claimable: crate::mech::world::claimable_tiles(state).len(),
         held: tide.iter().filter(|e| e.held).count(),
         lost: tide.iter().filter(|e| !e.held && !e.skipped_alert).count(),
         lost_tiles,

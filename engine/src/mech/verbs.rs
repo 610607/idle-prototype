@@ -747,7 +747,7 @@ mod tests {
     fn an_emitted_event_is_answered_like_one_the_battle_raises() {
         let shock = Tag::named("shock").unwrap();
         let input = BattleInput {
-            kind: BattleKind::Route,
+            kind: crate::mech::report::BattleKind::Route,
             allies: vec![
                 ally("vanguard", "op:1", &[]),
                 ally("marksman", "op:2", &["pursuit_shot"]),

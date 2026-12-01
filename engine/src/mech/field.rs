@@ -11,9 +11,10 @@
 use crate::data::board;
 use crate::data::sentence::{self, Modifier, Sentence};
 use crate::data::{balance, content, FacilityDef, Tag};
-use crate::mech::battle::{self, enemy_spec, BattleInput, BattleKind, BattleReport, UnitSpec};
+use crate::mech::battle::{self, enemy_spec};
 use crate::mech::defense;
 use crate::mech::economy::{self, EconCalc};
+use crate::mech::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::state::{GameState, SpecialKind};
 use crate::mech::{pressure, world};
 
@@ -176,13 +177,14 @@ pub fn stage(
     let ally_tags: Vec<(Tag, i32)> = m.map(|m| m.ally_tags.clone()).unwrap_or_default();
     let enemy_tags: Vec<(Tag, i32)> = m.map(|m| m.enemy_tags.clone()).unwrap_or_default();
     let mut allies = ours.stands;
-    let mut scene: Vec<(battle::Source, Sentence)> = Vec::new();
-    let site = |id: &str, all: &[Sentence], opens: bool| -> Vec<(battle::Source, Sentence)> {
-        all.iter()
-            .filter(|s| s.opens() == opens)
-            .map(|s| (battle::Source::site(id), s.clone()))
-            .collect()
-    };
+    let mut scene: Vec<(crate::mech::report::Source, Sentence)> = Vec::new();
+    let site =
+        |id: &str, all: &[Sentence], opens: bool| -> Vec<(crate::mech::report::Source, Sentence)> {
+            all.iter()
+                .filter(|s| s.opens() == opens)
+                .map(|s| (crate::mech::report::Source::site(id), s.clone()))
+                .collect()
+        };
     let (kind, defense) = match *occasion {
         Occasion::Route { tile } => (
             if cy.tile(tile).special == Some(SpecialKind::Core) {
@@ -195,7 +197,7 @@ pub fn stage(
         Occasion::Defence { tile, kind, calc } => {
             // 范围内的设施：开场给守军和来犯的（入场时的句式），借给每个守军的效果（同一种只借
             // 一次）；脚下的设施另给它别的守城句式（接地）。然后是街区政策开场给守军的。
-            let mut lent: Vec<(battle::Source, Sentence)> = Vec::new();
+            let mut lent: Vec<(crate::mech::report::Source, Sentence)> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
             for (i, f) in working(state, calc) {
                 if board::manhattan(i, tile) <= f.radius {
@@ -203,11 +205,9 @@ pub fn stage(
                     if let Some(fx) = &f.fixture {
                         if !seen.contains(&f.id.as_str()) {
                             seen.push(&f.id);
-                            lent.extend(
-                                fx.defender_effects
-                                    .iter()
-                                    .map(|e| (battle::Source::facility(&f.id), e.clone())),
-                            );
+                            lent.extend(fx.defender_effects.iter().map(|e| {
+                                (crate::mech::report::Source::facility(&f.id), e.clone())
+                            }));
                         }
                     }
                 }

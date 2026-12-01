@@ -4,7 +4,7 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::hooks;
 use idle_engine::kernel::entity::EntityId;
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::{Built, Post};
 use idle_engine::mech::state::Terrain;
 

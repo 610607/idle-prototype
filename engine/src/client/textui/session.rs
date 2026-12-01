@@ -19,7 +19,7 @@ use super::{
     DEVICE, T0,
 };
 use crate::client::api::Engine;
-use crate::mech::commands::Command;
+use crate::mech::intent::Command;
 use crate::mech::state::Trace;
 use crate::t;
 use serde::{Deserialize, Serialize};

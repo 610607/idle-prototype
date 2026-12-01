@@ -120,9 +120,9 @@ pub fn spend(state: &mut GameState, cost: &Resources) -> ActResult {
 mod tests {
     use super::*;
     use crate::data::hooks;
-    use crate::mech::commands::{apply, Command};
     use crate::mech::sim;
     use crate::mech::state::Terrain;
+    use crate::mech::{commands::apply, intent::Command};
 
     thread_local! {
         /// Cost numbers in place of the map's and `balance.json`'s, for this test thread.

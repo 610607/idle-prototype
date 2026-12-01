@@ -93,7 +93,7 @@
 - 代价：废材少 20～30%，候选从每个种子 27 名降到 21 名，民兵少约两成。推进和守城基本不变：`bot 3 72` 在 72 小时仍是第 3 圈、约 40 格，告急 9～16 格。
 - 120 小时闲置又涨到 138：自动玩家的设施配额用完了，剩下的格子都当民居。真人会接着建；这部分余量也正好留给定制去吸收。
 
-**定制命令**（`Command::Customize { district, profession, class?, lock?, rarity? }`，`actions::customize`）：
+**定制命令**（`Command::Customize { district, profession, class?, lock?, rarity? }`，`roster::customize`）：
 
 - 开放：本轮有街区连片，或者已经完成过一轮。
 - 条件：这个职业在本街区在岗至少 4 人；要混合职业，另一种职业还得在岗满 4 人；锁的词条必须在这个职业的词条池里。

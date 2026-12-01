@@ -7,9 +7,9 @@
 
 use crate::data::balance;
 use crate::data::scene::{OpSpec, Patch, TileRef};
-use crate::mech::battle::BattleReport;
 use crate::mech::doctrine;
 use crate::mech::economy;
+use crate::mech::report::BattleReport;
 use crate::mech::sandbox::{self, FightSpec};
 use crate::mech::scene::{self, active, free, set_resources, tile_of};
 use crate::mech::state::GameState;

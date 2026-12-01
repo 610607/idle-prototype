@@ -194,7 +194,7 @@ mod tests {
             .find(|n| s.cycle.tile(*n).claimable_kind())
             .expect("a claimable neighbour of HQ");
         s.cycle.tile_mut(tile).warden = balance().warden_max;
-        crate::mech::actions::claim(&mut s, tile).unwrap();
+        crate::mech::territory::claim(&mut s, tile).unwrap();
         let tile = tile as usize;
         let (score, threat) = (total(&s), crate::mech::pressure::threat(&s));
         s.cycle.tile_mut(tile as u16).warden = 0;

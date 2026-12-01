@@ -5,10 +5,10 @@
 //! 别的操作）的那一种是 [`field::surge`]，规章也要用，所以留在战场组。
 
 use crate::data::{balance, Res, ResRole};
-use crate::mech::battle::{self, BattleReport};
 use crate::mech::defense::ClaimForecast;
 use crate::mech::economy;
 use crate::mech::field;
+use crate::mech::report::BattleReport;
 use crate::mech::state::{AdvanceStop, GameState, Trip};
 use crate::t;
 use serde::Serialize;
@@ -23,7 +23,7 @@ pub fn route(state: &GameState, squad: u32, route: &[u16]) -> Result<Trip, Strin
     copy.reports.clear();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
-    crate::mech::actions::set_route(&mut copy, squad, route)?;
+    crate::mech::squads::set_route(&mut copy, squad, route)?;
     if let Some(sq) = copy.squad_mut(squad) {
         sq.trip = None;
     }
@@ -38,7 +38,7 @@ pub fn claim(state: &GameState, tile: u16) -> ClaimForecast {
     let mut s = state.clone();
     s.reports.clear();
     s.trace = None;
-    if crate::mech::actions::claim(&mut s, tile).is_err() {
+    if crate::mech::territory::claim(&mut s, tile).is_err() {
         return ClaimForecast::Holds;
     }
     let holds = |op: Option<Option<u32>>| {
@@ -90,7 +90,7 @@ pub fn garrison(state: &GameState, tile: u16) -> Vec<GarrisonForecast> {
         let (hp, max) = r
             .units
             .iter()
-            .filter(|u| u.side == battle::Side::Ally)
+            .filter(|u| u.side == crate::mech::report::Side::Ally)
             .fold((0, 0), |a, u| (a.0 + u.hp.max(0), a.1 + u.max_hp));
         GarrisonForecast {
             op,
@@ -231,7 +231,7 @@ pub fn verdict(trip: &Trip) -> (Verdict, Option<u32>, i32, u32) {
         };
         return (v, Some(fights + 1), hp, down);
     }
-    if trip.outcome != battle::Outcome::Victory {
+    if trip.outcome != crate::mech::report::Outcome::Victory {
         return (Verdict::Lost, Some(fights.max(1)), hp, down);
     }
     if down > 0 {
@@ -257,7 +257,7 @@ pub fn laps(state: &GameState, squad: u32, route: Option<&[u16]>) -> Option<Laps
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
     if let Some(r) = route {
-        crate::mech::actions::set_route(&mut copy, squad, r).ok()?;
+        crate::mech::squads::set_route(&mut copy, squad, r).ok()?;
     }
     let medicate = copy
         .org
@@ -397,18 +397,18 @@ mod tests {
 
     #[test]
     fn the_claim_forecast_names_who_holds_and_they_do() {
-        use crate::mech::{actions, sim};
+        use crate::mech::sim;
         for seed in 0..4u64 {
             let mut s = sim::new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
             sim::choose_map(&mut s, 0).unwrap();
-            for tile in actions::claimable_tiles(&s) {
+            for tile in crate::mech::world::claimable_tiles(&s) {
                 let f = claim(&s, tile);
                 let mut c = s.clone();
                 let guard = match f {
                     ClaimForecast::Guard(op) => Some(op),
                     _ => None,
                 };
-                actions::claim_with(&mut c, tile, guard).unwrap();
+                crate::mech::territory::claim_with(&mut c, tile, guard).unwrap();
                 let held = field::surge(&c, tile, None, false).map(|(r, _)| r.won());
                 match f {
                     ClaimForecast::Falls => assert_eq!(held, Some(false), "{seed}/{tile}"),

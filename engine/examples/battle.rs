@@ -1,6 +1,7 @@
 //! Print one battle log: `cargo run --example battle`.
 use idle_engine::data::content;
 use idle_engine::mech::battle::*;
+use idle_engine::mech::report::*;
 
 fn ally(class: &str, key: &str) -> UnitSpec {
     let cl = &content().classes[class];

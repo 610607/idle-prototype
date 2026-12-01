@@ -1,7 +1,7 @@
 //! Opening check: does the HQ hold its first surges with and without a garrison?
 use idle_engine::client::api::Engine;
 use idle_engine::data::board::hq;
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 
 fn main() {
     // Optional balance patch JSON, e.g. '{"hq_guard_hp":180}'.

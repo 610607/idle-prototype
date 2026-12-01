@@ -8,11 +8,12 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::content;
 use idle_engine::data::defs::{cat, Deploy};
 use idle_engine::mech::attrs::Scene;
-use idle_engine::mech::battle::{self, BattleInput, BattleKind, UnitSpec};
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::battle;
 use idle_engine::mech::defense;
 use idle_engine::mech::economy;
+use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
+use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::state::Terrain;
 
 const T0: i64 = 1_760_000_000;

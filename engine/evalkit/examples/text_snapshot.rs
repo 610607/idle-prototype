@@ -9,7 +9,7 @@
 use evalkit::bot;
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::{self, Options};
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 use std::fmt::Write;
 
 fn json<T: serde::Serialize>(x: &T) -> String {

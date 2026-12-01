@@ -17,8 +17,9 @@
 //! content has a 词条 the card does not list, so a new one cannot land unpriced.
 use crate::synergy;
 use idle_engine::data::content;
-use idle_engine::mech::battle::{self, BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::battle;
 use idle_engine::mech::operative;
+use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 

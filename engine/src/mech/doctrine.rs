@@ -5,7 +5,7 @@
 
 use crate::data::{balance, content, DoctrineDef, OrgPerks, Res, ResRole};
 use crate::mech::attrs;
-use crate::mech::battle::{BattleInput, BattleReport};
+use crate::mech::report::{BattleInput, BattleReport};
 use crate::mech::state::*;
 use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
@@ -260,7 +260,7 @@ pub fn apply<S: AsRef<str>>(held: impl IntoIterator<Item = S>, input: &mut Battl
                     Some(m) => attrs::put(u, [m]),
                     None => u
                         .effects
-                        .push((crate::mech::battle::Source::doctrine(id), e.clone())),
+                        .push((crate::mech::report::Source::doctrine(id), e.clone())),
                 }
             }
         }
@@ -373,7 +373,7 @@ mod tests {
             assert_eq!(u.max_hp, base.max_hp + 12);
             assert_eq!(u.def, base.def + 3);
             assert!(u.effects.iter().any(|(src, e)| *src
-                == crate::mech::battle::Source::doctrine("react")
+                == crate::mech::report::Source::doctrine("react")
                 && *e == Sentence::rule(Switch::TagReactions)));
         }
     }

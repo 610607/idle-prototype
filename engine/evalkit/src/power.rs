@@ -5,7 +5,7 @@
 //! mitigation in `battle` (damage × base / (base + def × k)); DPR is atk (spd only orders turns).
 //! Skills, tags, traits and reactions are left out on purpose: `calibrate` measures how much of the
 //! outcome this simple index explains and what it misses.
-use idle_engine::mech::battle::{BattleInput, UnitSpec};
+use idle_engine::mech::report::{BattleInput, UnitSpec};
 
 /// `battle`: mitigated = raw × base / (base + def × k) (balance.json `battle_def_base`,
 /// `battle_def_k`), so defence `base / k` halves the damage.
@@ -52,7 +52,7 @@ pub fn sample(input: &BattleInput, ring: i32) -> Sample {
     let (hp, max) = rep
         .units
         .iter()
-        .filter(|u| u.side == idle_engine::mech::battle::Side::Ally)
+        .filter(|u| u.side == idle_engine::mech::report::Side::Ally)
         .fold((0.0, 0.0), |(h, m), u| {
             (h + u.hp.max(0) as f64, m + u.max_hp as f64)
         });

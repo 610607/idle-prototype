@@ -8,7 +8,7 @@
 - **调试命令**（`mech/debug.rs`）：运行中改局面，用的是同一张改动清单，外加几样只在运行中有意义的。
 - **战斗沙盘**（`mech/sandbox.rs`）：给定双方直接打一场，出战报和逐条日志，不改局面。
 
-搭出来的局面走的都是正规入口（占格走 `actions::claim`，盖建筑走 `actions::build`，排人走 `Cycle::enlist`、`Cycle::place`，研究走 `doctrine::research`……），所以是合法局面：能存档、能读档、能接着正常玩。要花钱的步骤先把资源换成足够多，做完再换回来（不花钱）。
+搭出来的局面走的都是正规入口（占格走 `territory::claim`，盖建筑走 `layout::build`，排人走 `Cycle::enlist`、`Cycle::place`，研究走 `doctrine::research`……），所以是合法局面：能存档、能读档、能接着正常玩。要花钱的步骤先把资源换成足够多，做完再换回来（不花钱）。
 
 ## 调试局
 

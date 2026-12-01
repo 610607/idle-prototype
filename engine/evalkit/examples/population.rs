@@ -7,8 +7,8 @@
 use evalkit::bot::{Bot, Policy};
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
-use idle_engine::mech::commands::Command;
 use idle_engine::mech::economy;
+use idle_engine::mech::intent::Command;
 use std::collections::BTreeMap;
 
 const T0: i64 = 1_700_000_000;

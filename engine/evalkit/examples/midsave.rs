@@ -2,7 +2,7 @@
 //! mid-game state into the web client. `cargo run --release --example midsave <seed> <hours> <end>`
 use evalkit::bot;
 use idle_engine::client::api::Engine;
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

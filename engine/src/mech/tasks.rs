@@ -85,7 +85,7 @@ mod tests {
             .find(|n| s.cycle.tile(*n).claimable_kind() && !s.cycle.is_owned(*n))
             .unwrap();
         let sq = s.cycle.squad_at(0).id;
-        crate::mech::actions::set_route(&mut s, sq, &[n]).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &[n]).unwrap();
         let scrap = s.cycle.resources[crate::data::Res::get("scrap")];
         claim(&mut s, "route").unwrap();
         assert_eq!(

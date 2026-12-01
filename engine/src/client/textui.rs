@@ -11,8 +11,8 @@ use crate::client::view::{OpView, View};
 use crate::data::board::{self};
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
-use crate::mech::battle::Outcome;
-use crate::mech::commands::Command;
+use crate::mech::intent::Command;
+use crate::mech::report::Outcome;
 use crate::mech::state::{Dial, Phase};
 use crate::t;
 

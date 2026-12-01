@@ -1,7 +1,7 @@
 //! Readings of the game state that several parts of the kit share (probes, calibration, the
 //! strength series).
-use idle_engine::mech::battle::UnitSpec;
 use idle_engine::mech::operative;
+use idle_engine::mech::report::UnitSpec;
 use idle_engine::mech::state::{GameState, Terrain};
 
 /// Deepest level with an owned tile (0: only the HQ); see `mech::pressure`.

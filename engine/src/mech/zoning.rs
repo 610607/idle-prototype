@@ -177,9 +177,9 @@ pub fn zone(state: &mut GameState, tile: u16, district: u16) -> ActResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mech::commands::{apply, Command};
     use crate::mech::sim;
     use crate::mech::state::Terrain;
+    use crate::mech::{commands::apply, intent::Command};
 
     /// A random map where we hold every city tile of two districts next to each other.
     fn started() -> (GameState, u16, u16) {

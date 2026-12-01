@@ -8,7 +8,7 @@
 use evalkit::bot;
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 
 fn main() {
     let dir = std::env::args().nth(1).expect("out dir");

@@ -8,9 +8,10 @@ use crate::data::defs::Orders;
 use crate::data::maps::Pace;
 use crate::data::{balance, content, FacilityDef, FixtureDef, Row};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
-use crate::mech::battle::{self, BattleInput, BattleKind, UnitSpec};
+use crate::mech::battle;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::field::{self, Occasion};
+use crate::mech::report::{BattleInput, BattleKind, UnitSpec};
 use crate::mech::state::{EventKind, GameState, Terrain, TideEntry};
 use crate::{l10n, t, txt};
 
@@ -110,7 +111,7 @@ pub(crate) fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
         effects: fx
             .effects
             .iter()
-            .map(|e| (battle::Source::facility(&f.id), e.clone()))
+            .map(|e| (crate::mech::report::Source::facility(&f.id), e.clone()))
             .collect(),
         start_tags: vec![],
         deploy: Deploy::Support,
@@ -393,6 +394,6 @@ mod tests {
         assert!(setup.input.allies.iter().all(|u| u
             .effects
             .iter()
-            .any(|(src, _)| *src == battle::Source::facility("clinic"))));
+            .any(|(src, _)| *src == crate::mech::report::Source::facility("clinic"))));
     }
 }

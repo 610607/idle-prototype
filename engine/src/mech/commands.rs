@@ -2,7 +2,7 @@
 //! `apply` for real and through `dry_run` on a copy for previews. Which system handles which
 //! command is the table `registry::COMMANDS`.
 
-pub use crate::mech::intent::Command;
+use crate::mech::intent::Command;
 use crate::mech::registry::{AFTER_COMMAND, COMMANDS};
 use crate::mech::state::{GameState, Phase};
 use crate::t;

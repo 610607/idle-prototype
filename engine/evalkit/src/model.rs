@@ -14,8 +14,9 @@
 //! fitted on.
 use crate::power::{self, Sample};
 use crate::synergy;
-use idle_engine::mech::battle::{self, BattleInput, BattleKind, Side, UnitSpec};
+use idle_engine::mech::battle;
 use idle_engine::mech::operative;
+use idle_engine::mech::report::{BattleInput, BattleKind, Side, UnitSpec};
 use std::collections::BTreeMap;
 
 /// Damage multiplier after defence (`battle`: × base / (base + def × k), balance.json

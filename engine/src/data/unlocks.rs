@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// A command group / view block that an unlock can gate. Every `Command` maps to at most one of
-/// these (`mech::commands::Command::system`, an exhaustive match).
+/// these (`mech::intent::Command::system`, an exhaustive match).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum System {

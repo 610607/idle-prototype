@@ -48,7 +48,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 
 **引擎层**只提供游戏层要接的口子：
 
-- `kernel::clock::Timeline`：时钟问“下一件事什么时候发生”“这一刻有没有事”“这一刻发生什么”，循环本身（`clock::advance`）不变。离线一次跳过和在线逐秒推进走同一条路径。游戏层在 `mech/sim.rs` 里为 `GameState` 实现它（小游戏在 `tests/minigame.rs` 里为自己的局面实现）。
+- `kernel::clock::Timeline`：时钟问“下一件事什么时候发生”“这一刻有没有事”“这一刻发生什么”，循环本身（`clock::advance`）不变。离线一次跳过和在线逐秒推进走同一条路径。游戏层在 `mech/sim.rs` 里为 `GameState` 实现它：实现只是对登记表 `mech::registry::BEATS` 的折叠，同一瞬间各系统的先后就是那张表的顺序（小游戏在 `tests/minigame.rs` 里为自己的局面实现）。
 - `kernel::save::Saved`：存档信封（格式、版本、修订号、校验和）不管状态里装什么，游戏层为 `GameState` 实现它，版本号是 `mech::state::SAVE_VERSION`。
 - `kernel::entity`：上面说的实体表和容器。
 
@@ -82,7 +82,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 |---|---|
 | `mech/query.rs` | 局面的读写入口：谁在哪、`fits` / `place` / `swap`（每种容器收什么写在这里，位置空不空走 `rules::place`）、小队和格子的各种查询 |
 | `mech/attrs.rs` | 属性流水线：定义 → 自身状态 → 自身效果 → 装备 → 场合 → 学说 → 军械，按固定顺序算出一个单位的数值 |
-| `mech/field.rs` | 战场：把我方队列、对面队列和场合（进攻一格，或守一格）拼成一场战斗的输入；预演只有一个入口 `field::preview` |
+| `mech/field.rs` | 战场：把我方队列、对面队列和场合（进攻一格，或守一格）拼成一场战斗的输入；在当前局面上打一场来潮是 `field::surge`，别的预演在 `mech/preview.rs` |
 | `mech/battle.rs` | 战斗的调度：回合、行动顺序、按指令选技能和目标、日志 |
 | `mech/effects.rs` | 战斗里的规则：命中和伤害的算法、标签的挂和消耗、反应、跳动；在事情发生的地方发事件、建执行的场合 |
 | `mech/verbs.rs` | 动词在战斗里的执行（`battle.rs` 的子模块）：每个动词一个函数，填在执行表 `RUN` 里（按下标取走 `rules::verb`） |
@@ -117,14 +117,43 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 
 新的结果不要认具体的内容 id，也不要认“这是队员还是建筑”：要区分就给定义加接口块或类别标签。
 
+## 机制层内部的分组
+
+游戏层（`src/mech/`）的文件分成 11 组，从下往上；**一个文件只能引用同组或更低组的文件**（组内不限）。`engine/tests/decouple.rs` 的 `GROUPS` 是这张表的正本，`mech_groups_only_reach_down` 拦往上引用，`every_mech_file_is_in_a_group` 拦没归组的新文件。来历和每组为什么排在这里见 [design-v2-decouple.md](design-v2-decouple.md)“分组”。
+
+| # | 组 | 文件 | 放什么 |
+|---|---|---|---|
+| 0 | 局面 | `state` `query` `pace` `report` `intent` `wiring` | 存档里的全部类型、读写入口、这一局的节奏、战报类型、命令 `Command`、登记用的类型（`ActResult`、`Frame`、`Beat`、`Rule`、`CommandFn`） |
+| 1 | 游戏件 | `attrs` `battle` `effects` `operative` `armory` `cost` `pressure` `score` `world` `specialty` `mapgen` `timed` `stash` `bus` `listen` `verbs` | 不认识任何“系统”的规则件：属性、战斗、队员、价格、难度、领地查询、计分、地图生成、每隔多久、装备、事件分发、动词 |
+| 2 | 城市 | `economy` `layout` `zoning` | 经营：居民、岗位、产出、政策、建筑摆放和升级、街区 |
+| 3 | 战斗支撑 | `medic` `doctrine` `routine` | 血量和医疗、学说、本局套路（只读） |
+| 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和来潮 |
+| 5 | 出征 | `routes` `advance` | 路线、推进 |
+| 6 | 进度 | `measure` `unlocks` `tasks` `script` `specials` | 地图上的量、解锁、见习任务、固定地图的编排、特别队员 |
+| 7 | 操作 | `territory` `roster` `squads` | 跨系统的玩家操作：领地、人员、小队 |
+| 8 | 预演 | `preview` | 在局面副本上试一遍：试走路线、整圈连算、占格以后、守军候选、推进令 |
+| 9 | 编排 | `sim` `commands` `registry` `outlook` | 开局和换轮、时钟、命令分发、登记表、试运行 |
+| 10 | 调试 | `scene` `sandbox` `debug` | 场景搭局面、调试命令、战斗沙盘 |
+
+**登记表**（`mech/registry.rs`）：系统把自己的东西登记在按顺序写好的 `const` 数组里，不往 `sim.rs`、`commands.rs` 的中心分支里加分支。不用 trait 对象、链接期收集或 `HashMap`，顺序就是写出来的顺序。
+
+| 表 | 一行是什么 | 顺序 |
+|---|---|---|
+| `COMMANDS` | 一个系统的 `command(state, cmd) -> Option<ActResult>`：只认自己的命令，别的返回 `None` 且不碰局面 | 无关：每条命令恰好一个系统接（`tests/registry.rs` 查） |
+| `AFTER_COMMAND` | 命令被接受以后要做的事（解锁、编排） | 表的顺序 |
+| `BEATS` | 一个定时步骤 `Beat`：`next`（严格晚于 `t` 的下一次）、`due`（这一刻有没有它的事）、`step`（这一刻做什么），各自照写不互相推 | 同一瞬间的先后；改了要同时改 `tests/registry.rs` 里的单子 |
+| `RULES` | 一条规章：`data::hooks` 里的名字和 `fn(&mut GameState)`，开着时每一刻跑一次 | 表的顺序；同样有单子 |
+
 ## 加一个新机制
 
-1. 游戏层新开一个文件（`mech/<机制>.rs`）。要存的东西优先做成实体和容器（新的容器用途加在 `mech::query::role`，`fits` 里写清它收什么）；确实不是“某个东西在某处”的，再加进 `mech/state.rs`。存档结构变了就把 `SAVE_VERSION` 加一（快速迭代期不写迁移）。
-2. 有定时发生的事：能写成“每隔多久”的句式就写成句式；否则在 `mech/sim.rs` 的 `Timeline` 实现里加上它的下一次时间、“这一刻有没有事”的判断和这一刻要做的事。时钟循环不用改。
-3. 有玩家操作：在 `mech/commands.rs` 的 `Command` 加一项，规则写在游戏层；在 `Command::system` 里归到一个命令组，并在 `content/unlocks.json` 里由某个解锁管着（见 [unlocks.md](unlocks.md)，不归类编译不过）。
-4. 有可调的数：放进 `content/balance.json`；有新的定义：放进 `content/` 和数据层。
-5. 客户端：视图（`client/view.rs`）、预演（`client/api.rs`）、文字版（`client/textui.rs`，新命令不接上编译不过）、网页。
-6. 评估：按 `docs/balance-eval.md`“新系统怎么接入”补指标、机器人规则、合格区间和模型系数；新事件 key 在 `engine/eval/payoff_classes.json` 归类。
+1. 在合适的组里新开一个文件（`mech/<机制>.rs`，组见上一节），在 `tests/decouple.rs` 的 `GROUPS` 里归组。它只能用同组或更低组的东西；要用更高组的，说明东西放错了组或者该登记。要存的东西优先做成实体和容器（新的容器用途加在 `mech::query::role`，`fits` 里写清它收什么）；确实不是“某个东西在某处”的，再加进 `mech/state.rs`。存档结构变了就把 `SAVE_VERSION` 加一（快速迭代期不写迁移）。
+2. 有定时发生的事：能写成“每隔多久”的句式就写成句式；否则在自己文件里写一个 `Beat`（`mech::wiring`），在 `registry::BEATS` 里按“同一瞬间它该排在谁后面”插一行，同时改 `tests/registry.rs` 里那份顺序单子。`sim.rs` 和时钟循环不用改。
+3. 有玩家操作：在 `mech/intent.rs` 的 `Command` 加一项（对外协议，集中在一处），在 `Command::system` 里归到一个命令组，并在 `content/unlocks.json` 里由某个解锁管着（见 [unlocks.md](unlocks.md)，不归类编译不过）；规则写在自己文件的 `command()` 里，在 `registry::COMMANDS` 加一行。`commands::apply` 不用改。
+4. 有规章（自动规则）：写一个 `fn(&mut GameState)`，名字登记在 `data::hooks`，在 `registry::RULES` 加一行。
+5. 要预演的：写在 `mech/preview.rs`（或自己文件里一个纯函数），客户端只调它、翻成文字。
+6. 有可调的数：放进 `content/balance.json`；有新的定义：放进 `content/` 和数据层。
+7. 客户端：视图（`client/view.rs`）、取数（`client/api.rs`）、文字版（`client/textui.rs`，新命令不接上编译不过）、网页。
+8. 评估：按 `docs/balance-eval.md`“新系统怎么接入”补指标、机器人规则、合格区间和模型系数；新事件 key 在 `engine/eval/payoff_classes.json` 归类。
 
 ## 没有特例
 

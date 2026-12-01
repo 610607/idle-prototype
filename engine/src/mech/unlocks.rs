@@ -9,8 +9,7 @@ use crate::data::content;
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::unlocks::{Condition, DepartmentDef, System, UnlockDef, HOUSING};
 use crate::mech::intent::Command;
-pub use crate::mech::state::Unlocks;
-use crate::mech::state::{EventKind, GameState};
+use crate::mech::state::{EventKind, GameState, Unlocks};
 use crate::{l10n, t, txt};
 
 /// 这个系统的玩家命令（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，不碰局面。
@@ -227,7 +226,7 @@ pub fn refresh(state: &mut GameState) {
         .squads()
         .filter_map(|s| s.last.as_ref())
         .flat_map(|t| t.results.iter())
-        .filter(|r| r.outcome == crate::mech::battle::Outcome::Victory)
+        .filter(|r| r.outcome == crate::mech::report::Outcome::Victory)
         .map(|r| r.tile)
         .collect();
     let mut u = state.cycle.unlocks.take().unwrap();

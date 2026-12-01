@@ -2,7 +2,7 @@
 //! and speaks JSON strings. Times cross the boundary as `f64` seconds (JS numbers), not BigInt.
 
 use crate::client::api::Engine;
-use crate::mech::commands::Command;
+use crate::mech::intent::Command;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]

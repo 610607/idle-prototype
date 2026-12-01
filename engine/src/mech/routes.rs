@@ -11,9 +11,10 @@ use crate::data::board;
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::sentence::Switch;
 use crate::data::{balance, content, Resources};
-use crate::mech::battle::{self, BattleInput, Outcome, UnitSpec};
+use crate::mech::battle;
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
+use crate::mech::report::{BattleInput, Outcome, UnitSpec};
 use crate::mech::state::{
     Cycle, EventKind, GameState, Hurt, SpecialKind, Station, TileResult, Trip,
 };
@@ -41,7 +42,7 @@ pub fn passes_claimable(cy: &crate::mech::state::Cycle) -> bool {
         .is_some_and(|m| m.pass_claimable)
 }
 
-/// Whether `squad` may be dispatched to `tile` (`actions::dispatch`), past the checks every route
+/// Whether `squad` may be dispatched to `tile` (`squads::dispatch`), past the checks every route
 /// makes: the tile is next to ground of ours that is not in alert (going further is 推进,
 /// `mech::advance`), it is not one routes walk through as claimable (claim it instead), and
 /// somebody in the squad is standing (the downed stay home, `mech::medic`). The text client lists
@@ -255,7 +256,11 @@ pub fn route_battle(
 }
 
 /// Replay the fight for `tile` from a squad's running or last trip with the full cause-chain log.
-pub fn replay(state: &GameState, squad: u32, tile: u16) -> Option<battle::BattleReport> {
+pub fn replay(
+    state: &GameState,
+    squad: u32,
+    tile: u16,
+) -> Option<crate::mech::report::BattleReport> {
     let s = state.cycle.squad(squad)?;
     let trip = s
         .trip
@@ -950,7 +955,7 @@ mod tests {
         copy.cycle.squad_at_mut(0).route = vec![tile];
         let t = copy.time;
         let preview = plan_trip(&mut copy, sq, t).unwrap();
-        crate::mech::actions::set_route(&mut s, sq, &[tile]).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &[tile]).unwrap();
         let end = s.cycle.squad_at(0).trip.as_ref().unwrap().end;
         advance(&mut s, end + 1);
         let done = s.cycle.squad_at(0).last.as_ref().unwrap();
@@ -971,7 +976,7 @@ mod tests {
         let (sq, tile) = (squad(&s), front(&s));
         wall(&mut s, tile);
         let before = s.reports.len();
-        crate::mech::actions::set_route(&mut s, sq, &[tile]).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &[tile]).unwrap();
         let trip = s.cycle.squad_at(0).trip.clone().unwrap();
         assert_eq!(trip.stopped_at, Some(tile));
         assert!(trip.stop_outcome.is_some_and(|o| o != Outcome::Victory));
@@ -990,7 +995,7 @@ mod tests {
         assert_eq!(s.reports.len(), before + 1);
 
         // A hard fight goes in, loses, and sends the squad to rest.
-        crate::mech::actions::assault(&mut s, sq).unwrap();
+        crate::mech::squads::assault(&mut s, sq).unwrap();
         assert!(s.cycle.squad_at(0).force);
         advance(&mut s, again.end + 1);
         let hard = s.cycle.squad_at(0).trip.clone().unwrap();
@@ -1024,7 +1029,7 @@ mod tests {
                 (0..cy.tile_count() as u16).find(|&i| cy.is_owned(i) && world::is_border(cy, i))
             })
             .unwrap();
-        crate::mech::actions::set_route(&mut s, sq, &[border]).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &[border]).unwrap();
         let trip = s.cycle.squad_at(0).trip.clone().unwrap();
         assert!(trip.patrol && trip.stopped_at.is_none());
         assert_eq!(
@@ -1054,7 +1059,7 @@ mod tests {
         whole.extend(ring);
         assert_eq!(anchor(&s.cycle, &whole), Some(board::hq()));
         assert_eq!(anchor(&s.cycle, &whole[..3]), None, "three tiles: no ring");
-        crate::mech::actions::set_route(&mut s, sq, &whole).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &whole).unwrap();
         let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         assert!(trip.closed);
         assert_eq!(
@@ -1063,7 +1068,7 @@ mod tests {
         );
         // The same tiles as a line (not ending next to its start): there and back.
         let line = [whole[1], whole[0], whole[3]];
-        crate::mech::actions::set_route(&mut s, sq, &line).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &line).unwrap();
         let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         assert!(!trip.closed);
         assert_eq!(
@@ -1085,7 +1090,7 @@ mod tests {
             s.cycle.tile_mut(i).warden = balance().warden_max;
             whole.push(i);
         }
-        crate::mech::actions::set_route(&mut s, sq, &whole).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &whole).unwrap();
         let trip = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         s.cycle.tile_mut(board::hq()).warden = 0;
         assert_eq!(lost_ground(&s.cycle, &whole), Some(board::hq()));
@@ -1125,7 +1130,7 @@ mod tests {
         let steps = board::manhattan(board::hq(), far) as i64;
         assert_eq!(outpost(&s.cycle, &[far]), Some(steps));
         assert_eq!(outpost(&s.cycle, &[board::hq()]), None);
-        crate::mech::actions::set_route(&mut s, sq, &[far]).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &[far]).unwrap();
         let first = s.cycle.squad(sq).unwrap().trip.clone().expect("out");
         assert_eq!(first.deploy, steps * balance().deploy_step_secs);
         assert!(!s.cycle.squad(sq).unwrap().deploy, "paid once");
@@ -1159,14 +1164,14 @@ mod tests {
         let b = other.id;
         s.cycle.add_squad(other);
         let f = front(&s);
-        crate::mech::actions::set_route(&mut s, a, &[f]).unwrap();
+        crate::mech::squads::set_route(&mut s, a, &[f]).unwrap();
         // A tile not ours on another squad's route: taken, for a route and for a dispatch.
-        assert!(crate::mech::actions::set_route(&mut s, b, &[f]).is_err());
+        assert!(crate::mech::squads::set_route(&mut s, b, &[f]).is_err());
         assert!(exclusive(&s, b, &[f]).is_err());
         assert_eq!(taken(&s.cycle, b), vec![f]);
         assert!(taken(&s.cycle, a).is_empty());
         // Standing routes share no ground of ours either; a one-off trip may cross it.
-        crate::mech::actions::set_route(&mut s, a, &[board::hq()]).unwrap();
+        crate::mech::squads::set_route(&mut s, a, &[board::hq()]).unwrap();
         assert!(exclusive(&s, b, &[board::hq()]).is_err());
         s.cycle.squads_mut().find(|q| q.id == a).unwrap().once = true;
         assert!(exclusive(&s, b, &[board::hq()]).is_ok());

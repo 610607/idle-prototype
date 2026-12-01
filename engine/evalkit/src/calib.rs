@@ -11,8 +11,8 @@ use crate::run::{self, Persona};
 use crate::synergy;
 use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
-use idle_engine::mech::battle::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::operative;
+use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::routes;
 
 pub const FIELD_HOURS: [i64; 4] = [6, 12, 24, 48];

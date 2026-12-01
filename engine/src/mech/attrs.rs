@@ -22,7 +22,7 @@ use crate::data::defs::{cat, Backing, Deploy, EntityDef};
 use crate::data::sentence::{Modifier, Outcome, Sentence};
 use crate::data::{balance, content, ArmoryTarget, Stat, StatRole};
 use crate::mech::armory::{self, Levels};
-use crate::mech::battle::UnitSpec;
+use crate::mech::report::UnitSpec;
 use crate::mech::state::{GameState, Persona};
 
 /// The attribute every fighter without a persona has (enemies, militia, the HQ guard).
@@ -413,7 +413,7 @@ mod tests {
         for d in content().armory.iter() {
             levels.insert(
                 d.id.clone(),
-                armory::Track {
+                crate::mech::state::Track {
                     level: 3,
                     breaks: 0,
                 },

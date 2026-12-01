@@ -4,9 +4,10 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::board;
 use idle_engine::data::{balance, hooks};
-use idle_engine::mech::battle::{self, Outcome};
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::battle;
+use idle_engine::mech::intent::Command;
 use idle_engine::mech::medic;
+use idle_engine::mech::report::Outcome;
 use idle_engine::mech::sim;
 use idle_engine::mech::state::{GameState, Terrain};
 

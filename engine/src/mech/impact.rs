@@ -13,7 +13,8 @@ use serde::Serialize;
 
 use crate::data::board;
 use crate::mech::advance;
-use crate::mech::battle::{self, BattleReport, UnitSpec};
+use crate::mech::battle;
+use crate::mech::report::{BattleReport, Side, UnitSpec};
 use crate::mech::routes;
 use crate::mech::routine::{self, Lack, MarkKind, Spot, Unmet};
 use crate::mech::state::GameState;
@@ -37,7 +38,7 @@ pub struct Fight {
 
 impl Fight {
     fn of(r: &BattleReport) -> Fight {
-        let ally = || r.units.iter().filter(|u| u.side == battle::Side::Ally);
+        let ally = || r.units.iter().filter(|u| u.side == Side::Ally);
         let (hp, max) = ally().fold((0, 0), |a, u| (a.0 + u.hp.max(0), a.1 + u.max_hp));
         Fight {
             won: r.won(),

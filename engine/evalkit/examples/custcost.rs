@@ -14,7 +14,7 @@
 use evalkit::bot;
 use idle_engine::client::api::Engine;
 use idle_engine::data::{balance, content};
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 use idle_engine::mech::state::GameState;
 use idle_engine::{mech::economy, mech::world};
 

@@ -13,8 +13,8 @@ use super::{Bot, Outpost};
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::View;
 use idle_engine::data::board;
-use idle_engine::mech::battle::Outcome;
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
+use idle_engine::mech::report::Outcome;
 use idle_engine::mech::routes;
 
 /// The deepest owned ring at which the bot starts looking for an outpost.

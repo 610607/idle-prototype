@@ -789,7 +789,7 @@ pub struct Org {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub records: BTreeSet<String>,
     /// 带走: who goes into the next cycle when this one is collapsed, and which traits they keep
-    /// (`actions::carry`). A mark only, like sealing: nothing changes until the collapse.
+    /// (`roster::carry`). A mark only, like sealing: nothing changes until the collapse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carry: Option<CarryPick>,
     /// The operative carried out of the last cycle; every cycle starts with them in the squad.
@@ -1076,7 +1076,11 @@ mod tests {
     #[test]
     fn round_trip_keeps_state_and_future() {
         let mut s = sim::new_game(7, 1_000_000, "test");
-        commands::apply(&mut s, &commands::Command::ChooseMap { index: 0 }).unwrap();
+        commands::apply(
+            &mut s,
+            &crate::mech::intent::Command::ChooseMap { index: 0 },
+        )
+        .unwrap();
         sim::advance(&mut s, 1_000_000 + 5 * 3600);
         let json = encode(&s);
         let mut loaded: GameState = decode(&json).unwrap();

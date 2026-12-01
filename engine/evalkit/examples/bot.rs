@@ -4,7 +4,7 @@ use bot::step;
 use evalkit::bot;
 use idle_engine::client::api::Engine;
 use idle_engine::data::board;
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 
 const T0: i64 = 1_700_000_000;
 

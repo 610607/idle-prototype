@@ -4,9 +4,10 @@
 
 use crate::data::scene::{OpSpec, TileRef};
 use crate::data::{board, content};
-use crate::mech::battle::{self, BattleReport};
+use crate::mech::battle;
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
+use crate::mech::report::BattleReport;
 use crate::mech::scene::{active, person, tile_of};
 use crate::mech::state::GameState;
 use crate::t;
@@ -46,7 +47,7 @@ pub fn fight(state: &GameState, f: &FightSpec) -> Result<BattleReport, String> {
         Some(t) => tile_of("scene.tile", t)?,
         None => board::hq(),
     };
-    let ours: Vec<battle::UnitSpec> = if !f.crew.is_empty() {
+    let ours: Vec<crate::mech::report::UnitSpec> = if !f.crew.is_empty() {
         // Hand-written fighters: made on a copy, nothing kept.
         let mut s = state.clone();
         s.tide_log = Some(vec![]);

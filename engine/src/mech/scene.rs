@@ -1,8 +1,8 @@
 //! 调试场景（docs/debug.md）。
 //!
 //! 场景（`data::scene::SceneDef`）是“新局 + 一张改动清单”：[`build`] 从新局开始，把清单里的
-//! 每一项按固定顺序做一遍（[`apply`]），每一项走机制层的正规入口（占格走 `actions::claim`、
-//! 盖建筑走 `actions::build`、排人走 `Cycle::enlist` / `place`……），所以搭出来的是合法局面：
+//! 每一项按固定顺序做一遍（[`apply`]），每一项走机制层的正规入口（占格走 `territory::claim`、
+//! 盖建筑走 `layout::build`、排人走 `Cycle::enlist` / `place`……），所以搭出来的是合法局面：
 //! 能存档、能读档、能接着玩。要花钱的步骤在 [`free`] 里做：先把资源换成足够多，做完再换回来。
 //!
 //! 运行中的调试命令（`mech::debug`）用的是同一张清单和这里的小步骤，场景能描述的东西调试命令
@@ -12,7 +12,6 @@ use crate::data::scene::{OpSpec, Patch, SceneDef, SquadSpec, TileRef};
 use crate::data::{balance, board, content, Res, Resources, Stat, Tag};
 use crate::kernel::entity::EntityId;
 use crate::l10n::Text;
-use crate::mech::actions;
 use crate::mech::doctrine;
 use crate::mech::economy;
 use crate::mech::mapgen;
@@ -281,7 +280,7 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         }
         if state.cycle.facility_on(i) != Some(f.as_str()) {
             let fac = (f != crate::data::hooks::HOUSING).then_some(f.as_str());
-            free(state, |s| actions::build(s, i, fac))
+            free(state, |s| crate::mech::layout::build(s, i, fac))
                 .map_err(|e| step("scene.build", board::label(i), e))?;
         }
     }
@@ -345,7 +344,8 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     if p.hire_all {
         let ids: Vec<u32> = state.cycle.candidates().map(|c| c.id).collect();
         for c in ids {
-            free(state, |s| actions::hire(s, c)).map_err(|e| step("scene.hire_all", c, e))?;
+            free(state, |s| crate::mech::roster::hire(s, c))
+                .map_err(|e| step("scene.hire_all", c, e))?;
         }
     }
     for (k, class) in &p.guards {
@@ -371,7 +371,7 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         let id = *of_class
             .first()
             .ok_or_else(|| t!("err.scene.unknown", field = "scene.guards", id = class))?;
-        actions::garrison(state, id, Some(i))
+        crate::mech::roster::garrison(state, id, Some(i))
             .map_err(|e| step("scene.guards", board::label(i), e))?;
     }
     // Things held.
@@ -449,7 +449,7 @@ pub(crate) fn claim(state: &mut GameState, i: u16) -> Result<(), String> {
         return Err(t!("err.scene.not_claimable"));
     }
     clear(state, i);
-    free(state, |s| actions::claim(s, i))
+    free(state, |s| crate::mech::territory::claim(s, i))
 }
 
 /// 建一个部门：免费，开它给的解锁和规章（和 `unlocks::found` 一样，只是不看条件、不花钱）。
@@ -493,7 +493,7 @@ fn set_squad(state: &mut GameState, k: usize, sq: &SquadSpec) -> Result<(), Stri
         .iter()
         .map(|t| tile_of("scene.squads.route", t))
         .collect::<Result<Vec<u16>, String>>()?;
-    actions::set_route(state, id, &route).map_err(|e| step("scene.squads", k, e))
+    crate::mech::squads::set_route(state, id, &route).map_err(|e| step("scene.squads", k, e))
 }
 
 /// 一个新人（还不在名单上）：按职业生成，再按 `spec` 改。
@@ -618,7 +618,7 @@ pub(crate) fn place(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(),
     }
     if let Some(t) = &spec.guard {
         let i = tile_of("scene.guard", t)?;
-        actions::garrison(state, id, Some(i))
+        crate::mech::roster::garrison(state, id, Some(i))
             .map_err(|e| step("scene.guard", board::label(i), e))?;
     }
     if let Some(x) = &spec.item {
@@ -629,7 +629,7 @@ pub(crate) fn place(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(),
                 return Err(t!("err.scene.unknown", field = "scene.item", id = x));
             }
             state.cycle.stash(x);
-            actions::equip(state, id, Some(x)).map_err(|e| step("scene.item", x, e))?;
+            crate::mech::stash::equip(state, id, Some(x)).map_err(|e| step("scene.item", x, e))?;
         }
     }
     if let Some(ts) = &spec.tags {

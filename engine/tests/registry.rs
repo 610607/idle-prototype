@@ -4,9 +4,9 @@ use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
 use idle_engine::data::{board, hooks};
 use idle_engine::kernel::clock::Timeline;
-use idle_engine::mech::commands::{self, Command};
 use idle_engine::mech::registry::{BEATS, COMMANDS, RULES};
 use idle_engine::mech::state::GameState;
+use idle_engine::mech::{commands, intent::Command};
 
 const T0: i64 = 1_000_000_000 - 1_000_000_000 % 3600;
 

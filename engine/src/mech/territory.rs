@@ -4,8 +4,9 @@
 use crate::data::board;
 use crate::data::hooks;
 use crate::data::{balance, content};
-use crate::mech::battle::{self, BattleKind};
+use crate::mech::battle;
 use crate::mech::economy;
+use crate::mech::report::BattleKind;
 use crate::mech::roster::garrison;
 use crate::mech::state::{Dial, EventKind, GameState, Terrain};
 use crate::mech::wiring::ActResult;

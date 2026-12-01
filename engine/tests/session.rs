@@ -6,7 +6,7 @@ use idle_engine::client::textui::session::{
     MANIFEST, PROTOCOL, SAVE, VISITS,
 };
 use idle_engine::client::textui::{self};
-use idle_engine::mech::commands::Command;
+use idle_engine::mech::intent::Command;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

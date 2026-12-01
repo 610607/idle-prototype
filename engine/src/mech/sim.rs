@@ -32,13 +32,6 @@ pub fn command(
     })
 }
 
-/// The organisation's level (`Org::level`).
-pub fn org_level(state: &GameState) -> u32 {
-    state.org.level()
-}
-
-pub use crate::mech::operative::{apply_battle_counters, bump_counter};
-
 // ---------------------------------------------------------------------------
 // New game, map choice, cycle reset
 // ---------------------------------------------------------------------------
@@ -152,7 +145,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
         .ok_or_else(|| t!("err.no_map"))?
         .clone();
     let g = mapgen::generate(p.seed, &p.modifier);
-    let level = org_level(state);
+    let level = state.org.level();
     let cy = &mut state.cycle;
     cy.phase = Phase::Active;
     cy.seed = p.seed;
@@ -658,7 +651,6 @@ pub fn forecast(state: &GameState, secs: i64) -> Vec<TideEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mech::actions;
 
     fn started(seed: u64) -> GameState {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
@@ -694,21 +686,30 @@ mod tests {
         s.cycle.build(city[0], "outpost");
         s.cycle.district_mut(0 as u16).population = 30;
         let lock = content().classes["vanguard"].trait_pool[0].clone();
-        assert!(actions::customize(&mut s, 0, "militia", None, None, None).is_err());
+        assert!(crate::mech::roster::customize(&mut s, 0, "militia", None, None, None).is_err());
         s.cycle.stats.contiguous_districts = 1;
-        actions::customize(&mut s, 0, "militia", None, Some(&lock), Some(3)).unwrap();
-        let cost = actions::customize_cost(false, true, Some(3));
+        crate::mech::roster::customize(&mut s, 0, "militia", None, Some(&lock), Some(3)).unwrap();
+        let cost = crate::mech::roster::customize_cost(false, true, Some(3));
         assert_eq!(s.cycle.district(0 as u16).population, 30 - cost);
         let cand = s.cycle.candidate_op(s.cycle.candidates.last().unwrap());
         assert_eq!(cand.class(), "vanguard");
         assert_eq!(cand.persona().rarity, 3);
         assert_eq!(cand.persona().traits[0], lock);
         // The mixed class needs engineers at work too; a big order needs enough residents.
-        assert!(
-            actions::customize(&mut s, 0, "militia", Some("combat_sapper"), None, None).is_err()
-        );
+        assert!(crate::mech::roster::customize(
+            &mut s,
+            0,
+            "militia",
+            Some("combat_sapper"),
+            None,
+            None
+        )
+        .is_err());
         s.cycle.district_mut(0 as u16).population = cost - 1;
-        assert!(actions::customize(&mut s, 0, "militia", None, Some(&lock), Some(3)).is_err());
+        assert!(
+            crate::mech::roster::customize(&mut s, 0, "militia", None, Some(&lock), Some(3))
+                .is_err()
+        );
     }
 
     #[test]
@@ -745,8 +746,8 @@ mod tests {
         let mut b = started(11);
         let r = ring1_route(&a);
         let sq = a.cycle.squad_at(0).id;
-        actions::set_route(&mut a, sq, &r).unwrap();
-        actions::set_route(&mut b, sq, &r).unwrap();
+        crate::mech::squads::set_route(&mut a, sq, &r).unwrap();
+        crate::mech::squads::set_route(&mut b, sq, &r).unwrap();
         let t = a.time + 24 * 3600;
         advance(&mut a, t);
         // b gets there in small steps: online and offline must agree.
@@ -766,13 +767,13 @@ mod tests {
         let mut s = started(3);
         let r = ring1_route(&s);
         let sq = s.cycle.squad_at(0).id;
-        actions::set_route(&mut s, sq, &r).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &r).unwrap();
         let t = s.time + 6 * 3600;
         advance(&mut s, t);
         let tile = s.cycle.tile(r[0]);
         assert!(tile.warden >= 100, "warden {}", tile.warden);
-        assert!(actions::claimable_tiles(&s).contains(&r[0]));
-        actions::claim(&mut s, r[0]).unwrap();
+        assert!(crate::mech::world::claimable_tiles(&s).contains(&r[0]));
+        crate::mech::territory::claim(&mut s, r[0]).unwrap();
         assert!(s.cycle.is_owned(r[0]));
     }
 
@@ -781,14 +782,14 @@ mod tests {
         let mut s = started(5);
         let r = ring1_route(&s);
         let sq = s.cycle.squad_at(0).id;
-        actions::set_route(&mut s, sq, &r).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &r).unwrap();
         {
             let t = s.time + 5 * 3600;
             advance(&mut s, t);
         }
-        let claim: Vec<u16> = actions::claimable_tiles(&s);
+        let claim: Vec<u16> = crate::mech::world::claimable_tiles(&s);
         for t in claim {
-            actions::claim(&mut s, t).unwrap();
+            crate::mech::territory::claim(&mut s, t).unwrap();
         }
         let owned_before: Vec<usize> = (0..board::tiles())
             .filter(|i| s.cycle.is_owned((*i) as u16))
@@ -811,7 +812,7 @@ mod tests {
         let mut s = started(8);
         let r = ring1_route(&s);
         let sq = s.cycle.squad_at(0).id;
-        actions::set_route(&mut s, sq, &r).unwrap();
+        crate::mech::squads::set_route(&mut s, sq, &r).unwrap();
         let tide = forecast(&s, 12 * 3600);
         assert!(!tide.is_empty());
         let mut real = s.clone();
@@ -854,11 +855,11 @@ mod tests {
         let cap = operative::carry_cap(s.op(id).unwrap().persona().rarity);
         let all: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
         if cap < all.len() {
-            assert!(actions::carry(&mut s, Some(id), &all).is_err());
+            assert!(crate::mech::roster::carry(&mut s, Some(id), &all).is_err());
         }
-        assert!(actions::carry(&mut s, Some(id), &["x".to_string()]).is_err());
+        assert!(crate::mech::roster::carry(&mut s, Some(id), &["x".to_string()]).is_err());
         let keep = vec!["a".to_string(), "c".to_string()];
-        actions::carry(&mut s, Some(id), &keep).unwrap();
+        crate::mech::roster::carry(&mut s, Some(id), &keep).unwrap();
         let name = s.op(id).unwrap().persona().name.clone();
         collapse(&mut s).unwrap();
         assert!(s.org.carry.is_none());
@@ -878,7 +879,7 @@ mod tests {
         choose_map(&mut s, 0).unwrap();
         assert_eq!(s.op(id).unwrap().persona().traits, vec!["a".to_string()]);
         // Marked nobody and they left the roster: nobody is carried.
-        actions::retire(&mut s, id).unwrap();
+        crate::mech::roster::retire(&mut s, id).unwrap();
         collapse(&mut s).unwrap();
         assert!(s.org.carried.is_none());
     }
@@ -893,7 +894,7 @@ mod tests {
         let (carried, grown) = (ids[0], ids[1]);
         let cycle_before = s.cycle.number;
         s.op_mut(grown).unwrap().persona_mut().exp_traits = vec!["g".into()];
-        actions::carry(&mut s, Some(carried), &[]).unwrap();
+        crate::mech::roster::carry(&mut s, Some(carried), &[]).unwrap();
         let want: Vec<OldFace> = ids[1..]
             .iter()
             .map(|id| OldFace::of(s.op(*id).unwrap(), cycle_before))
@@ -990,7 +991,7 @@ mod tests {
             (c.id, c.entity)
         };
         assert!(s.op(eid.0).is_none(), "a candidate is not on the roster");
-        actions::hire(&mut s, cid).unwrap();
+        crate::mech::roster::hire(&mut s, cid).unwrap();
         assert_eq!(s.cycle.roster.last(), Some(&eid));
         assert_eq!(s.org.specials.len(), 1);
         let n = s.cycle.entities.len();
@@ -1000,7 +1001,7 @@ mod tests {
             .find(|(_, o)| o.persona().special.is_none())
             .map(|(c, _)| c.id);
         if let Some(id) = plain {
-            actions::dismiss(&mut s, id).unwrap();
+            crate::mech::roster::dismiss(&mut s, id).unwrap();
             assert_eq!(s.cycle.entities.len(), n - 1);
         }
         collapse(&mut s).unwrap();

@@ -147,8 +147,8 @@ pub fn tiers(cy: &Cycle) -> usize {
 mod link_tests {
     use super::*;
     use crate::data::board;
-    use crate::mech::commands::{apply, Command};
     use crate::mech::state::Terrain;
+    use crate::mech::{commands::apply, intent::Command};
 
     #[test]
     fn a_neighbour_of_the_right_category_links_once() {
@@ -198,8 +198,8 @@ mod tests {
     use super::*;
     use crate::data::board;
     use crate::data::hooks;
-    use crate::mech::commands::{apply, Command};
     use crate::mech::state::{GameState, Terrain};
+    use crate::mech::{commands::apply, intent::Command};
 
     /// A started game with four owned city plots in one district.
     fn started() -> (GameState, u16, Vec<u16>) {

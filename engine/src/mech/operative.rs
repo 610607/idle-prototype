@@ -9,7 +9,7 @@ use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
-use crate::mech::battle::{BattleReport, UnitSpec};
+use crate::mech::report::{BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, Fighter, GameState, Operative, Persona, State};
 use crate::txt;
 
