@@ -487,7 +487,7 @@
   "task.hire.desc": "街区人才攒满会出候选。在「队员」里看候选，招一名进来。",
   "task.reaction.group": "研究",
   "task.reaction.name": "触发一次反应",
-  "task.reaction.desc": "拿到「反应协议」以后，两种标签在同一个敌人身上相遇就会起反应。第一次触发会点亮图鉴。",
+  "task.reaction.desc": "两种标签在同一个目标身上相遇就会起反应。第一次触发会点亮图鉴。",
   "task.counter.group": "守城",
   "task.counter.name": "反击告急",
   "task.counter.desc": "镇守度掉到 0 的格子会告急、停产。打开它点「反击」，赢了就恢复。",
