@@ -1506,7 +1506,12 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 } else {
                     route.join("→")
                 },
-                stale = if s.once && !s.loop_route.is_empty() {
+                stale = (if s.queued.is_empty() {
+                    String::new()
+                } else {
+                    let q: Vec<String> = s.queued.iter().map(|x| board::label(*x)).collect();
+                    t!("cli.board.queued", route = q.join("→"))
+                }) + &if s.once && !s.loop_route.is_empty() {
                     let kept: Vec<String> = s.loop_route.iter().map(|x| board::label(*x)).collect();
                     t!("cli.board.once_then_loop", route = kept.join("→"))
                 } else if s.once {

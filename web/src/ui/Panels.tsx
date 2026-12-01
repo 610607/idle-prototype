@@ -6,6 +6,7 @@ import { WASH } from './Board';
 import { resIcon, resKeys, resName, resWith } from '../resources';
 import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, TagIO, useCtx } from './common';
 import { openTerm, Term } from './Term';
+import { startPlan } from './Plan';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
@@ -144,7 +145,7 @@ const NOW_PER_KIND = 2;
  *  ready to found, finished tasks, candidates, and the nearest unlock with its progress. Absent when
  *  there is nothing to do, so it never sits empty. */
 export function NowRow() {
-  const { view, run, open, setFocusTile, setRouteEdit, goTab } = useCtx();
+  const { view, run, open, setFocusTile, setPlan, goTab } = useCtx();
   const [all, setAll] = useState(false);
   const act = (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
@@ -154,7 +155,7 @@ export function NowRow() {
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
     else if (p.kind === 'route') {
       const s = view.squads.find((s) => p.text.startsWith(s.name));
-      if (s) setRouteEdit({ squad: s.id, route: s.route.filter((i) => !view.tiles[i]!.owned) });
+      if (s) startPlan(setPlan, s);
     } else if (p.tile !== undefined) open({ kind: 'tile', tile: p.tile }, true);
   };
   const chips: ReactNode[] = [];

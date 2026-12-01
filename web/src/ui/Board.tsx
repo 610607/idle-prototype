@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { BoardIcon } from '../icons';
 import type { TileView, View } from '../types';
-import { board, xy } from '../board';
+import { adjacent, board, xy } from '../board';
 import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
+import { loopRoute, planFocus, planLocks } from './Plan';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
 import { fx } from './Fx';
@@ -120,7 +121,7 @@ function Brackets({ x, y, color, className }: { x: number; y: number; color: str
 }
 
 export function Board() {
-  const { view, now, pages, routeEdit, setRouteEdit, placing, setPlacing, run, focusTile, selectedTile, selectTile, game, toast } = useCtx();
+  const { view, now, pages, plan, setPlan, planPreview, placing, setPlacing, run, focusTile, selectedTile, selectTile, game, toast } = useCtx();
   // A fixed map uses only part of the board: draw that rectangle (coordinates stay the board's).
   // A random map frames what is known so far (plus a margin), so the early game is not a speck
   // in a whole board of fog; the frame widens as the squads uncover more.
@@ -196,22 +197,30 @@ export function Board() {
       }
       return;
     }
-    if (routeEdit) {
-      const r = routeEdit.route;
-      if (r[r.length - 1] === tile.i) {
-        setRouteEdit({ ...routeEdit, route: r.slice(0, -1) });
-      } else if (r.includes(tile.i)) {
-        setRouteEdit({ ...routeEdit, route: r.slice(0, r.indexOf(tile.i) + 1) });
-      } else {
-        const next = [...r, tile.i];
-        const p = game.previewSortie(routeEdit.squad, next, true);
-        // An empty squad may still draw its route; the engine's text for that is err.route_empty.
-        if (!p.ok && p.error && p.error !== t('err.route_empty')) {
-          toast(p.error, true);
-          return;
-        }
-        setRouteEdit({ ...routeEdit, route: next });
+    if (plan) {
+      // 出击规划: a tap puts an anchor down; a tap on one takes it off (the others join up again).
+      if (plan.anchors.includes(tile.i)) {
+        setPlan({ ...plan, anchors: plan.anchors.filter((x) => x !== tile.i) });
+        return;
       }
+      const next = [...plan.anchors, tile.i];
+      const loopOpen = shows(view, 'routes');
+      const fits = (anchors: number[]) => {
+        if (!anchors.length) return { ok: true, locks: [] as { tile: number; name: string }[], error: undefined as string | undefined };
+        const a = game.previewSortie(plan.squad, anchors, false);
+        if (a.ok || !loopOpen) return a;
+        const b = game.previewSortie(plan.squad, anchors, true);
+        return b.ok ? b : { ...a, locks: [...a.locks, ...b.locks] };
+      };
+      const after = fits(next);
+      const lock = after.ok ? undefined : after.locks.find((l) => l.tile === tile.i);
+      // A tile another squad holds, or one that breaks a plan that worked: the anchors stay as
+      // they were and a line says why. A plan still being put together takes any tile.
+      if (lock || (!after.ok && fits(plan.anchors).ok)) {
+        toast(lock ? t('plan.locked', { tile: tile.label, name: lock.name }) : (after.error ?? t('app.cannot')));
+        return;
+      }
+      setPlan({ ...plan, anchors: next });
       return;
     }
     // A second click on the selected tile puts its actions away.
@@ -220,9 +229,10 @@ export function Board() {
 
   const routes = view.squads
     // A one-off (出击一趟) is not drawn as a route: the squad marker shows where it goes; its
-    // standing route, if any, still is.
-    .map((s, si) => ({ s, si, route: routeEdit?.squad === s.id ? routeEdit.route : s.once ? (s.loop_route ?? []) : s.route }))
+    // standing route, if any, still is. The squad being planned for shows the plan instead.
+    .map((s, si) => ({ s, si, route: plan?.squad === s.id ? [] : loopRoute(s) }))
     .filter((r) => r.route.length > 0);
+  const planSi = plan ? view.squads.findIndex((s) => s.id === plan.squad) : -1;
 
   const [ox, oy, wide, high] = [b.x * C, b.y * C, b.w * C, b.h * C];
 
@@ -332,26 +342,35 @@ export function Board() {
 
   // The chosen tile stays in sight: when the bar or the sheet over the bottom of the map (or the
   // pills at the top) would cover it, the map slides just far enough to clear it.
+  // While planning, what is kept in sight is the whole plan: its anchors and the way between them.
+  const planRoute = planFocus(planPreview)?.route ?? [];
+  const planStart = plan ? planHome(view, planRoute) : undefined;
+  const keptTiles = plan ? [...plan.anchors, ...planRoute, ...(planStart !== undefined ? [planStart] : [])] : selectedTile !== null ? [selectedTile] : [];
+  const kept = keptTiles.length
+    ? keptTiles.map(xy).reduce(([x0, y0, x1, y1], [x, y]) => [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)], [Infinity, Infinity, -Infinity, -Infinity])
+    : null;
+  const keptKey = kept?.join(',') ?? '';
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || selectedTile === null) return;
+    if (!el || kept === null) return;
+    const [x0, y0, x1, y1] = kept;
     const stage = el.closest('.stage');
     const dock = stage?.querySelector('.dock');
     const reveal = () => {
       const svg = svgRef.current;
       const m = svg?.getScreenCTM();
       if (!svg || !m) return;
-      const [tx, ty] = xy(selectedTile);
-      const a = new DOMPoint(tx * C, ty * C).matrixTransform(m);
-      const z = new DOMPoint((tx + 1) * C, (ty + 1) * C).matrixTransform(m);
+      const a = new DOMPoint(x0 * C, y0 * C).matrixTransform(m);
+      const z = new DOMPoint((x1 + 1) * C, (y1 + 1) * C).matrixTransform(m);
       const er = el.getBoundingClientRect();
       const pad = 12;
       const top = (stage?.querySelector('.pills')?.getBoundingClientRect().bottom ?? er.top) + pad;
       const cover = dock?.querySelector('.dock-play')?.getBoundingClientRect().top ?? dock?.getBoundingClientRect().top ?? er.bottom;
       // A sheet taller than the room left for the map: the tile goes right under the pills.
       const bottom = Math.max(top + (z.y - a.y), Math.min(er.bottom, cover) - pad);
-      const dy = z.y > bottom ? z.y - bottom : a.y < top ? a.y - top : 0;
-      const dx = z.x > er.right - pad ? z.x - (er.right - pad) : a.x < er.left + pad ? a.x - (er.left + pad) : 0;
+      // Taller or wider than the room: its top (left) edge wins.
+      const dy = z.y > bottom ? Math.min(z.y - bottom, a.y - top) : a.y < top ? a.y - top : 0;
+      const dx = z.x > er.right - pad ? Math.min(z.x - (er.right - pad), a.x - (er.left + pad)) : a.x < er.left + pad ? a.x - (er.left + pad) : 0;
       if (dx || dy) el.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
     };
     const raf = requestAnimationFrame(reveal);
@@ -361,7 +380,7 @@ export function Board() {
       cancelAnimationFrame(raf);
       ro?.disconnect();
     };
-  }, [selectedTile]);
+  }, [keptKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -606,27 +625,15 @@ export function Board() {
           const off = (si === 0 ? -1 : 1) * (routes.length > 1 ? 3 : 0);
           const pts = route.map((i) => center(i)).map(([x, y]) => [x + off, y + off] as const);
           const color = SQUAD_HEX[si % SQUAD_HEX.length];
-          const editing = routeEdit?.squad === s.id;
           const d = pts.map(([x, y], k) => `${k ? 'L' : 'M'}${x} ${y}`).join('');
           return (
-            <g key={'r' + s.id} pointerEvents="none">
+            <g key={'r' + s.id} pointerEvents="none" opacity={plan ? 0.45 : undefined}>
               {pts.length > 1 ? <path d={d} stroke={COL.sunk} strokeWidth={7} fill="none" strokeLinecap="square" strokeLinejoin="miter" /> : null}
-              {pts.length > 1 ? (
-                <path d={d} stroke={color} strokeWidth={3} fill="none" strokeLinecap="square" strokeLinejoin="miter" strokeDasharray={editing ? '6 3' : undefined} />
-              ) : null}
+              {pts.length > 1 ? <path d={d} stroke={color} strokeWidth={3} fill="none" strokeLinecap="square" strokeLinejoin="miter" /> : null}
               {pts.map(([x, y], k) => {
                 const last = k === pts.length - 1;
                 const r = last ? 5 : 4;
-                return (
-                  <g key={k}>
-                    <rect x={x - r} y={y - r} width={r * 2} height={r * 2} fill={last ? color : COL.sunk} stroke={color} strokeWidth={2} />
-                    {editing ? (
-                      <text x={x} y={y + 4} textAnchor="middle" fontSize="11" fontFamily="VT323, monospace" fill={last ? COL.sunk : color}>
-                        {k + 1}
-                      </text>
-                    ) : null}
-                  </g>
-                );
+                return <rect key={k} x={x - r} y={y - r} width={r * 2} height={r * 2} fill={last ? color : COL.sunk} stroke={color} strokeWidth={2} />;
               })}
             </g>
           );
@@ -634,6 +641,9 @@ export function Board() {
 
         {/* squads on the move, fights played back on their tiles */}
         <FightLayer game={game} view={view} />
+
+        {/* 出击规划 (over the fights): the way the engine filled in, the anchors numbered, the tiles other squads hold */}
+        {plan && planSi >= 0 ? <PlanLayer plan={plan} color={SQUAD_HEX[planSi % SQUAD_HEX.length]!} view={view} preview={planPreview} /> : null}
 
         {/* a tile just claimed flips to our colour with a flash */}
         {[...flashes].map(([i, kind]) =>
@@ -652,7 +662,7 @@ export function Board() {
                 <rect key={'d' + t.i} x={xy(t.i)[0] * C + 1} y={xy(t.i)[1] * C + 1} width={C - 3} height={C - 3} fill={COL.hazard} fillOpacity={0.12} stroke={COL.hazard} strokeWidth={2} pointerEvents="none" />
               ))
           : null}
-        {selectedTile !== null && !routeEdit ? <Brackets x={xy(selectedTile)[0] * C} y={xy(selectedTile)[1] * C} color={COL.hazard} /> : null}
+        {selectedTile !== null && !plan ? <Brackets x={xy(selectedTile)[0] * C} y={xy(selectedTile)[1] * C} color={COL.hazard} /> : null}
         {focusTile !== null && focusTile !== selectedTile ? <Brackets x={xy(focusTile)[0] * C} y={xy(focusTile)[1] * C} color={COL.ink} className="pulse" /> : null}
       </svg>
       </div>
@@ -668,6 +678,91 @@ export function Board() {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Squares as a path through tile centres, each step along one axis (an L between two tiles that
+ *  are not in a line), so a closing leg reads as a walk over the grid. */
+function gridPath(pts: [number, number][], downFirst = false): string {
+  let d = '';
+  pts.forEach(([x, y], k) => {
+    if (!k) d += `M${x} ${y}`;
+    else if (downFirst) d += `V${y}H${x}`;
+    else {
+      const [px] = pts[k - 1]!;
+      if (px !== x) d += `H${x}`;
+      d += `V${y}`;
+    }
+  });
+  return d;
+}
+
+/** Where a planned way sets out from: a tile of ours beside its first tile (none when that is ours). */
+function planHome(view: View, route: number[]): number | undefined {
+  const first = route[0];
+  return first === undefined || view.tiles[first]!.owned ? undefined : view.tiles.find((x) => x.owned && adjacent(x.i, first))?.i;
+}
+
+/** The plan on the board: the route the engine filled in (solid), back to our ground as a ring
+ *  when it closes or as a dashed line beside it when it walks back the same way, a numbered pin on
+ *  each anchor, and the tiles other squads hold darkened with a padlock in their colour. */
+function PlanLayer({ plan, color, view, preview }: { plan: { squad: number; anchors: number[] }; color: string; view: View; preview: import('./Plan').PlanView | null }) {
+  const focus = planFocus(preview);
+  const route = focus?.route ?? [];
+  const locks = planLocks(preview);
+  // Where it sets out from: a tile of ours beside the first tile of the way. A ring comes back to
+  // it over our ground (drawn as a step down or up, then across).
+  const home = planHome(view, route);
+  const out = (home !== undefined ? [home, ...route] : route).map((i) => center(i));
+  const go = gridPath(out);
+  const back = focus?.closed
+    ? gridPath([out[out.length - 1]!, out[0]!], true)
+    : gridPath(out.map(([x, y]) => [x + 5, y + 5] as [number, number]).reverse());
+  const anchors = new Set(plan.anchors);
+  const stopped = focus?.stopped;
+  return (
+    <g pointerEvents="none" className="plan-layer">
+      {[...locks].map(([tile, l]) => {
+        const [x, y] = xy(tile);
+        const [px, py] = [x * C, y * C];
+        const lc = SQUAD_HEX[Math.max(0, view.squads.findIndex((s) => s.id === l.squad)) % SQUAD_HEX.length];
+        return (
+          <g key={'k' + tile}>
+            <rect x={px} y={py} width={C - 1} height={C - 1} fill={COL.sunk} opacity={0.65} />
+            {/* padlock: shackle over a body, in the holding squad's colour */}
+            <rect x={px + C - 16} y={py + 1} width={14} height={15} fill={COL.sunk} stroke={lc} strokeWidth={1} />
+            <rect x={px + C - 12} y={py + 3} width={6} height={6} fill="none" stroke={lc} strokeWidth={2} />
+            <rect x={px + C - 14} y={py + 8} width={10} height={6} fill={lc} />
+            <rect x={px + C - 10} y={py + 10} width={2} height={2} fill={COL.sunk} />
+          </g>
+        );
+      })}
+      {out.length > 1 ? (
+        <>
+          <path d={back} stroke={COL.sunk} strokeWidth={6} fill="none" strokeLinecap="square" opacity={focus?.closed ? 1 : 0.6} />
+          <path d={back} stroke={color} strokeWidth={focus?.closed ? 3 : 2} fill="none" strokeLinecap="square" strokeDasharray={focus?.closed ? undefined : '4 3'} />
+          <path d={go} stroke={COL.sunk} strokeWidth={7} fill="none" strokeLinecap="square" strokeLinejoin="miter" />
+          <path d={go} stroke={color} strokeWidth={3} fill="none" strokeLinecap="square" strokeLinejoin="miter" />
+        </>
+      ) : null}
+      {route.map((i) => {
+        if (anchors.has(i)) return null;
+        const [x, y] = center(i);
+        return <rect key={'w' + i} x={x - 3} y={y - 3} width={6} height={6} fill={COL.sunk} stroke={color} strokeWidth={2} />;
+      })}
+      {stopped !== undefined ? <Brackets x={xy(stopped)[0] * C} y={xy(stopped)[1] * C} color={COL.bad} /> : null}
+      {plan.anchors.map((i, k) => {
+        const [x, y] = center(i);
+        return (
+          <g key={'a' + i}>
+            <rect x={x - 7} y={y - 7} width={14} height={14} fill={color} stroke={COL.sunk} strokeWidth={2} />
+            <text x={x} y={y + 4.5} textAnchor="middle" fontSize="13" fontFamily="VT323, monospace" fill={COL.sunk}>
+              {k + 1}
+            </text>
+          </g>
+        );
+      })}
+    </g>
   );
 }
 

@@ -143,9 +143,9 @@ interface Float {
 
 /** Board-only: words over the scrolling map, clipped to it. `point` is a tile centre on screen. */
 export function BoardFloats({ scrollRef, point, half }: { scrollRef: RefObject<HTMLDivElement | null>; point: (tile: number) => { x: number; y: number } | null; half: number }) {
-  const { game, view, routeEdit, placing } = useCtx();
+  const { game, view, plan, placing } = useCtx();
   const enabled = useFloatsOn();
-  const hidden = !enabled || !!routeEdit || !!placing;
+  const hidden = !enabled || !!plan || !!placing;
   const g = useGlossary();
   const [list, setList] = useState<Float[]>([]);
   const [, redraw] = useState(0);

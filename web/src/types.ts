@@ -333,6 +333,8 @@ export interface TripView {
   healed_at?: number[];
   /** 暗轨调防：这一趟为了进驻飞地多走的秒数。 */
   deploy_secs?: number;
+  /** This trip is a one-off (出击一趟), not a lap of the standing route. */
+  once?: boolean;
 }
 
 export interface SquadView {
@@ -353,6 +355,8 @@ export interface SquadView {
   /** The standing route (循环出击) and its anchors, when `route` is a one-off. */
   loop_route?: number[];
   loop_anchors?: number[];
+  /** 出击一趟 waiting for the trip under way to be back: its route. */
+  queued?: number[];
   /** 收起的环线：依托的地告急，小队撤回待命。 */
   parked?: number[];
   /** 在家等: why the squad stays at home with a route to walk (it sets out by itself after). */

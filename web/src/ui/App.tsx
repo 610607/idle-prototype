@@ -7,7 +7,8 @@ import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board, WASH } from './Board';
-import { awaySummary, ConfirmDialog, GameCtx, LapsLine, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RouteEdit, type Sheet, type WorkTab } from './common';
+import { awaySummary, ConfirmDialog, GameCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type Sheet, type WorkTab } from './common';
+import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer } from './Fx';
 import { BuildPanel, PlaceBanner } from './Build';
 import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, TideStrip } from './Panels';
@@ -102,7 +103,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const [tileSel, setTileSel] = useState<number | null>(null);
   const [ask, setAsk] = useState<ConfirmAsk | null>(null);
   const [toastMsg, setToast] = useState<{ text: string; error: boolean } | null>(null);
-  const [routeEdit, setRouteEdit] = useState<RouteEdit | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [focusTile, setFocusTile] = useState<number | null>(null);
   const [away, setAway] = useState<Away | null>(() => (game.left ? awaySummary(game.left, game.view()) : null));
   const clearAway = useCallback(() => setAway(null), []);
@@ -264,9 +265,15 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       onOk: onRestart,
     });
   }, [onRestart]);
+  // The plan's previews follow the game (health, stock, other squads' routes) as well as the taps.
+  const planPreview = useMemo(() => planView(game, view, plan), [game, view.revision, view.time, plan]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A plan for a squad that is gone (or emptied) is dropped.
+  useEffect(() => {
+    if (plan && !view.squads.some((s) => s.id === plan.squad && s.members.length)) setPlan(null);
+  }, [plan, view.squads]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, routeEdit, setRouteEdit, placing, setPlacing, away, clearAway, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, routeEdit, placing, away, clearAway, focusTile, tabName, goTab, toMap, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, plan, setPlan, planPreview, placing, setPlacing, away, clearAway, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, tabName, goTab, toMap, restart],
   );
 
   useEffect(() => {
@@ -274,13 +281,13 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       if (e.key !== 'Escape') return;
       if (ask) setAsk(null);
       else if (pages.length) back();
-      else if (routeEdit) setRouteEdit(null);
+      else if (plan) setPlan(null);
       else if (placing) setPlacing(null);
       else if (tileSel !== null) setTileSel(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ask, pages.length, back, routeEdit, placing, tileSel]);
+  }, [ask, pages.length, back, plan, placing, tileSel]);
 
   const badge = (x: NavId) => {
     // The map's pending work is the 该做的事 line itself: no badge on top of it.
@@ -302,8 +309,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     }
     return null;
   };
-  // Phones show one column at a time: the map while editing a route, a page when one is open.
-  const mobileView = routeEdit || placing ? 'map' : pages.length ? 'page' : mv;
+  // Phones show one column at a time: the map while planning, a page when one is open.
+  const mobileView = plan || placing ? 'map' : pages.length ? 'page' : mv;
   const nav: { id: NavId; name: string; icon: string }[] = [
     { id: 'squads', name: t('app.tab.team'), icon: 'squad' },
     ...lowers,
@@ -325,7 +332,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   <HintLine />
                 </div>
               ) : null}
-              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || id === current ? toMap() : goTab(id))} badge={badge} routeEditor={routeEdit ? <RouteEditor /> : placing ? <PlaceBanner /> : null} />
+              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || id === current ? toMap() : goTab(id))} badge={badge} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : null} />
             </div>
             <div className="work">
               {/* Phones: this column is a sheet over the map; its head closes it. */}
@@ -405,81 +412,6 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
     case 'tide':
       return <TideSheet onClose={onClose} />;
   }
-}
-
-function RouteEditor() {
-  const { game, view, routeEdit, setRouteEdit, run } = useCtx();
-  const edit = routeEdit!;
-  const si = view.squads.findIndex((s) => s.id === edit.squad);
-  const squad = view.squads[si]!;
-  // The tiles clicked are the anchors of a 循环出击 (the engine fills any gap between them).
-  const preview = useMemo(() => (edit.route.length ? game.previewSortie(edit.squad, edit.route, true) : null), [game, edit]);
-  const laps = preview?.laps ?? null;
-  return (
-    <div className="route-mode-banner" style={{ ['--route-color' as string]: SQUAD_HEX[si] }}>
-      <Icon id="route" />
-      <div className="grow">
-        <div>{tn('app.route.banner', { squad: <b style={{ color: SQUAD_HEX[si] }}>{squad.name}</b> })}</div>
-        <div className="small">
-          {edit.route.length ? edit.route.map((i) => view.tiles[i]!.label).join(' → ') : <span className="faint">{t('app.route.empty')}</span>}
-        </div>
-        {preview ? (
-          preview.ok ? (
-            <div className="small">
-              {t('app.route.preview')}
-              {preview.stopped !== undefined ? (
-                <b className="warn">{t('app.route.turns_back')}</b>
-              ) : (
-                <b className={preview.outcome === 'victory' ? 'good' : 'bad'}>{OUTCOME_NAMES[preview.outcome ?? 'victory']}</b>
-              )}
-              {preview.steps
-                .filter((s) => s.fought)
-                .map((s) => (
-                  <span key={s.tile} className={s.outcome === 'victory' ? 'good' : 'bad'}>
-                    {' '}
-                    {s.label}
-                    {s.outcome === 'victory' ? '✓' : '✗'}
-                  </span>
-                ))}
-              <span className="muted">{preview.seconds !== undefined ? t('app.route.seconds', { n: preview.seconds }) : t('app.route.minutes', { n: preview.minutes })}</span>
-              {preview.low_hp ? (
-                <div className="warn">{t('app.route.low_hp')}</div>
-              ) : preview.stopped !== undefined ? (
-                <div className="warn">{t('app.route.stops', { tile: view.tiles[preview.stopped]!.label, outcome: OUTCOME_NAMES[preview.outcome ?? 'emergency'] })}</div>
-              ) : null}
-              {preview.steps.filter((s) => (s.fought || s.healed) && s.hp_pct !== undefined).length > 1 ? (
-                <div className="muted">
-                  {t('app.route.chain')}
-                  {preview.steps
-                    .filter((s) => (s.fought || s.healed) && s.hp_pct !== undefined)
-                    .map((s) => t(s.healed ? 'app.route.chain_heal' : 'app.route.chain_step', { tile: s.label, hp: s.hp_pct! }))
-                    .join(' → ')}
-                </div>
-              ) : null}
-              <LapsLine laps={laps} view={view} />
-            </div>
-          ) : (
-            <div className="small bad">{preview.error}</div>
-          )
-        ) : null}
-      </div>
-      <button
-        className="btn primary small"
-        disabled={!!preview && !preview.ok}
-        onClick={() => {
-          if (run({ cmd: 'sortie', squad: edit.squad, anchors: edit.route, repeat: true }, t('app.route.saved', { squad: squad.name }))) setRouteEdit(null);
-        }}
-      >
-        {t('app.route.save')}
-      </button>
-      <button className="btn small" onClick={() => setRouteEdit({ ...edit, route: [] })}>
-        {t('app.route.clear')}
-      </button>
-      <button className="btn small ghost" onClick={() => setRouteEdit(null)}>
-        {t('app.route.cancel')}
-      </button>
-    </div>
-  );
 }
 
 function MapChoice() {

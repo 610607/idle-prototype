@@ -5,14 +5,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { PendingView, View } from '../types';
-import { adjacent } from '../board';
+import type { PendingView, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
-import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { setFloatsOn, useFloatsOn } from './Floats';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { TilePanel, TileTagsBrief } from './TileSheet';
+import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
 
 export type NavId = 'map' | WorkTab;
 
@@ -296,7 +296,7 @@ interface Todo {
 
 /** What a tap on one of the engine's pending entries does. */
 function usePendingAct(): (p: PendingView) => void {
-  const { view, open, run, setFocusTile, setRouteEdit, goTab, selectTile } = useCtx();
+  const { view, open, run, setFocusTile, setPlan, goTab, selectTile } = useCtx();
   return (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
@@ -311,7 +311,7 @@ function usePendingAct(): (p: PendingView) => void {
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
     else if (p.kind === 'route') {
       const s = view.squads.find((s) => p.text.startsWith(s.name));
-      if (s) setRouteEdit({ squad: s.id, route: s.route.filter((i) => !view.tiles[i]!.owned) });
+      if (s) startPlan(setPlan, s);
     } else if (p.tile !== undefined) selectTile(p.tile);
   };
 }
@@ -369,12 +369,13 @@ function blockRank(p: PendingView): number | null {
 
 /** The blockers of a formal run, most urgent first. */
 function useBlocks(): Todo[] {
-  const { view, setFocusTile, selectTile, setRouteEdit, open } = useCtx();
+  const { view, setFocusTile, selectTile, setPlan, open } = useCtx();
   const act = usePendingAct();
   const out: (Todo & { rank: number; sub: number })[] = [];
-  const showRoute = (squad: number, route: number[]) => {
+  const showRoute = (s: SquadView) => {
+    const route = loopRoute(s);
     if (route.length) setFocusTile(route[0]!);
-    setRouteEdit({ squad, route });
+    startPlan(setPlan, s);
   };
   view.pending.forEach((p, k) => {
     const rank = blockRank(p);
@@ -392,10 +393,9 @@ function useBlocks(): Todo[] {
     } else if (!s.once && s.route.length && !s.parked?.length && s.last?.stopped) {
       const at = s.last.stopped;
       out.push({ key: 'w' + s.id, icon: 'route', text: t('shell.block.wall', { squad: s.name, tile: at.label }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => look(at.tile) });
-    } else if (!s.once && s.route.length && s.med_laps_left !== undefined) {
-      // 整圈耗药超标: the route's laps use medicine faster than the stock lasts; a tap shows the route.
-      const route = s.route;
-      out.push({ key: 'm' + s.id, icon: 'route', text: t('shell.block.med_short', { squad: s.name, n: s.med_laps_left }), tone: 'wall', level: 'amber', rank: 2, sub: 1, go: () => showRoute(s.id, route) });
+    } else if (loopRoute(s).length && s.med_laps_left !== undefined) {
+      // 整圈耗药超标: the route's laps use medicine faster than the stock lasts; a tap plans it anew.
+      out.push({ key: 'm' + s.id, icon: 'route', text: t('shell.block.med_short', { squad: s.name, n: s.med_laps_left }), tone: 'wall', level: 'amber', rank: 2, sub: 1, go: () => showRoute(s) });
     }
   }
   return out.sort((a, b) => a.rank - b.rank || a.sub - b.sub);
@@ -500,28 +500,19 @@ function TodoLine() {
   );
 }
 
-function adjacentToLand(view: View, i: number): boolean {
-  return view.tiles.some((o) => o.owned && adjacent(o.i, i));
-}
-
 /** The action bar: the selected tile's one main action with its preview and one button to do it.
  *  The plus opens everything else that tile can do. Nothing selected: it says to pick a tile. */
 function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
-  const { view, game, run, selectedTile, selectTile } = useCtx();
+  const { view, game, run, selectedTile, selectTile, setPlan } = useCtx();
   const squads = view.squads.filter((s) => s.members.length);
   const [pick, setPick] = useState<number | null>(null);
   const squad = squads.find((s) => s.id === pick) ?? squads.find((s) => !s.running) ?? squads[0];
   const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
-  const canFight = !!tile && !tile.owned && tile.revealed && tile.enemies.length > 0 && shows(view, 'dispatch') && (tile.border || adjacentToLand(view, tile.i)) && !(tile.claimable && view.pace);
+  const target = !!tile && sortieTarget(view, tile.i);
+  // 出击一趟 to that tile, the way there filled in by the engine: its preview is the bar's line.
   const preview = useMemo(
-    () => (canFight && squad && tile ? game.previewSortie(squad.id, [tile.i], false) : null),
-    [game, canFight, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  // Further out: 出击一趟 to that tile, the way there filled in by the engine.
-  const canPush = !!tile && !canFight && !tile.owned && tile.revealed && tile.enemies.length > 0 && !tile.claimable && shows(view, 'dispatch');
-  const push = useMemo(
-    () => (canPush && squad && tile ? game.previewSortie(squad.id, [tile.i], false) : null),
-    [game, canPush, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (target && squad && tile ? game.previewSortie(squad.id, [tile.i], false) : null),
+    [game, target, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Nothing selected, nothing to do here: the bar appears with a tile.
   if (!tile) return null;
@@ -545,48 +536,25 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
         {t('shell.bar.claim_go')}
       </button>
     );
-  } else if (canFight && squad && preview) {
-    const busy = !!squad.running;
-    const wall = preview.ok && preview.stopped !== undefined;
-    const secs = preview.seconds ?? preview.minutes * 60;
-    const good = preview.ok && !wall && preview.outcome === 'victory';
-    text = t('shell.bar.dispatch', { squad: squad.name, tile: tile.label });
-    sub = !preview.ok
-      ? preview.error
-      : busy
-        ? t('tile.dispatch.busy', { name: squad.name })
-        : wall
-          ? t(preview.low_hp ? 'shell.bar.wall_hp' : 'shell.bar.wall', { outcome: OUTCOME_NAMES[preview.outcome ?? 'emergency'] })
-          : t('tile.dispatch.preview', { outcome: OUTCOME_NAMES[preview.outcome ?? 'victory'], time: fmtIn(secs) });
-    tone = busy ? 'wait' : good ? 'good' : 'warn';
+  } else if (target && squad && preview) {
+    const line = sortieLine(preview, view);
+    const out = !!squad.running;
+    text = t('shell.bar.sortie', { squad: squad.name, tile: tile.label });
+    sub = out && preview.ok ? `${line.text}${t('shell.bar.after_trip')}` : line.text;
+    tone = line.tone === 'good' && !out ? 'good' : 'warn';
     button = (
-      <button className="bar-go" disabled={!preview.ok || busy} onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, t('tile.enemy.dispatched', { name: squad.name }))}>
-        {t('shell.bar.go')}
-      </button>
-    );
-  } else if (canPush && squad && push) {
-    // The squad already on its way there (a one-off to this tile): it can be called home.
-    const going = !!squad.once && squad.route[squad.route.length - 1] === tile.i;
-    const wall = push.ok && push.stopped !== undefined;
-    text = t('shell.bar.advance', { squad: squad.name, tile: tile.label });
-    sub = going
-      ? t('shell.bar.advance_on')
-      : !push.ok
-        ? push.error
-        : push.wait
-          ? push.wait.text
-          : wall
-            ? t(push.low_hp ? 'shell.bar.wall_hp' : 'shell.bar.wall', { outcome: OUTCOME_NAMES[push.outcome ?? 'emergency'] })
-            : t('shell.bar.advance_way', { n: push.route.length });
-    tone = going ? 'wait' : push.ok && !push.wait && !wall ? 'good' : 'warn';
-    button = going ? (
-      <button className="bar-go" onClick={() => run({ cmd: 'recall', squad: squad.id }, t('shell.bar.advance_stopped'))}>
-        {t('shell.bar.advance_stop')}
-      </button>
-    ) : (
-      <button className="bar-go" disabled={!push.ok} onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, t('shell.bar.advance_done', { squad: squad.name }))}>
-        {t('shell.bar.advance_go')}
-      </button>
+      <>
+        <button className="bar-go alt" onClick={() => startPlan(setPlan, squad, tile.i)}>
+          {t('plan.start')}
+        </button>
+        <button
+          className="bar-go"
+          disabled={!preview.ok}
+          onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, out ? t('plan.done_queued', { squad: squad.name }) : t('plan.done_once', { squad: squad.name }))}
+        >
+          {t('shell.bar.go')}
+        </button>
+      </>
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {
     text = t('shell.bar.build', { tile: tile.label });
@@ -608,7 +576,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       <div className="bar-text">
         <div className="bar-main">
           <span className="ellipsis">{text}</span>
-          {canFight && squads.length > 1 && squad ? (
+          {target && squads.length > 1 && squad ? (
             <button
               className="bar-squad"
               onClick={() => setPick(squads[(squads.findIndex((s) => s.id === squad.id) + 1) % squads.length]!.id)}
@@ -779,20 +747,21 @@ export function Dock({
   badge: (id: NavId) => ReactNode;
   routeEditor: ReactNode;
 }) {
-  const { selectedTile, selectTile, view } = useCtx();
+  const { selectedTile, selectTile, view, plan } = useCtx();
   const [more, setMore] = useState(false);
-  useEffect(() => setMore(false), [selectedTile]);
+  useEffect(() => setMore(false), [selectedTile, plan]);
   const tile = selectedTile !== null && view.tiles[selectedTile] ? selectedTile : null;
+  // While planning, the bar takes the room: the map stays in sight above it.
   return (
     <div className="dock">
       <div className="dock-play">
-        {more && tile !== null ? (
+        {more && tile !== null && !plan ? (
           <div className="more-sheet">
             <TilePanel key={tile} tile={tile} onClose={() => setMore(false)} />
           </div>
         ) : null}
-        <ActivityLine />
-        <TodoLine />
+        {plan ? null : <ActivityLine />}
+        {plan ? null : <TodoLine />}
         {routeEditor ?? <ActionBar more={more} onMore={() => (tile === null ? selectTile(null) : setMore((m) => !m))} />}
       </div>
       <NavPill items={items} current={current} onGo={onGo} badge={badge} />

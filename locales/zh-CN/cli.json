@@ -124,6 +124,7 @@
   "cli.board.waiting": "在家等：{why}",
   "cli.board.once": "（出击一趟，回来就停）",
   "cli.board.once_then_loop": "（出击一趟，回来接着循环 {route}）",
+  "cli.board.queued": "（外面这一趟回来后，再出击一趟 {route}）",
   "cli.sortie.waits": "；先在家等：{why}",
   "cli.sortie.way": "；路 {route}",
   "cli.menu.sortie_once": "{squad} 出击一趟：{target}",

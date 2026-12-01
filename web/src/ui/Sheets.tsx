@@ -8,6 +8,7 @@ import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { squadSize } from './Team';
 import { Term } from './Term';
+import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
 
 // ---------------------------------------------------------------------------
 // Gambit wording
@@ -843,10 +844,11 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
 // ---------------------------------------------------------------------------
 
 export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => void }) {
-  const { view, open, run, setRouteEdit, game } = useCtx();
+  const { view, open, run, setPlan, game } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
   // The squad's own standing route run laps ahead (as if taken up now).
-  const own = (s.once ? s.loop_anchors : s.anchors) ?? [];
+  const own = loopAnchors(s);
+  const loop = loopRoute(s);
   const laps = useMemo(() => (own.length ? (game.previewSortie(squad, own, true).laps ?? null) : null), [game, squad, view.revision, s.trips]); // eslint-disable-line react-hooks/exhaustive-deps
   const edit = shows(view, 'squad');
   const trip = s.last ?? s.running;
@@ -889,15 +891,22 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
       </Section>
       {shows(view, 'routes') ? (
         <Section title={t('sheets.squad.route')} icon="route" tone="elec" hint={t('sheets.squad.trips', { n: s.trips })}>
-          <div className="small">{s.route.length
-              ? s.route.map((i) => view.tiles[i]!.label).join(' → ')
+          <div className="small">{loop.length
+              ? loop.map((i) => view.tiles[i]!.label).join(' → ')
               : s.parked?.length
                 ? t('sheets.squad.parked', { route: s.parked.map((i) => view.tiles[i]!.label).join(' → ') })
                 : t('sheets.squad.no_route')}</div>
           <LapsLine laps={laps} view={view} />
-          <button className="btn small" style={{ marginTop: 6 }} onClick={() => setRouteEdit({ squad, route: s.route })} disabled={!s.members.length}>
-            {t('sheets.squad.edit_route')}
-          </button>
+          <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
+            <button className="btn small" onClick={() => startPlan(setPlan, s)} disabled={!s.members.length}>
+              {t('panels.squad.plan')}
+            </button>
+            {canRecall(s) ? (
+              <button className="btn small" onClick={() => run({ cmd: 'recall', squad }, t('panels.squad.recalled', { squad: s.name }))}>
+                {t('panels.squad.recall')}
+              </button>
+            ) : null}
+          </div>
         </Section>
       ) : null}
     </Page>

@@ -9,6 +9,7 @@ import { Bar, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TAG_HEX, Ta
 import { HealButton, HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { Term } from './Term';
+import { canRecall, loopRoute, startPlan } from './Plan';
 
 /** The squad shown on the formation page; kept across page visits (the panel unmounts under a page). */
 let shownSquad: number | null = null;
@@ -121,13 +122,20 @@ function MedHead() {
 }
 
 function SquadCard({ s, color }: { s: SquadView; color: string }) {
-  const { game, view, now, open, run, setRouteEdit } = useCtx();
+  const { game, view, now, open, run, setPlan } = useCtx();
   const stop = s.last?.stopped ?? null;
   const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as OpView[];
   const trip = s.running;
   const routes = shows(view, 'routes');
+  const sortie = shows(view, 'dispatch');
   const edit = shows(view, 'squad');
   const size = squadSize(game);
+  const loop = loopRoute(s);
+  const label = (r: number[]) => r.map((i) => view.tiles[i]!.label).join(' → ');
+  // What comes after the trip under way: a one-off queued behind it, and the standing route.
+  const after = trip
+    ? (s.queued?.length ? t('panels.squad.queued', { tile: view.tiles[s.queued[s.queued.length - 1]!]!.label }) : '') + (trip.once && loop.length ? t('panels.squad.then_loop') : '')
+    : '';
   const status = !members.length
     ? t('panels.squad.no_members')
     : s.force
@@ -135,9 +143,10 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
       : trip
       ? trip.end - now <= 0
         ? t('panels.squad.arriving')
-        : t(s.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) }) +
+        : t(trip.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) }) +
           (trip.results.length ? t('panels.squad.heading', { tiles: trip.results.map((r) => r.label).join(t('panels.sep.list')) }) : '') +
-          (trip.deploy_secs ? t('panels.squad.deploying', { time: fmtIn(trip.deploy_secs) }) : '')
+          (trip.deploy_secs ? t('panels.squad.deploying', { time: fmtIn(trip.deploy_secs) }) : '') +
+          after
       : s.wait
         ? t('panels.squad.wait', { why: s.wait.text })
         : members.every((m) => m.health.down)
@@ -155,9 +164,14 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
       <div className="squad-head">
         <h3>{s.name}</h3>
         <div className="squad-acts">
-          {routes ? (
-            <button className="btn small" onClick={() => setRouteEdit({ squad: s.id, route: s.route })} disabled={!members.length}>
-              <Icon id="route" size={16} /> {t('panels.squad.route')}
+          {sortie ? (
+            <button className="btn small" onClick={() => startPlan(setPlan, s)} disabled={!members.length}>
+              <Icon id="route" size={16} /> {t('panels.squad.plan')}
+            </button>
+          ) : null}
+          {sortie && canRecall(s) ? (
+            <button className="btn small" onClick={() => run({ cmd: 'recall', squad: s.id }, t('panels.squad.recalled', { squad: s.name }))}>
+              {t('panels.squad.recall')}
             </button>
           ) : null}
           {edit ? (
@@ -197,7 +211,7 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           </span>
         </div>
       ))}
-      {s.route.length && !s.once ? <div className="small faint">{t('panels.squad.route_list', { tiles: s.route.map((i) => view.tiles[i]!.label).join(' → ') })}</div> : null}
+      {loop.length ? <div className="small faint">{t('panels.squad.route_list', { tiles: label(loop) })}</div> : null}
       {trip ? <Bar value={now - trip.start} max={trip.end - trip.start} /> : null}
       {s.last ? (
         <div className={'small ' + (s.last.outcome === 'victory' ? 'good' : 'bad')}>

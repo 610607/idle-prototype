@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 // `t` is the tile throughout this file, so the text lookup goes by `tr`.
 import { t as tr } from '../i18n';
 import { Icon } from '../icons';
-import { adjacent as touches, board, xy } from '../board';
+import { board, xy } from '../board';
 import type { Command, Dial, DryRun, GarrisonOption, TileView } from '../types';
-import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, OUTCOME_NAMES, Section, shows, TagIO, useCtx } from './common';
+import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, shows, TagIO, useCtx } from './common';
 import { CarryIO, TagChip, Term, useGlossary } from './Term';
 import { reactionRows } from './Floats';
+import { sortieLine, sortieTarget, startPlan } from './Plan';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -571,16 +572,15 @@ function DialBlock({ t }: { t: TileView }) {
 }
 
 function EnemyBlock({ t }: { t: TileView }) {
-  const { view, setRouteEdit, selectTile, toast, game } = useCtx();
+  const { view, game } = useCtx();
   const routes = shows(view, 'routes');
-  const dispatch = shows(view, 'dispatch');
-  const adjacent = t.border || view.tiles.some((x) => x.owned && touches(x.i, t.i));
+  const target = sortieTarget(view, t.i);
   return (
     <Section title={tr('tile.enemy.title')} icon="wave" tone="rift" hint={tr('tile.enemy.waves', { n: t.enemies.length })}>
       {/* On a fixed map squads walk through a claimable tile without a fight (as the text client
-          offers no dispatch there): claim it instead. */}
-      {dispatch && adjacent && t.claimable && view.pace ? <p className="small good" style={{ margin: '0 0 8px' }}>{tr('tile.dispatch.claim_first')}</p> : null}
-      {dispatch && adjacent && !(t.claimable && view.pace) ? (
+          offers no sortie there): claim it instead. */}
+      {shows(view, 'dispatch') && t.claimable && view.pace ? <p className="small good" style={{ margin: '0 0 8px' }}>{tr('tile.dispatch.claim_first')}</p> : null}
+      {target ? (
         <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
           {view.squads
             .filter((s) => s.members.length)
@@ -606,68 +606,41 @@ function EnemyBlock({ t }: { t: TileView }) {
       <p className="tiny faint" style={{ margin: '6px 0' }}>
         {routes ? tr('tile.enemy.help', { n: game.balance.warden_route_win, max: game.balance.warden_max }) : tr('tile.enemy.help_fight', { n: game.balance.warden_route_win, max: game.balance.warden_max })}
       </p>
-      {routes ? (
-        <div className="row wrap">
-          {view.squads
-            .filter((s) => s.members.length)
-            .map((s) => (
-              <button
-                key={s.id}
-                className="btn small"
-                onClick={() => {
-                  const next = s.route.includes(t.i) ? s.route : [...s.route, t.i];
-                  const p = game.previewSortie(s.id, next, true);
-                  if (!p.ok) {
-                    toast(p.error ?? tr('tile.enemy.route_blocked'), true);
-                    setRouteEdit({ squad: s.id, route: s.route });
-                  } else {
-                    setRouteEdit({ squad: s.id, route: next });
-                  }
-                  selectTile(null);
-                }}
-              >
-                <Icon id="route" size={14} /> {tr('tile.enemy.add_route', { name: s.name })}
-              </button>
-            ))}
-        </div>
-      ) : null}
     </Section>
   );
 }
 
 /** One squad's 出击一趟 to this tile: what the engine's preview says (win, how long, or why it would
- *  turn back), and the button. */
+ *  turn back), the button, and 规划出击至此 to plan a longer way from here. */
 function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
-  const { view, game, run } = useCtx();
+  const { view, game, run, setPlan } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
   // view.revision changes with every state change, so the preview follows HP and stock.
   const p = useMemo(() => game.previewSortie(squad, [tile.i], false), [game, squad, tile.i, view.revision, view.time]); // eslint-disable-line react-hooks/exhaustive-deps
-  const busy = !!s.running;
-  const wall = p.ok && p.stopped !== undefined;
-  const secs = p.seconds ?? p.minutes * 60;
-  const say = !p.ok
-    ? p.error
-    : busy
-      ? tr('tile.dispatch.busy', { name: s.name })
-      : wall
-        ? p.low_hp
-          ? tr('tile.dispatch.wall_hp', { outcome: OUTCOME_NAMES[p.outcome ?? 'emergency'] })
-          : tr('tile.dispatch.wall', { outcome: OUTCOME_NAMES[p.outcome ?? 'emergency'] })
-        : tr('tile.dispatch.preview', { outcome: OUTCOME_NAMES[p.outcome ?? 'victory'], time: fmtIn(secs) });
-  const good = p.ok && !wall && p.outcome === 'victory';
+  const out = !!s.running;
+  const line = sortieLine(p, view);
+  const good = line.tone === 'good';
   return (
     <div className="dispatch-row">
-      <button
-        className={'btn' + (good && !busy ? ' primary' : '')}
-        disabled={!p.ok || busy}
-        onClick={() => {
-          // The tile stays selected: the fight plays on it, and its claim shows up here after.
-          run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, tr('tile.enemy.dispatched', { name: s.name }));
-        }}
-      >
-        <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.name })}
-      </button>
-      <span className={'small ' + (good ? 'good' : p.ok && !busy ? 'warn' : 'muted')}>{say}</span>
+      <div className="row wrap" style={{ gap: 6 }}>
+        <button
+          className={'btn' + (good && !out ? ' primary' : '')}
+          disabled={!p.ok}
+          onClick={() => {
+            // The tile stays selected: the fight plays on it, and its claim shows up here after.
+            run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, out ? tr('plan.done_queued', { squad: s.name }) : tr('plan.done_once', { squad: s.name }));
+          }}
+        >
+          <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.name })}
+        </button>
+        <button className="btn" onClick={() => startPlan(setPlan, s, tile.i)}>
+          {tr('plan.to_here')}
+        </button>
+      </div>
+      <span className={'small ' + line.tone}>
+        {line.text}
+        {out && p.ok ? tr('shell.bar.after_trip') : null}
+      </span>
     </div>
   );
 }

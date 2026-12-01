@@ -550,6 +550,9 @@ pub struct TripView {
     /// 暗轨调防: seconds on top of this trip to get the squad to its outpost.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deploy_secs: Option<i64>,
+    /// This trip is a one-off (出击 1 趟), not a lap of the standing route.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub once: bool,
 }
 
 #[derive(Serialize)]
@@ -595,6 +598,9 @@ pub struct SquadView {
     pub loop_route: Vec<u16>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub loop_anchors: Vec<u16>,
+    /// 出击 1 趟 waiting for the trip under way to be back (`Squad::once` while out): its route.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub queued: Vec<u16>,
     /// 在家等: why the squad stays at home with a route to walk (it sets out by itself after).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wait: Option<WaitView>,
@@ -1678,6 +1684,7 @@ fn trip_view(t: &Trip) -> TripView {
         patrol: t.patrol,
         healed_at: t.healed_at.clone(),
         deploy_secs: (t.deploy > 0).then_some(t.deploy),
+        once: t.once.is_some(),
     }
 }
 
@@ -2164,6 +2171,10 @@ pub fn build(
                 s.anchors.clone()
             } else {
                 vec![]
+            },
+            queued: match (&s.trip, &s.once) {
+                (Some(_), Some(l)) => l.route.clone(),
+                _ => vec![],
             },
             wait: s.wait.as_ref().map(|w| wait_view(state, w)),
             parked: s.parked.clone(),

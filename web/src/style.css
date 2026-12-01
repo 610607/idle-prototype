@@ -1159,6 +1159,33 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .bar-go:active { transform: translateY(1px); }
 .bar-go:disabled { background: var(--panel-3); color: var(--ink-3); border-color: var(--line); cursor: not-allowed; }
 .dock .route-mode-banner { border-radius: 20px; }
+.bar-go.alt { padding: 0 14px; background: var(--panel-2); color: var(--ink); border-color: var(--line-2); }
+.bar-go.alt:disabled { background: var(--panel-3); color: var(--ink-3); border-color: var(--line); }
+
+/* 出击规划: the bar under the map while anchors are being put down (the map stays in sight above) */
+.plan-bar {
+  position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 10px 10px; border-radius: 20px;
+  background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--lamp); max-height: 44vh; overflow-y: auto; overflow-x: hidden;
+}
+.plan-bar::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 4px; background: var(--route-color, var(--hazard)); }
+.plan-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
+.plan-anchors { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.plan-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 8px 2px 4px; border-radius: 18px; cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); font-size: 14px; font-weight: 600;
+}
+.plan-chip .icon { color: var(--ink-3); }
+.plan-pin {
+  display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 4px; padding: 0 4px;
+  background: var(--route-color, var(--hazard)); color: var(--map-bg); font-family: VT323, monospace; font-size: 18px; line-height: 1;
+}
+.plan-lines { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.plan-tag { flex: none; white-space: nowrap; font-weight: 700; color: var(--ink-2); margin-right: 2px; }
+.plan-chain { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-loopline { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
+.plan-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-acts .bar-go { flex: 1 1 8em; }
+.plan-acts .btn { min-height: 40px; }
 
 .more-sheet { max-height: 46vh; display: flex; min-height: 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--lamp); animation: line-in 0.2s ease-out both; }
 .more-sheet .tile-panel { flex: 1 1 auto; min-height: 0; border: 0; box-shadow: none; animation: none; }
