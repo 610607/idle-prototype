@@ -227,63 +227,27 @@ export class WasmEngine {
         return ret !== 0;
     }
     /**
-     * What an advance order on `tile` would do now (`Engine::preview_advance`), as JSON.
+     * 出击预演 (`Engine::preview_sortie`), as JSON. `anchors_json` is the anchors as a JSON
+     * array of tile indices.
      * @param {number} squad
-     * @param {number} tile
+     * @param {string} anchors_json
+     * @param {boolean} repeat
      * @returns {string}
      */
-    preview_advance(squad, tile) {
-        let deferred1_0;
-        let deferred1_1;
-        try {
-            const ret = wasm.wasmengine_preview_advance(this.__wbg_ptr, squad, tile);
-            deferred1_0 = ret[0];
-            deferred1_1 = ret[1];
-            return getStringFromWasm0(ret[0], ret[1]);
-        } finally {
-            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
-        }
-    }
-    /**
-     * A standing route run several laps ahead (`Engine::preview_laps`), as JSON (`null` when
-     * the squad has none). `route_json` is the route being drawn, or `""` for the squad's own.
-     * @param {number} squad
-     * @param {string} route_json
-     * @returns {string}
-     */
-    preview_laps(squad, route_json) {
-        let deferred3_0;
-        let deferred3_1;
+    preview_sortie(squad, anchors_json, repeat) {
+        let deferred4_0;
+        let deferred4_1;
         try {
             const val2 = +squad;
-            const ptr0 = passStringToWasm0(route_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const val3 = +repeat;
+            const ptr0 = passStringToWasm0(anchors_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.wasmengine_preview_laps(this.__wbg_ptr, val2, ptr0, len0);
-            deferred3_0 = ret[0];
-            deferred3_1 = ret[1];
+            const ret = wasm.wasmengine_preview_sortie(this.__wbg_ptr, val2, ptr0, len0, val3);
+            deferred4_0 = ret[0];
+            deferred4_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
         } finally {
-            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-        }
-    }
-    /**
-     * @param {number} squad
-     * @param {string} route_json
-     * @returns {string}
-     */
-    preview_route(squad, route_json) {
-        let deferred3_0;
-        let deferred3_1;
-        try {
-            const val2 = +squad;
-            const ptr0 = passStringToWasm0(route_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.wasmengine_preview_route(this.__wbg_ptr, val2, ptr0, len0);
-            deferred3_0 = ret[0];
-            deferred3_1 = ret[1];
-            return getStringFromWasm0(ret[0], ret[1]);
-        } finally {
-            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+            wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
         }
     }
     /**

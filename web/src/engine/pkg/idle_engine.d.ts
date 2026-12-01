@@ -36,15 +36,10 @@ export class WasmEngine {
      */
     static parse_command(json: string): boolean;
     /**
-     * What an advance order on `tile` would do now (`Engine::preview_advance`), as JSON.
+     * 出击预演 (`Engine::preview_sortie`), as JSON. `anchors_json` is the anchors as a JSON
+     * array of tile indices.
      */
-    preview_advance(squad: number, tile: number): string;
-    /**
-     * A standing route run several laps ahead (`Engine::preview_laps`), as JSON (`null` when
-     * the squad has none). `route_json` is the route being drawn, or `""` for the squad's own.
-     */
-    preview_laps(squad: number, route_json: string): string;
-    preview_route(squad: number, route_json: string): string;
+    preview_sortie(squad: number, anchors_json: string, repeat: boolean): string;
     /**
      * `op`: -1 = current setup, 0 = nobody, otherwise an operative id.
      */
@@ -99,9 +94,7 @@ export interface InitOutput {
     readonly wasmengine_new: (a: number, b: number, c: number, d: number) => number;
     readonly wasmengine_new_map: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly wasmengine_parse_command: (a: number, b: number) => number;
-    readonly wasmengine_preview_advance: (a: number, b: number, c: number) => [number, number];
-    readonly wasmengine_preview_laps: (a: number, b: number, c: number, d: number) => [number, number];
-    readonly wasmengine_preview_route: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly wasmengine_preview_sortie: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_report: (a: number, b: number) => [number, number];
     readonly wasmengine_research_impact: (a: number) => [number, number];
