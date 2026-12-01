@@ -2,10 +2,10 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
-use idle_engine::data::board;
+use idle_engine::data::{board, hooks};
 use idle_engine::kernel::clock::Timeline;
 use idle_engine::mech::commands::{self, Command};
-use idle_engine::mech::registry::{BEATS, COMMANDS};
+use idle_engine::mech::registry::{BEATS, COMMANDS, RULES};
 use idle_engine::mech::state::GameState;
 
 const T0: i64 = 1_000_000_000 - 1_000_000_000 % 3600;
@@ -53,6 +53,22 @@ fn beats_keep_their_order() {
             "every",
             "unlocks",
             "script",
+        ]
+    );
+}
+
+/// 规章的先后：改了 `RULES` 的顺序要同时改这份单子。
+#[test]
+fn rules_keep_their_order() {
+    let ids: Vec<&str> = RULES.iter().map(|r| r.id).collect();
+    assert_eq!(
+        ids,
+        [
+            hooks::RULE_AUTO_MEDICATE,
+            hooks::RULE_AUTO_RESEARCH,
+            hooks::RULE_AUTO_CLAIM,
+            hooks::RULE_AUTO_RECRUIT,
+            hooks::RULE_AUTO_COUNTER,
         ]
     );
 }

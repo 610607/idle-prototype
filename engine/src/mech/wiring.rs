@@ -44,6 +44,12 @@ fn not_due(_: &crate::mech::state::GameState, _: &Frame, _: i64) -> bool {
     false
 }
 
+/// 一条规章：开着时每一刻跑一次（登记在 `registry::RULES`）。`id` 是 `data::hooks` 里的名字。
+pub struct Rule {
+    pub id: &'static str,
+    pub run: fn(&mut crate::mech::state::GameState),
+}
+
 /// 一个系统处理命令的函数（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，并且返回
 /// None 之前不碰局面。
 pub type CommandFn =

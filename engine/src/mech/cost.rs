@@ -276,16 +276,16 @@ mod tests {
         let owned = |s: &GameState| s.cycle.owned_tiles().count();
         let mut rich = s.clone();
         rich.cycle.resources[crate::data::Res::get("scrap")] = 10_000;
-        sim::run_rules(&mut rich);
+        crate::mech::registry::run_rules(&mut rich);
         let took = owned(&rich) - owned(&s);
         assert!(took > 0, "something to claim");
         s.cycle.resources[crate::data::Res::get("scrap")] = 9;
         let n = owned(&s);
-        sim::run_rules(&mut s);
+        crate::mech::registry::run_rules(&mut s);
         assert_eq!(owned(&s), n, "cannot pay the first claim");
         assert_eq!(s.cycle.resources[crate::data::Res::get("scrap")], 9);
         s.cycle.resources[crate::data::Res::get("scrap")] = 10 + 14;
-        sim::run_rules(&mut s);
+        crate::mech::registry::run_rules(&mut s);
         assert_eq!(owned(&s), n + took.min(2));
         assert!(
             s.cycle.resources[crate::data::Res::get("scrap")] < 19,

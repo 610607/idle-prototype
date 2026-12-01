@@ -25,6 +25,28 @@ pub fn command(
     })
 }
 
+/// 规章“研究队列”（`hooks::RULE_AUTO_RESEARCH`，`registry::RULES`）：抽卡的钱一够就抽，三张等玩家
+/// 挑。规章有没有解锁在登记表那一行查。
+pub fn auto_research(state: &mut GameState) {
+    if !state.cycle.research_offers.is_empty() {
+        return;
+    }
+    let cost = research_cost(state);
+    if research(state).is_ok() {
+        state.event(
+            EventKind::Rule,
+            txt!(
+                "event.rule.researched",
+                rule = l10n::name("rule", crate::data::hooks::RULE_AUTO_RESEARCH),
+                cost = cost
+            ),
+            None,
+            None,
+            None,
+        );
+    }
+}
+
 /// The doctrine every first draw of a cycle offers while it is not held: the hub the rest wire into.
 pub fn hub() -> &'static str {
     &crate::data::start::start().hub_doctrine

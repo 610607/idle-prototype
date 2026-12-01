@@ -27,7 +27,7 @@ pub const RULE_AUTO_RECRUIT: &str = "auto_recruit";
 pub const RULE_AUTO_COUNTER: &str = "auto_counter";
 /// 用药线 (`mech::medic::med_line`); `Command::SetMedLine` sets it with its two lines.
 pub const RULE_AUTO_MEDICATE: &str = "auto_medicate";
-/// 研究队列: draws the next three as soon as the intel covers it (`mech::sim::run_rules`).
+/// 研究队列: draws the next three as soon as the intel covers it (`mech::registry::RULES`).
 pub const RULE_AUTO_RESEARCH: &str = "auto_research";
 
 /// Hooks missing from the content: each one is code that would silently stop working.

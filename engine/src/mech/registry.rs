@@ -1,9 +1,10 @@
-//! 登记表（docs/design-v2-decouple.md“系统怎么登记自己”）：各系统把自己的命令、定时步骤登记在
-//! 这里。表是 `const` 数组，顺序就是写出来的顺序；不用 trait 对象、不用链接期收集、不用 `HashMap`。
+//! 登记表（docs/design-v2-decouple.md“系统怎么登记自己”）：各系统把自己的命令、定时步骤、规章
+//! 登记在这里。表是 `const` 数组，顺序就是写出来的顺序；不用 trait 对象、不用链接期收集、不用 `HashMap`。
 
+use crate::data::hooks;
 use crate::mech::intent::Command;
 use crate::mech::state::GameState;
-use crate::mech::wiring::{ActResult, Beat, CommandFn};
+use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule};
 use crate::mech::{
     advance, armory, doctrine, economy, layout, medic, roster, routes, script, sim, specials,
     squads, stash, tasks, territory, timed, unlocks, zoning,
@@ -39,13 +40,57 @@ pub const BEATS: &[Beat] = &[
     economy::SETTLE,      // 3. 结算
     sim::SELF_SUFFICIENT, //    整点：防线自给计时
     medic::REST,          //    整点：休养
-    sim::RULES,           // 4. 规章
+    RULES_BEAT,           // 4. 规章
     specials::ARRIVE,     //    特别队员
     routes::DEPART,       //    空闲的小队出发（按小队顺序）
     timed::EVERY,         // 5. 每隔多久的句式（时钟事件）
     unlocks::REFRESH,     //    解锁
     script::REFRESH,      //    编排
 ];
+
+/// 规章：开着时每一刻跑一次，按这张表的顺序（和原来 `sim::run_rules` 里一样）。
+pub const RULES: &[Rule] = &[
+    Rule {
+        id: hooks::RULE_AUTO_MEDICATE,
+        run: medic::med_line,
+    },
+    Rule {
+        id: hooks::RULE_AUTO_RESEARCH,
+        run: auto_research,
+    },
+    Rule {
+        id: hooks::RULE_AUTO_CLAIM,
+        run: territory::auto_claim,
+    },
+    Rule {
+        id: hooks::RULE_AUTO_RECRUIT,
+        run: roster::auto_recruit,
+    },
+    Rule {
+        id: hooks::RULE_AUTO_COUNTER,
+        run: territory::auto_counter,
+    },
+];
+
+/// 时钟：规章（每一刻都跑）。
+pub const RULES_BEAT: Beat = Beat::each_instant("standing_rules", |state, _, _| run_rules(state));
+
+/// 开着的规章按 [`RULES`] 的顺序各跑一次。开关先复制一份再逐条看（一条规章改不了别的开关）。
+pub fn run_rules(state: &mut GameState) {
+    let on = state.org.rules.clone();
+    for r in RULES {
+        if on.get(r.id).copied().unwrap_or(false) {
+            (r.run)(state);
+        }
+    }
+}
+
+/// 研究队列要等规章解锁（固定地图上）；解锁在“进度”组，学说够不着，所以在这里查。
+fn auto_research(state: &mut GameState) {
+    if unlocks::rule_open(state, hooks::RULE_AUTO_RESEARCH) {
+        doctrine::auto_research(state);
+    }
+}
 
 /// 命令被接受以后，按这个顺序做。
 pub const AFTER_COMMAND: &[fn(&mut GameState, &Command)] =

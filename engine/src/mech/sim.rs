@@ -3,7 +3,6 @@
 //! order, then let the 规章 (automation rules) react. Forecasts run the same loop on a copy.
 
 use crate::data::board;
-use crate::data::hooks;
 use crate::data::{balance, content, OrgPerks};
 use crate::kernel::clock::{self, Timeline};
 use crate::kernel::rng::Rng;
@@ -12,10 +11,8 @@ use crate::mech::economy;
 use crate::mech::mapgen;
 use crate::mech::operative::{self, Origin};
 use crate::mech::registry::BEATS;
-use crate::mech::roster;
 use crate::mech::routes;
 use crate::mech::state::*;
-use crate::mech::territory;
 use crate::mech::wiring::{Beat, Frame};
 use crate::mech::world;
 use crate::{l10n, t, txt};
@@ -592,9 +589,6 @@ pub const SELF_SUFFICIENT: Beat = Beat::each_instant("self_sufficient", |state, 
     }
 });
 
-/// 时钟：规章（每一刻都跑）。
-pub const RULES: Beat = Beat::each_instant("standing_rules", |state, _, _| run_rules(state));
-
 /// Patrol gain per surge interval on each owned border tile, from current routes.
 pub fn patrol_rates(state: &GameState) -> BTreeMap<u16, i32> {
     let b = balance();
@@ -643,135 +637,6 @@ pub fn self_sufficient(state: &GameState) -> bool {
 fn self_sufficiency_tick(state: &mut GameState) {
     if self_sufficient(state) {
         state.cycle.stats.self_sufficient_hours += 1;
-    }
-}
-
-pub(crate) fn run_rules(state: &mut GameState) {
-    let rules = state.org.rules.clone();
-    if rules
-        .get(hooks::RULE_AUTO_MEDICATE)
-        .copied()
-        .unwrap_or(false)
-    {
-        crate::mech::medic::med_line(state);
-    }
-    // 研究队列: the draw is paid as soon as it can be; the three wait for the player's pick.
-    if rules
-        .get(hooks::RULE_AUTO_RESEARCH)
-        .copied()
-        .unwrap_or(false)
-        && crate::mech::unlocks::rule_open(state, hooks::RULE_AUTO_RESEARCH)
-        && state.cycle.research_offers.is_empty()
-    {
-        let cost = crate::mech::doctrine::research_cost(state);
-        if crate::mech::doctrine::research(state).is_ok() {
-            state.event(
-                EventKind::Rule,
-                txt!(
-                    "event.rule.researched",
-                    rule = l10n::name("rule", hooks::RULE_AUTO_RESEARCH),
-                    cost = cost
-                ),
-                None,
-                None,
-                None,
-            );
-        }
-    }
-    if rules.get(hooks::RULE_AUTO_CLAIM).copied().unwrap_or(false) {
-        for tile in world::claimable_tiles(state) {
-            // Claims cost (`mech::cost`): nothing to weigh while the next one is unaffordable.
-            if !state
-                .cycle
-                .resources
-                .covers(&crate::mech::cost::claim_price(state))
-            {
-                break;
-            }
-            // A 飞地 (no ground of ours next to it) is the player's call, never the rule's.
-            if crate::mech::cost::enclave_bp(&state.cycle, tile).is_some() {
-                continue;
-            }
-            let t = state.cycle.tile(tile);
-            if t.terrain != Terrain::City {
-                continue;
-            }
-            let (before, after) = world::border_after_claim(state, tile);
-            if after <= before && territory::claim(state, tile).is_ok() {
-                state.event(
-                    EventKind::Rule,
-                    txt!(
-                        "event.rule.claimed",
-                        rule = l10n::name("rule", hooks::RULE_AUTO_CLAIM),
-                        tile = crate::data::board::label(tile),
-                        before = before,
-                        after = after
-                    ),
-                    Some(tile),
-                    None,
-                    None,
-                );
-            }
-        }
-    }
-    if rules
-        .get(hooks::RULE_AUTO_RECRUIT)
-        .copied()
-        .unwrap_or(false)
-    {
-        let cap = roster::pool_cap(state);
-        let picks: Vec<u32> = state
-            .cycle
-            .candidate_ops()
-            .take(cap)
-            .filter(|(_, o)| o.persona().rarity >= 1 || o.persona().special.is_some())
-            .map(|(c, _)| c.id)
-            .collect();
-        for id in picks {
-            let name = state
-                .cycle
-                .candidates
-                .iter()
-                .find(|c| c.id == id)
-                .map(|c| state.cycle.candidate_op(c).persona().name.clone())
-                .unwrap_or_default();
-            if roster::hire(state, id).is_ok() {
-                state.event(
-                    EventKind::Rule,
-                    txt!(
-                        "event.rule.hired",
-                        rule = l10n::name("rule", hooks::RULE_AUTO_RECRUIT),
-                        name = name.clone()
-                    ),
-                    None,
-                    None,
-                    None,
-                );
-            }
-        }
-    }
-    if rules
-        .get(hooks::RULE_AUTO_COUNTER)
-        .copied()
-        .unwrap_or(false)
-    {
-        for tile in world::alert_tiles(state) {
-            if let Some((r, _)) = crate::mech::field::surge(state, tile, None, false) {
-                if r.won() && territory::counter(state, tile).is_ok() {
-                    state.event(
-                        EventKind::Rule,
-                        txt!(
-                            "event.rule.countered",
-                            rule = l10n::name("rule", hooks::RULE_AUTO_COUNTER),
-                            tile = crate::data::board::label(tile)
-                        ),
-                        Some(tile),
-                        None,
-                        None,
-                    );
-                }
-            }
-        }
     }
 }
 
@@ -824,7 +689,7 @@ mod tests {
             s.cycle.annex(*t);
             let tt = s.cycle.tile_mut(*t);
             tt.warden = 100;
-            s.cycle.build(*t, hooks::HOUSING);
+            s.cycle.build(*t, crate::data::hooks::HOUSING);
         }
         s.cycle.build(city[0], "outpost");
         s.cycle.district_mut(0 as u16).population = 30;
@@ -861,7 +726,7 @@ mod tests {
             s.cycle.annex(*t);
             let tt = s.cycle.tile_mut(*t);
             tt.warden = 100;
-            s.cycle.build(*t, hooks::HOUSING);
+            s.cycle.build(*t, crate::data::hooks::HOUSING);
         }
         let homes = city.len() as i32 * balance().housing_capacity;
         s.cycle.district_mut(0 as u16).population = 1;

@@ -27,6 +27,67 @@ pub fn command(
     })
 }
 
+/// 规章“自动占格”（`hooks::RULE_AUTO_CLAIM`，`registry::RULES`）：能占的城区格，占了边境不变长、
+/// 不是飞地、付得起，就占。
+pub fn auto_claim(state: &mut GameState) {
+    for tile in world::claimable_tiles(state) {
+        // Claims cost (`mech::cost`): nothing to weigh while the next one is unaffordable.
+        if !state
+            .cycle
+            .resources
+            .covers(&crate::mech::cost::claim_price(state))
+        {
+            break;
+        }
+        // A 飞地 (no ground of ours next to it) is the player's call, never the rule's.
+        if crate::mech::cost::enclave_bp(&state.cycle, tile).is_some() {
+            continue;
+        }
+        let t = state.cycle.tile(tile);
+        if t.terrain != Terrain::City {
+            continue;
+        }
+        let (before, after) = world::border_after_claim(state, tile);
+        if after <= before && claim(state, tile).is_ok() {
+            state.event(
+                EventKind::Rule,
+                txt!(
+                    "event.rule.claimed",
+                    rule = crate::l10n::name("rule", hooks::RULE_AUTO_CLAIM),
+                    tile = board::label(tile),
+                    before = before,
+                    after = after
+                ),
+                Some(tile),
+                None,
+                None,
+            );
+        }
+    }
+}
+
+/// 规章“自动反击”（`hooks::RULE_AUTO_COUNTER`，`registry::RULES`）：告急的格子先在当前局面上预演
+/// 一场来潮，打得赢就反击。
+pub fn auto_counter(state: &mut GameState) {
+    for tile in world::alert_tiles(state) {
+        if let Some((r, _)) = crate::mech::field::surge(state, tile, None, false) {
+            if r.won() && counter(state, tile).is_ok() {
+                state.event(
+                    EventKind::Rule,
+                    txt!(
+                        "event.rule.countered",
+                        rule = crate::l10n::name("rule", hooks::RULE_AUTO_COUNTER),
+                        tile = board::label(tile)
+                    ),
+                    Some(tile),
+                    None,
+                    None,
+                );
+            }
+        }
+    }
+}
+
 /// Claim `tile`, then station `guard` there.
 pub fn claim_with(state: &mut GameState, tile: u16, guard: Option<u32>) -> ActResult {
     if let Some(op) = guard {

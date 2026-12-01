@@ -40,6 +40,41 @@ pub fn command(
     })
 }
 
+/// 规章“自动招募”（`hooks::RULE_AUTO_RECRUIT`，`registry::RULES`）：候选池里稀有以上的和特别队员，
+/// 按顺序招。
+pub fn auto_recruit(state: &mut GameState) {
+    let cap = pool_cap(state);
+    let picks: Vec<u32> = state
+        .cycle
+        .candidate_ops()
+        .take(cap)
+        .filter(|(_, o)| o.persona().rarity >= 1 || o.persona().special.is_some())
+        .map(|(c, _)| c.id)
+        .collect();
+    for id in picks {
+        let name = state
+            .cycle
+            .candidates
+            .iter()
+            .find(|c| c.id == id)
+            .map(|c| state.cycle.candidate_op(c).persona().name.clone())
+            .unwrap_or_default();
+        if hire(state, id).is_ok() {
+            state.event(
+                EventKind::Rule,
+                txt!(
+                    "event.rule.hired",
+                    rule = l10n::name("rule", crate::data::hooks::RULE_AUTO_RECRUIT),
+                    name = name.clone()
+                ),
+                None,
+                None,
+                None,
+            );
+        }
+    }
+}
+
 pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
     let b = balance();
     let pos = state
