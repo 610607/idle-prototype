@@ -19,6 +19,7 @@ export const wasmengine_preview_laps: (a: number, b: number, c: number, d: numbe
 export const wasmengine_preview_route: (a: number, b: number, c: number, d: number) => [number, number];
 export const wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
 export const wasmengine_report: (a: number, b: number) => [number, number];
+export const wasmengine_research_impact: (a: number) => [number, number];
 export const wasmengine_resources: () => [number, number];
 export const wasmengine_revision: (a: number) => number;
 export const wasmengine_routine: (a: number) => [number, number];

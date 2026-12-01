@@ -305,6 +305,22 @@ export class WasmEngine {
         }
     }
     /**
+     * 研究三选一每张牌对现在的队伍有什么影响（`Engine::research_impact`），JSON。
+     * @returns {string}
+     */
+    research_impact() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_research_impact(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * The resource table, as JSON (`Engine::resources_json`).
      * @returns {string}
      */
