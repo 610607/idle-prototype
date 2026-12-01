@@ -86,8 +86,9 @@ pub fn reroll_cost(state: &GameState) -> i64 {
     b.reroll_base + b.reroll_step * state.cycle.rerolls as i64
 }
 
-/// Swap the pending three for three others (scrap; the price rises each time this cycle).
-pub fn reroll(state: &mut GameState) -> ActResult {
+/// Can the offers be redrawn now (`reroll`, and the research view's button): there are offers,
+/// the pool still has doctrines, and the currency covers the cost.
+pub fn can_reroll(state: &GameState) -> ActResult {
     if state.cycle.research_offers.is_empty() {
         return Err(t!("err.research_first"));
     }
@@ -95,10 +96,17 @@ pub fn reroll(state: &mut GameState) -> ActResult {
         return Err(t!("err.reroll_exhausted"));
     }
     let cost = reroll_cost(state);
-    let currency = Res::with(ResRole::Currency);
-    if state.cycle.resources[currency] < cost {
+    if state.cycle.resources[Res::with(ResRole::Currency)] < cost {
         return Err(t!("err.scrap_short", cost = cost));
     }
+    Ok(())
+}
+
+/// Swap the pending three for three others (scrap; the price rises each time this cycle).
+pub fn reroll(state: &mut GameState) -> ActResult {
+    can_reroll(state)?;
+    let cost = reroll_cost(state);
+    let currency = Res::with(ResRole::Currency);
     state.cycle.resources[currency] -= cost;
     state.cycle.rerolls += 1;
     state.cycle.research_offers = draw(state, false);

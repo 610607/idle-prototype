@@ -404,6 +404,70 @@ pub fn pay(carry: &mut [i64], income: &[i64], per_hour: i64) -> Vec<i64> {
     out
 }
 
+/// Talent (x100) a district's profession needs for one candidate.
+pub fn talent_threshold() -> i32 {
+    balance().talent_per_candidate * 100
+}
+
+/// Otherworld talent (x100) a rift needs for one candidate.
+pub fn rift_talent_threshold() -> i32 {
+    balance().otherworld_talent_per_candidate * 100
+}
+
+/// 人才进度: how far `have` talent (x100) is toward the next candidate, in percent, and the hours
+/// left at `rate` (x100 per hour; none when it does not grow).
+pub fn talent_progress(have: i32, rate: i32) -> (i32, Option<i32>) {
+    let threshold = talent_threshold();
+    (
+        have * 100 / threshold.max(1),
+        (rate > 0).then(|| (threshold - have + rate - 1) / rate),
+    )
+}
+
+/// A rift's otherworld talent toward its next candidate, in percent.
+pub fn rift_talent_pct(talent: i32) -> i32 {
+    talent * 100 / rift_talent_threshold().max(1)
+}
+
+/// 定制: are there enough workers of `profession` in the district to raise one (the profession
+/// itself, and for a mixed class the other profession too)?
+pub fn customize_enough(dc: &DistrictCalc, profession: &str) -> bool {
+    dc.workers.get(profession).copied().unwrap_or(0) >= balance().customize_base
+}
+
+/// Whether this cycle's map lets a district choose the policy (a fixed map may name a few,
+/// `MapDef::policies`; otherwise every policy is offered).
+pub fn policy_offered(state: &GameState, policy: &str) -> bool {
+    state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .is_none_or(|m| m.policies.is_empty() || m.policies.iter().any(|p| p == policy))
+}
+
+/// The trust a formal district needs before it may choose a policy: the fixed map's own, or
+/// `balance.json`'s `trust_policy`.
+pub fn trust_policy(state: &GameState) -> i32 {
+    state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .and_then(|m| m.trust_policy)
+        .unwrap_or(balance().trust_policy)
+}
+
+/// Is a district's policy slot open: a formal district of ours with the trust for it (a 边街 or a
+/// district not yet entered never has it open).
+pub fn policy_open(state: &GameState, district: u16) -> bool {
+    let cy = &state.cycle;
+    let d = cy.district(district);
+    d.trust >= trust_policy(state)
+        && d.formal
+        && crate::mech::world::district_owned(cy, district) > 0
+}
+
 /// The hour's step: trust, talent and candidates, growth, migration, rifts, garrison experience.
 fn hour_step(state: &mut GameState, calc: &EconCalc) {
     let c = content();
@@ -425,7 +489,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     }
 
     // Talent and candidates (a fixed map may have none: its candidates are scripted).
-    let threshold = b.talent_per_candidate * 100;
+    let threshold = talent_threshold();
     let talent = state
         .cycle
         .map
@@ -503,7 +567,7 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
     }
 
     // Rifts: dial decides crystals, residents and otherworld talent.
-    let ow_threshold = b.otherworld_talent_per_candidate * 100;
+    let ow_threshold = rift_talent_threshold();
     for i in 0..board::tiles() {
         let (owned, alert) = (
             state.cycle.is_owned(i as u16),

@@ -198,22 +198,8 @@ pub struct CarriedTag {
     pub n: i32,
 }
 
-/// What healing this operative would cost now.
-#[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct HealView {
-    /// Medicine to heal to full.
-    pub full: i64,
-    /// HP the medicine in stock heals up to (the current HP when it heals nothing).
-    pub reach: i32,
-    /// Heals in steps of `heal_step_pct` of max HP above the current HP, then full.
-    pub steps: Vec<HealStep>,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct HealStep {
-    pub hp: i32,
-    pub cost: i64,
-}
+/// What healing this operative would cost now (`mech::medic::heal_plan`).
+pub use crate::mech::medic::{HealPlan as HealView, HealStep};
 
 /// 用药线 settings.
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
@@ -319,17 +305,7 @@ fn building_level(state: &GameState, i: u16) -> Option<BuildingLevelView> {
         return None;
     }
     let level = cy.building_level(i);
-    let pct = |l: i32| match l {
-        ..=1 => 0,
-        l => {
-            up.output_bp
-                .get(l as usize - 2)
-                .or(up.output_bp.last())
-                .copied()
-                .unwrap_or(0)
-                / 100
-        }
-    };
+    let pct = |l: i32| (crate::mech::layout::level_bp(cy, l) / 100) as i32;
     let cost = up.costs.get(level as usize - 1).cloned();
     Some(BuildingLevelView {
         level,
@@ -514,7 +490,7 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
             let mut classes = vec![class_entry(&p.class, false, None)];
             for m in c.mixed.iter().filter(|m| m.a == p.id || m.b == p.id) {
                 let other = if m.a == p.id { &m.b } else { &m.a };
-                let reason = (workers(other) < b.customize_base).then(|| {
+                let reason = (!economy::customize_enough(dc, other)).then(|| {
                     let on = c
                         .profession(other)
                         .map(|x| x.name.clone())
@@ -527,7 +503,7 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
                 });
                 classes.push(class_entry(&m.class, true, reason));
             }
-            let ok = workers(&p.id) >= b.customize_base;
+            let ok = economy::customize_enough(dc, &p.id);
             CustomizeOption {
                 prof: p.id.clone(),
                 prof_name: p.name.clone(),
@@ -978,11 +954,7 @@ pub fn research_view(state: &GameState) -> ResearchView {
         cost,
         step: balance().research_step,
         reroll_cost: crate::mech::doctrine::reroll_cost(state),
-        reroll_ok: active
-            && !cy.research_offers.is_empty()
-            && !crate::mech::doctrine::pool(state).is_empty()
-            && cy.resources[Res::with(ResRole::Currency)]
-                >= crate::mech::doctrine::reroll_cost(state),
+        reroll_ok: active && crate::mech::doctrine::can_reroll(state).is_ok(),
         affordable: active && cy.resources[Res::with(ResRole::Research)] >= cost,
         left: if active {
             crate::mech::doctrine::pool(state).len()
@@ -1523,14 +1495,9 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
             trigger: trigger_of(s),
         })
         .collect();
-    let growing: Vec<GrowingView> = c
-        .exp_traits
-        .iter()
-        .filter(|x| {
-            !op.persona().exp_traits.contains(&x.trait_id)
-                && !op.persona().traits.contains(&x.trait_id)
-        })
-        .map(|x| GrowingView {
+    let growing: Vec<GrowingView> = operative::growth(op)
+        .into_iter()
+        .map(|(x, have)| GrowingView {
             id: x.trait_id.clone(),
             name: c
                 .traits
@@ -1538,16 +1505,9 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
                 .map(|t| t.name.clone())
                 .unwrap_or_default(),
             hint: x.hint.clone(),
-            have: op
-                .persona()
-                .counters
-                .get(&x.counter)
-                .copied()
-                .unwrap_or(0)
-                .min(x.need),
+            have,
             need: x.need,
         })
-        .filter(|g| g.have > 0)
         .collect();
     let equipment = state.cycle.equipment(op).map(item_view);
     let mut reads: Vec<Tag> = Vec::new();
@@ -1636,39 +1596,7 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
         };
     };
     let open = crate::mech::unlocks::system_open(state, crate::data::unlocks::System::Medicine);
-    let heal = (open && !h.full()).then(|| {
-        let have = state.cycle.resources[Res::with(ResRole::Healing)];
-        let step = (h.max as i64 * balance().heal_step_pct.max(1) as i64 / 100).max(1) as i32;
-        let mut steps = Vec::new();
-        let mut hp = h.hp - h.hp % step + step;
-        while hp < h.max {
-            steps.push(HealStep {
-                hp,
-                cost: medic::cost_to(&h, hp),
-            });
-            hp += step;
-        }
-        let full = medic::cost_to(&h, h.max);
-        steps.push(HealStep {
-            hp: h.max,
-            cost: full,
-        });
-        // The most HP the stock pays for (the cost rises with the target).
-        let (mut lo, mut hi) = (h.hp, h.max);
-        while lo < hi {
-            let mid = lo + (hi - lo + 1) / 2;
-            if medic::cost_to(&h, mid) <= have {
-                lo = mid;
-            } else {
-                hi = mid - 1;
-            }
-        }
-        HealView {
-            full,
-            reach: lo,
-            steps,
-        }
-    });
+    let heal = (open && !h.full()).then(|| medic::heal_plan(state, &h));
     HealthView {
         hp: h.hp,
         max: h.max,
@@ -2007,7 +1935,7 @@ pub fn build(
                     resident: k.map(|k| k.resident.clone()).unwrap_or_default(),
                     dial: r.dial,
                     residents: r.residents,
-                    talent_pct: r.talent * 100 / (b.otherworld_talent_per_candidate * 100).max(1),
+                    talent_pct: economy::rift_talent_pct(r.talent),
                 }
             });
             let usage = match cy.building(i) {
@@ -2107,34 +2035,31 @@ pub fn build(
                 .find(|x| x.id == d.id)
                 .cloned()
                 .unwrap_or_default();
-            let threshold = b.talent_per_candidate * 100;
             let talent = c
                 .professions
                 .iter()
                 .map(|p| {
                     let have = d.talent.get(&p.id).copied().unwrap_or(0);
                     let rate = dc.talent_rate.get(&p.id).copied().unwrap_or(0);
+                    let (pct, eta_hours) = economy::talent_progress(have, rate);
                     TalentView {
                         prof: p.id.clone(),
                         name: p.name.clone(),
                         icon: p.icon.clone(),
                         workers: dc.workers.get(&p.id).copied().unwrap_or(0),
                         jobs: dc.jobs.get(&p.id).copied().unwrap_or(0),
-                        pct: have * 100 / threshold.max(1),
+                        pct,
                         rate,
-                        eta_hours: (rate > 0).then(|| (threshold - have + rate - 1) / rate),
+                        eta_hours,
                         instructors: d.instructors.get(&p.id).copied().unwrap_or(0),
                     }
                 })
                 .collect();
-            // Only a formal district of ours can take a policy (a 边街 or a district not yet
-            // entered never shows the slot as open).
-            let policy_unlocked =
-                d.trust >= actions::trust_policy(state) && d.formal && dc.owned > 0;
+            let policy_unlocked = economy::policy_open(state, d.id);
             let policy_options = Gated::new(open(System::Policy), || {
                 c.policies
                     .iter()
-                    .filter(|p| actions::policy_offered(state, &p.id))
+                    .filter(|p| economy::policy_offered(state, &p.id))
                     .map(|p| {
                         let r = actions::policy_check(state, d.id, Some(&p.id));
                         PolicyOption {
@@ -2342,11 +2267,7 @@ pub fn build(
         });
     }
     for d in cy.districts() {
-        if d.policy.is_none()
-            && d.formal
-            && d.trust >= actions::trust_policy(state)
-            && world::district_owned(cy, d.id) > 0
-        {
+        if d.policy.is_none() && economy::policy_open(state, d.id) {
             pending.push(PendingView {
                 kind: "policy",
                 text: t!("view.pending.policy", district = d.name, trust = d.trust),

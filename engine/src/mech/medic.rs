@@ -186,6 +186,59 @@ pub fn cost_to(h: &Health, target: i32) -> i64 {
     heal_cost(h.max, from, h.max - target.clamp(1, h.max))
 }
 
+/// What healing an operative would cost now (the view's heal preview).
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct HealPlan {
+    /// Medicine to heal to full.
+    pub full: i64,
+    /// HP the medicine in stock heals up to (the current HP when it heals nothing).
+    pub reach: i32,
+    /// Heals in steps of `heal_step_pct` of max HP above the current HP, then full.
+    pub steps: Vec<HealStep>,
+}
+
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct HealStep {
+    pub hp: i32,
+    pub cost: i64,
+}
+
+/// The heal preview for `h`: the steps of `heal_step_pct` of max HP, the full heal, and the most
+/// HP the medicine in stock pays for.
+pub fn heal_plan(state: &GameState, h: &Health) -> HealPlan {
+    let have = state.cycle.resources[Res::with(ResRole::Healing)];
+    let step = (h.max as i64 * balance().heal_step_pct.max(1) as i64 / 100).max(1) as i32;
+    let mut steps = Vec::new();
+    let mut hp = h.hp - h.hp % step + step;
+    while hp < h.max {
+        steps.push(HealStep {
+            hp,
+            cost: cost_to(h, hp),
+        });
+        hp += step;
+    }
+    let full = cost_to(h, h.max);
+    steps.push(HealStep {
+        hp: h.max,
+        cost: full,
+    });
+    // The most HP the stock pays for (the cost rises with the target).
+    let (mut lo, mut hi) = (h.hp, h.max);
+    while lo < hi {
+        let mid = lo + (hi - lo + 1) / 2;
+        if cost_to(h, mid) <= have {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    HealPlan {
+        full,
+        reach: lo,
+        steps,
+    }
+}
+
 /// Heal operative `id` to `target` HP (full when `None`). Out of medicine for all of it, it heals
 /// as far as the medicine goes. Healing a downed operative stands them up. Returns what it cost.
 pub fn heal(

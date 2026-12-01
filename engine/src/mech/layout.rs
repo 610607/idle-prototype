@@ -277,7 +277,13 @@ pub fn table(cy: &crate::mech::state::Cycle) -> &'static crate::data::BuildingUp
 /// 建筑升级: what the level of the building on a tile adds to its numbers, in basis points (0 at
 /// level one, and for a tile with no building).
 pub fn grade_bp(cy: &crate::mech::state::Cycle, tile: u16) -> i64 {
-    let grade = (cy.building_level(tile) - 1).max(0) as usize;
+    level_bp(cy, cy.building_level(tile))
+}
+
+/// 建筑升级: what a building at `level` adds to its numbers this cycle, in basis points (0 at
+/// level one and below; past the end of the table, the last row).
+pub fn level_bp(cy: &crate::mech::state::Cycle, level: i32) -> i64 {
+    let grade = (level - 1).max(0) as usize;
     if grade == 0 {
         return 0;
     }

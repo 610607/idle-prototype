@@ -310,6 +310,24 @@ pub fn bump(op: &mut Operative, counter: &str, by: i32) -> Vec<String> {
     grown
 }
 
+/// Experience traits on their way: each not yet held whose counter has started, with how far it
+/// has come (capped at what it needs).
+pub fn growth(op: &Operative) -> Vec<(&'static crate::data::ExpTraitDef, i32)> {
+    let p = op.persona();
+    content()
+        .exp_traits
+        .iter()
+        .filter(|x| !p.exp_traits.contains(&x.trait_id) && !p.traits.contains(&x.trait_id))
+        .map(|x| {
+            (
+                x,
+                p.counters.get(&x.counter).copied().unwrap_or(0).min(x.need),
+            )
+        })
+        .filter(|(_, have)| *have > 0)
+        .collect()
+}
+
 /// The operative as a battle unit where it stands now: its own numbers and what it carries,
 /// in the row its place in the lineup gives.
 pub fn fielded(cy: &Cycle, op: &Operative) -> UnitSpec {

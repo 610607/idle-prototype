@@ -12,6 +12,7 @@ use crate::mech::world;
 use crate::{l10n, t, txt};
 
 pub use crate::mech::cost::spend;
+pub use crate::mech::economy::{policy_offered, trust_policy};
 pub use crate::mech::stash::receive_item;
 pub use crate::mech::wiring::ActResult;
 
@@ -438,8 +439,7 @@ pub fn customize(
     if dc.owned == 0 {
         return Err(t!("err.district_unowned"));
     }
-    let workers = |p: &str| dc.workers.get(p).copied().unwrap_or(0);
-    if workers(profession) < b.customize_base {
+    if !economy::customize_enough(dc, profession) {
         return Err(t!(
             "err.customize_workers",
             profession = prof.name,
@@ -457,7 +457,7 @@ pub fn customize(
                 .find(|m| m.class == x && (m.a == profession || m.b == profession))
                 .ok_or_else(|| t!("err.profession_class"))?;
             let other = if m.a == profession { &m.b } else { &m.a };
-            if workers(other) < b.customize_base {
+            if !economy::customize_enough(dc, other) {
                 let on = c
                     .profession(other)
                     .map(|p| p.name.clone())
@@ -735,29 +735,6 @@ pub fn seal(state: &mut GameState, item: &str, on: bool) -> ActResult {
         state.org.sealed.remove(pos);
     }
     Ok(())
-}
-
-/// Whether this cycle's map lets a district choose the policy (a fixed map may name a few,
-/// `MapDef::policies`; otherwise every policy is offered).
-pub fn policy_offered(state: &GameState, policy: &str) -> bool {
-    state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .is_none_or(|m| m.policies.is_empty() || m.policies.iter().any(|p| p == policy))
-}
-
-/// The trust a formal district needs before it may choose a policy: the fixed map's own, or
-/// `balance.json`'s `trust_policy`.
-pub fn trust_policy(state: &GameState) -> i32 {
-    state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .and_then(|m| m.trust_policy)
-        .unwrap_or(balance().trust_policy)
 }
 
 /// Read-only check shared by the command and the view's policy list.
