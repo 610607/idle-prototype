@@ -909,6 +909,17 @@ fn tutorial_does_not_show_a_surge_direction_before_one_is_scheduled() {
     assert!(!text.contains("敌人入场"), "{text}");
 }
 
+#[test]
+fn scripted_tides_still_show_direction_on_alert_tiles() {
+    let mut e = Engine::scene("chapter3_eve", T0, "test").unwrap();
+    let tile = at("E10");
+    e.state.cycle.tile_mut(tile).warden = 0;
+    let v = e.view();
+    assert!(v.tiles[tile as usize].alert);
+    assert!(v.tide.iter().any(|t| t.tile == tile && !t.skipped));
+    assert!(v.tiles[tile as usize].surge_direction.is_some());
+}
+
 /// Chapter three's end (`chapter3_eve`): the scripted tide comes when it said, the medic and the
 /// west's defences hold it, chapter four opens. Without anyone stationed and without the
 /// barricade and outpost it is lost, and it comes again until one is held.

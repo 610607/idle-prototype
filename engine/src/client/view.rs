@@ -2442,15 +2442,21 @@ pub fn build(
         .map(|i| {
             let t = cy.tile(i);
             let is_border = border.contains(&i);
+            let alert = cy.is_alert(i);
             let surge_source = is_border.then(|| world::surge_source(cy, i)).flatten();
-            let next_surge = is_border.then(|| {
+            let (next_surge, has_attack) = if is_border {
                 let scripted = cy
                     .script
                     .as_ref()
                     .and_then(|s| s.tides.iter().filter(|x| x.tile == i).map(|x| x.at).min());
-                crate::mech::defense::next_surge_after(&pace, i, state.time)
-                    .min(scripted.unwrap_or(i64::MAX))
-            });
+                let periodic = crate::mech::defense::next_surge_after(&pace, i, state.time);
+                (
+                    Some(periodic.min(scripted.unwrap_or(i64::MAX))),
+                    scripted.is_some() || (!alert && periodic < i64::MAX),
+                )
+            } else {
+                (None, false)
+            };
             let rift = t.rift.as_ref().filter(|_| t.revealed).map(|r| {
                 let k = c.rift_kind(&r.kind);
                 RiftView {
@@ -2499,7 +2505,7 @@ pub fn build(
                 revealed: t.revealed,
                 owned: cy.is_owned(i),
                 warden: if t.revealed { t.warden } else { 0 },
-                alert: cy.is_alert(i),
+                alert,
                 claimable: cy.is_claimable(i),
                 enclave_price: (cy.is_claimable(i)
                     && crate::mech::cost::enclave_bp(cy, i).is_some())
@@ -2517,9 +2523,9 @@ pub fn build(
                 next_surge,
                 surge_source,
                 surge_direction: surge_source
-                    .filter(|_| next_surge.is_some_and(|at| at < i64::MAX))
+                    .filter(|_| has_attack)
                     .and_then(|source| SurgeDirection::from_source(i, source)),
-                muster: if is_border && cy.is_owned(i) && !cy.is_alert(i) {
+                muster: if is_border && cy.is_owned(i) && !alert {
                     muster_view(state, &calc, i)
                 } else {
                     vec![]

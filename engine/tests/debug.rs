@@ -49,6 +49,16 @@ fn info_lists_surge_details_even_without_tile_tags() {
     assert_eq!(info.matches(&header).count(), 1);
     let card = info.split_once(&header).unwrap().1;
     assert_eq!(card.lines().nth(1), Some(direction));
+
+    e.state.cycle.tile_mut(hq).warden = 0;
+    let mut e = Engine::from_state(e.state);
+    let view = e.view();
+    let tile = &view.tiles[hq as usize];
+    assert!(tile.alert && tile.border && tile.surge_source.is_some());
+    assert!(view.tide.iter().any(|t| t.tile == hq && t.skipped));
+    assert!(tile.surge_direction.is_none());
+    assert!(!textui::term(&mut e, &label).contains("敌人入场"));
+    assert!(!textui::info(&mut e).contains(&header));
 }
 
 #[test]
