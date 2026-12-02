@@ -19,7 +19,7 @@ import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from '.
 import { DebugLayer } from './Debug';
 import { Dock, Pills, type NavId } from './Shell';
 import { PickSheet, RosterPanel, SquadsPanel } from './Team';
-import { TermSheet } from './Term';
+import { cardRef, RefChip, Said, TermSheet, useGlossary } from './Term';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
 type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
@@ -225,10 +225,33 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     },
     [selectTile],
   );
-  // Dev builds only: lets scripts/text_dump.mjs open every sheet.
+  const navSnapRef = useRef<{ mv: MobileView; lower: Lower; pages: Sheet[]; tileSel: number | null } | null>(null);
+  // Dev builds only: lets scripts/text_dump.mjs and audit/run.mjs open sheets and restore navigation.
   useEffect(() => {
-    if (import.meta.env.DEV) Object.assign(window, { __idle: { open, game, view: () => game.view(), refresh } });
-  }, [open, game, refresh]);
+    if (import.meta.env.DEV) {
+      Object.assign(window, {
+        __idle: {
+          open,
+          game,
+          view: () => game.view(),
+          refresh,
+          snapNav: () => {
+            navSnapRef.current = { mv, lower, pages, tileSel };
+            return true;
+          },
+          restoreNav: () => {
+            const s = navSnapRef.current;
+            if (!s) return;
+            setMv(s.mv);
+            setLower(s.lower);
+            setPages(s.pages);
+            setTileSel(s.tileSel);
+            setFocusTile(null);
+          },
+        },
+      });
+    }
+  }, [open, game, refresh, mv, lower, pages, tileSel]);
   const popTo = useCallback(
     (n: number) => {
       setPages((st) => st.slice(0, n));
@@ -452,6 +475,7 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
 
 function MapChoice() {
   const { view, run } = useCtx();
+  const g = useGlossary();
   return (
     <div className="work-body">
       <div className="pane" style={{ maxWidth: 1200, margin: '0 auto', width: '100%' }}>
@@ -464,8 +488,12 @@ function MapChoice() {
           {view.previews.map((p) => (
             <div key={p.index} className="card rivet stack">
               <MiniMap barriers={p.barriers} />
-              <h3 style={{ fontSize: 18 }}>{p.modifier_name}</h3>
-              <div className="small muted">{p.modifier_desc}</div>
+              <div className="row">
+                <RefChip r={p.modifier_ref ?? cardRef(g, `modifier.${p.modifier}`, view)} />
+              </div>
+              <div className="small muted">
+                <Said text={p.modifier_desc} segs={p.modifier_desc_segs} />
+              </div>
               <div className="small">
                 {tn('app.choose.stats', {
                   rifts: <span className="num">{p.rifts}</span>,
