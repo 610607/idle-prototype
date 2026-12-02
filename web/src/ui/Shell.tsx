@@ -7,12 +7,13 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { PendingView, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
-import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, facilityDef, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { TilePanel, TileTagsBrief } from './TileSheet';
+import { PassById, Term, useGlossary } from './Term';
 import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
 import type { NavItem } from './App';
 
@@ -660,8 +661,15 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       </>
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {
-    text = t('shell.bar.build', { tile: tile.label });
-    sub = <TileTagsBrief tile={tile.i} />
+    // A building here: its name and level, and what it puts on a squad passing it (the plate's
+    // card says the rest). An empty plot: it can be built on.
+    const name = tile.usage === 'housing' ? t('tile.build.housing') : tile.usage && tile.usage !== 'none' ? (facilityDef(game, tile.usage)?.name ?? tile.usage) : null;
+    text = !name
+      ? t('shell.bar.build', { tile: tile.label })
+      : tile.upgrade && tile.upgrade.max > 1
+        ? t('shell.bar.building_lv', { tile: tile.label, name, level: tile.upgrade.level })
+        : t('shell.bar.building', { tile: tile.label, name });
+    sub = name ? <BuildingPass tile={tile.i} /> : <TileTagsBrief tile={tile.i} />
     button = (
       <button className="bar-go" onClick={onMore}>
         {t('shell.bar.open')}
@@ -693,6 +701,24 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       </div>
       {button}
     </div>
+  );
+}
+
+/** The bar's line for a building of ours: “队伍路过：” and the pass rows it sets off as plates; a
+ *  building that gives nothing to a passing squad shows the tile's tags instead. */
+function BuildingPass({ tile }: { tile: number }) {
+  const g = useGlossary();
+  const pass = g.tiles.find((x) => x.tile === tile)?.pass ?? [];
+  if (!pass.length) return <TileTagsBrief tile={tile} />;
+  return (
+    <span className="row tile-brief" style={{ gap: 3 }}>
+      <Term id="at.pass">
+        <span className="tiny muted">{t('tile.tags.pass')}</span>
+      </Term>
+      {pass.map((r) => (
+        <PassById key={r.id} term={r.term} name={r.name} />
+      ))}
+    </span>
   );
 }
 

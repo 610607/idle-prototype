@@ -759,6 +759,8 @@
   "shell.bar.claim_go": "占领",
   "shell.bar.open": "建设",
   "shell.bar.build": "{tile} · 自己的地，可以建设",
+  "shell.bar.building": "{tile} · {name}",
+  "shell.bar.building_lv": "{tile} · {name} · {level} 级",
   "shell.bar.tile": "{tile}",
   "shell.bar.more": "这一格的其他操作和详情",
   "shell.bar.switch": "换一队",
