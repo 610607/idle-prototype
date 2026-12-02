@@ -393,7 +393,7 @@ export function Page({
 
 export function ConfirmDialog({ ask, onDone }: { ask: ConfirmAsk; onDone: () => void }) {
   return (
-    <div className="scrim" onClick={onDone}>
+    <div className="scrim" data-layer="modal" onClick={onDone}>
       <div className="dialog stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ fontSize: 20 }}>{ask.title}</h2>
         <div className="small muted">{ask.body}</div>

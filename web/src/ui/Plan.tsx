@@ -133,7 +133,7 @@ export function PlanBar() {
   // 败退: the trip as drawn does not win (it turns back, or loses a fight).
   const lost = !!focus && (focus.stopped !== undefined || (!!focus.outcome && focus.outcome !== 'victory'));
   return (
-    <div className="plan-bar" style={{ ['--route-color' as string]: color }} role="region" aria-label={t('plan.region')}>
+    <div className="plan-bar" data-layer="bar" style={{ ['--route-color' as string]: color }} role="region" aria-label={t('plan.region')}>
       <div className="plan-head">
         <Icon id="route" />
         <b className="grow ellipsis">{tn('plan.title', { squad: <span style={{ color }}>{squad.name}</span> })}</b>

@@ -69,7 +69,7 @@ export function PlaceBanner() {
     const from = view.tiles[Number(placing.slice(1))];
     const moved = (view.facilities ?? []).find((x) => x.id === from?.usage);
     return (
-      <div className="route-mode-banner">
+      <div className="route-mode-banner" data-layer="bar">
         {moved ? <Icon id={moved.icon} size={24} /> : null}
         <div className="grow">{tn('build.moving', { name: <b>{moved?.name ?? ''}</b>, tile: from?.label ?? '' })}</div>
         <button className="btn small" onClick={() => setPlacing(null)}>
@@ -81,7 +81,7 @@ export function PlaceBanner() {
   const f = (view.facilities ?? []).find((x) => x.id === placing);
   if (!f) return null;
   return (
-    <div className="route-mode-banner">
+    <div className="route-mode-banner" data-layer="bar">
       <Icon id={f.icon} size={24} />
       <div className="grow">
         <div>{tn('build.placing', { name: <b>{f.name}</b> })}</div>

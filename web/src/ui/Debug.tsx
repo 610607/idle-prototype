@@ -70,7 +70,7 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="debug-panel" role="dialog" aria-label={t('dbg.title')}>
+    <div className="debug-panel" data-layer="popover" role="dialog" aria-label={t('dbg.title')}>
       <div className="row debug-panel-head">
         <h2 className="grow">{t('dbg.title')}</h2>
         <button className="btn ghost small" onClick={onClose} aria-label={t('shell.sheet.close')}>

@@ -694,7 +694,8 @@ export function Board() {
     const s = slab(slabLook(x));
     const hidden = hiddenTile(x);
     ground.push(
-      <g key={x.i}>
+      // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
+      <g key={x.i} data-tile={x.i} data-label={x.label} data-seat={`${cx},${cy}`}>
         {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
         {x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
         {/* our border: a brass edge inside each of our tiles where the ground stops being ours */}
@@ -735,7 +736,7 @@ export function Board() {
     const faded = lens && ((piece?.kind === 'building' && x.terrain !== 'hq') || (piece?.kind === 'enemy' && !onRoute.has(x.i)));
     const veil = veiled.has(x.i);
     standing.push(
-      <g key={x.i} pointerEvents="none" className={veil ? 'veiled' : undefined}>
+      <g key={x.i} pointerEvents="none" className={veil ? 'veiled' : undefined} data-piece={x.i}>
         {piece?.kind === 'building' && dlens && x.terrain !== 'hq' ? <SealPiece icon={piece.icon} cx={cx} cy={cy} /> : null}
         {piece?.kind === 'building' && !(dlens && x.terrain !== 'hq') ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
         {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
@@ -793,6 +794,7 @@ export function Board() {
           <svg
             ref={svgRef}
             className="board"
+            data-selected={selectedTile ?? ''}
             style={{ width: W, height: H }}
             viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
             role="img"
@@ -883,7 +885,7 @@ export function Board() {
       {/* reactions rising beside their tiles */}
       <BoardFloats scrollRef={scrollRef} point={tilePoint} half={36 * z} />
       <Legend view={view} lens={dlens} />
-      <div className="map-zoom">
+      <div className="map-zoom" data-layer="bar">
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>
         </button>
@@ -1045,7 +1047,7 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
   );
   // Folded by default: the map itself comes first.
   return (
-    <details className="legend">
+    <details className="legend" data-layer="bar">
       <summary>{t('board.legend.title')}</summary>
       <div className="board-legend">
         {/* the district lens first while it is on: what it adds to the map */}

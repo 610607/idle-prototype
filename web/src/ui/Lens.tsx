@@ -116,7 +116,7 @@ export function LensBar() {
   const ours = view.districts.filter((x) => x.owned > 0);
   const pick = (x: DistrictView) => selectTile(x.tiles.find((i) => view.tiles[i]?.owned) ?? x.tiles[0] ?? null);
   return (
-    <div className="plan-bar lens-bar" role="region" aria-label={t('lens.region')}>
+    <div className="plan-bar lens-bar" data-layer="bar" role="region" aria-label={t('lens.region')}>
       <div className="plan-head">
         {d ? <Swatch d={d} /> : <Icon id="tile-city" />}
         <b className="grow ellipsis">{d ? d.name : t('lens.title')}</b>

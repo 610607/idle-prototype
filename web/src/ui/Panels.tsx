@@ -353,7 +353,7 @@ export function ChapterEndDialog() {
   const end = view.chapter_end;
   if (!end || closed === end.t || view.phase !== 'active') return null;
   return (
-    <div className="scrim" onClick={() => setClosed(end.t)}>
+    <div className="scrim" data-layer="modal" onClick={() => setClosed(end.t)}>
       <div className="dialog stack ending-dialog" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ fontSize: 22 }}>{t('panels.chapter_end.title')}</h2>
         <p style={{ margin: 0 }}>{end.text}</p>

@@ -112,7 +112,7 @@ export function FxLayer() {
 
   return (
     <div className="fx-layer" ref={layer} aria-hidden={banners.length === 0}>
-      <div className="banners" role="status">
+      <div className="banners" role="status" data-layer="hint">
         {banners.map((b) => (
           <div key={b.id} className={'banner ' + b.tone}>
             <Icon id={b.icon} size={32} />

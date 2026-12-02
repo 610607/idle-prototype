@@ -378,14 +378,14 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               <Pills key={`pills:${gameOf(view)}`} onGoal={() => goTab('hq')} />
               <Board key={`board:${gameOf(view)}`} />
               {view.chapter_end ? (
-                <div className="stage-end">
+                <div className="stage-end" data-layer="bar">
                   <HintLine />
                 </div>
               ) : null}
               {/* The lit key again: back to the map; from a page under it, to its list. */}
               <Dock items={nav} current={current} onGo={(id) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />
             </div>
-            <div className="work">
+            <div className="work" data-layer="bar">
               {/* Phones: this column is a sheet over the map; its head closes it. */}
               <div className="sheet-head">
                 <h2>{pages.length ? '' : tabName}</h2>
@@ -434,7 +434,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       <DebugLayer />
       {ask ? <ConfirmDialog ask={ask} onDone={() => setAsk(null)} /> : null}
       {toastMsg ? (
-        <div className={'toast' + (toastMsg.error ? ' error' : '')} role="status">
+        <div className={'toast' + (toastMsg.error ? ' error' : '')} role="status" data-layer="hint">
           <Icon id={toastMsg.error ? 'warn' : 'check'} />
           {toastMsg.text}
         </div>

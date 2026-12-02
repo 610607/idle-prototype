@@ -71,7 +71,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       : []),
   ];
   return (
-    <div className="pills">
+    <div className="pills" data-layer="bar">
       <ResPill items={items} stocks={stocks} land={land} />
       <IdlePill />
       {goal ? (
@@ -95,7 +95,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       {menu ? (
         <>
           <div className="scrim clear" onClick={() => setMenu(false)} />
-          <div className="menu-pop">
+          <div className="menu-pop" data-layer="popover">
             <div className="row" style={{ gap: 8 }}>
               <span className="muted small grow">
                 {view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}
@@ -185,7 +185,7 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
       {open ? (
         <>
           <div className="scrim clear" onClick={() => setOpen(false)} />
-          <div className="menu-pop res-pop" role="dialog" aria-label={t('shell.res.all')}>
+          <div className="menu-pop res-pop" data-layer="popover" role="dialog" aria-label={t('shell.res.all')}>
             <div className="res-row">
               <Icon id="garrison" size={16} />
               <span className="grow">{t('app.res.land')}</span>
@@ -256,7 +256,7 @@ function IdlePill() {
       {open ? (
         <>
           <div className="scrim clear" onClick={close} />
-          <div className="menu-pop idle-pop" role="dialog" aria-label={t('shell.idle.title')}>
+          <div className="menu-pop idle-pop" data-layer="popover" role="dialog" aria-label={t('shell.idle.title')}>
             {away ? (
               <div className="away-card stack" style={{ gap: 4 }}>
                 <b className="small">{t('shell.idle.away', { t: fmtIn(away.secs) })}</b>
@@ -745,7 +745,7 @@ function NavKeys({ items, current, onGo, badge }: { items: NavItem[]; current: N
       {peek ? (
         <>
           <div className="scrim clear" onClick={() => setPeek(null)} />
-          <div className="peek" role="dialog" aria-label={items.find((x) => x.id === peek)?.name}>
+          <div className="peek" data-layer="popover" role="dialog" aria-label={items.find((x) => x.id === peek)?.name}>
             <Peek id={peek} />
             <button
               className="btn small primary"
@@ -884,10 +884,10 @@ export function Dock({
   const lens = useDistrictLens();
   // While planning (or reading the districts), the bar takes the room: the map stays in sight above it.
   return (
-    <div className="dock">
+    <div className="dock" data-layer="bar">
       <div className="dock-play">
         {more && tile !== null && !plan ? (
-          <div className="more-sheet">
+          <div className="more-sheet" data-layer="popover">
             <TilePanel key={tile} tile={tile} onClose={() => setMore(false)} />
           </div>
         ) : null}

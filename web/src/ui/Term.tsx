@@ -182,6 +182,8 @@ function opener(id: string, fresh: boolean) {
     openTerm(id, fresh);
   };
   return {
+    // which card this opens: the audit (web/audit/) checks every named thing goes through here
+    'data-term': id,
     role: 'button',
     tabIndex: 0,
     onClick: go,
@@ -240,7 +242,7 @@ export function TermSheet() {
   const head = term ? { icon: term.icon, name: term.name, kind: KIND_KEY[term.kind] } : { icon: doctrine!.icon, name: doctrine!.name, kind: 'term.kind.doctrine' as const };
   const body = <InCard.Provider value={true}>{term ? <Card term={term} g={g} /> : <DoctrineBody d={doctrine!} />}</InCard.Provider>;
   return (
-    <div className="term-veil" onClick={closeTerms}>
+    <div className="term-veil" data-layer="modal" onClick={closeTerms}>
       <div className="term-card" role="dialog" aria-label={head.name} onClick={(e) => e.stopPropagation()}>
         <div className="term-head">
           {ids.length > 1 ? (
