@@ -71,6 +71,8 @@ pub struct GarrisonOption {
     pub icon: String,
     pub current: bool,
     pub busy: Option<String>,
+    /// Out on a trip with a squad: cannot be stationed until back (`roster::home`).
+    pub away: bool,
     pub held: bool,
     pub lost_wave: Option<u8>,
     pub total_waves: u8,
@@ -587,6 +589,7 @@ impl Engine {
                         icon: "militia".into(),
                         current: current.is_none(),
                         busy: None,
+                        away: false,
                         held: g.held,
                         lost_wave: g.lost_wave,
                         total_waves: g.total_waves,
@@ -595,12 +598,16 @@ impl Engine {
                         warden_gain: g.warden_gain,
                     };
                 };
+                let away = crate::mech::routes::out_with(&self.state, o.id.0);
                 let busy = match cy.post(o) {
                     Post::Idle => None,
                     Post::Garrison { tile: t } if t == tile => None,
                     Post::Garrison { tile: t } => {
                         Some(t!("view.garrison.busy_garrison", tile = board::label(t)))
                     }
+                    Post::Squad { squad } if away.is_some() => cy
+                        .squad(squad)
+                        .map(|s| t!("view.garrison.busy_away", squad = s.name)),
                     Post::Squad { squad } => cy
                         .squad(squad)
                         .map(|s| t!("view.garrison.busy_squad", squad = s.name)),
@@ -616,6 +623,7 @@ impl Engine {
                     icon,
                     current: current == Some(o.id.0),
                     busy,
+                    away: away.is_some(),
                     held: g.held,
                     lost_wave: g.lost_wave,
                     total_waves: g.total_waves,

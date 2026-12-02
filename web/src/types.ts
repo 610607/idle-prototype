@@ -882,6 +882,8 @@ export interface GarrisonOption {
   icon: string;
   current: boolean;
   busy: string | null;
+  /** Out on a trip with a squad: cannot be stationed until back. */
+  away: boolean;
   held: boolean;
   lost_wave: number | null;
   total_waves: number;

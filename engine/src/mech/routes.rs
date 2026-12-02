@@ -1499,6 +1499,37 @@ mod tests {
     }
 
     #[test]
+    fn someone_out_with_a_squad_is_stationed_or_retired_only_once_back() {
+        use crate::mech::roster::{garrison, retire};
+        let mut s = started(5);
+        let (sq, tile) = (squad(&s), front(&s));
+        crate::mech::squads::sortie(&mut s, sq, &[tile], false).unwrap();
+        let trip = s.cycle.squad_at(0).trip.clone().expect("out on a trip");
+        let m = s
+            .cycle
+            .members(sq)
+            .find(|m| s.op(*m).unwrap().persona().special.is_none())
+            .expect("an ordinary member");
+        let home = board::all()
+            .find(|i| s.cycle.is_owned(*i))
+            .expect("ground of our own");
+        let away = t!(
+            "err.squad_member_away",
+            name = s.op(m).unwrap().persona().name.clone(),
+            squad = s.cycle.squad(sq).unwrap().name.render()
+        );
+        assert_eq!(garrison(&mut s, m, Some(home)), Err(away.clone()));
+        assert_eq!(garrison(&mut s, m, None), Err(away.clone()));
+        assert_eq!(retire(&mut s, m), Err(away));
+        assert!(s.cycle.members(sq).any(|x| x == m), "still with the squad");
+        advance(&mut s, trip.end + 1);
+        garrison(&mut s, m, Some(home)).unwrap();
+        assert_eq!(s.cycle.garrison_on(home), Some(m));
+        retire(&mut s, m).unwrap();
+        assert!(s.op(m).is_none());
+    }
+
+    #[test]
     fn routes_stop_in_front_of_walls_and_hard_fights_rest() {
         let mut s = started(5);
         let (sq, tile) = (squad(&s), front(&s));

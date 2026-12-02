@@ -326,6 +326,7 @@
   "sheets.retire.done": "{name} 退役",
   "sheets.retire.confirm": "确定退役（回出身街区当教官）",
   "sheets.retire.ask": "退役…",
+  "sheets.retire.away": "随{squad}在外，回到家才能退役",
   "sheets.candidate.title": "候选",
   "sheets.candidate.missing": "这名候选已经不在了。",
   "sheets.candidate.hire_title": "招募",

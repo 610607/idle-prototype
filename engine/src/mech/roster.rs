@@ -319,6 +319,8 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
     if op.locked {
         return Err(t!("err.locked"));
     }
+    home(state, op_id)?;
+    let op = state.op(op_id).expect("roster entity").persona();
     let (d, p) = (op.origin_district, op.origin_prof.clone());
     let name = op.name.clone();
     unassign(state, op_id);
@@ -348,6 +350,20 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
     Ok(())
 }
 
+/// Someone out on a trip with a squad cannot be stationed or retired until they are back: the
+/// same answer as moving them to another squad (`squads::set_squad`). Not queued like a lineup
+/// change: a garrison or a retirement is one step the player takes once they are home.
+pub fn home(state: &GameState, op_id: u32) -> ActResult {
+    match crate::mech::routes::out_with(state, op_id) {
+        Some(sq) => Err(t!(
+            "err.squad_member_away",
+            name = state.op(op_id).unwrap().persona().name.clone(),
+            squad = state.cycle.squad(sq).unwrap().name.render()
+        )),
+        None => Ok(()),
+    }
+}
+
 pub fn unassign(state: &mut GameState, op_id: u32) {
     state.cycle.bench(op_id);
 }
@@ -356,6 +372,7 @@ pub fn garrison(state: &mut GameState, op_id: u32, tile: Option<u16>) -> ActResu
     if state.op(op_id).is_none() {
         return Err(t!("err.no_op"));
     }
+    home(state, op_id)?;
     if let Some(t) = tile {
         state.cycle.tile_opt(t).ok_or_else(|| t!("err.no_tile"))?;
         if !state.cycle.is_owned(t) {

@@ -3250,7 +3250,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         for o in e
             .garrison_options(*tile)
             .iter()
-            .filter(|o| o.held && !o.current)
+            .filter(|o| o.held && !o.current && !o.away)
         {
             let Some(id) = o.op else { continue };
             m.push(Item {

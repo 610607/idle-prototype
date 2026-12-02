@@ -247,6 +247,7 @@
   "view.garrison.militia": "不派人（街坊自卫）",
   "view.garrison.busy_garrison": "正驻扎 {tile}",
   "view.garrison.busy_squad": "在{squad}",
+  "view.garrison.busy_away": "随{squad}在外，回来才能驻扎",
   "delta.per_hour": "{v}/时",
   "delta.res.scrap": "废材",
   "delta.res.parts": "零件",

@@ -477,14 +477,20 @@ function CarryBlock({ o }: { o: OpView }) {
 }
 
 function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
-  const { run } = useCtx();
+  const { run, view } = useCtx();
   const [sure, setSure] = useState(false);
+  // Out on a trip with a squad: retiring waits until they are home (the engine refuses it).
+  const away = awayWith(view.squads, o.id);
   return (
     <div className="row wrap">
       <button className="btn small" onClick={() => run({ cmd: 'lock', op: o.id, locked: !o.locked }, o.locked ? t('sheets.lock.unlocked') : t('sheets.lock.locked'))}>
         <Icon id={o.locked ? 'unlock' : 'lock'} size={14} /> {o.locked ? t('sheets.lock.unlock') : t('sheets.lock.lock')}
       </button>
-      {!o.special && !o.locked ? (
+      {!o.special && !o.locked && away ? (
+        <span className="chip warn">
+          <Icon id="retire" size={14} /> {t('sheets.retire.away', { squad: away.name })}
+        </span>
+      ) : !o.special && !o.locked ? (
         sure ? (
           <button className="btn small danger" onClick={() => run({ cmd: 'retire', op: o.id }, t('sheets.retire.done', { name: o.name })) && onClose()}>
             {t('sheets.retire.confirm')}

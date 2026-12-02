@@ -106,6 +106,7 @@ pub fn claim(state: &GameState, tile: u16) -> ClaimForecast {
     let guard = idle
         .chain(squad)
         .map(|o| o.id.0)
+        .filter(|id| crate::mech::routes::out_with(&s, *id).is_none())
         .find(|id| holds(Some(Some(*id))));
     guard
         .map(ClaimForecast::Guard)

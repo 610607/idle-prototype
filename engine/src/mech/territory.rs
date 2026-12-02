@@ -102,6 +102,7 @@ pub fn claim_with(state: &mut GameState, tile: u16, guard: Option<u32>) -> ActRe
         if state.op(op).is_none() {
             return Err(t!("err.no_op"));
         }
+        crate::mech::roster::home(state, op)?;
     }
     claim(state, tile)?;
     match guard {

@@ -459,7 +459,7 @@ function DefenseBlock({ t }: { t: TileView }) {
               >
                 {tr('tile.defense.replay')}
               </button>
-              {!o.current ? (
+              {!o.current && !o.away ? (
                 <button
                   className="btn small"
                   onClick={() => {
