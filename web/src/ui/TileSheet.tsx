@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import { board, xy } from '../board';
 import type { Command, DefendRowView, Dial, DryRun, GarrisonOption, MusterView, TileView, View } from '../types';
 import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, shows, TagIO, useCtx } from './common';
-import { CarryIO, DefendGives, DefendLine, FacilityChip, PassById, ReactionChip, TagChip, Term, TileLink, useGlossary } from './Term';
+import { CarryIO, DefendGives, DefendLine, DiagnosisLine, FacilityChip, KinChip, PassById, ReactionChip, TagChip, Term, TileLink, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 import { sortieLine, sortieTarget, startPlan } from './Plan';
 
@@ -753,11 +753,21 @@ function EnemyBlock({ t }: { t: TileView }) {
           <div key={k} className="row wrap small" style={{ gap: 10 }}>
             <span className="faint num">{tr('tile.enemy.wave', { n: k + 1 })}</span>
             {w.map((e, j) => (
-              <span key={j} className="row" style={{ gap: 4 }}>
+              <span key={j} className="row wrap" style={{ gap: 4 }}>
                 <Icon id={e.icon} size={16} />
                 {e.name}
+                {e.kin ? <KinChip kin={e.kin} name={e.kin_name ?? e.kin} /> : null}
                 <TagIO reads={[]} writes={e.writes} />
               </span>
+            ))}
+          </div>
+        ))}
+        {/* 独有规则 (a core's own rule), one line each, with today's numbers. */}
+        {[...new Map(t.enemies.flat().filter((e) => e.rules?.length).map((e) => [e.id, e])).values()].map((e) => (
+          <div key={e.id} className="stack small rule-line" style={{ gap: 2 }}>
+            <span className="plan-tag">{tr('tile.enemy.rules', { name: e.name })}</span>
+            {e.rules!.map((r, k) => (
+              <span key={k}>· {r}</span>
             ))}
           </div>
         ))}
@@ -779,6 +789,8 @@ function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
   const out = !!s.running;
   const line = sortieLine(p, view);
   const good = line.tone === 'good';
+  // 预演里“护盾撑过的回合”: the fight here ended rounds with a foe still behind its shield.
+  const shield = p.steps.find((x) => x.tile === tile.i && (x.shield_rounds ?? 0) > 0);
   return (
     <div className="dispatch-row">
       <div className="row wrap" style={{ gap: 6 }}>
@@ -800,6 +812,8 @@ function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
         {line.text}
         {out && p.ok ? tr('shell.bar.after_trip') : null}
       </span>
+      {shield ? <span className="small muted">{tr('plan.shield_rounds', { n: shield.shield_rounds!, of: Math.max(shield.rounds, shield.shield_rounds!) })}</span> : null}
+      <DiagnosisLine d={p.diagnosis} />
     </div>
   );
 }

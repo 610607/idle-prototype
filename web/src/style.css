@@ -258,6 +258,16 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 400; let
 .ending-card p { margin: 0; line-height: 1.6; }
 .ending-dialog { max-width: 520px; border-top: 4px solid var(--good); }
 .records { display: flex; flex-direction: column; gap: 4px; }
+/* 收束前的整张反应表: the occasions side by side (one column on a phone), rows as reaction plates. */
+.ledger { display: flex; flex-direction: column; gap: 6px; }
+.ledger-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px; }
+.ledger-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 4px; border-top: 1px solid var(--line-2); }
+.chip.rx-chip.ledger-idle { opacity: 0.55; }
+.ending-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+/* the way on stays in reach while the table scrolls under it */
+.ending-dialog .ending-acts { position: sticky; bottom: -14px; margin: 0 -16px -14px; padding: 10px 16px 14px; background: var(--panel-2); border-top: 1px solid var(--line-2); }
+.rule-line { line-height: 1.5; }
+.kin-chip { --tc: var(--tagfill-origin); }
 .records .record { display: flex; gap: 6px; font-size: 13px; color: var(--ink-3); line-height: 1.5; }
 .records .record.done { color: var(--ink); }
 .records .record .mark { flex: none; width: 12px; color: var(--ink-3); }

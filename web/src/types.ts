@@ -186,6 +186,27 @@ export interface EnemyBrief {
   name: string;
   icon: string;
   writes: Tag[];
+  /** 敌人的族（词条 `kin.<id>`）和族名。 */
+  kin?: string;
+  kin_name?: string;
+  /** 自己独有的规则（核心的），一条一句，带现在的数；族的规则在族的词条卡上。 */
+  rules?: string[];
+}
+
+/** 战报诊断 (engine `client/api.rs` `Diagnosis`): the shield nobody answered in the fight a trip
+ *  stopped at or lost. `tag` is the shield's tag, `pct` the share of the damage it took. */
+export interface Diagnosis {
+  tile: number;
+  label: string;
+  tag: Tag;
+  pct: number;
+  text: string;
+}
+
+/** 工坊 (engine `CraftsView`): what a workshop of ours makes, and what taking an item apart gives. */
+export interface CraftsView {
+  recipes: { item: ItemView; facility: string; cost: Resources; affordable: boolean }[];
+  salvage?: Resources;
 }
 
 export type SpecialKind = 'landmark' | 'cache' | 'clue' | 'core';
@@ -343,6 +364,8 @@ export interface TripView {
   deploy_secs?: number;
   /** This trip is a one-off (出击一趟), not a lap of the standing route. */
   once?: boolean;
+  /** 战报诊断 of the fight it stopped at or lost. */
+  diagnosis?: Diagnosis;
 }
 
 /** 路过: one pass row that went off on a trip, and where (engine `client/view.rs` `PassedView`). */
@@ -571,6 +594,8 @@ export interface View {
   roster_cap: number;
   inventory?: ItemView[];
   sealed?: ItemView[];
+  /** 工坊造装备、拆装备; absent while `craft` is locked. */
+  crafts?: CraftsView;
   facilities?: FacilityOption[];
   /** The 来潮 forecast. Absent in the engine's JSON while `threat` is locked; the client fills []. */
   tide: TideView[];
@@ -625,7 +650,7 @@ export interface HintView {
 export type UnlockSystem =
   | 'dispatch' | 'routes' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'counter' | 'retire' | 'collapse'
-  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout';
+  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft';
 
 export interface NextUnlock {
   id: string;
@@ -879,6 +904,8 @@ export interface RouteStep {
   /** Reactions the fight here is expected to set off. Unknown ones (never in the codex) carry
    *  no id: `known: false`, `name` is the unknown mark. */
   reactions?: ReactionHint[];
+  /** Rounds of the fight here that ended with a foe still behind its shield (out of `rounds`). */
+  shield_rounds?: number;
 }
 
 /** 路过: one pass row going off at a station of a previewed trip (engine `PassStep`). */
@@ -941,6 +968,8 @@ export interface SortiePreview {
   locks: { tile: number; label: string; squad: number; name: string }[];
   /** 循环出击: the route run several laps ahead (整圈连算). */
   laps?: LapsPreview;
+  /** 战报诊断 of the fight the trip stops at or loses. */
+  diagnosis?: Diagnosis;
 }
 
 /** The old name, kept for the screens that only read a trip's preview. */
@@ -1067,6 +1096,9 @@ export interface GlossaryRow {
   by?: { doctrine: string; name: string; held: boolean };
   /** A base battle row: the reaction card it leaves on the target (a tag id, the row's own id). */
   card?: Tag;
+  /** This cycle: times a battle, pass or defend row went off; for 同格/相邻/叠到门槛, how many
+   *  places it is in force now (收束前的整张反应表). */
+  hits?: number;
 }
 
 /** One thing carrying a tag a reaction asks for (engine `client/links.rs` `Carrier`). */
@@ -1107,7 +1139,7 @@ export interface TileInfo {
 export interface GlossaryTerm {
   /** `tag.<id>`, `reaction.<id>`, `word.<id>`, `at.<occasion>`, `family.<family>`, `facility.<id>`. */
   id: string;
-  kind: 'tag' | 'reaction' | 'word' | 'at' | 'family' | 'facility';
+  kind: 'tag' | 'reaction' | 'word' | 'at' | 'family' | 'facility' | 'kin';
   name: string;
   icon: string;
   text: string;
@@ -1203,6 +1235,9 @@ export type Command =
   | { cmd: 'set_gambits'; op: number; gambits: Gambit[] }
   | { cmd: 'equip'; op: number; item: string | null }
   | { cmd: 'seal'; item: string; on: boolean }
+  /** 工坊造一件装备（放进仓库），拆掉仓库里的一件换零件。 */
+  | { cmd: 'craft'; item: string }
+  | { cmd: 'dismantle'; item: string }
   | { cmd: 'lock'; op: number; locked: boolean }
   | { cmd: 'carry'; op?: number; traits?: string[] }
   | { cmd: 'research' }

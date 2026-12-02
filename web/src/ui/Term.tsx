@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 import type { Game } from '../engine/client';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { DefendRowView, DoctrineView, Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
+import type { DefendRowView, Diagnosis, DoctrineView, Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
 import { useCtx } from './common';
 
 // ---------------------------------------------------------------------------
@@ -335,6 +335,7 @@ const KIND_KEY = {
   at: 'term.kind.at',
   family: 'term.kind.family',
   facility: 'term.kind.facility',
+  kin: 'term.kind.kin',
 } as const;
 
 function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
@@ -504,6 +505,36 @@ export function TagChip({ tag, n }: { tag: Tag; n?: number }) {
       <span className="chip-name">{def?.name ?? tag}</span>
       {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
     </span>
+  );
+}
+
+/** 敌人的族 (玻璃族…): a plate like a tag's, its icon and name; it opens the kin's card (惯用的标签、
+ *  第一层的行为规则、这一族有谁). */
+export function KinChip({ kin, name }: { kin: string; name: string }) {
+  const g = useGlossary();
+  const icon = g.terms.find((x) => x.id === `kin.${kin}`)?.icon ?? 'wave';
+  return (
+    <Term id={`kin.${kin}`} plain>
+      <span className="chip tag kin-chip">
+        <span className="chip-ico">
+          <Icon id={icon} size={16} />
+        </span>
+        <span className="chip-name">{name}</span>
+      </span>
+    </Term>
+  );
+}
+
+/** 战报诊断: the fight a trip stops at or loses had a shield nobody answered — the shield's plate
+ *  and how much of the damage it took. Only the fact; what to do about it is the player's. */
+export function DiagnosisLine({ d }: { d?: Diagnosis }) {
+  if (!d) return null;
+  return (
+    <div className="row wrap small warn diag-line" style={{ gap: 4 }}>
+      <span className="plan-tag">{t('diag.tag')}</span>
+      <TagChip tag={d.tag} />
+      <span>{t('diag.text', { tile: d.label, pct: d.pct })}</span>
+    </div>
   );
 }
 

@@ -5,10 +5,10 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { OpView, RoutineSource, SquadView, Tag } from '../types';
 import { resIcon, resIndex, resKeys, resName, resWith } from '../resources';
-import { Bar, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
+import { Bar, Cost, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
-import { PassedLine, ReactionChip, Term, useGlossary } from './Term';
+import { DiagnosisLine, PassedLine, ReactionChip, Term, useGlossary } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
 
 /** The squad shown on the formation page; kept across page visits (the panel unmounts under a page). */
@@ -231,6 +231,7 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           </div>
         </details>
       ) : null}
+      <DiagnosisLine d={s.last?.diagnosis} />
       {stop ? (
         <div className="row wrap small warn stop-line" style={{ gap: 6 }}>
           <span className="grow">{t(stop.low_hp ? 'panels.squad.stopped_hp' : 'panels.squad.stopped', { tile: stop.label, outcome: stop.outcome ? OUTCOME_NAMES[stop.outcome] : '' })}</span>
@@ -633,17 +634,45 @@ export function RosterPanel() {
                       <div className="small muted">{it.desc}</div>
                       <TagIO reads={it.reads} writes={it.writes} />
                     </div>
-                    {view.sealed?.some((x) => x.id === it.id) ? (
-                      <span className="small muted">{t('panels.sealed.title')}</span>
-                    ) : (
-                      <button className="btn small ghost" title={t('panels.inventory.seal_title')} onClick={() => run({ cmd: 'seal', item: it.id, on: true }, t('panels.inventory.sealed', { name: it.name }))}>
-                        <Icon id="seal" size={14} /> {t('panels.inventory.seal')}
-                      </button>
-                    )}
+                    <span className="stack" style={{ gap: 4, alignItems: 'flex-end' }}>
+                      {view.sealed?.some((x) => x.id === it.id) ? (
+                        <span className="small muted">{t('panels.sealed.title')}</span>
+                      ) : (
+                        <button className="btn small ghost" title={t('panels.inventory.seal_title')} onClick={() => run({ cmd: 'seal', item: it.id, on: true }, t('panels.inventory.sealed', { name: it.name }))}>
+                          <Icon id="seal" size={14} /> {t('panels.inventory.seal')}
+                        </button>
+                      )}
+                      {view.crafts?.salvage ? (
+                        <button className="btn small ghost" title={t('panels.crafts.dismantle_title')} onClick={() => run({ cmd: 'dismantle', item: it.id }, t('panels.crafts.dismantled', { name: it.name }))}>
+                          {t('panels.crafts.dismantle')} <Cost cost={view.crafts.salvage} />
+                        </button>
+                      ) : null}
+                    </span>
                   </div>
                 ))}
               </div>
             )}
+          </Section>
+        ) : null}
+        {view.crafts?.recipes.length ? (
+          <Section title={t('panels.crafts.title')} icon="fac-workshop" tone="rust">
+            <div className="list">
+              {view.crafts.recipes.map((r) => (
+                <div key={r.item.id} className="list-item">
+                  <span className="op-avatar">
+                    <Icon id={r.item.icon} size={32} />
+                  </span>
+                  <div className="grow">
+                    <b>{r.item.name}</b>
+                    <div className="small muted">{r.item.desc}</div>
+                    <TagIO reads={r.item.reads} writes={r.item.writes} />
+                  </div>
+                  <button className="btn small" disabled={!r.affordable} onClick={() => run({ cmd: 'craft', item: r.item.id }, t('panels.crafts.made', { name: r.item.name }))}>
+                    {t('panels.crafts.make')} <Cost cost={r.cost} have={view.resources} />
+                  </button>
+                </div>
+              ))}
+            </div>
           </Section>
         ) : null}
       </div>

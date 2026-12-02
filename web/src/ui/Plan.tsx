@@ -10,7 +10,7 @@ import { Icon } from '../icons';
 import { adjacent } from '../board';
 import type { RouteStep, SortiePreview, SquadView, Tag, View } from '../types';
 import { fmtIn, LapsLine, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx } from './common';
-import { ReactionChip, TagChip, tagDef, Term, useGlossary } from './Term';
+import { DiagnosisLine, ReactionChip, TagChip, tagDef, Term, useGlossary } from './Term';
 
 /** The plan being drawn: which squad, the anchors in the order tapped, and the station selected
  *  on the route strip (the board rings it). */
@@ -156,6 +156,7 @@ export function PlanBar() {
               <span className="plan-tag">{t('plan.once')}</span>
               {onceLine?.text}
             </div>
+            <DiagnosisLine d={once?.diagnosis} />
             {lp?.ok && lp.laps?.laps.length && !lp.wait ? (
               <div className="plan-loopline">
                 <span className="plan-tag small">{t('plan.loop')}</span>

@@ -6,6 +6,7 @@ import { WASH } from './Board';
 import { resIcon, resKeys, resName, resWith } from '../resources';
 import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, TagIO, useCtx } from './common';
 import { TagChip, Term } from './Term';
+import { ReactionLedger } from './Codex';
 import { startPlan } from './Plan';
 
 export const PENDING_ICON: Record<string, string> = {
@@ -335,6 +336,8 @@ function ChapterEndCard({ compact }: { compact?: boolean }) {
     <div className="ending-card">
       <h3>{t('panels.chapter_end.title')}</h3>
       <p>{end.text}</p>
+      <ReactionLedger />
+      <CollapseLines />
       <div className="row wrap" style={{ gap: 8 }}>
         {leave}
         <span className="tiny faint">{t('panels.chapter_end.stay')}</span>
@@ -354,8 +357,10 @@ export function ChapterEndDialog() {
       <div className="dialog stack ending-dialog" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ fontSize: 22 }}>{t('panels.chapter_end.title')}</h2>
         <p style={{ margin: 0 }}>{end.text}</p>
+        <ReactionLedger />
+        <CollapseLines />
         <RecordList />
-        <div className="row wrap" style={{ justifyContent: 'flex-end', gap: 8 }}>
+        <div className="row wrap ending-acts" style={{ justifyContent: 'flex-end', gap: 8 }}>
           <button className="btn ghost" onClick={() => setClosed(end.t)}>
             {t('panels.chapter_end.later')}
           </button>
@@ -364,6 +369,21 @@ export function ChapterEndDialog() {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 收束 at the end of a fixed map: what this cycle scores, who goes along (队员页里标) and the
+ *  sealed items (仓库里封存). */
+function CollapseLines() {
+  const { view } = useCtx();
+  const carry = view.org.carry;
+  const sealed = view.sealed ?? [];
+  return (
+    <div className="stack small" style={{ gap: 2 }}>
+      {view.results ? <span>{t('panels.chapter_end.score', { n: view.results.total })}</span> : null}
+      <span className={carry ? '' : 'muted'}>{carry ? t('panels.chapter_end.carry', { name: carry.name }) : t('panels.chapter_end.carry_none')}</span>
+      <span className={sealed.length ? '' : 'muted'}>{sealed.length ? t('panels.chapter_end.sealed', { list: sealed.map((x) => x.name).join(t('panels.sep.list')) }) : t('panels.chapter_end.sealed_none')}</span>
     </div>
   );
 }
