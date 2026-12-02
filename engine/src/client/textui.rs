@@ -1344,14 +1344,10 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     if let (Some(p), true) = (&v.claim_price, v.shows(System::Claim)) {
         line(
             &mut o,
-            t!(
-                if v.resources.covers(p) {
-                    "cli.board.claim_price"
-                } else {
-                    "cli.board.claim_price_short"
-                },
-                cost = cost_text(p)
-            ),
+            t!("cli.board.claim_price", cost = cost_text(p))
+                + &crate::mech::cost::shortfall_reason(&v.resources, p)
+                    .map(|reason| t!("cli.shortfall_suffix", reason = reason))
+                    .unwrap_or_default(),
         );
     }
     let lost: Vec<String> = v
@@ -2387,7 +2383,10 @@ pub fn info(e: &mut Engine) -> String {
                     cost = build_cost_text(&f.cost),
                     desc = f.desc
                 ) + &carry_read(&carries, &format!("facility.{}", f.id), &supplied)
-                    + &defend_rows_text(&f.defend),
+                    + &defend_rows_text(&f.defend)
+                    + &crate::mech::cost::shortfall_reason(&v.resources, &f.cost)
+                        .map(|reason| t!("cli.shortfall_suffix", reason = reason))
+                        .unwrap_or_default(),
             );
         }
     }
@@ -2729,13 +2728,9 @@ pub fn term(e: &mut Engine, q: &str) -> String {
     if let Some(i) = parse_label(q) {
         let m = muster_of(e, i);
         let h = holds_of(e, i);
-        let ms = e
-            .view()
-            .tiles
-            .into_iter()
-            .find(|x| x.i == i)
-            .map(|x| x.matters)
-            .unwrap_or_default();
+        let v = e.view();
+        let tile = v.tiles.get(i as usize);
+        let ms = tile.map_or(&[][..], |x| x.matters.as_slice());
         match g.tiles.iter().find(|x| x.tile == i) {
             Some(x) => tile_card(&mut o, &g, x, &m, &h),
             None if !m.is_empty() || !h.is_empty() || !ms.is_empty() => {
@@ -2747,7 +2742,25 @@ pub fn term(e: &mut Engine, q: &str) -> String {
             }
             None => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
         }
-        matter_detail(&mut o, &ms);
+        matter_detail(&mut o, ms);
+        if let Some(x) = tile {
+            let claim_cost = x.enclave_price.as_ref().or(v.claim_price.as_ref());
+            if let Some(reason) = claim_cost
+                .filter(|_| x.claimable && v.shows(System::Claim))
+                .and_then(|cost| crate::mech::cost::shortfall_reason(&v.resources, cost))
+            {
+                line(&mut o, t!("cli.term.claim_shortfall", reason = reason));
+            }
+            if let Some(reason) = x
+                .upgrade
+                .as_ref()
+                .filter(|u| !x.alert && u.needs_tier.is_none())
+                .and_then(|u| u.cost.as_ref())
+                .and_then(|cost| crate::mech::cost::shortfall_reason(&v.resources, cost))
+            {
+                line(&mut o, t!("cli.term.upgrade_shortfall", reason = reason));
+            }
+        }
         return o;
     }
     if q == t!("cli.term.codex_word") || q == "codex" {

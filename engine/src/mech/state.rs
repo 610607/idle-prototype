@@ -996,6 +996,8 @@ pub struct GameState {
     /// Recent full battle reports (not saved; battles can be re-run from state if needed).
     #[serde(skip)]
     pub reports: Vec<(u32, BattleReport)>,
+    #[serde(skip)]
+    pub(crate) command_shortfall: Option<Resources>,
     /// When set, surges append forecasts here instead of only mutating state.
     #[serde(skip)]
     pub tide_log: Option<Vec<TideEntry>>,

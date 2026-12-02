@@ -356,6 +356,7 @@ export function RefChip({
   known,
   off,
   bad,
+  accessibleName,
   children,
 }: {
   r: Ref | undefined | null;
@@ -365,6 +366,7 @@ export function RefChip({
   known?: boolean;
   off?: boolean;
   bad?: boolean;
+  accessibleName?: string;
   children?: ReactNode;
 }) {
   const { game, view } = useCtx();
@@ -473,7 +475,7 @@ export function RefChip({
         (compact ? ' compact' : '')
       }
       title={r.name}
-      aria-label={compact ? r.name : undefined}
+      aria-label={accessibleName ?? (compact ? r.name : undefined)}
       data-inactive={off || undefined}
       {...act}
     >

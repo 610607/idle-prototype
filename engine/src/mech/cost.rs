@@ -116,6 +116,45 @@ pub fn spend(state: &mut GameState, cost: &Resources) -> ActResult {
     Ok(())
 }
 
+/// Missing amounts for each resource, in file order.
+fn shortfall(have: &Resources, cost: &Resources) -> Resources {
+    let mut missing = Resources::default();
+    for (r, n) in cost.iter() {
+        if have[r] < n {
+            missing[r] = n - have[r];
+        }
+    }
+    missing
+}
+
+pub fn shortfall_reason(have: &Resources, cost: &Resources) -> Option<String> {
+    describe_shortfall(&shortfall(have, cost))
+}
+
+fn describe_shortfall(shortfall: &Resources) -> Option<String> {
+    let missing: Vec<_> = shortfall
+        .nonzero()
+        .map(|(r, n)| t!("err.shortfall_item", name = r.said(), n = n))
+        .collect();
+    (!missing.is_empty()).then(|| {
+        t!(
+            "err.shortfall",
+            list = missing.join(&t!("err.shortfall_sep"))
+        )
+    })
+}
+
+/// Pay for a tile action, listing every missing resource if payment is refused.
+pub fn spend_with_shortfall(state: &mut GameState, cost: &Resources) -> ActResult {
+    let missing = shortfall(&state.cycle.resources, cost);
+    if let Some(reason) = describe_shortfall(&missing) {
+        state.command_shortfall = Some(missing);
+        return Err(reason);
+    }
+    state.cycle.resources.sub(cost);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,12 +229,16 @@ mod tests {
             tile: tiles[3],
             garrison: None,
         };
+        s.cycle.resources[crate::data::Res::get("scrap")] = 5;
         assert_eq!(
             apply(&mut s, &claim),
             Err(t!(
-                "err.claim_cost",
-                name = crate::data::Res::get("scrap").name(),
-                n = 25
+                "err.shortfall",
+                list = t!(
+                    "err.shortfall_item",
+                    name = crate::data::Res::get("scrap").name(),
+                    n = 20
+                )
             ))
         );
         assert!(!s.cycle.is_owned(tiles[3]));

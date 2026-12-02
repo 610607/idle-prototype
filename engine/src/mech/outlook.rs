@@ -318,15 +318,23 @@ pub fn lost_below(state: &GameState, cmd: &Command, below: usize) -> Option<usiz
     sim::forecast_below(&copy, copy.cycle.pace().tide_horizon, below).map(|t| sim::lost_in(&t))
 }
 
+pub struct Refusal {
+    pub reason: String,
+    pub shortfall: Option<Resources>,
+}
+
 /// 在局面的副本上执行 `cmd`，说会变什么；`tide` 是现在往后的潮汐表（`sim::forecast`，客户端
 /// 有缓存）。命令被拒绝时是原因。不动 `state`。
-pub fn dry_run(state: &GameState, tide: &[TideEntry], cmd: &Command) -> Result<Outlook, String> {
+pub fn dry_run(state: &GameState, tide: &[TideEntry], cmd: &Command) -> Result<Outlook, Refusal> {
     // Between cycles there is no map to measure (and `collapse` clears it).
     let active = |s: &GameState| s.cycle.phase == Phase::Active;
     let before = active(state).then(|| metrics(state, tide));
     let mut copy = state.clone();
     copy.reports.clear();
-    commands::apply(&mut copy, cmd)?;
+    commands::apply(&mut copy, cmd).map_err(|reason| Refusal {
+        reason,
+        shortfall: copy.command_shortfall.take(),
+    })?;
     let tide_after = if copy.cycle.phase == Phase::Active {
         sim::forecast(&copy, copy.cycle.pace().tide_horizon)
     } else {
