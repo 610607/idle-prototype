@@ -106,6 +106,42 @@ pub struct RouteStep {
     /// never recorded in the codex says only that it is unknown.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reactions: Vec<ReactionHint>,
+    /// Rounds of the fight here that ended with a foe still behind its shield (预演里“护盾撑过的
+    /// 回合”), out of `rounds`.
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub shield_rounds: u32,
+}
+
+/// 战报诊断（阶段 6）：这一仗卡在哪一项上。现在只有一种：敌人的护盾挡下了一大截伤害，
+/// 护盾没人处理（`tag` 是护盾的标签 id，`pct` 是挡下的百分比）。
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Diagnosis {
+    pub tile: u16,
+    pub label: String,
+    pub tag: String,
+    pub pct: i32,
+    /// 一句话（文字版和窄屏用）。
+    pub text: String,
+}
+
+impl Diagnosis {
+    pub fn of(tile: u16, shields: &crate::mech::report::ShieldRead, won: bool) -> Option<Self> {
+        let bp = shields.unanswered(won)?;
+        let tag = crate::data::Tag::backed_by(crate::data::Gauge::Shield)?;
+        let pct = bp / 100;
+        Some(Diagnosis {
+            tile,
+            label: board::label(tile),
+            tag: tag.id().to_string(),
+            pct,
+            text: t!(
+                "view.diagnosis.shield",
+                tile = board::label(tile),
+                tag = tag.name(),
+                pct = pct
+            ),
+        })
+    }
 }
 
 /// 路过: one pass row going off at a station of a previewed trip.
@@ -204,6 +240,9 @@ pub struct SortiePreview {
     /// 循环出击: the route run several laps ahead (整圈连算).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub laps: Option<LapsPreview>,
+    /// 战报诊断 of the fight the trip stops at or loses (阶段 6).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diagnosis: Option<Diagnosis>,
 }
 
 /// A tile another squad's route holds (`routes::locks`).
@@ -233,6 +272,17 @@ fn pass_step(id: &str) -> Option<PassStep> {
         }),
         effects: crate::client::glossary::pass_effects(p),
     })
+}
+
+/// 战报诊断 of a trip: the fight it turned down in front of, or the fight it lost.
+pub fn trip_diagnosis(trip: &crate::mech::state::Trip) -> Option<Diagnosis> {
+    if let Some(t) = trip.stopped_at {
+        return Diagnosis::of(t, &trip.stop_shields, false);
+    }
+    trip.results
+        .iter()
+        .find(|r| r.outcome != crate::mech::report::Outcome::Victory)
+        .and_then(|r| Diagnosis::of(r.tile, &r.shields, false))
 }
 
 /// A reaction a previewed fight sets off: named once the codex has it, otherwise only unknown.
@@ -632,6 +682,7 @@ impl Engine {
             wait: f.wait.as_ref().map(|w| view::wait_view(&self.state, w)),
             locks,
             laps: f.laps,
+            diagnosis: None,
         };
         let Some(trip) = f.trip else {
             return out;
@@ -663,6 +714,11 @@ impl Engine {
                                 .collect()
                         })
                         .unwrap_or_default(),
+                    shield_rounds: match (r, trip.stopped_at) {
+                        (Some(r), _) => r.shields.rounds,
+                        (None, Some(t)) if t == tile => trip.stop_shields.rounds,
+                        _ => 0,
+                    },
                 }
             })
             .collect();
@@ -676,6 +732,7 @@ impl Engine {
         });
         out.minutes = (trip.end - trip.start + 59) / 60;
         out.seconds = cy.map.is_some().then_some(trip.end - trip.start);
+        out.diagnosis = trip_diagnosis(&trip);
         out.loot = trip.loot;
         out.drops = trip.drops;
         out.stopped = trip.stopped_at;

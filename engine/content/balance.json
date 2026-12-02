@@ -67,6 +67,7 @@
   "defense_wave_heal_bp": 1500,
   "defend_layers_max": 2,
   "defend_heal_bp": 1000,
+  "diagnose_shield_bp": 3000,
   "militia_per_unit": 4,
   "militia_base_hp": 60,
   "militia_hp_per": 12,

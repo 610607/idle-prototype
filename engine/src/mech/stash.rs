@@ -16,6 +16,8 @@ pub fn command(
     Some(match cmd {
         Command::Equip { op, item } => equip(state, *op, item.as_deref()),
         Command::Seal { item, on } => seal(state, item, *on),
+        Command::Craft { item } => craft(state, item),
+        Command::Dismantle { item } => dismantle(state, item),
         _ => return None,
     })
 }
@@ -56,6 +58,61 @@ pub fn equip(state: &mut GameState, op_id: u32, item: Option<&str>) -> ActResult
         None => None,
     };
     state.cycle.equip(op_id, new);
+    Ok(())
+}
+
+/// 能造这件装备的建筑（自己的、没告急的地上的，按格子顺序第一座）的配方：造它要花多少。
+pub fn recipe(state: &GameState, item: &str) -> Option<&'static crate::data::CraftDef> {
+    crafters(state).find_map(|f| f.crafts.iter().find(|x| x.item == item))
+}
+
+/// 自己的、没告急的地上能造装备的建筑（有 `crafts` 的），按格子顺序。
+pub fn crafters(state: &GameState) -> impl Iterator<Item = &'static crate::data::FacilityDef> + '_ {
+    let cy = &state.cycle;
+    cy.tiles().filter_map(move |(i, _)| {
+        let i = i as u16;
+        if !cy.is_owned(i) || cy.is_alert(i) {
+            return None;
+        }
+        cy.facility_on(i)
+            .and_then(|id| crate::data::content().facility(id))
+            .filter(|f| !f.crafts.is_empty())
+    })
+}
+
+/// 造一件装备：付配方的价钱，放进仓库（重复的也照样放）。
+pub fn craft(state: &mut GameState, item: &str) -> ActResult {
+    let r = recipe(state, item).ok_or_else(|| t!("err.no_recipe"))?;
+    crate::mech::cost::spend(state, &r.cost)?;
+    state.cycle.stash(item);
+    state.event(
+        EventKind::Drop,
+        txt!("event.crafted", item = l10n::name("equip", item)),
+        None,
+        None,
+        None,
+    );
+    Ok(())
+}
+
+/// 拆掉仓库里的一件装备，换成零件（和重复掉落自动分解得的一样多，`balance.json` 的 `salvage`）。
+pub fn dismantle(state: &mut GameState, item: &str) -> ActResult {
+    if crafters(state).next().is_none() {
+        return Err(t!("err.no_crafter"));
+    }
+    if !state.cycle.unstash(item) {
+        return Err(t!("err.no_item"));
+    }
+    let b = balance();
+    state.gain(&b.salvage);
+    state.event(
+        EventKind::Drop,
+        b.salvage
+            .args(txt!("event.dismantled", item = l10n::name("equip", item))),
+        None,
+        None,
+        None,
+    );
     Ok(())
 }
 

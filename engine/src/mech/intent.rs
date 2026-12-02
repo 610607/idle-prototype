@@ -106,6 +106,14 @@ pub enum Command {
         item: String,
         on: bool,
     },
+    /// 造一件装备（自己地上有一座能造它的建筑，付它的价钱），放进仓库。
+    Craft {
+        item: String,
+    },
+    /// 拆掉仓库里的一件装备，换成零件（自己地上要有一座能造装备的建筑）。
+    Dismantle {
+        item: String,
+    },
     Lock {
         op: u32,
         locked: bool,
@@ -254,6 +262,7 @@ impl Command {
             Command::SetRule { .. } => Some(System::Rules),
             Command::SetGambits { .. } => Some(System::Gambits),
             Command::Equip { .. } => Some(System::Equipment),
+            Command::Craft { .. } | Command::Dismantle { .. } => Some(System::Craft),
             Command::Research
             | Command::Reroll
             | Command::PickDoctrine { .. }

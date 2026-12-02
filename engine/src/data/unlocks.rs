@@ -53,10 +53,12 @@ pub enum System {
     Codex,
     /// 重摆: moving buildings between tiles, the depot, 自动摆放 and 钉子 (the planning office).
     Layout,
+    /// 工坊造装备、拆装备（`Command::Craft`、`Command::Dismantle`）。
+    Craft,
 }
 
 impl System {
-    pub const ALL: [System; 28] = [
+    pub const ALL: [System; 29] = [
         System::Dispatch,
         System::Routes,
         System::Squad,
@@ -85,6 +87,7 @@ impl System {
         System::OrgLevel,
         System::Codex,
         System::Layout,
+        System::Craft,
     ];
 }
 

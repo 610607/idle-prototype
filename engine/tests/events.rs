@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 /// 每种事件从哪里发（机制层文件名、所在函数），同一个函数里发几次就写几次。
 const EMITTERS: &[(&str, &[&str])] = &[
     ("Enter", &["battle::spawn"]),
-    ("RoundStart", &["effects::dots"]),
+    ("RoundStart", &["effects::dots", "effects::round_rules"]),
     // 反应技能。
     ("AllyTargeted", &["effects::act", "verbs::emit"]),
     ("AllyHit", &["effects::after_hit", "verbs::emit"]),

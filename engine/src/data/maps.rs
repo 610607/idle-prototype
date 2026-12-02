@@ -282,6 +282,10 @@ pub struct Gift {
     /// A piece of equipment put in the stash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<String>,
+    /// 一组研究三选一（条令 id），马上摆出来等玩家挑，不花情报；已经持有的不摆（第四章的
+    /// 超频供电就是这样给的）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub draw: Vec<String>,
     /// A building (facility id) put in the depot, ready to be placed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depot: Option<String>,
@@ -507,6 +511,9 @@ impl MapDef {
             }
             if g.doctrine.as_ref().is_some_and(|d| c.doctrine(d).is_none()) {
                 errs.push(format!("{at}: unknown doctrine"));
+            }
+            if g.draw.iter().any(|d| c.doctrine(d).is_none()) {
+                errs.push(format!("{at}: draw has an unknown doctrine"));
             }
             if g.item.as_ref().is_some_and(|x| c.equip(x).is_none()) {
                 errs.push(format!("{at}: unknown item"));

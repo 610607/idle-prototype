@@ -5,6 +5,11 @@
     {"id": "echo", "icon": "rift-echo", "class": "echo_body", "residents": [6, 12]},
     {"id": "glass", "icon": "rift-glass", "class": "glass_gardener", "residents": [6, 10]}
   ],
+  "kins": [
+    {"id": "glass", "icon": "rift-glass", "uses": ["shield", "fortify"], "layers": [
+      [{"when": "enter", "who": "own", "do": [{"verb": "add", "q": "shield", "bp": 2500, "of": "max_hp"}]}]
+    ]}
+  ],
   "modifiers": [
     {"id": "static_turbulence", "favored_tag": "shock", "ally_tags": [["shock", 1]], "enemy_tags": [], "core_enemy": "turbulence_eye"},
     {"id": "dense_fog", "favored_tag": "erosion", "ally_tags": [], "enemy_tags": [], "fog_penalty": 1, "core_enemy": "mist_heart"}
@@ -24,6 +29,7 @@
     {"id": "riot_shield", "icon": "equip-shield", "rarity": 1, "effects": [{"when": "enter", "who": "own", "do": [{"verb": "add", "q": "stacks", "tag": "fortify", "n": 1, "to": "own"}]}, {"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "def": 3}]}]},
     {"id": "tuning_fork", "icon": "equip-fork", "rarity": 1, "effects": [{"when": "own_hit", "who": "event", "do": [{"verb": "add", "q": "stacks", "tag": "shock", "n": 1}]}]},
     {"id": "spotter_scope", "icon": "equip-scope", "rarity": 2, "effects": [{"when": "always", "if": {"read": "stacks", "of": "target", "tag": "mark", "at_least": 1}, "who": "own", "do": [{"verb": "modify", "what": "damage", "stage": "vs_tag", "bp": 2000}]}]},
+    {"id": "shield_breaker", "icon": "equip-breaker", "rarity": 1, "effects": [{"when": "always", "if": {"read": "stacks", "of": "target", "tag": "shield", "at_least": 1}, "who": "own", "do": [{"verb": "modify", "what": "damage", "stage": "vs_tag", "bp": 8000}]}]},
     {"id": "rift_ink", "icon": "equip-ink", "rarity": 2, "effects": [{"when": "own_hit", "who": "event", "do": [{"verb": "add", "q": "stacks", "tag": "erosion", "n": 1}]}]},
     {"id": "capacitor", "icon": "equip-capacitor", "rarity": 3, "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "absorb", "tag": "shock"}]}]},
     {"id": "resonance_coil", "icon": "equip-coil", "rarity": 3, "effects": [{"when": "tag_landed", "if": {"event": {"reached": 3}}, "who": "event", "do": [{"verb": "extra_action"}], "cost": {"per_round": 1}}]}

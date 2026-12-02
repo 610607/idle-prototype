@@ -87,12 +87,18 @@ pub enum Outcome {
         #[serde(default, skip_serializing_if = "Rel::is_main")]
         to: Rel,
     },
-    /// 把对象的一个量设成 `n`（现在只有标签层数）。降下来的层数算被消耗。
+    /// 把对象的一个量设成多少：标签层数（`tags` 设成 `n`，降下来的层数算被消耗），或者护盾
+    /// （`q: shield`，设成 `of` 的万分比 `bp`：补满一层护盾，多了也压回去）。
     Set {
         q: Qty,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
         tags: Vec<Tag>,
         #[serde(default, skip_serializing_if = "is_zero")]
         n: i32,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        bp: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        of: Option<Of>,
     },
     /// 把事件里的那个标签（条件里点名的）转成 `n` 层另一个标签，落在事件的对象身上。
     Convert { to: Tag, n: i32 },
@@ -368,11 +374,24 @@ impl Outcome {
                     "`def` changes by a share of the defence (`of: def`), and only it does",
                 );
             }
-            Outcome::Set { q, tags, n } => {
-                bad(*q != Qty::Stacks, "only tag stacks can be set");
-                bad(tags.is_empty(), "name at least one tag");
-                bad(*n < 0, "`n` cannot be negative");
-            }
+            Outcome::Set { q, tags, n, bp, of } => match q {
+                Qty::Stacks => {
+                    bad(tags.is_empty(), "name at least one tag");
+                    bad(*n < 0, "`n` cannot be negative");
+                    bad(
+                        *bp != 0 || of.is_some(),
+                        "tag stacks are set to `n`, not to a share",
+                    );
+                }
+                Qty::Shield => {
+                    bad(!tags.is_empty() || *n != 0, "a shield is set to a share");
+                    bad(
+                        *bp <= 0 || *of != Some(Of::MaxHp),
+                        "a shield is set to `bp` of `max_hp`",
+                    );
+                }
+                _ => bad(true, "only tag stacks and the shield can be set"),
+            },
             Outcome::Hurt { of, .. } => bad(
                 matches!(of, Of::Atk | Of::Def),
                 "hurt takes `max_hp` or `event`",
@@ -453,6 +472,8 @@ mod tests {
                 q: Qty::Stacks,
                 tags: vec![tag()],
                 n: 0,
+                bp: 0,
+                of: None,
             },
             Outcome::Convert { to: tag(), n: 1 },
             Outcome::Hurt {
@@ -518,6 +539,9 @@ mod tests {
         assert!(parse(r#"[{"verb": "add", "q": "stacks", "n": 1}]"#).is_err());
         assert!(parse(r#"[{"verb": "add", "q": "tiles_owned", "n": 1}]"#).is_err());
         assert!(parse(r#"[{"verb": "add", "q": "shield", "bp": 100}]"#).is_err());
+        assert!(parse(r#"[{"verb": "set", "q": "shield", "bp": 2000, "of": "max_hp"}]"#).is_ok());
+        assert!(parse(r#"[{"verb": "set", "q": "shield", "n": 5}]"#).is_err());
+        assert!(parse(r#"[{"verb": "set", "q": "hp", "n": 5}]"#).is_err());
         assert!(parse(r#"[{"verb": "modify", "what": "surge", "bp": 1, "x": 2}]"#).is_err());
         assert!(parse(r#"[{"verb": "switch", "rule": "nope"}]"#).is_err());
         assert!(parse(r#"[{"verb": "emit", "event": "clock"}]"#).is_err());

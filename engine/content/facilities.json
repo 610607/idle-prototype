@@ -1,6 +1,6 @@
 [
   {"id": "scrapyard", "tags": ["works"], "icon": "fac-scrapyard", "kind": "production", "profession": "worker", "jobs": 8, "cost": {"scrap": 30}, "output": {"scrap": 3}},
-  {"id": "workshop", "tags": ["works"], "icon": "fac-workshop", "kind": "production", "profession": "engineer", "jobs": 6, "power": 1, "cost": {"scrap": 60}, "output": {"parts": 1}},
+  {"id": "workshop", "tags": ["works"], "icon": "fac-workshop", "kind": "production", "profession": "engineer", "jobs": 6, "power": 1, "cost": {"scrap": 60}, "output": {"parts": 1}, "crafts": [{"item": "shield_breaker", "cost": {"parts": 12}}]},
   {"id": "generator", "tags": ["works"], "icon": "fac-generator", "kind": "production", "profession": "engineer", "jobs": 4, "supply": 2, "cost": {"scrap": 50, "parts": 4}},
   {"id": "archive", "tags": ["academic"], "icon": "fac-archive", "kind": "production", "profession": "clerk", "jobs": 6, "power": 1, "cost": {"scrap": 40, "parts": 4}, "output": {"intel": 1}},
   {"id": "outpost", "tags": ["guard"], "icon": "fac-outpost", "kind": "defense", "profession": "militia", "jobs": 8, "cost": {"scrap": 40}},

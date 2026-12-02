@@ -108,6 +108,69 @@ pub struct RowView {
     /// 基本表的行打出后留下的反应牌（标签 id，和行同名）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub card: Option<String>,
+    /// 这一局碰出过几次：战斗里的行是这一局打出的次数，路过、守城的行是生效的次数；同格、
+    /// 相邻、叠到门槛的行是眼下有几处正在生效（收束前的整张反应表读它）。
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub hits: u32,
+}
+
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
+}
+
+thread_local! {
+    /// 城市里的行眼下有几处在生效，按局面的版本号算一次（每张标签卡都列一遍行，不重算）。
+    static CITY_HITS: std::cell::RefCell<Option<((u64, i64), BTreeMap<String, u32>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// 城市里的行（同格、相邻、叠到门槛）眼下有几处在生效：相邻的一对算一处，叠到门槛的一个
+/// 街区算一处。
+fn city_hits(state: &GameState) -> BTreeMap<String, u32> {
+    let key = (state.revision, state.time);
+    if let Some(m) = CITY_HITS.with(|c| {
+        c.borrow()
+            .as_ref()
+            .filter(|(k, _)| *k == key)
+            .map(|(_, m)| m.clone())
+    }) {
+        return m;
+    }
+    use crate::mech::reactions::With;
+    let cy = &state.cycle;
+    let mut m: BTreeMap<String, u32> = BTreeMap::new();
+    let mut districts: BTreeSet<(String, u16)> = BTreeSet::new();
+    if cy.phase == crate::mech::state::Phase::Active {
+        for (i, _) in cy.tiles() {
+            let i = i as u16;
+            if !cy.is_owned(i) {
+                continue;
+            }
+            for (r, with) in crate::mech::reactions::in_force(cy, i) {
+                let one = match with {
+                    With::Near { gets: false, .. } => false,
+                    With::District { district, .. } => districts.insert((r.id.clone(), district)),
+                    _ => true,
+                };
+                if one {
+                    *m.entry(r.id.clone()).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+    CITY_HITS.with(|c| *c.borrow_mut() = Some((key, m.clone())));
+    m
+}
+
+fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
+    let cy = &state.cycle;
+    match r.row.occasion() {
+        Occasion::Target => cy.reactions.get(&r.id).copied().unwrap_or(0),
+        Occasion::Pass | Occasion::Defend => cy.rows_hit.get(&r.id).copied().unwrap_or(0),
+        Occasion::Tile | Occasion::Adjacent | Occasion::Stacked => {
+            city_hits(state).get(&r.id).copied().unwrap_or(0)
+        }
+    }
 }
 
 /// 研究加的行由哪条条令打开。
@@ -258,6 +321,26 @@ fn of_text(of: Of) -> String {
 /// 建筑带的标签（相邻、叠到门槛的行要说清是哪一座）。
 fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
     match o {
+        Outcome::Set {
+            q: Qty::Shield,
+            bp,
+            of: Some(of),
+            ..
+        } => t!(
+            "glossary.do.set_shield",
+            pct = pct(*bp as i64),
+            of = of_text(*of)
+        ),
+        Outcome::Add {
+            q: Qty::Shield,
+            bp,
+            of: Some(of),
+            ..
+        } => t!(
+            "glossary.do.add_shield",
+            pct = pct(*bp as i64),
+            of = of_text(*of)
+        ),
         Outcome::Set { tags, n: 0, .. } => t!("glossary.do.use_up", tags = tag_names(tags)),
         Outcome::Set { tags, n, .. } => t!("glossary.do.set", tags = tag_names(tags), n = n),
         Outcome::Add {
@@ -337,6 +420,36 @@ fn effects_of(s: &Sentence) -> Vec<String> {
         v.push(t!("glossary.do.per_target", n = n));
     }
     v
+}
+
+/// 敌人带进战斗的规则（族的、自己独有的），一条写成一句：什么时候、对自己做什么（带现在的
+/// 数）。预演、敌格、词条卡都读它。
+pub fn enemy_rules(e: &crate::data::EnemyDef) -> Vec<String> {
+    use crate::data::sentence::When;
+    e.rules()
+        .map(|(_, s)| {
+            let when = match s.when {
+                When::Enter => "enter",
+                When::RoundStart => "round_start",
+                When::ShieldBroken => "shield_broken",
+                _ => "other",
+            };
+            let steps: Vec<String> = s
+                .then
+                .iter()
+                .map(|o| match o {
+                    Outcome::Set { tags, n: 0, .. } if !tags.is_empty() => {
+                        t!("glossary.do.clear_own", tags = tag_names(tags))
+                    }
+                    o => step(o),
+                })
+                .collect();
+            t!(
+                &format!("glossary.rule.{when}"),
+                list = steps.join(&t!("glossary.sep_clause"))
+            )
+        })
+        .collect()
 }
 
 /// 一行反应：哪两样怎么碰上、出什么，带见没见过。
@@ -484,6 +597,7 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
             .then(|| Tag::card_of(&r.id))
             .flatten()
             .map(|t| t.id().to_string()),
+        hits: hits_of(state, r),
     }
 }
 
@@ -907,6 +1021,7 @@ pub fn glossary(state: &GameState) -> Glossary {
     terms.extend([TagFamily::State, TagFamily::Reaction, TagFamily::Origin].map(family_term));
     terms.extend(WORDS.iter().map(|(id, icon)| word_term(state, id, icon)));
     terms.extend(known.facilities().map(facility_term));
+    terms.extend(content().kins.iter().map(kin_term));
     let supplied: BTreeSet<Tag> = crate::mech::routine::supplied(state);
     let c = content();
     let mut carries = BTreeMap::new();
@@ -933,6 +1048,49 @@ pub fn glossary(state: &GameState) -> Glossary {
         supplied: supplied.into_iter().collect(),
         carries,
         tiles: crate::client::links::tiles(state, &known),
+    }
+}
+
+/// 敌人一族的卡（阶段 6“图鉴的第一层”）：惯用的标签，第一层的行为规则，这一族有哪些敌人。
+fn kin_term(k: &crate::data::KinDef) -> Term {
+    let c = content();
+    let members: Vec<&crate::data::EnemyDef> = c
+        .enemies
+        .values()
+        .filter(|e| e.kin.as_deref() == Some(k.id.as_str()))
+        .collect();
+    let mut lines = vec![t!("glossary.kin.uses", tags = tag_names(&k.uses))];
+    if let Some(e) = members.iter().find(|e| !e.kin_effects.is_empty()) {
+        let only_kin = crate::data::EnemyDef {
+            effects: vec![],
+            ..(*e).clone()
+        };
+        lines.push(t!(
+            "glossary.kin.layer",
+            n = 1,
+            list = enemy_rules(&only_kin).join(&t!("glossary.sep"))
+        ));
+    }
+    lines.push(t!(
+        "glossary.kin.members",
+        list = members
+            .iter()
+            .map(|e| e.name.clone())
+            .collect::<Vec<_>>()
+            .join(&t!("glossary.sep_list"))
+    ));
+    Term {
+        id: format!("kin.{}", k.id),
+        kind: "kin",
+        name: k.name.clone(),
+        icon: k.icon.clone(),
+        text: k.desc.clone(),
+        family: None,
+        lines,
+        groups: vec![],
+        row: None,
+        see: k.uses.iter().map(|t| format!("tag.{}", t.id())).collect(),
+        links: None,
     }
 }
 

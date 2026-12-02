@@ -221,6 +221,9 @@
   "enemy.glass_thorn.name": "玻璃棘甲体",
   "enemy.spore_resonator.name": "孢子谐振株",
   "enemy.crystal_hound.name": "结晶猎犬",
+  "enemy.refraction_heart.name": "折光之心",
+  "kin.glass.name": "玻璃族",
+  "kin.glass.desc": "玻璃源里长出来的东西：进场先结一层护盾，伤害先打在盾上。护盾不处理掉，后面的伤害都白给。",
   "enemy.turbulence_eye.name": "紊流之眼",
   "enemy.mist_heart.name": "雾心",
   "facility.scrapyard.name": "废材站",
@@ -302,6 +305,8 @@
   "equip.tuning_fork.desc": "主动攻击附带 1 层 [震荡]。",
   "equip.spotter_scope.name": "观测镜",
   "equip.spotter_scope.desc": "对带 [标记] 的目标伤害 +20%。",
+  "equip.shield_breaker.name": "破盾器",
+  "equip.shield_breaker.desc": "打带 [护盾] 的目标伤害大增，先把盾敲开。",
   "equip.rift_ink.name": "裂隙墨水瓶",
   "equip.rift_ink.desc": "主动攻击附带 1 层 [侵蚀]。",
   "equip.capacitor.name": "储能电容",
@@ -658,9 +663,9 @@
   "unlock.threat.name": "威胁",
   "unlock.threat.hint": "地盘越亮，城底那个存在看得越清楚；来潮跟着它变强。",
   "record.glass_heart.did": "打下折光之心",
-  "record.glass_heart.got": "开放玻璃族第二层和第二个族",
+  "record.glass_heart.got": "开放随机地图的正式局",
   "unlock.layout.name": "重摆",
   "unlock.layout.hint": "建筑随便挪、收进库房、自动摆放，打了钉子的不动。",
-  "record.west_tide.did": "守住西街的第一次来潮",
-  "record.west_tide.got": "开放正式局"
+  "unlock.craft.name": "造装备",
+  "unlock.craft.hint": "工坊能造装备，也能把用不上的装备拆成零件。"
 }

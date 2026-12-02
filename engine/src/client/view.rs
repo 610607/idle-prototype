@@ -136,6 +136,24 @@ pub struct ItemView {
     pub writes: Vec<Tag>,
 }
 
+/// 工坊：能造的装备和拆装备换回的东西。
+#[derive(Serialize, Default)]
+pub struct CraftsView {
+    pub recipes: Vec<RecipeView>,
+    /// 拆一件装备换回多少（有能造装备的建筑时才能拆）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub salvage: Option<Resources>,
+}
+
+#[derive(Serialize)]
+pub struct RecipeView {
+    pub item: ItemView,
+    /// 在哪座建筑造（名字）。
+    pub facility: String,
+    pub cost: Resources,
+    pub affordable: bool,
+}
+
 #[derive(Serialize)]
 pub struct OpView {
     pub id: u32,
@@ -424,6 +442,14 @@ pub struct EnemyBrief {
     pub name: String,
     pub icon: String,
     pub writes: Vec<Tag>,
+    /// 哪一族（词条 `kin.<id>`）和族名。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kin_name: Option<String>,
+    /// 自己独有的规则（核心的），一条一句，带现在的数。族的规则在族的词条卡上。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -645,6 +671,9 @@ pub struct TripView {
     /// This trip is a one-off (出击 1 趟), not a lap of the standing route.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub once: bool,
+    /// 战报诊断 of the fight it stopped at or lost (阶段 6).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diagnosis: Option<crate::client::api::Diagnosis>,
 }
 
 #[derive(Serialize)]
@@ -1228,6 +1257,10 @@ pub struct View {
     pub inventory: Gated<Vec<ItemView>>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub sealed: Gated<Vec<ItemView>>,
+    /// 工坊造装备（`Command::Craft`）：自己地上能造装备的建筑给出的配方，和拆一件装备换回
+    /// 多少（`Command::Dismantle`）。没有能造装备的建筑时为空。
+    #[serde(skip_serializing_if = "Gated::closed")]
+    pub crafts: Gated<CraftsView>,
     /// 库房: buildings packed up (`mech::layout`), by facility id, in the order they went in.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub depot: Vec<String>,
@@ -1743,12 +1776,42 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
 fn enemy_brief(id: &str) -> EnemyBrief {
     let c = content();
     let e = &c.enemies[id];
+    let own = crate::data::EnemyDef {
+        kin_effects: vec![],
+        ..e.clone()
+    };
     EnemyBrief {
         id: id.into(),
         name: e.name.clone(),
         icon: e.icon.clone(),
         writes: e.writes(),
+        kin: e.kin.clone(),
+        kin_name: e
+            .kin
+            .as_deref()
+            .and_then(|k| c.kin(k))
+            .map(|k| k.name.clone()),
+        rules: crate::client::glossary::enemy_rules(&own),
     }
+}
+
+fn crafts_view(state: &GameState) -> CraftsView {
+    let mut recipes: Vec<RecipeView> = Vec::new();
+    for f in crate::mech::stash::crafters(state) {
+        for x in &f.crafts {
+            if recipes.iter().any(|r| r.item.id == x.item) {
+                continue;
+            }
+            recipes.push(RecipeView {
+                item: item_view(&x.item),
+                facility: f.name.clone(),
+                cost: x.cost.clone(),
+                affordable: state.cycle.resources.covers(&x.cost),
+            });
+        }
+    }
+    let salvage = (!recipes.is_empty()).then(|| balance().salvage.clone());
+    CraftsView { recipes, salvage }
 }
 
 fn trip_view(t: &Trip) -> TripView {
@@ -1794,6 +1857,7 @@ fn trip_view(t: &Trip) -> TripView {
             .collect(),
         deploy_secs: (t.deploy > 0).then_some(t.deploy),
         once: t.once.is_some(),
+        diagnosis: crate::client::api::trip_diagnosis(t),
     }
 }
 
@@ -2015,6 +2079,7 @@ pub fn build(
             sealed: Gated::new(open(System::Retire), || {
                 state.org.sealed.iter().map(|s| item_view(s)).collect()
             }),
+            crafts: Gated::new(open(System::Craft), CraftsView::default),
             depot: vec![],
             facilities: Gated::new(open(System::Build), Vec::new),
             tide: Gated::new(open(System::Threat), Vec::new),
@@ -2629,6 +2694,7 @@ pub fn build(
         sealed: Gated::new(open(System::Retire), || {
             state.org.sealed.iter().map(|s| item_view(s)).collect()
         }),
+        crafts: Gated::new(open(System::Craft), || crafts_view(state)),
         facilities,
         tide: Gated::new(open(System::Threat), || tide_view(tide)),
         pending,

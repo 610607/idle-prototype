@@ -97,7 +97,17 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
         stats: a.stats,
         skills: e.skills.clone(),
         orders,
-        effects: vec![],
+        // 族的行为规则和自己独有的规则（回合开始、护盾破裂时对自己做）。
+        effects: e
+            .rules()
+            .map(|(kin, s)| {
+                let src = match (kin, &e.kin) {
+                    (true, Some(k)) => Source::kin(k),
+                    _ => Source::enemy(&e.id),
+                };
+                (src, s.clone())
+            })
+            .collect(),
         start_tags: e.start_tags.clone(),
         deploy: Deploy::Field,
         entity: None,
@@ -259,6 +269,12 @@ struct Battle<'a> {
     row_uses: Vec<(usize, RowId, bool)>,
     /// Reactions each unit has made to the current action.
     reacted: Vec<u8>,
+    /// Damage the foes' shields took for them, and what got through to their HP (诊断：护盾
+    /// 没人处理).
+    absorbed: i32,
+    foe_hurt: i32,
+    /// Rounds that ended with a foe still behind a shield.
+    shield_rounds: u32,
 }
 
 fn pct(bp: i64) -> String {
@@ -296,6 +312,9 @@ impl<'a> Battle<'a> {
             tag_reactions: Vec::new(),
             row_uses: Vec::new(),
             reacted: Vec::new(),
+            absorbed: 0,
+            foe_hurt: 0,
+            shield_rounds: 0,
         }
     }
 
@@ -608,6 +627,8 @@ impl<'a> Battle<'a> {
                         vec![],
                     );
                 }
+                // A unit's own rules first (a core shields itself anew), then the tags that hurt.
+                self.round_rules();
                 self.dots();
                 if !self.side_alive(Side::Enemy) {
                     cleared = true;
@@ -680,6 +701,9 @@ impl<'a> Battle<'a> {
                     if !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
                         break;
                     }
+                }
+                if self.living(Side::Enemy).any(|u| self.units[u].shield > 0) {
+                    self.shield_rounds += 1;
                 }
                 if !self.side_alive(Side::Enemy) {
                     cleared = true;
@@ -846,6 +870,11 @@ impl<'a> Battle<'a> {
             consumed: self.consumed,
             warden_gain: self.warden_gain,
             reactions: self.tag_reactions,
+            shields: crate::mech::report::ShieldRead {
+                absorbed: self.absorbed,
+                hurt: self.foe_hurt,
+                rounds: self.shield_rounds,
+            },
             units,
             log: self.log,
         }

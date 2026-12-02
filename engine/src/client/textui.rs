@@ -83,6 +83,8 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Reroll
         | Command::PickDoctrine { .. }
         | Command::Equip { .. }
+        | Command::Craft { .. }
+        | Command::Dismantle { .. }
         | Command::Upgrade { .. }
         | Command::Heal { .. }
         | Command::SetMedLine { .. }
@@ -203,6 +205,12 @@ pub fn samples() -> Vec<Command> {
         Command::Seal {
             item: "item_id".into(),
             on: true,
+        },
+        Command::Craft {
+            item: "item_id".into(),
+        },
+        Command::Dismantle {
+            item: "item_id".into(),
         },
         Command::Lock {
             op: 2,
@@ -1505,6 +1513,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                         foes = foes_of(&v.tiles[st.tile as usize])
                     );
                 }
+                if let Some(d) = &trip.diagnosis {
+                    text += &t!("cli.route.diagnosis", text = d.text);
+                }
                 if !trip.healed_at.is_empty() {
                     let at: Vec<String> = trip.healed_at.iter().map(|x| board::label(*x)).collect();
                     text += &t!("cli.board.route_healed", tiles = at.join(" "));
@@ -1647,6 +1658,31 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             } else {
                 t!("cli.board.stash", n = stash.len(), list = list(&stash))
             },
+        );
+    }
+    // 工坊造装备、拆装备。
+    if v.shows(System::Craft) && !v.crafts.recipes.is_empty() {
+        let recipes: Vec<String> = v
+            .crafts
+            .recipes
+            .iter()
+            .map(|r| {
+                t!(
+                    "cli.board.recipe",
+                    item = r.item.name,
+                    cost = cost_text(&r.cost),
+                    desc = r.item.desc
+                )
+            })
+            .collect();
+        line(
+            &mut o,
+            t!(
+                "cli.board.crafts",
+                facility = v.crafts.recipes[0].facility,
+                list = recipes.join(&t!("cli.sep.item")),
+                salvage = v.crafts.salvage.as_ref().map(cost_text).unwrap_or_default()
+            ),
         );
     }
     // The reaction codex can open before research does (the tutorial's first reaction): then
@@ -1916,6 +1952,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         line(&mut o, t!("cli.board.upgrade_held", n = held));
     }
     if v.chapter_end.is_some() {
+        ledger(&mut o, e);
         records(&mut o, &v);
     }
     events(&mut o, &v, since);
@@ -1927,6 +1964,49 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     }
     next_lines(&mut o, &v);
     o
+}
+
+/// 收束前的整张反应表（教学关末尾，docs/design-v2-tutorial.md“教学关之后”）：这一局在用的
+/// 每一行按场合并排列出，碰出过的写次数（城市里的行写眼下几处在生效），没碰出过的战斗行只写
+/// 传闻。和图鉴同一份数据（词条的场合卡）。
+pub fn ledger(o: &mut String, e: &mut Engine) {
+    let g = e.glossary();
+    line(o, t!("cli.ledger.title"));
+    for term in g.terms.iter().filter(|x| x.kind == "at") {
+        for gr in &term.groups {
+            let rows: Vec<String> = gr
+                .rows
+                .iter()
+                .map(|r| {
+                    if !r.known {
+                        t!(
+                            "cli.ledger.rumor",
+                            rumor = r.rumor.clone().unwrap_or_default()
+                        )
+                    } else if r.hits == 0 {
+                        t!("cli.ledger.idle", name = r.name)
+                    } else if matches!(
+                        r.at,
+                        crate::data::Occasion::Tile
+                            | crate::data::Occasion::Adjacent
+                            | crate::data::Occasion::Stacked
+                    ) {
+                        t!("cli.ledger.live", name = r.name, n = r.hits)
+                    } else {
+                        t!("cli.ledger.hit", name = r.name, n = r.hits)
+                    }
+                })
+                .collect();
+            line(
+                o,
+                t!(
+                    "cli.ledger.group",
+                    at = gr.name,
+                    list = rows.join(&t!("cli.sep.item"))
+                ),
+            );
+        }
+    }
 }
 
 /// The organisation's 规章和档案: records kept, then the next one or two.
@@ -2430,14 +2510,20 @@ fn foes_of(tv: &crate::client::view::TileView) -> String {
         .iter()
         .flatten()
         .map(|en| {
+            let mut name = en.name.clone();
+            if let Some(k) = &en.kin_name {
+                name += &t!("cli.route.foe_kin", kin = k);
+            }
+            if !en.rules.is_empty() {
+                name += &t!(
+                    "cli.route.foe_rules",
+                    rules = en.rules.join(&t!("cli.sep.item"))
+                );
+            }
             if en.writes.is_empty() {
-                en.name.clone()
+                name
             } else {
-                t!(
-                    "cli.route.foe_tags",
-                    name = en.name,
-                    tags = tags(&en.writes)
-                )
+                t!("cli.route.foe_tags", name = name, tags = tags(&en.writes))
             }
         })
         .collect::<std::collections::BTreeSet<_>>()
@@ -2727,6 +2813,26 @@ fn pass_text(p: &SortiePreview) -> String {
             list = fights.join(&t!("cli.sep.list"))
         );
     }
+    // 护盾撑过的回合，和战报诊断。
+    let held: Vec<String> = p
+        .steps
+        .iter()
+        .filter(|s| s.shield_rounds > 0)
+        .map(|s| {
+            t!(
+                "cli.route.shield_item",
+                tile = s.label,
+                n = s.shield_rounds,
+                of = s.rounds.max(s.shield_rounds)
+            )
+        })
+        .collect();
+    if !held.is_empty() {
+        out += &t!("cli.route.shields", list = held.join(&t!("cli.sep.list")));
+    }
+    if let Some(d) = &p.diagnosis {
+        out += &t!("cli.route.diagnosis", text = d.text);
+    }
     out
 }
 
@@ -2970,6 +3076,31 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                         op: o.id,
                         item: Some(x.id.clone()),
                     },
+                });
+            }
+        }
+    }
+    // 工坊：造得起的装备，和仓库里能拆的装备。
+    if v.shows(System::Craft) {
+        for r in v.crafts.recipes.iter().filter(|r| r.affordable) {
+            m.push(Item {
+                label: t!(
+                    "cli.menu.craft",
+                    item = r.item.name,
+                    facility = r.facility,
+                    cost = cost_text(&r.cost),
+                    desc = r.item.desc
+                ),
+                cmd: Command::Craft {
+                    item: r.item.id.clone(),
+                },
+            });
+        }
+        if let Some(gain) = &v.crafts.salvage {
+            for x in v.inventory.iter() {
+                m.push(Item {
+                    label: t!("cli.menu.dismantle", item = x.name, gain = cost_text(gain)),
+                    cmd: Command::Dismantle { item: x.id.clone() },
                 });
             }
         }

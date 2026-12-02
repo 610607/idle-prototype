@@ -68,6 +68,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         research_count: 0,
         rerolls: 0,
         reactions: Default::default(),
+        rows_hit: Default::default(),
         armory: Default::default(),
         med_short: false,
         unlocks: None,
@@ -333,9 +334,10 @@ pub fn cycle_results(state: &GameState) -> CycleResults {
     }
 }
 
-/// Leave a fixed map whose ending was reached: the cycle ends (nothing to bank: the tutorial
-/// scores nothing) and the next one starts at the map choice, random maps, everything open,
-/// founded departments in place (`seat_departments` in `choose_map`). Kept specials stay kept.
+/// Leave a fixed map whose ending was reached: the cycle is collapsed like any other (its
+/// results banked, the marked operative carried, sealed items kept; 阶段 6) and the next one
+/// starts at the map choice, random maps, everything open, founded departments in place
+/// (`seat_departments` in `choose_map`). Kept specials stay kept.
 pub fn leave_map(state: &mut GameState) -> Result<(), String> {
     if state.cycle.phase != Phase::Active {
         return Err(t!("err.cycle_not_started"));
@@ -344,10 +346,6 @@ pub fn leave_map(state: &mut GameState) -> Result<(), String> {
         return Err(t!("err.map_not_done"));
     }
     let map = state.cycle.map.clone().unwrap_or_default();
-    state.org.cycles += 1;
-    let pv = previews(&mut state.rng);
-    let next = state.cycle.number + 1;
-    state.cycle = empty_cycle(next, pv);
     state.event(
         EventKind::Info,
         txt!("event.map_left", map = l10n::name("map", &map)),
@@ -355,7 +353,8 @@ pub fn leave_map(state: &mut GameState) -> Result<(), String> {
         None,
         None,
     );
-    Ok(())
+    // 离开教学关就是一次收束（阶段 6）：结算成果，带走标好的一人，封存的装备留给组织。
+    collapse(state)
 }
 
 /// 收束防线: bank this cycle's results and start choosing the next map.

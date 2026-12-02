@@ -61,10 +61,11 @@
     { "id": "retire", "gates": ["retire"], "when": "never" },
     { "id": "threat", "gates": ["threat"], "when": "never" },
     { "id": "layout", "gates": ["layout"], "when": "never" },
+    { "id": "craft", "gates": ["craft"], "when": "never" },
     { "id": "collapse", "gates": ["collapse", "score", "org_level"], "when": "never" }
   ],
   "ungated_facilities": [],
-  "records": [{ "id": "west_tide" }, { "id": "glass_heart" }],
+  "records": [{ "id": "glass_heart" }],
   "profiles": {
     "default": { "all": true },
     "tutorial": {

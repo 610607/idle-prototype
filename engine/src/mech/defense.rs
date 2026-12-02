@@ -273,6 +273,11 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
         });
     }
     state.cycle.tile_mut(tile).last_surge = Some(held);
+    if state.tide_log.is_none() {
+        for m in &setup.muster {
+            *state.cycle.rows_hit.entry(m.row.id.clone()).or_insert(0) += 1;
+        }
+    }
     if let Some(tr) = state.trace.as_mut() {
         tr.push(crate::mech::state::Trace::Surge {
             t: state.time,

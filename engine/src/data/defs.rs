@@ -262,6 +262,7 @@ pub fn of_enemy(e: &EnemyDef) -> EntityDef {
         start_tags: e.start_tags.clone(),
         backing: None,
     });
+    d.effects = e.rules().map(|(_, s)| s.clone()).collect();
     d
 }
 

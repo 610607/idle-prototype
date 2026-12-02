@@ -232,7 +232,9 @@ impl Sentence {
                 | Outcome::Spread { tag }
                 | Outcome::Switch(Switch::Absorb { tag })
                 | Outcome::Convert { to: tag, .. } => v.push(*tag),
-                Outcome::Add { q: Qty::Shield, .. } => v.extend(Tag::backed_by(Gauge::Shield)),
+                Outcome::Add { q: Qty::Shield, .. } | Outcome::Set { q: Qty::Shield, .. } => {
+                    v.extend(Tag::backed_by(Gauge::Shield))
+                }
                 Outcome::Amplify { .. } => v.extend(Tag::stacking()),
                 _ => {}
             }

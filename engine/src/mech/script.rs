@@ -165,6 +165,15 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     if let Some(x) = &g.item {
         state.cycle.stash(x);
     }
+    let draw: Vec<String> = g
+        .draw
+        .iter()
+        .filter(|d| !state.cycle.holds_doctrine(d))
+        .cloned()
+        .collect();
+    if !draw.is_empty() {
+        state.cycle.research_offers = draw;
+    }
     if let Some(f) = &g.depot {
         state.cycle.into_depot(f);
     }

@@ -125,6 +125,68 @@ impl<'a> Battle<'a> {
         }
     }
 
+    /// 回合开始时单位自己的规则（敌人的族、核心的独有规则）：再生以外的、听回合开始的句式，
+    /// 按身上的先后对自己做（清标签、结护盾、挂标签），每个单位一行日志。
+    pub(super) fn round_rules(&mut self) {
+        let regen = |o: &Then| {
+            matches!(
+                o,
+                Then::Heal {
+                    of: Of::MaxHp,
+                    scale: None,
+                    per: Per::Once,
+                    to: Rel::Own,
+                    ..
+                }
+            )
+        };
+        for i in 0..self.units.len() {
+            if !self.units[i].alive || self.units[i].support {
+                continue;
+            }
+            let round = Ev::of(Event::new(EventKind::RoundStart).on(i));
+            let rules: Vec<(&'a Source, &'a Sentence)> = self
+                .heard(Ear::On, &round)
+                .filter(|(_, _, s)| !s.then.iter().all(regen))
+                .map(|(_, src, s)| (src, s))
+                .collect();
+            for (src, s) in rules {
+                let mut cx = Cx::new(Mode::Rule, i, i).from(src);
+                self.perform(&mut cx, &s.then);
+                self.rule_line(&mut cx, "battle.log.rule_round", None);
+            }
+        }
+    }
+
+    /// 一个单位自己的规则做完了：写一行日志（做了什么），返回这一行的编号。
+    pub(super) fn rule_line(&mut self, cx: &mut Cx, key: &str, cause: Option<u32>) -> Option<u32> {
+        if cx.bits.is_empty() || !self.rec() {
+            return None;
+        }
+        let u = cx.main;
+        let src = cx.src();
+        let parts = std::mem::take(&mut cx.bits).join(&t!("battle.sep.comma"));
+        let text = t!(
+            key,
+            name = self.units[u].name,
+            src = src.name(),
+            parts = parts
+        );
+        let tags = cx.applied.clone();
+        Some(self.push(
+            LogKind::Facility,
+            cause,
+            cx.depth,
+            Some(u),
+            Some(u),
+            Some(&src.label()),
+            0,
+            text,
+            None,
+            tags,
+        ))
+    }
+
     /// One condition of a sentence or an order, for the unit `own` that carries it.
     pub(super) fn holds(&self, own: usize, ev: &Ev, c: &Check) -> bool {
         let has = |u: Option<usize>, tag: Tag| u.is_some_and(|u| self.units[u].tags[tag.idx()] > 0);
@@ -605,6 +667,9 @@ impl<'a> Battle<'a> {
             let absorbed = self.units[d].shield.min(rem);
             self.units[d].shield -= absorbed;
             rem -= absorbed;
+            if self.units[d].side == Side::Enemy {
+                self.absorbed += absorbed;
+            }
             if self.units[d].shield == 0 {
                 if let Some(t) = shield_tag() {
                     self.units[d].tags[t.idx()] = 0;
@@ -614,6 +679,9 @@ impl<'a> Battle<'a> {
         }
         self.units[d].hp -= rem;
         self.units[d].taken += rem;
+        if self.units[d].side == Side::Enemy {
+            self.foe_hurt += rem.max(0);
+        }
         if let Some(a) = attacker {
             self.units[a].dealt += dmg;
         }
@@ -644,6 +712,41 @@ impl<'a> Battle<'a> {
                     .by(attacker)
                     .event(EventKind::ShieldBroken, None, broke);
                 self.perform(&mut cx, &s.then);
+            }
+            // 自己的规则（核心盾破时挂满震荡）：对自己做；挂上的标签算是打破护盾的人挂的，
+            // 照反应表和他那一方已有的标签碰。
+            let rules: Vec<(&'a Source, &'a Sentence)> = self
+                .heard(Ear::On, &ev)
+                .filter(|(_, _, s)| {
+                    !s.then.iter().any(|o| {
+                        matches!(
+                            o,
+                            Then::Hurt {
+                                to: Rel::Attacker,
+                                ..
+                            }
+                        )
+                    })
+                })
+                .map(|(_, src, s)| (src, s))
+                .collect();
+            for (src, s) in rules {
+                let mut cx = Cx::new(Mode::Rule, d, d)
+                    .from(src)
+                    .by(attacker)
+                    .at(None, 1)
+                    .event(EventKind::ShieldBroken, None, broke);
+                self.perform(&mut cx, &s.then);
+                let applied = cx.applied.clone();
+                let id = self.rule_line(&mut cx, "battle.log.rule_broken", None);
+                if let Some(a) = attacker.filter(|a| self.units[*a].side != self.units[d].side) {
+                    let side = self.units[a].side;
+                    let (consumed, _) =
+                        self.tag_reactions(side, a, d, &applied, id.unwrap_or(0), 2);
+                    if !consumed.is_empty() {
+                        self.note_consumed(a, &consumed, id.unwrap_or(0), 2);
+                    }
+                }
             }
         }
         rem

@@ -26,17 +26,23 @@
 
   { "id": "mist_crawler", "icon": "enemy-tendril", "terrain": "rift", "rings": [2, 5], "row": "front",
     "base": { "hp": 80, "atk": 13, "def": 4, "spd": 11, "ap": 1, "pp": 0 }, "skills": ["rift_lash"] },
-  { "id": "refract_moth", "icon": "enemy-bird", "terrain": "rift", "rings": [2, 6], "row": "back",
+  { "id": "refract_moth", "icon": "enemy-bird", "kin": "glass", "terrain": "rift", "rings": [2, 6], "row": "back",
     "base": { "hp": 56, "atk": 14, "def": 3, "spd": 15, "ap": 1, "pp": 0 }, "skills": ["watcher_gaze", "crow_snipe"] },
   { "id": "arc_orb", "icon": "enemy-wisp", "terrain": "rift", "rings": [2, 7], "row": "back",
     "base": { "hp": 62, "atk": 14, "def": 3, "spd": 14, "ap": 1, "pp": 0 }, "skills": ["static_bolt"] },
-  { "id": "glass_thorn", "icon": "enemy-construct", "terrain": "rift", "rings": [3, 7], "row": "front",
+  { "id": "glass_thorn", "icon": "enemy-construct", "kin": "glass", "terrain": "rift", "rings": [3, 7], "row": "front",
     "base": { "hp": 170, "atk": 14, "def": 12, "spd": 8, "ap": 1, "pp": 0 }, "skills": ["claw"], "start_tags": [["fortify", 2]] },
   { "id": "spore_resonator", "icon": "enemy-spore", "terrain": "rift", "rings": [3, 7], "row": "back",
     "base": { "hp": 70, "atk": 13, "def": 4, "spd": 10, "ap": 1, "pp": 0 }, "skills": ["spore_chorus", "rift_lash"] },
-  { "id": "crystal_hound", "icon": "enemy-beast", "terrain": "rift", "rings": [4, 7], "row": "front",
+  { "id": "crystal_hound", "icon": "enemy-beast", "kin": "glass", "terrain": "rift", "rings": [4, 7], "row": "front",
     "base": { "hp": 140, "atk": 18, "def": 7, "spd": 15, "ap": 1, "pp": 0 }, "skills": ["frenzy", "rift_lash"] },
 
+  { "id": "refraction_heart", "icon": "sp-core", "kin": "glass", "terrain": "core", "rings": [7, 7], "row": "back",
+    "base": { "hp": 340, "atk": 8, "def": 6, "spd": 7, "ap": 1, "pp": 0 }, "skills": ["claw"],
+    "effects": [
+      { "when": "round_start", "who": "own", "do": [{ "verb": "set", "q": "stacks", "tags": ["shock"] }, { "verb": "set", "q": "shield", "bp": 2500, "of": "max_hp" }] },
+      { "when": "shield_broken", "who": "own", "do": [{ "verb": "add", "q": "stacks", "tag": "shock", "n": 3, "to": "own" }] }
+    ] },
   { "id": "turbulence_eye", "icon": "enemy-eye", "terrain": "core", "rings": [7, 7], "row": "back",
     "base": { "hp": 420, "atk": 20, "def": 10, "spd": 12, "ap": 2, "pp": 0 }, "skills": ["turbulence_storm", "static_bolt"] },
   { "id": "mist_heart", "icon": "enemy-spore", "terrain": "core", "rings": [7, 7], "row": "back",

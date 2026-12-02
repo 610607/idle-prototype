@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 33;
+pub const SAVE_VERSION: u32 = 34;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -440,6 +440,12 @@ pub struct TileResult {
     /// Fought with something passing a building of ours gave (`Station::boosted`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub boosted: bool,
+    /// What the foes' shields did in this fight (诊断“护盾没人处理”).
+    #[serde(
+        default,
+        skip_serializing_if = "crate::mech::report::ShieldRead::is_empty"
+    )]
+    pub shields: crate::mech::report::ShieldRead,
 }
 
 /// One tile of a planned trip in walking order, with the party's health after it (整圈连算:
@@ -496,6 +502,12 @@ pub struct Trip {
     /// How the turned-down fight would have ended.
     #[serde(default)]
     pub stop_outcome: Option<Outcome>,
+    /// What the foes' shields did in the turned-down fight (诊断“护盾没人处理”).
+    #[serde(
+        default,
+        skip_serializing_if = "crate::mech::report::ShieldRead::is_empty"
+    )]
+    pub stop_shields: crate::mech::report::ShieldRead,
     /// A hard fight (`Command::Assault`): every tile fought, a loss always sends the squad to rest.
     #[serde(default)]
     pub forced: bool,
@@ -739,6 +751,9 @@ pub struct Cycle {
     /// Tag reactions set off this cycle, by id.
     #[serde(default)]
     pub reactions: BTreeMap<String, u32>,
+    /// 路过、守城的行这一局生效了几次（反应表的“给”行，按 id；收束前的整张反应表读它）。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rows_hit: BTreeMap<String, u32>,
     /// 军械 levels this cycle, by track id.
     #[serde(default)]
     pub armory: BTreeMap<String, Track>,

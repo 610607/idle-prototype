@@ -94,6 +94,10 @@ pub enum SourceKind {
     /// A building entering a defence with its origin tag (反应表的守城行): its log lines name the
     /// building.
     Building,
+    /// 敌人的族的行为规则（`world.json` 的 `kins`）：日志写族名。
+    Kin,
+    /// 敌人自己独有的规则（核心）：日志写敌人的名字。
+    Enemy,
 }
 
 impl Default for Source {
@@ -139,6 +143,18 @@ impl Source {
             id: id.to_string(),
         }
     }
+    pub fn kin(id: &str) -> Source {
+        Source {
+            kind: SourceKind::Kin,
+            id: id.to_string(),
+        }
+    }
+    pub fn enemy(id: &str) -> Source {
+        Source {
+            kind: SourceKind::Enemy,
+            id: id.to_string(),
+        }
+    }
     pub fn building(id: &str) -> Source {
         Source {
             kind: SourceKind::Building,
@@ -166,6 +182,11 @@ impl Source {
                 .facility(&self.id)
                 .map(|f| f.name.clone())
                 .unwrap_or_else(|| self.label()),
+            SourceKind::Kin => c
+                .kin(&self.id)
+                .map(|k| k.name.clone())
+                .unwrap_or_else(|| self.label()),
+            SourceKind::Enemy => t!("battle.own_rule"),
         }
     }
     /// The `source` field of a log entry, spelled as it always was.
@@ -175,6 +196,8 @@ impl Source {
             SourceKind::Doctrine => format!("doctrine:{}", self.id),
             SourceKind::Facility | SourceKind::Building => format!("fac:{}", self.id),
             SourceKind::Site => self.id.clone(),
+            SourceKind::Kin => format!("kin:{}", self.id),
+            SourceKind::Enemy => format!("enemy:{}", self.id),
         }
     }
 }
@@ -342,9 +365,44 @@ pub struct BattleReport {
     /// Tag reactions set off, by id (prototype rule; empty unless a side holds `tag_reactions`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reactions: Vec<(String, u32)>,
+    /// What the foes' shields did in this fight (战报诊断“护盾没人处理”、预演里“护盾撑过的回合”).
+    #[serde(default, skip_serializing_if = "ShieldRead::is_empty")]
+    pub shields: ShieldRead,
     pub units: Vec<UnitReport>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub log: Vec<LogEntry>,
+}
+
+/// 敌人的护盾在一场里做了什么：替他们挡下的伤害、打进他们血量的伤害、结束时还有敌人在
+/// 护盾后面的回合数。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShieldRead {
+    pub absorbed: i32,
+    pub hurt: i32,
+    pub rounds: u32,
+}
+
+impl ShieldRead {
+    pub fn is_empty(&self) -> bool {
+        self.absorbed == 0 && self.rounds == 0
+    }
+
+    /// 诊断（战报和预演，阶段 6）：没打赢的一场里，敌人的护盾挡下了我方至少 `balance.json`
+    /// 的 `diagnose_shield_bp` 的伤害：护盾没人处理。返回挡下的万分比。
+    pub fn unanswered(&self, won: bool) -> Option<i32> {
+        let bp = self.share_bp();
+        (!won && self.absorbed > 0 && bp >= balance().diagnose_shield_bp).then_some(bp)
+    }
+
+    /// 我方打出去的伤害里，被敌人的护盾挡下的万分比。
+    pub fn share_bp(&self) -> i32 {
+        let all = self.absorbed as i64 + self.hurt as i64;
+        if all <= 0 {
+            0
+        } else {
+            (self.absorbed as i64 * 10_000 / all) as i32
+        }
+    }
 }
 
 impl BattleReport {

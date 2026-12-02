@@ -751,25 +751,45 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         let tv = &v.tiles[at(l) as usize];
         assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
     }
-    // The first tide held ends the map: the record is kept, the way on to a formal run is
-    // first in the menu.
-    e.state.cycle.stats.surges_held += 1;
+    // The first tide held opens chapter four: the glass source in the north, the map is not
+    // over yet.
+    idle_engine::mech::script::fire_through(&mut e.state, "tide_held");
+    t += 10;
+    e.advance(t);
+    let v = e.view();
+    assert!(v.chapter_end.is_none());
+    for l in ["G5", "H5", "I5", "G6", "H6", "I6"] {
+        let tv = &v.tiles[at(l) as usize];
+        assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
+    }
+    // The core won ends the map: the record is kept, the whole reaction table is laid out on the
+    // board, collapsing is open and the way on to a formal run is first in the menu.
+    e.state.cycle.unlocks.as_mut().unwrap().won.insert(at("H5"));
     t += 10;
     e.advance(t);
     let v = e.view();
     assert!(v.chapter_end.is_some());
+    assert!(v.shows(idle_engine::data::unlocks::System::Collapse));
     let records: Vec<(&str, bool)> = v.records.iter().map(|r| (r.id.as_str(), r.done)).collect();
-    assert_eq!(records, [("west_tide", true), ("glass_heart", false)]);
-    assert!(e.state.org.records.contains("west_tide"));
+    assert_eq!(records, [("glass_heart", true)]);
+    assert!(e.state.org.records.contains("glass_heart"));
+    let text = textui::board(&mut e, T0, &opts);
+    assert!(text.contains(&idle_engine::t!("cli.ledger.title")));
     let items = textui::menu(&mut e, &opts);
     assert!(matches!(items[0].cmd, Command::LeaveMap));
+    let exp = e.state.org.exp;
     e.command(&Command::LeaveMap).unwrap();
     let v = e.view();
     assert_eq!(v.phase, idle_engine::mech::state::Phase::ChoosingMap);
     assert_eq!(v.previews.len(), 3);
-    assert_eq!(v.records.len(), 2, "the page stays with the organisation");
+    assert_eq!(v.records.len(), 1, "the page stays with the organisation");
+    assert!(
+        e.state.org.exp >= exp,
+        "leaving banks the cycle like a collapse"
+    );
+    assert_eq!(e.state.org.history.len(), 1);
     let text = textui::board(&mut e, T0, &opts);
-    assert!(text.contains(&idle_engine::l10n::tr("record.west_tide.did")));
+    assert!(text.contains(&idle_engine::l10n::tr("record.glass_heart.did")));
     // The formal run: a random map, everything open, the dispatch office in place for free.
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     assert!(e.state.cycle.unlocks.is_none());
@@ -789,7 +809,7 @@ fn the_tutorial_cannot_be_left_before_the_gate() {
     );
     let v = e.view();
     let records: Vec<(&str, bool)> = v.records.iter().map(|r| (r.id.as_str(), r.done)).collect();
-    assert_eq!(records, [("west_tide", false), ("glass_heart", false)]);
+    assert_eq!(records, [("glass_heart", false)]);
     // A random-map game has no page until something is kept.
     let mut r = Engine::new(0, T0, "test");
     r.command(&Command::ChooseMap { index: 0 }).unwrap();
@@ -878,7 +898,7 @@ fn the_tutorial_has_room_for_one_formal_district() {
 }
 
 /// Chapter three's end (`chapter3_eve`): the scripted tide comes when it said, the medic and the
-/// west's defences hold it, the chapter is over. Without anyone stationed and without the
+/// west's defences hold it, chapter four opens. Without anyone stationed and without the
 /// barricade and outpost it is lost, and it comes again until one is held.
 #[test]
 fn the_first_tide_comes_on_time_and_ends_chapter_three() {
@@ -896,8 +916,10 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     e.advance(planned[0].at + 1);
     assert_eq!(e.state.cycle.stats.surges_held, 1);
     assert!(e.state.cycle.script.as_ref().unwrap().tides.is_empty());
-    assert!(e.view().chapter_end.is_some());
+    assert!(e.view().chapter_end.is_none());
     assert!(idle_engine::mech::script::fired(&e.state, "tide_held"));
+    assert!(e.view().shows(idle_engine::data::unlocks::System::Craft));
+    assert!(e.view().tiles[at("H5") as usize].revealed);
     // Nobody stationed and no defence buildings: lost, and again a while later.
     let mut bare = Engine::scene("chapter3_eve", T0, "test").unwrap();
     let ops: Vec<u32> = bare.state.cycle.operatives().map(|o| o.id.0).collect();

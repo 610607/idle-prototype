@@ -594,6 +594,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     let mut stopped_at = None;
     let mut stop_report = None;
     let mut stop_outcome = None;
+    let mut stop_shields = crate::mech::report::ShieldRead::default();
     let mut patrolled = 0i64;
     if forced {
         if let Some(s) = state.squad_mut(squad_id) {
@@ -650,6 +651,9 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 };
                 passed.push(r.id.clone());
                 passed_at.push((tile, r.id.clone()));
+                if state.tide_log.is_none() {
+                    *state.cycle.rows_hit.entry(r.id.clone()).or_insert(0) += 1;
+                }
                 healed |= pass_by(p, &mut party, &mut foe_gifts);
                 if p.then
                     .contains(&crate::data::sentence::Outcome::Switch(Switch::Bank))
@@ -705,6 +709,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             // fight the squad would have lost). Keep why, once per wall.
             stopped_at = Some(tile);
             stop_outcome = Some(report.outcome);
+            stop_shields = report.shields;
             // The same fight as last time (same wall, nothing fought before it, same health)
             // keeps its report number. Reports are not saved, so after a load (or once the
             // buffer dropped it) the report is put back under that number: whether a game was
@@ -791,6 +796,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 rounds: report.rounds,
                 report: None,
                 boosted,
+                shields: report.shields,
             });
         } else {
             let mut rec = input.clone();
@@ -803,6 +809,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 rounds: report.rounds,
                 report: Some(rid),
                 boosted,
+                shields: report.shields,
             });
             outcome = report.outcome;
             let y = report.yield_bp as i64;
@@ -851,6 +858,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         stopped_at,
         stop_report,
         stop_outcome,
+        stop_shields,
         forced,
         patrol,
         hp: party.into_iter().map(|m| (m.id, m.hurt)).collect(),

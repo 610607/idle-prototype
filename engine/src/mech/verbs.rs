@@ -45,6 +45,9 @@ pub(super) enum Mode {
     Consumed,
     /// 守城时入场的建筑，每打完一波对一名还站着的守军（主对象）做的（反应表守城行的 `do`）。
     Mend,
+    /// 一个单位自己的规则（敌人的族、核心的独有规则）在回合开始、护盾破裂时对自己做的：
+    /// 挂标签、清标签、结护盾。
+    Rule,
 }
 
 /// 一次执行的场合，连同执行攒下的结果（发事件的地方读回去拼日志）。
@@ -141,7 +144,7 @@ impl<'a> Cx<'a> {
         }
     }
 
-    fn src(&self) -> Source {
+    pub(super) fn src(&self) -> Source {
         self.src.cloned().unwrap_or_default()
     }
 }
@@ -268,6 +271,15 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
             } else {
                 cx.bits
                     .push(t!("battle.react.shield", name = b.units[t].name, n = s));
+            }
+        }
+        // 自己的规则结的护盾。
+        Qty::Shield if cx.mode == Mode::Rule => {
+            let t = cx.main;
+            let amt = share(b, cx, of.expect("checked on load"), *bp, t, 1) as i32;
+            let s = b.give_shield(cx.actor, t, amt);
+            if s > 0 {
+                cx.bits.push(t!("battle.rule.shield", n = s));
             }
         }
         // 入场时带的护盾（像开场的标签一样不记日志）。
@@ -419,6 +431,16 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
                 b.add_tag(t, tag, n, None, 0, false);
             }
         }
+        Mode::Rule => {
+            if matches!(to, Rel::Own | Rel::Main) {
+                let k = b.add_tag(t, tag, n, cx.cause, cx.depth, false);
+                if k > 0 {
+                    cx.applied.push(tag);
+                    cx.bits
+                        .push(t!("battle.rule.apply", n = k, tag = tag.name()));
+                }
+            }
+        }
         Mode::OnHit => {
             if to == Rel::Main && b.add_tag(t, tag, n, cx.cause, 1, true) > 0 {
                 cx.applied.push(tag);
@@ -434,19 +456,40 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
 }
 
 fn set(b: &mut Battle, cx: &mut Cx, o: &Then) {
-    let Then::Set { tags, n, .. } = o else {
+    let Then::Set {
+        q, tags, n, bp, of, ..
+    } = o
+    else {
         return;
     };
-    if !matches!(cx.mode, Mode::Row | Mode::Mend) {
+    if !matches!(cx.mode, Mode::Row | Mode::Mend | Mode::Rule) {
         return;
     }
     let t = cx.main;
+    // 补满护盾：设成这么多，多了也压回去。
+    if *q == Qty::Shield {
+        let want = share(b, cx, of.expect("checked on load"), *bp, t, 1) as i32;
+        if !b.units[t].alive || want <= 0 {
+            return;
+        }
+        let before = b.units[t].shield;
+        b.units[t].shield = 0;
+        let s = b.give_shield(cx.actor, t, want);
+        if cx.mode == Mode::Rule && s != before {
+            cx.bits.push(t!("battle.rule.shield_set", n = s));
+        }
+        return;
+    }
     for tag in tags {
         let k = b.units[t].tags[tag.idx()];
         if k > *n {
             b.units[t].tags[tag.idx()] = *n;
             cx.consumed.push((*tag, k - n));
             cx.n += k - n;
+            if cx.mode == Mode::Rule {
+                cx.bits
+                    .push(t!("battle.rule.clear", n = k - n, tag = tag.name()));
+            }
         }
     }
 }

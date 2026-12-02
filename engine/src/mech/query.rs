@@ -961,6 +961,18 @@ impl Cycle {
             .find(|e| self.def_of(*e) == def)
     }
 
+    /// Take an item out of the stash for good (拆掉): the first of that kind in stash order.
+    /// Returns whether there was one.
+    pub fn unstash(&mut self, def: &str) -> bool {
+        match self.stashed(def) {
+            Some(id) => {
+                self.entities.remove(id);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Take off what an operative carries: it goes to the end of the stash.
     pub fn unequip(&mut self, op: u32) {
         if let Some(old) = self.operative(op).and_then(|o| self.worn(o)) {

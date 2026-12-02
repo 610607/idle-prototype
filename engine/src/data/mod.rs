@@ -601,9 +601,42 @@ pub struct EnemyDef {
     pub skills: Vec<String>,
     #[serde(default)]
     pub start_tags: Vec<(Tag, i32)>,
+    /// 哪一族（`world.json` 的 `kins`）：带着这一族的行为规则（[`KinDef::layers`]）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kin: Option<String>,
+    /// 自己独有的规则（句式，核心的“每回合重新结盾”这一类）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<Sentence>,
+    /// 读入时从它的族抄过来的行为规则（第一层）。
+    #[serde(skip)]
+    pub kin_effects: Vec<Sentence>,
+}
+
+/// 敌人的一族（`world.json` 的 `kins`，阶段 6“敌人分族”）：惯用的标签和逐层的行为规则。
+/// 现在每一族只写了第一层，这一族的敌人都带着它；深层留给正式局。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct KinDef {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub desc: String,
+    pub icon: String,
+    /// 惯用的标签（只是给玩家看的：这一族的敌人常带什么）。
+    pub uses: Vec<Tag>,
+    /// 行为规则，一层一段（句式），第一层在前。
+    pub layers: Vec<Vec<Sentence>>,
 }
 
 impl EnemyDef {
+    /// 带进战斗的规则：族的（第一层），再是自己独有的。
+    pub fn rules(&self) -> impl Iterator<Item = (bool, &Sentence)> {
+        self.kin_effects
+            .iter()
+            .map(|s| (true, s))
+            .chain(self.effects.iter().map(|s| (false, s)))
+    }
+
     pub fn writes(&self) -> Vec<Tag> {
         let c = content();
         let mut v: Vec<Tag> = self.start_tags.iter().map(|(t, _)| *t).collect();
@@ -611,6 +644,9 @@ impl EnemyDef {
             if let Some(sk) = c.skills.get(s) {
                 v.extend(sk.writes());
             }
+        }
+        for (_, s) in self.rules() {
+            v.extend(s.writes());
         }
         dedup(v)
     }
@@ -683,8 +719,19 @@ pub struct FacilityDef {
     /// Stands with the defenders of surges within `radius` (one per facility kind per battle).
     #[serde(default)]
     pub fixture: Option<FixtureDef>,
+    /// 造装备（`Command::Craft`，阶段 6“工坊造破盾器”）：自己地上有这座建筑时能造的装备和价钱。
+    /// 有这一项的建筑也能拆装备（`Command::Dismantle`）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crafts: Vec<CraftDef>,
     #[serde(default)]
     pub desc: String,
+}
+
+/// 一样能造的装备：哪一件、花多少。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CraftDef {
+    pub item: String,
+    pub cost: Resources,
 }
 
 /// A facility in a defence battle: cannot be hit and has no turn of its own; it only reacts with
@@ -926,6 +973,8 @@ pub struct RuleDef {
 struct WorldFile {
     district_traits: Vec<String>,
     rift_kinds: Vec<RiftKindDef>,
+    #[serde(default)]
+    kins: Vec<KinDef>,
     modifiers: Vec<ModifierDef>,
     specials: Vec<SpecialDef>,
     policies: Vec<PolicyDef>,
@@ -958,6 +1007,8 @@ pub struct Balance {
     /// 守城时医疗类建筑每打完一波给守军回的血（最大生命的万分比；守城行读它，
     /// `{"balance": "defend_heal_bp"}`）。
     pub defend_heal_bp: i32,
+    /// 战报诊断“护盾没人处理”：输了的一场里，敌人的护盾挡下了我方伤害的至少这么多（万分比）。
+    pub diagnose_shield_bp: i32,
     /// Militia workers per extra militia unit in a surge (max 3 units).
     pub militia_per_unit: i32,
     pub surge_interval: i64,
@@ -1847,6 +1898,8 @@ pub struct Content {
     pub mixed: Vec<MixedDef>,
     pub district_traits: Vec<String>,
     pub rift_kinds: Vec<RiftKindDef>,
+    /// 敌人的族（`world.json` 的 `kins`）。
+    pub kins: Vec<KinDef>,
     pub modifiers: Vec<ModifierDef>,
     pub specials: Vec<SpecialDef>,
     pub policies: Vec<PolicyDef>,
@@ -1885,6 +1938,9 @@ impl Content {
     }
     pub fn profession_index(&self, id: &str) -> Option<usize> {
         self.professions.iter().position(|p| p.id == id)
+    }
+    pub fn kin(&self, id: &str) -> Option<&KinDef> {
+        self.kins.iter().find(|k| k.id == id)
     }
     pub fn modifier(&self, id: &str) -> Option<&ModifierDef> {
         self.modifiers.iter().find(|m| m.id == id)
@@ -2083,7 +2139,7 @@ fn load() -> Content {
     let counters: Vec<counters::CounterRule> = parse("counters.json");
     let start: start::Start = parse("start.json");
     let mut classes: Vec<ClassDef> = parse("classes.json");
-    let enemies: Vec<EnemyDef> = parse("enemies.json");
+    let mut enemies: Vec<EnemyDef> = parse("enemies.json");
     let mut facilities: Vec<FacilityDef> = parse("facilities.json");
     let mut shared: Vec<String> = Vec::new();
     if let Some(o) = OVERLAY.get() {
@@ -2094,6 +2150,16 @@ fn load() -> Content {
     }
     let prof: ProfessionsFile = parse("professions.json");
     let world: WorldFile = parse("world.json");
+    // 族的行为规则（第一层）抄到这一族的每个敌人身上。
+    for e in &mut enemies {
+        if let Some(k) = e
+            .kin
+            .as_ref()
+            .and_then(|k| world.kins.iter().find(|x| &x.id == k))
+        {
+            e.kin_effects = k.layers.first().cloned().unwrap_or_default();
+        }
+    }
     let balance: Balance = serde_json::from_value(balance_value())
         .unwrap_or_else(|e| panic!("content/balance.json: {e}"));
     // A number in the reaction table may be written as the name of a top-level number of
@@ -2160,6 +2226,7 @@ fn load() -> Content {
         mixed: prof.mixed,
         district_traits: world.district_traits,
         rift_kinds: world.rift_kinds,
+        kins: world.kins,
         modifiers: world.modifiers,
         specials: world.specials,
         policies: world.policies,
@@ -2329,6 +2396,10 @@ fn localize(c: &mut Content) {
     }
     for e in c.enemies.values_mut() {
         e.name = text("enemy", &e.id, "name");
+    }
+    for k in &mut c.kins {
+        k.name = text("kin", &k.id, "name");
+        k.desc = text("kin", &k.id, "desc");
     }
     for f in &mut c.facilities {
         if probe(&f.id) {
@@ -2716,6 +2787,38 @@ pub fn validate() -> Vec<String> {
                 ));
             }
         }
+        if let Some(k) = &e.kin {
+            if c.kin(k).is_none() {
+                errs.push(format!("{}: unknown kin {k}", e.id));
+            }
+        }
+        // An enemy's own rules (and its kin's) run on itself: at the start of a round, when its
+        // shield breaks, or as it enters.
+        for (_, s) in e.rules() {
+            if !matches!(s.when, When::Enter | When::RoundStart | When::ShieldBroken)
+                || s.who != sentence::Who::Own
+            {
+                errs.push(format!(
+                    "{}: its rules act on itself on entering, at a round's start or when its shield breaks",
+                    e.id
+                ));
+            }
+            for t in s.writes().into_iter().chain(s.reads()) {
+                if !t.is_state() {
+                    errs.push(format!("{}: its rules name {t:?}, not a state tag", e.id));
+                }
+            }
+        }
+    }
+    for k in &c.kins {
+        if k.layers.is_empty() {
+            errs.push(format!("kin {}: no layer", k.id));
+        }
+        for t in &k.uses {
+            if !t.is_state() {
+                errs.push(format!("kin {}: uses {t:?}, not a state tag", k.id));
+            }
+        }
     }
     errs.extend(c.def_clashes.iter().cloned());
     errs.extend(
@@ -2743,6 +2846,11 @@ pub fn validate() -> Vec<String> {
         if let Some(p) = &f.profession {
             if c.profession(p).is_none() {
                 errs.push(format!("facility {}: unknown profession {p}", f.id));
+            }
+        }
+        for x in &f.crafts {
+            if c.equip(&x.item).is_none() {
+                errs.push(format!("facility {}: crafts unknown item {}", f.id, x.item));
             }
         }
     }

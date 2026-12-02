@@ -3,8 +3,8 @@
     "id": "tutorial",
     "size": [7, 7],
     "rows": [
-      "XXXXXXX",
-      "XXXXXXX",
+      "XXoKoXX",
+      "XXmPJXX",
       "XXXGraE",
       "Cfwgwln",
       "YLggglX",
@@ -31,6 +31,11 @@
       "Q": { "terrain": "city", "district": 1, "level": 2, "waves": [["grey_hound", "lamp_ghoul"]], "behind": "nest_won" },
       "C": { "terrain": "city", "district": 1, "level": 2, "former": "clinic", "waves": [["rust_drone", "grey_hound"]], "behind": "nest_won" },
       "Y": { "terrain": "city", "district": 1, "level": 2, "former": "scrapyard", "waves": [["grey_hound", "grey_hound"]], "behind": "nest_won" },
+      "P": { "terrain": "city", "district": 3, "level": 2, "waves": [["glass_thorn", "glass_thorn"]], "behind": "tide_held" },
+      "m": { "terrain": "city", "district": 3, "level": 2, "waves": [["refract_moth", "refract_moth"]], "behind": "tide_held" },
+      "J": { "terrain": "city", "district": 3, "level": 2, "waves": [["crystal_hound"]], "behind": "tide_held" },
+      "o": { "terrain": "city", "district": 3, "level": 2, "waves": [["glass_thorn", "refract_moth"]], "behind": "tide_held" },
+      "K": { "terrain": "city", "district": 3, "level": 2, "waves": [["refraction_heart", "refract_moth", "refract_moth"]], "behind": "tide_held" },
       "T": { "terrain": "city", "district": 2, "level": 3, "danger_bp": 40000, "waves": [["grey_hound", "grey_hound", "grey_hound", "lamp_ghoul", "lamp_ghoul"], ["rust_drone", "rust_drone", "grey_hound", "grey_hound", "grey_hound", "grey_hound"], ["signal_ghost", "signal_ghost", "signal_ghost", "signal_ghost", "rust_drone", "rust_drone"], ["substation_beast", "signal_ghost", "signal_ghost", "grey_hound", "grey_hound"]], "behind": "nest_won" }
     },
     "level": 1,
@@ -38,7 +43,8 @@
     "districts": [
       { "name": 0, "flavor": "street_smart" },
       { "name": 27, "flavor": "night_market_voice" },
-      { "name": 19, "flavor": "scavenger_eye" }
+      { "name": 19, "flavor": "scavenger_eye" },
+      { "name": 37, "flavor": "rift_neighbor" }
     ],
     "crew": ["vanguard"],
     "unlocks": "tutorial",
@@ -55,7 +61,7 @@
     "offline_cap_secs": 28800,
     "med_reserve": 5,
     "first_draw": ["plating", "shock_drill", "bounty"],
-    "ending": { "when": { "read": "surges_held", "at_least": 1 }, "record": "west_tide" },
+    "ending": { "when": { "read": "won", "tile": "H5", "at_least": 1 }, "record": "glass_heart" },
     "script": [
       { "id": "opening", "when": "always", "hint": true },
       { "id": "first_win", "when": { "read": "route_wins", "at_least": 1 }, "hint": true },
@@ -116,7 +122,11 @@
       { "id": "tide_warning", "when": { "read": "owned", "tile": "E10", "at_least": 1 }, "after": "laid_out", "give": { "unlock": ["threat", "garrison"], "tide": { "tile": "E10", "secs": 45 }, "tile": "E10", "residents": 8, "resources": { "scrap": 80 } }, "hint": true },
       { "id": "guard_tier", "when": { "read": "specialty", "id": "guard", "at_least": 1 }, "after": "tide_warning", "hint": true },
       { "id": "garrisoned", "when": { "read": "garrisons", "at_least": 1 }, "after": "tide_warning", "hint": true },
-      { "id": "tide_held", "when": { "read": "surges_held", "at_least": 1 }, "after": "tide_warning", "hint": true }
+      { "id": "tide_held", "when": { "read": "surges_held", "at_least": 1 }, "after": "tide_warning", "give": { "unlock": ["craft"] }, "hint": true },
+      { "id": "glass_met", "when": { "any": [{ "read": "won", "tile": "H6", "at_least": 1 }, { "read": "won", "tile": "G6", "at_least": 1 }, { "read": "won", "tile": "I6", "at_least": 1 }] }, "after": "tide_held", "hint": true },
+      { "id": "heart_stop", "when": { "read": "stopped_at", "tile": "H5", "at_least": 1 }, "after": "tide_held", "give": { "draw": ["overclock", "shock_drill", "bounty"], "resources": { "parts": 12 } }, "hint": true },
+      { "id": "heart_tool", "when": { "count": "equipped", "at_least": 2 }, "after": "heart_stop", "hint": true },
+      { "id": "heart_won", "when": { "read": "won", "tile": "H5", "at_least": 1 }, "after": "tide_held", "give": { "unlock": ["collapse", "retire"] }, "hint": true }
     ],
     "pace": {
       "travel_owned": 1,
