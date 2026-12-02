@@ -302,6 +302,19 @@ pub fn accepts(state: &GameState, cmd: &Command) -> bool {
     commands::apply(&mut copy, cmd).is_ok()
 }
 
+/// 试运行的便宜版，给机器人比候选命令用：在局面的副本上执行 `cmd`，往后算潮汐表，只数来潮失守
+/// 几次；数到 `below` 次就不算了。命令被拒绝、或者失守不少于 `below` 次时是 `None`。数出来的和
+/// [`dry_run`] 的 `tide_after` 里数的一样（同一个副本、同一段预报，只是可能提前停）。
+pub fn lost_below(state: &GameState, cmd: &Command, below: usize) -> Option<usize> {
+    let mut copy = state.clone();
+    copy.reports.clear();
+    commands::apply(&mut copy, cmd).ok()?;
+    if copy.cycle.phase != Phase::Active {
+        return (below > 0).then_some(0);
+    }
+    sim::forecast_below(&copy, copy.cycle.pace().tide_horizon, below).map(|t| sim::lost_in(&t))
+}
+
 /// 在局面的副本上执行 `cmd`，说会变什么；`tide` 是现在往后的潮汐表（`sim::forecast`，客户端
 /// 有缓存）。命令被拒绝时是原因。不动 `state`。
 pub fn dry_run(state: &GameState, tide: &[TideEntry], cmd: &Command) -> Result<Outlook, String> {

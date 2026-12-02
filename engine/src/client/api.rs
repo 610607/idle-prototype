@@ -560,6 +560,14 @@ impl Engine {
         }
     }
 
+    /// 只数试运行以后来潮失守几次（`outlook::lost_below`），数到 `below` 就停：机器人比候选命令
+    /// 时用，和 `dry_run(cmd)` 的 `ok`、`tide_after` 里数出来的一样。
+    pub fn dry_run_lost(&mut self, cmd: &Command, below: usize) -> Option<usize> {
+        // As `dry_run` does: the tide in force now is computed (and cached) first.
+        let _ = self.tide();
+        outlook::lost_below(&self.state, cmd, below)
+    }
+
     pub fn dry_run_json(&mut self, json: &str) -> String {
         let r = match serde_json::from_str::<Command>(json) {
             Ok(cmd) => self.dry_run(&cmd),

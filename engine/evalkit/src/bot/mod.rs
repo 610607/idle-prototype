@@ -1130,9 +1130,10 @@ impl Bot {
                     op,
                     tile: Some(tile),
                 };
-                let r = e.dry_run(&mv);
-                let after = lost_in(&r.tide_after);
-                if r.ok && after < base && best.as_ref().is_none_or(|b| after < b.0) {
+                // Only a move that loses fewer than the best so far (and than none at all) counts,
+                // so the forecast stops once it has lost that many (`Engine::dry_run_lost`).
+                let below = best.as_ref().map_or(base, |b| b.0.min(base));
+                if let Some(after) = e.dry_run_lost(&mv, below) {
                     best = Some((after, mv));
                 }
             }

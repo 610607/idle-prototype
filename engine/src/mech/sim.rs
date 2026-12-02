@@ -652,6 +652,38 @@ pub fn forecast(state: &GameState, secs: i64) -> Vec<TideEntry> {
     copy.tide_log.take().unwrap_or_default()
 }
 
+/// 来潮失守了几次（潮汐表里没守住、也不是因告急跳过的）。
+pub fn lost_in(tide: &[TideEntry]) -> usize {
+    tide.iter().filter(|e| !e.held && !e.skipped_alert).count()
+}
+
+/// 和 [`forecast`] 一样往后算潮汐表，但失守数到 `cap` 次就停，返回 `None`；没数到就是整张表。
+/// 机器人比较几个候选命令时用：比眼下最好的那个失守得还多的，不用算完。停之前走的和 `forecast`
+/// 一模一样（`clock::advance_until`）；固定地图上一次补算会被截断的长度（`offline_cap_secs`）
+/// 照旧整段算。
+pub fn forecast_below(state: &GameState, secs: i64, cap: usize) -> Option<Vec<TideEntry>> {
+    let mut copy = state.clone();
+    copy.reports.clear();
+    copy.tide_log = Some(Vec::new());
+    copy.trace = None;
+    let target = copy.time + secs;
+    let capped = copy
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .is_some_and(|m| m.offline_cap_secs > 0 && secs > m.offline_cap_secs);
+    if capped {
+        advance(&mut copy, target);
+    } else {
+        clock::advance_until(&mut copy, target, |s| {
+            s.tide_log.as_deref().map_or(0, lost_in) >= cap
+        });
+    }
+    let tide = copy.tide_log.take().unwrap_or_default();
+    (lost_in(&tide) < cap).then_some(tide)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -827,6 +859,27 @@ mod tests {
             serde_json::to_string(&tide).unwrap(),
             serde_json::to_string(&got).unwrap()
         );
+    }
+
+    /// The forecast that gives up at so many lost surges: below the cap it is the forecast itself;
+    /// at the cap it stops (and says so) instead of playing the rest.
+    #[test]
+    fn forecast_below_is_the_forecast_or_gives_up() {
+        let mut s = started(8);
+        let r = ring1_route(&s);
+        let sq = s.cycle.squad_at(0).id;
+        crate::mech::squads::sortie(&mut s, sq, &r, true).unwrap();
+        let secs = 48 * 3600;
+        let tide = forecast(&s, secs);
+        let lost = lost_in(&tide);
+        let full = forecast_below(&s, secs, lost + 1).unwrap();
+        assert_eq!(
+            serde_json::to_string(&tide).unwrap(),
+            serde_json::to_string(&full).unwrap()
+        );
+        if lost > 0 {
+            assert!(forecast_below(&s, secs, lost).is_none());
+        }
     }
 
     #[test]
