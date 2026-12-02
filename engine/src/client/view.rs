@@ -326,6 +326,9 @@ pub struct TileView {
     pub next_surge: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surge_source: Option<u16>,
+    /// 敌人从目标格的哪一边入场；裂隙从本格入场（`here`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surge_direction: Option<SurgeDirection>,
     /// 守城时入场：下次来潮打到这一格时，哪几座建筑带着类别标签入场、各给什么（边界上自己的、
     /// 没告急的格子才有；来潮预演已经把它们算进去）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -384,6 +387,31 @@ pub struct DefendGiftView {
     pub tag: String,
     pub n: i32,
     pub to: crate::data::DefendTo,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SurgeDirection {
+    North,
+    East,
+    South,
+    West,
+    Here,
+}
+
+impl SurgeDirection {
+    fn from_source(tile: u16, source: u16) -> Option<Self> {
+        let (x, y) = board::xy(tile);
+        let (sx, sy) = board::xy(source);
+        match (sx - x, sy - y) {
+            (0, -1) => Some(Self::North),
+            (1, 0) => Some(Self::East),
+            (0, 1) => Some(Self::South),
+            (-1, 0) => Some(Self::West),
+            (0, 0) => Some(Self::Here),
+            _ => None,
+        }
+    }
 }
 
 /// 守城时入场：来潮打到这一格时入场的一座建筑和它碰上的一行（`mech::field::muster`）。
@@ -2414,6 +2442,7 @@ pub fn build(
         .map(|i| {
             let t = cy.tile(i);
             let is_border = border.contains(&i);
+            let surge_source = is_border.then(|| world::surge_source(cy, i)).flatten();
             let rift = t.rift.as_ref().filter(|_| t.revealed).map(|r| {
                 let k = c.rift_kind(&r.kind);
                 RiftView {
@@ -2485,11 +2514,9 @@ pub fn build(
                     crate::mech::defense::next_surge_after(&pace, i, state.time)
                         .min(scripted.unwrap_or(i64::MAX))
                 }),
-                surge_source: if is_border {
-                    world::surge_source(cy, i)
-                } else {
-                    None
-                },
+                surge_source,
+                surge_direction: surge_source
+                    .and_then(|source| SurgeDirection::from_source(i, source)),
                 muster: if is_border && cy.is_owned(i) && !cy.is_alert(i) {
                     muster_view(state, &calc, i)
                 } else {

@@ -519,6 +519,29 @@ mod tests {
     use super::*;
     use idle_engine::client::textui::session::{Action, Feel, Observation, Schedule, Score, Setup};
 
+    #[test]
+    fn session_digest_ignores_the_derived_surge_direction() {
+        let mut e = idle_engine::client::api::Engine::scene("chapter3_eve", T0, "test").unwrap();
+        let json = e.view_json();
+        let mut old: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let mut removed = 0;
+        for tile in old["tiles"].as_array_mut().unwrap() {
+            if tile
+                .as_object_mut()
+                .unwrap()
+                .remove("surge_direction")
+                .is_some()
+            {
+                removed += 1;
+            }
+        }
+        assert!(removed > 0);
+        assert_eq!(
+            proto::view_digest(&mut e),
+            proto::save_digest(&serde_json::to_string(&old).unwrap())
+        );
+    }
+
     fn tmp(name: &str) -> PathBuf {
         let d =
             std::env::temp_dir().join(format!("idle-eval-session-{name}-{}", std::process::id()));

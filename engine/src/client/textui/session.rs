@@ -339,11 +339,16 @@ pub fn save_digest(save: &str) -> String {
     crate::kernel::hash::fnv64(save.as_bytes())
 }
 
-/// The `view_sha` of final.json: the same hash of `Engine::view_json()`, the view the web client
-/// gets. Unlike `save_sha` it does not move when only the save's structure changes, so it tells
+/// The `view_sha` of final.json: a hash of the web view without redundant display fields.
+/// Unlike `save_sha` it does not move when only the save's structure changes, so it tells
 /// "same game" across save versions (docs/eval-interface.md).
 pub fn view_digest(e: &mut Engine) -> String {
-    crate::kernel::hash::fnv64(e.view_json().as_bytes())
+    let json = e.view_json_with(|v| {
+        for tile in &mut v.tiles {
+            tile.surge_direction = None;
+        }
+    });
+    crate::kernel::hash::fnv64(json.as_bytes())
 }
 
 /// Menu ids: the first digits of the hash of each command's JSON, so an id stays with its

@@ -7,7 +7,7 @@
 //! `session` is the play-session protocol on top (docs/eval-interface.md): schedule, observation
 //! and action JSON, session directory. It reads and writes files, so it stays out of wasm.
 use crate::client::api::{Engine, SortiePreview};
-use crate::client::view::{OpView, View};
+use crate::client::view::{OpView, SurgeDirection, TileView, View};
 use crate::data::board::{self};
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
@@ -2410,20 +2410,9 @@ pub fn info(e: &mut Engine) -> String {
     }
     line(&mut o, t!("cli.info.tiles"));
     for x in &g.tiles {
-        let m = v
-            .tiles
-            .iter()
-            .find(|tv| tv.i == x.tile)
-            .map(|tv| tv.muster.clone())
-            .unwrap_or_default();
-        let h = v
-            .tiles
-            .iter()
-            .find(|tv| tv.i == x.tile)
-            .map(|tv| tv.holds.clone())
-            .unwrap_or_default();
-        tile_card(&mut o, &g, x, &m, &h);
-        if let Some(tv) = v.tiles.iter().find(|tv| tv.i == x.tile) {
+        let tv = v.tiles.get(x.tile as usize);
+        tile_card(&mut o, &g, x, tv);
+        if let Some(tv) = tv {
             matter_detail(&mut o, &tv.matters);
         }
     }
@@ -2573,37 +2562,34 @@ fn holds_line(o: &mut String, h: &[crate::client::view::HoldView]) {
     );
 }
 
-/// 这一格的建筑守城时撑哪几格（自己那格和四邻各自的入场名单里有它的）。
-fn holds_of(e: &Engine, tile: u16) -> Vec<crate::client::view::HoldView> {
-    std::iter::once(tile)
-        .chain(board::neighbors(tile))
-        .collect::<std::collections::BTreeSet<u16>>()
-        .into_iter()
-        .flat_map(|t| {
-            muster_of(e, t)
-                .into_iter()
-                .filter(|m| m.tile == tile)
-                .map(move |m| crate::client::view::HoldView {
-                    tile: t,
-                    tile_ref: crate::client::refs::of(crate::data::refs::RefKind::Tile, t),
-                    label: board::label(t),
-                    row: m.row,
-                })
-        })
-        .collect()
-}
-
-/// 来潮打到 `tile` 时入场的建筑（边界上自己的、没告急的格子；别的格子没有）。
-fn muster_of(e: &Engine, tile: u16) -> Vec<crate::client::view::MusterView> {
-    let cy = &e.state.cycle;
-    if !cy.is_owned(tile)
-        || cy.is_alert(tile)
-        || !crate::mech::world::border_tiles(cy).contains(&tile)
-    {
-        return vec![];
+fn tile_defence(o: &mut String, tile: &TileView) {
+    if let (Some(source), Some(direction)) = (tile.surge_source, tile.surge_direction) {
+        let key = match direction {
+            SurgeDirection::North => "cli.tide.direction.north",
+            SurgeDirection::East => "cli.tide.direction.east",
+            SurgeDirection::South => "cli.tide.direction.south",
+            SurgeDirection::West => "cli.tide.direction.west",
+            SurgeDirection::Here => "cli.tide.direction.here",
+        };
+        line(
+            o,
+            t!(
+                "cli.term.tile_surge",
+                from = board::said(source),
+                side = t!(key)
+            ),
+        );
+        if tile.muster.is_empty() {
+            line(o, t!("cli.term.tile_muster_none"));
+        }
     }
-    let calc = crate::mech::economy::calc(&e.state);
-    crate::client::view::muster_view(&e.state, &calc, tile)
+    if !tile.muster.is_empty() {
+        line(
+            o,
+            t!("cli.term.tile_muster", list = muster_list(&tile.muster)),
+        );
+    }
+    holds_line(o, &tile.holds);
 }
 
 /// 一格的标签、正在生效的反应、还能参与的反应（地块详情，`client::links::TileInfo`），和来潮
@@ -2612,8 +2598,7 @@ fn tile_card(
     o: &mut String,
     g: &crate::client::glossary::Glossary,
     x: &crate::client::links::TileInfo,
-    muster: &[crate::client::view::MusterView],
-    holds: &[crate::client::view::HoldView],
+    tile: Option<&TileView>,
 ) {
     line(o, t!("cli.term.tile_head", tile = board::label(x.tile)));
     let tags: Vec<String> = x
@@ -2642,10 +2627,9 @@ fn tile_card(
     for r in &x.defend {
         line(o, t!("cli.term.tile_defend", text = r.line));
     }
-    if !muster.is_empty() {
-        line(o, t!("cli.term.tile_muster", list = muster_list(muster)));
+    if let Some(tile) = tile {
+        tile_defence(o, tile);
     }
-    holds_line(o, holds);
     if !x.can.is_empty() {
         let names: Vec<String> = x
             .can
@@ -2698,27 +2682,24 @@ pub fn term(e: &mut Engine, q: &str) -> String {
     let q = q.trim();
     // 一格（“C3”）：这一格的标签和反应，和这一格眼下有什么事（视图的 `matters`）。
     if let Some(i) = parse_label(q) {
-        let m = muster_of(e, i);
-        let h = holds_of(e, i);
-        let ms = e
-            .view()
-            .tiles
-            .into_iter()
-            .find(|x| x.i == i)
-            .map(|x| x.matters)
-            .unwrap_or_default();
-        match g.tiles.iter().find(|x| x.tile == i) {
-            Some(x) => tile_card(&mut o, &g, x, &m, &h),
-            None if !m.is_empty() || !h.is_empty() || !ms.is_empty() => {
+        let v = e.view();
+        let tile = v.tiles.get(i as usize);
+        match (g.tiles.iter().find(|x| x.tile == i), tile) {
+            (Some(x), _) => tile_card(&mut o, &g, x, tile),
+            (None, Some(tile))
+                if tile.surge_direction.is_some()
+                    || !tile.muster.is_empty()
+                    || !tile.holds.is_empty()
+                    || !tile.matters.is_empty() =>
+            {
                 line(&mut o, t!("cli.term.tile_head", tile = board::label(i)));
-                if !m.is_empty() {
-                    line(&mut o, t!("cli.term.tile_muster", list = muster_list(&m)));
-                }
-                holds_line(&mut o, &h);
+                tile_defence(&mut o, tile);
             }
-            None => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
+            (None, _) => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
         }
-        matter_detail(&mut o, &ms);
+        if let Some(tile) = tile {
+            matter_detail(&mut o, &tile.matters);
+        }
         return o;
     }
     if q == t!("cli.term.codex_word") || q == "codex" {

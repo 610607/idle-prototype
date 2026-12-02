@@ -913,6 +913,27 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     let first = v.tide.first().expect("the tide is in the forecast");
     assert!(first.tile == e10 && first.held && first.source == at("E11"));
     assert_eq!(v.tiles[e10 as usize].next_surge, Some(planned[0].at));
+    let json: serde_json::Value = serde_json::from_str(&e.view_json()).unwrap();
+    let tile = &json["tiles"][e10 as usize];
+    assert_eq!(tile["surge_source"], at("E11"));
+    assert_eq!(tile["surge_direction"], "south");
+    assert!(json["tiles"][at("E11") as usize]
+        .get("surge_direction")
+        .is_none());
+    let text = idle_engine::client::textui::term(&mut e, "E10");
+    assert!(text.contains("南侧（来处 E11）"), "{text}");
+    let muster = tile["muster"].as_array().unwrap();
+    assert!(muster.iter().any(|m| m["facility"] == "barricade"));
+    assert!(muster.iter().any(|m| m["facility"] == "outpost"));
+    for building in muster {
+        let supporting = building["tile"].as_u64().unwrap() as usize;
+        assert!(json["tiles"][supporting]["holds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["tile"] == e10));
+        assert!(text.contains(building["name"].as_str().unwrap()), "{text}");
+    }
     e.advance(planned[0].at + 1);
     assert_eq!(e.state.cycle.stats.surges_held, 1);
     assert!(e.state.cycle.script.as_ref().unwrap().tides.is_empty());
@@ -930,6 +951,9 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     }
     bare.state.cycle.raze(e10);
     bare.state.cycle.raze(at("F10"));
+    let text = idle_engine::client::textui::term(&mut bare, "E10");
+    assert!(text.contains("南侧（来处 E11）"), "{text}");
+    assert!(!text.contains("路障") && !text.contains("哨所"), "{text}");
     let at0 = planned[0].at;
     bare.advance(at0 + 1);
     assert_eq!(bare.state.cycle.stats.surges_lost, 1);
