@@ -109,7 +109,7 @@
   "event.hint.tutorial.glass_met": "这是玻璃族：进场先结护盾，伤害先打在盾上。敌人的卡上写着它是哪一族，点开就是这一族惯用什么。",
   "event.hint.tutorial.heart_stop": "甲队停在折光之心前。看战报的诊断：护盾没人处理。两条路：研究送来一组三选一（超频供电），或者在工坊用零件造一件破盾器。",
   "event.hint.tutorial.heart_tool": "预演里写着折光之心的独有规则：每回合重新结盾，盾破时自己挂满震荡。让带破盾器的人最先出手；路线先过档案室，带着标记进场，盾一破就碰出锁定。",
-  "event.hint.tutorial.heart_won": "折光之心碎了。城里的建筑、路上的标签、仗里的反应，原来是同一张表：去研究页看整张反应表，然后在总部收束。",
+  "event.hint.tutorial.heart_won": "折光之心碎了。城里的建筑、路上的标签、仗里的反应，原来是同一张表：整张表摊在章末。标好带走的人、封存一件装备，再收束。",
   "event.layout.auto": "{district}自动摆放：挪了 {n} 座建筑",
   "event.layout.auto_same": "{district}自动摆放：已经是最好的摆法，没有挪动"
 }

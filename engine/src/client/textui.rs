@@ -970,36 +970,7 @@ fn hq(o: &mut String, v: &View) {
             ),
         );
     }
-    let sealed: Vec<String> = v
-        .sealed
-        .iter()
-        .map(|x| t!("cli.sealed_item", name = x.name, id = x.id))
-        .collect();
-    if v.shows(System::Retire) {
-        line(
-            o,
-            t!(
-                "cli.sealed",
-                n = sealed.len(),
-                slots = g.sealed_slots,
-                list = none_or(&sealed, &t!("cli.sep.list"))
-            ),
-        );
-    }
-    if v.shows(System::Collapse) {
-        line(
-            o,
-            match &g.carry {
-                Some(c) => t!(
-                    "cli.carry.picked",
-                    id = c.op,
-                    name = c.name,
-                    traits = none_or(&c.trait_names, &t!("cli.sep.list"))
-                ),
-                None => t!("cli.carry.none"),
-            },
-        );
-    }
+    keep_lines(o, v);
     if !g.history.is_empty() {
         line(o, t!("cli.history.title"));
         for h in &g.history {
@@ -1953,6 +1924,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     }
     if v.chapter_end.is_some() {
         ledger(&mut o, e);
+        keep_lines(&mut o, &v);
         records(&mut o, &v);
     }
     events(&mut o, &v, since);
@@ -1983,15 +1955,19 @@ pub fn ledger(o: &mut String, e: &mut Engine) {
                             "cli.ledger.rumor",
                             rumor = r.rumor.clone().unwrap_or_default()
                         )
-                    } else if r.hits == 0 {
-                        t!("cli.ledger.idle", name = r.name)
                     } else if matches!(
                         r.at,
                         crate::data::Occasion::Tile
                             | crate::data::Occasion::Adjacent
                             | crate::data::Occasion::Stacked
                     ) {
-                        t!("cli.ledger.live", name = r.name, n = r.hits)
+                        if r.hits == 0 {
+                            t!("cli.ledger.off", name = r.name)
+                        } else {
+                            t!("cli.ledger.live", name = r.name, n = r.hits)
+                        }
+                    } else if r.hits == 0 {
+                        t!("cli.ledger.idle", name = r.name)
                     } else {
                         t!("cli.ledger.hit", name = r.name, n = r.hits)
                     }
@@ -2006,6 +1982,40 @@ pub fn ledger(o: &mut String, e: &mut Engine) {
                 ),
             );
         }
+    }
+}
+
+/// 收束时留下的：封存的装备和带走的人（总部信息里，和教学关章末的局面里）。
+fn keep_lines(o: &mut String, v: &View) {
+    let sealed: Vec<String> = v
+        .sealed
+        .iter()
+        .map(|x| t!("cli.sealed_item", name = x.name, id = x.id))
+        .collect();
+    if v.shows(System::Retire) {
+        line(
+            o,
+            t!(
+                "cli.sealed",
+                n = sealed.len(),
+                slots = v.org.sealed_slots,
+                list = none_or(&sealed, &t!("cli.sep.list"))
+            ),
+        );
+    }
+    if v.shows(System::Collapse) {
+        line(
+            o,
+            match &v.org.carry {
+                Some(c) => t!(
+                    "cli.carry.picked",
+                    id = c.op,
+                    name = c.name,
+                    traits = none_or(&c.trait_names, &t!("cli.sep.list"))
+                ),
+                None => t!("cli.carry.none"),
+            },
+        );
     }
 }
 

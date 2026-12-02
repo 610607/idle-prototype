@@ -150,6 +150,7 @@
   "cli.ledger.hit": "{name}×{n}",
   "cli.ledger.live": "{name}（{n} 处在生效）",
   "cli.ledger.idle": "{name}（还没碰出过）",
+  "cli.ledger.off": "{name}（眼下没有）",
   "cli.ledger.rumor": "？？？（传闻：{rumor}）",
   "cli.board.recipe": "「{item}」{cost}（{desc}）",
   "cli.board.crafts": "  {facility}能造：{list}；仓库里的装备拆一件换回 {salvage}",
