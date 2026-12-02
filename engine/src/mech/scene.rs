@@ -88,7 +88,7 @@ pub fn build(def: &SceneDef, now: i64, device: &str) -> Result<GameState, String
                 t!("err.debug.no_surge"),
             ));
         }
-        let at = defense::next_surge_after(&s.cycle.pace(), i, s.time);
+        let at = defense::next_surge_after(&s.cycle.pace(), s.cycle.paused_secs, i, s.time);
         if at == i64::MAX {
             return Err(step(
                 "scene.surge_soon",

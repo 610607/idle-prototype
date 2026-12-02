@@ -21,11 +21,12 @@ pub fn slot_of(pace: &Pace, i: u16) -> i64 {
 }
 
 /// First surge time strictly after `t` for tile `i` (`i64::MAX` on a map without surges).
-pub fn next_surge_after(pace: &Pace, i: u16, t: i64) -> i64 {
+pub fn next_surge_after(pace: &Pace, paused_secs: i64, i: u16, t: i64) -> i64 {
     if pace.surge_interval <= 0 {
         return i64::MAX;
     }
     let phase = slot_of(pace, i) * pace.surge_interval / pace.surge_slots;
+    let phase = phase + paused_secs;
     let k = (t - phase).div_euclid(pace.surge_interval) + 1;
     phase + k * pace.surge_interval
 }
@@ -34,7 +35,7 @@ pub fn next_surge_after(pace: &Pace, i: u16, t: i64) -> i64 {
 pub fn surge_next(f: &crate::mech::wiring::Frame, t: i64) -> Option<i64> {
     f.border
         .iter()
-        .map(|&i| next_surge_after(&f.pace, i, t))
+        .map(|&i| next_surge_after(&f.pace, f.paused_secs, i, t))
         .min()
 }
 
@@ -42,13 +43,13 @@ pub fn surge_next(f: &crate::mech::wiring::Frame, t: i64) -> Option<i64> {
 pub fn surge_due(f: &crate::mech::wiring::Frame, t: i64) -> bool {
     f.border
         .iter()
-        .any(|i| next_surge_after(&f.pace, *i, t - 1) == t)
+        .any(|i| next_surge_after(&f.pace, f.paused_secs, *i, t - 1) == t)
 }
 
 /// The border surges due at `t`, in tile order (the border is fixed for the instant).
 pub fn surges(state: &mut GameState, calc: &EconCalc, f: &crate::mech::wiring::Frame, t: i64) {
     for &i in &f.border {
-        if next_surge_after(&f.pace, i, t - 1) == t {
+        if next_surge_after(&f.pace, f.paused_secs, i, t - 1) == t {
             resolve_surge(state, calc, i);
         }
     }

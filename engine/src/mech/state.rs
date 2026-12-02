@@ -58,8 +58,8 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-/// 39: events keep mentions (`l10n::Arg::Ref`) and kept battle logs carry them (docs/ref-contract.md).
-pub const SAVE_VERSION: u32 = 39;
+/// 41: the cycle records accumulated offline pause time for periodic rules.
+pub const SAVE_VERSION: u32 = 41;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -773,6 +773,10 @@ pub struct Cycle {
     pub seed: u64,
     pub modifier: String,
     pub started_at: i64,
+    /// Wall-clock seconds skipped while this cycle was paused. Periodic rules run on
+    /// wall time minus this offset.
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub paused_secs: i64,
     /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), districts
     /// (`DISTRICT_BASE + index`), operatives on the roster and candidates (their own numbers),
     /// squads, items and doctrines (high range).
@@ -1179,19 +1183,6 @@ impl crate::kernel::save::Saved for GameState {
     fn saved_at(&self) -> i64 {
         self.time
     }
-    fn after_load(&mut self) {
-        // Older saves can contain a tide left behind by an offline pause. Resume on its
-        // original retry schedule, without replaying the battles during the skipped time.
-        if let Some(script) = &mut self.cycle.script {
-            for tide in &mut script.tides {
-                if tide.at <= self.time {
-                    let period = tide.every.max(1);
-                    let elapsed = self.time.abs_diff(tide.at) % period as u64;
-                    tide.at = self.time.saturating_add(period - elapsed as i64);
-                }
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -1219,12 +1210,23 @@ mod tests {
     }
 
     #[test]
-    fn rejects_tampering_and_future_versions() {
+    fn rejects_tampering_and_incompatible_versions() {
         let s = sim::new_game(7, 1_000_000, "test");
         let json = encode(&s);
         let tampered = json.replacen("\"time\":1000000", "\"time\":1000001", 1);
         assert!(decode::<GameState>(&tampered).is_err());
         let mut env: Envelope = serde_json::from_str(&json).unwrap();
+        for version in [39, 40] {
+            env.version = version;
+            assert_eq!(
+                decode::<GameState>(&serde_json::to_string(&env).unwrap()).unwrap_err(),
+                t!(
+                    "err.save.too_old",
+                    version = version,
+                    current = SAVE_VERSION
+                )
+            );
+        }
         env.version = SAVE_VERSION + 1;
         assert!(decode::<GameState>(&serde_json::to_string(&env).unwrap()).is_err());
     }

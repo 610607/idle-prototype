@@ -923,6 +923,31 @@ mod tests {
         assert!(!e.view().tide.is_empty() || e.view().border_count == 0);
     }
 
+    #[test]
+    fn natural_tide_prediction_and_display_use_the_paused_clock() {
+        let mut before = started();
+        let first = before.tide().first().unwrap().clone();
+        let gap = 37;
+        let mut shifted = Engine::from_state(before.state.clone());
+        shifted.state.time += gap;
+        shifted.state.cycle.paused_secs = gap;
+        let mut shifted = Engine::load(&shifted.save()).unwrap();
+        let due = first.t + gap;
+
+        let view = shifted.view();
+        assert_eq!(view.tiles[first.tile as usize].next_surge, Some(due));
+        assert_eq!(
+            shifted.tide().first().map(|x| (x.tile, x.t)),
+            Some((first.tile, due))
+        );
+        shifted.state.tide_log = Some(Vec::new());
+        shifted.advance(due - 1);
+        assert!(shifted.state.tide_log.as_ref().unwrap().is_empty());
+        shifted.advance(due);
+        let entries = shifted.state.tide_log.as_ref().unwrap();
+        assert!(entries.iter().any(|x| x.tile == first.tile && x.t == due));
+    }
+
     /// `collapse` clears the map and the screen between cycles has none; previews must not panic.
     #[test]
     fn dry_run_without_a_map() {

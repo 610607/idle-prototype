@@ -514,8 +514,12 @@ fn a_garrison_keeps_its_wounds() {
             tile: Some(tile),
         })
         .unwrap();
-        let next =
-            idle_engine::mech::defense::next_surge_after(&e.state.cycle.pace(), tile, e.state.time);
+        let next = idle_engine::mech::defense::next_surge_after(
+            &e.state.cycle.pace(),
+            e.state.cycle.paused_secs,
+            tile,
+            e.state.time,
+        );
         let before = e.state.op(id).unwrap().fighter().clone();
         sim::advance(&mut e.state, next);
         let after = e.state.op(id).unwrap().fighter().clone();
