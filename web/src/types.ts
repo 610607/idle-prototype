@@ -69,6 +69,7 @@ export type Phase = 'choosing_map' | 'active';
 export interface TraitView {
   /** 引用（docs/ref-contract.md）：特质。 */
   ref?: Ref;
+  desc_segs?: Seg[];
   id: string;
   name: string;
   icon: string;
@@ -81,6 +82,7 @@ export interface TraitView {
 export interface SkillView {
   /** 引用：技能。 */
   ref?: Ref;
+  desc_segs?: Seg[];
   id: string;
   name: string;
   icon: string;
@@ -94,6 +96,7 @@ export interface SkillView {
 export interface GrowingView {
   /** 引用：正在长的特质。 */
   ref?: Ref;
+  hint_segs?: Seg[];
   id: string;
   name: string;
   hint: string;
@@ -104,6 +107,7 @@ export interface GrowingView {
 export interface ItemView {
   /** 引用：装备。 */
   ref?: Ref;
+  desc_segs?: Seg[];
   id: string;
   name: string;
   icon: string;
@@ -203,7 +207,7 @@ export interface HealthView {
   heal?: { full: number; reach: number; steps: { hp: number; cost: number }[] };
   /** Tags they carry into the next route fight (maps that carry tags): a medical building on the
    *  route or a heal clears them. */
-  carried?: { id: string; name: string; icon: string; n: number }[];
+  carried?: { ref?: Ref; id: string; name: string; icon: string; n: number }[];
 }
 
 export interface MedLineView {
@@ -242,6 +246,7 @@ export interface EnemyBrief {
   /** 引用：这种敌人；它的族。 */
   ref?: Ref;
   kin_ref?: Ref;
+  rules_segs?: (Seg[] | null)[];
   id: string;
   name: string;
   icon: string;
@@ -400,6 +405,7 @@ export interface DistrictView {
 export interface CustomizeView {
   unlocked: boolean;
   hint: string;
+  hint_segs?: Seg[];
   base: number;
   class_cost: number;
   lock_cost: number;
@@ -544,6 +550,8 @@ export interface WaitView {
 export interface DepartmentView {
   /** 引用：部门。 */
   ref?: Ref;
+  desc_segs?: Seg[];
+  cond_segs?: Seg[];
   id: string;
   name: string;
   desc: string;
@@ -563,6 +571,7 @@ export interface FacilityOption {
   ref?: Ref;
   category_ref?: Ref;
   profession_ref?: Ref;
+  desc_segs?: Seg[];
   id: string;
   name: string;
   icon: string;
@@ -699,6 +708,8 @@ export interface GameEvent {
 export interface SpecialView {
   /** 引用：特别队员。 */
   ref?: Ref;
+  rule_segs?: Seg[];
+  hint_segs?: Seg[];
   id: string;
   name: string;
   side: string;
@@ -717,7 +728,7 @@ export interface OrgView {
   next: number | null;
   cycles: number;
   /** Absent while the rules system is locked. */
-  rules?: { id: string; ref?: Ref; name: string; desc: string; on: boolean }[];
+  rules?: { id: string; ref?: Ref; desc_segs?: Seg[]; name: string; desc: string; on: boolean }[];
   specials: SpecialView[];
   /** Absent while the organisation level is locked (`org_level`). */
   perks?: { level: number; text: string; unlocked: boolean }[];
@@ -741,6 +752,7 @@ export interface OrgView {
 export interface PreviewView {
   /** 引用：局面修正。 */
   modifier_ref?: Ref;
+  modifier_desc_segs?: Seg[];
   index: number;
   modifier: string;
   modifier_name: string;
@@ -838,6 +850,7 @@ export interface RecordView {
 
 /** The scripted hint shown now and when it came up. */
 export interface HintView {
+  text_segs?: Seg[];
   text: string;
   t: number;
 }
@@ -851,6 +864,8 @@ export type UnlockSystem =
 export interface NextUnlock {
   /** 引用：解锁。 */
   ref?: Ref;
+  hint_segs?: Seg[];
+  cond_segs?: Seg[];
   id: string;
   name: string;
   hint: string;
@@ -887,6 +902,7 @@ export interface Pace {
 export interface TaskView {
   /** 引用：见习任务。 */
   ref?: Ref;
+  desc_segs?: Seg[];
   id: string;
   group: string;
   name: string;
@@ -905,6 +921,7 @@ export interface DoctrineView {
   /** 引用：学说；`links_held` 那几条（对齐）。 */
   ref?: Ref;
   links_held_refs?: Ref[];
+  desc_segs?: Seg[];
   id: string;
   name: string;
   icon: string;
@@ -1054,6 +1071,7 @@ export interface CodexTally {
 export interface ArmoryView {
   /** 引用：军械。 */
   ref?: Ref;
+  desc_segs?: Seg[];
   id: string;
   name: string;
   desc: string;
@@ -1330,9 +1348,9 @@ export interface GlossaryRow {
   line: string;
   /** A battle row not yet found: its real name and effects, for the moment the replay sets it off
    *  (the engine files it at the return; the web shows it known from that moment on). */
-  reveal?: { name: string; effects: string[]; line: string };
+  reveal?: { name: string; effects: string[]; effects_segs?: (Seg[] | null)[]; line: string; line_segs?: Seg[] };
   /** A row research added (第二段反应): the doctrine that opens it, its card and whether it is held. */
-  by?: { doctrine: string; name: string; held: boolean };
+  by?: { doctrine: string; doctrine_ref?: Ref; name: string; held: boolean };
   /** A base battle row: the reaction card it leaves on the target (a tag id, the row's own id). */
   card?: Tag;
   /** This cycle: times a battle, pass or defend row went off; for 同格/相邻/叠到门槛, how many
@@ -1384,8 +1402,10 @@ export interface GlossaryTerm {
   name: string;
   icon: string;
   text: string;
+  text_segs?: Seg[];
   family?: TagFamily;
   lines?: string[];
+  lines_segs?: (Seg[] | null)[];
   /** By occasion; 战斗里 comes twice: the base table, then the rows research added
    *  (`research: true`, named “战斗里 · 研究加的”). */
   groups?: { at: Occasion; name: string; research?: boolean; rows: GlossaryRow[] }[];

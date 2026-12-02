@@ -518,7 +518,7 @@
     const name = !!(e.innerText || '').trim();
     // 词条外面包了一层（Term 包着牌子）：看里面那块牌子。
     const chip = e.matches('.chip') ? e : e.querySelector('.chip') || e;
-    const cls = (typeof chip.className === 'string' ? chip.className : '').split(/\s+/).filter((c) => /^(chip|term|tag|kin-chip|doc-chip|rx-chip|fac-chip|rx-word|tag-word|plain|off|unseen|second)$/.test(c)).sort().join('.');
+    const cls = (typeof chip.className === 'string' ? chip.className : '').split(/\s+/).filter((c) => /^(chip|term|ref-chip|tile-chip|dist-chip|tag|kin-chip|doc-chip|rx-chip|compact|dot|plain|off|unseen|second|bad)$/.test(c)).sort().join('.');
     return `${cls || e.tagName.toLowerCase()}${icon ? '+图标' : ''}${name ? '+名字' : '（没有名字）'}`;
   };
   function terms(texts, out, looks) {
@@ -531,10 +531,15 @@
     if (!names) return;
     const seen = new Set();
     for (const t of texts) {
+      // 豁免：已经是词条元件本身、词条卡弹窗内、输入框、调试面板、明确标为普通动词而非同名概念的按钮（如队员防误退的“锁定”按钮），
+      // 以及详情页页头写着这一页自己的名字（已经在它自己的详情页里，点标题无处可跳）。
       if (t.el.closest('[data-term], .term-card, input, textarea, .debug-panel, [data-audit-skip]')) continue;
       if (t.box.bottom < 0 || t.box.top > VH()) continue;
+      const selfPage = t.el.closest('.page[data-self-term]');
+      const selfTerm = selfPage && t.el.closest('.page-head h2, .op-hero-name') ? selfPage.dataset.selfTerm : null;
       let s = t.text;
       for (const n of names) {
+        if (selfTerm && n.id === selfTerm) continue;
         if (!s.includes(n.name)) continue;
         s = s.split(n.name).join('\u0000');
         const k = n.kind + '|' + n.name + '|' + where(t.el);
@@ -576,19 +581,20 @@
       shot = null;
       return { findings: out, looks, texts: texts.length, clickables: n };
     },
-    /** 能点开词条卡的元件（每个 id 取一个），给 run.mjs 去真点。 */
+    /** 能点开的引用元件（每个 id+open+位置取一个），给 run.mjs 去真点。 */
     termTargets() {
       const seen = new Set();
       const out = [];
       for (const e of document.querySelectorAll('[data-term]')) {
         const p = visiblePart(e);
         if (!p || !shown(e)) continue;
-        const k = e.dataset.term + '|' + where(e);
+        const open = e.dataset.open || 'card';
+        const k = e.dataset.term + '|' + open + '|' + where(e);
         if (seen.has(k)) continue;
         seen.add(k);
         const hit = document.elementFromPoint(p.x, p.y);
         if (!related(hit, e)) continue;
-        out.push({ id: e.dataset.term, where: where(e.parentElement || e), x: p.x, y: p.y });
+        out.push({ id: e.dataset.term, open, where: where(e.parentElement || e), x: p.x, y: p.y });
       }
       return out;
     },

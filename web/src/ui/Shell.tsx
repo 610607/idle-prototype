@@ -3,11 +3,11 @@
 // doing, one line for what to do next, the action bar (the selected tile's one main action) and a
 // small tab pill that shows a peek on a long press. Everything shows one line and opens in place.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { PendingView, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
-import { Cost, facilityDef, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, facilityDef, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
@@ -15,7 +15,7 @@ import { ChapterEndLine, HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panel
 import { useLayer } from './layers';
 import { usePrimaryShown } from './primary';
 import { TilePanel, TileTagsBrief } from './TileSheet';
-import { PassById, Term, useGlossary } from './Term';
+import { cardRef, opRef, PassById, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
 import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
 import type { NavItem } from './App';
 
@@ -24,6 +24,7 @@ export type NavId = 'map' | WorkTab;
 /** Stocks, the goal ring and the menu, floating over the top of the map. */
 export function Pills({ onGoal }: { onGoal: () => void }) {
   const { view, now, game, restart } = useCtx();
+  const g = useGlossary();
   const [menu, setMenu] = useState(false);
   const menuKey = useRef<HTMLButtonElement>(null);
   const menuPop = useRef<HTMLDivElement>(null);
@@ -101,9 +102,14 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
         <>
           <div ref={menuPop} className="menu-pop" data-layer="popover">
             <div className="row" style={{ gap: 8 }}>
-              <span className="muted small grow">
-                {view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}
-                {view.modifier ? ` · ${view.modifier[1]}` : ''}
+              <span className="row wrap muted small grow" style={{ gap: 4 }}>
+                <span>{view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}</span>
+                {view.modifier ? (
+                  <>
+                    <span>·</span>
+                    <RefChip r={view.modifier_ref ?? cardRef(g, `modifier.${view.modifier[0]}`, view)} />
+                  </>
+                ) : null}
               </span>
               <span className="row num" title={view.pace ? t('app.elapsed') : undefined} style={{ gap: 4 }}>
                 <Icon id="clock" />
@@ -198,8 +204,9 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
             </div>
             {stocks.map(({ k, i, have, cap }) => (
               <div key={k} className={'res-row' + (have >= cap ? ' bad' : '')}>
-                <Icon id={resIcon(k)} size={16} />
-                <span className="grow">{resName(k)}</span>
+                <span className="grow">
+                  <RefChip r={resRef(k)} />
+                </span>
                 <span className="num">{t('shell.res.have_cap', { have, cap })}</span>
                 <span className="num res-rate">{view.income[i] ? fmtIncome(view, view.income[i]!) : ''}</span>
               </div>
@@ -226,6 +233,7 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
  *  lights up while something waits to be taken. A formal run only (the tutorial is played seated). */
 function IdlePill() {
   const { view, now, away, clearAway, run, open: openSheet, goTab, game } = useCtx();
+  const g = useGlossary();
   const [open, setOpen] = useState(false);
   // Hire previews, once per view: the button is off when the roster is full or scrap is short.
   const hire = useMemo(
@@ -253,6 +261,9 @@ function IdlePill() {
   const any = offers.length || draw || cands.length || tasks.length || depts.length;
   const squads = view.squads.filter((s) => s.members.length);
   const label = n ? t('shell.idle.pill_has', { n }) : t('shell.idle.title');
+  const healRes = resWith('healing');
+  const curRes = resWith('currency');
+  const rshRes = resWith('research');
   return (
     <>
       <button ref={key} className={'pill idle-pill' + (n ? ' has' : '')} onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-label={label} title={label}>
@@ -269,10 +280,7 @@ function IdlePill() {
                 <b className="small">{t('shell.idle.away', { t: fmtIn(away.secs) })}</b>
                 <div className="row wrap small" style={{ gap: 8 }}>
                   {away.res.map((x) => (
-                    <span key={x.key} className={'row num ' + (x.n > 0 ? 'good' : 'bad')} style={{ gap: 2 }} title={resName(x.key)}>
-                      <Icon id={resIcon(x.key)} size={14} />
-                      {t(x.n > 0 ? 'shell.idle.gain' : 'shell.idle.loss', { n: Math.abs(x.n) })}
-                    </span>
+                    <RefChip key={x.key} r={resRef(x.key)} n={t(x.n > 0 ? 'shell.idle.gain' : 'shell.idle.loss', { n: Math.abs(x.n) })} compact bad={x.n < 0} />
                   ))}
                   {away.tiles ? <span className={away.tiles > 0 ? 'good' : 'bad'}>{t(away.tiles > 0 ? 'shell.idle.tiles_up' : 'shell.idle.tiles_down', { n: Math.abs(away.tiles) })}</span> : null}
                   {away.events ? <span className="muted">{t('shell.idle.events', { n: away.events })}</span> : null}
@@ -284,12 +292,11 @@ function IdlePill() {
               <div className="stack small" style={{ gap: 6 }}>
                 <span className="faint tiny">{t('shell.idle.squads')}</span>
                 {squads.map((s) => {
-                  const i = view.squads.indexOf(s);
                   const trip = s.running;
-                  const mode = s.wait
-                    ? t('shell.idle.wait', { why: s.wait.text })
+                  const mode: ReactNode = s.wait
+                    ? tn('shell.idle.wait', { why: <Said text={s.wait.text} segs={s.wait.text_segs} /> })
                     : s.once && !trip
-                      ? t('shell.idle.once', { tile: view.tiles[s.route[s.route.length - 1]!]!.label })
+                      ? tn('shell.idle.once', { tile: <TileLink tile={s.route[s.route.length - 1]!} /> })
                       : s.parked?.length
                         ? t('shell.idle.parked')
                         : s.route.length
@@ -299,25 +306,28 @@ function IdlePill() {
                   const net = s.net_per_hour;
                   const rates = net ? resKeys().map((k, j) => ({ k, v: net[j] ?? 0 })).filter((x) => x.v !== 0) : [];
                   return (
-                    <div key={s.id} className="stack" style={{ gap: 0 }}>
+                    <div key={s.id} className="stack" style={{ gap: 2 }}>
                       <div className="row" style={{ gap: 6 }}>
-                        <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
+                        <RefChip r={s.ref ?? squadRef(view, s.id)} />
                         <span className="grow ellipsis">{mode}</span>
                         <span className="muted num">{trip ? (trip.end - now <= 0 ? t('shell.act.back') : fmtIn(trip.end - now)) : ''}</span>
                       </div>
                       {rates.length ? (
-                        <div className="row wrap tiny muted" style={{ gap: 8 }} title={t('shell.idle.rate_hint')}>
+                        <div className="row wrap tiny muted" style={{ gap: 6 }} title={t('shell.idle.rate_hint')}>
                           <span>{t('shell.idle.rate')}</span>
                           {rates.map((x) => (
-                            <span key={x.k} className="row num" style={{ gap: 2 }} title={resName(x.k)}>
-                              <Icon id={resIcon(x.k)} size={12} />
-                              {fmtRate(x.v)}
-                            </span>
+                            <RefChip key={x.k} r={resRef(x.k)} n={fmtRate(x.v)} compact />
                           ))}
-                          {s.med_laps_left !== undefined ? <span className="warn">{t('shell.idle.med_short', { n: s.med_laps_left })}</span> : null}
+                          {s.med_laps_left !== undefined ? (
+                            <span className="warn">
+                              {tn('shell.idle.med_short', { res: <RefChip r={resRef(healRes)} />, n: s.med_laps_left })}
+                            </span>
+                          ) : null}
                         </div>
                       ) : s.med_laps_left !== undefined ? (
-                        <div className="tiny warn">{t('shell.idle.med_short', { n: s.med_laps_left })}</div>
+                        <div className="tiny warn">
+                          {tn('shell.idle.med_short', { res: <RefChip r={resRef(healRes)} />, n: s.med_laps_left })}
+                        </div>
                       ) : null}
                     </div>
                   );
@@ -338,44 +348,51 @@ function IdlePill() {
                     </div>
                     {offers.map((d) => (
                       <button key={d.id} className="todo offer" title={d.desc} onClick={() => run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.name }))}>
-                        <Icon id={d.icon} size={16} />
-                        <span className="grow stack" style={{ gap: 0, minWidth: 0 }}>
-                          <span className="ellipsis">{d.name}</span>
-                          <span className="offer-desc">{d.desc}</span>
+                        <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
+                          <span className="row" style={{ gap: 4 }}>
+                            <RefChip r={d.ref ?? cardRef(g, `doctrine.${d.id}`, view)} />
+                          </span>
+                          <span className="offer-desc">
+                            <Said text={d.desc} segs={d.desc_segs} />
+                          </span>
                         </span>
                         <span className="chip tiny">{RARITY[d.rarity] ?? ''}</span>
                       </button>
                     ))}
                   </div>
                 ) : draw && r ? (
-                  <button className="todo go" disabled={!r.affordable} onClick={() => run({ cmd: 'research' })}>
+                  <button className="todo go" {...softDisabled(!r.affordable, () => run({ cmd: 'research' }))}>
                     <Icon id="trait-book" size={16} />
-                    <span className="ellipsis grow">{t('shell.idle.research_draw')}</span>
-                    <Cost cost={{ [resWith('research')]: r.cost }} have={view.resources} />
+                    <span className="ellipsis grow">{tn('shell.idle.research_draw', { res: <RefChip r={resRef(rshRes)} /> })}</span>
+                    <Cost cost={{ [rshRes]: r.cost }} have={view.resources} />
                   </button>
                 ) : null}
                 {cands.map((c) => (
                   <div key={'c' + c.id} className="collect-row">
                     <button className="todo" onClick={() => openSheet({ kind: 'candidate', candidate: c.id }, true)} title={t('shell.idle.candidate_open')}>
-                      <Icon id={c.op.icon} size={16} />
-                      <span className="ellipsis grow">{t('shell.idle.candidate', { name: c.op.name, class: c.op.class_name })}</span>
+                      <span className="ellipsis grow">
+                        {tn('shell.idle.candidate', {
+                          name: <RefChip r={c.ref ?? { kind: 'candidate', id: String(c.id), term: `candidate.${c.id}`, name: c.op.name, icon: c.op.icon, open: 'panel' }} />,
+                          class: <RefChip r={c.op.class_ref ?? cardRef(g, `class.${c.op.class}`, view)} />,
+                        })}
+                      </span>
                     </button>
-                    <button className="todo go flex-none" disabled={!hire.get(c.id)} onClick={() => run({ cmd: 'hire', candidate: c.id }, t('sheets.candidate.hired', { name: c.op.name }))}>
-                      {c.cost ? t('shell.idle.hire_cost', { cost: c.cost }) : t('shell.idle.hire_free')}
+                    <button className="todo go flex-none" {...softDisabled(!hire.get(c.id), () => run({ cmd: 'hire', candidate: c.id }, t('sheets.candidate.hired', { name: c.op.name })))}>
+                      {c.cost ? tn('shell.idle.hire_cost', { cost: <Cost cost={{ [curRes]: c.cost }} have={view.resources} /> }) : t('shell.idle.hire_free')}
                     </button>
                   </div>
                 ))}
                 {tasks.map((x) => (
                   <button key={'t' + x.id} className="todo go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name }))} title={x.desc}>
                     <Icon id="check" size={16} />
-                    <span className="ellipsis grow">{t('now.task', { name: x.name })}</span>
+                    <span className="ellipsis grow">{tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> })}</span>
                     <Cost cost={x.reward} />
                   </button>
                 ))}
                 {depts.map((d) => (
-                  <button key={'d' + d.id} className={'todo ' + (d.can_found ? 'go' : '')} disabled={!d.can_found} title={d.desc} onClick={() => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name }))}>
+                  <button key={'d' + d.id} className={'todo ' + (d.can_found ? 'go' : '')} {...softDisabled(!d.can_found, () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name })))} title={d.desc}>
                     <Icon id="org" size={16} />
-                    <span className="ellipsis grow">{t('now.found', { name: d.name })}</span>
+                    <span className="ellipsis grow">{tn('now.found', { name: <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} /> })}</span>
                     <Cost cost={d.cost} have={view.resources} />
                   </button>
                 ))}
@@ -396,7 +413,8 @@ const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), 
 interface Todo {
   key: string;
   icon: string;
-  text: string;
+  label: ReactNode;
+  title: string;
   tone: string;
   /** How loud a blocker is: red for what is lost if left, amber for a squad that stopped. */
   level?: 'red' | 'amber';
@@ -431,25 +449,52 @@ function usePendingAct(): (p: PendingView) => void {
  *  to found, finished tasks, candidates. The tutorial's line and the map's peek. */
 function useTodos(): Todo[] {
   const { view, run, open } = useCtx();
+  const g = useGlossary();
   const act = usePendingAct();
   const out: Todo[] = [];
   const pending = [...view.pending].sort((a, b) => NOW_ORDER.indexOf(a.kind) - NOW_ORDER.indexOf(b.kind));
-  pending.forEach((p, k) => out.push({ key: 'p' + k, icon: PENDING_ICON[p.kind] ?? 'event', text: p.text, tone: p.kind, go: () => act(p) }));
+  pending.forEach((p, k) =>
+    out.push({
+      key: 'p' + k,
+      icon: PENDING_ICON[p.kind] ?? 'event',
+      label: <Said text={p.text} segs={p.text_segs} />,
+      title: p.text,
+      tone: p.kind,
+      go: () => act(p),
+    }),
+  );
   for (const d of view.departments.filter((d) => !d.founded && d.ready))
     out.push({
       key: 'd' + d.id,
       icon: 'org',
-      text: t('now.found', { name: d.name }),
+      label: tn('now.found', { name: <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} /> }),
+      title: t('now.found', { name: d.name }),
       tone: d.can_found ? 'go' : 'wait',
       cost: <Cost cost={d.cost} have={view.resources} />,
       disabled: !d.can_found,
       go: () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name })),
     });
   for (const x of view.tasks?.open.filter((x) => x.done) ?? [])
-    out.push({ key: 't' + x.id, icon: 'check', text: t('now.task', { name: x.name }), tone: 'go', go: () => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name })) });
+    out.push({
+      key: 't' + x.id,
+      icon: 'check',
+      label: tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> }),
+      title: t('now.task', { name: x.name }),
+      tone: 'go',
+      go: () => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name })),
+    });
   for (const c of view.candidates ?? [])
     if (!view.pending.some((p) => p.candidate === c.id))
-      out.push({ key: 'c' + c.id, icon: c.op.icon, text: t('now.candidate', { name: c.op.name }), tone: 'candidate', go: () => open({ kind: 'candidate', candidate: c.id }, true) });
+      out.push({
+        key: 'c' + c.id,
+        icon: c.op.icon,
+        label: tn('now.candidate', {
+          name: <RefChip r={c.ref ?? { kind: 'candidate', id: String(c.id), term: `candidate.${c.id}`, name: c.op.name, icon: c.op.icon, open: 'panel' }} />,
+        }),
+        title: t('now.candidate', { name: c.op.name }),
+        tone: 'candidate',
+        go: () => open({ kind: 'candidate', candidate: c.id }, true),
+      });
   // What can be done right now comes before what is still waiting on a stock.
   return out.sort((a, b) => Number(!!a.disabled) - Number(!!b.disabled));
 }
@@ -483,6 +528,7 @@ function useBlocks(): Todo[] {
   const { view, setFocusTile, selectTile, setPlan, open } = useCtx();
   const act = usePendingAct();
   const out: (Todo & { rank: number; sub: number })[] = [];
+  const healRes = resWith('healing');
   const showRoute = (s: SquadView) => {
     const route = loopRoute(s);
     if (route.length) setFocusTile(route[0]!);
@@ -491,7 +537,17 @@ function useBlocks(): Todo[] {
   view.pending.forEach((p, k) => {
     const rank = blockRank(p);
     if (rank === null) return;
-    out.push({ key: 'p' + k, icon: PENDING_ICON[p.kind] ?? 'event', text: p.text, tone: p.kind, level: rank < 2 ? 'red' : rank === 2 ? 'amber' : undefined, rank, sub: NOW_ORDER.indexOf(p.kind), go: () => act(p) });
+    out.push({
+      key: 'p' + k,
+      icon: PENDING_ICON[p.kind] ?? 'event',
+      label: <Said text={p.text} segs={p.text_segs} />,
+      title: p.text,
+      tone: p.kind,
+      level: rank < 2 ? 'red' : rank === 2 ? 'amber' : undefined,
+      rank,
+      sub: NOW_ORDER.indexOf(p.kind),
+      go: () => act(p),
+    });
   });
   const look = (tile: number) => {
     setFocusTile(tile);
@@ -499,14 +555,45 @@ function useBlocks(): Todo[] {
   };
   for (const s of view.squads) {
     if (!s.members.length) continue;
+    const sq = <RefChip r={s.ref ?? squadRef(view, s.id)} />;
     if (s.wait) {
-      out.push({ key: 'a' + s.id, icon: 'alert', text: t('shell.block.wait', { squad: s.name, why: s.wait.text }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => open({ kind: 'squad', squad: s.id }) });
+      out.push({
+        key: 'a' + s.id,
+        icon: 'alert',
+        label: tn('shell.block.wait', { squad: sq, why: <Said text={s.wait.text} segs={s.wait.text_segs} /> }),
+        title: t('shell.block.wait', { squad: s.name, why: s.wait.text }),
+        tone: 'wall',
+        level: 'amber',
+        rank: 2,
+        sub: 0,
+        go: () => open({ kind: 'squad', squad: s.id }),
+      });
     } else if (!s.once && s.route.length && !s.parked?.length && s.last?.stopped) {
       const at = s.last.stopped;
-      out.push({ key: 'w' + s.id, icon: 'route', text: t('shell.block.wall', { squad: s.name, tile: at.label }), tone: 'wall', level: 'amber', rank: 2, sub: 0, go: () => look(at.tile) });
+      out.push({
+        key: 'w' + s.id,
+        icon: 'route',
+        label: tn('shell.block.wall', { squad: sq, tile: <TileLink r={at.tile_ref} tile={at.tile} /> }),
+        title: t('shell.block.wall', { squad: s.name, tile: at.label }),
+        tone: 'wall',
+        level: 'amber',
+        rank: 2,
+        sub: 0,
+        go: () => look(at.tile),
+      });
     } else if (loopRoute(s).length && s.med_laps_left !== undefined) {
       // 整圈耗药超标: the route's laps use medicine faster than the stock lasts; a tap plans it anew.
-      out.push({ key: 'm' + s.id, icon: 'route', text: t('shell.block.med_short', { squad: s.name, n: s.med_laps_left }), tone: 'wall', level: 'amber', rank: 2, sub: 1, go: () => showRoute(s) });
+      out.push({
+        key: 'm' + s.id,
+        icon: 'route',
+        label: tn('shell.block.med_short', { squad: sq, res: <RefChip r={resRef(healRes)} />, n: s.med_laps_left }),
+        title: t('shell.block.med_short', { squad: s.name, res: resName(healRes), n: s.med_laps_left }),
+        tone: 'wall',
+        level: 'amber',
+        rank: 2,
+        sub: 1,
+        go: () => showRoute(s),
+      });
     }
   }
   return out.sort((a, b) => a.rank - b.rank || a.sub - b.sub);
@@ -539,7 +626,17 @@ function ActivityLine() {
         const say = trip
           ? trip.end - now <= 0
             ? t('shell.act.back')
-            : t('shell.act.out', { tiles: trip.results.map((r) => r.label).join(t('panels.sep.list')) || t('shell.act.patrol'), left: fmtIn(trip.end - now) })
+            : trip.results.length
+              ? tn('shell.act.out', {
+                  tiles: trip.results.map((r, idx) => (
+                    <span key={r.tile}>
+                      {idx > 0 ? t('panels.sep.list') : null}
+                      <TileLink r={r.tile_ref} tile={r.tile} />
+                    </span>
+                  )),
+                  left: fmtIn(trip.end - now),
+                })
+              : t('shell.act.out', { tiles: t('shell.act.patrol'), left: fmtIn(trip.end - now) })
           : members.every((m) => m.health.down)
             ? t('shell.act.down')
             : t('shell.act.idle');
@@ -578,9 +675,9 @@ function TodoLine() {
   const hint = view.chapter_end ? null : (view.hint ?? last);
   const fresh = !!hint && now - hint.t < HINT_FRESH_SECS;
   const row = (x: Todo) => (
-    <button key={x.key} className={'todo ' + x.tone + (x.level ? ' lv-' + x.level : '')} disabled={x.disabled} onClick={x.go} title={x.text}>
+    <button key={x.key} className={'todo ' + x.tone + (x.level ? ' lv-' + x.level : '')} {...softDisabled(x.disabled, x.go)} title={x.title}>
       <Icon id={x.icon} size={16} />
-      <span className="ellipsis grow">{x.text}</span>
+      <span className="ellipsis grow">{x.label}</span>
       {x.cost}
     </button>
   );
@@ -590,7 +687,9 @@ function TodoLine() {
       {hint && (fresh || !first || view.pace) ? (
         <div key={`${hint.t}:${hint.text}`} className={'line hint' + (fresh ? ' fresh' : '')} role="status">
           <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
-          <span className="hint-text">{hint.text}</span>
+          <span className="hint-text">
+            <Said text={hint.text} segs={hint.text_segs} />
+          </span>
         </div>
       ) : null}
       {first ? (
@@ -615,6 +714,7 @@ function TodoLine() {
  *  The plus opens everything else that tile can do. Nothing selected: it says to pick a tile. */
 function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   const { view, game, run, selectedTile, selectTile, setPlan } = useCtx();
+  const g = useGlossary();
   const squads = view.squads.filter((s) => s.members.length);
   const [pick, setPick] = useState<number | null>(null);
   const squad = squads.find((s) => s.id === pick) ?? squads.find((s) => !s.running) ?? squads[0];
@@ -633,9 +733,10 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   let sub: ReactNode = null;
   let tone = '';
   let button: ReactNode = null;
+  const tLink = <TileLink r={tile.ref} tile={tile.i} />;
   if (tile.claimable && shows(view, 'claim')) {
     const dry = game.dryRun({ cmd: 'claim', tile: tile.i });
-    text = t('shell.bar.claim', { tile: tile.label });
+    text = tn('shell.bar.claim', { tile: tLink });
     const price = tile.enclave_price ?? view.claim_price;
     sub = price ? (
       <>
@@ -652,8 +753,15 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   } else if (target && squad && preview) {
     const line = sortieLine(preview, view);
     const out = !!squad.running;
-    text = t('shell.bar.sortie', { squad: squad.name, tile: tile.label });
-    sub = out && preview.ok ? `${line.text}${t('shell.bar.after_trip')}` : line.text;
+    text = tn('shell.bar.sortie', { squad: <RefChip r={squad.ref ?? squadRef(view, squad.id)} />, tile: tLink });
+    sub = out && preview.ok ? (
+      <span>
+        {line.node}
+        {t('shell.bar.after_trip')}
+      </span>
+    ) : (
+      line.node
+    );
     tone = line.tone === 'good' && !out ? 'good' : 'warn';
     button = (
       <>
@@ -673,21 +781,35 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {
     // A building here: its name and level, and what it puts on a squad passing it (the plate's
     // card says the rest). An empty plot: it can be built on.
-    const name = tile.usage === 'housing' ? t('tile.build.housing') : tile.usage && tile.usage !== 'none' ? (facilityDef(game, tile.usage)?.name ?? tile.usage) : null;
+    const facRef = tile.usage && tile.usage !== 'none' && tile.usage !== 'housing' ? (tile.usage_ref ?? cardRef(g, `facility.${tile.usage}`, view)) : undefined;
+    const name =
+      tile.usage === 'housing'
+        ? t('tile.build.housing')
+        : facRef
+          ? <RefChip r={facRef} />
+          : tile.usage && tile.usage !== 'none'
+            ? (facilityDef(game, tile.usage)?.name ?? tile.usage)
+            : null;
     text = !name
-      ? t('shell.bar.build', { tile: tile.label })
+      ? tn('shell.bar.build', { tile: tLink })
       : tile.upgrade && tile.upgrade.max > 1
-        ? t('shell.bar.building_lv', { tile: tile.label, name, level: tile.upgrade.level })
-        : t('shell.bar.building', { tile: tile.label, name });
-    sub = name ? <BuildingPass tile={tile.i} /> : <TileTagsBrief tile={tile.i} />
+        ? tn('shell.bar.building_lv', { tile: tLink, name, level: tile.upgrade.level })
+        : tn('shell.bar.building', { tile: tLink, name });
+    sub = name ? <BuildingPass tile={tile.i} /> : <TileTagsBrief tile={tile.i} />;
     button = (
       <button className="bar-go" data-primary onClick={onMore}>
         {t('shell.bar.open')}
       </button>
     );
   } else {
-    text = t('shell.bar.tile', { tile: tile.label });
-    sub = !tile.revealed ? t('tile.overview.fog') : tile.terrain === 'barrier' ? t('tile.overview.barrier') : tile.claimable && view.pace ? t('tile.dispatch.claim_first') : <TileTagsBrief tile={tile.i} />;
+    text = tn('shell.bar.tile', { tile: tLink });
+    sub = !tile.revealed
+      ? tn('tile.overview.fog', { watchtower: <RefChip r={cardRef(g, 'facility.watchtower', view)} /> })
+      : tile.terrain === 'barrier'
+        ? tn('tile.overview.barrier', { special: <RefChip r={cardRef(g, 'special.courier', view)} /> })
+        : tile.claimable && view.pace
+          ? tn('tile.dispatch.claim_first', { scrap: <RefChip r={resRef(resWith('currency'))} /> })
+          : <TileTagsBrief tile={tile.i} />;
   }
   if (more) {
     // The panel is open: the red key is the panel's main action, or nothing (the panel has none).
@@ -697,7 +819,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       </button>
     ) : null;
     if (primary?.disabled && primary.why) {
-      sub = primary.why;
+      sub = <Said text={primary.why} />;
       tone = 'warn';
     }
   }
@@ -708,7 +830,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       </button>
       <div className="bar-text">
         <div className="bar-main">
-          <span className="ellipsis">{text}</span>
+          <span className="bar-title">{text}</span>
           {target && squads.length > 1 && squad ? (
             <button
               className="bar-squad"
@@ -816,21 +938,21 @@ function NavKeys({ items, current, onGo, badge }: { items: NavItem[]; current: N
 /** What a long press on a tab shows: the few lines of that tab worth a glance. */
 function Peek({ id }: { id: NavId }) {
   const { view } = useCtx();
+  const g = useGlossary();
   const todos = useTodos();
   if (id === 'squads')
     return (
       <div className="stack" style={{ gap: 6 }}>
-        {view.squads.map((s, i) => (
+        {view.squads.map((s) => (
           <div key={s.id} className="stack" style={{ gap: 3 }}>
-            <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
+            <div className="row">
+              <RefChip r={s.ref ?? squadRef(view, s.id)} />
+            </div>
             {s.members.map((m) => {
               const o = view.operatives.find((x) => x.id === m);
               return o ? (
                 <div key={m} className="member-row">
-                  <span className="row small" style={{ gap: 3 }}>
-                    <Icon id={o.icon} />
-                    {o.name}
-                  </span>
+                  <RefChip r={o.ref ?? opRef(view, o.id)} />
                   <HpBar o={o} />
                 </div>
               ) : null;
@@ -845,7 +967,7 @@ function Peek({ id }: { id: NavId }) {
         {todos.slice(0, 5).map((x) => (
           <div key={x.key} className="row" style={{ gap: 6 }}>
             <Icon id={x.icon} size={16} />
-            <span className="ellipsis">{x.text}</span>
+            <span className="ellipsis">{x.label}</span>
           </div>
         ))}
       </div>
@@ -864,9 +986,9 @@ function Peek({ id }: { id: NavId }) {
       <div className="stack small" style={{ gap: 4 }}>
         {(view.next ?? []).slice(0, 3).map((n) => (
           <div key={n.name} className="row" style={{ gap: 6 }}>
-            <Icon id="unlock" size={16} />
+            <RefChip r={n.ref ?? cardRef(g, `unlock.${n.id}`, view)} />
             <span className="grow ellipsis">
-              {n.name} · {n.cond}
+              <Said text={n.cond} segs={n.cond_segs} />
             </span>
             <span className="num">
               {n.have}/{n.need}
@@ -875,8 +997,9 @@ function Peek({ id }: { id: NavId }) {
         ))}
         {view.departments.map((d) => (
           <div key={d.id} className="row" style={{ gap: 6 }}>
-            <Icon id="org" size={16} />
-            <span className="grow ellipsis">{d.name}</span>
+            <span className="grow ellipsis">
+              <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} />
+            </span>
             <span className={d.founded ? 'good' : 'muted'}>{d.founded ? t('panels.dept.founded') : d.ready ? t('panels.dept.ready') : `${d.have}/${d.need}`}</span>
           </div>
         ))}
