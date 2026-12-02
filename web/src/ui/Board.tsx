@@ -8,8 +8,8 @@ import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
 import { fx } from './Fx';
 import { BoardFloats } from './Floats';
-import { TagChip, Term, useGlossary } from './Term';
-import { artFor, FOG_SINK, iso, onDiamond, slab, SX, SY, useArt, type SlabLook } from './iso';
+import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
+import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, SX, SY, useArt, type SlabLook } from './iso';
 import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px, SealPiece } from './IsoPieces';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
@@ -80,7 +80,7 @@ function clearRect(el: HTMLElement): { left: number; right: number; top: number;
   const er = el.getBoundingClientRect();
   const pills = el.closest('.stage')?.querySelector('.pills')?.getBoundingClientRect();
   const top = Math.max(er.top, pills?.bottom ?? er.top);
-  return { left: er.left, right: er.right, top, bottom: Math.max(top + 1, Math.min(er.bottom, coverTop(el))) };
+  return { left: er.left, right: er.right, top: top, bottom: Math.max(top + 1, Math.min(er.bottom, coverTop(el))) };
 }
 
 /** Rough extent of what stands on a tile (a bust, a building), around its centre, in map pixels. */
@@ -89,8 +89,14 @@ const BODY = { half: 20, up: 42, down: 4 };
  *  picks that tile, even under the piece in front of it. */
 const GROUND_CORE = 8;
 
-/** District paint; the values live in style.css (--wash-0 … --wash-9). */
-export const WASH = Array.from({ length: 10 }, (_, k) => `var(--wash-${k})`);
+/** A district's main colour (`#rrggbb`) from `content.district_colors` (docs/design-v2-ui.md §十二.4). */
+export function districtHex(game: Game, view: View, id: number | undefined): string | undefined {
+  if (id === undefined) return undefined;
+  const d = view.districts.find((x) => x.id === id);
+  const colors = game.content.district_colors;
+  if (!colors.length) return undefined;
+  return colors[(d?.color ?? id) % colors.length]?.rgb;
+}
 
 /** Board colours, all CSS variables from style.css. */
 const COL = {
@@ -115,18 +121,23 @@ function tileTitle(tile: TileView, game: Game): string {
 
 const hiddenTile = (x: TileView) => !x.revealed && x.terrain !== 'barrier';
 
-/** The slab a tile stands on: the unknown sunk and dark, rubble, a rift's violet stone, the
- *  district's paint (ours at full strength with a brass rim), an old plot's footprint traced on
- *  the ground and lit when the building on it matches. */
-function slabLook(x: TileView): SlabLook {
+/** The slab a tile stands on (docs/design-v2-ui.md §十二.3–4): the unknown sunk and dark, rubble,
+ *  our districts lightly tinted in their main colour (deepened in the district lens), enemy ground
+ *  in dusk violet, neutral ground in olive stone, and old footprints traced on the ground. */
+function slabLook(x: TileView, distHex: string | undefined, dlens: boolean): SlabLook {
   if (hiddenTile(x)) return { base: 'slab-wild', paint: '--map-fog-2', strength: 0.8, dim: 0.5 };
   if (x.terrain === 'barrier') return { base: 'slab-fog', dim: 0.62 };
-  if (x.terrain === 'rift') return x.owned ? { base: 'slab-rift', rim: true } : { base: 'slab-rift', dim: 0.8 };
-  if (x.terrain === 'hq') return { base: 'slab-wild', paint: '--map-hq', strength: 0.85, rim: true };
-  const paint = x.district !== undefined ? `--wash-${x.district % WASH.length}` : '--steel';
   const former = !!x.former;
-  if (x.owned) return { base: 'slab-wild', paint, strength: 1, rim: true, former, lit: former && x.usage === x.former };
-  return { base: 'slab-wild', paint, strength: 0.7, dim: 0.78, former };
+  const lit = former && x.usage === x.former;
+  if (x.owned) {
+    if (x.terrain === 'rift') return { base: 'slab-rift', paint: distHex, strength: distHex ? (dlens ? 0.45 : 0.22) : 0, rim: !distHex };
+    if (distHex) return { base: 'slab-wild', paint: distHex, strength: dlens ? 0.62 : 0.28, former, lit };
+    if (x.terrain === 'hq') return { base: 'slab-wild', paint: '--map-hq', strength: 0.85, rim: true };
+    return { base: 'slab-wild', paint: '--map-hq', strength: 0.65, rim: true, former, lit };
+  }
+  if (x.terrain === 'rift') return { base: 'slab-rift', dim: 0.84 };
+  if (x.enemies.length > 0 && !x.claimable) return { base: 'slab-wild', paint: '--rift-dk', strength: 0.68, dim: 0.92, former };
+  return { base: 'slab-wild', paint: '--map-ground', strength: 0.55, dim: 0.9, former };
 }
 
 type Piece = { kind: 'building' | 'enemy' | 'mark'; icon: string } | null;
@@ -703,30 +714,36 @@ export function Board() {
   const standing: React.ReactNode[] = [];
   for (const x of shown) {
     const [cx, cy] = seat(x);
-    const s = slab(slabLook(x));
+    const dHex = x.owned ? districtHex(game, view, x.district) : undefined;
+    const s = slab(slabLook(x, dHex, dlens));
     const hidden = hiddenTile(x);
     ground.push(
       // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
       <g key={x.i} data-tile={x.i} data-label={x.label} data-seat={`${cx},${cy}`}>
         {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
+        {view.threat && x.owned && x.border && !x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'stripe' }} color="--rust" opacity={dlens ? 0.62 : 0.45} /> : null}
         {x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
-        {/* our border: a brass edge inside each of our tiles where the ground stops being ours */}
-        {x.owned
-          ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
-              const [gx, gy] = xy(x.i);
-              const [nx, ny] = side === 'se' ? [gx + 1, gy] : side === 'sw' ? [gx, gy + 1] : side === 'nw' ? [gx - 1, gy] : [gx, gy - 1];
-              const n = nx >= 0 && ny >= 0 && nx < board().w && ny < board().h ? tiles[ny * board().w + nx] : undefined;
-              return n?.owned ? null : <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />;
-            })
-          : null}
-        {/* 街区镜头: a line where one district of ours meets another */}
-        {dlens && x.owned && x.district !== undefined
+        {/* district outer perimeter in a richer stroke of its main colour; non-district HQ keeps its brass frontier */}
+        {x.owned && dHex
           ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
               const n = neighbour(tiles, x.i, side);
-              return n?.owned && n.district !== undefined && n.district !== x.district ? <Diamond key={'d' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--map-bg" /> : null;
+              return n?.owned && n.district === x.district ? null : (
+                <Diamond key={'de' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color={shadeHex(dHex, 0.92)} opacity={dlens ? 1 : 0.85} />
+              );
+            })
+          : x.owned
+            ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
+                const n = neighbour(tiles, x.i, side);
+                return n?.owned ? null : <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />;
+              })
+            : null}
+        {/* picked district (in the district lens or when its sheet is open): bone-white outer outline */}
+        {district !== null && x.owned && x.district === district
+          ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
+              const n = neighbour(tiles, x.i, side);
+              return n?.owned && n.district === district ? null : <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />;
             })
           : null}
-        {district !== null && x.district === district ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5 }} color={dlens ? '--ink' : '--hazard'} /> : null}
         {held.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
         {x.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
         {hover === x.i && !hidden ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
@@ -898,7 +915,7 @@ export function Board() {
       </div>
       {/* reactions rising beside their tiles */}
       <BoardFloats scrollRef={scrollRef} point={tilePoint} half={36 * z} />
-      <Legend view={view} lens={dlens} />
+      <Legend game={game} view={view} lens={dlens} />
       <div className="map-zoom" data-layer="bar">
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>
@@ -1049,10 +1066,17 @@ function SwatchTile({ top, side = 'var(--map-barrier-lo)', children }: { top: st
   );
 }
 
-function Legend({ view, lens }: { view: View; lens: boolean }) {
+function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean }) {
   // Only what this map can show: no surges, garrisons or rifts before their systems open.
   const threat = !!view.threat;
   const rifts = view.tiles.some((x) => x.terrain === 'rift' && (x.revealed || x.owned));
+  const ownDist = view.districts.find((d) => d.owned > 0) ?? view.districts[0];
+  const sampleHex = game.content.district_colors[ownDist?.color ?? 0]?.rgb ?? '#4fae6a';
+  const sampleWash = mixHex('--map-ground', sampleHex, lens ? 0.55 : 0.35);
+  const sampleEdge = shadeHex(sampleHex, 0.88);
+  const altHex = game.content.district_colors[((ownDist?.color ?? 0) + 2) % Math.max(1, game.content.district_colors.length)]?.rgb ?? '#3f8ef2';
+  const altWash = mixHex('--map-ground', altHex, 0.55);
+  const foeGround = mixHex('--map-ground', '--rift-dk', 0.55);
   const row = (swatch: React.ReactNode, text: React.ReactNode) => (
     <span>
       {swatch}
@@ -1076,8 +1100,9 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
               t('lens.legend.seal'),
             )}
             {row(
-              <SwatchTile top={WASH[1]!}>
-                <path d="M10 2L18 6L10 10" stroke="var(--map-bg)" strokeWidth="2" fill="none" />
+              <SwatchTile top={sampleWash}>
+                <path d="M10 2L18 6L10 10Z" fill={altWash} />
+                <path d="M10 2V10" stroke={sampleEdge} strokeWidth="1.5" fill="none" />
               </SwatchTile>,
               t('lens.legend.seam'),
             )}
@@ -1093,7 +1118,7 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
               ) : null;
             })}
             {row(
-              <SwatchTile top={WASH[1]!}>
+              <SwatchTile top={sampleWash}>
                 <path d={SW_TOP} stroke="var(--seal)" strokeWidth="1.5" strokeDasharray="2 2" fill="none" />
               </SwatchTile>,
               t('lens.legend.holds'),
@@ -1102,13 +1127,22 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
           </>
         )}
         {row(<SwatchTile top="var(--map-fog-2)" side="var(--map-fog)" />, t('terrain.unknown'))}
-        {row(<SwatchTile top={COL.ground} />, t('terrain.city'))}
+        {row(<SwatchTile top={COL.ground} />, t('board.legend.neutral_ground'))}
+        {row(<SwatchTile top={foeGround} />, t('board.legend.foe_ground'))}
         {row(
-          <SwatchTile top={WASH[1]!}>
-            <path d="M2 6L10 2L18 6" stroke={COL.hazard} strokeWidth="1.5" fill="none" />
+          <SwatchTile top={sampleWash}>
+            <path d={SW_TOP} stroke={sampleEdge} strokeWidth="1.5" fill="none" />
           </SwatchTile>,
           t('board.legend.owned'),
         )}
+        {threat &&
+          row(
+            <SwatchTile top={sampleWash}>
+              <path d="M6 4L12 10M9 3L15 9M4 6L8 10" stroke="var(--rust)" strokeWidth="1.5" />
+              <path d={SW_TOP} stroke={sampleEdge} strokeWidth="1.5" fill="none" />
+            </SwatchTile>,
+            t('board.legend.border'),
+          )}
         {row(
           <SwatchTile top="var(--map-barrier)">
             <rect x="7" y="4" width="3" height="2" fill="var(--map-barrier-hi)" />
@@ -1180,7 +1214,7 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
                 <rect key={x} x={x} y="6" width="4" height="4" fill={SQUAD_HEX[0]} />
               ))}
             </Swatch>,
-            t('board.legend.squad_a'),
+            view.squads[0] ? <RefChip r={squadRef(view, view.squads[0].id)} /> : t('board.legend.squad_a'),
           )}
         {view.squads.length > 1 &&
           row(
@@ -1189,7 +1223,7 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
                 <rect key={x} x={x} y="6" width="4" height="4" fill={SQUAD_HEX[1]} />
               ))}
             </Swatch>,
-            t('board.legend.squad_b'),
+            view.squads[1] ? <RefChip r={squadRef(view, view.squads[1].id)} /> : t('board.legend.squad_b'),
           )}
       </div>
     </details>

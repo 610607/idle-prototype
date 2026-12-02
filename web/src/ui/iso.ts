@@ -82,15 +82,35 @@ export function artFor(id: string): { url: string; w: number; h: number } | null
 // ---------------------------------------------------------------- colours
 
 const cssCache = new Map<string, [number, number, number]>();
-/** A colour from style.css (`--wash-3`, `--hazard`) as RGB. */
+/** A colour from style.css (`--hazard`, `--map-ground`) or a `#rrggbb` hex string as RGB. */
 export function cssRgb(name: string): [number, number, number] {
   const hit = cssCache.get(name);
   if (hit) return hit;
-  const raw = typeof document !== 'undefined' ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : '';
+  const raw = /^#[0-9a-f]{6}$/i.test(name)
+    ? name
+    : typeof document !== 'undefined'
+      ? getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+      : '';
   const m = /^#([0-9a-f]{6})$/i.exec(raw);
   const rgb: [number, number, number] = m ? [parseInt(m[1]!.slice(0, 2), 16), parseInt(m[1]!.slice(2, 4), 16), parseInt(m[1]!.slice(4, 6), 16)] : [128, 128, 128];
   if (raw) cssCache.set(name, rgb);
   return rgb;
+}
+
+const toHex = (r: number, g: number, b: number) =>
+  '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+
+/** Scale a colour's brightness (`factor < 1` darker, `> 1` brighter) as `#rrggbb`. */
+export function shadeHex(color: string, factor: number): string {
+  const [r, g, b] = cssRgb(color);
+  return toHex(r * factor, g * factor, b * factor);
+}
+
+/** Blend colour `a` toward `b` by `t` (`0..1`) as `#rrggbb`. */
+export function mixHex(a: string, b: string, t: number): string {
+  const [ar, ag, ab] = cssRgb(a);
+  const [br, bg, bb] = cssRgb(b);
+  return toHex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t);
 }
 
 // ---------------------------------------------------------------- variants
@@ -110,7 +130,7 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
 export interface SlabLook {
   /** Base art: `slab-wild` (city ground), `slab-rift`, `slab-fog` (rubble). */
   base: string;
-  /** Paint on the top face (a style.css colour), and how strongly it shows (0–1). */
+  /** Paint on the top face (a style.css colour or `#rrggbb`), and how strongly it shows (0–1). */
   paint?: string;
   strength?: number;
   /** Everything darkened to this share of its light (the unknown). */
@@ -180,6 +200,7 @@ export type DiamondCut =
   | { kind: 'fill' }
   | { kind: 'outline'; width: number; dash?: number }
   | { kind: 'hatch' }
+  | { kind: 'stripe' }
   /** One edge (towards x+1 'se', y+1 'sw', x-1 'nw', y-1 'ne'), inside the tile. */
   | { kind: 'edge'; side: 'se' | 'sw' | 'nw' | 'ne' };
 
@@ -203,6 +224,7 @@ export function diamond(cut: DiamondCut, color: string): string | null {
       if (cut.kind === 'fill') on = true;
       else if (cut.kind === 'outline') on = edge < cut.width * 2 && (!cut.dash || Math.floor((x + (dy < 0 ? 0 : 3)) / cut.dash) % 2 === 0);
       else if (cut.kind === 'hatch') on = (x + 2 * y) % 8 < 3;
+      else if (cut.kind === 'stripe') on = (x + 2 * y) % 8 < 2;
       else {
         const side = (dy < 0 ? 'n' : 's') + (dx < 0 ? 'w' : 'e');
         on = side === cut.side && edge >= 1 && edge < 5;

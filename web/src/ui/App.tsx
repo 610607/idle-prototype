@@ -6,7 +6,7 @@ import { resKeys } from '../resources';
 import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
-import { Board, WASH } from './Board';
+import { Board } from './Board';
 import { awaySummary, ConfirmDialog, GameCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type Sheet, type WorkTab } from './common';
 import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer, NoticeArea } from './Fx';
@@ -515,6 +515,8 @@ function MapChoice() {
 }
 
 function MiniMap({ barriers, bounds }: { barriers: number[]; bounds?: Bounds }) {
+  const { game } = useCtx();
+  const colors = game.content.district_colors;
   const { w: N, h: H, hq } = board();
   const s = 8;
   // A fixed map's rectangle only (random previews use the whole board).
@@ -523,7 +525,15 @@ function MiniMap({ barriers, bounds }: { barriers: number[]; bounds?: Bounds }) 
     <svg viewBox={`${b.x * s} ${b.y * s} ${b.w * s} ${b.h * s}`} style={{ width: '100%', maxWidth: 180, alignSelf: 'center' }} shapeRendering="crispEdges">
       <rect width={N * s} height={H * s} fill="var(--map-bg)" />
       {Array.from({ length: N * H }, (_, i) => (
-        <rect key={i} x={(i % N) * s} y={Math.floor(i / N) * s} width={s - 1} height={s - 1} fill={WASH[(Math.floor((i % N) / 5) + Math.floor(i / N / 5) * 3) % WASH.length]} opacity={0.35} />
+        <rect
+          key={i}
+          x={(i % N) * s}
+          y={Math.floor(i / N) * s}
+          width={s - 1}
+          height={s - 1}
+          fill={colors.length ? colors[(Math.floor((i % N) / 5) + Math.floor(i / N / 5) * 3) % colors.length]!.rgb : 'var(--map-ground)'}
+          opacity={0.28}
+        />
       ))}
       {barriers.map((i) => (
         <rect key={'b' + i} x={(i % N) * s} y={Math.floor(i / N) * s} width={s - 1} height={s - 1} fill="var(--map-barrier-hi)" />
