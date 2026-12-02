@@ -1449,7 +1449,7 @@ b, strong { font-weight: 900; }
   .op-avatar, .op-card-art, .op-hero-art, .niche-art, .chip-ico, .chip.rx-chip, .chip.tag, .chip.good, .chip.bad, .chip.warn, .chip.rift,
   button.chip.good, button.chip[aria-pressed='true'], .p9-seal, .btn.primary, .btn.danger, .btn.break, .btn.selected, .bar-go:not(.alt),
   .tab[aria-selected='true'], .op-tabs button[aria-selected='true'], .todo.go, .seg button[aria-pressed='true'], .badge:not(.ink):not(.hazard),
-  .route-seal, .plan-boost, .plan-pin, .page-head > .icon, .op-card-class, .debug-badge) {
+  .route-seal, .plan-boost, .plan-pin, .page-head > .icon, .op-card-class, .debug-badge, .coord-mark, .coord-arrow) {
   --surface: stone;
   --bg: #13110f; --bg-2: #0e0c0a; --panel: #1e1b17; --panel-2: #26221c; --panel-3: #322c24; --panel-hi: #3d362c; --panel-hi-2: #4a4236;
   --plate-head: #221e19; --sunk: #0b0910; --line: #3a3028; --line-2: #594b34; --cell-off: #262a21;
@@ -1884,7 +1884,7 @@ button.line:hover { background: #26221c; }
 .board-world > .board { display: block; shape-rendering: crispEdges; image-rendering: pixelated; cursor: pointer; }
 .board-world > .board image { image-rendering: pixelated; }
 .board-scroll.dragging .board { cursor: grabbing; }
-.board-marks { position: absolute; inset: 0; pointer-events: none; }
+.board-marks { position: absolute; inset: 0; z-index: var(--z-raise-2); pointer-events: none; }
 .board-marks > * { position: absolute; }
 /* a stop of the plan: a square in the squad's colour with its number, pinned on the ground */
 .iso-pin {
@@ -1903,6 +1903,24 @@ button.line:hover { background: #26221c; }
 .foe-plate.dots { gap: 2px; pointer-events: auto; }
 /* an enemy hit, or held white while a reaction goes off on it */
 .fx-lit { filter: brightness(3) saturate(0); }
+
+/* 选中格的行列边缘标记与屏幕外指路箭头（docs/design-v2-ui.md 第十二节第 2 条） */
+.coord-overlay { position: absolute; inset: 0; z-index: var(--z-raise); pointer-events: none; overflow: hidden; }
+.coord-lines { position: absolute; inset: 0; pointer-events: none; }
+.coord-lines line { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.45; }
+.coord-mark {
+  position: absolute; min-width: 24px; height: 22px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--panel); color: var(--ink); border: 1.5px solid var(--hazard); box-shadow: 2px 2px 0 var(--map-bg);
+  font-size: 12px; font-weight: 900; line-height: 1;
+}
+.coord-mark.left { transform: translateY(-50%); }
+.coord-mark.right { transform: translate(-100%, -50%); }
+.coord-arrow {
+  position: absolute; transform: translate(-50%, -50%); min-height: 32px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px;
+  background: var(--panel); color: var(--ink); border: 2px solid var(--hazard); box-shadow: 2px 2px 0 var(--map-bg);
+  font-size: 12.5px; font-weight: 900; line-height: 1; pointer-events: auto; cursor: pointer;
+}
+.coord-arrow:hover { background: var(--panel-3); border-color: var(--hazard-lit); }
 
 /* 行程 under a squad's board: folded by default */
 .squad-trip { border-top: 2px dashed var(--line); padding-top: 2px; }

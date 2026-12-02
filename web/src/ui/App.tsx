@@ -10,7 +10,7 @@ import { Board } from './Board';
 import { awaySummary, ConfirmDialog, GameCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type Sheet, type WorkTab } from './common';
 import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer, NoticeArea } from './Fx';
-import { clearNotices, notify, useLayer } from './layers';
+import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel, TideStrip } from './Panels';
@@ -127,6 +127,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   // 街区镜头 (Lens.tsx): its bar takes the place of the tile's bar under the map.
   const districtLens = useDistrictLensOn() && lensAvailable(view);
   const [focusTile, setFocusTile] = useState<number | null>(null);
+  const [flySeq, setFlySeq] = useState(0);
   const [away, setAway] = useState<Away | null>(() => (game.left ? awaySummary(game.left, game.view()) : null));
   const clearAway = useCallback(() => setAway(null), []);
   const lastRefresh = useRef(0);
@@ -179,7 +180,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     if (focusTile === null) return;
     const id = window.setTimeout(() => setFocusTile(null), 4000);
     return () => window.clearTimeout(id);
-  }, [focusTile]);
+  }, [focusTile, flySeq]);
 
   const toast = useCallback(
     (text: string, error = false) => {
@@ -210,6 +211,16 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       setMv('map');
       setPages([]);
     }
+  }, []);
+
+  const flyToTile = useCallback((i: number) => {
+    closePopovers();
+    setTileSel(i);
+    setMv('map');
+    setPages([]);
+    setPlan((p) => (p && p.anchors.includes(i) ? { ...p, sel: i } : p));
+    setFocusTile(i);
+    setFlySeq((n) => n + 1);
   }, []);
 
   const open = useCallback(
@@ -319,8 +330,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     if (plan && !view.squads.some((s) => s.id === plan.squad && s.members.length)) setPlan(null);
   }, [plan, view.squads]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, plan, setPlan, planPreview, placing, setPlacing, away, clearAway, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, tabName, goTab, toMap, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, plan, setPlan, planPreview, placing, setPlacing, away, clearAway, focusTile, setFocusTile, flySeq, flyToTile, tabName, goTab, toMap, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, flySeq, flyToTile, tabName, goTab, toMap, restart],
   );
 
   // The layers this screen holds, on the one stack (layers.ts): Escape closes the last one opened.

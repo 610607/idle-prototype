@@ -24,7 +24,7 @@ export const PENDING_ICON: Record<string, string> = {
 };
 
 export function TideStrip() {
-  const { game, view, now, open, setFocusTile } = useCtx();
+  const { game, view, now, open, flyToTile } = useCtx();
   const fast = fastPace(view);
   const H = fast && view.pace ? view.pace.tide_horizon : game.balance.tide_horizon;
   const unit = fast ? 60 : 3600;
@@ -75,10 +75,7 @@ export function TideStrip() {
           <g
             key={k}
             className="tick"
-            onClick={() => {
-              setFocusTile(e.tile);
-              open({ kind: 'tile', tile: e.tile }, true);
-            }}
+            onClick={() => flyToTile(e.tile)}
           >
             <rect
               x={px - 2.5}
@@ -139,11 +136,10 @@ export const NOW_ORDER: PendingView['kind'][] = ['alert', 'defend', 'alert_more'
 const NOW_PER_KIND = 2;
 
 export function NowRow() {
-  const { view, run, open, setFocusTile, setPlan, goTab } = useCtx();
+  const { view, run, open, flyToTile, setPlan, goTab } = useCtx();
   const g = useGlossary();
   const [all, setAll] = useState(false);
   const act = (p: PendingView) => {
-    if (p.tile !== undefined) setFocusTile(p.tile);
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
     else if (p.kind === 'policy' && p.district !== undefined) open({ kind: 'district', district: p.district }, true);
     else if (p.kind === 'research') goTab('research');
@@ -151,7 +147,8 @@ export function NowRow() {
     else if (p.kind === 'route') {
       const s = view.squads.find((sq) => p.text.startsWith(sq.name));
       if (s) startPlan(setPlan, s);
-    } else if (p.tile !== undefined) open({ kind: 'tile', tile: p.tile }, true);
+      else if (p.tile !== undefined) flyToTile(p.tile);
+    } else if (p.tile !== undefined) flyToTile(p.tile);
   };
   const chips: ReactNode[] = [];
   let folded = 0;

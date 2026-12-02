@@ -30,6 +30,13 @@ export function topLayer(): LayerKind | null {
   return stack[stack.length - 1]?.kind ?? null;
 }
 
+/** 收起栈里所有弹层（点坐标飞回地图时腾出视野）。 */
+export function closePopovers() {
+  for (let k = stack.length - 1; k >= 0; k--) {
+    if (stack[k]?.kind === 'popover') stack[k]!.close();
+  }
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
