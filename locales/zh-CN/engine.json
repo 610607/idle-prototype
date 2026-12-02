@@ -63,6 +63,7 @@
   "err.no_op": "没有这名队员",
   "err.no_squad": "没有这支小队",
   "err.assault_no_route": "小队没人或还没有路线，没法硬打",
+  "err.equip_incompatible": "这件装备不适合该队员",
   "err.no_item": "仓库里没有这件装备",
   "err.no_recipe": "自己地上没有能造这件装备的建筑",
   "err.no_crafter": "要先有一座能造装备的建筑（工坊）才能拆",

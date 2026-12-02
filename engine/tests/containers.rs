@@ -140,3 +140,62 @@ fn territory_is_a_container_of_the_faction() {
         .count();
     assert_eq!(zoned, listed);
 }
+
+#[test]
+fn gear_is_allocated_on_first_equip_and_failed_swaps_leave_the_store_intact() {
+    use idle_engine::client::api::Engine;
+    use idle_engine::mech::intent::Command;
+    use idle_engine::mech::query::STASH;
+    let mut game = Engine::scene("workshop_stock", 1_700_000_000, "test").unwrap();
+    let id = game.state.cycle.roster[0];
+    let slot = |e: &Engine| e.state.op(id.0).unwrap().state.gear;
+    let equip = |item: Option<&str>| Command::Equip {
+        op: id.0,
+        item: item.map(str::to_string),
+    };
+    assert!(slot(&game).is_none());
+    game.command(&equip(None)).unwrap();
+    assert!(slot(&game).is_none());
+    let shield = game.state.cycle.stashed("riot_shield").unwrap();
+    let ink = game.state.cycle.stashed("rift_ink").unwrap();
+
+    // This host category cannot receive equipment. Check both a new slot and a replacement.
+    let class = game.state.cycle.entities.get(id).unwrap().def.clone();
+    for occupied in [false, true] {
+        if occupied {
+            game.command(&equip(Some("riot_shield"))).unwrap();
+        }
+        game.state.cycle.entities.get_mut(id).unwrap().def = "workshop".into();
+        let before = game.save();
+        assert!(game.command(&equip(Some("rift_ink"))).is_err());
+        assert_eq!(game.save(), before);
+        game.state.cycle.entities.get_mut(id).unwrap().def = class.clone();
+    }
+    let existing = slot(&game).unwrap();
+    game = Engine::load(&game.save()).unwrap();
+    game.command(&equip(Some("rift_ink"))).unwrap();
+    assert_eq!(slot(&game), Some(existing));
+    assert_eq!(
+        game.state
+            .cycle
+            .entities
+            .within(STASH)
+            .next_back()
+            .unwrap()
+            .1,
+        shield
+    );
+    assert_eq!(game.state.cycle.entities.in_slot(existing, 0), Some(ink));
+    game.command(&equip(None)).unwrap();
+    assert_eq!(slot(&game), Some(existing));
+    assert_eq!(
+        game.state
+            .cycle
+            .entities
+            .within(STASH)
+            .next_back()
+            .unwrap()
+            .1,
+        ink
+    );
+}
