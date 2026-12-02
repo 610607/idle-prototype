@@ -312,6 +312,9 @@ pub struct TileView {
     /// 钉子: 自动摆放 leaves the building on this tile where it is.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// 有事要管（`client::matters`）：这一格眼下要玩家管的事，和底部待办条同一份来源。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub matters: Vec<crate::client::matters::MatterView>,
 }
 
 /// 守城时入场的一行（反应表的守城行）：哪个类别标签、开场给什么、做什么。
@@ -941,6 +944,9 @@ pub struct PendingView {
     pub candidate: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district: Option<u16>,
+    /// 折叠行（`alert_more`、`defend_more`）：这一种的全部格子，连同另列出来的前几件（`client::matters::bar`）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tiles: Vec<u16>,
 }
 
 #[derive(Serialize)]
@@ -1567,22 +1573,6 @@ pub fn next_view(state: &GameState) -> Vec<NextView> {
         .collect()
 }
 
-/// Which system a pending item belongs to (it is left out while that system is locked).
-fn pending_system(kind: &str) -> Option<crate::data::unlocks::System> {
-    use crate::data::unlocks::System;
-    match kind {
-        "alert" | "alert_more" => Some(System::Counter),
-        "claim" => Some(System::Claim),
-        "candidate" => Some(System::Hire),
-        "policy" => Some(System::Policy),
-        "defend" | "defend_more" => Some(System::Garrison),
-        "route" => Some(System::Routes),
-        "research" => Some(System::Research),
-        "equip" => Some(System::Equipment),
-        _ => None,
-    }
-}
-
 /// A rectangle of the board: left column, top row, width, height.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bounds {
@@ -2162,6 +2152,7 @@ pub fn build(
                 op: None,
                 candidate: None,
                 district: None,
+                tiles: vec![],
             }],
             events,
             org,
@@ -2306,6 +2297,7 @@ pub fn build(
                     None
                 },
                 pinned: cy.is_owned(i) && cy.building_pinned(i),
+                matters: vec![],
             }
         })
         .collect();
@@ -2489,29 +2481,14 @@ pub fn build(
             .collect()
     });
 
-    // 待你决定: things only the player decides.
-    let mut pending = Vec::new();
-    // Long lists of the same kind fold into one line that opens the tide table.
-    const SHOWN_PER_KIND: usize = 3;
-    let alerts = crate::mech::world::alert_tiles(state);
-    if alerts.len() > SHOWN_PER_KIND {
-        pending.push(PendingView {
-            kind: "alert_more",
-            text: t!("view.pending.alert_more", n = alerts.len()),
-            tile: None,
-            op: None,
-            candidate: None,
-            district: None,
-        });
-    }
-    for i in alerts.into_iter().take(SHOWN_PER_KIND) {
-        pending.push(PendingView {
-            kind: "alert",
-            text: t!("view.pending.alert", tile = board::label(i)),
+    // 有事要管（`client::matters`）: every matter once, in the order the 待你决定 bar lists them;
+    // the bar and each tile's `matters` both come from this one list.
+    use crate::client::matters::{self as mt, Matter, MatterKind as Mk};
+    let mut matters: Vec<Matter> = Vec::new();
+    for i in crate::mech::world::alert_tiles(state) {
+        matters.push(Matter {
             tile: Some(i),
-            op: None,
-            candidate: None,
-            district: None,
+            ..Matter::new(Mk::Alert, t!("view.pending.alert", tile = board::label(i)))
         });
     }
     for i in crate::mech::world::claimable_tiles(state) {
@@ -2542,72 +2519,53 @@ pub fn build(
             ),
             defense::ClaimForecast::Falls => (t!("view.pending.claim_falls"), None),
         };
-        pending.push(PendingView {
-            kind: "claim",
-            text: t!(
-                key,
-                tile = board::label(i),
-                before = before,
-                after = after,
-                hold = hold
-            ),
+        matters.push(Matter {
             tile: Some(i),
             op: guard,
-            candidate: None,
-            district: None,
+            ..Matter::new(
+                Mk::Claim,
+                t!(
+                    key,
+                    tile = board::label(i),
+                    before = before,
+                    after = after,
+                    hold = hold
+                ),
+            )
         });
     }
     for (cd, op) in cy.candidate_ops().take(cap) {
-        pending.push(PendingView {
-            kind: "candidate",
-            text: t!(
-                "view.pending.candidate",
-                rarity = RARITY_NAMES[op.persona().rarity.min(3) as usize],
-                name = op.persona().name,
-                source = cd.source
-            ),
-            tile: None,
-            op: None,
+        matters.push(Matter {
             candidate: Some(cd.id),
-            district: None,
+            ..Matter::new(
+                Mk::Candidate,
+                t!(
+                    "view.pending.candidate",
+                    rarity = RARITY_NAMES[op.persona().rarity.min(3) as usize],
+                    name = op.persona().name,
+                    source = cd.source
+                ),
+            )
         });
     }
     for d in cy.districts() {
         if d.policy.is_none() && economy::policy_open(state, d.id) {
-            pending.push(PendingView {
-                kind: "policy",
-                text: t!("view.pending.policy", district = d.name, trust = d.trust),
-                tile: cy.district_tiles(d.id).next(),
-                op: None,
-                candidate: None,
+            matters.push(Matter {
+                // The district's first tile of ours: the matter floats over our own ground.
+                tile: cy
+                    .district_tiles(d.id)
+                    .find(|t| cy.is_owned(*t))
+                    .or_else(|| cy.district_tiles(d.id).next()),
                 district: Some(d.id),
+                ..Matter::new(
+                    Mk::Policy,
+                    t!("view.pending.policy", district = d.name, trust = d.trust),
+                )
             });
         }
     }
     let mut warned = std::collections::BTreeSet::new();
-    let losing: std::collections::BTreeSet<u16> = tide
-        .iter()
-        .filter(|e| !e.held && !e.skipped_alert)
-        .map(|e| e.tile)
-        .collect();
-    if losing.len() > SHOWN_PER_KIND {
-        pending.push(PendingView {
-            kind: "defend_more",
-            text: t!(
-                "view.pending.defend_more",
-                n = losing.len(),
-                h = cy.pace().tide_horizon / 3600
-            ),
-            tile: None,
-            op: None,
-            candidate: None,
-            district: None,
-        });
-    }
     for e in tide.iter().filter(|e| !e.held && !e.skipped_alert) {
-        if warned.len() >= SHOWN_PER_KIND {
-            break;
-        }
         if !warned.insert(e.tile) {
             continue;
         }
@@ -2617,54 +2575,78 @@ pub fn build(
         } else {
             t!("view.pending.in_hours", n = (mins + 30) / 60)
         };
-        pending.push(PendingView {
-            kind: "defend",
-            text: t!(
-                "view.pending.defend",
-                tile = board::label(e.tile),
-                when = when,
-                wave = e.lost_wave.unwrap_or(1),
-                waves = e.total_waves
-            ),
+        matters.push(Matter {
             tile: Some(e.tile),
-            op: None,
-            candidate: None,
-            district: None,
+            ..Matter::new(
+                Mk::Defend,
+                t!(
+                    "view.pending.defend",
+                    tile = board::label(e.tile),
+                    when = when,
+                    wave = e.lost_wave.unwrap_or(1),
+                    waves = e.total_waves
+                ),
+            )
         });
     }
     for s in cy.manned_squads() {
         let lost = crate::mech::routes::lost_ground(cy, &s.parked);
         if let (true, Some(at)) = (s.route.is_empty(), lost) {
-            pending.push(PendingView {
-                kind: "route",
-                text: t!(
-                    "view.pending.parked",
-                    squad = s.name,
-                    tile = board::label(at)
-                ),
+            matters.push(Matter {
                 tile: Some(at),
-                op: None,
-                candidate: None,
-                district: None,
+                squad: Some(s.id),
+                ..Matter::new(
+                    Mk::Parked,
+                    t!(
+                        "view.pending.parked",
+                        squad = s.name,
+                        tile = board::label(at)
+                    ),
+                )
             });
             continue;
         }
         if let Some(w) = &s.wait {
-            pending.push(PendingView {
-                kind: "route",
-                text: t!(
-                    "view.pending.wait",
-                    squad = s.name,
-                    why = wait_view(state, w).text
-                ),
-                tile: None,
+            matters.push(Matter {
                 op: w.op,
-                candidate: None,
-                district: None,
+                squad: Some(s.id),
+                ..Matter::new(
+                    Mk::Route,
+                    t!(
+                        "view.pending.wait",
+                        squad = s.name,
+                        why = wait_view(state, w).text
+                    ),
+                )
             });
             continue;
         }
         let shown = route_of(s);
+        // 撞墙: the standing route's last trip stopped in front of a tile it would not fight.
+        let stopped = s
+            .last
+            .as_ref()
+            .and_then(|t| t.stopped_at.map(|at| (at, t.stop_hp)));
+        if let (false, false, true, Some((at, low))) =
+            (shown.once, s.route.is_empty(), s.parked.is_empty(), stopped)
+        {
+            matters.push(Matter {
+                tile: Some(at),
+                squad: Some(s.id),
+                ..Matter::new(
+                    Mk::Wall,
+                    t!(
+                        if low {
+                            "view.matter.wall_hp"
+                        } else {
+                            "view.matter.wall_text"
+                        },
+                        squad = s.name,
+                        tile = board::label(at)
+                    ),
+                )
+            });
+        }
         let text = if shown.route.is_empty() {
             t!("view.pending.no_route", squad = s.name)
         } else if !shown.once && s.route.iter().all(|t| cy.is_owned(*t)) {
@@ -2672,37 +2654,22 @@ pub fn build(
         } else {
             continue;
         };
-        pending.push(PendingView {
-            kind: "route",
-            text,
-            tile: None,
-            op: None,
-            candidate: None,
-            district: None,
+        matters.push(Matter {
+            squad: Some(s.id),
+            ..Matter::new(Mk::Route, text)
         });
     }
     if !cy.research_offers.is_empty() {
-        pending.push(PendingView {
-            kind: "research",
-            text: t!("view.pending.research_pick"),
-            tile: None,
-            op: None,
-            candidate: None,
-            district: None,
-        });
+        matters.push(Matter::new(Mk::Research, t!("view.pending.research_pick")));
     } else {
         let cost = crate::mech::doctrine::research_cost(state);
         if cy.resources[Res::with(ResRole::Research)] >= cost
             && !crate::mech::doctrine::pool(state).is_empty()
         {
-            pending.push(PendingView {
-                kind: "research",
-                text: t!("view.pending.research_ready", cost = cost),
-                tile: None,
-                op: None,
-                candidate: None,
-                district: None,
-            });
+            matters.push(Matter::new(
+                Mk::Research,
+                t!("view.pending.research_ready", cost = cost),
+            ));
         }
     }
 
@@ -2715,21 +2682,94 @@ pub fn build(
                 .flat_map(|s| cy.member_ops(s.id))
                 .find(|o| cy.equipment(o).is_none());
             if let Some(o) = bare {
-                pending.push(PendingView {
-                    kind: "equip",
-                    text: t!(
-                        "view.pending.equip",
-                        item = item_view(x).name,
-                        op = o.persona().name.clone()
-                    ),
-                    tile: None,
+                matters.push(Matter {
                     op: Some(o.id.0),
-                    candidate: None,
-                    district: None,
+                    ..Matter::new(
+                        Mk::Equip,
+                        t!(
+                            "view.pending.equip",
+                            item = item_view(x).name,
+                            op = o.persona().name.clone()
+                        ),
+                    )
                 });
             }
         }
-        pending.retain(|p| pending_system(p.kind).is_none_or(open));
+    }
+    // 停工: a building of ours that wants people has nobody at work (an alert tile is its own
+    // matter).
+    for f in calc
+        .facilities
+        .iter()
+        .filter(|f| f.jobs > 0 && f.workers == 0)
+    {
+        if !cy.is_owned(f.tile) || cy.is_alert(f.tile) {
+            continue;
+        }
+        let name = c
+            .facility(&f.facility)
+            .map(|d| d.name.clone())
+            .unwrap_or_default();
+        matters.push(Matter {
+            tile: Some(f.tile),
+            facility: Some(f.facility.clone()),
+            ..Matter::new(
+                Mk::Idle,
+                t!(
+                    "view.matter.idle_text",
+                    tile = board::label(f.tile),
+                    name = name
+                ),
+            )
+        });
+    }
+    // A staged game hides the matters of systems still locked.
+    if !unlocks::all_open(state) {
+        matters.retain(|m| m.kind.system().is_none_or(open));
+    }
+
+    // 待你决定: things only the player decides, taken from the matters (`matters::bar`).
+    let (lines, bar_at) = mt::bar(&matters);
+    let pending: Vec<PendingView> = lines
+        .into_iter()
+        .map(|l| match l {
+            mt::BarLine::One(k) => {
+                let m = &matters[k];
+                PendingView {
+                    kind: m.kind.bar_kind().unwrap_or(m.kind.id()),
+                    text: m.text.clone(),
+                    tile: m.tile,
+                    op: m.op,
+                    candidate: m.candidate,
+                    district: m.district,
+                    tiles: vec![],
+                }
+            }
+            // Long lists of the same kind fold into one line that opens the tide table.
+            mt::BarLine::Fold { kind, count, tiles } => PendingView {
+                kind,
+                text: if kind == "alert_more" {
+                    t!("view.pending.alert_more", n = count)
+                } else {
+                    t!(
+                        "view.pending.defend_more",
+                        n = count,
+                        h = cy.pace().tide_horizon / 3600
+                    )
+                },
+                tile: None,
+                op: None,
+                candidate: None,
+                district: None,
+                tiles,
+            },
+        })
+        .collect();
+    let mut tiles = tiles;
+    for (m, at) in matters.iter().zip(&bar_at) {
+        if let Some(t) = m.tile.and_then(|t| tiles.get_mut(t as usize)) {
+            t.matters.push(mt::MatterView::of(m, *at));
+        }
     }
 
     // Per hour of real time: a fixed map's hour of output comes `output_mult` times an hour.

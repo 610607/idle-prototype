@@ -2017,8 +2017,38 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             line(&mut o, format!("  - {}", p.text));
         }
     }
+    matters_lines(&mut o, &v);
     next_lines(&mut o, &v);
     o
+}
+
+/// 格子上的事（视图每格的 `matters`，和待办条同一份来源）：“H6 告急、来潮会失守；I7 停工”。
+fn matters_lines(o: &mut String, v: &View) {
+    let items: Vec<String> = v
+        .tiles
+        .iter()
+        .filter(|x| !x.matters.is_empty())
+        .map(|x| {
+            let names: Vec<String> = x.matters.iter().map(|m| m.name.clone()).collect();
+            t!(
+                "cli.board.matter_tile",
+                tile = x.label,
+                kinds = list(&names)
+            )
+        })
+        .collect();
+    if items.is_empty() {
+        return;
+    }
+    line(o, t!("cli.board.matters"));
+    line(o, format!("  {}", items.join(&t!("cli.sep.item"))));
+}
+
+/// 地块详情里这一格的事，每件一行：短名和详情。
+fn matter_detail(o: &mut String, ms: &[crate::client::matters::MatterView]) {
+    for m in ms {
+        line(o, t!("cli.term.tile_matter", name = m.name, text = m.text));
+    }
 }
 
 /// 收束前的整张反应表（教学关末尾，docs/design-v2-tutorial.md“教学关之后”）：这一局在用的
@@ -2389,6 +2419,9 @@ pub fn info(e: &mut Engine) -> String {
             .map(|tv| tv.holds.clone())
             .unwrap_or_default();
         tile_card(&mut o, &g, x, &m, &h);
+        if let Some(tv) = v.tiles.iter().find(|tv| tv.i == x.tile) {
+            matter_detail(&mut o, &tv.matters);
+        }
     }
     line(&mut o, t!("cli.info.commands"));
     let tag_ids: Vec<String> = Tag::states()
@@ -2650,17 +2683,24 @@ fn codex_lines(o: &mut String, e: &Engine, g: &crate::client::glossary::Glossary
 }
 
 /// 查一个词条（id、去掉前缀的 id 或名字）；不给词或查不到时列出全部词条的 id 和名字。
-pub fn term(e: &Engine, q: &str) -> String {
+pub fn term(e: &mut Engine, q: &str) -> String {
     let g = e.glossary();
     let mut o = String::new();
     let q = q.trim();
-    // 一格（“C3”）：这一格的标签和反应。
+    // 一格（“C3”）：这一格的标签和反应，和这一格眼下有什么事（视图的 `matters`）。
     if let Some(i) = parse_label(q) {
         let m = muster_of(e, i);
         let h = holds_of(e, i);
+        let ms = e
+            .view()
+            .tiles
+            .into_iter()
+            .find(|x| x.i == i)
+            .map(|x| x.matters)
+            .unwrap_or_default();
         match g.tiles.iter().find(|x| x.tile == i) {
             Some(x) => tile_card(&mut o, &g, x, &m, &h),
-            None if !m.is_empty() || !h.is_empty() => {
+            None if !m.is_empty() || !h.is_empty() || !ms.is_empty() => {
                 line(&mut o, t!("cli.term.tile_head", tile = board::label(i)));
                 if !m.is_empty() {
                     line(&mut o, t!("cli.term.tile_muster", list = muster_list(&m)));
@@ -2669,6 +2709,7 @@ pub fn term(e: &Engine, q: &str) -> String {
             }
             None => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
         }
+        matter_detail(&mut o, &ms);
         return o;
     }
     if q == t!("cli.term.codex_word") || q == "codex" {

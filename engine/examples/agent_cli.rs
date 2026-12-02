@@ -235,7 +235,7 @@ fn main() {
         "term" => print!(
             "{}",
             textui::term(
-                &load(&path),
+                &mut load(&path),
                 &a.get(3..).map(|x| x.join(" ")).unwrap_or_default()
             )
         ),

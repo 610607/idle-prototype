@@ -257,6 +257,8 @@ export interface TileView {
   links?: { near: number; category: string; pct: number }[];
   /** 钉子: auto layout leaves the building on this tile where it is. */
   pinned?: boolean;
+  /** 有事要管：这一格眼下要玩家管的事（和待办条同一份来源）；没有时不写。 */
+  matters?: MatterView[];
   /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */
   upgrade?: { level: number; max: number; cost?: Resources; affordable: boolean; needs_tier?: number; pct: number; next_pct: number };
 }
@@ -533,6 +535,28 @@ export interface PendingView {
   op?: number;
   candidate?: number;
   district?: number;
+  /** 折叠行（alert_more、defend_more）：这一种的全部格子，连同另列出来的前几件。 */
+  tiles?: number[];
+}
+
+/** 一格上的一件事（docs/design-v2-ui.md 第十二节第 6 条，引擎 `client/matters.rs`）：和待办条同一份来源。 */
+export interface MatterView {
+  kind: 'alert' | 'claim' | 'candidate' | 'policy' | 'defend' | 'parked' | 'route' | 'research' | 'equip' | 'idle' | 'wall';
+  /** 短名（紧凑档卡片的标题）。 */
+  name: string;
+  level: 'urgent' | 'warn' | 'chance';
+  /** 图标 id（icons/pixel/<id>.txt）。 */
+  icon: string;
+  /** 详情的一句话（和待办条上的同一句）。 */
+  text: string;
+  op?: number;
+  candidate?: number;
+  district?: number;
+  squad?: number;
+  /** 停工的那座建筑（设施 id）。 */
+  facility?: string;
+  /** 它在 view.pending 里的下标；不进待办条的种类（idle、wall）或折进折叠行的没有。 */
+  pending?: number;
 }
 
 export interface GameEvent {

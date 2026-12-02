@@ -6,6 +6,7 @@ pub mod debug;
 pub mod glossary;
 pub mod impact;
 pub mod links;
+pub mod matters;
 pub mod routine;
 pub mod textui;
 pub mod view;

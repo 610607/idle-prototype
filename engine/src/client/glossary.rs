@@ -1289,9 +1289,9 @@ mod tests {
         let from = info.find(&t!("cli.info.glossary")).unwrap();
         let to = info.find(&t!("cli.info.commands")).unwrap_or(info.len());
         let text = info[from..to].to_string()
-            + &crate::client::textui::term(&e, &t!("cli.term.codex_word"));
+            + &crate::client::textui::term(&mut e, &t!("cli.term.codex_word"));
         let text = hidden.iter().fold(text, |s, r| {
-            s + &crate::client::textui::term(&e, &format!("reaction.{}", r.id))
+            s + &crate::client::textui::term(&mut e, &format!("reaction.{}", r.id))
         });
         // A rumour may hint at the name by itself (锈穿); that is the content's own wording.
         let text = hidden.iter().fold(text, |s, r| s.replace(&r.hint, ""));
@@ -1337,7 +1337,7 @@ mod tests {
         e.state.org.codex.insert(r.id.clone(), 1);
         let row = row_view(&e.state, r);
         assert!(row.known && row.when.contains(&said), "{}", row.when);
-        let card = crate::client::textui::term(&e, &format!("reaction.{}", r.id));
+        let card = crate::client::textui::term(&mut e, &format!("reaction.{}", r.id));
         assert!(card.contains(&said), "{card}");
     }
 
