@@ -25,6 +25,10 @@ pub fn command(
     })
 }
 
+/// `Command::SetSquad`. A squad at home takes the lineup at once. One out on a trip keeps the
+/// lineup it left with (the trip was worked out with it) and holds the new one as 回来后生效
+/// (`Squad::pending`), taken up when it is back (`take_pending`); setting the lineup it has now
+/// drops what was held. Nobody is taken out of another squad that is out.
 pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResult {
     let b = balance();
     if members.len() > b.squad_size {
@@ -35,32 +39,78 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
             return Err(t!("err.no_op"));
         }
     }
-    if !state.cycle.squads().any(|s| s.id == squad) {
+    let Some(sq) = state.cycle.squad(squad) else {
         return Err(t!("err.no_squad"));
-    }
-    let old: Vec<u32> = state.cycle.members(squad).collect();
-    for m in old {
-        state.cycle.bench(m);
-    }
+    };
+    let out = sq.trip.is_some();
     for m in members {
-        state.cycle.enlist(squad, *m);
+        if let Some(other) = crate::mech::routes::out_with(state, *m).filter(|o| *o != squad) {
+            let name = state.op(*m).unwrap().persona().name.clone();
+            let with = state.cycle.squad(other).unwrap().name.render();
+            return Err(t!("err.squad_member_away", name = name, squad = with));
+        }
     }
-    let s = state.squad_mut(squad).unwrap();
-    // A changed squad abandons the trip in progress (nothing is lost; it just restarts).
-    s.trip = None;
-    let route = s.route.clone();
-    if crate::mech::routes::validate(state, members, &route).is_err() {
-        let s = state.squad_mut(squad).unwrap();
-        s.route.clear();
-        s.anchors.clear();
+    if out {
+        let now: Vec<u32> = state.cycle.members(squad).collect();
+        let held = (members != now.as_slice()).then(|| members.to_vec());
+        // Whoever is held here leaves what other squads hold for when they are back.
+        let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
+        for id in ids.into_iter().filter(|id| *id != squad) {
+            let mine: Vec<u32> = state.cycle.members(id).collect();
+            let s = state.squad_mut(id).unwrap();
+            if let Some(p) = s.pending.as_mut() {
+                p.retain(|m| !members.contains(m));
+                if *p == mine {
+                    s.pending = None;
+                }
+            }
+        }
+        state.squad_mut(squad).unwrap().pending = held;
+        return Ok(());
     }
-    let once = state.cycle.squad(squad).and_then(|s| s.once.clone());
-    if once.is_some_and(|l| crate::mech::routes::validate(state, members, &l.route).is_err()) {
-        state.squad_mut(squad).unwrap().once = None;
-    }
+    crate::mech::routes::lineup(state, squad, members);
     let now = state.time;
     crate::mech::routes::try_start(state, squad, now);
     Ok(())
+}
+
+/// 空队补人: a squad with nobody in it (at home, nothing held for it) takes whoever is on the
+/// bench, in roster order, up to a full squad. Run when a cycle starts, so a second squad does
+/// not open empty while someone stands idle.
+pub fn fill_empty(state: &mut GameState) {
+    let size = balance().squad_size;
+    let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
+    for id in ids {
+        if !empty_at_home(state, id) {
+            continue;
+        }
+        let idle: Vec<u32> = state
+            .cycle
+            .idle_operatives()
+            .take(size)
+            .map(|o| o.id.0)
+            .collect();
+        for m in idle {
+            state.cycle.enlist(id, m);
+        }
+    }
+}
+
+/// The first squad with nobody in it, at home with no lineup held for it: where a new hire goes.
+pub fn first_empty(state: &GameState) -> Option<u32> {
+    state
+        .cycle
+        .squads()
+        .map(|s| s.id)
+        .find(|id| empty_at_home(state, *id))
+}
+
+fn empty_at_home(state: &GameState, squad: u32) -> bool {
+    state.cycle.squad_size(squad) == 0
+        && state
+            .cycle
+            .squad(squad)
+            .is_some_and(|s| s.trip.is_none() && s.pending.is_none())
 }
 
 /// 出击 (`Command::Sortie`): check the route through `anchors` and give it to the squad, without

@@ -737,6 +737,10 @@ pub struct SquadView {
     /// (`LapsPreview::med_laps_left`). Absent when it holds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub med_laps_left: Option<u32>,
+    /// 回来后生效: the lineup set while the squad is out, taken up when it is back
+    /// (`Squad::pending`); `members` is the lineup it is out with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending: Option<Vec<u32>>,
 }
 
 /// The route a squad view shows: the one-off under way or waiting to go, else the standing route.
@@ -2359,6 +2363,7 @@ pub fn build(
             parked: s.parked.clone(),
             net_per_hour: laps.get(&s.id).map(|l| l.per_hour.clone()),
             med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
+            pending: s.pending.clone(),
         })
         .collect();
 

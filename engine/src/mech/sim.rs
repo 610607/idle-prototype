@@ -204,6 +204,8 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     let lead = sq[0].id;
     state.cycle.set_squads(sq);
     state.cycle.muster(ops, lead, &first);
+    // 空队补人: a squad the org level adds starts with whoever is left on the bench.
+    crate::mech::squads::fill_empty(state);
     // Sealed equipment comes back out; filed doctrines start held.
     state.cycle.restock(&state.org.sealed, &state.org.archive);
     crate::mech::unlocks::seat_departments(state);

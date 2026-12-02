@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 34;
+pub const SAVE_VERSION: u32 = 35;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -577,6 +577,10 @@ pub struct Squad {
     /// the next trip takes the way there on top; cleared when that trip is planned.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deploy: bool,
+    /// 回来后生效的换人: the lineup set while the squad was out (`Command::SetSquad` on a squad
+    /// with a trip under way), taken up when that trip is back (`squads::take_pending`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending: Option<Vec<u32>>,
 }
 
 impl Squad {
@@ -596,6 +600,7 @@ impl Squad {
             wait: None,
             parked: vec![],
             deploy: false,
+            pending: None,
         }
     }
 }

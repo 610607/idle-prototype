@@ -123,8 +123,19 @@ pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
     state.cycle.roster.push(c.entity);
     state.cycle.bench(c.entity.0);
     state.cycle.stats.hired += 1;
+    // A scripted walk-in takes the first seat free; anyone else fills a squad with nobody in it
+    // (空队补人), or waits on the bench.
+    let empty = crate::mech::squads::first_empty(state);
     if c.joins {
         join_first_squad(state, c.entity.0);
+    } else if let Some(sq) = empty {
+        state.cycle.enlist(sq, c.entity.0);
+        let squad = state.cycle.squad(sq).unwrap().name.clone();
+        let text = txt!("event.hired_joined", name = name, squad = squad);
+        state.event(EventKind::Info, text, None, Some(c.entity.0), None);
+        let now = state.time;
+        crate::mech::routes::try_start(state, sq, now);
+        return Ok(());
     }
     state.event(
         EventKind::Info,

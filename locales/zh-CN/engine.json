@@ -107,6 +107,7 @@
   "err.customize_mixed": "还要{profession}在岗满 {n} 人",
   "err.customize_residents": "街区居民不够：要 {cost} 人，现有 {have} 人",
   "err.squad_full": "一队最多 {n} 人",
+  "err.squad_member_away": "{name} 正跟着{squad}在外面，等他们回来再调",
   "err.seal_slots": "封存格只有 {n} 个",
   "err.policy_trust": "信任到 {n} 才能定政策",
   "err.gambit_slots": "战术槽只有 {n} 个（智力决定）",

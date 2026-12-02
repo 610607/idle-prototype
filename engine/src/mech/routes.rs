@@ -1208,6 +1208,80 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     let sq = state.cycle.squad_at_mut(si);
     sq.trips += 1;
     sq.last = Some(trip);
+    // Back home: the lineup set while it was out takes over (the next trip goes with it).
+    take_pending(state, squad_id);
+}
+
+/// The squad that `op` is out with: one of its members while it has a trip under way.
+pub fn out_with(state: &GameState, op: u32) -> Option<u32> {
+    let sq = state.cycle.squad_of(state.cycle.operative(op)?)?;
+    state.cycle.squad(sq)?.trip.as_ref().map(|_| sq)
+}
+
+/// Put `members` in the squad (in that order), the ones it had going to the bench; a route the
+/// new lineup may not walk is dropped.
+pub fn lineup(state: &mut GameState, squad: u32, members: &[u32]) {
+    let old: Vec<u32> = state.cycle.members(squad).collect();
+    for m in old {
+        state.cycle.bench(m);
+    }
+    for m in members {
+        state.cycle.enlist(squad, *m);
+    }
+    let s = state.squad_mut(squad).unwrap();
+    s.pending = None;
+    let route = s.route.clone();
+    if crate::mech::routes::validate(state, members, &route).is_err() {
+        let s = state.squad_mut(squad).unwrap();
+        s.route.clear();
+        s.anchors.clear();
+    }
+    let once = state.cycle.squad(squad).and_then(|s| s.once.clone());
+    if once.is_some_and(|l| crate::mech::routes::validate(state, members, &l.route).is_err()) {
+        state.squad_mut(squad).unwrap().once = None;
+    }
+}
+
+/// A squad back home takes up the lineup held for it (`Squad::pending`): whoever has left the
+/// roster or is out with another squad by now is left out. One event per member who steps in or
+/// out (none on a preview's copy, which writes no history).
+pub fn take_pending(state: &mut GameState, squad: u32) {
+    let Some(held) = state.squad_mut(squad).and_then(|s| s.pending.take()) else {
+        return;
+    };
+    let members: Vec<u32> = held
+        .into_iter()
+        .filter(|m| state.op(*m).is_some() && out_with(state, *m).is_none_or(|o| o == squad))
+        .take(balance().squad_size)
+        .collect();
+    let old: Vec<u32> = state.cycle.members(squad).collect();
+    if members == old {
+        return;
+    }
+    lineup(state, squad, &members);
+    let name = state.cycle.squad(squad).unwrap().name.clone();
+    for m in members.iter().filter(|m| !old.contains(m)) {
+        let who = state.op(*m).unwrap().persona().name.clone();
+        let text = txt!("event.squad.swap_in", squad = name.clone(), name = who);
+        state.event(
+            crate::mech::state::EventKind::Info,
+            text,
+            None,
+            Some(*m),
+            None,
+        );
+    }
+    for m in old.iter().filter(|m| !members.contains(m)) {
+        let who = state.op(*m).unwrap().persona().name.clone();
+        let text = txt!("event.squad.swap_out", squad = name.clone(), name = who);
+        state.event(
+            crate::mech::state::EventKind::Info,
+            text,
+            None,
+            Some(*m),
+            None,
+        );
+    }
 }
 
 /// Reactions the fight at `tile` of a trip set off (only the rows research added: `second`).
