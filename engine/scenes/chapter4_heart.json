@@ -1,0 +1,22 @@
+{
+  "_doc": "Tutorial chapter four, in front of the core: the first tide is held, the glass works north of the gate (G6, H6, I6) are taken, the squad has stopped in front of the Refracting Heart (H5) once, so the pick of three (overclock and the rest) is on screen with the parts for a shield breaker; the workshop at F9 can make one. Its standing route is on H5, so it keeps walking up to the core and turning back; the scripted tide still due from chapter three comes at E10 while the scene plays its last minute and is held. Lock-on and short circuit are in the codex.",
+  "map": "tutorial",
+  "elapsed_secs": 1500,
+  "departments": ["dispatch_office", "research_office", "planning_office"],
+  "done": { "dispatched": 10, "claimed": 22, "hired": 3, "healed": 8, "route_set": 2, "equipped": 1, "rearranged": 1, "auto_laid_out": 1 },
+  "own": ["I10", "G10", "H9", "G9", "H8", "H7", "I7", "J7", "K7", "F9", "F8", "F10", "H11", "K8", "F11", "E9", "E8", "E10", "H6", "G6", "I6"],
+  "script": "heart_stop",
+  "place": { "E9": "scrapyard", "G9": "market" },
+  "build": { "F9": "workshop", "E8": "clinic", "E10": "barricade", "F10": "outpost" },
+  "formal": [1],
+  "levels": { "E8": 2 },
+  "pins": ["E8"],
+  "policies": { "1": "night_watch_society" },
+  "hire_all": true,
+  "guards": { "E10": "medic" },
+  "squads": [{ "anchors": ["H5"] }],
+  "doctrines": ["plating", "etch"],
+  "codex": { "lock_on": 3, "short_circuit": 2 },
+  "resources": { "scrap": 160, "parts": 24, "intel": 30, "medicine": 60 },
+  "run_secs": 60
+}

@@ -18,6 +18,7 @@
   ],
   "squads": [{ "anchors": ["H5"] }, { "anchors": ["E8"] }],
   "doctrines": ["react", "ionize", "plating", "bloodhound", "etch"],
+  "codex": { "short_circuit": 24, "lock_on": 18, "fester": 6, "overheat": 4 },
   "armory": { "arms": 4, "armor": 2 },
   "resources": { "scrap": 640, "parts": 120, "intel": 200, "crystal": 60, "medicine": 90 }
 }

@@ -15,6 +15,7 @@
   "hire_all": true,
   "guards": { "E10": "medic" },
   "doctrines": ["plating", "etch"],
+  "codex": { "lock_on": 3, "short_circuit": 2 },
   "resources": { "scrap": 120, "parts": 20, "intel": 20, "medicine": 60 },
   "run_secs": 33
 }

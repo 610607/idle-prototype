@@ -75,13 +75,14 @@
 | `policies` | 街区政策：街区编号 → 政策 id（不看信任） |
 | `crew` | 队员名单：写了就整张换掉开局的队员（见下） |
 | `recruits` | 再加几名队员（加在名单后面） |
-| `squads` | 小队：`[{"anchors": ["H6"]}, {}]`，第几支循环出击走哪几个锚点（中间的格子引擎补）；不够的小队会补上。设了路线的小队照常马上出发 |
+| `squads` | 小队：`[{"anchors": ["H6"]}, {}]`，第几支循环出击走哪几个锚点（中间的格子引擎补）；不够的小队会补上。设了路线的小队照常马上出发。`"pending": [0, 3, 4]` 是设好路线以后再换人（名单上第几个人，从 0 数，`crew` 在前、`recruits` 在后，和玩家的“换小队成员”同一个入口）：小队这时在外，就排成“回来后生效”（`Squad::pending`），在家就是直接换 |
 | `candidates` | 候选池里再来几个人（写职业和稀有度） |
 | `hire_all` | 候选池里的人全部招进来（免费；编排给的“加入小队”的照常进小队） |
 | `guards` | 驻守：格子 → 职业，名单上这个职业的第一个人（先找不在小队里的）去驻守这一格；在 `hire_all` 之后，编排送来的人也能派 |
 | `doctrines` | 手里的学说（加在已有的后面） |
 | `items` | 仓库里的装备（加在后面） |
 | `armory` | 军械等级（`arms`、`armor`、`drills` → 等级） |
+| `codex` | 反应图鉴：反应 id → 碰出过几次（组织的图鉴，跨轮；写 0 是删掉）。名字揭晓、出击预演里的已知反应、图鉴计数都读它 |
 | `research_offer` | 弹出研究三选一（免费抽一次） |
 | `resources` | 资源定成这些数（名字 → 数量，不受仓库上限） |
 | `threat` | 威胁值。威胁按分数算，这里定的是让威胁现在正好是这个数的偏移（存在 `Cycle::core_cut`），之后照常随分数涨落 |
@@ -121,11 +122,15 @@
 | `low_medicine` | 医疗不够：用药线开着，库存低于保留线，小队里两人低于用药线，在家待命 |
 | `research_pick` | 研究三选一正弹出：档案室建好，手里一条学说 |
 | `surge_eve` | H7 五分钟后来潮（这一刻只有它），防暴卫驻守在那里，旁边有路障 |
+| `chapter4_heart` | 教学第四章核心前：第三章的来潮守住了（搭的最后一分钟照常打完编排排着的那一次），北边玻璃厂 G6、H6、I6 占下，小队停在折光之心（H5）前过一次，所以三选一（超频供电那一组）正弹出、破盾器的零件也到了，F9 的工坊能造；甲队的循环路线压在 H5 上，一趟趟走到核心前回头；图鉴里有锁定、短路 |
+| `tide_entry` | 守城入场：H6 两分钟后来潮，防暴卫驻守；H6 自己的档案室（学术）、G6 的路障（守备）、H7 的诊所（医疗）会入场，I7 的工坊不挨着它、不入场 |
+| `workshop_stock` | 工坊造装备、拆装备：I7 有工坊，仓库里三件没人穿的装备（两面防暴盾、一瓶裂隙墨水），零件够造一件破盾器 |
+| `squad_swap` | 在外换人：甲队正走 H6→G6，排着回来后生效的换人（板凳上的外伤医、突击手上阵，改装师、观测手下场） |
 | `collapse_eve` | 收束前一刻：第二轮，十几格领地、七座建筑、五条学说、装备和军械 |
 
 ### 导出
 
-`Engine::export_scene`（网页调试面板“导出成场景”、文字版 `export`）把现在的局面写成场景文件，尽量还原：地图（随机地图记地图种子和气候）、开了多久、组织经验、编排走到哪、解锁、部门、动作次数、规章、用药线、占的格子和镇守度、建筑、队员（职业、稀有度、特质、属性、计数、装备、血量、标签、编队、驻守、锁定）、小队路线、学说、装备、军械、资源、威胁。写不出来的见下面“还搭不出来的”；要原样保留请导出存档。
+`Engine::export_scene`（网页调试面板“导出成场景”、文字版 `export`）把现在的局面写成场景文件，尽量还原：地图（随机地图记地图种子和气候）、开了多久、组织经验、编排走到哪、解锁、部门、动作次数、规章、用药线、占的格子和镇守度、建筑、队员（职业、稀有度、特质、属性、计数、装备、血量、标签、编队、驻守、锁定）、小队路线和排着的换人、学说、装备、军械、资源、威胁、反应图鉴。写不出来的见下面“还搭不出来的”；要原样保留请导出存档。
 
 ## 调试命令
 
@@ -180,12 +185,12 @@ JSON，`dbg` 说是哪一条：
 ### 文字版
 
 ```bash
-cargo run --release --example agent_cli -- scenes                              # 列出内置场景
-cargo run --release --example agent_cli -- scene midgame /tmp/m.json           # 搭场景存成存档，打印局面和菜单
-cargo run --release --example agent_cli -- scene my_scene.json /tmp/m.json     # 搭一个场景文件
-cargo run --release --example agent_cli -- debug /tmp/m.json '{"dbg":"give","resources":{"scrap":100}}' '{"dbg":"skip","hours":1}'
-cargo run --release --example agent_cli -- export /tmp/m.json > my_scene.json  # 局面写成场景
-cargo run --release --example agent_cli -- fight /tmp/m.json '{"enemies":[["rust_drone"]],"full_hp":true}'
+cargo run --profile fast --example agent_cli -- scenes                              # 列出内置场景
+cargo run --profile fast --example agent_cli -- scene midgame /tmp/m.json           # 搭场景存成存档，打印局面和菜单
+cargo run --profile fast --example agent_cli -- scene my_scene.json /tmp/m.json     # 搭一个场景文件
+cargo run --profile fast --example agent_cli -- debug /tmp/m.json '{"dbg":"give","resources":{"scrap":100}}' '{"dbg":"skip","hours":1}'
+cargo run --profile fast --example agent_cli -- export /tmp/m.json > my_scene.json  # 局面写成场景
+cargo run --profile fast --example agent_cli -- fight /tmp/m.json '{"enemies":[["rust_drone"]],"full_hp":true}'
 ```
 
 搭好的存档照常用 `show`、`do` 玩。文字在 `locales/zh-CN/cli.json`（`cli.debug.*`）。
@@ -218,7 +223,7 @@ node scripts/scene_shots.mjs /tmp/shots reaction_squad --debug --fill ".debug-in
 | 正在路上的一趟（走到第几格、带着什么伤） | 一趟是出发时规划好的（战斗在出发时就打完了），场景里只能设路线让它马上出发，或用 `run_hours` 真模拟一段 |
 | 两轮之间（选图页） | 场景总是开好一轮；要看选图页，搭好以后用正常命令 `collapse` |
 | 候选池里具体的人、街区的人口、信任、人才、旋钮 | 改动清单里还没有这些字段；要的话加字段即可（政策、建筑等级、钉子、立区第三章已经加了） |
-| 特别队员、带走的人、旧人重逢池、知识库、封存、档案（records）、往轮记录、见习任务完成情况、反应图鉴次数、本轮统计 | 同上，还没有字段；导出场景时也写不出来 |
+| 特别队员、带走的人、旧人重逢池、知识库、封存、档案（records）、往轮记录、见习任务完成情况、本轮统计（含本轮反应次数、守住几次来潮） | 同上，还没有字段；导出场景时也写不出来。反应图鉴的次数有了（`codex`，2026-12-02） |
 | 出击一趟（`sortie` 的 `repeat: false`）、硬打（`assault`）的状态 | 同上；搭好以后发正常命令 |
 | 威胁的精确来源 | 威胁按分数算，场景只能定一个偏移让它现在等于某个数 |
 | 名字 | 名字池按种子生成，场景不改名字 |
@@ -241,4 +246,14 @@ agent_cli do /tmp/lm.json --json '{"cmd":"set_med_line","on":false,"below_pct":1
 #   把线压到 10% 再下令，出发了，打下 H6
 ```
 
+（推进令 `advance` 和 `mech/advance.rs` 后来删掉了，这一节只留作记录。）
+
 结论：是真问题，只出在推进令上。`mech/advance.rs` 的 `check` 不管用药线这条规章开没开，都拿 `MedLine::below_pct` 判断“有人受伤，先治疗”；所以关掉用药线不解除这道闸，只有把线压低（或者把人治好）才行。另外推进令停下以后不会自己再试（`Advance::stop` 一直留着，要重新下令）。常设路线和单次派遣不看用药线，有伤照样出发。这一轮没有修。
+
+## 2026-12-02 补的场景和字段
+
+- 新功能各补了一个能直接跳到的内置场景：第四章核心前（`chapter4_heart`）、守城入场（`tide_entry`）、工坊造装备和拆装备（`workshop_stock`）、在外换人（`squad_swap`）。网页调试面板的场景列表和文字版 `scenes` 都是从引擎的内置场景表读的，加进 `data/scene.rs` 的 `FILES` 就两边都能选。
+- 补的字段：小队的 `pending`（在外换人，存档里的 `Squad::pending` 原来场景设不了，导出也丢）、`codex`（反应图鉴次数：原来教学第三、四章和收束前的场景搭出来图鉴是空的，和真玩到那里对不上）。`chapter3_start`、`chapter3_eve`、`collapse_eve` 也补上了图鉴（前两个有锁定、短路，收束前四种）。
+- 第四章场景有一处照实留着：场景的 `script` 不看条件把前面的编排条目都送一遍，第三章 `tide_warning` 排的那一次来潮也在里面；所以场景多玩最后一分钟（`run_secs`），让这次来潮照常打完、守住，局面上“守住 1 次”才和 `tide_held` 已经送过对得上。
+- `tests/scenes.rs` 查这四个场景说的东西真搭出来了（三选一、守住的来潮、图鉴、工坊能造；两分钟内 H6 来潮；仓库三件；在外、排着换人、回来就换上），导出再搭回来时排着的换人和图鉴也一样。
+

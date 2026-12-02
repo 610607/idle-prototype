@@ -1,0 +1,15 @@
+{
+  "_doc": "A squad is out on its route (H6, then G6) with a change of lineup held for when it is back: the medic and the striker from the bench go in, the technician and the marksman come out.",
+  "seed": 0,
+  "elapsed_hours": 12,
+  "own": ["H7", "G7", "I7", "G8"],
+  "crew": [
+    { "class": "vanguard", "rarity": 1, "squad": 0 },
+    { "class": "technician", "rarity": 1, "squad": 0 },
+    { "class": "marksman", "rarity": 1, "squad": 0 },
+    { "class": "medic", "rarity": 1 },
+    { "class": "striker", "rarity": 1 }
+  ],
+  "squads": [{ "anchors": ["H6", "G6"], "pending": [0, 3, 4] }],
+  "resources": { "scrap": 200, "parts": 20, "medicine": 30 }
+}

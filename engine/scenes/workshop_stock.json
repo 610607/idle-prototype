@@ -1,0 +1,10 @@
+{
+  "_doc": "A workshop stands (I7) and the store holds gear nobody wears (a riot shield, rift ink, a second riot shield), with parts to make a shield breaker: both making and taking apart are on the menu.",
+  "seed": 0,
+  "elapsed_hours": 20,
+  "unlock": ["craft"],
+  "own": ["H7", "G8", "I8", "H9", "G7", "I7"],
+  "build": { "I7": "workshop", "G7": "scrapyard" },
+  "items": ["riot_shield", "rift_ink", "riot_shield"],
+  "resources": { "scrap": 200, "parts": 30, "intel": 20, "medicine": 30 }
+}

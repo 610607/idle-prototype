@@ -108,6 +108,11 @@ pub struct OpSpec {
 pub struct SquadSpec {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub anchors: Vec<TileRef>,
+    /// 换人（`Command::SetSquad`）：名单上第几个人（从 0 数，按名单顺序：`crew` 在前、`recruits`
+    /// 在后），在设好路线以后发。小队这时在外，就排成“回来后生效”（`Squad::pending`）；在家就是
+    /// 直接换。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending: Option<Vec<usize>>,
 }
 
 /// 用药线。
@@ -218,6 +223,10 @@ pub struct Patch {
     /// 威胁值：威胁按分数算，这里定的是让威胁正好等于这个数的偏移，之后照常随分数涨落。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub threat: Option<i64>,
+    /// 反应图鉴：反应 id → 碰出过几次（组织的图鉴，跨轮；定成这个数，0 是删掉）。名字揭晓、
+    /// 预演里的已知反应、图鉴计数都读它。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub codex: BTreeMap<String, u32>,
     /// 弹出研究三选一（免费抽一次）。
     #[serde(default, skip_serializing_if = "is_false")]
     pub research_offer: bool,
@@ -337,6 +346,10 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../scenes/chapter3_start.json"),
     ),
     (
+        "chapter4_heart",
+        include_str!("../../scenes/chapter4_heart.json"),
+    ),
+    (
         "collapse_eve",
         include_str!("../../scenes/collapse_eve.json"),
     ),
@@ -353,10 +366,16 @@ const FILES: &[(&str, &str)] = &[
         "research_pick",
         include_str!("../../scenes/research_pick.json"),
     ),
+    ("squad_swap", include_str!("../../scenes/squad_swap.json")),
     ("surge_eve", include_str!("../../scenes/surge_eve.json")),
+    ("tide_entry", include_str!("../../scenes/tide_entry.json")),
     (
         "tutorial_start",
         include_str!("../../scenes/tutorial_start.json"),
+    ),
+    (
+        "workshop_stock",
+        include_str!("../../scenes/workshop_stock.json"),
     ),
 ];
 

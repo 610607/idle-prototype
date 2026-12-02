@@ -103,6 +103,50 @@ fn scenes_build_what_they_say() {
         .filter(|o| o.fighter().damage > 0)
         .count();
     assert_eq!(low, 2);
+
+    // Chapter four in front of the core: the pick of three, the tide held, reactions known.
+    let s = built("chapter4_heart");
+    let cy = &s.cycle;
+    assert_eq!(cy.research_offers.len(), 3);
+    assert!(cy.stats.surges_held >= 1, "the chapter three tide is held");
+    assert!(s.org.codex.contains_key("lock_on"));
+    assert!(cy
+        .squad_at(0)
+        .anchors
+        .iter()
+        .any(|t| board::label(*t) == "H5"));
+    assert!(
+        idle_engine::mech::stash::crafters(&s).next().is_some(),
+        "the workshop can make one"
+    );
+
+    // A tide minutes away with buildings of three kinds coming in to the defence.
+    let s = built("tide_entry");
+    let tide = sim::forecast(&s, 3600);
+    let first = tide.iter().map(|x| x.t).min().expect("a surge is coming");
+    assert!(first - s.time <= 120);
+    assert!(tide
+        .iter()
+        .any(|x| x.t == first && board::label(x.tile) == "H6"));
+
+    // Gear in the store and a workshop: making and taking apart.
+    let s = built("workshop_stock");
+    assert_eq!(s.cycle.inventory().count(), 3);
+    assert!(idle_engine::mech::stash::crafters(&s).next().is_some());
+
+    // A squad out with a change of lineup held for when it is back, and taken up then.
+    let mut s = built("squad_swap");
+    let sq = s.cycle.squad_at(0);
+    assert!(sq.trip.is_some(), "out on its route");
+    let held = sq.pending.clone().expect("a lineup held");
+    assert_eq!(held.len(), 3);
+    let end = sq.trip.as_ref().unwrap().end;
+    sim::advance(&mut s, end);
+    let mut now: Vec<u32> = s.cycle.members(s.cycle.squad_at(0).id).collect();
+    let mut want = held;
+    now.sort_unstable();
+    want.sort_unstable();
+    assert_eq!(now, want, "taken up when it is back");
 }
 
 #[test]
@@ -130,7 +174,13 @@ fn post(c: &Cycle, o: &idle_engine::mech::state::Operative) -> (u8, usize) {
 /// What a game exports as a scene builds into the same board, crew and holdings.
 #[test]
 fn exported_scenes_build_back() {
-    for name in ["midgame", "collapse_eve", "chapter2_reaction", "surge_eve"] {
+    for name in [
+        "midgame",
+        "collapse_eve",
+        "chapter2_reaction",
+        "surge_eve",
+        "squad_swap",
+    ] {
         let s = built(name);
         let json = export(&s).to_json();
         let back = from_json(&json).unwrap_or_else(|err| panic!("{name}: {err}\n{json}"));
@@ -146,5 +196,8 @@ fn exported_scenes_build_back() {
             assert_eq!(x.persona().stats, y.persona().stats, "{name}");
             assert_eq!(post(a, x), post(b, y), "{name}");
         }
+        assert_eq!(s.org.codex, back.org.codex, "{name}");
+        let pending = |c: &Cycle| c.squads().map(|q| q.pending.clone()).collect::<Vec<_>>();
+        assert_eq!(pending(a), pending(b), "{name}");
     }
 }

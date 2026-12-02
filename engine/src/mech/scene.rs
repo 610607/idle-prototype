@@ -398,6 +398,16 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         }
         state.cycle.armory.entry(a.clone()).or_default().level = (*lv).max(0);
     }
+    for (id, n) in &p.codex {
+        if content().reaction(id).is_none() {
+            return Err(t!("err.scene.unknown", field = "scene.codex", id = id));
+        }
+        if *n == 0 {
+            state.org.codex.remove(id);
+        } else {
+            state.org.codex.insert(id.clone(), *n);
+        }
+    }
     if p.research_offer {
         free(state, doctrine::research).map_err(|e| step("scene.research_offer", "", e))?;
     }
@@ -485,15 +495,29 @@ fn squad_id(state: &mut GameState, k: usize) -> u32 {
 
 fn set_squad(state: &mut GameState, k: usize, sq: &SquadSpec) -> Result<(), String> {
     let id = squad_id(state, k);
-    if sq.anchors.is_empty() {
-        return Ok(());
+    if !sq.anchors.is_empty() {
+        let anchors = sq
+            .anchors
+            .iter()
+            .map(|t| tile_of("scene.squads.anchors", t))
+            .collect::<Result<Vec<u16>, String>>()?;
+        crate::mech::squads::sortie(state, id, &anchors, true)
+            .map_err(|e| step("scene.squads", k, e))?;
     }
-    let anchors = sq
-        .anchors
-        .iter()
-        .map(|t| tile_of("scene.squads.anchors", t))
-        .collect::<Result<Vec<u16>, String>>()?;
-    crate::mech::squads::sortie(state, id, &anchors, true).map_err(|e| step("scene.squads", k, e))
+    if let Some(who) = &sq.pending {
+        let roster: Vec<u32> = state.cycle.operatives().map(|o| o.id.0).collect();
+        let members =
+            who.iter()
+                .map(|&n| {
+                    roster.get(n).copied().ok_or_else(|| {
+                        t!("err.scene.unknown", field = "scene.squads.pending", id = n)
+                    })
+                })
+                .collect::<Result<Vec<u32>, String>>()?;
+        crate::mech::squads::set_squad(state, id, &members)
+            .map_err(|e| step("scene.squads.pending", k, e))?;
+    }
+    Ok(())
 }
 
 /// 一个新人（还不在名单上）：按职业生成，再按 `spec` 改。
@@ -714,10 +738,16 @@ pub fn export(state: &GameState) -> SceneDef {
         }
     }
     let squads: Vec<u32> = cy.squads().map(|s| s.id).collect();
+    let roster: Vec<u32> = cy.operatives().map(|o| o.id.0).collect();
     p.squads = cy
         .squads()
         .map(|s| SquadSpec {
             anchors: s.anchors.iter().map(|i| TileRef::of(*i)).collect(),
+            pending: s.pending.as_ref().map(|who| {
+                who.iter()
+                    .filter_map(|m| roster.iter().position(|x| x == m))
+                    .collect()
+            }),
         })
         .collect();
     let mut crew = Vec::new();
@@ -769,5 +799,6 @@ pub fn export(state: &GameState) -> SceneDef {
     };
     p.threat = Some(crate::mech::pressure::threat(state));
     p.research_offer = !cy.research_offers.is_empty();
+    p.codex = state.org.codex.clone();
     d
 }

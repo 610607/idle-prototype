@@ -8,5 +8,6 @@
   "script": "nest_won",
   "hire_all": true,
   "doctrines": ["plating", "etch"],
+  "codex": { "lock_on": 2, "short_circuit": 1 },
   "resources": { "scrap": 160, "intel": 20, "medicine": 60 }
 }
