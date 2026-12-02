@@ -12,6 +12,9 @@ use crate::mech::state::{Dial, District, MapPreview, RiftState, SpecialKind, Ter
 use crate::txt;
 use std::collections::VecDeque;
 
+/// Salt of the stream the district colours draw from (`paint`), apart from the map's.
+pub const PAINT_SALT: u64 = 0x2545_f491_4f6c_dd1d;
+
 pub struct GeneratedMap {
     pub tiles: Vec<Tile>,
     /// The tiles owned from the start (the HQ).
@@ -255,9 +258,40 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
             contiguous: false,
             ever_contiguous: false,
             formal: true,
+            color: 0,
         });
     }
     out
+}
+
+/// 街区主色（docs/design-v2-ui.md 第十二节第 4 条）：按街区编号的先后，每个街区从色板里拿
+/// 一色，先挑已经上色的邻街区（有一格挨着）用得最少的，再挑整张图用得最少的，一样少的按 `rng`
+/// 打乱的先后。只在建立时调一次（随机地图用地图种子另开的一路随机，固定地图用局面随机的一份
+/// 拷贝），所以不动别的随机。以后重划（`Zone`）不重新上色：颜色跟着街区走，挪过去的格子换成
+/// 新街区的色；这样两个同色街区偶尔会挨上，玩家可以改（`PaintDistrict`）。
+pub fn paint(rng: &mut Rng, districts: &mut [District]) {
+    let n = content().district_colors.len().max(1);
+    let mut order: Vec<u16> = (0..n as u16).collect();
+    let mut used = vec![0usize; n];
+    for k in 0..districts.len() {
+        let near: Vec<u16> = districts[..k]
+            .iter()
+            .filter(|d| {
+                d.tiles
+                    .iter()
+                    .any(|a| districts[k].tiles.iter().any(|b| board::adjacent(*a, *b)))
+            })
+            .map(|d| d.color)
+            .collect();
+        rng.shuffle(&mut order);
+        let pick = order
+            .iter()
+            .copied()
+            .min_by_key(|c| (near.iter().filter(|x| *x == c).count(), used[*c as usize]))
+            .unwrap_or(0);
+        used[pick as usize] += 1;
+        districts[k].color = pick;
+    }
 }
 
 /// Pick enemy ids for one wave on a tile.
@@ -317,7 +351,9 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
         place_special(&mut rng, &mut tiles, SpecialKind::Cache, (2, 6));
     }
     place_special(&mut rng, &mut tiles, SpecialKind::Clue, (3, 6));
-    let districts = build_districts(&mut rng, &mut tiles);
+    let mut districts = build_districts(&mut rng, &mut tiles);
+    // 街区主色 draws from its own stream: the rest of the map stays as the seed made it.
+    paint(&mut Rng::new(seed ^ PAINT_SALT), &mut districts);
     // 巢穴强度 draws from its own stream so the rest of the map stays as the seed made it.
     let mut danger_rng = Rng::new(seed ^ 0x9e37_79b9_7f4a_7c15);
     let [danger_lo, danger_hi] = b.tile_danger_bp;
@@ -523,6 +559,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
                 ever_contiguous: false,
                 // A map whose districts only become formal when the player says so.
                 formal: map.zoning.is_none_or(|z| z.auto),
+                color: 0,
             }
         })
         .collect();

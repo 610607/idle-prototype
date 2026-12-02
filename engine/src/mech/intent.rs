@@ -190,6 +190,12 @@ pub enum Command {
         tile: u16,
         district: u16,
     },
+    /// 街区换主色 (`mech::zoning::repaint`): `color` is an index into the district palette
+    /// (`Content::district_colors`). Looks only; changes no number.
+    PaintDistrict {
+        district: u16,
+        color: u16,
+    },
     /// 自动摆放 (`mech::layout::auto`): the buildings of a district of ours, the pinned ones
     /// aside, change places (and come out of the depot) until no swap makes it better.
     AutoLayout {
@@ -230,6 +236,8 @@ impl Command {
             Command::Sortie { repeat: true, .. } => Some(System::Routes),
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,
+            // Looks only: open from the start.
+            Command::PaintDistrict { .. } => None,
             // Only possible once the map's chapter is over (`sim::leave_map` checks).
             Command::LeaveMap => None,
             Command::Assault { .. } => Some(System::Routes),

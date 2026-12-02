@@ -797,6 +797,18 @@ pub struct RiftKindDef {
     pub residents: [i32; 2],
 }
 
+/// 街区色板的一色（`world.json` 的 `district_colors`，docs/design-v2-ui.md 第十二节第 4 条）：
+/// 街区建立时从这组色里随机拿一个，玩家可以改（`Command::PaintDistrict`）。街区存的是色板里的
+/// 编号（`District::color`），只是外观，不碰任何数值。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DistrictColorDef {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    /// 主色，`#rrggbb`。
+    pub rgb: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModifierDef {
     pub id: String,
@@ -972,6 +984,7 @@ pub struct RuleDef {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct WorldFile {
     district_traits: Vec<String>,
+    district_colors: Vec<DistrictColorDef>,
     rift_kinds: Vec<RiftKindDef>,
     #[serde(default)]
     kins: Vec<KinDef>,
@@ -1904,6 +1917,8 @@ pub struct Content {
     pub professions: Vec<ProfessionDef>,
     pub mixed: Vec<MixedDef>,
     pub district_traits: Vec<String>,
+    /// 街区色板（`world.json` 的 `district_colors`），街区存的是这里的编号。
+    pub district_colors: Vec<DistrictColorDef>,
     pub rift_kinds: Vec<RiftKindDef>,
     /// 敌人的族（`world.json` 的 `kins`）。
     pub kins: Vec<KinDef>,
@@ -2232,6 +2247,7 @@ fn load() -> Content {
         professions: prof.professions,
         mixed: prof.mixed,
         district_traits: world.district_traits,
+        district_colors: world.district_colors,
         rift_kinds: world.rift_kinds,
         kins: world.kins,
         modifiers: world.modifiers,
@@ -2426,6 +2442,9 @@ fn localize(c: &mut Content) {
     for m in &mut c.mixed {
         m.name = text("mixed", &m.class, "name");
     }
+    for x in &mut c.district_colors {
+        x.name = text("district_color", &x.id, "name");
+    }
     for r in &mut c.rift_kinds {
         r.name = text("rift", &r.id, "name");
         r.resident = text("rift", &r.id, "resident");
@@ -2558,6 +2577,43 @@ pub fn balance() -> &'static Balance {
 }
 
 /// Cross-reference check: every id mentioned anywhere exists. Returns a list of problems.
+/// 街区色板：至少一色，id 不重，色值是 `#rrggbb`，两两分得开（RGB 直线距离不小于
+/// [`DISTRICT_COLOR_GAP`]；和敌方、中立地面色分开靠挑色时对照网页的调色，见 docs/design-v2-ui.md
+/// 第十二节）。
+pub fn district_colors_check(colors: &[DistrictColorDef]) -> Vec<String> {
+    let mut errs = Vec::new();
+    if colors.is_empty() {
+        errs.push("world.json district_colors: empty".into());
+    }
+    let rgb: Vec<Option<[i32; 3]>> = colors.iter().map(|x| parse_rgb(&x.rgb)).collect();
+    for (i, x) in colors.iter().enumerate() {
+        if rgb[i].is_none() {
+            errs.push(format!("district color {}: {} is not #rrggbb", x.id, x.rgb));
+        }
+        for (j, y) in colors.iter().enumerate().skip(i + 1) {
+            if x.id == y.id {
+                errs.push(format!("district color {}: listed twice", x.id));
+            }
+            if let (Some(a), Some(b)) = (rgb[i], rgb[j]) {
+                let d2: i32 = (0..3).map(|k| (a[k] - b[k]).pow(2)).sum();
+                if d2 < DISTRICT_COLOR_GAP * DISTRICT_COLOR_GAP {
+                    errs.push(format!("district colors {} and {}: too close", x.id, y.id));
+                }
+            }
+        }
+    }
+    errs
+}
+
+/// 两种街区色之间最少隔多远（RGB 直线距离，0..255 每通道）。
+pub const DISTRICT_COLOR_GAP: i32 = 60;
+
+fn parse_rgb(s: &str) -> Option<[i32; 3]> {
+    let h = s.strip_prefix('#').filter(|h| h.len() == 6)?;
+    let ch = |k: usize| i32::from_str_radix(h.get(k..k + 2)?, 16).ok();
+    Some([ch(0)?, ch(2)?, ch(4)?])
+}
+
 pub fn validate() -> Vec<String> {
     let c = content();
     let mut errs = hooks::check(c);
@@ -2867,6 +2923,7 @@ pub fn validate() -> Vec<String> {
     for t in &c.district_traits {
         trait_ok(t, "district_traits", &mut errs);
     }
+    errs.extend(district_colors_check(&c.district_colors));
     for r in &c.rift_kinds {
         if !c.classes.contains_key(&r.class) {
             errs.push(format!("rift {}: unknown class {}", r.id, r.class));

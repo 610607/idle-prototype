@@ -86,7 +86,7 @@ cargo run --profile fast --example eval -- run greedy --seeds 8 --cycles 2 --unt
 
 两个人格之间的差距本身就是一项读数：差距比合格区间还宽，说明这个指标主要由玩家选择决定，数值管不住它。
 
-**盲区规则**：`eval run` 会列出 `commands.never`，即所有人格都没用过的命令。没人用的系统，它的数值就没被量过。六个人格合起来以后，局内命令只剩 `seal`、`lock` 没人用；`archive` 属于轮回，等轮回评估一起做；`collapse` 要看 `--cycles` 的跑法（连跑多局时机器人每局末收束）。
+**盲区规则**：`eval run` 会列出 `commands.never`，即所有人格都没用过的命令。没人用的系统，它的数值就没被量过。只改外观、不碰任何数值的命令（街区换主色 `paint_district`）登记在 `engine/eval/goals.json` 的 `cosmetic_commands`，不算盲区、不进 `commands.never`；往里加命令前要确认它真的不改数值（`cargo test` 只查它是不是真命令）。六个人格合起来以后，局内命令只剩 `seal`、`lock` 没人用；`archive` 属于轮回，等轮回评估一起做；`collapse` 要看 `--cycles` 的跑法（连跑多局时机器人每局末收束）。
 
 以后要加的人格：用来找漏洞的随机合法策略（进化搜索 / MAP-Elites）；轮回评估时加会收束、进知识库、封存和锁定的人格。
 

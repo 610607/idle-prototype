@@ -113,7 +113,20 @@ struct GoalFile {
     /// Personas that judge the gates (the reference player); empty = every persona.
     #[serde(default)]
     gate_personas: Vec<String>,
+    /// Commands that only change looks (a district's colour): no bot needs them, so
+    /// `commands.never` leaves them out.
+    #[serde(default)]
+    cosmetic_commands: Vec<String>,
     goals: Vec<Goal>,
+}
+
+/// The looks-only commands `goals.json` lists (`cosmetic_commands`): left out of
+/// `commands.never`, since nothing about them is measured.
+pub fn cosmetic_commands() -> Vec<String> {
+    let path = goals_path();
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let f: GoalFile = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
+    f.cosmetic_commands
 }
 
 pub fn load(path: &str) -> Vec<Goal> {
@@ -318,9 +331,11 @@ pub fn baseline_path(persona: &str) -> String {
 
 /// Commands no run used: nothing measured what they do.
 fn never_used(runs: &[&RunFile]) -> Vec<String> {
+    let cosmetic = cosmetic_commands();
     idle_engine::client::textui::samples()
         .iter()
         .map(idle_engine::client::textui::cmd_name)
+        .filter(|c| !cosmetic.contains(c))
         .filter(|c| runs.iter().all(|f| !f.commands.contains_key(c)))
         .collect::<BTreeSet<_>>()
         .into_iter()
@@ -705,6 +720,23 @@ pub fn review(files: &[RunFile], base: Option<&str>, goals_path: &str) -> (Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every looks-only command `goals.json` exempts from `commands.never` is a real command.
+    #[test]
+    fn cosmetic_commands_are_commands() {
+        let names: Vec<String> = idle_engine::client::textui::samples()
+            .iter()
+            .map(idle_engine::client::textui::cmd_name)
+            .collect();
+        let cosmetic = cosmetic_commands();
+        assert!(!cosmetic.is_empty());
+        for c in cosmetic {
+            assert!(
+                names.contains(&c),
+                "goals.json cosmetic_commands: no command {c}"
+            );
+        }
+    }
 
     #[test]
     fn goals_read_runs_by_how_they_stopped() {

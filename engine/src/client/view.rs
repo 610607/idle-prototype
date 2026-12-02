@@ -534,6 +534,8 @@ pub struct DistrictView {
     pub contiguous: bool,
     /// 正式街区; false: 边街 (no policy, no talent, `mech::zoning`).
     pub formal: bool,
+    /// 主色：街区色板（内容数据的 `district_colors`）里的编号；改色是 `paint_district`。
+    pub color: u16,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub specialty: Vec<SpecialtyView>,
     pub trust: i32,
@@ -2363,6 +2365,7 @@ pub fn build(
                 total: cy.district_tiles(d.id).count(),
                 contiguous: d.contiguous,
                 formal: d.formal,
+                color: d.color,
                 specialty: dc
                     .specialty
                     .iter()
@@ -2825,6 +2828,8 @@ pub struct ContentView {
     pub classes: Vec<(String, String, String)>,
     pub policies: Vec<crate::data::PolicyDef>,
     pub rift_kinds: Vec<crate::data::RiftKindDef>,
+    /// 街区色板：每色的 id、名字、色值（`#rrggbb`），街区的 `color` 是这里的编号。
+    pub district_colors: Vec<crate::data::DistrictColorDef>,
 }
 
 pub fn content_view() -> ContentView {
@@ -2857,6 +2862,7 @@ pub fn content_view() -> ContentView {
             .collect(),
         policies: c.policies.clone(),
         rift_kinds: c.rift_kinds.clone(),
+        district_colors: c.district_colors.clone(),
     }
 }
 

@@ -240,7 +240,14 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
         return Err(t!("err.cycle_started"));
     }
     let m = content().map(map).ok_or_else(|| t!("err.no_map"))?;
-    let g = mapgen::fixed(m);
+    let mut g = mapgen::fixed(m);
+    // 街区主色: a fixed map has no map seed, so the colours take theirs from the game's stream
+    // without drawing from it (a copy is drawn), so nothing else the seed decides moves.
+    let paint_seed = state.rng.clone().next_u64();
+    mapgen::paint(
+        &mut crate::kernel::rng::Rng::new(paint_seed ^ mapgen::PAINT_SALT),
+        &mut g.districts,
+    );
     let cy = &mut state.cycle;
     cy.phase = Phase::Active;
     cy.previews = vec![];

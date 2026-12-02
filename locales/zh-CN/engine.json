@@ -56,6 +56,8 @@
   "err.zoning_split": "划走 {tile} 会把原来的街区断成两片",
   "err.zoning_informal": "边街不能定政策：先立为正式街区",
   "err.no_district": "没有这个街区",
+  "err.paint_no_color": "色板里没有这种颜色",
+  "err.paint_same": "这个街区已经是这个颜色",
   "err.no_profession": "没有这个职业",
   "err.profession_class": "这个职业带不出这种队员",
   "err.no_op": "没有这名队员",

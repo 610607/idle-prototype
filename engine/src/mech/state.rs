@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 37;
+pub const SAVE_VERSION: u32 = 38;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -215,6 +215,9 @@ pub struct District {
     /// 正式街区 (policies, talent and candidates); false: 边街 (`mech::zoning`).
     #[serde(default = "yes")]
     pub formal: bool,
+    /// 主色：街区色板（`Content::district_colors`）里的编号。建立时随机给（`mapgen::paint`），
+    /// 玩家可以改（`Command::PaintDistrict`）；只是外观。
+    pub color: u16,
 }
 
 fn yes() -> bool {

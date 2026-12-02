@@ -94,6 +94,9 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
         | Command::Zone { .. }
+        // Looks only (the district's colour): a player who cares writes it as JSON; the menu
+        // keeps to what changes the game.
+        | Command::PaintDistrict { .. }
         | Command::Customize { .. }
         | Command::Retire { .. }
         | Command::SetPriority { .. }
@@ -148,6 +151,10 @@ pub fn samples() -> Vec<Command> {
         Command::Zone {
             tile: 97,
             district: 3,
+        },
+        Command::PaintDistrict {
+            district: 3,
+            color: 1,
         },
         Command::MoveBuilding { from: 97, to: 98 },
         Command::AutoLayout { district: 3 },
@@ -319,6 +326,15 @@ fn build_cost_text(c: &crate::data::Resources) -> String {
         .map(|r| res_item(r, c[r]))
         .collect();
     parts.join(" ")
+}
+
+/// 街区主色的名字（色板里的编号，`content().district_colors`）。
+fn color_name(c: u16) -> String {
+    content()
+        .district_colors
+        .get(c as usize)
+        .map(|x| x.name.clone())
+        .unwrap_or_default()
 }
 
 fn tags(t: &[Tag]) -> String {
@@ -1761,11 +1777,18 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         }
     }
     line(&mut o, t!("cli.board.districts"));
-    let empty = v
+    let empty: Vec<String> = v
         .districts
         .iter()
         .filter(|d| d.owned > 0 && d.population == 0 && d.housing == 0)
-        .count();
+        .map(|d| {
+            t!(
+                "cli.board.district_color",
+                name = d.name,
+                color = color_name(d.color)
+            )
+        })
+        .collect();
     for d in v
         .districts
         .iter()
@@ -1781,6 +1804,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     "cli.board.district_quiet"
                 },
                 name = d.name,
+                color = color_name(d.color),
                 owned = d.owned,
                 total = d.total,
                 pop = d.population,
@@ -1838,8 +1862,15 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             );
         }
     }
-    if empty > 0 {
-        line(&mut o, t!("cli.board.empty_districts", n = empty));
+    if !empty.is_empty() {
+        line(
+            &mut o,
+            t!(
+                "cli.board.empty_districts",
+                n = empty.len(),
+                list = list(&empty)
+            ),
+        );
     }
     let mut built: std::collections::BTreeMap<String, usize> = Default::default();
     for x in v
@@ -2296,6 +2327,23 @@ pub fn info(e: &mut Engine) -> String {
                     + &defend_rows_text(&f.defend),
             );
         }
+    }
+    line(
+        &mut o,
+        t!(
+            "cli.info.colors",
+            json = serde_json::to_string(&Command::PaintDistrict {
+                district: 0,
+                color: 0
+            })
+            .unwrap()
+        ),
+    );
+    for (k, x) in content().district_colors.iter().enumerate() {
+        line(
+            &mut o,
+            t!("cli.info.color", n = k, name = x.name, rgb = x.rgb),
+        );
     }
     if v.shows(System::Policy) {
         line(&mut o, t!("cli.info.policies"));
@@ -4281,6 +4329,8 @@ mod tests {
                         Command::ChooseMap { .. }
                             | Command::FoundDepartment { .. }
                             | Command::LeaveMap
+                            // Looks only (a district's colour).
+                            | Command::PaintDistrict { .. }
                     ),
                     "{c:?} is ungated"
                 ),

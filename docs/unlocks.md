@@ -103,7 +103,7 @@ R5 起开放条件是通用的条件式（`data::condition`，见 [design-v2-dec
 | `layout` | 重摆（`layout`：`move_building`、`store_building`、`place_building`、`auto_layout`、`pin_building`） | | never（规划部门授予；第三章加。以前挪、收、摆回跟着 `build`） |
 | `collapse` | 收束；局面块“本轮成果”（`score`）、“组织等级”（`org_level`：局面数据的 `org.perks`，文字版的“组织：Lv.”一行） | | never |
 
-选地图（`choose_map`）和成立部门（`found_department`）不归任何命令组，永远能用；成立部门由每个部门自己的 `shown_after` 管。
+选地图（`choose_map`）、成立部门（`found_department`）和街区换主色（`paint_district`，只是外观）不归任何命令组，永远能用；成立部门由每个部门自己的 `shown_after` 管。
 
 ### 只是局面块的命令组
 

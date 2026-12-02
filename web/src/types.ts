@@ -290,6 +290,8 @@ export interface DistrictView {
   contiguous: boolean;
   /** 正式街区; false: 边街 (no policy, no talent). */
   formal: boolean;
+  /** 主色：`content.district_colors` 里的编号（docs/design-v2-ui.md 第十二节第 4 条）；改色是 `paint_district`。 */
+  color: number;
   specialty?: { id: string; name: string; count: number; tier: number; next: number | null; output_bp: number; trust: number; militia_pct: number }[];
   trust: number;
   trust_target: number;
@@ -1247,6 +1249,8 @@ export interface ContentView {
   classes: [string, string, string][];
   policies: { id: string; name: string; desc: string }[];
   rift_kinds: { id: string; name: string; icon: string; resident: string }[];
+  /** 街区色板：街区的 `color` 是这里的编号；`rgb` 是 `#rrggbb`。 */
+  district_colors: { id: string; name: string; rgb: string }[];
 }
 
 export type Command =
@@ -1262,6 +1266,8 @@ export type Command =
   | { cmd: 'build'; tile: number; facility: string | null }
   | { cmd: 'set_formal'; district: number; on: boolean }
   | { cmd: 'zone'; tile: number; district: number }
+  /** 街区换主色（色板编号），只是外观。 */
+  | { cmd: 'paint_district'; district: number; color: number }
   | { cmd: 'move_building'; from: number; to: number }
   | { cmd: 'auto_layout'; district: number }
   | { cmd: 'pin_building'; tile: number; on: boolean }

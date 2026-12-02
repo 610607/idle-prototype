@@ -23,6 +23,7 @@ pub fn command(
     Some(match cmd {
         Command::SetFormal { district, on } => set_formal(state, *district, *on),
         Command::Zone { tile, district } => zone(state, *tile, *district),
+        Command::PaintDistrict { district, color } => repaint(state, *district, *color),
         _ => return None,
     })
 }
@@ -34,6 +35,22 @@ pub fn caps(cy: &Cycle) -> Zoning {
         .and_then(|m| content().map(m))
         .and_then(|m| m.zoning)
         .unwrap_or(balance().zoning)
+}
+
+/// `Command::PaintDistrict`: 街区换一种主色（色板里的编号）。只是外观，不花钱、不碰数值。
+pub fn repaint(state: &mut GameState, district: u16, color: u16) -> ActResult {
+    if color as usize >= content().district_colors.len() {
+        return Err(t!("err.paint_no_color"));
+    }
+    let d = state
+        .cycle
+        .district_mut_opt(district)
+        .ok_or_else(|| t!("err.no_district"))?;
+    if d.color == color {
+        return Err(t!("err.paint_same"));
+    }
+    d.color = color;
+    Ok(())
 }
 
 /// Formal districts we hold ground in.
@@ -210,6 +227,101 @@ mod tests {
         s.cycle.district_mut(home).population = 40;
         s.cycle.district_mut(next).population = 10;
         (s, home, next)
+    }
+
+    /// 街区主色：同一种子同一套色；挨着的街区尽量不同色；色板里每色都用上过（街区比色多时）。
+    #[test]
+    fn districts_get_colours_that_differ_from_their_neighbours() {
+        let colours = |seed: u64| -> Vec<u16> {
+            crate::mech::mapgen::generate(seed, "static_turbulence")
+                .districts
+                .iter()
+                .map(|d| d.color)
+                .collect()
+        };
+        let n = content().district_colors.len();
+        for seed in [1, 7, 99] {
+            assert_eq!(colours(seed), colours(seed));
+            let ds = crate::mech::mapgen::generate(seed, "static_turbulence").districts;
+            assert!(ds.iter().all(|d| (d.color as usize) < n));
+            let mut clash = 0;
+            for (i, a) in ds.iter().enumerate() {
+                for b in &ds[i + 1..] {
+                    let touch = a
+                        .tiles
+                        .iter()
+                        .any(|x| b.tiles.iter().any(|y| board::adjacent(*x, *y)));
+                    if touch && a.color == b.color {
+                        clash += 1;
+                    }
+                }
+            }
+            assert_eq!(clash, 0, "seed {seed}: neighbours share a colour");
+            if ds.len() >= n {
+                for c in 0..n as u16 {
+                    assert!(
+                        ds.iter().any(|d| d.color == c),
+                        "seed {seed}: colour {c} unused"
+                    );
+                }
+            }
+        }
+    }
+
+    /// 上色不动地图本身：地块和街区的划分和不上色时一样（上色用另开的一路随机）。
+    #[test]
+    fn painting_leaves_the_map_as_the_seed_made_it() {
+        let a = crate::mech::mapgen::generate(5, "static_turbulence");
+        let mut b = crate::mech::mapgen::generate(5, "static_turbulence");
+        for d in &mut b.districts {
+            d.color = 0;
+        }
+        crate::mech::mapgen::paint(
+            &mut crate::kernel::rng::Rng::new(5 ^ crate::mech::mapgen::PAINT_SALT),
+            &mut b.districts,
+        );
+        assert_eq!(
+            serde_json::to_string(&a.districts).unwrap(),
+            serde_json::to_string(&b.districts).unwrap()
+        );
+    }
+
+    /// 改色只改颜色：编号越界、和原来一样都拒绝；局面里别的东西（除了版本号）不变。
+    #[test]
+    fn repaint_changes_the_colour_only() {
+        let (mut s, home, _) = started();
+        let was = s.cycle.district(home).color;
+        let other = (was + 1) % content().district_colors.len() as u16;
+        let before = serde_json::to_value(&s.cycle).unwrap();
+        let econ = crate::mech::economy::calc(&s).income;
+        assert!(apply(
+            &mut s,
+            &Command::PaintDistrict {
+                district: home,
+                color: was
+            }
+        )
+        .is_err());
+        assert!(apply(
+            &mut s,
+            &Command::PaintDistrict {
+                district: home,
+                color: content().district_colors.len() as u16
+            }
+        )
+        .is_err());
+        apply(
+            &mut s,
+            &Command::PaintDistrict {
+                district: home,
+                color: other,
+            },
+        )
+        .unwrap();
+        assert_eq!(s.cycle.district(home).color, other);
+        assert_eq!(crate::mech::economy::calc(&s).income, econ);
+        s.cycle.district_mut(home).color = was;
+        assert_eq!(serde_json::to_value(&s.cycle).unwrap(), before);
     }
 
     fn people(s: &GameState) -> i32 {

@@ -65,9 +65,11 @@ fn print_summary(f: &RunFile) {
             fmt(s.p90)
         );
     }
+    let cosmetic = evalkit::review::cosmetic_commands();
     let all: Vec<String> = idle_engine::client::textui::samples()
         .iter()
         .map(idle_engine::client::textui::cmd_name)
+        .filter(|c| !cosmetic.contains(c))
         .collect();
     let unused: Vec<&String> = all
         .iter()
