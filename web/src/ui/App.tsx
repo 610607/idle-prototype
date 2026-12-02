@@ -9,10 +9,11 @@ import { ReportSheet } from './BattleReport';
 import { Board, WASH } from './Board';
 import { awaySummary, ConfirmDialog, GameCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type Sheet, type WorkTab } from './common';
 import { PlanBar, planView, type Plan } from './Plan';
-import { fx, FxLayer } from './Fx';
+import { fx, FxLayer, NoticeArea } from './Fx';
+import { clearNotices, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
-import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, TideStrip } from './Panels';
+import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel, TideStrip } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
@@ -122,7 +123,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const [pages, setPages] = useState<Sheet[]>([]);
   const [tileSel, setTileSel] = useState<number | null>(null);
   const [ask, setAsk] = useState<ConfirmAsk | null>(null);
-  const [toastMsg, setToast] = useState<{ text: string; error: boolean } | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   // 街区镜头 (Lens.tsx): its bar takes the place of the tile's bar under the map.
   const districtLens = useDistrictLensOn() && lensAvailable(view);
@@ -181,10 +181,16 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     return () => window.clearTimeout(id);
   }, [focusTile]);
 
-  const toast = useCallback((text: string, error = false) => {
-    setToast({ text, error });
-    window.setTimeout(() => setToast((t) => (t && t.text === text ? null : t)), error ? 4200 : 2600);
-  }, []);
+  const toast = useCallback(
+    (text: string, error = false) => {
+      notify({ kind: 'toast', text, icon: error ? 'warn' : 'check', tone: error ? 'error' : 'ok' });
+      // Debug skips change time: whatever said something, the view follows.
+      refresh();
+    },
+    [refresh],
+  );
+  // Another game, a new cycle or a new map: last round's notices do not stay on the new screen.
+  useEffect(() => clearNotices(), [gameOf(view), view.phase, view.cycle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = useCallback(
     (cmd: Command, okText?: string) => {
@@ -240,11 +246,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     workRef.current?.scrollTo({ top: 0 });
   }, [pages.length]);
 
-  // Debug skip changes time; refresh after any toast-producing action in HQ.
-  useEffect(() => {
-    refresh();
-  }, [toastMsg, refresh]);
-
   // A selected tile that left the board (a new map) is dropped.
   useEffect(() => {
     if (tileSel !== null && (view.phase !== 'active' || !view.tiles[tileSel])) setTileSel(null);
@@ -299,18 +300,12 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, tabName, goTab, toMap, restart],
   );
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (ask) setAsk(null);
-      else if (pages.length) back();
-      else if (plan) setPlan(null);
-      else if (placing) setPlacing(null);
-      else if (tileSel !== null) setTileSel(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [ask, pages.length, back, plan, placing, tileSel]);
+  // The layers this screen holds, on the one stack (layers.ts): Escape closes the last one opened.
+  useLayer(tileSel !== null, 'panel', () => setTileSel(null));
+  useLayer(!!placing, 'panel', () => setPlacing(null));
+  useLayer(!!plan, 'panel', () => setPlan(null));
+  useLayer(pages.length > 0, 'panel', back);
+  useLayer(!!ask, 'dialog', () => setAsk(null));
 
   const badge = (x: NavId) => {
     // The map's pending work is the 该做的事 line itself: no badge on top of it.
@@ -377,11 +372,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   the map afresh: no gains counted from the old game, the map on its own ground */}
               <Pills key={`pills:${gameOf(view)}`} onGoal={() => goTab('hq')} />
               <Board key={`board:${gameOf(view)}`} />
-              {view.chapter_end ? (
-                <div className="stage-end" data-layer="bar">
-                  <HintLine />
-                </div>
-              ) : null}
               {/* The lit key again: back to the map; from a page under it, to its list. */}
               <Dock items={nav} current={current} onGo={(id) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />
             </div>
@@ -431,14 +421,9 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       <ChapterEndDialog />
       <TermSheet />
       <FxLayer />
+      <NoticeArea />
       <DebugLayer />
       {ask ? <ConfirmDialog ask={ask} onDone={() => setAsk(null)} /> : null}
-      {toastMsg ? (
-        <div className={'toast' + (toastMsg.error ? ' error' : '')} role="status" data-layer="hint">
-          <Icon id={toastMsg.error ? 'warn' : 'check'} />
-          {toastMsg.text}
-        </div>
-      ) : null}
     </GameCtx.Provider>
   );
 }

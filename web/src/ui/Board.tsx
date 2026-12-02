@@ -789,7 +789,7 @@ export function Board() {
     <div className="board-frame">
       {/* The room goes round the board as its margin, not as the scroller's padding: the room below
           can be more than the screen is tall once a plan covers half of it. */}
-      <div className="board-scroll" ref={scrollRef} style={pad ? { padding: 0 } : undefined}>
+      <div className="board-scroll" data-layer="board" ref={scrollRef} style={pad ? { padding: 0 } : undefined}>
         <div className="board-world" style={{ width: W, height: H, ...(pad ? { margin: `${pad.top}px ${pad.x}px ${pad.bottom}px` } : null) }}>
           <svg
             ref={svgRef}

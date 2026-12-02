@@ -68,7 +68,9 @@
     for (let e = el.parentElement; e && e !== document.documentElement; e = e.parentElement) {
       const s = getComputedStyle(e);
       if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
-        const q = e.getBoundingClientRect();
+        // 裁在内边距框上（边框、九宫格的框不显示里面的东西）
+        const box = e.getBoundingClientRect();
+        const q = { left: box.left + e.clientLeft, top: box.top + e.clientTop, right: box.left + e.clientLeft + e.clientWidth, bottom: box.top + e.clientTop + e.clientHeight };
         if (s.overflowX !== 'visible') [l, r] = [Math.max(l, q.left), Math.min(r, q.right)];
         if (s.overflowY !== 'visible') [t, b] = [Math.max(t, q.top), Math.min(b, q.bottom)];
       }
@@ -298,6 +300,8 @@
     const popOf = (e) => e.closest('[data-layer=popover], [data-layer=modal]');
     // 盖住它的是玩家自己打开的弹层或模态框（比它高的层）：应该的。
     const expected = (el, by) => {
+      // 棋盘上的东西（敌人脚下的标签牌）被常驻控件、通知盖住：棋盘拖一下就露出来，应该的。
+      if (el.closest('[data-layer=board]') && layerOf(by) && !layerOf(by).closest('[data-layer=board]')) return true;
       const p = popOf(by);
       return !!p && !p.contains(el) && rank(p) > rank(el);
     };

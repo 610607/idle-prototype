@@ -10,7 +10,7 @@
 //
 // 输出：<out>/result.json（机器读）、<out>/summary.md（中文摘要）、<out>/shots/*.png（有问题的画面）。
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,7 +61,7 @@ const STILL =
   '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }' +
   // 游戏自己放的横幅、飞向资源牌的战利品，出不出现看钟走到哪一步，会让结果一次一个样：藏起来。
   // 横幅盖东西的规则只在“规划栏 + 两条巡检横幅”那个画面查（body.audit-fx）。
-  ' body:not(.audit-fx) .fx-layer > * { display: none !important; }';
+  ' body:not(.audit-fx) .fx-layer > *, body:not(.audit-fx) .notice-area > .banner { display: none !important; }';
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'shots'), { recursive: true });
@@ -74,6 +74,25 @@ const t0 = Date.now();
 
 const findings = [];
 const walkNotes = [];
+
+// ---------------------------------------------------------------- 5 层级：z-index 只从层级表取
+// 样式表和组件里写 z-index 只能用层级表的变量（style.css 开头的 --z-*），写数字的报出来；
+// 层级表自己那几行（--z-… : 数字）不算。
+{
+  const files = [join(web, 'src/style.css'), ...readdirSync(join(web, 'src/ui')).filter((f) => f.endsWith('.tsx')).map((f) => join(web, 'src/ui', f))];
+  for (const f of files) {
+    readFileSync(f, 'utf8')
+      .split('\n')
+      .forEach((line, k) => {
+        for (const m of line.matchAll(/z-?index\s*:\s*([^;,}]+)/gi)) {
+          const v = m[1].trim().replace(/['"]/g, '');
+          if (/^var\(--z-[\w-]+\)$/.test(v) || v === 'auto' || v === 'inherit') continue;
+          const file = f.slice(web.length + 1);
+          findings.push({ check: 'layer', kind: 'raw-z', where: `${file}:${v}`, text: line.trim().slice(0, 60), detail: `${file} 第 ${k + 1} 行写了裸的 z-index（${v}），要从层级表（--z-*）取`, scene: '-', vp: '-', page: 'source' });
+        }
+      });
+  }
+}
 const looks = [];
 let shotN = 0;
 /** 各步花了多少毫秒（所有页面加起来），看哪里慢。 */

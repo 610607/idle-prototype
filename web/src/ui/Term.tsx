@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { DefendRowView, Diagnosis, DoctrineView, Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
 import { useCtx } from './common';
+import { useLayer } from './layers';
 
 // ---------------------------------------------------------------------------
 // 词条卡 (docs/design-v2-one-vocabulary.md): one card per tag, reaction row, occasion and
@@ -227,12 +228,8 @@ export function TermSheet() {
   const ids = useSyncExternalStore(subscribe, () => trail);
   const g = useGlossary();
   const { view } = useCtx();
-  useEffect(() => {
-    if (!ids.length) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && closeTerms();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [ids.length]);
+  // On the one layer stack (layers.ts): Escape closes the card and only the card.
+  useLayer(ids.length > 0, 'dialog', closeTerms);
   if (!ids.length) return null;
   const id = ids[ids.length - 1]!;
   const term = g.terms.find((x) => x.id === id);

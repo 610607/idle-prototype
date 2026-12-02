@@ -6,6 +6,19 @@
    The early sections below still carry the older layout rules; the tokens and the pieces they
    paint are overridden at the end of the file (the 羊皮纸器物 section), which wins. */
 :root {
+  /* 层级表（docs/design-v2-ui.md 第十三节）：z-index 只从这里取，别处不写数字（巡检会拦）。
+     从下往上：棋盘 → 棋盘上的常驻控件 → 面板（盖在地图上的页面）→ 通知（横幅、提示条）→
+     顶栏底栏和导航（栏里的弹层跟着栏，在栏里再抬高一格）→ 对话框 → 词条卡 → 调试界面。 */
+  --z-raise: 1;       /* 同一块里抬高一格：粘住的分页、棋盘上的飘字、选中的路标、栏里的弹层 */
+  --z-raise-2: 2;     /* 再高一格：粘住的页头压过页里粘住的分页 */
+  --z-board-ctl: 10;  /* 棋盘上的常驻控件：缩放键、图例 */
+  --z-sheet: 20;      /* 面板：盖在地图上的页面 */
+  --z-notice: 30;     /* 通知区：横幅、提示条（不接点击） */
+  --z-bar: 40;        /* 顶栏、底栏、导航键，和它们打开的弹层（库存、挂机、菜单、速览、地块面板） */
+  --z-dialog: 60;     /* 对话框：章末、确认 */
+  --z-term: 70;       /* 词条卡 */
+  --z-debug: 90;      /* 调试界面（玩家看不到） */
+
   /* concrete and steel */
   --bg: #1d201a;
   --bg-2: #171a14;
@@ -167,7 +180,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 400; let
   display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap;
   padding: 7px 16px 9px; background: linear-gradient(var(--panel-2), var(--panel));
   border-bottom: 1px solid var(--sunk); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  position: relative; z-index: 5;
+  position: relative; z-index: var(--z-bar);
 }
 .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -6px; height: 5px; background: var(--stripe); box-shadow: 0 1px 0 var(--sunk); }
 .brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
@@ -463,7 +476,7 @@ button.chip:disabled { opacity: 0.4; cursor: not-allowed; border-style: dashed; 
 }
 .board { width: 100%; height: auto; display: block; user-select: none; touch-action: manipulation; shape-rendering: crispEdges; }
 /* the legend folds into the frame's corner and opens over the map */
-.legend { position: absolute; left: 6px; bottom: 4px; z-index: 2; max-width: calc(100% - 12px); }
+.legend { position: absolute; left: 6px; bottom: 4px; z-index: var(--z-board-ctl); max-width: calc(100% - 12px); }
 .legend[open] { background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); }
 .legend:not([open]) > summary { background: rgba(15, 17, 13, 0.75); }
 .legend > summary {
@@ -508,7 +521,7 @@ button.chip:disabled { opacity: 0.4; cursor: not-allowed; border-style: dashed; 
 /* ---------------------------------------------------------------- workspace page */
 .page-head {
   display: flex; align-items: center; gap: 10px; padding: 10px 18px; background: linear-gradient(var(--panel-2), var(--panel));
-  border-bottom: 1px solid var(--sunk); box-shadow: 0 1px 0 var(--line), 0 3px 0 rgba(0, 0, 0, 0.2); position: sticky; top: 0; z-index: 2;
+  border-bottom: 1px solid var(--sunk); box-shadow: 0 1px 0 var(--line), 0 3px 0 rgba(0, 0, 0, 0.2); position: sticky; top: 0; z-index: var(--z-raise-2);
 }
 .page-head > .icon { padding: 3px; width: 40px; height: 40px; background: var(--sunk); border: 1px solid var(--line); }
 .page-head h2 { font-size: 21px; }
@@ -518,7 +531,7 @@ button.chip:disabled { opacity: 0.4; cursor: not-allowed; border-style: dashed; 
 @media (max-width: 900px) { .page-head { padding: 8px 10px; } .page-head h2 { font-size: 18px; } }
 
 /* confirmation dialog: the only thing left as a modal */
-.scrim { position: fixed; inset: 0; background: rgba(15, 16, 12, 0.66); z-index: 20; display: grid; place-items: center; padding: 16px; }
+.scrim { position: fixed; inset: 0; background: rgba(15, 16, 12, 0.66); z-index: var(--z-dialog); display: grid; place-items: center; padding: 16px; }
 .dialog { width: min(440px, 100%); background: var(--panel-2); border: 1px solid var(--line-2); padding: 20px 16px 14px; position: relative; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35); }
 .dialog::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--stripe); }
 
@@ -679,18 +692,22 @@ input[type='range'] { width: 100%; accent-color: var(--hazard); }
 
 /* ---------------------------------------------------------------- toast: a dispatch slip, not a button */
 @keyframes slip { from { transform: translateY(-8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+/* 通知区（Fx.tsx NoticeArea）：横幅和提示条只在这一处，位置由它量着底栏摆（style 里的 left /
+   right / top / bottom），这里只管排法。不接点击。 */
+.notice-area {
+  position: fixed; z-index: var(--z-notice); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.notice-area > * { width: min(460px, 100%); pointer-events: none; }
 .toast {
-  position: fixed; right: 16px; top: 60px; z-index: 50;
   display: flex; align-items: center; gap: 8px; animation: slip 0.16s steps(4) both;
   background: var(--sunk); color: var(--ink); padding: 7px 14px 7px 10px; font-size: 13px;
   border: 1px solid var(--line-2); border-left: 4px solid var(--hazard);
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4); max-width: min(560px, calc(100% - 32px)); pointer-events: none;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
 }
 .toast .icon { color: var(--hazard); }
 .toast.error { border-left-color: var(--bad); color: var(--bad-ink); }
 .toast.error .icon { color: var(--bad); }
-.toast { top: auto; bottom: 46px; }
-@media (max-width: 900px) { .toast { top: auto; right: 12px; left: 12px; bottom: 72px; max-width: none; } }
 
 .mapchoice { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
 .empty { color: var(--ink-3); font-size: 13px; padding: 6px 0; }
@@ -750,7 +767,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 /* the selected tile's actions: right under the map, and they stay in sight while the list scrolls */
 .tile-panel {
   /* a steady height while a tile is selected, so the map does not jump as the actions change */
-  display: flex; flex-direction: column; flex: 0 0 36%; min-height: 150px; min-width: 0; position: relative; z-index: 3;
+  display: flex; flex-direction: column; flex: 0 0 36%; min-height: 150px; min-width: 0; position: relative; z-index: var(--z-raise);
   background: var(--panel); border: 1px solid var(--line-2); border-top: 3px solid var(--hazard);
   box-shadow: 0 -6px 0 rgba(0, 0, 0, 0.28), 0 3px 0 rgba(0, 0, 0, 0.32);
   animation: panel-in 0.14s steps(3) both;
@@ -811,7 +828,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   100% { transform: none; }
 }
 .gain {
-  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); z-index: 6; pointer-events: none;
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); z-index: var(--z-raise); pointer-events: none;
   color: var(--good); font-size: 17px; text-shadow: 0 1px 0 var(--sunk), 0 0 4px var(--sunk);
   animation: gain 1.2s ease-out both;
 }
@@ -823,18 +840,11 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 .topbar .res-item.land { color: var(--hazard); }
 .topbar .res-item.land .num { color: var(--ink); }
 
-.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-notice); }
 .fly {
   position: fixed; left: 0; top: 0; color: var(--res-color); font-family: var(--font-num); font-size: 19px; line-height: 1;
   text-shadow: 0 2px 0 var(--sunk), 0 0 6px rgba(0, 0, 0, 0.7); will-change: transform; white-space: nowrap;
 }
-.banners {
-  /* low over the map: the hint, the chips and the squads above stay readable */
-  position: fixed; bottom: 56px; left: 26.5%; transform: translateX(-50%); width: min(460px, calc(100% - 24px));
-  max-height: 40vh;
-  display: flex; flex-direction: column; gap: 6px; align-items: stretch;
-}
-.banner:nth-last-child(n + 3) { display: none; }
 .banner {
   display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px;
   background: var(--panel-2); border: 1px solid var(--hazard-edge); border-left: 6px solid var(--hazard);
@@ -858,10 +868,9 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   85% { opacity: 1; transform: none; }
   100% { opacity: 0; transform: translateY(-8px); }
 }
-/* phones: one banner at a time, low on the screen, so the hint and the chips stay readable */
+/* phones: one notice at a time (the latest), so the map above the dock stays readable */
 @media (max-width: 900px) {
-  .banners { left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); }
-  .banner:not(:last-child), .banner-sub { display: none; }
+  .notice-area > :not(:last-child), .banner-sub { display: none; }
   .banner { padding: 6px 10px; }
   .banner-text { font-size: 15px; }
 }
@@ -885,7 +894,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 
 /* 反应飘字: a reaction's name and what it did rise from beside its tile and fade (Floats.tsx).
    No plate behind it; the layer sits over the map, clipped to it, and never takes a tap. */
-.rx-floats { position: absolute; overflow: hidden; pointer-events: none; z-index: 1; }
+.rx-floats { position: absolute; overflow: hidden; pointer-events: none; z-index: var(--z-raise); }
 .rx-float {
   position: absolute; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; max-width: calc(100% - 4px);
   font-family: var(--font-head); line-height: 1.15; letter-spacing: 0.04em; color: var(--ink);
@@ -971,7 +980,7 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 .board-scroll > .board { flex: none; margin: auto; }
 .board-scroll.dragging { cursor: grabbing; }
 .map-zoom {
-  position: absolute; z-index: 5; right: max(10px, env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px));
+  position: absolute; z-index: var(--z-board-ctl); right: max(10px, env(safe-area-inset-right, 0px)); top: calc(58px + env(safe-area-inset-top, 0px));
   display: flex; flex-direction: column; overflow: hidden;
   background: rgba(31, 28, 44, 0.92); border: 1px solid var(--line-2); box-shadow: var(--lamp);
 }
@@ -979,13 +988,12 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 .map-zoom button + button { border-top: 1px solid var(--line-2); }
 .map-zoom button:disabled { color: var(--ink-3); opacity: 0.5; }
 .stage .legend { bottom: auto; left: 10px; top: calc(58px + env(safe-area-inset-top, 0px)); }
-.stage-end { position: absolute; z-index: 5; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top, 0px)); padding: 0 10px; }
 .dock > * { pointer-events: auto; }
 .dock-play:empty { display: none; }
 
 /* floating pills over the top of the map */
 .pills {
-  position: absolute; z-index: 6; top: calc(8px + env(safe-area-inset-top, 0px)); display: flex; gap: 8px; align-items: center; pointer-events: none;
+  position: absolute; z-index: var(--z-bar); top: calc(8px + env(safe-area-inset-top, 0px)); display: flex; gap: 8px; align-items: center; pointer-events: none;
   left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px));
 }
 .pill {
@@ -1007,9 +1015,8 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 .goal-ring .num { font-size: 11px; position: relative; }
 .dots { display: flex; gap: 4px; }
 .dots i { width: 5px; height: 5px; background: var(--ink-2); }
-.scrim.clear { position: fixed; inset: 0; z-index: 7; pointer-events: auto; }
 .menu-pop {
-  pointer-events: auto; position: absolute; z-index: 8; top: 50px; right: 0; width: min(360px, 100%); padding: 12px;
+  pointer-events: auto; position: absolute; z-index: var(--z-raise); top: 50px; right: 0; width: min(360px, 100%); padding: 12px;
   background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--lamp); display: flex; flex-direction: column; gap: 10px;
 }
 .menu-pop .log-line { border: 1px solid var(--line); overflow: hidden; }
@@ -1017,7 +1024,7 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 
 /* the dock under the map: what the squads are doing, what to do next, the action bar, the tabs */
 .dock {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding-top: 28px; pointer-events: none;
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: var(--z-bar); padding-top: 28px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, rgba(21, 19, 30, 0.9) 28px, var(--bg) 70px); display: flex; flex-direction: column; gap: 8px;
   padding: 28px max(10px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
 }
@@ -1099,7 +1106,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .more-sheet .tile-panel { flex: 1 1 auto; min-height: 0; border: 0; box-shadow: none; animation: none; }
 
 .peek {
-  position: absolute; z-index: 8; left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 420px;
+  position: absolute; z-index: var(--z-raise); left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; max-width: 420px;
   padding: 14px; background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--lamp);
   display: flex; flex-direction: column; gap: 10px; animation: line-in 0.18s ease-out both;
 }
@@ -1111,7 +1118,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .pills, .dock { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
 .pills { left: 0; right: 0; padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); }
 .work {
-  grid-column: 1; grid-row: 1; z-index: 4; padding-bottom: 0; overflow: hidden;
+  grid-column: 1; grid-row: 1; z-index: var(--z-sheet); padding-bottom: 0; overflow: hidden;
   background: var(--bg); border: 1px solid var(--line-2); box-shadow: var(--lamp); animation: line-in 0.2s ease-out both;
 }
 .main[data-mv='map'] .work { display: none; }
@@ -1132,18 +1139,11 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 @media (max-width: 900px) {
   /* phones: a sheet from the bottom; the top of the map stays in sight, the tab pill under it */
   .work { margin: 16vh 6px calc(70px + env(safe-area-inset-bottom, 0px)); }
-  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .stage-end, .main:not([data-mv='map']) .map-zoom { display: none; }
+  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .map-zoom { display: none; }
   .pill { gap: 10px; padding: 0 12px; }
   .pill .res-item .rate { display: inline; font-size: 10.5px; }
-  .toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-  .banners { bottom: calc(200px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .line.hint.fresh, .more-sheet, .peek, .work { animation: none; } }
-/* toasts drop from under the top pills, clear of the dock */
-.toast, .toast.error { top: calc(58px + env(safe-area-inset-top, 0px)); bottom: auto; }
-@media (max-width: 900px) {
-  .toast { top: calc(58px + env(safe-area-inset-top, 0px)); bottom: auto; }
-}
 .build-row { align-items: center; gap: 10px; }
 
 /* 挂机信息: the pill between the stocks and the goal ring, and the panel it drops */
@@ -1161,8 +1161,6 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .idle-pop { max-height: calc(100dvh - 190px); overflow-y: auto; overscroll-behavior: contain; animation: line-in 0.15s ease-out both; }
 @media (max-width: 480px) { .idle-pop { width: 100%; } }
 .idle-pop .todo { width: 100%; min-height: 44px; }
-/* while the dropdown is open, toasts go to the bottom so they do not cover its first lines */
-body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 .idle-pop .faint.tiny { letter-spacing: 0.04em; }
 .collect-group { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--hazard-dk); background: var(--hazard-dim-2); }
 .todo.offer { align-items: center; padding: 6px 10px; }
@@ -1256,7 +1254,7 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
   .op-hero { gap: 10px; }
   .op-hero-name { font-size: 22px; }
 }
-.op-tabs { display: grid; gap: 3px; position: sticky; top: 58px; z-index: 1; background: var(--bg); padding: 4px 0; border-bottom: 1px solid var(--line-2); }
+.op-tabs { display: grid; gap: 3px; position: sticky; top: 58px; z-index: var(--z-raise); background: var(--bg); padding: 4px 0; border-bottom: 1px solid var(--line-2); }
 .op-tabs button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 48px; padding: 4px 2px; min-width: 0;
   border: 1px solid var(--line); border-top: 3px solid var(--line); background: var(--panel); color: var(--ink-3); cursor: pointer;
@@ -1273,7 +1271,7 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
 /* ================================================================ debug (docs/debug.md) */
 /* 调试局: a hazard-striped tag at the top edge, over everything, never in the way of a tap. */
 .debug-badge {
-  position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); z-index: 45;
+  position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); z-index: var(--z-debug);
   display: inline-flex; align-items: center; gap: 4px; padding: 1px 10px; font-size: 11.5px; font-weight: 700;
   color: var(--hazard-ink); pointer-events: none;
   background: repeating-linear-gradient(135deg, var(--hazard) 0 8px, var(--hazard-hi) 8px 16px);
@@ -1281,7 +1279,7 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
 }
 /* phones: under the zoom keys on the map; with a page open over the map, in the strip between the
    pills and the page, clear of its close key and of a report's top */
-.debug-fab { position: fixed; right: 10px; top: calc(228px + env(safe-area-inset-top, 0px)); z-index: 30; opacity: 0.85; }
+.debug-fab { position: fixed; right: 10px; top: calc(228px + env(safe-area-inset-top, 0px)); z-index: var(--z-debug); opacity: 0.85; }
 .app:has(.main:not([data-mv='map'])) ~ .debug-fab { top: calc(62px + env(safe-area-inset-top, 0px)); min-height: 40px; }
 /* a dropdown under the pills (the menu, the idle panel, the stocks), or a tile's panel risen over
    the map up to the zoom keys: the key waits until it is put away */
@@ -1291,7 +1289,7 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
   .app:has(.more-sheet) ~ .debug-fab { display: inline-flex; }
 }
 .debug-panel {
-  position: fixed; z-index: 35; top: 0; right: 0; bottom: 0; width: min(440px, 100%); overflow-y: auto;
+  position: fixed; z-index: var(--z-debug); top: 0; right: 0; bottom: 0; width: min(440px, 100%); overflow-y: auto;
   display: flex; flex-direction: column; gap: 10px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   background: var(--bg); border-left: 2px solid var(--hazard-dk); box-shadow: -4px 0 0 rgba(0, 0, 0, 0.35);
 }
@@ -1322,7 +1320,7 @@ button.tile-link {
 button.tile-link::after { content: ''; position: absolute; inset: -8px -1px; }
 .term { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
 .term.plain { text-decoration: none; }
-.term-veil { position: fixed; inset: 0; z-index: 60; background: rgba(9, 8, 7, 0.35); display: flex; align-items: flex-end; justify-content: center; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+.term-veil { position: fixed; inset: 0; z-index: var(--z-term); background: rgba(9, 8, 7, 0.35); display: flex; align-items: flex-end; justify-content: center; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
 .term-card { width: 100%; max-width: 420px; max-height: 60vh; display: flex; flex-direction: column; min-height: 0; animation: line-in 0.18s steps(3) both; }
 .term-head { display: flex; align-items: center; gap: 8px; padding: 0 0 6px; border-bottom: 2px solid var(--line-2); }
 .term-head b { font-size: 17px; font-weight: 900; }
@@ -1625,7 +1623,6 @@ button.list-item:hover { background: var(--panel-3); }
 .map-zoom button { width: 40px; height: 40px; color: #ede3cc; }
 .map-zoom button + button { border-top: 2px solid #3a3028; }
 .stage .legend { top: calc(66px + env(safe-area-inset-top, 0px)); }
-.stage-end { top: calc(66px + env(safe-area-inset-top, 0px)); }
 .legend[open] { background: #1e1b17; border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--hard); }
 .legend:not([open]) > summary { background: #1e1b17; border: 2px solid var(--edge); }
 .menu-pop { top: 56px; padding: 0; gap: 8px; }
@@ -1636,9 +1633,10 @@ button.list-item:hover { background: var(--panel-3); }
 
 /* ---- bottom: lines over the map on stone strips, the parchment bar, the four keys ---- */
 .dock { background: none; gap: 6px; padding-top: 10px; }
-.line.activity, .line.hint { background: #1e1b17; border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); padding: 4px 8px; color: #ede3cc; }
+.line.activity, .line.hint, .line.ending { background: #1e1b17; border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); padding: 4px 8px; color: #ede3cc; }
 .line.hint { color: #bfb197; }
-.line.hint .hint-tag, .hint-line .hint-tag { background: #4a3a1e; color: #f3d58c; }
+.line.hint .hint-tag, .line.ending .hint-tag, .hint-line .hint-tag { background: #4a3a1e; color: #f3d58c; }
+.line.ending .hint-tag { flex: none; font-size: 11.5px; padding: 2px 7px; }
 .line.hint.fresh .hint-tag, .hint-line.fresh .hint-tag { background: #d9a64a; color: #171310; }
 button.line:hover { background: #26221c; }
 .mini-hp { border: 2px solid var(--edge); height: 8px; }
@@ -1856,7 +1854,7 @@ button.line:hover { background: #26221c; }
   font-size: 13px; font-weight: 900; line-height: 1;
 }
 /* the stop selected on the route strip: seal red, ringed in light */
-.iso-pin.on { background: var(--seal); color: #f8efe0; border-color: #f3d58c; z-index: 1; }
+.iso-pin.on { background: var(--seal); color: #f8efe0; border-color: #f3d58c; z-index: var(--z-raise); }
 /* zoomed out the tiles shrink, and the stops with them */
 .iso-pin.small { min-width: 14px; height: 14px; padding: 0 2px; font-size: 10px; border-width: 1px; box-shadow: 1px 1px 0 var(--map-bg); }
 /* an enemy's tags: plates at its feet, the same plates as everywhere (Term.tsx TagChip) */

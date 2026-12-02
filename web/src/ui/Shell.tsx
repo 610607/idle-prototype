@@ -11,7 +11,8 @@ import { Cost, facilityDef, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, sho
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
-import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
+import { ChapterEndLine, HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
+import { useLayer } from './layers';
 import { TilePanel, TileTagsBrief } from './TileSheet';
 import { PassById, Term, useGlossary } from './Term';
 import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
@@ -23,6 +24,9 @@ export type NavId = 'map' | WorkTab;
 export function Pills({ onGoal }: { onGoal: () => void }) {
   const { view, now, game, restart } = useCtx();
   const [menu, setMenu] = useState(false);
+  const menuKey = useRef<HTMLButtonElement>(null);
+  const menuPop = useRef<HTMLDivElement>(null);
+  useLayer(menu, 'popover', () => setMenu(false), () => [menuKey.current, menuPop.current]);
   const floats = useFloatsOn();
   const sparse = !!view.locked?.length;
   const land = view.tiles.filter((x) => x.owned).length;
@@ -85,7 +89,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
           </span>
         </button>
       ) : null}
-      <button className="pill round" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={t('shell.menu')} title={t('shell.menu')}>
+      <button ref={menuKey} className="pill round" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={t('shell.menu')} title={t('shell.menu')}>
         <span className="dots" aria-hidden>
           <i />
           <i />
@@ -94,8 +98,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       </button>
       {menu ? (
         <>
-          <div className="scrim clear" onClick={() => setMenu(false)} />
-          <div className="menu-pop" data-layer="popover">
+          <div ref={menuPop} className="menu-pop" data-layer="popover">
             <div className="row" style={{ gap: 8 }}>
               <span className="muted small grow">
                 {view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}
@@ -135,6 +138,8 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
   const { view } = useCtx();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  useLayer(open, 'popover', () => setOpen(false), () => [ref.current, pop.current]);
   const [fit, setFit] = useState(items.length);
   const keys = items.map((x) => x.key).join(',');
   // How many fit: measured with all of them laid out (the hidden ones keep their width).
@@ -184,8 +189,7 @@ function ResPill({ items, stocks, land }: { items: { key: string; node: ReactNod
       </button>
       {open ? (
         <>
-          <div className="scrim clear" onClick={() => setOpen(false)} />
-          <div className="menu-pop res-pop" data-layer="popover" role="dialog" aria-label={t('shell.res.all')}>
+          <div ref={pop} className="menu-pop res-pop" data-layer="popover" role="dialog" aria-label={t('shell.res.all')}>
             <div className="res-row">
               <Icon id="garrison" size={16} />
               <span className="grow">{t('app.res.land')}</span>
@@ -227,11 +231,14 @@ function IdlePill() {
     () => new Map((view.candidates ?? []).map((c) => [c.id, game.dryRun({ cmd: 'hire', candidate: c.id }).ok])),
     [game, view.candidates, view.revision], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  if (view.pace) return null;
   const close = () => {
     setOpen(false);
     clearAway();
   };
+  const key = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  useLayer(open && !view.pace, 'popover', close, () => [key.current, pop.current]);
+  if (view.pace) return null;
   const r = view.research;
   const offers = r?.offers ?? [];
   // Ready to draw: the engine lists it only while the pool still has something to give.
@@ -247,7 +254,7 @@ function IdlePill() {
   const label = n ? t('shell.idle.pill_has', { n }) : t('shell.idle.title');
   return (
     <>
-      <button className={'pill idle-pill' + (n ? ' has' : '')} onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-label={label} title={label}>
+      <button ref={key} className={'pill idle-pill' + (n ? ' has' : '')} onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-label={label} title={label}>
         {n ? <Icon id="clock" size={16} /> : <span className="idle-dot" aria-hidden />}
         <span className="idle-word">{t('shell.idle.pill')}</span>
         {n ? <span className="num">{t('shell.idle.pill_n', { n })}</span> : null}
@@ -255,8 +262,7 @@ function IdlePill() {
       </button>
       {open ? (
         <>
-          <div className="scrim clear" onClick={close} />
-          <div className="menu-pop idle-pop" data-layer="popover" role="dialog" aria-label={t('shell.idle.title')}>
+          <div ref={pop} className="menu-pop idle-pop" data-layer="popover" role="dialog" aria-label={t('shell.idle.title')}>
             {away ? (
               <div className="away-card stack" style={{ gap: 4 }}>
                 <b className="small">{t('shell.idle.away', { t: fmtIn(away.secs) })}</b>
@@ -740,12 +746,13 @@ function NavKeys({ items, current, onGo, badge }: { items: NavItem[]; current: N
   };
   const up = () => window.clearTimeout(timer.current);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const pop = useRef<HTMLDivElement>(null);
+  useLayer(peek !== null, 'popover', () => setPeek(null), () => [pop.current]);
   return (
     <>
       {peek ? (
         <>
-          <div className="scrim clear" onClick={() => setPeek(null)} />
-          <div className="peek" data-layer="popover" role="dialog" aria-label={items.find((x) => x.id === peek)?.name}>
+          <div ref={pop} className="peek" data-layer="popover" role="dialog" aria-label={items.find((x) => x.id === peek)?.name}>
             <Peek id={peek} />
             <button
               className="btn small primary"
@@ -882,15 +889,20 @@ export function Dock({
   useEffect(() => setMore(false), [selectedTile, plan]);
   const tile = selectedTile !== null && view.tiles[selectedTile] ? selectedTile : null;
   const lens = useDistrictLens();
+  const play = useRef<HTMLDivElement>(null);
+  const sheet = more && tile !== null && !plan;
+  // The tile's panel is a popover: a press outside the dock's column puts it away (and goes through).
+  useLayer(sheet, 'popover', () => setMore(false), () => [play.current]);
   // While planning (or reading the districts), the bar takes the room: the map stays in sight above it.
   return (
     <div className="dock" data-layer="bar">
-      <div className="dock-play">
-        {more && tile !== null && !plan ? (
+      <div className="dock-play" ref={play}>
+        {sheet ? (
           <div className="more-sheet" data-layer="popover">
             <TilePanel key={tile} tile={tile} onClose={() => setMore(false)} />
           </div>
         ) : null}
+        {plan || lens ? null : <ChapterEndLine />}
         {plan || lens ? null : <ActivityLine />}
         {plan || lens ? null : <TodoLine />}
         {routeEditor ?? <ActionBar more={more} onMore={() => (tile === null ? selectTile(null) : setMore((m) => !m))} />}

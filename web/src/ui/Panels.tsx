@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useLayer } from './layers';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { ArmoryView, HintView, OpView, PendingView, TideView } from '../types';
+import type { ArmoryView, OpView, PendingView, TideView } from '../types';
 import { WASH } from './Board';
 import { resIcon, resKeys, resName, resWith } from '../resources';
 import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, TagIO, useCtx } from './common';
@@ -283,77 +284,54 @@ export function Departments() {
   );
 }
 
-/** How long a new hint stays marked as new, in seconds of game time. */
-const HINT_FRESH_SECS = 12;
-
-/** A fixed map's hint: the latest one stays until another replaces it, and a new one flashes. It
- *  never blocks anything. Once the chapter is over this is the way out instead. `compact`: the copy
- *  phones show above the workspace. */
-export function HintLine({ compact }: { compact?: boolean }) {
-  const { view, now } = useCtx();
-  const [last, setLast] = useState<HintView | null>(view.hint ?? null);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (view.hint) setLast(view.hint);
-  }, [view.hint?.t, view.hint?.text]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (view.chapter_end) return <ChapterEndCard compact={compact} />;
-  const h = view.hint ?? last;
-  if (!h) return null;
-  const fresh = now - h.t < HINT_FRESH_SECS;
-  return (
-    // Keyed by the hint, so a new one remounts and its flash plays again.
-    // On phones an older hint folds to two lines above the workspace; a tap opens it.
-    <div
-      key={`${h.t}:${h.text}`}
-      // Above the map on a phone an older hint also folds (style.css), to leave the map its room.
-      className={'hint-line' + (fresh ? ' fresh' : '') + (compact ? ' compact' : ' foldable') + (!fresh && !open ? ' folded' : '')}
-      role="status"
-      onClick={() => setOpen((o) => !o)}
-    >
-      <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
-      <span className="hint-text">{h.text}</span>
-    </div>
+/** Whether the chapter's ending dialog was put away (`t` of the ending it was put away at). The
+ *  ending shows in one place at a time: the dialog, or once it is closed the line in the dock. */
+let endClosed: number | null = null;
+const endSubs = new Set<() => void>();
+const setEndClosed = (t: number | null) => {
+  endClosed = t;
+  endSubs.forEach((f) => f());
+};
+function useEndClosed(): number | null {
+  return useSyncExternalStore(
+    (f) => {
+      endSubs.add(f);
+      return () => endSubs.delete(f);
+    },
+    () => endClosed,
   );
 }
 
-/** The chapter is over: the ending, the 密室 and the way on to a formal run. */
-function ChapterEndCard({ compact }: { compact?: boolean }) {
+/** The chapter is over and its dialog put away: one line in the dock with the way on, and a key
+ *  to read the ending again. */
+export function ChapterEndLine() {
   const { view, run } = useCtx();
-  const end = view.chapter_end!;
-  const leave = (
-    <button className="btn primary" onClick={() => run({ cmd: 'leave_map' }, t('panels.chapter_end.left'))}>
-      {t('panels.chapter_end.leave')}
-    </button>
-  );
-  if (compact)
-    return (
-      <div className="hint-line ending compact">
-        <span className="hint-tag">{t('panels.chapter_end.title')}</span>
-        <span className="hint-text">{leave}</span>
-      </div>
-    );
+  const closed = useEndClosed();
+  const end = view.chapter_end;
+  if (!end || closed !== end.t || view.phase !== 'active') return null;
   return (
-    <div className="ending-card">
-      <h3>{t('panels.chapter_end.title')}</h3>
-      <p>{end.text}</p>
-      <ReactionLedger />
-      <CollapseLines />
-      <div className="row wrap" style={{ gap: 8 }}>
-        {leave}
-        <span className="tiny faint">{t('panels.chapter_end.stay')}</span>
-      </div>
+    <div className="line ending">
+      <span className="hint-tag">{t('panels.chapter_end.title')}</span>
+      <button className="link-btn grow" onClick={() => setEndClosed(null)}>
+        {t('panels.chapter_end.again')}
+      </button>
+      <button className="btn primary small" onClick={() => run({ cmd: 'leave_map' }, t('panels.chapter_end.left'))}>
+        {t('panels.chapter_end.leave')}
+      </button>
     </div>
   );
 }
 
-/** The ending once, as a dialog over the page; closed, it stays above the map (ChapterEndCard). */
+/** The ending once, as a dialog over the page; closed, it waits in the dock (ChapterEndLine). */
 export function ChapterEndDialog() {
   const { view, run } = useCtx();
-  const [closed, setClosed] = useState<number | null>(null);
+  const closed = useEndClosed();
   const end = view.chapter_end;
-  if (!end || closed === end.t || view.phase !== 'active') return null;
+  const shown = !!end && closed !== end.t && view.phase === 'active';
+  useLayer(shown, 'dialog', () => end && setEndClosed(end.t));
+  if (!shown) return null;
   return (
-    <div className="scrim" data-layer="modal" onClick={() => setClosed(end.t)}>
+    <div className="scrim" data-layer="modal" onClick={() => setEndClosed(end.t)}>
       <div className="dialog stack ending-dialog" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h2 style={{ fontSize: 22 }}>{t('panels.chapter_end.title')}</h2>
         <p style={{ margin: 0 }}>{end.text}</p>
@@ -361,7 +339,7 @@ export function ChapterEndDialog() {
         <CollapseLines />
         <RecordList />
         <div className="row wrap ending-acts" style={{ justifyContent: 'flex-end', gap: 8 }}>
-          <button className="btn ghost" onClick={() => setClosed(end.t)}>
+          <button className="btn ghost" onClick={() => setEndClosed(end.t)}>
             {t('panels.chapter_end.later')}
           </button>
           <button className="btn primary" onClick={() => run({ cmd: 'leave_map' }, t('panels.chapter_end.left'))}>

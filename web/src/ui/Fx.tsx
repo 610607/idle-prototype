@@ -2,8 +2,9 @@
 // short banners for unlocks, new departments and recruits. Reactions on the map go up beside their
 // tile (`Floats.tsx`); they come through here too. Nothing here blocks input (the layer
 // ignores the pointer) or waits for anything: commands run first, the show follows.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { Icon } from '../icons';
+import { notify, noticeStore } from './layers';
 
 export type BannerTone = 'unlock' | 'good' | 'info';
 
@@ -47,30 +48,17 @@ function land(res: string, n: number) {
   document.querySelector(`[data-res="${res}"]`)?.dispatchEvent(new CustomEvent('fx-bump', { detail: n }));
 }
 
-interface Banner {
-  id: number;
-  text: string;
-  sub?: string;
-  icon: string;
-  tone: BannerTone;
-}
-
-const BANNER_MS = 3400;
 const FLY_MS = 820;
 
+/** Loot flying home. Banners go to the notice area (`notify` in layers.ts), not here. */
 export function FxLayer() {
-  const [banners, setBanners] = useState<Banner[]>([]);
   const layer = useRef<HTMLDivElement>(null);
-  const seq = useRef(0);
 
   useEffect(() => {
     const on: Listener = (e) => {
       if (e.kind === 'reaction') return;
       if (e.kind === 'banner') {
-        const id = ++seq.current;
-        // At most three at once: a burst of unlocks still reads as a burst.
-        setBanners((b) => [...b.slice(-2), { id, text: e.text, sub: e.sub, icon: e.icon, tone: e.tone }]);
-        window.setTimeout(() => setBanners((b) => b.filter((x) => x.id !== id)), BANNER_MS);
+        notify({ kind: 'banner', text: e.text, sub: e.sub, icon: e.icon, tone: e.tone });
         return;
       }
       const from = tilePoint(e.tile);
@@ -110,19 +98,85 @@ export function FxLayer() {
     };
   }, []);
 
+  return <div className="fx-layer" ref={layer} aria-hidden />;
+}
+
+/** How far (px) the notice area keeps from what it sits beside. */
+const NOTICE_GAP = 6;
+/** Room a notice takes, to tell whether an open page would be under it. */
+const NOTICE_ROOM = 96;
+
+const shownRect = (sel: string): DOMRect | null => {
+  const el = document.querySelector(sel);
+  if (!el || !el.getClientRects().length) return null;
+  const r = el.getBoundingClientRect();
+  return r.width && r.height ? r : null;
+};
+
+/**
+ * 通知区：横幅和提示条只在这里出现，一处摆放（docs/design-v2-ui.md 第十三节）。地图上：紧贴底栏
+ * 最上面那一块的上沿（规划栏、地块面板出来时跟着让上去），和底栏同宽；底栏上方压着打开的页面时
+ * （手机）：顶栏下面那一条；没有底栏（选图页）：屏幕下沿。层级在面板之上、弹层和对话框之下，不接点击。
+ */
+export function NoticeArea() {
+  const list = useSyncExternalStore(noticeStore.subscribe, noticeStore.get);
+  const [place, setPlace] = useState<CSSProperties>({ left: 0, right: 0, bottom: 16 });
+  const any = list.length > 0;
+  useLayoutEffect(() => {
+    if (!any) return;
+    const measure = () => {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const dock = document.querySelector('.dock');
+      // the topmost block the dock shows (the plan, the tile's panel, the bar, the keys)
+      const blocks = dock ? [...dock.querySelectorAll(':scope > .dock-play > *, :scope > .navkeys')].filter((e) => e.getClientRects().length) : [];
+      let next: CSSProperties;
+      if (dock && blocks.length) {
+        const d = dock.getBoundingClientRect();
+        const cs = getComputedStyle(dock);
+        const left = Math.round(d.left + (parseFloat(cs.paddingLeft) || 0));
+        const right = Math.round(W - d.right + (parseFloat(cs.paddingRight) || 0));
+        const top = Math.min(...blocks.map((e) => e.getBoundingClientRect().top));
+        next = { left, right, bottom: Math.round(H - top + NOTICE_GAP), top: 'auto' };
+        // a page over the map right above the dock (phones): the strip under the top bar instead
+        const work = shownRect('.work');
+        if (work && work.left < W - right && work.right > left && work.bottom > top - NOTICE_ROOM) {
+          const pills = shownRect('.pills');
+          next = { left, right, top: Math.round((pills?.bottom ?? 0) + NOTICE_GAP), bottom: 'auto' };
+        }
+      } else next = { left: 16, right: 16, bottom: 16, top: 'auto' };
+      setPlace((p) => (JSON.stringify(p) === JSON.stringify(next) ? p : next));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    for (const s of ['.dock', '.dock-play', '.work', '.main']) {
+      const el = document.querySelector(s);
+      if (el) ro?.observe(el);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [any, list]);
   return (
-    <div className="fx-layer" ref={layer} aria-hidden={banners.length === 0}>
-      <div className="banners" role="status" data-layer="hint">
-        {banners.map((b) => (
-          <div key={b.id} className={'banner ' + b.tone}>
-            <Icon id={b.icon} size={32} />
+    <div className="notice-area" style={place} role="status" data-layer="hint" aria-hidden={!any}>
+      {list.map((n) =>
+        n.kind === 'banner' ? (
+          <div key={n.id} className={'banner ' + n.tone}>
+            <Icon id={n.icon} size={32} />
             <div>
-              <div className="banner-text">{b.text}</div>
-              {b.sub ? <div className="banner-sub">{b.sub}</div> : null}
+              <div className="banner-text">{n.text}</div>
+              {n.sub ? <div className="banner-sub">{n.sub}</div> : null}
             </div>
           </div>
-        ))}
-      </div>
+        ) : (
+          <div key={n.id} className={'toast' + (n.tone === 'error' ? ' error' : '')}>
+            <Icon id={n.icon} />
+            {n.text}
+          </div>
+        ),
+      )}
     </div>
   );
 }

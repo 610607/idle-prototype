@@ -156,7 +156,8 @@ try {
   await p.waitForTimeout(100);
   expect('6 不报错：控制台错误和未接住的异常', errors.length - before === 2 && before === 0, `场景本身 ${before} 条`);
 
-  // 7 弹层的规矩：地块面板（会听 Escape）关得掉；库存弹层（issue 4 说不听 Escape）报得出来
+  // 7 弹层的规矩：地块面板、库存弹层（走浮层栈）按 Escape 关得掉；一个不走浮层栈的弹层
+  // （issue 4 那样自己挂一层透明底、不听 Escape）报得出来
   const tile = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.usage && x.usage !== 'none').i);
   await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), tile);
   await p.waitForTimeout(100);
@@ -169,9 +170,27 @@ try {
   await p.waitForTimeout(100);
   await p.keyboard.press('Escape');
   await p.waitForTimeout(100);
-  const resStays = !!(await p.$('.res-pop'));
-  expect('7 弹层的规矩：库存弹层不听 Escape（issue 4）', resStays && panelGone, '地块面板按 Escape 关得掉');
-  await p.evaluate(() => document.querySelector('.scrim.clear')?.click());
+  const resGone = !(await p.$('.res-pop'));
+  await p.evaluate(() => {
+    const scrim = document.createElement('div');
+    scrim.id = 'audit-bad-e';
+    Object.assign(scrim.style, { position: 'fixed', inset: '0', zIndex: 999 });
+    const pop = document.createElement('div');
+    pop.dataset.layer = 'popover';
+    pop.textContent = '巡检自检弹层';
+    Object.assign(pop.style, { position: 'fixed', left: '20px', top: '80px', background: '#eee', color: '#000', padding: '8px', zIndex: 1000 });
+    scrim.appendChild(pop);
+    document.body.appendChild(scrim);
+  });
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(100);
+  const badStays = !!(await p.$('#audit-bad-e [data-layer=popover]'));
+  const key = await p.locator('.navkeys .nav-key').nth(1).boundingBox();
+  await p.mouse.click(key.x + key.width / 2, key.y + key.height / 2);
+  await p.waitForTimeout(100);
+  const swallowed = (await p.locator('.navkeys .nav-key').nth(1).getAttribute('aria-selected')) !== 'true';
+  expect('7 弹层的规矩：不走浮层栈的弹层不听 Escape、吞掉导航键的点击', badStays && swallowed && resGone && panelGone, '地块面板、库存弹层按 Escape 关得掉');
+  await p.evaluate(() => document.getElementById('audit-bad-e')?.remove());
 
   // 8 同一概念同一元件：塞一个裸写的标签名，一个标了词条却点不开的元件
   await p.waitForTimeout(100);
