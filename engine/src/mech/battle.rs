@@ -115,6 +115,39 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
     }
 }
 
+/// A fighter that comes into the fight behind a shield (what entering does for it, read without
+/// fighting; 路过给敌人的标签挑人用，`routes::gift_target`): it starts with stacks of the tag a shield
+/// gauge stands for, or one of its own sentences (its kin's, its own rule) puts a shield on itself
+/// when it enters or at the start of a round. Read off the sentences, no enemy named.
+pub fn comes_shielded(u: &UnitSpec) -> bool {
+    use crate::data::condition::Qty;
+    use crate::data::sentence::{Outcome, Rel, When, Who};
+    let tag = crate::data::Tag::backed_by(crate::data::Gauge::Shield);
+    if tag.is_some_and(|t| u.start_tags.iter().any(|(x, n)| *x == t && *n > 0)) {
+        return true;
+    }
+    u.effects.iter().any(|(_, s)| {
+        matches!(s.when, When::Enter | When::RoundStart | When::Always)
+            && s.who == Who::Own
+            && s.then.iter().any(|o| match o {
+                Outcome::Add {
+                    q: Qty::Shield,
+                    n,
+                    bp,
+                    to,
+                    ..
+                } => (*n > 0 || *bp > 0) && matches!(to, Rel::Main | Rel::Own),
+                Outcome::Set {
+                    q: Qty::Shield,
+                    bp,
+                    n,
+                    ..
+                } => *n > 0 || *bp > 0,
+                _ => false,
+            })
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Runtime
 // ---------------------------------------------------------------------------

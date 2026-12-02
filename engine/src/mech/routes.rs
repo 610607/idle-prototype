@@ -697,7 +697,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 .filter(|m| !m.hurt.down)
                 .any(|m| m.hurt.tags.iter().any(|(t, _)| !t.def().lingers()));
         let mut input = route_battle(state, &specs, tile, false);
-        gift_foe(&mut input, tile, &foe_gifts);
+        gift_foe(&mut input, &foe_gifts);
         let report = battle::simulate(&input);
         if !report.won() && !forced {
             // Would the squad win it at full health? Then it stopped for lack of HP.
@@ -705,7 +705,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             if hurt {
                 let full: Vec<UnitSpec> = party.iter().map(|m| m.spec.clone()).collect();
                 let mut at_full = route_battle(state, &full, tile, false);
-                gift_foe(&mut at_full, tile, &foe_gifts);
+                gift_foe(&mut at_full, &foe_gifts);
                 stop_hp = battle::simulate(&at_full).won();
             }
             // Not a sure win: turn back in front of it (combat is deterministic, so this is the
@@ -1058,17 +1058,33 @@ fn left_of_trip(
         .collect()
 }
 
-/// What passing put on the next fight's foes goes on one enemy of its first wave, picked by the
-/// tile (so a preview and the trip pick the same one).
-fn gift_foe(input: &mut BattleInput, tile: u16, gifts: &[(crate::data::Tag, i32)]) {
+/// What passing put on the next fight's foes goes on one enemy of its first wave: the one with the
+/// most HP, one who comes in behind a shield before any other (issue 7: the tag should land on
+/// the wall the detour was for, not on a straggler); of equals, the first in the wave. Read off
+/// the fighters as staged, so a preview and the trip pick the same one.
+fn gift_foe(input: &mut BattleInput, gifts: &[(crate::data::Tag, i32)]) {
     if gifts.is_empty() {
         return;
     }
     let Some(first) = input.waves.first_mut().filter(|w| !w.is_empty()) else {
         return;
     };
-    let k = ((tile as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 33) as usize % first.len();
-    first[k].start_tags.extend(gifts.iter().copied());
+    if let Some(k) = gift_target(first) {
+        first[k].start_tags.extend(gifts.iter().copied());
+    }
+}
+
+/// Which of a wave gets what passing gave (`gift_foe`): shielded ones first, then the most HP
+/// (max HP less the wounds it starts with), then the first in the wave.
+pub fn gift_target(wave: &[UnitSpec]) -> Option<usize> {
+    (0..wave.len()).min_by_key(|&i| {
+        let u = &wave[i];
+        (
+            !battle::comes_shielded(u),
+            std::cmp::Reverse(u.max_hp - u.damage),
+            i,
+        )
+    })
 }
 
 /// The party's health after `tile`, for the trip's chain.
@@ -2177,11 +2193,74 @@ mod tests {
         let t = s.time;
         let trip = plan_trip(&mut s.clone(), sq, t).unwrap();
         let (_, input) = trip.inputs.iter().find(|(i, _)| *i == f).unwrap();
-        let marked = input.waves[0]
+        let marked: Vec<usize> = input.waves[0]
             .iter()
-            .filter(|e| e.start_tags.contains(&(gift.tag, gift.n)))
-            .count();
-        assert_eq!(marked, 1);
+            .enumerate()
+            .filter(|(_, e)| e.start_tags.contains(&(gift.tag, gift.n)))
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(marked.len(), 1);
+        // The one the rule picks, on the wave as staged without the gift.
+        let bare = route_battle(&s, &[], f, false);
+        assert_eq!(Some(marked[0]), gift_target(&bare.waves[0]));
+    }
+
+    /// 路过给敌人的标签挂在谁身上（issue 7 第 2 点）：第一波里带护盾进场的优先，其次血最多的，
+    /// 一样多取排在前面的。遍历内容里每一对敌人（各种层级）排成一波来查；“带护盾进场”按句式认，
+    /// 和战斗里开打前那一刻谁身上真有护盾对得上。
+    #[test]
+    fn the_foes_gift_goes_on_the_shielded_then_the_biggest() {
+        use crate::mech::report::{BattleKind, LogKind, Side};
+        let c = content();
+        let ids: Vec<&String> = c.enemies.keys().collect();
+        let mut shielded = 0;
+        for id in &ids {
+            let spec = battle::enemy_spec(id, 2, 10_000);
+            let input = BattleInput {
+                kind: BattleKind::Route,
+                allies: vec![battle::enemy_spec(ids[0], 1, 10_000)],
+                waves: vec![vec![spec.clone()]],
+                ally_tags: vec![],
+                enemy_tags: vec![],
+                scene: vec![],
+                mend: vec![],
+                defense: false,
+                record: true,
+            };
+            let r = battle::simulate(&input);
+            let before_anyone_acts: Vec<_> = r
+                .log
+                .iter()
+                .take_while(|l| l.kind != LogKind::Action)
+                .collect();
+            let shown = before_anyone_acts
+                .iter()
+                .rev()
+                .find(|l| !l.snap.is_empty())
+                .is_some_and(|l| l.snap.iter().any(|u| u.side == Side::Enemy && u.shield > 0));
+            assert_eq!(battle::comes_shielded(&spec), shown, "{id}");
+            shielded += shown as u32;
+        }
+        assert!(shielded > 0, "no enemy comes in behind a shield");
+        for a in &ids {
+            for b in &ids {
+                for (la, lb) in [(1, 1), (1, 3), (3, 1)] {
+                    let wave = vec![
+                        battle::enemy_spec(a, la, 10_000),
+                        battle::enemy_spec(b, lb, 10_000),
+                    ];
+                    let k = gift_target(&wave).unwrap();
+                    let key = |u: &UnitSpec| (battle::comes_shielded(u), u.max_hp - u.damage);
+                    for (i, u) in wave.iter().enumerate() {
+                        assert!(
+                            key(u) < key(&wave[k]) || (key(u) == key(&wave[k]) && i >= k),
+                            "{a} L{la} + {b} L{lb}: picked {k}"
+                        );
+                    }
+                }
+            }
+        }
+        assert_eq!(gift_target(&[]), None);
     }
 
     #[test]

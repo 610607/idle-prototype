@@ -405,7 +405,7 @@
   "glossary.do.militia": "街区民兵强度 {pct}%",
   "glossary.do.give": "地块把这个标签给建筑 {n} 层（街区里跟着多算）",
   "glossary.do.give_squad": "路过的队伍每人挂 {n} 层{tag}，带进下一场",
-  "glossary.do.give_foe": "下一场开场，一名敌人挂 {n} 层{tag}",
+  "glossary.do.give_foe": "下一场开场，第一波里血最多的一名敌人（有带护盾的先挑带护盾的）挂 {n} 层{tag}",
   "glossary.do.stand_up": "倒下的站起来",
   "glossary.do.bank": "这一趟到这里为止拿到的战利品先入库，后面输了也不折",
   "glossary.do.defend_defenders": "守军各挂 {n} 层{tag}，留到这一场来潮打完",
