@@ -88,9 +88,9 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Upgrade { .. }
         | Command::Heal { .. }
         | Command::SetMedLine { .. }
+        | Command::SetSquad { .. }
         | Command::ChooseMap { .. } => Reach::Menu,
-        Command::SetSquad { .. }
-        | Command::SetDial { .. }
+        Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
         | Command::Zone { .. }
@@ -465,6 +465,33 @@ fn op_name(v: &View, id: u32) -> String {
         .find(|o| o.id == id)
         .map(|o| o.name.clone())
         .unwrap_or_else(|| format!("#{id}"))
+}
+
+/// 回来后生效: the lineup a squad out on a trip takes when it is back, and who steps in and out.
+fn pending_text(v: &View, s: &crate::client::view::SquadView) -> String {
+    let Some(p) = &s.pending else {
+        return String::new();
+    };
+    let names = |ids: Vec<&u32>| -> Vec<String> { ids.iter().map(|id| op_name(v, **id)).collect() };
+    let joins = names(p.iter().filter(|m| !s.members.contains(m)).collect());
+    let leaves = names(s.members.iter().filter(|m| !p.contains(m)).collect());
+    let mut moves = vec![];
+    if !joins.is_empty() {
+        moves.push(t!("cli.board.swap_in", names = list(&joins)));
+    }
+    if !leaves.is_empty() {
+        moves.push(t!("cli.board.swap_out", names = list(&leaves)));
+    }
+    let lineup = names(p.iter().collect());
+    t!(
+        "cli.board.squad_pending",
+        lineup = if lineup.is_empty() {
+            t!("cli.board.nobody")
+        } else {
+            list(&lineup)
+        },
+        moves = moves.join(&t!("cli.sep.list"))
+    )
 }
 
 fn rw(reads: &[Tag], writes: &[Tag]) -> String {
@@ -1536,7 +1563,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 name = s.name,
                 id = s.id,
                 members = if members.is_empty() {
-                    t!("cli.board.nobody")
+                    t!("cli.board.nobody_hint")
                 } else {
                     list(&members)
                 },
@@ -1562,7 +1589,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     t!("cli.board.stale")
                 } else {
                     String::new()
-                },
+                } + &pending_text(&v, s),
                 state = state,
                 last = last
             ),
@@ -3539,6 +3566,38 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         });
     }
     for s in &v.squads {
+        if v.shows(System::Squad) {
+            if s.pending.is_some() {
+                // 撤销回来后的换人: the lineup it has now, set again.
+                m.push(Item {
+                    label: t!("cli.menu.squad_keep", squad = s.name),
+                    cmd: Command::SetSquad {
+                        squad: s.id,
+                        members: s.members.clone(),
+                    },
+                });
+            } else if s.members.is_empty() {
+                // 去编队: whoever is idle (on the bench, standing) fills the empty squad.
+                let idle: Vec<u32> = e
+                    .state
+                    .cycle
+                    .idle_operatives()
+                    .filter(|o| !o.fighter().down)
+                    .take(crate::data::balance().squad_size)
+                    .map(|o| o.id.0)
+                    .collect();
+                if !idle.is_empty() {
+                    let names: Vec<String> = idle.iter().map(|id| op_name(&v, *id)).collect();
+                    m.push(Item {
+                        label: t!("cli.menu.squad_fill", squad = s.name, names = list(&names)),
+                        cmd: Command::SetSquad {
+                            squad: s.id,
+                            members: idle,
+                        },
+                    });
+                }
+            }
+        }
         if s.members.is_empty() {
             continue;
         }
