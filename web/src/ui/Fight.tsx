@@ -120,11 +120,12 @@ function landed(play: Play, t: number): number {
   return lo - 1;
 }
 
-/** Fights with reactions borrow play time from the walking around them: first from the walk after
- *  (the fight closes later and the squad hurries on to where it really is), then from the walk
- *  before (it hurries there and starts sooner). A walk keeps at least `WALK_KEEP` of its time, so a
- *  fight that cannot get all it wants plays squeezed. Fights never move into each other and the
- *  trip ends when the engine says. */
+/** Fights with reactions borrow play time from the walking around them: first from the walk before
+ *  (the squad hurries there and starts sooner, so the fight is still over when the engine files
+ *  its reactions in the codex), then from the walk after (it closes later and the squad hurries on
+ *  to where it really is). A walk keeps at least `WALK_KEEP` of its time, so a fight that cannot
+ *  get all it wants plays squeezed. Fights never move into each other and the trip ends when the
+ *  engine says. */
 function stretch(segs: Seg[], end: number, shown: (e: LogEntry) => boolean): void {
   const d = segs.map((g) => g.t1 - g.t0);
   const keep = d.map((x, i) => (segs[i]!.fight ? x : x * WALK_KEEP));
@@ -132,7 +133,7 @@ function stretch(segs: Seg[], end: number, shown: (e: LogEntry) => boolean): voi
   segs.forEach((g, k) => {
     if (!g.fight) return;
     let extra = wantSecs(g.fight.report, shown) - d[k]!;
-    for (const dir of [1, -1]) {
+    for (const dir of [-1, 1]) {
       if (extra <= 0) break;
       const run: number[] = [];
       for (let i = k + dir; i >= 0 && i < segs.length && !segs[i]!.fight; i += dir) run.push(i);
@@ -157,51 +158,30 @@ function stretch(segs: Seg[], end: number, shown: (e: LogEntry) => boolean): voi
   for (const g of segs) if (g.fight?.report?.log.length) g.fight.play = schedule(g.fight.report, shown, g.t0, g.t1);
 }
 
-/** The trip as moves and fights in time. The engine counts a trip as the walk there and back plus
- *  the fights (`Pace::trip_secs`); a map without a pace gets a fixed share for its fights. The
- *  replay then gives fights with reactions longer to play (`stretch`). */
+/** The trip as moves and fights in time: the engine lays it out (`routes::segments`, the same
+ *  timeline the codex files reactions by); here it gets its points on the board, and fights with
+ *  reactions get longer to play (`stretch`). */
 function timeline(game: Game, view: View, s: SquadView, trip: TripView, shown: (e: LogEntry) => boolean): Seg[] {
   const hq = view.tiles.find((t) => t.terrain === 'hq')?.i ?? trip.walked[0] ?? 0;
-  const dur = Math.max(1, trip.end - trip.start);
-  const fights = trip.results.map((r) => ({ r, report: fightReport(game, s.id, trip, r.tile) }));
-  const pace = view.pace;
-  let secs = fights.map(({ report }) =>
-    pace ? (pace.battle_secs > 0 ? pace.battle_secs : Math.max(1, report?.rounds ?? 1) * pace.battle_round_secs) : Math.max(1, report?.rounds ?? 1),
-  );
-  const total = secs.reduce((a, b) => a + b, 0);
-  // Without a pace, or when the minimum trip length stretches it, fights keep their share.
-  const budget = pace ? Math.min(total, dur * 0.8) : Math.min(dur * 0.4, total ? dur * 0.4 : 0);
-  if (total > 0) secs = secs.map((x) => (x * budget) / total);
-  const fightSum = secs.reduce((a, b) => a + b, 0);
-  const path = trip.walked.length ? trip.walked : [];
-  const step = path.length ? (dur - fightSum) / 2 / path.length : 0;
   const segs: Seg[] = [];
-  let t = trip.start;
   let at = center(hq);
-  for (const tile of path) {
-    const k = fights.findIndex((f) => f.r.tile === tile);
-    const there = center(tile);
-    if (k >= 0) {
-      // Walk up to the edge of the tile, fight there.
-      const front = lerp(at, there, 0.5);
-      segs.push({ t0: t, t1: t + step * 0.6, from: at, to: front });
-      t += step * 0.6;
-      segs.push({ t0: t, t1: t + secs[k]!, from: front, to: front, fight: { tile, outcome: fights[k]!.r.outcome, report: fights[k]!.report } });
-      t += secs[k]!;
-      if (fights[k]!.r.outcome !== 'victory') {
-        at = front;
-        break;
-      }
-      segs.push({ t0: t, t1: t + step * 0.4, from: front, to: there });
-      t += step * 0.4;
-      at = there;
-    } else {
-      segs.push({ t0: t, t1: t + step, from: at, to: there });
-      t += step;
-      at = there;
+  for (const g of trip.segments) {
+    if (g.to === undefined) {
+      segs.push({ t0: g.t0, t1: g.t1, from: at, to: center(hq) });
+      at = center(hq);
+      continue;
     }
+    const there = center(g.to);
+    if (g.fight) {
+      const r = trip.results.find((x) => x.tile === g.to);
+      segs.push({ t0: g.t0, t1: g.t1, from: at, to: at, fight: r ? { tile: g.to, outcome: r.outcome, report: fightReport(game, s.id, trip, g.to) } : undefined });
+      continue;
+    }
+    const to = g.half ? lerp(at, there, 0.5) : there;
+    segs.push({ t0: g.t0, t1: g.t1, from: at, to });
+    at = to;
   }
-  segs.push({ t0: t, t1: trip.end, from: at, to: center(hq) });
+  if (!segs.length) segs.push({ t0: trip.start, t1: trip.end, from: at, to: at });
   stretch(segs, trip.end, shown);
   return segs;
 }
@@ -353,7 +333,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
   const shown = (e: LogEntry) => e.kind === 'tag' && !!e.source && rows.has(e.source);
   // Reactions that went off this frame; sent up beside their tile after the render.
   // A reaction going off here for the first time is named on the spot, and known everywhere from
-  // then on (`noteSeen`), though the engine files it only when the trip comes back.
+  // then on (`noteSeen`); the engine files it in the codex when that fight is over on the trip's
+  // timeline (`routes::segments`), which the replay plays it before.
   const fresh: { key: string; id: string; tile: number; name: string; effect?: string; amount?: number; tag: Tag }[] = [];
   useEffect(() => {
     for (const r of fresh) {

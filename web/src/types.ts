@@ -343,7 +343,21 @@ export interface TileResultView {
   report: number | null;
 }
 
+/** One stretch of a trip on its timeline (engine `mech/routes.rs` `Segment`): a walk to a tile (to
+ *  its edge when `half`), a fight at the edge of `to` (`fight`, the position stays), or the way home
+ *  (no `to`). Game seconds with a fraction. */
+export interface TripSegment {
+  t0: number;
+  t1: number;
+  to?: number;
+  half?: boolean;
+  fight?: boolean;
+}
+
 export interface TripView {
+  /** The trip as walks and fights in time: the engine's timeline, which the codex files each
+   *  fight's reactions by (at the end of its fight). */
+  segments: TripSegment[];
   start: number;
   end: number;
   outcome: Outcome;

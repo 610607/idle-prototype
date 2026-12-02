@@ -270,10 +270,16 @@ pub fn apply<S: AsRef<str>>(held: impl IntoIterator<Item = S>, input: &mut Battl
 /// Record the reactions a resolved battle set off; the first time one ever goes off it is
 /// announced and lights up its codex entry.
 pub fn note(state: &mut GameState, report: &BattleReport) {
-    if state.tide_log.is_some() || report.reactions.is_empty() {
+    note_reactions(state, &report.reactions);
+}
+
+/// `note` for a list of reactions and counts (a route's fight, filed when it is fought:
+/// `routes::file_found`).
+pub fn note_reactions(state: &mut GameState, reactions: &[(String, u32)]) {
+    if state.tide_log.is_some() || reactions.is_empty() {
         return;
     }
-    for (id, n) in &report.reactions {
+    for (id, n) in reactions {
         *state.cycle.reactions.entry(id.clone()).or_insert(0) += n;
         let e = state.org.codex.entry(id.clone()).or_insert(0);
         let first = *e == 0;

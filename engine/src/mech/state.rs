@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 35;
+pub const SAVE_VERSION: u32 = 36;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -538,6 +538,20 @@ pub struct Trip {
     /// standing route.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub once: Option<Leg>,
+    /// The reactions each fight of this trip set off, filed in the codex at the moment that
+    /// fight is over on the trip's timeline (`routes::segments`), not when the trip is worked
+    /// out at departure: a name comes out when the fight it went off in is fought. Emptied as
+    /// they are filed (`routes::file_found`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub found: Vec<Found>,
+}
+
+/// What one fight of a trip set off, and when it is fought (`Trip::found`).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Found {
+    /// The second the fight is over (`routes::segments`, rounded up).
+    pub at: i64,
+    pub reactions: Vec<(String, u32)>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

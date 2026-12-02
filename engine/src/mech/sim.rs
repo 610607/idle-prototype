@@ -541,6 +541,9 @@ fn skip(state: &mut GameState, gap: i64) {
         if let Some(t) = s.trip.as_mut() {
             t.start += gap;
             t.end += gap;
+            for f in t.found.iter_mut() {
+                f.at += gap;
+            }
         }
     }
     for id in state.cycle.roster_ids() {

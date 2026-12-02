@@ -621,6 +621,8 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     // What passing put on the next fight's foes; banked loot (中途入库).
     let mut foe_gifts: Vec<(crate::data::Tag, i32)> = Vec::new();
     let mut banked: Option<(Resources, usize)> = None;
+    // The reactions of each fight fought, in the order of `results`.
+    let mut fought_rx: Vec<Vec<(String, u32)>> = Vec::new();
     for &tile in &route {
         let t = state.cycle.tile(tile).clone();
         let held = state.cycle.is_owned(tile);
@@ -743,7 +745,8 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         travel += step;
         // What passing put on the foes went into this fight.
         foe_gifts.clear();
-        crate::mech::doctrine::note(state, &report);
+        // Filed in the codex when this fight is fought on the trip's timeline (`Trip::found`).
+        fought_rx.push(report.reactions.clone());
         inputs.push((tile, input.clone()));
         rounds += report.rounds;
         for m in party.iter_mut() {
@@ -843,7 +846,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     } else {
         pace.trip_secs(travel, results.len() as i64, rounds as i64)
     };
-    Some(Trip {
+    let mut trip = Trip {
         start,
         end: start + duration + deploy,
         deploy,
@@ -867,7 +870,132 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         passed: passed_at,
         closed,
         once: None,
-    })
+        found: Vec::new(),
+    };
+    // When each fight is over: its reactions are filed then (`file_found`).
+    let fixed = state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .map(|m| m.pace);
+    let ends: Vec<f64> = segments(&trip, fixed.as_ref())
+        .iter()
+        .filter(|g| g.fight)
+        .map(|g| g.t1)
+        .collect();
+    if state.tide_log.is_none() {
+        trip.found = fought_rx
+            .into_iter()
+            .zip(ends)
+            .filter(|(rx, _)| !rx.is_empty())
+            .map(|(reactions, end)| crate::mech::state::Found {
+                at: (end.ceil() as i64).clamp(trip.start, trip.end),
+                reactions,
+            })
+            .collect();
+    }
+    Some(trip)
+}
+
+/// One stretch of a trip on its timeline: walking to a tile (or to the edge of it, `half`, when
+/// a fight waits there), fighting at the edge of a tile (`fight`: the position stays), or the way
+/// home (`to: None`). Times are game seconds with a fraction.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Segment {
+    pub t0: f64,
+    pub t1: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<u16>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub half: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fight: bool,
+}
+
+/// The trip as walks and fights in time: the timeline the board plays back and the codex files
+/// reactions by. The engine only counts a trip's whole length (`Pace::trip_secs`); this lays it
+/// out: the fights get their share (a fixed map's pace gives each `battle_secs`, or its rounds at
+/// `battle_round_secs`, up to four fifths of the trip; without a fixed map they share two fifths
+/// by rounds), the rest is the walk, half out and half back, a step a tile. A fight sits at the
+/// edge of its tile, after six tenths of the step there; a lost fight ends the way out.
+pub fn segments(trip: &Trip, fixed: Option<&crate::data::maps::Pace>) -> Vec<Segment> {
+    let dur = (trip.end - trip.start).max(1) as f64;
+    let mut secs: Vec<f64> = trip
+        .results
+        .iter()
+        .map(|r| {
+            let rounds = r.rounds.max(1) as f64;
+            match fixed {
+                Some(p) if p.battle_secs > 0 => p.battle_secs as f64,
+                Some(p) => rounds * p.battle_round_secs as f64,
+                None => rounds,
+            }
+        })
+        .collect();
+    let total: f64 = secs.iter().sum();
+    let budget = match fixed {
+        Some(_) => total.min(dur * 0.8),
+        None if total > 0.0 => dur * 0.4,
+        None => 0.0,
+    };
+    if total > 0.0 {
+        for x in secs.iter_mut() {
+            *x = *x * budget / total;
+        }
+    }
+    let fight_sum: f64 = secs.iter().sum();
+    let path = &trip.walked;
+    let step = if path.is_empty() {
+        0.0
+    } else {
+        (dur - fight_sum) / 2.0 / path.len() as f64
+    };
+    let mut out = Vec::new();
+    let mut t = trip.start as f64;
+    let seg = |t0: f64, t1: f64, to: Option<u16>, half: bool, fight: bool| Segment {
+        t0,
+        t1,
+        to,
+        half,
+        fight,
+    };
+    for &tile in path {
+        match trip.results.iter().position(|r| r.tile == tile) {
+            Some(k) => {
+                out.push(seg(t, t + step * 0.6, Some(tile), true, false));
+                t += step * 0.6;
+                out.push(seg(t, t + secs[k], Some(tile), true, true));
+                t += secs[k];
+                if trip.results[k].outcome != Outcome::Victory {
+                    break;
+                }
+                out.push(seg(t, t + step * 0.4, Some(tile), false, false));
+                t += step * 0.4;
+            }
+            None => {
+                out.push(seg(t, t + step, Some(tile), false, false));
+                t += step;
+            }
+        }
+    }
+    out.push(seg(t, trip.end as f64, None, false, false));
+    out
+}
+
+/// File in the codex what the fights of a squad's trip set off up to `t` (`Trip::found`).
+fn file_found(state: &mut GameState, squad_id: u32, t: i64) {
+    let Some(trip) = state.squad_mut(squad_id).and_then(|q| q.trip.as_mut()) else {
+        return;
+    };
+    let due: Vec<_> = trip.found.iter().filter(|f| f.at <= t).cloned().collect();
+    if due.is_empty() {
+        return;
+    }
+    trip.found.retain(|f| f.at > t);
+    for f in due {
+        crate::mech::doctrine::note_reactions(state, &f.reactions);
+    }
 }
 
 /// 路过 one pass row: what it gives goes on everyone standing (to the cap of the tag) or waits for
@@ -976,19 +1104,29 @@ struct Member {
 /// 时钟：出征回城（按小队顺序，`registry::BEATS`）。
 pub const RETURN: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     name: "return",
+    // A fight of a trip under way is over: its reactions go in the codex (`Trip::found`).
     next: |s, _, t| {
         s.cycle
             .squads()
-            .filter_map(|q| q.trip.as_ref().map(|trip| trip.end.max(t + 1)))
+            .filter_map(|q| q.trip.as_ref())
+            .flat_map(|trip| {
+                std::iter::once(trip.end.max(t + 1))
+                    .chain(trip.found.iter().map(|f| f.at).filter(|&a| a > t))
+            })
             .min()
     },
     due: |s, _, t| {
-        s.cycle
-            .squads()
-            .any(|q| q.trip.as_ref().is_some_and(|x| x.end == t))
+        s.cycle.squads().any(|q| {
+            q.trip
+                .as_ref()
+                .is_some_and(|x| x.end == t || x.found.iter().any(|f| f.at == t))
+        })
     },
     step: |state, _, t| {
         let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
+        for id in &ids {
+            file_found(state, *id, t);
+        }
         for id in &ids {
             let ends = state
                 .cycle
@@ -1015,6 +1153,8 @@ pub const DEPART: crate::mech::wiring::Beat =
 /// Apply a finished trip.
 pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     let b = balance();
+    // Whatever the trip set off is in the codex by the time it is back.
+    file_found(state, squad_id, i64::MAX);
     let Some(si) = state.cycle.squads().position(|s| s.id == squad_id) else {
         return;
     };
@@ -1440,6 +1580,54 @@ mod tests {
         let t = s.cycle.tile_mut(tile);
         t.waves = vec![vec![strongest; 5]; 3];
         t.danger_bp = 200_000;
+    }
+
+    /// A fight's reactions go in the codex when that fight is over on the trip's timeline, not
+    /// when the squad sets off (design: a reaction's name comes out the first time it goes off).
+    #[test]
+    fn reactions_are_filed_when_their_fight_is_fought() {
+        let mut s = started(5);
+        let (sq, tile) = (squad(&s), front(&s));
+        set(&mut s, sq, &[tile]).unwrap();
+        let trip = s.cycle.squad_at(0).trip.clone().unwrap();
+        assert!(!trip.results.is_empty(), "the trip fights at {tile}");
+        // The fight's end on the timeline the board plays (`segments`).
+        let segs = segments(&trip, None);
+        let fight = segs.iter().find(|g| g.fight).unwrap();
+        assert!(fight.t0 > trip.start as f64 && fight.t1 < trip.end as f64);
+        let at = fight.t1.ceil() as i64;
+        // Whatever this squad set off, file a known reaction at that moment.
+        let id = content()
+            .reactions
+            .iter()
+            .find(|r| matches!(r.row, crate::data::ReactionRow::Target(_)))
+            .unwrap()
+            .id
+            .clone();
+        s.org.codex.clear();
+        s.cycle.squad_at_mut(0).trip.as_mut().unwrap().found = vec![crate::mech::state::Found {
+            at,
+            reactions: vec![(id.clone(), 1)],
+        }];
+        advance(&mut s, at - 1);
+        assert!(
+            !s.org.codex.contains_key(&id),
+            "not yet: the fight is still ahead"
+        );
+        advance(&mut s, at);
+        assert_eq!(
+            s.org.codex.get(&id),
+            Some(&1),
+            "filed the second the fight is over"
+        );
+        assert!(s.cycle.squad_at(0).trip.as_ref().unwrap().found.is_empty());
+        let lit = s
+            .events
+            .iter()
+            .rev()
+            .find(|e| e.text.key == "event.codex_lit")
+            .unwrap();
+        assert_eq!(lit.t, at);
     }
 
     #[test]

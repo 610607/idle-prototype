@@ -15,11 +15,12 @@ import { useCtx } from './common';
 // ---- reactions seen on this device before the engine files them ----
 //
 // A route's fights are worked out when the squad sets off and played back on the way. The engine
-// files the reactions of a trip in the codex as it works the trip out (`routes::plan_trip` →
-// `doctrine::note`), so it is in the save from the departure on; a fight worked out somewhere
-// else (a tide, a counter) is filed when it is fought. The replay also calls `noteSeen` the moment
-// a reaction goes off, a second source that does not wait for the engine (the glossary carries the
-// real name and effects of an unfound row as `reveal`). Kept per game, and on this device for the
+// files each fight's reactions in the codex at the moment that fight is over on the trip's
+// timeline (`Trip::found`, `routes::segments`, the same timeline the board plays), not at the
+// departure; a fight worked out somewhere else (a tide, a counter) is filed when it is fought. The
+// replay also calls `noteSeen` the moment a reaction goes off, which is a little before its fight
+// is over (the glossary carries the real name and effects of an unfound row as `reveal`), so the
+// name never waits for the engine. Kept per game, and on this device for the
 // save it belongs to; another save or a new cycle starts empty.
 
 const seenBy = new WeakMap<Game, Set<string>>();

@@ -645,6 +645,9 @@ pub struct PassedView {
 
 #[derive(Serialize)]
 pub struct TripView {
+    /// The trip as walks and fights in time (`routes::segments`): what the board plays back,
+    /// and the moments the codex files each fight's reactions by.
+    pub segments: Vec<crate::mech::routes::Segment>,
     pub start: i64,
     pub end: i64,
     pub outcome: crate::mech::report::Outcome,
@@ -1847,8 +1850,9 @@ fn crafts_view(state: &GameState) -> CraftsView {
     CraftsView { recipes, salvage }
 }
 
-fn trip_view(t: &Trip) -> TripView {
+fn trip_view(t: &Trip, fixed: Option<&crate::data::maps::Pace>) -> TripView {
     TripView {
+        segments: crate::mech::routes::segments(t, fixed),
         start: t.start,
         end: t.end,
         outcome: t.outcome,
@@ -2360,6 +2364,7 @@ pub fn build(
         })
         .collect();
 
+    let fixed_pace = fixed_map(state).map(|(_, p)| p);
     let squads = cy
         .squads()
         .map(|s| SquadView {
@@ -2367,8 +2372,8 @@ pub fn build(
             name: s.name.render(),
             members: cy.members(s.id).collect(),
             route: route_of(s).route.clone(),
-            running: s.trip.as_ref().map(trip_view),
-            last: s.last.as_ref().map(trip_view),
+            running: s.trip.as_ref().map(|t| trip_view(t, fixed_pace.as_ref())),
+            last: s.last.as_ref().map(|t| trip_view(t, fixed_pace.as_ref())),
             trips: s.trips,
             deepest: crate::mech::pressure::deepest_of(cy, &route_of(s).route),
             force: s.force,
