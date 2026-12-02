@@ -50,6 +50,28 @@ fn info_lists_surge_details_even_without_tile_tags() {
     let card = info.split_once(&header).unwrap().1;
     assert_eq!(card.lines().nth(1), Some(direction));
 
+    let mut patrol = Engine::from_state(e.state.clone());
+    let squad = patrol.state.cycle.squad_at(0).id;
+    patrol
+        .command(&Command::Sortie {
+            squad,
+            anchors: vec![hq],
+            repeat: true,
+        })
+        .unwrap();
+    let trip = patrol.state.cycle.squad_at(0).trip.as_ref().unwrap();
+    assert!(trip.patrol && trip.walked.contains(&hq));
+    let returns_at = trip.end;
+    patrol.state.cycle.tile_mut(hq).warden = 0;
+    let forecast = patrol.view();
+    let tile = &forecast.tiles[hq as usize];
+    assert!(tile.alert);
+    let attack = forecast.tide.iter().find(|t| t.tile == hq).unwrap();
+    assert!(returns_at < attack.t && !attack.skipped && attack.warden_before > 0);
+    assert!(tile.surge_direction.is_some());
+    let detail = textui::term(&mut patrol, &label);
+    assert!(detail.contains(&format!("来处 {}）", board::label(attack.source))));
+
     e.state.cycle.tile_mut(hq).warden = 0;
     let mut e = Engine::from_state(e.state);
     let view = e.view();

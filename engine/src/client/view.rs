@@ -326,7 +326,7 @@ pub struct TileView {
     pub next_surge: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surge_source: Option<u16>,
-    /// 敌人从目标格的哪一边入场；裂隙从本格入场（`here`）。
+    /// 预报中第一次实际来潮的入场方向；裂隙从本格入场（`here`）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surge_direction: Option<SurgeDirection>,
     /// 守城时入场：下次来潮打到这一格时，哪几座建筑带着类别标签入场、各给什么（边界上自己的、
@@ -1071,6 +1071,12 @@ pub struct TideView {
     /// 引用：来潮从哪一格来。
     pub source_ref: Ref,
     pub skipped: bool,
+}
+
+impl TideView {
+    pub(super) fn attacks(entries: &[Self]) -> impl Iterator<Item = &Self> {
+        entries.iter().filter(|e| !e.skipped)
+    }
 }
 
 #[derive(Serialize)]
@@ -2425,6 +2431,11 @@ pub fn build(
     let calc: EconCalc = economy::calc(state);
     let border: Vec<u16> = world::border_tiles(cy);
     let pace = cy.pace();
+    let tide_block = Gated::new(open(System::Threat), || tide_view(tide));
+    let mut entry_sources = BTreeMap::new();
+    for attack in TideView::attacks(&tide_block) {
+        entry_sources.entry(attack.tile).or_insert(attack.source);
+    }
     let mut squads_on: BTreeMap<u16, Vec<u32>> = BTreeMap::new();
     for s in cy.squads() {
         let mut on: Vec<u16> = s.route.clone();
@@ -2444,19 +2455,14 @@ pub fn build(
             let is_border = border.contains(&i);
             let alert = cy.is_alert(i);
             let surge_source = is_border.then(|| world::surge_source(cy, i)).flatten();
-            let (next_surge, has_attack) = if is_border {
+            let next_surge = is_border.then(|| {
                 let scripted = cy
                     .script
                     .as_ref()
                     .and_then(|s| s.tides.iter().filter(|x| x.tile == i).map(|x| x.at).min());
-                let periodic = crate::mech::defense::next_surge_after(&pace, i, state.time);
-                (
-                    Some(periodic.min(scripted.unwrap_or(i64::MAX))),
-                    scripted.is_some() || (!alert && periodic < i64::MAX),
-                )
-            } else {
-                (None, false)
-            };
+                crate::mech::defense::next_surge_after(&pace, i, state.time)
+                    .min(scripted.unwrap_or(i64::MAX))
+            });
             let rift = t.rift.as_ref().filter(|_| t.revealed).map(|r| {
                 let k = c.rift_kind(&r.kind);
                 RiftView {
@@ -2522,9 +2528,9 @@ pub fn build(
                 danger_pct: if t.revealed { t.danger() / 100 } else { 100 },
                 next_surge,
                 surge_source,
-                surge_direction: surge_source
-                    .filter(|_| has_attack)
-                    .and_then(|source| SurgeDirection::from_source(i, source)),
+                surge_direction: entry_sources
+                    .get(&i)
+                    .and_then(|&source| SurgeDirection::from_source(i, source)),
                 muster: if is_border && cy.is_owned(i) && !alert {
                     muster_view(state, &calc, i)
                 } else {
@@ -3105,7 +3111,7 @@ pub fn build(
         }),
         crafts: Gated::new(open(System::Craft), || crafts_view(state)),
         facilities,
-        tide: Gated::new(open(System::Threat), || tide_view(tide)),
+        tide: tide_block,
         pending,
         events,
         org,

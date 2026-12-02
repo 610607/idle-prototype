@@ -7,7 +7,7 @@
 //! `session` is the play-session protocol on top (docs/eval-interface.md): schedule, observation
 //! and action JSON, session directory. It reads and writes files, so it stays out of wasm.
 use crate::client::api::{Engine, SortiePreview};
-use crate::client::view::{OpView, SurgeDirection, TileView, View};
+use crate::client::view::{OpView, SurgeDirection, TideView, TileView, View};
 use crate::data::board::{self};
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
@@ -1342,10 +1342,8 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             ),
         );
     }
-    let lost: Vec<String> = v
-        .tide
-        .iter()
-        .filter(|x| !x.held && !x.skipped)
+    let lost: Vec<String> = TideView::attacks(&v.tide)
+        .filter(|x| !x.held)
         .map(|x| {
             t!(
                 "cli.board.lost_one",
@@ -1360,9 +1358,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         .collect();
     if v.tide.is_open() && wait_unit(&v) < 3600 {
         // A fast map (the tutorial): every tide coming, by the second, where from and how it goes.
-        let each: Vec<String> = v
-            .tide
-            .iter()
+        let each: Vec<String> = TideView::attacks(&v.tide)
             .take(4)
             .map(|x| {
                 t!(
@@ -1389,7 +1385,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             t!(
                 "cli.board.tide_secs",
                 span = clock_text(e.state.cycle.pace().tide_horizon),
-                n = v.tide.len(),
+                n = TideView::attacks(&v.tide).count(),
                 lost = lost.len(),
                 list = if each.is_empty() {
                     String::new()
@@ -1404,7 +1400,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             t!(
                 "cli.board.tide",
                 h = e.state.cycle.pace().tide_horizon / 3600,
-                n = v.tide.len(),
+                n = TideView::attacks(&v.tide).count(),
                 lost = lost.len(),
                 list = if lost.is_empty() {
                     String::new()
@@ -1424,7 +1420,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     // 守城时入场：接下来几次来潮打到的格子，各有哪些建筑入场。
     if v.tide.is_open() {
         let mut seen: Vec<u16> = Vec::new();
-        for x in v.tide.iter() {
+        for x in TideView::attacks(&v.tide) {
             if seen.contains(&x.tile) || seen.len() >= 4 {
                 continue;
             }
@@ -2412,13 +2408,13 @@ pub fn info(e: &mut Engine) -> String {
     let mut tagged = g.tiles.iter().peekable();
     for tile in &v.tiles {
         if tagged.peek().is_some_and(|x| x.tile == tile.i) {
-            tile_card(&mut o, &g, tagged.next().unwrap(), Some(tile));
+            tile_card(&mut o, &g, tagged.next().unwrap(), Some(tile), &v.tide);
         } else if has_tile_defence(tile) {
             line(
                 &mut o,
                 t!("cli.term.tile_head", tile = board::label(tile.i)),
             );
-            tile_defence(&mut o, tile);
+            tile_defence(&mut o, tile, &v.tide);
         } else {
             continue;
         }
@@ -2574,8 +2570,11 @@ fn has_tile_defence(tile: &TileView) -> bool {
     tile.surge_direction.is_some() || !tile.muster.is_empty() || !tile.holds.is_empty()
 }
 
-fn tile_defence(o: &mut String, tile: &TileView) {
-    if let (Some(source), Some(direction)) = (tile.surge_source, tile.surge_direction) {
+fn tile_defence(o: &mut String, tile: &TileView, tide: &[TideView]) {
+    if let (Some(attack), Some(direction)) = (
+        TideView::attacks(tide).find(|x| x.tile == tile.i),
+        tile.surge_direction,
+    ) {
         let key = match direction {
             SurgeDirection::North => "cli.tide.direction.north",
             SurgeDirection::East => "cli.tide.direction.east",
@@ -2587,7 +2586,7 @@ fn tile_defence(o: &mut String, tile: &TileView) {
             o,
             t!(
                 "cli.term.tile_surge",
-                from = board::said(source),
+                from = board::said(attack.source),
                 side = t!(key)
             ),
         );
@@ -2611,6 +2610,7 @@ fn tile_card(
     g: &crate::client::glossary::Glossary,
     x: &crate::client::links::TileInfo,
     tile: Option<&TileView>,
+    tide: &[TideView],
 ) {
     line(o, t!("cli.term.tile_head", tile = board::label(x.tile)));
     let tags: Vec<String> = x
@@ -2640,7 +2640,7 @@ fn tile_card(
         line(o, t!("cli.term.tile_defend", text = r.line));
     }
     if let Some(tile) = tile {
-        tile_defence(o, tile);
+        tile_defence(o, tile, tide);
     }
     if !x.can.is_empty() {
         let names: Vec<String> = x
@@ -2697,10 +2697,10 @@ pub fn term(e: &mut Engine, q: &str) -> String {
         let v = e.view();
         let tile = v.tiles.get(i as usize);
         match (g.tiles.iter().find(|x| x.tile == i), tile) {
-            (Some(x), _) => tile_card(&mut o, &g, x, tile),
+            (Some(x), _) => tile_card(&mut o, &g, x, tile, &v.tide),
             (None, Some(tile)) if has_tile_defence(tile) || !tile.matters.is_empty() => {
                 line(&mut o, t!("cli.term.tile_head", tile = board::label(i)));
-                tile_defence(&mut o, tile);
+                tile_defence(&mut o, tile, &v.tide);
             }
             (None, _) => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
         }
