@@ -328,6 +328,13 @@
     "threat": 0,
     "surge_pct": 0.0
   },
+  "shield_breaker": {
+    "kind": "equipment",
+    "mean": 0.0,
+    "best": 0.0,
+    "threat": 4,
+    "surge_pct": 0.16
+  },
   "shield_burst": {
     "kind": "trait",
     "mean": 0.03,

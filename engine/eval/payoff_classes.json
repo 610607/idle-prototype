@@ -32,6 +32,8 @@
     "event.clue": { "class": "clue", "tier": 0 },
     "event.task_done": { "class": "task", "tier": 0 },
     "event.drop.salvaged": { "class": "salvage", "tier": 0 },
+    "event.crafted": { "class": "drop", "tier": 1 },
+    "event.dismantled": { "class": "salvage", "tier": 0 },
     "event.counter.won": { "class": "counter", "tier": 0 },
     "event.retired.instructor": { "class": "retired", "tier": 0 },
     "event.trip.planned": { "class": "trip", "tier": 0 },
@@ -102,6 +104,10 @@
     "event.hint.tutorial.tide_warning": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.guard_tier": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.garrisoned": { "class": "hint", "tier": 0, "novel": false },
-    "event.hint.tutorial.tide_held": { "class": "hint", "tier": 2 }
+    "event.hint.tutorial.tide_held": { "class": "hint", "tier": 2 },
+    "event.hint.tutorial.glass_met": { "class": "hint", "tier": 0 },
+    "event.hint.tutorial.heart_stop": { "class": "hint", "tier": 1 },
+    "event.hint.tutorial.heart_tool": { "class": "hint", "tier": 0 },
+    "event.hint.tutorial.heart_won": { "class": "hint", "tier": 3 }
   }
 }

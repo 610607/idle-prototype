@@ -22,6 +22,8 @@ use idle_engine::mech::state::{GameState, Operative};
 /// Turns between lineup and item passes, and between tactic passes.
 const LINEUP_EVERY: u32 = 6;
 const TACTICS_EVERY: u32 = 24;
+/// Stash items kept even when they help nobody now (the rest are taken apart for parts).
+const KEEP_SPARE: usize = 3;
 /// Turns between made-to-order recruits.
 const CUSTOMIZE_EVERY: u32 = 24;
 /// Rarity floor asked for a made-to-order recruit (R).
@@ -151,37 +153,69 @@ impl Bot {
         }
     }
 
-    /// Equips the one inventory item that improves a squad's preview the most.
+    /// Equips the one item that improves a squad's preview the most: one in the stash, or one a
+    /// workshop of ours can make now (made first, then put on: the 战报诊断 "a shield nobody
+    /// answers" is what makes the shield breaker worth it). Stash items that help no member of any
+    /// squad are taken apart for parts while there are more than `KEEP_SPARE`.
     fn equip(&mut self, e: &mut Engine) {
-        let pick = {
+        let (pick, useless) = {
             let st = &e.state;
             let mut items: Vec<String> = st.cycle.inventory().map(String::from).collect();
             items.sort();
             items.dedup();
-            let mut best: Option<((i64, i64), u32, String)> = None;
-            for (_, members, tiles) in squads(st) {
+            let made: Vec<String> = idle_engine::mech::stash::crafters(st)
+                .flat_map(|f| f.crafts.iter())
+                .filter(|x| st.cycle.resources.covers(&x.cost) && !items.contains(&x.item))
+                .map(|x| x.item.clone())
+                .collect();
+            let mut helps: Vec<String> = Vec::new();
+            let mut best: Option<((i64, i64), u32, String, bool)> = None;
+            let all = squads(st);
+            for (_, members, tiles) in &all {
                 let tiles = &tiles[..];
-                let base = score(st, &members, tiles);
-                for item in &items {
+                let base = score(st, members, tiles);
+                for (item, craft) in items
+                    .iter()
+                    .map(|x| (x, false))
+                    .chain(made.iter().map(|x| (x, true)))
+                {
                     for k in 0..members.len() {
-                        let s = score_fit(st, &members, tiles, Some((k, item)));
+                        let s = score_fit(st, members, tiles, Some((k, item)));
                         let gain = (s.0 as i64 - base.0 as i64, s.1 - base.1);
-                        if s > base && best.as_ref().is_none_or(|b| gain > b.0) {
-                            best = Some((gain, members[k].id.0, item.clone()));
+                        if s > base {
+                            helps.push(item.clone());
+                            if best.as_ref().is_none_or(|b| gain > b.0) {
+                                best = Some((gain, members[k].id.0, item.clone(), craft));
+                            }
                         }
                     }
                 }
             }
-            best
+            let mut useless: Vec<String> = Vec::new();
+            if !all.is_empty() && idle_engine::mech::stash::crafters(st).next().is_some() {
+                let stash: Vec<String> = st.cycle.inventory().map(String::from).collect();
+                let extra = stash.len().saturating_sub(KEEP_SPARE);
+                useless = stash
+                    .into_iter()
+                    .filter(|x| !helps.contains(x))
+                    .take(extra)
+                    .collect();
+            }
+            (best, useless)
         };
-        if let Some((_, op, item)) = pick {
-            let _ = self.act(
-                e,
-                &Command::Equip {
-                    op,
-                    item: Some(item),
-                },
-            );
+        if let Some((_, op, item, craft)) = pick {
+            if !craft || self.act(e, &Command::Craft { item: item.clone() }).is_ok() {
+                let _ = self.act(
+                    e,
+                    &Command::Equip {
+                        op,
+                        item: Some(item),
+                    },
+                );
+            }
+        }
+        for item in useless {
+            let _ = self.act(e, &Command::Dismantle { item });
         }
     }
 

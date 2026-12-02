@@ -2,7 +2,7 @@
   "_doc": "Standard walkthrough of tutorial chapter one (docs/balance-eval.md, docs/design-v2-stage3.md S8): one game of evalkit/src/tutorial.rs's bot, every accepted command with its moment (seconds from the start). cargo test replays it on the same think grid (standard_walkthrough_still_finishes_chapter_one): a refused command, the gate not won by `end`, or a milestone outside `windows` fails. Re-record: cargo run --release --example eval -- tutorial --record (keeps the windows; a new milestone gets two thirds to one and a half times its moment).",
   "seed": 0,
   "think": 5,
-  "end": 200,
+  "end": 220,
   "windows": {
     "archive": [
       26,
@@ -23,6 +23,10 @@
     "first_claim": [
       0,
       10
+    ],
+    "first_craft": [
+      136,
+      307
     ],
     "first_dispatch": [
       0,
@@ -72,9 +76,25 @@
       43,
       97
     ],
+    "glass_met": [
+      133,
+      300
+    ],
     "guard_tier": [
       103,
       232
+    ],
+    "heart_stop": [
+      136,
+      307
+    ],
+    "heart_tool": [
+      136,
+      307
+    ],
+    "heart_won": [
+      143,
+      322
     ],
     "laid_out": [
       103,
@@ -167,6 +187,7 @@
     "dispatch_office": 20,
     "etched": 50,
     "first_claim": 5,
+    "first_craft": 205,
     "first_dispatch": 0,
     "first_equip": 55,
     "first_heal": 10,
@@ -179,7 +200,11 @@
     "garrisoned": 150,
     "gate_won": 30,
     "gear": 50,
+    "glass_met": 200,
     "guard_tier": 150,
+    "heart_stop": 205,
+    "heart_tool": 205,
+    "heart_won": 215,
     "laid_out": 150,
     "low_hp": 30,
     "medic": 125,
@@ -782,6 +807,90 @@
       "cmd": {
         "cmd": "upgrade_building",
         "tile": 124
+      }
+    },
+    {
+      "t": 195,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          82
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 200,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 82
+      }
+    },
+    {
+      "t": 200,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 200,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          67
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 205,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 205,
+      "cmd": {
+        "cmd": "pick_doctrine",
+        "doctrine": "overclock"
+      }
+    },
+    {
+      "t": 205,
+      "cmd": {
+        "cmd": "craft",
+        "item": "shield_breaker"
+      }
+    },
+    {
+      "t": 205,
+      "cmd": {
+        "cmd": "equip",
+        "op": 21,
+        "item": "shield_breaker"
+      }
+    },
+    {
+      "t": 205,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          82,
+          67
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 210,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
       }
     }
   ]

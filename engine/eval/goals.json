@@ -271,6 +271,27 @@
       }
     },
     {
+      "id": "tutorial_chapter4",
+      "kind": "experience",
+      "level": "gate",
+      "text": "教学关第四章（玻璃源和折光之心）短而能过：标准走法的机器人从守住来潮到打下折光之心在三分钟以内（设计表是 6 分钟，真人读提示、琢磨的时间机器人量不出来）；中间没有干等，最长一段 p50 不超过 40 秒；命令几条到二十几条",
+      "doc": "docs/design-v2-tutorial.md 第四章；docs/balance-eval.md §教学关",
+      "run": "tutorial",
+      "gate_personas": ["tutorial+greedy"],
+      "checks": {
+        "tutorial.ch4.secs": [
+          { "stat": "p50", "min": 5, "max": 180, "missing_fails": true },
+          { "stat": "p90", "max": 300, "missing_fails": true, "watch": true }
+        ],
+        "tutorial.ch4.commands": [{ "stat": "p50", "min": 2, "max": 25 }],
+        "tutorial.ch4.idle": [
+          { "stat": "p50", "max": 40, "missing_fails": true },
+          { "stat": "p90", "max": 60, "missing_fails": true, "watch": true }
+        ],
+        "tutorial.secs.heart_won": [{ "stat": "p50", "min": 200, "max": 800, "watch": true }]
+      }
+    },
+    {
       "id": "model_agrees",
       "kind": "selfcheck",
       "level": "gate",

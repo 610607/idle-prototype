@@ -28,7 +28,7 @@ const DEVICE: &str = "walk";
 
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
-pub const MILESTONES: [&str; 41] = [
+pub const MILESTONES: [&str; 46] = [
     "first_dispatch",
     "first_win",
     "first_claim",
@@ -70,20 +70,29 @@ pub const MILESTONES: [&str; 41] = [
     "guard_tier",
     "garrisoned",
     "tide_held",
+    "glass_met",
+    "heart_stop",
+    "first_craft",
+    "heart_tool",
+    "heart_won",
 ];
 
 /// The milestone that ends the walk: the map's ending.
-pub const END: &str = "tide_held";
+pub const END: &str = "heart_won";
+
+/// Where chapter three ends and chapter four starts: the first tide held.
+pub const CH4_FROM: &str = "tide_held";
 
 /// Where chapter three starts: chapter two's last fight.
 pub const CH3_FROM: &str = "nest_won";
 
 /// The chapters as the walk measures them: id (the `<ch>` of `tutorial.<ch>.idle`), the milestone
 /// it starts at (the previous chapter's last fight; the first starts at 0) and the one that ends it.
-pub const CHAPTERS: [(&str, Option<&str>, &str); 3] = [
+pub const CHAPTERS: [(&str, Option<&str>, &str); 4] = [
     ("ch1", None, "gate_won"),
     ("ch2", Some("gate_won"), CH3_FROM),
-    ("ch3", Some(CH3_FROM), END),
+    ("ch3", Some(CH3_FROM), CH4_FROM),
+    ("ch4", Some(CH4_FROM), END),
 ];
 
 /// Longest stretch with nothing to do inside one chapter (`from`..`to` of [`CHAPTERS`]): between two
@@ -132,7 +141,7 @@ pub fn idle_limits() -> BTreeMap<&'static str, i64> {
 }
 
 /// Chapter three's milestones (the `script` entries after the nest): the chapter's own share of
-/// the walk is measured from `CH3_FROM` to `END`.
+/// the walk is measured from `CH3_FROM` to `CH4_FROM`.
 pub const CHAPTER3: [&str; 15] = [
     "west_scrap",
     "planning",
@@ -153,7 +162,7 @@ pub const CHAPTER3: [&str; 15] = [
 
 /// Milestones that are the player's own first command of a kind: the command's kind
 /// ([`kind`]: the name, a sortie split into going once and going round).
-const BY_COMMAND: [(&str, &str); 8] = [
+const BY_COMMAND: [(&str, &str); 9] = [
     ("first_dispatch", "sortie_once"),
     ("first_route", "sortie_loop"),
     ("first_pick", "pick_doctrine"),
@@ -162,6 +171,7 @@ const BY_COMMAND: [(&str, &str); 8] = [
     ("first_heal", "heal"),
     ("office_founded", "found_department"),
     ("striker_hired", "hire"),
+    ("first_craft", "craft"),
 ];
 
 /// A command's kind for [`BY_COMMAND`]: its name, with 出击 split into once and round.
@@ -174,7 +184,7 @@ fn kind(cmd: &Command) -> String {
 }
 
 /// Milestones that are `script` entries of the map (the entry id is the milestone).
-const BY_SCRIPT: [&str; 32] = [
+const BY_SCRIPT: [&str; 36] = [
     "first_reaction",
     "archive",
     "first_research",
@@ -207,6 +217,10 @@ const BY_SCRIPT: [&str; 32] = [
     "guard_tier",
     "garrisoned",
     "tide_held",
+    "glass_met",
+    "heart_stop",
+    "heart_tool",
+    "heart_won",
 ];
 
 /// What a walkthrough measured.
@@ -269,18 +283,30 @@ const ORDER: [&str; 15] = [
 /// claims only these, as its hints ask, and leaves the rest of the board alone.
 const WEST_TILES: [&str; 7] = ["E9", "F9", "F8", "E8", "E10", "F10", "F11"];
 
+/// Chapter four's ground (the glass source the first tide opens), the core last.
+const NORTH_TILES: [&str; 6] = ["H6", "G6", "I6", "G5", "I5", "H5"];
+
 fn west_only(e: &Engine) -> bool {
     script::fired(&e.state, "nest_won")
 }
 
+/// Ground the bot may fight and claim from chapter three on: the west, and the north once the
+/// first tide is held (it is shut until then).
 fn is_west(tile: u16) -> bool {
-    WEST_TILES.iter().any(|l| parse_label(l) == Some(tile))
+    WEST_TILES
+        .iter()
+        .chain(NORTH_TILES.iter())
+        .any(|l| parse_label(l) == Some(tile))
 }
 
 /// The fights the squad goes for only once it would win them (a chapter's last fight), each with
 /// the tile before it on the road and the script entry the bot waits for first (it follows the
 /// hints: the gear before the nest), in the order the chapters reach them.
-const WALLS: [(&str, &str, Option<&str>); 2] = [("H7", "H8", None), ("K8", "K7", Some("equipped"))];
+const WALLS: [(&str, &str, Option<&str>); 3] = [
+    ("H7", "H8", None),
+    ("K8", "K7", Some("equipped")),
+    ("H5", "H6", Some("heart_tool")),
+];
 
 fn rank(tile: u16) -> (usize, u16) {
     let pos = ORDER
@@ -442,6 +468,9 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
             did |= try_cmd(e, walk, Command::Research);
         }
     }
+    // Chapter four: the tool against the core's shield, made at the workshop once the squad has
+    // stopped in front of it, and put on the squad's fastest hand (the one who strikes first).
+    did |= glass(e, walk);
     // Equipment: what lies in the stash goes on the last operative without any.
     let v = e.view();
     if let Some(item) = v.inventory.first().filter(|_| v.inventory.is_open()) {
@@ -499,8 +528,16 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         }
         break;
     }
+    // Chapter four: go for the core once the way to it is ours, to see why the squad stops
+    // there (the stop is what the hints answer).
+    let core = parse_label("H5").unwrap();
+    let to_core = script::fired(&e.state, CH4_FROM)
+        && !script::fired(&e.state, "heart_stop")
+        && routes::cleared(&e.state.cycle, parse_label("H6").unwrap())
+        && v.tiles[core as usize].revealed;
     let anchors = match wall {
         Some(w) => Some(w),
+        None if to_core => Some(vec![core]),
         None => frontier(e, walk, now).map(|t| vec![t]),
     };
     if let Some(anchors) = anchors {
@@ -511,6 +548,82 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
                 squad: sq,
                 anchors,
                 repeat: false,
+            },
+        );
+    }
+    did
+}
+
+/// The item chapter four makes against the core's shield.
+const BREAKER: &str = "shield_breaker";
+
+/// Chapter four, as its hints ask: once the squad stopped in front of the core, make the shield
+/// breaker at the workshop and give it to the member who gets the squad through the core in the
+/// preview (the fastest first: the one who strikes first breaks the shield; the preview is free
+/// to try on a copy of the game, as a player tries it in the planner).
+fn glass(e: &mut Engine, walk: &mut Walk) -> bool {
+    if !script::fired(&e.state, "heart_stop") {
+        return false;
+    }
+    let mut did = false;
+    let v = e.view();
+    let have = v.inventory.iter().any(|x| x.id == BREAKER)
+        || v.operatives
+            .iter()
+            .any(|o| o.equipment.as_ref().is_some_and(|x| x.id == BREAKER));
+    if !have
+        && v.crafts
+            .recipes
+            .iter()
+            .any(|r| r.item.id == BREAKER && r.affordable)
+    {
+        did |= try_cmd(
+            e,
+            walk,
+            Command::Craft {
+                item: BREAKER.into(),
+            },
+        );
+    }
+    let v = e.view();
+    if !v.inventory.iter().any(|x| x.id == BREAKER) {
+        return did;
+    }
+    let sq = v.squads[0].id;
+    let squad: Vec<u32> = v.squads[0].members.clone();
+    let mut by_speed: Vec<(i32, u32)> = v
+        .operatives
+        .iter()
+        .filter(|o| squad.contains(&o.id))
+        .map(|o| (o.derived.spd, o.id))
+        .collect();
+    by_speed.sort_by_key(|(spd, id)| (std::cmp::Reverse(*spd), *id));
+    let core = parse_label("H5").unwrap();
+    let wins = |op: u32| {
+        let mut trial = Engine::from_state(e.state.clone());
+        trial
+            .command(&Command::Equip {
+                op,
+                item: Some(BREAKER.into()),
+            })
+            .is_ok()
+            && {
+                let p = trial.preview_sortie(sq, &[core], false);
+                p.ok && p.stopped.is_none()
+            }
+    };
+    let op = by_speed
+        .iter()
+        .map(|(_, id)| *id)
+        .find(|id| wins(*id))
+        .or(by_speed.first().map(|(_, id)| *id));
+    if let Some(op) = op {
+        did |= try_cmd(
+            e,
+            walk,
+            Command::Equip {
+                op,
+                item: Some(BREAKER.into()),
             },
         );
     }
@@ -999,10 +1112,11 @@ pub fn print(think: i64, seeds: u64) {
         "longest_idle",
         col(&|w| format!("{}@{}", w.longest_idle, w.idle_until))
     );
-    println!("  {:<16} {}", "ch3 s/cmd/idle", col(&ch3_line));
+    println!("  {:<16} {}", "ch3 s/cmd/idle", col(&|w| ch_line(w, "ch3")));
+    println!("  {:<16} {}", "ch4 s/cmd/idle", col(&|w| ch_line(w, "ch4")));
     println!(
         "  {:<16} {}",
-        "idle ch1/ch2/ch3",
+        "idle ch1/2/3/4",
         col(&|w| {
             CHAPTERS
                 .iter()
@@ -1035,16 +1149,20 @@ pub fn metrics(w: &Walk) -> BTreeMap<String, Option<f64>> {
         "tutorial.first_short".into(),
         w.first_short.map(|n| n as f64),
     );
-    // Chapter three on its own: how long, how many commands, the longest wait (the tide's too).
-    let (from, to) = (w.at.get(CH3_FROM).copied(), w.at.get(END).copied());
-    m.insert(
-        "tutorial.ch3.secs".into(),
-        from.zip(to).map(|(a, b)| (b - a) as f64),
-    );
-    m.insert(
-        "tutorial.ch3.commands".into(),
-        from.map(|a| w.journal.iter().filter(|x| x.t >= a).count() as f64),
-    );
+    // Chapters three and four on their own: how long, how many commands (the longest wait,
+    // the tide's too, is the chapter's idle below).
+    for (ch, from, to) in [("ch3", CH3_FROM, CH4_FROM), ("ch4", CH4_FROM, END)] {
+        let (a, b) = (w.at.get(from).copied(), w.at.get(to).copied());
+        m.insert(
+            format!("tutorial.{ch}.secs"),
+            a.zip(b).map(|(a, b)| (b - a) as f64),
+        );
+        m.insert(
+            format!("tutorial.{ch}.commands"),
+            a.zip(b)
+                .map(|(a, b)| w.journal.iter().filter(|x| x.t >= a && x.t <= b).count() as f64),
+        );
+    }
     // Each chapter's longest wait (its band is in goals.json, per chapter).
     for (ch, _, _) in CHAPTERS {
         m.insert(
@@ -1055,15 +1173,16 @@ pub fn metrics(w: &Walk) -> BTreeMap<String, Option<f64>> {
     m
 }
 
-/// Chapter three's own readings, for `eval tutorial`: (seconds, commands, longest wait).
-fn ch3_line(w: &Walk) -> String {
+/// A chapter's own readings (three or four), for `eval tutorial`: seconds, commands, longest
+/// wait.
+fn ch_line(w: &Walk, ch: &str) -> String {
     let m = metrics(w);
-    let f = |k: &str| m[k].map_or("-".into(), |x| format!("{x}"));
+    let f = |k: String| m[&k].map_or("-".into(), |x| format!("{x}"));
     format!(
         "{}/{}/{}",
-        f("tutorial.ch3.secs"),
-        f("tutorial.ch3.commands"),
-        f("tutorial.ch3.idle")
+        f(format!("tutorial.{ch}.secs")),
+        f(format!("tutorial.{ch}.commands")),
+        f(format!("tutorial.{ch}.idle"))
     )
 }
 
@@ -1350,9 +1469,22 @@ mod tests {
             assert!(at.is_some_and(|t| t >= prev), "{k} {w:?}");
             prev = at.unwrap();
         }
+        // Chapter four: the glass, the stop in front of the core, the tool, the core.
+        for k in [
+            "glass_met",
+            "heart_stop",
+            "first_craft",
+            "heart_tool",
+            "heart_won",
+        ] {
+            let at = w.at.get(k).copied();
+            assert!(at.is_some_and(|t| t >= prev), "{k} {w:?}");
+            prev = at.unwrap();
+        }
         let m = metrics(&w);
         assert!(m["tutorial.ch3.secs"].is_some_and(|s| s > 0.0), "{m:?}");
-        // The three chapters, played at once, in a few minutes.
+        assert!(m["tutorial.ch4.secs"].is_some_and(|s| s > 0.0), "{m:?}");
+        // The four chapters, played at once, in a few minutes.
         assert!(gate.unwrap() <= 360, "{gate:?}");
         assert!(won.unwrap() <= 1200, "{won:?}");
         // Every accepted command is in the journal.
@@ -1372,7 +1504,7 @@ mod tests {
             assert!(!bare.at.contains_key("guard_tier"), "seed {seed}");
             assert!(bare.at.contains_key("garrisoned"), "seed {seed}");
             assert!(
-                !bare.at.contains_key(END),
+                !bare.at.contains_key(CH4_FROM),
                 "seed {seed}: held without the guard"
             );
             assert!(bare.tides_lost >= 3, "seed {seed}: {}", bare.tides_lost);
