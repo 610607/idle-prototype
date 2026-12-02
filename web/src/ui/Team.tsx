@@ -19,6 +19,22 @@ export function squadSize(game: { balance: { squad_size: number } }): number {
   return game.balance.squad_size;
 }
 
+/** The lineup a change starts from: the one held for when the squad is back (回来后生效), else
+ *  the one it has. A squad out on a trip takes `set_squad` as held until it is back. */
+export function lineupOf(s: SquadView): number[] {
+  return s.pending ?? s.members;
+}
+
+/** The toast after a lineup change: a squad out says it waits until it is back. */
+export function lineupNote(s: SquadView, done: string): string {
+  return s.running ? t('team.later.note', { what: done }) : done;
+}
+
+/** The squad (other than `squad`) that `op` is out with: they cannot be moved until it is back. */
+export function awayWith(squads: SquadView[], op: number, squad?: number): SquadView | undefined {
+  return squads.find((x) => x.id !== squad && x.running && x.members.includes(op));
+}
+
 /** The class icon from the content table (classes are [id, name, icon]). */
 function classIcon(classes: [string, string, string][], id: string): string | undefined {
   return classes.find((c) => c[0] === id)?.[2];
@@ -185,8 +201,17 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
         </div>
         <div className="small muted squad-status">{status}</div>
       </div>
+      {!members.length && !s.pending && edit ? (
+        <div className="row squad-empty">
+          <span className="small muted grow">{t('team.empty.hint')}</span>
+          <button className="btn small primary" onClick={() => open({ kind: 'pick', squad: s.id })}>
+            <Icon id="plus" size={16} /> {t('team.empty.go')}
+          </button>
+        </div>
+      ) : null}
+      <PendingLine s={s} />
       <div className="formation">
-        <Formation s={s} members={members} canAdd={edit && members.length < size} />
+        <Formation s={s} members={members} canAdd={edit && lineupOf(s).length < size} />
         <div className="squad-info">
           <SquadTags s={s} members={members} />
           {hurt.length ? (
@@ -247,6 +272,36 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * 回来后生效 (a squad out on a trip): one small line, who steps in (+) and who steps out (−) when
+ * it is back, and 撤销 (the lineup it has now, set again).
+ */
+export function PendingLine({ s }: { s: SquadView }) {
+  const { view, run } = useCtx();
+  if (!s.pending) return null;
+  const name = (id: number) => view.operatives.find((o) => o.id === id)?.name ?? '';
+  const joins = s.pending.filter((m) => !s.members.includes(m));
+  const leaves = s.members.filter((m) => !s.pending!.includes(m));
+  return (
+    <div className="row wrap squad-pending" style={{ gap: 4 }}>
+      <span className="chip warn">{t('team.later.title')}</span>
+      {joins.map((m) => (
+        <span key={'in' + m} className="chip good">
+          {t('team.later.in', { name: name(m) })}
+        </span>
+      ))}
+      {leaves.map((m) => (
+        <span key={'out' + m} className="chip bad">
+          {t('team.later.out', { name: name(m) })}
+        </span>
+      ))}
+      <button className="btn small ghost" onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.name }))}>
+        {t('team.later.undo')}
+      </button>
     </div>
   );
 }
@@ -444,8 +499,9 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
       </Page>
     );
   const size = squadSize(game);
-  const out = replace !== undefined && s.members.includes(replace) ? view.operatives.find((o) => o.id === replace) : undefined;
-  const full = s.members.length >= size;
+  const base = lineupOf(s);
+  const out = replace !== undefined && base.includes(replace) ? view.operatives.find((o) => o.id === replace) : undefined;
+  const full = base.length >= size;
   const classes = [...new Map(view.operatives.map((o) => [o.class, o.class_name])).entries()];
   const shown = view.operatives
     .filter((o) => cls === null || o.class === cls)
@@ -464,15 +520,15 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
     setCls(c);
   };
   const tap = (o: OpView) => {
-    const inIt = s.members.includes(o.id);
+    const inIt = base.includes(o.id);
     if (out) {
       if (o.id === out.id) return onClose();
-      if (run({ cmd: 'set_squad', squad, members: s.members.map((m) => (m === out.id ? o.id : m)) }, t('team.pick.replaced', { op: o.name, out: out.name, squad: s.name })))
+      if (run({ cmd: 'set_squad', squad, members: base.map((m) => (m === out.id ? o.id : m)) }, lineupNote(s, t('team.pick.replaced', { op: o.name, out: out.name, squad: s.name }))))
         popTo(0);
       return;
     }
-    if (inIt) run({ cmd: 'set_squad', squad, members: s.members.filter((m) => m !== o.id) }, t('sheets.assign.left', { op: o.name, squad: s.name }));
-    else run({ cmd: 'set_squad', squad, members: [...s.members, o.id] }, t('sheets.assign.joined', { op: o.name, squad: s.name }));
+    if (inIt) run({ cmd: 'set_squad', squad, members: base.filter((m) => m !== o.id) }, lineupNote(s, t('sheets.assign.left', { op: o.name, squad: s.name })));
+    else run({ cmd: 'set_squad', squad, members: [...base, o.id] }, lineupNote(s, t('sheets.assign.joined', { op: o.name, squad: s.name })));
   };
   const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
   return (
@@ -522,16 +578,20 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
       </div>
       <div className="callout" style={{ ['--tone' as string]: color }}>
         <span className="grow">
-          {out ? t('team.pick.hint_replace', { name: out.name, squad: s.name }) : t('team.pick.hint_add', { squad: s.name, n: s.members.length, size })}
+          {out ? t('team.pick.hint_replace', { name: out.name, squad: s.name }) : t('team.pick.hint_add', { squad: s.name, n: base.length, size })}
+          {s.running ? t('team.pick.hint_later') : ''}
         </span>
       </div>
       {shown.length === 0 ? <div className="empty">{t('team.pick.none')}</div> : null}
       <div className="op-grid">
         {shown.map((o) => {
-          const inIt = s.members.includes(o.id);
+          const inIt = base.includes(o.id);
           const a = o.assignment;
           const other = a.t === 'squad' && a.squad !== squad ? view.squads.findIndex((x) => x.id === a.squad) : -1;
-          const mark = inIt ? (
+          const away = awayWith(view.squads, o.id, squad);
+          const mark = away ? (
+            <span className="chip warn">{t('team.pick.away', { squad: away.name })}</span>
+          ) : inIt ? (
             <span className="chip solid" style={{ background: color }}>
               {out && o.id === out.id ? t('team.pick.out') : t('team.pick.in')}
             </span>
@@ -545,7 +605,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
               {t('team.pick.garrison')}
             </span>
           ) : null;
-          const blocked = out ? inIt && o.id !== out.id : !inIt && full;
+          const blocked = !!away || (out ? inIt && o.id !== out.id : !inIt && full);
           return <OpCard key={o.id} o={o} onClick={() => tap(o)} mark={mark} selected={inIt} disabled={blocked} />;
         })}
       </div>

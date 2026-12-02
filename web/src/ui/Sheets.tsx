@@ -6,7 +6,7 @@ import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../type
 import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
-import { squadSize } from './Team';
+import { awayWith, lineupNote, lineupOf, PendingLine, squadSize } from './Team';
 import { PassedLine, Term } from './Term';
 import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
 
@@ -294,18 +294,21 @@ function AssignBlock({ o }: { o: OpView }) {
           </button>
         ) : null}
         {(shows(view, 'squad') ? view.squads : []).map((s, i) => {
-          const inIt = s.members.includes(o.id);
-          const full = !inIt && s.members.length >= squadSize(game);
+          const base = lineupOf(s);
+          const inIt = base.includes(o.id);
+          const full = !inIt && base.length >= squadSize(game);
+          const away = awayWith(view.squads, o.id, s.id);
           return (
             <button
               key={s.id}
               className={'btn small' + (inIt ? ' selected' : '')}
-              disabled={full}
+              disabled={full || !!away}
+              title={away ? t('team.pick.away', { squad: away.name }) : undefined}
               style={{ borderColor: SQUAD_HEX[i] }}
               onClick={() =>
                 run(
-                  { cmd: 'set_squad', squad: s.id, members: inIt ? s.members.filter((m) => m !== o.id) : [...s.members, o.id] },
-                  inIt ? t('sheets.assign.left', { op: o.name, squad: s.name }) : t('sheets.assign.joined', { op: o.name, squad: s.name }),
+                  { cmd: 'set_squad', squad: s.id, members: inIt ? base.filter((m) => m !== o.id) : [...base, o.id] },
+                  lineupNote(s, inIt ? t('sheets.assign.left', { op: o.name, squad: s.name }) : t('sheets.assign.joined', { op: o.name, squad: s.name })),
                 )
               }
             >
@@ -860,6 +863,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
       aside={trip ? <TripBlock squad={squad} /> : undefined}
     >
       <Section title={t('sheets.squad.members')} icon="roster" hint={`${s.members.length}/${squadSize(game)}`}>
+        <PendingLine s={s} />
         <div className="list">
           {s.members.map((id) => {
             const o = view.operatives.find((x) => x.id === id);
@@ -873,7 +877,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
                     className="btn small ghost"
                     onClick={(e) => {
                       e.stopPropagation();
-                      run({ cmd: 'set_squad', squad, members: s.members.filter((m) => m !== id) });
+                      run({ cmd: 'set_squad', squad, members: lineupOf(s).filter((m) => m !== id) }, lineupNote(s, t('sheets.assign.left', { op: o.name, squad: s.name })));
                     }}
                   >
                     {t('sheets.squad.remove')}

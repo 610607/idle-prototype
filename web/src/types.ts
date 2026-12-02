@@ -380,6 +380,9 @@ export interface SquadView {
   id: number;
   name: string;
   members: number[];
+  /** 回来后生效: the lineup set while the squad is out, taken up when it is back (`members` is
+   *  the lineup it is out with). */
+  pending?: number[];
   route: number[];
   running: TripView | null;
   last: TripView | null;

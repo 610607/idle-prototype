@@ -1202,6 +1202,8 @@ body:has(.idle-pop) .toast, body:has(.idle-pop) .toast.error { top: auto; bottom
 .squad-head h3 { color: var(--squad); font-size: 18px; }
 .squad-acts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .squad-status { grid-column: 1 / -1; }
+/* an empty squad's way to 选人, and the lineup held for when a squad out is back */
+.squad-empty, .squad-pending { gap: 6px; align-items: center; }
 
 .op-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .op-card-main {
