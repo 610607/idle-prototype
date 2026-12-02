@@ -610,7 +610,6 @@ impl<'a> Battle<'a> {
 
         'waves: for (wi, wave) in input.waves.iter().enumerate() {
             self.wave = wi as u8 + 1;
-            self.round = 0;
             // Clear the previous wave's enemies but keep ally state (HP, tags) between waves.
             let keep: Vec<bool> = self.units.iter().map(|u| u.side == Side::Ally).collect();
             let mut k = 0;
@@ -619,6 +618,20 @@ impl<'a> Battle<'a> {
                 k += 1;
                 r
             });
+            // Round numbers restart in each wave; surviving allies keep only the remaining
+            // duration of a reaction card. Expire it before any new enemy's entry effects.
+            if wi > 0 {
+                for u in &mut self.units {
+                    for card in Tag::cards() {
+                        let until = &mut u.card_until[card.idx()];
+                        *until = (*until - i32::from(self.round)).max(0);
+                        if *until == 0 {
+                            u.tags[card.idx()] = 0;
+                        }
+                    }
+                }
+            }
+            self.round = 0;
             self.reacted = vec![0; self.units.len()];
             self.row_uses.clear();
             for spec in wave {
@@ -1240,6 +1253,62 @@ mod tests {
             mend: vec![],
             defense: false,
             record,
+        }
+    }
+
+    #[test]
+    fn reaction_cards_keep_only_their_remaining_rounds_across_waves() {
+        use crate::mech::field::{self, Lineup, Occasion};
+        let state =
+            crate::mech::scene::build_named("workshop_stock", 1_700_000_000, "test").unwrap();
+        let squad = state.cycle.squad_at(0).id;
+        let allies: Vec<_> = state
+            .cycle
+            .member_ops(squad)
+            .map(|o| crate::mech::operative::fielded(&state.cycle, o))
+            .collect();
+        let card = Tag::card_of("short_circuit").unwrap();
+        for afterglow in [false, true] {
+            let mut first = vec![
+                enemy_spec("grey_hound", 1, 6000),
+                enemy_spec("signal_ghost", 1, 6000),
+            ];
+            if afterglow {
+                for foe in &mut first {
+                    foe.effects
+                        .push(("test".into(), Sentence::rule(Switch::Afterglow)));
+                }
+            }
+            let second = vec![enemy_spec("rust_drone", 1, 6000)];
+            let mut input = field::stage(
+                &state,
+                &Occasion::Route {
+                    tile: crate::data::board::hq(),
+                },
+                Lineup::of(&allies),
+                vec![Lineup::of(&first), Lineup::of(&second)],
+                true,
+            );
+            let full = simulate(&input);
+            let has_card = |entry: &crate::mech::report::LogEntry| {
+                entry
+                    .snap
+                    .iter()
+                    .any(|u| u.side == Side::Ally && u.tags[card.idx()] > 0)
+            };
+            assert!(full.log.iter().filter(|e| e.wave == 1).any(has_card));
+            let mut rounds = full
+                .log
+                .iter()
+                .filter(|e| e.wave == 2 && e.kind == LogKind::Round);
+            assert_eq!(has_card(rounds.next().unwrap()), afterglow);
+            assert!(!has_card(rounds.next().expect("second round")));
+            input.record = false;
+            let quiet = simulate(&input);
+            assert_eq!(
+                (quiet.outcome, quiet.rounds, quiet.reactions),
+                (full.outcome, full.rounds, full.reactions)
+            );
         }
     }
 
