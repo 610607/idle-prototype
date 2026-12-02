@@ -414,13 +414,23 @@ pub const STAND_UP: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     name: "stand_up",
     next: |s, _, t| next_up(&s.cycle, t),
     due: |s, _, t| next_up(&s.cycle, t - 1) == Some(t),
+    pause: Some(|state, gap| {
+        for id in state.cycle.roster_ids() {
+            if let Some(op) = state.op_mut(id) {
+                let fighter = op.fighter_mut();
+                if fighter.up_at > 0 {
+                    fighter.up_at += gap;
+                }
+            }
+        }
+    }),
     step: |s, _, t| stand_up(s, t),
 };
 
 /// 时钟：整点在家休养（跟着结算，自己不定时刻）。
 pub const REST: crate::mech::wiring::Beat =
     crate::mech::wiring::Beat::each_instant("rest", |s, f, t| {
-        if t % f.pace.econ_interval == 0 && t % f.pace.hour_secs() == 0 {
+        if f.hour_due(t) {
             rest(s);
         }
     });

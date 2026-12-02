@@ -558,7 +558,7 @@ mod tests {
                             continue;
                         };
                         let it = copy.cycle.stash(item);
-                        copy.cycle.equip(op, Some(it));
+                        assert!(copy.cycle.equip(op, Some(it)));
                         let p2: Vec<UnitSpec> = copy
                             .cycle
                             .member_ops(sq.id)

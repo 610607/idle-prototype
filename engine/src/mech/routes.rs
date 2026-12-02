@@ -308,15 +308,6 @@ pub fn fights_on(cy: &Cycle, i: u16) -> bool {
         && !(passes_claimable(cy) && cy.is_claimable(i))
 }
 
-/// Whether the squad crosses barriers and walks in the fog (`validate`'s rules).
-fn reach(state: &GameState, squad: u32) -> (bool, bool) {
-    let members: Vec<u32> = state.cycle.members(squad).collect();
-    (
-        squad_effect(state, &members, |e| *e == Switch::CrossBarrier),
-        squad_effect(state, &members, |e| *e == Switch::FogWalk),
-    )
-}
-
 /// 锚点补路 (`Command::Sortie`): the whole route through `anchors`, in order. The first anchor is
 /// reached from the territory over tiles not ours (unless it is ours or next to ours); between
 /// two anchors not next to each other the way is filled in. A filled-in way never steps on a
@@ -330,9 +321,21 @@ pub fn fill(
     anchors: &[u16],
     repeat: bool,
 ) -> Result<Vec<u16>, String> {
+    let members = next_members(state, squad);
+    fill_for(state, squad, &members, anchors, repeat)
+}
+
+pub(super) fn fill_for(
+    state: &GameState,
+    squad: u32,
+    members: &[u32],
+    anchors: &[u16],
+    repeat: bool,
+) -> Result<Vec<u16>, String> {
     let cy = &state.cycle;
     let n = cy.tile_count();
-    let (cross, fog) = reach(state, squad);
+    let cross = squad_effect(state, members, |e| *e == Switch::CrossBarrier);
+    let fog = squad_effect(state, members, |e| *e == Switch::FogWalk);
     let locks = locks(cy, squad, repeat);
     let locked = |i: u16| locks.iter().find(|(t, _)| *t == i).map(|(_, s)| *s);
     for (k, &a) in anchors.iter().enumerate() {
@@ -730,15 +733,18 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                         && l.hp == now_hp
                 })
                 .and_then(|l| l.stop_report);
-            let mut rec = input.clone();
-            rec.record = true;
+            let replay = || {
+                let mut rec = input.clone();
+                rec.record = true;
+                battle::simulate(&rec)
+            };
             match stop_report {
                 Some(id) => {
                     if !state.reports.iter().any(|(r, _)| *r == id) {
-                        state.restore_report(id, battle::simulate(&rec));
+                        state.restore_report(id, replay);
                     }
                 }
-                None => stop_report = Some(state.store_report(battle::simulate(&rec))),
+                None => stop_report = Some(state.store_report(replay)),
             }
             inputs.push((tile, input));
             break;
@@ -806,10 +812,11 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 trouble: report.trouble(),
             });
         } else {
-            let mut rec = input.clone();
-            rec.record = true;
-            let full = battle::simulate(&rec);
-            let rid = state.store_report(full);
+            let rid = state.store_report(|| {
+                let mut rec = input.clone();
+                rec.record = true;
+                battle::simulate(&rec)
+            });
             results.push(TileResult {
                 tile,
                 outcome: report.outcome,
@@ -1133,6 +1140,17 @@ pub const RETURN: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
                 .is_some_and(|x| x.end == t || x.found.iter().any(|f| f.at == t))
         })
     },
+    pause: Some(|state, gap| {
+        for squad in state.cycle.squads_mut() {
+            if let Some(trip) = squad.trip.as_mut() {
+                trip.start += gap;
+                trip.end += gap;
+                for found in &mut trip.found {
+                    found.at += gap;
+                }
+            }
+        }
+    }),
     step: |state, _, t| {
         let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
         for id in &ids {
@@ -1397,18 +1415,33 @@ pub fn lineup(state: &mut GameState, squad: u32, members: &[u32]) {
     }
 }
 
+/// The lineup eligible for the next departure, including a change held until return.
+pub(super) fn next_members(state: &GameState, squad: u32) -> Vec<u32> {
+    let Some(held) = state.cycle.squad(squad).and_then(|s| s.pending.as_ref()) else {
+        return state.cycle.members(squad).collect();
+    };
+    // Older saves may hold the same operative twice. Keep the first eligible occurrence.
+    let mut seen = std::collections::BTreeSet::new();
+    held.iter()
+        .copied()
+        .filter(|m| {
+            seen.insert(*m)
+                && state.op(*m).is_some()
+                && out_with(state, *m).is_none_or(|o| o == squad)
+        })
+        .take(balance().squad_size)
+        .collect()
+}
+
 /// A squad back home takes up the lineup held for it (`Squad::pending`): whoever has left the
 /// roster or is out with another squad by now is left out. One event per member who steps in or
 /// out (none on a preview's copy, which writes no history).
 pub fn take_pending(state: &mut GameState, squad: u32) {
-    let Some(held) = state.squad_mut(squad).and_then(|s| s.pending.take()) else {
+    if state.cycle.squad(squad).is_none_or(|s| s.pending.is_none()) {
         return;
-    };
-    let members: Vec<u32> = held
-        .into_iter()
-        .filter(|m| state.op(*m).is_some() && out_with(state, *m).is_none_or(|o| o == squad))
-        .take(balance().squad_size)
-        .collect();
+    }
+    let members = next_members(state, squad);
+    state.squad_mut(squad).unwrap().pending = None;
     let old: Vec<u32> = state.cycle.members(squad).collect();
     if members == old {
         return;

@@ -392,15 +392,21 @@ pub const SETTLE: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     name: "settle",
     next: |_, f, t| {
         let every = f.pace.econ_interval;
-        Some((t / every + 1) * every)
+        let next = (t - f.paused_secs).div_euclid(every) + 1;
+        Some(next * every + f.paused_secs)
     },
-    due: |_, f, t| t % f.pace.econ_interval == 0,
+    due: |_, f, t| settle_due(f, t),
+    pause: None,
     step: |state, f, t| {
-        if t % f.pace.econ_interval == 0 {
-            settle(state, t % f.pace.hour_secs() == 0);
+        if settle_due(f, t) {
+            settle(state, f.hour_due(t));
         }
     },
 };
+
+fn settle_due(f: &crate::mech::wiring::Frame, t: i64) -> bool {
+    (t - f.paused_secs) % f.pace.econ_interval == 0
+}
 
 /// One economy settlement: this interval's share of the hourly income (with fractional carry,
 /// capped by storage), then, when `hour` is set, the hour's step for everything else.

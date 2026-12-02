@@ -4,24 +4,11 @@
 
 use crate::mech::intent::Command;
 use crate::mech::registry::{AFTER_COMMAND, COMMANDS};
-use crate::mech::state::{GameState, Phase};
-use crate::t;
+use crate::mech::state::GameState;
 
 pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
     state.command_shortfall = None;
-    let active = state.cycle.phase == Phase::Active;
-    if !active
-        && !matches!(
-            cmd,
-            Command::ChooseMap { .. }
-                | Command::SetRule { .. }
-                | Command::Archive { .. }
-                | Command::ClaimTask { .. }
-        )
-    {
-        return Err(t!("err.choose_map_first"));
-    }
-    crate::mech::unlocks::check(state, cmd)?;
+    crate::mech::unlocks::available(state, cmd)?;
     let r = COMMANDS
         .iter()
         .find_map(|h| h(state, cmd))

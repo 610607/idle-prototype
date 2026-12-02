@@ -34,7 +34,10 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
     if members.len() > b.squad_size {
         return Err(t!("err.squad_full", n = b.squad_size));
     }
-    for m in members {
+    for (i, m) in members.iter().enumerate() {
+        if members[..i].contains(m) {
+            return Err(t!("err.squad_duplicate"));
+        }
         if state.op(*m).is_none() {
             return Err(t!("err.no_op"));
         }
@@ -138,11 +141,11 @@ pub fn order(state: &mut GameState, squad: u32, anchors: &[u16], repeat: bool) -
         s.parked.clear();
         return Ok(());
     }
-    let members: Vec<u32> = state.cycle.members(squad).collect();
+    let members = crate::mech::routes::next_members(state, squad);
     if members.is_empty() {
         return Err(t!("err.squad_empty"));
     }
-    let route = crate::mech::routes::fill(state, squad, anchors, repeat)?;
+    let route = crate::mech::routes::fill_for(state, squad, &members, anchors, repeat)?;
     crate::mech::routes::validate(state, &members, &route)?;
     crate::mech::routes::exclusive(state, squad, &route, repeat)?;
     let cy = &state.cycle;

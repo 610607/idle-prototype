@@ -150,6 +150,54 @@ fn scenes_build_what_they_say() {
 }
 
 #[test]
+fn duplicate_squad_members_are_rejected_and_old_pending_lineups_apply_once() {
+    use idle_engine::client::api::Engine;
+    use idle_engine::mech::intent::Command;
+
+    for scene in ["squad_swap", "workshop_stock"] {
+        let mut game = Engine::from_state(built(scene));
+        let squad = game.state.cycle.squad_at(0).id;
+        assert_eq!(
+            game.state.cycle.squad(squad).unwrap().trip.is_some(),
+            scene == "squad_swap"
+        );
+        let member = game.state.cycle.members(squad).next().unwrap();
+        let before = game.save();
+        assert!(game
+            .command(&Command::SetSquad {
+                squad,
+                members: vec![member, member]
+            })
+            .is_err());
+        assert_eq!(game.save(), before);
+    }
+
+    let mut state = built("squad_swap");
+    let squad = state.cycle.squad_at(0);
+    let (id, end) = (squad.id, squad.trip.as_ref().unwrap().end);
+    let held = squad.pending.as_ref().unwrap();
+    let (a, b) = (held[1], held[2]);
+    state.squad_mut(id).unwrap().pending = Some(vec![a, a, b]);
+    let mut game = Engine::load(&save::encode(&state)).unwrap();
+    game.advance(end);
+    let mut members: Vec<_> = game.state.cycle.members(id).collect();
+    members.sort_unstable();
+    let mut wanted = [a, b];
+    wanted.sort_unstable();
+    assert_eq!(members, wanted);
+    for member in wanted {
+        assert_eq!(
+            game.state
+                .events
+                .iter()
+                .filter(|e| e.op == Some(member) && e.text.key == "event.squad.swap_in")
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
 fn bad_scenes_say_what_is_wrong() {
     let err = |j: &str| from_json(j).err().unwrap();
     assert!(err(r#"{"crew":[{"class":"nobody"}]}"#).contains("nobody"));
@@ -215,4 +263,106 @@ fn every_scene_keeps_its_promises() {
         checked += def.head.promise.len();
     }
     assert!(checked >= 2, "{checked} promises");
+}
+
+#[test]
+fn a_queued_route_uses_the_lineup_that_will_actually_leave() {
+    use idle_engine::client::api::Engine;
+    use idle_engine::mech::intent::Command;
+    let mut game = Engine::from_state(built("squad_swap"));
+    let sq = game.state.cycle.squad_at(0);
+    let (id, anchors) = (sq.id, sq.anchors.clone());
+    let trip = serde_json::to_value(sq.trip.as_ref().unwrap()).unwrap();
+    let held = sq.pending.clone().unwrap();
+    game.command(&Command::SetSquad {
+        squad: id,
+        members: vec![],
+    })
+    .unwrap();
+    let order = Command::Sortie {
+        squad: id,
+        anchors: anchors.clone(),
+        repeat: true,
+    };
+    let before = game.save();
+    let forecast = game.preview_sortie(id, &anchors, true);
+    assert!(!forecast.ok);
+    assert_eq!(forecast.error, game.command(&order).err());
+    assert_eq!(game.save(), before);
+    game.command(&Command::SetSquad {
+        squad: id,
+        members: held,
+    })
+    .unwrap();
+    assert!(game.preview_sortie(id, &anchors, true).ok);
+    game.command(&order).unwrap();
+    assert_eq!(
+        serde_json::to_value(game.state.cycle.squad(id).unwrap().trip.as_ref().unwrap()).unwrap(),
+        trip
+    );
+}
+
+#[test]
+fn the_next_crews_fog_walker_controls_both_route_filling_and_ordering() {
+    use idle_engine::client::api::Engine;
+    use idle_engine::mech::intent::Command;
+    let mut game = Engine::from_state(built("squad_swap"));
+    let sq = game.state.cycle.squad_at(0);
+    let (id, tile) = (sq.id, sq.anchors[0]);
+    let current: Vec<_> = game.state.cycle.members(id).collect();
+    let next = *sq
+        .pending
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|m| !current.contains(m))
+        .unwrap();
+    for op in game.state.cycle.roster_ids() {
+        let persona = game.state.op_mut(op).unwrap().persona_mut();
+        persona.traits.clear();
+        persona.exp_traits.clear();
+    }
+    game.state
+        .op_mut(next)
+        .unwrap()
+        .persona_mut()
+        .traits
+        .push("fog_sight".into());
+    game.state.cycle.tile_mut(tile).revealed = false;
+    for (members, allowed) in [(vec![next], true), (current, false)] {
+        game.command(&Command::SetSquad { squad: id, members })
+            .unwrap();
+        assert_eq!(game.preview_sortie(id, &[tile], true).ok, allowed);
+        assert_eq!(
+            game.command(&Command::Sortie {
+                squad: id,
+                anchors: vec![tile],
+                repeat: true
+            })
+            .is_ok(),
+            allowed
+        );
+    }
+}
+
+#[test]
+fn route_preview_observes_the_same_unlock_as_issuing_the_order() {
+    use idle_engine::client::api::Engine;
+    use idle_engine::mech::intent::Command;
+    let mut game = Engine::from_state(built("tutorial_start"));
+    let squad = game.state.cycle.squad_at(0).id;
+    let hq = idle_engine::data::board::hq();
+    for anchors in [vec![hq], vec![]] {
+        let forecast = game.preview_sortie(squad, &anchors, true);
+        assert!(!forecast.ok);
+        assert_eq!(
+            forecast.error,
+            game.command(&Command::Sortie {
+                squad,
+                anchors,
+                repeat: true
+            })
+            .err()
+        );
+    }
 }

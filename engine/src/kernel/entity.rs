@@ -158,19 +158,23 @@ impl Members {
 /// The entity store: every entity by number, iterated in number order.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(bound(serialize = "S: Serialize", deserialize = "S: Deserialize<'de>"))]
-#[serde(from = "Repr<S>", into = "Repr<S>")]
+#[serde(from = "Repr<S>")]
 pub struct Store<S: Clone> {
-    /// The numbers, sorted, one per entity: lookups search this small array, then index `items`.
-    ids: Vec<u32>,
+    next_high: u32,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    containers: Vec<Container>,
     /// The entities, in the same order as `ids`.
     items: Vec<Entity<S>>,
+    /// The numbers, sorted, one per entity: lookups search this small array, then index `items`.
+    #[serde(skip_serializing)]
+    ids: Vec<u32>,
     /// Where each number band (`id >> BAND_BITS`) starts in `ids`. A band numbered densely from
     /// its base (board tiles, districts) is then found without searching.
+    #[serde(skip_serializing)]
     starts: [u32; BANDS + 1],
-    next_high: u32,
-    containers: Vec<Container>,
     /// Who is in each container, as (slot or 0, number), sorted. Rebuilt from the entities' `at`
     /// on load: where an entity is is stored once, on the entity.
+    #[serde(skip_serializing)]
     inside: Vec<Members>,
 }
 
@@ -190,10 +194,10 @@ fn band_starts(ids: &[u32]) -> [u32; BANDS + 1] {
     starts
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Deserialize)]
 struct Repr<S> {
     next_high: u32,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     containers: Vec<Container>,
     items: Vec<Entity<S>>,
 }
@@ -221,16 +225,6 @@ impl<S: Clone> From<Repr<S>> for Store<S> {
             next_high: r.next_high,
             containers: r.containers,
             inside,
-        }
-    }
-}
-
-impl<S: Clone> From<Store<S>> for Repr<S> {
-    fn from(s: Store<S>) -> Self {
-        Repr {
-            next_high: s.next_high,
-            containers: s.containers,
-            items: s.items,
         }
     }
 }
@@ -404,11 +398,20 @@ impl<S: Clone> Store<S> {
     /// Put entity `id` at `to`, taking it out of wherever it was. Says nothing about whether it
     /// belongs there or the slot is free: the rules above the store check that first.
     pub fn place(&mut self, id: EntityId, to: Place) {
-        self.take(id);
-        self.index(id, to);
-        if let Some(e) = self.get_mut(id) {
-            e.at = Some(to);
+        self.try_place(id, to);
+    }
+
+    /// Move only when both endpoints exist. A failed move leaves both indexes unchanged.
+    pub fn try_place(&mut self, id: EntityId, to: Place) -> bool {
+        let Ok(at) = self.slot(id) else { return false };
+        if self.container(to.container).is_none() {
+            return false;
         }
+        if let Some(previous) = self.items[at].at.replace(to) {
+            self.unindex(id, previous);
+        }
+        self.index(id, to);
+        true
     }
 
     /// Take entity `id` out of the container it is in; it is then nowhere.
@@ -452,6 +455,23 @@ impl<S: Clone> Store<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn writing_a_store_borrows_the_entity_state() {
+        #[derive(Serialize)]
+        struct State;
+        impl Clone for State {
+            fn clone(&self) -> Self {
+                panic!("serializing the store cloned an entity")
+            }
+        }
+        let mut store = Store::default();
+        store.insert(Entity::new(EntityId(7), "piece", State));
+        let json = serde_json::to_string(&store).unwrap();
+        let expected =
+            format!(r#"{{"next_high":{HIGH},"items":[{{"id":7,"def":"piece","state":null}}]}}"#);
+        assert_eq!(json, expected);
+    }
 
     #[test]
     fn iterates_by_number_and_round_trips() {

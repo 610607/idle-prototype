@@ -58,8 +58,8 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-/// 39: events keep mentions (`l10n::Arg::Ref`) and kept battle logs carry them (docs/ref-contract.md).
-pub const SAVE_VERSION: u32 = 39;
+/// 41: the cycle records accumulated offline pause time for periodic rules.
+pub const SAVE_VERSION: u32 = 41;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -323,8 +323,7 @@ pub struct State {
     /// A district: residents, trust, talent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub district: Option<Box<District>>,
-    /// An operative's equipment slot: the container the item it carries is in. Opened when the
-    /// operative enters a cycle's store (`Cycle::admit`, `Cycle::muster`).
+    /// An operative's equipment slot: the container the item it carries is in. Allocated on first equip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gear: Option<ContainerId>,
     /// A building's levels above the first (`mech::layout::upgrade`); it travels with the building.
@@ -773,6 +772,10 @@ pub struct Cycle {
     pub seed: u64,
     pub modifier: String,
     pub started_at: i64,
+    /// Wall-clock seconds skipped while this cycle was paused. Periodic rules run on
+    /// wall time minus this offset.
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub paused_secs: i64,
     /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), districts
     /// (`DISTRICT_BASE + index`), operatives on the roster and candidates (their own numbers),
     /// squads, items and doctrines (high range).
@@ -1149,23 +1152,18 @@ impl GameState {
     }
 
     /// Put a report back under the number it had (see `routes::plan_trip`): no new number.
-    pub fn restore_report(&mut self, id: u32, report: BattleReport) {
+    pub fn restore_report(&mut self, id: u32, report: impl FnOnce() -> BattleReport) {
         if self.tide_log.is_none() {
-            self.reports.push((id, report));
+            self.reports.push((id, report()));
             if self.reports.len() > 40 {
                 self.reports.remove(0);
             }
         }
     }
 
-    pub fn store_report(&mut self, report: BattleReport) -> u32 {
+    pub fn store_report(&mut self, report: impl FnOnce() -> BattleReport) -> u32 {
         let id = self.alloc_id();
-        if self.tide_log.is_none() {
-            self.reports.push((id, report));
-            if self.reports.len() > 40 {
-                self.reports.remove(0);
-            }
-        }
+        self.restore_report(id, report);
         id
     }
 }
@@ -1190,6 +1188,18 @@ mod tests {
     use crate::mech::{commands, sim};
 
     #[test]
+    fn forecasts_reserve_report_ids_without_building_replays() {
+        let mut s = sim::new_game(7, 1_000_000, "test");
+        s.tide_log = Some(Vec::new());
+        let next = s.next_id;
+        let id = s.store_report(|| panic!("forecast generated a new replay"));
+        assert_eq!(id, next);
+        s.restore_report(id, || panic!("forecast regenerated a replay"));
+        assert_eq!(s.next_id, next + 1);
+        assert!(s.reports.is_empty());
+    }
+
+    #[test]
     fn round_trip_keeps_state_and_future() {
         let mut s = sim::new_game(7, 1_000_000, "test");
         commands::apply(
@@ -1208,12 +1218,23 @@ mod tests {
     }
 
     #[test]
-    fn rejects_tampering_and_future_versions() {
+    fn rejects_tampering_and_incompatible_versions() {
         let s = sim::new_game(7, 1_000_000, "test");
         let json = encode(&s);
         let tampered = json.replacen("\"time\":1000000", "\"time\":1000001", 1);
         assert!(decode::<GameState>(&tampered).is_err());
         let mut env: Envelope = serde_json::from_str(&json).unwrap();
+        for version in [39, 40] {
+            env.version = version;
+            assert_eq!(
+                decode::<GameState>(&serde_json::to_string(&env).unwrap()).unwrap_err(),
+                t!(
+                    "err.save.too_old",
+                    version = version,
+                    current = SAVE_VERSION
+                )
+            );
+        }
         env.version = SAVE_VERSION + 1;
         assert!(decode::<GameState>(&serde_json::to_string(&env).unwrap()).is_err());
     }

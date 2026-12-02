@@ -927,6 +927,126 @@ fn a_long_absence_on_the_tutorial_is_capped() {
     );
 }
 
+#[test]
+fn a_real_scripted_tide_keeps_its_delay_after_a_capped_absence() {
+    use idle_engine::mech::script::next_tide_after;
+
+    let mut scene: serde_json::Value =
+        serde_json::from_str(include_str!("../scenes/chapter3_eve.json")).unwrap();
+    // With no guards, the scripted tide stays pending and retries on its normal interval.
+    let buildings = scene["build"].as_object_mut().unwrap();
+    buildings.remove("E10");
+    buildings.remove("F10");
+    scene["guards"] = serde_json::json!({});
+    let initial = Engine::scene_from_json(&scene.to_string(), T0, "test").unwrap();
+    let cap = content()
+        .map(&idle_engine::data::start::start().tutorial_map)
+        .unwrap()
+        .offline_cap_secs;
+    let save = initial.save();
+    let start = initial.state.time;
+    let limit = start + cap;
+    let mut online = Engine::load(&save).unwrap();
+    online.advance(start + cap / 2);
+    online = Engine::load(&online.save()).unwrap();
+    online.advance(limit);
+    let delay = next_tide_after(&online.state.cycle, limit).unwrap() - limit;
+    let losses = online.state.cycle.stats.surges_lost;
+    assert_eq!(delay, 12);
+    assert_eq!(losses, 640);
+
+    for gap in [1, delay, 29, 2 * cap] {
+        let resumed_at = limit + gap;
+        let next = resumed_at + delay;
+        let mut offline = Engine::load(&save).unwrap();
+        offline.advance(resumed_at);
+        assert_eq!(offline.state.time, resumed_at);
+        assert_eq!(offline.state.cycle.stats.surges_lost, losses, "gap: {gap}");
+        assert_eq!(
+            next_tide_after(&offline.state.cycle, resumed_at),
+            Some(next)
+        );
+        assert_eq!(offline.tide().first().unwrap().t, next);
+
+        let mut loaded = Engine::load(&offline.save()).unwrap();
+        loaded.advance(next - 1);
+        assert_eq!(loaded.state.cycle.stats.surges_lost, losses);
+        loaded.advance(next);
+        offline.advance(next);
+        assert_eq!(loaded.save(), offline.save());
+        assert_eq!(loaded.state.cycle.stats.surges_lost, losses + 1);
+        assert!(next_tide_after(&loaded.state.cycle, next).unwrap() > next);
+    }
+}
+
+#[test]
+fn a_short_pause_preserves_trip_discovery_and_stand_up_deadlines() {
+    use idle_engine::mech::state::Found;
+
+    let mut travelling = tutorial(0);
+    let sq = squad(&travelling);
+    let op = travelling.state.cycle.members(sq).next().unwrap();
+    let north = hq(&travelling.state) - board::w() as u16;
+    let cap = content()
+        .map(&idle_engine::data::start::start().tutorial_map)
+        .unwrap()
+        .offline_cap_secs;
+    let gap = 3;
+    let resumed_at = T0 + cap + gap;
+    travelling.command(&once(sq, north)).unwrap();
+    let trip = travelling
+        .state
+        .squad_mut(sq)
+        .unwrap()
+        .trip
+        .as_mut()
+        .unwrap();
+    // Keep a real sortie pending across the test's entire catch-up window.
+    trip.end = T0 + cap + 2;
+    trip.found = vec![Found {
+        at: T0 + cap + 1,
+        reactions: vec![],
+    }];
+    travelling.advance(resumed_at);
+    let mut travelling = Engine::load(&travelling.save()).unwrap();
+    let pending = travelling
+        .state
+        .cycle
+        .squad(sq)
+        .unwrap()
+        .trip
+        .as_ref()
+        .unwrap();
+    assert_eq!((pending.start, pending.end), (T0 + gap, resumed_at + 2));
+    assert_eq!(pending.found[0].at, resumed_at + 1);
+    travelling.advance(resumed_at + 1);
+    let pending = travelling
+        .state
+        .cycle
+        .squad(sq)
+        .unwrap()
+        .trip
+        .as_ref()
+        .unwrap();
+    assert!(pending.found.is_empty());
+    travelling.advance(resumed_at + 2);
+    assert!(travelling.state.cycle.squad(sq).unwrap().trip.is_none());
+
+    let mut recovering = tutorial(0);
+    let fighter = recovering.state.op_mut(op).unwrap().fighter_mut();
+    fighter.down = true;
+    fighter.up_at = T0 + cap + 1;
+    recovering.advance(resumed_at);
+    let mut recovering = Engine::load(&recovering.save()).unwrap();
+    assert!(recovering.state.op(op).unwrap().fighter().down);
+    assert_eq!(
+        recovering.state.op(op).unwrap().fighter().up_at,
+        resumed_at + 1
+    );
+    recovering.advance(resumed_at + 1);
+    assert!(!recovering.state.op(op).unwrap().fighter().down);
+}
+
 /// 正式街区 are capped on the tutorial (`maps.json` zoning) and none is formal by itself: every
 /// district claimed into is a 边街 until the player makes one formal (chapter three), and there
 /// is room for one.
