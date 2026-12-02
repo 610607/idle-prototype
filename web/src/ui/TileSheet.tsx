@@ -353,7 +353,7 @@ function Confirm({ cmd, label, danger, okText, onDone, rank }: { cmd: Command; l
 
 function ClaimBlock({ t }: { t: TileView }) {
   const { game, view } = useCtx();
-  const dry = useMemo(() => game.dryRun({ cmd: 'claim', tile: t.i }), [game, t.i, view.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dry = useMemo(() => game.dryRun({ cmd: 'claim', tile: t.i }), [game, t.i, view]);
   const line = view.pending.find((p) => p.kind === 'claim' && p.tile === t.i);
   const guard = line?.op !== undefined ? view.operatives.find((o) => o.id === line.op) : undefined;
   const claim = useClaim(t.i, guard?.id);
@@ -594,22 +594,17 @@ function BuildBlock({ t }: { t: TileView }) {
   const { view, game, run, setPlacing, toMap, selectTile } = useCtx();
   const g = useGlossary();
   const [pick, setPick] = useState<string | null>(null);
-  const [dry, setDry] = useState<DryRun | null>(null);
   const current = t.usage;
   const facilities = view.facilities ?? [];
   const options = facilities.filter((f) => f.visible);
   const hiddenCount = facilities.length - options.length;
   const reach = borderReach(view, t.i);
-  const choose = (id: string | null) => {
-    setPick(id ?? 'housing');
-    setDry(game.dryRun({ cmd: 'build', tile: t.i, facility: id }));
-  };
+  const dry = useMemo(() => pick ? game.dryRun({ cmd: 'build', tile: t.i, facility: pick === 'housing' ? null : pick }) : null, [game, pick, t.i, view]);
   const usageName = current === 'housing' ? tr('tile.build.housing') : current === 'none' ? tr('tile.build.empty') : (facilities.find((f) => f.id === current)?.name ?? current);
   const curFacRef = current !== 'housing' && current !== 'none' ? (t.usage_ref ?? cardRef(g, `facility.${current}`, view)) : undefined;
   const build = () => {
     if (pick && run({ cmd: 'build', tile: t.i, facility: pick === 'housing' ? null : pick }, tr('tile.build.done'))) {
       setPick(null);
-      setDry(null);
     }
   };
   const buildShown = usePrimary(pick && dry ? { label: tr('tile.build.confirm'), run: build, disabled: !dry.ok, why: dry.ok ? undefined : dry.error } : null, PRIMARY.pick);
@@ -664,7 +659,7 @@ function BuildBlock({ t }: { t: TileView }) {
       ) : null}
       <div className="list">
         {current !== 'housing' ? (
-          <button className={'list-item' + (pick === 'housing' ? ' selected' : '')} onClick={() => choose(null)}>
+          <button className={'list-item' + (pick === 'housing' ? ' selected' : '')} onClick={() => setPick('housing')}>
             <Icon id="housing" size={20} />
             <div className="grow">
               <b>{tr('tile.build.revert')}</b>
@@ -675,7 +670,7 @@ function BuildBlock({ t }: { t: TileView }) {
         {options
           .filter((f) => f.id !== current)
           .map((f) => (
-            <button key={f.id} className={'list-item' + (pick === f.id ? ' selected' : '')} onClick={() => choose(f.id)}>
+            <button key={f.id} className={'list-item' + (pick === f.id ? ' selected' : '')} onClick={() => setPick(f.id)}>
               <Icon id={f.icon} size={20} />
               <div className="grow">
                 <div className="row wrap" style={{ gap: 6 }}>

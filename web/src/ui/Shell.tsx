@@ -738,13 +738,13 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     const dry = game.dryRun({ cmd: 'claim', tile: tile.i });
     text = tn('shell.bar.claim', { tile: tLink });
     const price = tile.enclave_price ?? view.claim_price;
-    sub = price ? (
+    sub = !dry.ok && dry.error ? <Said text={dry.error} /> : price ? (
       <>
         {tile.enclave_price ? t('shell.bar.enclave') + ' ' : null}
         <Cost cost={price} have={view.resources} />
       </>
     ) : null;
-    tone = dry.ok ? 'good' : 'wait';
+    tone = dry.ok ? 'good' : 'warn';
     button = (
       <button className="bar-go" data-primary disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
         {t('shell.bar.claim_go')}

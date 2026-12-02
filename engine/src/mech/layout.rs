@@ -354,10 +354,7 @@ pub fn upgrade(state: &mut GameState, tile: u16) -> ActResult {
         Step::NeedsTier(n) => return Err(t!("err.upgrade_tier", tier = n)),
         Step::Ready(c) => c,
     };
-    if !state.cycle.resources.covers(&cost) {
-        return Err(t!("err.not_enough_materials"));
-    }
-    state.cycle.resources.sub(&cost);
+    crate::mech::cost::spend_with_shortfall(state, &cost)?;
     state.cycle.raise_building(tile);
     let name = state
         .cycle
@@ -403,10 +400,7 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
                 return Err(t!("err.same_facility"));
             }
             let price = crate::mech::cost::build_price(state, id).unwrap_or_default();
-            if !state.cycle.resources.covers(&price) {
-                return Err(t!("err.not_enough_materials"));
-            }
-            state.cycle.resources.sub(&price);
+            crate::mech::cost::spend_with_shortfall(state, &price)?;
             state.cycle.build(tile, id);
             // Turning homes into military posts costs goodwill right away.
             if was_housing && f.kind == FacilityKind::Defense {
