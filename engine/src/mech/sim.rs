@@ -544,6 +544,11 @@ fn skip(state: &mut GameState, gap: i64) {
         return;
     }
     state.time += gap;
+    if let Some(script) = &mut state.cycle.script {
+        for tide in &mut script.tides {
+            tide.at += gap;
+        }
+    }
     for s in state.cycle.squads_mut() {
         if let Some(t) = s.trip.as_mut() {
             t.start += gap;
