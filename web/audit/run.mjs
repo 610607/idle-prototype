@@ -157,11 +157,32 @@ async function boot_(job, query) {
 
 /** 让钟走 `ms` 毫秒（页面里的计时器、动画帧照这个走），再等图片解码完、页面把手上的事做完。 */
 async function settle(job, ms = 120) {
-  await job.page.clock.runFor(ms);
-  await job.page.evaluate(async () => {
-    await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))));
-    await window.__audit.tick();
-  });
+  await within(job, 'clock', job.page.clock.runFor(ms));
+  await within(
+    job,
+    'images',
+    job.page.evaluate(async () => {
+      await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))));
+      await window.__audit.tick();
+    }),
+  );
+}
+
+/** 一步最多等多久（毫秒）。超时就查清是页面卡死（主线程不回应）还是巡检在等一个不来的东西，
+ *  记下来再抛出去（这一组画面停在这里，别的照跑），不再干等到看门狗。 */
+const STEP_MS = 30_000;
+async function within(job, what, p) {
+  let timer;
+  const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('late')), STEP_MS)));
+  try {
+    return await Promise.race([p, late]);
+  } catch (e) {
+    if (e.message !== 'late') throw e;
+    const alive = await Promise.race([job.page.evaluate(() => 1).then(() => true), new Promise((r) => setTimeout(() => r(false), 5000))]).catch(() => false);
+    throw new Error(`「${job.label}」这一步（${what}）${STEP_MS / 1000} 秒没完：${alive ? '页面还回应，巡检在等的东西没来' : '页面主线程卡死'}`);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 /** 点完、按完以后：钟走一点，页面的更新落地。 */
 const pause = (job, ms) => settle(job, ms);
@@ -171,8 +192,8 @@ const snap = (...a) => timed('snap', () => snap_(...a));
 async function snap_(job, scene, label, opts = {}) {
   job.label = label;
   await settle(job);
-  const buf = await job.page.screenshot();
-  const res = await job.page.evaluate((o) => window.__audit.scan(o), { shot: 'data:image/png;base64,' + buf.toString('base64'), terms: !!opts.terms });
+  const buf = await within(job, 'screenshot', job.page.screenshot());
+  const res = await within(job, 'scan', job.page.evaluate((o) => window.__audit.scan(o), { shot: 'data:image/png;base64,' + buf.toString('base64'), terms: !!opts.terms }));
   let file = null;
   if (res.findings.length) {
     file = join(out, 'shots', `${String(++shotN).padStart(4, '0')}_${scene}_${job.vp}_${label.replace(/[^\w一-鿿-]+/g, '_')}.png`);

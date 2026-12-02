@@ -612,7 +612,7 @@ export function DistrictsPanel() {
     <Section title={t('panels.districts.title')} icon="trust" tone="good" hint={t('panels.districts.hint')}>
       <div className="district-grid">
         {ds.map((d) => (
-          <button key={d.id} className="card district-card" onClick={() => open({ kind: 'district', district: d.id })} style={d.owned ? undefined : { opacity: 0.6 }}>
+          <button key={d.id} className="card district-card" onClick={() => open({ kind: 'district', district: d.id })} style={d.owned ? undefined : { opacity: 0.6 }} data-inactive={d.owned ? undefined : true}>
             <div className="row">
               <span className="swatch" style={{ background: WASH[d.id % WASH.length] }} />
               <h3 className="grow ellipsis" style={{ fontSize: 17 }}>

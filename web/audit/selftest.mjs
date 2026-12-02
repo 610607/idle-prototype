@@ -79,6 +79,17 @@ try {
   let fs = await scan(p);
   expect('1 看得清：导航键的字改成浅色', has(fs, 'contrast', (f) => f.where.includes('nav-name')) && !has(clean, 'contrast', (f) => f.where.includes('nav-name')));
   await st1.evaluate((e) => e.remove());
+  // 1(b) 表面登记：一块没登记成纸的浅底卡片（issue 2 的开局卡那样），里面的字用墨色变量
+  await p.evaluate(() => {
+    const a = document.createElement('div');
+    a.id = 'audit-bad-s';
+    Object.assign(a.style, { position: 'fixed', left: '20px', top: '120px', padding: '8px', background: '#e5d8bc', zIndex: 999 });
+    a.innerHTML = '<span style="color: var(--ink)">巡检自检浅底</span>';
+    document.body.appendChild(a);
+  });
+  fs = await scan(p);
+  expect('1 看得清：浅底没登记成纸', has(fs, 'contrast', (f) => f.kind === 'surface' && f.where.includes('div')) && !has(clean, 'contrast', (f) => f.kind === 'surface'));
+  await p.evaluate(() => document.getElementById('audit-bad-s').remove());
 
   // 2 点得到：一条不透明的横条盖在导航键上（点不到），一条点得穿的盖在上面（看不见）
   await p.evaluate(() => {

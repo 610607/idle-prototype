@@ -642,10 +642,10 @@ function BuildBlock({ t }: { t: TileView }) {
       {/* 重摆: a facility here can go into the depot; one from the depot can come onto homes. Free. */}
       {current !== 'housing' && current !== 'none' && !t.alert && shows(view, 'layout') ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
-          <button onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</button>
-          <button onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</button>
+          <button className="btn small" onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</button>
+          <button className="btn small" onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</button>
           <button
-            className={t.pinned ? 'btn primary' : undefined}
+            className={t.pinned ? 'btn small primary' : 'btn small'}
             title={tr('tile.layout.pin_hint')}
             onClick={() => run({ cmd: 'pin_building', tile: t.i, on: !t.pinned }, tr(t.pinned ? 'tile.layout.unpinned' : 'tile.layout.pinned'))}
           >
@@ -658,7 +658,7 @@ function BuildBlock({ t }: { t: TileView }) {
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <span className="small muted">{tr('tile.layout.depot')}</span>
           {[...new Set(view.depot)].map((id) => (
-            <button key={id} onClick={() => run({ cmd: 'place_building', tile: t.i, facility: id }, tr('tile.layout.placed'))}>
+            <button key={id} className="btn small" onClick={() => run({ cmd: 'place_building', tile: t.i, facility: id }, tr('tile.layout.placed'))}>
               {tr('tile.layout.place', { name: facilities.find((f) => f.id === id)?.name ?? id })}
             </button>
           ))}

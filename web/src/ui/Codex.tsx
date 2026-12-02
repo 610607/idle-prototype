@@ -114,7 +114,7 @@ export function ReactionLedger() {
             <div className="row wrap" style={{ gap: 3 }}>
               {gr.rows.map((r) => (
                 <Term key={r.id} id={r.known ? r.term : gr.term} plain>
-                  <span className={'chip rx-chip' + (r.known ? '' : ' unseen') + (r.by ? ' second' : '') + ((r.hits ?? 0) > 0 ? '' : ' ledger-idle')}>
+                  <span className={'chip rx-chip' + (r.known ? '' : ' unseen') + (r.by ? ' second' : '') + ((r.hits ?? 0) > 0 ? '' : ' ledger-idle')} data-inactive={(r.hits ?? 0) > 0 ? undefined : true}>
                     <span className="chip-name">{r.known ? r.name : t('term.rx_unknown')}</span>
                     {(r.hits ?? 0) > 0 ? <span className="num">×{r.hits}</span> : null}
                   </span>

@@ -321,7 +321,7 @@ function TagWord({ def }: { def: TagDef }) {
     );
   }
   return (
-    <span className="term tag-word" style={{ color: tagFill(def.id) }} {...opener(`tag.${def.id}`, !inCard)}>
+    <span className="term tag-word" style={{ color: tagInk(def.id) }} {...opener(`tag.${def.id}`, !inCard)}>
       <Icon id={def.icon} size={14} />
       {def.name}
     </span>
@@ -486,6 +486,12 @@ export function tagColor(tag: Tag): string {
 /** A tag plate's fill: the tag's colour, darkened for light lettering (`--tagfill-<id>`). */
 function tagFill(tag: Tag): string {
   return `var(--tagfill-${tag}, var(--tagfill-origin))`;
+}
+
+/** A tag's name written in a sentence: its colour pulled toward the surface's ink (docs/design-v2-ui.md
+ *  第十三节), darker on paper and lighter on stone, so it reads on either. */
+function tagInk(tag: Tag): string {
+  return `color-mix(in srgb, ${tagFill(tag)} 70%, var(--ink))`;
 }
 
 /**

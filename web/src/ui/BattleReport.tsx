@@ -221,7 +221,7 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
   const tone = pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good';
   const shield = u.alive ? Math.max(0, u.shield) : 0;
   return (
-    <div className={cls}>
+    <div className={cls} data-inactive={u.alive ? undefined : true}>
       <div className="row" style={{ gap: 4 }}>
         <Icon id={u.icon} />
         <span className="grow ellipsis">

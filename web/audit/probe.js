@@ -152,6 +152,8 @@
     const r = t.rects[0];
     const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
     if (x < 0 || y < 0 || x >= VW() || y >= VH()) return false;
+    // 压在调试界面下面的字：截图取的底色是调试键的，不考。
+    if (document.elementsFromPoint(x, y)[0]?.closest(DEBUG)) return false;
     const top = topPainter(x, y);
     return !top || related(top, t.el) || t.el.contains(top) || top.contains(t.el);
   };
@@ -219,9 +221,13 @@
   };
 
   // ---------------------------------------------------------------- 1 看得清
+  /** 有意整体调淡的禁用态：原生的 :disabled、aria-disabled，和网页标明的 data-inactive（倒下的单位、
+   *  到不了的站、还没碰出的反应）。WCAG 也不要求停用的控件过对比度。只豁免这几个明确的标记。 */
+  const INACTIVE = ':disabled, [aria-disabled=true], [data-inactive]';
   function contrast(texts, out) {
     for (const t of texts) {
       if (!onTop(t)) continue;
+      if (t.el.closest(INACTIVE)) continue;
       // 滚到一半、露出一截的字（在滚动区边上）不考：底色取的是边框。
       const vis = visiblePart(t.el, t.box);
       if (!vis || vis.b - vis.t < (t.box.bottom - t.box.top) * 0.9 || vis.r - vis.l < (t.box.right - t.box.left) * 0.9) continue;
@@ -250,6 +256,34 @@
           hard: cr < 3,
           rect: t.box,
         });
+    }
+  }
+
+  /** 1(b) 表面登记：字底下最近一块自己铺了底的东西，浅底的必须登记成纸（--surface: paper），暗底的
+   *  登记成石（docs/design-v2-ui.md 第十三节）。登记了才拿得到配这种底的墨色：没登记的浅底就会沿用
+   *  外面暗底的浅字（issue 2 那种）。九宫格看贴图（羊皮纸、骨白是浅，石、龛、朱砂是深）。 */
+  const LIGHT_ART = /parchment|bone/;
+  const DARK_ART = /stone|niche|seal/;
+  function surfaces(texts, out) {
+    const seen = new Set();
+    for (const t of texts) {
+      for (let e = t.el; e && e.nodeType === 1 && e !== document.documentElement; e = e.parentElement) {
+        const s = getComputedStyle(e);
+        const art = s.borderImageSource && s.borderImageSource !== 'none' ? s.borderImageSource : '';
+        const bg = parseColor(s.backgroundColor);
+        let tone = null;
+        if (art) tone = LIGHT_ART.test(art) ? 'paper' : DARK_ART.test(art) ? 'stone' : null;
+        else if (bg && bg.a >= 0.5) {
+          const l = lum(bg);
+          tone = l > 0.4 ? 'paper' : l < 0.12 ? 'stone' : null;
+        } else if (s.backgroundImage === 'none') continue;
+        if (seen.has(e)) break;
+        seen.add(e);
+        const said = s.getPropertyValue('--surface').trim();
+        if (tone && said !== tone && !e.closest(DEBUG))
+          out.push({ check: 'contrast', kind: 'surface', where: where(e), text: t.text.slice(0, 24), detail: `${tone === 'paper' ? '浅' : '暗'}底的东西没登记成${tone === 'paper' ? '纸' : '石'}（--surface 是 ${said || '空'}）：字会拿错墨色`, ink: 'surface', hard: true });
+        break;
+      }
     }
   }
 
@@ -500,6 +534,7 @@
       forcePointer(false);
       forcePointer(true);
       contrast(topTexts, out);
+      surfaces(topTexts, out);
       forcePointer(false);
       const n = reach(out);
       clip(texts, out);

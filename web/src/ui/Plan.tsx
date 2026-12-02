@@ -282,7 +282,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
         {k || gap.length ? (
           <div className="route-gap">
             {gap.map((x) => (
-              <div key={x.tile} className={'route-pass' + (past || x.hp_pct === undefined ? ' unreach' : '')}>
+              <div key={x.tile} className={'route-pass' + (past || x.hp_pct === undefined ? ' unreach' : '')} data-inactive={past || x.hp_pct === undefined || undefined}>
                 <span className="tiny faint">{x.label}</span>
                 {x.passed?.map((r) => (
                   <ReactionChip key={r.id} term={r.term} name={r.name} icon={tagDef(game, r.tag)?.icon} />
@@ -292,7 +292,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
             ))}
           </div>
         ) : null}
-        <button className={'route-station' + (unreach ? ' unreach' : '') + (fell ? ' fell' : '') + (sel?.tile === st.tile ? ' on' : '')} aria-pressed={sel?.tile === st.tile} onClick={() => pick(st.tile)}>
+        <button className={'route-station' + (unreach ? ' unreach' : '') + (fell ? ' fell' : '') + (sel?.tile === st.tile ? ' on' : '')} aria-pressed={sel?.tile === st.tile} data-inactive={unreach || undefined} onClick={() => pick(st.tile)}>
           <span className="route-st-head">
             {st.pin ? <span className="plan-pin">{st.pin}</span> : <span className="route-dot" aria-hidden />}
             <b className="ellipsis">{st.label}</b>
