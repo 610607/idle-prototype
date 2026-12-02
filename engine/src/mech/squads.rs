@@ -34,7 +34,10 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
     if members.len() > b.squad_size {
         return Err(t!("err.squad_full", n = b.squad_size));
     }
-    for m in members {
+    for (i, m) in members.iter().enumerate() {
+        if members[..i].contains(m) {
+            return Err(t!("err.squad_duplicate"));
+        }
         if state.op(*m).is_none() {
             return Err(t!("err.no_op"));
         }

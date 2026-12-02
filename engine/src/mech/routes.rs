@@ -1404,9 +1404,15 @@ pub fn take_pending(state: &mut GameState, squad: u32) {
     let Some(held) = state.squad_mut(squad).and_then(|s| s.pending.take()) else {
         return;
     };
+    // Older saves may hold the same operative twice. Keep the first eligible occurrence.
+    let mut seen = std::collections::BTreeSet::new();
     let members: Vec<u32> = held
         .into_iter()
-        .filter(|m| state.op(*m).is_some() && out_with(state, *m).is_none_or(|o| o == squad))
+        .filter(|m| {
+            seen.insert(*m)
+                && state.op(*m).is_some()
+                && out_with(state, *m).is_none_or(|o| o == squad)
+        })
         .take(balance().squad_size)
         .collect();
     let old: Vec<u32> = state.cycle.members(squad).collect();
