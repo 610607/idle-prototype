@@ -711,7 +711,7 @@ function TodoLine() {
 }
 
 function ActionRefusal({ why, shortfall }: { why?: string; shortfall?: Resources }) {
-  return shortfall ? <Cost cost={shortfall} shortfall /> : <Said text={why ?? ''} />;
+  return shortfall ? <span className="bar-shortfall"><Cost cost={shortfall} shortfall /></span> : <Said text={why ?? ''} />;
 }
 
 /** The action bar: the selected tile's one main action with its preview and one button to do it.
@@ -736,9 +736,11 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   let text: ReactNode;
   let sub: ReactNode = null;
   let tone = '';
+  let tileAction = false;
   let button: ReactNode = null;
   const tLink = <TileLink r={tile.ref} tile={tile.i} />;
   if (tile.claimable && shows(view, 'claim')) {
+    tileAction = true;
     const dry = game.dryRun({ cmd: 'claim', tile: tile.i });
     text = tn('shell.bar.claim', { tile: tLink });
     const price = tile.enclave_price ?? view.claim_price;
@@ -783,6 +785,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       </>
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {
+    tileAction = true;
     // A building here: its name and level, and what it puts on a squad passing it (the plate's
     // card says the rest). An empty plot: it can be built on.
     const facRef = tile.usage && tile.usage !== 'none' && tile.usage !== 'housing' ? (tile.usage_ref ?? cardRef(g, `facility.${tile.usage}`, view)) : undefined;
@@ -794,11 +797,11 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
           : tile.usage && tile.usage !== 'none'
             ? (facilityDef(game, tile.usage)?.name ?? tile.usage)
             : null;
-    text = !name
-      ? tn('shell.bar.build', { tile: tLink })
-      : tile.upgrade && tile.upgrade.max > 1
-        ? tn('shell.bar.building_lv', { tile: tLink, name, level: tile.upgrade.level })
-        : tn('shell.bar.building', { tile: tLink, name });
+    const sep = <span className="bar-title-sep" aria-hidden="true">{t('shell.bar.separator')}</span>;
+    const titleParts = { tile: tLink, sep, name: <span className="bar-title-name">{name ?? t('shell.bar.build_hint')}</span> };
+    text = name && tile.upgrade && tile.upgrade.max > 1
+      ? tn('shell.bar.building_lv', { ...titleParts, level: <span>{t('shell.bar.level', { level: tile.upgrade.level })}</span> })
+      : tn('shell.bar.building', titleParts);
     sub = name ? <BuildingPass tile={tile.i} /> : <TileTagsBrief tile={tile.i} />;
     button = (
       <button className="bar-go" data-primary onClick={onMore}>
@@ -828,7 +831,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     }
   }
   return (
-    <div className={'actionbar ' + tone}>
+    <div className={'actionbar ' + tone + (tileAction ? ' tile-actionbar' : '')}>
       <button className={'bar-plus' + (more ? ' on' : '')} onClick={onMore} aria-expanded={more} aria-label={t('shell.bar.more')} title={t('shell.bar.more')}>
         <Icon id={more ? 'close' : 'plus'} size={16} />
       </button>

@@ -365,6 +365,28 @@
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) continue;
       const base = { check: 'primary', where: where(el), text: textOf(el) };
+      const bar = el.closest('.tile-actionbar');
+      if (bar) {
+        const centered = (items) => {
+          const centers = Array.from(items, (item) => {
+            const box = item.getBoundingClientRect();
+            return (box.top + box.bottom) / 2;
+          });
+          return centers.every((y) => Math.abs(y - centers[0]) <= 1);
+        };
+        if (!centered(bar.querySelectorAll('.bar-title > *')))
+          out.push({ ...base, kind: 'title-alignment', detail: '底栏标题未在同一行居中对齐' });
+        const cost = bar.querySelector('.bar-shortfall .row');
+        if (cost) {
+          const items = Array.from(cost.children);
+          const needed = items.reduce((w, item) => w + item.getBoundingClientRect().width, 0)
+            + Math.max(0, items.length - 1) * parseFloat(getComputedStyle(cost).columnGap);
+          if (needed <= cost.getBoundingClientRect().width && !centered(items))
+            out.push({ ...base, kind: 'shortfall-alignment', detail: '底栏缺口放得下却没有在同一行居中对齐' });
+        }
+        if (r.width < 64 || r.height < 44)
+          out.push({ ...base, kind: 'touch-size', detail: '底栏主操作没有保留最小触区' });
+      }
       if (r.left < -1 || r.top < -1 || r.right > VW() + 1 || r.bottom > VH() + 1) {
         out.push({ ...base, kind: 'offscreen', detail: '主操作有一部分在屏幕外，要滚动才点得到' });
         continue;
