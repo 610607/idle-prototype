@@ -1,0 +1,273 @@
+{
+  "defaults": {
+    "size": [
+      74,
+      60
+    ],
+    "zoom": 1.28,
+    "rig": "terrain",
+    "yaw": 45,
+    "pitch": 30,
+    "offset": -3
+  },
+  "items": [
+    {
+      "id": "slab-dist1",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "cloth-olive",
+        "3": "cloth-black",
+        "4": "cloth-teal",
+        "5": "brass"
+      }
+    },
+    {
+      "id": "slab-dist2",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "leather",
+        "3": "cloth-black",
+        "4": "brass",
+        "5": "brass"
+      }
+    },
+    {
+      "id": "slab-wild",
+      "parts": [
+        "base-cliff"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "stone",
+        "3": "cloth-black"
+      }
+    },
+    {
+      "id": "slab-rift",
+      "parts": [
+        "base-cliff",
+        "fx-rift-vein"
+      ],
+      "slots": {
+        "1": "cloth-black",
+        "2": "slate",
+        "3": "cloth-black",
+        "6": "glow-violet"
+      }
+    },
+    {
+      "id": "slab-fog",
+      "parts": [
+        "body-fog-ruin"
+      ],
+      "slots": {
+        "1": "cloth-black",
+        "2": "stone"
+      }
+    },
+    {
+      "id": "tok-clinic",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-cross"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "cloth-olive",
+        "3": "cloth-black",
+        "4": "cloth-white",
+        "5": "brass",
+        "6": "glow-red"
+      }
+    },
+    {
+      "id": "tok-work",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-gear"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "leather",
+        "3": "cloth-black",
+        "4": "cloth-black",
+        "5": "brass",
+        "6": "rust"
+      }
+    },
+    {
+      "id": "tok-power",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-bolt"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "leather",
+        "3": "cloth-black",
+        "4": "cloth-black",
+        "5": "brass",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "tok-guard",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-shield"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "cloth-olive",
+        "3": "cloth-black",
+        "4": "cloth-black",
+        "5": "brass",
+        "6": "steel"
+      }
+    },
+    {
+      "id": "tok-civic",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-plaque"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "cloth-olive",
+        "3": "cloth-black",
+        "4": "cloth-wine",
+        "5": "brass"
+      }
+    },
+    {
+      "id": "wax-seal",
+      "size": [
+        24,
+        24
+      ],
+      "zoom": 1,
+      "yaw": 0,
+      "pitch": 8,
+      "offset": 0,
+      "parts": [
+        "body-wax"
+      ],
+      "slots": {
+        "1": "cloth-wine",
+        "2": "brass"
+      }
+    },
+    {
+      "id": "pin-plus",
+      "size": [
+        18,
+        16
+      ],
+      "zoom": 1,
+      "yaw": 45,
+      "pitch": 30,
+      "offset": 0,
+      "parts": [
+        "body-pin-plus"
+      ],
+      "slots": {
+        "1": "glow-teal",
+        "2": "brass"
+      }
+    },
+    {
+      "id": "pin-minus",
+      "size": [
+        18,
+        16
+      ],
+      "zoom": 1,
+      "yaw": 45,
+      "pitch": 30,
+      "offset": 0,
+      "parts": [
+        "body-pin-minus"
+      ],
+      "slots": {
+        "1": "glow-red",
+        "2": "rust"
+      }
+    },
+    {
+      "id": "tok-house",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-house"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "cloth-olive",
+        "3": "cloth-black",
+        "4": "cloth-black",
+        "5": "brass",
+        "6": "brick"
+      }
+    },
+    {
+      "id": "tok-market",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-market"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "cloth-olive",
+        "3": "cloth-black",
+        "4": "cloth-white",
+        "5": "brass",
+        "6": "cloth-wine"
+      }
+    },
+    {
+      "id": "tok-archive",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-book"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "leather",
+        "3": "cloth-black",
+        "4": "cloth-indigo",
+        "5": "brass",
+        "6": "bone"
+      }
+    },
+    {
+      "id": "tok-hq",
+      "parts": [
+        "base-cliff",
+        "gear-rim-city",
+        "sign-hq"
+      ],
+      "slots": {
+        "1": "stone",
+        "2": "cloth-olive",
+        "3": "cloth-black",
+        "4": "cloth-indigo",
+        "5": "brass"
+      }
+    }
+  ]
+}

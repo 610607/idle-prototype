@@ -1,0 +1,14 @@
+{
+ "defaults": { "size": 16, "rig": "token", "yaw": 18, "pitch": 18 },
+ "items": [
+  { "id": "react-short-circuit", "parts": ["body-erosion", "gear-shock", "fx-burst"] },
+  { "id": "react-lock-on", "parts": ["body-mark", "gear-shock", "fx-burst"] },
+  { "id": "react-fester", "parts": ["body-erosion", "gear-mark", "fx-burst"] },
+  { "id": "react-conductive-armor", "parts": ["body-fortify", "gear-shock", "fx-burst"] },
+  { "id": "react-rust-through", "parts": ["body-fortify", "gear-erosion", "fx-burst"] },
+  { "id": "react-overheat", "parts": ["body-overload", "gear-shock", "fx-burst"] },
+  { "id": "react-works-by-market", "parts": ["body-lot", "gear-lot", "fx-link"], "slots": { "1": "brick", "2": "cloth-wine" }, "pitch": 30 },
+  { "id": "react-academic-2", "parts": ["body-stack-4"], "slots": { "1": "cloth-indigo" }, "pitch": 30 },
+  { "id": "react-old-plot", "parts": ["body-ghost"], "pitch": 26 }
+ ]
+}

@@ -14,9 +14,12 @@ const KINDS = {
   icon: { dir: 'icons/pixel', ext: '.txt', spec: () => '16x16' },
   board: { dir: 'web/src/assets/board', ext: '.png', spec: pngSize },
   ui: { dir: 'web/src/assets/ui', ext: '.png', spec: pngSize },
-  portrait: { dir: null, ext: '.png', spec: () => null },
+  // 美术分支出的图（art/out/，做法见 art/README.md）。棋盘和界面贴图的在用版本是拷到 web/src/assets/ 的那一份，上面已登记。
+  portrait: { dir: 'art/out/portraits', ext: '.png', spec: pngSize },
+  seal: { dir: 'art/out/terrain', ext: '.png', prefix: 'tok-', spec: pngSize },
+  reaction: { dir: 'art/out/reactions', ext: '.png', spec: pngSize },
 };
-const STATUS = ['ready', 'placeholder', 'borrowed', 'missing'];
+const STATUS = ['ready', 'unwired', 'placeholder', 'borrowed', 'missing'];
 const FIELDS = ['id', 'kind', 'status', 'spec', 'file', 'stand_in', 'wants', 'used_in', 'source', 'note'];
 
 function pngSize(p) {
@@ -41,7 +44,7 @@ function onDisk() {
   for (const [kind, k] of Object.entries(KINDS)) {
     if (!k.dir) continue;
     for (const n of fs.readdirSync(path.join(root, k.dir)).sort()) {
-      if (!n.endsWith(k.ext)) continue;
+      if (!n.endsWith(k.ext) || (k.prefix && !n.startsWith(k.prefix))) continue;
       const rel = `${k.dir}/${n}`;
       out.set(rel, { id: `${kind}/${n.slice(0, -k.ext.length)}`, kind, file: rel, spec: k.spec(path.join(root, rel)) });
     }
@@ -81,7 +84,7 @@ if (cmd === 'scan') {
     if (!KINDS[a.kind] || !reg.kinds[a.kind]) errs.push(`${a.id}：不认识的种类 ${a.kind}`);
     else if (!a.id.startsWith(a.kind + '/')) errs.push(`${a.id}：id 要以“${a.kind}/”开头`);
     if (!STATUS.includes(a.status)) errs.push(`${a.id}：不认识的状态 ${a.status}`);
-    const has = a.status === 'ready' || a.status === 'placeholder';
+    const has = a.status === 'ready' || a.status === 'placeholder' || a.status === 'unwired';
     if (has && !a.file) errs.push(`${a.id}：${a.status} 的素材要写 file`);
     if (!has && a.file) errs.push(`${a.id}：${a.status} 的素材还没有自己的文件，不该写 file`);
     if (a.file) {
@@ -100,7 +103,7 @@ if (cmd === 'scan') {
   for (const d of disk.values()) if (!byFile.has(d.file)) errs.push(`没登记的素材文件：${d.file}（先在 art/registry.json 登记，或跑 node scripts/art.mjs scan --write）`);
   for (const e of errs) console.error(e);
   const n = (s) => reg.assets.filter((a) => a.status === s).length;
-  console.log(`素材 ${reg.assets.length} 个：到位 ${n('ready')}，临时顶着 ${n('placeholder')}，借用 ${n('borrowed')}，缺 ${n('missing')}`);
+  console.log(`素材 ${reg.assets.length} 个：到位 ${n('ready')}，画好没接 ${n('unwired')}，临时顶着 ${n('placeholder')}，借用 ${n('borrowed')}，缺 ${n('missing')}`);
   process.exit(errs.length ? 1 : 0);
 } else {
   console.error('用法：node scripts/art.mjs check | todo | scan [--write]');
