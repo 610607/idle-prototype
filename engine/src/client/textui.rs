@@ -1721,6 +1721,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         if !r.offers.is_empty() && opts.research {
             line(&mut o, t!("cli.board.offers"));
         }
+        line(&mut o, codex_found(&r.found));
         routine_lines(&mut o, &e.routine());
     }
     if v.shows(System::Armory) {
@@ -2483,8 +2484,22 @@ fn tile_card(
 }
 
 /// 反应图鉴：这一局在用的反应表，按场合分组，每一行下面是现有已知联动。
-fn codex_lines(o: &mut String, g: &crate::client::glossary::Glossary) {
+/// 图鉴的计数：战斗里的基本表和研究加的分开数（和网页图鉴的抬头同一处来的数）。
+fn codex_found(f: &crate::client::view::CodexTally) -> String {
+    let base = t!("cli.board.codex_found", found = f.found, total = f.total);
+    if f.research_total == 0 {
+        return base;
+    }
+    base + &t!(
+        "cli.board.codex_found_research",
+        found = f.research_found,
+        total = f.research_total
+    )
+}
+
+fn codex_lines(o: &mut String, e: &Engine, g: &crate::client::glossary::Glossary) {
     line(o, t!("cli.term.codex"));
+    line(o, codex_found(&crate::client::view::codex_tally(&e.state)));
     for at in g.terms.iter().filter(|x| x.kind == "at") {
         line(o, t!("cli.term.group", name = at.name));
         for gr in &at.groups {
@@ -2517,7 +2532,7 @@ pub fn term(e: &Engine, q: &str) -> String {
         return o;
     }
     if q == t!("cli.term.codex_word") || q == "codex" {
-        codex_lines(&mut o, &g);
+        codex_lines(&mut o, e, &g);
         return o;
     }
     match g.find(q) {

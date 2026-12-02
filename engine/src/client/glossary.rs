@@ -1274,6 +1274,29 @@ mod tests {
         }
     }
 
+    /// 图鉴的计数（视图里的 `CodexTally`，网页和文字版都读它）和图鉴里“战斗里”两组的行对得上。
+    #[test]
+    fn the_codex_tally_counts_the_battle_groups_apart() {
+        let e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        let g = glossary(&e.state);
+        let rows = |research: bool| -> Vec<&RowView> {
+            g.terms
+                .iter()
+                .filter(|x| x.kind == "at")
+                .flat_map(|x| &x.groups)
+                .filter(|gr| gr.at == Occasion::Target && gr.research == research)
+                .flat_map(|gr| &gr.rows)
+                .collect()
+        };
+        let (base, added) = (rows(false), rows(true));
+        let f = crate::client::view::codex_tally(&e.state);
+        assert_eq!(f.total, base.len());
+        assert_eq!(f.found, base.iter().filter(|r| r.known).count());
+        assert_eq!(f.research_total, added.len());
+        assert_eq!(f.research_found, added.iter().filter(|r| r.known).count());
+        assert!(f.total > 0 && f.found < f.total);
+    }
+
     /// 每条反应都有联动：战斗行两边（或同一个标签一边），城市行按它的形状；“凑得出”只在每边
     /// 都有眼下就在的东西时说。
     #[test]

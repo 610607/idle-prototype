@@ -168,6 +168,8 @@
   "cli.board.offers": "  三选一等你挑（见菜单）",
   "cli.board.codex_seen": "  {a}+{b} =「{name}」：{text}（本轮{n}次）",
   "cli.board.codex_rumor": "  ？+？ 未点亮，传闻：{text}",
+  "cli.board.codex_found": "图鉴：战斗里已发现 {found}/{total}",
+  "cli.board.codex_found_research": "；研究加的已发现 {found}/{total}",
   "cli.routine.title": "[本局套路]（两种标签在同一个敌人身上相遇时起反应；按现在的编队、条令和还会碰上的敌人算）",
   "cli.routine.none": "  现在的编队还凑不出成形的反应",
   "cli.routine.formed": "  成形「{name}」{a}+{b}：{text}（本轮{n}次，累计{total}次）",

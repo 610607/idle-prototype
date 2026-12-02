@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { t } from '../i18n';
 import type { GlossaryRow } from '../types';
-import { Section } from './common';
+import { Section, useCtx } from './common';
 import { DoctrineLink, LinksView, RowTags, Term, TermText, useGlossary } from './Term';
 
 // ---------------------------------------------------------------------------
@@ -17,14 +17,13 @@ const KIND_KEY = { meet: 'codex.kind.meet', give: 'codex.kind.give', stack: 'cod
 
 export function CodexPanel({ open: start }: { open?: string }) {
   const g = useGlossary();
+  const { view } = useCtx();
   const [open, setOpen] = useState<string | null>(start ?? null);
   const groups = g.terms.filter((x) => x.kind === 'at' && x.groups?.length);
-  // The battle rows counted apart: the base table, and the second-stage rows research added.
-  const battle = groups.flatMap((x) => x.groups!).filter((gr) => gr.at === 'target');
-  const base = battle.filter((gr) => !gr.research).flatMap((gr) => gr.rows);
-  const added = battle.filter((gr) => gr.research).flatMap((gr) => gr.rows);
-  const count = (rows: GlossaryRow[]) => ({ found: rows.filter((r) => r.known).length, total: rows.length });
-  const hint = added.length ? `${t('codex.hint', count(base))}${t('panels.sep.list')}${t('codex.hint_research', count(added))}` : t('codex.hint', count(base));
+  // The battle rows counted apart by the engine: the base table, and the rows research added.
+  const f = view.research?.found;
+  const base = t('codex.hint', { found: f?.found ?? 0, total: f?.total ?? 0 });
+  const hint = f?.research_total ? `${base}${t('panels.sep.list')}${t('codex.hint_research', { found: f.research_found, total: f.research_total })}` : base;
   return (
     <Section id="codex-panel" title={t('codex.title')} icon="trait-book" tone="rift" hint={hint}>
       <div className="tiny faint" style={{ marginBottom: 6 }}>

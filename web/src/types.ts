@@ -832,8 +832,18 @@ export interface ResearchView {
    *  more; this only decides whether the "start from the hub" hint shows. */
   reactions_on: boolean;
   codex: CodexEntry[];
+  /** The battle table seen so far, the base rows and the ones research added apart (engine
+   *  `client/view.rs` `CodexTally`). */
+  found: CodexTally;
   known: number;
   total: number;
+}
+
+export interface CodexTally {
+  found: number;
+  total: number;
+  research_found: number;
+  research_total: number;
 }
 
 /** 军械: one track, its level and what the next press does. */

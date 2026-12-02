@@ -1066,8 +1066,36 @@ pub struct ResearchView {
     /// Whether the reaction table is switched on (the hub doctrine is held).
     pub reactions_on: bool,
     pub codex: Vec<CodexEntry>,
+    /// How much of the battle table (战斗里) has been set off, the base rows and the ones research
+    /// added counted apart (the codex's head: 战斗里已发现 a/b；研究加的已发现 c/d).
+    pub found: CodexTally,
     pub known: usize,
     pub total: usize,
+}
+
+/// Rows of this cycle's battle table seen at least once (ever, `Org::codex`) out of all of them:
+/// the base table, and the second-stage rows research added.
+#[derive(Serialize, Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CodexTally {
+    pub found: usize,
+    pub total: usize,
+    pub research_found: usize,
+    pub research_total: usize,
+}
+
+pub fn codex_tally(state: &GameState) -> CodexTally {
+    let mut x = CodexTally::default();
+    for r in crate::mech::reactions::rows(&state.cycle, crate::data::Occasion::Target) {
+        let seen = state.org.codex.get(&r.id).copied().unwrap_or(0) > 0;
+        let (found, total) = if r.by_research() {
+            (&mut x.research_found, &mut x.research_total)
+        } else {
+            (&mut x.found, &mut x.total)
+        };
+        *total += 1;
+        *found += seen as usize;
+    }
+    x
 }
 
 pub(crate) fn tag_chip(t: crate::data::Tag) -> TagChip {
@@ -1146,6 +1174,7 @@ pub fn research_view(state: &GameState) -> ResearchView {
                 }
             })
             .collect(),
+        found: codex_tally(state),
         known: state.org.known_doctrines.len(),
         total: c.doctrines.len(),
     }
