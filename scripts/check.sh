@@ -34,6 +34,9 @@ else
 fi
 step tsc npx tsc --noEmit -p .
 # 网页巡检的快检（docs/web-audit.md）：问题比 web/audit/baseline.json 多就失败。
-step audit node audit/run.mjs --quick
+# CHECK_NO_AUDIT=1 时跳过（自动检查里巡检单独跑一个只作参考的任务）。
+if [ -z "$CHECK_NO_AUDIT" ]; then
+  step audit node audit/run.mjs --quick
+fi
 echo ALLDONE
 exit $fail

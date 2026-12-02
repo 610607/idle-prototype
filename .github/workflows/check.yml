@@ -1,0 +1,62 @@
+# 每个合并请求和 main 上的每次推送跑一遍整套检查（scripts/check.sh）。
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: wasm-bindgen（版本要和 engine/Cargo.lock 里的一致）
+        run: |
+          v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
+          cargo install wasm-bindgen-cli --version "$v" --locked
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: scripts/check.sh（不含网页巡检）
+        run: CHECK_NO_AUDIT=1 scripts/check.sh
+  audit:
+    # 网页巡检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: 浏览器
+        working-directory: web
+        run: |
+          pnpm add -D playwright
+          pnpm exec playwright install --with-deps chromium
+      - run: node audit/run.mjs --quick
+        working-directory: web
