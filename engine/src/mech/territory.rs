@@ -287,7 +287,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     crate::mech::medic::after_battle(state, &report);
     let mut rec = setup.input.clone();
     rec.record = true;
-    let rid = state.store_report(battle::simulate(&rec));
+    let rid = state.store_report(|| battle::simulate(&rec));
     if report.won() {
         let clinic = district.is_some_and(|d| {
             state.cycle.district_tiles(d).any(|x| {

@@ -341,8 +341,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
         if !forecasting {
             let mut rec = setup.input.clone();
             rec.record = true;
-            let full = battle::simulate(&rec);
-            let rid = state.store_report(full);
+            let rid = state.store_report(|| battle::simulate(&rec));
             let label = board::mention(tile);
             let lost = report
                 .lost_wave
