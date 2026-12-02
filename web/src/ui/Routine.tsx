@@ -1,17 +1,10 @@
-import { useMemo } from 'react';
-import { t } from '../i18n';
-import type { RoutineEntry, RoutineMark, RoutineSide, RoutineView } from '../types';
+import { useMemo, type ReactNode } from 'react';
+import { t, tn } from '../i18n';
+import type { Glossary, Ref, RoutineEntry, RoutineMark, RoutineSide, RoutineSource, RoutineView, View } from '../types';
 import { Section, TagChip, useCtx } from './common';
-import { ReactionChip, useGlossary } from './Term';
+import { cardRef, opRef, ReactionChip, RefChip, Said, squadRef, unitRef, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 
-// ---------------------------------------------------------------------------
-// 本局套路 (engine `mech/routine.rs`, `client/routine.rs`): the reactions this cycle's squads can
-// set off, who brings each half and what boosts it. The whole table, every occasion, is the codex
-// under it (`Codex.tsx`). What is half there and what would fill it is not shown: that would pick
-// for the player.
-
-/** The engine's 本局套路 (not part of the view: `Game.routine`), once per revision. */
 export function useRoutine(): RoutineView | null {
   const { game, view } = useCtx();
   const shown = !!view.research;
@@ -36,55 +29,147 @@ export function RoutinePanel() {
   );
 }
 
-function Entry({ e: engine, formed }: { e: RoutineEntry; formed?: boolean }) {
+function sourceRef(g: Glossary, view: View, src: RoutineSource): Ref | undefined {
+  const kind = src.kind === 'item' ? 'equip' : src.kind === 'weather' ? 'modifier' : src.kind;
+  return cardRef(g, `${kind}.${src.id}`, view);
+}
+
+function whoRef(view: View, who: string | null): Ref | undefined {
+  if (!who) return undefined;
+  const o = view.operatives.find((x) => x.name === who);
+  if (o) return opRef(view, o.id);
+  const c = view.candidates?.find((x) => x.op.name === who);
+  return c?.ref;
+}
+
+function SourceList({ sources }: { sources: RoutineSource[] }) {
+  const { view } = useCtx();
+  const g = useGlossary();
   const sep = t('research.routine.sep');
-  // Its name from the glossary: a reaction seen in a replay reads known here at once.
-  const row = reactionRows(useGlossary()).get(engine.id);
+  const clauseSep = t('research.routine.lack_sep');
+  // 按持有者分组，和引擎 grouped 的顺序一致，每一项都画成标准 RefChip
+  const groups: { who: string | null; items: RoutineSource[] }[] = [];
+  for (const s of sources) {
+    const last = groups[groups.length - 1];
+    if (last && last.who === s.who) last.items.push(s);
+    else groups.push({ who: s.who, items: [s] });
+  }
+  return (
+    <>
+      {groups.map((gr, k) => {
+        const wr = whoRef(view, gr.who);
+        return (
+          <span key={k} className="row wrap" style={{ display: 'inline-flex', gap: 3 }}>
+            {k > 0 ? <span>{clauseSep}</span> : null}
+            {gr.who ? (wr ? <RefChip r={wr} /> : <span>{gr.who}</span>) : null}
+            {gr.items.map((it, j) => {
+              const sr = sourceRef(g, view, it);
+              return (
+                <span key={it.kind + it.id + j} className="row" style={{ display: 'inline-flex', gap: 2 }}>
+                  {j > 0 ? <span>{sep}</span> : null}
+                  {sr ? <RefChip r={sr} /> : <span>{it.name}</span>}
+                </span>
+              );
+            })}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+function Entry({ e: engine, formed }: { e: RoutineEntry; formed?: boolean }) {
+  const { view } = useCtx();
+  const g = useGlossary();
+  const sep = t('research.routine.sep');
+  const row = reactionRows(g).get(engine.id);
   const e = row?.known && !engine.seen ? { ...engine, seen: true, name: row.name, text: row.effects.join(t('term.sep')) } : engine;
   const sides = [e.a, e.b].filter((s) => s.givers.length || s.foes.length);
   return (
     <div className={'card flat' + (formed ? '' : ' unseen')} style={{ minWidth: 0 }}>
       <div className="row wrap" style={{ gap: 4 }}>
-        <TagChip tag={e.a.tag.id} />
+        <TagChip r={e.a.tag.ref} tag={e.a.tag.id} />
         <span className="faint">+</span>
-        <TagChip tag={e.b.tag.id} />
+        <TagChip r={e.b.tag.ref} tag={e.b.tag.id} />
         <span className="faint">→</span>
         <ReactionChip term={`reaction.${e.id}`} name={e.name} known={e.seen} />
         <span className="grow" />
         {e.seen ? <span className="tiny muted num">{t('research.codex.counts', { cycle: e.this_cycle, total: e.total })}</span> : null}
       </div>
       {sides.length ? (
-        <div className="stack small" style={{ gap: 2, marginTop: 4 }}>
+        <div className="stack small" style={{ gap: 4, marginTop: 4 }}>
           {sides.map((s, k) => (
             <Side key={`${s.tag.id}:${k}`} s={s} sep={sep} />
           ))}
         </div>
       ) : null}
-      {e.boosts.length ? <div className="small good" style={{ marginTop: 2 }}>{t('research.routine.boosts', { list: e.boosts_grouped.join(t('research.routine.lack_sep')) })}</div> : null}
-      {formed && e.squads.length > 1 ? <div className="tiny faint">{t('research.routine.squads', { names: e.squads.join(sep) })}</div> : null}
+      {e.boosts.length ? (
+        <div className="row wrap small good" style={{ marginTop: 2, gap: 4 }}>
+          {tn('research.routine.boosts', { list: <SourceList sources={e.boosts} /> })}
+        </div>
+      ) : null}
+      {formed && e.squads.length > 1 ? (
+        <div className="row wrap tiny faint" style={{ gap: 4 }}>
+          {tn('research.routine.squads', {
+            names: e.squads.map((sn, k) => {
+              const sq = view.squads.find((x) => x.name === sn);
+              const sr = sq ? squadRef(view, sq.id) : undefined;
+              return (
+                <span key={sn}>
+                  {k > 0 ? sep : null}
+                  {sr ? <RefChip r={sr} /> : sn}
+                </span>
+              );
+            }),
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
 
 function Side({ s, sep }: { s: RoutineSide; sep: string }) {
-  // One clause per person (their things joined by the engine), then the foes that carry it.
-  const who = [...s.grouped];
-  if (s.foes.length) who.push(t('research.routine.foes', { names: s.foes.join(sep) }));
+  const { view } = useCtx();
+  const g = useGlossary();
+  const parts: ReactNode[] = [];
+  if (s.givers.length) parts.push(<SourceList key="g" sources={s.givers} />);
+  if (s.foes.length) {
+    parts.push(
+      <span key="f" className="row wrap" style={{ display: 'inline-flex', gap: 3 }}>
+        {tn('research.routine.foes', {
+          names: s.foes.map((fn, k) => {
+            const er = unitRef(g, view, fn, 'enemy');
+            return (
+              <span key={fn}>
+                {k > 0 ? sep : null}
+                {er ? <RefChip r={er} /> : fn}
+              </span>
+            );
+          }),
+        })}
+      </span>,
+    );
+  }
   return (
-    <div style={{ overflowWrap: 'anywhere' }}>
-      <span className="faint">{t('research.routine.gives', { tag: s.tag.name })}</span> {who.join(t('research.routine.lack_sep'))}
+    <div className="row wrap" style={{ gap: 4, overflowWrap: 'anywhere' }}>
+      <span className="faint">{tn('research.routine.gives', { tag: <TagChip r={s.tag.ref} tag={s.tag.id} /> })}</span>
+      {parts.map((p, k) => (
+        <span key={k} className="row wrap" style={{ display: 'inline-flex', gap: 3 }}>
+          {k > 0 ? <span>{t('research.routine.lack_sep')}</span> : null}
+          {p}
+        </span>
+      ))}
     </div>
   );
 }
 
-/** The small marks a candidate carries: 加强 one of this cycle's formed routines. */
 export function RoutineMarks({ marks }: { marks?: RoutineMark[] }) {
   if (!marks?.length) return null;
   return (
     <span className="row wrap" style={{ gap: 4 }}>
       {marks.map((m) => (
         <span key={m.kind + m.reaction} className="chip">
-          {m.label}
+          <Said text={m.label} />
         </span>
       ))}
     </span>

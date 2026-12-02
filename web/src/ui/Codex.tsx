@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { t } from '../i18n';
 import type { GlossaryRow } from '../types';
 import { Section, useCtx } from './common';
-import { DoctrineLink, LinksView, RowTags, Term, TermText, useGlossary } from './Term';
+import { cardRef, LinksView, ReactionChip, RefChip, RowTags, Said, Term, useGlossary } from './Term';
 
 // ---------------------------------------------------------------------------
 // 反应图鉴 (docs/design-v2-one-vocabulary.md): every row of this cycle's reaction table, grouped by
@@ -52,27 +52,39 @@ export function CodexPanel({ open: start }: { open?: string }) {
 
 function CodexRow({ row, open, onPick }: { row: GlossaryRow; open: boolean; onPick: () => void }) {
   const g = useGlossary();
+  const { view } = useCtx();
   const links = open ? g.terms.find((x) => x.id === row.term)?.links : undefined;
+  const docRef = row.by ? (row.by.doctrine_ref ?? cardRef(g, row.by.doctrine, view)) : undefined;
   return (
     <div className={'codex-row' + (open ? ' open' : '') + (row.known ? '' : ' unseen') + (row.by && !row.by.held ? ' off' : '')}>
       <button className="list-item codex-pick" aria-expanded={open} onClick={onPick}>
         <span className="row wrap grow codex-sum" style={{ gap: 3 }}>
           <RowTags tags={row.tags} />
           <span className="faint">→</span>
-          <span className={'chip rx-chip' + (row.known ? '' : ' unseen') + (row.by ? ' second' : '')}>
-            <span className="chip-name">{row.known ? row.name : t('term.rx_unknown')}</span>
-          </span>
+          <ReactionChip term={row.term} name={row.name} known={row.known} second={!!row.by} />
         </span>
         <span className="tiny faint codex-kind">{t(KIND_KEY[row.kind])}</span>
       </button>
       {open ? (
         <div className="codex-detail">
           <div className="small muted">
-            <TermText text={row.when} />
+            <Said text={row.when} segs={row.when_segs} />
           </div>
-          {row.known ? <div className="small">→ {row.effects.join(t('term.sep'))}</div> : <div className="small muted">{t('term.rumor', { text: row.rumor ?? '' })}</div>}
+          {row.known ? (
+            <div className="small">
+              →{' '}
+              {row.effects.map((ef, i) => (
+                <span key={i}>
+                  {i > 0 ? t('term.sep') : null}
+                  <Said text={ef} segs={row.effects_segs?.[i]} />
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div className="small muted">{t('term.rumor', { text: row.rumor ?? '' })}</div>
+          )}
           <div className="row wrap tiny" style={{ gap: 6 }}>
-            {row.by ? <DoctrineLink id={row.by.doctrine} name={row.by.name} held={row.by.held} /> : null}
+            {row.by && docRef ? <RefChip r={docRef} off={!row.by.held} /> : null}
             <Term id={row.term}>{t('codex.card')}</Term>
           </div>
           {links ? <LinksView links={links} /> : null}

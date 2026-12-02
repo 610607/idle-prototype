@@ -1,23 +1,17 @@
 import { useMemo, useState } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import { resIcon, resWith } from '../resources';
-import type { DoctrineView, ImpactView } from '../types';
-import { Section, shows, useCtx } from './common';
-import { CarryIO, TermText } from './Term';
+import { resWith } from '../resources';
+import type { DoctrineView, ImpactView, Ref } from '../types';
+import { Cost, Section, shows, softDisabled, useCtx } from './common';
+import { cardRef, CarryIO, RefChip, resRef, rxRef, Said, useGlossary } from './Term';
 import { RoutinePanel } from './Routine';
 import { CodexPanel } from './Codex';
 
 const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), t('research.rarity.rare')];
 
-// ---------------------------------------------------------------------------
-// 研究 tab: intel buys a draw of three doctrines; held ones join every battle this cycle; a few can
-// be filed in the knowledge base for later cycles. 本局套路 shows what this cycle's squads can set off;
-// the 反应图鉴 under it, the whole reaction table and who carries what (`Codex.tsx`).
-
 export function ResearchPanel() {
   const { view } = useCtx();
-  // The tutorial lights the codex up before research opens: then the routines alone.
   if (!shows(view, 'research')) {
     return (
       <div className="split">
@@ -56,39 +50,49 @@ export function ResearchPanel() {
   );
 }
 
-/** What each offer does for the squads now (engine `client/impact.rs`), only while there are offers.
- *  Not shown on the cards (that would pick for the player); only the bar after a pick reads it. */
 function useImpact(): ImpactView | null {
   const { game, view } = useCtx();
   const n = view.research?.offers.length ?? 0;
   return useMemo(() => (n ? game.researchImpact() : null), [game, view.revision, n]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** The gain shown once a card is picked: its before/after per squad and the reactions it lights. */
 interface Gain {
+  docRef: Ref | undefined;
   name: string;
   deltas: { text: string; better: boolean }[];
-  lit: string[];
+  lit: { id: string; name: string }[];
 }
 
 function Draw() {
   const { view, run } = useCtx();
+  const g = useGlossary();
   const r = view.research;
   const impact = useImpact();
   const [gain, setGain] = useState<Gain | null>(null);
   if (!r) return null;
+  const intelKey = resWith('research');
+  const curKey = resWith('currency');
   const pick = (d: DoctrineView) => {
     const im = impact?.offers.find((x) => x.id === d.id);
+    const docRef = d.ref ?? cardRef(g, `doctrine.${d.id}`, view);
     if (!run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.name }))) return;
     setGain({
+      docRef,
       name: d.name,
       deltas: (im?.lines ?? []).filter((l) => l.delta && l.change).map((l) => ({ text: l.delta!, better: l.change!.better })),
-      lit: (im?.combos ?? []).filter((c) => c.kind !== 'boost').flatMap((c) => c.names),
+      lit: (im?.combos ?? [])
+        .filter((c) => c.kind !== 'boost')
+        .flatMap((c) => c.reactions.map((rx, i) => ({ id: rx, name: c.names[i] ?? rx }))),
     });
   };
   return (
-    <Section title={t('research.draw.title')} icon="trait-book" tone="elec" hint={t('research.draw.intel', { n: view.resources[resWith('research')] ?? 0 })}>
-      {gain && !r.offers.length ? <GainBar g={gain} onClose={() => setGain(null)} /> : null}
+    <Section
+      title={t('research.draw.title')}
+      icon="trait-book"
+      tone="elec"
+      hint={<RefChip r={resRef(intelKey)} n={view.resources[intelKey] ?? 0} />}
+    >
+      {gain && !r.offers.length ? <GainBar gain={gain} onClose={() => setGain(null)} /> : null}
       {r.offers.length ? (
         <>
           <div className="small muted" style={{ marginBottom: 6 }}>
@@ -103,29 +107,38 @@ function Draw() {
               </DoctrineCard>
             ))}
           </div>
-          <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn small" disabled={!r.reroll_ok} onClick={() => run({ cmd: 'reroll' })}>
-              <Icon id={resIcon(resWith('currency'))} size={14} /> {t('research.draw.reroll', { n: r.reroll_cost })}
+          <div className="row wrap" style={{ marginTop: 8 }}>
+            <button className="btn small" {...softDisabled(!r.reroll_ok, () => run({ cmd: 'reroll' }))}>
+              {tn('research.draw.reroll', { cost: <Cost cost={{ [curKey]: r.reroll_cost }} have={view.resources} /> })}
             </button>
             <span className="small faint">{t('research.draw.reroll_note')}</span>
           </div>
         </>
       ) : (
         <div className="stack" style={{ gap: 6 }}>
-          <div className="row">
+          <div className="row wrap">
             {r.left > 0 ? (
-              <button className="btn primary" disabled={!r.affordable} onClick={() => run({ cmd: 'research' })}>
-                <Icon id="res-intel" size={16} /> {t('research.draw.research', { n: r.cost })}
+              <button className="btn primary" {...softDisabled(!r.affordable, () => run({ cmd: 'research' }))}>
+                {tn('research.draw.research', { cost: <Cost cost={{ [intelKey]: r.cost }} have={view.resources} /> })}
               </button>
             ) : null}
             <span className="small muted grow">
               {r.left === 0 ? t('research.draw.all_done') : t('research.draw.left', { n: r.left, step: r.step })}
             </span>
           </div>
-          <div className="small faint">{t('research.draw.intel_source')}</div>
+          <div className="small faint">
+            {tn('research.draw.intel_source', {
+              intel: <RefChip r={resRef(intelKey)} />,
+              archive: <RefChip r={cardRef(g, 'facility.archive', view)} />,
+              prof: <RefChip r={cardRef(g, 'profession.clerk', view)} />,
+            })}
+          </div>
           {!r.reactions_on ? (
             <div className="small">
-              <Icon id="trait-resonance" size={14} /> {t('research.draw.reactions_first')}
+              <Icon id="trait-resonance" size={14} />{' '}
+              {tn('research.draw.reactions_first', {
+                hub: <RefChip r={cardRef(g, 'doctrine.react', view)} />,
+              })}
             </div>
           ) : null}
         </div>
@@ -145,30 +158,39 @@ function Draw() {
   );
 }
 
-/** After a pick: "某队：读数 从 A 到 B" for each squad it moved, and the reactions it lights (into 本局套路). */
-function GainBar({ g, onClose }: { g: Gain; onClose: () => void }) {
+function GainBar({ gain, onClose }: { gain: Gain; onClose: () => void }) {
+  const g = useGlossary();
   const toRoutines = () => document.getElementById('routine-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <div className="callout gainbar">
       <div className="row">
         <Icon id="trait-book" size={16} />
-        <b className="grow">{t('research.gain.title', { name: g.name })}</b>
+        <b className="grow">{tn('research.gain.title', { name: gain.docRef ? <RefChip r={gain.docRef} /> : gain.name })}</b>
         <button className="btn small ghost" onClick={onClose}>
           {t('research.gain.close')}
         </button>
       </div>
-      {g.deltas.length ? (
-        g.deltas.map((d, i) => (
+      {gain.deltas.length ? (
+        gain.deltas.map((d, i) => (
           <div key={i} className={'delta small ' + (d.better ? 'good' : 'bad')}>
-            {d.text}
+            <Said text={d.text} />
           </div>
         ))
       ) : (
         <div className="small muted">{t('research.gain.none')}</div>
       )}
-      {g.lit.length ? (
+      {gain.lit.length ? (
         <div className="row wrap small">
-          <span className="rift grow">{t('research.gain.lit', { list: g.lit.join(t('research.routine.sep')) })}</span>
+          <span className="rift grow">
+            {tn('research.gain.lit', {
+              list: gain.lit.map((x, i) => (
+                <span key={x.id}>
+                  {i > 0 ? t('research.routine.sep') : null}
+                  <RefChip r={rxRef(g, x.id, { name: x.name })} />
+                </span>
+              )),
+            })}
+          </span>
           <button className="btn small" onClick={toRoutines}>
             {t('research.gain.routines')}
           </button>
@@ -203,9 +225,9 @@ function Held() {
   );
 }
 
-/** The 知识库: every doctrine ever researched; a few slots say which ones the next cycle starts with. */
 export function Archive() {
   const { game, view, run } = useCtx();
+  const g = useGlossary();
   const r = view.research;
   if (!r) return null;
   const full = r.archive.length >= r.archive_slots;
@@ -231,9 +253,11 @@ export function Archive() {
               disabled={!d.archived && full}
               onChange={(e) => run({ cmd: 'archive', doctrine: d.id, on: e.target.checked })}
             />
-            <Icon id={d.icon} size={16} />
-            <span>
-              <b>{d.name}</b> <span className="muted"><TermText text={d.desc} /></span>
+            <span className="grow">
+              <RefChip r={d.ref ?? cardRef(g, `doctrine.${d.id}`, view)} />{' '}
+              <span className="muted">
+                <Said text={d.desc} segs={d.desc_segs} />
+              </span>
             </span>
           </label>
         ))}
@@ -242,28 +266,41 @@ export function Archive() {
   );
 }
 
-/** A doctrine: name, rarity, text, and what it puts on and reads (带/读; a read tag is lit when
- *  someone can give it now). */
 function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boolean; children?: React.ReactNode }) {
+  const { view } = useCtx();
+  const g = useGlossary();
+  const linked = d.links_held_refs ?? d.links_held.map((name) => {
+    const found = [...rAll(view.research)].find((x) => x.name === name);
+    return found ? (found.ref ?? cardRef(g, `doctrine.${found.id}`, view)) : undefined;
+  });
   return (
     <div className="card flat">
-      <div className="row">
-        <Icon id={d.icon} size={20} />
-        <b>{d.name}</b>
+      <div className="row wrap">
+        <RefChip r={d.ref ?? cardRef(g, `doctrine.${d.id}`, view)} />
         <span className={`rarity r${d.rarity}`}>{RARITY[d.rarity] ?? ''}</span>
         {d.new && !d.held ? <span className="chip warn">{t('research.card.new')}</span> : null}
         <span className="grow" />
         {children}
       </div>
       <div className={compact ? 'small muted' : 'small'}>
-        <TermText text={d.desc} />
+        <Said text={d.desc} segs={d.desc_segs} />
       </div>
       <CarryIO id={'doctrine.' + d.id} />
       {d.links_held.length ? (
-        <div className="small good" style={{ marginTop: 2 }}>
-          {t('research.card.links', { names: d.links_held.map((n) => t('research.card.link', { name: n })).join('') })}
+        <div className="row wrap small good" style={{ marginTop: 2, gap: 4 }}>
+          {tn('research.card.links', {
+            names: d.links_held.map((n, k) => (
+              <span key={k}>{linked[k] ? <RefChip r={linked[k]} /> : t('research.card.link', { name: n })}</span>
+            )),
+          })}
         </div>
       ) : null}
     </div>
   );
 }
+
+function rAll(r: View['research']): DoctrineView[] {
+  return r ? [...r.held, ...r.offers, ...r.archive, ...r.library] : [];
+}
+
+type View = import('../types').View;
