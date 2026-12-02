@@ -599,13 +599,14 @@
       return out;
     },
     /** 棋盘上每个看得见的格子：地面菱形中心的屏幕坐标、中心点上是不是棋盘自己。 */
-    tiles(all = false) {
+    tiles(all = false, tile) {
       const svg = document.querySelector('svg.board');
       const m = svg?.getScreenCTM();
       if (!svg || !m) return [];
       const scroll = svg.closest('.board-scroll')?.getBoundingClientRect();
       const out = [];
-      for (const g of svg.querySelectorAll('g[data-tile]')) {
+      const selector = tile === undefined ? 'g[data-tile]' : `g[data-tile="${tile}"]`;
+      for (const g of svg.querySelectorAll(selector)) {
         const [cx, cy] = g.dataset.seat.split(',').map(Number);
         const p = new DOMPoint(cx, cy).matrixTransform(m);
         if (!all && (!scroll || p.x < scroll.left + 2 || p.x > scroll.right - 2 || p.y < scroll.top + 2 || p.y > scroll.bottom - 2)) continue;

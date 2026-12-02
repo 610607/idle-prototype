@@ -56,7 +56,7 @@ try {
     const sc = document.querySelector('.board-scroll');
     for (const t0 of A.tiles()) {
       const [l, tp] = [sc.scrollLeft, sc.scrollTop];
-      const t = A.tiles().find((x) => x.i === t0.i);
+      const t = A.tiles(false, t0.i)[0];
       if (!t?.free) continue;
       document.elementFromPoint(t.x, t.y).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: t.x, clientY: t.y, view: window }));
       await new Promise((r) => setTimeout(r, 0));
