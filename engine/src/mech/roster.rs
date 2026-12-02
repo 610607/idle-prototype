@@ -108,7 +108,7 @@ pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
         .entities
         .get(c.entity)
         .expect("candidate entity");
-    let name = op.persona().name.clone();
+    let name = crate::data::refs::RefKind::Op.kept(c.entity.0, op.persona().name.clone());
     if let Some(sid) = &op.persona().special {
         if !state
             .org
@@ -130,7 +130,7 @@ pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
         join_first_squad(state, c.entity.0);
     } else if let Some(sq) = empty {
         state.cycle.enlist(sq, c.entity.0);
-        let squad = state.cycle.squad(sq).unwrap().name.clone();
+        let squad = state.cycle.squad(sq).unwrap().mention();
         let text = txt!("event.hired_joined", name = name, squad = squad);
         state.event(EventKind::Info, text, None, Some(c.entity.0), None);
         let now = state.time;
@@ -339,7 +339,7 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
             txt!(
                 "event.retired.instructor",
                 name = name,
-                district = state.cycle.district(d).name.clone(),
+                district = state.cycle.district(d).mention(),
                 profession = l10n::name("profession", &p),
                 pct = balance().instructor_talent_bp / 100
             )

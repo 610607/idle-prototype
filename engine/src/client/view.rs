@@ -1,7 +1,9 @@
 //! View models out: everything a client needs to draw, already decided. Clients never compute rules;
 //! they render these and send commands back.
 
+use crate::client::refs::{self, Ref};
 use crate::data::board;
+use crate::data::refs::RefKind;
 use crate::data::sentence::When;
 use crate::data::{balance, content, Gambit, OrgPerks, Res, ResRole, Resources, Stat, Tag};
 use crate::mech::economy::{self, EconCalc};
@@ -72,6 +74,8 @@ impl<T: Serialize> Serialize for Gated<T> {
 #[derive(Serialize, Clone, Debug)]
 pub struct NextView {
     pub id: String,
+    /// 引用：解锁。
+    pub r#ref: Ref,
     pub name: String,
     pub hint: String,
     /// The condition as a short phrase ("占下 3 格").
@@ -83,6 +87,8 @@ pub struct NextView {
 #[derive(Serialize)]
 pub struct TraitView {
     pub id: String,
+    /// 引用（docs/ref-contract.md）：特质。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub desc: String,
@@ -94,6 +100,8 @@ pub struct TraitView {
 #[derive(Serialize)]
 pub struct SkillView {
     pub id: String,
+    /// 引用：技能。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub passive: bool,
@@ -119,6 +127,8 @@ fn trigger_of(s: &crate::data::SkillDef) -> Option<&'static str> {
 #[derive(Serialize)]
 pub struct GrowingView {
     pub id: String,
+    /// 引用：正在长的特质。
+    pub r#ref: Ref,
     pub name: String,
     pub hint: String,
     pub have: i32,
@@ -128,6 +138,8 @@ pub struct GrowingView {
 #[derive(Serialize)]
 pub struct ItemView {
     pub id: String,
+    /// 引用：装备。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub rarity: i32,
@@ -150,6 +162,8 @@ pub struct RecipeView {
     pub item: ItemView,
     /// 在哪座建筑造（名字）。
     pub facility: String,
+    /// 引用：造它的建筑。
+    pub facility_ref: Ref,
     pub cost: Resources,
     pub affordable: bool,
 }
@@ -157,9 +171,13 @@ pub struct RecipeView {
 #[derive(Serialize)]
 pub struct OpView {
     pub id: u32,
+    /// 引用：这名队员。
+    pub r#ref: Ref,
     pub name: String,
     pub class: String,
     pub class_name: String,
+    /// 引用：职阶。
+    pub class_ref: Ref,
     pub icon: String,
     pub side: String,
     pub front: bool,
@@ -181,6 +199,9 @@ pub struct OpView {
     pub equipment: Option<ItemView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special: Option<String>,
+    /// 引用：特别队员（是的话）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub special_ref: Option<Ref>,
     pub locked: bool,
     /// 带走: how many traits they would keep if carried into the next cycle (0: a special, who
     /// follows the organisation anyway).
@@ -210,6 +231,8 @@ pub struct HealthView {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct CarriedTag {
     pub id: String,
+    /// 引用：标签。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub n: i32,
@@ -234,6 +257,8 @@ pub struct MedLineView {
 #[derive(Serialize)]
 pub struct CandidateView {
     pub id: u32,
+    /// 引用：这名候选人。
+    pub r#ref: Ref,
     pub source: String,
     pub arrived: i64,
     pub op: OpView,
@@ -246,6 +271,8 @@ pub struct CandidateView {
 #[derive(Serialize)]
 pub struct RiftView {
     pub kind: String,
+    /// 引用：裂隙的种类。
+    pub r#ref: Ref,
     pub name: String,
     pub resident: String,
     pub dial: Dial,
@@ -256,6 +283,8 @@ pub struct RiftView {
 #[derive(Serialize)]
 pub struct TileView {
     pub i: u16,
+    /// 引用：这一格。
+    pub r#ref: Ref,
     pub label: String,
     pub terrain: &'static str,
     pub ring: i32,
@@ -271,11 +300,20 @@ pub struct TileView {
     pub border: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district: Option<u16>,
+    /// 引用：所在街区。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub district_ref: Option<Ref>,
     pub usage: String,
+    /// 引用：上面的建筑（是建筑时）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub frozen: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub garrison: Option<u32>,
+    /// 引用：驻守的队员。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub garrison_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rift: Option<RiftView>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -303,6 +341,9 @@ pub struct TileView {
     /// 曾经的用途 of a fixed map's plot (a facility id or `housing`); absent on random maps.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub former: Option<String>,
+    /// 引用：曾经的用途（是建筑时）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub former_ref: Option<Ref>,
     /// 建筑升级: where the building on this tile of ours stands (absent when it has no levels).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upgrade: Option<BuildingLevelView>,
@@ -322,10 +363,14 @@ pub struct TileView {
 pub struct DefendRowView {
     /// 反应 id；词条是 `term`。
     pub id: String,
+    /// 引用：这一行反应。
+    pub r#ref: Ref,
     pub term: String,
     pub name: String,
     /// 建筑带的、碰上这一行的归属类标签。
     pub tag: String,
+    /// 引用：入场的标签。
+    pub tag_ref: Ref,
     /// 开场给的状态标签、层数、给哪一边（`defenders` 守军各一份，`foes` 来犯的敌人各一份）；
     /// 只做事的行（回血、多拿残骸）没有。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -346,8 +391,12 @@ pub struct DefendGiftView {
 pub struct MusterView {
     /// 建筑在哪一格。
     pub tile: u16,
+    /// 引用：建筑所在的格子。
+    pub tile_ref: Ref,
     pub label: String,
     pub facility: String,
+    /// 引用：建筑。
+    pub facility_ref: Ref,
     pub name: String,
     pub icon: String,
     pub row: DefendRowView,
@@ -358,6 +407,8 @@ pub struct MusterView {
 pub struct HoldView {
     /// 被打的那一格。
     pub tile: u16,
+    /// 引用：撑住的格子。
+    pub tile_ref: Ref,
     pub label: String,
     pub row: DefendRowView,
 }
@@ -368,6 +419,8 @@ pub fn defend_row_view(r: &crate::data::ReactionDef) -> Option<DefendRowView> {
     };
     Some(DefendRowView {
         id: r.id.clone(),
+        r#ref: refs::of(RefKind::Reaction, &r.id),
+        tag_ref: refs::of(RefKind::Tag, p.tag.id()),
         term: format!("reaction.{}", r.id),
         name: r.name.clone(),
         tag: p.tag.id().to_string(),
@@ -387,6 +440,8 @@ pub fn muster_view(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<MusterV
         .filter_map(|m| {
             Some(MusterView {
                 tile: m.tile,
+                tile_ref: refs::of(RefKind::Tile, m.tile),
+                facility_ref: refs::of(RefKind::Facility, &m.facility.id),
                 label: board::label(m.tile),
                 facility: m.facility.id.clone(),
                 name: m.facility.name.clone(),
@@ -404,6 +459,7 @@ fn with_holds(mut tiles: Vec<TileView>) -> Vec<TileView> {
         for m in &tv.muster {
             holds.entry(m.tile).or_default().push(HoldView {
                 tile: tv.i,
+                tile_ref: tv.r#ref.clone(),
                 label: tv.label.clone(),
                 row: m.row.clone(),
             });
@@ -421,8 +477,12 @@ fn with_holds(mut tiles: Vec<TileView>) -> Vec<TileView> {
 pub struct LinkView {
     /// The neighbour that causes it.
     pub near: u16,
+    /// 引用：邻格。
+    pub near_ref: Ref,
     /// That neighbour's category, by name.
     pub category: String,
+    /// 引用：邻格的类别标签。
+    pub category_ref: Ref,
     /// Output change in percent (negative: a mild drag).
     pub pct: i32,
 }
@@ -475,12 +535,17 @@ pub struct BuildingLevelView {
 #[derive(Serialize, Clone)]
 pub struct EnemyBrief {
     pub id: String,
+    /// 引用：这种敌人。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub writes: Vec<Tag>,
     /// 哪一族（词条 `kin.<id>`）和族名。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kin: Option<String>,
+    /// 引用：族。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kin_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kin_name: Option<String>,
     /// 自己独有的规则（核心的），一条一句，带现在的数。族的规则在族的词条卡上。
@@ -491,6 +556,8 @@ pub struct EnemyBrief {
 #[derive(Serialize)]
 pub struct TalentView {
     pub prof: String,
+    /// 引用：职业。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub workers: i32,
@@ -504,6 +571,8 @@ pub struct TalentView {
 #[derive(Serialize)]
 pub struct PolicyOption {
     pub id: String,
+    /// 引用：政策。
+    pub r#ref: Ref,
     pub name: String,
     pub desc: String,
     pub available: bool,
@@ -515,6 +584,8 @@ pub struct PolicyOption {
 #[derive(Serialize)]
 pub struct SpecialtyView {
     pub id: String,
+    /// 引用：专精的类别标签。
+    pub r#ref: Ref,
     pub name: String,
     /// Buildings counted (one on a plot that used to be the same counts twice).
     pub count: i32,
@@ -530,6 +601,8 @@ pub struct SpecialtyView {
 #[derive(Serialize)]
 pub struct DistrictView {
     pub id: u16,
+    /// 引用：这个街区。
+    pub r#ref: Ref,
     pub name: String,
     pub tiles: Vec<u16>,
     pub owned: usize,
@@ -553,6 +626,9 @@ pub struct DistrictView {
     pub talent: Vec<TalentView>,
     pub training_bp: i32,
     pub policy: Option<String>,
+    /// 引用：定下的政策。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy_ref: Option<Ref>,
     pub policy_unlocked: bool,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub policy_options: Gated<Vec<PolicyOption>>,
@@ -582,6 +658,8 @@ pub struct CustomizeView {
 #[derive(Serialize)]
 pub struct CustomizeOption {
     pub prof: String,
+    /// 引用：职业。
+    pub prof_ref: Ref,
     pub prof_name: String,
     pub prof_icon: String,
     pub workers: i32,
@@ -593,6 +671,8 @@ pub struct CustomizeOption {
 #[derive(Serialize)]
 pub struct CustomizeClass {
     pub id: String,
+    /// 引用：职阶。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub mixed: bool,
@@ -611,6 +691,7 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
         let cl = &c.classes[id];
         CustomizeClass {
             id: id.into(),
+            r#ref: refs::of(RefKind::Class, id),
             name: cl.name.clone(),
             icon: cl.icon.clone(),
             mixed,
@@ -647,6 +728,7 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
             let ok = economy::customize_enough(dc, &p.id);
             CustomizeOption {
                 prof: p.id.clone(),
+                prof_ref: refs::of(RefKind::Profession, &p.id),
                 prof_name: p.name.clone(),
                 prof_icon: p.icon.clone(),
                 workers: workers(&p.id),
@@ -675,9 +757,13 @@ fn customize_view(state: &GameState, dc: &economy::DistrictCalc) -> CustomizeVie
 #[derive(Serialize, Clone, Debug)]
 pub struct PassedView {
     pub tile: u16,
+    /// 引用：格子。
+    pub tile_ref: Ref,
     pub label: String,
     /// The reaction row id (its glossary card is `reaction.<id>`).
     pub id: String,
+    /// 引用：这一行反应。
+    pub r#ref: Ref,
     pub name: String,
 }
 
@@ -693,6 +779,8 @@ pub struct TripView {
     pub results: Vec<TileResultView>,
     pub loot: Resources,
     pub drops: Vec<String>,
+    /// 引用：掉落的装备，和 `drops` 对齐。
+    pub drops_refs: Vec<Ref>,
     /// Where the squad turned back because the next fight is not a sure win.
     pub stopped: Option<StopView>,
     /// A hard fight (`assault`).
@@ -720,6 +808,8 @@ pub struct TripView {
 #[derive(Serialize)]
 pub struct StopView {
     pub tile: u16,
+    /// 引用：停下的格子。
+    pub tile_ref: Ref,
     pub label: String,
     /// How the fight there would end (the squad did not fight it).
     pub outcome: Option<crate::mech::report::Outcome>,
@@ -731,6 +821,8 @@ pub struct StopView {
 #[derive(Serialize)]
 pub struct TileResultView {
     pub tile: u16,
+    /// 引用：格子。
+    pub tile_ref: Ref,
     pub label: String,
     pub outcome: crate::mech::report::Outcome,
     pub report: Option<u32>,
@@ -739,6 +831,8 @@ pub struct TileResultView {
 #[derive(Serialize)]
 pub struct SquadView {
     pub id: u32,
+    /// 引用：这支小队。
+    pub r#ref: Ref,
     pub name: String,
     pub members: Vec<u32>,
     pub route: Vec<u16>,
@@ -818,6 +912,9 @@ pub struct WaitView {
     /// Who it waits for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op: Option<u32>,
+    /// 引用：在等的队员。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub op_ref: Option<Ref>,
     pub text: String,
 }
 
@@ -825,7 +922,7 @@ pub fn wait_view(state: &GameState, w: &crate::mech::state::Wait) -> WaitView {
     use crate::mech::state::WaitKind;
     let name =
         w.op.and_then(|id| state.op(id))
-            .map(|o| o.persona().name.clone());
+            .map(|o| RefKind::Op.mark(o.id.0, &o.persona().name.render()));
     let text = match (w.kind, name) {
         (WaitKind::Hurt, Some(name)) => t!(
             "view.squad.wait_hurt",
@@ -837,6 +934,7 @@ pub fn wait_view(state: &GameState, w: &crate::mech::state::Wait) -> WaitView {
     WaitView {
         kind: w.kind,
         op: w.op,
+        op_ref: w.op.map(|o| refs::get(state, RefKind::Op, o)),
         text,
     }
 }
@@ -845,6 +943,8 @@ pub fn wait_view(state: &GameState, w: &crate::mech::state::Wait) -> WaitView {
 #[derive(Serialize, Clone, Debug)]
 pub struct DepartmentView {
     pub id: String,
+    /// 引用：部门。
+    pub r#ref: Ref,
     pub name: String,
     pub desc: String,
     pub founded: bool,
@@ -877,6 +977,7 @@ pub fn departments_view(state: &GameState) -> Vec<DepartmentView> {
             };
             DepartmentView {
                 id: d.id.clone(),
+                r#ref: refs::of(RefKind::Department, &d.id),
                 name: d.name.clone(),
                 desc: d.desc.clone(),
                 founded,
@@ -896,12 +997,20 @@ pub fn departments_view(state: &GameState) -> Vec<DepartmentView> {
 #[derive(Serialize)]
 pub struct FacilityOption {
     pub id: String,
+    /// 引用：建筑。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub kind: crate::data::FacilityKind,
     /// 类别 name (what a district's specialty counts), if it has one.
     pub category: Option<String>,
+    /// 引用：类别标签。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category_ref: Option<Ref>,
     pub profession: Option<String>,
+    /// 引用：上工的职业。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profession_ref: Option<Ref>,
     pub jobs: i32,
     pub power: i32,
     /// What the next one costs (`mech::cost::build_price`: the base cost grows with each one
@@ -922,6 +1031,8 @@ pub struct FacilityOption {
 pub struct TideView {
     pub t: i64,
     pub tile: u16,
+    /// 引用：格子。
+    pub tile_ref: Ref,
     pub label: String,
     pub held: bool,
     pub lost_wave: Option<u8>,
@@ -929,6 +1040,8 @@ pub struct TideView {
     pub warden_before: i32,
     pub warden_after: i32,
     pub source: u16,
+    /// 引用：来潮从哪一格来。
+    pub source_ref: Ref,
     pub skipped: bool,
 }
 
@@ -938,12 +1051,24 @@ pub struct PendingView {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tile: Option<u16>,
+    /// 引用：格子。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tile_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub op: Option<u32>,
+    /// 引用：队员。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub op_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub candidate: Option<u32>,
+    /// 引用：候选人。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub candidate_ref: Option<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district: Option<u16>,
+    /// 引用：街区。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub district_ref: Option<Ref>,
     /// 折叠行（`alert_more`、`defend_more`）：这一种的全部格子，连同另列出来的前几件（`client::matters::bar`）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tiles: Vec<u16>,
@@ -952,6 +1077,8 @@ pub struct PendingView {
 #[derive(Serialize)]
 pub struct SpecialView {
     pub id: String,
+    /// 引用：特别队员。
+    pub r#ref: Ref,
     pub name: String,
     pub side: String,
     pub rule: String,
@@ -966,6 +1093,8 @@ pub struct SpecialView {
 #[derive(Serialize)]
 pub struct RuleView {
     pub id: String,
+    /// 引用：规章。
+    pub r#ref: Ref,
     pub name: String,
     pub desc: String,
     pub on: bool,
@@ -984,6 +1113,9 @@ pub struct HistoryView {
     #[serde(flatten)]
     pub summary: CycleSummary,
     pub modifier_name: String,
+    /// 引用：那一轮的局面修正。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modifier_ref: Option<Ref>,
 }
 
 #[derive(Serialize)]
@@ -1010,15 +1142,21 @@ pub struct OrgView {
 #[derive(Serialize)]
 pub struct CarryView {
     pub op: u32,
+    /// 引用：带走的队员。
+    pub op_ref: Ref,
     pub name: String,
     /// Trait ids kept.
     pub traits: Vec<String>,
     pub trait_names: Vec<String>,
+    /// 引用：带走的特质，和 `traits` 对齐。
+    pub trait_refs: Vec<Ref>,
 }
 
 #[derive(Serialize)]
 pub struct TaskView {
     pub id: String,
+    /// 引用：见习任务。
+    pub r#ref: Ref,
     pub group: String,
     pub name: String,
     pub desc: String,
@@ -1039,6 +1177,7 @@ pub fn tasks_view(state: &GameState) -> TasksView {
             .into_iter()
             .map(|t| TaskView {
                 id: t.id.clone(),
+                r#ref: refs::of(RefKind::Task, &t.id),
                 group: t.group.clone(),
                 name: t.name.clone(),
                 desc: t.desc.clone(),
@@ -1054,6 +1193,8 @@ pub fn tasks_view(state: &GameState) -> TasksView {
 #[derive(Serialize)]
 pub struct DoctrineView {
     pub id: String,
+    /// 引用：学说。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
     pub rarity: i32,
@@ -1064,11 +1205,15 @@ pub struct DoctrineView {
     pub new: bool,
     /// Names of held doctrines this one wires into.
     pub links_held: Vec<String>,
+    /// 引用：`links_held` 那几条学说，对齐。
+    pub links_held_refs: Vec<Ref>,
 }
 
 #[derive(Serialize)]
 pub struct CodexEntry {
     pub id: String,
+    /// 引用：这一行反应。
+    pub r#ref: Ref,
     /// Shown only once seen; "？？？" before.
     pub name: String,
     pub a: TagChip,
@@ -1083,6 +1228,8 @@ pub struct CodexEntry {
 #[derive(Serialize, Clone, Debug)]
 pub struct TagChip {
     pub id: String,
+    /// 引用：标签。
+    pub r#ref: Ref,
     pub name: String,
     pub icon: String,
 }
@@ -1147,6 +1294,7 @@ pub(crate) fn tag_chip(t: crate::data::Tag) -> TagChip {
     let d = c.tags.iter().find(|x| x.id == t);
     TagChip {
         id: format!("{:?}", t).to_lowercase(),
+        r#ref: refs::of(RefKind::Tag, t.id()),
         name: d.map(|d| d.name.clone()).unwrap_or_default(),
         icon: d.map(|d| d.icon.clone()).unwrap_or_default(),
     }
@@ -1160,6 +1308,14 @@ pub fn research_view(state: &GameState) -> ResearchView {
         let d = c.doctrine(id)?;
         Some(DoctrineView {
             id: d.id.clone(),
+            r#ref: refs::of(RefKind::Doctrine, &d.id),
+            links_held_refs: d
+                .links
+                .iter()
+                .filter(|l| cy.holds_doctrine(l))
+                .filter(|l| c.doctrine(l).is_some())
+                .map(|l| refs::of(RefKind::Doctrine, l))
+                .collect(),
             name: d.name.clone(),
             icon: d.icon.clone(),
             rarity: d.rarity,
@@ -1204,6 +1360,7 @@ pub fn research_view(state: &GameState) -> ResearchView {
                 let seen = total > 0;
                 CodexEntry {
                     id: r.id.clone(),
+                    r#ref: refs::get(state, RefKind::Reaction, &r.id),
                     name: if seen {
                         r.name.clone()
                     } else {
@@ -1228,6 +1385,8 @@ pub fn research_view(state: &GameState) -> ResearchView {
 #[derive(Serialize, Clone, Debug)]
 pub struct ArmoryView {
     pub id: String,
+    /// 引用：军械。
+    pub r#ref: Ref,
     pub name: String,
     pub desc: String,
     pub icon: String,
@@ -1266,6 +1425,8 @@ pub fn armory_view(state: &GameState) -> Vec<ArmoryView> {
             let (nh, na) = mult_bp(d, &stepped(d, &t));
             ArmoryView {
                 id: d.id.clone(),
+                r#ref: refs::of(RefKind::Armory, &d.id),
+
                 name: d.name.clone(),
                 desc: d.desc.clone(),
                 icon: d.icon.clone(),
@@ -1290,6 +1451,9 @@ pub fn armory_view(state: &GameState) -> Vec<ArmoryView> {
 pub struct PreviewView {
     pub index: usize,
     pub modifier: String,
+    /// 引用：局面修正。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modifier_ref: Option<Ref>,
     pub modifier_name: String,
     pub modifier_desc: String,
     pub barriers: Vec<u16>,
@@ -1309,6 +1473,9 @@ pub struct View {
     pub cycle: u32,
     pub started_at: i64,
     pub modifier: Option<(String, String, String)>,
+    /// 引用：这一轮的局面修正。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modifier_ref: Option<Ref>,
     pub previews: Vec<PreviewView>,
     pub resources: Resources,
     /// Income per hour x100 per resource (scrap, parts, intel, crystal, medicine).
@@ -1341,6 +1508,9 @@ pub struct View {
     /// 库房: buildings packed up (`mech::layout`), by facility id, in the order they went in.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub depot: Vec<String>,
+    /// 引用：库房里的建筑，和 `depot` 对齐。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub depot_refs: Vec<Ref>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub facilities: Gated<Vec<FacilityOption>>,
     /// The 来潮 forecast; absent while the threat block is locked.
@@ -1563,6 +1733,7 @@ pub fn next_view(state: &GameState) -> Vec<NextView> {
             let d = reg.get(&n.id)?;
             Some(NextView {
                 id: n.id.clone(),
+                r#ref: refs::of(RefKind::Unlock, &n.id),
                 name: d.name.clone(),
                 hint: d.hint.clone(),
                 cond: cond_text(&n.condition),
@@ -1629,6 +1800,7 @@ pub fn trait_view(id: &str, exp: bool) -> TraitView {
     match c.traits.get(id) {
         Some(t) => TraitView {
             id: id.into(),
+            r#ref: refs::of(RefKind::Trait, id),
             name: t.name.clone(),
             icon: t.icon.clone(),
             desc: t.desc.clone(),
@@ -1638,6 +1810,7 @@ pub fn trait_view(id: &str, exp: bool) -> TraitView {
         },
         None => TraitView {
             id: id.into(),
+            r#ref: refs::of(RefKind::Trait, id),
             name: id.into(),
             icon: "trait".into(),
             desc: String::new(),
@@ -1664,6 +1837,7 @@ pub fn item_view(id: &str) -> ItemView {
             writes.dedup();
             ItemView {
                 id: id.into(),
+                r#ref: refs::of(RefKind::Equip, id),
                 name: e.name.clone(),
                 icon: e.icon.clone(),
                 rarity: e.rarity,
@@ -1674,6 +1848,7 @@ pub fn item_view(id: &str) -> ItemView {
         }
         None => ItemView {
             id: id.into(),
+            r#ref: refs::of(RefKind::Equip, id),
             name: id.into(),
             icon: "equip".into(),
             rarity: 0,
@@ -1700,6 +1875,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         .filter_map(|s| c.skills.get(s))
         .map(|s| SkillView {
             id: s.id.clone(),
+            r#ref: refs::of(RefKind::Skill, &s.id),
             name: s.name.clone(),
             icon: s.icon.clone(),
             passive: s.passive(),
@@ -1713,6 +1889,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         .into_iter()
         .map(|(x, have)| GrowingView {
             id: x.trait_id.clone(),
+            r#ref: refs::of(RefKind::Trait, &x.trait_id),
             name: c
                 .traits
                 .get(&x.trait_id)
@@ -1753,15 +1930,22 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         Post::Squad { squad } => {
             let s = state.cycle.squad(squad);
             match s {
-                Some(s) if s.trip.is_some() => t!("view.status.on_route", squad = s.name),
-                Some(s) => t!("view.status.standby", squad = s.name),
+                Some(s) if s.trip.is_some() => t!("view.status.on_route", squad = s.said()),
+                Some(s) => t!("view.status.standby", squad = s.said()),
                 None => t!("view.status.idle"),
             }
         }
-        Post::Garrison { tile } => t!("view.status.garrison", tile = board::label(tile)),
+        Post::Garrison { tile } => t!("view.status.garrison", tile = board::said(tile)),
     };
     OpView {
         id: op.id.0,
+        r#ref: refs::get(state, RefKind::Op, op.id.0),
+        class_ref: refs::of(RefKind::Class, op.class()),
+        special_ref: op
+            .persona()
+            .special
+            .as_ref()
+            .map(|s| refs::of(RefKind::Special, s)),
         name: op.persona().name.render(),
         class: op.def.clone(),
         class_name: class.name.clone(),
@@ -1825,6 +2009,7 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
                 let c = tag_chip(*tag);
                 CarriedTag {
                     id: tag.id().to_string(),
+                    r#ref: refs::get(state, RefKind::Tag, tag.id()),
                     name: c.name,
                     icon: c.icon,
                     n: *n,
@@ -1843,6 +2028,8 @@ fn enemy_brief(id: &str) -> EnemyBrief {
     };
     EnemyBrief {
         id: id.into(),
+        r#ref: refs::of(RefKind::Enemy, id),
+        kin_ref: e.kin.as_deref().map(|k| refs::of(RefKind::Kin, k)),
         name: e.name.clone(),
         icon: e.icon.clone(),
         writes: e.writes(),
@@ -1865,6 +2052,7 @@ fn crafts_view(state: &GameState) -> CraftsView {
             }
             recipes.push(RecipeView {
                 item: item_view(&x.item),
+                facility_ref: refs::of(RefKind::Facility, &f.id),
                 facility: f.name.clone(),
                 cost: x.cost.clone(),
                 affordable: state.cycle.resources.covers(&x.cost),
@@ -1887,6 +2075,7 @@ fn trip_view(state: &GameState, t: &Trip, pace: &crate::data::maps::Pace) -> Tri
             .iter()
             .map(|r| TileResultView {
                 tile: r.tile,
+                tile_ref: refs::of(RefKind::Tile, r.tile),
                 label: board::label(r.tile),
                 outcome: r.outcome,
                 report: r.report,
@@ -1894,8 +2083,14 @@ fn trip_view(state: &GameState, t: &Trip, pace: &crate::data::maps::Pace) -> Tri
             .collect(),
         loot: t.loot.clone(),
         drops: t.drops.clone(),
+        drops_refs: t
+            .drops
+            .iter()
+            .map(|d| refs::of(RefKind::Equip, d))
+            .collect(),
         stopped: t.stopped_at.map(|tile| StopView {
             tile,
+            tile_ref: refs::of(RefKind::Tile, tile),
             label: board::label(tile),
             outcome: t.stop_outcome,
             report: t.stop_report,
@@ -1911,6 +2106,8 @@ fn trip_view(state: &GameState, t: &Trip, pace: &crate::data::maps::Pace) -> Tri
                 let r = crate::data::content().reaction(id)?;
                 Some(PassedView {
                     tile: *tile,
+                    tile_ref: refs::of(RefKind::Tile, *tile),
+                    r#ref: refs::get(state, RefKind::Reaction, id),
                     label: board::label(*tile),
                     id: id.clone(),
                     name: r.name.clone(),
@@ -1942,6 +2139,9 @@ pub fn tide_view(entries: &[TideEntry]) -> Vec<TideView> {
         .map(|e| TideView {
             t: e.t,
             tile: e.tile,
+            tile_ref: refs::of(RefKind::Tile, e.tile),
+            source_ref: refs::of(RefKind::Tile, e.source),
+
             label: board::label(e.tile),
             held: e.held,
             lost_wave: e.lost_wave,
@@ -2025,6 +2225,7 @@ pub fn build(
                 .filter(|r| unlocks::rule_open(state, &r.id))
                 .map(|r| RuleView {
                     id: r.id.clone(),
+                    r#ref: refs::of(RefKind::Rule, &r.id),
                     name: r.name.clone(),
                     desc: r.desc.clone(),
                     on: state.org.rules.get(&r.id).copied().unwrap_or(false),
@@ -2042,6 +2243,7 @@ pub fn build(
                 };
                 SpecialView {
                     id: s.id.clone(),
+                    r#ref: refs::of(RefKind::Special, &s.id),
                     name: s.name.clone(),
                     side: s.side.clone(),
                     rule: s.rule.clone(),
@@ -2069,6 +2271,9 @@ pub fn build(
             .iter()
             .map(|h| HistoryView {
                 summary: h.clone(),
+                modifier_ref: c
+                    .modifier(&h.modifier)
+                    .map(|m| refs::of(RefKind::Modifier, &m.id)),
                 modifier_name: c
                     .modifier(&h.modifier)
                     .map(|m| m.name.clone())
@@ -2080,6 +2285,12 @@ pub fn build(
             let op = state.op(p.op)?;
             Some(CarryView {
                 op: p.op,
+                op_ref: refs::get(state, RefKind::Op, p.op),
+                trait_refs: p
+                    .traits
+                    .iter()
+                    .map(|t| refs::of(RefKind::Trait, t))
+                    .collect(),
                 name: op.persona().name.render(),
                 traits: p.traits.clone(),
                 trait_names: p.traits.iter().map(|t| trait_view(t, false).name).collect(),
@@ -2101,6 +2312,7 @@ pub fn build(
             PreviewView {
                 index: i,
                 modifier: p.modifier.clone(),
+                modifier_ref: m.map(|m| refs::of(RefKind::Modifier, &m.id)),
                 modifier_name: m.map(|m| m.name.clone()).unwrap_or_default(),
                 modifier_desc: m.map(|m| m.desc.clone()).unwrap_or_default(),
                 barriers: p.barriers.clone(),
@@ -2121,6 +2333,7 @@ pub fn build(
             cycle: cy.number,
             started_at: cy.started_at,
             modifier: None,
+            modifier_ref: None,
             previews,
             resources: Resources::default(),
             income: Res::zeros(),
@@ -2143,6 +2356,7 @@ pub fn build(
             }),
             crafts: Gated::new(open(System::Craft), CraftsView::default),
             depot: vec![],
+            depot_refs: vec![],
             facilities: Gated::new(open(System::Build), Vec::new),
             tide: Gated::new(open(System::Threat), Vec::new),
             pending: vec![PendingView {
@@ -2153,6 +2367,10 @@ pub fn build(
                 candidate: None,
                 district: None,
                 tiles: vec![],
+                tile_ref: None,
+                op_ref: None,
+                candidate_ref: None,
+                district_ref: None,
             }],
             events,
             org,
@@ -2200,6 +2418,7 @@ pub fn build(
                 let k = c.rift_kind(&r.kind);
                 RiftView {
                     kind: r.kind.clone(),
+                    r#ref: refs::of(RefKind::Rift, &r.kind),
                     name: k.map(|k| k.name.clone()).unwrap_or_default(),
                     resident: k.map(|k| k.resident.clone()).unwrap_or_default(),
                     dial: r.dial,
@@ -2224,6 +2443,19 @@ pub fn build(
                 .map(|f| (f.workers, f.jobs));
             TileView {
                 i,
+                r#ref: refs::of(RefKind::Tile, i),
+                district_ref: if t.revealed { cy.district_of(i) } else { None }
+                    .map(|d| refs::get(state, RefKind::District, d)),
+                usage_ref: cy
+                    .facility_on(i)
+                    .filter(|f| *f != crate::data::hooks::HOUSING && c.facility(f).is_some())
+                    .map(|f| refs::of(RefKind::Facility, f)),
+                garrison_ref: cy.garrison_on(i).map(|o| refs::get(state, RefKind::Op, o)),
+                former_ref: t
+                    .former
+                    .as_deref()
+                    .filter(|f| t.revealed && c.facility(f).is_some())
+                    .map(|f| refs::of(RefKind::Facility, f)),
                 label: board::label(i),
                 terrain: terrain_name(t),
                 ring: crate::mech::pressure::depth(cy, i),
@@ -2284,6 +2516,8 @@ pub fn build(
                         .into_iter()
                         .map(|l| LinkView {
                             near: l.near,
+                            near_ref: refs::of(RefKind::Tile, l.near),
+                            category_ref: refs::of(RefKind::Tag, l.tag.id()),
                             category: l.tag.name(),
                             pct: l.output_bp / 100,
                         })
@@ -2321,6 +2555,7 @@ pub fn build(
                     let (pct, eta_hours) = economy::talent_progress(have, rate);
                     TalentView {
                         prof: p.id.clone(),
+                        r#ref: refs::of(RefKind::Profession, &p.id),
                         name: p.name.clone(),
                         icon: p.icon.clone(),
                         workers: dc.workers.get(&p.id).copied().unwrap_or(0),
@@ -2341,6 +2576,7 @@ pub fn build(
                         let r = crate::mech::economy::policy_check(state, d.id, Some(&p.id));
                         PolicyOption {
                             id: p.id.clone(),
+                            r#ref: refs::of(RefKind::Policy, &p.id),
                             name: p.name.clone(),
                             desc: p.desc.clone(),
                             available: r.is_ok(),
@@ -2351,6 +2587,8 @@ pub fn build(
             });
             DistrictView {
                 id: d.id,
+                r#ref: refs::get(state, RefKind::District, d.id),
+                policy_ref: d.policy.as_deref().map(|p| refs::of(RefKind::Policy, p)),
                 name: d.name.render(),
                 tiles: cy.district_tiles(d.id).collect(),
                 owned: dc.owned,
@@ -2363,6 +2601,7 @@ pub fn build(
                     .iter()
                     .map(|l| SpecialtyView {
                         id: l.tag.id().to_string(),
+                        r#ref: refs::of(RefKind::Tag, l.tag.id()),
                         name: l.tag.name(),
                         count: l.count,
                         tier: l.tier,
@@ -2398,6 +2637,7 @@ pub fn build(
         .squads()
         .map(|s| SquadView {
             id: s.id,
+            r#ref: refs::get(state, RefKind::Squad, s.id),
             name: s.name.render(),
             members: cy.members(s.id).collect(),
             route: route_of(s).route.clone(),
@@ -2437,6 +2677,7 @@ pub fn build(
             .take(cap)
             .map(|(cd, op)| CandidateView {
                 id: cd.id,
+                r#ref: refs::get(state, RefKind::Candidate, cd.id),
                 source: cd.source.render(),
                 arrived: cd.arrived,
                 op: op_view(state, op),
@@ -2458,6 +2699,12 @@ pub fn build(
             })
             .map(|(f, price)| FacilityOption {
                 id: f.id.clone(),
+                r#ref: refs::of(RefKind::Facility, &f.id),
+                category_ref: f.tags.first().map(|t| refs::of(RefKind::Tag, t.id())),
+                profession_ref: f
+                    .profession
+                    .as_deref()
+                    .map(|p| refs::of(RefKind::Profession, p)),
                 name: f.name.clone(),
                 icon: f.icon.clone(),
                 kind: f.kind,
@@ -2488,7 +2735,7 @@ pub fn build(
     for i in crate::mech::world::alert_tiles(state) {
         matters.push(Matter {
             tile: Some(i),
-            ..Matter::new(Mk::Alert, t!("view.pending.alert", tile = board::label(i)))
+            ..Matter::new(Mk::Alert, t!("view.pending.alert", tile = board::said(i)))
         });
     }
     for i in crate::mech::world::claimable_tiles(state) {
@@ -2512,7 +2759,7 @@ pub fn build(
                     "view.pending.claim_guard",
                     name = state
                         .op(op)
-                        .map(|o| o.persona().name.render())
+                        .map(|o| RefKind::Op.mark(op, &o.persona().name.render()))
                         .unwrap_or_default()
                 ),
                 Some(op),
@@ -2526,7 +2773,7 @@ pub fn build(
                 Mk::Claim,
                 t!(
                     key,
-                    tile = board::label(i),
+                    tile = board::said(i),
                     before = before,
                     after = after,
                     hold = hold
@@ -2542,7 +2789,7 @@ pub fn build(
                 t!(
                     "view.pending.candidate",
                     rarity = RARITY_NAMES[op.persona().rarity.min(3) as usize],
-                    name = op.persona().name,
+                    name = RefKind::Candidate.mark(cd.id, &op.persona().name.render()),
                     source = cd.source
                 ),
             )
@@ -2559,7 +2806,7 @@ pub fn build(
                 district: Some(d.id),
                 ..Matter::new(
                     Mk::Policy,
-                    t!("view.pending.policy", district = d.name, trust = d.trust),
+                    t!("view.pending.policy", district = d.said(), trust = d.trust),
                 )
             });
         }
@@ -2581,7 +2828,7 @@ pub fn build(
                 Mk::Defend,
                 t!(
                     "view.pending.defend",
-                    tile = board::label(e.tile),
+                    tile = board::said(e.tile),
                     when = when,
                     wave = e.lost_wave.unwrap_or(1),
                     waves = e.total_waves
@@ -2599,8 +2846,8 @@ pub fn build(
                     Mk::Parked,
                     t!(
                         "view.pending.parked",
-                        squad = s.name,
-                        tile = board::label(at)
+                        squad = s.said(),
+                        tile = board::said(at)
                     ),
                 )
             });
@@ -2614,7 +2861,7 @@ pub fn build(
                     Mk::Route,
                     t!(
                         "view.pending.wait",
-                        squad = s.name,
+                        squad = s.said(),
                         why = wait_view(state, w).text
                     ),
                 )
@@ -2641,16 +2888,16 @@ pub fn build(
                         } else {
                             "view.matter.wall_text"
                         },
-                        squad = s.name,
-                        tile = board::label(at)
+                        squad = s.said(),
+                        tile = board::said(at)
                     ),
                 )
             });
         }
         let text = if shown.route.is_empty() {
-            t!("view.pending.no_route", squad = s.name)
+            t!("view.pending.no_route", squad = s.said())
         } else if !shown.once && s.route.iter().all(|t| cy.is_owned(*t)) {
-            t!("view.pending.patrol_only", squad = s.name)
+            t!("view.pending.patrol_only", squad = s.said())
         } else {
             continue;
         };
@@ -2688,8 +2935,8 @@ pub fn build(
                         Mk::Equip,
                         t!(
                             "view.pending.equip",
-                            item = item_view(x).name,
-                            op = o.persona().name.clone()
+                            item = RefKind::Equip.mark(x, &item_view(x).name),
+                            op = RefKind::Op.mark(o.id.0, &o.persona().name.render())
                         ),
                     )
                 });
@@ -2708,7 +2955,7 @@ pub fn build(
         }
         let name = c
             .facility(&f.facility)
-            .map(|d| d.name.clone())
+            .map(|d| RefKind::Facility.mark(&d.id, &d.name))
             .unwrap_or_default();
         matters.push(Matter {
             tile: Some(f.tile),
@@ -2717,7 +2964,7 @@ pub fn build(
                 Mk::Idle,
                 t!(
                     "view.matter.idle_text",
-                    tile = board::label(f.tile),
+                    tile = board::said(f.tile),
                     name = name
                 ),
             )
@@ -2743,6 +2990,10 @@ pub fn build(
                     candidate: m.candidate,
                     district: m.district,
                     tiles: vec![],
+                    tile_ref: m.tile.map(|t| refs::of(RefKind::Tile, t)),
+                    op_ref: m.op.map(|o| refs::get(state, RefKind::Op, o)),
+                    candidate_ref: m.candidate.map(|o| refs::get(state, RefKind::Candidate, o)),
+                    district_ref: m.district.map(|d| refs::get(state, RefKind::District, d)),
                 }
             }
             // Long lists of the same kind fold into one line that opens the tide table.
@@ -2762,13 +3013,17 @@ pub fn build(
                 candidate: None,
                 district: None,
                 tiles,
+                tile_ref: None,
+                op_ref: None,
+                candidate_ref: None,
+                district_ref: None,
             },
         })
         .collect();
     let mut tiles = tiles;
     for (m, at) in matters.iter().zip(&bar_at) {
         if let Some(t) = m.tile.and_then(|t| tiles.get_mut(t as usize)) {
-            t.matters.push(mt::MatterView::of(m, *at));
+            t.matters.push(mt::MatterView::of(state, m, *at));
         }
     }
 
@@ -2786,6 +3041,9 @@ pub fn build(
         modifier: c
             .modifier(&cy.modifier)
             .map(|m| (m.id.clone(), m.name.clone(), m.desc.clone())),
+        modifier_ref: c
+            .modifier(&cy.modifier)
+            .map(|m| refs::of(RefKind::Modifier, &m.id)),
         previews,
         resources: cy.resources.clone(),
         income,
@@ -2832,6 +3090,12 @@ pub fn build(
             .filter(|(_, d)| *d != crate::data::hooks::HOUSING)
             .map(|(_, d)| d.to_string())
             .collect(),
+        depot_refs: cy
+            .depot()
+            .filter(|(_, d)| *d != crate::data::hooks::HOUSING)
+            .map(|(_, d)| refs::of(RefKind::Facility, d))
+            .collect(),
+
         claim_price: Some(crate::mech::cost::claim_price(state))
             .filter(|p| *p != Resources::default()),
         bounds: fixed.map(|f| f.0),
@@ -2886,8 +3150,10 @@ pub fn content_view() -> ContentView {
             .values()
             .map(|s| SkillView {
                 id: s.id.clone(),
+                r#ref: refs::of(RefKind::Skill, &s.id),
                 name: s.name.clone(),
                 icon: s.icon.clone(),
+
                 passive: s.passive(),
                 desc: s.desc.clone(),
                 reads: s.reads(),

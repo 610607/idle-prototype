@@ -62,7 +62,7 @@ impl Engine {
                 out: DebugOut::default(),
             },
         };
-        serde_json::to_string(&ack).unwrap()
+        crate::client::refs::finish(&self.state, &ack)
     }
 
     /// 现在的局面写成场景文件（尽量还原，见 `mech::scene::export`）。

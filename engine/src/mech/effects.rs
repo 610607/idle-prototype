@@ -37,7 +37,7 @@ impl<'a> Battle<'a> {
                 let amount = (self.units[i].max_hp as i64 * regen as i64 / 10_000) as i32;
                 let healed = self.heal(i, i, amount);
                 if healed > 0 && self.rec() {
-                    let text = t!("battle.log.regen", name = self.units[i].name, hp = healed);
+                    let text = t!("battle.log.regen", name = self.units[i].said(), hp = healed);
                     self.push(
                         LogKind::Facility,
                         None,
@@ -96,7 +96,7 @@ impl<'a> Battle<'a> {
                 };
                 let text = t!(
                     &format!("battle.log.{}", tag.id()),
-                    name = self.units[i].name,
+                    name = self.units[i].said(),
                     stacks = stacks,
                     hp = taken
                 );
@@ -168,7 +168,7 @@ impl<'a> Battle<'a> {
         let parts = std::mem::take(&mut cx.bits).join(&t!("battle.sep.comma"));
         let text = t!(
             key,
-            name = self.units[u].name,
+            name = self.units[u].said(),
             src = src.name(),
             parts = parts
         );
@@ -446,10 +446,10 @@ impl<'a> Battle<'a> {
             (None, Some((a, b))) => (
                 t!(
                     "battle.log.tag_reaction",
-                    reaction = r.name,
-                    name = self.units[target].name,
-                    a = a.name(),
-                    b = b.name(),
+                    reaction = r.said(),
+                    name = self.units[target].said(),
+                    a = a.said(),
+                    b = b.said(),
                     parts = parts
                 ),
                 vec![a, b],
@@ -457,9 +457,9 @@ impl<'a> Battle<'a> {
             _ => (
                 t!(
                     "battle.log.tag_reaction_card",
-                    reaction = r.name,
-                    name = self.units[target].name,
-                    card = card.map(Tag::name).unwrap_or_default(),
+                    reaction = r.said(),
+                    name = self.units[target].said(),
+                    card = card.map(Tag::said).unwrap_or_default(),
                     parts = parts
                 ),
                 card.into_iter().collect(),
@@ -516,10 +516,10 @@ impl<'a> Battle<'a> {
                 let name = src.name();
                 let text = t!(
                     "battle.log.absorb_store",
-                    name = self.units[u].name,
+                    name = self.units[u].said(),
                     src = name,
                     n = after - before,
-                    tag = tag.name(),
+                    tag = tag.said(),
                     total = after
                 );
                 self.push(
@@ -561,10 +561,10 @@ impl<'a> Battle<'a> {
                         let text = t!(
                             "battle.log.overflow",
                             src = src.name(),
-                            name = self.units[u].name,
+                            name = self.units[u].said(),
                             n = n,
-                            tag = tag.name(),
-                            target = self.units[o].name
+                            tag = tag.said(),
+                            target = self.units[o].said()
                         );
                         self.push(
                             LogKind::Tag,
@@ -659,7 +659,7 @@ impl<'a> Battle<'a> {
                         .unwrap_or_default();
                     let text = t!(
                         "battle.log.consume_heal",
-                        name = self.units[by].name,
+                        name = self.units[by].said(),
                         src = src.name(),
                         n = total,
                         hp = healed
@@ -802,7 +802,7 @@ impl<'a> Battle<'a> {
         if self.units[u].alive && self.units[u].hp <= 0 {
             self.units[u].hp = 0;
             self.units[u].alive = false;
-            let text = t!("battle.log.death", name = self.units[u].name);
+            let text = t!("battle.log.death", name = self.units[u].said());
             self.push(
                 LogKind::Death,
                 Some(cause),
@@ -879,7 +879,7 @@ impl<'a> Battle<'a> {
                             notes.push(t!(
                                 "battle.note.feed_on",
                                 src = src.name(),
-                                tag = tag.name(),
+                                tag = tag.said(),
                                 n = n,
                                 pct = pct(*bp as i64 * n)
                             ));
@@ -900,7 +900,7 @@ impl<'a> Battle<'a> {
                     mul(&mut f, *bp as i64);
                     if rec {
                         let tag = s.conds.iter().find_map(|c| match c {
-                            Check::TargetHasTag { tag } => Some(tag.name()),
+                            Check::TargetHasTag { tag } => Some(tag.said()),
                             _ => None,
                         });
                         notes.push(t!(
@@ -921,7 +921,7 @@ impl<'a> Battle<'a> {
                 if rec {
                     notes.push(t!(
                         "battle.note.target_tag",
-                        tag = b.tag.name(),
+                        tag = b.tag.said(),
                         n = n,
                         pct = pct(b.per_stack as i64 * n)
                     ));
@@ -939,7 +939,7 @@ impl<'a> Battle<'a> {
                 if rec {
                     notes.push(t!(
                         "battle.note.consume",
-                        tag = cb.tag.name(),
+                        tag = cb.tag.said(),
                         n = n,
                         pct = pct(cb.per_stack as i64 * n as i64)
                     ));
@@ -1078,13 +1078,13 @@ impl<'a> Battle<'a> {
             if self.rec() {
                 let text = t!(
                     "battle.log.support",
-                    name = self.units[a].name,
+                    name = self.units[a].said(),
                     target = if t == a {
                         t!("battle.self")
                     } else {
-                        self.units[t].name.clone()
+                        self.units[t].said()
                     },
-                    skill = sk.name,
+                    skill = sk.said(),
                     parts = parts.join(&t!("battle.sep.comma"))
                 );
                 self.fill(id, text, None, tags, 0, rule_note);
@@ -1133,11 +1133,11 @@ impl<'a> Battle<'a> {
                             .unwrap_or_default();
                         let text = t!(
                             "battle.log.absorb_release",
-                            name = self.units[a].name,
+                            name = self.units[a].said(),
                             src = src.name(),
                             n = landed,
-                            tag = tag.name(),
-                            target = self.units[target].name
+                            tag = tag.said(),
+                            target = self.units[target].said()
                         );
                         self.push(
                             LogKind::Tag,
@@ -1159,25 +1159,28 @@ impl<'a> Battle<'a> {
         if self.rec() {
             let mut text = t!(
                 "battle.log.attack",
-                name = self.units[a].name,
-                target = self.units[target].name,
-                skill = sk.name,
+                name = self.units[a].said(),
+                target = self.units[target].said(),
+                skill = sk.said(),
                 dmg = dealt
             );
             if target != t {
-                text.push_str(&t!("battle.attack.guarded", name = self.units[target].name));
+                text.push_str(&t!(
+                    "battle.attack.guarded",
+                    name = self.units[target].said()
+                ));
             }
             let mut tags = applied.clone();
             for (tg, n) in &consumed {
                 if *n > 0 {
-                    text.push_str(&t!("battle.attack.consumed", n = n, tag = tg.name()));
+                    text.push_str(&t!("battle.attack.consumed", n = n, tag = tg.said()));
                     tags.push(*tg);
                 }
             }
             if !applied.is_empty() {
                 let names: Vec<String> = dedup_tags(&applied)
                     .iter()
-                    .map(|t| format!("[{}]", t.name()))
+                    .map(|t| format!("[{}]", t.said()))
                     .collect();
                 text.push_str(&t!("battle.attack.applied", tags = names.join("")));
             }
@@ -1386,14 +1389,14 @@ impl<'a> Battle<'a> {
             });
             let mut text = t!(
                 "battle.log.react",
-                name = self.units[u].name,
+                name = self.units[u].said(),
                 why = why,
-                skill = sk.name,
+                skill = sk.said(),
                 parts = parts.join(&t!("battle.sep.comma"))
             );
             for (tg, n) in &consumed {
                 if *n > 0 {
-                    text.push_str(&t!("battle.attack.consumed", n = n, tag = tg.name()));
+                    text.push_str(&t!("battle.attack.consumed", n = n, tag = tg.said()));
                 }
             }
             let mut tags: Vec<Tag> = applied.clone();

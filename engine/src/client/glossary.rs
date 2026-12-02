@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::data::condition::Qty;
+use crate::data::refs::{Open, RefKind};
 use crate::data::sentence::{Modifier, Of, Outcome, Per, Rel, Sentence};
 use crate::data::{
     balance, content, Meet, Occasion, ReactionDef, ReactionRow, SameTag, Tag, TagFamily, TakenMode,
@@ -21,13 +22,15 @@ use crate::data::{
 use crate::mech::state::GameState;
 use crate::t;
 
-/// 一张词条卡。
+/// 一张词条卡。每种能被引用的东西（`data::refs::RefKind`）按“种类 + 编号”都查得到一张
+/// （docs/ref-contract.md）；点开不是卡片的（队员、小队、街区、格子）也有一张，写明打开方式。
 #[derive(Serialize, Clone, Debug)]
 pub struct Term {
-    /// `tag.<id>`、`reaction.<id>`、`word.<id>`、`at.<场合>`、`family.<族>`、`facility.<id>`。
+    /// 词条 id：`<种类>.<编号>`（`RefKind::term`）。
     pub id: String,
-    /// tag / reaction / word / at / family / facility。
-    pub kind: &'static str,
+    pub kind: RefKind,
+    /// 点了以后做什么：卡片、跳到面板、镜头飞到格子。
+    pub open: Open,
     pub name: String,
     pub icon: String,
     /// 一句说明。
@@ -208,7 +211,17 @@ impl Glossary {
         self.terms.iter().find(|x| x.id == id)
     }
 
-    /// 按 id、去掉前缀的 id 或名字找。
+    /// 按“种类 + 编号”找（引用 `client::refs::Ref` 指的那一张）。
+    pub fn lookup(&self, kind: RefKind, id: &str) -> Option<&Term> {
+        self.get(&kind.term(id))
+    }
+
+    /// 叫这个名字的全部词条（跨种类重名时不止一张）。
+    pub fn named(&self, name: &str) -> Vec<&Term> {
+        self.terms.iter().filter(|x| x.name == name).collect()
+    }
+
+    /// 按 id、去掉前缀的 id 或名字找（有歧义时取第一张；要准的用 [`Glossary::lookup`]）。
     pub fn find(&self, q: &str) -> Option<&Term> {
         self.get(q).or_else(|| {
             self.terms
@@ -228,7 +241,7 @@ const WORDS: [(&str, &str); 6] = [
     ("med_line", "res-medicine"),
 ];
 
-fn at_id(at: Occasion) -> &'static str {
+pub(crate) fn at_id(at: Occasion) -> &'static str {
     match at {
         Occasion::Target => "target",
         Occasion::Tile => "tile",
@@ -239,18 +252,14 @@ fn at_id(at: Occasion) -> &'static str {
     }
 }
 
-fn at_icon(at: Occasion) -> &'static str {
-    match at {
-        Occasion::Target => "trait-resonance",
-        Occasion::Tile => "tile-city",
-        Occasion::Adjacent => "map",
-        Occasion::Stacked => "star",
-        Occasion::Pass => "route",
-        Occasion::Defend => "surge",
-    }
+use crate::client::refs::at_icon;
+
+/// 用语的图标（不是用语时为 `None`）。
+pub(crate) fn word_icon(id: &str) -> Option<&'static str> {
+    WORDS.iter().find(|(w, _)| *w == id).map(|(_, i)| *i)
 }
 
-fn family_id(f: TagFamily) -> &'static str {
+pub(crate) fn family_id(f: TagFamily) -> &'static str {
     match f {
         TagFamily::State => "state",
         TagFamily::Reaction => "reaction",
@@ -820,7 +829,8 @@ fn tag_term(state: &GameState, tag: Tag) -> Term {
     };
     Term {
         id: format!("tag.{}", tag.id()),
-        kind: "tag",
+        kind: RefKind::Tag,
+        open: RefKind::Tag.open(),
         name,
         icon: d.icon.clone(),
         text: d.desc.clone(),
@@ -867,7 +877,8 @@ fn reaction_term(state: &GameState, k: &crate::client::links::Known, r: &Reactio
     see.push(format!("at.{}", at_id(row.at)));
     Term {
         id: row.term.clone(),
-        kind: "reaction",
+        kind: RefKind::Reaction,
+        open: RefKind::Reaction.open(),
         name: row.name.clone(),
         icon: at_icon(row.at).to_string(),
         text: if row.known {
@@ -888,7 +899,8 @@ fn occasion_term(state: &GameState, at: Occasion) -> Term {
     let id = at_id(at);
     Term {
         id: format!("at.{id}"),
-        kind: "at",
+        kind: RefKind::At,
+        open: RefKind::At.open(),
         name: at_name(at),
         icon: at_icon(at).to_string(),
         text: t!(
@@ -912,7 +924,8 @@ fn family_term(f: TagFamily) -> Term {
         .collect();
     Term {
         id: format!("family.{id}"),
-        kind: "family",
+        kind: RefKind::Family,
+        open: RefKind::Family.open(),
         name: t!(&format!("glossary.family.{id}.name")),
         icon: tags
             .first()
@@ -1021,7 +1034,8 @@ fn word_term(state: &GameState, id: &str, icon: &str) -> Term {
     };
     Term {
         id: format!("word.{id}"),
-        kind: "word",
+        kind: RefKind::Word,
+        open: RefKind::Word.open(),
         name: t!(&format!("glossary.word.{id}.name")),
         icon: icon.to_string(),
         text,
@@ -1048,6 +1062,12 @@ pub fn glossary(state: &GameState) -> Glossary {
     terms.extend(WORDS.iter().map(|(id, icon)| word_term(state, id, icon)));
     terms.extend(known.facilities().map(facility_term));
     terms.extend(content().kins.iter().map(kin_term));
+    let have: BTreeSet<String> = terms.iter().map(|x| x.id.clone()).collect();
+    terms.extend(
+        more_terms(state)
+            .into_iter()
+            .filter(|x| !have.contains(&x.id)),
+    );
     let supplied: BTreeSet<Tag> = crate::mech::routine::supplied(state);
     let c = content();
     let mut carries = BTreeMap::new();
@@ -1075,6 +1095,340 @@ pub fn glossary(state: &GameState) -> Glossary {
         carries,
         tiles: crate::client::links::tiles(state, &known),
     }
+}
+
+/// 一张只有名字、说明和几行的卡（内容里的东西），或一张指路的卡（局面里的东西）。
+fn plain_term(kind: RefKind, id: &str, name: String, icon: String, text: String) -> Term {
+    Term {
+        id: kind.term(id),
+        kind,
+        open: kind.open(),
+        name,
+        icon,
+        text,
+        family: None,
+        lines: vec![],
+        groups: vec![],
+        row: None,
+        see: vec![],
+        links: None,
+    }
+}
+
+fn tag_terms(tags: &[Tag]) -> Vec<String> {
+    tags.iter().map(|t| RefKind::Tag.term(t.id())).collect()
+}
+
+/// 资源的卡：是什么、从哪来、用在哪（从内容和数值表读，不认资源 id）。
+fn res_term(r: crate::data::Res) -> Term {
+    use crate::data::ResRole;
+    let c = content();
+    let b = balance();
+    let sep = t!("glossary.sep");
+    let mut lines = Vec::new();
+    let mut see = Vec::new();
+    let names = |fs: Vec<&crate::data::FacilityDef>, see: &mut Vec<String>| -> String {
+        see.extend(fs.iter().map(|f| RefKind::Facility.term(&f.id)));
+        fs.iter()
+            .map(|f| f.name.clone())
+            .collect::<Vec<_>>()
+            .join(&sep)
+    };
+    let makes: Vec<&crate::data::FacilityDef> = c
+        .facilities
+        .iter()
+        .filter(|f| f.output.get(r.id()).is_some_and(|n| *n > 0))
+        .collect();
+    if !makes.is_empty() {
+        lines.push(t!(
+            "glossary.res.from_facilities",
+            list = names(makes, &mut see)
+        ));
+    }
+    if r.is(ResRole::Rift) {
+        lines.push(t!("glossary.res.from_rift"));
+    }
+    if b.loot_city[r] > 0 || b.loot_rift[r] > 0 {
+        lines.push(t!("glossary.res.from_loot"));
+    }
+    for (role, key) in [
+        (ResRole::Currency, "glossary.res.use_hire"),
+        (ResRole::Research, "glossary.res.use_research"),
+        (ResRole::Healing, "glossary.res.use_heal"),
+    ] {
+        if r.is(role) {
+            lines.push(t!(key));
+        }
+    }
+    let builds: Vec<&crate::data::FacilityDef> =
+        c.facilities.iter().filter(|f| f.cost[r] > 0).collect();
+    if !builds.is_empty() {
+        lines.push(t!("glossary.res.use_build", list = names(builds, &mut see)));
+    }
+    let crafts: Vec<String> = c
+        .facilities
+        .iter()
+        .flat_map(|f| &f.crafts)
+        .filter(|x| x.cost[r] > 0)
+        .filter_map(|x| c.equip(&x.item))
+        .map(|e| {
+            see.push(RefKind::Equip.term(&e.id));
+            e.name.clone()
+        })
+        .collect();
+    if !crafts.is_empty() {
+        lines.push(t!("glossary.res.use_craft", list = crafts.join(&sep)));
+    }
+    see.sort();
+    see.dedup();
+    Term {
+        lines,
+        see,
+        ..plain_term(
+            RefKind::Res,
+            r.id(),
+            r.name(),
+            r.def().icon.clone(),
+            t!(&format!("glossary.res.{}.text", r.id())),
+        )
+    }
+}
+
+/// 视图和句子会引用到的其余种类：内容里的东西给一张说明卡，局面里的东西（队员、候选人、小队、
+/// 街区、格子）给一张指路的卡（`open` 是面板或镜头）。
+fn more_terms(state: &GameState) -> Vec<Term> {
+    let c = content();
+    let cy = &state.cycle;
+    let mut v: Vec<Term> = Vec::new();
+    // 这一局没开的建筑也给一张（视图里的旧址、库房会指到它）。
+    v.extend(c.facilities.iter().map(facility_term));
+    for e in c.enemies.values() {
+        let kin = e.kin.as_deref().and_then(|k| c.kin(k));
+        let mut t = plain_term(
+            RefKind::Enemy,
+            &e.id,
+            e.name.clone(),
+            e.icon.clone(),
+            kin.map(|k| t!("glossary.enemy.kin", kin = k.name))
+                .unwrap_or_default(),
+        );
+        t.lines = enemy_rules(e);
+        t.see = kin.map(|k| RefKind::Kin.term(&k.id)).into_iter().collect();
+        t.see.extend(tag_terms(&e.writes()));
+        v.push(t);
+    }
+    for d in &c.doctrines {
+        let (w, r) = carries_reads(&d.effects);
+        let mut t = plain_term(
+            RefKind::Doctrine,
+            &d.id,
+            d.name.clone(),
+            d.icon.clone(),
+            d.desc.clone(),
+        );
+        t.see = tag_terms(&w);
+        t.see.extend(tag_terms(&r));
+        t.see.dedup();
+        v.push(t);
+    }
+    v.extend(crate::data::Res::all().map(res_term));
+    for e in &c.equipment {
+        let mut t = plain_term(
+            RefKind::Equip,
+            &e.id,
+            e.name.clone(),
+            e.icon.clone(),
+            e.desc.clone(),
+        );
+        let (w, r) = carries_reads(&e.effects);
+        t.see = tag_terms(&w);
+        t.see.extend(tag_terms(&r));
+        t.see.dedup();
+        v.push(t);
+    }
+    for x in c.traits.values() {
+        let mut t = plain_term(
+            RefKind::Trait,
+            &x.id,
+            x.name.clone(),
+            x.icon.clone(),
+            x.desc.clone(),
+        );
+        t.see = tag_terms(&x.writes());
+        t.see.extend(tag_terms(&x.reads()));
+        t.see.dedup();
+        v.push(t);
+    }
+    for x in c.skills.values() {
+        let mut t = plain_term(
+            RefKind::Skill,
+            &x.id,
+            x.name.clone(),
+            x.icon.clone(),
+            x.desc.clone(),
+        );
+        t.see = tag_terms(&x.writes());
+        t.see.extend(tag_terms(&x.reads()));
+        t.see.dedup();
+        v.push(t);
+    }
+    for x in c.classes.values() {
+        let skills: Vec<&crate::data::SkillDef> =
+            x.skills.iter().filter_map(|s| c.skills.get(s)).collect();
+        let mut t = plain_term(
+            RefKind::Class,
+            &x.id,
+            x.name.clone(),
+            x.icon.clone(),
+            t!(
+                "glossary.class.skills",
+                list = skills
+                    .iter()
+                    .map(|s| s.name.clone())
+                    .collect::<Vec<_>>()
+                    .join(&t!("glossary.sep"))
+            ),
+        );
+        t.see = skills.iter().map(|s| RefKind::Skill.term(&s.id)).collect();
+        v.push(t);
+    }
+    for x in &c.professions {
+        let class = c.classes.get(&x.class);
+        let mut t = plain_term(
+            RefKind::Profession,
+            &x.id,
+            x.name.clone(),
+            x.icon.clone(),
+            class
+                .map(|k| t!("glossary.profession.class", class = k.name))
+                .unwrap_or_default(),
+        );
+        t.see = class
+            .map(|k| RefKind::Class.term(&k.id))
+            .into_iter()
+            .collect();
+        v.push(t);
+    }
+    for x in &c.policies {
+        v.push(plain_term(
+            RefKind::Policy,
+            &x.id,
+            x.name.clone(),
+            "policy".into(),
+            x.desc.clone(),
+        ));
+    }
+    for x in &c.specials {
+        let icon = c
+            .classes
+            .get(&x.class)
+            .map(|k| k.icon.clone())
+            .unwrap_or_default();
+        v.push(plain_term(
+            RefKind::Special,
+            &x.id,
+            x.name.clone(),
+            icon,
+            x.hint.clone(),
+        ));
+    }
+    for x in &c.rules {
+        v.push(plain_term(
+            RefKind::Rule,
+            &x.id,
+            x.name.clone(),
+            x.icon.clone(),
+            x.desc.clone(),
+        ));
+    }
+    for x in &c.tasks {
+        v.push(plain_term(
+            RefKind::Task,
+            &x.id,
+            x.name.clone(),
+            String::new(),
+            x.desc.clone(),
+        ));
+    }
+    for x in &c.armory {
+        v.push(plain_term(
+            RefKind::Armory,
+            &x.id,
+            x.name.clone(),
+            x.icon.clone(),
+            x.desc.clone(),
+        ));
+    }
+    for x in &c.modifiers {
+        v.push(plain_term(
+            RefKind::Modifier,
+            &x.id,
+            x.name.clone(),
+            String::new(),
+            x.desc.clone(),
+        ));
+    }
+    for x in &c.departments.departments {
+        v.push(plain_term(
+            RefKind::Department,
+            &x.id,
+            x.name.clone(),
+            String::new(),
+            x.desc.clone(),
+        ));
+    }
+    for x in &c.unlocks.unlocks {
+        v.push(plain_term(
+            RefKind::Unlock,
+            &x.id,
+            x.name.clone(),
+            String::new(),
+            x.hint.clone(),
+        ));
+    }
+    for x in &c.maps {
+        v.push(plain_term(
+            RefKind::Map,
+            &x.id,
+            t!(&format!("map.{}.name", x.id)),
+            "map".into(),
+            String::new(),
+        ));
+    }
+    for x in &c.rift_kinds {
+        v.push(plain_term(
+            RefKind::Rift,
+            &x.id,
+            x.name.clone(),
+            x.icon.clone(),
+            t!("glossary.rift.resident", name = x.resident),
+        ));
+    }
+    // 局面里的东西：指路的卡，名字、图标和打开方式和引用一样（`client::refs`）。
+    let pointer = |kind: RefKind, id: String| -> Option<Term> {
+        let r = crate::client::refs::resolve(state, kind, &id)?;
+        Some(plain_term(
+            kind,
+            &id,
+            r.name,
+            r.icon,
+            t!(&format!("glossary.open.{}", kind.id())),
+        ))
+    };
+    let mut ids: Vec<(RefKind, String)> = Vec::new();
+    ids.extend(cy.operatives().map(|o| (RefKind::Op, o.id.0.to_string())));
+    ids.extend(
+        cy.candidates()
+            .map(|x| (RefKind::Candidate, x.id.to_string())),
+    );
+    ids.extend(cy.squads().map(|x| (RefKind::Squad, x.id.to_string())));
+    ids.extend(
+        cy.districts()
+            .map(|x| (RefKind::District, x.id.to_string())),
+    );
+    ids.extend((0..crate::data::board::tiles() as u16).map(|i| (RefKind::Tile, i.to_string())));
+    v.extend(ids.into_iter().filter_map(|(k, id)| pointer(k, id)));
+    v
 }
 
 /// 敌人一族的卡（阶段 6“图鉴的第一层”）：惯用的标签，第一层的行为规则，这一族有哪些敌人。
@@ -1107,7 +1461,8 @@ fn kin_term(k: &crate::data::KinDef) -> Term {
     ));
     Term {
         id: format!("kin.{}", k.id),
-        kind: "kin",
+        kind: RefKind::Kin,
+        open: RefKind::Kin.open(),
         name: k.name.clone(),
         icon: k.icon.clone(),
         text: k.desc.clone(),
@@ -1131,7 +1486,8 @@ fn facility_term(f: &crate::data::FacilityDef) -> Term {
     see.dedup();
     Term {
         id: format!("facility.{}", f.id),
-        kind: "facility",
+        kind: RefKind::Facility,
+        open: RefKind::Facility.open(),
         name: f.name.clone(),
         icon: f.icon.clone(),
         text: f.desc.clone(),
@@ -1349,7 +1705,7 @@ mod tests {
         let rows = |research: bool| -> Vec<&RowView> {
             g.terms
                 .iter()
-                .filter(|x| x.kind == "at")
+                .filter(|x| x.kind == RefKind::At)
                 .flat_map(|x| &x.groups)
                 .filter(|gr| gr.at == Occasion::Target && gr.research == research)
                 .flat_map(|gr| &gr.rows)
@@ -1370,7 +1726,7 @@ mod tests {
     fn every_reaction_lists_its_links() {
         let e = started();
         let g = glossary(&e.state);
-        for x in g.terms.iter().filter(|x| x.kind == "reaction") {
+        for x in g.terms.iter().filter(|x| x.kind == RefKind::Reaction) {
             let l = x.links.as_ref().expect("links");
             assert!(!l.sides.is_empty(), "{}", x.id);
             assert_eq!(

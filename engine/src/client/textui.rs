@@ -2057,7 +2057,11 @@ fn matter_detail(o: &mut String, ms: &[crate::client::matters::MatterView]) {
 pub fn ledger(o: &mut String, e: &mut Engine) {
     let g = e.glossary();
     line(o, t!("cli.ledger.title"));
-    for term in g.terms.iter().filter(|x| x.kind == "at") {
+    for term in g
+        .terms
+        .iter()
+        .filter(|x| x.kind == crate::data::refs::RefKind::At)
+    {
         for gr in &term.groups {
             let rows: Vec<String> = gr
                 .rows
@@ -2455,7 +2459,7 @@ pub fn info(e: &mut Engine) -> String {
 fn glossary_card(o: &mut String, x: &crate::client::glossary::Term) {
     let family = x
         .family
-        .filter(|_| x.kind == "tag")
+        .filter(|_| x.kind == crate::data::refs::RefKind::Tag)
         .map(|f| {
             t!(match f {
                 crate::data::TagFamily::State => "glossary.family.state.name",
@@ -2581,6 +2585,7 @@ fn holds_of(e: &Engine, tile: u16) -> Vec<crate::client::view::HoldView> {
                 .filter(|m| m.tile == tile)
                 .map(move |m| crate::client::view::HoldView {
                     tile: t,
+                    tile_ref: crate::client::refs::of(crate::data::refs::RefKind::Tile, t),
                     label: board::label(t),
                     row: m.row,
                 })
@@ -2669,7 +2674,11 @@ fn codex_found(f: &crate::client::view::CodexTally) -> String {
 fn codex_lines(o: &mut String, e: &Engine, g: &crate::client::glossary::Glossary) {
     line(o, t!("cli.term.codex"));
     line(o, codex_found(&crate::client::view::codex_tally(&e.state)));
-    for at in g.terms.iter().filter(|x| x.kind == "at") {
+    for at in g
+        .terms
+        .iter()
+        .filter(|x| x.kind == crate::data::refs::RefKind::At)
+    {
         line(o, t!("cli.term.group", name = at.name));
         for gr in &at.groups {
             for r in &gr.rows {
@@ -2716,21 +2725,133 @@ pub fn term(e: &mut Engine, q: &str) -> String {
         codex_lines(&mut o, e, &g);
         return o;
     }
+    // 按“种类 + 编号”查（`tag.medical`、`facility clinic`、`tile 112`）：名字有歧义时只有这样准。
+    if let Some((kind, id)) = ref_query(q) {
+        if kind == crate::data::refs::RefKind::Tile {
+            if let Some(i) = id
+                .parse::<u16>()
+                .ok()
+                .filter(|i| (*i as usize) < board::tiles())
+            {
+                return term(e, &board::label(i));
+            }
+        }
+        match g.lookup(kind, &id) {
+            Some(x) => glossary_card(&mut o, x),
+            None => line(&mut o, t!("cli.term.missing", q = q)),
+        }
+        return o;
+    }
+    if let Some(x) = g.get(q) {
+        glossary_card(&mut o, x);
+        return o;
+    }
+    // 按名字：跨种类重名时每一种都列出来，各写它的“种类.编号”。
+    let named = g.named(q);
+    if named.len() > 1 {
+        let all: Vec<String> = named
+            .iter()
+            .map(|x| {
+                t!(
+                    "cli.term.kind_item",
+                    id = x.id,
+                    kind = t!(&format!("ref.kind.{}", x.kind.id()))
+                )
+            })
+            .collect();
+        line(&mut o, t!("cli.term.ambiguous", q = q, list = list(&all)));
+        for x in named {
+            glossary_card(&mut o, x);
+        }
+        return o;
+    }
     match g.find(q) {
         Some(x) => glossary_card(&mut o, x),
         None => {
             if !q.trim().is_empty() {
                 line(&mut o, t!("cli.term.missing", q = q));
             }
+            // 索引只列卡片类的词（局面里的东西、内容的长名单按“种类.编号”查）。
+            use crate::data::refs::RefKind as K;
             let all: Vec<String> = g
                 .terms
                 .iter()
+                .filter(|x| {
+                    matches!(
+                        x.kind,
+                        K::Tag
+                            | K::Reaction
+                            | K::At
+                            | K::Family
+                            | K::Word
+                            | K::Kin
+                            | K::Res
+                            | K::Facility
+                    )
+                })
                 .map(|x| t!("cli.term.index_item", id = x.id, name = x.name))
                 .collect();
             line(&mut o, t!("cli.term.index", list = list(&all)));
+            let kinds: Vec<String> = K::ALL
+                .iter()
+                .map(|k| {
+                    t!(
+                        "cli.term.kind_item",
+                        id = k.id(),
+                        kind = t!(&format!("ref.kind.{}", k.id()))
+                    )
+                })
+                .collect();
+            line(&mut o, t!("cli.term.kinds", list = list(&kinds)));
         }
     }
     o
+}
+
+/// `term … --json`：查到的词条卡（跨种类重名时几张都给），每张带它的引用；卡里的句子按引用契约
+/// 分段（docs/ref-contract.md）。查不到时是空数组。
+pub fn term_json(e: &mut Engine, q: &str) -> String {
+    let q = q.trim().to_string();
+    e.json(|e| {
+        let g = e.glossary();
+        let found: Vec<crate::client::glossary::Term> = match ref_query(&q)
+            .or_else(|| parse_label(&q).map(|i| (crate::data::refs::RefKind::Tile, i.to_string())))
+        {
+            Some((k, id)) => g.lookup(k, &id).cloned().into_iter().collect(),
+            None => match g.get(&q) {
+                Some(x) => vec![x.clone()],
+                None => {
+                    let named: Vec<_> = g.named(&q).into_iter().cloned().collect();
+                    if named.is_empty() {
+                        g.find(&q).cloned().into_iter().collect()
+                    } else {
+                        named
+                    }
+                }
+            },
+        };
+        found
+            .into_iter()
+            .map(|x| {
+                let r = crate::client::refs::get(
+                    &e.state,
+                    x.kind,
+                    x.id.split_once('.').map_or("", |p| p.1),
+                );
+                serde_json::json!({ "ref": r, "card": x })
+            })
+            .collect::<Vec<_>>()
+    })
+}
+
+/// `<种类>.<编号>` 或 `<种类> <编号>`（种类是 `data::refs::RefKind` 的 id）。
+fn ref_query(q: &str) -> Option<(crate::data::refs::RefKind, String)> {
+    let (k, id) = q
+        .split_once(' ')
+        .or_else(|| q.split_once('.'))
+        .map(|(a, b)| (a.trim(), b.trim()))?;
+    let kind = crate::data::refs::RefKind::named(k)?;
+    (!id.is_empty()).then(|| (kind, id.to_string()))
 }
 
 // ---------------------------------------------------------------------------

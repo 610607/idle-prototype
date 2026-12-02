@@ -9,6 +9,7 @@ pub mod event;
 pub mod grammar;
 pub mod hooks;
 pub mod maps;
+pub mod refs;
 pub mod res;
 pub mod scene;
 pub mod sentence;
@@ -291,6 +292,18 @@ impl Tag {
         let kind = if self.is_card() { "reaction" } else { "tag" };
         crate::l10n::tr(&format!("{kind}.{}.name", self.id()))
     }
+
+    /// Its name as a mention of the tag (`refs::RefKind::mark`): what sentences put in.
+    pub fn said(self) -> String {
+        refs::RefKind::Tag.mark(self.id(), &self.name())
+    }
+}
+
+impl Res {
+    /// Its name as a mention of the resource.
+    pub fn said(self) -> String {
+        refs::RefKind::Res.mark(self.id(), &self.name())
+    }
 }
 
 impl std::fmt::Debug for Tag {
@@ -496,6 +509,11 @@ pub struct SkillDef {
 }
 
 impl SkillDef {
+    /// Its name as a mention of the skill.
+    pub fn said(&self) -> String {
+        refs::RefKind::Skill.mark(&self.id, &self.name)
+    }
+
     pub fn passive(&self) -> bool {
         self.rule.when != When::Ordered
     }
@@ -1633,6 +1651,11 @@ impl DefendRow {
 }
 
 impl ReactionDef {
+    /// Its name as a mention of the row.
+    pub fn said(&self) -> String {
+        refs::RefKind::Reaction.mark(&self.id, &self.name)
+    }
+
     /// 研究加的战斗里的行（第二段反应）：默认不开，条令打开。
     pub fn by_research(&self) -> bool {
         self.dormant && self.in_battle().is_some()

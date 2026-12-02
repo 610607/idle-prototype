@@ -340,7 +340,8 @@ fn case(name: &str, r: &BattleReport) -> Case {
         waves_cleared: r.waves_cleared,
         total_waves: r.total_waves,
         log: r.log.len(),
-        digest: fnv64(serde_json::to_string(r).unwrap().as_bytes()),
+        // Mentions in the log (docs/ref-contract.md) are not part of what a battle does.
+        digest: fnv64(idle_engine::l10n::plain(&serde_json::to_string(r).unwrap()).as_bytes()),
     }
 }
 

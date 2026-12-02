@@ -343,7 +343,7 @@ fn went_down(state: &mut GameState, id: u32, up_from: i64, wipe: bool) {
     let Some(op) = state.op_mut(id) else {
         return;
     };
-    let name = op.persona().name.clone();
+    let name = crate::data::refs::RefKind::Op.kept(id, op.persona().name.clone());
     let f = op.fighter_mut();
     f.down = true;
     f.up_at = up_from + secs;
@@ -450,7 +450,7 @@ pub fn stand_up(state: &mut GameState, t: i64) {
         let max = max_hp(state, state.op(id).unwrap());
         let hp = ((max as i64 * bp / 10_000) as i32).max(1);
         let op = state.op_mut(id).unwrap();
-        let name = op.persona().name.clone();
+        let name = crate::data::refs::RefKind::Op.kept(id, op.persona().name.clone());
         let f = op.fighter_mut();
         f.down = false;
         f.up_at = 0;
@@ -559,7 +559,7 @@ pub fn med_line(state: &mut GameState) {
         if state.cycle.resources[Res::with(ResRole::Healing)] - cost < line.reserve {
             if !state.cycle.med_short && state.tide_log.is_none() {
                 state.cycle.med_short = true;
-                let name = state.op(id).unwrap().persona().name.clone();
+                let name = state.op_mention(id);
                 state.event(
                     EventKind::Rule,
                     txt!(

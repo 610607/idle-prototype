@@ -1180,7 +1180,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
         }
         wins += 1;
         let i = r.tile as usize;
-        let label = board::label(r.tile);
+        let label = board::mention(r.tile);
         let special = state.cycle.tile(i as u16).special;
         if special == Some(SpecialKind::Core) && !state.cycle.tile(i as u16).special_done {
             state.cycle.tile_mut(i as u16).special_done = true;
@@ -1282,15 +1282,15 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
         let lost_at = trip
             .results
             .last()
-            .map(|r| board::label(r.tile))
-            .unwrap_or_default();
+            .map(|r| board::mention(r.tile))
+            .unwrap_or_else(|| "".into());
         let rid = trip.results.last().and_then(|r| r.report);
         let key = match trip.outcome {
             Outcome::Planned => "event.trip.planned",
             Outcome::Emergency => "event.trip.emergency",
             _ => "event.trip.wiped",
         };
-        let name = state.cycle.squad_at(si).name.clone();
+        let name = state.cycle.squad_at(si).mention();
         state.event(
             EventKind::Trip,
             txt!(
@@ -1315,7 +1315,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
             .as_ref()
             .map(|l| (l.stopped_at, l.stop_hp));
         if before != Some((Some(at), trip.stop_hp)) {
-            let name = state.cycle.squad_at(si).name.clone();
+            let name = state.cycle.squad_at(si).mention();
             let key = if trip.stop_hp {
                 "event.trip.stopped_hp"
             } else {
@@ -1323,7 +1323,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
             };
             state.event(
                 EventKind::Trip,
-                txt!(key, squad = name, tile = board::label(at)),
+                txt!(key, squad = name, tile = board::mention(at)),
                 Some(at),
                 None,
                 trip.stop_report,
@@ -1414,9 +1414,9 @@ pub fn take_pending(state: &mut GameState, squad: u32) {
         return;
     }
     lineup(state, squad, &members);
-    let name = state.cycle.squad(squad).unwrap().name.clone();
+    let name = state.cycle.squad(squad).unwrap().mention();
     for m in members.iter().filter(|m| !old.contains(m)) {
-        let who = state.op(*m).unwrap().persona().name.clone();
+        let who = state.op_mention(*m);
         let text = txt!("event.squad.swap_in", squad = name.clone(), name = who);
         state.event(
             crate::mech::state::EventKind::Info,
@@ -1427,7 +1427,7 @@ pub fn take_pending(state: &mut GameState, squad: u32) {
         );
     }
     for m in old.iter().filter(|m| !members.contains(m)) {
-        let who = state.op(*m).unwrap().persona().name.clone();
+        let who = state.op_mention(*m);
         let text = txt!("event.squad.swap_out", squad = name.clone(), name = who);
         state.event(
             crate::mech::state::EventKind::Info,
@@ -1476,7 +1476,7 @@ pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
     if wait.is_some() {
         let sq = state.cycle.squad_at(si);
         if sq.wait != wait {
-            let name = sq.name.clone();
+            let name = sq.mention();
             let w = wait.clone().unwrap();
             let text = match (w.kind, w.op.and_then(|id| state.op(id))) {
                 (WaitKind::Hurt, Some(o)) => txt!(
@@ -1515,7 +1515,7 @@ fn stand_by_or_resume(state: &mut GameState, si: usize) {
         sq.parked = std::mem::take(&mut sq.route);
         state.event(
             EventKind::Trip,
-            txt!("event.trip.parked", squad = name, tile = board::label(at)),
+            txt!("event.trip.parked", squad = name, tile = board::mention(at)),
             Some(at),
             None,
             None,
@@ -1537,7 +1537,11 @@ fn stand_by_or_resume(state: &mut GameState, si: usize) {
         sq.deploy = true;
         state.event(
             EventKind::Trip,
-            txt!("event.trip.resumed", squad = name, tile = board::label(at)),
+            txt!(
+                "event.trip.resumed",
+                squad = name,
+                tile = board::mention(at)
+            ),
             Some(at),
             None,
             None,

@@ -161,6 +161,8 @@ struct Unit<'a> {
     entity: Option<EntityId>,
     support: bool,
     key: String,
+    /// Definition id (`UnitSpec::def_id`): what a log line mentions it as.
+    def_id: String,
     name: String,
     icon: String,
     side: Side,
@@ -204,6 +206,25 @@ struct Unit<'a> {
 }
 
 impl<'a> Unit<'a> {
+    /// Its name as a mention for a log line (docs/ref-contract.md): an operative by its number, a
+    /// building by its facility, an enemy by its kind; militia and guards stay plain names.
+    fn said(&self) -> String {
+        use crate::data::refs::RefKind;
+        if !crate::l10n::refs_on() {
+            return self.name.clone();
+        }
+        let c = content();
+        if let Some(e) = self.entity {
+            RefKind::Op.mark(e.0, &self.name)
+        } else if c.facility(&self.def_id).is_some() {
+            RefKind::Facility.mark(&self.def_id, &self.name)
+        } else if c.enemies.contains_key(&self.def_id) {
+            RefKind::Enemy.mark(&self.def_id, &self.name)
+        } else {
+            self.name.clone()
+        }
+    }
+
     fn from_spec(spec: &'a UnitSpec, side: Side, slot: u8, id: EntityId) -> Unit<'a> {
         let c = content();
         Unit {
@@ -211,6 +232,7 @@ impl<'a> Unit<'a> {
             entity: spec.entity,
             support: spec.support(),
             key: spec.key.clone(),
+            def_id: spec.def_id.clone(),
             name: spec.name.clone(),
             icon: spec.icon.clone(),
             side,
@@ -327,7 +349,9 @@ fn pct(bp: i64) -> String {
 
 pub fn simulate(input: &BattleInput) -> BattleReport {
     if input.record {
-        Battle::new(input).run()
+        // A kept log names things as mentions (docs/ref-contract.md); clients get them as segments
+        // and the text tools read `l10n::plain` of it.
+        crate::l10n::with_refs(|| Battle::new(input).run())
     } else {
         // Forecasts run these many times and keep no log, so skip building its text.
         crate::l10n::quiet(|| Battle::new(input).run())
@@ -477,9 +501,9 @@ impl<'a> Battle<'a> {
                     let text = t!(
                         "battle.log.muster",
                         src = src.name(),
-                        name = self.units[idx].name,
+                        name = self.units[idx].said(),
                         n = n,
-                        tag = tag.name()
+                        tag = tag.said()
                     );
                     self.push(
                         LogKind::Facility,
@@ -509,24 +533,24 @@ impl<'a> Battle<'a> {
                 let healed = cx.dealt;
                 let cleared: Vec<Tag> = cx.consumed.iter().map(|(t, _)| *t).collect();
                 if self.rec() && (healed > 0 || !cleared.is_empty()) {
-                    let names: Vec<String> = cleared.iter().map(|t| t.name()).collect();
+                    let names: Vec<String> = cleared.iter().map(|t| t.said()).collect();
                     let text = match (healed > 0, cleared.is_empty()) {
                         (true, true) => t!(
                             "battle.log.mend_heal",
                             src = src.name(),
-                            name = self.units[a].name,
+                            name = self.units[a].said(),
                             hp = healed
                         ),
                         (false, _) => t!(
                             "battle.log.mend_clear",
                             src = src.name(),
-                            name = self.units[a].name,
+                            name = self.units[a].said(),
                             tags = names.join(&t!("battle.sep.list"))
                         ),
                         (true, false) => t!(
                             "battle.log.mend_both",
                             src = src.name(),
-                            name = self.units[a].name,
+                            name = self.units[a].said(),
                             hp = healed,
                             tags = names.join(&t!("battle.sep.list"))
                         ),
@@ -693,7 +717,7 @@ impl<'a> Battle<'a> {
                             self.units[actor].ap -= 1;
                             if self.rec() {
                                 let text =
-                                    t!("battle.log.interrupted", name = self.units[actor].name);
+                                    t!("battle.log.interrupted", name = self.units[actor].said());
                                 self.push(
                                     LogKind::Tag,
                                     None,
@@ -719,7 +743,7 @@ impl<'a> Battle<'a> {
                                 outcome = Outcome::Emergency;
                                 let text = t!(
                                     "battle.log.retreat_emergency",
-                                    name = self.units[actor].name
+                                    name = self.units[actor].said()
                                 );
                                 self.push(
                                     LogKind::Retreat,
@@ -794,7 +818,7 @@ impl<'a> Battle<'a> {
                     if healed > 0 && self.rec() {
                         let text = t!(
                             "battle.log.breather",
-                            name = self.units[a].name,
+                            name = self.units[a].said(),
                             hp = healed
                         );
                         let formula = Some(t!(
@@ -838,7 +862,7 @@ impl<'a> Battle<'a> {
                             let text = t!(
                                 "battle.log.retreat_planned",
                                 wave = self.wave,
-                                name = self.units[a].name
+                                name = self.units[a].said()
                             );
                             self.push(
                                 LogKind::Retreat,
@@ -1442,7 +1466,7 @@ mod tests {
         let foe = r.log[0].snap.iter().find(|u| u.side == Side::Enemy);
         let name = foe.map(|u| u.name.clone()).unwrap_or_default();
         let skipped = t!("battle.log.interrupted", name = name);
-        assert!(r.log.iter().any(|e| e.text == skipped));
+        assert!(r.log.iter().any(|e| crate::l10n::plain(&e.text) == skipped));
     }
 
     #[test]

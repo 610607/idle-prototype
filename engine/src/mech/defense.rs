@@ -342,7 +342,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             rec.record = true;
             let full = battle::simulate(&rec);
             let rid = state.store_report(full);
-            let label = board::label(tile);
+            let label = board::mention(tile);
             let lost = report
                 .lost_wave
                 .map(|w| txt!("event.surge.lost_wave", wave = w))

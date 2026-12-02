@@ -163,16 +163,23 @@ impl Source {
     }
     /// The name a log line shows.
     pub(crate) fn name(&self) -> String {
+        use crate::data::refs::RefKind;
         let c = content();
         match self.kind {
             SourceKind::Trait => c
                 .traits
                 .get(&self.id)
-                .map(|t| t.name.clone())
-                .or_else(|| c.equip(&self.id).map(|e| e.name.clone()))
+                .map(|t| RefKind::Trait.mark(&t.id, &t.name))
+                .or_else(|| {
+                    c.equip(&self.id)
+                        .map(|e| RefKind::Equip.mark(&e.id, &e.name))
+                })
                 .unwrap_or_else(|| self.id.clone()),
             SourceKind::Doctrine => match c.doctrine(&self.id) {
-                Some(d) => t!("battle.doctrine", name = d.name),
+                Some(d) => t!(
+                    "battle.doctrine",
+                    name = RefKind::Doctrine.mark(&d.id, &d.name)
+                ),
                 None => self.label(),
             },
             // A facility has no line of its own here yet: it shows as its label, as it did when
@@ -180,11 +187,11 @@ impl Source {
             SourceKind::Facility | SourceKind::Site => self.label(),
             SourceKind::Building => c
                 .facility(&self.id)
-                .map(|f| f.name.clone())
+                .map(|f| RefKind::Facility.mark(&f.id, &f.name))
                 .unwrap_or_else(|| self.label()),
             SourceKind::Kin => c
                 .kin(&self.id)
-                .map(|k| k.name.clone())
+                .map(|k| RefKind::Kin.mark(&k.id, &k.name))
                 .unwrap_or_else(|| self.label()),
             SourceKind::Enemy => t!("battle.own_rule"),
         }

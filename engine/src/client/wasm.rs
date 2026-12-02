@@ -91,15 +91,15 @@ impl WasmEngine {
     }
 
     pub fn report(&self, id: u32) -> String {
-        serde_json::to_string(&self.inner.report(id)).unwrap()
+        self.inner.report_json(id)
     }
 
     pub fn trip_battle(&self, squad: u32, tile: u16) -> String {
-        serde_json::to_string(&self.inner.trip_battle(squad, tile)).unwrap()
+        self.inner.json(|e| e.trip_battle(squad, tile))
     }
 
     pub fn garrison_options(&self, tile: u16) -> String {
-        serde_json::to_string(&self.inner.garrison_options(tile)).unwrap()
+        self.inner.json(|e| e.garrison_options(tile))
     }
 
     /// `op`: -1 = current setup, 0 = nobody, otherwise an operative id.
@@ -109,29 +109,30 @@ impl WasmEngine {
             0 => Some(None),
             id => Some(Some(id as u32)),
         };
-        serde_json::to_string(&self.inner.preview_surge(tile, choice)).unwrap()
+        self.inner.json(|e| e.preview_surge(tile, choice))
     }
 
     /// 出击预演 (`Engine::preview_sortie`), as JSON. `anchors_json` is the anchors as a JSON
     /// array of tile indices.
     pub fn preview_sortie(&self, squad: u32, anchors_json: &str, repeat: bool) -> String {
         let anchors: Vec<u16> = serde_json::from_str(anchors_json).unwrap_or_default();
-        serde_json::to_string(&self.inner.preview_sortie(squad, &anchors, repeat)).unwrap()
+        self.inner
+            .json(|e| e.preview_sortie(squad, &anchors, repeat))
     }
 
     /// 本局套路（`Engine::routine`），JSON。
     pub fn routine(&self) -> String {
-        serde_json::to_string(&self.inner.routine()).unwrap()
+        self.inner.json(|e| e.routine())
     }
 
     /// 词条（`Engine::glossary`），JSON。
     pub fn glossary(&self) -> String {
-        serde_json::to_string(&self.inner.glossary()).unwrap()
+        self.inner.glossary_json()
     }
 
     /// 研究三选一每张牌对现在的队伍有什么影响（`Engine::research_impact`），JSON。
     pub fn research_impact(&self) -> String {
-        serde_json::to_string(&self.inner.research_impact()).unwrap()
+        self.inner.json(|e| e.research_impact())
     }
 
     pub fn content() -> String {

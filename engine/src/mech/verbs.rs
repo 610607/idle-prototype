@@ -195,7 +195,7 @@ fn name_or_self(b: &Battle, w: usize, me: usize) -> String {
     if w == me {
         t!("battle.self")
     } else {
-        b.units[w].name.clone()
+        b.units[w].said()
     }
 }
 
@@ -243,7 +243,7 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
                 let src = cx.src();
                 let text = t!(
                     "battle.log.marked_pp",
-                    name = b.units[u].name,
+                    name = b.units[u].said(),
                     src = src.name(),
                     n = n
                 );
@@ -270,7 +270,7 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
                 cx.tags.extend(shield_tag());
             } else {
                 cx.bits
-                    .push(t!("battle.react.shield", name = b.units[t].name, n = s));
+                    .push(t!("battle.react.shield", name = b.units[t].said(), n = s));
             }
         }
         // 自己的规则结的护盾。
@@ -313,7 +313,7 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
             b.units[t].def = (before + k).max(0);
             cx.bits.push(t!(
                 "battle.tag_reaction.def",
-                name = b.units[t].name,
+                name = b.units[t].said(),
                 n = b.units[t].def - before
             ));
         }
@@ -328,7 +328,7 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
             let text = t!(
                 "battle.log.grounding",
                 n = cx.n,
-                tag = tag.name(),
+                tag = tag.said(),
                 gain = gain
             );
             let src = cx.src();
@@ -357,7 +357,7 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
             let k = b.add_tag(who, tag, n, cx.cause, 1, true);
             if k > 0 {
                 cx.bits
-                    .push(t!("battle.support.apply", n = k, tag = tag.name()));
+                    .push(t!("battle.support.apply", n = k, tag = tag.said()));
                 cx.tags.push(tag);
             }
         }
@@ -378,7 +378,7 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
                     }
                 }
                 cx.extra
-                    .push(t!("battle.extra.all_enemies", n = n, tag = tag.name()));
+                    .push(t!("battle.extra.all_enemies", n = n, tag = tag.said()));
             }
             Rel::Attacker | Rel::OtherFoes | Rel::AllAllies => {}
         },
@@ -396,7 +396,7 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
                         "battle.react.apply",
                         name = name_or_self(b, w, a),
                         n = k,
-                        tag = tag.name()
+                        tag = tag.said()
                     ));
                     if b.units[w].side != b.units[a].side {
                         cx.applied.push(tag);
@@ -410,7 +410,7 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
                 if k > 0 {
                     cx.applied.push(tag);
                     cx.bits
-                        .push(t!("battle.tag_reaction.apply", n = k, tag = tag.name()));
+                        .push(t!("battle.tag_reaction.apply", n = k, tag = tag.said()));
                 }
             }
             Rel::OtherFoes => {
@@ -421,7 +421,7 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
                 }
                 if m > 0 {
                     cx.bits
-                        .push(t!("battle.tag_reaction.spread", tag = tag.name(), n = m));
+                        .push(t!("battle.tag_reaction.spread", tag = tag.said(), n = m));
                 }
             }
             _ => {}
@@ -437,7 +437,7 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
                 if k > 0 {
                     cx.applied.push(tag);
                     cx.bits
-                        .push(t!("battle.rule.apply", n = k, tag = tag.name()));
+                        .push(t!("battle.rule.apply", n = k, tag = tag.said()));
                 }
             }
         }
@@ -488,7 +488,7 @@ fn set(b: &mut Battle, cx: &mut Cx, o: &Then) {
             cx.n += k - n;
             if cx.mode == Mode::Rule {
                 cx.bits
-                    .push(t!("battle.rule.clear", n = k - n, tag = tag.name()));
+                    .push(t!("battle.rule.clear", n = k - n, tag = tag.said()));
             }
         }
     }
@@ -519,11 +519,11 @@ fn convert(b: &mut Battle, cx: &mut Cx, o: &Then) {
         let text = t!(
             "battle.log.transmute",
             src = src.name(),
-            name = b.units[target].name,
-            from = from.name(),
+            name = b.units[target].said(),
+            from = from.said(),
             verb = verb,
             n = landed,
-            to = to.name()
+            to = to.said()
         );
         b.push(
             LogKind::Tag,
@@ -579,10 +579,10 @@ fn hurt(b: &mut Battle, cx: &mut Cx, o: &Then) {
             let src = cx.src();
             let text = t!(
                 "battle.log.shield_burst",
-                name = b.units[d].name,
+                name = b.units[d].said(),
                 src = src.name(),
                 n = back,
-                target = b.units[a].name
+                target = b.units[a].said()
             );
             let id = b.push(
                 LogKind::Tag,
@@ -648,7 +648,7 @@ fn heal(b: &mut Battle, cx: &mut Cx, o: &Then) {
         cx.bits.push(t!("battle.support.heal", hp = h));
     } else {
         cx.bits
-            .push(t!("battle.react.heal", name = b.units[w].name, hp = h));
+            .push(t!("battle.react.heal", name = b.units[w].said(), hp = h));
     }
 }
 
@@ -721,7 +721,11 @@ fn damage(b: &mut Battle, cx: &mut Cx, o: &Then) {
                 cx.formula = r.formula;
                 cx.bits.insert(
                     0,
-                    t!("battle.react.damage", name = b.units[t].name, dmg = r.dealt),
+                    t!(
+                        "battle.react.damage",
+                        name = b.units[t].said(),
+                        dmg = r.dealt
+                    ),
                 );
             }
         }
@@ -733,7 +737,7 @@ fn guard(b: &mut Battle, cx: &mut Cx, _: &Then) {
     if cx.mode == Mode::React {
         cx.guard = Some(cx.actor);
         cx.bits
-            .push(t!("battle.react.guard", name = b.units[cx.main].name));
+            .push(t!("battle.react.guard", name = b.units[cx.main].said()));
     }
 }
 
@@ -749,7 +753,7 @@ fn extra_action(b: &mut Battle, cx: &mut Cx, _: &Then) {
             b.units[a].ap += 1;
             cx.bits.push(t!(
                 "battle.tag_reaction.extra_action",
-                name = b.units[a].name
+                name = b.units[a].said()
             ));
         }
         Mode::Resonance if !b.units[a].resonance_used => {
@@ -759,10 +763,10 @@ fn extra_action(b: &mut Battle, cx: &mut Cx, _: &Then) {
             let src = cx.src();
             let text = t!(
                 "battle.log.resonance",
-                name = b.units[a].name,
+                name = b.units[a].said(),
                 src = src.name(),
-                target = b.units[cx.main].name,
-                tag = tg.name(),
+                target = b.units[cx.main].said(),
+                tag = tg.said(),
                 n = cx.n
             );
             b.push(
@@ -790,8 +794,10 @@ fn interrupt(b: &mut Battle, cx: &mut Cx, _: &Then) {
     let t = cx.main;
     if b.units[t].alive {
         b.units[t].skip += 1;
-        cx.bits
-            .push(t!("battle.tag_reaction.interrupt", name = b.units[t].name));
+        cx.bits.push(t!(
+            "battle.tag_reaction.interrupt",
+            name = b.units[t].said()
+        ));
     }
 }
 
@@ -834,7 +840,7 @@ fn spread(b: &mut Battle, cx: &mut Cx, o: &Then) {
         }
         if n > 0 {
             cx.extra
-                .push(t!("battle.extra.spread", tag = tag.name(), n = n));
+                .push(t!("battle.extra.spread", tag = tag.said(), n = n));
         }
     }
 }

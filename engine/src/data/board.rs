@@ -137,6 +137,16 @@ pub fn label(i: u16) -> String {
     grid().label(i)
 }
 
+/// 标签写成对这一格的提及（docs/ref-contract.md）：句子里用。
+pub fn said(i: u16) -> String {
+    super::refs::RefKind::Tile.mark(i, &label(i))
+}
+
+/// 存进事件（`Text`）的提及。
+pub fn mention(i: u16) -> crate::l10n::Arg {
+    super::refs::RefKind::Tile.kept(i, label(i))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

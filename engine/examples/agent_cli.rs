@@ -228,17 +228,32 @@ fn main() {
         }
         "show" => {
             let mut e = load(&path);
+            if a.iter().any(|x| x == "--json") {
+                // The view with its references and sentence segments (docs/ref-contract.md).
+                println!("{}", e.view_json());
+                return;
+            }
             let since = e.state.time - MAX_WAIT * 3600;
             show(&mut e, since, &opts);
         }
         "info" => print!("{}", textui::info(&mut load(&path))),
-        "term" => print!(
-            "{}",
-            textui::term(
-                &mut load(&path),
-                &a.get(3..).map(|x| x.join(" ")).unwrap_or_default()
-            )
-        ),
+        "term" => {
+            let json = a.iter().any(|x| x == "--json");
+            let q: Vec<String> = a
+                .get(3..)
+                .unwrap_or_default()
+                .iter()
+                .filter(|x| *x != "--json")
+                .cloned()
+                .collect();
+            let mut e = load(&path);
+            if json {
+                println!("{}", textui::term_json(&mut e, &q.join(" ")));
+            } else {
+                print!("{}", textui::term(&mut e, &q.join(" ")));
+            }
+        }
+
         "summary" => println!("{}", textui::summary(&mut load(&path))),
         "do" => {
             let mut e = load(&path);

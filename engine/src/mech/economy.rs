@@ -695,7 +695,7 @@ pub fn spawn_city_candidate_with(
     let origin = Origin {
         label: txt!(
             key,
-            district = d.name.clone(),
+            district = d.mention(),
             profession = l10n::name("profession", prof)
         ),
         district: Some(district),
@@ -748,7 +748,7 @@ pub fn spawn_rift_candidate(state: &mut GameState, tile: u16, kind: &str) {
         label: txt!(
             "origin.rift",
             rift = l10n::name("rift", kind),
-            tile = board::label(tile),
+            tile = board::mention(tile),
             resident = l10n::Text::new(&format!("rift.{kind}.resident"))
         ),
         district: None,

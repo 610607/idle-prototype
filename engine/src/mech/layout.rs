@@ -231,7 +231,7 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
         moved += 1;
     }
     world::reveal_frontier(&mut state.cycle);
-    let name = state.cycle.district(district).name.clone();
+    let name = state.cycle.district(district).mention();
     let text = if moved > 0 {
         crate::txt!("event.layout.auto", district = name, n = moved)
     } else {
@@ -347,7 +347,7 @@ pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
 /// `Command::UpgradeBuilding`: the building on a tile gains a level.
 pub fn upgrade(state: &mut GameState, tile: u16) -> ActResult {
     plot(state, tile)?;
-    let label = board::label(tile);
+    let label = board::mention(tile);
     let cost = match next_level(&state.cycle, tile) {
         Step::None => return Err(t!("err.upgrade_nothing", tile = label)),
         Step::Maxed => return Err(t!("err.upgrade_maxed", tile = label)),

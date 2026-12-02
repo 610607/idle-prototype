@@ -58,7 +58,8 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 38;
+/// 39: events keep mentions (`l10n::Arg::Ref`) and kept battle logs carry them (docs/ref-contract.md).
+pub const SAVE_VERSION: u32 = 39;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -218,6 +219,18 @@ pub struct District {
     /// 主色：街区色板（`Content::district_colors`）里的编号。建立时随机给（`mapgen::paint`），
     /// 玩家可以改（`Command::PaintDistrict`）；只是外观。
     pub color: u16,
+}
+
+impl District {
+    /// Its name as a mention to keep in an event (docs/ref-contract.md).
+    pub fn mention(&self) -> crate::l10n::Arg {
+        crate::data::refs::RefKind::District.kept(self.id, self.name.clone())
+    }
+
+    /// Its name as a mention in a sentence.
+    pub fn said(&self) -> String {
+        crate::data::refs::RefKind::District.mark(self.id, &self.name.render())
+    }
 }
 
 fn yes() -> bool {
@@ -631,6 +644,16 @@ impl Squad {
 }
 
 impl Squad {
+    /// Its name as a mention to keep in an event (docs/ref-contract.md).
+    pub fn mention(&self) -> crate::l10n::Arg {
+        crate::data::refs::RefKind::Squad.kept(self.id, self.name.clone())
+    }
+
+    /// Its name as a mention in a sentence.
+    pub fn said(&self) -> String {
+        crate::data::refs::RefKind::Squad.mark(self.id, &self.name.render())
+    }
+
     /// The route the next trip walks: the one-off waiting to go, else the standing route.
     pub fn next_route(&self) -> &[u16] {
         match &self.once {
@@ -1068,6 +1091,16 @@ impl GameState {
     /// An operative on the roster.
     pub fn op(&self, id: u32) -> Option<&Operative> {
         self.cycle.operative(id)
+    }
+
+    /// An operative's (or candidate's) name as a mention to keep in an event
+    /// (docs/ref-contract.md).
+    pub fn op_mention(&self, id: u32) -> crate::l10n::Arg {
+        let name = self
+            .op(id)
+            .map(|o| o.persona().name.clone())
+            .unwrap_or_default();
+        crate::data::refs::RefKind::Op.kept(id, name)
     }
 
     pub fn op_mut(&mut self, id: u32) -> Option<&mut Operative> {

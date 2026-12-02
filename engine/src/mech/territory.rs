@@ -55,7 +55,7 @@ pub fn auto_claim(state: &mut GameState) {
                 txt!(
                     "event.rule.claimed",
                     rule = crate::l10n::name("rule", hooks::RULE_AUTO_CLAIM),
-                    tile = board::label(tile),
+                    tile = board::mention(tile),
                     before = before,
                     after = after
                 ),
@@ -85,7 +85,7 @@ pub fn auto_counter(state: &mut GameState) {
                     txt!(
                         "event.rule.countered",
                         rule = crate::l10n::name("rule", hooks::RULE_AUTO_COUNTER),
-                        tile = board::label(tile)
+                        tile = board::mention(tile)
                     ),
                     Some(tile),
                     None,
@@ -156,7 +156,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
             state.cycle.stats.rifts_suppressed += 1;
         }
     }
-    let label = board::label(tile);
+    let label = board::mention(tile);
     let text = match terrain {
         Terrain::Rift => txt!("event.claimed.rift", tile = label),
         Terrain::Special => txt!("event.claimed.special", tile = label),
@@ -200,7 +200,7 @@ fn check_contiguity(state: &mut GameState) {
             tiles.peek().is_some() && tiles.all(|t| state.cycle.is_owned(t))
         };
         if joined {
-            let name = d.name.clone();
+            let name = d.mention();
             let first = !d.ever_contiguous;
             state.cycle.district_mut(di as u16).contiguous = true;
             state.cycle.district_mut(di as u16).ever_contiguous = true;
@@ -261,7 +261,7 @@ pub fn abandon(state: &mut GameState, tile: u16) -> ActResult {
     }
     state.event(
         EventKind::Info,
-        txt!("event.abandoned", tile = board::label(tile)),
+        txt!("event.abandoned", tile = board::mention(tile)),
         Some(tile),
         None,
         None,
@@ -310,7 +310,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
             EventKind::Info,
             txt!(
                 "event.counter.won",
-                tile = board::label(tile),
+                tile = board::mention(tile),
                 warden = restore
             ),
             Some(tile),
@@ -321,7 +321,7 @@ pub fn counter(state: &mut GameState, tile: u16) -> ActResult {
     } else {
         state.event(
             EventKind::Info,
-            txt!("event.counter.lost", tile = board::label(tile)),
+            txt!("event.counter.lost", tile = board::mention(tile)),
             Some(tile),
             None,
             Some(rid),

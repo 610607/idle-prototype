@@ -12,7 +12,10 @@
 //! 种类是枚举，每种的名字、图标、轻重、进不进待办条、归哪个命令组都在 [`MatterKind`] 的方法里，
 //! 没有兜底分支：加一种事编译时就得把这些都定下来。不按内容 id 写特例。
 
+use crate::client::refs::{self, Ref};
+use crate::data::refs::RefKind;
 use crate::data::unlocks::System;
+use crate::mech::state::GameState;
 use serde::Serialize;
 
 /// 同一种带格子的事，待办条里最多列几件，多的折成一条（原来的 `SHOWN_PER_KIND`）。
@@ -212,6 +215,17 @@ pub struct MatterView {
     pub squad: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub facility: Option<String>,
+    /// 引用（docs/ref-contract.md）：上面几个编号各自指的东西，有哪个给哪个。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub op_ref: Option<Ref>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub candidate_ref: Option<Ref>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub district_ref: Option<Ref>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub squad_ref: Option<Ref>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub facility_ref: Option<Ref>,
     /// 它在待办条（视图的 `pending`）里的那一行；不进待办条的种类、或者折进“共几件”那一行的，
     /// 没有（折叠行的 `tiles` 里有这一格）。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -266,8 +280,16 @@ pub fn bar(matters: &[Matter]) -> (Vec<BarLine>, Vec<Option<usize>>) {
 }
 
 impl MatterView {
-    pub fn of(m: &Matter, pending: Option<usize>) -> MatterView {
+    pub fn of(state: &GameState, m: &Matter, pending: Option<usize>) -> MatterView {
         MatterView {
+            op_ref: m.op.map(|x| refs::get(state, RefKind::Op, x)),
+            candidate_ref: m.candidate.map(|x| refs::get(state, RefKind::Candidate, x)),
+            district_ref: m.district.map(|x| refs::get(state, RefKind::District, x)),
+            squad_ref: m.squad.map(|x| refs::get(state, RefKind::Squad, x)),
+            facility_ref: m
+                .facility
+                .as_deref()
+                .map(|x| refs::of(RefKind::Facility, x)),
             kind: m.kind.id(),
             name: m.kind.name(),
             level: m.kind.level(),

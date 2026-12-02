@@ -1,8 +1,10 @@
 //! The engine's whole surface for clients: JSON strings in, JSON strings out. Both the wasm
 //! bindings and (later) UniFFI wrap this one type, so web and iOS can't drift apart.
 
+use crate::client::refs;
 use crate::client::view::{self, TideView};
 use crate::data::board;
+use crate::data::refs::RefKind;
 use crate::data::{balance, Resources};
 use crate::kernel::save;
 use crate::mech::field;
@@ -67,6 +69,9 @@ pub struct DryRun {
 #[derive(Serialize)]
 pub struct GarrisonOption {
     pub op: Option<u32>,
+    /// 引用（docs/ref-contract.md）：队员（民兵没有）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub op_ref: Option<crate::client::refs::Ref>,
     pub name: String,
     pub icon: String,
     pub current: bool,
@@ -84,6 +89,8 @@ pub struct GarrisonOption {
 #[derive(Serialize)]
 pub struct RouteStep {
     pub tile: u16,
+    /// 引用：格子。
+    pub tile_ref: crate::client::refs::Ref,
     pub label: String,
     pub fought: bool,
     pub outcome: Option<crate::mech::report::Outcome>,
@@ -121,9 +128,14 @@ pub struct RouteStep {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Diagnosis {
     pub tile: u16,
+    /// 引用：格子。
+    pub tile_ref: crate::client::refs::Ref,
     pub label: String,
     pub kind: String,
     pub tag: String,
+    /// 引用：标签（`tag` 为空时没有）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag_ref: Option<crate::client::refs::Ref>,
     pub pct: i32,
     #[serde(skip_serializing_if = "is_zero_u32")]
     pub n: u32,
@@ -141,6 +153,7 @@ impl Diagnosis {
     ) -> Self {
         use crate::mech::report::Trouble;
         let label = board::label(tile);
+        let said = board::said(tile);
         let (kind, tag, pct, n, body) = match trouble {
             Trouble::Blocked { tag, bp } => (
                 "blocked",
@@ -149,13 +162,18 @@ impl Diagnosis {
                 0,
                 t!(
                     "view.diagnosis.blocked",
-                    tile = label,
-                    tag = tag.name(),
+                    tile = said,
+                    tag = tag.said(),
                     pct = bp / 100
                 ),
             ),
             Trouble::FoeReaction { row, n } => {
-                let name = reaction_hint(state, row, *n).name;
+                let h = reaction_hint(state, row, *n);
+                let name = if h.known {
+                    RefKind::Reaction.mark(row, &h.name)
+                } else {
+                    h.name
+                };
                 let card = crate::data::Tag::card_of(row)
                     .map(|t| t.id().to_string())
                     .unwrap_or_default();
@@ -166,7 +184,7 @@ impl Diagnosis {
                     *n,
                     t!(
                         "view.diagnosis.foe_reaction",
-                        tile = label,
+                        tile = said,
                         name = name,
                         n = *n
                     ),
@@ -179,14 +197,16 @@ impl Diagnosis {
                 *n,
                 t!(
                     "view.diagnosis.unused",
-                    tile = label,
-                    tag = tag.name(),
+                    tile = said,
+                    tag = tag.said(),
                     n = *n
                 ),
             ),
         };
         Diagnosis {
             tile,
+            tile_ref: refs::of(RefKind::Tile, tile),
+            tag_ref: crate::data::Tag::named(&tag).map(|t| refs::get(state, RefKind::Tag, t.id())),
             label,
             kind: kind.into(),
             tag,
@@ -203,10 +223,14 @@ impl Diagnosis {
 pub struct PassStep {
     /// The reaction row id; its glossary card is `term`.
     pub id: String,
+    /// 引用：这一行反应。
+    pub r#ref: crate::client::refs::Ref,
     pub term: String,
     pub name: String,
     /// The building's origin tag that meets the squad.
     pub tag: String,
+    /// 引用：建筑的类别标签。
+    pub tag_ref: crate::client::refs::Ref,
     /// The state tag it gives, how many stacks, to whom (`squad` or `foe`: one foe of the next
     /// fight); absent for a row that only does something (heals, banks the loot).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -218,6 +242,8 @@ pub struct PassStep {
 #[derive(Serialize, Clone, Debug)]
 pub struct GiftView {
     pub tag: String,
+    /// 引用：给的标签。
+    pub tag_ref: crate::client::refs::Ref,
     pub n: i32,
     pub to: crate::data::GiftTo,
 }
@@ -233,6 +259,9 @@ pub struct ReactionHint {
     /// The glossary card (`reaction.<id>`), known rows only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub term: Option<String>,
+    /// 引用：这一行反应（只有见过的）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<crate::client::refs::Ref>,
     pub name: String,
     /// How many times it goes off in that fight.
     pub n: u32,
@@ -303,8 +332,12 @@ pub struct SortiePreview {
 #[derive(Serialize)]
 pub struct LockView {
     pub tile: u16,
+    /// 引用：格子。
+    pub tile_ref: crate::client::refs::Ref,
     pub label: String,
     pub squad: u32,
+    /// 引用：占着它的小队。
+    pub squad_ref: crate::client::refs::Ref,
     pub name: String,
 }
 
@@ -316,11 +349,14 @@ fn pass_step(id: &str) -> Option<PassStep> {
     };
     Some(PassStep {
         id: r.id.clone(),
+        r#ref: refs::of(RefKind::Reaction, &r.id),
+        tag_ref: refs::of(RefKind::Tag, p.tag.id()),
         term: format!("reaction.{}", r.id),
         name: r.name.clone(),
         tag: p.tag.id().to_string(),
         gives: p.give.map(|g| GiftView {
             tag: g.tag.id().to_string(),
+            tag_ref: refs::of(RefKind::Tag, g.tag.id()),
             n: g.n,
             to: g.to,
         }),
@@ -359,6 +395,7 @@ fn reaction_hint(state: &crate::mech::state::GameState, id: &str, n: u32) -> Rea
             known,
             id: Some(id.to_string()),
             term: Some(format!("reaction.{id}")),
+            r#ref: Some(refs::get(state, RefKind::Reaction, id)),
             name,
             n,
             second,
@@ -368,6 +405,7 @@ fn reaction_hint(state: &crate::mech::state::GameState, id: &str, n: u32) -> Rea
             known,
             id: None,
             term: None,
+            r#ref: None,
             name: t!("view.reaction.unknown"),
             n,
             second,
@@ -542,8 +580,29 @@ impl Engine {
         crate::client::impact::impact_view(&self.state)
     }
 
+    /// The view as JSON, with mentions in its sentences cut into segments (`client::refs`).
     pub fn view_json(&mut self) -> String {
-        serde_json::to_string(&self.view()).unwrap()
+        // The caches are filled outside the marked build, so nothing marked is kept in them.
+        let _ = self.tide();
+        let _ = self.squad_laps();
+        let v = crate::l10n::with_refs(|| self.view());
+        refs::finish(&self.state, &v)
+    }
+
+    /// Any of the engine's read-outs as JSON the same way (`client::refs::json`): sentences come
+    /// with their segments.
+    pub fn json<T: Serialize>(&self, f: impl FnOnce(&Engine) -> T) -> String {
+        refs::json(&self.state, || f(self))
+    }
+
+    /// A kept report by id, as JSON (`null` when there is none).
+    pub fn report_json(&self, id: u32) -> String {
+        self.json(|e| e.report(id).cloned())
+    }
+
+    /// The glossary as JSON.
+    pub fn glossary_json(&self) -> String {
+        self.json(|e| e.glossary())
     }
 
     /// One changed reading in words: its name and the numbers before and after.
@@ -630,8 +689,9 @@ impl Engine {
     }
 
     pub fn dry_run_json(&mut self, json: &str) -> String {
+        let _ = self.tide();
         let r = match serde_json::from_str::<Command>(json) {
-            Ok(cmd) => self.dry_run(&cmd),
+            Ok(cmd) => crate::l10n::with_refs(|| self.dry_run(&cmd)),
             Err(e) => DryRun {
                 ok: false,
                 error: Some(t!("err.bad_command", err = e)),
@@ -641,7 +701,7 @@ impl Engine {
                 tide_after: vec![],
             },
         };
-        serde_json::to_string(&r).unwrap()
+        refs::finish(&self.state, &r)
     }
 
     /// Every candidate for a tile's garrison with the next surge fought out in advance.
@@ -654,6 +714,7 @@ impl Engine {
                 let Some(o) = g.op.and_then(|id| self.state.op(id)) else {
                     return GarrisonOption {
                         op: None,
+                        op_ref: None,
                         name: t!("view.garrison.militia"),
                         icon: "militia".into(),
                         current: current.is_none(),
@@ -672,14 +733,14 @@ impl Engine {
                     Post::Idle => None,
                     Post::Garrison { tile: t } if t == tile => None,
                     Post::Garrison { tile: t } => {
-                        Some(t!("view.garrison.busy_garrison", tile = board::label(t)))
+                        Some(t!("view.garrison.busy_garrison", tile = board::said(t)))
                     }
                     Post::Squad { squad } if away.is_some() => cy
                         .squad(squad)
-                        .map(|s| t!("view.garrison.busy_away", squad = s.name)),
+                        .map(|s| t!("view.garrison.busy_away", squad = s.said())),
                     Post::Squad { squad } => cy
                         .squad(squad)
-                        .map(|s| t!("view.garrison.busy_squad", squad = s.name)),
+                        .map(|s| t!("view.garrison.busy_squad", squad = s.said())),
                 };
                 let icon = crate::data::content()
                     .classes
@@ -688,6 +749,7 @@ impl Engine {
                     .unwrap_or_default();
                 GarrisonOption {
                     op: Some(o.id.0),
+                    op_ref: Some(refs::get(&self.state, RefKind::Op, o.id.0)),
                     name: o.persona().name.render(),
                     icon,
                     current: current == Some(o.id.0),
@@ -733,6 +795,8 @@ impl Engine {
             .iter()
             .map(|&(tile, by)| LockView {
                 tile,
+                tile_ref: refs::of(RefKind::Tile, tile),
+                squad_ref: refs::get(&self.state, RefKind::Squad, by),
                 label: board::label(tile),
                 squad: by,
                 name: cy.squad(by).map(|s| s.name.render()).unwrap_or_default(),
@@ -772,6 +836,8 @@ impl Engine {
                 let st = trip.chain.iter().find(|s| s.tile == tile);
                 RouteStep {
                     tile,
+                    tile_ref: refs::of(RefKind::Tile, tile),
+
                     label: board::label(tile),
                     fought: r.is_some(),
                     outcome: r.map(|r| r.outcome),
