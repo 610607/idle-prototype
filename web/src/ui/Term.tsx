@@ -448,9 +448,9 @@ export function RefChip({
     );
   }
 
-  // 街区：带街区主色方块的街区牌，点开街区面板
+  // 街区：带街区主色方块的街区牌，点开街区面板（优先读实时视图里的色号，改色后各处同步变）
   if (r.kind === 'district') {
-    const colorIdx = r.color ?? view.districts.find((d) => String(d.id) === r.id)?.color ?? 0;
+    const colorIdx = view.districts.find((d) => String(d.id) === r.id)?.color ?? r.color ?? 0;
     const hex = game.content.district_colors[colorIdx]?.rgb ?? 'var(--hazard)';
     return (
       <span className="chip ref-chip dist-chip" title={r.name} {...act}>
