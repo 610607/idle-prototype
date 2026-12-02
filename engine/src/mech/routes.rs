@@ -1467,6 +1467,38 @@ mod tests {
     }
 
     #[test]
+    fn a_lineup_set_while_out_waits_until_the_squad_is_back() {
+        use crate::mech::squads::set_squad;
+        let mut s = started(5);
+        let (sq, tile) = (squad(&s), front(&s));
+        crate::mech::squads::sortie(&mut s, sq, &[tile], false).unwrap();
+        let trip = s.cycle.squad_at(0).trip.clone().expect("out on a trip");
+        let sorted = |s: &GameState| {
+            let mut m: Vec<u32> = s.cycle.members(sq).collect();
+            m.sort_unstable();
+            m
+        };
+        let before = sorted(&s);
+        let after = before[..before.len() - 1].to_vec();
+        set_squad(&mut s, sq, &after).unwrap();
+        // Out: the lineup and the trip stay as they left; the change is held.
+        assert_eq!(sorted(&s), before);
+        assert!(s.cycle.squad_at(0).trip.is_some());
+        assert_eq!(s.cycle.squad_at(0).pending.as_deref(), Some(&after[..]));
+        // The same people again is 撤销.
+        set_squad(&mut s, sq, &before).unwrap();
+        assert!(s.cycle.squad_at(0).pending.is_none());
+        set_squad(&mut s, sq, &after).unwrap();
+        // Held through a save.
+        let json = serde_json::to_string(&s).unwrap();
+        let back: GameState = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.cycle.squad_at(0).pending.as_deref(), Some(&after[..]));
+        advance(&mut s, trip.end + 1);
+        assert_eq!(sorted(&s), after);
+        assert!(s.cycle.squad_at(0).pending.is_none());
+    }
+
+    #[test]
     fn routes_stop_in_front_of_walls_and_hard_fights_rest() {
         let mut s = started(5);
         let (sq, tile) = (squad(&s), front(&s));

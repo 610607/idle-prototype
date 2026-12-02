@@ -51,8 +51,15 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
         }
     }
     if out {
+        // The same people (in whatever order) is no change: the lineup places them by class.
+        let same = |a: &[u32], b: &[u32]| {
+            let (mut a, mut b) = (a.to_vec(), b.to_vec());
+            a.sort_unstable();
+            b.sort_unstable();
+            a == b
+        };
         let now: Vec<u32> = state.cycle.members(squad).collect();
-        let held = (members != now.as_slice()).then(|| members.to_vec());
+        let held = (!same(members, &now)).then(|| members.to_vec());
         // Whoever is held here leaves what other squads hold for when they are back.
         let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
         for id in ids.into_iter().filter(|id| *id != squad) {
@@ -60,7 +67,7 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
             let s = state.squad_mut(id).unwrap();
             if let Some(p) = s.pending.as_mut() {
                 p.retain(|m| !members.contains(m));
-                if *p == mine {
+                if same(p, &mine) {
                     s.pending = None;
                 }
             }
