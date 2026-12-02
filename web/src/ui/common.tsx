@@ -231,15 +231,18 @@ export function pageLabel(view: View, s: Sheet): string {
 // The tag chip and the 带/读 rows live with the glossary card they open (`Term.tsx`).
 export { TagChip, TagIO } from './Term';
 
-export function Cost({ cost, have, label }: { cost: Resources; have?: Resources; label?: string }) {
+export function Cost({ cost, have, shortfall }: { cost: Resources; have?: Resources; shortfall?: boolean }) {
   const parts = resKeys().filter((k) => (cost[k] ?? 0) > 0);
   if (!parts.length) return <span className="faint">{t('common.cost.free')}</span>;
   return (
     <span className="row wrap" style={{ gap: 6 }}>
-      {label ? <span>{label}</span> : null}
-      {parts.map((k) => (
-        <RefChip key={k} r={resRef(k)} n={cost[k]} compact bad={!!have && (have[k] ?? 0) < (cost[k] ?? 0)} />
-      ))}
+      {shortfall ? <span>{t('err.shortfall_label')}</span> : null}
+      {parts.map((k) => {
+        const r = resRef(k);
+        const n = cost[k]!;
+        const accessibleName = shortfall ? t('err.shortfall', { list: t('err.shortfall_item', { n, name: r.name }) }) : undefined;
+        return <RefChip key={k} r={r} n={n} compact bad={shortfall || (!!have && (have[k] ?? 0) < n)} accessibleName={accessibleName} />;
+      })}
     </span>
   );
 }

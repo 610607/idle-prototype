@@ -711,7 +711,7 @@ function TodoLine() {
 }
 
 function ActionRefusal({ why, shortfall }: { why?: string; shortfall?: Resources }) {
-  return shortfall ? <Cost cost={shortfall} have={{}} label={t('err.shortfall_label')} /> : <Said text={why ?? ''} />;
+  return shortfall ? <Cost cost={shortfall} shortfall /> : <Said text={why ?? ''} />;
 }
 
 /** The action bar: the selected tile's one main action with its preview and one button to do it.
