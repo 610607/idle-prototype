@@ -1,10 +1,11 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
-import { t, type Key } from '../i18n';
+import { t, tn, type Key } from '../i18n';
 import { Icon } from '../icons';
-import { resKeys, resIcon } from '../resources';
+import { resKeys } from '../resources';
 import type { Plan, PlanView } from './Plan';
 import type { Command, Delta, DryRun, LapsPreview, Resources, Tag, UnlockSystem, View } from '../types';
+import { RefChip, resRef, Said, TileLink } from './Term';
 
 // ---------------------------------------------------------------------------
 // App context: the engine, the latest view, and the few UI actions every panel needs.
@@ -168,13 +169,13 @@ export function LapsLine({ laps, view }: { laps: LapsPreview | null; view: View 
   if (!laps || !laps.laps.length) return null;
   const n = laps.laps.length;
   const last = laps.laps[n - 1]!;
-  const tile = last.tile !== undefined ? view.tiles[last.tile]!.label : '';
+  const tile = last.tile !== undefined && view.tiles[last.tile] ? <TileLink tile={last.tile} /> : '';
   const key = last.verdict === 'clear' ? (laps.steady ? 'laps.steady' : 'laps.clear') : `laps.${last.verdict}`;
   const tone = last.verdict === 'clear' ? (laps.steady ? 'good' : 'muted') : 'warn';
   return (
     <div className={`small ${tone}`}>
       {t('laps.title')}
-      {t(key as Key, { n, hp: last.hp_pct, down: last.down, station: last.station ?? 0, tile })}
+      {tn(key as Key, { n, hp: last.hp_pct, down: last.down, station: last.station ?? 0, tile })}
     </div>
   );
 }
@@ -234,12 +235,9 @@ export function Cost({ cost, have }: { cost: Resources; have?: Resources }) {
   const parts = resKeys().filter((k) => (cost[k] ?? 0) > 0);
   if (!parts.length) return <span className="faint">{t('common.cost.free')}</span>;
   return (
-    <span className="row" style={{ gap: 8 }}>
+    <span className="row wrap" style={{ gap: 6 }}>
       {parts.map((k) => (
-        <span key={k} className={'res-item ' + (have && (have[k] ?? 0) < (cost[k] ?? 0) ? 'bad' : '')}>
-          <Icon id={resIcon(k)} size={16} />
-          <span className="num">{cost[k]}</span>
-        </span>
+        <RefChip key={k} r={resRef(k)} n={cost[k]} compact bad={!!have && (have[k] ?? 0) < (cost[k] ?? 0)} />
       ))}
     </span>
   );
@@ -317,7 +315,9 @@ export function DeltaList({ deltas: all }: { deltas: Delta[] }) {
 function DeltaRow({ d }: { d: Delta }) {
   return (
     <>
-      <span>{d.label}</span>
+      <span>
+        <Said text={d.label} />
+      </span>
       <span className="num muted">{d.before}</span>
       <span className="arrow">→</span>
       <span className={'num after ' + (d.better ? 'good' : 'bad')}>{d.after}</span>
@@ -328,13 +328,29 @@ function DeltaRow({ d }: { d: Delta }) {
 /** A dry-run block: what the command would change, decided by the engine. */
 export function DryRunView({ dry }: { dry: DryRun | null }) {
   if (!dry) return null;
-  if (!dry.ok) return <div className="bad small">{dry.error}</div>;
+  if (!dry.ok)
+    return (
+      <div className="bad small">
+        <Said text={dry.error} />
+      </div>
+    );
   return (
     <div className="stack" style={{ gap: 6 }}>
       <DeltaList deltas={dry.deltas} />
       {dry.irreversible ? <div className="warn small">{t('common.dry.irreversible')}</div> : null}
     </div>
   );
+}
+
+/** 按钮里嵌了可点开的引用牌子（如 `<Cost>`、`<RefChip>`）时，不用原生 `disabled`
+ * （禁用的 `<button>` 在浏览器里会吞掉子元素的点击，玩家缺资源时反而点不开资源说明卡），
+ * 改用 `aria-disabled` 置灰并拦住按钮自己的动作。 */
+export function softDisabled(off: boolean | undefined, onClick?: () => void) {
+  return {
+    'aria-disabled': off ? ('true' as const) : undefined,
+    tabIndex: off ? -1 : undefined,
+    onClick: off ? undefined : onClick,
+  };
 }
 
 /** A page in the workspace. `aside` becomes a second column once the workspace is wide. */
@@ -346,6 +362,7 @@ export function Page({
   aside,
   extra,
   wideRight,
+  selfTerm,
 }: {
   title: ReactNode;
   icon?: string;
@@ -354,10 +371,11 @@ export function Page({
   aside?: ReactNode;
   extra?: ReactNode;
   wideRight?: boolean;
+  selfTerm?: string;
 }) {
   const { pages, popTo, view, tabName } = useCtx();
   return (
-    <div className="page">
+    <div className="page" data-self-term={selfTerm}>
       <div className="page-head">
         <button className="btn ghost small" onClick={onClose} aria-label={t('common.page.back')} title={t('common.page.back_title')}>
           <Icon id="chevron-right" className="flip" /> {t('common.page.back')}

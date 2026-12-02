@@ -1,11 +1,29 @@
-import { useMemo, useState } from 'react';
-// `t` is the tile throughout this file, so the text lookup goes by `tr`.
+import { useMemo, useState, type ReactNode } from 'react';
 import { t as tr, tn } from '../i18n';
 import { Icon } from '../icons';
 import { board, xy } from '../board';
+import { resWith } from '../resources';
 import type { Command, DefendRowView, Dial, DryRun, GarrisonOption, MusterView, TileView, View } from '../types';
-import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, shows, TagIO, useCtx } from './common';
-import { CarryIO, DefendGives, DefendLine, DiagnosisLine, FacilityChip, KinChip, PassById, ReactionChip, TagChip, Term, TileLink, useGlossary } from './Term';
+import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, shows, softDisabled, TagIO, useCtx } from './common';
+import {
+  cardRef,
+  CarryIO,
+  DefendGives,
+  DefendLine,
+  DiagnosisLine,
+  districtRef,
+  opRef,
+  PassById,
+  ReactionChip,
+  RefChip,
+  resRef,
+  Said,
+  squadRef,
+  TagChip,
+  Term,
+  TileLink,
+  useGlossary,
+} from './Term';
 import { reactionRows } from './Floats';
 import { sortieLine, sortieTarget, startPlan } from './Plan';
 import { heldTiles } from './Lens';
@@ -26,7 +44,6 @@ const SPECIAL_NAMES: Record<string, string> = {
   core: tr('tile.special.core'),
 };
 
-/** 曾经的用途 of a fixed map's plot, as a phrase ("曾是诊所"); empty without one. */
 export function formerText(game: import('../engine/client').Game, former: string | undefined): string {
   if (!former) return '';
   if (former === 'housing') return tr('tile.former.housing');
@@ -38,10 +55,9 @@ export function formerText(game: import('../engine/client').Game, former: string
   return tr('tile.former.facility', { name });
 }
 
-/** The selected tile's actions, right under the map: claim (with its price), dispatch per squad
- *  (with the engine's preview), build, guard, the rift dial; the plain facts fold away below. */
 export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void }) {
   const { view } = useCtx();
+  const g = useGlossary();
   const t = view.tiles[tile]!;
   const district = t.district !== undefined ? view.districts.find((d) => d.id === t.district) : undefined;
   const icon = t.terrain === 'hq' ? 'tile-hq' : t.terrain === 'rift' ? 'tile-rift' : t.terrain === 'barrier' ? 'tile-barrier' : t.revealed ? 'tile-city' : 'fog';
@@ -56,12 +72,11 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         <Icon id={icon} size={32} />
         <div className="grow" style={{ minWidth: 0 }}>
           <h3 className="ellipsis">
-            {t.label} · {t.special ? SPECIAL_NAMES[t.special] : TERRAIN_NAMES[t.terrain]}
+            <TileLink r={t.ref} tile={t.i} /> · {t.special ? SPECIAL_NAMES[t.special] : TERRAIN_NAMES[t.terrain]}
           </h3>
-          <div className="tiny muted ellipsis">
-            {[district?.name, t.revealed && t.terrain !== 'barrier' && t.terrain !== 'hq' ? tr('tile.panel.warden', { n: t.warden }) : '']
-              .filter(Boolean)
-              .join(' · ')}
+          <div className="row wrap tiny muted" style={{ gap: 4 }}>
+            {district ? <RefChip r={t.district_ref ?? districtRef(view, district.id)} /> : null}
+            {t.revealed && t.terrain !== 'barrier' && t.terrain !== 'hq' ? <span>{tr('tile.panel.warden', { n: t.warden })}</span> : null}
           </div>
         </div>
         <button className="btn ghost small" onClick={onClose} aria-label={tr('tile.panel.close')} title={tr('tile.panel.close')}>
@@ -77,15 +92,22 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {defense ? (
           <DefenseBlock t={t} />
         ) : t.border && t.owned && !t.alert ? (
-          // Before stationing opens, the buildings that would enter are still worth seeing.
           <Section title={tr('tile.defense.title')} icon="garrison" tone="hazard">
             <MusterLine t={t} />
           </Section>
         ) : null}
         {dial ? <DialBlock t={t} /> : null}
         <TileTagsBlock t={t} />
-        {!t.revealed && t.terrain !== 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.fog')}</p> : null}
-        {t.terrain === 'barrier' ? <p className="muted small" style={{ margin: 0 }}>{tr('tile.overview.barrier')}</p> : null}
+        {!t.revealed && t.terrain !== 'barrier' ? (
+          <p className="muted small" style={{ margin: 0 }}>
+            {tn('tile.overview.fog', { watchtower: <RefChip r={cardRef(g, 'facility.watchtower', view)} /> })}
+          </p>
+        ) : null}
+        {t.terrain === 'barrier' ? (
+          <p className="muted small" style={{ margin: 0 }}>
+            {tn('tile.overview.barrier', { special: <RefChip r={cardRef(g, 'special.courier', view)} /> })}
+          </p>
+        ) : null}
         <details className="tile-more">
           <summary>{tr('tile.overview.title')}</summary>
           <Status t={t} />
@@ -99,13 +121,11 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
 
 function Status({ t }: { t: TileView }) {
   const { view, now } = useCtx();
-  // [label, value, the label's glossary card]
-  const items: [string, React.ReactNode, string?][] = [];
-  // A fixed map's tiles carry their own level (档), not a ring.
+  const g = useGlossary();
+  const items: [string, ReactNode, string?][] = [];
   if (view.bounds) {
     if (t.terrain !== 'hq' && t.terrain !== 'barrier') items.push([tr('tile.status.level'), tr('tile.status.level_value', { n: t.ring })]);
   } else items.push([tr('tile.status.ring'), tr('tile.status.ring_value', { n: t.ring })]);
-  // 旧址 and 邻格联动 are in the tags-and-reactions block (`TileTagsBlock`), not here.
   if (t.revealed && t.terrain !== 'barrier') {
     items.push([tr('tile.status.warden'), <span className={t.alert ? 'bad' : ''}>{t.warden} / 100{t.owned ? '' : tr('tile.status.warden_claimable')}</span>, 'word.warden']);
   }
@@ -113,11 +133,37 @@ function Status({ t }: { t: TileView }) {
     items.push([tr('tile.status.danger'), <span className={t.danger_pct > 100 ? 'bad' : 'good'}>{tr('tile.status.danger_value', { n: t.danger_pct })}</span>]);
   if (t.revealed && t.natives) items.push([tr('tile.status.natives'), tr('tile.status.natives_value', { n: t.natives })]);
   if (t.owned && t.workers) items.push([tr('tile.status.workers'), `${t.workers[0]} / ${t.workers[1]}`]);
-  if (t.frozen) items.push([tr('tile.status.frozen'), t.frozen]);
-  if (t.rift) items.push([tr('tile.status.rift'), tr('tile.status.rift_value', { name: t.rift.name, resident: t.rift.resident, n: t.rift.residents })]);
+  if (t.frozen) {
+    const fr = cardRef(g, `facility.${t.frozen}`, view);
+    items.push([tr('tile.status.frozen'), fr ? <RefChip r={fr} /> : <Said text={t.frozen} />]);
+  }
+  if (t.rift) {
+    const rr = t.rift.ref ?? cardRef(g, `rift.${t.rift.kind}`, view);
+    items.push([
+      tr('tile.status.rift'),
+      tn('tile.status.rift_value', {
+        name: rr ? <RefChip r={rr} /> : t.rift.name,
+        resident: <Said text={t.rift.resident} />,
+        n: t.rift.residents,
+      }),
+    ]);
+  }
   if (t.next_surge !== undefined)
-    items.push([tr('tile.status.next_surge'), tr('tile.status.next_surge_value', { in: fmtIn(t.next_surge - now), from: view.tiles[t.surge_source ?? 0]?.label }), 'word.surge']);
-  if (t.squads.length) items.push([tr('tile.status.squads'), t.squads.map((id) => view.squads.find((s) => s.id === id)?.name).join(tr('tile.status.squads_sep'))]);
+    items.push([
+      tr('tile.status.next_surge'),
+      tn('tile.status.next_surge_value', { in: fmtIn(t.next_surge - now), from: <TileLink tile={t.surge_source ?? 0} /> }),
+      'word.surge',
+    ]);
+  if (t.squads.length)
+    items.push([
+      tr('tile.status.squads'),
+      t.squads.map((id, k) => (
+        <span key={id}>
+          {k > 0 ? tr('tile.status.squads_sep') : null}
+          <RefChip r={squadRef(view, id)} />
+        </span>
+      )),
+    ]);
   return (
     <dl className="kv">
       {items.map(([k, v, term]) => (
@@ -127,8 +173,6 @@ function Status({ t }: { t: TileView }) {
   );
 }
 
-/** The selected tile's tags in brief, for the bar under the map: its tags once each (the foes'
- *  put-on-the-squad ones left out) and how many reaction rows are in force on it. */
 export function TileTagsBrief({ tile }: { tile: number }) {
   const g = useGlossary();
   const info = g.tiles.find((x) => x.tile === tile);
@@ -145,32 +189,6 @@ export function TileTagsBrief({ tile }: { tile: number }) {
   );
 }
 
-/** A line from the engine with the buildings it names (`ids`: facility ids, any may be missing)
- *  opening their cards: each name's first occurrence becomes a link. */
-function FacilityNames({ text, ids }: { text: string; ids: (string | undefined)[] }) {
-  const g = useGlossary();
-  const names = [...new Set(ids)]
-    .map((id) => (id ? g.terms.find((x) => x.id === `facility.${id}`) : undefined))
-    .filter((x): x is NonNullable<typeof x> => !!x && !!x.name && text.includes(x.name))
-    .sort((a, b) => text.indexOf(a.name) - text.indexOf(b.name));
-  if (!names.length) return <>{text}</>;
-  const out: React.ReactNode[] = [];
-  let at = 0;
-  for (const x of names) {
-    const k = text.indexOf(x.name, at);
-    if (k < 0) continue;
-    out.push(text.slice(at, k));
-    out.push(
-      <Term key={x.id} id={x.id}>
-        {x.name}
-      </Term>,
-    );
-    at = k + x.name.length;
-  }
-  out.push(text.slice(at));
-  return <>{out}</>;
-}
-
 const FROM_KEY = {
   building: 'tile.tags.from.building',
   plot: 'tile.tags.from.plot',
@@ -179,16 +197,11 @@ const FROM_KEY = {
   weather: 'tile.tags.from.weather',
 } as const;
 
-/** This tile's tags (the building's, the plot's old use, the foes' seen here, the weather's), the
- *  rows of the reaction table in force on it now (同格, 相邻, 叠到门槛: with whom, and what), and the
- *  reactions its tags can still take part in. From the glossary (`client/links.rs`); the plot's
- *  old use and the building's 邻格联动 live here only. No gain worked out for an empty plot. */
 function TileTagsBlock({ t }: { t: TileView }) {
-  const { game, view } = useCtx();
+  const { game } = useCtx();
   const g = useGlossary();
   const info = g.tiles.find((x) => x.tile === t.i);
   const rows = reactionRows(g);
-  // A plot that used to be homes carries no tag; its old use is still worth a line.
   const housing = t.former === 'housing' ? formerText(game, t.former) : '';
   if (!info && !housing) return null;
   const froms = (['building', 'plot', 'foe', 'weather', 'foe_gives'] as const)
@@ -201,10 +214,10 @@ function TileTagsBlock({ t }: { t: TileView }) {
           <div key={from} className="row wrap small" style={{ gap: 4 }}>
             <span className="muted">{tr(FROM_KEY[from])}</span>
             {tags.map((x, k) => (
-              <span key={k} className="row" style={{ gap: 2 }}>
+              <span key={k} className="row wrap" style={{ gap: 3 }}>
                 <TagChip tag={x.tag} />
                 <span className="tiny faint">
-                  <FacilityNames text={x.by} ids={[from === 'building' ? t.usage : from === 'plot' ? t.former : undefined]} />
+                  <Said text={x.by} />
                 </span>
               </span>
             ))}
@@ -217,8 +230,9 @@ function TileTagsBlock({ t }: { t: TileView }) {
             {info.active.map((r, k) => (
               <div key={k} className="row wrap small tile-rx" style={{ gap: 4 }}>
                 <ReactionChip term={r.term} name={r.name} />
+                {r.tile !== undefined ? <TileLink tile={r.tile} /> : null}
                 <span className="tiny muted">
-                  <FacilityNames text={r.with} ids={[r.tile !== undefined ? view.tiles[r.tile]?.usage : undefined, t.usage, t.former]} />
+                  <Said text={r.with} />
                 </span>
               </div>
             ))}
@@ -250,9 +264,6 @@ function TileTagsBlock({ t }: { t: TileView }) {
   );
 }
 
-/** Our border tiles a building on tile `i` would enter for: `i` itself and its four neighbours,
- *  those that are ours and on the border (whichever building goes there; `FacilityOption.defend`
- *  says what it brings). */
 export function borderReach(view: View, i: number): number[] {
   const { w } = board();
   const [x, y] = xy(i);
@@ -262,9 +273,6 @@ export function borderReach(view: View, i: number): number[] {
   });
 }
 
-/** 守城 on a building's own tile: what it brings when a surge hits here or a border tile next
- *  door (the rows from the building's option, so the plates say whom they go on), then the border
- *  tiles it enters for now. */
 function DefendHere({ t, rows }: { t: TileView; rows: { id: string; term: string; name: string }[] }) {
   const { view, game } = useCtx();
   const g = useGlossary();
@@ -294,7 +302,7 @@ function DefendHere({ t, rows }: { t: TileView; rows: { id: string; term: string
   );
 }
 
-function FragmentKV({ k, v }: { k: React.ReactNode; v: React.ReactNode }) {
+function FragmentKV({ k, v }: { k: ReactNode; v: ReactNode }) {
   return (
     <>
       <dt>{k}</dt>
@@ -303,9 +311,6 @@ function FragmentKV({ k, v }: { k: React.ReactNode; v: React.ReactNode }) {
   );
 }
 
-/** Confirm block with a dry-run preview: the engine says what changes before the player commits. */
-/** A command with a preview first. `rank`: it is the panel's main action (primary.ts) and goes to the
- *  red key; the preview stays here. */
 function Confirm({ cmd, label, danger, okText, onDone, rank }: { cmd: Command; label: string; danger?: boolean; okText?: string; onDone?: () => void; rank?: number }) {
   const { game, run } = useCtx();
   const [dry, setDry] = useState<DryRun | null>(null);
@@ -349,17 +354,15 @@ function Confirm({ cmd, label, danger, okText, onDone, rank }: { cmd: Command; l
 function ClaimBlock({ t }: { t: TileView }) {
   const { game, view } = useCtx();
   const dry = useMemo(() => game.dryRun({ cmd: 'claim', tile: t.i }), [game, t.i, view.revision]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The claim line says whether the tile holds once claimed, and who holds it if nobody stationed would.
   const line = view.pending.find((p) => p.kind === 'claim' && p.tile === t.i);
   const guard = line?.op !== undefined ? view.operatives.find((o) => o.id === line.op) : undefined;
-  // The claim the panel leads with (with the guard the line names, when there is one) is the red key.
   const claim = useClaim(t.i, guard?.id);
   const shown = usePrimary({ label: guard ? tr('tile.claim.button_guard', { name: guard.name }) : tr('tile.claim.button'), run: claim, disabled: !dry.ok, why: dry.ok ? undefined : dry.error }, PRIMARY.claim);
   return (
     <div className="card striped good">
       <Section title={t.terrain === 'rift' ? tr('tile.claim.title_rift') : tr('tile.claim.title')} icon="check" tone="good" hint={tr('tile.claim.hint')}>
         <div className="row wrap" style={{ gap: 8 }}>
-          {guard && !shown && <ClaimButton tile={t.i} ok={dry.ok} guard={guard.id} label={tr('tile.claim.button_guard', { name: guard.name })} />}
+          {guard && !shown && <ClaimButton tile={t.i} ok={dry.ok} guard={guard.id} label={tn('tile.claim.button_guard', { name: <RefChip r={opRef(view, guard.id)} /> })} />}
           {guard || !shown ? <ClaimButton tile={t.i} ok={dry.ok} label={tr('tile.claim.button')} plain={!!guard} /> : null}
           {(t.enclave_price ?? view.claim_price) ? (
             <span className="row small" style={{ gap: 6 }}>
@@ -368,7 +371,11 @@ function ClaimBlock({ t }: { t: TileView }) {
             </span>
           ) : null}
         </div>
-        {line && <p className="small muted" style={{ margin: '6px 0 0' }}>{line.text}</p>}
+        {line ? (
+          <p className="small muted" style={{ margin: '6px 0 0' }}>
+            <Said text={line.text} segs={line.text_segs} />
+          </p>
+        ) : null}
         <details className="tile-more">
           <summary>{tr('tile.confirm.preview')}</summary>
           <DryRunView dry={dry} />
@@ -378,8 +385,6 @@ function ClaimBlock({ t }: { t: TileView }) {
   );
 }
 
-/** Claim a tile (with a guard posted). Once claimed there is nothing left to do here until building
- *  opens: the actions are put away so the flip on the map is what the eye lands on. */
 function useClaim(tile: number, guard?: number): () => void {
   const { run, view, selectTile } = useCtx();
   const cmd = guard === undefined ? { cmd: 'claim' as const, tile } : { cmd: 'claim' as const, tile, garrison: guard };
@@ -388,7 +393,7 @@ function useClaim(tile: number, guard?: number): () => void {
   };
 }
 
-function ClaimButton({ tile, ok, guard, label, plain }: { tile: number; ok: boolean; guard?: number; label: string; plain?: boolean }) {
+function ClaimButton({ tile, ok, guard, label, plain }: { tile: number; ok: boolean; guard?: number; label: ReactNode; plain?: boolean }) {
   const claim = useClaim(tile, guard);
   return (
     <button className={plain ? 'btn' : 'btn primary'} disabled={!ok} onClick={claim}>
@@ -398,13 +403,18 @@ function ClaimButton({ tile, ok, guard, label, plain }: { tile: number; ok: bool
 }
 
 function AlertBlock({ t }: { t: TileView }) {
-  const { game, open } = useCtx();
+  const { game, view, open } = useCtx();
+  const g = useGlossary();
   const report = useMemo(() => game.previewSurge(t.i, undefined), [game, t.i]);
   return (
     <div className="card striped bad">
       <Section title={<Term id="word.alert">{tr('tile.alert.title')}</Term>} icon="alert" tone="bad" hint={tr('tile.alert.hint')}>
         <p className="small muted" style={{ margin: 0 }}>
-          {tr('tile.alert.body', { n: game.balance.warden_counter_restore, clinic: game.balance.warden_counter_restore_clinic })}
+          {tn('tile.alert.body', {
+            n: game.balance.warden_counter_restore,
+            clinic_fac: <RefChip r={cardRef(g, 'facility.clinic', view)} />,
+            clinic: game.balance.warden_counter_restore_clinic,
+          })}
         </p>
         {report ? (
           <div className="row small" style={{ margin: '8px 0' }}>
@@ -427,12 +437,18 @@ function AlertBlock({ t }: { t: TileView }) {
 
 function DefenseBlock({ t }: { t: TileView }) {
   const { game, view, run, open, now } = useCtx();
+  const g = useGlossary();
   const [opts, setOpts] = useState<GarrisonOption[] | null>(null);
   const current = t.garrison !== undefined ? view.operatives.find((o) => o.id === t.garrison) : undefined;
   const tide = view.tide.filter((e) => e.tile === t.i);
   const load = () => setOpts(game.garrisonOptions(t.i));
   return (
-    <Section title={tr('tile.defense.title')} icon="garrison" tone="hazard" hint={current ? tr('tile.defense.held_by', { name: current.name }) : tr('tile.defense.none')}>
+    <Section
+      title={tr('tile.defense.title')}
+      icon="garrison"
+      tone="hazard"
+      hint={current ? tn('tile.defense.held_by', { name: <RefChip r={t.garrison_ref ?? opRef(view, current.id)} /> }) : tr('tile.defense.none')}
+    >
       {tide.length ? (
         <div className="row wrap small" style={{ gap: 6, marginBottom: 8 }}>
           <span className="muted">
@@ -441,7 +457,6 @@ function DefenseBlock({ t }: { t: TileView }) {
               : tr('tile.defense.tide', { h: game.balance.tide_horizon / 3600 })}
           </span>
           {tide.map((e, k) => (
-            // A surge on a tile already on alert is skipped (no wave is fought), so it has no lost wave.
             <span key={k} className={'chip ' + (e.skipped ? '' : e.held ? 'good' : 'bad')} style={e.skipped ? { color: 'var(--ink-3)' } : undefined}>
               <Icon id="wave" size={12} />
               {e.skipped ? tr('panels.tide.skipped') : e.held ? tr('tile.defense.tide_held') : tr('tile.defense.tide_lost', { wave: e.lost_wave ?? '?' })}
@@ -456,62 +471,69 @@ function DefenseBlock({ t }: { t: TileView }) {
         </button>
       ) : (
         <div className="list">
-          {opts.map((o) => (
-            <div className="list-item" key={String(o.op)}>
-              <span className="op-avatar"><Icon id={o.icon} size={32} /></span>
-              <div className="grow">
-                <div className="row" style={{ gap: 6 }}>
-                  <b>{o.name}</b>
-                  {o.current ? <span className="chip">{tr('tile.defense.current')}</span> : null}
-                  {o.busy ? <span className="faint tiny">{o.busy}</span> : null}
+          {opts.map((o) => {
+            const or = o.op_ref ?? (o.op !== null ? opRef(view, o.op) : undefined);
+            return (
+              <div className="list-item" key={String(o.op)}>
+                <span className="op-avatar">
+                  <Icon id={o.icon} size={32} />
+                </span>
+                <div className="grow">
+                  <div className="row wrap" style={{ gap: 6 }}>
+                    {or ? <RefChip r={or} /> : <b>{o.name}</b>}
+                    {o.current ? <span className="chip">{tr('tile.defense.current')}</span> : null}
+                    {o.busy ? (
+                      <span className="faint tiny">
+                        <Said text={o.busy} segs={o.busy_segs} />
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className={'small ' + (o.held ? 'good' : 'bad')}>
+                    {o.held
+                      ? tr('tile.defense.option_held', { hp: o.hp_left_pct, rounds: o.rounds })
+                      : tr('tile.defense.option_lost', { wave: o.lost_wave!, total: o.total_waves })}
+                    {o.warden_gain ? (
+                      <span className="muted">
+                        {tn('tile.defense.grounding', { fac: <RefChip r={cardRef(g, 'facility.grounding_grid', view)} />, n: o.warden_gain })}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
-                <div className={'small ' + (o.held ? 'good' : 'bad')}>
-                  {o.held
-                    ? tr('tile.defense.option_held', { hp: o.hp_left_pct, rounds: o.rounds })
-                    : tr('tile.defense.option_lost', { wave: o.lost_wave!, total: o.total_waves })}
-                  {o.warden_gain ? <span className="muted">{tr('tile.defense.grounding', { n: o.warden_gain })}</span> : null}
-                </div>
-              </div>
-              <button
-                className="btn small ghost"
-                onClick={() =>
-                  open({ kind: 'report', title: tr('tile.defense.report_title', { tile: t.label, name: o.name }), load: () => game.previewSurge(t.i, o.op) })
-                }
-              >
-                {tr('tile.defense.replay')}
-              </button>
-              {!o.current && !o.away ? (
                 <button
-                  className="btn small"
-                  onClick={() => {
-                    const cmd: Command = o.op === null ? { cmd: 'garrison', op: t.garrison!, tile: null } : { cmd: 'garrison', op: o.op, tile: t.i };
-                    if (run(cmd, o.op === null ? tr('tile.defense.withdrawn') : tr('tile.defense.posted', { name: o.name, tile: t.label }))) load();
-                  }}
+                  className="btn small ghost"
+                  onClick={() => open({ kind: 'report', title: tr('tile.defense.report_title', { tile: t.label, name: o.name }), load: () => game.previewSurge(t.i, o.op) })}
                 >
-                  {o.op === null ? tr('tile.defense.withdraw') : tr('tile.defense.post')}
+                  {tr('tile.defense.replay')}
                 </button>
-              ) : null}
-            </div>
-          ))}
+                {!o.current && !o.away ? (
+                  <button
+                    className="btn small"
+                    onClick={() => {
+                      const cmd: Command = o.op === null ? { cmd: 'garrison', op: t.garrison!, tile: null } : { cmd: 'garrison', op: o.op, tile: t.i };
+                      if (run(cmd, o.op === null ? tr('tile.defense.withdrawn') : tr('tile.defense.posted', { name: o.name, tile: t.label }))) load();
+                    }}
+                  >
+                    {o.op === null ? tr('tile.defense.withdraw') : tr('tile.defense.post')}
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       )}
     </Section>
   );
 }
 
-/** The groups 守城时入场 is sorted into: what goes on the defenders, what goes on the foes, and
- *  the rows that put no tag on anyone (医疗's mending between waves, 市集's extra spoils). */
 const MUSTER_GROUPS = [
   { key: 'defenders', title: 'defend.to.defenders', pick: (m: MusterView) => m.row.gives?.to === 'defenders' },
   { key: 'foes', title: 'defend.to.foes', pick: (m: MusterView) => m.row.gives?.to === 'foes' },
   { key: 'other', title: 'defend.to.other', pick: (m: MusterView) => !m.row.gives },
 ] as const;
 
-/** 守城时入场: the buildings that enter when the next surge hits this border tile (the engine's
- *  `TileView.muster`, already counted in the forecast above), each with what it brings, under who
- *  it goes on. Names only; what each does is on the cards. Nothing on a tile on alert (its surges
- *  are skipped). */
 function MusterLine({ t }: { t: TileView }) {
+  const { view } = useCtx();
+  const g = useGlossary();
   if (!t.owned || t.alert) return null;
   const muster = t.muster ?? [];
   return (
@@ -529,8 +551,8 @@ function MusterLine({ t }: { t: TileView }) {
               <span className="row wrap" style={{ gap: 6 }}>
                 {items.map((m, k) => (
                   <span key={k} className="row muster-item" style={{ gap: 3 }}>
-                    <span className="tiny faint num">{m.label}</span>
-                    <FacilityChip id={m.facility} name={m.name} icon={m.icon} />
+                    <TileLink r={m.tile_ref} tile={m.tile} />
+                    <RefChip r={m.facility_ref ?? cardRef(g, `facility.${m.facility}`, view)} />
                     <DefendGives row={m.row} bare />
                   </span>
                 ))}
@@ -545,17 +567,11 @@ function MusterLine({ t }: { t: TileView }) {
   );
 }
 
-/** 重划: hand this tile of ours to a district next door (the engine says which moves it allows). */
 function ZoneBlock({ t }: { t: TileView }) {
   const { view, game, run } = useCtx();
   const { w } = board();
   const [x, y] = xy(t.i);
-  const next = [
-    x > 0 ? t.i - 1 : -1,
-    x < w - 1 ? t.i + 1 : -1,
-    y > 0 ? t.i - w : -1,
-    t.i + w,
-  ]
+  const next = [x > 0 ? t.i - 1 : -1, x < w - 1 ? t.i + 1 : -1, y > 0 ? t.i - w : -1, t.i + w]
     .map((i) => view.tiles[i])
     .filter((n): n is TileView => !!n && n.owned && n.district !== undefined && n.district !== t.district);
   const options = [...new Set(next.map((n) => n.district!))]
@@ -576,6 +592,7 @@ function ZoneBlock({ t }: { t: TileView }) {
 
 function BuildBlock({ t }: { t: TileView }) {
   const { view, game, run, setPlacing, toMap, selectTile } = useCtx();
+  const g = useGlossary();
   const [pick, setPick] = useState<string | null>(null);
   const [dry, setDry] = useState<DryRun | null>(null);
   const current = t.usage;
@@ -587,15 +604,14 @@ function BuildBlock({ t }: { t: TileView }) {
     setPick(id ?? 'housing');
     setDry(game.dryRun({ cmd: 'build', tile: t.i, facility: id }));
   };
-  const usageName =
-    current === 'housing' ? tr('tile.build.housing') : current === 'none' ? tr('tile.build.empty') : facilities.find((f) => f.id === current)?.name ?? current;
+  const usageName = current === 'housing' ? tr('tile.build.housing') : current === 'none' ? tr('tile.build.empty') : (facilities.find((f) => f.id === current)?.name ?? current);
+  const curFacRef = current !== 'housing' && current !== 'none' ? (t.usage_ref ?? cardRef(g, `facility.${current}`, view)) : undefined;
   const build = () => {
     if (pick && run({ cmd: 'build', tile: t.i, facility: pick === 'housing' ? null : pick }, tr('tile.build.done'))) {
       setPick(null);
       setDry(null);
     }
   };
-  // The panel's main actions go to the red key: 建造 once a building is picked, else 升级.
   const buildShown = usePrimary(pick && dry ? { label: tr('tile.build.confirm'), run: build, disabled: !dry.ok, why: dry.ok ? undefined : dry.error } : null, PRIMARY.pick);
   const up = t.upgrade && !t.alert && t.upgrade.cost && t.upgrade.needs_tier === undefined ? t.upgrade : null;
   const upgrade = () => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'));
@@ -605,15 +621,13 @@ function BuildBlock({ t }: { t: TileView }) {
       title={tr('tile.build.title')}
       icon="housing"
       tone="good"
-      hint={current !== 'housing' && current !== 'none' ? tn('tile.build.now', { name: <Term id={'facility.' + current}>{usageName}</Term> }) : tr('tile.build.now', { name: usageName })}
+      hint={curFacRef ? tn('tile.build.now', { name: <RefChip r={curFacRef} /> }) : tr('tile.build.now', { name: usageName })}
     >
-      {/* What the building here carries and reads (带/读), as on every other card. */}
       {current !== 'housing' && current !== 'none' ? (
         <div style={{ marginBottom: 8 }}>
           <CarryIO id={'facility.' + current} />
         </div>
       ) : null}
-      {/* 建筑升级: the next level, its price, or what the district still has to reach. */}
       {t.upgrade && !t.alert ? (
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
           <span className="chip">{tr('tile.upgrade.level', { level: t.upgrade.level, max: t.upgrade.max })}</span>
@@ -622,12 +636,11 @@ function BuildBlock({ t }: { t: TileView }) {
             t.upgrade.needs_tier !== undefined ? (
               <span className="small muted">{tr('tile.upgrade.needs', { tier: t.upgrade.needs_tier })}</span>
             ) : upShown ? (
-              // 升级 is on the red key; its price stays here
               <span className="row small" style={{ gap: 6 }} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
                 <Cost cost={t.upgrade.cost} have={view.resources} />
               </span>
             ) : (
-              <button className="btn small" disabled={!t.upgrade.affordable} onClick={upgrade} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
+              <button className="btn small" {...softDisabled(!t.upgrade.affordable, upgrade)} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
                 <span className="row" style={{ gap: 6 }}>
                   {tr('tile.upgrade.button', { pct: t.upgrade.next_pct })}
                   <Cost cost={t.upgrade.cost} have={view.resources} />
@@ -639,7 +652,6 @@ function BuildBlock({ t }: { t: TileView }) {
           )}
         </div>
       ) : null}
-      {/* 守城时: which border tiles a building here would stand by; each option says what it brings. */}
       {reach.length && options.some((f) => f.defend?.length) ? (
         <div className="row wrap small" style={{ gap: 4, marginBottom: 6 }}>
           <Term id="at.defend">
@@ -666,14 +678,14 @@ function BuildBlock({ t }: { t: TileView }) {
             <button key={f.id} className={'list-item' + (pick === f.id ? ' selected' : '')} onClick={() => choose(f.id)}>
               <Icon id={f.icon} size={20} />
               <div className="grow">
-                <div className="row" style={{ gap: 6 }}>
-                  <b>
-                    <Term id={'facility.' + f.id}>{f.name}</Term>
-                  </b>
+                <div className="row wrap" style={{ gap: 6 }}>
+                  <RefChip r={f.ref ?? cardRef(g, `facility.${f.id}`, view)} />
                   {f.jobs ? <span className="faint tiny">{tr('tile.build.jobs', { n: f.jobs })}</span> : null}
                   {f.power ? <span className="faint tiny">{tr('tile.build.power', { n: f.power })}</span> : null}
                 </div>
-                <div className="small muted">{f.desc}</div>
+                <div className="small muted">
+                  <Said text={f.desc} segs={f.desc_segs} />
+                </div>
                 <CarryIO id={'facility.' + f.id} />
                 {reach.length ? <DefendLine rows={f.defend} label={tr('tile.build.defend')} /> : null}
               </div>
@@ -682,7 +694,6 @@ function BuildBlock({ t }: { t: TileView }) {
           ))}
       </div>
       {hiddenCount > 0 ? <div className="faint tiny">{tr('tile.build.hidden', { n: hiddenCount })}</div> : null}
-      {/* 重摆: a facility here can go into the depot; one from the depot can come onto homes. Free. */}
       {current !== 'housing' && current !== 'none' && !t.alert && shows(view, 'layout') ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <button className="btn small" onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</button>
@@ -700,18 +711,20 @@ function BuildBlock({ t }: { t: TileView }) {
       {current === 'housing' && !t.alert && view.depot?.length && shows(view, 'layout') ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <span className="small muted">{tr('tile.layout.depot')}</span>
-          {[...new Set(view.depot)].map((id) => (
-            <button key={id} className="btn small" onClick={() => run({ cmd: 'place_building', tile: t.i, facility: id }, tr('tile.layout.placed'))}>
-              {tr('tile.layout.place', { name: facilities.find((f) => f.id === id)?.name ?? id })}
-            </button>
-          ))}
+          {[...new Set(view.depot)].map((id) => {
+            const fRef = cardRef(g, `facility.${id}`, view);
+            return (
+              <button key={id} className="btn small" onClick={() => run({ cmd: 'place_building', tile: t.i, facility: id }, tr('tile.layout.placed'))}>
+                {tn('tile.layout.place', { name: fRef ? <RefChip r={fRef} /> : (facilities.find((f) => f.id === id)?.name ?? id) })}
+              </button>
+            );
+          })}
         </div>
       ) : null}
       {pick && dry ? (
         <div className="card flat" style={{ marginTop: 8 }}>
           <DryRunView dry={dry} />
           <div className="row" style={{ marginTop: 8 }}>
-            {/* 建造 itself is the red key at the bottom right (primary.ts); here only the way back */}
             {buildShown ? null : (
               <button className="btn primary" disabled={!dry.ok} onClick={build}>
                 {tr('tile.build.confirm')}
@@ -735,7 +748,7 @@ function DialBlock({ t }: { t: TileView }) {
   return (
     <Section title={tr('tile.dial.title')} icon={`dial-${r.dial}`} tone="elec" hint={tr('tile.dial.talent', { pct: r.talent_pct })}>
       <p className="small muted" style={{ margin: '0 0 8px' }}>
-        {tr('tile.dial.help')}
+        {tn('tile.dial.help', { crystal: <RefChip r={resRef('crystal')} /> })}
       </p>
       <div className="seg">
         {dials.map((d) => (
@@ -763,13 +776,16 @@ function DialBlock({ t }: { t: TileView }) {
 
 function EnemyBlock({ t }: { t: TileView }) {
   const { view, game } = useCtx();
+  const g = useGlossary();
   const routes = shows(view, 'routes');
   const target = sortieTarget(view, t.i);
   return (
     <Section title={tr('tile.enemy.title')} icon="wave" tone="rift" hint={tr('tile.enemy.waves', { n: t.enemies.length })}>
-      {/* On a fixed map squads walk through a claimable tile without a fight (as the text client
-          offers no sortie there): claim it instead. */}
-      {shows(view, 'dispatch') && t.claimable && view.pace ? <p className="small good" style={{ margin: '0 0 8px' }}>{tr('tile.dispatch.claim_first')}</p> : null}
+      {shows(view, 'dispatch') && t.claimable && view.pace ? (
+        <p className="small good" style={{ margin: '0 0 8px' }}>
+          {tn('tile.dispatch.claim_first', { scrap: <RefChip r={resRef(resWith('currency'))} /> })}
+        </p>
+      ) : null}
       {target ? (
         <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
           {view.squads
@@ -785,20 +801,20 @@ function EnemyBlock({ t }: { t: TileView }) {
             <span className="faint num">{tr('tile.enemy.wave', { n: k + 1 })}</span>
             {w.map((e, j) => (
               <span key={j} className="row wrap" style={{ gap: 4 }}>
-                <Icon id={e.icon} size={16} />
-                {e.name}
-                {e.kin ? <KinChip kin={e.kin} name={e.kin_name ?? e.kin} /> : null}
+                <RefChip r={e.ref ?? cardRef(g, `enemy.${e.id}`, view)} />
+                {e.kin ? <RefChip r={e.kin_ref ?? cardRef(g, `kin.${e.kin}`, view)} /> : null}
                 <TagIO reads={[]} writes={e.writes} />
               </span>
             ))}
           </div>
         ))}
-        {/* 独有规则 (a core's own rule), one line each, with today's numbers. */}
         {[...new Map(t.enemies.flat().filter((e) => e.rules?.length).map((e) => [e.id, e])).values()].map((e) => (
           <div key={e.id} className="stack small rule-line" style={{ gap: 2 }}>
-            <span className="plan-tag">{tr('tile.enemy.rules', { name: e.name })}</span>
+            <span className="plan-tag">{tn('tile.enemy.rules', { name: <RefChip r={e.ref ?? cardRef(g, `enemy.${e.id}`, view)} /> })}</span>
             {e.rules!.map((r, k) => (
-              <span key={k}>· {r}</span>
+              <span key={k}>
+                · <Said text={r} segs={e.rules_segs?.[k]} />
+              </span>
             ))}
           </div>
         ))}
@@ -810,21 +826,15 @@ function EnemyBlock({ t }: { t: TileView }) {
   );
 }
 
-/** One squad's 出击一趟 to this tile: what the engine's preview says (win, how long, or why it would
- *  turn back), the button, and 规划出击至此 to plan a longer way from here. */
 function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
   const { view, game, run, setPlan } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
-  // view.revision changes with every state change, so the preview follows HP and stock.
   const p = useMemo(() => game.previewSortie(squad, [tile.i], false), [game, squad, tile.i, view.revision, view.time]); // eslint-disable-line react-hooks/exhaustive-deps
   const out = !!s.running;
   const line = sortieLine(p, view);
   const good = line.tone === 'good';
-  // 预演里“护盾撑过的回合”: the fight here ended rounds with a foe still behind its shield.
   const shield = p.steps.find((x) => x.tile === tile.i && (x.shield_rounds ?? 0) > 0);
-  // The tile stays selected: the fight plays on it, and its claim shows up here after.
   const go = () => run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, out ? tr('plan.done_queued', { squad: s.name }) : tr('plan.done_once', { squad: s.name }));
-  // The first squad's 出击一趟 is the panel's main action (the red key); the others stay here.
   const shown = usePrimary({ label: tr('tile.enemy.dispatch', { name: s.name }), run: go, disabled: !p.ok, why: p.ok ? undefined : line.text }, PRIMARY.sortie);
   return (
     <div className="dispatch-row">
@@ -839,10 +849,14 @@ function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
         </button>
       </div>
       <span className={'small ' + line.tone}>
-        {line.text}
+        {line.node}
         {out && p.ok ? tr('shell.bar.after_trip') : null}
       </span>
-      {shield ? <span className="small muted">{tr('plan.shield_rounds', { n: shield.shield_rounds!, of: Math.max(shield.rounds, shield.shield_rounds!) })}</span> : null}
+      {shield ? (
+        <span className="small muted">
+          {tn('plan.shield_rounds', { tag: <TagChip tag="shield" />, n: shield.shield_rounds!, of: Math.max(shield.rounds, shield.shield_rounds!) })}
+        </span>
+      ) : null}
       <DiagnosisLine d={p.diagnosis} />
     </div>
   );
@@ -852,10 +866,13 @@ function DistrictLink({ id }: { id: number }) {
   const { view, open } = useCtx();
   const d = view.districts.find((x) => x.id === id)!;
   return (
-    <button className="list-item card flat" onClick={() => open({ kind: 'district', district: id })}>
+    <button
+      className="list-item card flat"
+      onClick={() => open({ kind: 'district', district: id })}
+    >
       <Icon id="trust" size={20} />
       <div className="grow">
-        <b>{d.name}</b>
+        <RefChip r={d.ref ?? districtRef(view, id)} />
         <div className="small muted">
           {tr('tile.district.stats', { owned: d.owned, total: d.total, trust: d.trust, target: d.trust_target, pop: d.population })}
           {d.contiguous ? tr('tile.district.contiguous') : ''}

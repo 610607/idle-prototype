@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
-import { heldTags, ReactionChip, shieldLike, stateTags, Term, useGlossary } from './Term';
+import { cardRef, heldTags, ReactionChip, RefChip, Said, shieldLike, stateTags, unitRef, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 
 export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
   const report = useMemo(load, [load]);
   return (
-    <Page title={title} icon="report" onClose={onClose}>
+    <Page title={<Said text={title} />} icon="report" onClose={onClose}>
       {report ? <BattleReport report={report} /> : <p className="muted">{t('report.missing')}</p>}
     </Page>
   );
 }
 
 export function BattleReport({ report }: { report: Report }) {
+  const { view } = useCtx();
+  const g = useGlossary();
   const log = report.log;
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -41,7 +43,6 @@ export function BattleReport({ report }: { report: Report }) {
   }, [cursor]);
 
   const cur = log[cursor];
-  // Field state: the latest snapshot at or before the cursor.
   const snap = useMemo(() => {
     for (let k = cursor; k >= 0; k--) {
       const s = log[k]?.snap;
@@ -50,7 +51,6 @@ export function BattleReport({ report }: { report: Report }) {
     return null;
   }, [cursor, log]);
 
-  // Cause chain of the current entry: ancestors and direct consequences.
   const chain = useMemo(() => {
     const set = new Set<number>();
     if (!cur) return set;
@@ -74,7 +74,11 @@ export function BattleReport({ report }: { report: Report }) {
           <span className="small muted">
             {t('report.summary', { cleared: report.waves_cleared, total: report.total_waves, rounds: report.rounds, yield: Math.round(report.yield_bp / 100) })}
           </span>
-          {report.warden_gain ? <span className="small good">{t('report.warden_gain', { n: report.warden_gain })}</span> : null}
+          {report.warden_gain ? (
+            <span className="small good">
+              {tn('report.warden_gain', { fac: <RefChip r={cardRef(g, 'facility.grounding_grid', view)} />, n: report.warden_gain })}
+            </span>
+          ) : null}
         </div>
         {report.reactions?.length ? <ReactionLine reactions={report.reactions} /> : null}
 
@@ -148,11 +152,11 @@ export function BattleReport({ report }: { report: Report }) {
                 setCursor(k);
               }}
             >
-              {e.kind === 'round' ? t('report.log.round', { n: e.round }) : <EntryText e={e} />}
+              {e.kind === 'round' ? t('report.log.round', { n: e.round }) : <Said text={e.text} segs={e.text_segs} />}
               {e.tags && e.tags.length && e.kind !== 'wave' ? (
                 <span style={{ marginLeft: 6 }}>
-                  {e.tags.map((t) => (
-                    <TagChip key={t} tag={t} />
+                  {e.tags.map((tg) => (
+                    <TagChip key={tg} tag={tg} />
                   ))}
                 </span>
               ) : null}
@@ -162,23 +166,6 @@ export function BattleReport({ report }: { report: Report }) {
         </div>
       </div>
     </div>
-  );
-}
-
-/** A log line as the engine wrote it; a building that entered the surge (守城, `source`
- *  `fac:<id>`) has its name open the building's card. */
-function EntryText({ e }: { e: LogEntry }) {
-  const g = useGlossary();
-  const id = e.source?.startsWith('fac:') ? e.source.slice('fac:'.length) : undefined;
-  const name = id ? g.terms.find((x) => x.id === `facility.${id}`)?.name : undefined;
-  const at = name ? e.text.indexOf(name) : -1;
-  if (!id || !name || at < 0) return <>{e.text}</>;
-  return (
-    <>
-      {e.text.slice(0, at)}
-      <Term id={`facility.${id}`}>{name}</Term>
-      {e.text.slice(at + name.length)}
-    </>
   );
 }
 
@@ -203,13 +190,15 @@ function Field({ snap, actor, target }: { snap: SnapUnit[]; actor?: string; targ
 }
 
 function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: string }) {
-  const { game } = useCtx();
+  const { game, view } = useCtx();
+  const g = useGlossary();
+  const ur = unitRef(g, view, u.name, u.side, u.fixture);
   if (u.fixture) {
     return (
       <div className={'unit ally fixture' + (actor === u.name ? ' actor' : '')} title={t('report.unit.fixture_title')}>
         <div className="row" style={{ gap: 4 }}>
-          <Icon id={u.icon} />
-          <span className="grow ellipsis">{u.name}</span>
+          {ur ? <RefChip r={ur} /> : <span className="grow ellipsis">{u.name}</span>}
+          <span className="grow" />
           <span className="faint tiny">{t('report.unit.fixture')}</span>
         </div>
         {u.pp > 0 ? <div className="faint tiny">PP {u.pp}</div> : null}
@@ -223,18 +212,19 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
   return (
     <div className={cls} data-inactive={u.alive ? undefined : true}>
       <div className="row" style={{ gap: 4 }}>
-        <Icon id={u.icon} />
-        <span className="grow ellipsis">
-          {u.name}
-          <span className="faint tiny"> {u.front ? t('row.front') : t('row.back')}</span>
-        </span>
+        {ur ? (
+          <RefChip r={ur} />
+        ) : (
+          <>
+            <Icon id={u.icon} />
+            <span className="grow ellipsis">{u.name}</span>
+          </>
+        )}
+        <span className="faint tiny">{u.front ? t('row.front') : t('row.back')}</span>
+        <span className="grow" />
         <span className="num tiny">
           {u.hp}/{u.max_hp}
-          {shield > 0 ? (
-            <span className="shield-num" title={t('report.unit.shield', { n: shield })}>
-              {t('report.unit.shield_num', { n: shield })}
-            </span>
-          ) : null}
+          {shield > 0 ? <span className="shield-num">{t('report.unit.shield_num', { n: shield })}</span> : null}
         </span>
       </div>
       <HpShieldBar hp={u.hp} max={u.max_hp} shield={shield} tone={tone} />
@@ -247,7 +237,8 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
 }
 
 function Summary({ report }: { report: Report }) {
-  const { game } = useCtx();
+  const { game, view } = useCtx();
+  const g = useGlossary();
   const allies = report.units.filter((u) => u.side === 'ally');
   return (
     <details open>
@@ -258,30 +249,33 @@ function Summary({ report }: { report: Report }) {
             <th>{t('report.stats.ally')}</th>
             <th>{t('report.stats.dealt')}</th>
             <th>{t('report.stats.taken')}</th>
-            <th>{t('report.stats.healed')}</th>
+            <th>{tn('report.stats.healed', { shield: <TagChip tag="shield" compact /> })}</th>
             <th>{t('report.stats.reactions')}</th>
           </tr>
         </thead>
         <tbody>
-          {allies.map((u) => (
-            <tr key={u.key}>
-              <td>
-                {u.name} {u.alive ? '' : t('report.stats.down')}
-              </td>
-              <td className="num">{u.dealt}</td>
-              <td className="num">{u.taken}</td>
-              <td className="num">{u.healed}</td>
-              <td className="num">{u.reactions}</td>
-            </tr>
-          ))}
+          {allies.map((u) => {
+            const ur = unitRef(g, view, u.name, 'ally');
+            return (
+              <tr key={u.key}>
+                <td>
+                  {ur ? <RefChip r={ur} /> : u.name} {u.alive ? '' : t('report.stats.down')}
+                </td>
+                <td className="num">{u.dealt}</td>
+                <td className="num">{u.taken}</td>
+                <td className="num">{u.healed}</td>
+                <td className="num">{u.reactions}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <div className="row wrap small" style={{ gap: 6, marginTop: 6 }}>
         <span className="muted">{t('report.stats.tags')}</span>
-        {stateTags(game).map((t, k) =>
+        {stateTags(game).map((tg, k) =>
           report.applied[k] || report.consumed[k] ? (
-            <span key={t.id} className="row" style={{ gap: 2 }}>
-              <TagChip tag={t.id} />
+            <span key={tg.id} className="row" style={{ gap: 2 }}>
+              <TagChip tag={tg.id} />
               <span className="num">
                 {report.applied[k]}/{report.consumed[k]}
               </span>
@@ -294,7 +288,6 @@ function Summary({ report }: { report: Report }) {
 }
 
 function ReactionLine({ reactions }: { reactions: [string, number][] }) {
-  // Named from the glossary: a reaction seen in a replay reads known here at once.
   const rows = reactionRows(useGlossary());
   const name = (id: string) => rows.get(id)?.name ?? id;
   return (

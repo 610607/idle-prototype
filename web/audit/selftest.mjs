@@ -28,6 +28,7 @@ const expect = (name, ok, info = '') => {
 
 async function page(scene = 'chapter2_reaction', viewport = { width: 400, height: 800 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  await ctx.route(/^https?:\/\/fonts\.g(oogleapis|static)\.com\//, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.addInitScript(PROBE);
   const p = await ctx.newPage();
   await p.clock.setFixedTime(new Date('2026-12-01T12:00:00Z'));
@@ -164,7 +165,7 @@ try {
   await p.waitForTimeout(100);
   await p.click('.bar-plus');
   await p.waitForTimeout(100);
-  const t = await p.evaluate(() => window.__audit.termTargets()[0]);
+  const t = await p.evaluate(() => window.__audit.termTargets().find((x) => (x.open || 'card') === 'card'));
   await p.mouse.click(t.x, t.y);
   await p.waitForTimeout(100);
   const modal = await scan(p);
@@ -262,7 +263,7 @@ try {
       await new Promise((r) => setTimeout(r, 50));
       return on;
     }, sel);
-  const real = await opens('[data-term]:not(#audit-bad-d *)');
+  const real = await opens('[data-term][data-open="card"]:not(#audit-bad-d *)');
   const dead = real && !(await opens('#audit-bad-d [data-term]'));
   expect('8 同一概念同一元件：裸写的标签名', has(fs, 'term', (f) => f.kind === 'bare' && f.name === tagName));
   expect('8 同一概念同一元件：点不开的词条元件', dead);

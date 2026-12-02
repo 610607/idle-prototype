@@ -1309,16 +1309,19 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .muster-group { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
 .muster-head { white-space: nowrap; }
 .muster-item, .defend-line, .defend-gives { min-width: 0; }
-.chip.fac-chip { position: relative; height: 26px; gap: 3px; padding: 0 6px 0 0; font-size: 12.5px; cursor: pointer; background: var(--bone-hi); color: var(--ink); }
-.chip.fac-chip .chip-ico { width: 22px; height: 22px; }
-.chip.fac-chip::after { content: ''; position: absolute; inset: -8px -1px; }
-.chip.fac-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
-/* a tile named in a line: its label; selects it */
-button.tile-link {
-  min-height: 0; height: 24px; padding: 0 6px; border: 2px solid var(--line-2); background: var(--sunk); color: var(--ink);
-  font-size: 12px; font-weight: 900; cursor: pointer; box-shadow: none; position: relative;
+.chip.ref-chip, .chip.tile-chip {
+  position: relative; height: 24px; gap: 4px; padding: 0 6px; font-size: 12px; font-weight: 900;
+  cursor: pointer; background: var(--bone-hi); color: var(--ink); border: 2px solid var(--edge);
+  vertical-align: -2px; max-width: 100%;
 }
-button.tile-link::after { content: ''; position: absolute; inset: -8px -1px; }
+.chip.ref-chip:has(> .chip-ico) { padding-left: 0; }
+.chip.ref-chip .chip-ico { width: 20px; height: 20px; }
+.chip.ref-chip.compact { padding: 0; }
+.chip.ref-chip.compact:has(> .num) { padding-right: 5px; }
+.chip.ref-chip.off { opacity: 0.6; }
+.chip.dist-chip { gap: 5px; padding-left: 5px; }
+.chip-swatch { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--edge); display: inline-block; }
+.chip.ref-chip:focus-visible, .chip.tile-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
 .term { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
 .term.plain { text-decoration: none; }
 .term-veil { position: fixed; inset: 0; z-index: var(--z-term); background: rgba(9, 8, 7, 0.35); display: flex; align-items: flex-end; justify-content: center; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
@@ -1422,7 +1425,10 @@ b, strong { font-weight: 900; }
 .bar-go.alt { text-shadow: none; }
 .p9-seal .icon, .p9-bone .icon, .btn .icon, .bar-go .icon, .tab .icon, .op-tabs button .icon { color: inherit; opacity: 1; filter: none; }
 :is(.p9-seal, .p9-bone, .btn, .bar-go, .tab, .op-tabs button):active { transform: translateY(2px); filter: none; }
-:is(.p9-seal, .p9-bone, .btn, .bar-go, .tab, .op-tabs button):disabled { opacity: 0.45; cursor: not-allowed; transform: none; filter: none; }
+:is(.p9-seal, .p9-bone, .btn, .bar-go, .tab, .op-tabs button):is(:disabled, [aria-disabled='true']) { opacity: 0.45; cursor: not-allowed; transform: none; filter: none; }
+:is(.todo, button.list-item, .op-card-main, .now-chip)[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn[aria-disabled='true'] { border-bottom-width: 10px; margin-bottom: 0; }
+.btn.break[aria-disabled='true'] { background: none; }
 
 /* ---- 两种表面（docs/design-v2-ui.md 第十三节）
    纸 = 羊皮纸、骨白一类浅底；石 = 暗底（棋盘、石牌、深色牌子、朱砂键）。凡是自己铺了这种底的东西
@@ -1512,25 +1518,25 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip.tag .num, .chip.rx-chip .num { font-size: 12px; color: inherit; }
 /* the plates sit small in a line; the tap reaches a little past them */
-.chip.tag::after, .chip.rx-chip::after { content: ''; position: absolute; inset: -8px -1px; }
+.chip.tag::after, .chip.rx-chip::after { content: ''; position: absolute; inset: -4px -1px; }
+.chip.tag.compact { height: 20px; padding: 0; gap: 2px; }
+.chip.tag.compact:has(> .num) { padding-right: 4px; }
+.chip.tag.compact .chip-ico { width: 16px; height: 16px; }
+.chip.tag.dot { width: 9px; height: 9px; padding: 0; background: var(--tc, var(--tagfill-origin)); border: 1px solid var(--map-bg); box-shadow: 1px 1px 0 var(--map-bg); }
+.chip.tag.compact::after, .chip.tag.dot::after { content: none; }
 /* 反应牌: the same plate, dark with gold lettering and a ✦ in front */
 .chip.rx-chip { background: #1b1712; color: var(--gold); padding-left: 0; box-shadow: inset 0 1px 0 #4d4438; }
 .chip.rx-chip::before { content: '\2726'; flex: none; padding-left: 6px; color: var(--gold); }
+.chip.rx-chip.compact { padding-right: 4px; }
 .chip.rx-chip .chip-ico { margin-left: 2px; }
 .chip.rx-chip.unseen { color: #a89c86; }
 .chip.rx-chip.unseen::before { color: #a89c86; }
 /* 第二段反应 (a row research added, reading a card): the same plate with two ✦ */
 .chip.rx-chip.second::before { content: '\2726\2726'; letter-spacing: -3px; padding-right: 3px; }
-/* a doctrine named on a row (the row is faint while it is not held) */
-.chip.doc-chip { height: 22px; gap: 3px; padding: 0 5px 0 0; font-size: 11.5px; font-weight: 900; cursor: pointer; background: #cdb98c; color: var(--ink); border: 2px solid var(--edge); position: relative; }
-.chip.doc-chip .chip-ico { width: 18px; height: 18px; }
-.chip.doc-chip::after { content: ''; position: absolute; inset: -8px -1px; }
-.chip.doc-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
+/* a doctrine named on a row or inline */
+.chip.doc-chip { background: #cdb98c; color: var(--ink); }
+.chip.ref-chip.bad { background: var(--seal); color: var(--seal-ink); }
 .term-row.off, .codex-row.off { opacity: 0.55; }
-/* a tag or reaction named in a sentence: its icon and name in its colour, a reaction with ✦ */
-.tag-word { display: inline-flex; align-items: center; gap: 1px; font-weight: 900; vertical-align: -2px; }
-.tag-word.rx-word { color: var(--rx-ink); }
-.tag-word.rx-word::before { content: '\2726'; margin-right: 1px; }
 .plan-boost { background: #355e39; color: #f6eed9; }
 
 /* ---- plates inside a parchment piece ---- */
@@ -1693,7 +1699,8 @@ button.line:hover { background: #26221c; }
 
 .actionbar { min-height: 0; padding: 0; gap: 8px; }
 .bar-text { font-size: 14px; }
-.bar-main { font-weight: 900; }
+.bar-main { font-weight: 900; flex-wrap: wrap; row-gap: 3px; }
+.bar-title { min-width: 0; line-height: 1.35; }
 .bar-plus { width: 40px; height: 40px; background: var(--bone); color: var(--ink); border: 2px solid var(--edge); box-shadow: inset 0 1px 0 #fbf4e4; }
 .bar-plus:hover, .bar-plus.on { background: var(--bone-hi); color: var(--ink); }
 .bar-squad { border: 2px solid var(--line-2); background: var(--bone-hi); color: var(--ink); font-size: 12px; padding: 0 6px; min-height: 28px; }
@@ -1894,14 +1901,9 @@ button.line:hover { background: #26221c; }
 .iso-pin.small { min-width: 14px; height: 14px; padding: 0 2px; font-size: 10px; border-width: 1px; box-shadow: 1px 1px 0 var(--map-bg); }
 /* an enemy's tags: plates at its feet, the same plates as everywhere (Term.tsx TagChip) */
 .foe-plate { transform: translateX(-50%); display: flex; gap: 2px; pointer-events: auto; white-space: nowrap; }
-.foe-plate .chip.tag { height: 22px; font-size: 11.5px; padding-right: 5px; box-shadow: 2px 2px 0 var(--map-bg); }
-.foe-plate .chip-ico { width: 18px; height: 18px; }
-/* zoomed out: the icon and the plate's colour, then (further out) a small square in its colour */
-.foe-plate.icons .chip.tag { height: 20px; padding-right: 0; gap: 0; }
-.foe-plate.icons .chip-ico { width: 16px; height: 16px; }
-.foe-plate.icons .chip-name { display: none; }
-.foe-plate.dots { gap: 1px; pointer-events: none; }
-.foe-dot { display: block; width: 8px; height: 8px; border: 1px solid var(--map-bg); box-shadow: 1px 1px 0 var(--map-bg); }
+.foe-plate .chip.tag:not(.compact):not(.dot) { height: 22px; font-size: 11.5px; padding-right: 5px; box-shadow: 2px 2px 0 var(--map-bg); }
+.foe-plate .chip.tag:not(.compact):not(.dot) .chip-ico { width: 18px; height: 18px; }
+.foe-plate.dots { gap: 2px; pointer-events: auto; }
 /* an enemy hit, or held white while a reaction goes off on it */
 .fx-lit { filter: brightness(3) saturate(0); }
 
