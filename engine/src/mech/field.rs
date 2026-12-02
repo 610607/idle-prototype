@@ -16,7 +16,7 @@ use crate::mech::battle::{self, enemy_spec};
 use crate::mech::defense;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
-use crate::mech::state::{GameState, SpecialKind};
+use crate::mech::state::{Cycle, GameState, SpecialKind};
 use crate::mech::{pressure, world};
 
 /// 一方的队列：按位置排好的参战者。前后排写在每个人身上，同一排里先进来的站前面。
@@ -105,24 +105,48 @@ fn policy_of(state: &GameState, tile: u16) -> Option<&'static crate::data::Polic
         .and_then(|p| content().policy(p))
 }
 
-/// 自己领地上没告急、有人上工的设施，按格子顺序。
-fn working<'a>(
+/// 自己领地上没告急、有人上工的设施，按格子顺序；只看守 `tile` 时够得着的格子（任何设施的
+/// `radius` 里最大的那个以内，和这一格自己）。用的地方还按每座设施自己的 `radius` 筛，所以这里
+/// 只是跳过没有设施够得着的格子，结果和看全部格子一样。
+fn working_near<'a>(
     state: &'a GameState,
     calc: &'a EconCalc,
+    tile: u16,
 ) -> impl Iterator<Item = (u16, &'static FacilityDef)> + 'a {
+    let reach = content()
+        .facilities
+        .iter()
+        .map(|f| f.radius)
+        .max()
+        .unwrap_or(0)
+        .max(0);
     let cy = &state.cycle;
-    cy.tiles().filter_map(move |(i, _)| {
-        if !cy.is_owned(i) || cy.is_alert(i) {
-            return None;
+    let staffed = staffed_tiles(cy, calc);
+    cy.tiles()
+        .filter(move |(i, _)| board::manhattan(*i as u16, tile) <= reach)
+        .filter_map(move |(i, _)| working_at(cy, &staffed, i as u16))
+}
+
+/// Which tiles have someone at work (`calc.facilities` with workers), by tile index.
+fn staffed_tiles(cy: &Cycle, calc: &EconCalc) -> Vec<bool> {
+    let mut staffed = vec![false; cy.tile_count()];
+    for x in calc.facilities.iter().filter(|x| x.workers > 0) {
+        if let Some(s) = staffed.get_mut(x.tile as usize) {
+            *s = true;
         }
-        let f = cy.facility_on(i).and_then(|id| content().facility(id))?;
-        let staffed = f.jobs == 0
-            || calc
-                .facilities
-                .iter()
-                .any(|x| x.tile == i as u16 && x.workers > 0);
-        staffed.then_some((i as u16, f))
-    })
+    }
+    staffed
+}
+
+/// `working_near` for one tile: its facility if the tile is ours, not in alert, and staffed (or needs
+/// nobody).
+fn working_at(cy: &Cycle, staffed: &[bool], i: u16) -> Option<(u16, &'static FacilityDef)> {
+    if !cy.is_owned(i) || cy.is_alert(i) {
+        return None;
+    }
+    let f = cy.facility_on(i).and_then(|id| content().facility(id))?;
+    let on = f.jobs == 0 || staffed.get(i as usize).copied().unwrap_or(false);
+    on.then_some((i, f))
 }
 
 /// 守城入场的一座建筑和它碰上的一行（反应表的守城行）。
@@ -161,10 +185,12 @@ pub fn muster(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Muster> {
     let near: Vec<u16> = std::iter::once(tile)
         .chain(board::neighbors(tile))
         .collect();
-    let mut here: Vec<(u16, &'static FacilityDef)> = working(state, calc)
-        .filter(|(i, _)| near.contains(i))
+    // Working facilities (`working_at`) on the struck tile and its neighbours only, in that order.
+    let staffed = staffed_tiles(cy, calc);
+    let here: Vec<(u16, &'static FacilityDef)> = near
+        .iter()
+        .filter_map(|&i| working_at(cy, &staffed, i))
         .collect();
-    here.sort_by_key(|(i, _)| near.iter().position(|n| n == i));
     let mut out: Vec<Muster> = Vec::new();
     for (i, f) in here {
         for row in crate::mech::reactions::defend_rows(cy, i) {
@@ -206,7 +232,7 @@ pub fn defenders(
         line.push(u);
     }
     let mut seen: Vec<&str> = Vec::new();
-    for (i, f) in working(state, calc) {
+    for (i, f) in working_near(state, calc, tile) {
         let Some(fx) = &f.fixture else { continue };
         if board::manhattan(i, tile) > f.radius || seen.contains(&f.id.as_str()) {
             continue;
@@ -256,7 +282,7 @@ pub fn stage(
             // 一次）；脚下的设施另给它别的守城句式（接地）。然后是街区政策开场给守军的。
             let mut lent: Vec<(crate::mech::report::Source, Sentence)> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
-            for (i, f) in working(state, calc) {
+            for (i, f) in working_near(state, calc, tile) {
                 if board::manhattan(i, tile) <= f.radius {
                     scene.extend(site(&f.id, &f.defence, true));
                     if let Some(fx) = &f.fixture {
@@ -335,7 +361,8 @@ pub fn surge_with(
     op: Option<Option<u32>>,
     record: bool,
 ) -> Option<(BattleReport, u16)> {
-    let mut setup = defense::surge_setup(state, calc, tile, op, BattleKind::Surge)?;
-    setup.input.record = record;
-    Some((battle::simulate(&setup.input), setup.source))
+    // The fight only: who comes in to the defence (`SurgeSetup::muster`) is not asked here.
+    let (mut input, source) = defense::surge_input(state, calc, tile, op, BattleKind::Surge)?;
+    input.record = record;
+    Some((battle::simulate(&input), source))
 }

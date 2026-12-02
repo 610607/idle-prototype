@@ -210,6 +210,21 @@ pub fn surge_setup(
     })
 }
 
+/// `surge_setup` without who comes in to the defence (`muster`): the battle input and the tile
+/// the surge comes from, for callers that only fight it.
+pub fn surge_input(
+    state: &GameState,
+    calc: &EconCalc,
+    tile: u16,
+    override_op: Option<Option<u32>>,
+    kind: BattleKind,
+) -> Option<(crate::mech::report::BattleInput, u16)> {
+    let occasion = Occasion::Defence { tile, kind, calc };
+    let (theirs, source) = field::foes(state, &occasion)?;
+    let (ours, _) = field::defenders(state, calc, tile, override_op);
+    Some((field::stage(state, &occasion, ours, theirs, false), source?))
+}
+
 /// What the surges on a claimable tile would do once it is claimed (`preview::claim`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClaimForecast {
