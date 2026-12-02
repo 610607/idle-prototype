@@ -46,6 +46,15 @@ pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> S
         locks,
         laps: None,
     };
+    let cmd = crate::mech::intent::Command::Sortie {
+        squad,
+        anchors: anchors.to_vec(),
+        repeat,
+    };
+    if let Err(error) = crate::mech::unlocks::available(state, &cmd) {
+        out.error = Some(error);
+        return out;
+    }
     let mut copy = state.clone();
     copy.reports.clear();
     copy.tide_log = Some(Vec::new());
@@ -298,7 +307,6 @@ pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<La
     if medicate {
         medic::med_line(&mut copy);
     }
-    let members: Vec<u32> = copy.cycle.members(squad).collect();
     let mut skipped = false;
     // Heal the squad as the 用药线 would once a lap is back; the medicine it took.
     let heal = |copy: &mut GameState, skipped: &mut bool| -> i64 {
@@ -309,7 +317,7 @@ pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<La
         let before = copy.cycle.resources[healing];
         medic::med_line(copy);
         let line = copy.org.med_line.below_pct as i64;
-        *skipped |= members.iter().any(|&id| {
+        *skipped |= copy.cycle.members(squad).any(|id| {
             medic::health(copy, id)
                 .is_some_and(|h| !h.down && !h.away && (h.hp as i64) * 100 < line * h.max as i64)
         });
@@ -323,9 +331,10 @@ pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<La
             let t = copy.time;
             if !crate::mech::routes::try_start(&mut copy, squad, t) {
                 // Nobody standing: the squad waits for the first of its downed to get up.
-                let up = members
-                    .iter()
-                    .filter_map(|&id| copy.op(id))
+                let up = copy
+                    .cycle
+                    .members(squad)
+                    .filter_map(|id| copy.op(id))
                     .map(|o| o.fighter())
                     .filter(|f| f.down && f.up_at > t)
                     .map(|f| f.up_at)

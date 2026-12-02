@@ -308,15 +308,6 @@ pub fn fights_on(cy: &Cycle, i: u16) -> bool {
         && !(passes_claimable(cy) && cy.is_claimable(i))
 }
 
-/// Whether the squad crosses barriers and walks in the fog (`validate`'s rules).
-fn reach(state: &GameState, squad: u32) -> (bool, bool) {
-    let members: Vec<u32> = state.cycle.members(squad).collect();
-    (
-        squad_effect(state, &members, |e| *e == Switch::CrossBarrier),
-        squad_effect(state, &members, |e| *e == Switch::FogWalk),
-    )
-}
-
 /// 锚点补路 (`Command::Sortie`): the whole route through `anchors`, in order. The first anchor is
 /// reached from the territory over tiles not ours (unless it is ours or next to ours); between
 /// two anchors not next to each other the way is filled in. A filled-in way never steps on a
@@ -330,9 +321,21 @@ pub fn fill(
     anchors: &[u16],
     repeat: bool,
 ) -> Result<Vec<u16>, String> {
+    let members = next_members(state, squad);
+    fill_for(state, squad, &members, anchors, repeat)
+}
+
+pub(super) fn fill_for(
+    state: &GameState,
+    squad: u32,
+    members: &[u32],
+    anchors: &[u16],
+    repeat: bool,
+) -> Result<Vec<u16>, String> {
     let cy = &state.cycle;
     let n = cy.tile_count();
-    let (cross, fog) = reach(state, squad);
+    let cross = squad_effect(state, members, |e| *e == Switch::CrossBarrier);
+    let fog = squad_effect(state, members, |e| *e == Switch::FogWalk);
     let locks = locks(cy, squad, repeat);
     let locked = |i: u16| locks.iter().find(|(t, _)| *t == i).map(|(_, s)| *s);
     for (k, &a) in anchors.iter().enumerate() {
@@ -1397,24 +1400,33 @@ pub fn lineup(state: &mut GameState, squad: u32, members: &[u32]) {
     }
 }
 
-/// A squad back home takes up the lineup held for it (`Squad::pending`): whoever has left the
-/// roster or is out with another squad by now is left out. One event per member who steps in or
-/// out (none on a preview's copy, which writes no history).
-pub fn take_pending(state: &mut GameState, squad: u32) {
-    let Some(held) = state.squad_mut(squad).and_then(|s| s.pending.take()) else {
-        return;
+/// The lineup eligible for the next departure, including a change held until return.
+pub(super) fn next_members(state: &GameState, squad: u32) -> Vec<u32> {
+    let Some(held) = state.cycle.squad(squad).and_then(|s| s.pending.as_ref()) else {
+        return state.cycle.members(squad).collect();
     };
     // Older saves may hold the same operative twice. Keep the first eligible occurrence.
     let mut seen = std::collections::BTreeSet::new();
-    let members: Vec<u32> = held
-        .into_iter()
+    held.iter()
+        .copied()
         .filter(|m| {
             seen.insert(*m)
                 && state.op(*m).is_some()
                 && out_with(state, *m).is_none_or(|o| o == squad)
         })
         .take(balance().squad_size)
-        .collect();
+        .collect()
+}
+
+/// A squad back home takes up the lineup held for it (`Squad::pending`): whoever has left the
+/// roster or is out with another squad by now is left out. One event per member who steps in or
+/// out (none on a preview's copy, which writes no history).
+pub fn take_pending(state: &mut GameState, squad: u32) {
+    if state.cycle.squad(squad).is_none_or(|s| s.pending.is_none()) {
+        return;
+    }
+    let members = next_members(state, squad);
+    state.squad_mut(squad).unwrap().pending = None;
     let old: Vec<u32> = state.cycle.members(squad).collect();
     if members == old {
         return;
