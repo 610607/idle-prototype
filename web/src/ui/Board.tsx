@@ -10,7 +10,7 @@ import { fx } from './Fx';
 import { BoardFloats } from './Floats';
 import { TagChip, tagColor, Term, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, onDiamond, slab, SX, SY, useArt, type SlabLook } from './iso';
-import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, Px, SealPiece } from './IsoPieces';
+import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px, SealPiece } from './IsoPieces';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
 // The board is an isometric pixel island (docs/design-v2-ui.md §七): every tile a 2:1 stone slab,
@@ -85,6 +85,9 @@ function clearRect(el: HTMLElement): { left: number; right: number; top: number;
 
 /** Rough extent of what stands on a tile (a bust, a building), around its centre, in map pixels. */
 const BODY = { half: 20, up: 42, down: 4 };
+/** How far round a tile's ground centre (in map pixels, the diamond's own measure) a tap always
+ *  picks that tile, even under the piece in front of it. */
+const GROUND_CORE = 8;
 
 /** District paint; the values live in style.css (--wash-0 … --wash-9). */
 export const WASH = Array.from({ length: 10 }, (_, k) => `var(--wash-${k})`);
@@ -272,6 +275,9 @@ export function Board() {
   // 街区镜头: the border tiles the picked building holds when a surge hits them (守城时撑).
   const held = useMemo(() => new Set(dlens && selectedTile !== null && tiles[selectedTile]?.owned ? heldTiles(tiles[selectedTile]) : []), [dlens, selectedTile, tiles]);
   const fighting = useMemo(() => fightTiles(view), [view]);
+  // What stands on a tile as drawn (an enemy in a fight is drawn by the fight instead): the board draws
+  // this and takes taps on this, so a tap never lands on something that is not there.
+  const drawnPiece = (x: TileView): Piece => (fighting.has(x.i) && !x.owned && x.terrain === 'city' ? null : tilePiece(x, game));
   const flashes = useTileFlashes(tiles);
 
   // Loot flies from a tile's centre on screen.
@@ -352,13 +358,19 @@ export function Board() {
     const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
     // Everything under the point, front to back. What has thinned out to show the ground behind
     // it (`veiled`, our buildings under the 行军镜头) does not take a tap on its upper body.
+    // The middle of a tile's ground always belongs to that tile, whatever stands in front of it.
+    for (const x of shown) {
+      const [cx, cy] = seat(x);
+      if (Math.abs(p.x - cx) + 2 * Math.abs(p.y - cy) <= GROUND_CORE) return x;
+    }
     const hits: { x: TileView; body: boolean }[] = [];
     for (let k = shown.length - 1; k >= 0; k--) {
       const x = shown[k]!;
       const [cx, cy] = seat(x);
-      const piece = tilePiece(x, game);
+      const piece = drawnPiece(x);
       if (onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
-      else if (piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building') && Math.abs(p.x - cx) <= 16 && p.y >= cy - 40 && p.y <= cy) hits.push({ x, body: true });
+      // what stands on it takes the tap only where it really paints (IsoPieces `pieceHit`)
+      else if (piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building') && pieceHit(pieceSprites(piece.kind, piece.icon), cx, cy, p.x, p.y)) hits.push({ x, body: true });
     }
     const first = hits[0];
     // 点穿: a tap on the upper body of the tile already selected goes through to the ground behind.
@@ -729,7 +741,7 @@ export function Board() {
         ) : null}
       </g>,
     );
-    const piece = fighting.has(x.i) && !x.owned && x.terrain === 'city' ? null : tilePiece(x, game);
+    const piece = drawnPiece(x);
     const tide = nextTide.get(x.i);
     const soon = x.next_surge !== undefined && x.next_surge - now < 1800;
     const ghost = piece?.kind === 'enemy' && x.claimable;

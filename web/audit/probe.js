@@ -571,7 +571,10 @@
         const p = new DOMPoint(cx, cy).matrixTransform(m);
         if (!all && (!scroll || p.x < scroll.left + 2 || p.x > scroll.right - 2 || p.y < scroll.top + 2 || p.y > scroll.bottom - 2)) continue;
         const hit = document.elementFromPoint(p.x, p.y);
-        out.push({ i: Number(g.dataset.tile), label: g.dataset.label, x: p.x, y: p.y, free: !!hit && svg.contains(hit) });
+        // 地面菱形靠后的一点（中心往上 10 个地图像素，离中心那一小圈之外）：前排的立像没真画像素的话也该选中这一格
+        const q = new DOMPoint(cx, cy - 10).matrixTransform(m);
+        const hitQ = document.elementFromPoint(q.x, q.y);
+        out.push({ i: Number(g.dataset.tile), label: g.dataset.label, x: p.x, y: p.y, free: !!hit && svg.contains(hit), back: { x: q.x, y: q.y, free: !!hitQ && svg.contains(hitQ) } });
       }
       return out;
     },

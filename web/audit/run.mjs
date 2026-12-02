@@ -179,7 +179,23 @@ async function within(job, what, p) {
   } catch (e) {
     if (e.message !== 'late') throw e;
     const alive = await Promise.race([job.page.evaluate(() => 1).then(() => true), new Promise((r) => setTimeout(() => r(false), 5000))]).catch(() => false);
-    throw new Error(`「${job.label}」这一步（${what}）${STEP_MS / 1000} 秒没完：${alive ? '页面还回应，巡检在等的东西没来' : '页面主线程卡死'}`);
+    // 主线程卡死：用调试协议停下来，看它卡在哪几个函数里
+    let stack = '';
+    if (!alive)
+      stack = await Promise.race([
+        (async () => {
+          const cdp = await job.ctx.newCDPSession(job.page);
+          const paused = new Promise((r) => cdp.once('Debugger.paused', r));
+          await cdp.send('Debugger.enable');
+          await cdp.send('Debugger.pause');
+          const ev = await paused;
+          const s = ev.callFrames.slice(0, 8).map((f) => `${f.functionName || '(匿名)'}@${(f.url || '').split('/').pop()}:${f.location.lineNumber + 1}`).join(' < ');
+          await cdp.send('Debugger.resume').catch(() => null);
+          return s;
+        })(),
+        new Promise((r) => setTimeout(() => r('（停不下来）'), 5000)),
+      ]).catch((e) => String(e.message || e));
+    throw new Error(`「${job.label}」这一步（${what}）${STEP_MS / 1000} 秒没完：${alive ? '页面还回应，巡检在等的东西没来' : '页面主线程卡死' + (stack ? `，卡在 ${stack}` : '')}`);
   } finally {
     clearTimeout(timer);
   }
@@ -252,7 +268,7 @@ async function boardCheck_(job, scene) {
     let tried = 0;
     let hidden = 0;
     /** 点一下这格地面中心，读选中的格子，再按 Escape 放下、把地图滚回原处。 */
-    const tap = async (i) => {
+    const tap = async (i, back = false) => {
       const [l, tp] = [sc.scrollLeft, sc.scrollTop];
       // 先把这一格挪到棋盘可见部分的正中（每格都在同一个位置上点，和地图停在哪无关）。
       const t1 = A.tiles(true).find((x) => x.i === i);
@@ -260,7 +276,9 @@ async function boardCheck_(job, scene) {
       const r = sc.getBoundingClientRect();
       sc.scrollLeft += Math.round(t1.x - (r.left + r.right) / 2);
       sc.scrollTop += Math.round(t1.y - (r.top + r.bottom) / 2);
-      const t = A.tiles().find((x) => x.i === i);
+      const t0 = A.tiles().find((x) => x.i === i);
+      // back：点地面靠后的那一点（见 probe.js tiles）
+      const t = t0 && back ? { ...t0, x: t0.back.x, y: t0.back.y, free: t0.back.free } : t0;
       if (!t || !t.free) return { t, got: undefined };
       const target = document.elementFromPoint(t.x, t.y);
       target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: t.x, clientY: t.y, button: 0, view: window }));
@@ -290,7 +308,15 @@ async function boardCheck_(job, scene) {
         if (again.got !== r.got) continue;
         const gotLabel = r.got === null ? null : document.querySelector(`g[data-tile="${r.got}"]`)?.dataset.label;
         wrong.push({ i: t0.i, label: r.t.label, got: r.got, gotLabel, covers: r.covers });
+        continue;
       }
+      // 地面靠后的那一点：选中别的格只在那一格的立像真画在这一点上时才对（前排真盖住了点前排）。
+      const b = await tap(t0.i, true);
+      if (b.got === undefined || b.got === t0.i || b.covers) continue;
+      const again = await tap(t0.i, true);
+      if (again.got !== b.got) continue;
+      const gotLabel = b.got === null ? null : document.querySelector(`g[data-tile="${b.got}"]`)?.dataset.label;
+      wrong.push({ i: t0.i, label: b.t.label + '↑', got: b.got, gotLabel, covers: b.covers });
     }
     return { tried, wrong, hidden };
   });
@@ -300,7 +326,7 @@ async function boardCheck_(job, scene) {
       kind: w.got === null ? 'none' : 'other',
       where: `${w.label}→${w.gotLabel ?? '无'}`,
       text: w.label,
-      detail: w.got === null ? `点 ${w.label} 地面中心，什么都没选上` : `点 ${w.label} 地面中心，选中的是 ${w.gotLabel}${w.covers === false ? '（那一点上 ' + w.gotLabel + ' 的立像没有画像素：隐形点击框）' : w.covers ? '（' + w.gotLabel + ' 的立像真盖在这一点上）' : ''}`,
+      detail: w.got === null ? `点 ${w.label.replace("↑", "")} ${w.label.endsWith("↑") ? "地面靠后处" : "地面中心"}，什么都没选上` : `点 ${w.label.replace("↑", "")} ${w.label.endsWith("↑") ? "地面靠后处" : "地面中心"}，选中的是 ${w.gotLabel}${w.covers === false ? '（那一点上 ' + w.gotLabel + ' 的立像没有画像素：隐形点击框）' : w.covers ? '（' + w.gotLabel + ' 的立像真盖在这一点上）' : ''}`,
       invisible: w.covers === false,
       scene,
       vp: job.vp,

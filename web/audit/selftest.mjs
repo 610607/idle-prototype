@@ -70,7 +70,45 @@ try {
     return out;
   });
   const right = Object.entries(board).filter(([a, b]) => a === b).length;
-  expect('4 棋盘：点 I7 选中的是 J8（issue 3）', board.I7 === 'J8', `其余点中自己的 ${right} 格`);
+  const all = Object.keys(board).length;
+  // issue 3 的 I7 现在点中自己；前排 J8 的立像真画了像素的地方点中 J8（按像素判定，不是一刀切的框）
+  const front = await p.evaluate(async () => {
+    const A = window.__audit;
+    const j8 = A.tiles().find((x) => x.label === 'J8');
+    const g = document.querySelector(`g[data-piece="${j8.i}"]`);
+    const im = [...g.querySelectorAll('image')].pop();
+    if (!im) return null;
+    const r = im.getBoundingClientRect();
+    for (let y = r.top + 2; y < r.top + r.height * 0.5; y += 2) {
+      const x = r.left + r.width / 2;
+      if (!(await A.pieceCovers(j8.i, x, y))) continue;
+      document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y, view: window }));
+      await new Promise((r) => setTimeout(r, 0));
+      const got = A.selected();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await new Promise((r) => setTimeout(r, 20));
+      return got === j8.i;
+    }
+    return null;
+  });
+  // 坏例子：I7 地面中心上压一块看不见的点击框，点了选中 J8（issue 3 那样）
+  const bad = await p.evaluate(async () => {
+    const A = window.__audit;
+    const t = A.tiles().find((x) => x.label === 'I7');
+    const j8 = A.tiles().find((x) => x.label === 'J8');
+    const a = document.createElement('div');
+    Object.assign(a.style, { position: 'fixed', left: `${t.x - 10}px`, top: `${t.y - 10}px`, width: '20px', height: '20px', zIndex: 999 });
+    a.onclick = () => window.__idle.open({ kind: 'tile', tile: j8.i });
+    document.body.appendChild(a);
+    document.elementFromPoint(t.x, t.y).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: t.x, clientY: t.y, view: window }));
+    await new Promise((r) => setTimeout(r, 0));
+    const got = A.selected();
+    a.remove();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await new Promise((r) => setTimeout(r, 20));
+    return got === j8.i;
+  });
+  expect('4 棋盘：隐形点击框让点 I7 选中 J8', bad && board.I7 === 'I7' && right === all && front === true, `没造坏时 ${right}/${all} 格点中自己，前排立像的实像素点中前排：${front}`);
 
   const clean = await scan(p, true);
 

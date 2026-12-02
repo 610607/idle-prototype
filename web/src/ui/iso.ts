@@ -265,3 +265,39 @@ export function stand(kind: 'block' | 'plinth'): { url: string; w: number; h: nu
   }
   return { url, w, h };
 }
+
+// ---------------------------------------------------------------- hit masks
+
+/** How opaque a pixel has to be to take a tap (out of 255): the faint fringe of a sprite does not. */
+const HIT_ALPHA = 40;
+const masks = new Map<string, Uint8Array>();
+const maskImages = new Map<string, HTMLImageElement>();
+/** Whether the picture at `url` (drawn `w`×`h`) paints pixel (x, y). Until its pixels are known
+ *  (still loading) nothing counts: the tap goes to the ground behind. */
+export function opaqueAt(url: string, x: number, y: number, w: number, h: number): boolean {
+  let m = masks.get(url);
+  if (!m) {
+    let img = maskImages.get(url);
+    if (!img) {
+      img = [...images.values()].find((i) => i.src === url || i.getAttribute('src') === url) ?? new Image();
+      if (!img.src) img.src = url;
+      maskImages.set(url, img);
+    }
+    if (!img.complete || !img.naturalWidth) return false;
+    const cv = canvas(img.naturalWidth, img.naturalHeight);
+    if (!cv) return false;
+    const [, g] = cv;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data;
+    m = new Uint8Array(img.naturalWidth * img.naturalHeight);
+    for (let k = 0; k < m.length; k++) m[k] = d[k * 4 + 3]! > HIT_ALPHA ? 1 : 0;
+    masks.set(url, m);
+    maskImages.set(url, img);
+  }
+  const img = maskImages.get(url)!;
+  const [iw, ih] = [img.naturalWidth, img.naturalHeight];
+  const px = Math.floor((x * iw) / w);
+  const py = Math.floor((y * ih) / h);
+  if (px < 0 || py < 0 || px >= iw || py >= ih) return false;
+  return m[py * iw + px] === 1;
+}
