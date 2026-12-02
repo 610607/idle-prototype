@@ -23,6 +23,35 @@ fn normal_games_carry_no_mark_and_scenes_do() {
 }
 
 #[test]
+fn info_lists_surge_details_even_without_tile_tags() {
+    use idle_engine::data::board;
+    use idle_engine::mech::intent::Command;
+    use idle_engine::mech::state::Terrain;
+
+    let mut e = Engine::new(0, T0, "test");
+    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    let hq = e
+        .state
+        .cycle
+        .tiles()
+        .find(|(_, tile)| tile.terrain == Terrain::Hq)
+        .unwrap()
+        .0;
+    assert!(!e.glossary().tiles.iter().any(|tile| tile.tile == hq));
+    let label = board::label(hq);
+    let detail = textui::term(&mut e, &label);
+    let direction = detail
+        .lines()
+        .find(|line| line.contains("敌人入场"))
+        .expect("the headquarters has a regular tide");
+    let header = format!("地块 {label}：");
+    let info = textui::info(&mut e);
+    assert_eq!(info.matches(&header).count(), 1);
+    let card = info.split_once(&header).unwrap().1;
+    assert_eq!(card.lines().nth(1), Some(direction));
+}
+
+#[test]
 fn debug_commands_change_the_game_and_mark_it() {
     let mut e = textui::new_game(0);
     let scrap = e.state.cycle.resources[idle_engine::data::Res::get("scrap")];

@@ -2409,12 +2409,20 @@ pub fn info(e: &mut Engine) -> String {
         glossary_card(&mut o, x);
     }
     line(&mut o, t!("cli.info.tiles"));
-    for x in &g.tiles {
-        let tv = v.tiles.get(x.tile as usize);
-        tile_card(&mut o, &g, x, tv);
-        if let Some(tv) = tv {
-            matter_detail(&mut o, &tv.matters);
+    let mut tagged = g.tiles.iter().peekable();
+    for tile in &v.tiles {
+        if tagged.peek().is_some_and(|x| x.tile == tile.i) {
+            tile_card(&mut o, &g, tagged.next().unwrap(), Some(tile));
+        } else if has_tile_defence(tile) {
+            line(
+                &mut o,
+                t!("cli.term.tile_head", tile = board::label(tile.i)),
+            );
+            tile_defence(&mut o, tile);
+        } else {
+            continue;
         }
+        matter_detail(&mut o, &tile.matters);
     }
     line(&mut o, t!("cli.info.commands"));
     let tag_ids: Vec<String> = Tag::states()
@@ -2562,6 +2570,10 @@ fn holds_line(o: &mut String, h: &[crate::client::view::HoldView]) {
     );
 }
 
+fn has_tile_defence(tile: &TileView) -> bool {
+    tile.surge_direction.is_some() || !tile.muster.is_empty() || !tile.holds.is_empty()
+}
+
 fn tile_defence(o: &mut String, tile: &TileView) {
     if let (Some(source), Some(direction)) = (tile.surge_source, tile.surge_direction) {
         let key = match direction {
@@ -2686,12 +2698,7 @@ pub fn term(e: &mut Engine, q: &str) -> String {
         let tile = v.tiles.get(i as usize);
         match (g.tiles.iter().find(|x| x.tile == i), tile) {
             (Some(x), _) => tile_card(&mut o, &g, x, tile),
-            (None, Some(tile))
-                if tile.surge_direction.is_some()
-                    || !tile.muster.is_empty()
-                    || !tile.holds.is_empty()
-                    || !tile.matters.is_empty() =>
-            {
+            (None, Some(tile)) if has_tile_defence(tile) || !tile.matters.is_empty() => {
                 line(&mut o, t!("cli.term.tile_head", tile = board::label(i)));
                 tile_defence(&mut o, tile);
             }
