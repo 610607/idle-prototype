@@ -329,12 +329,10 @@ pub struct TileView {
     /// 预报中第一次实际来潮的入场方向；裂隙从本格入场（`here`）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surge_direction: Option<SurgeDirection>,
-    /// 守城时入场：下次来潮打到这一格时，哪几座建筑带着类别标签入场、各给什么（边界上自己的、
-    /// 没告急的格子才有；来潮预演已经把它们算进去）。
+    /// 守城时入场：预报中第一次实际来潮会有哪些建筑入场、各给什么。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub muster: Vec<MusterView>,
-    /// 守城时撑哪几格：这一格的建筑在来潮打到哪些格子时入场、给什么（`muster` 反过来读：自己那格
-    /// 和四邻里边界上自己的、没告急的格子，同一类超过上限没轮上的不算）。
+    /// 守城时撑哪几格：预报中，这一格的建筑会入场支援哪些格、给什么（`muster` 反过来读）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub holds: Vec<HoldView>,
     pub enemies: Vec<Vec<EnemyBrief>>,
@@ -461,10 +459,10 @@ pub fn defend_row_view(r: &crate::data::ReactionDef) -> Option<DefendRowView> {
     })
 }
 
-/// 来潮打到 `tile` 时入场的建筑（地块详情的“守城时入场”，文字版同一份）。
-pub fn muster_view(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<MusterView> {
-    crate::mech::field::muster(state, calc, tile)
-        .into_iter()
+/// 来潮入场的建筑（地块详情的“守城时入场”，文字版同一份）。
+fn muster_view(muster: &[crate::mech::state::Muster]) -> Vec<MusterView> {
+    muster
+        .iter()
         .filter_map(|m| {
             Some(MusterView {
                 tile: m.tile,
@@ -481,9 +479,9 @@ pub fn muster_view(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<MusterV
 }
 
 /// 把每格的 `muster` 反过来记到入场的建筑那一格上（`holds`），按被打的格子编号的顺序。
-fn with_holds(mut tiles: Vec<TileView>) -> Vec<TileView> {
+fn set_holds(tiles: &mut [TileView]) {
     let mut holds: BTreeMap<u16, Vec<HoldView>> = BTreeMap::new();
-    for tv in &tiles {
+    for tv in &*tiles {
         for m in &tv.muster {
             holds.entry(m.tile).or_default().push(HoldView {
                 tile: tv.i,
@@ -493,12 +491,9 @@ fn with_holds(mut tiles: Vec<TileView>) -> Vec<TileView> {
             });
         }
     }
-    for (i, h) in holds {
-        if let Some(tv) = tiles.get_mut(i as usize) {
-            tv.holds = h;
-        }
+    for tv in tiles {
+        tv.holds = holds.remove(&tv.i).unwrap_or_default();
     }
-    tiles
 }
 
 #[derive(Serialize, Clone)]
@@ -1071,6 +1066,8 @@ pub struct TideView {
     /// 引用：来潮从哪一格来。
     pub source_ref: Ref,
     pub skipped: bool,
+    #[serde(skip)]
+    muster: Vec<crate::mech::state::Muster>,
 }
 
 impl TideView {
@@ -1657,6 +1654,22 @@ impl View {
     pub fn shows(&self, s: crate::data::unlocks::System) -> bool {
         !self.locked.contains(&s)
     }
+
+    pub(super) fn use_legacy_defence_fields(&mut self, state: &GameState) {
+        if self.tiles.is_empty() {
+            return;
+        }
+        let calc = economy::calc(state);
+        for tile in &mut self.tiles {
+            tile.surge_direction = None;
+            tile.muster = if tile.border && tile.owned && !tile.alert {
+                muster_view(&crate::mech::field::muster(state, &calc, tile.i))
+            } else {
+                vec![]
+            };
+        }
+        set_holds(&mut self.tiles);
+    }
 }
 
 /// How many closed unlocks the view lists as next (docs/design-v2-stage3.md S3: one or two).
@@ -2184,6 +2197,7 @@ pub fn tide_view(entries: &[TideEntry]) -> Vec<TideView> {
             warden_after: e.warden_after,
             source: e.source,
             skipped: e.skipped_alert,
+            muster: e.muster.clone(),
         })
         .collect()
 }
@@ -2432,9 +2446,9 @@ pub fn build(
     let border: Vec<u16> = world::border_tiles(cy);
     let pace = cy.pace();
     let tide_block = Gated::new(open(System::Threat), || tide_view(tide));
-    let mut entry_sources = BTreeMap::new();
+    let mut first_attacks = BTreeMap::new();
     for attack in TideView::attacks(&tide_block) {
-        entry_sources.entry(attack.tile).or_insert(attack.source);
+        first_attacks.entry(attack.tile).or_insert(attack);
     }
     let mut squads_on: BTreeMap<u16, Vec<u32>> = BTreeMap::new();
     for s in cy.squads() {
@@ -2449,12 +2463,13 @@ pub fn build(
             squads_on.entry(t).or_default().push(s.id);
         }
     }
-    let tiles: Vec<TileView> = (0..board::tiles() as u16)
+    let mut tiles: Vec<TileView> = (0..board::tiles() as u16)
         .map(|i| {
             let t = cy.tile(i);
             let is_border = border.contains(&i);
             let alert = cy.is_alert(i);
             let surge_source = is_border.then(|| world::surge_source(cy, i)).flatten();
+            let attack = first_attacks.get(&i);
             let next_surge = is_border.then(|| {
                 let scripted = cy
                     .script
@@ -2528,14 +2543,8 @@ pub fn build(
                 danger_pct: if t.revealed { t.danger() / 100 } else { 100 },
                 next_surge,
                 surge_source,
-                surge_direction: entry_sources
-                    .get(&i)
-                    .and_then(|&source| SurgeDirection::from_source(i, source)),
-                muster: if is_border && cy.is_owned(i) && !alert {
-                    muster_view(state, &calc, i)
-                } else {
-                    vec![]
-                },
+                surge_direction: attack.and_then(|x| SurgeDirection::from_source(i, x.source)),
+                muster: attack.map_or_else(Vec::new, |x| muster_view(&x.muster)),
                 holds: vec![],
                 enemies: if t.revealed && !cy.is_owned(i) {
                     t.waves
@@ -2576,7 +2585,7 @@ pub fn build(
             }
         })
         .collect();
-    let tiles = with_holds(tiles);
+    set_holds(&mut tiles);
 
     let districts: Vec<DistrictView> = cy
         .districts()

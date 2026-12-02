@@ -51,6 +51,7 @@ fn info_lists_surge_details_even_without_tile_tags() {
     assert_eq!(card.lines().nth(1), Some(direction));
 
     let mut patrol = Engine::from_state(e.state.clone());
+    patrol.state.cycle.build(hq, "streetlamp");
     let squad = patrol.state.cycle.squad_at(0).id;
     patrol
         .command(&Command::Sortie {
@@ -69,8 +70,29 @@ fn info_lists_surge_details_even_without_tile_tags() {
     let attack = forecast.tide.iter().find(|t| t.tile == hq).unwrap();
     assert!(returns_at < attack.t && !attack.skipped && attack.warden_before > 0);
     assert!(tile.surge_direction.is_some());
+    assert!(tile
+        .muster
+        .iter()
+        .any(|m| m.tile == hq && m.facility == "streetlamp"));
+    assert!(tile.holds.iter().any(|h| h.tile == hq));
     let detail = textui::term(&mut patrol, &label);
     assert!(detail.contains(&format!("来处 {}）", board::label(attack.source))));
+    assert!(
+        detail.contains(&format!("守城时入场：{label} 路灯")),
+        "{detail}"
+    );
+    assert!(detail.contains(&format!("守城时撑：{label}")), "{detail}");
+    patrol.advance(attack.t + 1);
+    assert!(
+        patrol
+            .state
+            .cycle
+            .rows_hit
+            .get("defend_market")
+            .copied()
+            .unwrap_or(0)
+            > 0
+    );
 
     e.state.cycle.tile_mut(hq).warden = 0;
     let mut e = Engine::from_state(e.state);
@@ -79,8 +101,16 @@ fn info_lists_surge_details_even_without_tile_tags() {
     assert!(tile.alert && tile.border && tile.surge_source.is_some());
     assert!(view.tide.iter().any(|t| t.tile == hq && t.skipped));
     assert!(tile.surge_direction.is_none());
+    assert!(tile.muster.is_empty() && tile.holds.is_empty());
     assert!(!textui::term(&mut e, &label).contains("敌人入场"));
     assert!(!textui::info(&mut e).contains(&header));
+
+    let mut no_patrol = Engine::from_state(e.state);
+    no_patrol.state.cycle.build(hq, "streetlamp");
+    let view = no_patrol.view();
+    let tile = &view.tiles[hq as usize];
+    assert!(view.tide.iter().any(|t| t.tile == hq && t.skipped));
+    assert!(tile.muster.is_empty() && tile.holds.is_empty());
 }
 
 #[test]

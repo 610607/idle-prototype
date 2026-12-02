@@ -12,7 +12,7 @@ use crate::mech::battle;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::field::{self, Occasion};
 use crate::mech::report::{BattleInput, BattleKind, UnitSpec};
-use crate::mech::state::{EventKind, GameState, Terrain, TideEntry};
+use crate::mech::state::{EventKind, GameState, Muster, Terrain, TideEntry};
 use crate::{l10n, t, txt};
 
 pub fn slot_of(pace: &Pace, i: u16) -> i64 {
@@ -187,7 +187,7 @@ pub struct SurgeSetup {
     pub source: u16,
     pub defender: Option<u32>,
     /// 守城入场的建筑和它们碰上的行（`field::muster`，已经拼进 `input`）。
-    pub muster: Vec<field::Muster>,
+    pub muster: Vec<Muster>,
 }
 
 /// Build the defence battle for `tile`: the defence lineup, the surge's waves and the occasion,
@@ -254,6 +254,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
                 warden_after: warden_before,
                 source: tile,
                 skipped_alert: true,
+                muster: vec![],
             });
         }
         return;
@@ -285,6 +286,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             warden_after,
             source: setup.source,
             skipped_alert: false,
+            muster: setup.muster.clone(),
         });
     }
     state.cycle.tile_mut(tile).last_surge = Some(held);
@@ -375,7 +377,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
 }
 
 /// 入场的建筑有几座（一座碰上几行也算一座）。
-pub fn muster_buildings(m: &[field::Muster]) -> u32 {
+pub fn muster_buildings(m: &[Muster]) -> u32 {
     let mut tiles: Vec<u16> = m.iter().map(|x| x.tile).collect();
     tiles.sort_unstable();
     tiles.dedup();
@@ -384,7 +386,7 @@ pub fn muster_buildings(m: &[field::Muster]) -> u32 {
 
 /// 一场来潮里，读入场给的标签的反应打出了几次（反应表战斗里的基本行，两个标签里有一个是入场
 /// 时给的）。
-pub fn muster_reactions(m: &[field::Muster], report: &crate::mech::report::BattleReport) -> u32 {
+pub fn muster_reactions(m: &[Muster], report: &crate::mech::report::BattleReport) -> u32 {
     let given: Vec<crate::data::Tag> = m.iter().filter_map(|x| x.gift()).map(|g| g.tag).collect();
     if given.is_empty() {
         return 0;

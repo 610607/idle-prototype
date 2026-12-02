@@ -11,12 +11,12 @@
 use crate::data::board;
 use crate::data::sentence::Outcome;
 use crate::data::sentence::{self, Modifier, Sentence};
-use crate::data::{balance, content, FacilityDef, ReactionDef, ReactionRow, Tag};
+use crate::data::{balance, content, FacilityDef, ReactionRow, Tag};
 use crate::mech::battle::{self, enemy_spec};
 use crate::mech::defense;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
-use crate::mech::state::{Cycle, GameState, SpecialKind};
+use crate::mech::state::{Cycle, GameState, Muster, SpecialKind};
 use crate::mech::{pressure, world};
 
 /// 一方的队列：按位置排好的参战者。前后排写在每个人身上，同一排里先进来的站前面。
@@ -147,15 +147,6 @@ fn working_at(cy: &Cycle, staffed: &[bool], i: u16) -> Option<(u16, &'static Fac
     let f = cy.facility_on(i).and_then(|id| content().facility(id))?;
     let on = f.jobs == 0 || staffed.get(i as usize).copied().unwrap_or(false);
     on.then_some((i, f))
-}
-
-/// 守城入场的一座建筑和它碰上的一行（反应表的守城行）。
-#[derive(Clone, Copy, Debug)]
-pub struct Muster {
-    /// 建筑在哪一格。
-    pub tile: u16,
-    pub facility: &'static FacilityDef,
-    pub row: &'static ReactionDef,
 }
 
 impl Muster {

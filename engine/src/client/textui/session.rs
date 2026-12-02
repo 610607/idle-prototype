@@ -343,11 +343,7 @@ pub fn save_digest(save: &str) -> String {
 /// Unlike `save_sha` it does not move when only the save's structure changes, so it tells
 /// "same game" across save versions (docs/eval-interface.md).
 pub fn view_digest(e: &mut Engine) -> String {
-    let json = e.view_json_with(|v| {
-        for tile in &mut v.tiles {
-            tile.surge_direction = None;
-        }
-    });
+    let json = e.view_json_with(|v, state| v.use_legacy_defence_fields(state));
     crate::kernel::hash::fnv64(json.as_bytes())
 }
 
