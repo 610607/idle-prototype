@@ -730,15 +730,18 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                         && l.hp == now_hp
                 })
                 .and_then(|l| l.stop_report);
-            let mut rec = input.clone();
-            rec.record = true;
+            let replay = || {
+                let mut rec = input.clone();
+                rec.record = true;
+                battle::simulate(&rec)
+            };
             match stop_report {
                 Some(id) => {
                     if !state.reports.iter().any(|(r, _)| *r == id) {
-                        state.restore_report(id, battle::simulate(&rec));
+                        state.restore_report(id, replay);
                     }
                 }
-                None => stop_report = Some(state.store_report(battle::simulate(&rec))),
+                None => stop_report = Some(state.store_report(replay)),
             }
             inputs.push((tile, input));
             break;
@@ -806,10 +809,11 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 trouble: report.trouble(),
             });
         } else {
-            let mut rec = input.clone();
-            rec.record = true;
-            let full = battle::simulate(&rec);
-            let rid = state.store_report(full);
+            let rid = state.store_report(|| {
+                let mut rec = input.clone();
+                rec.record = true;
+                battle::simulate(&rec)
+            });
             results.push(TileResult {
                 tile,
                 outcome: report.outcome,

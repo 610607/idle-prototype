@@ -1147,23 +1147,18 @@ impl GameState {
     }
 
     /// Put a report back under the number it had (see `routes::plan_trip`): no new number.
-    pub fn restore_report(&mut self, id: u32, report: BattleReport) {
+    pub fn restore_report(&mut self, id: u32, report: impl FnOnce() -> BattleReport) {
         if self.tide_log.is_none() {
-            self.reports.push((id, report));
+            self.reports.push((id, report()));
             if self.reports.len() > 40 {
                 self.reports.remove(0);
             }
         }
     }
 
-    pub fn store_report(&mut self, report: BattleReport) -> u32 {
+    pub fn store_report(&mut self, report: impl FnOnce() -> BattleReport) -> u32 {
         let id = self.alloc_id();
-        if self.tide_log.is_none() {
-            self.reports.push((id, report));
-            if self.reports.len() > 40 {
-                self.reports.remove(0);
-            }
-        }
+        self.restore_report(id, report);
         id
     }
 }
@@ -1186,6 +1181,18 @@ mod tests {
     use super::*;
     use crate::kernel::save::{decode, encode, Envelope};
     use crate::mech::{commands, sim};
+
+    #[test]
+    fn forecasts_reserve_report_ids_without_building_replays() {
+        let mut s = sim::new_game(7, 1_000_000, "test");
+        s.tide_log = Some(Vec::new());
+        let next = s.next_id;
+        let id = s.store_report(|| panic!("forecast generated a new replay"));
+        assert_eq!(id, next);
+        s.restore_report(id, || panic!("forecast regenerated a replay"));
+        assert_eq!(s.next_id, next + 1);
+        assert!(s.reports.is_empty());
+    }
 
     #[test]
     fn round_trip_keeps_state_and_future() {
