@@ -1883,9 +1883,9 @@ fn crafts_view(state: &GameState) -> CraftsView {
     CraftsView { recipes, salvage }
 }
 
-fn trip_view(t: &Trip, fixed: Option<&crate::data::maps::Pace>) -> TripView {
+fn trip_view(t: &Trip, pace: &crate::data::maps::Pace) -> TripView {
     TripView {
-        segments: crate::mech::routes::segments(t, fixed),
+        segments: crate::mech::routes::segments(t, pace),
         start: t.start,
         end: t.end,
         outcome: t.outcome,
@@ -2399,7 +2399,6 @@ pub fn build(
         })
         .collect();
 
-    let fixed_pace = fixed_map(state).map(|(_, p)| p);
     let squads = cy
         .squads()
         .map(|s| SquadView {
@@ -2407,8 +2406,8 @@ pub fn build(
             name: s.name.render(),
             members: cy.members(s.id).collect(),
             route: route_of(s).route.clone(),
-            running: s.trip.as_ref().map(|t| trip_view(t, fixed_pace.as_ref())),
-            last: s.last.as_ref().map(|t| trip_view(t, fixed_pace.as_ref())),
+            running: s.trip.as_ref().map(|t| trip_view(t, &pace)),
+            last: s.last.as_ref().map(|t| trip_view(t, &pace)),
             trips: s.trips,
             deepest: crate::mech::pressure::deepest_of(cy, &route_of(s).route),
             force: s.force,

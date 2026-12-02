@@ -873,13 +873,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         found: Vec::new(),
     };
     // When each fight is over: its reactions are filed then (`file_found`).
-    let fixed = state
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .map(|m| m.pace);
-    let ends: Vec<f64> = segments(&trip, fixed.as_ref())
+    let ends: Vec<f64> = segments(&trip, &state.cycle.pace())
         .iter()
         .filter(|g| g.fight)
         .map(|g| g.t1)
@@ -914,31 +908,26 @@ pub struct Segment {
 }
 
 /// The trip as walks and fights in time: the timeline the board plays back and the codex files
-/// reactions by. The engine only counts a trip's whole length (`Pace::trip_secs`); this lays it
-/// out: the fights get their share (a fixed map's pace gives each `battle_secs`, or its rounds at
-/// `battle_round_secs`, up to four fifths of the trip; without a fixed map they share two fifths
-/// by rounds), the rest is the walk, half out and half back, a step a tile. A fight sits at the
-/// edge of its tile, after six tenths of the step there; a lost fight ends the way out.
-pub fn segments(trip: &Trip, fixed: Option<&crate::data::maps::Pace>) -> Vec<Segment> {
+/// reactions by. The engine only counts a trip's whole length (`Pace::trip_secs`: the walk there
+/// and back plus each fight); this lays it out the same way: each fight gets what the pace counts
+/// for it (`battle_secs`, or its rounds at `battle_round_secs`), up to four fifths of the trip
+/// between them, and the rest is the walk, half out and half back, a step a tile. A fight sits at
+/// the edge of its tile, after six tenths of the step there; a lost fight ends the way out.
+pub fn segments(trip: &Trip, pace: &crate::data::maps::Pace) -> Vec<Segment> {
     let dur = (trip.end - trip.start).max(1) as f64;
     let mut secs: Vec<f64> = trip
         .results
         .iter()
         .map(|r| {
-            let rounds = r.rounds.max(1) as f64;
-            match fixed {
-                Some(p) if p.battle_secs > 0 => p.battle_secs as f64,
-                Some(p) => rounds * p.battle_round_secs as f64,
-                None => rounds,
+            if pace.battle_secs > 0 {
+                pace.battle_secs as f64
+            } else {
+                r.rounds.max(1) as f64 * pace.battle_round_secs as f64
             }
         })
         .collect();
     let total: f64 = secs.iter().sum();
-    let budget = match fixed {
-        Some(_) => total.min(dur * 0.8),
-        None if total > 0.0 => dur * 0.4,
-        None => 0.0,
-    };
+    let budget = total.min(dur * 0.8);
     if total > 0.0 {
         for x in secs.iter_mut() {
             *x = *x * budget / total;
@@ -1582,6 +1571,25 @@ mod tests {
         t.danger_bp = 200_000;
     }
 
+    /// On the timeline a fight takes what the pace counts for it (its rounds at
+    /// `battle_round_secs` on a random map), not a share of the trip: the walk is the walk.
+    #[test]
+    fn a_fight_on_the_timeline_lasts_its_rounds() {
+        let mut s = started(5);
+        let (sq, tile) = (squad(&s), front(&s));
+        set(&mut s, sq, &[tile]).unwrap();
+        let trip = s.cycle.squad_at(0).trip.clone().unwrap();
+        let r = &trip.results[0];
+        let segs = segments(&trip, &s.cycle.pace());
+        let fight = segs.iter().find(|g| g.fight).unwrap();
+        let want = r.rounds.max(1) as f64 * s.cycle.pace().battle_round_secs as f64;
+        assert!(
+            (fight.t1 - fight.t0 - want).abs() < 1e-6,
+            "{fight:?} vs {want}"
+        );
+        assert_eq!(segs.last().unwrap().t1, trip.end as f64);
+    }
+
     /// A fight's reactions go in the codex when that fight is over on the trip's timeline, not
     /// when the squad sets off (design: a reaction's name comes out the first time it goes off).
     #[test]
@@ -1592,7 +1600,7 @@ mod tests {
         let trip = s.cycle.squad_at(0).trip.clone().unwrap();
         assert!(!trip.results.is_empty(), "the trip fights at {tile}");
         // The fight's end on the timeline the board plays (`segments`).
-        let segs = segments(&trip, None);
+        let segs = segments(&trip, &s.cycle.pace());
         let fight = segs.iter().find(|g| g.fight).unwrap();
         assert!(fight.t0 > trip.start as f64 && fight.t1 < trip.end as f64);
         let at = fight.t1.ceil() as i64;
