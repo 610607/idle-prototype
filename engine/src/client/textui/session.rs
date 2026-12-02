@@ -903,12 +903,18 @@ impl Session {
                 score_stage: None,
             };
         }
-        let items = self.items();
-        let ids = menu_ids(&items);
         let last = i + 1 == total;
-        if !last {
-            text += &menu_text(&mut self.e, &items, &ids, &self.dir.join(SAVE));
-        }
+        let (items, ids) = crate::l10n::with_refs(|| {
+            let mut items = self.items();
+            let ids = menu_ids(&items);
+            if !last {
+                text += &menu_text(&mut self.e, &items, &ids, &self.dir.join(SAVE));
+            }
+            for it in &mut items {
+                it.label = crate::l10n::plain(&it.label);
+            }
+            (items, ids)
+        });
         let rated = score_stage(&self.plan, i);
         let score_dims: Vec<Dim> = if rated.is_some() {
             DIMS.iter()
@@ -1112,6 +1118,56 @@ mod tests {
         for s in STAGES {
             assert!(!stage_name(s.0).contains("cli."));
         }
+    }
+
+    #[test]
+    fn observation_marks_build_costs_and_sortie_enemies_in_menu_text() {
+        use crate::data::refs::RefKind;
+
+        let mut s = Session {
+            dir: ".".into(),
+            m: Manifest {
+                protocol: PROTOCOL,
+                build: crate::mech::fingerprint(),
+                seed: 0,
+                player: "test".into(),
+                schedule: "every:1".into(),
+                hours: 36,
+                lang: crate::l10n::DEFAULT.into(),
+                research: true,
+            },
+            plan: vec![30, 36],
+            opts: Options::default(),
+            e: Engine::scene("midgame", T0 + 30 * HOUR, DEVICE).unwrap(),
+            n: 0,
+            last: None,
+            done: false,
+        };
+        let items = s.items();
+        let obs = s.observation(None);
+        let segments = obs.text_segs.as_ref().unwrap();
+        assert_eq!(obs.menu.len(), items.len());
+        let mut found = [false; 2];
+        for (item, plain) in obs.menu.iter().zip(&items) {
+            assert_eq!(item.label, plain.label);
+            let line = t!("cli.session.menu_item", id = item.id, label = item.label);
+            let start = obs.text.rfind(&line).unwrap();
+            let range = start..start + line.len();
+            let mut offset = 0;
+            for seg in segments {
+                if range.contains(&offset) {
+                    match (&item.cmd, seg.r.as_ref().map(|r| r.kind)) {
+                        (Command::Build { .. }, Some(RefKind::Res)) => found[0] = true,
+                        (Command::Sortie { .. }, Some(RefKind::Enemy)) => {
+                            found[1] = true;
+                        }
+                        _ => {}
+                    }
+                }
+                offset += seg.text.len();
+            }
+        }
+        assert_eq!(found, [true, true]);
     }
 
     #[test]

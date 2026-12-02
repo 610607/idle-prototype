@@ -2914,8 +2914,9 @@ fn foes_of(tv: &crate::client::view::TileView) -> String {
                 t!("cli.route.foe_tags", name = name, tags = tags(&en.writes))
             }
         })
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
+        .map(|name| (crate::l10n::plain(&name), name))
+        .collect::<std::collections::BTreeMap<_, _>>()
+        .into_values()
         .collect();
     if foes.is_empty() {
         t!("cli.unknown")
