@@ -11,6 +11,7 @@ import { awaySummary, ConfirmDialog, GameCtx, shows, useCtx, type Away, type Con
 import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer } from './Fx';
 import { BuildPanel, PlaceBanner } from './Build';
+import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { ChapterEndDialog, DistrictsPanel, HintLine, HQPanel, RecordsPanel, TideStrip } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
@@ -123,6 +124,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const [ask, setAsk] = useState<ConfirmAsk | null>(null);
   const [toastMsg, setToast] = useState<{ text: string; error: boolean } | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  // 街区镜头 (Lens.tsx): its bar takes the place of the tile's bar under the map.
+  const districtLens = useDistrictLensOn() && lensAvailable(view);
   const [focusTile, setFocusTile] = useState<number | null>(null);
   const [away, setAway] = useState<Away | null>(() => (game.left ? awaySummary(game.left, game.view()) : null));
   const clearAway = useCallback(() => setAway(null), []);
@@ -380,7 +383,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                 </div>
               ) : null}
               {/* The lit key again: back to the map; from a page under it, to its list. */}
-              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : null} />
+              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />
             </div>
             <div className="work">
               {/* Phones: this column is a sheet over the map; its head closes it. */}

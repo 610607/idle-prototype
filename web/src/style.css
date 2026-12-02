@@ -1679,6 +1679,16 @@ button.line:hover { background: #26221c; }
   .plan-bar { max-height: 42vh; }
   .plan-acts .bar-go { min-height: 40px; }
 }
+/* 街区镜头 (Lens.tsx): the key in the map's column lit while it is on; the bar lists the districts
+   (their paint, name, 专精 plates and the city reactions in force), one when a tile is picked */
+.map-zoom .lens-key[aria-pressed='true'] { background: var(--seal); color: var(--seal-ink); }
+.lens-bar::before { background: var(--hazard); }
+.lens-swatch { flex: none; display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line-2); }
+.lens-item { display: flex; flex-direction: column; gap: 3px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+.lens-item:last-child { border-bottom: 0; }
+.lens-name { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 32px; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; font-weight: 900; text-align: left; cursor: pointer; }
+.lens-line { display: flex; flex-direction: column; gap: 4px; }
+.lens-chips { gap: 4px; }
 /* 路线条: stations of one width in a row that slides sideways, the buildings passed between them
    on the dashed line of the way; the selected station in seal red, the ones past a fall faded */
 .route-strip { flex: none; display: flex; align-items: stretch; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 4px 8px 2px; scrollbar-width: thin; }

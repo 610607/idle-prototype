@@ -1,0 +1,131 @@
+// 街区镜头 (docs/design-v2-ui.md §七 5、§八; design-v2-city.md 第 2 层): the map read as districts.
+// Buildings sink into flat seals so the ground and the seams show; each district keeps its paint
+// and gets a line where it meets another; the studs on the seams say which neighbours help or
+// hurt each other. What the lens is about (the district's 专精 and the city reactions in force)
+// is on the bar under the map, as tag and reaction plates that open their cards — the board itself
+// carries no words. Switched from the map's key column; planning a route (行军镜头) wins over it.
+import { useSyncExternalStore } from 'react';
+import { t } from '../i18n';
+import { Icon } from '../icons';
+import type { DistrictView, Glossary, View } from '../types';
+import { shows, useCtx } from './common';
+import { ReactionChip, TagChip, useGlossary } from './Term';
+
+// ---- the switch (this visit only: the map opens plain) ----
+
+let on = false;
+const subs = new Set<() => void>();
+export function setDistrictLens(next: boolean) {
+  on = next;
+  subs.forEach((f) => f());
+}
+export function useDistrictLensOn(): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => on,
+  );
+}
+
+/** The lens has something to show: buildings can stand, and a district holds ground of ours. */
+export function lensAvailable(view: View): boolean {
+  return !!view.facilities && shows(view, 'build') && (view.districts ?? []).some((d) => d.owned > 0);
+}
+
+/** The district lens is on and nothing else has the map (a route being planned, a building being
+ *  placed). */
+export function useDistrictLens(): boolean {
+  const { view, plan, placing } = useCtx();
+  return useDistrictLensOn() && !plan && !placing && lensAvailable(view);
+}
+
+/** City reactions in force in a district: each row once, counted by the places it holds (a pair
+ *  of neighbours counts once, not once per side). */
+export function districtRows(g: Glossary, d: DistrictView): { id: string; term: string; name: string; n: number }[] {
+  const out = new Map<string, { id: string; term: string; name: string; places: Set<string> }>();
+  for (const tile of d.tiles) {
+    const info = g.tiles.find((x) => x.tile === tile);
+    for (const r of info?.active ?? []) {
+      const place = r.tile !== undefined ? `${Math.min(tile, r.tile)}:${Math.max(tile, r.tile)}` : `${tile}`;
+      const e = out.get(r.id) ?? { id: r.id, term: r.term, name: r.name, places: new Set<string>() };
+      e.places.add(place);
+      out.set(r.id, e);
+    }
+  }
+  return [...out.values()].map((e) => ({ id: e.id, term: e.term, name: e.name, n: e.places.size }));
+}
+
+/** A district's paint as a small square (the same paint as its ground on the map). */
+function Swatch({ d }: { d: DistrictView }) {
+  return <i className="lens-swatch" style={{ background: `var(--wash-${d.id % 10})` }} aria-hidden />;
+}
+
+/** One district: its 专精 (the category tags its buildings stack up, as plates with the count) and
+ *  the city reactions in force there. */
+function DistrictLine({ d }: { d: DistrictView }) {
+  const g = useGlossary();
+  const rows = districtRows(g, d);
+  const spec = (d.specialty ?? []).filter((s) => s.count > 0);
+  return (
+    <div className="lens-line">
+      <div className="row wrap lens-chips">
+        {spec.length ? spec.map((s) => <TagChip key={s.id} tag={s.id} n={s.count} />) : <span className="tiny muted">{t('lens.no_spec')}</span>}
+      </div>
+      <div className="row wrap lens-chips">
+        {rows.length ? rows.map((r) => <ReactionChip key={r.id} term={r.term} name={r.name} n={r.n} />) : <span className="tiny muted">{t('lens.no_rx')}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** The bar under the map while the lens is on: the district of the tile picked (a tap on the map
+ *  picks), or every district of ours to pick from. */
+export function LensBar() {
+  const { view, selectedTile, selectTile, open } = useCtx();
+  const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
+  const d = tile?.district !== undefined ? view.districts.find((x) => x.id === tile.district) : undefined;
+  const ours = view.districts.filter((x) => x.owned > 0);
+  const pick = (x: DistrictView) => selectTile(x.tiles.find((i) => view.tiles[i]?.owned) ?? x.tiles[0] ?? null);
+  return (
+    <div className="plan-bar lens-bar" role="region" aria-label={t('lens.region')}>
+      <div className="plan-head">
+        {d ? <Swatch d={d} /> : <Icon id="tile-city" />}
+        <b className="grow ellipsis">{d ? d.name : t('lens.title')}</b>
+        {d ? <span className="plan-tag">{t(d.formal ? 'lens.formal' : 'lens.edge')}</span> : null}
+        {d ? (
+          <button className="bar-squad" onClick={() => selectTile(null)}>
+            {t('lens.all')}
+          </button>
+        ) : null}
+        <button className="btn small ghost plan-cancel" onClick={() => setDistrictLens(false)}>
+          {t('lens.close')}
+        </button>
+      </div>
+      <div className="plan-body">
+        {d ? (
+          <>
+            <DistrictLine d={d} />
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button className="btn small" onClick={() => open({ kind: 'district', district: d.id })}>
+                {t('lens.open')}
+              </button>
+            </div>
+          </>
+        ) : ours.length ? (
+          ours.map((x) => (
+            <div key={x.id} className="lens-item">
+              <button className="lens-name" onClick={() => pick(x)}>
+                <Swatch d={x} />
+                <span className="ellipsis">{x.name}</span>
+                {x.formal ? null : <span className="tiny muted">{t('lens.edge')}</span>}
+              </button>
+              <DistrictLine d={x} />
+            </div>
+          ))
+        ) : null}
+      </div>
+    </div>
+  );
+}

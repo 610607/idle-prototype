@@ -45,6 +45,28 @@ export function EnemyPiece({ icon, cx, cy, opacity }: { icon: string; cx: number
   );
 }
 
+/** Half widths of a flat 2:1 disc, row by row from the top (a 28×14 ellipse on whole pixels). */
+const DISC = [6, 10, 12, 13, 14, 14, 14, 14, 14, 14, 13, 12, 10, 6];
+
+/** 街区镜头: a building sunk into a flat seal on its tile (docs/design-v2-ui.md §七 5) — a brass
+ *  disc lying on the ground with a dark face, the building's icon on it, a dark rim under it for
+ *  its thickness. It stands for the building until the seal art exists. */
+export function SealPiece({ icon, cx, cy, opacity }: { icon: string; cx: number; cy: number; opacity?: number }) {
+  const top = cy - DISC.length / 2;
+  return (
+    <g opacity={opacity} shapeRendering="crispEdges">
+      {DISC.map((w, k) => (
+        <rect key={'s' + k} x={cx - w} y={top + k + 2} width={w * 2} height={1} fill="var(--map-bg)" />
+      ))}
+      {DISC.map((w, k) => (
+        <rect key={'r' + k} x={cx - w} y={top + k} width={w * 2} height={1} fill="var(--hazard)" />
+      ))}
+      {DISC.map((w, k) => (k === 0 || k === DISC.length - 1 ? null : <rect key={'f' + k} x={cx - w + 2} y={top + k} width={w * 2 - 4} height={1} fill="var(--map-token)" />))}
+      <BoardIcon id={icon} x={cx} y={cy} size={12} color="var(--ink)" />
+    </g>
+  );
+}
+
 /** A small marker (a rift, a special place): its icon over a plinth. */
 export function MarkPiece({ icon, cx, cy, color, accent }: { icon: string; cx: number; cy: number; color?: string; accent?: string }) {
   const s = stand('plinth');

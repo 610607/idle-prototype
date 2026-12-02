@@ -9,6 +9,7 @@ import type { PendingView, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
 import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
+import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
 import { HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { TilePanel, TileTagsBrief } from './TileSheet';
@@ -854,7 +855,8 @@ export function Dock({
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [selectedTile, plan]);
   const tile = selectedTile !== null && view.tiles[selectedTile] ? selectedTile : null;
-  // While planning, the bar takes the room: the map stays in sight above it.
+  const lens = useDistrictLens();
+  // While planning (or reading the districts), the bar takes the room: the map stays in sight above it.
   return (
     <div className="dock">
       <div className="dock-play">
@@ -863,8 +865,8 @@ export function Dock({
             <TilePanel key={tile} tile={tile} onClose={() => setMore(false)} />
           </div>
         ) : null}
-        {plan ? null : <ActivityLine />}
-        {plan ? null : <TodoLine />}
+        {plan || lens ? null : <ActivityLine />}
+        {plan || lens ? null : <TodoLine />}
         {routeEditor ?? <ActionBar more={more} onMore={() => (tile === null ? selectTile(null) : setMore((m) => !m))} />}
       </div>
       <NavKeys items={items} current={current} onGo={onGo} badge={badge} />

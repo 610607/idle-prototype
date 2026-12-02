@@ -10,7 +10,8 @@ import { fx } from './Fx';
 import { BoardFloats } from './Floats';
 import { TagChip, tagColor, Term, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, onDiamond, slab, SX, SY, useArt, type SlabLook } from './iso';
-import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, Px } from './IsoPieces';
+import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, Px, SealPiece } from './IsoPieces';
+import { lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
 // The board is an isometric pixel island (docs/design-v2-ui.md §七): every tile a 2:1 stone slab,
 // buildings and enemies standing on it. One map pixel is a whole number of device pixels: the
@@ -264,7 +265,10 @@ export function Board() {
       });
   }, [tiles, b.x, b.y, b.w, b.h]);
   const top = pages[pages.length - 1];
-  const district = top?.kind === 'district' ? top.district : null;
+  // 街区镜头: buildings sink into seals, districts show their seams and the studs between neighbours.
+  const dlens = useDistrictLens();
+  // The district looked at: its page open, or (in the district lens) the selected tile's.
+  const district = top?.kind === 'district' ? top.district : dlens && selectedTile !== null ? (tiles[selectedTile]?.district ?? null) : null;
   const fighting = useMemo(() => fightTiles(view), [view]);
   const flashes = useTileFlashes(tiles);
 
@@ -352,7 +356,7 @@ export function Board() {
       const [cx, cy] = seat(x);
       const piece = tilePiece(x, game);
       if (onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
-      else if (piece && !veiled.has(x.i) && !(lens && piece.kind === 'building') && Math.abs(p.x - cx) <= 16 && p.y >= cy - 40 && p.y <= cy) hits.push({ x, body: true });
+      else if (piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building') && Math.abs(p.x - cx) <= 16 && p.y >= cy - 40 && p.y <= cy) hits.push({ x, body: true });
     }
     const first = hits[0];
     // 点穿: a tap on the upper body of the tile already selected goes through to the ground behind.
@@ -700,7 +704,14 @@ export function Board() {
               return n?.owned ? null : <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />;
             })
           : null}
-        {district !== null && x.district === district ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5 }} color="--hazard" /> : null}
+        {/* 街区镜头: a line where one district of ours meets another */}
+        {dlens && x.owned && x.district !== undefined
+          ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
+              const n = neighbour(tiles, x.i, side);
+              return n?.owned && n.district !== undefined && n.district !== x.district ? <Diamond key={'d' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--map-bg" /> : null;
+            })
+          : null}
+        {district !== null && x.district === district ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5 }} color={dlens ? '--ink' : '--hazard'} /> : null}
         {x.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
         {hover === x.i && !hidden ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
         {/* while planning: the station selected on the route strip, lit under the route's ring */}
@@ -722,7 +733,8 @@ export function Board() {
     const veil = veiled.has(x.i);
     standing.push(
       <g key={x.i} pointerEvents="none" className={veil ? 'veiled' : undefined}>
-        {piece?.kind === 'building' ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
+        {piece?.kind === 'building' && dlens && x.terrain !== 'hq' ? <SealPiece icon={piece.icon} cx={cx} cy={cy} /> : null}
+        {piece?.kind === 'building' && !(dlens && x.terrain !== 'hq') ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
         {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
         {piece?.kind === 'mark' ? (
           <g opacity={veil ? 0.35 : undefined}>
@@ -796,8 +808,9 @@ export function Board() {
             {hovered ? <title>{tileTitle(hovered, game)}</title> : null}
             {ground}
 
-            {/* 邻格联动: a stud on the seam between two buildings that work on each other */}
-            {view.tiles.flatMap((x) =>
+            {/* 邻格联动: a stud on the seam between two buildings that work on each other (the
+                district lens and placing a building: the plain map stays clear) */}
+            {(dlens || placing ? view.tiles : []).flatMap((x) =>
               (x.links ?? []).map((l) => {
                 const [ax, ay] = iso(x.i);
                 const [bx, by] = iso(l.near);
@@ -866,7 +879,7 @@ export function Board() {
       </div>
       {/* reactions rising beside their tiles */}
       <BoardFloats scrollRef={scrollRef} point={tilePoint} half={36 * z} />
-      <Legend view={view} />
+      <Legend view={view} lens={dlens} />
       <div className="map-zoom">
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>
@@ -881,9 +894,29 @@ export function Board() {
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M1 1h5v2H3v3H1zM8 1h5v5h-2V3H8zM1 8h2v3h3v2H1zM11 8h2v5H8v-2h3z" fill="currentColor" /></svg>
           )}
         </button>
+        {lensAvailable(view) && !plan && !placing ? <LensKey /> : null}
       </div>
     </div>
   );
+}
+
+/** The key that switches the district lens (街区镜头) on and off. */
+function LensKey() {
+  const on = useDistrictLensOn();
+  return (
+    <button type="button" className="lens-key" onClick={() => setDistrictLens(!on)} aria-pressed={on} aria-label={t('lens.key')} title={t('lens.key')}>
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+        <path d="M1 1h5v5H1zM8 1h5v5H8zM1 8h5v5H1zM8 8h5v5H8z" fill="none" stroke="currentColor" strokeWidth="2" />
+      </svg>
+    </button>
+  );
+}
+
+/** The tile next to `i` on one side (none off the board). */
+function neighbour(tiles: TileView[], i: number, side: 'se' | 'sw' | 'nw' | 'ne'): TileView | undefined {
+  const [gx, gy] = xy(i);
+  const [nx, ny] = side === 'se' ? [gx + 1, gy] : side === 'sw' ? [gx, gy + 1] : side === 'nw' ? [gx - 1, gy] : [gx, gy - 1];
+  return nx >= 0 && ny >= 0 && nx < board().w && ny < board().h ? tiles[ny * board().w + nx] : undefined;
 }
 
 /** The art for a 邻格联动 stud (plus or minus). */
@@ -997,7 +1030,7 @@ function SwatchTile({ top, side = 'var(--map-barrier-lo)', children }: { top: st
   );
 }
 
-function Legend({ view }: { view: View }) {
+function Legend({ view, lens }: { view: View; lens: boolean }) {
   // Only what this map can show: no surges, garrisons or rifts before their systems open.
   const threat = !!view.threat;
   const rifts = view.tiles.some((x) => x.terrain === 'rift' && (x.revealed || x.owned));
@@ -1012,6 +1045,37 @@ function Legend({ view }: { view: View }) {
     <details className="legend">
       <summary>{t('board.legend.title')}</summary>
       <div className="board-legend">
+        {/* the district lens first while it is on: what it adds to the map */}
+        {lens && (
+          <>
+            {row(
+              <Swatch>
+                <path d="M2 9L10 13L18 9" fill="none" stroke="var(--map-bg)" strokeWidth="3" />
+                <path d="M2 7L10 11L18 7" fill="none" stroke="var(--hazard)" strokeWidth="3" />
+                <rect x="8" y="5" width="4" height="3" fill="var(--ink)" />
+              </Swatch>,
+              t('lens.legend.seal'),
+            )}
+            {row(
+              <SwatchTile top={WASH[1]!}>
+                <path d="M10 2L18 6L10 10" stroke="var(--map-bg)" strokeWidth="2" fill="none" />
+              </SwatchTile>,
+              t('lens.legend.seam'),
+            )}
+            {(['pin-plus', 'pin-minus'] as const).map((id) => {
+              const a = artFor(id);
+              return a ? (
+                <span key={id}>
+                  <Swatch>
+                    <image href={a.url} x={(20 - a.w) / 2} y={(16 - a.h) / 2} width={a.w} height={a.h} />
+                  </Swatch>
+                  {t(id === 'pin-plus' ? 'lens.legend.plus' : 'lens.legend.minus')}
+                </span>
+              ) : null;
+            })}
+            <i className="sep" />
+          </>
+        )}
         {row(<SwatchTile top="var(--map-fog-2)" side="var(--map-fog)" />, t('terrain.unknown'))}
         {row(<SwatchTile top={COL.ground} />, t('terrain.city'))}
         {row(
