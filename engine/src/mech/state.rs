@@ -323,8 +323,7 @@ pub struct State {
     /// A district: residents, trust, talent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub district: Option<Box<District>>,
-    /// An operative's equipment slot: the container the item it carries is in. Opened when the
-    /// operative enters a cycle's store (`Cycle::admit`, `Cycle::muster`).
+    /// An operative's equipment slot: the container the item it carries is in. Allocated on first equip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gear: Option<ContainerId>,
     /// A building's levels above the first (`mech::layout::upgrade`); it travels with the building.

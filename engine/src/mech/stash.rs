@@ -57,8 +57,11 @@ pub fn equip(state: &mut GameState, op_id: u32, item: Option<&str>) -> ActResult
         Some(it) => Some(state.cycle.stashed(it).ok_or_else(|| t!("err.no_item"))?),
         None => None,
     };
-    state.cycle.equip(op_id, new);
-    Ok(())
+    state
+        .cycle
+        .equip(op_id, new)
+        .then_some(())
+        .ok_or_else(|| t!("err.equip_incompatible"))
 }
 
 /// 能造这件装备的建筑（自己的、没告急的地上的，按格子顺序第一座）的配方：造它要花多少。
