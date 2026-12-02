@@ -18,6 +18,8 @@
 - 网页用 `web/src/i18n.ts` 的 `t('key', { 参数 })` / `tn()`，文字放 `locales/<语言>/web.json`。
 - 新代码不新增写死的文字。`cargo test` 里的 `i18n` 测试是棘轮：文件里的中文串变多会失败；挪走以后用 `I18N_BLESS=1 cargo test --profile fast --test i18n` 记下新基线。
 
+- 缺图、借用了别的图、或用代码临时画了一个：在同一个改动里往 `docs/art-assets.md`（美术素材表）加一行；素材补上后把那一行删掉。
+
 ## 文字版（textui）跟着功能一起改
 
 - 文字版是和网页并列的客户端，给 LLM 试玩用（docs/llm-playtest.md）：逻辑在 `engine/src/client/textui.rs`，文字在 `locales/<语言>/cli.json`，`engine/examples/agent_cli.rs` 只是命令行外壳。加了新命令、新的玩家可见信息或预演，同一个改动里也要让文字版看得到、做得到；网页上有、文字版没有的信息会让试玩结论失真。
