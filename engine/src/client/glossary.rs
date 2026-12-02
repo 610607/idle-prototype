@@ -452,6 +452,32 @@ pub fn enemy_rules(e: &crate::data::EnemyDef) -> Vec<String> {
         .collect()
 }
 
+/// 战斗行在“什么碰什么”之外还要的条件，接在后面（现在只有目标的生命，比如点杀的“生命低于
+/// 三成”）；数从内容里读，文字里不写。
+fn extra_when(s: &Sentence) -> String {
+    use crate::data::condition::{Cmp, Condition, Whom};
+    let mut out = String::new();
+    for c in &s.conds {
+        let crate::data::sentence::Check::General(g) = c else {
+            continue;
+        };
+        for x in g.walk() {
+            let Condition::Read(r) = x else { continue };
+            if r.q != Qty::HpPct || r.of != Some(Whom::Target) {
+                continue;
+            }
+            let key = match r.cmp {
+                Cmp::Below => "glossary.when.target_hp_below",
+                Cmp::AtMost => "glossary.when.target_hp_at_most",
+                Cmp::AtLeast => "glossary.when.target_hp_at_least",
+                Cmp::Above => "glossary.when.target_hp_above",
+            };
+            out += &t!(key, pct = r.n);
+        }
+    }
+    out
+}
+
 /// 一行反应：哪两样怎么碰上、出什么，带见没见过。
 pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
     let at = r.row.occasion();
@@ -460,7 +486,7 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
             Some((a, b)) => (
                 "meet",
                 vec![a, b],
-                t!("glossary.when.target", a = a.name(), b = b.name()),
+                t!("glossary.when.target", a = a.name(), b = b.name()) + &extra_when(s),
                 effects_of(s),
             ),
             // 第二段反应：读反应牌。
@@ -471,7 +497,7 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 } else {
                     t!("glossary.when.card", card = card_names(state, &cards))
                 };
-                ("meet", cards, when, effects_of(s))
+                ("meet", cards, when + &extra_when(s), effects_of(s))
             }
         },
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => {
@@ -1272,6 +1298,47 @@ mod tests {
         for r in &hidden {
             assert!(!text.contains(&r.name), "{} leaks", r.id);
         }
+    }
+
+    /// 带生命条件的战斗行（点杀：〔锁定〕落下、目标生命低于几成），点开的卡上写明条件和数；数是
+    /// 内容里的，没碰出过时也写（不露名字）。
+    #[test]
+    fn a_row_with_a_health_condition_says_it_with_the_number() {
+        use crate::data::condition::{Condition, Qty, Whom};
+        let mut e = started();
+        let r = content()
+            .reactions
+            .iter()
+            .find(|r| {
+                r.in_battle().is_some_and(|s| {
+                    s.conds.iter().any(|c| {
+                        matches!(c, crate::data::sentence::Check::General(g) if g.walk().iter().any(|x| matches!(x, Condition::Read(r) if r.q == Qty::HpPct && r.of == Some(Whom::Target))))
+                    })
+                })
+            })
+            .expect("a battle row reading the target's health");
+        let pct = r
+            .in_battle()
+            .unwrap()
+            .conds
+            .iter()
+            .find_map(|c| match c {
+                crate::data::sentence::Check::General(g) => {
+                    g.walk().into_iter().find_map(|x| match x {
+                        Condition::Read(r) if r.q == Qty::HpPct => Some(r.n),
+                        _ => None,
+                    })
+                }
+                _ => None,
+            })
+            .unwrap();
+        let said = t!("glossary.when.target_hp_below", pct = pct);
+        assert!(row_view(&e.state, r).when.contains(&said), "unseen");
+        e.state.org.codex.insert(r.id.clone(), 1);
+        let row = row_view(&e.state, r);
+        assert!(row.known && row.when.contains(&said), "{}", row.when);
+        let card = crate::client::textui::term(&e, &format!("reaction.{}", r.id));
+        assert!(card.contains(&said), "{card}");
     }
 
     /// 图鉴的计数（视图里的 `CodexTally`，网页和文字版都读它）和图鉴里“战斗里”两组的行对得上。
