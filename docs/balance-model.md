@@ -6,10 +6,10 @@
 
 ```bash
 cd engine
-cargo run --release --example eval -- model                   # 量系数，检验战斗模型
-cargo run --release --example eval -- pace --vs RUN.json      # 节奏模型，和机器人实测并排
-cargo run --release --example eval -- pace --patch '{…}'      # 改数值前先算一遍
-cargo run --release --example eval -- timeline 0 --hours 48   # 单局逐小时状态，查模型哪里不对
+cargo run --profile fast --example eval -- model                   # 量系数，检验战斗模型
+cargo run --profile fast --example eval -- pace --vs RUN.json      # 节奏模型，和机器人实测并排
+cargo run --profile fast --example eval -- pace --patch '{…}'      # 改数值前先算一遍
+cargo run --profile fast --example eval -- timeline 0 --hours 48   # 单局逐小时状态，查模型哪里不对
 ```
 
 ## 战斗：两道检查

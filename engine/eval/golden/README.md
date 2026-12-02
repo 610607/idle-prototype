@@ -8,8 +8,8 @@
 
 | 对照物 | 存在哪 | 怎么查 | 怎么重记 |
 |---|---|---|---|
-| 战斗报告，109 场 | `tests/golden/battles.json` | `cargo test`（`tests/golden.rs`） | `GOLDEN_BLESS=1 cargo test --test golden` |
-| 局面轨迹，六个参考玩家各 24 小时 | 本目录 `trace-<玩家>.json` | `cargo run --release --example eval -- golden`；`cargo test` 里查贪心的前 6 小时 | `cargo run --release --example eval -- golden --bless` |
+| 战斗报告，109 场 | `tests/golden/battles.json` | `cargo test`（`tests/golden.rs`） | `GOLDEN_BLESS=1 cargo test --profile fast --test golden` |
+| 局面轨迹，六个参考玩家各 24 小时 | 本目录 `trace-<玩家>.json` | `cargo run --profile fast --example eval -- golden`；`cargo test` 里查贪心的前 6 小时 | `cargo run --profile fast --example eval -- golden --bless` |
 | 读数，六个参考玩家各 3 个种子、72 小时 | `eval/baseline-pre-refactor/<玩家>.json` | `eval run` 之后 `eval compare --exact`，见下 | 重跑 `eval run` 覆盖 |
 | 会话重放 | `eval/sessions/*/*/final.json` 的 `view_sha` | `eval session DIR…`，见下 | `eval session DIR… --bless` |
 | 文字快照 | 本目录 `text_snapshot.txt.xz` | 见下 | 重跑后重新压缩 |
@@ -77,8 +77,8 @@ S4 有意改了正式局的玩法（血量跨战斗保留、倒下读条取代�
 ## 读数
 
 ```bash
-cargo run -q --release --example eval -- run greedy --seeds 3 --hours 72 --out /tmp/x.json
-cargo run -q --release --example eval -- compare eval/baseline-pre-refactor/greedy.json /tmp/x.json --exact
+cargo run -q --profile fast --example eval -- run greedy --seeds 3 --hours 72 --out /tmp/x.json
+cargo run -q --profile fast --example eval -- compare eval/baseline-pre-refactor/greedy.json /tmp/x.json --exact
 ```
 
 六个玩家都这样跑一遍。`--exact`：每个指标的每个种子、每个命令的次数都相等才算过，否则列出不同的 key 并以非零状态退出。
@@ -90,8 +90,8 @@ cargo run -q --release --example eval -- compare eval/baseline-pre-refactor/gree
 `final.json` 多了可选字段 `view_sha`（终局局面数据的摘要，见 [docs/eval-interface.md](../../../docs/eval-interface.md)）。重放时有这个字段就比。
 
 ```bash
-cargo run -q --release --example eval -- session eval/sessions/2026-11-28-m1b/haiku-casual-s0
-cargo run -q --release --example eval -- session eval/sessions/*/*/ --bless
+cargo run -q --profile fast --example eval -- session eval/sessions/2026-11-28-m1b/haiku-casual-s0
+cargo run -q --profile fast --example eval -- session eval/sessions/*/*/ --bless
 ```
 
 `--bless` 只凭一个还对得上的指纹重记另一个：存档对得上就补 `view_sha`；`view_sha` 对得上而存档对不上（`SAVE_VERSION` 加一之后）就重记 `save_sha` 和 save.json。其余的不动并列出来。
@@ -118,7 +118,7 @@ cargo run -q --release --example eval -- session eval/sessions/*/*/ --bless
 ## 文字快照
 
 ```bash
-cargo run -q --release --example text_snapshot -- /tmp/snap.txt
+cargo run -q --profile fast --example text_snapshot -- /tmp/snap.txt
 sha256sum /tmp/snap.txt     # 应为 0484ad48dafdce5157938d393ada43695e2fa9335be8e6354cb7744dc7c04c2b（2026-11-29 重新生成，13443 行）
 xz -dc eval/golden/text_snapshot.txt.xz | diff - /tmp/snap.txt | head     # 不同时看是哪一段
 ```

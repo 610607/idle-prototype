@@ -150,8 +150,8 @@ agent_cli session serve DIR
 ## 评估会话
 
 ```bash
-cargo run --release --example eval -- session DIR… [--out RUN.json]
-cargo run --release --example eval -- run greedy --seeds 8 --hours 168 --sessions OUTDIR   # 机器人也写会话目录：OUTDIR/<人格>-s<种子>/
+cargo run --profile fast --example eval -- session DIR… [--out RUN.json]
+cargo run --profile fast --example eval -- run greedy --seeds 8 --hours 168 --sessions OUTDIR   # 机器人也写会话目录：OUTDIR/<人格>-s<种子>/
 ```
 
 `eval session` 对每个会话目录：读 manifest 和命令日志，从同一个种子开局，按时刻重放命令，期间和 `eval run` 一样每 5 分钟记一次测量，算出同名的全部指标（`owned.h*`、`reach_h.*`、`payoff.*`……）；再从 visits.jsonl 算 `llm.*` 指标。结果是一个 RunFile，人格名 `llm:<player>`（`player` 本身是机器人人格名时就用人格名，如 `greedy`），可以直接 `eval check`、`eval compare`（和同种子的 `greedy` 比），也可以和机器人的结果一起交给 `eval review`。

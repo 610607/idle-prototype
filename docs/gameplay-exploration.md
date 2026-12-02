@@ -15,10 +15,10 @@
 
 | 脚本 | 测什么 |
 | --- | --- |
-| `cargo run --release --example synergy [bare] [equip] [regen] [react]` | 10 个职业组成的全部 220 支三人队（可重复）爬梯子；加法模型能解释多少；两两交互；装备增益随队伍怎么变 |
-| `cargo run --release --example doctrines [rate\|payoff\|stack\|regen]` | 规则改写（条令）单独 / 两两 / 成套发给全队，看平均提升、排名是否洗牌、是否超出加法 |
-| `cargo run --release --example fixtures` | 守城：驻守职业 × 32 种设施组合（设施当「固定物」进战斗） |
-| `cargo run --release --example bot 6 72`、`--example militia` | 已有的自动玩家与守城曲线，看宏观资源流和难度 |
+| `cargo run --profile fast --example synergy [bare] [equip] [regen] [react]` | 10 个职业组成的全部 220 支三人队（可重复）爬梯子；加法模型能解释多少；两两交互；装备增益随队伍怎么变 |
+| `cargo run --profile fast --example doctrines [rate\|payoff\|stack\|regen]` | 规则改写（条令）单独 / 两两 / 成套发给全队，看平均提升、排名是否洗牌、是否超出加法 |
+| `cargo run --profile fast --example fixtures` | 守城：驻守职业 × 32 种设施组合（设施当「固定物」进战斗） |
+| `cargo run --profile fast --example bot 6 72`、`--example militia` | 已有的自动玩家与守城曲线，看宏观资源流和难度 |
 
 - **梯子（期望前沿）**：第 1–7 圈各取 8 个真实地图格的路线战（两种异界形态各半），之后 6 级是第 7 圈敌人 ×1.25/1.5/1.75/2/2.5/3。分数 = 每级胜率之和，满分 13。
 - **控制变量**：队员属性固定在职业均值（稀有度 R），词条从职业词条池随机抽 2 条（synergy 6 次、doctrines 2 次取平均），不带装备；所以比的是阵容，不是骰子。

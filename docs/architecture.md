@@ -105,7 +105,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 1. 在 `engine/content/<类别>.json` 里加一项：id、数字、句式、图标 id。
 2. 在 `locales/<语言>/content.json` 里加它的名字和说明。
 3. 图标：用已有的，或按 `icons/README.md` 新画一个。
-4. 战斗内容（特质、装备、学说）测价：`cargo run --release --example eval -- price --bless`，把 `engine/eval/prices.json` 一起提交（`eval_prices` 测试会拦）。
+4. 战斗内容（特质、装备、学说）测价：`cargo run --profile fast --example eval -- price --bless`，把 `engine/eval/prices.json` 一起提交（`eval_prices` 测试会拦）。
 5. `cargo test`：内容交叉校验、文字齐全、价格齐全。
 
 不用改任何 Rust 代码。

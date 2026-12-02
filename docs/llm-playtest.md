@@ -7,10 +7,10 @@
 文字版的逻辑在 `engine/src/client/textui.rs`，文字在 `locales/zh-CN/cli.json`，命令行是 `engine/examples/agent_cli.rs`：
 
 ```bash
-cargo run --release --example agent_cli -- new <存档> <种子>
-cargo run --release --example agent_cli -- do <存档> 1 3 --wait 4 --note "理由"
-cargo run --release --example agent_cli -- info <存档>
-cargo run --release --example autoplay -- <存档> <种子> 72 4
+cargo run --profile fast --example agent_cli -- new <存档> <种子>
+cargo run --profile fast --example agent_cli -- do <存档> 1 3 --wait 4 --note "理由"
+cargo run --profile fast --example agent_cli -- info <存档>
+cargo run --profile fast --example autoplay -- <存档> <种子> 72 4
 ```
 
 - 局面：本轮异界气候、资源和产出、仓库上限（满了标出）、电力、威胁（等级、来潮强度、再涨多少升一级）、领地和告急、未来 12 小时来潮预报、本轮成果和明细、组织等级和经验（一行）、15×15 字符地图、小队（停在哪一格前、那一仗会怎么输、是否下令硬打）、队员（一行一人，写/读哪些标签，带的装备，是否锁定）、仓库、条令和反应图鉴、街区、这段时间的事件、待你决定。
@@ -34,10 +34,10 @@ cargo run --release --example autoplay -- <存档> <种子> 72 4
 以后的试玩用**会话**（协议见 `docs/eval-interface.md`，逻辑在 `engine/src/client/textui/session.rs`）：回访时刻由日程定，玩家不能自己选等多久；菜单项用由命令内容算出的 id，旧 id 只会被拒绝；每次回访记一个感受，阶段结束后的第一次回访先打分；结果落成会话目录，给 `eval session` 重放算指标。
 
 ```bash
-cargo run --release --example agent_cli -- session new <目录> --seed 0 [--schedule week-decay|every:N] [--hours 168] [--player haiku] [--no-research]
-cargo run --release --example agent_cli -- session obs <目录> [--json]
-cargo run --release --example agent_cli -- session act <目录> --pick a1b2c3 --feel flat --why '一句话' [--score growth=3:'依据' …]
-cargo run --release --example agent_cli -- session serve <目录>    # 外部程序驱动：一行观察 JSON 出，一行行动 JSON 进
+cargo run --profile fast --example agent_cli -- session new <目录> --seed 0 [--schedule week-decay|every:N] [--hours 168] [--player haiku] [--no-research]
+cargo run --profile fast --example agent_cli -- session obs <目录> [--json]
+cargo run --profile fast --example agent_cli -- session act <目录> --pick a1b2c3 --feel flat --why '一句话' [--score growth=3:'依据' …]
+cargo run --profile fast --example agent_cli -- session serve <目录>    # 外部程序驱动：一行观察 JSON 出，一行行动 JSON 进
 ```
 
 - 默认日程 `week-decay`：168 小时，第 1 天每 3 小时、第 2～3 天每 4 小时、之后每 8 小时回访一次，共 33 次；第 24、72 小时和终局要先打分（八个维度，1～5 分）。
@@ -140,7 +140,7 @@ cargo run --release --example agent_cli -- session serve <目录>    # 外部程
 - 会话目录：`engine/eval/sessions/2026-11-27/<玩家>-s0/`。重放算分：
 
 ```bash
-cargo run --release --example eval -- session eval/sessions/2026-11-27/sonnet-planner-s0 --out planner.json
+cargo run --profile fast --example eval -- session eval/sessions/2026-11-27/sonnet-planner-s0 --out planner.json
 ```
 
 - 三局都没判过期；被拒绝的行动：Sonnet 1 次（用了上一次菜单的旧 id），两个 Haiku 0 次。
@@ -190,7 +190,7 @@ cargo run --release --example eval -- session eval/sessions/2026-11-27/sonnet-pl
   - 扩张征服：后半局仍有 0.46 的惊喜（打下第 3 环、新敌人、镇压裂隙掉装备），是三人里唯一后半周还有爽点的；失望几乎都来自告急格越堆越多（30 格），“前线一推后面就断”。
   - 收集探索：第 1 天惊喜最多（0.62：瞭望点揭雾、条令三选一、图鉴开格）；之后图鉴一周只亮一格，第 4～7 天失望 0.54。它把队员都派去驻扎，小队空了，菜单里没有路线，从第 44 小时起有 9 次回访写“菜单空了”或“几乎空了”（第 4～7 天的 13 次回访里占 8 次）。
 - **反复出现的反馈**：资源堆着没处花（精算规划、扩张征服）；反应图鉴的“传闻”读不出是哪两种标签（两位 Haiku）；告急格越堆越多、处理不了（精算规划、扩张征服）；后半局菜单只剩一两项（精算规划、收集探索）。记进 `docs/game-issues.md` 第 7、8 条的新证据和第 12～16 条。
-- **参考机器人不会防守**：精算规划靠哨所和驻扎把失守率压到 0.22（`defense` 目标区间 0.10～0.25 之内），成果还比 `greedy` 高；`greedy` 只顾扩张，失守 0.54。所以 `defense` 门槛不过有一部分是机器人的问题，不全是游戏的问题。待办：给 `evalkit/src/bot.rs` 加防守规则或加一个防守型人格，再看门槛。
+- **参考机器人不会防守**：精算规划靠哨所和驻扎把失守率压到 0.22（`defense` 目标区间 0.10～0.25 之内），成果还比 `greedy` 高；`greedy` 只顾扩张，失守 0.54。所以 `defense` 门槛不过有一部分是机器人的问题，不全是游戏的问题。待办：给 `evalkit/src/bot/` 加防守规则或加一个防守型人格，再看门槛。
 - **评估工具的修正**：这批数据暴露了 `eval review` 的一个误报：小队一个队员都没有时标尺读数是空的，自检把空值当成“赢满”，报了“标尺封顶”。已修，并加了测试（`review::tests::ceiling_ignores_missing_ladder_reads`）。
 - “预演说胜、去了却全灭”核实过不是预演的错：两次全灭都是玩家手写的路线（只派一个人去第 2 环），手写路线没有预演。界面问题记在第 16 条。
 
@@ -206,7 +206,7 @@ cargo run --release --example eval -- session eval/sessions/2026-11-27/sonnet-pl
 - 会话目录：`engine/eval/sessions/2026-11-28/haiku-<性格>-s<种子>/`。按性格重放（`eval session` 一次只收一个玩家的会话）：
 
 ```bash
-cargo run --release --example eval -- session eval/sessions/2026-11-28/haiku-planner-s0 eval/sessions/2026-11-28/haiku-planner-s1 eval/sessions/2026-11-28/haiku-planner-s2 --out planner.json
+cargo run --profile fast --example eval -- session eval/sessions/2026-11-28/haiku-planner-s0 eval/sessions/2026-11-28/haiku-planner-s1 eval/sessions/2026-11-28/haiku-planner-s2 --out planner.json
 ```
 
 - 12 局都打满 33 次回访。玩家自己报的被拒绝共 4 次（JSON 写错引号、把打分放进了 `feel`、手写路线格子不相邻），改好后都过了；`llm.invalid` 中位数 0。

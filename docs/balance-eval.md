@@ -1,6 +1,6 @@
 # 数值评估框架
 
-改一个数，要能回答三个问题：它让哪些指标动了、动了多少、是不是噪声。这份文档定下评估分几层、每层量什么、用哪些机器人、合格区间放在哪、怎么比较两个版本，以及以后加新系统时要补哪几样。工具是 `engine/examples/eval/`，设计目标和合格区间在 `engine/eval/goals.json`。调研和依据见 `reports/数值评估框架设计方法.md`，曲线和单位的定义见 `docs/balance-curves-research.md`。
+改一个数，要能回答三个问题：它让哪些指标动了、动了多少、是不是噪声。这份文档定下评估分几层、每层量什么、用哪些机器人、合格区间放在哪、怎么比较两个版本，以及以后加新系统时要补哪几样。工具是评估库 `engine/evalkit/`（命令行入口 `engine/evalkit/examples/eval.rs`），设计目标和合格区间在 `engine/eval/goals.json`。调研和依据原来写在 `reports/数值评估框架设计方法.md`，那份报告不在仓库里；曲线和单位的定义见 `docs/balance-curves-research.md`。
 
 第一轮读数推翻了一个旧结论：扩张卡在第 3 环，原因不是战斗打不过，而是镇守累积和机器人先清近处的选择。战力指数能把战斗排好序，但刻度偏了好几倍，因为它看不到治疗、护盾、特质和学说。详见“首轮读数”。
 
@@ -24,23 +24,23 @@
 
 ```bash
 cd engine
-cargo run --release --example eval -- run greedy --seeds 20 --hours 72 --out /tmp/a.json
-cargo run --release --example eval -- check /tmp/a.json
-cargo run --release --example eval -- review /tmp/a.json --out /tmp/report.md
-cargo run --release --example eval -- run greedy --seeds 20 --hours 72 --patch '{"warden_route_win": 5}' --out /tmp/b.json
-cargo run --release --example eval -- compare /tmp/a.json /tmp/b.json
-cargo run --release --example eval -- compare /tmp/a.json /tmp/b.json --exact   # 重构用：每个指标、每个命令次数都相等才算过，否则列出不同的 key 并以非零状态退出
-cargo run --release --example eval -- golden            # 重构用：六个参考玩家的逐小时局面轨迹，逐字节对照（engine/eval/golden/README.md）
-cargo run --release --example eval -- numbers
-cargo run --release --example eval -- calibrate
-cargo run --release --example eval -- model
-cargo run --release --example eval -- pace --vs /tmp/a.json
-cargo run --release --example eval -- price
-cargo run --release --example eval -- timeline 0 --hours 48
-cargo run --release --example eval -- run greedy --seeds 8 --hours 168 --sessions /tmp/sess   # 每局也写成会话目录 /tmp/sess/greedy-s<种子>/
-cargo run --release --example eval -- session /tmp/llm/s0 /tmp/llm/s1 --out /tmp/llm.json     # 重放会话：同名指标 + llm.*
-cargo run --release --example eval -- run greedy --seeds 8 --until plateau --out /tmp/p.json   # 跑到成果不再上涨为止（最多 --hours，默认 336）
-cargo run --release --example eval -- run greedy --seeds 8 --cycles 2 --until plateau --out /tmp/c.json   # 连跑两局：变平就收束、带人进下一局（cycle.*）
+cargo run --profile fast --example eval -- run greedy --seeds 20 --hours 72 --out /tmp/a.json
+cargo run --profile fast --example eval -- check /tmp/a.json
+cargo run --profile fast --example eval -- review /tmp/a.json --out /tmp/report.md
+cargo run --profile fast --example eval -- run greedy --seeds 20 --hours 72 --patch '{"warden_route_win": 5}' --out /tmp/b.json
+cargo run --profile fast --example eval -- compare /tmp/a.json /tmp/b.json
+cargo run --profile fast --example eval -- compare /tmp/a.json /tmp/b.json --exact   # 重构用：每个指标、每个命令次数都相等才算过，否则列出不同的 key 并以非零状态退出
+cargo run --profile fast --example eval -- golden            # 重构用：六个参考玩家的逐小时局面轨迹，逐字节对照（engine/eval/golden/README.md）
+cargo run --profile fast --example eval -- numbers
+cargo run --profile fast --example eval -- calibrate
+cargo run --profile fast --example eval -- model
+cargo run --profile fast --example eval -- pace --vs /tmp/a.json
+cargo run --profile fast --example eval -- price
+cargo run --profile fast --example eval -- timeline 0 --hours 48
+cargo run --profile fast --example eval -- run greedy --seeds 8 --hours 168 --sessions /tmp/sess   # 每局也写成会话目录 /tmp/sess/greedy-s<种子>/
+cargo run --profile fast --example eval -- session /tmp/llm/s0 /tmp/llm/s1 --out /tmp/llm.json     # 重放会话：同名指标 + llm.*
+cargo run --profile fast --example eval -- run greedy --seeds 8 --until plateau --out /tmp/p.json   # 跑到成果不再上涨为止（最多 --hours，默认 336）
+cargo run --profile fast --example eval -- run greedy --seeds 8 --cycles 2 --until plateau --out /tmp/c.json   # 连跑两局：变平就收束、带人进下一局（cycle.*）
 ```
 
 **按平台跑**（设计 v2 阶段 0，docs/design-v2-plan.md）：一局由玩家决定什么时候收束，所以评估要看成果停在哪、多久停住。`--until plateau[:W[:tol]]` 让每局跑到成果第一次在 W 小时里涨不到 tol（默认 48 小时、2%），最多 `--hours` 小时。每局都会记下 `stop.h`（跑了几小时）、`score.final`、`score.peak`、`score.drop`（最后比最高掉了多少）、`plateau.h`（平稳的那段从第几小时开始，没平稳过就缺）、`plateau.score`（平稳那段结束时的成果）；按小时跑的局也有这几项，只是不会提前停。运行文件里 `until` 记下停法，按小时跑的局没有这一项。
@@ -196,8 +196,8 @@ L1 指标（`calibrate` 输出）：
 单局逐条看：
 
 ```bash
-cargo run --release --example eval -- payoff 0 --hours 168          # 可感爽点一行一条，涓流按小时汇总，最后是本局的 payoff.* 指标
-cargo run --release --example eval -- payoff 0 greedy@4 --patch '{…}'
+cargo run --profile fast --example eval -- payoff 0 --hours 168          # 可感爽点一行一条，涓流按小时汇总，最后是本局的 payoff.* 指标
+cargo run --profile fast --example eval -- payoff 0 greedy@4 --patch '{…}'
 ```
 
 **首次读数**（`greedy`，8 个种子 × 168 小时，p50）：
@@ -254,9 +254,9 @@ cargo run --release --example eval -- payoff 0 greedy@4 --patch '{…}'
 3. **评判**：`eval review` 拿运行结果对照设计目标，出一份报告。
 
 ```bash
-cargo run --release --example eval -- run greedy --seeds 8 --hours 168 --out /tmp/greedy.json
-cargo run --release --example eval -- review /tmp/greedy.json [/tmp/llm.json …] --out /tmp/report.md
-cargo run --release --example eval -- review /tmp/greedy.json --bless     # 有意改数值以后，更新基线
+cargo run --profile fast --example eval -- run greedy --seeds 8 --hours 168 --out /tmp/greedy.json
+cargo run --profile fast --example eval -- review /tmp/greedy.json [/tmp/llm.json …] --out /tmp/report.md
+cargo run --profile fast --example eval -- review /tmp/greedy.json --bless     # 有意改数值以后，更新基线
 ```
 
 报告分四节，几次运行时长相同时再加第五节：
@@ -268,7 +268,7 @@ cargo run --release --example eval -- review /tmp/greedy.json --bless     # 有�
 - **五、打法离散度**：成果、占地、最深环、战力、固定标尺胜场、来潮失守率、研究次数，各次运行的中位数并排，加“最高 ÷ 最低”。差距比目标区间还宽，说明这项主要由打法决定；一个人格在成果上远超其余，就可能是统治打法。
 
 ```bash
-cargo run --release --example eval -- review eval/baseline/*.json    # 所有人格的基线并排
+cargo run --profile fast --example eval -- review eval/baseline/*.json    # 所有人格的基线并排
 ```
 
 基线在 `engine/eval/baseline/<人格>.json`，每个人格一份提交进仓库的运行结果（8 个种子 × 168 小时）。`review` 默认和它比；种子数或时长不同就标“不可比”。运行结果记录游戏版本（`build`，即 `content::fingerprint`），报告里并排显示。
@@ -359,10 +359,10 @@ L1 实战（`calibrate field greedy`，机器人第 6/12/24/48 小时的真实�
 **走法机器人**（`evalkit/src/tutorial.rs`）：一个看局面的小机器人，每 `think` 秒看一眼，能做的都做：按固定的偏好顺序打格子、占格（钱够就占）、收下送来的人、成立部门、开用药线、治伤（低于三分之二血、药够治满或至少治三分之一才点）、有人手就多建一座废材站、出击一趟（门能一趟打过去就打门，否则按偏好顺序打下一格，远处的格子路上由引擎补），第二章按提示定一条路过诊所的循环出击路线，拿到装备以后召回。`think` 1 是一看到就做的玩家，5～8 秒是先读一遍再动手的玩家。它量出各里程碑的秒数（`tutorial.secs.<里程碑>`：`first_win`、`first_claim`、`scrapyard`、`clinic`、`low_hp`、`first_heal`、`first_short`、`dispatch_office`、`office_founded`、`route_set`、`residents`、`striker`、`striker_hired`、`gate_stop`、`gate_won`）、用了几条命令（`tutorial.commands`）、两次操作之间最长隔了几秒（`tutorial.longest_idle`，三章合计，只观察；按章的是 `tutorial.ch1.idle`、`tutorial.ch2.idle`、`tutorial.ch3.idle`，见下面“每章的闲置门槛”；都是玩家无事可做的最长一段，真人读字的时间没算进去）、第几仗之前第一次因为血量不够停下（`tutorial.first_short`，时刻是 `tutorial.secs.first_short`）。
 
 ```bash
-cargo run --release --example eval -- tutorial [--think 1] [--seeds 4]       # 每个种子一列，看各里程碑
-WALK_LOG=0 cargo run --release --example eval -- tutorial --seeds 1          # 种子 0 的命令、事件和终局局面
-cargo run --release --example eval -- run greedy --start tutorial [--think 1] --seeds 8 --hours 72 --out /tmp/tg.json
-cargo run --release --example eval -- review /tmp/tg.json                    # 对照 goals.json 的 tutorial_chapter1 和基线
+cargo run --profile fast --example eval -- tutorial [--think 1] [--seeds 4]       # 每个种子一列，看各里程碑
+WALK_LOG=0 cargo run --profile fast --example eval -- tutorial --seeds 1          # 种子 0 的命令、事件和终局局面
+cargo run --profile fast --example eval -- run greedy --start tutorial [--think 1] --seeds 8 --hours 72 --out /tmp/tg.json
+cargo run --profile fast --example eval -- review /tmp/tg.json                    # 对照 goals.json 的 tutorial_chapter1 和基线
 ```
 
 **连跑两局**（`eval run --start tutorial`，`run::Start::Tutorial`）：每个种子先由走法机器人打完第一章，再 `leave_map`、选第一张随机地图、开三条规章（和 `textui::setup` 一样），然后由指定的人格接着玩随机地图。教学关放在 `T0` 之前两小时开打（`TUTORIAL_LEAD`），打完在选图页等到 `T0` 才选图，所以第二局从 `T0` 开始，所有按小时的读数和普通的局一样读；走法不受开局时刻影响（测试 `the_walk_does_not_depend_on_the_start_time`）。结果文件记 `"start": "tutorial"`，人格名写成 `tutorial+<人格>`（如 `tutorial+greedy`），基线另存 `eval/baseline/tutorial+greedy.json`；`tutorial.*` 和第二局的全部指标在同一个文件里，命令计数是两局之和。第二局成立过的部门开局就在（`seat_departments`），地图也和同种子的普通局不一样（随机数已经被教学关用过），所以第二局的读数不和普通基线逐种子比。这种跑法不写会话目录（`--sessions` 只给普通开局）。
@@ -374,8 +374,8 @@ cargo run --release --example eval -- review /tmp/tg.json                    # �
 **标准走法**（`engine/eval/tutorial_walk.json`）：走法机器人在种子 0、`think` 5 下打的一局，记下每条被接受的命令和时刻，外加每个里程碑的窗口（`windows`，开局后的秒数，闭区间）。`cargo test` 的 `standard_walkthrough_still_finishes_chapter_one` 按同样的步长重放：哪条命令被拒绝（写明第几条、第几秒、什么命令、引擎的理由）、到 `end` 还没打下门、哪个里程碑落在窗口外，都会失败。改了第一章的数（`maps.json` 的教学关、`unlocks.json` 的教学关配置、敌人、节奏）以后这个测试不过，说明标准走法走不通了：先看是不是有意的；有意的就重录。
 
 ```bash
-cargo run --release --example eval -- tutorial --check     # 重放，打印每个里程碑现在的时刻、窗口和录制时的时刻
-cargo run --release --example eval -- tutorial --record    # 用机器人重录（保留已有的窗口；新里程碑给“三分之二到一倍半”的窗口）
+cargo run --profile fast --example eval -- tutorial --check     # 重放，打印每个里程碑现在的时刻、窗口和录制时的时刻
+cargo run --profile fast --example eval -- tutorial --record    # 用机器人重录（保留已有的窗口；新里程碑给“三分之二到一倍半”的窗口）
 ```
 
 重录不改窗口：窗口是设计意图（“第几秒前后应该到这一步”），要挪就手改 `windows` 并写明原因。重放必须按录制的步长推进时钟，因为闲着的小队在推进时钟那一刻才出发，步长是这局游戏的一部分。
@@ -421,7 +421,7 @@ cargo run --release --example eval -- tutorial --record    # 用机器人重录�
 1. **数值进数据**：常数放 `balance.json` 或内容数据（`CLAUDE.md` 已有规定）。
 2. **L0**：如果它有随环、随时间变化的曲线，在 `numbers` 里加一行，打印曲线和相邻倍数。
 3. **L2 指标**：在 `evalkit/src/probes.rs` 里加 id：属于已有探针（`Pace` 节奏、`Fights` 战斗与来潮、`Economy` 经济）的读数加进那个探针，自成一块的系统新写一个探针，挂进 `Probes` 的 `step` / `hour` / `finish`。`run::measure` 只推进时间、让驾驶者行动，不放读数。按事件计的结果走 `GameState::trace` 钩子（不存档，`None` 时没有开销），不要靠轮询状态去猜。
-4. **有人用**：给 `evalkit/src/bot.rs` 加一条会用它的规则，或者加一个人格；否则它会出现在 `commands.never`，等于没被评估。
+4. **有人用**：给 `evalkit/src/bot/` 加一条会用它的规则，或者加一个人格；否则它会出现在 `commands.never`，等于没被评估。
 5. **目标和区间**：在 `goals.json` 里把它挂到相关的设计目标下（或起草新目标），区间写明依据（来自哪条曲线或哪个参考游戏），没把握的先用 `watch`。可以用 `docs/prompts/declare.md` 起草。
 6. **战斗相关的**：在 `calibrate` 里加一个开关对照（像 `no_doctrines`），用“开 vs 关”的胜率差给它定价；如果它改变了 AUC 或 ρ50，说明指数需要加项。
 7. **模型**：新职业、新敌人跑 `eval model` 量出系数；改了战斗或节奏规则，先用 `eval pace --patch` 算预期，再用机器人验证，模型和实测差超过两成就要补模型。
