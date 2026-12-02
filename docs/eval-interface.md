@@ -185,6 +185,8 @@ cargo run --profile fast --example eval -- run greedy --seeds 8 --hours 168 --se
 
 `eval session` 每个会话打印一行，带重放后的存档指纹和局面指纹。
 
+新记录用不带引用分段的局面数据算 `view_sha`，仅增加 `_segs` 或观察的 `text_segs` 不算游戏变更。重放也识别仍能逐字节对上的旧网页视图指纹（包括接 #23 引用前的视图）；不因为格式变了就接受不相等的指纹。
+
 补记指纹：`eval session DIR… --bless`（不限一个玩家，不算指标）。它只在一个指纹还对得上的时候重记另一个，其余的原样不动并列出来，有不动的就以非零状态退出：
 
 - 存档指纹对得上、final.json 没有 `view_sha`：补上 `view_sha`。
