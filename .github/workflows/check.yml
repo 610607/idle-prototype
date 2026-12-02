@@ -57,6 +57,8 @@ jobs:
         working-directory: web
         run: |
           pnpm add -D playwright
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install --only-shell chromium
+          # 托管机器通常已有系统库；实际启动失败时再安装 Chromium 的系统依赖。
+          node -e "require('playwright').chromium.launch().then(browser => browser.close())" || pnpm exec playwright install-deps chromium
       - run: node audit/run.mjs --quick
         working-directory: web
