@@ -975,6 +975,40 @@ mod tests {
         assert!(s.cycle.candidate_op(c).persona().exp_traits.contains(&mark));
     }
 
+    /// 空队补人: a squad the org level adds starts with whoever is left on the bench (here a special
+    /// kept from the last cycle), and a squad with nobody in it takes the next hire.
+    #[test]
+    fn an_empty_squad_takes_the_idle_and_the_next_hire() {
+        let mut s = started(4);
+        s.cycle.stats.surges_held = 10_000;
+        s.cycle.stats.max_ring = 100;
+        let f = s.frame();
+        let now = s.time;
+        (crate::mech::specials::ARRIVE.step)(&mut s, &f, now);
+        let cid = s.cycle.candidates().next().unwrap().id;
+        crate::mech::roster::hire(&mut s, cid).unwrap();
+        collapse(&mut s).unwrap();
+        s.org.exp = 1_000_000;
+        choose_map(&mut s, 0).unwrap();
+        let ids: Vec<u32> = s.cycle.squads().map(|q| q.id).collect();
+        assert!(ids.len() >= 2);
+        assert_eq!(
+            s.cycle.squad_size(ids[1]),
+            1,
+            "the special fills the second squad"
+        );
+        crate::mech::squads::set_squad(&mut s, ids[1], &[]).unwrap();
+        s.cycle.resources[crate::data::Res::with(crate::data::ResRole::Currency)] += 10_000;
+        crate::mech::economy::spawn_city_candidate(&mut s, 0, "militia", "vanguard");
+        let cid = s.cycle.candidates().last().unwrap().id;
+        crate::mech::roster::hire(&mut s, cid).unwrap();
+        assert_eq!(
+            s.cycle.squad_size(ids[1]),
+            1,
+            "the hire joins the empty squad"
+        );
+    }
+
     /// A special kept from an earlier cycle comes back with its old number after the new crew, so
     /// the roster is not in number order; hiring keeps the candidate's entity number, dismissing
     /// drops the entity.
