@@ -21,7 +21,7 @@ pub struct Metrics {
     pub held: usize,
     pub lost: usize,
     pub lost_tiles: Vec<u16>,
-    pub trust_targets: Vec<(Text, i32)>,
+    pub trust_targets: Vec<TrustTarget>,
     pub unhoused: i32,
     pub housing: i32,
     pub talent_rate: i32,
@@ -30,6 +30,9 @@ pub struct Metrics {
     pub population: i32,
     pub candidates: usize,
 }
+
+#[derive(Serialize, Clone, PartialEq)]
+pub struct TrustTarget(Text, i32, #[serde(skip)] u16);
 
 /// 局面和它往后的潮汐表的读数。
 pub fn metrics(state: &GameState, tide: &[TideEntry]) -> Metrics {
@@ -56,7 +59,7 @@ pub fn metrics(state: &GameState, tide: &[TideEntry]) -> Metrics {
             .districts
             .iter()
             .filter(|d| d.owned > 0)
-            .map(|d| (cy.district(d.id).name.clone(), d.trust_target))
+            .map(|d| TrustTarget(cy.district(d.id).name.clone(), d.trust_target, d.id))
             .collect(),
         unhoused: calc.districts.iter().map(|d| d.unhoused).sum(),
         housing: calc.districts.iter().map(|d| d.housing).sum(),
@@ -87,7 +90,7 @@ pub enum Kind {
     LostTiles,
     Alerts,
     /// 这个街区的信任目标。
-    TrustTarget(Text),
+    TrustTarget(u16, Text),
     Housing,
     Unhoused,
     Talent,
@@ -195,11 +198,11 @@ pub fn changes(a: &Metrics, b: &Metrics) -> Vec<Change> {
             better: b.alerts < a.alerts,
         });
     }
-    for (name, ta) in &a.trust_targets {
-        if let Some((_, tb)) = b.trust_targets.iter().find(|(n, _)| n == name) {
+    for TrustTarget(name, ta, id) in &a.trust_targets {
+        if let Some(TrustTarget(_, tb, _)) = b.trust_targets.iter().find(|n| &n.0 == name) {
             if ta != tb {
                 out.push(Change {
-                    kind: Kind::TrustTarget(name.clone()),
+                    kind: Kind::TrustTarget(*id, name.clone()),
                     before: Value::Count(*ta as i64),
                     after: Value::Count(*tb as i64),
                     better: tb > ta,
@@ -207,10 +210,10 @@ pub fn changes(a: &Metrics, b: &Metrics) -> Vec<Change> {
             }
         }
     }
-    for (name, tb) in &b.trust_targets {
-        if !a.trust_targets.iter().any(|(n, _)| n == name) {
+    for TrustTarget(name, tb, id) in &b.trust_targets {
+        if !a.trust_targets.iter().any(|n| &n.0 == name) {
             out.push(Change {
-                kind: Kind::TrustTarget(name.clone()),
+                kind: Kind::TrustTarget(*id, name.clone()),
                 before: Value::Absent,
                 after: Value::Count(*tb as i64),
                 better: true,

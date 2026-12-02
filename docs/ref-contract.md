@@ -81,6 +81,7 @@
 - 每段 `{text, ref?}`。各段的 `text` 拼起来**逐字等于**旁边的纯文字（测试拴着）。
 - 提到的东西写在一对括号里时（`〔〕` `「」` `[]` `【】`），括号算进这一段的 `text`；客户端画元件时可以丢掉括号。
 - 字符串字段 `x` 旁边是 `x_segs: Seg[]`；字符串数组 `xs` 旁边是 `xs_segs: (Seg[] | null)[]`，和 `xs` 对齐，这一项没提到东西时为 `null`。没提到任何东西的句子不带 `_segs`。
+- 数组里的元组也照原有位置对齐：如 `trust_factors` 的 `[名字, 数值]`，对应的分段项是 `[Seg[], null]`；名字没提到可打开的对象时整项是 `null`。
 - 这条规矩是**通用的**：任何字段只要它的句子提到了东西，出口就自动加 `_segs`，不为哪个字段、哪种东西写特例。
 
 ### 怎么做到的（引擎内部）
@@ -192,13 +193,10 @@
 - 队员状态（`OpView.status`）、小队在等（`WaitView.text`）、驻守候选的“忙”（`GarrisonOption.busy`）：小队、格子、队员。
 - 词条卡里反应表的行（`when`、`effects`、`line`）、敌人规则、族的“惯用”：标签。
 
-还没接（下一批）：
-
-- 提示和章末（`hint.text`、`chapter_end.text`）：文字写在内容的文字文件里，名字直接写成字（`content.json` 里有 4 处 `〔名字〕`），要先把这些名字改成参数。
-- 预演的 `Delta.label`（资源名、街区名）、`links.rs`（联动：`Carrier.line`、`Links.verdict`、`TileRow.line`）、`routine.rs`（本局套路）、`impact.rs`（研究影响）的句子：这几块的名字字段也还没加引用。
-- 错误提示（命令被拒的原因，`command_json` 的 `error`）：命令会改局面，没放进开关里。
-- 文字版会话协议的观察（`agent_cli session … --json` 的 `text`）：观察结构没动，`protocol` 不变。
-- `view.trust_factors`（元组里的名字）、`RiftView.resident`（只是一句描述）。
+- 提示和章末（`hint.text`、`chapter_end.text`）：模板以 `{种类.编号.name}` 引入内容名称，短名可用 `.short`，同一句话写进事件时也走同一个模板。内容中反应牌和它的反应同名，模板用 `{tag.编号.name|reaction.编号.name}` 指向反应牌，同时只翻译一次名字。
+- 试运行（`Delta.label`、格子清单）、联动（`Carrier.line`、`Links.verdict`、`TileRow.line`）、本局套路和研究影响的句子。
+- 命令被拒的原因（`command_json.error`）和文字版会话的观察正文（`agent_cli session … --json` 的 `text`）；会话只加可选字段，`protocol` 不变。
+- `view.trust_factors`（目前能引用的因子是告急，其他泛称保留纯文字）和 `RiftView.resident`（裂隙定义指定的职阶）。
 
 ## 七、客户端怎么接
 

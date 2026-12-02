@@ -103,6 +103,7 @@ visits.jsonl 的一行：
 ```
 
 - `need`：`act` 普通回访；`scores` 这次要先给上一个阶段打分（`score_dims` 列出维度）；`done` 已结束，不再接受行动。
+- `text_segs`（可选）：观察正文提到可打开的对象时，给一份[引用分段](ref-contract.md)。拼接每段的 `text` 就是原来的 `text`；只增加可选字段，`protocol` 仍为 2。
 - `menu[].id`：由命令内容算出的短哈希，同一局面下稳定。不用序号，因为序号会随局面变化，旧序号可能执行到别的命令；旧 id 只会被拒绝。
 - `text` 用会话的语言（`lang`）渲染，玩家看到的文字全部来自 `locales/`。结构化字段（`menu[].cmd`、`summary`）给程序用。
 
@@ -183,6 +184,8 @@ cargo run --profile fast --example eval -- run greedy --seeds 8 --hours 168 --se
 重放后的存档指纹和 final.json 不一致，或者 final.json 有 `view_sha` 而重放后的局面指纹和它不一致，或者日志里有命令被引擎拒绝（或者日志里有晚于 final.json `t` 的命令），说明游戏在会话之后改过：这个会话标为过期，只输出 `llm.feel.*`、`llm.score.*`，不输出对局指标和 `llm.delight_given_*`、`llm.delight_lift`、`llm.invalid`，并打印警告。每个重放的会话都写 `session.stale`：过期为 1，否则为 0（机器人写的会话也有），汇总多个会话时据此看出哪些过期。
 
 `eval session` 每个会话打印一行，带重放后的存档指纹和局面指纹。
+
+新记录用不带引用分段的局面数据算 `view_sha`，仅增加 `_segs` 或观察的 `text_segs` 不算游戏变更。重放也识别仍能逐字节对上的旧网页视图指纹（包括接 #23 引用前的视图）；不因为格式变了就接受不相等的指纹。
 
 补记指纹：`eval session DIR… --bless`（不限一个玩家，不算指标）。它只在一个指纹还对得上的时候重记另一个，其余的原样不动并列出来，有不动的就以非零状态退出：
 

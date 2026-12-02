@@ -1232,7 +1232,7 @@ fn more_terms(state: &GameState) -> Vec<Term> {
             &d.id,
             d.name.clone(),
             d.icon.clone(),
-            d.desc.clone(),
+            d.desc_said(),
         );
         t.see = tag_terms(&w);
         t.see.extend(tag_terms(&r));
