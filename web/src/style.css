@@ -1592,7 +1592,7 @@ button.list-item:hover { background: var(--panel-3); }
 .work { background: none; box-shadow: 4px 4px 0 var(--hard); animation: line-in 0.16s steps(3) both; }
 .sheet-head { padding: 0 0 6px; border-bottom: 2px solid var(--line-2); gap: 6px; }
 .sheet-head h2 { font-size: 19px; }
-.work-body { margin: 0 -6px; padding: 0 6px; }
+.work .work-body { margin: 0 -6px; padding: 0 6px; }
 .pane { padding: 10px 0 20px; }
 .work .work-tabs { display: flex; gap: 6px; padding: 8px 0 0; background: none; border: 0; }
 .work .work-tabs[hidden] { display: none; }

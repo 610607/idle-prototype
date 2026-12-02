@@ -9,6 +9,7 @@ import { CarryIO, DefendGives, DefendLine, DiagnosisLine, FacilityChip, KinChip,
 import { reactionRows } from './Floats';
 import { sortieLine, sortieTarget, startPlan } from './Plan';
 import { heldTiles } from './Lens';
+import { PRIMARY, usePrimary } from './primary';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -303,9 +304,25 @@ function FragmentKV({ k, v }: { k: React.ReactNode; v: React.ReactNode }) {
 }
 
 /** Confirm block with a dry-run preview: the engine says what changes before the player commits. */
-function Confirm({ cmd, label, danger, okText, onDone }: { cmd: Command; label: string; danger?: boolean; okText?: string; onDone?: () => void }) {
+/** A command with a preview first. `rank`: it is the panel's main action (primary.ts) and goes to the
+ *  red key; the preview stays here. */
+function Confirm({ cmd, label, danger, okText, onDone, rank }: { cmd: Command; label: string; danger?: boolean; okText?: string; onDone?: () => void; rank?: number }) {
   const { game, run } = useCtx();
   const [dry, setDry] = useState<DryRun | null>(null);
+  const go = () => {
+    if (run(cmd, okText)) onDone?.();
+  };
+  const shown = usePrimary(rank !== undefined ? { label, run: go, disabled: dry !== null && !dry.ok, why: dry && !dry.ok ? dry.error : undefined } : null, rank ?? 0);
+  if (shown)
+    return dry ? (
+      <DryRunView dry={dry} />
+    ) : (
+      <div className="row wrap">
+        <button className="btn small" onClick={() => setDry(game.dryRun(cmd))}>
+          <Icon id="tide" size={14} /> {tr('tile.confirm.preview')}
+        </button>
+      </div>
+    );
   return (
     <div className="stack">
       {dry ? <DryRunView dry={dry} /> : null}
@@ -335,12 +352,15 @@ function ClaimBlock({ t }: { t: TileView }) {
   // The claim line says whether the tile holds once claimed, and who holds it if nobody stationed would.
   const line = view.pending.find((p) => p.kind === 'claim' && p.tile === t.i);
   const guard = line?.op !== undefined ? view.operatives.find((o) => o.id === line.op) : undefined;
+  // The claim the panel leads with (with the guard the line names, when there is one) is the red key.
+  const claim = useClaim(t.i, guard?.id);
+  const shown = usePrimary({ label: guard ? tr('tile.claim.button_guard', { name: guard.name }) : tr('tile.claim.button'), run: claim, disabled: !dry.ok, why: dry.ok ? undefined : dry.error }, PRIMARY.claim);
   return (
     <div className="card striped good">
       <Section title={t.terrain === 'rift' ? tr('tile.claim.title_rift') : tr('tile.claim.title')} icon="check" tone="good" hint={tr('tile.claim.hint')}>
         <div className="row wrap" style={{ gap: 8 }}>
-          {guard && <ClaimButton tile={t.i} ok={dry.ok} guard={guard.id} label={tr('tile.claim.button_guard', { name: guard.name })} />}
-          <ClaimButton tile={t.i} ok={dry.ok} label={tr('tile.claim.button')} plain={!!guard} />
+          {guard && !shown && <ClaimButton tile={t.i} ok={dry.ok} guard={guard.id} label={tr('tile.claim.button_guard', { name: guard.name })} />}
+          {guard || !shown ? <ClaimButton tile={t.i} ok={dry.ok} label={tr('tile.claim.button')} plain={!!guard} /> : null}
           {(t.enclave_price ?? view.claim_price) ? (
             <span className="row small" style={{ gap: 6 }}>
               <span className="muted">{tr(t.enclave_price ? 'tile.claim.price_enclave' : 'tile.claim.price')}</span>
@@ -358,13 +378,20 @@ function ClaimBlock({ t }: { t: TileView }) {
   );
 }
 
-function ClaimButton({ tile, ok, guard, label, plain }: { tile: number; ok: boolean; guard?: number; label: string; plain?: boolean }) {
+/** Claim a tile (with a guard posted). Once claimed there is nothing left to do here until building
+ *  opens: the actions are put away so the flip on the map is what the eye lands on. */
+function useClaim(tile: number, guard?: number): () => void {
   const { run, view, selectTile } = useCtx();
   const cmd = guard === undefined ? { cmd: 'claim' as const, tile } : { cmd: 'claim' as const, tile, garrison: guard };
+  return () => {
+    if (run(cmd, tr('tile.claim.done')) && !view.facilities) selectTile(null);
+  };
+}
+
+function ClaimButton({ tile, ok, guard, label, plain }: { tile: number; ok: boolean; guard?: number; label: string; plain?: boolean }) {
+  const claim = useClaim(tile, guard);
   return (
-    // Once claimed there is nothing left to do here until building opens: put the actions away
-    // so the flip on the map is what the eye lands on.
-    <button className={plain ? 'btn' : 'btn primary'} disabled={!ok} onClick={() => run(cmd, tr('tile.claim.done')) && !view.facilities && selectTile(null)}>
+    <button className={plain ? 'btn' : 'btn primary'} disabled={!ok} onClick={claim}>
       {label}
     </button>
   );
@@ -392,7 +419,7 @@ function AlertBlock({ t }: { t: TileView }) {
             </button>
           </div>
         ) : null}
-        <Confirm cmd={{ cmd: 'counter', tile: t.i }} label={tr('tile.alert.counter')} okText={tr('tile.alert.counter_done')} />
+        <Confirm cmd={{ cmd: 'counter', tile: t.i }} label={tr('tile.alert.counter')} okText={tr('tile.alert.counter_done')} rank={PRIMARY.counter} />
       </Section>
     </div>
   );
@@ -562,6 +589,17 @@ function BuildBlock({ t }: { t: TileView }) {
   };
   const usageName =
     current === 'housing' ? tr('tile.build.housing') : current === 'none' ? tr('tile.build.empty') : facilities.find((f) => f.id === current)?.name ?? current;
+  const build = () => {
+    if (pick && run({ cmd: 'build', tile: t.i, facility: pick === 'housing' ? null : pick }, tr('tile.build.done'))) {
+      setPick(null);
+      setDry(null);
+    }
+  };
+  // The panel's main actions go to the red key: 建造 once a building is picked, else 升级.
+  const buildShown = usePrimary(pick && dry ? { label: tr('tile.build.confirm'), run: build, disabled: !dry.ok, why: dry.ok ? undefined : dry.error } : null, PRIMARY.pick);
+  const up = t.upgrade && !t.alert && t.upgrade.cost && t.upgrade.needs_tier === undefined ? t.upgrade : null;
+  const upgrade = () => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'));
+  const upShown = usePrimary(up ? { label: tr('tile.upgrade.button', { pct: up.next_pct }), run: upgrade, disabled: !up.affordable, why: up.affordable ? undefined : game.dryRun({ cmd: 'upgrade_building', tile: t.i }).error } : null, PRIMARY.upgrade);
   return (
     <Section
       title={tr('tile.build.title')}
@@ -583,8 +621,13 @@ function BuildBlock({ t }: { t: TileView }) {
           {t.upgrade.cost ? (
             t.upgrade.needs_tier !== undefined ? (
               <span className="small muted">{tr('tile.upgrade.needs', { tier: t.upgrade.needs_tier })}</span>
+            ) : upShown ? (
+              // 升级 is on the red key; its price stays here
+              <span className="row small" style={{ gap: 6 }} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
+                <Cost cost={t.upgrade.cost} have={view.resources} />
+              </span>
             ) : (
-              <button className="btn small" disabled={!t.upgrade.affordable} onClick={() => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'))} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
+              <button className="btn small" disabled={!t.upgrade.affordable} onClick={upgrade} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
                 <span className="row" style={{ gap: 6 }}>
                   {tr('tile.upgrade.button', { pct: t.upgrade.next_pct })}
                   <Cost cost={t.upgrade.cost} have={view.resources} />
@@ -668,18 +711,12 @@ function BuildBlock({ t }: { t: TileView }) {
         <div className="card flat" style={{ marginTop: 8 }}>
           <DryRunView dry={dry} />
           <div className="row" style={{ marginTop: 8 }}>
-            <button
-              className="btn primary"
-              disabled={!dry.ok}
-              onClick={() => {
-                if (run({ cmd: 'build', tile: t.i, facility: pick === 'housing' ? null : pick }, tr('tile.build.done'))) {
-                  setPick(null);
-                  setDry(null);
-                }
-              }}
-            >
-              {tr('tile.build.confirm')}
-            </button>
+            {/* 建造 itself is the red key at the bottom right (primary.ts); here only the way back */}
+            {buildShown ? null : (
+              <button className="btn primary" disabled={!dry.ok} onClick={build}>
+                {tr('tile.build.confirm')}
+              </button>
+            )}
             <button className="btn ghost" onClick={() => setPick(null)}>
               {tr('tile.build.cancel')}
             </button>
@@ -785,19 +822,18 @@ function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
   const good = line.tone === 'good';
   // 预演里“护盾撑过的回合”: the fight here ended rounds with a foe still behind its shield.
   const shield = p.steps.find((x) => x.tile === tile.i && (x.shield_rounds ?? 0) > 0);
+  // The tile stays selected: the fight plays on it, and its claim shows up here after.
+  const go = () => run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, out ? tr('plan.done_queued', { squad: s.name }) : tr('plan.done_once', { squad: s.name }));
+  // The first squad's 出击一趟 is the panel's main action (the red key); the others stay here.
+  const shown = usePrimary({ label: tr('tile.enemy.dispatch', { name: s.name }), run: go, disabled: !p.ok, why: p.ok ? undefined : line.text }, PRIMARY.sortie);
   return (
     <div className="dispatch-row">
       <div className="row wrap" style={{ gap: 6 }}>
-        <button
-          className={'btn' + (good && !out ? ' primary' : '')}
-          disabled={!p.ok}
-          onClick={() => {
-            // The tile stays selected: the fight plays on it, and its claim shows up here after.
-            run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, out ? tr('plan.done_queued', { squad: s.name }) : tr('plan.done_once', { squad: s.name }));
-          }}
-        >
-          <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.name })}
-        </button>
+        {shown ? null : (
+          <button className={'btn' + (good && !out ? ' primary' : '')} disabled={!p.ok} onClick={go}>
+            <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.name })}
+          </button>
+        )}
         <button className="btn" onClick={() => startPlan(setPlan, s, tile.i)}>
           {tr('plan.to_here')}
         </button>

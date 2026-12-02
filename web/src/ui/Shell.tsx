@@ -13,6 +13,7 @@ import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
 import { ChapterEndLine, HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
 import { useLayer } from './layers';
+import { usePrimaryShown } from './primary';
 import { TilePanel, TileTagsBrief } from './TileSheet';
 import { PassById, Term, useGlossary } from './Term';
 import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
@@ -624,6 +625,8 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     () => (target && squad && tile ? game.previewSortie(squad.id, [tile.i], false) : null),
     [game, target, squad?.id, tile?.i, view.revision, view.time], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // The tile's panel open: its main action takes the red key (primary.ts).
+  const primary = usePrimaryShown();
   // Nothing selected, nothing to do here: the bar appears with a tile.
   if (!tile) return null;
   let text: ReactNode;
@@ -642,7 +645,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     ) : null;
     tone = dry.ok ? 'good' : 'wait';
     button = (
-      <button className="bar-go" disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
+      <button className="bar-go" data-primary disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
         {t('shell.bar.claim_go')}
       </button>
     );
@@ -659,6 +662,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
         </button>
         <button
           className="bar-go"
+          data-primary
           disabled={!preview.ok}
           onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, out ? t('plan.done_queued', { squad: squad.name }) : t('plan.done_once', { squad: squad.name }))}
         >
@@ -677,13 +681,25 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
         : t('shell.bar.building', { tile: tile.label, name });
     sub = name ? <BuildingPass tile={tile.i} /> : <TileTagsBrief tile={tile.i} />
     button = (
-      <button className="bar-go" onClick={onMore}>
+      <button className="bar-go" data-primary onClick={onMore}>
         {t('shell.bar.open')}
       </button>
     );
   } else {
     text = t('shell.bar.tile', { tile: tile.label });
     sub = !tile.revealed ? t('tile.overview.fog') : tile.terrain === 'barrier' ? t('tile.overview.barrier') : tile.claimable && view.pace ? t('tile.dispatch.claim_first') : <TileTagsBrief tile={tile.i} />;
+  }
+  if (more) {
+    // The panel is open: the red key is the panel's main action, or nothing (the panel has none).
+    button = primary ? (
+      <button className="bar-go" data-primary disabled={primary.disabled} onClick={primary.run}>
+        {primary.label}
+      </button>
+    ) : null;
+    if (primary?.disabled && primary.why) {
+      sub = primary.why;
+      tone = 'warn';
+    }
   }
   return (
     <div className={'actionbar ' + tone}>
@@ -902,9 +918,10 @@ export function Dock({
             <TilePanel key={tile} tile={tile} onClose={() => setMore(false)} />
           </div>
         ) : null}
-        {plan || lens ? null : <ChapterEndLine />}
-        {plan || lens ? null : <ActivityLine />}
-        {plan || lens ? null : <TodoLine />}
+        {/* the tile's panel open: it takes the room the lines above the bar had */}
+        {plan || lens || sheet ? null : <ChapterEndLine />}
+        {plan || lens || sheet ? null : <ActivityLine />}
+        {plan || lens || sheet ? null : <TodoLine />}
         {routeEditor ?? <ActionBar more={more} onMore={() => (tile === null ? selectTile(null) : setMore((m) => !m))} />}
       </div>
       <NavKeys items={items} current={current} onGo={onGo} badge={badge} />

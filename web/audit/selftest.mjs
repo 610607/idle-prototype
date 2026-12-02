@@ -266,6 +266,27 @@ try {
   const dead = real && !(await opens('#audit-bad-d [data-term]'));
   expect('8 同一概念同一元件：裸写的标签名', has(fs, 'term', (f) => f.kind === 'bare' && f.name === tagName));
   expect('8 同一概念同一元件：点不开的词条元件', dead);
+  await p.evaluate(() => document.getElementById('audit-bad-d')?.remove());
+
+  // 9 主操作在首屏：地块面板里挑一样建筑，底栏红键变成“建造”且不报；坏例子是面板底下要滚动才看得到的主操作
+  const plot = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.terrain === 'city')?.i ?? null);
+  await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), plot);
+  await p.waitForTimeout(100);
+  await p.click('.bar-plus');
+  await p.waitForTimeout(100);
+  await p.locator('.more-sheet .list > button.list-item').first().click({ position: { x: 14, y: 14 } });
+  await p.waitForTimeout(100);
+  const label = await p.evaluate(() => document.querySelector('.bar-go[data-primary]')?.textContent ?? '');
+  const okScan = await scan(p);
+  await p.evaluate(() => {
+    const box = document.createElement('div');
+    box.id = 'audit-bad-f';
+    Object.assign(box.style, { position: 'fixed', left: '20px', top: '100px', width: '200px', height: '120px', overflow: 'auto', background: '#e5d8bc', zIndex: 999 });
+    box.innerHTML = '<div style="height: 400px"></div><button data-primary style="height: 40px">巡检自检主操作</button>';
+    document.body.appendChild(box);
+  });
+  fs = await scan(p);
+  expect('9 主操作在首屏：要滚动才看得到的主操作', has(fs, 'primary', (f) => f.text.includes('巡检自检')) && !has(okScan, 'primary', () => true) && label.length > 0, `挑了建筑后红键是「${label}」`);
   await ctx.close();
 } finally {
   await browser.close();

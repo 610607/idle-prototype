@@ -176,7 +176,7 @@ export function PlanBar() {
         {out ? <div className="small warn">{t('plan.busy', { squad: squad.name })}</div> : null}
       </div>
       <div className="plan-acts">
-        <button className="bar-go" disabled={!once?.ok} onClick={goOnce}>
+        <button className="bar-go" data-primary disabled={!once?.ok} onClick={goOnce}>
           {t('plan.go_once')}
         </button>
         <button className="bar-go alt" disabled={!lp?.ok || !p.anchors.length} onClick={goLoop} title={pv?.loopBlocked ?? undefined}>

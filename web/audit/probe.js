@@ -356,6 +356,34 @@
     return list.length;
   }
 
+  // ---------------------------------------------------------------- 9 主操作在首屏
+  /** 当前面板的主操作（data-primary：底栏右下的红色主按钮）不滚动就完整看得见、点得到：在屏幕里、
+   *  没被滚动区裁掉、中心点真点中它、上面没有别的东西画着。 */
+  function primary(out) {
+    for (const el of document.querySelectorAll('[data-primary]')) {
+      if (!shown(el) || el.closest(DEBUG)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const base = { check: 'primary', where: where(el), text: textOf(el) };
+      if (r.left < -1 || r.top < -1 || r.right > VW() + 1 || r.bottom > VH() + 1) {
+        out.push({ ...base, kind: 'offscreen', detail: '主操作有一部分在屏幕外，要滚动才点得到' });
+        continue;
+      }
+      const v = visiblePart(el, r);
+      if (!v || (v.r - v.l) * (v.b - v.t) < r.width * r.height * 0.95) {
+        out.push({ ...base, kind: 'clipped', detail: '主操作被滚动区裁掉了一截，要滚动才点得到' });
+        continue;
+      }
+      const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+      const hit = document.elementFromPoint(x, y);
+      forcePointer(true);
+      const top = topPainter(x, y);
+      forcePointer(false);
+      if (!related(hit, el) || (top && !related(top, el)))
+        out.push({ ...base, kind: 'covered', detail: `主操作被 ${where(related(hit, el) ? top : hit)} 挡住`, by: where(related(hit, el) ? top : hit) });
+    }
+  }
+
   // ---------------------------------------------------------------- 3 没被裁
   function clip(texts, out) {
     const de = document.documentElement;
@@ -394,6 +422,10 @@
           }
           if (/auto|scroll/.test(s.overflowX)) ax = false;
           if (/auto|scroll/.test(s.overflowY)) ay = false;
+          // 有意截断（省略号、行数截断）的元素已经把多出来的字藏起来了：外面的容器和屏幕边裁到的
+          // 只是这些藏起来的字，不再往外查这条轴。
+          if (intended && s.overflowX !== 'visible') ax = false;
+          if (intended && s.webkitLineClamp && s.webkitLineClamp !== 'none') ay = false;
         }
       }
       // 视口外：固定定位的或页面不滚动时，伸出视口的字看不到。
@@ -539,6 +571,7 @@
       const n = reach(out);
       clip(texts, out);
       layers(texts, out);
+      primary(out);
       if (opts.terms) terms(topTexts, out, looks);
       shot = null;
       return { findings: out, looks, texts: texts.length, clickables: n };

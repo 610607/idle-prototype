@@ -483,6 +483,13 @@ async function walkScene(scene, vp) {
       if (await openPanel()) {
         await snap(job, scene, 'tile-panel', { terms: true });
         await termClicks(job, scene, 'tile-panel');
+        // 面板里挑一样要建的：主操作（建造）该在首屏的红色主按钮上（第 9 条）
+        const opt = page.locator('.more-sheet .list > button.list-item').first();
+        if (await opt.count()) {
+          await opt.click({ position: { x: 14, y: 14 } });
+          await pause(job, 80);
+          await snap(job, scene, 'tile-panel+pick');
+        }
         await home(job);
         await popoverRules(job, scene, 'tile-panel', async () => (await sel(), openPanel()));
         // 面板里点开词条卡：Escape 只该关卡
@@ -748,6 +755,7 @@ const NAMES = {
   error: '6 不报错',
   popover: '7 弹层的规矩',
   term: '8 同一概念同一元件',
+  primary: '9 主操作在首屏',
 };
 let baseline = {};
 try {
