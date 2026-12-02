@@ -203,6 +203,7 @@
   "view.impact.idle.no_fight": "{squad}：眼下没有要打的仗，看不出影响",
   "view.impact.idle.steady": "{squad}打{tile}：本来就稳稳拿下，看不出差别",
   "view.impact.idle.quiet": "{squad}打{tile}：这一仗里它没起作用",
+  "view.impact.idle.no_gain": "{squad}打{tile}：结果只有细小的起伏，看不出明显的好处",
   "view.impact.idle.tag": "{squad}现在用不上：缺一个能给敌人挂{tag}的人",
   "view.impact.idle.any_tag": "{squad}现在用不上：队里没人能给敌人挂标签",
   "view.impact.idle.pair": "{squad}现在用不上：队里凑不齐任何一种反应的两个标签",

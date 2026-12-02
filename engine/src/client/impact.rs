@@ -81,6 +81,7 @@ fn idle_text(squad: &str, tile: &str, why: Idle) -> String {
         Idle::NoFight => t!("view.impact.idle.no_fight", squad = squad),
         Idle::Steady => t!("view.impact.idle.steady", squad = squad, tile = tile),
         Idle::Quiet => t!("view.impact.idle.quiet", squad = squad, tile = tile),
+        Idle::NoGain => t!("view.impact.idle.no_gain", squad = squad, tile = tile),
         Idle::Unmet(Unmet::Tag { tag }) => {
             t!("view.impact.idle.tag", squad = squad, tag = tag.name())
         }

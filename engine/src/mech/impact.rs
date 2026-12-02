@@ -12,6 +12,7 @@
 use serde::Serialize;
 
 use crate::data::board;
+use crate::data::sentence::Sentence;
 use crate::mech::battle;
 use crate::mech::report::{BattleReport, Side, UnitSpec};
 use crate::mech::routes;
@@ -84,14 +85,20 @@ pub struct Change {
 /// 两场之间变化最明显的读数：输赢变了先说输赢；都输时打掉的波数变了先说波数；其余的（掉血、
 /// 回合、伤害、反应次数）挑变化比例最大的一项（同样大取前面的）。都没变时没有。剩下的血看掉了
 /// 多少、不看百分比：加生命上限的学说会让百分比变低；只有别的都没变时才看百分比。
-pub fn headline(a: &Fight, b: &Fight) -> Option<Change> {
+///
+/// `gain` 为真时这次改动只加不减（[`pure_gain`]）：只从变好的读数里挑，一项都没变好就没有头条。
+/// 只加不减的改动在确定的战斗里也会让某一项读数偶然变差（多扛几下、出手的先后挪了一格，打出的
+/// 伤害反而少了），那是次要读数的抖动，不是这次改动的方向，报成“变差”会误导（issue 5）。
+pub fn headline(a: &Fight, b: &Fight, gain: bool) -> Option<Change> {
     let ch = |reading, before: i64, after: i64, up_is_good: bool| {
-        (before != after).then_some(Change {
-            reading,
-            before,
-            after,
-            better: (after > before) == up_is_good,
-        })
+        (before != after)
+            .then_some(Change {
+                reading,
+                before,
+                after,
+                better: (after > before) == up_is_good,
+            })
+            .filter(|c| !gain || c.better)
     };
     if a.won != b.won {
         return ch(Reading::Win, a.won as i64, b.won as i64, true);
@@ -134,6 +141,45 @@ pub fn headline(a: &Fight, b: &Fight) -> Option<Change> {
         .or_else(|| ch(Reading::HpPct, a.hp_pct as i64, b.hp_pct as i64, true))
 }
 
+/// 一组句式（学说、装备、特质的效果）是不是“只加不减”：每一句都没有代价、只对自己这边，做的
+/// 每一步都是给自己这边加东西——属性只加不减、自己出手的伤害修正为正、给自己人治疗、给自己人加
+/// 护盾。挂标签、转化、开关规则这类会和别的东西碰出不同结果的，不算（说不准是加是减）。只读
+/// 句式的结构，不认内容 id。
+pub fn pure_gain(effects: &[Sentence]) -> bool {
+    use crate::data::condition::Qty;
+    use crate::data::sentence::{Cost, Modifier, Outcome, Rel, Who};
+    let ours = |r: &Rel| matches!(r, Rel::Main | Rel::Own | Rel::AllAllies);
+    let step = |o: &Outcome| match o {
+        Outcome::Modify(Modifier::Stats {
+            hp,
+            atk,
+            def,
+            spd,
+            pp,
+        }) => {
+            let v = [*hp, *atk, *def, *spd, *pp];
+            v.iter().all(|x| *x >= 0) && v.iter().any(|x| *x > 0)
+        }
+        Outcome::Modify(Modifier::Damage { bp, .. }) => *bp > 0,
+        Outcome::Heal { bp, to, .. } => *bp > 0 && ours(to),
+        Outcome::Add {
+            q: Qty::Shield,
+            n,
+            bp,
+            to,
+            ..
+        } => *n >= 0 && *bp >= 0 && (*n > 0 || *bp > 0) && ours(to),
+        _ => false,
+    };
+    !effects.is_empty()
+        && effects.iter().all(|s| {
+            matches!(s.who, Who::Own | Who::Side)
+                && s.cost == Cost::default()
+                && !s.then.is_empty()
+                && s.then.iter().all(step)
+        })
+}
+
 /// 对一支小队没影响的原因。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "idle", rename_all = "snake_case")]
@@ -146,6 +192,8 @@ pub enum Idle {
     Steady,
     /// 这一仗里它没起作用。
     Quiet,
+    /// 只加不减的改动，这一仗的读数有变化，但没有一项变好（次要读数的抖动，不报成变差）。
+    NoGain,
 }
 
 /// 一张牌对一支小队的影响。
@@ -234,18 +282,25 @@ pub fn research(state: &GameState) -> Vec<OfferImpact> {
             copy.reports.clear();
             copy.trace = None;
             copy.cycle.hold_doctrine(id);
+            let gain = crate::data::content()
+                .doctrine(id)
+                .is_some_and(|d| pure_gain(&d.effects));
             let squads = squads
                 .iter()
                 .zip(&before)
                 .map(|((sq, tile, party), b)| {
                     let after = tile.map(|t| fight(&copy, t, party));
                     let change = match (b, &after) {
-                        (Some(b), Some(a)) => headline(b, a),
+                        (Some(b), Some(a)) => headline(b, a, gain),
                         _ => None,
                     };
                     let idle = match (&change, b) {
                         (Some(_), _) => None,
                         (None, None) => Some(Idle::NoFight),
+                        // Readings moved, none for the better: a pure gain says so, not "worse".
+                        (None, Some(b)) if gain && after.as_ref().is_some_and(|a| a != b) => {
+                            Some(Idle::NoGain)
+                        }
                         (None, Some(b)) => Some(
                             routine::unmet(state, *sq, id)
                                 .map(Idle::Unmet)
@@ -417,6 +472,141 @@ mod tests {
         );
     }
 
+    /// 只加不减（按句式认出来的，不点名）的学说放进研究三选一：在几局随机地图和每个内置场景
+    /// 上，每支小队、它眼下可能要打的每一格，头条都不是“变差”（issue 5：选了纯增益条令，对比条
+    /// 却标红）。也照查只加不减的装备给空着手的人穿上。
+    #[test]
+    fn a_pure_gain_is_never_reported_worse() {
+        let c = crate::data::content();
+        let gains: Vec<String> = c
+            .doctrines
+            .iter()
+            .filter(|d| pure_gain(&d.effects))
+            .map(|d| d.id.clone())
+            .collect();
+        // Every flat stat doctrine with no minus in it is one (the classifier reads structure).
+        for d in &c.doctrines {
+            let flat = d.effects.iter().all(|e| {
+                matches!(crate::mech::attrs::Mod::of_effect(e),
+                    Some(crate::mech::attrs::Mod::Add { hp, atk, def, spd, pp })
+                        if [hp, atk, def, spd, pp].iter().all(|x| *x >= 0))
+            });
+            if flat {
+                assert!(gains.contains(&d.id), "{} is a flat gain", d.id);
+            }
+        }
+        assert!(gains.len() >= 3, "{gains:?}");
+        let items: Vec<&str> = c
+            .equipment
+            .iter()
+            .filter(|e| pure_gain(&e.effects))
+            .map(|e| e.id.as_str())
+            .collect();
+        let mut states: Vec<(String, GameState)> = (0..6u64)
+            .map(|seed| (format!("seed {seed}"), started(seed)))
+            .collect();
+        for name in crate::data::scene::names() {
+            let s = crate::mech::scene::build_named(name, 1_000_000_000, "test").unwrap();
+            states.push((name.to_string(), s));
+        }
+        let mut compared = 0;
+        for (name, mut s) in states {
+            if s.cycle.map.is_none() {
+                continue;
+            }
+            // Through the card itself (what the client shows).
+            s.cycle.research_offers = gains.clone();
+            for o in research(&s) {
+                for x in &o.squads {
+                    if let Some(ch) = x.change {
+                        assert!(ch.better, "{name}: {} reported worse: {x:?}", o.id);
+                    }
+                }
+            }
+            // Every fight a squad may face, not only the hardest one the card compares.
+            let cy = &s.cycle;
+            for sq in cy.manned_squads() {
+                let party: Vec<UnitSpec> = cy
+                    .member_ops(sq.id)
+                    .map(|o| crate::mech::operative::fielded(cy, o))
+                    .collect();
+                for t in targets(&s, sq.id) {
+                    let fight = |st: &GameState, party: &[UnitSpec]| {
+                        Fight::of(&battle::simulate(&routes::route_battle(
+                            st, party, t, false,
+                        )))
+                    };
+                    let before = fight(&s, &party);
+                    for id in &gains {
+                        let mut copy = s.clone();
+                        copy.cycle.hold_doctrine(id);
+                        let after = fight(&copy, &party);
+                        if let Some(ch) = headline(&before, &after, true) {
+                            assert!(ch.better, "{name} {id} at {t}: {ch:?}");
+                        }
+                        compared += 1;
+                    }
+                    // A pure-gain item on whoever has empty hands.
+                    for item in &items {
+                        let mut copy = s.clone();
+                        let Some(op) = copy
+                            .cycle
+                            .member_ops(sq.id)
+                            .find(|o| copy.cycle.equipment(o).is_none())
+                            .map(|o| o.id.0)
+                        else {
+                            continue;
+                        };
+                        let it = copy.cycle.stash(item);
+                        copy.cycle.equip(op, Some(it));
+                        let p2: Vec<UnitSpec> = copy
+                            .cycle
+                            .member_ops(sq.id)
+                            .map(|o| crate::mech::operative::fielded(&copy.cycle, o))
+                            .collect();
+                        let after = fight(&copy, &p2);
+                        if let Some(ch) = headline(&before, &after, true) {
+                            assert!(ch.better, "{name} {item} at {t}: {ch:?}");
+                        }
+                        compared += 1;
+                    }
+                }
+            }
+        }
+        assert!(compared > 50, "{compared}");
+    }
+
+    /// issue 5 的原样：研究页的复合护板那一类（只加生命和防御），对比条不报变差。没有守卫时，同一
+    /// 对读数里会挑出一项变差的次要读数。
+    #[test]
+    fn the_guard_drops_a_worse_minor_reading() {
+        let wiped = Fight {
+            won: false,
+            waves_cleared: 0,
+            total_waves: 1,
+            hp_pct: 0,
+            lost: 300,
+            dealt: 259,
+            rounds: 8,
+            reactions: 0,
+        };
+        let sturdier = Fight {
+            dealt: 218,
+            rounds: 9,
+            lost: 340,
+            ..wiped.clone()
+        };
+        assert!(!headline(&wiped, &sturdier, false).unwrap().better);
+        let c = headline(&wiped, &sturdier, true).unwrap();
+        assert!(c.better);
+        assert_eq!(c.reading, Reading::Rounds);
+        let only_worse = Fight {
+            rounds: 8,
+            ..sturdier.clone()
+        };
+        assert_eq!(headline(&wiped, &only_worse, true), None);
+    }
+
     #[test]
     fn the_headline_is_the_win_first() {
         let lost = Fight {
@@ -436,14 +626,14 @@ mod tests {
             waves_cleared: 2,
             ..lost.clone()
         };
-        assert_eq!(headline(&lost, &won).unwrap().reading, Reading::Win);
-        assert!(headline(&lost, &won).unwrap().better);
-        assert_eq!(headline(&won, &won), None);
+        assert_eq!(headline(&lost, &won, false).unwrap().reading, Reading::Win);
+        assert!(headline(&lost, &won, false).unwrap().better);
+        assert_eq!(headline(&won, &won, false), None);
         let more = Fight {
             lost: 50,
             ..won.clone()
         };
-        let c = headline(&won, &more).unwrap();
+        let c = headline(&won, &more, false).unwrap();
         assert_eq!((c.reading, c.before, c.after), (Reading::Lost, 70, 50));
         assert!(c.better);
     }
