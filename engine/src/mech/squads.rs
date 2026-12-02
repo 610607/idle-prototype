@@ -141,11 +141,11 @@ pub fn order(state: &mut GameState, squad: u32, anchors: &[u16], repeat: bool) -
         s.parked.clear();
         return Ok(());
     }
-    let members: Vec<u32> = state.cycle.members(squad).collect();
+    let members = crate::mech::routes::next_members(state, squad);
     if members.is_empty() {
         return Err(t!("err.squad_empty"));
     }
-    let route = crate::mech::routes::fill(state, squad, anchors, repeat)?;
+    let route = crate::mech::routes::fill_for(state, squad, &members, anchors, repeat)?;
     crate::mech::routes::validate(state, &members, &route)?;
     crate::mech::routes::exclusive(state, squad, &route, repeat)?;
     let cy = &state.cycle;
