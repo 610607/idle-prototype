@@ -606,7 +606,7 @@ fn replace_crew(state: &mut GameState, crew: &[OpSpec]) -> Result<(), String> {
 }
 
 /// 加一名队员（在名单最后，先上板凳）。
-fn recruit(state: &mut GameState, spec: &OpSpec) -> Result<u32, String> {
+pub(super) fn recruit(state: &mut GameState, spec: &OpSpec) -> Result<u32, String> {
     let op = person(state, spec)?;
     let id = op.id;
     state.cycle.admit(op);
@@ -645,6 +645,11 @@ pub(crate) fn place(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(),
         crate::mech::roster::garrison(state, id, Some(i))
             .map_err(|e| step("scene.guard", board::label(i), e))?;
     }
+    loadout(state, id, spec)
+}
+
+/// Apply the equipment, carried tags and wounds used for both scenes and sandbox fighters.
+pub(super) fn loadout(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(), String> {
     if let Some(x) = &spec.item {
         if x.is_empty() {
             state.cycle.unequip(id);

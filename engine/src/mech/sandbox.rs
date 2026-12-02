@@ -8,8 +8,8 @@ use crate::mech::battle;
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
 use crate::mech::report::BattleReport;
-use crate::mech::scene::{active, person, tile_of};
-use crate::mech::state::GameState;
+use crate::mech::scene::{active, loadout, recruit, tile_of};
+use crate::mech::state::{Cycle, GameState, Operative};
 use crate::t;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +39,19 @@ pub struct FightSpec {
     pub full_hp: bool,
 }
 
+fn fighter(cycle: &Cycle, op: &Operative, full_hp: bool) -> Option<crate::mech::report::UnitSpec> {
+    let health = op.fighter();
+    if health.down && !full_hp {
+        return None;
+    }
+    let mut unit = operative::fielded(cycle, op);
+    if !full_hp {
+        unit.damage = health.damage;
+    }
+    unit.start_tags.extend(health.tags.iter().copied());
+    Some(unit)
+}
+
 /// 战斗沙盘：给定双方直接打一场，出完整战报（逐条日志），不动局面。
 pub fn fight(state: &GameState, f: &FightSpec) -> Result<BattleReport, String> {
     active(state)?;
@@ -53,8 +66,9 @@ pub fn fight(state: &GameState, f: &FightSpec) -> Result<BattleReport, String> {
         s.tide_log = Some(vec![]);
         let mut out = Vec::new();
         for spec in &f.crew {
-            let op = person(&mut s, spec)?;
-            out.push(operative::spec(&op, None));
+            let id = recruit(&mut s, spec)?;
+            loadout(&mut s, id, spec)?;
+            out.extend(fighter(&s.cycle, s.op(id).unwrap(), f.full_hp));
         }
         out
     } else {
@@ -68,14 +82,7 @@ pub fn fight(state: &GameState, f: &FightSpec) -> Result<BattleReport, String> {
             }
         };
         cy.member_ops(squad)
-            .filter(|o| f.full_hp || !o.fighter().down)
-            .map(|o| {
-                let mut u = operative::fielded(cy, o);
-                if !f.full_hp {
-                    u.damage = o.fighter().damage;
-                }
-                u
-            })
+            .filter_map(|op| fighter(cy, op, f.full_hp))
             .collect()
     };
     if ours.is_empty() {
