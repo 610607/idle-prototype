@@ -297,7 +297,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 400; let
 .stop-line { background: var(--warn-bg); padding: 4px 6px; }
 
 /* the start screen: two ways to begin */
-.pane.start { max-width: 880px; margin: 0 auto; width: 100%; padding-top: 28px; }
+.pane.start { max-width: 880px; margin: 0 auto; width: 100%; padding: 28px 12px 24px; box-sizing: border-box; }
 .start-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .start-choice p { margin: 0; }
 .start-choice .btn { align-self: flex-start; }
@@ -1426,7 +1426,7 @@ b, strong { font-weight: 900; }
 :is(.p9-seal, .p9-bone, .btn, .bar-go, .tab, .op-tabs button):disabled { opacity: 0.45; cursor: not-allowed; transform: none; filter: none; }
 
 /* parchment: dark ink on light; every token a piece on it reads is re-scoped here */
-.work, .term-card, .menu-pop, .peek, .dialog, .actionbar, .plan-bar, .more-sheet, .route-mode-banner {
+.work, .term-card, .menu-pop, .peek, .dialog, .actionbar, .plan-bar, .more-sheet, .route-mode-banner, .start-choice {
   --bg: #d6c8a8; --bg-2: #cdbd9b; --panel: #e2d5b8; --panel-2: #ddcfae; --panel-3: #efe4ca; --panel-hi: #f2e8d0; --panel-hi-2: #f6eed9;
   --plate-head: #d1c19f; --sunk: #c9b893; --line: #a6957a; --line-2: #3a3028; --cell-off: #bfae8b;
   --ink: #171310; --ink-2: #4e4234; --ink-3: #786955; --steel: #786955; --steel-lt: #5e5240;
