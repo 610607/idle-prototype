@@ -819,9 +819,6 @@ export function Board() {
 
             {standing}
 
-            {/* squads on the move, fights played back on their tiles */}
-            <FightLayer game={game} view={view} />
-
             {/* the tile looked at, over whatever stands on it: its ground ring again, and a
                 seal-red marker over its head */}
             {(() => {
@@ -837,6 +834,10 @@ export function Board() {
                 </g>
               );
             })()}
+
+            {/* squads on the move, fights played back on their tiles (over the marker of the tile
+                looked at: a fight's words must not hide under it) */}
+            <FightLayer game={game} view={view} />
           </svg>
           {/* clear lettering over the pixels: the plan's numbered stops, the enemies' tag plates */}
           <div className="board-marks">

@@ -44,6 +44,18 @@ function readOffset(): number {
   }
 }
 
+/** Which game (`Game.generation`) each view was read from. */
+const viewGen = new WeakMap<View, number>();
+/** Whether two views were read from the same game (not one swapped in between: a scene, an
+ *  imported save), so comparing them says what happened. */
+export function sameGame(a: View, b: View): boolean {
+  return viewGen.get(a) === viewGen.get(b);
+}
+/** The game a view was read from (`Game.generation`). */
+export function gameOf(v: View): number {
+  return viewGen.get(v) ?? 0;
+}
+
 export class Game {
   private engine: WasmEngine;
   /** Debug fast-forward: seconds added to the wall clock. Stored with the save. */
@@ -51,6 +63,10 @@ export class Game {
   readonly content: ContentView;
   /** Balance numbers, for text that quotes them (never write them into components). */
   readonly balance: Balance;
+
+  /** Goes up each time the engine underneath is swapped for another game (a scene, an imported
+   *  save): views from before and after are not the same game, so nothing compares them. */
+  generation = 0;
 
   /** The game as it was saved, before catching up to now (a loaded game only): what the player
    *  left behind, for the summary of what happened while away. */
@@ -181,6 +197,7 @@ export class Game {
       const e = Game.sceneEngine(scene, Math.floor(Date.now() / 1000));
       this.engine.free();
       this.engine = e;
+      this.generation++;
       this.offset = 0;
       this.syncClock();
       this.persist();
@@ -231,6 +248,7 @@ export class Game {
     const v = JSON.parse(this.engine.view()) as View;
     // Locked blocks are absent; the forecast reads as empty.
     v.tide ??= [];
+    viewGen.set(v, this.generation);
     return v;
   }
 
@@ -303,6 +321,7 @@ export class Game {
       const e = WasmEngine.load(text.trim());
       this.engine.free();
       this.engine = e;
+      this.generation++;
       this.tick();
       this.persist();
       return null;

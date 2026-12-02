@@ -423,8 +423,9 @@ export function RowTags({ tags }: { tags: Tag[] }) {
   if (tags.length > 1 && cards.length && cards.every((d) => tags.includes(d.id))) return <AnyCardChip />;
   return (
     <>
-      {tags.map((x) => (
-        <TagChip key={x} tag={x} />
+      {/* a row can read the same tag twice (two neighbours of one kind) */}
+      {tags.map((x, k) => (
+        <TagChip key={`${x}:${k}`} tag={x} />
       ))}
     </>
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Game } from '../engine/client';
+import { gameOf, sameGame, type Game } from '../engine/client';
 import { t, tn, type Key } from '../i18n';
 import { board } from '../board';
 import { resKeys } from '../resources';
@@ -132,7 +132,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
 
   const refresh = useCallback(() => {
     const next = game.view();
-    celebrate(viewRef.current, next);
+    // Another game loaded in place (a scene, an imported save): its recruits and unlocks are not news.
+    if (sameGame(viewRef.current, next)) celebrate(viewRef.current, next);
     viewRef.current = next;
     setView(next);
     lastRefresh.current = Date.now();
@@ -369,8 +370,10 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
         ) : (
           <div className="main" data-mv={mobileView}>
             <div className="stage">
-              <Pills onGoal={() => goTab('hq')} />
-              <Board />
+              {/* another game loaded in place (a scene, an imported save) starts the gauges and
+                  the map afresh: no gains counted from the old game, the map on its own ground */}
+              <Pills key={`pills:${gameOf(view)}`} onGoal={() => goTab('hq')} />
+              <Board key={`board:${gameOf(view)}`} />
               {view.chapter_end ? (
                 <div className="stage-end">
                   <HintLine />

@@ -10,7 +10,7 @@
 // there before, a building put on a plot that used to be that building, a district's 专精 reaching
 // a new tier.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import type { Game } from '../engine/client';
+import { sameGame, type Game } from '../engine/client';
 import type { Glossary, GlossaryRow, Tag, View } from '../types';
 import { t } from '../i18n';
 import { fx, reducedMotion, type FxEvent } from './Fx';
@@ -196,7 +196,8 @@ export function BoardFloats({ scrollRef, point, half }: { scrollRef: RefObject<H
   useEffect(() => {
     const was = last.current;
     last.current = { game, view };
-    if (!was || was.game !== game || was.view.revision === view.revision || view.phase !== 'active' || was.view.phase !== 'active') return;
+    // Another game loaded in place (a scene, an imported save): nothing came into force.
+    if (!was || was.game !== game || !sameGame(was.view, view) || was.view.revision === view.revision || view.phase !== 'active' || was.view.phase !== 'active') return;
     for (const r of cityRises(was.view, view, g)) fx.emit(r);
   }, [game, view, g]);
 

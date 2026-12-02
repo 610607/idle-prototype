@@ -55,8 +55,8 @@ function Entry({ e: engine, formed }: { e: RoutineEntry; formed?: boolean }) {
       </div>
       {sides.length ? (
         <div className="stack small" style={{ gap: 2, marginTop: 4 }}>
-          {sides.map((s) => (
-            <Side key={s.tag.id} s={s} sep={sep} />
+          {sides.map((s, k) => (
+            <Side key={`${s.tag.id}:${k}`} s={s} sep={sep} />
           ))}
         </div>
       ) : null}
