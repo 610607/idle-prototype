@@ -8,7 +8,6 @@ export function StartScreen({ error, onStart }: { error: string | null; onStart:
     <div className="app">
       <header className="topbar">
         <span className="brand">
-          <span className="stamp">{t('app.brand.stamp')}</span>
           <h1>{t('app.brand.name')}</h1>
         </span>
       </header>

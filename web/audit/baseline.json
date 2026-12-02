@@ -29,12 +29,11 @@
   "term|bare|div.grow > div.row > b.ellipsis|operative": 80,
   "term|bare|div.list > button.row.clickable > span.grow|facility": 1,
   "term|bare|div.mapchoice > div.card.rivet.stack > div.small.muted|tag": 4,
-  "term|bare|div.menu-pop.res-pop > div.res-row > span.grow|resource": 92,
-  "term|bare|div.menu-pop.res-pop > div.res-row > span.grow|tag": 28,
+  "term|bare|div.menu-pop.res-pop > div.res-row > span.grow|resource": 120,
   "term|bare|div.next-item > div.row.wrap.small > b|tag": 22,
   "term|bare|div.next-item > div.row.wrap.small > span.grow.muted|facility": 12,
-  "term|bare|div.next-list > div.next-item > div.tiny.faint|resource": 24,
-  "term|bare|div.next-list > div.next-item > div.tiny.faint|tag": 15,
+  "term|bare|div.next-list > div.next-item > div.tiny.faint|resource": 26,
+  "term|bare|div.next-list > div.next-item > div.tiny.faint|tag": 13,
   "term|bare|div.next-list > div.next-item.ready > div.tiny.faint|resource": 2,
   "term|bare|div.niche-row > button.niche.filled.rar-0 > span.niche-name.ellipsis|operative": 24,
   "term|bare|div.niche-row > button.niche.filled.rar-1 > span.niche-name.ellipsis|operative": 40,
@@ -61,7 +60,7 @@
   "term|bare|div.squad-card > div.row.wrap.squad-pending > span.chip.good|operative": 4,
   "term|bare|div.squad-card > div.squad-head > div.small.muted.squad-status|operative": 2,
   "term|bare|div.squad-heal > span.row > b.small.ellipsis|operative": 2,
-  "term|bare|div.squad-heal > span.row > button.btn.small|tag": 1,
+  "term|bare|div.squad-heal > span.row > button.btn.small|resource": 1,
   "term|bare|div.stack > button.todo.go > span.ellipsis.grow|resource": 8,
   "term|bare|div.stack > div.card.flat > div.small.good|doctrine": 15,
   "term|bare|div.stack > div.card.flat > div.small.good|operative": 12,
@@ -75,6 +74,6 @@
   "term|bare|div.unit.enemy > div.row > span.grow.ellipsis|facility": 10,
   "term|bare|section.section.tone-elec > div.section-title > span.hint|resource": 24,
   "term|bare|section.section.tone-rust > div.section-title > span.hint|resource": 6,
-  "term|bare|span.med-line > span.stepper > span|tag": 26
+  "term|bare|span.med-line > span.stepper > span|resource": 26
  }
 }
