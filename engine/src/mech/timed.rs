@@ -2,8 +2,8 @@
 //!
 //! A definition may carry a sentence "every N seconds, …". It runs while at least one entity of
 //! that definition has a place in the cycle, at the instants the game clock reaches a whole
-//! multiple of N — the same grid the settlement uses, so nothing has to be saved and a long
-//! absence replays exactly the instants that second-by-second play would have had. The clock
+//! multiple of N on the cycle clock, which excludes offline pauses. Nothing has to be saved
+//! per sentence, and an uncapped absence replays the same instants as online play. The clock
 //! (`sim.rs`) asks [`next_after`] when the nearest such instant is and sends the clock event
 //! (`data::event::EventKind::Clock`) at every instant; the event bus (`mech/bus.rs`) finds the
 //! sentences due and hands each to [`apply`]. The grid arithmetic and "which definitions are on
@@ -24,6 +24,7 @@ pub const EVERY: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     name: "every",
     next: |s, _, t| next_after(&s.cycle, t),
     due: |s, _, t| next_after(&s.cycle, t - 1) == Some(t),
+    pause: None,
     step: clock,
 };
 
@@ -40,7 +41,8 @@ pub fn next_after(cy: &Cycle, t: i64) -> Option<i64> {
     if content().timed.is_empty() {
         return None;
     }
-    crate::rules::timed::next_after(crate::mech::bus::on_clock(cy).map(|(_, secs, _)| secs), t)
+    let periods = crate::mech::bus::on_clock(cy).map(|(_, secs, _)| secs);
+    crate::rules::timed::next_after(periods, t - cy.paused_secs).map(|at| at + cy.paused_secs)
 }
 
 /// Carry out one timed sentence that the clock event reached (`mech::bus::emit`).

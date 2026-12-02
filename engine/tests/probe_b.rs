@@ -222,3 +222,60 @@ fn a_long_absence_equals_second_by_second() {
         );
     }
 }
+
+#[test]
+fn a_fixed_maps_timed_sentence_keeps_its_phase_through_a_pause() {
+    let _ = data::overlay(include_str!("overlay/probe_b.json"));
+    let start = first_beat() - 1;
+    let mut initial =
+        Engine::new_map(3, start, "test", &data::start::start().tutorial_map).unwrap();
+    let map = content()
+        .map(initial.state.cycle.map.as_deref().unwrap())
+        .unwrap();
+    let tiles: Vec<_> = initial
+        .state
+        .cycle
+        .tiles()
+        .filter(|(_, t)| t.terrain == Terrain::City)
+        .map(|(i, _)| i)
+        .take(3)
+        .collect();
+    for (&tile, id) in tiles.iter().zip([METRONOME, TWIN_FAC, TWIN_FAC_B]) {
+        initial.state.cycle.annex(tile);
+        initial.state.cycle.tile_mut(tile).warden = 100;
+        initial.state.cycle.build(tile, id);
+    }
+    let capped_at = start + map.offline_cap_secs;
+    let resumed_at = capped_at + map.pace.hour_secs();
+    let save = initial.save();
+    let mut unpaused = Engine::load(&save).unwrap();
+    unpaused.advance(capped_at);
+    assert_eq!(
+        unpaused.state.cycle.building(tiles[1]),
+        Built::Facility(TWIN_FAC)
+    );
+    unpaused.advance(capped_at + 1);
+    assert_eq!(
+        unpaused.state.cycle.building(tiles[1]),
+        Built::Facility(TWIN_FAC_B)
+    );
+    let mut paused = Engine::load(&save).unwrap();
+    paused.advance(resumed_at);
+    assert_eq!(
+        paused.state.cycle.building(tiles[1]),
+        Built::Facility(TWIN_FAC)
+    );
+    let mut resumed = Engine::load(&paused.save()).unwrap();
+    let resumed_at = resumed_at + map.offline_cap_secs + 17;
+    resumed.advance(resumed_at);
+    assert_eq!(
+        resumed.state.cycle.building(tiles[1]),
+        Built::Facility(TWIN_FAC)
+    );
+    let mut resumed = Engine::load(&resumed.save()).unwrap();
+    resumed.advance(resumed_at + 1);
+    assert_eq!(
+        resumed.state.cycle.building(tiles[1]),
+        Built::Facility(TWIN_FAC_B)
+    );
+}

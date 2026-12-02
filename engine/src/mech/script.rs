@@ -255,6 +255,15 @@ pub fn next_tide_after(cy: &crate::mech::state::Cycle, t: i64) -> Option<i64> {
         .min()
 }
 
+/// 离线暂停时保留每场编排来潮离触发还有多久。
+pub fn pause_tides(state: &mut GameState, gap: i64) {
+    if let Some(script) = &mut state.cycle.script {
+        for tide in &mut script.tides {
+            tide.at += gap;
+        }
+    }
+}
+
 /// Scripted 来潮 due at `t` come in (tile order, after the map's own): each is fought like any
 /// surge on its tile; one held is done, one not held comes again `every` seconds later.
 pub fn tides(state: &mut GameState, calc: &crate::mech::economy::EconCalc, t: i64) {

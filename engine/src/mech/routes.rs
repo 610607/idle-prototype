@@ -1133,6 +1133,17 @@ pub const RETURN: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
                 .is_some_and(|x| x.end == t || x.found.iter().any(|f| f.at == t))
         })
     },
+    pause: Some(|state, gap| {
+        for squad in state.cycle.squads_mut() {
+            if let Some(trip) = squad.trip.as_mut() {
+                trip.start += gap;
+                trip.end += gap;
+                for found in &mut trip.found {
+                    found.at += gap;
+                }
+            }
+        }
+    }),
     step: |state, _, t| {
         let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
         for id in &ids {
