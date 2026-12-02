@@ -165,9 +165,10 @@ export class Game {
     return JSON.parse(WasmEngine.scenes()) as string[];
   }
 
-  /** Debug panel shown: dev builds always, otherwise once `?debug` was given. */
+  /** Debug panel shown: dev builds and trial builds (`VITE_DEBUG_PANEL=1` at build time) always,
+   *  otherwise once `?debug` was given. */
   static debugPanel(): boolean {
-    if (import.meta.env.DEV) return true;
+    if (import.meta.env.DEV || import.meta.env.VITE_DEBUG_PANEL === '1') return true;
     try {
       return localStorage.getItem(DEBUG_KEY) === '1';
     } catch {
