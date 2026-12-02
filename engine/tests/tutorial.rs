@@ -897,6 +897,18 @@ fn the_tutorial_has_room_for_one_formal_district() {
     assert!(zoning::set_formal(&mut e.state, ours[1], true).is_err());
 }
 
+#[test]
+fn tutorial_does_not_show_a_surge_direction_before_one_is_scheduled() {
+    let mut e = tutorial(0);
+    let i = hq(&e.state);
+    let v = e.view();
+    let tile = &v.tiles[i as usize];
+    assert!(tile.surge_source.is_some(), "HQ has a hostile neighbour");
+    assert!(v.tiles.iter().all(|tile| tile.surge_direction.is_none()));
+    let text = idle_engine::client::textui::term(&mut e, &board::label(i));
+    assert!(!text.contains("敌人入场"), "{text}");
+}
+
 /// Chapter three's end (`chapter3_eve`): the scripted tide comes when it said, the medic and the
 /// west's defences hold it, chapter four opens. Without anyone stationed and without the
 /// barricade and outpost it is lost, and it comes again until one is held.
@@ -917,6 +929,12 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     let tile = &json["tiles"][e10 as usize];
     assert_eq!(tile["surge_source"], at("E11"));
     assert_eq!(tile["surge_direction"], "south");
+    assert!(json["tiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .all(|(i, tile)| i == e10 as usize || tile.get("surge_direction").is_none()));
     assert!(json["tiles"][at("E11") as usize]
         .get("surge_direction")
         .is_none());
@@ -937,6 +955,7 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     e.advance(planned[0].at + 1);
     assert_eq!(e.state.cycle.stats.surges_held, 1);
     assert!(e.state.cycle.script.as_ref().unwrap().tides.is_empty());
+    assert!(e.view().tiles[e10 as usize].surge_direction.is_none());
     assert!(e.view().chapter_end.is_none());
     assert!(idle_engine::mech::script::fired(&e.state, "tide_held"));
     assert!(e.view().shows(idle_engine::data::unlocks::System::Craft));

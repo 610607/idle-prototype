@@ -2443,6 +2443,14 @@ pub fn build(
             let t = cy.tile(i);
             let is_border = border.contains(&i);
             let surge_source = is_border.then(|| world::surge_source(cy, i)).flatten();
+            let next_surge = is_border.then(|| {
+                let scripted = cy
+                    .script
+                    .as_ref()
+                    .and_then(|s| s.tides.iter().filter(|x| x.tile == i).map(|x| x.at).min());
+                crate::mech::defense::next_surge_after(&pace, i, state.time)
+                    .min(scripted.unwrap_or(i64::MAX))
+            });
             let rift = t.rift.as_ref().filter(|_| t.revealed).map(|r| {
                 let k = c.rift_kind(&r.kind);
                 RiftView {
@@ -2506,16 +2514,10 @@ pub fn build(
                 special_done: t.special_done,
                 natives: if t.revealed { t.natives } else { 0 },
                 danger_pct: if t.revealed { t.danger() / 100 } else { 100 },
-                next_surge: is_border.then(|| {
-                    let scripted = cy
-                        .script
-                        .as_ref()
-                        .and_then(|s| s.tides.iter().filter(|x| x.tile == i).map(|x| x.at).min());
-                    crate::mech::defense::next_surge_after(&pace, i, state.time)
-                        .min(scripted.unwrap_or(i64::MAX))
-                }),
+                next_surge,
                 surge_source,
                 surge_direction: surge_source
+                    .filter(|_| next_surge.is_some_and(|at| at < i64::MAX))
                     .and_then(|source| SurgeDirection::from_source(i, source)),
                 muster: if is_border && cy.is_owned(i) && !cy.is_alert(i) {
                     muster_view(state, &calc, i)
