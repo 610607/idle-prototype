@@ -1319,7 +1319,7 @@ pub fn research_view(state: &GameState) -> ResearchView {
             name: d.name.clone(),
             icon: d.icon.clone(),
             rarity: d.rarity,
-            desc: d.desc.clone(),
+            desc: d.desc_said(),
             held: cy.holds_doctrine(&d.id),
             archived: state.org.archive.contains(&d.id),
             new: !state.org.known_doctrines.contains(&d.id),
@@ -1369,7 +1369,7 @@ pub fn research_view(state: &GameState) -> ResearchView {
                     a: tag_chip(a),
                     b: tag_chip(b),
                     seen,
-                    text: if seen { r.desc.clone() } else { r.hint.clone() },
+                    text: if seen { r.desc_said() } else { r.hint.clone() },
                     total,
                     this_cycle: cy.reactions.get(&r.id).copied().unwrap_or(0),
                 }
@@ -2420,7 +2420,9 @@ pub fn build(
                     kind: r.kind.clone(),
                     r#ref: refs::of(RefKind::Rift, &r.kind),
                     name: k.map(|k| k.name.clone()).unwrap_or_default(),
-                    resident: k.map(|k| k.resident.clone()).unwrap_or_default(),
+                    resident: k
+                        .map(|k| RefKind::Class.mark(&k.class, &k.resident))
+                        .unwrap_or_default(),
                     dial: r.dial,
                     residents: r.residents,
                     talent_pct: economy::rift_talent_pct(r.talent),
@@ -2613,7 +2615,18 @@ pub fn build(
                     .collect(),
                 trust: d.trust,
                 trust_target: dc.trust_target,
-                trust_factors: dc.trust_factors.iter().map(|(k, v)| (t!(k), *v)).collect(),
+                trust_factors: dc
+                    .trust_factors
+                    .iter()
+                    .map(|(k, v)| {
+                        let name = t!(k);
+                        let name = match *k {
+                            "trust.alerts" => RefKind::Word.mark("alert", &name),
+                            _ => name,
+                        };
+                        (name, *v)
+                    })
+                    .collect(),
                 population: d.population,
                 housing: dc.housing,
                 unhoused: dc.unhoused,

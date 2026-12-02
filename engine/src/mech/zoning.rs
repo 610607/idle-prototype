@@ -136,7 +136,7 @@ fn joined(tiles: &[u16]) -> bool {
 pub fn zone(state: &mut GameState, tile: u16, district: u16) -> ActResult {
     let cy = &state.cycle;
     cy.tile_opt(tile).ok_or_else(|| t!("err.no_tile"))?;
-    let label = board::label(tile);
+    let label = board::said(tile);
     let from = match cy.district_of(tile) {
         Some(d) if cy.is_owned(tile) => d,
         _ => return Err(t!("err.zoning_tile", tile = label)),

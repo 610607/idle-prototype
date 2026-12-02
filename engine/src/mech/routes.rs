@@ -90,10 +90,10 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
         }
         let t = cy.tile(i);
         if !t.passable() && !cross {
-            return Err(t!("err.route_barrier", tile = board::label(i)));
+            return Err(t!("err.route_barrier", tile = board::said(i)));
         }
         if !t.revealed && !fog {
-            return Err(t!("err.route_fog", tile = board::label(i)));
+            return Err(t!("err.route_fog", tile = board::said(i)));
         }
         if route[..k].contains(&i) {
             return Err(t!("err.route_repeat"));
@@ -282,8 +282,8 @@ pub fn exclusive(state: &GameState, squad: u32, route: &[u16], repeat: bool) -> 
         .iter()
         .find_map(|i| locks.iter().find(|(t, _)| t == i))
     {
-        let name = cy.squad(by).map(|s| s.name.clone()).unwrap_or_default();
-        return Err(t!("err.route_taken", tile = board::label(i), squad = name));
+        let name = cy.squad(by).map(|s| s.said()).unwrap_or_default();
+        return Err(t!("err.route_taken", tile = board::said(i), squad = name));
     }
     Ok(())
 }
@@ -341,17 +341,17 @@ pub fn fill(
         }
         let t = cy.tile(a);
         if !t.passable() && !cross {
-            return Err(t!("err.route_barrier", tile = board::label(a)));
+            return Err(t!("err.route_barrier", tile = board::said(a)));
         }
         if !t.revealed && !fog {
-            return Err(t!("err.route_fog", tile = board::label(a)));
+            return Err(t!("err.route_fog", tile = board::said(a)));
         }
         if anchors[..k].contains(&a) {
             return Err(t!("err.route_repeat"));
         }
         if let Some(by) = locked(a) {
-            let name = cy.squad(by).map(|s| s.name.clone()).unwrap_or_default();
-            return Err(t!("err.route_taken", tile = board::label(a), squad = name));
+            let name = cy.squad(by).map(|s| s.said()).unwrap_or_default();
+            return Err(t!("err.route_taken", tile = board::said(a), squad = name));
         }
     }
     let enterable = |i: u16| {
@@ -379,7 +379,7 @@ pub fn fill(
                 shortest(cy, &sources, a, free)
             }
         };
-        let way = way.ok_or_else(|| t!("err.route_no_way", tile = board::label(a)))?;
+        let way = way.ok_or_else(|| t!("err.route_no_way", tile = board::said(a)))?;
         route.extend(way);
     }
     let max = balance().route_max_len;

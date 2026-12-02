@@ -127,7 +127,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     let deepest_before = crate::mech::pressure::research_level(&state.cycle);
     let price = crate::mech::cost::claim_price_at(state, tile);
     if let Some(r) = state.cycle.resources.short_of(&price) {
-        return Err(t!("err.claim_cost", name = r.name(), n = price[r]));
+        return Err(t!("err.claim_cost", name = r.said(), n = price[r]));
     }
     state.cycle.resources.sub(&price);
     {

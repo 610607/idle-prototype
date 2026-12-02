@@ -19,6 +19,7 @@ use super::{
     DEVICE, T0,
 };
 use crate::client::api::Engine;
+use crate::client::refs::{self, Seg};
 use crate::mech::intent::Command;
 use crate::mech::state::Trace;
 use crate::t;
@@ -219,6 +220,8 @@ pub struct Observation {
     pub next_hour: Option<i64>,
     pub need: String,
     pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_segs: Option<Vec<Seg>>,
     pub menu: Vec<MenuItem>,
     pub results: Vec<String>,
     pub feel_labels: Vec<Label>,
@@ -806,7 +809,17 @@ impl Session {
         } else {
             T0 + self.plan[i - 1] * HOUR
         };
-        let mut text = board(&mut self.e, since, &self.opts);
+        let _ = self.e.tide();
+        let _ = self.e.squad_laps();
+        let mut text = crate::l10n::with_refs(|| board(&mut self.e, since, &self.opts));
+        let read_text = |state, text: String| {
+            if crate::l10n::has_marks(&text) {
+                let segs = refs::segs(state, &text, &mut Vec::new());
+                (crate::l10n::plain(&text), Some(segs))
+            } else {
+                (text, None)
+            }
+        };
         let results = results.unwrap_or_else(|| {
             self.last
                 .as_ref()
@@ -826,6 +839,7 @@ impl Session {
                 &mut text,
                 t!("cli.run.time_up", summary = summary(&mut self.e)),
             );
+            let (text, text_segs) = read_text(&self.e.state, text);
             return Observation {
                 protocol: PROTOCOL,
                 visit: total,
@@ -836,6 +850,7 @@ impl Session {
                 next_hour: None,
                 need: "done".into(),
                 text,
+                text_segs,
                 menu: vec![],
                 results,
                 feel_labels,
@@ -917,6 +932,7 @@ impl Session {
                 );
             }
         }
+        let (text, text_segs) = read_text(&self.e.state, text);
         Observation {
             protocol: PROTOCOL,
             visit: i + 1,
@@ -927,6 +943,7 @@ impl Session {
             next_hour: self.plan.get(i + 1).copied(),
             need: if rated.is_some() { "scores" } else { "act" }.into(),
             text,
+            text_segs,
             menu: items
                 .into_iter()
                 .zip(ids)

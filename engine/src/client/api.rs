@@ -498,7 +498,7 @@ impl Engine {
 
     pub fn command_json(&mut self, json: &str) -> String {
         let r = match serde_json::from_str::<Command>(json) {
-            Ok(cmd) => self.command(&cmd).map(|_| cmd.changes_shape()),
+            Ok(cmd) => crate::l10n::with_refs(|| self.command(&cmd)).map(|_| cmd.changes_shape()),
             Err(e) => Err(t!("err.bad_command", err = e)),
         };
         let ack = match r {
@@ -513,7 +513,7 @@ impl Engine {
                 shape: None,
             },
         };
-        serde_json::to_string(&ack).unwrap()
+        refs::finish(&self.state, &ack)
     }
 
     fn tide_key(&self) -> (u64, u32, i64) {
@@ -609,14 +609,19 @@ impl Engine {
     fn delta(c: &outlook::Change) -> Delta {
         use outlook::{Kind, Value};
         let label = match &c.kind {
-            Kind::Resource(r) => r.name(),
-            Kind::Income(r) => t!("delta.income", res = r.name()),
+            Kind::Resource(r) => r.said(),
+            Kind::Income(r) => t!("delta.income", res = r.said()),
             Kind::Power => t!("delta.power"),
             Kind::Border => t!("delta.border"),
             Kind::TideLost => t!("delta.tide_lost", h = balance().tide_horizon / 3600),
             Kind::LostTiles => t!("delta.lost_tiles"),
             Kind::Alerts => t!("delta.alerts"),
-            Kind::TrustTarget(name) => t!("delta.trust_target", district = name),
+            Kind::TrustTarget(id, name) => {
+                t!(
+                    "delta.trust_target",
+                    district = RefKind::District.mark(id, &name.render())
+                )
+            }
             Kind::Housing => t!("delta.housing"),
             Kind::Unhoused => t!("delta.unhoused"),
             Kind::Talent => t!("delta.talent"),
@@ -635,7 +640,7 @@ impl Engine {
                     t!("delta.none")
                 } else {
                     v.iter()
-                        .map(|t| board::label(*t))
+                        .map(|t| board::said(*t))
                         .collect::<Vec<_>>()
                         .join(" ")
                 }

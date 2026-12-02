@@ -103,6 +103,7 @@ visits.jsonl 的一行：
 ```
 
 - `need`：`act` 普通回访；`scores` 这次要先给上一个阶段打分（`score_dims` 列出维度）；`done` 已结束，不再接受行动。
+- `text_segs`（可选）：观察正文提到可打开的对象时，给一份[引用分段](ref-contract.md)。拼接每段的 `text` 就是原来的 `text`；只增加可选字段，`protocol` 仍为 2。
 - `menu[].id`：由命令内容算出的短哈希，同一局面下稳定。不用序号，因为序号会随局面变化，旧序号可能执行到别的命令；旧 id 只会被拒绝。
 - `text` 用会话的语言（`lang`）渲染，玩家看到的文字全部来自 `locales/`。结构化字段（`menu[].cmd`、`summary`）给程序用。
 

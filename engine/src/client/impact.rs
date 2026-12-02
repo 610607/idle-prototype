@@ -83,7 +83,7 @@ fn idle_text(squad: &str, tile: &str, why: Idle) -> String {
         Idle::Quiet => t!("view.impact.idle.quiet", squad = squad, tile = tile),
         Idle::NoGain => t!("view.impact.idle.no_gain", squad = squad, tile = tile),
         Idle::Unmet(Unmet::Tag { tag }) => {
-            t!("view.impact.idle.tag", squad = squad, tag = tag.name())
+            t!("view.impact.idle.tag", squad = squad, tag = tag.said())
         }
         Idle::Unmet(Unmet::AnyTag) => t!("view.impact.idle.any_tag", squad = squad),
         Idle::Unmet(Unmet::Pair) => t!("view.impact.idle.pair", squad = squad),
@@ -102,11 +102,8 @@ pub fn impact_view(state: &GameState) -> ImpactView {
                 .squads
                 .iter()
                 .map(|x| {
-                    let squad = cy
-                        .squad(x.squad)
-                        .map(|s| s.name.render())
-                        .unwrap_or_default();
-                    let tile = x.tile.map(board::label).unwrap_or_default();
+                    let squad = cy.squad(x.squad).map(|s| s.said()).unwrap_or_default();
+                    let tile = x.tile.map(board::said).unwrap_or_default();
                     let (text, delta) = match (x.change, x.idle) {
                         (Some(c), _) if c.reading == Reading::Win => (
                             t!(
@@ -196,7 +193,7 @@ fn combo_lines(state: &GameState, combos: &[Combo]) -> Vec<ComboLine> {
             out.push(ComboLine {
                 kind: "half".into(),
                 reactions: vec![reaction.clone()],
-                text: t!("view.impact.combo.half", name = name, tag = tag.name()),
+                text: t!("view.impact.combo.half", name = name, tag = tag.said()),
                 names: vec![name],
             });
         }

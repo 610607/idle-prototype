@@ -45,8 +45,8 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
     let out = sq.trip.is_some();
     for m in members {
         if let Some(other) = crate::mech::routes::out_with(state, *m).filter(|o| *o != squad) {
-            let name = state.op(*m).unwrap().persona().name.clone();
-            let with = state.cycle.squad(other).unwrap().name.render();
+            let name = state.op_mention(*m).render();
+            let with = state.cycle.squad(other).unwrap().said();
             return Err(t!("err.squad_member_away", name = name, squad = with));
         }
     }
@@ -148,7 +148,7 @@ pub fn order(state: &mut GameState, squad: u32, anchors: &[u16], repeat: bool) -
     let cy = &state.cycle;
     if !repeat && !route.iter().any(|&i| crate::mech::routes::fights_on(cy, i)) {
         let last = route.last().copied().unwrap_or_default();
-        return Err(t!("err.sortie_no_fight", tile = board::label(last)));
+        return Err(t!("err.sortie_no_fight", tile = board::said(last)));
     }
     let leg = Leg {
         anchors: anchors.to_vec(),
@@ -179,7 +179,7 @@ pub fn sortie(state: &mut GameState, squad: u32, anchors: &[u16], repeat: bool) 
 pub fn recall(state: &mut GameState, squad: u32) -> ActResult {
     let s = state.squad_mut(squad).ok_or_else(|| t!("err.no_squad"))?;
     if s.route.is_empty() && s.once.is_none() && s.parked.is_empty() {
-        let name = s.name.render();
+        let name = s.said();
         return Err(t!("err.recall_none", squad = name));
     }
     s.route.clear();

@@ -38,7 +38,7 @@ fn plot(state: &GameState, tile: u16) -> ActResult {
         return Err(t!("err.build_city_only"));
     }
     if cy.is_alert(tile) {
-        return Err(t!("err.layout_alert", tile = board::label(tile)));
+        return Err(t!("err.layout_alert", tile = board::said(tile)));
     }
     Ok(())
 }
@@ -53,7 +53,7 @@ pub fn move_building(state: &mut GameState, from: u16, to: u16) -> ActResult {
         return Err(t!("err.layout_same"));
     }
     if state.cycle.facility_on(from).is_none() {
-        return Err(t!("err.layout_nothing", tile = board::label(from)));
+        return Err(t!("err.layout_nothing", tile = board::said(from)));
     }
     state.cycle.swap_buildings(from, to);
     let (a, b) = (state.cycle.tile(from).staff, state.cycle.tile(to).staff);
@@ -67,7 +67,7 @@ pub fn move_building(state: &mut GameState, from: u16, to: u16) -> ActResult {
 pub fn store(state: &mut GameState, tile: u16) -> ActResult {
     plot(state, tile)?;
     if state.cycle.facility_on(tile).is_none() {
-        return Err(t!("err.layout_nothing", tile = board::label(tile)));
+        return Err(t!("err.layout_nothing", tile = board::said(tile)));
     }
     state.cycle.pack_up(tile);
     state.cycle.build(tile, hooks::HOUSING);
@@ -81,7 +81,7 @@ pub fn place(state: &mut GameState, tile: u16, facility: &str) -> ActResult {
         return Err(t!("err.no_facility"));
     }
     if state.cycle.facility_on(tile).is_some() {
-        return Err(t!("err.layout_taken", tile = board::label(tile)));
+        return Err(t!("err.layout_taken", tile = board::said(tile)));
     }
     let b = state
         .cycle
@@ -92,7 +92,7 @@ pub fn place(state: &mut GameState, tile: u16, facility: &str) -> ActResult {
     state.cycle.raze(tile);
     if !state.cycle.set_down(b, tile) {
         state.cycle.build(tile, hooks::HOUSING);
-        return Err(t!("err.layout_taken", tile = board::label(tile)));
+        return Err(t!("err.layout_taken", tile = board::said(tile)));
     }
     world::reveal_frontier(&mut state.cycle);
     Ok(())
@@ -103,7 +103,7 @@ pub fn place(state: &mut GameState, tile: u16, facility: &str) -> ActResult {
 pub fn pin(state: &mut GameState, tile: u16, on: bool) -> ActResult {
     plot(state, tile)?;
     if state.cycle.facility_on(tile).is_none() {
-        return Err(t!("err.layout_nothing", tile = board::label(tile)));
+        return Err(t!("err.layout_nothing", tile = board::said(tile)));
     }
     if state.cycle.building_pinned(tile) == on {
         return Err(t!("err.pin_same"));
