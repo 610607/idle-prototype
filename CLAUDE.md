@@ -49,4 +49,5 @@
 - 引擎：`cargo fmt`、`cargo test`（在 `engine/`）。
 - 改了引擎要重编 WebAssembly：`npm run wasm`（在 `web/`，编好的 `pkg/` 要提交）。
 - 网页：`npx tsc --noEmit -p .`（在 `web/`）。
+- 网页巡检（docs/web-audit.md）：`node audit/run.mjs`（在 `web/`）逐个场景、页面、宽度查对比度、遮挡、裁切、棋盘点格、层级、报错、弹层、词条元件；`scripts/check.sh` 跑它的快检（`--quick`），问题比 `web/audit/baseline.json` 多就失败，修好后 `node audit/run.mjs --bless` 记新基线。
 - 文档用中文写。

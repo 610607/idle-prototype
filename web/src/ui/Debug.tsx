@@ -15,12 +15,12 @@ export function DebugLayer() {
   return (
     <>
       {view.debug ? (
-        <div className="debug-badge" role="status" title={t('dbg.badge_title')}>
+        <div className="debug-badge" data-audit="debug" role="status" title={t('dbg.badge_title')}>
           <Icon id="warn" size={14} /> {t('dbg.badge')}
         </div>
       ) : null}
       {panel ? (
-        <button className="btn small debug-fab" onClick={() => setShown((s) => !s)} aria-expanded={shown}>
+        <button className="btn small debug-fab" data-audit="debug" onClick={() => setShown((s) => !s)} aria-expanded={shown}>
           <Icon id="clock" size={14} /> {t('dbg.open')}
         </button>
       ) : null}
@@ -70,7 +70,7 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="debug-panel" data-layer="popover" role="dialog" aria-label={t('dbg.title')}>
+    <div className="debug-panel" data-audit="debug" data-layer="popover" role="dialog" aria-label={t('dbg.title')}>
       <div className="row debug-panel-head">
         <h2 className="grow">{t('dbg.title')}</h2>
         <button className="btn ghost small" onClick={onClose} aria-label={t('shell.sheet.close')}>

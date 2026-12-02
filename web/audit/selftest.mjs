@@ -1,0 +1,208 @@
+// 巡检自己的自检（docs/web-audit.md）：在一个场景里故意造坏例子（临时改样式、塞元素、报错），
+// 确认每一类检查都报得出来；再确认没造坏的时候同一处不报（不是什么都报）。
+//
+//   node audit/selftest.mjs
+//
+// 每一类打印“通过 / 没报出来”，有一类没报出来就以 1 退出。
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const here = dirname(fileURLToPath(import.meta.url));
+const web = resolve(here, '..');
+const PROBE = readFileSync(join(here, 'probe.js'), 'utf8');
+const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; }';
+
+const server = await createServer({ root: web, logLevel: 'error', server: { port: 0, strictPort: false } });
+await server.listen();
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch();
+const results = [];
+const expect = (name, ok, info = '') => {
+  results.push(ok);
+  console.log(`${ok ? '通过' : '没报出来'}  ${name}${info ? '　' + info : ''}`);
+};
+
+async function page(scene = 'chapter2_reaction', viewport = { width: 400, height: 800 }) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  await ctx.addInitScript(PROBE);
+  const p = await ctx.newPage();
+  await p.clock.setFixedTime(new Date('2026-12-01T12:00:00Z'));
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(String(e.message)));
+  p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await p.goto(`${base}?scene=${scene}`);
+  await p.waitForSelector('.app');
+  await p.addStyleTag({ content: STILL });
+  await p.waitForTimeout(800);
+  return { ctx, p, errors };
+}
+const scan = async (p, terms = false) => {
+  const shot = 'data:image/png;base64,' + (await p.screenshot()).toString('base64');
+  return (await p.evaluate((o) => window.__audit.scan(o), { shot, terms })).findings;
+};
+const has = (fs, check, pred) => fs.some((f) => f.check === check && pred(f));
+
+try {
+  const { ctx, p, errors } = await page();
+  // 4 棋盘：issue 3 的现成例子（chapter2_reaction 点 I7 选中前排 J8），以及没东西挡的格子点得中
+  const board = await p.evaluate(async () => {
+    const A = window.__audit;
+    const out = {};
+    const sc = document.querySelector('.board-scroll');
+    for (const t0 of A.tiles()) {
+      const [l, tp] = [sc.scrollLeft, sc.scrollTop];
+      const t = A.tiles().find((x) => x.i === t0.i);
+      if (!t?.free) continue;
+      document.elementFromPoint(t.x, t.y).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: t.x, clientY: t.y, view: window }));
+      await new Promise((r) => setTimeout(r, 0));
+      const got = A.selected();
+      out[t.label] = got === null ? null : document.querySelector(`g[data-tile="${got}"]`)?.dataset.label;
+      if (got !== null) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      [sc.scrollLeft, sc.scrollTop] = [l, tp];
+    }
+    return out;
+  });
+  const right = Object.entries(board).filter(([a, b]) => a === b).length;
+  expect('4 棋盘：点 I7 选中的是 J8（issue 3）', board.I7 === 'J8', `其余点中自己的 ${right} 格`);
+
+  const clean = await scan(p, true);
+
+  // 1 看得清：底部导航键的字改成和键面差不多的浅色
+  const st1 = await p.addStyleTag({ content: '.navkeys .nav-key .nav-name { color: #e8e0cc !important; }' });
+  let fs = await scan(p);
+  expect('1 看得清：导航键的字改成浅色', has(fs, 'contrast', (f) => f.where.includes('nav-name')) && !has(clean, 'contrast', (f) => f.where.includes('nav-name')));
+  await st1.evaluate((e) => e.remove());
+
+  // 2 点得到：一条不透明的横条盖在导航键上（点不到），一条点得穿的盖在上面（看不见）
+  await p.evaluate(() => {
+    const k = document.querySelector('.navkeys .nav-key').getBoundingClientRect();
+    const a = document.createElement('div');
+    a.id = 'audit-bad-a';
+    Object.assign(a.style, { position: 'fixed', left: '0', width: '100vw', top: `${k.top}px`, height: `${k.height}px`, background: '#333', zIndex: 999 });
+    document.body.appendChild(a);
+  });
+  fs = await scan(p);
+  expect('2 点得到：不透明横条盖住导航键', has(fs, 'click', (f) => f.kind === 'blocked' && f.where.includes('nav-key')));
+  await p.evaluate(() => {
+    const a = document.getElementById('audit-bad-a');
+    a.style.pointerEvents = 'none';
+  });
+  fs = await scan(p);
+  expect('2 点得到：点得穿的横条盖住导航键（看不见）', has(fs, 'click', (f) => f.kind === 'covered' && f.where.includes('nav-key')));
+  await p.evaluate(() => document.getElementById('audit-bad-a').remove());
+
+  // 3 没被裁：导航键压成 8 像素高、溢出藏起来
+  const st3 = await p.addStyleTag({ content: '.navkeys .nav-key { height: 8px !important; min-height: 0 !important; overflow: hidden !important; }' });
+  fs = await scan(p);
+  expect('3 没被裁：导航键压扁、溢出藏起来', has(fs, 'clip', (f) => f.kind === 'cut' && f.by.includes('nav-key')) && !has(clean, 'clip', (f) => f.by?.includes('nav-key')));
+  await st3.evaluate((e) => e.remove());
+  const st3b = await p.addStyleTag({ content: '.app { min-width: 2400px !important; }' });
+  fs = await scan(p);
+  expect('3 没被裁：页面能横向滚动', has(fs, 'clip', (f) => f.kind === 'page-x'));
+  await st3b.evaluate((e) => e.remove());
+
+  // 5 层级：词条卡（模态）开着时，一条标成常驻栏的横条压在它上面；再在遮罩下面放一份卡的内容
+  // （从地块面板里点开一张词条卡）
+  const own = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.usage && x.usage !== 'none').i);
+  await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), own);
+  await p.waitForTimeout(100);
+  await p.click('.bar-plus');
+  await p.waitForTimeout(100);
+  const t = await p.evaluate(() => window.__audit.termTargets()[0]);
+  await p.mouse.click(t.x, t.y);
+  await p.waitForTimeout(100);
+  const modal = await scan(p);
+  await p.evaluate(() => {
+    const c = document.querySelector('.term-card').getBoundingClientRect();
+    const a = document.createElement('div');
+    a.dataset.layer = 'bar';
+    a.textContent = '巡检自检';
+    Object.assign(a.style, { position: 'fixed', left: `${c.left}px`, width: `${c.width}px`, top: `${c.top + 10}px`, height: '30px', background: '#222', color: '#fff', zIndex: 9999 });
+    a.id = 'audit-bad-b';
+    document.body.appendChild(a);
+  });
+  fs = await scan(p);
+  expect('5 层级：常驻栏压在模态框上', has(fs, 'layer', (f) => f.kind === 'over-modal' || f.kind === 'order') && !has(modal, 'layer', () => true));
+  await p.evaluate(() => {
+    document.getElementById('audit-bad-b').remove();
+    const copy = document.querySelector('.term-card').cloneNode(true);
+    copy.id = 'audit-bad-c';
+    Object.assign(copy.style, { position: 'fixed', left: '0', top: '0', zIndex: 1 });
+    document.querySelector('.stage').appendChild(copy);
+  });
+  fs = await scan(p);
+  expect('5 层级：遮罩下面又有一份同样的内容（重影）', has(fs, 'layer', (f) => f.kind === 'ghost'));
+  await p.evaluate(() => document.getElementById('audit-bad-c').remove());
+  for (let k = 0; k < 3; k++) {
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(80);
+  }
+
+  // 6 不报错：页面里报一条错、抛一个没接住的异常
+  const before = errors.length;
+  await p.evaluate(() => {
+    console.error('巡检自检：故意报的错');
+    setTimeout(() => {
+      throw new Error('巡检自检：故意抛的异常');
+    });
+  });
+  await p.waitForTimeout(100);
+  expect('6 不报错：控制台错误和未接住的异常', errors.length - before === 2 && before === 0, `场景本身 ${before} 条`);
+
+  // 7 弹层的规矩：地块面板（会听 Escape）关得掉；库存弹层（issue 4 说不听 Escape）报得出来
+  const tile = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.usage && x.usage !== 'none').i);
+  await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), tile);
+  await p.waitForTimeout(100);
+  await p.click('.bar-plus');
+  await p.waitForTimeout(100);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(100);
+  const panelGone = !(await p.$('.more-sheet'));
+  await p.click('.res-pill');
+  await p.waitForTimeout(100);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(100);
+  const resStays = !!(await p.$('.res-pop'));
+  expect('7 弹层的规矩：库存弹层不听 Escape（issue 4）', resStays && panelGone, '地块面板按 Escape 关得掉');
+  await p.evaluate(() => document.querySelector('.scrim.clear')?.click());
+
+  // 8 同一概念同一元件：塞一个裸写的标签名，一个标了词条却点不开的元件
+  await p.waitForTimeout(100);
+  const tagName = await p.evaluate(() => window.__idle.game.glossary().terms.find((x) => x.kind === 'tag').name);
+  await p.evaluate((name) => {
+    const a = document.createElement('div');
+    a.id = 'audit-bad-d';
+    Object.assign(a.style, { position: 'fixed', left: '120px', top: '200px', zIndex: 999, background: '#000', color: '#fff', padding: '4px' });
+    a.innerHTML = `${name}<span data-term="tag.audit" role="button" style="margin-left:8px">点不开</span>`;
+    document.body.appendChild(a);
+  }, tagName);
+  fs = await scan(p, true);
+  // 和 run.mjs 一样的判断：点了以后有没有词条卡。真的元件点得开（对照），塞进去的点不开。
+  const opens = async (sel) =>
+    p.evaluate(async (s) => {
+      document.querySelector(s).click();
+      await new Promise((r) => setTimeout(r, 50));
+      const on = !!document.querySelector('.term-card');
+      document.querySelector('.term-veil')?.click();
+      await new Promise((r) => setTimeout(r, 50));
+      return on;
+    }, sel);
+  const real = await opens('[data-term]:not(#audit-bad-d *)');
+  const dead = real && !(await opens('#audit-bad-d [data-term]'));
+  expect('8 同一概念同一元件：裸写的标签名', has(fs, 'term', (f) => f.kind === 'bare' && f.name === tagName));
+  expect('8 同一概念同一元件：点不开的词条元件', dead);
+  await ctx.close();
+} finally {
+  await browser.close();
+  await server.close();
+}
+const bad = results.filter((x) => !x).length;
+console.log(bad ? `自检：${bad} 项没报出来` : `自检：${results.length} 项全部报得出来`);
+process.exit(bad ? 1 : 0);

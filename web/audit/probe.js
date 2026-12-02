@@ -1,0 +1,565 @@
+// 网页巡检的页内部分（docs/web-audit.md）。run.mjs 用 addInitScript 把它装进每个页面，
+// 在每个画面上调用 window.__audit.scan()：看得清（对比度）、点得到（遮挡）、没被裁、层级、
+// 同一概念同一元件。棋盘点格和弹层的规矩要真点，由 run.mjs 驱动，这里只给读数的帮手。
+// 这里的规则都是通用的：不认识具体页面，只看样式、几何和 data-* 标记。
+(() => {
+  const VW = () => window.innerWidth;
+  const VH = () => window.innerHeight;
+
+  // ---------------------------------------------------------------- 颜色
+  const parseColor = (s) => {
+    const m = /rgba?\(([^)]+)\)/.exec(s || '');
+    if (!m) return null;
+    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  };
+  const over = (top, base) => ({
+    r: top.r * top.a + base.r * (1 - top.a),
+    g: top.g * top.a + base.g * (1 - top.a),
+    b: top.b * top.a + base.b * (1 - top.a),
+    a: 1,
+  });
+  const lum = (c) => {
+    const f = (v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  };
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const hex = (c) => '#' + [c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+
+  // ---------------------------------------------------------------- 元素
+  /** 给人看的位置：最近三层带 class 的祖先，像 `.card > h3.small`。 */
+  const where = (el) => {
+    const parts = [];
+    for (let e = el; e && e !== document.body && parts.length < 3; e = e.parentElement) {
+      const cls = typeof e.className === 'string' ? e.className : e.getAttribute?.('class') || '';
+      const c = cls
+        .split(/\s+/)
+        .filter((x) => x && !/^(on|open|fresh|has|folded|pulse|veiled|dragging|lv-\d|p9-seal|p9-bone|res-off)$/.test(x))
+        .slice(0, 3);
+      if (c.length || parts.length === 0) parts.unshift(e.tagName.toLowerCase() + c.map((x) => '.' + x).join(''));
+    }
+    return parts.join(' > ');
+  };
+  const layerOf = (el) => el?.closest?.('[data-layer]');
+  const RANK = { bar: 1, hint: 2, popover: 3, modal: 4 };
+  /** 调试用的界面（调试局标签、调试按钮和面板）：玩家看不到，不查，也不算挡住别人。 */
+  const DEBUG = '[data-audit=debug]';
+  const shown = (el) => {
+    if (!el.checkVisibility) return true;
+    return el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+  };
+  const textOf = (el) => (el.innerText || el.textContent || el.getAttribute?.('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const opacityChain = (el) => {
+    let o = 1;
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+    return o;
+  };
+  const pointerNone = (el) => getComputedStyle(el).pointerEvents === 'none';
+  const related = (a, b) => a && b && (a === b || a.contains(b) || b.contains(a));
+  /** 在视口里、没被可滚动的祖先藏到看不见的地方的那一块（没有就 null）。 */
+  const visiblePart = (el, rect = el.getBoundingClientRect()) => {
+    let [l, t, r, b] = [rect.left, rect.top, rect.right, rect.bottom];
+    for (let e = el.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+        const q = e.getBoundingClientRect();
+        if (s.overflowX !== 'visible') [l, r] = [Math.max(l, q.left), Math.min(r, q.right)];
+        if (s.overflowY !== 'visible') [t, b] = [Math.max(t, q.top), Math.min(b, q.bottom)];
+      }
+      if (s.position === 'fixed') break;
+    }
+    [l, t, r, b] = [Math.max(l, 0), Math.max(t, 0), Math.min(r, VW()), Math.min(b, VH())];
+    return r - l >= 2 && b - t >= 2 ? { l, t, r, b, x: (l + r) / 2, y: (t + b) / 2 } : null;
+  };
+  /** 在这一点上画了东西（底色、底图、九宫格、图片、svg、自己的字）。透明的大容器不算。 */
+  const paints = (e, x, y) => {
+    if (e === document.documentElement || e === document.body || e.closest(DEBUG)) return false;
+    if (e instanceof SVGElement) return true;
+    const tag = e.tagName;
+    if (tag === 'IMG' || tag === 'CANVAS' || tag === 'VIDEO' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return true;
+    const s = getComputedStyle(e);
+    if (Number(s.opacity) < 0.05) return false;
+    const bg = parseColor(s.backgroundColor);
+    if ((bg && bg.a > 0.05) || s.backgroundImage !== 'none' || (s.borderImageSource && s.borderImageSource !== 'none')) return true;
+    for (const n of e.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      for (const q of rg.getClientRects()) if (x >= q.left && x <= q.right && y >= q.top && y <= q.bottom) return true;
+    }
+    return false;
+  };
+  let forced = null;
+  const forcePointer = (on) => {
+    if (on && !forced) {
+      forced = document.createElement('style');
+      forced.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+      document.head.appendChild(forced);
+    } else if (!on && forced) {
+      forced.remove();
+      forced = null;
+    }
+  };
+  /** 这一点上最上面那个画了东西的元素（不管 pointer-events）。要先 forcePointer(true)。 */
+  const topPainter = (x, y, skip) => {
+    for (const e of document.elementsFromPoint(x, y)) {
+      if (skip && skip(e)) continue;
+      if (paints(e, x, y)) return e;
+    }
+    return null;
+  };
+  /** 盖满几乎整个视口的固定层：遮罩（模态框的底、弹层的透明底）。 */
+  const isBackdrop = (e) => {
+    const s = getComputedStyle(e);
+    if (s.position !== 'fixed' && s.position !== 'absolute') return false;
+    const r = e.getBoundingClientRect();
+    return r.width >= VW() * 0.9 && r.height >= VH() * 0.9 && !e.querySelector('button, [role=button]') ;
+  };
+
+  // ---------------------------------------------------------------- 文字节点
+  const textNodes = () => {
+    const out = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => {
+        if (!n.textContent.trim()) return NodeFilter.FILTER_REJECT;
+        const p = n.parentElement;
+        if (!p || p.closest('script, style, noscript, title, svg text, ' + DEBUG)) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const el = n.parentElement;
+      if (!shown(el)) continue;
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      const rects = [...rg.getClientRects()].filter((q) => q.width > 0.5 && q.height > 0.5);
+      if (!rects.length) continue;
+      const box = rects.reduce((a, q) => ({ left: Math.min(a.left, q.left), top: Math.min(a.top, q.top), right: Math.max(a.right, q.right), bottom: Math.max(a.bottom, q.bottom) }), { left: 1e9, top: 1e9, right: -1e9, bottom: -1e9 });
+      out.push({ node: n, el, rects, box, text: n.textContent.trim().replace(/\s+/g, ' ') });
+    }
+    return out;
+  };
+  /** 文字在上面、没被别的东西盖住（盖住的字不考它的对比度）。 */
+  const onTop = (t) => {
+    const r = t.rects[0];
+    const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+    if (x < 0 || y < 0 || x >= VW() || y >= VH()) return false;
+    const top = topPainter(x, y);
+    return !top || related(top, t.el) || t.el.contains(top) || top.contains(t.el);
+  };
+
+  // ---------------------------------------------------------------- 截图取色
+  let shot = null; // { data, w, h }
+  async function loadShot(url) {
+    shot = null;
+    if (!url) return;
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [img.width, img.height];
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    shot = { data: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+  }
+  /** 一块地方最多的颜色。离字色近的像素多半是字本身，先不算；可要是整块几乎都离字色很近，
+   *  那就是底色和字色本来就差不多（正是要报的），按全部像素算。 */
+  const sampleBg = (box, ink) => {
+    if (!shot) return null;
+    const far = new Map();
+    const all = new Map();
+    let near = 0;
+    let total = 0;
+    const [x0, y0, x1, y1] = [Math.max(0, Math.floor(box.left)), Math.max(0, Math.floor(box.top)), Math.min(shot.w - 1, Math.ceil(box.right)), Math.min(shot.h - 1, Math.ceil(box.bottom))];
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const k = (y * shot.w + x) * 4;
+        const [r, g, b] = [shot.data[k], shot.data[k + 1], shot.data[k + 2]];
+        const q = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+        total++;
+        all.set(q, (all.get(q) || 0) + 1);
+        if (Math.abs(r - ink.r) + Math.abs(g - ink.g) + Math.abs(b - ink.b) < 90) near++;
+        else far.set(q, (far.get(q) || 0) + 1);
+      }
+    const counts = !far.size || near / Math.max(1, total) > 0.65 ? all : far;
+    let best = null;
+    let n = 0;
+    for (const [q, c] of counts) if (c > n) [best, n] = [q, c];
+    if (best === null) return null;
+    return { r: ((best >> 10) & 31) * 8 + 4, g: ((best >> 5) & 31) * 8 + 4, b: (best & 31) * 8 + 4, a: 1 };
+  };
+  /** 文字的实际背景：沿祖先往上叠半透明底色，碰到不透明的就停；碰到底图、九宫格或者一路透明（浮在棋盘上），取截图。 */
+  const backgroundOf = (el, box, ink) => {
+    const layers = [];
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      const bg = parseColor(s.backgroundColor);
+      const img = s.backgroundImage !== 'none' || (s.borderImageSource && s.borderImageSource !== 'none');
+      // 底图、九宫格画在底色上面：按截图取。
+      if (img) return { color: sampleBg(box, ink), how: 'shot' };
+      if (bg && bg.a > 0) layers.push(bg);
+      if (bg && bg.a >= 0.99) break;
+      if (s.position === 'fixed' || s.position === 'absolute') {
+        // 浮层：它下面的东西不是它的祖先。
+        if (!layers.some((l) => l.a >= 0.99)) return { color: sampleBg(box, ink), how: 'shot' };
+      }
+    }
+    if (!layers.length || layers[layers.length - 1].a < 0.99) return { color: sampleBg(box, ink), how: 'shot' };
+    let c = layers.pop();
+    while (layers.length) c = over(layers.pop(), c);
+    return { color: c, how: 'css' };
+  };
+
+  // ---------------------------------------------------------------- 1 看得清
+  function contrast(texts, out) {
+    for (const t of texts) {
+      if (!onTop(t)) continue;
+      // 滚到一半、露出一截的字（在滚动区边上）不考：底色取的是边框。
+      const vis = visiblePart(t.el, t.box);
+      if (!vis || vis.b - vis.t < (t.box.bottom - t.box.top) * 0.9 || vis.r - vis.l < (t.box.right - t.box.left) * 0.9) continue;
+      const s = getComputedStyle(t.el);
+      const ink = parseColor(s.webkitTextFillColor && s.webkitTextFillColor !== s.color ? s.webkitTextFillColor : s.color);
+      if (!ink) continue;
+      const alpha = ink.a * opacityChain(t.el);
+      if (alpha < 0.02) continue;
+      const bg = backgroundOf(t.el, t.box, ink);
+      if (!bg.color) continue;
+      const seen = over({ ...ink, a: alpha }, bg.color);
+      const cr = ratio(seen, bg.color);
+      const px = parseFloat(s.fontSize);
+      const bold = Number(s.fontWeight) >= 700;
+      const large = px >= 24 || (px >= 18.66 && bold);
+      const need = large ? 3 : 4.5;
+      if (cr < need)
+        out.push({
+          check: 'contrast',
+          where: where(t.el),
+          text: t.text.slice(0, 24),
+          detail: `${hex(seen)} on ${hex(bg.color)} = ${cr.toFixed(2)} (要 ${need}${bg.how === 'shot' ? '，底色取自截图' : ''})`,
+          ink: hex(ink),
+          bg: hex(bg.color),
+          ratio: Math.round(cr * 100) / 100,
+          hard: cr < 3,
+          rect: t.box,
+        });
+    }
+  }
+
+  // ---------------------------------------------------------------- 2 点得到
+  const CLICKABLE = 'button, a[href], [role=button], [role=tab], [role=link], [role=menuitem], input:not([type=hidden]), select, textarea, summary';
+  const clickables = () => {
+    const set = new Set(document.querySelectorAll(CLICKABLE));
+    // 写成 div/span 却能点的（cursor: pointer），取能点的那一片最外层。
+    for (const e of document.body.querySelectorAll('div, span, li, label, img')) {
+      if (getComputedStyle(e).cursor === 'pointer' && !(e.parentElement && getComputedStyle(e.parentElement).cursor === 'pointer')) set.add(e);
+    }
+    return [...set].filter((e) => !e.closest('svg') && !e.closest('[inert]') && !e.closest(DEBUG) && shown(e) && !pointerNone(e) && !(e.parentElement && e.parentElement.closest(CLICKABLE) && e.matches('summary *')));
+  };
+  /** 它滚到了同一个滚动区里粘住的页头下面：往回滚就露出来，不算挡住。 */
+  const underSticky = (el, by) => {
+    for (let e = by; e; e = e.parentElement) {
+      if (getComputedStyle(e).position === 'sticky') {
+        for (let p = e.parentElement; p; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (/auto|scroll/.test(s.overflowY)) return p.contains(el);
+        }
+        return false;
+      }
+      if (e.dataset?.layer) return false;
+    }
+    return false;
+  };
+  function reach(out) {
+    const modalOpen = [...document.querySelectorAll('[data-layer=modal], [data-layer=popover]')].some((e) => shown(e) && e.getBoundingClientRect().width > 0);
+    const list = clickables()
+      .map((el) => ({ el, part: visiblePart(el) }))
+      .filter((x) => x.part);
+    // 真点：中心点命中的是不是它自己。
+    const real = list.map(({ el, part }) => ({ el, part, hit: document.elementFromPoint(part.x, part.y) }));
+    // 看得见：不管 pointer-events，最上面画了东西的是不是它。
+    forcePointer(true);
+    // 从上往下数：先碰到它自己（或它里面的东西）就是看得见；先碰到别处画了东西的，就是被盖住。
+    const vis = real.map(({ el, part }) => {
+      for (const e of document.elementsFromPoint(part.x, part.y)) {
+        if (e === el || el.contains(e)) return null;
+        if (e.contains(el)) continue;
+        if (paints(e, part.x, part.y)) return e;
+      }
+      return null;
+    });
+    forcePointer(false);
+    const rank = (e) => RANK[layerOf(e)?.dataset.layer] ?? 0;
+    const popOf = (e) => e.closest('[data-layer=popover], [data-layer=modal]');
+    // 盖住它的是玩家自己打开的弹层或模态框（比它高的层）：应该的。
+    const expected = (el, by) => {
+      const p = popOf(by);
+      return !!p && !p.contains(el) && rank(p) > rank(el);
+    };
+    real.forEach(({ el, part, hit }, k) => {
+      const mine = popOf(el);
+      if (hit && !related(hit, el) && !underSticky(el, hit)) {
+        const back = isBackdrop(hit);
+        // 模态框或弹层开着时，它下面的东西点不到是应该的（点底下的导航键另查，见“弹层的规矩”）。
+        if (!(back && modalOpen && !(mine && mine.contains(hit))) && !expected(el, hit))
+          out.push({ check: 'click', kind: back ? 'backdrop' : 'blocked', where: where(el), text: textOf(el), detail: `点不到：中心点落在 ${where(hit)}${back ? '（透明遮罩）' : ''}`, by: where(hit), rect: part });
+        return;
+      }
+      const v = vis[k];
+      if (v && !related(v, el) && !(modalOpen && isBackdrop(v)) && !expected(el, v) && !underSticky(el, v)) {
+        out.push({ check: 'click', kind: 'covered', where: where(el), text: textOf(el), detail: `被盖住：${where(v)} 画在它上面${pointerNone(v) || (layerOf(v) && pointerNone(layerOf(v))) ? '（点得穿，但看不见）' : ''}`, by: where(v), rect: part });
+      }
+    });
+    return list.length;
+  }
+
+  // ---------------------------------------------------------------- 3 没被裁
+  function clip(texts, out) {
+    const de = document.documentElement;
+    if (de.scrollWidth > VW() + 1) out.push({ check: 'clip', kind: 'page-x', where: 'html', text: '', detail: `页面能横向滚动：内容宽 ${de.scrollWidth}，视口 ${VW()}` });
+    const docScrollY = de.scrollHeight > VH() + 1 && getComputedStyle(de).overflowY !== 'hidden' && getComputedStyle(document.body).overflowY !== 'hidden';
+    const seen = new Set();
+    for (const t of texts) {
+      const b = t.box;
+      let [ax, ay] = [true, true]; // 这条轴上还没碰到能滚动的祖先
+      let fixed = false;
+      for (let e = t.el; e && e !== de; e = e.parentElement) {
+        const s = getComputedStyle(e);
+        if (s.position === 'fixed') fixed = true;
+        if (e !== t.el || true) {
+          const intended = s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none');
+          const q = e.getBoundingClientRect();
+          const cut = [];
+          if (ax && (s.overflowX === 'hidden' || s.overflowX === 'clip') && !intended) {
+            if (b.left < q.left - 1) cut.push('左');
+            if (b.right > q.right + 1) cut.push('右');
+          }
+          if (ay && (s.overflowY === 'hidden' || s.overflowY === 'clip') && !intended) {
+            if (b.top < q.top - 1) cut.push('上');
+            if (b.bottom > q.bottom + 1) cut.push('下');
+          }
+          if (cut.length && q.width > 0 && q.height > 0) {
+            // 整个在容器外面（藏起来的东西）不算裁：只报露了一半的。
+            const outside = b.right <= q.left || b.left >= q.right || b.bottom <= q.top || b.top >= q.bottom;
+            const k = where(e) + '|' + where(t.el) + '|' + t.text;
+            if (!outside && !seen.has(k)) {
+              seen.add(k);
+              ax = ay = false; // 已经报了被容器裁，不再报伸出屏幕
+              out.push({ check: 'clip', kind: 'cut', where: where(t.el), text: t.text.slice(0, 24), detail: `字被 ${where(e)} 裁掉（${cut.join('')}边）`, by: where(e), rect: b });
+            }
+            break;
+          }
+          if (/auto|scroll/.test(s.overflowX)) ax = false;
+          if (/auto|scroll/.test(s.overflowY)) ay = false;
+        }
+      }
+      // 视口外：固定定位的或页面不滚动时，伸出视口的字看不到。
+      if ((fixed || !docScrollY) && (ax || ay)) {
+        const cut = [];
+        if (ax && (b.left < -1 || b.right > VW() + 1)) cut.push(b.left < -1 ? '左' : '右');
+        if (ay && (b.bottom > VH() + 1 || b.top < -1)) cut.push(b.top < -1 ? '上' : '下');
+        const outside = b.right <= 0 || b.left >= VW() || b.bottom <= 0 || b.top >= VH();
+        if (cut.length && !outside) out.push({ check: 'clip', kind: 'viewport', where: where(t.el), text: t.text.slice(0, 24), detail: `字伸出屏幕（${cut.join('')}边），又滚不过去`, by: 'viewport', rect: b });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- 5 层级
+  function layers(texts, out) {
+    const ls = [...document.querySelectorAll('[data-layer]')].filter((e) => shown(e) && RANK[e.dataset.layer] && !e.closest(DEBUG));
+    const boxes = ls.map((e) => {
+      // 模态框量它的对话框，不量遮罩（遮罩本来就盖满屏）。
+      const d = e.dataset.layer === 'modal' ? e.querySelector('[role=dialog]') || e.firstElementChild || e : e;
+      return { e, d, r: d.getBoundingClientRect(), rank: RANK[e.dataset.layer] };
+    }).filter((x) => x.r.width > 0 && x.r.height > 0);
+    forcePointer(true);
+    const seen = new Set();
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = 0; j < boxes.length; j++) {
+        const [a, b] = [boxes[i], boxes[j]]; // a 该在下面
+        if (a.rank >= b.rank || a.e.contains(b.e) || b.e.contains(a.e)) continue;
+        const [l, t, r, bt] = [Math.max(a.r.left, b.r.left, 0), Math.max(a.r.top, b.r.top, 0), Math.min(a.r.right, b.r.right, VW()), Math.min(a.r.bottom, b.r.bottom, VH())];
+        if (r - l < 2 || bt - t < 2) continue;
+        for (let gx = 1; gx <= 3; gx++)
+          for (let gy = 1; gy <= 3; gy++) {
+            const [x, y] = [l + ((r - l) * gx) / 4, t + ((bt - t) * gy) / 4];
+            const p = topPainter(x, y);
+            if (!p || !a.e.contains(p)) continue;
+            // 低的那层画在上面：高的那层在这一点下面也画了东西才算越级。
+            const below = document.elementsFromPoint(x, y).some((e) => b.d.contains(e) && paints(e, x, y));
+            if (!below && !(b.rank === 4)) continue;
+            const k = where(a.e) + '>' + where(b.e);
+            if (seen.has(k)) continue;
+            seen.add(k);
+            out.push({ check: 'layer', kind: 'order', where: where(p), text: textOf(p), detail: `${a.e.dataset.layer}「${where(a.e)}」盖在 ${b.e.dataset.layer}「${where(b.e)}」上面`, by: where(b.e) });
+          }
+      }
+    // 模态框开着：它的对话框上面不该有别的东西（没标层的也算）。
+    for (const m of boxes.filter((x) => x.rank === 4)) {
+      const { l, t, r, b } = { l: Math.max(0, m.r.left), t: Math.max(0, m.r.top), r: Math.min(VW(), m.r.right), b: Math.min(VH(), m.r.bottom) };
+      const hits = new Map();
+      for (let gx = 0; gx <= 6; gx++)
+        for (let gy = 0; gy <= 6; gy++) {
+          const [x, y] = [l + 2 + ((r - l - 4) * gx) / 6, t + 2 + ((b - t - 4) * gy) / 6];
+          const p = topPainter(x, y);
+          if (p && !m.e.contains(p)) hits.set(where(p), p);
+        }
+      for (const [w, p] of hits) out.push({ check: 'layer', kind: 'over-modal', where: w, text: textOf(p), detail: `「${w}」画在模态框「${where(m.d)}」上面` });
+    }
+    forcePointer(false);
+    // 模态框开着：遮罩下面又看得到一份它的内容（同一组件渲染了两份）。
+    for (const m of boxes.filter((x) => x.rank === 4)) {
+      const mine = new Set(texts.filter((t) => m.e.contains(t.el) && t.text.length >= 6).map((t) => t.text));
+      const twice = new Set(texts.filter((t) => !m.e.contains(t.el) && mine.has(t.text) && t.box.bottom > 0 && t.box.top < VH() && t.box.right > 0 && t.box.left < VW()).map((t) => t.text));
+      if (twice.size >= 3) out.push({ check: 'layer', kind: 'ghost', where: where(m.d), text: [...twice][0].slice(0, 24), detail: `模态框的 ${twice.size} 行字在遮罩下面又出现一遍（重影）：${[...twice].slice(0, 3).join(' / ').slice(0, 60)}` });
+    }
+  }
+
+  // ---------------------------------------------------------------- 8 同一概念同一元件
+  let names = null;
+  async function nameTable() {
+    const h = window.__idle;
+    if (!h) return [];
+    const res = await import('/src/resources.ts').catch(() => null);
+    const v = h.view();
+    const g = h.game.glossary();
+    const out = [];
+    const add = (kind, id, name) => {
+      if (name && name.length >= 2 && !/^[\d\s]+$/.test(name)) out.push({ kind, id, name });
+    };
+    for (const x of g.terms) if (['tag', 'reaction', 'facility', 'kin'].includes(x.kind)) add(x.kind, x.id, x.name);
+    const r = v.research;
+    for (const d of [...(r?.held ?? []), ...(r?.offers ?? []), ...(r?.archive ?? []), ...(r?.library ?? [])]) add('doctrine', 'doctrine.' + d.id, d.name);
+    if (res) for (const k of res.resKeys()) add('resource', 'res.' + k, res.resName(k));
+    for (const o of v.operatives ?? []) add('operative', 'op.' + o.id, o.name);
+    // 长的先认（“锈蚀巡逻机傀”先于“巡逻”）。
+    const seen = new Set();
+    names = out.filter((x) => (seen.has(x.kind + x.name) ? false : seen.add(x.kind + x.name))).sort((a, b) => b.name.length - a.name.length);
+    return names;
+  }
+  /** 元件的样子：有没有图标、色块、名字。 */
+  const look = (e) => {
+    const icon = !!e.querySelector('svg, img, .icon, .chip-ico, i');
+    const name = !!(e.innerText || '').trim();
+    // 词条外面包了一层（Term 包着牌子）：看里面那块牌子。
+    const chip = e.matches('.chip') ? e : e.querySelector('.chip') || e;
+    const cls = (typeof chip.className === 'string' ? chip.className : '').split(/\s+/).filter((c) => /^(chip|term|tag|kin-chip|doc-chip|rx-chip|fac-chip|rx-word|tag-word|plain|off|unseen|second)$/.test(c)).sort().join('.');
+    return `${cls || e.tagName.toLowerCase()}${icon ? '+图标' : ''}${name ? '+名字' : '（没有名字）'}`;
+  };
+  function terms(texts, out, looks) {
+    for (const e of document.querySelectorAll('[data-term]')) {
+      if (!shown(e) || !visiblePart(e)) continue;
+      const id = e.dataset.term;
+      const kind = id.split('.')[0];
+      looks.push({ kind, id, look: look(e), where: where(e.parentElement || e) });
+    }
+    if (!names) return;
+    const seen = new Set();
+    for (const t of texts) {
+      if (t.el.closest('[data-term], .term-card, input, textarea, .debug-panel, [data-audit-skip]')) continue;
+      if (t.box.bottom < 0 || t.box.top > VH()) continue;
+      let s = t.text;
+      for (const n of names) {
+        if (!s.includes(n.name)) continue;
+        s = s.split(n.name).join('\u0000');
+        const k = n.kind + '|' + n.name + '|' + where(t.el);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push({ check: 'term', kind: 'bare', where: where(t.el), text: t.text.slice(0, 24), detail: `${n.kind}「${n.name}」是裸文字，不是词条元件`, term: n.kind, name: n.name });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- 入口
+  window.__audit = {
+    where,
+    /** 等一轮宏任务（不靠计时器：巡检把钟换成了假的）。React 的提交也排在这样的消息上。 */
+    tick: () =>
+      new Promise((r) => {
+        const c = new MessageChannel();
+        c.port1.onmessage = () => r();
+        c.port2.postMessage(0);
+      }),
+    async scan(opts = {}) {
+      await loadShot(opts.shot);
+      if (opts.terms && !names) await nameTable().catch(() => null);
+      const out = [];
+      const looks = [];
+      const texts = textNodes();
+      forcePointer(true);
+      const topTexts = texts.filter(onTop);
+      forcePointer(false);
+      forcePointer(true);
+      contrast(topTexts, out);
+      forcePointer(false);
+      const n = reach(out);
+      clip(texts, out);
+      layers(texts, out);
+      if (opts.terms) terms(topTexts, out, looks);
+      shot = null;
+      return { findings: out, looks, texts: texts.length, clickables: n };
+    },
+    /** 能点开词条卡的元件（每个 id 取一个），给 run.mjs 去真点。 */
+    termTargets() {
+      const seen = new Set();
+      const out = [];
+      for (const e of document.querySelectorAll('[data-term]')) {
+        const p = visiblePart(e);
+        if (!p || !shown(e)) continue;
+        const k = e.dataset.term + '|' + where(e);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const hit = document.elementFromPoint(p.x, p.y);
+        if (!related(hit, e)) continue;
+        out.push({ id: e.dataset.term, where: where(e.parentElement || e), x: p.x, y: p.y });
+      }
+      return out;
+    },
+    /** 棋盘上每个看得见的格子：地面菱形中心的屏幕坐标、中心点上是不是棋盘自己。 */
+    tiles(all = false) {
+      const svg = document.querySelector('svg.board');
+      const m = svg?.getScreenCTM();
+      if (!svg || !m) return [];
+      const scroll = svg.closest('.board-scroll')?.getBoundingClientRect();
+      const out = [];
+      for (const g of svg.querySelectorAll('g[data-tile]')) {
+        const [cx, cy] = g.dataset.seat.split(',').map(Number);
+        const p = new DOMPoint(cx, cy).matrixTransform(m);
+        if (!all && (!scroll || p.x < scroll.left + 2 || p.x > scroll.right - 2 || p.y < scroll.top + 2 || p.y > scroll.bottom - 2)) continue;
+        const hit = document.elementFromPoint(p.x, p.y);
+        out.push({ i: Number(g.dataset.tile), label: g.dataset.label, x: p.x, y: p.y, free: !!hit && svg.contains(hit) });
+      }
+      return out;
+    },
+    selected() {
+      const s = document.querySelector('svg.board')?.dataset.selected;
+      return s === '' || s === undefined ? null : Number(s);
+    },
+    /** 这一点上，前排格子立着的东西（建筑、敌人）真画了不透明像素没有。 */
+    async pieceCovers(tile, x, y) {
+      const g = document.querySelector(`g[data-piece="${tile}"]`);
+      if (!g) return null;
+      for (const im of g.querySelectorAll('image')) {
+        const r = im.getBoundingClientRect();
+        if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
+        const img = new Image();
+        img.src = im.href.baseVal;
+        await img.decode().catch(() => null);
+        if (!img.width) continue;
+        const c = document.createElement('canvas');
+        [c.width, c.height] = [img.width, img.height];
+        const cx = c.getContext('2d');
+        cx.drawImage(img, 0, 0);
+        const px = Math.floor(((x - r.left) / r.width) * img.width);
+        const py = Math.floor(((y - r.top) / r.height) * img.height);
+        if (cx.getImageData(px, py, 1, 1).data[3] > 40) return true;
+      }
+      return false;
+    },
+  };
+})();

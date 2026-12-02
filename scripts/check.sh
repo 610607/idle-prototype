@@ -2,7 +2,7 @@
 # 提交前的整套检查。测试和评估工具用 fast 档编译（engine/Cargo.toml），只有 WebAssembly 用 release。
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
 #   scripts/check.sh          全套
-#   scripts/check.sh web      只查网页（没动引擎和数据时）
+#   scripts/check.sh web      只查网页（没动引擎和数据时）：类型检查和网页巡检的快检
 cd "$(dirname "$0")/.." || exit 1
 log=$(mktemp)
 fail=0
@@ -31,5 +31,7 @@ else
   cd web || exit 1
 fi
 step tsc npx tsc --noEmit -p .
+# 网页巡检的快检（docs/web-audit.md）：问题比 web/audit/baseline.json 多就失败。
+step audit node audit/run.mjs --quick
 echo ALLDONE
 exit $fail

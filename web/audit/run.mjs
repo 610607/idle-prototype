@@ -1,0 +1,762 @@
+// 网页巡检（docs/web-audit.md）：自己起 vite 开发服务，用预装的 Playwright 打开每个调试场景
+// （场景表从引擎读）× 每个能自动走到的页面和弹层 × 手机、桌面两种视口，逐个画面做通用检查：
+// 看得清、点得到、没被裁、棋盘点哪格选哪格、层级、不报错、弹层的规矩、同一概念同一元件。
+//
+//   node audit/run.mjs                 跑一遍，和基线（audit/baseline.json）比：问题变多就以 1 退出
+//   node audit/run.mjs --bless         跑一遍，把现在的问题记成新基线
+//   node audit/run.mjs --scenes midgame,surge_eve --vp phone   只跑一部分（不比基线）
+//   node audit/run.mjs --out <目录>    结果放哪（默认系统临时目录下的 web-audit/）
+//   node audit/run.mjs --jobs 4        同时开几个页面
+//
+// 输出：<out>/result.json（机器读）、<out>/summary.md（中文摘要）、<out>/shots/*.png（有问题的画面）。
+import { createRequire } from 'node:module';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const here = dirname(fileURLToPath(import.meta.url));
+const web = resolve(here, '..');
+const BASELINE = join(here, 'baseline.json');
+const PROBE = readFileSync(join(here, 'probe.js'), 'utf8');
+
+const args = process.argv.slice(2);
+const flag = (name, dflt) => {
+  const k = args.indexOf(name);
+  if (k < 0) return dflt;
+  const v = args[k + 1];
+  args.splice(k, 2);
+  return v;
+};
+const has = (name) => {
+  const k = args.indexOf(name);
+  if (k >= 0) args.splice(k, 1);
+  return k >= 0;
+};
+const bless = has('--bless');
+// 快检（scripts/check.sh 用）：同样的场景、视口和检查，少做几样慢的重复动作（见 docs/web-audit.md）。
+const quick = has('--quick');
+const only = flag('--scenes', '');
+const vpOnly = flag('--vp', '');
+const out = resolve(flag('--out', join(tmpdir(), 'web-audit')));
+const JOBS = Number(flag('--jobs', '4'));
+const WATCHDOG = 180_000;
+const partial = !!only || !!vpOnly;
+if (bless && (partial || quick)) {
+  console.error('--bless 要跑全检（不能和 --quick / --scenes / --vp 一起用）');
+  process.exit(2);
+}
+
+const VIEWPORTS = [
+  ['phone', { width: 400, height: 800 }],
+  ['desktop', { width: 1280, height: 800 }],
+].filter(([n]) => !vpOnly || n === vpOnly);
+// 假的钟：计时器（战报回放、横幅和提示条的计时）只在巡检让它走的时候走，每一步走固定的毫秒数；
+// 游戏读的“现在”（Date.now）固定在这一刻，场景按它搭，局面不会自己往前走。每次跑出来的画面一样。
+const CLOCK = new Date('2026-12-01T12:00:00Z');
+// 关掉动画和过渡：画面停在元素本来的样子（横幅不淡出、闪光不闪）。
+const STILL =
+  '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }' +
+  // 游戏自己放的横幅、飞向资源牌的战利品，出不出现看钟走到哪一步，会让结果一次一个样：藏起来。
+  // 横幅盖东西的规则只在“规划栏 + 两条巡检横幅”那个画面查（body.audit-fx）。
+  ' body:not(.audit-fx) .fx-layer > * { display: none !important; }';
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(join(out, 'shots'), { recursive: true });
+
+const server = await createServer({ root: web, logLevel: 'error', server: { port: 0, strictPort: false } });
+await server.listen();
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch();
+const t0 = Date.now();
+
+const findings = [];
+const walkNotes = [];
+const looks = [];
+let shotN = 0;
+/** 各步花了多少毫秒（所有页面加起来），看哪里慢。 */
+const timing = {};
+const timed = async (k, f) => {
+  const t = Date.now();
+  try {
+    return await f();
+  } finally {
+    timing[k] = (timing[k] ?? 0) + Date.now() - t;
+  }
+};
+
+/** 开着的页面（看门狗用）。 */
+const live = new Set();
+async function newPage(vp, key = '') {
+  const ctx = await browser.newContext({ viewport: vp[1], deviceScaleFactor: 1 });
+  await ctx.addInitScript(PROBE);
+  const page = await ctx.newPage();
+  // 钟停着，只在巡检让它走的时候走（settle）；游戏的“现在”（Date.now）一直停在 CLOCK，局面不往前走。
+  await page.clock.install({ time: CLOCK.getTime() - 1000 });
+  await page.clock.pauseAt(CLOCK);
+  await ctx.addInitScript(`Date.now = () => ${CLOCK.getTime()};`);
+  const job = { ctx, page, vp: vp[0], key, label: 'load', errors: [] };
+  live.add(job);
+  ctx.on('close', () => live.delete(job));
+  page.on('pageerror', (e) => job.errors.push({ at: job.label, text: String(e.message || e) }));
+  page.on('console', (m) => {
+    const text = m.text();
+    if (m.type() === 'error' || /same key|unique "key"/i.test(text)) job.errors.push({ at: job.label, text });
+  });
+  return job;
+}
+
+const boot = (...a) => timed('boot', () => boot_(...a));
+async function boot_(job, query) {
+  await job.page.goto(base + query);
+  await job.page.waitForSelector('.app', { timeout: 30_000 });
+  await job.page.addStyleTag({ content: STILL });
+  // 样式表里的图（九宫格贴图、底图）先全部载入：否则第一次出现的面板截图时还没有底。
+  await job.page.evaluate(async () => {
+    const urls = new Set();
+    for (const sh of document.styleSheets) {
+      let rules = [];
+      try {
+        rules = [...sh.cssRules];
+      } catch {
+        continue;
+      }
+      for (const r of rules) for (const m of r.cssText.matchAll(/url\(["']?([^"')]+)["']?\)/g)) urls.add(m[1]);
+    }
+    await Promise.all(
+      [...urls].map((u) => {
+        const i = new Image();
+        i.src = u;
+        return i.decode().catch(() => null);
+      }),
+    );
+  });
+  await settle(job, 600);
+}
+
+/** 让钟走 `ms` 毫秒（页面里的计时器、动画帧照这个走），再等图片解码完、页面把手上的事做完。 */
+async function settle(job, ms = 120) {
+  await job.page.clock.runFor(ms);
+  await job.page.evaluate(async () => {
+    await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))));
+    await window.__audit.tick();
+  });
+}
+/** 点完、按完以后：钟走一点，页面的更新落地。 */
+const pause = (job, ms) => settle(job, ms);
+
+/** 这一个画面：截图、跑页内检查，有问题就把截图留下。 */
+const snap = (...a) => timed('snap', () => snap_(...a));
+async function snap_(job, scene, label, opts = {}) {
+  job.label = label;
+  await settle(job);
+  const buf = await job.page.screenshot();
+  const res = await job.page.evaluate((o) => window.__audit.scan(o), { shot: 'data:image/png;base64,' + buf.toString('base64'), terms: !!opts.terms });
+  let file = null;
+  if (res.findings.length) {
+    file = join(out, 'shots', `${String(++shotN).padStart(4, '0')}_${scene}_${job.vp}_${label.replace(/[^\w一-鿿-]+/g, '_')}.png`);
+    writeFileSync(file, buf);
+  }
+  for (const f of res.findings) findings.push({ ...f, scene, vp: job.vp, page: label, shot: file });
+  for (const l of res.looks) looks.push({ ...l, scene, vp: job.vp, page: label });
+  return res;
+}
+
+const note = (scene, job, what) => walkNotes.push({ scene, vp: job.vp, at: job.label, what });
+const visible = (job, sel) => job.page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length && (!e.checkVisibility || e.checkVisibility())).length, sel);
+const overlays = (job) => visible(job, '[data-layer=popover], [data-layer=modal]');
+
+async function clickCenter(job, handle) {
+  const box = await handle.boundingBox();
+  if (!box) return false;
+  await job.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  return true;
+}
+
+/** 回到地图、什么都没选、没开弹层。 */
+const home = (...a) => timed('home', () => home_(...a));
+async function home_(job) {
+  const state = () =>
+    job.page.evaluate(() => {
+      const over = [...document.querySelectorAll('[data-layer=popover], [data-layer=modal]')].filter((e) => e.getClientRects().length).length;
+      const key = document.querySelector('.navkeys .nav-key');
+      return { over, sel: window.__audit.selected(), map: !key || key.getAttribute('aria-selected') === 'true' };
+    });
+  for (let k = 0; k < 7; k++) {
+    const st = await state();
+    if (!st.over && st.sel === null && st.map) return;
+    if (k < 4 && (st.over || st.sel !== null)) await job.page.keyboard.press('Escape');
+    // 不听 Escape 的弹层：点它的遮罩。
+    else if (st.over) await job.page.evaluate(() => [...document.querySelectorAll('.scrim, .term-veil')].pop()?.click());
+    else
+      await job.page.evaluate(() => {
+        window.__idle?.open(null);
+        document.querySelector('.navkeys .nav-key')?.click();
+      });
+    await settle(job, 30);
+  }
+}
+
+// ---------------------------------------------------------------- 4 棋盘点哪格选哪格
+const boardCheck = (...a) => timed('boardCheck', () => boardCheck_(...a));
+async function boardCheck_(job, scene) {
+  job.label = 'board';
+  const res = await job.page.evaluate(async () => {
+    const A = window.__audit;
+    const sc = document.querySelector('.board-scroll');
+    if (!sc) return { tried: 0, wrong: [], hidden: 0 };
+    const tiles = A.tiles(true);
+    const wrong = [];
+    let tried = 0;
+    let hidden = 0;
+    /** 点一下这格地面中心，读选中的格子，再按 Escape 放下、把地图滚回原处。 */
+    const tap = async (i) => {
+      const [l, tp] = [sc.scrollLeft, sc.scrollTop];
+      // 先把这一格挪到棋盘可见部分的正中（每格都在同一个位置上点，和地图停在哪无关）。
+      const t1 = A.tiles(true).find((x) => x.i === i);
+      if (!t1) return { t: null, got: undefined };
+      const r = sc.getBoundingClientRect();
+      sc.scrollLeft += Math.round(t1.x - (r.left + r.right) / 2);
+      sc.scrollTop += Math.round(t1.y - (r.top + r.bottom) / 2);
+      const t = A.tiles().find((x) => x.i === i);
+      if (!t || !t.free) return { t, got: undefined };
+      const target = document.elementFromPoint(t.x, t.y);
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: t.x, clientY: t.y, button: 0, view: window }));
+      // React 把这一下的更新排在下一轮消息里提交
+      await A.tick();
+      const got = A.selected();
+      const covers = got !== null && got !== i ? await A.pieceCovers(got, t.x, t.y) : null;
+      if (got !== null) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        for (let k = 0; k < 10 && A.selected() !== null; k++) await A.tick();
+      }
+      sc.scrollLeft = l;
+      sc.scrollTop = tp;
+      await A.tick();
+      return { t, got, covers };
+    };
+    for (const t0 of tiles) {
+      let r = await tap(t0.i);
+      if (r.got === undefined) {
+        hidden++;
+        continue;
+      }
+      tried++;
+      // 选错的再点一次，两次一样才报（排除页面还在动的那一下）。
+      if (r.got !== t0.i) {
+        const again = await tap(t0.i);
+        if (again.got !== r.got) continue;
+        const gotLabel = r.got === null ? null : document.querySelector(`g[data-tile="${r.got}"]`)?.dataset.label;
+        wrong.push({ i: t0.i, label: r.t.label, got: r.got, gotLabel, covers: r.covers });
+      }
+    }
+    return { tried, wrong, hidden };
+  });
+  for (const w of res.wrong)
+    findings.push({
+      check: 'board',
+      kind: w.got === null ? 'none' : 'other',
+      where: `${w.label}→${w.gotLabel ?? '无'}`,
+      text: w.label,
+      detail: w.got === null ? `点 ${w.label} 地面中心，什么都没选上` : `点 ${w.label} 地面中心，选中的是 ${w.gotLabel}${w.covers === false ? '（那一点上 ' + w.gotLabel + ' 的立像没有画像素：隐形点击框）' : w.covers ? '（' + w.gotLabel + ' 的立像真盖在这一点上）' : ''}`,
+      invisible: w.covers === false,
+      scene,
+      vp: job.vp,
+      page: 'board',
+    });
+  return res;
+}
+
+// ---------------------------------------------------------------- 7 弹层的规矩
+/** 开着弹层（`open` 打开它）：Escape 能关；点每一个底部导航键，一下就生效。 */
+const popoverRules = (...a) => timed('popoverRules', () => popoverRules_(...a));
+async function popoverRules_(job, scene, name, open) {
+  if (quick && job.vp !== 'phone') return;
+  job.label = name;
+  if (!(await open())) return;
+  // 打开它以前已经开着的层（比如从地块面板里点开词条卡，面板还在下面）
+  const below = (await overlays(job)) - 1;
+  const kinds = await job.page.evaluate(() => [...document.querySelectorAll('[data-layer=popover], [data-layer=modal]')].filter((e) => e.getClientRects().length).map((e) => e.dataset.layer));
+  await job.page.keyboard.press('Escape');
+  await pause(job, 80);
+  const left = await overlays(job);
+  if (left > below) findings.push({ check: 'popover', kind: 'escape', where: name, text: '', detail: `「${name}」开着时按 Escape 关不掉`, scene, vp: job.vp, page: name });
+  else if (left < below) findings.push({ check: 'popover', kind: 'escape-too-far', where: name, text: '', detail: `「${name}」开着时按一下 Escape，连它下面的层也一起关了`, scene, vp: job.vp, page: name });
+  if (below > 0) return home(job);
+  if (!kinds.includes('popover')) return home(job);
+  const keys = await job.page.locator('.navkeys .nav-key').count();
+  // 快检只试“队伍”一个键（第一下被吞是遮罩的事，哪个键都一样）。
+  for (let k = quick ? 1 : 0; k < (quick ? Math.min(2, keys) : keys); k++) {
+    await home(job);
+    if (!(await open())) break;
+    const key = job.page.locator('.navkeys .nav-key').nth(k);
+    const keyName = ((await key.innerText().catch(() => '')) || '').trim().split('\n')[0];
+    const was = await job.page.evaluate(() => document.querySelector('.navkeys .nav-key[aria-selected=true]')?.innerText.trim().split('\n')[0]);
+    await clickCenter(job, key);
+    await pause(job, 80);
+    const still = await overlays(job);
+    const on = (await key.getAttribute('aria-selected')) === 'true';
+    // 生效 = 切到了那一页。已经在这一页的键看不出生没生效，不查。（弹层留着不算错：桌面上地图和页面并排。）
+    if (was !== keyName && !on)
+      findings.push({ check: 'popover', kind: 'nav', where: `${name} → ${keyName}`, text: keyName, detail: `「${name}」开着时点底部「${keyName}」：没切过去（第一下被吞${still ? '，弹层还开着' : ''}）`, scene, vp: job.vp, page: name });
+  }
+  await home(job);
+}
+
+// ---------------------------------------------------------------- 8(b) 词条元件点了打开词条卡
+const termClicked = new Set();
+const termClicks = (...a) => timed('termClicks', () => termClicks_(...a));
+async function termClicks_(job, scene, label) {
+  if (quick && job.vp !== 'phone') return;
+  const targets = await job.page.evaluate(() => window.__audit.termTargets());
+  for (const t of targets) {
+    const k = `${job.vp}|${t.id.split('.')[0]}|${t.where}`;
+    if (termClicked.has(k)) continue;
+    termClicked.add(k);
+    const before = await job.page.evaluate(() => document.querySelectorAll('.term-card').length);
+    await job.page.mouse.click(t.x, t.y);
+    await pause(job, 60);
+    const card = await job.page.evaluate(() => [...document.querySelectorAll('.term-card')].filter((e) => e.getClientRects().length).length);
+    if (card <= before) findings.push({ check: 'term', kind: 'dead', where: t.where, text: t.id, detail: `词条元件 ${t.id} 点了没打开词条卡`, scene, vp: job.vp, page: label });
+    // 点卡外的底关掉（Escape 会连下面的弹层一起关，那一条在“弹层的规矩”里查）
+    for (let n = 0; n < 4 && (await visible(job, '.term-card')); n++) {
+      await job.page.evaluate(() => [...document.querySelectorAll('.term-veil')].pop()?.click());
+      await pause(job, 40);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- 一个场景走一遍
+async function walkScene(scene, vp) {
+  const job = await newPage(vp, `${scene}/${vp[0]}`);
+  const { page } = job;
+  try {
+    await boot(job, `?scene=${encodeURIComponent(scene)}`);
+    await snap(job, scene, 'map', { terms: true });
+    await termClicks(job, scene, 'map');
+    await home(job);
+    // 快检只在手机宽度点格子（两种宽度的毛病是同一个点击框）。
+    if (!quick || job.vp === 'phone') await boardCheck(job, scene);
+    await home(job);
+
+    // 栏上会展开弹层的键（aria-expanded）：库存、挂机、菜单、图例……
+    const openers = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-layer=bar] [aria-expanded=false]')]
+        .filter((e) => e.getClientRects().length && !e.closest('.dock'))
+        // 名字取它的说明的头一段（“挂机信息：3 样可以顺手收”里的数会变）
+        .map((e) => (e.getAttribute('aria-label') || e.title || e.innerText || window.__audit.where(e)).trim().split('\n')[0].split(/[:：]/)[0]),
+    );
+    for (let k = 0; k < openers.length; k++) {
+      const name = `pop:${openers[k]}`;
+      const open = async () => {
+        const h = (await page.$$('[data-layer=bar] [aria-expanded=false]')).filter(Boolean);
+        const list = [];
+        for (const e of h) if (await e.evaluate((x) => x.getClientRects().length > 0 && !x.closest('.dock'))) list.push(e);
+        const el = list[k];
+        if (!el) return false;
+        await el.click();
+        await pause(job, 80);
+        return (await overlays(job)) > 0;
+      };
+      job.label = name;
+      if (!(await open())) {
+        await home(job);
+        continue;
+      }
+      await snap(job, scene, name, { terms: true });
+      await home(job);
+      await popoverRules(job, scene, name, open);
+    }
+
+    // 长按导航键的速览
+    {
+      const name = 'pop:peek';
+      const open = async () => {
+        const key = page.locator('.navkeys .nav-key').nth(1);
+        if (!(await key.count())) return false;
+        const b = await key.boundingBox();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await pause(job, 520);
+        await page.mouse.up();
+        await pause(job, 60);
+        return (await overlays(job)) > 0;
+      };
+      job.label = name;
+      if (await open()) {
+        await snap(job, scene, name);
+        await home(job);
+        await popoverRules(job, scene, name, open);
+      } else note(scene, job, '长按导航键没有出速览');
+    }
+
+    // 地块：己方有建筑的格（没有就总部），它的行动栏和详情面板
+    const pickTiles = await page.evaluate(() => {
+      const v = window.__idle.view();
+      const own = v.tiles.find((x) => x.owned && x.usage && x.usage !== 'none') ?? v.tiles.find((x) => x.terrain === 'hq');
+      const foes = v.tiles.filter((x) => !x.owned && x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq').map((x) => x.i);
+      return { own: own?.i ?? null, foes };
+    });
+    if (pickTiles.own !== null) {
+      const sel = async () => {
+        await page.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), pickTiles.own);
+        await settle(job, 60);
+      };
+      await sel();
+      await snap(job, scene, 'tile', { terms: true });
+      const openPanel = async () => {
+        if (!(await page.evaluate(() => window.__audit.selected()))) await sel();
+        const plus = page.locator('.bar-plus');
+        if (!(await plus.count())) return false;
+        await plus.click();
+        await pause(job, 80);
+        return (await overlays(job)) > 0;
+      };
+      if (await openPanel()) {
+        await snap(job, scene, 'tile-panel', { terms: true });
+        await termClicks(job, scene, 'tile-panel');
+        await home(job);
+        await popoverRules(job, scene, 'tile-panel', async () => (await sel(), openPanel()));
+        // 面板里点开词条卡：Escape 只该关卡
+        await popoverRules(job, scene, 'tile-panel>term-card', async () => {
+          await sel();
+          if (!(await openPanel())) return false;
+          const t = await page.evaluate(() => window.__audit.termTargets().find((x) => document.elementFromPoint(x.x, x.y)?.closest('[data-layer=popover]')) ?? null);
+          if (!t) return false;
+          await page.mouse.click(t.x, t.y);
+          await pause(job, 60);
+          return (await visible(job, '.term-card')) > 0;
+        });
+      } else note(scene, job, '地块没有详情面板（+）');
+      await home(job);
+    }
+
+    // 敌格：行动栏、规划栏（同时来两条横幅）、出击后的提示条
+    let planned = false;
+    for (const i of pickTiles.foes) {
+      await page.evaluate((x) => window.__idle.open({ kind: 'tile', tile: x }), i);
+      await settle(job, 40);
+      if (!(await page.locator('.bar-go.alt').count())) continue;
+      await snap(job, scene, 'tile-foe', { terms: true });
+      await page.locator('.bar-go.alt').click();
+      await settle(job, 80);
+      await snap(job, scene, 'plan', { terms: true });
+      await page.evaluate(async () => {
+        document.body.classList.add('audit-fx');
+        const { fx } = await import('/src/ui/Fx.tsx');
+        fx.emit({ kind: 'banner', text: '巡检横幅一', sub: '巡检', icon: 'unlock', tone: 'unlock' });
+        fx.emit({ kind: 'banner', text: '巡检横幅二', sub: '巡检', icon: 'star', tone: 'good' });
+      });
+      await snap(job, scene, 'plan+banner');
+      // 巡检自己放的横幅：看完就藏回去，别留到后面的画面里。
+      await page.evaluate(() => document.body.classList.remove('audit-fx'));
+      await home(job);
+      await page.evaluate((x) => window.__idle.open({ kind: 'tile', tile: x }), i);
+      await settle(job, 40);
+      const go = page.locator('.bar-go:not(.alt):not([disabled])');
+      if (await go.count()) {
+        await go.first().click();
+        await settle(job, 80);
+        await snap(job, scene, 'toast');
+        // 提示条过几秒自己走：让钟走过去，别留到后面的画面里。
+        await settle(job, 5000);
+      }
+      planned = true;
+      break;
+    }
+    if (!planned) note(scene, job, '没有能规划出击的敌格');
+    await home(job);
+
+    // 底部导航的每一页，和页里的分页
+    const keys = await page.locator('.navkeys .nav-key').count();
+    for (let k = 1; k < keys; k++) {
+      await home(job);
+      const key = page.locator('.navkeys .nav-key').nth(k);
+      const name = 'nav:' + (await key.innerText()).trim().split('\n')[0];
+      await key.click();
+      await settle(job, 80);
+      await snap(job, scene, name, { terms: true });
+      await termClicks(job, scene, name);
+      const tabs = await page.locator('.work-tabs [role=tab]').count();
+      for (let j = 0; j < tabs; j++) {
+        const tab = page.locator('.work-tabs [role=tab]').nth(j);
+        if (!(await tab.isVisible()) || (await tab.getAttribute('aria-selected')) === 'true') continue;
+        const tn = (await tab.innerText()).trim().split('\n')[0];
+        await tab.click();
+        await settle(job, 80);
+        await snap(job, scene, `${name}/${tn}`, { terms: true });
+        await termClicks(job, scene, `${name}/${tn}`);
+      }
+    }
+    await home(job);
+
+    // 详情页：第一个队员、小队、候选人、街区，来潮表，一份战报
+    const sheets = await page.evaluate(() => {
+      const v = window.__idle.view();
+      const owned = v.tiles.find((x) => x.owned && x.terrain !== 'hq');
+      const rep = v.events.find((e) => e.report != null)?.report;
+      return {
+        op: v.operatives[0]?.id,
+        squad: v.squads[0]?.id,
+        candidate: v.candidates?.[0]?.id,
+        district: v.districts.find((d) => d.owned)?.id,
+        report: rep ?? null,
+        surge: owned?.i ?? null,
+      };
+    });
+    for (const kind of ['op', 'squad', 'candidate', 'district', 'tide', 'report']) {
+      const id = sheets[kind];
+      if (kind !== 'tide' && kind !== 'report' && id == null) continue;
+      const okOpen = await page.evaluate(
+        ([kind, s]) => {
+          const h = window.__idle;
+          if (kind === 'report') {
+            const load = s.report != null ? () => h.game.report(s.report) : s.surge != null ? () => h.game.previewSurge(s.surge, undefined) : null;
+            if (!load || !load()) return false;
+            h.open({ kind: 'report', title: 'report', load }, true);
+          } else if (kind === 'tide') h.open({ kind: 'tide' }, true);
+          else h.open({ kind, [kind]: s[kind] }, true);
+          return true;
+        },
+        [kind, sheets],
+      );
+      if (!okOpen) continue;
+      await settle(job, 100);
+      // 战报一打开就自己往下放（放一步、页面更新了才排下一步）：一步一步放完再看，停在哪每次都一样。
+      if (kind === 'report') {
+        for (let n = 0; n < 200 && (await page.evaluate(() => document.querySelectorAll('[data-k]').length > 0 && document.querySelectorAll('.log-entry.future').length > 0)); n++) await settle(job, 1000);
+        // 回放跟着当前一条把页面滚到了底：滚回顶上再看。
+        await page.evaluate(() => document.querySelectorAll('.work *').forEach((e) => e.scrollTop > 0 && (e.scrollTop = 0)));
+        await settle(job, 50);
+      }
+      await snap(job, scene, `sheet:${kind}`, { terms: true });
+      await termClicks(job, scene, `sheet:${kind}`);
+      await home(job);
+    }
+
+    // 词条卡本身（模态）：Escape 能关
+    const firstTerm = await page.evaluate(() => window.__audit.termTargets()[0] ?? null);
+    if (firstTerm) {
+      const openCard = async () => {
+        const t = await page.evaluate(() => window.__audit.termTargets()[0] ?? null);
+        if (!t) return false;
+        await page.mouse.click(t.x, t.y);
+        await pause(job, 60);
+        return (await visible(job, '.term-card')) > 0;
+      };
+      if (await openCard()) {
+        await snap(job, scene, 'term-card');
+        await home(job);
+        await popoverRules(job, scene, 'term-card', openCard);
+      }
+    }
+  } catch (e) {
+    note(scene, job, `走到一半出错：${String(e.message || e).split('\n')[0]}`);
+  } finally {
+    for (const e of job.errors) findings.push({ check: 'error', kind: /same key|unique "key"/i.test(e.text) ? 'key' : 'error', where: e.at, text: e.text.slice(0, 160), detail: e.text.slice(0, 300), scene, vp: job.vp, page: e.at });
+    await job.ctx.close();
+  }
+}
+
+// ---------------------------------------------------------------- 场景以外的几个画面
+async function walkExtra(name, vp) {
+  const job = await newPage(vp, `${name}/${vp[0]}`);
+  const { page } = job;
+  try {
+    if (name === 'start') {
+      await boot(job, '');
+      await snap(job, 'start', 'start');
+    } else if (name === 'mapchoice') {
+      await boot(job, '?scene=collapse_eve');
+      await page.evaluate(() => {
+        const h = window.__idle;
+        h.game.command({ cmd: 'collapse' });
+        h.refresh();
+      });
+      await settle(job, 300);
+      await snap(job, 'collapse_eve', 'mapchoice', { terms: true });
+    } else if (name === 'chapterend') {
+      await boot(job, '?scene=chapter4_heart');
+      // 第四章：打下折光之心（每人带破盾器，硬打，往后推三小时）。
+      const ok = await page.evaluate(() => {
+        const h = window.__idle;
+        const g = h.game;
+        const s = h.view().squads[0];
+        for (const m of s.members) g.debug({ dbg: 'op', op: m, set: { item: 'shield_breaker', hp_pct: 100 } });
+        g.debug({ dbg: 'patch', patch: { armory: { arms: 5, armor: 5, drills: 5 } } });
+        g.command({ cmd: 'assault', squad: s.id });
+        g.debug({ dbg: 'skip', hours: 3 });
+        h.refresh();
+        return !!h.view().chapter_end;
+      });
+      if (!ok) note('chapter4_heart', job, '没打下折光之心，章末弹窗没出来');
+      await settle(job, 300);
+      await snap(job, 'chapter4_heart', 'chapter-end', { terms: true });
+      await page.keyboard.press('Escape');
+      await settle(job, 100);
+      if (await visible(job, '.ending-dialog')) {
+        findings.push({ check: 'popover', kind: 'escape', where: 'chapter-end', text: '', detail: '「章末弹窗」开着时按 Escape 关不掉', scene: 'chapter4_heart', vp: job.vp, page: 'chapter-end' });
+        await page.locator('.ending-dialog .btn.ghost').click().catch(() => null);
+      }
+      await settle(job, 100);
+      await snap(job, 'chapter4_heart', 'chapter-end-closed', { terms: true });
+    }
+  } catch (e) {
+    note(name, job, `走到一半出错：${String(e.message || e).split('\n')[0]}`);
+  } finally {
+    for (const e of job.errors) findings.push({ check: 'error', kind: /same key|unique "key"/i.test(e.text) ? 'key' : 'error', where: e.at, text: e.text.slice(0, 160), detail: e.text.slice(0, 300), scene: name, vp: job.vp, page: e.at });
+    await job.ctx.close();
+  }
+}
+
+// ---------------------------------------------------------------- 排队跑
+let scenes;
+{
+  const job = await newPage(VIEWPORTS[0] ?? ['phone', { width: 400, height: 800 }]);
+  await boot(job, '?scene=tutorial_start');
+  scenes = await job.page.evaluate(async () => (await import('/src/engine/client.ts')).Game.scenes());
+  await job.ctx.close();
+}
+if (only) scenes = scenes.filter((s) => only.split(',').includes(s));
+const queue = [];
+for (const vp of VIEWPORTS) {
+  for (const s of scenes) queue.push([`${s}/${vp[0]}`, () => walkScene(s, vp)]);
+  if (!only) for (const x of ['start', 'mapchoice', 'chapterend']) queue.push([`${x}/${vp[0]}`, () => walkExtra(x, vp)]);
+}
+let done = 0;
+await Promise.all(
+  Array.from({ length: Math.min(JOBS, queue.length) }, async () => {
+    while (queue.length) {
+      const [key, walk] = queue.shift();
+      // 看门狗：一组画面卡住（等一个永远不来的东西）就关掉它，记下卡在哪，接着跑别的。
+      const dog = setTimeout(() => {
+        for (const j of live)
+          if (j.key === key) {
+            walkNotes.push({ scene: key, vp: j.vp, at: j.label, what: `卡住超过 ${WATCHDOG / 1000} 秒，关掉了` });
+            j.ctx.close().catch(() => null);
+          }
+      }, WATCHDOG);
+      await walk().catch((e) => walkNotes.push({ scene: key, vp: '', at: '', what: String(e.message || e).split('\n')[0] }));
+      clearTimeout(dog);
+      done++;
+      process.stderr.write(`\r巡检 ${done} 个画面组…`);
+    }
+  }),
+);
+process.stderr.write('\n');
+await browser.close();
+await server.close();
+
+// ---------------------------------------------------------------- 归并、棘轮、摘要
+/** 一个问题的签名：同一个原因在不同场景里出现算同一条（数出现几次）。 */
+const sig = (f) => {
+  switch (f.check) {
+    case 'board':
+      return `board|${f.vp}|${f.scene}|${f.where}`;
+    case 'error':
+      return `error|${f.kind}|${f.text.replace(/\d+/g, '#').slice(0, 100)}`;
+    case 'contrast':
+      // 浮在棋盘上的字底色随场景变，签名只记字色和“看不清 / 偏淡”。
+      return `contrast|${f.vp}|${f.where}|${f.ink}|${f.hard ? '<3' : '<4.5'}`;
+    case 'term':
+      return f.kind === 'bare' ? `term|bare|${f.where}|${f.term}` : `term|${f.kind}|${f.where}|${f.text.split('.')[0]}`;
+    case 'popover':
+      return `popover|${f.kind}|${f.vp}|${f.where.replace(/：\d+.*$/, '')}`;
+    default:
+      return `${f.check}|${f.kind}|${f.vp}|${f.where}|${f.by ?? ''}`;
+  }
+};
+const counts = {};
+for (const f of findings) {
+  f.sig = sig(f);
+  counts[f.sig] = (counts[f.sig] ?? 0) + 1;
+}
+const NAMES = {
+  contrast: '1 看得清（对比度）',
+  click: '2 点得到（遮挡）',
+  clip: '3 没被裁',
+  board: '4 棋盘点哪格选哪格',
+  layer: '5 层级',
+  error: '6 不报错',
+  popover: '7 弹层的规矩',
+  term: '8 同一概念同一元件',
+};
+let baseline = {};
+try {
+  baseline = JSON.parse(readFileSync(BASELINE, 'utf8')).counts ?? {};
+} catch {
+  // 还没有基线
+}
+// 棘轮按“条”算：基线里没有的签名就是新问题（同一条在更多场景里出现不算变多，加场景不用重记基线）。
+const worse = Object.entries(counts).filter(([k]) => !(k in baseline));
+const better = quick ? [] : Object.keys(baseline).filter((k) => !(k in counts)).map((k) => [k, baseline[k]]);
+
+// 摘要：按检查分组，同一签名合并，列出场景和截图。
+const groups = new Map();
+for (const f of findings) {
+  const g = groups.get(f.sig) ?? { sig: f.sig, f, scenes: new Set(), pages: new Set(), n: 0, shot: f.shot };
+  g.n++;
+  g.scenes.add(`${f.scene}/${f.vp}`);
+  g.pages.add(f.page);
+  g.shot ??= f.shot;
+  groups.set(f.sig, g);
+}
+const lines = [`# 网页巡检摘要`, '', `用时 ${Math.round((Date.now() - t0) / 1000)} 秒；场景 ${scenes.length} 个 × 视口 ${VIEWPORTS.length} 种；问题 ${findings.length} 处，归并后 ${groups.size} 条。`, ''];
+if (!partial) lines.push(worse.length ? `**比基线多了 ${worse.length} 条**（见文末）。` : '没有比基线多的问题。', better.length ? `比基线少了 ${better.length} 条：修好了就用 \`node audit/run.mjs --bless\` 记新基线。` : '', '');
+for (const [check, title] of Object.entries(NAMES)) {
+  const gs = [...groups.values()].filter((g) => g.f.check === check).sort((a, b) => b.n - a.n);
+  lines.push(`## ${title}：${gs.length} 条`, '');
+  for (const g of gs.slice(0, 200)) {
+    const sc = [...g.scenes];
+    lines.push(`- ${g.f.detail}　— 位置 \`${g.f.where}\`${g.f.text ? `「${g.f.text}」` : ''}；${g.n} 处，页面 ${[...g.pages].slice(0, 4).join('、')}；场景 ${sc.slice(0, 4).join('、')}${sc.length > 4 ? ` 等 ${sc.length} 个` : ''}${g.shot ? `；截图 ${g.shot}` : ''}`);
+  }
+  if (gs.length > 200) lines.push(`- ……还有 ${gs.length - 200} 条，见 result.json`);
+  lines.push('');
+}
+if (walkNotes.length) {
+  lines.push('## 没走到的', '');
+  for (const n of walkNotes) lines.push(`- ${n.scene}/${n.vp} ${n.at}：${n.what}`);
+  lines.push('');
+}
+if (!partial && worse.length) {
+  lines.push('## 比基线多的', '');
+  for (const [k, n] of worse) lines.push(`- \`${k}\`（${n} 处）`);
+}
+// 8(c) 元件外观：同一种词条在不同地方长得不一样。
+const lookBy = new Map();
+for (const l of looks) {
+  const m = lookBy.get(l.kind) ?? new Map();
+  const v = m.get(l.look) ?? new Set();
+  v.add(l.where);
+  m.set(l.look, v);
+  lookBy.set(l.kind, m);
+}
+lines.push('', '## 8(c) 词条元件的外观（同一种东西有几种样子）', '');
+for (const [kind, m] of lookBy) {
+  lines.push(`- ${kind}：${m.size} 种样子`);
+  for (const [lk, ws] of m) lines.push(`  - ${lk}：${[...ws].slice(0, 6).map((w) => '`' + w + '`').join('、')}${ws.size > 6 ? ` 等 ${ws.size} 处` : ''}`);
+}
+writeFileSync(join(out, 'summary.md'), lines.join('\n') + '\n');
+writeFileSync(join(out, 'result.json'), JSON.stringify({ scenes, viewports: VIEWPORTS.map((v) => v[0]), findings, walkNotes, looks: [...lookBy].map(([k, m]) => ({ kind: k, looks: [...m].map(([l, w]) => ({ look: l, where: [...w] })) })), counts }, null, 1));
+
+console.log(`巡检：${findings.length} 处问题，归并 ${groups.size} 条（${Math.round((Date.now() - t0) / 1000)} 秒）`);
+for (const [check, title] of Object.entries(NAMES)) console.log(`  ${title}：${[...groups.values()].filter((g) => g.f.check === check).length} 条`);
+console.log(`各步用时（秒，所有页面加起来）：${Object.entries(timing).map(([k, v]) => `${k} ${Math.round(v / 1000)}`).join('，')}`);
+console.log(`摘要 ${join(out, 'summary.md')}，明细 ${join(out, 'result.json')}`);
+if (walkNotes.length) {
+  console.log(`没走到的 ${walkNotes.length} 处：`);
+  for (const n of walkNotes) console.log(`  ${n.scene}/${n.vp} ${n.at}：${n.what}`);
+}
+if (bless) {
+  writeFileSync(BASELINE, JSON.stringify({ note: '网页巡检的基线（docs/web-audit.md）：签名 → 出现次数。只许变少；修好以后 node audit/run.mjs --bless', counts: Object.fromEntries(Object.entries(counts).sort()) }, null, 1) + '\n');
+  console.log(`基线已更新：${Object.keys(counts).length} 条`);
+} else if (!partial) {
+  if (better.length) console.log(`比基线少了 ${better.length} 条：修好了就用 node audit/run.mjs --bless 记新基线`);
+  if (worse.length) {
+    console.log(`比基线多了 ${worse.length} 条：`);
+    for (const [k, n] of worse.slice(0, 30)) console.log(`  ${k}（${n} 处）`);
+    process.exit(1);
+  }
+}
