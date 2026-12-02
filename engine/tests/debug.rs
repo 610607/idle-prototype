@@ -3,6 +3,7 @@
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
 use idle_engine::data::scene::parse_label;
+use idle_engine::mech::state::EventKind;
 
 const T0: i64 = 1_700_000_000;
 
@@ -262,6 +263,20 @@ fn surge_diagnosis_is_read_off_the_fight() {
                 }
                 let calc = economy::calc(&e.state);
                 let since = e.state.time - 1;
+                if trouble.is_some() && !shown.contains(&held) {
+                    for _ in 0..12 {
+                        e.state.event(
+                            EventKind::Claimable,
+                            idle_engine::txt!(
+                                "event.claimable.city",
+                                tile = idle_engine::data::board::mention(tile)
+                            ),
+                            Some(tile),
+                            None,
+                            None,
+                        );
+                    }
+                }
                 let before = e.state.events.last().map_or(0, |ev| ev.id);
                 idle_engine::mech::defense::resolve_surge(&mut e.state, &calc, tile);
                 let event = e
@@ -289,8 +304,13 @@ fn surge_diagnosis_is_read_off_the_fight() {
                     assert_eq!(report["diagnosis"]["tile"], tile);
                     assert!(report["diagnosis"]["text_segs"].is_array());
                     let mut loaded = Engine::load(&e.save()).unwrap();
+                    assert!(loaded.state.events.iter().filter(|ev| ev.t > since).count() > 12);
                     assert!(
                         textui::board(&mut loaded, since, &textui::Options::default())
+                            .contains(text)
+                    );
+                    assert!(
+                        !textui::board(&mut loaded, since + 1, &textui::Options::default())
                             .contains(text)
                     );
                 }

@@ -1083,7 +1083,7 @@ fn events(o: &mut String, v: &View, since: i64) {
             t!("cli.board.events", n = n)
         },
     );
-    for x in ev.into_iter().skip(n.saturating_sub(SHOWN)) {
+    for x in ev.into_iter().take(SHOWN) {
         line(o, format!("  - {}", x.text));
         if let Some(d) = &x.diagnosis {
             line(o, format!("    {}", d.text));
