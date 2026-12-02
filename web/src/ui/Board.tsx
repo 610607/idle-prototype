@@ -11,7 +11,7 @@ import { BoardFloats } from './Floats';
 import { TagChip, tagColor, Term, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, onDiamond, slab, SX, SY, useArt, type SlabLook } from './iso';
 import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, Px, SealPiece } from './IsoPieces';
-import { lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
+import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
 // The board is an isometric pixel island (docs/design-v2-ui.md §七): every tile a 2:1 stone slab,
 // buildings and enemies standing on it. One map pixel is a whole number of device pixels: the
@@ -269,6 +269,8 @@ export function Board() {
   const dlens = useDistrictLens();
   // The district looked at: its page open, or (in the district lens) the selected tile's.
   const district = top?.kind === 'district' ? top.district : dlens && selectedTile !== null ? (tiles[selectedTile]?.district ?? null) : null;
+  // 街区镜头: the border tiles the picked building holds when a surge hits them (守城时撑).
+  const held = useMemo(() => new Set(dlens && selectedTile !== null && tiles[selectedTile]?.owned ? heldTiles(tiles[selectedTile]) : []), [dlens, selectedTile, tiles]);
   const fighting = useMemo(() => fightTiles(view), [view]);
   const flashes = useTileFlashes(tiles);
 
@@ -712,6 +714,7 @@ export function Board() {
             })
           : null}
         {district !== null && x.district === district ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5 }} color={dlens ? '--ink' : '--hazard'} /> : null}
+        {held.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
         {x.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
         {hover === x.i && !hidden ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
         {/* while planning: the station selected on the route strip, lit under the route's ring */}
@@ -1073,6 +1076,12 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
                 </span>
               ) : null;
             })}
+            {row(
+              <SwatchTile top={WASH[1]!}>
+                <path d={SW_TOP} stroke="var(--seal)" strokeWidth="1.5" strokeDasharray="2 2" fill="none" />
+              </SwatchTile>,
+              t('lens.legend.holds'),
+            )}
             <i className="sep" />
           </>
         )}

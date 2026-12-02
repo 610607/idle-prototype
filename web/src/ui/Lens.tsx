@@ -7,9 +7,9 @@
 import { useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { DistrictView, Glossary, View } from '../types';
-import { shows, useCtx } from './common';
-import { ReactionChip, TagChip, useGlossary } from './Term';
+import type { DefendRowView, DistrictView, Glossary, TileView, View } from '../types';
+import { facilityDef, shows, useCtx } from './common';
+import { DefendGives, FacilityChip, ReactionChip, TagChip, Term, useGlossary } from './Term';
 
 // ---- the switch (this visit only: the map opens plain) ----
 
@@ -39,6 +39,13 @@ export function lensAvailable(view: View): boolean {
 export function useDistrictLens(): boolean {
   const { view, plan, placing } = useCtx();
   return useDistrictLensOn() && !plan && !placing && lensAvailable(view);
+}
+
+/** The border tiles the building on tile `t` enters for at the next surge there (the engine's
+ *  `TileView.holds`, each tile once: a building over the cap, stopped, or next to a tile on alert
+ *  is left out). The district lens outlines them on the board while that building is picked. */
+export function heldTiles(t: TileView | undefined): number[] {
+  return [...new Set((t?.holds ?? []).map((h) => h.tile))];
 }
 
 /** City reactions in force in a district: each row once, counted by the places it holds (a pair
@@ -80,6 +87,26 @@ function DistrictLine({ d }: { d: DistrictView }) {
   );
 }
 
+/** The building on the picked tile of ours: its plate, then what it brings when it enters a
+ *  surge (守城时, each row once, as plates that open their cards). Which tiles it holds is drawn on
+ *  the board, not written. */
+function BuildingLine({ x }: { x: TileView }) {
+  const { game } = useCtx();
+  const def = facilityDef(game, x.usage);
+  if (!def) return null;
+  const rows: DefendRowView[] = [];
+  for (const h of x.holds ?? []) if (!rows.some((r) => r.id === h.row.id)) rows.push(h.row);
+  return (
+    <div className="row wrap lens-chips lens-building">
+      <FacilityChip id={def.id} name={def.name} icon={def.icon} />
+      <Term id="at.defend">
+        <span className="tiny muted">{t('lens.holds')}</span>
+      </Term>
+      {rows.length ? rows.map((r) => <DefendGives key={r.id} row={r} />) : <span className="tiny faint">{t('lens.holds_none')}</span>}
+    </div>
+  );
+}
+
 /** The bar under the map while the lens is on: the district of the tile picked (a tap on the map
  *  picks), or every district of ours to pick from. */
 export function LensBar() {
@@ -106,6 +133,7 @@ export function LensBar() {
       <div className="plan-body">
         {d ? (
           <>
+            {tile?.owned ? <BuildingLine x={tile} /> : null}
             <DistrictLine d={d} />
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="btn small" onClick={() => open({ kind: 'district', district: d.id })}>

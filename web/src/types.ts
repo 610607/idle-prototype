@@ -239,6 +239,9 @@ export interface TileView {
   /** 守城时入场: buildings entering when the next surge hits this tile (border tiles of ours
    * not in alert); the surge forecast already counts them. */
   muster?: MusterView[];
+  /** 守城时撑: the border tiles the building on this tile enters for when a surge hits them, and
+   * the row it meets there (`muster` read the other way round; engine `HoldView`). */
+  holds?: HoldView[];
   enemies: EnemyBrief[][];
   squads: number[];
   workers?: [number, number];
@@ -491,6 +494,14 @@ export interface MusterView {
   facility: string;
   name: string;
   icon: string;
+  row: DefendRowView;
+}
+
+/** 守城时撑: one border tile a building enters for, and the row it meets (engine `HoldView`). */
+export interface HoldView {
+  /** The tile struck. */
+  tile: number;
+  label: string;
   row: DefendRowView;
 }
 

@@ -1941,6 +1941,30 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             t!("cli.board.links", list = linked.join(&t!("cli.sep.comma"))),
         );
     }
+    // 守城时撑：每座建筑在来潮打到哪几格时入场。
+    let held: Vec<String> = v
+        .tiles
+        .iter()
+        .filter(|x| !x.holds.is_empty())
+        .map(|x| {
+            let name = content()
+                .facility(&x.usage)
+                .map(|f| f.name.clone())
+                .unwrap_or(x.usage.clone());
+            t!(
+                "cli.board.holds_one",
+                tile = x.label,
+                name = name,
+                tiles = hold_tiles(&x.holds)
+            )
+        })
+        .collect();
+    if !held.is_empty() {
+        line(
+            &mut o,
+            t!("cli.board.holds", list = held.join(&t!("cli.sep.item"))),
+        );
+    }
     // The ones held back by the district's specialty, so the way forward is visible.
     let held = v
         .tiles
@@ -2310,7 +2334,13 @@ pub fn info(e: &mut Engine) -> String {
             .find(|tv| tv.i == x.tile)
             .map(|tv| tv.muster.clone())
             .unwrap_or_default();
-        tile_card(&mut o, &g, x, &m);
+        let h = v
+            .tiles
+            .iter()
+            .find(|tv| tv.i == x.tile)
+            .map(|tv| tv.holds.clone())
+            .unwrap_or_default();
+        tile_card(&mut o, &g, x, &m, &h);
     }
     line(&mut o, t!("cli.info.commands"));
     let tag_ids: Vec<String> = Tag::states()
@@ -2421,6 +2451,62 @@ fn muster_list(m: &[crate::client::view::MusterView]) -> String {
         .join(&t!("cli.sep.item"))
 }
 
+/// 守城时撑的格子，按被打的格子去重：“H8、H9”。
+fn hold_tiles(h: &[crate::client::view::HoldView]) -> String {
+    let mut tiles: Vec<&str> = Vec::new();
+    for x in h {
+        if !tiles.contains(&x.label.as_str()) {
+            tiles.push(&x.label);
+        }
+    }
+    tiles.join(&t!("cli.sep.list"))
+}
+
+/// 地块详情的“守城时撑：H8、H9（守城守备：守军各挂 1 层固守……）”。
+fn holds_line(o: &mut String, h: &[crate::client::view::HoldView]) {
+    if h.is_empty() {
+        return;
+    }
+    let mut rows: Vec<String> = Vec::new();
+    for x in h {
+        let r = t!(
+            "cli.muster.row",
+            name = x.row.name,
+            effects = x.row.effects.join(&t!("cli.sep.comma"))
+        );
+        if !rows.contains(&r) {
+            rows.push(r);
+        }
+    }
+    line(
+        o,
+        t!(
+            "cli.term.tile_holds",
+            tiles = hold_tiles(h),
+            rows = rows.join(&t!("cli.sep.item"))
+        ),
+    );
+}
+
+/// 这一格的建筑守城时撑哪几格（自己那格和四邻各自的入场名单里有它的）。
+fn holds_of(e: &Engine, tile: u16) -> Vec<crate::client::view::HoldView> {
+    std::iter::once(tile)
+        .chain(board::neighbors(tile))
+        .collect::<std::collections::BTreeSet<u16>>()
+        .into_iter()
+        .flat_map(|t| {
+            muster_of(e, t)
+                .into_iter()
+                .filter(|m| m.tile == tile)
+                .map(move |m| crate::client::view::HoldView {
+                    tile: t,
+                    label: board::label(t),
+                    row: m.row,
+                })
+        })
+        .collect()
+}
+
 /// 来潮打到 `tile` 时入场的建筑（边界上自己的、没告急的格子；别的格子没有）。
 fn muster_of(e: &Engine, tile: u16) -> Vec<crate::client::view::MusterView> {
     let cy = &e.state.cycle;
@@ -2441,6 +2527,7 @@ fn tile_card(
     g: &crate::client::glossary::Glossary,
     x: &crate::client::links::TileInfo,
     muster: &[crate::client::view::MusterView],
+    holds: &[crate::client::view::HoldView],
 ) {
     line(o, t!("cli.term.tile_head", tile = board::label(x.tile)));
     let tags: Vec<String> = x
@@ -2472,6 +2559,7 @@ fn tile_card(
     if !muster.is_empty() {
         line(o, t!("cli.term.tile_muster", list = muster_list(muster)));
     }
+    holds_line(o, holds);
     if !x.can.is_empty() {
         let names: Vec<String> = x
             .can
@@ -2521,11 +2609,15 @@ pub fn term(e: &Engine, q: &str) -> String {
     // 一格（“C3”）：这一格的标签和反应。
     if let Some(i) = parse_label(q) {
         let m = muster_of(e, i);
+        let h = holds_of(e, i);
         match g.tiles.iter().find(|x| x.tile == i) {
-            Some(x) => tile_card(&mut o, &g, x, &m),
-            None if !m.is_empty() => {
+            Some(x) => tile_card(&mut o, &g, x, &m, &h),
+            None if !m.is_empty() || !h.is_empty() => {
                 line(&mut o, t!("cli.term.tile_head", tile = board::label(i)));
-                line(&mut o, t!("cli.term.tile_muster", list = muster_list(&m)));
+                if !m.is_empty() {
+                    line(&mut o, t!("cli.term.tile_muster", list = muster_list(&m)));
+                }
+                holds_line(&mut o, &h);
             }
             None => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
         }

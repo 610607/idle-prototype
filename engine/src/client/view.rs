@@ -292,6 +292,10 @@ pub struct TileView {
     /// 没告急的格子才有；来潮预演已经把它们算进去）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub muster: Vec<MusterView>,
+    /// 守城时撑哪几格：这一格的建筑在来潮打到哪些格子时入场、给什么（`muster` 反过来读：自己那格
+    /// 和四邻里边界上自己的、没告急的格子，同一类超过上限没轮上的不算）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub holds: Vec<HoldView>,
     pub enemies: Vec<Vec<EnemyBrief>>,
     pub squads: Vec<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -346,6 +350,15 @@ pub struct MusterView {
     pub row: DefendRowView,
 }
 
+/// 守城时撑的一格：这座建筑在来潮打到 `tile` 时入场，碰上 `row`（`MusterView` 反过来）。
+#[derive(Serialize, Clone, Debug)]
+pub struct HoldView {
+    /// 被打的那一格。
+    pub tile: u16,
+    pub label: String,
+    pub row: DefendRowView,
+}
+
 pub fn defend_row_view(r: &crate::data::ReactionDef) -> Option<DefendRowView> {
     let crate::data::ReactionRow::Defend(p) = &r.row else {
         return None;
@@ -379,6 +392,26 @@ pub fn muster_view(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<MusterV
             })
         })
         .collect()
+}
+
+/// 把每格的 `muster` 反过来记到入场的建筑那一格上（`holds`），按被打的格子编号的顺序。
+fn with_holds(mut tiles: Vec<TileView>) -> Vec<TileView> {
+    let mut holds: BTreeMap<u16, Vec<HoldView>> = BTreeMap::new();
+    for tv in &tiles {
+        for m in &tv.muster {
+            holds.entry(m.tile).or_default().push(HoldView {
+                tile: tv.i,
+                label: tv.label.clone(),
+                row: m.row.clone(),
+            });
+        }
+    }
+    for (i, h) in holds {
+        if let Some(tv) = tiles.get_mut(i as usize) {
+            tv.holds = h;
+        }
+    }
+    tiles
 }
 
 #[derive(Serialize, Clone)]
@@ -2237,6 +2270,7 @@ pub fn build(
                 } else {
                     vec![]
                 },
+                holds: vec![],
                 enemies: if t.revealed && !cy.is_owned(i) {
                     t.waves
                         .iter()
@@ -2273,6 +2307,7 @@ pub fn build(
             }
         })
         .collect();
+    let tiles = with_holds(tiles);
 
     let districts: Vec<DistrictView> = cy
         .districts()

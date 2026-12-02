@@ -8,6 +8,7 @@ import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, sh
 import { CarryIO, DefendGives, DefendLine, DiagnosisLine, FacilityChip, KinChip, PassById, ReactionChip, TagChip, Term, TileLink, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 import { sortieLine, sortieTarget, startPlan } from './Plan';
+import { heldTiles } from './Lens';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -260,13 +261,6 @@ export function borderReach(view: View, i: number): number[] {
   });
 }
 
-/** The border tiles the building on tile `i` enters for at the next surge there: the engine's
- *  `TileView.muster` read the other way round (so a building over the cap, stopped, or next to a
- *  tile on alert is left out, as the engine leaves it out). */
-function musterFrom(view: View, i: number): number[] {
-  return view.tiles.filter((x) => x.muster?.some((m) => m.tile === i)).map((x) => x.i);
-}
-
 /** 守城 on a building's own tile: what it brings when a surge hits here or a border tile next
  *  door (the rows from the building's option, so the plates say whom they go on), then the border
  *  tiles it enters for now. */
@@ -281,7 +275,7 @@ function DefendHere({ t, rows }: { t: TileView; rows: { id: string; term: string
     const tag = tags.find((x) => game.content.tags.find((d) => d.id === x)?.family === 'origin') ?? tags[0] ?? '';
     return { id: r.id, term: r.term, name: r.name, tag, effects: [] };
   });
-  const held = musterFrom(view, t.i);
+  const held = heldTiles(t);
   return (
     <div className="row wrap small defend-here" style={{ gap: 4 }}>
       <DefendLine rows={full} label={tr('tile.tags.defend')} />
