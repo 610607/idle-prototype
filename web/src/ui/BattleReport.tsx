@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
-import { heldTags, ReactionChip, shieldLike, stateTags, Term, useGlossary } from './Term';
+import { DiagnosisLine, heldTags, ReactionChip, shieldLike, stateTags, Term, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 
 export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
@@ -76,6 +76,7 @@ export function BattleReport({ report }: { report: Report }) {
           </span>
           {report.warden_gain ? <span className="small good">{t('report.warden_gain', { n: report.warden_gain })}</span> : null}
         </div>
+        <DiagnosisLine d={report.diagnosis} report />
         {report.reactions?.length ? <ReactionLine reactions={report.reactions} /> : null}
 
         {snap ? <Field snap={snap} actor={cur?.actor} target={cur?.target} /> : null}

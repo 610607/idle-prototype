@@ -1526,7 +1526,7 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .chip.doc-chip .chip-ico { width: 18px; height: 18px; }
 .chip.doc-chip::after { content: ''; position: absolute; inset: -8px -1px; }
 .chip.doc-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
-.term-row.off, .codex-row.off { opacity: 0.55; }
+.codex-row.off { opacity: 0.55; }
 /* a tag or reaction named in a sentence: its icon and name in its colour, a reaction with ✦ */
 .tag-word { display: inline-flex; align-items: center; gap: 1px; font-weight: 900; vertical-align: -2px; }
 .tag-word.rx-word { color: var(--rx-ink); }
@@ -1541,6 +1541,7 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .card.good { border-color: #355e39; }
 .card.bad { border-color: var(--seal); }
 .card.unseen, .term-row.unseen, .codex-row.unseen { background: rgba(255, 255, 255, 0.12); border-style: solid; border-color: var(--line); box-shadow: none; }
+.term-row.off { border-style: dashed; }
 .card.striped::before, .arm.gate::before, .dialog::before { content: none; }
 .card.striped { padding-top: 10px; }
 .card.rivet { background-image: none; }

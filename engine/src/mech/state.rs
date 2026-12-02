@@ -59,7 +59,8 @@ pub struct Unlocks {
 }
 
 /// 39: events keep mentions (`l10n::Arg::Ref`) and kept battle logs carry them (docs/ref-contract.md).
-pub const SAVE_VERSION: u32 = 39;
+/// 40: surge events keep battle diagnoses.
+pub const SAVE_VERSION: u32 = 40;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -725,6 +726,8 @@ pub struct Event {
     pub op: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trouble: Option<crate::mech::report::Trouble>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -1035,6 +1038,7 @@ pub enum Trace {
         muster: u32,
         /// 读入场给的标签的反应打出了几次（`defense::muster_reactions`）。
         muster_reactions: u32,
+        trouble: Option<&'static str>,
     },
     /// An event-log entry, by kind and text key (the log itself keeps only the latest ones): the
     /// payoff timeline (docs/balance-eval.md §爽点时间轴) is built from these.
@@ -1119,6 +1123,18 @@ impl GameState {
         op: Option<u32>,
         report: Option<u32>,
     ) {
+        self.event_with_trouble(kind, text, tile, op, report, None);
+    }
+
+    pub fn event_with_trouble(
+        &mut self,
+        kind: EventKind,
+        text: Text,
+        tile: Option<u16>,
+        op: Option<u32>,
+        report: Option<u32>,
+        trouble: Option<crate::mech::report::Trouble>,
+    ) {
         if self.tide_log.is_some() {
             return; // forecasts don't write history
         }
@@ -1139,6 +1155,7 @@ impl GameState {
             tile,
             op,
             report,
+            trouble,
         });
         if self.events.len() > 200 {
             let drop = self.events.len() - 200;

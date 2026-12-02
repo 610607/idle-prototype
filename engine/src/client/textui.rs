@@ -1072,12 +1072,7 @@ fn library(o: &mut String, v: &View) {
 
 /// Events after `since`, the latest few.
 fn events(o: &mut String, v: &View, since: i64) {
-    let ev: Vec<String> = v
-        .events
-        .iter()
-        .filter(|x| x.t > since)
-        .map(|x| x.text.clone())
-        .collect();
+    let ev: Vec<_> = v.events.iter().filter(|x| x.t > since).collect();
     const SHOWN: usize = 12;
     let n = ev.len();
     line(
@@ -1089,7 +1084,10 @@ fn events(o: &mut String, v: &View, since: i64) {
         },
     );
     for x in ev.into_iter().skip(n.saturating_sub(SHOWN)) {
-        line(o, format!("  - {x}"));
+        line(o, format!("  - {}", x.text));
+        if let Some(d) = &x.diagnosis {
+            line(o, format!("    {}", d.text));
+        }
     }
 }
 

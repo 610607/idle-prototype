@@ -535,13 +535,13 @@ export function KinChip({ kin, name }: { kin: string; name: string }) {
 /** 战报诊断: what the fight a trip stops at, loses or wins the hard way mostly ran into (a shield
  *  nobody answered, a reaction the foes set off on us, a tag of ours that never met its match) —
  *  the plate it is about and the engine's sentence. Only the fact; what to do is the player's. */
-export function DiagnosisLine({ d }: { d?: Diagnosis }) {
+export function DiagnosisLine({ d, report }: { d?: Diagnosis; report?: boolean }) {
   if (!d) return null;
   return (
     <div className="row wrap small warn diag-line" style={{ gap: 4 }}>
       <span className="plan-tag">{t('diag.tag')}</span>
       {d.tag ? <TagChip tag={d.tag} /> : null}
-      <span>{d.kind === 'blocked' ? t('diag.text', { tile: d.label, pct: d.pct }) : d.body}</span>
+      <span>{report ? <TermText text={d.body} /> : d.kind === 'blocked' ? t('diag.text', { tile: d.label, pct: d.pct }) : d.body}</span>
     </div>
   );
 }

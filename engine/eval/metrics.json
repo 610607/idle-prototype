@@ -10,6 +10,7 @@
     { "pattern": "pass.n.{x}", "class": "probe", "missing": "skip", "doc": "路过：这一局里带归属标签 x 的建筑的路过行生效了几次（同一种一趟只算一次）" },
     { "pattern": "defend.muster.per_surge", "class": "probe", "missing": "skip", "doc": "守城入场：每场来潮平均有几座建筑带着类别标签入场（被打的那一格和四边己方格子上正在用的，同一种有上限）" },
     { "pattern": "defend.reactions.per_surge", "class": "probe", "missing": "skip", "doc": "守城入场：每场来潮里，读入场建筑给的标签的反应打出了几次" },
+    { "pattern": "defend.diag.share.{x}", "class": "probe", "missing": "skip", "doc": "守城战报诊断：来潮里诊断出 x 类原因的比例，沿用 diag.share 的三类原因；没有来潮时略过" },
     { "pattern": "pass.fight_share", "class": "probe", "missing": "skip", "doc": "路过：路线上的战斗里，带着路过建筑给的标签（队伍身上的或者记给敌人的）打的占几成" },
     { "pattern": "react.foe.per_fight", "class": "probe", "missing": "skip", "doc": "战报诊断：路线上平均每场战斗里，敌人在我方身上打出几次反应" },
     { "pattern": "diag.share.{x}", "class": "probe", "missing": "skip", "doc": "战报诊断：路线上的战斗里，诊断出 x 这一类原因（blocked 护盾挡伤、foe_reaction 敌人在我方身上打出反应、unused 我方的标签没碰出反应）的占几成；只诊断没打赢或赢得吃力的仗" },
