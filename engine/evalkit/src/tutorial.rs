@@ -1219,6 +1219,11 @@ pub struct Standard {
 /// Where the standard walkthrough left the game: the milestones reached and when.
 pub struct Replayed {
     pub at: BTreeMap<String, i64>,
+    /// Hints whose promise (`ScriptEntry::promise`) did not hold when the hint came up: the
+    /// entry, the moment and what fell short ([`keep_promises`]).
+    pub broken: Vec<String>,
+    /// The promising hints checked (they came up).
+    pub promised: std::collections::BTreeSet<String>,
     pub ended: Option<i64>,
     /// Longest stretch with nothing to do in each finished chapter ([`chapter_idle`]).
     pub idle: BTreeMap<&'static str, i64>,
@@ -1251,6 +1256,8 @@ pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
     )?;
     let think = s.think.max(1);
     let mut at: BTreeMap<String, i64> = BTreeMap::new();
+    let mut promised = std::collections::BTreeSet::new();
+    let mut broken = Vec::new();
     let mut next = 0;
     let mut t = 0;
     let note = |e: &Engine, at: &mut BTreeMap<String, i64>, t: i64| {
@@ -1289,11 +1296,13 @@ pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
                 }
             }
             next += 1;
+            keep_promises(&e, t, &mut promised, &mut broken);
         }
         note(&e, &mut at, t);
         t += think;
         e.advance(T0 + t);
         note(&e, &mut at, t);
+        keep_promises(&e, t, &mut promised, &mut broken);
     }
     if next < s.commands.len() {
         return Err(format!(
@@ -1311,9 +1320,55 @@ pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
         .collect();
     Ok(Replayed {
         at,
+        broken,
+        promised,
         ended: script::ended(&e.state).map(|x| x - T0),
         idle,
     })
+}
+
+/// The hints that just came up and promise something (`ScriptEntry::promise`): each is checked
+/// once, the first moment it is seen fired, by fighting what it says on the game as it is then
+/// (`mech::promise`: the first manned squad at full health). What fell short goes to `broken`.
+fn keep_promises(
+    e: &Engine,
+    t: i64,
+    checked: &mut std::collections::BTreeSet<String>,
+    broken: &mut Vec<String>,
+) {
+    let Some(map) = e
+        .state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| idle_engine::data::content().map(m))
+    else {
+        return;
+    };
+    for entry in map.script.iter().filter(|x| !x.promise.is_empty()) {
+        if checked.contains(&entry.id) || !script::fired(&e.state, &entry.id) {
+            continue;
+        }
+        checked.insert(entry.id.clone());
+        for b in idle_engine::mech::promise::broken(&e.state, &entry.promise) {
+            broken.push(format!("hint {} (t={t} s): {b}", entry.id));
+        }
+    }
+}
+
+/// Every hint of the map that promises something, by entry id (what `--check` covers).
+pub fn promising_hints() -> Vec<String> {
+    let map = &idle_engine::data::start::start().tutorial_map;
+    idle_engine::data::content()
+        .map(map)
+        .map(|m| {
+            m.script
+                .iter()
+                .filter(|x| !x.promise.is_empty())
+                .map(|x| x.id.clone())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Everything wrong with a replay of `s`: refused commands, the chapter not ending by `end`,
@@ -1324,7 +1379,13 @@ pub fn check_standard(s: &Standard) -> Vec<String> {
         Ok(r) => r,
         Err(e) => return vec![e],
     };
-    let mut bad = Vec::new();
+    let mut bad = r.broken.clone();
+    // A promising hint the replay never came to is a promise nobody checked: say so.
+    for id in promising_hints() {
+        if !r.promised.contains(&id) {
+            bad.push(format!("hint {id} promises something but never came up"));
+        }
+    }
     if r.ended.is_none() {
         bad.push(format!(
             "the chapter did not end within {} s (the last fight not won)",

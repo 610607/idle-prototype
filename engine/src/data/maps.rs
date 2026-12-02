@@ -243,6 +243,33 @@ pub struct ScriptEntry {
     /// Shows its hint line (and logs it) when it fires.
     #[serde(default)]
     pub hint: bool,
+    /// 提示许诺的结果：提示出现的那一刻照它说的去打，应当打出这些（[`Promise`]）。游戏里不读，
+    /// 标准走法重放时核对（`eval tutorial --check`）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub promise: Vec<Promise>,
+}
+
+/// 一句提示（编排条目）或一个场景许诺的结果，写成可以核对的样子：照提示去打 `fight` 那一格
+/// （第一支有人的小队，满血，和战斗沙盘、真打同一个入口），这一仗应当打赢（`won`）、我方至少
+/// 打出 `reactions` 次反应、至少 `kinds` 种、`reaction` 里的每一种至少一次。游戏规则不读它；
+/// 测试照着走一遍核对（`mech::promise`），许诺落空就失败。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Promise {
+    pub fight: super::scene::TileRef,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub won: bool,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub reactions: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub kinds: u32,
+    /// 反应表的 id。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reaction: Vec<String>,
+}
+
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
 }
 
 /// What a scripted entry gives (any combination).

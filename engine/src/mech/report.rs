@@ -406,6 +406,12 @@ impl ShieldRead {
 }
 
 impl BattleReport {
+    /// 我方在敌人身上打出的反应（反应表的 id 和次数，按第一次出现的先后）：敌人在我方身上
+    /// 打出的不算。
+    pub fn our_reactions(&self) -> Vec<(String, u32)> {
+        self.reactions.clone()
+    }
+
     pub fn won(&self) -> bool {
         self.outcome == Outcome::Victory
     }

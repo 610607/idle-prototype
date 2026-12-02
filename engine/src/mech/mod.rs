@@ -23,6 +23,7 @@ pub mod outlook;
 pub mod pace;
 pub mod pressure;
 pub mod preview;
+pub mod promise;
 pub mod query;
 pub mod reactions;
 pub mod registry;

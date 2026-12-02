@@ -346,6 +346,19 @@ fn main() {
                         now.map_or("-".into(), |t| t.to_string())
                     );
                 }
+                for id in tutorial::promising_hints() {
+                    let kept = r.as_ref().is_some_and(|r| {
+                        r.promised.contains(&id)
+                            && !r
+                                .broken
+                                .iter()
+                                .any(|b| b.starts_with(&format!("hint {id} ")))
+                    });
+                    println!(
+                        "  promise {id:<16} {}",
+                        if kept { "kept" } else { "BROKEN" }
+                    );
+                }
                 for b in &bad {
                     println!("FAIL {b}");
                 }
