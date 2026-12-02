@@ -74,6 +74,11 @@ fn tile_actions_name_each_shortfall_in_preview_and_textui() {
             serde_json::from_str(&e.dry_run_json(&serde_json::to_string(&cmd).unwrap())).unwrap();
         assert_eq!(preview["ok"], false);
         assert_eq!(preview["error"], expected);
+        let mut missing = Resources::of(scrap, 3);
+        if price[parts] > 0 {
+            missing[parts] = 2;
+        }
+        assert_eq!(preview["shortfall"], serde_json::to_value(missing).unwrap());
         assert_eq!(
             textui::run(&mut e, &cmd, &textui::Options::default()),
             Err(expected.clone())
@@ -85,6 +90,7 @@ fn tile_actions_name_each_shortfall_in_preview_and_textui() {
         assert!(text.contains(&expected), "{cmd:?}: {text}");
         e.state.cycle.resources = price;
         assert!(e.accepts(&cmd), "{cmd:?}");
+        assert!(e.dry_run(&cmd).shortfall.is_none());
     }
 }
 

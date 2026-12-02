@@ -357,7 +357,7 @@ function ClaimBlock({ t }: { t: TileView }) {
   const line = view.pending.find((p) => p.kind === 'claim' && p.tile === t.i);
   const guard = line?.op !== undefined ? view.operatives.find((o) => o.id === line.op) : undefined;
   const claim = useClaim(t.i, guard?.id);
-  const shown = usePrimary({ label: guard ? tr('tile.claim.button_guard', { name: guard.name }) : tr('tile.claim.button'), run: claim, disabled: !dry.ok, why: dry.ok ? undefined : dry.error }, PRIMARY.claim);
+  const shown = usePrimary({ label: guard ? tr('tile.claim.button_guard', { name: guard.name }) : tr('tile.claim.button'), run: claim, disabled: !dry.ok, why: dry.error, shortfall: dry.shortfall }, PRIMARY.claim);
   return (
     <div className="card striped good">
       <Section title={t.terrain === 'rift' ? tr('tile.claim.title_rift') : tr('tile.claim.title')} icon="check" tone="good" hint={tr('tile.claim.hint')}>
@@ -607,10 +607,11 @@ function BuildBlock({ t }: { t: TileView }) {
       setPick(null);
     }
   };
-  const buildShown = usePrimary(pick && dry ? { label: tr('tile.build.confirm'), run: build, disabled: !dry.ok, why: dry.ok ? undefined : dry.error } : null, PRIMARY.pick);
+  const buildShown = usePrimary(pick && dry ? { label: tr('tile.build.confirm'), run: build, disabled: !dry.ok, why: dry.error, shortfall: dry.shortfall } : null, PRIMARY.pick);
   const up = t.upgrade && !t.alert && t.upgrade.cost && t.upgrade.needs_tier === undefined ? t.upgrade : null;
   const upgrade = () => run({ cmd: 'upgrade_building', tile: t.i }, tr('tile.upgrade.done'));
-  const upShown = usePrimary(up ? { label: tr('tile.upgrade.button', { pct: up.next_pct }), run: upgrade, disabled: !up.affordable, why: up.affordable ? undefined : game.dryRun({ cmd: 'upgrade_building', tile: t.i }).error } : null, PRIMARY.upgrade);
+  const upDry = up && !up.affordable ? game.dryRun({ cmd: 'upgrade_building', tile: t.i }) : null;
+  const upShown = usePrimary(up ? { label: tr('tile.upgrade.button', { pct: up.next_pct }), run: upgrade, disabled: !up.affordable, why: upDry?.error, shortfall: upDry?.shortfall } : null, PRIMARY.upgrade);
   return (
     <Section
       title={tr('tile.build.title')}

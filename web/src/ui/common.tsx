@@ -231,11 +231,12 @@ export function pageLabel(view: View, s: Sheet): string {
 // The tag chip and the 带/读 rows live with the glossary card they open (`Term.tsx`).
 export { TagChip, TagIO } from './Term';
 
-export function Cost({ cost, have }: { cost: Resources; have?: Resources }) {
+export function Cost({ cost, have, label }: { cost: Resources; have?: Resources; label?: string }) {
   const parts = resKeys().filter((k) => (cost[k] ?? 0) > 0);
   if (!parts.length) return <span className="faint">{t('common.cost.free')}</span>;
   return (
     <span className="row wrap" style={{ gap: 6 }}>
+      {label ? <span>{label}</span> : null}
       {parts.map((k) => (
         <RefChip key={k} r={resRef(k)} n={cost[k]} compact bad={!!have && (have[k] ?? 0) < (cost[k] ?? 0)} />
       ))}

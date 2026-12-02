@@ -117,17 +117,23 @@ pub fn spend(state: &mut GameState, cost: &Resources) -> ActResult {
 }
 
 /// Missing amounts for each resource, in file order.
-fn shortfall<'a>(
-    have: &'a Resources,
-    cost: &'a Resources,
-) -> impl Iterator<Item = (crate::data::Res, i64)> + 'a {
-    cost.iter()
-        .filter(move |&(r, n)| have[r] < n)
-        .map(move |(r, n)| (r, n - have[r]))
+fn shortfall(have: &Resources, cost: &Resources) -> Resources {
+    let mut missing = Resources::default();
+    for (r, n) in cost.iter() {
+        if have[r] < n {
+            missing[r] = n - have[r];
+        }
+    }
+    missing
 }
 
 pub fn shortfall_reason(have: &Resources, cost: &Resources) -> Option<String> {
-    let missing: Vec<_> = shortfall(have, cost)
+    describe_shortfall(&shortfall(have, cost))
+}
+
+fn describe_shortfall(shortfall: &Resources) -> Option<String> {
+    let missing: Vec<_> = shortfall
+        .nonzero()
         .map(|(r, n)| t!("err.shortfall_item", name = r.name(), n = n))
         .collect();
     (!missing.is_empty()).then(|| {
@@ -140,7 +146,9 @@ pub fn shortfall_reason(have: &Resources, cost: &Resources) -> Option<String> {
 
 /// Pay for a tile action, listing every missing resource if payment is refused.
 pub fn spend_with_shortfall(state: &mut GameState, cost: &Resources) -> ActResult {
-    if let Some(reason) = shortfall_reason(&state.cycle.resources, cost) {
+    let missing = shortfall(&state.cycle.resources, cost);
+    if let Some(reason) = describe_shortfall(&missing) {
+        state.command_shortfall = Some(missing);
         return Err(reason);
     }
     state.cycle.resources.sub(cost);

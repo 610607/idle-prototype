@@ -8,6 +8,7 @@ use crate::mech::state::{GameState, Phase};
 use crate::t;
 
 pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
+    state.command_shortfall = None;
     let active = state.cycle.phase == Phase::Active;
     if !active
         && !matches!(

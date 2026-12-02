@@ -60,6 +60,8 @@ pub struct DryRun {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shortfall: Option<Resources>,
     pub irreversible: bool,
     pub deltas: Vec<Delta>,
     pub tide_before: Vec<TideView>,
@@ -663,7 +665,8 @@ impl Engine {
         match outlook::dry_run(&self.state, &before_tide, cmd) {
             Err(e) => DryRun {
                 ok: false,
-                error: Some(e),
+                error: Some(e.reason),
+                shortfall: e.shortfall,
                 irreversible: cmd.changes_shape(),
                 deltas: vec![],
                 tide_before: vec![],
@@ -672,6 +675,7 @@ impl Engine {
             Ok(o) => DryRun {
                 ok: true,
                 error: None,
+                shortfall: None,
                 irreversible: cmd.changes_shape(),
                 deltas: o.changes.iter().map(Self::delta).collect(),
                 tide_before: view::tide_view(&before_tide),
@@ -695,6 +699,7 @@ impl Engine {
             Err(e) => DryRun {
                 ok: false,
                 error: Some(t!("err.bad_command", err = e)),
+                shortfall: None,
                 irreversible: false,
                 deltas: vec![],
                 tide_before: vec![],

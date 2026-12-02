@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { PendingView, SquadView, View } from '../types';
+import type { PendingView, Resources, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
 import { Cost, facilityDef, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
@@ -710,6 +710,10 @@ function TodoLine() {
   );
 }
 
+function ActionRefusal({ why, shortfall }: { why?: string; shortfall?: Resources }) {
+  return shortfall ? <Cost cost={shortfall} have={{}} label={t('err.shortfall_label')} /> : <Said text={why ?? ''} />;
+}
+
 /** The action bar: the selected tile's one main action with its preview and one button to do it.
  *  The plus opens everything else that tile can do. Nothing selected: it says to pick a tile. */
 function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
@@ -738,7 +742,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     const dry = game.dryRun({ cmd: 'claim', tile: tile.i });
     text = tn('shell.bar.claim', { tile: tLink });
     const price = tile.enclave_price ?? view.claim_price;
-    sub = !dry.ok && dry.error ? <Said text={dry.error} /> : price ? (
+    sub = !dry.ok && dry.error ? <ActionRefusal why={dry.error} shortfall={dry.shortfall} /> : price ? (
       <>
         {tile.enclave_price ? t('shell.bar.enclave') + ' ' : null}
         <Cost cost={price} have={view.resources} />
@@ -819,7 +823,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       </button>
     ) : null;
     if (primary?.disabled && primary.why) {
-      sub = <Said text={primary.why} />;
+      sub = <ActionRefusal why={primary.why} shortfall={primary.shortfall} />;
       tone = 'warn';
     }
   }
