@@ -12,6 +12,7 @@
 //! `eval tutorial --record` writes it again from the bot.
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::session::Entry;
+use idle_engine::client::view::View;
 use idle_engine::data::unlocks::{parse_label, System};
 use idle_engine::data::{board, hooks};
 use idle_engine::mech::intent::Command;
@@ -331,14 +332,23 @@ fn try_cmd(e: &mut Engine, walk: &mut Walk, cmd: Command) -> bool {
     ok
 }
 
+/// During one decision time stands still. Successful commands bump the revision, so subsequent
+/// choices only need a new player view after the board has actually changed.
+fn current_view<'a>(e: &mut Engine, snapshot: &'a mut View) -> &'a View {
+    if snapshot.revision != e.state.revision {
+        *snapshot = e.view();
+    }
+    snapshot
+}
+
 /// One look at the board: do everything that is worth doing now. Returns whether anything was.
 fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     let mut did = false;
-    let v = e.view();
-    let sq = v.squads[0].id;
+    let mut snapshot = e.view();
+    let sq = snapshot.squads[0].id;
     // Claims, cheapest path first, as long as the price is covered.
     let west = west_only(e);
-    let mut claimable: Vec<u16> = v
+    let mut claimable: Vec<u16> = snapshot
         .tiles
         .iter()
         .filter(|t| t.claimable && (!west || is_west(t.i)))
@@ -363,7 +373,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         }
     }
     // A candidate the player can take.
-    let v = e.view();
+    let v = current_view(e, &mut snapshot);
     for c in v.candidates.iter() {
         if c.cost <= v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]
             && try_cmd(e, walk, Command::Hire { candidate: c.id })
@@ -372,14 +382,18 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         }
     }
     // Departments.
-    for d in e.view().departments.iter().filter(|d| d.can_found) {
+    for d in current_view(e, &mut snapshot)
+        .departments
+        .iter()
+        .filter(|d| d.can_found)
+    {
         let id = d.id.clone();
         if try_cmd(e, walk, Command::FoundDepartment { department: id }) {
             did = true;
         }
     }
     // The 用药线, once it opens.
-    let v = e.view();
+    let v = current_view(e, &mut snapshot);
     if v.med_line.is_open() && !v.med_line.on {
         let (b, r) = (v.med_line.below_pct, v.med_line.reserve);
         did |= try_cmd(
@@ -393,7 +407,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         );
     }
     // Heal whoever is home and below two thirds, as far as the medicine goes.
-    let v = e.view();
+    let v = current_view(e, &mut snapshot);
     if v.shows(System::Medicine)
         && v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Healing)] > 0
     {
@@ -421,11 +435,11 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     }
     // Chapter three: the city (rearranging, the district, policy, levels, the first tide).
     if script::fired(&e.state, "nest_won") {
-        did |= city(e, walk);
+        did |= city(e, &mut snapshot, walk);
     }
     // A second scrapyard once there are hands for it, on a home that leaves everyone a roof
     // (chapters one and two; chapter three builds what its hints ask for).
-    let v = e.view();
+    let v = current_view(e, &mut snapshot);
     let early = !script::fired(&e.state, "nest_won");
     if let Some(f) = v
         .facilities
@@ -458,7 +472,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         }
     }
     // Research: pay for a draw when the intel covers it, keep the first of the three.
-    let v = e.view();
+    let v = current_view(e, &mut snapshot);
     if v.research.is_open() {
         let r = &*v.research;
         if let Some(d) = r.offers.first() {
@@ -470,9 +484,9 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     }
     // Chapter four: the tool against the core's shield, made at the workshop once the squad has
     // stopped in front of it, and put on the squad's fastest hand (the one who strikes first).
-    did |= glass(e, walk);
+    did |= glass(e, &mut snapshot, walk);
     // Equipment: what lies in the stash goes on the last operative without any.
-    let v = e.view();
+    let v = current_view(e, &mut snapshot);
     if let Some(item) = v.inventory.first().filter(|_| v.inventory.is_open()) {
         if let Some(o) = v.operatives.iter().rev().find(|o| o.equipment.is_none()) {
             let (op, item) = (o.id, Some(item.id.clone()));
@@ -483,9 +497,9 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     // shortest way over its own ground from a medical building to a fight it would win, as a
     // standing route (循环出击); once it has served (the gear came), it calls the squad home
     // (召回) and goes on one trip at a time.
-    let v = e.view();
+    let v = current_view(e, &mut snapshot);
     if script::fired(&e.state, "etched") && !script::fired(&e.state, "gear") {
-        if let Some(route) = clinic_route(e, sq) {
+        if let Some(route) = clinic_route(e, &mut snapshot, sq) {
             did |= try_cmd(
                 e,
                 walk,
@@ -505,7 +519,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     // 出击一趟: to the wall once the squad would get through the road to it in one go, else to
     // the next tile to win by `ORDER` (the way there filled in by the engine). One at a time:
     // the next when the squad is home.
-    let v = e.view();
+    let v = current_view(e, &mut snapshot);
     if v.squads[0].running.is_some() || v.squads[0].once {
         return did;
     }
@@ -538,7 +552,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     let anchors = match wall {
         Some(w) => Some(w),
         None if to_core => Some(vec![core]),
-        None => frontier(e, walk, now).map(|t| vec![t]),
+        None => frontier(e, &mut snapshot, walk, now).map(|t| vec![t]),
     };
     if let Some(anchors) = anchors {
         did |= try_cmd(
@@ -561,12 +575,12 @@ const BREAKER: &str = "shield_breaker";
 /// breaker at the workshop and give it to the member who gets the squad through the core in the
 /// preview (the fastest first: the one who strikes first breaks the shield; the preview is free
 /// to try on a copy of the game, as a player tries it in the planner).
-fn glass(e: &mut Engine, walk: &mut Walk) -> bool {
+fn glass(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
     if !script::fired(&e.state, "heart_stop") {
         return false;
     }
     let mut did = false;
-    let v = e.view();
+    let v = current_view(e, snapshot);
     let have = v.inventory.iter().any(|x| x.id == BREAKER)
         || v.operatives
             .iter()
@@ -585,7 +599,7 @@ fn glass(e: &mut Engine, walk: &mut Walk) -> bool {
             },
         );
     }
-    let v = e.view();
+    let v = current_view(e, snapshot);
     if !v.inventory.iter().any(|x| x.id == BREAKER) {
         return did;
     }
@@ -636,8 +650,8 @@ fn at(label: &str) -> u16 {
 }
 
 /// A build if that building is open and paid for.
-fn build(e: &mut Engine, walk: &mut Walk, tile: u16, facility: &str) -> bool {
-    let v = e.view();
+fn build(e: &mut Engine, snapshot: &mut View, walk: &mut Walk, tile: u16, facility: &str) -> bool {
+    let v = current_view(e, snapshot);
     let open = v
         .facilities
         .iter()
@@ -660,9 +674,9 @@ const WEST: &str = "E9";
 /// the medic hired (the candidate loop does it), a policy, the clinic raised a level, a 钉子 on
 /// it and 自动摆放, then a barricade on the tile the tide comes for, an outpost on another home
 /// of that district and whoever is on the bench stationed on that tile.
-fn city(e: &mut Engine, walk: &mut Walk) -> bool {
+fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
     let mut did = false;
-    let v = e.view();
+    let v = current_view(e, snapshot);
     // What waits in the depot goes onto its old plot; a building off its old plot while that
     // plot of ours is homes goes back onto it.
     if v.shows(System::Layout) && !script::fired(&e.state, "upgraded") {
@@ -682,7 +696,7 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
         for (tile, facility) in places {
             did |= try_cmd(e, walk, Command::PlaceBuilding { tile, facility });
         }
-        let v = e.view();
+        let v = current_view(e, snapshot);
         let moves: Vec<(u16, u16)> = v
             .tiles
             .iter()
@@ -706,10 +720,10 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
             did |= try_cmd(e, walk, Command::MoveBuilding { from, to });
         }
     }
-    let west = e.view().tiles[at(WEST) as usize].district;
+    let west = current_view(e, snapshot).tiles[at(WEST) as usize].district;
     // The workshop on a home of ours next to a scrapyard, not the old homes (people live there).
     if script::fired(&e.state, "moved") && !script::fired(&e.state, "workshop") {
-        let v = e.view();
+        let v = current_view(e, snapshot);
         let spot = v
             .tiles
             .iter()
@@ -718,12 +732,12 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
             .min_by_key(|x| x.i)
             .map(|x| x.i);
         if let Some(tile) = spot {
-            did |= build(e, walk, tile, "workshop");
+            did |= build(e, snapshot, walk, tile, "workshop");
         }
     }
     // 立区: the west.
     if script::fired(&e.state, "workshop") {
-        let v = e.view();
+        let v = current_view(e, snapshot);
         if let Some(d) = west.filter(|d| v.districts.iter().any(|x| x.id == *d && !x.formal)) {
             did |= try_cmd(
                 e,
@@ -737,19 +751,19 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
     }
     // The clinic back on the old hospital.
     if script::fired(&e.state, "formal") {
-        let v = e.view();
+        let v = current_view(e, snapshot);
         let spot = v
             .tiles
             .iter()
             .find(|x| x.owned && x.former.as_deref() == Some("clinic") && x.usage == hooks::HOUSING)
             .map(|x| x.i);
         if let Some(tile) = spot {
-            did |= build(e, walk, tile, "clinic");
+            did |= build(e, snapshot, walk, tile, "clinic");
         }
     }
     // A policy: the first one offered.
     if script::fired(&e.state, "trusted") {
-        let v = e.view();
+        let v = current_view(e, snapshot);
         let pick = v.districts.iter().find_map(|d| {
             if d.policy.is_some() || !d.policy_options.is_open() {
                 return None;
@@ -770,7 +784,7 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
     }
     // A level for every building that can take one now.
     if script::fired(&e.state, "policy_set") {
-        let v = e.view();
+        let v = current_view(e, snapshot);
         let ready: Vec<u16> = v
             .tiles
             .iter()
@@ -783,7 +797,7 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
     }
     // A 钉子 on what was raised, then 自动摆放 where it changes something.
     if script::fired(&e.state, "upgraded") && !script::fired(&e.state, "laid_out") {
-        let v = e.view();
+        let v = current_view(e, snapshot);
         let raised: Vec<u16> = v
             .tiles
             .iter()
@@ -793,7 +807,7 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
         for tile in raised {
             did |= try_cmd(e, walk, Command::PinBuilding { tile, on: true });
         }
-        let v = e.view();
+        let v = current_view(e, snapshot);
         let ds: Vec<u16> = v
             .districts
             .iter()
@@ -810,12 +824,12 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
     // The tide: a barricade on the tile it comes for, an outpost on another home of that
     // district (not the old homes: residents live there), whoever is on the bench on that tile.
     if script::fired(&e.state, "tide_warning") {
-        let v = e.view();
+        let v = current_view(e, snapshot);
         if let Some(target) = v.tide.first().map(|x| x.tile) {
             if !walk.skip_guard && v.tiles[target as usize].usage == hooks::HOUSING {
-                did |= build(e, walk, target, "barricade");
+                did |= build(e, snapshot, walk, target, "barricade");
             }
-            let v = e.view();
+            let v = current_view(e, snapshot);
             let d = v.tiles[target as usize].district;
             let guarded = v
                 .tiles
@@ -828,9 +842,9 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
                 .find(|x| x.former.as_deref() != Some(hooks::HOUSING))
                 .map(|x| x.i);
             if let (false, Some(tile), false) = (guarded, spot, walk.skip_guard) {
-                did |= build(e, walk, tile, "outpost");
+                did |= build(e, snapshot, walk, tile, "outpost");
             }
-            let v = e.view();
+            let v = current_view(e, snapshot);
             let squad: Vec<u32> = v
                 .squads
                 .iter()
@@ -859,8 +873,8 @@ fn city(e: &mut Engine, walk: &mut Walk) -> bool {
 
 /// A route from a medical building of ours over our own ground to a fight next to it that the
 /// squad would win, the shortest first.
-fn clinic_route(e: &mut Engine, sq: u32) -> Option<Vec<u16>> {
-    let v = e.view();
+fn clinic_route(e: &mut Engine, snapshot: &mut View, sq: u32) -> Option<Vec<u16>> {
+    let v = current_view(e, snapshot);
     let owned = |i: u16| v.tiles[i as usize].owned && !v.tiles[i as usize].alert;
     let medical: Vec<u16> = v
         .tiles
@@ -907,8 +921,8 @@ fn clinic_route(e: &mut Engine, sq: u32) -> Option<Vec<u16>> {
 
 /// The next tile to push toward (not the gate), by `ORDER`: an `ORDER` tile anywhere on the way,
 /// any other only next to the territory, and only when the squad would set out for it now.
-fn frontier(e: &mut Engine, walk: &mut Walk, now: i64) -> Option<u16> {
-    let v = e.view();
+fn frontier(e: &mut Engine, snapshot: &mut View, walk: &mut Walk, now: i64) -> Option<u16> {
+    let v = current_view(e, snapshot);
     let sq = v.squads[0].id;
     let west = west_only(e);
     let mut targets: Vec<u16> = v
