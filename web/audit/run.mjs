@@ -897,7 +897,10 @@ if (bless) {
   if (better.length) console.log(`比基线少了 ${better.length} 条：修好了就用 node audit/run.mjs --bless 记新基线`);
   if (worse.length) {
     console.log(`比基线多了 ${worse.length} 条：`);
-    for (const [k, n] of worse.slice(0, 30)) console.log(`  ${k}（${n} 处）`);
+    for (const [k, n] of worse.slice(0, 30)) {
+      const { f } = groups.get(k);
+      console.log(`  ${k}（${n} 处），例如 ${f.scene}/${f.vp} ${f.page}：${f.detail}「${f.text}」`);
+    }
     process.exit(1);
   }
 }
