@@ -211,6 +211,54 @@ fn the_sandbox_fights_and_changes_nothing() {
     assert!(ack.contains("dragon"), "{ack}");
 }
 
+#[test]
+fn sandbox_uses_the_same_equipment_wounds_and_tags_as_the_roster() {
+    use idle_engine::mech::sandbox::{fight, FightSpec};
+    let member = serde_json::json!({"class":"vanguard","traits":[],"rarity":1,"hp_pct":25,"item":"riot_shield","tags":{"erosion":2}});
+    let mut scene_member = member.clone();
+    scene_member["squad"] = 0.into();
+    let scene = serde_json::json!({"seed":0,"crew":[scene_member]});
+    let game = Engine::scene_from_json(&scene.to_string(), T0, "test").unwrap();
+    let saved = game.save();
+    let first = |spec: &FightSpec| {
+        let report = fight(&game.state, spec).unwrap();
+        report
+            .log
+            .into_iter()
+            .find(|e| e.kind == idle_engine::mech::report::LogKind::Wave)
+            .unwrap()
+            .snap
+            .remove(0)
+    };
+    let mut hand: FightSpec =
+        serde_json::from_value(serde_json::json!({"crew":[member],"enemies":[["grey_hound"]]}))
+            .unwrap();
+    // The roster member and hand-written member roll separately; set all base stats equally.
+    let persona = game.state.cycle.operatives().next().unwrap().persona();
+    hand.crew[0].stats = idle_engine::data::Stat::all()
+        .map(|s| (s.id().to_owned(), persona.stats[s.idx()]))
+        .collect();
+    let roster = FightSpec {
+        crew: vec![],
+        ..hand.clone()
+    };
+    let (a, b) = (first(&hand), first(&roster));
+    assert_eq!(
+        a.tags[idle_engine::data::Tag::named("erosion").unwrap().idx()],
+        2
+    );
+    assert_eq!((a.hp, a.max_hp, a.tags), (b.hp, b.max_hp, b.tags));
+    assert_eq!(a.hp, (a.max_hp / 4).max(1));
+    hand.crew[0].down = true;
+    assert!(fight(&game.state, &hand).is_err());
+    hand.full_hp = true;
+    let full = first(&hand);
+    assert_eq!(full.hp, full.max_hp);
+    hand.crew[0].item = Some("unknown-item".into());
+    assert!(fight(&game.state, &hand).is_err());
+    assert_eq!(game.save(), saved);
+}
+
 /// 战报诊断（`BattleReport::trouble`）是从一仗的账里通用归纳的：在一批编队和敌人的组合上，
 /// 账对得上（我方的反应加敌人在我方身上打出的就是全部）、只诊断没打赢或赢得吃力的仗、说的原因
 /// 确实在账里；并且“敌人在我方身上打出反应”这一类真的会被诊断出来（issue 7 第 3 点）。不为哪个

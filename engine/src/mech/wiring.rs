@@ -8,6 +8,14 @@ pub type ActResult = Result<(), String>;
 pub struct Frame {
     pub border: Vec<u16>,
     pub pace: crate::data::maps::Pace,
+    pub paused_secs: i64,
+}
+
+impl Frame {
+    /// 整点按实际推进的时间走。
+    pub fn hour_due(&self, wall_time: i64) -> bool {
+        (wall_time - self.paused_secs) % self.pace.hour_secs() == 0
+    }
 }
 
 /// 一个定时步骤（登记在 `registry::BEATS`，同一瞬间的先后就是那张表的顺序）。
@@ -17,6 +25,8 @@ pub struct Beat {
     pub next: fn(&crate::mech::state::GameState, &Frame, i64) -> Option<i64>,
     /// 这一刻 `t` 有没有它的事（各自照写，不从 `next` 推）。
     pub due: fn(&crate::mech::state::GameState, &Frame, i64) -> bool,
+    /// 离线暂停时平移仍待触发的截止时间；按时钟格子触发的步骤没有截止时间。
+    pub pause: Option<fn(&mut crate::mech::state::GameState, i64)>,
     /// 这一刻要做的事；“是不是我的时间”在函数里自己判断。
     pub step: fn(&mut crate::mech::state::GameState, &Frame, i64),
 }
@@ -31,6 +41,7 @@ impl Beat {
             name,
             next: no_next,
             due: not_due,
+            pause: None,
             step,
         }
     }

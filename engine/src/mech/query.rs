@@ -127,6 +127,13 @@ fn fits_in(store: &Store<State>, id: EntityId, to: Place) -> bool {
     rules::place::fits(store, id, to, takes)
 }
 
+/// Equipment declares the slot and host category it fits, including before the first slot exists.
+fn gear_fits(store: &Store<State>, item: &Entity<State>, owner: EntityId) -> bool {
+    let fitting = content().def(&item.def).and_then(|d| d.fitting.as_ref());
+    let host = store.get(owner).and_then(|o| content().def(&o.def));
+    fitting.is_some_and(|f| f.slot == cat::EQUIPMENT && host.is_some_and(|h| h.has_tag(&f.host)))
+}
+
 /// What each container role takes, by the interfaces the entity's definition declares: this
 /// game's rule for `rules::place::fits`.
 fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
@@ -143,15 +150,7 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
             .and_then(|d| d.fighter.as_ref())
             .is_some_and(|f| f.deploy == Deploy::Field),
         // An equipment slot takes what fits that slot on a host of its owner's category.
-        role::GEAR => {
-            let host = c
-                .owner
-                .and_then(|o| store.get(o))
-                .and_then(|o| content().def(&o.def));
-            def.and_then(|d| d.fitting.as_ref()).is_some_and(|f| {
-                f.slot == cat::EQUIPMENT && host.is_some_and(|h| h.has_tag(&f.host))
-            })
-        }
+        role::GEAR => c.owner.is_some_and(|owner| gear_fits(store, e, owner)),
         // A territory takes ground.
         role::LAND => e.state.ground.is_some(),
         role::STASH => fitting(cat::EQUIPMENT),
@@ -893,7 +892,7 @@ impl Cycle {
     pub fn muster(&mut self, ops: Vec<Operative>, squad: u32, first: &[u32]) {
         self.roster = ops.iter().map(|o| o.id).collect();
         for op in ops {
-            self.enter(op);
+            self.entities.insert(op);
         }
         for id in self.roster_ids() {
             self.bench(id);
@@ -909,12 +908,6 @@ impl Cycle {
             container: POOL,
             slot: None,
         });
-        self.enter(op);
-    }
-
-    /// Put an operative's entity in the store, with its equipment slot.
-    fn enter(&mut self, mut op: Operative) {
-        op.state.gear = Some(self.entities.open(Some(op.id), role::GEAR, Shape::Slots(1)));
         self.entities.insert(op);
     }
 
@@ -980,29 +973,49 @@ impl Cycle {
         }
     }
 
-    /// Put item `item` (from the stash) on an operative, or nothing; what they carried goes to
-    /// the end of the stash.
-    pub fn equip(&mut self, op: u32, item: Option<EntityId>) {
-        let Some(gear) = self.operative(op).and_then(|o| o.state.gear) else {
-            return;
+    /// Equip an item from the stash, returning the previous one to the end of the stash.
+    /// An empty slot is allocated on the first successful equip. A rejected move changes nothing.
+    pub fn equip(&mut self, op: u32, item: Option<EntityId>) -> bool {
+        let Some(person) = self.operative(op) else {
+            return false;
         };
-        let old = self.entities.within(gear).next().map(|(_, e)| e);
-        if let Some(o) = old {
-            self.entities.take(o);
+        let Some(item) = item else {
+            self.unequip(op);
+            return true;
+        };
+        let owner = person.id;
+        let slot = person.state.gear;
+        let Some(e) = self.entities.get(item) else {
+            return false;
+        };
+        if !e.at.is_some_and(|at| at.container == STASH) {
+            return false;
         }
-        if let Some(new) = item {
-            let placed = self.place(
-                new,
-                Place {
-                    container: gear,
-                    slot: Some(0),
-                },
-            );
-            debug_assert!(placed, "{} is not equipment", self.def_of(new));
+        let gear = match slot {
+            Some(gear) => gear,
+            None => {
+                if !gear_fits(&self.entities, e, owner) {
+                    return false;
+                }
+                let gear = self.entities.open(Some(owner), role::GEAR, Shape::Slots(1));
+                self.entities.get_mut(owner).unwrap().state.gear = Some(gear);
+                gear
+            }
+        };
+        if let Some(old) = self.entities.in_slot(gear, 0) {
+            if !self.swap(old, item) {
+                return false;
+            }
+            self.append(STASH, old);
+            return true;
         }
-        if let Some(o) = old {
-            self.append(STASH, o);
-        }
+        self.place(
+            item,
+            Place {
+                container: gear,
+                slot: Some(0),
+            },
+        )
     }
 
     // ---- candidates, stash, doctrines ----

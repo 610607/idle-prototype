@@ -34,7 +34,7 @@ pub fn emit(state: &mut GameState, ev: Event<u32>) {
         }
         // Who listens is fixed at the start of the instant, before any of them acts.
         let due: Vec<&'static Sentence> = on_clock(&state.cycle)
-            .filter(|(_, secs, _)| rules::timed::due(*secs, ev.n))
+            .filter(|(_, secs, _)| rules::timed::due(*secs, ev.n - state.cycle.paused_secs))
             .map(|(_, _, s)| s)
             .collect();
         for s in due {

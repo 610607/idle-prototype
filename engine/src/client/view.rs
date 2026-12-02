@@ -2475,7 +2475,7 @@ pub fn build(
                     .script
                     .as_ref()
                     .and_then(|s| s.tides.iter().filter(|x| x.tile == i).map(|x| x.at).min());
-                crate::mech::defense::next_surge_after(&pace, i, state.time)
+                crate::mech::defense::next_surge_after(&pace, cy.paused_secs, i, state.time)
                     .min(scripted.unwrap_or(i64::MAX))
             });
             let rift = t.rift.as_ref().filter(|_| t.revealed).map(|r| {

@@ -56,6 +56,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         seed: 0,
         modifier: String::new(),
         started_at: 0,
+        paused_secs: 0,
         entities: crate::mech::query::fresh_store(),
         roster: vec![],
         squads: vec![],
@@ -492,6 +493,7 @@ impl Timeline for GameState {
         Frame {
             border: world::border_tiles(&self.cycle),
             pace: crate::mech::pace::of(&self.cycle),
+            paused_secs: self.cycle.paused_secs,
         }
     }
 
@@ -517,8 +519,8 @@ impl Timeline for GameState {
 
 /// Advance the simulation to `target` (the clock loop over this game's timeline). A fixed map
 /// may bound how much absence one catch-up simulates (`MapDef::offline_cap_secs`): the first
-/// `cap` seconds are played out in full, the rest is skipped as if the game had been paused
-/// (every pending timer moves on by the skipped time), so nothing due is lost or doubled.
+/// `cap` seconds are played out in full. The rest passes without simulation, keeping
+/// both the phase of periodic rules and the remaining delay of pending deadlines.
 pub fn advance(state: &mut GameState, target: i64) {
     let cap = state
         .cycle
@@ -530,36 +532,17 @@ pub fn advance(state: &mut GameState, target: i64) {
         let played = state.time + cap;
         clock::advance(state, played);
         skip(state, target - played);
+    } else {
+        clock::advance(state, target);
     }
-    clock::advance(state, target);
 }
 
-/// Move the clock on by `gap` seconds without playing them: trips under way and get-up timers
-/// keep the time they had left, and the economy's settlement grid stays where it was.
+/// Let wall time pass while keeping the time left on each timer.
 fn skip(state: &mut GameState, gap: i64) {
-    // Whole settlement intervals only, so the settlement times stay on their grid.
-    let every = crate::mech::pace::of(&state.cycle).hour_secs();
-    let gap = gap / every * every;
-    if gap <= 0 {
-        return;
-    }
     state.time += gap;
-    for s in state.cycle.squads_mut() {
-        if let Some(t) = s.trip.as_mut() {
-            t.start += gap;
-            t.end += gap;
-            for f in t.found.iter_mut() {
-                f.at += gap;
-            }
-        }
-    }
-    for id in state.cycle.roster_ids() {
-        if let Some(op) = state.op_mut(id) {
-            let f = op.fighter_mut();
-            if f.up_at > 0 {
-                f.up_at += gap;
-            }
-        }
+    state.cycle.paused_secs += gap;
+    for pause in BEATS.iter().filter_map(|beat| beat.pause) {
+        pause(state, gap);
     }
 }
 
@@ -579,6 +562,7 @@ pub const SURGE: Beat = Beat {
     due: |s, f, t| {
         defense::surge_due(f, t) || crate::mech::script::next_tide_after(&s.cycle, t - 1) == Some(t)
     },
+    pause: Some(crate::mech::script::pause_tides),
     step: |state, f, t| {
         let calc = economy::calc(state);
         defense::surges(state, &calc, f, t);
@@ -588,7 +572,7 @@ pub const SURGE: Beat = Beat {
 
 /// 时钟：整点记一次防线自给（跟着结算，自己不定时刻）。
 pub const SELF_SUFFICIENT: Beat = Beat::each_instant("self_sufficient", |state, f, t| {
-    if t % f.pace.econ_interval == 0 && t % f.pace.hour_secs() == 0 {
+    if f.hour_due(t) {
         self_sufficiency_tick(state);
     }
 });
