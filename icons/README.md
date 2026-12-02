@@ -57,3 +57,4 @@
 3. 构建：`node icons/tools/build.mjs <id>`。
 4. 看联系表：`node icons/tools/sheet.mjs /tmp/x.png <id 或前缀->`。在深色底上看 1× 和 2×，确认清晰、不与同类撞轮廓。
 5. 运行 `node icons/preview.mjs` 重新生成 `preview.svg`，再在 content JSON 里引用这个 id。
+6. 在 `art/registry.json` 登记（`node scripts/art.mjs scan --write`；原来登记成借用或缺的那一条改成 `ready`），`node scripts/art.mjs check` 要过。总的风格规范见 `docs/art-style.md`。

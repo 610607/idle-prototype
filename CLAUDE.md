@@ -18,7 +18,7 @@
 - 网页用 `web/src/i18n.ts` 的 `t('key', { 参数 })` / `tn()`，文字放 `locales/<语言>/web.json`。
 - 新代码不新增写死的文字。`cargo test` 里的 `i18n` 测试是棘轮：文件里的中文串变多会失败；挪走以后用 `I18N_BLESS=1 cargo test --profile fast --test i18n` 记下新基线。
 
-- 缺图、借用了别的图、或用代码临时画了一个：在同一个改动里往 `docs/art-assets.md`（美术素材表）加一行；素材补上后把那一行删掉。
+- 美术素材先登记再使用：所有素材登记在 `art/registry.json`（工具 `node scripts/art.mjs check|todo|scan`，`scripts/check.sh` 会查）。缺图、借用了别的图、或用代码临时画了一个，在同一个改动里登记一条（状态 `missing` / `borrowed` / `placeholder`）；到位后改成 `ready`。画法和规格照 `docs/art-style.md`。
 
 ## 文字版（textui）跟着功能一起改
 

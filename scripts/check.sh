@@ -17,6 +17,8 @@ step() {
   fi
   echo "$name=$rc ($((SECONDS - t0))s)"
 }
+# 美术素材注册表（art/registry.json）和磁盘上的素材文件对得上（docs/art-style.md）。
+step art node scripts/art.mjs check
 if [ "$1" != "web" ]; then
   cd engine || exit 1
   step fmt cargo fmt --check
