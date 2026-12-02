@@ -150,6 +150,54 @@ fn scenes_build_what_they_say() {
 }
 
 #[test]
+fn duplicate_squad_members_are_rejected_and_old_pending_lineups_apply_once() {
+    use idle_engine::client::api::Engine;
+    use idle_engine::mech::intent::Command;
+
+    for scene in ["squad_swap", "workshop_stock"] {
+        let mut game = Engine::from_state(built(scene));
+        let squad = game.state.cycle.squad_at(0).id;
+        assert_eq!(
+            game.state.cycle.squad(squad).unwrap().trip.is_some(),
+            scene == "squad_swap"
+        );
+        let member = game.state.cycle.members(squad).next().unwrap();
+        let before = game.save();
+        assert!(game
+            .command(&Command::SetSquad {
+                squad,
+                members: vec![member, member]
+            })
+            .is_err());
+        assert_eq!(game.save(), before);
+    }
+
+    let mut state = built("squad_swap");
+    let squad = state.cycle.squad_at(0);
+    let (id, end) = (squad.id, squad.trip.as_ref().unwrap().end);
+    let held = squad.pending.as_ref().unwrap();
+    let (a, b) = (held[1], held[2]);
+    state.squad_mut(id).unwrap().pending = Some(vec![a, a, b]);
+    let mut game = Engine::load(&save::encode(&state)).unwrap();
+    game.advance(end);
+    let mut members: Vec<_> = game.state.cycle.members(id).collect();
+    members.sort_unstable();
+    let mut wanted = [a, b];
+    wanted.sort_unstable();
+    assert_eq!(members, wanted);
+    for member in wanted {
+        assert_eq!(
+            game.state
+                .events
+                .iter()
+                .filter(|e| e.op == Some(member) && e.text.key == "event.squad.swap_in")
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
 fn bad_scenes_say_what_is_wrong() {
     let err = |j: &str| from_json(j).err().unwrap();
     assert!(err(r#"{"crew":[{"class":"nobody"}]}"#).contains("nobody"));
