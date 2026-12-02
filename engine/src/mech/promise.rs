@@ -55,6 +55,12 @@ pub fn check(state: &GameState, p: &Promise) -> Result<(), String> {
             short.push(format!("{id} never went off"));
         }
     }
+    if let Some(want) = &p.diagnosis {
+        let found = r.trouble();
+        if found.as_ref().map(|t| t.kind()) != Some(want.as_str()) {
+            short.push(format!("diagnosis {found:?}, promised {want}"));
+        }
+    }
     if short.is_empty() {
         Ok(())
     } else {

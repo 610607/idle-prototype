@@ -368,9 +368,40 @@ pub struct BattleReport {
     /// What the foes' shields did in this fight (战报诊断“护盾没人处理”、预演里“护盾撑过的回合”).
     #[serde(default, skip_serializing_if = "ShieldRead::is_empty")]
     pub shields: ShieldRead,
+    /// The part of `reactions` the foes set off on the squad (战报诊断).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub foe_reactions: Vec<(String, u32)>,
+    /// Tags the squad put on foes that no row of theirs read and nobody used up: the tag and how
+    /// many times it was put on (战报诊断).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmet: Vec<(Tag, u32)>,
     pub units: Vec<UnitReport>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub log: Vec<LogEntry>,
+}
+
+/// 战报诊断：一仗打得不顺的主要原因（[`BattleReport::trouble`]）。存在出征的每格结果和停下的那
+/// 一仗上（`TileResult::trouble`、`Trip::stop_trouble`），视图和文字版翻成一句话。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Trouble {
+    /// 敌人身上挡伤害的量（护盾）挡下了我方伤害的 `bp`：护盾没人处理。
+    Blocked { tag: Tag, bp: i32 },
+    /// 敌人在我方身上打出了反应（反应表的 id）`n` 次。
+    FoeReaction { row: String, n: u32 },
+    /// 我方往敌人身上挂了 `n` 次这个标签，一次也没碰出反应、没被用掉。
+    Unused { tag: Tag, n: u32 },
+}
+
+impl Trouble {
+    /// 哪一类（存档和视图里的 `kind`）：`blocked`、`foe_reaction`、`unused`。
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Trouble::Blocked { .. } => "blocked",
+            Trouble::FoeReaction { .. } => "foe_reaction",
+            Trouble::Unused { .. } => "unused",
+        }
+    }
 }
 
 /// 敌人的护盾在一场里做了什么：替他们挡下的伤害、打进他们血量的伤害、结束时还有敌人在
@@ -385,13 +416,6 @@ pub struct ShieldRead {
 impl ShieldRead {
     pub fn is_empty(&self) -> bool {
         self.absorbed == 0 && self.rounds == 0
-    }
-
-    /// 诊断（战报和预演，阶段 6）：没打赢的一场里，敌人的护盾挡下了我方至少 `balance.json`
-    /// 的 `diagnose_shield_bp` 的伤害：护盾没人处理。返回挡下的万分比。
-    pub fn unanswered(&self, won: bool) -> Option<i32> {
-        let bp = self.share_bp();
-        (!won && self.absorbed > 0 && bp >= balance().diagnose_shield_bp).then_some(bp)
     }
 
     /// 我方打出去的伤害里，被敌人的护盾挡下的万分比。
@@ -409,7 +433,80 @@ impl BattleReport {
     /// 我方在敌人身上打出的反应（反应表的 id 和次数，按第一次出现的先后）：敌人在我方身上
     /// 打出的不算。
     pub fn our_reactions(&self) -> Vec<(String, u32)> {
-        self.reactions.clone()
+        self.reactions
+            .iter()
+            .filter_map(|(id, n)| {
+                let foe = self
+                    .foe_reactions
+                    .iter()
+                    .find(|(x, _)| x == id)
+                    .map_or(0, |x| x.1);
+                (*n > foe).then(|| (id.clone(), n - foe))
+            })
+            .collect()
+    }
+
+    /// 我方这一仗掉的血占全队生命上限的万分比（挨的减去回的，每人不低于零）。
+    pub fn lost_bp(&self) -> i32 {
+        let max: i64 = self.units.iter().map(|u| u.max_hp as i64).sum();
+        let lost: i64 = self
+            .units
+            .iter()
+            .map(|u| (u.taken - u.healed).clamp(0, u.max_hp) as i64)
+            .sum();
+        if max <= 0 {
+            0
+        } else {
+            (lost * 10_000 / max) as i32
+        }
+    }
+
+    /// 战报诊断：没打赢，或者赢了但掉血到 `diagnose_hard_bp` 的一仗，主要卡在哪（[`Trouble`]）。
+    /// 从这一仗的账里归纳，不认敌人和反应的 id：每种原因的读数除以它在 `balance.json` 里的门槛，
+    /// 过了门槛的里面取比值最大的（一样大按护盾、敌人的反应、没用上的标签的先后）。
+    pub fn trouble(&self) -> Option<Trouble> {
+        let b = balance();
+        if self.won() && self.lost_bp() < b.diagnose_hard_bp {
+            return None;
+        }
+        let mut best: Option<(i64, Trouble)> = None;
+        let mut offer = |score: i64, t: Trouble| {
+            if score >= 10_000 && best.as_ref().is_none_or(|(s, _)| score > *s) {
+                best = Some((score, t));
+            }
+        };
+        if self.shields.absorbed > 0 {
+            if let Some(tag) = Tag::backed_by(crate::data::Gauge::Shield) {
+                let bp = self.shields.share_bp();
+                offer(
+                    bp as i64 * 10_000 / b.diagnose_shield_bp.max(1) as i64,
+                    Trouble::Blocked { tag, bp },
+                );
+            }
+        }
+        for (row, n) in &self.foe_reactions {
+            offer(
+                *n as i64 * 10_000 / b.diagnose_foe_reactions.max(1) as i64,
+                Trouble::FoeReaction {
+                    row: row.clone(),
+                    n: *n,
+                },
+            );
+        }
+        // Only the halves of a row of the battle table: a tag nothing reads is no lack of a match.
+        let halves: Vec<Tag> = content()
+            .rows(crate::data::Occasion::Target)
+            .filter(|r| !r.dormant)
+            .filter_map(|r| r.pair())
+            .flat_map(|(a, b)| [a, b])
+            .collect();
+        for (tag, n) in self.unmet.iter().filter(|(t, _)| halves.contains(t)) {
+            offer(
+                *n as i64 * 10_000 / b.diagnose_unused.max(1) as i64,
+                Trouble::Unused { tag: *tag, n: *n },
+            );
+        }
+        best.map(|x| x.1)
     }
 
     pub fn won(&self) -> bool {

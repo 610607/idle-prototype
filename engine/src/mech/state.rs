@@ -58,7 +58,7 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
-pub const SAVE_VERSION: u32 = 36;
+pub const SAVE_VERSION: u32 = 37;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -446,6 +446,9 @@ pub struct TileResult {
         skip_serializing_if = "crate::mech::report::ShieldRead::is_empty"
     )]
     pub shields: crate::mech::report::ShieldRead,
+    /// 战报诊断：这一仗没打赢或赢得吃力时，主要卡在哪（`BattleReport::trouble`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trouble: Option<crate::mech::report::Trouble>,
 }
 
 /// One tile of a planned trip in walking order, with the party's health after it (整圈连算:
@@ -467,6 +470,8 @@ pub struct Station {
     pub boosted: bool,
     /// Reactions the fight here set off, by id, how many times.
     pub reactions: Vec<(String, u32)>,
+    /// Of `reactions`, how many the foes set off on the party (战报诊断, the eval kit).
+    pub foe_reactions: u32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -508,6 +513,9 @@ pub struct Trip {
         skip_serializing_if = "crate::mech::report::ShieldRead::is_empty"
     )]
     pub stop_shields: crate::mech::report::ShieldRead,
+    /// 战报诊断 of the turned-down fight (`BattleReport::trouble`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_trouble: Option<crate::mech::report::Trouble>,
     /// A hard fight (`Command::Assault`): every tile fought, a loss always sends the squad to rest.
     #[serde(default)]
     pub forced: bool,
@@ -982,6 +990,10 @@ pub enum Trace {
         /// were rows research added (第二段反应).
         reactions: u32,
         second: u32,
+        /// Of `reactions`, the ones the foes set off on the squad.
+        foe_reactions: u32,
+        /// 战报诊断 of this fight (`Trouble::kind`), when it was lost or won the hard way.
+        trouble: Option<&'static str>,
     },
     /// 路过: a pass row of the reaction table went off for a squad (the building's origin tag).
     Pass {

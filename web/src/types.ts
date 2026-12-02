@@ -193,14 +193,20 @@ export interface EnemyBrief {
   rules?: string[];
 }
 
-/** 战报诊断 (engine `client/api.rs` `Diagnosis`): the shield nobody answered in the fight a trip
- *  stopped at or lost. `tag` is the shield's tag, `pct` the share of the damage it took. */
+/** 战报诊断 (engine `client/api.rs` `Diagnosis`): what the fight a trip stopped at, lost or won
+ *  the hard way mostly ran into. `kind`: `blocked` (the foes' shield took `pct`% of the damage;
+ *  `tag` is the shield), `foe_reaction` (the foes set off a reaction on us `n` times; `tag` is its
+ *  reaction card), `unused` (a tag we put on foes `n` times never reacted; `tag` is it). `body` is
+ *  the sentence without the 诊断 lead, `text` with it. */
 export interface Diagnosis {
   tile: number;
   label: string;
+  kind: 'blocked' | 'foe_reaction' | 'unused';
   tag: Tag;
   pct: number;
+  n?: number;
   text: string;
+  body: string;
 }
 
 /** 工坊 (engine `CraftsView`): what a workshop of ours makes, and what taking an item apart gives. */

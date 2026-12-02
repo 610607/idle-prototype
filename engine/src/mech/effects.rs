@@ -345,6 +345,18 @@ impl<'a> Battle<'a> {
         if applied.is_empty() || self.units[target].side == side {
             return (consumed, added);
         }
+        // 战报诊断: what the allies put on foes (the stacking state tags, not reaction cards).
+        if side == Side::Ally {
+            for t in dedup_tags(applied) {
+                if t.is_card() {
+                    continue;
+                }
+                match self.put_on_foes.iter_mut().find(|x| x.0 == t) {
+                    Some(x) => x.1 += 1,
+                    None => self.put_on_foes.push((t, 1, false)),
+                }
+            }
+        }
         for new in dedup_tags(applied) {
             if !self.units[target].alive {
                 break;
@@ -417,6 +429,17 @@ impl<'a> Battle<'a> {
         match self.tag_reactions.iter_mut().find(|(id, _)| *id == r.id) {
             Some(x) => x.1 += 1,
             None => self.tag_reactions.push((r.id.clone(), 1)),
+        }
+        // 战报诊断: a row the foes set off on an ally; the halves a row of the allies read.
+        if self.units[target].side == Side::Ally {
+            match self.foe_rows.iter_mut().find(|(id, _)| *id == r.id) {
+                Some(x) => x.1 += 1,
+                None => self.foe_rows.push((r.id.clone(), 1)),
+            }
+        } else if let Some((a, b)) = r.pair() {
+            for x in self.put_on_foes.iter_mut().filter(|x| x.0 == a || x.0 == b) {
+                x.2 = true;
+            }
         }
         let parts = std::mem::take(&mut cx.bits).join(&t!("battle.sep.comma"));
         let (text, tags) = match (card, r.pair()) {

@@ -595,6 +595,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     let mut stop_report = None;
     let mut stop_outcome = None;
     let mut stop_shields = crate::mech::report::ShieldRead::default();
+    let mut stop_trouble = None;
     let mut patrolled = 0i64;
     if forced {
         if let Some(s) = state.squad_mut(squad_id) {
@@ -712,6 +713,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             stopped_at = Some(tile);
             stop_outcome = Some(report.outcome);
             stop_shields = report.shields;
+            stop_trouble = report.trouble();
             // The same fight as last time (same wall, nothing fought before it, same health)
             // keeps its report number. Reports are not saved, so after a load (or once the
             // buffer dropped it) the report is put back under that number: whether a game was
@@ -780,6 +782,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         let mut st = station(&party, tile, true, false);
         st.boosted = boosted;
         st.reactions = report.reactions.clone();
+        st.foe_reactions = report.foe_reactions.iter().map(|x| x.1).sum();
         chain.push(st);
         for u in &report.units {
             if let Some(id) = u.entity.map(|e| e.0) {
@@ -800,6 +803,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 report: None,
                 boosted,
                 shields: report.shields,
+                trouble: report.trouble(),
             });
         } else {
             let mut rec = input.clone();
@@ -813,6 +817,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 report: Some(rid),
                 boosted,
                 shields: report.shields,
+                trouble: report.trouble(),
             });
             outcome = report.outcome;
             let y = report.yield_bp as i64;
@@ -862,6 +867,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         stop_report,
         stop_outcome,
         stop_shields,
+        stop_trouble,
         forced,
         patrol,
         hp: party.into_iter().map(|m| (m.id, m.hurt)).collect(),
@@ -1309,18 +1315,22 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
         }
     }
     if let Some(tr) = state.trace.as_mut() {
-        tr.extend(
-            trip.results
-                .iter()
-                .map(|r| crate::mech::state::Trace::Route {
-                    t: trip.end,
-                    tile: r.tile,
-                    won: r.outcome == Outcome::Victory,
-                    boosted: r.boosted,
-                    reactions: fought_reactions(&trip, r.tile, false),
-                    second: fought_reactions(&trip, r.tile, true),
-                }),
-        );
+        tr.extend(trip.results.iter().map(|r| {
+            crate::mech::state::Trace::Route {
+                t: trip.end,
+                tile: r.tile,
+                won: r.outcome == Outcome::Victory,
+                boosted: r.boosted,
+                reactions: fought_reactions(&trip, r.tile, false),
+                second: fought_reactions(&trip, r.tile, true),
+                foe_reactions: trip
+                    .chain
+                    .iter()
+                    .find(|s| s.tile == r.tile && s.fought)
+                    .map_or(0, |s| s.foe_reactions),
+                trouble: r.trouble.as_ref().map(|x| x.kind()),
+            }
+        }));
         tr.extend(
             trip.passed
                 .iter()

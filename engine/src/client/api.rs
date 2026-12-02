@@ -114,35 +114,87 @@ pub struct RouteStep {
     pub shield_rounds: u32,
 }
 
-/// 战报诊断（阶段 6）：这一仗卡在哪一项上。现在只有一种：敌人的护盾挡下了一大截伤害，
-/// 护盾没人处理（`tag` 是护盾的标签 id，`pct` 是挡下的百分比）。
+/// 战报诊断：这一仗卡在哪一项上（机制层 `BattleReport::trouble` 归纳的，这里只翻成话）。
+/// `kind`：`blocked` 敌人的护盾挡下了一大截伤害（`pct` 是挡下的百分比）；`foe_reaction` 敌人在
+/// 我方身上打出了反应（`n` 次，`tag` 是那种反应的反应牌）；`unused` 我方给敌人挂的标签一次也没
+/// 碰出反应（`n` 次，`tag` 是那个标签）。
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Diagnosis {
     pub tile: u16,
     pub label: String,
+    pub kind: String,
     pub tag: String,
     pub pct: i32,
-    /// 一句话（文字版和窄屏用）。
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub n: u32,
+    /// 一句话（文字版和窄屏用），带“诊断：”。
     pub text: String,
+    /// 同一句，不带“诊断：”（网页前面已经有诊断的牌子）。
+    pub body: String,
 }
 
 impl Diagnosis {
-    pub fn of(tile: u16, shields: &crate::mech::report::ShieldRead, won: bool) -> Option<Self> {
-        let bp = shields.unanswered(won)?;
-        let tag = crate::data::Tag::backed_by(crate::data::Gauge::Shield)?;
-        let pct = bp / 100;
-        Some(Diagnosis {
-            tile,
-            label: board::label(tile),
-            tag: tag.id().to_string(),
-            pct,
-            text: t!(
-                "view.diagnosis.shield",
-                tile = board::label(tile),
-                tag = tag.name(),
-                pct = pct
+    pub fn of(
+        state: &crate::mech::state::GameState,
+        tile: u16,
+        trouble: &crate::mech::report::Trouble,
+    ) -> Self {
+        use crate::mech::report::Trouble;
+        let label = board::label(tile);
+        let (kind, tag, pct, n, body) = match trouble {
+            Trouble::Blocked { tag, bp } => (
+                "blocked",
+                tag.id().to_string(),
+                bp / 100,
+                0,
+                t!(
+                    "view.diagnosis.blocked",
+                    tile = label,
+                    tag = tag.name(),
+                    pct = bp / 100
+                ),
             ),
-        })
+            Trouble::FoeReaction { row, n } => {
+                let name = reaction_hint(state, row, *n).name;
+                let card = crate::data::Tag::card_of(row)
+                    .map(|t| t.id().to_string())
+                    .unwrap_or_default();
+                (
+                    "foe_reaction",
+                    card,
+                    0,
+                    *n,
+                    t!(
+                        "view.diagnosis.foe_reaction",
+                        tile = label,
+                        name = name,
+                        n = *n
+                    ),
+                )
+            }
+            Trouble::Unused { tag, n } => (
+                "unused",
+                tag.id().to_string(),
+                0,
+                *n,
+                t!(
+                    "view.diagnosis.unused",
+                    tile = label,
+                    tag = tag.name(),
+                    n = *n
+                ),
+            ),
+        };
+        Diagnosis {
+            tile,
+            label,
+            kind: kind.into(),
+            tag,
+            pct,
+            n,
+            text: t!("view.diagnosis.line", body = body),
+            body,
+        }
     }
 }
 
@@ -276,15 +328,24 @@ fn pass_step(id: &str) -> Option<PassStep> {
     })
 }
 
-/// 战报诊断 of a trip: the fight it turned down in front of, or the fight it lost.
-pub fn trip_diagnosis(trip: &crate::mech::state::Trip) -> Option<Diagnosis> {
+/// 战报诊断 of a trip: the fight it turned down in front of; else the first fight it lost; else
+/// the first it won the hard way (`BattleReport::trouble` only reads those).
+pub fn trip_diagnosis(
+    state: &crate::mech::state::GameState,
+    trip: &crate::mech::state::Trip,
+) -> Option<Diagnosis> {
     if let Some(t) = trip.stopped_at {
-        return Diagnosis::of(t, &trip.stop_shields, false);
+        return trip
+            .stop_trouble
+            .as_ref()
+            .map(|x| Diagnosis::of(state, t, x));
     }
-    trip.results
+    let lost = trip
+        .results
         .iter()
-        .find(|r| r.outcome != crate::mech::report::Outcome::Victory)
-        .and_then(|r| Diagnosis::of(r.tile, &r.shields, false))
+        .find(|r| r.outcome != crate::mech::report::Outcome::Victory && r.trouble.is_some());
+    lost.or_else(|| trip.results.iter().find(|r| r.trouble.is_some()))
+        .and_then(|r| r.trouble.as_ref().map(|x| Diagnosis::of(state, r.tile, x)))
 }
 
 /// A reaction a previewed fight sets off: named once the codex has it, otherwise only unknown.
@@ -748,7 +809,7 @@ impl Engine {
         });
         out.minutes = (trip.end - trip.start + 59) / 60;
         out.seconds = cy.map.is_some().then_some(trip.end - trip.start);
-        out.diagnosis = trip_diagnosis(&trip);
+        out.diagnosis = trip_diagnosis(&self.state, &trip);
         out.loot = trip.loot;
         out.drops = trip.drops;
         out.stopped = trip.stopped_at;

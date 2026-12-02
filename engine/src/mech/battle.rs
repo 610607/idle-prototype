@@ -275,6 +275,11 @@ struct Battle<'a> {
     foe_hurt: i32,
     /// Rounds that ended with a foe still behind a shield.
     shield_rounds: u32,
+    /// 战报诊断: rows of the reaction table the foes set off on the allies, by id.
+    foe_rows: Vec<(String, u32)>,
+    /// 战报诊断: how many times the allies put each tag on a foe, and whether a row the allies
+    /// set off read it (`Battle::tag_reactions`).
+    put_on_foes: Vec<(Tag, u32, bool)>,
 }
 
 fn pct(bp: i64) -> String {
@@ -315,6 +320,8 @@ impl<'a> Battle<'a> {
             absorbed: 0,
             foe_hurt: 0,
             shield_rounds: 0,
+            foe_rows: Vec::new(),
+            put_on_foes: Vec::new(),
         }
     }
 
@@ -858,6 +865,12 @@ impl<'a> Battle<'a> {
             })
             .collect();
 
+        let unmet = self
+            .put_on_foes
+            .iter()
+            .filter(|(t, _, met)| !met && self.consumed[t.idx()] == 0)
+            .map(|(t, n, _)| (*t, *n))
+            .collect();
         BattleReport {
             kind: input.kind,
             outcome,
@@ -870,6 +883,8 @@ impl<'a> Battle<'a> {
             consumed: self.consumed,
             warden_gain: self.warden_gain,
             reactions: self.tag_reactions,
+            foe_reactions: self.foe_rows,
+            unmet,
             shields: crate::mech::report::ShieldRead {
                 absorbed: self.absorbed,
                 hurt: self.foe_hurt,

@@ -124,7 +124,7 @@
       { "id": "garrisoned", "when": { "read": "garrisons", "at_least": 1 }, "after": "tide_warning", "hint": true },
       { "id": "tide_held", "when": { "read": "surges_held", "at_least": 1 }, "after": "tide_warning", "give": { "unlock": ["craft"] }, "hint": true },
       { "id": "glass_met", "when": { "any": [{ "read": "won", "tile": "H6", "at_least": 1 }, { "read": "won", "tile": "G6", "at_least": 1 }, { "read": "won", "tile": "I6", "at_least": 1 }] }, "after": "tide_held", "hint": true },
-      { "id": "heart_stop", "when": { "read": "stopped_at", "tile": "H5", "at_least": 1 }, "after": "tide_held", "give": { "draw": ["overclock", "shock_drill", "bounty"], "resources": { "parts": 12 } }, "hint": true },
+      { "id": "heart_stop", "when": { "read": "stopped_at", "tile": "H5", "at_least": 1 }, "after": "tide_held", "give": { "draw": ["overclock", "shock_drill", "bounty"], "resources": { "parts": 12 } }, "hint": true, "promise": [{ "fight": "H5", "diagnosis": "blocked" }] },
       { "id": "heart_tool", "when": { "count": "equipped", "at_least": 2 }, "after": "heart_stop", "hint": true },
       { "id": "heart_won", "when": { "read": "won", "tile": "H5", "at_least": 1 }, "after": "tide_held", "give": { "unlock": ["collapse", "retire"] }, "hint": true }
     ],

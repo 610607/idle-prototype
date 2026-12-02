@@ -119,3 +119,85 @@ fn the_sandbox_fights_and_changes_nothing() {
     let ack = e.debug_json(r#"{"dbg":"fight","enemies":[["dragon"]]}"#);
     assert!(ack.contains("dragon"), "{ack}");
 }
+
+/// 战报诊断（`BattleReport::trouble`）是从一仗的账里通用归纳的：在一批编队和敌人的组合上，
+/// 账对得上（我方的反应加敌人在我方身上打出的就是全部）、只诊断没打赢或赢得吃力的仗、说的原因
+/// 确实在账里；并且“敌人在我方身上打出反应”这一类真的会被诊断出来（issue 7 第 3 点）。不为哪个
+/// 敌人、哪种反应写特例，所以这里也不点名：职业和敌人都是整张表遍历。
+#[test]
+fn diagnosis_is_read_off_the_fight() {
+    use idle_engine::data::content;
+    use idle_engine::data::scene::OpSpec;
+    use idle_engine::mech::report::Trouble;
+    use idle_engine::mech::sandbox::{fight, FightSpec};
+    let e = Engine::scene("reaction_squad", T0, "test").unwrap();
+    let c = content();
+    let classes: Vec<&String> = c.classes.keys().collect();
+    let foes: Vec<&String> = c.enemies.keys().collect();
+    let hard = idle_engine::data::balance().diagnose_hard_bp;
+    let mut seen_foe_rows = 0;
+    let mut diagnosed = std::collections::BTreeMap::<&str, u32>::new();
+    for (i, a) in classes.iter().enumerate() {
+        // Each class with the next one round the table: every class fights twice.
+        let b = classes[(i + 1) % classes.len()];
+        for f in &foes {
+            for level in [2, 4] {
+                let spec = FightSpec {
+                    crew: vec![
+                        OpSpec {
+                            class: Some((*a).clone()),
+                            ..Default::default()
+                        },
+                        OpSpec {
+                            class: Some(b.clone()),
+                            ..Default::default()
+                        },
+                    ],
+                    enemies: vec![vec![(*f).clone(), (*f).clone()]],
+                    level: Some(level),
+                    ..Default::default()
+                };
+                let Ok(r) = fight(&e.state, &spec) else {
+                    continue;
+                };
+                // The books add up.
+                let total: u32 = r.reactions.iter().map(|x| x.1).sum();
+                let ours: u32 = r.our_reactions().iter().map(|x| x.1).sum();
+                let theirs: u32 = r.foe_reactions.iter().map(|x| x.1).sum();
+                assert_eq!(total, ours + theirs, "{a}+{b} vs {f}");
+                seen_foe_rows += (theirs > 0) as u32;
+                let Some(t) = r.trouble() else { continue };
+                assert!(!r.won() || r.lost_bp() >= hard, "{a}+{b} vs {f}: {t:?}");
+                let kind = match &t {
+                    Trouble::Blocked { bp, .. } => {
+                        assert!(r.shields.absorbed > 0 && *bp == r.shields.share_bp());
+                        "blocked"
+                    }
+                    Trouble::FoeReaction { row, n } => {
+                        assert!(r.foe_reactions.contains(&(row.clone(), *n)));
+                        "foe_reaction"
+                    }
+                    Trouble::Unused { tag, n } => {
+                        assert!(r.unmet.contains(&(*tag, *n)));
+                        assert!(r.our_reactions().iter().all(|(id, _)| {
+                            c.reaction(id)
+                                .and_then(|x| x.pair())
+                                .is_none_or(|(x, y)| x != *tag && y != *tag)
+                        }));
+                        "unused"
+                    }
+                };
+                *diagnosed.entry(kind).or_default() += 1;
+            }
+        }
+    }
+    assert!(
+        seen_foe_rows > 0,
+        "no foe ever set a reaction off on the squad"
+    );
+    assert!(
+        diagnosed.get("foe_reaction").copied().unwrap_or(0) > 0,
+        "a reaction the foes set off on us is never the diagnosis: {diagnosed:?}"
+    );
+    eprintln!("diagnosed: {diagnosed:?}, fights with foe reactions: {seen_foe_rows}");
+}

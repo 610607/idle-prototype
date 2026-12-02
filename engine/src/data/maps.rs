@@ -251,7 +251,8 @@ pub struct ScriptEntry {
 
 /// 一句提示（编排条目）或一个场景许诺的结果，写成可以核对的样子：照提示去打 `fight` 那一格
 /// （第一支有人的小队，满血，和战斗沙盘、真打同一个入口），这一仗应当打赢（`won`）、我方至少
-/// 打出 `reactions` 次反应、至少 `kinds` 种、`reaction` 里的每一种至少一次。游戏规则不读它；
+/// 打出 `reactions` 次反应、至少 `kinds` 种、`reaction` 里的每一种至少一次、战报诊断是
+/// `diagnosis` 那一类。游戏规则不读它；
 /// 测试照着走一遍核对（`mech::promise`），许诺落空就失败。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -266,6 +267,10 @@ pub struct Promise {
     /// 反应表的 id。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reaction: Vec<String>,
+    /// 这一仗的战报诊断应当是这一类（`blocked`、`foe_reaction`、`unused`；提示里说“看诊断：
+    /// 护盾没人处理”时写 `blocked`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnosis: Option<String>,
 }
 
 fn is_zero_u32(v: &u32) -> bool {

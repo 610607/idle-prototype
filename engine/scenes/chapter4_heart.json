@@ -18,5 +18,6 @@
   "doctrines": ["plating", "etch"],
   "codex": { "lock_on": 3, "short_circuit": 2 },
   "resources": { "scrap": 160, "parts": 24, "intel": 30, "medicine": 60 },
-  "run_secs": 60
+  "run_secs": 60,
+  "promise": [{ "fight": "H5", "diagnosis": "blocked" }]
 }

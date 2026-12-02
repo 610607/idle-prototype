@@ -1883,7 +1883,7 @@ fn crafts_view(state: &GameState) -> CraftsView {
     CraftsView { recipes, salvage }
 }
 
-fn trip_view(t: &Trip, pace: &crate::data::maps::Pace) -> TripView {
+fn trip_view(state: &GameState, t: &Trip, pace: &crate::data::maps::Pace) -> TripView {
     TripView {
         segments: crate::mech::routes::segments(t, pace),
         start: t.start,
@@ -1927,7 +1927,7 @@ fn trip_view(t: &Trip, pace: &crate::data::maps::Pace) -> TripView {
             .collect(),
         deploy_secs: (t.deploy > 0).then_some(t.deploy),
         once: t.once.is_some(),
-        diagnosis: crate::client::api::trip_diagnosis(t),
+        diagnosis: crate::client::api::trip_diagnosis(state, t),
     }
 }
 
@@ -2406,8 +2406,8 @@ pub fn build(
             name: s.name.render(),
             members: cy.members(s.id).collect(),
             route: route_of(s).route.clone(),
-            running: s.trip.as_ref().map(|t| trip_view(t, &pace)),
-            last: s.last.as_ref().map(|t| trip_view(t, &pace)),
+            running: s.trip.as_ref().map(|t| trip_view(state, t, &pace)),
+            last: s.last.as_ref().map(|t| trip_view(state, t, &pace)),
             trips: s.trips,
             deepest: crate::mech::pressure::deepest_of(cy, &route_of(s).route),
             force: s.force,

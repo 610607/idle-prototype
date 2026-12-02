@@ -369,6 +369,10 @@ struct Fights {
     reactions: u32,
     second: u32,
     second_fights: u32,
+    /// 战报诊断: reactions the foes set off on the squad in route fights; route fights by the
+    /// kind of trouble diagnosed (`Trouble::kind`).
+    foe_reactions: u32,
+    troubles: BTreeMap<&'static str, u32>,
     /// 守城入场: surges fought, buildings that entered them, reactions read off what they gave.
     surges: u32,
     mustered: u32,
@@ -385,9 +389,15 @@ impl Fights {
                     boosted,
                     reactions,
                     second,
+                    foe_reactions,
+                    trouble,
                     ..
                 } => {
                     self.routed += 1;
+                    self.foe_reactions += foe_reactions;
+                    if let Some(k) = trouble {
+                        *self.troubles.entry(k).or_default() += 1;
+                    }
                     self.boosted += boosted as u32;
                     self.reactions += reactions;
                     self.second += second;
@@ -463,6 +473,13 @@ impl Fights {
         m.insert("react.per_fight".into(), per(self.reactions));
         m.insert("react.second.per_fight".into(), per(self.second));
         m.insert("react.second.fight_share".into(), per(self.second_fights));
+        // 战报诊断: reactions the foes set off on the squad per route fight; the share of route
+        // fights diagnosed with each kind of trouble (zero when it never came up).
+        m.insert("react.foe.per_fight".into(), per(self.foe_reactions));
+        for k in ["blocked", "foe_reaction", "unused"] {
+            let n = self.troubles.get(k).copied().unwrap_or(0);
+            m.insert(format!("diag.share.{k}"), per(n));
+        }
         // 守城入场: per surge fought, buildings entering and the reactions what they gave set off.
         let per_surge = |n: u32| (self.surges > 0).then(|| n as f64 / self.surges as f64);
         m.insert("defend.muster.per_surge".into(), per_surge(self.mustered));

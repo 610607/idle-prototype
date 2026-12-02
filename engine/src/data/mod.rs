@@ -1009,6 +1009,13 @@ pub struct Balance {
     pub defend_heal_bp: i32,
     /// 战报诊断“护盾没人处理”：输了的一场里，敌人的护盾挡下了我方伤害的至少这么多（万分比）。
     pub diagnose_shield_bp: i32,
+    /// 战报诊断：赢了但这一仗掉了全队生命的至少这么多（万分比），也算“赢得吃力”，要诊断。
+    pub diagnose_hard_bp: i32,
+    /// 战报诊断“敌人在我方身上打出反应”：同一种反应打出至少这么多次。
+    pub diagnose_foe_reactions: i32,
+    /// 战报诊断“我方的标签没用上”：我方往敌人身上挂一种标签至少这么多次，一次也没碰出反应、
+    /// 没被用掉。
+    pub diagnose_unused: i32,
     /// Militia workers per extra militia unit in a surge (max 3 units).
     pub militia_per_unit: i32,
     pub surge_interval: i64,
