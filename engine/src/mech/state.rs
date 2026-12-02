@@ -1179,6 +1179,19 @@ impl crate::kernel::save::Saved for GameState {
     fn saved_at(&self) -> i64 {
         self.time
     }
+    fn after_load(&mut self) {
+        // Older saves can contain a tide left behind by an offline pause. Resume on its
+        // original retry schedule, without replaying the battles during the skipped time.
+        if let Some(script) = &mut self.cycle.script {
+            for tide in &mut script.tides {
+                if tide.at <= self.time {
+                    let period = tide.every.max(1);
+                    let elapsed = self.time.abs_diff(tide.at) % period as u64;
+                    tide.at = self.time.saturating_add(period - elapsed as i64);
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]

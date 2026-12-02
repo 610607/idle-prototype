@@ -852,6 +852,52 @@ fn a_long_absence_on_the_tutorial_is_capped() {
     );
 }
 
+#[test]
+fn a_scripted_tide_survives_a_capped_absence_and_an_old_save() {
+    let mut e = Engine::scene("chapter3_eve", T0, "test").unwrap();
+    let cap = content()
+        .map(&idle_engine::data::start::start().tutorial_map)
+        .unwrap()
+        .offline_cap_secs;
+    let start = e.state.time;
+    // A tide due just beyond the simulated part should keep its remaining delay.
+    let tide = &mut e.state.cycle.script.as_mut().unwrap().tides[0];
+    tide.at = start + cap + 12;
+    let period = tide.every;
+    let target = start + 3 * cap;
+    e.advance(target);
+    assert_eq!(
+        idle_engine::mech::script::next_tide_after(&e.state.cycle, target),
+        Some(target + 12)
+    );
+    // Recreate a save written by the old skip logic. Reloading must repair it once;
+    // saving and loading it again must leave the repaired deadline alone.
+    e.state.cycle.script.as_mut().unwrap().tides[0].at = target - period + 12;
+    let repaired = Engine::load(&e.save()).unwrap();
+    let mut again = Engine::load(&repaired.save()).unwrap();
+    let pending = &again.state.cycle.script.as_ref().unwrap().tides;
+    assert_eq!(pending[0].at, target + 12);
+    let tile = pending[0].tile;
+    again.state.tide_log = Some(Vec::new());
+    again.advance(target + 12);
+    assert!(again
+        .state
+        .tide_log
+        .as_ref()
+        .unwrap()
+        .iter()
+        .any(|x| x.tile == tile && x.t == target + 12));
+    assert!(again
+        .state
+        .cycle
+        .script
+        .as_ref()
+        .unwrap()
+        .tides
+        .iter()
+        .all(|t| t.at > target + 12));
+}
+
 /// 正式街区 are capped on the tutorial (`maps.json` zoning) and none is formal by itself: every
 /// district claimed into is a 边街 until the player makes one formal (chapter three), and there
 /// is room for one.
