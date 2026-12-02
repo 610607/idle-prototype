@@ -11,6 +11,46 @@ export type Resources = Record<string, number | undefined>;
 /** What a rule needs one particular resource for (engine `data::ResRole`). */
 export type ResRole = 'currency' | 'research' | 'healing' | 'rift';
 
+// ---------------------------------------------------------------- 引用契约（docs/ref-contract.md）
+
+/** 能被引用的东西的种类（engine `data::refs::RefKind`，封闭的）。 */
+export type RefKind =
+  | 'tag' | 'reaction' | 'facility' | 'kin' | 'enemy' | 'doctrine' | 'res'
+  | 'op' | 'candidate' | 'squad' | 'district' | 'tile'
+  | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'policy' | 'special' | 'rule' | 'task'
+  | 'armory' | 'modifier' | 'department' | 'unlock' | 'map' | 'rift'
+  | 'word' | 'at' | 'family';
+
+/** 点了以后做什么：弹词条卡 / 跳到它自己的面板 / 镜头飞到那一格。 */
+export type RefOpen = 'card' | 'panel' | 'fly';
+
+/** 一个引用（engine `client::refs::Ref`）：界面上凡是指向一样东西的地方都给这个，客户端用同一个
+ *  元件画它、按 `open` 打开。`term` 是词条表（`Glossary.terms`）里那张卡的 id。 */
+export interface Ref {
+  kind: RefKind;
+  id: string;
+  term: string;
+  name: string;
+  icon?: string;
+  open: RefOpen;
+  /** 标签：族（牌子的颜色类别）。 */
+  family?: 'state' | 'reaction' | 'origin';
+  /** 街区：色板编号（`ContentView.district_colors`）。 */
+  color?: number;
+  /** 格子：列、行。 */
+  xy?: [number, number];
+  /** 反应：场合。 */
+  at?: 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend';
+}
+
+/** 句子的一段：纯文字，或提到了一样东西。一个句子字段 `x` 旁边的 `x_segs` 是它的分段表，
+ *  各段 `text` 拼起来就是 `x`；字符串数组 `xs` 旁边的 `xs_segs` 和它对齐（没提到东西的那一项为
+ *  null）。提到的东西若写在括号里（〔〕「」[]【】），括号算在这一段的 `text` 里。 */
+export interface Seg {
+  text: string;
+  ref?: Ref;
+}
+
 /** One line of the resource table (engine `content/resources.json`). */
 export interface ResourceDef {
   id: string;
@@ -27,6 +67,8 @@ export type Dial = 'mine' | 'balance' | 'seal';
 export type Phase = 'choosing_map' | 'active';
 
 export interface TraitView {
+  /** 引用（docs/ref-contract.md）：特质。 */
+  ref?: Ref;
   id: string;
   name: string;
   icon: string;
@@ -37,6 +79,8 @@ export interface TraitView {
 }
 
 export interface SkillView {
+  /** 引用：技能。 */
+  ref?: Ref;
   id: string;
   name: string;
   icon: string;
@@ -48,6 +92,8 @@ export interface SkillView {
 }
 
 export interface GrowingView {
+  /** 引用：正在长的特质。 */
+  ref?: Ref;
   id: string;
   name: string;
   hint: string;
@@ -56,6 +102,8 @@ export interface GrowingView {
 }
 
 export interface ItemView {
+  /** 引用：装备。 */
+  ref?: Ref;
   id: string;
   name: string;
   icon: string;
@@ -111,6 +159,11 @@ export interface Gambit {
 export type Assignment = { t: 'idle' } | { t: 'squad'; squad: number } | { t: 'garrison'; tile: number };
 
 export interface OpView {
+  /** 引用：这名队员；职阶；特别队员（是的话）。 */
+  ref?: Ref;
+  class_ref?: Ref;
+  special_ref?: Ref;
+  status_segs?: Seg[];
   id: number;
   name: string;
   class: string;
@@ -163,6 +216,8 @@ export interface MedLineView {
 }
 
 export interface CandidateView {
+  /** 引用：这名候选人。 */
+  ref?: Ref;
   id: number;
   source: string;
   arrived: number;
@@ -173,6 +228,8 @@ export interface CandidateView {
 }
 
 export interface RiftView {
+  /** 引用：裂隙的种类。 */
+  ref?: Ref;
   kind: string;
   name: string;
   resident: string;
@@ -182,6 +239,9 @@ export interface RiftView {
 }
 
 export interface EnemyBrief {
+  /** 引用：这种敌人；它的族。 */
+  ref?: Ref;
+  kin_ref?: Ref;
   id: string;
   name: string;
   icon: string;
@@ -199,6 +259,11 @@ export interface EnemyBrief {
  *  reaction card), `unused` (a tag we put on foes `n` times never reacted; `tag` is it). `body` is
  *  the sentence without the 诊断 lead, `text` with it. */
 export interface Diagnosis {
+  /** 引用：格子；标签。`text`、`body` 的分段。 */
+  tile_ref?: Ref;
+  tag_ref?: Ref;
+  text_segs?: Seg[];
+  body_segs?: Seg[];
   tile: number;
   label: string;
   kind: 'blocked' | 'foe_reaction' | 'unused';
@@ -211,13 +276,19 @@ export interface Diagnosis {
 
 /** 工坊 (engine `CraftsView`): what a workshop of ours makes, and what taking an item apart gives. */
 export interface CraftsView {
-  recipes: { item: ItemView; facility: string; cost: Resources; affordable: boolean }[];
+  recipes: { item: ItemView; facility: string; facility_ref?: Ref; cost: Resources; affordable: boolean }[];
   salvage?: Resources;
 }
 
 export type SpecialKind = 'landmark' | 'cache' | 'clue' | 'core';
 
 export interface TileView {
+  /** 引用：这一格；所在街区；上面的建筑；驻守的队员；曾经的用途（是建筑时）。 */
+  ref?: Ref;
+  district_ref?: Ref;
+  usage_ref?: Ref;
+  garrison_ref?: Ref;
+  former_ref?: Ref;
   i: number;
   label: string;
   terrain: 'unknown' | 'hq' | 'city' | 'rift' | 'special' | 'barrier';
@@ -254,7 +325,7 @@ export interface TileView {
   /** 曾经的用途 of a fixed map's plot (a facility id or `housing`). */
   former?: string;
   /** 邻格联动 this tile's building gets from its neighbours (output change in percent). */
-  links?: { near: number; category: string; pct: number }[];
+  links?: { near: number; near_ref?: Ref; category: string; category_ref?: Ref; pct: number }[];
   /** 钉子: auto layout leaves the building on this tile where it is. */
   pinned?: boolean;
   /** 有事要管：这一格眼下要玩家管的事（和待办条同一份来源）；没有时不写。 */
@@ -264,6 +335,8 @@ export interface TileView {
 }
 
 export interface TalentView {
+  /** 引用：职业。 */
+  ref?: Ref;
   prof: string;
   name: string;
   icon: string;
@@ -276,6 +349,8 @@ export interface TalentView {
 }
 
 export interface PolicyOption {
+  /** 引用：政策。 */
+  ref?: Ref;
   id: string;
   name: string;
   desc: string;
@@ -284,6 +359,9 @@ export interface PolicyOption {
 }
 
 export interface DistrictView {
+  /** 引用：这个街区；定下的政策。 */
+  ref?: Ref;
+  policy_ref?: Ref;
   id: number;
   name: string;
   tiles: number[];
@@ -294,7 +372,7 @@ export interface DistrictView {
   formal: boolean;
   /** 主色：`content.district_colors` 里的编号（docs/design-v2-ui.md 第十二节第 4 条）；改色是 `paint_district`。 */
   color: number;
-  specialty?: { id: string; name: string; count: number; tier: number; next: number | null; output_bp: number; trust: number; militia_pct: number }[];
+  specialty?: { id: string; ref?: Ref; name: string; count: number; tier: number; next: number | null; output_bp: number; trust: number; militia_pct: number }[];
   trust: number;
   trust_target: number;
   trust_factors: [string, number][];
@@ -330,6 +408,8 @@ export interface CustomizeView {
 }
 
 export interface CustomizeOption {
+  /** 引用：职业。 */
+  prof_ref?: Ref;
   prof: string;
   prof_name: string;
   prof_icon: string;
@@ -340,6 +420,8 @@ export interface CustomizeOption {
 }
 
 export interface CustomizeClass {
+  /** 引用：职阶。 */
+  ref?: Ref;
   id: string;
   name: string;
   icon: string;
@@ -350,6 +432,8 @@ export interface CustomizeClass {
 }
 
 export interface TileResultView {
+  /** 引用：格子。 */
+  tile_ref?: Ref;
   tile: number;
   label: string;
   outcome: Outcome;
@@ -368,6 +452,8 @@ export interface TripSegment {
 }
 
 export interface TripView {
+  /** 引用：掉落的装备，和 `drops` 对齐。 */
+  drops_refs?: Ref[];
   /** The trip as walks and fights in time: the engine's timeline, which the codex files each
    *  fight's reactions by (at the end of its fight). */
   segments: TripSegment[];
@@ -379,7 +465,7 @@ export interface TripView {
   loot: Resources;
   drops: string[];
   /** Where the squad turned back: the next fight is not a sure win. */
-  stopped: { tile: number; label: string; outcome: Outcome | null; report: number | null; low_hp: boolean } | null;
+  stopped: { tile: number; tile_ref?: Ref; label: string; outcome: Outcome | null; report: number | null; low_hp: boolean } | null;
   forced: boolean;
   patrol: boolean;
   /** Owned medical buildings passed that healed the squad. */
@@ -397,6 +483,9 @@ export interface TripView {
 
 /** 路过: one pass row that went off on a trip, and where (engine `client/view.rs` `PassedView`). */
 export interface PassedView {
+  /** 引用：格子；这一行反应。 */
+  tile_ref?: Ref;
+  ref?: Ref;
   tile: number;
   label: string;
   id: string;
@@ -404,6 +493,8 @@ export interface PassedView {
 }
 
 export interface SquadView {
+  /** 引用：这支小队。 */
+  ref?: Ref;
   id: number;
   name: string;
   members: number[];
@@ -441,6 +532,9 @@ export interface SquadView {
 /** Why a squad stays at home (`Squad::wait`): `hurt` someone is below the 用药线 and cannot be
  *  healed now; `down` everybody is down. */
 export interface WaitView {
+  /** 引用：在等的队员。`text` 的分段。 */
+  op_ref?: Ref;
+  text_segs?: Seg[];
   kind: 'hurt' | 'down';
   op?: number;
   text: string;
@@ -448,6 +542,8 @@ export interface WaitView {
 
 /** A department (engine/content/departments.json): founded or how far along its condition is. */
 export interface DepartmentView {
+  /** 引用：部门。 */
+  ref?: Ref;
   id: string;
   name: string;
   desc: string;
@@ -463,6 +559,10 @@ export interface DepartmentView {
 }
 
 export interface FacilityOption {
+  /** 引用：建筑；类别标签；上工的职业。 */
+  ref?: Ref;
+  category_ref?: Ref;
+  profession_ref?: Ref;
   id: string;
   name: string;
   icon: string;
@@ -483,6 +583,10 @@ export interface FacilityOption {
 
 /** A defend row of the reaction table (engine `client/view.rs` `DefendRowView`). */
 export interface DefendRowView {
+  /** 引用：这一行反应；入场的标签。`effects` 的分段（对齐，没提到东西的为 null）。 */
+  ref?: Ref;
+  tag_ref?: Ref;
+  effects_segs?: (Seg[] | null)[];
   /** Reaction id; its glossary card is `term`. */
   id: string;
   term: string;
@@ -498,6 +602,9 @@ export interface DefendRowView {
 
 /** 守城时入场: one building entering a surge and the row it meets (engine `MusterView`). */
 export interface MusterView {
+  /** 引用：建筑所在的格子；建筑。 */
+  tile_ref?: Ref;
+  facility_ref?: Ref;
   /** The tile the building stands on. */
   tile: number;
   label: string;
@@ -509,6 +616,8 @@ export interface MusterView {
 
 /** 守城时撑: one border tile a building enters for, and the row it meets (engine `HoldView`). */
 export interface HoldView {
+  /** 引用：撑住的格子。 */
+  tile_ref?: Ref;
   /** The tile struck. */
   tile: number;
   label: string;
@@ -516,6 +625,9 @@ export interface HoldView {
 }
 
 export interface TideView {
+  /** 引用：格子；来潮从哪一格来。 */
+  tile_ref?: Ref;
+  source_ref?: Ref;
   t: number;
   tile: number;
   label: string;
@@ -529,6 +641,12 @@ export interface TideView {
 }
 
 export interface PendingView {
+  /** 引用：格子、队员、候选人、街区（有哪个给哪个）。`text` 的分段。 */
+  tile_ref?: Ref;
+  op_ref?: Ref;
+  candidate_ref?: Ref;
+  district_ref?: Ref;
+  text_segs?: Seg[];
   kind: 'map' | 'alert' | 'alert_more' | 'claim' | 'candidate' | 'policy' | 'route' | 'defend' | 'defend_more' | 'research' | 'equip';
   text: string;
   tile?: number;
@@ -541,6 +659,13 @@ export interface PendingView {
 
 /** 一格上的一件事（docs/design-v2-ui.md 第十二节第 6 条，引擎 `client/matters.rs`）：和待办条同一份来源。 */
 export interface MatterView {
+  /** 引用：队员、候选人、街区、小队、建筑（有哪个给哪个）。`text` 的分段。 */
+  op_ref?: Ref;
+  candidate_ref?: Ref;
+  district_ref?: Ref;
+  squad_ref?: Ref;
+  facility_ref?: Ref;
+  text_segs?: Seg[];
   kind: 'alert' | 'claim' | 'candidate' | 'policy' | 'defend' | 'parked' | 'route' | 'research' | 'equip' | 'idle' | 'wall';
   /** 短名（紧凑档卡片的标题）。 */
   name: string;
@@ -560,6 +685,8 @@ export interface MatterView {
 }
 
 export interface GameEvent {
+  /** `text` 的分段（docs/ref-contract.md）。 */
+  text_segs?: Seg[];
   id: number;
   t: number;
   kind: string;
@@ -570,6 +697,8 @@ export interface GameEvent {
 }
 
 export interface SpecialView {
+  /** 引用：特别队员。 */
+  ref?: Ref;
   id: string;
   name: string;
   side: string;
@@ -588,7 +717,7 @@ export interface OrgView {
   next: number | null;
   cycles: number;
   /** Absent while the rules system is locked. */
-  rules?: { id: string; name: string; desc: string; on: boolean }[];
+  rules?: { id: string; ref?: Ref; name: string; desc: string; on: boolean }[];
   specials: SpecialView[];
   /** Absent while the organisation level is locked (`org_level`). */
   perks?: { level: number; text: string; unlocked: boolean }[];
@@ -596,6 +725,8 @@ export interface OrgView {
     number: number;
     modifier: string;
     modifier_name: string;
+    /** 引用：那一轮的局面修正。 */
+    modifier_ref?: Ref;
     exp: number;
     management: number;
     defense: number;
@@ -603,11 +734,13 @@ export interface OrgView {
     ended_at: number;
   }[];
   sealed_slots: number;
-  carry?: { op: number; name: string; traits: string[]; trait_names: string[] };
+  carry?: { op: number; op_ref?: Ref; name: string; traits: string[]; trait_names: string[]; trait_refs?: Ref[] };
   carried?: number;
 }
 
 export interface PreviewView {
+  /** 引用：局面修正。 */
+  modifier_ref?: Ref;
   index: number;
   modifier: string;
   modifier_name: string;
@@ -627,6 +760,9 @@ export interface CycleResults {
 }
 
 export interface View {
+  /** 引用：这一轮的局面修正；库房里的建筑（和 `depot` 对齐）。 */
+  modifier_ref?: Ref;
+  depot_refs?: Ref[];
   /** 调试局: built from a debug scene or touched by a debug command (docs/debug.md). */
   debug?: boolean;
   time: number;
@@ -713,6 +849,8 @@ export type UnlockSystem =
   | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft';
 
 export interface NextUnlock {
+  /** 引用：解锁。 */
+  ref?: Ref;
   id: string;
   name: string;
   hint: string;
@@ -747,6 +885,8 @@ export interface Pace {
 }
 
 export interface TaskView {
+  /** 引用：见习任务。 */
+  ref?: Ref;
   id: string;
   group: string;
   name: string;
@@ -762,6 +902,9 @@ export interface TasksView {
 }
 
 export interface DoctrineView {
+  /** 引用：学说；`links_held` 那几条（对齐）。 */
+  ref?: Ref;
+  links_held_refs?: Ref[];
   id: string;
   name: string;
   icon: string;
@@ -774,12 +917,16 @@ export interface DoctrineView {
 }
 
 export interface TagChip {
+  /** 引用：标签。 */
+  ref?: Ref;
   id: string;
   name: string;
   icon: string;
 }
 
 export interface CodexEntry {
+  /** 引用：这一行反应。 */
+  ref?: Ref;
   id: string;
   name: string;
   a: TagChip;
@@ -905,6 +1052,8 @@ export interface CodexTally {
 
 /** 军械: one track, its level and what the next press does. */
 export interface ArmoryView {
+  /** 引用：军械。 */
+  ref?: Ref;
   id: string;
   name: string;
   desc: string;
@@ -944,6 +1093,9 @@ export interface DryRun {
 }
 
 export interface GarrisonOption {
+  /** 引用：队员（民兵没有）。`busy` 的分段。 */
+  op_ref?: Ref;
+  busy_segs?: Seg[];
   op: number | null;
   name: string;
   icon: string;
@@ -961,6 +1113,8 @@ export interface GarrisonOption {
 
 /** One tile of a previewed trip (engine `client/api.rs` `RouteStep`). */
 export interface RouteStep {
+  /** 引用：格子。 */
+  tile_ref?: Ref;
   tile: number;
   label: string;
   fought: boolean;
@@ -982,6 +1136,10 @@ export interface RouteStep {
 
 /** 路过: one pass row going off at a station of a previewed trip (engine `PassStep`). */
 export interface PassStep {
+  /** 引用：这一行反应；建筑的类别标签。`effects` 的分段。 */
+  ref?: Ref;
+  tag_ref?: Ref;
+  effects_segs?: (Seg[] | null)[];
   id: string;
   /** Its card: `reaction.<id>`. */
   term: string;
@@ -990,12 +1148,14 @@ export interface PassStep {
   tag: Tag;
   /** The state tag given, stacks, to whom (`foe`: one foe of the next fight); absent for rows
    *  that only do something (heal, bank the loot). */
-  gives?: { tag: Tag; n: number; to: 'squad' | 'foe' };
+  gives?: { tag: Tag; tag_ref?: Ref; n: number; to: 'squad' | 'foe' };
   effects: string[];
 }
 
 /** A reaction a previewed fight is expected to set off (engine `ReactionHint`). */
 export interface ReactionHint {
+  /** 引用：这一行反应（只有见过的）。 */
+  ref?: Ref;
   known: boolean;
   id?: string;
   term?: string;
@@ -1037,7 +1197,7 @@ export interface SortiePreview {
   /** 在家等: it would stay at home first, and why. */
   wait?: WaitView;
   /** Tiles other squads hold against this route (多队互斥), each with who holds it. */
-  locks: { tile: number; label: string; squad: number; name: string }[];
+  locks: { tile: number; tile_ref?: Ref; label: string; squad: number; squad_ref?: Ref; name: string }[];
   /** 循环出击: the route run several laps ahead (整圈连算). */
   laps?: LapsPreview;
   /** 战报诊断 of the fight the trip stops at or loses. */
@@ -1079,6 +1239,8 @@ export interface SnapUnit {
 }
 
 export interface LogEntry {
+  /** `text` 的分段：日志里提到的队员、敌人、建筑、标签、反应、技能、特质、装备、学说。 */
+  text_segs?: Seg[];
   id: number;
   cause?: number;
   depth: number;
@@ -1149,6 +1311,10 @@ export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'de
 
 /** One row of the reaction table on a card (engine `client/glossary.rs` `RowView`). */
 export interface GlossaryRow {
+  /** `when`、`line` 的分段；`effects` 的分段（对齐）。 */
+  when_segs?: Seg[];
+  line_segs?: Seg[];
+  effects_segs?: (Seg[] | null)[];
   id: string;
   /** Its own card. */
   term: string;
@@ -1212,6 +1378,8 @@ export interface GlossaryTerm {
   /** `tag.<id>`, `reaction.<id>`, `word.<id>`, `at.<occasion>`, `family.<family>`, `facility.<id>`. */
   id: string;
   kind: 'tag' | 'reaction' | 'word' | 'at' | 'family' | 'facility' | 'kin';
+  /** 点了以后做什么（引用契约）：卡片、跳到面板、镜头飞到格子。 */
+  open?: RefOpen;
   name: string;
   icon: string;
   text: string;
@@ -1226,6 +1394,9 @@ export interface GlossaryTerm {
   links?: ReactionLinks;
 }
 
+/** 引用契约补上的那几种的卡：和 `GlossaryTerm` 同形，种类是全部的 `RefKind`。 */
+export type RefCard = Omit<GlossaryTerm, 'kind'> & { kind: RefKind };
+
 export interface Glossary {
   terms: GlossaryTerm[];
   /** Tags someone can give right now (a 读 socket is lit for these). */
@@ -1235,6 +1406,9 @@ export interface Glossary {
   carries: Record<string, { writes: Tag[]; reads: Tag[] }>;
   /** Each revealed tile's tags and reactions (tiles with none are left out). */
   tiles: TileInfo[];
+  /** 引用契约补上的种类（资源、学说、敌人、装备、特质、技能……）和局面里的东西（队员、候选人、
+   *  小队、街区、格子）指路的卡；迁到引用契约之前和 `terms` 分开放。按 `Ref.term` 查卡时两边都查。 */
+  more?: RefCard[];
 }
 
 /** The numbers from engine/content/balance.json that the web shows in its own text. */

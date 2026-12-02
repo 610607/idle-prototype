@@ -345,7 +345,12 @@ fn clients_read_state_through_queries() {
     // Relation fields of the state's structs. The view models have fields of the same names, which
     // some files read: those files are listed with the field and what it belongs to there.
     const FIELDS: [&str; 5] = ["members", "assignment", "equipment", "usage", "frozen"];
-    const ELSEWHERE: [(&str, &str, &str); 13] = [
+    const ELSEWHERE: [(&str, &str, &str); 14] = [
+        (
+            "src/client/glossary.rs",
+            "equipment",
+            "content().equipment, the item list",
+        ),
         ("src/client/textui.rs", "members", "SquadView"),
         ("src/client/textui.rs", "equipment", "OpView"),
         ("src/client/textui.rs", "usage", "TileView"),

@@ -586,7 +586,7 @@ mod tests {
         let unseen = t!("view.codex.unseen");
         let mut by_kind: BTreeMap<(RefKind, &str), Vec<&str>> = BTreeMap::new();
         let mut by_name: BTreeMap<&str, BTreeSet<RefKind>> = BTreeMap::new();
-        for x in &g.terms {
+        for x in g.all() {
             // Things of the game itself (operatives, squads, tiles…) may share a name; their
             // id tells them apart.
             if x.open != Open::Card || x.name == unseen {
@@ -628,7 +628,7 @@ mod tests {
         let mut e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
         let g = crate::client::glossary::glossary(&e.state);
         for k in RefKind::ALL {
-            let Some(x) = g.terms.iter().find(|x| x.kind == k) else {
+            let Some(x) = g.all().find(|x| x.kind == k) else {
                 continue;
             };
             let id = x.id.split_once('.').unwrap().1;
@@ -643,7 +643,7 @@ mod tests {
         }
         // A name two kinds share answers with both.
         let mut seen: BTreeMap<&str, BTreeSet<RefKind>> = BTreeMap::new();
-        for x in g.terms.iter().filter(|x| x.open == Open::Card) {
+        for x in g.all().filter(|x| x.open == Open::Card) {
             seen.entry(&x.name).or_default().insert(x.kind);
         }
         if let Some((name, kinds)) = seen.iter().find(|(_, k)| k.len() > 1) {

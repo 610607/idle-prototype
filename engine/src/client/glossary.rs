@@ -204,11 +204,20 @@ pub struct Glossary {
     pub carries: BTreeMap<String, CarryRead>,
     /// 揭开了的格子各自带的标签、正在生效的反应、还能参与的反应（地块详情）。
     pub tiles: Vec<crate::client::links::TileInfo>,
+    /// 引用契约补上的种类（docs/ref-contract.md）：资源、学说、敌人、装备、特质、技能……，和
+    /// 局面里的东西（队员、候选人、小队、街区、格子）指路的卡。网页按老种类表读 `terms`，迁到
+    /// 引用契约之前先分开放；按 id 查（`get`、`lookup`）两边都查。
+    pub more: Vec<Term>,
 }
 
 impl Glossary {
+    /// 全部词条：`terms` 和 `more`。
+    pub fn all(&self) -> impl Iterator<Item = &Term> + Clone {
+        self.terms.iter().chain(&self.more)
+    }
+
     pub fn get(&self, id: &str) -> Option<&Term> {
-        self.terms.iter().find(|x| x.id == id)
+        self.all().find(|x| x.id == id)
     }
 
     /// 按“种类 + 编号”找（引用 `client::refs::Ref` 指的那一张）。
@@ -218,14 +227,13 @@ impl Glossary {
 
     /// 叫这个名字的全部词条（跨种类重名时不止一张）。
     pub fn named(&self, name: &str) -> Vec<&Term> {
-        self.terms.iter().filter(|x| x.name == name).collect()
+        self.all().filter(|x| x.name == name).collect()
     }
 
     /// 按 id、去掉前缀的 id 或名字找（有歧义时取第一张；要准的用 [`Glossary::lookup`]）。
     pub fn find(&self, q: &str) -> Option<&Term> {
         self.get(q).or_else(|| {
-            self.terms
-                .iter()
+            self.all()
                 .find(|x| x.name == q || x.id.split_once('.').map(|p| p.1) == Some(q))
         })
     }
@@ -300,7 +308,7 @@ fn signed(n: i64) -> String {
 
 fn tag_names(tags: &[Tag]) -> String {
     tags.iter()
-        .map(|t| t.name())
+        .map(|t| t.said())
         .collect::<Vec<_>>()
         .join(&t!("glossary.sep"))
 }
@@ -362,7 +370,7 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
             "glossary.do.add_stacks",
             to = rel(*to),
             n = n,
-            tag = tag.name()
+            tag = tag.said()
         ),
         Outcome::Add {
             q: Qty::Def,
@@ -394,14 +402,14 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
             };
             t!(key, to = rel(*to), pct = pct(*bp as i64), of = of_text(*of))
         }
-        Outcome::Convert { to, n } => t!("glossary.do.convert", tag = to.name(), n = n),
+        Outcome::Convert { to, n } => t!("glossary.do.convert", tag = to.said(), n = n),
         Outcome::ExtraAction {} => t!("glossary.do.extra_action"),
-        Outcome::Spread { tag } => t!("glossary.do.spread", tag = tag.name()),
+        Outcome::Spread { tag } => t!("glossary.do.spread", tag = tag.said()),
         Outcome::Amplify { n } => t!("glossary.do.amplify", n = n),
         Outcome::Modify(Modifier::Output { bp }) => match owner {
             Some(tag) => t!(
                 "glossary.do.output_of",
-                tag = tag.name(),
+                tag = tag.said(),
                 pct = signed_pct(*bp as i64)
             ),
             None => t!("glossary.do.output", pct = signed_pct(*bp as i64)),
@@ -495,7 +503,7 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
             Some((a, b)) => (
                 "meet",
                 vec![a, b],
-                t!("glossary.when.target", a = a.name(), b = b.name()) + &extra_when(s),
+                t!("glossary.when.target", a = a.said(), b = b.said()) + &extra_when(s),
                 effects_of(s),
             ),
             // 第二段反应：读反应牌。
@@ -520,8 +528,8 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                         } else {
                             "glossary.when.adjacent_pair"
                         },
-                        a = a.name(),
-                        b = b.name()
+                        a = a.said(),
+                        b = b.said()
                     ),
                 ),
                 Meet::Any(SameTag::Same) => (
@@ -556,7 +564,7 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
         ReactionRow::Stacked(p) => (
             "stack",
             vec![p.tag],
-            t!("glossary.when.stacked", tag = p.tag.name(), n = p.reach),
+            t!("glossary.when.stacked", tag = p.tag.said(), n = p.reach),
             p.then.iter().map(|o| step_of(o, Some(p.tag))).collect(),
         ),
         ReactionRow::Pass(p) => {
@@ -565,7 +573,7 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
             (
                 "give",
                 tags,
-                t!("glossary.when.pass", tag = p.tag.name()),
+                t!("glossary.when.pass", tag = p.tag.said()),
                 pass_effects(p),
             )
         }
@@ -575,7 +583,7 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
             (
                 "give",
                 tags,
-                t!("glossary.when.defend", tag = p.tag.name()),
+                t!("glossary.when.defend", tag = p.tag.said()),
                 defend_effects(p),
             )
         }
@@ -660,8 +668,8 @@ pub fn pass_effects(p: &crate::data::PassRow) -> Vec<String> {
     let mut v = Vec::new();
     if let Some(g) = &p.give {
         v.push(match g.to {
-            GiftTo::Squad => t!("glossary.do.give_squad", n = g.n, tag = g.tag.name()),
-            GiftTo::Foe => t!("glossary.do.give_foe", n = g.n, tag = g.tag.name()),
+            GiftTo::Squad => t!("glossary.do.give_squad", n = g.n, tag = g.tag.said()),
+            GiftTo::Foe => t!("glossary.do.give_foe", n = g.n, tag = g.tag.said()),
         });
     }
     for o in &p.then {
@@ -685,9 +693,9 @@ pub fn defend_effects(p: &crate::data::DefendRow) -> Vec<String> {
     if let Some(g) = &p.give {
         v.push(match g.to {
             DefendTo::Defenders => {
-                t!("glossary.do.defend_defenders", n = g.n, tag = g.tag.name())
+                t!("glossary.do.defend_defenders", n = g.n, tag = g.tag.said())
             }
-            DefendTo::Foes => t!("glossary.do.defend_foes", n = g.n, tag = g.tag.name()),
+            DefendTo::Foes => t!("glossary.do.defend_foes", n = g.n, tag = g.tag.said()),
         });
     }
     let mut between = Vec::new();
@@ -1063,11 +1071,10 @@ pub fn glossary(state: &GameState) -> Glossary {
     terms.extend(known.facilities().map(facility_term));
     terms.extend(content().kins.iter().map(kin_term));
     let have: BTreeSet<String> = terms.iter().map(|x| x.id.clone()).collect();
-    terms.extend(
-        more_terms(state)
-            .into_iter()
-            .filter(|x| !have.contains(&x.id)),
-    );
+    let more: Vec<Term> = more_terms(state)
+        .into_iter()
+        .filter(|x| !have.contains(&x.id))
+        .collect();
     let supplied: BTreeSet<Tag> = crate::mech::routine::supplied(state);
     let c = content();
     let mut carries = BTreeMap::new();
@@ -1091,6 +1098,7 @@ pub fn glossary(state: &GameState) -> Glossary {
     }
     Glossary {
         terms,
+        more,
         supplied: supplied.into_iter().collect(),
         carries,
         tiles: crate::client::links::tiles(state, &known),
@@ -1585,7 +1593,7 @@ mod tests {
                 assert!(!row.effects.is_empty(), "{}", r.id);
             }
         }
-        for x in &g.terms {
+        for x in g.all() {
             for s in &x.see {
                 assert!(g.get(s).is_some(), "{} -> {s}", x.id);
             }

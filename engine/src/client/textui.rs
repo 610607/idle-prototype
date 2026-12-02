@@ -2774,8 +2774,7 @@ pub fn term(e: &mut Engine, q: &str) -> String {
             // 索引只列卡片类的词（局面里的东西、内容的长名单按“种类.编号”查）。
             use crate::data::refs::RefKind as K;
             let all: Vec<String> = g
-                .terms
-                .iter()
+                .all()
                 .filter(|x| {
                     matches!(
                         x.kind,
