@@ -66,7 +66,7 @@ const STILL =
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'shots'), { recursive: true });
 
-const server = await createServer({ root: web, logLevel: 'error', server: { port: 0, strictPort: false } });
+const server = await createServer({ root: web, logLevel: 'error', server: { port: 0, strictPort: false, hmr: false, ws: false } });
 await server.listen();
 const base = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
@@ -110,12 +110,23 @@ const timed = async (k, f) => {
 const live = new Set();
 async function newPage(vp, key = '') {
   const ctx = await browser.newContext({ viewport: vp[1], deviceScaleFactor: 1 });
+  // 巡检不走外网：外链字体直接回空样式表（落回本地中文字体），不卡超时也不报断网错。
+  await ctx.route(/^https?:\/\/fonts\.g(oogleapis|static)\.com\//, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.addInitScript(PROBE);
+  // 巡检期间不改文件：把 @vite/client 的热更新连接短接掉，免得并发跑满 CPU 时断线重刷页面。
+  await ctx.addInitScript(`
+    Date.now = () => ${CLOCK.getTime()};
+    const __WS = window.WebSocket;
+    window.WebSocket = function (url, proto) {
+      if (proto === 'vite-hmr' || proto === 'vite-ping')
+        return { url, readyState: 1, OPEN: 1, addEventListener() {}, removeEventListener() {}, send() {}, close() {} };
+      return new __WS(url, proto);
+    };
+  `);
   const page = await ctx.newPage();
   // 钟停着，只在巡检让它走的时候走（settle）；游戏的“现在”（Date.now）一直停在 CLOCK，局面不往前走。
   await page.clock.install({ time: CLOCK.getTime() - 1000 });
   await page.clock.pauseAt(CLOCK);
-  await ctx.addInitScript(`Date.now = () => ${CLOCK.getTime()};`);
   const job = { ctx, page, vp: vp[0], key, label: 'load', errors: [] };
   live.add(job);
   ctx.on('close', () => live.delete(job));
@@ -371,25 +382,53 @@ async function popoverRules_(job, scene, name, open) {
   await home(job);
 }
 
-// ---------------------------------------------------------------- 8(b) 词条元件点了打开词条卡
+// ---------------------------------------------------------------- 8(b) 引用元件点了按 open 行为打开（词条卡 / 详情页 / 飞到格子）
 const termClicked = new Set();
 const termClicks = (...a) => timed('termClicks', () => termClicks_(...a));
 async function termClicks_(job, scene, label) {
   if (quick && job.vp !== 'phone') return;
+  const saved = await job.page.evaluate(() => window.__idle?.snapNav?.() ?? null);
   const targets = await job.page.evaluate(() => window.__audit.termTargets());
   for (const t of targets) {
-    const k = `${job.vp}|${t.id.split('.')[0]}|${t.where}`;
+    const open = t.open || 'card';
+    // 弹层开着时只就地试 card；panel / fly 会切换详情页或收起弹层，在外层页面上试。
+    if (open !== 'card' && (await overlays(job)) > 0) continue;
+    const k = `${job.vp}|${open}|${t.id.split('.')[0]}|${t.where}`;
     if (termClicked.has(k)) continue;
     termClicked.add(k);
-    const before = await job.page.evaluate(() => document.querySelectorAll('.term-card').length);
-    await job.page.mouse.click(t.x, t.y);
-    await pause(job, 60);
-    const card = await job.page.evaluate(() => [...document.querySelectorAll('.term-card')].filter((e) => e.getClientRects().length).length);
-    if (card <= before) findings.push({ check: 'term', kind: 'dead', where: t.where, text: t.id, detail: `词条元件 ${t.id} 点了没打开词条卡`, scene, vp: job.vp, page: label });
-    // 点卡外的底关掉（Escape 会连下面的弹层一起关，那一条在“弹层的规矩”里查）
-    for (let n = 0; n < 4 && (await visible(job, '.term-card')); n++) {
-      await job.page.evaluate(() => [...document.querySelectorAll('.term-veil')].pop()?.click());
-      await pause(job, 40);
+    if (open === 'card') {
+      const before = await job.page.evaluate(() => [...document.querySelectorAll('.term-card')].filter((e) => e.getClientRects().length).length);
+      await job.page.mouse.click(t.x, t.y);
+      await pause(job, 60);
+      const card = await job.page.evaluate(() => [...document.querySelectorAll('.term-card')].filter((e) => e.getClientRects().length).length);
+      if (card <= before) findings.push({ check: 'term', kind: 'dead', where: t.where, text: t.id, detail: `词条元件 ${t.id} 点了没打开词条卡`, scene, vp: job.vp, page: label });
+      // 点卡外的底关掉（Escape 会连下面的弹层一起关，那一条在“弹层的规矩”里查）
+      for (let n = 0; n < 4 && (await visible(job, '.term-card')); n++) {
+        await job.page.evaluate(() => [...document.querySelectorAll('.term-veil')].pop()?.click());
+        await pause(job, 40);
+      }
+    } else if (open === 'panel') {
+      await job.page.mouse.click(t.x, t.y);
+      await pause(job, 60);
+      const ok = await job.page.evaluate((id) => {
+        const pages = [...document.querySelectorAll('.page[data-self-term]')].filter((e) => e.getClientRects().length);
+        return pages.some((p) => p.dataset.selfTerm === id);
+      }, t.id);
+      if (!ok) findings.push({ check: 'term', kind: 'dead', where: t.where, text: t.id, detail: `引用元件 ${t.id} 点了没打开对应详情页`, scene, vp: job.vp, page: label });
+      if (saved) {
+        await job.page.evaluate(() => window.__idle?.restoreNav?.());
+        await pause(job, 50);
+      }
+    } else if (open === 'fly') {
+      await job.page.mouse.click(t.x, t.y);
+      await pause(job, 60);
+      const want = Number(t.id.split('.')[1]);
+      const got = await job.page.evaluate(() => window.__audit.selected());
+      if (got !== want) findings.push({ check: 'term', kind: 'dead', where: t.where, text: t.id, detail: `坐标元件 ${t.id} 点了没选中对应格子（选中了 ${got}）`, scene, vp: job.vp, page: label });
+      if (saved) {
+        await job.page.evaluate(() => window.__idle?.restoreNav?.());
+        await pause(job, 50);
+      }
     }
   }
 }
@@ -496,7 +535,7 @@ async function walkScene(scene, vp) {
         await popoverRules(job, scene, 'tile-panel>term-card', async () => {
           await sel();
           if (!(await openPanel())) return false;
-          const t = await page.evaluate(() => window.__audit.termTargets().find((x) => document.elementFromPoint(x.x, x.y)?.closest('[data-layer=popover]')) ?? null);
+          const t = await page.evaluate(() => window.__audit.termTargets().find((x) => (x.open || 'card') === 'card' && document.elementFromPoint(x.x, x.y)?.closest('[data-layer=popover]')) ?? null);
           if (!t) return false;
           await page.mouse.click(t.x, t.y);
           await pause(job, 60);
@@ -610,10 +649,10 @@ async function walkScene(scene, vp) {
     }
 
     // 词条卡本身（模态）：Escape 能关
-    const firstTerm = await page.evaluate(() => window.__audit.termTargets()[0] ?? null);
+    const firstTerm = await page.evaluate(() => window.__audit.termTargets().find((x) => (x.open || 'card') === 'card') ?? null);
     if (firstTerm) {
       const openCard = async () => {
-        const t = await page.evaluate(() => window.__audit.termTargets()[0] ?? null);
+        const t = await page.evaluate(() => window.__audit.termTargets().find((x) => (x.open || 'card') === 'card') ?? null);
         if (!t) return false;
         await page.mouse.click(t.x, t.y);
         await pause(job, 60);

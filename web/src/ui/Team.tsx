@@ -1,47 +1,35 @@
-// 队伍: the formation (编队), the pick page (选人) and the roster outside the squads.
-// The operative's own page (队员详情) is OpSheet in Sheets.tsx.
 import { useMemo, useState, type ReactNode } from 'react';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { OpView, RoutineSource, SquadView, Tag } from '../types';
-import { resIcon, resIndex, resKeys, resName, resWith } from '../resources';
-import { Bar, Cost, fmtIn, OUTCOME_NAMES, Page, Section, shows, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
+import { resIndex, resKeys, resWith } from '../resources';
+import { Bar, Cost, fmtIn, OUTCOME_NAMES, Page, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
-import { DiagnosisLine, PassedLine, ReactionChip, Term, useGlossary } from './Term';
+import { cardRef, DiagnosisLine, opRef, PassedLine, ReactionChip, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
 
-/** The squad shown on the formation page; kept across page visits (the panel unmounts under a page). */
 let shownSquad: number | null = null;
 
-/** Members per squad (`balance.json` squad_size). */
 export function squadSize(game: { balance: { squad_size: number } }): number {
   return game.balance.squad_size;
 }
 
-/** The lineup a change starts from: the one held for when the squad is back (回来后生效), else
- *  the one it has. A squad out on a trip takes `set_squad` as held until it is back. */
 export function lineupOf(s: SquadView): number[] {
   return s.pending ?? s.members;
 }
 
-/** The toast after a lineup change: a squad out says it waits until it is back. */
 export function lineupNote(s: SquadView, done: string): string {
   return s.running ? t('team.later.note', { what: done }) : done;
 }
 
-/** The squad (other than `squad`) that `op` is out with: they cannot be moved until it is back. */
 export function awayWith(squads: SquadView[], op: number, squad?: number): SquadView | undefined {
   return squads.find((x) => x.id !== squad && x.running && x.members.includes(op));
 }
 
-/** The class icon from the content table (classes are [id, name, icon]). */
 function classIcon(classes: [string, string, string][], id: string): string | undefined {
   return classes.find((c) => c[0] === id)?.[2];
 }
-
-// ---------------------------------------------------------------------------
-// 编队
 
 export function SquadsPanel() {
   const { view } = useCtx();
@@ -73,7 +61,6 @@ export function SquadsPanel() {
   );
 }
 
-/** One squad's tab: its colour, name, head count, and a mark when it is out or stopped. */
 function SquadTab({ s, color, on, onClick }: { s: SquadView; color: string; on: boolean; onClick: () => void }) {
   const { game } = useCtx();
   return (
@@ -87,10 +74,8 @@ function SquadTab({ s, color, on, onClick }: { s: SquadView; color: string; on: 
   );
 }
 
-/** Steps of the 用药线 controls: a tenth of max HP, and that many units of medicine. */
 const MED_STEP = 10;
 
-/** The squads' medicine: the stock, and the one global 用药线 (on/off, the line, the reserve). */
 function MedHead() {
   const { view, run } = useCtx();
   const med = resWith('healing');
@@ -100,10 +85,7 @@ function MedHead() {
   const set = (on: boolean, below_pct: number, reserve: number) => run({ cmd: 'set_med_line', on, below_pct, reserve }, t('panels.med_line.saved'));
   return (
     <span className="med-head">
-      <span className="res-item med-stock" title={resName(med)}>
-        <Icon id={resIcon(med)} size={16} />
-        <span className="num">{have}</span>
-      </span>
+      <RefChip r={resRef(med)} n={have} compact />
       {m ? (
         <span className={'med-line' + (m.on ? ' on' : '')} title={t(m.on ? 'panels.med_line.on' : 'panels.med_line.off', { pct: m.below_pct, reserve: m.reserve })}>
           <label className="switch">
@@ -125,12 +107,12 @@ function MedHead() {
             <button aria-label={t('panels.med_line.less')} title={t('panels.med_line.less')} onClick={() => set(m.on, m.below_pct, Math.max(0, m.reserve - MED_STEP))}>
               <Icon id="minus" size={16} />
             </button>
-            <span>{t('squads.med.reserve', { n: m.reserve })}</span>
+            <span>{tn('squads.med.reserve', { res: <RefChip r={resRef(med)} compact />, n: m.reserve })}</span>
             <button aria-label={t('panels.med_line.more')} title={t('panels.med_line.more')} onClick={() => set(m.on, m.below_pct, m.reserve + MED_STEP)}>
               <Icon id="plus" size={16} />
             </button>
           </span>
-          {m.short ? <span className="chip bad">{t('squads.med.short')}</span> : null}
+          {m.short ? <span className="chip bad">{tn('squads.med.short', { res: <RefChip r={resRef(med)} /> })}</span> : null}
         </span>
       ) : null}
     </span>
@@ -147,38 +129,61 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
   const edit = shows(view, 'squad');
   const size = squadSize(game);
   const loop = loopRoute(s);
-  const label = (r: number[]) => r.map((i) => view.tiles[i]!.label).join(' → ');
-  // What comes after the trip under way: a one-off queued behind it, and the standing route.
-  const after = trip
-    ? (s.queued?.length ? t('panels.squad.queued', { tile: view.tiles[s.queued[s.queued.length - 1]!]!.label }) : '') + (trip.once && loop.length ? t('panels.squad.then_loop') : '')
-    : '';
-  const status = !members.length
+  const tileNodes = (r: number[], sep: string) =>
+    r.map((i, k) => (
+      <span key={`${i}:${k}`}>
+        {k > 0 ? sep : null}
+        <TileLink tile={i} />
+      </span>
+    ));
+  const after = trip ? (
+    <>
+      {s.queued?.length ? tn('panels.squad.queued', { tile: <TileLink tile={s.queued[s.queued.length - 1]!} /> }) : null}
+      {trip.once && loop.length ? t('panels.squad.then_loop') : null}
+    </>
+  ) : null;
+  const status: ReactNode = !members.length
     ? t('panels.squad.no_members')
     : s.force
       ? t('panels.squad.force_next')
       : trip
-      ? trip.end - now <= 0
-        ? t('panels.squad.arriving')
-        : t(trip.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) }) +
-          (trip.results.length ? t('panels.squad.heading', { tiles: trip.results.map((r) => r.label).join(t('panels.sep.list')) }) : '') +
-          (trip.deploy_secs ? t('panels.squad.deploying', { time: fmtIn(trip.deploy_secs) }) : '') +
-          after
-      : s.wait
-        ? t('panels.squad.wait', { why: s.wait.text })
-        : members.every((m) => m.health.down)
-        ? t('panels.squad.all_down')
-        : s.route.length
-          ? t('panels.squad.ready')
-          : s.parked?.length
-            ? t('panels.squad.parked')
-            : routes
-            ? t('panels.squad.no_route')
-            : t('panels.squad.idle_dispatch');
+        ? trip.end - now <= 0
+          ? t('panels.squad.arriving')
+          : (
+            <>
+              {t(trip.once ? 'panels.squad.on_dispatch' : 'panels.squad.on_route', { left: fmtIn(trip.end - now) })}
+              {trip.results.length
+                ? tn('panels.squad.heading', {
+                    tiles: trip.results.map((r, k) => (
+                      <span key={r.tile}>
+                        {k > 0 ? t('panels.sep.list') : null}
+                        <TileLink r={r.tile_ref} tile={r.tile} />
+                      </span>
+                    )),
+                  })
+                : null}
+              {trip.deploy_secs ? t('panels.squad.deploying', { time: fmtIn(trip.deploy_secs) }) : null}
+              {after}
+            </>
+          )
+        : s.wait
+          ? tn('panels.squad.wait', { why: <Said text={s.wait.text} segs={s.wait.text_segs} /> })
+          : members.every((m) => m.health.down)
+            ? t('panels.squad.all_down')
+            : s.route.length
+              ? t('panels.squad.ready')
+              : s.parked?.length
+                ? t('panels.squad.parked')
+                : routes
+                  ? t('panels.squad.no_route')
+                  : t('panels.squad.idle_dispatch');
   const hurt = members.filter((m) => m.health.heal && !m.health.away && (m.health.down || m.health.hp < m.health.max));
   return (
     <div className="squad-card" style={{ ['--squad' as string]: color }}>
       <div className="squad-head">
-        <h3>{s.name}</h3>
+        <h3>
+          <RefChip r={s.ref ?? squadRef(view, s.id)} />
+        </h3>
         <div className="squad-acts">
           {sortie ? (
             <button className="btn small" onClick={() => startPlan(setPlan, s)} disabled={!members.length}>
@@ -217,8 +222,8 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           {hurt.length ? (
             <div className="squad-heal">
               {hurt.map((m) => (
-                <span key={m.id} className="row" style={{ gap: 6 }}>
-                  <b className="small ellipsis">{m.name}</b>
+                <span key={m.id} className="row wrap" style={{ gap: 6 }}>
+                  <RefChip r={opRef(view, m.id)} />
                   <HealButton o={m} />
                 </span>
               ))}
@@ -226,8 +231,6 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           ) : null}
         </div>
       </div>
-      {/* 行程: the standing route, what this trip (or the last) passed and how the last one went;
-          folded, so the card shows the board and its plates first */}
       {loop.length || trip || s.last ? (
         <details className="squad-trip">
           <summary>
@@ -236,21 +239,33 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           </summary>
           <div className="stack" style={{ gap: 6 }}>
             {trip ? <Bar value={now - trip.start} max={trip.end - trip.start} /> : null}
-            {loop.length ? <div className="small faint">{t('panels.squad.route_list', { tiles: label(loop) })}</div> : null}
+            {loop.length ? <div className="row wrap small faint" style={{ gap: 4 }}>{tn('panels.squad.route_list', { tiles: tileNodes(loop, ' → ') })}</div> : null}
             {trip ? <PassedLine passed={trip.passed} label={t('panels.squad.passed_now')} /> : <PassedLine passed={s.last?.passed} label={t('panels.squad.passed_last')} />}
             {s.last ? (
-              <div className={'small ' + (s.last.outcome === 'victory' ? 'good' : 'bad')}>
+              <div className={'row wrap small ' + (s.last.outcome === 'victory' ? 'good' : 'bad')} style={{ gap: 4 }}>
                 {s.last.results.length
-                  ? t('panels.squad.last_results', { outcome: OUTCOME_NAMES[s.last.outcome], results: s.last.results.map((r) => r.label).join(t('panels.sep.list')) })
+                  ? tn('panels.squad.last_results', {
+                      outcome: OUTCOME_NAMES[s.last.outcome],
+                      results: s.last.results.map((r, k) => (
+                        <span key={r.tile}>
+                          {k > 0 ? t('panels.sep.list') : null}
+                          <TileLink r={r.tile_ref} tile={r.tile} />
+                        </span>
+                      )),
+                    })
                   : t('panels.squad.last_patrol', { outcome: OUTCOME_NAMES[s.last.outcome] })}
                 {s.last.forced ? t('panels.squad.forced') : null}
-                {s.last.healed_at?.length ? t('panels.squad.healed_at', { tiles: s.last.healed_at.map((i) => view.tiles[i]!.label).join(t('panels.sep.list')) }) : null}
-                {resKeys().filter((k) => (s.last!.loot[k] ?? 0) > 0).map((k) => (
-                  <span key={k} className="res-item loot">
-                    <Icon id={resIcon(k)} size={16} />
-                    <span className="num">+{s.last!.loot[k]}</span>
-                  </span>
-                ))}
+                {s.last.healed_at?.length
+                  ? tn('panels.squad.healed_at', {
+                      tiles: tileNodes(s.last.healed_at, t('panels.sep.list')),
+                      medical: <TagChip tag="medical" />,
+                    })
+                  : null}
+                {resKeys()
+                  .filter((k) => (s.last!.loot[k] ?? 0) > 0)
+                  .map((k) => (
+                    <RefChip key={k} r={resRef(k)} n={`+${s.last!.loot[k]}`} compact />
+                  ))}
               </div>
             ) : null}
           </div>
@@ -259,7 +274,12 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
       <DiagnosisLine d={s.last?.diagnosis} />
       {stop ? (
         <div className="row wrap small warn stop-line" style={{ gap: 6 }}>
-          <span className="grow">{t(stop.low_hp ? 'panels.squad.stopped_hp' : 'panels.squad.stopped', { tile: stop.label, outcome: stop.outcome ? OUTCOME_NAMES[stop.outcome] : '' })}</span>
+          <span className="grow">
+            {tn(stop.low_hp ? 'panels.squad.stopped_hp' : 'panels.squad.stopped', {
+              tile: <TileLink r={stop.tile_ref} tile={stop.tile} />,
+              outcome: stop.outcome ? OUTCOME_NAMES[stop.outcome] : '',
+            })}
+          </span>
           {stop.report !== null ? (
             <button className="btn small ghost" onClick={() => open({ kind: 'report', title: `${s.name} · ${stop.label}`, load: () => game.report(stop.report!) })}>
               {t('panels.squad.why')}
@@ -276,14 +296,9 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
   );
 }
 
-/**
- * 回来后生效 (a squad out on a trip): one small line, who steps in (+) and who steps out (−) when
- * it is back, and 撤销 (the lineup it has now, set again).
- */
 export function PendingLine({ s }: { s: SquadView }) {
   const { view, run } = useCtx();
   if (!s.pending) return null;
-  const name = (id: number) => view.operatives.find((o) => o.id === id)?.name ?? '';
   const joins = s.pending.filter((m) => !s.members.includes(m));
   const leaves = s.members.filter((m) => !s.pending!.includes(m));
   return (
@@ -291,12 +306,12 @@ export function PendingLine({ s }: { s: SquadView }) {
       <span className="chip warn">{t('team.later.title')}</span>
       {joins.map((m) => (
         <span key={'in' + m} className="chip good">
-          {t('team.later.in', { name: name(m) })}
+          {tn('team.later.in', { name: <RefChip r={opRef(view, m)} /> })}
         </span>
       ))}
       {leaves.map((m) => (
         <span key={'out' + m} className="chip bad">
-          {t('team.later.out', { name: name(m) })}
+          {tn('team.later.out', { name: <RefChip r={opRef(view, m)} /> })}
         </span>
       ))}
       <button className="btn small ghost" onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.name }))}>
@@ -306,13 +321,6 @@ export function PendingLine({ s }: { s: SquadView }) {
   );
 }
 
-/**
- * 阵盘 (docs/design-v2-ui.md §七 7): two rows of three stone niches, the front row nearest the
- * dashed line that says where the enemy stands. Who stands in which row is their class's (the
- * engine's `front`); a niche holds the 48px bust at one pixel per pixel, the name under it and a
- * thin health line. A tap on someone opens their page (换人 is there); a tap on an empty niche
- * opens 选人 while the squad has room, otherwise the niche is only a faded one.
- */
 function Formation({ s, members, canAdd }: { s: SquadView; members: OpView[]; canAdd: boolean }) {
   const { open } = useCtx();
   const rows = [members.filter((m) => m.front), members.filter((m) => !m.front)];
@@ -334,7 +342,14 @@ function Formation({ s, members, canAdd }: { s: SquadView; members: OpView[]; ca
             const h = m.health;
             const pct = h.down ? 0 : Math.round((h.hp * 100) / Math.max(1, h.max));
             return (
-              <button key={m.id} className={`niche filled rar-${m.rarity}` + (h.down ? ' down' : '')} onClick={() => open({ kind: 'op', op: m.id })} title={m.status}>
+              <button
+                key={m.id}
+                data-term={m.ref?.term ?? `op.${m.id}`}
+                data-open="panel"
+                className={`niche filled rar-${m.rarity}` + (h.down ? ' down' : '')}
+                onClick={() => open({ kind: 'op', op: m.id })}
+                title={m.status}
+              >
                 <span className={'niche-art' + (m.side === 'otherworld' ? ' otherworld' : '')}>
                   <Icon id={m.icon} size={48} />
                 </span>
@@ -351,22 +366,11 @@ function Formation({ s, members, canAdd }: { s: SquadView; members: OpView[]; ca
   );
 }
 
-/**
- * 小队的携带 / 触发 (docs/design-v2-ui.md §八“后来定的”4): two sets of plates and nothing else.
- * 携带: the tags the squad has on itself — what its members, their gear and the doctrines held put
- * on our side, and what they carry into the next fight. 触发: the tags it can put on an enemy, then
- * the reactions it can set off (both halves there: the engine's 本局套路 `formed` for this squad).
- * Which of a source's tags go on the enemy is the engine's call (`routine` givers are the ones
- * that land on a foe); the rest of what a member or doctrine puts on is taken as carried.
- */
 function SquadTags({ s, members }: { s: SquadView; members: OpView[] }) {
   const { game, view } = useCtx();
   const g = useGlossary();
   const routine = useMemo(() => game.routine(), [game, view.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const order = (a: Tag, b: Tag) => game.content.tags.findIndex((d) => d.id === a) - game.content.tags.findIndex((d) => d.id === b);
-  // Who puts which tag on a foe, as the engine works it out (mech/routine `foe_tags`): the
-  // routines formed now carry it per source; every reaction card's 现有已知联动 lists it per
-  // person or doctrine (one line each, in the engine's own words) for the rows not formed.
   const givers = routine.formed.flatMap((e) => [e.a, e.b].flatMap((side) => side.givers.map((src) => ({ src, tag: side.tag.id as Tag }))));
   const linked = g.terms.flatMap((x) => (x.kind === 'reaction' && x.links ? x.links.sides : [])).flatMap((side) => (side.tag ? side.who.filter((c) => c.kind === 'squad').map((c) => ({ line: c.name, tag: side.tag! })) : []));
   const onFoe = (pred: (src: RoutineSource) => boolean, line: (l: string) => boolean) => new Set([...givers.filter((x) => pred(x.src)).map((x) => x.tag), ...linked.filter((x) => line(x.line)).map((x) => x.tag)]);
@@ -386,9 +390,6 @@ function SquadTags({ s, members }: { s: SquadView; members: OpView[] }) {
   }
   for (const m of members) for (const c of m.health.carried ?? []) carry.set(c.id, (carry.get(c.id) ?? 0) + c.n);
   const reactions = routine.formed.filter((e) => e.squads.includes(s.name));
-  // 第二段反应: a row research added, its doctrine held, reading the cards this squad's own
-  // reactions leave. One that reads one card wants that card; one that reads several (叠浪: a card
-  // already there, then another reaction) wants two different ones.
   const cards = new Set<string>(reactions.map((e) => e.id));
   const seconds = g.terms
     .filter((x) => x.kind === 'at')
@@ -424,9 +425,6 @@ function SquadTags({ s, members }: { s: SquadView; members: OpView[] }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Operative card: the pick grid and the roster use it.
-
 export function OpCard({
   o,
   onClick,
@@ -436,16 +434,22 @@ export function OpCard({
 }: {
   o: OpView;
   onClick: () => void;
-  /** A corner label: which squad they are in, guarding, … */
   mark?: ReactNode;
   selected?: boolean;
   disabled?: boolean;
+  inPick?: boolean;
 }) {
-  const { game } = useCtx();
+  const { game, view } = useCtx();
+  const g = useGlossary();
   const ci = classIcon(game.content.classes, o.class);
   return (
     <div className={`op-card rar-${o.rarity}` + (selected ? ' selected' : '') + (o.health.down ? ' down' : '')}>
-      <button className="op-card-main" onClick={onClick} disabled={disabled} aria-pressed={selected} title={o.status}>
+      <button
+        className="op-card-main"
+        {...softDisabled(disabled, onClick)}
+        aria-pressed={selected}
+        title={o.status}
+      >
         <span className={'op-card-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
           <Icon id={o.icon} size={48} />
           {ci && ci !== o.icon ? (
@@ -461,8 +465,8 @@ export function OpCard({
           ) : null}
         </span>
         {mark ? <span className="op-card-mark">{mark}</span> : null}
-        <b className="op-card-name ellipsis">{o.name}</b>
-        <span className="op-card-class-name ellipsis">{o.class_name}</span>
+        <RefChip r={o.ref ?? opRef(view, o.id)} />
+        <RefChip r={o.class_ref ?? cardRef(g, `class.${o.class}`, view)} />
         <HpBar o={o} />
         {o.writes.length || o.health.carried?.length ? (
           <span className="op-card-tags">
@@ -470,7 +474,7 @@ export function OpCard({
               <TagChip key={'w' + w} tag={w} />
             ))}
             {o.health.carried?.map((c) => (
-              <TagChip key={'c' + c.id} tag={c.id} n={c.n} />
+              <TagChip key={'c' + c.id} r={c.ref} tag={c.id} n={c.n} />
             ))}
           </span>
         ) : null}
@@ -478,9 +482,6 @@ export function OpCard({
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// 选人
 
 type SortKey = 'default' | 'rarity' | 'hp' | 'atk';
 let lastSort: SortKey = 'default';
@@ -533,7 +534,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
   const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
   return (
     <Page
-      title={t('team.pick.title', { squad: s.name })}
+      title={tn('team.pick.title', { squad: <RefChip r={s.ref ?? squadRef(view, s.id)} /> })}
       icon="roster"
       onClose={onClose}
       extra={
@@ -578,7 +579,9 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
       </div>
       <div className="callout" style={{ ['--tone' as string]: color }}>
         <span className="grow">
-          {out ? t('team.pick.hint_replace', { name: out.name, squad: s.name }) : t('team.pick.hint_add', { squad: s.name, n: base.length, size })}
+          {out
+            ? tn('team.pick.hint_replace', { name: <RefChip r={opRef(view, out.id)} />, squad: <RefChip r={s.ref ?? squadRef(view, s.id)} /> })
+            : tn('team.pick.hint_add', { squad: <RefChip r={s.ref ?? squadRef(view, s.id)} />, n: base.length, size })}
           {s.running ? t('team.pick.hint_later') : ''}
         </span>
       </div>
@@ -606,7 +609,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
             </span>
           ) : null;
           const blocked = !!away || (out ? inIt && o.id !== out.id : !inIt && full);
-          return <OpCard key={o.id} o={o} onClick={() => tap(o)} mark={mark} selected={inIt} disabled={blocked} />;
+          return <OpCard key={o.id} o={o} inPick onClick={() => tap(o)} mark={mark} selected={inIt} disabled={blocked} />;
         })}
       </div>
       {!out && full ? <div className="small faint">{t('team.pick.full_hint', { squad: s.name })}</div> : null}
@@ -614,14 +617,10 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
   );
 }
 
-// ---------------------------------------------------------------------------
-// Outside the squads: who is left over, the candidates, the item store.
-
 export function RosterPanel() {
   const { view, open, run } = useCtx();
+  const g = useGlossary();
   const routine = useRoutine();
-  // Squad members are already on their squad's cards just above (tap one for the detail page):
-  // this grid is only who is left without a squad.
   const inSquad = new Set(view.squads.flatMap((s) => s.members));
   const loose = view.operatives.filter((o) => !inSquad.has(o.id));
   const roster = !loose.length && !shows(view, 'hire') ? null : (
@@ -660,10 +659,11 @@ export function RosterPanel() {
                   <OpRow
                     key={c.id}
                     o={c.op}
+                    term={c.ref?.term ?? `candidate.${c.id}`}
                     onClick={() => open({ kind: 'candidate', candidate: c.id })}
                     right={
                       <span className="tiny faint">
-                        {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null} {c.source}
+                        {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null} <Said text={c.source} />
                         <RoutineMarks marks={routine?.candidates.find((x) => x.id === c.id)?.marks} />
                       </span>
                     }
@@ -690,8 +690,10 @@ export function RosterPanel() {
                       <Icon id={it.icon} size={32} />
                     </span>
                     <div className="grow">
-                      <b>{it.name}</b>
-                      <div className="small muted">{it.desc}</div>
+                      <RefChip r={it.ref ?? cardRef(g, `equip.${it.id}`, view)} />
+                      <div className="small muted">
+                        <Said text={it.desc} segs={it.desc_segs} />
+                      </div>
                       <TagIO reads={it.reads} writes={it.writes} />
                     </div>
                     <span className="stack" style={{ gap: 4, alignItems: 'flex-end' }}>
@@ -715,7 +717,7 @@ export function RosterPanel() {
           </Section>
         ) : null}
         {view.crafts?.recipes.length ? (
-          <Section title={t('panels.crafts.title')} icon="fac-workshop" tone="rust">
+          <Section title={<Term id="facility.workshop">{t('panels.crafts.title')}</Term>} icon="fac-workshop" tone="rust">
             <div className="list">
               {view.crafts.recipes.map((r) => (
                 <div key={r.item.id} className="list-item">
@@ -723,11 +725,13 @@ export function RosterPanel() {
                     <Icon id={r.item.icon} size={32} />
                   </span>
                   <div className="grow">
-                    <b>{r.item.name}</b>
-                    <div className="small muted">{r.item.desc}</div>
+                    <RefChip r={r.item.ref ?? cardRef(g, `equip.${r.item.id}`, view)} />
+                    <div className="small muted">
+                      <Said text={r.item.desc} segs={r.item.desc_segs} />
+                    </div>
                     <TagIO reads={r.item.reads} writes={r.item.writes} />
                   </div>
-                  <button className="btn small" disabled={!r.affordable} onClick={() => run({ cmd: 'craft', item: r.item.id }, t('panels.crafts.made', { name: r.item.name }))}>
+                  <button className="btn small" {...softDisabled(!r.affordable, () => run({ cmd: 'craft', item: r.item.id }, t('panels.crafts.made', { name: r.item.name })))}>
                     {t('panels.crafts.make')} <Cost cost={r.cost} have={view.resources} />
                   </button>
                 </div>

@@ -8,7 +8,7 @@ import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
 import { fx } from './Fx';
 import { BoardFloats } from './Floats';
-import { TagChip, tagColor, Term, useGlossary } from './Term';
+import { TagChip, Term, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, onDiamond, slab, SX, SY, useArt, type SlabLook } from './iso';
 import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px, SealPiece } from './IsoPieces';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
@@ -877,7 +877,9 @@ export function Board() {
               const [cx, cy] = seat(x);
               return (
                 <span key={'p' + x.i} className={'foe-plate' + (z >= NAMES_FROM ? '' : z >= ICONS_FROM ? ' icons' : ' dots')} style={screen(cx, cy + 14)}>
-                  {z >= ICONS_FROM ? tags.map((g) => <TagChip key={g} tag={g} />) : tags.map((g) => <i key={g} className="foe-dot" style={{ background: tagColor(g) }} />)}
+                  {tags.map((g) => (
+                    <TagChip key={g} tag={g} compact={z >= NAMES_FROM ? undefined : z >= ICONS_FROM ? 'icon' : 'dot'} />
+                  ))}
                 </span>
               );
             })}

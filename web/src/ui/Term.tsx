@@ -1,34 +1,39 @@
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
-import { t } from '../i18n';
+import { t, tn, type Key } from '../i18n';
 import { Icon } from '../icons';
-import type { DefendRowView, Diagnosis, DoctrineView, Glossary, GlossaryRow, GlossaryTerm, PassedView, ReactionLinks, Tag, TagDef } from '../types';
+import { resIcon, resKeys, resName } from '../resources';
+import type {
+  DefendRowView,
+  Diagnosis,
+  DoctrineView,
+  Glossary,
+  GlossaryRow,
+  PassedView,
+  ReactionLinks,
+  Ref,
+  RefCard,
+  RefKind,
+  Seg,
+  Tag,
+  TagDef,
+  View,
+} from '../types';
 import { useCtx } from './common';
 import { useLayer } from './layers';
 
 // ---------------------------------------------------------------------------
-// 词条卡 (docs/design-v2-one-vocabulary.md): one card per tag, reaction row, occasion and
-// recurring word, the same everywhere. Everything on it comes from the engine
-// (`client/glossary.rs`, `Game.glossary`); the web only lays it out. Tap a word to open its card;
-// words on the card open further cards and the card steps back; tapping outside closes it. On a
-// phone it rises from the bottom as a small sheet, leaving the screen above it visible.
+// 统一引用元件与词条卡（docs/ref-contract.md、docs/design-v2-ui.md 第八节与第十二节第 7 条）：
+// 所有概念（标签、反应、建筑、敌人族、学说、资源、队员、候选人、小队、街区、格子坐标、装备、
+// 特质、技能等）只走 `RefChip` 一个入口，按 `Ref.open` 决定点开行为（词条卡 / 详情面板 / 镜头飞到格子）；
+// 引擎写好的句子走 `Said` 按分段表渲染。
 
-// ---- reactions seen on this device before the engine files them ----
-//
-// A route's fights are worked out when the squad sets off and played back on the way. The engine
-// files each fight's reactions in the codex at the moment that fight is over on the trip's
-// timeline (`Trip::found`, `routes::segments`, the same timeline the board plays), not at the
-// departure; a fight worked out somewhere else (a tide, a counter) is filed when it is fought. The
-// replay also calls `noteSeen` the moment a reaction goes off, which is a little before its fight
-// is over (the glossary carries the real name and effects of an unfound row as `reveal`), so the
-// name never waits for the engine. Kept per game, and on this device for the
-// save it belongs to; another save or a new cycle starts empty.
+// ---- 回放里提前见到的反应（引擎要等整趟行程结束才记入图鉴，网页当场揭晓） ----
 
 const seenBy = new WeakMap<Game, Set<string>>();
 let seenRev = 0;
 const seenSubs = new Set<() => void>();
 const SEEN_KEY = 'idle-proto/v1/rx-seen';
-/** Which save (and cycle) the game in play is: what the stored ids belong to. */
 const saveOf = new WeakMap<Game, string>();
 
 function readSeen(save: string): string[] {
@@ -39,15 +44,15 @@ function readSeen(save: string): string[] {
     return [];
   }
 }
+
 function writeSeen(save: string, ids: string[]) {
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify({ save, ids }));
   } catch {
-    // not kept on this device; the names still show until the page is left
+    // localStorage 不可用时仅当页内保持揭晓
   }
 }
 
-/** The ids already seen in this save on this device, joined to the game's set once per save. */
 function hydrateSeen(game: Game, save: string): boolean {
   const was = saveOf.get(game);
   if (was === save) return false;
@@ -56,15 +61,12 @@ function hydrateSeen(game: Game, save: string): boolean {
   let set = seenBy.get(game);
   if (!set) seenBy.set(game, (set = new Set()));
   const before = set.size;
-  // a new cycle of the same game: last cycle's table is gone
   if (was !== undefined) set.clear();
   ids.forEach((id) => set.add(id));
-  // what this game already holds belongs to this save now (and replaces another save's list)
   writeSeen(save, [...set]);
   return was !== undefined || set.size !== before;
 }
 
-/** A reaction went off on screen: show it known from now on. */
 export function noteSeen(game: Game, id: string) {
   let set = seenBy.get(game);
   if (!set) seenBy.set(game, (set = new Set()));
@@ -86,17 +88,24 @@ function useSeenRev(): number {
   );
 }
 
-/** A row as known: its real name and effects in place of the rumour. */
 export function revealed(row: GlossaryRow): GlossaryRow {
   if (!row.reveal) return row;
-  return { ...row, known: true, name: row.reveal.name, effects: row.reveal.effects, line: row.reveal.line, rumor: undefined, reveal: undefined };
+  return {
+    ...row,
+    known: true,
+    name: row.reveal.name,
+    effects: row.reveal.effects,
+    effects_segs: row.reveal.effects_segs ?? row.effects_segs,
+    line: row.reveal.line,
+    line_segs: row.reveal.line_segs ?? row.line_segs,
+    rumor: undefined,
+    reveal: undefined,
+  };
 }
 
-/** The glossary with the rows seen here (and not yet filed by the engine) shown known. */
 function withSeen(g: Glossary, seen: Set<string> | undefined): Glossary {
   if (!seen?.size) return g;
   const fix = (r: GlossaryRow) => (r.reveal && seen.has(r.id) ? revealed(r) : r);
-  // A reaction card (反应牌) is named after its reaction: known from the same moment.
   const cardName = (id: string) => g.terms.find((x) => x.id === `reaction.${id}`)?.row?.reveal?.name;
   return {
     ...g,
@@ -114,13 +123,11 @@ function withSeen(g: Glossary, seen: Set<string> | undefined): Glossary {
   };
 }
 
-/** The engine's glossary, once per revision (and again when a reaction is seen in a replay). */
 let raw: { game: Game; rev: number; g: Glossary } | null = null;
 let cache: { game: Game; rev: number; seen: number; g: Glossary } | null = null;
 export function useGlossary(): Glossary {
   const { game, view } = useCtx();
   const seen = useSeenRev();
-  // Names seen before a reload: back from this device's store (another save's are dropped).
   if (hydrateSeen(game, `${view.started_at}:${view.cycle}`)) cache = null;
   if (!raw || raw.game !== game || raw.rev !== view.revision) {
     raw = { game, rev: view.revision, g: game.glossary() };
@@ -131,7 +138,13 @@ export function useGlossary(): Glossary {
   return cache.g;
 }
 
-// The open cards, oldest first: a tiny store so any chip anywhere can open one.
+/** 按 `<kind>.<id>` 在 `terms` 与 `more` 两张表里查词条卡。 */
+export function findCard(g: Glossary, id: string): RefCard | undefined {
+  return (g.terms as RefCard[]).find((x) => x.id === id) ?? g.more?.find((x) => x.id === id);
+}
+
+// ---- 词条卡栈 ----
+
 let trail: string[] = [];
 const listeners = new Set<() => void>();
 function emit(next: string[]) {
@@ -143,77 +156,450 @@ function subscribe(f: () => void) {
   return () => listeners.delete(f);
 }
 
-/** Open a term's card on top of the ones already open (the first one opens a fresh trail when
- *  `fresh` is set). */
 export function openTerm(id: string, fresh?: boolean) {
   if (trail[trail.length - 1] === id) return;
   emit(fresh ? [id] : [...trail, id]);
 }
 
-function closeTerms() {
+export function closeTerms() {
   emit([]);
 }
 
-/** A tag definition (engine `content/tags.json`), by id. */
+const InCard = createContext(false);
+
+// ---- 标签与引用辅助构造（给只有 id 的数据点拼标准 Ref） ----
+
 export function tagDef(game: Game, tag: Tag): TagDef | undefined {
   return game.content.tags.find((d) => d.id === tag);
 }
 
-/** The state tags in tag order: what a fighter's stacks are numbered by. */
 export function stateTags(game: Game): TagDef[] {
   return game.content.tags.filter((d) => d.family === 'state');
 }
 
-/** The tags a fighter's stacks are numbered by (`SnapUnit.tags`): the state tags, then the
- *  reaction cards (反应牌), in tag order. */
 export function heldTags(game: Game): TagDef[] {
   return game.content.tags.filter((d) => d.family === 'state' || d.family === 'reaction');
 }
 
-/** A tag that is the shadow of a gauge (the shield): its bar shows it, not a chip. */
 export function shieldLike(d: TagDef): boolean {
   return !!d.backed_by;
 }
 
-/** The handlers that make an inline element open a card without setting off what it sits in. */
-function opener(id: string, fresh: boolean) {
+export function tagColor(tag: Tag): string {
+  return `var(--tag-${tag}, var(--hazard-lit))`;
+}
+
+function tagFill(tag: Tag): string {
+  return `var(--tagfill-${tag}, var(--tagfill-origin))`;
+}
+
+export function resRef(k: string): Ref {
+  return { kind: 'res', id: k, term: `res.${k}`, name: resName(k), icon: resIcon(k), open: 'card' };
+}
+
+export function tagRef(game: Game, g: Glossary, tag: Tag): Ref {
+  const def = tagDef(game, tag);
+  if (def?.family === 'reaction') {
+    const row = g.terms.find((x) => x.id === `reaction.${tag}`)?.row;
+    return {
+      kind: 'tag',
+      id: tag,
+      term: `tag.${tag}`,
+      name: row?.known ? row.name : t('term.rx_unknown'),
+      icon: def.icon,
+      open: 'card',
+      family: 'reaction',
+    };
+  }
+  return {
+    kind: 'tag',
+    id: tag,
+    term: `tag.${tag}`,
+    name: def?.name ?? tag,
+    icon: def?.icon ?? `tag-${tag}`,
+    open: 'card',
+    family: def?.family ?? 'state',
+  };
+}
+
+export function rxRef(g: Glossary, termOrId: string, opts?: { name?: string; known?: boolean }): Ref {
+  const id = termOrId.startsWith('reaction.') ? termOrId.slice('reaction.'.length) : termOrId;
+  const term = `reaction.${id}`;
+  const card = findCard(g, term);
+  const known = opts?.known ?? card?.row?.known ?? true;
+  return {
+    kind: 'reaction',
+    id,
+    term: known ? term : 'at.target',
+    name: known ? (card?.row?.name ?? opts?.name ?? card?.name ?? id) : t('term.rx_unknown'),
+    icon: card?.icon || undefined,
+    open: 'card',
+    at: card?.row?.at,
+  };
+}
+
+export function tileRef(view: View, tile: number | undefined): Ref | undefined {
+  if (tile === undefined) return undefined;
+  const x = view.tiles[tile];
+  if (!x) return undefined;
+  return x.ref ?? { kind: 'tile', id: String(tile), term: `tile.${tile}`, name: x.label, open: 'fly' };
+}
+
+export function opRef(view: View, id: number | undefined): Ref | undefined {
+  if (id === undefined) return undefined;
+  const o = view.operatives.find((x) => x.id === id);
+  return o ? (o.ref ?? { kind: 'op', id: String(o.id), term: `op.${o.id}`, name: o.name, icon: o.icon, open: 'panel' }) : undefined;
+}
+
+export function squadRef(view: View, id: number | undefined): Ref | undefined {
+  if (id === undefined) return undefined;
+  const s = view.squads.find((x) => x.id === id);
+  return s ? (s.ref ?? { kind: 'squad', id: String(s.id), term: `squad.${s.id}`, name: s.name, icon: 'squad', open: 'panel' }) : undefined;
+}
+
+export function districtRef(view: View, id: number | undefined): Ref | undefined {
+  if (id === undefined) return undefined;
+  const d = view.districts.find((x) => x.id === id);
+  return d ? (d.ref ?? { kind: 'district', id: String(d.id), term: `district.${d.id}`, name: d.name, open: 'panel', color: d.color }) : undefined;
+}
+
+export function cardRef(g: Glossary, termId: string, view?: View): Ref | undefined {
+  const c = findCard(g, termId);
+  if (!c) return undefined;
+  const id = c.id.slice(c.kind.length + 1);
+  const color = c.kind === 'district' ? view?.districts.find((d) => String(d.id) === id)?.color : undefined;
+  return {
+    kind: c.kind,
+    id,
+    term: c.id,
+    name: c.name,
+    icon: c.icon || undefined,
+    open: c.open ?? 'card',
+    family: c.family,
+    color,
+  };
+}
+
+/** 战报沙盘与统计表里的单位只带名字：按阵营解析回队员、建筑或敌人引用（民兵等临时守军无词条则留纯文字）。 */
+export function unitRef(g: Glossary, view: View, name: string, side: 'ally' | 'enemy', fixture?: boolean): Ref | undefined {
+  if (fixture) {
+    const f = findCardFromName(g, 'facility', name);
+    return f ? cardRef(g, f.id, view) : undefined;
+  }
+  if (side === 'ally') {
+    const o = view.operatives.find((x) => x.name === name);
+    if (o) return opRef(view, o.id);
+    const f = findCardFromName(g, 'facility', name);
+    return f ? cardRef(g, f.id, view) : undefined;
+  }
+  const e = findCardFromName(g, 'enemy', name);
+  if (e) return cardRef(g, e.id, view);
+  const f = findCardFromName(g, 'facility', name);
+  return f ? cardRef(g, f.id, view) : undefined;
+}
+
+function findCardFromName(g: Glossary, kind: RefKind, name: string): RefCard | undefined {
+  return (g.terms as RefCard[]).find((x) => x.kind === kind && x.name === name) ?? g.more?.find((x) => x.kind === kind && x.name === name);
+}
+
+// ---- 统一点开动作（card / panel / fly） ----
+
+export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
+  const { open, selectTile, setFocusTile } = useCtx();
+  const inCard = useContext(InCard);
+  if (!r) return null;
+  const term = forceTerm ?? r.term;
   const go = (e: { stopPropagation: () => void; preventDefault: () => void }) => {
     e.stopPropagation();
     e.preventDefault();
-    openTerm(id, fresh);
+    if (r.open === 'fly') {
+      if (inCard) closeTerms();
+      const ti = Number(r.id);
+      if (!Number.isNaN(ti)) {
+        selectTile(ti);
+        setFocusTile(ti);
+      }
+      return;
+    }
+    if (r.open === 'panel') {
+      if (inCard) closeTerms();
+      const num = Number(r.id);
+      if (r.kind === 'op') open({ kind: 'op', op: num });
+      else if (r.kind === 'candidate') open({ kind: 'candidate', candidate: num });
+      else if (r.kind === 'squad') open({ kind: 'squad', squad: num });
+      else if (r.kind === 'district') open({ kind: 'district', district: num });
+      return;
+    }
+    openTerm(term, !inCard);
   };
   return {
-    // which card this opens: the audit (web/audit/) checks every named thing goes through here
-    'data-term': id,
-    role: 'button',
+    'data-term': term,
+    'data-open': r.open,
+    role: 'button' as const,
     tabIndex: 0,
     onClick: go,
-    onKeyDown: (e: React.KeyboardEvent) => {
+    onKeyDown: (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') go(e);
     },
   };
 }
 
-/** A word that opens its card: `id` is a term id (`word.alert`, `reaction.lock_on`, `at.adjacent`…).
- *  Without children it shows the term's name. */
-export function Term({ id, children, plain }: { id: string; children?: ReactNode; plain?: boolean }) {
+// ---- 统一元件 RefChip ----
+
+export type CompactMode = boolean | 'icon' | 'dot';
+
+export function RefChip({
+  r,
+  n,
+  compact,
+  second,
+  known,
+  off,
+  bad,
+  children,
+}: {
+  r: Ref | undefined | null;
+  n?: number | string;
+  compact?: CompactMode;
+  second?: boolean;
+  known?: boolean;
+  off?: boolean;
+  bad?: boolean;
+  children?: ReactNode;
+}) {
+  const { game, view } = useCtx();
   const g = useGlossary();
-  const inCard = useContext(InCard);
-  const term = g.terms.find((x) => x.id === id);
-  if (!term) return <>{children}</>;
+  const unseenWord = t('view.codex.unseen');
+  const rxRow = r && (r.kind === 'reaction' || (r.kind === 'tag' && r.family === 'reaction')) ? g.terms.find((x) => x.id === `reaction.${r.id}`)?.row : undefined;
+  const isRx = !!r && (r.kind === 'reaction' || (r.kind === 'tag' && r.family === 'reaction'));
+  const isKnown = isRx ? (known ?? (rxRow ? rxRow.known : r.name !== unseenWord && r.name !== t('term.rx_unknown'))) : true;
+  const actTerm = r && r.kind === 'reaction' && !isKnown ? 'at.target' : r?.term;
+  const act = useRefAct(r, actTerm);
+  if (!r || !act) return <>{children}</>;
+
+  // 反应与反应牌：深底金字 + ✦（第二段反应 ✦✦），未发现前显示“未知反应 ？”
+  if (isRx) {
+    const label = isKnown ? (rxRow?.name ?? r.name) : t('term.rx_unknown');
+    const isSecond = second ?? !!rxRow?.by;
+    const countNode = typeof n === 'number' ? (n > 1 ? <span className="num">×{n}</span> : null) : n !== undefined ? <span className="num">{n}</span> : null;
+    return (
+      <span
+        className={'chip rx-chip' + (isKnown ? '' : ' unseen') + (isSecond ? ' second' : '') + (compact ? ' compact' : '')}
+        title={label}
+        aria-label={compact ? label : undefined}
+        {...act}
+      >
+        {compact ? null : <span className="chip-name">{children ?? label}</span>}
+        {countNode}
+      </span>
+    );
+  }
+
+  // 标签牌：完整档（图标 + 名字 + 层数）、紧凑图标档（只画图标）、紧凑色点档（棋盘远景的小色块）
+  if (r.kind === 'tag') {
+    const def = tagDef(game, r.id);
+    const icon = r.icon || def?.icon || `tag-${r.id}`;
+    const label = r.name || def?.name || r.id;
+    const countNode = typeof n === 'number' ? (n > 1 ? <span className="num">×{n}</span> : null) : n !== undefined ? <span className="num">{n}</span> : null;
+    if (compact === 'dot') {
+      return <span className="chip tag dot" style={{ '--tc': tagColor(r.id) } as CSSProperties} title={label} aria-label={label} {...act} />;
+    }
+    if (compact) {
+      return (
+        <span className="chip tag compact" style={{ '--tc': tagFill(r.id) } as CSSProperties} title={label} aria-label={label} {...act}>
+          <span className="chip-ico">
+            <Icon id={icon} size={16} />
+          </span>
+          {countNode}
+        </span>
+      );
+    }
+    return (
+      <span className="chip tag" style={{ '--tc': tagFill(r.id) } as CSSProperties} title={label} {...act}>
+        <span className="chip-ico">
+          <Icon id={icon} size={16} />
+        </span>
+        <span className="chip-name">{children ?? label}</span>
+        {countNode}
+      </span>
+    );
+  }
+
+  // 敌人族：和归属标签同形的族牌
+  if (r.kind === 'kin') {
+    const card = findCard(g, r.term);
+    const icon = r.icon || card?.icon || 'wave';
+    return (
+      <span className="chip tag kin-chip" title={r.name} {...act}>
+        <span className="chip-ico">
+          <Icon id={icon} size={16} />
+        </span>
+        {compact ? null : <span className="chip-name">{children ?? r.name}</span>}
+      </span>
+    );
+  }
+
+  // 格子坐标：等宽坐标小牌，点一下镜头飞过去
+  if (r.kind === 'tile') {
+    return (
+      <span className="chip tile-chip num" title={r.name} {...act}>
+        <span className="chip-name">{children ?? r.name}</span>
+      </span>
+    );
+  }
+
+  // 街区：带街区主色方块的街区牌，点开街区面板
+  if (r.kind === 'district') {
+    const colorIdx = r.color ?? view.districts.find((d) => String(d.id) === r.id)?.color ?? 0;
+    const hex = game.content.district_colors[colorIdx]?.rgb ?? 'var(--hazard)';
+    return (
+      <span className="chip ref-chip dist-chip" title={r.name} {...act}>
+        <i className="chip-swatch" style={{ background: hex }} aria-hidden />
+        {compact ? null : <span className="chip-name">{children ?? r.name}</span>}
+      </span>
+    );
+  }
+
+  // 其余概念（建筑、学说、资源、队员、候选人、小队、敌人、装备、特质、技能、职阶、职业、政策、部门、解锁、规则等）
+  const card = r.icon ? undefined : findCard(g, r.term);
+  const icon = r.icon || card?.icon || (r.kind === 'res' ? resIcon(r.id) : '');
   return (
-    <span className={'term' + (plain ? ' plain' : '')} {...opener(id, !inCard)}>
-      {children ?? term.name}
+    <span
+      className={
+        'chip ref-chip' +
+        (r.kind === 'doctrine' ? ' doc-chip' : '') +
+        (off ? ' off' : '') +
+        (bad ? ' bad' : '') +
+        (compact ? ' compact' : '')
+      }
+      title={r.name}
+      aria-label={compact ? r.name : undefined}
+      data-inactive={off || undefined}
+      {...act}
+    >
+      {icon ? (
+        <span className="chip-ico">
+          <Icon id={icon} size={14} />
+        </span>
+      ) : null}
+      {compact ? null : <span className="chip-name">{children ?? r.name}</span>}
+      {n !== undefined ? <span className="num">{n}</span> : null}
     </span>
   );
 }
 
-/** Inside the card, words push onto the trail; elsewhere they start a fresh one. */
-const InCard = createContext(false);
+/** 界面用语与场合词（`word.*`、`at.*`、`family.*`）：带虚线底线的行内词条。 */
+export function Term({ id, children, plain }: { id: string; children?: ReactNode; plain?: boolean }) {
+  const { view } = useCtx();
+  const g = useGlossary();
+  const r = cardRef(g, id, view);
+  const act = useRefAct(r);
+  if (!r || !act) return <>{children}</>;
+  return (
+    <span className={'term' + (plain ? ' plain' : '')} {...act}>
+      {children ?? r.name}
+    </span>
+  );
+}
 
-/** A doctrine by its card id (`doctrine.<id>`): the research view lists every one this cycle
- *  shows (held, offered, archived, the library). */
-function findDoctrine(research: { held: DoctrineView[]; offers: DoctrineView[]; archive: DoctrineView[]; library: DoctrineView[] } | undefined, id: string): DoctrineView | undefined {
+// ---- 句子渲染器 Said（按引擎分段表渲染；尚未在引擎分段的静态内容说明回退查内容词表） ----
+
+interface ProseEntry {
+  name: string;
+  ref: Ref;
+  bracketTagRef?: Ref;
+}
+
+function useProseEntries(): ProseEntry[] {
+  const { game, view } = useCtx();
+  const g = useGlossary();
+  return useMemo(() => {
+    const byName = new Map<string, ProseEntry>();
+    const put = (name: string, ref: Ref) => {
+      if (!name || name.length < 2 || /^[\d\s]+$/.test(name)) return;
+      const cur = byName.get(name);
+      if (!cur) {
+        byName.set(name, { name, ref });
+        return;
+      }
+      // 跨种类同名（“工坊”既是类别标签又是建筑）：方括号里是标签，裸写是建筑
+      if (cur.ref.kind === 'tag' && ref.kind === 'facility') {
+        byName.set(name, { name, ref, bracketTagRef: cur.ref });
+      } else if (cur.ref.kind === 'facility' && ref.kind === 'tag') {
+        cur.bracketTagRef = ref;
+      }
+    };
+    for (const d of game.content.tags) put(d.name, tagRef(game, g, d.id));
+    for (const k of resKeys()) put(resName(k), resRef(k));
+    for (const c of [...(g.terms as RefCard[]), ...(g.more ?? [])]) {
+      if (c.kind === 'facility' || c.kind === 'kin' || c.kind === 'doctrine') {
+        const r = cardRef(g, c.id, view);
+        if (r) put(c.name, r);
+      } else if (c.kind === 'reaction' && c.row?.known) {
+        put(c.name, rxRef(g, c.id, { name: c.name, known: true }));
+      }
+    }
+    return [...byName.values()].sort((a, b) => b.name.length - a.name.length);
+  }, [game, g, view]);
+}
+
+const OPEN_BR = new Set(['[', '\u3014', '\u300c', '\u3010']);
+const CLOSE_BR: Record<string, string> = { '[': ']', '\u3014': '\u3015', '\u300c': '\u300d', '\u3010': '\u3011' };
+
+export function Said({ text, segs }: { text: string | undefined | null; segs?: Seg[] | null }) {
+  const entries = useProseEntries();
+  if (!text) return null;
+  if (segs && segs.length > 0) {
+    return (
+      <>
+        {segs.map((s, k) => (s.ref ? <RefChip key={k} r={s.ref} /> : <span key={k}>{s.text}</span>))}
+      </>
+    );
+  }
+  if (!entries.length) return <>{text}</>;
+  const out: ReactNode[] = [];
+  let i = 0;
+  let plainStart = 0;
+  while (i < text.length) {
+    const ch = text[i]!;
+    const close = OPEN_BR.has(ch) ? CLOSE_BR[ch] : undefined;
+    let matched: { len: number; ref: Ref } | null = null;
+    if (close) {
+      const end = text.indexOf(close, i + 1);
+      if (end > i + 1) {
+        const inner = text.slice(i + 1, end);
+        const hit = entries.find((e) => e.name === inner);
+        if (hit) matched = { len: end - i + 1, ref: hit.bracketTagRef ?? hit.ref };
+      }
+    }
+    if (!matched) {
+      for (const e of entries) {
+        if (text.startsWith(e.name, i)) {
+          matched = { len: e.name.length, ref: e.ref };
+          break;
+        }
+      }
+    }
+    if (matched) {
+      if (i > plainStart) out.push(text.slice(plainStart, i));
+      out.push(<RefChip key={i} r={matched.ref} />);
+      i += matched.len;
+      plainStart = i;
+    } else {
+      i++;
+    }
+  }
+  if (plainStart === 0) return <>{text}</>;
+  if (plainStart < text.length) out.push(text.slice(plainStart));
+  return <>{out}</>;
+}
+
+// ---- 词条卡弹窗 TermSheet ----
+
+function findDoctrine(
+  research: { held: DoctrineView[]; offers: DoctrineView[]; archive: DoctrineView[]; library: DoctrineView[] } | undefined,
+  id: string,
+): DoctrineView | undefined {
   if (!research || !id.startsWith('doctrine.')) return undefined;
   const key = id.slice('doctrine.'.length);
   for (const list of [research.held, research.offers, research.archive, research.library]) {
@@ -223,21 +609,19 @@ function findDoctrine(research: { held: DoctrineView[]; offers: DoctrineView[]; 
   return undefined;
 }
 
-/** The open card, at the bottom of the screen. Mounted once (App). */
 export function TermSheet() {
   const ids = useSyncExternalStore(subscribe, () => trail);
   const g = useGlossary();
   const { view } = useCtx();
-  // On the one layer stack (layers.ts): Escape closes the card and only the card.
   useLayer(ids.length > 0, 'dialog', closeTerms);
   if (!ids.length) return null;
   const id = ids[ids.length - 1]!;
-  const term = g.terms.find((x) => x.id === id);
-  // A doctrine has no glossary term of its own: its card is drawn from the research view.
-  const doctrine = term ? undefined : findDoctrine(view.research, id);
-  if (!term && !doctrine) return null;
-  const head = term ? { icon: term.icon, name: term.name, kind: KIND_KEY[term.kind] } : { icon: doctrine!.icon, name: doctrine!.name, kind: 'term.kind.doctrine' as const };
-  const body = <InCard.Provider value={true}>{term ? <Card term={term} g={g} /> : <DoctrineBody d={doctrine!} />}</InCard.Provider>;
+  const card = findCard(g, id);
+  const doctrine = findDoctrine(view.research, id);
+  if (!card && !doctrine) return null;
+  const head = card
+    ? { icon: card.icon, name: card.name, kind: `ref.kind.${card.kind}` as Key }
+    : { icon: doctrine!.icon, name: doctrine!.name, kind: 'ref.kind.doctrine' as Key };
   return (
     <div className="term-veil" data-layer="modal" onClick={closeTerms}>
       <div className="term-card" role="dialog" aria-label={head.name} onClick={(e) => e.stopPropagation()}>
@@ -254,108 +638,58 @@ export function TermSheet() {
             <Icon id="close" size={14} />
           </button>
         </div>
-        <div className="term-body">{body}</div>
+        <div className="term-body">
+          <InCard.Provider value={true}>
+            {card ? <Card term={card} g={g} doctrine={doctrine} /> : <DoctrineBody d={doctrine!} />}
+          </InCard.Provider>
+        </div>
       </div>
     </div>
   );
 }
 
-/** A doctrine's card: whether it is held, its text (the tags and reactions it names open their
- *  own cards) and what it puts on and reads. */
 function DoctrineBody({ d }: { d: DoctrineView }) {
   return (
     <>
       <div className={'small ' + (d.held ? 'good' : 'muted')}>{t(d.held ? 'term.doctrine.held' : 'term.doctrine.not_held')}</div>
       <div className="small">
-        <TermText text={d.desc} />
+        <Said text={d.desc} segs={d.desc_segs} />
       </div>
       <CarryIO id={`doctrine.${d.id}`} />
     </>
   );
 }
 
-/** A doctrine named on a row (`by`): its icon and name; opens its card. Faint while not held. */
-export function DoctrineLink({ id, name, held }: { id: string; name: string; held: boolean }) {
-  const { view } = useCtx();
-  const inCard = useContext(InCard);
-  const d = findDoctrine(view.research, id);
-  if (!d) return <span className={'chip doc-chip' + (held ? '' : ' off')}><span className="chip-name">{name}</span></span>;
-  return (
-    <span className={'chip doc-chip' + (held ? '' : ' off')} title={name} {...opener(id, !inCard)}>
-      <span className="chip-ico">
-        <Icon id={d.icon} size={16} />
-      </span>
-      <span className="chip-name">{name}</span>
-    </span>
-  );
-}
-
-/**
- * A line of text whose tag and reaction names (written `[震荡]` or `〔短路〕`, as the content's
- * descriptions do) open their cards: a tag as its icon and name in its colour, a reaction card as
- * ✦ and its name. Anything else stays as written.
- */
-export function TermText({ text }: { text: string }) {
-  const { game } = useCtx();
-  const parts: ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(/\[([^\]]+)\]|〔([^〕]+)〕/g)) {
-    const name = m[1] ?? m[2]!;
-    const def = game.content.tags.find((d) => d.name === name);
-    if (!def) continue;
-    parts.push(text.slice(last, m.index));
-    parts.push(<TagWord key={m.index} def={def} />);
-    last = m.index + m[0].length;
-  }
-  parts.push(text.slice(last));
-  return <>{parts}</>;
-}
-
-function TagWord({ def }: { def: TagDef }) {
-  const inCard = useContext(InCard);
-  if (def.family === 'reaction') {
-    return (
-      <span className="term tag-word rx-word" {...opener(`reaction.${def.id}`, !inCard)}>
-        {def.name}
-      </span>
-    );
-  }
-  return (
-    <span className="term tag-word" style={{ color: tagInk(def.id) }} {...opener(`tag.${def.id}`, !inCard)}>
-      <Icon id={def.icon} size={14} />
-      {def.name}
-    </span>
-  );
-}
-
-const KIND_KEY = {
-  tag: 'term.kind.tag',
-  reaction: 'term.kind.reaction',
-  word: 'term.kind.word',
-  at: 'term.kind.at',
-  family: 'term.kind.family',
-  facility: 'term.kind.facility',
-  kin: 'term.kind.kin',
-} as const;
-
-function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
+function Card({ term, g, doctrine }: { term: RefCard; g: Glossary; doctrine?: DoctrineView }) {
+  const { game, view } = useCtx();
   return (
     <>
       {term.kind === 'tag' && term.family ? (
         <div className="row wrap" style={{ gap: 6 }}>
-          <TagChipFor id={term.id.slice('tag.'.length)} />
+          <RefChip r={tagRef(game, g, term.id.slice('tag.'.length))} />
           <Term id={`family.${term.family}`} />
         </div>
       ) : null}
-      {term.text ? <div className="small">{term.text}</div> : null}
+      {term.kind === 'doctrine' && doctrine ? (
+        <div className={'small ' + (doctrine.held ? 'good' : 'muted')}>
+          {t(doctrine.held ? 'term.doctrine.held' : 'term.doctrine.not_held')}
+        </div>
+      ) : null}
+      {term.text ? (
+        <div className="small">
+          <Said text={term.text} segs={term.text_segs} />
+        </div>
+      ) : null}
       {term.lines?.length ? (
         <ul className="term-lines small">
           {term.lines.map((l, i) => (
-            <li key={i}>{l}</li>
+            <li key={i}>
+              <Said text={l} segs={term.lines_segs?.[i]} />
+            </li>
           ))}
         </ul>
       ) : null}
-      {term.kind === 'facility' ? <CarryIO id={term.id} /> : null}
+      {g.carries[term.id] ? <CarryIO id={term.id} /> : null}
       {term.row ? <Row row={term.row} self /> : null}
       {term.row?.card ? (
         <div className="row wrap" style={{ gap: 6 }}>
@@ -365,48 +699,98 @@ function Card({ term, g }: { term: GlossaryTerm; g: Glossary }) {
       ) : null}
       {term.links ? <LinksView links={term.links} /> : null}
       {term.groups
-        // A reaction card lives only in a fight: the city's rows that read no tag in particular
-        // (同格) say nothing about it.
         ?.filter((gr) => !(term.kind === 'tag' && term.family === 'reaction' && gr.at !== 'target'))
         .map((gr) => (
-        <div key={gr.at + (gr.research ? ':research' : '')} className="term-group">
-          <div className="tiny muted">
-            <Term id={`at.${gr.at}`}>{gr.name}</Term>
+          <div key={gr.at + (gr.research ? ':research' : '')} className="term-group">
+            <div className="tiny muted">
+              <Term id={`at.${gr.at}`}>{gr.name}</Term>
+            </div>
+            <div className="stack" style={{ gap: 4 }}>
+              {gr.rows.map((r) => (
+                <Row key={r.id} row={r} />
+              ))}
+            </div>
           </div>
-          <div className="stack" style={{ gap: 4 }}>
-            {gr.rows.map((r) => (
-              <Row key={r.id} row={r} />
-            ))}
+        ))}
+      {(() => {
+        if (term.kind === 'tag' || term.kind === 'facility' || term.kind === 'doctrine' || term.kind === 'res' || !term.see?.length) return null;
+        const inline = new Set<string>();
+        for (const s of term.text_segs ?? []) if (s.ref) inline.add(s.ref.term);
+        for (const ls of term.lines_segs ?? []) for (const s of ls ?? []) if (s.ref) inline.add(s.ref.term);
+        const rest = term.see.filter((s) => !inline.has(s));
+        if (!rest.length) return null;
+        return (
+          <div className="row wrap term-see" style={{ gap: 6 }}>
+            {rest.map((s) => {
+              const cr = cardRef(g, s, view);
+              return cr ? <RefChip key={s} r={cr} /> : null;
+            })}
           </div>
-        </div>
-      ))}
-      {term.kind !== 'tag' && term.kind !== 'facility' && term.see?.length ? (
-        <div className="row wrap term-see" style={{ gap: 6 }}>
-          {term.see.map((s) =>
-            s.startsWith('tag.') ? <TagChipFor key={s} id={s.slice('tag.'.length)} /> : <Term key={s} id={s} />,
-          )}
-        </div>
-      ) : null}
+        );
+      })()}
       {g.terms.length === 0 ? <div className="empty">{t('term.none')}</div> : null}
     </>
   );
 }
 
-/** One row of the reaction table: who meets whom, then what it does (or the rumour). A row
- *  research added (第二段反应) names the doctrine that opens it, faint while that is not held. */
+// ---- 薄包装与组合行（全部走 RefChip / Said） ----
+
+export function TagChip({ tag, r, n, compact }: { tag?: Tag; r?: Ref; n?: number; compact?: CompactMode }) {
+  const { game } = useCtx();
+  const g = useGlossary();
+  const resolved = r ?? (tag !== undefined ? tagRef(game, g, tag) : undefined);
+  return <RefChip r={resolved} n={n} compact={compact} />;
+}
+
+export function ReactionChip({
+  term,
+  r,
+  name,
+  n,
+  known = true,
+  second,
+}: {
+  term?: string;
+  r?: Ref;
+  name?: string;
+  n?: number;
+  known?: boolean;
+  second?: boolean;
+}) {
+  const g = useGlossary();
+  const resolved = r ?? rxRef(g, term ?? 'unknown', { name, known });
+  return <RefChip r={resolved} n={n} known={known} second={second} />;
+}
+
+export function TileLink({ tile, r }: { tile?: number; r?: Ref }) {
+  const { view } = useCtx();
+  return <RefChip r={r ?? tileRef(view, tile)} />;
+}
+
 export function Row({ row, self }: { row: GlossaryRow; self?: boolean }) {
+  const g = useGlossary();
+  const { view } = useCtx();
+  const docRef = row.by ? (row.by.doctrine_ref ?? cardRef(g, row.by.doctrine, view)) : undefined;
   return (
     <div className={'term-row' + (row.known ? '' : ' unseen') + (row.by && !row.by.held ? ' off' : '')}>
       <div className="row wrap" style={{ gap: 4 }}>
         {self ? null : <ReactionChip term={row.term} name={row.name} known={row.known} second={!!row.by} />}
         <RowTags tags={row.tags} />
-        {row.by ? <DoctrineLink id={row.by.doctrine} name={row.by.name} held={row.by.held} /> : null}
+        {row.by && docRef ? <RefChip r={docRef} off={!row.by.held} /> : null}
       </div>
       <div className="small muted">
-        <TermText text={row.when} />
+        <Said text={row.when} segs={row.when_segs} />
       </div>
       {row.known ? (
-        <div className="small">→ {row.effects.join(t('term.sep'))}</div>
+        <div className="small">
+          →{' '}
+          {row.effects.map((ef, i) => (
+            <span key={i}>
+              {i > 0 ? t('term.sep') : null}
+              <Said text={ef} segs={row.effects_segs?.[i]} />
+            </span>
+          ))}
+        </div>
       ) : (
         <div className="small muted">{t('term.rumor', { text: row.rumor ?? '' })}</div>
       )}
@@ -414,15 +798,12 @@ export function Row({ row, self }: { row: GlossaryRow; self?: boolean }) {
   );
 }
 
-/** The tags a row reads, as plates. A row that reads every reaction card (叠浪: any card) shows
- *  one plate for the whole family instead of each card. */
 export function RowTags({ tags }: { tags: Tag[] }) {
   const { game } = useCtx();
   const cards = game.content.tags.filter((d) => d.family === 'reaction');
   if (tags.length > 1 && cards.length && cards.every((d) => tags.includes(d.id))) return <AnyCardChip />;
   return (
     <>
-      {/* a row can read the same tag twice (two neighbours of one kind) */}
       {tags.map((x, k) => (
         <TagChip key={`${x}:${k}`} tag={x} />
       ))}
@@ -430,19 +811,22 @@ export function RowTags({ tags }: { tags: Tag[] }) {
   );
 }
 
-/** Any reaction card: the plate of the 反应牌 family; opens the family's card. */
 function AnyCardChip() {
-  const inCard = useContext(InCard);
+  const g = useGlossary();
+  const { view } = useCtx();
+  const r = cardRef(g, 'family.reaction', view);
+  const act = useRefAct(r);
+  if (!act) return <span className="chip rx-chip">{t('term.any_card')}</span>;
   return (
-    <span className="chip rx-chip" {...opener('family.reaction', !inCard)}>
+    <span className="chip rx-chip" {...act}>
       <span className="chip-name">{t('term.any_card')}</span>
     </span>
   );
 }
 
-/** 现有已知联动: who carries each tag the reaction asks for, side by side, then whether both are
- *  there now. Only facts the player already has; no numbers worked out for them. */
 export function LinksView({ links }: { links: ReactionLinks }) {
+  const g = useGlossary();
+  const { view } = useCtx();
   return (
     <div className="links">
       <div className="tiny muted">{t('term.links.title')}</div>
@@ -455,12 +839,15 @@ export function LinksView({ links }: { links: ReactionLinks }) {
             </div>
             {s.who.length ? (
               <ul className="links-who small">
-                {s.who.map((c, j) => (
-                  <li key={j} className={c.now ? '' : 'faint'}>
-                    {c.term ? <Term id={c.term}>{c.name}</Term> : c.name}
-                    {c.detail ? <span className="tiny muted">{t('term.links.detail', { x: c.detail })}</span> : null}
-                  </li>
-                ))}
+                {s.who.map((c, j) => {
+                  const cr = c.term ? cardRef(g, c.term, view) : undefined;
+                  return (
+                    <li key={j} className={c.now ? '' : 'faint'}>
+                      {cr ? <RefChip r={cr} /> : <Said text={c.name} />}
+                      {c.detail ? <span className="tiny muted">{t('term.links.detail', { x: c.detail })}</span> : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <div className="small faint">{t('term.links.nobody')}</div>
@@ -473,170 +860,67 @@ export function LinksView({ links }: { links: ReactionLinks }) {
   );
 }
 
-function TagChipFor({ id }: { id: string }) {
-  return <TagChip tag={id} />;
-}
-
-/** Tag colours: a state tag has its own (`--tag-<id>` in style.css), an origin tag the brass. The
- *  board and the fight draw with these. */
-export function tagColor(tag: Tag): string {
-  return `var(--tag-${tag}, var(--hazard-lit))`;
-}
-
-/** A tag plate's fill: the tag's colour, darkened for light lettering (`--tagfill-<id>`). */
-function tagFill(tag: Tag): string {
-  return `var(--tagfill-${tag}, var(--tagfill-origin))`;
-}
-
-/** A tag's name written in a sentence: its colour pulled toward the surface's ink (docs/design-v2-ui.md
- *  第十三节), darker on paper and lighter on stone, so it reads on either. */
-function tagInk(tag: Tag): string {
-  return `color-mix(in srgb, ${tagFill(tag)} 70%, var(--ink))`;
-}
-
-/**
- * 标签牌 (docs/design-v2-ui.md §八): a tag, the same everywhere — a solid hard-edged plate in the
- * tag's colour, its icon in a dark well, its name, and the stack count when there is one. Origin
- * and state tags share the shape; what kind it is, and what it does, is on the card a tap opens.
- */
-export function TagChip({ tag, n }: { tag: Tag; n?: number }) {
-  const { game } = useCtx();
-  const inCard = useContext(InCard);
-  const def = tagDef(game, tag);
-  if (def?.family === 'reaction') return <CardChip tag={tag} />;
-  return (
-    <span className="chip tag" style={{ '--tc': tagFill(tag) } as React.CSSProperties} title={def?.name ?? tag} {...opener(`tag.${tag}`, !inCard)}>
-      <span className="chip-ico">
-        <Icon id={def?.icon ?? `tag-${tag}`} size={16} />
-      </span>
-      <span className="chip-name">{def?.name ?? tag}</span>
-      {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
-    </span>
-  );
-}
-
-/** 敌人的族 (玻璃族…): a plate like a tag's, its icon and name; it opens the kin's card (惯用的标签、
- *  第一层的行为规则、这一族有谁). */
-export function KinChip({ kin, name }: { kin: string; name: string }) {
-  const g = useGlossary();
-  const icon = g.terms.find((x) => x.id === `kin.${kin}`)?.icon ?? 'wave';
-  return (
-    <Term id={`kin.${kin}`} plain>
-      <span className="chip tag kin-chip">
-        <span className="chip-ico">
-          <Icon id={icon} size={16} />
-        </span>
-        <span className="chip-name">{name}</span>
-      </span>
-    </Term>
-  );
-}
-
-/** 战报诊断: what the fight a trip stops at, loses or wins the hard way mostly ran into (a shield
- *  nobody answered, a reaction the foes set off on us, a tag of ours that never met its match) —
- *  the plate it is about and the engine's sentence. Only the fact; what to do is the player's. */
 export function DiagnosisLine({ d }: { d?: Diagnosis }) {
+  const { game, view } = useCtx();
+  const g = useGlossary();
   if (!d) return null;
+  const tr = d.tag_ref ?? (d.tag ? tagRef(game, g, d.tag) : undefined);
   return (
     <div className="row wrap small warn diag-line" style={{ gap: 4 }}>
       <span className="plan-tag">{t('diag.tag')}</span>
-      {d.tag ? <TagChip tag={d.tag} /> : null}
-      <span>{d.kind === 'blocked' ? t('diag.text', { tile: d.label, pct: d.pct }) : d.body}</span>
+      {d.kind === 'blocked' ? (
+        <span>
+          {tn('diag.text', {
+            tile: <RefChip r={d.tile_ref ?? tileRef(view, d.tile)} />,
+            tag: <RefChip r={tr} />,
+            pct: d.pct,
+          })}
+        </span>
+      ) : (
+        <>
+          {tr && !d.body_segs?.some((s) => s.ref?.term === tr.term) ? <RefChip r={tr} /> : null}
+          <span>
+            <Said text={d.body} segs={d.body_segs} />
+          </span>
+        </>
+      )}
     </div>
   );
 }
 
-/** A reaction card (反应牌) on someone: drawn as its reaction, ✦ and the name in gold on dark; one
- *  whose reaction has not been found yet reads as the unknown reaction and does not give its name
- *  away. It opens the card's own card (named "？？？" until then too). */
-function CardChip({ tag }: { tag: Tag }) {
-  const g = useGlossary();
-  const inCard = useContext(InCard);
-  const row = g.terms.find((x) => x.id === `reaction.${tag}`)?.row;
-  const name = row?.known ? row.name : t('term.rx_unknown');
-  return (
-    <span className={'chip rx-chip' + (row?.known ? '' : ' unseen')} title={name} {...opener(`tag.${tag}`, !inCard)}>
-      <span className="chip-name">{name}</span>
-    </span>
-  );
-}
-
-/** 反应牌: a reaction, the same shape as a tag plate, dark with gold lettering and a ✦ before it
- *  (style.css); `n` counts how many times it goes off; a second-stage one (a row research added,
- *  `second`) has two ✦. One not found yet (`known` false) reads
- *  as the unknown reaction and opens the battle occasion's card, which lists the rows still
- *  unfound, not which one this is. `icon` (a pass row: its building's origin) sits in a well. */
-export function ReactionChip({ term, name, n, known = true, icon, second }: { term?: string; name: string; n?: number; known?: boolean; icon?: string; second?: boolean }) {
-  return (
-    <Term id={known && term ? term : 'at.target'} plain>
-      <span className={'chip rx-chip' + (known ? '' : ' unseen') + (second ? ' second' : '')}>
-        {icon ? (
-          <span className="chip-ico">
-            <Icon id={icon} size={16} />
-          </span>
-        ) : null}
-        <span className="chip-name">{known ? name : t('term.rx_unknown')}</span>
-        {n !== undefined && n > 1 ? <span className="num">×{n}</span> : null}
-      </span>
-    </Term>
-  );
-}
-
-/** 路过: one pass row, the same everywhere — the row as a chip (the building's origin tag's icon
- *  and the row's name; opens its card), then the state tag it puts on as a tag chip (`to: foe`:
- *  on a foe of the next fight). What it does in words is on the card. */
-export function PassItem({ term, name, origin, gives }: { term: string; name: string; origin?: Tag; gives?: { tag: Tag; n?: number; to?: 'squad' | 'foe' }[] }) {
-  const { game } = useCtx();
-  const icon = (origin && tagDef(game, origin)?.icon) || 'route';
+export function PassItem({
+  term,
+  r,
+  name,
+  gives,
+}: {
+  term: string;
+  r?: Ref;
+  name: string;
+  gives?: { tag: Tag; tag_ref?: Ref; n?: number; to?: 'squad' | 'foe' }[];
+}) {
   return (
     <span className="row wrap pass-item" style={{ gap: 3 }}>
-      <ReactionChip term={term} name={name} icon={icon} />
+      <ReactionChip r={r} term={term} name={name} />
       {gives?.map((x, k) => (
         <span key={k} className="row" style={{ gap: 3 }}>
           {x.to === 'foe' ? <span className="tiny muted">{t('pass.to_foe')}</span> : null}
-          <TagChip tag={x.tag} n={x.n} />
+          <TagChip r={x.tag_ref} tag={x.tag} n={x.n} />
         </span>
       ))}
     </span>
   );
 }
 
-/** A pass row known by its card id only (a tile's 路过 line, a trip's passes): its building tag
- *  and the state tags it gives come from its row in the glossary. */
-export function PassById({ term, name }: { term: string; name: string }) {
+export function PassById({ term, r, name }: { term: string; r?: Ref; name: string }) {
   const { game } = useCtx();
   const g = useGlossary();
   const tags = g.terms.find((x) => x.id === term)?.row?.tags ?? [];
-  const origin = tags.find((x) => tagDef(game, x)?.family === 'origin');
   const gives = tags.filter((x) => tagDef(game, x)?.family === 'state').map((tag) => ({ tag }));
-  return <PassItem term={term} name={name} origin={origin} gives={gives} />;
+  return <PassItem r={r} term={term} name={name} gives={gives} />;
 }
 
-/** A building named in a line (守城时入场, a report's source): its icon and name as a plate;
- *  opens the building's card. */
-export function FacilityChip({ id, name, icon }: { id: string; name: string; icon?: string }) {
-  const inCard = useContext(InCard);
-  const g = useGlossary();
-  const term = `facility.${id}`;
-  const has = g.terms.some((x) => x.id === term);
-  return (
-    <span className="chip fac-chip" title={name} {...(has ? opener(term, !inCard) : {})}>
-      {icon ? (
-        <span className="chip-ico">
-          <Icon id={icon} size={16} />
-        </span>
-      ) : null}
-      <span className="chip-name">{name}</span>
-    </span>
-  );
-}
-
-/** 守城: what one defend row puts on the field — the state tag it gives as a plate (`to` words it
- *  as for the defenders or for the foes unless `bare`), or, for a row that only does something
- *  (医疗, 市集), the row as a reaction plate with its building tag's icon; what it does is on the
- *  card either opens. */
 export function DefendGives({ row, bare }: { row: DefendRowView; bare?: boolean }) {
-  const { game } = useCtx();
   if (row.gives) {
     return (
       <span className="row defend-gives" style={{ gap: 3 }}>
@@ -645,10 +929,9 @@ export function DefendGives({ row, bare }: { row: DefendRowView; bare?: boolean 
       </span>
     );
   }
-  return <ReactionChip term={row.term} name={row.name} icon={tagDef(game, row.tag)?.icon} />;
+  return <ReactionChip r={row.ref} term={row.term} name={row.name} />;
 }
 
-/** 守城时: a building's defend rows in a line, `label` (opens the occasion's card) first. */
 export function DefendLine({ rows, label }: { rows: DefendRowView[] | undefined; label: string }) {
   if (!rows?.length) return null;
   return (
@@ -663,27 +946,8 @@ export function DefendLine({ rows, label }: { rows: DefendRowView[] | undefined;
   );
 }
 
-/** A tile named in a line: its label; selects it on the map. */
-export function TileLink({ tile }: { tile: number }) {
-  const { view, selectTile, setFocusTile } = useCtx();
-  const x = view.tiles[tile];
-  if (!x) return null;
-  return (
-    <button
-      className="tile-link num"
-      onClick={(e) => {
-        e.stopPropagation();
-        selectTile(tile);
-        setFocusTile(tile);
-      }}
-    >
-      {x.label}
-    </button>
-  );
-}
-
-/** 路过 on a trip (`TripView.passed`): `label` first, then each pass row where it went off. */
 export function PassedLine({ passed, label }: { passed: PassedView[] | undefined; label: string }) {
+  const { view } = useCtx();
   if (!passed?.length) return null;
   return (
     <div className="row wrap small passed-line" style={{ gap: 4 }}>
@@ -692,23 +956,20 @@ export function PassedLine({ passed, label }: { passed: PassedView[] | undefined
       </Term>
       {passed.map((x, k) => (
         <span key={k} className="row" style={{ gap: 3 }}>
-          <span className="tiny faint">{x.label}</span>
-          <PassById term={`reaction.${x.id}`} name={x.name} />
+          <RefChip r={x.tile_ref ?? tileRef(view, x.tile)} />
+          <PassById r={x.ref} term={`reaction.${x.id}`} name={x.name} />
         </span>
       ))}
     </div>
   );
 }
 
-/** What a doctrine or a building puts on and plays off (`doctrine.<id>` / `facility.<id>`), from the glossary. */
 export function CarryIO({ id }: { id: string }) {
   const g = useGlossary();
   const x = g.carries[id];
   return x ? <TagIO reads={x.reads} writes={x.writes} /> : null;
 }
 
-/** What a skill, trait, item, doctrine or building puts on and what it plays off: two short
- *  lists of tag plates, a word before each; how is on each tag's card. */
 export function TagIO({ reads, writes }: { reads: Tag[]; writes: Tag[] }) {
   if (!reads.length && !writes.length) return null;
   return (

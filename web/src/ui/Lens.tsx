@@ -9,7 +9,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { DefendRowView, DistrictView, Glossary, TileView, View } from '../types';
 import { facilityDef, shows, useCtx } from './common';
-import { DefendGives, FacilityChip, ReactionChip, TagChip, Term, useGlossary } from './Term';
+import { cardRef, DefendGives, ReactionChip, RefChip, TagChip, Term, useGlossary } from './Term';
 
 // ---- the switch (this visit only: the map opens plain) ----
 
@@ -66,7 +66,9 @@ export function districtRows(g: Glossary, d: DistrictView): { id: string; term: 
 
 /** A district's paint as a small square (the same paint as its ground on the map). */
 function Swatch({ d }: { d: DistrictView }) {
-  return <i className="lens-swatch" style={{ background: `var(--wash-${d.id % 10})` }} aria-hidden />;
+  const { game } = useCtx();
+  const hex = game.content.district_colors[d.color]?.rgb ?? `var(--wash-${d.id % 10})`;
+  return <i className="lens-swatch" style={{ background: hex }} aria-hidden />;
 }
 
 /** One district: its 专精 (the category tags its buildings stack up, as plates with the count) and
@@ -78,7 +80,7 @@ function DistrictLine({ d }: { d: DistrictView }) {
   return (
     <div className="lens-line">
       <div className="row wrap lens-chips">
-        {spec.length ? spec.map((s) => <TagChip key={s.id} tag={s.id} n={s.count} />) : <span className="tiny muted">{t('lens.no_spec')}</span>}
+        {spec.length ? spec.map((s) => <TagChip key={s.id} r={s.ref} tag={s.id} n={s.count} />) : <span className="tiny muted">{t('lens.no_spec')}</span>}
       </div>
       <div className="row wrap lens-chips">
         {rows.length ? rows.map((r) => <ReactionChip key={r.id} term={r.term} name={r.name} n={r.n} />) : <span className="tiny muted">{t('lens.no_rx')}</span>}
@@ -91,14 +93,16 @@ function DistrictLine({ d }: { d: DistrictView }) {
  *  surge (守城时, each row once, as plates that open their cards). Which tiles it holds is drawn on
  *  the board, not written. */
 function BuildingLine({ x }: { x: TileView }) {
-  const { game } = useCtx();
+  const { game, view } = useCtx();
+  const g = useGlossary();
   const def = facilityDef(game, x.usage);
   if (!def) return null;
   const rows: DefendRowView[] = [];
   for (const h of x.holds ?? []) if (!rows.some((r) => r.id === h.row.id)) rows.push(h.row);
+  const fRef = x.usage_ref ?? cardRef(g, `facility.${def.id}`, view);
   return (
     <div className="row wrap lens-chips lens-building">
-      <FacilityChip id={def.id} name={def.name} icon={def.icon} />
+      <RefChip r={fRef} />
       <Term id="at.defend">
         <span className="tiny muted">{t('lens.holds')}</span>
       </Term>

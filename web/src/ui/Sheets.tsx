@@ -1,19 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import { resKeys, resName, resIcon, resWith } from '../resources';
+import { resKeys, resWith } from '../resources';
 import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../types';
-import { Bar, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, SQUAD_HEX, TagIO, useCtx } from './common';
+import { Bar, Cost, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { awayWith, lineupNote, lineupOf, PendingLine, squadSize } from './Team';
-import { PassedLine, Term } from './Term';
+import { cardRef, districtRef, opRef, PassedLine, RefChip, resRef, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
 
-// ---------------------------------------------------------------------------
-// Gambit wording
-
-function condText(c: Cond, tagName: (t: string) => string): string {
+function CondNode({ c }: { c: Cond }): ReactNode {
   switch (c.t) {
     case 'always':
       return t('sheets.cond.always');
@@ -24,11 +21,11 @@ function condText(c: Cond, tagName: (t: string) => string): string {
     case 'ally_hp_below':
       return t('sheets.cond.ally_hp_below', { pct: c.pct });
     case 'enemy_has_tag':
-      return t('sheets.cond.enemy_has_tag', { tag: tagName(c.tag) });
+      return tn('sheets.cond.enemy_has_tag', { tag: <TagChip tag={c.tag} /> });
     case 'self_has_tag':
-      return t('sheets.cond.self_has_tag', { tag: tagName(c.tag) });
+      return tn('sheets.cond.self_has_tag', { tag: <TagChip tag={c.tag} /> });
     case 'enemy_tag_at_least':
-      return t('sheets.cond.enemy_tag_at_least', { tag: tagName(c.tag), n: c.n });
+      return tn('sheets.cond.enemy_tag_at_least', { tag: <TagChip tag={c.tag} />, n: c.n });
     case 'any_tag_at_least':
       return t('sheets.cond.any_tag_at_least', { n: c.n });
     case 'enemy_count_at_least':
@@ -51,17 +48,12 @@ const TARGET_NAMES: Record<Target, string> = {
   most_tags: t('sheets.target.most_tags'),
 };
 
-// ---------------------------------------------------------------------------
-
 type OpTab = 'stats' | 'skills' | 'traits' | 'equip';
-/** The detail tab last looked at: going from one operative to the next keeps it. */
 let lastOpTab: OpTab = 'stats';
 
-/** 队员详情: the operative large on top (art, name, class, rarity, health, where they are), then
- *  tabs: 属性, 技能和战术, 特质, 装备. Every tab stays mounted so an unsaved tactic list survives a
- *  look at another tab. */
 export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
-  const { view, game } = useCtx();
+  const { view } = useCtx();
+  const g = useGlossary();
   const [tab, setTab] = useState<OpTab>(lastOpTab);
   const o = view.operatives.find((x) => x.id === op);
   if (!o)
@@ -81,9 +73,9 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
     lastOpTab = x;
     setTab(x);
   };
-  const ci = game.content.classes.find((c) => c[0] === o.class)?.[2];
+  const origDist = view.districts.find((d) => d.name === o.origin);
   return (
-    <Page title={o.name} onClose={onClose}>
+    <Page title={o.name} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
       <div className={`op-hero rar-${o.rarity}`}>
         <div className={'op-hero-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
           <Icon id={o.icon} size={96} />
@@ -97,14 +89,18 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
           <h2 className="op-hero-name">{o.name}</h2>
           <div className="row wrap" style={{ gap: 6 }}>
             <Rarity r={o.rarity} name={o.rarity_name} />
-            <span className="row small" style={{ gap: 4 }}>
-              {ci ? <Icon id={ci} size={16} /> : null}
-              {o.class_name}
-            </span>
+            <RefChip r={o.class_ref ?? cardRef(g, `class.${o.class}`, view)} />
           </div>
-          <div className="small muted">
-            {o.origin} · {o.status}
-            {o.special ? t('sheets.op.special') : ''}
+          <div className="row wrap small muted" style={{ gap: 4 }}>
+            {origDist ? <RefChip r={districtRef(view, origDist.id)} /> : <span>{o.origin}</span>}
+            <span>·</span>
+            <Said text={o.status} segs={o.status_segs} />
+            {o.special ? (
+              <>
+                <span>·</span>
+                <RefChip r={o.special_ref ?? cardRef(g, `special.${o.special}`, view)} />
+              </>
+            ) : null}
           </div>
           <TagIO reads={o.reads} writes={o.writes} />
           <HealBlock o={o} />
@@ -140,19 +136,18 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
   );
 }
 
-/** Health and the heal buttons: to full, or the steps the engine previews (each with its cost). */
 function HealBlock({ o }: { o: OpView }) {
   const { view, run } = useCtx();
   const h = o.health;
-  // A squad member heals from the squad card; only someone outside a squad heals here.
   const heal = o.assignment.t === 'squad' ? undefined : h.heal;
-  const have = view.resources[resWith('healing')] ?? 0;
+  const med = resWith('healing');
+  const have = view.resources[med] ?? 0;
   return (
     <div style={{ margin: '6px 0' }}>
       <HpBar o={o} />
       {heal ? (
         <div className="row wrap small" style={{ gap: 6, marginTop: 4 }}>
-          <span className="muted">{t('sheets.heal.title', { have })}</span>
+          <span className="muted">{tn('sheets.heal.title', { res: <RefChip r={resRef(med)} n={have} /> })}</span>
           {heal.steps.map((s) => (
             <button
               key={s.hp}
@@ -170,13 +165,22 @@ function HealBlock({ o }: { o: OpView }) {
   );
 }
 
-/** A candidate's whole sheet on one page (the operative's own page splits these into tabs). */
 export function OpDetail({ o }: { o: OpView }) {
+  const { view } = useCtx();
+  const g = useGlossary();
+  const origDist = view.districts.find((d) => d.name === o.origin);
   return (
     <>
-      <div className="small muted">
-        {o.origin} · {o.status}
-        {o.special ? t('sheets.op.special') : ''}
+      <div className="row wrap small muted" style={{ gap: 4 }}>
+        {origDist ? <RefChip r={districtRef(view, origDist.id)} /> : <span>{o.origin}</span>}
+        <span>·</span>
+        <Said text={o.status} segs={o.status_segs} />
+        {o.special ? (
+          <>
+            <span>·</span>
+            <RefChip r={o.special_ref ?? cardRef(g, `special.${o.special}`, view)} />
+          </>
+        ) : null}
       </div>
       <HealBlock o={o} />
       <OpStats o={o} />
@@ -227,33 +231,38 @@ function OpStats({ o }: { o: OpView }) {
 }
 
 function OpTraits({ o }: { o: OpView }) {
+  const { view } = useCtx();
+  const g = useGlossary();
   return (
     <Section title={t('sheets.op.traits')} icon="trait" tone="hazard" hint={t('sheets.op.traits_hint')}>
       <div className="stack" style={{ gap: 6 }}>
         {o.traits.map((tr) => (
           <div key={tr.id} className={'trait' + (tr.exp ? ' exp' : '')}>
-            <div className="row" style={{ gap: 6 }}>
-              <Icon id={tr.icon} size={16} />
-              <b>{tr.name}</b>
+            <div className="row wrap" style={{ gap: 6 }}>
+              <RefChip r={tr.ref ?? cardRef(g, `trait.${tr.id}`, view)} />
               {tr.exp ? <span className="chip warn">{t('sheets.op.exp')}</span> : null}
               <span className="grow" />
               <TagIO reads={tr.reads} writes={tr.writes} />
             </div>
-            <div className="small muted">{tr.desc}</div>
+            <div className="small muted">
+              <Said text={tr.desc} segs={tr.desc_segs} />
+            </div>
           </div>
         ))}
-        {o.growing.map((g) => (
-          <div key={g.id} className="trait" style={{ borderStyle: 'dashed' }}>
-            <div className="row small">
+        {o.growing.map((gr) => (
+          <div key={gr.id} className="trait" style={{ borderStyle: 'dashed' }}>
+            <div className="row wrap small" style={{ gap: 6 }}>
               <Icon id="talent" size={14} />
-              <span>{t('sheets.op.growing', { name: g.name })}</span>
+              <span>{tn('sheets.op.growing', { name: <RefChip r={gr.ref ?? cardRef(g, `trait.${gr.id}`, view)} /> })}</span>
               <span className="grow" />
               <span className="num faint">
-                {g.have}/{g.need}
+                {gr.have}/{gr.need}
               </span>
             </div>
-            <div className="tiny faint">{g.hint}</div>
-            <Bar value={g.have} max={g.need} tone="warn" />
+            <div className="tiny faint">
+              <Said text={gr.hint} segs={gr.hint_segs} />
+            </div>
+            <Bar value={gr.have} max={gr.need} tone="warn" />
           </div>
         ))}
       </div>
@@ -262,19 +271,22 @@ function OpTraits({ o }: { o: OpView }) {
 }
 
 function OpSkills({ o }: { o: OpView }) {
+  const { view } = useCtx();
+  const g = useGlossary();
   return (
     <Section title={t('sheets.op.skills')} icon="skill" tone="rust">
       <div className="stack" style={{ gap: 6 }}>
         {o.skills.map((s) => (
           <div key={s.id} className="trait">
-            <div className="row" style={{ gap: 6 }}>
-              <Icon id={s.icon} size={16} />
-              <b>{s.name}</b>
+            <div className="row wrap" style={{ gap: 6 }}>
+              <RefChip r={s.ref ?? cardRef(g, `skill.${s.id}`, view)} />
               <span className="chip">{s.passive ? t('sheets.op.skill_passive') : t('sheets.op.skill_active')}</span>
               <span className="grow" />
               <TagIO reads={s.reads} writes={s.writes} />
             </div>
-            <div className="small muted">{s.desc}</div>
+            <div className="small muted">
+              <Said text={s.desc} segs={s.desc_segs} />
+            </div>
           </div>
         ))}
       </div>
@@ -286,7 +298,7 @@ function AssignBlock({ o }: { o: OpView }) {
   const { game, view, run, open } = useCtx();
   const a = o.assignment;
   return (
-    <Section title={t('sheets.assign.title')} icon="squad" tone="elec" hint={o.status}>
+    <Section title={t('sheets.assign.title')} icon="squad" tone="elec" hint={<Said text={o.status} segs={o.status_segs} />}>
       <div className="row wrap">
         {shows(view, 'squad') && a.t === 'squad' ? (
           <button className="btn small" onClick={() => open({ kind: 'pick', squad: a.squad, replace: o.id })}>
@@ -319,9 +331,9 @@ function AssignBlock({ o }: { o: OpView }) {
         })}
         {!shows(view, 'garrison') ? null : a.t === 'garrison' ? (
           <>
-            <button className="btn small" onClick={() => open({ kind: 'tile', tile: a.tile })}>
-              {t('sheets.assign.goto', { tile: view.tiles[a.tile]?.label ?? '' })}
-            </button>
+            <span className="row small" style={{ gap: 4 }}>
+              {tn('sheets.assign.goto', { tile: <TileLink tile={a.tile} /> })}
+            </span>
             <button className="btn small" onClick={() => run({ cmd: 'garrison', op: o.id, tile: null }, t('sheets.assign.unguarded'))}>
               {t('sheets.assign.unguard')}
             </button>
@@ -336,17 +348,19 @@ function AssignBlock({ o }: { o: OpView }) {
 
 function EquipBlock({ o }: { o: OpView }) {
   const { view, run } = useCtx();
+  const g = useGlossary();
   return (
     <Section title={t('sheets.equip.title')} icon="equip" tone="rust">
       {o.equipment ? (
         <div className="trait">
-          <div className="row" style={{ gap: 6 }}>
-            <Icon id={o.equipment.icon} size={16} />
-            <b>{o.equipment.name}</b>
+          <div className="row wrap" style={{ gap: 6 }}>
+            <RefChip r={o.equipment.ref ?? cardRef(g, `equip.${o.equipment.id}`, view)} />
             <span className="grow" />
             <TagIO reads={o.equipment.reads} writes={o.equipment.writes} />
           </div>
-          <div className="small muted">{o.equipment.desc}</div>
+          <div className="small muted">
+            <Said text={o.equipment.desc} segs={o.equipment.desc_segs} />
+          </div>
           <button className="btn small" style={{ marginTop: 4 }} onClick={() => run({ cmd: 'equip', op: o.id, item: null }, t('sheets.equip.removed'))}>
             {t('sheets.equip.remove')}
           </button>
@@ -362,8 +376,10 @@ function EquipBlock({ o }: { o: OpView }) {
                 <Icon id={it.icon} size={32} />
               </span>
               <div className="grow">
-                <b>{it.name}</b>
-                <div className="small muted">{it.desc}</div>
+                <RefChip r={it.ref ?? cardRef(g, `equip.${it.id}`, view)} />
+                <div className="small muted">
+                  <Said text={it.desc} segs={it.desc_segs} />
+                </div>
                 <TagIO reads={it.reads} writes={it.writes} />
               </div>
               <button className="btn small" onClick={() => run({ cmd: 'equip', op: o.id, item: it.id }, t('sheets.equip.equipped', { item: it.name }))}>
@@ -378,12 +394,15 @@ function EquipBlock({ o }: { o: OpView }) {
 }
 
 function GambitEditor({ o }: { o: OpView }) {
-  const { game, run } = useCtx();
+  const { game, view, run } = useCtx();
+  const g = useGlossary();
   const [list, setList] = useState<Gambit[]>(o.gambits);
   const dirty = JSON.stringify(list) !== JSON.stringify(o.gambits);
-  const tagName = (t: string) => game.content.tags.find((x) => x.id === t)?.name ?? t;
-  const skillName = (id: string) => game.content.skills.find((s) => s.id === id)?.name ?? id;
-  const on = list.filter((g) => g.on).length;
+  const skillNode = (id: string) => {
+    const r = cardRef(g, `skill.${id}`, view);
+    return r ? <RefChip r={r} /> : (game.content.skills.find((s) => s.id === id)?.name ?? id);
+  };
+  const on = list.filter((gm) => gm.on).length;
   const move = (k: number, d: number) => {
     const j = k + d;
     if (j < 0 || j >= list.length) return;
@@ -397,22 +416,34 @@ function GambitEditor({ o }: { o: OpView }) {
         {t('sheets.gambit.order')}
       </div>
       <div className="stack" style={{ gap: 4 }}>
-        {list.map((g, k) => (
-          <div key={k} className={'gambit' + (g.on ? '' : ' off')}>
+        {list.map((gm, k) => (
+          <div key={k} className={'gambit' + (gm.on ? '' : ' off')}>
             <input
               type="checkbox"
-              checked={g.on}
+              checked={gm.on}
               onChange={(e) => setList(list.map((x, j) => (j === k ? { ...x, on: e.target.checked } : x)))}
               aria-label={t('sheets.gambit.enable')}
             />
             <span>
               {tn('sheets.gambit.rule', {
-                cond: <b>{condText(g.if, tagName)}</b>,
-                and: g.and ? tn('sheets.gambit.and', { cond: <b>{condText(g.and, tagName)}</b> }) : null,
+                cond: (
+                  <b>
+                    <CondNode c={gm.if} />
+                  </b>
+                ),
+                and: gm.and
+                  ? tn('sheets.gambit.and', {
+                      cond: (
+                        <b>
+                          <CondNode c={gm.and} />
+                        </b>
+                      ),
+                    })
+                  : null,
                 action:
-                  g.do.t === 'skill'
-                    ? t('sheets.gambit.use_skill', { skill: skillName(g.do.skill), target: TARGET_NAMES[g.target] })
-                    : g.do.t === 'retreat_planned'
+                  gm.do.t === 'skill'
+                    ? tn('sheets.gambit.use_skill', { skill: skillNode(gm.do.skill), target: TARGET_NAMES[gm.target] })
+                    : gm.do.t === 'retreat_planned'
                       ? t('sheets.gambit.planned')
                       : t('sheets.gambit.emergency'),
               })}
@@ -442,14 +473,13 @@ function GambitEditor({ o }: { o: OpView }) {
   );
 }
 
-/** 带走：收束时带这名队员进下一轮，逐条选留哪些特质。 */
 function CarryBlock({ o }: { o: OpView }) {
   const { view, run } = useCtx();
   const pick = view.org.carry?.op === o.id ? view.org.carry : null;
   const [keep, setKeep] = useState<string[]>(() => pick?.traits ?? o.traits.slice(0, o.carry_cap).map((x) => x.id));
   const full = keep.length >= o.carry_cap;
   const toggle = (id: string) => setKeep((k) => (k.includes(id) ? k.filter((x) => x !== id) : k.length < o.carry_cap ? [...k, id] : k));
-  const other = view.org.carry && !pick ? view.org.carry.name : null;
+  const otherRef = view.org.carry && !pick ? (view.org.carry.op_ref ?? opRef(view, view.org.carry.op)) : undefined;
   return (
     <Section title={t('sheets.carry.title')} icon="collapse" hint={t('sheets.carry.hint', { n: o.carry_cap })}>
       <div className="row wrap" style={{ gap: 6 }}>
@@ -461,7 +491,11 @@ function CarryBlock({ o }: { o: OpView }) {
         ))}
         {o.traits.length === 0 ? <span className="small muted">{t('sheets.carry.no_traits')}</span> : null}
       </div>
-      {other ? <div className="small muted">{t('sheets.carry.other', { name: other })}</div> : null}
+      {view.org.carry && !pick ? (
+        <div className="small muted">
+          {tn('sheets.carry.other', { name: otherRef ? <RefChip r={otherRef} /> : view.org.carry.name })}
+        </div>
+      ) : null}
       <div className="row wrap" style={{ marginTop: 6 }}>
         <button className="btn small" onClick={() => run({ cmd: 'carry', op: o.id, traits: keep }, t('sheets.carry.done', { name: o.name }))}>
           {pick ? t('sheets.carry.update') : t('sheets.carry.pick')}
@@ -479,16 +513,20 @@ function CarryBlock({ o }: { o: OpView }) {
 function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
   const { run, view } = useCtx();
   const [sure, setSure] = useState(false);
-  // Out on a trip with a squad: retiring waits until they are home (the engine refuses it).
   const away = awayWith(view.squads, o.id);
   return (
     <div className="row wrap">
-      <button className="btn small" onClick={() => run({ cmd: 'lock', op: o.id, locked: !o.locked }, o.locked ? t('sheets.lock.unlocked') : t('sheets.lock.locked'))}>
+      {/* 防误退役的“锁定”是操作动词，不是战斗反应 lock_on */}
+      <button
+        className="btn small"
+        data-audit-skip="verb"
+        onClick={() => run({ cmd: 'lock', op: o.id, locked: !o.locked }, o.locked ? t('sheets.lock.unlocked') : t('sheets.lock.locked'))}
+      >
         <Icon id={o.locked ? 'unlock' : 'lock'} size={14} /> {o.locked ? t('sheets.lock.unlock') : t('sheets.lock.lock')}
       </button>
       {!o.special && !o.locked && away ? (
         <span className="chip warn">
-          <Icon id="retire" size={14} /> {t('sheets.retire.away', { squad: away.name })}
+          <Icon id="retire" size={14} /> {tn('sheets.retire.away', { squad: <RefChip r={away.ref ?? squadRef(view, away.id)} /> })}
         </span>
       ) : !o.special && !o.locked ? (
         sure ? (
@@ -505,10 +543,9 @@ function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-
 export function CandidateSheet({ candidate, onClose }: { candidate: number; onClose: () => void }) {
   const { view, run, game } = useCtx();
+  const g = useGlossary();
   const c = view.candidates?.find((x) => x.id === candidate);
   const routine = useRoutine();
   const dry = useMemo(() => (c ? game.dryRun({ cmd: 'hire', candidate }) : null), [c, game, candidate]);
@@ -518,12 +555,14 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
         <p className="muted">{t('sheets.candidate.missing')}</p>
       </Page>
     );
+  const curKey = resWith('currency');
   return (
     <Page
+      selfTerm={c.ref?.term ?? `candidate.${c.id}`}
       title={
         <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {c.op.name} <Rarity r={c.op.rarity} name={c.op.rarity_name} />
-          <span className="muted small">{c.op.class_name}</span>
+          <RefChip r={c.op.class_ref ?? cardRef(g, `class.${c.op.class}`, view)} />
           {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null}
           <RoutineMarks marks={routine?.candidates.find((x) => x.id === candidate)?.marks} />
         </span>
@@ -532,15 +571,15 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
       onClose={onClose}
       aside={
         <div className="card striped">
-          <Section title={t('sheets.candidate.hire_title')} icon="hire" tone="good" hint={c.source}>
+          <Section title={t('sheets.candidate.hire_title')} icon="hire" tone="good" hint={<Said text={c.source} />}>
             <DryRunView dry={dry} />
-            <div className="row" style={{ marginTop: 10 }}>
-            <button className="btn primary" disabled={!dry?.ok} onClick={() => run({ cmd: 'hire', candidate }, t('sheets.candidate.hired', { name: c.op.name })) && onClose()}>
-              {c.cost ? t('sheets.candidate.hire_cost', { cost: c.cost }) : t('sheets.candidate.hire_free')}
-            </button>
-            <button className="btn ghost" onClick={() => run({ cmd: 'dismiss', candidate }, t('sheets.candidate.dismissed')) && onClose()}>
-              {t('sheets.candidate.dismiss')}
-            </button>
+            <div className="row wrap" style={{ marginTop: 10 }}>
+              <button className="btn primary" {...softDisabled(!dry?.ok, () => { if (run({ cmd: 'hire', candidate }, t('sheets.candidate.hired', { name: c.op.name }))) onClose(); })}>
+                {c.cost ? tn('sheets.candidate.hire_cost', { cost: <Cost cost={{ [curKey]: c.cost }} have={view.resources} /> }) : t('sheets.candidate.hire_free')}
+              </button>
+              <button className="btn ghost" onClick={() => run({ cmd: 'dismiss', candidate }, t('sheets.candidate.dismissed')) && onClose()}>
+                {t('sheets.candidate.dismiss')}
+              </button>
             </div>
           </Section>
         </div>
@@ -551,15 +590,15 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
   );
 }
 
-// ---------------------------------------------------------------------------
-
 export function DistrictSheet({ district, onClose }: { district: number; onClose: () => void }) {
-  const { game, view, open } = useCtx();
+  const { game, view } = useCtx();
+  const g = useGlossary();
   const b = game.balance;
   const d = view.districts.find((x) => x.id === district)!;
   return (
     <Page
       title={d.name}
+      selfTerm={d.ref?.term ?? `district.${d.id}`}
       icon="trust"
       onClose={onClose}
       aside={
@@ -570,9 +609,7 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
           <Section title={t('sheets.district.tiles')} icon="map" hint={`${d.owned}/${d.total}`}>
             <div className="row wrap" style={{ gap: 4 }}>
               {d.tiles.map((i) => (
-                <button key={i} className={'btn small' + (view.tiles[i]!.owned ? '' : ' ghost')} onClick={() => open({ kind: 'tile', tile: i })}>
-                  {view.tiles[i]!.label}
-                </button>
+                <TileLink key={i} tile={i} />
               ))}
             </div>
           </Section>
@@ -591,11 +628,13 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
         {d.unhoused ? <b className="bad">{t('sheets.district.unhoused', { n: d.unhoused })}</b> : null}
       </div>
       <div className="trait">
-        <div className="row small">
-          <Icon id={d.flavor.icon} size={14} /> {tn('sheets.district.flavor', { name: <b>{d.flavor.name}</b> })}
+        <div className="row wrap small" style={{ gap: 6 }}>
+          {tn('sheets.district.flavor', { name: <RefChip r={d.flavor.ref ?? cardRef(g, `trait.${d.flavor.id}`, view)} /> })}
           <span className="faint">{t('sheets.district.flavor_hint')}</span>
         </div>
-        <div className="tiny muted">{d.flavor.desc}</div>
+        <div className="tiny muted">
+          <Said text={d.flavor.desc} segs={d.flavor.desc_segs} />
+        </div>
       </div>
 
       <Section title={<Term id="word.trust">{t('sheets.district.trust', { n: d.trust })}</Term>} icon="trust" tone="good" hint={t('sheets.district.trust_hint', { n: d.trust_target })}>
@@ -615,59 +654,60 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
         ) : null}
       </Section>
 
-      {/* A fixed map where talent does not build up (the tutorial) has nothing to show here. */}
       {view.pace && d.talent.every((tl) => !tl.rate && !tl.pct) ? null : (
-      <Section title={t('sheets.district.talent')} icon="talent" hint={d.training_bp ? t('sheets.district.training', { pct: d.training_bp / 100 }) : undefined}>
-        <div className="stack" style={{ gap: 6 }}>
-          {d.talent.map((tl) => (
-            <div key={tl.prof}>
-              <div className="row small">
-                <Icon id={tl.icon} size={14} />
-                <span>{tl.name}</span>
-                <span className="faint tiny">
-                  {t('sheets.district.jobs', { workers: tl.workers, jobs: tl.jobs })}
-                  {tl.instructors ? t('sheets.district.instructors', { n: tl.instructors }) : ''}
-                </span>
-                <span className="grow" />
-                <span className="num tiny">
-                  {tl.pct}%{tl.eta_hours !== null ? t('sheets.district.eta', { h: tl.eta_hours }) : ''}
-                </span>
+        <Section title={t('sheets.district.talent')} icon="talent" hint={d.training_bp ? t('sheets.district.training', { pct: d.training_bp / 100 }) : undefined}>
+          <div className="stack" style={{ gap: 6 }}>
+            {d.talent.map((tl) => (
+              <div key={tl.prof}>
+                <div className="row wrap small" style={{ gap: 6 }}>
+                  <RefChip r={tl.ref ?? cardRef(g, `profession.${tl.prof}`, view)} />
+                  <span className="faint tiny">
+                    {t('sheets.district.jobs', { workers: tl.workers, jobs: tl.jobs })}
+                    {tl.instructors ? t('sheets.district.instructors', { n: tl.instructors }) : ''}
+                  </span>
+                  <span className="grow" />
+                  <span className="num tiny">
+                    {tl.pct}%{tl.eta_hours !== null ? t('sheets.district.eta', { h: tl.eta_hours }) : ''}
+                  </span>
+                </div>
+                <Bar value={tl.pct} max={100} tone="warn" />
               </div>
-              <Bar value={tl.pct} max={100} tone="warn" />
-            </div>
-          ))}
-        </div>
-      </Section>
+            ))}
+          </div>
+        </Section>
       )}
     </Page>
   );
 }
 
 function DistrictPriority({ d }: { d: DistrictView }) {
-  const { run } = useCtx();
+  const { view, run } = useCtx();
+  const g = useGlossary();
   const [prio, setPrio] = useState<string[]>(d.priority);
-  const profName = (id: string) => d.talent.find((t) => t.prof === id)?.name ?? id;
   const prioDirty = JSON.stringify(prio) !== JSON.stringify(d.priority);
   return (
     <Section title={t('sheets.priority.title')} icon="priority" hint={t('sheets.priority.hint')}>
       <div className="stack" style={{ gap: 3 }}>
-        {prio.map((p, k) => (
-          <div key={p} className="row small">
-            <span className="num faint">{k + 1}</span>
-            <span className="grow">{profName(p)}</span>
-            <button
-              className="btn small ghost"
-              disabled={k === 0}
-              onClick={() => {
-                const n = [...prio];
-                [n[k - 1], n[k]] = [n[k]!, n[k - 1]!];
-                setPrio(n);
-              }}
-            >
-              ↑
-            </button>
-          </div>
-        ))}
+        {prio.map((p, k) => {
+          const pr = d.talent.find((tl) => tl.prof === p)?.ref ?? cardRef(g, `profession.${p}`, view);
+          return (
+            <div key={p} className="row small">
+              <span className="num faint">{k + 1}</span>
+              <span className="grow">{pr ? <RefChip r={pr} /> : p}</span>
+              <button
+                className="btn small ghost"
+                disabled={k === 0}
+                onClick={() => {
+                  const n = [...prio];
+                  [n[k - 1], n[k]] = [n[k]!, n[k - 1]!];
+                  setPrio(n);
+                }}
+              >
+                ↑
+              </button>
+            </div>
+          );
+        })}
       </div>
       {prioDirty ? (
         <button className="btn small primary" style={{ marginTop: 6 }} onClick={() => run({ cmd: 'set_priority', district: d.id, priority: prio }, t('sheets.priority.saved'))}>
@@ -679,7 +719,8 @@ function DistrictPriority({ d }: { d: DistrictView }) {
 }
 
 function DistrictPolicy({ d }: { d: DistrictView }) {
-  const { game, run } = useCtx();
+  const { game, view, run } = useCtx();
+  const g = useGlossary();
   const [dry, setDry] = useState<{ id: string | null; r: DryRun } | null>(null);
   return (
     <Section title={t('sheets.policy.title')} icon="policy" tone="hazard" hint={d.policy_unlocked ? (d.policy ? t('sheets.policy.set') : t('sheets.policy.open')) : (d.policy_options?.find((p) => p.reason)?.reason ?? t('sheets.policy.locked', { n: game.balance.trust_policy }))}>
@@ -687,13 +728,19 @@ function DistrictPolicy({ d }: { d: DistrictView }) {
         {(d.policy_options ?? []).map((p) => (
           <button
             key={p.id}
-            disabled={!p.available && d.policy !== p.id}
-            onClick={() => setDry({ id: d.policy === p.id ? null : p.id, r: game.dryRun({ cmd: 'set_policy', district: d.id, policy: d.policy === p.id ? null : p.id }) })}
+            {...softDisabled(!p.available && d.policy !== p.id, () =>
+              setDry({ id: d.policy === p.id ? null : p.id, r: game.dryRun({ cmd: 'set_policy', district: d.id, policy: d.policy === p.id ? null : p.id }) }),
+            )}
             className={'list-item' + (d.policy === p.id ? ' selected' : '')}
           >
             <div className="grow">
-              <b>{p.name}</b> {d.policy === p.id ? <span className="chip good">{t('sheets.policy.active')}</span> : null}
-              <div className="small muted">{p.desc}</div>
+              <div className="row wrap" style={{ gap: 6 }}>
+                <RefChip r={p.ref ?? cardRef(g, `policy.${p.id}`, view)} />
+                {d.policy === p.id ? <span className="chip good">{t('sheets.policy.active')}</span> : null}
+              </div>
+              <div className="small muted">
+                <Said text={p.desc} />
+              </div>
               {!p.available && p.reason ? <div className="tiny faint">{p.reason}</div> : null}
             </div>
           </button>
@@ -718,10 +765,9 @@ const RARITY_FLOORS: [number | null, string][] = [
   [3, 'SSR'],
 ];
 
-/** 定制招募: spend this district's residents on a candidate of your choosing. */
 function DistrictCustomize({ d }: { d: DistrictView }) {
   const { game, run, view } = useCtx();
-  // Only rendered while custom recruiting is unlocked (the block is there).
+  const g = useGlossary();
   const cz = d.customize!;
   const [prof, setProf] = useState<string | null>(null);
   const [cls, setCls] = useState<string | null>(null);
@@ -744,7 +790,7 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
   return (
     <Section title={t('sheets.customize.title')} icon="candidate" hint={hint}>
       {!cz.unlocked ? (
-        <div className="small muted">{t('sheets.customize.locked_hint', { hint: cz.hint })}</div>
+        <div className="small muted">{tn('sheets.customize.locked_hint', { hint: <Said text={cz.hint} segs={cz.hint_segs} /> })}</div>
       ) : cz.options.length === 0 ? (
         <div className="small muted">{t('sheets.customize.no_workers')}</div>
       ) : (
@@ -753,17 +799,18 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
             {cz.options.map((o) => (
               <button
                 key={o.prof}
-                disabled={!o.ok}
-                className={'list-item' + (opt?.prof === o.prof ? ' selected' : '')}
-                onClick={() => {
+                {...softDisabled(!o.ok, () => {
                   setProf(o.prof);
                   setCls(null);
                   setLock(null);
-                }}
+                })}
+                className={'list-item' + (opt?.prof === o.prof ? ' selected' : '')}
               >
-                <Icon id={o.prof_icon} size={18} />
                 <div className="grow">
-                  <b>{o.prof_name}</b> <span className="small muted">{t('sheets.customize.workers', { n: o.workers })}</span>
+                  <div className="row wrap" style={{ gap: 6 }}>
+                    <RefChip r={o.prof_ref ?? cardRef(g, `profession.${o.prof}`, view)} />
+                    <span className="small muted">{t('sheets.customize.workers', { n: o.workers })}</span>
+                  </div>
                   <div className="tiny faint">{o.reason ?? t('sheets.customize.yields', { classes: o.classes.map((c) => c.name).join(' / ') })}</div>
                 </div>
               </button>
@@ -791,7 +838,7 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
                 .filter((c) => !c.ok && c.reason)
                 .map((c) => (
                   <div key={c.id} className="tiny faint">
-                    {t('sheets.customize.class_reason', { name: c.name, reason: c.reason ?? '' })}
+                    {tn('sheets.customize.class_reason', { name: <RefChip r={c.ref ?? cardRef(g, `class.${c.id}`, view)} />, reason: c.reason ?? '' })}
                   </div>
                 ))}
             </div>
@@ -804,12 +851,13 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
               <button className={'list-item' + (lock === null ? ' selected' : '')} onClick={() => setLock(null)}>
                 <div className="grow small">{t('sheets.customize.any_trait')}</div>
               </button>
-              {klass.traits.map((t) => (
-                <button key={t.id} className={'list-item' + (lock === t.id ? ' selected' : '')} onClick={() => setLock(t.id)}>
-                  <Icon id={t.icon} size={16} />
+              {klass.traits.map((tr) => (
+                <button key={tr.id} className={'list-item' + (lock === tr.id ? ' selected' : '')} onClick={() => setLock(tr.id)}>
                   <div className="grow">
-                    <b className="small">{t.name}</b>
-                    <div className="tiny muted">{t.desc}</div>
+                    <RefChip r={tr.ref ?? cardRef(g, `trait.${tr.id}`, view)} />
+                    <div className="tiny muted">
+                      <Said text={tr.desc} segs={tr.desc_segs} />
+                    </div>
                   </div>
                 </button>
               ))}
@@ -850,12 +898,9 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
   );
 }
 
-// ---------------------------------------------------------------------------
-
 export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => void }) {
   const { view, open, run, setPlan, game } = useCtx();
   const s = view.squads.find((x) => x.id === squad)!;
-  // The squad's own standing route run laps ahead (as if taken up now).
   const own = loopAnchors(s);
   const loop = loopRoute(s);
   const laps = useMemo(() => (own.length ? (game.previewSortie(squad, own, true).laps ?? null) : null), [game, squad, view.revision, s.trips]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -864,6 +909,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
   return (
     <Page
       title={s.name}
+      selfTerm={s.ref?.term ?? `squad.${s.id}`}
       icon="squad"
       onClose={onClose}
       aside={trip ? <TripBlock squad={squad} /> : undefined}
@@ -879,15 +925,17 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
                 o={o}
                 onClick={() => open({ kind: 'op', op: id })}
                 right={
-                  !edit ? null : <span
-                    className="btn small ghost"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      run({ cmd: 'set_squad', squad, members: lineupOf(s).filter((m) => m !== id) }, lineupNote(s, t('sheets.assign.left', { op: o.name, squad: s.name })));
-                    }}
-                  >
-                    {t('sheets.squad.remove')}
-                  </span>
+                  !edit ? null : (
+                    <span
+                      className="btn small ghost"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        run({ cmd: 'set_squad', squad, members: lineupOf(s).filter((m) => m !== id) }, lineupNote(s, t('sheets.assign.left', { op: o.name, squad: s.name })));
+                      }}
+                    >
+                      {t('sheets.squad.remove')}
+                    </span>
+                  )
                 }
               />
             ) : null;
@@ -901,11 +949,25 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
       </Section>
       {shows(view, 'routes') ? (
         <Section title={t('sheets.squad.route')} icon="route" tone="elec" hint={t('sheets.squad.trips', { n: s.trips })}>
-          <div className="small">{loop.length
-              ? loop.map((i) => view.tiles[i]!.label).join(' → ')
+          <div className="row wrap small" style={{ gap: 4 }}>
+            {loop.length
+              ? loop.map((i, k) => (
+                  <span key={i}>
+                    {k > 0 ? ' → ' : null}
+                    <TileLink tile={i} />
+                  </span>
+                ))
               : s.parked?.length
-                ? t('sheets.squad.parked', { route: s.parked.map((i) => view.tiles[i]!.label).join(' → ') })
-                : t('sheets.squad.no_route')}</div>
+                ? tn('sheets.squad.parked', {
+                    route: s.parked.map((i, k) => (
+                      <span key={i}>
+                        {k > 0 ? ' → ' : null}
+                        <TileLink tile={i} />
+                      </span>
+                    )),
+                  })
+                : t('sheets.squad.no_route')}
+          </div>
           <LapsLine laps={laps} view={view} />
           <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
             <button className="btn small" onClick={() => startPlan(setPlan, s)} disabled={!s.members.length}>
@@ -925,6 +987,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
 
 function TripBlock({ squad }: { squad: number }) {
   const { view, now, open, game } = useCtx();
+  const g = useGlossary();
   const s = view.squads.find((x) => x.id === squad)!;
   const trip = (s.last ?? s.running)!;
   return (
@@ -932,8 +995,8 @@ function TripBlock({ squad }: { squad: number }) {
       <div className="list">
         {trip.results.map((r) => (
           <div key={r.tile} className="list-item small">
-            <span className={r.outcome === 'victory' ? 'good' : 'bad'}>{r.label}</span>
-            <span className="grow">{OUTCOME_NAMES[r.outcome]}</span>
+            <TileLink r={r.tile_ref} tile={r.tile} />
+            <span className={'grow ' + (r.outcome === 'victory' ? 'good' : 'bad')}>{OUTCOME_NAMES[r.outcome]}</span>
             <button
               className="btn small ghost"
               onClick={() => open({ kind: 'report', title: `${s.name} · ${r.label}`, load: () => game.tripBattle(squad, r.tile) ?? (r.report !== null ? game.report(r.report) : null) })}
@@ -945,18 +1008,15 @@ function TripBlock({ squad }: { squad: number }) {
         {trip.results.length === 0 ? <div className="empty">{t('sheets.trip.patrol_only')}</div> : null}
       </div>
       <PassedLine passed={trip.passed} label={t('sheets.trip.passed')} />
-      <div className="row wrap small" style={{ gap: 10, marginTop: 6 }}>
+      <div className="row wrap small" style={{ gap: 8, marginTop: 6 }}>
         <span className="muted">{t('sheets.trip.loot')}</span>
-        {resKeys().filter((k) => (trip.loot[k] ?? 0) > 0).map((k) => (
-          <span key={k} className="res-item">
-            <Icon id={resIcon(k)} size={14} />
-            {resName(k)} <span className="num">{trip.loot[k]}</span>
-          </span>
-        ))}
+        {resKeys()
+          .filter((k) => (trip.loot[k] ?? 0) > 0)
+          .map((k) => (
+            <RefChip key={k} r={resRef(k)} n={trip.loot[k]} />
+          ))}
         {trip.drops.map((d, k) => (
-          <span key={k} className="chip">
-            {d}
-          </span>
+          <RefChip key={k} r={trip.drops_refs?.[k] ?? cardRef(g, `equip.${d}`, view)} />
         ))}
       </div>
     </Section>
@@ -965,6 +1025,7 @@ function TripBlock({ squad }: { squad: number }) {
 
 export function TideSheet({ onClose }: { onClose: () => void }) {
   const { game, view } = useCtx();
+  const g = useGlossary();
   const b = game.balance;
   return (
     <Page title={t('sheets.tide.title', { h: b.tide_horizon / 3600 })} icon="tide" onClose={onClose}>
@@ -974,7 +1035,10 @@ export function TideSheet({ onClose }: { onClose: () => void }) {
       <TideRows rows={view.tide} />
       {view.modifier ? (
         <div className="small muted">
-          {t('sheets.tide.modifier', { name: view.modifier[1], desc: view.modifier[2] })}
+          {tn('sheets.tide.modifier', {
+            name: <RefChip r={view.modifier_ref ?? cardRef(g, `modifier.${view.modifier[0]}`, view)} />,
+            desc: <Said text={view.modifier[2]} />,
+          })}
         </div>
       ) : null}
     </Page>
