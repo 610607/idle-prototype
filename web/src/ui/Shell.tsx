@@ -440,12 +440,12 @@ function usePendingAct(): (p: PendingView) => void {
     }
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
     else if (p.kind === 'route') {
-      if (p.tile !== undefined) flyToTile(p.tile);
-      else {
-        const sqId = p.text_segs?.find((seg) => seg.ref?.kind === 'squad')?.ref?.id;
-        const s = (sqId !== undefined ? view.squads.find((x) => String(x.id) === sqId) : undefined) ?? view.squads.find((x) => p.text.startsWith(x.name));
-        if (s) startPlan(setPlan, s);
-      }
+      // The squad named in the line (by its reference, else by the name it starts with) gets a route;
+      // without one, look at the tile.
+      const sqId = p.text_segs?.find((seg) => seg.ref?.kind === 'squad')?.ref?.id;
+      const s = (sqId !== undefined ? view.squads.find((x) => String(x.id) === sqId) : undefined) ?? view.squads.find((x) => p.text.startsWith(x.name));
+      if (s) startPlan(setPlan, s);
+      else if (p.tile !== undefined) flyToTile(p.tile);
     } else if (p.tile !== undefined) flyToTile(p.tile);
   };
 }
