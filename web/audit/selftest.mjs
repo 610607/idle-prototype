@@ -511,21 +511,32 @@ try {
   await lensKey.click();
   expect('街区镜头的图例使用底座图', await legend.count() === 1);
   await seals.p.locator('.map-zoom button').first().click();
-  const clickSealPixel = async (x, y) => {
-    const point = await hq.locator('image').first().evaluate((sprite, [x, y]) => {
+  const clickSealPixel = async (p, seal, x, y) => {
+    const point = await seal.locator('image').first().evaluate((sprite, [x, y]) => {
       const p = new DOMPoint(sprite.x.baseVal.value + x, sprite.y.baseVal.value + y)
         .matrixTransform(sprite.ownerSVGElement.getScreenCTM());
       return { x: p.x, y: p.y };
     }, [x, y]);
-    await seals.p.mouse.click(point.x, point.y);
-    return seals.p.locator('svg.board').getAttribute('data-selected');
+    await p.mouse.click(point.x, point.y);
+    return p.locator('svg.board').getAttribute('data-selected');
   };
-  const corner = await clickSealPixel(8.5, 27.5);
-  const transparent = await clickSealPixel(5.5, 27.5);
+  const corner = await clickSealPixel(seals.p, hq, 8.5, 27.5);
+  const transparent = await clickSealPixel(seals.p, hq, 5.5, 27.5);
   const adjacent = await seals.p.locator('svg.board [data-tile][data-label="G10"]').getAttribute('data-tile');
   expect('棋盘判点：总部底座露出菱形的边角归总部，透明像素仍归邻格',
     corner === hqTile && transparent === adjacent, JSON.stringify({ corner, hqTile, transparent, adjacent }));
   await seals.ctx.close();
+
+  const overlap = await page('chapter3_eve');
+  await overlap.p.locator('.lens-key').click();
+  const coveredHq = overlap.p.locator('svg.board [data-seal="tok-hq"]');
+  await coveredHq.waitFor({ state: 'attached' });
+  await overlap.p.locator('.map-zoom button').first().click();
+  const face = await clickSealPixel(overlap.p, coveredHq, 21.5, 54.5);
+  const foreground = await overlap.p.locator('svg.board [data-tile][data-label="I11"]').getAttribute('data-tile');
+  expect('棋盘判点：前景的石地轮廓优先于被遮挡的底座',
+    face === foreground, JSON.stringify({ face, foreground }));
+  await overlap.ctx.close();
 } finally {
   await browser.close();
   await server.close();

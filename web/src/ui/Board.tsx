@@ -400,13 +400,40 @@ export function Board() {
     selectTile(selectedTile === tile.i ? null : tile.i);
   };
 
-  /** The tile under a screen point: front to back, a tile's seal, diamond or the upper body of what
+  const districtGround: { tile: TileView; base: string; cx: number; cy: number }[] = [];
+  const bodyAt = (x: TileView, cx: number, cy: number, mx: number, my: number) => {
+    const piece = drawnPiece(x);
+    return piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building')
+      && pieceHit(pieceSprites(piece.kind, piece.icon, piece.bust), cx, cy, mx, my);
+  };
+
+  /** The tile under a screen point: front to back, a tile's ground or the upper body of what
    *  stands on it (a tap on a building's roof is a tap on its tile). */
   const pick = (clientX: number, clientY: number): TileView | null => {
     const svg = svgRef.current;
     const m = svg?.getScreenCTM();
     if (!svg || !m) return null;
     const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+    if (dlens) {
+      let body: TileView | undefined;
+      for (let k = shown.length - 1; k >= 0; k--) {
+        const x = shown[k]!;
+        if (bodyAt(x, ...seat(x), p.x, p.y)) {
+          body = x;
+          break;
+        }
+      }
+      if (body && (plan || body.i !== selectedTile)) return body;
+      for (let k = districtGround.length - 1; k >= 0; k--) {
+        const { tile, base, cx, cy } = districtGround[k]!;
+        if (slabHit(base, cx, cy, p.x, p.y)) return tile;
+      }
+      for (let k = shown.length - 1; k >= 0; k--) {
+        const x = shown[k]!;
+        if (onDiamond(p.x, p.y, ...seat(x))) return x;
+      }
+      return body ?? null;
+    }
     // Everything under the point, front to back. What has thinned out to show the ground behind
     // it (`veiled`, our buildings under the 行军镜头) does not take a tap on its upper body.
     // The middle of a tile's ground always belongs to that tile, whatever stands in front of it.
@@ -418,11 +445,9 @@ export function Board() {
     for (let k = shown.length - 1; k >= 0; k--) {
       const x = shown[k]!;
       const [cx, cy] = seat(x);
-      const piece = drawnPiece(x);
-      const seal = drawnSeal(x, piece);
-      if ((seal && slabHit(seal, cx, cy, p.x, p.y)) || onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
+      if (onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
       // what stands on it takes the tap only where it really paints (IsoPieces `pieceHit`)
-      else if (piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building') && pieceHit(pieceSprites(piece.kind, piece.icon, piece.bust), cx, cy, p.x, p.y)) hits.push({ x, body: true });
+      else if (bodyAt(x, cx, cy, p.x, p.y)) hits.push({ x, body: true });
     }
     const first = hits[0];
     // 点穿: a tap on the upper body of the tile already selected goes through to the ground behind.
@@ -808,6 +833,7 @@ export function Board() {
     const look = slabLook(x, dHex, dlens);
     const token = seal ? slab({ base: seal, former: look.former, lit: look.lit }) : null;
     const s = token ?? slab(look);
+    if (dlens && s) districtGround.push({ tile: x, base: token && seal ? seal : look.base, cx, cy });
     const hidden = hiddenTile(x);
     ground.push(
       // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.

@@ -200,7 +200,10 @@ export function slab(look: SlabLook): { url: string; dx: number; dy: number; w: 
 
 export function slabHit(base: string, cx: number, cy: number, mx: number, my: number): boolean {
   const s = slab({ base });
-  return s !== null && opaqueAt(s.url, mx - Math.round(cx + s.dx), my - Math.round(cy + s.dy), s.w, s.h);
+  if (!s) return false;
+  const x = mx - Math.round(cx + s.dx);
+  const y = my - Math.round(cy + s.dy);
+  return x >= 0 && x < s.w && y >= 0 && y < s.h && opaqueAt(s.url, x, y, s.w, s.h);
 }
 
 /** Which part of a diamond an overlay paints. */
