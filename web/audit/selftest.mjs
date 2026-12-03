@@ -130,6 +130,32 @@ try {
   expect('1 看得清：浅底没登记成纸', has(fs, 'contrast', (f) => f.kind === 'surface' && f.where.includes('div')) && !has(clean, 'contrast', (f) => f.kind === 'surface'));
   await p.evaluate(() => document.getElementById('audit-bad-s').remove());
 
+  const inlineLooks = await p.evaluate(() => {
+    const looks = ['ref-chip', 'tile-chip', 'tag', 'rx-chip', 'rx-chip unseen second', 'ref-chip doc-chip', 'ref-chip bad'];
+    const box = document.createElement('div');
+    box.id = 'audit-inline-contrast';
+    box.className = 'card flat';
+    Object.assign(box.style, { position: 'fixed', left: '20px', top: '120px', width: '250px', padding: '8px', zIndex: 999 });
+    box.innerHTML = looks.map((look) => `<span class="prose-ref"><span class="chip ${look}"><span class="chip-name">巡检正文牌</span></span></span>`).join(' ')
+      + ' <span class="chip rx-chip unseen"><span class="chip-name">巡检结构牌</span></span>';
+    document.body.appendChild(box);
+    const chips = [...box.querySelectorAll('.prose-ref > .chip')];
+    const fill = getComputedStyle(chips[0]).backgroundColor;
+    return {
+      sharedPalette: chips.every((el) => getComputedStyle(el).color === getComputedStyle(box).color && getComputedStyle(el).backgroundColor === fill),
+      structuredInk: getComputedStyle(box.lastElementChild).color,
+    };
+  });
+  const goodInline = await scan(p);
+  const stInline = await p.addStyleTag({ content: '#audit-inline-contrast .prose-ref > .unseen { color: #a89c86; }' });
+  const badInline = await scan(p);
+  const inlineFinding = (f) => f.text === '巡检正文牌';
+  expect('1 正文牌各变体用正文墨色，浅底浅字会被报出', inlineLooks.sharedPalette && inlineLooks.structuredInk === 'rgb(168, 156, 134)'
+    && !has(goodInline, 'contrast', inlineFinding)
+    && has(badInline, 'contrast', (f) => inlineFinding(f) && f.where.includes('unseen') && f.ratio < 3));
+  await stInline.evaluate((e) => e.remove());
+  await p.locator('#audit-inline-contrast').evaluate((e) => e.remove());
+
   // 2 点得到：一条不透明的横条盖在导航键上（点不到），一条点得穿的盖在上面（看不见）
   await p.evaluate(() => {
     const k = document.querySelector('.navkeys .nav-key').getBoundingClientRect();

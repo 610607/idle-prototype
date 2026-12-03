@@ -1540,23 +1540,22 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .chip.tag.compact::after, .chip.tag.dot::after { content: none; }
 /* 反应牌: the same plate, dark with gold lettering and a ✦ in front */
 .chip.rx-chip { background: #1b1712; color: var(--gold); padding-left: 0; box-shadow: inset 0 1px 0 #4d4438; }
-.chip.rx-chip::before { content: '\2726'; flex: none; padding-left: 6px; color: var(--gold); }
+.chip.rx-chip::before { content: '\2726'; flex: none; padding-left: 6px; }
 .chip.rx-chip.compact { padding-right: 4px; }
 .chip.rx-chip .chip-ico { margin-left: 2px; }
 .chip.rx-chip.unseen { color: #a89c86; }
-.chip.rx-chip.unseen::before { color: #a89c86; }
 /* 第二段反应 (a row research added, reading a card): the same plate with two ✦ */
 .chip.rx-chip.second::before { content: '\2726\2726'; letter-spacing: -3px; padding-right: 3px; }
 /* a doctrine named on a row or inline */
 .chip.doc-chip { background: #cdb98c; color: var(--ink); }
 .chip.ref-chip.bad { background: var(--seal); color: var(--seal-ink); }
-.prose-ref > .chip {
+.prose-ref > .chip:is(.ref-chip, .tile-chip, .tag, .rx-chip) {
   color: inherit; font-size: inherit; font-weight: inherit;
   border-color: color-mix(in srgb, currentColor 25%, transparent);
   background: var(--prose-chip-fill);
   box-shadow: none;
 }
-.prose-ref > .chip .num, .prose-ref > .chip.rx-chip::before { color: inherit; font-size: inherit; }
+.prose-ref > .chip .num { color: inherit; font-size: inherit; }
 .prose-ref > .chip .chip-ico { background: color-mix(in srgb, currentColor 12%, transparent); }
 .codex-row.off { opacity: 0.55; }
 .plan-boost { background: #355e39; color: #f6eed9; }
