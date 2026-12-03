@@ -498,6 +498,7 @@
   "term.rumor": "传闻：{text}",
   "term.rx_unknown": "未知反应 ？",
   "common.cost.free": "免费",
+  "common.cost.shortfall": "还缺",
   "common.delta.empty": "没有可见的变化。",
   "common.dry.irreversible": "这一步改变地图形状，做了就不能撤回。",
   "common.page.back": "返回",
