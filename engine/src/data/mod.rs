@@ -26,7 +26,7 @@ pub use board::board;
 
 use sentence::{Check, Sentence, When, Who};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 // ---------------------------------------------------------------------------
@@ -2250,16 +2250,32 @@ fn load() -> Content {
             m.unlocks = start.profile.clone();
         }
     }
+    // Which skills trigger on their own (reactive) rather than on orders: the skill slots of a
+    // definition are split by it.
+    let reactive_ids: BTreeSet<&str> = skills
+        .iter()
+        .filter(|s| s.passive())
+        .map(|s| s.id.as_str())
+        .collect();
+    let reactive = |id: &str| reactive_ids.contains(id);
     let mut table = defs::table(
         classes
             .iter()
-            .map(|x| ("class", defs::of_class(x)))
-            .chain(enemies.iter().map(|x| ("enemy", defs::of_enemy(x))))
-            .chain(defenders.iter().map(|x| ("defender", defs::of_defender(x))))
+            .map(|x| ("class", defs::of_class(x, &reactive)))
+            .chain(
+                enemies
+                    .iter()
+                    .map(|x| ("enemy", defs::of_enemy(x, &reactive))),
+            )
+            .chain(
+                defenders
+                    .iter()
+                    .map(|x| ("defender", defs::of_defender(x, &reactive))),
+            )
             .chain(
                 facilities
                     .iter()
-                    .map(|x| ("facility", defs::of_facility(x))),
+                    .map(|x| ("facility", defs::of_facility(x, &reactive))),
             )
             .chain(std::iter::once(("building", defs::housing())))
             .chain(world.equipment.iter().map(|x| ("equip", defs::of_equip(x))))
@@ -2704,35 +2720,34 @@ pub fn validate() -> Vec<String> {
         }
     };
     for cl in c.classes.values() {
-        for s in &cl.skills {
-            skill(s, &cl.id, &mut errs);
-        }
         for t in cl.trait_pool.iter().chain(cl.fixed_traits.iter()) {
             trait_ok(t, &cl.id, &mut errs);
         }
-        gambits(&cl.gambits, &cl.id, &mut errs);
-        for g in &cl.gambits {
-            if let Act::Skill { skill: s } = &g.act {
-                if !cl.skills.contains(s) {
-                    errs.push(format!("{}: gambit skill {s} not in class skills", cl.id));
-                }
+    }
+    // Skills live in the skill slots of every definition; listed orders use only its own.
+    for d in c.defs.values() {
+        let own: Vec<&String> = d.skills().collect();
+        for (i, s) in own.iter().enumerate() {
+            skill(s, &d.id, &mut errs);
+            if own[..i].contains(s) {
+                errs.push(format!("{}: skill {s} listed twice", d.id));
             }
         }
-    }
-    for e in c.enemies.values() {
-        for s in &e.skills {
-            skill(s, &e.id, &mut errs);
+        for slot in &d.slots {
+            if slot.is_skill() && slot.content.len() != slot.count as usize {
+                errs.push(format!(
+                    "{}: skill slot count does not match its skills",
+                    d.id
+                ));
+            }
         }
-    }
-    for d in c.defenders.values() {
-        for s in &d.skills {
-            skill(s, &d.id, &mut errs);
-        }
-        gambits(&d.gambits, &d.id, &mut errs);
-        for g in &d.gambits {
-            if let Act::Skill { skill: s } = &g.act {
-                if !d.skills.contains(s) {
-                    errs.push(format!("{}: gambit skill {s} not in its skills", d.id));
+        if let Some(defs::Orders::Listed(gs)) = d.fighter.as_ref().map(|f| &f.orders) {
+            gambits(gs, &d.id, &mut errs);
+            for g in gs {
+                if let Act::Skill { skill: s } = &g.act {
+                    if !own.contains(&s) {
+                        errs.push(format!("{}: gambit skill {s} not in its skills", d.id));
+                    }
                 }
             }
         }
@@ -3069,6 +3084,48 @@ mod tests {
         }
         for id in c.defenders.keys() {
             assert!(c.defs[id].has_tag(defs::cat::MILITIA));
+        }
+    }
+
+    #[test]
+    fn skill_slots_read_back_as_the_listed_skills() {
+        // Every definition that can fight: its skill slots, slot by slot, are the skill list its
+        // content wrote, in that order; the active skills sit in active slots and the reactive in
+        // reactive ones; operatives have one gear slot and nothing else has any.
+        let c = content();
+        let listed: Vec<(&str, &Vec<String>)> = c
+            .classes
+            .values()
+            .map(|x| (x.id.as_str(), &x.skills))
+            .chain(c.enemies.values().map(|x| (x.id.as_str(), &x.skills)))
+            .chain(c.defenders.values().map(|x| (x.id.as_str(), &x.skills)))
+            .chain(
+                c.facilities
+                    .iter()
+                    .filter_map(|f| f.fixture.as_ref().map(|x| (f.id.as_str(), &x.skills))),
+            )
+            .collect();
+        assert!(!listed.is_empty());
+        for (id, old) in listed {
+            let d = &c.defs[id];
+            assert!(d.fighter.is_some(), "{id}");
+            let slots: Vec<&String> = d.skills().collect();
+            assert_eq!(slots, old.iter().collect::<Vec<_>>(), "{id}");
+            for slot in d.slots.iter().filter(|s| s.is_skill()) {
+                let reactive = slot.kind == defs::SlotKind::Reactive;
+                assert_eq!(slot.count as usize, slot.content.len(), "{id}");
+                for s in &slot.content {
+                    assert_eq!(c.skills[s].passive(), reactive, "{id}: {s}");
+                }
+            }
+        }
+        for d in c.defs.values() {
+            let gear = if d.has_tag(defs::cat::OPERATIVE) {
+                1
+            } else {
+                0
+            };
+            assert_eq!(d.gear_slots(), gear, "{}", d.id);
         }
     }
 
