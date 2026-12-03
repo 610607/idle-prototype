@@ -2,6 +2,14 @@
    棋盘背景是煤黑暗场 (#13110f)，界面是暗石与羊皮纸两种表面（各带一组墨色），强调色为朱砂与骨白；
    九宫格贴图按整数像素放大，硬边、实色偏移投影，不带圆角、毛玻璃或蓝紫大色块。 */
 :root {
+  --chip-height: 24px;
+  --chip-compact-height: 22px;
+  --chip-prose-gap: 4px;
+  --chip-prose-punctuation-gap: 2px;
+  --chip-prose-line-edge: 4px;
+  --chip-row-gap: 6px;
+  --chip-row-line-gap: 8px;
+  --chip-font-size: 12px;
   /* 层级表（docs/design-v2-ui.md 第十三节）：z-index 只从这里取，别处不写数字（巡检会拦）。
      从下往上：棋盘 → 棋盘上的常驻控件 → 面板（盖在地图上的页面）→ 通知（横幅、提示条）→
      顶栏底栏和导航（栏里的弹层跟着栏，在栏里再抬高一格）→ 对话框 → 词条卡 → 调试界面。 */
@@ -210,7 +218,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 900; let
 .bad { color: var(--bad); }
 .warn { color: var(--warn); }
 .rift { color: var(--rift); }
-.row { display: flex; align-items: center; gap: 8px; }
+.row { display: flex; align-items: center; gap: var(--chip-row-gap); }
 .wrap { flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
@@ -1358,27 +1366,22 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .tag-io { min-width: 0; }
 .pass-item, .passed-line { min-width: 0; }
 /* 守城时入场: under 给守军 / 给敌人 / 另有效果, each building (where it stands, its plate) and what it brings */
-.muster { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.muster { display: flex; flex-direction: column; gap: var(--chip-row-line-gap); min-width: 0; }
 .muster-group { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
 .muster-head { white-space: nowrap; }
-.muster-items { display: grid; gap: 4px; min-width: 0; }
-.muster-item, .surge-entry { gap: 4px; white-space: nowrap; }
-.muster .muster-item .chip { height: 26px; }
+.muster-items { display: grid; gap: var(--chip-row-line-gap); min-width: 0; }
+.muster-item, .surge-entry { white-space: nowrap; }
 .muster-item .tile-chip, .muster-item > :last-child { flex: none; }
 .muster-item > .ref-chip { min-width: 0; }
 .muster-item .ref-chip > .chip-name { overflow: hidden; text-overflow: ellipsis; }
 .muster-item, .defend-line, .defend-gives { min-width: 0; }
-.chip.ref-chip, .chip.tile-chip {
-  position: relative; height: 24px; gap: 4px; padding: 0 6px; font-size: 12px; font-weight: 900;
-  cursor: pointer; background: var(--bone-hi); color: var(--ink); border: 2px solid var(--edge);
-  vertical-align: -2px; max-width: 100%;
-}
+.chip.ref-chip, .chip.tile-chip { position: relative; cursor: pointer; max-width: 100%; }
 .chip.ref-chip:has(> .chip-ico) { padding-left: 0; }
-.chip.ref-chip .chip-ico { width: 20px; height: 20px; }
 .chip.ref-chip.compact { padding: 0; }
 .chip.ref-chip.compact:has(> .num) { padding-right: 5px; }
+.chip.ref-chip.compact::after, .chip.tile-chip.compact::after { content: ''; position: absolute; inset: -3px; }
 .chip.ref-chip.off { opacity: 0.6; }
-.chip.dist-chip { gap: 5px; padding-left: 5px; }
+.chip.dist-chip { padding-left: 5px; }
 .chip-swatch { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--edge); display: inline-block; }
 .chip.ref-chip:focus-visible, .chip.tile-chip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
 .term { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--ink-3); }
@@ -1387,7 +1390,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .term-card { width: 100%; max-width: 420px; max-height: 60vh; display: flex; flex-direction: column; min-height: 0; animation: line-in 0.18s steps(3) both; }
 .term-head { display: flex; align-items: center; gap: 8px; padding: 0 0 6px; border-bottom: 2px solid var(--line-2); }
 .term-head b { font-size: 17px; font-weight: 900; }
-.term-kind { flex: none; font-size: 11.5px; font-weight: 900; color: var(--bad); border: 2px solid currentColor; padding: 0 4px; line-height: 18px; }
+.term-kind { display: inline-flex; align-items: center; flex: none; height: var(--chip-height); font-size: 11.5px; font-weight: 900; color: var(--bad); border: 2px solid currentColor; padding: 0 4px; line-height: 1; }
 .term-head .flip { transform: scaleX(-1); }
 .term-body { overflow-y: auto; padding: 8px 0 2px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
 .term-lines { margin: 0; padding-left: 18px; }
@@ -1516,11 +1519,27 @@ select { min-height: 40px; }
 
 /* plain status chips (built, new, active…): a small hard-edged plate */
 .chip {
-  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; min-width: 0;
-  border: 2px solid var(--edge); background: var(--bone-hi); color: var(--ink); font-size: 12px; font-weight: 900; white-space: nowrap;
+  --chip-size: var(--chip-height);
+  display: inline-flex; align-items: center; gap: 4px; height: var(--chip-size); padding: 0 6px; min-width: 0;
+  border: 2px solid var(--edge); background: var(--bone-hi); color: var(--ink); font-size: var(--chip-font-size); font-weight: 900; white-space: nowrap;
+  line-height: 1; vertical-align: middle;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
-.chip .num { font-size: 12px; }
+.chip.compact { --chip-size: var(--chip-compact-height); }
+.prose-ref {
+  --prose-chip-fill: color-mix(in srgb, var(--panel-hi) 14%, transparent);
+  display: inline-flex; align-items: center; padding-block: var(--chip-prose-line-edge); vertical-align: middle;
+}
+.prose-ref[data-before] > .chip { margin-inline-start: var(--chip-prose-gap); }
+.prose-ref[data-after] > .chip { margin-inline-end: var(--chip-prose-gap); }
+.prose-ref[data-before='punctuation'] > .chip { margin-inline-start: var(--chip-prose-punctuation-gap); }
+.prose-ref[data-after='punctuation'] > .chip { margin-inline-end: var(--chip-prose-punctuation-gap); }
+.build-option-copy { display: grid; row-gap: var(--chip-row-line-gap); }
+.build-option-copy, .tag-group-name,
+:is(.chip-row, .cost, .tag-io, .defend-line, .defend-gives, .passed-line, .pass-item, .muster, .route-pass, .tag-group) :is(.small, .tiny),
+:is(.chip-row, .cost, .tag-io, .defend-line, .defend-gives, .passed-line, .pass-item, .muster, .route-pass, .tag-group) { font-size: var(--chip-font-size); }
+:is(.chip-row, .cost, .tag-io, .defend-line, .passed-line, .pass-item) { row-gap: var(--chip-row-line-gap); }
+.chip .num, .cost .chip .num { font-size: var(--chip-font-size); }
 .chip.good { background: var(--chip-good); color: var(--chip-ink); }
 .chip.bad { background: var(--seal); color: var(--chip-ink); }
 .chip.warn { background: var(--chip-warn); color: var(--chip-ink); }
@@ -1535,32 +1554,38 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 
 /* 标签牌: the tag's colour, its icon in a dark well, its name, the stack count */
 .chip.tag, .chip.rx-chip {
-  position: relative; height: 26px; padding: 0 6px 0 0; gap: 4px; cursor: pointer; font-size: 12.5px; font-weight: 900;
+  position: relative; padding: 0 6px 0 0; cursor: pointer;
   border: 2px solid var(--edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .chip.tag { background: var(--tc, var(--tagfill-origin)); color: var(--chip-ink); }
-.chip-ico { flex: none; display: grid; place-items: center; width: 22px; height: 22px; background: var(--stone-well); }
+.chip-ico { flex: none; display: grid; place-items: center; width: calc(var(--chip-size) - 4px); height: calc(var(--chip-size) - 4px); background: var(--stone-well); }
 .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip.tag .num, .chip.rx-chip .num { font-size: 12px; color: inherit; }
 /* the plates sit small in a line; the tap reaches a little past them */
-.chip.tag::after, .chip.rx-chip::after { content: ''; position: absolute; inset: -4px -1px; }
-.chip.tag.compact { height: 20px; padding: 0; gap: 2px; }
+.chip.tag::after, .chip.rx-chip::after { content: ''; position: absolute; inset: calc((var(--chip-size) - 34px) / 2) -1px; }
+.chip.tag.compact { padding: 0; gap: 2px; }
 .chip.tag.compact:has(> .num) { padding-right: 4px; }
-.chip.tag.compact .chip-ico { width: 16px; height: 16px; }
 .chip.tag.dot { width: 9px; height: 9px; padding: 0; background: var(--tc, var(--tagfill-origin)); border: 1px solid var(--map-bg); box-shadow: 1px 1px 0 var(--map-bg); }
 .chip.tag.compact::after, .chip.tag.dot::after { content: none; }
 /* 反应牌: the same plate, dark with gold lettering and a ✦ in front */
 .chip.rx-chip { background: var(--chip-rx); color: var(--gold); padding-left: 0; box-shadow: inset 0 1px 0 var(--stone-shine); }
-.chip.rx-chip::before { content: '\2726'; flex: none; padding-left: 6px; color: var(--gold); }
+.chip.rx-chip::before { content: '\2726'; flex: none; padding-left: 6px; }
 .chip.rx-chip.compact { padding-right: 4px; }
 .chip.rx-chip .chip-ico { margin-left: 2px; }
 .chip.rx-chip.unseen { color: var(--tone-muted); }
-.chip.rx-chip.unseen::before { color: var(--tone-muted); }
 /* 第二段反应 (a row research added, reading a card): the same plate with two ✦ */
 .chip.rx-chip.second::before { content: '\2726\2726'; letter-spacing: -3px; padding-right: 3px; }
 /* a doctrine named on a row or inline */
 .chip.doc-chip { background: var(--chip-doc); color: var(--ink); }
 .chip.ref-chip.bad { background: var(--seal); color: var(--seal-ink); }
+.prose-ref > .chip:is(.ref-chip, .tile-chip, .tag, .rx-chip) {
+  color: inherit; font-size: inherit; font-weight: inherit;
+  border-color: color-mix(in srgb, currentColor 25%, transparent);
+  background: var(--prose-chip-fill);
+  box-shadow: none;
+}
+.prose-ref > .chip .num { color: inherit; font-size: inherit; }
+.prose-ref > .chip .chip-ico { background: color-mix(in srgb, currentColor 12%, transparent); }
 .codex-row.off { opacity: 0.55; }
 .plan-boost { background: var(--chip-good); color: var(--chip-ink); }
 
@@ -1728,9 +1753,9 @@ button.line:hover { background: var(--stone-panel-2); }
 .bar-text { font-size: 14px; }
 .bar-main { font-weight: 900; flex-wrap: wrap; row-gap: 3px; }
 .bar-title { min-width: 0; line-height: 1.35; }
-.tile-actionbar .bar-title { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.tile-actionbar .bar-title { display: flex; align-items: center; gap: var(--chip-row-gap); white-space: nowrap; }
 .tile-actionbar .bar-title > :not(.bar-title-name) { flex: none; }
-.bar-title-sep { line-height: 1; }
+.bar-title-sep { display: grid; place-items: center; height: var(--chip-height); line-height: 1; }
 .bar-title-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bar-title-name:has(> .ref-chip) { display: flex; overflow: visible; }
 .bar-shortfall { min-width: 0; margin-top: 3px; }
@@ -1795,10 +1820,9 @@ button.line:hover { background: var(--stone-panel-2); }
 .route-chips .chip, .route-sel .chip { max-width: 100%; }
 .route-gap { position: relative; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 20px; padding: 0 6px; }
 .route-gap::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--route-color, var(--line-2)); }
-.route-pass { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px 3px; background: var(--paper-plate-2); border: 2px solid var(--line); }
+.route-pass { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--chip-row-line-gap); padding: 2px 3px; background: var(--paper-plate-2); border: 2px solid var(--line); }
 .route-pass.unreach { opacity: 0.5; }
-.route-pass .chip.rx-chip { height: 22px; font-size: 11.5px; }
-.route-pass .chip-ico { width: 18px; height: 18px; }
+.route-pass .chip.rx-chip { --chip-size: var(--chip-compact-height); }
 .route-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding-top: 6px; border-top: 2px dashed var(--line); }
 .route-sel-name { font-size: 15px; color: var(--seal); }
 /* 败退: a seal stamped before the verdict */
@@ -1885,8 +1909,8 @@ button.line:hover { background: var(--stone-panel-2); }
 .niche.empty:not(:disabled):hover .niche-art { opacity: 0.75; filter: none; }
 .squad-tags { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .tag-group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; }
-.tag-group-name { line-height: 26px; font-size: 12.5px; font-weight: 900; color: var(--ink-3); letter-spacing: 0.08em; }
-.tag-group-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; min-height: 26px; }
+.tag-group-name { line-height: 26px; font-weight: 900; color: var(--ink-3); letter-spacing: 0.08em; }
+.tag-group-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--chip-row-line-gap) var(--chip-row-gap); min-width: 0; min-height: var(--chip-height); }
 .tag-group .chip { max-width: 100%; }
 .squad-heal { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 
@@ -1945,8 +1969,7 @@ button.line:hover { background: var(--stone-panel-2); }
 .iso-pin.small { min-width: 14px; height: 14px; padding: 0 2px; font-size: 10px; border-width: 1px; box-shadow: 1px 1px 0 var(--map-bg); }
 /* an enemy's tags: plates at its feet, the same plates as everywhere (Term.tsx TagChip) */
 .foe-plate { transform: translateX(-50%); display: flex; gap: 2px; pointer-events: auto; white-space: nowrap; }
-.foe-plate .chip.tag:not(.compact):not(.dot) { height: 22px; font-size: 11.5px; padding-right: 5px; box-shadow: 2px 2px 0 var(--map-bg); }
-.foe-plate .chip.tag:not(.compact):not(.dot) .chip-ico { width: 18px; height: 18px; }
+.foe-plate .chip.tag:not(.compact):not(.dot) { --chip-size: var(--chip-compact-height); padding-right: 5px; box-shadow: 2px 2px 0 var(--map-bg); }
 .foe-plate.dots { gap: 2px; pointer-events: auto; }
 /* an enemy hit, or held white while a reaction goes off on it */
 .fx-lit { filter: brightness(3) saturate(0); }

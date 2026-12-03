@@ -130,6 +130,30 @@ try {
   let fs = await scan(p);
   expect('4 棋盘：棋子底座越出本格菱形', has(fs, 'board', (f) => f.kind === 'footprint') && !has(clean, 'board', (f) => f.kind === 'footprint'));
   await p.evaluate(() => document.getElementById('audit-bad-foot')?.remove());
+  const mobileNotice = await p.evaluate(async () => {
+    const { notify, clearNotices } = await import('/src/ui/layers.ts');
+    const controls = document.querySelector('.map-zoom').getBoundingClientRect();
+    const spacer = document.createElement('div');
+    Object.assign(spacer.style, { position: 'fixed', top: `${controls.bottom + 6}px`, height: '1px' });
+    document.querySelector('.dock-play').appendChild(spacer);
+    notify({ kind: 'toast', text: '巡检提示条', icon: 'check', tone: 'ok' });
+    try {
+      const toast = () => document.querySelector('.notice-area > .toast').getBoundingClientRect();
+      const settle = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      await settle();
+      const raised = toast();
+      spacer.remove();
+      window.dispatchEvent(new Event('resize'));
+      await settle();
+      const resting = toast();
+      return raised.top < controls.bottom && raised.bottom > controls.top && raised.right < controls.left
+        && resting.top > controls.bottom && resting.right > controls.left;
+    } finally {
+      spacer.remove();
+      clearNotices();
+    }
+  });
+  expect('2 手机提示条只在与地图控件同高时横向让开', mobileNotice);
 
   // 1 看得清：底部导航键的字改成和键面差不多的浅色
   const st1 = await p.addStyleTag({ content: '.navkeys .nav-key .nav-name { color: #e8e0cc !important; }' });
@@ -147,6 +171,32 @@ try {
   fs = await scan(p);
   expect('1 看得清：浅底没登记成纸', has(fs, 'contrast', (f) => f.kind === 'surface' && f.where.includes('div')) && !has(clean, 'contrast', (f) => f.kind === 'surface'));
   await p.evaluate(() => document.getElementById('audit-bad-s').remove());
+
+  const inlineLooks = await p.evaluate(() => {
+    const looks = ['ref-chip', 'tile-chip', 'tag', 'rx-chip', 'rx-chip unseen second', 'ref-chip doc-chip', 'ref-chip bad'];
+    const box = document.createElement('div');
+    box.id = 'audit-inline-contrast';
+    box.className = 'card flat';
+    Object.assign(box.style, { position: 'fixed', left: '20px', top: '120px', width: '250px', padding: '8px', zIndex: 999 });
+    box.innerHTML = looks.map((look) => `<span class="prose-ref"><span class="chip ${look}"><span class="chip-name">巡检正文牌</span></span></span>`).join(' ')
+      + ' <span class="chip rx-chip unseen"><span class="chip-name">巡检结构牌</span></span>';
+    document.body.appendChild(box);
+    const chips = [...box.querySelectorAll('.prose-ref > .chip')];
+    const fill = getComputedStyle(chips[0]).backgroundColor;
+    return {
+      sharedPalette: chips.every((el) => getComputedStyle(el).color === getComputedStyle(box).color && getComputedStyle(el).backgroundColor === fill),
+      structuredInk: getComputedStyle(box.lastElementChild).color,
+    };
+  });
+  const goodInline = await scan(p);
+  const stInline = await p.addStyleTag({ content: '#audit-inline-contrast .prose-ref > .unseen { color: #a89c86; }' });
+  const badInline = await scan(p);
+  const inlineFinding = (f) => f.text === '巡检正文牌';
+  expect('1 正文牌各变体用正文墨色，浅底浅字会被报出', inlineLooks.sharedPalette && inlineLooks.structuredInk === 'rgb(168, 156, 134)'
+    && !has(goodInline, 'contrast', inlineFinding)
+    && has(badInline, 'contrast', (f) => inlineFinding(f) && f.where.includes('unseen') && f.ratio < 3));
+  await stInline.evaluate((e) => e.remove());
+  await p.locator('#audit-inline-contrast').evaluate((e) => e.remove());
 
   // 2 点得到：一条不透明的横条盖在导航键上（点不到），一条点得穿的盖在上面（看不见）
   await p.evaluate(() => {
@@ -338,9 +388,50 @@ try {
   });
   fs = await scan(p);
   expect('9 主操作在首屏：要滚动才看得到的主操作', has(fs, 'primary', (f) => f.text.includes('巡检自检')) && !has(okScan, 'primary', () => true) && label.length > 0, `挑了建筑后红键是「${label}」`);
+  await p.evaluate(() => {
+    const row = document.createElement('span');
+    row.className = 'row cost';
+    row.innerHTML = '<span class="chip ref-chip" style="height: 31px">巡检测高</span><span class="chip ref-chip compact" style="transform: translateY(3px)">巡检测中线</span>';
+    document.body.appendChild(row);
+    const prose = document.createElement('p');
+    prose.innerHTML = '（<span class="prose-ref" data-before data-after><span class="chip ref-chip">巡检测括号太远</span></span>）。<span class="prose-ref"><span class="chip ref-chip">巡检测句号太近</span></span>。（<span class="prose-ref" data-before="punctuation" data-after="punctuation"><span class="chip ref-chip">巡检测正常间距</span></span>）。';
+    document.body.appendChild(prose);
+    for (const broken of [true, false]) {
+      const lines = document.createElement('p');
+      lines.textContent = broken ? '巡检测行距不足' : '巡检测正常行距';
+      const style = broken ? ' style="padding-block:0"' : '';
+      const chip = `<span class="prose-ref"${style}><span class="chip ref-chip">牌</span></span>`;
+      lines.insertAdjacentHTML('beforeend', `${chip}<br>${chip}`);
+      document.body.appendChild(lines);
+      const tags = document.createElement('div');
+      tags.className = 'row wrap tag-io';
+      tags.style.width = '48px';
+      if (broken) tags.style.rowGap = '4px';
+      tags.innerHTML = `<span class="tiny"${broken ? ' style="font-size:11px"' : ''}>${broken ? '字号小' : '字号对'}</span><span class="chip ref-chip">${broken ? '距不足' : '距离对'}</span><span class="chip ref-chip">标签牌</span>`;
+      document.body.appendChild(tags);
+    }
+    const mismatched = document.createElement('p');
+    mismatched.innerHTML = '<span class="prose-ref"><span class="chip ref-chip" style="font-size:9px">正文牌字号错</span></span>';
+    document.body.appendChild(mismatched);
+  });
+  fs = await scan(p);
+  expect('10 牌高和盒子中线', !has(okScan, 'chip-spec', () => true)
+    && has(fs, 'chip-spec', (f) => f.kind === 'height' && f.text === '巡检测高')
+    && has(fs, 'chip-spec', (f) => f.kind === 'center' && f.text.includes('巡检测中线')));
+  expect('10 正文牌与括号和标点相隔 2px', fs.filter((f) => f.check === 'chip-spec' && f.kind === 'punctuation' && f.text === '巡检测括号太远').length === 2
+    && has(fs, 'chip-spec', (f) => f.kind === 'punctuation' && f.text === '巡检测句号太近')
+    && !has(fs, 'chip-spec', (f) => f.kind === 'punctuation' && f.text === '巡检测正常间距'));
+  expect('10 相邻正文行的牌留出 8px', has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('巡检测行距不足'))
+    && !has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('巡检测正常行距')));
+  expect('10 结构化行换行时的牌留出 8px', has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('距不足'))
+    && !has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('距离对')));
+  expect('10 牌与说明词字号一致', has(fs, 'chip-spec', (f) => f.kind === 'font-size' && f.text === '正文牌字号错')
+    && has(fs, 'chip-spec', (f) => f.kind === 'font-size' && f.text === '字号小')
+    && !has(fs, 'chip-spec', (f) => f.kind === 'font-size' && f.text === '字号对'));
+
   await p.evaluate(() => document.getElementById('audit-bad-f')?.remove());
 
-  // 10 缩小时格子头顶只标“事”：在大领地场景缩到最小档，点 .matter-pin 打开 .matter-pop，按 Escape 收起；点待办条的地图键也能打开
+  // 11 缩小时格子头顶只标“事”：在大领地场景缩到最小档，点 .matter-pin 打开 .matter-pop，按 Escape 收起；点待办条的地图键也能打开
   await p.goto(`${base}?scene=collapse_eve`);
   await p.waitForSelector('svg.board g[data-tile]');
   await p.addStyleTag({ content: STILL });
@@ -376,7 +467,7 @@ try {
     }
     return { ok: popOpen && popClosed && fromTodo, popOpen, popClosed, fromTodo };
   });
-  expect('10 缩小时头顶“事”图标：点开详情弹层、按 Escape 关、待办条可跳回', matterOk.ok, `${JSON.stringify(matterOk)}`);
+  expect('11 缩小时头顶“事”图标：点开详情弹层、按 Escape 关、待办条可跳回', matterOk.ok, `${JSON.stringify(matterOk)}`);
   await ctx.close();
 } finally {
   await browser.close();

@@ -173,13 +173,11 @@ export function BattleReport({ report }: { report: Report }) {
               }}
             >
               {e.kind === 'round' ? t('report.log.round', { n: e.round }) : <Said text={e.text} segs={e.text_segs} />}
-              {e.tags && e.tags.length && e.kind !== 'wave' ? (
-                <span style={{ marginLeft: 6 }}>
-                  {e.tags.map((tg) => (
-                    <TagChip key={tg} tag={tg} />
-                  ))}
+              {e.kind !== 'wave' && e.tags?.map((tg) => (
+                <span key={tg} className="prose-ref" data-before>
+                  <TagChip tag={tg} />
                 </span>
-              ) : null}
+              ))}
               {e.formula && (formulas || k === cursor) ? <div className="formula">{e.formula}</div> : null}
             </div>
           ))}
@@ -216,7 +214,7 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
   if (u.fixture) {
     return (
       <div className={'unit ally fixture' + (actor === u.name ? ' actor' : '')} title={t('report.unit.fixture_title')}>
-        <div className="row" style={{ gap: 4 }}>
+        <div className="row">
           {ur ? <RefChip r={ur} /> : <span className="grow ellipsis">{u.name}</span>}
           <span className="grow" />
           <span className="faint tiny">{t('report.unit.fixture')}</span>
@@ -231,7 +229,7 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
   const shield = u.alive ? Math.max(0, u.shield) : 0;
   return (
     <div className={cls} data-inactive={u.alive ? undefined : true}>
-      <div className="row" style={{ gap: 4 }}>
+      <div className="row">
         {ur ? (
           <RefChip r={ur} />
         ) : (
