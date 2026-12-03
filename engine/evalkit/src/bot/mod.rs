@@ -620,8 +620,8 @@ impl Bot {
             let same_category = |d: Option<u16>| {
                 d.and_then(|d| v.districts.iter().find(|x| x.id == d))
                     .and_then(|dv| {
-                        let cat = opt.category.as_deref()?;
-                        dv.specialty.iter().find(|sp| sp.name == cat)
+                        let cat = &opt.category_ref.as_ref()?.id;
+                        dv.specialty.iter().find(|sp| &sp.r#ref.id == cat)
                     })
                     .map_or(0, |sp| sp.count)
             };

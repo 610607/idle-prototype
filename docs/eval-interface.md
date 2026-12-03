@@ -49,7 +49,7 @@ DIR/
 final.json 的两个指纹都是 FNV-1a 64（16 位十六进制，`kernel::hash::fnv64`）：
 
 - `save_sha`：终局存档（`Engine::save()` 的整个字符串）的指纹。
-- `view_sha`（可选）：终局局面数据的指纹，不计引用分段和从来潮预报派生的 `surge_direction`，`muster` 和 `holds` 按现在的局面重算（视图里这两项在预报有来潮时读预报，#25）。这几项都从局面和预报推得出来，这样加了它们以前录的会话照样对得上。它不读存档，所以存档结构变了、游戏没变时它不动。2026-11-28 加入；只加了一个可选字段，当时的 `protocol` 仍是 1。之前录的会话没有这个字段，照常能重放。版本 3 起按上面的算法写（对引擎里的局面数据算，不带引用分段）；版本 2 和更早录的会话是对网页拿到的那份 JSON 算的，重放时两种都认，旧会话不用重录。
+- `view_sha`（可选）：终局局面数据的指纹，不计引用分段和从来潮预报派生的 `surge_direction`，`muster` 和 `holds` 按现在的局面重算（视图里这两项在预报有来潮时读预报，#25）。这几项都从局面和预报推得出来，不重复计入指纹。它不读存档。协议 4 只接受当前视图结构的摘要，旧协议的会话需重录。
 
 `t` 是从本轮开始算起的秒数（整数）。命令日志来自引擎的测量钩子 `Trace::Command`，所以不管命令来自菜单、JSON 还是自动领取，都会记下来。引擎是确定性的，而且一次推进多久不影响结果（一次推进 48 小时和每 5 分钟推进一次，存档逐字节相同），所以按 (t, 命令) 重放能得到同一局。
 
@@ -57,7 +57,7 @@ manifest.json：
 
 ```json
 {
-  "protocol": 3,
+  "protocol": 4,
   "build": "3f9c0a12",
   "seed": 0,
   "player": "haiku",
@@ -91,7 +91,7 @@ visits.jsonl 的一行：
 
 ```json
 {
-  "protocol": 3,
+  "protocol": 4,
   "visit": 4, "t": 32400, "hour": 9, "hours": 168, "stage": "d1", "next_hour": 12,
   "need": "act",
   "text": "== 第 9 小时 / 共 168 小时 … ==\n（和 agent_cli show 相同的局面文字，菜单项前面是 id）",
@@ -170,7 +170,7 @@ cargo run --profile fast --example eval -- run greedy --seeds 8 --hours 168 --se
 - 没有 final.json 的目录（没玩完）跳过，打印警告。
 - 几个目录的 `player` 不同就报错，请按玩家分开跑；同一个玩家的同一个种子出现两次也报错。
 - 时长（final.json 的 `t`）不同也报错：检查点对不齐，指标没法放进同一个 RunFile。
-- manifest 的 `protocol` 不是本工具认识的版本（现在是 3），报错并写明会话的版本。
+- manifest 的 `protocol` 不是本工具认识的版本（现在是 4），报错并写明会话的版本。
 
 `llm.*` 指标：
 
@@ -208,7 +208,7 @@ cargo run --profile fast --example eval -- run greedy --seeds 8 --hours 168 --se
 
 - **协议版本**：`protocol` 字段。只加可选字段不算不兼容；删字段、改含义、改目录结构要加一，并在这里写明变化。
 - **会话过期**：见上一节，按重放后的存档指纹判断，有 `view_sha` 时也比局面指纹（重放时有命令被拒绝也算过期）。
-- **协议变更记录**：2026-12-03，**版本 3**：final.json 里 `view_sha` 的算法变了（见上面 `view_sha` 一条）：以前对网页那份带引用分段的 JSON 算，现在对局面数据算，并且不计引用分段、来潮方向，`muster` 和 `holds` 按局面重算。观察、行动和目录结构没变，但旧工具会把新录的会话判成过期，所以加一。新工具两种算法都认，仓库里存的会话（`engine/eval/sessions/`）只把 manifest 改成 3，别的不动。2026-12-01，**版本 2**：出征的命令并成一条（[出征设计](design-v2-routes.md) 八）。`set_route {squad, route}` 改成 `sortie {squad, anchors, repeat: true}`（`anchors` 是锚点，相邻锚点之间引擎补路；逐格给的路线照旧可用）；`dispatch {squad, tile}`、`advance {squad, tile}` 改成 `sortie {squad, anchors: [tile], repeat: false}`；`stop_advance {squad}` 改成 `recall {squad}`。观察和行动的结构没变，菜单项和命令 JSON 里的命令名变了，所以旧 harness 不能原样接着用。仓库里存的会话（`engine/eval/sessions/`）的 `journal.jsonl`、`visits.jsonl` 按上面的对应关系机械改写，manifest 改成 2；改写以后重放仍判过期（游戏本身变了），只保留 `llm.feel.*`、`llm.score.*`。2026-11-28，final.json 加可选字段 `view_sha`，版本仍是 1。2026-11-28（阶段 3 S8）：会话的观察、行动和目录都没改，版本仍是 1。会话还是只玩一轮随机地图、回访时刻按小时排，**不能从教学关开始，也不能跨局**（[阶段 3 实现规格](design-v2-stage3.md) S8 写的“一次会话可以跨局，`protocol` 加一”留到以后做）。教学关现在用 `agent_cli new … --map tutorial` + `do`（`--wait` 在教学关按秒）试玩，或者由评估工具的走法机器人跑（`eval tutorial`、`eval run --start tutorial`，见 [数值评估](balance-eval.md)“教学关”）；这两样都不经过会话协议。做跨局会话时要改的：manifest 记开局的地图（`tutorial`），日程能按秒排（教学关的一小时是 30 秒），重放从 `Engine::new_map` 开局，`leave_map`、`choose_map` 从“轮回之间”挪成会话里能发的命令。
+- **协议变更记录**：**版本 4**：删除视图中的重复展示字段，`view_sha` 改用新的视图结构计算。旧版本评估会话作废，不迁移，需重新录制；存档格式不变。2026-12-03，**版本 3**：final.json 里 `view_sha` 的算法变了（见上面 `view_sha` 一条）：以前对网页那份带引用分段的 JSON 算，现在对局面数据算，并且不计引用分段、来潮方向，`muster` 和 `holds` 按局面重算。观察、行动和目录结构没变，但旧工具会把新录的会话判成过期，所以加一。新工具两种算法都认，仓库里存的会话（`engine/eval/sessions/`）只把 manifest 改成 3，别的不动。2026-12-01，**版本 2**：出征的命令并成一条（[出征设计](design-v2-routes.md) 八）。`set_route {squad, route}` 改成 `sortie {squad, anchors, repeat: true}`（`anchors` 是锚点，相邻锚点之间引擎补路；逐格给的路线照旧可用）；`dispatch {squad, tile}`、`advance {squad, tile}` 改成 `sortie {squad, anchors: [tile], repeat: false}`；`stop_advance {squad}` 改成 `recall {squad}`。观察和行动的结构没变，菜单项和命令 JSON 里的命令名变了，所以旧 harness 不能原样接着用。仓库里存的会话（`engine/eval/sessions/`）的 `journal.jsonl`、`visits.jsonl` 按上面的对应关系机械改写，manifest 改成 2；改写以后重放仍判过期（游戏本身变了），只保留 `llm.feel.*`、`llm.score.*`。2026-11-28，final.json 加可选字段 `view_sha`，版本仍是 1。2026-11-28（阶段 3 S8）：会话的观察、行动和目录都没改，版本仍是 1。会话还是只玩一轮随机地图、回访时刻按小时排，**不能从教学关开始，也不能跨局**（[阶段 3 实现规格](design-v2-stage3.md) S8 写的“一次会话可以跨局，`protocol` 加一”留到以后做）。教学关现在用 `agent_cli new … --map tutorial` + `do`（`--wait` 在教学关按秒）试玩，或者由评估工具的走法机器人跑（`eval tutorial`、`eval run --start tutorial`，见 [数值评估](balance-eval.md)“教学关”）；这两样都不经过会话协议。做跨局会话时要改的：manifest 记开局的地图（`tutorial`），日程能按秒排（教学关的一小时是 30 秒），重放从 `Engine::new_map` 开局，`leave_map`、`choose_map` 从“轮回之间”挪成会话里能发的命令。
 - **菜单 id**：由命令内容算出，不随菜单顺序变化。
 - **测试**（`cargo test`）：
   - 会话本身（`engine/tests/session.rs`）：模拟玩家通过库接口和 `serve` 各玩一局，命令日志重放得到同一个终局存档和同一个局面指纹；被拒绝的行动不改目录。

@@ -204,11 +204,7 @@ pub fn replay(s: &Session) -> Replayed {
     r.finish(&mut g.e, T0 + end);
     let digest = proto::save_digest(&g.e.save());
     let view = proto::view_digest(&mut g.e);
-    let view_ok = s
-        .fin
-        .view_sha
-        .as_deref()
-        .map(|v| proto::view_digest_matches(&mut g.e, v, &view));
+    let view_ok = s.fin.view_sha.as_deref().map(|v| v == &view);
     let stale = if let Some((i, err)) = r.refused.first() {
         Some(format!(
             "{} journal command(s) refused, first line {}: {err}",
@@ -274,11 +270,7 @@ pub fn bless(dir: &Path) -> Result<Blessed, String> {
     let save = e.save();
     let (digest, view) = (proto::save_digest(&save), proto::view_digest(&mut e));
     let save_ok = digest == s.fin.save_sha;
-    let view_ok = s
-        .fin
-        .view_sha
-        .as_deref()
-        .map(|v| proto::view_digest_matches(&mut e, v, &view));
+    let view_ok = s.fin.view_sha.as_deref().map(|v| v == &view);
     let mut fin = s.fin.clone();
     let done = match (save_ok, view_ok) {
         (true, Some(true)) => return Ok(Blessed::Unchanged),
@@ -528,7 +520,7 @@ mod tests {
     use idle_engine::client::textui::session::{Action, Feel, Observation, Schedule, Score, Setup};
 
     #[test]
-    fn session_digest_preserves_the_legacy_defence_fields() {
+    fn session_digest_excludes_forecast_defence_fields() {
         let mut e = idle_engine::client::api::Engine::scene("chapter3_eve", T0, "test").unwrap();
         let owned: Vec<_> = e
             .state
@@ -558,8 +550,6 @@ mod tests {
         assert!(removed > 0);
         assert!(support_removed > 1);
         let plain = proto::view_digest(&mut e);
-        let legacy = proto::save_digest(&serde_json::to_string(&old).unwrap());
-        assert!(proto::view_digest_matches(&mut e, &legacy, &plain));
         let mut expected = e.view();
         for tile in &mut expected.tiles {
             tile.surge_direction = None;
@@ -764,17 +754,15 @@ mod tests {
         assert_eq!(out[0].view, view);
         assert_eq!(bless(&dir).unwrap(), Blessed::Unchanged);
 
-        // Old files hashed the web representation, including any reference segments.
+        // A web-JSON digest does not match the current protocol's view digest.
         let mut legacy = played.clone();
         let mut e =
             proto::replay(setup.seed, &load(&dir).unwrap().unwrap().journal, played.t).unwrap();
         legacy.view_sha = Some(idle_engine::kernel::hash::fnv64(e.view_json().as_bytes()));
         fs::write(&path, pretty(&legacy)).unwrap();
-        assert!(replay_dirs(one, 1).unwrap().1[0].stale.is_none());
-        assert_eq!(bless(&dir).unwrap(), Blessed::Unchanged);
-        assert_eq!(fs::read_to_string(&path).unwrap(), pretty(&legacy));
+        assert!(replay_dirs(one, 1).unwrap().1[0].stale.is_some());
 
-        // A recording from before the field existed: replays, and bless adds exactly the field.
+        // A current recording without the optional field can be replayed and blessed.
         let mut old = played.clone();
         old.view_sha = None;
         fs::write(&path, pretty(&old)).unwrap();
@@ -848,6 +836,12 @@ mod tests {
         let err = load(&d("p2")).err().unwrap();
         assert!(err.contains(&format!("protocol {other}")), "{err}");
         assert!(replay_dirs(&[d("p2")], 1).is_err());
+
+        let previous = proto::PROTOCOL - 1;
+        fake(&d("previous"), previous, "a", 0, true);
+        let err = load(&d("previous")).err().unwrap();
+        assert!(err.contains(&format!("protocol {previous}")), "{err}");
+        assert!(replay_dirs(&[d("previous")], 1).is_err());
 
         fake(&d("open"), proto::PROTOCOL, "a", 0, false);
         assert!(

@@ -171,7 +171,7 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
         let (x, y) = board::xy(t.i);
         let inside = (b.x..b.x + b.w).contains(&x) && (b.y..b.y + b.h).contains(&y);
         if !inside {
-            assert_eq!(t.terrain, "barrier", "{}", t.label);
+            assert_eq!(t.terrain, "barrier", "{}", t.r#ref.name);
         }
     }
     let s = &e.state;

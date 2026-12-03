@@ -394,19 +394,6 @@ const termClicked = new Set();
 const termClicks = (...a) => timed('termClicks', () => termClicks_(...a));
 async function termClicks_(job, scene, label) {
   if (quick && job.vp !== 'phone') return;
-  const diagnose = scene === 'chapter2_reaction' && job.vp === 'desktop' && label === 'nav:队伍';
-  const enemyIds = ['enemy.rust_drone', 'enemy.lamp_ghoul'];
-  if (diagnose) await job.page.evaluate(() => {
-    const describe = (e) => e instanceof Element
-      ? { tag: e.localName, cls: e.getAttribute('class'), term: e.closest('[data-term]')?.getAttribute('data-term') }
-      : null;
-    window.__auditEnemyHits = [];
-    for (const event of ['pointerdown', 'pointerup', 'click']) {
-      document.addEventListener(event, (e) => {
-        window.__auditEnemyHits.push([event, e.clientX, e.clientY, e.composedPath().slice(0, 5).map(describe)]);
-      }, true);
-    }
-  });
   const saved = await job.page.evaluate(() => window.__idle?.snapNav?.() ?? null);
   // 先试就地开卡的，再试会切页的（panel / fly）：切过去再恢复，页面可能重排（比如战报回放从头播、页面滚到当前一条），
   // 所以恢复以后每个元件都重新量一次位置，量不到（被滚出去了）就跳过。
@@ -427,28 +414,10 @@ async function termClicks_(job, scene, label) {
     }
     termClicked.add(k);
     if (open === 'card') {
-      const watch = diagnose && enemyIds.includes(t.id);
       const before = await job.page.evaluate(() => [...document.querySelectorAll('.term-card')].filter((e) => e.getClientRects().length).length);
-      const prior = watch ? await job.page.evaluate(({ x, y, id }) => {
-        window.__auditEnemyHits.length = 0;
-        const g = window.__idle.game.glossary();
-        return {
-          card: [...g.terms, ...(g.more ?? [])].find((e) => e.id === id) ?? null,
-          hit: document.elementsFromPoint(x, y).slice(0, 6).map((e) => [e.localName, e.getAttribute('class'), e.getAttribute('data-term')]),
-          chips: [...document.querySelectorAll('[data-term]')].filter((e) => e.dataset.term === id).map((e) => [e.getBoundingClientRect().toJSON(), e.closest('.hint-text')?.getBoundingClientRect().toJSON()]),
-          font: getComputedStyle(document.querySelector('.hint-text')).fontFamily,
-        };
-      }, t) : null;
       await job.page.mouse.click(t.x, t.y);
       await pause(job, 60);
       const card = await job.page.evaluate(() => [...document.querySelectorAll('.term-card')].filter((e) => e.getClientRects().length).length);
-      if (watch) {
-        const after = await job.page.evaluate(() => ({
-          events: window.__auditEnemyHits,
-          dialog: document.querySelector('.term-card')?.getAttribute('aria-label'),
-        }));
-        console.log('enemy-click-diagnostic', JSON.stringify({ t, before, card, prior, after, errors: job.errors }));
-      }
       if (card <= before) findings.push({ check: 'term', kind: 'dead', where: t.where, text: t.id, detail: `词条元件 ${t.id} 点了没打开词条卡`, scene, vp: job.vp, page: label });
       // 点卡外的底关掉（Escape 会连下面的弹层一起关，那一条在“弹层的规矩”里查）
       for (let n = 0; n < 4 && (await visible(job, '.term-card')); n++) {

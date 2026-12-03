@@ -12,6 +12,7 @@ import { BoardFloats } from './Floats';
 import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, SX, SY, useArt, type SlabLook } from './iso';
 import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px, SealPiece } from './IsoPieces';
+import { enemyBust } from './Portrait';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
 // The board is an isometric pixel island (docs/design-v2-ui.md §七): every tile a 2:1 stone slab,
@@ -154,7 +155,7 @@ function slabLook(x: TileView, distHex: string | undefined, dlens: boolean): Sla
   return { base: 'slab-wild', paint: '--map-ground', strength: 0.55, dim: 0.9, former };
 }
 
-type Piece = { kind: 'building' | 'enemy' | 'mark'; icon: string } | null;
+type Piece = { kind: 'building' | 'enemy' | 'mark'; icon: string; bust?: string } | null;
 function tilePiece(x: TileView): Piece {
   if (hiddenTile(x)) return null;
   switch (x.terrain) {
@@ -169,7 +170,8 @@ function tilePiece(x: TileView): Piece {
         if (x.usage_state === 'housing') return { kind: 'building', icon: 'housing' };
         return x.usage_ref ? { kind: 'building', icon: x.usage_ref.icon ?? 'unknown' } : null;
       }
-      return x.enemies[0]?.[0]?.ref.icon ? { kind: 'enemy', icon: x.enemies[0][0].ref.icon } : null;
+      const enemy = x.enemies[0]?.[0];
+      return enemy?.ref.icon ? { kind: 'enemy', icon: enemy.ref.icon, bust: enemyBust(enemy.ref.id) } : null;
     default:
       return null;
   }
@@ -395,7 +397,7 @@ export function Board() {
       const piece = drawnPiece(x);
       if (onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
       // what stands on it takes the tap only where it really paints (IsoPieces `pieceHit`)
-      else if (piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building') && pieceHit(pieceSprites(piece.kind, piece.icon), cx, cy, p.x, p.y)) hits.push({ x, body: true });
+      else if (piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building') && pieceHit(pieceSprites(piece.kind, piece.icon, piece.bust), cx, cy, p.x, p.y)) hits.push({ x, body: true });
     }
     const first = hits[0];
     // 点穿: a tap on the upper body of the tile already selected goes through to the ground behind.
@@ -835,7 +837,7 @@ export function Board() {
       <g key={x.i} pointerEvents="none" className={veil ? 'veiled' : undefined} data-piece={x.i}>
         {piece?.kind === 'building' && dlens && x.terrain !== 'hq' ? <SealPiece icon={piece.icon} cx={cx} cy={cy} /> : null}
         {piece?.kind === 'building' && !(dlens && x.terrain !== 'hq') ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
-        {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
+        {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} bust={piece.bust} cx={cx} cy={cy} opacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
         {piece?.kind === 'mark' ? (
           <g opacity={veil ? 0.35 : undefined}>
             <MarkPiece icon={piece.icon} cx={cx} cy={cy} color={x.terrain === 'special' ? COL.hazard : COL.rift} />

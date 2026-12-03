@@ -66,12 +66,12 @@ fn snapshot(o: &mut String, e: &mut Engine, label: &str, seen: &mut u32) {
     *seen = v.events.iter().map(|x| x.id).max().unwrap_or(*seen);
     for t in v.tiles.iter().filter(|t| t.owned).take(3) {
         if let Some(r) = e.preview_surge(t.i, None) {
-            writeln!(o, "## surge {}\n{}", t.label, json(&r)).unwrap();
+            writeln!(o, "## surge {}\n{}", t.r#ref.name, json(&r)).unwrap();
         }
         writeln!(
             o,
             "## garrison {}\n{}",
-            t.label,
+            t.r#ref.name,
             json(&e.garrison_options(t.i))
         )
         .unwrap();

@@ -1768,14 +1768,14 @@ mod tests {
                 .iter()
                 .filter(|(_, w)| matches!(w, With::Near { gets: true, .. }))
                 .count();
-            assert_eq!(gets, tv.links.len(), "{}", tv.label);
+            assert_eq!(gets, tv.links.len(), "{}", tv.r#ref.name);
             seen_links += gets;
             let info = g.tiles.iter().find(|x| x.tile == tv.i);
             assert_eq!(
                 info.map_or(0, |x| x.active.len()),
                 in_force(cy, tv.i).len(),
                 "{}",
-                tv.label
+                tv.r#ref.name
             );
         }
         let _ = seen_links;

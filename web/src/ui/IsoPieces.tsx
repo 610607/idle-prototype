@@ -27,7 +27,7 @@ export type Sprite = { url: string; x: number; y: number; w: number; h: number }
 
 export type PieceKind = 'building' | 'enemy' | 'mark';
 
-export function pieceSprites(kind: PieceKind, icon: string): Sprite[] {
+export function pieceSprites(kind: PieceKind, icon: string, bust?: string): Sprite[] {
   const a = kind === 'mark' ? null : artFor(icon);
   if (kind === 'building') {
     // ~75% scale, its foot centred on the tile's diamond, growing upward without spilling sideways;
@@ -43,6 +43,8 @@ export function pieceSprites(kind: PieceKind, icon: string): Sprite[] {
   const plinth: Sprite[] = s ? [{ url: s.url, x: -s.w / 2, y: -5, w: s.w, h: s.h }] : [];
   // an enemy: one step smaller than a building on a compact plinth; a marker: its icon
   if (kind === 'enemy') {
+    const native = bust && artFor(bust);
+    if (native) return [...plinth, { url: native.url, x: -native.w / 2, y: 2 - native.h, w: native.w, h: native.h }];
     if (a) {
       const [w, h] = [Math.round(a.w * 0.46), Math.round(a.h * 0.46)];
       return [...plinth, { url: a.url, x: -w / 2, y: 2 - h, w, h }];
@@ -84,10 +86,10 @@ export function BuildingPiece({ icon, cx, cy, opacity }: { icon: string; cx: num
 }
 
 /** An enemy: a bust on a dark plinth (an icon on it while there is no bust for it). */
-export function EnemyPiece({ icon, cx, cy, opacity }: { icon: string; cx: number; cy: number; opacity?: number }) {
+export function EnemyPiece({ icon, cx, cy, opacity, bust }: { icon: string; cx: number; cy: number; opacity?: number; bust?: string }) {
   return (
     <g opacity={opacity}>
-      <Sprites list={pieceSprites('enemy', icon)} cx={cx} cy={cy} color="var(--rift-lt)" />
+      <Sprites list={pieceSprites('enemy', icon, bust)} cx={cx} cy={cy} color="var(--rift-lt)" />
     </g>
   );
 }

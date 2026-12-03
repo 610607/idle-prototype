@@ -370,7 +370,7 @@ mod tests {
                             p.kind == bk && p.tile == Some(tv.i) && p.text == m.text,
                             "{at}: {} on {} points at bar line {k}, which is not it",
                             m.kind,
-                            tv.label
+                            tv.r#ref.name
                         );
                     }
                     (Some(_), None) => assert!(
@@ -379,7 +379,7 @@ mod tests {
                             .any(|p| Some(p.kind) == kind.fold() && p.tiles.contains(&tv.i)),
                         "{at}: {} on {} is neither on the bar nor folded",
                         m.kind,
-                        tv.label
+                        tv.r#ref.name
                     ),
                 }
             }

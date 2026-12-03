@@ -91,8 +91,6 @@ pub struct RouteStep {
     pub tile: u16,
     /// 引用：格子。
     pub tile_ref: crate::client::refs::Ref,
-    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
-    pub label: String,
     pub fought: bool,
     pub outcome: Option<crate::mech::report::Outcome>,
     pub rounds: u32,
@@ -131,8 +129,6 @@ pub struct Diagnosis {
     pub tile: u16,
     /// 引用：格子。
     pub tile_ref: crate::client::refs::Ref,
-    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
-    pub label: String,
     pub kind: String,
     pub tag: String,
     /// 引用：标签（`tag` 为空时没有）。
@@ -161,7 +157,6 @@ impl Diagnosis {
         trouble: &crate::mech::report::Trouble,
     ) -> Self {
         use crate::mech::report::Trouble;
-        let label = board::label(tile);
         let said = board::said(tile);
         let (kind, tag, pct, n, body) = match trouble {
             Trouble::Blocked { tag, bp } => (
@@ -215,7 +210,6 @@ impl Diagnosis {
             tile,
             tile_ref: refs::of(RefKind::Tile, tile),
             tag_ref: crate::data::Tag::named(&tag).map(|t| refs::get(state, RefKind::Tag, t.id())),
-            label,
             kind: kind.into(),
             tag,
             pct,
@@ -233,10 +227,6 @@ pub struct PassStep {
     pub id: String,
     /// 引用：这一行反应。
     pub r#ref: crate::client::refs::Ref,
-    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
-    pub term: String,
-    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
-    pub name: String,
     /// The building's origin tag that meets the squad.
     pub tag: String,
     /// 引用：建筑的类别标签。
@@ -340,13 +330,9 @@ pub struct LockView {
     pub tile: u16,
     /// 引用：格子。
     pub tile_ref: crate::client::refs::Ref,
-    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
-    pub label: String,
     pub squad: u32,
     /// 引用：占着它的小队。
     pub squad_ref: crate::client::refs::Ref,
-    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
-    pub name: String,
 }
 
 /// 路过: a pass row as a previewed station shows it.
@@ -359,8 +345,6 @@ fn pass_step(id: &str) -> Option<PassStep> {
         id: r.id.clone(),
         r#ref: refs::of(RefKind::Reaction, &r.id),
         tag_ref: refs::of(RefKind::Tag, p.tag.id()),
-        term: format!("reaction.{}", r.id),
-        name: r.name.clone(),
         tag: p.tag.id().to_string(),
         gives: p.give.map(|g| GiftView {
             tag: g.tag.id().to_string(),
@@ -585,29 +569,11 @@ impl Engine {
 
     /// The view as JSON, with mentions in its sentences cut into segments (`client::refs`).
     pub fn view_json(&mut self) -> String {
-        let mut wire = self.referenced_view(|_, _| {}).into_wire();
-        refs::attach(&self.state, &mut wire, &mut Vec::new());
-        serde_json::to_string(&wire).unwrap()
-    }
-
-    /// The exact web JSON used for older session digests.
-    pub(super) fn legacy_view_json(
-        &mut self,
-        prepare: impl FnOnce(&mut view::View, &GameState),
-    ) -> String {
-        let v = self.referenced_view(prepare);
-        refs::finish(&self.state, &v)
-    }
-
-    fn referenced_view(&mut self, prepare: impl FnOnce(&mut view::View, &GameState)) -> view::View {
         // The caches are filled outside the marked build, so nothing marked is kept in them.
         let _ = self.tide();
         let _ = self.squad_laps();
-        crate::l10n::with_refs(|| {
-            let mut v = self.view();
-            prepare(&mut v, &self.state);
-            v
-        })
+        let view = crate::l10n::with_refs(|| self.view());
+        refs::finish(&self.state, &view)
     }
 
     /// Any of the engine's read-outs as JSON the same way (`client::refs::json`): sentences come
@@ -761,7 +727,7 @@ impl Engine {
                 tide_after: vec![],
             },
         };
-        refs::finish_wire(&self.state, &r)
+        refs::finish(&self.state, &r)
     }
 
     /// Every candidate for a tile's garrison with the next surge fought out in advance.
@@ -848,9 +814,7 @@ impl Engine {
                 tile,
                 tile_ref: refs::of(RefKind::Tile, tile),
                 squad_ref: refs::get(&self.state, RefKind::Squad, by),
-                label: board::label(tile),
                 squad: by,
-                name: cy.squad(by).map(|s| s.name.render()).unwrap_or_default(),
             })
             .collect();
         let mut out = SortiePreview {
@@ -889,7 +853,6 @@ impl Engine {
                     tile,
                     tile_ref: refs::of(RefKind::Tile, tile),
 
-                    label: board::label(tile),
                     fought: r.is_some(),
                     outcome: r.map(|r| r.outcome),
                     rounds: r.map(|r| r.rounds).unwrap_or(0),
@@ -936,7 +899,7 @@ impl Engine {
     }
 
     pub fn content_json() -> String {
-        refs::wire_value(view::content_view()).to_string()
+        serde_json::to_string(&view::content_view()).unwrap()
     }
 
     /// The resource table (`view::resources_view`).

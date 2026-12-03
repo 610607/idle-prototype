@@ -469,6 +469,21 @@ try {
   });
   expect('11 缩小时头顶“事”图标：点开详情弹层、按 Escape 关、待办条可跳回', matterOk.ok, `${JSON.stringify(matterOk)}`);
   await ctx.close();
+
+  const portraits = await page();
+  const foe = portraits.p.locator('svg.board image[href*="foe-"]').first();
+  await foe.waitFor({ state: 'attached' });
+  await portraits.p.locator('.nav-key').filter({ hasText: '队伍' }).click();
+  const bust = portraits.p.locator('.niche.filled .op-portrait').first();
+  const size = (img) => img.evaluate(async (el) => {
+    await el.decode();
+    return el.naturalWidth === el.naturalHeight ? el.naturalWidth : 0;
+  });
+  const small = await size(bust);
+  await bust.click();
+  const large = await size(portraits.p.locator('.op-hero-art .op-portrait'));
+  expect('编队和队员页用原生尺寸胸像', small === 48 && large === 96 && (await foe.getAttribute('width')) === '24');
+  await portraits.ctx.close();
 } finally {
   await browser.close();
   await server.close();
