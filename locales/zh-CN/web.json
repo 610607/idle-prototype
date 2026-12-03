@@ -651,6 +651,8 @@
   "panels.dept.cost": "成立花费",
   "panels.hint.new": "新提示",
   "panels.hint.tag": "提示",
+  "panels.hint.fold": "收起提示",
+  "panels.hint.unfold": "展开提示",
   "panels.chapter_end.stay": "也可以先留在这里看看，这个按钮一直在。",
   "panels.chapter_end.again": "再看一遍",
   "panels.chapter_end.later": "再看看",
