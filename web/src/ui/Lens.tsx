@@ -119,7 +119,7 @@ export function LensBar() {
   const d = tile?.district !== undefined ? view.districts.find((x) => x.id === tile.district) : undefined;
   const ours = view.districts.filter((x) => x.owned > 0);
   return (
-    <div className="plan-bar lens-bar" data-layer="bar" data-self-term={d ? `district.${d.id}` : undefined} role="region" aria-label={t('lens.region')}>
+    <div className="plan-bar lens-bar" data-layer="bar" role="region" aria-label={t('lens.region')}>
       <div className="plan-head">
         {d ? <Swatch d={d} /> : <Icon id="tile-city" />}
         <b className="grow ellipsis">{d ? d.name : t('lens.title')}</b>
