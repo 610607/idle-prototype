@@ -6,11 +6,11 @@ import { resKeys } from '../resources';
 import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
-import { Board, WASH } from './Board';
+import { Board } from './Board';
 import { awaySummary, ConfirmDialog, GameCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type Sheet, type WorkTab } from './common';
 import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer, NoticeArea } from './Fx';
-import { clearNotices, notify, useLayer } from './layers';
+import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel, TideStrip } from './Panels';
@@ -127,6 +127,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   // 街区镜头 (Lens.tsx): its bar takes the place of the tile's bar under the map.
   const districtLens = useDistrictLensOn() && lensAvailable(view);
   const [focusTile, setFocusTile] = useState<number | null>(null);
+  const [flySeq, setFlySeq] = useState(0);
   const [away, setAway] = useState<Away | null>(() => (game.left ? awaySummary(game.left, game.view()) : null));
   const clearAway = useCallback(() => setAway(null), []);
   const lastRefresh = useRef(0);
@@ -179,7 +180,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     if (focusTile === null) return;
     const id = window.setTimeout(() => setFocusTile(null), 4000);
     return () => window.clearTimeout(id);
-  }, [focusTile]);
+  }, [focusTile, flySeq]);
 
   const toast = useCallback(
     (text: string, error = false) => {
@@ -210,6 +211,16 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       setMv('map');
       setPages([]);
     }
+  }, []);
+
+  const flyToTile = useCallback((i: number) => {
+    closePopovers();
+    setTileSel(i);
+    setMv('map');
+    setPages([]);
+    setPlan((p) => (p && p.anchors.includes(i) ? { ...p, sel: i } : p));
+    setFocusTile(i);
+    setFlySeq((n) => n + 1);
   }, []);
 
   const open = useCallback(
@@ -319,8 +330,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     if (plan && !view.squads.some((s) => s.id === plan.squad && s.members.length)) setPlan(null);
   }, [plan, view.squads]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, plan, setPlan, planPreview, placing, setPlacing, away, clearAway, focusTile, setFocusTile, tabName, goTab, toMap, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, tabName, goTab, toMap, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, plan, setPlan, planPreview, placing, setPlacing, away, clearAway, focusTile, setFocusTile, flySeq, flyToTile, tabName, goTab, toMap, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, flySeq, flyToTile, tabName, goTab, toMap, restart],
   );
 
   // The layers this screen holds, on the one stack (layers.ts): Escape closes the last one opened.
@@ -515,6 +526,8 @@ function MapChoice() {
 }
 
 function MiniMap({ barriers, bounds }: { barriers: number[]; bounds?: Bounds }) {
+  const { game } = useCtx();
+  const colors = game.content.district_colors;
   const { w: N, h: H, hq } = board();
   const s = 8;
   // A fixed map's rectangle only (random previews use the whole board).
@@ -523,7 +536,15 @@ function MiniMap({ barriers, bounds }: { barriers: number[]; bounds?: Bounds }) 
     <svg viewBox={`${b.x * s} ${b.y * s} ${b.w * s} ${b.h * s}`} style={{ width: '100%', maxWidth: 180, alignSelf: 'center' }} shapeRendering="crispEdges">
       <rect width={N * s} height={H * s} fill="var(--map-bg)" />
       {Array.from({ length: N * H }, (_, i) => (
-        <rect key={i} x={(i % N) * s} y={Math.floor(i / N) * s} width={s - 1} height={s - 1} fill={WASH[(Math.floor((i % N) / 5) + Math.floor(i / N / 5) * 3) % WASH.length]} opacity={0.35} />
+        <rect
+          key={i}
+          x={(i % N) * s}
+          y={Math.floor(i / N) * s}
+          width={s - 1}
+          height={s - 1}
+          fill={colors.length ? colors[(Math.floor((i % N) / 5) + Math.floor(i / N / 5) * 3) % colors.length]!.rgb : 'var(--map-ground)'}
+          opacity={0.28}
+        />
       ))}
       {barriers.map((i) => (
         <rect key={'b' + i} x={(i % N) * s} y={Math.floor(i / N) * s} width={s - 1} height={s - 1} fill="var(--map-barrier-hi)" />

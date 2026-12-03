@@ -595,14 +595,21 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
   const g = useGlossary();
   const b = game.balance;
   const d = view.districts.find((x) => x.id === district)!;
+  const hex = game.content.district_colors[d.color]?.rgb ?? 'var(--hazard)';
   return (
     <Page
-      title={d.name}
+      title={
+        <span className="row" style={{ gap: 8 }}>
+          <i className="lens-swatch" style={{ background: hex }} aria-hidden />
+          <span>{d.name}</span>
+        </span>
+      }
       selfTerm={d.ref?.term ?? `district.${d.id}`}
       icon="trust"
       onClose={onClose}
       aside={
         <>
+          <DistrictPaint d={d} />
           {shows(view, 'priority') ? <DistrictPriority d={d} /> : null}
           {d.policy_options ? <DistrictPolicy d={d} /> : null}
           {d.customize ? <DistrictCustomize d={d} /> : null}
@@ -677,6 +684,36 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
         </Section>
       )}
     </Page>
+  );
+}
+
+function DistrictPaint({ d }: { d: DistrictView }) {
+  const { game, run } = useCtx();
+  const colors = game.content.district_colors;
+  if (!colors.length) return null;
+  const cur = colors[d.color];
+  return (
+    <Section title={t('sheets.district.paint')} icon="map" hint={cur?.name}>
+      <div className="color-picker">
+        {colors.map((c, k) => {
+          const active = k === d.color;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              className={'color-swatch' + (active ? ' active' : '')}
+              aria-label={c.name}
+              aria-pressed={active}
+              title={c.name}
+              disabled={active}
+              onClick={() => run({ cmd: 'paint_district', district: d.id, color: k }, t('sheets.district.painted', { color: c.name }))}
+            >
+              <i style={{ background: c.rgb }} aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+    </Section>
   );
 }
 

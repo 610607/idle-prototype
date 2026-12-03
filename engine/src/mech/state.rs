@@ -58,8 +58,10 @@ pub struct Unlocks {
     pub won: BTreeSet<u16>,
 }
 
+/// 40: surge events keep battle diagnoses (never shipped on main: 41 came first).
 /// 41: the cycle records accumulated offline pause time for periodic rules.
-pub const SAVE_VERSION: u32 = 41;
+/// 42: both of the above (surge diagnoses on top of 41).
+pub const SAVE_VERSION: u32 = 42;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -724,6 +726,8 @@ pub struct Event {
     pub op: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trouble: Option<crate::mech::report::Trouble>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -996,6 +1000,8 @@ pub struct GameState {
     /// Recent full battle reports (not saved; battles can be re-run from state if needed).
     #[serde(skip)]
     pub reports: Vec<(u32, BattleReport)>,
+    #[serde(skip)]
+    pub(crate) command_shortfall: Option<Resources>,
     /// When set, surges append forecasts here instead of only mutating state.
     #[serde(skip)]
     pub tide_log: Option<Vec<TideEntry>>,
@@ -1038,6 +1044,7 @@ pub enum Trace {
         muster: u32,
         /// 读入场给的标签的反应打出了几次（`defense::muster_reactions`）。
         muster_reactions: u32,
+        trouble: Option<&'static str>,
     },
     /// An event-log entry, by kind and text key (the log itself keeps only the latest ones): the
     /// payoff timeline (docs/balance-eval.md §爽点时间轴) is built from these.
@@ -1133,6 +1140,18 @@ impl GameState {
         op: Option<u32>,
         report: Option<u32>,
     ) {
+        self.event_with_trouble(kind, text, tile, op, report, None);
+    }
+
+    pub fn event_with_trouble(
+        &mut self,
+        kind: EventKind,
+        text: Text,
+        tile: Option<u16>,
+        op: Option<u32>,
+        report: Option<u32>,
+        trouble: Option<crate::mech::report::Trouble>,
+    ) {
         if self.tide_log.is_some() {
             return; // forecasts don't write history
         }
@@ -1153,6 +1172,7 @@ impl GameState {
             tile,
             op,
             report,
+            trouble,
         });
         if self.events.len() > 200 {
             let drop = self.events.len() - 200;
@@ -1233,7 +1253,7 @@ mod tests {
         let tampered = json.replacen("\"time\":1000000", "\"time\":1000001", 1);
         assert!(decode::<GameState>(&tampered).is_err());
         let mut env: Envelope = serde_json::from_str(&json).unwrap();
-        for version in [39, 40] {
+        for version in [39, 40, 41] {
             env.version = version;
             assert_eq!(
                 decode::<GameState>(&serde_json::to_string(&env).unwrap()).unwrap_err(),

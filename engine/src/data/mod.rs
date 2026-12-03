@@ -931,6 +931,16 @@ pub struct DoctrineDef {
     pub desc: String,
 }
 
+impl DoctrineDef {
+    pub fn desc_said(&self) -> String {
+        if crate::l10n::refs_on() {
+            crate::l10n::fmt(&format!("doctrine.{}.desc", self.id), &[])
+        } else {
+            self.desc.clone()
+        }
+    }
+}
+
 /// Who an armory track strengthens.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1654,6 +1664,14 @@ impl ReactionDef {
     /// Its name as a mention of the row.
     pub fn said(&self) -> String {
         refs::RefKind::Reaction.mark(&self.id, &self.name)
+    }
+
+    pub fn desc_said(&self) -> String {
+        if crate::l10n::refs_on() && !self.desc.is_empty() {
+            crate::l10n::fmt(&format!("reaction.{}.desc", self.id), &[])
+        } else {
+            self.desc.clone()
+        }
     }
 
     /// 研究加的战斗里的行（第二段反应）：默认不开，条令打开。
@@ -2403,7 +2421,7 @@ fn localize(c: &mut Content) {
         if !crate::l10n::has(&key) {
             panic!("locales: missing {key}");
         }
-        crate::l10n::tr(&key)
+        crate::l10n::plain(&crate::l10n::fmt(&key, &[]))
     }
     for t in &mut c.tags {
         // A reaction card is named after its reaction; what a card is, is said once for all.

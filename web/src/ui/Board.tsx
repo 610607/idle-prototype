@@ -6,10 +6,10 @@ import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
 import { loopRoute, planFocus, planLocks } from './Plan';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
-import { fx } from './Fx';
+import { fx, reducedMotion } from './Fx';
 import { BoardFloats } from './Floats';
-import { TagChip, Term, useGlossary } from './Term';
-import { artFor, FOG_SINK, iso, onDiamond, slab, SX, SY, useArt, type SlabLook } from './iso';
+import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
+import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, SX, SY, useArt, type SlabLook } from './iso';
 import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px, SealPiece } from './IsoPieces';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
@@ -65,6 +65,7 @@ function savedZoom(): number | null {
 }
 /** A length in screen pixels on the device grid. */
 const dev = (v: number) => Math.round(v * dpr()) / dpr();
+const instantScroll = () => reducedMotion() || Boolean(typeof window !== 'undefined' && (window as { __audit?: unknown }).__audit);
 
 /** Where, on screen, what covers the bottom of the map starts: the bar, the plan or a sheet over
  *  the map, else the nav keys. */
@@ -75,12 +76,19 @@ function coverTop(el: HTMLElement): number {
   return dock?.getBoundingClientRect().top ?? el.getBoundingClientRect().bottom;
 }
 
-/** The part of the map left in sight between the pills at the top and what covers the bottom. */
+/** The part of the map left in sight between the pills at the top, any open workspace sheet, and what covers the bottom. */
 function clearRect(el: HTMLElement): { left: number; right: number; top: number; bottom: number } {
   const er = el.getBoundingClientRect();
   const pills = el.closest('.stage')?.querySelector('.pills')?.getBoundingClientRect();
   const top = Math.max(er.top, pills?.bottom ?? er.top);
-  return { left: er.left, right: er.right, top, bottom: Math.max(top + 1, Math.min(er.bottom, coverTop(el))) };
+  const work = el.closest('.main')?.querySelector('.work')?.getBoundingClientRect();
+  let right = er.right;
+  let bottom = Math.min(er.bottom, coverTop(el));
+  if (work && work.width > 0 && work.height > 0) {
+    if (work.left > er.left + 80) right = Math.min(right, work.left);
+    else if (work.top > top) bottom = Math.min(bottom, work.top);
+  }
+  return { left: er.left, right: Math.max(er.left + 1, right), top, bottom: Math.max(top + 1, bottom) };
 }
 
 /** Rough extent of what stands on a tile (a bust, a building), around its centre, in map pixels. */
@@ -89,8 +97,14 @@ const BODY = { half: 20, up: 42, down: 4 };
  *  picks that tile, even under the piece in front of it. */
 const GROUND_CORE = 8;
 
-/** District paint; the values live in style.css (--wash-0 … --wash-9). */
-export const WASH = Array.from({ length: 10 }, (_, k) => `var(--wash-${k})`);
+/** A district's main colour (`#rrggbb`) from `content.district_colors` (docs/design-v2-ui.md §十二.4). */
+export function districtHex(game: Game, view: View, id: number | undefined): string | undefined {
+  if (id === undefined) return undefined;
+  const d = view.districts.find((x) => x.id === id);
+  const colors = game.content.district_colors;
+  if (!colors.length) return undefined;
+  return colors[(d?.color ?? id) % colors.length]?.rgb;
+}
 
 /** Board colours, all CSS variables from style.css. */
 const COL = {
@@ -115,18 +129,23 @@ function tileTitle(tile: TileView, game: Game): string {
 
 const hiddenTile = (x: TileView) => !x.revealed && x.terrain !== 'barrier';
 
-/** The slab a tile stands on: the unknown sunk and dark, rubble, a rift's violet stone, the
- *  district's paint (ours at full strength with a brass rim), an old plot's footprint traced on
- *  the ground and lit when the building on it matches. */
-function slabLook(x: TileView): SlabLook {
+/** The slab a tile stands on (docs/design-v2-ui.md §十二.3–4): the unknown sunk and dark, rubble,
+ *  our districts lightly tinted in their main colour (deepened in the district lens), enemy ground
+ *  in dusk violet, neutral ground in olive stone, and old footprints traced on the ground. */
+function slabLook(x: TileView, distHex: string | undefined, dlens: boolean): SlabLook {
   if (hiddenTile(x)) return { base: 'slab-wild', paint: '--map-fog-2', strength: 0.8, dim: 0.5 };
   if (x.terrain === 'barrier') return { base: 'slab-fog', dim: 0.62 };
-  if (x.terrain === 'rift') return x.owned ? { base: 'slab-rift', rim: true } : { base: 'slab-rift', dim: 0.8 };
-  if (x.terrain === 'hq') return { base: 'slab-wild', paint: '--map-hq', strength: 0.85, rim: true };
-  const paint = x.district !== undefined ? `--wash-${x.district % WASH.length}` : '--steel';
   const former = !!x.former;
-  if (x.owned) return { base: 'slab-wild', paint, strength: 1, rim: true, former, lit: former && x.usage === x.former };
-  return { base: 'slab-wild', paint, strength: 0.7, dim: 0.78, former };
+  const lit = former && x.usage === x.former;
+  if (x.owned) {
+    if (x.terrain === 'rift') return { base: 'slab-rift', paint: distHex, strength: distHex ? (dlens ? 0.45 : 0.22) : 0, rim: !distHex };
+    if (distHex) return { base: 'slab-wild', paint: distHex, strength: dlens ? 0.62 : 0.28, former, lit };
+    if (x.terrain === 'hq') return { base: 'slab-wild', paint: '--map-hq', strength: 0.85, rim: true };
+    return { base: 'slab-wild', paint: '--map-hq', strength: 0.65, rim: true, former, lit };
+  }
+  if (x.terrain === 'rift') return { base: 'slab-rift', dim: 0.84 };
+  if (x.enemies.length > 0 && !x.claimable) return { base: 'slab-wild', paint: '--rift-dk', strength: 0.68, dim: 0.92, former };
+  return { base: 'slab-wild', paint: '--map-ground', strength: 0.55, dim: 0.9, former };
 }
 
 type Piece = { kind: 'building' | 'enemy' | 'mark'; icon: string } | null;
@@ -152,14 +171,14 @@ function tilePiece(x: TileView, game: Game): Piece {
   }
 }
 
-/** Smallest square frame around the known tiles, a margin of fog around them, inside the board. */
+/** Smallest square frame around the known tiles (plus any focused/selected tile), a margin of fog around them, inside the board. */
 const FRAME_MARGIN = 2;
 const FRAME_MIN = 7;
-function knownBounds(tiles: TileView[]): { x: number; y: number; w: number; h: number } {
+function knownBounds(tiles: TileView[], extra?: number | null): { x: number; y: number; w: number; h: number } {
   const { w, h } = board();
   let [x0, y0, x1, y1] = [w, h, -1, -1];
   for (const t of tiles) {
-    if (!t.revealed && !t.owned) continue;
+    if (!t.revealed && !t.owned && t.i !== extra) continue;
     const [x, y] = xy(t.i);
     [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
   }
@@ -245,13 +264,14 @@ function gridWalk(a: number, b: number): [number, number][] {
 }
 
 export function Board() {
-  const { view, now, pages, plan, setPlan, planPreview, placing, setPlacing, run, focusTile, selectedTile, selectTile, game, toast } = useCtx();
+  const { view, now, pages, plan, setPlan, planPreview, placing, setPlacing, run, focusTile, flySeq, flyToTile, selectedTile, selectTile, game, toast } = useCtx();
   useArt();
   const glossary = useGlossary();
+  const frameRef = useRef<HTMLDivElement>(null);
   // A fixed map uses only part of the board: draw that rectangle (coordinates stay the board's).
   // A random map frames what is known so far (plus a margin), so the early game is not a speck
   // in a whole board of fog; the frame widens as the squads uncover more.
-  const b = useMemo(() => view.bounds ?? knownBounds(view.tiles), [view.bounds, view.tiles]);
+  const b = useMemo(() => view.bounds ?? knownBounds(view.tiles, focusTile ?? selectedTile), [view.bounds, view.tiles, focusTile, selectedTile]);
   const vb = useMemo(() => viewBoxOf(b), [b]);
   const tiles = view.tiles;
   // Back to front: what stands nearer covers what stands behind it.
@@ -616,7 +636,6 @@ export function Board() {
       if (!svg || !m) return;
       const a = new DOMPoint(x0, y0).matrixTransform(m);
       const z = new DOMPoint(x1, y1).matrixTransform(m);
-      const er = el.getBoundingClientRect();
       const pad = 12;
       const c = clearRect(el);
       const top = c.top + pad;
@@ -624,8 +643,8 @@ export function Board() {
       const bottom = Math.max(top + (z.y - a.y), c.bottom - pad);
       // Taller or wider than the room: its top (left) edge wins.
       const dy = z.y > bottom ? Math.min(z.y - bottom, a.y - top) : a.y < top ? a.y - top : 0;
-      const dx = z.x > er.right - pad ? Math.min(z.x - (er.right - pad), a.x - (er.left + pad)) : a.x < er.left + pad ? a.x - (er.left + pad) : 0;
-      if (dx || dy) el.scrollBy({ left: Math.round(dx), top: Math.round(dy), behavior: 'smooth' });
+      const dx = z.x > c.right - pad ? Math.min(z.x - (c.right - pad), a.x - (c.left + pad)) : a.x < c.left + pad ? a.x - (c.left + pad) : 0;
+      if (dx || dy) el.scrollBy({ left: Math.round(dx), top: Math.round(dy), behavior: instantScroll() ? 'instant' : 'smooth' });
     };
     const raf = requestAnimationFrame(reveal);
     const ro = dock && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(reveal) : null;
@@ -636,6 +655,29 @@ export function Board() {
     };
     // Again once the room below has grown with the bar (the last rows can then come up).
   }, [keptKey, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Explicit coordinate jump (open === 'fly'): centre the target tile inside the clear map viewport,
+  // even when it was already selected or while a route plan is open.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const t = focusTile !== null ? tiles[focusTile] : undefined;
+    if (!el || !flySeq || !t) return;
+    const centerOn = () => {
+      const svg = svgRef.current;
+      const m = svg?.getScreenCTM();
+      if (!svg || !m) return;
+      const [cx, cy] = seat(t);
+      const p = new DOMPoint(cx, cy).matrixTransform(m);
+      const c = clearRect(el);
+      const dx = p.x - (c.left + c.right) / 2;
+      const dy = p.y - (c.top + c.bottom) / 2;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        el.scrollBy({ left: Math.round(dx), top: Math.round(dy), behavior: instantScroll() ? 'instant' : 'smooth' });
+      }
+    };
+    centerOn();
+    const raf = requestAnimationFrame(centerOn);
+    return () => cancelAnimationFrame(raf);
+  }, [flySeq, vb.x, vb.y, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || !zoom || !pad) return;
@@ -703,37 +745,48 @@ export function Board() {
   const standing: React.ReactNode[] = [];
   for (const x of shown) {
     const [cx, cy] = seat(x);
-    const s = slab(slabLook(x));
+    const dHex = x.owned ? districtHex(game, view, x.district) : undefined;
+    const s = slab(slabLook(x, dHex, dlens));
     const hidden = hiddenTile(x);
     ground.push(
       // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
       <g key={x.i} data-tile={x.i} data-label={x.label} data-seat={`${cx},${cy}`}>
         {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
+        {view.threat && x.owned && x.border && !x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'stripe' }} color="--rust" opacity={dlens ? 0.62 : 0.45} /> : null}
         {x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
-        {/* our border: a brass edge inside each of our tiles where the ground stops being ours */}
-        {x.owned
-          ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
-              const [gx, gy] = xy(x.i);
-              const [nx, ny] = side === 'se' ? [gx + 1, gy] : side === 'sw' ? [gx, gy + 1] : side === 'nw' ? [gx - 1, gy] : [gx, gy - 1];
-              const n = nx >= 0 && ny >= 0 && nx < board().w && ny < board().h ? tiles[ny * board().w + nx] : undefined;
-              return n?.owned ? null : <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />;
-            })
-          : null}
-        {/* 街区镜头: a line where one district of ours meets another */}
-        {dlens && x.owned && x.district !== undefined
+        {/* district outer perimeter in a richer stroke of its main colour; non-district HQ keeps its brass frontier */}
+        {x.owned && dHex
           ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
               const n = neighbour(tiles, x.i, side);
-              return n?.owned && n.district !== undefined && n.district !== x.district ? <Diamond key={'d' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--map-bg" /> : null;
+              return n?.owned && n.district === x.district ? null : (
+                <Diamond key={'de' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color={shadeHex(dHex, 0.92)} opacity={dlens ? 1 : 0.85} />
+              );
+            })
+          : x.owned
+            ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
+                const n = neighbour(tiles, x.i, side);
+                return n?.owned ? null : <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />;
+              })
+            : null}
+        {/* picked district (in the district lens or when its sheet is open): bone-white outer outline */}
+        {district !== null && x.owned && x.district === district
+          ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
+              const n = neighbour(tiles, x.i, side);
+              return n?.owned && n.district === district ? null : <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />;
             })
           : null}
-        {district !== null && x.district === district ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5 }} color={dlens ? '--ink' : '--hazard'} /> : null}
         {held.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
         {x.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
         {hover === x.i && !hidden ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
         {/* while planning: the station selected on the route strip, lit under the route's ring */}
         {plan && plan.sel === x.i && onRoute.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.7} /> : null}
         {(plan ? plan.sel === x.i && onRoute.has(x.i) : selectedTile === x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
-        {focusTile === x.i && focusTile !== selectedTile ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--ink" className="pulse" /> : null}
+        {focusTile === x.i ? (
+          <g key={'fly' + flySeq} pointerEvents="none">
+            <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--ink" opacity={0.22} className="pulse" />
+            <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--ink" className="pulse" />
+          </g>
+        ) : null}
         {flashes.get(x.i) === 'claim' ? (
           <g pointerEvents="none">
             <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard" className="fx-claim" />
@@ -796,9 +849,10 @@ export function Board() {
     );
   }
 
+  const activeCoordTile = placing ? null : plan ? (plan.sel !== undefined && onRoute.has(plan.sel) ? plan.sel : null) : selectedTile;
   const hovered = hover !== null ? tiles[hover] : undefined;
   return (
-    <div className="board-frame">
+    <div className="board-frame" ref={frameRef}>
       {/* The room goes round the board as its margin, not as the scroller's padding: the room below
           can be more than the screen is tall once a plan covers half of it. */}
       <div className="board-scroll" data-layer="board" ref={scrollRef} style={pad ? { padding: 0 } : undefined}>
@@ -896,9 +950,17 @@ export function Board() {
           </div>
         </div>
       </div>
+      <CoordOverlay
+        frameRef={frameRef}
+        scrollRef={scrollRef}
+        svgRef={svgRef}
+        tile={activeCoordTile !== null ? tiles[activeCoordTile] : undefined}
+        watchKey={`${z}:${vb.x}:${vb.y}:${pad?.top}:${pad?.bottom}:${flySeq}:${pages.length}:${plan ? 1 : 0}`}
+        onFly={flyToTile}
+      />
       {/* reactions rising beside their tiles */}
       <BoardFloats scrollRef={scrollRef} point={tilePoint} half={36 * z} />
-      <Legend view={view} lens={dlens} />
+      <Legend game={game} view={view} lens={dlens} />
       <div className="map-zoom" data-layer="bar">
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>
@@ -1049,10 +1111,17 @@ function SwatchTile({ top, side = 'var(--map-barrier-lo)', children }: { top: st
   );
 }
 
-function Legend({ view, lens }: { view: View; lens: boolean }) {
+function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean }) {
   // Only what this map can show: no surges, garrisons or rifts before their systems open.
   const threat = !!view.threat;
   const rifts = view.tiles.some((x) => x.terrain === 'rift' && (x.revealed || x.owned));
+  const ownDist = view.districts.find((d) => d.owned > 0) ?? view.districts[0];
+  const sampleHex = game.content.district_colors[ownDist?.color ?? 0]?.rgb ?? '#4fae6a';
+  const sampleWash = mixHex('--map-ground', sampleHex, lens ? 0.55 : 0.35);
+  const sampleEdge = shadeHex(sampleHex, 0.88);
+  const altHex = game.content.district_colors[((ownDist?.color ?? 0) + 2) % Math.max(1, game.content.district_colors.length)]?.rgb ?? '#3f8ef2';
+  const altWash = mixHex('--map-ground', altHex, 0.55);
+  const foeGround = mixHex('--map-ground', '--rift-dk', 0.55);
   const row = (swatch: React.ReactNode, text: React.ReactNode) => (
     <span>
       {swatch}
@@ -1076,8 +1145,9 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
               t('lens.legend.seal'),
             )}
             {row(
-              <SwatchTile top={WASH[1]!}>
-                <path d="M10 2L18 6L10 10" stroke="var(--map-bg)" strokeWidth="2" fill="none" />
+              <SwatchTile top={sampleWash}>
+                <path d="M10 2L18 6L10 10Z" fill={altWash} />
+                <path d="M10 2V10" stroke={sampleEdge} strokeWidth="1.5" fill="none" />
               </SwatchTile>,
               t('lens.legend.seam'),
             )}
@@ -1093,7 +1163,7 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
               ) : null;
             })}
             {row(
-              <SwatchTile top={WASH[1]!}>
+              <SwatchTile top={sampleWash}>
                 <path d={SW_TOP} stroke="var(--seal)" strokeWidth="1.5" strokeDasharray="2 2" fill="none" />
               </SwatchTile>,
               t('lens.legend.holds'),
@@ -1102,13 +1172,22 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
           </>
         )}
         {row(<SwatchTile top="var(--map-fog-2)" side="var(--map-fog)" />, t('terrain.unknown'))}
-        {row(<SwatchTile top={COL.ground} />, t('terrain.city'))}
+        {row(<SwatchTile top={COL.ground} />, t('board.legend.neutral_ground'))}
+        {row(<SwatchTile top={foeGround} />, t('board.legend.foe_ground'))}
         {row(
-          <SwatchTile top={WASH[1]!}>
-            <path d="M2 6L10 2L18 6" stroke={COL.hazard} strokeWidth="1.5" fill="none" />
+          <SwatchTile top={sampleWash}>
+            <path d={SW_TOP} stroke={sampleEdge} strokeWidth="1.5" fill="none" />
           </SwatchTile>,
           t('board.legend.owned'),
         )}
+        {threat &&
+          row(
+            <SwatchTile top={sampleWash}>
+              <path d="M6 4L12 10M9 3L15 9M4 6L8 10" stroke="var(--rust)" strokeWidth="1.5" />
+              <path d={SW_TOP} stroke={sampleEdge} strokeWidth="1.5" fill="none" />
+            </SwatchTile>,
+            t('board.legend.border'),
+          )}
         {row(
           <SwatchTile top="var(--map-barrier)">
             <rect x="7" y="4" width="3" height="2" fill="var(--map-barrier-hi)" />
@@ -1180,7 +1259,7 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
                 <rect key={x} x={x} y="6" width="4" height="4" fill={SQUAD_HEX[0]} />
               ))}
             </Swatch>,
-            t('board.legend.squad_a'),
+            view.squads[0] ? <RefChip r={squadRef(view, view.squads[0].id)} /> : t('board.legend.squad_a'),
           )}
         {view.squads.length > 1 &&
           row(
@@ -1189,7 +1268,7 @@ function Legend({ view, lens }: { view: View; lens: boolean }) {
                 <rect key={x} x={x} y="6" width="4" height="4" fill={SQUAD_HEX[1]} />
               ))}
             </Swatch>,
-            t('board.legend.squad_b'),
+            view.squads[1] ? <RefChip r={squadRef(view, view.squads[1].id)} /> : t('board.legend.squad_b'),
           )}
       </div>
     </details>
@@ -1226,4 +1305,196 @@ function useTileFlashes(tiles: TileView[]): Map<number, 'claim' | 'warden'> {
     );
   }, [tiles]);
   return marks;
+}
+
+type CoordState =
+  | { kind: 'on'; w: number; h: number; px: number; py: number; row: string; col: string; lx: number; ly: number; rx: number; ry: number }
+  | { kind: 'off'; x: number; y: number; angle: number }
+  | null;
+
+/** Selected tile's row and column markers on the left and right edges of the visible board with
+ *  faint dashed guides to the tile, or an edge arrow pointing towards the tile when panned away
+ *  (docs/design-v2-ui.md §十二.2). */
+function CoordOverlay({
+  frameRef,
+  scrollRef,
+  svgRef,
+  tile,
+  watchKey,
+  onFly,
+}: {
+  frameRef: React.RefObject<HTMLDivElement | null>;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+  svgRef: React.RefObject<SVGSVGElement | null>;
+  tile: TileView | undefined;
+  watchKey: string;
+  onFly: (tile: number) => void;
+}) {
+  const [state, setState] = useState<CoordState>(null);
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const scroll = scrollRef.current;
+    if (!frame || !scroll || !tile) {
+      setState(null);
+      return;
+    }
+    const update = () => {
+      const svg = svgRef.current;
+      const m = svg?.getScreenCTM();
+      if (!svg || !m) {
+        setState(null);
+        return;
+      }
+      const fr = frame.getBoundingClientRect();
+      const c = clearRect(scroll);
+      const left = c.left - fr.left;
+      const right = c.right - fr.left;
+      const top = c.top - fr.top;
+      const bottom = c.bottom - fr.top;
+      if (bottom - top < 84 || right - left < 96) {
+        setState(null);
+        return;
+      }
+      const [cx, cy] = seat(tile);
+      const p = new DOMPoint(cx, cy).matrixTransform(m);
+      const px = p.x - fr.left;
+      const py = p.y - fr.top;
+
+      const leg = frame.querySelector('.legend')?.getBoundingClientRect();
+      const zm = frame.querySelector('.map-zoom')?.getBoundingClientRect();
+      const dbg = document.querySelector('.debug-toggle')?.getBoundingClientRect();
+
+      const lTop = Math.max(top + 16, leg && leg.width > 0 && leg.left - fr.left < 120 ? leg.bottom - fr.top + 18 : top + 16);
+      const lBot = bottom - 16;
+
+      let obsTop = Infinity;
+      let obsBot = -Infinity;
+      let obsLeft: number | null = null;
+      for (const r of [zm, dbg]) {
+        if (!r || !r.width || !r.height) continue;
+        const rl = r.left - fr.left;
+        const rr = r.right - fr.left;
+        if (rr > right - 96 && rl < right) {
+          obsTop = Math.min(obsTop, r.top - fr.top);
+          obsBot = Math.max(obsBot, r.bottom - fr.top);
+          obsLeft = obsLeft === null ? rl : Math.min(obsLeft, rl);
+        }
+      }
+
+      const inside = px >= left + 10 && px <= right - 10 && py >= top + 10 && py <= bottom - 10;
+      if (inside) {
+        const parsed = /^([A-Z]+)(\d+)$/i.exec(tile.label);
+        const [gx, gy] = xy(tile.i);
+        const col = parsed ? parsed[1]! : String.fromCharCode(65 + gx);
+        const row = parsed ? parsed[2]! : String(gy + 1);
+
+        const lx = Math.round(left + 6);
+        const lxTip = lx + 26;
+        const ly = Math.round(Math.max(lTop, Math.min(lBot, py - (px - lxTip) / 2)));
+
+        let rx = Math.round(right - 6);
+        let ry = Math.round(Math.max(top + 16, Math.min(bottom - 16, py - (rx - 26 - px) / 2)));
+        if (obsLeft !== null && ry >= obsTop - 18 && ry <= obsBot + 18) {
+          if (obsLeft - 8 > px + 30) {
+            rx = Math.round(obsLeft - 8);
+            ry = Math.round(Math.max(top + 16, Math.min(bottom - 16, py - (rx - 26 - px) / 2)));
+          } else if (obsBot + 22 <= bottom - 16) {
+            ry = Math.round(obsBot + 22);
+          } else {
+            rx = Math.round(Math.max(left + 64, obsLeft - 8));
+          }
+        }
+        setState({ kind: 'on', w: Math.round(fr.width), h: Math.round(fr.height), px: Math.round(px), py: Math.round(py), row, col, lx, ly, rx, ry });
+        return;
+      }
+
+      // Off-screen: clamp an edge arrow inside the clear margin box pointing toward (px, py).
+      const minX = left + 34;
+      const maxX = right - 34;
+      const minY = top + 24;
+      const maxY = bottom - 24;
+      const mx = (minX + maxX) / 2;
+      const my = (minY + maxY) / 2;
+      const vx = px - mx;
+      const vy = py - my;
+      const tx = vx > 0 ? (maxX - mx) / vx : vx < 0 ? (minX - mx) / vx : Infinity;
+      const ty = vy > 0 ? (maxY - my) / vy : vy < 0 ? (minY - my) / vy : Infinity;
+      const k = Math.min(1, tx, ty);
+      let ax = Math.round(mx + vx * k);
+      let ay = Math.round(my + vy * k);
+      if (leg && leg.width > 0 && ax < leg.right - fr.left + 32 && ay < leg.bottom - fr.top + 22) {
+        ay = Math.min(maxY, Math.round(leg.bottom - fr.top + 22));
+      }
+      if (obsLeft !== null && ax > obsLeft - 34 && ay >= obsTop - 22 && ay <= obsBot + 22) {
+        if (obsBot + 24 <= maxY) ay = Math.round(obsBot + 24);
+        else ax = Math.max(minX, Math.round(obsLeft - 36));
+      }
+      setState({ kind: 'off', x: ax, y: ay, angle: Math.atan2(py - ay, px - ax) });
+    };
+
+    update();
+    scroll.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    const legEl = frame.querySelector('.legend');
+    legEl?.addEventListener('toggle', update);
+    const dock = frame.closest('.stage')?.querySelector('.dock');
+    const zoomEl = frame.querySelector('.map-zoom');
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    ro?.observe(frame);
+    if (dock) ro?.observe(dock);
+    if (legEl) ro?.observe(legEl);
+    if (zoomEl) ro?.observe(zoomEl);
+    return () => {
+      scroll.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      legEl?.removeEventListener('toggle', update);
+      ro?.disconnect();
+    };
+  }, [tile?.i, tile?.label, watchKey, frameRef, scrollRef, svgRef]);
+
+  if (!tile || !state) return null;
+  if (state.kind === 'off') {
+    const label = t('board.coord.fly', { tile: tile.label });
+    return (
+      <div className="coord-overlay">
+        <button
+          type="button"
+          className="coord-arrow"
+          data-term={`tile.${tile.i}`}
+          data-open="fly"
+          style={{ left: state.x, top: state.y }}
+          onClick={() => onFly(tile.i)}
+          title={label}
+          aria-label={label}
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" style={{ transform: `rotate(${state.angle}rad)` }} aria-hidden>
+            <path d="M2 6h7M6 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
+          </svg>
+          <span className="num">{tile.label}</span>
+        </button>
+      </div>
+    );
+  }
+  const trim = (x1: number, y1: number) => {
+    const [dx, dy] = [state.px - x1, state.py - y1];
+    const d = Math.hypot(dx, dy);
+    if (d <= 20) return null;
+    const f = (d - 16) / d;
+    return <line x1={x1} y1={y1} x2={Math.round(x1 + dx * f)} y2={Math.round(y1 + dy * f)} />;
+  };
+  return (
+    <div className="coord-overlay" aria-hidden>
+      <svg className="coord-lines" width={state.w} height={state.h} viewBox={`0 0 ${state.w} ${state.h}`}>
+        {trim(state.lx + 26, state.ly)}
+        {trim(state.rx - 26, state.ry)}
+      </svg>
+      <span className="coord-mark left num" style={{ left: state.lx, top: state.ly }}>
+        {state.row}
+      </span>
+      <span className="coord-mark right num" style={{ left: state.rx, top: state.ry }}>
+        {state.col}
+      </span>
+    </div>
+  );
 }

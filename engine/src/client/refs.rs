@@ -7,7 +7,7 @@
 //! - 句子：`l10n::with_refs` 里渲染的文字带着提及的标记；[`json`] 把每个带标记的字符串换回
 //!   纯文字，旁边加一个 `<字段>_segs`（分段表）。把各段的 `text` 拼起来就是原来的纯文字。
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::data::refs::{Open, RefKind};
@@ -16,7 +16,7 @@ use crate::mech::state::GameState;
 use crate::t;
 
 /// 一个引用：指向一样东西。
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Ref {
     pub kind: RefKind,
     /// 种类里的编号（字符串；队员、街区、格子是数字的十进制写法）。
@@ -24,7 +24,7 @@ pub struct Ref {
     /// 词条 id（`<种类>.<编号>`）：词条表的键，网页元件的 `data-term`。
     pub term: String,
     pub name: String,
-    #[serde(skip_serializing_if = "String::is_empty")]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub icon: String,
     pub open: Open,
     /// 标签：族（牌子的颜色类别）。
@@ -303,7 +303,7 @@ pub fn tile(state: &GameState, i: u16) -> Ref {
 // ---------------------------------------------------------------- 句子的分段
 
 /// 一段：纯文字，或提到了一样东西（`ref`）。一个句子的各段 `text` 拼起来就是它的纯文字。
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Seg {
     pub text: String,
     #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
@@ -327,41 +327,41 @@ pub fn segs(state: &GameState, s: &str, unresolved: &mut Vec<String>) -> Vec<Seg
         .collect()
 }
 
-/// JSON 里每个带标记的字符串换回纯文字，旁边加 `<键>_segs`：字符串字段给一份分段表，字符串
-/// 数组给一份对齐的数组（没提到东西的那一项为 `null`）。别处（元组、键）的标记只去掉。
+fn attach_member(state: &GameState, v: &mut Value, unresolved: &mut Vec<String>) -> Value {
+    match v {
+        Value::String(s) if crate::l10n::has_marks(s) => {
+            let sg = segs(state, s, unresolved);
+            *s = crate::l10n::plain(s);
+            serde_json::to_value(sg).unwrap()
+        }
+        Value::Array(a) => {
+            let out: Vec<_> = a
+                .iter_mut()
+                .map(|x| attach_member(state, x, unresolved))
+                .collect();
+            if out.iter().any(|x| !x.is_null()) {
+                Value::Array(out)
+            } else {
+                Value::Null
+            }
+        }
+        x => {
+            attach(state, x, unresolved);
+            Value::Null
+        }
+    }
+}
+
+/// JSON 里每个带标记的字符串换回纯文字，旁边加 `<键>_segs`：字符串字段给一份分段表，
+/// 数组和元组给对齐的数组（没提到东西的那一项为 `null`）。
 pub fn attach(state: &GameState, v: &mut Value, unresolved: &mut Vec<String>) {
     match v {
         Value::Object(m) => {
             let mut extra: Vec<(String, Value)> = Vec::new();
             for (k, x) in m.iter_mut() {
-                match x {
-                    Value::String(s) if crate::l10n::has_marks(s) => {
-                        let sg = segs(state, s, unresolved);
-                        *s = crate::l10n::plain(s);
-                        extra.push((format!("{k}_segs"), serde_json::to_value(sg).unwrap()));
-                    }
-                    Value::Array(a)
-                        if a.iter().any(
-                            |y| matches!(y, Value::String(s) if crate::l10n::has_marks(s)),
-                        ) =>
-                    {
-                        let mut out = Vec::with_capacity(a.len());
-                        for y in a.iter_mut() {
-                            match y {
-                                Value::String(s) if crate::l10n::has_marks(s) => {
-                                    let sg = segs(state, s, unresolved);
-                                    *s = crate::l10n::plain(s);
-                                    out.push(serde_json::to_value(sg).unwrap());
-                                }
-                                y => {
-                                    attach(state, y, unresolved);
-                                    out.push(Value::Null);
-                                }
-                            }
-                        }
-                        extra.push((format!("{k}_segs"), Value::Array(out)));
-                    }
-                    x => attach(state, x, unresolved),
+                let sg = attach_member(state, x, unresolved);
+                if !sg.is_null() {
+                    extra.push((format!("{k}_segs"), sg));
                 }
             }
             for (k, x) in extra {
@@ -443,6 +443,25 @@ mod tests {
             .collect()
     }
 
+    fn check_segs(text: &Value, parts: &Value, at: &str, bad: &mut Vec<String>, n: &mut usize) {
+        match (text, parts) {
+            (_, Value::Null) => {}
+            (Value::String(s), p) => {
+                *n += 1;
+                if join(p) != *s {
+                    bad.push(format!("{at}: {} != {s}", join(p)));
+                }
+            }
+            (Value::Array(a), Value::Array(b)) => {
+                assert_eq!(a.len(), b.len(), "{at}");
+                for (s, p) in a.iter().zip(b) {
+                    check_segs(s, p, at, bad, n);
+                }
+            }
+            _ => bad.push(format!("{at}: segments beside no text")),
+        }
+    }
+
     /// Walks a JSON read-out: every reference (an object with `kind`, `term` and `open`), and
     /// every `<key>_segs` next to the plain text it cuts.
     fn walk(
@@ -459,28 +478,7 @@ mod tests {
                 }
                 for (k, x) in m {
                     if let Some(base) = k.strip_suffix("_segs") {
-                        match (&m[base], x) {
-                            (Value::String(s), sv) => {
-                                *segs += 1;
-                                if join(sv) != *s {
-                                    bad.push(format!("{at}.{k}: {} != {s}", join(sv)));
-                                }
-                            }
-                            (Value::Array(a), Value::Array(b)) => {
-                                assert_eq!(a.len(), b.len(), "{at}.{k}");
-                                for (s, sv) in a.iter().zip(b) {
-                                    if sv.is_null() {
-                                        continue;
-                                    }
-                                    *segs += 1;
-                                    let s = s.as_str().unwrap();
-                                    if join(sv) != s {
-                                        bad.push(format!("{at}.{k}: {} != {s}", join(sv)));
-                                    }
-                                }
-                            }
-                            _ => bad.push(format!("{at}.{k}: segments beside no text")),
-                        }
+                        check_segs(&m[base], x, &format!("{at}.{k}"), bad, segs);
                     }
                     walk(x, &format!("{at}.{k}"), refs, bad, segs);
                 }
@@ -513,6 +511,119 @@ mod tests {
             Value::String(s) => out.push(s.clone()),
             _ => {}
         }
+    }
+
+    fn checked_output<T: Serialize>(e: &Engine, json: &str, plain: T) -> Value {
+        let mut out: Value = serde_json::from_str(json).unwrap();
+        let mut terms = BTreeSet::new();
+        let mut bad = Vec::new();
+        walk(&out, "", &mut terms, &mut bad, &mut 0);
+        assert!(bad.is_empty(), "{bad:#?}");
+        let glossary = e.glossary();
+        for term in terms {
+            assert!(glossary.get(&term).is_some(), "{term}");
+        }
+        fn strip(v: &mut Value) {
+            match v {
+                Value::Object(m) => {
+                    m.retain(|k, _| !k.ends_with("_segs"));
+                    m.values_mut().for_each(strip);
+                }
+                Value::Array(a) => a.iter_mut().for_each(strip),
+                _ => {}
+            }
+        }
+        let with_segs = out.clone();
+        strip(&mut out);
+        assert_eq!(out, serde_json::to_value(plain).unwrap());
+        with_segs
+    }
+
+    fn has_segments(v: &Value, field: &str) -> bool {
+        match v {
+            Value::Object(m) => m.contains_key(field) || m.values().any(|v| has_segments(v, field)),
+            Value::Array(a) => a.iter().any(|v| has_segments(v, field)),
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn tutorial_glossary_and_routine_sentences_have_segments() {
+        let mut e = Engine::scene("chapter4_heart", 1_700_000_000, "test").unwrap();
+        e.state.cycle.script.as_mut().unwrap().ended = Some(e.state.time);
+        let j = e.view_json();
+        let plain = e.view();
+        let v = checked_output(&e, &j, plain);
+        assert!(v["hint"]["text_segs"].is_array());
+        assert!(v["chapter_end"]["text_segs"].is_array());
+        let g = checked_output(&e, &e.glossary_json(), e.glossary());
+        assert!(has_segments(&g["terms"], "verdict_segs"));
+        assert!(has_segments(&g["terms"], "line_segs"));
+        assert!(has_segments(&g["tiles"], "line_segs"));
+        let r = checked_output(&e, &e.json(Engine::routine), e.routine());
+        assert!(has_segments(&r, "grouped_segs"));
+        assert!(has_segments(&r, "label_segs"));
+    }
+
+    #[test]
+    fn previews_command_errors_and_trust_tuples_have_segments() {
+        let mut e = Engine::scene("research_pick", 1_700_000_000, "test").unwrap();
+        let impact = checked_output(&e, &e.json(Engine::research_impact), e.research_impact());
+        assert!(has_segments(&impact["offers"], "text_segs"));
+
+        let tile = board::all().find(|i| board::label(*i) == "H9").unwrap();
+        e.state.cycle.tile_mut(tile).warden = 0;
+        let j = e.view_json();
+        let plain = e.view();
+        let view = checked_output(&e, &j, plain);
+        assert!(has_segments(&view["districts"], "trust_factors_segs"));
+        let cmd = Command::StoreBuilding { tile };
+        let err = e.command(&cmd).unwrap_err();
+        let input = serde_json::to_string(&cmd).unwrap();
+        let j = e.command_json(&input);
+        let ack = checked_output(&e, &j, serde_json::json!({"ok": false, "error": err}));
+        assert_eq!(ack["error_segs"][0]["ref"]["term"], format!("tile.{tile}"));
+
+        let tile = board::all().find(|i| board::label(*i) == "G8").unwrap();
+        let cmd = Command::Build {
+            tile,
+            facility: Some("scrapyard".into()),
+        };
+        let input = serde_json::to_string(&cmd).unwrap();
+        let j = e.dry_run_json(&input);
+        let plain = e.dry_run(&cmd);
+        let dry = checked_output(&e, &j, plain);
+        assert!(has_segments(&dry["deltas"], "label_segs"));
+        let mut plain = Engine::from_state(e.state.clone());
+        plain.command(&cmd).unwrap();
+        let ack: Value = serde_json::from_str(&e.command_json(&input)).unwrap();
+        assert_eq!(ack, serde_json::json!({"ok": true}));
+        assert_eq!(e.save(), plain.save());
+    }
+
+    #[test]
+    fn session_observation_has_segments_but_plain_board_is_unchanged() {
+        use crate::client::textui::{self, session};
+
+        let dir = std::env::temp_dir().join(format!("idle-ref-session-{}", std::process::id()));
+        let opts = textui::Options::default();
+        let setup = session::Setup {
+            hours: opts.hours,
+            ..session::Setup::default()
+        };
+        let obs = session::create(&dir, &setup).unwrap();
+        let save = std::fs::read_to_string(dir.join(session::SAVE)).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        let mut e = Engine::load(save.trim()).unwrap();
+        let plain_board = textui::board(&mut e, textui::T0 - 1, &opts);
+        assert!(obs.text.starts_with(&plain_board));
+        let json = serde_json::to_string(&obs).unwrap();
+        let decoded: session::Observation = serde_json::from_str(&json).unwrap();
+        assert_eq!(obs.text_segs, decoded.text_segs);
+        let mut plain = obs;
+        plain.text_segs = None;
+        let out = checked_output(&e, &json, plain);
+        assert!(out["text_segs"].is_array());
     }
 
     /// (a) Every reference in the view, the glossary and the kept battle reports is a card of

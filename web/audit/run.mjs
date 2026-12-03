@@ -54,7 +54,7 @@ const VIEWPORTS = [
   ['desktop', { width: 1280, height: 800 }],
 ].filter(([n]) => !vpOnly || n === vpOnly);
 // 假的钟：计时器（战报回放、横幅和提示条的计时）只在巡检让它走的时候走，每一步走固定的毫秒数；
-// 游戏读的“现在”（Date.now）固定在这一刻，场景按它搭，局面不会自己往前走。每次跑出来的画面一样。
+// 场景从同一个 Date.now 开始；走计时器时，页面和游戏读到的时间一起向前。每次跑出来的画面一样。
 const CLOCK = new Date('2026-12-01T12:00:00Z');
 // 关掉动画和过渡：画面停在元素本来的样子（横幅不淡出、闪光不闪）。
 const STILL =
@@ -124,7 +124,7 @@ async function newPage(vp, key = '') {
     };
   `);
   const page = await ctx.newPage();
-  // 钟停着，只在巡检让它走的时候走（settle）；游戏的“现在”（Date.now）一直停在 CLOCK，局面不往前走。
+  // 停在 CLOCK 开局，之后只在巡检调用 settle 时推进。
   await page.clock.install({ time: CLOCK.getTime() - 1000 });
   await page.clock.pauseAt(CLOCK);
   const job = { ctx, page, vp: vp[0], key, label: 'load', errors: [] };
@@ -282,12 +282,12 @@ async function boardCheck_(job, scene) {
     const tap = async (i, back = false) => {
       const [l, tp] = [sc.scrollLeft, sc.scrollTop];
       // 先把这一格挪到棋盘可见部分的正中（每格都在同一个位置上点，和地图停在哪无关）。
-      const t1 = A.tiles(true).find((x) => x.i === i);
+      const t1 = A.tiles(true, i)[0];
       if (!t1) return { t: null, got: undefined };
       const r = sc.getBoundingClientRect();
       sc.scrollLeft += Math.round(t1.x - (r.left + r.right) / 2);
       sc.scrollTop += Math.round(t1.y - (r.top + r.bottom) / 2);
-      const t0 = A.tiles().find((x) => x.i === i);
+      const t0 = A.tiles(false, i)[0];
       // back：点地面靠后的那一点（见 probe.js tiles）
       const t = t0 && back ? { ...t0, x: t0.back.x, y: t0.back.y, free: t0.back.free } : t0;
       if (!t || !t.free) return { t, got: undefined };
@@ -388,13 +388,23 @@ const termClicks = (...a) => timed('termClicks', () => termClicks_(...a));
 async function termClicks_(job, scene, label) {
   if (quick && job.vp !== 'phone') return;
   const saved = await job.page.evaluate(() => window.__idle?.snapNav?.() ?? null);
-  const targets = await job.page.evaluate(() => window.__audit.termTargets());
-  for (const t of targets) {
+  // 先试就地开卡的，再试会切页的（panel / fly）：切过去再恢复，页面可能重排（比如战报回放从头播、页面滚到当前一条），
+  // 所以恢复以后每个元件都重新量一次位置，量不到（被滚出去了）就跳过。
+  const rank = { card: 0, panel: 1, fly: 2 };
+  const measure = () => job.page.evaluate(() => window.__audit.termTargets());
+  const targets = (await measure()).sort((a, b) => rank[a.open || 'card'] - rank[b.open || 'card']);
+  let moved = false;
+  for (let t of targets) {
     const open = t.open || 'card';
     // 弹层开着时只就地试 card；panel / fly 会切换详情页或收起弹层，在外层页面上试。
     if (open !== 'card' && (await overlays(job)) > 0) continue;
     const k = `${job.vp}|${open}|${t.id.split('.')[0]}|${t.where}`;
     if (termClicked.has(k)) continue;
+    if (moved) {
+      const was = t;
+      t = (await measure()).find((x) => x.id === was.id && (x.open || 'card') === open && x.where === was.where);
+      if (!t) continue;
+    }
     termClicked.add(k);
     if (open === 'card') {
       const before = await job.page.evaluate(() => [...document.querySelectorAll('.term-card')].filter((e) => e.getClientRects().length).length);
@@ -418,18 +428,48 @@ async function termClicks_(job, scene, label) {
       if (saved) {
         await job.page.evaluate(() => window.__idle?.restoreNav?.());
         await pause(job, 50);
+        moved = true;
       }
     } else if (open === 'fly') {
       await job.page.mouse.click(t.x, t.y);
       await pause(job, 60);
       const want = Number(t.id.split('.')[1]);
-      const got = await job.page.evaluate(() => window.__audit.selected());
+      const { got, inSight } = await job.page.evaluate((i) => ({ got: window.__audit.selected(), inSight: window.__audit.tileInSight(i) }), want);
       if (got !== want) findings.push({ check: 'term', kind: 'dead', where: t.where, text: t.id, detail: `坐标元件 ${t.id} 点了没选中对应格子（选中了 ${got}）`, scene, vp: job.vp, page: label });
+      else if (!inSight) findings.push({ check: 'term', kind: 'offscreen', where: t.where, text: t.id, detail: `坐标元件 ${t.id} 点了以后那一格不在棋盘可见视口内`, scene, vp: job.vp, page: label });
       if (saved) {
         await job.page.evaluate(() => window.__idle?.restoreNav?.());
         await pause(job, 50);
+        moved = true;
       }
     }
+  }
+}
+
+/** 快检验一次自动播放，再用进度条走到最后一条；全检让每条战报自然播放。 */
+async function finishReplay(job) {
+  const { page } = job;
+  const future = page.locator('.log-entry.future');
+  let remaining = await future.count();
+  while (remaining) {
+    // 下一步最长等 900 毫秒；让 React 提交后应至少播过一条。
+    await settle(job, 1000);
+    const next = await future.count();
+    if (next >= remaining) {
+      job.errors.push({ at: job.label, text: '战报自动回放没有前进' });
+      if (!quick) return;
+    }
+    if (quick && next) {
+      const seek = page.locator('.work input[type=range]');
+      if (await seek.isVisible()) {
+        await seek.press('End');
+        await pause(job, 50);
+        await seek.blur();
+      }
+      if (await future.count()) job.errors.push({ at: job.label, text: '战报未到末帧' });
+      return;
+    }
+    remaining = next;
   }
 }
 
@@ -621,6 +661,7 @@ async function walkScene(scene, vp) {
     for (const kind of ['op', 'squad', 'candidate', 'district', 'tide', 'report']) {
       const id = sheets[kind];
       if (kind !== 'tide' && kind !== 'report' && id == null) continue;
+      job.label = `sheet:${kind}`;
       const okOpen = await page.evaluate(
         ([kind, s]) => {
           const h = window.__idle;
@@ -636,9 +677,9 @@ async function walkScene(scene, vp) {
       );
       if (!okOpen) continue;
       await settle(job, 100);
-      // 战报一打开就自己往下放（放一步、页面更新了才排下一步）：一步一步放完再看，停在哪每次都一样。
+      // 战报要等末帧落地再检查。
       if (kind === 'report') {
-        for (let n = 0; n < 200 && (await page.evaluate(() => document.querySelectorAll('[data-k]').length > 0 && document.querySelectorAll('.log-entry.future').length > 0)); n++) await settle(job, 1000);
+        await timed('replay', () => finishReplay(job));
         // 回放跟着当前一条把页面滚到了底：滚回顶上再看。
         await page.evaluate(() => document.querySelectorAll('.work *').forEach((e) => e.scrollTop > 0 && (e.scrollTop = 0)));
         await settle(job, 50);
@@ -742,11 +783,11 @@ await Promise.all(
   Array.from({ length: Math.min(JOBS, queue.length) }, async () => {
     while (queue.length) {
       const [key, walk] = queue.shift();
-      // 看门狗：一组画面卡住（等一个永远不来的东西）就关掉它，记下卡在哪，接着跑别的。
+      // 限制整组画面的总用时；某一步是否卡住由 within 单独判断。
       const dog = setTimeout(() => {
         for (const j of live)
           if (j.key === key) {
-            walkNotes.push({ scene: key, vp: j.vp, at: j.label, what: `卡住超过 ${WATCHDOG / 1000} 秒，关掉了` });
+            walkNotes.push({ scene: key, vp: j.vp, at: j.label, what: `整组巡检超过 ${WATCHDOG / 1000} 秒，已结束本组` });
             j.ctx.close().catch(() => null);
           }
       }, WATCHDOG);
@@ -869,7 +910,10 @@ if (bless) {
   if (better.length) console.log(`比基线少了 ${better.length} 条：修好了就用 node audit/run.mjs --bless 记新基线`);
   if (worse.length) {
     console.log(`比基线多了 ${worse.length} 条：`);
-    for (const [k, n] of worse.slice(0, 30)) console.log(`  ${k}（${n} 处）`);
+    for (const [k, n] of worse.slice(0, 30)) {
+      const { f } = groups.get(k);
+      console.log(`  ${k}（${n} 处），例如 ${f.scene}/${f.vp} ${f.page}：${f.detail}「${f.text}」`);
+    }
     process.exit(1);
   }
 }

@@ -1104,6 +1104,7 @@ export interface Delta {
 export interface DryRun {
   ok: boolean;
   error?: string;
+  shortfall?: Resources;
   irreversible: boolean;
   deltas: Delta[];
   tide_before: TideView[];
@@ -1293,6 +1294,7 @@ export interface UnitReport {
 
 export interface BattleReport {
   kind: 'route' | 'surge' | 'core' | 'counter';
+  diagnosis?: Diagnosis;
   outcome: Outcome;
   waves_cleared: number;
   total_waves: number;

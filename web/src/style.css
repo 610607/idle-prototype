@@ -9,8 +9,8 @@
   /* 层级表（docs/design-v2-ui.md 第十三节）：z-index 只从这里取，别处不写数字（巡检会拦）。
      从下往上：棋盘 → 棋盘上的常驻控件 → 面板（盖在地图上的页面）→ 通知（横幅、提示条）→
      顶栏底栏和导航（栏里的弹层跟着栏，在栏里再抬高一格）→ 对话框 → 词条卡 → 调试界面。 */
-  --z-raise: 1;       /* 同一块里抬高一格：粘住的分页、棋盘上的飘字、选中的路标、栏里的弹层 */
-  --z-raise-2: 2;     /* 再高一格：粘住的页头压过页里粘住的分页 */
+  --z-raise: 1;       /* 同一块里抬高一格：粘住的分页、选中的路标、栏里的弹层、选中格的坐标指示 */
+  --z-raise-2: 2;     /* 再高一格：粘住的页头压过页里粘住的分页；棋盘的字牌层和飘字（飘字在后，压在字牌上） */
   --z-board-ctl: 10;  /* 棋盘上的常驻控件：缩放键、图例 */
   --z-sheet: 20;      /* 面板：盖在地图上的页面 */
   --z-notice: 30;     /* 通知区：横幅、提示条（不接点击） */
@@ -91,17 +91,6 @@
   --map-crack: #8f7bd0;
   --map-hq: #5d5f4c;
   --map-token: #1b1726;
-  /* district paint: muted, dark enough that enamel-white icons read on top */
-  --wash-0: #6a6340;
-  --wash-1: #4b6646;
-  --wash-2: #47636d;
-  --wash-3: #6d4c43;
-  --wash-4: #5b5175;
-  --wash-5: #6b6745;
-  --wash-6: #466a5c;
-  --wash-7: #705a42;
-  --wash-8: #505a76;
-  --wash-9: #665a50;
 
   /* paint shades for buttons and meters */
   --hazard-edge: #b8922a;
@@ -895,7 +884,8 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 
 /* 反应飘字: a reaction's name and what it did rise from beside its tile and fade (Floats.tsx).
    No plate behind it; the layer sits over the map, clipped to it, and never takes a tap. */
-.rx-floats { position: absolute; overflow: hidden; pointer-events: none; z-index: var(--z-raise); }
+/* 和棋盘字牌层（.board-marks）同一层、排在它后面：飘字压在字牌上，坐标指示（.coord-overlay）在两者之下 */
+.rx-floats { position: absolute; overflow: hidden; pointer-events: none; z-index: var(--z-raise-2); }
 .rx-float {
   position: absolute; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; max-width: calc(100% - 4px);
   font-family: var(--font-head); line-height: 1.15; letter-spacing: 0.04em; color: var(--ink);
@@ -1440,7 +1430,7 @@ b, strong { font-weight: 900; }
 :where(.work, .term-card, .menu-pop, .peek, .dialog, .actionbar, .plan-bar, .more-sheet, .route-mode-banner, .start-choice,
   .card, .term-row, .links-col, .trait, .gambit, .arm, .squad-card, .task-item, .unit, .away-card, .collect-group, .codex-row,
   .op-card-main, .district-card, .ending-card, .route-station, .route-pass, .todo, .bar-plus, .bar-squad, .chip, button.chip,
-  .squad-tab, .seg button, .stepper button, .p9-bone, .btn, .bar-go.alt, .tab, .op-tabs button, .badge.ink, .badge.hazard,
+  .squad-tab, .seg button, .stepper button, .p9-bone, .btn, .color-swatch, .bar-go.alt, .tab, .op-tabs button, .badge.ink, .badge.hazard,
   .line.hint.fresh .hint-tag, .hint-line.fresh .hint-tag) {
   --surface: paper;
   --bg: #d6c8a8; --bg-2: #cdbd9b; --panel: #e2d5b8; --panel-2: #ddcfae; --panel-3: #efe4ca; --panel-hi: #f2e8d0; --panel-hi-2: #f6eed9;
@@ -1460,7 +1450,7 @@ b, strong { font-weight: 900; }
   .op-avatar, .op-card-art, .op-hero-art, .niche-art, .chip-ico, .chip.rx-chip, .chip.tag, .chip.good, .chip.bad, .chip.warn, .chip.rift,
   button.chip.good, button.chip[aria-pressed='true'], .p9-seal, .btn.primary, .btn.danger, .btn.break, .btn.selected, .bar-go:not(.alt),
   .tab[aria-selected='true'], .op-tabs button[aria-selected='true'], .todo.go, .seg button[aria-pressed='true'], .badge:not(.ink):not(.hazard),
-  .route-seal, .plan-boost, .plan-pin, .page-head > .icon, .op-card-class, .debug-badge) {
+  .route-seal, .plan-boost, .plan-pin, .page-head > .icon, .op-card-class, .debug-badge, .coord-mark, .coord-arrow) {
   --surface: stone;
   --bg: #13110f; --bg-2: #0e0c0a; --panel: #1e1b17; --panel-2: #26221c; --panel-3: #322c24; --panel-hi: #3d362c; --panel-hi-2: #4a4236;
   --plate-head: #221e19; --sunk: #0b0910; --line: #3a3028; --line-2: #594b34; --cell-off: #262a21;
@@ -1536,7 +1526,7 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 /* a doctrine named on a row or inline */
 .chip.doc-chip { background: #cdb98c; color: var(--ink); }
 .chip.ref-chip.bad { background: var(--seal); color: var(--seal-ink); }
-.term-row.off, .codex-row.off { opacity: 0.55; }
+.codex-row.off { opacity: 0.55; }
 .plan-boost { background: #355e39; color: #f6eed9; }
 
 /* ---- plates inside a parchment piece ---- */
@@ -1547,6 +1537,8 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .card.good { border-color: #355e39; }
 .card.bad { border-color: var(--seal); }
 .card.unseen, .term-row.unseen, .codex-row.unseen { background: rgba(255, 255, 255, 0.12); border-style: solid; border-color: var(--line); box-shadow: none; }
+/* 词条卡里眼下用不上的一行：虚线边框标出来，不整行降透明度（降了以后行里的字和牌对比度不够） */
+.term-row.off { border-style: dashed; }
 .card.striped::before, .arm.gate::before, .dialog::before { content: none; }
 .card.striped { padding-top: 10px; }
 .card.rivet { background-image: none; }
@@ -1701,12 +1693,22 @@ button.line:hover { background: #26221c; }
 .bar-text { font-size: 14px; }
 .bar-main { font-weight: 900; flex-wrap: wrap; row-gap: 3px; }
 .bar-title { min-width: 0; line-height: 1.35; }
+.tile-actionbar .bar-title { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.tile-actionbar .bar-title > :not(.bar-title-name) { flex: none; }
+.bar-title-sep { line-height: 1; }
+.bar-title-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bar-title-name:has(> .ref-chip) { display: flex; overflow: visible; }
+.bar-shortfall { min-width: 0; margin-top: 3px; }
+.bar-shortfall .row > * { flex: none; white-space: nowrap; }
 .bar-plus { width: 40px; height: 40px; background: var(--bone); color: var(--ink); border: 2px solid var(--edge); box-shadow: inset 0 1px 0 #fbf4e4; }
 .bar-plus:hover, .bar-plus.on { background: var(--bone-hi); color: var(--ink); }
 .bar-squad { border: 2px solid var(--line-2); background: var(--bone-hi); color: var(--ink); font-size: 12px; padding: 0 6px; min-height: 28px; }
 .bar-go { height: auto; min-height: 44px; min-width: 64px; padding: 0 10px; font-size: 15px; }
 .bar-go:disabled { background: none; color: var(--seal-ink); }
 .bar-go.alt:disabled { color: var(--ink); }
+@media (max-width: 480px) {
+  .tile-actionbar > .bar-go { max-width: max(108px, 32%); padding-inline: 4px; font-size: 14px; line-height: 1.2; white-space: normal; text-wrap: balance; }
+}
 .plan-bar { padding: 0; gap: 6px; max-height: 46vh; overflow: hidden; }
 .plan-head, .plan-acts { flex: none; }
 .plan-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
@@ -1724,6 +1726,14 @@ button.line:hover { background: #26221c; }
 .map-zoom .lens-key[aria-pressed='true'] { background: var(--seal); color: var(--seal-ink); }
 .lens-bar::before { background: var(--hazard); }
 .lens-swatch { flex: none; display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line-2); }
+.color-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.color-swatch {
+  width: 36px; height: 36px; padding: 4px; background: var(--panel-3); border: 2px solid var(--line);
+  box-shadow: 2px 2px 0 var(--hard); display: grid; place-items: center; cursor: pointer;
+}
+.color-swatch > i { width: 100%; height: 100%; display: block; border: 1.5px solid var(--line-2); }
+.color-swatch:hover:not(:disabled) { border-color: var(--line-2); background: var(--panel-hi-2); }
+.color-swatch.active { border-color: var(--seal); background: var(--panel-hi-2); box-shadow: inset 0 0 0 1px var(--seal); cursor: default; }
 .lens-item { display: flex; flex-direction: column; gap: 3px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
 .lens-item:last-child { border-bottom: 0; }
 .lens-name { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 32px; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; font-weight: 900; text-align: left; cursor: pointer; }
@@ -1887,7 +1897,7 @@ button.line:hover { background: #26221c; }
 .board-world > .board { display: block; shape-rendering: crispEdges; image-rendering: pixelated; cursor: pointer; }
 .board-world > .board image { image-rendering: pixelated; }
 .board-scroll.dragging .board { cursor: grabbing; }
-.board-marks { position: absolute; inset: 0; pointer-events: none; }
+.board-marks { position: absolute; inset: 0; z-index: var(--z-raise-2); pointer-events: none; }
 .board-marks > * { position: absolute; }
 /* a stop of the plan: a square in the squad's colour with its number, pinned on the ground */
 .iso-pin {
@@ -1906,6 +1916,24 @@ button.line:hover { background: #26221c; }
 .foe-plate.dots { gap: 2px; pointer-events: auto; }
 /* an enemy hit, or held white while a reaction goes off on it */
 .fx-lit { filter: brightness(3) saturate(0); }
+
+/* 选中格的行列边缘标记与屏幕外指路箭头（docs/design-v2-ui.md 第十二节第 2 条） */
+.coord-overlay { position: absolute; inset: 0; z-index: var(--z-raise); pointer-events: none; overflow: hidden; }
+.coord-lines { position: absolute; inset: 0; pointer-events: none; }
+.coord-lines line { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.45; }
+.coord-mark {
+  position: absolute; min-width: 24px; height: 22px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--panel); color: var(--ink); border: 1.5px solid var(--hazard); box-shadow: 2px 2px 0 var(--map-bg);
+  font-size: 12px; font-weight: 900; line-height: 1;
+}
+.coord-mark.left { transform: translateY(-50%); }
+.coord-mark.right { transform: translate(-100%, -50%); }
+.coord-arrow {
+  position: absolute; transform: translate(-50%, -50%); min-height: 32px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px;
+  background: var(--panel); color: var(--ink); border: 2px solid var(--hazard); box-shadow: 2px 2px 0 var(--map-bg);
+  font-size: 12.5px; font-weight: 900; line-height: 1; pointer-events: auto; cursor: pointer;
+}
+.coord-arrow:hover { background: var(--panel-3); border-color: var(--hazard-lit); }
 
 /* 行程 under a squad's board: folded by default */
 .squad-trip { border-top: 2px dashed var(--line); padding-top: 2px; }

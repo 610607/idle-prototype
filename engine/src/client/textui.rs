@@ -9,6 +9,7 @@
 use crate::client::api::{Engine, SortiePreview};
 use crate::client::view::{OpView, SurgeDirection, TideView, TileView, View};
 use crate::data::board::{self};
+use crate::data::refs::RefKind;
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
 use crate::mech::intent::Command;
@@ -306,7 +307,7 @@ pub fn outcome(o: Option<Outcome>) -> String {
 
 /// An amount of one resource, as "废材120".
 fn res_item(r: Res, n: i64) -> String {
-    t!("cli.armory.cost", name = r.name(), n = n)
+    t!("cli.armory.cost", name = r.said(), n = n)
 }
 
 /// A cost as "废材120 晶体30": the nonzero resources only.
@@ -338,7 +339,7 @@ fn color_name(c: u16) -> String {
 }
 
 fn tags(t: &[Tag]) -> String {
-    t.iter().map(|x| x.name()).collect::<Vec<_>>().join("/")
+    t.iter().map(|x| x.said()).collect::<Vec<_>>().join("/")
 }
 
 fn terrain(t: &str) -> String {
@@ -479,7 +480,7 @@ fn op_name(v: &View, id: u32) -> String {
     v.operatives
         .iter()
         .find(|o| o.id == id)
-        .map(|o| o.name.clone())
+        .map(|o| RefKind::Op.mark(o.id, &o.name))
         .unwrap_or_else(|| format!("#{id}"))
 }
 
@@ -828,7 +829,11 @@ fn op_short(o: &OpView) -> String {
             }
         }
     }
-    let traits: Vec<String> = o.traits.iter().map(|x| x.name.clone()).collect();
+    let traits: Vec<String> = o
+        .traits
+        .iter()
+        .map(|x| RefKind::Trait.mark(&x.id, &x.name))
+        .collect();
     let dash = |v: &[Tag]| {
         if v.is_empty() {
             "—".to_string()
@@ -839,9 +844,9 @@ fn op_short(o: &OpView) -> String {
     t!(
         "cli.op.short",
         id = o.id,
-        name = o.name,
+        name = RefKind::Op.mark(o.id, &o.name),
         rarity = o.rarity_name,
-        class = o.class_name,
+        class = RefKind::Class.mark(&o.class, &o.class_name),
         row = row(o.front),
         hp = hp_text(o),
         atk = o.derived.atk,
@@ -861,7 +866,7 @@ fn op_short(o: &OpView) -> String {
             .as_ref()
             .map(|it| t!(
                 "cli.op.equip_short",
-                name = it.name,
+                name = RefKind::Equip.mark(&it.id, &it.name),
                 rw = rw(&it.reads, &it.writes)
             ))
             .unwrap_or_default()
@@ -920,7 +925,7 @@ fn former(f: Option<&str>) -> String {
         Some(id) => {
             let def = content().facility(id);
             let name = def
-                .map(|x| x.name.clone())
+                .map(|x| RefKind::Facility.mark(id, &x.name))
                 .unwrap_or_else(|| id.to_string());
             // 旧址对口: a building that makes something does better on its old plot.
             if def.is_some_and(|x| !x.output.is_empty()) {
@@ -1072,12 +1077,7 @@ fn library(o: &mut String, v: &View) {
 
 /// Events after `since`, the latest few.
 fn events(o: &mut String, v: &View, since: i64) {
-    let ev: Vec<String> = v
-        .events
-        .iter()
-        .filter(|x| x.t > since)
-        .map(|x| x.text.clone())
-        .collect();
+    let ev: Vec<_> = v.events.iter().filter(|x| x.t > since).collect();
     const SHOWN: usize = 12;
     let n = ev.len();
     line(
@@ -1088,8 +1088,11 @@ fn events(o: &mut String, v: &View, since: i64) {
             t!("cli.board.events", n = n)
         },
     );
-    for x in ev.into_iter().skip(n.saturating_sub(SHOWN)) {
-        line(o, format!("  - {x}"));
+    for x in ev.into_iter().take(SHOWN) {
+        line(o, format!("  - {}", x.text));
+        if let Some(d) = &x.diagnosis {
+            line(o, format!("    {}", d.text));
+        }
     }
 }
 
@@ -1137,8 +1140,15 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             )
         },
     );
-    if let Some((_, name, desc)) = &v.modifier {
-        line(&mut o, t!("cli.board.climate", name = name, desc = desc));
+    if let Some((id, name, desc)) = &v.modifier {
+        line(
+            &mut o,
+            t!(
+                "cli.board.climate",
+                name = RefKind::Modifier.mark(id, name),
+                desc = desc
+            ),
+        );
     }
     if let Some(end) = &v.chapter_end {
         line(&mut o, t!("cli.board.chapter_end", text = end.text));
@@ -1162,7 +1172,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             if r.is(ResRole::Currency) || have > 0 || income > 0 {
                 parts.push(t!(
                     "cli.board.res_item",
-                    name = r.name(),
+                    name = r.said(),
                     n = have,
                     rate = rate_min(income)
                 ));
@@ -1174,7 +1184,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 &mut o,
                 t!(
                     "cli.board.res_aside_min",
-                    name = r.name(),
+                    name = r.said(),
                     n = res[r],
                     rate = rate_min(v.income[r.idx()])
                 ),
@@ -1201,7 +1211,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     &mut o,
                     t!(
                         "cli.board.res_aside",
-                        name = r.name(),
+                        name = r.said(),
                         n = res[r],
                         rate = rate(income),
                         cap = crate::data::balance().storage_cap[r]
@@ -1248,7 +1258,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             .map(|r| {
                 t!(
                     "cli.board.cap_item",
-                    name = r.name(),
+                    name = r.said(),
                     n = cap[r],
                     full = if res[r] >= cap[r] {
                         t!("cli.board.cap_full")
@@ -1287,7 +1297,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         .tiles
         .iter()
         .filter(|x| x.alert)
-        .map(|x| x.label.clone())
+        .map(|x| board::said(x.i))
         .collect();
     let st = &e.state.cycle.stats;
     if !v.threat.is_open() {
@@ -1332,14 +1342,10 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     if let (Some(p), true) = (&v.claim_price, v.shows(System::Claim)) {
         line(
             &mut o,
-            t!(
-                if v.resources.covers(p) {
-                    "cli.board.claim_price"
-                } else {
-                    "cli.board.claim_price_short"
-                },
-                cost = cost_text(p)
-            ),
+            t!("cli.board.claim_price", cost = cost_text(p))
+                + &crate::mech::cost::shortfall_reason(&v.resources, p)
+                    .map(|reason| t!("cli.shortfall_suffix", reason = reason))
+                    .unwrap_or_default(),
         );
     }
     let lost: Vec<String> = TideView::attacks(&v.tide)
@@ -1347,7 +1353,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         .map(|x| {
             t!(
                 "cli.board.lost_one",
-                tile = x.label,
+                tile = board::said(x.tile),
                 h = (x.t - v.time + 3599) / 3600,
                 wave = x.lost_wave.unwrap_or(0),
                 waves = x.total_waves,
@@ -1363,9 +1369,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             .map(|x| {
                 t!(
                     "cli.board.tide_one_secs",
-                    tile = x.label,
+                    tile = board::said(x.tile),
                     when = clock_text((x.t - v.time).max(0)),
-                    from = board::label(x.source),
+                    from = board::said(x.source),
                     result = if x.held {
                         t!("cli.board.tide_holds")
                     } else {
@@ -1431,7 +1437,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                         &mut o,
                         t!(
                             "cli.board.muster",
-                            tile = x.label,
+                            tile = board::said(x.tile),
                             list = muster_list(&tv.muster)
                         ),
                     );
@@ -1481,7 +1487,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     line(&mut o, t!("cli.board.squads"));
     for s in &v.squads {
         let members: Vec<String> = s.members.iter().map(|id| op_name(&v, *id)).collect();
-        let route: Vec<String> = s.route.iter().map(|x| board::label(*x)).collect();
+        let route: Vec<String> = s.route.iter().map(|x| board::said(*x)).collect();
         let last = s
             .last
             .as_ref()
@@ -1489,7 +1495,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 let r: Vec<String> = trip
                     .results
                     .iter()
-                    .map(|x| format!("{}{}", x.label, outcome(Some(x.outcome))))
+                    .map(|x| format!("{}{}", board::said(x.tile), outcome(Some(x.outcome))))
                     .collect();
                 let mut text = if trip.patrol {
                     t!(
@@ -1518,7 +1524,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                         } else {
                             "cli.board.stopped"
                         },
-                        tile = st.label,
+                        tile = board::said(st.tile),
                         outcome = outcome(st.outcome),
                         foes = foes_of(&v.tiles[st.tile as usize])
                     );
@@ -1527,14 +1533,20 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     text += &t!("cli.route.diagnosis", text = d.text);
                 }
                 if !trip.healed_at.is_empty() {
-                    let at: Vec<String> = trip.healed_at.iter().map(|x| board::label(*x)).collect();
+                    let at: Vec<String> = trip.healed_at.iter().map(|x| board::said(*x)).collect();
                     text += &t!("cli.board.route_healed", tiles = at.join(" "));
                 }
                 if !trip.passed.is_empty() {
                     let at: Vec<String> = trip
                         .passed
                         .iter()
-                        .map(|x| t!("cli.route.pass_item", tile = x.label, name = x.name))
+                        .map(|x| {
+                            t!(
+                                "cli.route.pass_item",
+                                tile = board::said(x.tile),
+                                name = RefKind::Reaction.mark(&x.id, &x.name)
+                            )
+                        })
                         .collect();
                     text += &t!(
                         "cli.board.route_passed",
@@ -1572,7 +1584,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             &mut o,
             t!(
                 "cli.board.squad",
-                name = s.name,
+                name = RefKind::Squad.mark(s.id, &s.name),
                 id = s.id,
                 members = if members.is_empty() {
                     t!("cli.board.nobody_hint")
@@ -1580,7 +1592,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     list(&members)
                 },
                 route = if route.is_empty() && !s.parked.is_empty() {
-                    let kept: Vec<String> = s.parked.iter().map(|x| board::label(*x)).collect();
+                    let kept: Vec<String> = s.parked.iter().map(|x| board::said(*x)).collect();
                     t!("cli.board.parked", route = kept.join("→"))
                 } else if route.is_empty() {
                     t!("cli.board.no_route")
@@ -1590,10 +1602,10 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 stale = (if s.queued.is_empty() {
                     String::new()
                 } else {
-                    let q: Vec<String> = s.queued.iter().map(|x| board::label(*x)).collect();
+                    let q: Vec<String> = s.queued.iter().map(|x| board::said(*x)).collect();
                     t!("cli.board.queued", route = q.join("→"))
                 }) + &if s.once && !s.loop_route.is_empty() {
-                    let kept: Vec<String> = s.loop_route.iter().map(|x| board::label(*x)).collect();
+                    let kept: Vec<String> = s.loop_route.iter().map(|x| board::said(*x)).collect();
                     t!("cli.board.once_then_loop", route = kept.join("→"))
                 } else if s.once {
                     t!("cli.board.once")
@@ -1630,7 +1642,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 } else {
                     "cli.board.front_tile"
                 },
-                tile = x.label,
+                tile = board::said(x.i),
                 ring = x.ring,
                 terrain = terrain(x.terrain),
                 warden = x.warden,
@@ -1659,7 +1671,11 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     for op in &v.operatives {
         line(&mut o, op_short(op));
     }
-    let stash: Vec<String> = v.inventory.iter().map(|x| x.name.clone()).collect();
+    let stash: Vec<String> = v
+        .inventory
+        .iter()
+        .map(|x| RefKind::Equip.mark(&x.id, &x.name))
+        .collect();
     if v.shows(System::Equipment) {
         line(
             &mut o,
@@ -1679,7 +1695,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             .map(|r| {
                 t!(
                     "cli.board.recipe",
-                    item = r.item.name,
+                    item = RefKind::Equip.mark(&r.item.id, &r.item.name),
                     cost = cost_text(&r.cost),
                     desc = r.item.desc
                 )
@@ -1720,8 +1736,11 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         for d in &r.held {
             line(
                 &mut o,
-                t!("cli.board.doctrine", name = d.name, desc = d.desc)
-                    + &carry_read(&carries, &format!("doctrine.{}", d.id), &supplied),
+                t!(
+                    "cli.board.doctrine",
+                    name = RefKind::Doctrine.mark(&d.id, &d.name),
+                    desc = d.desc
+                ) + &carry_read(&carries, &format!("doctrine.{}", d.id), &supplied),
             );
         }
         if let Some(ring) = r.unlock_ring.filter(|_| research) {
@@ -1906,7 +1925,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 .unwrap_or(x.usage.clone());
             t!(
                 "cli.board.raised_one",
-                tile = x.label,
+                tile = board::said(x.i),
                 name = name,
                 level = u.level,
                 pct = u.pct
@@ -1929,7 +1948,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 .facility(&x.usage)
                 .map(|f| f.name.clone())
                 .unwrap_or(x.usage.clone());
-            t!("cli.board.pinned_one", tile = x.label, name = name)
+            t!("cli.board.pinned_one", tile = board::said(x.i), name = name)
         })
         .collect();
     if !pinned.is_empty() {
@@ -1954,9 +1973,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 } else {
                     "cli.board.link_down"
                 },
-                tile = x.label,
+                tile = board::said(x.i),
                 name = name,
-                near = board::label(l.near),
+                near = board::said(l.near),
                 category = l.category,
                 pct = l.pct.abs()
             )
@@ -1980,7 +1999,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 .unwrap_or(x.usage.clone());
             t!(
                 "cli.board.holds_one",
-                tile = x.label,
+                tile = board::said(x.i),
                 name = name,
                 tiles = hold_tiles(&x.holds)
             )
@@ -2169,25 +2188,29 @@ fn departments(o: &mut String, v: &View) {
         line(
             o,
             if d.founded {
-                t!("cli.board.dept_founded", name = d.name, desc = d.desc)
+                t!(
+                    "cli.board.dept_founded",
+                    name = RefKind::Department.mark(&d.id, &d.name),
+                    desc = d.desc
+                )
             } else if d.can_found {
                 t!(
                     "cli.board.dept_ready",
-                    name = d.name,
+                    name = RefKind::Department.mark(&d.id, &d.name),
                     cost = cost,
                     desc = d.desc
                 )
             } else if d.ready {
                 t!(
                     "cli.board.dept_ready_short",
-                    name = d.name,
+                    name = RefKind::Department.mark(&d.id, &d.name),
                     cost = cost,
                     desc = d.desc
                 )
             } else {
                 t!(
                     "cli.board.dept_progress",
-                    name = d.name,
+                    name = RefKind::Department.mark(&d.id, &d.name),
                     cond = d.cond,
                     have = d.have,
                     need = d.need,
@@ -2354,7 +2377,10 @@ pub fn info(e: &mut Engine) -> String {
                     cost = build_cost_text(&f.cost),
                     desc = f.desc
                 ) + &carry_read(&carries, &format!("facility.{}", f.id), &supplied)
-                    + &defend_rows_text(&f.defend),
+                    + &defend_rows_text(&f.defend)
+                    + &crate::mech::cost::shortfall_reason(&v.resources, &f.cost)
+                        .map(|reason| t!("cli.shortfall_suffix", reason = reason))
+                        .unwrap_or_default(),
             );
         }
     }
@@ -2704,8 +2730,24 @@ pub fn term(e: &mut Engine, q: &str) -> String {
             }
             (None, _) => line(&mut o, t!("cli.term.tile_none", tile = board::label(i))),
         }
-        if let Some(tile) = tile {
-            matter_detail(&mut o, &tile.matters);
+        if let Some(x) = tile {
+            matter_detail(&mut o, &x.matters);
+            let claim_cost = x.enclave_price.as_ref().or(v.claim_price.as_ref());
+            if let Some(reason) = claim_cost
+                .filter(|_| x.claimable && v.shows(System::Claim))
+                .and_then(|cost| crate::mech::cost::shortfall_reason(&v.resources, cost))
+            {
+                line(&mut o, t!("cli.term.claim_shortfall", reason = reason));
+            }
+            if let Some(reason) = x
+                .upgrade
+                .as_ref()
+                .filter(|u| !x.alert && u.needs_tier.is_none())
+                .and_then(|u| u.cost.as_ref())
+                .and_then(|cost| crate::mech::cost::shortfall_reason(&v.resources, cost))
+            {
+                line(&mut o, t!("cli.term.upgrade_shortfall", reason = reason));
+            }
         }
         return o;
     }
@@ -2851,9 +2893,15 @@ fn foes_of(tv: &crate::client::view::TileView) -> String {
         .iter()
         .flatten()
         .map(|en| {
-            let mut name = en.name.clone();
+            let mut name = RefKind::Enemy.mark(&en.id, &en.name);
             if let Some(k) = &en.kin_name {
-                name += &t!("cli.route.foe_kin", kin = k);
+                name += &t!(
+                    "cli.route.foe_kin",
+                    kin = en
+                        .kin
+                        .as_ref()
+                        .map_or_else(|| k.clone(), |id| RefKind::Kin.mark(id, k))
+                );
             }
             if !en.rules.is_empty() {
                 name += &t!(
@@ -2867,8 +2915,9 @@ fn foes_of(tv: &crate::client::view::TileView) -> String {
                 t!("cli.route.foe_tags", name = name, tags = tags(&en.writes))
             }
         })
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
+        .map(|name| (crate::l10n::plain(&name), name))
+        .collect::<std::collections::BTreeMap<_, _>>()
+        .into_values()
         .collect();
     if foes.is_empty() {
         t!("cli.unknown")

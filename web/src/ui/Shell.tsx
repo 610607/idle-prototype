@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { PendingView, SquadView, View } from '../types';
+import type { PendingView, Resources, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
 import { Cost, facilityDef, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
@@ -425,7 +425,7 @@ interface Todo {
 
 /** What a tap on one of the engine's pending entries does. */
 function usePendingAct(): (p: PendingView) => void {
-  const { view, open, run, setFocusTile, setPlan, goTab, selectTile } = useCtx();
+  const { view, open, run, setFocusTile, setPlan, goTab, flyToTile } = useCtx();
   return (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
@@ -441,7 +441,8 @@ function usePendingAct(): (p: PendingView) => void {
     else if (p.kind === 'route') {
       const s = view.squads.find((s) => p.text.startsWith(s.name));
       if (s) startPlan(setPlan, s);
-    } else if (p.tile !== undefined) selectTile(p.tile);
+      else if (p.tile !== undefined) flyToTile(p.tile);
+    } else if (p.tile !== undefined) flyToTile(p.tile);
   };
 }
 
@@ -525,7 +526,7 @@ function blockRank(p: PendingView): number | null {
 
 /** The blockers of a formal run, most urgent first. */
 function useBlocks(): Todo[] {
-  const { view, setFocusTile, selectTile, setPlan, open } = useCtx();
+  const { view, setFocusTile, flyToTile, setPlan, open } = useCtx();
   const act = usePendingAct();
   const out: (Todo & { rank: number; sub: number })[] = [];
   const healRes = resWith('healing');
@@ -549,10 +550,8 @@ function useBlocks(): Todo[] {
       go: () => act(p),
     });
   });
-  const look = (tile: number) => {
-    setFocusTile(tile);
-    selectTile(tile);
-  };
+  // 待办条里点一格：和坐标引用一样，镜头飞过去、那一格闪一下（docs/design-v2-ui.md 第十二节第 2 条）。
+  const look = (tile: number) => flyToTile(tile);
   for (const s of view.squads) {
     if (!s.members.length) continue;
     const sq = <RefChip r={s.ref ?? squadRef(view, s.id)} />;
@@ -710,6 +709,10 @@ function TodoLine() {
   );
 }
 
+function ActionRefusal({ why, shortfall }: { why?: string; shortfall?: Resources }) {
+  return shortfall ? <span className="bar-shortfall"><Cost cost={shortfall} shortfall /></span> : <Said text={why ?? ''} />;
+}
+
 /** The action bar: the selected tile's one main action with its preview and one button to do it.
  *  The plus opens everything else that tile can do. Nothing selected: it says to pick a tile. */
 function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
@@ -732,19 +735,21 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   let text: ReactNode;
   let sub: ReactNode = null;
   let tone = '';
+  let tileAction = false;
   let button: ReactNode = null;
   const tLink = <TileLink r={tile.ref} tile={tile.i} />;
   if (tile.claimable && shows(view, 'claim')) {
+    tileAction = true;
     const dry = game.dryRun({ cmd: 'claim', tile: tile.i });
     text = tn('shell.bar.claim', { tile: tLink });
     const price = tile.enclave_price ?? view.claim_price;
-    sub = price ? (
+    sub = !dry.ok && dry.error ? <ActionRefusal why={dry.error} shortfall={dry.shortfall} /> : price ? (
       <>
         {tile.enclave_price ? t('shell.bar.enclave') + ' ' : null}
         <Cost cost={price} have={view.resources} />
       </>
     ) : null;
-    tone = dry.ok ? 'good' : 'wait';
+    tone = dry.ok ? 'good' : 'warn';
     button = (
       <button className="bar-go" data-primary disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
         {t('shell.bar.claim_go')}
@@ -779,6 +784,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       </>
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {
+    tileAction = true;
     // A building here: its name and level, and what it puts on a squad passing it (the plate's
     // card says the rest). An empty plot: it can be built on.
     const facRef = tile.usage && tile.usage !== 'none' && tile.usage !== 'housing' ? (tile.usage_ref ?? cardRef(g, `facility.${tile.usage}`, view)) : undefined;
@@ -790,11 +796,11 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
           : tile.usage && tile.usage !== 'none'
             ? (facilityDef(game, tile.usage)?.name ?? tile.usage)
             : null;
-    text = !name
-      ? tn('shell.bar.build', { tile: tLink })
-      : tile.upgrade && tile.upgrade.max > 1
-        ? tn('shell.bar.building_lv', { tile: tLink, name, level: tile.upgrade.level })
-        : tn('shell.bar.building', { tile: tLink, name });
+    const sep = <span className="bar-title-sep" aria-hidden="true">{t('shell.bar.separator')}</span>;
+    const titleParts = { tile: tLink, sep, name: <span className="bar-title-name">{name ?? t('shell.bar.build_hint')}</span> };
+    text = name && tile.upgrade && tile.upgrade.max > 1
+      ? tn('shell.bar.building_lv', { ...titleParts, level: <span>{t('shell.bar.level', { level: tile.upgrade.level })}</span> })
+      : tn('shell.bar.building', titleParts);
     sub = name ? <BuildingPass tile={tile.i} /> : <TileTagsBrief tile={tile.i} />;
     button = (
       <button className="bar-go" data-primary onClick={onMore}>
@@ -819,12 +825,12 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       </button>
     ) : null;
     if (primary?.disabled && primary.why) {
-      sub = <Said text={primary.why} />;
+      sub = <ActionRefusal why={primary.why} shortfall={primary.shortfall} />;
       tone = 'warn';
     }
   }
   return (
-    <div className={'actionbar ' + tone}>
+    <div className={'actionbar ' + tone + (tileAction ? ' tile-actionbar' : '')}>
       <button className={'bar-plus' + (more ? ' on' : '')} onClick={onMore} aria-expanded={more} aria-label={t('shell.bar.more')} title={t('shell.bar.more')}>
         <Icon id={more ? 'close' : 'plus'} size={16} />
       </button>

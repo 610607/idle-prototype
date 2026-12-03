@@ -19,6 +19,81 @@ use idle_engine::mech::state::GameState;
 
 const T0: i64 = 1_700_000_000;
 
+#[test]
+fn tile_actions_name_each_shortfall_in_preview_and_textui() {
+    use idle_engine::client::textui;
+    use idle_engine::data::{Res, Resources};
+    use idle_engine::mech::{cost, layout};
+
+    let mut e = Engine::scene("chapter3_eve", T0, "test").unwrap();
+    let scrap = Res::get("scrap");
+    let parts = Res::get("parts");
+    let upgrade_tile = at("E9");
+    let layout::Step::Ready(upgrade) = layout::next_level(&e.state.cycle, upgrade_tile) else {
+        panic!("the old scrapyard should have an upgrade");
+    };
+    let claim_tile = at("J8");
+    for i in board::neighbors(claim_tile) {
+        e.state.cycle.cede(i);
+    }
+    e.state.cycle.tile_mut(claim_tile).warden = balance().warden_max;
+    let claim_cost = cost::claim_price_at(&e.state, claim_tile);
+    assert!(claim_cost[scrap] > cost::claim_price(&e.state)[scrap]);
+    for (cmd, price, term_tile) in [
+        (
+            Command::Build {
+                tile: at("F9"),
+                facility: Some("clinic".into()),
+            },
+            cost::build_price(&e.state, "clinic").unwrap(),
+            None,
+        ),
+        (
+            Command::UpgradeBuilding { tile: upgrade_tile },
+            upgrade,
+            Some(upgrade_tile),
+        ),
+        (
+            Command::Claim {
+                tile: claim_tile,
+                garrison: None,
+            },
+            claim_cost,
+            Some(claim_tile),
+        ),
+    ] {
+        e.state.cycle.resources = Resources::of(scrap, price[scrap] - 3);
+        let expected = if price[parts] == 0 {
+            "还缺 3 废材".to_string()
+        } else {
+            assert!(price[parts] > 1);
+            e.state.cycle.resources[parts] = price[parts] - 2;
+            "还缺 3 废材、2 零件".to_string()
+        };
+        let preview: serde_json::Value =
+            serde_json::from_str(&e.dry_run_json(&serde_json::to_string(&cmd).unwrap())).unwrap();
+        assert_eq!(preview["ok"], false);
+        assert_eq!(preview["error"], expected);
+        let mut missing = Resources::of(scrap, 3);
+        if price[parts] > 0 {
+            missing[parts] = 2;
+        }
+        assert_eq!(preview["shortfall"], serde_json::to_value(missing).unwrap());
+        assert_eq!(
+            textui::run(&mut e, &cmd, &textui::Options::default()),
+            Err(expected.clone())
+        );
+        let text = match term_tile {
+            Some(tile) => textui::term(&mut e, &board::label(tile)),
+            None => textui::info(&mut e),
+        };
+        assert!(text.contains(&expected), "{cmd:?}: {text}");
+        e.state.cycle.resources = price;
+        assert!(e.accepts(&cmd), "{cmd:?}");
+        assert!(e.dry_run(&cmd).shortfall.is_none());
+    }
+}
+
 fn tutorial(seed: u64) -> Engine {
     Engine::new_map(
         seed,

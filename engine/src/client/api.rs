@@ -60,6 +60,8 @@ pub struct DryRun {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shortfall: Option<Resources>,
     pub irreversible: bool,
     pub deltas: Vec<Delta>,
     pub tide_before: Vec<TideView>,
@@ -146,6 +148,13 @@ pub struct Diagnosis {
 }
 
 impl Diagnosis {
+    pub(crate) fn for_event(
+        state: &crate::mech::state::GameState,
+        event: &crate::mech::state::Event,
+    ) -> Option<Self> {
+        Some(Self::of(state, event.tile?, event.trouble.as_ref()?))
+    }
+
     pub fn of(
         state: &crate::mech::state::GameState,
         tile: u16,
@@ -498,7 +507,7 @@ impl Engine {
 
     pub fn command_json(&mut self, json: &str) -> String {
         let r = match serde_json::from_str::<Command>(json) {
-            Ok(cmd) => self.command(&cmd).map(|_| cmd.changes_shape()),
+            Ok(cmd) => crate::l10n::with_refs(|| self.command(&cmd)).map(|_| cmd.changes_shape()),
             Err(e) => Err(t!("err.bad_command", err = e)),
         };
         let ack = match r {
@@ -513,7 +522,7 @@ impl Engine {
                 shape: None,
             },
         };
-        serde_json::to_string(&ack).unwrap()
+        refs::finish(&self.state, &ack)
     }
 
     fn tide_key(&self) -> (u64, u32, i64) {
@@ -608,7 +617,25 @@ impl Engine {
 
     /// A kept report by id, as JSON (`null` when there is none).
     pub fn report_json(&self, id: u32) -> String {
-        self.json(|e| e.report(id).cloned())
+        #[derive(Serialize)]
+        struct ReportView<'a> {
+            #[serde(flatten)]
+            report: &'a BattleReport,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            diagnosis: Option<Diagnosis>,
+        }
+
+        refs::json(&self.state, || {
+            let report = self.report(id)?;
+            let diagnosis = self
+                .state
+                .events
+                .iter()
+                .rev()
+                .find(|ev| ev.report == Some(id))
+                .and_then(|ev| Diagnosis::for_event(&self.state, ev));
+            Some(ReportView { report, diagnosis })
+        })
     }
 
     /// The glossary as JSON.
@@ -620,14 +647,19 @@ impl Engine {
     fn delta(c: &outlook::Change) -> Delta {
         use outlook::{Kind, Value};
         let label = match &c.kind {
-            Kind::Resource(r) => r.name(),
-            Kind::Income(r) => t!("delta.income", res = r.name()),
+            Kind::Resource(r) => r.said(),
+            Kind::Income(r) => t!("delta.income", res = r.said()),
             Kind::Power => t!("delta.power"),
             Kind::Border => t!("delta.border"),
             Kind::TideLost => t!("delta.tide_lost", h = balance().tide_horizon / 3600),
             Kind::LostTiles => t!("delta.lost_tiles"),
             Kind::Alerts => t!("delta.alerts"),
-            Kind::TrustTarget(name) => t!("delta.trust_target", district = name),
+            Kind::TrustTarget(id, name) => {
+                t!(
+                    "delta.trust_target",
+                    district = RefKind::District.mark(id, &name.render())
+                )
+            }
             Kind::Housing => t!("delta.housing"),
             Kind::Unhoused => t!("delta.unhoused"),
             Kind::Talent => t!("delta.talent"),
@@ -646,7 +678,7 @@ impl Engine {
                     t!("delta.none")
                 } else {
                     v.iter()
-                        .map(|t| board::label(*t))
+                        .map(|t| board::said(*t))
                         .collect::<Vec<_>>()
                         .join(" ")
                 }
@@ -674,7 +706,8 @@ impl Engine {
         match outlook::dry_run(&self.state, &before_tide, cmd) {
             Err(e) => DryRun {
                 ok: false,
-                error: Some(e),
+                error: Some(e.reason),
+                shortfall: e.shortfall,
                 irreversible: cmd.changes_shape(),
                 deltas: vec![],
                 tide_before: vec![],
@@ -683,6 +716,7 @@ impl Engine {
             Ok(o) => DryRun {
                 ok: true,
                 error: None,
+                shortfall: None,
                 irreversible: cmd.changes_shape(),
                 deltas: o.changes.iter().map(Self::delta).collect(),
                 tide_before: view::tide_view(&before_tide),
@@ -706,6 +740,7 @@ impl Engine {
             Err(e) => DryRun {
                 ok: false,
                 error: Some(t!("err.bad_command", err = e)),
+                shortfall: None,
                 irreversible: false,
                 deltas: vec![],
                 tide_before: vec![],

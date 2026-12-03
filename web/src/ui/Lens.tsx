@@ -9,7 +9,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { DefendRowView, DistrictView, Glossary, TileView, View } from '../types';
 import { facilityDef, shows, useCtx } from './common';
-import { cardRef, DefendGives, ReactionChip, RefChip, TagChip, Term, useGlossary } from './Term';
+import { cardRef, DefendGives, districtRef, ReactionChip, RefChip, TagChip, Term, TileLink, useGlossary } from './Term';
 
 // ---- the switch (this visit only: the map opens plain) ----
 
@@ -67,7 +67,7 @@ export function districtRows(g: Glossary, d: DistrictView): { id: string; term: 
 /** A district's paint as a small square (the same paint as its ground on the map). */
 function Swatch({ d }: { d: DistrictView }) {
   const { game } = useCtx();
-  const hex = game.content.district_colors[d.color]?.rgb ?? `var(--wash-${d.id % 10})`;
+  const hex = game.content.district_colors[d.color]?.rgb ?? 'var(--hazard)';
   return <i className="lens-swatch" style={{ background: hex }} aria-hidden />;
 }
 
@@ -118,9 +118,8 @@ export function LensBar() {
   const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
   const d = tile?.district !== undefined ? view.districts.find((x) => x.id === tile.district) : undefined;
   const ours = view.districts.filter((x) => x.owned > 0);
-  const pick = (x: DistrictView) => selectTile(x.tiles.find((i) => view.tiles[i]?.owned) ?? x.tiles[0] ?? null);
   return (
-    <div className="plan-bar lens-bar" data-layer="bar" role="region" aria-label={t('lens.region')}>
+    <div className="plan-bar lens-bar" data-layer="bar" data-self-term={d ? `district.${d.id}` : undefined} role="region" aria-label={t('lens.region')}>
       <div className="plan-head">
         {d ? <Swatch d={d} /> : <Icon id="tile-city" />}
         <b className="grow ellipsis">{d ? d.name : t('lens.title')}</b>
@@ -146,16 +145,19 @@ export function LensBar() {
             </div>
           </>
         ) : ours.length ? (
-          ours.map((x) => (
-            <div key={x.id} className="lens-item">
-              <button className="lens-name" onClick={() => pick(x)}>
-                <Swatch d={x} />
-                <span className="ellipsis">{x.name}</span>
-                {x.formal ? null : <span className="tiny muted">{t('lens.edge')}</span>}
-              </button>
-              <DistrictLine d={x} />
-            </div>
-          ))
+          ours.map((x) => {
+            const first = x.tiles.find((i) => view.tiles[i]?.owned) ?? x.tiles[0];
+            return (
+              <div key={x.id} className="lens-item">
+                <div className="row wrap" style={{ gap: 6 }}>
+                  <RefChip r={districtRef(view, x.id)} />
+                  {first !== undefined ? <TileLink tile={first} /> : null}
+                  {x.formal ? null : <span className="tiny muted">{t('lens.edge')}</span>}
+                </div>
+                <DistrictLine d={x} />
+              </div>
+            );
+          })
         ) : null}
       </div>
     </div>

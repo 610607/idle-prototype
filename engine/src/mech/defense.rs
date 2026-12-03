@@ -266,6 +266,9 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     let report = battle::simulate(&setup.input);
     crate::mech::doctrine::note(state, &report);
     let held = report.won();
+    let trouble = (!forecasting || state.trace.is_some())
+        .then(|| report.trouble())
+        .flatten();
     let gain = report.warden_gain;
     {
         let t = state.cycle.tile_mut(tile);
@@ -303,6 +306,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             held,
             muster: muster_buildings(&setup.muster),
             muster_reactions: muster_reactions(&setup.muster, &report),
+            trouble: trouble.as_ref().map(|t| t.kind()),
         });
     }
 
@@ -334,6 +338,19 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             let dd = state.cycle.district_mut(d);
             dd.trust = (dd.trust + 1).min(100);
         }
+        if !forecasting && report.lost_bp() >= b.diagnose_hard_bp {
+            let mut rec = setup.input.clone();
+            rec.record = true;
+            let rid = state.store_report(|| battle::simulate(&rec));
+            state.event_with_trouble(
+                EventKind::SurgeHeld,
+                txt!("event.surge.held_hard", tile = board::mention(tile)),
+                Some(tile),
+                None,
+                Some(rid),
+                trouble,
+            );
+        }
     } else {
         state.cycle.stats.surges_lost += 1;
         if let Some(d) = district {
@@ -350,15 +367,16 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
                 .map(|w| txt!("event.surge.lost_wave", wave = w))
                 .unwrap_or_else(|| txt!("event.surge.lost"));
             if warden_after == 0 {
-                state.event(
+                state.event_with_trouble(
                     EventKind::Alert,
                     txt!("event.surge.alert", tile = label, lost = lost),
                     Some(tile),
                     None,
                     Some(rid),
+                    trouble,
                 );
             } else {
-                state.event(
+                state.event_with_trouble(
                     EventKind::SurgeLost,
                     txt!(
                         "event.surge.lost_warden",
@@ -370,6 +388,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
                     Some(tile),
                     None,
                     Some(rid),
+                    trouble,
                 );
             }
         }
