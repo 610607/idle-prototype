@@ -325,11 +325,17 @@ try {
     row.className = 'row cost';
     row.innerHTML = '<span class="chip ref-chip" style="height: 31px">巡检测高</span><span class="chip ref-chip compact" style="transform: translateY(3px)">巡检测中线</span>';
     document.body.appendChild(row);
+    const prose = document.createElement('p');
+    prose.innerHTML = '（<span class="prose-ref" data-before data-after><span class="chip ref-chip">巡检测括号</span></span>）。<span class="prose-ref" data-after><span class="chip ref-chip">巡检测句号</span></span>。文字<span class="prose-ref" data-before data-after><span class="chip ref-chip">巡检测正常间距</span></span>文字';
+    document.body.appendChild(prose);
   });
   fs = await scan(p);
   expect('10 牌高和盒子中线', !has(okScan, 'chip-spec', () => true)
     && has(fs, 'chip-spec', (f) => f.kind === 'height' && f.text === '巡检测高')
     && has(fs, 'chip-spec', (f) => f.kind === 'center' && f.text.includes('巡检测中线')));
+  expect('10 正文牌贴合括号和标点', fs.filter((f) => f.check === 'chip-spec' && f.kind === 'punctuation' && f.text === '巡检测括号').length === 2
+    && has(fs, 'chip-spec', (f) => f.kind === 'punctuation' && f.text === '巡检测句号')
+    && !has(fs, 'chip-spec', (f) => f.kind === 'punctuation' && f.text === '巡检测正常间距'));
   await ctx.close();
 } finally {
   await browser.close();

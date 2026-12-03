@@ -559,6 +559,21 @@
       const height = compact ? 22 : 24;
       if (el.offsetHeight !== height) report(el, 'height', `牌高 ${el.offsetHeight}px，应为 ${height}px`);
     }
+    const adjacentText = (el, side) => {
+      let node = el[side];
+      while (node && (node.nodeType === Node.COMMENT_NODE || node.textContent === '')) node = node[side];
+      return node?.nodeType === Node.TEXT_NODE ? node.textContent : '';
+    };
+    for (const el of document.querySelectorAll('.prose-ref > .chip')) {
+      if (!el.offsetHeight) continue;
+      const prev = adjacentText(el.parentElement, 'previousSibling');
+      const next = adjacentText(el.parentElement, 'nextSibling');
+      const style = getComputedStyle(el);
+      if (/[\p{Ps}\p{Pi}]$/u.test(prev) && parseFloat(style.marginInlineStart) !== 0)
+        report(el, 'punctuation', '左括号与正文牌之间应为 0px');
+      if (/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next) && parseFloat(style.marginInlineEnd) !== 0)
+        report(el, 'punctuation', '正文牌与后面的标点之间应为 0px');
+    }
     for (const row of document.querySelectorAll('.tile-actionbar .bar-title, .cost, .tag-io, .defend-line, .pass-item, .defend-gives')) {
       const items = [...row.children].filter((el) => el.getClientRects().length);
       let prev;

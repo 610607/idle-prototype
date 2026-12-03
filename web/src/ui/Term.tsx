@@ -545,32 +545,36 @@ function useProseEntries(): ProseEntry[] {
 const OPEN_BR = new Set(['[', '\u3014', '\u300c', '\u3010']);
 const CLOSE_BR: Record<string, string> = { '[': ']', '\u3014': '\u3015', '\u300c': '\u300d', '\u3010': '\u3011' };
 
-function ProseRef({ r, before, after }: { r: Ref; before: boolean; after: boolean }) {
-  return <span className="prose-ref" data-before={before || undefined} data-after={after || undefined}><RefChip r={r} /></span>;
-}
-
 export function Said({ text, segs }: { text: string | undefined | null; segs?: Seg[] | null }) {
   const entries = useProseEntries();
   if (!text) return null;
+  let parts: Seg[];
   if (segs && segs.length > 0) {
     const resources = entries.filter(({ ref }) => ref.kind === 'res');
-    return (
-      <>
-        {segs.map((s, k) => s.ref
-          ? <ProseRef key={k} r={s.ref} before={k > 0} after={k < segs.length - 1 && !segs[k + 1]?.ref} />
-          : <span key={k}>{renderProse(s.text, resources)}</span>)}
-      </>
-    );
+    parts = segs.flatMap((s) => s.ref ? [s] : splitProse(s.text, resources));
+  } else {
+    parts = splitProse(text, entries);
   }
-  return <>{renderProse(text, entries)}</>;
+  return <>{parts.map(({ text, ref }, k) => {
+    if (!ref) return text;
+    const prev = parts[k - 1];
+    const next = parts[k + 1];
+    const before = prev && (prev.ref || !/[\p{Ps}\p{Pi}]$/u.test(prev.text));
+    const after = next && !next.ref && !/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next.text);
+    return (
+      <span key={k} className="prose-ref" data-before={before ? true : undefined} data-after={after || undefined}>
+        <RefChip r={ref} />
+      </span>
+    );
+  })}</>;
 }
 
-function renderProse(text: string, entries: ProseEntry[]): ReactNode {
-  if (!entries.length) return text;
-  const out: ReactNode[] = [];
+function splitProse(text: string, entries: ProseEntry[]): Seg[] {
+  if (!text) return [];
+  if (!entries.length) return [{ text }];
+  const out: Seg[] = [];
   let i = 0;
   let plainStart = 0;
-  let prev: { ref: Ref; start: number } | undefined;
   while (i < text.length) {
     const ch = text[i]!;
     const close = OPEN_BR.has(ch) ? CLOSE_BR[ch] : undefined;
@@ -592,18 +596,15 @@ function renderProse(text: string, entries: ProseEntry[]): ReactNode {
       }
     }
     if (matched) {
-      if (prev) out.push(<ProseRef key={prev.start} r={prev.ref} before={prev.start > 0} after={i > plainStart} />);
-      if (i > plainStart) out.push(text.slice(plainStart, i));
-      prev = { ref: matched.ref, start: i };
+      if (i > plainStart) out.push({ text: text.slice(plainStart, i) });
+      out.push({ text: text.slice(i, i + matched.len), ref: matched.ref });
       i += matched.len;
       plainStart = i;
     } else {
       i++;
     }
   }
-  if (!prev) return text;
-  out.push(<ProseRef key={prev.start} r={prev.ref} before={prev.start > 0} after={plainStart < text.length} />);
-  if (plainStart < text.length) out.push(text.slice(plainStart));
+  if (plainStart < text.length) out.push({ text: text.slice(plainStart) });
   return out;
 }
 
