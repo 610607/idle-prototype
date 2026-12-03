@@ -401,6 +401,7 @@ impl<'a> Battle<'a> {
         let id = self.next_id;
         self.next_id += 1;
         if self.input.record {
+            let actor_entity = actor.and_then(|i| self.units[i].entity);
             let actor = actor.map(|i| self.units[i].name.clone());
             let target = target.map(|i| self.units[i].name.clone());
             let snap = self
@@ -421,6 +422,7 @@ impl<'a> Battle<'a> {
                 })
                 .collect();
             self.log.push(LogEntry {
+                actor_entity,
                 id,
                 cause,
                 depth,

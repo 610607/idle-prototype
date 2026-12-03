@@ -266,6 +266,23 @@ fn every_scene_keeps_its_promises() {
 }
 
 #[test]
+fn a_route_promise_checks_the_pass_reaction_before_the_fight() {
+    use idle_engine::data::maps::Promise;
+    use idle_engine::mech::promise;
+
+    let s = built("chapter4_heart");
+    let mut p: Promise =
+        serde_json::from_str(r#"{"fight":"H5","via":["J7"],"pass":"pass_academic"}"#).unwrap();
+    assert_eq!(promise::check(&s, &p), Ok(()));
+    p.pass = Some("lock_on".into());
+    let err = promise::check(&s, &p).unwrap_err();
+    assert!(
+        err.contains("did not trigger lock_on before the fight"),
+        "{err}"
+    );
+}
+
+#[test]
 fn a_queued_route_uses_the_lineup_that_will_actually_leave() {
     use idle_engine::client::api::Engine;
     use idle_engine::mech::intent::Command;

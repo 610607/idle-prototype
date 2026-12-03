@@ -249,15 +249,26 @@ pub struct ScriptEntry {
     pub promise: Vec<Promise>,
 }
 
-/// 一句提示（编排条目）或一个场景许诺的结果，写成可以核对的样子：照提示去打 `fight` 那一格
-/// （第一支有人的小队，满血，和战斗沙盘、真打同一个入口），这一仗应当打赢（`won`）、我方至少
+/// 一句提示（编排条目）或一个场景许诺的结果：出击打 `fight`，或在当前布防下试看 `surge`。
+/// 出击用第一支有人的小队，满血，可先换装、沿指定路线走。这一仗应当打赢（`won`）、我方至少
 /// 打出 `reactions` 次反应、至少 `kinds` 种、`reaction` 里的每一种至少一次、战报诊断是
 /// `diagnosis` 那一类。游戏规则不读它；
 /// 测试照着走一遍核对（`mech::promise`），许诺落空就失败。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Promise {
-    pub fight: super::scene::TileRef,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fight: Option<super::scene::TileRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surge: Option<super::scene::TileRef>,
+    /// 出击时先经过的锚点，最后一个锚点是 `fight`。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub via: Vec<super::scene::TileRef>,
+    /// 指定锚点要触发的路过反应（反应表 id）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pass: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equip: Option<PromiseEquip>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub won: bool,
     #[serde(default, skip_serializing_if = "is_zero_u32")]
@@ -271,6 +282,16 @@ pub struct Promise {
     /// 护盾没人处理”时写 `blocked`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnosis: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PromiseEquip {
+    pub class: String,
+    pub item: String,
+    /// 这名队员应先于我方其他人行动。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
 }
 
 fn is_zero_u32(v: &u32) -> bool {
