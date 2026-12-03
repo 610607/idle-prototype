@@ -9,6 +9,7 @@
   --chip-height: 24px;
   --chip-compact-height: 22px;
   --chip-prose-gap: 4px;
+  --chip-prose-punctuation-gap: 2px;
   --chip-prose-line-edge: 2px;
   --chip-row-gap: 6px;
   /* 层级表（docs/design-v2-ui.md 第十三节）：z-index 只从这里取，别处不写数字（巡检会拦）。
@@ -1497,6 +1498,8 @@ select { min-height: 40px; }
 .prose-ref { display: inline-flex; align-items: center; padding-block: var(--chip-prose-line-edge); vertical-align: middle; }
 .prose-ref[data-before] > .chip { margin-inline-start: var(--chip-prose-gap); }
 .prose-ref[data-after] > .chip { margin-inline-end: var(--chip-prose-gap); }
+.prose-ref[data-before='punctuation'] > .chip { margin-inline-start: var(--chip-prose-punctuation-gap); }
+.prose-ref[data-after='punctuation'] > .chip { margin-inline-end: var(--chip-prose-punctuation-gap); }
 .build-option-desc { padding-block: var(--chip-prose-line-edge); }
 .chip .num { font-size: 12px; }
 .chip.good { background: #355e39; color: #f6eed9; }

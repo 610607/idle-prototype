@@ -573,10 +573,10 @@
       const prev = adjacentText(el.parentElement, 'previousSibling');
       const next = adjacentText(el.parentElement, 'nextSibling');
       const style = getComputedStyle(el);
-      if (/[\p{Ps}\p{Pi}]$/u.test(prev) && parseFloat(style.marginInlineStart) !== 0)
-        report(el, 'punctuation', '左括号与正文牌之间应为 0px');
-      if (/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next) && parseFloat(style.marginInlineEnd) !== 0)
-        report(el, 'punctuation', '正文牌与后面的标点之间应为 0px');
+      if (/[\p{Ps}\p{Pi}]$/u.test(prev) && parseFloat(style.marginInlineStart) !== 2)
+        report(el, 'punctuation', '左括号与正文牌之间应为 2px');
+      if (/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next) && parseFloat(style.marginInlineEnd) !== 2)
+        report(el, 'punctuation', '正文牌与后面的标点之间应为 2px');
     }
     for (const [flow, chips] of proseRows) {
       if (flow.matches('.build-option-desc')) {

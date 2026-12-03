@@ -559,10 +559,10 @@ export function Said({ text, segs }: { text: string | undefined | null; segs?: S
     if (!ref) return text;
     const prev = parts[k - 1];
     const next = parts[k + 1];
-    const before = prev && (prev.ref || !/[\p{Ps}\p{Pi}]$/u.test(prev.text));
-    const after = next && !next.ref && !/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next.text);
+    const before = prev ? (!prev.ref && /[\p{Ps}\p{Pi}]$/u.test(prev.text) ? 'punctuation' : true) : undefined;
+    const after = next && !next.ref ? (/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next.text) ? 'punctuation' : true) : undefined;
     return (
-      <span key={k} className="prose-ref" data-before={before ? true : undefined} data-after={after || undefined}>
+      <span key={k} className="prose-ref" data-before={before} data-after={after}>
         <RefChip r={ref} />
       </span>
     );
