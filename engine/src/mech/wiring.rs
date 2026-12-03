@@ -21,7 +21,9 @@ impl Frame {
 /// 一个定时步骤（登记在 `registry::BEATS`，同一瞬间的先后就是那张表的顺序）。
 pub struct Beat {
     pub name: &'static str,
-    /// 严格晚于 `t` 的下一次；没有就 None（“每一刻都做一下”的步骤也是 None）。
+    /// 严格晚于 `t` 的下一次；没有就 None（“每一刻都做一下”的步骤也是 None）。这是约定，不是
+    /// 建议：时钟（`kernel::clock::advance_until`）拿各步骤里最早的一个往前走，返回 `t` 或更早的
+    /// 时刻，时间线不前进，引擎直接 panic（正式版的 WebAssembly 里也一样）。
     pub next: fn(&crate::mech::state::GameState, &Frame, i64) -> Option<i64>,
     /// 这一刻 `t` 有没有它的事（各自照写，不从 `next` 推）。
     pub due: fn(&crate::mech::state::GameState, &Frame, i64) -> bool,
