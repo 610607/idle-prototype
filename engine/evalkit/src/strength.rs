@@ -194,7 +194,16 @@ fn ladder_of(sq: &Squad, doctrines: &[String]) -> i32 {
     yardstick()
         .ladder
         .iter()
-        .filter(|e| battle::simulate(&model::battle(&allies, e)).won())
+        .filter(|e| {
+            let mut input = model::battle(&allies, e);
+            let held: Vec<&str> = doctrines.iter().map(String::as_str).collect();
+            idle_engine::mech::attrs::hand_to_foes(
+                &idle_engine::mech::query::store_holding(&held),
+                &mut input,
+                idle_engine::mech::query::SQUADS,
+            );
+            battle::simulate(&input).won()
+        })
         .count() as i32
 }
 

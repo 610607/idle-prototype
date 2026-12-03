@@ -2831,15 +2831,11 @@ pub fn validate() -> Vec<String> {
                 .values()
                 .flat_map(|t| t.effects.iter().map(move |e| (&t.id, e))),
         )
+        // What equipment and doctrines give away (their JSON `effects` are read into it).
         .chain(
-            c.equipment
-                .iter()
-                .flat_map(|x| x.effects.iter().map(move |e| (&x.id, e))),
-        )
-        .chain(
-            c.doctrines
-                .iter()
-                .flat_map(|x| x.effects.iter().map(move |e| (&x.id, e))),
+            c.defs
+                .values()
+                .flat_map(|d| d.given_passives().map(move |e| (&d.id, e))),
         )
         .chain(
             c.facilities

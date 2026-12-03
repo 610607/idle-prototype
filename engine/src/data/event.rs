@@ -43,8 +43,8 @@ pub enum EventKind {
     Tagged,
     /// 一个单位的护盾破了。
     ShieldBroken,
-    /// 对方身上的一个标签加过了上限（标签：哪一个；数：放不下的层数）。发生在那个单位身上；
-    /// 连锁的深度到了 `balance.json` 的 `battle_chain_depth` 就不再发。
+    /// 一个单位身上的一个标签加过了上限（标签：哪一个；数：放不下的层数）。发生在那个单位身上，
+    /// 它自己听；连锁的深度到了 `balance.json` 的 `battle_chain_depth` 就不再发。
     TagOverflow,
     /// 地图上的时钟走到了某一刻（数：这一刻）。“每隔多久”的句式听它。
     Clock,

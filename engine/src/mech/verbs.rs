@@ -48,7 +48,7 @@ pub(super) enum Mode {
     /// 一个单位自己的规则（敌人的族、核心的独有规则）在回合开始、护盾破裂时对自己做的：
     /// 挂标签、清标签、结护盾。
     Rule,
-    /// 对方身上的标签加过了上限时（主对象是放不下的那个人）。
+    /// 自己身上的标签加过了上限时（持有者和主对象都是放不下的那个人）。
     Overflow,
 }
 
@@ -1065,23 +1065,26 @@ mod tests {
         );
     }
 
-    /// 溢出写成句式（第 3a 步）：对方身上放不下的层数，由听“加过了上限”的那条句式转给同一方
-    /// 这个标签最少、还没满的人。
+    /// 溢出写成句式（第 3a、3e 步）：身上放不下的层数，由它自己听“加过了上限”的那条句式（溢出
+    /// 条令给每个敌人的）转给同一方这个标签最少、还没满的人。
     mod overflow {
         use super::*;
         use crate::mech::report::Source;
 
         const SPILL: &str = r#"{"when": "tag_overflow", "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": "excess", "to": "peers", "pick": "fewest", "skip_full": true, "spill": true}]}"#;
 
-        /// One ally holding the sentence against `n` hounds; `own` goes on the first hound.
+        /// One ally against `n` hounds, each holding the sentence (as 溢出 hands it to every
+        /// foe); `own` goes on the first hound before it.
         fn input(n: usize, own: Vec<(Source, Sentence)>) -> BattleInput {
             let rule: Sentence = serde_json::from_str(SPILL).unwrap();
-            let mut holder = ally("vanguard", "op:1", &[]);
-            holder.effects = vec![(Source::doctrine("spill"), rule)];
+            let holder = ally("vanguard", "op:1", &[]);
             let mut foes: Vec<UnitSpec> = (0..n)
                 .map(|_| enemy_spec("grey_hound", 1, 10_000))
                 .collect();
             foes[0].effects.extend(own);
+            for f in &mut foes {
+                f.effects.push((Source::doctrine("spill"), rule.clone()));
+            }
             BattleInput {
                 kind: crate::mech::report::BattleKind::Route,
                 allies: vec![holder],

@@ -70,3 +70,25 @@
 **要一起做的**：测价（`eval price --bless`）。
 
 **实例**：现有全部条令（`engine/content/doctrines.json`）；“条令给到小队成员、不给装备”的测试在 `engine/tests/carry.rs`。
+
+## 敌方减益
+
+**是什么**：我方持有的一样东西，让这场战斗里的每个敌人（每一波都算）带上一条被动。
+
+**怎么写**：在持有它的定义上写给出，往哪传写 `{"foes": {"down": 1}}`（对面的队列，再往下一层：每个敌人）。来源管得着的是它所在容器的主人名下打的每一场：条令在组织的学说栏里，就是组织的每一场（出征、守城都算）。被动是给敌人的，句式里的“自己”是那个敌人。
+
+```json
+{"id": "my_spill", "icon": "wave", "rarity": 2, "effects": [], "gives": [
+  {"give": {"passive": {"when": "tag_overflow", "who": "event", "do": [
+     {"verb": "transfer", "mode": "move", "amount": "excess", "to": "peers", "pick": "fewest", "skip_full": true, "spill": true}]}},
+   "to": {"foes": {"down": 1}}}
+]}
+```
+
+这一句是：“我身上的标签加过上限时（`tag_overflow`，敌人自己听），把放不下的移给同一方这个标签最少、还没满的人，那边放不下的再溢”。
+
+**引擎怎么读**：拼好一场战斗以后，`attrs::hand_to_foes` 问 `mech::carry::to_foes` 这一方的来源给对手什么，抄进每一波每个敌人的句式，来源记成给它的那个定义（条令就记作条令，日志照常写“「溢出」：……”）。同一条被动从几处给来只算一次（同一条条令持有两份，敌人也只带一条）。现在只执行“再往下一层”。
+
+**要一起做的**：测价（`eval price --bless`）；`content.json` 的说明写清楚是敌人身上发生的事。
+
+**实例**：条令“溢出”（`engine/content/doctrines.json` 的 `overflow`）；测试 `engine/tests/carry.rs` 的 `the_foes_get_what_is_given_to_the_foes_once_in_every_wave`、`engine/src/mech/verbs.rs` 的 `overflow` 一组。

@@ -333,6 +333,7 @@ pub fn stage(
         Occasion::Defence { .. } => crate::mech::query::LAND,
     };
     crate::mech::attrs::hand_down(&cy.entities, &mut input, home);
+    crate::mech::attrs::hand_to_foes(&cy.entities, &mut input, home);
     crate::mech::armory::apply(&cy.armory, &mut input);
     input
 }

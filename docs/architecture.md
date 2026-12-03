@@ -44,7 +44,7 @@
 
 JSON 里写了没有的时机、条件或动词，或者动词的参数多了、少了、搭配不对，加载时就报错。
 
-**动词**（`data::verb`，R6）。`do` 里每一步是一个动词加参数，`{"verb": "add", "q": "stacks", "tag": "shock", "n": 2}`。登记表一行的格式（`VerbSpec`）、动词要满足的接口（`grammar::Verb`）在数据层的通用部分，按下标执行在规则层 `rules::verb`；这个游戏的动词是 `Outcome`，登记表 `data::verb::VERBS` 分两半：通用动词（`add` 给一个量加减，量是条件式的量 `Qty`；`set`、`convert`、`hurt`、`heal`、`emit`、`transfer`（把主对象身上的标签层数移走或复制给同一方的别人：多少、挑谁、满了的跳不跳、放不下的再溢还是丢；溢出条令就是一句“对方身上的标签加过了上限时（`tag_overflow`），把放不下的移给同一方这个标签最少、还没满的人”），常驻的 `modify` 修正和 `switch` 开关）和游戏层登记的（`damage` 走命中防御的一击、`guard`、`extra_action`、`spread`、`amplify`、`leave`、`swap`）。战斗里的执行都在 `mech/verbs.rs`：按动词的下标取执行函数（`RUN`），日志措辞随场合（主动技能、反应、反应表、入场……）；常驻的修正和开关不执行，由用到它的规则读。清单和每种旧结果改成了什么见 [design-v2-decouple.md](design-v2-decouple.md)“R6 记录”。
+**动词**（`data::verb`，R6）。`do` 里每一步是一个动词加参数，`{"verb": "add", "q": "stacks", "tag": "shock", "n": 2}`。登记表一行的格式（`VerbSpec`）、动词要满足的接口（`grammar::Verb`）在数据层的通用部分，按下标执行在规则层 `rules::verb`；这个游戏的动词是 `Outcome`，登记表 `data::verb::VERBS` 分两半：通用动词（`add` 给一个量加减，量是条件式的量 `Qty`；`set`、`convert`、`hurt`、`heal`、`emit`、`transfer`（把主对象身上的标签层数移走或复制给同一方的别人：多少、挑谁、满了的跳不跳、放不下的再溢还是丢；溢出条令经对手给每个敌人一句“我身上的标签加过了上限时（`tag_overflow`），把放不下的移给同一方这个标签最少、还没满的人”（给出的“对手，再向下一层”，`attrs::hand_to_foes`）），常驻的 `modify` 修正和 `switch` 开关）和游戏层登记的（`damage` 走命中防御的一击、`guard`、`extra_action`、`spread`、`amplify`、`leave`、`swap`）。战斗里的执行都在 `mech/verbs.rs`：按动词的下标取执行函数（`RUN`），日志措辞随场合（主动技能、反应、反应表、入场……）；常驻的修正和开关不执行，由用到它的规则读。清单和每种旧结果改成了什么见 [design-v2-decouple.md](design-v2-decouple.md)“R6 记录”。
 
 **条件式**（R5；写法在数据层的通用部分 `data::grammar::cond`，这个游戏的量在 `data::condition`）。句式的条件、解锁、部门、固定地图的编排和结局、见习任务、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读（经规则层的 `rules::cond`），战斗里的在 `mech/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
 
@@ -70,7 +70,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | 槽位 `slots` | 它自己带的槽，每条声明种类（主动技、反应技、装备）、几个、收什么（技能，或带“可装配”块的东西）、默认内容。技能就在技能槽里，按槽的先后展开是内容里写的技能顺序；装备槽按声明的个数开成宿主名下的容器（`mech/query.rs` 的 `Cycle::equip`），准入看宿主的声明（`gear_fits`）。一个东西能用哪些技能只问 `mech::attrs::skills_of`：自己的技能槽，加上装进来的每样东西的技能槽，同名只算一次 |
 | 计分 `scoring` 等 | 算威胁时怎么计 |
 | 效果 `effects` | 它自己的句式（对自己生效；不传给别人，要传就写进给出） |
-| 给出 `gives` | 它让别的东西也带上什么（类别标签、几层状态标签、无消耗不带条件的被动）、往哪传（向上几层或到头；向下几层或到头，可从往上几层起、限槽的种类、限类别标签、限能上场的；同层，可限挨着、同列；空间和对手只定了数据的样子）。没写就不传。按链现算在 `mech::carry`（收到的不再转传、路过的每层都得到、同一条被动几处给来只算一次、准入只看自己的和下面传上来的）；“向下到头”的条目由 `Content::gives_all_the_way_down` 单列 |
+| 给出 `gives` | 它让别的东西也带上什么（类别标签、几层状态标签、无消耗不带条件的被动）、往哪传（向上几层或到头；向下几层或到头，可从往上几层起、限槽的种类、限类别标签、限能上场的；同层，可限挨着、同列；对手：开打时对面的队列再向下一层给每个敌人，来源管得着的是它所在容器的主人名下打的每一场；空间只定了数据的样子）。没写就不传。按链现算在 `mech::carry`（收到的不再转传、路过的每层都得到、同一条被动几处给来只算一次、准入只看自己的和下面传上来的）；“向下到头”的条目由 `Content::gives_all_the_way_down` 单列 |
 
 **规则层**（`src/rules/`，R8）里的文件，不认识任何游戏：
 

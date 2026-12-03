@@ -40,6 +40,8 @@ pub enum Dir {
     Above,
     /// 同一个容器里的旁边给的。
     Beside,
+    /// 给对面的：这场战斗的对手（每个敌人）。
+    Foes,
 }
 
 /// 实体 `id` 名下有哪些容器（往下走的时候用）：组织的学说栏、领地和小队，小队的队列，格子的
@@ -217,6 +219,35 @@ pub fn from_above_at(
 ) -> Vec<Carried<'static>> {
     let mut out = Vec::new();
     above(store, id, content().def(def), Some(at), &mut out);
+    once(out)
+}
+
+/// What a battle fought from container `home` hands each foe (`Toward::Foes`): every source held
+/// by `home`'s owner or by anything above it (a doctrine on the faction's shelf reaches every
+/// fight the faction's people fight), the nearest first; the same passive from several sources
+/// once. (Only one level down, to each foe, is written today: `Give::problems`.)
+pub fn to_foes(store: &Store<State>, home: ContainerId) -> Vec<Carried<'static>> {
+    let mut out = Vec::new();
+    let Some(owner) = store.container(home).and_then(|c| c.owner) else {
+        return out;
+    };
+    let chain = std::iter::once(owner).chain(up(store, owner, None).into_iter().map(|(e, _)| e));
+    for a in chain {
+        for (src, _, _) in down(store, a, Some(1), |e| held(store, e)) {
+            let Some(def) = def_of(store, src) else {
+                continue;
+            };
+            for g in &def.gives {
+                if matches!(&g.to, Toward::Foes(f) if f.down == 1) {
+                    out.push(Carried {
+                        gift: &g.give,
+                        from: src,
+                        dir: Dir::Foes,
+                    });
+                }
+            }
+        }
+    }
     once(out)
 }
 

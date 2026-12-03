@@ -556,20 +556,19 @@ impl<'a> Battle<'a> {
         self.units[u].tags[tag.idx()] = after;
         let landed = after - before;
         self.applied[tag.idx()] += landed;
-        // What does not fit: the other side's first sentence that hears it (`TagOverflow`) says
-        // what becomes of it (溢出 is such a sentence, `transfer`).
+        // What does not fit: the unit's own first sentence that hears it (`TagOverflow`) says
+        // what becomes of it (溢出 hands every foe such a sentence, `transfer`).
         let excess = before + stacks - tag.max();
         if excess > 0 && depth <= chain_depth() && !self.no_spill {
-            let side = self.units[u].side;
             let ev = Ev::of(
                 Event::new(EventKind::TagOverflow)
                     .on(u)
                     .tag(tag)
                     .n(excess as i64),
             );
-            let first = self.heard(Ear::Side(side.other()), &ev).next();
-            if let Some((holder, src, s)) = first {
-                let mut cx = Cx::new(Mode::Overflow, holder, u)
+            let first = self.heard(Ear::On, &ev).next();
+            if let Some((_, src, s)) = first {
+                let mut cx = Cx::new(Mode::Overflow, u, u)
                     .from(src)
                     .at(cause, depth)
                     .event(EventKind::TagOverflow, Some(tag), excess)

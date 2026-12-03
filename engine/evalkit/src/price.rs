@@ -107,11 +107,9 @@ fn score(specs: &[UnitSpec], doctrine: Option<&str>, pool: &[Vec<synergy::Enc>])
             if let Some(d) = doctrine {
                 // Held by a faction with nothing else: what it hands a squad's members.
                 let store = idle_engine::mech::query::store_holding(&[d]);
-                idle_engine::mech::attrs::hand_down(
-                    &store,
-                    &mut input,
-                    idle_engine::mech::query::SQUADS,
-                );
+                let home = idle_engine::mech::query::SQUADS;
+                idle_engine::mech::attrs::hand_down(&store, &mut input, home);
+                idle_engine::mech::attrs::hand_to_foes(&store, &mut input, home);
             }
             if battle::simulate(&input).won() {
                 wins += 1;

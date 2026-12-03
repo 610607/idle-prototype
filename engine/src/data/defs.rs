@@ -286,7 +286,8 @@ pub enum Toward {
     Peers(PeerPick),
     /// 空间上：相邻格、几格之内、经过者。（这一步只定数据的样子，还没有执行。）
     Space(Space),
-    /// 对手：这场战斗对面的队列，开打时才确定，可再接向下几层。（还没有执行。）
+    /// 对手：这场战斗对面的队列，开打时才确定，再向下几层（现在只有一层：每个敌人，每一波）。
+    /// 来源管得着的战斗：它所在容器的主人名下打的每一场（条令在组织名下：组织的每一场）。
     Foes(Foes),
 }
 
@@ -334,7 +335,7 @@ pub enum Space {
     Passing,
 }
 
-/// 给对手（第 3e 步执行）：对面的队列，再向下几层（1：每个敌人）。
+/// 给对手：对面的队列，再向下几层（1：每个敌人）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Foes {
@@ -364,6 +365,11 @@ impl Give {
                 if c.is_empty() {
                     errs.push("gives: name the category tag".into());
                 }
+            }
+        }
+        if let Toward::Foes(f) = &self.to {
+            if f.down != 1 {
+                errs.push("gives: to the foes goes one level down (each foe) for now".into());
             }
         }
         errs

@@ -280,28 +280,46 @@ pub fn host(given: &[&Sentence]) -> Vec<Mod> {
 }
 
 /// Stage 6 for a battle's allies, over a `BattleInput` already built: what each gets from above
-/// (`mech::carry`; the doctrines, from the faction down to whoever can take the field). Every
+/// (`mech::carry`; the doctrines, from the faction down to whoever can take the field), and what
+/// the side's sources give each foe is [`hand_to_foes`]. Every
 /// ally is asked as if it stood in `home` (the battle's place in the chain: a route fight's
 /// squads, a defended tile's garrison slot), so the same holds for units that are nobody outside
 /// the battle (militia, the HQ guard). Stat passives go into the numbers ([`put`]); the rest ride
 /// along as effects, with where they come from; stacks become start tags.
 pub fn hand_down(store: &Store<State>, input: &mut BattleInput, home: ContainerId) {
     for u in input.allies.iter_mut() {
-        for c in carry::from_above_at(store, u.entity, &u.def_id, home) {
-            match c.gift {
-                Gift::Passive(s) => match Mod::of_effect(s) {
-                    Some(m) => put(u, [m]),
-                    None => {
-                        let from = store
-                            .get(c.from)
-                            .map(|e| e.def.as_str())
-                            .unwrap_or_default();
-                        u.effects.push((Source::given_by(from), s.clone()));
-                    }
-                },
-                Gift::Stacks(t, n) => u.start_tags.push((*t, *n)),
-                Gift::Cat(_) => {}
-            }
+        let got = carry::from_above_at(store, u.entity, &u.def_id, home);
+        hand(store, u, &got);
+    }
+}
+
+/// What the side fighting from `home` hands each foe, in every wave (`carry::to_foes`: 溢出).
+pub fn hand_to_foes(store: &Store<State>, input: &mut BattleInput, home: ContainerId) {
+    let foes = carry::to_foes(store, home);
+    if !foes.is_empty() {
+        for u in input.waves.iter_mut().flatten() {
+            hand(store, u, &foes);
+        }
+    }
+}
+
+/// Give a built unit what `got` holds: stat passives into its numbers, the rest as its effects
+/// (with the definition each comes from), stacks as start tags.
+fn hand(store: &Store<State>, u: &mut UnitSpec, got: &[carry::Carried<'static>]) {
+    for c in got {
+        match c.gift {
+            Gift::Passive(s) => match Mod::of_effect(s) {
+                Some(m) => put(u, [m]),
+                None => {
+                    let from = store
+                        .get(c.from)
+                        .map(|e| e.def.as_str())
+                        .unwrap_or_default();
+                    u.effects.push((Source::given_by(from), s.clone()));
+                }
+            },
+            Gift::Stacks(t, n) => u.start_tags.push((*t, *n)),
+            Gift::Cat(_) => {}
         }
     }
 }
