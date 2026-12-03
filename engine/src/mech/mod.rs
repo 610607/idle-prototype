@@ -5,6 +5,7 @@ pub mod armory;
 pub mod attrs;
 pub mod battle;
 pub mod bus;
+pub mod carry;
 pub mod commands;
 pub mod cost;
 pub mod debug;

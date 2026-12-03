@@ -130,6 +130,18 @@ impl From<String> for Source {
 }
 
 impl Source {
+    /// Where something given along the containers (`mech::carry`) comes from, for the log: a
+    /// doctrine or a facility by its category tag, anything else by its bare id (as a trait or an
+    /// item always was).
+    pub fn given_by(def: &str) -> Source {
+        use crate::data::defs::cat;
+        match content().def(def) {
+            Some(d) if d.has_tag(cat::DOCTRINE) => Source::doctrine(def),
+            Some(d) if d.has_tag(cat::FACILITY) => Source::facility(def),
+            _ => Source::from(def),
+        }
+    }
+
     pub fn doctrine(id: &str) -> Source {
         Source {
             kind: SourceKind::Doctrine,

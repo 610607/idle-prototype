@@ -478,9 +478,13 @@ export interface SquadView {
   ref: Ref;
   id: number;
   members: number[];
+  /** The six lineup places, slot by slot (`column × 2 + row`, front row 0), with who stands there. */
+  cells: (number | null)[];
   /** 回来后生效: the lineup set while the squad is out, taken up when it is back (`members` is
    *  the lineup it is out with). */
   pending?: number[];
+  /** The six places of the lineup held for when it is back, as `cells`. */
+  pending_cells?: (number | null)[];
   route: number[];
   running: TripView | null;
   last: TripView | null;
@@ -1427,6 +1431,7 @@ export type Command =
   | { cmd: 'recall'; squad: number }
   | { cmd: 'assault'; squad: number }
   | { cmd: 'set_squad'; squad: number; members: number[] }
+  | { cmd: 'arrange'; squad: number; op: number; slot: number }
   | { cmd: 'garrison'; op: number; tile: number | null }
   | { cmd: 'claim'; tile: number; garrison?: number }
   | { cmd: 'build'; tile: number; facility: string | null }

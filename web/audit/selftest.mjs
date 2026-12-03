@@ -488,13 +488,14 @@ try {
   const foe = portraits.p.locator('svg.board image[href*="foe-"]').first();
   await foe.waitFor({ state: 'attached' });
   await portraits.p.locator('.nav-key').filter({ hasText: '队伍' }).click();
-  const bust = portraits.p.locator('.niche.filled .op-portrait').first();
+  const member = portraits.p.locator('.niche.filled').filter({ has: portraits.p.locator('.op-portrait') }).first();
+  const bust = member.locator('.op-portrait');
   const size = (img) => img.evaluate(async (el) => {
     await el.decode();
     return el.naturalWidth === el.naturalHeight ? el.naturalWidth : 0;
   });
   const small = await size(bust);
-  await bust.click();
+  await member.locator('button.niche-name').click();
   const large = await size(portraits.p.locator('.op-hero-art .op-portrait'));
   expect('编队和队员页用原生尺寸胸像', small === 48 && large === 96 && (await foe.getAttribute('width')) === '24');
   await portraits.ctx.close();

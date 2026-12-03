@@ -914,7 +914,7 @@ fn card_lines(state: &GameState, _tag: Tag) -> Vec<String> {
         .doctrines()
         .filter_map(|id| content().doctrine(id))
         .filter(|d| {
-            d.effects.iter().any(|s| {
+            given(&d.id).any(|s| {
                 s.does(|o| *o == Outcome::Switch(crate::data::sentence::Switch::Afterglow))
             })
         })
@@ -1130,9 +1130,9 @@ pub fn glossary(state: &GameState) -> Glossary {
     let c = content();
     let mut carries = BTreeMap::new();
     for d in &c.doctrines {
-        let (writes, mut reads) = carries_reads(&d.effects);
+        let (writes, mut reads) = carries_reads(given(&d.id));
         // 打开第二段反应的条令读那一行读的反应牌。
-        for s in &d.effects {
+        for s in given(&d.id) {
             for o in &s.then {
                 if let Outcome::Switch(crate::data::sentence::Switch::OpenRow { row }) = o {
                     reads.extend(row.def().card_reads());
@@ -1277,7 +1277,7 @@ fn more_terms(state: &GameState) -> Vec<Term> {
         v.push(t);
     }
     for d in &c.doctrines {
-        let (w, r) = carries_reads(&d.effects);
+        let (w, r) = carries_reads(given(&d.id));
         let mut t = plain_term(
             RefKind::Doctrine,
             &d.id,
@@ -1299,7 +1299,7 @@ fn more_terms(state: &GameState) -> Vec<Term> {
             e.icon.clone(),
             e.desc.clone(),
         );
-        let (w, r) = carries_reads(&e.effects);
+        let (w, r) = carries_reads(given(&e.id));
         t.see = tag_terms(&w);
         t.see.extend(tag_terms(&r));
         t.see.dedup();
@@ -1560,6 +1560,15 @@ fn facility_term(f: &crate::data::FacilityDef) -> Term {
 }
 
 /// 一组句式“带”（会挂上、给出）和“读”（条件里要求、会消耗、因它触发）的标签。
+/// The passives a definition gives away (an item to its host, a doctrine to the squads), as the
+/// definition table has them.
+fn given(id: &str) -> impl Iterator<Item = &'static Sentence> {
+    content()
+        .def(id)
+        .into_iter()
+        .flat_map(|d| d.given_passives())
+}
+
 pub fn carries_reads<'a>(rules: impl IntoIterator<Item = &'a Sentence>) -> (Vec<Tag>, Vec<Tag>) {
     let mut w = Vec::new();
     let mut r = Vec::new();

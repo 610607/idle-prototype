@@ -23,7 +23,7 @@ use crate::kernel::entity::{
     HIGH, TILE_BASE,
 };
 use crate::kernel::geom::Grid;
-use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile};
+use crate::mech::state::{Candidate, Cycle, District, Operative, Spot, Squad, State, Tile};
 use crate::rules;
 use serde::{Deserialize, Serialize};
 
@@ -82,6 +82,9 @@ pub const DEPOT: ContainerId = ContainerId(4);
 pub const FACTION: EntityId = EntityId(FACTION_BASE);
 /// The territory: the tiles the faction owns. A tile is owned exactly when it is in here.
 pub const LAND: ContainerId = ContainerId(5);
+/// The faction's squads, in the order they were formed: the chain up from an operative in a
+/// squad goes lineup → squad → here → the faction (`mech::carry`).
+pub const SQUADS: ContainerId = ContainerId(6);
 /// Positions in a tile's building slots: the building in use, and one kept while the tile is
 /// abandoned.
 const IN_USE: u16 = 0;
@@ -104,6 +107,8 @@ pub mod role {
     pub const DEPOT: u16 = 8;
     /// A faction's territory.
     pub const LAND: u16 = 9;
+    /// A faction's squads.
+    pub const SQUADS: u16 = 10;
 }
 
 /// A squad's lineup: two rows by three columns, numbered `column × 2 + row` (front 0, back 1).
@@ -129,6 +134,74 @@ pub fn touching(a: (Row, u16), b: (Row, u16)) -> bool {
     (ax - bx).abs() + (ay - by).abs() == 1
 }
 
+/// The slot a newcomer of default row `row` takes among `taken` slots (its definition's row is
+/// only this default; players move people anywhere after): in that row, the first free column
+/// past everyone already there, so people stand in the order they joined; else the first free
+/// column of that row; else of the other row. None when all six are taken.
+pub fn default_slot(taken: &[u16], row: Row) -> Option<u16> {
+    let other = match row {
+        Row::Front => Row::Back,
+        Row::Back => Row::Front,
+    };
+    let past = taken
+        .iter()
+        .map(|s| row_column(*s).1 + 1)
+        .max()
+        .unwrap_or(0);
+    let free = |r: Row, from: u16| {
+        (from..LINEUP.h as u16)
+            .filter_map(move |c| cell(r, c))
+            .find(|s| !taken.contains(s))
+    };
+    free(row, past)
+        .or_else(|| free(row, 0))
+        .or_else(|| free(other, 0))
+}
+
+/// The lineup `members` make out of `base`: whoever is in `base` keeps its slot, the others
+/// (in `members` order) take default slots (`default_slot`, by `row_of`), and whoever is in
+/// `base` but not in `members` is gone. In slot order; a member with no slot left is left out.
+pub fn formation(base: &[Spot], members: &[u32], row_of: impl Fn(u32) -> Row) -> Vec<Spot> {
+    let mut out: Vec<Spot> = base
+        .iter()
+        .filter(|s| members.contains(&s.op))
+        .copied()
+        .collect();
+    for &m in members {
+        if out.iter().any(|s| s.op == m) {
+            continue;
+        }
+        let taken: Vec<u16> = out.iter().map(|s| s.slot).collect();
+        if let Some(slot) = default_slot(&taken, row_of(m)) {
+            out.push(Spot { op: m, slot });
+        }
+    }
+    out.sort_by_key(|s| s.slot);
+    out
+}
+
+/// `spots` with `op` moved to `slot`: whoever stood there takes `op`'s old slot (two people
+/// change places). None when `op` is not in it or `slot` is past the lineup.
+pub fn moved(spots: &[Spot], op: u32, slot: u16) -> Option<Vec<Spot>> {
+    if slot as usize >= LINEUP.tiles() {
+        return None;
+    }
+    let from = spots.iter().find(|s| s.op == op)?.slot;
+    let mut out: Vec<Spot> = spots
+        .iter()
+        .map(|s| match s {
+            s if s.op == op => Spot { op, slot },
+            s if s.slot == slot => Spot {
+                op: s.op,
+                slot: from,
+            },
+            s => *s,
+        })
+        .collect();
+    out.sort_by_key(|s| s.slot);
+    Some(out)
+}
+
 fn row_index(row: Row) -> i32 {
     match row {
         Row::Front => 0,
@@ -145,7 +218,26 @@ pub fn fresh_store() -> Store<State> {
     assert_eq!(s.open(Some(FACTION), role::DOCTRINE, Shape::Rows(1)), SHELF);
     assert_eq!(s.open(None, role::DEPOT, Shape::Rows(1)), DEPOT);
     assert_eq!(s.open(Some(FACTION), role::LAND, Shape::Bag), LAND);
+    assert_eq!(s.open(Some(FACTION), role::SQUADS, Shape::Bag), SQUADS);
     s.insert(Entity::new(FACTION, hooks::KIND_FACTION, State::default()));
+    s
+}
+
+/// A store with nothing but `doctrines` held (in that order): what the faction hands down when
+/// a doctrine is measured with no game behind it (evalkit).
+pub fn store_holding(doctrines: &[&str]) -> Store<State> {
+    let mut s = fresh_store();
+    for (k, d) in doctrines.iter().enumerate() {
+        let id = EntityId(HIGH + k as u32);
+        s.insert(Entity::new(id, *d, State::default()));
+        s.place(
+            id,
+            Place {
+                container: SHELF,
+                slot: Some(k as u16),
+            },
+        );
+    }
     s
 }
 
@@ -169,9 +261,10 @@ fn gear_fits(store: &Store<State>, item: &Entity<State>, owner: EntityId) -> boo
 /// game's rule for `rules::place::fits`.
 fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
     let def = content().def(&e.def);
-    let fitting = |slot: &str| {
-        def.and_then(|d| d.fitting.as_ref())
-            .is_some_and(|f| f.slot == slot)
+    // Something that can be fitted, of a category (its own, or given it from below: what is
+    // given from above or beside never decides where it may go, `carry::admitted`).
+    let fitting = |cat: &str| {
+        def.is_some_and(|d| d.fitting.is_some()) && crate::mech::carry::admitted(store, e.id, cat)
     };
     match c.role {
         // The bench and the candidate pool take people.
@@ -184,6 +277,8 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
         role::GEAR => c.owner.is_some_and(|owner| gear_fits(store, e, owner)),
         // A territory takes ground.
         role::LAND => e.state.ground.is_some(),
+        // The faction's squads.
+        role::SQUADS => e.state.squad.is_some(),
         role::STASH => fitting(cat::EQUIPMENT),
         role::DOCTRINE => fitting(cat::DOCTRINE),
         // A tile's building slots and the depot take what can be placed as a building.
@@ -710,11 +805,16 @@ impl Cycle {
 
     // ---- squads ----
 
+    /// The squads' entities, in the order they were formed (which is id order): what is in the
+    /// faction's squad container.
+    fn squad_entities(&self) -> impl DoubleEndedIterator<Item = EntityId> + ExactSizeIterator + '_ {
+        self.entities.within(SQUADS).map(|(_, e)| e)
+    }
+
     /// Every squad, in the order they were formed (which is id order).
     pub fn squads(&self) -> impl DoubleEndedIterator<Item = &Squad> + '_ {
-        self.squads
-            .iter()
-            .filter_map(|id| self.entities.get(*id)?.state.squad.as_deref())
+        self.squad_entities()
+            .filter_map(|id| self.entities.get(id)?.state.squad.as_deref())
     }
 
     pub fn squad(&self, id: u32) -> Option<&Squad> {
@@ -722,7 +822,7 @@ impl Cycle {
     }
 
     pub fn squad_mut(&mut self, id: u32) -> Option<&mut Squad> {
-        let e = self.squads.iter().copied().find(|e| {
+        let e = self.squad_entities().find(|e| {
             self.entities
                 .get(*e)
                 .and_then(|x| x.state.squad.as_deref())
@@ -735,14 +835,15 @@ impl Cycle {
     /// The `i`-th squad in order (panics past the end).
     pub fn squad_at(&self, i: usize) -> &Squad {
         self.entities
-            .get(self.squads[i])
+            .get(self.squad_entities().nth(i).expect("a squad"))
             .and_then(|e| e.state.squad.as_deref())
             .expect("a squad entity")
     }
 
     pub fn squad_at_mut(&mut self, i: usize) -> &mut Squad {
+        let id = self.squad_entities().nth(i).expect("a squad");
         self.entities
-            .get_mut(self.squads[i])
+            .get_mut(id)
             .and_then(|e| e.state.squad.as_deref_mut())
             .expect("a squad entity")
     }
@@ -760,7 +861,7 @@ impl Cycle {
     }
 
     pub fn squad_count(&self) -> usize {
-        self.squads.len()
+        self.squad_entities().len()
     }
 
     /// Form a squad: a new entity, last in order, with an empty lineup.
@@ -777,16 +878,67 @@ impl Cycle {
                 ..Default::default()
             },
         ));
-        self.squads.push(id);
+        let placed = self.place(
+            id,
+            Place {
+                container: SQUADS,
+                slot: None,
+            },
+        );
+        debug_assert!(placed, "a squad goes in the faction's squads");
     }
 
     /// Replace every squad with `squads`, in that order.
     pub fn set_squads(&mut self, squads: Vec<Squad>) {
-        for id in std::mem::take(&mut self.squads) {
+        let old: Vec<EntityId> = self.squad_entities().collect();
+        for id in old {
             self.entities.remove(id);
         }
         for s in squads {
             self.add_squad(s);
+        }
+    }
+
+    /// A squad's members with the slots they stand in, in slot order.
+    pub fn spots(&self, squad: u32) -> Vec<Spot> {
+        self.squad(squad)
+            .into_iter()
+            .flat_map(|s| self.entities.within(s.lineup))
+            .map(|(slot, e)| Spot {
+                op: e.0,
+                slot: slot.unwrap_or(0),
+            })
+            .collect()
+    }
+
+    /// The row an operative (or candidate) stands in by default: its definition's
+    /// (`FighterDef::row`).
+    pub fn default_row(&self, op: u32) -> Row {
+        self.entities
+            .get(EntityId(op))
+            .and_then(|o| content().def(&o.def))
+            .and_then(|d| d.fighter.as_ref())
+            .map_or(Row::Front, |f| f.row)
+    }
+
+    /// Stand a squad as `spots` say: whoever is in it and not in `spots` goes to the bench; each
+    /// one in `spots` stands in its slot. One that does not fit stays on the bench.
+    pub fn set_formation(&mut self, squad: u32, spots: &[Spot]) {
+        let Some(lineup) = self.squad(squad).map(|s| s.lineup) else {
+            return;
+        };
+        for s in self.spots(squad) {
+            self.bench(s.op);
+        }
+        for s in spots {
+            self.bench(s.op);
+        }
+        for s in spots {
+            let to = Place {
+                container: lineup,
+                slot: Some(s.slot),
+            };
+            self.place(EntityId(s.op), to);
         }
     }
 
@@ -901,36 +1053,18 @@ impl Cycle {
         );
     }
 
-    /// Put an operative at the end of a squad's lineup, in the row its class stands in: the
-    /// members already there close up (one column each, in lineup order, each keeping its row),
-    /// and it takes the next column. One that finds no column left goes to the bench.
+    /// Add an operative to a squad's lineup in its default slot (`default_slot`); nobody already
+    /// there moves. One that finds no slot left stays on the bench.
     pub fn enlist(&mut self, squad: u32, op: u32) {
         self.bench(op);
-        let Some(lineup) = self.squad(squad).map(|s| s.lineup) else {
+        if self.operative(op).is_none() || self.squad(squad).is_none() {
             return;
-        };
-        let Some(class) = self.operative(op).map(|o| o.class().to_string()) else {
-            return;
-        };
-        let row = content().classes[&class].row;
-        let mut members: Vec<(EntityId, Row)> = self
-            .entities
-            .within(lineup)
-            .map(|(s, id)| (id, row_column(s.unwrap_or(0)).0))
-            .collect();
-        members.push((EntityId(op), row));
-        for (id, _) in &members {
-            self.entities.take(*id);
         }
-        for (k, (id, row)) in members.into_iter().enumerate() {
-            let to = cell(row, k as u16).map(|s| Place {
-                container: lineup,
-                slot: Some(s),
-            });
-            if !to.is_some_and(|to| self.place(id, to)) {
-                self.bench(id.0);
-            }
-        }
+        let base = self.spots(squad);
+        let mut members: Vec<u32> = base.iter().map(|s| s.op).collect();
+        members.push(op);
+        let spots = formation(&base, &members, |m| self.default_row(m));
+        self.set_formation(squad, &spots);
     }
 
     /// Garrison an operative on a tile: into the tile's garrison slot, off the bench and out of

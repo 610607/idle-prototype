@@ -61,7 +61,7 @@ pub struct Unlocks {
 /// 40: surge events keep battle diagnoses (never shipped on main: 41 came first).
 /// 41: the cycle records accumulated offline pause time for periodic rules.
 /// 42: both of the above (surge diagnoses on top of 41).
-pub const SAVE_VERSION: u32 = 43;
+pub const SAVE_VERSION: u32 = 45;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -628,10 +628,18 @@ pub struct Squad {
     /// the next trip takes the way there on top; cleared when that trip is planned.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deploy: bool,
-    /// 回来后生效的换人: the lineup set while the squad was out (`Command::SetSquad` on a squad
-    /// with a trip under way), taken up when that trip is back (`squads::take_pending`).
+    /// 回来后生效的换人: the lineup set while the squad was out (`Command::SetSquad` or
+    /// `Command::Arrange` on a squad with a trip under way), each member with the lineup slot it
+    /// will stand in, taken up when that trip is back (`routes::take_pending`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pending: Option<Vec<u32>>,
+    pub pending: Option<Vec<Spot>>,
+}
+
+/// One member of a lineup and the slot it stands in (`mech::query::LINEUP`: `column × 2 + row`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Spot {
+    pub op: u32,
+    pub slot: u16,
 }
 
 impl Squad {
@@ -799,8 +807,6 @@ pub struct Cycle {
     /// The roster in hiring order (specials kept from earlier cycles come after the crew, with
     /// their old numbers, so this is not number order).
     pub roster: Vec<EntityId>,
-    /// The squads' entities, in the order they were formed.
-    pub squads: Vec<EntityId>,
     /// Pool first, then the queue beyond `pool_cap` (never dropped).
     pub candidates: Vec<Candidate>,
     pub resources: Resources,

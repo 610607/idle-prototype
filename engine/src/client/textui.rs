@@ -90,6 +90,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Heal { .. }
         | Command::SetMedLine { .. }
         | Command::SetSquad { .. }
+        | Command::Arrange { .. }
         | Command::ChooseMap { .. } => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
@@ -131,6 +132,11 @@ pub fn samples() -> Vec<Command> {
         Command::SetSquad {
             squad: 4,
             members: vec![1, 2, 3],
+        },
+        Command::Arrange {
+            squad: 4,
+            op: 2,
+            slot: 1,
         },
         Command::Assault { squad: 4 },
         Command::Garrison {
@@ -482,6 +488,66 @@ fn op_name(v: &View, id: u32) -> String {
         .find(|o| o.id == id)
         .map(|o| RefKind::Op.mark(o.id, &o.r#ref.name))
         .unwrap_or_else(|| format!("#{id}"))
+}
+
+/// 站位: the six places of a lineup (`SquadView::cells`), front row then back row, column by
+/// column.
+fn formation_text(v: &View, cells: &[Option<u32>]) -> String {
+    let row = |r: usize| -> String {
+        let places: Vec<String> = cells
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| k % 2 == r)
+            .map(|(k, c)| {
+                let col = k / 2 + 1;
+                match c {
+                    Some(id) => t!("cli.board.cell", col = col, name = op_name(v, *id)),
+                    None => t!("cli.board.cell_empty", col = col),
+                }
+            })
+            .collect();
+        places.join(&t!("cli.sep.list"))
+    };
+    t!("cli.board.formation_rows", front = row(0), back = row(1))
+}
+
+/// 摆位置 in the menu: each member of the lineup that leaves next can cross to the other row of
+/// its column (changing places with whoever stands there); any other place goes by JSON.
+fn arrange_items(v: &View, s: &crate::client::view::SquadView, m: &mut Vec<Item>) {
+    let cells = s.pending_cells.as_ref().unwrap_or(&s.cells);
+    for (k, c) in cells.iter().enumerate() {
+        let Some(id) = c else { continue };
+        let to = k ^ 1;
+        let row = t!(if to % 2 == 0 { "row.front" } else { "row.back" });
+        let label = match cells[to] {
+            Some(other) => t!(
+                "cli.menu.arrange_swap",
+                squad = s.r#ref.name,
+                name = op_name(v, *id),
+                other = op_name(v, other)
+            ),
+            None => t!(
+                "cli.menu.arrange",
+                squad = s.r#ref.name,
+                name = op_name(v, *id),
+                row = row,
+                col = to / 2 + 1
+            ),
+        };
+        m.push(Item {
+            label: label
+                + &if s.running.is_some() {
+                    t!("cli.menu.arrange_later")
+                } else {
+                    String::new()
+                },
+            cmd: Command::Arrange {
+                squad: s.id,
+                op: *id,
+                slot: to as u16,
+            },
+        });
+    }
 }
 
 /// 回来后生效: the lineup a squad out on a trip takes when it is back, and who steps in and out.
@@ -1633,6 +1699,18 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 last = last
             ),
         );
+        if !s.members.is_empty() {
+            line(
+                &mut o,
+                t!("cli.board.formation", cells = formation_text(&v, &s.cells)),
+            );
+        }
+        if let Some(p) = &s.pending_cells {
+            line(
+                &mut o,
+                t!("cli.board.formation_later", cells = formation_text(&v, p)),
+            );
+        }
         if let Some(l) = e.squad_laps().get(&s.id).cloned() {
             line(&mut o, laps_line(&l));
         }
@@ -4052,6 +4130,12 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                     repeat: true,
                 },
             });
+        }
+    }
+    // 摆位置 last: the moves are many and small.
+    if v.shows(System::Squad) {
+        for s in &v.squads {
+            arrange_items(&v, s, &mut m);
         }
     }
     // The chapter is over: the way on to a formal run comes first.

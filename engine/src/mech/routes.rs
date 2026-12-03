@@ -16,7 +16,7 @@ use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
 use crate::mech::report::{BattleInput, Outcome, UnitSpec};
 use crate::mech::state::{
-    Cycle, EventKind, GameState, Hurt, SpecialKind, Station, TileResult, Trip, Wait, WaitKind,
+    Cycle, EventKind, GameState, Hurt, SpecialKind, Spot, Station, TileResult, Trip, Wait, WaitKind,
 };
 use crate::mech::world;
 use crate::{l10n, t, txt};
@@ -1393,16 +1393,12 @@ pub fn out_with(state: &GameState, op: u32) -> Option<u32> {
     state.cycle.squad(sq)?.trip.as_ref().map(|_| sq)
 }
 
-/// Put `members` in the squad (in that order), the ones it had going to the bench; a route the
-/// new lineup may not walk is dropped.
-pub fn lineup(state: &mut GameState, squad: u32, members: &[u32]) {
-    let old: Vec<u32> = state.cycle.members(squad).collect();
-    for m in old {
-        state.cycle.bench(m);
-    }
-    for m in members {
-        state.cycle.enlist(squad, *m);
-    }
+/// Stand the squad as `spots` say (`Cycle::set_formation`), the ones it had and are not in it going
+/// to the bench; a route the new lineup may not walk is dropped.
+pub fn lineup(state: &mut GameState, squad: u32, spots: &[Spot]) {
+    state.cycle.set_formation(squad, spots);
+    let members: Vec<u32> = state.cycle.members(squad).collect();
+    let members = &members[..];
     let s = state.squad_mut(squad).unwrap();
     s.pending = None;
     let route = s.route.clone();
@@ -1419,18 +1415,19 @@ pub fn lineup(state: &mut GameState, squad: u32, members: &[u32]) {
 
 /// The lineup eligible for the next departure, including a change held until return.
 pub(super) fn next_members(state: &GameState, squad: u32) -> Vec<u32> {
+    next_spots(state, squad).iter().map(|s| s.op).collect()
+}
+
+/// [`next_members`] with the slots they will stand in: the lineup held for when the squad is
+/// back (whoever has left the roster or is out with another squad by then left out), else the
+/// one it has.
+pub fn next_spots(state: &GameState, squad: u32) -> Vec<Spot> {
     let Some(held) = state.cycle.squad(squad).and_then(|s| s.pending.as_ref()) else {
-        return state.cycle.members(squad).collect();
+        return state.cycle.spots(squad);
     };
-    // Older saves may hold the same operative twice. Keep the first eligible occurrence.
-    let mut seen = std::collections::BTreeSet::new();
     held.iter()
         .copied()
-        .filter(|m| {
-            seen.insert(*m)
-                && state.op(*m).is_some()
-                && out_with(state, *m).is_none_or(|o| o == squad)
-        })
+        .filter(|s| state.op(s.op).is_some() && out_with(state, s.op).is_none_or(|o| o == squad))
         .take(balance().squad_size)
         .collect()
 }
@@ -1442,13 +1439,14 @@ pub fn take_pending(state: &mut GameState, squad: u32) {
     if state.cycle.squad(squad).is_none_or(|s| s.pending.is_none()) {
         return;
     }
-    let members = next_members(state, squad);
+    let spots = next_spots(state, squad);
     state.squad_mut(squad).unwrap().pending = None;
-    let old: Vec<u32> = state.cycle.members(squad).collect();
-    if members == old {
+    if spots == state.cycle.spots(squad) {
         return;
     }
-    lineup(state, squad, &members);
+    let old: Vec<u32> = state.cycle.members(squad).collect();
+    let members: Vec<u32> = spots.iter().map(|s| s.op).collect();
+    lineup(state, squad, &spots);
     let name = state.cycle.squad(squad).unwrap().mention();
     for m in members.iter().filter(|m| !old.contains(m)) {
         let who = state.op_mention(*m);
@@ -1739,13 +1737,20 @@ mod tests {
             m.sort_unstable();
             m
         };
+        let held = |s: &GameState| {
+            s.cycle.squad_at(0).pending.as_ref().map(|p| {
+                let mut m: Vec<u32> = p.iter().map(|x| x.op).collect();
+                m.sort_unstable();
+                m
+            })
+        };
         let before = sorted(&s);
         let after = before[..before.len() - 1].to_vec();
         set_squad(&mut s, sq, &after).unwrap();
         // Out: the lineup and the trip stay as they left; the change is held.
         assert_eq!(sorted(&s), before);
         assert!(s.cycle.squad_at(0).trip.is_some());
-        assert_eq!(s.cycle.squad_at(0).pending.as_deref(), Some(&after[..]));
+        assert_eq!(held(&s), Some(after.clone()));
         // The same people again is 撤销.
         set_squad(&mut s, sq, &before).unwrap();
         assert!(s.cycle.squad_at(0).pending.is_none());
@@ -1753,10 +1758,50 @@ mod tests {
         // Held through a save.
         let json = serde_json::to_string(&s).unwrap();
         let back: GameState = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.cycle.squad_at(0).pending.as_deref(), Some(&after[..]));
+        assert_eq!(held(&back), Some(after.clone()));
         advance(&mut s, trip.end + 1);
         assert_eq!(sorted(&s), after);
         assert!(s.cycle.squad_at(0).pending.is_none());
+    }
+
+    /// 摆位置 while out: the squad fights its trip as it left; the new places are held, kept
+    /// through a save, and taken up when it is back. The preview of the next trip already
+    /// stands them where they will stand.
+    #[test]
+    fn places_set_while_out_wait_until_the_squad_is_back() {
+        use crate::mech::squads::arrange;
+        let mut s = started(5);
+        let (sq, tile) = (squad(&s), front(&s));
+        crate::mech::squads::sortie(&mut s, sq, &[tile], false).unwrap();
+        let trip = s.cycle.squad_at(0).trip.clone().expect("out on a trip");
+        let before = s.cycle.spots(sq);
+        let mover = before[0];
+        let to = mover.slot ^ 1;
+        arrange(&mut s, sq, mover.op, to).unwrap();
+        assert_eq!(
+            s.cycle.spots(sq),
+            before,
+            "the lineup out on the trip stays"
+        );
+        let want = crate::mech::query::moved(&before, mover.op, to).unwrap();
+        assert_eq!(s.cycle.squad_at(0).pending.as_deref(), Some(&want[..]));
+        assert_eq!(
+            next_spots(&s, sq),
+            want,
+            "the next departure stands as held"
+        );
+        let json = serde_json::to_string(&s).unwrap();
+        let back: GameState = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.cycle.squad_at(0).pending, s.cycle.squad_at(0).pending);
+        // Moving back to where it stands now is nothing to hold.
+        arrange(&mut s, sq, mover.op, mover.slot).unwrap();
+        assert!(s.cycle.squad_at(0).pending.is_none());
+        arrange(&mut s, sq, mover.op, to).unwrap();
+        advance(&mut s, trip.end + 1);
+        assert_eq!(s.cycle.spots(sq), want, "taken up once back");
+        assert!(s.cycle.squad_at(0).pending.is_none());
+        let o = s.cycle.operative(mover.op).unwrap();
+        assert_eq!(s.cycle.cell(o), Some(to));
     }
 
     #[test]
