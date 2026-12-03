@@ -573,23 +573,31 @@
       const prev = adjacentText(el.parentElement, 'previousSibling');
       const next = adjacentText(el.parentElement, 'nextSibling');
       const style = getComputedStyle(el);
+      if (style.fontSize !== getComputedStyle(flow).fontSize)
+        report(el, 'font-size', '正文牌应与所在段落字号一致');
       if (/[\p{Ps}\p{Pi}]$/u.test(prev) && parseFloat(style.marginInlineStart) !== 2)
         report(el, 'punctuation', '左括号与正文牌之间应为 2px');
       if (/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next) && parseFloat(style.marginInlineEnd) !== 2)
         report(el, 'punctuation', '正文牌与后面的标点之间应为 2px');
     }
-    for (const [flow, chips] of proseRows) {
-      if (flow.matches('.build-option-desc')) {
-        chips.push(...(flow.previousElementSibling?.querySelectorAll(':scope > .chip') ?? []));
+    const structured = '.chip-row, .cost, .tag-io, .defend-line, .defend-gives, .passed-line, .pass-item';
+    for (const flow of document.querySelectorAll(structured + ', .build-option-copy, .muster, .route-pass, .squad-tags')) {
+      const chips = [...flow.querySelectorAll('.chip:not(.dot)')];
+      proseRows.set(flow, chips);
+      for (const el of flow.querySelectorAll('.chip:not(.dot), .chip .num, .small, .tiny, .build-option-desc, .tag-group-name, :scope.cost > :not(.chip)')) {
+        if (el.getClientRects().length && getComputedStyle(el).fontSize !== '12px')
+          report(el, 'font-size', '结构化行的牌、正文与说明词应统一为 12px');
       }
+    }
+    for (const [flow, chips] of proseRows) {
       const boxes = chips.map((el) => el.getBoundingClientRect()).filter((box) => box.height && box.width);
       const center = (box) => (box.top + box.bottom) / 2;
       boxes.sort((a, b) => center(a) - center(b));
       let row;
       for (const box of boxes) {
         if (!row || center(box) - row.center > 2) {
-          if (row && box.top - row.bottom < 3.9) {
-            report(flow, 'line-gap', '相邻正文行的牌边框之间应至少留 4px');
+          if (row && box.top - row.bottom < 7.9) {
+            report(flow, 'line-gap', '相邻行的牌边框之间应至少留 8px');
             break;
           }
           row = { center: center(box), bottom: box.bottom };
@@ -598,12 +606,12 @@
         }
       }
     }
-    for (const row of document.querySelectorAll('.tile-actionbar .bar-title, .cost, .tag-io, .defend-line, .pass-item, .defend-gives')) {
+    for (const row of document.querySelectorAll(`.tile-actionbar .bar-title, ${structured}`)) {
       const items = [...row.children].filter((el) => el.getClientRects().length);
       let prev;
       for (const el of items) {
         const rect = el.getBoundingClientRect();
-        if (prev && rect.left >= prev.right && Math.abs((prev.top + prev.bottom) - (rect.top + rect.bottom)) > 1) {
+        if (prev && rect.top < prev.bottom && rect.bottom > prev.top && rect.left >= prev.right && Math.abs((prev.top + prev.bottom) - (rect.top + rect.bottom)) > 1) {
           report(row, 'center', '同一行的元件盒子中线未对齐');
           break;
         }

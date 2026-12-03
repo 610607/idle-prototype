@@ -335,7 +335,16 @@ try {
       const chip = `<span class="prose-ref"${style}><span class="chip ref-chip">牌</span></span>`;
       lines.insertAdjacentHTML('beforeend', `${chip}<br>${chip}`);
       document.body.appendChild(lines);
+      const tags = document.createElement('div');
+      tags.className = 'row wrap tag-io';
+      tags.style.width = '48px';
+      if (broken) tags.style.rowGap = '4px';
+      tags.innerHTML = `<span class="tiny"${broken ? ' style="font-size:11px"' : ''}>${broken ? '字号小' : '字号对'}</span><span class="chip ref-chip">${broken ? '距不足' : '距离对'}</span><span class="chip ref-chip">标签牌</span>`;
+      document.body.appendChild(tags);
     }
+    const mismatched = document.createElement('p');
+    mismatched.innerHTML = '<span class="prose-ref"><span class="chip ref-chip" style="font-size:9px">正文牌字号错</span></span>';
+    document.body.appendChild(mismatched);
   });
   fs = await scan(p);
   expect('10 牌高和盒子中线', !has(okScan, 'chip-spec', () => true)
@@ -344,8 +353,13 @@ try {
   expect('10 正文牌与括号和标点相隔 2px', fs.filter((f) => f.check === 'chip-spec' && f.kind === 'punctuation' && f.text === '巡检测括号太远').length === 2
     && has(fs, 'chip-spec', (f) => f.kind === 'punctuation' && f.text === '巡检测句号太近')
     && !has(fs, 'chip-spec', (f) => f.kind === 'punctuation' && f.text === '巡检测正常间距'));
-  expect('10 相邻正文行的牌留出 4px', has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('巡检测行距不足'))
+  expect('10 相邻正文行的牌留出 8px', has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('巡检测行距不足'))
     && !has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('巡检测正常行距')));
+  expect('10 结构化行换行时的牌留出 8px', has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('距不足'))
+    && !has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('距离对')));
+  expect('10 牌与说明词字号一致', has(fs, 'chip-spec', (f) => f.kind === 'font-size' && f.text === '正文牌字号错')
+    && has(fs, 'chip-spec', (f) => f.kind === 'font-size' && f.text === '字号小')
+    && !has(fs, 'chip-spec', (f) => f.kind === 'font-size' && f.text === '字号对'));
   await ctx.close();
 } finally {
   await browser.close();

@@ -692,13 +692,13 @@ function BuildBlock({ t }: { t: TileView }) {
           .map((f) => (
             <button key={f.id} className={'list-item' + (pick === f.id ? ' selected' : '')} onClick={() => setPick(f.id)}>
               <Icon id={f.icon} size={20} />
-              <div className="grow">
-                <div className="row wrap" style={{ gap: 6 }}>
+              <div className="grow build-option-copy">
+                <div className="row wrap chip-row">
                   <RefChip r={f.ref ?? cardRef(g, `facility.${f.id}`, view)} />
                   {f.jobs ? <span className="faint tiny">{tr('tile.build.jobs', { n: f.jobs })}</span> : null}
                   {f.power ? <span className="faint tiny">{tr('tile.build.power', { n: f.power })}</span> : null}
                 </div>
-                <div className="small muted build-option-desc">
+                <div className="muted build-option-desc">
                   <Said text={f.desc} segs={f.desc_segs} />
                 </div>
                 <CarryIO id={'facility.' + f.id} />
