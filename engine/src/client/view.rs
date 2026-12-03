@@ -869,6 +869,9 @@ pub struct SquadView {
     pub deepest: i32,
     /// A hard fight is ordered for the next trip.
     pub force: bool,
+    /// A hard fight can be ordered now: none ordered yet, a route for the next trip and someone to
+    /// go on it (`squads::assault_ready`).
+    pub assault: bool,
     /// `route` is a one-off (出击 1 趟): waiting to go, or the trip under way. Its standing
     /// route, if any, is `loop_route` and is taken up again when it is back.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -2725,6 +2728,7 @@ pub fn build(
             trips: s.trips,
             deepest: crate::mech::pressure::deepest_of(cy, &route_of(s).route),
             force: s.force,
+            assault: !s.force && crate::mech::squads::assault_ready(state, s.id),
             once: route_of(s).once,
             anchors: route_of(s).anchors.clone(),
             loop_route: if route_of(s).once {

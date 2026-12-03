@@ -281,11 +281,11 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
             })}
           </span>
           {stop.report !== null ? (
-            <button className="btn small ghost" onClick={() => open({ kind: 'report', title: `${s.name} · ${stop.label}`, load: () => game.report(stop.report!) })}>
+            <button className="btn small ghost" onClick={() => open({ kind: 'report', title: `${s.name} · ${stop.label}`, load: () => game.report(stop.report!), diagnosis: () => game.reportDiagnosis(stop.report!) })}>
               {t('panels.squad.why')}
             </button>
           ) : null}
-          {!s.force && routes && s.route.length ? (
+          {s.assault && routes ? (
             <button className="btn small" onClick={() => run({ cmd: 'assault', squad: s.id }, t('panels.squad.assault_done', { squad: s.name, tile: stop.label }))}>
               {t('panels.squad.assault')}
             </button>

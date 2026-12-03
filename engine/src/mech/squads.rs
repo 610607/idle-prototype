@@ -194,12 +194,22 @@ pub fn recall(state: &mut GameState, squad: u32) -> ActResult {
     Ok(())
 }
 
+/// Whether `assault` would take an order for this squad: a route for its next trip and someone to
+/// go on it (the views offer the hard fight only then).
+pub fn assault_ready(state: &GameState, squad: u32) -> bool {
+    state
+        .cycle
+        .squad(squad)
+        .is_some_and(|s| !s.next_route().is_empty())
+        && !crate::mech::routes::next_members(state, squad).is_empty()
+}
+
 /// Order a hard fight: the next trip fights through the wall the squad keeps stopping at. Who
 /// goes is the lineup that will leave next (`routes::next_members`, as in `order`): a squad out
 /// with an empty lineup held for when it is back has nobody to send.
 pub fn assault(state: &mut GameState, squad: u32) -> ActResult {
-    let s = state.cycle.squad(squad).ok_or_else(|| t!("err.no_squad"))?;
-    if s.next_route().is_empty() || crate::mech::routes::next_members(state, squad).is_empty() {
+    state.cycle.squad(squad).ok_or_else(|| t!("err.no_squad"))?;
+    if !assault_ready(state, squad) {
         return Err(t!("err.assault_no_route"));
     }
     let s = state.squad_mut(squad).unwrap();

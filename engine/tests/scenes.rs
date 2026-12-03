@@ -322,6 +322,16 @@ fn an_assault_counts_the_lineup_that_will_actually_leave() {
         game.state.cycle.members(id).next().is_some(),
         "the squad out still has the people it left with"
     );
+    // The views do not offer what the command would refuse.
+    let offered = |game: &mut Engine| {
+        game.view()
+            .squads
+            .iter()
+            .find(|s| s.id == id)
+            .unwrap()
+            .assault
+    };
+    assert!(!offered(&mut game));
     let before = game.save();
     assert_eq!(
         game.command(&Command::Assault { squad: id }),
@@ -333,8 +343,10 @@ fn an_assault_counts_the_lineup_that_will_actually_leave() {
         members: held,
     })
     .unwrap();
+    assert!(offered(&mut game));
     game.command(&Command::Assault { squad: id }).unwrap();
     assert!(game.state.cycle.squad(id).unwrap().force);
+    assert!(!offered(&mut game), "ordered once, not offered again");
 }
 
 #[test]

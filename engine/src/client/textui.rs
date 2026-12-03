@@ -3983,8 +3983,8 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             }
         }
         if let Some(st) = s.last.as_ref().and_then(|l| l.stopped.as_ref()) {
-            // A hard fight goes down a route; a one-off that stopped has none left.
-            if !s.force && !s.route.is_empty() {
+            // A hard fight goes down a route with someone on it; a one-off that stopped has none left.
+            if s.assault {
                 m.push(Item {
                     label: t!(
                         "cli.menu.assault",

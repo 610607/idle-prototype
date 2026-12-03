@@ -515,6 +515,9 @@ export interface SquadView {
   trips: number;
   deepest: number;
   force: boolean;
+  /** A hard fight can be ordered now: none ordered yet, a route for the next trip and someone to go
+   *  on it (engine `squads::assault_ready`). */
+  assault: boolean;
   /** `route` is a one-off (出击一趟): waiting to go, or the trip under way. The standing route, if
    *  any, is `loop_route` and is taken up again when it is back. */
   once?: boolean;
