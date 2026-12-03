@@ -82,6 +82,9 @@ pub const DEPOT: ContainerId = ContainerId(4);
 pub const FACTION: EntityId = EntityId(FACTION_BASE);
 /// The territory: the tiles the faction owns. A tile is owned exactly when it is in here.
 pub const LAND: ContainerId = ContainerId(5);
+/// The faction's squads, in the order they were formed: the chain up from an operative in a
+/// squad goes lineup → squad → here → the faction (`mech::carry`).
+pub const SQUADS: ContainerId = ContainerId(6);
 /// Positions in a tile's building slots: the building in use, and one kept while the tile is
 /// abandoned.
 const IN_USE: u16 = 0;
@@ -104,6 +107,8 @@ pub mod role {
     pub const DEPOT: u16 = 8;
     /// A faction's territory.
     pub const LAND: u16 = 9;
+    /// A faction's squads.
+    pub const SQUADS: u16 = 10;
 }
 
 /// A squad's lineup: two rows by three columns, numbered `column × 2 + row` (front 0, back 1).
@@ -213,6 +218,7 @@ pub fn fresh_store() -> Store<State> {
     assert_eq!(s.open(Some(FACTION), role::DOCTRINE, Shape::Rows(1)), SHELF);
     assert_eq!(s.open(None, role::DEPOT, Shape::Rows(1)), DEPOT);
     assert_eq!(s.open(Some(FACTION), role::LAND, Shape::Bag), LAND);
+    assert_eq!(s.open(Some(FACTION), role::SQUADS, Shape::Bag), SQUADS);
     s.insert(Entity::new(FACTION, hooks::KIND_FACTION, State::default()));
     s
 }
@@ -237,9 +243,10 @@ fn gear_fits(store: &Store<State>, item: &Entity<State>, owner: EntityId) -> boo
 /// game's rule for `rules::place::fits`.
 fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
     let def = content().def(&e.def);
-    let fitting = |slot: &str| {
-        def.and_then(|d| d.fitting.as_ref())
-            .is_some_and(|f| f.slot == slot)
+    // Something that can be fitted, of a category (its own, or given it from below: what is
+    // given from above or beside never decides where it may go, `carry::admitted`).
+    let fitting = |cat: &str| {
+        def.is_some_and(|d| d.fitting.is_some()) && crate::mech::carry::admitted(store, e.id, cat)
     };
     match c.role {
         // The bench and the candidate pool take people.
@@ -252,6 +259,8 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
         role::GEAR => c.owner.is_some_and(|owner| gear_fits(store, e, owner)),
         // A territory takes ground.
         role::LAND => e.state.ground.is_some(),
+        // The faction's squads.
+        role::SQUADS => e.state.squad.is_some(),
         role::STASH => fitting(cat::EQUIPMENT),
         role::DOCTRINE => fitting(cat::DOCTRINE),
         // A tile's building slots and the depot take what can be placed as a building.
@@ -778,11 +787,16 @@ impl Cycle {
 
     // ---- squads ----
 
+    /// The squads' entities, in the order they were formed (which is id order): what is in the
+    /// faction's squad container.
+    fn squad_entities(&self) -> impl DoubleEndedIterator<Item = EntityId> + ExactSizeIterator + '_ {
+        self.entities.within(SQUADS).map(|(_, e)| e)
+    }
+
     /// Every squad, in the order they were formed (which is id order).
     pub fn squads(&self) -> impl DoubleEndedIterator<Item = &Squad> + '_ {
-        self.squads
-            .iter()
-            .filter_map(|id| self.entities.get(*id)?.state.squad.as_deref())
+        self.squad_entities()
+            .filter_map(|id| self.entities.get(id)?.state.squad.as_deref())
     }
 
     pub fn squad(&self, id: u32) -> Option<&Squad> {
@@ -790,7 +804,7 @@ impl Cycle {
     }
 
     pub fn squad_mut(&mut self, id: u32) -> Option<&mut Squad> {
-        let e = self.squads.iter().copied().find(|e| {
+        let e = self.squad_entities().find(|e| {
             self.entities
                 .get(*e)
                 .and_then(|x| x.state.squad.as_deref())
@@ -803,14 +817,15 @@ impl Cycle {
     /// The `i`-th squad in order (panics past the end).
     pub fn squad_at(&self, i: usize) -> &Squad {
         self.entities
-            .get(self.squads[i])
+            .get(self.squad_entities().nth(i).expect("a squad"))
             .and_then(|e| e.state.squad.as_deref())
             .expect("a squad entity")
     }
 
     pub fn squad_at_mut(&mut self, i: usize) -> &mut Squad {
+        let id = self.squad_entities().nth(i).expect("a squad");
         self.entities
-            .get_mut(self.squads[i])
+            .get_mut(id)
             .and_then(|e| e.state.squad.as_deref_mut())
             .expect("a squad entity")
     }
@@ -828,7 +843,7 @@ impl Cycle {
     }
 
     pub fn squad_count(&self) -> usize {
-        self.squads.len()
+        self.squad_entities().len()
     }
 
     /// Form a squad: a new entity, last in order, with an empty lineup.
@@ -845,12 +860,20 @@ impl Cycle {
                 ..Default::default()
             },
         ));
-        self.squads.push(id);
+        let placed = self.place(
+            id,
+            Place {
+                container: SQUADS,
+                slot: None,
+            },
+        );
+        debug_assert!(placed, "a squad goes in the faction's squads");
     }
 
     /// Replace every squad with `squads`, in that order.
     pub fn set_squads(&mut self, squads: Vec<Squad>) {
-        for id in std::mem::take(&mut self.squads) {
+        let old: Vec<EntityId> = self.squad_entities().collect();
+        for id in old {
             self.entities.remove(id);
         }
         for s in squads {

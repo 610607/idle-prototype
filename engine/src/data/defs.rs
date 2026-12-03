@@ -88,12 +88,10 @@ pub struct Placeable {
     pub slot: String,
 }
 
-/// 可装配：能装到别人的槽里。宿主那边的槽声明收不收它（[`SlotDef::takes`]）；`slot` 是它在
-/// 宿主之外待的地方（装备待在库房、学说待在书架上），由那些容器按它认。
+/// 可装配：能装到别人的槽里，宿主那边的槽声明收不收它（[`SlotDef::takes`]）。不装的时候待在
+/// 哪（装备在库房、学说在学说栏）由那些容器按类别标签认，不是这一块的事。
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Fitting {
-    pub slot: String,
-}
+pub struct Fitting {}
 
 /// 可转化：经济上的投入产出（保持设施现有的字段）。
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -226,6 +224,157 @@ pub struct EntityDef {
     pub scoring: Option<Scoring>,
     /// 这个东西带的效果（句式）。
     pub effects: Vec<super::sentence::Sentence>,
+    /// 给出（[`Give`]）：它让别的东西也带上什么、往哪传。没写的都不传。
+    pub gives: Vec<Give>,
+}
+
+/// 给出：一样东西（[`Gift`]）往哪传（[`Toward`]）。常驻：来源在那里，目标就带着，不存；不带
+/// 条件。传多远只从来源数，收到的不再转传（`mech::carry`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Give {
+    pub give: Gift,
+    pub to: Toward,
+}
+
+/// 给什么。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Gift {
+    /// 一个类别标签（`{"cat": "glow"}`）。
+    Cat(String),
+    /// 几层状态标签（`{"stacks": ["shock", 2]}`）：开打时抄进战斗。
+    Stacks(Tag, i32),
+    /// 一条无消耗、不带条件的被动句式（`{"passive": {…}}`）。同一条从几处给来只算一次。
+    Passive(super::sentence::Sentence),
+}
+
+/// 传几层：几步，或到头（`"end"`）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Reach {
+    Steps(u8),
+    End(End),
+}
+
+/// [`Reach::End`] 的写法。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum End {
+    End,
+}
+
+impl Reach {
+    /// 走 `d` 步还在范围里。
+    pub fn covers(self, d: u8) -> bool {
+        match self {
+            Reach::Steps(n) => d <= n,
+            Reach::End(_) => true,
+        }
+    }
+}
+
+/// 往哪传。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Toward {
+    /// 向上：所在容器的主人，再往上，几层（`{"up": 1}`、`{"up": "end"}`）。路过的每一层都得到。
+    Up(Reach),
+    /// 向下：从自己（或往上 `from` 层的那一个）名下的容器往下，几层。
+    Down(Down),
+    /// 同层：同一个容器里的其他东西。
+    Peers(PeerPick),
+    /// 空间上：相邻格、几格之内、经过者。（这一步只定数据的样子，还没有执行。）
+    Space(Space),
+    /// 对手：这场战斗对面的队列，开打时才确定，可再接向下几层。（还没有执行。）
+    Foes(Foes),
+}
+
+/// 向下传的范围和限定。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Down {
+    /// 从哪一个往下：自己是 0，所在容器的主人是 1……（条令从组织往下：1）。
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub from: u8,
+    pub n: Reach,
+    /// 只给待在这种槽里的。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<SlotKind>,
+    /// 只给带这个类别标签的。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<String>,
+    /// 只给能上场出战的（有“可出战”块、出战方式是上场）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fighters: bool,
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+/// 同层怎么挑。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PeerPick {
+    /// 每一个。
+    All,
+    /// 挨着站的（队列里同列前后、同排左右）。
+    Adjacent,
+    /// 同一列的。
+    SameColumn,
+}
+
+/// 空间上怎么传（第 6 步执行）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Space {
+    Adjacent,
+    Within(u8),
+    Passing,
+}
+
+/// 给对手（第 3e 步执行）：对面的队列，再向下几层（1：每个敌人）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Foes {
+    #[serde(default)]
+    pub down: u8,
+}
+
+impl Give {
+    /// 数据上的毛病（读内容时查）。
+    pub fn problems(&self) -> Vec<String> {
+        let mut errs = Vec::new();
+        match &self.give {
+            Gift::Stacks(t, n) => {
+                if *n <= 0 || !t.is_state() || t.def().backed_by.is_some() {
+                    errs.push("gives: stacks are a stacking state tag and at least one".into());
+                }
+            }
+            Gift::Passive(s) => {
+                if !s.conds.is_empty() {
+                    errs.push("gives: a passive given away carries no condition".into());
+                }
+                if s.cost != super::sentence::Cost::default()
+                    || s.when == super::sentence::When::Ordered
+                {
+                    errs.push("gives: only a passive that costs nothing is given".into());
+                }
+            }
+            Gift::Cat(c) => {
+                if c.is_empty() {
+                    errs.push("gives: name the category tag".into());
+                }
+            }
+        }
+        errs
+    }
+
+    /// “向下到头”：给到它下面的每一层（内容表里单列，便于审）。
+    pub fn all_the_way_down(&self) -> bool {
+        matches!(&self.to, Toward::Down(d) if matches!(d.n, Reach::End(_)))
+    }
 }
 
 impl EntityDef {
@@ -244,6 +393,7 @@ impl EntityDef {
             slots: vec![],
             scoring: None,
             effects: vec![],
+            gives: vec![],
         }
     }
 
@@ -268,6 +418,7 @@ impl EntityDef {
             self.slots.extend(skills);
         }
         self.slots.extend(rest);
+        self.gives.extend(other.gives);
         self.fighter = self.fighter.take().or(other.fighter);
         self.mover = self.mover.take().or(other.mover);
         self.passable = self.passable.take().or(other.passable);
@@ -278,13 +429,19 @@ impl EntityDef {
     }
 
     /// More category tags and effects for this definition (a test overlay's extras).
-    pub(super) fn extend(&mut self, tags: &[String], effects: &[super::sentence::Sentence]) {
+    pub(super) fn extend(
+        &mut self,
+        tags: &[String],
+        effects: &[super::sentence::Sentence],
+        gives: &[Give],
+    ) {
         for tag in tags {
             if !self.has_tag(tag) {
                 self.tags.push(tag.clone());
             }
         }
         self.effects.extend(effects.iter().cloned());
+        self.gives.extend(gives.iter().cloned());
     }
 
     pub fn has_tag(&self, tag: &str) -> bool {
@@ -329,6 +486,8 @@ impl EntityDef {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DefenderDef {
     pub id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<Give>,
     pub icon: String,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -347,6 +506,7 @@ fn tags(list: &[&str]) -> Vec<String> {
 /// `reactive` tells a skill that triggers on its own from one used on orders (by skill id).
 pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut d = EntityDef::new(&c.id, &c.icon, tags(&[cat::OPERATIVE, &c.side]));
+    d.gives = c.gives.clone();
     d.fighter = Some(FighterDef {
         row: c.row,
         base: c.base.clone(),
@@ -363,6 +523,7 @@ pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
 
 pub fn of_enemy(e: &EnemyDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut d = EntityDef::new(&e.id, &e.icon, tags(&[cat::ENEMY, &e.terrain]));
+    d.gives = e.gives.clone();
     d.fighter = Some(FighterDef {
         row: e.row,
         base: e.base.clone(),
@@ -383,6 +544,7 @@ pub fn of_defender(m: &DefenderDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
         t.insert(0, cat::MILITIA.into());
     }
     let mut d = EntityDef::new(&m.id, &m.icon, t);
+    d.gives = m.gives.clone();
     d.fighter = Some(FighterDef {
         row: m.row,
         base: m.base.clone(),
@@ -402,6 +564,7 @@ pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default();
     let mut d = EntityDef::new(&f.id, &f.icon, vec![cat::FACILITY.into(), kind]);
+    d.gives = f.gives.clone();
     d.origins = f.tags.clone();
     d.placeable = Some(Placeable {
         slot: cat::BUILDING.into(),
@@ -448,9 +611,8 @@ pub fn housing() -> EntityDef {
 
 pub fn of_equip(e: &EquipDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut d = EntityDef::new(&e.id, &e.icon, tags(&[cat::EQUIPMENT]));
-    d.fitting = Some(Fitting {
-        slot: cat::EQUIPMENT.into(),
-    });
+    d.gives = e.gives.clone();
+    d.fitting = Some(Fitting {});
     d.slots = skill_slots(&e.skills, reactive);
     d.effects = e.effects.clone();
     d
@@ -458,19 +620,17 @@ pub fn of_equip(e: &EquipDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
 
 pub fn of_doctrine(x: &DoctrineDef) -> EntityDef {
     let mut d = EntityDef::new(&x.id, &x.icon, tags(&[cat::DOCTRINE]));
+    d.gives = x.gives.clone();
     // 学说现在挂在阵营上（对全体己方生效）；挪到小队是阶段 4 的事。
-    d.fitting = Some(Fitting {
-        slot: cat::DOCTRINE.into(),
-    });
+    d.fitting = Some(Fitting {});
     d.effects = x.effects.clone();
     d
 }
 
 pub fn of_policy(p: &PolicyDef) -> EntityDef {
     let mut d = EntityDef::new(&p.id, "", tags(&[cat::POLICY]));
-    d.fitting = Some(Fitting {
-        slot: cat::POLICY.into(),
-    });
+    d.gives = p.gives.clone();
+    d.fitting = Some(Fitting {});
     d
 }
 

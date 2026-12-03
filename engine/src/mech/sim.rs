@@ -59,7 +59,6 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         paused_secs: 0,
         entities: crate::mech::query::fresh_store(),
         roster: vec![],
-        squads: vec![],
         candidates: vec![],
         resources: Default::default(),
         carry: crate::data::Res::zeros(),

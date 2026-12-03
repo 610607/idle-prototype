@@ -1,0 +1,19 @@
+{
+  "equipment": [
+    {"id": "glow_charm", "icon": "equip-fork", "rarity": 1, "effects": [], "gives": [
+      {"give": {"cat": "glow"}, "to": {"up": 1}},
+      {"give": {"stacks": ["shock", 1]}, "to": {"up": 2}},
+      {"give": {"passive": {"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "def": 3}]}}, "to": {"up": 1}}
+    ]}
+  ],
+  "extras": [
+    {"id": "vanguard", "gives": [
+      {"give": {"cat": "held"}, "to": {"up": 1}},
+      {"give": {"cat": "lit"}, "to": {"down": {"n": "end", "slot": "gear"}}}
+    ]},
+    {"id": "marksman", "gives": [
+      {"give": {"passive": {"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "def": 3}]}}, "to": {"peers": "all"}},
+      {"give": {"cat": "seen"}, "to": {"down": {"from": 1, "n": "end", "slot": "gear"}}}
+    ]}
+  ]
+}

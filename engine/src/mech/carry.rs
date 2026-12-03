@@ -1,0 +1,251 @@
+//! 一个实体实际带着什么、各自从哪来（docs/design-v2-tag-flow.md 第 5 节，实现规格第 3 步）。
+//!
+//! 东西放在容器里，容器挂在另一个东西上，顺着往上是一条链（装备 → 宿主 → 小队 → 组织）。
+//! 定义上的“给出”（`defs::Give`）说一样东西往哪传；这里按链现算，不存：
+//!
+//! - 向上几层：从下面的来源收，离来源几步就算几步，路过的每一层都得到；
+//! - 向下几层：从上面的来源收（来源可以从它往上 `from` 层的那一个往下传），可限槽的种类、
+//!   限带某类别标签、限能上场出战的；
+//! - 同层：同一个容器里的其他来源，可限挨着站、同一列（队列里）。
+//!
+//! 规矩：只从来源数距离，收到的不再转传（只读来源**定义上**的给出）；同一条被动几处给来只算
+//! 一次；准入（容器收不收它）只看自己的和从下面传上来的（[`admitted`]），不看从上面、旁边传来
+//! 的。空间上的和给对手的还没有执行（第 6 步、第 3e 步）。
+//!
+//! 链怎么走是规则层的通用代码（`rules::place::up`、`down`）；某个实体名下有哪些容器是这个游戏
+//! 的事（[`held`]）。
+
+use crate::data::content;
+use crate::data::defs::{EntityDef, Gift, PeerPick, SlotKind, Toward};
+use crate::kernel::entity::{ContainerId, EntityId, Store};
+use crate::mech::query::{role, row_column, touching, FACTION, LAND, SHELF, SQUADS};
+use crate::mech::state::State;
+use crate::rules::place::{down, up};
+use std::sync::OnceLock;
+
+/// 一样收到的东西和它的来源（给出它的那个实体）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Carried<'a> {
+    pub gift: &'a Gift,
+    pub from: EntityId,
+}
+
+/// 实体 `id` 名下有哪些容器（往下走的时候用）：组织的学说栏、领地和小队，小队的队列，格子的
+/// 建筑槽和驻守槽，队员的装备槽。
+pub fn held(store: &Store<State>, id: EntityId) -> Vec<ContainerId> {
+    let mut v = Vec::new();
+    if id == FACTION {
+        v.extend([SHELF, LAND, SQUADS]);
+    }
+    let Some(e) = store.get(id) else {
+        return v;
+    };
+    if let Some(t) = &e.state.ground {
+        v.extend([t.site, t.guard]);
+    }
+    if let Some(s) = &e.state.squad {
+        v.push(s.lineup);
+    }
+    v.extend(e.state.gear);
+    v
+}
+
+/// 一个容器是哪种槽（只有声明过的槽有：装备槽）。
+fn slot_kind(store: &Store<State>, c: ContainerId) -> Option<SlotKind> {
+    (store.container(c)?.role == role::GEAR).then_some(SlotKind::Gear)
+}
+
+fn def_of(store: &Store<State>, id: EntityId) -> Option<&'static EntityDef> {
+    content().def(&store.get(id)?.def)
+}
+
+/// 内容里的给出能传多远（每次现算时只走这么远）：向上最多几步，向下的来源最多从往上几层起，
+/// 有没有同层的、有没有向上给类别标签的。
+struct Reach {
+    up: Option<u8>,
+    down_from: Option<u8>,
+    peers: bool,
+    up_cats: bool,
+}
+
+fn reach() -> &'static Reach {
+    static R: OnceLock<Reach> = OnceLock::new();
+    R.get_or_init(|| {
+        let mut r = Reach {
+            up: None,
+            down_from: None,
+            peers: false,
+            up_cats: false,
+        };
+        for g in content().defs.values().flat_map(|d| &d.gives) {
+            match &g.to {
+                Toward::Up(n) => {
+                    let n = match n {
+                        crate::data::defs::Reach::Steps(k) => *k,
+                        crate::data::defs::Reach::End(_) => u8::MAX,
+                    };
+                    r.up = Some(r.up.unwrap_or(0).max(n));
+                    r.up_cats |= matches!(g.give, Gift::Cat(_));
+                }
+                Toward::Down(d) => r.down_from = Some(r.down_from.unwrap_or(0).max(d.from)),
+                Toward::Peers(_) => r.peers = true,
+                Toward::Space(_) | Toward::Foes(_) => {}
+            }
+        }
+        r
+    })
+}
+
+fn steps(n: u8) -> Option<u8> {
+    (n != u8::MAX).then_some(n)
+}
+
+/// 从下面传上来的：`id` 下面的来源定义上“向上”给、够得着 `id` 的。先近后远。
+fn from_below(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>>) {
+    let Some(n) = reach().up else {
+        return;
+    };
+    for (src, d, _) in down(store, id, steps(n), |e| held(store, e)) {
+        let Some(def) = def_of(store, src) else {
+            continue;
+        };
+        for g in &def.gives {
+            if matches!(&g.to, Toward::Up(r) if r.covers(d)) {
+                out.push(Carried {
+                    gift: &g.give,
+                    from: src,
+                });
+            }
+        }
+    }
+}
+
+/// 从上面传下来的：`id` 往上第 `d` 层的那一个，是某个来源“向下”的起点（来源自己，或来源往上
+/// `from` 层），`d` 在范围里，限定也对得上。先近后远。
+fn from_above(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>>) {
+    let Some(max_from) = reach().down_from else {
+        return;
+    };
+    let me = def_of(store, id);
+    let my_slot = store
+        .get(id)
+        .and_then(|e| e.at)
+        .and_then(|p| slot_kind(store, p.container));
+    for (start, d) in up(store, id, None) {
+        // The sources that start here: itself, and what is `k` levels below it.
+        let mut sources: Vec<(EntityId, u8)> = vec![(start, 0)];
+        if max_from > 0 {
+            sources.extend(
+                down(store, start, Some(max_from), |e| held(store, e))
+                    .into_iter()
+                    .map(|(e, k, _)| (e, k)),
+            );
+        }
+        for (src, k) in sources {
+            if src == id {
+                continue;
+            }
+            let Some(def) = def_of(store, src) else {
+                continue;
+            };
+            for g in &def.gives {
+                let Toward::Down(dn) = &g.to else {
+                    continue;
+                };
+                let fits = dn.from == k
+                    && dn.n.covers(d)
+                    && dn.slot.is_none_or(|s| my_slot == Some(s))
+                    && dn
+                        .with
+                        .as_deref()
+                        .is_none_or(|t| me.is_some_and(|m| m.has_tag(t)))
+                    && (!dn.fighters
+                        || me
+                            .and_then(|m| m.fighter.as_ref())
+                            .is_some_and(|f| f.deploy == crate::data::defs::Deploy::Field));
+                if fits {
+                    out.push(Carried {
+                        gift: &g.give,
+                        from: src,
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// 从旁边给的：同一个容器里的来源“同层”给的（队列里可限挨着站、同一列）。
+fn from_beside(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>>) {
+    if !reach().peers {
+        return;
+    }
+    let Some(at) = store.get(id).and_then(|e| e.at) else {
+        return;
+    };
+    let lineup = store
+        .container(at.container)
+        .is_some_and(|c| c.role == role::LINEUP);
+    for (slot, src) in store.within(at.container) {
+        if src == id {
+            continue;
+        }
+        let Some(def) = def_of(store, src) else {
+            continue;
+        };
+        for g in &def.gives {
+            let Toward::Peers(pick) = &g.to else {
+                continue;
+            };
+            let place = |s: Option<u16>| s.map(row_column);
+            let (a, b) = (place(at.slot), place(slot));
+            let ok = match pick {
+                PeerPick::All => true,
+                PeerPick::Adjacent => lineup && a.zip(b).is_some_and(|(a, b)| touching(a, b)),
+                PeerPick::SameColumn => lineup && a.zip(b).is_some_and(|(a, b)| a.1 == b.1),
+            };
+            if ok {
+                out.push(Carried {
+                    gift: &g.give,
+                    from: src,
+                });
+            }
+        }
+    }
+}
+
+/// 实体 `id` 收到的一切（不含它自己定义上的）：从下面传上来的，从上面传下来的，从旁边给的，
+/// 各自先近后远。同一条被动几处给来只留第一处。
+pub fn received(store: &Store<State>, id: EntityId) -> Vec<Carried<'static>> {
+    let mut out = Vec::new();
+    from_below(store, id, &mut out);
+    from_above(store, id, &mut out);
+    from_beside(store, id, &mut out);
+    let mut seen: Vec<&Gift> = Vec::new();
+    out.retain(|c| {
+        if !matches!(c.gift, Gift::Passive(_)) {
+            return true;
+        }
+        if seen.contains(&c.gift) {
+            return false;
+        }
+        seen.push(c.gift);
+        true
+    });
+    out
+}
+
+/// 准入用的类别：实体 `id` 带不带类别标签 `cat`，只看它自己定义上的和从下面传上来的（规矩 4：
+/// 不看从上面、旁边给的，否则会“放进去才有资格、有资格才能放进去”）。
+pub fn admitted(store: &Store<State>, id: EntityId, cat: &str) -> bool {
+    if def_of(store, id).is_some_and(|d| d.has_tag(cat)) {
+        return true;
+    }
+    if !reach().up_cats {
+        return false;
+    }
+    let mut below = Vec::new();
+    from_below(store, id, &mut below);
+    below
+        .iter()
+        .any(|c| matches!(c.gift, Gift::Cat(t) if t == cat))
+}

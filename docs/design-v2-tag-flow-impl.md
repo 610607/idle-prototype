@@ -223,8 +223,7 @@
 | 从定义生成战斗单位有几条路（`enemy_spec`、`defender_unit`、`fixture_unit`、`operative::spec`） | 5a（按接口块分派的那个函数） |
 | 机制层还在读旧的定义结构取排、图标、基础数值，没有统一走定义表 | 4b、5a |
 | `attrs::fitted()` 经 `EquipDef` 读装备的句式，不走定义表 | 3c |
-| `Probe.fitted` 是一层扁平列表，没有按容器一层层往下收 | 3b（`carry.rs`） |
-| `Fitting.slot` 同时表示“不装时待在哪个容器” | 3b |
+| `Probe.fitted` 是一层扁平列表，没有按容器一层层往下收。3b 没清：`Probe` 是不带局面的“假如”描述（候选人、机器人试装一件还没有的装备、开局生成），`carry` 要沿实体表走；等 3c 把装备的句式改走 `carry` 以后，`Probe.fitted` 只剩“试装”一个用处，再决定是给 `carry` 一个不带局面的版本还是让试装在局面副本上做 | 3c 之后 |
 | `tests/golden.rs` 的 `starter` 和 `tests/tutorial.rs` 的 `recruit` 是同一个“按开局的做法生成一名队员”（两个测试程序各一份） | 5a |
 
 ## 11. 要沉淀的模板
