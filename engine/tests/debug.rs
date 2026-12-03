@@ -463,6 +463,12 @@ fn surge_diagnosis_is_read_off_the_fight() {
                     assert_eq!(report["diagnosis"]["tile"], tile);
                     assert!(report["diagnosis"]["text_segs"].is_array());
                     let mut loaded = Engine::load(&e.save()).unwrap();
+                    // The replay is not saved; the diagnosis is, with its event.
+                    let id = event.report.unwrap();
+                    assert_eq!(loaded.report_json(id), "null");
+                    let kept: serde_json::Value =
+                        serde_json::from_str(&loaded.report_diagnosis_json(id)).unwrap();
+                    assert_eq!(kept["text"], report["diagnosis"]["text"]);
                     assert!(loaded.state.events.iter().filter(|ev| ev.t > since).count() > 12);
                     assert!(
                         textui::board(&mut loaded, since, &textui::Options::default())

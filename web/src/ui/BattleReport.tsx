@@ -1,16 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { BattleReport as Report, LogEntry, SnapUnit } from '../types';
+import type { BattleReport as Report, Diagnosis, LogEntry, SnapUnit } from '../types';
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
 import { cardRef, DiagnosisLine, heldTags, ReactionChip, RefChip, Said, shieldLike, stateTags, unitRef, useGlossary } from './Term';
 import { reactionRows } from './Floats';
 
-export function ReportSheet({ title, load, onClose }: { title: string; load: () => Report | null; onClose: () => void }) {
+export function ReportSheet({
+  title,
+  load,
+  diagnosis,
+  onClose,
+}: {
+  title: string;
+  load: () => Report | null;
+  diagnosis?: () => Diagnosis | null;
+  onClose: () => void;
+}) {
   const report = useMemo(load, [load]);
+  // The replay is gone (not saved, or dropped for newer ones): the diagnosis kept with the event stays.
+  const kept = useMemo(() => (report ? null : (diagnosis?.() ?? null)), [report, diagnosis]);
   return (
     <Page title={<Said text={title} />} icon="report" onClose={onClose}>
-      {report ? <BattleReport report={report} /> : <p className="muted">{t('report.missing')}</p>}
+      {report ? (
+        <BattleReport report={report} />
+      ) : (
+        <div className="col" style={{ gap: 8 }}>
+          <p className="muted">{t('report.missing')}</p>
+          {kept ? <DiagnosisLine d={kept} /> : null}
+        </div>
+      )}
     </Page>
   );
 }

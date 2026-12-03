@@ -15,7 +15,9 @@ export type Sheet =
   | { kind: 'op'; op: number }
   | { kind: 'candidate'; candidate: number }
   | { kind: 'district'; district: number }
-  | { kind: 'report'; title: string; load: () => import('../types').BattleReport | null }
+  /** `diagnosis`: for a stored report, its diagnosis kept with the event (`game.reportDiagnosis`),
+   *  shown when the replay itself is gone (after a reload, or dropped for newer ones). */
+  | { kind: 'report'; title: string; load: () => import('../types').BattleReport | null; diagnosis?: () => import('../types').Diagnosis | null }
   | { kind: 'squad'; squad: number }
   /** 选人: every operative as a card, to put into a squad; `replace` swaps out that member. */
   | { kind: 'pick'; squad: number; replace?: number }

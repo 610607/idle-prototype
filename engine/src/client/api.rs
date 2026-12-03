@@ -629,15 +629,28 @@ impl Engine {
 
         refs::json(&self.state, || {
             let report = self.report(id)?;
-            let diagnosis = self
-                .state
-                .events
-                .iter()
-                .rev()
-                .find(|ev| ev.report == Some(id))
-                .and_then(|ev| Diagnosis::for_event(&self.state, ev));
-            Some(ReportView { report, diagnosis })
+            Some(ReportView {
+                report,
+                diagnosis: self.report_diagnosis(id),
+            })
         })
+    }
+
+    /// The diagnosis of the fight behind report `id` as JSON (`null` when it has none). It is read
+    /// off the event that keeps the report, which is saved, so it outlives the replay: after a
+    /// reload, or once the replay is dropped (`GameState::reports` keeps the latest few), the web
+    /// still shows it under “the record is gone”.
+    pub fn report_diagnosis_json(&self, id: u32) -> String {
+        refs::json(&self.state, || self.report_diagnosis(id))
+    }
+
+    fn report_diagnosis(&self, id: u32) -> Option<Diagnosis> {
+        self.state
+            .events
+            .iter()
+            .rev()
+            .find(|ev| ev.report == Some(id))
+            .and_then(|ev| Diagnosis::for_event(&self.state, ev))
     }
 
     /// The glossary as JSON.

@@ -12,6 +12,7 @@ import type {
   Balance,
   BattleReport,
   Command,
+  Diagnosis,
   ContentView,
   ResourceDef,
   DryRun,
@@ -298,6 +299,11 @@ export class Game {
 
   report(id: number): BattleReport | null {
     return JSON.parse(this.engine.report(id)) as BattleReport | null;
+  }
+
+  /** The diagnosis behind report `id`: kept with its event, so still there once the replay is gone. */
+  reportDiagnosis(id: number): Diagnosis | null {
+    return JSON.parse(this.engine.report_diagnosis(id)) as Diagnosis | null;
   }
 
   tripBattle(squad: number, tile: number): BattleReport | null {

@@ -94,6 +94,11 @@ impl WasmEngine {
         self.inner.report_json(id)
     }
 
+    /// The diagnosis behind report `id`, kept with its event after the replay is gone.
+    pub fn report_diagnosis(&self, id: u32) -> String {
+        self.inner.report_diagnosis_json(id)
+    }
+
     pub fn trip_battle(&self, squad: u32, tile: u16) -> String {
         self.inner.json(|e| e.trip_battle(squad, tile))
     }

@@ -512,7 +512,7 @@ export function LogLine() {
                 <Said text={e.text} segs={e.text_segs} />
               </span>
               {e.report !== undefined ? (
-                <button className="btn small ghost" onClick={() => open({ kind: 'report', title: e.text, load: () => game.report(e.report!) })}>
+                <button className="btn small ghost" onClick={() => open({ kind: 'report', title: e.text, load: () => game.report(e.report!), diagnosis: () => game.reportDiagnosis(e.report!) })}>
                   {t('panels.events.report')}
                 </button>
               ) : null}

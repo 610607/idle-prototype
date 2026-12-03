@@ -474,7 +474,7 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
     case 'district':
       return <DistrictSheet district={sheet.district} onClose={onClose} />;
     case 'report':
-      return <ReportSheet title={sheet.title} load={sheet.load} onClose={onClose} />;
+      return <ReportSheet title={sheet.title} load={sheet.load} diagnosis={sheet.diagnosis} onClose={onClose} />;
     case 'squad':
       return <SquadSheet squad={sheet.squad} onClose={onClose} />;
     case 'pick':
