@@ -305,7 +305,7 @@ function findCardFromName(g: Glossary, kind: RefKind, name: string): RefCard | u
 // ---- 统一点开动作（card / panel / fly） ----
 
 export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
-  const { open, selectTile, setFocusTile } = useCtx();
+  const { open, flyToTile } = useCtx();
   const inCard = useContext(InCard);
   if (!r) return null;
   const term = forceTerm ?? r.term;
@@ -313,12 +313,9 @@ export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
     e.stopPropagation();
     e.preventDefault();
     if (r.open === 'fly') {
-      if (inCard) closeTerms();
+      closeTerms();
       const ti = Number(r.id);
-      if (!Number.isNaN(ti)) {
-        selectTile(ti);
-        setFocusTile(ti);
-      }
+      if (!Number.isNaN(ti)) flyToTile(ti);
       return;
     }
     if (r.open === 'panel') {

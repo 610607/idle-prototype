@@ -622,6 +622,29 @@
       const s = document.querySelector('svg.board')?.dataset.selected;
       return s === '' || s === undefined ? null : Number(s);
     },
+    /** 格子 `tile` 的地面菱形中心是不是落在棋盘没被顶栏、面板、底栏盖住的可见视口里。 */
+    tileInSight(tile) {
+      const svg = document.querySelector('svg.board');
+      const m = svg?.getScreenCTM();
+      const scroll = svg?.closest('.board-scroll');
+      const g = svg?.querySelector(`g[data-tile="${tile}"]`);
+      if (!svg || !m || !scroll || !g || !svg.getClientRects().length) return false;
+      const [cx, cy] = g.dataset.seat.split(',').map(Number);
+      const p = new DOMPoint(cx, cy).matrixTransform(m);
+      const er = scroll.getBoundingClientRect();
+      const pills = scroll.closest('.stage')?.querySelector('.pills')?.getBoundingClientRect();
+      const dock = scroll.closest('.stage')?.querySelector('.dock');
+      const play = dock?.querySelector('.dock-play')?.getBoundingClientRect();
+      let top = Math.max(er.top, pills?.bottom ?? er.top);
+      let bottom = Math.min(er.bottom, play && play.height > 0 ? play.top : (dock?.getBoundingClientRect().top ?? er.bottom));
+      let right = er.right;
+      const work = scroll.closest('.main')?.querySelector('.work')?.getBoundingClientRect();
+      if (work && work.width > 0 && work.height > 0) {
+        if (work.left > er.left + 80) right = Math.min(right, work.left);
+        else if (work.top > top) bottom = Math.min(bottom, work.top);
+      }
+      return p.x >= er.left + 2 && p.x <= right - 2 && p.y >= top + 2 && p.y <= bottom - 2;
+    },
     /** 这一点上，前排格子立着的东西（建筑、敌人）真画了不透明像素没有。 */
     async pieceCovers(tile, x, y) {
       const g = document.querySelector(`g[data-piece="${tile}"]`);

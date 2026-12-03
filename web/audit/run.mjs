@@ -423,8 +423,9 @@ async function termClicks_(job, scene, label) {
       await job.page.mouse.click(t.x, t.y);
       await pause(job, 60);
       const want = Number(t.id.split('.')[1]);
-      const got = await job.page.evaluate(() => window.__audit.selected());
+      const { got, inSight } = await job.page.evaluate((i) => ({ got: window.__audit.selected(), inSight: window.__audit.tileInSight(i) }), want);
       if (got !== want) findings.push({ check: 'term', kind: 'dead', where: t.where, text: t.id, detail: `坐标元件 ${t.id} 点了没选中对应格子（选中了 ${got}）`, scene, vp: job.vp, page: label });
+      else if (!inSight) findings.push({ check: 'term', kind: 'offscreen', where: t.where, text: t.id, detail: `坐标元件 ${t.id} 点了以后那一格不在棋盘可见视口内`, scene, vp: job.vp, page: label });
       if (saved) {
         await job.page.evaluate(() => window.__idle?.restoreNav?.());
         await pause(job, 50);

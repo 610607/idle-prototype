@@ -231,6 +231,7 @@
   "board.zoom.out": "缩小地图",
   "board.zoom.whole": "看全图",
   "board.zoom.home": "回到领地",
+  "board.coord.fly": "跳到 {tile}",
   "lens.key": "街区镜头",
   "lens.region": "街区镜头",
   "lens.title": "街区",

@@ -54,6 +54,9 @@ export interface Ctx {
   clearAway: () => void;
   focusTile: number | null;
   setFocusTile: (t: number | null) => void;
+  /** Monotonic counter bumped each time a coordinate ref flies the camera to a tile. */
+  flySeq: number;
+  flyToTile: (tile: number) => void;
   /** Name of the workspace tab the trail started from. */
   tabName: string;
   /** Switch the workspace to the squads or a tab (closing any open pages). */

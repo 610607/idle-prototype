@@ -269,6 +269,38 @@ try {
   expect('8 同一概念同一元件：点不开的词条元件', dead);
   await p.evaluate(() => document.getElementById('audit-bad-d')?.remove());
 
+  // 8(b) 坐标引用点了以后那一格飞进视口：先把地图放大再拖到左上角让东边敌格离开视口，点真坐标元件会飞回来，点假元件仍在视口外
+  const foeTile = await p.evaluate(() => window.__idle.view().tiles.find((x) => !x.owned && x.revealed && x.terrain === 'city')?.i ?? 0);
+  await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), foeTile);
+  await p.waitForTimeout(80);
+  await p.locator('.map-zoom button').first().click();
+  await p.locator('.map-zoom button').first().click();
+  await p.waitForTimeout(60);
+  const flyOk = await p.evaluate(async (i) => {
+    const sc = document.querySelector('.board-scroll');
+    sc.scrollLeft = 0;
+    sc.scrollTop = 0;
+    await new Promise((r) => setTimeout(r, 40));
+    const wasOut = !window.__audit.tileInSight(i);
+    // 塞一个只改选中却不飞镜头的假坐标元件：点了仍在视口外
+    const fake = document.createElement('button');
+    fake.dataset.term = `tile.${i}`;
+    fake.dataset.open = 'fly';
+    fake.textContent = '假坐标';
+    document.body.appendChild(fake);
+    fake.click();
+    await new Promise((r) => setTimeout(r, 40));
+    const fakeStillOut = !window.__audit.tileInSight(i);
+    fake.remove();
+    // 点底栏上的真坐标元件：镜头飞过去，格子进视口
+    const realChip = document.querySelector(`.actionbar [data-term="tile.${i}"][data-open="fly"]`);
+    realChip?.click();
+    await new Promise((r) => setTimeout(r, 80));
+    const nowIn = window.__audit.tileInSight(i);
+    return { ok: wasOut && fakeStillOut && nowIn, wasOut, fakeStillOut, nowIn };
+  }, foeTile);
+  expect('8 同一概念同一元件：坐标元件点了飞进视口', flyOk.ok, `${JSON.stringify(flyOk)}`);
+
   // 9 主操作在首屏：地块面板里挑一样建筑，底栏红键变成“建造”且不报；坏例子是面板底下要滚动才看得到的主操作
   const plot = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.terrain === 'city')?.i ?? null);
   await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), plot);
