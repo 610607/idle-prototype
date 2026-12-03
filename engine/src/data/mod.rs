@@ -598,7 +598,8 @@ pub struct ClassDef {
     pub atk_stat: Stat,
     #[serde(default)]
     pub bias: BTreeMap<Stat, i32>,
-    pub skills: Vec<String>,
+    /// 只作读入：技能读定义表的技能槽（[`defs::EntityDef::skills`]）。
+    skills: Vec<String>,
     pub gambits: Vec<Gambit>,
     #[serde(default)]
     pub trait_pool: Vec<String>,
@@ -616,7 +617,8 @@ pub struct EnemyDef {
     pub rings: [i32; 2],
     pub row: Row,
     pub base: BaseStats,
-    pub skills: Vec<String>,
+    /// 只作读入：技能读定义表的技能槽（[`defs::EntityDef::skills`]）。
+    skills: Vec<String>,
     #[serde(default)]
     pub start_tags: Vec<(Tag, i32)>,
     /// 哪一族（`world.json` 的 `kins`）：带着这一族的行为规则（[`KinDef::layers`]）。
@@ -658,7 +660,7 @@ impl EnemyDef {
     pub fn writes(&self) -> Vec<Tag> {
         let c = content();
         let mut v: Vec<Tag> = self.start_tags.iter().map(|(t, _)| *t).collect();
-        for s in &self.skills {
+        for s in c.def(&self.id).into_iter().flat_map(|d| d.skills()) {
             if let Some(sk) = c.skills.get(s) {
                 v.extend(sk.writes());
             }
@@ -758,8 +760,9 @@ pub struct CraftDef {
 pub struct FixtureDef {
     #[serde(default)]
     pub atk: i32,
+    /// 只作读入（设施卡片的局面数据里照旧带着）：技能读定义表的技能槽。
     #[serde(default)]
-    pub skills: Vec<String>,
+    skills: Vec<String>,
     #[serde(default)]
     pub effects: Vec<Sentence>,
     #[serde(default)]
@@ -3165,7 +3168,9 @@ mod tests {
                 continue;
             }
             let ally_reads = c.classes.values().any(|cl| {
-                cl.skills.iter().any(|s| c.skills[s].reads().contains(&tag))
+                c.defs[&cl.id]
+                    .skills()
+                    .any(|s| c.skills[s].reads().contains(&tag))
                     || cl
                         .trait_pool
                         .iter()

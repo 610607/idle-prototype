@@ -62,7 +62,6 @@ pub struct FighterDef {
     /// 攻击力按哪项属性换算（队员）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atk_stat: Option<Stat>,
-    pub skills: Vec<String>,
     pub orders: Orders,
     #[serde(default)]
     pub deploy: Deploy,
@@ -335,7 +334,8 @@ pub struct DefenderDef {
     pub tags: Vec<String>,
     pub row: Row,
     pub base: BaseStats,
-    pub skills: Vec<String>,
+    /// 只作读入：技能读定义表的技能槽（[`EntityDef::skills`]）。
+    pub(super) skills: Vec<String>,
     pub gambits: Vec<Gambit>,
     pub backing: Backing,
 }
@@ -351,7 +351,6 @@ pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
         row: c.row,
         base: c.base.clone(),
         atk_stat: Some(c.atk_stat),
-        skills: c.skills.clone(),
         orders: Orders::Listed(c.gambits.clone()),
         deploy: Deploy::Field,
         start_tags: vec![],
@@ -368,7 +367,6 @@ pub fn of_enemy(e: &EnemyDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
         row: e.row,
         base: e.base.clone(),
         atk_stat: None,
-        skills: e.skills.clone(),
         orders: Orders::Auto,
         deploy: Deploy::Field,
         start_tags: e.start_tags.clone(),
@@ -389,7 +387,6 @@ pub fn of_defender(m: &DefenderDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
         row: m.row,
         base: m.base.clone(),
         atk_stat: None,
-        skills: m.skills.clone(),
         orders: Orders::Listed(m.gambits.clone()),
         deploy: Deploy::Field,
         start_tags: vec![],
@@ -429,7 +426,6 @@ pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
                 pp: 1,
             },
             atk_stat: None,
-            skills: fx.skills.clone(),
             orders: Orders::Listed(vec![]),
             deploy: Deploy::Support,
             start_tags: vec![],
