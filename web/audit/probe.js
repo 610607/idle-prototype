@@ -562,6 +562,149 @@
     }
   }
 
+  // ---------------------------------------------------------------- 4(b) 棋子底座不越出本格菱形
+  const spriteMasks = new Map();
+  async function spriteMask(url) {
+    if (spriteMasks.has(url)) return spriteMasks.get(url);
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => null);
+    if (!img.width || !img.height) {
+      spriteMasks.set(url, null);
+      return null;
+    }
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [img.width, img.height];
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    const alpha = new Uint8Array(img.width * img.height);
+    const rows = new Int16Array(img.height * 2).fill(-1);
+    for (let y = 0; y < img.height; y++) {
+      let [lo, hi] = [-1, -1];
+      for (let x = 0; x < img.width; x++) {
+        const k = y * img.width + x;
+        if (d[k * 4 + 3] > 40) {
+          alpha[k] = 1;
+          if (lo < 0) lo = x;
+          hi = x;
+        }
+      }
+      rows[y * 2] = lo;
+      rows[y * 2 + 1] = hi;
+    }
+    const res = { w: img.width, h: img.height, alpha, rows };
+    spriteMasks.set(url, res);
+    return res;
+  }
+
+  let lastCleanBoard = '';
+  /** 棋盘上每颗棋子（建筑、敌人、标记、小队标记）：底座（y >= cy - 2）不越出 64×32 本格菱形，横向也不越出 ±32。 */
+  async function pieceFootprints(out) {
+    const svg = document.querySelector('svg.board');
+    if (!svg || !shown(svg) || !svg.getClientRects().length) return;
+    const pieces = svg.querySelectorAll('g[data-piece], g[data-piece-seat]');
+    const rects = svg.querySelectorAll('g[data-piece] rect, g[data-piece-seat] rect');
+    const imgs = svg.querySelectorAll('g[data-piece] image, g[data-piece-seat] image');
+    const stamp = `${svg.dataset.selected || ''}:${pieces.length}:${rects.length}:${imgs.length}`;
+    if (stamp === lastCleanBoard) return;
+    const startLen = out.length;
+    const SX = 32;
+    const LIMIT = SX + 0.5;
+    const seats = new Map();
+    for (const tg of svg.querySelectorAll('g[data-tile]')) {
+      if (tg.dataset.seat) seats.set(tg.dataset.tile, tg);
+    }
+    const items = [];
+    for (const g of pieces) {
+      if (g.dataset.piece !== undefined) {
+        const tg = seats.get(g.dataset.piece);
+        if (!tg) continue;
+        const [cx, cy] = tg.dataset.seat.split(',').map(Number);
+        items.push({ g, cx, cy, label: tg.dataset.label || g.dataset.piece });
+      } else if (g.dataset.pieceSeat) {
+        const [cx, cy] = g.dataset.pieceSeat.split(',').map(Number);
+        items.push({ g, cx, cy, label: g.dataset.pieceLabel || 'piece' });
+      }
+    }
+    for (const { g, cx, cy, label } of items) {
+      const tr = /translate\(\s*([+-]?[\d.]+)(?:[\s,]+([+-]?[\d.]+))?/.exec(g.getAttribute('transform') || '');
+      const [tx, ty] = tr ? [Number(tr[1]), Number(tr[2] || 0)] : [0, 0];
+      let worstD = 0;
+      let worstX = 0;
+      const checkBox = (bx, by, bw, bh) => {
+        if (!(bw > 0 && bh > 0)) return;
+        worstX = Math.max(worstX, Math.abs(bx - cx), Math.abs(bx + bw - cx));
+        if (by + bh <= cy - 2) return;
+        const y0 = Math.max(by, cy - 2);
+        for (const mx of [bx, bx + bw]) {
+          for (const my of [y0, by + bh]) {
+            worstD = Math.max(worstD, Math.abs(mx - cx) + 2 * Math.abs(my - cy));
+          }
+        }
+      };
+      for (const im of g.querySelectorAll('image')) {
+        const href = im.href?.baseVal || im.getAttribute('href');
+        if (!href) continue;
+        const mask = await spriteMask(href);
+        if (!mask) continue;
+        const [ix, iy, iw, ih] = [
+          Number(im.getAttribute('x')) + tx,
+          Number(im.getAttribute('y')) + ty,
+          Number(im.getAttribute('width')),
+          Number(im.getAttribute('height')),
+        ];
+        if (!(iw > 0 && ih > 0)) continue;
+        for (let sy = 0; sy < ih; sy++) {
+          const py = Math.floor((sy * mask.h) / ih);
+          const lo = mask.rows[py * 2];
+          if (lo < 0) continue;
+          const hi = mask.rows[py * 2 + 1];
+          const sx0 = Math.ceil((lo * iw) / mask.w);
+          const sx1 = Math.min(iw - 1, Math.floor(((hi + 1) * iw - 1) / mask.w));
+          const my = iy + sy + 0.5;
+          const adx = Math.max(Math.abs(ix + sx0 + 0.5 - cx), Math.abs(ix + sx1 + 0.5 - cx));
+          if (adx > worstX) worstX = adx;
+          if (my >= cy - 2) {
+            const d = adx + 2 * Math.abs(my - cy);
+            if (d > worstD) worstD = d;
+          }
+        }
+      }
+      for (const r of g.querySelectorAll('rect')) {
+        if (r.closest('.fx-pips') || r.closest('svg:not(.board)')) continue;
+        const sw = Number(r.getAttribute('stroke-width') || 0) / 2;
+        const rx = Number(r.getAttribute('x')) + tx - sw;
+        const ry = Number(r.getAttribute('y')) + ty - sw;
+        const rw = Number(r.getAttribute('width') || parseFloat(r.style.width) || 0) + sw * 2;
+        const rh = Number(r.getAttribute('height') || 0) + sw * 2;
+        checkBox(rx, ry, rw, rh);
+      }
+      for (const s of g.querySelectorAll('svg')) {
+        if (s.closest('.fx-pips')) continue;
+        checkBox(
+          Number(s.getAttribute('x')) + tx,
+          Number(s.getAttribute('y')) + ty,
+          Number(s.getAttribute('width') || 0),
+          Number(s.getAttribute('height') || 0),
+        );
+      }
+      if (worstD > LIMIT || worstX > LIMIT) {
+        out.push({
+          check: 'board',
+          kind: 'footprint',
+          where: `footprint:${label}`,
+          text: String(label),
+          detail:
+            worstD > LIMIT
+              ? `棋子「${label}」底座越出本格菱形（|dx|+2|dy| = ${worstD.toFixed(1)} > ${SX}）`
+              : `棋子「${label}」横向越出本格宽度（|dx| = ${worstX.toFixed(1)} > ${SX}）`,
+        });
+      }
+    }
+    if (out.length === startLen) lastCleanBoard = stamp;
+  }
+
   // ---------------------------------------------------------------- 入口
   window.__audit = {
     where,
@@ -589,6 +732,7 @@
       clip(texts, out);
       layers(texts, out);
       primary(out);
+      await pieceFootprints(out);
       if (opts.terms) terms(topTexts, out, looks);
       shot = null;
       return { findings: out, looks, texts: texts.length, clickables: n };
@@ -664,17 +808,11 @@
       for (const im of g.querySelectorAll('image')) {
         const r = im.getBoundingClientRect();
         if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
-        const img = new Image();
-        img.src = im.href.baseVal;
-        await img.decode().catch(() => null);
-        if (!img.width) continue;
-        const c = document.createElement('canvas');
-        [c.width, c.height] = [img.width, img.height];
-        const cx = c.getContext('2d');
-        cx.drawImage(img, 0, 0);
-        const px = Math.floor(((x - r.left) / r.width) * img.width);
-        const py = Math.floor(((y - r.top) / r.height) * img.height);
-        if (cx.getImageData(px, py, 1, 1).data[3] > 40) return true;
+        const mask = await spriteMask(im.href.baseVal);
+        if (!mask) continue;
+        const px = Math.floor(((x - r.left) / r.width) * mask.w);
+        const py = Math.floor(((y - r.top) / r.height) * mask.h);
+        if (mask.alpha[py * mask.w + px]) return true;
       }
       return false;
     },

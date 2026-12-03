@@ -92,7 +92,7 @@ function clearRect(el: HTMLElement): { left: number; right: number; top: number;
 }
 
 /** Rough extent of what stands on a tile (a bust, a building), around its centre, in map pixels. */
-const BODY = { half: 20, up: 42, down: 4 };
+const BODY = { half: 15, up: 24, down: 6 };
 /** How far round a tile's ground centre (in map pixels, the diamond's own measure) a tap always
  *  picks that tile, even under the piece in front of it. */
 const GROUND_CORE = 8;
@@ -218,7 +218,7 @@ function homeBox(tiles: TileView[], b: { x: number; y: number; w: number; h: num
     }
   }
   if (!Number.isFinite(x0)) return null;
-  return { x: x0 - SX, y: y0 - SY - BODY.up, w: x1 - x0 + 2 * SX, h: y1 - y0 + 2 * SY + BODY.up + 8 };
+  return { x: x0 - SX, y: y0 - SY - 42, w: x1 - x0 + 2 * SX, h: y1 - y0 + 2 * SY + 50 };
 }
 
 /** The map-pixel rectangle the drawn tiles take, with room for what stands on them. */
@@ -628,7 +628,7 @@ export function Board() {
       ? [selectedTile]
       : [];
   const kept = keptTiles.length
-    ? keptTiles.map(iso).reduce(([x0, y0, x1, y1], [x, y]) => [Math.min(x0, x - SX), Math.min(y0, y - SY - 40), Math.max(x1, x + SX), Math.max(y1, y + SY + 24)], [Infinity, Infinity, -Infinity, -Infinity])
+    ? keptTiles.map(iso).reduce(([x0, y0, x1, y1], [x, y]) => [Math.min(x0, x - SX), Math.min(y0, y - SY - 28), Math.max(x1, x + SX), Math.max(y1, y + SY + 24)], [Infinity, Infinity, -Infinity, -Infinity])
     : null;
   const keptKey = kept?.join(',') ?? '';
   useEffect(() => {
@@ -845,12 +845,12 @@ export function Board() {
         {/* wardenship: progress toward claim on unowned tiles, stability on owned ones, at the tile's front */}
         {x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq' && (x.owned || x.warden > 0) ? (
           <g>
-            <rect x={cx - 12} y={cy + 8} width={24} height={4} fill={COL.sunk} />
+            <rect x={cx - 9} y={cy + 7} width={18} height={4} fill={COL.sunk} />
             <rect
               className={'warden' + (flashes.get(x.i) === 'warden' ? ' up' : '')}
-              x={cx - 11}
-              y={cy + 9}
-              style={{ width: Math.round((22 * Math.max(0, Math.min(100, x.warden))) / 100) }}
+              x={cx - 8}
+              y={cy + 8}
+              style={{ width: Math.round((16 * Math.max(0, Math.min(100, x.warden))) / 100) }}
               height={2}
               fill={x.owned ? (x.warden <= 25 ? COL.bad : COL.ink2) : COL.good}
             />
@@ -859,22 +859,22 @@ export function Board() {
         {/* building level: one square per level the building has, lit up to where it stands, at the left corner */}
         {x.upgrade && x.upgrade.max > 1 && !x.alert
           ? Array.from({ length: x.upgrade.max }, (_, k) => (
-              <rect key={'lv' + k} x={cx - 25 + k * 5} y={cy - 2} width={4} height={4} fill={k < x.upgrade!.level ? COL.good : COL.sunk} stroke={COL.sunk} strokeWidth={1} />
+              <rect key={'lv' + k} x={cx - 19 + k * 4} y={cy - 1} width={3} height={3} fill={k < x.upgrade!.level ? COL.good : COL.sunk} stroke={COL.sunk} strokeWidth={0.75} />
             ))
           : null}
         {/* next surge: a pennant on the back corner, red when it is predicted lost */}
-        {tide && !x.alert && (!tide.held || soon) ? <Pennant cx={cx} cy={cy - SY + 3} color={tide.held ? COL.ink3 : COL.bad} /> : null}
+        {tide && !x.alert && (!tide.held || soon) ? <Pennant cx={cx} cy={cy - SY + 4} color={tide.held ? COL.ink3 : COL.bad} /> : null}
         {x.garrison !== undefined ? (
           <g>
-            <rect x={cx + 20} y={cy - 14} width={1} height={12} fill={COL.ink} />
-            <rect x={cx + 21} y={cy - 14} width={6} height={4} fill={COL.hazard} />
+            <rect x={cx + 14} y={cy - 11} width={1} height={9} fill={COL.ink} />
+            <rect x={cx + 15} y={cy - 11} width={5} height={3} fill={COL.hazard} />
           </g>
         ) : null}
         {x.alert ? (
           <g className="pulse">
-            <rect x={cx + 10} y={cy - 40} width={9} height={11} fill={COL.bad} stroke={COL.sunk} strokeWidth={1} />
-            <rect x={cx + 14} y={cy - 38} width={2} height={5} fill={COL.ink} />
-            <rect x={cx + 14} y={cy - 32} width={2} height={2} fill={COL.ink} />
+            <rect x={cx + 8} y={cy - 26} width={7} height={9} fill={COL.bad} stroke={COL.sunk} strokeWidth={1} />
+            <rect x={cx + 11} y={cy - 24} width={1.5} height={4} fill={COL.ink} />
+            <rect x={cx + 11} y={cy - 19} width={1.5} height={1.5} fill={COL.ink} />
           </g>
         ) : null}
       </g>,
@@ -947,7 +947,7 @@ export function Board() {
               return (
                 <g pointerEvents="none" className="sel-mark">
                   {tall ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--seal" opacity={0.9} /> : null}
-                  <SelCaret cx={cx} cy={cy - (tall ? BODY.up + 8 : SY + 6)} />
+                  <SelCaret cx={cx} cy={cy - (tall ? BODY.up + 6 : SY + 5)} />
                 </g>
               );
             })()}
@@ -963,7 +963,7 @@ export function Board() {
               if (!tags.length) return null;
               const [cx, cy] = seat(x);
               return (
-                <span key={'p' + x.i} className={'foe-plate' + (z >= NAMES_FROM ? '' : z >= ICONS_FROM ? ' icons' : ' dots')} style={screen(cx, cy + 14)}>
+                <span key={'p' + x.i} className={'foe-plate' + (z >= NAMES_FROM ? '' : z >= ICONS_FROM ? ' icons' : ' dots')} style={screen(cx, cy + 10)}>
                   {tags.map((g) => (
                     <TagChip key={g} tag={g} compact={z >= NAMES_FROM ? undefined : z >= ICONS_FROM ? 'icon' : 'dot'} />
                   ))}
@@ -974,7 +974,7 @@ export function Board() {
               ? plan.anchors.map((i, k) => {
                   const [cx, cy] = iso(i);
                   return (
-                    <span key={'a' + i} className={'iso-pin num' + (z < 1 ? ' small' : '') + (plan.sel === i ? ' on' : '')} style={{ ...screen(cx - 22, cy + 3), '--pin': SQUAD_HEX[planSi % SQUAD_HEX.length] } as React.CSSProperties}>
+                    <span key={'a' + i} className={'iso-pin num' + (z < 1 ? ' small' : '') + (plan.sel === i ? ' on' : '')} style={{ ...screen(cx - 16, cy + 2), '--pin': SQUAD_HEX[planSi % SQUAD_HEX.length] } as React.CSSProperties}>
                       {k + 1}
                     </span>
                   );
@@ -1099,9 +1099,9 @@ function SelCaret({ cx, cy }: { cx: number; cy: number }) {
 function Pennant({ cx, cy, color }: { cx: number; cy: number; color: string }) {
   return (
     <g>
-      <rect x={cx - 1} y={cy - 12} width={1} height={12} fill={COL.ink} />
-      {[7, 5, 3, 1].map((w, k) => (
-        <rect key={k} x={cx} y={cy - 12 + k} width={w} height={1} fill={color} />
+      <rect x={cx - 1} y={cy - 9} width={1} height={9} fill={COL.ink} />
+      {[5, 4, 2, 1].map((w, k) => (
+        <rect key={k} x={cx} y={cy - 9 + k} width={w} height={1} fill={color} />
       ))}
     </g>
   );

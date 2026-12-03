@@ -72,7 +72,7 @@ const STILL =
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'shots'), { recursive: true });
 
-const server = await createServer({ root: web, logLevel: 'error', server: { port: 0, strictPort: false, hmr: false, ws: false } });
+const server = await createServer({ root: web, logLevel: 'error', server: { host: '127.0.0.1', port: 5180, strictPort: false, hmr: false, ws: false } });
 await server.listen();
 const base = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
@@ -159,7 +159,8 @@ async function boot_(job, query) {
       } catch {
         continue;
       }
-      for (const r of rules) for (const m of r.cssText.matchAll(/url\(["']?([^"')]+)["']?\)/g)) urls.add(m[1]);
+      const baseHref = sh.href || new URL('/src/style.css', location.href).href;
+      for (const r of rules) for (const m of r.cssText.matchAll(/url\(["']?([^"')]+)["']?\)/g)) urls.add(new URL(m[1], baseHref).href);
     }
     await Promise.all(
       [...urls].map((u) => {

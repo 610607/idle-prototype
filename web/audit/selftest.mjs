@@ -16,7 +16,7 @@ const web = resolve(here, '..');
 const PROBE = readFileSync(join(here, 'probe.js'), 'utf8');
 const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; }';
 
-const server = await createServer({ root: web, logLevel: 'error', server: { port: 0, strictPort: false } });
+const server = await createServer({ root: web, logLevel: 'error', server: { host: '127.0.0.1', port: 5181, strictPort: false } });
 await server.listen();
 const base = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
@@ -113,9 +113,27 @@ try {
 
   const clean = await scan(p, true);
 
+  // 4(b) 棋盘：任何棋子的底座不越出本格菱形（塞一块越出菱形的底座就报 footprint，平时 0 处）
+  await p.evaluate(() => {
+    const tg = document.querySelector('svg.board g[data-tile][data-label="J8"]') || document.querySelector('svg.board g[data-tile]');
+    const pg = document.querySelector(`svg.board g[data-piece="${tg.dataset.tile}"]`);
+    const [cx, cy] = tg.dataset.seat.split(',').map(Number);
+    const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    r.id = 'audit-bad-foot';
+    r.setAttribute('x', String(cx - 22));
+    r.setAttribute('y', String(cy));
+    r.setAttribute('width', '44');
+    r.setAttribute('height', '10');
+    r.setAttribute('fill', '#000');
+    pg.appendChild(r);
+  });
+  let fs = await scan(p);
+  expect('4 棋盘：棋子底座越出本格菱形', has(fs, 'board', (f) => f.kind === 'footprint') && !has(clean, 'board', (f) => f.kind === 'footprint'));
+  await p.evaluate(() => document.getElementById('audit-bad-foot')?.remove());
+
   // 1 看得清：底部导航键的字改成和键面差不多的浅色
   const st1 = await p.addStyleTag({ content: '.navkeys .nav-key .nav-name { color: #e8e0cc !important; }' });
-  let fs = await scan(p);
+  fs = await scan(p);
   expect('1 看得清：导航键的字改成浅色', has(fs, 'contrast', (f) => f.where.includes('nav-name')) && !has(clean, 'contrast', (f) => f.where.includes('nav-name')));
   await st1.evaluate((e) => e.remove());
   // 1(b) 表面登记：一块没登记成纸的浅底卡片（issue 2 的开局卡那样），里面的字用墨色变量

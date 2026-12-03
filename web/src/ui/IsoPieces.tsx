@@ -30,16 +30,26 @@ export type PieceKind = 'building' | 'enemy' | 'mark';
 export function pieceSprites(kind: PieceKind, icon: string): Sprite[] {
   const a = kind === 'mark' ? null : artFor(icon);
   if (kind === 'building') {
-    // its foot on the tile's centre; a plain block with its icon while there is no art
-    if (a) return [{ url: a.url, x: -a.w / 2, y: 16 - a.h, w: a.w, h: a.h }];
+    // ~75% scale, its foot centred on the tile's diamond, growing upward without spilling sideways;
+    // a plain block with its icon while there is no art yet
+    if (a) {
+      const [w, h] = [Math.round(a.w * 0.75), Math.round(a.h * 0.75)];
+      return [{ url: a.url, x: -w / 2, y: 11 - h, w, h }];
+    }
     const s = stand('block');
-    return [...(s ? [{ url: s.url, x: -s.w / 2, y: 9 - s.h, w: s.w, h: s.h }] : []), { icon, x: 0, y: -22, size: 16 }];
+    return [...(s ? [{ url: s.url, x: -s.w / 2, y: 6 - s.h, w: s.w, h: s.h }] : []), { icon, x: 0, y: -15, size: 12 }];
   }
   const s = stand('plinth');
-  const plinth: Sprite[] = s ? [{ url: s.url, x: -s.w / 2, y: -4, w: s.w, h: s.h }] : [];
-  // an enemy: a bust on a dark plinth (a 32px icon on it while there is no bust); a marker: its icon
-  if (kind === 'enemy') return [...plinth, a ? { url: a.url, x: -a.w / 2, y: 4 - a.h, w: a.w, h: a.h } : { icon, x: 0, y: -12, size: 32 }];
-  return [...plinth, { icon, x: 0, y: -8, size: 16 }];
+  const plinth: Sprite[] = s ? [{ url: s.url, x: -s.w / 2, y: -5, w: s.w, h: s.h }] : [];
+  // an enemy: one step smaller than a building on a compact plinth; a marker: its icon
+  if (kind === 'enemy') {
+    if (a) {
+      const [w, h] = [Math.round(a.w * 0.46), Math.round(a.h * 0.46)];
+      return [...plinth, { url: a.url, x: -w / 2, y: 2 - h, w, h }];
+    }
+    return [...plinth, { icon, x: 0, y: -8, size: 14 }];
+  }
+  return [...plinth, { icon, x: 0, y: -6, size: 12 }];
 }
 
 function Sprites({ list, cx, cy, color, accent }: { list: Sprite[]; cx: number; cy: number; color?: string; accent?: string }) {
@@ -73,7 +83,7 @@ export function BuildingPiece({ icon, cx, cy, opacity }: { icon: string; cx: num
   );
 }
 
-/** An enemy: a bust on a dark plinth (a 32px icon on it while there is no bust for it). */
+/** An enemy: a bust on a dark plinth (an icon on it while there is no bust for it). */
 export function EnemyPiece({ icon, cx, cy, opacity }: { icon: string; cx: number; cy: number; opacity?: number }) {
   return (
     <g opacity={opacity}>
@@ -82,8 +92,8 @@ export function EnemyPiece({ icon, cx, cy, opacity }: { icon: string; cx: number
   );
 }
 
-/** Half widths of a flat 2:1 disc, row by row from the top (a 28×14 ellipse on whole pixels). */
-const DISC = [6, 10, 12, 13, 14, 14, 14, 14, 14, 14, 13, 12, 10, 6];
+/** Half widths of a flat 2:1 disc, row by row from the top (a 22×10 ellipse on whole pixels). */
+const DISC = [5, 8, 10, 11, 11, 11, 11, 10, 8, 5];
 
 /** 街区镜头: a building sunk into a flat seal on its tile (docs/design-v2-ui.md §七 5) — a brass
  *  disc lying on the ground with a dark face, the building's icon on it, a dark rim under it for
@@ -99,7 +109,7 @@ export function SealPiece({ icon, cx, cy, opacity }: { icon: string; cx: number;
         <rect key={'r' + k} x={cx - w} y={top + k} width={w * 2} height={1} fill="var(--hazard)" />
       ))}
       {DISC.map((w, k) => (k === 0 || k === DISC.length - 1 ? null : <rect key={'f' + k} x={cx - w + 2} y={top + k} width={w * 2 - 4} height={1} fill="var(--map-token)" />))}
-      <BoardIcon id={icon} x={cx} y={cy} size={12} color="var(--ink)" />
+      <BoardIcon id={icon} x={cx} y={cy} size={10} color="var(--ink)" />
     </g>
   );
 }

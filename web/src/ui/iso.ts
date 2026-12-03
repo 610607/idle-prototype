@@ -245,14 +245,14 @@ export function diamond(cut: DiamondCut, color: string): string | null {
 /** A plain stone block for a building without art yet: lit top, two shaded sides, ink outline. */
 export function stand(kind: 'block' | 'plinth'): { url: string; w: number; h: number } | null {
   const key = 'stand:' + kind;
-  const [w, h] = kind === 'block' ? [30, 26] : [30, 12];
+  const [w, h] = kind === 'block' ? [22, 20] : [18, 12];
   let url = variants.get(key);
   if (!url) {
     const cv = canvas(w, h);
     if (!cv) return null;
     const [c, g] = cv;
-    const [hw, hh] = [14, 7];
-    const body = kind === 'block' ? 12 : 4;
+    const [hw, hh] = kind === 'block' ? [10, 5] : [8, 4];
+    const body = kind === 'block' ? 8 : 2;
     const top = kind === 'block' ? cssRgb('--steel-lt') : cssRgb('--map-token');
     const left = kind === 'block' ? cssRgb('--steel') : cssRgb('--rift-dk');
     const right = cssRgb('--map-barrier-lo');
