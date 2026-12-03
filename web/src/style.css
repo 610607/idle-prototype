@@ -1530,6 +1530,7 @@ select { min-height: 40px; }
   --prose-chip-fill: color-mix(in srgb, var(--panel-hi) 14%, transparent);
   display: inline-flex; align-items: center; padding-block: var(--chip-prose-line-edge); vertical-align: middle;
 }
+.prose-keep { white-space: nowrap; }
 .prose-ref[data-before] > .chip { margin-inline-start: var(--chip-prose-gap); }
 .prose-ref[data-after] > .chip { margin-inline-end: var(--chip-prose-gap); }
 .prose-ref[data-before='punctuation'] > .chip { margin-inline-start: var(--chip-prose-punctuation-gap); }

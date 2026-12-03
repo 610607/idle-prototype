@@ -722,7 +722,8 @@
     const proseRows = new Map();
     for (const el of document.querySelectorAll('.prose-ref > .chip')) {
       if (!el.offsetHeight) continue;
-      const flow = el.parentElement.parentElement;
+      // 开括号和牌包在不换行的 .prose-keep 里时，段落是它外面那层。
+      const flow = (el.parentElement.closest('.prose-keep') ?? el.parentElement).parentElement;
       if (!proseRows.has(flow)) proseRows.set(flow, []);
       proseRows.get(flow).push(el);
       const prev = adjacentText(el.parentElement, 'previousSibling');

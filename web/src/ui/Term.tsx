@@ -555,17 +555,20 @@ export function Said({ text, segs }: { text: string | undefined | null; segs?: S
   } else {
     parts = splitProse(text, entries);
   }
+  // 左括号不留在行尾：紧挨着牌的开括号和牌包在一个不换行的盒子里（文字本身不改）。
+  const opens = (s: Seg | undefined) => !!s && !s.ref && /[\p{Ps}\p{Pi}]$/u.test(s.text);
   return <>{parts.map(({ text, ref }, k) => {
-    if (!ref) return text;
     const prev = parts[k - 1];
     const next = parts[k + 1];
-    const before = prev ? (!prev.ref && /[\p{Ps}\p{Pi}]$/u.test(prev.text) ? 'punctuation' : true) : undefined;
+    if (!ref) return next?.ref && opens(parts[k]) ? text.slice(0, -1) : text;
+    const before = prev ? (opens(prev) ? 'punctuation' : true) : undefined;
     const after = next && !next.ref ? (/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next.text) ? 'punctuation' : true) : undefined;
-    return (
+    const chip = (
       <span key={k} className="prose-ref" data-before={before} data-after={after}>
         <RefChip r={ref} />
       </span>
     );
+    return before === 'punctuation' ? <span key={k} className="prose-keep">{prev!.text.slice(-1)}{chip}</span> : chip;
   })}</>;
 }
 
