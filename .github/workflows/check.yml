@@ -2,12 +2,32 @@
 name: check
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # 合并请求的关卡（docs/workflow.md）：关联了 issue、没越出区域、没带编出来的 WebAssembly。
+  gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: node scripts/pr_gate.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 40

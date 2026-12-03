@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+// 编出试玩页要发的文件（docs/workflow.md“试玩页”一节）。
+//   node scripts/trial.mjs
+// 试玩页是一个 claude.ai 的 Artifact：一页 page.html（样式内联）加 assets/ 里的脚本和 WebAssembly。
+// 这里只管编和拼；发布由有 Artifact 工具的会话照打印出来的清单做。
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const web = join(root, 'web');
+const out = join(web, 'dist', 'trial');
+
+if (existsSync(join(web, 'src/engine/pkg/CHECK_BUILD'))) {
+  console.error('web/src/engine/pkg/ 是检查用快档编的：先在 web/ 下跑 npm run wasm 用 release 重编');
+  process.exit(1);
+}
+rmSync(out, { recursive: true, force: true });
+// 试玩页总带调试面板（VITE_DEBUG_PANEL，web/src/engine/client.ts）。
+execFileSync('npx', ['vite', 'build', '--outDir', out], {
+  cwd: web,
+  env: { ...process.env, VITE_DEBUG_PANEL: '1' },
+  stdio: ['ignore', 'ignore', 'inherit'],
+});
+
+const assets = readdirSync(join(out, 'assets'));
+const one = (re) => {
+  const hit = assets.filter((n) => re.test(n));
+  if (hit.length !== 1) throw new Error(`assets/ 里要正好一个 ${re}，现在是 ${hit.length} 个`);
+  return hit[0];
+};
+const js = one(/^index-.*\.js$/);
+const css = one(/^index-.*\.css$/);
+const built = readFileSync(join(out, 'index.html'), 'utf8');
+const font = built.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/)?.[0] ?? '';
+// Artifact 发布时自己包一层页面骨架：这里不写 doctype、html、head、body。
+const page = [
+  '<title>裂隙城原型</title>',
+  font,
+  `<style>${readFileSync(join(out, 'assets', css), 'utf8')}</style>`,
+  '<div id="root"></div>',
+  `<script type="module" src="./assets/${js}"></script>`,
+  '',
+].join('\n');
+writeFileSync(join(out, 'page.html'), page);
+
+const files = {};
+for (const n of assets) {
+  if (n === css) continue;
+  files[`assets/${n}`] = n.endsWith('.wasm') ? { from: `assets/${n}`, contentType: 'application/wasm' } : `assets/${n}`;
+}
+const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+console.log(JSON.stringify({ file_path: join(out, 'page.html'), root: out, files, commit }, null, 2));
