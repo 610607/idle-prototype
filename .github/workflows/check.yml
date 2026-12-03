@@ -36,13 +36,23 @@ jobs:
         working-directory: web
       - name: scripts/check.sh（不含网页巡检）
         run: CHECK_NO_AUDIT=1 scripts/check.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-wasm
+          path: web/src/engine/pkg/
+          if-no-files-found: error
   audit:
     # 网页巡检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-wasm
+          path: web/src/engine/pkg/
       - uses: pnpm/action-setup@v4
         with:
           version: 10
