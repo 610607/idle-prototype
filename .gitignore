@@ -4,6 +4,6 @@ dist
 coverage
 *.local
 *.tsbuildinfo
-engine/target/
+engine/target
 web/node_modules/
 web/dist/
