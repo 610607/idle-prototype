@@ -510,6 +510,21 @@ try {
     aligned && sunk && standing && await hq.count() === 0);
   await lensKey.click();
   expect('街区镜头的图例使用底座图', await legend.count() === 1);
+  await seals.p.locator('.map-zoom button').first().click();
+  const clickSealPixel = async (x, y) => {
+    const point = await hq.locator('image').first().evaluate((sprite, [x, y]) => {
+      const p = new DOMPoint(sprite.x.baseVal.value + x, sprite.y.baseVal.value + y)
+        .matrixTransform(sprite.ownerSVGElement.getScreenCTM());
+      return { x: p.x, y: p.y };
+    }, [x, y]);
+    await seals.p.mouse.click(point.x, point.y);
+    return seals.p.locator('svg.board').getAttribute('data-selected');
+  };
+  const corner = await clickSealPixel(8.5, 27.5);
+  const transparent = await clickSealPixel(5.5, 27.5);
+  const adjacent = await seals.p.locator('svg.board [data-tile][data-label="G10"]').getAttribute('data-tile');
+  expect('棋盘判点：总部底座露出菱形的边角归总部，透明像素仍归邻格',
+    corner === hqTile && transparent === adjacent, JSON.stringify({ corner, hqTile, transparent, adjacent }));
   await seals.ctx.close();
 } finally {
   await browser.close();

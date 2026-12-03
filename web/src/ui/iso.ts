@@ -198,6 +198,11 @@ export function slab(look: SlabLook): { url: string; dx: number; dy: number; w: 
   return { url, ...placement };
 }
 
+export function slabHit(base: string, cx: number, cy: number, mx: number, my: number): boolean {
+  const s = slab({ base });
+  return s !== null && opaqueAt(s.url, mx - Math.round(cx + s.dx), my - Math.round(cy + s.dy), s.w, s.h);
+}
+
 /** Which part of a diamond an overlay paints. */
 export type DiamondCut =
   | { kind: 'fill' }

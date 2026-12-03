@@ -10,7 +10,7 @@ import { FightLayer, fightTiles } from './Fight';
 import { fx, reducedMotion } from './Fx';
 import { BoardFloats } from './Floats';
 import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
-import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, SX, SY, useArt, type SlabLook } from './iso';
+import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, slabHit, SX, SY, useArt, type SlabLook } from './iso';
 import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px } from './IsoPieces';
 import { enemyBust } from './Portrait';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
@@ -328,6 +328,7 @@ export function Board() {
   // What stands on a tile as drawn (an enemy in a fight is drawn by the fight instead): the board draws
   // this and takes taps on this, so a tap never lands on something that is not there.
   const drawnPiece = (x: TileView): Piece => (fighting.has(x.i) && !x.owned && x.terrain === 'city' ? null : tilePiece(x, game));
+  const drawnSeal = (x: TileView, piece: Piece) => dlens && piece?.kind === 'building' ? districtSeal(x) : undefined;
   const flashes = useTileFlashes(tiles);
 
   // Loot flies from a tile's centre on screen.
@@ -399,7 +400,7 @@ export function Board() {
     selectTile(selectedTile === tile.i ? null : tile.i);
   };
 
-  /** The tile under a screen point: front to back, a tile's diamond or the upper body of what
+  /** The tile under a screen point: front to back, a tile's seal, diamond or the upper body of what
    *  stands on it (a tap on a building's roof is a tap on its tile). */
   const pick = (clientX: number, clientY: number): TileView | null => {
     const svg = svgRef.current;
@@ -418,7 +419,8 @@ export function Board() {
       const x = shown[k]!;
       const [cx, cy] = seat(x);
       const piece = drawnPiece(x);
-      if (onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
+      const seal = drawnSeal(x, piece);
+      if ((seal && slabHit(seal, cx, cy, p.x, p.y)) || onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
       // what stands on it takes the tap only where it really paints (IsoPieces `pieceHit`)
       else if (piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building') && pieceHit(pieceSprites(piece.kind, piece.icon, piece.bust), cx, cy, p.x, p.y)) hits.push({ x, body: true });
     }
@@ -802,7 +804,7 @@ export function Board() {
     const [cx, cy] = seat(x);
     const dHex = x.owned ? districtHex(game, view, x.district) : undefined;
     const piece = drawnPiece(x);
-    const seal = dlens && piece?.kind === 'building' ? districtSeal(x) : undefined;
+    const seal = drawnSeal(x, piece);
     const look = slabLook(x, dHex, dlens);
     const token = seal ? slab({ base: seal, former: look.former, lit: look.lit }) : null;
     const s = token ?? slab(look);
