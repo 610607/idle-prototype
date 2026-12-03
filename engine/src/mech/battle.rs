@@ -463,6 +463,7 @@ impl<'a> Battle<'a> {
                     tags: u.tags.clone(),
                     alive: u.alive,
                     support: u.support,
+                    host: u.host.map(|h| self.units[h].name.clone()),
                 })
                 .collect();
             self.log.push(LogEntry {

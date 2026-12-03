@@ -1916,6 +1916,7 @@ button.niche-name { padding: 0; background: none; border: 0; color: var(--ink); 
 .niche.target .niche-art { filter: brightness(1.08); }
 .niche.empty.target .niche-art { opacity: 0.8; color: var(--seal); }
 .formation-hint { min-height: 1.4em; }
+.niche-rider { max-width: 100%; color: var(--ink-3); }
 .niche.empty .niche-art { opacity: 0.4; color: var(--tone-brass-lit); }
 .niche.empty:not(:disabled) { cursor: pointer; }
 .niche.empty:not(:disabled):hover .niche-art { opacity: 0.75; filter: none; }

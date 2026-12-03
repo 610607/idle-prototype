@@ -197,6 +197,10 @@ export interface OpView {
   writes: Tag[];
   /** 别处给的、实际带着的（engine/src/client/view.rs GivenView），各带来源。 */
   given?: GivenView[];
+  /** 装在它槽里的人。 */
+  riders?: Ref[];
+  /** 它能装到别人身上。 */
+  fittable?: boolean;
 }
 
 /** engine/src/client/view.rs GivenView: one thing given from elsewhere, and where it comes from. */
@@ -204,6 +208,7 @@ export interface GivenView {
   from: Ref;
   way: 'below' | 'above' | 'beside' | 'foes';
   cat?: string;
+  cat_name?: string;
   tag?: Tag;
   n?: number;
   passive?: boolean;
@@ -1282,6 +1287,8 @@ export interface SnapUnit {
   tags: number[];
   alive: boolean;
   fixture?: boolean;
+  /** The name of the unit whose slot it rides in. */
+  host?: string;
 }
 
 export interface LogEntry {
@@ -1304,6 +1311,8 @@ export interface LogEntry {
 }
 
 export interface UnitReport {
+  /** The key of the unit whose slot it rode in. */
+  host?: string;
   key: string;
   name: string;
   icon: string;

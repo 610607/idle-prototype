@@ -219,6 +219,9 @@ pub struct OpView {
     /// 引用：装在它槽里的人（能出战又能装配的，`Cycle::ride`）。没有就不输出。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub riders: Vec<Ref>,
+    /// 它能装到别人身上（定义上有“可装配”块）。不能就不输出。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fittable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special: Option<String>,
     /// 引用：特别队员（是的话）。
@@ -245,6 +248,9 @@ pub struct GivenView {
     pub way: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cat: Option<String>,
+    /// 类别标签的名字（`cat.<id>.name`；没有就是它的 id）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cat_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<Tag>,
     #[serde(skip_serializing_if = "is_zero_i32")]
@@ -286,6 +292,7 @@ pub fn given_view(state: &GameState, id: crate::kernel::entity::EntityId) -> Vec
                     Dir::Foes => "foes",
                 },
                 cat: None,
+                cat_name: None,
                 tag: None,
                 n: 0,
                 passive: false,
@@ -293,7 +300,15 @@ pub fn given_view(state: &GameState, id: crate::kernel::entity::EntityId) -> Vec
                 writes: vec![],
             };
             match c.gift {
-                Gift::Cat(t) => v.cat = Some(t.clone()),
+                Gift::Cat(t) => {
+                    let key = format!("cat.{t}.name");
+                    v.cat_name = Some(if crate::l10n::has(&key) {
+                        t!(&key)
+                    } else {
+                        t.clone()
+                    });
+                    v.cat = Some(t.clone());
+                }
                 Gift::Stacks(t, n) => {
                     v.tag = Some(*t);
                     v.n = *n;
@@ -2155,6 +2170,9 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         health,
         equipment,
         riders,
+        fittable: content()
+            .def(op.class())
+            .is_some_and(|d| d.fitting.is_some()),
         special: op.persona().special.clone(),
         locked: op.persona().locked,
         carry_cap: if op.persona().special.is_some() {

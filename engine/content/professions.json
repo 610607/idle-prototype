@@ -8,6 +8,7 @@
     { "id": "engineer", "icon": "prof-engineer", "class": "technician" }
   ],
   "mixed": [
-    { "a": "engineer", "b": "militia", "class": "combat_sapper" }
+    { "a": "engineer", "b": "militia", "class": "combat_sapper" },
+    { "a": "worker", "b": "watchman", "class": "lantern_moth" }
   ]
 }
