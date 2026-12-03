@@ -1921,7 +1921,11 @@ pub fn item_view(id: &str) -> ItemView {
         Some(e) => {
             let mut reads = Vec::new();
             let mut writes = Vec::new();
-            for ef in &e.effects {
+            for ef in content()
+                .def(id)
+                .into_iter()
+                .flat_map(|d| d.given_passives())
+            {
                 reads.extend(ef.reads());
                 writes.extend(ef.writes());
             }

@@ -556,44 +556,25 @@ impl<'a> Battle<'a> {
         self.units[u].tags[tag.idx()] = after;
         let landed = after - before;
         self.applied[tag.idx()] += landed;
-        // Rule change: what does not fit spills onto the enemy carrying the fewest stacks.
+        // What does not fit: the other side's first sentence that hears it (`TagOverflow`) says
+        // what becomes of it (溢出 is such a sentence, `transfer`).
         let excess = before + stacks - tag.max();
-        if excess > 0 && depth <= chain_depth() {
+        if excess > 0 && depth <= chain_depth() && !self.no_spill {
             let side = self.units[u].side;
-            if let Some(src) = self.side_switch(side.other(), Switch::Overflow) {
-                let to = self
-                    .living(side)
-                    .filter(|o| *o != u && self.units[*o].tags[tag.idx()] < tag.max())
-                    .min_by(|x, y| {
-                        self.units[*x].tags[tag.idx()]
-                            .cmp(&self.units[*y].tags[tag.idx()])
-                            .then_with(|| self.default_cmp(*x, *y))
-                    });
-                if let Some(o) = to {
-                    let n = self.add_tag(o, tag, excess, cause, depth + 1, false);
-                    if n > 0 && log && self.rec() {
-                        let text = t!(
-                            "battle.log.overflow",
-                            src = src.name(),
-                            name = self.units[u].said(),
-                            n = n,
-                            tag = tag.said(),
-                            target = self.units[o].said()
-                        );
-                        self.push(
-                            LogKind::Tag,
-                            cause,
-                            depth + 1,
-                            None,
-                            Some(o),
-                            Some(&src.label()),
-                            n,
-                            text,
-                            None,
-                            vec![tag],
-                        );
-                    }
-                }
+            let ev = Ev::of(
+                Event::new(EventKind::TagOverflow)
+                    .on(u)
+                    .tag(tag)
+                    .n(excess as i64),
+            );
+            let first = self.heard(Ear::Side(side.other()), &ev).next();
+            if let Some((holder, src, s)) = first {
+                let mut cx = Cx::new(Mode::Overflow, holder, u)
+                    .from(src)
+                    .at(cause, depth)
+                    .event(EventKind::TagOverflow, Some(tag), excess)
+                    .quiet(!log);
+                self.perform(&mut cx, &s.then);
             }
         }
         if landed > 0 {

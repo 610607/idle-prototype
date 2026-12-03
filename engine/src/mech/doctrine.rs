@@ -4,8 +4,8 @@
 //! that go off light up the codex; a few doctrines can be filed in the 知识库 to start every cycle.
 
 use crate::data::{balance, content, DoctrineDef, OrgPerks, Res, ResRole};
-use crate::mech::attrs;
-use crate::mech::report::{BattleInput, BattleReport};
+
+use crate::mech::report::BattleReport;
 use crate::mech::state::*;
 use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
@@ -245,28 +245,6 @@ pub fn archive(state: &mut GameState, id: &str, on: bool) -> ActResult {
     Ok(())
 }
 
-/// Hand the held doctrines to every ally in a battle. Stat doctrines change the numbers directly;
-/// the rest ride along as effects (rule changes are side-wide and fire once per side).
-pub fn apply<S: AsRef<str>>(held: impl IntoIterator<Item = S>, input: &mut BattleInput) {
-    let c = content();
-    for id in held {
-        let id = id.as_ref();
-        let Some(d) = c.doctrine(id) else {
-            continue;
-        };
-        for u in input.allies.iter_mut().filter(|u| !u.support()) {
-            for e in &d.effects {
-                match attrs::Mod::of_effect(e) {
-                    Some(m) => attrs::put(u, [m]),
-                    None => u
-                        .effects
-                        .push((crate::mech::report::Source::doctrine(id), e.clone())),
-                }
-            }
-        }
-    }
-}
-
 /// Record the reactions a resolved battle set off; the first time one ever goes off it is
 /// announced and lights up its codex entry.
 pub fn note(state: &mut GameState, report: &BattleReport) {
@@ -413,10 +391,9 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let bp = content()
-            .doctrine("bulwark")
+            .def("bulwark")
             .unwrap()
-            .effects
-            .iter()
+            .given_passives()
             .flat_map(|e| &e.then)
             .find_map(|o| match o {
                 crate::data::verb::Outcome::Add { bp, .. } => Some(*bp),

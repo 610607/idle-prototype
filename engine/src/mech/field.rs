@@ -324,7 +324,15 @@ pub fn stage(
         defense,
         record,
     };
-    crate::mech::doctrine::apply(cy.doctrines(), &mut input);
+    // What the faction hands down (the doctrines): a route fight's allies stand for a squad of
+    // the faction, a defence's for the defended tile's garrison.
+    let home = match occasion {
+        Occasion::Route { .. } => crate::mech::query::SQUADS,
+        Occasion::Defence { tile, .. } if cy.is_owned(*tile) => cy.tile(*tile).guard,
+        // Headquarters (and any tile not in the territory) stand for the territory itself.
+        Occasion::Defence { .. } => crate::mech::query::LAND,
+    };
+    crate::mech::attrs::hand_down(&cy.entities, &mut input, home);
     crate::mech::armory::apply(&cy.armory, &mut input);
     input
 }

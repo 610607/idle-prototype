@@ -23,3 +23,50 @@
 **要一起做的**：新技能接进评估（`docs/balance-eval.md`“新系统怎么接入”），装备测价（`eval price --bless`）。
 
 **实例**：正式内容里还没有；测试叠加层 `engine/tests/overlay/fitted_skills.json`，测试 `engine/tests/fitted_skills.rs`。
+
+## 装备给宿主被动
+
+**是什么**：装备装上以后，宿主带上它的被动（数值加成、伤害修正、反应技、规则开关……）；卸下就没了。
+
+**怎么写**：装备在 `world.json` 的 `equipment` 里写 `effects`，读入时每一条都写成定义上的给出“向上一层给被动”（`defs::of_equip`）。和直接写给出是一回事：
+
+```json
+{"id": "my_shield", "icon": "equip-shield", "rarity": 1, "effects": [
+  {"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "def": 3}]}
+]}
+```
+
+等于
+
+```json
+{"id": "my_shield", "icon": "equip-shield", "rarity": 1, "effects": [], "gives": [
+  {"give": {"passive": {"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "def": 3}]}}, "to": {"up": 1}}
+]}
+```
+
+**引擎怎么读**：宿主带着什么由 `mech::carry` 算（向上一层：只到宿主，不到小队）。数值加成进属性流水线的“装着的东西给的”一步，其余的句式带着装备的 id 作来源进战斗。默认不给：只在定义自己身上的句式（测试叠加层里 `extras` 给的 `effects`）不传给宿主。
+
+**要一起做的**：测价（`eval price --bless`）。
+
+**实例**：现有全部装备（`engine/content/world.json` 的 `equipment`）；“没写给出的装备对宿主没有效果”的测试在 `engine/tests/carry.rs`。
+
+## 组织向下给全队被动
+
+**是什么**：组织持有的条令，给组织名下每一个能上场出战的人一条被动：出征的小队成员、驻守的人，守城时的民兵和总部守卫也算（它们站在被守的那一格）；装备、建筑不算。
+
+**怎么写**：条令在 `doctrines.json` 里写 `effects`，读入时每一条都写成“从组织向下到头、只给能上场的”（`defs::of_doctrine`）：
+
+```json
+{"id": "my_drill", "icon": "wave", "rarity": 1, "effects": [], "gives": [
+  {"give": {"passive": {"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "hp": 10}]}},
+   "to": {"down": {"from": 1, "n": "end", "fighters": true}}}
+]}
+```
+
+`from: 1` 是从条令所在容器的主人（组织）往下；`n: "end"` 是到头；`fighters: true` 只给有“可出战”块、出战方式是上场的。它是“向下到头”的条目，内容表里单列（`Content::gives_all_the_way_down`）。
+
+**引擎怎么读**：拼好一场战斗以后，`attrs::hand_down` 让我方每个单位按“这场战斗的位置”问 `mech::carry` 从上面收到什么：数值加成进数值，其余的句式带“条令”来源进战斗。同一条被动几处给来只算一次。
+
+**要一起做的**：测价（`eval price --bless`）。
+
+**实例**：现有全部条令（`engine/content/doctrines.json`）；“条令给到小队成员、不给装备”的测试在 `engine/tests/carry.rs`。

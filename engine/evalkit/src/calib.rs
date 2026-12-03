@@ -363,8 +363,8 @@ fn field_samples(e: &Engine) -> Vec<(&'static str, Sample)> {
     unarmed.cycle.armory.clear();
     let mut first = e.state.clone();
     let opens = |id: &str| {
-        idle_engine::data::content().doctrine(id).is_some_and(|d| {
-            d.effects.iter().any(|s| {
+        idle_engine::data::content().def(id).is_some_and(|d| {
+            d.given_passives().any(|s| {
                 s.does(|o| {
                     matches!(
                         o,

@@ -15,14 +15,18 @@
 //! something that is not in a state (evalkit) build a `Probe` themselves.
 //!
 //! Battles are still assembled in two moves — units first (stages 1 to 5), then the side-wide
-//! bonuses over the whole `BattleInput` (`doctrine::apply`, `armory::apply`). Those two hand the
+//! bonuses over the whole `BattleInput` ([`hand_down`], `armory::apply`). Those two hand the
 //! very same stage 6 and 7 modifiers to units that are already built, through [`put`].
 
+use crate::data::defs::Gift;
 use crate::data::defs::{cat, Backing, Deploy, EntityDef};
 use crate::data::sentence::{Modifier, Outcome, Sentence};
 use crate::data::{balance, content, ArmoryTarget, Stat, StatRole};
+use crate::kernel::entity::{ContainerId, Store};
 use crate::mech::armory::{self, Levels};
-use crate::mech::report::UnitSpec;
+use crate::mech::carry;
+use crate::mech::report::{BattleInput, Source, UnitSpec};
+use crate::mech::state::State;
 use crate::mech::state::{GameState, Persona};
 
 /// The attribute every fighter without a persona has (enemies, militia, the HQ guard).
@@ -172,8 +176,9 @@ pub struct Scene<'a> {
     pub militia: i32,
     /// How much stronger those workers stand than their number (守备专精), in basis points.
     pub militia_bp: i32,
-    /// Doctrines held by the host (stage 6). `None`: not asked for.
-    pub doctrines: Option<&'a [String]>,
+    /// What is given from above (stage 6: the faction's doctrines, `mech::carry`). `None`: not
+    /// asked for.
+    pub given: Option<&'a [&'a Sentence]>,
     /// The faction's 军械 (stage 7). `None`: not asked for.
     pub armory: Option<&'a Levels>,
 }
@@ -215,13 +220,10 @@ fn own_effects(p: &Persona) -> Vec<Mod> {
         .collect()
 }
 
-/// Stage 4: what is fitted (equipment).
+/// Stage 4: what is fitted gives it (`carry::fitted`: the passives that reach one level up).
 fn fitted(items: &[&str]) -> Vec<Mod> {
-    let c = content();
-    items
-        .iter()
-        .filter_map(|id| c.equip(id))
-        .flat_map(|e| e.effects.iter().filter_map(Mod::of_effect))
+    carry::fitted_passives(items)
+        .filter_map(|(_, s)| Mod::of_effect(s))
         .collect()
 }
 
@@ -271,14 +273,37 @@ fn scene_mods(d: &EntityDef, scene: &Scene) -> Vec<Mod> {
     out
 }
 
-/// Stage 6: the stat part of the doctrines the host holds, in the order held.
-pub fn host(doctrines: &[String]) -> Vec<Mod> {
-    let c = content();
-    doctrines
-        .iter()
-        .filter_map(|id| c.doctrine(id))
-        .flat_map(|d| d.effects.iter().filter_map(Mod::of_effect))
-        .collect()
+/// Stage 6: the stat part of what is given from above (`carry`: the doctrines the faction holds),
+/// in the order given.
+pub fn host(given: &[&Sentence]) -> Vec<Mod> {
+    given.iter().filter_map(|s| Mod::of_effect(s)).collect()
+}
+
+/// Stage 6 for a battle's allies, over a `BattleInput` already built: what each gets from above
+/// (`mech::carry`; the doctrines, from the faction down to whoever can take the field). Every
+/// ally is asked as if it stood in `home` (the battle's place in the chain: a route fight's
+/// squads, a defended tile's garrison slot), so the same holds for units that are nobody outside
+/// the battle (militia, the HQ guard). Stat passives go into the numbers ([`put`]); the rest ride
+/// along as effects, with where they come from; stacks become start tags.
+pub fn hand_down(store: &Store<State>, input: &mut BattleInput, home: ContainerId) {
+    for u in input.allies.iter_mut() {
+        for c in carry::from_above_at(store, u.entity, &u.def_id, home) {
+            match c.gift {
+                Gift::Passive(s) => match Mod::of_effect(s) {
+                    Some(m) => put(u, [m]),
+                    None => {
+                        let from = store
+                            .get(c.from)
+                            .map(|e| e.def.as_str())
+                            .unwrap_or_default();
+                        u.effects.push((Source::given_by(from), s.clone()));
+                    }
+                },
+                Gift::Stacks(t, n) => u.start_tags.push((*t, *n)),
+                Gift::Cat(_) => {}
+            }
+        }
+    }
 }
 
 /// Stage 7: 军械. Operatives take the squad tracks; every other definition takes the militia tracks.
@@ -330,8 +355,8 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
     // A facility standing with the defenders stays as built.
     if !support {
         // 6. Host container.
-        if let Some(held) = scene.doctrines {
-            a.all(host(held));
+        if let Some(given) = scene.given {
+            a.all(host(given));
         }
         // 7. Faction.
         if let Some(levels) = scene.armory {
@@ -447,16 +472,20 @@ mod tests {
             );
         }
         let probe = crate::mech::operative::probe(op, None);
+        let given: Vec<&Sentence> = held
+            .iter()
+            .flat_map(|d| content().def(d).unwrap().given_passives())
+            .collect();
         let whole = attrs_of(
             &probe,
             &Scene {
-                doctrines: Some(&held),
+                given: Some(&given),
                 armory: Some(&levels),
                 ..Scene::bare()
             },
         );
         let mut u = crate::mech::operative::spec(op, None);
-        put(&mut u, host(&held));
+        put(&mut u, host(&given));
         let mods = faction(&levels, &u.def_id);
         put(&mut u, mods);
         assert_eq!(

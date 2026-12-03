@@ -366,6 +366,9 @@ struct Battle<'a> {
     /// 战报诊断: how many times the allies put each tag on a foe, and whether a row the allies
     /// set off read it (`Battle::tag_reactions`).
     put_on_foes: Vec<(Tag, u32, bool)>,
+    /// A `transfer` that drops what does not fit is putting its stacks down: what overflows
+    /// there raises no `TagOverflow`.
+    no_spill: bool,
 }
 
 fn pct(bp: i64) -> String {
@@ -410,6 +413,7 @@ impl<'a> Battle<'a> {
             shield_rounds: 0,
             foe_rows: Vec::new(),
             put_on_foes: Vec::new(),
+            no_spill: false,
         }
     }
 
@@ -1525,7 +1529,7 @@ mod tests {
         let fortify = Tag::named("fortify").unwrap();
         // Every hit shocks (the 电击操典 doctrine's sentence).
         let mut v = class_unit("vanguard", "op:1");
-        for s in &content().doctrine("shock_drill").unwrap().effects {
+        for s in content().def("shock_drill").unwrap().given_passives() {
             v.effects.push(("test".into(), s.clone()));
         }
         let mut inp = input(

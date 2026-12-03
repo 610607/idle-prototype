@@ -42,6 +42,8 @@
   "battle.log.absorb_store": "{name}「{src}」把 {n} 层 [{tag}] 存了下来（共 {total} 层）",
   "battle.log.absorb_release": "{name}「{src}」把存下的 {n} 层 [{tag}] 转给 {target}",
   "battle.log.overflow": "「{src}」：{name} 身上放不下的 {n} 层 [{tag}] 溢到 {target}",
+  "battle.log.transfer_move": "「{src}」：{name} 身上的 {n} 层 [{tag}] 转到 {target}",
+  "battle.log.transfer_copy": "「{src}」：{name} 身上的 [{tag}] 照样给了 {target} {n} 层",
   "battle.log.marked_pp": "{name}「{src}」：被盯上了，PP +{n}",
   "battle.log.grounding": "接地网导走 {n} 层 [{tag}]：本格镇守度 +{gain}",
   "battle.log.consume_heal": "{name}「{src}」：拆掉 {n} 层标签，恢复 {hp} 生命",

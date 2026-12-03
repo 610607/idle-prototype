@@ -184,12 +184,10 @@ pub fn effects(op: &Operative, item: Option<&str>) -> Vec<(String, Sentence)> {
             }
         }
     }
-    if let Some(eq) = item {
-        if let Some(def) = c.equip(eq) {
-            for e in &def.effects {
-                out.push((eq.to_string(), e.clone()));
-            }
-        }
+    // What the item gives it (`carry::fitted`: only what reaches one level up).
+    let items: Vec<&str> = item.into_iter().collect();
+    for (from, e) in crate::mech::carry::fitted_passives(&items) {
+        out.push((from.to_string(), e.clone()));
     }
     out
 }
@@ -274,9 +272,8 @@ pub fn has_map_effect(op: &Operative, item: Option<&str>, f: impl Fn(&Switch) ->
         .chain(p.exp_traits.iter())
         .filter_map(|t| c.traits.get(t))
         .any(|d| sentence::marked(&d.effects, &f))
-        || item
-            .and_then(|eq| c.equip(eq))
-            .is_some_and(|d| sentence::marked(&d.effects, &f))
+        || crate::mech::carry::fitted_passives(&item.into_iter().collect::<Vec<_>>())
+            .any(|(_, s)| sentence::marked(std::slice::from_ref(s), &f))
 }
 
 pub fn reveal_bonus(op: &Operative, item: Option<&str>) -> i32 {

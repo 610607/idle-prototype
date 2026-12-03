@@ -589,6 +589,9 @@ pub struct BaseStats {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ClassDef {
     pub id: String,
+    /// 给出（`defs::Give`）：读入时抄进定义表。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<defs::Give>,
     #[serde(default)]
     pub name: String,
     pub icon: String,
@@ -610,6 +613,9 @@ pub struct ClassDef {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EnemyDef {
     pub id: String,
+    /// 给出（`defs::Give`）：读入时抄进定义表。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<defs::Give>,
     #[serde(default)]
     pub name: String,
     pub icon: String,
@@ -693,6 +699,9 @@ fn first_tag_id<S: serde::Serializer>(tags: &[Tag], s: S) -> Result<S::Ok, S::Er
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FacilityDef {
     pub id: String,
+    /// 给出（`defs::Give`）：读入时抄进定义表。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<defs::Give>,
     #[serde(default)]
     pub name: String,
     pub icon: String,
@@ -886,6 +895,9 @@ pub struct SpecialDef {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PolicyDef {
     pub id: String,
+    /// 给出（`defs::Give`）：读入时抄进定义表。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<defs::Give>,
     #[serde(default)]
     pub name: String,
     #[serde(default)]
@@ -908,11 +920,16 @@ pub struct PolicyDef {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EquipDef {
     pub id: String,
+    /// 给出（`defs::Give`）：读入时抄进定义表。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<defs::Give>,
     #[serde(default)]
     pub name: String,
     pub icon: String,
     pub rarity: i32,
-    pub effects: Vec<Sentence>,
+    /// 带给宿主的被动（JSON 里的写法）。只作读入：读入时写成定义上的给出，向上一层给宿主
+    /// （`defs::of_equip`），读它走定义表（`EntityDef::given_passives`、`mech::carry`）。
+    effects: Vec<Sentence>,
     /// 带给宿主的技能（可不写）。只作读入：技能读定义表的技能槽（[`defs::EntityDef::skills`]），
     /// 宿主能用的技能是 `mech::attrs::skills_of`。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -927,6 +944,9 @@ pub struct EquipDef {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DoctrineDef {
     pub id: String,
+    /// 给出（`defs::Give`）：读入时抄进定义表。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<defs::Give>,
     #[serde(default)]
     pub name: String,
     pub icon: String,
@@ -940,7 +960,10 @@ pub struct DoctrineDef {
     /// Doctrines it wires into (shown on the offer when you already hold them).
     #[serde(default)]
     pub links: Vec<String>,
-    pub effects: Vec<Sentence>,
+    /// 给全队的被动（JSON 里的写法）。只作读入：读入时写成定义上的给出，从组织向下到头、只给
+    /// 能上场出战的（`defs::of_doctrine`），读它走定义表（`EntityDef::given_passives`、
+    /// `mech::carry`）。
+    effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
 }
@@ -2090,6 +2113,20 @@ impl Content {
     pub fn def(&self, id: &str) -> Option<&defs::EntityDef> {
         self.defs.get(id)
     }
+
+    /// 内容表里“向下到头”的给出（docs/design-v2-tag-flow.md 5.4 第 8 条：单列，便于审），
+    /// 按定义 id。
+    pub fn gives_all_the_way_down(&self) -> Vec<(&str, &defs::Give)> {
+        self.defs
+            .values()
+            .flat_map(|d| {
+                d.gives
+                    .iter()
+                    .filter(|g| g.all_the_way_down())
+                    .map(move |g| (d.id.as_str(), g))
+            })
+            .collect()
+    }
 }
 
 /// Every content file, embedded once: `load` parses them and `fingerprint` hashes them.
@@ -2306,7 +2343,7 @@ fn load() -> Content {
     if let Some(o) = OVERLAY.get() {
         for x in &o.extras {
             match table.by_id.get_mut(&x.id) {
-                Some(d) => d.extend(&x.tags, &x.effects),
+                Some(d) => d.extend(&x.tags, &x.effects, &x.gives),
                 None => panic!("overlay: no definition {}", x.id),
             }
         }
@@ -2624,6 +2661,8 @@ struct OverlayExtra {
     tags: Vec<String>,
     #[serde(default)]
     effects: Vec<Sentence>,
+    #[serde(default)]
+    gives: Vec<defs::Give>,
 }
 
 /// Tests only: lay extra content (a JSON object, see `Overlay`) over the shipped files, before
@@ -2747,6 +2786,12 @@ pub fn validate() -> Vec<String> {
             trait_ok(t, &cl.id, &mut errs);
         }
     }
+    // 给出: what is given has to be something a definition can carry.
+    for d in c.defs.values() {
+        for g in &d.gives {
+            errs.extend(g.problems().into_iter().map(|e| format!("{}: {e}", d.id)));
+        }
+    }
     // Skills live in the skill slots of every definition; listed orders use only its own.
     for d in c.defs.values() {
         let own: Vec<&String> = d.skills().collect();
@@ -2808,6 +2853,21 @@ pub fn validate() -> Vec<String> {
         )
         .chain(c.battle_rows().map(|(r, s)| (&r.id, s)));
     for (id, s) in battle {
+        // What did not fit is only known when something overflowed.
+        let excess = s.does(|o| {
+            matches!(
+                o,
+                verb::Outcome::Transfer {
+                    amount: verb::Amount::Excess,
+                    ..
+                }
+            )
+        });
+        if excess && s.when != When::TagOverflow {
+            errs.push(format!(
+                "{id}: `transfer` of the `excess` goes with `when: tag_overflow`"
+            ));
+        }
         for t in s.writes() {
             if !t.is_state() {
                 errs.push(format!(

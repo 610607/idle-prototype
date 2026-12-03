@@ -51,6 +51,8 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("OwnHit", &["effects::act"]),
     ("Tagged", &["effects::add_tag"]),
     ("ShieldBroken", &["effects::take_damage"]),
+    // 加标签放不下时（溢出这类句式听它）。
+    ("TagOverflow", &["effects::add_tag"]),
     ("Clock", &["timed::clock"]),
     ("TagReceived", &["operative::battle_events"]),
     ("TagsConsumed", &["operative::battle_events"]),
