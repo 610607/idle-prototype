@@ -6,9 +6,9 @@ use idle_engine::data::hooks;
 use idle_engine::data::Row;
 use idle_engine::kernel::entity::{EntityId, Place};
 use idle_engine::mech::intent::Command;
-use idle_engine::mech::query;
 use idle_engine::mech::query::{Built, Post};
 use idle_engine::mech::state::Terrain;
+use idle_engine::mech::{operative, query};
 
 const T0: i64 = 1_760_000_000;
 
@@ -250,6 +250,9 @@ fn a_lineup_has_six_places_and_one_column_holds_two() {
         .map(|m| cy.column(cy.operative(*m).unwrap()))
         .collect();
     assert_eq!(columns, vec![Some(0), Some(1), Some(2)]);
+    // A battle unit made from where it stands carries that column.
+    let unit = operative::fielded(cy, cy.operative(members[2]).unwrap());
+    assert_eq!(unit.column, Some(2));
     // The first two stand one behind the other in the first column.
     let (a, b) = (members[0], members[1]);
     let front = query::cell(Row::Front, 0).unwrap();

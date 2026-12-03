@@ -243,6 +243,7 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
         name: op.persona().name.render(),
         icon: class.icon.clone(),
         row: class.row,
+        column: None,
         max_hp: a.hp,
         atk: a.atk,
         def: a.def,
@@ -330,12 +331,13 @@ pub fn growth(op: &Operative) -> Vec<(&'static crate::data::ExpTraitDef, i32)> {
 }
 
 /// The operative as a battle unit where it stands now: its own numbers and what it carries,
-/// in the row its place in the lineup gives.
+/// in the row and column its place in the lineup gives.
 pub fn fielded(cy: &Cycle, op: &Operative) -> UnitSpec {
     let mut u = spec(op, cy.equipment(op));
     if let Some(row) = cy.row(op) {
         u.row = row;
     }
+    u.column = cy.column(op);
     u
 }
 

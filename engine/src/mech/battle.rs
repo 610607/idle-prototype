@@ -54,6 +54,34 @@ use crate::mech::report::{
 // Building enemy specs
 // ---------------------------------------------------------------------------
 
+/// A class as a plain unit with no person behind it, for examples and tests: the class's base
+/// numbers, average attributes, its skills and default orders, no effects.
+pub fn class_unit(class: &str, key: &str) -> UnitSpec {
+    let cl = &content().classes[class];
+    UnitSpec {
+        key: key.into(),
+        def_id: class.into(),
+        name: cl.name.clone(),
+        icon: cl.icon.clone(),
+        row: cl.row,
+        column: None,
+        max_hp: cl.base.hp,
+        atk: cl.base.atk,
+        def: cl.base.def,
+        spd: cl.base.spd,
+        ap: cl.base.ap,
+        pp: cl.base.pp,
+        stats: Stat::flat(55),
+        skills: skills_of(&Probe::plain(class)),
+        orders: crate::data::sentence::orders_of(&cl.gambits),
+        effects: vec![],
+        start_tags: vec![],
+        deploy: Deploy::Field,
+        entity: None,
+        damage: 0,
+    }
+}
+
 /// Turn an enemy content id into a unit at `ring`, scaled by `mult_bp` (attention, modifiers).
 pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
     let c = content();
@@ -89,6 +117,7 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
         name: e.name.clone(),
         icon: e.icon.clone(),
         row: e.row,
+        column: None,
         max_hp: a.hp,
         atk: a.atk,
         def: a.def,
@@ -168,7 +197,8 @@ struct Unit<'a> {
     icon: String,
     side: Side,
     row: Row,
-    slot: u8,
+    /// The column it stands in (`UnitSpec::column`, else its order of entry in its row).
+    column: u16,
     hp: i32,
     max_hp: i32,
     shield: i32,
@@ -226,7 +256,7 @@ impl<'a> Unit<'a> {
         }
     }
 
-    fn from_spec(spec: &'a UnitSpec, side: Side, slot: u8, id: EntityId) -> Unit<'a> {
+    fn from_spec(spec: &'a UnitSpec, side: Side, entry: u16, id: EntityId) -> Unit<'a> {
         let c = content();
         Unit {
             id: spec.entity.unwrap_or(id),
@@ -238,7 +268,7 @@ impl<'a> Unit<'a> {
             icon: spec.icon.clone(),
             side,
             row: spec.row,
-            slot,
+            column: spec.column.unwrap_or(entry),
             hp: (spec.max_hp - spec.damage.max(0)).max(1),
             max_hp: spec.max_hp,
             shield: 0,
@@ -450,11 +480,12 @@ impl<'a> Battle<'a> {
     // ---- setup -------------------------------------------------------------
 
     fn spawn(&mut self, spec: &'a UnitSpec, side: Side) {
+        // Order of entry among the side's units in that row: the column of a unit without one.
         let same_row = self
             .units
             .iter()
             .filter(|u| u.side == side && u.row == spec.row && !u.support)
-            .count() as u8;
+            .count() as u16;
         // Units that are nobody outside the battle get a number from the high band for as long
         // as it lasts.
         let mut u = Unit::from_spec(
@@ -979,7 +1010,7 @@ impl<'a> Battle<'a> {
                 .cmp(&ua.spd)
                 .then_with(|| (ua.side != Side::Ally).cmp(&(ub.side != Side::Ally)))
                 .then_with(|| (ua.row != Row::Front).cmp(&(ub.row != Row::Front)))
-                .then_with(|| ua.slot.cmp(&ub.slot))
+                .then_with(|| ua.column.cmp(&ub.column))
                 .then_with(|| a.cmp(&b))
         });
         order
@@ -1175,7 +1206,7 @@ impl<'a> Battle<'a> {
         let (ux, uy) = (&self.units[x], &self.units[y]);
         (ux.row != Row::Front)
             .cmp(&(uy.row != Row::Front))
-            .then(ux.slot.cmp(&uy.slot))
+            .then(ux.column.cmp(&uy.column))
             .then(x.cmp(&y))
     }
 
@@ -1211,37 +1242,11 @@ mod verbs;
 mod tests {
     use super::*;
 
-    fn ally(class: &str, key: &str) -> UnitSpec {
-        let c = content();
-        let cl = &c.classes[class];
-        UnitSpec {
-            key: key.into(),
-            def_id: class.into(),
-            name: cl.name.clone(),
-            icon: cl.icon.clone(),
-            row: cl.row,
-            max_hp: cl.base.hp,
-            atk: cl.base.atk,
-            def: cl.base.def,
-            spd: cl.base.spd,
-            ap: cl.base.ap,
-            pp: cl.base.pp,
-            stats: Stat::flat(55),
-            skills: skills_of(&Probe::plain(class)),
-            orders: crate::data::sentence::orders_of(&cl.gambits),
-            effects: vec![],
-            start_tags: vec![],
-            deploy: Deploy::Field,
-            entity: None,
-            damage: 0,
-        }
-    }
-
     fn squad() -> Vec<UnitSpec> {
         vec![
-            ally("vanguard", "op:1"),
-            ally("marksman", "op:2"),
-            ally("technician", "op:3"),
+            class_unit("vanguard", "op:1"),
+            class_unit("marksman", "op:2"),
+            class_unit("technician", "op:3"),
         ]
     }
 
@@ -1450,7 +1455,7 @@ mod tests {
     #[test]
     fn conductor_stores_shock_and_passes_it_on() {
         let shock = Tag::named("shock").unwrap();
-        let mut v = ally("vanguard", "op:9");
+        let mut v = class_unit("vanguard", "op:9");
         v.effects.push((
             "conductor".into(),
             Sentence::rule(Switch::Absorb { tag: shock }),
@@ -1519,7 +1524,7 @@ mod tests {
     fn conductive_armor_interrupts() {
         let fortify = Tag::named("fortify").unwrap();
         // Every hit shocks (the 电击操典 doctrine's sentence).
-        let mut v = ally("vanguard", "op:1");
+        let mut v = class_unit("vanguard", "op:1");
         for s in &content().doctrine("shock_drill").unwrap().effects {
             v.effects.push(("test".into(), s.clone()));
         }
@@ -1544,7 +1549,7 @@ mod tests {
     #[test]
     fn damage_formula_matches_amount() {
         let waves = vec![vec![enemy_spec("grey_hound", 1, 10_000)]];
-        let r = simulate(&input(vec![ally("striker", "op:4")], waves, true));
+        let r = simulate(&input(vec![class_unit("striker", "op:4")], waves, true));
         for e in r
             .log
             .iter()

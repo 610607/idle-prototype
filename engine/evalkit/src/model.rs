@@ -127,6 +127,7 @@ pub fn profile() -> Profile {
         name: String::new(),
         icon: String::new(),
         row: idle_engine::data::Row::Front,
+        column: None,
         // A plain front-liner: effects that scale with max HP (erosion) stay realistic.
         max_hp: 150,
         atk: 0,
