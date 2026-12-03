@@ -47,7 +47,7 @@ fn fighter(cycle: &Cycle, op: &Operative, full_hp: bool) -> Option<crate::mech::
         hurt.damage = 0;
         hurt.down = false;
     }
-    crate::mech::routes::entering(&operative::fielded(cycle, op), &hurt)
+    operative::entering(&operative::fielded(cycle, op), &hurt)
 }
 
 /// 战斗沙盘：给定双方直接打一场，出完整战报（逐条日志），不动局面。

@@ -153,10 +153,13 @@ fn gives_all_the_way_down_are_listed() {
         println!("{id}: {}", serde_json::to_string(g).unwrap());
     }
     let ids: Vec<&str> = all.iter().map(|(id, _)| *id).collect();
-    // The overlay's two, and every doctrine (from the faction down to whoever takes the field).
+    // The overlay's two, and every doctrine that hands its people something (from the faction
+    // down to whoever takes the field; 溢出 goes to the foes instead).
     assert!(ids.contains(&"marksman") && ids.contains(&"vanguard"));
     for d in &data::content().doctrines {
-        assert!(ids.contains(&d.id.as_str()), "{}", d.id);
+        let def = data::content().def(&d.id).unwrap();
+        let down = def.gives.iter().any(|g| g.all_the_way_down());
+        assert_eq!(ids.contains(&d.id.as_str()), down, "{}", d.id);
     }
 }
 
@@ -202,4 +205,50 @@ fn a_doctrine_reaches_the_squads_members_and_not_their_items() {
         !from(c.charm).contains(&doctrine),
         "an item does not take the field"
     );
+}
+
+/// 给对手（第 3e 步）：组织持有的条令经对面的队列给每个敌人一条被动，每一波都给；同一条两处
+/// 给来（同一条条令持有两份）只算一次。
+#[test]
+fn the_foes_get_what_is_given_to_the_foes_once_in_every_wave() {
+    use idle_engine::mech::battle::enemy_spec;
+    use idle_engine::mech::query::SQUADS;
+    use idle_engine::mech::report::{BattleInput, BattleKind};
+    let mut c = chain();
+    let foes_gift = data::content()
+        .defs
+        .values()
+        .find(|d| {
+            d.gives
+                .iter()
+                .any(|g| matches!(g.to, idle_engine::data::defs::Toward::Foes(_)))
+        })
+        .map(|d| d.id.clone())
+        .expect("a definition that gives to the foes");
+    c.e.state.cycle.hold_doctrine(&foes_gift);
+    c.e.state.cycle.hold_doctrine(&foes_gift);
+    let store = &c.e.state.cycle.entities;
+    assert_eq!(idle_engine::mech::carry::to_foes(store, SQUADS).len(), 1);
+    let hound = || enemy_spec("grey_hound", 1, 10_000);
+    let mut input = BattleInput {
+        kind: BattleKind::Route,
+        allies: vec![],
+        waves: vec![vec![hound(), hound()], vec![hound()]],
+        ally_tags: vec![],
+        enemy_tags: vec![],
+        scene: vec![],
+        mend: vec![],
+        defense: false,
+        record: false,
+    };
+    let before: Vec<usize> = input
+        .waves
+        .iter()
+        .flatten()
+        .map(|u| u.effects.len())
+        .collect();
+    idle_engine::mech::attrs::hand_to_foes(store, &mut input, SQUADS);
+    for (u, n) in input.waves.iter().flatten().zip(before) {
+        assert_eq!(u.effects.len(), n + 1, "every foe of every wave, once");
+    }
 }

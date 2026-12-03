@@ -1,0 +1,20 @@
+{
+  "classes": [
+    {
+      "id": "rider",
+      "icon": "class-marksman",
+      "side": "city",
+      "tags": ["living"],
+      "row": "back",
+      "base": {"hp": 60, "atk": 12, "def": 4, "spd": 9, "ap": 1, "pp": 1},
+      "atk_stat": "dex",
+      "skills": ["snap_shot"],
+      "gambits": [
+        {"if": {"t": "always"}, "do": {"t": "skill", "skill": "snap_shot"}, "target": "default"}
+      ]
+    }
+  ],
+  "equipment": [
+    {"id": "rider", "icon": "equip-fork", "rarity": 1, "effects": []}
+  ]
+}

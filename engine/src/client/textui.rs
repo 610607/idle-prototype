@@ -103,6 +103,8 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Retire { .. }
         | Command::SetPriority { .. }
         | Command::SetGambits { .. }
+        // Fitting a person to another: rare, by JSON (the panel shows where everyone is).
+        | Command::Fit { .. }
         | Command::Seal { .. }
         | Command::Lock { .. }
         | Command::Carry { .. }
@@ -138,6 +140,7 @@ pub fn samples() -> Vec<Command> {
             op: 2,
             slot: 1,
         },
+        Command::Fit { host: 1, op: 2 },
         Command::Assault { squad: 4 },
         Command::Garrison {
             op: 2,
@@ -846,6 +849,28 @@ fn op_line(o: &OpView, own: bool) -> String {
         })
         .collect();
     out.push(t!("cli.op.skills", list = none_or(&skills, &sep)));
+    // 别处给的（`mech::carry`）：生效的标签和被动，各自从哪来。
+    if !o.given.is_empty() {
+        let given: Vec<String> = o
+            .given
+            .iter()
+            .map(|g| {
+                let from = g.from.name.clone();
+                match (&g.cat, g.tag) {
+                    (Some(cat), _) => t!("cli.op.given_cat", from = from, cat = cat),
+                    (None, Some(tag)) => {
+                        t!("cli.op.given_tag", from = from, n = g.n, tag = tag.said())
+                    }
+                    (None, None) => t!(
+                        "cli.op.given_passive",
+                        from = from,
+                        rw = rw(&g.reads, &g.writes)
+                    ),
+                }
+            })
+            .collect();
+        out.push(t!("cli.op.given", list = given.join(&sep)));
+    }
     if let Some(h) = &o.health.heal {
         let steps: Vec<String> = h
             .steps

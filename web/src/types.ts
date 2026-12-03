@@ -162,7 +162,7 @@ export interface Gambit {
   on: boolean;
 }
 
-export type Assignment = { t: 'idle' } | { t: 'squad'; squad: number } | { t: 'garrison'; tile: number };
+export type Assignment = { t: 'idle' } | { t: 'squad'; squad: number } | { t: 'garrison'; tile: number } | { t: 'fitted'; host: number };
 
 export interface OpView {
   /** 引用：这名队员；职阶；特别队员（是的话）。 */
@@ -195,6 +195,20 @@ export interface OpView {
   carry_cap: number;
   reads: Tag[];
   writes: Tag[];
+  /** 别处给的、实际带着的（engine/src/client/view.rs GivenView），各带来源。 */
+  given?: GivenView[];
+}
+
+/** engine/src/client/view.rs GivenView: one thing given from elsewhere, and where it comes from. */
+export interface GivenView {
+  from: Ref;
+  way: 'below' | 'above' | 'beside' | 'foes';
+  cat?: string;
+  tag?: Tag;
+  n?: number;
+  passive?: boolean;
+  reads?: Tag[];
+  writes?: Tag[];
 }
 
 /** engine/src/client/view.rs HealthView: current health, and the heal preview once healing is open. */
@@ -1493,6 +1507,7 @@ export type Command =
   | { cmd: 'assault'; squad: number }
   | { cmd: 'set_squad'; squad: number; members: number[] }
   | { cmd: 'arrange'; squad: number; op: number; slot: number }
+  | { cmd: 'fit'; host: number; op: number }
   | { cmd: 'garrison'; op: number; tile: number | null }
   | { cmd: 'claim'; tile: number; garrison?: number }
   | { cmd: 'build'; tile: number; facility: string | null }

@@ -122,6 +122,7 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
       </div>
       <div className="op-tab-body" role="tabpanel" hidden={cur !== 'skills'}>
         <OpSkills o={o} />
+        <OpGiven o={o} />
         {shows(view, 'gambits') ? <GambitEditor o={o} /> : null}
       </div>
       <div className="op-tab-body" role="tabpanel" hidden={cur !== 'traits'}>
@@ -187,6 +188,7 @@ export function OpDetail({ o }: { o: OpView }) {
       <OpStats o={o} />
       <OpTraits o={o} />
       <OpSkills o={o} />
+      <OpGiven o={o} />
     </>
   );
 }
@@ -264,6 +266,28 @@ function OpTraits({ o }: { o: OpView }) {
               <Said text={gr.hint} segs={gr.hint_segs} />
             </div>
             <Bar value={gr.have} max={gr.need} tone="warn" />
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/** 别处给的：生效的标签和被动，各自从哪来（装着的东西、条令、同层的人）。 */
+function OpGiven({ o }: { o: OpView }) {
+  if (!o.given?.length) return null;
+  return (
+    <Section title={t('sheets.op.given')} icon="skill" tone="rust">
+      <div className="stack" style={{ gap: 6 }}>
+        {o.given.map((g, k) => (
+          <div key={k} className="row wrap" style={{ gap: 6 }}>
+            <span className="small muted">{t(`sheets.op.given_way.${g.way}`)}</span>
+            <RefChip r={g.from} />
+            {g.tag ? <TagChip tag={g.tag} n={g.n} /> : null}
+            {g.cat ? <span className="chip">{g.cat}</span> : null}
+            {g.passive ? <span className="chip">{t('sheets.op.given_passive')}</span> : null}
+            <span className="grow" />
+            {g.passive ? <TagIO reads={g.reads ?? []} writes={g.writes ?? []} /> : null}
           </div>
         ))}
       </div>

@@ -596,6 +596,9 @@ pub struct ClassDef {
     pub name: String,
     pub icon: String,
     pub side: String,
+    /// 类别标签（定义的 `tags`，比如活体 `living`），除了队员和阵营以外的。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     pub row: Row,
     pub base: BaseStats,
     pub atk_stat: Stat,
@@ -2259,6 +2262,7 @@ fn load() -> Content {
     if let Some(o) = OVERLAY.get() {
         shared.extend(o.classes.iter().map(|x| x.id.clone()));
         shared.extend(o.facilities.iter().map(|x| x.id.clone()));
+        shared.extend(o.equipment.iter().map(|x| x.id.clone()));
         classes.extend(o.classes.iter().cloned());
         facilities.extend(o.facilities.iter().cloned());
     }
@@ -2831,15 +2835,11 @@ pub fn validate() -> Vec<String> {
                 .values()
                 .flat_map(|t| t.effects.iter().map(move |e| (&t.id, e))),
         )
+        // What equipment and doctrines give away (their JSON `effects` are read into it).
         .chain(
-            c.equipment
-                .iter()
-                .flat_map(|x| x.effects.iter().map(move |e| (&x.id, e))),
-        )
-        .chain(
-            c.doctrines
-                .iter()
-                .flat_map(|x| x.effects.iter().map(move |e| (&x.id, e))),
+            c.defs
+                .values()
+                .flat_map(|d| d.given_passives().map(move |e| (&d.id, e))),
         )
         .chain(
             c.facilities

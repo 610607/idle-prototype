@@ -70,6 +70,10 @@ pub struct UnitSpec {
     /// starts at `max_hp - damage`, at least 1. Applied after every bonus to `max_hp`.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub damage: i32,
+    /// 槽里带来的单位：装在它身上、能出战的东西（按槽的顺序）。它们没有自己的回合：宿主的
+    /// 行动循环结束后各跑一遍，花自己的点数；选不到、不算“全体队员”；宿主倒下就停。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fitted: Vec<UnitSpec>,
 }
 
 impl UnitSpec {
@@ -352,6 +356,9 @@ pub struct SnapUnit {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UnitReport {
+    /// The unit whose slot it rode in (its key), when it rode in one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
     /// The entity this unit was (see `UnitSpec::entity`). Not kept in saved reports: whoever
     /// settles a fight reads it from the report it just got.
     #[serde(skip)]

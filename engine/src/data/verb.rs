@@ -28,6 +28,7 @@
 //! （[`Modifier`]、[`Switch`]）：它们不执行，由用到它的规则去读。
 
 use super::condition::Qty;
+pub use super::defs::Toward;
 use super::event::EventKind;
 use super::{RowId, Stat, Tag, TagBonus};
 use serde::{Deserialize, Serialize};
@@ -129,19 +130,20 @@ pub enum Outcome {
         #[serde(default, skip_serializing_if = "Rel::is_main")]
         to: Rel,
     },
-    /// 把主对象身上的标签层数转给同一方的别人：移走（`mode: move`）还是复制（`copy`）；多少
+    /// 把主对象身上的标签层数转给别人：移走（`mode: move`）还是复制（`copy`）；多少
     /// （`amount`：`excess` 事件里放不下的层数，`all` 全部，`{"fixed": n}`）；哪个标签（不写
-    /// 是事件里的）；给谁（`to: peers`，和主对象同一方、还站着的其他人）、怎么挑（`pick`：
-    /// `fewest` 这个标签最少的，`adjacent`、`same_column` 先限挨着主对象、和它同一列的再挑
-    /// 最少的；同样少按默认的目标次序）；`skip_full` 已经满了的不挑；落下后还放不下的，
-    /// `spill` 让它再溢（发它自己的“加过了上限”），不写就丢掉。被转到的人不起反应表。
+    /// 是事件里的）；给谁（`to`，和给出的“往哪传”同一套写法，从主对象数：`{"peers": "all"}`
+    /// 同一方站着的其他人，`"adjacent"`、`"same_column"` 挨着它、和它同一列的；`{"up": 1}`
+    /// 它的宿主；`{"down": {"n": 1}}` 它槽里的；`{"side": {"with": "living"}}` 它这一方的
+    /// 全体，连槽里的，可按类别标签筛），在里面挑这个标签最少的（同样少按默认的目标次序）；
+    /// `skip_full` 已经满了的不挑；落下后还放不下的，`spill` 让它再溢（发它自己的“加过了上
+    /// 限”），不写就丢掉。被转到的人不起反应表。
     Transfer {
         mode: TransferMode,
         amount: Amount,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tag: Option<Tag>,
-        to: Among,
-        pick: Pick,
+        to: Toward,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         skip_full: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -280,26 +282,6 @@ pub enum Amount {
     All,
     /// 固定几层（主对象身上不够就转它有的）。
     Fixed(i32),
-}
-
-/// `transfer` 在谁里面挑。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Among {
-    /// 同层：和主对象同一方、还站着的其他人。
-    Peers,
-}
-
-/// `transfer` 怎么挑一个人。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Pick {
-    /// 这个标签层数最少的。
-    Fewest,
-    /// 挨着主对象站的人里最少的。
-    Adjacent,
-    /// 和主对象同一列的人里最少的。
-    SameColumn,
 }
 
 /// 按比例的量是谁的什么。
@@ -477,8 +459,16 @@ impl Outcome {
                 "only the battle events reaction skills answer can be sent",
             ),
             Outcome::Transfer {
-                mode, amount, tag, ..
+                mode,
+                amount,
+                tag,
+                to,
+                ..
             } => {
+                bad(
+                    matches!(to, Toward::Space(_) | Toward::Foes(_)),
+                    "a transfer goes to someone in this fight on this side",
+                );
                 bad(
                     *amount == Amount::Excess && tag.is_some(),
                     "`excess` is the event's tag: leave `tag` out",
@@ -576,8 +566,7 @@ mod tests {
                 mode: TransferMode::Move,
                 amount: Amount::Excess,
                 tag: None,
-                to: Among::Peers,
-                pick: Pick::Fewest,
+                to: Toward::Peers(crate::data::defs::PeerPick::All),
                 skip_full: true,
                 spill: true,
             },
@@ -635,7 +624,7 @@ mod tests {
         assert!(parse(r#"[{"verb": "emit", "event": "clock"}]"#).is_err());
         let transfer = |rest: &str| {
             parse(&format!(
-                r#"[{{"verb": "transfer", "to": "peers", "pick": "fewest", {rest}}}]"#
+                r#"[{{"verb": "transfer", "to": {{"peers": "all"}}, {rest}}}]"#
             ))
         };
         assert!(transfer(r#""mode": "move", "amount": "excess""#).is_ok());

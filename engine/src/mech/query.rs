@@ -33,8 +33,16 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Post {
     Idle,
-    Squad { squad: u32 },
-    Garrison { tile: u16 },
+    Squad {
+        squad: u32,
+    },
+    Garrison {
+        tile: u16,
+    },
+    /// 装在另一名队员身上（在它的装备槽里），随它出征、守城。
+    Fitted {
+        host: u32,
+    },
 }
 
 /// What stands on a tile.
@@ -773,9 +781,42 @@ impl Cycle {
             Post::Garrison { tile }
         } else if let Some(squad) = self.squad_of(op) {
             Post::Squad { squad }
+        } else if let Some(host) = self.host_of(op) {
+            Post::Fitted { host }
         } else {
             Post::Idle
         }
+    }
+
+    /// The operative whose gear slot `op` rides in, if it rides in one.
+    pub fn host_of(&self, op: &Operative) -> Option<u32> {
+        let c = self.entities.container(op.at?.container)?;
+        if c.role != role::GEAR {
+            return None;
+        }
+        self.operative(c.owner?.0).map(|h| h.id.0)
+    }
+
+    /// `op` and everyone riding on it, level by level.
+    pub fn carried_ops(&self, op: &Operative) -> Vec<u32> {
+        let mut out = vec![op.id.0];
+        for r in self.riders(op) {
+            if let Some(o) = self.operative(r) {
+                out.extend(self.carried_ops(o));
+            }
+        }
+        out
+    }
+
+    /// The operatives riding in `op`'s gear slots, slot by slot (not what rides in theirs).
+    pub fn riders(&self, op: &Operative) -> Vec<u32> {
+        let Some(gear) = op.state.gear else {
+            return vec![];
+        };
+        self.entities
+            .within(gear)
+            .filter_map(|(_, e)| self.operative(e.0).map(|o| o.id.0))
+            .collect()
     }
 
     /// The equipment an operative carries (by item id).
@@ -897,6 +938,11 @@ impl Cycle {
         for s in squads {
             self.add_squad(s);
         }
+    }
+
+    /// What entity `id` carries from elsewhere, with where each comes from (`mech::carry`).
+    pub fn received(&self, id: EntityId) -> Vec<crate::mech::carry::Carried<'static>> {
+        crate::mech::carry::received(&self.entities, id)
     }
 
     /// A squad's members with the slots they stand in, in slot order.
@@ -1160,11 +1206,78 @@ impl Cycle {
         }
     }
 
-    /// Take off what an operative carries: it goes to the end of the stash.
+    /// Take off what an operative carries: an item goes to the end of the stash, someone who
+    /// rode in the slot to the bench.
     pub fn unequip(&mut self, op: u32) {
         if let Some(old) = self.operative(op).and_then(|o| self.worn(o)) {
-            self.append(STASH, old);
+            self.put_aside(old);
         }
+    }
+
+    /// Where something taken off goes: a person to the bench, a thing to the end of the stash.
+    fn put_aside(&mut self, id: EntityId) {
+        if self.operative(id.0).is_some() {
+            self.bench(id.0);
+        } else {
+            self.append(STASH, id);
+        }
+    }
+
+    /// The gear container of `owner`, opened on first use if `item` fits it (`gear_fits`).
+    fn gear_for(&mut self, owner: EntityId, item: EntityId) -> Option<ContainerId> {
+        let o = self.entities.get(owner)?;
+        if let Some(g) = o.state.gear {
+            return Some(g);
+        }
+        let slots = content().def(&o.def).map_or(0, |d| d.gear_slots());
+        if !gear_fits(&self.entities, self.entities.get(item)?, owner) {
+            return None;
+        }
+        let gear = self
+            .entities
+            .open(Some(owner), role::GEAR, Shape::Slots(slots as u16));
+        self.entities.get_mut(owner).unwrap().state.gear = Some(gear);
+        Some(gear)
+    }
+
+    /// Put roster member `op` in `host`'s gear slot (it has to be something that can be fitted:
+    /// `gear_fits`), out of its squad or garrison or off the bench; whatever was in the slot is
+    /// taken off (`put_aside`). Never someone into their own slot or into something riding on
+    /// them. A rejected move changes nothing.
+    pub fn ride(&mut self, host: u32, op: u32) -> bool {
+        let (Some(h), Some(_)) = (self.operative(host), self.operative(op)) else {
+            return false;
+        };
+        // Not into itself, nor into what rides on it (the chain up from the host).
+        let mut x = Some(h);
+        while let Some(o) = x {
+            if o.id.0 == op {
+                return false;
+            }
+            x = self.host_of(o).and_then(|y| self.operative(y));
+        }
+        let (owner, rider) = (EntityId(host), EntityId(op));
+        let Some(gear) = self.gear_for(owner, rider) else {
+            return false;
+        };
+        let to = Place {
+            container: gear,
+            slot: Some(0),
+        };
+        let old = self.entities.in_slot(gear, 0);
+        if let Some(old) = old {
+            self.entities.take(old);
+        }
+        if !self.place(rider, to) {
+            if let Some(old) = old {
+                self.entities.place(old, to);
+            }
+            return false;
+        }
+        if let Some(old) = old {
+            self.put_aside(old);
+        }
+        true
     }
 
     /// Equip an item from the stash, returning the previous one to the end of the stash.
@@ -1178,32 +1291,20 @@ impl Cycle {
             return true;
         };
         let owner = person.id;
-        let slot = person.state.gear;
-        let slots = content().def(&person.def).map_or(0, |d| d.gear_slots());
         let Some(e) = self.entities.get(item) else {
             return false;
         };
         if !e.at.is_some_and(|at| at.container == STASH) {
             return false;
         }
-        let gear = match slot {
-            Some(gear) => gear,
-            None => {
-                if !gear_fits(&self.entities, e, owner) {
-                    return false;
-                }
-                let gear = self
-                    .entities
-                    .open(Some(owner), role::GEAR, Shape::Slots(slots as u16));
-                self.entities.get_mut(owner).unwrap().state.gear = Some(gear);
-                gear
-            }
+        let Some(gear) = self.gear_for(owner, item) else {
+            return false;
         };
         if let Some(old) = self.entities.in_slot(gear, 0) {
             if !self.swap(old, item) {
                 return false;
             }
-            self.append(STASH, old);
+            self.put_aside(old);
             return true;
         }
         self.place(
