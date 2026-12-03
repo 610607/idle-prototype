@@ -685,9 +685,13 @@ function TodoLine() {
   const todos = view.pace ? every : blocks;
   const [all, setAll] = useState(false);
   const [folded, setFolded] = useState(hintFolded);
+  // A hint that comes while the line is folded keeps its "new" tag (and the line) until the player
+  // unfolds it: they may not be looking when it comes. Unfolded, the tag only lights up for a while.
+  const [unseen, setUnseen] = useState<string | null>(null);
   const fold = (next: boolean) => {
     saveHintFolded(next);
     setFolded(next);
+    if (!next) setUnseen(null);
   };
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {
@@ -697,7 +701,11 @@ function TodoLine() {
     if (todos.length < 2) setAll(false);
   }, [todos.length]);
   const hint = view.chapter_end ? null : (view.hint ?? last);
-  const fresh = !!hint && now - hint.t < HINT_FRESH_SECS;
+  const hintKey = hint ? `${hint.t}:${hint.text}` : null;
+  useEffect(() => {
+    if (folded && hint && now - hint.t < HINT_FRESH_SECS) setUnseen(hintKey);
+  }, [hintKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = !!hint && (now - hint.t < HINT_FRESH_SECS || (folded && unseen === hintKey));
   const row = (x: Todo) => (
     <button key={x.key} className={'todo ' + x.tone + (x.level ? ' lv-' + x.level : '')} {...softDisabled(x.disabled, x.go)} title={x.title}>
       <Icon id={x.icon} size={16} />
@@ -711,7 +719,7 @@ function TodoLine() {
       {hint && (fresh || !first || view.pace) ? (
         // Folded, it stays folded when a new hint comes (only the tag says so); a tap on it unfolds.
         <div
-          key={`${hint.t}:${hint.text}`}
+          key={hintKey!}
           className={'line hint' + (fresh ? ' fresh' : '') + (folded ? ' folded' : '')}
           role="status"
           onClick={folded ? () => fold(false) : undefined}
