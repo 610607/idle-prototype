@@ -352,13 +352,11 @@ impl Give {
                     errs.push("gives: stacks are a stacking state tag and at least one".into());
                 }
             }
+            // The giving has no condition (5.4 rule 5: nothing in `Give` says when); the passive
+            // keeps its own moment and test, as it would on its holder.
             Gift::Passive(s) => {
-                if !s.conds.is_empty() {
-                    errs.push("gives: a passive given away carries no condition".into());
-                }
-                if s.cost != super::sentence::Cost::default()
-                    || s.when == super::sentence::When::Ordered
-                {
+                // 无消耗: no points spent (a limit per round is not a cost).
+                if s.cost.ap != 0 || s.cost.pp != 0 || s.when == super::sentence::When::Ordered {
                     errs.push("gives: only a passive that costs nothing is given".into());
                 }
             }
@@ -369,6 +367,14 @@ impl Give {
             }
         }
         errs
+    }
+
+    /// 给出的是一条被动时，是哪一条。
+    pub fn passive(&self) -> Option<&super::sentence::Sentence> {
+        match &self.give {
+            Gift::Passive(s) => Some(s),
+            _ => None,
+        }
     }
 
     /// “向下到头”：给到它下面的每一层（内容表里单列，便于审）。
@@ -446,6 +452,12 @@ impl EntityDef {
 
     pub fn has_tag(&self, tag: &str) -> bool {
         self.tags.iter().any(|t| t == tag)
+    }
+
+    /// The passives it gives away, in the order written (what it does for whoever it reaches;
+    /// `mech::carry` says who that is).
+    pub fn given_passives(&self) -> impl Iterator<Item = &super::sentence::Sentence> {
+        self.gives.iter().filter_map(Give::passive)
     }
 
     /// Its own skills: the content of its skill slots, slot by slot. What it gets from things
@@ -611,19 +623,40 @@ pub fn housing() -> EntityDef {
 
 pub fn of_equip(e: &EquipDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut d = EntityDef::new(&e.id, &e.icon, tags(&[cat::EQUIPMENT]));
-    d.gives = e.gives.clone();
     d.fitting = Some(Fitting {});
     d.slots = skill_slots(&e.skills, reactive);
-    d.effects = e.effects.clone();
+    // What it does is given to its host, one level up (默认不给: only what is written passes).
+    d.gives = e
+        .effects
+        .iter()
+        .map(|s| Give {
+            give: Gift::Passive(s.clone()),
+            to: Toward::Up(Reach::Steps(1)),
+        })
+        .chain(e.gives.iter().cloned())
+        .collect();
     d
 }
 
 pub fn of_doctrine(x: &DoctrineDef) -> EntityDef {
     let mut d = EntityDef::new(&x.id, &x.icon, tags(&[cat::DOCTRINE]));
-    d.gives = x.gives.clone();
-    // 学说现在挂在阵营上（对全体己方生效）；挪到小队是阶段 4 的事。
+    // 学说挂在组织上：给组织名下每一个能上场出战的（挪到小队是阶段 4 的事）。
     d.fitting = Some(Fitting {});
-    d.effects = x.effects.clone();
+    d.gives = x
+        .effects
+        .iter()
+        .map(|s| Give {
+            give: Gift::Passive(s.clone()),
+            to: Toward::Down(Down {
+                from: 1,
+                n: Reach::End(End::End),
+                slot: None,
+                with: None,
+                fighters: true,
+            }),
+        })
+        .chain(x.gives.iter().cloned())
+        .collect();
     d
 }
 

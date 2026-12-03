@@ -223,6 +223,24 @@ pub fn fresh_store() -> Store<State> {
     s
 }
 
+/// A store with nothing but `doctrines` held (in that order): what the faction hands down when
+/// a doctrine is measured with no game behind it (evalkit).
+pub fn store_holding(doctrines: &[&str]) -> Store<State> {
+    let mut s = fresh_store();
+    for (k, d) in doctrines.iter().enumerate() {
+        let id = EntityId(HIGH + k as u32);
+        s.insert(Entity::new(id, *d, State::default()));
+        s.place(
+            id,
+            Place {
+                container: SHELF,
+                slot: Some(k as u16),
+            },
+        );
+    }
+    s
+}
+
 /// Whether entity `id` may be put at `to` in this store: the position is free (`rules::place`) and
 /// the container takes that kind of thing ([`takes`]).
 fn fits_in(store: &Store<State>, id: EntityId, to: Place) -> bool {

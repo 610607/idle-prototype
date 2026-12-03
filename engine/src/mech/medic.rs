@@ -46,7 +46,11 @@ pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
         defense: false,
         record: false,
     };
-    crate::mech::doctrine::apply(state.cycle.doctrines(), &mut input);
+    crate::mech::attrs::hand_down(
+        &state.cycle.entities,
+        &mut input,
+        crate::mech::query::SQUADS,
+    );
     crate::mech::armory::apply(&state.cycle.armory, &mut input);
     input.allies[0].max_hp.max(1)
 }

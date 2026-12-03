@@ -345,7 +345,7 @@ fn doctrine(id: &str, spot: Spot) -> Option<Thing<'static>> {
             id: d.id.clone(),
             spot,
         },
-        rules: d.effects.iter().collect(),
+        rules: content().def(id)?.given_passives().collect(),
     })
 }
 
@@ -357,7 +357,9 @@ fn item(id: &str, spot: Spot) -> Option<Thing<'static>> {
             id: d.id.clone(),
             spot,
         },
-        rules: d.effects.iter().collect(),
+        rules: crate::mech::carry::fitted_passives(&[id])
+            .map(|(_, s)| s)
+            .collect(),
     })
 }
 
@@ -932,7 +934,11 @@ pub fn unmet(state: &GameState, squad: u32, id: &str) -> Option<Unmet> {
             l.is_empty() && some
         })
     };
-    let adds = d.effects.iter().any(adds_to_reactions);
+    let given: Vec<&Sentence> = content()
+        .def(&d.id)
+        .map(|x| x.given_passives().collect())
+        .unwrap_or_default();
+    let adds = given.iter().any(|s| adds_to_reactions(s));
     // 我方能往敌人身上挂的标签（“要先有”的满足了才算）。
     let ours = pool.ours.iter().any(|g| usable(g, &pool.on_foes, &w.taken));
     if adds {
@@ -941,7 +947,7 @@ pub fn unmet(state: &GameState, squad: u32, id: &str) -> Option<Unmet> {
         }
         return (!formed()).then_some(Unmet::Pair);
     }
-    let reads: BTreeSet<Tag> = d.effects.iter().flat_map(foe_reads).collect();
+    let reads: BTreeSet<Tag> = given.iter().flat_map(|s| foe_reads(s)).collect();
     if reads.is_empty() {
         return None;
     }
@@ -1031,8 +1037,9 @@ mod tests {
             .doctrines
             .iter()
             .find(|d| {
-                d.effects
-                    .iter()
+                c.def(&d.id)
+                    .unwrap()
+                    .given_passives()
                     .any(|e| e.does(|o| matches!(o, Outcome::Switch(Switch::OpenRow { .. }))))
             })
             .unwrap()

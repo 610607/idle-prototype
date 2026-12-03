@@ -105,7 +105,13 @@ fn score(specs: &[UnitSpec], doctrine: Option<&str>, pool: &[Vec<synergy::Enc>])
                 record: false,
             };
             if let Some(d) = doctrine {
-                idle_engine::mech::doctrine::apply(&[d.to_string()], &mut input);
+                // Held by a faction with nothing else: what it hands a squad's members.
+                let store = idle_engine::mech::query::store_holding(&[d]);
+                idle_engine::mech::attrs::hand_down(
+                    &store,
+                    &mut input,
+                    idle_engine::mech::query::SQUADS,
+                );
             }
             if battle::simulate(&input).won() {
                 wins += 1;

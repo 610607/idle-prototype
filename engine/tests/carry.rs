@@ -153,5 +153,53 @@ fn gives_all_the_way_down_are_listed() {
         println!("{id}: {}", serde_json::to_string(g).unwrap());
     }
     let ids: Vec<&str> = all.iter().map(|(id, _)| *id).collect();
-    assert_eq!(ids, vec!["marksman", "vanguard"]);
+    // The overlay's two, and every doctrine (from the faction down to whoever takes the field).
+    assert!(ids.contains(&"marksman") && ids.contains(&"vanguard"));
+    for d in &data::content().doctrines {
+        assert!(ids.contains(&d.id.as_str()), "{}", d.id);
+    }
+}
+
+/// 默认不给（5.4 第 1 条）：一件只有自己的句式、没写给出的装备，对宿主没有任何效果。
+#[test]
+fn an_item_that_gives_nothing_does_nothing_for_its_host() {
+    use idle_engine::mech::operative;
+    let mut c = chain();
+    let own = data::content().def("own_charm").unwrap();
+    assert!(!own.effects.is_empty() && own.gives.is_empty());
+    let before = {
+        let o = c.e.state.op(c.mate.0).unwrap();
+        let s = operative::spec(o, c.e.state.cycle.equipment(o));
+        (s.max_hp, s.atk, s.def, s.spd, s.pp, s.effects.len())
+    };
+    c.e.state.cycle.stash("own_charm");
+    stash::equip(&mut c.e.state, c.mate.0, Some("own_charm")).unwrap();
+    let o = c.e.state.op(c.mate.0).unwrap();
+    assert_eq!(c.e.state.cycle.equipment(o), Some("own_charm"));
+    let s = operative::spec(o, c.e.state.cycle.equipment(o));
+    assert_eq!(
+        (s.max_hp, s.atk, s.def, s.spd, s.pp, s.effects.len()),
+        before
+    );
+}
+
+/// 条令从组织向下到头、只给能上场出战的：小队里的人收到，装备收不到。
+#[test]
+fn a_doctrine_reaches_the_squads_members_and_not_their_items() {
+    let mut c = chain();
+    let d = data::content().doctrines[0].id.clone();
+    let doctrine = c.e.state.cycle.hold_doctrine(&d);
+    let from = |id: EntityId| -> Vec<EntityId> {
+        received(&c.e.state.cycle.entities, id)
+            .iter()
+            .filter(|x| matches!(x.gift, Gift::Passive(_)))
+            .map(|x| x.from)
+            .collect()
+    };
+    assert!(from(c.host).contains(&doctrine));
+    assert!(from(c.mate).contains(&doctrine));
+    assert!(
+        !from(c.charm).contains(&doctrine),
+        "an item does not take the field"
+    );
 }

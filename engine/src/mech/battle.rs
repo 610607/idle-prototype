@@ -1529,7 +1529,7 @@ mod tests {
         let fortify = Tag::named("fortify").unwrap();
         // Every hit shocks (the 电击操典 doctrine's sentence).
         let mut v = class_unit("vanguard", "op:1");
-        for s in &content().doctrine("shock_drill").unwrap().effects {
+        for s in content().def("shock_drill").unwrap().given_passives() {
             v.effects.push(("test".into(), s.clone()));
         }
         let mut inp = input(

@@ -937,9 +937,8 @@ const HAND_DISPATCHES: u32 = 5;
 /// A doctrine that opens a second-stage row of the reaction table (`switch open_row`).
 fn adds_row(id: &str) -> bool {
     use idle_engine::data::sentence::{Outcome, Switch};
-    idle_engine::data::content().doctrine(id).is_some_and(|d| {
-        d.effects
-            .iter()
+    idle_engine::data::content().def(id).is_some_and(|d| {
+        d.given_passives()
             .any(|s| s.does(|o| matches!(o, Outcome::Switch(Switch::OpenRow { .. }))))
     })
 }

@@ -23,11 +23,23 @@ use crate::mech::state::State;
 use crate::rules::place::{down, up};
 use std::sync::OnceLock;
 
-/// 一样收到的东西和它的来源（给出它的那个实体）。
+/// 一样收到的东西、它的来源（给出它的那个实体）和从哪个方向来。
 #[derive(Clone, Debug, PartialEq)]
 pub struct Carried<'a> {
     pub gift: &'a Gift,
     pub from: EntityId,
+    pub dir: Dir,
+}
+
+/// 从哪个方向传来。
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Dir {
+    /// 从下面（装在它身上的）向上传来。
+    Below,
+    /// 从上面（它所在的容器链上）向下传来。
+    Above,
+    /// 同一个容器里的旁边给的。
+    Beside,
 }
 
 /// 实体 `id` 名下有哪些容器（往下走的时候用）：组织的学说栏、领地和小队，小队的队列，格子的
@@ -114,6 +126,7 @@ fn from_below(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>
                 out.push(Carried {
                     gift: &g.give,
                     from: src,
+                    dir: Dir::Below,
                 });
             }
         }
@@ -123,15 +136,32 @@ fn from_below(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>
 /// 从上面传下来的：`id` 往上第 `d` 层的那一个，是某个来源“向下”的起点（来源自己，或来源往上
 /// `from` 层），`d` 在范围里，限定也对得上。先近后远。
 fn from_above(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>>) {
+    let at = store.get(id).and_then(|e| e.at).map(|p| p.container);
+    above(store, Some(id), def_of(store, id), at, out);
+}
+
+/// [`from_above`] for something of definition `me` standing in container `at` (`id`: the entity,
+/// when it is one; a source never gives to itself).
+fn above(
+    store: &Store<State>,
+    id: Option<EntityId>,
+    me: Option<&EntityDef>,
+    at: Option<ContainerId>,
+    out: &mut Vec<Carried<'static>>,
+) {
     let Some(max_from) = reach().down_from else {
         return;
     };
-    let me = def_of(store, id);
-    let my_slot = store
-        .get(id)
-        .and_then(|e| e.at)
-        .and_then(|p| slot_kind(store, p.container));
-    for (start, d) in up(store, id, None) {
+    let Some(owner) = at.and_then(|c| store.container(c)).and_then(|c| c.owner) else {
+        return;
+    };
+    let my_slot = at.and_then(|c| slot_kind(store, c));
+    let chain = std::iter::once((owner, 1)).chain(
+        up(store, owner, None)
+            .into_iter()
+            .map(|(e, d)| (e, d.saturating_add(1))),
+    );
+    for (start, d) in chain {
         // The sources that start here: itself, and what is `k` levels below it.
         let mut sources: Vec<(EntityId, u8)> = vec![(start, 0)];
         if max_from > 0 {
@@ -142,7 +172,7 @@ fn from_above(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>
             );
         }
         for (src, k) in sources {
-            if src == id {
+            if Some(src) == id {
                 continue;
             }
             let Some(def) = def_of(store, src) else {
@@ -167,11 +197,53 @@ fn from_above(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>
                     out.push(Carried {
                         gift: &g.give,
                         from: src,
+                        dir: Dir::Above,
                     });
                 }
             }
         }
     }
+}
+
+/// What `id` (or, for a unit that is nobody outside a battle, something of definition `def`) gets
+/// from above when it stands in container `at` — where it is, or where it is measured as if it
+/// stood (the militia and the HQ guard stand for the tile they defend; `medic::max_hp` is “in a
+/// route fight”).
+pub fn from_above_at(
+    store: &Store<State>,
+    id: Option<EntityId>,
+    def: &str,
+    at: ContainerId,
+) -> Vec<Carried<'static>> {
+    let mut out = Vec::new();
+    above(store, id, content().def(def), Some(at), &mut out);
+    once(out)
+}
+
+/// What things of definitions `fitted` give one level up, as if they sat in a slot of whoever is
+/// asked about (a what-if with no table behind it: the attribute pipeline's `Probe`, a preview
+/// trying an item nobody has), with the definition each comes from. The same rule as the chain:
+/// only what reaches one level up.
+pub fn fitted<'a>(fitted: &'a [&'a str]) -> impl Iterator<Item = (&'a str, &'static Gift)> + 'a {
+    fitted
+        .iter()
+        .filter_map(|x| content().def(x).map(|d| (*x, d)))
+        .flat_map(|(x, d)| {
+            d.gives
+                .iter()
+                .filter(|g| matches!(&g.to, Toward::Up(r) if r.covers(1)))
+                .map(move |g| (x, &g.give))
+        })
+}
+
+/// The passives among [`fitted`], with the definition each comes from.
+pub fn fitted_passives<'a>(
+    items: &'a [&'a str],
+) -> impl Iterator<Item = (&'a str, &'static crate::data::sentence::Sentence)> + 'a {
+    fitted(items).filter_map(|(x, g)| match g {
+        Gift::Passive(s) => Some((x, s)),
+        _ => None,
+    })
 }
 
 /// 从旁边给的：同一个容器里的来源“同层”给的（队列里可限挨着站、同一列）。
@@ -207,6 +279,7 @@ fn from_beside(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static
                 out.push(Carried {
                     gift: &g.give,
                     from: src,
+                    dir: Dir::Beside,
                 });
             }
         }
@@ -220,6 +293,11 @@ pub fn received(store: &Store<State>, id: EntityId) -> Vec<Carried<'static>> {
     from_below(store, id, &mut out);
     from_above(store, id, &mut out);
     from_beside(store, id, &mut out);
+    once(out)
+}
+
+/// The same passive given from several places counts once (the first).
+fn once(mut out: Vec<Carried<'static>>) -> Vec<Carried<'static>> {
     let mut seen: Vec<&Gift> = Vec::new();
     out.retain(|c| {
         if !matches!(c.gift, Gift::Passive(_)) {

@@ -283,8 +283,8 @@ pub fn research(state: &GameState) -> Vec<OfferImpact> {
             copy.trace = None;
             copy.cycle.hold_doctrine(id);
             let gain = crate::data::content()
-                .doctrine(id)
-                .is_some_and(|d| pure_gain(&d.effects));
+                .def(id)
+                .is_some_and(|d| pure_gain(&d.given_passives().cloned().collect::<Vec<_>>()));
             let squads = squads
                 .iter()
                 .zip(&before)
@@ -458,8 +458,10 @@ mod tests {
                 .doctrines
                 .iter()
                 .find(|d| {
-                    d.effects
-                        .iter()
+                    crate::data::content()
+                        .def(&d.id)
+                        .unwrap()
+                        .given_passives()
                         .all(|e| crate::mech::attrs::Mod::of_effect(e).is_some())
                 })
                 .unwrap();
@@ -481,16 +483,29 @@ mod tests {
         let gains: Vec<String> = c
             .doctrines
             .iter()
-            .filter(|d| pure_gain(&d.effects))
+            .filter(|d| {
+                pure_gain(
+                    &crate::data::content()
+                        .def(&d.id)
+                        .unwrap()
+                        .given_passives()
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                )
+            })
             .map(|d| d.id.clone())
             .collect();
         // Every flat stat doctrine with no minus in it is one (the classifier reads structure).
         for d in &c.doctrines {
-            let flat = d.effects.iter().all(|e| {
-                matches!(crate::mech::attrs::Mod::of_effect(e),
+            let flat = crate::data::content()
+                .def(&d.id)
+                .unwrap()
+                .given_passives()
+                .all(|e| {
+                    matches!(crate::mech::attrs::Mod::of_effect(e),
                     Some(crate::mech::attrs::Mod::Add { hp, atk, def, spd, pp })
                         if [hp, atk, def, spd, pp].iter().all(|x| *x >= 0))
-            });
+                });
             if flat {
                 assert!(gains.contains(&d.id), "{} is a flat gain", d.id);
             }
@@ -499,7 +514,16 @@ mod tests {
         let items: Vec<&str> = c
             .equipment
             .iter()
-            .filter(|e| pure_gain(&e.effects))
+            .filter(|e| {
+                pure_gain(
+                    &crate::data::content()
+                        .def(&e.id)
+                        .unwrap()
+                        .given_passives()
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                )
+            })
             .map(|e| e.id.as_str())
             .collect();
         let mut states: Vec<(String, GameState)> = (0..6u64)

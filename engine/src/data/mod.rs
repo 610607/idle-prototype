@@ -927,7 +927,9 @@ pub struct EquipDef {
     pub name: String,
     pub icon: String,
     pub rarity: i32,
-    pub effects: Vec<Sentence>,
+    /// 带给宿主的被动（JSON 里的写法）。只作读入：读入时写成定义上的给出，向上一层给宿主
+    /// （`defs::of_equip`），读它走定义表（`EntityDef::given_passives`、`mech::carry`）。
+    effects: Vec<Sentence>,
     /// 带给宿主的技能（可不写）。只作读入：技能读定义表的技能槽（[`defs::EntityDef::skills`]），
     /// 宿主能用的技能是 `mech::attrs::skills_of`。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -958,7 +960,10 @@ pub struct DoctrineDef {
     /// Doctrines it wires into (shown on the offer when you already hold them).
     #[serde(default)]
     pub links: Vec<String>,
-    pub effects: Vec<Sentence>,
+    /// 给全队的被动（JSON 里的写法）。只作读入：读入时写成定义上的给出，从组织向下到头、只给
+    /// 能上场出战的（`defs::of_doctrine`），读它走定义表（`EntityDef::given_passives`、
+    /// `mech::carry`）。
+    effects: Vec<Sentence>,
     #[serde(default)]
     pub desc: String,
 }

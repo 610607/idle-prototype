@@ -41,7 +41,7 @@ use idle_engine::data::board::{neighbors, ring};
 use idle_engine::mech::battle;
 use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::state::{GameState, Trace};
-use idle_engine::{mech::doctrine, mech::operative, mech::routes};
+use idle_engine::{mech::operative, mech::routes};
 use std::sync::OnceLock;
 
 /// Smallest hourly strength ratio that counts as a felt jump in `payoff.sawtooth.power`: the
@@ -152,7 +152,12 @@ fn armed(sq: &Squad, doctrines: &[String]) -> Vec<UnitSpec> {
         defense: false,
         record: false,
     };
-    doctrine::apply(doctrines, &mut input);
+    let held: Vec<&str> = doctrines.iter().map(String::as_str).collect();
+    idle_engine::mech::attrs::hand_down(
+        &idle_engine::mech::query::store_holding(&held),
+        &mut input,
+        idle_engine::mech::query::SQUADS,
+    );
     idle_engine::mech::armory::apply(&sq.armory, &mut input);
     input.allies
 }
