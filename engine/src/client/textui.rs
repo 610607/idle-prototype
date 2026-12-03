@@ -14,7 +14,7 @@ use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
 use crate::mech::intent::Command;
 use crate::mech::report::Outcome;
-use crate::mech::state::{Dial, Phase};
+use crate::mech::state::{Dial, GameState, Phase};
 use crate::t;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1075,8 +1075,9 @@ fn library(o: &mut String, v: &View) {
     }
 }
 
-/// Events after `since`, the latest few.
-fn events(o: &mut String, v: &View, since: i64) {
+/// Events after `since`, the latest few, each with its 战报诊断 when it has one (worked out here:
+/// the view does not carry it, the web reads the report's own).
+fn events(o: &mut String, state: &GameState, v: &View, since: i64) {
     let ev: Vec<_> = v.events.iter().filter(|x| x.t > since).collect();
     const SHOWN: usize = 12;
     let n = ev.len();
@@ -1090,7 +1091,13 @@ fn events(o: &mut String, v: &View, since: i64) {
     );
     for x in ev.into_iter().take(SHOWN) {
         line(o, format!("  - {}", x.text));
-        if let Some(d) = &x.diagnosis {
+        let diagnosis = state
+            .events
+            .iter()
+            .rev()
+            .find(|e| e.id == x.id)
+            .and_then(|e| crate::client::api::Diagnosis::for_event(state, e));
+        if let Some(d) = diagnosis {
             line(o, format!("    {}", d.text));
         }
     }
@@ -1098,7 +1105,7 @@ fn events(o: &mut String, v: &View, since: i64) {
 
 /// Between cycles (the web's map choice): the maps on offer, the 知识库, the 总部 page and what
 /// just happened. The maps themselves are menu items.
-fn between(v: &View, since: i64) -> String {
+fn between(state: &GameState, v: &View, since: i64) -> String {
     let mut o = String::new();
     line(&mut o, t!("cli.between.title", n = v.org.cycles));
     line(
@@ -1108,7 +1115,7 @@ fn between(v: &View, since: i64) -> String {
     library(&mut o, v);
     hq(&mut o, v);
     records(&mut o, v);
-    events(&mut o, v, since);
+    events(&mut o, state, v, since);
     o
 }
 
@@ -1119,7 +1126,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         line(&mut o, t!("cli.board.debug"));
     }
     if v.phase != Phase::Active {
-        return o + &between(&v, since);
+        return o + &between(&e.state, &v, since);
     }
     let res = &v.resources;
     let rate = |x: i64| format!("{:.1}", x as f64 / 100.0);
@@ -2025,7 +2032,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         keep_lines(&mut o, &v);
         records(&mut o, &v);
     }
-    events(&mut o, &v, since);
+    events(&mut o, &e.state, &v, since);
     if !v.pending.is_empty() {
         line(&mut o, t!("cli.board.pending"));
         for p in v.pending.iter().take(8) {
