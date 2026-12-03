@@ -338,6 +338,45 @@ try {
   });
   fs = await scan(p);
   expect('9 主操作在首屏：要滚动才看得到的主操作', has(fs, 'primary', (f) => f.text.includes('巡检自检')) && !has(okScan, 'primary', () => true) && label.length > 0, `挑了建筑后红键是「${label}」`);
+  await p.evaluate(() => document.getElementById('audit-bad-f')?.remove());
+
+  // 10 缩小时格子头顶只标“事”：在大领地场景缩到最小档，点 .matter-pin 打开 .matter-pop，按 Escape 收起；点待办条的地图键也能打开
+  await p.goto(`${base}?scene=collapse_eve`);
+  await p.waitForSelector('svg.board g[data-tile]');
+  await p.addStyleTag({ content: STILL });
+  await p.waitForTimeout(200);
+  for (let k = 0; k < 4; k++) {
+    const outBtn = p.locator('.map-zoom button').nth(1);
+    if (await outBtn.isDisabled()) break;
+    await outBtn.click();
+  }
+  await p.waitForTimeout(80);
+  const matterOk = await p.evaluate(async () => {
+    const A = window.__audit;
+    const pin = document.querySelector('.matter-pin');
+    if (!pin) return { ok: false, why: 'no-pin' };
+    pin.click();
+    await A.tick();
+    await A.tick();
+    const popOpen = !!document.querySelector('.matter-pop');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await A.tick();
+    await A.tick();
+    const popClosed = !document.querySelector('.matter-pop');
+    const mapBtn = document.querySelector('.todo-pin');
+    let fromTodo = false;
+    if (mapBtn) {
+      mapBtn.click();
+      await A.tick();
+      await A.tick();
+      fromTodo = !!document.querySelector('.matter-pop');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await A.tick();
+      await A.tick();
+    }
+    return { ok: popOpen && popClosed && fromTodo, popOpen, popClosed, fromTodo };
+  });
+  expect('10 缩小时头顶“事”图标：点开详情弹层、按 Escape 关、待办条可跳回', matterOk.ok, `${JSON.stringify(matterOk)}`);
   await ctx.close();
 } finally {
   await browser.close();

@@ -59,6 +59,9 @@ export interface Ctx {
   /** Monotonic counter bumped each time a coordinate ref flies the camera to a tile. */
   flySeq: number;
   flyToTile: (tile: number) => void;
+  /** Tile whose overhead matter detail popover is currently open (null when closed). */
+  matterTile: number | null;
+  setMatterTile: (tile: number | null) => void;
   /** Name of the workspace tab the trail started from. */
   tabName: string;
   /** Switch the workspace to the squads or a tab (closing any open pages). */

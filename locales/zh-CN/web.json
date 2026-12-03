@@ -929,5 +929,12 @@
   "panels.squad.recall": "召回",
   "panels.squad.recalled": "已召回{squad}：在外面的这一趟走完就回家，不再出发",
   "panels.squad.queued": "；回来后再出击一趟到 {tile}",
-  "panels.squad.then_loop": "；回来后接着循环"
+  "panels.squad.then_loop": "；回来后接着循环",
+  "board.matter.aria": "{tile}：{name}",
+  "board.matter.aria_more": "{tile}：{name}（共 {n} 件）",
+  "board.matter.title": "有事要管",
+  "board.matter.count": "共 {n} 件",
+  "board.matter.act": "去处理",
+  "board.matter.in_todo": "待办条定位",
+  "shell.todo.on_map": "看格子上的事"
 }

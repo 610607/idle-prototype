@@ -97,6 +97,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
           </Section>
         ) : null}
         {dial ? <DialBlock t={t} /> : null}
+        {t.matters?.length ? <MattersBlock t={t} /> : null}
         <TileTagsBlock t={t} />
         {!t.revealed && t.terrain !== 'barrier' ? (
           <p className="muted small" style={{ margin: 0 }}>
@@ -116,6 +117,30 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         </details>
       </div>
     </section>
+  );
+}
+
+function MattersBlock({ t }: { t: TileView }) {
+  const matters = t.matters ?? [];
+  const first = matters[0];
+  if (!first) return null;
+  const tone = first.level === 'urgent' ? 'bad' : first.level === 'warn' ? 'hazard' : 'good';
+  return (
+    <Section title={tr('board.matter.title')} icon={first.icon} tone={tone} hint={matters.length > 1 ? tr('board.matter.count', { n: matters.length }) : undefined}>
+      <div className="stack small" style={{ gap: 4 }}>
+        {matters.map((m, k) => (
+          <div key={`${m.kind}:${k}`} className="row wrap" style={{ gap: 6 }}>
+            <span className={'chip ' + (m.level === 'urgent' ? 'bad' : m.level === 'warn' ? 'warn' : 'good')}>
+              <Icon id={m.icon} size={14} />
+              {m.name}
+            </span>
+            <span className="grow" style={{ minWidth: '10em' }}>
+              <Said text={m.text} segs={m.text_segs} />
+            </span>
+          </div>
+        ))}
+      </div>
+    </Section>
   );
 }
 

@@ -128,6 +128,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const districtLens = useDistrictLensOn() && lensAvailable(view);
   const [focusTile, setFocusTile] = useState<number | null>(null);
   const [flySeq, setFlySeq] = useState(0);
+  const [matterTile, setMatterTile] = useState<number | null>(null);
   const [away, setAway] = useState<Away | null>(() => (game.left ? awaySummary(game.left, game.view()) : null));
   const clearAway = useCallback(() => setAway(null), []);
   const lastRefresh = useRef(0);
@@ -227,6 +228,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     (s: Sheet | null, reset?: boolean) => {
       // A tile is not a page: its actions show under the map.
       if (s?.kind === 'tile') return selectTile(s.tile);
+      if (s) setMatterTile(null);
       setPages((st) => {
         if (!s) return [];
         if (reset) return [s];
@@ -258,6 +260,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
             setPages(s.pages);
             setTileSel(s.tileSel);
             setFocusTile(null);
+            setMatterTile(null);
           },
         },
       });
@@ -284,6 +287,9 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   useEffect(() => {
     if (tileSel !== null && (view.phase !== 'active' || !view.tiles[tileSel])) setTileSel(null);
   }, [tileSel, view.phase, view.tiles]);
+  useEffect(() => {
+    if (matterTile !== null && (view.phase !== 'active' || !!plan || !!placing || districtLens || !view.tiles[matterTile]?.matters?.length)) setMatterTile(null);
+  }, [matterTile, view.phase, view.tiles, plan, placing, districtLens]);
 
   const top = pages[pages.length - 1];
   // What is outlined on the map: the selected tile, or where the open operative stands guard.
@@ -304,6 +310,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const goTab = useCallback((x: WorkTab) => {
     setPages([]);
     setPlacing(null);
+    setMatterTile(null);
     if (x === 'squads' || x === 'roster') setMv('squads');
     else {
       setLower(x);
@@ -330,8 +337,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     if (plan && !view.squads.some((s) => s.id === plan.squad && s.members.length)) setPlan(null);
   }, [plan, view.squads]);
   const ctx: Ctx = useMemo(
-    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, plan, setPlan, planPreview, placing, setPlacing, away, clearAway, focusTile, setFocusTile, flySeq, flyToTile, tabName, goTab, toMap, restart }),
-    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, flySeq, flyToTile, tabName, goTab, toMap, restart],
+    () => ({ game, view, now, open, pages, popTo, selectedTile, selectTile, confirm: setAsk, run, toast, plan, setPlan, planPreview, placing, setPlacing, away, clearAway, focusTile, setFocusTile, flySeq, flyToTile, matterTile, setMatterTile, tabName, goTab, toMap, restart }),
+    [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, flySeq, flyToTile, matterTile, tabName, goTab, toMap, restart],
   );
 
   // The layers this screen holds, on the one stack (layers.ts): Escape closes the last one opened.

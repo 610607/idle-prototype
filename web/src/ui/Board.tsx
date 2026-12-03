@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
+import { Icon } from '../icons';
 import type { SurgeDirection, Tag, TileView, View } from '../types';
 import { adjacent, board, xy } from '../board';
 import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
@@ -269,7 +270,7 @@ function gridWalk(a: number, b: number): [number, number][] {
 }
 
 export function Board() {
-  const { view, now, pages, plan, setPlan, planPreview, placing, setPlacing, run, focusTile, flySeq, flyToTile, selectedTile, selectTile, game, toast } = useCtx();
+  const { view, now, pages, plan, setPlan, planPreview, placing, setPlacing, run, focusTile, flySeq, flyToTile, matterTile, setMatterTile, selectedTile, selectTile, game, toast } = useCtx();
   useArt();
   const glossary = useGlossary();
   const frameRef = useRef<HTMLDivElement>(null);
@@ -956,8 +957,39 @@ export function Board() {
                 looked at: a fight's words must not hide under it) */}
             <FightLayer game={game} view={view} />
           </svg>
-          {/* clear lettering over the pixels: the plan's numbered stops, the enemies' tag plates */}
+          {/* clear lettering over the pixels: the plan's numbered stops, the enemies' tag plates,
+              and zoomed-out tiles' most urgent matter icon (docs/design-v2-ui.md §十二.6) */}
           <div className="board-marks">
+            {z < NAMES_FROM && !plan && !placing && !dlens
+              ? shown.map((x) => {
+                  const matters = x.matters;
+                  const first = !hiddenTile(x) && matters?.length ? matters[0] : undefined;
+                  if (!first || !matters) return null;
+                  const [cx, cy] = seat(x);
+                  // Yield when the enemy tile right behind is selected and hanging its tag plate here.
+                  if (plates.some((p) => foeTags(p.i).length > 0 && seat(p)[0] === cx && Math.abs(cy - seat(p)[1] - 32) < 6)) return null;
+                  const dot = z < ICONS_FROM;
+                  const label = matters.length > 1 ? t('board.matter.aria_more', { tile: x.label, name: first.name, n: matters.length }) : t('board.matter.aria', { tile: x.label, name: first.name });
+                  return (
+                    <button
+                      type="button"
+                      key={'m' + x.i}
+                      data-matter-tile={x.i}
+                      className={'matter-pin lv-' + first.level + (dot ? ' dot' : '') + (matters.length > 1 ? ' multi' : '') + (matterTile === x.i ? ' on' : '')}
+                      style={screen(cx, cy - (dot ? 6 : 12))}
+                      aria-expanded={matterTile === x.i}
+                      aria-label={label}
+                      title={label}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMatterTile(matterTile === x.i ? null : x.i);
+                      }}
+                    >
+                      <Icon id={first.icon} size={16} />
+                    </button>
+                  );
+                })
+              : null}
             {plates.map((x) => {
               const tags = foeTags(x.i);
               if (!tags.length) return null;
@@ -1554,10 +1586,11 @@ function CoordOverlay({
   if (state.kind === 'off') {
     const label = t('board.coord.fly', { tile: tile.label });
     return (
-      <div className="coord-overlay">
+      <div className="coord-overlay off">
         <button
           type="button"
           className="coord-arrow"
+          data-layer="bar"
           data-term={`tile.${tile.i}`}
           data-open="fly"
           style={{ left: state.x, top: state.y }}
