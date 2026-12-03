@@ -239,7 +239,7 @@ export function Cost({ cost, have, shortfall }: { cost: Resources; have?: Resour
   if (!parts.length) return <span className="faint">{t('common.cost.free')}</span>;
   return (
     <span className="row wrap cost">
-      {shortfall ? <span>{t('err.shortfall_label')}</span> : null}
+      {shortfall ? <span>{t('common.cost.shortfall')}</span> : null}
       {parts.map((k) => {
         const r = resRef(k);
         const n = cost[k]!;

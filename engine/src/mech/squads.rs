@@ -194,10 +194,12 @@ pub fn recall(state: &mut GameState, squad: u32) -> ActResult {
     Ok(())
 }
 
-/// Order a hard fight: the next trip fights through the wall the squad keeps stopping at.
+/// Order a hard fight: the next trip fights through the wall the squad keeps stopping at. Who
+/// goes is the lineup that will leave next (`routes::next_members`, as in `order`): a squad out
+/// with an empty lineup held for when it is back has nobody to send.
 pub fn assault(state: &mut GameState, squad: u32) -> ActResult {
     let s = state.cycle.squad(squad).ok_or_else(|| t!("err.no_squad"))?;
-    if state.cycle.squad_size(squad) == 0 || s.next_route().is_empty() {
+    if s.next_route().is_empty() || crate::mech::routes::next_members(state, squad).is_empty() {
         return Err(t!("err.assault_no_route"));
     }
     let s = state.squad_mut(squad).unwrap();

@@ -97,13 +97,18 @@ const BODY = { half: 20, up: 42, down: 4 };
  *  picks that tile, even under the piece in front of it. */
 const GROUND_CORE = 8;
 
+/** Colour `k` (`#rrggbb`) of the district palette `content.district_colors`, which is never empty
+ *  (the engine refuses content without one: `data::district_colors_check`). */
+function paletteHex(game: Game, k: number): string {
+  const colors = game.content.district_colors;
+  return colors[k % colors.length]!.rgb;
+}
+
 /** A district's main colour (`#rrggbb`) from `content.district_colors` (docs/design-v2-ui.md §十二.4). */
 export function districtHex(game: Game, view: View, id: number | undefined): string | undefined {
   if (id === undefined) return undefined;
   const d = view.districts.find((x) => x.id === id);
-  const colors = game.content.district_colors;
-  if (!colors.length) return undefined;
-  return colors[(d?.color ?? id) % colors.length]?.rgb;
+  return paletteHex(game, d?.color ?? id);
 }
 
 /** Board colours, all CSS variables from style.css. */
@@ -658,14 +663,39 @@ export function Board() {
   }, [keptKey, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   // Explicit coordinate jump (open === 'fly'): centre the target tile inside the clear map viewport,
   // even when it was already selected or while a route plan is open.
-  useLayoutEffect(() => {
+  // `flight` is the tile of the jump under way. A jump starts when `flySeq` moves on; while it lasts,
+  // what the jump itself moves (the page over the map closing, the bar under it growing, the frame
+  // widening to the tile) centres the tile again once it has happened. The jump is over, and later
+  // changes of the room round the map or of the frame leave the map where it is, as soon as the
+  // player takes hold of the map (a press, a touch, the wheel or a key on it), or when the tile's
+  // highlight ends (App clears `focusTile` a few seconds after the jump; another tile focused
+  // without a jump ends it too).
+  const flight = useRef<number | null>(null);
+  const flownSeq = useRef(flySeq);
+  useEffect(() => {
     const el = scrollRef.current;
-    const t = focusTile !== null ? tiles[focusTile] : undefined;
-    if (!el || !flySeq || !t) return;
+    if (!el) return;
+    const hold = () => {
+      flight.current = null;
+    };
+    const kinds = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+    for (const k of kinds) el.addEventListener(k, hold, { passive: true });
+    return () => {
+      for (const k of kinds) el.removeEventListener(k, hold);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (flySeq !== flownSeq.current) {
+      flownSeq.current = flySeq;
+      flight.current = focusTile;
+    } else if (flight.current !== focusTile) flight.current = null;
+    const el = scrollRef.current;
+    const t = flight.current !== null ? tiles[flight.current] : undefined;
+    if (!el || !t) return;
     const centerOn = () => {
       const svg = svgRef.current;
       const m = svg?.getScreenCTM();
-      if (!svg || !m) return;
+      if (!svg || !m || flight.current === null) return;
       const [cx, cy] = seat(t);
       const p = new DOMPoint(cx, cy).matrixTransform(m);
       const c = clearRect(el);
@@ -678,7 +708,7 @@ export function Board() {
     centerOn();
     const raf = requestAnimationFrame(centerOn);
     return () => cancelAnimationFrame(raf);
-  }, [flySeq, vb.x, vb.y, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [flySeq, focusTile, vb.x, vb.y, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || !zoom || !pad) return;
@@ -769,11 +799,12 @@ export function Board() {
                 return n?.owned ? null : <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />;
               })
             : null}
-        {/* picked district (in the district lens or when its sheet is open): bone-white outer outline */}
-        {district !== null && x.owned && x.district === district
+        {/* picked district (in the district lens or when its sheet is open): bone-white outer outline
+            round the whole district, the tiles we do not hold yet included */}
+        {district !== null && x.district === district
           ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
               const n = neighbour(tiles, x.i, side);
-              return n?.owned && n.district === district ? null : <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />;
+              return n?.district === district ? null : <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />;
             })
           : null}
         {held.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
@@ -1158,11 +1189,13 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
   // Only what this map can show: no surges, garrisons or rifts before their systems open.
   const threat = !!view.threat;
   const rifts = view.tiles.some((x) => x.terrain === 'rift' && (x.revealed || x.owned));
+  // Sample colours from the palette: a district of ours (else the first), and for the one across
+  // a seam the palette colour two places on.
   const ownDist = view.districts.find((d) => d.owned > 0) ?? view.districts[0];
-  const sampleHex = game.content.district_colors[ownDist?.color ?? 0]?.rgb ?? '#4fae6a';
+  const sampleHex = paletteHex(game, ownDist?.color ?? 0);
   const sampleWash = mixHex('--map-ground', sampleHex, lens ? 0.55 : 0.35);
   const sampleEdge = shadeHex(sampleHex, 0.88);
-  const altHex = game.content.district_colors[((ownDist?.color ?? 0) + 2) % Math.max(1, game.content.district_colors.length)]?.rgb ?? '#3f8ef2';
+  const altHex = paletteHex(game, (ownDist?.color ?? 0) + 2);
   const altWash = mixHex('--map-ground', altHex, 0.55);
   const foeGround = mixHex('--map-ground', '--rift-dk', 0.55);
   const row = (swatch: React.ReactNode, text: React.ReactNode) => (
@@ -1351,9 +1384,17 @@ function useTileFlashes(tiles: TileView[]): Map<number, 'claim' | 'warden'> {
 }
 
 type CoordState =
-  | { kind: 'on'; w: number; h: number; px: number; py: number; row: string; col: string; lx: number; ly: number; rx: number; ry: number }
+  | { kind: 'on'; w: number; h: number; px: number; py: number; row: string | null; col: string | null; lx: number; ly: number; rx: number; ry: number }
   | { kind: 'off'; x: number; y: number; angle: number }
   | null;
+
+/** Two overlay states that draw the same (same kind, same fields). */
+function sameCoord(a: CoordState, b: CoordState): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.kind !== b.kind) return false;
+  const [p, q] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  return Object.keys(p).every((k) => p[k] === q[k]);
+}
 
 /** Selected tile's row and column markers on the left and right edges of the visible board with
  *  faint dashed guides to the tile, or an edge arrow pointing towards the tile when panned away
@@ -1373,7 +1414,9 @@ function CoordOverlay({
   watchKey: string;
   onFly: (tile: number) => void;
 }) {
-  const [state, setState] = useState<CoordState>(null);
+  const [state, setStateRaw] = useState<CoordState>(null);
+  // What was measured again draws nothing new: keep the old state, so React skips the render.
+  const setState = (next: CoordState) => setStateRaw((prev) => (sameCoord(prev, next) ? prev : next));
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
@@ -1427,10 +1470,10 @@ function CoordOverlay({
 
       const inside = px >= left + 10 && px <= right - 10 && py >= top + 10 && py <= bottom - 10;
       if (inside) {
-        const parsed = /^([A-Z]+)(\d+)$/i.exec(tile.label);
-        const [gx, gy] = xy(tile.i);
-        const col = parsed ? parsed[1]! : String.fromCharCode(65 + gx);
-        const row = parsed ? parsed[2]! : String(gy + 1);
+        // The row and the column are named only by the engine's label ("E3": the column's letters,
+        // then the row's number); a part the label does not give is not shown, never made up here.
+        const col = /^[A-Z]+/i.exec(tile.label)?.[0] ?? null;
+        const row = /\d+$/.exec(tile.label)?.[0] ?? null;
 
         const lx = Math.round(left + 6);
         const lxTip = lx + 26;
@@ -1476,22 +1519,33 @@ function CoordOverlay({
       setState({ kind: 'off', x: ax, y: ay, angle: Math.atan2(py - ay, px - ax) });
     };
 
+    // Scrolling, resizing and the legend folding measure at most once a frame (each measuring
+    // reads the layout several times).
+    let raf = 0;
+    const later = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        update();
+      });
+    };
     update();
-    scroll.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    scroll.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
     const legEl = frame.querySelector('.legend');
-    legEl?.addEventListener('toggle', update);
+    legEl?.addEventListener('toggle', later);
     const dock = frame.closest('.stage')?.querySelector('.dock');
     const zoomEl = frame.querySelector('.map-zoom');
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(later) : null;
     ro?.observe(frame);
     if (dock) ro?.observe(dock);
     if (legEl) ro?.observe(legEl);
     if (zoomEl) ro?.observe(zoomEl);
     return () => {
-      scroll.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-      legEl?.removeEventListener('toggle', update);
+      cancelAnimationFrame(raf);
+      scroll.removeEventListener('scroll', later);
+      window.removeEventListener('resize', later);
+      legEl?.removeEventListener('toggle', later);
       ro?.disconnect();
     };
   }, [tile?.i, tile?.label, watchKey, frameRef, scrollRef, svgRef]);
@@ -1529,15 +1583,19 @@ function CoordOverlay({
   return (
     <div className="coord-overlay" aria-hidden>
       <svg className="coord-lines" width={state.w} height={state.h} viewBox={`0 0 ${state.w} ${state.h}`}>
-        {trim(state.lx + 26, state.ly)}
-        {trim(state.rx - 26, state.ry)}
+        {state.row !== null ? trim(state.lx + 26, state.ly) : null}
+        {state.col !== null ? trim(state.rx - 26, state.ry) : null}
       </svg>
-      <span className="coord-mark left num" style={{ left: state.lx, top: state.ly }}>
-        {state.row}
-      </span>
-      <span className="coord-mark right num" style={{ left: state.rx, top: state.ry }}>
-        {state.col}
-      </span>
+      {state.row !== null ? (
+        <span className="coord-mark left num" style={{ left: state.lx, top: state.ly }}>
+          {state.row}
+        </span>
+      ) : null}
+      {state.col !== null ? (
+        <span className="coord-mark right num" style={{ left: state.rx, top: state.ry }}>
+          {state.col}
+        </span>
+      ) : null}
     </div>
   );
 }

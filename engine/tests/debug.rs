@@ -7,6 +7,12 @@ use idle_engine::mech::state::EventKind;
 
 const T0: i64 = 1_700_000_000;
 
+/// What a catalog line says before its first unfilled parameter, without the indent: the words a
+/// test looks for, taken from `locales/` rather than written into the test.
+fn lead(line: &str) -> &str {
+    line.split('{').next().unwrap_or_default().trim()
+}
+
 fn ok(e: &mut Engine, json: &str) {
     let ack = e.debug_json(json);
     assert!(ack.contains("\"ok\":true"), "{json}: {ack}");
@@ -40,12 +46,13 @@ fn info_lists_surge_details_even_without_tile_tags() {
         .0;
     assert!(!e.glossary().tiles.iter().any(|tile| tile.tile == hq));
     let label = board::label(hq);
+    let surge = idle_engine::t!("cli.term.tile_surge");
     let detail = textui::term(&mut e, &label);
     let direction = detail
         .lines()
-        .find(|line| line.contains("敌人入场"))
+        .find(|line| line.contains(lead(&surge)))
         .expect("the headquarters has a regular tide");
-    let header = format!("地块 {label}：");
+    let header = idle_engine::t!("cli.term.tile_head", tile = label);
     let info = textui::info(&mut e);
     assert_eq!(info.matches(&header).count(), 1);
     let card = info.split_once(&header).unwrap().1;
@@ -76,13 +83,26 @@ fn info_lists_surge_details_even_without_tile_tags() {
         .iter()
         .any(|m| m.tile == hq && m.facility == "streetlamp"));
     assert!(tile.holds.iter().any(|h| h.tile == hq));
-    let detail = textui::term(&mut patrol, &label);
-    assert!(detail.contains(&format!("来处 {}）", board::label(attack.source))));
-    assert!(
-        detail.contains(&format!("守城时入场：{label} 路灯")),
-        "{detail}"
+    let side = serde_json::to_value(tile.surge_direction.unwrap()).unwrap();
+    let side = idle_engine::t!(&format!("cli.tide.direction.{}", side.as_str().unwrap()));
+    let from = board::label(attack.source);
+    let lamp = &idle_engine::data::content()
+        .facility("streetlamp")
+        .unwrap()
+        .name;
+    let muster = idle_engine::t!(
+        "cli.term.tile_muster",
+        list = idle_engine::t!("cli.muster.item", tile = label, building = lamp)
     );
-    assert!(detail.contains(&format!("守城时撑：{label}")), "{detail}");
+    let holds = format!("{}{label}", lead(&idle_engine::t!("cli.term.tile_holds")));
+    let detail = textui::term(&mut patrol, &label);
+    assert!(detail.contains(&idle_engine::t!(
+        "cli.term.tile_surge",
+        side = side,
+        from = from
+    )));
+    assert!(detail.contains(lead(&muster)), "{detail}");
+    assert!(detail.contains(&holds), "{detail}");
     patrol.advance(attack.t + 1);
     assert!(
         patrol
@@ -103,7 +123,7 @@ fn info_lists_surge_details_even_without_tile_tags() {
     assert!(view.tide.iter().any(|t| t.tile == hq && t.skipped));
     assert!(tile.surge_direction.is_none());
     assert!(tile.muster.is_empty() && tile.holds.is_empty());
-    assert!(!textui::term(&mut e, &label).contains("敌人入场"));
+    assert!(!textui::term(&mut e, &label).contains(lead(&surge)));
     assert!(!textui::info(&mut e).contains(&header));
 
     let mut no_patrol = Engine::from_state(e.state);

@@ -570,11 +570,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             id: o.id.0,
             spec: operative::fielded(&state.cycle, o),
             max: crate::mech::medic::max_hp(state, o),
-            hurt: Hurt {
-                damage: o.fighter().damage,
-                down: false,
-                tags: o.fighter().tags.clone(),
-            },
+            hurt: o.fighter().hurt(),
         })
         .collect();
     if party.is_empty() {
@@ -677,15 +673,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         }
         let specs: Vec<UnitSpec> = party
             .iter()
-            .filter(|m| !m.hurt.down)
-            .map(|m| {
-                let mut spec = UnitSpec {
-                    damage: m.hurt.damage,
-                    ..m.spec.clone()
-                };
-                spec.start_tags.extend(m.hurt.tags.iter().copied());
-                spec
-            })
+            .filter_map(|m| entering(&m.spec, &m.hurt))
             .collect();
         if specs.is_empty() {
             stopped_at = Some(tile);
@@ -1109,6 +1097,20 @@ fn station(party: &[Member], tile: u16, fought: bool, healed: bool) -> Station {
         down: party.iter().filter(|m| m.hurt.down).count() as u32,
         ..Default::default()
     }
+}
+
+/// 入场：一名队员带着身上的伤进一场战斗。倒下的不上；上场的带着已受的伤和挂着的标签。`spec`
+/// 是他满血时的样子（`operative::fielded`）。路线的每一仗和战斗沙盘（`sandbox::fight`）都走这里。
+pub fn entering(spec: &UnitSpec, hurt: &Hurt) -> Option<UnitSpec> {
+    if hurt.down {
+        return None;
+    }
+    let mut unit = UnitSpec {
+        damage: hurt.damage,
+        ..spec.clone()
+    };
+    unit.start_tags.extend(hurt.tags.iter().copied());
+    Some(unit)
 }
 
 /// One operative on a trip: their battle spec at full health, max HP and health so far.

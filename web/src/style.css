@@ -1748,7 +1748,6 @@ button.line:hover { background: #26221c; }
 .color-swatch.active { border-color: var(--seal); background: var(--panel-hi-2); box-shadow: inset 0 0 0 1px var(--seal); cursor: default; }
 .lens-item { display: flex; flex-direction: column; gap: 3px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
 .lens-item:last-child { border-bottom: 0; }
-.lens-name { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 32px; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; font-weight: 900; text-align: left; cursor: pointer; }
 .lens-line { display: flex; flex-direction: column; gap: 4px; }
 .lens-chips { gap: 4px; }
 /* 路线条: stations of one width in a row that slides sideways, the buildings passed between them

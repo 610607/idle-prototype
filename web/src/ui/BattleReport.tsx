@@ -80,7 +80,7 @@ export function BattleReport({ report }: { report: Report }) {
             </span>
           ) : null}
         </div>
-        <DiagnosisLine d={report.diagnosis} report />
+        <DiagnosisLine d={report.diagnosis} />
         {report.reactions?.length ? <ReactionLine reactions={report.reactions} /> : null}
 
         {snap ? <Field snap={snap} actor={cur?.actor} target={cur?.target} /> : null}

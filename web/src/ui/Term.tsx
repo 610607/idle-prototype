@@ -874,7 +874,7 @@ export function LinksView({ links }: { links: ReactionLinks }) {
   );
 }
 
-export function DiagnosisLine({ d, report }: { d?: Diagnosis; report?: boolean }) {
+export function DiagnosisLine({ d }: { d?: Diagnosis }) {
   const { game, view } = useCtx();
   const g = useGlossary();
   if (!d) return null;
@@ -882,7 +882,7 @@ export function DiagnosisLine({ d, report }: { d?: Diagnosis; report?: boolean }
   return (
     <div className="row wrap small warn diag-line" style={{ gap: 4 }}>
       <span className="plan-tag">{t('diag.tag')}</span>
-      {d.kind === 'blocked' && !report ? (
+      {d.kind === 'blocked' ? (
         <span>
           {tn('diag.text', {
             tile: <RefChip r={d.tile_ref ?? tileRef(view, d.tile)} />,

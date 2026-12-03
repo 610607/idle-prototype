@@ -784,6 +784,13 @@ pub struct ProfessionDef {
     pub defends: bool,
 }
 
+impl ProfessionDef {
+    /// Its name as a mention of the profession.
+    pub fn said(&self) -> String {
+        refs::RefKind::Profession.mark(&self.id, &self.name)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MixedDef {
     pub a: String,

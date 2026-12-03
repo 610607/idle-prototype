@@ -302,6 +302,41 @@ fn a_queued_route_uses_the_lineup_that_will_actually_leave() {
     );
 }
 
+/// 强攻也按下一趟出门的人判断（和出击一样，`routes::next_members`）：在外的小队把回来后的名单
+/// 换成空的，强攻被拒、局面不动；换回有人的名单，强攻就接下。
+#[test]
+fn an_assault_counts_the_lineup_that_will_actually_leave() {
+    use idle_engine::client::api::Engine;
+    use idle_engine::mech::intent::Command;
+    let mut game = Engine::from_state(built("squad_swap"));
+    let sq = game.state.cycle.squad_at(0);
+    let id = sq.id;
+    assert!(sq.trip.is_some() && !sq.next_route().is_empty());
+    let held = sq.pending.clone().unwrap();
+    game.command(&Command::SetSquad {
+        squad: id,
+        members: vec![],
+    })
+    .unwrap();
+    assert!(
+        game.state.cycle.members(id).next().is_some(),
+        "the squad out still has the people it left with"
+    );
+    let before = game.save();
+    assert_eq!(
+        game.command(&Command::Assault { squad: id }),
+        Err(idle_engine::t!("err.assault_no_route"))
+    );
+    assert_eq!(game.save(), before);
+    game.command(&Command::SetSquad {
+        squad: id,
+        members: held,
+    })
+    .unwrap();
+    game.command(&Command::Assault { squad: id }).unwrap();
+    assert!(game.state.cycle.squad(id).unwrap().force);
+}
+
 #[test]
 fn the_next_crews_fog_walker_controls_both_route_filling_and_ordering() {
     use idle_engine::client::api::Engine;

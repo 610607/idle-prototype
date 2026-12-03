@@ -196,7 +196,7 @@
 - 提示和章末（`hint.text`、`chapter_end.text`）：模板以 `{种类.编号.name}` 引入内容名称，短名可用 `.short`，同一句话写进事件时也走同一个模板。内容中反应牌和它的反应同名，模板用 `{tag.编号.name|reaction.编号.name}` 指向反应牌，同时只翻译一次名字。
 - 试运行（`Delta.label`、格子清单）、联动（`Carrier.line`、`Links.verdict`、`TileRow.line`）、本局套路和研究影响的句子。
 - 命令被拒的原因（`command_json.error`）和文字版会话的观察正文（`agent_cli session … --json` 的 `text`）；会话只加可选字段，`protocol` 不变。
-- `view.trust_factors`（目前能引用的因子是告急，其他泛称保留纯文字）和 `RiftView.resident`（裂隙定义指定的职阶）。
+- `view.trust_factors`（目前能引用的因子是告急，由产出因子的地方给出：`economy::TrustFactor::mentions`，视图只照着标；其他泛称保留纯文字）和 `RiftView.resident`（裂隙定义指定的职阶）。
 
 ## 七、客户端怎么接
 

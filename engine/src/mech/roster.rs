@@ -223,7 +223,7 @@ pub fn customize(
     if !economy::customize_enough(dc, profession) {
         return Err(t!(
             "err.customize_workers",
-            profession = prof.name,
+            profession = prof.said(),
             n = b.customize_base
         ));
     }
@@ -239,10 +239,7 @@ pub fn customize(
                 .ok_or_else(|| t!("err.profession_class"))?;
             let other = if m.a == profession { &m.b } else { &m.a };
             if !economy::customize_enough(dc, other) {
-                let on = c
-                    .profession(other)
-                    .map(|p| p.name.clone())
-                    .unwrap_or_default();
+                let on = c.profession(other).map(|p| p.said()).unwrap_or_default();
                 return Err(t!(
                     "err.customize_mixed",
                     profession = on,
@@ -357,8 +354,8 @@ pub fn home(state: &GameState, op_id: u32) -> ActResult {
     match crate::mech::routes::out_with(state, op_id) {
         Some(sq) => Err(t!(
             "err.squad_member_away",
-            name = state.op(op_id).unwrap().persona().name.clone(),
-            squad = state.cycle.squad(sq).unwrap().name.render()
+            name = state.op_mention(op_id).render(),
+            squad = state.cycle.squad(sq).unwrap().said()
         )),
         None => Ok(()),
     }
