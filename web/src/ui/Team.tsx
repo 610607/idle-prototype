@@ -217,7 +217,7 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
       ) : null}
       <PendingLine s={s} />
       <div className="formation">
-        <Formation s={s} members={members} canAdd={edit && lineupOf(s).length < size} />
+        <Formation s={s} canAdd={edit && lineupOf(s).length < size} canMove={edit} />
         <div className="squad-info">
           <SquadTags s={s} members={members} />
           {hurt.length ? (
@@ -322,47 +322,104 @@ export function PendingLine({ s }: { s: SquadView }) {
   );
 }
 
-function Formation({ s, members, canAdd }: { s: SquadView; members: OpView[]; canAdd: boolean }) {
-  const { open } = useCtx();
-  const rows = [members.filter((m) => m.front), members.filter((m) => !m.front)];
-  const cols = Math.max(3, ...rows.map((r) => r.length));
+/** 阵盘: the six real places, two rows by three columns (slot = column × 2 + row). Tap someone,
+ *  then another place: they move there, or change places with whoever stands there. Tap them
+ *  again for their sheet. An empty place with nobody picked adds a member. Out on a trip, the
+ *  places shown and changed are the ones held for when the squad is back. */
+function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canMove: boolean }) {
+  const { view, open, run } = useCtx();
+  const [sel, setSel] = useState<number | null>(null);
+  const cells = s.pending_cells ?? s.cells;
+  const who = (id: number | null) => (id == null ? undefined : view.operatives.find((o) => o.id === id));
+  const picked = sel != null && cells.includes(sel) ? who(sel) : undefined;
+  const moveTo = (slot: number) => {
+    if (!picked) return;
+    const other = who(cells[slot] ?? null);
+    const done = other ? t('team.arrange.swapped', { op: picked.name, other: other.name }) : t('team.arrange.moved', { op: picked.name });
+    run({ cmd: 'arrange', squad: s.id, op: picked.id, slot }, lineupNote(s, done));
+    setSel(null);
+  };
+  const rows = [0, 1];
+  const cols = [0, 1, 2];
   return (
     <div className="formation-board" role="group" aria-label={t('team.formation.title')}>
       <div className="foe-side">{t('team.formation.foe')}</div>
-      {rows.map((row, r) => (
-        <div key={r} className="niche-row" style={{ gridTemplateColumns: `auto repeat(${cols}, minmax(0, 1fr))` }}>
+      {rows.map((r) => (
+        <div key={r} className="niche-row" style={{ gridTemplateColumns: `auto repeat(${cols.length}, minmax(0, 1fr))` }}>
           <span className="niche-row-name">{t(r ? 'row.back' : 'row.front')}</span>
-          {Array.from({ length: cols }, (_, k) => {
-            const m = row[k];
-            if (!m)
+          {cols.map((c) => {
+            const slot = c * 2 + r;
+            const m = who(cells[slot] ?? null);
+            if (!m) {
+              const target = !!picked;
               return (
-                <button key={'e' + k} className="niche empty" disabled={!canAdd} onClick={() => open({ kind: 'pick', squad: s.id })} aria-label={t('team.slot.add')} title={canAdd ? t('team.slot.add') : undefined}>
-                  <span className="niche-art">{canAdd ? <Icon id="plus" size={16} /> : null}</span>
+                <button
+                  key={'e' + slot}
+                  className={'niche empty' + (target ? ' target' : '')}
+                  disabled={!target && !canAdd}
+                  onClick={() => (target ? moveTo(slot) : open({ kind: 'pick', squad: s.id }))}
+                  aria-label={target ? t('team.arrange.here') : t('team.slot.add')}
+                  title={target ? t('team.arrange.here') : canAdd ? t('team.slot.add') : undefined}
+                >
+                  <span className="niche-art">{target ? <Icon id="chevron-right" size={16} /> : canAdd ? <Icon id="plus" size={16} /> : null}</span>
                 </button>
               );
+            }
             const h = m.health;
             const pct = h.down ? 0 : Math.round((h.hp * 100) / Math.max(1, h.max));
+            const on = picked?.id === m.id;
+            const art = (
+              <span className={'niche-art' + (m.side === 'otherworld' ? ' otherworld' : '')}>
+                <Portrait op={m} size={48} />
+              </span>
+            );
+            const hp = (
+              <span className={'niche-hp ' + (h.down || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good')} aria-hidden>
+                <i style={{ width: `${pct}%` }} />
+              </span>
+            );
+            const cls = `niche filled rar-${m.rarity}` + (h.down ? ' down' : '');
+            const term = m.ref?.term ?? `op.${m.id}`;
+            if (!canMove)
+              return (
+                <button key={m.id} data-term={term} data-open="panel" className={cls} onClick={() => open({ kind: 'op', op: m.id })} title={m.status}>
+                  {art}
+                  <span className="niche-name ellipsis">{m.name}</span>
+                  {hp}
+                </button>
+              );
+            // The portrait picks them for a move (or takes the picked one's place); the name opens
+            // their sheet.
             return (
-              <button
-                key={m.id}
-                data-term={m.ref?.term ?? `op.${m.id}`}
-                data-open="panel"
-                className={`niche filled rar-${m.rarity}` + (h.down ? ' down' : '')}
-                onClick={() => open({ kind: 'op', op: m.id })}
-                title={m.status}
-              >
-                <span className={'niche-art' + (m.side === 'otherworld' ? ' otherworld' : '')}>
-                  <Portrait op={m} size={48} />
-                </span>
-                <span className="niche-name ellipsis">{m.name}</span>
-                <span className={'niche-hp ' + (h.down || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good')} aria-hidden>
-                  <i style={{ width: `${pct}%` }} />
-                </span>
-              </button>
+              <div key={m.id} className={cls + (on ? ' picked' : picked ? ' target' : '')}>
+                <button
+                  className="niche-pick"
+                  aria-pressed={on}
+                  aria-label={picked && !on ? t('team.arrange.swap_with', { op: m.name }) : t('team.arrange.pick', { op: m.name })}
+                  title={m.status}
+                  onClick={() => (on ? setSel(null) : picked ? moveTo(slot) : setSel(m.id))}
+                >
+                  {art}
+                </button>
+                <button className="niche-name ellipsis" data-term={term} data-open="panel" onClick={() => open({ kind: 'op', op: m.id })}>
+                  {m.name}
+                </button>
+                {hp}
+              </div>
             );
           })}
         </div>
       ))}
+      {picked ? (
+        <div className="row small muted formation-hint" style={{ gap: 6 }}>
+          <span className="grow">{t('team.arrange.hint', { op: picked.name })}</span>
+          <button className="btn small ghost" onClick={() => setSel(null)}>
+            {t('team.arrange.cancel')}
+          </button>
+        </div>
+      ) : canMove && s.members.length ? (
+        <div className="tiny faint formation-hint">{s.pending_cells ? t('team.arrange.tip_later') : t('team.arrange.tip')}</div>
+      ) : null}
     </div>
   );
 }

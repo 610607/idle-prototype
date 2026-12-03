@@ -8,7 +8,7 @@
 //! 运行中的调试命令（`mech::debug`）用的是同一张清单和这里的小步骤，场景能描述的东西调试命令
 //! 都能在运行中改。搭出来的局面标成调试局（`GameState::debug`），评估工具不收。
 
-use crate::data::scene::{OpSpec, Patch, SceneDef, SquadSpec, TileRef};
+use crate::data::scene::{CellRef, OpSpec, Patch, SceneDef, SquadSpec, TileRef};
 use crate::data::{balance, board, content, Res, Resources, Stat, Tag};
 use crate::kernel::entity::EntityId;
 use crate::l10n::Text;
@@ -640,6 +640,16 @@ pub(crate) fn place(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(),
         }
         state.cycle.enlist(sq, id);
     }
+    if let Some(at) = spec.at {
+        let op = state.op(id).unwrap();
+        let sq = state
+            .cycle
+            .squad_of(op)
+            .ok_or_else(|| t!("err.arrange_not_member"))
+            .map_err(|e| step("scene.at", id, e))?;
+        let slot = crate::mech::query::cell(at.row, at.column).unwrap_or(u16::MAX);
+        crate::mech::squads::arrange(state, sq, id, slot).map_err(|e| step("scene.at", id, e))?;
+    }
     if let Some(t) = &spec.guard {
         let i = tile_of("scene.guard", t)?;
         crate::mech::roster::garrison(state, id, Some(i))
@@ -750,7 +760,7 @@ pub fn export(state: &GameState) -> SceneDef {
             anchors: s.anchors.iter().map(|i| TileRef::of(*i)).collect(),
             pending: s.pending.as_ref().map(|who| {
                 who.iter()
-                    .filter_map(|m| roster.iter().position(|x| x == m))
+                    .filter_map(|m| roster.iter().position(|x| *x == m.op))
                     .collect()
             }),
         })
@@ -781,6 +791,10 @@ pub fn export(state: &GameState) -> SceneDef {
             squad: cy
                 .squad_of(o)
                 .and_then(|s| squads.iter().position(|x| *x == s)),
+            at: cy.cell(o).map(|s| {
+                let (row, column) = crate::mech::query::row_column(s);
+                CellRef { row, column }
+            }),
             guard: cy.guarding(o).map(TileRef::of),
             bench: false,
             locked: pe.locked.then_some(true),

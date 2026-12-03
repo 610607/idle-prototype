@@ -23,7 +23,7 @@ use crate::kernel::entity::{
     HIGH, TILE_BASE,
 };
 use crate::kernel::geom::Grid;
-use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile};
+use crate::mech::state::{Candidate, Cycle, District, Operative, Spot, Squad, State, Tile};
 use crate::rules;
 use serde::{Deserialize, Serialize};
 
@@ -127,6 +127,74 @@ pub fn touching(a: (Row, u16), b: (Row, u16)) -> bool {
     let at = |(r, c): (Row, u16)| (row_index(r), c as i32);
     let ((ax, ay), (bx, by)) = (at(a), at(b));
     (ax - bx).abs() + (ay - by).abs() == 1
+}
+
+/// The slot a newcomer of default row `row` takes among `taken` slots (its definition's row is
+/// only this default; players move people anywhere after): in that row, the first free column
+/// past everyone already there, so people stand in the order they joined; else the first free
+/// column of that row; else of the other row. None when all six are taken.
+pub fn default_slot(taken: &[u16], row: Row) -> Option<u16> {
+    let other = match row {
+        Row::Front => Row::Back,
+        Row::Back => Row::Front,
+    };
+    let past = taken
+        .iter()
+        .map(|s| row_column(*s).1 + 1)
+        .max()
+        .unwrap_or(0);
+    let free = |r: Row, from: u16| {
+        (from..LINEUP.h as u16)
+            .filter_map(move |c| cell(r, c))
+            .find(|s| !taken.contains(s))
+    };
+    free(row, past)
+        .or_else(|| free(row, 0))
+        .or_else(|| free(other, 0))
+}
+
+/// The lineup `members` make out of `base`: whoever is in `base` keeps its slot, the others
+/// (in `members` order) take default slots (`default_slot`, by `row_of`), and whoever is in
+/// `base` but not in `members` is gone. In slot order; a member with no slot left is left out.
+pub fn formation(base: &[Spot], members: &[u32], row_of: impl Fn(u32) -> Row) -> Vec<Spot> {
+    let mut out: Vec<Spot> = base
+        .iter()
+        .filter(|s| members.contains(&s.op))
+        .copied()
+        .collect();
+    for &m in members {
+        if out.iter().any(|s| s.op == m) {
+            continue;
+        }
+        let taken: Vec<u16> = out.iter().map(|s| s.slot).collect();
+        if let Some(slot) = default_slot(&taken, row_of(m)) {
+            out.push(Spot { op: m, slot });
+        }
+    }
+    out.sort_by_key(|s| s.slot);
+    out
+}
+
+/// `spots` with `op` moved to `slot`: whoever stood there takes `op`'s old slot (two people
+/// change places). None when `op` is not in it or `slot` is past the lineup.
+pub fn moved(spots: &[Spot], op: u32, slot: u16) -> Option<Vec<Spot>> {
+    if slot as usize >= LINEUP.tiles() {
+        return None;
+    }
+    let from = spots.iter().find(|s| s.op == op)?.slot;
+    let mut out: Vec<Spot> = spots
+        .iter()
+        .map(|s| match s {
+            s if s.op == op => Spot { op, slot },
+            s if s.slot == slot => Spot {
+                op: s.op,
+                slot: from,
+            },
+            s => *s,
+        })
+        .collect();
+    out.sort_by_key(|s| s.slot);
+    Some(out)
 }
 
 fn row_index(row: Row) -> i32 {
@@ -790,6 +858,49 @@ impl Cycle {
         }
     }
 
+    /// A squad's members with the slots they stand in, in slot order.
+    pub fn spots(&self, squad: u32) -> Vec<Spot> {
+        self.squad(squad)
+            .into_iter()
+            .flat_map(|s| self.entities.within(s.lineup))
+            .map(|(slot, e)| Spot {
+                op: e.0,
+                slot: slot.unwrap_or(0),
+            })
+            .collect()
+    }
+
+    /// The row an operative (or candidate) stands in by default: its definition's
+    /// (`FighterDef::row`).
+    pub fn default_row(&self, op: u32) -> Row {
+        self.entities
+            .get(EntityId(op))
+            .and_then(|o| content().def(&o.def))
+            .and_then(|d| d.fighter.as_ref())
+            .map_or(Row::Front, |f| f.row)
+    }
+
+    /// Stand a squad as `spots` say: whoever is in it and not in `spots` goes to the bench; each
+    /// one in `spots` stands in its slot. One that does not fit stays on the bench.
+    pub fn set_formation(&mut self, squad: u32, spots: &[Spot]) {
+        let Some(lineup) = self.squad(squad).map(|s| s.lineup) else {
+            return;
+        };
+        for s in self.spots(squad) {
+            self.bench(s.op);
+        }
+        for s in spots {
+            self.bench(s.op);
+        }
+        for s in spots {
+            let to = Place {
+                container: lineup,
+                slot: Some(s.slot),
+            };
+            self.place(EntityId(s.op), to);
+        }
+    }
+
     /// A squad's members in lineup order (empty for an unknown squad).
     pub fn members(&self, squad: u32) -> impl Iterator<Item = u32> + '_ {
         self.squad(squad)
@@ -901,36 +1012,18 @@ impl Cycle {
         );
     }
 
-    /// Put an operative at the end of a squad's lineup, in the row its class stands in: the
-    /// members already there close up (one column each, in lineup order, each keeping its row),
-    /// and it takes the next column. One that finds no column left goes to the bench.
+    /// Add an operative to a squad's lineup in its default slot (`default_slot`); nobody already
+    /// there moves. One that finds no slot left stays on the bench.
     pub fn enlist(&mut self, squad: u32, op: u32) {
         self.bench(op);
-        let Some(lineup) = self.squad(squad).map(|s| s.lineup) else {
+        if self.operative(op).is_none() || self.squad(squad).is_none() {
             return;
-        };
-        let Some(class) = self.operative(op).map(|o| o.class().to_string()) else {
-            return;
-        };
-        let row = content().classes[&class].row;
-        let mut members: Vec<(EntityId, Row)> = self
-            .entities
-            .within(lineup)
-            .map(|(s, id)| (id, row_column(s.unwrap_or(0)).0))
-            .collect();
-        members.push((EntityId(op), row));
-        for (id, _) in &members {
-            self.entities.take(*id);
         }
-        for (k, (id, row)) in members.into_iter().enumerate() {
-            let to = cell(row, k as u16).map(|s| Place {
-                container: lineup,
-                slot: Some(s),
-            });
-            if !to.is_some_and(|to| self.place(id, to)) {
-                self.bench(id.0);
-            }
-        }
+        let base = self.spots(squad);
+        let mut members: Vec<u32> = base.iter().map(|s| s.op).collect();
+        members.push(op);
+        let spots = formation(&base, &members, |m| self.default_row(m));
+        self.set_formation(squad, &spots);
     }
 
     /// Garrison an operative on a tile: into the tile's garrison slot, off the bench and out of

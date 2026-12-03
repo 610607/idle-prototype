@@ -279,31 +279,80 @@ fn a_lineup_has_six_places_and_one_column_holds_two() {
     assert_eq!(cy.column(cy.operative(members[2]).unwrap()), Some(2));
 }
 
-/// Enlisting after someone left: the members close up, keep their order and rows, and the
-/// newcomer takes the next column.
+/// Enlisting after someone left: nobody moves; the newcomer takes its class's row, past whoever
+/// stands in that row already, or the first free place of that row when there is none past them.
 #[test]
-fn enlisting_into_a_lineup_with_a_gap_closes_it_up() {
+fn enlisting_into_a_lineup_with_a_gap_moves_nobody() {
     let mut e = started(3);
     let cy = &mut e.state.cycle;
     let squad = cy.squad_ids()[0];
-    let members: Vec<u32> = cy.members(squad).collect();
-    let rows: Vec<Option<Row>> = members
-        .iter()
-        .map(|m| cy.row(cy.operative(*m).unwrap()))
-        .collect();
-    cy.bench(members[0]);
-    cy.enlist(squad, members[0]);
-    let now: Vec<u32> = cy.members(squad).collect();
-    assert_eq!(now, vec![members[1], members[2], members[0]]);
-    let at: Vec<(Option<u16>, Option<Row>)> = now
-        .iter()
-        .map(|m| {
-            let o = cy.operative(*m).unwrap();
-            (cy.column(o), cy.row(o))
-        })
-        .collect();
+    let before = cy.spots(squad);
+    let first = before[0];
+    cy.bench(first.op);
+    let rest: Vec<_> = cy.spots(squad);
+    assert_eq!(rest, before[1..].to_vec(), "the others keep their places");
+    cy.enlist(squad, first.op);
+    let now = cy.spots(squad);
+    assert_eq!(&now[1..], &before[1..]);
+    let o = cy.operative(first.op).unwrap();
     assert_eq!(
-        at,
-        vec![(Some(0), rows[1]), (Some(1), rows[2]), (Some(2), rows[0]),]
+        cy.row(o),
+        Some(cy.default_row(first.op)),
+        "back in its class's row"
     );
+    // A default slot: past the row's last column, else the first free one, else the other row.
+    let s = |r, c| query::cell(r, c).unwrap();
+    assert_eq!(query::default_slot(&[], Row::Back), Some(s(Row::Back, 0)));
+    assert_eq!(
+        query::default_slot(&[s(Row::Front, 1)], Row::Back),
+        Some(s(Row::Back, 2))
+    );
+    assert_eq!(
+        query::default_slot(&[s(Row::Front, 2)], Row::Front),
+        Some(s(Row::Front, 0))
+    );
+    let front = [s(Row::Front, 0), s(Row::Front, 1), s(Row::Front, 2)];
+    assert_eq!(
+        query::default_slot(&front, Row::Front),
+        Some(s(Row::Back, 0))
+    );
+}
+
+/// 摆位置 at home, and 换人 keeping the places of whoever stays.
+#[test]
+fn arranging_moves_or_swaps_and_a_new_lineup_keeps_places() {
+    use idle_engine::mech::squads::{arrange, set_squad};
+    let mut e = started(3);
+    let squad = e.state.cycle.squad_ids()[0];
+    let before = e.state.cycle.spots(squad);
+    let (a, b) = (before[0], before[1]);
+    // Into an empty place: only `a` moves.
+    let empty = (0..6u16)
+        .find(|k| !before.iter().any(|s| s.slot == *k))
+        .unwrap();
+    arrange(&mut e.state, squad, a.op, empty).unwrap();
+    let cy = &e.state.cycle;
+    assert_eq!(cy.cell(cy.operative(a.op).unwrap()), Some(empty));
+    // Onto someone: the two change places.
+    arrange(&mut e.state, squad, a.op, b.slot).unwrap();
+    let cy = &e.state.cycle;
+    assert_eq!(cy.cell(cy.operative(a.op).unwrap()), Some(b.slot));
+    assert_eq!(cy.cell(cy.operative(b.op).unwrap()), Some(empty));
+    assert!(
+        arrange(&mut e.state, squad, a.op, 6).is_err(),
+        "no seventh place"
+    );
+    let bench = e.state.cycle.idle_operatives().next().map(|o| o.id.0);
+    if let Some(x) = bench {
+        assert!(arrange(&mut e.state, squad, x, 0).is_err(), "not a member");
+    }
+    // A new lineup: whoever stays keeps their place.
+    let placed = e.state.cycle.spots(squad);
+    let stay: Vec<u32> = placed.iter().map(|s| s.op).take(2).collect();
+    set_squad(&mut e.state, squad, &stay).unwrap();
+    let now = e.state.cycle.spots(squad);
+    assert_eq!(now.len(), 2);
+    for s in &now {
+        assert!(placed.contains(s), "{s:?} kept its place");
+    }
 }

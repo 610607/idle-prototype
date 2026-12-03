@@ -880,7 +880,11 @@ pub struct SquadView {
     /// 引用：这支小队。
     pub r#ref: Ref,
     pub name: String,
+    /// In lineup order (slot order).
     pub members: Vec<u32>,
+    /// The six lineup places, slot by slot (`column × 2 + row`: front row first in each column),
+    /// with who stands there.
+    pub cells: Vec<Option<u32>>,
     pub route: Vec<u16>,
     pub running: Option<TripView>,
     pub last: Option<TripView>,
@@ -922,9 +926,19 @@ pub struct SquadView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub med_laps_left: Option<u32>,
     /// 回来后生效: the lineup set while the squad is out, taken up when it is back
-    /// (`Squad::pending`); `members` is the lineup it is out with.
+    /// (`Squad::pending`), in lineup order; `members` is the lineup it is out with.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<Vec<u32>>,
+    /// The six places of the lineup held for when it is back, as `cells`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending_cells: Option<Vec<Option<u32>>>,
+}
+
+/// The six lineup places with who stands in each.
+fn cells_of(spots: &[crate::mech::state::Spot]) -> Vec<Option<u32>> {
+    (0..crate::mech::query::LINEUP.tiles() as u16)
+        .map(|k| spots.iter().find(|s| s.slot == k).map(|s| s.op))
+        .collect()
 }
 
 /// The route a squad view shows: the one-off under way or waiting to go, else the standing route.
@@ -2022,7 +2036,11 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         class_name: class.name.clone(),
         icon: class.icon.clone(),
         side: class.side.clone(),
-        front: class.row == crate::data::Row::Front,
+        front: state
+            .cycle
+            .row(op)
+            .unwrap_or_else(|| state.cycle.default_row(op.id.0))
+            == crate::data::Row::Front,
         rarity: op.persona().rarity,
         rarity_name: RARITY_NAMES[op.persona().rarity.min(3) as usize],
         origin: op.persona().origin.render(),
@@ -2730,6 +2748,7 @@ pub fn build(
             r#ref: refs::get(state, RefKind::Squad, s.id),
             name: s.name.render(),
             members: cy.members(s.id).collect(),
+            cells: cells_of(&cy.spots(s.id)),
             route: route_of(s).route.clone(),
             running: s.trip.as_ref().map(|t| trip_view(state, t, &pace)),
             last: s.last.as_ref().map(|t| trip_view(state, t, &pace)),
@@ -2757,7 +2776,8 @@ pub fn build(
             parked: s.parked.clone(),
             net_per_hour: laps.get(&s.id).map(|l| l.per_hour.clone()),
             med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
-            pending: s.pending.clone(),
+            pending: s.pending.as_ref().map(|p| p.iter().map(|x| x.op).collect()),
+            pending_cells: s.pending.as_deref().map(cells_of),
         })
         .collect();
 

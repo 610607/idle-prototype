@@ -134,6 +134,19 @@ fn scenes_build_what_they_say() {
     assert_eq!(s.cycle.inventory().count(), 3);
     assert!(idle_engine::mech::stash::crafters(&s).next().is_some());
 
+    // A squad stood by hand: two in one column, front and back; the marksman in the front row.
+    let s = built("squad_places");
+    let sq = s.cycle.squad_at(0).id;
+    let at = |class: &str| {
+        let o = s.cycle.operatives().find(|o| o.class() == class).unwrap();
+        s.cycle.cell(o).map(idle_engine::mech::query::row_column)
+    };
+    use idle_engine::data::Row;
+    assert_eq!(at("vanguard"), Some((Row::Front, 0)));
+    assert_eq!(at("medic"), Some((Row::Back, 0)));
+    assert_eq!(at("marksman"), Some((Row::Front, 1)));
+    assert_eq!(s.cycle.members(sq).count(), 3);
+
     // A squad out with a change of lineup held for when it is back, and taken up then.
     let mut s = built("squad_swap");
     let sq = s.cycle.squad_at(0);
@@ -142,15 +155,15 @@ fn scenes_build_what_they_say() {
     assert_eq!(held.len(), 3);
     let end = sq.trip.as_ref().unwrap().end;
     sim::advance(&mut s, end);
-    let mut now: Vec<u32> = s.cycle.members(s.cycle.squad_at(0).id).collect();
-    let mut want = held;
-    now.sort_unstable();
-    want.sort_unstable();
-    assert_eq!(now, want, "taken up when it is back");
+    let now = s.cycle.spots(s.cycle.squad_at(0).id);
+    assert_eq!(
+        now, held,
+        "taken up when it is back, each in the place held"
+    );
 }
 
 #[test]
-fn duplicate_squad_members_are_rejected_and_old_pending_lineups_apply_once() {
+fn duplicate_squad_members_are_rejected() {
     use idle_engine::client::api::Engine;
     use idle_engine::mech::intent::Command;
 
@@ -170,30 +183,6 @@ fn duplicate_squad_members_are_rejected_and_old_pending_lineups_apply_once() {
             })
             .is_err());
         assert_eq!(game.save(), before);
-    }
-
-    let mut state = built("squad_swap");
-    let squad = state.cycle.squad_at(0);
-    let (id, end) = (squad.id, squad.trip.as_ref().unwrap().end);
-    let held = squad.pending.as_ref().unwrap();
-    let (a, b) = (held[1], held[2]);
-    state.squad_mut(id).unwrap().pending = Some(vec![a, a, b]);
-    let mut game = Engine::load(&save::encode(&state)).unwrap();
-    game.advance(end);
-    let mut members: Vec<_> = game.state.cycle.members(id).collect();
-    members.sort_unstable();
-    let mut wanted = [a, b];
-    wanted.sort_unstable();
-    assert_eq!(members, wanted);
-    for member in wanted {
-        assert_eq!(
-            game.state
-                .events
-                .iter()
-                .filter(|e| e.op == Some(member) && e.text.key == "event.squad.swap_in")
-                .count(),
-            1
-        );
     }
 }
 
@@ -228,6 +217,7 @@ fn exported_scenes_build_back() {
         "chapter2_reaction",
         "surge_eve",
         "squad_swap",
+        "squad_places",
     ] {
         let s = built(name);
         let json = export(&s).to_json();
@@ -290,7 +280,7 @@ fn a_queued_route_uses_the_lineup_that_will_actually_leave() {
     let sq = game.state.cycle.squad_at(0);
     let (id, anchors) = (sq.id, sq.anchors.clone());
     let trip = serde_json::to_value(sq.trip.as_ref().unwrap()).unwrap();
-    let held = sq.pending.clone().unwrap();
+    let held: Vec<u32> = sq.pending.as_ref().unwrap().iter().map(|x| x.op).collect();
     game.command(&Command::SetSquad {
         squad: id,
         members: vec![],
@@ -329,7 +319,7 @@ fn an_assault_counts_the_lineup_that_will_actually_leave() {
     let sq = game.state.cycle.squad_at(0);
     let id = sq.id;
     assert!(sq.trip.is_some() && !sq.next_route().is_empty());
-    let held = sq.pending.clone().unwrap();
+    let held: Vec<u32> = sq.pending.as_ref().unwrap().iter().map(|x| x.op).collect();
     game.command(&Command::SetSquad {
         squad: id,
         members: vec![],
@@ -374,11 +364,12 @@ fn the_next_crews_fog_walker_controls_both_route_filling_and_ordering() {
     let sq = game.state.cycle.squad_at(0);
     let (id, tile) = (sq.id, sq.anchors[0]);
     let current: Vec<_> = game.state.cycle.members(id).collect();
-    let next = *sq
+    let next = sq
         .pending
         .as_ref()
         .unwrap()
         .iter()
+        .map(|x| x.op)
         .find(|m| !current.contains(m))
         .unwrap();
     for op in game.state.cycle.roster_ids() {

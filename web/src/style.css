@@ -1908,6 +1908,14 @@ button.line:hover { background: var(--stone-panel-2); }
 .niche-hp.warn > i { background: var(--tone-warn); }
 .niche-hp.bad > i { background: var(--tone-bad); }
 .niche.empty { cursor: default; }
+.niche-pick { display: block; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
+.niche-pick:hover .niche-art { filter: brightness(1.12); }
+.niche-pick:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+button.niche-name { padding: 0; background: none; border: 0; color: var(--ink); cursor: pointer; font-family: inherit; }
+.niche.picked .niche-art { outline: 3px solid var(--seal); outline-offset: -2px; }
+.niche.target .niche-art { filter: brightness(1.08); }
+.niche.empty.target .niche-art { opacity: 0.8; color: var(--seal); }
+.formation-hint { min-height: 1.4em; }
 .niche.empty .niche-art { opacity: 0.4; color: var(--tone-brass-lit); }
 .niche.empty:not(:disabled) { cursor: pointer; }
 .niche.empty:not(:disabled):hover .niche-art { opacity: 0.75; filter: none; }
