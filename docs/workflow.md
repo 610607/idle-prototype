@@ -68,6 +68,14 @@
 - 改动的文件落在 issue 的区域之内。文档、文字、参考轨迹和基线、素材注册表算公共的，谁都可以顺带动。确实要动别的区域，给 issue 加上那个区域的标签。
 - 没有提交 `web/src/engine/pkg/`。
 
+## 前后对比图
+
+动了界面（`web/src/`、`locales/`、`icons/`、`art/`）的合并请求，自动检查里的 `shots` 用 `main` 和这个分支各编一份网页，在手机宽度下截几个固定场景（`web/audit/shots.mjs` 里的 `SHOTS`），有变化的并排贴成合并请求下面的一条评论，每次推送更新同一条。图放在仓库的 `screenshots` 分支（`pr-<号>/<提交>/`）。
+
+- 只作参考，不拦合并。两份用的都是提交里的 WebAssembly：改了引擎的界面变化这里看不出来。
+- 只看得出固定场景里的变化。新加的面板、弹层、点开以后才有的东西，作者仍要自己截图附上（图推到 `screenshots` 分支，评论里用 `https://raw.githubusercontent.com/610607/idle-prototype/screenshots/<路径>` 引用）。
+- 本地看：`node scripts/trial.mjs` 编一份，再 `node audit/shots.mjs --dist dist/trial --out <目录>`（在 `web/`）。
+
 ## 试玩页
 
 试玩页是一个 claude.ai 的 Artifact：<https://claude.ai/artifact/7Dg8PjaxJvyqdZH4woYrgx>，总是带调试面板。有 Artifact 工具、且用的是仓库所有者账号的会话都能更新：
@@ -91,6 +99,14 @@
 ## 等你批的批次
 ## 等你定的（决定队列里新增的）
 ## 卡住的
+## 前后对比图
+
+动了界面（`web/src/`、`locales/`、`icons/`、`art/`）的合并请求，自动检查里的 `shots` 用 `main` 和这个分支各编一份网页，在手机宽度下截几个固定场景（`web/audit/shots.mjs` 里的 `SHOTS`），有变化的并排贴成合并请求下面的一条评论，每次推送更新同一条。图放在仓库的 `screenshots` 分支（`pr-<号>/<提交>/`）。
+
+- 只作参考，不拦合并。两份用的都是提交里的 WebAssembly：改了引擎的界面变化这里看不出来。
+- 只看得出固定场景里的变化。新加的面板、弹层、点开以后才有的东西，作者仍要自己截图附上（图推到 `screenshots` 分支，评论里用 `https://raw.githubusercontent.com/610607/idle-prototype/screenshots/<路径>` 引用）。
+- 本地看：`node scripts/trial.mjs` 编一份，再 `node audit/shots.mjs --dist dist/trial --out <目录>`（在 `web/`）。
+
 ## 试玩页
 落后 main 几个合并
 ```

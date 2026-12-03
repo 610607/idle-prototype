@@ -82,3 +82,77 @@ jobs:
           pnpm exec playwright install --with-deps --only-shell chromium
       - run: node audit/run.mjs
         working-directory: web
+  shots:
+    # 前后对比图（docs/workflow.md）：动了界面的合并请求，用 main 和这个分支各编一份网页，手机宽度截固定场景，
+    # 有变化的并排贴在合并请求下面。图放在 screenshots 分支。只作参考，不拦合并。
+    if: github.event_name == 'pull_request' && github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 动了界面才截
+        id: touched
+        run: |
+          if git diff --name-only "$BASE...$HEAD" | grep -qE '^(web/src/|web/index\.html|web/audit/shots\.mjs|locales/|icons/|art/)'; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.touched.outputs.yes
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        if: steps.touched.outputs.yes
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 编两份网页并截图
+        if: steps.touched.outputs.yes
+        run: |
+          git worktree add -q "$RUNNER_TEMP/base" "$BASE"
+          (cd "$RUNNER_TEMP/base/web" && pnpm install --frozen-lockfile && pnpm exec vite build --outDir "$RUNNER_TEMP/dist-before")
+          cd web
+          pnpm install --frozen-lockfile
+          pnpm exec vite build --outDir "$RUNNER_TEMP/dist-after"
+          pnpm add -D playwright
+          pnpm exec playwright install --with-deps --only-shell chromium
+          # 两份都用这个分支的截图脚本和同一个浏览器截。
+          node audit/shots.mjs --dist "$RUNNER_TEMP/dist-before" --out "$RUNNER_TEMP/before"
+          node audit/shots.mjs --dist "$RUNNER_TEMP/dist-after" --out "$RUNNER_TEMP/after"
+      - name: 放图并留言
+        if: steps.touched.outputs.yes
+        run: |
+          short=$(git rev-parse --short "$HEAD")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin screenshots; then
+            git worktree add -q "$RUNNER_TEMP/shots" FETCH_HEAD
+            git -C "$RUNNER_TEMP/shots" checkout -q -B screenshots
+          else
+            git worktree add -q --detach "$RUNNER_TEMP/shots"
+            git -C "$RUNNER_TEMP/shots" checkout -q --orphan screenshots
+            git -C "$RUNNER_TEMP/shots" rm -rqf .
+          fi
+          url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/screenshots/pr-$PR/$short"
+          node scripts/pr_shots.mjs "$RUNNER_TEMP/before" "$RUNNER_TEMP/after" "$RUNNER_TEMP/shots/pr-$PR/$short" "$url" > "$RUNNER_TEMP/comment.md"
+          cd "$RUNNER_TEMP/shots"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -qm "合并请求 #$PR（$short）的前后对比图"
+            git push -q origin screenshots
+          fi
+          old=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- pr-shots -->")) | .id' | head -1)
+          if [ -n "$old" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$old" -F body=@"$RUNNER_TEMP/comment.md" --silent
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" --silent
+          fi
