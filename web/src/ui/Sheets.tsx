@@ -73,12 +73,12 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
     lastOpTab = x;
     setTab(x);
   };
-  const origDist = view.districts.find((d) => d.name === o.origin);
+  const origDist = view.districts.find((d) => d.ref.name === o.origin);
   return (
-    <Page title={o.name} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
+    <Page title={o.ref.name} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
       <div className={`op-hero rar-${o.rarity}`}>
         <div className={'op-hero-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
-          <Icon id={o.icon} size={96} />
+          <Icon id={o.ref.icon ?? ''} size={96} />
           {o.locked ? (
             <span className="op-card-lock">
               <Icon id="lock" size={16} />
@@ -86,7 +86,7 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
           ) : null}
         </div>
         <div className="op-hero-info">
-          <h2 className="op-hero-name">{o.name}</h2>
+          <h2 className="op-hero-name">{o.ref.name}</h2>
           <div className="row wrap" style={{ gap: 6 }}>
             <Rarity r={o.rarity} name={o.rarity_name} />
             <RefChip r={o.class_ref ?? cardRef(g, `class.${o.class}`, view)} />
@@ -154,7 +154,7 @@ function HealBlock({ o }: { o: OpView }) {
               className="btn small"
               disabled={have <= 0}
               title={s.cost > have ? t('sheets.heal.short', { reach: heal.reach }) : ''}
-              onClick={() => run({ cmd: 'heal', op: o.id, hp: s.hp }, t('sheets.heal.done', { name: o.name }))}
+              onClick={() => run({ cmd: 'heal', op: o.id, hp: s.hp }, t('sheets.heal.done', { name: o.ref.name }))}
             >
               {t('sheets.heal.to', { hp: s.hp, cost: s.cost })}
             </button>
@@ -168,7 +168,7 @@ function HealBlock({ o }: { o: OpView }) {
 export function OpDetail({ o }: { o: OpView }) {
   const { view } = useCtx();
   const g = useGlossary();
-  const origDist = view.districts.find((d) => d.name === o.origin);
+  const origDist = view.districts.find((d) => d.ref.name === o.origin);
   return (
     <>
       <div className="row wrap small muted" style={{ gap: 4 }}>
@@ -315,16 +315,16 @@ function AssignBlock({ o }: { o: OpView }) {
               key={s.id}
               className={'btn small' + (inIt ? ' selected' : '')}
               disabled={full || !!away}
-              title={away ? t('team.pick.away', { squad: away.name }) : undefined}
+              title={away ? t('team.pick.away', { squad: away.ref.name }) : undefined}
               style={{ borderColor: SQUAD_HEX[i] }}
               onClick={() =>
                 run(
                   { cmd: 'set_squad', squad: s.id, members: inIt ? base.filter((m) => m !== o.id) : [...base, o.id] },
-                  lineupNote(s, inIt ? t('sheets.assign.left', { op: o.name, squad: s.name }) : t('sheets.assign.joined', { op: o.name, squad: s.name })),
+                  lineupNote(s, inIt ? t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name }) : t('sheets.assign.joined', { op: o.ref.name, squad: s.ref.name })),
                 )
               }
             >
-              {inIt ? t('sheets.assign.leave', { squad: s.name }) : t('sheets.assign.join', { squad: s.name })}
+              {inIt ? t('sheets.assign.leave', { squad: s.ref.name }) : t('sheets.assign.join', { squad: s.ref.name })}
               {full ? t('sheets.assign.full') : ''}
             </button>
           );
@@ -373,7 +373,7 @@ function EquipBlock({ o }: { o: OpView }) {
           {view.inventory.map((it, k) => (
             <div key={k} className="list-item">
               <span className="op-avatar">
-                <Icon id={it.icon} size={32} />
+                <Icon id={it.ref.icon ?? ''} size={32} />
               </span>
               <div className="grow">
                 <RefChip r={it.ref ?? cardRef(g, `equip.${it.id}`, view)} />
@@ -382,7 +382,7 @@ function EquipBlock({ o }: { o: OpView }) {
                 </div>
                 <TagIO reads={it.reads} writes={it.writes} />
               </div>
-              <button className="btn small" onClick={() => run({ cmd: 'equip', op: o.id, item: it.id }, t('sheets.equip.equipped', { item: it.name }))}>
+              <button className="btn small" onClick={() => run({ cmd: 'equip', op: o.id, item: it.id }, t('sheets.equip.equipped', { item: it.ref.name }))}>
                 {t('team.equip.put_on')}
               </button>
             </div>
@@ -400,7 +400,7 @@ function GambitEditor({ o }: { o: OpView }) {
   const dirty = JSON.stringify(list) !== JSON.stringify(o.gambits);
   const skillNode = (id: string) => {
     const r = cardRef(g, `skill.${id}`, view);
-    return r ? <RefChip r={r} /> : (game.content.skills.find((s) => s.id === id)?.name ?? id);
+    return r ? <RefChip r={r} /> : (game.content.skills.find((s) => s.id === id)?.ref.name ?? id);
   };
   const on = list.filter((gm) => gm.on).length;
   const move = (k: number, d: number) => {
@@ -486,18 +486,18 @@ function CarryBlock({ o }: { o: OpView }) {
         {o.traits.map((tr) => (
           <button key={tr.id} className={'chip' + (keep.includes(tr.id) ? ' good' : '')} aria-pressed={keep.includes(tr.id)} disabled={!keep.includes(tr.id) && full} onClick={() => toggle(tr.id)}>
             {keep.includes(tr.id) ? '✓ ' : ''}
-            {tr.name}
+            {tr.ref.name}
           </button>
         ))}
         {o.traits.length === 0 ? <span className="small muted">{t('sheets.carry.no_traits')}</span> : null}
       </div>
       {view.org.carry && !pick ? (
         <div className="small muted">
-          {tn('sheets.carry.other', { name: otherRef ? <RefChip r={otherRef} /> : view.org.carry.name })}
+          {tn('sheets.carry.other', { name: otherRef ? <RefChip r={otherRef} /> : view.org.carry.op_ref.name })}
         </div>
       ) : null}
       <div className="row wrap" style={{ marginTop: 6 }}>
-        <button className="btn small" onClick={() => run({ cmd: 'carry', op: o.id, traits: keep }, t('sheets.carry.done', { name: o.name }))}>
+        <button className="btn small" onClick={() => run({ cmd: 'carry', op: o.id, traits: keep }, t('sheets.carry.done', { name: o.ref.name }))}>
           {pick ? t('sheets.carry.update') : t('sheets.carry.pick')}
         </button>
         {pick ? (
@@ -530,7 +530,7 @@ function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
         </span>
       ) : !o.special && !o.locked ? (
         sure ? (
-          <button className="btn small danger" onClick={() => run({ cmd: 'retire', op: o.id }, t('sheets.retire.done', { name: o.name })) && onClose()}>
+          <button className="btn small danger" onClick={() => run({ cmd: 'retire', op: o.id }, t('sheets.retire.done', { name: o.ref.name })) && onClose()}>
             {t('sheets.retire.confirm')}
           </button>
         ) : (
@@ -561,20 +561,20 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
       selfTerm={c.ref?.term ?? `candidate.${c.id}`}
       title={
         <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {c.op.name} <Rarity r={c.op.rarity} name={c.op.rarity_name} />
+          {c.op.ref.name} <Rarity r={c.op.rarity} name={c.op.rarity_name} />
           <RefChip r={c.op.class_ref ?? cardRef(g, `class.${c.op.class}`, view)} />
           {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null}
           <RoutineMarks marks={routine?.candidates.find((x) => x.id === candidate)?.marks} />
         </span>
       }
-      icon={c.op.icon}
+      icon={c.op.ref.icon}
       onClose={onClose}
       aside={
         <div className="card striped">
           <Section title={t('sheets.candidate.hire_title')} icon="hire" tone="good" hint={<Said text={c.source} />}>
             <DryRunView dry={dry} />
             <div className="row wrap" style={{ marginTop: 10 }}>
-              <button className="btn primary" {...softDisabled(!dry?.ok, () => { if (run({ cmd: 'hire', candidate }, t('sheets.candidate.hired', { name: c.op.name }))) onClose(); })}>
+              <button className="btn primary" {...softDisabled(!dry?.ok, () => { if (run({ cmd: 'hire', candidate }, t('sheets.candidate.hired', { name: c.op.ref.name }))) onClose(); })}>
                 {c.cost ? tn('sheets.candidate.hire_cost', { cost: <Cost cost={{ [curKey]: c.cost }} have={view.resources} /> }) : t('sheets.candidate.hire_free')}
               </button>
               <button className="btn ghost" onClick={() => run({ cmd: 'dismiss', candidate }, t('sheets.candidate.dismissed')) && onClose()}>
@@ -601,7 +601,7 @@ export function DistrictSheet({ district, onClose }: { district: number; onClose
       title={
         <span className="row" style={{ gap: 8 }}>
           <i className="lens-swatch" style={{ background: hex }} aria-hidden />
-          <span>{d.name}</span>
+          <span>{d.ref.name}</span>
         </span>
       }
       selfTerm={d.ref?.term ?? `district.${d.id}`}
@@ -848,7 +848,7 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
                     <RefChip r={o.prof_ref ?? cardRef(g, `profession.${o.prof}`, view)} />
                     <span className="small muted">{t('sheets.customize.workers', { n: o.workers })}</span>
                   </div>
-                  <div className="tiny faint">{o.reason ?? t('sheets.customize.yields', { classes: o.classes.map((c) => c.name).join(' / ') })}</div>
+                  <div className="tiny faint">{o.reason ?? t('sheets.customize.yields', { classes: o.classes.map((c) => c.ref.name).join(' / ') })}</div>
                 </div>
               </button>
             ))}
@@ -866,7 +866,7 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
                       setLock(null);
                     }}
                   >
-                    {c.name}
+                    {c.ref.name}
                     {c.mixed ? ` +${cz.class_cost}` : ''}
                   </button>
                 ))}
@@ -945,7 +945,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
   const trip = s.last ?? s.running;
   return (
     <Page
-      title={s.name}
+      title={s.ref.name}
       selfTerm={s.ref?.term ?? `squad.${s.id}`}
       icon="squad"
       onClose={onClose}
@@ -967,7 +967,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
                       className="btn small ghost"
                       onClick={(e) => {
                         e.stopPropagation();
-                        run({ cmd: 'set_squad', squad, members: lineupOf(s).filter((m) => m !== id) }, lineupNote(s, t('sheets.assign.left', { op: o.name, squad: s.name })));
+                        run({ cmd: 'set_squad', squad, members: lineupOf(s).filter((m) => m !== id) }, lineupNote(s, t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name })));
                       }}
                     >
                       {t('sheets.squad.remove')}
@@ -1011,7 +1011,7 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
               {t('panels.squad.plan')}
             </button>
             {canRecall(s) ? (
-              <button className="btn small" onClick={() => run({ cmd: 'recall', squad }, t('panels.squad.recalled', { squad: s.name }))}>
+              <button className="btn small" onClick={() => run({ cmd: 'recall', squad }, t('panels.squad.recalled', { squad: s.ref.name }))}>
                 {t('panels.squad.recall')}
               </button>
             ) : null}
@@ -1024,7 +1024,6 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
 
 function TripBlock({ squad }: { squad: number }) {
   const { view, now, open, game } = useCtx();
-  const g = useGlossary();
   const s = view.squads.find((x) => x.id === squad)!;
   const trip = (s.last ?? s.running)!;
   return (
@@ -1036,7 +1035,7 @@ function TripBlock({ squad }: { squad: number }) {
             <span className={'grow ' + (r.outcome === 'victory' ? 'good' : 'bad')}>{OUTCOME_NAMES[r.outcome]}</span>
             <button
               className="btn small ghost"
-              onClick={() => open({ kind: 'report', title: `${s.name} · ${r.label}`, load: () => game.tripBattle(squad, r.tile) ?? (r.report !== null ? game.report(r.report) : null) })}
+              onClick={() => open({ kind: 'report', title: `${s.ref.name} · ${r.tile_ref.name}`, load: () => game.tripBattle(squad, r.tile) ?? (r.report !== null ? game.report(r.report) : null) })}
             >
               {t('sheets.trip.replay')}
             </button>
@@ -1052,8 +1051,8 @@ function TripBlock({ squad }: { squad: number }) {
           .map((k) => (
             <RefChip key={k} r={resRef(k)} n={trip.loot[k]} />
           ))}
-        {trip.drops.map((d, k) => (
-          <RefChip key={k} r={trip.drops_refs?.[k] ?? cardRef(g, `equip.${d}`, view)} />
+        {trip.drops_refs?.map((r, k) => (
+          <RefChip key={k} r={r} />
         ))}
       </div>
     </Section>
@@ -1062,7 +1061,6 @@ function TripBlock({ squad }: { squad: number }) {
 
 export function TideSheet({ onClose }: { onClose: () => void }) {
   const { game, view } = useCtx();
-  const g = useGlossary();
   const b = game.balance;
   return (
     <Page title={t('sheets.tide.title', { h: b.tide_horizon / 3600 })} icon="tide" onClose={onClose}>
@@ -1070,11 +1068,11 @@ export function TideSheet({ onClose }: { onClose: () => void }) {
         {t('sheets.tide.intro', { h: b.surge_interval / 3600 })}
       </p>
       <TideRows rows={view.tide} />
-      {view.modifier ? (
+      {view.modifier_ref ? (
         <div className="small muted">
           {tn('sheets.tide.modifier', {
-            name: <RefChip r={view.modifier_ref ?? cardRef(g, `modifier.${view.modifier[0]}`, view)} />,
-            desc: <Said text={view.modifier[2]} />,
+            name: <RefChip r={view.modifier_ref} />,
+            desc: <Said text={view.modifier_desc} />,
           })}
         </div>
       ) : null}

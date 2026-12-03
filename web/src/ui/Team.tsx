@@ -65,7 +65,7 @@ function SquadTab({ s, color, on, onClick }: { s: SquadView; color: string; on: 
   const { game } = useCtx();
   return (
     <button className="squad-tab" role="tab" aria-selected={on} onClick={onClick} style={{ ['--squad' as string]: color }}>
-      <b className="ellipsis">{s.name}</b>
+      <b className="ellipsis">{s.ref.name}</b>
       <span className="num">
         {s.members.length}/{squadSize(game)}
       </span>
@@ -191,7 +191,7 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
             </button>
           ) : null}
           {sortie && canRecall(s) ? (
-            <button className="btn small" onClick={() => run({ cmd: 'recall', squad: s.id }, t('panels.squad.recalled', { squad: s.name }))}>
+            <button className="btn small" onClick={() => run({ cmd: 'recall', squad: s.id }, t('panels.squad.recalled', { squad: s.ref.name }))}>
               {t('panels.squad.recall')}
             </button>
           ) : null}
@@ -281,12 +281,12 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
             })}
           </span>
           {stop.report !== null ? (
-            <button className="btn small ghost" onClick={() => open({ kind: 'report', title: `${s.name} · ${stop.label}`, load: () => game.report(stop.report!), diagnosis: () => game.reportDiagnosis(stop.report!) })}>
+            <button className="btn small ghost" onClick={() => open({ kind: 'report', title: `${s.ref.name} · ${stop.tile_ref.name}`, load: () => game.report(stop.report!), diagnosis: () => game.reportDiagnosis(stop.report!) })}>
               {t('panels.squad.why')}
             </button>
           ) : null}
           {s.assault && routes ? (
-            <button className="btn small" onClick={() => run({ cmd: 'assault', squad: s.id }, t('panels.squad.assault_done', { squad: s.name, tile: stop.label }))}>
+            <button className="btn small" onClick={() => run({ cmd: 'assault', squad: s.id }, t('panels.squad.assault_done', { squad: s.ref.name, tile: stop.tile_ref.name }))}>
               {t('panels.squad.assault')}
             </button>
           ) : null}
@@ -314,7 +314,7 @@ export function PendingLine({ s }: { s: SquadView }) {
           {tn('team.later.out', { name: <RefChip r={opRef(view, m)} /> })}
         </span>
       ))}
-      <button className="btn small ghost" onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.name }))}>
+      <button className="btn small ghost" onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.ref.name }))}>
         {t('team.later.undo')}
       </button>
     </div>
@@ -351,9 +351,9 @@ function Formation({ s, members, canAdd }: { s: SquadView; members: OpView[]; ca
                 title={m.status}
               >
                 <span className={'niche-art' + (m.side === 'otherworld' ? ' otherworld' : '')}>
-                  <Icon id={m.icon} size={48} />
+                  <Icon id={m.ref.icon ?? ''} size={48} />
                 </span>
-                <span className="niche-name ellipsis">{m.name}</span>
+                <span className="niche-name ellipsis">{m.ref.name}</span>
                 <span className={'niche-hp ' + (h.down || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good')} aria-hidden>
                   <i style={{ width: `${pct}%` }} />
                 </span>
@@ -382,14 +382,14 @@ function SquadTags({ s, members }: { s: SquadView; members: OpView[] }) {
   };
   const heldLine = t('view.routine.src.held', { thing: '' });
   for (const m of members) {
-    const mine = t('view.routine.src.squad', { who: m.name, thing: '' });
-    take(m.writes, onFoe((src) => src.at === 'squad' && src.who === m.name, (l) => l.startsWith(mine)));
+    const mine = t('view.routine.src.squad', { who: m.ref.name, thing: '' });
+    take(m.writes, onFoe((src) => src.at === 'squad' && src.who === m.ref.name, (l) => l.startsWith(mine)));
   }
   for (const d of view.research?.held ?? []) {
-    take(g.carries[`doctrine.${d.id}`]?.writes ?? [], onFoe((src) => src.at === 'held' && src.id === d.id, (l) => l.startsWith(heldLine) && l.includes(d.name)));
+    take(g.carries[`doctrine.${d.id}`]?.writes ?? [], onFoe((src) => src.at === 'held' && src.id === d.id, (l) => l.startsWith(heldLine) && l.includes(d.ref.name)));
   }
   for (const m of members) for (const c of m.health.carried ?? []) carry.set(c.id, (carry.get(c.id) ?? 0) + c.n);
-  const reactions = routine.formed.filter((e) => e.squads.includes(s.name));
+  const reactions = routine.formed.filter((e) => e.squads.includes(s.ref.name));
   const cards = new Set<string>(reactions.map((e) => e.id));
   const seconds = g.terms
     .filter((x) => x.kind === 'at')
@@ -451,9 +451,9 @@ export function OpCard({
         title={o.status}
       >
         <span className={'op-card-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
-          <Icon id={o.icon} size={48} />
-          {ci && ci !== o.icon ? (
-            <span className="op-card-class" title={o.class_name}>
+          <Icon id={o.ref.icon ?? ''} size={48} />
+          {ci && ci !== o.ref.icon ? (
+            <span className="op-card-class" title={o.class_ref.name}>
               <Icon id={ci} size={16} />
             </span>
           ) : null}
@@ -503,7 +503,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
   const base = lineupOf(s);
   const out = replace !== undefined && base.includes(replace) ? view.operatives.find((o) => o.id === replace) : undefined;
   const full = base.length >= size;
-  const classes = [...new Map(view.operatives.map((o) => [o.class, o.class_name])).entries()];
+  const classes = [...new Map(view.operatives.map((o) => [o.class, o.class_ref.name])).entries()];
   const shown = view.operatives
     .filter((o) => cls === null || o.class === cls)
     .map((o, k) => ({ o, k }))
@@ -524,12 +524,12 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
     const inIt = base.includes(o.id);
     if (out) {
       if (o.id === out.id) return onClose();
-      if (run({ cmd: 'set_squad', squad, members: base.map((m) => (m === out.id ? o.id : m)) }, lineupNote(s, t('team.pick.replaced', { op: o.name, out: out.name, squad: s.name }))))
+      if (run({ cmd: 'set_squad', squad, members: base.map((m) => (m === out.id ? o.id : m)) }, lineupNote(s, t('team.pick.replaced', { op: o.ref.name, out: out.ref.name, squad: s.ref.name }))))
         popTo(0);
       return;
     }
-    if (inIt) run({ cmd: 'set_squad', squad, members: base.filter((m) => m !== o.id) }, lineupNote(s, t('sheets.assign.left', { op: o.name, squad: s.name })));
-    else run({ cmd: 'set_squad', squad, members: [...base, o.id] }, lineupNote(s, t('sheets.assign.joined', { op: o.name, squad: s.name })));
+    if (inIt) run({ cmd: 'set_squad', squad, members: base.filter((m) => m !== o.id) }, lineupNote(s, t('sheets.assign.left', { op: o.ref.name, squad: s.ref.name })));
+    else run({ cmd: 'set_squad', squad, members: [...base, o.id] }, lineupNote(s, t('sheets.assign.joined', { op: o.ref.name, squad: s.ref.name })));
   };
   const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
   return (
@@ -593,14 +593,14 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
           const other = a.t === 'squad' && a.squad !== squad ? view.squads.findIndex((x) => x.id === a.squad) : -1;
           const away = awayWith(view.squads, o.id, squad);
           const mark = away ? (
-            <span className="chip warn">{t('team.pick.away', { squad: away.name })}</span>
+            <span className="chip warn">{t('team.pick.away', { squad: away.ref.name })}</span>
           ) : inIt ? (
             <span className="chip solid" style={{ background: color }}>
               {out && o.id === out.id ? t('team.pick.out') : t('team.pick.in')}
             </span>
           ) : other >= 0 ? (
             <span className="chip" style={{ color: SQUAD_HEX[other % SQUAD_HEX.length] }}>
-              {view.squads[other]!.name}
+              {view.squads[other]!.ref.name}
             </span>
           ) : a.t === 'garrison' ? (
             <span className="chip">
@@ -612,7 +612,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
           return <OpCard key={o.id} o={o} inPick onClick={() => tap(o)} mark={mark} selected={inIt} disabled={blocked} />;
         })}
       </div>
-      {!out && full ? <div className="small faint">{t('team.pick.full_hint', { squad: s.name })}</div> : null}
+      {!out && full ? <div className="small faint">{t('team.pick.full_hint', { squad: s.ref.name })}</div> : null}
     </Page>
   );
 }
@@ -687,7 +687,7 @@ export function RosterPanel() {
                 {view.inventory.map((it, k) => (
                   <div key={k} className="list-item">
                     <span className="op-avatar">
-                      <Icon id={it.icon} size={32} />
+                      <Icon id={it.ref.icon ?? ''} size={32} />
                     </span>
                     <div className="grow">
                       <RefChip r={it.ref ?? cardRef(g, `equip.${it.id}`, view)} />
@@ -700,12 +700,12 @@ export function RosterPanel() {
                       {view.sealed?.some((x) => x.id === it.id) ? (
                         <span className="small muted">{t('panels.sealed.title')}</span>
                       ) : (
-                        <button className="btn small ghost" title={t('panels.inventory.seal_title')} onClick={() => run({ cmd: 'seal', item: it.id, on: true }, t('panels.inventory.sealed', { name: it.name }))}>
+                        <button className="btn small ghost" title={t('panels.inventory.seal_title')} onClick={() => run({ cmd: 'seal', item: it.id, on: true }, t('panels.inventory.sealed', { name: it.ref.name }))}>
                           <Icon id="seal" size={14} /> {t('panels.inventory.seal')}
                         </button>
                       )}
                       {view.crafts?.salvage ? (
-                        <button className="btn small ghost" title={t('panels.crafts.dismantle_title')} onClick={() => run({ cmd: 'dismantle', item: it.id }, t('panels.crafts.dismantled', { name: it.name }))}>
+                        <button className="btn small ghost" title={t('panels.crafts.dismantle_title')} onClick={() => run({ cmd: 'dismantle', item: it.id }, t('panels.crafts.dismantled', { name: it.ref.name }))}>
                           {t('panels.crafts.dismantle')} <Cost cost={view.crafts.salvage} />
                         </button>
                       ) : null}
@@ -722,7 +722,7 @@ export function RosterPanel() {
               {view.crafts.recipes.map((r) => (
                 <div key={r.item.id} className="list-item">
                   <span className="op-avatar">
-                    <Icon id={r.item.icon} size={32} />
+                    <Icon id={r.item.ref.icon ?? ''} size={32} />
                   </span>
                   <div className="grow">
                     <RefChip r={r.item.ref ?? cardRef(g, `equip.${r.item.id}`, view)} />
@@ -731,7 +731,7 @@ export function RosterPanel() {
                     </div>
                     <TagIO reads={r.item.reads} writes={r.item.writes} />
                   </div>
-                  <button className="btn small" {...softDisabled(!r.affordable, () => run({ cmd: 'craft', item: r.item.id }, t('panels.crafts.made', { name: r.item.name })))}>
+                  <button className="btn small" {...softDisabled(!r.affordable, () => run({ cmd: 'craft', item: r.item.id }, t('panels.crafts.made', { name: r.item.ref.name })))}>
                     {t('panels.crafts.make')} <Cost cost={r.cost} have={view.resources} />
                   </button>
                 </div>

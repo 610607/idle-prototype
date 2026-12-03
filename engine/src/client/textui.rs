@@ -690,7 +690,7 @@ fn op_line(o: &OpView, own: bool) -> String {
         id = o.id,
         name = o.name,
         rarity = o.rarity_name,
-        class = o.class_name,
+        class = o.class_ref.name,
         row = row(o.front),
         hp = hp_text(o),
         atk = d.atk,
@@ -846,7 +846,7 @@ fn op_short(o: &OpView) -> String {
         id = o.id,
         name = RefKind::Op.mark(o.id, &o.name),
         rarity = o.rarity_name,
-        class = RefKind::Class.mark(&o.class, &o.class_name),
+        class = RefKind::Class.mark(&o.class_ref.id, &o.class_ref.name),
         row = row(o.front),
         hp = hp_text(o),
         atk = o.derived.atk,
@@ -1147,12 +1147,12 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             )
         },
     );
-    if let Some((id, name, desc)) = &v.modifier {
+    if let Some((modifier, desc)) = v.modifier_ref.as_ref().zip(v.modifier_desc()) {
         line(
             &mut o,
             t!(
                 "cli.board.climate",
-                name = RefKind::Modifier.mark(id, name),
+                name = RefKind::Modifier.mark(&modifier.id, &modifier.name),
                 desc = desc
             ),
         );
@@ -1335,12 +1335,8 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             ),
         );
     }
-    if !v.depot.is_empty() {
-        let names: Vec<String> = v
-            .depot
-            .iter()
-            .map(|d| crate::l10n::name("facility", d).render())
-            .collect();
+    if !v.depot_refs.is_empty() {
+        let names: Vec<String> = v.depot_refs.iter().map(|d| d.name.clone()).collect();
         line(
             &mut o,
             t!("cli.board.depot", list = names.join(&t!("cli.sep.comma"))),
@@ -1657,7 +1653,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                     t!("cli.board.claimable")
                 } else {
                     String::new()
-                } + &former(x.former.as_deref())
+                } + &former(x.former_id())
             )
         })
         .collect();
@@ -1898,10 +1894,10 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     for x in v
         .tiles
         .iter()
-        .filter(|x| x.owned && x.usage != "housing" && x.usage != "hq")
+        .filter(|x| x.owned && x.usage_id() != "housing" && x.usage_id() != "hq")
     {
-        if x.terrain == "city" || x.usage != "none" {
-            *built.entry(x.usage.clone()).or_default() += 1;
+        if x.terrain == "city" || x.usage_id() != "none" {
+            *built.entry(x.usage_id().to_owned()).or_default() += 1;
         }
     }
     let names: Vec<String> = built
@@ -1927,9 +1923,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         .filter_map(|x| Some((x, x.upgrade.as_ref().filter(|u| u.level > 1)?)))
         .map(|(x, u)| {
             let name = content()
-                .facility(&x.usage)
+                .facility(x.usage_id())
                 .map(|f| f.name.clone())
-                .unwrap_or(x.usage.clone());
+                .unwrap_or(x.usage_id().to_owned());
             t!(
                 "cli.board.raised_one",
                 tile = board::said(x.i),
@@ -1952,9 +1948,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         .filter(|x| x.pinned)
         .map(|x| {
             let name = content()
-                .facility(&x.usage)
+                .facility(x.usage_id())
                 .map(|f| f.name.clone())
-                .unwrap_or(x.usage.clone());
+                .unwrap_or(x.usage_id().to_owned());
             t!("cli.board.pinned_one", tile = board::said(x.i), name = name)
         })
         .collect();
@@ -1971,9 +1967,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         .flat_map(|x| x.links.iter().map(move |l| (x, l)))
         .map(|(x, l)| {
             let name = content()
-                .facility(&x.usage)
+                .facility(x.usage_id())
                 .map(|f| f.name.clone())
-                .unwrap_or(x.usage.clone());
+                .unwrap_or(x.usage_id().to_owned());
             t!(
                 if l.pct >= 0 {
                     "cli.board.link_up"
@@ -2001,9 +1997,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         .filter(|x| !x.holds.is_empty())
         .map(|x| {
             let name = content()
-                .facility(&x.usage)
+                .facility(x.usage_id())
                 .map(|f| f.name.clone())
-                .unwrap_or(x.usage.clone());
+                .unwrap_or(x.usage_id().to_owned());
             t!(
                 "cli.board.holds_one",
                 tile = board::said(x.i),
@@ -2149,8 +2145,14 @@ fn keep_lines(o: &mut String, v: &View) {
                 Some(c) => t!(
                     "cli.carry.picked",
                     id = c.op,
-                    name = c.name,
-                    traits = none_or(&c.trait_names, &t!("cli.sep.list"))
+                    name = c.op_ref.name,
+                    traits = none_or(
+                        &c.trait_refs
+                            .iter()
+                            .map(|r| r.name.clone())
+                            .collect::<Vec<_>>(),
+                        &t!("cli.sep.list")
+                    )
                 ),
                 None => t!("cli.carry.none"),
             },
@@ -2901,14 +2903,8 @@ fn foes_of(tv: &crate::client::view::TileView) -> String {
         .flatten()
         .map(|en| {
             let mut name = RefKind::Enemy.mark(&en.id, &en.name);
-            if let Some(k) = &en.kin_name {
-                name += &t!(
-                    "cli.route.foe_kin",
-                    kin = en
-                        .kin
-                        .as_ref()
-                        .map_or_else(|| k.clone(), |id| RefKind::Kin.mark(id, k))
-                );
+            if let Some(k) = &en.kin_ref {
+                name += &t!("cli.route.foe_kin", kin = RefKind::Kin.mark(&k.id, &k.name));
             }
             if !en.rules.is_empty() {
                 name += &t!(
@@ -3192,7 +3188,10 @@ fn pass_text(p: &SortiePreview) -> String {
                         } else {
                             "cli.route.reaction"
                         },
-                        name = r.name,
+                        name = r
+                            .r#ref
+                            .as_ref()
+                            .map_or_else(|| t!("view.reaction.unknown"), |x| x.name.clone()),
                         n = r.n
                     )
                 })
@@ -3358,7 +3357,7 @@ fn once_options(e: &mut Engine, squad: u32) -> Vec<(Vec<u16>, String)> {
                 key,
                 // A plot with a past says so (empty on random maps).
                 tile = tv.label.clone()
-                    + &former(tv.former.as_deref()).replacen(
+                    + &former(tv.former_id()).replacen(
                         &t!("cli.sep.comma"),
                         &t!("cli.dispatch.former_sep"),
                         1
@@ -3432,10 +3431,18 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             }
         } else {
             for o in &r.offers {
-                let links = if o.links_held.is_empty() {
+                let links = if o.links_held_refs.is_empty() {
                     String::new()
                 } else {
-                    t!("cli.menu.links", links = list(&o.links_held))
+                    t!(
+                        "cli.menu.links",
+                        links = list(
+                            &o.links_held_refs
+                                .iter()
+                                .map(|r| r.name.clone())
+                                .collect::<Vec<_>>()
+                        )
+                    )
                 };
                 // 只写它带什么、读什么（读的标签眼下有没有人给），不替玩家算对队伍的影响。
                 m.push(Item {
@@ -3613,11 +3620,12 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             .filter(|o| o.held && !o.current && !o.away)
         {
             let Some(id) = o.op else { continue };
+            let Some(op) = &o.op_ref else { continue };
             m.push(Item {
                 label: t!(
                     "cli.menu.garrison",
                     tile = board::label(*tile),
-                    name = o.name,
+                    name = op.name,
                     hp = o.hp_left_pct,
                     busy = o
                         .busy
@@ -3655,7 +3663,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 "cli.menu.hire",
                 name = o.name,
                 rarity = o.rarity_name,
-                class = o.class_name,
+                class = o.class_ref.name,
                 traits = list(&traits),
                 cost = c.cost,
                 familiar = familiar(c)
@@ -3678,7 +3686,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         let candidates = v
             .tiles
             .iter()
-            .filter(|x| x.owned && x.terrain == "city" && x.usage == "housing")
+            .filter(|x| x.owned && x.terrain == "city" && x.usage_id() == "housing")
             .filter_map(homes)
             .filter(|(_, idle, _, _)| *idle > 0);
         let spot = if v.bounds.is_some() {
@@ -3691,10 +3699,10 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                     let x = &v.tiles[*i as usize];
                     (
                         def.map_or(0, |def| tide_pref(e, &v, def, *i)),
-                        x.former.as_deref() == Some(f.id.as_str()),
+                        x.former_id() == Some(f.id.as_str()),
                         def.map_or(0, |def| link_gain(e, &v, def, *i)),
                         // Not the plot that was homes before: people live there.
-                        x.former.as_deref() != Some(crate::data::unlocks::HOUSING),
+                        x.former_id() != Some(crate::data::unlocks::HOUSING),
                         d.housing - crate::data::balance().housing_capacity >= d.population,
                         *idle,
                         std::cmp::Reverse(*i),
@@ -3729,7 +3737,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 )
             })
             .collect();
-        let built = v.tiles.iter().any(|x| x.usage == f.id);
+        let built = v.tiles.iter().any(|x| x.usage_id() == f.id);
         m.push(Item {
             label: t!(
                 "cli.menu.build",
@@ -3764,9 +3772,9 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             continue;
         };
         let name = content()
-            .facility(&x.usage)
+            .facility(x.usage_id())
             .map(|f| f.name.clone())
-            .unwrap_or(x.usage.clone());
+            .unwrap_or(x.usage_id().to_owned());
         m.push(Item {
             label: t!(
                 "cli.menu.upgrade_building",
@@ -3802,7 +3810,10 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             .tiles
             .iter()
             .filter(|x| {
-                x.owned && !x.alert && x.terrain == "city" && x.usage == crate::data::hooks::HOUSING
+                x.owned
+                    && !x.alert
+                    && x.terrain == "city"
+                    && x.usage_id() == crate::data::hooks::HOUSING
             })
             .map(|x| Command::PlaceBuilding {
                 tile: x.i,
@@ -4067,7 +4078,7 @@ fn link_gain(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) ->
     let near = |n: u16| {
         let x = &v.tiles[n as usize];
         content()
-            .facility(&x.usage)
+            .facility(x.usage_id())
             .filter(|_| x.owned)
             .map_or(&[][..], |f| f.tags.as_slice())
     };
@@ -4088,17 +4099,17 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
             .unwrap_or(id.to_string())
     };
     for x in v.tiles.iter().filter(|x| x.owned && !x.alert) {
-        let Some(f) = content().facility(&x.usage) else {
+        let Some(f) = content().facility(x.usage_id()) else {
             continue;
         };
-        if x.former.as_deref() == Some(f.id.as_str()) {
+        if x.former_id() == Some(f.id.as_str()) {
             continue;
         }
         let spot = v.tiles.iter().find(|y| {
             y.owned
                 && !y.alert
-                && y.usage == crate::data::hooks::HOUSING
-                && y.former.as_deref() == Some(f.id.as_str())
+                && y.usage_id() == crate::data::hooks::HOUSING
+                && y.former_id() == Some(f.id.as_str())
         });
         let Some(y) = spot else { continue };
         let cmd = Command::MoveBuilding { from: x.i, to: y.i };
@@ -4146,7 +4157,7 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
     }
     for x in v.tiles.iter().filter(|x| x.owned && !x.alert) {
         let raised = x.upgrade.as_ref().is_some_and(|u| u.level > 1);
-        if !(x.pinned || raised) || content().facility(&x.usage).is_none() {
+        if !(x.pinned || raised) || content().facility(x.usage_id()).is_none() {
             continue;
         }
         m.push(Item {
@@ -4156,7 +4167,7 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
                 } else {
                     "cli.menu.pin"
                 },
-                name = name_of(&x.usage),
+                name = name_of(x.usage_id()),
                 tile = x.label
             ),
             cmd: Command::PinBuilding {
@@ -4313,7 +4324,7 @@ mod tests {
         );
         let text = board(&mut e, now, &opts);
         assert!(text.contains(&line));
-        assert!(text.contains(&v.modifier.as_ref().unwrap().1));
+        assert!(text.contains(&v.modifier_ref.as_ref().unwrap().name));
         let text = info(&mut e);
         assert!(v.org.perks.iter().all(|p| text.contains(&p.text)));
         assert!(v.org.rules.iter().all(|r| text.contains(&r.desc)));
@@ -4341,7 +4352,7 @@ mod tests {
         let v = e.view();
         assert_eq!(v.phase, Phase::Active);
         assert_eq!(hour(&e, &v), 0);
-        assert!(board(&mut e, now, &opts).contains(&v.modifier.as_ref().unwrap().1));
+        assert!(board(&mut e, now, &opts).contains(&v.modifier_ref.as_ref().unwrap().name));
     }
 
     /// The stash shows on the board and with ids in info; equipping and sealing by those ids

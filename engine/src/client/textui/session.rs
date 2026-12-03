@@ -358,9 +358,12 @@ pub fn view_digest_matches(e: &mut Engine, recorded: &str, plain: &str) -> bool 
     if recorded == plain {
         return true;
     }
+    if recorded == fnv64(e.view_json().as_bytes()) {
+        return true;
+    }
     [
-        e.view_json_with(|v, state| v.for_digest(state)),
-        e.view_json(),
+        e.legacy_view_json(|v, state| v.for_digest(state)),
+        e.legacy_view_json(|_, _| {}),
     ]
     .iter()
     .any(|json| recorded == fnv64(json.as_bytes()) || matches_before_segments(recorded, json))
@@ -1085,6 +1088,29 @@ pub fn render(obs: &Observation) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn split_modifier_keeps_exact_legacy_view_digest() {
+        let mut e = super::super::new_game(0);
+        let original = e.legacy_view_json(|_, _| {});
+        let old: serde_json::Value = serde_json::from_str(&original).unwrap();
+        let modern: serde_json::Value = serde_json::from_str(&e.view_json()).unwrap();
+        assert!(modern.get("modifier").is_none());
+        assert!(modern["modifier_ref"].is_object());
+        assert_eq!(old["modifier"][2], modern["modifier_desc"]);
+
+        let digest = view_digest(&mut e);
+        assert!(view_digest_matches(
+            &mut e,
+            &save_digest(&original),
+            &digest
+        ));
+        assert!(!view_digest_matches(
+            &mut e,
+            &save_digest("different view"),
+            &digest
+        ));
+    }
 
     #[test]
     fn week_decay_visits() {

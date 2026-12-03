@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { SurgeDirection, Tag, TileView, View } from '../types';
 import { adjacent, board, xy } from '../board';
-import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
+import { shows, SQUAD_HEX, useCtx } from './common';
 import { loopRoute, planFocus, planLocks } from './Plan';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
@@ -128,9 +128,9 @@ const COL = {
 };
 
 /** Hover text of a tile: its label, then whether it is ours and whether it is on alert. */
-function tileTitle(tile: TileView, game: Game): string {
-  const former = tile.former ? (tile.former === 'housing' ? t('tile.former.housing') : t('tile.former.facility', { name: facilityDef(game, tile.former)?.name ?? tile.former })) : '';
-  return `${tile.label}${former ? t('board.tile.former', { former }) : ''}${tile.owned ? t('board.tile.owned') : ''}${tile.alert ? t('board.tile.alert') : ''}`;
+function tileTitle(tile: TileView): string {
+  const former = tile.former_housing ? t('tile.former.housing') : tile.former_ref ? t('tile.former.facility', { name: tile.former_ref.name }) : '';
+  return `${tile.ref.name}${former ? t('board.tile.former', { former }) : ''}${tile.owned ? t('board.tile.owned') : ''}${tile.alert ? t('board.tile.alert') : ''}`;
 }
 
 const hiddenTile = (x: TileView) => !x.revealed && x.terrain !== 'barrier';
@@ -141,8 +141,8 @@ const hiddenTile = (x: TileView) => !x.revealed && x.terrain !== 'barrier';
 function slabLook(x: TileView, distHex: string | undefined, dlens: boolean): SlabLook {
   if (hiddenTile(x)) return { base: 'slab-wild', paint: '--map-fog-2', strength: 0.8, dim: 0.5 };
   if (x.terrain === 'barrier') return { base: 'slab-fog', dim: 0.62 };
-  const former = !!x.former;
-  const lit = former && x.usage === x.former;
+  const former = !!(x.former_housing || x.former_ref);
+  const lit = x.former_housing ? x.usage_state === 'housing' : !!x.former_ref && x.usage_ref?.id === x.former_ref.id;
   if (x.owned) {
     if (x.terrain === 'rift') return { base: 'slab-rift', paint: distHex, strength: distHex ? (dlens ? 0.45 : 0.22) : 0, rim: !distHex };
     if (distHex) return { base: 'slab-wild', paint: distHex, strength: dlens ? 0.62 : 0.28, former, lit };
@@ -155,7 +155,7 @@ function slabLook(x: TileView, distHex: string | undefined, dlens: boolean): Sla
 }
 
 type Piece = { kind: 'building' | 'enemy' | 'mark'; icon: string } | null;
-function tilePiece(x: TileView, game: Game): Piece {
+function tilePiece(x: TileView): Piece {
   if (hiddenTile(x)) return null;
   switch (x.terrain) {
     case 'hq':
@@ -166,12 +166,10 @@ function tilePiece(x: TileView, game: Game): Piece {
       return { kind: 'mark', icon: x.special ? `sp-${x.special}` : 'unknown' };
     case 'city':
       if (x.owned) {
-        if (x.usage === 'housing') return { kind: 'building', icon: 'housing' };
-        if (x.usage === 'none') return null;
-        // From the content: a scripted building stands before the build menu opens.
-        return { kind: 'building', icon: facilityDef(game, x.usage)?.icon ?? 'unknown' };
+        if (x.usage_state === 'housing') return { kind: 'building', icon: 'housing' };
+        return x.usage_ref ? { kind: 'building', icon: x.usage_ref.icon ?? 'unknown' } : null;
       }
-      return x.enemies[0]?.[0]?.icon ? { kind: 'enemy', icon: x.enemies[0][0].icon } : null;
+      return x.enemies[0]?.[0]?.ref.icon ? { kind: 'enemy', icon: x.enemies[0][0].ref.icon } : null;
     default:
       return null;
   }
@@ -304,7 +302,7 @@ export function Board() {
   const fighting = useMemo(() => fightTiles(view), [view]);
   // What stands on a tile as drawn (an enemy in a fight is drawn by the fight instead): the board draws
   // this and takes taps on this, so a tap never lands on something that is not there.
-  const drawnPiece = (x: TileView): Piece => (fighting.has(x.i) && !x.owned && x.terrain === 'city' ? null : tilePiece(x, game));
+  const drawnPiece = (x: TileView): Piece => (fighting.has(x.i) && !x.owned && x.terrain === 'city' ? null : tilePiece(x));
   const flashes = useTileFlashes(tiles);
 
   // Loot flies from a tile's centre on screen.
@@ -355,7 +353,7 @@ export function Board() {
       const next = [...plan.anchors, tile.i];
       const loopOpen = shows(view, 'routes');
       const fits = (anchors: number[]) => {
-        if (!anchors.length) return { ok: true, locks: [] as { tile: number; name: string }[], error: undefined as string | undefined };
+        if (!anchors.length) return { ok: true, locks: [], error: undefined };
         const a = game.previewSortie(plan.squad, anchors, false);
         if (a.ok || !loopOpen) return a;
         const b = game.previewSortie(plan.squad, anchors, true);
@@ -366,7 +364,7 @@ export function Board() {
       // A tile another squad holds, or one that breaks a plan that worked: the anchors stay as
       // they were and a line says why. A plan still being put together takes any tile.
       if (lock || (!after.ok && fits(plan.anchors).ok)) {
-        toast(lock ? t('plan.locked', { tile: tile.label, name: lock.name }) : (after.error ?? t('app.cannot')));
+        toast(lock ? t('plan.locked', { tile: tile.ref.name, name: lock.squad_ref.name }) : (after.error ?? t('app.cannot')));
         return;
       }
       setPlan({ ...plan, anchors: next });
@@ -750,7 +748,7 @@ export function Board() {
     const out = new Set<number>();
     if (!targets.size) return out;
     const order = new Map(shown.map((x, k) => [x.i, k]));
-    const tall = (x: TileView) => !!tilePiece(x, game);
+    const tall = (x: TileView) => !!tilePiece(x);
     for (const ti of targets) {
       const t = tiles[ti];
       const k = order.get(ti);
@@ -765,10 +763,10 @@ export function Board() {
       }
     }
     return out;
-  }, [plan, planRoute.join(','), selectedTile, shown, tiles, game]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [plan, planRoute.join(','), selectedTile, shown, tiles]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const plates = shown.filter((x) => {
-    const p = tilePiece(x, game);
+    const p = tilePiece(x);
     if (p?.kind !== 'enemy' || fighting.has(x.i) || x.claimable) return false;
     return lens ? onRoute.has(x.i) : x.i === selectedTile;
   });
@@ -782,7 +780,7 @@ export function Board() {
     const hidden = hiddenTile(x);
     ground.push(
       // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
-      <g key={x.i} data-tile={x.i} data-label={x.label} data-seat={`${cx},${cy}`}>
+      <g key={x.i} data-tile={x.i} data-label={x.ref.name} data-seat={`${cx},${cy}`}>
         {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
         {view.threat && x.owned && x.border && !x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'stripe' }} color="--rust" opacity={dlens ? 0.62 : 0.45} /> : null}
         {x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
@@ -909,7 +907,7 @@ export function Board() {
             }}
             onPointerLeave={() => setHover(null)}
           >
-            {hovered ? <title>{tileTitle(hovered, game)}</title> : null}
+            {hovered ? <title>{tileTitle(hovered)}</title> : null}
             {ground}
 
             {/* 邻格联动: a stud on the seam between two buildings that work on each other (the
@@ -944,7 +942,7 @@ export function Board() {
               const x = at !== null ? tiles[at] : undefined;
               if (!x || placing) return null;
               const [cx, cy] = seat(x);
-              const tall = !!tilePiece(x, game);
+              const tall = !!tilePiece(x);
               return (
                 <g pointerEvents="none" className="sel-mark">
                   {tall ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--seal" opacity={0.9} /> : null}
@@ -969,7 +967,7 @@ export function Board() {
                   // Yield when the enemy tile right behind is selected and hanging its tag plate here.
                   if (plates.some((p) => foeTags(p.i).length > 0 && seat(p)[0] === cx && Math.abs(cy - seat(p)[1] - 32) < 6)) return null;
                   const dot = z < ICONS_FROM;
-                  const label = matters.length > 1 ? t('board.matter.aria_more', { tile: x.label, name: first.name, n: matters.length }) : t('board.matter.aria', { tile: x.label, name: first.name });
+                  const label = matters.length > 1 ? t('board.matter.aria_more', { tile: x.ref.name, name: first.name, n: matters.length }) : t('board.matter.aria', { tile: x.ref.name, name: first.name });
                   return (
                     <button
                       type="button"
@@ -1504,8 +1502,8 @@ function CoordOverlay({
       if (inside) {
         // The row and the column are named only by the engine's label ("E3": the column's letters,
         // then the row's number); a part the label does not give is not shown, never made up here.
-        const col = /^[A-Z]+/i.exec(tile.label)?.[0] ?? null;
-        const row = /\d+$/.exec(tile.label)?.[0] ?? null;
+        const col = /^[A-Z]+/i.exec(tile.ref.name)?.[0] ?? null;
+        const row = /\d+$/.exec(tile.ref.name)?.[0] ?? null;
 
         const lx = Math.round(left + 6);
         const lxTip = lx + 26;
@@ -1580,11 +1578,11 @@ function CoordOverlay({
       legEl?.removeEventListener('toggle', later);
       ro?.disconnect();
     };
-  }, [tile?.i, tile?.label, watchKey, frameRef, scrollRef, svgRef]);
+  }, [tile?.i, tile?.ref.name, watchKey, frameRef, scrollRef, svgRef]);
 
   if (!tile || !state) return null;
   if (state.kind === 'off') {
-    const label = t('board.coord.fly', { tile: tile.label });
+    const label = t('board.coord.fly', { tile: tile.ref.name });
     return (
       <div className="coord-overlay off">
         <button
@@ -1601,7 +1599,7 @@ function CoordOverlay({
           <svg width="12" height="12" viewBox="0 0 12 12" style={{ transform: `rotate(${state.angle}rad)` }} aria-hidden>
             <path d="M2 6h7M6 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
           </svg>
-          <span className="num">{tile.label}</span>
+          <span className="num">{tile.ref.name}</span>
         </button>
       </div>
     );

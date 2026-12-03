@@ -359,7 +359,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       if (!g.fight) continue;
       const { tile, outcome, report, play } = g.fight;
       const [cx, cy] = center(tile);
-      const icon = view.tiles[tile]?.enemies[0]?.[0]?.icon;
+      const icon = view.tiles[tile]?.enemies[0]?.[0]?.ref.icon;
       if (!icon) continue;
       const won = outcome === 'victory';
       if (won && t >= g.t1) {
@@ -389,7 +389,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       const jolt = rxAge >= RX_CLASH && !calm ? Math.round(Math.sin(t * 90) * 2.5 * (1 - (rxAge - RX_CLASH) / 0.35)) : 0;
       tokens.set(
         tile,
-        <g key={'tok' + tile} data-piece-seat={`${cx},${cy}`} data-piece-label={view.tiles[tile]?.label ?? String(tile)} transform={jolt ? `translate(${jolt} 0)` : undefined}>
+        <g key={'tok' + tile} data-piece-seat={`${cx},${cy}`} data-piece-label={view.tiles[tile]?.ref.name ?? String(tile)} transform={jolt ? `translate(${jolt} 0)` : undefined}>
           <g className={t >= g.t0 && t < g.t1 && !calm && !held ? 'fx-token fighting' : 'fx-token'}>
             <EnemyPiece icon={icon} cx={cx} cy={cy} />
             {/* a hit, and a reaction holding still, light the enemy up */}
@@ -509,7 +509,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           const rise = calm ? 0 : Math.min(1, age / POP_SECS) * 12;
           const fade = Math.max(0, 1 - age / (e.kind === 'reaction' ? WORD_SECS : POP_SECS));
           if (e.kind === 'reaction') {
-            const name = game.content.skills.find((k) => k.id === e.source)?.name;
+            const name = game.content.skills.find((k) => k.id === e.source)?.ref.name;
             if (name)
               pops.push(
                 <text key={`w${s.id}:${e.id}`} className="fx-word react" x={cx} y={cy - 28 - rise} textAnchor="middle" opacity={fade}>
@@ -564,7 +564,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     x = Math.round(x);
     y = Math.round(y);
     out.push(
-      <g key={'m' + s.id} pointerEvents="none" className="fx-marker" data-piece-seat={`${x},${y}`} data-piece-label={s.name}>
+      <g key={'m' + s.id} pointerEvents="none" className="fx-marker" data-piece-seat={`${x},${y}`} data-piece-label={s.ref.name}>
         <rect x={x - 8} y={y - 8} width={16} height={16} fill="var(--map-token)" stroke={color} strokeWidth={2} />
         <BoardIcon id="squad" x={x} y={y} size={12} />
         {allyHp !== null ? (

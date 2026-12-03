@@ -450,7 +450,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         let spot = v
             .tiles
             .iter()
-            .filter(|t| t.owned && t.usage == "housing")
+            .filter(|t| t.owned && t.usage_id() == "housing")
             .find(|t| {
                 v.districts.iter().any(|d| {
                     Some(d.id) == t.district
@@ -681,16 +681,16 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
     // plot of ours is homes goes back onto it.
     if v.shows(System::Layout) && !script::fired(&e.state, "upgraded") {
         let places: Vec<(u16, String)> = v
-            .depot
+            .depot_refs
             .iter()
             .filter_map(|f| {
                 let to = v.tiles.iter().find(|y| {
                     y.owned
                         && !y.alert
-                        && y.usage == hooks::HOUSING
-                        && y.former.as_deref() == Some(f.as_str())
+                        && y.usage_id() == hooks::HOUSING
+                        && y.former_id() == Some(f.id.as_str())
                 })?;
-                Some((to.i, f.clone()))
+                Some((to.i, f.id.clone()))
             })
             .collect();
         for (tile, facility) in places {
@@ -703,15 +703,15 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
             .filter(|x| {
                 x.owned
                     && !x.alert
-                    && x.usage != hooks::HOUSING
-                    && x.former.as_deref() != Some(x.usage.as_str())
+                    && x.usage_id() != hooks::HOUSING
+                    && x.former_id() != Some(x.usage_id())
             })
             .filter_map(|x| {
                 let to = v.tiles.iter().find(|y| {
                     y.owned
                         && !y.alert
-                        && y.usage == hooks::HOUSING
-                        && y.former.as_deref() == Some(x.usage.as_str())
+                        && y.usage_id() == hooks::HOUSING
+                        && y.former_id() == Some(x.usage_id())
                 })?;
                 Some((x.i, to.i))
             })
@@ -727,8 +727,12 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
         let spot = v
             .tiles
             .iter()
-            .filter(|x| x.owned && !x.alert && x.usage == hooks::HOUSING && x.former.is_none())
-            .filter(|x| board::neighbors(x.i).any(|n| v.tiles[n as usize].usage == "scrapyard"))
+            .filter(|x| {
+                x.owned && !x.alert && x.usage_id() == hooks::HOUSING && x.former_id().is_none()
+            })
+            .filter(|x| {
+                board::neighbors(x.i).any(|n| v.tiles[n as usize].usage_id() == "scrapyard")
+            })
             .min_by_key(|x| x.i)
             .map(|x| x.i);
         if let Some(tile) = spot {
@@ -755,7 +759,7 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
         let spot = v
             .tiles
             .iter()
-            .find(|x| x.owned && x.former.as_deref() == Some("clinic") && x.usage == hooks::HOUSING)
+            .find(|x| x.owned && x.former_id() == Some("clinic") && x.usage_id() == hooks::HOUSING)
             .map(|x| x.i);
         if let Some(tile) = spot {
             did |= build(e, snapshot, walk, tile, "clinic");
@@ -826,7 +830,7 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
     if script::fired(&e.state, "tide_warning") {
         let v = current_view(e, snapshot);
         if let Some(target) = v.tide.first().map(|x| x.tile) {
-            if !walk.skip_guard && v.tiles[target as usize].usage == hooks::HOUSING {
+            if !walk.skip_guard && v.tiles[target as usize].usage_id() == hooks::HOUSING {
                 did |= build(e, snapshot, walk, target, "barricade");
             }
             let v = current_view(e, snapshot);
@@ -834,12 +838,12 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
             let guarded = v
                 .tiles
                 .iter()
-                .any(|x| x.district == d && x.usage == "outpost");
+                .any(|x| x.district == d && x.usage_id() == "outpost");
             let spot = v
                 .tiles
                 .iter()
-                .filter(|x| x.owned && x.district == d && x.usage == hooks::HOUSING)
-                .find(|x| x.former.as_deref() != Some(hooks::HOUSING))
+                .filter(|x| x.owned && x.district == d && x.usage_id() == hooks::HOUSING)
+                .find(|x| x.former_id() != Some(hooks::HOUSING))
                 .map(|x| x.i);
             if let (false, Some(tile), false) = (guarded, spot, walk.skip_guard) {
                 did |= build(e, snapshot, walk, tile, "outpost");

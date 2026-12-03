@@ -9,11 +9,38 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::cell::Cell;
 
 use crate::data::refs::{Open, RefKind};
 use crate::data::{board, content, Occasion, Res, Tag, TagFamily};
 use crate::mech::state::GameState;
 use crate::t;
+
+thread_local! {
+    // Historical session digests still use the complete pre-migration schema.
+    static WIRE: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn legacy_only<T>(_: &T) -> bool {
+    WIRE.get()
+}
+
+pub(super) fn legacy_optional<T>(value: &Option<T>) -> bool {
+    value.is_none() || WIRE.get()
+}
+
+pub(super) fn legacy_vec<T>(value: &[T]) -> bool {
+    value.is_empty() || WIRE.get()
+}
+
+pub(super) fn wire_value(value: impl Serialize) -> Value {
+    WIRE.with(|wire| {
+        let previous = wire.replace(true);
+        let out = serde_json::to_value(value);
+        wire.set(previous);
+        out.unwrap()
+    })
+}
 
 /// 一个引用：指向一样东西。
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -397,8 +424,11 @@ pub fn attach(state: &GameState, v: &mut Value, unresolved: &mut Vec<String>) {
 
 /// JSON 出口：`f` 在 `with_refs` 里算（句子带提及的标记），再按 [`attach`] 换成纯文字 + 分段表。
 pub fn json<T: Serialize>(state: &GameState, f: impl FnOnce() -> T) -> String {
-    let v = crate::l10n::with_refs(f);
-    finish(state, &v)
+    finish_wire(state, crate::l10n::with_refs(f))
+}
+
+pub(super) fn finish_wire(state: &GameState, value: impl Serialize) -> String {
+    finish(state, &wire_value(value))
 }
 
 /// 在 `with_refs` 里算好的值写成 JSON（见 [`json`]）。没有提及时原样写出。
@@ -433,6 +463,78 @@ mod tests {
             v.push((format!("random {seed}"), e));
         }
         v
+    }
+
+    #[test]
+    fn entity_display_fields_are_only_in_the_legacy_view() {
+        let mut engine = Engine::scene("chapter3_eve", 1_700_000_000, "test").unwrap();
+        let modern: Value = serde_json::from_str(&engine.view_json()).unwrap();
+        let legacy: Value = serde_json::from_str(&engine.legacy_view_json(|_, _| {})).unwrap();
+        for group in ["operatives", "facilities"] {
+            for (new, old) in modern[group]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(legacy[group].as_array().unwrap())
+            {
+                for key in ["name", "icon"] {
+                    assert!(new.get(key).is_none(), "{group}.{key}");
+                    assert_eq!(new["ref"][key], old[key], "{group}.{key}");
+                }
+            }
+        }
+        for (new, old) in modern["operatives"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(legacy["operatives"].as_array().unwrap())
+        {
+            assert!(new.get("class_name").is_none());
+            assert_eq!(new["class_ref"]["name"], old["class_name"]);
+            for group in ["traits", "skills"] {
+                if let (Some(new), Some(old)) = (new[group].as_array(), old[group].as_array()) {
+                    for (new, old) in new.iter().zip(old) {
+                        assert!(new.get("name").is_none());
+                        assert!(new.get("icon").is_none());
+                        assert_eq!(new["ref"]["name"], old["name"]);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tile_usage_and_former_plot_keep_non_entity_states() {
+        let tile = |scene, label| {
+            let mut engine = Engine::scene(scene, 1_700_000_000, "test").unwrap();
+            let view: Value = serde_json::from_str(&engine.view_json()).unwrap();
+            let tile = view["tiles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|tile| tile["ref"]["name"] == label)
+                .unwrap();
+            assert!(tile.get("usage").is_none());
+            assert!(tile.get("former").is_none());
+            assert!(tile.get("label").is_none());
+            tile.clone()
+        };
+        let former_home = tile("chapter3_eve", "F8");
+        assert_eq!(former_home["former_housing"], true);
+        assert!(former_home.get("former_ref").is_none());
+        let workshop = tile("chapter3_eve", "F9");
+        assert_eq!(workshop["usage_ref"]["id"], "workshop");
+        assert!(workshop.get("usage_state").is_none());
+
+        let mut engine = Engine::scene("tide_entry", 1_700_000_000, "test").unwrap();
+        let view: Value = serde_json::from_str(&engine.view_json()).unwrap();
+        for state in ["housing", "none"] {
+            assert!(view["tiles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tile| tile["usage_state"] == state && tile.get("usage_ref").is_none()));
+        }
     }
 
     fn join(s: &Value) -> String {
@@ -535,7 +637,7 @@ mod tests {
         }
         let with_segs = out.clone();
         strip(&mut out);
-        assert_eq!(out, serde_json::to_value(plain).unwrap());
+        assert_eq!(out, wire_value(plain));
         with_segs
     }
 
@@ -553,7 +655,7 @@ mod tests {
         e.state.cycle.script.as_mut().unwrap().ended = Some(e.state.time);
         let j = e.view_json();
         let plain = e.view();
-        let v = checked_output(&e, &j, plain);
+        let v = checked_output(&e, &j, plain.into_wire());
         assert!(v["hint"]["text_segs"].is_array());
         assert!(v["chapter_end"]["text_segs"].is_array());
         let g = checked_output(&e, &e.glossary_json(), e.glossary());
@@ -575,7 +677,7 @@ mod tests {
         e.state.cycle.tile_mut(tile).warden = 0;
         let j = e.view_json();
         let plain = e.view();
-        let view = checked_output(&e, &j, plain);
+        let view = checked_output(&e, &j, plain.into_wire());
         assert!(has_segments(&view["districts"], "trust_factors_segs"));
         let cmd = Command::StoreBuilding { tile };
         let err = e.command(&cmd).unwrap_err();
@@ -687,7 +789,7 @@ mod tests {
         let mut total_refs = 0;
         let mut total_segs = 0;
         for (name, mut e) in engines() {
-            let plain = serde_json::to_value(e.view()).unwrap();
+            let plain = e.view().into_wire();
             let val: Value = serde_json::from_str(&e.view_json()).unwrap();
             let mut refs = BTreeSet::new();
             let mut bad = Vec::new();

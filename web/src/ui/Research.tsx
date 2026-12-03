@@ -75,10 +75,10 @@ function Draw() {
   const pick = (d: DoctrineView) => {
     const im = impact?.offers.find((x) => x.id === d.id);
     const docRef = d.ref ?? cardRef(g, `doctrine.${d.id}`, view);
-    if (!run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.name }))) return;
+    if (!run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.ref.name }))) return;
     setGain({
       docRef,
-      name: d.name,
+      name: d.ref.name,
       deltas: (im?.lines ?? []).filter((l) => l.delta && l.change).map((l) => ({ text: l.delta!, better: l.change!.better })),
       lit: (im?.combos ?? [])
         .filter((c) => c.kind !== 'boost')
@@ -214,7 +214,7 @@ function Held() {
             {d.archived ? (
               <span className="chip good">{t('research.held.archived')}</span>
             ) : (
-              <button className="btn small ghost" disabled={full} title={full ? t('research.held.full_title', { n: r.archive_slots }) : t('research.held.archive_title')} onClick={() => run({ cmd: 'archive', doctrine: d.id, on: true }, t('research.held.archived_toast', { name: d.name }))}>
+              <button className="btn small ghost" disabled={full} title={full ? t('research.held.full_title', { n: r.archive_slots }) : t('research.held.archive_title')} onClick={() => run({ cmd: 'archive', doctrine: d.id, on: true }, t('research.held.archived_toast', { name: d.ref.name }))}>
                 {t('research.held.archive')}
               </button>
             )}
@@ -267,16 +267,10 @@ export function Archive() {
 }
 
 function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boolean; children?: React.ReactNode }) {
-  const { view } = useCtx();
-  const g = useGlossary();
-  const linked = d.links_held_refs ?? d.links_held.map((name) => {
-    const found = [...rAll(view.research)].find((x) => x.name === name);
-    return found ? (found.ref ?? cardRef(g, `doctrine.${found.id}`, view)) : undefined;
-  });
   return (
     <div className="card flat">
       <div className="row wrap">
-        <RefChip r={d.ref ?? cardRef(g, `doctrine.${d.id}`, view)} />
+        <RefChip r={d.ref} />
         <span className={`rarity r${d.rarity}`}>{RARITY[d.rarity] ?? ''}</span>
         {d.new && !d.held ? <span className="chip warn">{t('research.card.new')}</span> : null}
         <span className="grow" />
@@ -286,11 +280,11 @@ function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boo
         <Said text={d.desc} segs={d.desc_segs} />
       </div>
       <CarryIO id={'doctrine.' + d.id} />
-      {d.links_held.length ? (
+      {d.links_held_refs?.length ? (
         <div className="row wrap small good" style={{ marginTop: 2, gap: 4 }}>
           {tn('research.card.links', {
-            names: d.links_held.map((n, k) => (
-              <span key={k}>{linked[k] ? <RefChip r={linked[k]} /> : t('research.card.link', { name: n })}</span>
+            names: d.links_held_refs.map((r, k) => (
+              <span key={k}><RefChip r={r} /></span>
             )),
           })}
         </div>
@@ -298,9 +292,3 @@ function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boo
     </div>
   );
 }
-
-function rAll(r: View['research']): DoctrineView[] {
-  return r ? [...r.held, ...r.offers, ...r.archive, ...r.library] : [];
-}
-
-type View = import('../types').View;

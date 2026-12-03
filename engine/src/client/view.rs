@@ -76,6 +76,7 @@ pub struct NextView {
     pub id: String,
     /// 引用：解锁。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub hint: String,
     /// The condition as a short phrase ("占下 3 格").
@@ -89,7 +90,9 @@ pub struct TraitView {
     pub id: String,
     /// 引用（docs/ref-contract.md）：特质。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub desc: String,
     pub reads: Vec<Tag>,
@@ -102,7 +105,9 @@ pub struct SkillView {
     pub id: String,
     /// 引用：技能。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub passive: bool,
     pub desc: String,
@@ -129,6 +134,7 @@ pub struct GrowingView {
     pub id: String,
     /// 引用：正在长的特质。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub hint: String,
     pub have: i32,
@@ -140,7 +146,9 @@ pub struct ItemView {
     pub id: String,
     /// 引用：装备。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub rarity: i32,
     pub desc: String,
@@ -161,6 +169,7 @@ pub struct CraftsView {
 pub struct RecipeView {
     pub item: ItemView,
     /// 在哪座建筑造（名字）。
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub facility: String,
     /// 引用：造它的建筑。
     pub facility_ref: Ref,
@@ -173,11 +182,14 @@ pub struct OpView {
     pub id: u32,
     /// 引用：这名队员。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub class: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub class_name: String,
     /// 引用：职阶。
     pub class_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub side: String,
     pub front: bool,
@@ -233,7 +245,9 @@ pub struct CarriedTag {
     pub id: String,
     /// 引用：标签。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub n: i32,
 }
@@ -273,6 +287,7 @@ pub struct RiftView {
     pub kind: String,
     /// 引用：裂隙的种类。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub resident: String,
     pub dial: Dial,
@@ -285,6 +300,7 @@ pub struct TileView {
     pub i: u16,
     /// 引用：这一格。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub label: String,
     pub terrain: &'static str,
     pub ring: i32,
@@ -303,7 +319,8 @@ pub struct TileView {
     /// 引用：所在街区。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub district_ref: Option<Ref>,
-    pub usage: String,
+    #[serde(rename = "usage")]
+    legacy_usage: String,
     /// 引用：上面的建筑（是建筑时）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage_ref: Option<Ref>,
@@ -344,8 +361,8 @@ pub struct TileView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workers: Option<(i32, i32)>,
     /// 曾经的用途 of a fixed map's plot (a facility id or `housing`); absent on random maps.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub former: Option<String>,
+    #[serde(rename = "former", skip_serializing_if = "Option::is_none")]
+    legacy_former: Option<String>,
     /// 引用：曾经的用途（是建筑时）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub former_ref: Option<Ref>,
@@ -363,6 +380,25 @@ pub struct TileView {
     pub matters: Vec<crate::client::matters::MatterView>,
 }
 
+impl TileView {
+    pub fn usage_id(&self) -> &str {
+        self.usage_ref.as_ref().map(|r| r.id.as_str()).unwrap_or(
+            if self.legacy_usage == crate::data::hooks::HOUSING {
+                crate::data::hooks::HOUSING
+            } else {
+                "none"
+            },
+        )
+    }
+
+    pub fn former_id(&self) -> Option<&str> {
+        self.former_ref.as_ref().map(|r| r.id.as_str()).or(self
+            .legacy_former
+            .as_deref()
+            .filter(|id| *id == crate::data::hooks::HOUSING))
+    }
+}
+
 /// 守城时入场的一行（反应表的守城行）：哪个类别标签、开场给什么、做什么。
 #[derive(Serialize, Clone, Debug)]
 pub struct DefendRowView {
@@ -370,7 +406,9 @@ pub struct DefendRowView {
     pub id: String,
     /// 引用：这一行反应。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub term: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     /// 建筑带的、碰上这一行的归属类标签。
     pub tag: String,
@@ -423,11 +461,14 @@ pub struct MusterView {
     pub tile: u16,
     /// 引用：建筑所在的格子。
     pub tile_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub label: String,
     pub facility: String,
     /// 引用：建筑。
     pub facility_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub row: DefendRowView,
 }
@@ -439,6 +480,7 @@ pub struct HoldView {
     pub tile: u16,
     /// 引用：撑住的格子。
     pub tile_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub label: String,
     pub row: DefendRowView,
 }
@@ -507,6 +549,7 @@ pub struct LinkView {
     /// 引用：邻格。
     pub near_ref: Ref,
     /// That neighbour's category, by name.
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub category: String,
     /// 引用：邻格的类别标签。
     pub category_ref: Ref,
@@ -564,7 +607,9 @@ pub struct EnemyBrief {
     pub id: String,
     /// 引用：这种敌人。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub writes: Vec<Tag>,
     /// 哪一族（词条 `kin.<id>`）和族名。
@@ -573,7 +618,7 @@ pub struct EnemyBrief {
     /// 引用：族。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kin_ref: Option<Ref>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_optional")]
     pub kin_name: Option<String>,
     /// 自己独有的规则（核心的），一条一句，带现在的数。族的规则在族的词条卡上。
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -585,7 +630,9 @@ pub struct TalentView {
     pub prof: String,
     /// 引用：职业。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub workers: i32,
     pub jobs: i32,
@@ -600,6 +647,7 @@ pub struct PolicyOption {
     pub id: String,
     /// 引用：政策。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub desc: String,
     pub available: bool,
@@ -613,6 +661,7 @@ pub struct SpecialtyView {
     pub id: String,
     /// 引用：专精的类别标签。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     /// Buildings counted (one on a plot that used to be the same counts twice).
     pub count: i32,
@@ -630,6 +679,7 @@ pub struct DistrictView {
     pub id: u16,
     /// 引用：这个街区。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub tiles: Vec<u16>,
     pub owned: usize,
@@ -687,7 +737,9 @@ pub struct CustomizeOption {
     pub prof: String,
     /// 引用：职业。
     pub prof_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub prof_name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub prof_icon: String,
     pub workers: i32,
     pub ok: bool,
@@ -700,7 +752,9 @@ pub struct CustomizeClass {
     pub id: String,
     /// 引用：职阶。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub mixed: bool,
     pub ok: bool,
@@ -786,11 +840,13 @@ pub struct PassedView {
     pub tile: u16,
     /// 引用：格子。
     pub tile_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub label: String,
     /// The reaction row id (its glossary card is `reaction.<id>`).
     pub id: String,
     /// 引用：这一行反应。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
 }
 
@@ -805,6 +861,7 @@ pub struct TripView {
     pub walked: Vec<u16>,
     pub results: Vec<TileResultView>,
     pub loot: Resources,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub drops: Vec<String>,
     /// 引用：掉落的装备，和 `drops` 对齐。
     pub drops_refs: Vec<Ref>,
@@ -837,6 +894,7 @@ pub struct StopView {
     pub tile: u16,
     /// 引用：停下的格子。
     pub tile_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub label: String,
     /// How the fight there would end (the squad did not fight it).
     pub outcome: Option<crate::mech::report::Outcome>,
@@ -850,6 +908,7 @@ pub struct TileResultView {
     pub tile: u16,
     /// 引用：格子。
     pub tile_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub label: String,
     pub outcome: crate::mech::report::Outcome,
     pub report: Option<u32>,
@@ -860,6 +919,7 @@ pub struct SquadView {
     pub id: u32,
     /// 引用：这支小队。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub members: Vec<u32>,
     pub route: Vec<u16>,
@@ -975,6 +1035,7 @@ pub struct DepartmentView {
     pub id: String,
     /// 引用：部门。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub desc: String,
     pub founded: bool,
@@ -1029,10 +1090,13 @@ pub struct FacilityOption {
     pub id: String,
     /// 引用：建筑。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub kind: crate::data::FacilityKind,
     /// 类别 name (what a district's specialty counts), if it has one.
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub category: Option<String>,
     /// 引用：类别标签。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1063,6 +1127,7 @@ pub struct TideView {
     pub tile: u16,
     /// 引用：格子。
     pub tile_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub label: String,
     pub held: bool,
     pub lost_wave: Option<u8>,
@@ -1119,6 +1184,7 @@ pub struct SpecialView {
     pub id: String,
     /// 引用：特别队员。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub side: String,
     pub rule: String,
@@ -1135,6 +1201,7 @@ pub struct RuleView {
     pub id: String,
     /// 引用：规章。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub desc: String,
     pub on: bool,
@@ -1152,6 +1219,7 @@ pub struct PerkView {
 pub struct HistoryView {
     #[serde(flatten)]
     pub summary: CycleSummary,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub modifier_name: String,
     /// 引用：那一轮的局面修正。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1184,9 +1252,11 @@ pub struct CarryView {
     pub op: u32,
     /// 引用：带走的队员。
     pub op_ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     /// Trait ids kept.
     pub traits: Vec<String>,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub trait_names: Vec<String>,
     /// 引用：带走的特质，和 `traits` 对齐。
     pub trait_refs: Vec<Ref>,
@@ -1198,6 +1268,7 @@ pub struct TaskView {
     /// 引用：见习任务。
     pub r#ref: Ref,
     pub group: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub desc: String,
     pub reward: Resources,
@@ -1235,7 +1306,9 @@ pub struct DoctrineView {
     pub id: String,
     /// 引用：学说。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub rarity: i32,
     pub desc: String,
@@ -1244,6 +1317,7 @@ pub struct DoctrineView {
     /// Never held before (codex).
     pub new: bool,
     /// Names of held doctrines this one wires into.
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub links_held: Vec<String>,
     /// 引用：`links_held` 那几条学说，对齐。
     pub links_held_refs: Vec<Ref>,
@@ -1255,6 +1329,7 @@ pub struct CodexEntry {
     /// 引用：这一行反应。
     pub r#ref: Ref,
     /// Shown only once seen; "？？？" before.
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub a: TagChip,
     pub b: TagChip,
@@ -1270,7 +1345,9 @@ pub struct TagChip {
     pub id: String,
     /// 引用：标签。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
 }
 
@@ -1427,8 +1504,10 @@ pub struct ArmoryView {
     pub id: String,
     /// 引用：军械。
     pub r#ref: Ref,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub name: String,
     pub desc: String,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub icon: String,
     pub target: crate::data::ArmoryTarget,
     pub level: i32,
@@ -1494,6 +1573,7 @@ pub struct PreviewView {
     /// 引用：局面修正。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modifier_ref: Option<Ref>,
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_only")]
     pub modifier_name: String,
     pub modifier_desc: String,
     pub barriers: Vec<u16>,
@@ -1512,7 +1592,8 @@ pub struct View {
     pub phase: Phase,
     pub cycle: u32,
     pub started_at: i64,
-    pub modifier: Option<(String, String, String)>,
+    // Kept in the exact v3 digest representation; the client receives only the description and ref.
+    modifier: Option<(String, String, String)>,
     /// 引用：这一轮的局面修正。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modifier_ref: Option<Ref>,
@@ -1546,7 +1627,7 @@ pub struct View {
     #[serde(skip_serializing_if = "Gated::closed")]
     pub crafts: Gated<CraftsView>,
     /// 库房: buildings packed up (`mech::layout`), by facility id, in the order they went in.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "crate::client::refs::legacy_vec")]
     pub depot: Vec<String>,
     /// 引用：库房里的建筑，和 `depot` 对齐。
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -1659,6 +1740,46 @@ pub fn hint_view(state: &GameState) -> Option<HintView> {
 }
 
 impl View {
+    pub fn modifier_desc(&self) -> Option<&str> {
+        self.modifier.as_ref().map(|m| m.2.as_str())
+    }
+
+    pub(super) fn into_wire(self) -> serde_json::Value {
+        use serde_json::Value;
+        let housing = crate::data::hooks::HOUSING;
+        let mut wire = refs::wire_value(self);
+        let root = wire.as_object_mut().unwrap();
+        if let Some(Value::Array(mut parts)) = root.remove("modifier") {
+            root.insert("modifier_desc".into(), parts.pop().unwrap());
+        }
+        if let Some(candidates) = root.get_mut("candidates").and_then(Value::as_array_mut) {
+            for candidate in candidates {
+                candidate["op"]["ref"] = candidate["ref"].clone();
+            }
+        }
+        for tile in root
+            .get_mut("tiles")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            let tile = tile.as_object_mut().unwrap();
+            if let Some(usage) = tile
+                .remove("usage")
+                .filter(|usage| usage == housing || usage == "none")
+            {
+                tile.insert("usage_state".into(), usage);
+            }
+            if tile
+                .remove("former")
+                .is_some_and(|former| former == housing)
+            {
+                tile.insert("former_housing".into(), Value::Bool(true));
+            }
+        }
+        wire
+    }
+
     /// Whether a system's blocks and commands are shown (not locked).
     pub fn shows(&self, s: crate::data::unlocks::System) -> bool {
         !self.locked.contains(&s)
@@ -2549,7 +2670,7 @@ pub fn build(
                 .then(|| crate::mech::cost::claim_price_at(state, i)),
                 border: is_border,
                 district: if t.revealed { cy.district_of(i) } else { None },
-                usage,
+                legacy_usage: usage,
                 frozen,
                 garrison: cy.garrison_on(i),
                 rift,
@@ -2579,7 +2700,7 @@ pub fn build(
                 },
                 squads: squads_on.get(&i).cloned().unwrap_or_default(),
                 workers,
-                former: if t.revealed { t.former.clone() } else { None },
+                legacy_former: if t.revealed { t.former.clone() } else { None },
                 links: if cy.is_owned(i) && !cy.is_alert(i) {
                     cy.facility_on(i)
                         .and_then(|f| content().facility(f))

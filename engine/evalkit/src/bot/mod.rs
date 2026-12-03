@@ -595,12 +595,12 @@ impl Bot {
                 .as_ref()
                 .is_some_and(|w| w.kind == idle_engine::mech::state::WaitKind::Hurt)
         });
-        if held && !v.tiles.iter().any(|t| t.usage == "clinic") {
+        if held && !v.tiles.iter().any(|t| t.usage_id() == "clinic") {
             wants.push("clinic");
         }
         wants.extend(build_order(self.policy.focus));
         for f in wants {
-            let have = v.tiles.iter().filter(|t| t.usage == f).count();
+            let have = v.tiles.iter().filter(|t| t.usage_id() == f).count();
             if have >= if staffing { 5 } else { 3 } {
                 continue;
             }
@@ -614,7 +614,7 @@ impl Bot {
             let mut plots: Vec<_> = v
                 .tiles
                 .iter()
-                .filter(|t| t.owned && t.terrain == "city" && t.usage == "housing")
+                .filter(|t| t.owned && t.terrain == "city" && t.usage_id() == "housing")
                 .collect();
             // Then districts that already count towards this building's 专精 (same category).
             let same_category = |d: Option<u16>| {
@@ -651,7 +651,7 @@ impl Bot {
             };
             plots.sort_by_key(|t| {
                 (
-                    t.former.as_deref() != Some(f),
+                    t.former_id() != Some(f),
                     std::cmp::Reverse(same_category(t.district)),
                     std::cmp::Reverse(covers(t.i)),
                     std::cmp::Reverse(linked(t.i)),
@@ -691,15 +691,15 @@ impl Bot {
         let swap = v
             .tiles
             .iter()
-            .filter(|to| to.owned && to.usage == "housing" && to.former.is_some())
+            .filter(|to| to.owned && to.usage_id() == "housing" && to.former_id().is_some())
             .find_map(|to| {
-                let kind = to.former.as_deref()?;
+                let kind = to.former_id()?;
                 v.tiles
                     .iter()
                     .find(|from| {
                         from.owned
-                            && from.usage == kind
-                            && from.former.as_deref() != Some(kind)
+                            && from.usage_id() == kind
+                            && from.former_id() != Some(kind)
                             && from.district == to.district
                     })
                     .map(|from| (from.i, to.i))
@@ -712,15 +712,14 @@ impl Bot {
         }
         // A building in the depot (its plot was given up) goes back onto the first free plot.
         let v = e.view();
-        if let Some(kind) = v.depot.first() {
-            let plots = v
-                .tiles
-                .iter()
-                .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage == "housing");
+        if let Some(kind) = v.depot_refs.first() {
+            let plots = v.tiles.iter().filter(|t| {
+                t.owned && !t.alert && t.terrain == "city" && t.usage_id() == "housing"
+            });
             for t in plots {
                 let cmd = Command::PlaceBuilding {
                     tile: t.i,
-                    facility: kind.clone(),
+                    facility: kind.id.clone(),
                 };
                 if e.accepts(&cmd) {
                     let _ = self.act(e, &cmd);
@@ -1170,7 +1169,7 @@ impl Bot {
             let has_outpost = v
                 .tiles
                 .iter()
-                .any(|t| t.district == Some(d) && t.usage == "outpost");
+                .any(|t| t.district == Some(d) && t.usage_id() == "outpost");
             for f in ["outpost", "barricade"] {
                 if f == "outpost" && has_outpost {
                     continue;
@@ -1189,7 +1188,7 @@ impl Bot {
                     .filter(|t| {
                         t.owned
                             && t.terrain == "city"
-                            && t.usage == "housing"
+                            && t.usage_id() == "housing"
                             && t.district == Some(d)
                             && (f == "outpost" || board::manhattan(t.i, tile) <= 1)
                     })
@@ -1278,14 +1277,14 @@ impl Bot {
                 .research
                 .offers
                 .iter()
-                .max_by_key(|o| (o.links_held.len(), adds_row(&o.id), -(o.rarity)))
+                .max_by_key(|o| (o.links_held_refs.len(), adds_row(&o.id), -(o.rarity)))
                 .unwrap();
             // A draw that wires into fewer than two held doctrines: the research focus swaps it
             // once. (Every level-1 doctrine but two links to the hub, which the first draw always
             // offers, so "wires into nothing" never happens.)
             let draw = e.state.cycle.research_count;
             if self.policy.focus == Focus::Research
-                && best.links_held.len() < REROLL_LINKS
+                && best.links_held_refs.len() < REROLL_LINKS
                 && self.rerolled != Some(draw)
                 && v.research.reroll_ok
                 && v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]

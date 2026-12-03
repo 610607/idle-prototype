@@ -7,7 +7,7 @@ import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { MatterView, PendingView, Resources, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
-import { Cost, facilityDef, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
@@ -24,7 +24,6 @@ export type NavId = 'map' | WorkTab;
 /** Stocks, the goal ring and the menu, floating over the top of the map. */
 export function Pills({ onGoal }: { onGoal: () => void }) {
   const { view, now, game, restart } = useCtx();
-  const g = useGlossary();
   const [menu, setMenu] = useState(false);
   const menuKey = useRef<HTMLButtonElement>(null);
   const menuPop = useRef<HTMLDivElement>(null);
@@ -81,7 +80,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       <ResPill items={items} stocks={stocks} land={land} />
       <IdlePill />
       {goal ? (
-        <button className="pill round goal-ring" onClick={onGoal} title={t('now.goal', { name: goal.name, cond: goal.cond })} aria-label={t('now.goal', { name: goal.name, cond: goal.cond })}>
+        <button className="pill round goal-ring" onClick={onGoal} title={t('now.goal', { name: goal.ref.name, cond: goal.cond })} aria-label={t('now.goal', { name: goal.ref.name, cond: goal.cond })}>
           <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden>
             <circle cx="20" cy="20" r={R} className="ring-bg" />
             <circle cx="20" cy="20" r={R} className="ring-fg" strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 20 20)" />
@@ -104,10 +103,10 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
             <div className="row" style={{ gap: 8 }}>
               <span className="row wrap muted small grow" style={{ gap: 4 }}>
                 <span>{view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}</span>
-                {view.modifier ? (
+                {view.modifier_ref ? (
                   <>
                     <span>·</span>
-                    <RefChip r={view.modifier_ref ?? cardRef(g, `modifier.${view.modifier[0]}`, view)} />
+                    <RefChip r={view.modifier_ref} />
                   </>
                 ) : null}
               </span>
@@ -347,7 +346,7 @@ function IdlePill() {
                       </button>
                     </div>
                     {offers.map((d) => (
-                      <button key={d.id} className="todo offer" title={d.desc} onClick={() => run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.name }))}>
+                      <button key={d.id} className="todo offer" title={d.desc} onClick={() => run({ cmd: 'pick_doctrine', doctrine: d.id }, t('research.draw.picked', { name: d.ref.name }))}>
                         <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
                           <span className="row" style={{ gap: 4 }}>
                             <RefChip r={d.ref ?? cardRef(g, `doctrine.${d.id}`, view)} />
@@ -372,25 +371,25 @@ function IdlePill() {
                     <button className="todo" onClick={() => openSheet({ kind: 'candidate', candidate: c.id }, true)} title={t('shell.idle.candidate_open')}>
                       <span className="ellipsis grow">
                         {tn('shell.idle.candidate', {
-                          name: <RefChip r={c.ref ?? { kind: 'candidate', id: String(c.id), term: `candidate.${c.id}`, name: c.op.name, icon: c.op.icon, open: 'panel' }} />,
+                          name: <RefChip r={c.ref ?? { kind: 'candidate', id: String(c.id), term: `candidate.${c.id}`, name: c.op.ref.name, icon: c.op.ref.icon, open: 'panel' }} />,
                           class: <RefChip r={c.op.class_ref ?? cardRef(g, `class.${c.op.class}`, view)} />,
                         })}
                       </span>
                     </button>
-                    <button className="todo go flex-none" {...softDisabled(!hire.get(c.id), () => run({ cmd: 'hire', candidate: c.id }, t('sheets.candidate.hired', { name: c.op.name })))}>
+                    <button className="todo go flex-none" {...softDisabled(!hire.get(c.id), () => run({ cmd: 'hire', candidate: c.id }, t('sheets.candidate.hired', { name: c.op.ref.name })))}>
                       {c.cost ? tn('shell.idle.hire_cost', { cost: <Cost cost={{ [curRes]: c.cost }} have={view.resources} /> }) : t('shell.idle.hire_free')}
                     </button>
                   </div>
                 ))}
                 {tasks.map((x) => (
-                  <button key={'t' + x.id} className="todo go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name }))} title={x.desc}>
+                  <button key={'t' + x.id} className="todo go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))} title={x.desc}>
                     <Icon id="check" size={16} />
                     <span className="ellipsis grow">{tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> })}</span>
                     <Cost cost={x.reward} />
                   </button>
                 ))}
                 {depts.map((d) => (
-                  <button key={'d' + d.id} className={'todo ' + (d.can_found ? 'go' : '')} {...softDisabled(!d.can_found, () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name })))} title={d.desc}>
+                  <button key={'d' + d.id} className={'todo ' + (d.can_found ? 'go' : '')} {...softDisabled(!d.can_found, () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.ref.name })))} title={d.desc}>
                     <Icon id="org" size={16} />
                     <span className="ellipsis grow">{tn('now.found', { name: <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} /> })}</span>
                     <Cost cost={d.cost} have={view.resources} />
@@ -435,7 +434,7 @@ function usePendingAct(): (p: PendingView) => void {
     else if (p.kind === 'equip' && p.op !== undefined) {
       // The staged game's nudge: one tap puts the stash's first item on the operative it names.
       const it = view.inventory?.[0];
-      if (it) run({ cmd: 'equip', op: p.op, item: it.id }, t('sheets.equip.equipped', { item: it.name }));
+      if (it) run({ cmd: 'equip', op: p.op, item: it.id }, t('sheets.equip.equipped', { item: it.ref.name }));
       else open({ kind: 'op', op: p.op }, true);
     }
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
@@ -443,7 +442,7 @@ function usePendingAct(): (p: PendingView) => void {
       // The squad named in the line (by its reference, else by the name it starts with) gets a route;
       // without one, look at the tile.
       const sqId = p.text_segs?.find((seg) => seg.ref?.kind === 'squad')?.ref?.id;
-      const s = (sqId !== undefined ? view.squads.find((x) => String(x.id) === sqId) : undefined) ?? view.squads.find((x) => p.text.startsWith(x.name));
+      const s = (sqId !== undefined ? view.squads.find((x) => String(x.id) === sqId) : undefined) ?? view.squads.find((x) => p.text.startsWith(x.ref.name));
       if (s) startPlan(setPlan, s);
       else if (p.tile !== undefined) flyToTile(p.tile);
     } else if (p.tile !== undefined) flyToTile(p.tile);
@@ -474,30 +473,30 @@ function useTodos(): Todo[] {
       key: 'd' + d.id,
       icon: 'org',
       label: tn('now.found', { name: <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} /> }),
-      title: t('now.found', { name: d.name }),
+      title: t('now.found', { name: d.ref.name }),
       tone: d.can_found ? 'go' : 'wait',
       cost: <Cost cost={d.cost} have={view.resources} />,
       disabled: !d.can_found,
-      go: () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name })),
+      go: () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.ref.name })),
     });
   for (const x of view.tasks?.open.filter((x) => x.done) ?? [])
     out.push({
       key: 't' + x.id,
       icon: 'check',
       label: tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> }),
-      title: t('now.task', { name: x.name }),
+      title: t('now.task', { name: x.ref.name }),
       tone: 'go',
-      go: () => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name })),
+      go: () => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name })),
     });
   for (const c of view.candidates ?? [])
     if (!view.pending.some((p) => p.candidate === c.id))
       out.push({
         key: 'c' + c.id,
-        icon: c.op.icon,
+        icon: c.op.ref.icon ?? '',
         label: tn('now.candidate', {
-          name: <RefChip r={c.ref ?? { kind: 'candidate', id: String(c.id), term: `candidate.${c.id}`, name: c.op.name, icon: c.op.icon, open: 'panel' }} />,
+          name: <RefChip r={c.ref ?? { kind: 'candidate', id: String(c.id), term: `candidate.${c.id}`, name: c.op.ref.name, icon: c.op.ref.icon, open: 'panel' }} />,
         }),
-        title: t('now.candidate', { name: c.op.name }),
+        title: t('now.candidate', { name: c.op.ref.name }),
         tone: 'candidate',
         go: () => open({ kind: 'candidate', candidate: c.id }, true),
       });
@@ -566,7 +565,7 @@ function useBlocks(): Todo[] {
         key: 'a' + s.id,
         icon: 'alert',
         label: tn('shell.block.wait', { squad: sq, why: <Said text={s.wait.text} segs={s.wait.text_segs} /> }),
-        title: t('shell.block.wait', { squad: s.name, why: s.wait.text }),
+        title: t('shell.block.wait', { squad: s.ref.name, why: s.wait.text }),
         tone: 'wall',
         level: 'amber',
         rank: 2,
@@ -580,7 +579,7 @@ function useBlocks(): Todo[] {
         key: 'w' + s.id,
         icon: wm?.icon ?? 'warn',
         label: wm ? <Said text={wm.text} segs={wm.text_segs} /> : tn('shell.block.wall', { squad: sq, tile: <TileLink r={at.tile_ref} tile={at.tile} /> }),
-        title: wm?.text ?? t('shell.block.wall', { squad: s.name, tile: at.label }),
+        title: wm?.text ?? t('shell.block.wall', { squad: s.ref.name, tile: at.tile_ref.name }),
         tone: 'wall',
         level: 'amber',
         rank: 2,
@@ -594,7 +593,7 @@ function useBlocks(): Todo[] {
         key: 'm' + s.id,
         icon: 'route',
         label: tn('shell.block.med_short', { squad: sq, res: <RefChip r={resRef(healRes)} />, n: s.med_laps_left }),
-        title: t('shell.block.med_short', { squad: s.name, res: resName(healRes), n: s.med_laps_left }),
+        title: t('shell.block.med_short', { squad: s.ref.name, res: resName(healRes), n: s.med_laps_left }),
         tone: 'wall',
         level: 'amber',
         rank: 2,
@@ -670,7 +669,7 @@ function ActivityLine() {
         const low = hp * 2 < max;
         return (
           <span key={s.id} className="act-seg">
-            <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.name}</b>
+            <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.ref.name}</b>
             <span className={trip ? '' : 'muted'}>{say}</span>
             <span className={'mini-hp' + (low ? ' low' : '')} title={t('shell.act.hp', { hp, max })}>
               <i style={{ width: `${Math.round((hp * 100) / Math.max(1, max))}%` }} />
@@ -860,7 +859,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
           className="bar-go"
           data-primary
           disabled={!preview.ok}
-          onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, out ? t('plan.done_queued', { squad: squad.name }) : t('plan.done_once', { squad: squad.name }))}
+          onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, out ? t('plan.done_queued', { squad: squad.ref.name }) : t('plan.done_once', { squad: squad.ref.name }))}
         >
           {t('shell.bar.go')}
         </button>
@@ -870,15 +869,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     tileAction = true;
     // A building here: its name and level, and what it puts on a squad passing it (the plate's
     // card says the rest). An empty plot: it can be built on.
-    const facRef = tile.usage && tile.usage !== 'none' && tile.usage !== 'housing' ? (tile.usage_ref ?? cardRef(g, `facility.${tile.usage}`, view)) : undefined;
-    const name =
-      tile.usage === 'housing'
-        ? t('tile.build.housing')
-        : facRef
-          ? <RefChip r={facRef} />
-          : tile.usage && tile.usage !== 'none'
-            ? (facilityDef(game, tile.usage)?.name ?? tile.usage)
-            : null;
+    const name = tile.usage_ref ? <RefChip r={tile.usage_ref} /> : tile.usage_state === 'housing' ? t('tile.build.housing') : null;
     const sep = <span className="bar-title-sep" aria-hidden="true">{t('shell.bar.separator')}</span>;
     const titleParts = { tile: tLink, sep, name: <span className="bar-title-name">{name ?? t('shell.bar.build_hint')}</span> };
     text = name && tile.upgrade && tile.upgrade.max > 1
@@ -1074,7 +1065,7 @@ function Peek({ id }: { id: NavId }) {
     return (
       <div className="stack small" style={{ gap: 4 }}>
         {(view.next ?? []).slice(0, 3).map((n) => (
-          <div key={n.name} className="row" style={{ gap: 6 }}>
+          <div key={n.ref.name} className="row" style={{ gap: 6 }}>
             <RefChip r={n.ref ?? cardRef(g, `unlock.${n.id}`, view)} />
             <span className="grow ellipsis">
               <Said text={n.cond} segs={n.cond_segs} />
@@ -1143,7 +1134,7 @@ function MatterPopover({
     onOpenTilePanel(tTile.i);
   };
   return (
-    <div ref={popRef} className="matter-pop" data-layer="popover" role="dialog" aria-label={`${tTile.label} ${t('board.matter.title')}`}>
+    <div ref={popRef} className="matter-pop" data-layer="popover" role="dialog" aria-label={`${tTile.ref.name} ${t('board.matter.title')}`}>
       <div className="matter-head">
         <TileLink r={tTile.ref} tile={tTile.i} />
         <b>{t('board.matter.title')}</b>

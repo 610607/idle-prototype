@@ -551,6 +551,7 @@
   "tile.defense.tide_held": "守住",
   "tile.defense.tide_lost": "第 {wave} 波失守",
   "tile.defense.pick": "挑选驻扎的人（逐人预演下一次来潮）",
+  "tile.defense.militia": "不派人（街坊自卫）",
   "tile.defense.current": "当前",
   "tile.defense.option_held": "守住 · 剩 {hp}% 生命 · {rounds} 回合",
   "tile.defense.option_lost": "第 {wave}/{total} 波失守",

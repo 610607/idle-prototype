@@ -543,7 +543,9 @@ mod tests {
         let target = idle_engine::data::scene::parse_label("E10").unwrap();
         e.state.cycle.build(target, "streetlamp");
         // 全告急：现在的局面里没有建筑入场；预报里来潮那时已经不告急，有建筑入场、有入场方向。
-        let json = e.view_json();
+        let _ = e.view();
+        let view = idle_engine::l10n::with_refs(|| e.view());
+        let json = idle_engine::client::refs::finish(&e.state, &view);
         let mut old: serde_json::Value = serde_json::from_str(&json).unwrap();
         let mut removed = 0;
         let mut support_removed = 0;

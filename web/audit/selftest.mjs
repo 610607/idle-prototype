@@ -228,7 +228,7 @@ try {
 
   // 5 层级：词条卡（模态）开着时，一条标成常驻栏的横条压在它上面；再在遮罩下面放一份卡的内容
   // （从地块面板里点开一张词条卡）
-  const own = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.usage && x.usage !== 'none').i);
+  const own = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && (x.usage_ref || x.usage_state === 'housing')).i);
   await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), own);
   await p.waitForTimeout(100);
   await p.click('.bar-plus');
@@ -276,7 +276,7 @@ try {
 
   // 7 弹层的规矩：地块面板、库存弹层（走浮层栈）按 Escape 关得掉；一个不走浮层栈的弹层
   // （issue 4 那样自己挂一层透明底、不听 Escape）报得出来
-  const tile = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.usage && x.usage !== 'none').i);
+  const tile = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && (x.usage_ref || x.usage_state === 'housing')).i);
   await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), tile);
   await p.waitForTimeout(100);
   await p.click('.bar-plus');

@@ -54,7 +54,7 @@ export function planFocus(pv: PlanView | null): SortiePreview | null {
 
 export function planLocks(pv: PlanView | null): Map<number, { name: string; squad: number }> {
   const m = new Map<number, { name: string; squad: number }>();
-  for (const p of [pv?.once, pv?.loop]) for (const l of p?.locks ?? []) if (!m.has(l.tile)) m.set(l.tile, { name: l.name, squad: l.squad });
+  for (const p of [pv?.once, pv?.loop]) for (const l of p?.locks ?? []) if (!m.has(l.tile)) m.set(l.tile, { name: l.squad_ref.name, squad: l.squad });
   return m;
 }
 
@@ -78,7 +78,7 @@ export function sortieLine(p: SortiePreview, view: View): { node: ReactNode; tex
       const text = t('shell.bar.wall_hp', { outcome });
       return { node: text, text, tone: 'warn' };
     }
-    const text = t('plan.stops', { tile: view.tiles[p.stopped]!.label, outcome });
+    const text = t('plan.stops', { tile: view.tiles[p.stopped]!.ref.name, outcome });
     return { node: tn('plan.stops', { tile: <TileLink tile={p.stopped} />, outcome }), text, tone: 'warn' };
   }
   const time = fmtIn(p.seconds ?? p.minutes * 60);
@@ -104,15 +104,15 @@ export function PlanBar() {
   const onceLine = once ? sortieLine(once, view) : null;
   const done = () => setPlan(null);
   const goOnce = () => {
-    const text = out ? t('plan.done_queued', { squad: squad.name }) : t('plan.done_once', { squad: squad.name });
+    const text = out ? t('plan.done_queued', { squad: squad.ref.name }) : t('plan.done_once', { squad: squad.ref.name });
     if (run({ cmd: 'sortie', squad: squad.id, anchors: p.anchors, repeat: false }, text)) done();
   };
   const goLoop = () => {
-    const text = out ? t('plan.done_loop_later', { squad: squad.name }) : t('plan.done_loop', { squad: squad.name });
+    const text = out ? t('plan.done_loop_later', { squad: squad.ref.name }) : t('plan.done_loop', { squad: squad.ref.name });
     if (run({ cmd: 'sortie', squad: squad.id, anchors: p.anchors, repeat: true }, text)) done();
   };
   const clearLoop = () => {
-    if (run({ cmd: 'sortie', squad: squad.id, anchors: [], repeat: true }, t('plan.cleared', { squad: squad.name }))) setPlan({ ...p });
+    if (run({ cmd: 'sortie', squad: squad.id, anchors: [], repeat: true }, t('plan.cleared', { squad: squad.ref.name }))) setPlan({ ...p });
   };
   const same = own.length === p.anchors.length && own.every((x, k) => p.anchors[k] === x);
   const focus = planFocus(pv);
@@ -211,7 +211,7 @@ interface Station {
 function stations(p: SortiePreview | null, anchors: number[], view: View): { stops: Station[]; gaps: RouteStep[][] } {
   const pin = (tile: number) => (anchors.includes(tile) ? anchors.indexOf(tile) + 1 : undefined);
   if (!p?.ok || !p.steps.length) {
-    return { stops: anchors.map((tile) => ({ tile, label: view.tiles[tile]?.label ?? '', pin: pin(tile), gifts: [] })), gaps: [] };
+    return { stops: anchors.map((tile) => ({ tile, label: view.tiles[tile]?.ref.name ?? '', pin: pin(tile), gifts: [] })), gaps: [] };
   }
   const stops: Station[] = [];
   const gaps: RouteStep[][] = [];
@@ -228,7 +228,7 @@ function stations(p: SortiePreview | null, anchors: number[], view: View): { sto
       const gifts: Gift[] = s.boosted
         ? [...[...squad].map(([tag, n]) => ({ tag, n, to: 'squad' as const })), ...[...foe].map(([tag, n]) => ({ tag, n, to: 'foe' as const }))]
         : [];
-      stops.push({ tile: s.tile, label: s.label, pin: pin(s.tile), step: s, gifts });
+      stops.push({ tile: s.tile, label: s.tile_ref.name, pin: pin(s.tile), step: s, gifts });
       gaps.push(gap);
       gap = [];
       foe = new Map();
@@ -264,7 +264,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
               <div key={x.tile} className={'route-pass' + (past || x.hp_pct === undefined ? ' unreach' : '')} data-inactive={past || x.hp_pct === undefined || undefined}>
                 <TileLink r={x.tile_ref} tile={x.tile} />
                 {x.passed?.map((r) => (
-                  <ReactionChip key={r.id} r={r.ref} term={r.term} name={r.name} />
+                  <ReactionChip key={r.id} r={r.ref} term={r.ref.term} name={r.ref.name} />
                 ))}
                 {x.healed && x.hp_pct !== undefined ? <span className="tiny good num">{t('plan.strip.healed', { hp: x.hp_pct })}</span> : null}
               </div>
@@ -286,7 +286,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
           {unreach ? null : (
             <span className="route-chips">
               {s?.reactions?.map((r, j) => (
-                <ReactionChip key={j} r={r.ref} term={r.term} name={r.name} n={r.n} known={r.known} second={r.second} />
+                <ReactionChip key={j} r={r.ref} n={r.n} known={r.known} second={r.second} />
               ))}
               {s?.boosted && !st.gifts.length ? (
                 <Term id="at.pass" plain>
@@ -314,7 +314,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
             <TagChip key={x} tag={x} />
           ))}
           {sel.step?.reactions?.map((r, j) => (
-            <ReactionChip key={j} r={r.ref} term={r.term} name={r.name} n={r.n} known={r.known} second={r.second} />
+            <ReactionChip key={j} r={r.ref} n={r.n} known={r.known} second={r.second} />
           ))}
           {sel.gifts.map((x) => (
             <span key={x.to + x.tag} className="row" style={{ gap: 3 }}>

@@ -88,7 +88,7 @@ export function TideStrip() {
             <title>
               {t('panels.tide_strip.mark', {
                 time: fmtClock(e.t),
-                tile: e.label,
+                tile: e.tile_ref.name,
                 result: e.skipped ? t('panels.tide.skipped') : e.held ? t('panels.tide.held') : t('panels.tide_strip.lost_wave', { wave: String(e.lost_wave) }),
               })}
             </title>
@@ -115,7 +115,7 @@ export function Apprentice() {
               <span className="grow" />
               <Cost cost={x.reward} />
               {x.done ? (
-                <button className="btn small primary" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name }))}>
+                <button className="btn small primary" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))}>
                   {t('panels.tasks.claim')}
                 </button>
               ) : null}
@@ -145,7 +145,7 @@ export function NowRow() {
     else if (p.kind === 'research') goTab('research');
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
     else if (p.kind === 'route') {
-      const s = view.squads.find((sq) => p.text.startsWith(sq.name));
+      const s = view.squads.find((sq) => p.text.startsWith(sq.ref.name));
       if (s) startPlan(setPlan, s);
       else if (p.tile !== undefined) flyToTile(p.tile);
     } else if (p.tile !== undefined) flyToTile(p.tile);
@@ -174,7 +174,7 @@ export function NowRow() {
       <button
         key={'d' + d.id}
         className={'now-chip act' + (d.can_found ? ' go' : '')}
-        {...softDisabled(!d.can_found, () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name })))}
+        {...softDisabled(!d.can_found, () => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.ref.name })))}
         title={d.desc}
       >
         <Icon id="org" size={16} />
@@ -184,7 +184,7 @@ export function NowRow() {
     );
   for (const x of view.tasks?.open.filter((x) => x.done) ?? [])
     chips.push(
-      <button key={'t' + x.id} className="now-chip act go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.name }))}>
+      <button key={'t' + x.id} className="now-chip act go" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))}>
         <Icon id="check" size={16} />
         <span className="ellipsis">{tn('now.task', { name: <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} /> })}</span>
       </button>,
@@ -193,8 +193,8 @@ export function NowRow() {
     if (!view.pending.some((p) => p.candidate === c.id))
       chips.push(
         <button key={'c' + c.id} className="now-chip candidate" onClick={() => open({ kind: 'candidate', candidate: c.id }, true)}>
-          <Icon id={c.op.icon} size={16} />
-          <span className="ellipsis">{tn('now.candidate', { name: c.ref ? <RefChip r={c.ref} /> : c.op.name })}</span>
+          <Icon id={c.op.ref.icon ?? ''} size={16} />
+          <span className="ellipsis">{tn('now.candidate', { name: c.ref ? <RefChip r={c.ref} /> : c.op.ref.name })}</span>
         </button>,
       );
   if (folded)
@@ -269,7 +269,7 @@ export function Departments() {
                   <button
                     className={'btn small ' + (d.can_found ? 'primary pulse-ring' : '')}
                     disabled={!d.can_found}
-                    onClick={() => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.name }))}
+                    onClick={() => run({ cmd: 'found_department', department: d.id }, t('panels.dept.done', { name: d.ref.name }))}
                   >
                     {t('panels.dept.found')}
                   </button>
@@ -357,7 +357,7 @@ function CollapseLines() {
     <div className="stack small" style={{ gap: 2 }}>
       {view.results ? <span>{t('panels.chapter_end.score', { n: view.results.total })}</span> : null}
       <span className={carry ? '' : 'muted'}>
-        {carry ? tn('panels.chapter_end.carry', { name: carryRef ? <RefChip r={carryRef} /> : carry.name }) : t('panels.chapter_end.carry_none')}
+        {carry ? tn('panels.chapter_end.carry', { name: carryRef ? <RefChip r={carryRef} /> : carry.op_ref.name }) : t('panels.chapter_end.carry_none')}
       </span>
       <span className={sealed.length ? '' : 'muted'}>
         {sealed.length
@@ -580,7 +580,7 @@ export function HealButton({ o }: { o: OpView }) {
   return (
     <button
       className={'btn small' + (full ? ' primary' : '')}
-      {...softDisabled(!full && !some, () => run({ cmd: 'heal', op: o.id }, t('sheets.heal.done', { name: o.name })))}
+      {...softDisabled(!full && !some, () => run({ cmd: 'heal', op: o.id }, t('sheets.heal.done', { name: o.ref.name })))}
       title={full ? undefined : t('sheets.heal.short', { reach: heal.reach })}
     >
       {full
@@ -596,12 +596,12 @@ export function OpRow({ o, term, onClick, right }: { o: OpView; term?: string; o
   const { view } = useCtx();
   const g = useGlossary();
   const r = term
-    ? { kind: 'candidate' as const, id: term.slice('candidate.'.length), term, name: o.name, icon: o.icon, open: 'panel' as const }
+    ? { kind: 'candidate' as const, id: term.slice('candidate.'.length), term, name: o.ref.name, icon: o.ref.icon, open: 'panel' as const }
     : (o.ref ?? opRef(view, o.id));
   return (
     <button className="list-item" onClick={onClick}>
       <div className={'op-avatar' + (o.side === 'otherworld' ? ' otherworld' : '')}>
-        <Icon id={o.icon} size={32} />
+        <Icon id={o.ref.icon ?? ''} size={32} />
       </div>
       <div className="grow">
         <div className="row wrap" style={{ gap: 6 }}>
@@ -961,12 +961,12 @@ function ArmoryCard({ a }: { a: ArmoryView }) {
   const rows: [string, number, number][] = [];
   if (a.atk_pct || a.next_atk_pct) rows.push([t('sheets.stat.atk'), a.atk_pct, a.next_atk_pct]);
   if (a.hp_pct || a.next_hp_pct) rows.push([t('sheets.stat.hp'), a.hp_pct, a.next_hp_pct]);
-  const kind = a.target === 'militia' ? 't-militia' : a.icon === 'def' ? 't-armor' : 't-arms';
+  const kind = a.target === 'militia' ? 't-militia' : a.ref.icon === 'def' ? 't-armor' : 't-arms';
   return (
     <div className={'arm ' + kind + (gate ? ' gate' : '') + (maxed ? ' maxed' : '') + (flash ? ' flash' : '')}>
       <div className="arm-head">
         <span className="arm-ico">
-          <Icon id={a.icon} size={32} />
+          <Icon id={a.ref.icon ?? ''} size={32} />
         </span>
         <div className="grow">
           <div className="arm-name">
@@ -1021,7 +1021,7 @@ function ArmoryCard({ a }: { a: ArmoryView }) {
             {...softDisabled(!a.affordable, () =>
               run(
                 { cmd: 'upgrade', track: a.id },
-                gate ? t('panels.armory.broke', { name: a.name }) : t('panels.armory.upgraded', { name: a.name, level: a.level + 1 }),
+                gate ? t('panels.armory.broke', { name: a.ref.name }) : t('panels.armory.upgraded', { name: a.ref.name, level: a.level + 1 }),
               ),
             )}
           >
@@ -1058,12 +1058,11 @@ function BonusRow({ k, now, next, maxed }: { k: string; now: number; next: numbe
 function CycleBlock() {
   const { view, run, confirm } = useCtx();
   const g = useGlossary();
-  const modRef = view.modifier ? (view.modifier_ref ?? cardRef(g, `modifier.${view.modifier[0]}`, view)) : undefined;
   return (
-    <Section title={t('panels.cycle.title', { n: view.cycle })} icon="collapse" tone="bad" hint={modRef ? <RefChip r={modRef} /> : view.modifier?.[1]}>
-      {view.modifier ? (
+    <Section title={t('panels.cycle.title', { n: view.cycle })} icon="collapse" tone="bad" hint={view.modifier_ref ? <RefChip r={view.modifier_ref} /> : undefined}>
+      {view.modifier_desc ? (
         <div className="small muted">
-          <Said text={view.modifier[2]} />
+          <Said text={view.modifier_desc} />
         </div>
       ) : null}
       <div className="stack" style={{ gap: 2, marginTop: 6 }}>
@@ -1099,7 +1098,7 @@ function CycleBlock() {
                     <div className="small muted">
                       {tn('panels.cycle.kept_list', {
                         exp: view.results?.total ?? 0,
-                        carry: carryRef ? <RefChip r={carryRef} /> : (view.org.carry?.name ?? t('panels.cycle.none_picked')),
+                        carry: carryRef ? <RefChip r={carryRef} /> : (view.org.carry?.op_ref.name ?? t('panels.cycle.none_picked')),
                         sealed: view.sealed?.length ?? 0,
                         doctrines: archived.length
                           ? archived.map((d, k) => (

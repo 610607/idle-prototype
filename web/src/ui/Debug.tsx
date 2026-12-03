@@ -116,7 +116,7 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
           </div>
           {tile ? (
             <div className="row wrap">
-              <span className="small">{t('dbg.tile.label', { tile: tile.label })}</span>
+              <span className="small">{t('dbg.tile.label', { tile: tile.ref.name })}</span>
               <button className="btn small" onClick={() => send({ dbg: 'clear', tile: tile.i })}>
                 {t('dbg.tile.clear')}
               </button>
@@ -159,7 +159,7 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
             <select value={squad} onChange={(e) => setSquad(e.target.value === '' ? '' : Number(e.target.value))} aria-label={t('dbg.fight.squad')}>
               {view.squads.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}
+                  {s.ref.name}
                 </option>
               ))}
             </select>
