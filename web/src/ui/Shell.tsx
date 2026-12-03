@@ -601,6 +601,26 @@ function useBlocks(): Todo[] {
 /** How long a new hint stays marked as new, in seconds of game time. */
 const HINT_FRESH_SECS = 12;
 
+// The hint line folded to one line of fixed height, so a long hint does not make the dock grow
+// (and the board move the map to keep the selected tile in sight). Remembered on this device only.
+const HINT_FOLD_KEY = 'idle-proto/v1/hint-folded';
+let hintFolded = (() => {
+  try {
+    return localStorage.getItem(HINT_FOLD_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+function saveHintFolded(folded: boolean) {
+  hintFolded = folded;
+  try {
+    if (folded) localStorage.setItem(HINT_FOLD_KEY, '1');
+    else localStorage.removeItem(HINT_FOLD_KEY);
+  } catch {
+    // Not remembered on this device; the line stays folded for this visit.
+  }
+}
+
 /** One line for what the squads are doing; a tap opens the squads. */
 function ActivityLine() {
   const { view, now, goTab } = useCtx();
@@ -664,6 +684,11 @@ function TodoLine() {
   // gains sit under the idle pill. The tutorial is played seated and shows everything here.
   const todos = view.pace ? every : blocks;
   const [all, setAll] = useState(false);
+  const [folded, setFolded] = useState(hintFolded);
+  const fold = (next: boolean) => {
+    saveHintFolded(next);
+    setFolded(next);
+  };
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {
     if (view.hint) setLast(view.hint);
@@ -684,11 +709,29 @@ function TodoLine() {
   return (
     <>
       {hint && (fresh || !first || view.pace) ? (
-        <div key={`${hint.t}:${hint.text}`} className={'line hint' + (fresh ? ' fresh' : '')} role="status">
+        // Folded, it stays folded when a new hint comes (only the tag says so); a tap on it unfolds.
+        <div
+          key={`${hint.t}:${hint.text}`}
+          className={'line hint' + (fresh ? ' fresh' : '') + (folded ? ' folded' : '')}
+          role="status"
+          onClick={folded ? () => fold(false) : undefined}
+        >
           <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
           <span className="hint-text">
             <Said text={hint.text} segs={hint.text_segs} />
           </span>
+          <button
+            className="hint-fold"
+            onClick={(e) => {
+              e.stopPropagation();
+              fold(!folded);
+            }}
+            aria-expanded={!folded}
+            aria-label={folded ? t('panels.hint.unfold') : t('panels.hint.fold')}
+            title={folded ? t('panels.hint.unfold') : t('panels.hint.fold')}
+          >
+            <Icon id="chevron-right" size={16} className={'hint-chev' + (folded ? '' : ' down')} />
+          </button>
         </div>
       ) : null}
       {first ? (

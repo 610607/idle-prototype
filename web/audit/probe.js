@@ -79,6 +79,14 @@
     [l, t, r, b] = [Math.max(l, 0), Math.max(t, 0), Math.min(r, VW()), Math.min(b, VH())];
     return r - l >= 2 && b - t >= 2 ? { l, t, r, b, x: (l + r) / 2, y: (t + b) / 2 } : null;
   };
+  /** 它在一个用省略号截断的容器里（`text-overflow: ellipsis`，横向不溢出）。 */
+  const ellipsized = (el) => {
+    for (let e = el.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.textOverflow === 'ellipsis' && s.overflowX !== 'visible') return true;
+    }
+    return false;
+  };
   /** 在这一点上画了东西（底色、底图、九宫格、图片、svg、自己的字）。透明的大容器不算。 */
   const paints = (e, x, y) => {
     if (e === document.documentElement || e === document.body || e.closest(DEBUG)) return false;
@@ -322,7 +330,11 @@
     forcePointer(true);
     // 从上往下数：先碰到它自己（或它里面的东西）就是看得见；先碰到别处画了东西的，就是被盖住。
     const vis = real.map(({ el, part }) => {
-      for (const e of document.elementsFromPoint(part.x, part.y)) {
+      const stack = document.elementsFromPoint(part.x, part.y);
+      // 省略号前面放不下的整块行内元素（词条元件这类 inline-flex）浏览器整个不画，这一点上根本没有它：
+      // 是有意截断藏起来的（和第 3 条一样），不算被盖住。
+      if (!stack.some((e) => e === el || el.contains(e)) && ellipsized(el)) return null;
+      for (const e of stack) {
         if (e === el || el.contains(e)) return null;
         if (e.contains(el)) continue;
         if (paints(e, part.x, part.y)) return e;

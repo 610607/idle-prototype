@@ -482,6 +482,19 @@ async function walkScene(scene, vp) {
     await snap(job, scene, 'map', { terms: true });
     await termClicks(job, scene, 'map');
     await home(job);
+    // 底栏的提示行：点右端的开关收起，查一遍；再点一下展开，再查一遍（干净页面里默认展开）。
+    const fold = page.locator('.line.hint .hint-fold');
+    if (await fold.count()) {
+      job.label = 'map:hint-folded';
+      await fold.click();
+      await settle(job, 60);
+      await snap(job, scene, 'map:hint-folded', { terms: true });
+      job.label = 'map:hint-unfolded';
+      await fold.click();
+      await settle(job, 60);
+      await snap(job, scene, 'map:hint-unfolded');
+      await home(job);
+    }
     // 快检只在手机宽度点格子（两种宽度的毛病是同一个点击框）。
     if (!quick || job.vp === 'phone') await boardCheck(job, scene);
     await home(job);
