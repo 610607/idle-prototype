@@ -9,8 +9,8 @@
   /* 层级表（docs/design-v2-ui.md 第十三节）：z-index 只从这里取，别处不写数字（巡检会拦）。
      从下往上：棋盘 → 棋盘上的常驻控件 → 面板（盖在地图上的页面）→ 通知（横幅、提示条）→
      顶栏底栏和导航（栏里的弹层跟着栏，在栏里再抬高一格）→ 对话框 → 词条卡 → 调试界面。 */
-  --z-raise: 1;       /* 同一块里抬高一格：粘住的分页、棋盘上的飘字、选中的路标、栏里的弹层 */
-  --z-raise-2: 2;     /* 再高一格：粘住的页头压过页里粘住的分页 */
+  --z-raise: 1;       /* 同一块里抬高一格：粘住的分页、选中的路标、栏里的弹层、选中格的坐标指示 */
+  --z-raise-2: 2;     /* 再高一格：粘住的页头压过页里粘住的分页；棋盘的字牌层和飘字（飘字在后，压在字牌上） */
   --z-board-ctl: 10;  /* 棋盘上的常驻控件：缩放键、图例 */
   --z-sheet: 20;      /* 面板：盖在地图上的页面 */
   --z-notice: 30;     /* 通知区：横幅、提示条（不接点击） */
@@ -884,7 +884,8 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 
 /* 反应飘字: a reaction's name and what it did rise from beside its tile and fade (Floats.tsx).
    No plate behind it; the layer sits over the map, clipped to it, and never takes a tap. */
-.rx-floats { position: absolute; overflow: hidden; pointer-events: none; z-index: var(--z-raise); }
+/* 和棋盘字牌层（.board-marks）同一层、排在它后面：飘字压在字牌上，坐标指示（.coord-overlay）在两者之下 */
+.rx-floats { position: absolute; overflow: hidden; pointer-events: none; z-index: var(--z-raise-2); }
 .rx-float {
   position: absolute; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; max-width: calc(100% - 4px);
   font-family: var(--font-head); line-height: 1.15; letter-spacing: 0.04em; color: var(--ink);

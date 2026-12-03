@@ -425,7 +425,7 @@ interface Todo {
 
 /** What a tap on one of the engine's pending entries does. */
 function usePendingAct(): (p: PendingView) => void {
-  const { view, open, run, setFocusTile, setPlan, goTab, selectTile } = useCtx();
+  const { view, open, run, setFocusTile, setPlan, goTab, flyToTile } = useCtx();
   return (p: PendingView) => {
     if (p.tile !== undefined) setFocusTile(p.tile);
     if (p.kind === 'candidate' && p.candidate !== undefined) open({ kind: 'candidate', candidate: p.candidate }, true);
@@ -441,7 +441,8 @@ function usePendingAct(): (p: PendingView) => void {
     else if (p.kind === 'route') {
       const s = view.squads.find((s) => p.text.startsWith(s.name));
       if (s) startPlan(setPlan, s);
-    } else if (p.tile !== undefined) selectTile(p.tile);
+      else if (p.tile !== undefined) flyToTile(p.tile);
+    } else if (p.tile !== undefined) flyToTile(p.tile);
   };
 }
 
@@ -525,7 +526,7 @@ function blockRank(p: PendingView): number | null {
 
 /** The blockers of a formal run, most urgent first. */
 function useBlocks(): Todo[] {
-  const { view, setFocusTile, selectTile, setPlan, open } = useCtx();
+  const { view, setFocusTile, flyToTile, setPlan, open } = useCtx();
   const act = usePendingAct();
   const out: (Todo & { rank: number; sub: number })[] = [];
   const healRes = resWith('healing');
@@ -549,10 +550,8 @@ function useBlocks(): Todo[] {
       go: () => act(p),
     });
   });
-  const look = (tile: number) => {
-    setFocusTile(tile);
-    selectTile(tile);
-  };
+  // 待办条里点一格：和坐标引用一样，镜头飞过去、那一格闪一下（docs/design-v2-ui.md 第十二节第 2 条）。
+  const look = (tile: number) => flyToTile(tile);
   for (const s of view.squads) {
     if (!s.members.length) continue;
     const sq = <RefChip r={s.ref ?? squadRef(view, s.id)} />;
