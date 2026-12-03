@@ -1055,6 +1055,72 @@ fn a_short_pause_preserves_trip_discovery_and_stand_up_deadlines() {
     assert!(!recovering.state.op(op).unwrap().fighter().down);
 }
 
+/// 暂停的零头不是整小时（教学关一小时 30 秒，这里多暂停 17 秒）：整点的休养和防线自给计时照
+/// “玩过的时间”的整点走（`Frame::hour_due`），暂停前玩的那段一小时一次，暂停后接着一小时一次，
+/// 时刻都平移了暂停的秒数，不按墙上的钟。
+#[test]
+fn hourly_rest_and_self_sufficiency_keep_the_played_hour_after_a_ragged_pause() {
+    use idle_engine::mech::{medic, sim, world};
+
+    let mut e = tutorial(0);
+    let map = content()
+        .map(&idle_engine::data::start::start().tutorial_map)
+        .unwrap();
+    let (cap, hour) = (map.offline_cap_secs, map.pace.hour_secs());
+    let gap = 17;
+    assert!(cap > 0 && gap % hour != 0);
+    let start = e.state.time;
+    // Every border tile proven held: each hour counts towards 防线自给.
+    for i in world::border_tiles(&e.state.cycle) {
+        e.state.cycle.tile_mut(i).last_surge = Some(true);
+    }
+    assert!(sim::self_sufficient(&e.state));
+    let on_the_hour = |t: i64, paused: i64| (t - paused).rem_euclid(hour) == 0;
+    let played = (start + 1..=start + cap)
+        .filter(|t| on_the_hour(*t, 0))
+        .count();
+    let resumed_at = start + cap + gap;
+    e.advance(resumed_at);
+    assert_eq!(e.state.time, resumed_at);
+    assert_eq!(e.state.cycle.paused_secs, gap);
+    assert!(sim::self_sufficient(&e.state));
+    let counted = |e: &Engine| e.state.cycle.stats.self_sufficient_hours as usize;
+    assert_eq!(
+        counted(&e),
+        played,
+        "one count per hour played, none while paused"
+    );
+
+    // Someone at home with half their health gone heals on each hour from here.
+    let op = e.state.cycle.members(squad(&e)).next().unwrap();
+    let max = medic::max_hp(&e.state, e.state.op(op).unwrap());
+    e.state.op_mut(op).unwrap().fighter_mut().damage = max / 2;
+    let damage = |e: &Engine| e.state.op(op).unwrap().fighter().damage;
+    let (mut rests, mut ticks) = (Vec::new(), Vec::new());
+    for t in resumed_at + 1..=resumed_at + 4 * hour {
+        let (hurt, hours) = (damage(&e), counted(&e));
+        e.advance(t);
+        if damage(&e) < hurt {
+            rests.push(t);
+        }
+        if counted(&e) > hours {
+            ticks.push(t);
+        }
+    }
+    let want: Vec<i64> = (resumed_at + 1..=resumed_at + 4 * hour)
+        .filter(|t| on_the_hour(*t, gap))
+        .collect();
+    assert_eq!(want.len(), 4);
+    assert_eq!(rests, want);
+    assert_eq!(ticks, want);
+    // The first hour after the pause comes a whole hour of play after the last one before it.
+    let last_before = (start..=start + cap)
+        .rev()
+        .find(|t| on_the_hour(*t, 0))
+        .unwrap();
+    assert_eq!(want[0] - gap - last_before, hour);
+}
+
 /// 正式街区 are capped on the tutorial (`maps.json` zoning) and none is formal by itself: every
 /// district claimed into is a 边街 until the player makes one formal (chapter three), and there
 /// is room for one.
