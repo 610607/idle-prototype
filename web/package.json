@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "wasm": "cd ../engine && cargo build -p idle_engine --target wasm32-unknown-unknown --release --features wasm && wasm-bindgen --target web --out-dir ../web/src/engine/pkg target/wasm32-unknown-unknown/release/idle_engine.wasm"
+    "wasm": "cd ../engine && cargo build -p idle_engine --target wasm32-unknown-unknown --release --features wasm && wasm-bindgen --target web --out-dir ../web/src/engine/pkg target/wasm32-unknown-unknown/release/idle_engine.wasm && rm -f ../web/src/engine/pkg/CHECK_BUILD",
+    "wasm:check": "cd ../engine && cargo build -p idle_engine --target wasm32-unknown-unknown --profile wasm-check --features wasm && wasm-bindgen --target web --out-dir ../web/src/engine/pkg target/wasm32-unknown-unknown/wasm-check/idle_engine.wasm && node ../web/scripts/check_build_mark.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

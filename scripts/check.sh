@@ -1,5 +1,6 @@
 #!/bin/bash
-# 提交前的整套检查。测试和评估工具用 fast 档编译（engine/Cargo.toml），只有 WebAssembly 用 release。
+# 开合并请求前的整套检查。测试和评估工具用 fast 档编译，WebAssembly 用检查用的 wasm-check 档（engine/Cargo.toml）；
+# 提交的 web/src/engine/pkg/ 仍用 release 编（在 web/ 下 npm run wasm）。
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
 #   scripts/check.sh          全套
 #   scripts/check.sh web      只查网页（没动引擎和数据时）：类型检查和网页巡检的快检
@@ -19,6 +20,9 @@ step() {
 }
 # 美术素材注册表（art/registry.json）和磁盘上的素材文件对得上（docs/art-style.md）。
 step art node scripts/art.mjs check
+# 提交（和暂存）里的 WebAssembly 必须是 release 编的：检查用的快档编完会在 pkg/ 里留一个 CHECK_BUILD 标记
+# （web/scripts/check_build_mark.mjs），release 编完会删掉它。
+step pkg bash -c 'if git cat-file -e HEAD:web/src/engine/pkg/CHECK_BUILD 2>/dev/null || git diff --cached --name-only | grep -q "pkg/CHECK_BUILD"; then echo "提交或暂存里的 web/src/engine/pkg/ 是检查用快档编的：在 web/ 下跑 npm run wasm 用 release 重编再提交"; exit 1; fi'
 if [ "$1" != "web" ]; then
   cd engine || exit 1
   step fmt cargo fmt --check
@@ -28,7 +32,7 @@ if [ "$1" != "web" ]; then
   step golden cargo run --profile fast -p evalkit --example eval -- golden
   step tutorial cargo run --profile fast -p evalkit --example eval -- tutorial --check
   cd ../web || exit 1
-  step wasm npm run wasm
+  step wasm npm run wasm:check
 else
   cd web || exit 1
 fi
