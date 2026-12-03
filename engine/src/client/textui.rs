@@ -103,6 +103,8 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Retire { .. }
         | Command::SetPriority { .. }
         | Command::SetGambits { .. }
+        // Fitting a person to another: rare, by JSON (the panel shows where everyone is).
+        | Command::Fit { .. }
         | Command::Seal { .. }
         | Command::Lock { .. }
         | Command::Carry { .. }
@@ -138,6 +140,7 @@ pub fn samples() -> Vec<Command> {
             op: 2,
             slot: 1,
         },
+        Command::Fit { host: 1, op: 2 },
         Command::Assault { squad: 4 },
         Command::Garrison {
             op: 2,

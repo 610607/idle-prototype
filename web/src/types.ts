@@ -162,7 +162,7 @@ export interface Gambit {
   on: boolean;
 }
 
-export type Assignment = { t: 'idle' } | { t: 'squad'; squad: number } | { t: 'garrison'; tile: number };
+export type Assignment = { t: 'idle' } | { t: 'squad'; squad: number } | { t: 'garrison'; tile: number } | { t: 'fitted'; host: number };
 
 export interface OpView {
   /** 引用：这名队员；职阶；特别队员（是的话）。 */
@@ -1507,6 +1507,7 @@ export type Command =
   | { cmd: 'assault'; squad: number }
   | { cmd: 'set_squad'; squad: number; members: number[] }
   | { cmd: 'arrange'; squad: number; op: number; slot: number }
+  | { cmd: 'fit'; host: number; op: number }
   | { cmd: 'garrison'; op: number; tile: number | null }
   | { cmd: 'claim'; tile: number; garrison?: number }
   | { cmd: 'build'; tile: number; facility: string | null }

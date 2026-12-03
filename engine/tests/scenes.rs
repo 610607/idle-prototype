@@ -205,6 +205,7 @@ fn post(c: &Cycle, o: &idle_engine::mech::state::Operative) -> (u8, usize) {
         Post::Squad { squad } => (1, c.squads().position(|s| s.id == squad).unwrap()),
         Post::Garrison { tile } => (2, tile as usize),
         Post::Idle => (0, 0),
+        Post::Fitted { host } => (3, c.roster_ids().iter().position(|x| *x == host).unwrap()),
     }
 }
 

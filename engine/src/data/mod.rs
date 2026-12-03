@@ -2262,6 +2262,7 @@ fn load() -> Content {
     if let Some(o) = OVERLAY.get() {
         shared.extend(o.classes.iter().map(|x| x.id.clone()));
         shared.extend(o.facilities.iter().map(|x| x.id.clone()));
+        shared.extend(o.equipment.iter().map(|x| x.id.clone()));
         classes.extend(o.classes.iter().cloned());
         facilities.extend(o.facilities.iter().cloned());
     }

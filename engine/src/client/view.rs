@@ -2097,6 +2097,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
             }
         }
         Post::Garrison { tile } => t!("view.status.garrison", tile = board::said(tile)),
+        Post::Fitted { host } => t!("view.status.fitted", host = state.op_mention(host).render()),
     };
     OpView {
         id: op.id.0,

@@ -802,6 +802,10 @@ impl Engine {
                     Post::Squad { squad } => cy
                         .squad(squad)
                         .map(|s| t!("view.garrison.busy_squad", squad = s.said())),
+                    Post::Fitted { host } => Some(t!(
+                        "view.garrison.busy_fitted",
+                        host = self.state.op_mention(host).render()
+                    )),
                 };
                 let icon = crate::data::content()
                     .classes

@@ -402,6 +402,8 @@ pub fn sourced_skills<'a>(probe: &Probe<'a>) -> Vec<(String, Option<&'a str>)> {
         .fitted
         .iter()
         .filter_map(|x| c.def(x).map(|d| (*x, d)))
+        // What can fight uses its skills itself, from its slot (`battle`'s riders).
+        .filter(|(_, d)| d.fighter.is_none())
         .flat_map(|(x, d)| d.skills().map(move |s| (s, Some(x))));
     for (s, from) in own.chain(fitted) {
         if !out.iter().any(|(have, _)| have == s) {
