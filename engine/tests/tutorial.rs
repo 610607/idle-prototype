@@ -63,13 +63,15 @@ fn tile_actions_name_each_shortfall_in_preview_and_textui() {
         ),
     ] {
         e.state.cycle.resources = Resources::of(scrap, price[scrap] - 3);
-        let expected = if price[parts] == 0 {
-            "还缺 3 废材".to_string()
-        } else {
+        let short = |r: Res, n: i64| idle_engine::t!("err.shortfall_item", name = r.name(), n = n);
+        let mut items = vec![short(scrap, 3)];
+        if price[parts] > 0 {
             assert!(price[parts] > 1);
             e.state.cycle.resources[parts] = price[parts] - 2;
-            "还缺 3 废材、2 零件".to_string()
-        };
+            items.push(short(parts, 2));
+        }
+        let sep = idle_engine::t!("err.shortfall_sep");
+        let expected = idle_engine::t!("err.shortfall", list = items.join(&sep));
         let preview: serde_json::Value =
             serde_json::from_str(&e.dry_run_json(&serde_json::to_string(&cmd).unwrap())).unwrap();
         assert_eq!(preview["ok"], false);
@@ -330,6 +332,12 @@ fn the_gate_needs_a_second_operative() {
 
 fn at(l: &str) -> u16 {
     idle_engine::data::unlocks::parse_label(l).unwrap()
+}
+
+/// What a catalog line says before its first unfilled parameter, without the indent: the words a
+/// test looks for, taken from `locales/` rather than written into the test.
+fn lead(line: &str) -> &str {
+    line.split('{').next().unwrap_or_default().trim()
 }
 
 fn squad(e: &Engine) -> u32 {
@@ -1101,7 +1109,10 @@ fn tutorial_does_not_show_a_surge_direction_before_one_is_scheduled() {
     assert!(tile.surge_source.is_some(), "HQ has a hostile neighbour");
     assert!(v.tiles.iter().all(|tile| tile.surge_direction.is_none()));
     let text = idle_engine::client::textui::term(&mut e, &board::label(i));
-    assert!(!text.contains("敌人入场"), "{text}");
+    assert!(
+        !text.contains(lead(&idle_engine::t!("cli.term.tile_surge"))),
+        "{text}"
+    );
 }
 
 #[test]
@@ -1145,7 +1156,12 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
         .get("surge_direction")
         .is_none());
     let text = idle_engine::client::textui::term(&mut e, "E10");
-    assert!(text.contains("南侧（来处 E11）"), "{text}");
+    let from_south = idle_engine::t!(
+        "cli.term.tile_surge",
+        side = idle_engine::t!("cli.tide.direction.south"),
+        from = "E11"
+    );
+    assert!(text.contains(&from_south), "{text}");
     let muster = tile["muster"].as_array().unwrap();
     assert!(muster.iter().any(|m| m["facility"] == "barricade"));
     assert!(muster.iter().any(|m| m["facility"] == "outpost"));
@@ -1177,8 +1193,11 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     bare.state.cycle.raze(e10);
     bare.state.cycle.raze(at("F10"));
     let text = idle_engine::client::textui::term(&mut bare, "E10");
-    assert!(text.contains("南侧（来处 E11）"), "{text}");
-    assert!(!text.contains("路障") && !text.contains("哨所"), "{text}");
+    assert!(text.contains(&from_south), "{text}");
+    for gone in ["barricade", "outpost"] {
+        let name = &content().facility(gone).unwrap().name;
+        assert!(!text.contains(name.as_str()), "{text}");
+    }
     let at0 = planned[0].at;
     bare.advance(at0 + 1);
     assert_eq!(bare.state.cycle.stats.surges_lost, 1);
