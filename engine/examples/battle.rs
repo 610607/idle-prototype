@@ -1,41 +1,15 @@
 //! Print one battle log: `cargo run --example battle`.
 use idle_engine::data::content;
-use idle_engine::mech::attrs::{skills_of, Probe};
 use idle_engine::mech::battle::*;
 use idle_engine::mech::report::*;
-
-fn ally(class: &str, key: &str) -> UnitSpec {
-    let cl = &content().classes[class];
-    UnitSpec {
-        key: key.into(),
-        def_id: class.into(),
-        name: cl.name.clone(),
-        icon: cl.icon.clone(),
-        row: cl.row,
-        max_hp: cl.base.hp,
-        atk: cl.base.atk,
-        def: cl.base.def,
-        spd: cl.base.spd,
-        ap: cl.base.ap,
-        pp: cl.base.pp,
-        stats: idle_engine::data::Stat::flat(55),
-        skills: skills_of(&Probe::plain(class)),
-        orders: idle_engine::data::sentence::orders_of(&cl.gambits),
-        effects: vec![],
-        start_tags: vec![],
-        deploy: Default::default(),
-        entity: None,
-        damage: 0,
-    }
-}
 
 fn main() {
     let input = BattleInput {
         kind: BattleKind::Route,
         allies: vec![
-            ally("vanguard", "op:1"),
-            ally("marksman", "op:2"),
-            ally("technician", "op:3"),
+            class_unit("vanguard", "op:1"),
+            class_unit("marksman", "op:2"),
+            class_unit("technician", "op:3"),
         ],
         waves: vec![vec![
             enemy_spec("rust_drone", 3, 10_000),

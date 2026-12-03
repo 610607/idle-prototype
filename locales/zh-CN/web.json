@@ -294,6 +294,7 @@
   "sheets.op.skills": "技能",
   "sheets.op.skill_passive": "反应 PP",
   "sheets.op.skill_active": "行动 AP",
+  "sheets.op.skill_from": "来自",
   "sheets.stat.hp": "生命",
   "sheets.stat.atk": "攻击",
   "sheets.stat.def": "防御",
