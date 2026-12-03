@@ -46,6 +46,10 @@ export class WasmEngine {
     preview_surge(tile: number, op: number): string;
     report(id: number): string;
     /**
+     * The diagnosis behind report `id`, kept with its event after the replay is gone.
+     */
+    report_diagnosis(id: number): string;
+    /**
      * 研究三选一每张牌对现在的队伍有什么影响（`Engine::research_impact`），JSON。
      */
     research_impact(): string;
@@ -97,6 +101,7 @@ export interface InitOutput {
     readonly wasmengine_preview_sortie: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_report: (a: number, b: number) => [number, number];
+    readonly wasmengine_report_diagnosis: (a: number, b: number) => [number, number];
     readonly wasmengine_research_impact: (a: number) => [number, number];
     readonly wasmengine_resources: () => [number, number];
     readonly wasmengine_revision: (a: number) => number;

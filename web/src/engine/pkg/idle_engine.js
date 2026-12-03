@@ -285,6 +285,23 @@ export class WasmEngine {
         }
     }
     /**
+     * The diagnosis behind report `id`, kept with its event after the replay is gone.
+     * @param {number} id
+     * @returns {string}
+     */
+    report_diagnosis(id) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_report_diagnosis(this.__wbg_ptr, id);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * 研究三选一每张牌对现在的队伍有什么影响（`Engine::research_impact`），JSON。
      * @returns {string}
      */
