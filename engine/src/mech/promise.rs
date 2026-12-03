@@ -1,14 +1,17 @@
 //! 提示和场景许诺的结果（`data::maps::Promise`）照着走一遍核对：教学关的提示说“往东去打巡逻
 //! 机傀，看震荡碰上标记会怎样”，场景说明说“下一仗就能打出第一次反应”，这些话要有测试拴住
-//! （issue 5）。打的是战斗沙盘（`mech::sandbox`，和真打同一个入口）：第一支有人的小队、满血，打
-//! 许诺里那一格的敌人。只读，不改局面。
+//! （issue 5）。按数据试走出击路线、换装或试看来潮。只读，不改局面。
 //!
 //! 核对的人：`tests/scenes.rs`（每个内置场景搭好以后）、评估工具的标准走法重放
 //! （`eval tutorial --check`：编排条目出现的那一刻）。游戏规则不读许诺。
 
 use crate::data::maps::Promise;
 use crate::data::{board, content};
+use crate::kernel::entity::EntityId;
+use crate::mech::intent::Command;
+use crate::mech::report::{BattleReport, LogKind, Side};
 use crate::mech::sandbox::{self, FightSpec};
+use crate::mech::scene::tile_of;
 use crate::mech::state::GameState;
 
 /// 照许诺打一仗：许诺兑现时 Ok，落空时 Err 写清差在哪（给开发者看的，英文）。
@@ -20,20 +23,43 @@ pub fn check(state: &GameState, p: &Promise) -> Result<(), String> {
             ));
         }
     }
-    let spec = FightSpec {
-        tile: Some(p.fight.clone()),
-        full_hp: true,
-        ..Default::default()
+    let (tile, r, first) = match (&p.fight, &p.surge) {
+        (Some(fight), None) => {
+            let tile = tile_of("promise.fight", fight)?;
+            let (r, first) = sortie(state, p, fight, tile)?;
+            (tile, r, first)
+        }
+        (None, Some(surge)) if p.via.is_empty() && p.pass.is_none() && p.equip.is_none() => {
+            let tile = tile_of("promise.surge", surge)?;
+            let (r, _) = crate::mech::field::surge(state, tile, None, false)
+                .ok_or_else(|| format!("no surge at {}", board::label(tile)))?;
+            (tile, r, None)
+        }
+        _ => {
+            return Err(
+                "promise needs one fight or surge; via, pass and equip require a fight".into(),
+            )
+        }
     };
-    let r = sandbox::fight(state, &spec)?;
-    let tile = p
-        .fight
-        .index()
-        .map(board::label)
-        .unwrap_or_else(|| format!("{:?}", p.fight));
+    let tile = board::label(tile);
     let ours = r.our_reactions();
     let total: u32 = ours.iter().map(|(_, n)| n).sum();
     let mut short = Vec::new();
+    if let Some(op) = first {
+        let actor = r
+            .log
+            .iter()
+            .filter(|e| e.kind == LogKind::Action)
+            .filter_map(|e| e.actor_entity)
+            .find(|id| {
+                r.units
+                    .iter()
+                    .any(|u| u.entity == Some(*id) && u.side == Side::Ally)
+            });
+        if actor != Some(op) {
+            short.push(format!("operative {} did not act first on our side", op.0));
+        }
+    }
     if p.won && !r.won() {
         short.push(format!("not won ({:?}, {} rounds)", r.outcome, r.rounds));
     }
@@ -70,6 +96,98 @@ pub fn check(state: &GameState, p: &Promise) -> Result<(), String> {
             ours
         ))
     }
+}
+
+fn sortie(
+    state: &GameState,
+    p: &Promise,
+    fight: &crate::data::scene::TileRef,
+    tile: u16,
+) -> Result<(BattleReport, Option<EntityId>), String> {
+    let direct = |state| {
+        sandbox::fight(
+            state,
+            &FightSpec {
+                tile: Some(fight.clone()),
+                full_hp: true,
+                ..Default::default()
+            },
+        )
+    };
+    if p.pass.is_some() && p.via.is_empty() {
+        return Err("promise pass requires a route".into());
+    }
+    if p.via.is_empty() && p.equip.is_none() {
+        return Ok((direct(state)?, None));
+    }
+    let mut trial = state.clone();
+    trial.trace = None;
+    let squad = trial
+        .cycle
+        .manned_squads()
+        .next()
+        .ok_or("promise needs a manned squad")?
+        .id;
+    let mut first = None;
+    if let Some(equip) = &p.equip {
+        let op = trial
+            .cycle
+            .member_ops(squad)
+            .find(|op| op.class() == equip.class)
+            .ok_or_else(|| format!("squad has no {} to equip", equip.class))?;
+        let id = op.id;
+        if trial.cycle.equipment(op) != Some(equip.item.as_str()) {
+            crate::mech::commands::apply(
+                &mut trial,
+                &Command::Equip {
+                    op: id.0,
+                    item: Some(equip.item.clone()),
+                },
+            )?;
+        }
+        first = equip.first.then_some(id);
+    }
+    if p.via.is_empty() {
+        return Ok((direct(&trial)?, first));
+    }
+    let members: Vec<_> = trial.cycle.member_ops(squad).map(|op| op.id.0).collect();
+    for id in members {
+        let f = trial.op_mut(id).unwrap().fighter_mut();
+        f.damage = 0;
+        f.down = false;
+    }
+    let mut anchors = p
+        .via
+        .iter()
+        .map(|a| tile_of("promise.via", a))
+        .collect::<Result<Vec<_>, _>>()?;
+    anchors.push(tile);
+    let forecast = crate::mech::preview::sortie(&trial, squad, &anchors, false);
+    if let Some(err) = forecast.error {
+        return Err(err);
+    }
+    let trip = forecast.trip.ok_or("promise route does not leave home")?;
+    if let Some(pass) = &p.pass {
+        let stations = trip
+            .chain
+            .iter()
+            .take_while(|s| !(s.tile == tile && s.fought));
+        if !stations
+            .into_iter()
+            .any(|s| anchors[..anchors.len() - 1].contains(&s.tile) && s.passed.contains(pass))
+        {
+            return Err(format!(
+                "promise route did not trigger {pass} before the fight"
+            ));
+        }
+    }
+    let (_, mut input) = trip
+        .inputs
+        .into_iter()
+        .find(|(at, _)| *at == tile)
+        .ok_or_else(|| format!("promise route does not fight at {}", board::label(tile)))?;
+    input.record = first.is_some();
+    Ok((crate::mech::battle::simulate(&input), first))
 }
 
 /// 一组许诺全部核对，落空的每条一句。

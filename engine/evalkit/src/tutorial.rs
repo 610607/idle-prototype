@@ -1342,8 +1342,8 @@ pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
 }
 
 /// The hints that just came up and promise something (`ScriptEntry::promise`): each is checked
-/// once, the first moment it is seen fired, by fighting what it says on the game as it is then
-/// (`mech::promise`: the first manned squad at full health). What fell short goes to `broken`.
+/// once, the first moment it is seen fired, by trying the specified sortie or defence on
+/// the game as it is then (`mech::promise`). What fell short goes to `broken`.
 fn keep_promises(
     e: &Engine,
     t: i64,
