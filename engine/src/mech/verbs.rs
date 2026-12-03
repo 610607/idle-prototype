@@ -916,4 +916,63 @@ mod tests {
         assert_eq!(b.units[1].reactions, 1, "the marksman follows up");
         assert!(b.log.iter().any(|e| e.kind == LogKind::Reaction));
     }
+
+    /// 句式能读站位：自己在哪一排、哪一列，同一列的人、挨着站的人（第 2c 步）。
+    #[test]
+    fn a_sentence_reads_where_units_stand() {
+        use crate::data::condition::Condition;
+        use crate::data::sentence::Check;
+        let at = |key: &str, row: Row, column: u16| UnitSpec {
+            row,
+            column: Some(column),
+            ..ally("vanguard", key, &[])
+        };
+        // A front 0, B back 0 (behind A), C front 1 (beside A), D back 2.
+        let input = BattleInput {
+            kind: crate::mech::report::BattleKind::Route,
+            allies: vec![
+                at("op:1", Row::Front, 0),
+                at("op:2", Row::Back, 0),
+                at("op:3", Row::Front, 1),
+                at("op:4", Row::Back, 2),
+            ],
+            waves: vec![vec![enemy_spec("grey_hound", 1, 10_000)]],
+            ally_tags: vec![],
+            enemy_tags: vec![],
+            scene: vec![],
+            mend: vec![],
+            defense: false,
+            record: false,
+        };
+        let mut b = Battle::new(&input);
+        for u in &input.allies {
+            b.spawn(u, Side::Ally);
+        }
+        b.spawn(&input.waves[0][0], Side::Enemy);
+        let (a, bk, c, d) = (0, 1, 2, 3);
+        b.units[bk].hp = 1;
+        let shock = Tag::named("shock").unwrap();
+        b.add_tag(c, shock, 1, None, 0, false);
+        let ev = Ev::of(Event::new(EventKind::AllyHit).on(c));
+        let holds = |own: usize, json: &str| {
+            let cond: Condition = serde_json::from_str(json).unwrap();
+            b.holds(own, &ev, &Check::General(cond))
+        };
+        let front = r#"{"read":"row","of":"self","at_most":0}"#;
+        assert!(holds(a, front) && !holds(bk, front));
+        let past_first = r#"{"read":"column","of":"self","at_least":1}"#;
+        assert!(!holds(a, past_first) && holds(c, past_first) && holds(d, past_first));
+        // The event's target (C) stands in the second column.
+        assert!(holds(a, r#"{"read":"column","of":"target","at_least":1}"#));
+        let hurt_in_column = r#"{"read":"hp_pct","of":"same_column","below":50}"#;
+        assert!(holds(a, hurt_in_column), "B stands behind A");
+        assert!(!holds(bk, hurt_in_column), "oneself does not count");
+        assert!(!holds(c, hurt_in_column), "nobody hurt in C's column");
+        let shocked_next = r#"{"read":"stacks","of":"adjacent","tag":"shock","at_least":1}"#;
+        assert!(holds(a, shocked_next), "C stands beside A");
+        assert!(
+            !holds(bk, shocked_next) && !holds(d, shocked_next),
+            "corners do not touch"
+        );
+    }
 }

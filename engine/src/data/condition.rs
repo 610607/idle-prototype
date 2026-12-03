@@ -67,6 +67,11 @@ pub enum Qty {
     Def,
     /// 这一场守城攒下的镇守度（一场一个数，不看 `of`）。
     Warden,
+    /// 站在哪一排：前排 0，后排 1。
+    Row,
+    /// 站在哪一列：队员是在小队队列里的列（从 0 起，`mech::query::LINEUP`），别的单位是它在本方
+    /// 这一排里的入场次序。
+    Column,
     // ---- 游戏层登记的：地图上（这一轮的局面） ----
     /// 占着几格（总部不算）。
     TilesOwned,
@@ -153,16 +158,22 @@ impl Qty {
         const B: &[Scope] = &[Scope::Battle];
         const M: &[Scope] = &[Scope::Map];
         const BM: &[Scope] = &[Scope::Battle, Scope::Map];
-        const UNITS: &[Whom] = &[Own, Target, Allies, Foes];
+        const UNITS: &[Whom] = &[Own, Target, Allies, Foes, SameColumn, Adjacent];
         match self {
             Qty::Stacks => (B, P::OptTag, UNITS),
             Qty::Cards => (B, P::None, UNITS),
             Qty::Res => (M, P::Id, &[]),
             Qty::Counter => (M, P::Id, &[Roster]),
-            Qty::HpPct => (BM, P::None, &[Own, Target, Allies, Foes, Roster]),
+            Qty::HpPct => (
+                BM,
+                P::None,
+                &[Own, Target, Allies, Foes, SameColumn, Adjacent, Roster],
+            ),
             Qty::Foes | Qty::Wave | Qty::Round | Qty::Defending => (B, P::None, &[]),
             Qty::Cat => (B, P::Id, &[Target]),
-            Qty::Hp | Qty::Pp | Qty::Shield | Qty::Def => (B, P::None, UNITS),
+            Qty::Hp | Qty::Pp | Qty::Shield | Qty::Def | Qty::Row | Qty::Column => {
+                (B, P::None, UNITS)
+            }
             Qty::Warden => (B, P::None, &[]),
             Qty::Owned | Qty::Won | Qty::StoppedAt => (M, P::Tile, &[]),
             Qty::Built => (M, P::OptId, &[]),
@@ -215,6 +226,10 @@ pub enum Whom {
     Allies,
     /// 敌方还站着的。
     Foes,
+    /// 和自己站同一列的本方（前后排，不含自己），还站着的。
+    SameColumn,
+    /// 挨着自己站的本方（同一列的前后，或同一排的左右），还站着的。
+    Adjacent,
     /// 花名册（这一轮的全部队员）。
     Roster,
 }
@@ -222,7 +237,10 @@ pub enum Whom {
 impl Whom {
     /// 读的是一群人。
     pub fn group(self) -> bool {
-        matches!(self, Whom::Allies | Whom::Foes | Whom::Roster)
+        matches!(
+            self,
+            Whom::Allies | Whom::Foes | Whom::SameColumn | Whom::Adjacent | Whom::Roster
+        )
     }
 }
 
@@ -262,6 +280,18 @@ mod tests {
         ] {
             let c = parse(s).unwrap();
             assert_eq!(serde_json::to_string(&c).unwrap(), s);
+        }
+        // Where a unit stands, and who stands next to it: read in a battle only.
+        for s in [
+            r#"{"read":"row","of":"self","at_most":0}"#,
+            r#"{"read":"column","of":"target","at_least":1}"#,
+            r#"{"read":"hp_pct","of":"same_column","below":50}"#,
+            r#"{"read":"stacks","of":"adjacent","tag":"shock","at_least":1}"#,
+        ] {
+            let c = parse(s).unwrap();
+            assert_eq!(serde_json::to_string(&c).unwrap(), s);
+            assert!(c.problems(Scope::Battle).is_empty(), "{s}");
+            assert!(!c.problems(Scope::Map).is_empty(), "{s}");
         }
         let label = parse(r#"{"read":"won","tile":"H7","at_least":1}"#).unwrap();
         assert!(matches!(
