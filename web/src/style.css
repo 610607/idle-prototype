@@ -1308,6 +1308,12 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .muster { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .muster-group { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
 .muster-head { white-space: nowrap; }
+.muster-items { display: grid; gap: 4px; min-width: 0; }
+.muster-item, .surge-entry { gap: 4px; white-space: nowrap; }
+.muster .muster-item .chip { height: 26px; }
+.muster-item .tile-chip, .muster-item > :last-child { flex: none; }
+.muster-item > .ref-chip { min-width: 0; }
+.muster-item .ref-chip > .chip-name { overflow: hidden; text-overflow: ellipsis; }
 .muster-item, .defend-line, .defend-gives { min-width: 0; }
 .chip.ref-chip, .chip.tile-chip {
   position: relative; height: 24px; gap: 4px; padding: 0 6px; font-size: 12px; font-weight: 900;

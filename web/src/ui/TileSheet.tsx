@@ -91,7 +91,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
         {defense ? (
           <DefenseBlock t={t} />
-        ) : t.border && t.owned && !t.alert ? (
+        ) : t.surge_direction ? (
           <Section title={tr('tile.defense.title')} icon="garrison" tone="hazard">
             <MusterLine t={t} />
           </Section>
@@ -148,10 +148,11 @@ function Status({ t }: { t: TileView }) {
       }),
     ]);
   }
-  if (t.next_surge !== undefined)
+  const attack = view.tide.find((e) => e.tile === t.i && !e.skipped);
+  if (attack)
     items.push([
       tr('tile.status.next_surge'),
-      tn('tile.status.next_surge_value', { in: fmtIn(t.next_surge - now), from: <TileLink tile={t.surge_source ?? 0} /> }),
+      tn('tile.status.next_surge_value', { in: fmtIn(attack.t - now), from: <TileLink r={attack.source_ref} tile={attack.source} /> }),
       'word.surge',
     ]);
   if (t.squads.length)
@@ -534,10 +535,17 @@ const MUSTER_GROUPS = [
 function MusterLine({ t }: { t: TileView }) {
   const { view } = useCtx();
   const g = useGlossary();
-  if (!t.owned || t.alert) return null;
+  const direction = t.surge_direction;
+  const attack = view.tide.find((e) => e.tile === t.i && !e.skipped);
+  if (!direction || !attack) return null;
   const muster = t.muster ?? [];
   return (
     <div className="muster" style={{ marginBottom: 8 }}>
+      <div className="row surge-entry small">
+        <span className="muted">{tr('tile.defense.entry')}</span>
+        <span>{tr(`tile.defense.entry.${direction}`)}</span>
+        <TileLink r={attack.source_ref} tile={attack.source} />
+      </div>
       <Term id="at.defend">
         <span className="small muted">{tr('tile.defense.muster')}</span>
       </Term>
@@ -548,9 +556,9 @@ function MusterLine({ t }: { t: TileView }) {
           return (
             <div key={gr.key} className="muster-group">
               <span className="tiny muted muster-head">{tr(gr.title)}</span>
-              <span className="row wrap" style={{ gap: 6 }}>
+              <span className="muster-items">
                 {items.map((m, k) => (
-                  <span key={k} className="row muster-item" style={{ gap: 3 }}>
+                  <span key={k} className="row muster-item">
                     <TileLink r={m.tile_ref} tile={m.tile} />
                     <RefChip r={m.facility_ref ?? cardRef(g, `facility.${m.facility}`, view)} />
                     <DefendGives row={m.row} bare />

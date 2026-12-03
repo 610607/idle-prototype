@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
-import type { Tag, TileView, View } from '../types';
+import type { SurgeDirection, Tag, TileView, View } from '../types';
 import { adjacent, board, xy } from '../board';
 import { facilityDef, shows, SQUAD_HEX, useCtx } from './common';
 import { loopRoute, planFocus, planLocks } from './Plan';
@@ -274,6 +274,7 @@ export function Board() {
   const district = top?.kind === 'district' ? top.district : dlens && selectedTile !== null ? (tiles[selectedTile]?.district ?? null) : null;
   // 街区镜头: the border tiles the picked building holds when a surge hits them (守城时撑).
   const held = useMemo(() => new Set(dlens && selectedTile !== null && tiles[selectedTile]?.owned ? heldTiles(tiles[selectedTile]) : []), [dlens, selectedTile, tiles]);
+  const defending = !plan && !placing && selectedTile !== null ? tiles[selectedTile] : undefined;
   const fighting = useMemo(() => fightTiles(view), [view]);
   // What stands on a tile as drawn (an enemy in a fight is drawn by the fight instead): the board draws
   // this and takes taps on this, so a tap never lands on something that is not there.
@@ -848,6 +849,7 @@ export function Board() {
             {plan && planSi >= 0 ? <PlanLayer color={SQUAD_HEX[planSi % SQUAD_HEX.length]!} view={view} preview={planPreview} anchors={plan.anchors} /> : null}
 
             {standing}
+            {defending?.surge_direction ? <SurgeMarks tile={defending} direction={defending.surge_direction} /> : null}
 
             {/* the tile looked at, over whatever stands on it: its ground ring again, and a
                 seal-red marker over its head */}
@@ -941,6 +943,47 @@ function neighbour(tiles: TileView[], i: number, side: 'se' | 'sw' | 'nw' | 'ne'
 /** The art for a 邻格联动 stud (plus or minus). */
 function artPin(up: boolean) {
   return artFor(up ? 'pin-plus' : 'pin-minus');
+}
+
+const ENTRY_EDGE = {
+  north: [SX, -SY],
+  east: [SX, SY],
+  south: [-SX, SY],
+  west: [-SX, -SY],
+} as const;
+
+function SurgeMarks({ tile, direction }: { tile: TileView; direction: SurgeDirection }) {
+  const [cx, cy] = iso(tile.i);
+  const support = new Set(tile.muster?.map((m) => m.tile));
+  const arrow = direction === 'here' ? undefined : ENTRY_EDGE[direction];
+  return (
+    <g pointerEvents="none" aria-hidden="true">
+      {Array.from(support, (i) => {
+        const [x, y] = iso(i);
+        const dx = x - cx;
+        const dy = y - cy;
+        return (
+          <g key={i} data-surge-support={i}>
+            {i === tile.i ? (
+              <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: 4 }} color="--ink" />
+            ) : (
+              <Dots pts={[[cx + dx * 0.25, cy + dy * 0.25], [x - dx * 0.25, y - dy * 0.25]]} color={COL.ink} />
+            )}
+          </g>
+        );
+      })}
+      <g data-surge-entry={direction} stroke={COL.sunk} strokeWidth={1.5} fill={COL.bad}>
+        {arrow ? (
+          <path
+            transform={`translate(${cx + arrow[0] / 2} ${cy + arrow[1] / 2}) rotate(${Math.atan2(-arrow[1], -arrow[0]) * 180 / Math.PI})`}
+            d="M-9 -3H0V-6L8 0L0 6V3H-9Z"
+          />
+        ) : (
+          <path d={`M${cx} ${cy - 6}l7 6-7 6-7-6Z`} />
+        )}
+      </g>
+    </g>
+  );
 }
 
 /** The marker over the tile looked at: a seal-red stair triangle pointing down at (cx, cy), with
