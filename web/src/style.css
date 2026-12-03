@@ -1572,6 +1572,8 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 /* 反应牌: the same plate, dark with gold lettering and a ✦ in front */
 .chip.rx-chip { background: var(--chip-rx); color: var(--gold); padding-left: 0; box-shadow: inset 0 1px 0 var(--stone-shine); }
 .chip.rx-chip::before { content: '\2726'; flex: none; padding-left: 6px; }
+.chip.rx-chip.rx-art:not(.second)::before { content: none; }
+.chip.rx-chip .rx-icon { flex: none; margin-left: 4px; image-rendering: pixelated; }
 .chip.rx-chip.compact { padding-right: 4px; }
 .chip.rx-chip .chip-ico { margin-left: 2px; }
 .chip.rx-chip.unseen { color: var(--tone-muted); }
