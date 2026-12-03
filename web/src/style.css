@@ -1393,7 +1393,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); font-weight: 900; letter-spacing
 b, strong { font-weight: 900; }
 
 /* ---- the nine-slices ---- */
-.work, .term-card, .menu-pop, .peek, .dialog, .actionbar, .plan-bar, .more-sheet, .route-mode-banner {
+.work, .term-card, .menu-pop, .peek, .dialog, .actionbar, .plan-bar, .more-sheet, .route-mode-banner, .matter-pop {
   border-style: solid; border-width: 16px; border-color: transparent;
   border-image-source: var(--u-parch); border-image-slice: 8 fill; border-image-repeat: stretch;
   image-rendering: pixelated; background: none; box-shadow: 4px 4px 0 var(--hard);
@@ -1433,9 +1433,9 @@ b, strong { font-weight: 900; }
    名单；巡检（“看得清”的 surface 一项）会查“浅底的东西登记成纸、暗底的登记成石”。
    名单包在 :where() 里（零特异性）：只给变量和默认字色，组件自己写的字色照样生效；石的名单在后，
    纸上的深色牌子（.chip.good、.todo.go……）拿石的墨色。淡墨、彩色字在各自的底上都过 4.5。 */
-:where(.work, .term-card, .menu-pop, .peek, .dialog, .actionbar, .plan-bar, .more-sheet, .route-mode-banner, .start-choice,
-  .card, .term-row, .links-col, .trait, .gambit, .arm, .squad-card, .task-item, .unit, .away-card, .collect-group, .codex-row,
-  .op-card-main, .district-card, .ending-card, .route-station, .route-pass, .todo, .bar-plus, .bar-squad, .chip, button.chip,
+:where(.work, .term-card, .menu-pop, .peek, .dialog, .actionbar, .plan-bar, .more-sheet, .route-mode-banner, .matter-pop, .start-choice,
+  .card, .term-row, .links-col, .trait, .gambit, .arm, .squad-card, .task-item, .unit, .away-card, .collect-group, .codex-row, .matter-item,
+  .op-card-main, .district-card, .ending-card, .route-station, .route-pass, .todo, .todo-pin, .bar-plus, .bar-squad, .chip, button.chip,
   .squad-tab, .seg button, .stepper button, .p9-bone, .btn, .color-swatch, .bar-go.alt, .tab, .op-tabs button, .badge.ink, .badge.hazard,
   .line.hint.fresh .hint-tag, .hint-line.fresh .hint-tag) {
   --surface: paper;
@@ -1456,7 +1456,7 @@ b, strong { font-weight: 900; }
   .op-avatar, .op-card-art, .op-hero-art, .niche-art, .chip-ico, .chip.rx-chip, .chip.tag, .chip.good, .chip.bad, .chip.warn, .chip.rift,
   button.chip.good, button.chip[aria-pressed='true'], .p9-seal, .btn.primary, .btn.danger, .btn.break, .btn.selected, .bar-go:not(.alt),
   .tab[aria-selected='true'], .op-tabs button[aria-selected='true'], .todo.go, .seg button[aria-pressed='true'], .badge:not(.ink):not(.hazard),
-  .route-seal, .plan-boost, .plan-pin, .page-head > .icon, .op-card-class, .debug-badge, .coord-mark, .coord-arrow) {
+  .route-seal, .plan-boost, .plan-pin, .page-head > .icon, .op-card-class, .debug-badge, .coord-mark, .coord-arrow, .matter-pin) {
   --surface: stone;
   --bg: #13110f; --bg-2: #0e0c0a; --panel: #1e1b17; --panel-2: #26221c; --panel-3: #322c24; --panel-hi: #3d362c; --panel-hi-2: #4a4236;
   --plate-head: #221e19; --sunk: #0b0910; --line: #3a3028; --line-2: #594b34; --cell-off: #262a21;
@@ -1536,7 +1536,7 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .plan-boost { background: #355e39; color: #f6eed9; }
 
 /* ---- plates inside a parchment piece ---- */
-.card, .term-row, .links-col, .trait, .gambit, .arm, .squad-card, .task-item, .unit, .away-card, .collect-group, .codex-row, .op-card-main, .district-card {
+.card, .term-row, .links-col, .trait, .gambit, .arm, .squad-card, .task-item, .unit, .away-card, .collect-group, .codex-row, .matter-item, .op-card-main, .district-card {
   background: #e5d8bc; border: 2px solid var(--line-2); box-shadow: inset 0 1px 0 #f6ecd4;
 }
 .card.flat, .section .card.flat { background: #e5d8bc; border-color: var(--line-2); }
@@ -1922,8 +1922,37 @@ button.line:hover { background: #26221c; }
 /* an enemy hit, or held white while a reaction goes off on it */
 .fx-lit { filter: brightness(3) saturate(0); }
 
+/* 缩小时每格头顶的“事”紧凑图标（docs/design-v2-ui.md 第十二节第 6–7 条） */
+.matter-pin {
+  transform: translate(-50%, -100%); width: 16px; height: 16px; padding: 0; display: grid; place-items: center;
+  border: 2px solid var(--edge); box-shadow: 1px 1px 0 var(--hard); pointer-events: auto; cursor: pointer; line-height: 1;
+}
+.matter-pin .icon { width: 12px; height: 12px; }
+.matter-pin.lv-urgent { background: var(--seal); color: var(--seal-ink); }
+.matter-pin.lv-warn { background: #875419; color: #f6eed9; }
+.matter-pin.lv-chance { background: #355e39; color: #f6eed9; }
+.matter-pin.multi { box-shadow: 2px 2px 0 var(--bone-hi), 3px 3px 0 var(--edge); }
+.matter-pin.dot { width: 10px; height: 10px; border-width: 1px; box-shadow: 1px 1px 0 var(--map-bg); }
+.matter-pin.dot .icon { width: 8px; height: 8px; }
+.matter-pin.dot.multi { box-shadow: 1px 1px 0 var(--bone-hi), 2px 2px 0 var(--map-bg); }
+.matter-pin:hover, .matter-pin.on { border-color: var(--hazard-lit); z-index: var(--z-raise); }
+.matter-pin:focus-visible { outline: 2px solid var(--hazard-lit); outline-offset: 1px; }
+
+.todo-row { flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; gap: 4px; }
+.todo-row.flash .todo { outline: 2px solid var(--seal); outline-offset: 1px; }
+.todo-pin {
+  flex: none; width: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--bone); color: var(--ink); border: 2px solid var(--edge); box-shadow: inset 0 1px 0 #fbf4e4, 2px 2px 0 var(--hard);
+}
+.todo-pin:hover, .todo-pin.on { background: var(--bone-hi); border-color: var(--seal); color: var(--seal); }
+.matter-pop { padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 44vh; overflow: hidden; animation: line-in 0.16s steps(3) both; }
+.matter-head { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 2px solid var(--line-2); }
+.matter-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.matter-item { padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+
 /* 选中格的行列边缘标记与屏幕外指路箭头（docs/design-v2-ui.md 第十二节第 2 条） */
 .coord-overlay { position: absolute; inset: 0; z-index: var(--z-raise); pointer-events: none; overflow: hidden; }
+.coord-overlay.off { z-index: var(--z-board-ctl); }
 .coord-lines { position: absolute; inset: 0; pointer-events: none; }
 .coord-lines line { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.45; }
 .coord-mark {

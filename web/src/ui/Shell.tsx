@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { PendingView, Resources, SquadView, View } from '../types';
+import type { MatterView, PendingView, Resources, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
 import { Cost, facilityDef, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
@@ -420,6 +420,7 @@ interface Todo {
   level?: 'red' | 'amber';
   cost?: ReactNode;
   disabled?: boolean;
+  matterTile?: number;
   go: () => void;
 }
 
@@ -439,9 +440,12 @@ function usePendingAct(): (p: PendingView) => void {
     }
     else if (p.kind === 'alert_more' || p.kind === 'defend_more') open({ kind: 'tide' }, true);
     else if (p.kind === 'route') {
-      const s = view.squads.find((s) => p.text.startsWith(s.name));
-      if (s) startPlan(setPlan, s);
-      else if (p.tile !== undefined) flyToTile(p.tile);
+      if (p.tile !== undefined) flyToTile(p.tile);
+      else {
+        const sqId = p.text_segs?.find((seg) => seg.ref?.kind === 'squad')?.ref?.id;
+        const s = (sqId !== undefined ? view.squads.find((x) => String(x.id) === sqId) : undefined) ?? view.squads.find((x) => p.text.startsWith(x.name));
+        if (s) startPlan(setPlan, s);
+      }
     } else if (p.tile !== undefined) flyToTile(p.tile);
   };
 }
@@ -453,14 +457,15 @@ function useTodos(): Todo[] {
   const g = useGlossary();
   const act = usePendingAct();
   const out: Todo[] = [];
-  const pending = [...view.pending].sort((a, b) => NOW_ORDER.indexOf(a.kind) - NOW_ORDER.indexOf(b.kind));
-  pending.forEach((p, k) =>
+  const pending = view.pending.map((p, origIdx) => ({ p, origIdx })).sort((a, b) => NOW_ORDER.indexOf(a.p.kind) - NOW_ORDER.indexOf(b.p.kind));
+  pending.forEach(({ p, origIdx }) =>
     out.push({
-      key: 'p' + k,
+      key: 'p' + origIdx,
       icon: PENDING_ICON[p.kind] ?? 'event',
       label: <Said text={p.text} segs={p.text_segs} />,
       title: p.text,
       tone: p.kind,
+      matterTile: p.tile ?? p.tiles?.[0],
       go: () => act(p),
     }),
   );
@@ -547,6 +552,7 @@ function useBlocks(): Todo[] {
       level: rank < 2 ? 'red' : rank === 2 ? 'amber' : undefined,
       rank,
       sub: NOW_ORDER.indexOf(p.kind),
+      matterTile: p.tile ?? p.tiles?.[0],
       go: () => act(p),
     });
   });
@@ -569,15 +575,17 @@ function useBlocks(): Todo[] {
       });
     } else if (!s.once && s.route.length && !s.parked?.length && s.last?.stopped) {
       const at = s.last.stopped;
+      const wm = view.tiles[at.tile]?.matters?.find((m) => m.kind === 'wall' && m.squad === s.id);
       out.push({
         key: 'w' + s.id,
-        icon: 'route',
-        label: tn('shell.block.wall', { squad: sq, tile: <TileLink r={at.tile_ref} tile={at.tile} /> }),
-        title: t('shell.block.wall', { squad: s.name, tile: at.label }),
+        icon: wm?.icon ?? 'warn',
+        label: wm ? <Said text={wm.text} segs={wm.text_segs} /> : tn('shell.block.wall', { squad: sq, tile: <TileLink r={at.tile_ref} tile={at.tile} /> }),
+        title: wm?.text ?? t('shell.block.wall', { squad: s.name, tile: at.label }),
         tone: 'wall',
         level: 'amber',
         rank: 2,
         sub: 0,
+        matterTile: at.tile,
         go: () => look(at.tile),
       });
     } else if (loopRoute(s).length && s.med_laps_left !== undefined) {
@@ -656,30 +664,54 @@ function ActivityLine() {
 
 /** One line for what to do next: the most urgent thing, with the rest one tap away. Without anything
  *  to do it carries the latest hint, so the two never stack up. */
-function TodoLine() {
-  const { view, now } = useCtx();
-  const every = useTodos();
-  const blocks = useBlocks();
-  // A formal run keeps this line for what blocks play, the most urgent one up front (§3.2); the
-  // gains sit under the idle pill. The tutorial is played seated and shows everything here.
-  const todos = view.pace ? every : blocks;
-  const [all, setAll] = useState(false);
+function TodoLine({
+  todos,
+  all,
+  setAll,
+  flashKey,
+}: {
+  todos: Todo[];
+  all: boolean;
+  setAll: (fn: boolean | ((prev: boolean) => boolean)) => void;
+  flashKey: string | null;
+}) {
+  const { view, now, flyToTile, matterTile, setMatterTile } = useCtx();
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {
     if (view.hint) setLast(view.hint);
   }, [view.hint?.t, view.hint?.text]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (todos.length < 2) setAll(false);
-  }, [todos.length]);
+  }, [todos.length, setAll]);
   const hint = view.chapter_end ? null : (view.hint ?? last);
   const fresh = !!hint && now - hint.t < HINT_FRESH_SECS;
-  const row = (x: Todo) => (
-    <button key={x.key} className={'todo ' + x.tone + (x.level ? ' lv-' + x.level : '')} {...softDisabled(x.disabled, x.go)} title={x.title}>
-      <Icon id={x.icon} size={16} />
-      <span className="ellipsis grow">{x.label}</span>
-      {x.cost}
-    </button>
-  );
+  const row = (x: Todo) => {
+    const mt = x.matterTile !== undefined && (view.tiles[x.matterTile]?.matters?.length ?? 0) > 0 ? x.matterTile : undefined;
+    return (
+      <div key={x.key} data-todo-key={x.key} className={'todo-row' + (flashKey === x.key ? ' flash' : '')}>
+        <button className={'todo ' + x.tone + (x.level ? ' lv-' + x.level : '')} {...softDisabled(x.disabled, x.go)} title={x.title}>
+          <Icon id={x.icon} size={16} />
+          <span className="ellipsis grow">{x.label}</span>
+          {x.cost}
+        </button>
+        {mt !== undefined ? (
+          <button
+            type="button"
+            className={'todo-pin' + (matterTile === mt ? ' on' : '')}
+            data-todo-map={mt}
+            aria-label={t('shell.todo.on_map')}
+            title={t('shell.todo.on_map')}
+            onClick={() => {
+              flyToTile(mt);
+              setMatterTile(mt);
+            }}
+          >
+            <Icon id="map" size={16} />
+          </button>
+        ) : null}
+      </div>
+    );
+  };
   const first = todos[0];
   return (
     <>
@@ -1015,6 +1047,94 @@ function Peek({ id }: { id: NavId }) {
   return <div className="small muted">{t('shell.peek.research')}</div>;
 }
 
+function findTodoKey(m: MatterView, tileIdx: number, view: View, todos: Todo[]): string | null {
+  if (m.pending !== undefined && todos.some((x) => x.key === 'p' + m.pending)) return 'p' + m.pending;
+  if (m.kind === 'alert' || m.kind === 'defend') {
+    const fold = view.pending.findIndex((p) => p.kind === `${m.kind}_more` && p.tiles?.includes(tileIdx));
+    if (fold >= 0 && todos.some((x) => x.key === 'p' + fold)) return 'p' + fold;
+  }
+  if (m.kind === 'wall' && m.squad !== undefined && todos.some((x) => x.key === 'w' + m.squad)) return 'w' + m.squad;
+  return null;
+}
+
+function MatterPopover({
+  tileIdx,
+  todos,
+  onLocateTodo,
+  onOpenTilePanel,
+}: {
+  tileIdx: number;
+  todos: Todo[];
+  onLocateTodo: (key: string) => void;
+  onOpenTilePanel: (tileIdx: number) => void;
+}) {
+  const { view, open, flyToTile, setMatterTile } = useCtx();
+  const popRef = useRef<HTMLDivElement>(null);
+  useLayer(
+    true,
+    'popover',
+    () => setMatterTile(null),
+    () => [popRef.current, ...document.querySelectorAll('[data-matter-tile], [data-todo-map]')],
+  );
+  const tTile = view.tiles[tileIdx];
+  const matters = tTile?.matters ?? [];
+  if (!tTile || !matters.length) return null;
+  const onAct = (m: MatterView) => {
+    setMatterTile(null);
+    if (m.kind === 'policy' && m.district !== undefined) {
+      open({ kind: 'district', district: m.district }, true);
+      return;
+    }
+    if (m.kind === 'claim' || m.kind === 'wall') {
+      flyToTile(tTile.i);
+      return;
+    }
+    onOpenTilePanel(tTile.i);
+  };
+  return (
+    <div ref={popRef} className="matter-pop" data-layer="popover" role="dialog" aria-label={`${tTile.label} ${t('board.matter.title')}`}>
+      <div className="matter-head">
+        <TileLink r={tTile.ref} tile={tTile.i} />
+        <b>{t('board.matter.title')}</b>
+        {matters.length > 1 ? <span className="muted small">{t('board.matter.count', { n: matters.length })}</span> : null}
+        <span className="grow" />
+        <button type="button" className="btn ghost small" onClick={() => setMatterTile(null)} aria-label={t('tile.panel.close')} title={t('tile.panel.close')}>
+          <Icon id="close" size={16} />
+        </button>
+      </div>
+      <div className="matter-list">
+        {matters.map((m, idx) => {
+          const todoKey = findTodoKey(m, tTile.i, view, todos);
+          const chipTone = m.level === 'urgent' ? 'bad' : m.level === 'warn' ? 'warn' : 'good';
+          return (
+            <div key={`${m.kind}:${idx}`} className="matter-item">
+              <div className="row wrap" style={{ gap: 6 }}>
+                <span className={'chip ' + chipTone}>
+                  <Icon id={m.icon} size={14} />
+                  {m.name}
+                </span>
+              </div>
+              <div className="small">
+                <Said text={m.text} segs={m.text_segs} />
+              </div>
+              <div className="row wrap" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                {todoKey ? (
+                  <button type="button" className="btn small" onClick={() => onLocateTodo(todoKey)}>
+                    {t('board.matter.in_todo')}
+                  </button>
+                ) : null}
+                <button type="button" className="btn small primary" onClick={() => onAct(m)}>
+                  {t('board.matter.act')}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** Everything under the map. While a page is open over the map (phones) only the tab pill stays. */
 export function Dock({
   items,
@@ -1029,19 +1149,62 @@ export function Dock({
   badge: (id: NavId) => ReactNode;
   routeEditor: ReactNode;
 }) {
-  const { selectedTile, selectTile, view, plan } = useCtx();
+  const { selectedTile, selectTile, view, plan, matterTile, setMatterTile } = useCtx();
+  const every = useTodos();
+  const blocks = useBlocks();
+  const todos = view.pace ? every : blocks;
+  const [allTodos, setAllTodos] = useState(false);
+  const [flashKey, setFlashKey] = useState<string | null>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
+
   const [more, setMore] = useState(false);
-  useEffect(() => setMore(false), [selectedTile, plan]);
+  const wantMore = useRef<number | null>(null);
+  useEffect(() => {
+    if (wantMore.current !== null && selectedTile === wantMore.current && !plan) {
+      wantMore.current = null;
+      setMore(true);
+      return;
+    }
+    wantMore.current = null;
+    setMore(false);
+  }, [selectedTile, plan]);
+  useEffect(() => {
+    if (matterTile !== null) setMore(false);
+  }, [matterTile]);
+
   const tile = selectedTile !== null && view.tiles[selectedTile] ? selectedTile : null;
   const lens = useDistrictLens();
   const play = useRef<HTMLDivElement>(null);
   const sheet = more && tile !== null && !plan;
   // The tile's panel is a popover: a press outside the dock's column puts it away (and goes through).
   useLayer(sheet, 'popover', () => setMore(false), () => [play.current]);
+  const matterOpen = matterTile !== null && !plan && !lens && !sheet && !!view.tiles[matterTile]?.matters?.length;
+
+  const locateTodo = (key: string) => {
+    setMatterTile(null);
+    if (todos.findIndex((x) => x.key === key) > 0) setAllTodos(true);
+    setFlashKey(key);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlashKey((cur) => (cur === key ? null : cur)), 2000);
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-todo-key="${key}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+  const openTilePanel = (tileIdx: number) => {
+    if (selectedTile === tileIdx) setMore(true);
+    else {
+      wantMore.current = tileIdx;
+      selectTile(tileIdx);
+    }
+  };
   // While planning (or reading the districts), the bar takes the room: the map stays in sight above it.
   return (
     <div className="dock" data-layer="bar">
       <div className="dock-play" ref={play}>
+        {matterOpen && matterTile !== null ? (
+          <MatterPopover tileIdx={matterTile} todos={todos} onLocateTodo={locateTodo} onOpenTilePanel={openTilePanel} />
+        ) : null}
         {sheet ? (
           <div className="more-sheet" data-layer="popover">
             <TilePanel key={tile} tile={tile} onClose={() => setMore(false)} />
@@ -1050,8 +1213,17 @@ export function Dock({
         {/* the tile's panel open: it takes the room the lines above the bar had */}
         {plan || lens || sheet ? null : <ChapterEndLine />}
         {plan || lens || sheet ? null : <ActivityLine />}
-        {plan || lens || sheet ? null : <TodoLine />}
-        {routeEditor ?? <ActionBar more={more} onMore={() => (tile === null ? selectTile(null) : setMore((m) => !m))} />}
+        {plan || lens || sheet ? null : <TodoLine todos={todos} all={allTodos} setAll={setAllTodos} flashKey={flashKey} />}
+        {routeEditor ?? (
+          <ActionBar
+            more={more}
+            onMore={() => {
+              setMatterTile(null);
+              if (tile === null) selectTile(null);
+              else setMore((m) => !m);
+            }}
+          />
+        )}
       </div>
       <NavKeys items={items} current={current} onGo={onGo} badge={badge} />
     </div>
