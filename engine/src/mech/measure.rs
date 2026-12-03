@@ -52,7 +52,9 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         | Qty::Shield
         | Qty::Def
         | Qty::Cards
-        | Qty::Warden => None,
+        | Qty::Warden
+        | Qty::Row
+        | Qty::Column => None,
         Qty::TilesOwned => n(cy
             .tiles()
             .filter(|(i, t)| cy.is_owned(*i) && t.terrain != Terrain::Hq)

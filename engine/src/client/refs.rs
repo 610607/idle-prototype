@@ -286,6 +286,22 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
     Some(r)
 }
 
+/// 一种定义的引用，种类按它的类别标签认（装备、职业、敌人、设施）；不是这几类的为 `None`。
+pub fn of_def(def: &str) -> Option<Ref> {
+    use crate::data::defs::cat;
+    let d = content().def(def)?;
+    let kind = [
+        (cat::EQUIPMENT, RefKind::Equip),
+        (cat::OPERATIVE, RefKind::Class),
+        (cat::ENEMY, RefKind::Enemy),
+        (cat::FACILITY, RefKind::Facility),
+    ]
+    .into_iter()
+    .find(|(tag, _)| d.has_tag(tag))?
+    .1;
+    Some(of(kind, def))
+}
+
 /// 视图里的引用：一定在的东西。万一查不到（内容和局面对不上），名字写编号，测试会拦。
 pub fn get(state: &GameState, kind: RefKind, id: impl std::fmt::Display) -> Ref {
     let id = id.to_string();

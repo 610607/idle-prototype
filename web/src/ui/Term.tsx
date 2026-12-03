@@ -343,6 +343,8 @@ export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
 
 export type CompactMode = boolean | 'icon' | 'dot';
 
+const reactionArt = import.meta.glob('../assets/reactions/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
 export function RefChip({
   r,
   n,
@@ -378,14 +380,16 @@ export function RefChip({
   if (isRx) {
     const label = isKnown ? (rxRow?.name ?? r.name) : t('term.rx_unknown');
     const isSecond = second ?? !!rxRow?.by;
+    const art = isKnown ? reactionArt[`../assets/reactions/react-${r.id.replaceAll('_', '-')}.png`] : undefined;
     const countNode = typeof n === 'number' ? (n > 1 ? <span className="num">×{n}</span> : null) : n !== undefined ? <span className="num">{n}</span> : null;
     return (
       <span
-        className={'chip rx-chip' + (isKnown ? '' : ' unseen') + (isSecond ? ' second' : '') + (compact ? ' compact' : '')}
+        className={'chip rx-chip' + (isKnown ? '' : ' unseen') + (isSecond ? ' second' : '') + (compact ? ' compact' : '') + (art ? ' rx-art' : '')}
         title={label}
         aria-label={compact ? label : undefined}
         {...act}
       >
+        {art ? <img className="rx-icon" src={art} alt="" width="16" height="16" /> : null}
         {compact ? null : <span className="chip-name">{children ?? label}</span>}
         {countNode}
       </span>

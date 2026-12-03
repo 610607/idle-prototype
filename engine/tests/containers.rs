@@ -3,10 +3,12 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::hooks;
-use idle_engine::kernel::entity::EntityId;
+use idle_engine::data::Row;
+use idle_engine::kernel::entity::{EntityId, Place};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::{Built, Post};
 use idle_engine::mech::state::Terrain;
+use idle_engine::mech::{operative, query};
 
 const T0: i64 = 1_760_000_000;
 
@@ -231,4 +233,77 @@ fn candidate_turnover_without_equipment_keeps_the_saved_container_table() {
         }
         assert_eq!(containers(&game), before);
     }
+}
+
+/// A squad's lineup is six places, two rows by three columns (`slot = column × 2 + row`).
+#[test]
+fn a_lineup_has_six_places_and_one_column_holds_two() {
+    let mut e = started(3);
+    let cy = &mut e.state.cycle;
+    let squad = cy.squad_ids()[0];
+    let lineup = cy.squad(squad).unwrap().lineup;
+    let members: Vec<u32> = cy.members(squad).collect();
+    assert_eq!(members.len(), 3, "the starting squad has three members");
+    // As enlisted: one column each, in lineup order.
+    let columns: Vec<Option<u16>> = members
+        .iter()
+        .map(|m| cy.column(cy.operative(*m).unwrap()))
+        .collect();
+    assert_eq!(columns, vec![Some(0), Some(1), Some(2)]);
+    // A battle unit made from where it stands carries that column.
+    let unit = operative::fielded(cy, cy.operative(members[2]).unwrap());
+    assert_eq!(unit.column, Some(2));
+    // The first two stand one behind the other in the first column.
+    let (a, b) = (members[0], members[1]);
+    let front = query::cell(Row::Front, 0).unwrap();
+    let back = query::cell(Row::Back, 0).unwrap();
+    let to = |slot| Place {
+        container: lineup,
+        slot: Some(slot),
+    };
+    assert!(cy.place(EntityId(a), to(front)));
+    assert!(
+        cy.place(EntityId(b), to(back)),
+        "front and back of one column"
+    );
+    let (oa, ob) = (cy.operative(a).unwrap(), cy.operative(b).unwrap());
+    assert_eq!(
+        (cy.row(oa), cy.row(ob)),
+        (Some(Row::Front), Some(Row::Back))
+    );
+    assert!(cy.same_column(oa, ob) && cy.adjacent(oa, ob));
+    let oc = cy.operative(members[2]).unwrap();
+    assert!(!cy.same_column(oa, oc));
+    // There is no seventh place.
+    assert!(!cy.place(EntityId(members[2]), to(6)));
+    assert_eq!(cy.column(cy.operative(members[2]).unwrap()), Some(2));
+}
+
+/// Enlisting after someone left: the members close up, keep their order and rows, and the
+/// newcomer takes the next column.
+#[test]
+fn enlisting_into_a_lineup_with_a_gap_closes_it_up() {
+    let mut e = started(3);
+    let cy = &mut e.state.cycle;
+    let squad = cy.squad_ids()[0];
+    let members: Vec<u32> = cy.members(squad).collect();
+    let rows: Vec<Option<Row>> = members
+        .iter()
+        .map(|m| cy.row(cy.operative(*m).unwrap()))
+        .collect();
+    cy.bench(members[0]);
+    cy.enlist(squad, members[0]);
+    let now: Vec<u32> = cy.members(squad).collect();
+    assert_eq!(now, vec![members[1], members[2], members[0]]);
+    let at: Vec<(Option<u16>, Option<Row>)> = now
+        .iter()
+        .map(|m| {
+            let o = cy.operative(*m).unwrap();
+            (cy.column(o), cy.row(o))
+        })
+        .collect();
+    assert_eq!(
+        at,
+        vec![(Some(0), rows[1]), (Some(1), rows[2]), (Some(2), rows[0]),]
+    );
 }

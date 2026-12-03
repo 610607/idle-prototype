@@ -482,6 +482,10 @@ fn extra_when(s: &Sentence) -> String {
         };
         for x in g.walk() {
             let Condition::Read(r) = x else { continue };
+            if let Some(w) = position_when(r) {
+                out += &w;
+                continue;
+            }
             if r.q != Qty::HpPct || r.of != Some(Whom::Target) {
                 continue;
             }
@@ -495,6 +499,51 @@ fn extra_when(s: &Sentence) -> String {
         }
     }
     out
+}
+
+/// 和站位有关的条件（读排、读列，或者读同列的、相邻的人），没有就是 `None`。数从内容里读。
+fn position_when(r: &crate::data::condition::Reading) -> Option<String> {
+    use crate::data::condition::Whom;
+    use crate::mech::query::LINEUP;
+    let who = |w: Option<Whom>| {
+        t!(match w {
+            Some(Whom::Target) => "glossary.who.target",
+            Some(Whom::Allies) => "glossary.who.allies",
+            Some(Whom::Foes) => "glossary.who.foes",
+            Some(Whom::SameColumn) => "glossary.who.same_column",
+            Some(Whom::Adjacent) => "glossary.who.adjacent",
+            _ => "glossary.who.self",
+        })
+    };
+    let near = matches!(r.of, Some(Whom::SameColumn | Whom::Adjacent));
+    Some(match r.q {
+        Qty::Row => match (r.cmp.test(0, r.n), r.cmp.test(1, r.n)) {
+            (true, false) => t!("glossary.when.front", who = who(r.of)),
+            (false, true) => t!("glossary.when.back", who = who(r.of)),
+            _ => return None,
+        },
+        Qty::Column => {
+            let cols: Vec<String> = (0..LINEUP.h)
+                .filter(|c| r.cmp.test(*c, r.n))
+                .map(|c| (c + 1).to_string())
+                .collect();
+            t!(
+                "glossary.when.column",
+                who = who(r.of),
+                list = cols.join(&t!("glossary.sep"))
+            )
+        }
+        Qty::Stacks if near => t!(
+            "glossary.when.near_tag",
+            who = who(r.of),
+            tag = r.tag.map(|t| t.said()).unwrap_or_default()
+        ),
+        Qty::HpPct if near && matches!(r.cmp, crate::data::condition::Cmp::Below) => {
+            t!("glossary.when.near_hp_below", who = who(r.of), pct = r.n)
+        }
+        _ if near => t!("glossary.when.near", who = who(r.of)),
+        _ => return None,
+    })
 }
 
 /// 一行反应：哪两样怎么碰上、出什么，带见没见过。
@@ -1567,6 +1616,48 @@ mod tests {
     use super::*;
     use crate::client::api::Engine;
     use crate::mech::intent::Command;
+
+    /// 站位的条件有字：排、列、同一列的、挨着站的（第 2c 步；正式内容还没有用到）。
+    #[test]
+    fn position_conditions_have_words() {
+        let read = |json: &str| {
+            let c: crate::data::condition::Condition = serde_json::from_str(json).unwrap();
+            let crate::data::condition::Condition::Read(r) = c else {
+                unreachable!()
+            };
+            position_when(&r).unwrap()
+        };
+        let me = t!("glossary.who.self");
+        assert_eq!(
+            read(r#"{"read":"row","of":"self","at_most":0}"#),
+            t!("glossary.when.front", who = me.clone())
+        );
+        assert_eq!(
+            read(r#"{"read":"column","of":"self","at_least":1}"#),
+            t!(
+                "glossary.when.column",
+                who = me,
+                list = ["2", "3"].join(&t!("glossary.sep"))
+            )
+        );
+        assert_eq!(
+            read(r#"{"read":"hp_pct","of":"same_column","below":50}"#),
+            t!(
+                "glossary.when.near_hp_below",
+                who = t!("glossary.who.same_column"),
+                pct = 50
+            )
+        );
+        let shock = crate::data::Tag::named("shock").unwrap();
+        assert_eq!(
+            read(r#"{"read":"stacks","of":"adjacent","tag":"shock","at_least":1}"#),
+            t!(
+                "glossary.when.near_tag",
+                who = t!("glossary.who.adjacent"),
+                tag = shock.said()
+            )
+        );
+    }
 
     fn started() -> Engine {
         let mut e = Engine::new(11, 1_700_000_000, "test");

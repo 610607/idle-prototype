@@ -6,7 +6,7 @@ use crate::data::board;
 use crate::data::refs::RefKind;
 use crate::data::sentence::When;
 use crate::data::{balance, content, Gambit, OrgPerks, Res, ResRole, Resources, Stat, Tag};
-use crate::mech::attrs::skills_of;
+use crate::mech::attrs::sourced_skills;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::operative::{self, Derived, RARITY_NAMES};
 use crate::mech::query::{Built, Post};
@@ -106,6 +106,22 @@ pub struct SkillView {
     pub writes: Vec<Tag>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trigger: Option<&'static str>,
+    /// 引用：这个技能是哪样装进来的东西给的；自己的技能没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<Ref>,
+}
+
+fn skill_view(s: &crate::data::SkillDef, from: Option<Ref>) -> SkillView {
+    SkillView {
+        id: s.id.clone(),
+        r#ref: refs::of(RefKind::Skill, &s.id),
+        passive: s.passive(),
+        desc: s.desc.clone(),
+        reads: s.reads(),
+        writes: s.writes(),
+        trigger: trigger_of(s),
+        from,
+    }
 }
 
 /// The moment a passive skill answers, under the ids the clients already know.
@@ -1855,17 +1871,11 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         .map(|t| trait_view(t, false))
         .collect();
     traits.extend(op.persona().exp_traits.iter().map(|t| trait_view(t, true)));
-    let skills: Vec<SkillView> = skills_of(&operative::probe(op, state.cycle.equipment(op)))
-        .iter()
-        .filter_map(|s| c.skills.get(s))
-        .map(|s| SkillView {
-            id: s.id.clone(),
-            r#ref: refs::of(RefKind::Skill, &s.id),
-            passive: s.passive(),
-            desc: s.desc.clone(),
-            reads: s.reads(),
-            writes: s.writes(),
-            trigger: trigger_of(s),
+    let skills: Vec<SkillView> = sourced_skills(&operative::probe(op, state.cycle.equipment(op)))
+        .into_iter()
+        .filter_map(|(s, from)| {
+            let s = c.skills.get(&s)?;
+            Some(skill_view(s, from.and_then(refs::of_def)))
         })
         .collect();
     let growing: Vec<GrowingView> = operative::growth(op)
@@ -3096,20 +3106,7 @@ pub fn content_view() -> ContentView {
         professions: c.professions.clone(),
         facilities: c.facilities.clone(),
         stats: Stat::all().map(|s| (s.id(), s.name())).collect(),
-        skills: c
-            .skills
-            .values()
-            .map(|s| SkillView {
-                id: s.id.clone(),
-                r#ref: refs::of(RefKind::Skill, &s.id),
-
-                passive: s.passive(),
-                desc: s.desc.clone(),
-                reads: s.reads(),
-                writes: s.writes(),
-                trigger: trigger_of(s),
-            })
-            .collect(),
+        skills: c.skills.values().map(|s| skill_view(s, None)).collect(),
         classes: c
             .classes
             .values()

@@ -42,6 +42,11 @@ pub struct UnitSpec {
     pub name: String,
     pub icon: String,
     pub row: Row,
+    /// The column it stands in (`mech::query::LINEUP`): an operative's place in its squad's
+    /// lineup. Without one (enemies, militia, guards, facilities, anyone not in a squad) it takes
+    /// its order of entry among its side's units in that row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column: Option<u16>,
     pub max_hp: i32,
     pub atk: i32,
     pub def: i32,

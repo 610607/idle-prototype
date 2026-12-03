@@ -769,6 +769,11 @@ fn op_line(o: &OpView, own: bool) -> String {
                 },
                 name = s.r#ref.name,
                 id = s.id,
+                from = s
+                    .from
+                    .as_ref()
+                    .map(|r| t!("cli.op.skill_from", name = r.name))
+                    .unwrap_or_default(),
                 rw = rw(&s.reads, &s.writes),
                 desc = s.desc
             )

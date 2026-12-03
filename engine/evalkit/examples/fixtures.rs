@@ -53,6 +53,7 @@ fn fixture(key: &str, name: &str, atk: i32, skills: &[&str], effects: Vec<Senten
         name: name.into(),
         icon: "fac".into(),
         row: Row::Back,
+        column: None,
         max_hp: 1,
         atk,
         def: 0,

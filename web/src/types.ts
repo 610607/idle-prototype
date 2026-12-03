@@ -87,6 +87,8 @@ export interface SkillView {
   reads: Tag[];
   writes: Tag[];
   trigger?: string;
+  /** 引用：给这个技能的那样装进来的东西；自己的技能没有。 */
+  from?: Ref;
 }
 
 export interface GrowingView {

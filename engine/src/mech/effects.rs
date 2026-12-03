@@ -9,6 +9,7 @@ use super::listen::{Ear, Ev};
 use super::verbs::{Cx, Mode};
 use super::*;
 use crate::data::condition::{Leaf, Qty, Whom};
+use crate::mech::query::touching;
 
 impl<'a> Battle<'a> {
     // ---- start-of-round erosion -------------------------------------------
@@ -229,6 +230,17 @@ impl<'a> Battle<'a> {
                 Some(Whom::Target) => ev.on.into_iter().collect(),
                 Some(Whom::Allies) => self.living(me.side).collect(),
                 Some(Whom::Foes) => self.living(me.side.other()).collect(),
+                Some(Whom::SameColumn) => self
+                    .living(me.side)
+                    .filter(|&u| u != own && self.units[u].column == me.column)
+                    .collect(),
+                Some(Whom::Adjacent) => self
+                    .living(me.side)
+                    .filter(|&u| {
+                        let x = &self.units[u];
+                        touching((me.row, me.column), (x.row, x.column))
+                    })
+                    .collect(),
                 _ => vec![],
             }
         };
@@ -243,6 +255,8 @@ impl<'a> Battle<'a> {
             }),
             Qty::Cards => per(&|u| Tag::cards().filter(|t| u.tags[t.idx()] > 0).count() as i32),
             Qty::Def => per(&|u| u.def),
+            Qty::Row => per(&|u| (u.row == Row::Back) as i32),
+            Qty::Column => per(&|u| u.column as i32),
             Qty::HpPct => per(&|u| {
                 if u.max_hp <= 0 {
                     0

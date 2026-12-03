@@ -225,7 +225,7 @@
 | `attrs::fitted()` 经 `EquipDef` 读装备的句式，不走定义表 | 3c |
 | `Probe.fitted` 是一层扁平列表，没有按容器一层层往下收 | 3b（`carry.rs`） |
 | `Fitting.slot` 同时表示“不装时待在哪个容器” | 3b |
-| `battle.rs` 测试和 `examples/battle.rs` 各有一份一样的造单位辅助函数 | 2b |
+| `tests/golden.rs` 的 `starter` 和 `tests/tutorial.rs` 的 `recruit` 是同一个“按开局的做法生成一名队员”（两个测试程序各一份） | 5a |
 
 ## 11. 要沉淀的模板
 
