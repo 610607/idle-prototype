@@ -1,5 +1,6 @@
 //! Print one battle log: `cargo run --example battle`.
 use idle_engine::data::content;
+use idle_engine::mech::attrs::{skills_of, Probe};
 use idle_engine::mech::battle::*;
 use idle_engine::mech::report::*;
 
@@ -18,7 +19,7 @@ fn ally(class: &str, key: &str) -> UnitSpec {
         ap: cl.base.ap,
         pp: cl.base.pp,
         stats: idle_engine::data::Stat::flat(55),
-        skills: cl.skills.clone(),
+        skills: skills_of(&Probe::plain(class)),
         orders: idle_engine::data::sentence::orders_of(&cl.gambits),
         effects: vec![],
         start_tags: vec![],

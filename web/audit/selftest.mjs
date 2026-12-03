@@ -470,6 +470,20 @@ try {
   expect('11 缩小时头顶“事”图标：点开详情弹层、按 Escape 关、待办条可跳回', matterOk.ok, `${JSON.stringify(matterOk)}`);
   await ctx.close();
 
+  const codex = await page('chapter3_eve');
+  await codex.p.locator('.nav-key').filter({ has: codex.p.getByText('总部', { exact: true }) }).click();
+  await codex.p.getByRole('tab', { name: /^研究/ }).click();
+  const pict = codex.p.locator('#codex-panel .rx-icon[src*="react-lock-on"]').first();
+  await pict.waitFor({ state: 'attached', timeout: 5000 });
+  const loaded = await pict.evaluate(async (img) => {
+    await img.decode();
+    return img.naturalWidth === 16 && img.naturalHeight === 16;
+  });
+  const hidden = codex.p.locator('#codex-panel .rx-chip.unseen');
+  expect('图鉴：已知反应显示 16 像素图标，未知反应不透露图标',
+    loaded && (await hidden.count()) > 0 && (await hidden.locator('.rx-icon').count()) === 0);
+  await codex.ctx.close();
+
   const portraits = await page();
   const foe = portraits.p.locator('svg.board image[href*="foe-"]').first();
   await foe.waitFor({ state: 'attached' });

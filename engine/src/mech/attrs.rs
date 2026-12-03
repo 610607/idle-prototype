@@ -341,6 +341,22 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
     a
 }
 
+/// The skills what `probe` describes can use: those in its own skill slots, then those in the skill
+/// slots of each thing fitted to it, in `fitted` order (whoever builds the probe lists what sits
+/// in a fitted thing's own slots after it, layer by layer). A skill given twice counts once, where
+/// it first comes.
+pub fn skills_of(probe: &Probe) -> Vec<String> {
+    let c = content();
+    let mut out: Vec<String> = Vec::new();
+    let defs = std::iter::once(probe.entity()).chain(probe.fitted.iter().filter_map(|x| c.def(x)));
+    for s in defs.flat_map(EntityDef::skills) {
+        if !out.contains(s) {
+            out.push(s.clone());
+        }
+    }
+    out
+}
+
 /// The attributes of operative `id` in `state` (a roster member or a candidate), in `scene`.
 pub fn attrs(state: &GameState, id: u32, scene: &Scene) -> Option<Attrs> {
     let op = state.op(id)?;

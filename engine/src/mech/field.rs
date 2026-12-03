@@ -229,8 +229,9 @@ pub fn defenders(
             continue;
         }
         seen.push(&f.id);
-        if !fx.skills.is_empty() || !fx.effects.is_empty() {
-            line.push(defense::fixture_unit(f, fx));
+        let unit = defense::fixture_unit(f, fx);
+        if !unit.skills.is_empty() || !unit.effects.is_empty() {
+            line.push(unit);
         }
     }
     (line, defender)
