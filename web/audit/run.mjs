@@ -857,6 +857,7 @@ const NAMES = {
   popover: '7 弹层的规矩',
   term: '8 同一概念同一元件',
   primary: '9 主操作在首屏',
+  'chip-spec': '10 牌高和盒子中线',
 };
 let baseline = {};
 try {

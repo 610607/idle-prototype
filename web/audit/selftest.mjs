@@ -320,6 +320,16 @@ try {
   });
   fs = await scan(p);
   expect('9 主操作在首屏：要滚动才看得到的主操作', has(fs, 'primary', (f) => f.text.includes('巡检自检')) && !has(okScan, 'primary', () => true) && label.length > 0, `挑了建筑后红键是「${label}」`);
+  await p.evaluate(() => {
+    const row = document.createElement('span');
+    row.className = 'row cost';
+    row.innerHTML = '<span class="chip ref-chip" style="height: 31px">巡检测高</span><span class="chip ref-chip compact" style="transform: translateY(3px)">巡检测中线</span>';
+    document.body.appendChild(row);
+  });
+  fs = await scan(p);
+  expect('10 牌高和盒子中线', !has(okScan, 'chip-spec', () => true)
+    && has(fs, 'chip-spec', (f) => f.kind === 'height' && f.text === '巡检测高')
+    && has(fs, 'chip-spec', (f) => f.kind === 'center' && f.text.includes('巡检测中线')));
   await ctx.close();
 } finally {
   await browser.close();

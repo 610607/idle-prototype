@@ -189,7 +189,7 @@ export function TileTagsBrief({ tile }: { tile: number }) {
   const tags = [...new Set(info.tags.filter((x) => x.from !== 'foe_gives').map((x) => x.tag))];
   if (!tags.length && !info.active.length) return null;
   return (
-    <span className="row tile-brief" style={{ gap: 3 }}>
+    <span className="row tile-brief">
       {tags.map((x) => (
         <TagChip key={x} tag={x} />
       ))}
@@ -220,10 +220,10 @@ function TileTagsBlock({ t }: { t: TileView }) {
     <Section title={tr('tile.tags.title')} icon="trait-resonance" tone="rift" hint={info?.active.length ? tr('tile.tags.active_n', { n: info.active.length }) : undefined}>
       <div className="stack" style={{ gap: 6 }}>
         {froms.map(({ from, tags }) => (
-          <div key={from} className="row wrap small" style={{ gap: 4 }}>
+          <div key={from} className="row wrap small">
             <span className="muted">{tr(FROM_KEY[from])}</span>
             {tags.map((x, k) => (
-              <span key={k} className="row wrap" style={{ gap: 3 }}>
+              <span key={k} className="row">
                 <TagChip tag={x.tag} />
                 <span className="tiny faint">
                   <Said text={x.by} />
@@ -237,7 +237,7 @@ function TileTagsBlock({ t }: { t: TileView }) {
           <div className="stack" style={{ gap: 2 }}>
             <div className="tiny muted">{tr('tile.tags.active')}</div>
             {info.active.map((r, k) => (
-              <div key={k} className="row wrap small tile-rx" style={{ gap: 4 }}>
+              <div key={k} className="row wrap small tile-rx">
                 <ReactionChip term={r.term} name={r.name} />
                 {r.tile !== undefined ? <TileLink tile={r.tile} /> : null}
                 <span className="tiny muted">
@@ -248,7 +248,7 @@ function TileTagsBlock({ t }: { t: TileView }) {
           </div>
         ) : null}
         {info?.pass?.length ? (
-          <div className="row wrap small" style={{ gap: 4 }}>
+          <div className="row wrap small">
             <Term id="at.pass">
               <span className="tiny muted">{tr('tile.tags.pass')}</span>
             </Term>
@@ -259,7 +259,7 @@ function TileTagsBlock({ t }: { t: TileView }) {
         ) : null}
         {info?.defend?.length ? <DefendHere t={t} rows={info.defend} /> : null}
         {info?.can.length ? (
-          <div className="row wrap small" style={{ gap: 4 }}>
+          <div className="row wrap small">
             <span className="tiny muted">{tr('tile.tags.can')}</span>
             {info.can.map((id) => {
               const r = rows.get(id);
@@ -295,10 +295,10 @@ function DefendHere({ t, rows }: { t: TileView; rows: { id: string; term: string
   });
   const held = heldTiles(t);
   return (
-    <div className="row wrap small defend-here" style={{ gap: 4 }}>
+    <div className="row wrap small defend-here">
       <DefendLine rows={full} label={tr('tile.tags.defend')} />
       {held.length ? (
-        <span className="row wrap" style={{ gap: 4 }}>
+        <span className="row wrap">
           <span className="tiny muted">{tr('tile.tags.defend_held')}</span>
           {held.map((i) => (
             <TileLink key={i} tile={i} />

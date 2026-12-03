@@ -429,7 +429,7 @@ export function RefChip({
     const card = findCard(g, r.term);
     const icon = r.icon || card?.icon || 'wave';
     return (
-      <span className="chip tag kin-chip" title={r.name} {...act}>
+      <span className={'chip tag kin-chip' + (compact ? ' compact' : '')} title={r.name} aria-label={compact ? r.name : undefined} {...act}>
         <span className="chip-ico">
           <Icon id={icon} size={16} />
         </span>
@@ -441,7 +441,7 @@ export function RefChip({
   // 格子坐标：等宽坐标小牌，点一下镜头飞过去
   if (r.kind === 'tile') {
     return (
-      <span className="chip tile-chip num" title={r.name} {...act}>
+      <span className={'chip tile-chip num' + (compact ? ' compact' : '')} title={r.name} {...act}>
         <span className="chip-name">{children ?? r.name}</span>
       </span>
     );
@@ -452,7 +452,7 @@ export function RefChip({
     const colorIdx = view.districts.find((d) => String(d.id) === r.id)?.color ?? r.color ?? 0;
     const hex = game.content.district_colors[colorIdx]?.rgb ?? 'var(--hazard)';
     return (
-      <span className="chip ref-chip dist-chip" title={r.name} {...act}>
+      <span className={'chip ref-chip dist-chip' + (compact ? ' compact' : '')} title={r.name} aria-label={compact ? r.name : undefined} {...act}>
         <i className="chip-swatch" style={{ background: hex }} aria-hidden />
         {compact ? null : <span className="chip-name">{children ?? r.name}</span>}
       </span>
@@ -545,20 +545,32 @@ function useProseEntries(): ProseEntry[] {
 const OPEN_BR = new Set(['[', '\u3014', '\u300c', '\u3010']);
 const CLOSE_BR: Record<string, string> = { '[': ']', '\u3014': '\u3015', '\u300c': '\u300d', '\u3010': '\u3011' };
 
+function ProseRef({ r, before, after }: { r: Ref; before: boolean; after: boolean }) {
+  return <span className="prose-ref" data-before={before || undefined} data-after={after || undefined}><RefChip r={r} /></span>;
+}
+
 export function Said({ text, segs }: { text: string | undefined | null; segs?: Seg[] | null }) {
   const entries = useProseEntries();
   if (!text) return null;
   if (segs && segs.length > 0) {
+    const resources = entries.filter(({ ref }) => ref.kind === 'res');
     return (
       <>
-        {segs.map((s, k) => (s.ref ? <RefChip key={k} r={s.ref} /> : <span key={k}>{s.text}</span>))}
+        {segs.map((s, k) => s.ref
+          ? <ProseRef key={k} r={s.ref} before={k > 0} after={k < segs.length - 1 && !segs[k + 1]?.ref} />
+          : <span key={k}>{renderProse(s.text, resources)}</span>)}
       </>
     );
   }
-  if (!entries.length) return <>{text}</>;
+  return <>{renderProse(text, entries)}</>;
+}
+
+function renderProse(text: string, entries: ProseEntry[]): ReactNode {
+  if (!entries.length) return text;
   const out: ReactNode[] = [];
   let i = 0;
   let plainStart = 0;
+  let prev: { ref: Ref; start: number } | undefined;
   while (i < text.length) {
     const ch = text[i]!;
     const close = OPEN_BR.has(ch) ? CLOSE_BR[ch] : undefined;
@@ -580,17 +592,19 @@ export function Said({ text, segs }: { text: string | undefined | null; segs?: S
       }
     }
     if (matched) {
+      if (prev) out.push(<ProseRef key={prev.start} r={prev.ref} before={prev.start > 0} after={i > plainStart} />);
       if (i > plainStart) out.push(text.slice(plainStart, i));
-      out.push(<RefChip key={i} r={matched.ref} />);
+      prev = { ref: matched.ref, start: i };
       i += matched.len;
       plainStart = i;
     } else {
       i++;
     }
   }
-  if (plainStart === 0) return <>{text}</>;
+  if (!prev) return text;
+  out.push(<ProseRef key={prev.start} r={prev.ref} before={prev.start > 0} after={plainStart < text.length} />);
   if (plainStart < text.length) out.push(text.slice(plainStart));
-  return <>{out}</>;
+  return out;
 }
 
 // ---- 词条卡弹窗 TermSheet ----
@@ -899,10 +913,10 @@ export function PassItem({
   gives?: { tag: Tag; tag_ref?: Ref; n?: number; to?: 'squad' | 'foe' }[];
 }) {
   return (
-    <span className="row wrap pass-item" style={{ gap: 3 }}>
+    <span className="row wrap pass-item">
       <ReactionChip r={r} term={term} name={name} />
       {gives?.map((x, k) => (
-        <span key={k} className="row" style={{ gap: 3 }}>
+        <span key={k} className="row">
           {x.to === 'foe' ? <span className="tiny muted">{t('pass.to_foe')}</span> : null}
           <TagChip r={x.tag_ref} tag={x.tag} n={x.n} />
         </span>
@@ -922,7 +936,7 @@ export function PassById({ term, r, name }: { term: string; r?: Ref; name: strin
 export function DefendGives({ row, bare }: { row: DefendRowView; bare?: boolean }) {
   if (row.gives) {
     return (
-      <span className="row defend-gives" style={{ gap: 3 }}>
+      <span className="row defend-gives">
         {bare ? null : <span className="tiny muted">{t(row.gives.to === 'foes' ? 'defend.to.foes' : 'defend.to.defenders')}</span>}
         <TagChip tag={row.gives.tag} n={row.gives.n} />
       </span>
@@ -934,7 +948,7 @@ export function DefendGives({ row, bare }: { row: DefendRowView; bare?: boolean 
 export function DefendLine({ rows, label }: { rows: DefendRowView[] | undefined; label: string }) {
   if (!rows?.length) return null;
   return (
-    <span className="row wrap defend-line" style={{ gap: 4 }}>
+    <span className="row wrap defend-line">
       <Term id="at.defend">
         <span className="tiny muted">{label}</span>
       </Term>
@@ -949,12 +963,12 @@ export function PassedLine({ passed, label }: { passed: PassedView[] | undefined
   const { view } = useCtx();
   if (!passed?.length) return null;
   return (
-    <div className="row wrap small passed-line" style={{ gap: 4 }}>
+    <div className="row wrap small passed-line">
       <Term id="at.pass">
         <span className="tiny muted">{label}</span>
       </Term>
       {passed.map((x, k) => (
-        <span key={k} className="row" style={{ gap: 3 }}>
+        <span key={k} className="row">
           <RefChip r={x.tile_ref ?? tileRef(view, x.tile)} />
           <PassById r={x.ref} term={`reaction.${x.id}`} name={x.name} />
         </span>
@@ -972,7 +986,7 @@ export function CarryIO({ id }: { id: string }) {
 export function TagIO({ reads, writes }: { reads: Tag[]; writes: Tag[] }) {
   if (!reads.length && !writes.length) return null;
   return (
-    <span className="row wrap tag-io" style={{ gap: 4 }}>
+    <span className="row wrap tag-io">
       {writes.length ? <span className="faint tiny">{t('common.tag.writes')}</span> : null}
       {writes.map((w) => (
         <TagChip key={'w' + w} tag={w} />

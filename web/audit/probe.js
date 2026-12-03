@@ -550,6 +550,29 @@
     }
   }
 
+  function chipSpec(out) {
+    const report = (el, kind, detail) =>
+      out.push({ check: 'chip-spec', kind, where: where(el), text: el.textContent.trim().slice(0, 24), detail });
+    for (const el of document.querySelectorAll('.chip:is(.tag, .rx-chip, .ref-chip, .tile-chip):not(.dot)')) {
+      if (!el.offsetHeight) continue;
+      const compact = el.matches('.compact, .route-pass .rx-chip, .foe-plate .tag');
+      const height = compact ? 22 : 24;
+      if (el.offsetHeight !== height) report(el, 'height', `牌高 ${el.offsetHeight}px，应为 ${height}px`);
+    }
+    for (const row of document.querySelectorAll('.tile-actionbar .bar-title, .cost, .tag-io, .defend-line, .pass-item, .defend-gives')) {
+      const items = [...row.children].filter((el) => el.getClientRects().length);
+      let prev;
+      for (const el of items) {
+        const rect = el.getBoundingClientRect();
+        if (prev && rect.left >= prev.right && Math.abs((prev.top + prev.bottom) - (rect.top + rect.bottom)) > 1) {
+          report(row, 'center', '同一行的元件盒子中线未对齐');
+          break;
+        }
+        prev = rect;
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- 入口
   window.__audit = {
     where,
@@ -577,6 +600,7 @@
       clip(texts, out);
       layers(texts, out);
       primary(out);
+      chipSpec(out);
       if (opts.terms) terms(topTexts, out, looks);
       shot = null;
       return { findings: out, looks, texts: texts.length, clickables: n };

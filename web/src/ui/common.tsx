@@ -238,7 +238,7 @@ export function Cost({ cost, have, shortfall }: { cost: Resources; have?: Resour
   const parts = resKeys().filter((k) => (cost[k] ?? 0) > 0);
   if (!parts.length) return <span className="faint">{t('common.cost.free')}</span>;
   return (
-    <span className="row wrap" style={{ gap: 6 }}>
+    <span className="row wrap cost">
       {shortfall ? <span>{t('err.shortfall_label')}</span> : null}
       {parts.map((k) => {
         const r = resRef(k);
