@@ -16,7 +16,7 @@ use crate::data::{
     Target,
 };
 use crate::kernel::entity::{EntityId, HIGH};
-use crate::mech::attrs::{attrs_of, Probe, Scene};
+use crate::mech::attrs::{attrs_of, skills_of, Probe, Scene};
 use crate::rules::bus::Subs;
 use crate::t;
 use listen::{Ear, Ev};
@@ -60,8 +60,9 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
     let e = &c.enemies[id];
     // An enemy uses its skills in the order listed; one that feeds on a tag waits for a target
     // carrying it.
+    let skills = skills_of(&Probe::plain(id));
     let mut orders = Vec::new();
-    for s in &e.skills {
+    for s in &skills {
         let consume_tag = c.skills[s].rule.then.iter().find_map(|o| match o {
             Then::Damage {
                 consume: Some(TagBonus { tag, .. }),
@@ -95,7 +96,7 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
         ap: a.ap,
         pp: a.pp,
         stats: a.stats,
-        skills: e.skills.clone(),
+        skills,
         orders,
         // 族的行为规则和自己独有的规则（回合开始、护盾破裂时对自己做）。
         effects: e
@@ -1226,7 +1227,7 @@ mod tests {
             ap: cl.base.ap,
             pp: cl.base.pp,
             stats: Stat::flat(55),
-            skills: cl.skills.clone(),
+            skills: skills_of(&Probe::plain(class)),
             orders: crate::data::sentence::orders_of(&cl.gambits),
             effects: vec![],
             start_tags: vec![],

@@ -127,11 +127,14 @@ fn fits_in(store: &Store<State>, id: EntityId, to: Place) -> bool {
     rules::place::fits(store, id, to, takes)
 }
 
-/// Equipment declares the slot and host category it fits, including before the first slot exists.
+/// Whether `item` fits a gear slot its owner's definition declares (`SlotDef::takes`), including
+/// before the owner's slots are opened.
 fn gear_fits(store: &Store<State>, item: &Entity<State>, owner: EntityId) -> bool {
-    let fitting = content().def(&item.def).and_then(|d| d.fitting.as_ref());
-    let host = store.get(owner).and_then(|o| content().def(&o.def));
-    fitting.is_some_and(|f| f.slot == cat::EQUIPMENT && host.is_some_and(|h| h.has_tag(&f.host)))
+    let c = content();
+    let item = c.def(&item.def);
+    let host = store.get(owner).and_then(|o| c.def(&o.def));
+    item.zip(host)
+        .is_some_and(|(item, host)| host.takes_gear(item))
 }
 
 /// What each container role takes, by the interfaces the entity's definition declares: this
@@ -985,6 +988,7 @@ impl Cycle {
         };
         let owner = person.id;
         let slot = person.state.gear;
+        let slots = content().def(&person.def).map_or(0, |d| d.gear_slots());
         let Some(e) = self.entities.get(item) else {
             return false;
         };
@@ -997,7 +1001,9 @@ impl Cycle {
                 if !gear_fits(&self.entities, e, owner) {
                     return false;
                 }
-                let gear = self.entities.open(Some(owner), role::GEAR, Shape::Slots(1));
+                let gear = self
+                    .entities
+                    .open(Some(owner), role::GEAR, Shape::Slots(slots as u16));
                 self.entities.get_mut(owner).unwrap().state.gear = Some(gear);
                 gear
             }

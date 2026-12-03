@@ -8,7 +8,7 @@ use crate::data::{content, Stat, StatRole, Tag};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
-use crate::mech::attrs::{attrs_of, Probe, Scene};
+use crate::mech::attrs::{attrs_of, skills_of, Probe, Scene};
 use crate::mech::report::{BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, Fighter, GameState, Operative, Persona, State};
 use crate::txt;
@@ -232,7 +232,8 @@ pub fn derived(op: &Operative, item: Option<&str>) -> Derived {
 pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
     let c = content();
     let class = &c.classes[op.class()];
-    let a = attrs_of(&probe(op, item), &Scene::bare());
+    let p = probe(op, item);
+    let a = attrs_of(&p, &Scene::bare());
     let mut orders = op.persona().orders.clone();
     orders.truncate(tactic_slots(op).max(1));
     UnitSpec {
@@ -249,7 +250,7 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
         ap: a.ap,
         pp: a.pp,
         stats: a.stats,
-        skills: class.skills.clone(),
+        skills: skills_of(&p),
         orders,
         effects: effects(op, item)
             .into_iter()

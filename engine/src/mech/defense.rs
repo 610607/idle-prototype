@@ -7,7 +7,7 @@ use crate::data::defs::Deploy;
 use crate::data::defs::Orders;
 use crate::data::maps::Pace;
 use crate::data::{balance, content, FacilityDef, FixtureDef, Row};
-use crate::mech::attrs::{attrs_of, Probe, Scene};
+use crate::mech::attrs::{attrs_of, skills_of, Probe, Scene};
 use crate::mech::battle;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::field::{self, Occasion};
@@ -81,7 +81,7 @@ pub fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
         ap: a.ap,
         pp: a.pp,
         stats: a.stats,
-        skills: f.skills.clone(),
+        skills: skills_of(&Probe::plain(id)),
         orders,
         effects: vec![],
         start_tags: vec![],
@@ -107,7 +107,7 @@ pub(crate) fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
         ap: a.ap,
         pp: a.pp,
         stats: a.stats,
-        skills: fx.skills.clone(),
+        skills: skills_of(&Probe::plain(&f.id)),
         orders: vec![],
         effects: fx
             .effects
