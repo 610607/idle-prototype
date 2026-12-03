@@ -899,6 +899,11 @@ impl Cycle {
         }
     }
 
+    /// What entity `id` carries from elsewhere, with where each comes from (`mech::carry`).
+    pub fn received(&self, id: EntityId) -> Vec<crate::mech::carry::Carried<'static>> {
+        crate::mech::carry::received(&self.entities, id)
+    }
+
     /// A squad's members with the slots they stand in, in slot order.
     pub fn spots(&self, squad: u32) -> Vec<Spot> {
         self.squad(squad)

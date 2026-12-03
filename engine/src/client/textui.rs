@@ -846,6 +846,28 @@ fn op_line(o: &OpView, own: bool) -> String {
         })
         .collect();
     out.push(t!("cli.op.skills", list = none_or(&skills, &sep)));
+    // 别处给的（`mech::carry`）：生效的标签和被动，各自从哪来。
+    if !o.given.is_empty() {
+        let given: Vec<String> = o
+            .given
+            .iter()
+            .map(|g| {
+                let from = g.from.name.clone();
+                match (&g.cat, g.tag) {
+                    (Some(cat), _) => t!("cli.op.given_cat", from = from, cat = cat),
+                    (None, Some(tag)) => {
+                        t!("cli.op.given_tag", from = from, n = g.n, tag = tag.said())
+                    }
+                    (None, None) => t!(
+                        "cli.op.given_passive",
+                        from = from,
+                        rw = rw(&g.reads, &g.writes)
+                    ),
+                }
+            })
+            .collect();
+        out.push(t!("cli.op.given", list = given.join(&sep)));
+    }
     if let Some(h) = &o.health.heal {
         let steps: Vec<String> = h
             .steps

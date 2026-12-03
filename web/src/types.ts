@@ -195,6 +195,20 @@ export interface OpView {
   carry_cap: number;
   reads: Tag[];
   writes: Tag[];
+  /** 别处给的、实际带着的（engine/src/client/view.rs GivenView），各带来源。 */
+  given?: GivenView[];
+}
+
+/** engine/src/client/view.rs GivenView: one thing given from elsewhere, and where it comes from. */
+export interface GivenView {
+  from: Ref;
+  way: 'below' | 'above' | 'beside' | 'foes';
+  cat?: string;
+  tag?: Tag;
+  n?: number;
+  passive?: boolean;
+  reads?: Tag[];
+  writes?: Tag[];
 }
 
 /** engine/src/client/view.rs HealthView: current health, and the heal preview once healing is open. */

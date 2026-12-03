@@ -227,6 +227,78 @@ pub struct OpView {
     pub carry_cap: usize,
     pub reads: Vec<Tag>,
     pub writes: Vec<Tag>,
+    /// 别处给它、它实际带着的（`mech::carry`：装着的东西向上给的、条令从组织向下给的、同层
+    /// 给的），各带来源。没有就不输出。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<GivenView>,
+}
+
+/// 别处给的一样东西（`mech::carry::Carried`）：一个类别标签、几层状态标签或一条被动，从哪来。
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct GivenView {
+    /// 引用：给它的那个东西（装备、条令……）。
+    pub from: Ref,
+    /// 从哪个方向来：`below` 装在它身上的，`above` 它所在的容器链上的，`beside` 同层的。
+    pub way: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cat: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<Tag>,
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub n: i32,
+    /// 一条被动：它读和写的标签。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub passive: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reads: Vec<Tag>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub writes: Vec<Tag>,
+}
+
+fn is_zero_i32(v: &i32) -> bool {
+    *v == 0
+}
+
+/// What `id` carries from elsewhere, with where each comes from (`mech::carry::received`).
+pub fn given_view(state: &GameState, id: crate::kernel::entity::EntityId) -> Vec<GivenView> {
+    use crate::data::defs::Gift;
+    use crate::mech::carry::Dir;
+    state
+        .cycle
+        .received(id)
+        .into_iter()
+        .map(|c| {
+            let def = state.cycle.def_of(c.from);
+            let mut v = GivenView {
+                from: refs::of_def(def).unwrap_or_else(|| refs::of(RefKind::Equip, def)),
+                way: match c.dir {
+                    Dir::Below => "below",
+                    Dir::Above => "above",
+                    Dir::Beside => "beside",
+                    Dir::Foes => "foes",
+                },
+                cat: None,
+                tag: None,
+                n: 0,
+                passive: false,
+                reads: vec![],
+                writes: vec![],
+            };
+            match c.gift {
+                Gift::Cat(t) => v.cat = Some(t.clone()),
+                Gift::Stacks(t, n) => {
+                    v.tag = Some(*t);
+                    v.n = *n;
+                }
+                Gift::Passive(s) => {
+                    v.passive = true;
+                    v.reads = s.reads();
+                    v.writes = s.writes();
+                }
+            }
+            v
+        })
+        .collect()
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -2067,6 +2139,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         },
         reads,
         writes,
+        given: given_view(state, op.id),
     }
 }
 
