@@ -74,7 +74,7 @@ fn doctrines() -> Vec<Doctrine> {
             id: "overflow",
             name: "溢出：超上限的层数溢给别的敌人",
             effects: vec![serde_json::from_str(
-                r#"{"when": "tag_overflow", "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": "excess", "to": "peers", "pick": "fewest", "skip_full": true, "spill": true}]}"#,
+                r#"{"when": "tag_overflow", "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": "excess", "to": {"peers": "all"}, "skip_full": true, "spill": true}]}"#,
             )
             .unwrap()],
         },

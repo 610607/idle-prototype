@@ -41,6 +41,7 @@
   "battle.tag_reaction.extra_action": "{name} 再行动一次",
   "battle.log.absorb_store": "{name}「{src}」把 {n} 层 [{tag}] 存了下来（共 {total} 层）",
   "battle.log.absorb_release": "{name}「{src}」把存下的 {n} 层 [{tag}] 转给 {target}",
+  "battle.log.rider_turn": "{name}（装在 {host} 身上）出手，花它自己的点数",
   "battle.log.overflow": "「{src}」：{name} 身上放不下的 {n} 层 [{tag}] 溢到 {target}",
   "battle.log.transfer_move": "「{src}」：{name} 身上的 {n} 层 [{tag}] 转到 {target}",
   "battle.log.transfer_copy": "「{src}」：{name} 身上的 [{tag}] 照样给了 {target} {n} 层",

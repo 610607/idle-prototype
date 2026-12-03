@@ -103,7 +103,7 @@ fn reach() -> &'static Reach {
                 }
                 Toward::Down(d) => r.down_from = Some(r.down_from.unwrap_or(0).max(d.from)),
                 Toward::Peers(_) => r.peers = true,
-                Toward::Space(_) | Toward::Foes(_) => {}
+                Toward::Space(_) | Toward::Foes(_) | Toward::Side(_) => {}
             }
         }
         r

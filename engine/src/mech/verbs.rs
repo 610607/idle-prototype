@@ -693,16 +693,15 @@ fn emit(b: &mut Battle, cx: &mut Cx, o: &Then) {
     b.react(e.on(on).by(a), side, cause, cx.depth + 1);
 }
 
-/// 把主对象身上的标签层数转给同一方的别人（`Then::Transfer`）。被转到的人只是被挂上标签：
+/// 把主对象身上的标签层数转给别人（`Then::Transfer`）。被转到的人只是被挂上标签：
 /// 不起反应表，它自己的日志不记；它放不下的，`spill` 时再发它自己的“加过了上限”。
 fn transfer(b: &mut Battle, cx: &mut Cx, o: &Then) {
-    use crate::data::verb::{Among, Amount, Pick, TransferMode};
+    use crate::data::verb::{Amount, TransferMode};
     let Then::Transfer {
         mode,
         amount,
         tag,
-        to: Among::Peers,
-        pick,
+        to,
         skip_full,
         spill,
     } = o
@@ -722,16 +721,9 @@ fn transfer(b: &mut Battle, cx: &mut Cx, o: &Then) {
     if n <= 0 {
         return;
     }
-    let at = |u: &Unit| (u.row, u.column);
-    let here = at(&b.units[t]);
     let to = b
-        .living(b.units[t].side)
-        .filter(|x| *x != t)
-        .filter(|x| match pick {
-            Pick::Fewest => true,
-            Pick::Adjacent => crate::mech::query::touching(here, at(&b.units[*x])),
-            Pick::SameColumn => b.units[*x].column == here.1,
-        })
+        .toward(t, to)
+        .into_iter()
         .filter(|x| !skip_full || b.units[*x].tags[tag.idx()] < tag.max())
         .min_by(|x, y| {
             b.units[*x].tags[tag.idx()]
@@ -1071,7 +1063,7 @@ mod tests {
         use super::*;
         use crate::mech::report::Source;
 
-        const SPILL: &str = r#"{"when": "tag_overflow", "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": "excess", "to": "peers", "pick": "fewest", "skip_full": true, "spill": true}]}"#;
+        const SPILL: &str = r#"{"when": "tag_overflow", "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": "excess", "to": {"peers": "all"}, "skip_full": true, "spill": true}]}"#;
 
         /// One ally against `n` hounds, each holding the sentence (as 溢出 hands it to every
         /// foe); `own` goes on the first hound before it.

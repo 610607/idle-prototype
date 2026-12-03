@@ -596,6 +596,9 @@ pub struct ClassDef {
     pub name: String,
     pub icon: String,
     pub side: String,
+    /// 类别标签（定义的 `tags`，比如活体 `living`），除了队员和阵营以外的。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     pub row: Row,
     pub base: BaseStats,
     pub atk_stat: Stat,

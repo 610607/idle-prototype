@@ -289,6 +289,17 @@ pub enum Toward {
     /// 对手：这场战斗对面的队列，开打时才确定，再向下几层（现在只有一层：每个敌人，每一波）。
     /// 来源管得着的战斗：它所在容器的主人名下打的每一场（条令在组织名下：组织的每一场）。
     Foes(Foes),
+    /// 这一方的全体（战斗里：连槽里带来的，一层层往下），可限带某类别标签（`"with": "living"`
+    /// 是全体我方活体）。只在战斗里的动词用（`transfer` 的 `to`），常驻的给出不用。
+    Side(Kin),
+}
+
+/// [`Toward::Side`] 的限定。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kin {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<String>,
 }
 
 /// 向下传的范围和限定。
@@ -366,6 +377,9 @@ impl Give {
                     errs.push("gives: name the category tag".into());
                 }
             }
+        }
+        if matches!(self.to, Toward::Side(_)) {
+            errs.push("gives: a whole side is for what is done in a fight, not for giving".into());
         }
         if let Toward::Foes(f) = &self.to {
             if f.down != 1 {
@@ -524,6 +538,11 @@ fn tags(list: &[&str]) -> Vec<String> {
 /// `reactive` tells a skill that triggers on its own from one used on orders (by skill id).
 pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut d = EntityDef::new(&c.id, &c.icon, tags(&[cat::OPERATIVE, &c.side]));
+    for t in &c.tags {
+        if !d.has_tag(t) {
+            d.tags.push(t.clone());
+        }
+    }
     d.gives = c.gives.clone();
     d.fighter = Some(FighterDef {
         row: c.row,

@@ -201,8 +201,8 @@ impl<'a> Battle<'a> {
                 (ev.tag == Some(*a) || ev.tag == Some(*b)) && has(ev.on, *a) && has(ev.on, *b)
             }
             Check::AnyTagReached { n } => self.reached(ev, *n).is_some(),
-            // A category belongs to an entity on the map; a unit in a battle has none.
-            Check::Kind { .. } => false,
+            // The category tags of the event's unit's definition.
+            Check::Kind { cat } => ev.on.is_some_and(|u| self.units[u].cats.contains(cat)),
             Check::General(c) => c.holds(&mut |l| self.measure(own, ev, l)),
         }
     }
@@ -268,8 +268,11 @@ impl<'a> Battle<'a> {
             Qty::Wave => Some(self.wave as i32),
             Qty::Round => Some(self.round as i32),
             Qty::Defending => Some(self.input.defense as i32),
-            // A category belongs to an entity on the map; a unit in a battle has none.
-            Qty::Cat => Some(0),
+            // Whether its definition carries the category tag `id`.
+            Qty::Cat => {
+                let cat = r.id.as_deref().unwrap_or_default();
+                per(&|u| u.cats.iter().any(|c| c == cat) as i32)
+            }
             // Read on the map (`mech::measure`), never in a battle.
             _ => None,
         }

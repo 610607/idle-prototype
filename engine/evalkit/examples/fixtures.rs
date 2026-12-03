@@ -68,6 +68,7 @@ fn fixture(key: &str, name: &str, atk: i32, skills: &[&str], effects: Vec<Senten
         deploy: idle_engine::data::defs::Deploy::Support,
         entity: None,
         damage: 0,
+        fitted: vec![],
     }
 }
 

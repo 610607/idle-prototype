@@ -259,6 +259,7 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
         start_tags: vec![],
         deploy: Deploy::Field,
         damage: 0,
+        fitted: vec![],
     }
 }
 

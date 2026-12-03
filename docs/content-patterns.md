@@ -80,7 +80,7 @@
 ```json
 {"id": "my_spill", "icon": "wave", "rarity": 2, "effects": [], "gives": [
   {"give": {"passive": {"when": "tag_overflow", "who": "event", "do": [
-     {"verb": "transfer", "mode": "move", "amount": "excess", "to": "peers", "pick": "fewest", "skip_full": true, "spill": true}]}},
+     {"verb": "transfer", "mode": "move", "amount": "excess", "to": {"peers": "all"}, "skip_full": true, "spill": true}]}},
    "to": {"foes": {"down": 1}}}
 ]}
 ```
