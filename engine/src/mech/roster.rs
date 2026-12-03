@@ -2,6 +2,7 @@
 //! 第 8 步，从 `actions` 拆出）。命令和规章（自动招募）都调这里。
 
 use crate::data::{balance, content, Res, ResRole};
+use crate::mech::attrs::skills_of;
 use crate::mech::economy;
 use crate::mech::operative;
 use crate::mech::state::{EventKind, GameState, SealedSpecial};
@@ -434,13 +435,12 @@ pub fn set_gambits(
     op_id: u32,
     gambits: Vec<crate::data::Gambit>,
 ) -> ActResult {
-    let c = content();
     let op = state.op(op_id).ok_or_else(|| t!("err.no_op"))?;
     let slots = operative::tactic_slots(op);
     if gambits.len() > slots {
         return Err(t!("err.gambit_slots", n = slots));
     }
-    let skills = &c.classes[op.class()].skills;
+    let skills = skills_of(&operative::probe(op, state.cycle.equipment(op)));
     for g in &gambits {
         if let crate::data::Act::Skill { skill } = &g.act {
             if !skills.contains(skill) {

@@ -6,6 +6,7 @@ use crate::data::board;
 use crate::data::refs::RefKind;
 use crate::data::sentence::When;
 use crate::data::{balance, content, Gambit, OrgPerks, Res, ResRole, Resources, Stat, Tag};
+use crate::mech::attrs::skills_of;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::operative::{self, Derived, RARITY_NAMES};
 use crate::mech::query::{Built, Post};
@@ -1854,8 +1855,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         .map(|t| trait_view(t, false))
         .collect();
     traits.extend(op.persona().exp_traits.iter().map(|t| trait_view(t, true)));
-    let skills: Vec<SkillView> = class
-        .skills
+    let skills: Vec<SkillView> = skills_of(&operative::probe(op, state.cycle.equipment(op)))
         .iter()
         .filter_map(|s| c.skills.get(s))
         .map(|s| SkillView {
@@ -1992,17 +1992,13 @@ pub fn health_view(state: &GameState, op: &Operative) -> HealthView {
 fn enemy_brief(id: &str) -> EnemyBrief {
     let c = content();
     let e = &c.enemies[id];
-    let own = crate::data::EnemyDef {
-        kin_effects: vec![],
-        ..e.clone()
-    };
     EnemyBrief {
         id: id.into(),
         r#ref: refs::of(RefKind::Enemy, id),
         kin_ref: e.kin.as_deref().map(|k| refs::of(RefKind::Kin, k)),
         writes: e.writes(),
         kin: e.kin.clone(),
-        rules: crate::client::glossary::enemy_rules(&own),
+        rules: crate::client::glossary::enemy_rules(e, Some(false)),
     }
 }
 

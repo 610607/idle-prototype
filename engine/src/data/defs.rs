@@ -54,7 +54,7 @@ pub enum Orders {
     Auto,
 }
 
-/// 可出战：基础数值、技能、默认指令、出战方式。
+/// 可出战：基础数值、默认指令、出战方式。技能在定义的技能槽里（[`EntityDef::skills`]）。
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FighterDef {
     pub row: Row,
@@ -62,7 +62,6 @@ pub struct FighterDef {
     /// 攻击力按哪项属性换算（队员）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atk_stat: Option<Stat>,
-    pub skills: Vec<String>,
     pub orders: Orders,
     #[serde(default)]
     pub deploy: Deploy,
@@ -89,10 +88,10 @@ pub struct Placeable {
     pub slot: String,
 }
 
-/// 可装配：装到带什么类别标签的宿主的什么槽。
+/// 可装配：能装到别人的槽里。宿主那边的槽声明收不收它（[`SlotDef::takes`]）；`slot` 是它在
+/// 宿主之外待的地方（装备待在库房、学说待在书架上），由那些容器按它认。
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Fitting {
-    pub host: String,
     pub slot: String,
 }
 
@@ -107,10 +106,91 @@ pub struct Converter {
     pub output: BTreeMap<String, i32>,
 }
 
-/// 有槽位：一个槽的名字。
+/// 槽的种类。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SlotKind {
+    /// 主动技：下指令才用的技能。
+    Active,
+    /// 反应技：自己触发的技能（被动）。
+    Reactive,
+    /// 装备：装进来的东西。
+    Gear,
+}
+
+/// 一个槽收什么。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Takes {
+    /// 技能 id（槽的内容就是技能）。
+    Skill,
+    /// 定义上有“可装配”块的东西。
+    Fitting,
+}
+
+/// 有槽位：一组槽的声明——种类、几个、收什么、默认装着什么。
+///
+/// 技能槽的内容是技能 id，由定义给出（现在玩家不能换）；装备槽的内容是实体，开局是空的，放在
+/// 宿主名下的容器里（`mech/query.rs` 按 `count` 开槽）。一个定义的技能按槽的先后、槽内的先后
+/// 排，就是它原来写的技能顺序。
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SlotDef {
-    pub id: String,
+    pub kind: SlotKind,
+    pub count: u32,
+    pub takes: Takes,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub content: Vec<String>,
+}
+
+impl SlotDef {
+    /// `n` gear slots, empty.
+    pub fn gear(n: u32) -> SlotDef {
+        SlotDef {
+            kind: SlotKind::Gear,
+            count: n,
+            takes: Takes::Fitting,
+            content: vec![],
+        }
+    }
+
+    pub fn is_skill(&self) -> bool {
+        self.takes == Takes::Skill
+    }
+
+    /// Whether a thing of definition `item` may go in this slot.
+    pub fn takes(&self, item: &EntityDef) -> bool {
+        match self.takes {
+            Takes::Skill => false,
+            Takes::Fitting => item.fitting.is_some(),
+        }
+    }
+}
+
+/// A skill list as skill slots, one slot per run of skills of the same kind (`reactive` tells
+/// which), so the slots read back in the listed order: active skills then reactive ones for every
+/// list in the content, but a list that mixes them keeps its order too.
+fn skill_slots(ids: &[String], reactive: &dyn Fn(&str) -> bool) -> Vec<SlotDef> {
+    let mut out: Vec<SlotDef> = Vec::new();
+    for id in ids {
+        let kind = if reactive(id) {
+            SlotKind::Reactive
+        } else {
+            SlotKind::Active
+        };
+        match out.last_mut() {
+            Some(s) if s.kind == kind => {
+                s.count += 1;
+                s.content.push(id.clone());
+            }
+            _ => out.push(SlotDef {
+                kind,
+                count: 1,
+                takes: Takes::Skill,
+                content: vec![id.clone()],
+            }),
+        }
+    }
+    out
 }
 
 /// 可行进。还没有读者。
@@ -181,13 +261,19 @@ impl EntityDef {
             }
         }
         self.placeable = self.placeable.take().or(other.placeable);
+        // Skill slots go with the fighter block they were declared beside.
+        let (skills, rest): (Vec<SlotDef>, Vec<SlotDef>) =
+            other.slots.into_iter().partition(SlotDef::is_skill);
+        if self.fighter.is_none() {
+            self.slots.extend(skills);
+        }
+        self.slots.extend(rest);
         self.fighter = self.fighter.take().or(other.fighter);
         self.mover = self.mover.take().or(other.mover);
         self.passable = self.passable.take().or(other.passable);
         self.fitting = self.fitting.take().or(other.fitting);
         self.converter = self.converter.take().or(other.converter);
         self.scoring = self.scoring.take().or(other.scoring);
-        self.slots.extend(other.slots);
         self.effects.extend(other.effects);
     }
 
@@ -203,6 +289,31 @@ impl EntityDef {
 
     pub fn has_tag(&self, tag: &str) -> bool {
         self.tags.iter().any(|t| t == tag)
+    }
+
+    /// Its own skills: the content of its skill slots, slot by slot. What it gets from things
+    /// fitted to it is `mech::attrs::skills_of`.
+    pub fn skills(&self) -> impl Iterator<Item = &String> {
+        self.slots
+            .iter()
+            .filter(|s| s.is_skill())
+            .flat_map(|s| &s.content)
+    }
+
+    /// How many gear slots it declares (0: nothing can be fitted to it).
+    pub fn gear_slots(&self) -> u32 {
+        self.slots
+            .iter()
+            .filter(|s| s.kind == SlotKind::Gear)
+            .map(|s| s.count)
+            .sum()
+    }
+
+    /// Whether a thing of definition `item` fits one of its gear slots.
+    pub fn takes_gear(&self, item: &EntityDef) -> bool {
+        self.slots
+            .iter()
+            .any(|s| s.kind == SlotKind::Gear && s.takes(item))
     }
 
     /// The fighter block (panics for a definition without one: a caller that fields it knows).
@@ -223,7 +334,8 @@ pub struct DefenderDef {
     pub tags: Vec<String>,
     pub row: Row,
     pub base: BaseStats,
-    pub skills: Vec<String>,
+    /// 只作读入：技能读定义表的技能槽（[`EntityDef::skills`]）。
+    pub(super) skills: Vec<String>,
     pub gambits: Vec<Gambit>,
     pub backing: Backing,
 }
@@ -232,41 +344,40 @@ fn tags(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| s.to_string()).collect()
 }
 
-pub fn of_class(c: &ClassDef) -> EntityDef {
+/// `reactive` tells a skill that triggers on its own from one used on orders (by skill id).
+pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut d = EntityDef::new(&c.id, &c.icon, tags(&[cat::OPERATIVE, &c.side]));
     d.fighter = Some(FighterDef {
         row: c.row,
         base: c.base.clone(),
         atk_stat: Some(c.atk_stat),
-        skills: c.skills.clone(),
         orders: Orders::Listed(c.gambits.clone()),
         deploy: Deploy::Field,
         start_tags: vec![],
         backing: None,
     });
-    d.slots = vec![SlotDef {
-        id: cat::EQUIPMENT.into(),
-    }];
+    d.slots = skill_slots(&c.skills, reactive);
+    d.slots.push(SlotDef::gear(1));
     d
 }
 
-pub fn of_enemy(e: &EnemyDef) -> EntityDef {
+pub fn of_enemy(e: &EnemyDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut d = EntityDef::new(&e.id, &e.icon, tags(&[cat::ENEMY, &e.terrain]));
     d.fighter = Some(FighterDef {
         row: e.row,
         base: e.base.clone(),
         atk_stat: None,
-        skills: e.skills.clone(),
         orders: Orders::Auto,
         deploy: Deploy::Field,
         start_tags: e.start_tags.clone(),
         backing: None,
     });
+    d.slots = skill_slots(&e.skills, reactive);
     d.effects = e.rules().map(|(_, s)| s.clone()).collect();
     d
 }
 
-pub fn of_defender(m: &DefenderDef) -> EntityDef {
+pub fn of_defender(m: &DefenderDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut t = m.tags.clone();
     if !t.iter().any(|x| x == cat::MILITIA) {
         t.insert(0, cat::MILITIA.into());
@@ -276,16 +387,16 @@ pub fn of_defender(m: &DefenderDef) -> EntityDef {
         row: m.row,
         base: m.base.clone(),
         atk_stat: None,
-        skills: m.skills.clone(),
         orders: Orders::Listed(m.gambits.clone()),
         deploy: Deploy::Field,
         start_tags: vec![],
         backing: Some(m.backing),
     });
+    d.slots = skill_slots(&m.skills, reactive);
     d
 }
 
-pub fn of_facility(f: &FacilityDef) -> EntityDef {
+pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let kind = serde_json::to_value(f.kind)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
@@ -315,12 +426,12 @@ pub fn of_facility(f: &FacilityDef) -> EntityDef {
                 pp: 1,
             },
             atk_stat: None,
-            skills: fx.skills.clone(),
             orders: Orders::Listed(vec![]),
             deploy: Deploy::Support,
             start_tags: vec![],
             backing: None,
         });
+        d.slots = skill_slots(&fx.skills, reactive);
         d.effects = fx.effects.clone();
     }
     d
@@ -338,7 +449,6 @@ pub fn housing() -> EntityDef {
 pub fn of_equip(e: &EquipDef) -> EntityDef {
     let mut d = EntityDef::new(&e.id, &e.icon, tags(&[cat::EQUIPMENT]));
     d.fitting = Some(Fitting {
-        host: cat::OPERATIVE.into(),
         slot: cat::EQUIPMENT.into(),
     });
     d.effects = e.effects.clone();
@@ -349,7 +459,6 @@ pub fn of_doctrine(x: &DoctrineDef) -> EntityDef {
     let mut d = EntityDef::new(&x.id, &x.icon, tags(&[cat::DOCTRINE]));
     // 学说现在挂在阵营上（对全体己方生效）；挪到小队是阶段 4 的事。
     d.fitting = Some(Fitting {
-        host: "faction".into(),
         slot: cat::DOCTRINE.into(),
     });
     d.effects = x.effects.clone();
@@ -359,7 +468,6 @@ pub fn of_doctrine(x: &DoctrineDef) -> EntityDef {
 pub fn of_policy(p: &PolicyDef) -> EntityDef {
     let mut d = EntityDef::new(&p.id, "", tags(&[cat::POLICY]));
     d.fitting = Some(Fitting {
-        host: "district".into(),
         slot: cat::POLICY.into(),
     });
     d

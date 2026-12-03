@@ -18,6 +18,8 @@ use serde::Serialize;
 use crate::data::condition::Qty;
 use crate::data::sentence::{Check, Outcome, Rel, Sentence, Switch, When, Who};
 use crate::data::{content, Tag};
+use crate::mech::attrs::{skills_of, Probe};
+use crate::mech::operative;
 use crate::mech::query::Post;
 use crate::mech::state::{GameState, Operative};
 
@@ -364,18 +366,16 @@ fn item(id: &str, spot: Spot) -> Option<Thing<'static>> {
 fn carried(op: &Operative, worn: Option<&str>, spot: Spot) -> Vec<Thing<'static>> {
     let c = content();
     let mut out = Vec::new();
-    if let Some(class) = c.classes.get(op.class()) {
-        for id in &class.skills {
-            if let Some(sk) = c.skills.get(id) {
-                out.push(Thing {
-                    from: Origin {
-                        kind: Kind::Skill,
-                        id: id.clone(),
-                        spot: spot.clone(),
-                    },
-                    rules: vec![&sk.rule],
-                });
-            }
+    for id in skills_of(&operative::probe(op, worn)) {
+        if let Some(sk) = c.skills.get(&id) {
+            out.push(Thing {
+                from: Origin {
+                    kind: Kind::Skill,
+                    id,
+                    spot: spot.clone(),
+                },
+                rules: vec![&sk.rule],
+            });
         }
     }
     let p = op.persona();
@@ -429,15 +429,7 @@ fn foe_givers(state: &GameState) -> Vec<Giver> {
         .collect();
     let mut out = Vec::new();
     for (id, e) in c.enemies.iter().filter(|(id, _)| met.contains(id.as_str())) {
-        let mut tags: Vec<Tag> = e.start_tags.iter().map(|(t, _)| *t).collect();
-        for s in &e.skills {
-            if let Some(sk) = c.skills.get(s) {
-                tags.extend(self_tags(&sk.rule));
-            }
-        }
-        tags.sort();
-        tags.dedup();
-        for tag in tags {
+        for tag in enemy_carries(e) {
             out.push(Giver {
                 tag,
                 from: Origin {
@@ -468,13 +460,7 @@ fn foe_givers(state: &GameState) -> Vec<Giver> {
 /// 敌人会往我方身上挂的标签、气候给我方开场挂的标签（“转手”的前提）。
 fn taken_tags(state: &GameState) -> BTreeSet<Tag> {
     let c = content();
-    let mut set: BTreeSet<Tag> = c
-        .enemies
-        .values()
-        .flat_map(|e| &e.skills)
-        .filter_map(|s| c.skills.get(s))
-        .flat_map(|sk| hostile_tags(&sk.rule))
-        .collect();
+    let mut set: BTreeSet<Tag> = c.enemies.values().flat_map(enemy_gives).collect();
     if let Some(m) = c.modifier(&state.cycle.modifier) {
         set.extend(m.ally_tags.iter().map(|(t, _)| *t));
     }
@@ -816,8 +802,8 @@ pub fn our_givers(state: &GameState) -> Vec<Giver> {
 pub fn enemy_carries(e: &crate::data::EnemyDef) -> Vec<Tag> {
     let c = content();
     let mut tags: Vec<Tag> = e.start_tags.iter().map(|(t, _)| *t).collect();
-    for s in &e.skills {
-        if let Some(sk) = c.skills.get(s) {
+    for s in skills_of(&Probe::plain(&e.id)) {
+        if let Some(sk) = c.skills.get(&s) {
             tags.extend(self_tags(&sk.rule));
         }
     }
@@ -829,8 +815,7 @@ pub fn enemy_carries(e: &crate::data::EnemyDef) -> Vec<Tag> {
 /// 一种敌人会挂到我方身上的标签。
 pub fn enemy_gives(e: &crate::data::EnemyDef) -> Vec<Tag> {
     let c = content();
-    let mut tags: Vec<Tag> = e
-        .skills
+    let mut tags: Vec<Tag> = skills_of(&Probe::plain(&e.id))
         .iter()
         .filter_map(|s| c.skills.get(s))
         .flat_map(|sk| hostile_tags(&sk.rule))

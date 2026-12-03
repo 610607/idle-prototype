@@ -441,9 +441,11 @@ fn effects_of(s: &Sentence) -> Vec<String> {
 
 /// 敌人带进战斗的规则（族的、自己独有的），一条写成一句：什么时候、对自己做什么（带现在的
 /// 数）。预演、敌格、词条卡都读它。
-pub fn enemy_rules(e: &crate::data::EnemyDef) -> Vec<String> {
+/// `kin`: which rules to tell — the kin's (`Some(true)`), its own (`Some(false)`) or both.
+pub fn enemy_rules(e: &crate::data::EnemyDef, kin: Option<bool>) -> Vec<String> {
     use crate::data::sentence::When;
     e.rules()
+        .filter(|(k, _)| kin.is_none_or(|want| *k == want))
         .map(|(_, s)| {
             let when = match s.when {
                 When::Enter => "enter",
@@ -1220,7 +1222,7 @@ fn more_terms(state: &GameState) -> Vec<Term> {
             kin.map(|k| t!("glossary.enemy.kin", kin = k.name))
                 .unwrap_or_default(),
         );
-        t.lines = enemy_rules(e);
+        t.lines = enemy_rules(e, None);
         t.see = kin.map(|k| RefKind::Kin.term(&k.id)).into_iter().collect();
         t.see.extend(tag_terms(&e.writes()));
         v.push(t);
@@ -1281,8 +1283,12 @@ fn more_terms(state: &GameState) -> Vec<Term> {
         v.push(t);
     }
     for x in c.classes.values() {
-        let skills: Vec<&crate::data::SkillDef> =
-            x.skills.iter().filter_map(|s| c.skills.get(s)).collect();
+        let skills: Vec<&crate::data::SkillDef> = c
+            .def(&x.id)
+            .into_iter()
+            .flat_map(|d| d.skills())
+            .filter_map(|s| c.skills.get(s))
+            .collect();
         let mut t = plain_term(
             RefKind::Class,
             &x.id,
@@ -1449,14 +1455,10 @@ fn kin_term(k: &crate::data::KinDef) -> Term {
         .collect();
     let mut lines = vec![t!("glossary.kin.uses", tags = tag_names(&k.uses))];
     if let Some(e) = members.iter().find(|e| !e.kin_effects.is_empty()) {
-        let only_kin = crate::data::EnemyDef {
-            effects: vec![],
-            ..(*e).clone()
-        };
         lines.push(t!(
             "glossary.kin.layer",
             n = 1,
-            list = enemy_rules(&only_kin).join(&t!("glossary.sep"))
+            list = enemy_rules(e, Some(true)).join(&t!("glossary.sep"))
         ));
     }
     lines.push(t!(
