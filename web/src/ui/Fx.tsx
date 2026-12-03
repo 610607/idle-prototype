@@ -115,11 +115,12 @@ const shownRect = (sel: string): DOMRect | null => {
 
 /**
  * 通知区：横幅和提示条只在这里出现，一处摆放（docs/design-v2-ui.md 第十三节）。地图上：紧贴底栏
- * 最上面那一块的上沿（规划栏、地块面板出来时跟着让上去），和底栏同宽；底栏上方压着打开的页面时
+ * 最上面那一块的上沿（规划栏、地块面板出来时跟着让上去），手机上和地图控件相交时收窄；底栏上方压着打开的页面时
  * （手机）：顶栏下面那一条；没有底栏（选图页）：屏幕下沿。层级在面板之上、弹层和对话框之下，不接点击。
  */
 export function NoticeArea() {
   const list = useSyncExternalStore(noticeStore.subscribe, noticeStore.get);
+  const area = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties>({ left: 0, right: 0, bottom: 16 });
   const any = list.length > 0;
   useLayoutEffect(() => {
@@ -143,13 +144,21 @@ export function NoticeArea() {
         if (work && work.left < W - right && work.right > left && work.bottom > top - NOTICE_ROOM) {
           const pills = shownRect('.pills');
           next = { left, right, top: Math.round((pills?.bottom ?? 0) + NOTICE_GAP), bottom: 'auto' };
+        } else if (W <= 900) {
+          const controls = shownRect('.map-zoom');
+          const bottom = H - Number(next.bottom);
+          const height = area.current?.getBoundingClientRect().height ?? 0;
+          if (controls && bottom > controls.top && bottom - height < controls.bottom + NOTICE_GAP) {
+            next.right = Math.max(right, Math.ceil(W - controls.left + NOTICE_GAP));
+          }
         }
       } else next = { left: 16, right: 16, bottom: 16, top: 'auto' };
       setPlace((p) => (JSON.stringify(p) === JSON.stringify(next) ? p : next));
     };
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    for (const s of ['.dock', '.dock-play', '.work', '.main']) {
+    if (area.current) ro?.observe(area.current);
+    for (const s of ['.dock', '.dock-play', '.work', '.main', '.map-zoom']) {
       const el = document.querySelector(s);
       if (el) ro?.observe(el);
     }
@@ -160,7 +169,7 @@ export function NoticeArea() {
     };
   }, [any, list]);
   return (
-    <div className="notice-area" style={place} role="status" data-layer="hint" aria-hidden={!any}>
+    <div ref={area} className="notice-area" style={place} role="status" data-layer="hint" aria-hidden={!any}>
       {list.map((n) =>
         n.kind === 'banner' ? (
           <div key={n.id} className={'banner ' + n.tone}>

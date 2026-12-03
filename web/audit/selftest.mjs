@@ -113,6 +113,31 @@ try {
 
   const clean = await scan(p, true);
 
+  const mobileNotice = await p.evaluate(async () => {
+    const { notify, clearNotices } = await import('/src/ui/layers.ts');
+    const controls = document.querySelector('.map-zoom').getBoundingClientRect();
+    const spacer = document.createElement('div');
+    Object.assign(spacer.style, { position: 'fixed', top: `${controls.bottom + 6}px`, height: '1px' });
+    document.querySelector('.dock-play').appendChild(spacer);
+    notify({ kind: 'toast', text: '巡检提示条', icon: 'check', tone: 'ok' });
+    try {
+      const toast = () => document.querySelector('.notice-area > .toast').getBoundingClientRect();
+      const settle = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      await settle();
+      const raised = toast();
+      spacer.remove();
+      window.dispatchEvent(new Event('resize'));
+      await settle();
+      const resting = toast();
+      return raised.top < controls.bottom && raised.bottom > controls.top && raised.right < controls.left
+        && resting.top > controls.bottom && resting.right > controls.left;
+    } finally {
+      spacer.remove();
+      clearNotices();
+    }
+  });
+  expect('2 手机提示条只在与地图控件同高时横向让开', mobileNotice);
+
   // 1 看得清：底部导航键的字改成和键面差不多的浅色
   const st1 = await p.addStyleTag({ content: '.navkeys .nav-key .nav-name { color: #e8e0cc !important; }' });
   let fs = await scan(p);
