@@ -288,6 +288,18 @@ pub struct Fighter {
     pub tags: Vec<(crate::data::Tag, i32)>,
 }
 
+impl Fighter {
+    /// What they carry into a fight now: the wound, whether they are down, the lingering tags
+    /// (`routes::entering`).
+    pub fn hurt(&self) -> Hurt {
+        Hurt {
+            damage: self.damage,
+            down: self.down,
+            tags: self.tags.clone(),
+        }
+    }
+}
+
 fn is_zero(v: &i32) -> bool {
     *v == 0
 }

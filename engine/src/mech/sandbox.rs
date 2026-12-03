@@ -39,17 +39,15 @@ pub struct FightSpec {
     pub full_hp: bool,
 }
 
+/// 一名队员进这一仗：和路线的每一仗一样入场（`routes::entering`：倒下的不上，带着已受的伤和
+/// 身上的标签）；`full_hp` 时伤和倒下都不算，标签照带。
 fn fighter(cycle: &Cycle, op: &Operative, full_hp: bool) -> Option<crate::mech::report::UnitSpec> {
-    let health = op.fighter();
-    if health.down && !full_hp {
-        return None;
+    let mut hurt = op.fighter().hurt();
+    if full_hp {
+        hurt.damage = 0;
+        hurt.down = false;
     }
-    let mut unit = operative::fielded(cycle, op);
-    if !full_hp {
-        unit.damage = health.damage;
-    }
-    unit.start_tags.extend(health.tags.iter().copied());
-    Some(unit)
+    crate::mech::routes::entering(&operative::fielded(cycle, op), &hurt)
 }
 
 /// 战斗沙盘：给定双方直接打一场，出完整战报（逐条日志），不动局面。
