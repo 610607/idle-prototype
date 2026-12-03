@@ -32,8 +32,9 @@ export function onDiamond(mx: number, my: number, cx: number, cy: number): boole
 // ---------------------------------------------------------------- art
 
 const urls = import.meta.glob('../assets/board/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const seals = import.meta.glob('../../../art/out/terrain/tok-*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const art = new Map<string, string>();
-for (const [path, url] of Object.entries(urls)) art.set(path.split('/').pop()!.replace(/\.png$/, ''), url);
+for (const [path, url] of Object.entries({ ...urls, ...seals })) art.set(path.split('/').pop()!.replace(/\.png$/, ''), url);
 
 const images = new Map<string, HTMLImageElement>();
 let loaded = false;
@@ -147,6 +148,8 @@ export function slab(look: SlabLook): { url: string; dx: number; dy: number; w: 
   const img = images.get(look.base);
   if (!img || !img.naturalWidth) return null;
   const [w, h] = [img.naturalWidth, img.naturalHeight];
+  const placement = { dx: -SLAB_DX, dy: -SLAB_DY, w, h };
+  if (!look.paint && !look.rim && !look.former && look.dim === undefined) return { url: img.src, ...placement };
   const key = JSON.stringify(look);
   let url = variants.get(key);
   if (!url) {
@@ -192,7 +195,7 @@ export function slab(look: SlabLook): { url: string; dx: number; dy: number; w: 
     url = c.toDataURL();
     variants.set(key, url);
   }
-  return { url, dx: -SLAB_DX, dy: -SLAB_DY, w, h };
+  return { url, ...placement };
 }
 
 /** Which part of a diamond an overlay paints. */

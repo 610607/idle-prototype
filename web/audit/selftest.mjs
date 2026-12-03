@@ -484,6 +484,33 @@ try {
   const large = await size(portraits.p.locator('.op-hero-art .op-portrait'));
   expect('编队和队员页用原生尺寸胸像', small === 48 && large === 96 && (await foe.getAttribute('width')) === '24');
   await portraits.ctx.close();
+
+  const seals = await page('chapter3_eve');
+  const lensKey = seals.p.locator('.lens-key');
+  await lensKey.click();
+  const hq = seals.p.locator('svg.board [data-seal="tok-hq"]');
+  await hq.waitFor({ state: 'attached' });
+  const bed = (tile) => tile.evaluate(async (g) => {
+    const [cx, cy] = g.dataset.seat.split(',').map(Number);
+    const sprite = g.firstElementChild;
+    const img = new Image();
+    img.src = sprite.getAttribute('href');
+    await img.decode();
+    return img.naturalWidth === 74 && img.naturalHeight === 60
+      && sprite.width.baseVal.value === 74 && sprite.height.baseVal.value === 60
+      && sprite.x.baseVal.value === cx - 37 && sprite.y.baseVal.value === cy - 31;
+  });
+  const hqTile = await hq.getAttribute('data-tile');
+  const aligned = await bed(hq) && await bed(seals.p.locator('svg.board [data-seal="tok-work"]').first());
+  const sunk = await seals.p.locator(`[data-piece="${hqTile}"] image[href*="tile-hq"]`).count() === 0;
+  const legend = seals.p.locator('.board-legend image[href*="tok-work"]');
+  await lensKey.click();
+  const standing = await seals.p.locator(`[data-piece="${hqTile}"] image[href*="tile-hq"]`).count() === 1;
+  expect('街区镜头：总部、工坊都按原尺寸贴合地格，关闭后总部复原',
+    aligned && sunk && standing && await hq.count() === 0);
+  await lensKey.click();
+  expect('街区镜头的图例使用底座图', await legend.count() === 1);
+  await seals.ctx.close();
 } finally {
   await browser.close();
   await server.close();

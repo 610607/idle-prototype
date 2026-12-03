@@ -11,7 +11,7 @@ import { fx, reducedMotion } from './Fx';
 import { BoardFloats } from './Floats';
 import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, SX, SY, useArt, type SlabLook } from './iso';
-import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px, SealPiece } from './IsoPieces';
+import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px } from './IsoPieces';
 import { enemyBust } from './Portrait';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
@@ -177,6 +177,27 @@ function tilePiece(x: TileView, game: Game): Piece {
     default:
       return null;
   }
+}
+
+const FACILITY_SEALS: Record<string, string> = {
+  archive: 'tok-archive',
+  clinic: 'tok-clinic',
+  generator: 'tok-power',
+  market: 'tok-market',
+  streetlamp: 'tok-civic',
+  scrapyard: 'tok-work',
+  workshop: 'tok-work',
+  barricade: 'tok-guard',
+  grounding_grid: 'tok-guard',
+  outpost: 'tok-guard',
+  training_ground: 'tok-guard',
+  watchtower: 'tok-guard',
+};
+
+function districtSeal(x: TileView): string {
+  if (x.terrain === 'hq') return 'tok-hq';
+  if (x.usage === 'housing') return 'tok-house';
+  return FACILITY_SEALS[x.usage] ?? 'tok-civic';
 }
 
 /** Smallest square frame around the known tiles (plus any focused/selected tile), a margin of fog around them, inside the board. */
@@ -780,11 +801,15 @@ export function Board() {
   for (const x of shown) {
     const [cx, cy] = seat(x);
     const dHex = x.owned ? districtHex(game, view, x.district) : undefined;
-    const s = slab(slabLook(x, dHex, dlens));
+    const piece = drawnPiece(x);
+    const seal = dlens && piece?.kind === 'building' ? districtSeal(x) : undefined;
+    const look = slabLook(x, dHex, dlens);
+    const token = seal ? slab({ base: seal, former: look.former, lit: look.lit }) : null;
+    const s = token ?? slab(look);
     const hidden = hiddenTile(x);
     ground.push(
       // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
-      <g key={x.i} data-tile={x.i} data-label={x.label} data-seat={`${cx},${cy}`}>
+      <g key={x.i} data-tile={x.i} data-label={x.label} data-seat={`${cx},${cy}`} data-seal={token ? seal : undefined}>
         {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
         {view.threat && x.owned && x.border && !x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'stripe' }} color="--rust" opacity={dlens ? 0.62 : 0.45} /> : null}
         {x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
@@ -829,7 +854,6 @@ export function Board() {
         ) : null}
       </g>,
     );
-    const piece = drawnPiece(x);
     const tide = nextTide.get(x.i);
     const soon = x.next_surge !== undefined && x.next_surge - now < 1800;
     const ghost = piece?.kind === 'enemy' && x.claimable;
@@ -837,8 +861,7 @@ export function Board() {
     const veil = veiled.has(x.i);
     standing.push(
       <g key={x.i} pointerEvents="none" className={veil ? 'veiled' : undefined} data-piece={x.i}>
-        {piece?.kind === 'building' && dlens && x.terrain !== 'hq' ? <SealPiece icon={piece.icon} cx={cx} cy={cy} /> : null}
-        {piece?.kind === 'building' && !(dlens && x.terrain !== 'hq') ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
+        {piece?.kind === 'building' && !token ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
         {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} bust={piece.bust} cx={cx} cy={cy} opacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
         {piece?.kind === 'mark' ? (
           <g opacity={veil ? 0.35 : undefined}>
@@ -1238,6 +1261,7 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
       {text}
     </span>
   );
+  const sealSample = lens ? artFor('tok-work') : null;
   // Folded by default: the map itself comes first.
   return (
     <details className="legend" data-layer="bar">
@@ -1248,9 +1272,7 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
           <>
             {row(
               <Swatch>
-                <path d="M2 9L10 13L18 9" fill="none" stroke="var(--map-bg)" strokeWidth="3" />
-                <path d="M2 7L10 11L18 7" fill="none" stroke="var(--hazard)" strokeWidth="3" />
-                <rect x="8" y="5" width="4" height="3" fill="var(--ink)" />
+                {sealSample ? <image href={sealSample.url} width={20} height={16} /> : null}
               </Swatch>,
               t('lens.legend.seal'),
             )}
