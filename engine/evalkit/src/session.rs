@@ -527,6 +527,50 @@ mod tests {
     use super::*;
     use idle_engine::client::textui::session::{Action, Feel, Observation, Schedule, Score, Setup};
 
+    #[test]
+    fn session_digest_preserves_the_legacy_defence_fields() {
+        let mut e = idle_engine::client::api::Engine::scene("chapter3_eve", T0, "test").unwrap();
+        let owned: Vec<_> = e
+            .state
+            .cycle
+            .tiles()
+            .map(|(i, _)| i)
+            .filter(|i| e.state.cycle.is_owned(*i))
+            .collect();
+        for i in owned {
+            e.state.cycle.tile_mut(i).warden = 0;
+        }
+        let target = idle_engine::data::scene::parse_label("E10").unwrap();
+        e.state.cycle.build(target, "streetlamp");
+        let json = e.view_json();
+        let mut old: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let mut removed = 0;
+        let mut support_removed = 0;
+        for tile in old["tiles"].as_array_mut().unwrap() {
+            let tile = tile.as_object_mut().unwrap();
+            if tile.remove("surge_direction").is_some() {
+                removed += 1;
+            }
+            support_removed += usize::from(tile.remove("muster").is_some());
+            support_removed += usize::from(tile.remove("holds").is_some());
+        }
+        assert!(removed > 0);
+        assert!(support_removed > 1);
+        let plain = proto::view_digest(&mut e);
+        let legacy = proto::save_digest(&serde_json::to_string(&old).unwrap());
+        assert!(proto::view_digest_matches(&mut e, &legacy, &plain));
+        let mut expected = e.view();
+        for tile in &mut expected.tiles {
+            tile.surge_direction = None;
+            tile.muster.clear();
+            tile.holds.clear();
+        }
+        assert_eq!(
+            plain,
+            proto::save_digest(&serde_json::to_string(&expected).unwrap())
+        );
+    }
+
     fn tmp(name: &str) -> PathBuf {
         let d =
             std::env::temp_dir().join(format!("idle-eval-session-{name}-{}", std::process::id()));

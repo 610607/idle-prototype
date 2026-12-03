@@ -591,10 +591,21 @@ impl Engine {
 
     /// The view as JSON, with mentions in its sentences cut into segments (`client::refs`).
     pub fn view_json(&mut self) -> String {
+        self.view_json_with(|_, _| {})
+    }
+
+    pub(super) fn view_json_with(
+        &mut self,
+        prepare: impl FnOnce(&mut view::View, &GameState),
+    ) -> String {
         // The caches are filled outside the marked build, so nothing marked is kept in them.
         let _ = self.tide();
         let _ = self.squad_laps();
-        let v = crate::l10n::with_refs(|| self.view());
+        let v = crate::l10n::with_refs(|| {
+            let mut v = self.view();
+            prepare(&mut v, &self.state);
+            v
+        });
         refs::finish(&self.state, &v)
     }
 

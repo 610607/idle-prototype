@@ -344,23 +344,32 @@ pub fn save_digest(save: &str) -> String {
 
 /// The `view_sha` of final.json: hash of the plain view, before presentation segments are added.
 pub fn view_digest(e: &mut Engine) -> String {
-    crate::kernel::hash::fnv64(&serde_json::to_vec(&e.view()).unwrap())
+    let mut v = e.view();
+    v.use_legacy_defence_fields(&e.state);
+    crate::kernel::hash::fnv64(&serde_json::to_vec(&v).unwrap())
 }
 
 /// Old recordings hashed the web JSON. Check that representation as well as the one before
 /// issue 23 added segments to these fields. Sessions only play the random map, without hints.
 pub fn view_digest_matches(e: &mut Engine, recorded: &str, plain: &str) -> bool {
     use crate::kernel::hash::fnv64;
-    use serde_json::Value;
 
     if recorded == plain {
         return true;
     }
-    let json = e.view_json();
-    if recorded == fnv64(json.as_bytes()) {
-        return true;
-    }
-    let mut v: Value = serde_json::from_str(&json).unwrap();
+    [
+        e.view_json_with(|v, state| v.use_legacy_defence_fields(state)),
+        e.view_json(),
+    ]
+    .iter()
+    .any(|json| recorded == fnv64(json.as_bytes()) || matches_before_segments(recorded, json))
+}
+
+fn matches_before_segments(recorded: &str, json: &str) -> bool {
+    use crate::kernel::hash::fnv64;
+    use serde_json::Value;
+
+    let mut v: Value = serde_json::from_str(json).unwrap();
     fn remove(rows: &mut Value, key: &str) {
         if let Some(rows) = rows.as_array_mut() {
             for row in rows.iter_mut().filter_map(Value::as_object_mut) {

@@ -287,6 +287,8 @@ export interface CraftsView {
 
 export type SpecialKind = 'landmark' | 'cache' | 'clue' | 'core';
 
+export type SurgeDirection = 'north' | 'east' | 'south' | 'west' | 'here';
+
 export interface TileView {
   /** 引用：这一格；所在街区；上面的建筑；驻守的队员；曾经的用途（是建筑时）。 */
   ref?: Ref;
@@ -318,8 +320,8 @@ export interface TileView {
   danger_pct: number;
   next_surge?: number;
   surge_source?: number;
-  /** 守城时入场: buildings entering when the next surge hits this tile (border tiles of ours
-   * not in alert); the surge forecast already counts them. */
+  surge_direction?: SurgeDirection;
+  /** Buildings entering in the first attack from the tide forecast. */
   muster?: MusterView[];
   /** 守城时撑: the border tiles the building on this tile enters for when a surge hits them, and
    * the row it meets there (`muster` read the other way round; engine `HoldView`). */

@@ -24,6 +24,97 @@ fn normal_games_carry_no_mark_and_scenes_do() {
 }
 
 #[test]
+fn info_lists_surge_details_even_without_tile_tags() {
+    use idle_engine::data::board;
+    use idle_engine::mech::intent::Command;
+    use idle_engine::mech::state::Terrain;
+
+    let mut e = Engine::new(0, T0, "test");
+    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    let hq = e
+        .state
+        .cycle
+        .tiles()
+        .find(|(_, tile)| tile.terrain == Terrain::Hq)
+        .unwrap()
+        .0;
+    assert!(!e.glossary().tiles.iter().any(|tile| tile.tile == hq));
+    let label = board::label(hq);
+    let detail = textui::term(&mut e, &label);
+    let direction = detail
+        .lines()
+        .find(|line| line.contains("敌人入场"))
+        .expect("the headquarters has a regular tide");
+    let header = format!("地块 {label}：");
+    let info = textui::info(&mut e);
+    assert_eq!(info.matches(&header).count(), 1);
+    let card = info.split_once(&header).unwrap().1;
+    assert_eq!(card.lines().nth(1), Some(direction));
+
+    let mut patrol = Engine::from_state(e.state.clone());
+    patrol.state.cycle.build(hq, "streetlamp");
+    let squad = patrol.state.cycle.squad_at(0).id;
+    patrol
+        .command(&Command::Sortie {
+            squad,
+            anchors: vec![hq],
+            repeat: true,
+        })
+        .unwrap();
+    let trip = patrol.state.cycle.squad_at(0).trip.as_ref().unwrap();
+    assert!(trip.patrol && trip.walked.contains(&hq));
+    let returns_at = trip.end;
+    patrol.state.cycle.tile_mut(hq).warden = 0;
+    let forecast = patrol.view();
+    let tile = &forecast.tiles[hq as usize];
+    assert!(tile.alert);
+    let attack = forecast.tide.iter().find(|t| t.tile == hq).unwrap();
+    assert!(returns_at < attack.t && !attack.skipped && attack.warden_before > 0);
+    assert!(tile.surge_direction.is_some());
+    assert!(tile
+        .muster
+        .iter()
+        .any(|m| m.tile == hq && m.facility == "streetlamp"));
+    assert!(tile.holds.iter().any(|h| h.tile == hq));
+    let detail = textui::term(&mut patrol, &label);
+    assert!(detail.contains(&format!("来处 {}）", board::label(attack.source))));
+    assert!(
+        detail.contains(&format!("守城时入场：{label} 路灯")),
+        "{detail}"
+    );
+    assert!(detail.contains(&format!("守城时撑：{label}")), "{detail}");
+    patrol.advance(attack.t + 1);
+    assert!(
+        patrol
+            .state
+            .cycle
+            .rows_hit
+            .get("defend_market")
+            .copied()
+            .unwrap_or(0)
+            > 0
+    );
+
+    e.state.cycle.tile_mut(hq).warden = 0;
+    let mut e = Engine::from_state(e.state);
+    let view = e.view();
+    let tile = &view.tiles[hq as usize];
+    assert!(tile.alert && tile.border && tile.surge_source.is_some());
+    assert!(view.tide.iter().any(|t| t.tile == hq && t.skipped));
+    assert!(tile.surge_direction.is_none());
+    assert!(tile.muster.is_empty() && tile.holds.is_empty());
+    assert!(!textui::term(&mut e, &label).contains("敌人入场"));
+    assert!(!textui::info(&mut e).contains(&header));
+
+    let mut no_patrol = Engine::from_state(e.state);
+    no_patrol.state.cycle.build(hq, "streetlamp");
+    let view = no_patrol.view();
+    let tile = &view.tiles[hq as usize];
+    assert!(view.tide.iter().any(|t| t.tile == hq && t.skipped));
+    assert!(tile.muster.is_empty() && tile.holds.is_empty());
+}
+
+#[test]
 fn debug_commands_change_the_game_and_mark_it() {
     let mut e = textui::new_game(0);
     let scrap = e.state.cycle.resources[idle_engine::data::Res::get("scrap")];

@@ -1067,6 +1067,15 @@ pub enum Trace {
     Down { t: i64, op: u32, wipe: bool },
 }
 
+/// 守城入场的一座建筑和它碰上的一行（反应表的守城行）。
+#[derive(Clone, Copy, Debug)]
+pub struct Muster {
+    /// 建筑在哪一格。
+    pub tile: u16,
+    pub facility: &'static crate::data::FacilityDef,
+    pub row: &'static crate::data::ReactionDef,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TideEntry {
     pub t: i64,
@@ -1079,6 +1088,8 @@ pub struct TideEntry {
     pub warden_after: i32,
     pub source: u16,
     pub skipped_alert: bool,
+    #[serde(skip)]
+    pub muster: Vec<Muster>,
 }
 
 impl GameState {
