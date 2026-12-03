@@ -2696,13 +2696,13 @@ pub fn build(
                 trust_factors: dc
                     .trust_factors
                     .iter()
-                    .map(|(k, v)| {
-                        let name = t!(k);
-                        let name = match *k {
-                            "trust.alerts" => RefKind::Word.mark("alert", &name),
-                            _ => name,
+                    .map(|f| {
+                        let name = t!(f.key);
+                        let name = match f.mentions {
+                            Some((kind, id)) => kind.mark(id, &name),
+                            None => name,
                         };
-                        (name, *v)
+                        (name, f.trust)
                     })
                     .collect(),
                 population: d.population,

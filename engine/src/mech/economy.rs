@@ -6,6 +6,7 @@
 //! pace (`Pace::hour_secs`). On a random map both are the one hourly settlement.
 
 use crate::data::board;
+use crate::data::refs::RefKind;
 use crate::data::sentence::Switch;
 use crate::data::{balance, content, FacilityKind, Res, ResRole};
 use crate::mech::operative::{self, Origin};
@@ -54,8 +55,8 @@ pub struct DistrictCalc {
     pub militia: i32,
     pub volunteers: i32,
     pub trust_target: i32,
-    /// Catalog key of each factor and its trust; the view renders the text.
-    pub trust_factors: Vec<(&'static str, i32)>,
+    /// What makes up the trust target, line by line; the view renders the text.
+    pub trust_factors: Vec<TrustFactor>,
     /// 街区专精 (`mech::reactions`: the origin tags stacked in the district).
     #[serde(skip)]
     pub specialty: Vec<crate::mech::reactions::Line>,
@@ -64,6 +65,28 @@ pub struct DistrictCalc {
     /// Residents gained per hour x10000 (0 when housing is full).
     pub growth_rate: i32,
     pub training_bp: i32,
+}
+
+/// One line of a district's trust target (`DistrictCalc::trust_factors`).
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct TrustFactor {
+    /// Catalog key of its label.
+    pub key: &'static str,
+    pub trust: i32,
+    /// What the label names when it is a thing of its own (告急 is the glossary's word `alert`):
+    /// the view marks the label as a mention of it (docs/ref-contract.md).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mentions: Option<(RefKind, &'static str)>,
+}
+
+impl TrustFactor {
+    fn new(key: &'static str, trust: i32) -> Self {
+        TrustFactor {
+            key,
+            trust,
+            mentions: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -257,7 +280,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             continue;
         }
         let policy = d.policy.as_deref().and_then(|p| c.policy(p));
-        let mut factors: Vec<(&'static str, i32)> = vec![("trust.base", 50)];
+        let mut factors = vec![TrustFactor::new("trust.base", 50)];
         let mut service = 0;
         let mut rift_adj = 0;
         let mut landmark = false;
@@ -298,23 +321,29 @@ pub fn calc(state: &GameState) -> EconCalc {
             }
         }
         if service != 0 {
-            factors.push(("trust.service", service.clamp(-20, 20)));
+            factors.push(TrustFactor::new("trust.service", service.clamp(-20, 20)));
         }
         if rift_adj != 0 {
-            factors.push(("trust.rift", rift_adj.clamp(-15, 10)));
+            factors.push(TrustFactor::new("trust.rift", rift_adj.clamp(-15, 10)));
         }
         if landmark {
-            factors.push(("trust.landmark", 5));
+            factors.push(TrustFactor::new("trust.landmark", 5));
         }
         if d.contiguous {
-            factors.push(("trust.contiguous", b.contiguity_trust));
+            factors.push(TrustFactor::new("trust.contiguous", b.contiguity_trust));
         }
         if dc.unhoused > 0 {
-            factors.push(("trust.unhoused", -(dc.unhoused / 3).clamp(1, 20)));
+            factors.push(TrustFactor::new(
+                "trust.unhoused",
+                -(dc.unhoused / 3).clamp(1, 20),
+            ));
         }
         let alerts = cy.district_tiles(d.id).filter(|t| cy.is_alert(*t)).count() as i32;
         if alerts > 0 {
-            factors.push(("trust.alerts", -15 * alerts));
+            factors.push(TrustFactor {
+                mentions: Some((RefKind::Word, "alert")),
+                ..TrustFactor::new("trust.alerts", -15 * alerts)
+            });
         }
         let needs_power = cy.district_tiles(d.id).any(|t| {
             cy.is_owned(t)
@@ -324,21 +353,21 @@ pub fn calc(state: &GameState) -> EconCalc {
                     .is_some_and(|f| f.power > 0)
         });
         if out.power_bp < 10_000 && needs_power {
-            factors.push(("trust.blackout", -10));
+            factors.push(TrustFactor::new("trust.blackout", -10));
         }
         let talker = cy.garrisons().any(|(o, tile)| {
             cy.district_of(tile) == Some(d.id)
                 && operative::has_map_effect(o, cy.equipment(o), |m| *m == Switch::TrustGarrison)
         });
         if talker {
-            factors.push(("trust.garrison", 3));
+            factors.push(TrustFactor::new("trust.garrison", 3));
         }
         dc.specialty = specialty.get(&d.id).cloned().unwrap_or_default();
         let special = crate::mech::reactions::trust(&dc.specialty);
         if special > 0 {
-            factors.push(("trust.specialty", special));
+            factors.push(TrustFactor::new("trust.specialty", special));
         }
-        dc.trust_target = factors.iter().map(|(_, v)| *v).sum::<i32>().clamp(0, 100);
+        dc.trust_target = factors.iter().map(|f| f.trust).sum::<i32>().clamp(0, 100);
         dc.trust_factors = factors;
 
         // Talent: workers x trust x (training + instructors + policy).
