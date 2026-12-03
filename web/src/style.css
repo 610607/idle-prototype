@@ -1526,7 +1526,7 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 /* a doctrine named on a row or inline */
 .chip.doc-chip { background: #cdb98c; color: var(--ink); }
 .chip.ref-chip.bad { background: var(--seal); color: var(--seal-ink); }
-.term-row.off, .codex-row.off { opacity: 0.55; }
+.codex-row.off { opacity: 0.55; }
 .plan-boost { background: #355e39; color: #f6eed9; }
 
 /* ---- plates inside a parchment piece ---- */
@@ -1537,6 +1537,8 @@ button.chip:disabled { opacity: 0.45; border-style: solid; }
 .card.good { border-color: #355e39; }
 .card.bad { border-color: var(--seal); }
 .card.unseen, .term-row.unseen, .codex-row.unseen { background: rgba(255, 255, 255, 0.12); border-style: solid; border-color: var(--line); box-shadow: none; }
+/* 词条卡里眼下用不上的一行：虚线边框标出来，不整行降透明度（降了以后行里的字和牌对比度不够） */
+.term-row.off { border-style: dashed; }
 .card.striped::before, .arm.gate::before, .dialog::before { content: none; }
 .card.striped { padding-top: 10px; }
 .card.rivet { background-image: none; }
