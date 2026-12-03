@@ -154,13 +154,11 @@ export function BattleReport({ report }: { report: Report }) {
               }}
             >
               {e.kind === 'round' ? t('report.log.round', { n: e.round }) : <Said text={e.text} segs={e.text_segs} />}
-              {e.tags && e.tags.length && e.kind !== 'wave' ? (
-                <span className="log-tags">
-                  {e.tags.map((tg) => (
-                    <TagChip key={tg} tag={tg} />
-                  ))}
+              {e.kind !== 'wave' && e.tags?.map((tg) => (
+                <span key={tg} className="prose-ref" data-before>
+                  <TagChip tag={tg} />
                 </span>
-              ) : null}
+              ))}
               {e.formula && (formulas || k === cursor) ? <div className="formula">{e.formula}</div> : null}
             </div>
           ))}

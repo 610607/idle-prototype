@@ -328,6 +328,14 @@ try {
     const prose = document.createElement('p');
     prose.innerHTML = '（<span class="prose-ref" data-before data-after><span class="chip ref-chip">巡检测括号</span></span>）。<span class="prose-ref" data-after><span class="chip ref-chip">巡检测句号</span></span>。文字<span class="prose-ref" data-before data-after><span class="chip ref-chip">巡检测正常间距</span></span>文字';
     document.body.appendChild(prose);
+    for (const broken of [true, false]) {
+      const lines = document.createElement('p');
+      lines.textContent = broken ? '巡检测行距不足' : '巡检测正常行距';
+      const style = broken ? ' style="padding-block:0"' : '';
+      const chip = `<span class="prose-ref"${style}><span class="chip ref-chip">牌</span></span>`;
+      lines.insertAdjacentHTML('beforeend', `${chip}<br>${chip}`);
+      document.body.appendChild(lines);
+    }
   });
   fs = await scan(p);
   expect('10 牌高和盒子中线', !has(okScan, 'chip-spec', () => true)
@@ -336,6 +344,8 @@ try {
   expect('10 正文牌贴合括号和标点', fs.filter((f) => f.check === 'chip-spec' && f.kind === 'punctuation' && f.text === '巡检测括号').length === 2
     && has(fs, 'chip-spec', (f) => f.kind === 'punctuation' && f.text === '巡检测句号')
     && !has(fs, 'chip-spec', (f) => f.kind === 'punctuation' && f.text === '巡检测正常间距'));
+  expect('10 相邻正文行的牌留出 4px', has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('巡检测行距不足'))
+    && !has(fs, 'chip-spec', (f) => f.kind === 'line-gap' && f.text.includes('巡检测正常行距')));
   await ctx.close();
 } finally {
   await browser.close();

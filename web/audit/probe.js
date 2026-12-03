@@ -564,8 +564,12 @@
       while (node && (node.nodeType === Node.COMMENT_NODE || node.textContent === '')) node = node[side];
       return node?.nodeType === Node.TEXT_NODE ? node.textContent : '';
     };
+    const proseRows = new Map();
     for (const el of document.querySelectorAll('.prose-ref > .chip')) {
       if (!el.offsetHeight) continue;
+      const flow = el.parentElement.parentElement;
+      if (!proseRows.has(flow)) proseRows.set(flow, []);
+      proseRows.get(flow).push(el);
       const prev = adjacentText(el.parentElement, 'previousSibling');
       const next = adjacentText(el.parentElement, 'nextSibling');
       const style = getComputedStyle(el);
@@ -573,6 +577,26 @@
         report(el, 'punctuation', '左括号与正文牌之间应为 0px');
       if (/^[。，、；：！？\p{Pe}\p{Pf}]/u.test(next) && parseFloat(style.marginInlineEnd) !== 0)
         report(el, 'punctuation', '正文牌与后面的标点之间应为 0px');
+    }
+    for (const [flow, chips] of proseRows) {
+      if (flow.matches('.build-option-desc')) {
+        chips.push(...(flow.previousElementSibling?.querySelectorAll(':scope > .chip') ?? []));
+      }
+      const boxes = chips.map((el) => el.getBoundingClientRect()).filter((box) => box.height && box.width);
+      const center = (box) => (box.top + box.bottom) / 2;
+      boxes.sort((a, b) => center(a) - center(b));
+      let row;
+      for (const box of boxes) {
+        if (!row || center(box) - row.center > 2) {
+          if (row && box.top - row.bottom < 3.9) {
+            report(flow, 'line-gap', '相邻正文行的牌边框之间应至少留 4px');
+            break;
+          }
+          row = { center: center(box), bottom: box.bottom };
+        } else {
+          row.bottom = Math.max(row.bottom, box.bottom);
+        }
+      }
     }
     for (const row of document.querySelectorAll('.tile-actionbar .bar-title, .cost, .tag-io, .defend-line, .pass-item, .defend-gives')) {
       const items = [...row.children].filter((el) => el.getClientRects().length);

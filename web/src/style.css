@@ -9,6 +9,7 @@
   --chip-height: 24px;
   --chip-compact-height: 22px;
   --chip-prose-gap: 4px;
+  --chip-prose-line-edge: 2px;
   --chip-row-gap: 6px;
   /* 层级表（docs/design-v2-ui.md 第十三节）：z-index 只从这里取，别处不写数字（巡检会拦）。
      从下往上：棋盘 → 棋盘上的常驻控件 → 面板（盖在地图上的页面）→ 通知（横幅、提示条）→
@@ -1493,8 +1494,10 @@ select { min-height: 40px; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 .chip.compact { --chip-size: var(--chip-compact-height); }
-.prose-ref[data-before] > .chip, .log-tags > .chip { margin-inline-start: var(--chip-prose-gap); }
+.prose-ref { display: inline-flex; align-items: center; padding-block: var(--chip-prose-line-edge); vertical-align: middle; }
+.prose-ref[data-before] > .chip { margin-inline-start: var(--chip-prose-gap); }
 .prose-ref[data-after] > .chip { margin-inline-end: var(--chip-prose-gap); }
+.build-option-desc { padding-block: var(--chip-prose-line-edge); }
 .chip .num { font-size: 12px; }
 .chip.good { background: #355e39; color: #f6eed9; }
 .chip.bad { background: var(--seal); color: #f6eed9; }

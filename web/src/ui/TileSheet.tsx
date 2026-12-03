@@ -698,7 +698,7 @@ function BuildBlock({ t }: { t: TileView }) {
                   {f.jobs ? <span className="faint tiny">{tr('tile.build.jobs', { n: f.jobs })}</span> : null}
                   {f.power ? <span className="faint tiny">{tr('tile.build.power', { n: f.power })}</span> : null}
                 </div>
-                <div className="small muted">
+                <div className="small muted build-option-desc">
                   <Said text={f.desc} segs={f.desc_segs} />
                 </div>
                 <CarryIO id={'facility.' + f.id} />
