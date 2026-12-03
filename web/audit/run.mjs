@@ -53,6 +53,12 @@ const VIEWPORTS = [
   ['phone', { width: 400, height: 800 }],
   ['desktop', { width: 1280, height: 800 }],
 ].filter(([n]) => !vpOnly || n === vpOnly);
+// 快检里桌面宽度只走这几个场景（加上场景以外的几个画面），点格子只在这几个场景里点：两种宽度、各个场景的
+// 点击框和排版毛病大多是同一个，挑教学关地图、随机地图，建筑多的、小队在外的、来潮和战报的各一个。
+// 全检和点名的场景（--scenes）照旧都走。名单里的场景没了，巡检报错退出（改名单，别让它悄悄变短）。
+const QUICK_DESKTOP = ['tutorial_start', 'chapter4_heart', 'collapse_eve', 'tide_entry'];
+const QUICK_BOARD = ['chapter4_heart', 'collapse_eve', 'midgame'];
+const trimmed = quick && !only;
 // 假的钟：计时器（战报回放、横幅和提示条的计时）只在巡检让它走的时候走，每一步走固定的毫秒数；
 // 场景从同一个 Date.now 开始；走计时器时，页面和游戏读到的时间一起向前。每次跑出来的画面一样。
 const CLOCK = new Date('2026-12-01T12:00:00Z');
@@ -483,6 +489,7 @@ async function walkScene(scene, vp) {
     await termClicks(job, scene, 'map');
     await home(job);
     // 底栏的提示行：点右端的开关收起，查一遍；再点一下展开，再查一遍（干净页面里默认展开）。
+    // 快检不再查展开的那一遍：和上面地图那一张是同一个画面。
     const fold = page.locator('.line.hint .hint-fold');
     if (await fold.count()) {
       job.label = 'map:hint-folded';
@@ -492,11 +499,11 @@ async function walkScene(scene, vp) {
       job.label = 'map:hint-unfolded';
       await fold.click();
       await settle(job, 60);
-      await snap(job, scene, 'map:hint-unfolded');
+      if (!quick) await snap(job, scene, 'map:hint-unfolded');
       await home(job);
     }
-    // 快检只在手机宽度点格子（两种宽度的毛病是同一个点击框）。
-    if (!quick || job.vp === 'phone') await boardCheck(job, scene);
+    // 快检只在手机宽度、只在 QUICK_BOARD 的场景里点格子（两种宽度的毛病是同一个点击框）。
+    if (!quick || (job.vp === 'phone' && (!trimmed || QUICK_BOARD.includes(scene)))) await boardCheck(job, scene);
     await home(job);
 
     // 栏上会展开弹层的键（aria-expanded）：库存、挂机、菜单、图例……
@@ -807,11 +814,21 @@ let scenes;
   await job.ctx.close();
 }
 if (only) scenes = scenes.filter((s) => only.split(',').includes(s));
+if (trimmed) {
+  const gone = [...QUICK_DESKTOP, ...QUICK_BOARD].filter((s) => !scenes.includes(s));
+  if (gone.length) {
+    console.error(`快检名单（run.mjs 的 QUICK_DESKTOP / QUICK_BOARD）里的场景不存在了：${gone.join('、')}`);
+    process.exit(2);
+  }
+}
 const queue = [];
 for (const vp of VIEWPORTS) {
-  for (const s of scenes) queue.push([`${s}/${vp[0]}`, () => walkScene(s, vp)]);
+  const some = trimmed && vp[0] !== 'phone' ? scenes.filter((s) => QUICK_DESKTOP.includes(s)) : scenes;
+  for (const s of some) queue.push([`${s}/${vp[0]}`, () => walkScene(s, vp)]);
   if (!only) for (const x of ['start', 'mapchoice', 'chapterend']) queue.push([`${x}/${vp[0]}`, () => walkExtra(x, vp)]);
 }
+// 慢的组（要点格子的）排在前面，免得最后剩一组慢的单独跑。
+if (trimmed) queue.sort(([a], [b]) => Number(QUICK_BOARD.includes(b.replace(/\/phone$/, ''))) - Number(QUICK_BOARD.includes(a.replace(/\/phone$/, ''))));
 let done = 0;
 await Promise.all(
   Array.from({ length: Math.min(JOBS, queue.length) }, async () => {

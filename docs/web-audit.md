@@ -8,14 +8,14 @@
 
 ```bash
 node audit/run.mjs              # 全检：和基线比，多出新问题就以 1 退出
-node audit/run.mjs --quick      # 快检（scripts/check.sh 用）
+node audit/run.mjs --quick      # 快检（scripts/check.sh 用，约一分半）
 node audit/run.mjs --bless      # 全检，把现在的问题记成新基线（audit/baseline.json）
-node audit/run.mjs --scenes midgame,surge_eve --vp phone   # 只跑一部分，不和基线比
+node audit/run.mjs --scenes midgame,surge_eve --vp phone   # 只跑一部分，不和基线比（改的过程中用这个，一个场景约半分钟）
 node audit/run.mjs --out <目录> --jobs 4                    # 结果放哪、同时开几个页面
 node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类检查都报得出来
 ```
 
-脚本自己起 vite 开发服务（要开发构建里的 `window.__idle`）、自己关；用预装的 Playwright（`require('playwright')`），不装任何东西。引擎改过要先 `npm run wasm`（场景编在 WebAssembly 里）。
+脚本自己起 vite 开发服务（要开发构建里的 `window.__idle`）、自己关；用预装的 Playwright（`require('playwright')`），不装任何东西。引擎改过要先 `npm run wasm:check`（场景编在 WebAssembly 里；检查用的快档，见 AGENTS.md“检查”）。
 
 输出放在 `--out`（默认系统临时目录下的 `web-audit/`，不进仓库）：
 
@@ -23,7 +23,9 @@ node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类�
 - `summary.md`：中文摘要，按检查项分组，同一签名合并成一条，写出现几处、在哪些页面和场景、一张截图。
 - `shots/*.png`：有问题的画面的截图。
 
-在四核机器上（`--jobs 4`，同时还有别的编译在跑）全检约三分半到四分钟，快检约三分钟（`scripts/check.sh web` 一共约三分钟）。两次全检跑出来的签名逐条一致。
+在四核机器上（`--jobs 4`）全检约四到五分钟，快检约一分半到两分钟；机器上同时还有编译在跑时更慢，也更容易出计时类的误报。两次全检跑出来的签名逐条一致。
+
+什么时候跑哪一档：改的过程中只跑改动碰到的场景（`--scenes … --vp phone`）；开合并请求前跑 `scripts/check.sh`（里面是快检）；审查的代理合并时跑全检，记基线也用全检。合并请求的自动检查里另有一个只作参考的巡检任务，跑的是全检。
 
 ## 走哪些画面
 
@@ -93,7 +95,7 @@ node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类�
 - 基线里有、这次没出现的，提示“修好了就 `--bless`”。修完界面后跑 `node audit/run.mjs --bless` 记新基线，和改动一起提交。
 - `--bless` 只能在全检下用；快检、只跑一部分时不和基线比“变少”。
 
-快检比全检少做几样慢的重复动作：桌面宽度只检查画面，不点格子、不试弹层规矩、不点词条元件；弹层开着时只试点“队伍”一个导航键。战报先确认自动播放前进，再用进度条跳到末帧检查结果页；全检逐条自动播放。两种模式共用同一份基线。
+快检比全检少做几样慢的重复动作：桌面宽度只走 `run.mjs` 里 `QUICK_DESKTOP` 那几个场景（和场景以外的几个画面），只检查画面，不点格子、不试弹层规矩、不点词条元件；点格子只在手机宽度、`QUICK_BOARD` 那几个场景里做（两张名单挑的是教学关地图和随机地图、建筑多的、小队在外的、来潮和战报的，名单里的场景没了巡检直接报错）；提示行收起后只查收起的那一遍；弹层开着时只试点“队伍”一个导航键。战报先确认自动播放前进，再用进度条跳到末帧检查结果页；全检逐条自动播放。两种模式共用同一份基线。
 
 ## 自检
 

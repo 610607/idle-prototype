@@ -37,7 +37,8 @@ jobs:
       - name: scripts/check.sh（不含网页巡检）
         run: CHECK_NO_AUDIT=1 scripts/check.sh
   audit:
-    # 网页巡检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。
+    # 网页巡检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。跑全检：快检只走几个代表场景，
+    # 这里不挡别的任务，多花几分钟把其余场景也看一遍。用的是提交里的 WebAssembly（合并请求不带它）。
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -59,5 +60,5 @@ jobs:
           pnpm add -D playwright
           # 截图和点格依赖系统字体。保留 Playwright 的字体与系统库，只下载实际使用的无头浏览器。
           pnpm exec playwright install --with-deps --only-shell chromium
-      - run: node audit/run.mjs --quick
+      - run: node audit/run.mjs
         working-directory: web
