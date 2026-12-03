@@ -1781,6 +1781,8 @@ pub struct EventView {
     pub op: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub report: Option<u32>,
+    #[serde(skip)]
+    pub diagnosis: Option<crate::client::api::Diagnosis>,
 }
 
 pub fn event_view(e: &Event) -> EventView {
@@ -1792,6 +1794,7 @@ pub fn event_view(e: &Event) -> EventView {
         tile: e.tile,
         op: e.op,
         report: e.report,
+        diagnosis: None,
     }
 }
 
@@ -2322,7 +2325,16 @@ pub fn build(
             }
         })
         .collect();
-    let events: Vec<EventView> = state.events.iter().rev().take(60).map(event_view).collect();
+    let events: Vec<EventView> = state
+        .events
+        .iter()
+        .rev()
+        .take(60)
+        .map(|e| EventView {
+            diagnosis: crate::client::api::Diagnosis::for_event(state, e),
+            ..event_view(e)
+        })
+        .collect();
 
     if cy.phase != Phase::Active {
         return View {

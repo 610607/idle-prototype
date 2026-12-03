@@ -55,6 +55,7 @@
     "event.abandoned": { "class": "abandoned", "tier": 0, "novel": false },
     "event.retired.left": { "class": "retired", "tier": 0, "novel": false },
     "event.surge.alert": { "class": "surge", "tier": 0, "novel": false },
+    "event.surge.held_hard": { "class": "surge", "tier": 0, "novel": false },
     "event.surge.lost": { "class": "surge", "tier": 0, "novel": false },
     "event.surge.lost_wave": { "class": "surge", "tier": 0, "novel": false },
     "event.surge.lost_warden": { "class": "surge", "tier": 0, "novel": false },

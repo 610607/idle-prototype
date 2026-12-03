@@ -1294,6 +1294,7 @@ export interface UnitReport {
 
 export interface BattleReport {
   kind: 'route' | 'surge' | 'core' | 'counter';
+  diagnosis?: Diagnosis;
   outcome: Outcome;
   waves_cleared: number;
   total_waves: number;

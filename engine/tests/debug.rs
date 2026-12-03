@@ -3,6 +3,7 @@
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
 use idle_engine::data::scene::parse_label;
+use idle_engine::mech::state::EventKind;
 
 const T0: i64 = 1_700_000_000;
 
@@ -248,4 +249,123 @@ fn diagnosis_is_read_off_the_fight() {
         "a reaction the foes set off on us is never the diagnosis: {diagnosed:?}"
     );
     eprintln!("diagnosed: {diagnosed:?}, fights with foe reactions: {seen_foe_rows}");
+}
+
+#[test]
+fn surge_diagnosis_is_read_off_the_fight() {
+    use idle_engine::data::{balance, content};
+    use idle_engine::mech::report::Trouble;
+    use idle_engine::mech::{economy, world};
+    use serde_json::json;
+    use std::collections::BTreeSet;
+
+    let mut scene: serde_json::Value =
+        serde_json::from_str(include_str!("../scenes/surge_eve.json")).unwrap();
+    let tile = parse_label("H7").unwrap();
+    let c = content();
+    let b = balance();
+    let mut kinds = BTreeSet::new();
+    let mut shown = BTreeSet::new();
+    let mut easy_holds = 0;
+    for class in c.classes.keys() {
+        scene["crew"][0]["class"] = json!(class);
+        let base = Engine::scene_from_json(&scene.to_string(), T0, "test").unwrap();
+        let source = world::surge_source(&base.state.cycle, tile).unwrap();
+        for foe in c.enemies.keys() {
+            for threat in [b.threat_levels[1], b.threat_levels[3]] {
+                let mut e = Engine::from_state(base.state.clone());
+                ok(
+                    &mut e,
+                    &json!({"dbg":"patch","patch":{"threat":threat}}).to_string(),
+                );
+                e.state.cycle.tile_mut(source).waves = vec![vec![foe.clone(), foe.clone()]];
+                let r = e.preview_surge(tile, None).unwrap();
+                let held = r.won();
+                let hard = r.lost_bp() >= b.diagnose_hard_bp;
+                let ours: u32 = r.our_reactions().iter().map(|x| x.1).sum();
+                let theirs: u32 = r.foe_reactions.iter().map(|x| x.1).sum();
+                assert_eq!(r.reactions.iter().map(|x| x.1).sum::<u32>(), ours + theirs);
+                let trouble = r.trouble();
+                if let Some(t) = &trouble {
+                    assert!(!held || hard, "{class} vs {foe}: {t:?}");
+                    kinds.insert(t.kind());
+                    match t {
+                        Trouble::Blocked { bp, .. } => {
+                            assert_eq!(*bp, r.shields.share_bp());
+                            assert!(*bp >= b.diagnose_shield_bp);
+                        }
+                        Trouble::FoeReaction { row, n } => {
+                            assert!(r.foe_reactions.contains(&(row.clone(), *n)));
+                            assert!(*n >= b.diagnose_foe_reactions as u32);
+                        }
+                        Trouble::Unused { tag, n } => {
+                            assert!(r.unmet.contains(&(*tag, *n)));
+                            assert!(*n >= b.diagnose_unused as u32);
+                            assert!(r.our_reactions().iter().all(|(id, _)| {
+                                c.reaction(id)
+                                    .and_then(|x| x.pair())
+                                    .is_none_or(|(x, y)| x != *tag && y != *tag)
+                            }));
+                        }
+                    }
+                }
+                let calc = economy::calc(&e.state);
+                let since = e.state.time - 1;
+                if trouble.is_some() && !shown.contains(&held) {
+                    for _ in 0..12 {
+                        e.state.event(
+                            EventKind::Claimable,
+                            idle_engine::txt!(
+                                "event.claimable.city",
+                                tile = idle_engine::data::board::mention(tile)
+                            ),
+                            Some(tile),
+                            None,
+                            None,
+                        );
+                    }
+                }
+                let before = e.state.events.last().map_or(0, |ev| ev.id);
+                idle_engine::mech::defense::resolve_surge(&mut e.state, &calc, tile);
+                let event = e
+                    .state
+                    .events
+                    .iter()
+                    .rev()
+                    .find(|ev| ev.id > before && ev.tile == Some(tile) && ev.report.is_some());
+                if held && !hard {
+                    assert!(event.is_none(), "{class} vs {foe}");
+                    easy_holds += 1;
+                    continue;
+                }
+                let event =
+                    event.unwrap_or_else(|| panic!("{class} vs {foe}: missing surge report"));
+                assert_eq!(event.trouble, trouble);
+                let report: serde_json::Value =
+                    serde_json::from_str(&e.report_json(event.report.unwrap())).unwrap();
+                assert_eq!(
+                    report["diagnosis"]["kind"],
+                    json!(trouble.as_ref().map(Trouble::kind))
+                );
+                if trouble.is_some() && shown.insert(held) {
+                    let text = report["diagnosis"]["text"].as_str().unwrap();
+                    assert_eq!(report["diagnosis"]["tile"], tile);
+                    assert!(report["diagnosis"]["text_segs"].is_array());
+                    let mut loaded = Engine::load(&e.save()).unwrap();
+                    assert!(loaded.state.events.iter().filter(|ev| ev.t > since).count() > 12);
+                    assert!(
+                        textui::board(&mut loaded, since, &textui::Options::default())
+                            .contains(text)
+                    );
+                    assert!(
+                        !textui::board(&mut loaded, since + 1, &textui::Options::default())
+                            .contains(text)
+                    );
+                }
+            }
+        }
+    }
+    assert!(easy_holds > 0, "no easy holds");
+    assert_eq!(kinds, BTreeSet::from(["blocked", "foe_reaction", "unused"]));
+    assert_eq!(shown, BTreeSet::from([false, true]));
 }
