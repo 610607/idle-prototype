@@ -10,8 +10,8 @@
 //!
 //! - **通用动词**（规则层）：不认识具体玩法的动作——对一个量加减（`add`，量是 R5 的
 //!   `condition::Qty`）、把一个量设成多少（`set`）、把事件里的标签转成另一个（`convert`）、
-//!   直接扣血（`hurt`）、治疗（`heal`）、发一个事件（`emit`）、常驻的修正（`modify`）、规则开关
-//!   （`switch`）。
+//!   直接扣血（`hurt`）、治疗（`heal`）、发一个事件（`emit`）、把标签层数转给别人（`transfer`）、
+//!   常驻的修正（`modify`）、规则开关（`switch`）。
 //! - **游戏层登记的动词**：这个游戏独有的复杂动作——走命中、防御、增伤管线的一击（`damage`）、
 //!   替队友挡刀（`guard`）、再行动一次（`extra_action`）、扩散（`spread`）、增幅（`amplify`）、
 //!   离场（`leave`）、交换位置（`swap`）、打断（`interrupt`）、把引出它的反应再打一次（`echo`）。
@@ -43,13 +43,14 @@ const fn game(name: &'static str) -> VerbSpec {
 }
 
 /// 动词登记表：下标就是 [`Outcome::verb`]。顺序和 [`Outcome`] 的变体一样（测试拦着）。
-pub const VERBS: [VerbSpec; 17] = [
+pub const VERBS: [VerbSpec; 18] = [
     general("add", true),
     general("set", true),
     general("convert", true),
     general("hurt", true),
     general("heal", true),
     general("emit", true),
+    general("transfer", true),
     general("modify", false),
     general("switch", false),
     game("damage"),
@@ -127,6 +128,24 @@ pub enum Outcome {
         event: EventKind,
         #[serde(default, skip_serializing_if = "Rel::is_main")]
         to: Rel,
+    },
+    /// 把主对象身上的标签层数转给同一方的别人：移走（`mode: move`）还是复制（`copy`）；多少
+    /// （`amount`：`excess` 事件里放不下的层数，`all` 全部，`{"fixed": n}`）；哪个标签（不写
+    /// 是事件里的）；给谁（`to: peers`，和主对象同一方、还站着的其他人）、怎么挑（`pick`：
+    /// `fewest` 这个标签最少的，`adjacent`、`same_column` 先限挨着主对象、和它同一列的再挑
+    /// 最少的；同样少按默认的目标次序）；`skip_full` 已经满了的不挑；落下后还放不下的，
+    /// `spill` 让它再溢（发它自己的“加过了上限”），不写就丢掉。被转到的人不起反应表。
+    Transfer {
+        mode: TransferMode,
+        amount: Amount,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag: Option<Tag>,
+        to: Among,
+        pick: Pick,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        skip_full: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        spill: bool,
     },
     /// 常驻的修正。
     Modify(Modifier),
@@ -206,7 +225,6 @@ pub enum Modifier {
 #[serde(tag = "rule", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Switch {
     // 战斗里（整队共用，持有者站着就生效）
-    Overflow,
     /// 余波：这一方打出的反应留下的反应牌多留一回合。
     Afterglow,
     /// 研究加的反应表的行（第二段反应，`dormant` 的战斗行）：这一方打出的反应读它。
@@ -242,6 +260,46 @@ pub enum Rel {
     AllFoes,
     OtherFoes,
     AllAllies,
+}
+
+/// `transfer` 移走还是复制。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransferMode {
+    Move,
+    Copy,
+}
+
+/// `transfer` 转多少层。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Amount {
+    /// 事件里放不下的那些（“加过了上限”的数）。
+    Excess,
+    /// 主对象身上这个标签的全部层数。
+    All,
+    /// 固定几层（主对象身上不够就转它有的）。
+    Fixed(i32),
+}
+
+/// `transfer` 在谁里面挑。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Among {
+    /// 同层：和主对象同一方、还站着的其他人。
+    Peers,
+}
+
+/// `transfer` 怎么挑一个人。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pick {
+    /// 这个标签层数最少的。
+    Fewest,
+    /// 挨着主对象站的人里最少的。
+    Adjacent,
+    /// 和主对象同一列的人里最少的。
+    SameColumn,
 }
 
 /// 按比例的量是谁的什么。
@@ -308,17 +366,18 @@ impl Outcome {
             Outcome::Hurt { .. } => 3,
             Outcome::Heal { .. } => 4,
             Outcome::Emit { .. } => 5,
-            Outcome::Modify(_) => 6,
-            Outcome::Switch(_) => 7,
-            Outcome::Damage { .. } => 8,
-            Outcome::Guard {} => 9,
-            Outcome::ExtraAction {} => 10,
-            Outcome::Spread { .. } => 11,
-            Outcome::Amplify { .. } => 12,
-            Outcome::Leave { .. } => 13,
-            Outcome::Swap {} => 14,
-            Outcome::Interrupt {} => 15,
-            Outcome::Echo {} => 16,
+            Outcome::Transfer { .. } => 6,
+            Outcome::Modify(_) => 7,
+            Outcome::Switch(_) => 8,
+            Outcome::Damage { .. } => 9,
+            Outcome::Guard {} => 10,
+            Outcome::ExtraAction {} => 11,
+            Outcome::Spread { .. } => 12,
+            Outcome::Amplify { .. } => 13,
+            Outcome::Leave { .. } => 14,
+            Outcome::Swap {} => 15,
+            Outcome::Interrupt {} => 16,
+            Outcome::Echo {} => 17,
         }
     }
 
@@ -417,6 +476,26 @@ impl Outcome {
                 ),
                 "only the battle events reaction skills answer can be sent",
             ),
+            Outcome::Transfer {
+                mode, amount, tag, ..
+            } => {
+                bad(
+                    *amount == Amount::Excess && tag.is_some(),
+                    "`excess` is the event's tag: leave `tag` out",
+                );
+                bad(
+                    *amount == Amount::Excess && *mode == TransferMode::Copy,
+                    "`excess` never landed, so it can only be moved",
+                );
+                bad(
+                    matches!(amount, Amount::Fixed(n) if *n <= 0),
+                    "a fixed amount is at least one stack",
+                );
+                bad(
+                    tag.is_some_and(|t| !t.is_state() || t.def().backed_by.is_some()),
+                    "only stacking state tags are transferred",
+                );
+            }
             _ => {}
         }
         errs
@@ -493,8 +572,17 @@ mod tests {
                 event: EventKind::AllyHit,
                 to: Rel::Main,
             },
+            Outcome::Transfer {
+                mode: TransferMode::Move,
+                amount: Amount::Excess,
+                tag: None,
+                to: Among::Peers,
+                pick: Pick::Fewest,
+                skip_full: true,
+                spill: true,
+            },
             Outcome::Modify(Modifier::Surge { bp: 100 }),
-            Outcome::Switch(Switch::Overflow),
+            Outcome::Switch(Switch::Afterglow),
             Outcome::Damage {
                 power: 100,
                 scale: None,
@@ -545,5 +633,15 @@ mod tests {
         assert!(parse(r#"[{"verb": "modify", "what": "surge", "bp": 1, "x": 2}]"#).is_err());
         assert!(parse(r#"[{"verb": "switch", "rule": "nope"}]"#).is_err());
         assert!(parse(r#"[{"verb": "emit", "event": "clock"}]"#).is_err());
+        let transfer = |rest: &str| {
+            parse(&format!(
+                r#"[{{"verb": "transfer", "to": "peers", "pick": "fewest", {rest}}}]"#
+            ))
+        };
+        assert!(transfer(r#""mode": "move", "amount": "excess""#).is_ok());
+        assert!(transfer(r#""mode": "copy", "amount": "excess""#).is_err());
+        assert!(transfer(r#""mode": "move", "amount": "excess", "tag": "shock""#).is_err());
+        assert!(transfer(r#""mode": "copy", "amount": {"fixed": 2}, "tag": "shock""#).is_ok());
+        assert!(transfer(r#""mode": "move", "amount": {"fixed": 0}, "tag": "shock""#).is_err());
     }
 }

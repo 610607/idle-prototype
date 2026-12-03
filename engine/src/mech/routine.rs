@@ -162,7 +162,7 @@ fn main_is_foe(s: &Sentence) -> bool {
         // 自己命中的、标签落下/被消耗/发作的那个单位：战斗只对敌人身上的标签响应。
         Who::Event => matches!(
             s.when,
-            When::OwnHit | When::TagLanded | When::TagConsumed | When::TagTick
+            When::OwnHit | When::TagLanded | When::TagConsumed | When::TagTick | When::TagOverflow
         ),
         Who::Own | Who::Side | Who::Any => false,
     }
@@ -297,11 +297,10 @@ fn foe_reads(s: &Sentence) -> BTreeSet<Tag> {
             Outcome::Damage { consume, bonus, .. } => {
                 v.extend(consume.iter().chain(bonus).map(|b| b.tag));
             }
-            Outcome::Spread { tag } => {
+            Outcome::Spread { tag } | Outcome::Transfer { tag: Some(tag), .. } => {
                 v.insert(*tag);
             }
             Outcome::Amplify { .. }
-            | Outcome::Switch(Switch::Overflow)
             | Outcome::Heal {
                 per: Per::ConsumedStack,
                 ..
@@ -313,7 +312,7 @@ fn foe_reads(s: &Sentence) -> BTreeSet<Tag> {
             _ => {}
         }
     }
-    if s.when == When::TagConsumed && !named {
+    if matches!(s.when, When::TagConsumed | When::TagOverflow) && !named {
         v.extend(Tag::stacking());
     }
     v

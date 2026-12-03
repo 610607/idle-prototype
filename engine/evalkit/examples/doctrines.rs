@@ -73,7 +73,10 @@ fn doctrines() -> Vec<Doctrine> {
         Doctrine {
             id: "overflow",
             name: "溢出：超上限的层数溢给别的敌人",
-            effects: vec![Sentence::rule(Switch::Overflow)],
+            effects: vec![serde_json::from_str(
+                r#"{"when": "tag_overflow", "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": "excess", "to": "peers", "pick": "fewest", "skip_full": true, "spill": true}]}"#,
+            )
+            .unwrap()],
         },
         Doctrine {
             id: "react",

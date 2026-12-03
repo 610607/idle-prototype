@@ -15,7 +15,7 @@ use super::sentence::When;
 use super::vocab::Game;
 use serde::{Deserialize, Serialize};
 
-/// 事件种类。前十一种发生在一场战斗里，`Clock` 是地图上的时钟，接着七种是队员的经历（战斗打完、
+/// 事件种类。前十二种发生在一场战斗里，`Clock` 是地图上的时钟，接着七种是队员的经历（战斗打完、
 /// 出征回城、守城、驻守时报给经历计数），最后几种是玩家亲手做的事（命令被接受以后，R5：解锁、
 /// 任务、编排的“做过几次”数的就是它们）。
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -43,6 +43,9 @@ pub enum EventKind {
     Tagged,
     /// 一个单位的护盾破了。
     ShieldBroken,
+    /// 对方身上的一个标签加过了上限（标签：哪一个；数：放不下的层数）。发生在那个单位身上；
+    /// 连锁的深度到了 `balance.json` 的 `battle_chain_depth` 就不再发。
+    TagOverflow,
     /// 地图上的时钟走到了某一刻（数：这一刻）。“每隔多久”的句式听它。
     Clock,
     /// 一场战斗里被挂上了标签（数：层数）。标签定义的 `received_counter` 也听它。
@@ -81,7 +84,7 @@ pub enum EventKind {
 
 impl EventKind {
     /// 全部种类，按上面的顺序。
-    pub const ALL: [EventKind; 28] = [
+    pub const ALL: [EventKind; 29] = [
         EventKind::Enter,
         EventKind::RoundStart,
         EventKind::AllyTargeted,
@@ -93,6 +96,7 @@ impl EventKind {
         EventKind::OwnHit,
         EventKind::Tagged,
         EventKind::ShieldBroken,
+        EventKind::TagOverflow,
         EventKind::Clock,
         EventKind::TagReceived,
         EventKind::TagsConsumed,
@@ -151,6 +155,7 @@ impl When {
             When::OwnHit => EventKind::OwnHit,
             When::Tagged => EventKind::Tagged,
             When::ShieldBroken => EventKind::ShieldBroken,
+            When::TagOverflow => EventKind::TagOverflow,
             When::Every { .. } => EventKind::Clock,
         })
     }

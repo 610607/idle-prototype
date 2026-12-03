@@ -48,6 +48,8 @@ pub(super) enum Mode {
     /// 一个单位自己的规则（敌人的族、核心的独有规则）在回合开始、护盾破裂时对自己做的：
     /// 挂标签、清标签、结护盾。
     Rule,
+    /// 对方身上的标签加过了上限时（主对象是放不下的那个人）。
+    Overflow,
 }
 
 /// 一次执行的场合，连同执行攒下的结果（发事件的地方读回去拼日志）。
@@ -159,6 +161,7 @@ const RUN: [Option<Run>; VERBS.len()] = [
     Some(hurt),
     Some(heal),
     Some(emit),
+    Some(transfer),
     None, // modify：常驻，规则去读
     None, // switch：常驻，规则去读
     Some(damage),
@@ -451,7 +454,8 @@ fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
         | Mode::Transmute
         | Mode::Resonance
         | Mode::Consumed
-        | Mode::Mend => {}
+        | Mode::Mend
+        | Mode::Overflow => {}
     }
 }
 
@@ -687,6 +691,91 @@ fn emit(b: &mut Battle, cx: &mut Cx, o: &Then) {
     };
     let cause = cx.cause.unwrap_or(0);
     b.react(e.on(on).by(a), side, cause, cx.depth + 1);
+}
+
+/// 把主对象身上的标签层数转给同一方的别人（`Then::Transfer`）。被转到的人只是被挂上标签：
+/// 不起反应表，它自己的日志不记；它放不下的，`spill` 时再发它自己的“加过了上限”。
+fn transfer(b: &mut Battle, cx: &mut Cx, o: &Then) {
+    use crate::data::verb::{Among, Amount, Pick, TransferMode};
+    let Then::Transfer {
+        mode,
+        amount,
+        tag,
+        to: Among::Peers,
+        pick,
+        skip_full,
+        spill,
+    } = o
+    else {
+        return;
+    };
+    let t = cx.main;
+    let Some(tag) = tag.or(cx.tag) else {
+        return;
+    };
+    let have = b.units[t].tags[tag.idx()];
+    let n = match amount {
+        Amount::Excess => cx.n,
+        Amount::All => have,
+        Amount::Fixed(k) => (*k).min(have),
+    };
+    if n <= 0 {
+        return;
+    }
+    let at = |u: &Unit| (u.row, u.column);
+    let here = at(&b.units[t]);
+    let to = b
+        .living(b.units[t].side)
+        .filter(|x| *x != t)
+        .filter(|x| match pick {
+            Pick::Fewest => true,
+            Pick::Adjacent => crate::mech::query::touching(here, at(&b.units[*x])),
+            Pick::SameColumn => b.units[*x].column == here.1,
+        })
+        .filter(|x| !skip_full || b.units[*x].tags[tag.idx()] < tag.max())
+        .min_by(|x, y| {
+            b.units[*x].tags[tag.idx()]
+                .cmp(&b.units[*y].tags[tag.idx()])
+                .then_with(|| b.default_cmp(*x, *y))
+        });
+    let Some(to) = to else {
+        return;
+    };
+    if *mode == TransferMode::Move && *amount != Amount::Excess {
+        b.units[t].tags[tag.idx()] -= n;
+    }
+    let dropping = b.no_spill;
+    b.no_spill = !spill;
+    let k = b.add_tag(to, tag, n, cx.cause, cx.depth + 1, false);
+    b.no_spill = dropping;
+    if k > 0 && cx.log && b.rec() {
+        let src = cx.src();
+        let key = match (amount, mode) {
+            (Amount::Excess, _) => "battle.log.overflow",
+            (_, TransferMode::Move) => "battle.log.transfer_move",
+            (_, TransferMode::Copy) => "battle.log.transfer_copy",
+        };
+        let text = t!(
+            key,
+            src = src.name(),
+            name = b.units[t].said(),
+            n = k,
+            tag = tag.said(),
+            target = b.units[to].said()
+        );
+        b.push(
+            LogKind::Tag,
+            cx.cause,
+            cx.depth + 1,
+            None,
+            Some(to),
+            Some(&src.label()),
+            k,
+            text,
+            None,
+            vec![tag],
+        );
+    }
 }
 
 // ---- 游戏层登记的动词 ----------------------------------------------------------
@@ -974,5 +1063,113 @@ mod tests {
             !holds(bk, shocked_next) && !holds(d, shocked_next),
             "corners do not touch"
         );
+    }
+
+    /// 溢出写成句式（第 3a 步）：对方身上放不下的层数，由听“加过了上限”的那条句式转给同一方
+    /// 这个标签最少、还没满的人。
+    mod overflow {
+        use super::*;
+        use crate::mech::report::Source;
+
+        const SPILL: &str = r#"{"when": "tag_overflow", "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": "excess", "to": "peers", "pick": "fewest", "skip_full": true, "spill": true}]}"#;
+
+        /// One ally holding the sentence against `n` hounds; `own` goes on the first hound.
+        fn input(n: usize, own: Vec<(Source, Sentence)>) -> BattleInput {
+            let rule: Sentence = serde_json::from_str(SPILL).unwrap();
+            let mut holder = ally("vanguard", "op:1", &[]);
+            holder.effects = vec![(Source::doctrine("spill"), rule)];
+            let mut foes: Vec<UnitSpec> = (0..n)
+                .map(|_| enemy_spec("grey_hound", 1, 10_000))
+                .collect();
+            foes[0].effects.extend(own);
+            BattleInput {
+                kind: crate::mech::report::BattleKind::Route,
+                allies: vec![holder],
+                waves: vec![foes],
+                ally_tags: vec![],
+                enemy_tags: vec![],
+                scene: vec![],
+                mend: vec![],
+                defense: false,
+                record: true,
+            }
+        }
+
+        fn spawned<'a>(input: &'a BattleInput) -> Battle<'a> {
+            let mut b = Battle::new(input);
+            b.spawn(&input.allies[0], Side::Ally);
+            for f in &input.waves[0] {
+                b.spawn(f, Side::Enemy);
+            }
+            b
+        }
+
+        fn shock() -> Tag {
+            Tag::named("shock").unwrap()
+        }
+
+        fn spills(b: &Battle) -> usize {
+            b.log
+                .iter()
+                .filter(|e| e.kind == LogKind::Tag && e.source.as_deref() == Some("doctrine:spill"))
+                .count()
+        }
+
+        #[test]
+        fn a_full_target_still_spills_onto_the_fewest() {
+            let input = input(3, vec![]);
+            let mut b = spawned(&input);
+            let (t, max) = (shock(), shock().max());
+            b.units[1].tags[t.idx()] = max;
+            b.units[2].tags[t.idx()] = 1;
+            assert_eq!(
+                b.add_tag(1, t, 2, None, 0, true),
+                0,
+                "nothing more fits on it"
+            );
+            assert_eq!(b.units[1].tags[t.idx()], max);
+            assert_eq!(b.units[2].tags[t.idx()], 1, "not the one with more");
+            assert_eq!(b.units[3].tags[t.idx()], 2, "the fewest takes what spilt");
+            assert_eq!(spills(&b), 1);
+        }
+
+        #[test]
+        fn what_the_second_cannot_hold_spills_on_quietly() {
+            let input = input(4, vec![]);
+            let mut b = spawned(&input);
+            let (t, max) = (shock(), shock().max());
+            b.units[1].tags[t.idx()] = max;
+            b.units[2].tags[t.idx()] = max - 1;
+            b.units[3].tags[t.idx()] = max - 1;
+            b.units[4].tags[t.idx()] = max;
+            b.add_tag(1, t, 3, None, 0, true);
+            assert_eq!(b.units[2].tags[t.idx()], max, "the first it spilt onto");
+            assert_eq!(b.units[3].tags[t.idx()], max, "spilt on from there");
+            assert_eq!(spills(&b), 1, "only the outer spill is written");
+        }
+
+        #[test]
+        fn an_unlogged_spill_moves_stacks_but_writes_nothing() {
+            let input = input(2, vec![]);
+            let mut b = spawned(&input);
+            let t = shock();
+            b.units[1].tags[t.idx()] = t.max();
+            b.add_tag(1, t, 1, None, 0, false);
+            assert_eq!(b.units[2].tags[t.idx()], 1);
+            assert_eq!(spills(&b), 0);
+        }
+
+        #[test]
+        fn an_absorber_stores_before_anything_spills() {
+            let t = shock();
+            let absorb = Sentence::rule(crate::data::sentence::Switch::Absorb { tag: t });
+            let input = input(2, vec![(Source::enemy("absorber"), absorb)]);
+            let mut b = spawned(&input);
+            b.units[1].tags[t.idx()] = t.max();
+            assert_eq!(b.add_tag(1, t, 2, None, 0, true), 0);
+            assert!(b.units[1].charge[t.idx()] > 0, "stored for its next attack");
+            assert_eq!(b.units[2].tags[t.idx()], 0, "nothing spilt");
+            assert_eq!(spills(&b), 0);
+        }
     }
 }

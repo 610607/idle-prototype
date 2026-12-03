@@ -2808,6 +2808,21 @@ pub fn validate() -> Vec<String> {
         )
         .chain(c.battle_rows().map(|(r, s)| (&r.id, s)));
     for (id, s) in battle {
+        // What did not fit is only known when something overflowed.
+        let excess = s.does(|o| {
+            matches!(
+                o,
+                verb::Outcome::Transfer {
+                    amount: verb::Amount::Excess,
+                    ..
+                }
+            )
+        });
+        if excess && s.when != When::TagOverflow {
+            errs.push(format!(
+                "{id}: `transfer` of the `excess` goes with `when: tag_overflow`"
+            ));
+        }
         for t in s.writes() {
             if !t.is_state() {
                 errs.push(format!(

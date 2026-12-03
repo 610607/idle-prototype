@@ -66,6 +66,8 @@ pub enum When {
     Tagged,
     /// 自己的护盾破裂。
     ShieldBroken,
+    /// 对方身上的标签加过了上限（事件的数是放不下的层数）。
+    TagOverflow,
     /// 每隔多久（秒），按游戏时钟的整倍数算（`mech/timed.rs`）。现有内容不用。
     Every { secs: i64 },
 }
@@ -188,13 +190,13 @@ impl Sentence {
                     v.extend(consume.iter().chain(bonus).map(|b| b.tag));
                 }
                 Outcome::Spread { tag }
+                | Outcome::Transfer { tag: Some(tag), .. }
                 | Outcome::Switch(Switch::Absorb { tag })
                 | Outcome::Modify(Modifier::Damage {
                     per: Per::OwnStack(tag),
                     ..
                 }) => v.push(*tag),
                 Outcome::Amplify { .. }
-                | Outcome::Switch(Switch::Overflow)
                 | Outcome::Heal {
                     per: Per::ConsumedStack,
                     ..
@@ -212,8 +214,8 @@ impl Sentence {
                 _ => {}
             }
         }
-        // 没点名哪个标签的“被消耗时”，是哪个被消耗都算。
-        if self.when == When::TagConsumed && !names_event {
+        // 没点名哪个标签的“被消耗时”“加过上限时”，是哪个都算。
+        if matches!(self.when, When::TagConsumed | When::TagOverflow) && !names_event {
             v.extend(Tag::stacking());
         }
         dedup(v)

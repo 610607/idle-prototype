@@ -366,6 +366,9 @@ struct Battle<'a> {
     /// 战报诊断: how many times the allies put each tag on a foe, and whether a row the allies
     /// set off read it (`Battle::tag_reactions`).
     put_on_foes: Vec<(Tag, u32, bool)>,
+    /// A `transfer` that drops what does not fit is putting its stacks down: what overflows
+    /// there raises no `TagOverflow`.
+    no_spill: bool,
 }
 
 fn pct(bp: i64) -> String {
@@ -410,6 +413,7 @@ impl<'a> Battle<'a> {
             shield_rounds: 0,
             foe_rows: Vec::new(),
             put_on_foes: Vec::new(),
+            no_spill: false,
         }
     }
 
