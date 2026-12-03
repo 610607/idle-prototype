@@ -28,9 +28,18 @@ pub enum Command {
     Recall {
         squad: u32,
     },
+    /// Who is in a squad: whoever stays keeps their place, newcomers take default places.
     SetSquad {
         squad: u32,
         members: Vec<u32>,
+    },
+    /// 摆位置: stand a member of the squad in lineup slot `slot` (`column × 2 + row`, front row 0;
+    /// `mech::query::LINEUP`); whoever stood there changes places with them. While the squad is
+    /// out, held for when it is back.
+    Arrange {
+        squad: u32,
+        op: u32,
+        slot: u16,
     },
     /// Hard fight: the squad's next trip fights every tile on its route, even ones it would not
     /// surely win (normally it stops in front of those). A loss sends the whole squad to rest.
@@ -241,7 +250,7 @@ impl Command {
             // Only possible once the map's chapter is over (`sim::leave_map` checks).
             Command::LeaveMap => None,
             Command::Assault { .. } => Some(System::Routes),
-            Command::SetSquad { .. } => Some(System::Squad),
+            Command::SetSquad { .. } | Command::Arrange { .. } => Some(System::Squad),
             Command::Garrison { .. } => Some(System::Garrison),
             Command::Claim { .. } => Some(System::Claim),
             Command::Build { .. } | Command::UpgradeBuilding { .. } => Some(System::Build),

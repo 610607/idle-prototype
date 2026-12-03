@@ -92,6 +92,10 @@ pub struct OpSpec {
     /// 编进第几支小队（从 0 数，按小队的顺序；不够的会补上）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub squad: Option<usize>,
+    /// 在小队队列里站哪一格（`{"row": "back", "column": 0}`，列从 0 数）；不写就是默认摆法
+    /// （职业的排）。格上已经有人就两人换位。要在小队里。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<CellRef>,
     /// 驻守哪一格（要是己方的格子）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guard: Option<TileRef>,
@@ -100,6 +104,14 @@ pub struct OpSpec {
     pub bench: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locked: Option<bool>,
+}
+
+/// 小队队列里的一格。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CellRef {
+    pub row: super::Row,
+    pub column: u16,
 }
 
 /// 一支小队：循环出击的锚点（按走的顺序，中间的格子由引擎补，`Command::Sortie`）。
@@ -370,6 +382,10 @@ const FILES: &[(&str, &str)] = &[
     (
         "research_pick",
         include_str!("../../scenes/research_pick.json"),
+    ),
+    (
+        "squad_places",
+        include_str!("../../scenes/squad_places.json"),
     ),
     ("squad_swap", include_str!("../../scenes/squad_swap.json")),
     ("surge_eve", include_str!("../../scenes/surge_eve.json")),

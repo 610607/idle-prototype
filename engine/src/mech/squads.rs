@@ -2,7 +2,8 @@
 //! docs/design-v2-routes.md 八）。路线怎么补、怎么查、怎么出发在 `routes`。
 
 use crate::data::{balance, board};
-use crate::mech::state::{GameState, Leg};
+use crate::mech::query::{formation, moved};
+use crate::mech::state::{GameState, Leg, Spot};
 use crate::mech::wiring::ActResult;
 use crate::t;
 
@@ -20,15 +21,18 @@ pub fn command(
         } => sortie(state, *squad, anchors, *repeat),
         Command::Recall { squad } => recall(state, *squad),
         Command::SetSquad { squad, members } => set_squad(state, *squad, members),
+        Command::Arrange { squad, op, slot } => arrange(state, *squad, *op, *slot),
         Command::Assault { squad } => assault(state, *squad),
         _ => return None,
     })
 }
 
-/// `Command::SetSquad`. A squad at home takes the lineup at once. One out on a trip keeps the
-/// lineup it left with (the trip was worked out with it) and holds the new one as 回来后生效
-/// (`Squad::pending`), taken up when it is back (`take_pending`); setting the lineup it has now
-/// drops what was held. Nobody is taken out of another squad that is out.
+/// `Command::SetSquad`: who is in the squad. Whoever stays keeps the slot they stand in (or are
+/// held to stand in); newcomers take default slots, in `members` order (`query::formation`).
+/// A squad at home takes the lineup at once. One out on a trip keeps the lineup it left with (the
+/// trip was worked out with it) and holds the new one as 回来后生效 (`Squad::pending`), taken up
+/// when it is back (`routes::take_pending`); setting the lineup it has now drops what was held.
+/// Nobody is taken out of another squad that is out.
 pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResult {
     let b = balance();
     if members.len() > b.squad_size {
@@ -53,34 +57,64 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
             return Err(t!("err.squad_member_away", name = name, squad = with));
         }
     }
+    let base = crate::mech::routes::next_spots(state, squad);
+    let mut spots = formation(&base, members, |m| state.cycle.default_row(m));
     if out {
-        // The same people (in whatever order) is no change: the lineup places them by class.
-        let same = |a: &[u32], b: &[u32]| {
-            let (mut a, mut b) = (a.to_vec(), b.to_vec());
-            a.sort_unstable();
-            b.sort_unstable();
-            a == b
-        };
-        let now: Vec<u32> = state.cycle.members(squad).collect();
-        let held = (!same(members, &now)).then(|| members.to_vec());
+        // The people it is out with again is 撤销: nothing is held, places included.
+        let now = state.cycle.spots(squad);
+        let mut a: Vec<u32> = members.to_vec();
+        let mut b: Vec<u32> = now.iter().map(|s| s.op).collect();
+        a.sort_unstable();
+        b.sort_unstable();
+        if a == b {
+            spots = now;
+        }
         // Whoever is held here leaves what other squads hold for when they are back.
         let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
         for id in ids.into_iter().filter(|id| *id != squad) {
-            let mine: Vec<u32> = state.cycle.members(id).collect();
+            let mine = state.cycle.spots(id);
             let s = state.squad_mut(id).unwrap();
             if let Some(p) = s.pending.as_mut() {
-                p.retain(|m| !members.contains(m));
-                if same(p, &mine) {
+                p.retain(|x| !members.contains(&x.op));
+                if *p == mine {
                     s.pending = None;
                 }
             }
         }
-        state.squad_mut(squad).unwrap().pending = held;
+        hold(state, squad, spots);
         return Ok(());
     }
-    crate::mech::routes::lineup(state, squad, members);
+    crate::mech::routes::lineup(state, squad, &spots);
     let now = state.time;
     crate::mech::routes::try_start(state, squad, now);
+    Ok(())
+}
+
+/// A squad out on a trip holds `spots` for when it is back; the lineup it has now is nothing to
+/// hold.
+fn hold(state: &mut GameState, squad: u32, spots: Vec<Spot>) {
+    let held = (spots != state.cycle.spots(squad)).then_some(spots);
+    state.squad_mut(squad).unwrap().pending = held;
+}
+
+/// `Command::Arrange`: stand `op` in lineup slot `slot` (`query::LINEUP`) of its squad; whoever
+/// stood there takes `op`'s place. A squad out on a trip holds the change for when it is back,
+/// like `set_squad`.
+pub fn arrange(state: &mut GameState, squad: u32, op: u32, slot: u16) -> ActResult {
+    let Some(sq) = state.cycle.squad(squad) else {
+        return Err(t!("err.no_squad"));
+    };
+    let out = sq.trip.is_some();
+    let base = crate::mech::routes::next_spots(state, squad);
+    if !base.iter().any(|s| s.op == op) {
+        return Err(t!("err.arrange_not_member"));
+    }
+    let spots = moved(&base, op, slot).ok_or_else(|| t!("err.arrange_no_slot"))?;
+    if out {
+        hold(state, squad, spots);
+    } else {
+        state.cycle.set_formation(squad, &spots);
+    }
     Ok(())
 }
 

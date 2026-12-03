@@ -1,0 +1,13 @@
+{
+  "_doc": "A squad stood by hand, not by class: the vanguard and the medic one behind the other in the first column, the marksman alone in the front row of the second; the second squad is still on the default places. Try the arrange command on it.",
+  "seed": 0,
+  "elapsed_hours": 2,
+  "own": ["H7", "G7", "I7"],
+  "crew": [
+    { "class": "vanguard", "rarity": 1, "squad": 0, "at": { "row": "front", "column": 0 } },
+    { "class": "medic", "rarity": 1, "squad": 0, "at": { "row": "back", "column": 0 } },
+    { "class": "marksman", "rarity": 1, "squad": 0, "at": { "row": "front", "column": 1 } },
+    { "class": "striker", "rarity": 1 }
+  ],
+  "resources": { "scrap": 150, "parts": 20, "medicine": 30 }
+}

@@ -62,6 +62,8 @@
   "err.profession_class": "这个职业带不出这种队员",
   "err.no_op": "没有这名队员",
   "err.no_squad": "没有这支小队",
+  "err.arrange_not_member": "这个人不在这支小队（在外的小队看的是回来后的名单）",
+  "err.arrange_no_slot": "没有这一格：队列是两排三列六格",
   "err.assault_no_route": "小队没人或还没有路线，没法硬打",
   "err.equip_incompatible": "这件装备不适合该队员",
   "err.no_item": "仓库里没有这件装备",

@@ -14,10 +14,11 @@ use idle_engine::data::board::ring;
 use idle_engine::data::{balance, Cond, Gambit, Target};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::operative;
+use idle_engine::mech::query;
 use idle_engine::mech::report::UnitSpec;
 use idle_engine::mech::roster::pool_cap;
 use idle_engine::mech::routes;
-use idle_engine::mech::state::{GameState, Operative};
+use idle_engine::mech::state::{GameState, Operative, Spot};
 
 /// Turns between lineup and item passes, and between tactic passes.
 const LINEUP_EVERY: u32 = 6;
@@ -89,6 +90,26 @@ fn score_fit(
     })
 }
 
+/// `score` of a squad standing as `spots` say (each member's row and column from its place, not
+/// its class).
+fn score_at(st: &GameState, spots: &[Spot], tiles: &[u16]) -> Score {
+    let members: Vec<UnitSpec> = spots
+        .iter()
+        .filter_map(|s| {
+            let o = st.cycle.operative(s.op)?;
+            let mut u = operative::spec(o, st.cycle.equipment(o));
+            let (row, column) = query::row_column(s.slot);
+            u.row = row;
+            u.column = Some(column);
+            Some(u)
+        })
+        .collect();
+    tiles.iter().fold((0, 0), |(w, l), t| {
+        let s = power::sample(&routes::route_battle(st, &members, *t, false), ring(*t));
+        (w + s.won as usize, l + (s.left * 1000.0).round() as i64)
+    })
+}
+
 /// Non-empty squads with their members and trial tiles (squads with nothing to fight left out).
 fn squads(st: &GameState) -> Vec<(u32, Vec<Operative>, Vec<u16>)> {
     st.cycle
@@ -107,6 +128,7 @@ impl Bot {
     pub(super) fn squad_care(&mut self, e: &mut Engine) {
         if self.every(LINEUP_EVERY) {
             self.lineup(e);
+            self.arrange(e);
             self.equip(e);
         }
         if self.every(TACTICS_EVERY) {
@@ -149,6 +171,36 @@ impl Bot {
                         members: ids,
                     },
                 );
+            }
+        }
+    }
+
+    /// 摆位置: in each squad, tries each member of the lineup that leaves next in the other row of
+    /// its column (changing places with whoever stands there) and makes the one move that
+    /// improves the preview most, if any does. A squad on the way (the move waits for it to be
+    /// back) moves only for an extra win, like `lineup`.
+    fn arrange(&mut self, e: &mut Engine) {
+        for (squad, _, tiles) in squads(&e.state) {
+            let pick = {
+                let st = &e.state;
+                let travelling = st.cycle.squad(squad).is_some_and(|s| s.trip.is_some());
+                let now = routes::next_spots(st, squad);
+                let base = score_at(st, &now, &tiles);
+                let mut best: Option<(Score, u32, u16)> = None;
+                for s in &now {
+                    let to = s.slot ^ 1;
+                    let Some(trial) = query::moved(&now, s.op, to) else {
+                        continue;
+                    };
+                    let sc = score_at(st, &trial, &tiles);
+                    if sc > best.map_or(base, |x| x.0) {
+                        best = Some((sc, s.op, to));
+                    }
+                }
+                best.filter(|(s, _, _)| !travelling || s.0 > base.0)
+            };
+            if let Some((_, op, slot)) = pick {
+                let _ = self.act(e, &Command::Arrange { squad, op, slot });
             }
         }
     }
