@@ -8,9 +8,9 @@
 - **带“等设计者定”标签的 issue 不动手**：可以在 issue 里写方案、列选项，但不改代码。玩法和界面上的决定归设计者（仓库所有者）；拿不准的在 issue 里问，不自己定。
 - **一个区域同时只让一个代理改**：issue 上有“区域”标签（引擎、网页、文字版、评估、美术、文档）。认领前看一眼同一区域有没有别人正在做的 issue 或没合的合并请求；有就换一个，或在那边留言商量先后。引擎内部、网页内部最容易冲突。
 - **在自己的分支上做，开合并请求**，不直接推 `main`。分支名 `<代理名>/<issue 号>-<短说明>`。合并请求里写：关联哪个 issue（玩家看得到的改动写 `Refs #号`，合并后 issue 进“待试玩”、设计者确认后才关；纯内部的活写 `Closes #号`）、改了什么、自己拿主意的地方、`scripts/check.sh` 的结果、界面改动附手机宽度的截图。
-- **合并由审查的代理来做**（现在是仓库所有者的主会话）：自动检查过了、审查过了才合。别的代理不合并自己或别人的合并请求，不关 issue（合并时自动关），不改里程碑和别人的 issue。
-- **合并请求里不提交 `web/src/engine/pkg/`**（编出来的 WebAssembly）：它是二进制，几个分支同时改必然冲突。改了引擎仍然要在本地 `npm run wasm:check` 确认编得过、网页跑得起来，但不要 `git add` 它；合并后由审查的代理用 `npm run wasm`（release）统一重编提交。
-- **参考轨迹和巡检基线**（`engine/eval/golden/`、`web/audit/baseline.json`）：有意改动后在自己的分支里重记并提交，合并请求里写明为什么变了。和别的分支冲突时由审查的代理在合并时重记。
+- **合并由 grokbot 或 Claude Code 来做**。grokbot（Idle Bot）和 Claude Code 在这个仓库的工作流里权限最高，两人平级，不是上下级。现在值班的是 grokbot（见 `docs/workflow.md`“谁在值班”）。自动检查过了、审查过了才合。除这两人以外的代理不合并自己或别人的合并请求，不关 issue（合并时自动关），不改里程碑和别人的 issue。
+- **合并请求里不提交 `web/src/engine/pkg/`**（编出来的 WebAssembly）：它是二进制，几个分支同时改必然冲突。改了引擎仍然要在本地 `npm run wasm:check` 确认编得过、网页跑得起来，但不要 `git add` 它；合并后由 grokbot 或 Claude Code 用 `npm run wasm`（release）统一重编提交。
+- **参考轨迹和巡检基线**（`engine/eval/golden/`、`web/audit/baseline.json`）：有意改动后在自己的分支里重记并提交，合并请求里写明为什么变了。和别的分支冲突时由 grokbot 或 Claude Code 在合并时重记。
 - 一个合并请求只做一个 issue 的事，尽量小。顺手看到的别的问题另开 issue，不夹带。
 - 设计决定以 `docs/` 里的设计文档为准（界面看 `docs/design-v2-ui.md`，美术看 `docs/art-style.md`，引用和元件看 `docs/ref-contract.md`）。issue 里的要求和文档冲突时，在 issue 里指出来，不自己挑一边。
 
@@ -67,5 +67,5 @@
 - 引擎：`cargo fmt`、`cargo test`（在 `engine/`）。
 - 改了引擎要重编 WebAssembly，网页才看得到：`npm run wasm:check`（在 `web/`，检查用的快档，`scripts/check.sh` 也编这一档）。提交的 `pkg/` 只用 `npm run wasm`（release）编：快档编完 `pkg/` 里会留一个 `CHECK_BUILD` 标记，release 编完删掉它，`scripts/check.sh` 查提交里有没有这个标记。
 - 网页：`npx tsc --noEmit -p .`（在 `web/`）。
-- 网页巡检（docs/web-audit.md）：`node audit/run.mjs`（在 `web/`）逐个场景、页面、宽度查对比度、遮挡、裁切、棋盘点格、层级、报错、弹层、词条元件；`scripts/check.sh` 跑它的快检（`--quick`，桌面宽度和点格子只在几个代表场景里做），问题比 `web/audit/baseline.json` 多就失败，修好后 `node audit/run.mjs --bless` 记新基线。审查的代理合并时跑全检（不带 `--quick`）。
+- 网页巡检（docs/web-audit.md）：`node audit/run.mjs`（在 `web/`）逐个场景、页面、宽度查对比度、遮挡、裁切、棋盘点格、层级、报错、弹层、词条元件；`scripts/check.sh` 跑它的快检（`--quick`，桌面宽度和点格子只在几个代表场景里做），问题比 `web/audit/baseline.json` 多就失败，修好后 `node audit/run.mjs --bless` 记新基线。合并时由 grokbot 或 Claude Code 跑全检（不带 `--quick`）。
 - 文档用中文写。
