@@ -245,10 +245,10 @@ function pipLook(game: Game, tag: Tag): [string, string] {
 /** Tag pips over a token: the icon in the tag's colour, one tick under it per stack; a reaction
  *  card on a dark plate. */
 function Pips({ tags, x, y, drop }: { tags: Held[]; x: number; y: number; drop: (tag: Tag) => number }) {
-  const W = 9;
+  const W = 8;
   const x0 = x - (tags.length * W) / 2 + W / 2;
   return (
-    <g pointerEvents="none">
+    <g pointerEvents="none" className="fx-pips">
       {tags.map(([tag, n, card], k) => {
         const px = x0 + k * W;
         const py = y - drop(tag);
@@ -256,16 +256,16 @@ function Pips({ tags, x, y, drop }: { tags: Held[]; x: number; y: number; drop: 
         if (card)
           return (
             <g key={tag}>
-              <rect x={px - 4.5} y={py - 4.5} width={9} height={9} fill="#1b1712" stroke="var(--gold)" strokeWidth={0.75} />
-              <BoardIcon id="star" x={px} y={py} size={7} color="var(--gold)" />
+              <rect x={px - 3.5} y={py - 3.5} width={7} height={7} fill="#1b1712" stroke="var(--gold)" strokeWidth={0.75} />
+              <BoardIcon id="star" x={px} y={py} size={6} color="var(--gold)" />
             </g>
           );
         return (
           <g key={tag}>
-            <rect x={px - 4.5} y={py - 4.5} width={9} height={9} fill="var(--map-bg)" opacity={0.85} />
-            <BoardIcon id={`tag-${tag}`} x={px} y={py} size={8} color={TAG_HEX[tag]} />
+            <rect x={px - 3.5} y={py - 3.5} width={7} height={7} fill="var(--map-bg)" opacity={0.85} />
+            <BoardIcon id={`tag-${tag}`} x={px} y={py} size={7} color={TAG_HEX[tag]} />
             {Array.from({ length: ticks }, (_, i) => (
-              <rect key={i} x={px - ticks + i * 2} y={py + 5} width={1.5} height={1.5} fill={TAG_HEX[tag]} />
+              <rect key={i} x={px - ticks + i * 2} y={py + 4} width={1.5} height={1.5} fill={TAG_HEX[tag]} />
             ))}
           </g>
         );
@@ -364,7 +364,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       const won = outcome === 'victory';
       if (won && t >= g.t1) {
         const p = (t - g.t1) / BREAK_SECS;
-        if (p < 1 && !calm) tokens.set(tile, <Shards key={'b' + tile} x={cx} y={cy - 16} p={p} />);
+        if (p < 1 && !calm) tokens.set(tile, <Shards key={'b' + tile} x={cx} y={cy - 11} p={p} />);
         else if (!tokens.has(tile)) tokens.set(tile, null);
         continue;
       }
@@ -389,7 +389,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       const jolt = rxAge >= RX_CLASH && !calm ? Math.round(Math.sin(t * 90) * 2.5 * (1 - (rxAge - RX_CLASH) / 0.35)) : 0;
       tokens.set(
         tile,
-        <g key={'tok' + tile} transform={jolt ? `translate(${jolt} 0)` : undefined}>
+        <g key={'tok' + tile} data-piece-seat={`${cx},${cy}`} data-piece-label={view.tiles[tile]?.label ?? String(tile)} transform={jolt ? `translate(${jolt} 0)` : undefined}>
           <g className={t >= g.t0 && t < g.t1 && !calm && !held ? 'fx-token fighting' : 'fx-token'}>
             <EnemyPiece icon={icon} cx={cx} cy={cy} />
             {/* a hit, and a reaction holding still, light the enemy up */}
@@ -427,7 +427,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           const age = t - timeOf(j);
           if (age > DROP_SECS) break;
           const e = report.log[j]!;
-          if (age >= 0 && e.tags?.includes(tag) && !isRx(e) && sideOf(e.snap, e.target) === side) return (1 - age / DROP_SECS) * 7;
+          if (age >= 0 && e.tags?.includes(tag) && !isRx(e) && sideOf(e.snap, e.target) === side) return (1 - age / DROP_SECS) * 6;
         }
         return 0;
       };
@@ -452,14 +452,14 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       shake = outcome !== 'victory' && f > 0.65;
       // The tile under fire, and its enemies' health across its foot.
       // Under the enemy's feet: its health across the tile's front; its tags over its head.
-      const [hx, hy, hw] = [cx - 14, cy + 8, 28];
+      const [hx, hy, hw] = [cx - 10, cy + 7, 20];
       out.push(
         <g key={'hp' + s.id} pointerEvents="none">
           <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5 }} color="--bad" className="fx-clash" />
-          <rect x={hx} y={hy} width={hw} height={6} fill="var(--map-bg)" stroke="var(--rift-dk)" strokeWidth={1} />
-          <rect x={hx + 1} y={hy + 1} width={Math.max(0, (hw - 2) * enemyHp.hp)} height={4} fill={enemyLow ? 'var(--bad)' : 'var(--rift-lt)'} />
-          {enemyHp.shield > 0 ? <rect x={hx + 1 + (hw - 2) * enemyHp.hp} y={hy + 1} width={(hw - 2) * enemyHp.shield} height={4} fill="var(--tag-shield)" /> : null}
-          {enemyTags.length ? <Pips tags={enemyTags} x={cx} y={cy - 50} drop={dropFor('enemy')} /> : null}
+          <rect x={hx} y={hy} width={hw} height={4} fill="var(--map-bg)" stroke="var(--rift-dk)" strokeWidth={1} />
+          <rect x={hx + 1} y={hy + 1} width={Math.max(0, (hw - 2) * enemyHp.hp)} height={2} fill={enemyLow ? 'var(--bad)' : 'var(--rift-lt)'} />
+          {enemyHp.shield > 0 ? <rect x={hx + 1 + (hw - 2) * enemyHp.hp} y={hy + 1} width={(hw - 2) * enemyHp.shield} height={2} fill="var(--tag-shield)" /> : null}
+          {enemyTags.length ? <Pips tags={enemyTags} x={cx} y={cy - 28} drop={dropFor('enemy')} /> : null}
         </g>,
       );
       // Damage numbers and words for the entries already played.
@@ -485,11 +485,11 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             if (age < RX_CLASH && !calm) {
               // The two tags close in on each other; everything else holds.
               const q = age / RX_CLASH;
-              const d = 16 * (1 - q * q);
+              const d = 12 * (1 - q * q);
               pops.push(
                 <g key={`rc${s.id}:${e.id}`}>
-                  <BoardIcon id={ia} x={cx - d - 3} y={cy - 18} size={12} color={ca} />
-                  <BoardIcon id={ib} x={cx + d + 3} y={cy - 18} size={12} color={cb} />
+                  <BoardIcon id={ia} x={cx - d - 2} y={cy - 12} size={10} color={ca} />
+                  <BoardIcon id={ib} x={cx + d + 2} y={cy - 12} size={10} color={cb} />
                 </g>,
               );
             } else if (!calm && age < RX_CLASH + 0.5) {
@@ -497,8 +497,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
               const q = (age - RX_CLASH) / 0.5;
               pops.push(
                 <g key={`rb${s.id}:${e.id}`}>
-                  <rect x={cx - 10 - q * 20} y={cy - 28 - q * 20} width={20 + q * 40} height={20 + q * 40} fill="none" stroke={ca} strokeWidth={3 * (1 - q)} />
-                  <rect x={cx - 10 - q * 12} y={cy - 28 - q * 12} width={20 + q * 24} height={20 + q * 24} fill="none" stroke={cb} strokeWidth={3 * (1 - q)} />
+                  <rect x={cx - 8 - q * 16} y={cy - 18 - q * 16} width={16 + q * 32} height={16 + q * 32} fill="none" stroke={ca} strokeWidth={2.5 * (1 - q)} />
+                  <rect x={cx - 8 - q * 10} y={cy - 18 - q * 10} width={16 + q * 20} height={16 + q * 20} fill="none" stroke={cb} strokeWidth={2.5 * (1 - q)} />
                 </g>,
               );
             }
@@ -512,14 +512,14 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             const name = game.content.skills.find((k) => k.id === e.source)?.name;
             if (name)
               pops.push(
-                <text key={`w${s.id}:${e.id}`} className="fx-word react" x={cx} y={cy - 46 - rise} textAnchor="middle" opacity={fade}>
+                <text key={`w${s.id}:${e.id}`} className="fx-word react" x={cx} y={cy - 28 - rise} textAnchor="middle" opacity={fade}>
                   {name}
                 </text>,
               );
           }
           if (e.amount > 0 && age <= POP_SECS && ['action', 'dot', 'extra', 'reaction', 'facility'].includes(e.kind)) {
             const onEnemy = side === 'enemy';
-            const [px, py] = onEnemy ? [cx + jit, cy - 24] : [x - jit, y - 10];
+            const [px, py] = onEnemy ? [cx + jit, cy - 16] : [x - jit, y - 8];
             pops.push(
               <text key={`d${s.id}:${e.id}`} className={'fx-dmg ' + (onEnemy ? 'enemy' : 'ally')} x={px} y={py - rise} textAnchor="middle" opacity={fade}>
                 {onEnemy ? e.amount : -e.amount}
@@ -532,7 +532,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             const name = game.content.tags.find((d) => d.id === tag)?.name ?? tag;
             const onEnemy = side === 'enemy';
             pops.push(
-              <text key={`t${s.id}:${e.id}`} className="fx-word tag" x={(onEnemy ? cx : x) + 12} y={(onEnemy ? cy - 16 : y) + 6 - rise} fill={TAG_HEX[tag]} opacity={fade}>
+              <text key={`t${s.id}:${e.id}`} className="fx-word tag" x={(onEnemy ? cx : x) + 10} y={(onEnemy ? cy - 12 : y) + 5 - rise} fill={TAG_HEX[tag]} opacity={fade}>
                 {name}
               </text>,
             );
@@ -552,7 +552,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           key={'o' + s.id + h.fight.tile}
           className={'fx-word outcome ' + (won ? 'win' : 'lose')}
           x={cx}
-          y={cy - 46 - (calm ? 0 : Math.min(1, age / 0.35) * 8)}
+          y={cy - 28 - (calm ? 0 : Math.min(1, age / 0.35) * 8)}
           textAnchor="middle"
           opacity={Math.min(1, (WORD_SECS - age) / 0.4)}
         >
@@ -564,17 +564,17 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     x = Math.round(x);
     y = Math.round(y);
     out.push(
-      <g key={'m' + s.id} pointerEvents="none" className="fx-marker">
-        <rect x={x - 11} y={y - 11} width={22} height={22} fill="var(--map-token)" stroke={color} strokeWidth={3} />
-        <BoardIcon id="squad" x={x} y={y} size={16} />
+      <g key={'m' + s.id} pointerEvents="none" className="fx-marker" data-piece-seat={`${x},${y}`} data-piece-label={s.name}>
+        <rect x={x - 8} y={y - 8} width={16} height={16} fill="var(--map-token)" stroke={color} strokeWidth={2} />
+        <BoardIcon id="squad" x={x} y={y} size={12} />
         {allyHp !== null ? (
           <>
-            <rect x={x - 10} y={y + 12} width={20} height={4} fill="var(--sunk)" />
-            <rect x={x - 9} y={y + 13} width={Math.max(0, 18 * allyHp.hp)} height={2} fill={allyLow ? 'var(--bad)' : 'var(--good)'} />
-            {allyHp.shield > 0 ? <rect x={x - 9 + 18 * allyHp.hp} y={y + 13} width={18 * allyHp.shield} height={2} fill="var(--tag-shield)" /> : null}
+            <rect x={x - 7} y={y + 8} width={14} height={4} fill="var(--sunk)" />
+            <rect x={x - 6} y={y + 9} width={Math.max(0, 12 * allyHp.hp)} height={2} fill={allyLow ? 'var(--bad)' : 'var(--good)'} />
+            {allyHp.shield > 0 ? <rect x={x - 6 + 12 * allyHp.hp} y={y + 9} width={12 * allyHp.shield} height={2} fill="var(--tag-shield)" /> : null}
           </>
         ) : null}
-        {allyTags.length ? <Pips tags={allyTags} x={x} y={y - 17} drop={allyDrop} /> : null}
+        {allyTags.length ? <Pips tags={allyTags} x={x} y={y - 13} drop={allyDrop} /> : null}
       </g>,
     );
   });
@@ -590,7 +590,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
 
 /** A beaten enemy token flying apart in four pieces. */
 function Shards({ x, y, p }: { x: number; y: number; p: number }) {
-  const d = p * 12;
+  const d = p * 10;
   const o = 1 - p;
   const pieces: [number, number][] = [
     [-1, -1],
@@ -601,9 +601,9 @@ function Shards({ x, y, p }: { x: number; y: number; p: number }) {
   return (
     <g opacity={o}>
       {pieces.map(([sx, sy], k) => (
-        <rect key={k} x={x + sx * (4 + d) - 4} y={y + sy * (4 + d) - 4} width={8} height={8} fill={k % 2 ? 'var(--rift-lt)' : 'var(--map-token)'} stroke="var(--rift-dk)" strokeWidth={1} />
+        <rect key={k} x={x + sx * (3 + d) - 3} y={y + sy * (3 + d) - 3} width={6} height={6} fill={k % 2 ? 'var(--rift-lt)' : 'var(--map-token)'} stroke="var(--rift-dk)" strokeWidth={1} />
       ))}
-      <rect x={x - 12 - d} y={y - 1} width={24 + d * 2} height={2} fill="var(--hazard)" opacity={o} />
+      <rect x={x - 9 - d} y={y - 1} width={18 + d * 2} height={2} fill="var(--hazard)" opacity={o} />
     </g>
   );
 }
