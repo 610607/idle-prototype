@@ -663,14 +663,39 @@ export function Board() {
   }, [keptKey, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   // Explicit coordinate jump (open === 'fly'): centre the target tile inside the clear map viewport,
   // even when it was already selected or while a route plan is open.
-  useLayoutEffect(() => {
+  // `flight` is the tile of the jump under way. A jump starts when `flySeq` moves on; while it lasts,
+  // what the jump itself moves (the page over the map closing, the bar under it growing, the frame
+  // widening to the tile) centres the tile again once it has happened. The jump is over, and later
+  // changes of the room round the map or of the frame leave the map where it is, as soon as the
+  // player takes hold of the map (a press, a touch, the wheel or a key on it), or when the tile's
+  // highlight ends (App clears `focusTile` a few seconds after the jump; another tile focused
+  // without a jump ends it too).
+  const flight = useRef<number | null>(null);
+  const flownSeq = useRef(flySeq);
+  useEffect(() => {
     const el = scrollRef.current;
-    const t = focusTile !== null ? tiles[focusTile] : undefined;
-    if (!el || !flySeq || !t) return;
+    if (!el) return;
+    const hold = () => {
+      flight.current = null;
+    };
+    const kinds = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+    for (const k of kinds) el.addEventListener(k, hold, { passive: true });
+    return () => {
+      for (const k of kinds) el.removeEventListener(k, hold);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (flySeq !== flownSeq.current) {
+      flownSeq.current = flySeq;
+      flight.current = focusTile;
+    } else if (flight.current !== focusTile) flight.current = null;
+    const el = scrollRef.current;
+    const t = flight.current !== null ? tiles[flight.current] : undefined;
+    if (!el || !t) return;
     const centerOn = () => {
       const svg = svgRef.current;
       const m = svg?.getScreenCTM();
-      if (!svg || !m) return;
+      if (!svg || !m || flight.current === null) return;
       const [cx, cy] = seat(t);
       const p = new DOMPoint(cx, cy).matrixTransform(m);
       const c = clearRect(el);
@@ -683,7 +708,7 @@ export function Board() {
     centerOn();
     const raf = requestAnimationFrame(centerOn);
     return () => cancelAnimationFrame(raf);
-  }, [flySeq, vb.x, vb.y, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [flySeq, focusTile, vb.x, vb.y, pad?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || !zoom || !pad) return;
