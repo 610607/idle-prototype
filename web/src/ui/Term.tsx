@@ -305,7 +305,7 @@ function findCardFromName(g: Glossary, kind: RefKind, name: string): RefCard | u
 // ---- 统一点开动作（card / panel / fly） ----
 
 export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
-  const { open, selectTile, setFocusTile } = useCtx();
+  const { open, flyToTile } = useCtx();
   const inCard = useContext(InCard);
   if (!r) return null;
   const term = forceTerm ?? r.term;
@@ -313,12 +313,9 @@ export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
     e.stopPropagation();
     e.preventDefault();
     if (r.open === 'fly') {
-      if (inCard) closeTerms();
+      closeTerms();
       const ti = Number(r.id);
-      if (!Number.isNaN(ti)) {
-        selectTile(ti);
-        setFocusTile(ti);
-      }
+      if (!Number.isNaN(ti)) flyToTile(ti);
       return;
     }
     if (r.open === 'panel') {
@@ -356,6 +353,7 @@ export function RefChip({
   known,
   off,
   bad,
+  accessibleName,
   children,
 }: {
   r: Ref | undefined | null;
@@ -365,6 +363,7 @@ export function RefChip({
   known?: boolean;
   off?: boolean;
   bad?: boolean;
+  accessibleName?: string;
   children?: ReactNode;
 }) {
   const { game, view } = useCtx();
@@ -448,9 +447,9 @@ export function RefChip({
     );
   }
 
-  // 街区：带街区主色方块的街区牌，点开街区面板
+  // 街区：带街区主色方块的街区牌，点开街区面板（优先读实时视图里的色号，改色后各处同步变）
   if (r.kind === 'district') {
-    const colorIdx = r.color ?? view.districts.find((d) => String(d.id) === r.id)?.color ?? 0;
+    const colorIdx = view.districts.find((d) => String(d.id) === r.id)?.color ?? r.color ?? 0;
     const hex = game.content.district_colors[colorIdx]?.rgb ?? 'var(--hazard)';
     return (
       <span className="chip ref-chip dist-chip" title={r.name} {...act}>
@@ -473,7 +472,7 @@ export function RefChip({
         (compact ? ' compact' : '')
       }
       title={r.name}
-      aria-label={compact ? r.name : undefined}
+      aria-label={accessibleName ?? (compact ? r.name : undefined)}
       data-inactive={off || undefined}
       {...act}
     >

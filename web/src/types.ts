@@ -1106,6 +1106,7 @@ export interface Delta {
 export interface DryRun {
   ok: boolean;
   error?: string;
+  shortfall?: Resources;
   irreversible: boolean;
   deltas: Delta[];
   tide_before: TideView[];

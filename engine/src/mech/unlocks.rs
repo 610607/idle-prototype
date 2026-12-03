@@ -7,6 +7,7 @@
 
 use crate::data::content;
 use crate::data::event::{Event, EventKind as Happened};
+use crate::data::refs::RefKind;
 use crate::data::unlocks::{Condition, DepartmentDef, System, UnlockDef, HOUSING};
 use crate::mech::intent::Command;
 use crate::mech::state::{EventKind, GameState, Phase, Unlocks};
@@ -151,7 +152,10 @@ pub fn locked_systems(state: &GameState) -> Vec<System> {
 }
 
 fn refuse(def: &UnlockDef) -> String {
-    t!("err.locked", name = def.name)
+    t!(
+        "err.locked",
+        name = RefKind::Unlock.mark(&def.id, &def.name)
+    )
 }
 
 /// Whether the command is open: its system, and the building or rule it names. The error names
@@ -356,16 +360,17 @@ pub fn department_check(state: &GameState, id: &str) -> Result<(), String> {
         .get(id)
         .ok_or_else(|| t!("err.no_department"))?;
     if state.org.departments.contains(id) {
-        return Err(t!("err.department_founded", name = d.name));
+        return Err(t!(
+            "err.department_founded",
+            name = RefKind::Department.mark(&d.id, &d.name)
+        ));
     }
     if !department_shown(state, d) {
-        let name = d
+        let unlock = d
             .shown_after
             .as_deref()
-            .and_then(|u| content().unlocks.get(u))
-            .map(|u| u.name.clone())
-            .unwrap_or_default();
-        return Err(t!("err.locked", name = name));
+            .and_then(|u| content().unlocks.get(u));
+        return Err(unlock.map_or_else(|| t!("err.locked", name = ""), refuse));
     }
     let (have, need) = department_progress(state, d);
     if have < need {

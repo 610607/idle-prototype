@@ -9,6 +9,7 @@
 use serde::Serialize;
 
 use crate::client::glossary::row_view;
+use crate::data::refs::RefKind;
 use crate::data::{board, content, FacilityDef, Meet, ReactionDef, ReactionRow, SameTag, Tag};
 use crate::mech::reactions::With;
 use crate::mech::routine::{self, Giver};
@@ -172,7 +173,7 @@ impl Known {
             .filter(|m| !m.enemy_tags.is_empty())
             .map(|m| {
                 (
-                    m.name.clone(),
+                    RefKind::Modifier.mark(&m.id, &m.name),
                     m.enemy_tags.iter().map(|(t, _)| *t).collect(),
                 )
             });
@@ -196,7 +197,7 @@ impl Known {
 fn labels(tiles: &[u16]) -> String {
     tiles
         .iter()
-        .map(|&i| board::label(i))
+        .map(|&i| board::said(i))
         .collect::<Vec<_>>()
         .join(&t!("glossary.sep"))
 }
@@ -220,7 +221,7 @@ fn carrier(kind: &'static str, name: String, term: Option<String>, detail: Strin
 fn facility_name(id: &str) -> String {
     content()
         .facility(id)
-        .map(|f| f.name.clone())
+        .map(|f| RefKind::Facility.mark(id, &f.name))
         .unwrap_or_else(|| id.to_string())
 }
 
@@ -242,7 +243,7 @@ fn carriers(state: &GameState, k: &Known, tag: Tag) -> Vec<Carrier> {
                 now: !built.is_empty(),
                 ..carrier(
                     "facility",
-                    f.name.clone(),
+                    RefKind::Facility.mark(&f.id, &f.name),
                     Some(format!("facility.{}", f.id)),
                     if built.is_empty() {
                         t!("glossary.link.not_built")
@@ -272,7 +273,7 @@ fn carriers(state: &GameState, k: &Known, tag: Tag) -> Vec<Carrier> {
         let name = c
             .enemies
             .get(id)
-            .map(|e| e.name.clone())
+            .map(|e| RefKind::Enemy.mark(id, &e.name))
             .unwrap_or_else(|| id.clone());
         if carries.contains(&tag) {
             out.push(carrier(
@@ -309,7 +310,7 @@ fn carriers(state: &GameState, k: &Known, tag: Tag) -> Vec<Carrier> {
 fn tag_side(state: &GameState, k: &Known, tag: Tag) -> LinkSide {
     LinkSide {
         tag: Some(tag.id().to_string()),
-        name: t!("glossary.link.side", tag = tag.name()),
+        name: t!("glossary.link.side", tag = tag.said()),
         who: carriers(state, k, tag),
     }
 }
@@ -335,10 +336,10 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
                         name: t!("glossary.link.side_research"),
                         who: vec![Carrier {
                             kind: "squad",
-                            name: d.name.clone(),
+                            name: RefKind::Doctrine.mark(&d.id, &d.name),
                             term: None,
                             detail: String::new(),
-                            line: d.name.clone(),
+                            line: RefKind::Doctrine.mark(&d.id, &d.name),
                             now: state.cycle.holds_doctrine(&d.id),
                         }],
                     })
@@ -440,14 +441,14 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
                     tags.push(TileTag {
                         tag,
                         from: "foe",
-                        by: e.name.clone(),
+                        by: RefKind::Enemy.mark(id, &e.name),
                     });
                 }
                 for tag in routine::enemy_gives(e) {
                     tags.push(TileTag {
                         tag,
                         from: "foe_gives",
-                        by: e.name.clone(),
+                        by: RefKind::Enemy.mark(id, &e.name),
                     });
                 }
             }
@@ -529,7 +530,7 @@ fn tile_row(state: &GameState, r: &ReactionDef, with: With) -> TileRow {
         With::Near { tile, gets: true } => (
             t!(
                 "glossary.tile.with_near_gets",
-                tile = board::label(tile),
+                tile = board::said(tile),
                 name = near_name(tile)
             ),
             Some(tile),
@@ -537,7 +538,7 @@ fn tile_row(state: &GameState, r: &ReactionDef, with: With) -> TileRow {
         With::Near { tile, gets: false } => (
             t!(
                 "glossary.tile.with_near_gives",
-                tile = board::label(tile),
+                tile = board::said(tile),
                 name = near_name(tile)
             ),
             Some(tile),
@@ -547,7 +548,7 @@ fn tile_row(state: &GameState, r: &ReactionDef, with: With) -> TileRow {
         With::District { district, count } => (
             t!(
                 "glossary.tile.with_district",
-                name = cy.district(district).name.render(),
+                name = cy.district(district).said(),
                 n = count
             ),
             None,
@@ -555,7 +556,7 @@ fn tile_row(state: &GameState, r: &ReactionDef, with: With) -> TileRow {
     };
     let line = t!(
         "glossary.tile.row",
-        name = v.name,
+        name = RefKind::Reaction.mark(&r.id, &v.name),
         with = with,
         effects = v.effects.join(&t!("glossary.sep"))
     );

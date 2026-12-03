@@ -206,11 +206,6 @@ impl Resources {
         self.0.iter().zip(&cost.0).all(|(h, c)| h >= c)
     }
 
-    /// The first resource (file order) that `self` holds less of than `cost` asks.
-    pub fn short_of(&self, cost: &Resources) -> Option<Res> {
-        Res::all().find(|&r| self[r] < cost[r])
-    }
-
     pub fn sub(&mut self, cost: &Resources) {
         self.0.iter_mut().zip(&cost.0).for_each(|(h, c)| *h -= c);
     }

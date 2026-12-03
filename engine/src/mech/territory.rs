@@ -126,10 +126,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
     let first = !t.ever_owned;
     let deepest_before = crate::mech::pressure::research_level(&state.cycle);
     let price = crate::mech::cost::claim_price_at(state, tile);
-    if let Some(r) = state.cycle.resources.short_of(&price) {
-        return Err(t!("err.claim_cost", name = r.name(), n = price[r]));
-    }
-    state.cycle.resources.sub(&price);
+    crate::mech::cost::spend_with_shortfall(state, &price)?;
     {
         state.cycle.annex(tile);
         let t = state.cycle.tile_mut(i as u16);

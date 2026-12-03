@@ -19,6 +19,7 @@ use super::{
     DEVICE, T0,
 };
 use crate::client::api::Engine;
+use crate::client::refs::{self, Seg};
 use crate::mech::intent::Command;
 use crate::mech::state::Trace;
 use crate::t;
@@ -219,6 +220,8 @@ pub struct Observation {
     pub next_hour: Option<i64>,
     pub need: String,
     pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_segs: Option<Vec<Seg>>,
     pub menu: Vec<MenuItem>,
     pub results: Vec<String>,
     pub feel_labels: Vec<Label>,
@@ -339,12 +342,65 @@ pub fn save_digest(save: &str) -> String {
     crate::kernel::hash::fnv64(save.as_bytes())
 }
 
-/// The `view_sha` of final.json: a hash of the web view without redundant display fields.
-/// Unlike `save_sha` it does not move when only the save's structure changes, so it tells
-/// "same game" across save versions (docs/eval-interface.md).
+/// The `view_sha` of final.json: hash of the plain view, before presentation segments are added.
 pub fn view_digest(e: &mut Engine) -> String {
-    let json = e.view_json_with(|v, state| v.use_legacy_defence_fields(state));
-    crate::kernel::hash::fnv64(json.as_bytes())
+    let mut v = e.view();
+    v.use_legacy_defence_fields(&e.state);
+    crate::kernel::hash::fnv64(&serde_json::to_vec(&v).unwrap())
+}
+
+/// Old recordings hashed the web JSON. Check that representation as well as the one before
+/// issue 23 added segments to these fields. Sessions only play the random map, without hints.
+pub fn view_digest_matches(e: &mut Engine, recorded: &str, plain: &str) -> bool {
+    use crate::kernel::hash::fnv64;
+
+    if recorded == plain {
+        return true;
+    }
+    [
+        e.view_json_with(|v, state| v.use_legacy_defence_fields(state)),
+        e.view_json(),
+    ]
+    .iter()
+    .any(|json| recorded == fnv64(json.as_bytes()) || matches_before_segments(recorded, json))
+}
+
+fn matches_before_segments(recorded: &str, json: &str) -> bool {
+    use crate::kernel::hash::fnv64;
+    use serde_json::Value;
+
+    let mut v: Value = serde_json::from_str(json).unwrap();
+    fn remove(rows: &mut Value, key: &str) {
+        if let Some(rows) = rows.as_array_mut() {
+            for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+                row.remove(key);
+            }
+        }
+    }
+    remove(&mut v["districts"], "trust_factors_segs");
+    if let Some(tiles) = v["tiles"].as_array_mut() {
+        for rift in tiles.iter_mut().filter_map(|t| t.get_mut("rift")) {
+            if let Some(rift) = rift.as_object_mut() {
+                rift.remove("resident_segs");
+            }
+        }
+    }
+    if let Some(research) = v.get_mut("research").filter(|r| r.is_object()) {
+        for key in ["offers", "held", "archive", "library"] {
+            remove(&mut research[key], "desc_segs");
+        }
+        remove(&mut research["codex"], "text_segs");
+    }
+    fn has_segments(v: &Value) -> bool {
+        match v {
+            Value::Object(m) => {
+                m.keys().any(|k| k.ends_with("_segs")) || m.values().any(has_segments)
+            }
+            Value::Array(a) => a.iter().any(has_segments),
+            _ => false,
+        }
+    }
+    has_segments(&v) && recorded == fnv64(&serde_json::to_vec(&v).unwrap())
 }
 
 /// Menu ids: the first digits of the hash of each command's JSON, so an id stays with its
@@ -807,7 +863,17 @@ impl Session {
         } else {
             T0 + self.plan[i - 1] * HOUR
         };
-        let mut text = board(&mut self.e, since, &self.opts);
+        let _ = self.e.tide();
+        let _ = self.e.squad_laps();
+        let mut text = crate::l10n::with_refs(|| board(&mut self.e, since, &self.opts));
+        let read_text = |state, text: String| {
+            if crate::l10n::has_marks(&text) {
+                let segs = refs::segs(state, &text, &mut Vec::new());
+                (crate::l10n::plain(&text), Some(segs))
+            } else {
+                (text, None)
+            }
+        };
         let results = results.unwrap_or_else(|| {
             self.last
                 .as_ref()
@@ -827,6 +893,7 @@ impl Session {
                 &mut text,
                 t!("cli.run.time_up", summary = summary(&mut self.e)),
             );
+            let (text, text_segs) = read_text(&self.e.state, text);
             return Observation {
                 protocol: PROTOCOL,
                 visit: total,
@@ -837,6 +904,7 @@ impl Session {
                 next_hour: None,
                 need: "done".into(),
                 text,
+                text_segs,
                 menu: vec![],
                 results,
                 feel_labels,
@@ -844,12 +912,18 @@ impl Session {
                 score_stage: None,
             };
         }
-        let items = self.items();
-        let ids = menu_ids(&items);
         let last = i + 1 == total;
-        if !last {
-            text += &menu_text(&mut self.e, &items, &ids, &self.dir.join(SAVE));
-        }
+        let (items, ids) = crate::l10n::with_refs(|| {
+            let mut items = self.items();
+            let ids = menu_ids(&items);
+            if !last {
+                text += &menu_text(&mut self.e, &items, &ids, &self.dir.join(SAVE));
+            }
+            for it in &mut items {
+                it.label = crate::l10n::plain(&it.label);
+            }
+            (items, ids)
+        });
         let rated = score_stage(&self.plan, i);
         let score_dims: Vec<Dim> = if rated.is_some() {
             DIMS.iter()
@@ -918,6 +992,7 @@ impl Session {
                 );
             }
         }
+        let (text, text_segs) = read_text(&self.e.state, text);
         Observation {
             protocol: PROTOCOL,
             visit: i + 1,
@@ -928,6 +1003,7 @@ impl Session {
             next_hour: self.plan.get(i + 1).copied(),
             need: if rated.is_some() { "scores" } else { "act" }.into(),
             text,
+            text_segs,
             menu: items
                 .into_iter()
                 .zip(ids)
@@ -1051,6 +1127,56 @@ mod tests {
         for s in STAGES {
             assert!(!stage_name(s.0).contains("cli."));
         }
+    }
+
+    #[test]
+    fn observation_marks_build_costs_and_sortie_enemies_in_menu_text() {
+        use crate::data::refs::RefKind;
+
+        let mut s = Session {
+            dir: ".".into(),
+            m: Manifest {
+                protocol: PROTOCOL,
+                build: crate::mech::fingerprint(),
+                seed: 0,
+                player: "test".into(),
+                schedule: "every:1".into(),
+                hours: 36,
+                lang: crate::l10n::DEFAULT.into(),
+                research: true,
+            },
+            plan: vec![30, 36],
+            opts: Options::default(),
+            e: Engine::scene("midgame", T0 + 30 * HOUR, DEVICE).unwrap(),
+            n: 0,
+            last: None,
+            done: false,
+        };
+        let items = s.items();
+        let obs = s.observation(None);
+        let segments = obs.text_segs.as_ref().unwrap();
+        assert_eq!(obs.menu.len(), items.len());
+        let mut found = [false; 2];
+        for (item, plain) in obs.menu.iter().zip(&items) {
+            assert_eq!(item.label, plain.label);
+            let line = t!("cli.session.menu_item", id = item.id, label = item.label);
+            let start = obs.text.rfind(&line).unwrap();
+            let range = start..start + line.len();
+            let mut offset = 0;
+            for seg in segments {
+                if range.contains(&offset) {
+                    match (&item.cmd, seg.r.as_ref().map(|r| r.kind)) {
+                        (Command::Build { .. }, Some(RefKind::Res)) => found[0] = true,
+                        (Command::Sortie { .. }, Some(RefKind::Enemy)) => {
+                            found[1] = true;
+                        }
+                        _ => {}
+                    }
+                }
+                offset += seg.text.len();
+            }
+        }
+        assert_eq!(found, [true, true]);
     }
 
     #[test]

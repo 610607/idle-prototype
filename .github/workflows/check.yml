@@ -57,6 +57,7 @@ jobs:
         working-directory: web
         run: |
           pnpm add -D playwright
-          pnpm exec playwright install --with-deps chromium
+          # 截图和点格依赖系统字体。保留 Playwright 的字体与系统库，只下载实际使用的无头浏览器。
+          pnpm exec playwright install --with-deps --only-shell chromium
       - run: node audit/run.mjs --quick
         working-directory: web

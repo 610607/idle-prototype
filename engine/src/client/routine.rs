@@ -7,6 +7,7 @@
 use serde::Serialize;
 
 use crate::client::view::{tag_chip, TagChip};
+use crate::data::refs::RefKind;
 use crate::data::{content, Tag};
 use crate::mech::routine::{self, Giver, Kind, MarkKind, Need, Origin, Routine, Spot};
 use crate::mech::state::GameState;
@@ -104,7 +105,7 @@ pub struct RoutineView {
     pub candidates: Vec<CandidateMarks>,
 }
 
-pub(crate) fn thing_name(kind: Kind, id: &str) -> (String, String) {
+fn thing(kind: Kind, id: &str) -> (String, String) {
     let c = content();
     let pick = |n: Option<(&String, &String)>| {
         n.map(|(a, b)| (a.clone(), b.clone()))
@@ -123,11 +124,24 @@ pub(crate) fn thing_name(kind: Kind, id: &str) -> (String, String) {
     }
 }
 
+fn thing_name(kind: Kind, id: &str) -> (String, String) {
+    let (name, icon) = thing(kind, id);
+    let r = match kind {
+        Kind::Skill => RefKind::Skill,
+        Kind::Trait => RefKind::Trait,
+        Kind::Item => RefKind::Equip,
+        Kind::Doctrine => RefKind::Doctrine,
+        Kind::Enemy => RefKind::Enemy,
+        Kind::Weather => RefKind::Modifier,
+    };
+    (r.mark(id, &name), icon)
+}
+
 /// 东西的名字，要先有什么时带上说明。
 fn with_need(name: &str, need: Need) -> String {
     match need {
         Need::Nothing => name.to_string(),
-        Need::Tag { tag } => t!("view.routine.need.tag", src = name, tag = tag.name()),
+        Need::Tag { tag } => t!("view.routine.need.tag", src = name, tag = tag.said()),
         Need::Taken => t!("view.routine.need.taken", src = name),
     }
 }
@@ -149,7 +163,7 @@ fn placed(at: &str, who: Option<&str>, thing: &str) -> String {
 pub(crate) fn source(state: &GameState, o: &Origin, need: Need) -> SourceView {
     let cy = &state.cycle;
     let (name, icon) = thing_name(o.kind, &o.id);
-    let op_name = |id: u32| cy.operative(id).map(|x| x.persona().name.render());
+    let op_name = |id: u32| cy.operative(id).map(|_| state.op_mention(id).render());
     let (at, who) = match &o.spot {
         Spot::Squad { op, .. } => ("squad", op_name(*op)),
         Spot::Roster { op } => ("roster", op_name(*op)),
@@ -158,8 +172,9 @@ pub(crate) fn source(state: &GameState, o: &Origin, need: Need) -> SourceView {
         Spot::Offer => ("offer", None),
         Spot::Candidate { candidate } => (
             "candidate",
-            cy.candidate(*candidate)
-                .map(|c| cy.candidate_op(c).persona().name.render()),
+            cy.candidate(*candidate).map(|c| {
+                RefKind::Candidate.mark(candidate, &cy.candidate_op(c).persona().name.render())
+            }),
         ),
         Spot::Foe => ("foe", None),
     };
@@ -182,21 +197,29 @@ pub(crate) fn source(state: &GameState, o: &Origin, need: Need) -> SourceView {
 
 /// 同一个人（或同一处）给的几样并成一句：“梁晓光·震击盾撞、警戒掩护”。
 pub(crate) fn grouped(givers: &[SourceView]) -> Vec<String> {
-    let mut keys: Vec<(&str, Option<&str>)> = Vec::new();
+    let mut keys: Vec<(&str, Option<&str>, Option<String>)> = Vec::new();
     for g in givers {
-        let k = (g.at.as_str(), g.who.as_deref());
-        if !keys.contains(&k) {
-            keys.push(k);
+        let who = g.who.as_deref();
+        let plain = who.map(crate::l10n::plain);
+        if !keys
+            .iter()
+            .any(|(at, _, name)| *at == g.at && *name == plain)
+        {
+            keys.push((&g.at, who, plain));
         }
     }
     keys.into_iter()
-        .map(|(at, who)| {
+        .map(|(at, who, plain)| {
             let things: Vec<String> = givers
                 .iter()
-                .filter(|g| g.at == at && g.who.as_deref() == who)
+                .filter(|g| g.at == at && g.who.as_deref().map(crate::l10n::plain) == plain)
                 .map(|g| match (&g.need, g.relay) {
-                    (Some(t), _) => t!("view.routine.need.tag", src = g.name, tag = t.name),
-                    (None, true) => t!("view.routine.need.taken", src = g.name),
+                    (Some(t), _) => t!(
+                        "view.routine.need.tag",
+                        src = g.name,
+                        tag = RefKind::Tag.mark(&t.r#ref.id, &t.name)
+                    ),
+                    (None, true) => with_need(&g.name, Need::Taken),
                     (None, false) => g.name.clone(),
                 })
                 .collect();
@@ -237,7 +260,7 @@ fn entry(state: &GameState, id: &str, a: Tag, b: Tag) -> RoutineEntry {
         },
         seen,
         text: r
-            .map(|r| if seen { r.desc.clone() } else { r.hint.clone() })
+            .map(|r| if seen { r.desc_said() } else { r.hint.clone() })
             .unwrap_or_default(),
         total,
         this_cycle: state.cycle.reactions.get(id).copied().unwrap_or(0),
@@ -266,7 +289,7 @@ fn routine_entry(state: &GameState, x: &Routine) -> RoutineEntry {
         squads: x
             .squads
             .iter()
-            .filter_map(|s| cy.squad(*s).map(|s| s.name.render()))
+            .filter_map(|s| cy.squad(*s).map(|s| s.said()))
             .collect(),
         ..entry(state, &x.reaction, x.a, x.b)
     }
@@ -277,10 +300,10 @@ pub(crate) fn reaction_name(state: &GameState, id: &str) -> String {
     let c = content();
     let seen = state.org.codex.get(id).copied().unwrap_or(0) > 0;
     match c.reaction(id) {
-        Some(r) if seen => r.name.clone(),
+        Some(r) if seen => r.said(),
         Some(r) => match r.pair() {
-            Some((a, b)) => t!("view.routine.pair", a = a.name(), b = b.name()),
-            None => r.name.clone(),
+            Some((a, b)) => t!("view.routine.pair", a = a.said(), b = b.said()),
+            None => r.said(),
         },
         None => id.to_string(),
     }

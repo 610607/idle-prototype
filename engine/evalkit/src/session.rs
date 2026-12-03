@@ -168,8 +168,7 @@ pub struct Replayed {
 
 /// Why a replayed ending is not the recorded one (`None`: it is). The save is compared always,
 /// the view when final.json has a `view_sha`.
-fn ending_differs(fin: &Final, digest: &str, view: &str) -> Option<String> {
-    let view_ok = fin.view_sha.as_deref().map(|v| v == view);
+fn ending_differs(fin: &Final, digest: &str, view: &str, view_ok: Option<bool>) -> Option<String> {
     if digest != fin.save_sha {
         let note = match view_ok {
             Some(true) => {
@@ -205,6 +204,11 @@ pub fn replay(s: &Session) -> Replayed {
     r.finish(&mut g.e, T0 + end);
     let digest = proto::save_digest(&g.e.save());
     let view = proto::view_digest(&mut g.e);
+    let view_ok = s
+        .fin
+        .view_sha
+        .as_deref()
+        .map(|v| proto::view_digest_matches(&mut g.e, v, &view));
     let stale = if let Some((i, err)) = r.refused.first() {
         Some(format!(
             "{} journal command(s) refused, first line {}: {err}",
@@ -212,7 +216,7 @@ pub fn replay(s: &Session) -> Replayed {
             i + 1
         ))
     } else {
-        ending_differs(&s.fin, &digest, &view)
+        ending_differs(&s.fin, &digest, &view, view_ok)
     };
     let mut metrics = if stale.is_none() {
         g.metrics
@@ -270,7 +274,11 @@ pub fn bless(dir: &Path) -> Result<Blessed, String> {
     let save = e.save();
     let (digest, view) = (proto::save_digest(&save), proto::view_digest(&mut e));
     let save_ok = digest == s.fin.save_sha;
-    let view_ok = s.fin.view_sha.as_deref().map(|v| v == view);
+    let view_ok = s
+        .fin
+        .view_sha
+        .as_deref()
+        .map(|v| proto::view_digest_matches(&mut e, v, &view));
     let mut fin = s.fin.clone();
     let done = match (save_ok, view_ok) {
         (true, Some(true)) => return Ok(Blessed::Unchanged),
@@ -284,7 +292,7 @@ pub fn bless(dir: &Path) -> Result<Blessed, String> {
             Blessed::SaveRerecorded
         }
         _ => {
-            let why = ending_differs(&s.fin, &digest, &view).unwrap_or_default();
+            let why = ending_differs(&s.fin, &digest, &view, view_ok).unwrap_or_default();
             return Ok(Blessed::Refused(why));
         }
     };
@@ -548,9 +556,18 @@ mod tests {
         }
         assert!(removed > 0);
         assert!(support_removed > 1);
+        let plain = proto::view_digest(&mut e);
+        let legacy = proto::save_digest(&serde_json::to_string(&old).unwrap());
+        assert!(proto::view_digest_matches(&mut e, &legacy, &plain));
+        let mut expected = e.view();
+        for tile in &mut expected.tiles {
+            tile.surge_direction = None;
+            tile.muster.clear();
+            tile.holds.clear();
+        }
         assert_eq!(
-            proto::view_digest(&mut e),
-            proto::save_digest(&serde_json::to_string(&old).unwrap())
+            plain,
+            proto::save_digest(&serde_json::to_string(&expected).unwrap())
         );
     }
 
@@ -745,6 +762,16 @@ mod tests {
         assert!(out[0].stale.is_none(), "{:?}", out[0].stale);
         assert_eq!(out[0].view, view);
         assert_eq!(bless(&dir).unwrap(), Blessed::Unchanged);
+
+        // Old files hashed the web representation, including any reference segments.
+        let mut legacy = played.clone();
+        let mut e =
+            proto::replay(setup.seed, &load(&dir).unwrap().unwrap().journal, played.t).unwrap();
+        legacy.view_sha = Some(idle_engine::kernel::hash::fnv64(e.view_json().as_bytes()));
+        fs::write(&path, pretty(&legacy)).unwrap();
+        assert!(replay_dirs(one, 1).unwrap().1[0].stale.is_none());
+        assert_eq!(bless(&dir).unwrap(), Blessed::Unchanged);
+        assert_eq!(fs::read_to_string(&path).unwrap(), pretty(&legacy));
 
         // A recording from before the field existed: replays, and bless adds exactly the field.
         let mut old = played.clone();
