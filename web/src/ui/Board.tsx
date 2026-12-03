@@ -1384,7 +1384,7 @@ function useTileFlashes(tiles: TileView[]): Map<number, 'claim' | 'warden'> {
 }
 
 type CoordState =
-  | { kind: 'on'; w: number; h: number; px: number; py: number; row: string; col: string; lx: number; ly: number; rx: number; ry: number }
+  | { kind: 'on'; w: number; h: number; px: number; py: number; row: string | null; col: string | null; lx: number; ly: number; rx: number; ry: number }
   | { kind: 'off'; x: number; y: number; angle: number }
   | null;
 
@@ -1470,10 +1470,10 @@ function CoordOverlay({
 
       const inside = px >= left + 10 && px <= right - 10 && py >= top + 10 && py <= bottom - 10;
       if (inside) {
-        const parsed = /^([A-Z]+)(\d+)$/i.exec(tile.label);
-        const [gx, gy] = xy(tile.i);
-        const col = parsed ? parsed[1]! : String.fromCharCode(65 + gx);
-        const row = parsed ? parsed[2]! : String(gy + 1);
+        // The row and the column are named only by the engine's label ("E3": the column's letters,
+        // then the row's number); a part the label does not give is not shown, never made up here.
+        const col = /^[A-Z]+/i.exec(tile.label)?.[0] ?? null;
+        const row = /\d+$/.exec(tile.label)?.[0] ?? null;
 
         const lx = Math.round(left + 6);
         const lxTip = lx + 26;
@@ -1583,15 +1583,19 @@ function CoordOverlay({
   return (
     <div className="coord-overlay" aria-hidden>
       <svg className="coord-lines" width={state.w} height={state.h} viewBox={`0 0 ${state.w} ${state.h}`}>
-        {trim(state.lx + 26, state.ly)}
-        {trim(state.rx - 26, state.ry)}
+        {state.row !== null ? trim(state.lx + 26, state.ly) : null}
+        {state.col !== null ? trim(state.rx - 26, state.ry) : null}
       </svg>
-      <span className="coord-mark left num" style={{ left: state.lx, top: state.ly }}>
-        {state.row}
-      </span>
-      <span className="coord-mark right num" style={{ left: state.rx, top: state.ry }}>
-        {state.col}
-      </span>
+      {state.row !== null ? (
+        <span className="coord-mark left num" style={{ left: state.lx, top: state.ly }}>
+          {state.row}
+        </span>
+      ) : null}
+      {state.col !== null ? (
+        <span className="coord-mark right num" style={{ left: state.rx, top: state.ry }}>
+          {state.col}
+        </span>
+      ) : null}
     </div>
   );
 }
