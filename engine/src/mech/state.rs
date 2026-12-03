@@ -61,7 +61,7 @@ pub struct Unlocks {
 /// 40: surge events keep battle diagnoses (never shipped on main: 41 came first).
 /// 41: the cycle records accumulated offline pause time for periodic rules.
 /// 42: both of the above (surge diagnoses on top of 41).
-pub const SAVE_VERSION: u32 = 42;
+pub const SAVE_VERSION: u32 = 43;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

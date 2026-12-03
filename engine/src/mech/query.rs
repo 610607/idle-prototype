@@ -22,6 +22,7 @@ use crate::kernel::entity::{
     Container, ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE,
     HIGH, TILE_BASE,
 };
+use crate::kernel::geom::Grid;
 use crate::mech::state::{Candidate, Cycle, District, Operative, Squad, State, Tile};
 use crate::rules;
 use serde::{Deserialize, Serialize};
@@ -105,8 +106,35 @@ pub mod role {
     pub const LAND: u16 = 9;
 }
 
-/// A lineup has a front and a back row.
-const ROWS: u16 = 2;
+/// A squad's lineup: two rows by three columns, numbered `column × 2 + row` (front 0, back 1).
+/// As a grid (`kernel::geom::Grid`) the row is `x` and the column `y`, so its tile numbers are
+/// the slot numbers. Members read in slot order are in lineup order.
+pub const LINEUP: Grid = Grid { w: 2, h: 3 };
+
+/// The lineup slot at `row`, `column` (none past the last column).
+pub fn cell(row: Row, column: u16) -> Option<u16> {
+    LINEUP.idx(row_index(row), column as i32)
+}
+
+/// The row and column of lineup slot `slot`.
+pub fn row_column(slot: u16) -> (Row, u16) {
+    let (x, y) = LINEUP.xy(slot);
+    (if x == 0 { Row::Front } else { Row::Back }, y as u16)
+}
+
+/// Whether two lineup places touch: same column front and back, or the same row next column.
+pub fn touching(a: (Row, u16), b: (Row, u16)) -> bool {
+    let at = |(r, c): (Row, u16)| (row_index(r), c as i32);
+    let ((ax, ay), (bx, by)) = (at(a), at(b));
+    (ax - bx).abs() + (ay - by).abs() == 1
+}
+
+fn row_index(row: Row) -> i32 {
+    match row {
+        Row::Front => 0,
+        Row::Back => 1,
+    }
+}
 
 /// A cycle's entity store as it starts: empty, with the bench and the candidate pool open.
 pub fn fresh_store() -> Store<State> {
@@ -738,9 +766,9 @@ impl Cycle {
     /// Form a squad: a new entity, last in order, with an empty lineup.
     pub fn add_squad(&mut self, mut squad: Squad) {
         let id = self.entities.alloc_high();
-        squad.lineup = self
-            .entities
-            .open(Some(id), role::LINEUP, Shape::Rows(ROWS));
+        squad.lineup =
+            self.entities
+                .open(Some(id), role::LINEUP, Shape::Slots(LINEUP.tiles() as u16));
         self.entities.insert(Entity::new(
             id,
             hooks::KIND_SQUAD,
@@ -805,17 +833,41 @@ impl Cycle {
         Some(self.entities.get(c.owner?)?.state.squad.as_deref()?.id)
     }
 
+    /// The lineup slot an operative stands in (`column × 2 + row`), none outside a squad.
+    pub fn cell(&self, op: &Operative) -> Option<u16> {
+        let at = op.at?;
+        (self.entities.container(at.container)?.role == role::LINEUP).then_some(at.slot?)
+    }
+
     /// The row an operative stands in: read from its place in the lineup, none outside a squad.
     pub fn row(&self, op: &Operative) -> Option<Row> {
-        let at = op.at?;
-        match self.entities.container(at.container)?.shape {
-            Shape::Rows(rows) => Some(if at.slot? % rows == 0 {
-                Row::Front
-            } else {
-                Row::Back
-            }),
-            _ => None,
-        }
+        self.cell(op).map(|s| row_column(s).0)
+    }
+
+    /// The column an operative stands in, none outside a squad.
+    pub fn column(&self, op: &Operative) -> Option<u16> {
+        self.cell(op).map(|s| row_column(s).1)
+    }
+
+    /// Whether two operatives stand in the same squad's lineup in places that touch.
+    pub fn adjacent(&self, a: &Operative, b: &Operative) -> bool {
+        self.same_lineup(a, b)
+            && match (self.cell(a), self.cell(b)) {
+                (Some(x), Some(y)) => touching(row_column(x), row_column(y)),
+                _ => false,
+            }
+    }
+
+    /// Whether two operatives (not the same one) stand one behind the other in a squad's lineup.
+    pub fn same_column(&self, a: &Operative, b: &Operative) -> bool {
+        a.id != b.id
+            && self.same_lineup(a, b)
+            && self.column(a).is_some()
+            && self.column(a) == self.column(b)
+    }
+
+    fn same_lineup(&self, a: &Operative, b: &Operative) -> bool {
+        matches!((a.at, b.at), (Some(x), Some(y)) if x.container == y.container)
     }
 
     /// Whether entity `id` may be put at `to`: the container takes that kind of thing (by the
@@ -849,7 +901,9 @@ impl Cycle {
         );
     }
 
-    /// Put an operative at the end of a squad's lineup, in the row its class stands in.
+    /// Put an operative at the end of a squad's lineup, in the row its class stands in: the
+    /// members already there close up (one column each, in lineup order, each keeping its row),
+    /// and it takes the next column. One that finds no column left goes to the bench.
     pub fn enlist(&mut self, squad: u32, op: u32) {
         self.bench(op);
         let Some(lineup) = self.squad(squad).map(|s| s.lineup) else {
@@ -858,22 +912,25 @@ impl Cycle {
         let Some(class) = self.operative(op).map(|o| o.class().to_string()) else {
             return;
         };
-        let row = match content().classes[&class].row {
-            Row::Front => 0,
-            Row::Back => 1,
-        };
-        let next = self
+        let row = content().classes[&class].row;
+        let mut members: Vec<(EntityId, Row)> = self
             .entities
             .within(lineup)
-            .next_back()
-            .and_then(|(s, _)| s)
-            .map_or(0, |s| s / ROWS + 1);
-        let to = Place {
-            container: lineup,
-            slot: Some(next * ROWS + row),
-        };
-        let placed = self.place(EntityId(op), to);
-        debug_assert!(placed, "an operative fits a lineup");
+            .map(|(s, id)| (id, row_column(s.unwrap_or(0)).0))
+            .collect();
+        members.push((EntityId(op), row));
+        for (id, _) in &members {
+            self.entities.take(*id);
+        }
+        for (k, (id, row)) in members.into_iter().enumerate() {
+            let to = cell(row, k as u16).map(|s| Place {
+                container: lineup,
+                slot: Some(s),
+            });
+            if !to.is_some_and(|to| self.place(id, to)) {
+                self.bench(id.0);
+            }
+        }
     }
 
     /// Garrison an operative on a tile: into the tile's garrison slot, off the bench and out of
