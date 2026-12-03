@@ -1004,6 +1004,10 @@ pub struct SquadView {
     /// The six places of the lineup held for when it is back, as `cells`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_cells: Option<Vec<Option<u32>>>,
+    /// 别处给这支小队、它实际带着的（`mech::carry`，比如队员向上两层给的），各带来源。没有就不
+    /// 输出（正式内容里现在没有给到小队这一层的东西）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<GivenView>,
 }
 
 /// The six lineup places with who stands in each.
@@ -2856,6 +2860,10 @@ pub fn build(
             med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
             pending: s.pending.as_ref().map(|p| p.iter().map(|x| x.op).collect()),
             pending_cells: s.pending.as_deref().map(cells_of),
+            given: cy
+                .squad_entity(s.id)
+                .map(|e| given_view(state, e))
+                .unwrap_or_default(),
         })
         .collect();
 

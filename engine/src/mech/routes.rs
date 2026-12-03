@@ -993,7 +993,9 @@ fn file_found(state: &mut GameState, squad_id: u32, t: i64) {
 }
 
 /// 路过 one pass row: what it gives goes on everyone standing (to the cap of the tag) or waits for
-/// the next fight's foes; what it does happens now. Whether it healed.
+/// the next fight's foes; what it does happens now. Whether it healed. “Everyone” is the squad
+/// itself, whoever stands in its lineup: those riding in their slots are not (they are its
+/// living, not its members: docs/design-v2-tag-flow.md 第 6 节).
 fn pass_by(
     p: &crate::data::PassRow,
     party: &mut [Member],
@@ -1004,7 +1006,10 @@ fn pass_by(
     if let Some(g) = p.give {
         match g.to {
             crate::data::GiftTo::Squad => {
-                for m in party.iter_mut().filter(|m| !m.hurt.down) {
+                for m in party
+                    .iter_mut()
+                    .filter(|m| !m.hurt.down && m.host.is_none())
+                {
                     add_stacks(&mut m.hurt.tags, g.tag, g.n);
                 }
             }
@@ -1016,7 +1021,7 @@ fn pass_by(
             // The downed stand up, everyone heals.
             Step::Heal { bp, .. } => {
                 healed = true;
-                for m in party.iter_mut() {
+                for m in party.iter_mut().filter(|m| m.host.is_none()) {
                     let gain = (m.max as i64 * *bp as i64 / 10_000) as i32;
                     let hp = crate::mech::medic::hp_of(&m.hurt, m.max);
                     m.hurt.damage = (m.max - (hp + gain).min(m.max)).max(0);
@@ -1024,7 +1029,7 @@ fn pass_by(
                 }
             }
             Step::Set { tags, .. } => {
-                for m in party.iter_mut() {
+                for m in party.iter_mut().filter(|m| m.host.is_none()) {
                     m.hurt.tags.retain(|(t, _)| !tags.contains(t));
                 }
             }
@@ -2413,5 +2418,44 @@ mod tests {
             rows.iter().map(|(t, _)| *t).collect::<Vec<_>>(),
             vec![other]
         );
+    }
+
+    /// 路过给“全队”的（标签、治疗、清标签）只给小队容器的直接成员，槽里带来的人不算全队。
+    #[test]
+    fn passing_gives_the_squad_not_what_rides_in_its_slots() {
+        use crate::data::sentence::Outcome as Step;
+        let tag = crate::data::Tag::stacking().next().unwrap();
+        let member = |id: u32, host: Option<u32>| Member {
+            id,
+            spec: crate::mech::battle::class_unit("vanguard", "op:1"),
+            max: 100,
+            hurt: Hurt {
+                damage: 50,
+                down: false,
+                tags: vec![(tag, 1)],
+            },
+            host,
+        };
+        let mut party = vec![member(1, None), member(2, Some(1))];
+        let row = crate::data::PassRow {
+            tag: crate::data::Tag::origins().next().unwrap(),
+            give: Some(crate::data::PassGift {
+                tag,
+                n: 1,
+                to: crate::data::GiftTo::Squad,
+            }),
+            then: vec![Step::Heal {
+                bp: 10_000,
+                of: crate::data::sentence::Of::MaxHp,
+                scale: None,
+                per: Default::default(),
+                to: Default::default(),
+            }],
+        };
+        assert!(pass_by(&row, &mut party, &mut vec![]));
+        assert_eq!(party[0].hurt.damage, 0, "the member is healed");
+        assert_eq!(party[0].hurt.tags, vec![(tag, 2)], "and given the stack");
+        assert_eq!(party[1].hurt.damage, 50, "the rider is not");
+        assert_eq!(party[1].hurt.tags, vec![(tag, 1)]);
     }
 }

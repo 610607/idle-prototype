@@ -152,6 +152,7 @@
   "cli.board.stale": "（路线上的格子都已镇守度满或已占领，再走没有收益）",
   "cli.board.squad": "  {name}（id {id}）：{members}；路线 {route}{stale}；{state}；{last}",
   "cli.board.formation": "    站位：{cells}",
+  "cli.board.squad_given": "    小队别处给的：{list}",
   "cli.board.formation_later": "    回来后的站位：{cells}",
   "cli.board.formation_rows": "前排 {front}｜后排 {back}",
   "cli.board.cell": "{col}列 {name}",

@@ -493,6 +493,27 @@ fn op_name(v: &View, id: u32) -> String {
         .unwrap_or_else(|| format!("#{id}"))
 }
 
+/// 别处给的（`mech::carry`）：每一样和它从哪来。
+fn given_text(given: &[crate::client::view::GivenView]) -> String {
+    let sep = t!("cli.sep.item");
+    let items: Vec<String> = given
+        .iter()
+        .map(|g| {
+            let from = g.from.name.clone();
+            match (&g.cat, g.tag) {
+                (Some(cat), _) => t!("cli.op.given_cat", from = from, cat = cat),
+                (None, Some(tag)) => t!("cli.op.given_tag", from = from, n = g.n, tag = tag.said()),
+                (None, None) => t!(
+                    "cli.op.given_passive",
+                    from = from,
+                    rw = rw(&g.reads, &g.writes)
+                ),
+            }
+        })
+        .collect();
+    items.join(&sep)
+}
+
 /// 站位: the six places of a lineup (`SquadView::cells`), front row then back row, column by
 /// column.
 fn formation_text(v: &View, cells: &[Option<u32>]) -> String {
@@ -851,25 +872,7 @@ fn op_line(o: &OpView, own: bool) -> String {
     out.push(t!("cli.op.skills", list = none_or(&skills, &sep)));
     // 别处给的（`mech::carry`）：生效的标签和被动，各自从哪来。
     if !o.given.is_empty() {
-        let given: Vec<String> = o
-            .given
-            .iter()
-            .map(|g| {
-                let from = g.from.name.clone();
-                match (&g.cat, g.tag) {
-                    (Some(cat), _) => t!("cli.op.given_cat", from = from, cat = cat),
-                    (None, Some(tag)) => {
-                        t!("cli.op.given_tag", from = from, n = g.n, tag = tag.said())
-                    }
-                    (None, None) => t!(
-                        "cli.op.given_passive",
-                        from = from,
-                        rw = rw(&g.reads, &g.writes)
-                    ),
-                }
-            })
-            .collect();
-        out.push(t!("cli.op.given", list = given.join(&sep)));
+        out.push(t!("cli.op.given", list = given_text(&o.given)));
     }
     if let Some(h) = &o.health.heal {
         let steps: Vec<String> = h
@@ -1725,6 +1728,12 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             line(
                 &mut o,
                 t!("cli.board.formation", cells = formation_text(&v, &s.cells)),
+            );
+        }
+        if !s.given.is_empty() {
+            line(
+                &mut o,
+                t!("cli.board.squad_given", list = given_text(&s.given)),
             );
         }
         if let Some(p) = &s.pending_cells {

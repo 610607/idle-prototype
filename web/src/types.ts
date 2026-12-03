@@ -529,6 +529,8 @@ export interface SquadView {
   pending?: number[];
   /** The six places of the lineup held for when it is back, as `cells`. */
   pending_cells?: (number | null)[];
+  /** 别处给这支小队、它实际带着的，各带来源。 */
+  given?: GivenView[];
   route: number[];
   running: TripView | null;
   last: TripView | null;

@@ -858,6 +858,16 @@ impl Cycle {
             .filter_map(|id| self.entities.get(id)?.state.squad.as_deref())
     }
 
+    /// The entity a squad is (what it carries from elsewhere is asked of it: `received`).
+    pub fn squad_entity(&self, id: u32) -> Option<EntityId> {
+        self.squad_entities().find(|e| {
+            self.entities
+                .get(*e)
+                .and_then(|x| x.state.squad.as_deref())
+                .is_some_and(|s| s.id == id)
+        })
+    }
+
     pub fn squad(&self, id: u32) -> Option<&Squad> {
         self.squads().find(|s| s.id == id)
     }
