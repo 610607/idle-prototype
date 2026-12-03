@@ -388,13 +388,23 @@ const termClicks = (...a) => timed('termClicks', () => termClicks_(...a));
 async function termClicks_(job, scene, label) {
   if (quick && job.vp !== 'phone') return;
   const saved = await job.page.evaluate(() => window.__idle?.snapNav?.() ?? null);
-  const targets = await job.page.evaluate(() => window.__audit.termTargets());
-  for (const t of targets) {
+  // 先试就地开卡的，再试会切页的（panel / fly）：切过去再恢复，页面可能重排（比如战报回放从头播、页面滚到当前一条），
+  // 所以恢复以后每个元件都重新量一次位置，量不到（被滚出去了）就跳过。
+  const rank = { card: 0, panel: 1, fly: 2 };
+  const measure = () => job.page.evaluate(() => window.__audit.termTargets());
+  const targets = (await measure()).sort((a, b) => rank[a.open || 'card'] - rank[b.open || 'card']);
+  let moved = false;
+  for (let t of targets) {
     const open = t.open || 'card';
     // 弹层开着时只就地试 card；panel / fly 会切换详情页或收起弹层，在外层页面上试。
     if (open !== 'card' && (await overlays(job)) > 0) continue;
     const k = `${job.vp}|${open}|${t.id.split('.')[0]}|${t.where}`;
     if (termClicked.has(k)) continue;
+    if (moved) {
+      const was = t;
+      t = (await measure()).find((x) => x.id === was.id && (x.open || 'card') === open && x.where === was.where);
+      if (!t) continue;
+    }
     termClicked.add(k);
     if (open === 'card') {
       const before = await job.page.evaluate(() => [...document.querySelectorAll('.term-card')].filter((e) => e.getClientRects().length).length);
@@ -418,6 +428,7 @@ async function termClicks_(job, scene, label) {
       if (saved) {
         await job.page.evaluate(() => window.__idle?.restoreNav?.());
         await pause(job, 50);
+        moved = true;
       }
     } else if (open === 'fly') {
       await job.page.mouse.click(t.x, t.y);
@@ -429,6 +440,7 @@ async function termClicks_(job, scene, label) {
       if (saved) {
         await job.page.evaluate(() => window.__idle?.restoreNav?.());
         await pause(job, 50);
+        moved = true;
       }
     }
   }
