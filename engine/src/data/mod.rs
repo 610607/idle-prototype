@@ -913,6 +913,10 @@ pub struct EquipDef {
     pub icon: String,
     pub rarity: i32,
     pub effects: Vec<Sentence>,
+    /// 带给宿主的技能（可不写）。只作读入：技能读定义表的技能槽（[`defs::EntityDef::skills`]），
+    /// 宿主能用的技能是 `mech::attrs::skills_of`。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    skills: Vec<String>,
     #[serde(default)]
     pub desc: String,
 }
@@ -2222,7 +2226,10 @@ fn load() -> Content {
         facilities.extend(o.facilities.iter().cloned());
     }
     let prof: ProfessionsFile = parse("professions.json");
-    let world: WorldFile = parse("world.json");
+    let mut world: WorldFile = parse("world.json");
+    if let Some(o) = OVERLAY.get() {
+        world.equipment.extend(o.equipment.iter().cloned());
+    }
     // 族的行为规则（第一层）抄到这一族的每个敌人身上。
     for e in &mut enemies {
         if let Some(k) = e
@@ -2281,7 +2288,12 @@ fn load() -> Content {
                     .map(|x| ("facility", defs::of_facility(x, &reactive))),
             )
             .chain(std::iter::once(("building", defs::housing())))
-            .chain(world.equipment.iter().map(|x| ("equip", defs::of_equip(x))))
+            .chain(
+                world
+                    .equipment
+                    .iter()
+                    .map(|x| ("equip", defs::of_equip(x, &reactive))),
+            )
             .chain(doctrines.iter().map(|x| ("doctrine", defs::of_doctrine(x))))
             .chain(
                 world
@@ -2474,7 +2486,9 @@ fn localize(c: &mut Content) {
     // A test overlay's entries are never shown to a player: they go by their id.
     let probe = |id: &str| {
         OVERLAY.get().is_some_and(|o| {
-            o.classes.iter().any(|x| x.id == id) || o.facilities.iter().any(|x| x.id == id)
+            o.classes.iter().any(|x| x.id == id)
+                || o.facilities.iter().any(|x| x.id == id)
+                || o.equipment.iter().any(|x| x.id == id)
         })
     };
     for k in c.classes.values_mut() {
@@ -2532,6 +2546,10 @@ fn localize(c: &mut Content) {
         p.desc = text("policy", &p.id, "desc");
     }
     for e in &mut c.equipment {
+        if probe(&e.id) {
+            e.name = e.id.clone();
+            continue;
+        }
         e.name = text("equip", &e.id, "name");
         e.desc = text("equip", &e.id, "desc");
     }
@@ -2592,6 +2610,8 @@ struct Overlay {
     classes: Vec<ClassDef>,
     #[serde(default)]
     facilities: Vec<FacilityDef>,
+    #[serde(default)]
+    equipment: Vec<EquipDef>,
     /// Extra category tags and effects for a definition (shipped or from this overlay), by id.
     #[serde(default)]
     extras: Vec<OverlayExtra>,
@@ -3107,11 +3127,11 @@ mod tests {
                     .iter()
                     .filter_map(|f| f.fixture.as_ref().map(|x| (f.id.as_str(), &x.skills))),
             )
+            .chain(c.equipment.iter().map(|x| (x.id.as_str(), &x.skills)))
             .collect();
         assert!(!listed.is_empty());
         for (id, old) in listed {
             let d = &c.defs[id];
-            assert!(d.fighter.is_some(), "{id}");
             let slots: Vec<&String> = d.skills().collect();
             assert_eq!(slots, old.iter().collect::<Vec<_>>(), "{id}");
             for slot in d.slots.iter().filter(|s| s.is_skill()) {

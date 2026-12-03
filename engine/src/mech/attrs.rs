@@ -346,12 +346,23 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
 /// in a fitted thing's own slots after it, layer by layer). A skill given twice counts once, where
 /// it first comes.
 pub fn skills_of(probe: &Probe) -> Vec<String> {
+    sourced_skills(probe).into_iter().map(|(s, _)| s).collect()
+}
+
+/// [`skills_of`], each skill with where it first comes from: `None` for its own skill slots, else
+/// the definition of the fitted thing that gives it.
+pub fn sourced_skills<'a>(probe: &Probe<'a>) -> Vec<(String, Option<&'a str>)> {
     let c = content();
-    let mut out: Vec<String> = Vec::new();
-    let defs = std::iter::once(probe.entity()).chain(probe.fitted.iter().filter_map(|x| c.def(x)));
-    for s in defs.flat_map(EntityDef::skills) {
-        if !out.contains(s) {
-            out.push(s.clone());
+    let mut out: Vec<(String, Option<&'a str>)> = Vec::new();
+    let own = probe.entity().skills().map(|s| (s, None));
+    let fitted = probe
+        .fitted
+        .iter()
+        .filter_map(|x| c.def(x).map(|d| (*x, d)))
+        .flat_map(|(x, d)| d.skills().map(move |s| (s, Some(x))));
+    for (s, from) in own.chain(fitted) {
+        if !out.iter().any(|(have, _)| have == s) {
+            out.push((s.clone(), from));
         }
     }
     out

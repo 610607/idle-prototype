@@ -282,6 +282,12 @@ function OpSkills({ o }: { o: OpView }) {
             <div className="row wrap" style={{ gap: 6 }}>
               <RefChip r={s.ref ?? cardRef(g, `skill.${s.id}`, view)} />
               <span className="chip">{s.passive ? t('sheets.op.skill_passive') : t('sheets.op.skill_active')}</span>
+              {s.from && (
+                <span className="small muted row" style={{ gap: 4 }}>
+                  {t('sheets.op.skill_from')}
+                  <RefChip r={s.from} />
+                </span>
+              )}
               <span className="grow" />
               <TagIO reads={s.reads} writes={s.writes} />
             </div>

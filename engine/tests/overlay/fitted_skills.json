@@ -1,0 +1,5 @@
+{
+  "equipment": [
+    {"id": "skill_charm", "icon": "equip-fork", "rarity": 1, "effects": [], "skills": ["baton_strike", "snap_shot"]}
+  ]
+}

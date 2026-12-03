@@ -446,11 +446,12 @@ pub fn housing() -> EntityDef {
     d
 }
 
-pub fn of_equip(e: &EquipDef) -> EntityDef {
+pub fn of_equip(e: &EquipDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     let mut d = EntityDef::new(&e.id, &e.icon, tags(&[cat::EQUIPMENT]));
     d.fitting = Some(Fitting {
         slot: cat::EQUIPMENT.into(),
     });
+    d.slots = skill_slots(&e.skills, reactive);
     d.effects = e.effects.clone();
     d
 }
