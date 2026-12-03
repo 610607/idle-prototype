@@ -58,7 +58,24 @@
 1. 改了引擎的，在 `main` 上重编 WebAssembly 并提交（`npm run wasm`，在 `web/`）。
 2. 多个合并请求碰了同一份基线的，重记并提交，提交说明写清是哪几个合并造成的。
 3. 关联的 issue 改成“待试玩”，留一句“在试玩页的哪里能看到”。
-4. 试玩页由仓库所有者的主会话更新；日报里写明试玩页落后 `main` 几个合并。
+4. 更新试玩页（见下面“试玩页”一节）。发不了的会话在日报里写明试玩页落后 `main` 几个合并。
+
+## 自动关卡
+
+每个合并请求自动查三件事（`scripts/pr_gate.mjs`，自动检查里的 `gate`），不过就拦，报错里写了怎么改：
+
+- 说明里有 `Refs #号` 或 `Closes #号`；那个 issue 开着、不带“等设计者定”、有“区域”标签。
+- 改动的文件落在 issue 的区域之内。文档、文字、参考轨迹和基线、素材注册表算公共的，谁都可以顺带动。确实要动别的区域，给 issue 加上那个区域的标签。
+- 没有提交 `web/src/engine/pkg/`。
+
+## 试玩页
+
+试玩页是一个 claude.ai 的 Artifact：<https://claude.ai/artifact/7Dg8PjaxJvyqdZH4woYrgx>，总是带调试面板。有 Artifact 工具、且用的是仓库所有者账号的会话都能更新：
+
+1. 在最新的 `main` 上跑 `node scripts/trial.mjs`（pkg/ 得是 release 编的）。它把要发的文件编到 `web/dist/trial/`，打印 `file_path`、`root`、`files`。
+2. 用 Artifact 工具列出试玩页现在有哪些文件（`action: list`、`scope: files`）。
+3. 发布：`url` 填上面的地址，`file_path`、`root`、`files` 照第 1 步打印的填；第 2 步列出来、但这次没有的旧文件，在 `files` 里写成 `null` 删掉。`label` 写版本号和提交号。
+4. 只确认了“编得出来”不算试过：发完打开页面看一眼能不能进游戏，报告里写明自己试到哪一步。
 
 ## 固定的两个帖子
 

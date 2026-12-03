@@ -23,6 +23,10 @@ step art node scripts/art.mjs check
 # 提交（和暂存）里的 WebAssembly 必须是 release 编的：检查用的快档编完会在 pkg/ 里留一个 CHECK_BUILD 标记
 # （web/scripts/check_build_mark.mjs），release 编完会删掉它。
 step pkg bash -c 'if git cat-file -e HEAD:web/src/engine/pkg/CHECK_BUILD 2>/dev/null || git diff --cached --name-only | grep -q "pkg/CHECK_BUILD"; then echo "提交或暂存里的 web/src/engine/pkg/ 是检查用快档编的：在 web/ 下跑 npm run wasm 用 release 重编再提交"; exit 1; fi'
+# 检查用的快档 WebAssembly 会盖掉 pkg/ 里提交过的那份：检查前 pkg/ 没有改动的，检查完还原，免得被误提交。
+# 检查前自己用 release 重编过（有改动）的不还原。
+pkg_clean=0
+if [ -z "$(git status --porcelain -- web/src/engine/pkg)" ]; then pkg_clean=1; fi
 if [ "$1" != "web" ]; then
   cd engine || exit 1
   step fmt cargo fmt --check
@@ -41,6 +45,9 @@ step tsc npx tsc --noEmit -p .
 # CHECK_NO_AUDIT=1 时跳过（自动检查里巡检单独跑一个只作参考的任务）。
 if [ -z "$CHECK_NO_AUDIT" ]; then
   step audit node audit/run.mjs --quick
+fi
+if [ $pkg_clean = 1 ]; then
+  (cd .. && git checkout -q -- web/src/engine/pkg && rm -f web/src/engine/pkg/CHECK_BUILD)
 fi
 echo ALLDONE
 exit $fail
