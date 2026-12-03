@@ -594,6 +594,8 @@ impl Engine {
         self.view_json_with(|_, _| {})
     }
 
+    /// `view_json` with the view adjusted by `prepare` before the segments are cut (the session
+    /// digest leaves out derived fields this way).
     pub(super) fn view_json_with(
         &mut self,
         prepare: impl FnOnce(&mut view::View, &GameState),

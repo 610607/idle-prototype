@@ -326,13 +326,17 @@ pub struct TileView {
     pub next_surge: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surge_source: Option<u16>,
-    /// 预报中第一次实际来潮的入场方向；裂隙从本格入场（`here`）。
+    /// 来潮预报 `tide` 里这一格下一场真打（没跳过）的那场从哪边入场；裂隙从本格入场（`here`）。
+    /// 只有现在边界上自己的格子才有；不计入会话的 `view_sha`（`View::for_digest`）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surge_direction: Option<SurgeDirection>,
-    /// 守城时入场：预报中第一次实际来潮会有哪些建筑入场、各给什么。
+    /// 守城时入场：下次来潮打到这一格时，哪几座建筑带着类别标签入场、各给什么（边界上自己的格子
+    /// 才有）。预报里这一格有真打的一场，就是那一场开战时的名单（来潮预演已经把它们算进去）；
+    /// 没有，就按现在的局面算（没告急的格子才有）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub muster: Vec<MusterView>,
-    /// 守城时撑哪几格：预报中，这一格的建筑会入场支援哪些格、给什么（`muster` 反过来读）。
+    /// 守城时撑哪几格：这一格的建筑在来潮打到哪些格子时入场、给什么（`muster` 反过来读：自己那格
+    /// 和四邻里边界上自己的格子，同一类超过上限没轮上的不算）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub holds: Vec<HoldView>,
     pub enemies: Vec<Vec<EnemyBrief>>,
@@ -1066,11 +1070,13 @@ pub struct TideView {
     /// 引用：来潮从哪一格来。
     pub source_ref: Ref,
     pub skipped: bool,
+    /// 这一场开战时入场的建筑（预演里记下的，`muster` 用）。
     #[serde(skip)]
     muster: Vec<crate::mech::state::Muster>,
 }
 
 impl TideView {
+    /// 预报里真打的几场（告急跳过的不算）。
     pub(super) fn attacks(entries: &[Self]) -> impl Iterator<Item = &Self> {
         entries.iter().filter(|e| !e.skipped)
     }
@@ -1655,14 +1661,17 @@ impl View {
         !self.locked.contains(&s)
     }
 
-    pub(super) fn use_legacy_defence_fields(&mut self, state: &GameState) {
+    /// 会话指纹 `view_sha` 用的视图（docs/eval-interface.md）：去掉 `surge_direction`，`muster` 和
+    /// `holds` 按现在的局面重算（边界上自己的、没告急的格子），和它们改读来潮预报以前一样。这几项
+    /// 都从视图里已有的局面和预报 `tide` 推得出来，不多带信息；这样以前录的会话照样对得上。
+    pub(super) fn for_digest(&mut self, state: &GameState) {
         if self.tiles.is_empty() {
             return;
         }
         let calc = economy::calc(state);
         for tile in &mut self.tiles {
             tile.surge_direction = None;
-            tile.muster = if tile.border && tile.owned && !tile.alert {
+            tile.muster = if tile.border && !tile.alert {
                 muster_view(&crate::mech::field::muster(state, &calc, tile.i))
             } else {
                 vec![]
@@ -2557,8 +2566,15 @@ pub fn build(
                 danger_pct: if t.revealed { t.danger() / 100 } else { 100 },
                 next_surge,
                 surge_source,
-                surge_direction: attack.and_then(|x| SurgeDirection::from_source(i, x.source)),
-                muster: attack.map_or_else(Vec::new, |x| muster_view(&x.muster)),
+                surge_direction: attack
+                    .filter(|_| is_border)
+                    .and_then(|x| SurgeDirection::from_source(i, x.source)),
+                muster: match attack {
+                    _ if !is_border => vec![],
+                    Some(x) => muster_view(&x.muster),
+                    None if alert => vec![],
+                    None => muster_view(&crate::mech::field::muster(state, &calc, i)),
+                },
                 holds: vec![],
                 enemies: if t.revealed && !cy.is_owned(i) {
                     t.waves

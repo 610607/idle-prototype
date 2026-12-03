@@ -901,6 +901,7 @@
   "tile.defense.entry.west": "西侧",
   "tile.defense.entry.here": "本格",
   "tile.defense.muster_none": "这次来潮没有建筑入场支援。",
+  "tile.defense.muster_none_now": "这一格和四邻没有正在用的建筑，来潮打到这里时没有建筑入场。",
   "tile.build.defend": "守城时",
   "tile.build.defend_reach": "盖在这里，守城时撑这几格边界：",
   "tile.tags.defend": "守城时：",

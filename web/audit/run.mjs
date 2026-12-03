@@ -588,23 +588,22 @@ async function walkScene(scene, vp) {
     if (scene === 'tide_entry') {
       const mismatch = (text) => findings.push({ check: 'error', kind: 'surge-entry', scene, vp: job.vp, text });
       const tile = await page.evaluate(() => window.__idle.view().tiles.find((x) => x.surge_direction && x.muster?.length)?.i);
-      if (tile === undefined) {
-        mismatch('守城入场场景没有预报支援');
-        return;
+      if (tile === undefined) mismatch('守城入场场景没有预报支援');
+      else {
+        await page.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), tile);
+        await settle(job, 60);
+        const marks = await page.evaluate((i) => {
+          const v = window.__idle.view().tiles[i];
+          const direction = document.querySelector('[data-surge-entry]')?.getAttribute('data-surge-entry');
+          const support = [...document.querySelectorAll('[data-surge-support]')].map((e) => Number(e.getAttribute('data-surge-support')));
+          return direction === v.surge_direction && support.join() === [...new Set(v.muster.map((m) => m.tile))].join();
+        }, tile);
+        if (!marks) mismatch('棋盘守城标记与引擎预报不一致');
+        await page.locator('.bar-plus').click();
+        await pause(job, 80);
+        if (!(await page.locator('.surge-entry .tile-chip').count())) mismatch('地块面板未显示入场来处');
+        await home(job);
       }
-      await page.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), tile);
-      await settle(job, 60);
-      const marks = await page.evaluate((i) => {
-        const v = window.__idle.view().tiles[i];
-        const direction = document.querySelector('[data-surge-entry]')?.getAttribute('data-surge-entry');
-        const support = [...document.querySelectorAll('[data-surge-support]')].map((e) => Number(e.getAttribute('data-surge-support')));
-        return direction === v.surge_direction && support.join() === [...new Set(v.muster.map((m) => m.tile))].join();
-      }, tile);
-      if (!marks) mismatch('棋盘守城标记与引擎预报不一致');
-      await page.locator('.bar-plus').click();
-      await pause(job, 80);
-      if (!(await page.locator('.surge-entry .tile-chip').count())) mismatch('地块面板未显示入场来处');
-      await home(job);
     }
 
     // 敌格：行动栏、规划栏（同时来两条横幅）、出击后的提示条

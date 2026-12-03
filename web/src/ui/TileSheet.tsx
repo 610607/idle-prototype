@@ -91,7 +91,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
         {defense ? (
           <DefenseBlock t={t} />
-        ) : t.surge_direction ? (
+        ) : t.surge_direction || (t.border && t.owned && !t.alert) ? (
           <Section title={tr('tile.defense.title')} icon="garrison" tone="hazard">
             <MusterLine t={t} />
           </Section>
@@ -148,11 +148,19 @@ function Status({ t }: { t: TileView }) {
       }),
     ]);
   }
-  const attack = view.tide.find((e) => e.tile === t.i && !e.skipped);
+  // 预报里这一格有真打的一场就读那一场；预报里没有这一格（超出预报的时长，或来潮还没解锁）时按排期算。
+  const forecast = view.tide.filter((e) => e.tile === t.i);
+  const attack = forecast.find((e) => !e.skipped);
   if (attack)
     items.push([
       tr('tile.status.next_surge'),
       tn('tile.status.next_surge_value', { in: fmtIn(attack.t - now), from: <TileLink r={attack.source_ref} tile={attack.source} /> }),
+      'word.surge',
+    ]);
+  else if (t.next_surge !== undefined && !forecast.length)
+    items.push([
+      tr('tile.status.next_surge'),
+      tn('tile.status.next_surge_value', { in: fmtIn(t.next_surge - now), from: <TileLink tile={t.surge_source ?? 0} /> }),
       'word.surge',
     ]);
   if (t.squads.length)
@@ -535,17 +543,20 @@ const MUSTER_GROUPS = [
 function MusterLine({ t }: { t: TileView }) {
   const { view } = useCtx();
   const g = useGlossary();
+  // 预报里这一格有真打的一场：写从哪边入场，名单是那一场开战时的；没有就按现在的局面（告急的格子没有）。
   const direction = t.surge_direction;
-  const attack = view.tide.find((e) => e.tile === t.i && !e.skipped);
-  if (!direction || !attack) return null;
+  const attack = direction ? view.tide.find((e) => e.tile === t.i && !e.skipped) : undefined;
+  if (!attack && (!t.owned || t.alert)) return null;
   const muster = t.muster ?? [];
   return (
     <div className="muster" style={{ marginBottom: 8 }}>
-      <div className="row surge-entry small">
-        <span className="muted">{tr('tile.defense.entry')}</span>
-        <span>{tr(`tile.defense.entry.${direction}`)}</span>
-        <TileLink r={attack.source_ref} tile={attack.source} />
-      </div>
+      {direction && attack ? (
+        <div className="row surge-entry small">
+          <span className="muted">{tr('tile.defense.entry')}</span>
+          <span>{tr(`tile.defense.entry.${direction}`)}</span>
+          <TileLink r={attack.source_ref} tile={attack.source} />
+        </div>
+      ) : null}
       <Term id="at.defend">
         <span className="small muted">{tr('tile.defense.muster')}</span>
       </Term>
@@ -569,7 +580,7 @@ function MusterLine({ t }: { t: TileView }) {
           );
         })
       ) : (
-        <div className="small faint">{tr('tile.defense.muster_none')}</div>
+        <div className="small faint">{tr(attack ? 'tile.defense.muster_none' : 'tile.defense.muster_none_now')}</div>
       )}
     </div>
   );

@@ -342,10 +342,11 @@ pub fn save_digest(save: &str) -> String {
     crate::kernel::hash::fnv64(save.as_bytes())
 }
 
-/// The `view_sha` of final.json: hash of the plain view, before presentation segments are added.
+/// The `view_sha` of final.json: hash of the plain view, before presentation segments are added,
+/// without the fields derived from the tide forecast (`View::for_digest`).
 pub fn view_digest(e: &mut Engine) -> String {
     let mut v = e.view();
-    v.use_legacy_defence_fields(&e.state);
+    v.for_digest(&e.state);
     crate::kernel::hash::fnv64(&serde_json::to_vec(&v).unwrap())
 }
 
@@ -358,7 +359,7 @@ pub fn view_digest_matches(e: &mut Engine, recorded: &str, plain: &str) -> bool 
         return true;
     }
     [
-        e.view_json_with(|v, state| v.use_legacy_defence_fields(state)),
+        e.view_json_with(|v, state| v.for_digest(state)),
         e.view_json(),
     ]
     .iter()

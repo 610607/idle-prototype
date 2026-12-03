@@ -542,15 +542,14 @@ mod tests {
         }
         let target = idle_engine::data::scene::parse_label("E10").unwrap();
         e.state.cycle.build(target, "streetlamp");
+        // 全告急：现在的局面里没有建筑入场；预报里来潮那时已经不告急，有建筑入场、有入场方向。
         let json = e.view_json();
         let mut old: serde_json::Value = serde_json::from_str(&json).unwrap();
         let mut removed = 0;
         let mut support_removed = 0;
         for tile in old["tiles"].as_array_mut().unwrap() {
             let tile = tile.as_object_mut().unwrap();
-            if tile.remove("surge_direction").is_some() {
-                removed += 1;
-            }
+            removed += usize::from(tile.remove("surge_direction").is_some());
             support_removed += usize::from(tile.remove("muster").is_some());
             support_removed += usize::from(tile.remove("holds").is_some());
         }
