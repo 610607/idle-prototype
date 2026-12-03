@@ -9,6 +9,7 @@ import { RoutineMarks, useRoutine } from './Routine';
 import { awayWith, lineupNote, lineupOf, PendingLine, squadSize } from './Team';
 import { cardRef, districtRef, opRef, PassedLine, RefChip, resRef, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
+import { Portrait } from './Portrait';
 
 function CondNode({ c }: { c: Cond }): ReactNode {
   switch (c.t) {
@@ -78,7 +79,7 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
     <Page title={o.name} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
       <div className={`op-hero rar-${o.rarity}`}>
         <div className={'op-hero-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
-          <Icon id={o.icon} size={96} />
+          <Portrait op={o} size={96} />
           {o.locked ? (
             <span className="op-card-lock">
               <Icon id="lock" size={16} />

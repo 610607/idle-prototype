@@ -8,6 +8,7 @@ import { HealButton, HpBar, OpRow } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { cardRef, DiagnosisLine, opRef, PassedLine, ReactionChip, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
+import { Portrait } from './Portrait';
 
 let shownSquad: number | null = null;
 
@@ -351,7 +352,7 @@ function Formation({ s, members, canAdd }: { s: SquadView; members: OpView[]; ca
                 title={m.status}
               >
                 <span className={'niche-art' + (m.side === 'otherworld' ? ' otherworld' : '')}>
-                  <Icon id={m.icon} size={48} />
+                  <Portrait op={m} size={48} />
                 </span>
                 <span className="niche-name ellipsis">{m.name}</span>
                 <span className={'niche-hp ' + (h.down || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good')} aria-hidden>
@@ -451,7 +452,7 @@ export function OpCard({
         title={o.status}
       >
         <span className={'op-card-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
-          <Icon id={o.icon} size={48} />
+          <Portrait op={o} size={48} />
           {ci && ci !== o.icon ? (
             <span className="op-card-class" title={o.class_name}>
               <Icon id={ci} size={16} />

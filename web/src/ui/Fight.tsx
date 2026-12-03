@@ -11,8 +11,9 @@ import { fx, reducedMotion } from './Fx';
 import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
 import { reactionRows } from './Floats';
 import { heldTags, noteSeen, revealed, useGlossary } from './Term';
-import { iso } from './iso';
-import { Diamond, EnemyPiece } from './IsoPieces';
+import { artFor, iso } from './iso';
+import { Diamond, EnemyPiece, Px } from './IsoPieces';
+import { enemyBust, squadBust } from './Portrait';
 
 // The board's isometric grid (iso.ts): a point is a tile's centre on its top face.
 type Pt = [number, number];
@@ -359,8 +360,10 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
       if (!g.fight) continue;
       const { tile, outcome, report, play } = g.fight;
       const [cx, cy] = center(tile);
-      const icon = view.tiles[tile]?.enemies[0]?.[0]?.icon;
-      if (!icon) continue;
+      const enemy = view.tiles[tile]?.enemies[0]?.[0];
+      if (!enemy) continue;
+      const { icon } = enemy;
+      const bust = enemyBust(enemy.ref?.id ?? enemy.id);
       const won = outcome === 'victory';
       if (won && t >= g.t1) {
         const p = (t - g.t1) / BREAK_SECS;
@@ -391,10 +394,10 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
         tile,
         <g key={'tok' + tile} data-piece-seat={`${cx},${cy}`} data-piece-label={view.tiles[tile]?.label ?? String(tile)} transform={jolt ? `translate(${jolt} 0)` : undefined}>
           <g className={t >= g.t0 && t < g.t1 && !calm && !held ? 'fx-token fighting' : 'fx-token'}>
-            <EnemyPiece icon={icon} cx={cx} cy={cy} />
+            <EnemyPiece icon={icon} bust={bust} cx={cx} cy={cy} />
             {/* a hit, and a reaction holding still, light the enemy up */}
-            {hit > 0 && !calm ? <g className="fx-lit" opacity={0.6 * hit}><EnemyPiece icon={icon} cx={cx} cy={cy} /></g> : null}
-            {held ? <g className="fx-lit" opacity={0.85}><EnemyPiece icon={icon} cx={cx} cy={cy} /></g> : null}
+            {hit > 0 && !calm ? <g className="fx-lit" opacity={0.6 * hit}><EnemyPiece icon={icon} bust={bust} cx={cx} cy={cy} /></g> : null}
+            {held ? <g className="fx-lit" opacity={0.85}><EnemyPiece icon={icon} bust={bust} cx={cx} cy={cy} /></g> : null}
           </g>
         </g>,
       );
@@ -563,10 +566,12 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     if (shake && !calm) x += Math.sin(t * 70) * 2.5;
     x = Math.round(x);
     y = Math.round(y);
+    const bust = squadBust(view.operatives.find((o) => o.id === s.members[0]));
+    const marker = bust && artFor(bust);
     out.push(
       <g key={'m' + s.id} pointerEvents="none" className="fx-marker" data-piece-seat={`${x},${y}`} data-piece-label={s.name}>
         <rect x={x - 8} y={y - 8} width={16} height={16} fill="var(--map-token)" stroke={color} strokeWidth={2} />
-        <BoardIcon id="squad" x={x} y={y} size={12} />
+        {marker ? <Px url={marker.url} x={x - marker.w / 2} y={y + 6 - marker.h} w={marker.w} h={marker.h} /> : <BoardIcon id="squad" x={x} y={y} size={12} />}
         {allyHp !== null ? (
           <>
             <rect x={x - 7} y={y + 8} width={14} height={4} fill="var(--sunk)" />
