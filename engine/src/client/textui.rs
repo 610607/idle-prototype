@@ -1336,7 +1336,11 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         );
     }
     if !v.depot_refs.is_empty() {
-        let names: Vec<String> = v.depot_refs.iter().map(|d| d.name.clone()).collect();
+        let names: Vec<String> = v
+            .depot_refs
+            .iter()
+            .map(|d| RefKind::Facility.mark(&d.id, &d.name))
+            .collect();
         line(
             &mut o,
             t!("cli.board.depot", list = names.join(&t!("cli.sep.comma"))),

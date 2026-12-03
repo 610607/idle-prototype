@@ -781,6 +781,31 @@ mod tests {
         assert!(out["text_segs"].is_array());
     }
 
+    #[test]
+    fn board_depot_mentions_the_stored_facility() {
+        use crate::client::textui;
+
+        let mut e = Engine::scene("chapter3_eve", textui::T0, "test").unwrap();
+        let tile = board::all().find(|i| board::label(*i) == "G9").unwrap();
+        e.command(&Command::StoreBuilding { tile }).unwrap();
+        let opts = textui::Options::default();
+        let plain = textui::board(&mut e, textui::T0 - 1, &opts);
+        let marked = crate::l10n::with_refs(|| textui::board(&mut e, textui::T0 - 1, &opts));
+        assert_eq!(crate::l10n::plain(&marked), plain);
+        let depot = t!(
+            "cli.board.depot",
+            list = crate::l10n::name("facility", "market").render()
+        );
+        let row = marked
+            .lines()
+            .find(|line| crate::l10n::plain(line) == depot)
+            .unwrap();
+        assert!(segs(&e.state, row, &mut Vec::new()).iter().any(|seg| seg
+            .r
+            .as_ref()
+            .is_some_and(|r| r.term == RefKind::Facility.term("market"))));
+    }
+
     /// (a) Every reference in the view, the glossary and the kept battle reports is a card of
     /// the glossary; every mention in a sentence resolves. (c) A sentence's segments join back
     /// into its plain text, and the JSON read-out's texts are the plain view's word for word.
