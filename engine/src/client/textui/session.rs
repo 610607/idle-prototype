@@ -31,7 +31,7 @@ use std::path::Path;
 
 /// Protocol version (manifest and observations). Bump it on incompatible changes to observations,
 /// actions or the directory, and say what changed in docs/eval-interface.md.
-pub const PROTOCOL: u32 = 2;
+pub const PROTOCOL: u32 = 3;
 /// Scores are whole numbers in this range, higher is better.
 pub const SCORE_MIN: i64 = 1;
 pub const SCORE_MAX: i64 = 5;
