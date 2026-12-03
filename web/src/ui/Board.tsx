@@ -769,11 +769,12 @@ export function Board() {
                 return n?.owned ? null : <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />;
               })
             : null}
-        {/* picked district (in the district lens or when its sheet is open): bone-white outer outline */}
-        {district !== null && x.owned && x.district === district
+        {/* picked district (in the district lens or when its sheet is open): bone-white outer outline
+            round the whole district, the tiles we do not hold yet included */}
+        {district !== null && x.district === district
           ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
               const n = neighbour(tiles, x.i, side);
-              return n?.owned && n.district === district ? null : <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />;
+              return n?.district === district ? null : <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />;
             })
           : null}
         {held.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
