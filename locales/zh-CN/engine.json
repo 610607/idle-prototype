@@ -87,7 +87,6 @@
   "err.same_facility": "已经是这种设施",
   "err.not_enough_materials": "材料不够",
   "err.shortfall": "还缺 {list}",
-  "err.shortfall_label": "还缺",
   "err.shortfall_item": "{n} {name}",
   "err.shortfall_sep": "、",
   "err.no_alert": "这格没有告急",
