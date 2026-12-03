@@ -21,6 +21,12 @@ fn every_combat_entry_has_a_price() {
     for d in &c.doctrines {
         want.insert(d.id.clone(), "doctrine");
     }
+    // Whatever can both fight and be fitted is priced riding in a slot (by interface, not id).
+    for d in c.defs.values() {
+        if d.fighter.is_some() && d.fitting.is_some() {
+            want.insert(d.id.clone(), "rider");
+        }
+    }
     let mut problems = Vec::new();
     for (id, kind) in &want {
         match card.get(id).and_then(|p| p["kind"].as_str()) {

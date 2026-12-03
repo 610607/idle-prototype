@@ -217,7 +217,13 @@ impl<'a> Battle<'a> {
                 let family = e
                     .family
                     .is_none_or(|f| ev.tag.is_some_and(|t| t.family() == f));
-                return Some((tag && reached && family) as i32);
+                let on = e.on.is_none_or(|w| match w {
+                    crate::data::condition::EventOn::Own => ev.on == Some(own),
+                    crate::data::condition::EventOn::Host => {
+                        ev.on.is_some() && ev.on == self.units[own].host
+                    }
+                });
+                return Some((tag && reached && family && on) as i32);
             }
             // Events are counted on the map, not in a battle.
             Leaf::Count(_) => return None,

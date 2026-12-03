@@ -92,6 +92,10 @@ pub struct OpSpec {
     /// 编进第几支小队（从 0 数，按小队的顺序；不够的会补上）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub squad: Option<usize>,
+    /// 装到名单上第几个人身上（从 0 数，按名单顺序：`crew` 在前、`recruits` 在后；那个人
+    /// 要先放好），和玩家的“装到别人身上”同一个入口。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rides: Option<usize>,
     /// 在小队队列里站哪一格（`{"row": "back", "column": 0}`，列从 0 数）；不写就是默认摆法
     /// （职业的排）。格上已经有人就两人换位。要在小队里。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -375,6 +379,7 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../scenes/low_medicine.json"),
     ),
     ("midgame", include_str!("../../scenes/midgame.json")),
+    ("moth_rider", include_str!("../../scenes/moth_rider.json")),
     (
         "reaction_squad",
         include_str!("../../scenes/reaction_squad.json"),

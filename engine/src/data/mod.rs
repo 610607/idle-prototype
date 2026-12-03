@@ -599,6 +599,9 @@ pub struct ClassDef {
     /// 类别标签（定义的 `tags`，比如活体 `living`），除了队员和阵营以外的。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// 可装配（`{}`）：写了它，这个职业的人也能装进别人的装备槽（`Cycle::ride`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fitting: Option<defs::Fitting>,
     pub row: Row,
     pub base: BaseStats,
     pub atk_stat: Stat,
@@ -2863,6 +2866,15 @@ pub fn validate() -> Vec<String> {
                 }
             )
         });
+        for o in &s.then {
+            if let verb::Outcome::Transfer { tag: Some(t), .. } = o {
+                if t.def().backed_by.is_some() {
+                    errs.push(format!(
+                        "{id}: {t:?} follows a gauge, it is not transferred"
+                    ));
+                }
+            }
+        }
         if excess && s.when != When::TagOverflow {
             errs.push(format!(
                 "{id}: `transfer` of the `excess` goes with `when: tag_overflow`"

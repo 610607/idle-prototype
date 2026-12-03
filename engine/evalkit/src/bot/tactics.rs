@@ -129,6 +129,7 @@ impl Bot {
         if self.every(LINEUP_EVERY) {
             self.lineup(e);
             self.arrange(e);
+            self.fit_riders(e);
             self.equip(e);
         }
         if self.every(TACTICS_EVERY) {
@@ -202,6 +203,75 @@ impl Bot {
             if let Some((_, op, slot)) = pick {
                 let _ = self.act(e, &Command::Arrange { squad, op, slot });
             }
+        }
+    }
+
+    /// 装到别人身上: someone idle who can both fight and be fitted (by interface) goes into the
+    /// slot of the squad member at home where the preview improves most, if it does anywhere.
+    /// (Standing in the lineup by itself is `lineup`'s swap, like anyone.)
+    fn fit_riders(&mut self, e: &mut Engine) {
+        let pick = {
+            let st = &e.state;
+            let c = idle_engine::data::content();
+            let riders: Vec<&Operative> = st
+                .cycle
+                .idle_operatives()
+                .filter(|o| !o.fighter().down)
+                .filter(|o| {
+                    c.def(o.class())
+                        .is_some_and(|d| d.fighter.is_some() && d.fitting.is_some())
+                })
+                .collect();
+            let mut best: Option<(Score, u32, u32)> = None;
+            for (squad, members, tiles) in squads(st) {
+                if riders.is_empty() || st.cycle.squad(squad).is_none_or(|s| s.trip.is_some()) {
+                    continue;
+                }
+                let specs = |with: Option<(usize, &Operative)>| -> Vec<UnitSpec> {
+                    members
+                        .iter()
+                        .enumerate()
+                        .map(|(k, o)| {
+                            let mut u = operative::fielded(&st.cycle, o);
+                            if let Some((_, r)) = with.filter(|(h, _)| *h == k) {
+                                u.fitted = vec![operative::spec(r, None)];
+                            }
+                            u
+                        })
+                        .collect()
+                };
+                let run = |members: &[UnitSpec]| -> Score {
+                    tiles.iter().fold((0, 0), |(w, l), t| {
+                        let s =
+                            power::sample(&routes::route_battle(st, members, *t, false), ring(*t));
+                        (w + s.won as usize, l + (s.left * 1000.0).round() as i64)
+                    })
+                };
+                let base = run(&specs(None));
+                for (k, host) in members.iter().enumerate() {
+                    // Only an empty slot: nothing worn is taken off for it.
+                    if st.cycle.worn(host).is_some() {
+                        continue;
+                    }
+                    let host_def = c.def(host.class());
+                    for r in &riders {
+                        let takes = host_def
+                            .zip(c.def(r.class()))
+                            .is_some_and(|(h, x)| h.takes_gear(x));
+                        if !takes {
+                            continue;
+                        }
+                        let sc = run(&specs(Some((k, r))));
+                        if sc > base && best.as_ref().is_none_or(|b| sc > b.0) {
+                            best = Some((sc, host.id.0, r.id.0));
+                        }
+                    }
+                }
+            }
+            best
+        };
+        if let Some((_, host, op)) = pick {
+            let _ = self.act(e, &Command::Fit { host, op });
         }
     }
 

@@ -1,0 +1,14 @@
+{
+  "_doc": "A lantern moth rides in the vanguard's gear slot (it can stand in the lineup too): it gives its host its glow, fights from the slot on its own points and takes erosion off its host when it is hit. The squad's route runs to I6.",
+  "seed": 0,
+  "elapsed_hours": 4,
+  "own": ["H7", "I7", "I8"],
+  "crew": [
+    { "class": "vanguard", "rarity": 1, "squad": 0 },
+    { "class": "marksman", "rarity": 1, "squad": 0 },
+    { "class": "occultist", "rarity": 1, "squad": 0 },
+    { "class": "lantern_moth", "rarity": 1, "rides": 0 }
+  ],
+  "squads": [{ "anchors": ["I6"] }],
+  "resources": { "scrap": 150, "parts": 20, "medicine": 30 }
+}

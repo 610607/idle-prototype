@@ -44,6 +44,8 @@
     {"id":"icon/check","kind":"icon","status":"ready","spec":"16x16","file":"icons/pixel/check.txt"},
     {"id":"icon/chevron-right","kind":"icon","status":"ready","spec":"16x16","file":"icons/pixel/chevron-right.txt"},
     {"id":"icon/class-echo","kind":"icon","status":"placeholder","spec":"16x16","file":"icons/pixel/class-echo.txt","wants":"按“界城”方向用立体像素的做法翻新（像反应图标那样）：现在是旧的“民防 × 锈蚀”风格","used_in":"界面各处的 16 像素图标","source":"docs/art-style.md 第八节"},
+    {"id":"icon/class-moth","kind":"icon","status":"placeholder","spec":"16x16","file":"icons/pixel/class-moth.txt","wants":"灯蛾：一只翅上带光斑的小蛾，能装在人身上；现在是雾行者图标的副本","used_in":"职业灯蛾的图标（队员卡、胸像缺图时）","source":"docs/design-v2-tag-flow.md 第 6 节"},
+    {"id":"icon/skill-filter","kind":"icon","status":"placeholder","spec":"16x16","file":"icons/pixel/skill-filter.txt","wants":"滤蚀：把宿主身上的侵蚀吸过来；现在是雾步图标的副本","used_in":"技能滤蚀的图标","source":"docs/design-v2-tag-flow.md 第 5.5 节"},
     {"id":"icon/class-fogman","kind":"icon","status":"placeholder","spec":"16x16","file":"icons/pixel/class-fogman.txt","wants":"按“界城”方向用立体像素的做法翻新（像反应图标那样）：现在是旧的“民防 × 锈蚀”风格","used_in":"界面各处的 16 像素图标","source":"docs/art-style.md 第八节"},
     {"id":"icon/class-glass","kind":"icon","status":"placeholder","spec":"16x16","file":"icons/pixel/class-glass.txt","wants":"按“界城”方向用立体像素的做法翻新（像反应图标那样）：现在是旧的“民防 × 锈蚀”风格","used_in":"界面各处的 16 像素图标","source":"docs/art-style.md 第八节"},
     {"id":"icon/class-marksman","kind":"icon","status":"placeholder","spec":"16x16","file":"icons/pixel/class-marksman.txt","wants":"按“界城”方向用立体像素的做法翻新（像反应图标那样）：现在是旧的“民防 × 锈蚀”风格","used_in":"界面各处的 16 像素图标","source":"docs/art-style.md 第八节"},

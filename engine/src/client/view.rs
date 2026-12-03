@@ -216,6 +216,9 @@ pub struct OpView {
     pub health: HealthView,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub equipment: Option<ItemView>,
+    /// 引用：装在它槽里的人（能出战又能装配的，`Cycle::ride`）。没有就不输出。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub riders: Vec<Ref>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special: Option<String>,
     /// 引用：特别队员（是的话）。
@@ -269,8 +272,13 @@ pub fn given_view(state: &GameState, id: crate::kernel::entity::EntityId) -> Vec
         .into_iter()
         .map(|c| {
             let def = state.cycle.def_of(c.from);
+            // A person gives as who they are; a thing as its kind.
+            let from = match state.cycle.operative(c.from.0) {
+                Some(o) => refs::get(state, RefKind::Op, o.id.0),
+                None => refs::of_def(def).unwrap_or_else(|| refs::of(RefKind::Equip, def)),
+            };
             let mut v = GivenView {
-                from: refs::of_def(def).unwrap_or_else(|| refs::of(RefKind::Equip, def)),
+                from,
                 way: match c.dir {
                     Dir::Below => "below",
                     Dir::Above => "above",
@@ -2065,7 +2073,18 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
             need: x.need,
         })
         .collect();
-    let equipment = state.cycle.equipment(op).map(item_view);
+    // Someone riding in the slot is shown as who they are (`riders`), not as an item.
+    let riders: Vec<Ref> = state
+        .cycle
+        .riders(op)
+        .into_iter()
+        .map(|r| refs::get(state, RefKind::Op, r))
+        .collect();
+    let equipment = state
+        .cycle
+        .equipment(op)
+        .filter(|_| riders.is_empty())
+        .map(item_view);
     let mut reads: Vec<Tag> = Vec::new();
     let mut writes: Vec<Tag> = Vec::new();
     for t in &traits {
@@ -2135,6 +2154,7 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         status,
         health,
         equipment,
+        riders,
         special: op.persona().special.clone(),
         locked: op.persona().locked,
         carry_cap: if op.persona().special.is_some() {
