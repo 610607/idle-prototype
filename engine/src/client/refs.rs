@@ -601,6 +601,59 @@ mod tests {
         assert_eq!(e.save(), plain.save());
     }
 
+    /// The kinds of the references in a refused command's `error_segs`, in order.
+    fn refused_refs(e: &mut Engine, cmd: &Command) -> Vec<String> {
+        let err = e.command(cmd).unwrap_err();
+        let j = e.command_json(&serde_json::to_string(cmd).unwrap());
+        let ack = checked_output(e, &j, serde_json::json!({"ok": false, "error": err}));
+        ack["error_segs"]
+            .as_array()
+            .map(|a| {
+                let kinds = a.iter().filter_map(|s| s["ref"]["kind"].as_str());
+                kinds.map(str::to_string).collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// 被拒的理由里提到的队员、小队、职业都带引用（issue 23）：在外的人不能驻守，街区的某个职业
+    /// 在岗不够带不出新人。
+    #[test]
+    fn refusals_name_people_squads_and_professions_with_references() {
+        let mut e = Engine::scene("squad_swap", 1_700_000_000, "test").unwrap();
+        let squad = e.state.cycle.squad_at(0).id;
+        let op = e.state.cycle.members(squad).next().unwrap();
+        let tile = board::all().find(|i| e.state.cycle.is_owned(*i)).unwrap();
+        let garrison = Command::Garrison {
+            op,
+            tile: Some(tile),
+        };
+        assert_eq!(refused_refs(&mut e, &garrison), ["op", "squad"]);
+
+        let mut e = Engine::scene("midgame", 1_700_000_000, "test").unwrap();
+        e.state.org.cycles = 1;
+        let calc = crate::mech::economy::calc(&e.state);
+        let (district, profession) = calc
+            .districts
+            .iter()
+            .filter(|d| d.owned > 0)
+            .find_map(|d| {
+                let short = crate::data::content()
+                    .professions
+                    .iter()
+                    .find(|p| !crate::mech::economy::customize_enough(d, &p.id))?;
+                Some((d.id, short.id.clone()))
+            })
+            .expect("a profession short of workers somewhere");
+        let customize = Command::Customize {
+            district,
+            profession,
+            class: None,
+            lock: None,
+            rarity: None,
+        };
+        assert_eq!(refused_refs(&mut e, &customize), ["profession"]);
+    }
+
     #[test]
     fn session_observation_has_segments_but_plain_board_is_unchanged() {
         use crate::client::textui::{self, session};
