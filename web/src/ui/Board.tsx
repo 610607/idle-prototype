@@ -97,13 +97,18 @@ const BODY = { half: 20, up: 42, down: 4 };
  *  picks that tile, even under the piece in front of it. */
 const GROUND_CORE = 8;
 
+/** Colour `k` (`#rrggbb`) of the district palette `content.district_colors`, which is never empty
+ *  (the engine refuses content without one: `data::district_colors_check`). */
+function paletteHex(game: Game, k: number): string {
+  const colors = game.content.district_colors;
+  return colors[k % colors.length]!.rgb;
+}
+
 /** A district's main colour (`#rrggbb`) from `content.district_colors` (docs/design-v2-ui.md §十二.4). */
 export function districtHex(game: Game, view: View, id: number | undefined): string | undefined {
   if (id === undefined) return undefined;
   const d = view.districts.find((x) => x.id === id);
-  const colors = game.content.district_colors;
-  if (!colors.length) return undefined;
-  return colors[(d?.color ?? id) % colors.length]?.rgb;
+  return paletteHex(game, d?.color ?? id);
 }
 
 /** Board colours, all CSS variables from style.css. */
@@ -1159,11 +1164,13 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
   // Only what this map can show: no surges, garrisons or rifts before their systems open.
   const threat = !!view.threat;
   const rifts = view.tiles.some((x) => x.terrain === 'rift' && (x.revealed || x.owned));
+  // Sample colours from the palette: a district of ours (else the first), and for the one across
+  // a seam the palette colour two places on.
   const ownDist = view.districts.find((d) => d.owned > 0) ?? view.districts[0];
-  const sampleHex = game.content.district_colors[ownDist?.color ?? 0]?.rgb ?? '#4fae6a';
+  const sampleHex = paletteHex(game, ownDist?.color ?? 0);
   const sampleWash = mixHex('--map-ground', sampleHex, lens ? 0.55 : 0.35);
   const sampleEdge = shadeHex(sampleHex, 0.88);
-  const altHex = game.content.district_colors[((ownDist?.color ?? 0) + 2) % Math.max(1, game.content.district_colors.length)]?.rgb ?? '#3f8ef2';
+  const altHex = paletteHex(game, (ownDist?.color ?? 0) + 2);
   const altWash = mixHex('--map-ground', altHex, 0.55);
   const foeGround = mixHex('--map-ground', '--rift-dk', 0.55);
   const row = (swatch: React.ReactNode, text: React.ReactNode) => (
