@@ -148,6 +148,13 @@ pub struct Diagnosis {
 }
 
 impl Diagnosis {
+    pub(crate) fn for_event(
+        state: &crate::mech::state::GameState,
+        event: &crate::mech::state::Event,
+    ) -> Option<Self> {
+        Some(Self::of(state, event.tile?, event.trouble.as_ref()?))
+    }
+
     pub fn of(
         state: &crate::mech::state::GameState,
         tile: u16,
@@ -610,7 +617,25 @@ impl Engine {
 
     /// A kept report by id, as JSON (`null` when there is none).
     pub fn report_json(&self, id: u32) -> String {
-        self.json(|e| e.report(id).cloned())
+        #[derive(Serialize)]
+        struct ReportView<'a> {
+            #[serde(flatten)]
+            report: &'a BattleReport,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            diagnosis: Option<Diagnosis>,
+        }
+
+        refs::json(&self.state, || {
+            let report = self.report(id)?;
+            let diagnosis = self
+                .state
+                .events
+                .iter()
+                .rev()
+                .find(|ev| ev.report == Some(id))
+                .and_then(|ev| Diagnosis::for_event(&self.state, ev));
+            Some(ReportView { report, diagnosis })
+        })
     }
 
     /// The glossary as JSON.

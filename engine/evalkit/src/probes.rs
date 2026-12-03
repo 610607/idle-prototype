@@ -377,6 +377,7 @@ struct Fights {
     surges: u32,
     mustered: u32,
     muster_reactions: u32,
+    surge_troubles: BTreeMap<&'static str, u32>,
 }
 
 impl Fights {
@@ -416,11 +417,15 @@ impl Fights {
                     held,
                     muster,
                     muster_reactions,
+                    trouble,
                     ..
                 } => {
                     self.surges += 1;
                     self.mustered += muster;
                     self.muster_reactions += muster_reactions;
+                    if let Some(k) = trouble {
+                        *self.surge_troubles.entry(k).or_default() += 1;
+                    }
                     if ring(tile) <= deepest - 2 {
                         self.inside.add(held);
                     } else {
@@ -487,6 +492,10 @@ impl Fights {
             "defend.reactions.per_surge".into(),
             per_surge(self.muster_reactions),
         );
+        for k in ["blocked", "foe_reaction", "unused"] {
+            let n = self.surge_troubles.get(k).copied().unwrap_or(0);
+            m.insert(format!("defend.diag.share.{k}"), per_surge(n));
+        }
     }
 }
 

@@ -62,6 +62,7 @@
   "event.surge.lost": "失守",
   "event.surge.alert": "{tile} 告急：来潮{lost}，镇守度归零，停产等你处理",
   "event.surge.lost_warden": "{tile} 来潮{lost}，镇守度 {before} → {after}",
+  "event.surge.held_hard": "{tile} 守住了来潮，但守得吃力",
   "district.unnamed": "无名街区 {n}",
   "name.person": "{family}{given}",
   "event.department_founded": "成立了{name}",
