@@ -1667,6 +1667,8 @@ impl View {
     /// 会话指纹 `view_sha` 用的视图（docs/eval-interface.md）：去掉 `surge_direction`，`muster` 和
     /// `holds` 按现在的局面重算（边界上自己的、没告急的格子），和它们改读来潮预报以前一样。这几项
     /// 都从视图里已有的局面和预报 `tide` 推得出来，不多带信息；这样以前录的会话照样对得上。
+    /// 只有会话协议（`textui::session`，网页版不编）用它。
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn for_digest(&mut self, state: &GameState) {
         if self.tiles.is_empty() {
             return;
