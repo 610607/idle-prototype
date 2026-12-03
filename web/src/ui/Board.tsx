@@ -1388,6 +1388,14 @@ type CoordState =
   | { kind: 'off'; x: number; y: number; angle: number }
   | null;
 
+/** Two overlay states that draw the same (same kind, same fields). */
+function sameCoord(a: CoordState, b: CoordState): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.kind !== b.kind) return false;
+  const [p, q] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  return Object.keys(p).every((k) => p[k] === q[k]);
+}
+
 /** Selected tile's row and column markers on the left and right edges of the visible board with
  *  faint dashed guides to the tile, or an edge arrow pointing towards the tile when panned away
  *  (docs/design-v2-ui.md §十二.2). */
@@ -1406,7 +1414,9 @@ function CoordOverlay({
   watchKey: string;
   onFly: (tile: number) => void;
 }) {
-  const [state, setState] = useState<CoordState>(null);
+  const [state, setStateRaw] = useState<CoordState>(null);
+  // What was measured again draws nothing new: keep the old state, so React skips the render.
+  const setState = (next: CoordState) => setStateRaw((prev) => (sameCoord(prev, next) ? prev : next));
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
@@ -1509,22 +1519,33 @@ function CoordOverlay({
       setState({ kind: 'off', x: ax, y: ay, angle: Math.atan2(py - ay, px - ax) });
     };
 
+    // Scrolling, resizing and the legend folding measure at most once a frame (each measuring
+    // reads the layout several times).
+    let raf = 0;
+    const later = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        update();
+      });
+    };
     update();
-    scroll.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    scroll.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
     const legEl = frame.querySelector('.legend');
-    legEl?.addEventListener('toggle', update);
+    legEl?.addEventListener('toggle', later);
     const dock = frame.closest('.stage')?.querySelector('.dock');
     const zoomEl = frame.querySelector('.map-zoom');
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(later) : null;
     ro?.observe(frame);
     if (dock) ro?.observe(dock);
     if (legEl) ro?.observe(legEl);
     if (zoomEl) ro?.observe(zoomEl);
     return () => {
-      scroll.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-      legEl?.removeEventListener('toggle', update);
+      cancelAnimationFrame(raf);
+      scroll.removeEventListener('scroll', later);
+      window.removeEventListener('resize', later);
+      legEl?.removeEventListener('toggle', later);
       ro?.disconnect();
     };
   }, [tile?.i, tile?.label, watchKey, frameRef, scrollRef, svgRef]);
