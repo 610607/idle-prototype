@@ -27,6 +27,11 @@
 //! first), `builder` (economy first), `turtle` (defense first), `scholar` (research first),
 //! `tactician` (greedy plus squad care); `@N` acts only every N hours (`greedy@4`).
 //! `--patch` overrides balance.json fields for this process (`data::patch_balance`).
+
+/// mimalloc 比系统的分配器快：一局对局里分配和释放占三成左右（callgrind），结果不受影响。
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use evalkit::run::{self, Persona, RunFile};
 use evalkit::{
     calib, fmt, golden, model, payoff, price, read_run, registry, review, session, stats, synergy,
