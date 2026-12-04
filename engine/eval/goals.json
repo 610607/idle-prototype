@@ -146,7 +146,9 @@
       "doc": "docs/design-v2-one-vocabulary.md“6 守城入场”。区间是第一版的估计：平均不到半座等于边界旁边没人放建筑，入场给的标签几乎碰不出反应说明给的不对路",
       "checks": {
         "defend.muster.per_surge": [{ "stat": "p50", "min": 0.5, "personas": ["greedy"] }],
-        "defend.reactions.per_surge": [{ "stat": "p50", "min": 0.3, "personas": ["greedy"] }]
+        "defend.reactions.per_surge": [{ "stat": "p50", "min": 0.3, "personas": ["greedy"] }],
+        "defend.mark.share.lit": [{ "stat": "p50", "min": 0.05, "personas": ["greedy"], "watch": true }],
+        "defend.mark.share.watched": [{ "stat": "p50", "min": 0.05, "personas": ["greedy"], "watch": true }]
       }
     },
     {

@@ -13,6 +13,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
 use idle_engine::data::defs::{cat, Gift, Toward};
 use idle_engine::data::{balance, Cond, Gambit, Target};
+use idle_engine::mech::attrs::Scene;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::operative;
 use idle_engine::mech::query;
@@ -20,7 +21,7 @@ use idle_engine::mech::report::UnitSpec;
 use idle_engine::mech::roster::pool_cap;
 use idle_engine::mech::routes;
 use idle_engine::mech::state::{GameState, Operative, Spot};
-use idle_engine::mech::unit;
+use idle_engine::mech::unit::{self, Stand};
 
 /// Turns between lineup and item passes, and between tactic passes.
 const LINEUP_EVERY: u32 = 6;
@@ -147,7 +148,7 @@ impl Bot {
         if self.every(LINEUP_EVERY) {
             self.lineup(e);
             self.arrange(e);
-            self.fit_riders(e);
+            self.order_rider(e);
             self.march_buildings(e);
             self.equip(e);
         }
@@ -232,10 +233,14 @@ impl Bot {
         }
     }
 
-    /// 装到别人身上: someone idle who can both fight and be fitted (by interface) goes into the
-    /// slot of the squad member at home where the preview improves most, if it does anywhere.
+    /// 装到别人身上 (every turn, before squads are sent out): someone idle who can both fight and
+    /// be fitted (by interface) goes into the empty gear slot of the squad member where the
+    /// preview improves most, if it does anywhere. Nobody out on a trip can be fitted, and a squad
+    /// on a standing route is out whenever the bot looks, so for a squad on the way that would win
+    /// more fights with it the bot calls it back (`recall`) and leaves it without a route until it
+    /// is home (`Bot::fitting`); the fit is made then, and the squad is routed again as usual.
     /// (Standing in the lineup by itself is `lineup`'s swap, like anyone.)
-    fn fit_riders(&mut self, e: &mut Engine) {
+    pub(super) fn fit_riders(&mut self, e: &mut Engine) {
         let pick = {
             let st = &e.state;
             let c = idle_engine::data::content();
@@ -248,11 +253,12 @@ impl Bot {
                         .is_some_and(|d| d.fighter.is_some() && d.fitting.is_some())
                 })
                 .collect();
-            let mut best: Option<(Score, u32, u32)> = None;
+            let mut best: Option<(Score, u32, u32, u32, bool)> = None;
             for (squad, members, tiles) in squads(st) {
-                if riders.is_empty() || st.cycle.squad(squad).is_none_or(|s| s.trip.is_some()) {
-                    continue;
+                if riders.is_empty() {
+                    break;
                 }
+                let travelling = st.cycle.squad(squad).is_some_and(|s| s.trip.is_some());
                 let specs = |with: Option<(usize, &Operative)>| -> Vec<UnitSpec> {
                     members
                         .iter()
@@ -288,24 +294,40 @@ impl Bot {
                             continue;
                         }
                         let sc = run(&specs(Some((k, r))));
-                        if sc > base && best.as_ref().is_none_or(|b| sc > b.0) {
-                            best = Some((sc, host.id.0, r.id.0));
+                        let gain = sc > base && (!travelling || sc.0 > base.0);
+                        if gain && best.as_ref().is_none_or(|b| sc > b.0) {
+                            best = Some((sc, squad, host.id.0, r.id.0, travelling));
                         }
                     }
                 }
             }
             best
         };
-        if let Some((_, host, op)) = pick {
-            let _ = self.act(e, &Command::Fit { host, op });
+        // A squad called back for a fit that is home now: route it again whatever happens.
+        if let Some(sq) = self.fitting {
+            if e.state.cycle.squad(sq).is_none_or(|s| s.trip.is_none()) {
+                self.fitting = None;
+            }
+        }
+        match pick {
+            Some((_, squad, _, _, true)) => {
+                if self.fitting.is_none() && self.act(e, &Command::Recall { squad }).is_ok() {
+                    self.fitting = Some(squad);
+                }
+            }
+            Some((_, _, host, op, false)) => {
+                let _ = self.act(e, &Command::Fit { host, op });
+            }
+            None => {}
         }
     }
 
     /// 建筑随队: a building of ours that can fight and has a gear slot (by interface) takes the
-    /// place of the member of a squad at home where the preview improves most, if it does anywhere,
-    /// once it carries something that lets it march (an item in the stash, or one a workshop of
-    /// ours can make now, that gives `cat::MOBILE` one level up). A building already in a squad at
-    /// home stands down when the preview is better without it.
+    /// place of the member of a squad where the preview improves most, if it does anywhere, once
+    /// it carries something that lets it march (an item in the stash, or one a workshop of ours
+    /// can make now, that gives `cat::MOBILE` one level up; tried carrying it). A building already
+    /// in a squad stands down when the preview is better without it. A squad on the way changes
+    /// only for an extra win, when it is back.
     fn march_buildings(&mut self, e: &mut Engine) {
         let pick = {
             let st = &e.state;
@@ -341,12 +363,17 @@ impl Bot {
             };
             let mut best: Option<(Score, March)> = None;
             for (squad, _, tiles) in squads(st) {
-                if cy.squad(squad).is_none_or(|s| s.trip.is_some()) {
+                let Some(sq) = cy.squad(squad) else {
                     continue;
-                }
+                };
+                // A squad on the way takes the change when it is back (held, like `lineup`'s
+                // swaps), so only for an extra win. (A first version left squads on the way
+                // alone; a squad on a standing route is often on the way when the bot looks.)
+                let travelling = sq.trip.is_some();
                 let lineup: Vec<&Operative> = cy.squad_fighters(squad).collect();
                 let specs: Vec<UnitSpec> = lineup.iter().map(|o| unit::fielded(cy, o)).collect();
                 let base = run(&specs, &tiles);
+                let gain = |sc: Score| sc > base && (!travelling || sc.0 > base.0);
                 // One marching already: better without it?
                 for (k, o) in lineup.iter().enumerate() {
                     if o.state.persona.is_some() {
@@ -355,7 +382,7 @@ impl Bot {
                     let mut without = specs.clone();
                     without.remove(k);
                     let sc = run(&without, &tiles);
-                    if sc > base && best.as_ref().is_none_or(|b| sc > b.0) {
+                    if gain(sc) && best.as_ref().is_none_or(|b| sc > b.0) {
                         let members = lineup
                             .iter()
                             .filter(|x| x.id != o.id)
@@ -364,25 +391,47 @@ impl Bot {
                         best = Some((sc, March::Out { squad, members }));
                     }
                 }
-                let Some(item) = stashed.clone().or_else(|| made.clone()) else {
-                    continue;
-                };
                 for b in &towers {
                     let carries = cy.worn(b).map(|w| cy.def_of(w));
                     let ready = carries.is_some_and(|x| lets_march(x));
+                    // Not carrying one yet: the one from the stash, or one to make. (A first
+                    // version also wanted one in hand for a tower already carrying one.)
+                    let item = if ready {
+                        None
+                    } else {
+                        match stashed.clone().or_else(|| made.clone()) {
+                            Some(x) => Some(x),
+                            None => continue,
+                        }
+                    };
+                    // The tower as it would march: carrying that item in its slot (a first
+                    // version tried it as it stands, without what the item gives it).
+                    let marching = || match &item {
+                        None => unit::spec(cy, b),
+                        Some(x) => unit::of_def(
+                            &b.def,
+                            Stand {
+                                key: format!("ent:{}", b.id.0),
+                                name: unit::def_name(&b.def),
+                                scene: Scene::bare(),
+                                entity: Some(b.id),
+                                below: idle_engine::mech::carry::Rig::items([x.as_str()]),
+                            },
+                        ),
+                    };
                     for (k, o) in lineup.iter().enumerate() {
                         let Some(slot) = cy.cell(o) else {
                             continue;
                         };
                         let mut trial = specs.clone();
-                        let mut u = unit::spec(cy, b);
+                        let mut u = marching();
                         let (row, column) = query::row_column(slot);
                         u.row = row;
                         u.column = Some(column);
                         trial[k] = u;
                         let sc = run(&trial, &tiles);
-                        if sc > base && best.as_ref().is_none_or(|x| sc > x.0) {
-                            let fit = (!ready).then(|| item.clone());
+                        if gain(sc) && best.as_ref().is_none_or(|x| sc > x.0) {
+                            let fit = item.clone();
                             let craft = fit.is_some() && stashed.is_none();
                             best = Some((
                                 sc,
@@ -660,6 +709,153 @@ impl Bot {
                     rarity: Some(CUSTOMIZE_RARITY),
                 },
             );
+        }
+    }
+}
+
+impl Bot {
+    /// 凑骑手 (an idle rider for `fit_riders`), every few turns: with nobody on the roster or in the
+    /// candidate queue who can both fight and be fitted (by interface), and the preview saying a
+    /// fresh one riding in the empty gear slot of some squad member wins more fights or brings
+    /// more HP back, it works towards one through the mixed class whose definition has both blocks
+    /// (`professions.json` `mixed`):
+    /// 1. a district with the workers of both professions and the residents for it, and room on
+    ///    the roster: residents are trained into it (`customize` with that class);
+    /// 2. else a district with the workers of one of the two and not the other: one building that
+    ///    employs the other is put up there (`build`, staffed like the bot's other builds), so the
+    ///    pair comes together.
+    fn order_rider(&mut self, e: &mut Engine) {
+        let v = e.view();
+        let c = idle_engine::data::content();
+        let b = balance();
+        let rides = |id: &str| {
+            c.def(id)
+                .is_some_and(|d| d.fighter.is_some() && d.fitting.is_some())
+        };
+        let st = &e.state;
+        if st.cycle.operatives().any(|o| rides(o.class()))
+            || st.cycle.candidate_ops().any(|(_, o)| rides(o.class()))
+        {
+            return;
+        }
+        // The mixed classes that ride, with the preview's gain from a fresh one.
+        let run = |members: &[UnitSpec], tiles: &[u16]| -> Score {
+            tiles.iter().fold((0, 0), |(w, l), t| {
+                let s = power::sample(&routes::route_battle(st, members, *t, false), ring(*t));
+                (w + s.won as usize, l + (s.left * 1000.0).round() as i64)
+            })
+        };
+        let all = squads(st);
+        let helps = |class: &str| {
+            let rider_def = c.def(class).unwrap();
+            let rider = unit::of_def(class, Stand::new("rider", class, Scene::bare()));
+            all.iter().any(|(_, members, tiles)| {
+                let specs: Vec<UnitSpec> = members
+                    .iter()
+                    .map(|o| unit::fielded(&st.cycle, o))
+                    .collect();
+                let base = run(&specs, tiles);
+                members.iter().enumerate().any(|(k, host)| {
+                    if st.cycle.worn(host).is_some()
+                        || !c.def(host.class()).is_some_and(|h| h.takes_gear(rider_def))
+                    {
+                        return false;
+                    }
+                    let mut trial = specs.clone();
+                    trial[k].fitted = vec![rider.clone()];
+                    run(&trial, tiles) > base
+                })
+            })
+        };
+        let pairs: Vec<&idle_engine::data::MixedDef> = c
+            .mixed
+            .iter()
+            .filter(|m| rides(&m.class) && helps(&m.class))
+            .collect();
+        if pairs.is_empty() {
+            return;
+        }
+        let workers = |d: &idle_engine::client::view::DistrictView, p: &str| {
+            d.customize
+                .options
+                .iter()
+                .find(|o| o.prof == p)
+                .map_or(0, |o| o.workers)
+        };
+        let room = st.cycle.roster_size() < b.roster_cap;
+        // 1. Train one where both professions are at work.
+        if room {
+            let cost = b.customize_base + b.customize_class;
+            for d in v
+                .districts
+                .iter()
+                .filter(|d| d.owned > 0 && d.customize.unlocked && d.population >= cost)
+            {
+                for m in &pairs {
+                    let ok = d.customize.options.iter().any(|o| {
+                        o.ok && (o.prof == m.a || o.prof == m.b)
+                            && o.classes.iter().any(|k| k.id == m.class && k.ok)
+                    });
+                    if !ok {
+                        continue;
+                    }
+                    let cmd = Command::Customize {
+                        district: d.id,
+                        profession: m.a.clone(),
+                        class: Some(m.class.clone()),
+                        lock: None,
+                        rarity: None,
+                    };
+                    if self.act(e, &cmd).is_ok() {
+                        return;
+                    }
+                }
+            }
+        }
+        // 2. Bring the missing profession to a district that has the other: one building that
+        // employs it, on a housing plot there, where idle residents can staff half of it.
+        let cap = b.housing_capacity;
+        for m in &pairs {
+            for d in v.districts.iter().filter(|d| d.owned > 0) {
+                let (has, lacks) = if workers(d, &m.a) >= b.customize_base {
+                    (&m.a, &m.b)
+                } else if workers(d, &m.b) >= b.customize_base {
+                    (&m.b, &m.a)
+                } else {
+                    continue;
+                };
+                if workers(d, lacks) >= b.customize_base || workers(d, has) < b.customize_base {
+                    continue;
+                }
+                for opt in v.facilities.iter().filter(|f| f.affordable) {
+                    let employs = c
+                        .facility(&opt.id)
+                        .is_some_and(|f| f.profession.as_deref() == Some(lacks.as_str()));
+                    let staffed = d.population - d.employed >= (opt.jobs + 1) / 2
+                        && d.population - (d.housing - cap) <= cap;
+                    if !employs || !staffed {
+                        continue;
+                    }
+                    let plot = v.tiles.iter().find(|t| {
+                        t.owned
+                            && t.district == Some(d.id)
+                            && t.usage == idle_engine::data::hooks::HOUSING
+                            && e.accepts(&Command::Build {
+                                tile: t.i,
+                                facility: Some(opt.id.clone()),
+                            })
+                    });
+                    if let Some(t) = plot {
+                        let cmd = Command::Build {
+                            tile: t.i,
+                            facility: Some(opt.id.clone()),
+                        };
+                        if self.act(e, &cmd).is_ok() {
+                            return;
+                        }
+                    }
+                }
+            }
         }
     }
 }

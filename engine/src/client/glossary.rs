@@ -686,14 +686,19 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
             )
         }
         ReactionRow::Defend(p) => {
-            let mut tags = vec![p.tag];
+            let mut tags: Vec<Tag> = p.tag.into_iter().collect();
             tags.extend(p.give.map(|g| g.tag));
-            (
-                "give",
-                tags,
-                t!("glossary.when.defend", tag = p.tag.said()),
-                defend_effects(p),
-            )
+            let when = match (p.tag, p.mark.as_deref()) {
+                (Some(tag), _) => t!("glossary.when.defend", tag = tag.said()),
+                (None, Some(m)) => t!(
+                    "glossary.when.defend_mark",
+                    mark = crate::data::content()
+                        .plot_mark(m)
+                        .map_or_else(|| m.to_string(), |d| d.name.clone())
+                ),
+                (None, None) => String::new(),
+            };
+            ("give", tags, when, defend_effects(p))
         }
     };
     let known = at != Occasion::Target || state.org.codex.get(&r.id).copied().unwrap_or(0) > 0;
@@ -818,6 +823,9 @@ pub fn defend_effects(p: &crate::data::DefendRow) -> Vec<String> {
                 between.push(t!("glossary.do.defend_clear", tags = tag_names(tags)))
             }
             Outcome::Switch(Switch::Spoils) => v.push(t!("glossary.do.spoils")),
+            Outcome::Modify(crate::data::sentence::Modifier::Surge { bp }) => {
+                v.push(t!("glossary.do.surge", pct = signed_pct(*bp as i64)))
+            }
             o => v.push(step(o)),
         }
     }
@@ -861,7 +869,7 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
                     .any(|o| matches!(o, Outcome::Set { tags, .. } if tags.contains(&tag)))
         }
         ReactionRow::Defend(p) => {
-            p.tag == tag
+            p.tag == Some(tag)
                 || p.give.is_some_and(|g| g.tag == tag)
                 || p.then
                     .iter()
@@ -1663,10 +1671,17 @@ pub fn facility_tags(def: &crate::data::FacilityDef) -> (Vec<Tag>, Vec<Tag>) {
             }
         }
     }
-    // 守城时给出去的状态标签。
+    // 守城时给出去的状态标签：带着归属类标签入场的，和它往几格之内给的地块标签被读到的。
+    let gives_mark = |m: &str| {
+        content()
+            .def(&def.id)
+            .is_some_and(|d| d.gives_around(m).is_some())
+    };
     for row in content().rows(Occasion::Defend).filter(|x| !x.dormant) {
         if let ReactionRow::Defend(p) = &row.row {
-            if def.tags.contains(&p.tag) {
+            if p.tag.is_some_and(|t| def.tags.contains(&t))
+                || p.mark.as_deref().is_some_and(gives_mark)
+            {
                 w.extend(p.give.map(|g| g.tag));
             }
         }

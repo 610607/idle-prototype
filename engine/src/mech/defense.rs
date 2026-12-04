@@ -270,6 +270,14 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             held,
             muster: muster_buildings(&setup.muster),
             muster_reactions: muster_reactions(&setup.muster, &report),
+            marks: setup
+                .muster
+                .iter()
+                .filter_map(|m| match &m.row.row {
+                    crate::data::ReactionRow::Defend(p) => p.mark.as_deref(),
+                    _ => None,
+                })
+                .collect(),
             trouble: trouble.as_ref().map(|t| t.kind()),
         });
     }
@@ -516,7 +524,9 @@ mod tests {
             .facilities
             .iter()
             // One with no defence of its own, so what it gives shows on its own.
-            .filter(|f| f.tags.contains(&p.tag) && f.jobs > 0 && f.defence.is_empty())
+            .filter(|f| {
+                p.tag.is_some_and(|t| f.tags.contains(&t)) && f.jobs > 0 && f.defence.is_empty()
+            })
             .min_by_key(|f| f.jobs)
             .unwrap();
         for t in [near[1], b, near[0]] {

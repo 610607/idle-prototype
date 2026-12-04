@@ -10,8 +10,8 @@ import { FightLayer, fightTiles } from './Fight';
 import { fx, reducedMotion } from './Fx';
 import { BoardFloats } from './Floats';
 import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
-import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, SX, SY, useArt, type SlabLook } from './iso';
-import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px, SealPiece } from './IsoPieces';
+import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, slabHit, SX, SY, useArt, type SlabLook } from './iso';
+import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px } from './IsoPieces';
 import { enemyBust } from './Portrait';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
@@ -179,6 +179,27 @@ function tilePiece(x: TileView, game: Game): Piece {
   }
 }
 
+const FACILITY_SEALS: Record<string, string> = {
+  archive: 'tok-archive',
+  clinic: 'tok-clinic',
+  generator: 'tok-power',
+  market: 'tok-market',
+  streetlamp: 'tok-civic',
+  scrapyard: 'tok-work',
+  workshop: 'tok-work',
+  barricade: 'tok-guard',
+  grounding_grid: 'tok-guard',
+  outpost: 'tok-guard',
+  training_ground: 'tok-guard',
+  watchtower: 'tok-guard',
+};
+
+function districtSeal(x: TileView): string {
+  if (x.terrain === 'hq') return 'tok-hq';
+  if (x.usage === 'housing') return 'tok-house';
+  return FACILITY_SEALS[x.usage] ?? 'tok-civic';
+}
+
 /** Smallest square frame around the known tiles (plus any focused/selected tile), a margin of fog around them, inside the board. */
 const FRAME_MARGIN = 2;
 const FRAME_MIN = 7;
@@ -307,6 +328,7 @@ export function Board() {
   // What stands on a tile as drawn (an enemy in a fight is drawn by the fight instead): the board draws
   // this and takes taps on this, so a tap never lands on something that is not there.
   const drawnPiece = (x: TileView): Piece => (fighting.has(x.i) && !x.owned && x.terrain === 'city' ? null : tilePiece(x, game));
+  const drawnSeal = (x: TileView, piece: Piece) => dlens && piece?.kind === 'building' ? districtSeal(x) : undefined;
   const flashes = useTileFlashes(tiles);
 
   // Loot flies from a tile's centre on screen.
@@ -378,13 +400,40 @@ export function Board() {
     selectTile(selectedTile === tile.i ? null : tile.i);
   };
 
-  /** The tile under a screen point: front to back, a tile's diamond or the upper body of what
+  const districtGround: { tile: TileView; base: string; cx: number; cy: number }[] = [];
+  const bodyAt = (x: TileView, cx: number, cy: number, mx: number, my: number) => {
+    const piece = drawnPiece(x);
+    return piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building')
+      && pieceHit(pieceSprites(piece.kind, piece.icon, piece.bust), cx, cy, mx, my);
+  };
+
+  /** The tile under a screen point: front to back, a tile's ground or the upper body of what
    *  stands on it (a tap on a building's roof is a tap on its tile). */
   const pick = (clientX: number, clientY: number): TileView | null => {
     const svg = svgRef.current;
     const m = svg?.getScreenCTM();
     if (!svg || !m) return null;
     const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+    if (dlens) {
+      let body: TileView | undefined;
+      for (let k = shown.length - 1; k >= 0; k--) {
+        const x = shown[k]!;
+        if (bodyAt(x, ...seat(x), p.x, p.y)) {
+          body = x;
+          break;
+        }
+      }
+      if (body && (plan || body.i !== selectedTile)) return body;
+      for (let k = districtGround.length - 1; k >= 0; k--) {
+        const { tile, base, cx, cy } = districtGround[k]!;
+        if (slabHit(base, cx, cy, p.x, p.y)) return tile;
+      }
+      for (let k = shown.length - 1; k >= 0; k--) {
+        const x = shown[k]!;
+        if (onDiamond(p.x, p.y, ...seat(x))) return x;
+      }
+      return body ?? null;
+    }
     // Everything under the point, front to back. What has thinned out to show the ground behind
     // it (`veiled`, our buildings under the 行军镜头) does not take a tap on its upper body.
     // The middle of a tile's ground always belongs to that tile, whatever stands in front of it.
@@ -396,10 +445,9 @@ export function Board() {
     for (let k = shown.length - 1; k >= 0; k--) {
       const x = shown[k]!;
       const [cx, cy] = seat(x);
-      const piece = drawnPiece(x);
       if (onDiamond(p.x, p.y, cx, cy)) hits.push({ x, body: false });
       // what stands on it takes the tap only where it really paints (IsoPieces `pieceHit`)
-      else if (piece && !veiled.has(x.i) && !((lens || dlens) && piece.kind === 'building') && pieceHit(pieceSprites(piece.kind, piece.icon, piece.bust), cx, cy, p.x, p.y)) hits.push({ x, body: true });
+      else if (bodyAt(x, cx, cy, p.x, p.y)) hits.push({ x, body: true });
     }
     const first = hits[0];
     // 点穿: a tap on the upper body of the tile already selected goes through to the ground behind.
@@ -780,11 +828,16 @@ export function Board() {
   for (const x of shown) {
     const [cx, cy] = seat(x);
     const dHex = x.owned ? districtHex(game, view, x.district) : undefined;
-    const s = slab(slabLook(x, dHex, dlens));
+    const piece = drawnPiece(x);
+    const seal = drawnSeal(x, piece);
+    const look = slabLook(x, dHex, dlens);
+    const token = seal ? slab({ base: seal, former: look.former, lit: look.lit }) : null;
+    const s = token ?? slab(look);
+    if (dlens && s) districtGround.push({ tile: x, base: token && seal ? seal : look.base, cx, cy });
     const hidden = hiddenTile(x);
     ground.push(
       // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
-      <g key={x.i} data-tile={x.i} data-label={x.label} data-seat={`${cx},${cy}`}>
+      <g key={x.i} data-tile={x.i} data-label={x.label} data-seat={`${cx},${cy}`} data-seal={token ? seal : undefined}>
         {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
         {view.threat && x.owned && x.border && !x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'stripe' }} color="--rust" opacity={dlens ? 0.62 : 0.45} /> : null}
         {x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
@@ -829,7 +882,6 @@ export function Board() {
         ) : null}
       </g>,
     );
-    const piece = drawnPiece(x);
     const tide = nextTide.get(x.i);
     const soon = x.next_surge !== undefined && x.next_surge - now < 1800;
     const ghost = piece?.kind === 'enemy' && x.claimable;
@@ -837,8 +889,7 @@ export function Board() {
     const veil = veiled.has(x.i);
     standing.push(
       <g key={x.i} pointerEvents="none" className={veil ? 'veiled' : undefined} data-piece={x.i}>
-        {piece?.kind === 'building' && dlens && x.terrain !== 'hq' ? <SealPiece icon={piece.icon} cx={cx} cy={cy} /> : null}
-        {piece?.kind === 'building' && !(dlens && x.terrain !== 'hq') ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
+        {piece?.kind === 'building' && !token ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
         {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} bust={piece.bust} cx={cx} cy={cy} opacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
         {piece?.kind === 'mark' ? (
           <g opacity={veil ? 0.35 : undefined}>
@@ -1242,6 +1293,7 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
       {text}
     </span>
   );
+  const sealSample = lens ? artFor('tok-work') : null;
   // Folded by default: the map itself comes first.
   return (
     <details className="legend" data-layer="bar">
@@ -1252,9 +1304,7 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
           <>
             {row(
               <Swatch>
-                <path d="M2 9L10 13L18 9" fill="none" stroke="var(--map-bg)" strokeWidth="3" />
-                <path d="M2 7L10 11L18 7" fill="none" stroke="var(--hazard)" strokeWidth="3" />
-                <rect x="8" y="5" width="4" height="3" fill="var(--ink)" />
+                {sealSample ? <image href={sealSample.url} width={20} height={16} /> : null}
               </Swatch>,
               t('lens.legend.seal'),
             )}

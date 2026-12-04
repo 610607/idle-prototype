@@ -409,6 +409,8 @@
   "reaction.defend_works.name": "守城工坊",
   "reaction.defend_medical.name": "守城医疗",
   "reaction.defend_market.name": "守城市集",
+  "reaction.defend_watched.name": "警戒固守",
+  "reaction.defend_lit.name": "灯下来潮",
   "doctrine.react.name": "余波",
   "doctrine.react.desc": "我方打出的反应，留在目标身上的反应牌多留一回合。别的条令大多接在它后面。",
   "doctrine.ionize.name": "电离标定",

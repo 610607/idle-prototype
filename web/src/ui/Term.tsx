@@ -942,15 +942,25 @@ export function PassById({ term, r, name }: { term: string; r?: Ref; name: strin
 }
 
 export function DefendGives({ row, bare }: { row: DefendRowView; bare?: boolean }) {
+  // 范围光环读的一方：读地块标签的行带着那个标签的名字（“警戒”“点亮”），看得出是它起的作用。
+  const mark = row.mark_name ? <span className="chip tiny">{row.mark_name}</span> : null;
   if (row.gives) {
     return (
       <span className="row defend-gives">
         {bare ? null : <span className="tiny muted">{t(row.gives.to === 'foes' ? 'defend.to.foes' : 'defend.to.defenders')}</span>}
+        {mark}
         <TagChip tag={row.gives.tag} n={row.gives.n} />
       </span>
     );
   }
-  return <ReactionChip r={row.ref} term={row.term} name={row.name} />;
+  return mark ? (
+    <span className="row defend-gives">
+      {mark}
+      <ReactionChip r={row.ref} term={row.term} name={row.name} />
+    </span>
+  ) : (
+    <ReactionChip r={row.ref} term={row.term} name={row.name} />
+  );
 }
 
 export function DefendLine({ rows, label }: { rows: DefendRowView[] | undefined; label: string }) {
