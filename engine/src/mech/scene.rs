@@ -179,6 +179,7 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         || !p.guards.is_empty()
         || !p.doctrines.is_empty()
         || !p.items.is_empty()
+        || !p.march.is_empty()
         || !p.resources.is_empty()
         || p.threat.is_some()
         || p.research_offer
@@ -391,6 +392,29 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
             return Err(t!("err.scene.unknown", field = "scene.items", id = x));
         }
         state.cycle.stash(x);
+    }
+    for m in &p.march {
+        let i = tile_key("scene.march", &m.tile)?;
+        let b = state
+            .cycle
+            .building_entity(i)
+            .map(|b| b.id.0)
+            .ok_or_else(|| t!("err.scene.unknown", field = "scene.march", id = &m.tile))?;
+        if let Some(x) = &m.item {
+            if content().equip(x).is_none() {
+                return Err(t!("err.scene.unknown", field = "scene.march", id = x));
+            }
+            state.cycle.stash(x);
+            crate::mech::stash::equip(state, b, Some(x)).map_err(|e| step("scene.march", x, e))?;
+        }
+        let squad = state
+            .cycle
+            .squads()
+            .nth(m.squad)
+            .map(|s| s.id)
+            .ok_or_else(|| t!("err.scene.unknown", field = "scene.march", id = m.squad))?;
+        crate::mech::squads::arrange(state, squad, b, m.slot)
+            .map_err(|e| step("scene.march", &m.tile, e))?;
     }
     for (a, lv) in &p.armory {
         if content().armory_track(a).is_none() {

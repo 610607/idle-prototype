@@ -539,6 +539,13 @@ impl Cycle {
         held_for(&self.entities, self.site_place(i))
     }
 
+    /// The tile a container hangs on (its building slots, its garrison slot), if it is a tile's.
+    pub fn tile_of(&self, c: ContainerId) -> Option<u16> {
+        let owner = self.entities.container(c)?.owner?;
+        self.entities.get(owner)?.state.ground.as_ref()?;
+        Some((owner.0 - TILE_BASE) as u16)
+    }
+
     /// Tile `i`'s place for the building in use.
     fn site_place(&self, i: u16) -> Place {
         Place {

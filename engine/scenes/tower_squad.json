@@ -1,0 +1,16 @@
+{
+  "_doc": "A watchtower on I7 carries a carriage and marches in the first squad's back row (I7 is kept for it: nothing else may be built there meanwhile). A second carriage waits in the store.",
+  "seed": 0,
+  "elapsed_hours": 4,
+  "unlock": ["equipment", "garrison"],
+  "own": ["H7", "I7", "I8"],
+  "build": { "I7": "watchtower" },
+  "crew": [
+    { "class": "vanguard", "rarity": 1, "squad": 0 },
+    { "class": "marksman", "rarity": 1, "squad": 0 },
+    { "class": "occultist", "rarity": 1 }
+  ],
+  "items": ["carriage"],
+  "march": [{ "tile": "I7", "item": "carriage", "squad": 0, "slot": 5 }],
+  "resources": { "scrap": 150, "parts": 20, "medicine": 30 }
+}

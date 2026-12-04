@@ -341,6 +341,87 @@ pub struct HealthView {
     pub carried: Vec<CarriedTag>,
 }
 
+/// 不是人、能出战的我们的一样东西（能随队的建筑）：在小队里，或站在自己的格子上。
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct UnitView {
+    /// 实体编号（命令里的 `op`）。
+    pub id: u32,
+    /// 引用：它的种类（定义）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<Ref>,
+    pub def: String,
+    pub name: String,
+    pub icon: String,
+    /// 站在哪一格上（在小队里时是给它留着的原位；原位没了就没有）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tile: Option<u16>,
+    /// 在哪支小队里。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub squad: Option<u32>,
+    /// 装备槽里装着的（装备 id），和它的引用。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_ref: Option<Ref>,
+    /// 能摆进小队（`Cycle::marches`：有可出战块，自己的或从下面传上来的标签里有“可行进”）。
+    pub marches: bool,
+    pub health: HealthView,
+    /// 别处给的、实际带着的（`mech::carry`），各带来源。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<GivenView>,
+}
+
+/// [`UnitView`]s: what stands in a squad without a persona, then what stands on a tile of ours
+/// with a gear slot and can fight, in board order.
+fn units_view(state: &GameState) -> Vec<UnitView> {
+    let cy = &state.cycle;
+    let in_squads = cy
+        .squads()
+        .flat_map(|s| cy.members(s.id).map(move |m| (m, Some(s.id))))
+        .filter(|(m, _)| cy.operative(*m).is_none())
+        .map(|(m, squad)| {
+            // Its place kept on a tile of ours, if it still is.
+            let home = cy
+                .fighter(m)
+                .and_then(|e| e.state.home)
+                .and_then(|h| cy.tile_of(h.container));
+            (m, squad, home)
+        });
+    let on_tiles = cy
+        .owned_tiles()
+        .filter_map(|t| cy.building_entity(t).map(|b| (b, t)))
+        .filter(|(b, _)| {
+            content()
+                .def(&b.def)
+                .is_some_and(|d| d.fighter.is_some() && d.gear_slots() > 0)
+        })
+        .map(|(b, t)| (b.id.0, None, Some(t)));
+    in_squads
+        .chain(on_tiles)
+        .filter_map(|(id, squad, tile)| {
+            let e = cy.fighter(id)?;
+            let item = cy.equipment(e).map(String::from);
+            Some(UnitView {
+                id,
+                r#ref: refs::of_def(&e.def),
+                def: e.def.clone(),
+                name: crate::mech::unit::name(e).render(),
+                icon: content()
+                    .def(&e.def)
+                    .map(|d| d.icon.clone())
+                    .unwrap_or_default(),
+                tile,
+                squad,
+                item_ref: item.as_deref().map(|i| refs::of(RefKind::Equip, i)),
+                item,
+                marches: cy.marches(e),
+                health: health_view(state, e),
+                given: given_view(state, e.id),
+            })
+        })
+        .collect()
+}
+
 /// A lingering tag an operative carries, with its stacks.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct CarriedTag {
@@ -472,6 +553,9 @@ pub struct TileView {
     /// 钉子: 自动摆放 leaves the building on this tile where it is.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// 原位留着：这一格的建筑在小队里（`View::units` 里的编号），回来前这一格不能盖别的。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kept_for: Option<u32>,
     /// 有事要管（`client::matters`）：这一格眼下要玩家管的事，和底部待办条同一份来源。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub matters: Vec<crate::client::matters::MatterView>,
@@ -1665,6 +1749,10 @@ pub struct View {
     pub districts: Vec<DistrictView>,
     pub squads: Vec<SquadView>,
     pub operatives: Vec<OpView>,
+    /// 不是人、能出战的我们的东西（`UnitView`）：小队里的，和格子上有装备槽的。小队的
+    /// `members`、`cells` 里不在 `operatives` 的编号在这里查。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub units: Vec<UnitView>,
     #[serde(skip_serializing_if = "Gated::closed")]
     pub candidates: Gated<Vec<CandidateView>>,
     pub queue: usize,
@@ -2553,6 +2641,7 @@ pub fn build(
             districts: vec![],
             squads: vec![],
             operatives: vec![],
+            units: vec![],
             candidates: Gated::new(open(System::Hire), Vec::new),
             queue: 0,
             roster_cap: b.roster_cap,
@@ -2748,6 +2837,7 @@ pub fn build(
                     None
                 },
                 pinned: cy.is_owned(i) && cy.building_pinned(i),
+                kept_for: cy.held(i).map(|e| e.0),
                 matters: vec![],
             }
         })
@@ -3294,6 +3384,7 @@ pub fn build(
         districts,
         squads,
         operatives,
+        units: units_view(state),
         candidates,
         queue: cy.candidate_count().saturating_sub(cap),
         roster_cap: b.roster_cap,
