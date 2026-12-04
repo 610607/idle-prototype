@@ -656,9 +656,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 };
                 passed.push(r.id.clone());
                 passed_at.push((tile, r.id.clone()));
-                if state.tide_log.is_none() {
-                    *state.cycle.rows_hit.entry(r.id.clone()).or_insert(0) += 1;
-                }
+                *state.cycle.rows_hit.entry(r.id.clone()).or_insert(0) += 1;
                 healed |= pass_by(p, &mut party, &mut foe_gifts);
                 if p.then
                     .contains(&crate::data::sentence::Outcome::Switch(Switch::Bank))
@@ -887,17 +885,15 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         .filter(|g| g.fight)
         .map(|g| g.t1)
         .collect();
-    if state.tide_log.is_none() {
-        trip.found = fought_rx
-            .into_iter()
-            .zip(ends)
-            .filter(|(rx, _)| !rx.is_empty())
-            .map(|(reactions, end)| crate::mech::state::Found {
-                at: (end.ceil() as i64).clamp(trip.start, trip.end),
-                reactions,
-            })
-            .collect();
-    }
+    trip.found = fought_rx
+        .into_iter()
+        .zip(ends)
+        .filter(|(rx, _)| !rx.is_empty())
+        .map(|(reactions, end)| crate::mech::state::Found {
+            at: (end.ceil() as i64).clamp(trip.start, trip.end),
+            reactions,
+        })
+        .collect();
     Some(trip)
 }
 
