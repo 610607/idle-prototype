@@ -9,6 +9,8 @@
 //! 6. 确定：同一种子、同一串命令走两遍，存档相同。
 //! 7–9. 实体表的查找表一致（#41）、小队没有重复队员（#43）、资源不为负（见 `structure`）。
 //! 10. 引擎接着算的潮汐表（没下命令、只过了时间）等于重新预报的。
+//! 11. 记不记战报，边境随便一格来潮的这一仗打出来一样（#52）。
+//! 12. 出击预演说能不能下，和真下这一单一致（#51）。
 //!
 //! 步数和种子数用环境变量放大：`INV_SEEDS`、`INV_STEPS`（默认很小，跑 `cargo test` 不拖慢）。
 
@@ -16,8 +18,9 @@ use idle_engine::client::api::Engine;
 use idle_engine::client::textui::{self, Options};
 use idle_engine::data::Res;
 use idle_engine::mech::intent::Command;
+use idle_engine::mech::report::BattleReport;
 use idle_engine::mech::state::{Phase, TideEntry};
-use idle_engine::mech::{scene, sim};
+use idle_engine::mech::{economy, field, scene, sim, world};
 
 struct Rng(u64);
 impl Rng {
@@ -74,6 +77,29 @@ fn structure(e: &Engine, at: &str) {
     }
 }
 
+/// 11. 随便挑一格边境，来潮的这一仗，记战报和不记战报打出来的（除了战报本身）一样（#52：预报不记
+/// 战报，实战记）。
+fn battles_agree(e: &Engine, at: &str, aux: &mut Rng) {
+    let calc = economy::calc(&e.state);
+    let tiles = world::border_tiles(&e.state.cycle);
+    let pick = aux.below(tiles.len() as u64) as usize;
+    for tile in tiles.into_iter().skip(pick).take(1) {
+        let quiet = field::surge_with(&e.state, &calc, tile, None, false);
+        let kept = field::surge_with(&e.state, &calc, tile, None, true);
+        let plain = |r: Option<(BattleReport, u16)>| {
+            r.map(|(mut r, src)| {
+                r.log.clear();
+                (serde_json::to_string(&r).unwrap(), src)
+            })
+        };
+        assert_eq!(
+            plain(quiet),
+            plain(kept),
+            "记不记战报打出来不一样：{at} 格 {tile}"
+        );
+    }
+}
+
 /// 走一局，返回每一步做了什么（重放用）。
 fn walk(start: &Engine, seed: u64, steps: u64, check: bool) -> (Engine, Vec<Option<Command>>) {
     let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
@@ -89,6 +115,8 @@ fn walk(start: &Engine, seed: u64, steps: u64, check: bool) -> (Engine, Vec<Opti
         }
         if check {
             structure(&e, &at);
+            // 11. 记不记战报，战斗结果都一样（#52）
+            battles_agree(&e, &at, &mut aux);
             // 1. 存档往返
             let s = e.save();
             assert_eq!(Engine::load(&s).unwrap().save(), s, "存档往返不成立：{at}");
@@ -107,6 +135,20 @@ fn walk(start: &Engine, seed: u64, steps: u64, check: bool) -> (Engine, Vec<Opti
                 let mut copy = Engine::load(&before).unwrap();
                 let ok = copy.command(&cmd).is_ok();
                 assert_eq!(accepted, ok, "accepts 和真下命令不一致：{at} {cmd:?}");
+                // 12. 出击预演说能不能下，和真下这一单一致（#51）
+                if let Command::Sortie {
+                    squad,
+                    anchors,
+                    repeat,
+                } = &cmd
+                {
+                    let p = e.preview_sortie(*squad, anchors, *repeat);
+                    assert_eq!(
+                        p.ok, ok,
+                        "出击预演和真下单不一致：{at} {cmd:?} {:?}",
+                        p.error
+                    );
+                }
             }
             let _ = e.command(&cmd);
             log.push(Some(cmd));
