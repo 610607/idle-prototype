@@ -202,7 +202,9 @@
       "id": "hp",
       "parts": [
         "body-icon-hp"
-      ]
+      ],
+      "yaw": 6,
+      "pitch": 8
     },
     {
       "id": "atk",
