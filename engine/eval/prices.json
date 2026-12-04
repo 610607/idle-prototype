@@ -153,6 +153,13 @@
     "threat": 0,
     "surge_pct": 0.0
   },
+  "lantern_moth": {
+    "kind": "rider",
+    "mean": 0.12,
+    "best": 0.15,
+    "threat": 4,
+    "surge_pct": 0.16
+  },
   "last_stand": {
     "kind": "doctrine",
     "mean": 0.05,

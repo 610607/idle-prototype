@@ -74,7 +74,7 @@ impl Vocab for Game {
         if scope != Scope::Battle {
             errs.push("an event is only at hand in a battle".into());
         }
-        if e.tag.is_none() && e.reached.is_none() && e.family.is_none() {
+        if e.tag.is_none() && e.reached.is_none() && e.family.is_none() && e.on.is_none() {
             errs.push("event: names nothing".into());
         }
     }

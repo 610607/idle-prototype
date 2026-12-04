@@ -238,7 +238,7 @@ function UnitBox({ u, actor, target }: { u: SnapUnit; actor?: string; target?: s
             <span className="grow ellipsis">{u.name}</span>
           </>
         )}
-        <span className="faint tiny">{u.front ? t('row.front') : t('row.back')}</span>
+        <span className="faint tiny">{u.host ? t('report.unit.rider', { host: u.host }) : u.front ? t('row.front') : t('row.back')}</span>
         <span className="grow" />
         <span className="num tiny">
           {u.hp}/{u.max_hp}
@@ -278,6 +278,11 @@ function Summary({ report }: { report: Report }) {
               <tr key={u.key}>
                 <td>
                   {ur ? <RefChip r={ur} /> : u.name} {u.alive ? '' : t('report.stats.down')}
+                  {u.host ? (
+                    <div className="faint tiny">
+                      {t('report.unit.rider', { host: report.units.find((h) => h.key === u.host)?.name ?? u.host })}
+                    </div>
+                  ) : null}
                 </td>
                 <td className="num">{u.dealt}</td>
                 <td className="num">{u.taken}</td>

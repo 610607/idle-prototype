@@ -61,7 +61,7 @@ pub fn spec_of(cy: &Cycle, op: &Operative) -> Option<UnitSpec> {
     if f.down {
         return None;
     }
-    let mut s = operative::spec(op, cy.equipment(op));
+    let mut s = operative::fielded(cy, op);
     s.damage = f.damage;
     Some(s)
 }
@@ -387,7 +387,12 @@ pub fn after_battle(state: &mut GameState, report: &BattleReport) {
 
 /// A trip is back: its members keep the health it left them; the downed start their timer.
 pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip) {
-    let members: Vec<u32> = state.cycle.members(squad).collect();
+    // The squad, and whoever rode in their slots (kept in the trip's health too).
+    let members: Vec<u32> = state
+        .cycle
+        .member_ops(squad)
+        .flat_map(|o| state.cycle.carried_ops(o))
+        .collect();
     let wipe = !trip.hp.is_empty() && trip.hp.values().all(|h| h.down);
     for (id, h) in &trip.hp {
         if !members.contains(id) {

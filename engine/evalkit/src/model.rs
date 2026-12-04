@@ -143,6 +143,7 @@ pub fn profile() -> Profile {
         deploy: Default::default(),
         entity: None,
         damage: 0,
+        fitted: vec![],
     };
     for id in c.enemies.keys() {
         let e = battle::enemy_spec(id, 4, 10_000);

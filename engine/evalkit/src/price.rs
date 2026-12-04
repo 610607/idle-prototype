@@ -50,7 +50,7 @@ fn threat_cost(item: &Item) -> (i64, f64) {
     let w = &idle_engine::data::balance().score;
     let t = match item {
         Item::Trait(_) => 0,
-        Item::Equip(_) => w.item,
+        Item::Equip(_) | Item::Rider(_) => w.item,
         Item::Doctrine(_) => w.doctrine,
     };
     let at = |x: i64| surge_strength_bp(threat_level_bp(x)) as f64;
@@ -68,6 +68,9 @@ enum Item {
     Trait(String),
     Equip(String),
     Doctrine(String),
+    /// Someone who can both fight and be fitted (定义上有“可出战”和“可装配”两块): priced riding
+    /// in one member's slot, as play puts it.
+    Rider(String),
 }
 
 fn members(t: &[usize; 3], slot: Option<usize>, item: &Item) -> Vec<UnitSpec> {
@@ -76,14 +79,22 @@ fn members(t: &[usize; 3], slot: Option<usize>, item: &Item) -> Vec<UnitSpec> {
         .map(|(k, c)| {
             let mut op = synergy::member(synergy::CLASSES[*c], 0, k as u32, synergy::Traits::Bare);
             let mut worn = None;
+            let mut rider = None;
             if Some(k) == slot {
                 match item {
                     Item::Trait(id) => op.persona_mut().traits = vec![id.clone()],
                     Item::Equip(id) => worn = Some(id.as_str()),
+                    Item::Rider(id) => {
+                        worn = Some(id.as_str());
+                        let r = synergy::member(id, 0, 9, synergy::Traits::Bare);
+                        rider = Some(operative::spec(&r, None));
+                    }
                     Item::Doctrine(_) => {}
                 }
             }
-            operative::spec(&op, worn)
+            let mut u = operative::spec(&op, worn);
+            u.fitted.extend(rider);
+            u
         })
         .collect()
 }
@@ -107,11 +118,9 @@ fn score(specs: &[UnitSpec], doctrine: Option<&str>, pool: &[Vec<synergy::Enc>])
             if let Some(d) = doctrine {
                 // Held by a faction with nothing else: what it hands a squad's members.
                 let store = idle_engine::mech::query::store_holding(&[d]);
-                idle_engine::mech::attrs::hand_down(
-                    &store,
-                    &mut input,
-                    idle_engine::mech::query::SQUADS,
-                );
+                let home = idle_engine::mech::query::SQUADS;
+                idle_engine::mech::attrs::hand_down(&store, &mut input, home);
+                idle_engine::mech::attrs::hand_to_foes(&store, &mut input, home);
             }
             if battle::simulate(&input).won() {
                 wins += 1;
@@ -145,6 +154,7 @@ fn price(item: &Item, base: &[f64], pool: &[Vec<synergy::Enc>]) -> Price {
         Item::Trait(_) => "trait",
         Item::Equip(_) => "equipment",
         Item::Doctrine(_) => "doctrine",
+        Item::Rider(_) => "rider",
     };
     let (threat, surge_pct) = threat_cost(item);
     Price {
@@ -173,6 +183,13 @@ fn items() -> Vec<(String, Item)> {
         c.doctrines
             .iter()
             .map(|d| (d.id.clone(), Item::Doctrine(d.id.clone()))),
+    );
+    // By interface: whatever can fight and can be fitted.
+    v.extend(
+        c.defs
+            .values()
+            .filter(|d| d.fighter.is_some() && d.fitting.is_some())
+            .map(|d| (d.id.clone(), Item::Rider(d.id.clone()))),
     );
     v
 }
@@ -223,7 +240,7 @@ pub fn load() -> BTreeMap<String, Price> {
 /// Prints the card by kind, best first, with the change since the blessed card, and flags
 /// outliers: more than three median absolute deviations from the median of their kind.
 pub fn print(card: &BTreeMap<String, Price>, old: &BTreeMap<String, Price>) {
-    for kind in ["trait", "equipment", "doctrine"] {
+    for kind in ["trait", "equipment", "doctrine", "rider"] {
         let mut rows: Vec<(&String, &Price)> =
             card.iter().filter(|(_, p)| p.kind == kind).collect();
         rows.sort_by(|a, b| b.1.mean.total_cmp(&a.1.mean));

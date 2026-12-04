@@ -122,6 +122,7 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
       </div>
       <div className="op-tab-body" role="tabpanel" hidden={cur !== 'skills'}>
         <OpSkills o={o} />
+        <OpGiven o={o} />
         {shows(view, 'gambits') ? <GambitEditor o={o} /> : null}
       </div>
       <div className="op-tab-body" role="tabpanel" hidden={cur !== 'traits'}>
@@ -187,6 +188,7 @@ export function OpDetail({ o }: { o: OpView }) {
       <OpStats o={o} />
       <OpTraits o={o} />
       <OpSkills o={o} />
+      <OpGiven o={o} />
     </>
   );
 }
@@ -264,6 +266,28 @@ function OpTraits({ o }: { o: OpView }) {
               <Said text={gr.hint} segs={gr.hint_segs} />
             </div>
             <Bar value={gr.have} max={gr.need} tone="warn" />
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/** 别处给的：生效的标签和被动，各自从哪来（装着的东西、条令、同层的人）。 */
+function OpGiven({ o }: { o: OpView }) {
+  if (!o.given?.length) return null;
+  return (
+    <Section title={t('sheets.op.given')} icon="skill" tone="rust">
+      <div className="stack" style={{ gap: 6 }}>
+        {o.given.map((g, k) => (
+          <div key={k} className="row wrap" style={{ gap: 6 }}>
+            <span className="small muted">{t(`sheets.op.given_way.${g.way}`)}</span>
+            <RefChip r={g.from} />
+            {g.tag ? <TagChip tag={g.tag} n={g.n} /> : null}
+            {g.cat ? <span className="chip">{g.cat_name ?? g.cat}</span> : null}
+            {g.passive ? <span className="chip">{t('sheets.op.given_passive')}</span> : null}
+            <span className="grow" />
+            {g.passive ? <TagIO reads={g.reads ?? []} writes={g.writes ?? []} /> : null}
           </div>
         ))}
       </div>
@@ -358,7 +382,25 @@ function EquipBlock({ o }: { o: OpView }) {
   const g = useGlossary();
   return (
     <Section title={t('sheets.equip.title')} icon="equip" tone="rust">
-      {o.equipment ? (
+      {o.assignment.t === 'fitted' ? (
+        <div className="row wrap small" style={{ gap: 6, marginBottom: 6 }}>
+          {tn('sheets.equip.riding', { host: <RefChip r={opRef(view, o.assignment.host)} /> })}
+        </div>
+      ) : null}
+      {o.riders?.length
+        ? o.riders.map((r) => (
+            <div key={r.id} className="trait">
+              <div className="row wrap" style={{ gap: 6 }}>
+                <span className="small muted">{t('sheets.equip.rider')}</span>
+                <RefChip r={r} />
+              </div>
+              <button className="btn small" style={{ marginTop: 4 }} onClick={() => run({ cmd: 'equip', op: o.id, item: null }, t('sheets.equip.rider_off', { op: r.name }))}>
+                {t('sheets.equip.remove')}
+              </button>
+            </div>
+          ))
+        : null}
+      {o.riders?.length ? null : o.equipment ? (
         <div className="trait">
           <div className="row wrap" style={{ gap: 6 }}>
             <RefChip r={o.equipment.ref ?? cardRef(g, `equip.${o.equipment.id}`, view)} />
@@ -374,6 +416,9 @@ function EquipBlock({ o }: { o: OpView }) {
         </div>
       ) : (
         <div className="empty">{t('sheets.equip.none')}</div>
+      )}
+      {o.riders?.length || o.equipment ? null : (
+        <FitPicker o={o} />
       )}
       {view.inventory?.length ? (
         <div className="list" style={{ marginTop: 6 }}>
@@ -397,6 +442,32 @@ function EquipBlock({ o }: { o: OpView }) {
         </div>
       ) : null}
     </Section>
+  );
+}
+
+/** 装到这个人身上：花名册上能装配、没装在谁身上、不在外的人。 */
+function FitPicker({ o }: { o: OpView }) {
+  const { view, run } = useCtx();
+  const away = (x: OpView) => !!x.health.away;
+  const can = view.operatives.filter((x) => x.fittable && x.id !== o.id && x.assignment.t !== 'fitted' && !away(x));
+  if (!can.length || away(o)) return null;
+  return (
+    <div className="list" style={{ marginTop: 6 }}>
+      {can.map((x) => (
+        <div key={x.id} className="list-item">
+          <span className="op-avatar">
+            <Icon id={x.ref.icon ?? ''} size={32} />
+          </span>
+          <div className="grow">
+            <RefChip r={opRef(view, x.id)} />
+            <div className="small muted">{t('sheets.equip.fit_hint')}</div>
+          </div>
+          <button className="btn small" onClick={() => run({ cmd: 'fit', host: o.id, op: x.id }, t('sheets.equip.fitted', { op: x.ref.name, host: o.ref.name }))}>
+            {t('sheets.equip.fit')}
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }
 

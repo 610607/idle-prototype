@@ -54,8 +54,8 @@ pub enum Qty {
     Round,
     /// 在守城（1）还是在进攻（0）。
     Defending,
-    /// 对象的定义带不带这个类别标签（`id`），带是 1。局面里的实体才有类别（定时句式），
-    /// 战斗里的单位读出来总是 0。
+    /// 对象的定义带不带这个类别标签（`id`），带是 1。局面里的实体（定时句式）和战斗里的单位
+    /// 都读它们定义上的类别标签。
     Cat,
     /// 血量（R6，句式的 `add` 能改）。
     Hp,
@@ -255,6 +255,19 @@ pub struct EventFilter {
     pub reached: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub family: Option<TagFamily>,
+    /// 这件事发生在谁身上：句式持有者自己（`self`），或它的宿主（`host`：它装在谁的槽里）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<EventOn>,
+}
+
+/// [`EventFilter::on`]：事件发生在谁身上，从句式持有者看。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventOn {
+    #[serde(rename = "self")]
+    Own,
+    /// 它装在谁的槽里，就是谁。
+    Host,
 }
 
 #[cfg(test)]

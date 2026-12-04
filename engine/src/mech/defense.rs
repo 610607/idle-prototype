@@ -89,6 +89,7 @@ pub fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
         deploy: f.deploy,
         entity: None,
         damage: 0,
+        fitted: vec![],
     }
 }
 
@@ -120,6 +121,7 @@ pub(crate) fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
         deploy: Deploy::Support,
         entity: None,
         damage: 0,
+        fitted: vec![],
     }
 }
 

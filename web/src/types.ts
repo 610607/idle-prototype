@@ -155,7 +155,7 @@ export interface Gambit {
   on: boolean;
 }
 
-export type Assignment = { t: 'idle' } | { t: 'squad'; squad: number } | { t: 'garrison'; tile: number };
+export type Assignment = { t: 'idle' } | { t: 'squad'; squad: number } | { t: 'garrison'; tile: number } | { t: 'fitted'; host: number };
 
 export interface OpView {
   /** 引用：这名队员；职阶；特别队员（是的话）。 */
@@ -185,6 +185,25 @@ export interface OpView {
   carry_cap: number;
   reads: Tag[];
   writes: Tag[];
+  /** 别处给的、实际带着的（engine/src/client/view.rs GivenView），各带来源。 */
+  given?: GivenView[];
+  /** 装在它槽里的人。 */
+  riders?: Ref[];
+  /** 它能装到别人身上。 */
+  fittable?: boolean;
+}
+
+/** engine/src/client/view.rs GivenView: one thing given from elsewhere, and where it comes from. */
+export interface GivenView {
+  from: Ref;
+  way: 'below' | 'above' | 'beside' | 'foes';
+  cat?: string;
+  cat_name?: string;
+  tag?: Tag;
+  n?: number;
+  passive?: boolean;
+  reads?: Tag[];
+  writes?: Tag[];
 }
 
 /** engine/src/client/view.rs HealthView: current health, and the heal preview once healing is open. */
@@ -485,6 +504,8 @@ export interface SquadView {
   pending?: number[];
   /** The six places of the lineup held for when it is back, as `cells`. */
   pending_cells?: (number | null)[];
+  /** 别处给这支小队、它实际带着的，各带来源。 */
+  given?: GivenView[];
   route: number[];
   running: TripView | null;
   last: TripView | null;
@@ -1205,6 +1226,8 @@ export interface SnapUnit {
   tags: number[];
   alive: boolean;
   fixture?: boolean;
+  /** The name of the unit whose slot it rides in. */
+  host?: string;
 }
 
 export interface LogEntry {
@@ -1227,6 +1250,8 @@ export interface LogEntry {
 }
 
 export interface UnitReport {
+  /** The key of the unit whose slot it rode in. */
+  host?: string;
   key: string;
   name: string;
   icon: string;
@@ -1432,6 +1457,7 @@ export type Command =
   | { cmd: 'assault'; squad: number }
   | { cmd: 'set_squad'; squad: number; members: number[] }
   | { cmd: 'arrange'; squad: number; op: number; slot: number }
+  | { cmd: 'fit'; host: number; op: number }
   | { cmd: 'garrison'; op: number; tile: number | null }
   | { cmd: 'claim'; tile: number; garrison?: number }
   | { cmd: 'build'; tile: number; facility: string | null }

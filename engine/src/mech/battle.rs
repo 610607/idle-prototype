@@ -79,6 +79,7 @@ pub fn class_unit(class: &str, key: &str) -> UnitSpec {
         deploy: Deploy::Field,
         entity: None,
         damage: 0,
+        fitted: vec![],
     }
 }
 
@@ -142,6 +143,7 @@ pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
         deploy: Deploy::Field,
         entity: None,
         damage: 0,
+        fitted: vec![],
     }
 }
 
@@ -196,6 +198,11 @@ struct Unit<'a> {
     name: String,
     icon: String,
     side: Side,
+    /// What it rides in a slot of (`UnitSpec::fitted`): no turn of its own, nobody's target;
+    /// out of the fight once its host is.
+    host: Option<usize>,
+    /// Its definition's category tags (conditions read them: `cat`).
+    cats: &'static [String],
     row: Row,
     /// The column it stands in (`UnitSpec::column`, else its order of entry in its row).
     column: u16,
@@ -267,6 +274,8 @@ impl<'a> Unit<'a> {
             name: spec.name.clone(),
             icon: spec.icon.clone(),
             side,
+            host: None,
+            cats: c.def(&spec.def_id).map_or(&[], |d| d.tags.as_slice()),
             row: spec.row,
             column: spec.column.unwrap_or(entry),
             hp: (spec.max_hp - spec.damage.max(0)).max(1),
@@ -454,6 +463,7 @@ impl<'a> Battle<'a> {
                     tags: u.tags.clone(),
                     alive: u.alive,
                     support: u.support,
+                    host: u.host.map(|h| self.units[h].name.clone()),
                 })
                 .collect();
             self.log.push(LogEntry {
@@ -483,12 +493,27 @@ impl<'a> Battle<'a> {
 
     // ---- setup -------------------------------------------------------------
 
+    /// A unit enters, and then what it carries in its slots (`UnitSpec::fitted`), slot by slot,
+    /// each with what it carries in turn.
     fn spawn(&mut self, spec: &'a UnitSpec, side: Side) {
-        // Order of entry among the side's units in that row: the column of a unit without one.
+        let idx = self.spawn_one(spec, side, None);
+        self.spawn_fitted(spec, side, idx);
+    }
+
+    fn spawn_fitted(&mut self, spec: &'a UnitSpec, side: Side, host: usize) {
+        for f in &spec.fitted {
+            let idx = self.spawn_one(f, side, Some(host));
+            self.spawn_fitted(f, side, idx);
+        }
+    }
+
+    fn spawn_one(&mut self, spec: &'a UnitSpec, side: Side, host: Option<usize>) -> usize {
+        // Order of entry among the side's units in that row: the column of a unit without one
+        // (what rides in a slot stands nowhere).
         let same_row = self
             .units
             .iter()
-            .filter(|u| u.side == side && u.row == spec.row && !u.support)
+            .filter(|u| u.side == side && u.row == spec.row && !u.support && u.host.is_none())
             .count() as u16;
         // Units that are nobody outside the battle get a number from the high band for as long
         // as it lasts.
@@ -500,6 +525,7 @@ impl<'a> Battle<'a> {
         );
         let idx = self.units.len();
         u.resonance_used = false;
+        u.host = host;
         self.units.push(u);
         self.reacted.push(0);
         // Start tags: the spec's, then what the unit's own sentences put on as it enters (some
@@ -558,6 +584,7 @@ impl<'a> Battle<'a> {
                 }
             }
         }
+        idx
     }
 
     /// 守城时入场的建筑，打完一波以后对每个还站着的守军做它们的 `do`（`BattleInput::mend`）。
@@ -610,27 +637,103 @@ impl<'a> Battle<'a> {
         }
     }
 
+    /// The units standing on the field for `side`: alive, not a fixture, not riding in a slot.
     fn living(&self, side: Side) -> impl Iterator<Item = usize> + '_ {
         self.units
             .iter()
             .enumerate()
-            .filter(move |(_, u)| u.side == side && u.alive && !u.support)
+            .filter(move |(_, u)| u.side == side && u.alive && !u.support && u.host.is_none())
             .map(|(i, _)| i)
     }
 
-    /// Living units plus fixtures: everyone who can react or lend a rule.
+    /// Living units plus fixtures and what rides in slots of the living: everyone who can react
+    /// or lend a rule.
     fn present(&self, side: Side) -> impl Iterator<Item = usize> + '_ {
-        self.units
-            .iter()
-            .enumerate()
-            .filter(move |(_, u)| u.side == side && u.alive)
-            .map(|(i, _)| i)
+        (0..self.units.len()).filter(move |&i| self.units[i].side == side && self.active(i))
+    }
+
+    /// Alive, and so is every host it rides on (a host that falls takes its slots out).
+    fn active(&self, u: usize) -> bool {
+        let mut x = u;
+        loop {
+            if !self.units[x].alive {
+                return false;
+            }
+            match self.units[x].host {
+                Some(h) => x = h,
+                None => return true,
+            }
+        }
+    }
+
+    /// Whom `to` names, counted from unit `t` (the shared words of `Toward`, as in the gives):
+    /// peers on the field (all, the ones touching it, the ones in its column); its host and the
+    /// hosts above (`up`); what rides in its slots and in theirs (`down`, by category tag); its
+    /// whole side, riders included (`side`, by category tag). Never `t`, never the fallen.
+    fn toward(&self, t: usize, to: &crate::data::defs::Toward) -> Vec<usize> {
+        use crate::data::defs::{PeerPick, Toward};
+        let side = self.units[t].side;
+        let has = |u: usize, with: &Option<String>| {
+            with.as_ref()
+                .is_none_or(|c| self.units[u].cats.iter().any(|x| x == c))
+        };
+        let at = |u: usize| (self.units[u].row, self.units[u].column);
+        let mut out: Vec<usize> = match to {
+            Toward::Peers(pick) => self
+                .living(side)
+                .filter(|x| match pick {
+                    PeerPick::All => true,
+                    PeerPick::Adjacent => crate::mech::query::touching(at(t), at(*x)),
+                    PeerPick::SameColumn => self.units[*x].column == self.units[t].column,
+                })
+                .collect(),
+            Toward::Up(n) => {
+                let mut v = Vec::new();
+                let (mut x, mut d) = (self.units[t].host, 1u8);
+                while let Some(h) = x {
+                    if !n.covers(d) {
+                        break;
+                    }
+                    v.push(h);
+                    x = self.units[h].host;
+                    d = d.saturating_add(1);
+                }
+                v
+            }
+            Toward::Down(dn) => {
+                let mut v = Vec::new();
+                let mut level = vec![t];
+                let mut d = 1u8;
+                while !level.is_empty() && dn.n.covers(d) {
+                    let next: Vec<usize> = level.iter().flat_map(|h| self.riders(*h)).collect();
+                    v.extend(next.iter().copied().filter(|x| has(*x, &dn.with)));
+                    level = next;
+                    d = d.saturating_add(1);
+                }
+                v
+            }
+            Toward::Side(kin) => (0..self.units.len())
+                .filter(|x| {
+                    self.units[*x].side == side && !self.units[*x].support && has(*x, &kin.with)
+                })
+                .collect(),
+            Toward::Space(_) | Toward::Foes(_) => vec![],
+        };
+        out.retain(|x| *x != t && self.active(*x));
+        out
+    }
+
+    /// What rides directly in `host`'s slots, slot by slot.
+    fn riders(&self, host: usize) -> Vec<usize> {
+        (0..self.units.len())
+            .filter(|&i| self.units[i].host == Some(host))
+            .collect()
     }
 
     fn side_alive(&self, side: Side) -> bool {
         self.units
             .iter()
-            .any(|u| u.side == side && u.alive && !u.support)
+            .any(|u| u.side == side && u.alive && !u.support && u.host.is_none())
     }
 
     // ---- main loop ---------------------------------------------------------
@@ -753,65 +856,10 @@ impl<'a> Battle<'a> {
                     break;
                 }
                 for actor in self.turn_order() {
-                    let mut safety = 0;
-                    while self.units[actor].alive
-                        && self.units[actor].ap > 0
-                        && safety < balance().battle_max_actions
-                    {
-                        safety += 1;
-                        if !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
-                            break;
-                        }
-                        // 打断: this action is lost.
-                        if self.units[actor].skip > 0 {
-                            self.units[actor].skip -= 1;
-                            self.units[actor].ap -= 1;
-                            if self.rec() {
-                                let text =
-                                    t!("battle.log.interrupted", name = self.units[actor].said());
-                                self.push(
-                                    LogKind::Tag,
-                                    None,
-                                    0,
-                                    None,
-                                    Some(actor),
-                                    None,
-                                    0,
-                                    text,
-                                    None,
-                                    vec![],
-                                );
-                            }
-                            continue;
-                        }
-                        match self.choose(actor) {
-                            Some(Choice::Skill {
-                                skill,
-                                target,
-                                rule,
-                            }) => self.act(actor, &skill, target, rule),
-                            Some(Choice::Emergency) => {
-                                outcome = Outcome::Emergency;
-                                let text = t!(
-                                    "battle.log.retreat_emergency",
-                                    name = self.units[actor].said()
-                                );
-                                self.push(
-                                    LogKind::Retreat,
-                                    None,
-                                    0,
-                                    Some(actor),
-                                    None,
-                                    None,
-                                    0,
-                                    text,
-                                    None,
-                                    vec![],
-                                );
-                                break 'waves;
-                            }
-                            None => break,
-                        }
+                    // Its turn, then what rides in its slots, slot by slot, on their own points.
+                    if self.turn(actor) || self.rider_turns(actor) {
+                        outcome = Outcome::Emergency;
+                        break 'waves;
                     }
                     if !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
                         break;
@@ -955,6 +1003,7 @@ impl<'a> Battle<'a> {
             .iter()
             .filter(|u| u.side == Side::Ally)
             .map(|u| UnitReport {
+                host: u.host.map(|h| self.units[h].key.clone()),
                 entity: u.entity,
                 key: u.key.clone(),
                 name: u.name.clone(),
@@ -1003,9 +1052,109 @@ impl<'a> Battle<'a> {
         }
     }
 
+    /// One unit's actions this round, while it stands and has action points; true when it calls
+    /// an emergency retreat (the battle ends there).
+    fn turn(&mut self, actor: usize) -> bool {
+        let mut safety = 0;
+        while self.active(actor)
+            && self.units[actor].ap > 0
+            && safety < balance().battle_max_actions
+        {
+            safety += 1;
+            if !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
+                break;
+            }
+            // 打断: this action is lost.
+            if self.units[actor].skip > 0 {
+                self.units[actor].skip -= 1;
+                self.units[actor].ap -= 1;
+                if self.rec() {
+                    let text = t!("battle.log.interrupted", name = self.units[actor].said());
+                    self.push(
+                        LogKind::Tag,
+                        None,
+                        0,
+                        None,
+                        Some(actor),
+                        None,
+                        0,
+                        text,
+                        None,
+                        vec![],
+                    );
+                }
+                continue;
+            }
+            match self.choose(actor) {
+                Some(Choice::Skill {
+                    skill,
+                    target,
+                    rule,
+                }) => self.act(actor, &skill, target, rule),
+                Some(Choice::Emergency) => {
+                    let text = t!(
+                        "battle.log.retreat_emergency",
+                        name = self.units[actor].said()
+                    );
+                    self.push(
+                        LogKind::Retreat,
+                        None,
+                        0,
+                        Some(actor),
+                        None,
+                        None,
+                        0,
+                        text,
+                        None,
+                        vec![],
+                    );
+                    return true;
+                }
+                None => break,
+            }
+        }
+        false
+    }
+
+    /// What rides in `host`'s slots takes its turn after it, slot by slot (and what rides in
+    /// theirs after each), on its own points; true on an emergency retreat.
+    fn rider_turns(&mut self, host: usize) -> bool {
+        for r in self.riders(host) {
+            if !self.active(r) || !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
+                continue;
+            }
+            if self.rec() && self.units[r].ap > 0 {
+                let text = t!(
+                    "battle.log.rider_turn",
+                    name = self.units[r].said(),
+                    host = self.units[host].said()
+                );
+                self.push(
+                    LogKind::Extra,
+                    None,
+                    0,
+                    Some(r),
+                    None,
+                    None,
+                    0,
+                    text,
+                    None,
+                    vec![],
+                );
+            }
+            if self.turn(r) || self.rider_turns(r) {
+                return true;
+            }
+        }
+        false
+    }
+
     fn turn_order(&self) -> Vec<usize> {
         let mut order: Vec<usize> = (0..self.units.len())
-            .filter(|i| self.units[*i].alive && !self.units[*i].support)
+            .filter(|i| {
+                let u = &self.units[*i];
+                u.alive && !u.support && u.host.is_none()
+            })
             .collect();
         order.sort_by(|&a, &b| {
             let ua = &self.units[a];
@@ -1565,6 +1714,118 @@ mod tests {
                 "formula `{f}` does not end in {}",
                 e.amount
             );
+        }
+    }
+
+    /// 战斗里有宿主的单位（第 4a 步）：手工搭一个先锋，槽里带一个射手。
+    mod riders {
+        use super::*;
+        use crate::data::defs::{Kin, Toward};
+
+        fn carrying() -> BattleInput {
+            let mut host = class_unit("vanguard", "op:1");
+            host.fitted = vec![class_unit("marksman", "op:2")];
+            input(
+                host_wave(host),
+                vec![vec![enemy_spec("grey_hound", 1, 10_000)]],
+                true,
+            )
+        }
+
+        fn host_wave(host: UnitSpec) -> Vec<UnitSpec> {
+            vec![host, class_unit("medic", "op:3")]
+        }
+
+        fn spawned(input: &BattleInput) -> Battle<'_> {
+            let mut b = Battle::new(input);
+            for a in &input.allies {
+                b.spawn(a, Side::Ally);
+            }
+            for e in &input.waves[0] {
+                b.spawn(e, Side::Enemy);
+            }
+            b
+        }
+
+        const HOST: usize = 0;
+        const RIDER: usize = 1;
+
+        #[test]
+        fn a_rider_has_no_turn_and_is_nobodys_target() {
+            let inp = carrying();
+            let b = spawned(&inp);
+            assert_eq!(b.units[RIDER].host, Some(HOST));
+            assert!(!b.turn_order().contains(&RIDER), "no turn of its own");
+            assert!(
+                !b.living(Side::Ally).any(|u| u == RIDER),
+                "not on the field"
+            );
+            assert!(b.present(Side::Ally).any(|u| u == RIDER), "there to react");
+            // “全体队员” leaves it out; the whole side of the living takes it in.
+            let living = Toward::Side(Kin {
+                with: Some("living".into()),
+            });
+            assert!(b.toward(2, &living).contains(&RIDER));
+            assert!(b
+                .toward(
+                    HOST,
+                    &Toward::Down(crate::data::defs::Down {
+                        from: 0,
+                        n: crate::data::defs::Reach::Steps(1),
+                        slot: None,
+                        with: None,
+                        fighters: false,
+                    })
+                )
+                .contains(&RIDER));
+            assert_eq!(
+                b.toward(RIDER, &Toward::Up(crate::data::defs::Reach::Steps(1))),
+                vec![HOST]
+            );
+            // Category tags are read in a fight now.
+            assert!(b.units[RIDER].cats.iter().any(|c| c == "living"));
+        }
+
+        #[test]
+        fn each_spends_its_own_points_the_rider_after_its_host() {
+            let inp = carrying();
+            let mut b = spawned(&inp);
+            for u in &mut b.units {
+                u.ap = u.max_ap;
+            }
+            let rider_ap = b.units[RIDER].ap;
+            b.turn(HOST);
+            assert_eq!(b.units[HOST].ap, 0, "the host spends its own");
+            assert_eq!(b.units[RIDER].ap, rider_ap, "and not the rider's");
+            b.rider_turns(HOST);
+            assert_eq!(b.units[RIDER].ap, 0, "then the rider spends its own");
+            assert!(
+                b.log.iter().any(|e| e.kind == LogKind::Extra),
+                "the log says who acts"
+            );
+            // A whole fight: the rider acts, and its report names its host.
+            let r = simulate(&inp);
+            let rider = r.units.iter().find(|u| u.key == "op:2").unwrap();
+            assert_eq!(rider.host.as_deref(), Some("op:1"));
+            assert!(rider.dealt > 0, "it fought from its slot");
+        }
+
+        #[test]
+        fn a_fallen_rider_or_host_stops_it() {
+            let inp = carrying();
+            let mut b = spawned(&inp);
+            b.units[RIDER].alive = false;
+            assert!(
+                !b.present(Side::Ally).any(|u| u == RIDER),
+                "down: it stays but stops"
+            );
+            b.units[RIDER].alive = true;
+            b.units[HOST].alive = false;
+            assert!(!b.active(RIDER), "its host down: it stops too");
+            assert!(!b.present(Side::Ally).any(|u| u == RIDER));
+            b.units[RIDER].ap = 1;
+            assert!(!b.turn(RIDER));
+            assert_eq!(b.units[RIDER].ap, 1, "no action");
         }
     }
 }

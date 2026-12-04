@@ -23,6 +23,7 @@ pub fn command(
         Command::SetSquad { squad, members } => set_squad(state, *squad, members),
         Command::Arrange { squad, op, slot } => arrange(state, *squad, *op, *slot),
         Command::Assault { squad } => assault(state, *squad),
+        Command::Fit { host, op } => fit(state, *host, *op),
         _ => return None,
     })
 }
@@ -116,6 +117,27 @@ pub fn arrange(state: &mut GameState, squad: u32, op: u32, slot: u16) -> ActResu
         state.cycle.set_formation(squad, &spots);
     }
     Ok(())
+}
+
+/// `Command::Fit`: roster member `op` (something that can be fitted) goes into `host`'s gear
+/// slot, out of its squad, garrison or bench (`Cycle::ride`); whatever was there comes off. Nobody
+/// out on a trip is moved, on either side.
+pub fn fit(state: &mut GameState, host: u32, op: u32) -> ActResult {
+    if state.op(host).is_none() || state.op(op).is_none() {
+        return Err(t!("err.no_op"));
+    }
+    for x in [host, op] {
+        if let Some(sq) = crate::mech::routes::out_with(state, x) {
+            let name = state.op_mention(x).render();
+            let with = state.cycle.squad(sq).unwrap().said();
+            return Err(t!("err.squad_member_away", name = name, squad = with));
+        }
+    }
+    state
+        .cycle
+        .ride(host, op)
+        .then_some(())
+        .ok_or_else(|| t!("err.fit_refused"))
 }
 
 /// 空队补人: a squad with nobody in it (at home, nothing held for it) takes whoever is on the

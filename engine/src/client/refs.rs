@@ -286,7 +286,7 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
     Some(r)
 }
 
-/// 一种定义的引用，种类按它的类别标签认（装备、职业、敌人、设施）；不是这几类的为 `None`。
+/// 一种定义的引用，种类按它的类别标签认（装备、职业、敌人、设施、条令）；不是这几类的为 `None`。
 pub fn of_def(def: &str) -> Option<Ref> {
     use crate::data::defs::cat;
     let d = content().def(def)?;
@@ -295,6 +295,7 @@ pub fn of_def(def: &str) -> Option<Ref> {
         (cat::OPERATIVE, RefKind::Class),
         (cat::ENEMY, RefKind::Enemy),
         (cat::FACILITY, RefKind::Facility),
+        (cat::DOCTRINE, RefKind::Doctrine),
     ]
     .into_iter()
     .find(|(tag, _)| d.has_tag(tag))?

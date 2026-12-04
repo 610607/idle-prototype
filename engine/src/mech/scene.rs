@@ -640,6 +640,17 @@ pub(crate) fn place(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(),
         }
         state.cycle.enlist(sq, id);
     }
+    if let Some(k) = spec.rides {
+        let host = state
+            .cycle
+            .operatives()
+            .nth(k)
+            .map(|o| o.id.0)
+            .ok_or_else(|| t!("err.scene.unknown", field = "scene.rides", id = k))?;
+        if !state.cycle.ride(host, id) {
+            return Err(step("scene.rides", k, t!("err.fit_refused")));
+        }
+    }
     if let Some(at) = spec.at {
         let op = state.op(id).unwrap();
         let sq = state
@@ -791,6 +802,9 @@ pub fn export(state: &GameState) -> SceneDef {
             squad: cy
                 .squad_of(o)
                 .and_then(|s| squads.iter().position(|x| *x == s)),
+            rides: cy
+                .host_of(o)
+                .and_then(|h| cy.operatives().position(|x| x.id.0 == h)),
             at: cy.cell(o).map(|s| {
                 let (row, column) = crate::mech::query::row_column(s);
                 CellRef { row, column }

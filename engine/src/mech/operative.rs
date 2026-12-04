@@ -259,6 +259,7 @@ pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
         start_tags: vec![],
         deploy: Deploy::Field,
         damage: 0,
+        fitted: vec![],
     }
 }
 
@@ -328,14 +329,39 @@ pub fn growth(op: &Operative) -> Vec<(&'static crate::data::ExpTraitDef, i32)> {
 }
 
 /// The operative as a battle unit where it stands now: its own numbers and what it carries,
-/// in the row and column its place in the lineup gives.
+/// in the row and column its place in the lineup gives, with whoever rides in its gear slots
+/// (`UnitSpec::fitted`), each as it stands, with its own wounds (the downed ride along out of the
+/// fight), slot by slot and level by level.
 pub fn fielded(cy: &Cycle, op: &Operative) -> UnitSpec {
     let mut u = spec(op, cy.equipment(op));
     if let Some(row) = cy.row(op) {
         u.row = row;
     }
     u.column = cy.column(op);
+    u.fitted = cy
+        .riders(op)
+        .into_iter()
+        .filter_map(|r| {
+            let o = cy.operative(r)?;
+            entering(&fielded(cy, o), &o.fighter().hurt())
+        })
+        .collect();
     u
+}
+
+/// 入场：一名队员带着身上的伤进一场战斗。倒下的不上；上场的带着已受的伤和挂着的标签。`spec`
+/// 是他满血时的样子（[`fielded`]）。路线的每一仗、战斗沙盘（`sandbox::fight`）和槽里带来的人
+/// 都走这里。
+pub fn entering(spec: &UnitSpec, hurt: &crate::mech::state::Hurt) -> Option<UnitSpec> {
+    if hurt.down {
+        return None;
+    }
+    let mut unit = UnitSpec {
+        damage: hurt.damage,
+        ..spec.clone()
+    };
+    unit.start_tags.extend(hurt.tags.iter().copied());
+    Some(unit)
 }
 
 // ---------------------------------------------------------------------------

@@ -66,7 +66,7 @@ pub enum When {
     Tagged,
     /// 自己的护盾破裂。
     ShieldBroken,
-    /// 对方身上的标签加过了上限（事件的数是放不下的层数）。
+    /// 自己身上的标签加过了上限（事件的数是放不下的层数）。
     TagOverflow,
     /// 每隔多久（秒），按游戏时钟的整倍数算（`mech/timed.rs`）。现有内容不用。
     Every { secs: i64 },
@@ -388,6 +388,7 @@ fn event_tag(tag: Tag) -> Condition {
         tag: Some(tag),
         reached: None,
         family: None,
+        on: None,
     })
 }
 
@@ -499,6 +500,7 @@ fn back(c: &Check) -> Option<Condition> {
             tag: None,
             reached: Some(*n),
             family: None,
+            on: None,
         }),
         Check::Kind { cat } => Condition::Read(Reading {
             q: Qty::Cat,
@@ -646,8 +648,7 @@ mod tests {
             .map(|s| &s.rule)
             .chain(c.battle_rows().map(|(_, s)| s))
             .chain(c.traits.values().flat_map(|t| &t.effects))
-            .chain(c.equipment.iter().flat_map(|e| &e.effects))
-            .chain(c.doctrines.iter().flat_map(|d| &d.effects))
+            .chain(c.defs.values().flat_map(|d| d.given_passives()))
             .chain(c.facilities.iter().flat_map(|f| &f.defence))
             .chain(c.policies.iter().flat_map(|p| &p.defence));
         let mut n = 0;

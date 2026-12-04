@@ -111,6 +111,12 @@ pub enum Command {
         op: u32,
         item: Option<String>,
     },
+    /// 装到别人身上：把花名册上能装配的队员 `op` 装进 `host` 的装备槽（原来装着的卸下：物品回
+    /// 库房，人回板凳）。卸下用 `equip` 不带 `item`。
+    Fit {
+        host: u32,
+        op: u32,
+    },
     Seal {
         item: String,
         on: bool,
@@ -278,7 +284,7 @@ impl Command {
             }
             Command::SetRule { .. } => Some(System::Rules),
             Command::SetGambits { .. } => Some(System::Gambits),
-            Command::Equip { .. } => Some(System::Equipment),
+            Command::Equip { .. } | Command::Fit { .. } => Some(System::Equipment),
             Command::Craft { .. } | Command::Dismantle { .. } => Some(System::Craft),
             Command::Research
             | Command::Reroll

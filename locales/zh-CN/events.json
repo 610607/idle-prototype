@@ -1,5 +1,6 @@
 {
   "origin.hq": "总部老队员",
+  "origin.sealed": "封存后回来",
   "origin.city": "{district} · {profession}",
   "origin.old_face": "以前见过的人",
   "origin.city_custom": "{district} · {profession} · 定制",

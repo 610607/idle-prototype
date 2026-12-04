@@ -596,6 +596,12 @@ pub struct ClassDef {
     pub name: String,
     pub icon: String,
     pub side: String,
+    /// 类别标签（定义的 `tags`，比如活体 `living`），除了队员和阵营以外的。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// 可装配（`{}`）：写了它，这个职业的人也能装进别人的装备槽（`Cycle::ride`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fitting: Option<defs::Fitting>,
     pub row: Row,
     pub base: BaseStats,
     pub atk_stat: Stat,
@@ -2259,6 +2265,7 @@ fn load() -> Content {
     if let Some(o) = OVERLAY.get() {
         shared.extend(o.classes.iter().map(|x| x.id.clone()));
         shared.extend(o.facilities.iter().map(|x| x.id.clone()));
+        shared.extend(o.equipment.iter().map(|x| x.id.clone()));
         classes.extend(o.classes.iter().cloned());
         facilities.extend(o.facilities.iter().cloned());
     }
@@ -2831,15 +2838,11 @@ pub fn validate() -> Vec<String> {
                 .values()
                 .flat_map(|t| t.effects.iter().map(move |e| (&t.id, e))),
         )
+        // What equipment and doctrines give away (their JSON `effects` are read into it).
         .chain(
-            c.equipment
-                .iter()
-                .flat_map(|x| x.effects.iter().map(move |e| (&x.id, e))),
-        )
-        .chain(
-            c.doctrines
-                .iter()
-                .flat_map(|x| x.effects.iter().map(move |e| (&x.id, e))),
+            c.defs
+                .values()
+                .flat_map(|d| d.given_passives().map(move |e| (&d.id, e))),
         )
         .chain(
             c.facilities
@@ -2863,6 +2866,15 @@ pub fn validate() -> Vec<String> {
                 }
             )
         });
+        for o in &s.then {
+            if let verb::Outcome::Transfer { tag: Some(t), .. } = o {
+                if t.def().backed_by.is_some() {
+                    errs.push(format!(
+                        "{id}: {t:?} follows a gauge, it is not transferred"
+                    ));
+                }
+            }
+        }
         if excess && s.when != When::TagOverflow {
             errs.push(format!(
                 "{id}: `transfer` of the `excess` goes with `when: tag_overflow`"

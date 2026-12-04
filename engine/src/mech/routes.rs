@@ -14,6 +14,7 @@ use crate::data::{balance, content, Resources};
 use crate::mech::battle;
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
+use crate::mech::operative::entering;
 use crate::mech::report::{BattleInput, Outcome, UnitSpec};
 use crate::mech::state::{
     Cycle, EventKind, GameState, Hurt, SpecialKind, Spot, Station, TileResult, Trip, Wait, WaitKind,
@@ -562,17 +563,15 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     }
     // Who goes: the members standing now, with their wounds (`mech::medic`). The downed stay home
     // on their timer; a squad with nobody standing does not set out.
-    let mut party: Vec<Member> = state
+    // Whoever rides in their slots goes along, wounds kept per head (`Member::host`).
+    let mut party: Vec<Member> = Vec::new();
+    for o in state
         .cycle
         .member_ops(squad_id)
         .filter(|o| !o.fighter().down)
-        .map(|o| Member {
-            id: o.id.0,
-            spec: operative::fielded(&state.cycle, o),
-            max: crate::mech::medic::max_hp(state, o),
-            hurt: o.fighter().hurt(),
-        })
-        .collect();
+    {
+        join(state, o, None, &mut party);
+    }
     if party.is_empty() {
         return None;
     }
@@ -673,7 +672,8 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         }
         let specs: Vec<UnitSpec> = party
             .iter()
-            .filter_map(|m| entering(&m.spec, &m.hurt))
+            .filter(|m| m.host.is_none())
+            .filter_map(|m| unit_of(&party, m))
             .collect();
         if specs.is_empty() {
             stopped_at = Some(tile);
@@ -694,7 +694,11 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             // Would the squad win it at full health? Then it stopped for lack of HP.
             let hurt = party.iter().any(|m| m.hurt.down || m.hurt.damage > 0);
             if hurt {
-                let full: Vec<UnitSpec> = party.iter().map(|m| m.spec.clone()).collect();
+                let full: Vec<UnitSpec> = party
+                    .iter()
+                    .filter(|m| m.host.is_none())
+                    .map(|m| full_of(&party, m))
+                    .collect();
                 let mut at_full = route_battle(state, &full, tile, false);
                 gift_foe(&mut at_full, &foe_gifts);
                 stop_hp = battle::simulate(&at_full).won();
@@ -989,7 +993,9 @@ fn file_found(state: &mut GameState, squad_id: u32, t: i64) {
 }
 
 /// 路过 one pass row: what it gives goes on everyone standing (to the cap of the tag) or waits for
-/// the next fight's foes; what it does happens now. Whether it healed.
+/// the next fight's foes; what it does happens now. Whether it healed. “Everyone” is the squad
+/// itself, whoever stands in its lineup: those riding in their slots are not (they are its
+/// living, not its members: docs/design-v2-tag-flow.md 第 6 节).
 fn pass_by(
     p: &crate::data::PassRow,
     party: &mut [Member],
@@ -1000,7 +1006,10 @@ fn pass_by(
     if let Some(g) = p.give {
         match g.to {
             crate::data::GiftTo::Squad => {
-                for m in party.iter_mut().filter(|m| !m.hurt.down) {
+                for m in party
+                    .iter_mut()
+                    .filter(|m| !m.hurt.down && m.host.is_none())
+                {
                     add_stacks(&mut m.hurt.tags, g.tag, g.n);
                 }
             }
@@ -1012,7 +1021,7 @@ fn pass_by(
             // The downed stand up, everyone heals.
             Step::Heal { bp, .. } => {
                 healed = true;
-                for m in party.iter_mut() {
+                for m in party.iter_mut().filter(|m| m.host.is_none()) {
                     let gain = (m.max as i64 * *bp as i64 / 10_000) as i32;
                     let hp = crate::mech::medic::hp_of(&m.hurt, m.max);
                     m.hurt.damage = (m.max - (hp + gain).min(m.max)).max(0);
@@ -1020,7 +1029,7 @@ fn pass_by(
                 }
             }
             Step::Set { tags, .. } => {
-                for m in party.iter_mut() {
+                for m in party.iter_mut().filter(|m| m.host.is_none()) {
                     m.hurt.tags.retain(|(t, _)| !tags.contains(t));
                 }
             }
@@ -1099,26 +1108,59 @@ fn station(party: &[Member], tile: u16, fought: bool, healed: bool) -> Station {
     }
 }
 
-/// 入场：一名队员带着身上的伤进一场战斗。倒下的不上；上场的带着已受的伤和挂着的标签。`spec`
-/// 是他满血时的样子（`operative::fielded`）。路线的每一仗和战斗沙盘（`sandbox::fight`）都走这里。
-pub fn entering(spec: &UnitSpec, hurt: &Hurt) -> Option<UnitSpec> {
-    if hurt.down {
-        return None;
-    }
-    let mut unit = UnitSpec {
-        damage: hurt.damage,
-        ..spec.clone()
-    };
-    unit.start_tags.extend(hurt.tags.iter().copied());
-    Some(unit)
-}
-
-/// One operative on a trip: their battle spec at full health, max HP and health so far.
+/// One operative on a trip: their battle spec at full health (without who rides on them), max
+/// HP and health so far, and whose slot they ride in.
 struct Member {
     id: u32,
     spec: UnitSpec,
     max: i32,
     hurt: Hurt,
+    host: Option<u32>,
+}
+
+/// `o` joins the trip, then whoever rides in its slots (with `o` as their host).
+fn join(
+    state: &GameState,
+    o: &crate::mech::state::Operative,
+    host: Option<u32>,
+    party: &mut Vec<Member>,
+) {
+    let mut spec = operative::fielded(&state.cycle, o);
+    spec.fitted.clear();
+    party.push(Member {
+        id: o.id.0,
+        spec,
+        max: crate::mech::medic::max_hp(state, o),
+        hurt: o.fighter().hurt(),
+        host,
+    });
+    for r in state.cycle.riders(o) {
+        if let Some(ro) = state.cycle.operative(r) {
+            join(state, ro, Some(o.id.0), party);
+        }
+    }
+}
+
+/// `m` entering a fight with the wounds of the trip so far, and those riding on it with theirs.
+fn unit_of(party: &[Member], m: &Member) -> Option<UnitSpec> {
+    let mut u = entering(&m.spec, &m.hurt)?;
+    u.fitted = party
+        .iter()
+        .filter(|r| r.host == Some(m.id))
+        .filter_map(|r| unit_of(party, r))
+        .collect();
+    Some(u)
+}
+
+/// `m` and those riding on it at full health.
+fn full_of(party: &[Member], m: &Member) -> UnitSpec {
+    let mut u = m.spec.clone();
+    u.fitted = party
+        .iter()
+        .filter(|r| r.host == Some(m.id))
+        .map(|r| full_of(party, r))
+        .collect();
+    u
 }
 
 /// 时钟：出征回城（按小队顺序，`registry::BEATS`）。
@@ -1389,7 +1431,12 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
 
 /// The squad that `op` is out with: one of its members while it has a trip under way.
 pub fn out_with(state: &GameState, op: u32) -> Option<u32> {
-    let sq = state.cycle.squad_of(state.cycle.operative(op)?)?;
+    let o = state.cycle.operative(op)?;
+    // Riding in someone's slot: out with whomever that one is out with.
+    if let Some(host) = state.cycle.host_of(o) {
+        return out_with(state, host);
+    }
+    let sq = state.cycle.squad_of(o)?;
     state.cycle.squad(sq)?.trip.as_ref().map(|_| sq)
 }
 
@@ -2371,5 +2418,44 @@ mod tests {
             rows.iter().map(|(t, _)| *t).collect::<Vec<_>>(),
             vec![other]
         );
+    }
+
+    /// 路过给“全队”的（标签、治疗、清标签）只给小队容器的直接成员，槽里带来的人不算全队。
+    #[test]
+    fn passing_gives_the_squad_not_what_rides_in_its_slots() {
+        use crate::data::sentence::Outcome as Step;
+        let tag = crate::data::Tag::stacking().next().unwrap();
+        let member = |id: u32, host: Option<u32>| Member {
+            id,
+            spec: crate::mech::battle::class_unit("vanguard", "op:1"),
+            max: 100,
+            hurt: Hurt {
+                damage: 50,
+                down: false,
+                tags: vec![(tag, 1)],
+            },
+            host,
+        };
+        let mut party = vec![member(1, None), member(2, Some(1))];
+        let row = crate::data::PassRow {
+            tag: crate::data::Tag::origins().next().unwrap(),
+            give: Some(crate::data::PassGift {
+                tag,
+                n: 1,
+                to: crate::data::GiftTo::Squad,
+            }),
+            then: vec![Step::Heal {
+                bp: 10_000,
+                of: crate::data::sentence::Of::MaxHp,
+                scale: None,
+                per: Default::default(),
+                to: Default::default(),
+            }],
+        };
+        assert!(pass_by(&row, &mut party, &mut vec![]));
+        assert_eq!(party[0].hurt.damage, 0, "the member is healed");
+        assert_eq!(party[0].hurt.tags, vec![(tag, 2)], "and given the stack");
+        assert_eq!(party[1].hurt.damage, 50, "the rider is not");
+        assert_eq!(party[1].hurt.tags, vec![(tag, 1)]);
     }
 }
