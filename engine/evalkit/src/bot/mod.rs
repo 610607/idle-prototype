@@ -14,14 +14,17 @@
 mod districts;
 mod outposts;
 mod tactics;
+mod wants;
 
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::{OpView, TideView, View};
 use idle_engine::data::board;
+use idle_engine::data::hooks::HOUSING;
 use idle_engine::data::{ArmoryTarget, Resources};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
 use std::collections::BTreeMap;
+use wants::Want;
 
 /// The knobs a persona or a script turns; everything else is the same greedy play.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -586,7 +589,7 @@ impl Bot {
             .iter()
             .any(|d| border_districts.contains(&d.id) && d.militia < 8 && d.owned >= 2);
         if short_of_militia && self.policy.focus != Focus::Economy {
-            wants.push("outpost");
+            wants.extend(Want::Guard.ids());
         }
         // A squad held at home by the 用药线 with no clinic at all (no medicine coming in): one
         // clinic first.
@@ -595,10 +598,14 @@ impl Bot {
                 .as_ref()
                 .is_some_and(|w| w.kind == idle_engine::mech::state::WaitKind::Hurt)
         });
-        if held && !v.tiles.iter().any(|t| t.usage == "clinic") {
-            wants.push("clinic");
+        if held && !v.tiles.iter().any(|t| Want::Care.is(&t.usage)) {
+            wants.extend(Want::Care.ids());
         }
-        wants.extend(build_order(self.policy.focus));
+        wants.extend(
+            wants::build_order(self.policy.focus)
+                .into_iter()
+                .flat_map(Want::ids),
+        );
         for f in wants {
             let have = v.tiles.iter().filter(|t| t.usage == f).count();
             if have >= if staffing { 5 } else { 3 } {
@@ -614,7 +621,7 @@ impl Bot {
             let mut plots: Vec<_> = v
                 .tiles
                 .iter()
-                .filter(|t| t.owned && t.terrain == "city" && t.usage == "housing")
+                .filter(|t| t.owned && t.terrain == "city" && t.usage == HOUSING)
                 .collect();
             // Then districts that already count towards this building's 专精 (same category).
             let same_category = |d: Option<u16>| {
@@ -661,7 +668,7 @@ impl Bot {
                 let Some(dv) = d.and_then(|d| v.districts.iter().find(|x| x.id == d)) else {
                     return false;
                 };
-                if f == "outpost" && !border_districts.contains(&dv.id) {
+                if Want::Guard.is(f) && !border_districts.contains(&dv.id) {
                     return false;
                 }
                 let fits = if staffing {
@@ -691,7 +698,7 @@ impl Bot {
         let swap = v
             .tiles
             .iter()
-            .filter(|to| to.owned && to.usage == "housing" && to.former.is_some())
+            .filter(|to| to.owned && to.usage == HOUSING && to.former.is_some())
             .find_map(|to| {
                 let kind = to.former.as_deref()?;
                 v.tiles
@@ -716,7 +723,7 @@ impl Bot {
             let plots = v
                 .tiles
                 .iter()
-                .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage == "housing");
+                .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage == HOUSING);
             for t in plots {
                 let cmd = Command::PlaceBuilding {
                     tile: t.i,
@@ -864,52 +871,6 @@ impl Bot {
 
 /// Medicine the bot keeps when healing by hand.
 const HEAL_RESERVE: i64 = 20;
-
-/// What each focus builds, in order of preference (one building a turn).
-fn build_order(focus: Focus) -> [&'static str; 8] {
-    match focus {
-        Focus::Expand => [
-            "scrapyard",
-            "generator",
-            "workshop",
-            "clinic",
-            "archive",
-            "market",
-            "watchtower",
-            "outpost",
-        ],
-        Focus::Economy => [
-            "scrapyard",
-            "workshop",
-            "generator",
-            "archive",
-            "market",
-            "clinic",
-            "watchtower",
-            "outpost",
-        ],
-        Focus::Defense => [
-            "outpost",
-            "watchtower",
-            "clinic",
-            "scrapyard",
-            "generator",
-            "workshop",
-            "archive",
-            "market",
-        ],
-        Focus::Research => [
-            "archive",
-            "scrapyard",
-            "generator",
-            "workshop",
-            "clinic",
-            "market",
-            "watchtower",
-            "outpost",
-        ],
-    }
-}
 
 /// Turns in a row the defensive focus may hold its claims for a losing forecast.
 const CLAIM_WAIT: u32 = 12;
@@ -1166,17 +1127,24 @@ impl Bot {
             let Some(dv) = v.districts.iter().find(|x| x.id == d) else {
                 continue;
             };
-            let has_outpost = v
+            let has_guard = v
                 .tiles
                 .iter()
-                .any(|t| t.district == Some(d) && t.usage == "outpost");
-            for f in ["outpost", "barricade"] {
-                if f == "outpost" && has_outpost {
+                .any(|t| t.district == Some(d) && Want::Guard.is(&t.usage));
+            let options = [Want::Guard, Want::Fortify]
+                .into_iter()
+                .flat_map(|w| w.ids().map(move |f| (w, f)));
+            for (want, f) in options {
+                if want == Want::Guard && has_guard {
                     continue;
                 }
                 let Some(opt) = v.facilities.iter().find(|x| x.id == f && x.affordable) else {
                     continue;
                 };
+                // A guard post holds its whole district; works hold what is within their radius.
+                let reach = idle_engine::data::content()
+                    .facility(f)
+                    .map_or(0, |d| d.radius);
                 let staffed = dv.population - dv.employed >= (opt.jobs + 1) / 2
                     && dv.population - (dv.housing - cap) <= cap;
                 if !staffed {
@@ -1188,9 +1156,9 @@ impl Bot {
                     .filter(|t| {
                         t.owned
                             && t.terrain == "city"
-                            && t.usage == "housing"
+                            && t.usage == HOUSING
                             && t.district == Some(d)
-                            && (f == "outpost" || board::manhattan(t.i, tile) <= 1)
+                            && (want == Want::Guard || board::manhattan(t.i, tile) <= reach)
                     })
                     .map(|t| t.i)
                     .collect();
