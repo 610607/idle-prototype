@@ -71,24 +71,6 @@
       "parts": [
         "body-icon-medicine"
       ]
-    },
-    {
-      "id": "icon-erosion-a",
-      "parts": [
-        "body-icon-erosion-a"
-      ]
-    },
-    {
-      "id": "icon-erosion-b",
-      "parts": [
-        "body-icon-erosion-b"
-      ]
-    },
-    {
-      "id": "icon-erosion-c",
-      "parts": [
-        "body-icon-erosion-c"
-      ]
     }
   ]
 }
