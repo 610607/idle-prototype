@@ -225,6 +225,11 @@ fn class_of(kind: EventKind, key: &str) -> Class {
     classes().get(key).copied().unwrap_or(("other", 0, true))
 }
 
+/// The tier of an event-log entry (0 trickle, 1 small, 2 big, 3 huge), as the timeline counts it.
+pub fn tier(kind: EventKind, key: &str) -> u8 {
+    class_of(kind, key).1
+}
+
 fn hours_since_start(t: i64) -> f64 {
     (t - T0) as f64 / 3600.0
 }

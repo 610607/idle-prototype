@@ -41,8 +41,24 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
             })),
             _ => None,
         },
-        Qty::Stacks
-        | Qty::Foes
+        Qty::Stacks => match r.of {
+            // What lingers on whoever can fight, into their next fight.
+            Some(Whom::Roster) => r.cmp.pick(cy.fighters().map(|o| {
+                let tags = o.state.fighter.as_ref().map(|f| f.tags.as_slice());
+                let tags = tags.unwrap_or_default().iter();
+                match r.tag {
+                    Some(t) => tags.filter(|(x, _)| *x == t).map(|(_, k)| *k).sum(),
+                    None => tags.map(|(_, k)| *k).max().unwrap_or(0),
+                }
+            })),
+            _ => None,
+        },
+        Qty::Holds => flag(cy.holds_doctrine(id) || cy.fitted(id)),
+        Qty::Marching => n(cy
+            .fighters()
+            .filter(|o| cy.operative(o.id.0).is_none())
+            .count()),
+        Qty::Foes
         | Qty::Wave
         | Qty::Round
         | Qty::Defending

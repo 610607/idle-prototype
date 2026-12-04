@@ -1321,3 +1321,55 @@ fn ground_opened_later_carries_the_tags_of_its_former_use() {
         assert_eq!(s.cycle.plot_tags(i).collect::<Vec<_>>(), want, "tile {i}");
     }
 }
+
+/// 编排的当前目标（`mech::script::goal`，#127）：开局就有一个目标；没做到之前一直是它，开着超过
+/// 卡住的时长就指出它的格子；做到以后换成下一个，从做到的那一刻重新计时；局面和文字版都看得到。
+#[test]
+fn the_current_goal_waits_points_when_stalled_and_moves_on() {
+    let mut e = tutorial(0);
+    let g = e.view().goal.expect("the tutorial opens with a goal");
+    assert_eq!(g.since, e.state.cycle.started_at);
+    assert!(!g.stalled);
+    let first = g.text.clone();
+    let text = idle_engine::client::textui::board(&mut e, T0 - 1, &Default::default());
+    assert!(text.contains(&first), "the text client shows the goal");
+
+    // Waiting does not change the goal, only stalls it.
+    let stall = balance().goal_stall_secs;
+    e.advance(e.state.time + stall);
+    let g = e.view().goal.unwrap();
+    assert_eq!(g.text, first);
+    assert!(g.stalled);
+    assert_eq!(g.tile, Some(at("I10")));
+
+    // Done: the next goal, open since the moment the first was done.
+    let sq = squad(&e);
+    e.command(&once(sq, at("I10"))).unwrap();
+    let end = e.state.cycle.squad(sq).unwrap().trip.as_ref().unwrap().end;
+    e.advance(end);
+    let g = e.view().goal.unwrap();
+    assert_ne!(g.text, first);
+    assert!(g.since > e.state.cycle.started_at && g.since <= end);
+    assert!(!g.stalled);
+}
+
+/// 当前目标只由送出的时刻算，所以一口气推进和分几段推进、存档往返以后都一样。
+#[test]
+fn the_current_goal_is_the_same_however_time_is_cut() {
+    let mut a = tutorial(3);
+    let mut b = tutorial(3);
+    let sq = squad(&a);
+    for e in [&mut a, &mut b] {
+        e.command(&once(sq, at("I10"))).unwrap();
+    }
+    let t = a.state.time + 300;
+    a.advance(t);
+    for k in 1..=10 {
+        b.advance(b.state.time.max(t - 300 + k * 30));
+    }
+    let saved = serde_json::to_string(&b.state).unwrap();
+    let back: GameState = serde_json::from_str(&saved).unwrap();
+    let ga = idle_engine::mech::script::goal(&a.state);
+    assert_eq!(ga, idle_engine::mech::script::goal(&b.state));
+    assert_eq!(ga, idle_engine::mech::script::goal(&back));
+}

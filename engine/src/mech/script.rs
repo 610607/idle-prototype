@@ -189,6 +189,7 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
         });
     }
     s.fired.push(e.id.clone());
+    s.fired_at.push(now);
     if e.hint {
         s.hint = Some(e.id.clone());
         s.hint_at = now;
@@ -235,6 +236,65 @@ pub fn fire_through_with(
     before(state);
     crate::mech::unlocks::refresh(state);
     true
+}
+
+/// 编排的当前目标（`ScriptEntry::goal`）：还没送过、`after` 已经送过的带目标块的条目里，表上
+/// 最靠前的那个。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Goal {
+    /// 条目 id。
+    pub entry: String,
+    /// 文字 key（`map.<地图>.goal.<条目>`）。
+    pub key: String,
+    /// 卡住时在地图上指的格子。
+    pub tile: Option<u16>,
+    /// 它从什么时候开着：它的 `after` 和表上排在它前面的目标里最晚送出的那一刻，都没有就是
+    /// 这一轮开始的时刻。只看送出的时刻，所以分段推进、存档往返都算出同一个数。
+    pub since: i64,
+    /// 开着超过卡住的时长（条目的 `stall_secs`，或 `balance.json` 的 `goal_stall_secs`）。
+    pub stalled: bool,
+}
+
+/// The current goal of a fixed map's script (none on a random map, once the map has ended, or when
+/// no goal is open).
+pub fn goal(state: &GameState) -> Option<Goal> {
+    let s = state.cycle.script.as_ref()?;
+    if s.ended.is_some() {
+        return None;
+    }
+    let map = map_of(state)?;
+    let at = |id: &str| {
+        s.fired
+            .iter()
+            .position(|x| x == id)
+            .map(|k| s.fired_at.get(k).copied().unwrap_or(state.cycle.started_at))
+    };
+    let mut since = state.cycle.started_at;
+    for e in &map.script {
+        let Some(g) = &e.goal else { continue };
+        if let Some(t) = at(&e.id) {
+            // An earlier goal done: the next one opens when it was done.
+            since = since.max(t);
+            continue;
+        }
+        let Some(open) = (match &e.after {
+            None => Some(since),
+            Some(a) => at(a).map(|t| since.max(t)),
+        }) else {
+            continue;
+        };
+        let stall = g
+            .stall_secs
+            .unwrap_or_else(|| crate::data::balance().goal_stall_secs);
+        return Some(Goal {
+            entry: e.id.clone(),
+            key: crate::data::maps::goal_key(&map.id, &e.id),
+            tile: g.tile,
+            since: open,
+            stalled: state.time - open >= stall,
+        });
+    }
+    None
 }
 
 /// The hint shown now: its text key and when it fired.

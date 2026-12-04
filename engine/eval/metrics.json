@@ -121,6 +121,12 @@
     { "pattern": "tutorial.ch3.idle", "class": "result", "missing": "late", "doc": "教学关第三章（打下巢到守住来潮 tide_held）里玩家无事可做的最长一段，等来潮的那一段也算，读法同 tutorial.ch1.idle" },
     { "pattern": "tutorial.ch4.secs", "class": "result", "missing": "late", "doc": "教学关第四章（玻璃源和折光之心）自己的长度：守住第一次来潮（tide_held）到打下折光之心（heart_won）的秒数；没打完就是没发生" },
     { "pattern": "tutorial.ch4.commands", "class": "result", "missing": "skip", "doc": "教学关第四章用了几条命令（守住来潮到打下折光之心之间被接受的命令）" },
-    { "pattern": "tutorial.ch4.idle", "class": "result", "missing": "late", "doc": "教学关第四章（守住来潮到打下折光之心 heart_won）里玩家无事可做的最长一段，读法同 tutorial.ch1.idle" }
+    { "pattern": "tutorial.ch4.idle", "class": "result", "missing": "late", "doc": "教学关第四章（守住来潮到打下折光之心 heart_won）里玩家无事可做的最长一段，读法同 tutorial.ch1.idle" },
+    { "pattern": "tutorial.ch1.secs", "class": "result", "missing": "late", "doc": "教学关第一章（开局到打下门 gate_won）自己的长度，秒；和 tutorial.secs.gate_won 相同，为了四章同一种读法另列（#127）" },
+    { "pattern": "tutorial.ch1.commands", "class": "result", "missing": "skip", "doc": "教学关第一章用了几条命令（开局到打下门之间被接受的命令，#127）" },
+    { "pattern": "tutorial.ch2.secs", "class": "result", "missing": "late", "doc": "教学关第二章（打下门到打下巢 nest_won）自己的长度，秒（#127）" },
+    { "pattern": "tutorial.ch2.commands", "class": "result", "missing": "skip", "doc": "教学关第二章用了几条命令（打下门到打下巢之间被接受的命令，#127）" },
+    { "pattern": "tutorial.{x}.payoff_per_min", "class": "result", "missing": "late", "doc": "教学关第 x 章（ch1–ch4，章的起止同 tutorial.{x}.idle）每分钟感到几次爽点：章内事件日志里按 payoff_classes.json 分级在 1 档以上的条数，除以本章分钟数；没打完就是没发生（#127，docs/design-v2-game-layer-min.md G5）" },
+    { "pattern": "tutorial.{x}.end_tier", "class": "result", "missing": "late", "doc": "教学关第 x 章结束那一刻（打下门、打下巢、守住来潮、打下折光之心那一步）感到的最大爽点档（0–3，payoff_classes.json 的 tier）；没打完就是没发生（#127）" }
   ]
 }

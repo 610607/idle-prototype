@@ -247,6 +247,26 @@ pub struct ScriptEntry {
     /// 标准走法重放时核对（`eval tutorial --check`）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub promise: Vec<Promise>,
+    /// 目标（`mech::script::goal`）：这一条还没满足、它的 `after` 已经送过时，它是一个开着的
+    /// 目标；开着的目标里表上最靠前的那个是“当前目标”，文字是 `map.<地图>.goal.<条目>`
+    /// （`locales/<lang>/content.json`，目标不进事件日志）。没有这一块的条目不当目标。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal: Option<Goal>,
+}
+
+/// 编排条目的目标块：卡住时在地图上指哪一格，卡多久算卡住（不写读 `balance.json` 的
+/// `goal_stall_secs`）。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Goal {
+    #[serde(
+        default,
+        deserialize_with = "tile_opt",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub tile: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stall_secs: Option<i64>,
 }
 
 /// 一句提示（编排条目）或一个场景许诺的结果：出击打 `fight`，或在当前布防下试看 `surge`。
@@ -411,6 +431,11 @@ pub struct Zoning {
 /// The text key of a scripted hint (`locales/<lang>/events.json`).
 pub fn hint_key(map: &str, entry: &str) -> String {
     format!("event.hint.{map}.{entry}")
+}
+
+/// The text key of a scripted goal (`locales/<lang>/content.json`; a goal is never logged).
+pub fn goal_key(map: &str, entry: &str) -> String {
+    format!("map.{map}.goal.{entry}")
 }
 
 impl MapDef {
@@ -589,6 +614,20 @@ impl MapDef {
                 let key = hint_key(&self.id, &e.id);
                 if !crate::l10n::has(&key) {
                     errs.push(format!("{at}: no text {key}"));
+                }
+            }
+            if let Some(g) = &e.goal {
+                let key = goal_key(&self.id, &e.id);
+                if !crate::l10n::has(&key) {
+                    errs.push(format!("{at}: no text {key}"));
+                }
+                if let Some(t) = g.tile {
+                    if self.tile(t).is_none() {
+                        errs.push(format!("{at}: goal tile {t} is not on the map"));
+                    }
+                }
+                if g.stall_secs.is_some_and(|x| x < 1) {
+                    errs.push(format!("{at}: goal stall_secs must be positive"));
                 }
             }
         }

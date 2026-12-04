@@ -359,3 +359,37 @@ fn a_trip_with_it_goes_as_previewed() {
     assert_eq!((home.damage, home.down), (hurt.damage, hurt.down));
     assert_eq!(g.defends().is_none(), hurt.down);
 }
+
+/// 条件读数（#127）：`marching` 数小队里站着的不是人的东西，`holds` 认装在身上的东西，
+/// `stacks` 加 `of: roster` 在地图上读留到下一仗的层数。读的都是接口和容器，不认塔。
+#[test]
+fn conditions_read_marching_holds_and_lingering_stacks() {
+    use idle_engine::data::unlocks::Condition;
+    use idle_engine::mech::measure;
+    let cond = |j: &str| serde_json::from_str::<Condition>(j).unwrap();
+    let marching = cond(r#"{"read":"marching","at_least":1}"#);
+    let holds = cond(&format!(
+        r#"{{"read":"holds","id":"{}","at_least":1}}"#,
+        carriage()
+    ));
+    let mut g = game();
+    assert!(!measure::holds(&g.e.state, &marching));
+    assert!(
+        !measure::holds(&g.e.state, &holds),
+        "in the stash is not held"
+    );
+    g.fit();
+    assert!(measure::holds(&g.e.state, &holds));
+    g.march().unwrap();
+    assert!(measure::holds(&g.e.state, &marching));
+    g.withdraw();
+    assert!(!measure::holds(&g.e.state, &marching));
+
+    let tag = idle_engine::data::Tag::named("erosion").unwrap();
+    let stacks = cond(r#"{"read":"stacks","of":"roster","tag":"erosion","at_least":2}"#);
+    assert!(!measure::holds(&g.e.state, &stacks));
+    let id = g.e.state.cycle.roster_ids()[0];
+    let f = g.e.state.cycle.fighter_mut(id).unwrap();
+    f.state.fighter.as_mut().unwrap().tags.push((tag, 2));
+    assert!(measure::holds(&g.e.state, &stacks));
+}

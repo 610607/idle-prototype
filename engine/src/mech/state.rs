@@ -21,6 +21,10 @@ pub struct Track {
 pub struct Script {
     /// Entry ids that fired, in the order they fired.
     pub fired: Vec<String>,
+    /// When each of `fired` fired, same order (the current goal counts its time from these,
+    /// `mech::script::goal`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fired_at: Vec<i64>,
     /// The entry whose hint is shown now (the latest hint that fired).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
@@ -64,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 49;
+pub const SAVE_VERSION: u32 = 50;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

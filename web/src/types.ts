@@ -851,6 +851,9 @@ export interface View {
   pace?: Pace;
   /** A fixed map's current one-line hint (`mech::script`); absent when there is none. */
   hint?: HintView;
+  /** A fixed map's current goal (`mech::script::goal`): one line; `stalled` once it has been open
+   *  too long, then the board marks `tile`. Absent when there is none. */
+  goal?: GoalView;
   /** The fixed map's chapter is over: what to say; `leave_map` is open. */
   chapter_end?: HintView;
   /** 规章和档案: records kept, then the next one or two (absent before any, off fixed maps). */
@@ -870,6 +873,15 @@ export interface HintView {
   text_segs?: Seg[];
   text: string;
   t: number;
+}
+
+/** The scripted goal now: its line, the tile it points at, since when it is open. */
+export interface GoalView {
+  text_segs?: Seg[];
+  text: string;
+  tile?: number;
+  since: number;
+  stalled?: boolean;
 }
 
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */

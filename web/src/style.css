@@ -1137,6 +1137,10 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .hint-chev { transform: rotate(-90deg); }
 .hint-chev.down { transform: rotate(90deg); }
 .line.hint.folded { height: 34px; align-items: center; cursor: pointer; }
+/* The scripted goal: always there, one line; stuck too long, its tag lights up like the tile it points at. */
+.line.goal { align-items: center; line-height: 1.5; color: var(--ink); gap: 8px; }
+.line.goal .hint-tag { flex: none; font-size: 11.5px; font-weight: 600; padding: 2px 7px; background: var(--hazard-dim); color: var(--hazard-lit); }
+.line.goal.stalled .hint-tag { background: var(--hazard); color: var(--hazard-ink); }
 .line.hint.folded .hint-tag { margin-top: 0; }
 .line.hint.folded .hint-text { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @keyframes line-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -1518,7 +1522,7 @@ b, strong { font-weight: 900; }
   --squad-0: #1f5452; --squad-1: #8e2f5a;
   color: var(--ink);
 }
-:root, :where(.pill, .map-zoom, .legend, .line.activity, .line.hint, .line.ending, .todo-more, .toast, .banner, .hint-line,
+:root, :where(.pill, .map-zoom, .legend, .line.activity, .line.hint, .line.goal, .line.ending, .todo-more, .toast, .banner, .hint-line,
   .op-avatar, .op-card-art, .op-hero-art, .niche-art, .chip-ico, .chip.rx-chip, .chip.tag, .chip.good, .chip.bad, .chip.warn, .chip.rift,
   button.chip.good, button.chip[aria-pressed='true'], .p9-seal, .btn.primary, .btn.danger, .btn.break, .btn.selected, .bar-go:not(.alt),
   .tab[aria-selected='true'], .op-tabs button[aria-selected='true'], .todo.go, .seg button[aria-pressed='true'], .badge:not(.ink):not(.hazard),
@@ -1762,7 +1766,7 @@ button.list-item:hover { background: var(--panel-3); }
 
 /* ---- bottom: lines over the map on stone strips, the parchment bar, the four keys ---- */
 .dock { background: none; gap: 6px; padding-top: 10px; }
-.line.activity, .line.hint, .line.ending { background: var(--stone-panel); border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); padding: 4px 8px; color: var(--ink); }
+.line.activity, .line.hint, .line.goal, .line.ending { background: var(--stone-panel); border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); padding: 4px 8px; color: var(--ink); }
 .line.hint { color: var(--stone-ink-2); }
 .line.hint .hint-tag, .line.ending .hint-tag, .hint-line .hint-tag { background: var(--tone-brass-dim); color: var(--tone-brass-lit); }
 .line.ending .hint-tag { flex: none; font-size: 11.5px; padding: 2px 7px; }

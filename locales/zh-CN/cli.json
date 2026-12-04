@@ -494,6 +494,8 @@
   "cli.term.upgrade_shortfall": "建筑升级：{reason}",
   "cli.dispatch.wall": "打不过，会停在前面不打",
   "cli.board.hint": "[提示] {text}",
+  "cli.board.goal": "[目标] {text}",
+  "cli.board.goal_stalled": "[目标] {text}（看 {tile}）",
   "cli.board.res_min": "资源：{list}",
   "cli.board.res_item": "{name}{n}（每分钟 +{rate}）",
   "cli.board.res_aside_min": "{name}：{n}（每分钟 +{rate}）",

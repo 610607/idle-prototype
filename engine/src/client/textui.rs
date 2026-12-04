@@ -1496,6 +1496,19 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     } else if let Some(h) = &v.hint {
         line(&mut o, t!("cli.board.hint", text = h.text));
     }
+    if let Some(g) = &v.goal {
+        match g.tile.filter(|_| g.stalled) {
+            Some(tile) => line(
+                &mut o,
+                t!(
+                    "cli.board.goal_stalled",
+                    text = g.text,
+                    tile = crate::data::board::label(tile)
+                ),
+            ),
+            None => line(&mut o, t!("cli.board.goal", text = g.text)),
+        }
+    }
     // A fast map counts per minute and leaves out what it has none of; a random map keeps the
     // old hourly line.
     let per_min = v.pace.is_some_and(|p| p.hour_secs() < 3600);

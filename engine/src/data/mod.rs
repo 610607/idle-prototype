@@ -1277,6 +1277,9 @@ pub struct Balance {
     pub org_perks: OrgPerks,
     /// Surge forecast (tide table, pending warnings, previews), seconds ahead.
     pub tide_horizon: i64,
+    /// 编排的当前目标开着多久还没做到算卡住（秒），条目自己没写 `goal.stall_secs` 时用这个
+    /// （`mech::script::goal`）。
+    pub goal_stall_secs: i64,
     /// Claim and building prices (`mech::cost`); a fixed map may bring its own.
     pub costs: maps::Costs,
     /// 旧址对口: output bonus (basis points) of a facility on a plot that used to be one (the
