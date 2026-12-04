@@ -120,6 +120,9 @@ pub struct Bot {
     assaulted: std::collections::BTreeSet<u16>,
     /// The 飞地 being opened or run (`outposts.rs`).
     outpost: Option<Outpost>,
+    /// A squad called back to have a rider fitted (`tactics.rs` `fit_riders`): left without a
+    /// route until it is home.
+    fitting: Option<u32>,
 }
 
 /// One 飞地 (`outposts.rs`): the squad that runs it, the rift it is built on and the corridor
@@ -325,6 +328,7 @@ impl Bot {
             waited: 0,
             assaulted: Default::default(),
             outpost: None,
+            fitting: None,
         }
     }
 
@@ -500,6 +504,9 @@ impl Bot {
         }
         self.relieve(e, &mut pool);
         self.outpost_start(e);
+        if self.policy.tactics {
+            self.fit_riders(e);
+        }
         let v = e.view();
         for s in &v.squads {
             let mut members = s.members.clone();
@@ -530,7 +537,9 @@ impl Bot {
                     .all(|t| v2.tiles[*t as usize].owned || v2.tiles[*t as usize].claimable);
             // Stopped at a wall: look for a route it wins (keep patrolling if there is none).
             let wall = sq.last.as_ref().and_then(|l| l.stopped.as_ref());
-            if !sq.members.is_empty() && (stale || wall.is_some()) {
+            // Called back for a fit: no route until it is home (`fit_riders`).
+            let fitting = self.fitting == Some(s.id);
+            if !sq.members.is_empty() && (stale || wall.is_some()) && !fitting {
                 if let Some(r) = route_for(self.policy.deep_first, self.policy.rings, e, s.id) {
                     let r = with_building(e, s.id, r);
                     let hand = if self.by_hand(e) && sq.running.is_none() {
