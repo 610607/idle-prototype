@@ -6,6 +6,7 @@
 //   *  accent (hazard yellow, --px-accent)
 // Each grid becomes one SVG path per character, built from horizontal runs, drawn with crispEdges.
 // Content stores icon ids only, so swapping the art never touches the engine.
+import { memo } from 'react';
 import paletteTxt from '../../icons/palette.txt?raw';
 
 const raw = import.meta.glob('../../icons/pixel/*.txt', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -53,9 +54,9 @@ export function hasIcon(id: string): boolean {
 }
 
 /** 翻新过的图标：一张 16×16 的 PNG，在 16×16 的坐标里铺满。 */
-function Png({ url }: { url: string }) {
+const Png = memo(function Png({ url }: { url: string }) {
   return <image href={url} x={0} y={0} width={16} height={16} preserveAspectRatio="none" style={{ imageRendering: 'pixelated' }} />;
-}
+});
 
 function get(id: string): Px | undefined {
   return icons[id] ?? icons['unknown'];
@@ -69,6 +70,17 @@ function snap(size: number): number {
 /** The paths of one icon. `ink`/`accent` colour monochrome glyphs; `solid` paints every pixel one
  *  colour (a silhouette). */
 function paths(p: Px, ink: string, accent: string, solid?: string) {
+  // 同一张图、同样的颜色画出来的路径每次一样：做一次留着用（React 元素不可变，可以重复交出去）。
+  const key = `${ink}|${accent}|${solid ?? ''}`;
+  let byColour = drawn.get(p);
+  if (!byColour) drawn.set(p, (byColour = new Map()));
+  let els = byColour.get(key);
+  if (!els) byColour.set(key, (els = drawPaths(p, ink, accent, solid)));
+  return els;
+}
+const drawn = new WeakMap<Px, Map<string, ReturnType<typeof drawPaths>>>();
+
+function drawPaths(p: Px, ink: string, accent: string, solid?: string) {
   return Object.entries(p).map(([ch, d]) => {
     if (solid) return <path key={ch} d={d} fill={solid} opacity={ch === '+' ? 0.45 : undefined} />;
     if (ch === '#') return <path key={ch} d={d} fill={ink} />;
@@ -78,7 +90,8 @@ function paths(p: Px, ink: string, accent: string, solid?: string) {
   });
 }
 
-export function Icon({ id, size = 16, title, className }: { id: string; size?: number; title?: string; className?: string }) {
+// 图标和棋盘上的像素图只看自己的几个参数：参数没变就不重画（整页重画时省下大半元素）。
+export const Icon = memo(function Icon({ id, size = 16, title, className }: { id: string; size?: number; title?: string; className?: string }) {
   const p = get(id);
   const s = snap(size);
   return (
@@ -96,11 +109,11 @@ export function Icon({ id, size = 16, title, className }: { id: string; size?: n
       {pngs[id] ? <Png url={pngs[id]} /> : p ? paths(p, 'currentColor', 'var(--px-accent, #e0b43c)') : null}
     </svg>
   );
-}
+});
 
 /** Same icon as an SVG group, for drawing inside the board's own <svg>. `color`/`accent` apply to
  *  monochrome glyphs; `solid` draws a one-colour silhouette. */
-export function BoardIcon({ id, x, y, size, color, accent, solid }: { id: string; x: number; y: number; size: number; color?: string; accent?: string; solid?: string }) {
+export const BoardIcon = memo(function BoardIcon({ id, x, y, size, color, accent, solid }: { id: string; x: number; y: number; size: number; color?: string; accent?: string; solid?: string }) {
   const p = get(id);
   const url = solid ? undefined : pngs[id];
   if (!p && !url) return null;
@@ -113,4 +126,4 @@ export function BoardIcon({ id, x, y, size, color, accent, solid }: { id: string
       {p ? paths(p, color ?? 'currentColor', accent ?? '#e0b43c', solid) : null}
     </g>
   );
-}
+});

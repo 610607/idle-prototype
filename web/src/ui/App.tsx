@@ -7,7 +7,7 @@ import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board } from './Board';
-import { awaySummary, ConfirmDialog, GameCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type Sheet, type WorkTab } from './common';
+import { awaySummary, ConfirmDialog, GameCtx, RefCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
 import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer, NoticeArea } from './Fx';
 import { tierOf } from './payoff';
@@ -350,6 +350,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     [game, view, now, open, pages, popTo, selectedTile, selectTile, run, toast, plan, planPreview, placing, away, clearAway, focusTile, flySeq, flyToTile, matterTile, tabName, goTab, toMap, restart],
   );
 
+  const refCtx: RefCtxValue = useMemo(() => ({ game, view, open, flyToTile }), [game, view, open, flyToTile]);
+
   // The layers this screen holds, on the one stack (layers.ts): Escape closes the last one opened.
   useLayer(tileSel !== null, 'panel', () => setTileSel(null));
   useLayer(!!placing, 'panel', () => setPlacing(null));
@@ -412,6 +414,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const groupTabs = mv === 'lower' ? lowers.filter((x) => groupOf(lowerTab)?.tabs.includes(x.id)) : [];
   return (
     <GameCtx.Provider value={ctx}>
+      <RefCtx.Provider value={refCtx}>
       <div className="app">
         {view.phase === 'choosing_map' ? (
           <MapChoice />
@@ -474,6 +477,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       <NoticeArea />
       <DebugLayer />
       {ask ? <ConfirmDialog ask={ask} onDone={() => setAsk(null)} /> : null}
+      </RefCtx.Provider>
     </GameCtx.Provider>
   );
 }

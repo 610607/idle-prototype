@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { BattleReport as Report, Diagnosis, LogEntry, SnapUnit } from '../types';
@@ -83,6 +83,12 @@ export function BattleReport({ report }: { report: Report }) {
     return set;
   }, [cur, log]);
 
+  // 点一行跳到那一条。各行只在自己的样子变了时重画（回放每走一条只动两三行）。
+  const pick = useCallback((k: number) => {
+    setPlaying(false);
+    setCursor(k);
+  }, []);
+
   const outcomeTone = report.outcome === 'victory' || report.outcome === 'planned' ? 'good' : 'bad';
 
   return (
@@ -156,36 +162,33 @@ export function BattleReport({ report }: { report: Report }) {
       <div className="col">
         <div className="log" ref={listRef}>
           {log.map((e, k) => (
-            <div
-              key={e.id}
-              data-k={k}
-              className={
-                'log-entry ' +
-                e.kind +
-                (k > cursor ? ' future' : '') +
-                (k === cursor ? ' current' : '') +
-                (chain.has(e.id) ? ' chain' : '')
-              }
-              style={{ paddingLeft: 6 + e.depth * 18 }}
-              onClick={() => {
-                setPlaying(false);
-                setCursor(k);
-              }}
-            >
-              {e.kind === 'round' ? t('report.log.round', { n: e.round }) : <Said text={e.text} segs={e.text_segs} />}
-              {e.kind !== 'wave' && e.tags?.map((tg) => (
-                <span key={tg} className="prose-ref" data-before>
-                  <TagChip tag={tg} />
-                </span>
-              ))}
-              {e.formula && (formulas || k === cursor) ? <div className="formula">{e.formula}</div> : null}
-            </div>
+            <LogRow key={e.id} e={e} k={k} at={k > cursor ? 'future' : k === cursor ? 'current' : ''} chain={chain.has(e.id)} formula={formulas || k === cursor} pick={pick} />
           ))}
         </div>
       </div>
     </div>
   );
 }
+
+const LogRow = memo(function LogRow({ e, k, at, chain, formula, pick }: { e: LogEntry; k: number; at: '' | 'future' | 'current'; chain: boolean; formula: boolean; pick: (k: number) => void }) {
+  return (
+    <div
+      data-k={k}
+      className={'log-entry ' + e.kind + (at ? ' ' + at : '') + (chain ? ' chain' : '')}
+      style={{ paddingLeft: 6 + e.depth * 18 }}
+      onClick={() => pick(k)}
+    >
+      {e.kind === 'round' ? t('report.log.round', { n: e.round }) : <Said text={e.text} segs={e.text_segs} />}
+      {e.kind !== 'wave' &&
+        e.tags?.map((tg) => (
+          <span key={tg} className="prose-ref" data-before>
+            <TagChip tag={tg} />
+          </span>
+        ))}
+      {e.formula && formula ? <div className="formula">{e.formula}</div> : null}
+    </div>
+  );
+});
 
 function Field({ snap, actor, target }: { snap: SnapUnit[]; actor?: string; target?: string }) {
   const allies = snap.filter((u) => u.side === 'ally');
