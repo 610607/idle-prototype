@@ -294,22 +294,24 @@ pub fn calc(state: &GameState) -> EconCalc {
                     landmark = true;
                 }
             }
-            if built[t as usize] != Built::Housing || cy.is_alert(t) {
+            if cy.is_alert(t) {
+                continue;
+            }
+            // 邻格给来的：反应表里读类别标签的相邻行（住宅读四边给来的标签）。
+            for n in crate::mech::reactions::trust_around(cy, t) {
+                service += if n.by_level {
+                    crate::mech::layout::graded(cy, n.from, n.trust)
+                } else {
+                    n.trust
+                };
+            }
+            if built[t as usize] != Built::Housing {
                 continue;
             }
             for n in board::neighbors(t) {
                 let (nt, held) = cy.plot(n);
                 if !held || nt.warden <= 0 {
                     continue;
-                }
-                if let Some(f) = facility_on(n).and_then(|id| c.facility(id)) {
-                    match f.kind {
-                        FacilityKind::Service => {
-                            service += crate::mech::layout::graded(cy, n, f.trust)
-                        }
-                        FacilityKind::Production => service -= 3,
-                        _ => {}
-                    }
                 }
                 if nt.terrain == Terrain::Rift {
                     rift_adj += if policy.is_some_and(|p| p.cohabit) {

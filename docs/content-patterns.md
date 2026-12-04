@@ -173,11 +173,17 @@
 
 邻格给的标签必须是一个归属类标签，内容校验会拦写错的名字。
 
-**引擎怎么读**：`mech::reactions::links` 对每一行，按四个邻格的先后，找第一个“正在干活的建筑（自己的、没告急的）给邻格的标签里有它”的邻格（`reactions::around`），一行只算一次；产出（`economy`）、自动摆放的估价（`layout::worth`）、局面数据的联动列表、文字版的建造预演都走它。
+读的一方不是建筑（例：民居没有归属类标签）时，`meet` 写成 `{"cat": "<类别标签>", "tag": "<邻格给来的标签>"}`：这一边是定义上带这个类别标签的东西，`do` 只能写改信任（`{"verb": "modify", "what": "trust", "n": …}`，算进它所在街区的信任目标）。这种行四边每一个给它的各算一次；写 `"by_level": true` 的按给的那一座的等级放大（`layout::graded`）。
+
+```json
+{"id": "homes_by_market", "at": "adjacent", "meet": {"cat": "housing", "tag": "market"}, "by_level": true, "do": [{"verb": "modify", "what": "trust", "n": 3}]}
+```
+
+**引擎怎么读**：读类别标签的行由 `mech::reactions::trust_around` 读（每一份记着是哪一格给的、要不要按等级放大），经济按等级放大后把一个街区里每一格的加起来，再截到 ±20，记成信任目标的“服务与生产设施”一项。其余的行：`mech::reactions::links` 对每一行，按四个邻格的先后，找第一个“正在干活的建筑（自己的、没告急的）给邻格的标签里有它”的邻格（`reactions::around`），一行只算一次；产出（`economy`）、自动摆放的估价（`layout::worth`）、局面数据的联动列表、文字版的建造预演都走它。
 
 **要一起做的**：新标签写进 `tags.json` 和 locales；改了产出的数字要过一遍 `eval run` 和 `eval review`。
 
-**实例**：每座有归属类标签的设施都把自己的标签给邻格（`engine/content/facilities.json`），读的行是 `reactions.json` 里 `at` 为 `adjacent` 的几行（例：`works_by_market`，工坊挨着集市多产一成）。
+**实例**：每座有归属类标签的设施都把自己的标签给邻格（`engine/content/facilities.json`），读的行是 `reactions.json` 里 `at` 为 `adjacent` 的几行（例：`works_by_market`，工坊挨着集市多产一成）；民居读邻格的是 `homes_by_*` 四行（服务类加信任、按等级放大，生产类减信任），测试 `engine/src/mech/reactions.rs` 的 `homes_read_the_tags_given_next_door_for_trust`。
 
 ## 路过时转移
 

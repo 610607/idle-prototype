@@ -12,7 +12,7 @@
 
 use crate::data::defs::{EntityDef, Gift, Space, Toward};
 use crate::data::sentence::{Modifier, Outcome};
-use crate::data::{content, FacilityDef, Occasion, ReactionDef, ReactionRow, Tag, Touch};
+use crate::data::{content, FacilityDef, Meet, Occasion, ReactionDef, ReactionRow, Tag, Touch};
 use crate::mech::state::Cycle;
 
 /// What a row's standing modifiers add up to.
@@ -167,6 +167,63 @@ where
 /// 相邻: what a building of `def` gets on `tile` from the buildings on its four sides now.
 pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
     links_with(cy, tile, def, |n| working_on(cy, n))
+}
+
+/// 一份从邻格得到的信任（[`trust_around`]）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Near {
+    /// 给它的那一格。
+    pub from: u16,
+    pub trust: i32,
+    /// 按那一格的建筑的等级放大（`layout::graded`，由算信任的一方做）。
+    pub by_level: bool,
+}
+
+/// 相邻、读类别标签的行（[`Meet::Cat`]，例：住宅读四边给来的标签）：`tile` 上正在用的东西
+/// （自己的、没告急的）从四边得到的信任，按行、再按四边的先后。每一行、四边每一个给它这个标签
+/// 的都算一份。
+pub fn trust_around(cy: &Cycle, tile: u16) -> Vec<Near> {
+    let mut out = Vec::new();
+    let Some(me) = working_on(cy, tile) else {
+        return out;
+    };
+    for r in rows(cy, Occasion::Adjacent) {
+        let ReactionRow::Adjacent(t) = &r.row else {
+            continue;
+        };
+        let Meet::Cat(m) = &t.meet else {
+            continue;
+        };
+        if !me.tags.iter().any(|c| *c == m.cat) {
+            continue;
+        }
+        let trust = gain(&t.then).trust;
+        for from in crate::data::board::neighbors(tile) {
+            if working_on(cy, from).is_some_and(|d| around(d).any(|x| x == m.tag)) {
+                out.push(Near {
+                    from,
+                    trust,
+                    by_level: t.by_level,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// 一座建筑升级会不会改它给邻格的东西：它给邻格的标签有 `by_level` 的行读。
+pub fn levelled_around(d: &EntityDef) -> bool {
+    content().rows(Occasion::Adjacent).any(|r| match &r.row {
+        ReactionRow::Adjacent(t) => {
+            t.by_level
+                && match &t.meet {
+                    Meet::Cat(m) => around(d).any(|x| x == m.tag),
+                    Meet::Pair(_, b) => around(d).any(|x| x == *b),
+                    Meet::Any(_) => false,
+                }
+        }
+        _ => false,
+    })
 }
 
 // ---- 叠到门槛 ----
@@ -425,7 +482,6 @@ mod tests {
     use super::*;
     use crate::data::board;
     use crate::data::hooks;
-    use crate::data::Meet;
     use crate::mech::state::{GameState, Terrain};
     use crate::mech::{commands::apply, intent::Command};
 
@@ -469,7 +525,7 @@ mod tests {
         let ReactionRow::Adjacent(rule) = &row(Occasion::Adjacent).row else {
             unreachable!()
         };
-        let Meet::Pair(mine, theirs) = rule.meet else {
+        let Meet::Pair(mine, theirs) = rule.meet.clone() else {
             unreachable!()
         };
         let bp = gain(&rule.then).output_bp;
@@ -491,6 +547,42 @@ mod tests {
         // A neighbour in alert does nothing.
         s.cycle.tile_mut(b).warden = 0;
         assert!(links(&s.cycle, a, of).is_empty());
+    }
+
+    #[test]
+    fn homes_read_the_tags_given_next_door_for_trust() {
+        let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
+        apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
+        let city = |s: &GameState, i: u16| {
+            s.cycle
+                .tile_opt(i)
+                .is_some_and(|t| t.terrain == Terrain::City)
+        };
+        let (a, b) = (0..s.cycle.tile_count() as u16)
+            .filter(|i| city(&s, *i))
+            .find_map(|i| board::neighbors(i).find(|n| city(&s, *n)).map(|n| (i, n)))
+            .unwrap();
+        for i in [a, b] {
+            s.cycle.annex(i);
+            s.cycle.tile_mut(i).warden = crate::data::balance().warden_max;
+        }
+        s.cycle.build(a, hooks::HOUSING);
+        assert!(trust_around(&s.cycle, a).is_empty());
+        // A service building next door gives its trust, scaled by its level.
+        s.cycle.build(b, "market");
+        let near = |trust, by_level| Near {
+            from: b,
+            trust,
+            by_level,
+        };
+        assert_eq!(trust_around(&s.cycle, a), vec![near(3, true)]);
+        // A production building takes some away, whatever its level.
+        s.cycle.build(b, "workshop");
+        assert_eq!(trust_around(&s.cycle, a), vec![near(-3, false)]);
+        // Only homes read it; a building next door in alert gives nothing.
+        assert!(trust_around(&s.cycle, b).is_empty());
+        s.cycle.tile_mut(b).warden = 0;
+        assert!(trust_around(&s.cycle, a).is_empty());
     }
 
     #[test]

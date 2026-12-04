@@ -570,8 +570,8 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
         },
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => {
             let tile = at == Occasion::Tile;
-            let (tags, when) = match x.meet {
-                Meet::Pair(a, b) => (
+            let (tags, when) = match &x.meet {
+                &Meet::Pair(a, b) => (
                     vec![a, b],
                     t!(
                         if tile {
@@ -591,9 +591,22 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                         "glossary.when.adjacent_same"
                     }),
                 ),
+                Meet::Cat(m) => (
+                    vec![m.tag],
+                    t!(
+                        "glossary.when.adjacent_cat",
+                        a = t!(&format!("cat.{}.name", m.cat)),
+                        b = m.tag.said()
+                    ),
+                ),
             };
             let when = if x.was_this {
                 when + &t!("glossary.when.was_this")
+            } else {
+                when
+            };
+            let when = if x.by_level {
+                when + &t!("glossary.when.by_level")
             } else {
                 when
             };
@@ -781,9 +794,10 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
                 || r.card_reads().contains(&tag)
                 || (!r.dormant && Tag::card_of(&r.id) == Some(tag))
         }
-        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match x.meet {
-            Meet::Pair(a, b) => a == tag || b == tag,
+        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match &x.meet {
+            &Meet::Pair(a, b) => a == tag || b == tag,
             Meet::Any(SameTag::Same) => !tag.is_state(),
+            Meet::Cat(m) => m.tag == tag,
         },
         ReactionRow::Stacked(p) => p.tag == tag,
         ReactionRow::Pass(p) => {
@@ -1606,9 +1620,9 @@ pub fn facility_tags(def: &crate::data::FacilityDef) -> (Vec<Tag>, Vec<Tag>) {
     }
     for row in content().rows(Occasion::Adjacent).filter(|x| !x.dormant) {
         if let ReactionRow::Adjacent(x) = &row.row {
-            if let Meet::Pair(a, b) = x.meet {
-                if def.tags.contains(&a) {
-                    r.push(b);
+            if let Meet::Pair(a, b) = &x.meet {
+                if def.tags.contains(a) {
+                    r.push(*b);
                 }
             }
         }

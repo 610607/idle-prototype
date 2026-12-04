@@ -741,8 +741,6 @@ pub struct FacilityDef {
     #[serde(default)]
     pub reveal: i32,
     #[serde(default)]
-    pub trust: i32,
-    #[serde(default)]
     pub talent_bp: i32,
     #[serde(default)]
     pub district_bp: BTreeMap<String, i32>,
@@ -1541,6 +1539,9 @@ pub struct Touch {
     /// “给”：那一边把碰上的那个标签给这一边几层。
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     pub give: i32,
+    /// 按给的那一方（那一边的建筑）的等级放大（`layout::graded`）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_level: bool,
 }
 
 fn is_zero_i32(v: &i32) -> bool {
@@ -1548,13 +1549,25 @@ fn is_zero_i32(v: &i32) -> bool {
 }
 
 /// 哪两个标签碰上。
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Meet {
     /// `["甲", "乙"]`：这一边带甲，那一边带乙。
     Pair(Tag, Tag),
     /// `"same"`：两边带着同一个标签，哪个都行。
     Any(SameTag),
+    /// `{"cat": "housing", "tag": "market"}`（只在相邻的行）：这一边是定义上带类别标签 `cat` 的
+    /// 东西（不是建筑的归属类标签），那一边给邻格 `tag`。四边每一个给它的各算一次（读的一方不是
+    /// 建筑，没有“一行只算一次”的联动）。
+    Cat(CatMeet),
+}
+
+/// [`Meet::Cat`] 的两边。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CatMeet {
+    pub cat: String,
+    pub tag: Tag,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1565,17 +1578,20 @@ pub enum SameTag {
 
 impl Meet {
     /// 这一边带 `mine`、那一边带不带由 `theirs` 说：碰上了的话，是那一边的哪个标签。
+    /// 建筑这一边带 `mine`（归属类标签）；读类别标签的行（[`Meet::Cat`]）不是建筑读的，碰不上。
     pub fn met(&self, mine: &[Tag], theirs: impl Fn(Tag) -> bool) -> Option<Tag> {
-        match *self {
-            Meet::Pair(a, b) => (mine.contains(&a) && theirs(b)).then_some(b),
+        match self {
+            Meet::Pair(a, b) => (mine.contains(a) && theirs(*b)).then_some(*b),
             Meet::Any(SameTag::Same) => mine.iter().copied().find(|t| theirs(*t)),
+            Meet::Cat(_) => None,
         }
     }
 
     fn tags(&self) -> Vec<Tag> {
-        match *self {
-            Meet::Pair(a, b) => vec![a, b],
+        match self {
+            Meet::Pair(a, b) => vec![*a, *b],
             Meet::Any(_) => vec![],
+            Meet::Cat(c) => vec![c.tag],
         }
     }
 }
@@ -1828,9 +1844,20 @@ impl ReactionDef {
                     t.was_this && !tile,
                     "`was_this` is about the plot under a building",
                 );
+                // A building gets output; what reads a category (homes) gets trust.
+                let cat = matches!(t.meet, Meet::Cat(_));
+                bad(cat && tile, "a row reading a category is an adjacent one");
                 bad(
-                    !only(&t.then, |m| matches!(m, Modifier::Output { .. })),
+                    !cat && !only(&t.then, |m| matches!(m, Modifier::Output { .. })),
                     "a building that meets something gets `modify output`",
+                );
+                bad(
+                    cat && !only(&t.then, |m| matches!(m, Modifier::Trust { .. })),
+                    "a row reading a category gets `modify trust`",
+                );
+                bad(
+                    t.by_level && tile,
+                    "`by_level` scales by the building next door",
                 );
             }
             ReactionRow::Pass(p) => {

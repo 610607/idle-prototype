@@ -353,8 +353,10 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
                 v
             }
         },
-        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match x.meet {
-            Meet::Pair(a, b) => pair(a, b),
+        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match &x.meet {
+            &Meet::Pair(a, b) => pair(a, b),
+            // 读类别标签的（住宅）：只看有没有给邻格这个标签的建筑。
+            Meet::Cat(m) => vec![tag_side(state, k, m.tag)],
             // 两边同一个标签（同格：建筑盖在曾经就是它的地块上）：有哪些旧址。
             Meet::Any(SameTag::Same) => vec![LinkSide {
                 tag: None,
