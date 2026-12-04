@@ -352,6 +352,9 @@ pub struct SnapUnit {
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub support: bool,
+    /// The name of the unit whose slot it rides in, when it rides in one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -255,6 +255,19 @@ pub struct EventFilter {
     pub reached: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub family: Option<TagFamily>,
+    /// 这件事发生在谁身上：句式持有者自己（`self`），或它的宿主（`host`：它装在谁的槽里）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<EventOn>,
+}
+
+/// [`EventFilter::on`]：事件发生在谁身上，从句式持有者看。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventOn {
+    #[serde(rename = "self")]
+    Own,
+    /// 它装在谁的槽里，就是谁。
+    Host,
 }
 
 #[cfg(test)]

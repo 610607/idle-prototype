@@ -68,6 +68,8 @@ S4 有意改了正式局的玩法（血量跨战斗保留、倒下读条取代�
 
 ### 重记过的
 
+- #94 第 4c 步（灯蛾，2026-12-03）：新职业灯蛾（`lantern_moth`，能出战又能装配）进了正式局的候选组合（`professions.json` 的 `mixed`），街区定制的职业选项和抽候选的组合里多了它（抽候选的随机结果跟着变），六条参考轨迹从第 2～7 小时起 `view` 和 `events` 摘要都变了（greedy、tactician 第 4 小时，explorer、builder 第 2 小时，turtle 第 3 小时，scholar 第 7 小时），重记；24 小时里没有一个参考玩家招到灯蛾（轨迹里查不到它）。把这一条候选组合去掉再比，七条轨迹逐小时相同；教学关轨迹没变（教学关不出灯蛾），`eval tutorial --check` 没变。局面数据这一步新加的字段（队员的 `riders`、`fittable`，来源的 `cat_name`，战报里的 `host`）在没有灯蛾的局面里都不写。战斗对照里已有的各场没变，`tests/golden.rs` 的职业矩阵多出 `class/lantern_moth` 一行，要 `GOLDEN_BLESS=1` 补记。文字快照同时重新生成（连跑两次 sha256 相同）：和上一份（`b22009fc…`，3d）比，分两步看。先把灯蛾那条候选组合去掉生成一份：只多了 4b 的 `fit` 命令（每个种子“拒绝的命令”一段多了 `fit` 和它的几条拒绝理由，命令参考多了一行）和内容数据那一行（多了灯蛾职业、`filter_erosion` 技能），其余逐行相同。再放回候选组合：和去掉的那份比，文字一行没变，只有 36 行局面数据不同，都是街区定制选项的职业列表里多了灯蛾。
+
 - #96 第 3d 步（来源显示，2026-12-03）：局面数据的队员多了 `given`（别处给的、实际带着的标签和被动，各带来源，`mech::carry`），持有条令以后队员身上就有，六条参考轨迹从第 3、4 小时起（教学关从第 10 行起）`view` 摘要变了，重记。把这个字段剔掉再比（视图里临时不输出它），七条轨迹逐小时相同。文字快照同时重新生成：和上一份（`f9c70f68…`）比，删掉新加的“别处给的”行、剔掉局面数据里的 `given` 以后逐行相同。战斗对照没变。
 
 - #94 第 2d 步（玩家摆位置，2026-12-03）：局面数据的小队多了 `cells`（六格各是谁）和在外时的 `pending_cells`，七条轨迹的 `view` 摘要从第 0 小时起都变了，重记。把这两个字段剔掉再比（视图里临时不输出它们），七条轨迹逐小时相同（`view` 和 `events` 都相同），机器人的新规则（`tactician` 的摆位置）开着关着都一样；所以默认摆法下正式局和教学关的玩法没变。战斗对照（`tests/golden.rs`）没变、没有重记。文字快照同时重新生成（存着的那份是 2026-11-29 的，此前已经和主干对不上）：和这一步之前的主干（sha256 `2cf3293a…`）比，删掉新加的站位行、摆位置的菜单项和它们的预演段、拒绝命令里的 `arrange` 段、命令参考里 `arrange` 和改了说明的 `set_squad` 两行，再把局面数据里的 `cells`、`pending_cells` 剔掉，其余逐行相同。
@@ -123,7 +125,7 @@ cargo run -q --profile fast --example eval -- session eval/sessions/*/*/ --bless
 
 ```bash
 cargo run -q --profile fast --example text_snapshot -- /tmp/snap.txt
-sha256sum /tmp/snap.txt     # 应为 b22009fc5ec5001aea2bd457587d8811ec0646d7cab4a6fcf24989f669c608da（2026-12-03 #96 3d 重新生成，25267 行）
+sha256sum /tmp/snap.txt     # 应为 5f325b16b3de62d22256d433fb2dc5e2918ef8da2f9ef2a91e42e959c9116674（2026-12-03 #94 4c 重新生成，25357 行）
 xz -dc eval/golden/text_snapshot.txt.xz | diff - /tmp/snap.txt | head     # 不同时看是哪一段
 ```
 

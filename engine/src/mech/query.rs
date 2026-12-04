@@ -858,6 +858,16 @@ impl Cycle {
             .filter_map(|id| self.entities.get(id)?.state.squad.as_deref())
     }
 
+    /// The entity a squad is (what it carries from elsewhere is asked of it: `received`).
+    pub fn squad_entity(&self, id: u32) -> Option<EntityId> {
+        self.squad_entities().find(|e| {
+            self.entities
+                .get(*e)
+                .and_then(|x| x.state.squad.as_deref())
+                .is_some_and(|s| s.id == id)
+        })
+    }
+
     pub fn squad(&self, id: u32) -> Option<&Squad> {
         self.squads().find(|s| s.id == id)
     }
@@ -1361,8 +1371,12 @@ impl Cycle {
 
     /// Whether this cycle has the item: in the stash or carried by someone on the roster.
     pub fn has_item(&self, id: &str) -> bool {
+        // 物 by interface: anything that can be fitted — in the stash, in someone's slot, or a
+        // person of that kind on the roster (docs/design-v2-tag-flow.md 第 9 节).
+        let fits = content().def(id).is_some_and(|d| d.fitting.is_some());
         self.inventory().any(|x| x == id)
             || self.operatives().any(|o| self.equipment(o) == Some(id))
+            || (fits && self.operatives().any(|o| o.def == id))
     }
 
     /// Doctrines held this cycle (by doctrine id), in the order they were gained.
@@ -1414,8 +1428,11 @@ impl Cycle {
         for id in old {
             self.entities.remove(id);
         }
+        // What can fight comes back as a person (`sim::sealed_people`), not into the stash.
         for d in sealed {
-            self.stash(d);
+            if content().def(d).is_some_and(|x| x.fighter.is_none()) {
+                self.stash(d);
+            }
         }
         self.set_doctrines(archive.iter().map(String::as_str));
     }

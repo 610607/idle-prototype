@@ -388,6 +388,7 @@ fn event_tag(tag: Tag) -> Condition {
         tag: Some(tag),
         reached: None,
         family: None,
+        on: None,
     })
 }
 
@@ -499,6 +500,7 @@ fn back(c: &Check) -> Option<Condition> {
             tag: None,
             reached: Some(*n),
             family: None,
+            on: None,
         }),
         Check::Kind { cat } => Condition::Read(Reading {
             q: Qty::Cat,

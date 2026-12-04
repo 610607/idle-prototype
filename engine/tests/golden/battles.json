@@ -66,6 +66,7 @@
   {"name":"class/echo_body","outcome":"victory","rounds":6,"waves_cleared":1,"total_waves":1,"log":32,"digest":"cc9309404f2b0cba"},
   {"name":"class/fog_man","outcome":"victory","rounds":4,"waves_cleared":1,"total_waves":1,"log":29,"digest":"1e1b779d1a03ba93"},
   {"name":"class/glass_gardener","outcome":"victory","rounds":9,"waves_cleared":1,"total_waves":1,"log":62,"digest":"f7a1002ff0d21881"},
+  {"name":"class/lantern_moth","outcome":"victory","rounds":6,"waves_cleared":1,"total_waves":1,"log":33,"digest":"35b7a75bb280e2e1"},
   {"name":"class/marksman","outcome":"victory","rounds":4,"waves_cleared":1,"total_waves":1,"log":28,"digest":"c6eeff854ab4eed2"},
   {"name":"class/medic","outcome":"victory","rounds":7,"waves_cleared":1,"total_waves":1,"log":39,"digest":"3af4af08227bd6d1"},
   {"name":"class/mist_walker","outcome":"victory","rounds":4,"waves_cleared":1,"total_waves":1,"log":31,"digest":"f1c975e603ae8038"},

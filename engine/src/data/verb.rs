@@ -481,9 +481,11 @@ impl Outcome {
                     matches!(amount, Amount::Fixed(n) if *n <= 0),
                     "a fixed amount is at least one stack",
                 );
+                // (Whether it stacks, not a gauge's shadow, is checked with the content:
+                // `data::validate`; the tag table is not read while content loads.)
                 bad(
-                    tag.is_some_and(|t| !t.is_state() || t.def().backed_by.is_some()),
-                    "only stacking state tags are transferred",
+                    tag.is_some_and(|t| !t.is_state()),
+                    "only state tags are transferred",
                 );
             }
             _ => {}

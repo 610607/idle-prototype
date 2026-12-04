@@ -555,6 +555,7 @@ pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     });
     d.slots = skill_slots(&c.skills, reactive);
     d.slots.push(SlotDef::gear(1));
+    d.fitting = c.fitting.clone();
     d
 }
 

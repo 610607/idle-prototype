@@ -216,6 +216,12 @@ pub struct OpView {
     pub health: HealthView,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub equipment: Option<ItemView>,
+    /// 引用：装在它槽里的人（能出战又能装配的，`Cycle::ride`）。没有就不输出。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub riders: Vec<Ref>,
+    /// 它能装到别人身上（定义上有“可装配”块）。不能就不输出。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fittable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub special: Option<String>,
     /// 引用：特别队员（是的话）。
@@ -242,6 +248,9 @@ pub struct GivenView {
     pub way: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cat: Option<String>,
+    /// 类别标签的名字（`cat.<id>.name`；没有就是它的 id）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cat_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<Tag>,
     #[serde(skip_serializing_if = "is_zero_i32")]
@@ -269,8 +278,13 @@ pub fn given_view(state: &GameState, id: crate::kernel::entity::EntityId) -> Vec
         .into_iter()
         .map(|c| {
             let def = state.cycle.def_of(c.from);
+            // A person gives as who they are; a thing as its kind.
+            let from = match state.cycle.operative(c.from.0) {
+                Some(o) => refs::get(state, RefKind::Op, o.id.0),
+                None => refs::of_def(def).unwrap_or_else(|| refs::of(RefKind::Equip, def)),
+            };
             let mut v = GivenView {
-                from: refs::of_def(def).unwrap_or_else(|| refs::of(RefKind::Equip, def)),
+                from,
                 way: match c.dir {
                     Dir::Below => "below",
                     Dir::Above => "above",
@@ -278,6 +292,7 @@ pub fn given_view(state: &GameState, id: crate::kernel::entity::EntityId) -> Vec
                     Dir::Foes => "foes",
                 },
                 cat: None,
+                cat_name: None,
                 tag: None,
                 n: 0,
                 passive: false,
@@ -285,7 +300,15 @@ pub fn given_view(state: &GameState, id: crate::kernel::entity::EntityId) -> Vec
                 writes: vec![],
             };
             match c.gift {
-                Gift::Cat(t) => v.cat = Some(t.clone()),
+                Gift::Cat(t) => {
+                    let key = format!("cat.{t}.name");
+                    v.cat_name = Some(if crate::l10n::has(&key) {
+                        t!(&key)
+                    } else {
+                        t.clone()
+                    });
+                    v.cat = Some(t.clone());
+                }
                 Gift::Stacks(t, n) => {
                     v.tag = Some(*t);
                     v.n = *n;
@@ -1004,6 +1027,10 @@ pub struct SquadView {
     /// The six places of the lineup held for when it is back, as `cells`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_cells: Option<Vec<Option<u32>>>,
+    /// 别处给这支小队、它实际带着的（`mech::carry`，比如队员向上两层给的），各带来源。没有就不
+    /// 输出（正式内容里现在没有给到小队这一层的东西）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<GivenView>,
 }
 
 /// The six lineup places with who stands in each.
@@ -2061,7 +2088,18 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
             need: x.need,
         })
         .collect();
-    let equipment = state.cycle.equipment(op).map(item_view);
+    // Someone riding in the slot is shown as who they are (`riders`), not as an item.
+    let riders: Vec<Ref> = state
+        .cycle
+        .riders(op)
+        .into_iter()
+        .map(|r| refs::get(state, RefKind::Op, r))
+        .collect();
+    let equipment = state
+        .cycle
+        .equipment(op)
+        .filter(|_| riders.is_empty())
+        .map(item_view);
     let mut reads: Vec<Tag> = Vec::new();
     let mut writes: Vec<Tag> = Vec::new();
     for t in &traits {
@@ -2131,6 +2169,10 @@ pub fn op_view(state: &GameState, op: &Operative) -> OpView {
         status,
         health,
         equipment,
+        riders,
+        fittable: content()
+            .def(op.class())
+            .is_some_and(|d| d.fitting.is_some()),
         special: op.persona().special.clone(),
         locked: op.persona().locked,
         carry_cap: if op.persona().special.is_some() {
@@ -2856,6 +2898,10 @@ pub fn build(
             med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
             pending: s.pending.as_ref().map(|p| p.iter().map(|x| x.op).collect()),
             pending_cells: s.pending.as_deref().map(cells_of),
+            given: cy
+                .squad_entity(s.id)
+                .map(|e| given_view(state, e))
+                .unwrap_or_default(),
         })
         .collect();
 

@@ -21,6 +21,8 @@
   "terrain.unknown": "迷雾",
   "row.front": "前排",
   "row.back": "后排",
+  "cat.glow.name": "发光",
+  "cat.living.name": "活体",
   "err.save.unreadable": "存档读不出来：{err}",
   "err.save.not_ours": "不是这个游戏的存档",
   "err.save.too_new": "存档来自更新的版本（v{version}），当前只认到 v{current}",

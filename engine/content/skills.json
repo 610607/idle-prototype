@@ -1,4 +1,5 @@
 [
+  {"id": "filter_erosion", "icon": "skill-filter", "range": "ranged", "when": "ally_targeted", "if": {"all": [{"event": {"on": "host"}}, {"read": "stacks", "of": "target", "tag": "erosion", "at_least": 1}]}, "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": {"fixed": 1}, "tag": "erosion", "to": {"down": {"n": 1}}, "skip_full": true}], "cost": {"pp": 1}},
   {"id": "baton_strike", "icon": "skill-strike", "range": "melee", "when": "ordered", "who": {"ordered": {"ally": false}}, "do": [{"verb": "damage", "power": 10500, "scale": "str"}], "cost": {"ap": 1}},
   {"id": "shield_bash", "icon": "skill-bash", "range": "melee", "when": "ordered", "who": {"ordered": {"ally": false}}, "do": [{"verb": "damage", "power": 9200, "scale": "str"}, {"verb": "add", "q": "stacks", "tag": "shock", "n": 1}], "cost": {"ap": 1}},
   {"id": "snap_shot", "icon": "skill-shot", "range": "ranged", "when": "ordered", "who": {"ordered": {"ally": false}}, "do": [{"verb": "damage", "power": 10000, "scale": "dex"}], "cost": {"ap": 1}},

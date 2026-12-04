@@ -91,6 +91,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::SetMedLine { .. }
         | Command::SetSquad { .. }
         | Command::Arrange { .. }
+        | Command::Fit { .. }
         | Command::ChooseMap { .. } => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
@@ -103,8 +104,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Retire { .. }
         | Command::SetPriority { .. }
         | Command::SetGambits { .. }
-        // Fitting a person to another: rare, by JSON (the panel shows where everyone is).
-        | Command::Fit { .. }
+
         | Command::Seal { .. }
         | Command::Lock { .. }
         | Command::Carry { .. }
@@ -493,6 +493,31 @@ fn op_name(v: &View, id: u32) -> String {
         .unwrap_or_else(|| format!("#{id}"))
 }
 
+/// 别处给的（`mech::carry`）：每一样和它从哪来。
+fn given_text(given: &[crate::client::view::GivenView]) -> String {
+    let sep = t!("cli.sep.item");
+    let items: Vec<String> = given
+        .iter()
+        .map(|g| {
+            let from = g.from.name.clone();
+            match (&g.cat, g.tag) {
+                (Some(cat), _) => t!(
+                    "cli.op.given_cat",
+                    from = from,
+                    cat = g.cat_name.clone().unwrap_or_else(|| cat.clone())
+                ),
+                (None, Some(tag)) => t!("cli.op.given_tag", from = from, n = g.n, tag = tag.said()),
+                (None, None) => t!(
+                    "cli.op.given_passive",
+                    from = from,
+                    rw = rw(&g.reads, &g.writes)
+                ),
+            }
+        })
+        .collect();
+    items.join(&sep)
+}
+
 /// 站位: the six places of a lineup (`SquadView::cells`), front row then back row, column by
 /// column.
 fn formation_text(v: &View, cells: &[Option<u32>]) -> String {
@@ -512,6 +537,54 @@ fn formation_text(v: &View, cells: &[Option<u32>]) -> String {
         places.join(&t!("cli.sep.list"))
     };
     t!("cli.board.formation_rows", front = row(0), back = row(1))
+}
+
+/// 装到别人身上 in the menu: each idle person who can be fitted onto each squad member at home
+/// whose slot is empty; and taking off whoever rides on someone.
+fn fit_items(v: &View, m: &mut Vec<Item>) {
+    use crate::mech::query::Post;
+    let riders: Vec<&crate::client::view::OpView> = v
+        .operatives
+        .iter()
+        .filter(|o| o.fittable && o.assignment == Post::Idle && !o.health.down)
+        .collect();
+    for s in v.squads.iter().filter(|s| s.running.is_none()) {
+        for host in s
+            .members
+            .iter()
+            .filter_map(|id| v.operatives.iter().find(|o| o.id == *id))
+        {
+            if host.equipment.is_some() || !host.riders.is_empty() {
+                continue;
+            }
+            for r in &riders {
+                m.push(Item {
+                    label: t!(
+                        "cli.menu.fit",
+                        name = op_name(v, r.id),
+                        host = op_name(v, host.id)
+                    ),
+                    cmd: Command::Fit {
+                        host: host.id,
+                        op: r.id,
+                    },
+                });
+            }
+        }
+    }
+    for o in v
+        .operatives
+        .iter()
+        .filter(|o| !o.riders.is_empty() && !o.health.away)
+    {
+        m.push(Item {
+            label: t!("cli.menu.unfit", host = op_name(v, o.id)),
+            cmd: Command::Equip {
+                op: o.id,
+                item: None,
+            },
+        });
+    }
 }
 
 /// 摆位置 in the menu: each member of the lineup that leaves next can cross to the other row of
@@ -849,27 +922,14 @@ fn op_line(o: &OpView, own: bool) -> String {
         })
         .collect();
     out.push(t!("cli.op.skills", list = none_or(&skills, &sep)));
+    // 槽里装着的人（能出战又能装配的）。
+    if !o.riders.is_empty() {
+        let names: Vec<String> = o.riders.iter().map(|r| r.name.clone()).collect();
+        out.push(t!("cli.op.riders", names = names.join(&sep)));
+    }
     // 别处给的（`mech::carry`）：生效的标签和被动，各自从哪来。
     if !o.given.is_empty() {
-        let given: Vec<String> = o
-            .given
-            .iter()
-            .map(|g| {
-                let from = g.from.name.clone();
-                match (&g.cat, g.tag) {
-                    (Some(cat), _) => t!("cli.op.given_cat", from = from, cat = cat),
-                    (None, Some(tag)) => {
-                        t!("cli.op.given_tag", from = from, n = g.n, tag = tag.said())
-                    }
-                    (None, None) => t!(
-                        "cli.op.given_passive",
-                        from = from,
-                        rw = rw(&g.reads, &g.writes)
-                    ),
-                }
-            })
-            .collect();
-        out.push(t!("cli.op.given", list = given.join(&sep)));
+        out.push(t!("cli.op.given", list = given_text(&o.given)));
     }
     if let Some(h) = &o.health.heal {
         let steps: Vec<String> = h
@@ -1725,6 +1785,12 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             line(
                 &mut o,
                 t!("cli.board.formation", cells = formation_text(&v, &s.cells)),
+            );
+        }
+        if !s.given.is_empty() {
+            line(
+                &mut o,
+                t!("cli.board.squad_given", list = given_text(&s.given)),
             );
         }
         if let Some(p) = &s.pending_cells {
@@ -4127,6 +4193,11 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         for s in &v.squads {
             arrange_items(&v, s, &mut m);
         }
+    }
+    // 装到别人身上 / 卸下: someone idle who can be fitted, onto a squad member at home with an
+    // empty slot; whoever carries someone can take them off.
+    if v.shows(System::Equipment) {
+        fit_items(&v, &mut m);
     }
     // The chapter is over: the way on to a formal run comes first.
     if v.chapter_end.is_some() {

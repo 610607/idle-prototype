@@ -209,6 +209,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     crate::mech::squads::fill_empty(state);
     // Sealed equipment comes back out; filed doctrines start held.
     state.cycle.restock(&state.org.sealed, &state.org.archive);
+    sealed_people(state);
     crate::mech::unlocks::seat_departments(state);
     let n = state.cycle.number;
     state.event(
@@ -298,6 +299,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     state.cycle.set_squads(only);
     state.cycle.muster(ops, sid, &first);
     state.cycle.restock(&state.org.sealed, &state.org.archive);
+    sealed_people(state);
     let n = state.cycle.number;
     state.event(
         EventKind::Info,
@@ -438,6 +440,36 @@ pub fn collapse(state: &mut GameState) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// 封存的东西里能出战的（定义上有“可出战”块：也能装配的人）回来时是一个人：按它的
+/// 定义新生成，上花名册、坐板凳（不连带：它当初槽里的东西不跟着来）。
+fn sealed_people(state: &mut GameState) {
+    let people: Vec<String> = state
+        .org
+        .sealed
+        .iter()
+        .filter(|d| content().def(d).is_some_and(|x| x.fighter.is_some()))
+        .cloned()
+        .collect();
+    for d in people {
+        let id = state.alloc_id();
+        let origin = crate::mech::operative::Origin {
+            label: txt!("origin.sealed"),
+            district: None,
+            profession: None,
+            flavor_trait: None,
+            policy_trait: None,
+            rarity_bonus_bp: 0,
+            min_rarity: 0,
+            lock_trait: None,
+        };
+        let op = crate::mech::operative::generate(&mut state.rng, id, &d, &origin);
+        let eid = op.id;
+        state.cycle.admit(op);
+        state.cycle.roster.push(eid);
+        state.cycle.bench(eid.0);
+    }
 }
 
 /// The operative carried out of the last cycle joins the roster and takes the last seat of the

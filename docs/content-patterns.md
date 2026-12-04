@@ -92,3 +92,36 @@
 **要一起做的**：测价（`eval price --bless`）；`content.json` 的说明写清楚是敌人身上发生的事。
 
 **实例**：条令“溢出”（`engine/content/doctrines.json` 的 `overflow`）；测试 `engine/tests/carry.rs` 的 `the_foes_get_what_is_given_to_the_foes_once_in_every_wave`、`engine/src/mech/verbs.rs` 的 `overflow` 一组。
+
+## 装备槽里的活物
+
+**是什么**：一个能上阵的人，也能装进队友的装备槽里：不占阵位，随宿主出战，宿主的回合打完后用自己的行动点、被动点出手；它给宿主的东西（类别标签、被动）只在装着时有。不装时它就是普通队员，可以单独上阵、驻扎。
+
+**怎么写**：在 `classes.json` 里写一个职业，比普通职业多一个“可装配”块 `"fitting": {}`；它给宿主的写成给出，往哪传写 `{"up": 1}`（向上一层，就是宿主）。技能照常写在 `skills.json`，要看“宿主”的反应用事件条件 `{"event": {"on": "host"}}`（这次事件落在我的宿主身上；`"self"` 是落在我自己身上）。
+
+```json
+{ "id": "lantern_moth", "icon": "class-moth", "side": "otherworld", "tags": ["living"], "fitting": {}, "row": "back",
+  "base": { "hp": 52, "atk": 12, "def": 3, "spd": 13, "ap": 1, "pp": 1 }, "atk_stat": "dex",
+  "skills": ["snap_shot", "filter_erosion"],
+  "gives": [{ "give": { "cat": "glow" }, "to": { "up": 1 } }] }
+```
+
+```json
+{"id": "filter_erosion", "icon": "skill-filter", "range": "ranged", "when": "ally_targeted",
+ "if": {"all": [{"event": {"on": "host"}}, {"read": "stacks", "of": "target", "tag": "erosion", "at_least": 1}]},
+ "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": {"fixed": 1}, "tag": "erosion", "to": {"down": {"n": 1}}, "skip_full": true}],
+ "cost": {"pp": 1}}
+```
+
+这一句是：“宿主被敌人选中时，宿主身上有侵蚀，就花 1 被动点把 1 层侵蚀移到我（宿主往下一层）身上”。类别标签的名字写在 `locales/<语言>/engine.json` 的 `cat.<id>.name`。
+
+**引擎怎么读**：
+
+- 能不能装只看定义上有没有“可出战”和“可装配”两块（命令 `fit`，`Cycle::ride`），不看是哪个职业。卸下是对宿主 `equip` 一个空。
+- 出战时 `operative::fielded` 把槽里的人收进 `UnitSpec::fitted`；战斗里它有宿主，不排进行动顺序、敌人默认选不到，日志写明是谁出手、花了谁的点数（`battle.log.rider_turn`）。
+- 它给的类别标签和被动走 `mech::carry`，和装备给宿主是一条路；局面数据里宿主的 `given` 写明来源（`from` 是那个队员的引用）。
+- 招募：把职业放进 `professions.json` 的某个组合（`mixed`），就会照现有的候选池机制出现，没有专门的招法。轮回时“带走一人一物”按接口块算：能出战就能当“人”带走，能装配就能当“物”带走（`Cycle::has_item`），不按它装在谁身上来算。
+
+**要一起做的**：测价（`eval price --bless`，按接口块记成 `rider` 一类）；机器人会装它（`evalkit/src/bot/tactics.rs` 的 `fit_riders`）；网页的队员卡和编队、文字版的菜单能装能卸；图标在 `art/registry.json` 登记。
+
+**实例**：灯蛾（`engine/content/classes.json` 的 `lantern_moth`，技能 `filter_erosion`）；场景 `moth_rider`（`engine/scenes/moth_rider.json`，一只灯蛾装在前排队员身上）；测试 `engine/tests/moth.rs`，宿主机制的测试在 `engine/tests/rider.rs`。

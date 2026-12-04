@@ -386,6 +386,7 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
                   {art}
                   <span className="niche-name ellipsis">{m.name}</span>
                   {hp}
+                  {m.riders?.length ? <span className="niche-rider tiny ellipsis">{t('team.slot.rider', { names: m.riders.map((r) => r.name).join(t('panels.sep.list')) })}</span> : null}
                 </button>
               );
             // The portrait picks them for a move (or takes the picked one's place); the name opens
@@ -405,6 +406,18 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
                   {m.name}
                 </button>
                 {hp}
+                {m.riders?.length ? (
+                  <span className="niche-rider tiny">
+                    {tn('team.slot.rider', {
+                      names: m.riders.map((r, k) => (
+                        <span key={r.id}>
+                          {k ? t('panels.sep.list') : null}
+                          <RefChip r={r} compact />
+                        </span>
+                      )),
+                    })}
+                  </span>
+                ) : null}
               </div>
             );
           })}
