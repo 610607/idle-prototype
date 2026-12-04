@@ -62,6 +62,8 @@
   "skill.fog_veil.desc": "给全体敌人各刻 1 层 [侵蚀]。",
   "skill.switchboard.name": "转接",
   "skill.switchboard.desc": "把敌情转给全队：全体敌人各 1 层 [标记]。",
+  "skill.erosion_fling.name": "甩蚀",
+  "skill.erosion_fling.desc": "进场时自己身上有 [侵蚀]，就给每个敌人挂上 1 层。",
   "skill.guard_cover.name": "警戒掩护",
   "skill.guard_cover.desc": "队友被攻击时挡在前面，自己得 1 层 [固守]，并震回 1 层 [震荡]。",
   "skill.pursuit_shot.name": "协频追击",

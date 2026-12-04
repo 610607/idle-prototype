@@ -2,7 +2,7 @@
   { "id": "vanguard", "icon": "class-vanguard", "side": "city", "tags": ["living"], "row": "front",
     "base": { "hp": 132, "atk": 16, "def": 10, "spd": 11, "ap": 1, "pp": 2 }, "atk_stat": "str",
     "bias": { "str": 8, "con": 12, "siz": 10 },
-    "skills": ["shield_bash", "baton_strike", "guard_cover"],
+    "skills": ["shield_bash", "baton_strike", "guard_cover", "erosion_fling"],
     "gambits": [
       { "if": { "t": "enemy_count_at_least", "n": 2 }, "do": { "t": "skill", "skill": "shield_bash" }, "target": "highest_atk" },
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "baton_strike" }, "target": "front_lowest" }

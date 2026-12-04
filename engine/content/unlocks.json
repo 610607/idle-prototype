@@ -78,6 +78,7 @@
       },
       "departments": {
         "dispatch_office": { "count": "dispatched", "at_least": 3 },
+        "research_office": { "read": "research_draws", "at_least": 2 },
         "planning_office": { "read": "owned_former", "id": "scrapyard", "at_least": 2 }
       }
     }

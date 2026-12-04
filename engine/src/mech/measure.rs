@@ -115,7 +115,11 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
         Qty::RouteWins => Some(st.route_wins),
         Qty::SurgesHeld => Some(st.surges_held),
         Qty::ResearchDraws => Some(cy.research_count as i32),
-        Qty::Reactions => Some(cy.reactions.values().sum::<u32>() as i32),
+        // With an id: how often that reaction went off; without: all of them.
+        Qty::Reactions => Some(match &r.id {
+            Some(id) => cy.reactions.get(id.as_str()).copied().unwrap_or(0) as i32,
+            None => cy.reactions.values().sum::<u32>() as i32,
+        }),
         Qty::ReactionKinds => n(cy.reactions.len()),
         Qty::TilesClaimed => Some(st.tiles_claimed),
         Qty::Hired => Some(st.hired),

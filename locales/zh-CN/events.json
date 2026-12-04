@@ -84,7 +84,7 @@
   "event.hint.tutorial.gate_stop": "甲队打不过变电所，停在了门前。到队伍里换换站位：让{class.striker.name}站前排引开看门兽，{class.vanguard.short}退到后排用{skill.guard_cover.name}替他挡，预演会跟着变。",
   "event.hint.tutorial.gate_won": "打下变电所了，东边的路通了。门后救出一名{class.marksman.short}，招募他。",
   "event.hint.tutorial.observer_joined": "{class.marksman.short}会给敌人打上{tag.mark.name}。{class.vanguard.short}要碰上一群敌人才抡盾挂{tag.shock.name}：往东去打以前是{facility.archive.name}的那格（{enemy.rust_drone.short}带着{enemy.lamp_ghoul.short}），看{tag.shock.name}碰上{tag.mark.name}会怎样。",
-  "event.hint.tutorial.first_reaction": "两种标签第一次在同一个敌人身上相遇，起了一次反应，敌人身上还留下一张同名的反应牌。反应本来就有，不用先研究；反应图鉴开了，在研究页里，空着的格子等别的标签去碰。",
+  "event.hint.tutorial.first_reaction": "{class.vanguard.short}的{tag.shock.name}和{class.marksman.short}的{tag.mark.name}在同一个敌人身上相遇，起了{tag.lock_on.name|reaction.lock_on.name}，敌人身上还留下一张同名的反应牌。反应本来就有，不用先研究；反应图鉴开了，在研究页里，空着的格子等别的标签去碰。",
   "event.hint.tutorial.archive": "这里以前是{facility.archive.name}，占下后会自动产{res.intel.name|delta.res.intel}。{res.intel.name|delta.res.intel}够了，去研究一次。",
   "event.hint.tutorial.first_research": "研究出了三条条令，挑一条，全队生效。研究完还得回来点下一次：成立{department.research_office.name}，{res.intel.name|delta.res.intel}一够就自动研究。",
   "event.hint.tutorial.gear": "巡路时捡到一瓶{equip.rift_ink.short}，是{enemy.ink_etcher.short}掉的：带上它，打出去就挂{tag.erosion.name}。给一名队员装上。",

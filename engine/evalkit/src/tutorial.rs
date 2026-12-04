@@ -1092,6 +1092,12 @@ fn play_with(seed: u64, think: i64, limit: i64, start: i64, skip_guard: bool) ->
             }
         }
         note(&e, &mut walk, t);
+        if std::env::var("ZZ").is_ok() {
+            let r: Vec<String> = e.state.cycle.reactions.iter().map(|(k, v)| format!("{k}:{v}")).collect();
+            let fired: Vec<&str> = e.state.cycle.script.as_ref().map(|s| s.fired.iter().map(|x| x.as_str()).collect()).unwrap_or_default();
+            let ero: Vec<i32> = e.state.cycle.operatives().map(|o| o.fighter().tags.iter().filter(|x| x.0.id() == "erosion").map(|x| x.1 as i32).sum()).collect();
+            eprintln!("ZZ {t} r[{}] last={:?} ero={:?}", r.join(","), fired.last(), ero);
+        }
         if walk.at.contains_key(END) {
             break;
         }
