@@ -11,8 +11,8 @@ use evalkit::synergy;
 
 use idle_engine::data::{content, Stat};
 use idle_engine::kernel::rng::Rng;
-use idle_engine::mech::operative;
 use idle_engine::mech::state::Operative;
+use idle_engine::mech::unit;
 use synergy::*;
 
 const DRAWS: u64 = 4;
@@ -60,7 +60,7 @@ fn score(team: &[usize; 3], at: usize, pool: &[Vec<Enc>], make: &dyn Fn(u64) -> 
                 }
             })
             .collect();
-        let specs: Vec<_> = ops.iter().map(|o| operative::spec(o, None)).collect();
+        let specs: Vec<_> = ops.iter().map(|o| unit::person(o, None)).collect();
         f += ladder(&specs, pool).frontier;
     }
     f / DRAWS as f64
@@ -79,7 +79,7 @@ fn main() {
                 .enumerate()
                 .map(|(k, c)| member(CLASSES[*c], 0, k as u32 + 1, Traits::Random))
                 .collect();
-            let specs: Vec<_> = ops.iter().map(|o| operative::spec(o, None)).collect();
+            let specs: Vec<_> = ops.iter().map(|o| unit::person(o, None)).collect();
             ladder(&specs, &pool).frontier
         })
         .collect();

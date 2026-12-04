@@ -211,10 +211,10 @@ pub fn defenders(
         None => world::defender_for(state, tile),
     };
     // A downed operative stands nowhere; the rest fight with their wounds (`mech::medic`).
-    let defender = defender.filter(|id| state.op(*id).is_some_and(|o| !o.fighter().down));
+    let defender = defender.filter(|id| cy.fighter(*id).is_some_and(|o| !o.fighter().down));
     let mut line = Lineup::default();
     if let Some(spec) = defender
-        .and_then(|id| state.op(id))
+        .and_then(|id| cy.fighter(id))
         .and_then(|o| crate::mech::medic::spec_of(cy, o))
     {
         line.push(spec);
@@ -224,12 +224,15 @@ pub fn defenders(
     }
     let mut seen: Vec<&str> = Vec::new();
     for (i, f) in working_near(state, calc, tile) {
-        let Some(fx) = &f.fixture else { continue };
         if board::manhattan(i, tile) > f.radius || seen.contains(&f.id.as_str()) {
             continue;
         }
+        // What can fight among the buildings in range supports from where it stands; one that
+        // is down stands nowhere, and the next of its kind in range may.
+        let Some(unit) = defense::fixture_unit(cy, i) else {
+            continue;
+        };
         seen.push(&f.id);
-        let unit = defense::fixture_unit(f, fx);
         if !unit.skills.is_empty() || !unit.effects.is_empty() {
             line.push(unit);
         }

@@ -16,7 +16,7 @@
 //! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
-use crate::data::defs::{cat, Deploy};
+use crate::data::defs::cat;
 use crate::data::{balance, content, hooks, Row, Tag};
 use crate::kernel::entity::{
     Container, ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE,
@@ -249,10 +249,39 @@ pub fn store_holding(doctrines: &[&str]) -> Store<State> {
     s
 }
 
-/// Whether entity `id` may be put at `to` in this store: the position is free (`rules::place`) and
-/// the container takes that kind of thing ([`takes`]).
+/// Whether entity `id` may be put at `to` in this store: the position is free (`rules::place`),
+/// nobody away has it kept for them ([`held_for`]) and the container takes that kind of thing
+/// ([`takes`]).
 fn fits_in(store: &Store<State>, id: EntityId, to: Place) -> bool {
-    rules::place::fits(store, id, to, takes)
+    rules::place::fits(store, id, to, takes) && held_for(store, to).is_none_or(|h| h == id)
+}
+
+/// Who has position `to` kept for them while they are away (`State::home`): only a tile's
+/// building slots keep places.
+fn held_for(store: &Store<State>, to: Place) -> Option<EntityId> {
+    if store.container(to.container)?.role != role::SITE {
+        return None;
+    }
+    store
+        .range(HIGH, u32::MAX)
+        .find(|e| e.state.home == Some(to))
+        .map(|e| e.id)
+}
+
+/// Whether entity `e` still belongs where it stands (its container would take it there now).
+fn stands_where_it_is(store: &Store<State>, e: &Entity<State>) -> bool {
+    e.at.and_then(|p| store.container(p.container))
+        .is_none_or(|c| takes(store, e, c))
+}
+
+/// Why a change to what something carries does not go through (`Cycle::equip`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Refit {
+    /// It does not fit that slot, or there is no such host or item.
+    Refused,
+    /// Taken off, the host could no longer stay where it stands (a lineup it marched into on
+    /// what is being taken off).
+    Strands,
 }
 
 /// Whether `item` fits a gear slot its owner's definition declares (`SlotDef::takes`), including
@@ -265,6 +294,13 @@ fn gear_fits(store: &Store<State>, item: &Entity<State>, owner: EntityId) -> boo
         .is_some_and(|(item, host)| host.takes_gear(item))
 }
 
+/// What can fight and marches (its own category, or given it from below by what it carries:
+/// `carry::admitted`) stands in a lineup or on a garrison.
+fn marches(store: &Store<State>, e: &Entity<State>) -> bool {
+    content().def(&e.def).is_some_and(|d| d.fighter.is_some())
+        && crate::mech::carry::admitted(store, e.id, cat::MOBILE)
+}
+
 /// What each container role takes, by the interfaces the entity's definition declares: this
 /// game's rule for `rules::place::fits`.
 fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
@@ -274,13 +310,12 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
     let fitting = |cat: &str| {
         def.is_some_and(|d| d.fitting.is_some()) && crate::mech::carry::admitted(store, e.id, cat)
     };
+    let marches = || marches(store, e);
     match c.role {
         // The bench and the candidate pool take people.
         role::BENCH | role::POOL => e.state.persona.is_some(),
-        // A squad's lineup takes what fights on the field.
-        role::LINEUP => def
-            .and_then(|d| d.fighter.as_ref())
-            .is_some_and(|f| f.deploy == Deploy::Field),
+        // A squad's lineup takes what can fight and march.
+        role::LINEUP => marches(),
         // An equipment slot takes what fits that slot on a host of its owner's category.
         role::GEAR => c.owner.is_some_and(|owner| gear_fits(store, e, owner)),
         // A territory takes ground.
@@ -293,10 +328,8 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
         role::SITE | role::DEPOT => def
             .and_then(|d| d.placeable.as_ref())
             .is_some_and(|p| p.slot == cat::BUILDING),
-        // A tile's garrison slot takes what fights on the field.
-        role::GUARD => def
-            .and_then(|d| d.fighter.as_ref())
-            .is_some_and(|f| f.deploy == Deploy::Field),
+        // A tile's garrison slot too.
+        role::GUARD => marches(),
         _ => false,
     }
 }
@@ -443,6 +476,13 @@ impl Cycle {
     /// Let a tile go from the territory.
     pub fn cede(&mut self, i: u16) {
         self.entities.take(EntityId(TILE_BASE + i as u32));
+        // A place kept on ground that is no longer ours is kept no more: what is away goes to
+        // the depot when it stands down.
+        if let Some(h) = self.held(i) {
+            if let Some(e) = self.entities.get_mut(h) {
+                e.state.home = None;
+            }
+        }
     }
 
     /// Owned tiles in board order.
@@ -485,6 +525,32 @@ impl Cycle {
         match self.in_site(i, IN_USE) {
             Some(e) => Built::of(self.def_of(e)),
             None => Built::Empty,
+        }
+    }
+
+    /// The building in use on tile `i`, as an entity (with its fighter state, when it can fight).
+    pub fn building_entity(&self, i: u16) -> Option<&Operative> {
+        self.entities.get(self.in_site(i, IN_USE)?)
+    }
+
+    /// What has tile `i`'s building place kept for it while it is away in a squad (`State::home`):
+    /// nothing else goes there meanwhile.
+    pub fn held(&self, i: u16) -> Option<EntityId> {
+        held_for(&self.entities, self.site_place(i))
+    }
+
+    /// The tile a container hangs on (its building slots, its garrison slot), if it is a tile's.
+    pub fn tile_of(&self, c: ContainerId) -> Option<u16> {
+        let owner = self.entities.container(c)?.owner?;
+        self.entities.get(owner)?.state.ground.as_ref()?;
+        Some((owner.0 - TILE_BASE) as u16)
+    }
+
+    /// Tile `i`'s place for the building in use.
+    fn site_place(&self, i: u16) -> Place {
+        Place {
+            container: self.tile(i).site,
+            slot: Some(IN_USE),
         }
     }
 
@@ -757,6 +823,73 @@ impl Cycle {
         }
     }
 
+    /// Something of ours that can fight (docs/design-v2-tag-flow-impl.md 5a): an entity with a
+    /// fighter block that is on the roster, or stands in a lineup, a garrison slot or a gear slot.
+    /// Its wounds, its trips and its heals go by this, whatever it is.
+    pub fn fighter(&self, id: u32) -> Option<&Operative> {
+        let e = self.entities.get(EntityId(id))?;
+        e.state.fighter.as_ref()?;
+        (self.roster.contains(&e.id) || self.fielded(e)).then_some(e)
+    }
+
+    pub fn fighter_mut(&mut self, id: u32) -> Option<&mut Operative> {
+        self.fighter(id)?;
+        self.entities.get_mut(EntityId(id))
+    }
+
+    /// Whether `e` stands where something of ours that can fight stands: a lineup, a garrison
+    /// slot, a gear slot, or the building place of a tile of ours.
+    fn fielded(&self, e: &Operative) -> bool {
+        e.at.and_then(|p| self.entities.container(p.container))
+            .is_some_and(|c| match c.role {
+                role::LINEUP | role::GUARD | role::GEAR => true,
+                role::SITE => c.owner.is_some_and(|t| {
+                    self.is_owned((t.0 - TILE_BASE) as u16)
+                        && e.at.and_then(|p| p.slot) == Some(IN_USE)
+                }),
+                _ => false,
+            })
+    }
+
+    /// Whether a squad's lineup would take `e` (it can fight and marches: [`takes`]).
+    pub fn marches(&self, e: &Operative) -> bool {
+        marches(&self.entities, e)
+    }
+
+    /// Whether `id` is ours: on the roster, or somewhere the chain of containers up from it reaches
+    /// the faction (a squad, a tile of ours, a gear slot on either).
+    pub fn ours(&self, id: u32) -> bool {
+        let id = EntityId(id);
+        self.roster.contains(&id)
+            || rules::place::up(&self.entities, id, None)
+                .iter()
+                .any(|(e, _)| *e == FACTION || self.roster.contains(e))
+    }
+
+    /// Everything of ours that can fight: the roster in hiring order, then whatever else stands in
+    /// a squad's lineup, squad by squad.
+    pub fn fighters(&self) -> impl Iterator<Item = &Operative> + '_ {
+        let others = self.squads().flat_map(move |s| {
+            self.entities
+                .within(s.lineup)
+                .filter(move |(_, e)| !self.roster.contains(e))
+                .filter_map(move |(_, e)| self.fighter(e.0))
+        });
+        self.operatives()
+            .filter(|o| o.state.fighter.is_some())
+            .chain(others)
+    }
+
+    /// The ids of [`fighters`](Self::fighters) (a copy, for loops that change them).
+    pub fn fighter_ids(&self) -> Vec<u32> {
+        self.fighters().map(|e| e.id.0).collect()
+    }
+
+    /// What fights in a squad's lineup, in lineup order.
+    pub fn squad_fighters(&self, squad: u32) -> impl Iterator<Item = &Operative> + '_ {
+        self.members(squad).filter_map(|id| self.fighter(id))
+    }
+
     pub fn operative_mut(&mut self, id: u32) -> Option<&mut Operative> {
         let id = EntityId(id);
         if self.roster.contains(&id) {
@@ -794,28 +927,28 @@ impl Cycle {
         if c.role != role::GEAR {
             return None;
         }
-        self.operative(c.owner?.0).map(|h| h.id.0)
+        self.fighter(c.owner?.0).map(|h| h.id.0)
     }
 
-    /// `op` and everyone riding on it, level by level.
+    /// `op` and whatever fights riding on it, level by level.
     pub fn carried_ops(&self, op: &Operative) -> Vec<u32> {
         let mut out = vec![op.id.0];
         for r in self.riders(op) {
-            if let Some(o) = self.operative(r) {
+            if let Some(o) = self.fighter(r) {
                 out.extend(self.carried_ops(o));
             }
         }
         out
     }
 
-    /// The operatives riding in `op`'s gear slots, slot by slot (not what rides in theirs).
+    /// What fights riding in `op`'s gear slots, slot by slot (not what rides in theirs).
     pub fn riders(&self, op: &Operative) -> Vec<u32> {
         let Some(gear) = op.state.gear else {
             return vec![];
         };
         self.entities
             .within(gear)
-            .filter_map(|(_, e)| self.operative(e.0).map(|o| o.id.0))
+            .filter_map(|(_, e)| self.fighter(e.0).map(|o| o.id.0))
             .collect()
     }
 
@@ -977,24 +1110,72 @@ impl Cycle {
             .map_or(Row::Front, |f| f.row)
     }
 
-    /// Stand a squad as `spots` say: whoever is in it and not in `spots` goes to the bench; each
-    /// one in `spots` stands in its slot. One that does not fit stays on the bench.
+    /// Stand a squad as `spots` say: whoever is in it and not in `spots` stands down
+    /// ([`stand_down`](Self::stand_down)); each one in `spots` stands in its slot. One that does
+    /// not fit stays where it stood down to. Something that comes out of a tile's building place
+    /// keeps that place (`State::home`).
     pub fn set_formation(&mut self, squad: u32, spots: &[Spot]) {
         let Some(lineup) = self.squad(squad).map(|s| s.lineup) else {
             return;
         };
         for s in self.spots(squad) {
-            self.bench(s.op);
+            self.stand_down(s.op);
         }
         for s in spots {
-            self.bench(s.op);
+            self.stand_down(s.op);
         }
         for s in spots {
             let to = Place {
                 container: lineup,
                 slot: Some(s.slot),
             };
-            self.place(EntityId(s.op), to);
+            let id = EntityId(s.op);
+            let from = self.entities.get(id).and_then(|e| e.at);
+            if self.place(id, to) {
+                let kept = from.filter(|p| {
+                    self.entities
+                        .container(p.container)
+                        .is_some_and(|c| c.role == role::SITE)
+                });
+                if kept.is_some() {
+                    self.entities.get_mut(id).unwrap().state.home = kept;
+                }
+            }
+        }
+    }
+
+    /// Out of any squad or garrison: a person to the bench; anything else that stands in a lineup
+    /// back to the place kept for it (`State::home`), or to the depot when that place is gone (the
+    /// ground is no longer ours) or no longer takes it.
+    pub fn stand_down(&mut self, id: u32) {
+        if self.operative(id).is_some() {
+            self.bench(id);
+            return;
+        }
+        let eid = EntityId(id);
+        let Some(e) = self.entities.get(eid) else {
+            return;
+        };
+        let in_lineup =
+            e.at.and_then(|p| self.entities.container(p.container))
+                .is_some_and(|c| c.role == role::LINEUP);
+        if !in_lineup {
+            return;
+        }
+        if let Some(h) = e.state.home {
+            if self.place(eid, h) {
+                self.entities.get_mut(eid).unwrap().state.home = None;
+                return;
+            }
+        }
+        self.entities.get_mut(eid).unwrap().state.home = None;
+        if self
+            .entities
+            .get(eid)
+            .and_then(|e| content().def(&e.def))
+            .is_some_and(|d| d.placeable.is_some())
+        {
+            self.append(DEPOT, eid);
         }
     }
 
@@ -1216,12 +1397,23 @@ impl Cycle {
         }
     }
 
-    /// Take off what an operative carries: an item goes to the end of the stash, someone who
-    /// rode in the slot to the bench.
-    pub fn unequip(&mut self, op: u32) {
-        if let Some(old) = self.operative(op).and_then(|o| self.worn(o)) {
-            self.put_aside(old);
-        }
+    /// Something of ours that things can be fitted to (a gear slot declared on its definition).
+    fn host(&self, id: u32) -> Option<&Operative> {
+        let e = self.entities.get(EntityId(id))?;
+        let slots = content().def(&e.def).map_or(0, |d| d.gear_slots());
+        (slots > 0 && self.ours(id)).then_some(e)
+    }
+
+    /// Take off what `host` carries: an item goes to the end of the stash, someone who rode in
+    /// the slot to the bench. Refused when the host could not stay where it stands without it.
+    pub fn unequip(&mut self, host: u32) -> Result<(), Refit> {
+        let Some(old) = self.host(host).and_then(|o| self.worn(o)) else {
+            return Ok(());
+        };
+        self.refit(EntityId(host), |cy| {
+            cy.put_aside(old);
+            true
+        })
     }
 
     /// Where something taken off goes: a person to the bench, a thing to the end of the stash.
@@ -1231,6 +1423,45 @@ impl Cycle {
         } else {
             self.append(STASH, id);
         }
+    }
+
+    /// Change what `host` carries with `change` (false: refused, nothing moved); then the host
+    /// has to still belong where it stands ([`stands_where_it_is`]: what it lost may have been
+    /// what let it into a lineup), or everything that moved goes back.
+    fn refit(
+        &mut self,
+        host: EntityId,
+        change: impl FnOnce(&mut Self) -> bool,
+    ) -> Result<(), Refit> {
+        let before: Vec<(EntityId, Option<Place>)> = self
+            .entities
+            .iter()
+            .filter(|e| e.id.0 >= HIGH || self.roster.contains(&e.id))
+            .map(|e| (e.id, e.at))
+            .collect();
+        if !change(self) {
+            return Err(Refit::Refused);
+        }
+        let ok = self
+            .entities
+            .get(host)
+            .is_some_and(|e| stands_where_it_is(&self.entities, e));
+        if ok {
+            return Ok(());
+        }
+        let moved: Vec<(EntityId, Option<Place>)> = before
+            .into_iter()
+            .filter(|(id, at)| self.entities.get(*id).is_some_and(|e| e.at != *at))
+            .collect();
+        for (id, _) in &moved {
+            self.entities.take(*id);
+        }
+        for (id, at) in moved {
+            if let Some(at) = at {
+                self.entities.place(id, at);
+            }
+        }
+        Err(Refit::Strands)
     }
 
     /// The gear container of `owner`, opened on first use if `item` fits it (`gear_fits`).
@@ -1254,76 +1485,81 @@ impl Cycle {
     /// `gear_fits`), out of its squad or garrison or off the bench; whatever was in the slot is
     /// taken off (`put_aside`). Never someone into their own slot or into something riding on
     /// them. A rejected move changes nothing.
-    pub fn ride(&mut self, host: u32, op: u32) -> bool {
-        let (Some(h), Some(_)) = (self.operative(host), self.operative(op)) else {
-            return false;
-        };
+    pub fn ride(&mut self, host: u32, op: u32) -> Result<(), Refit> {
+        if self.host(host).is_none() || self.operative(op).is_none() {
+            return Err(Refit::Refused);
+        }
         // Not into itself, nor into what rides on it (the chain up from the host).
-        let mut x = Some(h);
+        let mut x = self.entities.get(EntityId(host));
         while let Some(o) = x {
             if o.id.0 == op {
-                return false;
+                return Err(Refit::Refused);
             }
-            x = self.host_of(o).and_then(|y| self.operative(y));
+            x = self.host_of(o).and_then(|y| self.entities.get(EntityId(y)));
         }
         let (owner, rider) = (EntityId(host), EntityId(op));
-        let Some(gear) = self.gear_for(owner, rider) else {
-            return false;
-        };
-        let to = Place {
-            container: gear,
-            slot: Some(0),
-        };
-        let old = self.entities.in_slot(gear, 0);
-        if let Some(old) = old {
-            self.entities.take(old);
-        }
-        if !self.place(rider, to) {
-            if let Some(old) = old {
-                self.entities.place(old, to);
-            }
-            return false;
-        }
-        if let Some(old) = old {
-            self.put_aside(old);
-        }
-        true
-    }
-
-    /// Equip an item from the stash, returning the previous one to the end of the stash.
-    /// An empty slot is allocated on the first successful equip. A rejected move changes nothing.
-    pub fn equip(&mut self, op: u32, item: Option<EntityId>) -> bool {
-        let Some(person) = self.operative(op) else {
-            return false;
-        };
-        let Some(item) = item else {
-            self.unequip(op);
-            return true;
-        };
-        let owner = person.id;
-        let Some(e) = self.entities.get(item) else {
-            return false;
-        };
-        if !e.at.is_some_and(|at| at.container == STASH) {
-            return false;
-        }
-        let Some(gear) = self.gear_for(owner, item) else {
-            return false;
-        };
-        if let Some(old) = self.entities.in_slot(gear, 0) {
-            if !self.swap(old, item) {
+        self.refit(owner, |cy| {
+            let Some(gear) = cy.gear_for(owner, rider) else {
                 return false;
-            }
-            self.put_aside(old);
-            return true;
-        }
-        self.place(
-            item,
-            Place {
+            };
+            let to = Place {
                 container: gear,
                 slot: Some(0),
-            },
-        )
+            };
+            let old = cy.entities.in_slot(gear, 0);
+            if let Some(old) = old {
+                cy.entities.take(old);
+            }
+            if !cy.place(rider, to) {
+                if let Some(old) = old {
+                    cy.entities.place(old, to);
+                }
+                return false;
+            }
+            if let Some(old) = old {
+                cy.put_aside(old);
+            }
+            true
+        })
+    }
+
+    /// Put an item from the stash on `host` (anything of ours with a gear slot: someone on the
+    /// roster, a building), the previous one going to the end of the stash; `None` takes off
+    /// what it carries. An empty slot is allocated on the first successful equip. A rejected
+    /// change moves nothing.
+    pub fn equip(&mut self, host: u32, item: Option<EntityId>) -> Result<(), Refit> {
+        let Some(h) = self.host(host) else {
+            return Err(Refit::Refused);
+        };
+        let Some(item) = item else {
+            return self.unequip(host);
+        };
+        let owner = h.id;
+        let Some(e) = self.entities.get(item) else {
+            return Err(Refit::Refused);
+        };
+        if !e.at.is_some_and(|at| at.container == STASH) {
+            return Err(Refit::Refused);
+        }
+        self.refit(owner, |cy| {
+            let Some(gear) = cy.gear_for(owner, item) else {
+                return false;
+            };
+            if let Some(old) = cy.entities.in_slot(gear, 0) {
+                if !cy.swap(old, item) {
+                    return false;
+                }
+                cy.put_aside(old);
+                return true;
+            }
+            cy.place(
+                item,
+                Place {
+                    container: gear,
+                    slot: Some(0),
+                },
+            )
+        })
     }
 
     // ---- candidates, stash, doctrines ----
@@ -1399,11 +1635,21 @@ impl Cycle {
 
     // ---- instances (B3): items and doctrines are entities ----
 
-    /// Make an instance of definition `def` (an item, a doctrine): an entity with no blocks, numbered
-    /// from the high range. It is nowhere until the caller files it.
+    /// Make an instance of definition `def` (an item, a doctrine, a building): an entity with no
+    /// state but a fighter state when its definition can fight, numbered from the high range. It is
+    /// nowhere until the caller files it.
     pub fn instance(&mut self, def: &str) -> EntityId {
         let id = self.entities.alloc_high();
-        self.entities.insert(Entity::new(id, def, State::default()));
+        // What can fight carries its wounds (`state::Fighter`), whatever it is.
+        let fighter = content()
+            .def(def)
+            .and_then(|d| d.fighter.as_ref())
+            .map(|_| crate::mech::state::Fighter::default());
+        let state = State {
+            fighter,
+            ..State::default()
+        };
+        self.entities.insert(Entity::new(id, def, state));
         id
     }
 

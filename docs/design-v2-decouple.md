@@ -115,7 +115,7 @@
 | # | 组 | 文件 | 放什么 | 怎么判断一个新文件归这里 |
 |---|---|---|---|---|
 | 0 | 局面 | `state` `query` `pace`（将来加 `report` `intent` `wiring`） | 存档里的全部类型、读写入口、这一局的节奏、登记用的类型 | 只是类型和读写，不做任何规则 |
-| 1 | 规则件 | `attrs` `battle` `effects` `operative` `armory` `cost` `pressure` `score` `world` `specialty` `mapgen` `timed` | 属性管线、战斗、队员、价格、难度、领地查询、计分、地图生成、定时句式 | 不认识任何“系统”：换掉任何一个系统它都照样成立 |
+| 1 | 规则件 | `attrs` `battle` `effects` `operative` `unit` `armory` `cost` `pressure` `score` `world` `specialty` `mapgen` `timed` | 属性管线、战斗、队员、价格、难度、领地查询、计分、地图生成、定时句式 | 不认识任何“系统”：换掉任何一个系统它都照样成立 |
 | 2 | 城市 | `economy` `layout` `zoning` | 经营：居民、岗位、产出、建筑摆放和升级、街区 | |
 | 3 | 战斗支撑 | `medic` `doctrine` `routine` | 系统交给战斗的东西：血量和医疗、学说；按这些推导的本局套路（只读，`routine`） | 战场要从它这里拿东西 |
 | 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和来潮 | |

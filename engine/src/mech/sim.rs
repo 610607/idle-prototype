@@ -9,7 +9,7 @@ use crate::kernel::rng::Rng;
 use crate::mech::defense;
 use crate::mech::economy;
 use crate::mech::mapgen;
-use crate::mech::operative::{self, Origin};
+use crate::mech::operative::{self};
 use crate::mech::registry::BEATS;
 use crate::mech::routes;
 use crate::mech::state::*;
@@ -176,19 +176,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     for class in &crate::data::start::start().crew {
         let id = state.next_id;
         state.next_id += 1;
-        let origin = Origin {
-            label: txt!("origin.hq"),
-            district: None,
-            profession: None,
-            flavor_trait: None,
-            policy_trait: None,
-            rarity_bonus_bp: 0,
-            min_rarity: 0,
-            lock_trait: None,
-        };
-        let mut op = operative::generate(&mut state.rng, id, class, &origin);
-        op.persona_mut().rarity = op.persona().rarity.min(1);
-        ops.push(op);
+        ops.push(operative::starter(&mut state.rng, id, class));
     }
     for sp in &state.org.specials {
         ops.push(sp.to_operative());
@@ -275,19 +263,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     let mut ops = Vec::new();
     for class in &m.crew {
         let id = state.alloc_id();
-        let origin = Origin {
-            label: txt!("origin.hq"),
-            district: None,
-            profession: None,
-            flavor_trait: None,
-            policy_trait: None,
-            rarity_bonus_bp: 0,
-            min_rarity: 0,
-            lock_trait: None,
-        };
-        let mut op = operative::generate(&mut state.rng, id, class, &origin);
-        op.persona_mut().rarity = op.persona().rarity.min(1);
-        ops.push(op);
+        ops.push(operative::starter(&mut state.rng, id, class));
     }
     let mut first: Vec<u32> = ops.iter().take(b.squad_size).map(|o| o.id.0).collect();
     for sp in &state.org.specials {

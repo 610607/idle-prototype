@@ -4,6 +4,7 @@ use idle_engine::mech::battle::{self, enemy_spec};
 use idle_engine::mech::defense::militia_units;
 use idle_engine::mech::report::{BattleInput, BattleKind};
 use idle_engine::mech::state::Terrain;
+use idle_engine::mech::unit;
 use idle_engine::{kernel::rng::Rng, mech::mapgen, mech::operative};
 
 fn main() {
@@ -23,7 +24,7 @@ fn main() {
             lock_trait: None,
         };
         let starters = ["vanguard", "marksman", "medic"]
-            .map(|c| operative::spec(&operative::generate(&mut rng, 1, c, &origin), None));
+            .map(|c| unit::person(&operative::generate(&mut rng, 1, c, &origin), None));
         for (i, t) in m.tiles() {
             if t.waves.is_empty() || t.terrain == Terrain::Hq {
                 continue;

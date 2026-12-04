@@ -14,11 +14,12 @@ use crate::data::{balance, content, Resources};
 use crate::mech::battle;
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
-use crate::mech::operative::entering;
 use crate::mech::report::{BattleInput, Outcome, UnitSpec};
 use crate::mech::state::{
     Cycle, EventKind, GameState, Hurt, SpecialKind, Spot, Station, TileResult, Trip, Wait, WaitKind,
 };
+use crate::mech::unit;
+use crate::mech::unit::entering;
 use crate::mech::world;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
@@ -473,7 +474,7 @@ pub fn waiting(state: &GameState, squad: u32) -> Option<Wait> {
             }
         }
     }
-    if cy.member_ops(squad).all(|o| o.fighter().down) {
+    if cy.squad_fighters(squad).all(|o| o.fighter().down) {
         return Some(Wait {
             kind: WaitKind::Down,
             op: None,
@@ -567,7 +568,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
     let mut party: Vec<Member> = Vec::new();
     for o in state
         .cycle
-        .member_ops(squad_id)
+        .squad_fighters(squad_id)
         .filter(|o| !o.fighter().down)
     {
         join(state, o, None, &mut party);
@@ -1125,7 +1126,7 @@ fn join(
     host: Option<u32>,
     party: &mut Vec<Member>,
 ) {
-    let mut spec = operative::fielded(&state.cycle, o);
+    let mut spec = unit::fielded(&state.cycle, o);
     spec.fitted.clear();
     party.push(Member {
         id: o.id.0,
@@ -1135,7 +1136,7 @@ fn join(
         host,
     });
     for r in state.cycle.riders(o) {
-        if let Some(ro) = state.cycle.operative(r) {
+        if let Some(ro) = state.cycle.fighter(r) {
             join(state, ro, Some(o.id.0), party);
         }
     }
@@ -1431,7 +1432,7 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
 
 /// The squad that `op` is out with: one of its members while it has a trip under way.
 pub fn out_with(state: &GameState, op: u32) -> Option<u32> {
-    let o = state.cycle.operative(op)?;
+    let o = state.cycle.fighter(op)?;
     // Riding in someone's slot: out with whomever that one is out with.
     if let Some(host) = state.cycle.host_of(o) {
         return out_with(state, host);
@@ -1474,7 +1475,9 @@ pub fn next_spots(state: &GameState, squad: u32) -> Vec<Spot> {
     };
     held.iter()
         .copied()
-        .filter(|s| state.op(s.op).is_some() && out_with(state, s.op).is_none_or(|o| o == squad))
+        .filter(|s| {
+            state.cycle.fighter(s.op).is_some() && out_with(state, s.op).is_none_or(|o| o == squad)
+        })
         .take(balance().squad_size)
         .collect()
 }
@@ -1496,7 +1499,10 @@ pub fn take_pending(state: &mut GameState, squad: u32) {
     lineup(state, squad, &spots);
     let name = state.cycle.squad(squad).unwrap().mention();
     for m in members.iter().filter(|m| !old.contains(m)) {
-        let who = state.op_mention(*m);
+        let who = state
+            .cycle
+            .fighter(*m)
+            .map_or_else(|| state.op_mention(*m), crate::mech::unit::mention);
         let text = txt!("event.squad.swap_in", squad = name.clone(), name = who);
         state.event(
             crate::mech::state::EventKind::Info,
@@ -1507,7 +1513,10 @@ pub fn take_pending(state: &mut GameState, squad: u32) {
         );
     }
     for m in old.iter().filter(|m| !members.contains(m)) {
-        let who = state.op_mention(*m);
+        let who = state
+            .cycle
+            .fighter(*m)
+            .map_or_else(|| state.op_mention(*m), crate::mech::unit::mention);
         let text = txt!("event.squad.swap_out", squad = name.clone(), name = who);
         state.event(
             crate::mech::state::EventKind::Info,
@@ -1558,11 +1567,11 @@ pub fn try_start(state: &mut GameState, squad_id: u32, at: i64) -> bool {
         if sq.wait != wait {
             let name = sq.mention();
             let w = wait.clone().unwrap();
-            let text = match (w.kind, w.op.and_then(|id| state.op(id))) {
+            let text = match (w.kind, w.op.and_then(|id| state.cycle.fighter(id))) {
                 (WaitKind::Hurt, Some(o)) => txt!(
                     "event.trip.wait_hurt",
                     squad = name,
-                    name = o.persona().name.clone(),
+                    name = unit::name(o),
                     pct = state.org.med_line.below_pct
                 ),
                 _ => txt!("event.trip.wait_down", squad = name),

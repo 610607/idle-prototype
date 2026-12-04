@@ -754,6 +754,10 @@ pub struct FacilityDef {
     /// Stands with the defenders of surges within `radius` (one per facility kind per battle).
     #[serde(default)]
     pub fixture: Option<FixtureDef>,
+    /// 它自己带的槽（`defs::SlotDef`；建筑现在只声明装备槽，技能槽由 `fixture` 给）：读入时抄进
+    /// 定义表。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slots: Vec<defs::SlotDef>,
     /// 造装备（`Command::Craft`，阶段 6“工坊造破盾器”）：自己地上有这座建筑时能造的装备和价钱。
     /// 有这一项的建筑也能拆装备（`Command::Dismantle`）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -3074,6 +3078,10 @@ pub fn validate() -> Vec<String> {
                 errs.push(format!("facility {}: crafts unknown item {}", f.id, x.item));
             }
         }
+        // A building's skills come with its fixture; the slots it declares are for gear.
+        if f.slots.iter().any(|s| s.is_skill() || s.count == 0) {
+            errs.push(format!("facility {}: declares only gear slots", f.id));
+        }
     }
     for x in &c.exp_traits {
         trait_ok(&x.trait_id, "exp_traits", &mut errs);
@@ -3173,9 +3181,12 @@ mod tests {
             let d = &c.defs[&f.id];
             assert!(d.placeable.is_some() && d.converter.is_some());
             assert_eq!(d.fighter.is_some(), f.fixture.is_some(), "{}", f.id);
-            if let Some(x) = &d.fighter {
-                assert_eq!(x.deploy, defs::Deploy::Support);
-            }
+            // A building does not march on its own (it stands in a lineup only when something
+            // below gives it that).
+            assert!(!d.has_tag(defs::cat::MOBILE), "{}", f.id);
+        }
+        for id in c.classes.keys() {
+            assert!(c.defs[id].has_tag(defs::cat::MOBILE), "{id}");
         }
         for id in c.defenders.keys() {
             assert!(c.defs[id].has_tag(defs::cat::MILITIA));
@@ -3186,7 +3197,7 @@ mod tests {
     fn skill_slots_read_back_as_the_listed_skills() {
         // Every definition that can fight: its skill slots, slot by slot, are the skill list its
         // content wrote, in that order; the active skills sit in active slots and the reactive in
-        // reactive ones; operatives have one gear slot and nothing else has any.
+        // reactive ones.
         let c = content();
         let listed: Vec<(&str, &Vec<String>)> = c
             .classes
@@ -3214,11 +3225,14 @@ mod tests {
                 }
             }
         }
+        // Operatives have one gear slot; a building has what its content declares; nothing else
+        // has any.
         for d in c.defs.values() {
             let gear = if d.has_tag(defs::cat::OPERATIVE) {
                 1
             } else {
-                0
+                c.facility(&d.id)
+                    .map_or(0, |f| f.slots.iter().map(|s| s.count).sum())
             };
             assert_eq!(d.gear_slots(), gear, "{}", d.id);
         }

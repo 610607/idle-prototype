@@ -118,6 +118,18 @@ pub struct CellRef {
     pub column: u16,
 }
 
+/// 场景里随队的一座建筑（`Patch::march`）。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarchSpec {
+    pub tile: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
+    #[serde(default)]
+    pub squad: usize,
+    pub slot: u16,
+}
+
 /// 一支小队：循环出击的锚点（按走的顺序，中间的格子由引擎补，`Command::Sortie`）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -230,6 +242,10 @@ pub struct Patch {
     /// 仓库里的装备（物品 id），加在后面。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<String>,
+    /// 建筑随队：格子上的建筑先装上 `item`（有的话），再摆进第 `squad` 支小队的第 `slot` 格，
+    /// 和玩家的装备、摆位置走同一个入口；在 `items` 之后。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub march: Vec<MarchSpec>,
     /// 军械等级：军械 id → 等级。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub armory: BTreeMap<String, i32>,
@@ -395,6 +411,7 @@ const FILES: &[(&str, &str)] = &[
     ("squad_swap", include_str!("../../scenes/squad_swap.json")),
     ("surge_eve", include_str!("../../scenes/surge_eve.json")),
     ("tide_entry", include_str!("../../scenes/tide_entry.json")),
+    ("tower_squad", include_str!("../../scenes/tower_squad.json")),
     (
         "tutorial_start",
         include_str!("../../scenes/tutorial_start.json"),

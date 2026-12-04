@@ -33,7 +33,8 @@
     {"id": "shield_breaker", "icon": "equip-breaker", "rarity": 1, "effects": [{"when": "always", "if": {"read": "stacks", "of": "target", "tag": "shield", "at_least": 1}, "who": "own", "do": [{"verb": "modify", "what": "damage", "stage": "vs_tag", "bp": 8000}]}]},
     {"id": "rift_ink", "icon": "equip-ink", "rarity": 2, "effects": [{"when": "own_hit", "who": "event", "do": [{"verb": "add", "q": "stacks", "tag": "erosion", "n": 1}]}]},
     {"id": "capacitor", "icon": "equip-capacitor", "rarity": 3, "effects": [{"when": "always", "who": "own", "do": [{"verb": "switch", "rule": "absorb", "tag": "shock"}]}]},
-    {"id": "resonance_coil", "icon": "equip-coil", "rarity": 3, "effects": [{"when": "tag_landed", "if": {"event": {"reached": 3}}, "who": "event", "do": [{"verb": "extra_action"}], "cost": {"per_round": 1}}]}
+    {"id": "resonance_coil", "icon": "equip-coil", "rarity": 3, "effects": [{"when": "tag_landed", "if": {"event": {"reached": 3}}, "who": "event", "do": [{"verb": "extra_action"}], "cost": {"per_round": 1}}]},
+    {"id": "carriage", "icon": "equip-carriage", "rarity": 0, "effects": [], "gives": [{"give": {"cat": "mobile"}, "to": {"up": 1}}]}
   ],
   "rules": [
     {"id": "auto_claim", "icon": "rule"},

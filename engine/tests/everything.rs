@@ -6,7 +6,7 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
-use idle_engine::data::defs::{cat, Deploy};
+use idle_engine::data::defs::cat;
 use idle_engine::mech::attrs::Scene;
 use idle_engine::mech::battle;
 use idle_engine::mech::defense;
@@ -47,28 +47,37 @@ fn everything_that_can_fight_fights() {
         .map(|d| d.id.as_str())
         .collect();
     assert!(fighters.len() > 10, "classes, enemies, defenders, fixtures");
-    let unit = |id: &str| defense::defender_unit(id, id, &Scene::bare());
+    // Whether it stands on the field or only supports is the side's to say (where it comes
+    // from), not the definition's: everything is tried both ways.
+    let unit = |id: &str, support: bool| {
+        let scene = Scene {
+            support,
+            ..Scene::bare()
+        };
+        defense::defender_unit(id, id, &scene)
+    };
     let enemy = c.enemies.keys().next().unwrap();
     let mut fought = 0;
     for id in &fighters {
-        let support = c.defs[*id].fighter().deploy == Deploy::Support;
-        for defending in [false, true] {
-            // On our side: alone if it stands on the field, beside a militia unit if it only
-            // supports.
-            let mut ours = vec![unit(id)];
-            if support {
-                ours.push(defense::militia_unit(4, 0));
+        for support in [false, true] {
+            for defending in [false, true] {
+                // On our side: alone if it stands on the field, beside a militia unit if it only
+                // supports.
+                let mut ours = vec![unit(id, support)];
+                if support {
+                    ours.push(defense::militia_unit(4, 0));
+                }
+                fought += fight(ours, vec![battle::enemy_spec(enemy, 1, 10_000)], defending);
+                // On the other side, whatever it is.
+                let mut theirs = vec![unit(id, support)];
+                if support {
+                    theirs.push(battle::enemy_spec(enemy, 1, 10_000));
+                }
+                fought += fight(vec![defense::militia_unit(4, 0)], theirs, defending);
             }
-            fought += fight(ours, vec![battle::enemy_spec(enemy, 1, 10_000)], defending);
-            // On the other side, whatever it is.
-            let mut theirs = vec![unit(id)];
-            if support {
-                theirs.push(battle::enemy_spec(enemy, 1, 10_000));
-            }
-            fought += fight(vec![defense::militia_unit(4, 0)], theirs, defending);
         }
         // Against itself.
-        fight(vec![unit(id)], vec![unit(id)], false);
+        fight(vec![unit(id, false)], vec![unit(id, false)], false);
     }
     assert!(fought > 0, "fights took place");
 }

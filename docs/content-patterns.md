@@ -63,7 +63,7 @@
 ]}
 ```
 
-`from: 1` 是从条令所在容器的主人（组织）往下；`n: "end"` 是到头；`fighters: true` 只给有“可出战”块、出战方式是上场的。它是“向下到头”的条目，内容表里单列（`Content::gives_all_the_way_down`）。
+`from: 1` 是从条令所在容器的主人（组织）往下；`n: "end"` 是到头；`fighters: true` 只给有“可出战”块、这时站在场上的（队列、驻守槽、装备槽里的；守城范围里只支援的建筑不算）。它是“向下到头”的条目，内容表里单列（`Content::gives_all_the_way_down`）。
 
 **引擎怎么读**：拼好一场战斗以后，`attrs::hand_down` 让我方每个单位按“这场战斗的位置”问 `mech::carry` 从上面收到什么：数值加成进数值，其余的句式带“条令”来源进战斗。同一条被动几处给来只算一次。
 
@@ -118,10 +118,37 @@
 **引擎怎么读**：
 
 - 能不能装只看定义上有没有“可出战”和“可装配”两块（命令 `fit`，`Cycle::ride`），不看是哪个职业。卸下是对宿主 `equip` 一个空。
-- 出战时 `operative::fielded` 把槽里的人收进 `UnitSpec::fitted`；战斗里它有宿主，不排进行动顺序、敌人默认选不到，日志写明是谁出手、花了谁的点数（`battle.log.rider_turn`）。
+- 出战时 `unit::fielded` 把槽里的人收进 `UnitSpec::fitted`；战斗里它有宿主，不排进行动顺序、敌人默认选不到，日志写明是谁出手、花了谁的点数（`battle.log.rider_turn`）。
 - 它给的类别标签和被动走 `mech::carry`，和装备给宿主是一条路；局面数据里宿主的 `given` 写明来源（`from` 是那个队员的引用）。
 - 招募：把职业放进 `professions.json` 的某个组合（`mixed`），就会照现有的候选池机制出现，没有专门的招法。轮回时“带走一人一物”按接口块算：能出战就能当“人”带走，能装配就能当“物”带走（`Cycle::has_item`），不按它装在谁身上来算。
 
 **要一起做的**：测价（`eval price --bless`，按接口块记成 `rider` 一类）；机器人会装它（`evalkit/src/bot/tactics.rs` 的 `fit_riders`）；网页的队员卡和编队、文字版的菜单能装能卸；图标在 `art/registry.json` 登记。
 
 **实例**：灯蛾（`engine/content/classes.json` 的 `lantern_moth`，技能 `filter_erosion`）；场景 `moth_rider`（`engine/scenes/moth_rider.json`，一只灯蛾装在前排队员身上）；测试 `engine/tests/moth.rs`，宿主机制的测试在 `engine/tests/rider.rs`。
+
+## 靠装备获得资格
+
+**是什么**：一件装备让宿主带上一个类别标签，宿主因此能去本来去不了的地方。例：建筑本身不会走，装上拖架以后带上“可行进”，就能摆进小队随队出征；卸掉以后又去不了。
+
+**怎么写**：在 `world.json` 的 `equipment` 里写一件装备，只写一条给出：类别标签向上一层给宿主。宿主那边要有装备槽：职业自带一个；建筑在 `facilities.json` 里声明 `"slots": [{"kind": "gear", "count": 1, "takes": "fitting"}]`。获得方式照现有装备的路：稀有度 1～3 会掉落，写 0 就不掉落，只能造（某座建筑的 `crafts`）或编排赠送。
+
+```json
+{"id": "carriage", "icon": "equip-carriage", "rarity": 0, "effects": [], "gives": [{"give": {"cat": "mobile"}, "to": {"up": 1}}]}
+```
+
+```json
+{"id": "watchtower", "...": "…", "fixture": {"atk": 16, "skills": ["mark_follow_up"]}, "slots": [{"kind": "gear", "count": 1, "takes": "fitting"}]}
+```
+
+类别标签的名字写在 `locales/<语言>/engine.json` 的 `cat.<id>.name`（`cat.mobile.name` 是“可行进”）。
+
+**引擎怎么读**：
+
+- 容器收不收一样东西只看它自己的和从下面传上来的类别标签（`carry::admitted`，`mech/query.rs` 的 `takes`）：小队的队列和驻守槽收“有可出战块、带 `mobile`”的。从上面、旁边给的不算，否则会“放进去才有资格”。
+- 装卸的宿主是“我们的、有装备槽的实体”（`Cycle::equip`）。卸下会让宿主待不住它站的地方（比如塔在队里卸拖架）就整个拒绝（`Refit::Strands`）：先把它撤出来。
+- 建筑从格子的建筑槽进队列时记下原位（`State::home`），那一格给它留着，盖房和重摆都不行（`Cycle::held`）；撤下回原位，弃了地就进库房。
+- 在队列里它按上场打（拼战场的一方按容器定）；伤记在它自己身上，回到原位守城时也读得到。
+
+**要一起做的**：测价（`eval price --bless`；只给类别标签的装备对人没有战斗效果，价格是零）；机器人会用它（`evalkit/src/bot/tactics.rs` 的 `march_buildings`：预演变好才装、才派进队）；网页的编队页和格子面板、文字版的菜单能装能卸、能进能撤；图标在 `art/registry.json` 登记。
+
+**实例**：拖架（`engine/content/world.json` 的 `carriage`，工坊造）和瞭望点的装备槽（`engine/content/facilities.json` 的 `watchtower`）；场景 `tower_squad`（`engine/scenes/tower_squad.json`，瞭望点装着拖架站在甲队后排）；测试 `engine/tests/tower.rs`。

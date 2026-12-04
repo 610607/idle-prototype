@@ -1,8 +1,8 @@
 //! Readings of the game state that several parts of the kit share (probes, calibration, the
 //! strength series).
-use idle_engine::mech::operative;
 use idle_engine::mech::report::UnitSpec;
 use idle_engine::mech::state::{GameState, Terrain};
+use idle_engine::mech::unit;
 
 /// Deepest level with an owned tile (0: only the HQ); see `mech::pressure`.
 pub fn deepest_owned(st: &GameState) -> i32 {
@@ -43,9 +43,9 @@ pub fn squad_units(st: &GameState, bare: bool) -> Vec<Vec<UnitSpec>> {
                     if bare {
                         let mut op = op.clone();
                         op.persona_mut().traits.clear();
-                        operative::spec(&op, None)
+                        unit::person(&op, None)
                     } else {
-                        operative::spec(op, st.cycle.equipment(op))
+                        unit::spec(&st.cycle, op)
                     }
                 })
                 .collect()

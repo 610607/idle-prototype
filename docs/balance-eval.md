@@ -459,7 +459,7 @@ cargo run --profile fast --example eval -- tutorial --record    # 用机器人�
 6. **战斗相关的**：在 `calibrate` 里加一个开关对照（像 `no_doctrines`），用“开 vs 关”的胜率差给它定价；如果它改变了 AUC 或 ρ50，说明指数需要加项。
 7. **模型**：新职业、新敌人跑 `eval model` 量出系数；改了战斗或节奏规则，先用 `eval pace --patch` 算预期，再用机器人验证，模型和实测差超过两成就要补模型。
 8. **玩家看得到的**：按 `CLAUDE.md` 同步文字版。
-8a. **新的定义和容器**：新东西是一份定义（接口块 + 类别标签），评估工具要造单位时用 `defense::defender_unit(定义 id, 名字, 场合)`（没有人的单位）或 `Cycle::fielded`（队员），不要按 id 分情况；`tests/everything.rs` 会把每个可出战、可放置的定义各用一遍。
+8a. **新的定义和容器**：新东西是一份定义（接口块 + 类别标签），评估工具要造单位时用 `unit::of_def(定义 id, Stand::new(…))`（没有人的单位）或 `unit::fielded`（局面里能出战的实体），试装用 `unit::person`，不要按 id 分情况；`tests/everything.rs` 会把每个可出战、可放置的定义各用一遍。
 9. **爽点声明**：新的事件 key 在 `engine/eval/payoff_classes.json` 里归类（爽点类别和级别，或明确记为不算），`cargo test` 会拦没归类的；新的成长线要能在时间轴上出现（`payoff.lines.*`）。
 10. **指标登记**：新指标 id 写进 `engine/eval/metrics.json`，写明缺值读法（`late` 或 `skip`，见“指标”一节末尾）。
 

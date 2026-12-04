@@ -865,6 +865,10 @@ export function Board() {
           : null}
         {/* next surge: a pennant on the back corner, red when it is predicted lost */}
         {tide && !x.alert && (!tide.held || soon) ? <Pennant cx={cx} cy={cy - SY + 4} color={tide.held ? COL.ink3 : COL.bad} /> : null}
+        {/* 原位留着: its building marches with a squad, the plot kept for it (a dashed footprint) */}
+        {x.kept_for !== undefined ? (
+          <rect className="kept-plot" x={cx - 8} y={cy - 9} width={16} height={9} fill="none" stroke={COL.hazard} strokeWidth={1.5} strokeDasharray="3 2" />
+        ) : null}
         {x.garrison !== undefined ? (
           <g>
             <rect x={cx + 14} y={cy - 11} width={1} height={9} fill={COL.ink} />

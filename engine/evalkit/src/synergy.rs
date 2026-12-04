@@ -294,7 +294,9 @@ pub fn additive(t: &[usize; 3]) -> Vec<f64> {
 /// Additive plus role coverage: has a healer, has a front-liner, has two or more of one class.
 pub fn roles(t: &[usize; 3]) -> Vec<f64> {
     let mut x = additive(t);
-    let front = |c: usize| content().classes[CLASSES[c]].row == idle_engine::data::Row::Front;
+    let front = |c: usize| {
+        content().def(CLASSES[c]).map(|d| d.fighter().row) == Some(idle_engine::data::Row::Front)
+    };
     x.push(t.contains(&2) as i32 as f64);
     x.push(t.iter().any(|c| front(*c)) as i32 as f64);
     x.push((t[0] == t[1] || t[1] == t[2]) as i32 as f64);

@@ -5,7 +5,6 @@
 //! points, no floats, fixed iteration order. The log is a cause chain: every reaction points at the
 //! entry that triggered it, and damage lines carry the formula that produced the number.
 
-use crate::data::defs::Deploy;
 use crate::data::event::{Event, EventKind};
 use crate::data::grammar::Hears;
 use crate::data::sentence::{
@@ -16,7 +15,7 @@ use crate::data::{
     Target,
 };
 use crate::kernel::entity::{EntityId, HIGH};
-use crate::mech::attrs::{attrs_of, skills_of, Probe, Scene};
+use crate::mech::attrs::Scene;
 use crate::rules::bus::Subs;
 use crate::t;
 use listen::{Ear, Ev};
@@ -54,97 +53,22 @@ use crate::mech::report::{
 // Building enemy specs
 // ---------------------------------------------------------------------------
 
-/// A class as a plain unit with no person behind it, for examples and tests: the class's base
-/// numbers, average attributes, its skills and default orders, no effects.
+/// A class as a plain unit with no person behind it, for examples and tests: the class's own
+/// numbers with average attributes, its skills and default orders (`unit::of_def`).
 pub fn class_unit(class: &str, key: &str) -> UnitSpec {
-    let cl = &content().classes[class];
-    UnitSpec {
-        key: key.into(),
-        def_id: class.into(),
-        name: cl.name.clone(),
-        icon: cl.icon.clone(),
-        row: cl.row,
-        column: None,
-        max_hp: cl.base.hp,
-        atk: cl.base.atk,
-        def: cl.base.def,
-        spd: cl.base.spd,
-        ap: cl.base.ap,
-        pp: cl.base.pp,
-        stats: Stat::flat(55),
-        skills: skills_of(&Probe::plain(class)),
-        orders: crate::data::sentence::orders_of(&cl.gambits),
-        effects: vec![],
-        start_tags: vec![],
-        deploy: Deploy::Field,
-        entity: None,
-        damage: 0,
-        fitted: vec![],
-    }
+    use crate::mech::unit::{def_name, of_def, Stand};
+    of_def(class, Stand::new(key, def_name(class), Scene::bare()))
 }
 
-/// Turn an enemy content id into a unit at `ring`, scaled by `mult_bp` (attention, modifiers).
+/// An enemy at `ring`, scaled by `mult_bp` (attention, modifiers): its definition as a unit
+/// (`unit::of_def`); enemies scale with ring through their stats, their attributes stay average.
 pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
-    let c = content();
-    let e = &c.enemies[id];
-    // An enemy uses its skills in the order listed; one that feeds on a tag waits for a target
-    // carrying it.
-    let skills = skills_of(&Probe::plain(id));
-    let mut orders = Vec::new();
-    for s in &skills {
-        let consume_tag = c.skills[s].rule.then.iter().find_map(|o| match o {
-            Then::Damage {
-                consume: Some(TagBonus { tag, .. }),
-                ..
-            } => Some(*tag),
-            _ => None,
-        });
-        orders.push(match consume_tag {
-            Some(tag) => Order::skill(Cond::EnemyHasTag { tag }, s, Target::WithTag),
-            None => Order::skill(Cond::Always, s, Target::Default),
-        });
-    }
-    // Enemies scale with ring through their stats; their attributes stay average.
-    let a = attrs_of(
-        &Probe::plain(id),
-        &Scene {
-            ring: Some((ring, mult_bp)),
-            ..Scene::bare()
-        },
-    );
-    UnitSpec {
-        key: e.id.clone(),
-        def_id: e.id.clone(),
-        name: e.name.clone(),
-        icon: e.icon.clone(),
-        row: e.row,
-        column: None,
-        max_hp: a.hp,
-        atk: a.atk,
-        def: a.def,
-        spd: a.spd,
-        ap: a.ap,
-        pp: a.pp,
-        stats: a.stats,
-        skills,
-        orders,
-        // 族的行为规则和自己独有的规则（回合开始、护盾破裂时对自己做）。
-        effects: e
-            .rules()
-            .map(|(kin, s)| {
-                let src = match (kin, &e.kin) {
-                    (true, Some(k)) => Source::kin(k),
-                    _ => Source::enemy(&e.id),
-                };
-                (src, s.clone())
-            })
-            .collect(),
-        start_tags: e.start_tags.clone(),
-        deploy: Deploy::Field,
-        entity: None,
-        damage: 0,
-        fitted: vec![],
-    }
+    use crate::mech::unit::{def_name, of_def, Stand};
+    let scene = Scene {
+        ring: Some((ring, mult_bp)),
+        ..Scene::bare()
+    };
+    of_def(id, Stand::new(id, def_name(id), scene))
 }
 
 /// A fighter that comes into the fight behind a shield (what entering does for it, read without
@@ -244,22 +168,23 @@ struct Unit<'a> {
 }
 
 impl<'a> Unit<'a> {
-    /// Its name as a mention for a log line (docs/ref-contract.md): an operative by its number, a
-    /// building by its facility, an enemy by its kind; militia and guards stay plain names.
+    /// Its name as a mention for a log line (docs/ref-contract.md), by its definition's category:
+    /// a person who outlives the fight by their number, a building by its facility, an enemy by
+    /// its kind; militia and guards stay plain names.
     fn said(&self) -> String {
+        use crate::data::defs::cat;
         use crate::data::refs::RefKind;
         if !crate::l10n::refs_on() {
             return self.name.clone();
         }
-        let c = content();
-        if let Some(e) = self.entity {
-            RefKind::Op.mark(e.0, &self.name)
-        } else if c.facility(&self.def_id).is_some() {
-            RefKind::Facility.mark(&self.def_id, &self.name)
-        } else if c.enemies.contains_key(&self.def_id) {
-            RefKind::Enemy.mark(&self.def_id, &self.name)
-        } else {
-            self.name.clone()
+        let d = content().def(&self.def_id);
+        let is = |t: &str| d.is_some_and(|d| d.has_tag(t));
+        match self.entity {
+            Some(e) if is(cat::OPERATIVE) => RefKind::Op.mark(e.0, &self.name),
+            _ if is(cat::FACILITY) => RefKind::Facility.mark(&self.def_id, &self.name),
+            _ if is(cat::ENEMY) => RefKind::Enemy.mark(&self.def_id, &self.name),
+            Some(e) => RefKind::Op.mark(e.0, &self.name),
+            None => self.name.clone(),
         }
     }
 
@@ -1425,8 +1350,8 @@ mod tests {
         let squad = state.cycle.squad_at(0).id;
         let allies: Vec<_> = state
             .cycle
-            .member_ops(squad)
-            .map(|o| crate::mech::operative::fielded(&state.cycle, o))
+            .squad_fighters(squad)
+            .map(|o| crate::mech::unit::fielded(&state.cycle, o))
             .collect();
         let card = Tag::card_of("short_circuit").unwrap();
         for afterglow in [false, true] {

@@ -20,9 +20,10 @@ use idle_engine::data::sentence::{Sentence, Switch};
 use idle_engine::data::{balance, content, Row, Tag};
 use idle_engine::mech::battle::{self, enemy_spec};
 use idle_engine::mech::defense::militia_units;
+use idle_engine::mech::mapgen;
 use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::state::Terrain;
-use idle_engine::{mech::mapgen, mech::operative};
+use idle_engine::mech::unit;
 use synergy::{member, Traits};
 
 const FAC: [&str; 5] = ["瞭望塔", "接地网", "路障", "诊所", "研究所"];
@@ -65,7 +66,7 @@ fn fixture(key: &str, name: &str, atk: i32, skills: &[&str], effects: Vec<Senten
         orders: vec![],
         effects: effects.into_iter().map(|e| (key.into(), e)).collect(),
         start_tags: vec![],
-        deploy: idle_engine::data::defs::Deploy::Support,
+        deploy: idle_engine::mech::report::Deploy::Support,
         entity: None,
         damage: 0,
         fitted: vec![],
@@ -117,7 +118,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
     for smp in 0..3u64 {
         let mut allies: Vec<UnitSpec> = Vec::new();
         if g > 0 {
-            allies.push(operative::spec(
+            allies.push(unit::person(
                 &member(GARRISON[g - 1], smp, 1, Traits::Random),
                 None,
             ));

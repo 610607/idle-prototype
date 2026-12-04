@@ -18,8 +18,8 @@
 use crate::synergy;
 use idle_engine::data::content;
 use idle_engine::mech::battle;
-use idle_engine::mech::operative;
 use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::unit;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -87,12 +87,12 @@ fn members(t: &[usize; 3], slot: Option<usize>, item: &Item) -> Vec<UnitSpec> {
                     Item::Rider(id) => {
                         worn = Some(id.as_str());
                         let r = synergy::member(id, 0, 9, synergy::Traits::Bare);
-                        rider = Some(operative::spec(&r, None));
+                        rider = Some(unit::person(&r, None));
                     }
                     Item::Doctrine(_) => {}
                 }
             }
-            let mut u = operative::spec(&op, worn);
+            let mut u = unit::person(&op, worn);
             u.fitted.extend(rider);
             u
         })

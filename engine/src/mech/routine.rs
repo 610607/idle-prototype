@@ -357,7 +357,7 @@ fn item(id: &str, spot: Spot) -> Option<Thing<'static>> {
             id: d.id.clone(),
             spot,
         },
-        rules: crate::mech::carry::fitted_passives(&[id])
+        rules: crate::mech::carry::passives_up(&crate::mech::carry::Rig::items([id]))
             .map(|(_, s)| s)
             .collect(),
     })

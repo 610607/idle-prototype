@@ -331,11 +331,14 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
   const [sel, setSel] = useState<number | null>(null);
   const cells = s.pending_cells ?? s.cells;
   const who = (id: number | null) => (id == null ? undefined : view.operatives.find((o) => o.id === id));
-  const picked = sel != null && cells.includes(sel) ? who(sel) : undefined;
+  // 随队的建筑: what stands in the lineup without being a person (`View.units`).
+  const unit = (id: number | null) => (id == null ? undefined : view.units?.find((u) => u.id === id));
+  const picked = sel != null && cells.includes(sel) ? (who(sel) ?? unit(sel)) : undefined;
+  const name = (member: NonNullable<typeof picked>) => 'name' in member ? (member.ref?.name ?? member.name) : member.ref.name;
   const moveTo = (slot: number) => {
     if (!picked) return;
-    const other = who(cells[slot] ?? null);
-    const done = other ? t('team.arrange.swapped', { op: picked.ref.name, other: other.ref.name }) : t('team.arrange.moved', { op: picked.ref.name });
+    const other = who(cells[slot] ?? null) ?? unit(cells[slot] ?? null);
+    const done = other ? t('team.arrange.swapped', { op: name(picked), other: name(other) }) : t('team.arrange.moved', { op: name(picked) });
     run({ cmd: 'arrange', squad: s.id, op: picked.id, slot }, lineupNote(s, done));
     setSel(null);
   };
@@ -350,6 +353,32 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
           {cols.map((c) => {
             const slot = c * 2 + r;
             const m = who(cells[slot] ?? null);
+            const u = m ? undefined : unit(cells[slot] ?? null);
+            if (u) {
+              const h = u.health;
+              const pct = h.down ? 0 : Math.round((h.hp * 100) / Math.max(1, h.max));
+              const on = picked?.id === u.id;
+              return (
+                <div key={u.id} className={'niche filled building' + (h.down ? ' down' : '') + (on ? ' picked' : picked ? ' target' : '')}>
+                  <button
+                    className="niche-pick"
+                    disabled={!canMove}
+                    aria-pressed={on}
+                    aria-label={picked && !on ? t('team.arrange.swap_with', { op: u.ref?.name ?? u.name }) : t('team.arrange.pick', { op: u.ref?.name ?? u.name })}
+                    onClick={() => (on ? setSel(null) : picked ? moveTo(slot) : setSel(u.id))}
+                  >
+                    <span className="niche-art building">
+                      <Icon id={u.ref?.icon ?? u.icon} size={32} />
+                    </span>
+                  </button>
+                  <span className="niche-name ellipsis">{u.ref ? <RefChip r={u.ref} /> : u.name}</span>
+                  <span className={'niche-hp ' + (h.down || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good')} aria-hidden>
+                    <i style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className="niche-rider tiny ellipsis">{u.tile != null ? t('team.unit.kept', { tile: view.tiles[u.tile]?.ref.name ?? '' }) : t('team.unit.no_home')}</span>
+                </div>
+              );
+            }
             if (!m) {
               const target = !!picked;
               return (
@@ -425,7 +454,7 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
       ))}
       {picked ? (
         <div className="row small muted formation-hint" style={{ gap: 6 }}>
-          <span className="grow">{t('team.arrange.hint', { op: picked.ref.name })}</span>
+          <span className="grow">{t('team.arrange.hint', { op: name(picked) })}</span>
           <button className="btn small ghost" onClick={() => setSel(null)}>
             {t('team.arrange.cancel')}
           </button>
@@ -551,6 +580,42 @@ export function OpCard({
         ) : null}
       </button>
     </div>
+  );
+}
+
+/** 随队的建筑 in the pick sheet: each building of ours that can fight and has a gear slot. One
+ *  that can march comes in (or, in the squad, stands down back to its tile); one that cannot yet
+ *  says what it lacks. Out on a trip the change waits like any other. */
+function UnitPicks({ squad, base, full }: { squad: number; base: number[]; full: boolean }) {
+  const { view, run } = useCtx();
+  const s = view.squads.find((x) => x.id === squad);
+  const units = view.units ?? [];
+  if (!s || !units.length) return null;
+  return (
+    <Section title={t('team.unit.title')}>
+      <div className="col" style={{ gap: 6 }}>
+        {units.map((u) => {
+          const name = u.ref?.name ?? u.name;
+          const inIt = base.includes(u.id);
+          const elsewhere = u.squad != null && u.squad !== squad;
+          const can = inIt || (u.marches && !full && !elsewhere && !u.health.down);
+          const tap = () =>
+            inIt
+              ? run({ cmd: 'set_squad', squad, members: base.filter((m) => m !== u.id) }, lineupNote(s, t('team.unit.out_done', { name })))
+              : run({ cmd: 'set_squad', squad, members: [...base, u.id] }, lineupNote(s, t('team.unit.in_done', { name, squad: s.ref.name })));
+          const why = inIt ? t('team.unit.in') : elsewhere ? t('team.unit.elsewhere') : !u.marches ? t('team.unit.cannot') : full ? t('team.pick.full_hint', { squad: s.ref.name }) : u.health.down ? t('team.unit.down') : t('team.unit.can');
+          return (
+            <button key={u.id} className={'unit-pick row' + (inIt ? ' selected' : '')} {...softDisabled(!can, tap)} aria-pressed={inIt}>
+              <Icon id={u.ref?.icon ?? u.icon} size={32} />
+              <span className="col grow" style={{ alignItems: 'flex-start' }}>
+                <span>{name}</span>
+                <span className="tiny faint">{why}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Section>
   );
 }
 
@@ -684,6 +749,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
         })}
       </div>
       {!out && full ? <div className="small faint">{t('team.pick.full_hint', { squad: s.ref.name })}</div> : null}
+      <UnitPicks squad={squad} base={base} full={full} />
     </Page>
   );
 }

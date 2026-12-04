@@ -8,7 +8,8 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::{self, scene};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
-use idle_engine::mech::{battle, operative, routes};
+use idle_engine::mech::unit;
+use idle_engine::mech::{battle, routes};
 
 const SCENE: &str = r#"{"seed": 0, "elapsed_hours": 1, "own": ["H7", "G7", "I7"], "crew": [
   {"class": "vanguard", "rarity": 1, "squad": 0},
@@ -78,7 +79,7 @@ fn it_takes_the_field_alone_like_anyone() {
     .unwrap();
     assert_eq!(post(&g, g.rider), Post::Squad { squad: g.squad });
     let cy = &g.e.state.cycle;
-    let u = operative::fielded(cy, cy.operative(g.rider).unwrap());
+    let u = unit::fielded(cy, cy.operative(g.rider).unwrap());
     let input = routes::route_battle(&g.e.state, &[u], tile(&g), false);
     assert!(battle::simulate(&input).rounds > 0);
 }
@@ -93,12 +94,12 @@ fn fitted_it_rides_with_its_host_and_takes_no_place() {
         "no place of its own"
     );
     let cy = &g.e.state.cycle;
-    let host = operative::fielded(cy, cy.operative(g.host).unwrap());
+    let host = unit::fielded(cy, cy.operative(g.host).unwrap());
     assert_eq!(host.fitted.len(), 1, "the host brings it");
     assert_eq!(host.fitted[0].entity.map(|e| e.0), Some(g.rider));
     let members: Vec<_> = cy
         .member_ops(g.squad)
-        .map(|o| operative::fielded(cy, o))
+        .map(|o| unit::fielded(cy, o))
         .collect();
     let r = battle::simulate(&routes::route_battle(&g.e.state, &members, tile(&g), false));
     let unit = r
@@ -173,7 +174,7 @@ fn downed_it_stays_in_the_slot_and_stops() {
     g.e.state.op_mut(g.rider).unwrap().fighter_mut().down = true;
     assert_eq!(post(&g, g.rider), Post::Fitted { host: g.host });
     let cy = &g.e.state.cycle;
-    let host = operative::fielded(cy, cy.operative(g.host).unwrap());
+    let host = unit::fielded(cy, cy.operative(g.host).unwrap());
     assert!(host.fitted.is_empty(), "down: it does not fight");
 }
 
@@ -181,7 +182,7 @@ fn downed_it_stays_in_the_slot_and_stops() {
 fn nobody_rides_on_itself_or_on_what_rides_on_it() {
     let mut g = game();
     fit(&mut g);
-    assert!(!g.e.state.cycle.ride(g.rider, g.rider));
+    assert!(g.e.state.cycle.ride(g.rider, g.rider).is_err());
     // The host is not something that can be fitted.
-    assert!(!g.e.state.cycle.ride(g.rider, g.host));
+    assert!(g.e.state.cycle.ride(g.rider, g.host).is_err());
 }
