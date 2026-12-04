@@ -67,5 +67,5 @@
 - 引擎：`cargo fmt`、`cargo test`（在 `engine/`）。
 - 改了引擎要重编 WebAssembly，网页才看得到：`npm run wasm:check`（在 `web/`，检查用的快档，`scripts/check.sh` 也编这一档）。提交的 `pkg/` 只用 `npm run wasm`（release）编：快档编完 `pkg/` 里会留一个 `CHECK_BUILD` 标记，release 编完删掉它，`scripts/check.sh` 查提交里有没有这个标记。
 - 网页：`npx tsc --noEmit -p .`（在 `web/`）。
-- 网页巡检（docs/web-audit.md）：`node audit/run.mjs`（在 `web/`）逐个场景、页面、宽度查对比度、遮挡、裁切、棋盘点格、层级、报错、弹层、词条元件；`scripts/check.sh` 跑它的快检（`--quick`，桌面宽度和点格子只在几个代表场景里做），问题比 `web/audit/baseline.json` 多就失败，修好后 `node audit/run.mjs --bless` 记新基线。合并时由 grokbot 或 Claude Code 跑全检（不带 `--quick`）。
+- 网页巡检（docs/web-audit.md）：`node audit/run.mjs`（在 `web/`）逐个场景、页面、宽度查对比度、遮挡、裁切、棋盘点格、层级、报错、弹层、词条元件；`scripts/check.sh` 跑它的快检（`--quick`，桌面宽度和点格子只在几个代表场景里做），问题比 `web/audit/baseline.json` 多就失败，修好后 `node audit/run.mjs --bless` 记新基线。巡检页面里用 React 生产版；React 开发期警告（缺 key 等）由 `node audit/run.mjs --react-dev` 单独收。合并时由 grokbot 或 Claude Code 跑全检（不带 `--quick`）和 `--react-dev` 各一遍。
 - 文档用中文写。

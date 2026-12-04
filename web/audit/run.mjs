@@ -7,7 +7,10 @@
 //   node audit/run.mjs --scenes midgame,surge_eve --vp phone   只跑一部分（不比基线）
 //   node audit/run.mjs --out <目录>    结果放哪（默认系统临时目录下的 web-audit/）
 //   node audit/run.mjs --jobs 4        同时开几个页面
+//   node audit/run.mjs --react-dev     换 React 开发版走同样的路，只收开发期警告（第 6 项），合并时跑
 //
+// 平时用 React 生产版（玩家拿到的就是它，页面进程的算力约省一半）；React 开发版才有的警告（列表缺 key 等）
+// 由 --react-dev 那一遍单独收。
 // 输出：<out>/result.json（机器读）、<out>/summary.md（中文摘要）、<out>/shots/*.png（有问题的画面）。
 import { createRequire } from 'node:module';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,14 +41,16 @@ const has = (name) => {
 const bless = has('--bless');
 // 快检（scripts/check.sh 用）：同样的场景、视口和检查，少做几样慢的重复动作（见 docs/web-audit.md）。
 const quick = has('--quick');
+// React 开发版那一遍：不截图、不做画面检查，只收报错和开发期警告；和基线比也只比第 6 项。
+const reactDev = has('--react-dev');
 const only = flag('--scenes', '');
 const vpOnly = flag('--vp', '');
 const out = resolve(flag('--out', join(tmpdir(), 'web-audit')));
 const JOBS = Number(flag('--jobs', '4'));
 const WATCHDOG = 180_000;
 const partial = !!only || !!vpOnly;
-if (bless && (partial || quick)) {
-  console.error('--bless 要跑全检（不能和 --quick / --scenes / --vp 一起用）');
+if (bless && (partial || quick || reactDev)) {
+  console.error('--bless 要跑全检（不能和 --quick / --scenes / --vp / --react-dev 一起用）');
   process.exit(2);
 }
 
@@ -72,7 +77,17 @@ const STILL =
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'shots'), { recursive: true });
 
-const server = await createServer({ root: web, logLevel: 'error', server: { host: '127.0.0.1', port: 5180, strictPort: false, hmr: false, ws: false } });
+// React 生产版：预打包依赖时把 NODE_ENV 定成 production（react、react-dom 走生产版），组件编译出来的
+// react/jsx-dev-runtime 换成生产版的 jsx（audit/jsx-prod.js）。预打包放另一个缓存目录，不和开发版互相顶掉。
+// 调试钩子 window.__idle 看的是 vite 的开发模式（import.meta.env.DEV），和 React 是哪一版无关。
+const prodReact = reactDev
+  ? {}
+  : {
+      cacheDir: join(web, 'node_modules/.vite-audit-prod'),
+      optimizeDeps: { esbuildOptions: { define: { 'process.env.NODE_ENV': '"production"' } } },
+      resolve: { alias: [{ find: /^react\/jsx-dev-runtime$/, replacement: join(here, 'jsx-prod.js') }] },
+    };
+const server = await createServer({ root: web, logLevel: 'error', ...prodReact, server: { host: '127.0.0.1', port: 5180, strictPort: false, hmr: false, ws: false } });
 await server.listen();
 const base = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
@@ -226,6 +241,7 @@ const snap = (...a) => timed('snap', () => snap_(...a));
 async function snap_(job, scene, label, opts = {}) {
   job.label = label;
   await settle(job);
+  if (reactDev) return null;
   const buf = await within(job, 'screenshot', job.page.screenshot());
   const res = await within(job, 'scan', job.page.evaluate((o) => window.__audit.scan(o), { shot: 'data:image/png;base64,' + buf.toString('base64'), terms: !!opts.terms }));
   let file = null;
@@ -873,6 +889,7 @@ const sig = (f) => {
       return `${f.check}|${f.kind}|${f.vp}|${f.where}|${f.by ?? ''}`;
   }
 };
+if (reactDev) findings.splice(0, findings.length, ...findings.filter((f) => f.check === 'error'));
 const counts = {};
 for (const f of findings) {
   f.sig = sig(f);
@@ -893,6 +910,7 @@ const NAMES = {
 let baseline = {};
 try {
   baseline = JSON.parse(readFileSync(BASELINE, 'utf8')).counts ?? {};
+  if (reactDev) baseline = Object.fromEntries(Object.entries(baseline).filter(([k]) => k.startsWith('error|')));
 } catch {
   // 还没有基线
 }
@@ -910,7 +928,7 @@ for (const f of findings) {
   g.shot ??= f.shot;
   groups.set(f.sig, g);
 }
-const lines = [`# 网页巡检摘要`, '', `用时 ${Math.round((Date.now() - t0) / 1000)} 秒；场景 ${scenes.length} 个 × 视口 ${VIEWPORTS.length} 种；问题 ${findings.length} 处，归并后 ${groups.size} 条。`, ''];
+const lines = [`# 网页巡检摘要${reactDev ? '（React 开发版，只收报错和开发期警告）' : ''}`, '', `用时 ${Math.round((Date.now() - t0) / 1000)} 秒；场景 ${scenes.length} 个 × 视口 ${VIEWPORTS.length} 种；问题 ${findings.length} 处，归并后 ${groups.size} 条。`, ''];
 if (!partial) lines.push(worse.length ? `**比基线多了 ${worse.length} 条**（见文末）。` : '没有比基线多的问题。', better.length ? `比基线少了 ${better.length} 条：修好了就用 \`node audit/run.mjs --bless\` 记新基线。` : '', '');
 for (const [check, title] of Object.entries(NAMES)) {
   const gs = [...groups.values()].filter((g) => g.f.check === check).sort((a, b) => b.n - a.n);
@@ -948,7 +966,7 @@ for (const [kind, m] of lookBy) {
 writeFileSync(join(out, 'summary.md'), lines.join('\n') + '\n');
 writeFileSync(join(out, 'result.json'), JSON.stringify({ scenes, viewports: VIEWPORTS.map((v) => v[0]), findings, walkNotes, looks: [...lookBy].map(([k, m]) => ({ kind: k, looks: [...m].map(([l, w]) => ({ look: l, where: [...w] })) })), counts }, null, 1));
 
-console.log(`巡检：${findings.length} 处问题，归并 ${groups.size} 条（${Math.round((Date.now() - t0) / 1000)} 秒）`);
+console.log(`巡检${reactDev ? '（React 开发版，只收报错和开发期警告）' : ''}：${findings.length} 处问题，归并 ${groups.size} 条（${Math.round((Date.now() - t0) / 1000)} 秒）`);
 for (const [check, title] of Object.entries(NAMES)) console.log(`  ${title}：${[...groups.values()].filter((g) => g.f.check === check).length} 条`);
 console.log(`各步用时（秒，所有页面加起来）：${Object.entries(timing).map(([k, v]) => `${k} ${Math.round(v / 1000)}`).join('，')}`);
 console.log(`摘要 ${join(out, 'summary.md')}，明细 ${join(out, 'result.json')}`);
