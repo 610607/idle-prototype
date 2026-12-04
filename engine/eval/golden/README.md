@@ -68,6 +68,8 @@ S4 有意改了正式局的玩法（血量跨战斗保留、倒下读条取代�
 
 ### 重记过的
 
+- #119 警戒和点亮、评估机器人按定义挑（2026-12-04）：反应表多了读地块标签的守城行（带“警戒”的格子守军开场多 1 层固守，带“点亮”的格子来潮 -10%），路灯一格之内给“点亮”；机器人的建造清单、职业顺序、政策改按定义上的用途挑，tactician 多了凑骑手和召回装上的规则。六条参考轨迹第 0 小时 `view` 就变（建造列表的守城行多了），重记；只放机器人改动、不放新数据时，greedy、explorer、builder、turtle、scholar 五条逐小时不变，tactician 从第 19 小时起变（新规则）；放回新数据后 builder、explorer、greedy、scholar、tactician 的 `events` 也变（机器人会造路灯、守城结果变了），turtle 的 `events` 不变。教学关轨迹不变。战斗对照 `surge/watchtower`（日志 41→44 条）、`surge/streetlamp`（7→6 回合）两场变，其余 113 场不变，重记。文字快照重新生成，连同 #116 留下的那次（词条总表多了本街区的反应行，设计者已同意）。greedy 3 个种子 72 小时的 `surge_lost.all` p50 从 0.24 变成 0.29（超出 0.10–0.25），设计者说先不查。
+
 - #99 第 6d 步（范围光环的通路，2026-12-04）：瞭望点在守城半径内给“警戒”（纯显示，没有规则读它），局面数据的格子多了 `given_marks`（别处给的地块标签和谁给的）。turtle 第 3 小时起造了瞭望点，`view` 摘要从那里起变了，`events` 逐小时相同，重记；其余六条没变。把 `given_marks` 临时不输出再比，七条轨迹都和上一步逐小时相同。战斗对照没变（警戒不进战斗）。文字快照重新生成：去掉局面数据行以后，只多了“地块标签（别处给的）”和词条卡上“别处给的地块标签”这两种行，没有一行被删或改；局面数据行多了 `given_marks`，内容数据行多了瞭望点的这条给出。
 
 - #99 第 6c 步（路过时转移的给出，2026-12-04）：每座有归属类标签的设施多了一条给经过者的给出（`{"space": "passing"}`），反应表 `pass` 行改读它。七条参考轨迹、教学关、战斗对照、`dump_view` 的局面和开局都没变；文字快照只有第 2 行（内容数据）变了，重新生成。
@@ -137,7 +139,7 @@ cargo run -q --profile fast --example eval -- session eval/sessions/*/*/ --bless
 
 ```bash
 cargo run -q --profile fast --example text_snapshot -- /tmp/snap.txt
-sha256sum /tmp/snap.txt     # 应为 52a2853ffac55b6e6336f66d501a8c8ef20b1bca0850eb9b716fef501c21e019（2026-12-04 #99 6d 重新生成）
+sha256sum /tmp/snap.txt     # 应为 89300d832d71d5e81d9d242a69f2dd81e9c9ad2ed50a87f90f91813e8dc06e7a（2026-12-04 #119 警戒和点亮重新生成）
 xz -dc eval/golden/text_snapshot.txt.xz | diff - /tmp/snap.txt | head     # 不同时看是哪一段
 ```
 
