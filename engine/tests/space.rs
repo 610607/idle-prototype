@@ -8,6 +8,9 @@
 //! - `toll_post`：自己什么也不是，却把“守备”给路过的（`{"space": "passing"}`）：路过它的小队碰上
 //!   反应表的守备路过行（`pass_guard`）；一趟里同一标签只碰一座。
 //!
+//! - `test_lamp`：几格之内给地块标签“点亮”：一格之内的格子带着，条件式（`Qty::Plot`）读得到；
+//!   拆了、地不是我们的了，就没有。
+//!
 //! This file is its own test program, so the overlay touches no other test.
 
 use idle_engine::client::api::Engine;
@@ -40,6 +43,7 @@ fn setup() -> (Engine, u16, u16, u16) {
     for i in [a, b, far] {
         cy.annex(i);
         cy.tile_mut(i).warden = 100;
+        cy.tile_mut(i).set_revealed(true);
     }
     (e, a, b, far)
 }
@@ -115,4 +119,34 @@ fn what_is_given_to_those_passing_is_met_once_a_trip() {
         .map(|(t, _)| t)
         .collect();
     assert_eq!(fired, vec![a]);
+}
+
+#[test]
+fn a_plot_mark_given_around_is_there_while_the_building_stands() {
+    let (mut e, a, b, far) = setup();
+    let lit = |e: &Engine, t: u16| {
+        let c: idle_engine::data::condition::Condition = serde_json::from_value(
+            serde_json::json!({"read": "plot", "tile": t, "id": "lit", "at_least": 1}),
+        )
+        .unwrap();
+        idle_engine::mech::measure::holds(&e.state, &c)
+    };
+    assert!(!lit(&e, b));
+    e.state.cycle.build(a, "test_lamp");
+    assert!(lit(&e, a) && lit(&e, b), "its tile and the next");
+    assert!(!lit(&e, far), "two steps away");
+    let marks = e.state.cycle.given_marks(b);
+    assert_eq!(marks.len(), 1);
+    assert_eq!((marks[0].0.name(), marks[0].1), ("lit", a));
+    // The view says so, with who gives it.
+    let v = e.view();
+    assert_eq!(v.tiles[b as usize].given_marks.len(), 1);
+    assert_eq!(v.tiles[b as usize].given_marks[0].from_tile, a);
+    // Not ours any more: it gives nothing; pulled down: nothing either.
+    e.state.cycle.cede(a);
+    assert!(!lit(&e, b));
+    e.state.cycle.annex(a);
+    assert!(lit(&e, b));
+    e.state.cycle.raze(a);
+    assert!(!lit(&e, b));
 }

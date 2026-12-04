@@ -2810,6 +2810,17 @@ pub fn validate() -> Vec<String> {
                     errs.push(format!("{}: gives {name} around, which is not a tag", d.id));
                 }
             }
+            // 范围光环 gives plot marks: the name is one registered (`hooks::PLOT_MARKS`).
+            if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::Within(_))) =
+                (&g.give, &g.to)
+            {
+                if !hooks::PLOT_MARKS.contains(&name.as_str()) {
+                    errs.push(format!(
+                        "{}: gives {name} around, which is not a plot mark",
+                        d.id
+                    ));
+                }
+            }
         }
     }
     // Skills live in the skill slots of every definition; listed orders use only its own.

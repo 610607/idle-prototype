@@ -145,7 +145,18 @@ fn it_marches_only_on_a_carriage() {
 fn in_the_squad_its_tile_is_without_it_and_kept_for_it() {
     let mut g = game();
     g.fit();
+    // What it gives the tiles around (范围光环) is there while it stands, gone while it marches.
+    let from_it = |g: &Game| {
+        g.e.state
+            .cycle
+            .given_marks(g.tile)
+            .iter()
+            .filter(|(_, t)| *t == g.tile)
+            .count()
+    };
+    let around = from_it(&g);
     g.march().unwrap();
+    assert_eq!(from_it(&g), 0, "it gave {around} here before it marched");
     let cy = &g.e.state.cycle;
     assert_eq!(cy.building(g.tile), Built::Empty);
     assert!(cy.building_tags(g.tile).is_empty());

@@ -88,6 +88,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.alert && shows(view, 'counter') ? <AlertBlock t={t} /> : null}
         {enemies ? <EnemyBlock t={t} /> : null}
         {t.kept_for != null ? <KeptBlock t={t} /> : null}
+        {t.given_marks?.length ? <MarksBlock t={t} /> : null}
         {build ? <BuildBlock t={t} /> : null}
         <UnitBlock tile={t.i} />
         {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
@@ -119,6 +120,22 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         </details>
       </div>
     </section>
+  );
+}
+
+/** 范围光环: the plot marks given this tile from around, each with the building that gives it. */
+function MarksBlock({ t }: { t: TileView }) {
+  return (
+    <Section title={tr('tile.marks.title')} icon="garrison">
+      <div className="stack" style={{ gap: 4 }}>
+        {t.given_marks!.map((m, k) => (
+          <div key={k} className="row wrap small" style={{ gap: 4 }}>
+            <span className="chip">{m.name}</span>
+            <span className="tiny faint">{tn('tile.marks.from', { by: m.from ? <RefChip r={m.from} /> : '', tile: <TileLink r={m.from_tile_ref} tile={m.from_tile} /> })}</span>
+          </div>
+        ))}
+      </div>
+    </Section>
   );
 }
 

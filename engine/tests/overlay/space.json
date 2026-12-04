@@ -4,6 +4,8 @@
      "gives": [{"give": {"stacks": ["fortify", 1]}, "to": {"space": {"within": 1}}}]},
     {"id": "sign_post", "icon": "fac-streetlamp", "kind": "service", "jobs": 0, "cost": {"scrap": 1},
      "gives": [{"give": {"cat": "market"}, "to": {"space": "adjacent"}}]},
+    {"id": "test_lamp", "icon": "fac-streetlamp", "kind": "service", "jobs": 0, "cost": {"scrap": 1},
+     "gives": [{"give": {"cat": "lit"}, "to": {"space": {"within": 1}}}]},
     {"id": "toll_post", "icon": "fac-outpost", "kind": "service", "jobs": 0, "cost": {"scrap": 1},
      "gives": [{"give": {"cat": "guard"}, "to": {"space": "passing"}}]}
   ]

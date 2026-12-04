@@ -499,6 +499,22 @@ fn unit_of(v: &View, id: u32) -> Option<&crate::client::view::UnitView> {
     v.units.iter().find(|u| u.id == id)
 }
 
+/// 范围光环: the plot marks given to a tile, each with the building that gives it.
+fn given_marks_text(marks: &[crate::client::view::PlotMarkView]) -> String {
+    let items: Vec<String> = marks
+        .iter()
+        .map(|m| {
+            t!(
+                "cli.board.mark_item",
+                mark = m.name,
+                tile = board::said(m.from_tile),
+                by = m.from.as_ref().map_or_else(String::new, |r| r.name.clone())
+            )
+        })
+        .collect();
+    items.join(&t!("cli.sep.item"))
+}
+
 /// 随队的建筑: each one, where it stands (in a squad, its place kept; or on its tile), its health,
 /// what it carries and whether it can march.
 fn unit_lines(o: &mut String, v: &View) {
@@ -2265,6 +2281,25 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     }
     // 随队的建筑: buildings that can march with a squad (or could, carrying the right thing).
     unit_lines(&mut o, &v);
+    // 范围光环: tiles that carry a plot mark given from around, by mark.
+    let marked: Vec<String> = v
+        .tiles
+        .iter()
+        .filter(|x| !x.given_marks.is_empty())
+        .map(|x| {
+            t!(
+                "cli.board.marked_tile",
+                tile = board::said(x.i),
+                list = given_marks_text(&x.given_marks)
+            )
+        })
+        .collect();
+    if !marked.is_empty() {
+        line(
+            &mut o,
+            t!("cli.board.marked", list = marked.join(&t!("cli.sep.list"))),
+        );
+    }
     // 原位留着: tiles kept for a building out with a squad.
     for x in v.tiles.iter().filter(|x| x.kept_for.is_some()) {
         let name = x.kept_for.map(|id| op_name(&v, id)).unwrap_or_default();
@@ -2999,6 +3034,15 @@ fn tile_card(
     }
     for r in &x.defend {
         line(o, t!("cli.term.tile_defend", text = r.line));
+    }
+    if let Some(tile) = tile.filter(|t| !t.given_marks.is_empty()) {
+        line(
+            o,
+            t!(
+                "cli.term.tile_marks",
+                list = given_marks_text(&tile.given_marks)
+            ),
+        );
     }
     if let Some(tile) = tile {
         tile_defence(o, tile, tide);

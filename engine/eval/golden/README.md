@@ -68,6 +68,8 @@ S4 有意改了正式局的玩法（血量跨战斗保留、倒下读条取代�
 
 ### 重记过的
 
+- #99 第 6d 步（范围光环的通路，2026-12-04）：瞭望点在守城半径内给“警戒”（纯显示，没有规则读它），局面数据的格子多了 `given_marks`（别处给的地块标签和谁给的）。turtle 第 3 小时起造了瞭望点，`view` 摘要从那里起变了，`events` 逐小时相同，重记；其余六条没变。把 `given_marks` 临时不输出再比，七条轨迹都和上一步逐小时相同。战斗对照没变（警戒不进战斗）。文字快照重新生成：去掉局面数据行以后，只多了“地块标签（别处给的）”和词条卡上“别处给的地块标签”这两种行，没有一行被删或改；局面数据行多了 `given_marks`，内容数据行多了瞭望点的这条给出。
+
 - #99 第 6c 步（路过时转移的给出，2026-12-04）：每座有归属类标签的设施多了一条给经过者的给出（`{"space": "passing"}`），反应表 `pass` 行改读它。七条参考轨迹、教学关、战斗对照、`dump_view` 的局面和开局都没变；文字快照只有第 2 行（内容数据）变了，重新生成。
 
 - #99 第 6b 步（邻格联动的给出，2026-12-04）：每座有归属类标签的设施多了一条给出，把它的标签给邻格（`{"space": "adjacent"}`），反应表 `adjacent` 行改读邻格给来的标签。七条参考轨迹、教学关、战斗对照、`dump_view` 的局面和开局都没变；变的只有内容数据（`dump_view content` 和文字快照第 2 行里设施多了 `gives`），文字快照除这一行外逐行相同，重新生成。
@@ -135,7 +137,7 @@ cargo run -q --profile fast --example eval -- session eval/sessions/*/*/ --bless
 
 ```bash
 cargo run -q --profile fast --example text_snapshot -- /tmp/snap.txt
-sha256sum /tmp/snap.txt     # 应为 b39ff56380a12573598318fa2224ce2f2ec3c44e6592d9a2c08add4a33e32f9a（2026-12-04 #99 6c 重新生成）
+sha256sum /tmp/snap.txt     # 应为 52a2853ffac55b6e6336f66d501a8c8ef20b1bca0850eb9b716fef501c21e019（2026-12-04 #99 6d 重新生成）
 xz -dc eval/golden/text_snapshot.txt.xz | diff - /tmp/snap.txt | head     # 不同时看是哪一段
 ```
 
