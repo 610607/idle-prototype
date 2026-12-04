@@ -116,11 +116,11 @@ struct Unit<'a> {
     id: EntityId,
     entity: Option<EntityId>,
     support: bool,
-    key: String,
+    key: &'a str,
     /// Definition id (`UnitSpec::def_id`): what a log line mentions it as.
-    def_id: String,
-    name: String,
-    icon: String,
+    def_id: &'a str,
+    name: &'a str,
+    icon: &'a str,
     side: Side,
     /// What it rides in a slot of (`UnitSpec::fitted`): no turn of its own, nobody's target;
     /// out of the fight once its host is.
@@ -147,10 +147,10 @@ struct Unit<'a> {
     /// Actions this unit will skip (打断, `interrupt`).
     skip: i32,
     charge: Stacks,
-    stats: Vec<i32>,
-    skills: Vec<String>,
+    stats: &'a [i32],
+    skills: &'a [String],
     /// Tactic rules, as orders.
-    orders: Vec<Order>,
+    orders: &'a [Order],
     /// Everything this unit carries (traits, gear, doctrines, facility rules), as sentences:
     /// borrowed from the battle's input, so a verb can run while the battle changes.
     rules: &'a [(Source, Sentence)],
@@ -175,7 +175,7 @@ impl<'a> Unit<'a> {
         use crate::data::defs::cat;
         use crate::data::refs::RefKind;
         if !crate::l10n::refs_on() {
-            return self.name.clone();
+            return self.name.to_string();
         }
         let d = content().def(&self.def_id);
         let is = |t: &str| d.is_some_and(|d| d.has_tag(t));
@@ -184,7 +184,7 @@ impl<'a> Unit<'a> {
             _ if is(cat::FACILITY) => RefKind::Facility.mark(&self.def_id, &self.name),
             _ if is(cat::ENEMY) => RefKind::Enemy.mark(&self.def_id, &self.name),
             Some(e) => RefKind::Op.mark(e.0, &self.name),
-            None => self.name.clone(),
+            None => self.name.to_string(),
         }
     }
 
@@ -194,10 +194,10 @@ impl<'a> Unit<'a> {
             id: spec.entity.unwrap_or(id),
             entity: spec.entity,
             support: spec.support(),
-            key: spec.key.clone(),
-            def_id: spec.def_id.clone(),
-            name: spec.name.clone(),
-            icon: spec.icon.clone(),
+            key: &spec.key,
+            def_id: &spec.def_id,
+            name: &spec.name,
+            icon: &spec.icon,
             side,
             host: None,
             cats: c.def(&spec.def_id).map_or(&[], |d| d.tags.as_slice()),
@@ -218,9 +218,9 @@ impl<'a> Unit<'a> {
             card_until: Stacks::default(),
             skip: 0,
             charge: Stacks::default(),
-            stats: spec.stats.clone(),
-            skills: spec.skills.clone(),
-            orders: spec.orders.clone(),
+            stats: &spec.stats,
+            skills: &spec.skills,
+            orders: &spec.orders,
             rules: &spec.effects,
             subs: Subs::build(spec.effects.iter().map(|(_, s)| s.when.hears())),
             reacts: Subs::build(spec.skills.iter().map(|sid| {
@@ -371,14 +371,14 @@ impl<'a> Battle<'a> {
         self.next_id += 1;
         if self.input.record {
             let actor_entity = actor.and_then(|i| self.units[i].entity);
-            let actor = actor.map(|i| self.units[i].name.clone());
-            let target = target.map(|i| self.units[i].name.clone());
+            let actor = actor.map(|i| self.units[i].name.to_string());
+            let target = target.map(|i| self.units[i].name.to_string());
             let snap = self
                 .units
                 .iter()
                 .map(|u| SnapUnit {
-                    name: u.name.clone(),
-                    icon: u.icon.clone(),
+                    name: u.name.to_string(),
+                    icon: u.icon.to_string(),
                     side: u.side,
                     front: u.row == Row::Front,
                     hp: u.hp.max(0),
@@ -388,7 +388,7 @@ impl<'a> Battle<'a> {
                     tags: u.tags.clone(),
                     alive: u.alive,
                     support: u.support,
-                    host: u.host.map(|h| self.units[h].name.clone()),
+                    host: u.host.map(|h| self.units[h].name.to_string()),
                 })
                 .collect();
             self.log.push(LogEntry {
@@ -928,11 +928,11 @@ impl<'a> Battle<'a> {
             .iter()
             .filter(|u| u.side == Side::Ally)
             .map(|u| UnitReport {
-                host: u.host.map(|h| self.units[h].key.clone()),
+                host: u.host.map(|h| self.units[h].key.to_string()),
                 entity: u.entity,
-                key: u.key.clone(),
-                name: u.name.clone(),
-                icon: u.icon.clone(),
+                key: u.key.to_string(),
+                name: u.name.to_string(),
+                icon: u.icon.to_string(),
                 side: u.side,
                 alive: u.alive,
                 hp: u.hp.max(0),
@@ -1619,7 +1619,7 @@ mod tests {
             r.log.iter().map(|e| &e.text).collect::<Vec<_>>()
         );
         let foe = r.log[0].snap.iter().find(|u| u.side == Side::Enemy);
-        let name = foe.map(|u| u.name.clone()).unwrap_or_default();
+        let name = foe.map(|u| u.name.to_string()).unwrap_or_default();
         let skipped = t!("battle.log.interrupted", name = name);
         assert!(r.log.iter().any(|e| crate::l10n::plain(&e.text) == skipped));
     }

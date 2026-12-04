@@ -1202,6 +1202,29 @@ pub struct TideEntry {
 }
 
 impl GameState {
+    /// A copy to try things on (forecasts, previews, dry runs). It starts without the recent battle
+    /// reports, and with the measurement logs (`tide_log`, `trace`) switched on or off as here but
+    /// empty: rules only ask whether they are on, and nobody reads what a copy appended to them.
+    /// Cloning these only to clear or drop them was a large part of every forecast.
+    pub fn scratch(&self) -> GameState {
+        GameState {
+            version: self.version,
+            revision: self.revision,
+            device: self.device.clone(),
+            rng: self.rng.clone(),
+            time: self.time,
+            next_id: self.next_id,
+            org: self.org.clone(),
+            cycle: self.cycle.clone(),
+            events: self.events.clone(),
+            debug: self.debug,
+            reports: Vec::new(),
+            command_shortfall: self.command_shortfall.clone(),
+            tide_log: self.tide_log.as_ref().map(|_| Vec::new()),
+            trace: self.trace.as_ref().map(|_| Vec::new()),
+        }
+    }
+
     /// 进账：加上 `r`，超出仓库上限（`storage_cap`）的部分丢掉。所有进账都走这里（设计 v2：
     /// 仓库满了，库存不再涨，分数和威胁也跟着停）。已经在上限以上的不会被扣掉。
     pub fn gain(&mut self, r: &Resources) {

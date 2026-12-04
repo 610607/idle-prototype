@@ -278,8 +278,7 @@ pub fn research(state: &GameState) -> Vec<OfferImpact> {
     cy.research_offers
         .iter()
         .map(|id| {
-            let mut copy = state.clone();
-            copy.reports.clear();
+            let mut copy = state.scratch();
             copy.trace = None;
             copy.cycle.hold_doctrine(id);
             let gain = crate::data::content()
