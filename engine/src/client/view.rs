@@ -362,8 +362,10 @@ fn given_marks_view(state: &GameState, i: u16) -> Vec<PlotMarkView> {
     cy.given_marks(i)
         .into_iter()
         .map(|(m, t)| PlotMarkView {
-            id: m.name(),
-            name: crate::t!(&format!("plot.{}.name", m.name())),
+            id: m,
+            name: content()
+                .plot_mark(m)
+                .map_or_else(|| m.to_string(), |d| d.name.clone()),
             from_tile: t,
             from_tile_ref: refs::of(RefKind::Tile, t),
             from: cy.building_entity(t).and_then(|b| refs::of_def(&b.def)),

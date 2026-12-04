@@ -334,6 +334,8 @@
   "equip.resonance_coil.name": "共振线圈",
   "equip.resonance_coil.desc": "让目标任意标签叠到 3 层时额外行动一次。",
   "equip.carriage.name": "拖架",
+  "plot.lit.name": "点亮",
+  "plot.watched.name": "警戒",
   "equip.carriage.desc": "装在建筑身上，让它带上“可行进”，能摆进小队随队出征。只能在工坊造。",
   "rule.auto_claim.name": "稳妥占领",
   "rule.auto_claim.desc": "可占领的城市格，如果占下后边界格不变多，就自动占领。",

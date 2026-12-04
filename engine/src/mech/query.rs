@@ -358,7 +358,7 @@ fn given_reach() -> i32 {
                 (
                     crate::data::defs::Gift::Cat(name),
                     crate::data::defs::Toward::Space(crate::data::defs::Space::Within(n)),
-                ) if Mark::named(name).is_some() => Some(*n as i32),
+                ) if content().plot_mark(name).is_some() => Some(*n as i32),
                 _ => None,
             })
             .max()
@@ -518,15 +518,15 @@ impl Cycle {
     }
 
     /// 范围光环: the plot marks given to tile `i` from around (`Space::Within`, a category tag that
-    /// names a plot mark: `hooks::PLOT_MARKS`), each with the tile of the building that gives it,
-    /// nearest first, then in board order. Only buildings in use on tiles of ours not in alert
-    /// give: built, it is there; pulled down or marched away, it is gone.
-    pub fn given_marks(&self, i: u16) -> Vec<(Mark, u16)> {
+    /// names a plot mark the content declares: `Content::plot_marks`), each with the tile of the
+    /// building that gives it, nearest first, then in board order. Only buildings in use on tiles
+    /// of ours not in alert give: built, it is there; pulled down or marched away, it is gone.
+    pub fn given_marks(&self, i: u16) -> Vec<(&'static str, u16)> {
         let reach = given_reach();
         if reach == 0 {
             return Vec::new();
         }
-        let mut out: Vec<(Mark, u16, i32)> = Vec::new();
+        let mut out: Vec<(&'static str, u16, i32)> = Vec::new();
         for (t, _) in self.tiles() {
             let d = crate::data::board::manhattan(i, t);
             if d > reach || !self.is_owned(t) || self.is_alert(t) {
@@ -542,8 +542,8 @@ impl Cycle {
                 ) = (&g.give, &g.to)
                 {
                     if d <= *n as i32 {
-                        if let Some(m) = Mark::named(name) {
-                            out.push((m, t, d));
+                        if let Some(m) = content().plot_mark(name) {
+                            out.push((m.id.as_str(), t, d));
                         }
                     }
                 }
@@ -553,13 +553,13 @@ impl Cycle {
         out.into_iter().map(|(m, t, _)| (m, t)).collect()
     }
 
-    /// Whether tile `i` carries the plot mark `name`: left on it (owned, fog) or given it from
-    /// around ([`given_marks`](Self::given_marks)).
+    /// Whether tile `i` carries the plot mark `name`: left on it (owned, fog: `Mark`) or given it
+    /// from around ([`given_marks`](Self::given_marks)).
     pub fn has_mark(&self, i: u16, name: &str) -> bool {
-        let Some(m) = Mark::named(name) else {
-            return false;
-        };
-        self.tile(i).marks.has(m) || self.given_marks(i).iter().any(|(x, _)| *x == m)
+        match Mark::named(name) {
+            Some(m) => self.tile(i).marks.has(m),
+            None => self.given_marks(i).iter().any(|(x, _)| *x == name),
+        }
     }
 
     /// Owned tiles in board order.
