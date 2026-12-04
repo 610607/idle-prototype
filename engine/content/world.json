@@ -21,10 +21,10 @@
     {"id": "operator", "class": "operator", "when": {"read": "surges_held", "at_least": 30}}
   ],
   "policies": [
-    {"id": "night_watch_society", "defence": [{"when": "enter", "if": {"read": "defending", "at_least": 1}, "who": "side", "do": [{"verb": "add", "q": "stacks", "tag": "fortify", "n": 1}]}], "facility_bp": {"workshop": -5000}},
-    {"id": "market_day", "resource_bp": {"scrap": 2000}, "defence": [{"when": "always", "who": "side", "do": [{"verb": "modify", "what": "surge", "bp": 500}]}]},
-    {"id": "apprenticeship", "recruit_trait": "precise", "talent_bp": -2500},
-    {"id": "cohabitation", "cohabit": true}
+    {"id": "night_watch_society", "gives": [{"give": {"cat": "night_watch_society"}, "to": {"space": "district"}}], "defence": [{"when": "enter", "if": {"read": "defending", "at_least": 1}, "who": "side", "do": [{"verb": "add", "q": "stacks", "tag": "fortify", "n": 1}]}]},
+    {"id": "market_day", "gives": [{"give": {"cat": "market_day"}, "to": {"space": "district"}}], "defence": [{"when": "always", "who": "side", "do": [{"verb": "modify", "what": "surge", "bp": 500}]}]},
+    {"id": "apprenticeship", "gives": [{"give": {"cat": "apprenticeship"}, "to": {"space": "district"}}], "recruit_trait": "precise"},
+    {"id": "cohabitation", "gives": [{"give": {"cat": "cohabitation"}, "to": {"space": "district"}}]}
   ],
   "equipment": [
     {"id": "riot_shield", "icon": "equip-shield", "rarity": 1, "effects": [{"when": "enter", "who": "own", "do": [{"verb": "add", "q": "stacks", "tag": "fortify", "n": 1, "to": "own"}]}, {"when": "always", "who": "own", "do": [{"verb": "modify", "what": "stats", "def": 3}]}]},

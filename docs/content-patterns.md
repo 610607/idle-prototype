@@ -252,3 +252,33 @@
 **要一起做的**：新的地块标签先在 `plot_marks` 里声明、写名字（内容校验拦没声明的名字）；有规则读它时再接评估（指标、机器人）和测价。
 
 **实例**：瞭望点在它的守城半径（两格）内给“警戒”（`engine/content/facilities.json`）。测试叠加层里的 `test_lamp` 给“点亮”（`engine/tests/space.rs`）。
+
+## 街区政策
+
+**是什么**：街区定下的一条政策，改这个街区的玩法：街区里某种建筑多产少产、某种资源多产少产、人才积累快慢、开一条街区的规则开关（例：共居）；也可以带守城句式和招人特质。
+
+**怎么写**：两半，和“给本街区”是一回事，给的一方是政策。
+
+1. 政策：在 `world.json` 的 `policies` 里写一条，给本街区一个名字（类别标签，名字在 `locales/<语言>/engine.json` 的 `cat.<名字>.name`）。守城句式写 `defence`，招到的人带的特质写 `recruit_trait`。
+
+```json
+{"id": "market_day", "gives": [{"give": {"cat": "market_day"}, "to": {"space": "district"}}], "defence": [{"when": "always", "who": "side", "do": [{"verb": "modify", "what": "surge", "bp": 500}]}]}
+```
+
+2. 效果：在 `reactions.json` 里写 `"at": "district"` 的行，`tag` 是政策给的名字。能写的结果：
+   - 产出：`{"verb": "modify", "what": "output", "bp": …}`，只改一种资源加 `"res": "scrap"`，只对一种建筑在行上写 `"on": "<设施 id>"`；
+   - 人才积累：`{"verb": "modify", "what": "talent", "bp": …}`；
+   - 规则开关：`{"verb": "switch", "rule": "cohabit"}`（共居：挨着裂隙的民居不减信任反而加，数在经济里）。
+
+```json
+{"id": "market_day_scrap", "at": "district", "tag": "market_day", "do": [{"verb": "modify", "what": "output", "res": "scrap", "bp": 2000}]},
+{"id": "night_watch_workshop", "at": "district", "tag": "night_watch_society", "on": "workshop", "do": [{"verb": "modify", "what": "output", "bp": -5000}]}
+```
+
+行的名字写在 `locales/<语言>/content.json` 的 `reaction.<id>.name`，政策的名字和说明照旧是 `policy.<id>.name`、`policy.<id>.desc`。
+
+**引擎怎么读**：`mech::reactions::district_gifts` 把街区里建筑给的和街区政策给的名字列在一起；经济读 `district_output`（产出，政策给的一份不按等级放大）、`district_talent_bp`（人才）、`district_switch`（开关）。定政策时“共居要挨着裂隙”问的是政策会不会开共居（`reactions::opens`），不看政策 id。固定地图能限定可选的政策（`maps.json` 的 `policies`）。
+
+**要一起做的**：新政策要跑 `eval run` 看数；机器人（`evalkit/src/bot/districts.rs`）会挑政策；词条里政策的说明（`policy.<id>.desc`）写清楚它做什么。
+
+**实例**：现有四个政策（`engine/content/world.json` 的 `policies`）和读它们的四行（`reactions.json` 的 `night_watch_workshop`、`market_day_scrap`、`apprentice_talent`、`cohabit_rift`）；测试 `engine/src/mech/reactions.rs` 的 `a_policy_gives_its_district_a_name_the_district_rows_read`。

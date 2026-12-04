@@ -11,7 +11,7 @@
 //! 警戒中的地块上的建筑不算数。
 
 use crate::data::defs::{EntityDef, Gift, Space, Toward};
-use crate::data::sentence::{Modifier, Outcome};
+use crate::data::sentence::{Modifier, Outcome, Switch};
 use crate::data::{content, FacilityDef, Meet, Occasion, ReactionDef, ReactionRow, Tag, Touch};
 use crate::mech::state::Cycle;
 
@@ -240,37 +240,60 @@ fn to_district(d: &EntityDef) -> impl Iterator<Item = &str> + '_ {
     })
 }
 
-/// 街区里给全街区的每一份：给的那一格（建筑在哪）和名字，按街区格子的先后。自己的、没告急的
-/// 格子上正在用的建筑才给。
-fn district_gifts(cy: &Cycle, district: u16) -> Vec<(u16, &'static str)> {
+/// 这个定义给本街区 `name`。
+pub fn gives_district(d: &EntityDef, name: &str) -> bool {
+    to_district(d).any(|x| x == name)
+}
+
+/// 街区里给全街区的每一份：给的那一格（建筑在哪；街区自己的政策是 `None`）和名字。先是建筑，
+/// 按街区格子的先后，自己的、没告急的格子上正在用的才给；再是街区的政策。
+fn district_gifts(cy: &Cycle, district: u16) -> Vec<(Option<u16>, &'static str)> {
     let mut out = Vec::new();
     for t in cy.district_tiles(district) {
         if let Some(d) = working_on(cy, t) {
-            out.extend(to_district(d).map(|n| (t, n)));
+            out.extend(to_district(d).map(|n| (Some(t), n)));
         }
     }
+    let policy = cy.district(district).policy.as_deref();
+    if let Some(d) = policy.and_then(|p| content().def(p)) {
+        out.extend(to_district(d).map(|n| (None, n)));
+    }
     out
+}
+
+/// 本街区的行里读 `name` 的。
+fn reading<'a>(
+    cy: &'a Cycle,
+    name: &'a str,
+) -> impl Iterator<Item = &'static crate::data::DistrictRow> + 'a {
+    rows(cy, Occasion::District).filter_map(move |r| match &r.row {
+        ReactionRow::District(p) if p.tag == name => Some(p),
+        _ => None,
+    })
 }
 
 /// 本街区给的一份产出修正（[`district_output`]）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Share {
-    /// 给的那一格。
-    pub from: u16,
+    /// 给的那一格（政策给的没有）。
+    pub from: Option<u16>,
     pub bp: i32,
     /// 按那一格的建筑的等级放大（`layout::graded`，由算产出的一方做）。
     pub by_level: bool,
 }
 
-/// 本街区：`district` 里的建筑产出 `res` 时从“本街区”的行得到的修正，按给的先后、再按行。
-pub fn district_output(cy: &Cycle, district: u16, res: crate::data::Res) -> Vec<Share> {
+/// 本街区：`district` 里一座 `facility` 产出 `res` 时从“本街区”的行得到的修正，按给的先后、
+/// 再按行。
+pub fn district_output(
+    cy: &Cycle,
+    district: u16,
+    facility: &str,
+    res: crate::data::Res,
+) -> Vec<Share> {
     let mut out = Vec::new();
     for (from, name) in district_gifts(cy, district) {
-        for r in rows(cy, Occasion::District) {
-            let ReactionRow::District(p) = &r.row else {
-                continue;
-            };
-            if p.tag != name {
+        for p in reading(cy, name) {
+            if p.on.as_deref().is_some_and(|f| f != facility) {
                 continue;
             }
             for o in &p.then {
@@ -289,7 +312,39 @@ pub fn district_output(cy: &Cycle, district: u16, res: crate::data::Res) -> Vec<
     out
 }
 
-/// 本街区：`district` 里眼下有东西给、因而生效的行（地块详情和词条的“生效几处”）。
+/// 本街区：`district` 的人才积累修正（万分比）。
+pub fn district_talent_bp(cy: &Cycle, district: u16) -> i32 {
+    let mut n = 0;
+    for (_, name) in district_gifts(cy, district) {
+        for p in reading(cy, name) {
+            for o in &p.then {
+                if let Outcome::Modify(Modifier::Talent { bp }) = o {
+                    n += bp;
+                }
+            }
+        }
+    }
+    n
+}
+
+/// 本街区：`district` 开着这个规则开关（`switch`）。
+pub fn district_switch(cy: &Cycle, district: u16, rule: Switch) -> bool {
+    district_gifts(cy, district)
+        .into_iter()
+        .any(|(_, name)| reading(cy, name).any(|p| p.then.contains(&Outcome::Switch(rule))))
+}
+
+/// 一样东西（政策）给到街区以后会开这个规则开关：它给本街区的名字有行写了这个开关。
+pub fn opens(d: &EntityDef, rule: Switch) -> bool {
+    content().rows(Occasion::District).any(|r| match &r.row {
+        ReactionRow::District(p) => {
+            p.then.contains(&Outcome::Switch(rule)) && to_district(d).any(|x| x == p.tag)
+        }
+        _ => false,
+    })
+}
+
+/// 本街区：`district` 里眼下有东西给、因而生效的行（词条的“生效几处”）。
 pub fn district_rows(cy: &Cycle, district: u16) -> Vec<&'static ReactionDef> {
     let names: Vec<&str> = district_gifts(cy, district)
         .into_iter()
@@ -703,20 +758,64 @@ mod tests {
     fn a_market_gives_its_district_more_scrap() {
         let (mut s, home, mine) = started();
         let scrap = crate::data::Res::get("scrap");
-        assert!(district_output(&s.cycle, home, scrap).is_empty());
+        assert!(district_output(&s.cycle, home, "scrapyard", scrap).is_empty());
         s.cycle.build(mine[0], "market");
         let share = Share {
-            from: mine[0],
+            from: Some(mine[0]),
             bp: 1500,
             by_level: true,
         };
-        assert_eq!(district_output(&s.cycle, home, scrap), vec![share]);
+        assert_eq!(
+            district_output(&s.cycle, home, "scrapyard", scrap),
+            vec![share]
+        );
         assert_eq!(district_rows(&s.cycle, home).len(), 1);
         // Only scrap; a market in alert gives nothing.
         let parts = crate::data::Res::get("parts");
-        assert!(district_output(&s.cycle, home, parts).is_empty());
+        assert!(district_output(&s.cycle, home, "workshop", parts).is_empty());
         s.cycle.tile_mut(mine[0]).warden = 0;
-        assert!(district_output(&s.cycle, home, scrap).is_empty());
+        assert!(district_output(&s.cycle, home, "scrapyard", scrap).is_empty());
+    }
+
+    #[test]
+    fn a_policy_gives_its_district_a_name_the_district_rows_read() {
+        let (mut s, home, _) = started();
+        let scrap = crate::data::Res::get("scrap");
+        let parts = crate::data::Res::get("parts");
+        let set = |s: &mut GameState, p: &str| s.cycle.district_mut(home).policy = Some(p.into());
+        let plain = |bp| Share {
+            from: None,
+            bp,
+            by_level: false,
+        };
+        set(&mut s, "market_day");
+        assert_eq!(
+            district_output(&s.cycle, home, "scrapyard", scrap),
+            vec![plain(2000)]
+        );
+        assert!(district_output(&s.cycle, home, "workshop", parts).is_empty());
+        // Only the building the row names.
+        set(&mut s, "night_watch_society");
+        assert_eq!(
+            district_output(&s.cycle, home, "workshop", parts),
+            vec![plain(-5000)]
+        );
+        assert!(district_output(&s.cycle, home, "scrapyard", scrap).is_empty());
+        set(&mut s, "apprenticeship");
+        assert_eq!(district_talent_bp(&s.cycle, home), -2500);
+        assert!(!district_switch(&s.cycle, home, Switch::Cohabit));
+        set(&mut s, "cohabitation");
+        assert_eq!(district_talent_bp(&s.cycle, home), 0);
+        assert!(district_switch(&s.cycle, home, Switch::Cohabit));
+        assert!(opens(
+            content().def("cohabitation").unwrap(),
+            Switch::Cohabit
+        ));
+        assert!(!opens(
+            content().def("market_day").unwrap(),
+            Switch::Cohabit
+        ));
+        assert_eq!(district_rows(&s.cycle, home).len(), 1);
     }
 
     #[test]

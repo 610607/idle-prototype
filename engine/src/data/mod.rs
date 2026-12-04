@@ -911,15 +911,7 @@ pub struct PolicyDef {
     #[serde(default)]
     pub defence: Vec<Sentence>,
     #[serde(default)]
-    pub facility_bp: BTreeMap<String, i32>,
-    #[serde(default)]
-    pub resource_bp: BTreeMap<String, i32>,
-    #[serde(default)]
     pub recruit_trait: Option<String>,
-    #[serde(default)]
-    pub talent_bp: i32,
-    #[serde(default)]
-    pub cohabit: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1659,9 +1651,13 @@ pub enum GiftTo {
 pub struct DistrictRow {
     /// 给全街区的名字（类别标签，也可以和某个标签同名）。
     pub tag: String,
+    /// 只对这种建筑（定义 id）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_level: bool,
-    /// 常驻的修正：`output`（可只改一种资源 `res`）。
+    /// 常驻的修正：建筑的 `output`（可只改一种资源 `res`），街区的 `talent`；或者街区的规则
+    /// 开关（`switch cohabit`）。
     #[serde(rename = "do", with = "verb::steps")]
     pub then: Vec<sentence::Outcome>,
 }
@@ -1941,8 +1937,15 @@ impl ReactionDef {
             ReactionRow::District(p) => {
                 bad(p.then.is_empty(), "a district row does something");
                 bad(
-                    !only(&p.then, |m| matches!(m, Modifier::Output { .. })),
-                    "a district row gives `modify output`",
+                    p.then.iter().any(|o| {
+                        !matches!(
+                            o,
+                            sentence::Outcome::Modify(
+                                Modifier::Output { .. } | Modifier::Talent { .. }
+                            ) | sentence::Outcome::Switch(sentence::Switch::Cohabit)
+                        )
+                    }),
+                    "a district row gives `modify output` or `talent`, or `switch cohabit`",
                 );
             }
             ReactionRow::Stacked(p) => {
@@ -2924,6 +2927,9 @@ pub fn validate() -> Vec<String> {
                     "reaction {}: nothing gives {} to a district",
                     r.id, p.tag
                 ));
+            }
+            if p.on.as_ref().is_some_and(|f| c.facility(f).is_none()) {
+                errs.push(format!("reaction {}: `on` names no building", r.id));
             }
         }
     }

@@ -433,6 +433,10 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
         Outcome::Modify(Modifier::Militia { bp }) => {
             t!("glossary.do.militia", pct = signed_pct(*bp as i64))
         }
+        Outcome::Modify(Modifier::Talent { bp }) => {
+            t!("glossary.do.talent", pct = signed_pct(*bp as i64))
+        }
+        Outcome::Switch(crate::data::sentence::Switch::Cohabit) => t!("glossary.do.cohabit"),
         o => t!("glossary.do.other", verb = o.spec().name),
     }
 }
@@ -649,7 +653,20 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                 "meet",
                 Tag::named(&p.tag).into_iter().collect(),
                 when,
-                p.then.iter().map(|o| step_of(o, None)).collect(),
+                p.then
+                    .iter()
+                    .map(|o| match (o, &p.on) {
+                        (Outcome::Modify(Modifier::Output { bp, res: None }), Some(f)) => t!(
+                            "glossary.do.output_on",
+                            facility = crate::data::content()
+                                .facility(f)
+                                .map(|x| RefKind::Facility.mark(f, &x.name))
+                                .unwrap_or_default(),
+                            pct = signed_pct(*bp as i64)
+                        ),
+                        _ => step_of(o, None),
+                    })
+                    .collect(),
             )
         }
         ReactionRow::Stacked(p) => (

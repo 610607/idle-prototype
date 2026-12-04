@@ -221,7 +221,6 @@ pub fn calc(state: &GameState) -> EconCalc {
     for f in fac.iter_mut() {
         let def = c.facility(&f.facility).unwrap();
         let d = cy.district(cy.district_of(f.tile).unwrap());
-        let policy = d.policy.as_deref().and_then(|p| c.policy(p));
         f.powered = def.power == 0 || out.power_bp >= 10_000;
         for (k, per) in &def.output {
             let mut v: i64 = *per as i64 * f.workers as i64 * 10_000;
@@ -231,10 +230,6 @@ pub fn calc(state: &GameState) -> EconCalc {
             let mut bonus: i64 = 0;
             if d.contiguous {
                 bonus += b.contiguity_output_bp as i64;
-            }
-            if let Some(p) = policy {
-                bonus += *p.resource_bp.get(k).unwrap_or(&0) as i64;
-                bonus += *p.facility_bp.get(&f.facility).unwrap_or(&0) as i64;
             }
             bonus += crate::mech::reactions::output_bp(&specialty[&d.id], def) as i64;
             // 邻格联动: what stands on the four sides.
@@ -246,13 +241,14 @@ pub fn calc(state: &GameState) -> EconCalc {
             bonus += crate::mech::layout::grade_bp(cy, f.tile);
             // 旧址对口: the plot under it used to be this very kind of building.
             bonus += crate::mech::reactions::plot_bp(cy, f.tile, def) as i64;
-            // 本街区: what is given to the whole district (a market).
+            // 本街区: what is given to the whole district (a market, the district's policy).
             let res = Res::named(k).into_iter();
-            for s in res.flat_map(|r| crate::mech::reactions::district_output(cy, d.id, r)) {
-                bonus += if s.by_level {
-                    crate::mech::layout::graded(cy, s.from, s.bp)
-                } else {
-                    s.bp
+            for s in
+                res.flat_map(|r| crate::mech::reactions::district_output(cy, d.id, &f.facility, r))
+            {
+                bonus += match s.from {
+                    Some(from) if s.by_level => crate::mech::layout::graded(cy, from, s.bp),
+                    _ => s.bp,
                 } as i64;
             }
             v = v * (10_000 + bonus).max(0) / 10_000;
@@ -278,7 +274,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             dc.trust_target = d.trust;
             continue;
         }
-        let policy = d.policy.as_deref().and_then(|p| c.policy(p));
+        let cohabit = crate::mech::reactions::district_switch(cy, d.id, Switch::Cohabit);
         let mut factors = vec![TrustFactor::new("trust.base", 50)];
         let mut service = 0;
         let mut rift_adj = 0;
@@ -313,11 +309,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                     continue;
                 }
                 if nt.terrain == Terrain::Rift {
-                    rift_adj += if policy.is_some_and(|p| p.cohabit) {
-                        3
-                    } else {
-                        -5
-                    };
+                    rift_adj += if cohabit { 3 } else { -5 };
                 }
             }
         }
@@ -388,6 +380,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             })
             .sum();
         dc.training_bp = training;
+        let talent_bp = crate::mech::reactions::district_talent_bp(cy, d.id);
         let trust_bp = 5_000 + d.trust * 100;
         if d.population < dc.housing {
             let homes = (dc.housing / b.housing_capacity.max(1)) as i64;
@@ -398,10 +391,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                 continue;
             }
             let inst = d.instructors.get(p).copied().unwrap_or(0);
-            let mods = 10_000
-                + training
-                + inst * b.instructor_talent_bp
-                + policy.map(|x| x.talent_bp).unwrap_or(0);
+            let mods = 10_000 + training + inst * b.instructor_talent_bp + talent_bp;
             let rate =
                 (*w as i64 * 100 * trust_bp as i64 / 10_000 * mods.max(0) as i64 / 10_000) as i32;
             dc.talent_rate.insert(p.clone(), rate);
@@ -858,11 +848,13 @@ pub fn policy_check(state: &GameState, district: u16, policy: Option<&str>) -> A
         if d.trust < trust_policy(state) {
             return Err(t!("err.policy_trust", n = trust_policy(state)));
         }
-        let def = c.policy(p).ok_or_else(|| t!("err.no_policy"))?;
+        c.policy(p).ok_or_else(|| t!("err.no_policy"))?;
         if !policy_offered(state, p) {
             return Err(t!("err.policy_not_here"));
         }
-        if def.cohabit {
+        if c.def(p)
+            .is_some_and(|d| crate::mech::reactions::opens(d, Switch::Cohabit))
+        {
             let near_rift = state.cycle.district_tiles(d.id).any(|t| {
                 board::neighbors(t).any(|n| {
                     let nt = state.cycle.tile(n);
