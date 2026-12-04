@@ -378,6 +378,18 @@ fn main() {
             let seeds: u64 = arg(&args, "--seeds").map_or(4, |s| s.parse().unwrap());
             tutorial::print(think, seeds);
         }
+        Some("scorer") => {
+            // 打分式打法（evalkit/src/scorer.rs）：`--theta` 是 JSON 或装着 JSON 的文件。
+            let theta = arg(&args, "--theta").map_or_else(evalkit::scorer::Theta::default, |t| {
+                let s = std::fs::read_to_string(&t).unwrap_or(t);
+                evalkit::scorer::Theta::from_json(&s).unwrap()
+            });
+            let n: u64 = arg(&args, "--seeds").map_or(8, |s| s.parse().unwrap());
+            let hours: i64 = arg(&args, "--hours").map_or(96, |s| s.parse().unwrap());
+            let every: i64 = arg(&args, "--every").map_or(1, |s| s.parse().unwrap());
+            let seeds: Vec<u64> = (0..n).collect();
+            evalkit::scorer::print(&theta, &seeds, hours, every);
+        }
         Some("numbers") => calib::numbers(),
         Some("pace") => {
             if let Some(p) = arg(&args, "--patch") {
