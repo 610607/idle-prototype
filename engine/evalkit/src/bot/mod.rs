@@ -14,7 +14,7 @@
 mod districts;
 mod outposts;
 mod tactics;
-mod wants;
+pub(crate) mod wants;
 
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::{OpView, TideView, View};
@@ -146,7 +146,7 @@ fn manned(s: &idle_engine::client::view::SquadView) -> bool {
 }
 
 /// Idle the way the view says it: unassigned, or in a squad that no longer exists.
-fn idle(v: &View, o: &OpView) -> bool {
+pub(crate) fn idle(v: &View, o: &OpView) -> bool {
     match o.assignment {
         Post::Idle => true,
         Post::Squad { squad } => !v.squads.iter().any(|s| s.id == squad),

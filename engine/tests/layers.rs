@@ -345,7 +345,7 @@ fn clients_read_state_through_queries() {
     // Relation fields of the state's structs. The view models have fields of the same names, which
     // some files read: those files are listed with the field and what it belongs to there.
     const FIELDS: [&str; 5] = ["members", "assignment", "equipment", "usage", "frozen"];
-    const ELSEWHERE: [(&str, &str, &str); 15] = [
+    const ELSEWHERE: [(&str, &str, &str); 17] = [
         (
             "src/client/glossary.rs",
             "equipment",
@@ -358,6 +358,8 @@ fn clients_read_state_through_queries() {
         ("evalkit/src/bot/mod.rs", "members", "SquadView"),
         ("evalkit/src/bot/mod.rs", "assignment", "OpView"),
         ("evalkit/src/bot/mod.rs", "usage", "TileView"),
+        ("evalkit/src/scorer.rs", "members", "SquadView"),
+        ("evalkit/src/scorer.rs", "assignment", "OpView"),
         ("evalkit/src/bot/districts.rs", "usage", "TileView"),
         ("evalkit/examples/bot.rs", "members", "SquadView"),
         ("evalkit/src/tutorial.rs", "members", "SquadView"),

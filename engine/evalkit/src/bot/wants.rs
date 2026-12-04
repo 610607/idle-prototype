@@ -14,7 +14,7 @@ use idle_engine::data::{
 
 /// 机器人要一座建筑做什么。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Want {
+pub(crate) enum Want {
     /// 产出通货（招募、建造花的那种资源）。
     Income,
     /// 供电。
@@ -71,7 +71,7 @@ fn defends(profession: Option<&str>) -> bool {
 }
 
 impl Want {
-    pub(super) fn of(self, f: &FacilityDef) -> bool {
+    pub(crate) fn of(self, f: &FacilityDef) -> bool {
         match self {
             Want::Income => yields(&f.output, ResRole::Currency),
             Want::Power => f.supply > 0,
@@ -94,7 +94,7 @@ impl Want {
     }
 
     /// 合得上的建筑，内容里的先后。
-    pub(super) fn ids(self) -> impl Iterator<Item = &'static str> {
+    pub(crate) fn ids(self) -> impl Iterator<Item = &'static str> {
         content()
             .facilities
             .iter()
@@ -103,7 +103,7 @@ impl Want {
     }
 
     /// 格子上的这座建筑（`usage`，住宅也是一种 usage）合不合这个用途。
-    pub(super) fn is(self, usage: &str) -> bool {
+    pub(crate) fn is(self, usage: &str) -> bool {
         content().facility(usage).is_some_and(|f| self.of(f))
     }
 }
