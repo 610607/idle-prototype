@@ -4,7 +4,7 @@
 //! 的比例计分（`mech::score`）。
 
 use crate::data::board;
-use crate::data::{content, hooks, FacilityKind, Resources};
+use crate::data::{balance, content, hooks, FacilityKind, Resources};
 use crate::mech::state::{GameState, Terrain};
 use crate::mech::world;
 use crate::t;
@@ -413,7 +413,7 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
             if was_housing && f.kind == FacilityKind::Defense {
                 if let Some(d) = district {
                     let dd = state.cycle.district_mut(d);
-                    dd.trust = (dd.trust - 5).max(0);
+                    dd.trust = (dd.trust - balance().trust_lost_military_build).max(0);
                 }
             }
             if f.reveal > 0 {

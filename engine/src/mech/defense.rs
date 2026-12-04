@@ -107,7 +107,7 @@ pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Unit
 /// the workers shared out between them.
 pub fn militia_units(m: i32, bonus_bp: i32) -> Vec<UnitSpec> {
     let b = balance();
-    let n = (1 + m / b.militia_per_unit.max(1)).min(3);
+    let n = (1 + m / b.militia_per_unit.max(1)).min(b.militia_max_units);
     (0..n)
         .map(|k| {
             let share = m / n + if k < m % n { 1 } else { 0 };
@@ -327,7 +327,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
         state.cycle.stats.surges_lost += 1;
         if let Some(d) = district {
             let dd = state.cycle.district_mut(d);
-            dd.trust = (dd.trust - 3).max(0);
+            dd.trust = (dd.trust - balance().trust_lost_surge).max(0);
         }
         if !forecasting {
             let mut rec = setup.input.clone();

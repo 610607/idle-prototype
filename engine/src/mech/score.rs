@@ -40,7 +40,10 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         .districts()
         .filter(|d| world::district_owned(cy, d.id) > 0)
         .collect();
-    let trust: i64 = owned_d.iter().map(|d| d.trust as i64 / 10).sum();
+    let trust: i64 = owned_d
+        .iter()
+        .map(|d| d.trust as i64 / b.score_trust_div as i64)
+        .sum();
     let pop: i64 =
         owned_d.iter().map(|d| d.population as i64).sum::<i64>() / b.score_pop_div.max(1) as i64;
     // 告急的格子停产，也不算“手里有的”：丢了地，分数和威胁一起掉（docs/design-v2-outline.md

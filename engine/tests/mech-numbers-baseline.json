@@ -1,0 +1,17 @@
+{
+  "cost.rs": 2,
+  "debug.rs": 1,
+  "defense.rs": 2,
+  "doctrine.rs": 1,
+  "mapgen.rs": 21,
+  "medic.rs": 5,
+  "operative.rs": 5,
+  "preview.rs": 3,
+  "query.rs": 14,
+  "roster.rs": 2,
+  "routes.rs": 4,
+  "scene.rs": 1,
+  "sim.rs": 1,
+  "state.rs": 4,
+  "tasks.rs": 1
+}

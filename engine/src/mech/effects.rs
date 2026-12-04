@@ -834,7 +834,9 @@ impl<'a> Battle<'a> {
     ) -> HitResult {
         let rec = self.rec();
         let mut notes: Vec<String> = Vec::new();
-        let stat = scale.map(|s| self.units[a].stats[s.idx()]).unwrap_or(50);
+        let stat = scale
+            .map(|s| self.units[a].stats[s.idx()])
+            .unwrap_or(crate::data::balance().plain_stat);
         let stat_bp = stat_bp(stat);
         let mut f: i64 = power as i64 * stat_bp / 10_000;
         if rec {

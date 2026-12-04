@@ -40,10 +40,11 @@ pub fn trait_slots(rarity: u8) -> usize {
 
 pub fn tactic_slots(op: &Operative) -> usize {
     let stats = &op.persona().stats;
+    let b = crate::data::balance();
     let fed: i32 = Stat::feeding(StatRole::Research)
-        .map(|s| (stats[s.idx()] - 30).max(0))
+        .map(|s| (stats[s.idx()] - b.tactic_stat_from).max(0))
         .sum();
-    (2 + fed / 20) as usize
+    (b.tactic_slot_base + fed / b.tactic_stat_per) as usize
 }
 
 /// A member of the starting crew of `class`: someone from headquarters, at most rare (the way a
@@ -69,12 +70,12 @@ pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Oper
     let class = &c.classes[class_id];
     let bonus = origin.rarity_bonus_bp.max(0);
     let rarity = rng
-        .pick_weighted(&[
-            6000 - bonus,
-            3000 + bonus / 2,
-            900 + bonus / 3,
-            100 + bonus / 6,
-        ])
+        .pick_weighted(&{
+            let b = crate::data::balance();
+            std::array::from_fn::<i32, 4, _>(|i| {
+                b.rarity_weights[i] + bonus / b.rarity_bonus_div[i]
+            })
+        })
         .unwrap_or(0) as u8;
     let rarity = rarity.max(origin.min_rarity.min(3));
     let rs = crate::data::balance().recruit_stats;
@@ -291,7 +292,7 @@ pub fn bump(op: &mut Operative, counter: &str, by: i32) -> Vec<String> {
         if have >= x.need
             && !op.exp_traits.contains(&x.trait_id)
             && !op.traits.contains(&x.trait_id)
-            && op.exp_traits.len() < 3
+            && op.exp_traits.len() < crate::data::balance().exp_trait_cap
         {
             op.exp_traits.push(x.trait_id.clone());
             grown.push(x.trait_id.clone());

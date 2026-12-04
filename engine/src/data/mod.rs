@@ -1303,6 +1303,84 @@ pub struct Balance {
     /// Battles: a skill scaled by a stat gets +step_bp per point above the pivot, x10000.
     pub battle_stat_pivot: i32,
     pub battle_stat_step_bp: i64,
+    // ---- 信任（`mech::economy`；街区信任的各项来源，玩家在信任明细里看到） ----
+    /// 信任的基础一项。
+    pub trust_base: i32,
+    /// 民居挨着自己的、驻守着的裂隙：每处加这么多（负数是扣）。
+    pub trust_rift_adjacent: i32,
+    /// 同上，街区政策给了“共居”时改成这个数。
+    pub trust_rift_cohabit: i32,
+    /// 裂隙邻接这一项合计后截到这个范围（下限、上限）。
+    pub trust_rift_range: [i32; 2],
+    /// 邻格给来的服务、生产设施这一项合计后截到正负这么多。
+    pub trust_service_cap: i32,
+    /// 街区里有自己的地挨着自己的地标：加这么多（一个街区只算一次）。
+    pub trust_landmark: i32,
+    /// 无处可住：每这么多人扣一点，至少扣一点，最多扣 `trust_unhoused_cap`。
+    pub trust_unhoused_per: i32,
+    pub trust_unhoused_cap: i32,
+    /// 每一格告急加这么多（负数是扣）。
+    pub trust_per_alert: i32,
+    /// 街区里有要电的设施而供电不足：加这么多（负数是扣）。
+    pub trust_blackout: i32,
+    /// 有带“驻守涨信任”的队员驻守在街区里：加这么多。
+    pub trust_garrison: i32,
+    /// 信任一天天向目标靠：差得比这多时一次走 `trust_drift_fast_step` 点，否则一点。
+    pub trust_drift_fast_over: i32,
+    pub trust_drift_fast_step: i32,
+    /// 人口增长的信任系数（万分比）：基数 + 信任 × 每点。
+    pub trust_growth_base_bp: i32,
+    pub trust_growth_per_bp: i32,
+    /// 居民搬去别的街区：那边的信任至少高这么多。
+    pub migrate_trust_gap: i32,
+    /// 把民居改成防御设施时，街区信任当场扣这么多。
+    pub trust_lost_military_build: i32,
+    /// 来潮失守时，街区信任扣这么多。
+    pub trust_lost_surge: i32,
+    // ---- 招人、队员（`mech::economy`、`mech::operative`） ----
+    /// 街区招人：信任高出这个数的部分，每点给稀有度加成这么多（万分比）。
+    pub recruit_trust_from: i32,
+    pub recruit_trust_rarity_bp: i32,
+    /// 裂隙居民入伍的稀有度加成（万分比）。
+    pub rift_recruit_rarity_bp: i32,
+    /// 混合职业：另一行业的工人至少这么多时，按这个几率（万分比）出混合职业。
+    pub mixed_workers_min: i32,
+    pub mixed_chance_bp: i32,
+    /// 新队员的稀有度权重（普通、稀有、史诗、传说），和稀有度加成按 `rarity_bonus_div` 分到各档：
+    /// 权重 + 加成 / 除数（除数 -1 就是减去全部加成）。
+    pub rarity_weights: [i32; 4],
+    pub rarity_bonus_div: [i32; 4],
+    /// 战术槽：基础几个，研究类属性超出 `tactic_stat_from` 的部分每 `tactic_stat_per` 点多一个。
+    pub tactic_slot_base: i32,
+    pub tactic_stat_from: i32,
+    pub tactic_stat_per: i32,
+    /// 经历长出来的特质最多几个。
+    pub exp_trait_cap: usize,
+    // ---- 属性折算（`mech::attrs`） ----
+    /// 没有个人属性的战斗者（敌人、民兵、总部守卫）的属性。
+    pub plain_stat: i32,
+    /// 和守军站在一起的设施的属性。
+    pub support_stat: i32,
+    /// 队员属性从这个数起算，高出的部分按下面的除数折成生命、攻击、防御、速度。
+    pub stat_pivot: i32,
+    pub stat_hp_div: i32,
+    pub stat_atk_div: i32,
+    pub stat_def_div: i32,
+    pub stat_spd_div: i32,
+    /// 民兵的防御：工人数除以这个数。
+    pub militia_def_div: i32,
+    /// 来潮时民兵最多几队。
+    pub militia_max_units: i32,
+    // ---- 掉落、研究 ----
+    /// 裂隙打赢掉装备：几率在 `equip_drop_bp` 上每级攻击等级再加这么多（万分比）。
+    pub equip_drop_level_bp: i32,
+    /// 掉哪件装备：按稀有度（0～3）的权重。
+    pub equip_drop_weights: [i32; 4],
+    /// 研究一次给几张条令候选，按稀有度（0～3）的权重抽。
+    pub research_offers: usize,
+    pub research_weights: [i32; 4],
+    /// 计分：街区信任每这么多点算一分。
+    pub score_trust_div: i32,
 }
 
 impl Balance {

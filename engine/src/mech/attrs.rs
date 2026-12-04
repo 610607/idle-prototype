@@ -29,11 +29,6 @@ use crate::mech::report::{BattleInput, Source, UnitSpec};
 use crate::mech::state::State;
 use crate::mech::state::{GameState, Persona};
 
-/// The attribute every fighter without a persona has (enemies, militia, the HQ guard).
-pub const PLAIN_STAT: i32 = 50;
-/// The attribute of a facility standing with the defenders.
-pub const SUPPORT_STAT: i32 = 55;
-
 /// The numbers of one entity in one scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attrs {
@@ -197,18 +192,23 @@ impl Scene<'_> {
 /// Stage 2: an operative's attributes turned into numbers. Which attributes feed HP, defence and
 /// speed is `stats.json` (`feeds`); each counts from 50, the sum is divided once.
 fn own_state(d: &EntityDef, p: &Persona) -> Mod {
+    let b = balance();
     let s = |k: Stat| p.stats[k.idx()];
-    let fed = |role: StatRole| Stat::feeding(role).map(|k| s(k) - 50).sum::<i32>();
+    let fed = |role: StatRole| {
+        Stat::feeding(role)
+            .map(|k| s(k) - b.stat_pivot)
+            .sum::<i32>()
+    };
     let atk = d
         .fighter()
         .atk_stat
-        .map(|k| (s(k) - 50) / 6)
+        .map(|k| (s(k) - b.stat_pivot) / b.stat_atk_div)
         .unwrap_or_default();
     Mod::Add {
-        hp: fed(StatRole::Hp) / 3,
+        hp: fed(StatRole::Hp) / b.stat_hp_div,
         atk,
-        def: fed(StatRole::Def) / 15,
-        spd: fed(StatRole::Spd) / 8,
+        def: fed(StatRole::Def) / b.stat_def_div,
+        spd: fed(StatRole::Spd) / b.stat_spd_div,
         pp: 0,
     }
 }
@@ -260,7 +260,7 @@ fn scene_mods(d: &EntityDef, scene: &Scene) -> Vec<Mod> {
         out.push(Mod::Add {
             hp: up(b.militia_base_hp + b.militia_hp_per * m),
             atk: up(b.militia_atk_base + b.militia_atk_per_2 * m / 2),
-            def: m / 3,
+            def: m / b.militia_def_div,
             spd: 0,
             pp: 0,
         });
@@ -357,8 +357,8 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
         pp: f.base.pp,
         stats: match probe.persona {
             Some(p) => p.stats.clone(),
-            None if support => Stat::flat(SUPPORT_STAT),
-            None => Stat::flat(PLAIN_STAT),
+            None if support => Stat::flat(balance().support_stat),
+            None => Stat::flat(balance().plain_stat),
         },
     };
     if let Some(p) = probe.persona {
@@ -467,7 +467,7 @@ mod tests {
             spd: 0,
             ap: 0,
             pp: 0,
-            stats: Stat::flat(PLAIN_STAT),
+            stats: Stat::flat(balance().plain_stat),
         };
         a.put(&Mod::Scale {
             hp_bp: 15_000,
