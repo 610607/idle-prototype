@@ -36,13 +36,13 @@ fn main() {
                             t.outcome,
                             t.results
                                 .iter()
-                                .map(|r| (r.label.clone(), r.outcome))
+                                .map(|r| (r.tile_ref.name.clone(), r.outcome))
                                 .collect::<Vec<_>>()
                         )
                     });
                     println!(
                         "  h{h} {} members {:?} route {:?} last {:?} down {}",
-                        s.name,
+                        s.r#ref.name,
                         s.members,
                         s.route.iter().map(|t| board::label(*t)).collect::<Vec<_>>(),
                         last,
@@ -59,7 +59,7 @@ fn main() {
                     .map(|t| {
                         format!(
                             "{}:{}{}",
-                            t.label,
+                            t.r#ref.name,
                             t.warden,
                             if t.claimable { "*" } else { "" }
                         )

@@ -3,10 +3,13 @@
 //! 有可出战块、可放置、声明了装备槽的定义（塔）；可装配、向上一层给 `cat::MOBILE` 的定义（拖架）。
 
 use idle_engine::client::api::Engine;
+use idle_engine::client::{refs, textui};
 use idle_engine::data::content;
 use idle_engine::data::defs::{cat, Gift, Reach, Toward};
+use idle_engine::data::refs::RefKind;
 use idle_engine::data::Row;
 use idle_engine::kernel::entity::EntityId;
+use idle_engine::l10n;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
 use idle_engine::mech::report::Deploy;
@@ -121,6 +124,21 @@ impl Game {
         let (line, _) = field::defenders(&self.e.state, &calc, self.tile, None);
         line.units().iter().find(|u| u.def_id == tower()).cloned()
     }
+}
+
+#[test]
+fn text_board_mentions_the_tower_in_the_squad() {
+    let mut g = game();
+    g.fit();
+    g.march().unwrap();
+    let board = l10n::with_refs(|| textui::board(&mut g.e, T0 - 1, &textui::Options::default()));
+    let term = RefKind::Facility.term(&tower());
+    assert!(board
+        .lines()
+        .any(|line| line.contains(&format!("#{}", g.tower))
+            && refs::segs(&g.e.state, line, &mut Vec::new())
+                .iter()
+                .any(|seg| seg.r.as_ref().is_some_and(|r| r.term == term))));
 }
 
 #[test]

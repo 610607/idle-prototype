@@ -839,7 +839,7 @@ impl Bot {
                     let plot = v.tiles.iter().find(|t| {
                         t.owned
                             && t.district == Some(d.id)
-                            && t.usage == idle_engine::data::hooks::HOUSING
+                            && t.usage_id() == idle_engine::data::hooks::HOUSING
                             && e.accepts(&Command::Build {
                                 tile: t.i,
                                 facility: Some(opt.id.clone()),

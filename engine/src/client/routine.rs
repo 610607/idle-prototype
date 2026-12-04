@@ -217,7 +217,7 @@ pub(crate) fn grouped(givers: &[SourceView]) -> Vec<String> {
                     (Some(t), _) => t!(
                         "view.routine.need.tag",
                         src = g.name,
-                        tag = RefKind::Tag.mark(&t.r#ref.id, &t.name)
+                        tag = RefKind::Tag.mark(&t.r#ref.id, &t.r#ref.name)
                     ),
                     (None, true) => with_need(&g.name, Need::Taken),
                     (None, false) => g.name.clone(),

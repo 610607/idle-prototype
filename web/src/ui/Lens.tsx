@@ -8,8 +8,8 @@ import { useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { DefendRowView, DistrictView, Glossary, TileView, View } from '../types';
-import { facilityDef, shows, useCtx } from './common';
-import { cardRef, DefendGives, districtRef, ReactionChip, RefChip, TagChip, Term, TileLink, useGlossary } from './Term';
+import { shows, useCtx } from './common';
+import { DefendGives, districtRef, ReactionChip, RefChip, TagChip, Term, TileLink, useGlossary } from './Term';
 
 // ---- the switch (this visit only: the map opens plain) ----
 
@@ -93,16 +93,12 @@ function DistrictLine({ d }: { d: DistrictView }) {
  *  surge (守城时, each row once, as plates that open their cards). Which tiles it holds is drawn on
  *  the board, not written. */
 function BuildingLine({ x }: { x: TileView }) {
-  const { game, view } = useCtx();
-  const g = useGlossary();
-  const def = facilityDef(game, x.usage);
-  if (!def) return null;
+  if (!x.usage_ref) return null;
   const rows: DefendRowView[] = [];
   for (const h of x.holds ?? []) if (!rows.some((r) => r.id === h.row.id)) rows.push(h.row);
-  const fRef = x.usage_ref ?? cardRef(g, `facility.${def.id}`, view);
   return (
     <div className="row wrap lens-chips lens-building">
-      <RefChip r={fRef} />
+      <RefChip r={x.usage_ref} />
       <Term id="at.defend">
         <span className="tiny muted">{t('lens.holds')}</span>
       </Term>
@@ -122,7 +118,7 @@ export function LensBar() {
     <div className="plan-bar lens-bar" data-layer="bar" role="region" aria-label={t('lens.region')}>
       <div className="plan-head">
         {d ? <Swatch d={d} /> : <Icon id="tile-city" />}
-        <b className="grow ellipsis">{d ? d.name : t('lens.title')}</b>
+        <b className="grow ellipsis">{d ? d.ref.name : t('lens.title')}</b>
         {d ? <span className="plan-tag">{t(d.formal ? 'lens.formal' : 'lens.edge')}</span> : null}
         {d ? (
           <button className="bar-squad" onClick={() => selectTile(null)}>

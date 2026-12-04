@@ -77,6 +77,30 @@ fn snapshot(dir: &Path) -> Vec<String> {
 }
 
 #[test]
+fn unfinished_protocol_four_session_cannot_resume() {
+    let dir = tmp("protocol-four");
+    assert_eq!(
+        session::create(&dir, &Setup::default()).unwrap().protocol,
+        5
+    );
+    assert!(!dir.join(FINAL).exists());
+    let path = dir.join(MANIFEST);
+    let mut manifest: Manifest = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    manifest.protocol = 4;
+    fs::write(&path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+
+    let before = snapshot(&dir);
+    let err = session::observe(&dir).unwrap_err();
+    assert_eq!(
+        err,
+        idle_engine::t!("cli.session.err.protocol", got = 4, want = 5)
+    );
+    assert_eq!(session::act(&dir, &Action::default()).unwrap_err(), err);
+    assert_eq!(snapshot(&dir), before);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn mock_player_plays_a_week_and_the_journal_replays() {
     let dir = tmp("week");
     let setup = Setup {

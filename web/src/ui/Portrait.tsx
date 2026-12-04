@@ -17,7 +17,7 @@ const art = import.meta.glob('../../../art/out/portraits/*.png', { eager: true, 
 export function Portrait({ op, size }: { op: OpView; size: 48 | 96 }) {
   const recipe = recipes[op.class_ref?.id ?? op.class];
   const url = recipe && art[`../../../art/out/portraits/${recipe}${size === 96 ? '-large' : ''}.png`];
-  return url ? <img className="op-portrait" src={url} width={size} height={size} alt="" /> : <Icon id={op.icon} size={size} />;
+  return url ? <img className="op-portrait" src={url} width={size} height={size} alt="" /> : <Icon id={op.ref.icon ?? ''} size={size} />;
 }
 
 export function squadBust(op: OpView | undefined) {

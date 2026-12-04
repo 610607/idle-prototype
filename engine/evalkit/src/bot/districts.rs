@@ -94,7 +94,7 @@ impl Bot {
         for t in v
             .tiles
             .iter()
-            .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage != HOUSING)
+            .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage_id() != HOUSING)
         {
             if standing(t.district).is_none_or(|d| d.formal) {
                 continue;

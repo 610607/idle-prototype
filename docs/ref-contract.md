@@ -114,7 +114,7 @@
 
 ## 五、视图里的旧字段 → 新字段
 
-旧字段都保留，旁边加引用。**旧的名字字段（`name`、`label`、`*_name`、`category`……）待网页迁完后删除**；编号字段（`id`、`tile`、`op`……）留着。
+视图和预演的展示信息读引用，不再传重复的名称、图标、坐标名等旧字段。命令、索引和判断仍需要的编号（如 `id`、`tile`、`op`）照留；非实体状态保留独立字段，实体使用引用。句子原文仍保留，搭配分段表使用。
 
 | 结构（`types.ts`） | 旧字段 | 新字段 |
 |---|---|---|
@@ -132,9 +132,9 @@
 | `RiftView` | `kind` `name` | `ref`（rift） |
 | `TileView` | `i` `label` | `ref`（tile） |
 | `TileView` | `district` | `district_ref` |
-| `TileView` | `usage`（是建筑时） | `usage_ref` |
+| `TileView` | `usage` | 设施用 `usage_ref`；民居和空地是状态，分别用 `usage_state: "housing"` 和 `usage_state: "none"` |
 | `TileView` | `garrison` | `garrison_ref` |
-| `TileView` | `former` | `former_ref` |
+| `TileView` | `former` | 设施旧址用 `former_ref`；曾是民居用 `former_housing: true`，不造民居词条 |
 | `TileView.links[]` | `near`；`category`（名字） | `near_ref`；`category_ref` |
 | `TileView.matters[]`（`MatterView`） | `op` `candidate` `district` `squad` `facility`；`text` | `op_ref` `candidate_ref` `district_ref` `squad_ref` `facility_ref`；`text_segs` |
 | `DefendRowView` | `id` `term` `name`；`tag` | `ref`；`tag_ref`；`effects_segs` |
@@ -163,7 +163,7 @@
 | `OrgView.history[]` | `modifier_name` | `modifier_ref` |
 | `OrgView.carry` | `op` `name`；`traits` `trait_names` | `op_ref`；`trait_refs` |
 | `PreviewView` | `modifier` `modifier_name` | `modifier_ref` |
-| `View` | `modifier`（三元组） | `modifier_ref` |
+| `View` | `modifier`（三元组） | `modifier_ref`（名字与编号）；`modifier_desc`（说明，画面和文字不变） |
 | `View` | `depot`（建筑 id） | `depot_refs` |
 | `NextUnlock`（`view.next[]`） | `id` `name` | `ref`（unlock） |
 | `TaskView` | `id` `name` | `ref` |
@@ -171,16 +171,18 @@
 | `CodexEntry` | `id` `name` | `ref`（reaction） |
 | `TagChip` | `id` `name` `icon` | `ref` |
 | `ArmoryView` | `id` `name` `icon` | `ref` |
-| `GarrisonOption` | `op` `name` `icon`；`busy` | `op_ref`；`busy_segs` |
+| `GarrisonOption` | `op` `name` `icon`；`busy` | 队员的名字和图标由 `op_ref` 提供；民兵仍为 `op: null`，不带引用，网页使用本地化文案和现有民兵图标；`busy_segs` |
 | `RouteStep` | `tile` `label` | `tile_ref` |
 | `PassStep` | `id` `term` `name`；`tag`；`gives.tag` | `ref`；`tag_ref`；`gives.tag_ref`；`effects_segs` |
-| `ReactionHint` | `id` `term` `name`（见过的） | `ref` |
+| `ReactionHint` | `id` `term` `name`（见过的） | 见过的反应用 `ref`；未发现用 `known: false`，不露引用、编号或名字 |
 | `SortiePreview.locks[]` | `tile` `label`；`squad` `name` | `tile_ref`；`squad_ref` |
 | `Diagnosis` | `tile` `label`；`tag`；`text` `body` | `tile_ref`；`tag_ref`；`text_segs` `body_segs` |
 | `LogEntry`（战报日志） | `text` | `text_segs` |
 | `GlossaryRow`（词条卡里反应表的行） | `when` `line` `effects` | `when_segs` `line_segs` `effects_segs` |
 
-盘点数字：视图和网页读的几样预演（`client/view.rs`、`client/api.rs`、`client/matters.rs`）里指向东西、却只给名字或编号的地方共 79 处（上表；`view.rs` 64、`api.rs` 10、`matters.rs` 5），都在旁边加了引用字段；另有 `OpView.status`、`PendingView.text`、事件、诊断等句子字段加了分段。
+迁移前盘点了 79 处名称或编号（`view.rs` 64、`api.rs` 10、`matters.rs` 5）；并非 79 处都要删除：用于寻址的编号仍保留，并为同一实体提供引用；句子则使用分段表。
+
+Rust 视图结构体直接定义输出字段。评估会话协议升到 4，旧会话不能重放；新会话仍精确比较 `view_sha` 和 `save_sha`。
 
 ## 六、接了分段的句子 / 还没接的
 

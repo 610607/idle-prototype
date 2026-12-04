@@ -17,7 +17,7 @@ export function BuildPanel() {
           {options.length ? (
             options.map((f) => (
               <div key={f.id} className="row build-row">
-                <Icon id={f.icon} size={24} />
+                <Icon id={f.ref.icon ?? ''} size={24} />
                 <div className="grow">
                   <div className="row wrap" style={{ gap: 6 }}>
                     <RefChip r={f.ref ?? cardRef(g, `facility.${f.id}`, view)} />
@@ -45,12 +45,12 @@ export function BuildPanel() {
         <div className="list">
           {plots.length ? (
             plots.map((x) => {
-              const fRef = x.usage_ref ?? (x.usage && x.usage !== 'housing' && x.usage !== 'none' ? cardRef(g, `facility.${x.usage}`, view) : undefined);
+              const fRef = x.usage_ref;
               return (
                 <button key={x.i} className="row clickable" title={t('build.plots.show')} onClick={() => { selectTile(x.i); setFocusTile(x.i); goMap(); }}>
                   <RefChip r={x.ref ?? tileRef(view, x.i)} />
                   <span className="grow">
-                    {fRef ? <RefChip r={fRef} /> : x.usage === 'housing' ? t('tile.build.housing') : t('tile.build.empty')}
+                    {fRef ? <RefChip r={fRef} /> : x.usage_state === 'housing' ? t('tile.build.housing') : t('tile.build.empty')}
                   </span>
                   <Icon id="chevron-right" className="faint" />
                 </button>
@@ -76,14 +76,14 @@ export function PlaceBanner() {
   const g = useGlossary();
   if (placing?.startsWith('@')) {
     const from = view.tiles[Number(placing.slice(1))];
-    const moved = (view.facilities ?? []).find((x) => x.id === from?.usage);
-    const fRef = from?.usage_ref ?? (moved ? moved.ref ?? cardRef(g, `facility.${moved.id}`, view) : undefined);
+    const moved = (view.facilities ?? []).find((x) => x.id === from?.usage_ref?.id);
+    const fRef = from?.usage_ref;
     return (
       <div className="route-mode-banner" data-layer="bar">
-        {moved ? <Icon id={moved.icon} size={24} /> : null}
+        {moved ? <Icon id={moved.ref.icon ?? ''} size={24} /> : null}
         <div className="grow">
           {tn('build.moving', {
-            name: fRef ? <RefChip r={fRef} /> : <b>{moved?.name ?? ''}</b>,
+            name: fRef ? <RefChip r={fRef} /> : <b>{moved?.ref.name ?? ''}</b>,
             tile: from ? <RefChip r={from.ref ?? tileRef(view, from.i)} /> : '',
           })}
         </div>
@@ -98,9 +98,9 @@ export function PlaceBanner() {
   const fRef = f.ref ?? cardRef(g, `facility.${f.id}`, view);
   return (
     <div className="route-mode-banner" data-layer="bar">
-      <Icon id={f.icon} size={24} />
+      <Icon id={f.ref.icon ?? ''} size={24} />
       <div className="grow">
-        <div>{tn('build.placing', { name: fRef ? <RefChip r={fRef} /> : <b>{f.name}</b> })}</div>
+        <div>{tn('build.placing', { name: fRef ? <RefChip r={fRef} /> : <b>{f.ref.name}</b> })}</div>
         <Cost cost={f.cost} have={view.resources} />
       </div>
       <button className="btn small" onClick={() => setPlacing(null)}>

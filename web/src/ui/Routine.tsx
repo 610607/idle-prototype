@@ -36,9 +36,9 @@ function sourceRef(g: Glossary, view: View, src: RoutineSource): Ref | undefined
 
 function whoRef(view: View, who: string | null): Ref | undefined {
   if (!who) return undefined;
-  const o = view.operatives.find((x) => x.name === who);
+  const o = view.operatives.find((x) => x.ref.name === who);
   if (o) return opRef(view, o.id);
-  const c = view.candidates?.find((x) => x.op.name === who);
+  const c = view.candidates?.find((x) => x.op.ref.name === who);
   return c?.ref;
 }
 
@@ -112,7 +112,7 @@ function Entry({ e: engine, formed }: { e: RoutineEntry; formed?: boolean }) {
         <div className="row wrap tiny faint" style={{ gap: 4 }}>
           {tn('research.routine.squads', {
             names: e.squads.map((sn, k) => {
-              const sq = view.squads.find((x) => x.name === sn);
+              const sq = view.squads.find((x) => x.ref.name === sn);
               const sr = sq ? squadRef(view, sq.id) : undefined;
               return (
                 <span key={sn}>

@@ -78,19 +78,19 @@ function cityRises(prev: View, next: View, g: Glossary): Rise[] {
   const out: Rise[] = [];
   const writes = (usage: string | undefined) => g.carries[`facility.${usage}`]?.writes ?? [];
   const rise = (tile: number, row: GlossaryRow) => out.push({ kind: 'reaction', tile, name: row.name, effect: rowEffect(row), tag: row.tags[row.tags.length - 1] });
-  const changed = (i: number) => prev.tiles[i]?.usage !== next.tiles[i]?.usage;
+  const changed = (i: number) => prev.tiles[i]?.usage_ref?.id !== next.tiles[i]?.usage_ref?.id || prev.tiles[i]?.usage_state !== next.tiles[i]?.usage_state;
   // A pair that works on each other goes up once, over the first of the two.
   const pairs = new Set<string>();
   for (const tile of next.tiles) {
     const before = prev.tiles[tile.i];
     if (!tile.owned || !before) continue;
     // 同格: a building put on a plot that used to be this very building.
-    if (tile.former && tile.former === tile.usage && changed(tile.i)) for (const row of rows) if (row.at === 'tile') rise(tile.i, row);
+    if ((tile.former_housing ? tile.usage_state === 'housing' : tile.former_ref && tile.former_ref.id === tile.usage_ref?.id) && changed(tile.i)) for (const row of rows) if (row.at === 'tile') rise(tile.i, row);
     // 相邻: a link this building did not have before.
     for (const l of tile.links ?? []) {
       if (!changed(tile.i) && !changed(l.near) && before.links?.some((x) => x.near === l.near)) continue;
-      const mine = writes(tile.usage);
-      const theirs = writes(next.tiles[l.near]?.usage);
+      const mine = writes(tile.usage_ref?.id);
+      const theirs = writes(next.tiles[l.near]?.usage_ref?.id);
       const row = rows.find((r) => {
         if (r.at !== 'adjacent') return false;
         const [a, b = a] = r.tags as [Tag, Tag?];
@@ -113,7 +113,7 @@ function cityRises(prev: View, next: View, g: Glossary): Rise[] {
       const row = card?.groups?.find((x) => x.at === 'stacked')?.rows[sp.tier - 1];
       if (!row) continue;
       // Over the building that did it, else any building of the district carrying the tag.
-      const carrying = d.tiles.filter((i) => writes(next.tiles[i]?.usage).includes(sp.id));
+      const carrying = d.tiles.filter((i) => writes(next.tiles[i]?.usage_ref?.id).includes(sp.id));
       const at = carrying.find(changed) ?? carrying[0] ?? d.tiles[0];
       if (at !== undefined) rise(at, row);
     }
