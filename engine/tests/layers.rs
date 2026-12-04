@@ -812,3 +812,104 @@ fn minigame_uses_only_the_reusable_layers() {
         bad,
     );
 }
+
+/// Integer literals in one mechanics line that are not 0, 1, 2 or a power of ten (units and
+/// basis points): what a balance number written into the code looks like.
+fn tuning_numbers(c: &str) -> usize {
+    let b = c.as_bytes();
+    let mut n = 0;
+    let mut i = 0;
+    while i < b.len() {
+        let starts = b[i].is_ascii_digit()
+            && (i == 0 || !(ident(b[i - 1] as char) || b[i - 1] == b'.' || b[i - 1] == b'\''));
+        if !starts {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_') {
+            j += 1;
+        }
+        // A float (`0.5`) is not an integer literal; skip it whole.
+        if j < b.len() && b[j] == b'.' && b.get(j + 1).is_some_and(|d| d.is_ascii_digit()) {
+            j += 1;
+            while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_') {
+                j += 1;
+            }
+            i = j;
+            continue;
+        }
+        let digits: String = c[i..j]
+            .chars()
+            .take_while(|ch| ch.is_ascii_digit() || *ch == '_')
+            .filter(|ch| *ch != '_')
+            .collect();
+        if let Ok(v) = digits.parse::<u128>() {
+            let pow10 = v >= 10
+                && digits.trim_start_matches('1').chars().all(|ch| ch == '0')
+                && digits.starts_with('1');
+            if v > 2 && !pow10 {
+                n += 1;
+            }
+        }
+        i = j;
+    }
+    n
+}
+
+/// Balance numbers live in `content/balance.json` (AGENTS.md “文字和图像资源”: 代码里的这类常数也
+/// 放进 balance.json). A ratchet like the text one (`tests/i18n.rs`): the count of integer
+/// literals other than 0, 1, 2 and powers of ten in each mechanics file may only go down. Some of
+/// the counted ones are not balance (container numbers, grid sizes, map generation); they are in
+/// the baseline. When a count drops, record it with
+/// `MECH_NUMBERS_BLESS=1 cargo test --profile fast --test layers`.
+#[test]
+fn mechanics_numbers_only_go_down() {
+    let mut now: std::collections::BTreeMap<String, usize> = Default::default();
+    for (f, _, _, c) in mech_lines() {
+        let k = tuning_numbers(&c);
+        if k > 0 {
+            *now.entry(f).or_default() += k;
+        }
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/mech-numbers-baseline.json");
+    if std::env::var("MECH_NUMBERS_BLESS").is_ok() {
+        let mut s = String::from("{\n");
+        let last = now.len().saturating_sub(1);
+        for (i, (k, n)) in now.iter().enumerate() {
+            s += &format!("  \"{k}\": {n}{}\n", if i < last { "," } else { "" });
+        }
+        s += "}\n";
+        std::fs::write(&path, s).unwrap();
+        return;
+    }
+    let base: std::collections::BTreeMap<String, usize> = serde_json::from_str(
+        &std::fs::read_to_string(&path).expect("tests/mech-numbers-baseline.json"),
+    )
+    .unwrap();
+    let mut bad = vec![];
+    for (f, n) in &now {
+        let b = base.get(f).copied().unwrap_or(0);
+        if *n > b {
+            bad.push(format!("{f}: {n} numbers (baseline {b})"));
+        }
+    }
+    let lower: Vec<String> = base
+        .iter()
+        .filter_map(|(f, b)| {
+            let n = now.get(f).copied().unwrap_or(0);
+            (n < *b).then(|| format!("{f}: {b} → {n}"))
+        })
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "numbers written into the mechanics layer (put balance numbers in content/balance.json):\n{}",
+        bad.join("\n")
+    );
+    assert!(
+        lower.is_empty(),
+        "fewer numbers in the mechanics layer, nice — record it with \
+         `MECH_NUMBERS_BLESS=1 cargo test --profile fast --test layers`:\n{}",
+        lower.join("\n")
+    );
+}

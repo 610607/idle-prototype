@@ -524,11 +524,14 @@ fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resou
     match (t.terrain, t.special) {
         (crate::mech::state::Terrain::Rift, _) => {
             loot.add(&b.loot_rift.map(|v| v * r));
-            if state.rng.chance_bp(b.equip_drop_bp + r as i32 * 150) {
+            if state
+                .rng
+                .chance_bp(b.equip_drop_bp + r as i32 * b.equip_drop_level_bp)
+            {
                 let weights: Vec<i32> = c
                     .equipment
                     .iter()
-                    .map(|e| [0, 60, 30, 10][e.rarity.clamp(0, 3) as usize])
+                    .map(|e| b.equip_drop_weights[e.rarity.clamp(0, 3) as usize])
                     .collect();
                 if let Some(i) = state.rng.pick_weighted(&weights) {
                     drops.push(c.equipment[i].id.clone());

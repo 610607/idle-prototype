@@ -275,7 +275,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             continue;
         }
         let cohabit = crate::mech::reactions::district_switch(cy, d.id, Switch::Cohabit);
-        let mut factors = vec![TrustFactor::new("trust.base", 50)];
+        let mut factors = vec![TrustFactor::new("trust.base", b.trust_base)];
         let mut service = 0;
         let mut rift_adj = 0;
         let mut landmark = false;
@@ -309,18 +309,28 @@ pub fn calc(state: &GameState) -> EconCalc {
                     continue;
                 }
                 if nt.terrain == Terrain::Rift {
-                    rift_adj += if cohabit { 3 } else { -5 };
+                    rift_adj += if cohabit {
+                        b.trust_rift_cohabit
+                    } else {
+                        b.trust_rift_adjacent
+                    };
                 }
             }
         }
         if service != 0 {
-            factors.push(TrustFactor::new("trust.service", service.clamp(-20, 20)));
+            factors.push(TrustFactor::new(
+                "trust.service",
+                service.clamp(-b.trust_service_cap, b.trust_service_cap),
+            ));
         }
         if rift_adj != 0 {
-            factors.push(TrustFactor::new("trust.rift", rift_adj.clamp(-15, 10)));
+            factors.push(TrustFactor::new(
+                "trust.rift",
+                rift_adj.clamp(b.trust_rift_range[0], b.trust_rift_range[1]),
+            ));
         }
         if landmark {
-            factors.push(TrustFactor::new("trust.landmark", 5));
+            factors.push(TrustFactor::new("trust.landmark", b.trust_landmark));
         }
         if d.contiguous {
             factors.push(TrustFactor::new("trust.contiguous", b.contiguity_trust));
@@ -328,14 +338,14 @@ pub fn calc(state: &GameState) -> EconCalc {
         if dc.unhoused > 0 {
             factors.push(TrustFactor::new(
                 "trust.unhoused",
-                -(dc.unhoused / 3).clamp(1, 20),
+                -(dc.unhoused / b.trust_unhoused_per).clamp(1, b.trust_unhoused_cap),
             ));
         }
         let alerts = cy.district_tiles(d.id).filter(|t| cy.is_alert(*t)).count() as i32;
         if alerts > 0 {
             factors.push(TrustFactor {
                 mentions: Some((RefKind::Word, "alert")),
-                ..TrustFactor::new("trust.alerts", -15 * alerts)
+                ..TrustFactor::new("trust.alerts", b.trust_per_alert * alerts)
             });
         }
         let needs_power = cy.district_tiles(d.id).any(|t| {
@@ -346,14 +356,14 @@ pub fn calc(state: &GameState) -> EconCalc {
                     .is_some_and(|f| f.power > 0)
         });
         if out.power_bp < 10_000 && needs_power {
-            factors.push(TrustFactor::new("trust.blackout", -10));
+            factors.push(TrustFactor::new("trust.blackout", b.trust_blackout));
         }
         let talker = cy.garrisons().any(|(o, tile)| {
             cy.district_of(tile) == Some(d.id)
                 && operative::has_map_effect(o, cy.equipment(o), |m| *m == Switch::TrustGarrison)
         });
         if talker {
-            factors.push(TrustFactor::new("trust.garrison", 3));
+            factors.push(TrustFactor::new("trust.garrison", b.trust_garrison));
         }
         dc.specialty = specialty.get(&d.id).cloned().unwrap_or_default();
         let special = crate::mech::reactions::trust(&dc.specialty);
@@ -381,7 +391,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             .sum();
         dc.training_bp = training;
         let talent_bp = crate::mech::reactions::district_talent_bp(cy, d.id);
-        let trust_bp = 5_000 + d.trust * 100;
+        let trust_bp = b.trust_growth_base_bp + d.trust * b.trust_growth_per_bp;
         if d.population < dc.housing {
             let homes = (dc.housing / b.housing_capacity.max(1)) as i64;
             dc.growth_rate = (homes * b.growth_bp as i64 * trust_bp as i64 / 10_000) as i32;
@@ -534,7 +544,11 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
         }
         let d = state.cycle.district_mut(dc.id);
         let diff = dc.trust_target - d.trust;
-        let step = if diff.abs() > 20 { 2 } else { 1 };
+        let step = if diff.abs() > b.trust_drift_fast_over {
+            b.trust_drift_fast_step
+        } else {
+            1
+        };
         d.trust += diff.signum() * step.min(diff.abs());
         let trust = d.trust;
         if trust > state.cycle.stats.best_trust {
@@ -610,7 +624,10 @@ fn hour_step(state: &mut GameState, calc: &EconCalc) {
             }
             let room = h.housing - state.cycle.district(h.id).population;
             let diff = state.cycle.district(h.id).trust - state.cycle.district(a.id).trust;
-            if room > 0 && diff >= 15 && best.is_none_or(|(_, _, bd)| diff > bd) {
+            if room > 0
+                && diff >= balance().migrate_trust_gap
+                && best.is_none_or(|(_, _, bd)| diff > bd)
+            {
                 best = Some((a.id as usize, h.id as usize, diff));
             }
         }
@@ -677,7 +694,9 @@ fn mixed_or_plain(state: &mut GameState, dc: &DistrictCalc, p: &str) -> String {
         } else {
             continue;
         };
-        if dc.workers.get(other).copied().unwrap_or(0) >= 4 && state.rng.chance_bp(3000) {
+        if dc.workers.get(other).copied().unwrap_or(0) >= balance().mixed_workers_min
+            && state.rng.chance_bp(balance().mixed_chance_bp)
+        {
             return m.class.clone();
         }
     }
@@ -728,7 +747,8 @@ pub fn spawn_city_candidate_with(
         profession: Some(prof),
         flavor_trait: Some(&d.flavor),
         policy_trait: policy_trait.as_deref(),
-        rarity_bonus_bp: (d.trust - 50).max(0) * 40,
+        rarity_bonus_bp: (d.trust - balance().recruit_trust_from).max(0)
+            * balance().recruit_trust_rarity_bp,
         min_rarity: face.as_ref().map_or(min_rarity, |f| f.rarity),
         lock_trait: rolled_mark.as_deref().or(lock),
     };
@@ -781,7 +801,7 @@ pub fn spawn_rift_candidate(state: &mut GameState, tile: u16, kind: &str) {
         profession: None,
         flavor_trait: None,
         policy_trait: None,
-        rarity_bonus_bp: 600,
+        rarity_bonus_bp: balance().rift_recruit_rarity_bp,
         min_rarity: 0,
         lock_trait: None,
     };

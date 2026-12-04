@@ -175,10 +175,10 @@ fn draw(state: &mut GameState, hub_first: bool) -> Vec<String> {
             offers.push(pool.remove(i).id.clone());
         }
     }
-    while offers.len() < 3 && !pool.is_empty() {
+    while offers.len() < balance().research_offers && !pool.is_empty() {
         let weights: Vec<i32> = pool
             .iter()
-            .map(|d| [0, 60, 30, 12][d.rarity.clamp(0, 3) as usize])
+            .map(|d| balance().research_weights[d.rarity.clamp(0, 3) as usize])
             .collect();
         let Some(i) = state.rng.pick_weighted(&weights) else {
             break;

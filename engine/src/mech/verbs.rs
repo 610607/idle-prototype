@@ -644,7 +644,9 @@ fn heal(b: &mut Battle, cx: &mut Cx, o: &Then) {
     let w = if *to == Rel::Own { a } else { t };
     let mut amt = share(b, cx, *of, *bp, w, times(b, cx, *per));
     if *of == Of::Atk {
-        let st = scale.map(|s| b.units[a].stats[s.idx()]).unwrap_or(50);
+        let st = scale
+            .map(|s| b.units[a].stats[s.idx()])
+            .unwrap_or(crate::data::balance().plain_stat);
         amt = amt * stat_bp(st) / 10_000;
     }
     let h = b.heal(a, w, amt as i32);
