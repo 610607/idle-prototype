@@ -1,13 +1,14 @@
 // What stands on an isometric tile (Board.tsx, Fight.tsx): a building, an enemy, a small marker.
 // Art from `assets/board/<icon id>.png` at one map pixel per art pixel; an icon without art yet
 // stands on a plain block drawn in code (iso.ts `stand`), with its 16px icon on it.
+import { memo } from 'react';
 import { BoardIcon } from '../icons';
 import { artFor, diamond, opaqueAt, stand, SX, SY } from './iso';
 
 /** A picture at whole map pixels. */
-export function Px({ url, x, y, w, h, opacity }: { url: string; x: number; y: number; w: number; h: number; opacity?: number }) {
+export const Px = memo(function Px({ url, x, y, w, h, opacity }: { url: string; x: number; y: number; w: number; h: number; opacity?: number }) {
   return <image href={url} x={Math.round(x)} y={Math.round(y)} width={w} height={h} opacity={opacity} preserveAspectRatio="none" />;
-}
+});
 
 /** A 64×32 overlay on the top face of the tile centred at (cx, cy) (iso.ts `diamond`). */
 export function Diamond({ cx, cy, cut, color, opacity, className }: { cx: number; cy: number; cut: Parameters<typeof diamond>[0]; color: string; opacity?: number; className?: string }) {
