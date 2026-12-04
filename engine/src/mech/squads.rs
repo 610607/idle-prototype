@@ -47,6 +47,14 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
             return Err(t!("err.no_op"));
         }
     }
+    // Whoever comes in has to be able to march (someone on the roster always can).
+    for m in members {
+        let e = state.cycle.fighter(*m).unwrap();
+        if !state.cycle.marches(e) {
+            let name = crate::mech::unit::name(e).render();
+            return Err(t!("err.cannot_march", name = name));
+        }
+    }
     let Some(sq) = state.cycle.squad(squad) else {
         return Err(t!("err.no_squad"));
     };
@@ -98,19 +106,22 @@ fn hold(state: &mut GameState, squad: u32, spots: Vec<Spot>) {
     state.squad_mut(squad).unwrap().pending = held;
 }
 
-/// `Command::Arrange`: stand `op` in lineup slot `slot` (`query::LINEUP`) of its squad; whoever
-/// stood there takes `op`'s place. A squad out on a trip holds the change for when it is back,
-/// like `set_squad`.
+/// `Command::Arrange`: stand `op` in lineup slot `slot` (`query::LINEUP`) of the squad. A member
+/// changes places with whoever stood there. Something of ours that can fight and is not in the
+/// squad (someone on the bench, a building on its tile) comes in: whoever stood in that slot
+/// stands down (`Cycle::stand_down`), and an empty slot takes it only while the squad has room. A
+/// squad out on a trip holds the change for when it is back, like `set_squad`.
 pub fn arrange(state: &mut GameState, squad: u32, op: u32, slot: u16) -> ActResult {
     let Some(sq) = state.cycle.squad(squad) else {
         return Err(t!("err.no_squad"));
     };
     let out = sq.trip.is_some();
     let base = crate::mech::routes::next_spots(state, squad);
-    if !base.iter().any(|s| s.op == op) {
-        return Err(t!("err.arrange_not_member"));
-    }
-    let spots = moved(&base, op, slot).ok_or_else(|| t!("err.arrange_no_slot"))?;
+    let spots = if base.iter().any(|s| s.op == op) {
+        moved(&base, op, slot).ok_or_else(|| t!("err.arrange_no_slot"))?
+    } else {
+        joining(state, squad, &base, op, slot)?
+    };
     if out {
         hold(state, squad, spots);
     } else {
@@ -119,11 +130,53 @@ pub fn arrange(state: &mut GameState, squad: u32, op: u32, slot: u16) -> ActResu
     Ok(())
 }
 
+/// The lineup `base` with `op`, from outside the squad, standing in `slot` in place of whoever
+/// stood there.
+fn joining(
+    state: &GameState,
+    squad: u32,
+    base: &[Spot],
+    op: u32,
+    slot: u16,
+) -> Result<Vec<Spot>, String> {
+    if slot as usize >= crate::mech::query::LINEUP.tiles() {
+        return Err(t!("err.arrange_no_slot"));
+    }
+    can_join(state, squad, op)?;
+    let size = balance().squad_size;
+    if !base.iter().any(|s| s.slot == slot) && base.len() >= size {
+        return Err(t!("err.squad_full", n = size));
+    }
+    let mut spots: Vec<Spot> = base.iter().copied().filter(|s| s.slot != slot).collect();
+    spots.push(Spot { op, slot });
+    spots.sort_by_key(|s| s.slot);
+    Ok(spots)
+}
+
+/// Whether `op` may come into the squad from outside: something of ours that can fight, not out
+/// with another squad, that a lineup takes (it marches: `cat::MOBILE`, its own or given it from
+/// below).
+fn can_join(state: &GameState, squad: u32, op: u32) -> ActResult {
+    let Some(e) = state.cycle.fighter(op) else {
+        return Err(t!("err.no_op"));
+    };
+    if let Some(other) = crate::mech::routes::out_with(state, op).filter(|o| *o != squad) {
+        let name = crate::mech::unit::name(e).render();
+        let with = state.cycle.squad(other).unwrap().said();
+        return Err(t!("err.squad_member_away", name = name, squad = with));
+    }
+    if !state.cycle.marches(e) {
+        let name = crate::mech::unit::name(e).render();
+        return Err(t!("err.cannot_march", name = name));
+    }
+    Ok(())
+}
+
 /// `Command::Fit`: roster member `op` (something that can be fitted) goes into `host`'s gear
 /// slot, out of its squad, garrison or bench (`Cycle::ride`); whatever was there comes off. Nobody
 /// out on a trip is moved, on either side.
 pub fn fit(state: &mut GameState, host: u32, op: u32) -> ActResult {
-    if state.op(host).is_none() || state.op(op).is_none() {
+    if state.cycle.fighter(host).is_none() || state.op(op).is_none() {
         return Err(t!("err.no_op"));
     }
     for x in [host, op] {
@@ -133,11 +186,8 @@ pub fn fit(state: &mut GameState, host: u32, op: u32) -> ActResult {
             return Err(t!("err.squad_member_away", name = name, squad = with));
         }
     }
-    state
-        .cycle
-        .ride(host, op)
-        .then_some(())
-        .ok_or_else(|| t!("err.fit_refused"))
+    let r = state.cycle.ride(host, op);
+    crate::mech::stash::refused(state, host, r, "err.fit_refused")
 }
 
 /// 空队补人: a squad with nobody in it (at home, nothing held for it) takes whoever is on the

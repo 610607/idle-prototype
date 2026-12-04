@@ -642,6 +642,7 @@ pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
         d.slots = skill_slots(&fx.skills, reactive);
         d.effects = fx.effects.clone();
     }
+    d.slots.extend(f.slots.iter().cloned());
     d
 }
 

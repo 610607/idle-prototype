@@ -40,7 +40,16 @@ fn plot(state: &GameState, tile: u16) -> ActResult {
     if cy.is_alert(tile) {
         return Err(t!("err.layout_alert", tile = board::said(tile)));
     }
-    Ok(())
+    held(state, tile)
+}
+
+/// A tile whose building place is kept for a building out with a squad (`Cycle::held`): nothing
+/// goes there meanwhile.
+fn held(state: &GameState, tile: u16) -> ActResult {
+    match state.cycle.held(tile) {
+        Some(_) => Err(t!("err.site_held", tile = board::said(tile))),
+        None => Ok(()),
+    }
 }
 
 /// `Command::MoveBuilding`: the buildings in use on two tiles of ours change places (homes
@@ -388,6 +397,7 @@ pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActRes
     if !state.cycle.is_owned(tile) || t.terrain != Terrain::City {
         return Err(t!("err.build_city_only"));
     }
+    held(state, tile)?;
     let was_housing = state.cycle.is_housing(tile);
     let district = state.cycle.district_of(tile);
     match facility {

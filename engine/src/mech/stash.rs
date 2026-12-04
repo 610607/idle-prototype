@@ -48,8 +48,10 @@ pub fn receive_item(state: &mut GameState, id: &str) {
     }
 }
 
-pub fn equip(state: &mut GameState, op_id: u32, item: Option<&str>) -> ActResult {
-    if state.op(op_id).is_none() {
+/// `Command::Equip`: put an item from the stash on `host` (anything of ours with a gear slot: an
+/// operative, a building), or take off what it carries (`item: None`).
+pub fn equip(state: &mut GameState, host: u32, item: Option<&str>) -> ActResult {
+    if state.cycle.fighter(host).is_none() {
         return Err(t!("err.no_op"));
     }
     // Several of one item can be in the stash: the first in stash order is the one put on.
@@ -57,11 +59,32 @@ pub fn equip(state: &mut GameState, op_id: u32, item: Option<&str>) -> ActResult
         Some(it) => Some(state.cycle.stashed(it).ok_or_else(|| t!("err.no_item"))?),
         None => None,
     };
-    state
-        .cycle
-        .equip(op_id, new)
-        .then_some(())
-        .ok_or_else(|| t!("err.equip_incompatible"))
+    let r = state.cycle.equip(host, new);
+    refused(state, host, r, "err.equip_incompatible")
+}
+
+/// A refused change to what `host` carries (`Cycle::equip`, `Cycle::ride`) as the player reads it:
+/// `refused` when it does not fit, or why the host could not do without what it would lose.
+pub fn refused(
+    state: &GameState,
+    host: u32,
+    r: Result<(), crate::mech::query::Refit>,
+    refused: &str,
+) -> ActResult {
+    use crate::mech::query::Refit;
+    match r {
+        Ok(()) => Ok(()),
+        Err(Refit::Refused) => Err(t!(refused)),
+        Err(Refit::Strands) => {
+            let name = state
+                .cycle
+                .fighter(host)
+                .map(crate::mech::unit::name)
+                .map(|n| n.render())
+                .unwrap_or_default();
+            Err(t!("err.unequip_strands", name = name))
+        }
+    }
 }
 
 /// 能造这件装备的建筑（自己的、没告急的地上的，按格子顺序第一座）的配方：造它要花多少。

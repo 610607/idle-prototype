@@ -592,7 +592,8 @@ fn replace_crew(state: &mut GameState, crew: &[OpSpec]) -> Result<(), String> {
     }
     for id in state.cycle.roster_ids() {
         state.cycle.bench(id);
-        state.cycle.unequip(id);
+        // On the bench nothing it carries lets it stand where it is: taking off never strands.
+        let _ = state.cycle.unequip(id);
         state.cycle.roster.retain(|x| x.0 != id);
         state.cycle.entities.remove(EntityId(id));
     }
@@ -647,7 +648,7 @@ pub(crate) fn place(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(),
             .nth(k)
             .map(|o| o.id.0)
             .ok_or_else(|| t!("err.scene.unknown", field = "scene.rides", id = k))?;
-        if !state.cycle.ride(host, id) {
+        if state.cycle.ride(host, id).is_err() {
             return Err(step("scene.rides", k, t!("err.fit_refused")));
         }
     }
@@ -673,7 +674,9 @@ pub(crate) fn place(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(),
 pub(super) fn loadout(state: &mut GameState, id: u32, spec: &OpSpec) -> Result<(), String> {
     if let Some(x) = &spec.item {
         if x.is_empty() {
-            state.cycle.unequip(id);
+            let r = state.cycle.unequip(id);
+            crate::mech::stash::refused(state, id, r, "err.equip_incompatible")
+                .map_err(|e| step("scene.item", x, e))?;
         } else {
             if content().equip(x).is_none() {
                 return Err(t!("err.scene.unknown", field = "scene.item", id = x));

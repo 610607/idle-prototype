@@ -182,7 +182,7 @@ fn downed_it_stays_in_the_slot_and_stops() {
 fn nobody_rides_on_itself_or_on_what_rides_on_it() {
     let mut g = game();
     fit(&mut g);
-    assert!(!g.e.state.cycle.ride(g.rider, g.rider));
+    assert!(g.e.state.cycle.ride(g.rider, g.rider).is_err());
     // The host is not something that can be fitted.
-    assert!(!g.e.state.cycle.ride(g.rider, g.host));
+    assert!(g.e.state.cycle.ride(g.rider, g.host).is_err());
 }

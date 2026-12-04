@@ -263,6 +263,13 @@ impl Pace {
             .filter(|s| idle_engine::mech::routes::outpost(cy, &s.route).is_some())
             .count();
         m.insert(format!("squad.outpost.h{h}"), Some(posted as f64));
+        // 建筑随队: what stands in a lineup without being a person.
+        let marching = cy
+            .squads()
+            .flat_map(|s| cy.members(s.id))
+            .filter(|m| cy.operative(*m).is_none())
+            .count();
+        m.insert(format!("squad.buildings.h{h}"), Some(marching as f64));
         m.insert(
             format!("city.upgrades.h{h}"),
             Some(cy.building_grades() as f64),

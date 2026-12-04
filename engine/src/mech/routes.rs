@@ -1499,7 +1499,10 @@ pub fn take_pending(state: &mut GameState, squad: u32) {
     lineup(state, squad, &spots);
     let name = state.cycle.squad(squad).unwrap().mention();
     for m in members.iter().filter(|m| !old.contains(m)) {
-        let who = state.op_mention(*m);
+        let who = state
+            .cycle
+            .fighter(*m)
+            .map_or_else(|| state.op_mention(*m), crate::mech::unit::mention);
         let text = txt!("event.squad.swap_in", squad = name.clone(), name = who);
         state.event(
             crate::mech::state::EventKind::Info,
@@ -1510,7 +1513,10 @@ pub fn take_pending(state: &mut GameState, squad: u32) {
         );
     }
     for m in old.iter().filter(|m| !members.contains(m)) {
-        let who = state.op_mention(*m);
+        let who = state
+            .cycle
+            .fighter(*m)
+            .map_or_else(|| state.op_mention(*m), crate::mech::unit::mention);
         let text = txt!("event.squad.swap_out", squad = name.clone(), name = who);
         state.event(
             crate::mech::state::EventKind::Info,

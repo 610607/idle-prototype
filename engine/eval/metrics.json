@@ -6,6 +6,7 @@
     { "pattern": "ops.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时的队员数" },
     { "pattern": "city.links.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时全城邻格联动的净条数（加成算一、减益算负一）" },
     { "pattern": "squad.outpost.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时有几支小队的路线是从飞地（和总部不连片的自己的地）出发的" },
+    { "pattern": "squad.buildings.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时小队队列里站着几个不是人的（随队的建筑）" },
     { "pattern": "squad.parked.h{N}", "class": "result", "missing": "skip", "doc": "第 N 小时有几支小队因为环线依托的地告急而撤回待命" },
     { "pattern": "pass.n.{x}", "class": "probe", "missing": "skip", "doc": "路过：这一局里带归属标签 x 的建筑的路过行生效了几次（同一种一趟只算一次）" },
     { "pattern": "defend.muster.per_surge", "class": "probe", "missing": "skip", "doc": "守城入场：每场来潮平均有几座建筑带着类别标签入场（被打的那一格和四边己方格子上正在用的，同一种有上限）" },

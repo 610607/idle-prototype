@@ -26,6 +26,8 @@ pub struct Stand<'a> {
     pub name: String,
     pub scene: Scene<'a>,
     pub entity: Option<EntityId>,
+    /// What is in its gear slots (`carry::Rig`): what that gives up reaches it.
+    pub below: Vec<Rig<'a>>,
 }
 
 impl<'a> Stand<'a> {
@@ -36,6 +38,7 @@ impl<'a> Stand<'a> {
             name: name.into(),
             scene,
             entity: None,
+            below: vec![],
         }
     }
 }
@@ -129,7 +132,8 @@ fn auto_orders(skills: &[String]) -> Vec<Order> {
 pub fn of_def(id: &str, stand: Stand) -> UnitSpec {
     let d = def(id);
     let f = d.fighter();
-    let probe = crate::mech::attrs::Probe::plain(id);
+    let mut probe = crate::mech::attrs::Probe::plain(id);
+    probe.below = stand.below;
     let skills = skills_of(&probe);
     let orders = match &f.orders {
         Orders::Listed(g) => crate::data::sentence::orders_of(g),
@@ -153,7 +157,14 @@ pub fn of_def(id: &str, stand: Stand) -> UnitSpec {
         stats: a.stats,
         skills,
         orders,
-        effects: sources(d).zip(d.effects.iter().cloned()).collect(),
+        effects: sources(d)
+            .zip(d.effects.iter().cloned())
+            .chain(
+                crate::mech::carry::passives_up(&probe.below)
+                    .filter(|(_, e)| !e.only_stats())
+                    .map(|(from, e)| (Source::from(from), e.clone())),
+            )
+            .collect(),
         start_tags: f.start_tags.clone(),
         deploy: if stand.scene.support {
             Deploy::Support
@@ -222,6 +233,7 @@ pub fn spec(cy: &Cycle, e: &Operative) -> UnitSpec {
             name: def_name(&e.def),
             scene: Scene::bare(),
             entity: Some(e.id),
+            below: Rig::of(&cy.entities, e.id, None).below,
         },
     )
 }
