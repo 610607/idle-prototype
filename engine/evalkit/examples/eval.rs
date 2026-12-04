@@ -423,6 +423,12 @@ fn main() {
             }
             evalkit::search::run(&o);
         }
+        Some("dist") => {
+            // 分布报告（evalkit/src/dist.rs）：读 `eval search` 的目录，不重跑。
+            let dir = args.get(1).cloned().unwrap_or("target/search".into());
+            let hours: f64 = arg(&args, "--hours").map_or(72.0, |s| s.parse().unwrap());
+            evalkit::dist::print(&dir, hours);
+        }
         Some("numbers") => calib::numbers(),
         Some("pace") => {
             if let Some(p) = arg(&args, "--patch") {

@@ -7,7 +7,8 @@
 //!   “到第 3 环”好。一组参数的 `L_best` 取各种子的上四分位（q75：多数种子都要快，不靠运气）。
 //! - `L_sane = L_best + λ × max(0, 失守率中位数 − 上限)`，上限读 `goals.json` 的 `surge_lost.all`。
 //!   搜索按 `L_sane` 排；两样都记下。
-//! - 每一组参数、每个种子的结果都写进存档（`archive.jsonl`，一行一组），后面的分布报告（重新加权、
+//! - 每一组参数、每个种子的结果都写进存档（`archive.jsonl`，一行一组；每代的抽样分布写进
+//!   `gens.jsonl`），后面的分布报告（重新加权、
 //!   按风格分格）从存档里读，不再重跑。
 //! - 最后在留出的种子（0..n，搜索时没用过）上把默认参数、最后的均值和存档里最好的几组重跑一遍
 //!   对照，免得把运气好当成打法好。
@@ -63,6 +64,15 @@ pub struct Sample {
     pub l_sane: f64,
     /// 失守率中位数。
     pub lost: f64,
+}
+
+/// 一代的抽样分布：`N(mean, sigma² · diag(c))`，抽出来再截到 [-1, 1]（`gens.jsonl` 一行一代）。
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Law {
+    pub gen: usize,
+    pub mean: Vec<f64>,
+    pub sigma: f64,
+    pub c: Vec<f64>,
 }
 
 /// 一局的损失（小时）。
@@ -280,6 +290,7 @@ pub fn run(o: &Options) {
     std::fs::create_dir_all(&o.out).unwrap();
     let path = format!("{}/archive.jsonl", o.out);
     let mut archive = std::fs::File::create(&path).unwrap();
+    let mut laws = std::fs::File::create(format!("{}/gens.jsonl", o.out)).unwrap();
     let mut rng = Rng(o.rng);
     let mut cma = Cma::new(DEFAULTS.to_vec(), o.sigma, o.pop);
     println!(
@@ -294,6 +305,14 @@ pub fn run(o: &Options) {
         let seeds: Vec<u64> = (0..o.seeds as u64)
             .map(|k| 1000 + (g * o.seeds) as u64 + k)
             .collect();
+        // 这一代从哪个分布里抽（分布报告算重要性权重要用）。
+        let law = Law {
+            gen: g,
+            mean: cma.mean.clone(),
+            sigma: cma.sigma,
+            c: cma.c.clone(),
+        };
+        writeln!(laws, "{}", serde_json::to_string(&law).unwrap()).unwrap();
         let xs = cma.ask(&mut rng);
         let thetas: Vec<Theta> = xs.iter().map(|x| Theta(x.clone())).collect();
         let results = play_batch(&thetas, &seeds, o.hours, o.every);
