@@ -71,6 +71,204 @@
       "parts": [
         "body-icon-medicine"
       ]
+    },
+    {
+      "id": "fac-archive",
+      "parts": [
+        "body-icon-fac-archive"
+      ]
+    },
+    {
+      "id": "fac-barricade",
+      "parts": [
+        "body-icon-fac-barricade"
+      ]
+    },
+    {
+      "id": "fac-clinic",
+      "parts": [
+        "body-icon-fac-clinic"
+      ]
+    },
+    {
+      "id": "fac-generator",
+      "parts": [
+        "body-icon-fac-generator"
+      ]
+    },
+    {
+      "id": "fac-grounding",
+      "parts": [
+        "body-icon-fac-grounding"
+      ]
+    },
+    {
+      "id": "fac-market",
+      "parts": [
+        "body-icon-fac-market"
+      ]
+    },
+    {
+      "id": "fac-outpost",
+      "parts": [
+        "body-icon-fac-outpost"
+      ]
+    },
+    {
+      "id": "fac-scrapyard",
+      "parts": [
+        "body-icon-fac-scrapyard"
+      ]
+    },
+    {
+      "id": "fac-streetlamp",
+      "parts": [
+        "body-icon-fac-streetlamp"
+      ]
+    },
+    {
+      "id": "fac-training",
+      "parts": [
+        "body-icon-fac-training"
+      ]
+    },
+    {
+      "id": "fac-watchtower",
+      "parts": [
+        "body-icon-fac-watchtower"
+      ]
+    },
+    {
+      "id": "fac-workshop",
+      "parts": [
+        "body-icon-fac-workshop"
+      ]
+    },
+    {
+      "id": "sp-cache",
+      "parts": [
+        "body-icon-sp-cache"
+      ]
+    },
+    {
+      "id": "sp-clue",
+      "parts": [
+        "body-icon-sp-clue"
+      ]
+    },
+    {
+      "id": "sp-core",
+      "parts": [
+        "body-icon-sp-core"
+      ]
+    },
+    {
+      "id": "sp-landmark",
+      "parts": [
+        "body-icon-sp-landmark"
+      ]
+    },
+    {
+      "id": "rift-echo",
+      "parts": [
+        "body-icon-rift-echo"
+      ]
+    },
+    {
+      "id": "rift-glass",
+      "parts": [
+        "body-icon-rift-glass"
+      ]
+    },
+    {
+      "id": "rift-mist",
+      "parts": [
+        "body-icon-rift-mist"
+      ]
+    },
+    {
+      "id": "tile-hq",
+      "parts": [
+        "body-icon-tile-hq"
+      ]
+    },
+    {
+      "id": "tile-rift",
+      "parts": [
+        "body-icon-tile-rift"
+      ]
+    },
+    {
+      "id": "hp",
+      "parts": [
+        "body-icon-hp"
+      ]
+    },
+    {
+      "id": "atk",
+      "parts": [
+        "body-icon-atk"
+      ]
+    },
+    {
+      "id": "def",
+      "parts": [
+        "body-icon-def"
+      ]
+    },
+    {
+      "id": "spd",
+      "parts": [
+        "body-icon-spd"
+      ]
+    },
+    {
+      "id": "ap",
+      "parts": [
+        "body-icon-ap"
+      ]
+    },
+    {
+      "id": "pp",
+      "parts": [
+        "body-icon-pp"
+      ]
+    },
+    {
+      "id": "prof-clerk",
+      "parts": [
+        "body-icon-prof-clerk"
+      ]
+    },
+    {
+      "id": "prof-engineer",
+      "parts": [
+        "body-icon-prof-engineer"
+      ]
+    },
+    {
+      "id": "prof-medic",
+      "parts": [
+        "body-icon-prof-medic"
+      ]
+    },
+    {
+      "id": "prof-militia",
+      "parts": [
+        "body-icon-prof-militia"
+      ]
+    },
+    {
+      "id": "prof-watchman",
+      "parts": [
+        "body-icon-prof-watchman"
+      ]
+    },
+    {
+      "id": "prof-worker",
+      "parts": [
+        "body-icon-prof-worker"
+      ]
     }
   ]
 }
