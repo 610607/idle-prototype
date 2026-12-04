@@ -313,8 +313,9 @@ pub fn graded(cy: &crate::mech::state::Cycle, tile: u16, v: i32) -> i32 {
 pub fn scales(def: &crate::data::FacilityDef) -> bool {
     !def.output.is_empty()
         || def.supply > 0
-        || def.trust > 0
-        || !def.district_bp.is_empty()
+        || content()
+            .def(&def.id)
+            .is_some_and(crate::mech::reactions::levelled)
         || def.talent_bp > 0
         || (def.kind == crate::data::FacilityKind::Defense && def.jobs > 0)
 }

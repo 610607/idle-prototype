@@ -741,11 +741,7 @@ pub struct FacilityDef {
     #[serde(default)]
     pub reveal: i32,
     #[serde(default)]
-    pub trust: i32,
-    #[serde(default)]
     pub talent_bp: i32,
-    #[serde(default)]
-    pub district_bp: BTreeMap<String, i32>,
     /// 诊所: a district with one restores more wardenship when a counter-attack wins
     /// (`warden_counter_restore_clinic`). What passing it on a route does is the reaction table's
     /// pass row for its origin tag, not this.
@@ -915,15 +911,7 @@ pub struct PolicyDef {
     #[serde(default)]
     pub defence: Vec<Sentence>,
     #[serde(default)]
-    pub facility_bp: BTreeMap<String, i32>,
-    #[serde(default)]
-    pub resource_bp: BTreeMap<String, i32>,
-    #[serde(default)]
     pub recruit_trait: Option<String>,
-    #[serde(default)]
-    pub talent_bp: i32,
-    #[serde(default)]
-    pub cohabit: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1475,16 +1463,19 @@ pub enum Occasion {
     Pass,
     /// 守城：来潮打到一格时，这一格和四边己方格子上正在用的建筑带着类别标签入场。
     Defend,
+    /// 本街区：街区里的建筑，和别处给全街区的东西（往哪传 `{"space": "district"}`）。
+    District,
 }
 
 impl Occasion {
-    pub const ALL: [Occasion; 6] = [
+    pub const ALL: [Occasion; 7] = [
         Occasion::Target,
         Occasion::Tile,
         Occasion::Adjacent,
         Occasion::Stacked,
         Occasion::Pass,
         Occasion::Defend,
+        Occasion::District,
     ];
 
     #[inline]
@@ -1508,6 +1499,8 @@ pub enum ReactionRow {
     Pass(PassRow),
     /// 这一边是守城的一方（守军和来犯的敌人），那一边是入场的建筑。
     Defend(DefendRow),
+    /// 这一边是街区里的建筑，那一边是给全街区的东西。
+    District(DistrictRow),
 }
 
 impl ReactionRow {
@@ -1519,6 +1512,7 @@ impl ReactionRow {
             ReactionRow::Stacked(_) => Occasion::Stacked,
             ReactionRow::Pass(_) => Occasion::Pass,
             ReactionRow::Defend(_) => Occasion::Defend,
+            ReactionRow::District(_) => Occasion::District,
         }
     }
 }
@@ -1541,6 +1535,9 @@ pub struct Touch {
     /// “给”：那一边把碰上的那个标签给这一边几层。
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     pub give: i32,
+    /// 按给的那一方（那一边的建筑）的等级放大（`layout::graded`）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_level: bool,
 }
 
 fn is_zero_i32(v: &i32) -> bool {
@@ -1548,13 +1545,25 @@ fn is_zero_i32(v: &i32) -> bool {
 }
 
 /// 哪两个标签碰上。
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Meet {
     /// `["甲", "乙"]`：这一边带甲，那一边带乙。
     Pair(Tag, Tag),
     /// `"same"`：两边带着同一个标签，哪个都行。
     Any(SameTag),
+    /// `{"cat": "housing", "tag": "market"}`（只在相邻的行）：这一边是定义上带类别标签 `cat` 的
+    /// 东西（不是建筑的归属类标签），那一边给邻格 `tag`。四边每一个给它的各算一次（读的一方不是
+    /// 建筑，没有“一行只算一次”的联动）。
+    Cat(CatMeet),
+}
+
+/// [`Meet::Cat`] 的两边。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CatMeet {
+    pub cat: String,
+    pub tag: Tag,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1565,17 +1574,20 @@ pub enum SameTag {
 
 impl Meet {
     /// 这一边带 `mine`、那一边带不带由 `theirs` 说：碰上了的话，是那一边的哪个标签。
+    /// 建筑这一边带 `mine`（归属类标签）；读类别标签的行（[`Meet::Cat`]）不是建筑读的，碰不上。
     pub fn met(&self, mine: &[Tag], theirs: impl Fn(Tag) -> bool) -> Option<Tag> {
-        match *self {
-            Meet::Pair(a, b) => (mine.contains(&a) && theirs(b)).then_some(b),
+        match self {
+            Meet::Pair(a, b) => (mine.contains(a) && theirs(*b)).then_some(*b),
             Meet::Any(SameTag::Same) => mine.iter().copied().find(|t| theirs(*t)),
+            Meet::Cat(_) => None,
         }
     }
 
     fn tags(&self) -> Vec<Tag> {
-        match *self {
-            Meet::Pair(a, b) => vec![a, b],
+        match self {
+            Meet::Pair(a, b) => vec![*a, *b],
             Meet::Any(_) => vec![],
+            Meet::Cat(c) => vec![c.tag],
         }
     }
 }
@@ -1631,6 +1643,23 @@ pub enum GiftTo {
     Squad,
     /// 下一场开场，一名敌人（按格子定，预演和实战一样）。
     Foe,
+}
+
+/// 本街区：街区里有东西给全街区 `tag`（`Gift::Cat`，往哪传 `{"space": "district"}`）时，
+/// 街区里正在干活的建筑得到什么。给的每一份各算一次；`by_level` 按给的那一座的等级放大。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DistrictRow {
+    /// 给全街区的名字（类别标签，也可以和某个标签同名）。
+    pub tag: String,
+    /// 只对这种建筑（定义 id）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_level: bool,
+    /// 常驻的修正：建筑的 `output`（可只改一种资源 `res`），街区的 `talent`；或者街区的规则
+    /// 开关（`switch cohabit`）。
+    #[serde(rename = "do", with = "verb::steps")]
+    pub then: Vec<sentence::Outcome>,
 }
 
 /// 守城：来潮打到一格时，入场的建筑（被打的那一格自己的，和四边己方格子上正在用的；停工、
@@ -1828,9 +1857,20 @@ impl ReactionDef {
                     t.was_this && !tile,
                     "`was_this` is about the plot under a building",
                 );
+                // A building gets output; what reads a category (homes) gets trust.
+                let cat = matches!(t.meet, Meet::Cat(_));
+                bad(cat && tile, "a row reading a category is an adjacent one");
                 bad(
-                    !only(&t.then, |m| matches!(m, Modifier::Output { .. })),
+                    !cat && !only(&t.then, |m| matches!(m, Modifier::Output { res: None, .. })),
                     "a building that meets something gets `modify output`",
+                );
+                bad(
+                    cat && !only(&t.then, |m| matches!(m, Modifier::Trust { .. })),
+                    "a row reading a category gets `modify trust`",
+                );
+                bad(
+                    t.by_level && tile,
+                    "`by_level` scales by the building next door",
                 );
             }
             ReactionRow::Pass(p) => {
@@ -1894,6 +1934,20 @@ impl ReactionDef {
                     "a defend row does `heal` (max_hp, all_allies), `set` stacks to 0 or `switch` spoils",
                 );
             }
+            ReactionRow::District(p) => {
+                bad(p.then.is_empty(), "a district row does something");
+                bad(
+                    p.then.iter().any(|o| {
+                        !matches!(
+                            o,
+                            sentence::Outcome::Modify(
+                                Modifier::Output { .. } | Modifier::Talent { .. }
+                            ) | sentence::Outcome::Switch(sentence::Switch::Cohabit)
+                        )
+                    }),
+                    "a district row gives `modify output` or `talent`, or `switch cohabit`",
+                );
+            }
             ReactionRow::Stacked(p) => {
                 bad(p.tag.is_state(), "a district stacks origin tags");
                 bad(p.reach < 1, "`reach` is at least one");
@@ -1901,7 +1955,7 @@ impl ReactionDef {
                     !only(&p.then, |m| {
                         matches!(
                             m,
-                            Modifier::Output { .. }
+                            Modifier::Output { res: None, .. }
                                 | Modifier::Trust { .. }
                                 | Modifier::Militia { .. }
                         )
@@ -1917,7 +1971,7 @@ impl ReactionDef {
 /// 反应表按场合分好的行号（表里的先后不变）；叠到门槛的行再按标签分组。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ReactionIndex {
-    by_occasion: [Vec<u16>; 6],
+    by_occasion: [Vec<u16>; 7],
     piles: Vec<(Tag, Vec<u16>)>,
 }
 
@@ -2832,6 +2886,20 @@ pub fn validate() -> Vec<String> {
                     errs.push(format!("{}: gives {name} around, which is not a tag", d.id));
                 }
             }
+            // 本街区: something in the reaction table reads what is given to a district.
+            if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::District)) =
+                (&g.give, &g.to)
+            {
+                if !c
+                    .rows(Occasion::District)
+                    .any(|r| matches!(&r.row, ReactionRow::District(p) if &p.tag == name))
+                {
+                    errs.push(format!(
+                        "{}: gives {name} to its district, which no district row reads",
+                        d.id
+                    ));
+                }
+            }
             // 范围光环 gives plot marks: the name is one the content declares (`plot_marks`).
             if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::Within(_))) =
                 (&g.give, &g.to)
@@ -2842,6 +2910,26 @@ pub fn validate() -> Vec<String> {
                         d.id
                     ));
                 }
+            }
+        }
+    }
+    // A district row reads what something gives a district.
+    for r in c.rows(Occasion::District) {
+        if let ReactionRow::District(p) = &r.row {
+            let given = c.defs.values().flat_map(|d| &d.gives).any(|g| {
+                matches!(
+                    (&g.give, &g.to),
+                    (defs::Gift::Cat(n), defs::Toward::Space(defs::Space::District)) if *n == p.tag
+                )
+            });
+            if !given {
+                errs.push(format!(
+                    "reaction {}: nothing gives {} to a district",
+                    r.id, p.tag
+                ));
+            }
+            if p.on.as_ref().is_some_and(|f| c.facility(f).is_none()) {
+                errs.push(format!("reaction {}: `on` names no building", r.id));
             }
         }
     }

@@ -127,8 +127,8 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// 城市里的行（同格、相邻、叠到门槛）眼下有几处在生效：相邻的一对算一处，叠到门槛的一个
-/// 街区算一处。
+/// 城市里的行（同格、相邻、叠到门槛、本街区）眼下有几处在生效：相邻的一对算一处，叠到门槛、
+/// 本街区的一个街区算一处。
 fn city_hits(state: &GameState) -> BTreeMap<String, u32> {
     let key = (state.revision, state.time);
     if let Some(m) = CITY_HITS.with(|c| {
@@ -161,6 +161,13 @@ fn city_hits(state: &GameState) -> BTreeMap<String, u32> {
             }
         }
     }
+    if cy.phase == crate::mech::state::Phase::Active {
+        for d in cy.districts() {
+            for r in crate::mech::reactions::district_rows(cy, d.id) {
+                *m.entry(r.id.clone()).or_insert(0) += 1;
+            }
+        }
+    }
     CITY_HITS.with(|c| *c.borrow_mut() = Some((key, m.clone())));
     m
 }
@@ -170,7 +177,7 @@ fn hits_of(state: &GameState, r: &ReactionDef) -> u32 {
     match r.row.occasion() {
         Occasion::Target => cy.reactions.get(&r.id).copied().unwrap_or(0),
         Occasion::Pass | Occasion::Defend => cy.rows_hit.get(&r.id).copied().unwrap_or(0),
-        Occasion::Tile | Occasion::Adjacent | Occasion::Stacked => {
+        Occasion::Tile | Occasion::Adjacent | Occasion::Stacked | Occasion::District => {
             city_hits(state).get(&r.id).copied().unwrap_or(0)
         }
     }
@@ -257,6 +264,7 @@ pub(crate) fn at_id(at: Occasion) -> &'static str {
         Occasion::Stacked => "stacked",
         Occasion::Pass => "pass",
         Occasion::Defend => "defend",
+        Occasion::District => "district",
     }
 }
 
@@ -406,7 +414,12 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
         Outcome::ExtraAction {} => t!("glossary.do.extra_action"),
         Outcome::Spread { tag } => t!("glossary.do.spread", tag = tag.said()),
         Outcome::Amplify { n } => t!("glossary.do.amplify", n = n),
-        Outcome::Modify(Modifier::Output { bp }) => match owner {
+        Outcome::Modify(Modifier::Output { bp, res: Some(res) }) => t!(
+            "glossary.do.output_res",
+            res = res.name(),
+            pct = signed_pct(*bp as i64)
+        ),
+        Outcome::Modify(Modifier::Output { bp, res: None }) => match owner {
             Some(tag) => t!(
                 "glossary.do.output_of",
                 tag = tag.said(),
@@ -420,6 +433,10 @@ fn step_of(o: &Outcome, owner: Option<Tag>) -> String {
         Outcome::Modify(Modifier::Militia { bp }) => {
             t!("glossary.do.militia", pct = signed_pct(*bp as i64))
         }
+        Outcome::Modify(Modifier::Talent { bp }) => {
+            t!("glossary.do.talent", pct = signed_pct(*bp as i64))
+        }
+        Outcome::Switch(crate::data::sentence::Switch::Cohabit) => t!("glossary.do.cohabit"),
         o => t!("glossary.do.other", verb = o.spec().name),
     }
 }
@@ -570,8 +587,8 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
         },
         ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => {
             let tile = at == Occasion::Tile;
-            let (tags, when) = match x.meet {
-                Meet::Pair(a, b) => (
+            let (tags, when) = match &x.meet {
+                &Meet::Pair(a, b) => (
                     vec![a, b],
                     t!(
                         if tile {
@@ -591,9 +608,22 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                         "glossary.when.adjacent_same"
                     }),
                 ),
+                Meet::Cat(m) => (
+                    vec![m.tag],
+                    t!(
+                        "glossary.when.adjacent_cat",
+                        a = t!(&format!("cat.{}.name", m.cat)),
+                        b = m.tag.said()
+                    ),
+                ),
             };
             let when = if x.was_this {
                 when + &t!("glossary.when.was_this")
+            } else {
+                when
+            };
+            let when = if x.by_level {
+                when + &t!("glossary.when.by_level")
             } else {
                 when
             };
@@ -611,6 +641,33 @@ pub fn row_view(state: &GameState, r: &ReactionDef) -> RowView {
                     x.then.iter().map(|o| step_of(o, owner)).collect(),
                 )
             }
+        }
+        ReactionRow::District(p) => {
+            let when = t!("glossary.when.district", tag = given_name(&p.tag));
+            let when = if p.by_level {
+                when + &t!("glossary.when.by_level")
+            } else {
+                when
+            };
+            (
+                "meet",
+                Tag::named(&p.tag).into_iter().collect(),
+                when,
+                p.then
+                    .iter()
+                    .map(|o| match (o, &p.on) {
+                        (Outcome::Modify(Modifier::Output { bp, res: None }), Some(f)) => t!(
+                            "glossary.do.output_on",
+                            facility = crate::data::content()
+                                .facility(f)
+                                .map(|x| RefKind::Facility.mark(f, &x.name))
+                                .unwrap_or_default(),
+                            pct = signed_pct(*bp as i64)
+                        ),
+                        _ => step_of(o, None),
+                    })
+                    .collect(),
+            )
         }
         ReactionRow::Stacked(p) => (
             "stack",
@@ -773,6 +830,14 @@ pub fn defend_effects(p: &crate::data::DefendRow) -> Vec<String> {
     v
 }
 
+/// 给全街区的名字怎么念：和某个标签同名就是那个标签，否则是类别标签的名字。
+pub(crate) fn given_name(name: &str) -> String {
+    match Tag::named(name) {
+        Some(t) => t.said(),
+        None => t!(&format!("cat.{name}.name")),
+    }
+}
+
 /// 这一行和这个标签有没有关系：点了它，或者是“两边同一个标签”而它是归属类（城市里的行）。
 pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
     match &r.row {
@@ -781,11 +846,13 @@ pub(crate) fn mentions(r: &ReactionDef, tag: Tag) -> bool {
                 || r.card_reads().contains(&tag)
                 || (!r.dormant && Tag::card_of(&r.id) == Some(tag))
         }
-        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match x.meet {
-            Meet::Pair(a, b) => a == tag || b == tag,
+        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match &x.meet {
+            &Meet::Pair(a, b) => a == tag || b == tag,
             Meet::Any(SameTag::Same) => !tag.is_state(),
+            Meet::Cat(m) => m.tag == tag,
         },
         ReactionRow::Stacked(p) => p.tag == tag,
+        ReactionRow::District(p) => p.tag == tag.id(),
         ReactionRow::Pass(p) => {
             p.tag == tag
                 || p.give.is_some_and(|g| g.tag == tag)
@@ -1606,9 +1673,9 @@ pub fn facility_tags(def: &crate::data::FacilityDef) -> (Vec<Tag>, Vec<Tag>) {
     }
     for row in content().rows(Occasion::Adjacent).filter(|x| !x.dormant) {
         if let ReactionRow::Adjacent(x) = &row.row {
-            if let Meet::Pair(a, b) = x.meet {
-                if def.tags.contains(&a) {
-                    r.push(b);
+            if let Meet::Pair(a, b) = &x.meet {
+                if def.tags.contains(a) {
+                    r.push(*b);
                 }
             }
         }
@@ -1906,7 +1973,7 @@ mod tests {
                 .clone()
                 .unwrap();
             for (o, text) in x.then.iter().zip(&row.effects) {
-                if let Outcome::Modify(Modifier::Output { bp }) = o {
+                if let Outcome::Modify(Modifier::Output { bp, .. }) = o {
                     assert!(text.contains(&signed_pct(*bp as i64)), "{text}");
                 }
             }

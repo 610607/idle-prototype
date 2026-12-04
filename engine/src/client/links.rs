@@ -19,7 +19,7 @@ use crate::t;
 /// 带着一个标签的一样东西。
 #[derive(Serialize, Clone, Debug)]
 pub struct Carrier {
-    /// facility（建筑）/ plot（旧址地块）/ squad（队员、学说）/ foe（敌人带的）/ foe_gives（敌人会
+    /// facility（建筑）/ plot（旧址地块）/ district（街区定的政策）/ squad（队员、学说）/ foe（敌人带的）/ foe_gives（敌人会
     /// 挂给我方的）/ weather（这一局的气候给敌人的）。
     pub kind: &'static str,
     pub name: String,
@@ -353,8 +353,10 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
                 v
             }
         },
-        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match x.meet {
-            Meet::Pair(a, b) => pair(a, b),
+        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match &x.meet {
+            &Meet::Pair(a, b) => pair(a, b),
+            // 读类别标签的（住宅）：只看有没有给邻格这个标签的建筑。
+            Meet::Cat(m) => vec![tag_side(state, k, m.tag)],
             // 两边同一个标签（同格：建筑盖在曾经就是它的地块上）：有哪些旧址。
             Meet::Any(SameTag::Same) => vec![LinkSide {
                 tag: None,
@@ -368,6 +370,41 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
             }],
         },
         ReactionRow::Stacked(p) => vec![tag_side(state, k, p.tag)],
+        // 本街区：给全街区这个名字的。和某个标签同名的，就是带这个标签的建筑；否则是给它的政策
+        // （哪个街区定了它，它就在）。
+        ReactionRow::District(p) => match Tag::named(&p.tag) {
+            Some(t) => vec![tag_side(state, k, t)],
+            None => vec![LinkSide {
+                tag: None,
+                name: t!(
+                    "glossary.link.side_district",
+                    name = crate::client::glossary::given_name(&p.tag)
+                ),
+                who: content()
+                    .policies
+                    .iter()
+                    .filter(|x| {
+                        content()
+                            .def(&x.id)
+                            .is_some_and(|d| crate::mech::reactions::gives_district(d, &p.tag))
+                    })
+                    .map(|x| {
+                        let name = RefKind::Policy.mark(&x.id, &x.name);
+                        Carrier {
+                            kind: "district",
+                            name: name.clone(),
+                            term: None,
+                            detail: String::new(),
+                            line: name,
+                            now: state
+                                .cycle
+                                .districts()
+                                .any(|d| d.policy.as_deref() == Some(x.id.as_str())),
+                        }
+                    })
+                    .collect(),
+            }],
+        },
         // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。
         ReactionRow::Pass(p) => vec![tag_side(state, k, p.tag)],
         // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）。

@@ -40,7 +40,7 @@ export interface Ref {
   /** 格子：列、行。 */
   xy?: [number, number];
   /** 反应：场合。 */
-  at?: 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend';
+  at?: 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend' | 'district';
 }
 
 /** 句子的一段：纯文字，或提到了一样东西。一个句子字段 `x` 旁边的 `x_segs` 是它的分段表，
@@ -1389,7 +1389,7 @@ export interface TagDef {
 }
 
 /** 场合 of a reaction row (engine `data::Occasion`). */
-export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend';
+export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend' | 'district';
 
 /** One row of the reaction table on a card (engine `client/glossary.rs` `RowView`). */
 export interface GlossaryRow {

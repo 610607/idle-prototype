@@ -344,6 +344,9 @@ pub enum Space {
     Adjacent,
     Within(u8),
     Passing,
+    /// 本街区（`"district"`）：给的一方所在的街区（建筑：它那一格的街区）。读的是反应表里
+    /// “本街区”场合的行。
+    District,
 }
 
 /// 给对手：对面的队列，再向下几层（1：每个敌人）。

@@ -2462,6 +2462,7 @@ pub fn ledger(o: &mut String, e: &mut Engine) {
                         crate::data::Occasion::Tile
                             | crate::data::Occasion::Adjacent
                             | crate::data::Occasion::Stacked
+                            | crate::data::Occasion::District
                     ) {
                         if r.hits == 0 {
                             t!("cli.ledger.off", name = r.name)

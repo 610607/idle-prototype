@@ -214,12 +214,18 @@ pub enum Modifier {
     /// 出征时多揭开几格。
     Reveal { n: i32 },
     // 城市里（反应表的同格、相邻、叠到门槛的行）
-    /// 建筑产出的万分比。
-    Output { bp: i32 },
+    /// 建筑产出的万分比；写了 `res` 的只改这一种资源的产出（本街区的行）。
+    Output {
+        bp: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        res: Option<crate::data::Res>,
+    },
     /// 街区的信任。
     Trust { n: i32 },
     /// 街区民兵强度的万分比。
     Militia { bp: i32 },
+    /// 街区人才积累的万分比（本街区的行）。
+    Talent { bp: i32 },
 }
 
 /// 规则开关（`{"verb": "switch", "rule": …}`）：持有者在场就生效，由用到它的规则读。
@@ -243,6 +249,9 @@ pub enum Switch {
     SharedGarrison,
     /// 驻守时，所在街区更信任你。
     TrustGarrison,
+    // 街区（反应表本街区的行）
+    /// 共居：街区里挨着裂隙的民居不再降低信任，反而加（数在经济里，和裂隙邻接一起）。
+    Cohabit,
     // 路过（反应表的路过行）
     /// 中途入库：这一趟到这里为止拿到的战利品先存进仓库，后面输了也不折。
     Bank,

@@ -79,8 +79,8 @@ cargo run --profile fast --example eval -- timeline 0 --hours 48   # 单局逐�
 | 来源 | 加成 | 数字在哪 |
 |---|---|---|
 | 街区连片 | +`contiguity_output_bp` | `balance.json` |
-| 街区政策 | 按资源或按建筑 | 政策定义 |
-| 本街区的市集 | 按资源 | 建筑的 `district_bp` |
+| 街区政策 | 按资源或按建筑 | 政策给本街区的名字，数在 `reactions.json` 里 `"at": "district"` 的行（`market_day_scrap`、`night_watch_workshop`） |
+| 本街区的市集 | 按资源，按市集的等级放大 | `reactions.json` 的 `market_district` |
 | 旧址对口（建筑放在曾是同一种建筑的地块上） | +25% | `former_bonus_bp` |
 | 街区专精（正式街区里同类建筑 2 / 4 座；对口旧址上的算两座） | +10% / +25% | `reactions.json` 里 `"at": "stacked"` 的行 |
 
