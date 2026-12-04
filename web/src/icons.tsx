@@ -105,9 +105,12 @@ export function BoardIcon({ id, x, y, size, color, accent, solid }: { id: string
   const url = solid ? undefined : pngs[id];
   if (!p && !url) return null;
   const s = size / 16;
+  // 立体图标直接按棋盘坐标放，不套缩放：巡检按 image 自己的 x/y/宽高量棋子占地
+  if (url)
+    return <image href={url} x={x - size / 2} y={y - size / 2} width={size} height={size} preserveAspectRatio="none" pointerEvents="none" style={{ imageRendering: 'pixelated' }} />;
   return (
     <g transform={`translate(${x - size / 2} ${y - size / 2}) scale(${s})`} shapeRendering="crispEdges" pointerEvents="none">
-      {url ? <Png url={url} /> : p ? paths(p, color ?? 'currentColor', accent ?? '#e0b43c', solid) : null}
+      {p ? paths(p, color ?? 'currentColor', accent ?? '#e0b43c', solid) : null}
     </g>
   );
 }
