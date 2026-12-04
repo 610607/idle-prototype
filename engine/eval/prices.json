@@ -55,6 +55,13 @@
     "threat": 4,
     "surge_pct": 0.16
   },
+  "carriage": {
+    "kind": "equipment",
+    "mean": 0.0,
+    "best": 0.0,
+    "threat": 4,
+    "surge_pct": 0.16
+  },
   "cascade": {
     "kind": "doctrine",
     "mean": 0.0,

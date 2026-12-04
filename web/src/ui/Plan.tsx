@@ -143,6 +143,11 @@ export function PlanBar() {
               {onceLine?.node}
             </div>
             <DiagnosisLine d={once?.diagnosis} />
+            {once?.away?.map((a) => (
+              <div key={'away' + a.id} className={'small ' + (a.surges ? 'warn' : 'muted')}>
+                {tn(a.surges ? 'plan.away' : 'plan.away_none', { name: a.ref ? <RefChip r={a.ref} /> : a.name, tile: <TileLink r={a.tile_ref} tile={a.tile} />, n: a.surges })}
+              </div>
+            ))}
             {lp?.ok && lp.laps?.laps.length && !lp.wait ? (
               <div className="plan-loopline">
                 <span className="plan-tag small">{t('plan.loop')}</span>

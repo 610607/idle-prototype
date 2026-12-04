@@ -11,6 +11,7 @@ use crate::game::{deepest_owned, fightable};
 use crate::power;
 use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
+use idle_engine::data::defs::{cat, Gift, Toward};
 use idle_engine::data::{balance, Cond, Gambit, Target};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::operative;
@@ -45,6 +46,22 @@ const ENEMY_TARGETS: [Target; 4] = [
 
 /// Preview result: battles won, then ally HP left (thousandths, summed over battles).
 type Score = (usize, i64);
+
+/// What `march_buildings` does: a building comes into a squad (given what lets it march first,
+/// made first if need be), or one stands down.
+enum March {
+    In {
+        squad: u32,
+        building: u32,
+        slot: u16,
+        fit: Option<String>,
+        craft: bool,
+    },
+    Out {
+        squad: u32,
+        members: Vec<u32>,
+    },
+}
 
 /// The tiles a squad is tested on: those a route could fight on in the next two rings, then ring
 /// by ring outward until the squad as it stands loses one of them (or the map ends).
@@ -131,6 +148,7 @@ impl Bot {
             self.lineup(e);
             self.arrange(e);
             self.fit_riders(e);
+            self.march_buildings(e);
             self.equip(e);
         }
         if self.every(TACTICS_EVERY) {
@@ -165,7 +183,14 @@ impl Bot {
                 let travelling = st.cycle.squad(squad).is_some_and(|s| s.trip.is_some());
                 best.filter(|(s, _)| !travelling || s.0 > base.0)
             };
-            if let Some((_, ids)) = pick {
+            if let Some((_, mut ids)) = pick {
+                // Whoever in the lineup is not a person (a building marching with it) stays.
+                let st = &e.state;
+                ids.extend(
+                    st.cycle
+                        .members(squad)
+                        .filter(|m| st.cycle.operative(*m).is_none()),
+                );
                 let _ = self.act(
                     e,
                     &Command::SetSquad {
@@ -273,6 +298,141 @@ impl Bot {
         };
         if let Some((_, host, op)) = pick {
             let _ = self.act(e, &Command::Fit { host, op });
+        }
+    }
+
+    /// 建筑随队: a building of ours that can fight and has a gear slot (by interface) takes the
+    /// place of the member of a squad at home where the preview improves most, if it does anywhere,
+    /// once it carries something that lets it march (an item in the stash, or one a workshop of
+    /// ours can make now, that gives `cat::MOBILE` one level up). A building already in a squad at
+    /// home stands down when the preview is better without it.
+    fn march_buildings(&mut self, e: &mut Engine) {
+        let pick = {
+            let st = &e.state;
+            let cy = &st.cycle;
+            let c = idle_engine::data::content();
+            let lets_march = |item: &str| {
+                c.def(item).is_some_and(|d| {
+                    d.gives.iter().any(|g| {
+                        matches!(&g.give, Gift::Cat(t) if t == cat::MOBILE)
+                            && matches!(g.to, Toward::Up(r) if r.covers(1))
+                    })
+                })
+            };
+            let stashed = cy.inventory().find(|x| lets_march(x)).map(String::from);
+            let made = idle_engine::mech::stash::crafters(st)
+                .flat_map(|f| f.crafts.iter())
+                .find(|x| lets_march(&x.item) && cy.resources.covers(&x.cost))
+                .map(|x| x.item.clone());
+            let towers: Vec<&Operative> = cy
+                .owned_tiles()
+                .filter_map(|t| cy.building_entity(t))
+                .filter(|b| {
+                    c.def(&b.def)
+                        .is_some_and(|d| d.fighter.is_some() && d.gear_slots() > 0)
+                        && b.state.fighter.as_ref().is_some_and(|f| !f.down)
+                })
+                .collect();
+            let run = |members: &[UnitSpec], tiles: &[u16]| -> Score {
+                tiles.iter().fold((0, 0), |(w, l), t| {
+                    let s = power::sample(&routes::route_battle(st, members, *t, false), ring(*t));
+                    (w + s.won as usize, l + (s.left * 1000.0).round() as i64)
+                })
+            };
+            let mut best: Option<(Score, March)> = None;
+            for (squad, _, tiles) in squads(st) {
+                if cy.squad(squad).is_none_or(|s| s.trip.is_some()) {
+                    continue;
+                }
+                let lineup: Vec<&Operative> = cy.squad_fighters(squad).collect();
+                let specs: Vec<UnitSpec> = lineup.iter().map(|o| unit::fielded(cy, o)).collect();
+                let base = run(&specs, &tiles);
+                // One marching already: better without it?
+                for (k, o) in lineup.iter().enumerate() {
+                    if o.state.persona.is_some() {
+                        continue;
+                    }
+                    let mut without = specs.clone();
+                    without.remove(k);
+                    let sc = run(&without, &tiles);
+                    if sc > base && best.as_ref().is_none_or(|b| sc > b.0) {
+                        let members = lineup
+                            .iter()
+                            .filter(|x| x.id != o.id)
+                            .map(|x| x.id.0)
+                            .collect();
+                        best = Some((sc, March::Out { squad, members }));
+                    }
+                }
+                let Some(item) = stashed.clone().or_else(|| made.clone()) else {
+                    continue;
+                };
+                for b in &towers {
+                    let carries = cy.worn(b).map(|w| cy.def_of(w));
+                    let ready = carries.is_some_and(|x| lets_march(x));
+                    for (k, o) in lineup.iter().enumerate() {
+                        let Some(slot) = cy.cell(o) else {
+                            continue;
+                        };
+                        let mut trial = specs.clone();
+                        let mut u = unit::spec(cy, b);
+                        let (row, column) = query::row_column(slot);
+                        u.row = row;
+                        u.column = Some(column);
+                        trial[k] = u;
+                        let sc = run(&trial, &tiles);
+                        if sc > base && best.as_ref().is_none_or(|x| sc > x.0) {
+                            let fit = (!ready).then(|| item.clone());
+                            let craft = fit.is_some() && stashed.is_none();
+                            best = Some((
+                                sc,
+                                March::In {
+                                    squad,
+                                    building: b.id.0,
+                                    slot,
+                                    fit,
+                                    craft,
+                                },
+                            ));
+                        }
+                    }
+                }
+            }
+            best.map(|b| b.1)
+        };
+        match pick {
+            Some(March::Out { squad, members }) => {
+                let _ = self.act(e, &Command::SetSquad { squad, members });
+            }
+            Some(March::In {
+                squad,
+                building,
+                slot,
+                fit,
+                craft,
+            }) => {
+                if let Some(item) = fit {
+                    if craft && self.act(e, &Command::Craft { item: item.clone() }).is_err() {
+                        return;
+                    }
+                    let equip = Command::Equip {
+                        op: building,
+                        item: Some(item),
+                    };
+                    if self.act(e, &equip).is_err() {
+                        return;
+                    }
+                }
+                let _ = self.act(
+                    e,
+                    &Command::Arrange {
+                        squad,
+                        op: building,
+                        slot,
+                    },
+                );
+            }
+            None => {}
         }
     }
 

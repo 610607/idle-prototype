@@ -335,6 +335,25 @@ pub struct SortiePreview {
     /// 战报诊断 of the fight the trip stops at or loses (阶段 6).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diagnosis: Option<Diagnosis>,
+    /// 派塔：出门的这一趟里从格子的建筑位走的（原位留着），各自回来之前那一带会赶上几次来潮
+    /// （`preview::away_surges`）。没有就不输出。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub away: Vec<AwayView>,
+}
+
+/// 派塔：一座随队出门的建筑，原位在哪一格，它回来之前那一带赶上几次来潮。
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct AwayView {
+    pub id: u32,
+    /// 引用：它的种类。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<refs::Ref>,
+    pub name: String,
+    pub tile: u16,
+    /// 引用：原位那一格。
+    pub tile_ref: refs::Ref,
+    pub label: String,
+    pub surges: u32,
 }
 
 /// A tile another squad's route holds (`routes::locks`).
@@ -889,6 +908,22 @@ impl Engine {
             locks,
             laps: f.laps,
             diagnosis: None,
+            away: f
+                .away
+                .iter()
+                .map(|a| AwayView {
+                    id: a.id,
+                    r#ref: cy.fighter(a.id).and_then(|e| refs::of_def(&e.def)),
+                    name: cy
+                        .fighter(a.id)
+                        .map(|e| crate::mech::unit::name(e).render())
+                        .unwrap_or_default(),
+                    tile: a.tile,
+                    tile_ref: refs::of(RefKind::Tile, a.tile),
+                    label: board::label(a.tile),
+                    surges: a.surges,
+                })
+                .collect(),
         };
         let Some(trip) = f.trip else {
             return out;

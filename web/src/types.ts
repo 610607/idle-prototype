@@ -310,6 +310,24 @@ export type SpecialKind = 'landmark' | 'cache' | 'clue' | 'core';
 
 export type SurgeDirection = 'north' | 'east' | 'south' | 'west' | 'here';
 
+/** 不是人、能出战的我们的一样东西（能随队的建筑），引擎的 `UnitView`。 */
+export interface UnitView {
+  id: number;
+  ref?: Ref;
+  def: string;
+  name: string;
+  icon: string;
+  /** 站在哪一格（在小队里时是给它留着的原位）。 */
+  tile?: number;
+  squad?: number;
+  item?: string;
+  item_ref?: Ref;
+  /** 能摆进小队（有可出战块，标签里有“可行进”）。 */
+  marches: boolean;
+  health: HealthView;
+  given?: GivenView[];
+}
+
 export interface TileView {
   /** 引用：这一格；所在街区；上面的建筑；驻守的队员；曾经的用途（是建筑时）。 */
   ref?: Ref;
@@ -356,6 +374,8 @@ export interface TileView {
   links?: { near: number; near_ref?: Ref; category: string; category_ref?: Ref; pct: number }[];
   /** 钉子: auto layout leaves the building on this tile where it is. */
   pinned?: boolean;
+  /** 原位留着：这一格的建筑在小队里（`View.units` 里的编号）。 */
+  kept_for?: number;
   /** 有事要管：这一格眼下要玩家管的事（和待办条同一份来源）；没有时不写。 */
   matters?: MatterView[];
   /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */
@@ -828,6 +848,8 @@ export interface View {
   districts: DistrictView[];
   squads: SquadView[];
   operatives: OpView[];
+  /** 不是人、能出战的我们的东西（能随队的建筑）：小队里的，和格子上有装备槽的。 */
+  units?: UnitView[];
   /** Blocks marked optional are absent while their system is locked (see `locked`). */
   candidates?: CandidateView[];
   queue: number;
@@ -1220,6 +1242,8 @@ export interface ReactionHint {
 export interface SortiePreview {
   /** The order would be accepted. */
   ok: boolean;
+  /** 派塔：从格子的建筑位随队出门的，回来之前原址那一带赶上几次来潮。 */
+  away?: { id: number; ref?: Ref; name: string; tile: number; tile_ref: Ref; label: string; surges: number }[];
   error?: string;
   anchors: number[];
   repeat: boolean;

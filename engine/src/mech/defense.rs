@@ -70,10 +70,12 @@ pub(crate) fn fixture_unit(cy: &Cycle, i: u16) -> Option<UnitSpec> {
         support: true,
         ..Scene::bare()
     };
-    let unit = of_def(
-        &b.def,
-        Stand::new(format!("fac:{}", b.def), def_name(&b.def), scene),
-    );
+    let stand = Stand {
+        // What it carries gives it, wherever it stands.
+        below: crate::mech::carry::Rig::of(&cy.entities, b.id, None).below,
+        ..Stand::new(format!("fac:{}", b.def), def_name(&b.def), scene)
+    };
+    let unit = of_def(&b.def, stand);
     let hurt = b
         .state
         .fighter

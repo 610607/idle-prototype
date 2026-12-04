@@ -322,8 +322,8 @@ pub fn retire(state: &mut GameState, op_id: u32) -> ActResult {
     let (d, p) = (op.origin_district, op.origin_prof.clone());
     let name = op.name.clone();
     unassign(state, op_id);
-    // What they carried goes back to the stash.
-    state.cycle.unequip(op_id);
+    // What they carried goes back to the stash (off a squad and a garrison, nothing strands).
+    let _ = state.cycle.unequip(op_id);
     let id = state.cycle.roster.remove(pos);
     state.cycle.entities.remove(id).expect("roster entity");
     let note = match (d, p) {

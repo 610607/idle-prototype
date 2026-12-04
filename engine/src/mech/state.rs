@@ -1,7 +1,7 @@
 //! Game state. Everything here is saved; derived values (border, alerts, power) are recomputed.
 
 use crate::data::Resources;
-use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Store};
+use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Place, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
 use crate::mech::report::{BattleReport, Outcome};
@@ -61,7 +61,8 @@ pub struct Unlocks {
 /// 40: surge events keep battle diagnoses (never shipped on main: 41 came first).
 /// 41: the cycle records accumulated offline pause time for periodic rules.
 /// 42: both of the above (surge diagnoses on top of 41).
-pub const SAVE_VERSION: u32 = 46;
+/// 47: an entity that marched away from a building slot remembers it (`State::home`).
+pub const SAVE_VERSION: u32 = 47;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -346,6 +347,10 @@ pub struct State {
     /// 钉子: 自动摆放 leaves this building where it is (`mech::layout`); it travels with it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// 原位：从一格的建筑槽摆进小队的东西记着它从哪来。它在队里期间那个位置给它留着（别的放
+    /// 不进去，`Cycle::held`），撤下时回去（`Cycle::stand_down`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home: Option<Place>,
 }
 
 fn is_zero_u8(v: &u8) -> bool {

@@ -490,7 +490,151 @@ fn op_name(v: &View, id: u32) -> String {
         .iter()
         .find(|o| o.id == id)
         .map(|o| RefKind::Op.mark(o.id, &o.name))
+        .or_else(|| unit_of(v, id).map(|u| u.name.clone()))
         .unwrap_or_else(|| format!("#{id}"))
+}
+
+/// Something of ours that can fight and is not a person (`View::units`), by entity number.
+fn unit_of(v: &View, id: u32) -> Option<&crate::client::view::UnitView> {
+    v.units.iter().find(|u| u.id == id)
+}
+
+/// 随队的建筑: each one, where it stands (in a squad, its place kept; or on its tile), its health,
+/// what it carries and whether it can march.
+fn unit_lines(o: &mut String, v: &View) {
+    for u in &v.units {
+        let at = match (
+            u.squad.and_then(|s| v.squads.iter().find(|x| x.id == s)),
+            u.tile,
+        ) {
+            (Some(s), Some(t)) => t!(
+                "cli.unit.in_squad_kept",
+                squad = s.name,
+                tile = board::said(t)
+            ),
+            (Some(s), None) => t!("cli.unit.in_squad", squad = s.name),
+            (None, Some(t)) => t!("cli.unit.on_tile", tile = board::said(t)),
+            (None, None) => String::new(),
+        };
+        let item = match &u.item_ref {
+            Some(r) => t!("cli.unit.item", item = r.name),
+            None => t!("cli.unit.no_item"),
+        };
+        let h = &u.health;
+        let hp = if h.down {
+            t!("cli.unit.down")
+        } else {
+            t!("cli.unit.hp", hp = h.hp, max = h.max)
+        };
+        let marches = t!(if u.marches {
+            "cli.unit.marches"
+        } else {
+            "cli.unit.stays"
+        });
+        line(
+            o,
+            t!(
+                "cli.unit.line",
+                name = u.name,
+                id = u.id,
+                at = at,
+                hp = hp,
+                item = item,
+                marches = marches
+            ),
+        );
+        if !u.given.is_empty() {
+            line(o, t!("cli.unit.given", list = given_text(&u.given)));
+        }
+    }
+}
+
+/// 随队的建筑 in the menu: what it can carry from the stash (only one standing on its tile:
+/// the slot cannot change out with a squad), taking it off, coming into a squad at home (the first
+/// free place, or the last member's when it is full) and standing down from one.
+fn unit_items(v: &View, m: &mut Vec<Item>) {
+    let size = crate::data::balance().squad_size;
+    for u in &v.units {
+        if u.squad.is_none() && v.shows(System::Equipment) {
+            match &u.item_ref {
+                None => {
+                    for x in v.inventory.iter() {
+                        m.push(Item {
+                            label: t!("cli.menu.equip", op = u.name, item = x.name, desc = x.desc),
+                            cmd: Command::Equip {
+                                op: u.id,
+                                item: Some(x.id.clone()),
+                            },
+                        });
+                    }
+                }
+                Some(r) => m.push(Item {
+                    label: t!("cli.menu.unit_unequip", name = u.name, item = r.name),
+                    cmd: Command::Equip {
+                        op: u.id,
+                        item: None,
+                    },
+                }),
+            }
+        }
+        if !v.shows(System::Squad) || u.health.down {
+            continue;
+        }
+        match u.squad.and_then(|s| v.squads.iter().find(|x| x.id == s)) {
+            Some(s) => {
+                let members: Vec<u32> = s.members.iter().copied().filter(|x| *x != u.id).collect();
+                m.push(Item {
+                    label: t!("cli.menu.unit_out", name = u.name, squad = s.name),
+                    cmd: Command::SetSquad {
+                        squad: s.id,
+                        members,
+                    },
+                });
+            }
+            None if u.marches => {
+                for s in v.squads.iter().filter(|s| s.running.is_none()) {
+                    let free = (0..s.cells.len()).find(|k| s.cells[*k].is_none());
+                    let (slot, label) = match free.filter(|_| s.members.len() < size) {
+                        Some(k) => (
+                            k,
+                            t!(
+                                "cli.menu.unit_in",
+                                name = u.name,
+                                squad = s.name,
+                                row = t!(if k % 2 == 0 { "row.front" } else { "row.back" }),
+                                col = k / 2 + 1
+                            ),
+                        ),
+                        None => {
+                            let Some(k) = (0..s.cells.len()).rev().find(|k| s.cells[*k].is_some())
+                            else {
+                                continue;
+                            };
+                            let other = op_name(v, s.cells[k].unwrap());
+                            (
+                                k,
+                                t!(
+                                    "cli.menu.unit_in_for",
+                                    name = u.name,
+                                    squad = s.name,
+                                    other = other
+                                ),
+                            )
+                        }
+                    };
+                    m.push(Item {
+                        label,
+                        cmd: Command::Arrange {
+                            squad: s.id,
+                            op: u.id,
+                            slot: slot as u16,
+                        },
+                    });
+                }
+            }
+            None => {}
+        }
+    }
 }
 
 /// 别处给的（`mech::carry`）：每一样和它从哪来。
@@ -2119,6 +2263,16 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             t!("cli.board.raised", list = raised.join(&t!("cli.sep.comma"))),
         );
     }
+    // 随队的建筑: buildings that can march with a squad (or could, carrying the right thing).
+    unit_lines(&mut o, &v);
+    // 原位留着: tiles kept for a building out with a squad.
+    for x in v.tiles.iter().filter(|x| x.kept_for.is_some()) {
+        let name = x.kept_for.map(|id| op_name(&v, id)).unwrap_or_default();
+        line(
+            &mut o,
+            t!("cli.board.kept", tile = board::said(x.i), name = name),
+        );
+    }
     // 钉子: the buildings 自动摆放 leaves where they are.
     let pinned: Vec<String> = v
         .tiles
@@ -3331,6 +3485,19 @@ fn net_line(s: &crate::client::view::SquadView, per_min: bool) -> Option<String>
 /// station, and the reactions each fight is expected to set off (unknown ones only as unknown).
 fn pass_text(p: &SortiePreview) -> String {
     let mut out = String::new();
+    // 派塔: a building leaving its place misses the surges there until it is back.
+    for a in &p.away {
+        out += &t!(
+            if a.surges == 0 {
+                "cli.route.away_none"
+            } else {
+                "cli.route.away"
+            },
+            name = a.name,
+            tile = a.label,
+            n = a.surges
+        );
+    }
     let passed: Vec<String> = p
         .steps
         .iter()
@@ -4199,6 +4366,8 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     if v.shows(System::Equipment) {
         fit_items(&v, &mut m);
     }
+    // 随队的建筑: carrying what lets it march, coming into a squad, standing down.
+    unit_items(&v, &mut m);
     // The chapter is over: the way on to a formal run comes first.
     if v.chapter_end.is_some() {
         let map = e

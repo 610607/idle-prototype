@@ -582,7 +582,7 @@ mod tests {
                             continue;
                         };
                         let it = copy.cycle.stash(item);
-                        assert!(copy.cycle.equip(op, Some(it)));
+                        assert!(copy.cycle.equip(op, Some(it)).is_ok());
                         let p2: Vec<UnitSpec> = copy
                             .cycle
                             .squad_fighters(sq.id)

@@ -87,7 +87,9 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {claim ? <ClaimBlock t={t} /> : null}
         {t.alert && shows(view, 'counter') ? <AlertBlock t={t} /> : null}
         {enemies ? <EnemyBlock t={t} /> : null}
+        {t.kept_for != null ? <KeptBlock t={t} /> : null}
         {build ? <BuildBlock t={t} /> : null}
+        <UnitBlock tile={t.i} />
         {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
         {defense ? (
           <DefenseBlock t={t} />
@@ -117,6 +119,55 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         </details>
       </div>
     </section>
+  );
+}
+
+/** 原位留着: the building of this tile marches with a squad; nothing else goes here meanwhile. */
+function KeptBlock({ t }: { t: TileView }) {
+  const { view } = useCtx();
+  const u = view.units?.find((x) => x.id === t.kept_for);
+  const s = u?.squad != null ? view.squads.find((x) => x.id === u.squad) : undefined;
+  return (
+    <Section title={tr('tile.unit.kept_title')} icon="route">
+      <p className="small" style={{ margin: 0 }}>
+        {tr('tile.unit.kept', { name: u?.name ?? '', squad: s?.name ?? '' })}
+      </p>
+    </Section>
+  );
+}
+
+/** 装备槽 of the building on this tile when it can fight and has one: what it carries, what the
+ *  store could put on it, and whether it can march with a squad (the team page puts it in). */
+function UnitBlock({ tile }: { tile: number }) {
+  const { view, run } = useCtx();
+  const u = view.units?.find((x) => x.tile === tile && x.squad == null);
+  if (!u || !view.inventory) return null;
+  const items = [...new Map(view.inventory.map((x) => [x.id, x])).values()];
+  return (
+    <Section title={tr('tile.unit.title', { name: u.name })} icon="equip">
+      <div className="col" style={{ gap: 6 }}>
+        <div className="row wrap small" style={{ gap: 6 }}>
+          <span>{u.item_ref ? tr('tile.unit.carries', { item: u.item_ref.name }) : tr('tile.unit.empty')}</span>
+          <span className={'chip' + (u.marches ? ' good' : '')}>{tr(u.marches ? 'tile.unit.marches' : 'tile.unit.stays')}</span>
+        </div>
+        {u.item ? (
+          <button className="btn small" onClick={() => run({ cmd: 'equip', op: u.id, item: null }, tr('tile.unit.removed', { name: u.name }))}>
+            {tr('tile.unit.remove')}
+          </button>
+        ) : (
+          <div className="row wrap" style={{ gap: 4 }}>
+            {items.map((it) => (
+              <button key={it.id} className="btn small" title={it.desc} onClick={() => run({ cmd: 'equip', op: u.id, item: it.id }, tr('tile.unit.fitted', { name: u.name, item: it.name }))}>
+                <Icon id={it.icon} size={16} />
+                {it.name}
+              </button>
+            ))}
+            {!items.length ? <span className="tiny faint">{tr('tile.unit.none')}</span> : null}
+          </div>
+        )}
+        {u.marches ? <span className="tiny faint">{tr('tile.unit.hint')}</span> : null}
+      </div>
+    </Section>
   );
 }
 
