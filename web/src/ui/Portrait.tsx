@@ -10,7 +10,11 @@ const recipes: Record<string, string> = {
   'technician': 'human-technician',
   'combat_sapper': 'human-sapper',
   'echo_body': 'echo-occultist',
-  'old_postman': 'mist-postman'
+  'old_postman': 'mist-postman',
+  'mist_walker': 'mist-walker',
+  'glass_gardener': 'glass-gardener',
+  'fog_man': 'fog-man',
+  'operator': 'operator'
 };
 const art = import.meta.glob('../../../art/out/portraits/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 

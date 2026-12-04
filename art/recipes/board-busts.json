@@ -134,6 +134,217 @@
       "yaw": 14
     },
     {
+      "id": "foe-signal-ghost",
+      "rig": "orb",
+      "parts": [
+        "body-wisp",
+        "face-eye",
+        "fx-sparks"
+      ],
+      "slots": {
+        "1": "skin-echo",
+        "2": "ink",
+        "3": "steel",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "foe-cable-parasite",
+      "rig": "orb",
+      "parts": [
+        "body-tendril",
+        "face-eye"
+      ],
+      "slots": {
+        "1": "rust",
+        "2": "steel",
+        "3": "brass",
+        "6": "glow-amber"
+      }
+    },
+    {
+      "id": "foe-brass-guard",
+      "rig": "person",
+      "parts": [
+        "body-clockwork",
+        "face-clockwork",
+        "outfit-vanguard",
+        "head-riot-helmet"
+      ],
+      "slots": {
+        "1": "brass",
+        "2": "cloth-wine",
+        "3": "brass",
+        "4": "brass",
+        "5": "hair-black",
+        "6": "glow-amber"
+      }
+    },
+    {
+      "id": "foe-clock-crow",
+      "rig": "beast",
+      "parts": [
+        "body-bird"
+      ],
+      "slots": {
+        "1": "cloth-indigo",
+        "2": "brass",
+        "3": "brass",
+        "6": "glow-amber"
+      },
+      "yaw": 55
+    },
+    {
+      "id": "foe-page-golem",
+      "rig": "person",
+      "parts": [
+        "body-clockwork",
+        "face-clockwork",
+        "outfit-coat"
+      ],
+      "slots": {
+        "1": "plaster",
+        "2": "plaster",
+        "3": "wood",
+        "4": "plaster",
+        "5": "hair-black",
+        "6": "glow-violet"
+      }
+    },
+    {
+      "id": "foe-ink-etcher",
+      "rig": "orb",
+      "parts": [
+        "body-tendril",
+        "face-eye"
+      ],
+      "slots": {
+        "1": "cloth-black",
+        "2": "cloth-indigo",
+        "3": "steel",
+        "6": "glow-violet"
+      }
+    },
+    {
+      "id": "foe-gate-guard",
+      "rig": "person",
+      "parts": [
+        "body-clockwork",
+        "face-clockwork",
+        "outfit-vanguard",
+        "head-peaked-cap"
+      ],
+      "slots": {
+        "1": "steel",
+        "2": "cloth-indigo",
+        "3": "steel",
+        "4": "steel",
+        "5": "hair-black",
+        "6": "glow-red"
+      }
+    },
+    {
+      "id": "foe-rift-observer",
+      "rig": "orb",
+      "parts": [
+        "body-wisp",
+        "face-eye",
+        "head-crown"
+      ],
+      "slots": {
+        "1": "cloth-indigo",
+        "2": "ink",
+        "3": "steel",
+        "6": "glow-violet"
+      }
+    },
+    {
+      "id": "foe-mist-crawler",
+      "rig": "orb",
+      "parts": [
+        "body-tendril",
+        "face-eye"
+      ],
+      "slots": {
+        "1": "skin-mist",
+        "2": "fur-grey",
+        "3": "steel",
+        "6": "glow-teal"
+      }
+    },
+    {
+      "id": "foe-refract-moth",
+      "rig": "orb",
+      "parts": [
+        "body-wisp",
+        "fx-wings",
+        "face-eye"
+      ],
+      "slots": {
+        "1": "skin-crystal",
+        "2": "glass",
+        "3": "steel",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "foe-glass-thorn",
+      "rig": "person",
+      "parts": [
+        "body-crystal",
+        "face-glow",
+        "outfit-vanguard"
+      ],
+      "slots": {
+        "1": "glass",
+        "2": "cloth-indigo",
+        "3": "glass",
+        "4": "skin-crystal",
+        "5": "hair-black",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "foe-spore-resonator",
+      "rig": "orb",
+      "parts": [
+        "body-spore"
+      ],
+      "slots": {
+        "1": "cloth-olive",
+        "2": "cloth-teal",
+        "3": "steel",
+        "6": "glow-teal"
+      }
+    },
+    {
+      "id": "foe-refraction-heart",
+      "rig": "orb",
+      "parts": [
+        "body-core"
+      ],
+      "slots": {
+        "1": "glass",
+        "2": "brass",
+        "3": "skin-crystal",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "foe-mist-heart",
+      "rig": "orb",
+      "parts": [
+        "body-spore",
+        "head-crown"
+      ],
+      "slots": {
+        "1": "skin-mist",
+        "2": "cloth-teal",
+        "3": "steel",
+        "6": "glow-teal"
+      }
+    },
+    {
       "id": "squad-human-vanguard",
       "rig": "person",
       "parts": [
@@ -282,6 +493,80 @@
         "6": "glow-teal"
       },
       "offset": -1
+    },
+    {
+      "id": "squad-mist-walker",
+      "rig": "person",
+      "parts": [
+        "body-mist",
+        "face-glow",
+        "outfit-striker",
+        "head-hood"
+      ],
+      "slots": {
+        "1": "cloth-black",
+        "2": "cloth-teal",
+        "3": "steel",
+        "4": "skin-mist",
+        "5": "hair-black",
+        "6": "glow-teal"
+      },
+      "offset": -1
+    },
+    {
+      "id": "squad-glass-gardener",
+      "rig": "person",
+      "parts": [
+        "body-crystal",
+        "face-glow",
+        "outfit-technician"
+      ],
+      "slots": {
+        "1": "cloth-olive",
+        "2": "cloth-white",
+        "3": "glass",
+        "4": "skin-crystal",
+        "5": "hair-black",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "squad-fog-man",
+      "rig": "person",
+      "parts": [
+        "body-human",
+        "face-plain",
+        "outfit-coat",
+        "head-hood",
+        "gear-respirator"
+      ],
+      "slots": {
+        "1": "cloth-indigo",
+        "2": "cloth-white",
+        "3": "brass",
+        "4": "skin-tan",
+        "5": "hair-black",
+        "6": "glow-teal"
+      }
+    },
+    {
+      "id": "squad-operator",
+      "rig": "person",
+      "parts": [
+        "body-human",
+        "face-plain",
+        "hair-bun",
+        "outfit-coat",
+        "gear-antenna"
+      ],
+      "slots": {
+        "1": "cloth-wine",
+        "2": "cloth-white",
+        "3": "brass",
+        "4": "skin-dark",
+        "5": "hair-black",
+        "6": "hair-black"
+      }
     }
   ]
 }

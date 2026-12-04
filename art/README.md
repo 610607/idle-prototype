@@ -18,6 +18,7 @@ node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tm
 | `portraits` | 48×48 | 侧转 28°、俯视 6° | 队员和敌人头像 |
 | `buildings` | 32×32 | 侧转 38°、俯视 30° | 地图格（一格 32）和建筑列表 |
 | `reactions` | 16×16 | 侧转 18°、俯视 18–30° | 反应图标，和现有 16×16 图标同尺寸 |
+| `icons` | 16×16 | 侧转 24°、俯视 20° | 翻新的界面图标（外形沿用旧图标），配方 id 就是图标 id；出图后拷到 `web/src/assets/icons/`；第二批的部件由 `tools/icons-batch2.py` 生成 |
 
 ## 头像纸娃娃（`parts/person`、`parts/beast`、`parts/orb`）
 

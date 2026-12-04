@@ -340,6 +340,80 @@
         "6": "glow-red"
       },
       "yaw": 14
+    },
+    {
+      "id": "mist-walker",
+      "rig": "person",
+      "parts": [
+        "body-mist",
+        "face-glow",
+        "outfit-striker",
+        "head-hood"
+      ],
+      "slots": {
+        "1": "cloth-black",
+        "2": "cloth-teal",
+        "3": "steel",
+        "4": "skin-mist",
+        "5": "hair-black",
+        "6": "glow-teal"
+      },
+      "offset": -1
+    },
+    {
+      "id": "glass-gardener",
+      "rig": "person",
+      "parts": [
+        "body-crystal",
+        "face-glow",
+        "outfit-technician"
+      ],
+      "slots": {
+        "1": "cloth-olive",
+        "2": "cloth-white",
+        "3": "glass",
+        "4": "skin-crystal",
+        "5": "hair-black",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "fog-man",
+      "rig": "person",
+      "parts": [
+        "body-human",
+        "face-plain",
+        "outfit-coat",
+        "head-hood",
+        "gear-respirator"
+      ],
+      "slots": {
+        "1": "cloth-indigo",
+        "2": "cloth-white",
+        "3": "brass",
+        "4": "skin-tan",
+        "5": "hair-black",
+        "6": "glow-teal"
+      }
+    },
+    {
+      "id": "operator",
+      "rig": "person",
+      "parts": [
+        "body-human",
+        "face-plain",
+        "hair-bun",
+        "outfit-coat",
+        "gear-antenna"
+      ],
+      "slots": {
+        "1": "cloth-wine",
+        "2": "cloth-white",
+        "3": "brass",
+        "4": "skin-dark",
+        "5": "hair-black",
+        "6": "hair-black"
+      }
     }
   ]
 }

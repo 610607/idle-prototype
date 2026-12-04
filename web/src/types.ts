@@ -716,6 +716,8 @@ export interface GameEvent {
   id: number;
   t: number;
   kind: string;
+  /** 记下的文字的 key：这一条是什么时刻（网页按它查爽点级别，`ui/payoff.ts`）。 */
+  key: string;
   text: string;
   tile?: number;
   op?: number;

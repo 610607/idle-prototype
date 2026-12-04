@@ -930,6 +930,39 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   85% { opacity: 1; transform: none; }
   100% { opacity: 0; transform: translateY(-8px); }
 }
+/* 爽点演出（Fx.tsx，按 payoff.ts 的级别分档）：硬边、按步进动，不做模糊和渐变。
+   一档：落点格子上炸开一圈等轴菱形；二档：圈更大、迸火星、棋盘一震；三档：再加全屏一刻的朱印。 */
+.banner.big { border-color: var(--seal-shadow); border-left-color: var(--seal); animation-name: banner-big; }
+.banner.big .banner-text { font-size: 20px; }
+@keyframes banner-big {
+  0% { transform: translateY(-14px) scale(1.08); opacity: 0; }
+  6% { transform: none; opacity: 1; box-shadow: 0 0 0 4px var(--seal), 0 4px 0 rgba(0, 0, 0, 0.4); }
+  12% { box-shadow: 0 0 0 2px var(--bone), 0 4px 0 rgba(0, 0, 0, 0.4); }
+  24% { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4); }
+  85% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+.fx-ring { position: fixed; left: 0; top: 0; width: 44px; height: 44px; will-change: transform; }
+.fx-ring::before {
+  content: ''; position: absolute; inset: 0; border: 3px solid var(--bone-hi);
+  box-shadow: 0 0 0 2px var(--sunk), inset 0 0 0 2px var(--sunk); transform: scaleY(0.5) rotate(45deg);
+}
+.fx-ring.t2::before { border-color: var(--hazard); border-width: 4px; }
+.fx-ring.t3::before { border-color: var(--seal-hi); border-width: 5px; }
+.fx-spark { position: fixed; left: 0; top: 0; width: 4px; height: 4px; background: var(--hazard-lit); box-shadow: 0 0 0 1px var(--sunk); will-change: transform; }
+.fx-moment {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: rgba(11, 9, 16, 0.42); pointer-events: none;
+}
+.fx-seal {
+  width: 64px; height: 64px; background: var(--seal); box-shadow: inset 0 0 0 4px var(--seal-shadow), inset 0 0 0 7px var(--seal-hi), 0 4px 0 var(--sunk);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 4px 8px, 4px 4px, 8px 4px);
+}
+.fx-moment-text {
+  max-width: min(86vw, 520px); padding: 8px 16px; text-align: center; font-family: var(--font-head); font-size: 22px; letter-spacing: 0.08em;
+  color: var(--seal-ink); background: var(--panel-2); border: 1px solid var(--seal-shadow); border-left: 6px solid var(--seal); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
+}
+@media (max-width: 900px) { .fx-moment-text { font-size: 17px; } }
 /* phones: one notice at a time (the latest), so the map above the dock stays readable */
 @media (max-width: 900px) {
   .notice-area > :not(:last-child), .banner-sub { display: none; }

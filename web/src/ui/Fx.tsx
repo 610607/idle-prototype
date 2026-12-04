@@ -6,14 +6,17 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { Icon } from '../icons';
 import { notify, noticeStore } from './layers';
 
-export type BannerTone = 'unlock' | 'good' | 'info';
+export type BannerTone = 'unlock' | 'good' | 'info' | 'big';
 
 export type FxEvent =
   | { kind: 'fly'; tile: number; items: { res: string; n: number }[] }
   | { kind: 'banner'; text: string; sub?: string; icon: string; tone: BannerTone }
   /** A reaction on a tile: its name (as on its card) and, short, what it did; `tag` colours it. */
   /** `amount`: the damage it dealt (its `effect` words it), summed when the same one goes off again. */
-  | { kind: 'reaction'; tile: number; name: string; effect?: string; amount?: number; tag?: string };
+  | { kind: 'reaction'; tile: number; name: string; effect?: string; amount?: number; tag?: string }
+  /** 爽点演出（`payoff.ts` 的级别）：1 小，落点那一格炸开一圈；2 大，再迸火星、棋盘一震；
+   *  3 巨大，再加全屏一刻（朱印盖下、事件的话压在印旁）。没有落点的一、二档只靠横幅。 */
+  | { kind: 'moment'; tier: 1 | 2 | 3; tile?: number; text?: string; icon?: string };
 
 type Listener = (e: FxEvent) => void;
 const listeners = new Set<Listener>();
@@ -49,6 +52,85 @@ function land(res: string, n: number) {
 }
 
 const FLY_MS = 820;
+/** 演出各档的时长（毫秒）。 */
+const RING_MS = [0, 620, 820, 980] as const;
+const SPARK_MS = 640;
+const SHAKE_MS = 260;
+const MOMENT_MS = 1700;
+/** 全屏一刻正在演时，后到的三档只留横幅，不叠第二个印。 */
+let momentUntil = 0;
+
+/** 一格上炸开一圈（一档起），二档起再迸火星。 */
+function burst(host: HTMLElement, at: { x: number; y: number }, tier: 1 | 2 | 3) {
+  const ring = document.createElement('div');
+  ring.className = 'fx-ring t' + tier;
+  ring.style.left = `${at.x}px`;
+  ring.style.top = `${at.y}px`;
+  host.appendChild(ring);
+  const grow = 1.4 + tier * 0.7;
+  ring.animate(
+    [
+      { transform: 'translate(-50%, -50%) scale(0.3)', opacity: 1 },
+      { transform: `translate(-50%, -50%) scale(${grow})`, opacity: 0 },
+    ],
+    { duration: RING_MS[tier], easing: 'steps(6, end)', fill: 'both' },
+  ).onfinish = () => ring.remove();
+  if (tier < 2) return;
+  const n = tier === 3 ? 12 : 8;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + 0.3;
+    const r = 26 + tier * 12 + (k % 3) * 6;
+    const sp = document.createElement('div');
+    sp.className = 'fx-spark';
+    sp.style.left = `${at.x}px`;
+    sp.style.top = `${at.y}px`;
+    host.appendChild(sp);
+    sp.animate(
+      [
+        { transform: 'translate(-50%, -50%)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.round(Math.cos(a) * r)}px), calc(-50% + ${Math.round(Math.sin(a) * r * 0.6)}px))`, opacity: 0 },
+      ],
+      { duration: SPARK_MS, easing: 'steps(5, end)', fill: 'both' },
+    ).onfinish = () => sp.remove();
+  }
+}
+
+/** 棋盘一震（二档起）：只挪画面，不动布局。 */
+function shake(tier: 2 | 3) {
+  const board = document.querySelector<HTMLElement>('.board-frame');
+  if (!board) return;
+  const d = tier === 3 ? 4 : 2;
+  board.animate(
+    [{ transform: 'none' }, { transform: `translate(${d}px, 0)` }, { transform: `translate(-${d}px, ${d / 2}px)` }, { transform: `translate(${d / 2}px, -${d / 2}px)` }, { transform: 'none' }],
+    { duration: SHAKE_MS, easing: 'steps(4, end)' },
+  );
+}
+
+/** 全屏一刻（三档）：压暗一下，朱印盖下，事件的话在印下面。不接点击，到时自己散。 */
+function stamp(host: HTMLElement, text?: string) {
+  const el = document.createElement('div');
+  el.className = 'fx-moment';
+  const seal = document.createElement('div');
+  seal.className = 'fx-seal';
+  el.appendChild(seal);
+  if (text) {
+    const line = document.createElement('div');
+    line.className = 'fx-moment-text';
+    line.textContent = text;
+    el.appendChild(line);
+  }
+  host.appendChild(el);
+  seal.animate(
+    [
+      { transform: 'scale(2.4) rotate(-8deg)', opacity: 0 },
+      { transform: 'scale(0.92) rotate(-8deg)', opacity: 1, offset: 0.16 },
+      { transform: 'scale(1) rotate(-8deg)', opacity: 1, offset: 0.22 },
+      { transform: 'scale(1) rotate(-8deg)', opacity: 1 },
+    ],
+    { duration: MOMENT_MS, easing: 'steps(8, end)', fill: 'both' },
+  );
+  el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: MOMENT_MS, fill: 'both' }).onfinish = () => el.remove();
+}
 
 /** Loot flying home. Banners go to the notice area (`notify` in layers.ts), not here. */
 export function FxLayer() {
@@ -57,6 +139,23 @@ export function FxLayer() {
   useEffect(() => {
     const on: Listener = (e) => {
       if (e.kind === 'reaction') return;
+      if (e.kind === 'moment') {
+        const host = layer.current;
+        const big = e.tier === 3 && Date.now() >= momentUntil;
+        // 动画关着：只留横幅，三档的话也走横幅。
+        if (!host || reducedMotion()) {
+          if (e.tier === 3 && e.text) notify({ kind: 'banner', text: e.text, icon: e.icon ?? 'star', tone: 'big' });
+          return;
+        }
+        const at = e.tile !== undefined ? tilePoint(e.tile) : null;
+        if (at) burst(host, at, e.tier);
+        if (e.tier >= 2) shake(e.tier as 2 | 3);
+        if (big) {
+          momentUntil = Date.now() + MOMENT_MS;
+          stamp(host, e.text);
+        } else if (e.tier === 3 && e.text) notify({ kind: 'banner', text: e.text, icon: e.icon ?? 'star', tone: 'big' });
+        return;
+      }
       if (e.kind === 'banner') {
         notify({ kind: 'banner', text: e.text, sub: e.sub, icon: e.icon, tone: e.tone });
         return;

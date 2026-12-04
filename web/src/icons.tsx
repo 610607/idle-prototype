@@ -9,6 +9,11 @@
 import paletteTxt from '../../icons/palette.txt?raw';
 
 const raw = import.meta.glob('../../icons/pixel/*.txt', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+// 按界城立体像素翻新过的图标（docs/art-style.md 第八节）：同名的 PNG 在 assets/icons/ 里就用它，
+// 没有的仍画 icons/pixel/ 的旧图。剪影（`solid`）只能用旧图的像素格。
+const art3d = import.meta.glob('./assets/icons/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const pngs: Record<string, string> = {};
+for (const [path, url] of Object.entries(art3d)) pngs[path.split('/').pop()!.replace(/\.png$/, '')] = url;
 
 const palette: Record<string, string> = {};
 for (const line of paletteTxt.split('\n')) {
@@ -44,7 +49,12 @@ for (const [path, txt] of Object.entries(raw)) {
 }
 
 export function hasIcon(id: string): boolean {
-  return id in icons;
+  return id in icons || id in pngs;
+}
+
+/** 翻新过的图标：一张 16×16 的 PNG，在 16×16 的坐标里铺满。 */
+function Png({ url }: { url: string }) {
+  return <image href={url} x={0} y={0} width={16} height={16} preserveAspectRatio="none" style={{ imageRendering: 'pixelated' }} />;
 }
 
 function get(id: string): Px | undefined {
@@ -83,7 +93,7 @@ export function Icon({ id, size = 16, title, className }: { id: string; size?: n
       role={title ? 'img' : undefined}
     >
       {title ? <title>{title}</title> : null}
-      {p ? paths(p, 'currentColor', 'var(--px-accent, #e0b43c)') : null}
+      {pngs[id] ? <Png url={pngs[id]} /> : p ? paths(p, 'currentColor', 'var(--px-accent, #e0b43c)') : null}
     </svg>
   );
 }
@@ -92,11 +102,15 @@ export function Icon({ id, size = 16, title, className }: { id: string; size?: n
  *  monochrome glyphs; `solid` draws a one-colour silhouette. */
 export function BoardIcon({ id, x, y, size, color, accent, solid }: { id: string; x: number; y: number; size: number; color?: string; accent?: string; solid?: string }) {
   const p = get(id);
-  if (!p) return null;
+  const url = solid ? undefined : pngs[id];
+  if (!p && !url) return null;
   const s = size / 16;
+  // 立体图标直接按棋盘坐标放，不套缩放：巡检按 image 自己的 x/y/宽高量棋子占地
+  if (url)
+    return <image href={url} x={x - size / 2} y={y - size / 2} width={size} height={size} preserveAspectRatio="none" pointerEvents="none" style={{ imageRendering: 'pixelated' }} />;
   return (
     <g transform={`translate(${x - size / 2} ${y - size / 2}) scale(${s})`} shapeRendering="crispEdges" pointerEvents="none">
-      {paths(p, color ?? 'currentColor', accent ?? '#e0b43c', solid)}
+      {p ? paths(p, color ?? 'currentColor', accent ?? '#e0b43c', solid) : null}
     </g>
   );
 }
