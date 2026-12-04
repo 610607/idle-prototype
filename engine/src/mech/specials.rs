@@ -21,9 +21,6 @@ pub fn progress(state: &GameState, id: &str) -> (i32, i32) {
 }
 
 fn arrive(state: &mut GameState, _: &Frame, _: i64) {
-    if state.tide_log.is_some() {
-        return;
-    }
     let c = content();
     for s in &c.specials {
         let (have, need) = progress(state, &s.id);

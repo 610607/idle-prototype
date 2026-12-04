@@ -205,7 +205,6 @@ pub enum ClaimForecast {
 /// Resolve the surge on `tile` at the current time.
 pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     let b = balance();
-    let forecasting = state.tide_log.is_some();
     let warden_before = state.cycle.tile(tile).warden;
     if state.cycle.is_alert(tile) {
         if let Some(log) = state.tide_log.as_mut() {
@@ -230,9 +229,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     let report = battle::simulate(&setup.input);
     crate::mech::doctrine::note(state, &report);
     let held = report.won();
-    let trouble = (!forecasting || state.trace.is_some())
-        .then(|| report.trouble())
-        .flatten();
+    let trouble = report.trouble();
     let gain = report.warden_gain;
     {
         let t = state.cycle.tile_mut(tile);
@@ -258,10 +255,8 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
         });
     }
     state.cycle.tile_mut(tile).last_surge = Some(held);
-    if state.tide_log.is_none() {
-        for m in &setup.muster {
-            *state.cycle.rows_hit.entry(m.row.id.clone()).or_insert(0) += 1;
-        }
+    for m in &setup.muster {
+        *state.cycle.rows_hit.entry(m.row.id.clone()).or_insert(0) += 1;
     }
     if let Some(tr) = state.trace.as_mut() {
         tr.push(crate::mech::state::Trace::Surge {
@@ -310,7 +305,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             let dd = state.cycle.district_mut(d);
             dd.trust = (dd.trust + 1).min(100);
         }
-        if !forecasting && report.lost_bp() >= b.diagnose_hard_bp {
+        if report.lost_bp() >= b.diagnose_hard_bp {
             let mut rec = setup.input.clone();
             rec.record = true;
             let rid = state.store_report(|| battle::simulate(&rec));
@@ -329,40 +324,38 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             let dd = state.cycle.district_mut(d);
             dd.trust = (dd.trust - balance().trust_lost_surge).max(0);
         }
-        if !forecasting {
-            let mut rec = setup.input.clone();
-            rec.record = true;
-            let rid = state.store_report(|| battle::simulate(&rec));
-            let label = board::mention(tile);
-            let lost = report
-                .lost_wave
-                .map(|w| txt!("event.surge.lost_wave", wave = w))
-                .unwrap_or_else(|| txt!("event.surge.lost"));
-            if warden_after == 0 {
-                state.event_with_trouble(
-                    EventKind::Alert,
-                    txt!("event.surge.alert", tile = label, lost = lost),
-                    Some(tile),
-                    None,
-                    Some(rid),
-                    trouble,
-                );
-            } else {
-                state.event_with_trouble(
-                    EventKind::SurgeLost,
-                    txt!(
-                        "event.surge.lost_warden",
-                        tile = label,
-                        lost = lost,
-                        before = warden_before,
-                        after = warden_after
-                    ),
-                    Some(tile),
-                    None,
-                    Some(rid),
-                    trouble,
-                );
-            }
+        let mut rec = setup.input.clone();
+        rec.record = true;
+        let rid = state.store_report(|| battle::simulate(&rec));
+        let label = board::mention(tile);
+        let lost = report
+            .lost_wave
+            .map(|w| txt!("event.surge.lost_wave", wave = w))
+            .unwrap_or_else(|| txt!("event.surge.lost"));
+        if warden_after == 0 {
+            state.event_with_trouble(
+                EventKind::Alert,
+                txt!("event.surge.alert", tile = label, lost = lost),
+                Some(tile),
+                None,
+                Some(rid),
+                trouble,
+            );
+        } else {
+            state.event_with_trouble(
+                EventKind::SurgeLost,
+                txt!(
+                    "event.surge.lost_warden",
+                    tile = label,
+                    lost = lost,
+                    before = warden_before,
+                    after = warden_after
+                ),
+                Some(tile),
+                None,
+                Some(rid),
+                trouble,
+            );
         }
     }
 }

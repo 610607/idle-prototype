@@ -666,6 +666,49 @@ pub fn extend_run(copy: &mut GameState, to: i64) -> Vec<TideEntry> {
     copy.tide_log.replace(Vec::new()).unwrap_or_default()
 }
 
+/// A tide table with the copy that made it (`forecast_run`), so the next one can go on from it.
+pub struct TideRun {
+    pub entries: Vec<TideEntry>,
+    copy: GameState,
+    /// The game's revision and time the run started from.
+    revision: u64,
+    from: i64,
+}
+
+/// The tide table of `state` over its horizon (`Pace::tide_horizon`). When `prev` was made from
+/// the same game with no command since (same revision, earlier or same time) and neither run is
+/// cut by the offline cap, it is `prev`'s tail played on from `prev`'s copy ([`extend_run`]),
+/// equal to a fresh [`forecast_run`] (`tests/invariants.rs` checks it) at a sliver of the cost.
+pub fn tide_on(state: &GameState, prev: Option<TideRun>) -> TideRun {
+    let horizon = state.cycle.pace().tide_horizon;
+    let (now, revision) = (state.time, state.revision);
+    let end = now + horizon;
+    let prev = prev.filter(|p| {
+        p.revision == revision
+            && p.from <= now
+            && p.copy.time <= end
+            && !forecast_capped(state, horizon)
+    });
+    match prev {
+        Some(mut p) => {
+            p.entries.retain(|e| e.t > now);
+            let more = extend_run(&mut p.copy, end);
+            p.entries.extend(more);
+            p.from = now;
+            p
+        }
+        None => {
+            let (entries, copy) = forecast_run(state, horizon);
+            TideRun {
+                entries,
+                copy,
+                revision,
+                from: now,
+            }
+        }
+    }
+}
+
 /// Whether a forecast `secs` long from `state` is cut short by the fixed map's offline cap
 /// (`MapDef::offline_cap_secs`): it then plays the cap and skips the rest.
 pub fn forecast_capped(state: &GameState, secs: i64) -> bool {

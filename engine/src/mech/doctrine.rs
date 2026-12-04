@@ -254,7 +254,7 @@ pub fn note(state: &mut GameState, report: &BattleReport) {
 /// `note` for a list of reactions and counts (a route's fight, filed when it is fought:
 /// `routes::file_found`).
 pub fn note_reactions(state: &mut GameState, reactions: &[(String, u32)]) {
-    if state.tide_log.is_some() || reactions.is_empty() {
+    if reactions.is_empty() {
         return;
     }
     for (id, n) in reactions {

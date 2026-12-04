@@ -242,7 +242,7 @@ pub const REFRESH: crate::mech::wiring::Beat =
 /// Check every closed unlock in registry order and open those whose condition holds (an unlock's
 /// `after` is always listed earlier, so one pass is enough). Each one opened writes an event.
 pub fn refresh(state: &mut GameState) {
-    if state.cycle.unlocks.is_none() || state.tide_log.is_some() {
+    if state.cycle.unlocks.is_none() {
         return;
     }
     // Wins from the trips that came back (each squad's last trip stays until its next return).
