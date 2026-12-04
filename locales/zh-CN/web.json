@@ -929,6 +929,8 @@
   "plan.wait": "会先在家等：{why}",
   "plan.stops": "会在 {tile} 前折回：那一仗会{outcome}",
   "plan.locked": "{tile} 被{name}的路线占着，这条路线用不了它",
+  "plan.away": "{name}离开 {tile}，回来之前那一带会赶上 {n} 次来潮，守城少它一座",
+  "plan.away_none": "{name}离开 {tile}，回来之前那一带没有来潮",
   "plan.locks": "别队占着：{tiles}",
   "plan.lock_item": "{tile}（{name}）",
   "plan.strip.hp": "剩 {hp}%",

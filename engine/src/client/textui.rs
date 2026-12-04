@@ -3485,6 +3485,19 @@ fn net_line(s: &crate::client::view::SquadView, per_min: bool) -> Option<String>
 /// station, and the reactions each fight is expected to set off (unknown ones only as unknown).
 fn pass_text(p: &SortiePreview) -> String {
     let mut out = String::new();
+    // 派塔: a building leaving its place misses the surges there until it is back.
+    for a in &p.away {
+        out += &t!(
+            if a.surges == 0 {
+                "cli.route.away_none"
+            } else {
+                "cli.route.away"
+            },
+            name = a.name,
+            tile = a.label,
+            n = a.surges
+        );
+    }
     let passed: Vec<String> = p
         .steps
         .iter()

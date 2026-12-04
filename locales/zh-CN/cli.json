@@ -359,6 +359,8 @@
   "cli.route.chain": "；逐站血量 {chain}",
   "cli.route.chain_step": "{tile} {hp}%",
   "cli.route.chain_heal": "{tile} 回血到 {hp}%",
+  "cli.route.away_none": "；「{name}」离开 {tile}，回来之前那一带没有来潮",
+  "cli.route.away": "；「{name}」离开 {tile}，回来之前那一带会赶上 {n} 次来潮（它不在，守城少它一座）",
   "cli.route.passes": "；路过 {list}",
   "cli.route.pass_item": "{tile} {name}",
   "cli.route.pass_effects": "（{effects}）",

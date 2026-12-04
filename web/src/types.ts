@@ -1242,6 +1242,8 @@ export interface ReactionHint {
 export interface SortiePreview {
   /** The order would be accepted. */
   ok: boolean;
+  /** 派塔：从格子的建筑位随队出门的，回来之前原址那一带赶上几次来潮。 */
+  away?: { id: number; ref?: Ref; name: string; tile: number; tile_ref: Ref; label: string; surges: number }[];
   error?: string;
   anchors: number[];
   repeat: boolean;

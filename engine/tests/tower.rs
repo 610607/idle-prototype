@@ -263,6 +263,43 @@ fn a_trip_with_it_goes_as_previewed() {
     let forecast = idle_engine::mech::preview::sortie(&g.e.state, g.squad, &[target], false);
     let planned = forecast.trip.expect("it would go");
     assert!(planned.hp.contains_key(&g.tower), "the tower goes too");
+    // 派塔: the preview says how many surges come in near its kept place before it is back, the
+    // same count the tide table gives.
+    let reach = content().facility(&tower()).unwrap().radius;
+    let tide = idle_engine::mech::sim::forecast(&g.e.state, planned.end - g.e.state.time);
+    let missed = tide
+        .iter()
+        .filter(|x| {
+            x.t >= planned.start
+                && x.t <= planned.end
+                && idle_engine::data::board::manhattan(x.tile, g.tile) <= reach
+        })
+        .count() as u32;
+    assert_eq!(
+        forecast.away,
+        vec![idle_engine::mech::preview::Away {
+            id: g.tower,
+            tile: g.tile,
+            surges: missed
+        }]
+    );
+    // A trip long enough to meet one says so.
+    let long = idle_engine::mech::preview::away_surges(
+        &g.e.state,
+        g.tile,
+        reach,
+        planned.start,
+        planned.start + 24 * 3600,
+    );
+    let tide = idle_engine::mech::sim::forecast(&g.e.state, 24 * 3600);
+    let met = tide
+        .iter()
+        .filter(|x| {
+            x.t >= planned.start && idle_engine::data::board::manhattan(x.tile, g.tile) <= reach
+        })
+        .count() as u32;
+    assert_eq!(long, met);
+    assert!(met > 0, "a day of surges near it");
     g.e.command(&Command::Sortie {
         squad: g.squad,
         anchors: vec![target],

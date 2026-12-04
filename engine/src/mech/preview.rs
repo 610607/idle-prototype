@@ -4,7 +4,7 @@
 //! 都在这里算出数和判断；客户端只取结果，翻成视图和文字。只在当前局面上打一场来潮（不先执行
 //! 别的操作）的那一种是 [`field::surge`]，规章也要用，所以留在战场组。
 
-use crate::data::{balance, Res, ResRole};
+use crate::data::{balance, content, Res, ResRole};
 use crate::mech::defense::ClaimForecast;
 use crate::mech::economy;
 use crate::mech::field;
@@ -31,6 +31,42 @@ pub struct SortieForecast {
     pub locks: Vec<(u16, u32)>,
     /// 循环出击: the route run several laps ahead (`laps`).
     pub laps: Option<LapsPreview>,
+    /// 派塔: what goes on the trip out of a place kept for it (`State::home`), with that place's
+    /// tile and how many surges come in within its reach of that tile before the trip is back
+    /// ([`away_surges`]).
+    pub away: Vec<Away>,
+}
+
+/// Something that marches out of a tile's building place: who, from which tile, and how many
+/// surges it misses there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Away {
+    pub id: u32,
+    pub tile: u16,
+    pub surges: u32,
+}
+
+/// The surges that come in between `from` and `to` (both included: the trip is out then) on the
+/// border tiles of ours within `reach` of `tile` (the tiles a building there stands with the
+/// defenders of): how many a building marching out of `tile` is not there for.
+pub fn away_surges(state: &GameState, tile: u16, reach: i32, from: i64, to: i64) -> u32 {
+    let cy = &state.cycle;
+    let pace = crate::mech::pace::of(cy);
+    crate::mech::world::border_tiles(cy)
+        .into_iter()
+        .filter(|&b| crate::data::board::manhattan(b, tile) <= reach)
+        .map(|b| {
+            let mut n = 0;
+            let mut t = from - 1;
+            loop {
+                t = crate::mech::defense::next_surge_after(&pace, cy.paused_secs, b, t);
+                if t > to {
+                    break n;
+                }
+                n += 1;
+            }
+        })
+        .sum()
 }
 
 /// What `Command::Sortie { squad, anchors, repeat }` would do if given now: the filled-in route,
@@ -45,6 +81,7 @@ pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> S
         wait: None,
         locks,
         laps: None,
+        away: vec![],
     };
     let cmd = crate::mech::intent::Command::Sortie {
         squad,
@@ -83,6 +120,22 @@ pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> S
     out.wait = crate::mech::routes::waiting(&copy, squad);
     let t = copy.time;
     out.trip = crate::mech::routes::plan_trip(&mut copy, squad, t);
+    if let Some(trip) = &out.trip {
+        // 派塔: what leaves a building place kept for it, and the surges it misses there.
+        let cy = &copy.cycle;
+        out.away = cy
+            .squad_fighters(squad)
+            .filter_map(|e| {
+                let tile = cy.tile_of(e.state.home?.container)?;
+                let reach = content().facility(&e.def).map_or(0, |f| f.radius);
+                Some(Away {
+                    id: e.id.0,
+                    tile,
+                    surges: away_surges(&copy, tile, reach, trip.start, trip.end),
+                })
+            })
+            .collect();
+    }
     if repeat {
         out.laps = laps(state, squad, Some(anchors));
     }
