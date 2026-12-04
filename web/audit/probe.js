@@ -117,8 +117,8 @@
     }
   };
   /** 这一点上最上面那个画了东西的元素（不管 pointer-events）。要先 forcePointer(true)。 */
-  const topPainter = (x, y, skip) => {
-    for (const e of document.elementsFromPoint(x, y)) {
+  const topPainter = (x, y, skip, stack = document.elementsFromPoint(x, y)) => {
+    for (const e of stack) {
       if (skip && skip(e)) continue;
       if (paints(e, x, y)) return e;
     }
@@ -161,8 +161,10 @@
     const [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
     if (x < 0 || y < 0 || x >= VW() || y >= VH()) return false;
     // 压在调试界面下面的字：截图取的底色是调试键的，不考。
-    if (document.elementsFromPoint(x, y)[0]?.closest(DEBUG)) return false;
-    const top = topPainter(x, y);
+    // 同一点的元素栈只取一次：调试界面的判断和“最上面画了东西的”都用它。
+    const stack = document.elementsFromPoint(x, y);
+    if (stack[0]?.closest(DEBUG)) return false;
+    const top = topPainter(x, y, undefined, stack);
     return !top || related(top, t.el) || t.el.contains(top) || top.contains(t.el);
   };
 
@@ -233,8 +235,8 @@
    *  到不了的站、还没碰出的反应）。WCAG 也不要求停用的控件过对比度。只豁免这几个明确的标记。 */
   const INACTIVE = ':disabled, [aria-disabled=true], [data-inactive]';
   function contrast(texts, out) {
+    // texts 是 scan 里已经按 onTop 筛过的（盖住的字不考），这里不再算一遍。
     for (const t of texts) {
-      if (!onTop(t)) continue;
       if (t.el.closest(INACTIVE)) continue;
       // 滚到一半、露出一截的字（在滚动区边上）不考：底色取的是边框。
       const vis = visiblePart(t.el, t.box);
@@ -794,8 +796,6 @@
       const texts = textNodes();
       forcePointer(true);
       const topTexts = texts.filter(onTop);
-      forcePointer(false);
-      forcePointer(true);
       contrast(topTexts, out);
       surfaces(topTexts, out);
       forcePointer(false);
