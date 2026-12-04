@@ -118,6 +118,9 @@ pub fn calc(state: &GameState) -> EconCalc {
     // What stands on each tile, looked up once: the loops below ask many times per tile.
     let built: Vec<Built<'_>> = cy.tiles().map(|(i, _)| cy.building(i)).collect();
     let facility_on = |t: u16| built[t as usize].facility();
+    // Which building works on each tile, for the reaction rows read many times per tile below.
+    let working = crate::mech::reactions::working(cy);
+    let near = |t: u16| working.get(t as usize).copied().flatten();
 
     // 1. Jobs and workers per district, filled by profession priority, facilities in tile order.
     let mut fac: Vec<FacilityCalc> = Vec::new();
@@ -233,7 +236,7 @@ pub fn calc(state: &GameState) -> EconCalc {
             }
             bonus += crate::mech::reactions::output_bp(&specialty[&d.id], def) as i64;
             // 邻格联动: what stands on the four sides.
-            bonus += crate::mech::reactions::links(cy, f.tile, def)
+            bonus += crate::mech::reactions::links_with(cy, f.tile, def, near)
                 .iter()
                 .map(|l| l.output_bp as i64)
                 .sum::<i64>();
@@ -293,7 +296,7 @@ pub fn calc(state: &GameState) -> EconCalc {
                 continue;
             }
             // 邻格给来的：反应表里读类别标签的相邻行（住宅读四边给来的标签）。
-            for n in crate::mech::reactions::trust_around(cy, t) {
+            for n in crate::mech::reactions::trust_around_with(cy, t, near) {
                 service += if n.by_level {
                     crate::mech::layout::graded(cy, n.from, n.trust)
                 } else {
