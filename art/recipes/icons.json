@@ -7,67 +7,67 @@
   },
   "items": [
     {
-      "id": "icon-shock",
+      "id": "tag-shock",
       "parts": [
         "body-icon-shock"
       ]
     },
     {
-      "id": "icon-mark",
+      "id": "tag-mark",
       "parts": [
         "body-icon-mark"
       ]
     },
     {
-      "id": "icon-overload",
+      "id": "tag-overload",
       "parts": [
         "body-icon-overload"
       ]
     },
     {
-      "id": "icon-erosion",
+      "id": "tag-erosion",
       "parts": [
         "body-icon-erosion"
       ]
     },
     {
-      "id": "icon-shield",
+      "id": "tag-shield",
       "parts": [
         "body-icon-shield"
       ]
     },
     {
-      "id": "icon-fortify",
+      "id": "tag-fortify",
       "parts": [
         "body-icon-fortify"
       ]
     },
     {
-      "id": "icon-scrap",
+      "id": "res-scrap",
       "parts": [
         "body-icon-scrap"
       ]
     },
     {
-      "id": "icon-parts",
+      "id": "res-parts",
       "parts": [
         "body-icon-parts"
       ]
     },
     {
-      "id": "icon-intel",
+      "id": "res-intel",
       "parts": [
         "body-icon-intel"
       ]
     },
     {
-      "id": "icon-crystal",
+      "id": "res-crystal",
       "parts": [
         "body-icon-crystal"
       ]
     },
     {
-      "id": "icon-medicine",
+      "id": "res-medicine",
       "parts": [
         "body-icon-medicine"
       ]

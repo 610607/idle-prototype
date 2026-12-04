@@ -20,6 +20,8 @@ const KINDS = {
   reaction: { dir: 'art/out/reactions', ext: '.png', spec: pngSize },
   // 爽点演出的特效小图（docs/art-style.md 第九节）。还没有文件，现在由代码画（web/src/ui/Fx.tsx）。
   fx: {},
+  // 按界城立体像素翻新过的 16 像素图标（art/recipes/icons.json 出图后拷过来）；网页有同名 PNG 就不画 icons/pixel/ 的旧图。
+  icon3d: { dir: 'web/src/assets/icons', ext: '.png', spec: pngSize },
 };
 const STATUS = ['ready', 'unwired', 'placeholder', 'borrowed', 'missing'];
 const FIELDS = ['id', 'kind', 'status', 'spec', 'file', 'stand_in', 'wants', 'used_in', 'source', 'note'];
