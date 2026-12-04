@@ -1,71 +1,59 @@
 {
-  "note": "药品：玻璃药瓶，瓶身贴一个红十字",
+  "note": "药品：一只白铁药盒，盒盖上一个深红十字",
   "shapes": [
     {
-      "cylinder": [
+      "box": [
         0,
-        1.5,
+        1,
         0
       ],
-      "r": 4,
-      "h": 4.5,
-      "round": 1.2,
-      "mat": "glass"
+      "size": [
+        6.2,
+        4.8,
+        3
+      ],
+      "round": 0.8,
+      "mat": "plaster"
     },
     {
-      "cylinder": [
+      "box": [
         0,
         -4.2,
         0
       ],
-      "r": 2,
-      "h": 1.4,
-      "mat": "glass"
-    },
-    {
-      "cylinder": [
-        0,
-        -6.2,
-        0
+      "size": [
+        2.2,
+        0.9,
+        1.2
       ],
-      "r": 2.5,
-      "h": 1,
       "round": 0.3,
-      "mat": "brass"
+      "mat": "steel"
     },
     {
       "box": [
         0,
-        1.5,
-        3.8
+        1,
+        2.6
       ],
       "size": [
-        0.9,
-        2.6,
+        1.4,
+        3.6,
         1
       ],
-      "mat": "glow-red",
-      "on": [
-        "glass"
-      ],
-      "op": "paint"
+      "mat": "cloth-wine"
     },
     {
       "box": [
         0,
-        1.5,
-        3.8
+        1,
+        2.6
       ],
       "size": [
-        2.6,
-        0.9,
+        3.6,
+        1.4,
         1
       ],
-      "mat": "glow-red",
-      "on": [
-        "glass"
-      ],
-      "op": "paint"
+      "mat": "cloth-wine"
     }
   ]
 }
