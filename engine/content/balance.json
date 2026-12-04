@@ -111,6 +111,7 @@
     "start_bonus_bp": 5000
   },
   "tide_horizon": 43200,
+  "goal_stall_secs": 60,
   "costs": { "claim_base": {}, "claim_mult_bp": 10000, "build_mult_bp": 10000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 },
   "former_bonus_bp": 2500,
   "former_share_bp": 1500,

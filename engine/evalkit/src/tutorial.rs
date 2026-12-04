@@ -258,6 +258,9 @@ pub struct Walk {
     pub skip_guard: bool,
     /// Tides lost before the walk stopped.
     pub tides_lost: i32,
+    /// Every payoff felt (tier 1 and up, `engine/eval/payoff_classes.json`): seconds from the
+    /// start and tier, in order.
+    pub payoffs: Vec<(i64, u8)>,
 }
 
 impl Walk {
@@ -1045,11 +1048,18 @@ fn play_with(seed: u64, think: i64, limit: i64, start: i64, skip_guard: bool) ->
     }
     walk.end = t.min(limit);
     walk.tides_lost = e.state.cycle.stats.surges_lost;
-    walk.journal = e
-        .state
-        .trace
-        .take()
-        .unwrap_or_default()
+    let trace = e.state.trace.take().unwrap_or_default();
+    walk.payoffs = trace
+        .iter()
+        .filter_map(|x| match x {
+            Trace::Event { t, kind, key, .. } => {
+                let tier = crate::payoff::tier(*kind, key);
+                (tier > 0).then_some((t - start, tier))
+            }
+            _ => None,
+        })
+        .collect();
+    walk.journal = trace
         .into_iter()
         .filter_map(|x| match x {
             Trace::Command { t, cmd } => Some(Entry { t: t - start, cmd }),
@@ -1167,18 +1177,40 @@ pub fn metrics(w: &Walk) -> BTreeMap<String, Option<f64>> {
         "tutorial.first_short".into(),
         w.first_short.map(|n| n as f64),
     );
-    // Chapters three and four on their own: how long, how many commands (the longest wait,
-    // the tide's too, is the chapter's idle below).
-    for (ch, from, to) in [("ch3", CH3_FROM, CH4_FROM), ("ch4", CH4_FROM, END)] {
-        let (a, b) = (w.at.get(from).copied(), w.at.get(to).copied());
+    // Each chapter on its own: how long, how many commands (the longest wait, the tide's too, is
+    // the chapter's idle below), how many payoffs a minute, and the biggest one at its end.
+    for (ch, from, to) in CHAPTERS {
+        let a = match from {
+            None => Some(0),
+            Some(k) => w.at.get(k).copied(),
+        };
+        let b = w.at.get(to).copied();
+        let span = a.zip(b);
+        let felt = |a: i64, b: i64| w.payoffs.iter().filter(move |(t, _)| *t > a && *t <= b);
+        m.insert(
+            format!("tutorial.{ch}.payoff_per_min"),
+            span.filter(|(a, b)| b > a)
+                .map(|(a, b)| felt(a, b).count() as f64 * 60.0 / (b - a) as f64),
+        );
+        // The chapter's end: what was felt within the step that ended it.
+        m.insert(
+            format!("tutorial.{ch}.end_tier"),
+            b.map(|b| {
+                w.payoffs
+                    .iter()
+                    .filter(|(t, _)| *t == b)
+                    .map(|(_, k)| *k)
+                    .max()
+                    .unwrap_or(0) as f64
+            }),
+        );
         m.insert(
             format!("tutorial.{ch}.secs"),
-            a.zip(b).map(|(a, b)| (b - a) as f64),
+            span.map(|(a, b)| (b - a) as f64),
         );
         m.insert(
             format!("tutorial.{ch}.commands"),
-            a.zip(b)
-                .map(|(a, b)| w.journal.iter().filter(|x| x.t >= a && x.t <= b).count() as f64),
+            span.map(|(a, b)| w.journal.iter().filter(|x| x.t >= a && x.t <= b).count() as f64),
         );
     }
     // Each chapter's longest wait (its band is in goals.json, per chapter).

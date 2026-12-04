@@ -717,6 +717,19 @@ function TodoLine({
     if (folded && hint && now - hint.t < HINT_FRESH_SECS) setUnseen(hintKey);
   }, [hintKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = !!hint && (now - hint.t < HINT_FRESH_SECS || (folded && unseen === hintKey));
+  // Hints that come together while the page is open wait in line: one at a time, oldest first,
+  // the player steps to the next (the last one is the hint the view names). What was already
+  // there when the page opened (a save, a scene) is not queued.
+  const seen = useRef<Set<number> | null>(null);
+  if (seen.current === null) seen.current = new Set(view.events.filter((e) => e.kind === 'hint').map((e) => e.id));
+  const [, bump] = useState(0);
+  const pending = view.chapter_end ? [] : view.events.filter((e) => e.kind === 'hint' && !seen.current!.has(e.id)).reverse();
+  const queued = pending.length > 1 ? pending[0] : null;
+  const shown = queued ? { text: queued.text, text_segs: queued.text_segs } : hint;
+  useEffect(() => {
+    // The last one left is the current hint: nothing waits behind it any more.
+    if (pending.length === 1) seen.current!.add(pending[0].id);
+  });
   const row = (x: Todo) => {
     const mt = x.matterTile !== undefined && (view.tiles[x.matterTile]?.matters?.length ?? 0) > 0 ? x.matterTile : undefined;
     return (
@@ -745,8 +758,29 @@ function TodoLine({
     );
   };
   const first = todos[0];
+  const goal = view.chapter_end ? null : view.goal;
   return (
     <>
+      {goal ? (
+        // The goal stays: one line, what to do now. Stuck too long, it points at its tile.
+        <div className={'line goal' + (goal.stalled ? ' stalled' : '')} role="status" data-goal>
+          <span className="hint-tag">{t('shell.goal.tag')}</span>
+          <span className="hint-text grow">
+            <Said text={goal.text} segs={goal.text_segs} />
+          </span>
+          {goal.tile !== undefined ? (
+            <button
+              type="button"
+              className="todo-pin"
+              aria-label={t('shell.goal.on_map')}
+              title={t('shell.goal.on_map')}
+              onClick={() => flyToTile(goal.tile!)}
+            >
+              <Icon id="map" size={16} />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {hint && (fresh || !first || view.pace) ? (
         // Folded, it stays folded when a new hint comes (only the tag says so); a tap on it unfolds.
         <div
@@ -757,8 +791,22 @@ function TodoLine({
         >
           <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
           <span className="hint-text">
-            <Said text={hint.text} segs={hint.text_segs} />
+            <Said text={shown!.text} segs={shown!.text_segs} />
           </span>
+          {queued && !folded ? (
+            <button
+              type="button"
+              className="link-btn hint-next"
+              data-hint-next
+              onClick={(e) => {
+                e.stopPropagation();
+                seen.current!.add(queued.id);
+                bump((k) => k + 1);
+              }}
+            >
+              {t('shell.hint.next', { n: pending.length - 1 })}
+            </button>
+          ) : null}
           <button
             className="hint-fold"
             onClick={(e) => {

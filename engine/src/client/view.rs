@@ -1815,6 +1815,10 @@ pub struct View {
     /// A fixed map's current one-line hint (`mech::script`); absent when there is none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<HintView>,
+    /// A fixed map's current goal (`mech::script::goal`): what to do now, one line, and the tile
+    /// to point at once it has been open too long. Absent when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub goal: Option<GoalView>,
     /// The fixed map's chapter is over (`MapDef::ending`): what to say, and that `leave_map` is
     /// open. Absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1872,6 +1876,27 @@ pub fn chapter_end_view(state: &GameState) -> Option<HintView> {
 pub struct HintView {
     pub text: String,
     pub t: i64,
+}
+
+/// The current goal: its line, the tile it points at, since when it is open, and whether it has
+/// been open too long (then the board marks `tile`).
+#[derive(Serialize, Clone, Debug)]
+pub struct GoalView {
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tile: Option<u16>,
+    pub since: i64,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub stalled: bool,
+}
+
+pub fn goal_view(state: &GameState) -> Option<GoalView> {
+    crate::mech::script::goal(state).map(|g| GoalView {
+        text: crate::l10n::tr(&g.key),
+        tile: g.tile,
+        since: g.since,
+        stalled: g.stalled,
+    })
 }
 
 pub fn hint_view(state: &GameState) -> Option<HintView> {
@@ -2645,6 +2670,7 @@ pub fn build(
             bounds: None,
             pace: None,
             hint: None,
+            goal: None,
             chapter_end: None,
             records: records_view(state),
         };
@@ -3389,6 +3415,7 @@ pub fn build(
         bounds: fixed.map(|f| f.0),
         pace: fixed.map(|f| f.1),
         hint: hint_view(state),
+        goal: goal_view(state),
         chapter_end: chapter_end_view(state),
         records: records_view(state),
     }

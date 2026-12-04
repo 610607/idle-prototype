@@ -1086,6 +1086,19 @@ impl Cycle {
             .collect()
     }
 
+    /// Whether something of definition `def` is fitted in the gear slot of something of ours (a
+    /// person, or a building on our ground or in a squad); in the stash it is not.
+    pub fn fitted(&self, def: &str) -> bool {
+        self.entities.iter().any(|e| {
+            let Some(at) = e.at else { return false };
+            self.def_of(e.id) == def
+                && rules::place::up(&self.entities, e.id, Some(1))
+                    .first()
+                    .and_then(|(h, _)| self.entities.get(*h))
+                    .is_some_and(|h| h.state.gear == Some(at.container) && self.ours(h.id.0))
+        })
+    }
+
     /// The equipment an operative carries (by item id).
     pub fn equipment(&self, op: &Operative) -> Option<&str> {
         self.worn(op).map(|id| self.def_of(id))

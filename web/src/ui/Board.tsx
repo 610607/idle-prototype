@@ -862,6 +862,11 @@ export function Board() {
             })
           : null}
         {held.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
+        {view.goal?.stalled && view.goal.tile === x.i ? (
+          <g pointerEvents="none" data-goal-tile>
+            <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3 }} color="--hazard-lit" className="pulse" />
+          </g>
+        ) : null}
         {x.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
         {hover === x.i && !hidden ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
         {/* while planning: the station selected on the route strip, lit under the route's ring */}

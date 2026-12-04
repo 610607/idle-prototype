@@ -33,7 +33,8 @@ pub type Leaf<'a> = grammar::Leaf<'a, Game>;
 pub enum Qty {
     // ---- 数据定义的：按数据表里的 id 读 ----
     /// 标签层数（`tag`，不写是对象身上层数最高的那种可叠加标签）。战斗里，`of`：自己、对象、
-    /// 我方、敌方。
+    /// 我方、敌方；地图上 `of: roster`：花名册和小队里能出战的，身上留到下一仗的层数
+    /// （`MapDef::carry_tags`）。
     Stacks,
     /// 身上有几张反应牌（几种反应留下的，牌不叠层）。战斗里，`of` 同上。
     Cards,
@@ -126,6 +127,10 @@ pub enum Qty {
     Active,
     /// 有几支小队的路线走出了自己的地。
     RoutesOut,
+    /// 这一轮有没有这样东西（`id`）：持有这张学说，或这件东西装在我方某个能出战的身上。
+    Holds,
+    /// 小队阵位里站着几个不是人的东西（建筑随队，按接口块算）。
+    Marching,
     /// 有地的正式街区有几个（立区）。
     Formal,
     /// 有地的正式街区里，这一类建筑（`id`：设施的 `category`）到了第几档专精（取最高的）。
@@ -165,7 +170,11 @@ impl Qty {
         const BM: &[Scope] = &[Scope::Battle, Scope::Map];
         const UNITS: &[Whom] = &[Own, Target, Allies, Foes, SameColumn, Adjacent];
         match self {
-            Qty::Stacks => (B, P::OptTag, UNITS),
+            Qty::Stacks => (
+                BM,
+                P::OptTag,
+                &[Own, Target, Allies, Foes, SameColumn, Adjacent, Roster],
+            ),
             Qty::Cards => (B, P::None, UNITS),
             Qty::Res => (M, P::Id, &[]),
             Qty::Counter => (M, P::Id, &[Roster]),
@@ -183,7 +192,7 @@ impl Qty {
             Qty::Owned | Qty::Won | Qty::StoppedAt => (M, P::Tile, &[]),
             Qty::Plot => (M, P::TileId, &[]),
             Qty::Built => (M, P::OptId, &[]),
-            Qty::OwnedFormer | Qty::Department | Qty::Specialty => (M, P::Id, &[]),
+            Qty::OwnedFormer | Qty::Department | Qty::Specialty | Qty::Holds => (M, P::Id, &[]),
             Qty::TilesOwned
             | Qty::RouteWins
             | Qty::SurgesHeld
@@ -203,6 +212,7 @@ impl Qty {
             | Qty::Cycles
             | Qty::Active
             | Qty::RoutesOut
+            | Qty::Marching
             | Qty::Formal
             | Qty::FormalTrust
             | Qty::Levels => (M, P::None, &[]),
