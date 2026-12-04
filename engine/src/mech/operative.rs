@@ -29,6 +29,38 @@ pub struct Origin<'a> {
     pub lock_trait: Option<&'a str>,
 }
 
+/// What `MapDef::steady_crew` makes of a freshly rolled operative: rarity 1 (the most a starting
+/// or scripted recruit gets anyway), every attribute at the middle of the recruit roll plus the
+/// class's bias and the rarity's lift, and the first traits of the class's pool, as many as that
+/// rarity has slots for. The rolls were still drawn, so the random stream after it is the same as
+/// without.
+pub fn steady(op: &mut Operative) {
+    let c = content();
+    let Some(class) = c.classes.get(op.def.as_str()) else {
+        return;
+    };
+    if class.side == "special" {
+        return;
+    }
+    let rs = crate::data::balance().recruit_stats;
+    let p = op.persona_mut();
+    let rarity = 1;
+    p.rarity = rarity;
+    for s in Stat::all() {
+        let bias = class.bias.get(&s).copied().unwrap_or(0);
+        p.stats[s.idx()] =
+            (rs.base + rs.spread / 2 + bias + rarity as i32 * rs.per_rarity).clamp(rs.min, rs.max);
+    }
+    if class.fixed_traits.is_empty() {
+        p.traits = class
+            .trait_pool
+            .iter()
+            .take(trait_slots(rarity))
+            .cloned()
+            .collect();
+    }
+}
+
 /// 带走: how many traits (rolled and grown together) an operative of this rarity keeps.
 pub fn carry_cap(rarity: u8) -> usize {
     crate::data::balance().carry_traits[rarity.min(3) as usize]

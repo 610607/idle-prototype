@@ -542,6 +542,9 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         let road = e.preview_sortie(sq, &[before, w], false);
         if road.ok && road.stopped.is_none() && road.wait.is_none() {
             wall = Some(vec![before, w]);
+        } else if road.ok && road.wait.is_none() && arrange_for(e, walk, sq, &[before, w]) {
+            // Changing places turned the preview: go next look, with the new lineup.
+            return true;
         }
         break;
     }
@@ -569,6 +572,52 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
         );
     }
     did
+}
+
+/// 摆位置 in front of a wall, as the gate's hint asks: try each member in the other row of their
+/// column (on a copy of the game, as a player tries it in the planner), with whoever is hurt
+/// healed first, and make the first move that lets the squad through `anchors` (healing for it
+/// if that was part of it).
+fn arrange_for(e: &mut Engine, walk: &mut Walk, sq: u32, anchors: &[u16]) -> bool {
+    let save = e.save();
+    let heals: Vec<Command> = e
+        .view()
+        .operatives
+        .iter()
+        .filter(|o| o.health.hp < o.health.max)
+        .map(|o| Command::Heal { op: o.id, hp: None })
+        .collect();
+    let spots = routes::next_spots(&e.state, sq);
+    for s in &spots {
+        let cmd = Command::Arrange {
+            squad: sq,
+            op: s.op,
+            slot: s.slot ^ 1,
+        };
+        for heal in [false, true] {
+            let Ok(mut trial) = Engine::load(&save) else {
+                return false;
+            };
+            if heal {
+                for h in &heals {
+                    let _ = trial.command(h);
+                }
+            }
+            if trial.command(&cmd).is_err() {
+                continue;
+            }
+            let p = trial.preview_sortie(sq, anchors, false);
+            if p.ok && p.stopped.is_none() {
+                if heal {
+                    for h in &heals {
+                        try_cmd(e, walk, h.clone());
+                    }
+                }
+                return try_cmd(e, walk, cmd);
+            }
+        }
+    }
+    false
 }
 
 /// The item chapter four makes against the core's shield.
@@ -789,8 +838,9 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
             );
         }
     }
-    // A level for every building that can take one now.
-    if script::fired(&e.state, "policy_set") {
+    // A level for every building that can take one now; not once the squad has stopped in front
+    // of the core (the parts are for the shield breaker then).
+    if script::fired(&e.state, "policy_set") && !script::fired(&e.state, "heart_stop") {
         let v = current_view(e, snapshot);
         let ready: Vec<u16> = v
             .tiles

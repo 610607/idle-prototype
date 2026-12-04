@@ -254,19 +254,25 @@ pub fn refresh(state: &mut GameState) {
         .filter(|r| r.outcome == crate::mech::report::Outcome::Victory)
         .map(|r| r.tile)
         .collect();
-    let mut u = state.cycle.unlocks.take().unwrap();
-    u.won.extend(wins);
+    state.cycle.unlocks.as_mut().unwrap().won.extend(wins);
+    // Read with the unlocks in place: a condition may read them (`won` on a tile).
     let mut opened = Vec::new();
     for def in &content().unlocks.unlocks {
-        if u.open.contains(&def.id) || !after_met(&u, def) {
+        let u = state.cycle.unlocks.as_ref().unwrap();
+        if u.open.contains(&def.id) || !after_met(u, def) {
             continue;
         }
-        if met(state, condition(&u, def)) {
-            u.open.insert(def.id.clone());
+        if met(state, condition(u, def)) {
+            state
+                .cycle
+                .unlocks
+                .as_mut()
+                .unwrap()
+                .open
+                .insert(def.id.clone());
             opened.push(def.id.clone());
         }
     }
-    state.cycle.unlocks = Some(u);
     for id in opened {
         announce(state, &id);
     }
@@ -555,10 +561,10 @@ mod tests {
         assert!(is_open(&s, "build"));
         assert!(!is_open(&s, "hire"));
         let n = next(&s, 2);
-        assert_eq!((n[0].id.as_str(), n[0].have, n[0].need), ("hire", 2, 4));
-        // Housing is now buildable; building it does not open hiring, four tiles do (the tutorial
-        // profile's own condition, checked after the next command). A former clinic plot opens
-        // healing.
+        assert_eq!((n[0].id.as_str(), n[0].have, n[0].need), ("hire", 0, 1));
+        // Housing is now buildable; building it does not open hiring, owning the former housing
+        // at F8 does (the tutorial profile's own condition, checked after the next command). A
+        // former clinic plot opens healing.
         apply(
             &mut s,
             &Command::Build {
@@ -572,6 +578,7 @@ mod tests {
         for t in &tiles[2..4] {
             own(&mut s, *t);
         }
+        own(&mut s, crate::data::unlocks::parse_label("F8").unwrap());
         apply(
             &mut s,
             &Command::Build {
@@ -583,11 +590,19 @@ mod tests {
         assert!(is_open(&s, "hire"));
         assert!(system_open(&s, System::Squad));
         assert!(system_open(&s, System::Medicine));
-        // The 用药线 waits for three heals by hand.
+        // The 用药线 waits for two heals by hand and the etcher's tile won (chapter two).
         assert!(!system_open(&s, System::MedLine));
-        for _ in 0..3 {
+        for _ in 0..2 {
             crate::mech::bus::emit(&mut s, Event::new(Happened::Healed));
         }
+        refresh(&mut s);
+        assert!(!system_open(&s, System::MedLine));
+        s.cycle
+            .unlocks
+            .as_mut()
+            .unwrap()
+            .won
+            .insert(crate::data::unlocks::parse_label("K7").unwrap());
         refresh(&mut s);
         assert!(system_open(&s, System::MedLine));
         let names: Vec<String> = ["build", "hire", "healing", "med_line"]
@@ -712,7 +727,7 @@ mod tests {
     }
 
     #[test]
-    fn five_dispatches_found_the_dispatch_office_and_open_routes() {
+    fn three_dispatches_found_the_tutorials_dispatch_office_and_open_routes() {
         let mut s = tutorial(3);
         let squad = s.cycle.squad_at(0).id;
         let near = near_hq(&s);
@@ -726,12 +741,12 @@ mod tests {
         let found = Command::FoundDepartment {
             department: "dispatch_office".into(),
         };
-        for k in 0..5 {
+        for k in 0..3 {
             assert!(apply(&mut s, &found).is_err(), "after {k} dispatches");
             dispatch_and_return(&mut s, near);
         }
         let d = content().departments.get("dispatch_office").unwrap();
-        assert_eq!(department_progress(&s, d), (5, 5));
+        assert_eq!(department_progress(&s, d), (3, 3));
         s.cycle.resources[crate::data::Res::get("scrap")] =
             d.cost[crate::data::Res::get("scrap")] - 1;
         assert_eq!(apply(&mut s, &found), Err(t!("err.not_enough_materials")));

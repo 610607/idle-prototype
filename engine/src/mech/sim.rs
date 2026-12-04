@@ -263,7 +263,11 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     let mut ops = Vec::new();
     for class in &m.crew {
         let id = state.alloc_id();
-        ops.push(operative::starter(&mut state.rng, id, class));
+        let mut op = operative::starter(&mut state.rng, id, class);
+        if m.steady_crew {
+            operative::steady(&mut op);
+        }
+        ops.push(op);
     }
     let mut first: Vec<u32> = ops.iter().take(b.squad_size).map(|o| o.id.0).collect();
     for sp in &state.org.specials {
