@@ -498,17 +498,9 @@ pub fn open(
         // The plot carries the tags of what it used to be from now on.
         cy.set_former(i, d.former.as_deref());
         if let Some(k) = d.district {
-            let tiles = &mut cy.district_mut(k).tiles;
-            if !tiles.contains(&i) {
-                tiles.push(i);
-                tiles.sort_unstable();
-            }
+            cy.join_tile(i, k);
         }
         opened.push(i);
-    }
-    if !opened.is_empty() {
-        // District membership changed: the lookup is rebuilt on its next use.
-        cy.zoning = Default::default();
     }
     opened
 }

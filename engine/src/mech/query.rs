@@ -773,14 +773,30 @@ impl Cycle {
             .and_then(|e| e.state.district.as_deref_mut())
     }
 
-    /// District borders changed: the tile-to-district lookup is rebuilt on its next use.
-    pub fn rezoned(&mut self) {
+    /// A district's tiles, in the district's order (the order map generation gave them, then the
+    /// order they joined in: `move_tile`, `join_tile`).
+    pub fn district_tiles(&self, d: u16) -> impl Iterator<Item = u16> + '_ {
+        self.district(d).tiles.iter().copied()
+    }
+
+    /// 重划: tile `i` leaves its district for district `to`, where it comes last.
+    pub fn move_tile(&mut self, i: u16, to: u16) {
+        if let Some(from) = self.district_of(i) {
+            self.district_mut(from).tiles.retain(|t| *t != i);
+        }
+        self.district_mut(to).tiles.push(i);
         self.zoning = Default::default();
     }
 
-    /// A district's tiles, in the district's order (the order map generation gave them).
-    pub fn district_tiles(&self, d: u16) -> impl Iterator<Item = u16> + '_ {
-        self.district(d).tiles.iter().copied()
+    /// A tile that opens on a fixed map joins its district, in board order among the district's
+    /// tiles (a later chapter's plot). Nothing changes when it is in it already.
+    pub fn join_tile(&mut self, i: u16, d: u16) {
+        let tiles = &mut self.district_mut(d).tiles;
+        if !tiles.contains(&i) {
+            tiles.push(i);
+            tiles.sort_unstable();
+        }
+        self.zoning = Default::default();
     }
 
     /// Found the districts: one entity each, numbered by district index (replaces earlier ones).

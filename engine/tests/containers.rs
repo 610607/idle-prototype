@@ -133,11 +133,11 @@ fn territory_is_a_container_of_the_faction() {
         cy.owned_tiles().collect::<Vec<_>>()
     );
     for d in back.districts() {
-        for &t in &d.tiles {
+        for t in back.district_tiles(d.id) {
             assert_eq!(back.district_of(t), Some(d.id));
         }
     }
-    let zoned: usize = back.districts().map(|d| d.tiles.len()).sum();
+    let zoned: usize = back.districts().map(|d| back.district_tiles(d.id).count()).sum();
     let listed = (0..back.tile_count() as u16)
         .filter(|i| back.district_of(*i).is_some())
         .count();

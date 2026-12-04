@@ -706,10 +706,7 @@ mod tests {
         let mut s = started(7);
         let city: Vec<u16> = s
             .cycle
-            .district(0 as u16)
-            .tiles
-            .iter()
-            .copied()
+            .district_tiles(0)
             .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
             .collect();
         for t in &city {
@@ -752,10 +749,7 @@ mod tests {
         let mut s = started(9);
         let city: Vec<u16> = s
             .cycle
-            .district(0 as u16)
-            .tiles
-            .iter()
-            .copied()
+            .district_tiles(0)
             .filter(|t| s.cycle.tile(*t).terrain == Terrain::City)
             .collect();
         for t in &city {

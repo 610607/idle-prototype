@@ -168,17 +168,14 @@ pub fn zone(state: &mut GameState, tile: u16, district: u16) -> ActResult {
     let src = cy.district(from);
     let share = src.population / here.len().max(1) as i32;
     let (src_trust, dst_pop, dst_trust) = (src.trust, to.population, to.trust);
-    let s = state.cycle.district_mut(from);
-    s.tiles.retain(|t| *t != tile);
-    s.population -= share;
+    state.cycle.move_tile(tile, district);
+    state.cycle.district_mut(from).population -= share;
     let d = state.cycle.district_mut(district);
-    d.tiles.push(tile);
     d.population += share;
     if dst_pop + share > 0 {
         d.trust = ((dst_trust as i64 * dst_pop as i64 + src_trust as i64 * share as i64)
             / (dst_pop + share) as i64) as i32;
     }
-    state.cycle.rezoned();
     // Whole-district standing follows the new borders.
     for id in [from, district] {
         let whole = {
@@ -210,9 +207,9 @@ mod tests {
             .districts()
             .find(|d| {
                 d.id != home
-                    && d.tiles
-                        .iter()
-                        .any(|t| cy.district_tiles(home).any(|h| board::adjacent(h, *t)))
+                    && cy
+                        .district_tiles(d.id)
+                        .any(|t| cy.district_tiles(home).any(|h| board::adjacent(h, t)))
             })
             .map(|d| d.id)
             .expect("a district next door");
