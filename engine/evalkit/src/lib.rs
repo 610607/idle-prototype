@@ -23,6 +23,7 @@ pub mod report;
 pub mod review;
 pub mod run;
 pub mod scorer;
+pub mod search;
 pub mod session;
 pub mod stats;
 pub mod strength;

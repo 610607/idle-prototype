@@ -390,6 +390,39 @@ fn main() {
             let seeds: Vec<u64> = (0..n).collect();
             evalkit::scorer::print(&theta, &seeds, hours, every);
         }
+        Some("search") => {
+            // 参数搜索（evalkit/src/search.rs）：sep-CMA-ES，存档写到 `--out`。
+            let mut o = evalkit::search::Options::default();
+            let num = |k: &str| arg(&args, k).map(|s| s.parse::<f64>().unwrap());
+            if let Some(x) = num("--pop") {
+                o.pop = x as usize;
+            }
+            if let Some(x) = num("--gens") {
+                o.gens = x as usize;
+            }
+            if let Some(x) = num("--seeds") {
+                o.seeds = x as usize;
+            }
+            if let Some(x) = num("--hours") {
+                o.hours = x as i64;
+            }
+            if let Some(x) = num("--every") {
+                o.every = x as i64;
+            }
+            if let Some(x) = num("--sigma") {
+                o.sigma = x;
+            }
+            if let Some(x) = num("--rng") {
+                o.rng = x as u64;
+            }
+            if let Some(x) = num("--lambda") {
+                o.lambda = x;
+            }
+            if let Some(x) = arg(&args, "--out") {
+                o.out = x;
+            }
+            evalkit::search::run(&o);
+        }
         Some("numbers") => calib::numbers(),
         Some("pace") => {
             if let Some(p) = arg(&args, "--patch") {
