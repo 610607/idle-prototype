@@ -68,6 +68,11 @@ fn working_on(cy: &Cycle, tile: u16) -> Option<&'static EntityDef> {
     content().def(&b.def)
 }
 
+/// [`working_on`] for every tile of the board, by tile index.
+pub fn working(cy: &Cycle) -> Vec<Option<&'static EntityDef>> {
+    cy.tiles().map(|(i, _)| working_on(cy, i)).collect()
+}
+
 /// 路过的来源：the tags the building working on a tile of ours gives those who pass it
 /// (`Space::Passing`); none on ground not ours or in alert.
 fn passing(cy: &Cycle, tile: u16) -> Vec<Tag> {
@@ -142,9 +147,9 @@ pub struct Link {
 /// 相邻: what a building of `def` gets on `tile` from the tags given it from its four sides, when
 /// `near` says which building stands on each (its gives to the tiles next to it: [`around`]), one
 /// link per row.
-pub fn links_with<F>(cy: &Cycle, tile: u16, def: &FacilityDef, near: F) -> Vec<Link>
+pub fn links_with<'a, F>(cy: &Cycle, tile: u16, def: &FacilityDef, near: F) -> Vec<Link>
 where
-    F: Fn(u16) -> Option<&'static EntityDef>,
+    F: Fn(u16) -> Option<&'a EntityDef>,
 {
     rows(cy, Occasion::Adjacent)
         .filter_map(|r| {
@@ -183,8 +188,17 @@ pub struct Near {
 /// （自己的、没告急的）从四边得到的信任，按行、再按四边的先后。每一行、四边每一个给它这个标签
 /// 的都算一份。
 pub fn trust_around(cy: &Cycle, tile: u16) -> Vec<Near> {
+    trust_around_with(cy, tile, |n| working_on(cy, n))
+}
+
+/// [`trust_around`] with `near` saying which building works on each tile (callers that ask about
+/// many tiles look them up once: [`working`]).
+pub fn trust_around_with<'a, F>(cy: &Cycle, tile: u16, near: F) -> Vec<Near>
+where
+    F: Fn(u16) -> Option<&'a EntityDef>,
+{
     let mut out = Vec::new();
-    let Some(me) = working_on(cy, tile) else {
+    let Some(me) = near(tile) else {
         return out;
     };
     for r in rows(cy, Occasion::Adjacent) {
@@ -199,7 +213,7 @@ pub fn trust_around(cy: &Cycle, tile: u16) -> Vec<Near> {
         }
         let trust = gain(&t.then).trust;
         for from in crate::data::board::neighbors(tile) {
-            if working_on(cy, from).is_some_and(|d| around(d).any(|x| x == m.tag)) {
+            if near(from).is_some_and(|d| around(d).any(|x| x == m.tag)) {
                 out.push(Near {
                     from,
                     trust,

@@ -1,0 +1,183 @@
+//! 局面的不变量（随机走）：从几种开局出发，每一步随机挑一条菜单命令或干等一段，挑完都查一遍下面
+//! 几条。查到反例时打印种子和第几步，能原样重放。
+//!
+//! 1. 存档往返：读回来再存，字节相同。
+//! 2. 推进可分段：一次推进 `dt` 和分两次推进，存档相同（#35、#40）。
+//! 3. 预报一致：没下命令时，`t` 时的预报落在 `(t+dt, t+H]` 的那段，等于 `t+dt` 时重新预报的同一段。
+//! 4. 试算不动局面：预演、试运行、取视图之前之后，存档相同。
+//! 5. `accepts` 和真下命令的结果一致。
+//! 6. 确定：同一种子、同一串命令走两遍，存档相同。
+//! 7–9. 实体表的查找表一致（#41）、小队没有重复队员（#43）、资源不为负（见 `structure`）。
+//!
+//! 步数和种子数用环境变量放大：`INV_SEEDS`、`INV_STEPS`（默认很小，跑 `cargo test` 不拖慢）。
+
+use idle_engine::client::api::Engine;
+use idle_engine::client::textui::{self, Options};
+use idle_engine::data::Res;
+use idle_engine::mech::intent::Command;
+use idle_engine::mech::state::{Phase, TideEntry};
+use idle_engine::mech::{scene, sim};
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        // xorshift64*
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
+    }
+    fn below(&mut self, n: u64) -> u64 {
+        if n == 0 {
+            0
+        } else {
+            self.next() % n
+        }
+    }
+}
+
+fn env(name: &str, default: u64) -> u64 {
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+fn same(a: &Engine, b: &Engine, what: &str, at: &str) {
+    if a.save() != b.save() {
+        panic!("{what} 不成立：{at}");
+    }
+}
+
+/// `(from, to]` 里的潮汐表条目。
+fn window(t: &[TideEntry], from: i64, to: i64) -> Vec<String> {
+    t.iter()
+        .filter(|e| e.t > from && e.t <= to)
+        .map(|e| serde_json::to_string(e).unwrap())
+        .collect()
+}
+
+/// 7. 实体表的查找表和实体一致（#41）；8. 小队里没有重复队员（#43）；9. 资源不为负。
+fn structure(e: &Engine, at: &str) {
+    let cy = &e.state.cycle;
+    assert!(cy.entities.consistent(), "实体表的查找表和实体不一致：{at}");
+    for sq in cy.squads() {
+        let mut m: Vec<u32> = cy.members(sq.id).collect();
+        let n = m.len();
+        m.sort();
+        m.dedup();
+        assert_eq!(m.len(), n, "小队 {} 有重复队员：{at}", sq.id);
+    }
+    for r in Res::all() {
+        assert!(cy.resources[r] >= 0, "资源 {r:?} 为负：{at}");
+    }
+}
+
+/// 走一局，返回每一步做了什么（重放用）。
+fn walk(start: &Engine, seed: u64, steps: u64, check: bool) -> (Engine, Vec<Option<Command>>) {
+    let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
+    let mut e = Engine::load(&start.save()).unwrap();
+    let opts = Options::default();
+    // 查的时候另用一条随机数，不打乱走法（确定性那条要比两遍走的一样）。
+    let mut aux = Rng(seed ^ 0x5bd1_e995 | 1);
+    let mut log = Vec::new();
+    for step in 0..steps {
+        let at = format!("{} 种子 {seed} 第 {step} 步", e.state.device);
+        if e.state.cycle.phase != Phase::Active {
+            break;
+        }
+        if check {
+            structure(&e, &at);
+            // 1. 存档往返
+            let s = e.save();
+            assert_eq!(Engine::load(&s).unwrap().save(), s, "存档往返不成立：{at}");
+        }
+        let items = textui::menu(&mut e, &opts);
+        // 一半时间下命令，一半时间干等。
+        if !items.is_empty() && rng.below(2) == 0 {
+            let cmd = items[rng.below(items.len() as u64) as usize].cmd.clone();
+            if check {
+                // 4. 试算不动局面；5. accepts 和真下命令一致
+                let before = e.save();
+                let accepted = e.accepts(&cmd);
+                let _ = e.dry_run(&cmd);
+                let _ = e.view();
+                assert_eq!(e.save(), before, "试算动了局面：{at} {cmd:?}");
+                let mut copy = Engine::load(&before).unwrap();
+                let ok = copy.command(&cmd).is_ok();
+                assert_eq!(accepted, ok, "accepts 和真下命令不一致：{at} {cmd:?}");
+            }
+            let _ = e.command(&cmd);
+            log.push(Some(cmd));
+        } else {
+            let dt = 60 * (1 + rng.below(120) as i64);
+            let t = e.state.time;
+            if check {
+                // 2. 推进可分段
+                let cut = 1 + aux.below(dt as u64 - 1) as i64;
+                let mut whole = Engine::load(&e.save()).unwrap();
+                let mut split = Engine::load(&e.save()).unwrap();
+                whole.advance(t + dt);
+                split.advance(t + cut);
+                split.advance(t + dt);
+                same(
+                    &whole,
+                    &split,
+                    "推进可分段",
+                    &format!("{at} dt={dt} cut={cut}"),
+                );
+                // 3. 预报一致
+                let h = e.state.cycle.pace().tide_horizon;
+                let early = sim::forecast(&e.state, h);
+                let mut later = Engine::load(&e.save()).unwrap();
+                later.advance(t + dt);
+                if later.state.cycle.phase == Phase::Active {
+                    let late = sim::forecast(&later.state, h);
+                    assert_eq!(
+                        window(&early, t + dt, t + h),
+                        window(&late, t + dt, t + h),
+                        "预报一致不成立：{at} dt={dt}"
+                    );
+                }
+            }
+            e.advance(t + dt);
+            log.push(None);
+        }
+    }
+    (e, log)
+}
+
+fn check_walks(name: &str, start: impl Fn(u64) -> Engine, seeds: u64, steps: u64) {
+    for seed in 0..seeds {
+        let s = start(seed);
+        let (a, _) = walk(&s, seed, steps, true);
+        // 6. 确定
+        let (b, _) = walk(&s, seed, steps, false);
+        same(&a, &b, "确定", &format!("{name} 种子 {seed}"));
+    }
+}
+
+#[test]
+fn random_walks_from_new_games_keep_invariants() {
+    check_walks(
+        "新局",
+        textui::new_game,
+        env("INV_SEEDS", 2),
+        env("INV_STEPS", 40),
+    );
+}
+
+/// 从每个场景开局走（固定地图有离线上限、编排来潮，#35、#40 出在这里）。
+#[test]
+fn random_walks_from_scenes_keep_invariants() {
+    for name in idle_engine::data::scene::names() {
+        let st = scene::build_named(name, textui::T0, name).unwrap();
+        let e = Engine::from_state(st);
+        check_walks(
+            name,
+            |_| Engine::load(&e.save()).unwrap(),
+            env("INV_SCENE_SEEDS", 1),
+            env("INV_SCENE_STEPS", 12),
+        );
+    }
+}
