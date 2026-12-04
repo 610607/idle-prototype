@@ -498,6 +498,59 @@ try {
   const large = await size(portraits.p.locator('.op-hero-art .op-portrait'));
   expect('编队和队员页用原生尺寸胸像', small === 48 && large === 96 && (await foe.getAttribute('width')) === '24');
   await portraits.ctx.close();
+
+  const seals = await page('chapter3_eve');
+  const lensKey = seals.p.locator('.lens-key');
+  await lensKey.click();
+  const hq = seals.p.locator('svg.board [data-seal="tok-hq"]');
+  await hq.waitFor({ state: 'attached' });
+  const bed = (tile) => tile.evaluate(async (g) => {
+    const [cx, cy] = g.dataset.seat.split(',').map(Number);
+    const sprite = g.firstElementChild;
+    const img = new Image();
+    img.src = sprite.getAttribute('href');
+    await img.decode();
+    return img.naturalWidth === 74 && img.naturalHeight === 60
+      && sprite.width.baseVal.value === 74 && sprite.height.baseVal.value === 60
+      && sprite.x.baseVal.value === cx - 37 && sprite.y.baseVal.value === cy - 31;
+  });
+  const hqTile = await hq.getAttribute('data-tile');
+  const aligned = await bed(hq) && await bed(seals.p.locator('svg.board [data-seal="tok-work"]').first());
+  const sunk = await seals.p.locator(`[data-piece="${hqTile}"] image[href*="tile-hq"]`).count() === 0;
+  const legend = seals.p.locator('.board-legend image[href*="tok-work"]');
+  await lensKey.click();
+  const standing = await seals.p.locator(`[data-piece="${hqTile}"] image[href*="tile-hq"]`).count() === 1;
+  expect('街区镜头：总部、工坊都按原尺寸贴合地格，关闭后总部复原',
+    aligned && sunk && standing && await hq.count() === 0);
+  await lensKey.click();
+  expect('街区镜头的图例使用底座图', await legend.count() === 1);
+  await seals.p.locator('.map-zoom button').first().click();
+  const clickSealPixel = async (p, seal, x, y) => {
+    const point = await seal.locator('image').first().evaluate((sprite, [x, y]) => {
+      const p = new DOMPoint(sprite.x.baseVal.value + x, sprite.y.baseVal.value + y)
+        .matrixTransform(sprite.ownerSVGElement.getScreenCTM());
+      return { x: p.x, y: p.y };
+    }, [x, y]);
+    await p.mouse.click(point.x, point.y);
+    return p.locator('svg.board').getAttribute('data-selected');
+  };
+  const corner = await clickSealPixel(seals.p, hq, 8.5, 27.5);
+  const transparent = await clickSealPixel(seals.p, hq, 5.5, 27.5);
+  const adjacent = await seals.p.locator('svg.board [data-tile][data-label="G10"]').getAttribute('data-tile');
+  expect('棋盘判点：总部底座露出菱形的边角归总部，透明像素仍归邻格',
+    corner === hqTile && transparent === adjacent, JSON.stringify({ corner, hqTile, transparent, adjacent }));
+  await seals.ctx.close();
+
+  const overlap = await page('chapter3_eve');
+  await overlap.p.locator('.lens-key').click();
+  const coveredHq = overlap.p.locator('svg.board [data-seal="tok-hq"]');
+  await coveredHq.waitFor({ state: 'attached' });
+  await overlap.p.locator('.map-zoom button').first().click();
+  const face = await clickSealPixel(overlap.p, coveredHq, 21.5, 54.5);
+  const foreground = await overlap.p.locator('svg.board [data-tile][data-label="I11"]').getAttribute('data-tile');
+  expect('棋盘判点：前景的石地轮廓优先于被遮挡的底座',
+    face === foreground, JSON.stringify({ face, foreground }));
+  await overlap.ctx.close();
 } finally {
   await browser.close();
   await server.close();
