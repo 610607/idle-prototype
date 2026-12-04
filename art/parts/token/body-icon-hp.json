@@ -1,54 +1,52 @@
 {
-  "note": "生命：一颗红心",
+  "note": "生命：一颗鲜红的心",
   "shapes": [
     {
       "sphere": [
-        -2.4,
-        -1.6,
+        -2.6,
+        -1.8,
         0
       ],
-      "r": 3,
-      "mat": "cloth-wine",
-      "shade": 1
+      "r": 3.3,
+      "mat": "signal-red"
     },
     {
       "sphere": [
-        2.4,
-        -1.6,
+        2.6,
+        -1.8,
         0
       ],
-      "r": 3,
-      "mat": "cloth-wine",
-      "shade": 1
+      "r": 3.3,
+      "mat": "signal-red"
     },
     {
       "box": [
         0,
-        1.2,
+        1.4,
         0
       ],
       "size": [
-        3.6,
-        3.6,
-        2.4
+        4,
+        4,
+        2.6
       ],
-      "mat": "cloth-wine",
+      "mat": "signal-red",
       "rot": [
         0,
         0,
         45
       ],
-      "round": 0.8,
-      "shade": 1
+      "round": 0.8
     },
     {
       "sphere": [
-        -3,
-        -2.6,
-        2
+        -3.2,
+        -2.8,
+        2.6
       ],
-      "r": 0.8,
-      "mat": "blush"
+      "r": 0.9,
+      "mat": "blush",
+      "tone": 4
     }
   ]
 }

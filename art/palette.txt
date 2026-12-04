@@ -14,6 +14,7 @@ skin-echo    #241a3c #4a3577 #7b62b4 #b19ae0 #ece0ff
 brass        #2e1d14 #6b4220 #a8742e #dcae52 #fbe8a0 shiny
 steel        #191a24 #383a4c #63677a #9ca0b0 #e2e4ec shiny
 rust         #200e0a #4a1e12 #7c3418 #b05a28 #e0904a
+signal-red   #2a0810 #6a1420 #b02428 #e04434 #ff9a78
 glass        #10203a #1e4068 #3a78a0 #7ec4dc #f0ffff shiny
 # 建筑
 brick        #1e0e12 #451c1e #74322a #a4553a #d08458
