@@ -208,11 +208,20 @@ impl Tag {
     }
 
     pub fn named(id: &str) -> Option<Tag> {
-        tag_ids()
-            .0
-            .iter()
-            .position(|x| x == id)
-            .map(|i| Tag(i as u16))
+        // Asked in hot loops (what a building gives the tiles around it): look the id up in a
+        // table built once, the first tag of that id as the linear search found it.
+        static BY_ID: OnceLock<std::collections::HashMap<&'static str, u16, defs::FastHash>> =
+            OnceLock::new();
+        BY_ID
+            .get_or_init(|| {
+                let mut m = std::collections::HashMap::default();
+                for (i, x) in tag_ids().0.iter().enumerate() {
+                    m.entry(x.as_str()).or_insert(i as u16);
+                }
+                m
+            })
+            .get(id)
+            .map(|i| Tag(*i))
     }
 
     /// The tag whose stacks follow this gauge, if there is one.
