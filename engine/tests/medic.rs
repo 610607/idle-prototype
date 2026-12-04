@@ -34,7 +34,7 @@ fn fronts(s: &GameState) -> Vec<u16> {
         .tiles()
         .filter(|(i, t)| {
             !cy.is_owned(*i)
-                && t.revealed
+                && t.revealed()
                 && t.passable()
                 && !t.waves.is_empty()
                 && board::neighbors(*i).any(|n| cy.is_owned(n))
@@ -156,7 +156,10 @@ fn a_member_downed_on_the_way_is_carried_and_the_rest_fight_on() {
             board::neighbors(a)
                 .find(|n| {
                     let t = e.state.cycle.tile(*n);
-                    !e.state.cycle.is_owned(*n) && t.revealed && t.passable() && !t.waves.is_empty()
+                    !e.state.cycle.is_owned(*n)
+                        && t.revealed()
+                        && t.passable()
+                        && !t.waves.is_empty()
                 })
                 .map(|b| (a, b))
         }) else {
@@ -213,7 +216,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
                     let t = cy.tile(*n);
                     *n != hq
                         && !cy.is_owned(*n)
-                        && t.revealed
+                        && t.revealed()
                         && t.passable()
                         && !t.waves.is_empty()
                 })

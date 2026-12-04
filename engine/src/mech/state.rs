@@ -62,7 +62,9 @@ pub struct Unlocks {
 /// 41: the cycle records accumulated offline pause time for periodic rules.
 /// 42: both of the above (surge diagnoses on top of 41).
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
-pub const SAVE_VERSION: u32 = 47;
+/// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
+/// 49: fog is a plot mark (`Tile::revealed` is gone).
+pub const SAVE_VERSION: u32 = 49;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -122,10 +124,12 @@ pub struct RiftState {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Tile {
+    /// 地块标签（占领……）：是否标签，按位存（[`Marks`]）。
+    #[serde(default, skip_serializing_if = "Marks::is_empty")]
+    pub marks: Marks,
     pub terrain: Terrain,
     /// 镇守度 0..=100.
     pub warden: i32,
-    pub revealed: bool,
     /// Residents living here; they join the district when the tile is claimed.
     #[serde(default)]
     pub natives: i32,
@@ -168,6 +172,17 @@ pub struct Tile {
 }
 
 impl Tile {
+    /// 揭开了：没有迷雾（`Mark::FOG`）。
+    #[inline]
+    pub fn revealed(&self) -> bool {
+        !self.marks.has(Mark::FOG)
+    }
+
+    /// 揭开（去掉迷雾），或者重新盖上（测试、调试场景）。
+    pub fn set_revealed(&mut self, on: bool) {
+        self.marks.set(Mark::FOG, !on);
+    }
+
     /// 巢穴强度 in basis points (10000 = as the ring says).
     pub fn danger(&self) -> i32 {
         if self.danger_bp > 0 {
@@ -194,7 +209,9 @@ impl Tile {
 pub struct District {
     pub id: u16,
     pub name: Text,
-    pub tiles: Vec<u16>,
+    /// Its tiles' container (role `ZONE`, `mech::query`): its tiles in the order they joined.
+    /// Opened when the districts are founded (`Cycle::set_districts`).
+    pub zone: ContainerId,
     pub trust: i32,
     pub population: i32,
     /// Growth progress toward the next resident, x10000.
@@ -319,6 +336,77 @@ pub struct Hurt {
     /// Lingering tags they come back with (`Fighter::tags`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<(crate::data::Tag, i32)>,
+}
+
+/// 一个地块标签（`data::hooks::PLOT_MARKS` 里的位置）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Mark(u8);
+
+impl Mark {
+    /// 占领（`hooks::PLOT_OWNED`）。
+    pub const OWNED: Mark = Mark(0);
+    /// 迷雾（`hooks::PLOT_FOG`）。
+    pub const FOG: Mark = Mark(1);
+
+    pub fn name(self) -> &'static str {
+        crate::data::hooks::PLOT_MARKS[self.0 as usize]
+    }
+
+    pub fn named(name: &str) -> Option<Mark> {
+        crate::data::hooks::PLOT_MARKS
+            .iter()
+            .position(|m| *m == name)
+            .map(|k| Mark(k as u8))
+    }
+}
+
+/// 格子上的是否标签（[`Mark`]），按位存：问“有没有占领”是一次位运算，不比字符串。存档里写成
+/// 名字的列表。
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Marks(u32);
+
+impl Marks {
+    pub fn has(self, m: Mark) -> bool {
+        self.0 & (1 << m.0) != 0
+    }
+
+    pub fn set(&mut self, m: Mark, on: bool) {
+        if on {
+            self.0 |= 1 << m.0;
+        } else {
+            self.0 &= !(1 << m.0);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0 == 0
+    }
+
+    /// The marks set, in `PLOT_MARKS` order.
+    pub fn iter(self) -> impl Iterator<Item = Mark> {
+        (0..crate::data::hooks::PLOT_MARKS.len() as u8)
+            .map(Mark)
+            .filter(move |m| self.has(*m))
+    }
+}
+
+impl Serialize for Marks {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(self.iter().map(Mark::name))
+    }
+}
+
+impl<'de> Deserialize<'de> for Marks {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let names: Vec<String> = Vec::deserialize(d)?;
+        let mut m = Marks::default();
+        for n in names {
+            let k = Mark::named(&n)
+                .ok_or_else(|| serde::de::Error::custom(format!("unknown plot mark {n}")))?;
+            m.set(k, true);
+        }
+        Ok(m)
+    }
 }
 
 /// An entity's state, in blocks by interface (docs/design-v2-refactor.md, 目标类型): code asks
@@ -859,10 +947,6 @@ pub struct Cycle {
     /// random maps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script: Option<Script>,
-    /// Which district each tile is in, worked out from the districts' tile lists when first
-    /// asked (`Cycle::district_of`): the lists are the one stored copy.
-    #[serde(skip)]
-    pub(crate) zoning: std::sync::OnceLock<std::sync::Arc<[Option<u16>]>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

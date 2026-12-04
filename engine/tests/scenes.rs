@@ -384,7 +384,7 @@ fn the_next_crews_fog_walker_controls_both_route_filling_and_ordering() {
         .persona_mut()
         .traits
         .push("fog_sight".into());
-    game.state.cycle.tile_mut(tile).revealed = false;
+    game.state.cycle.tile_mut(tile).set_revealed(false);
     for (members, allowed) in [(vec![next], true), (current, false)] {
         game.command(&Command::SetSquad { squad: id, members })
             .unwrap();

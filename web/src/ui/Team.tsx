@@ -603,13 +603,16 @@ function UnitPicks({ squad, base, full }: { squad: number; base: number[]; full:
               : run({ cmd: 'set_squad', squad, members: [...base, u.id] }, lineupNote(s, t('team.unit.in_done', { name: u.name, squad: s.name })));
           const why = inIt ? t('team.unit.in') : elsewhere ? t('team.unit.elsewhere') : !u.marches ? t('team.unit.cannot') : full ? t('team.pick.full_hint', { squad: s.name }) : u.health.down ? t('team.unit.down') : t('team.unit.can');
           return (
-            <button key={u.id} className={'unit-pick row' + (inIt ? ' selected' : '')} {...softDisabled(!can, tap)} aria-pressed={inIt}>
+            <div key={u.id} className={'unit-pick row' + (inIt ? ' selected' : '')}>
               <Icon id={u.icon} size={32} />
               <span className="col grow" style={{ alignItems: 'flex-start' }}>
-                <span>{u.name}</span>
+                {u.ref ? <RefChip r={u.ref} /> : <span>{u.name}</span>}
                 <span className="tiny faint">{why}</span>
               </span>
-            </button>
+              <button className="btn small" {...softDisabled(!can, tap)} aria-pressed={inIt}>
+                {t(inIt ? 'team.unit.out' : 'team.unit.in_btn')}
+              </button>
+            </div>
           );
         })}
       </div>

@@ -94,7 +94,7 @@ pub fn validate(state: &GameState, members: &[u32], route: &[u16]) -> Result<(),
         if !t.passable() && !cross {
             return Err(t!("err.route_barrier", tile = board::said(i)));
         }
-        if !t.revealed && !fog {
+        if !t.revealed() && !fog {
             return Err(t!("err.route_fog", tile = board::said(i)));
         }
         if route[..k].contains(&i) {
@@ -348,7 +348,7 @@ pub(super) fn fill_for(
         if !t.passable() && !cross {
             return Err(t!("err.route_barrier", tile = board::said(a)));
         }
-        if !t.revealed && !fog {
+        if !t.revealed() && !fog {
             return Err(t!("err.route_fog", tile = board::said(a)));
         }
         if anchors[..k].contains(&a) {
@@ -361,7 +361,7 @@ pub(super) fn fill_for(
     }
     let enterable = |i: u16| {
         let t = cy.tile(i);
-        (t.passable() || cross) && (t.revealed || fog) && locked(i).is_none()
+        (t.passable() || cross) && (t.revealed() || fog) && locked(i).is_none()
     };
     let mut route: Vec<u16> = Vec::new();
     for (k, &a) in anchors.iter().enumerate() {
@@ -1657,7 +1657,7 @@ mod tests {
             .find(|&i| {
                 let t = cy.tile(i);
                 !cy.is_owned(i)
-                    && t.revealed
+                    && t.revealed()
                     && t.passable()
                     && !t.waves.is_empty()
                     && board::neighbors(i).any(|n| cy.is_owned(n))
@@ -2070,7 +2070,7 @@ mod tests {
             .unwrap();
         s.cycle.annex(far);
         s.cycle.tile_mut(far).warden = balance().warden_max;
-        s.cycle.tile_mut(far).revealed = true;
+        s.cycle.tile_mut(far).set_revealed(true);
         let steps = board::manhattan(board::hq(), far) as i64;
         assert_eq!(outpost(&s.cycle, &[far]), Some(steps));
         assert_eq!(outpost(&s.cycle, &[board::hq()]), None);
@@ -2132,7 +2132,7 @@ mod tests {
     /// Two tiles two steps apart with nothing in the way, the first next to ours.
     fn gap(s: &GameState) -> Option<(u16, u16, u16)> {
         let cy = &s.cycle;
-        let open = |i: u16| cy.tile(i).passable() && cy.tile(i).revealed && !cy.is_owned(i);
+        let open = |i: u16| cy.tile(i).passable() && cy.tile(i).revealed() && !cy.is_owned(i);
         (0..cy.tile_count() as u16).find_map(|a| {
             if !open(a) || !board::neighbors(a).any(|n| cy.is_owned(n)) {
                 return None;

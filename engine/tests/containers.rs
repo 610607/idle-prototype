@@ -106,8 +106,8 @@ fn people_and_buildings_do_not_fit_each_others_places() {
     assert_eq!(now, want);
 }
 
-/// C4: a tile is owned exactly when it is in the faction's territory, the territory survives a
-/// save, and every tile's district is read from the districts' own lists.
+/// A tile is owned exactly when it carries the mark, that survives a save, every tile stands in
+/// its district's container (or on the map) and every district in the faction's territory.
 #[test]
 fn territory_is_a_container_of_the_faction() {
     use idle_engine::data::board;
@@ -133,11 +133,44 @@ fn territory_is_a_container_of_the_faction() {
         cy.owned_tiles().collect::<Vec<_>>()
     );
     for d in back.districts() {
-        for &t in &d.tiles {
+        for t in back.district_tiles(d.id) {
             assert_eq!(back.district_of(t), Some(d.id));
         }
     }
-    let zoned: usize = back.districts().map(|d| d.tiles.len()).sum();
+    // Each district stands in the territory and holds its tiles; a tile in no district is on the
+    // map; whether a tile is ours is its mark, wherever it stands.
+    use idle_engine::mech::query::MAP;
+    for d in back.districts() {
+        let zone = back.entities.container(d.zone).unwrap();
+        let owner = zone.owner.unwrap();
+        assert_eq!(
+            back.entities.get(owner).unwrap().at.unwrap().container,
+            LAND
+        );
+    }
+    for i in 0..back.tile_count() as u16 {
+        let at = back
+            .entities
+            .get(idle_engine::kernel::entity::EntityId(
+                idle_engine::kernel::entity::TILE_BASE + i as u32,
+            ))
+            .unwrap()
+            .at
+            .unwrap();
+        assert_eq!(
+            back.district_of(i).is_none(),
+            at.container == MAP,
+            "tile {i}"
+        );
+    }
+    assert!(
+        !back.is_owned(a) && back.district_of(a).is_some(),
+        "given up, still in its district"
+    );
+    let zoned: usize = back
+        .districts()
+        .map(|d| back.district_tiles(d.id).count())
+        .sum();
     let listed = (0..back.tile_count() as u16)
         .filter(|i| back.district_of(*i).is_some())
         .count();
@@ -356,4 +389,29 @@ fn arranging_moves_or_swaps_and_a_new_lineup_keeps_places() {
     for s in &now {
         assert!(placed.contains(s), "{s:?} kept its place");
     }
+}
+
+/// 地块标签：占领和迷雾是格子上按位存的标签，存档里写名字，读回来一样；名字和位对得上登记表。
+#[test]
+fn plot_marks_are_named_bits_that_survive_a_save() {
+    use idle_engine::data::hooks;
+    use idle_engine::mech::state::{Mark, Marks};
+    assert_eq!(Mark::OWNED.name(), hooks::PLOT_OWNED);
+    assert_eq!(Mark::FOG.name(), hooks::PLOT_FOG);
+    let mut e = started(3);
+    let (a, _) = plots(&mut e);
+    let cy = &mut e.state.cycle;
+    let far = cy
+        .tiles()
+        .find(|(_, t)| !t.revealed())
+        .map(|(i, _)| i)
+        .expect("a tile under fog");
+    assert!(cy.is_owned(a));
+    let json = serde_json::to_value(cy.tile(far)).unwrap();
+    assert_eq!(json["marks"], serde_json::json!([hooks::PLOT_FOG]));
+    cy.tile_mut(far).set_revealed(true);
+    let back: Marks =
+        serde_json::from_value(serde_json::to_value(cy.tile(a).marks).unwrap()).unwrap();
+    assert_eq!(back, cy.tile(a).marks);
+    assert!(cy.tile(far).revealed());
 }

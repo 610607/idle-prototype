@@ -1900,9 +1900,8 @@ button.line:hover { background: var(--stone-panel-2); }
 }
 .niche-art.otherworld { color: var(--rift-lt); }
 .niche-art.building { color: var(--ink-2); }
-.unit-pick { gap: 8px; align-items: center; padding: 6px 8px; text-align: left; background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); cursor: pointer; min-height: 44px; }
+.unit-pick { gap: 8px; align-items: center; padding: 6px 8px; background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); min-height: 44px; }
 .unit-pick.selected { border-color: var(--seal); }
-.unit-pick[aria-disabled='true'] { opacity: 0.6; cursor: default; }
 .niche:hover .niche-art { filter: brightness(1.12); }
 .niche:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
 .niche.down .niche-art .icon { filter: grayscale(1); opacity: 0.55; }

@@ -1883,7 +1883,7 @@ mod tests {
         let _ = seen_links;
         // Every revealed plot with an old use shows its tag on the tile.
         for (i, t) in e.state.cycle.tiles() {
-            if t.revealed && e.state.cycle.plot_tags(i).next().is_some() {
+            if t.revealed() && e.state.cycle.plot_tags(i).next().is_some() {
                 let x = g.tiles.iter().find(|x| x.tile == i).expect("tile info");
                 assert!(x.tags.iter().any(|tt| tt.from == "plot"));
             }

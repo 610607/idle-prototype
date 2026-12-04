@@ -2414,7 +2414,7 @@ fn trip_view(state: &GameState, t: &Trip, pace: &crate::data::maps::Pace) -> Tri
 }
 
 fn terrain_name(t: &Tile) -> &'static str {
-    if !t.revealed && t.terrain != Terrain::Barrier {
+    if !t.revealed() && t.terrain != Terrain::Barrier {
         return "unknown";
     }
     match t.terrain {
@@ -2725,7 +2725,7 @@ pub fn build(
                 crate::mech::defense::next_surge_after(&pace, cy.paused_secs, i, state.time)
                     .min(scripted.unwrap_or(i64::MAX))
             });
-            let rift = t.rift.as_ref().filter(|_| t.revealed).map(|r| {
+            let rift = t.rift.as_ref().filter(|_| t.revealed()).map(|r| {
                 let k = c.rift_kind(&r.kind);
                 RiftView {
                     kind: r.kind.clone(),
@@ -2757,8 +2757,12 @@ pub fn build(
             TileView {
                 i,
                 r#ref: refs::of(RefKind::Tile, i),
-                district_ref: if t.revealed { cy.district_of(i) } else { None }
-                    .map(|d| refs::get(state, RefKind::District, d)),
+                district_ref: if t.revealed() {
+                    cy.district_of(i)
+                } else {
+                    None
+                }
+                .map(|d| refs::get(state, RefKind::District, d)),
                 usage_ref: cy
                     .facility_on(i)
                     .filter(|f| *f != crate::data::hooks::HOUSING && c.facility(f).is_some())
@@ -2767,29 +2771,33 @@ pub fn build(
                 former_ref: t
                     .former
                     .as_deref()
-                    .filter(|f| t.revealed && c.facility(f).is_some())
+                    .filter(|f| t.revealed() && c.facility(f).is_some())
                     .map(|f| refs::of(RefKind::Facility, f)),
                 label: board::label(i),
                 terrain: terrain_name(t),
                 ring: crate::mech::pressure::depth(cy, i),
-                revealed: t.revealed,
+                revealed: t.revealed(),
                 owned: cy.is_owned(i),
-                warden: if t.revealed { t.warden } else { 0 },
+                warden: if t.revealed() { t.warden } else { 0 },
                 alert,
                 claimable: cy.is_claimable(i),
                 enclave_price: (cy.is_claimable(i)
                     && crate::mech::cost::enclave_bp(cy, i).is_some())
                 .then(|| crate::mech::cost::claim_price_at(state, i)),
                 border: is_border,
-                district: if t.revealed { cy.district_of(i) } else { None },
+                district: if t.revealed() {
+                    cy.district_of(i)
+                } else {
+                    None
+                },
                 usage,
                 frozen,
                 garrison: cy.garrison_on(i),
                 rift,
-                special: if t.revealed { t.special } else { None },
+                special: if t.revealed() { t.special } else { None },
                 special_done: t.special_done,
-                natives: if t.revealed { t.natives } else { 0 },
-                danger_pct: if t.revealed { t.danger() / 100 } else { 100 },
+                natives: if t.revealed() { t.natives } else { 0 },
+                danger_pct: if t.revealed() { t.danger() / 100 } else { 100 },
                 next_surge,
                 surge_source,
                 surge_direction: attack
@@ -2802,7 +2810,7 @@ pub fn build(
                     None => muster_view(&crate::mech::field::muster(state, &calc, i)),
                 },
                 holds: vec![],
-                enemies: if t.revealed && !cy.is_owned(i) {
+                enemies: if t.revealed() && !cy.is_owned(i) {
                     t.waves
                         .iter()
                         .map(|w| w.iter().map(|e| enemy_brief(e)).collect())
@@ -2812,7 +2820,7 @@ pub fn build(
                 },
                 squads: squads_on.get(&i).cloned().unwrap_or_default(),
                 workers,
-                former: if t.revealed { t.former.clone() } else { None },
+                former: if t.revealed() { t.former.clone() } else { None },
                 links: if cy.is_owned(i) && !cy.is_alert(i) {
                     cy.facility_on(i)
                         .and_then(|f| content().facility(f))

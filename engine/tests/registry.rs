@@ -80,7 +80,7 @@ fn fronts(s: &GameState) -> Vec<u16> {
         .tiles()
         .filter(|(i, t)| {
             !cy.is_owned(*i)
-                && t.revealed
+                && t.revealed()
                 && t.passable()
                 && !t.waves.is_empty()
                 && board::neighbors(*i).any(|n| cy.is_owned(n))

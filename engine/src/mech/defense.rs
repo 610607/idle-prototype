@@ -399,7 +399,7 @@ mod tests {
         let cy = &s.cycle;
         let (a, b) = cy
             .districts()
-            .flat_map(|d| d.tiles.iter().map(move |t| (d.id, *t)))
+            .flat_map(|d| cy.district_tiles(d.id).map(move |t| (d.id, t)))
             .filter(|(_, t)| cy.tile(*t).terrain == Terrain::City)
             .flat_map(|(d, t)| {
                 board::neighbors(t)
@@ -484,7 +484,7 @@ mod tests {
         // A city tile the surges can reach, with two city neighbours of the same district.
         let (b, near) = cy
             .districts()
-            .flat_map(|d| d.tiles.iter().map(move |t| (d.id, *t)))
+            .flat_map(|d| cy.district_tiles(d.id).map(move |t| (d.id, t)))
             .filter(|(_, t)| city(*t) && !cy.tile(*t).waves.is_empty())
             .find_map(|(d, t)| {
                 let n: Vec<u16> = board::neighbors(t)
