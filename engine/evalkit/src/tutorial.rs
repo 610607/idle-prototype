@@ -29,7 +29,7 @@ const DEVICE: &str = "walk";
 
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
-pub const MILESTONES: [&str; 46] = [
+pub const MILESTONES: [&str; 47] = [
     "first_dispatch",
     "first_win",
     "first_claim",
@@ -51,11 +51,12 @@ pub const MILESTONES: [&str; 46] = [
     "first_pick",
     "research_office",
     "etched",
+    "rusted",
+    "second_reaction",
+    "nest_won",
     "first_route",
     "gear",
     "first_equip",
-    "second_reaction",
-    "nest_won",
     "west_scrap",
     "planning",
     "moved",
@@ -185,12 +186,13 @@ fn kind(cmd: &Command) -> String {
 }
 
 /// Milestones that are `script` entries of the map (the entry id is the milestone).
-const BY_SCRIPT: [&str; 36] = [
+const BY_SCRIPT: [&str; 37] = [
     "first_reaction",
     "archive",
     "first_research",
     "research_office",
     "etched",
+    "rusted",
     "gear",
     "second_reaction",
     "nest_won",
@@ -308,7 +310,7 @@ fn is_west(tile: u16) -> bool {
 /// hints: the gear before the nest), in the order the chapters reach them.
 const WALLS: [(&str, &str, Option<&str>); 3] = [
     ("H7", "H8", None),
-    ("K8", "K7", Some("equipped")),
+    ("K8", "K7", Some("etched")),
     ("H5", "H6", Some("heart_tool")),
 ];
 
@@ -409,9 +411,12 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
             },
         );
     }
-    // Heal whoever is home and below two thirds, as far as the medicine goes.
+    // Heal whoever is home and below two thirds, as far as the medicine goes; not between the
+    // etcher and the nest (the hint asks to carry the erosion into the nest).
     let v = current_view(e, &mut snapshot);
+    let carry = script::fired(&e.state, "etched") && !script::fired(&e.state, "nest_won");
     if v.shows(System::Medicine)
+        && !carry
         && v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Healing)] > 0
     {
         for o in &v.operatives {
@@ -496,12 +501,12 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
             did |= try_cmd(e, walk, Command::Equip { op, item });
         }
     }
-    // The etcher's erosion stays on: the hint asks for a route past the clinic. The bot takes the
-    // shortest way over its own ground from a medical building to a fight it would win, as a
-    // standing route (循环出击); once it has served (the gear came), it calls the squad home
-    // (召回) and goes on one trip at a time.
+    // After the nest the hint names a route past the clinic (it clears what stays on the crew).
+    // The bot takes the shortest way over its own ground from a medical building to a fight it
+    // would win, as a standing route (循环出击); once it has served (the gear came), it calls the
+    // squad home (召回) and goes on one trip at a time.
     let v = current_view(e, &mut snapshot);
-    if script::fired(&e.state, "etched") && !script::fired(&e.state, "gear") {
+    if script::fired(&e.state, "nest_won") && !script::fired(&e.state, "gear") {
         if let Some(route) = clinic_route(e, &mut snapshot, sq) {
             did |= try_cmd(
                 e,
@@ -1092,12 +1097,6 @@ fn play_with(seed: u64, think: i64, limit: i64, start: i64, skip_guard: bool) ->
             }
         }
         note(&e, &mut walk, t);
-        if std::env::var("ZZ").is_ok() {
-            let r: Vec<String> = e.state.cycle.reactions.iter().map(|(k, v)| format!("{k}:{v}")).collect();
-            let fired: Vec<&str> = e.state.cycle.script.as_ref().map(|s| s.fired.iter().map(|x| x.as_str()).collect()).unwrap_or_default();
-            let ero: Vec<i32> = e.state.cycle.operatives().map(|o| o.fighter().tags.iter().filter(|x| x.0.id() == "erosion").map(|x| x.1 as i32).sum()).collect();
-            eprintln!("ZZ {t} r[{}] last={:?} ero={:?}", r.join(","), fired.last(), ero);
-        }
         if walk.at.contains_key(END) {
             break;
         }

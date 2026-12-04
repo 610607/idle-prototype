@@ -1,4 +1,4 @@
-//! Every combat 词条 (trait, equipment piece, doctrine) has a measured price (docs/balance-eval.md
+//! Every combat 词条 (trait, equipment piece, doctrine, skill used on entering) has a measured price (docs/balance-eval.md
 //! §词条测价). `eval/prices.json` is the blessed price card; when content gains, loses or renames
 //! one, re-measure with
 //! `cargo run --release --example eval -- price --bless` and review what moved.
@@ -20,6 +20,12 @@ fn every_combat_entry_has_a_price() {
     }
     for d in &c.doctrines {
         want.insert(d.id.clone(), "doctrine");
+    }
+    // A skill used on entering is priced like a trait, its member carrying what it reads.
+    for s in c.skills.values() {
+        if s.rule.when == idle_engine::data::sentence::When::Enter {
+            want.insert(s.id.clone(), "skill");
+        }
     }
     // Whatever can both fight and be fitted is priced riding in a slot (by interface, not id).
     for d in c.defs.values() {

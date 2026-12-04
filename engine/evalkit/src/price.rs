@@ -6,7 +6,10 @@
 //! of rungs it clears (sum of win shares), so prices are in ring-equivalents (环当量,
 //! docs/balance-curves-research.md). A trait or equipment piece goes on one member at a time (each
 //! slot in turn: `mean` averages over slots and teams, `best` is the best slot); a doctrine applies
-//! to the whole squad as it does in play.
+//! to the whole squad as it does in play. A skill a member uses on entering (`when: enter`) goes
+//! on one member at a time too, as a trait does; that member starts carrying a couple of stacks of
+//! each tag the skill reads both with it and without it, so the price is what it is worth once
+//! its condition holds (甩蚀: what a vanguard carrying erosion gets out of it).
 //!
 //! Design v2: holding things raises the score, and the score is the threat that sets surge
 //! strength. So each 词条 also has a threat cost: the score points holding it adds (`threat`), and
@@ -52,6 +55,7 @@ fn threat_cost(item: &Item) -> (i64, f64) {
         Item::Trait(_) => 0,
         Item::Equip(_) | Item::Rider(_) => w.item,
         Item::Doctrine(_) => w.doctrine,
+        Item::Skill(_) => 0,
     };
     let at = |x: i64| surge_strength_bp(threat_level_bp(x)) as f64;
     let pct = (at(THREAT_REF + t) / at(THREAT_REF) - 1.0) * 100.0;
@@ -71,6 +75,27 @@ enum Item {
     /// Someone who can both fight and be fitted (定义上有“可出战”和“可装配”两块): priced riding
     /// in one member's slot, as play puts it.
     Rider(String),
+    /// A skill a member uses on entering: with it against without it, the member carrying what
+    /// it reads.
+    Skill(String),
+}
+
+/// Stacks of each tag a priced entering skill reads that its member starts with.
+const SKILL_CARRY: i32 = 2;
+
+/// The member in `slot` carrying what `id` reads, with the skill (`on`) or without it.
+fn with_skill(mut specs: Vec<UnitSpec>, slot: usize, id: &str, on: bool) -> Vec<UnitSpec> {
+    let u = &mut specs[slot];
+    u.skills.retain(|x| x != id);
+    if on {
+        u.skills.push(id.to_string());
+    }
+    for t in content().skills[id].reads() {
+        if t.is_state() {
+            u.start_tags.push((t, SKILL_CARRY));
+        }
+    }
+    specs
 }
 
 fn members(t: &[usize; 3], slot: Option<usize>, item: &Item) -> Vec<UnitSpec> {
@@ -89,7 +114,7 @@ fn members(t: &[usize; 3], slot: Option<usize>, item: &Item) -> Vec<UnitSpec> {
                         let r = synergy::member(id, 0, 9, synergy::Traits::Bare);
                         rider = Some(unit::person(&r, None));
                     }
-                    Item::Doctrine(_) => {}
+                    Item::Doctrine(_) | Item::Skill(_) => {}
                 }
             }
             let mut u = unit::person(&op, worn);
@@ -140,6 +165,17 @@ fn price(item: &Item, base: &[f64], pool: &[Vec<synergy::Enc>]) -> Price {
                 mean += d;
                 best += d;
             }
+            Item::Skill(id) => {
+                let bare = members(t, None, item);
+                let ds: Vec<f64> = (0..3)
+                    .map(|slot| {
+                        score(&with_skill(bare.clone(), slot, id, true), None, pool)
+                            - score(&with_skill(bare.clone(), slot, id, false), None, pool)
+                    })
+                    .collect();
+                mean += ds.iter().sum::<f64>() / 3.0;
+                best += ds.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            }
             _ => {
                 let ds: Vec<f64> = (0..3)
                     .map(|slot| score(&members(t, Some(slot), item), None, pool) - b)
@@ -155,6 +191,7 @@ fn price(item: &Item, base: &[f64], pool: &[Vec<synergy::Enc>]) -> Price {
         Item::Equip(_) => "equipment",
         Item::Doctrine(_) => "doctrine",
         Item::Rider(_) => "rider",
+        Item::Skill(_) => "skill",
     };
     let (threat, surge_pct) = threat_cost(item);
     Price {
@@ -183,6 +220,12 @@ fn items() -> Vec<(String, Item)> {
         c.doctrines
             .iter()
             .map(|d| (d.id.clone(), Item::Doctrine(d.id.clone()))),
+    );
+    v.extend(
+        c.skills
+            .values()
+            .filter(|s| s.rule.when == idle_engine::data::sentence::When::Enter)
+            .map(|s| (s.id.clone(), Item::Skill(s.id.clone()))),
     );
     // By interface: whatever can fight and can be fitted.
     v.extend(
@@ -240,7 +283,7 @@ pub fn load() -> BTreeMap<String, Price> {
 /// Prints the card by kind, best first, with the change since the blessed card, and flags
 /// outliers: more than three median absolute deviations from the median of their kind.
 pub fn print(card: &BTreeMap<String, Price>, old: &BTreeMap<String, Price>) {
-    for kind in ["trait", "equipment", "doctrine", "rider"] {
+    for kind in ["trait", "equipment", "doctrine", "rider", "skill"] {
         let mut rows: Vec<(&String, &Price)> =
             card.iter().filter(|(_, p)| p.kind == kind).collect();
         rows.sort_by(|a, b| b.1.mean.total_cmp(&a.1.mean));

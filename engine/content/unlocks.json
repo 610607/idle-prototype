@@ -73,7 +73,7 @@
       "when": {
         "hire": { "read": "owned", "tile": "F8", "at_least": 1 },
         "healing": { "read": "owned_former", "id": "clinic", "at_least": 1 },
-        "med_line": { "all": [{ "count": "healed", "at_least": 2 }, { "read": "won", "tile": "K7", "at_least": 1 }] },
+        "med_line": { "all": [{ "count": "healed", "at_least": 2 }, { "read": "won", "tile": "K8", "at_least": 1 }] },
         "research": { "read": "owned_former", "id": "archive", "at_least": 1 }
       },
       "departments": {

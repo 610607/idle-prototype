@@ -92,6 +92,7 @@
     "event.hint.tutorial.etched": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.gear": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.equipped": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.tutorial.rusted": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.second_reaction": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.nest_won": { "class": "hint", "tier": 2 },
     "event.hint.tutorial.west_scrap": { "class": "hint", "tier": 0, "novel": false },

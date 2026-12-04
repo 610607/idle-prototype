@@ -632,6 +632,7 @@ mod tests {
                         | When::AllyLowHp
                         | When::TagLanded
                         | When::TagConsumed
+                        | When::Enter
                 ),
                 "{id}: the battle never raises {:?} for a skill",
                 s.rule.when
