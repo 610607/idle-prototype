@@ -14,6 +14,10 @@
 //!
 //! 步数和种子数用环境变量放大：`INV_SEEDS`、`INV_STEPS`（默认很小，跑 `cargo test` 不拖慢）。
 
+/// 这条测试大半时间在分配和释放（随机走每步都复制局面），mimalloc 比系统的快，结果不受影响。
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::{self, Options};
 use idle_engine::data::Res;

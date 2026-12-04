@@ -17,6 +17,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 wasm-bindgen = { version = "=0.2.130", optional = true }
 
+# 测试用更快的分配器（tests/invariants.rs 这类跑很久的），WebAssembly 不用。
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+mimalloc = { version = "0.1", default-features = false }
+
 # `evalkit/` is the evaluation kit (reference bot, measured runs, evaluator) and the programs that
 # use it. Both are default members, so `cargo test`, `cargo fmt` and `cargo run --example <name>`
 # in `engine/` cover both crates.
