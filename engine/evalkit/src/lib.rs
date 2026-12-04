@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 pub mod bot;
 pub mod calib;
+pub mod dist;
 pub mod game;
 pub mod golden;
 pub mod model;
