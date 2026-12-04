@@ -373,7 +373,7 @@ fn next_door(cy: &crate::mech::state::Cycle, i: u16) -> bool {
 fn fightable(state: &GameState, i: u16) -> bool {
     let cy = &state.cycle;
     let t = cy.tile(i);
-    !routes::cleared(cy, i) && t.revealed && !t.waves.is_empty()
+    !routes::cleared(cy, i) && t.revealed() && !t.waves.is_empty()
 }
 
 /// 小队 `squad` 眼下可能要打的仗在哪几格（见文件头）：路线是一格；什么都没定时是领地

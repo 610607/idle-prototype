@@ -63,6 +63,10 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
             let t = r.tile?;
             flag(cy.tile_opt(t).is_some() && cy.is_owned(t))
         }
+        Qty::Plot => {
+            let t = r.tile?;
+            flag(cy.tile_opt(t).is_some() && cy.has_mark(t, id))
+        }
         Qty::Won => {
             let t = r.tile?;
             flag(cy.unlocks.as_ref().is_some_and(|u| u.won.contains(&t)))

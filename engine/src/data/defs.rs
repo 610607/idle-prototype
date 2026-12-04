@@ -344,6 +344,9 @@ pub enum Space {
     Adjacent,
     Within(u8),
     Passing,
+    /// 本街区（`"district"`）：给的一方所在的街区（建筑：它那一格的街区）。读的是反应表里
+    /// “本街区”场合的行。
+    District,
 }
 
 /// 给对手：对面的队列，再向下几层（1：每个敌人）。
@@ -496,6 +499,15 @@ impl EntityDef {
             .filter(|s| s.kind == SlotKind::Gear)
             .map(|s| s.count)
             .sum()
+    }
+
+    /// 范围光环: how many steps around it gives the category tag (or plot mark) `name`
+    /// (`{"give": {"cat": name}, "to": {"space": {"within": n}}}`); `None`: it does not.
+    pub fn gives_around(&self, name: &str) -> Option<u8> {
+        self.gives.iter().find_map(|g| match (&g.give, &g.to) {
+            (Gift::Cat(c), Toward::Space(Space::Within(n))) if c == name => Some(*n),
+            _ => None,
+        })
     }
 
     /// Whether a thing of definition `item` fits one of its gear slots.

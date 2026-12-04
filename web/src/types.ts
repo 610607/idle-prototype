@@ -40,7 +40,7 @@ export interface Ref {
   /** 格子：列、行。 */
   xy?: [number, number];
   /** 反应：场合。 */
-  at?: 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend';
+  at?: 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend' | 'district';
 }
 
 /** 句子的一段：纯文字，或提到了一样东西。一个句子字段 `x` 旁边的 `x_segs` 是它的分段表，
@@ -359,6 +359,8 @@ export interface TileView {
   pinned?: boolean;
   /** 原位留着：这一格的建筑在小队里（`View.units` 里的编号）。 */
   kept_for?: number;
+  /** 别处给这一格的地块标签（范围光环），各带谁给的。 */
+  given_marks?: { id: string; name: string; from_tile: number; from_tile_ref: Ref; from?: Ref; rows?: DefendRowView[] }[];
   /** 有事要管：这一格眼下要玩家管的事（和待办条同一份来源）；没有时不写。 */
   matters?: MatterView[];
   /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */
@@ -617,8 +619,11 @@ export interface DefendRowView {
   effects_segs?: (Seg[] | null)[];
   /** Reaction id; its glossary card is `term`. */
   id: string;
-  /** The building's origin tag that meets the row. */
-  tag: Tag;
+  /** The building's origin tag that meets the row (absent for a row reading a plot mark). */
+  tag?: Tag;
+  /** 范围光环读的一方: the plot mark the struck tile carries for this row, and its name. */
+  mark?: string;
+  mark_name?: string;
   /** State tag given at the start, stacks, to whom (`defenders`: each defender; `foes`: each
    * enemy as its wave comes in); absent for a row that only does something. */
   gives?: { tag: Tag; n: number; to: 'defenders' | 'foes' };
@@ -1326,7 +1331,7 @@ export interface TagDef {
 }
 
 /** 场合 of a reaction row (engine `data::Occasion`). */
-export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend';
+export type Occasion = 'target' | 'tile' | 'adjacent' | 'stacked' | 'pass' | 'defend' | 'district';
 
 /** One row of the reaction table on a card (engine `client/glossary.rs` `RowView`). */
 export interface GlossaryRow {

@@ -152,3 +152,143 @@
 **要一起做的**：测价（`eval price --bless`；只给类别标签的装备对人没有战斗效果，价格是零）；机器人会用它（`evalkit/src/bot/tactics.rs` 的 `march_buildings`：预演变好才装、才派进队）；网页的编队页和格子面板、文字版的菜单能装能卸、能进能撤；图标在 `art/registry.json` 登记。
 
 **实例**：拖架（`engine/content/world.json` 的 `carriage`，工坊造）和瞭望点的装备槽（`engine/content/facilities.json` 的 `watchtower`）；场景 `tower_squad`（`engine/scenes/tower_squad.json`，瞭望点装着拖架站在甲队后排）；测试 `engine/tests/tower.rs`。
+
+## 邻格联动
+
+**是什么**：一座建筑让挨着它的格子带上一个标签；格子上的建筑按产出规则读“四边给来的标签”，读到了就多产或少产。
+
+**怎么写**：两半，分开写在两处。
+
+1. 给的那一方：在 `facilities.json` 的建筑上写给出，类别标签写成一个归属类标签（`tags.json` 里族是 `origin` 的），往哪传写 `{"space": "adjacent"}`。“我是什么”（`tags`）和“我给邻格什么”（`gives`）是两栏：一座建筑可以是工坊类、却不给邻格任何东西，也可以给邻格一个它自己不是的标签。
+
+```json
+{"id": "workshop", "tags": ["works"], "gives": [{"give": {"cat": "works"}, "to": {"space": "adjacent"}}], "...": "…"}
+```
+
+2. 读的那一方：在 `reactions.json` 里写一行 `"at": "adjacent"`，`meet` 的前一个是读的建筑带的归属类标签，后一个是四边给来的标签；`do` 写产出改多少。
+
+```json
+{"id": "works_by_market", "at": "adjacent", "meet": ["works", "market"], "do": [{"verb": "modify", "what": "output", "bp": 1000}]}
+```
+
+邻格给的标签必须是一个归属类标签，内容校验会拦写错的名字。
+
+读的一方不是建筑（例：民居没有归属类标签）时，`meet` 写成 `{"cat": "<类别标签>", "tag": "<邻格给来的标签>"}`：这一边是定义上带这个类别标签的东西，`do` 只能写改信任（`{"verb": "modify", "what": "trust", "n": …}`，算进它所在街区的信任目标）。这种行四边每一个给它的各算一次；写 `"by_level": true` 的按给的那一座的等级放大（`layout::graded`）。
+
+```json
+{"id": "homes_by_market", "at": "adjacent", "meet": {"cat": "housing", "tag": "market"}, "by_level": true, "do": [{"verb": "modify", "what": "trust", "n": 3}]}
+```
+
+**引擎怎么读**：读类别标签的行由 `mech::reactions::trust_around` 读（每一份记着是哪一格给的、要不要按等级放大），经济按等级放大后把一个街区里每一格的加起来，再截到 ±20，记成信任目标的“服务与生产设施”一项。其余的行：`mech::reactions::links` 对每一行，按四个邻格的先后，找第一个“正在干活的建筑（自己的、没告急的）给邻格的标签里有它”的邻格（`reactions::around`），一行只算一次；产出（`economy`）、自动摆放的估价（`layout::worth`）、局面数据的联动列表、文字版的建造预演都走它。
+
+**要一起做的**：新标签写进 `tags.json` 和 locales；改了产出的数字要过一遍 `eval run` 和 `eval review`。
+
+**实例**：每座有归属类标签的设施都把自己的标签给邻格（`engine/content/facilities.json`），读的行是 `reactions.json` 里 `at` 为 `adjacent` 的几行（例：`works_by_market`，工坊挨着集市多产一成）；民居读邻格的是 `homes_by_*` 四行（服务类加信任、按等级放大，生产类减信任），测试 `engine/src/mech/reactions.rs` 的 `homes_read_the_tags_given_next_door_for_trust`。
+
+## 给本街区
+
+**是什么**：一样东西让它所在街区里正在干活的建筑多产或少产（例：集市让本街区的废材多一成半）。给的每一份各算一次。
+
+**怎么写**：两半。
+
+1. 给的一方：在定义上写给出，往哪传写 `{"space": "district"}`；给的是一个名字（类别标签；和某个标签同名也行，词条里就念那个标签）。建筑给的是它那一格所在的街区，告急、不是我们的格子上的不给。
+
+```json
+{"id": "market", "tags": ["market"], "gives": [{"give": {"cat": "market"}, "to": {"space": "district"}}], "...": "…"}
+```
+
+2. 读的一方：在 `reactions.json` 里写一行 `"at": "district"`，`tag` 是给全街区的名字，`do` 写产出修正；只改一种资源写 `res`；要按给的那一座的等级放大写 `"by_level": true`。
+
+```json
+{"id": "market_district", "at": "district", "tag": "market", "by_level": true, "do": [{"verb": "modify", "what": "output", "res": "scrap", "bp": 1500}]}
+```
+
+内容校验拦“给了没人读”和“读了没人给”的名字。
+
+**引擎怎么读**：`mech::reactions::district_output` 对街区里每一份给出（按街区格子的先后）和每一行，列出这种资源的修正和给的那一格；经济按等级放大后加进每座建筑的产出加成。词条和文字版的“生效几处”按街区数（`reactions::district_rows`）。
+
+**要一起做的**：名字不是标签时，在 `locales/<语言>/engine.json` 写 `cat.<名字>.name`；行的名字写进 `content.json`；改了数要跑 `eval run`。
+
+**实例**：集市（`engine/content/facilities.json` 的 `market`，行 `market_district`）；测试 `engine/src/mech/reactions.rs` 的 `a_market_gives_its_district_more_scrap`。
+
+## 路过时转移
+
+**是什么**：小队沿路线走过一座建筑，这一趟就从它那里带走点东西：几层状态标签（给自己，或给下一场的一名敌人），或者做一件事（回血、开一条规则）。同一个标签一趟只碰一座：路线上有几座给同一个标签的，碰等级最高的那座，一样高的碰先走到的。
+
+**怎么写**：两半。
+
+1. 给的一方：在建筑上写给出，类别标签写一个归属类标签，往哪传写 `{"space": "passing"}`（给经过者）。
+
+```json
+{"id": "outpost", "tags": ["guard"], "gives": [{"give": {"cat": "guard"}, "to": {"space": "passing"}}], "...": "…"}
+```
+
+2. 转移什么：在 `reactions.json` 里写一行 `"at": "pass"`，`tag` 是经过者碰上的那个标签；`give` 是几层哪个状态标签、给谁（不写 `to` 是给路过的每个人，`"to": "foe"` 是下一场开场的一名敌人），`do` 是别的事。
+
+```json
+{"id": "pass_guard", "at": "pass", "tag": "guard", "give": {"tag": "fortify", "n": 1}}
+```
+
+**引擎怎么读**：`mech::reactions::pass_rows` 读一格上正在干活的建筑给经过者的标签（`reactions::passing`），`passes` 按“同一标签每趟只碰等级最高的一座”挑出路线上哪一格碰哪一行；出征的路线、预演、战报、手记和局面数据的“路过”都走这两处。
+
+**要一起做的**：新的一行要写词条文字（locales）、在 `engine/eval/payoff_classes.json` 里归类它的事件；改了数要跑 `eval run`。
+
+**实例**：每座有归属类标签的设施都把自己的标签给经过者（`engine/content/facilities.json`）；五行路过：守备、学术、工坊、市集、医疗（`reactions.json` 的 `pass_*`）。测试 `engine/tests/space.rs` 的 `toll_post`。
+
+## 范围光环
+
+**是什么**：一座建筑让几格之内的格子带上一个地块标签；读的一方按格子带不带这个标签起作用。两半分开写，和邻格联动、路过一样：给的一方只管“给谁、多远”，读的一方只管“带着它的格子会怎样”。给出常驻：盖下就有，拆了、那一格不是我们的了、告急了、建筑随队出城了，就没有。格子的标签是“事件留下的（占领、迷雾）+ 别处常驻给来的”合起来看。
+
+**怎么写**：
+
+1. 给的一方：先在 `world.json` 的 `plot_marks` 里声明这个地块标签（`{"id": "watched"}`，名字在 `locales/<语言>/content.json` 的 `plot.<id>.name`），再在建筑上写给出，类别标签写它，往哪传写 `{"space": {"within": n}}`。占领、迷雾是事件留下、存在格子上的，不在这里。
+
+```json
+{"id": "watchtower", "...": "…", "gives": [{"give": {"cat": "watched"}, "to": {"space": {"within": 2}}}]}
+{"id": "streetlamp", "...": "…", "gives": [{"give": {"cat": "lit"}, "to": {"space": {"within": 1}}}]}
+```
+
+2. 读的一方：在 `reactions.json` 里写一行守城行（`"at": "defend"`），用 `mark` 代替 `tag`：来潮打到带这个地块标签的格子时，这一行算一次（几座建筑给同一个标签也只算一次）。能写的和带 `tag` 的守城行一样：`give` 开场给守军或来犯的敌人几层状态标签，`do` 里的治疗、清标签、多拿残骸；另外 `do` 可以写 `{"verb": "modify", "what": "surge", "bp": …}` 改这一场来潮的强弱（万分比，和街区政策的同一种修正，乘在来潮的倍数上）。
+
+```json
+{"id": "defend_watched", "at": "defend", "mark": "watched", "give": {"tag": "fortify", "n": 1, "to": "defenders"}}
+{"id": "defend_lit", "at": "defend", "mark": "lit", "do": [{"verb": "modify", "what": "surge", "bp": -1000}]}
+```
+
+`mark` 只能写别处给来的地块标签（在 `plot_marks` 里声明过的：占领、迷雾是规则留下的，没有“谁给的”可记），内容校验会拦；`tag` 和 `mark` 二选一。别的规则要读它，用条件式 `{"read": "plot", "tile": "H7", "id": "watched", "at_least": 1}`（这一格有没有这个地块标签，事件留下的和别处给来的都算）。
+
+**引擎怎么读**：`Cycle::given_marks(tile)` 列出这一格从别处得到的地块标签和给它的建筑那一格（只算我们的、没告急的格子上正在用的建筑），`Cycle::has_mark` 把留下的和给来的合起来问；条件式的 `plot` 读它。守城时 `reactions::marked_rows` 挑出被打的那一格带着的标签所对应的行，`field::muster` 把它们排在建筑入场的行后面、记在给这个标签的最近那座建筑名下；开场给的标签和每波之间的事照守城行的老路走（`field::stage`），`modify surge` 由 `field::foes` 乘进来潮的倍数。预演和实战都走 `defense::surge_setup` 这一条路，所以一致。客户端：局面数据格子的 `given_marks` 每项带 `rows`（读它的守城行），守城入场名单（`muster`）、建造列表的 `defend` 里有这些行（行上带 `mark`、`mark_name`）；网页的格子面板、入场名单、建造列表，文字版的局面、词条卡、`info` 的设施表都列出来。
+
+**要一起做的**：新的地块标签先在 `plot_marks` 里声明、写名字；读它的行写名字（`locales/<语言>/content.json` 的 `reaction.<id>.name`）；评估工具里有指标 `defend.mark.share.<标签>`（打到带这个标签的格子上的来潮占几成），机器人守城时会在缺这个标签的、要失守的格子旁边造给它的建筑（`evalkit/src/bot/mod.rs` 的 `fortify`，按建造列表里带 `mark` 的守城行挑，不点名字）；改了数跑 `eval run` 和 `eval review`。
+
+**实例**：瞭望点在两格内给“警戒”，路灯在一格内给“点亮”（`engine/content/facilities.json`）；读的一方是 `reactions.json` 的 `defend_watched`（守军开场多一层固守）和 `defend_lit`（来潮弱一成）。数值是占位。测试 `engine/tests/plot_marks.rs`（有警戒才多固守、拆了路灯来潮恢复、预演和实战一致、局面数据列出作用）；给的一方的最小例子是测试叠加层里的 `test_lamp`（`engine/tests/space.rs`）。
+
+## 街区政策
+
+**是什么**：街区定下的一条政策，改这个街区的玩法：街区里某种建筑多产少产、某种资源多产少产、人才积累快慢、开一条街区的规则开关（例：共居）；也可以带守城句式和招人特质。
+
+**怎么写**：两半，和“给本街区”是一回事，给的一方是政策。
+
+1. 政策：在 `world.json` 的 `policies` 里写一条，给本街区一个名字（类别标签，名字在 `locales/<语言>/engine.json` 的 `cat.<名字>.name`）。守城句式写 `defence`，招到的人带的特质写 `recruit_trait`。
+
+```json
+{"id": "market_day", "gives": [{"give": {"cat": "market_day"}, "to": {"space": "district"}}], "defence": [{"when": "always", "who": "side", "do": [{"verb": "modify", "what": "surge", "bp": 500}]}]}
+```
+
+2. 效果：在 `reactions.json` 里写 `"at": "district"` 的行，`tag` 是政策给的名字。能写的结果：
+   - 产出：`{"verb": "modify", "what": "output", "bp": …}`，只改一种资源加 `"res": "scrap"`，只对一种建筑在行上写 `"on": "<设施 id>"`；
+   - 人才积累：`{"verb": "modify", "what": "talent", "bp": …}`；
+   - 规则开关：`{"verb": "switch", "rule": "cohabit"}`（共居：挨着裂隙的民居不减信任反而加，数在经济里）。
+
+```json
+{"id": "market_day_scrap", "at": "district", "tag": "market_day", "do": [{"verb": "modify", "what": "output", "res": "scrap", "bp": 2000}]},
+{"id": "night_watch_workshop", "at": "district", "tag": "night_watch_society", "on": "workshop", "do": [{"verb": "modify", "what": "output", "bp": -5000}]}
+```
+
+行的名字写在 `locales/<语言>/content.json` 的 `reaction.<id>.name`，政策的名字和说明照旧是 `policy.<id>.name`、`policy.<id>.desc`。
+
+**引擎怎么读**：`mech::reactions::district_gifts` 把街区里建筑给的和街区政策给的名字列在一起；经济读 `district_output`（产出，政策给的一份不按等级放大）、`district_talent_bp`（人才）、`district_switch`（开关）。定政策时“共居要挨着裂隙”问的是政策会不会开共居（`reactions::opens`），不看政策 id。固定地图能限定可选的政策（`maps.json` 的 `policies`）。
+
+**要一起做的**：新政策要跑 `eval run` 看数；机器人（`evalkit/src/bot/districts.rs`）会挑政策；词条里政策的说明（`policy.<id>.desc`）写清楚它做什么。
+
+**实例**：现有四个政策（`engine/content/world.json` 的 `policies`）和读它们的四行（`reactions.json` 的 `night_watch_workshop`、`market_day_scrap`、`apprentice_talent`、`cohabit_rift`）；测试 `engine/src/mech/reactions.rs` 的 `a_policy_gives_its_district_a_name_the_district_rows_read`。

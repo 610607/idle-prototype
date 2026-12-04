@@ -23,7 +23,7 @@ use crate::kernel::entity::{
     HIGH, TILE_BASE,
 };
 use crate::kernel::geom::Grid;
-use crate::mech::state::{Candidate, Cycle, District, Operative, Spot, Squad, State, Tile};
+use crate::mech::state::{Candidate, Cycle, District, Mark, Operative, Spot, Squad, State, Tile};
 use crate::rules;
 use serde::{Deserialize, Serialize};
 
@@ -88,11 +88,16 @@ pub const SHELF: ContainerId = ContainerId(3);
 pub const DEPOT: ContainerId = ContainerId(4);
 /// The player's faction: it holds the doctrines and the territory.
 pub const FACTION: EntityId = EntityId(FACTION_BASE);
-/// The territory: the tiles the faction owns. A tile is owned exactly when it is in here.
+/// The territory: the faction's districts (each holds its tiles, role `ZONE`). Whether a tile is
+/// ours is a mark on the tile (`Mark::OWNED`), not where it stands.
 pub const LAND: ContainerId = ContainerId(5);
 /// The faction's squads, in the order they were formed: the chain up from an operative in a
 /// squad goes lineup → squad → here → the faction (`mech::carry`).
 pub const SQUADS: ContainerId = ContainerId(6);
+/// The map: the tiles in no district (headquarters, rifts, barrier…), in board order. The chain
+/// up from a tile is tile → its district → the territory → the faction, or tile → here → the
+/// faction.
+pub const MAP: ContainerId = ContainerId(7);
 /// Positions in a tile's building slots: the building in use, and one kept while the tile is
 /// abandoned.
 const IN_USE: u16 = 0;
@@ -113,10 +118,14 @@ pub mod role {
     /// A tile's garrison slot.
     pub const GUARD: u16 = 7;
     pub const DEPOT: u16 = 8;
-    /// A faction's territory.
+    /// A faction's territory (its districts).
     pub const LAND: u16 = 9;
     /// A faction's squads.
     pub const SQUADS: u16 = 10;
+    /// A district's tiles, in the order they joined.
+    pub const ZONE: u16 = 11;
+    /// The map's tiles in no district.
+    pub const MAP: u16 = 12;
 }
 
 /// A squad's lineup: two rows by three columns, numbered `column × 2 + row` (front 0, back 1).
@@ -227,6 +236,7 @@ pub fn fresh_store() -> Store<State> {
     assert_eq!(s.open(None, role::DEPOT, Shape::Rows(1)), DEPOT);
     assert_eq!(s.open(Some(FACTION), role::LAND, Shape::Bag), LAND);
     assert_eq!(s.open(Some(FACTION), role::SQUADS, Shape::Bag), SQUADS);
+    assert_eq!(s.open(Some(FACTION), role::MAP, Shape::Bag), MAP);
     s.insert(Entity::new(FACTION, hooks::KIND_FACTION, State::default()));
     s
 }
@@ -318,8 +328,9 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
         role::LINEUP => marches(),
         // An equipment slot takes what fits that slot on a host of its owner's category.
         role::GEAR => c.owner.is_some_and(|owner| gear_fits(store, e, owner)),
-        // A territory takes ground.
-        role::LAND => e.state.ground.is_some(),
+        // A territory takes districts; a district and the map take ground.
+        role::LAND => e.state.district.is_some(),
+        role::ZONE | role::MAP => e.state.ground.is_some(),
         // The faction's squads.
         role::SQUADS => e.state.squad.is_some(),
         role::STASH => fitting(cat::EQUIPMENT),
@@ -332,6 +343,27 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
         role::GUARD => marches(),
         _ => false,
     }
+}
+
+/// How far the content gives plot marks around (the largest `Space::Within` of a category tag
+/// that names one; 0: nothing does).
+fn given_reach() -> i32 {
+    static R: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+    *R.get_or_init(|| {
+        content()
+            .defs
+            .values()
+            .flat_map(|d| &d.gives)
+            .filter_map(|g| match (&g.give, &g.to) {
+                (
+                    crate::data::defs::Gift::Cat(name),
+                    crate::data::defs::Toward::Space(crate::data::defs::Space::Within(n)),
+                ) if content().plot_mark(name).is_some() => Some(*n as i32),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0)
+    })
 }
 
 /// The tags a plot carries for what it used to be: the origin tags of that building (none for
@@ -418,6 +450,13 @@ impl Cycle {
             );
             e.tags = tags;
             self.entities.insert(e);
+            self.entities.place(
+                id,
+                Place {
+                    container: MAP,
+                    slot: None,
+                },
+            );
         }
         for &i in owned {
             self.annex(i);
@@ -455,27 +494,20 @@ impl Cycle {
         }
     }
 
-    /// Owned: the tile is in the faction's territory.
+    /// Owned: the tile carries the mark (`Mark::OWNED`).
     #[inline]
     pub fn is_owned(&self, i: u16) -> bool {
-        self.entities
-            .get(EntityId(TILE_BASE + i as u32))
-            .and_then(|e| e.at)
-            .is_some_and(|p| p.container == LAND)
+        self.tile_opt(i).is_some_and(|t| t.marks.has(Mark::OWNED))
     }
 
     /// Take a tile into the territory.
     pub fn annex(&mut self, i: u16) {
-        let to = Place {
-            container: LAND,
-            slot: None,
-        };
-        self.entities.place(EntityId(TILE_BASE + i as u32), to);
+        self.tile_mut(i).marks.set(Mark::OWNED, true);
     }
 
     /// Let a tile go from the territory.
     pub fn cede(&mut self, i: u16) {
-        self.entities.take(EntityId(TILE_BASE + i as u32));
+        self.tile_mut(i).marks.set(Mark::OWNED, false);
         // A place kept on ground that is no longer ours is kept no more: what is away goes to
         // the depot when it stands down.
         if let Some(h) = self.held(i) {
@@ -485,25 +517,63 @@ impl Cycle {
         }
     }
 
+    /// 范围光环: the plot marks given to tile `i` from around (`Space::Within`, a category tag that
+    /// names a plot mark the content declares: `Content::plot_marks`), each with the tile of the
+    /// building that gives it, nearest first, then in board order. Only buildings in use on tiles
+    /// of ours not in alert give: built, it is there; pulled down or marched away, it is gone.
+    pub fn given_marks(&self, i: u16) -> Vec<(&'static str, u16)> {
+        let reach = given_reach();
+        if reach == 0 {
+            return Vec::new();
+        }
+        let mut out: Vec<(&'static str, u16, i32)> = Vec::new();
+        for (t, _) in self.tiles() {
+            let d = crate::data::board::manhattan(i, t);
+            if d > reach || !self.is_owned(t) || self.is_alert(t) {
+                continue;
+            }
+            let Some(def) = self.building_entity(t).and_then(|b| content().def(&b.def)) else {
+                continue;
+            };
+            for g in &def.gives {
+                if let (
+                    crate::data::defs::Gift::Cat(name),
+                    crate::data::defs::Toward::Space(crate::data::defs::Space::Within(n)),
+                ) = (&g.give, &g.to)
+                {
+                    if d <= *n as i32 {
+                        if let Some(m) = content().plot_mark(name) {
+                            out.push((m.id.as_str(), t, d));
+                        }
+                    }
+                }
+            }
+        }
+        out.sort_by_key(|(_, t, d)| (*d, *t));
+        out.into_iter().map(|(m, t, _)| (m, t)).collect()
+    }
+
+    /// Whether tile `i` carries the plot mark `name`: left on it (owned, fog: `Mark`) or given it
+    /// from around ([`given_marks`](Self::given_marks)).
+    pub fn has_mark(&self, i: u16, name: &str) -> bool {
+        match Mark::named(name) {
+            Some(m) => self.tile(i).marks.has(m),
+            None => self.given_marks(i).iter().any(|(x, _)| *x == name),
+        }
+    }
+
     /// Owned tiles in board order.
     pub fn owned_tiles(&self) -> impl Iterator<Item = u16> + '_ {
-        self.entities
-            .within(LAND)
-            .map(|(_, e)| (e.0 - TILE_BASE) as u16)
+        self.tiles()
+            .filter(|(_, t)| t.marks.has(Mark::OWNED))
+            .map(|(i, _)| i)
     }
 
     /// A tile and whether it is owned, in one lookup (panics off the board).
     #[inline]
     pub fn plot(&self, i: u16) -> (&Tile, bool) {
-        let e = self
-            .entities
-            .get(EntityId(TILE_BASE + i as u32))
-            .unwrap_or_else(|| panic!("no tile {i} on this board"));
-        let owned = e.at.is_some_and(|p| p.container == LAND);
-        match e.state.ground.as_ref() {
-            Some(t) => (t, owned),
-            None => panic!("no tile {i} on this board"),
-        }
+        let t = self.tile(i);
+        (t, t.marks.has(Mark::OWNED))
     }
 
     /// 告急: owned with no wardenship left.
@@ -714,20 +784,14 @@ impl Cycle {
         self.in_site(i, KEPT).map(|e| Built::of(self.def_of(e)))
     }
 
+    /// The district a tile is in: the owner of the district container it stands in.
     pub fn district_of(&self, i: u16) -> Option<u16> {
-        self.zoning
-            .get_or_init(|| {
-                let mut of = vec![None; self.tile_count()];
-                for d in self.districts() {
-                    for &t in &d.tiles {
-                        of[t as usize] = Some(d.id);
-                    }
-                }
-                of.into()
-            })
-            .get(i as usize)
-            .copied()
-            .flatten()
+        let at = self.entities.get(EntityId(TILE_BASE + i as u32))?.at?;
+        let c = self.entities.container(at.container)?;
+        if c.role != role::ZONE {
+            return None;
+        }
+        Some((c.owner?.0 - DISTRICT_BASE) as u16)
     }
 
     // ---- districts ----
@@ -773,36 +837,96 @@ impl Cycle {
             .and_then(|e| e.state.district.as_deref_mut())
     }
 
-    /// District borders changed: the tile-to-district lookup is rebuilt on its next use.
-    pub fn rezoned(&mut self) {
-        self.zoning = Default::default();
-    }
-
-    /// A district's tiles, in the district's order (the order map generation gave them).
+    /// A district's tiles, in the district's order (the order map generation gave them, then the
+    /// order they joined in: `move_tile`, `join_tile`).
     pub fn district_tiles(&self, d: u16) -> impl Iterator<Item = u16> + '_ {
-        self.district(d).tiles.iter().copied()
+        self.district_opt(d)
+            .into_iter()
+            .flat_map(|x| self.entities.within(x.zone))
+            .map(|(_, e)| (e.0 - TILE_BASE) as u16)
     }
 
-    /// Found the districts: one entity each, numbered by district index (replaces earlier ones).
-    pub fn set_districts(&mut self, districts: Vec<District>) {
+    /// 重划: tile `i` leaves its district for district `to`, where it comes last.
+    pub fn move_tile(&mut self, i: u16, to: u16) {
+        let zone = self.district(to).zone;
+        self.append(zone, EntityId(TILE_BASE + i as u32));
+    }
+
+    /// A tile that opens on a fixed map joins its district, in board order among the district's
+    /// tiles (a later chapter's plot). Nothing changes when it is in it already.
+    pub fn join_tile(&mut self, i: u16, d: u16) {
+        let mut tiles: Vec<u16> = self.district_tiles(d).collect();
+        if tiles.contains(&i) {
+            return;
+        }
+        tiles.push(i);
+        tiles.sort_unstable();
+        self.zone(d, &tiles);
+    }
+
+    /// Stand `tiles` in district `d`'s container in that order (out of wherever they were).
+    fn zone(&mut self, d: u16, tiles: &[u16]) {
+        let zone = self.district(d).zone;
+        for t in tiles {
+            self.entities.take(EntityId(TILE_BASE + *t as u32));
+        }
+        for (k, t) in tiles.iter().enumerate() {
+            let to = Place {
+                container: zone,
+                slot: Some(k as u16),
+            };
+            let placed = self.place(EntityId(TILE_BASE + *t as u32), to);
+            debug_assert!(placed, "a tile goes in a district");
+        }
+    }
+
+    /// Found the districts: one entity each, numbered by district index, in the territory, each
+    /// with its tiles (`zones[k]`, in that order) in its container (replaces earlier ones; their
+    /// tiles go back to the map first).
+    pub fn set_districts(&mut self, districts: Vec<District>, zones: &[Vec<u16>]) {
         let old: Vec<EntityId> = self
             .entities
             .range(DISTRICT_BASE, FACTION_BASE)
             .map(|e| e.id)
             .collect();
+        for (i, _) in self
+            .tiles()
+            .map(|(i, t)| (i, t.terrain))
+            .collect::<Vec<_>>()
+        {
+            if self.district_of(i).is_some() {
+                let to = Place {
+                    container: MAP,
+                    slot: None,
+                };
+                self.entities.place(EntityId(TILE_BASE + i as u32), to);
+            }
+        }
         for id in old {
             self.entities.remove(id);
         }
-        self.zoning = Default::default();
-        for (i, d) in districts.into_iter().enumerate() {
+        for (i, mut d) in districts.into_iter().enumerate() {
+            let id = EntityId(DISTRICT_BASE + i as u32);
+            d.zone = self.entities.open(Some(id), role::ZONE, Shape::Rows(1));
             self.entities.insert(Entity::new(
-                EntityId(DISTRICT_BASE + i as u32),
+                id,
                 hooks::KIND_DISTRICT,
                 State {
                     district: Some(Box::new(d)),
                     ..Default::default()
                 },
             ));
+            let placed = self.place(
+                id,
+                Place {
+                    container: LAND,
+                    slot: None,
+                },
+            );
+            debug_assert!(placed, "a district goes in the territory");
+            if let Some(tiles) = zones.get(i) {
+                self.zone(i as u16, tiles);
+            }
         }
     }
 
@@ -857,13 +981,23 @@ impl Cycle {
     }
 
     /// Whether `id` is ours: on the roster, or somewhere the chain of containers up from it reaches
-    /// the faction (a squad, a tile of ours, a gear slot on either).
+    /// the faction (a squad, a tile of ours, a gear slot on either) without passing a tile that is
+    /// not ours.
     pub fn ours(&self, id: u32) -> bool {
         let id = EntityId(id);
-        self.roster.contains(&id)
-            || rules::place::up(&self.entities, id, None)
-                .iter()
-                .any(|(e, _)| *e == FACTION || self.roster.contains(e))
+        if self.roster.contains(&id) {
+            return true;
+        }
+        for (e, _) in rules::place::up(&self.entities, id, None) {
+            if self.roster.contains(&e) || e == FACTION {
+                return true;
+            }
+            let ground = self.entities.get(e).and_then(|x| x.state.ground.as_ref());
+            if ground.is_some_and(|t| !t.marks.has(Mark::OWNED)) {
+                return false;
+            }
+        }
+        false
     }
 
     /// Everything of ours that can fight: the roster in hiring order, then whatever else stands in

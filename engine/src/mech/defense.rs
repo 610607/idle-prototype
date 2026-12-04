@@ -270,6 +270,14 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
             held,
             muster: muster_buildings(&setup.muster),
             muster_reactions: muster_reactions(&setup.muster, &report),
+            marks: setup
+                .muster
+                .iter()
+                .filter_map(|m| match &m.row.row {
+                    crate::data::ReactionRow::Defend(p) => p.mark.as_deref(),
+                    _ => None,
+                })
+                .collect(),
             trouble: trouble.as_ref().map(|t| t.kind()),
         });
     }
@@ -399,7 +407,7 @@ mod tests {
         let cy = &s.cycle;
         let (a, b) = cy
             .districts()
-            .flat_map(|d| d.tiles.iter().map(move |t| (d.id, *t)))
+            .flat_map(|d| cy.district_tiles(d.id).map(move |t| (d.id, t)))
             .filter(|(_, t)| cy.tile(*t).terrain == Terrain::City)
             .flat_map(|(d, t)| {
                 board::neighbors(t)
@@ -484,7 +492,7 @@ mod tests {
         // A city tile the surges can reach, with two city neighbours of the same district.
         let (b, near) = cy
             .districts()
-            .flat_map(|d| d.tiles.iter().map(move |t| (d.id, *t)))
+            .flat_map(|d| cy.district_tiles(d.id).map(move |t| (d.id, t)))
             .filter(|(_, t)| city(*t) && !cy.tile(*t).waves.is_empty())
             .find_map(|(d, t)| {
                 let n: Vec<u16> = board::neighbors(t)
@@ -516,7 +524,9 @@ mod tests {
             .facilities
             .iter()
             // One with no defence of its own, so what it gives shows on its own.
-            .filter(|f| f.tags.contains(&p.tag) && f.jobs > 0 && f.defence.is_empty())
+            .filter(|f| {
+                p.tag.is_some_and(|t| f.tags.contains(&t)) && f.jobs > 0 && f.defence.is_empty()
+            })
             .min_by_key(|f| f.jobs)
             .unwrap();
         for t in [near[1], b, near[0]] {

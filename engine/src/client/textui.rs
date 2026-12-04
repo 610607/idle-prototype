@@ -505,6 +505,22 @@ fn unit_name(u: &crate::client::view::UnitView) -> String {
         .map_or_else(|| u.name.clone(), |r| r.kind.mark(&r.id, &r.name))
 }
 
+/// 范围光环: the plot marks given to a tile, each with the building that gives it.
+fn given_marks_text(marks: &[crate::client::view::PlotMarkView]) -> String {
+    let items: Vec<String> = marks
+        .iter()
+        .map(|m| {
+            t!(
+                "cli.board.mark_item",
+                mark = m.name,
+                tile = board::said(m.from_tile),
+                by = m.from.as_ref().map_or_else(String::new, |r| r.name.clone())
+            ) + &defend_rows_text(&m.rows)
+        })
+        .collect();
+    items.join(&t!("cli.sep.item"))
+}
+
 /// 随队的建筑: each one, where it stands (in a squad, its place kept; or on its tile), its health,
 /// what it carries and whether it can march.
 fn unit_lines(o: &mut String, v: &View) {
@@ -2283,6 +2299,25 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     }
     // 随队的建筑: buildings that can march with a squad (or could, carrying the right thing).
     unit_lines(&mut o, &v);
+    // 范围光环: tiles that carry a plot mark given from around, by mark.
+    let marked: Vec<String> = v
+        .tiles
+        .iter()
+        .filter(|x| !x.given_marks.is_empty())
+        .map(|x| {
+            t!(
+                "cli.board.marked_tile",
+                tile = board::said(x.i),
+                list = given_marks_text(&x.given_marks)
+            )
+        })
+        .collect();
+    if !marked.is_empty() {
+        line(
+            &mut o,
+            t!("cli.board.marked", list = marked.join(&t!("cli.sep.list"))),
+        );
+    }
     // 原位留着: tiles kept for a building out with a squad.
     for x in v.tiles.iter().filter(|x| x.kept_for.is_some()) {
         let name = x.kept_for.map(|id| op_name(&v, id)).unwrap_or_default();
@@ -2445,6 +2480,7 @@ pub fn ledger(o: &mut String, e: &mut Engine) {
                         crate::data::Occasion::Tile
                             | crate::data::Occasion::Adjacent
                             | crate::data::Occasion::Stacked
+                            | crate::data::Occasion::District
                     ) {
                         if r.hits == 0 {
                             t!("cli.ledger.off", name = r.name)
@@ -3023,6 +3059,15 @@ fn tile_card(
     }
     for r in &x.defend {
         line(o, t!("cli.term.tile_defend", text = r.line));
+    }
+    if let Some(tile) = tile.filter(|t| !t.given_marks.is_empty()) {
+        line(
+            o,
+            t!(
+                "cli.term.tile_marks",
+                list = given_marks_text(&tile.given_marks)
+            ),
+        );
     }
     if let Some(tile) = tile {
         tile_defence(o, tile, tide);
@@ -4470,10 +4515,7 @@ fn tide_pref(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) ->
 fn link_gain(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) -> i32 {
     let near = |n: u16| {
         let x = &v.tiles[n as usize];
-        content()
-            .facility(x.usage_id())
-            .filter(|_| x.owned)
-            .map_or(&[][..], |f| f.tags.as_slice())
+        content().def(x.usage_id()).filter(|_| x.owned)
     };
     crate::mech::reactions::links_with(&e.state.cycle, tile, def, near)
         .iter()

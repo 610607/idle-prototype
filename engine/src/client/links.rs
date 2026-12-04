@@ -19,7 +19,7 @@ use crate::t;
 /// 带着一个标签的一样东西。
 #[derive(Serialize, Clone, Debug)]
 pub struct Carrier {
-    /// facility（建筑）/ plot（旧址地块）/ squad（队员、学说）/ foe（敌人带的）/ foe_gives（敌人会
+    /// facility（建筑）/ plot（旧址地块）/ district（街区定的政策）/ squad（队员、学说）/ foe（敌人带的）/ foe_gives（敌人会
     /// 挂给我方的）/ weather（这一局的气候给敌人的）。
     pub kind: &'static str,
     pub name: String,
@@ -136,7 +136,7 @@ impl Known {
         let mut plots: Vec<(String, Vec<Tag>, Vec<u16>)> = Vec::new();
         let mut foes: Vec<(String, Vec<Tag>, Vec<Tag>, Vec<u16>)> = Vec::new();
         for (i, t) in cy.tiles() {
-            if !t.revealed {
+            if !t.revealed() {
                 continue;
             }
             let tags: Vec<Tag> = cy.plot_tags(i).collect();
@@ -307,6 +307,42 @@ fn carriers(state: &GameState, k: &Known, tag: Tag) -> Vec<Carrier> {
     out
 }
 
+/// 范围光环读的一方：哪些建筑往几格之内给地块标签 `mark`。
+fn mark_side(k: &Known, mark: &str) -> LinkSide {
+    let who = k
+        .facilities
+        .iter()
+        .filter(|(f, _)| {
+            content()
+                .def(&f.id)
+                .is_some_and(|d| d.gives_around(mark).is_some())
+        })
+        .map(|(f, built)| Carrier {
+            now: !built.is_empty(),
+            ..carrier(
+                "facility",
+                RefKind::Facility.mark(&f.id, &f.name),
+                Some(format!("facility.{}", f.id)),
+                if built.is_empty() {
+                    t!("glossary.link.not_built")
+                } else {
+                    t!("glossary.link.built", tiles = labels(built))
+                },
+            )
+        })
+        .collect();
+    LinkSide {
+        tag: None,
+        name: t!(
+            "glossary.link.side_mark",
+            mark = content()
+                .plot_mark(mark)
+                .map_or_else(|| mark.to_string(), |d| d.name.clone())
+        ),
+        who,
+    }
+}
+
 fn tag_side(state: &GameState, k: &Known, tag: Tag) -> LinkSide {
     LinkSide {
         tag: Some(tag.id().to_string()),
@@ -353,8 +389,10 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
                 v
             }
         },
-        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match x.meet {
-            Meet::Pair(a, b) => pair(a, b),
+        ReactionRow::Tile(x) | ReactionRow::Adjacent(x) => match &x.meet {
+            &Meet::Pair(a, b) => pair(a, b),
+            // 读类别标签的（住宅）：只看有没有给邻格这个标签的建筑。
+            Meet::Cat(m) => vec![tag_side(state, k, m.tag)],
             // 两边同一个标签（同格：建筑盖在曾经就是它的地块上）：有哪些旧址。
             Meet::Any(SameTag::Same) => vec![LinkSide {
                 tag: None,
@@ -368,10 +406,50 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
             }],
         },
         ReactionRow::Stacked(p) => vec![tag_side(state, k, p.tag)],
+        // 本街区：给全街区这个名字的。和某个标签同名的，就是带这个标签的建筑；否则是给它的政策
+        // （哪个街区定了它，它就在）。
+        ReactionRow::District(p) => match Tag::named(&p.tag) {
+            Some(t) => vec![tag_side(state, k, t)],
+            None => vec![LinkSide {
+                tag: None,
+                name: t!(
+                    "glossary.link.side_district",
+                    name = crate::client::glossary::given_name(&p.tag)
+                ),
+                who: content()
+                    .policies
+                    .iter()
+                    .filter(|x| {
+                        content()
+                            .def(&x.id)
+                            .is_some_and(|d| crate::mech::reactions::gives_district(d, &p.tag))
+                    })
+                    .map(|x| {
+                        let name = RefKind::Policy.mark(&x.id, &x.name);
+                        Carrier {
+                            kind: "district",
+                            name: name.clone(),
+                            term: None,
+                            detail: String::new(),
+                            line: name,
+                            now: state
+                                .cycle
+                                .districts()
+                                .any(|d| d.policy.as_deref() == Some(x.id.as_str())),
+                        }
+                    })
+                    .collect(),
+            }],
+        },
         // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。
         ReactionRow::Pass(p) => vec![tag_side(state, k, p.tag)],
-        // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）。
-        ReactionRow::Defend(p) => vec![tag_side(state, k, p.tag)],
+        // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）；读地块标签的，看有没有给它
+        // 的建筑。
+        ReactionRow::Defend(p) => match (p.tag, p.mark.as_deref()) {
+            (Some(tag), _) => vec![tag_side(state, k, tag)],
+            (None, Some(m)) => vec![mark_side(k, m)],
+            (None, None) => vec![],
+        },
     };
     let has = |s: &LinkSide| s.who.iter().any(|c| c.now);
     let ready = !sides.is_empty() && sides.iter().all(has);
@@ -402,7 +480,7 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
     let cy = &state.cycle;
     let mut out = Vec::new();
     for (i, t) in cy.tiles() {
-        if !t.revealed {
+        if !t.revealed() {
             continue;
         }
         let mut tags: Vec<TileTag> = Vec::new();

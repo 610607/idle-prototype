@@ -1431,7 +1431,7 @@ mod tests {
         let fac = content()
             .facilities
             .iter()
-            .find(|f| f.tags.contains(&p.tag))
+            .find(|f| p.tag.is_some_and(|t| f.tags.contains(&t)))
             .unwrap();
         let wave = || vec![enemy_spec("grey_hound", 1, 10_000)];
         let mut inp = input(squad(), vec![wave(), wave()], true);

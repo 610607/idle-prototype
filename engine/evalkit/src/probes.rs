@@ -385,6 +385,8 @@ struct Fights {
     mustered: u32,
     muster_reactions: u32,
     surge_troubles: BTreeMap<&'static str, u32>,
+    /// 范围光环读的一方: surges fought on a tile with each plot mark a defend row reads.
+    marked: BTreeMap<&'static str, u32>,
 }
 
 impl Fights {
@@ -424,10 +426,17 @@ impl Fights {
                     held,
                     muster,
                     muster_reactions,
+                    ref marks,
                     trouble,
                     ..
                 } => {
                     self.surges += 1;
+                    let mut seen: Vec<&'static str> = marks.clone();
+                    seen.sort_unstable();
+                    seen.dedup();
+                    for m in seen {
+                        *self.marked.entry(m).or_default() += 1;
+                    }
                     self.mustered += muster;
                     self.muster_reactions += muster_reactions;
                     if let Some(k) = trouble {
@@ -502,6 +511,16 @@ impl Fights {
         for k in ["blocked", "foe_reaction", "unused"] {
             let n = self.surge_troubles.get(k).copied().unwrap_or(0);
             m.insert(format!("defend.diag.share.{k}"), per_surge(n));
+        }
+        // 范围光环读的一方: the share of surges fought on a tile carrying each plot mark a
+        // defend row reads (zero when it never came up).
+        for r in idle_engine::data::content().rows(idle_engine::data::Occasion::Defend) {
+            if let idle_engine::data::ReactionRow::Defend(p) = &r.row {
+                if let Some(mark) = p.mark.as_deref() {
+                    let n = self.marked.get(mark).copied().unwrap_or(0);
+                    m.insert(format!("defend.mark.share.{mark}"), per_surge(n));
+                }
+            }
         }
     }
 }

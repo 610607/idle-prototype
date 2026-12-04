@@ -9,6 +9,7 @@
 //! 在副本上执行操作的预演（试走路线、占格以后、守军候选）在 `mech/preview.rs`。
 
 use crate::data::board;
+use crate::data::defs::{Gift, Space, Toward};
 use crate::data::sentence::Outcome;
 use crate::data::sentence::{self, Modifier, Sentence};
 use crate::data::{balance, content, FacilityDef, ReactionRow, Tag};
@@ -71,7 +72,7 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
                 None,
             ))
         }
-        Occasion::Defence { tile, .. } => {
+        Occasion::Defence { tile, calc, .. } => {
             let source = world::surge_source(cy, tile)?;
             let src = cy.tile(source);
             // 敌人的种类看来潮从哪一格来；强弱看威胁（统计分数），不看那一格在哪。
@@ -88,6 +89,17 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
                     _ => 0,
                 });
                 mult = mult * (10_000 + bp) as i64 / 10_000;
+            }
+            // 守城入场的行改来潮的强弱（`modify surge`；例：被打的那一格带着点亮）。
+            let bp: i32 = muster(state, calc, tile)
+                .iter()
+                .filter_map(|m| match &m.row.row {
+                    ReactionRow::Defend(p) => Some(p.surge_bp()),
+                    _ => None,
+                })
+                .sum();
+            if bp != 0 {
+                mult = mult * (10_000 + bp).max(0) as i64 / 10_000;
             }
             Some((
                 src.waves.iter().map(|w| wave(w, r, mult as i32)).collect(),
@@ -170,6 +182,8 @@ impl Muster {
 /// 守城入场（docs/design-v2-one-vocabulary.md 第 6 步）：来潮打到 `tile` 时，这一格自己的建筑和
 /// 上下左右己方格子上正在用的建筑（停工、告急的不算）带着归属类标签入场，各碰上守城的行。同一
 /// 种标签每多一座多算一次，最多 `defend_layers_max` 座：先算被打的那一格，再按四边的顺序。
+/// 然后是读地块标签的行（范围光环读的一方，`reactions::marked_rows`）：被打的那一格带着它就
+/// 算一次，记在给它的、最近的那座建筑名下。
 pub fn muster(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Muster> {
     let cy = &state.cycle;
     let cap = balance().defend_layers_max.max(0) as usize;
@@ -192,6 +206,15 @@ pub fn muster(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<Muster> {
                     row,
                 });
             }
+        }
+    }
+    for (row, from) in crate::mech::reactions::marked_rows(cy, tile) {
+        if let Some(f) = cy.facility_on(from).and_then(|id| content().facility(id)) {
+            out.push(Muster {
+                tile: from,
+                facility: f,
+                row,
+            });
         }
     }
     out
@@ -273,20 +296,22 @@ pub fn stage(
             false,
         ),
         Occasion::Defence { tile, kind, calc } => {
-            // 范围内的设施：开场给守军和来犯的（入场时的句式），借给每个守军的效果（同一种只借
-            // 一次）；脚下的设施另给它别的守城句式（接地）。然后是街区政策开场给守军的。
-            let mut lent: Vec<(crate::mech::report::Source, Sentence)> = Vec::new();
-            let mut seen: Vec<&str> = Vec::new();
+            // 范围内的设施：开场给守军和来犯的（入场时的句式）；几格之内的给出（`Space::Within`）
+            // 给每个上场的守军（同一样东西几处给来只算一次）；脚下的设施另给它别的守城句式（接地）。
+            // 然后是街区政策开场给守军的。
+            let mut lent: Vec<(&str, &Gift)> = Vec::new();
             for (i, f) in working_near(state, calc, tile) {
                 if board::manhattan(i, tile) <= f.radius {
                     scene.extend(site(&f.id, &f.defence, true));
-                    if let Some(fx) = &f.fixture {
-                        if !seen.contains(&f.id.as_str()) {
-                            seen.push(&f.id);
-                            lent.extend(fx.defender_effects.iter().map(|e| {
-                                (crate::mech::report::Source::facility(&f.id), e.clone())
-                            }));
-                        }
+                }
+                for g in c.def(&f.id).into_iter().flat_map(|d| &d.gives) {
+                    let Toward::Space(Space::Within(n)) = g.to else {
+                        continue;
+                    };
+                    if board::manhattan(i, tile) <= n as i32
+                        && !lent.iter().any(|(_, x)| *x == &g.give)
+                    {
+                        lent.push((&f.id, &g.give));
                     }
                 }
                 if i == tile {
@@ -311,7 +336,15 @@ pub fn stage(
                 }
             }
             for u in allies.iter_mut().filter(|u| !u.support()) {
-                u.effects.extend(lent.iter().cloned());
+                for (from, g) in &lent {
+                    match g {
+                        Gift::Passive(e) => u
+                            .effects
+                            .push((crate::mech::report::Source::facility(from), e.clone())),
+                        Gift::Stacks(t, n) => u.start_tags.push((*t, *n)),
+                        Gift::Cat(_) => {}
+                    }
+                }
             }
             (kind, true)
         }

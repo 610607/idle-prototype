@@ -20,6 +20,9 @@ pub struct GeneratedMap {
     /// The tiles owned from the start (the HQ).
     pub owned: Vec<u16>,
     pub districts: Vec<District>,
+    /// Each district's tiles (`zones[k]` for `districts[k]`), in the order they go in its
+    /// container (`Cycle::set_districts`).
+    pub zones: Vec<Vec<u16>>,
 }
 
 impl GeneratedMap {
@@ -30,10 +33,13 @@ impl GeneratedMap {
 }
 
 fn blank_tile(terrain: Terrain) -> Tile {
+    let mut marks = crate::mech::state::Marks::default();
+    // Every tile starts under fog; scouting, claiming and sight take it off.
+    marks.set(crate::mech::state::Mark::FOG, true);
     Tile {
+        marks,
         terrain,
         warden: 0,
-        revealed: false,
         natives: 0,
         site: ContainerId(u32::MAX),
         guard: ContainerId(u32::MAX),
@@ -167,7 +173,7 @@ fn place_special(rng: &mut Rng, tiles: &mut [Tile], kind: SpecialKind, rings: (i
     }
 }
 
-fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
+fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> (Vec<District>, Vec<Vec<u16>>) {
     let c = content();
     let mut order: Vec<u16> = (0..board::tiles() as u16)
         .filter(|i| tiles[*i as usize].terrain == Terrain::City)
@@ -234,6 +240,7 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
     rng.shuffle(&mut names);
     let professions: Vec<String> = c.professions.iter().map(|p| p.id.clone()).collect();
     let mut out = Vec::new();
+    let mut zones = Vec::new();
     for g in groups.into_iter().filter(|g| !g.is_empty()) {
         let id = out.len() as u16;
         let mut tiles_sorted = g.clone();
@@ -243,10 +250,11 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
             .map(|&i| Text::item("names.district", i))
             .unwrap_or_else(|| txt!("district.unnamed", n = id + 1));
         let flavor = rng.pick(&c.district_traits).cloned().unwrap_or_default();
+        zones.push(tiles_sorted);
         out.push(District {
             id,
             name,
-            tiles: tiles_sorted,
+            zone: ContainerId(u32::MAX),
             trust: balance().trust_start,
             population: 0,
             growth: 0,
@@ -261,7 +269,7 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
             color: 0,
         });
     }
-    out
+    (out, zones)
 }
 
 /// 街区主色（docs/design-v2-ui.md 第十二节第 4 条）：按街区编号的先后，每个街区从色板里拿
@@ -269,7 +277,7 @@ fn build_districts(rng: &mut Rng, tiles: &mut [Tile]) -> Vec<District> {
 /// 打乱的先后。只在建立时调一次（随机地图用地图种子另开的一路随机，固定地图用局面随机的一份
 /// 拷贝），所以不动别的随机。以后重划（`Zone`）不重新上色：颜色跟着街区走，挪过去的格子换成
 /// 新街区的色；这样两个同色街区偶尔会挨上，玩家可以改（`PaintDistrict`）。
-pub fn paint(rng: &mut Rng, districts: &mut [District]) {
+pub fn paint(rng: &mut Rng, districts: &mut [District], zones: &[Vec<u16>]) {
     let n = content().district_colors.len().max(1);
     let mut order: Vec<u16> = (0..n as u16).collect();
     let mut used = vec![0usize; n];
@@ -277,9 +285,9 @@ pub fn paint(rng: &mut Rng, districts: &mut [District]) {
         let near: Vec<u16> = districts[..k]
             .iter()
             .filter(|d| {
-                d.tiles
+                zones[d.id as usize]
                     .iter()
-                    .any(|a| districts[k].tiles.iter().any(|b| board::adjacent(*a, *b)))
+                    .any(|a| zones[k].iter().any(|b| board::adjacent(*a, *b)))
             })
             .map(|d| d.color)
             .collect();
@@ -355,9 +363,9 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
         place_special(&mut rng, &mut tiles, SpecialKind::Cache, (2, 6));
     }
     place_special(&mut rng, &mut tiles, SpecialKind::Clue, (3, 6));
-    let mut districts = build_districts(&mut rng, &mut tiles);
+    let (mut districts, zones) = build_districts(&mut rng, &mut tiles);
     // 街区主色 draws from its own stream: the rest of the map stays as the seed made it.
-    paint(&mut Rng::new(seed ^ PAINT_SALT), &mut districts);
+    paint(&mut Rng::new(seed ^ PAINT_SALT), &mut districts, &zones);
     // 巢穴强度 draws from its own stream so the rest of the map stays as the seed made it.
     let mut danger_rng = Rng::new(seed ^ 0x9e37_79b9_7f4a_7c15);
     let [danger_lo, danger_hi] = b.tile_danger_bp;
@@ -382,12 +390,12 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
     for i in 0..board::tiles() as u16 {
         let r = pressure::level_at(i);
         let t = &mut tiles[i as usize];
-        t.revealed = ring(i) <= 1;
+        t.set_revealed(ring(i) <= 1);
         match t.terrain {
             Terrain::Hq => {
                 owned.push(i);
                 t.warden = balance().warden_max;
-                t.revealed = true;
+                t.set_revealed(true);
             }
             Terrain::Barrier => {}
             Terrain::City | Terrain::Special | Terrain::Rift => {
@@ -427,6 +435,7 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
         tiles,
         owned,
         districts,
+        zones,
     }
 }
 
@@ -461,12 +470,12 @@ fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps:
         MapTerrain::City => Terrain::City,
         MapTerrain::Barrier => Terrain::Barrier,
     };
-    t.revealed = d.revealed;
+    t.set_revealed(d.revealed);
     t.former = d.former.clone();
     match d.terrain {
         MapTerrain::Hq => {
             t.warden = b.warden_max;
-            t.revealed = true;
+            t.set_revealed(true);
             t.level = Some(d.level.unwrap_or(0));
         }
         MapTerrain::Barrier => t.level = Some(d.level.unwrap_or(0)),
@@ -494,21 +503,13 @@ pub fn open(
         };
         let t = cy.tile_mut(i);
         lay(t, d, map);
-        t.revealed = true;
+        t.set_revealed(true);
         // The plot carries the tags of what it used to be from now on.
         cy.set_former(i, d.former.as_deref());
         if let Some(k) = d.district {
-            let tiles = &mut cy.district_mut(k).tiles;
-            if !tiles.contains(&i) {
-                tiles.push(i);
-                tiles.sort_unstable();
-            }
+            cy.join_tile(i, k);
         }
         opened.push(i);
-    }
-    if !opened.is_empty() {
-        // District membership changed: the lookup is rebuilt on its next use.
-        cy.zoning = Default::default();
     }
     opened
 }
@@ -538,19 +539,23 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
         }
     }
     let professions: Vec<String> = content().professions.iter().map(|p| p.id.clone()).collect();
+    let zones: Vec<Vec<u16>> = (0..map.districts.len() as u16)
+        .map(|id| {
+            (0..board::tiles() as u16)
+                .filter(|i| zone[*i as usize] == Some(id))
+                .collect()
+        })
+        .collect();
     let districts = map
         .districts
         .iter()
         .enumerate()
         .map(|(k, d)| {
             let id = k as u16;
-            let members: Vec<u16> = (0..board::tiles() as u16)
-                .filter(|i| zone[*i as usize] == Some(id))
-                .collect();
             District {
                 id,
                 name: Text::item("names.district", d.name),
-                tiles: members,
+                zone: ContainerId(u32::MAX),
                 trust: b.trust_start,
                 population: 0,
                 growth: 0,
@@ -571,6 +576,7 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
         tiles,
         owned,
         districts,
+        zones,
     }
 }
 
@@ -624,18 +630,14 @@ mod tests {
                 1,
                 "seed {seed}"
             );
-            for d in &g.districts {
-                assert!(!d.tiles.is_empty());
-                assert!(
-                    d.tiles.len() <= 6,
-                    "seed {seed}: district of {}",
-                    d.tiles.len()
-                );
+            for z in &g.zones {
+                assert!(!z.is_empty());
+                assert!(z.len() <= 6, "seed {seed}: district of {}", z.len());
             }
             for (i, t) in g.tiles.iter().enumerate() {
                 if t.terrain == Terrain::City {
                     assert!(
-                        g.districts.iter().any(|d| d.tiles.contains(&(i as u16))),
+                        g.zones.iter().any(|z| z.contains(&(i as u16))),
                         "seed {seed}: city tile {i} without district"
                     );
                 }
@@ -651,9 +653,9 @@ mod tests {
     fn districts_are_mostly_three_to_five() {
         let g = generate(5, "static_turbulence");
         let ok = g
-            .districts
+            .zones
             .iter()
-            .filter(|d| (3..=5).contains(&d.tiles.len()))
+            .filter(|z| (3..=5).contains(&z.len()))
             .count();
         assert!(
             ok * 10 >= g.districts.len() * 7,

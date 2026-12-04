@@ -327,6 +327,53 @@ pub struct HealthView {
     pub carried: Vec<CarriedTag>,
 }
 
+/// 一格上别处给来的一个地块标签和给它的那座建筑。
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct PlotMarkView {
+    pub id: &'static str,
+    /// 名字（`plot.<id>.name`）。
+    pub name: String,
+    /// 给它的建筑站在哪一格。
+    pub from_tile: u16,
+    /// 引用：那一格。
+    pub from_tile_ref: Ref,
+    /// 引用：给它的建筑的种类。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<Ref>,
+    /// 读它的守城行（来潮打到这一格时它起什么作用）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<DefendRowView>,
+}
+
+/// 读地块标签 `mark` 的守城行（范围光环读的一方，`DefendRow::mark`）。
+pub fn mark_rows(state: &GameState, mark: &str) -> Vec<DefendRowView> {
+    crate::mech::reactions::rows(&state.cycle, crate::data::Occasion::Defend)
+        .filter(|r| {
+            matches!(&r.row, crate::data::ReactionRow::Defend(p)
+                if p.mark.as_deref() == Some(mark))
+        })
+        .filter_map(defend_row_view)
+        .collect()
+}
+
+/// [`PlotMarkView`]s of tile `i`.
+fn given_marks_view(state: &GameState, i: u16) -> Vec<PlotMarkView> {
+    let cy = &state.cycle;
+    cy.given_marks(i)
+        .into_iter()
+        .map(|(m, t)| PlotMarkView {
+            id: m,
+            name: content()
+                .plot_mark(m)
+                .map_or_else(|| m.to_string(), |d| d.name.clone()),
+            from_tile: t,
+            from_tile_ref: refs::of(RefKind::Tile, t),
+            from: cy.building_entity(t).and_then(|b| refs::of_def(&b.def)),
+            rows: mark_rows(state, m),
+        })
+        .collect()
+}
+
 /// 不是人、能出战的我们的一样东西（能随队的建筑）：在小队里，或站在自己的格子上。
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct UnitView {
@@ -539,6 +586,10 @@ pub struct TileView {
     /// 原位留着：这一格的建筑在小队里（`View::units` 里的编号），回来前这一格不能盖别的。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kept_for: Option<u32>,
+    /// 别处给这一格的地块标签（范围光环：建筑往几格之内给的），各带是谁给的；占领、迷雾另有
+    /// `owned`、`revealed`。揭开了的格子才有。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given_marks: Vec<PlotMarkView>,
     /// 有事要管（`client::matters`）：这一格眼下要玩家管的事，和底部待办条同一份来源。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub matters: Vec<crate::client::matters::MatterView>,
@@ -571,16 +622,24 @@ impl TileView {
 }
 
 /// 守城时入场的一行（反应表的守城行）：哪个类别标签、开场给什么、做什么。
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct DefendRowView {
     /// 反应 id；词条是 `term`。
     pub id: String,
     /// 引用：这一行反应。
     pub r#ref: Ref,
-    /// 建筑带的、碰上这一行的归属类标签。
-    pub tag: String,
+    /// 建筑带的、碰上这一行的归属类标签（读地块标签的行没有）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
     /// 引用：入场的标签。
-    pub tag_ref: Ref,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag_ref: Option<Ref>,
+    /// 范围光环读的一方：被打的那一格要带的地块标签（`plot.<id>.name` 是名字）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
+    /// 地块标签的名字。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark_name: Option<String>,
     /// 开场给的状态标签、层数、给哪一边（`defenders` 守军各一份，`foes` 来犯的敌人各一份）；
     /// 只做事的行（回血、多拿残骸）没有。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -589,7 +648,7 @@ pub struct DefendRowView {
     pub effects: Vec<String>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct DefendGiftView {
     pub tag: String,
     pub n: i32,
@@ -651,8 +710,14 @@ pub fn defend_row_view(r: &crate::data::ReactionDef) -> Option<DefendRowView> {
     Some(DefendRowView {
         id: r.id.clone(),
         r#ref: refs::of(RefKind::Reaction, &r.id),
-        tag_ref: refs::of(RefKind::Tag, p.tag.id()),
-        tag: p.tag.id().to_string(),
+        tag_ref: p.tag.map(|t| refs::of(RefKind::Tag, t.id())),
+        tag: p.tag.map(|t| t.id().to_string()),
+        mark: p.mark.clone(),
+        mark_name: p.mark.as_deref().map(|m| {
+            content()
+                .plot_mark(m)
+                .map_or_else(|| m.to_string(), |d| d.name.clone())
+        }),
         gives: p.give.map(|g| DefendGiftView {
             tag: g.tag.id().to_string(),
             n: g.n,
@@ -660,6 +725,13 @@ pub fn defend_row_view(r: &crate::data::ReactionDef) -> Option<DefendRowView> {
         }),
         effects: crate::client::glossary::defend_effects(p),
     })
+}
+
+/// Whether facility `id` gives the plot mark `mark` to the tiles around (范围光环).
+fn gives_mark(id: &str, mark: &str) -> bool {
+    content()
+        .def(id)
+        .is_some_and(|d| d.gives_around(mark).is_some())
 }
 
 /// 来潮入场的建筑（地块详情的“守城时入场”，文字版同一份）。
@@ -2310,7 +2382,7 @@ fn trip_view(state: &GameState, t: &Trip, pace: &crate::data::maps::Pace) -> Tri
 }
 
 fn terrain_name(t: &Tile) -> &'static str {
-    if !t.revealed && t.terrain != Terrain::Barrier {
+    if !t.revealed() && t.terrain != Terrain::Barrier {
         return "unknown";
     }
     match t.terrain {
@@ -2610,7 +2682,7 @@ pub fn build(
                 crate::mech::defense::next_surge_after(&pace, cy.paused_secs, i, state.time)
                     .min(scripted.unwrap_or(i64::MAX))
             });
-            let rift = t.rift.as_ref().filter(|_| t.revealed).map(|r| {
+            let rift = t.rift.as_ref().filter(|_| t.revealed()).map(|r| {
                 let k = c.rift_kind(&r.kind);
                 RiftView {
                     kind: r.kind.clone(),
@@ -2637,8 +2709,12 @@ pub fn build(
             TileView {
                 i,
                 r#ref: refs::of(RefKind::Tile, i),
-                district_ref: if t.revealed { cy.district_of(i) } else { None }
-                    .map(|d| refs::get(state, RefKind::District, d)),
+                district_ref: if t.revealed() {
+                    cy.district_of(i)
+                } else {
+                    None
+                }
+                .map(|d| refs::get(state, RefKind::District, d)),
                 usage_ref: cy
                     .facility_on(i)
                     .filter(|f| *f != crate::data::hooks::HOUSING && c.facility(f).is_some())
@@ -2647,20 +2723,24 @@ pub fn build(
                 former_ref: t
                     .former
                     .as_deref()
-                    .filter(|f| t.revealed && c.facility(f).is_some())
+                    .filter(|f| t.revealed() && c.facility(f).is_some())
                     .map(|f| refs::of(RefKind::Facility, f)),
                 terrain: terrain_name(t),
                 ring: crate::mech::pressure::depth(cy, i),
-                revealed: t.revealed,
+                revealed: t.revealed(),
                 owned: cy.is_owned(i),
-                warden: if t.revealed { t.warden } else { 0 },
+                warden: if t.revealed() { t.warden } else { 0 },
                 alert,
                 claimable: cy.is_claimable(i),
                 enclave_price: (cy.is_claimable(i)
                     && crate::mech::cost::enclave_bp(cy, i).is_some())
                 .then(|| crate::mech::cost::claim_price_at(state, i)),
                 border: is_border,
-                district: if t.revealed { cy.district_of(i) } else { None },
+                district: if t.revealed() {
+                    cy.district_of(i)
+                } else {
+                    None
+                },
                 usage_state: match cy.building(i) {
                     Built::Empty => Some(UsageState::None),
                     Built::Housing => Some(UsageState::Housing),
@@ -2669,10 +2749,10 @@ pub fn build(
                 frozen,
                 garrison: cy.garrison_on(i),
                 rift,
-                special: if t.revealed { t.special } else { None },
+                special: if t.revealed() { t.special } else { None },
                 special_done: t.special_done,
-                natives: if t.revealed { t.natives } else { 0 },
-                danger_pct: if t.revealed { t.danger() / 100 } else { 100 },
+                natives: if t.revealed() { t.natives } else { 0 },
+                danger_pct: if t.revealed() { t.danger() / 100 } else { 100 },
                 next_surge,
                 surge_source,
                 surge_direction: attack
@@ -2685,7 +2765,7 @@ pub fn build(
                     None => muster_view(&crate::mech::field::muster(state, &calc, i)),
                 },
                 holds: vec![],
-                enemies: if t.revealed && !cy.is_owned(i) {
+                enemies: if t.revealed() && !cy.is_owned(i) {
                     t.waves
                         .iter()
                         .map(|w| w.iter().map(|e| enemy_brief(e)).collect())
@@ -2695,7 +2775,7 @@ pub fn build(
                 },
                 squads: squads_on.get(&i).cloned().unwrap_or_default(),
                 workers,
-                former_housing: t.revealed
+                former_housing: t.revealed()
                     && t.former.as_deref() == Some(crate::data::hooks::HOUSING),
                 links: if cy.is_owned(i) && !cy.is_alert(i) {
                     cy.facility_on(i)
@@ -2721,6 +2801,11 @@ pub fn build(
                 },
                 pinned: cy.is_owned(i) && cy.building_pinned(i),
                 kept_for: cy.held(i).map(|e| e.0),
+                given_marks: if t.revealed() {
+                    given_marks_view(state, i)
+                } else {
+                    vec![]
+                },
                 matters: vec![],
             }
         })
@@ -2921,7 +3006,10 @@ pub fn build(
                 visible: cy.resources.half_covers(&f.cost),
                 defend: crate::mech::reactions::rows(cy, crate::data::Occasion::Defend)
                     .filter(|r| match &r.row {
-                        crate::data::ReactionRow::Defend(p) => f.tags.contains(&p.tag),
+                        crate::data::ReactionRow::Defend(p) => {
+                            p.tag.is_some_and(|t| f.tags.contains(&t))
+                                || p.mark.as_deref().is_some_and(|m| gives_mark(&f.id, m))
+                        }
                         _ => false,
                     })
                     .filter_map(defend_row_view)

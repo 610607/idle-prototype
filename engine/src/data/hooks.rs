@@ -18,6 +18,14 @@ pub const HOUSING: &str = "housing";
 /// Definition ids of the things that are entities without a content definition yet: board tiles,
 /// squads, districts, factions (the entity table only needs a name for them).
 pub const KIND_TILE: &str = "tile";
+/// 地块标签：格子上的“是否”标签（`mech::state::Marks` 按这张表的位置存成位）。占领：这一格是
+/// 我们的（`Cycle::is_owned`）。规则要按名字认它：占格、弃格、产出、守城都看它。
+pub const PLOT_OWNED: &str = "owned";
+/// 迷雾：这一格还没揭开（地图开局给每格，侦察、占格、视野把它去掉）。路线、敌情、局面数据都看它。
+pub const PLOT_FOG: &str = "fog";
+/// 事件留下、存在格子上的地块标签，按存位的顺序（`mech::state::Mark`）。只由内容给出、现算不存
+/// 的地块标签（建筑往几格之内给的）不在这里，在内容数据里声明（`world.json` 的 `plot_marks`）。
+pub const PLOT_MARKS: [&str; 2] = [PLOT_OWNED, PLOT_FOG];
 pub const KIND_SQUAD: &str = "squad";
 pub const KIND_DISTRICT: &str = "district";
 pub const KIND_FACTION: &str = "faction";
