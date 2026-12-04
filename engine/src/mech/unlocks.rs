@@ -602,7 +602,7 @@ mod tests {
             .as_mut()
             .unwrap()
             .won
-            .insert(crate::data::unlocks::parse_label("K7").unwrap());
+            .insert(crate::data::unlocks::parse_label("K8").unwrap());
         refresh(&mut s);
         assert!(system_open(&s, System::MedLine));
         let names: Vec<String> = ["build", "hire", "healing", "med_line"]

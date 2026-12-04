@@ -739,6 +739,7 @@ impl<'a> Battle<'a> {
                     vec![],
                 );
             }
+            self.muster_skills();
 
             let mut cleared = false;
             for r in 1..=max_rounds() {

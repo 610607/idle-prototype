@@ -97,7 +97,7 @@ pub enum Qty {
     SurgesHeld,
     /// 这一轮抽过几次研究（自动研究也算）。
     ResearchDraws,
-    /// 这一轮打出的标签反应次数（各种加起来）。
+    /// 这一轮打出的标签反应次数（带 id 只数那一种，不带是各种加起来）。
     Reactions,
     /// 这一轮打出过几种标签反应。
     ReactionKinds,
@@ -191,13 +191,12 @@ impl Qty {
             Qty::Warden => (B, P::None, &[]),
             Qty::Owned | Qty::Won | Qty::StoppedAt => (M, P::Tile, &[]),
             Qty::Plot => (M, P::TileId, &[]),
-            Qty::Built => (M, P::OptId, &[]),
+            Qty::Built | Qty::Reactions => (M, P::OptId, &[]),
             Qty::OwnedFormer | Qty::Department | Qty::Specialty | Qty::Holds => (M, P::Id, &[]),
             Qty::TilesOwned
             | Qty::RouteWins
             | Qty::SurgesHeld
             | Qty::ResearchDraws
-            | Qty::Reactions
             | Qty::ReactionKinds
             | Qty::TilesClaimed
             | Qty::Hired

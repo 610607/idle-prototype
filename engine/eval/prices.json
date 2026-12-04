@@ -111,6 +111,13 @@
     "threat": 0,
     "surge_pct": 0.0
   },
+  "erosion_fling": {
+    "kind": "skill",
+    "mean": 0.05,
+    "best": 0.05,
+    "threat": 0,
+    "surge_pct": 0.0
+  },
   "etch": {
     "kind": "doctrine",
     "mean": 0.0,

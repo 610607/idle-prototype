@@ -1329,6 +1329,50 @@ impl<'a> Battle<'a> {
 
     // ---- reactions ---------------------------------------------------------
 
+    /// 进场时的技能（`when: enter`）：每一波接敌后，按默认次序，带着这种技能、条件成立、付得起的
+    /// 人做一次，`who: foes` 对敌方每一个站着的人（每一个都重判条件），`who: own` 对自己。
+    pub(super) fn muster_skills(&mut self) {
+        let c = content();
+        let mut order: Vec<usize> = (0..self.units.len()).filter(|&u| self.active(u)).collect();
+        order.sort_by(|&x, &y| self.default_cmp(x, y));
+        for u in order {
+            let skills: Vec<usize> = self.units[u]
+                .reacts
+                .of(EventKind::Enter)
+                .iter()
+                .map(|&i| i as usize)
+                .collect();
+            for i in skills {
+                let sid = self.units[u].skills[i].clone();
+                let sen = &c.skills[&sid].rule;
+                let targets: Vec<usize> = match sen.who {
+                    Who::Foes => self.living(self.units[u].side.other()).collect(),
+                    Who::Own => vec![u],
+                    _ => continue,
+                };
+                let mut paid = false;
+                for t in targets {
+                    let e = Event::new(EventKind::Enter).on(t).by(u);
+                    if !self.units[u].alive || !self.units[t].alive {
+                        continue;
+                    }
+                    if !self.all_hold(u, &Ev::of(e), sen) {
+                        continue;
+                    }
+                    if !paid {
+                        if self.units[u].pp < sen.cost.pp {
+                            break;
+                        }
+                        self.units[u].pp -= sen.cost.pp;
+                        self.units[u].reactions += 1;
+                        paid = true;
+                    }
+                    self.run_reaction(u, &sid, e, 0, 1);
+                }
+            }
+        }
+    }
+
     /// A battle event that PP reactions can answer: the first responder on `side`
     /// (`listen::Battle::responder`) pays and acts. Returns who stepped in front, for a guard.
     pub(super) fn react(
@@ -1390,6 +1434,7 @@ impl<'a> Battle<'a> {
                 EventKind::AllyHit => "battle.trigger.ally_hit",
                 EventKind::TagLanded => "battle.trigger.tag_applied",
                 EventKind::AllyLowHp => "battle.trigger.ally_low_hp",
+                EventKind::Enter => "battle.trigger.enter",
                 _ => "battle.trigger.tag_consumed",
             });
             let mut text = t!(

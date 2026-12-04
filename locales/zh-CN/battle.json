@@ -91,6 +91,7 @@
   "battle.trigger.ally_hit": "队友命中",
   "battle.trigger.tag_applied": "标签挂上",
   "battle.trigger.ally_low_hp": "队友重伤",
+  "battle.trigger.enter": "进场",
   "battle.trigger.tag_consumed": "标签被消耗",
   "battle.react.guard": "替 {name} 挡下这一击",
   "battle.react.apply": "{name} +{n} 层 [{tag}]",

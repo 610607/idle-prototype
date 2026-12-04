@@ -635,7 +635,16 @@ mod tests {
         assert!(v["hint"]["text_segs"].is_array());
         assert!(v["chapter_end"]["text_segs"].is_array());
         let g = checked_output(&e, &e.glossary_json(), e.glossary());
-        assert!(has_segments(&g["terms"], "verdict_segs"));
+        // 联动的“还缺：带某标签的”带引用；第四章时教学的反应都凑得出了，拿开局的看。
+        let early = Engine::new_map(
+            0,
+            1_700_000_000,
+            "test",
+            &crate::data::start::start().tutorial_map,
+        )
+        .unwrap();
+        let ge = checked_output(&early, &early.glossary_json(), early.glossary());
+        assert!(has_segments(&ge["terms"], "verdict_segs"));
         assert!(has_segments(&g["terms"], "line_segs"));
         assert!(has_segments(&g["tiles"], "line_segs"));
         let r = checked_output(&e, &e.json(Engine::routine), e.routine());
