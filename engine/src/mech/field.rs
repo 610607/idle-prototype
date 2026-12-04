@@ -9,6 +9,7 @@
 //! 在副本上执行操作的预演（试走路线、占格以后、守军候选）在 `mech/preview.rs`。
 
 use crate::data::board;
+use crate::data::defs::{Gift, Space, Toward};
 use crate::data::sentence::Outcome;
 use crate::data::sentence::{self, Modifier, Sentence};
 use crate::data::{balance, content, FacilityDef, ReactionRow, Tag};
@@ -273,20 +274,22 @@ pub fn stage(
             false,
         ),
         Occasion::Defence { tile, kind, calc } => {
-            // 范围内的设施：开场给守军和来犯的（入场时的句式），借给每个守军的效果（同一种只借
-            // 一次）；脚下的设施另给它别的守城句式（接地）。然后是街区政策开场给守军的。
-            let mut lent: Vec<(crate::mech::report::Source, Sentence)> = Vec::new();
-            let mut seen: Vec<&str> = Vec::new();
+            // 范围内的设施：开场给守军和来犯的（入场时的句式）；几格之内的给出（`Space::Within`）
+            // 给每个上场的守军（同一样东西几处给来只算一次）；脚下的设施另给它别的守城句式（接地）。
+            // 然后是街区政策开场给守军的。
+            let mut lent: Vec<(&str, &Gift)> = Vec::new();
             for (i, f) in working_near(state, calc, tile) {
                 if board::manhattan(i, tile) <= f.radius {
                     scene.extend(site(&f.id, &f.defence, true));
-                    if let Some(fx) = &f.fixture {
-                        if !seen.contains(&f.id.as_str()) {
-                            seen.push(&f.id);
-                            lent.extend(fx.defender_effects.iter().map(|e| {
-                                (crate::mech::report::Source::facility(&f.id), e.clone())
-                            }));
-                        }
+                }
+                for g in c.def(&f.id).into_iter().flat_map(|d| &d.gives) {
+                    let Toward::Space(Space::Within(n)) = g.to else {
+                        continue;
+                    };
+                    if board::manhattan(i, tile) <= n as i32
+                        && !lent.iter().any(|(_, x)| *x == &g.give)
+                    {
+                        lent.push((&f.id, &g.give));
                     }
                 }
                 if i == tile {
@@ -311,7 +314,15 @@ pub fn stage(
                 }
             }
             for u in allies.iter_mut().filter(|u| !u.support()) {
-                u.effects.extend(lent.iter().cloned());
+                for (from, g) in &lent {
+                    match g {
+                        Gift::Passive(e) => u
+                            .effects
+                            .push((crate::mech::report::Source::facility(from), e.clone())),
+                        Gift::Stacks(t, n) => u.start_tags.push((*t, *n)),
+                        Gift::Cat(_) => {}
+                    }
+                }
             }
             (kind, true)
         }

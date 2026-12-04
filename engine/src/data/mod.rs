@@ -774,7 +774,8 @@ pub struct CraftDef {
 }
 
 /// A facility in a defence battle: cannot be hit and has no turn of its own; it only reacts with
-/// its PP skills and lends rule changes to its side. `defender_effects` go on every defender.
+/// its PP skills and lends rule changes to its side. What it gives the defenders within reach is a
+/// give of its own (`gives`, `Space::Within`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FixtureDef {
     #[serde(default)]
@@ -784,8 +785,6 @@ pub struct FixtureDef {
     skills: Vec<String>,
     #[serde(default)]
     pub effects: Vec<Sentence>,
-    #[serde(default)]
-    pub defender_effects: Vec<Sentence>,
     /// What it does in battle, for the facility card.
     #[serde(default)]
     pub desc: String,

@@ -220,14 +220,21 @@ fn matrix() -> Vec<(String, BattleInput)> {
     out.push(("armory/level3".into(), input));
 
     // A surge on a held tile, the armory a few levels up so the fights are close: bare, then with each facility that stands with the defenders
-    // (tags for either side, a fixture, grounding) built on it and staffed.
+    // (tags for either side, a fixture, what it gives those within reach, grounding) built on it
+    // and staffed.
     let mut held = s0.clone();
     let tile = held_tile(&mut held);
     set_armory(&mut held, 4);
     let bare = surge(&held, tile);
     out.push(("surge/bare".into(), bare.clone()));
     for f in &c.facilities {
-        if f.defence.is_empty() && f.fixture.is_none() {
+        let gives_around = c.defs[&f.id].gives.iter().any(|g| {
+            matches!(
+                g.to,
+                idle_engine::data::defs::Toward::Space(idle_engine::data::defs::Space::Within(_))
+            )
+        });
+        if f.defence.is_empty() && f.fixture.is_none() && !gives_around {
             continue;
         }
         let mut s = held.clone();

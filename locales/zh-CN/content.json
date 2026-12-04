@@ -252,7 +252,6 @@
   "facility.watchtower.fixture_desc": "守城时站在守军一边：敌人被挂上 [标记] 就补一枪。",
   "facility.clinic.name": "诊所",
   "facility.clinic.desc": "服务设施：相邻民居信任 +4。半径 1 内守城时守军每回合回血 5%；告急格反击后恢复更多镇守度。",
-  "facility.clinic.fixture_desc": "守城时：半径 1 内的守军每回合回复 5% 最大生命。",
   "facility.streetlamp.name": "路灯",
   "facility.streetlamp.desc": "服务设施：相邻民居信任 +3；本格来敌开局带 1 层 [标记]。",
   "facility.market.name": "集市",

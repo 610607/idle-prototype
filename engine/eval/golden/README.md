@@ -68,6 +68,8 @@ S4 有意改了正式局的玩法（血量跨战斗保留、倒下读条取代�
 
 ### 重记过的
 
+- #99 第 6a 步（守城半径改成“几格之内”的给出，2026-12-04）：诊所给守军的每回合回血从 `fixture.defender_effects` 挪成诊所自己的给出（`gives`，往哪传 `{"space": {"within": 1}}`），诊所不再有 `fixture`。七条参考轨迹、教学关、战斗对照（含 `surge/clinic`）、`dump_view` 的局面和开局都没变；变的只有内容数据：`dump_view content` 和文字快照的第 2 行（内容数据那一行）里，诊所多了 `gives`、少了 `fixture`，别的设施的 `fixture` 少了空的 `defender_effects`。文字快照除这一行外逐行相同，重新生成。
+
 - #98 第 5c 步（拖架和塔，客户端，2026-12-04）：局面数据多了 `units`（不是人、能出战的我们的东西：小队里的，和格子上有装备槽的）和格子的 `kept_for`。turtle 第 3 小时起造了瞭望点，`units` 里就有它，`view` 摘要从那里起变了，`events` 逐小时相同，重记；其余六条没变。把 `units` 临时不输出再比，七条轨迹都和上一步逐小时相同。文字快照重新生成：和上一步（`472e0fcb…`）比，把菜单编号归一、局面数据行剔掉以后，只多了“随队建筑”那一行和菜单里“给瞭望点装上某件装备”的几项（各带预演段），没有一行被删或改。
 
 - #98 第 5c 步（拖架和塔，引擎和数据，2026-12-04）：新装备拖架（`carriage`，稀有度 0 不掉落）进了工坊的可造列表，瞭望点多了一个装备槽，`SAVE_VERSION` 47。五条参考轨迹（turtle 和教学关除外）从造出工坊那一小时起只有 `view` 摘要变了（局面数据的工坊可造列表多了拖架），`events` 摘要和条数逐小时相同，重记；`eval tutorial --check` 没变（教学关没有工坊）。先把这三处数据（工坊配方、拖架、瞭望点的槽）去掉再比：七条轨迹、文字快照（仍是 `5f325b16…`）、`dump_view` 的三份输出都和这一步之前逐字节相同，所以引擎这边的改动没有改玩法。只去掉工坊配方、留下拖架和瞭望点的槽：七条轨迹也逐小时相同，变化全来自可造列表。文字快照重新生成：和去掉新数据的那份比，把菜单编号归一、局面数据行剔掉以后，只多了每个种子 27 处的“工坊能造”里的拖架、菜单里“在工坊造拖架”一项和它的预演段。战斗对照没变（`tests/golden.rs` 没有新场次）。
@@ -129,7 +131,7 @@ cargo run -q --profile fast --example eval -- session eval/sessions/*/*/ --bless
 
 ```bash
 cargo run -q --profile fast --example text_snapshot -- /tmp/snap.txt
-sha256sum /tmp/snap.txt     # 应为 4a18a329eb5ca54dac5c6df48c9be212bf8e0e1f2eea6f71c99e5738df6978c6（2026-12-04 #98 5c 客户端重新生成）
+sha256sum /tmp/snap.txt     # 应为 545ba2e99157bfce4d4ecddf31f732a7881893f79a9bb407208e2deec8fe2bc6（2026-12-04 #99 6a 重新生成）
 xz -dc eval/golden/text_snapshot.txt.xz | diff - /tmp/snap.txt | head     # 不同时看是哪一段
 ```
 
