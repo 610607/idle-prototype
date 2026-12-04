@@ -5,8 +5,12 @@
 //! 每种用途按内容里的先后认出所有合得上的定义（`Want::ids`）；测试 `every_want_names_a_building`
 //! 查每种用途至少对上一座。现在每种用途正好对上一座，所以和原来写死 id 的清单逐步相同。
 use super::Focus;
+use idle_engine::data::defs::{Gift, Give, Space, Toward};
 use idle_engine::data::sentence::Outcome;
-use idle_engine::data::{content, FacilityDef, FacilityKind, PolicyDef, Res, ResRole};
+use idle_engine::data::verb::Modifier;
+use idle_engine::data::{
+    content, FacilityDef, FacilityKind, Occasion, PolicyDef, ReactionRow, Res, ResRole,
+};
 
 /// 机器人要一座建筑做什么。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,7 +25,7 @@ pub(super) enum Want {
     Care,
     /// 产出研究用的资源。
     Intel,
-    /// 给整个街区加成产出。
+    /// 给整个街区加通货产出（给全街区一个标签，反应表“本街区”的行按它加产出）。
     Trade,
     /// 揭开远处的格子。
     Lookout,
@@ -34,6 +38,29 @@ pub(super) enum Want {
 /// 资源 `role` 在不在 `out` 里（产出表按资源 id 记）。
 fn yields(out: &std::collections::BTreeMap<String, i32>, role: ResRole) -> bool {
     out.get(Res::with(role).id()).is_some_and(|n| *n > 0)
+}
+
+/// 给全街区的标签（往哪传 `{"space": "district"}`）在反应表“本街区”的行里给所有建筑加通货产出
+/// （不限某一种建筑）。
+fn raises_currency(gives: &[Give]) -> bool {
+    let currency = Res::with(ResRole::Currency);
+    gives.iter().any(|g| {
+        let Gift::Cat(tag) = &g.give else {
+            return false;
+        };
+        g.to == Toward::Space(Space::District)
+            && content().rows(Occasion::District).any(|r| match &r.row {
+                ReactionRow::District(d) => {
+                    d.tag == *tag
+                        && d.on.is_none()
+                        && d.then.iter().any(|o| {
+                            matches!(o, Outcome::Modify(Modifier::Output { bp, res })
+                                if *bp > 0 && res.is_none_or(|x| x == currency))
+                        })
+                }
+                _ => false,
+            })
+    })
 }
 
 /// 这一职业守不守城（`professions.json` 的 `defends`）。
@@ -51,7 +78,7 @@ impl Want {
             Want::Crafts => !f.crafts.is_empty(),
             Want::Care => f.medical,
             Want::Intel => yields(&f.output, ResRole::Research),
-            Want::Trade => !f.district_bp.is_empty(),
+            Want::Trade => raises_currency(&f.gives),
             Want::Lookout => f.reveal > 0,
             Want::Guard => {
                 f.kind == FacilityKind::Defense
@@ -114,13 +141,12 @@ pub(super) fn priority(focus: Focus) -> Option<Vec<String>> {
     Some(out)
 }
 
-/// 侧重要开的街区政策：经济侧重开给通货加成的那条，防守侧重开守城时给守军加标签的那条。
+/// 侧重要开的街区政策：经济侧重开给全街区加通货产出的那条（读法同 `Want::Trade`），防守侧重开守城时给守军加标签的那条。
 pub(super) fn policy(focus: Focus) -> Option<&'static str> {
     let c = content();
-    let currency = Res::with(ResRole::Currency).id();
     let pick = |f: &dyn Fn(&PolicyDef) -> bool| c.policies.iter().find(|p| f(p));
     let p = match focus {
-        Focus::Economy => pick(&|p| p.resource_bp.get(currency).is_some_and(|n| *n > 0)),
+        Focus::Economy => pick(&|p| raises_currency(&p.gives)),
         Focus::Defense => pick(&|p| {
             p.defence
                 .iter()
