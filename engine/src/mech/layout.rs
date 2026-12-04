@@ -141,11 +141,7 @@ fn worth(
     tile: u16,
     def: &crate::data::FacilityDef,
 ) -> i64 {
-    let near = |n: u16| {
-        at.get(&n)
-            .and_then(|f| content().facility(f))
-            .map_or(&[][..], |f| f.tags.as_slice())
-    };
+    let near = |n: u16| at.get(&n).and_then(|f| content().def(f));
     crate::mech::reactions::plot_bp(cy, tile, def) as i64
         + crate::mech::reactions::links_with(cy, tile, def, near)
             .iter()

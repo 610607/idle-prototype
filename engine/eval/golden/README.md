@@ -68,6 +68,8 @@ S4 有意改了正式局的玩法（血量跨战斗保留、倒下读条取代�
 
 ### 重记过的
 
+- #99 第 6b 步（邻格联动的给出，2026-12-04）：每座有归属类标签的设施多了一条给出，把它的标签给邻格（`{"space": "adjacent"}`），反应表 `adjacent` 行改读邻格给来的标签。七条参考轨迹、教学关、战斗对照、`dump_view` 的局面和开局都没变；变的只有内容数据（`dump_view content` 和文字快照第 2 行里设施多了 `gives`），文字快照除这一行外逐行相同，重新生成。
+
 - #99 第 6a 步（守城半径改成“几格之内”的给出，2026-12-04）：诊所给守军的每回合回血从 `fixture.defender_effects` 挪成诊所自己的给出（`gives`，往哪传 `{"space": {"within": 1}}`），诊所不再有 `fixture`。七条参考轨迹、教学关、战斗对照（含 `surge/clinic`）、`dump_view` 的局面和开局都没变；变的只有内容数据：`dump_view content` 和文字快照的第 2 行（内容数据那一行）里，诊所多了 `gives`、少了 `fixture`，别的设施的 `fixture` 少了空的 `defender_effects`。文字快照除这一行外逐行相同，重新生成。
 
 - #98 第 5c 步（拖架和塔，客户端，2026-12-04）：局面数据多了 `units`（不是人、能出战的我们的东西：小队里的，和格子上有装备槽的）和格子的 `kept_for`。turtle 第 3 小时起造了瞭望点，`units` 里就有它，`view` 摘要从那里起变了，`events` 逐小时相同，重记；其余六条没变。把 `units` 临时不输出再比，七条轨迹都和上一步逐小时相同。文字快照重新生成：和上一步（`472e0fcb…`）比，把菜单编号归一、局面数据行剔掉以后，只多了“随队建筑”那一行和菜单里“给瞭望点装上某件装备”的几项（各带预演段），没有一行被删或改。
@@ -131,7 +133,7 @@ cargo run -q --profile fast --example eval -- session eval/sessions/*/*/ --bless
 
 ```bash
 cargo run -q --profile fast --example text_snapshot -- /tmp/snap.txt
-sha256sum /tmp/snap.txt     # 应为 545ba2e99157bfce4d4ecddf31f732a7881893f79a9bb407208e2deec8fe2bc6（2026-12-04 #99 6a 重新生成）
+sha256sum /tmp/snap.txt     # 应为 5ad4f0adb266faa85d5fc3faa59741c82a96a1083d5d36853bfb6ee0c00c5668（2026-12-04 #99 6b 重新生成）
 xz -dc eval/golden/text_snapshot.txt.xz | diff - /tmp/snap.txt | head     # 不同时看是哪一段
 ```
 

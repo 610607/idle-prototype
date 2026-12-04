@@ -2800,6 +2800,17 @@ pub fn validate() -> Vec<String> {
     for d in c.defs.values() {
         for g in &d.gives {
             errs.extend(g.problems().into_iter().map(|e| format!("{}: {e}", d.id)));
+            // 邻格联动 reads tags: what is given to the tiles next door names one.
+            if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::Adjacent)) =
+                (&g.give, &g.to)
+            {
+                if Tag::named(name).is_none() {
+                    errs.push(format!(
+                        "{}: gives {name} next door, which is not a tag",
+                        d.id
+                    ));
+                }
+            }
         }
     }
     // Skills live in the skill slots of every definition; listed orders use only its own.

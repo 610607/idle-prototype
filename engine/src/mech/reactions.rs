@@ -10,6 +10,7 @@
 //!
 //! 警戒中的地块上的建筑不算数。
 
+use crate::data::defs::{EntityDef, Gift, Space, Toward};
 use crate::data::sentence::{Modifier, Outcome};
 use crate::data::{content, FacilityDef, Occasion, ReactionDef, ReactionRow, Tag, Touch};
 use crate::mech::state::Cycle;
@@ -55,6 +56,25 @@ fn tags_on(cy: &Cycle, tile: u16) -> &'static [Tag] {
         return &[];
     }
     cy.building_tags(tile)
+}
+
+/// The definition of the building working on a tile of ours (none on a tile in alert): what
+/// gives to the tiles around it from there.
+fn working_on(cy: &Cycle, tile: u16) -> Option<&'static EntityDef> {
+    if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) || cy.is_alert(tile) {
+        return None;
+    }
+    let b = cy.building_entity(tile)?;
+    content().def(&b.def)
+}
+
+/// 邻格联动的来源：a building's gives to the tiles next to it (`Space::Adjacent`), the tags
+/// among them (`Gift::Cat` naming a tag).
+pub fn around(d: &EntityDef) -> impl Iterator<Item = Tag> + '_ {
+    d.gives.iter().filter_map(|g| match (&g.give, &g.to) {
+        (Gift::Cat(name), Toward::Space(Space::Adjacent)) => Tag::named(name),
+        _ => None,
+    })
 }
 
 // ---- 同格 ----
@@ -105,11 +125,12 @@ pub struct Link {
     pub output_bp: i32,
 }
 
-/// 相邻: what a building of `def` gets on `tile` when `near` says what tags stand on each of its
-/// four sides, one link per row.
+/// 相邻: what a building of `def` gets on `tile` from the tags given it from its four sides, when
+/// `near` says which building stands on each (its gives to the tiles next to it: [`around`]), one
+/// link per row.
 pub fn links_with<F>(cy: &Cycle, tile: u16, def: &FacilityDef, near: F) -> Vec<Link>
 where
-    F: Fn(u16) -> &'static [Tag],
+    F: Fn(u16) -> Option<&'static EntityDef>,
 {
     rows(cy, Occasion::Adjacent)
         .filter_map(|r| {
@@ -117,7 +138,8 @@ where
                 return None;
             };
             crate::data::board::neighbors(tile).find_map(|n| {
-                let tag = t.meet.met(&def.tags, |x| near(n).contains(&x))?;
+                let d = near(n)?;
+                let tag = t.meet.met(&def.tags, |x| around(d).any(|y| y == x))?;
                 Some(Link {
                     near: n,
                     tag,
@@ -130,7 +152,7 @@ where
 
 /// 相邻: what a building of `def` gets on `tile` from the buildings on its four sides now.
 pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
-    links_with(cy, tile, def, |n| tags_on(cy, n))
+    links_with(cy, tile, def, |n| working_on(cy, n))
 }
 
 // ---- 叠到门槛 ----
@@ -259,9 +281,11 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
         };
         // What it gets: one link per row, from the first neighbour that does it (as `links`).
         if let Some(n) = crate::data::board::neighbors(tile).find(|&n| {
-            t.meet
-                .met(&def.tags, |x| tags_on(cy, n).contains(&x))
-                .is_some()
+            working_on(cy, n).is_some_and(|d| {
+                t.meet
+                    .met(&def.tags, |x| around(d).any(|y| y == x))
+                    .is_some()
+            })
         }) {
             out.push((
                 r,
@@ -280,9 +304,11 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
                 continue;
             };
             let first = crate::data::board::neighbors(n).find(|&m| {
-                t.meet
-                    .met(&ndef.tags, |x| tags_on(cy, m).contains(&x))
-                    .is_some()
+                working_on(cy, m).is_some_and(|d| {
+                    t.meet
+                        .met(&ndef.tags, |x| around(d).any(|y| y == x))
+                        .is_some()
+                })
             });
             if first == Some(tile) {
                 out.push((
