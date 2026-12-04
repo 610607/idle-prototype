@@ -10,6 +10,7 @@ import { Board } from './Board';
 import { awaySummary, ConfirmDialog, GameCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type Sheet, type WorkTab } from './common';
 import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer, NoticeArea } from './Fx';
+import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
@@ -99,14 +100,22 @@ function celebrate(prev: View, next: View) {
   const seen = prev.events[0]?.id ?? -1;
   const fresh = next.events.filter((e) => e.id > seen);
   for (const e of [...fresh].reverse()) {
+    // 爽点演出按级别分档（payoff.ts）：横幅照旧，二档起横幅换成大号，三档改由全屏一刻说出这句话。
+    const tier = tierOf(e);
+    const icon = e.kind === 'unlock' ? 'unlock' : e.kind === 'drop' ? 'equip' : e.kind === 'core' ? 'sp-core' : 'star';
+    let bannered = tier === 3;
     if (e.kind === 'unlock') {
       // A department's founding comes as an unlock line too: its own banner below says it.
       if (next.departments.some((d) => d.founded && e.text.includes(d.name) && !prev.departments.find((x) => x.id === d.id)?.founded)) continue;
       const goal = prev.next?.find((n) => e.text.includes(n.name));
-      fx.emit({ kind: 'banner', text: e.text, sub: goal?.hint, icon: 'unlock', tone: 'unlock' });
+      if (!bannered) fx.emit({ kind: 'banner', text: e.text, sub: goal?.hint, icon, tone: tier === 2 ? 'big' : 'unlock' });
+      bannered = true;
     } else if (e.kind === 'core' || e.kind === 'special' || e.kind === 'drop' || e.kind === 'contiguous') {
-      fx.emit({ kind: 'banner', text: e.text, icon: e.kind === 'drop' ? 'equip' : e.kind === 'core' ? 'sp-core' : 'star', tone: 'good' });
+      if (!bannered) fx.emit({ kind: 'banner', text: e.text, icon, tone: tier === 2 ? 'big' : 'good' });
+      bannered = true;
     }
+    if (tier === 2 && !bannered) fx.emit({ kind: 'banner', text: e.text, icon, tone: 'big' });
+    if (tier !== 0) fx.emit({ kind: 'moment', tier, tile: e.tile, text: e.text, icon });
   }
   for (const d of next.departments)
     if (d.founded && !prev.departments.find((x) => x.id === d.id)?.founded) fx.emit({ kind: 'banner', text: t('fx.dept', { name: d.name }), sub: d.desc, icon: 'org', tone: 'good' });

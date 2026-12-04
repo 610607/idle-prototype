@@ -2091,6 +2091,9 @@ pub struct EventView {
     pub id: u32,
     pub t: i64,
     pub kind: EventKind,
+    /// The kept text's key: what the entry is, for a client that shows it by kind of moment
+    /// (the web's payoff tiers read `engine/eval/payoff_classes.json` by it).
+    pub key: String,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tile: Option<u16>,
@@ -2105,6 +2108,7 @@ pub fn event_view(e: &Event) -> EventView {
         id: e.id,
         t: e.t,
         kind: e.kind,
+        key: e.text.key.clone(),
         text: e.text.render(),
         tile: e.tile,
         op: e.op,

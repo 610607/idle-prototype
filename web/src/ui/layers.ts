@@ -81,7 +81,7 @@ export function useLayer(open: boolean, kind: LayerKind, close: () => void, insi
 
 // ---------------------------------------------------------------------------- 通知
 
-export type NoticeTone = 'unlock' | 'good' | 'info' | 'ok' | 'error';
+export type NoticeTone = 'unlock' | 'good' | 'info' | 'big' | 'ok' | 'error';
 
 export interface Notice {
   id: number;
