@@ -501,6 +501,15 @@ impl EntityDef {
             .sum()
     }
 
+    /// 范围光环: how many steps around it gives the category tag (or plot mark) `name`
+    /// (`{"give": {"cat": name}, "to": {"space": {"within": n}}}`); `None`: it does not.
+    pub fn gives_around(&self, name: &str) -> Option<u8> {
+        self.gives.iter().find_map(|g| match (&g.give, &g.to) {
+            (Gift::Cat(c), Toward::Space(Space::Within(n))) if c == name => Some(*n),
+            _ => None,
+        })
+    }
+
     /// Whether a thing of definition `item` fits one of its gear slots.
     pub fn takes_gear(&self, item: &EntityDef) -> bool {
         self.slots

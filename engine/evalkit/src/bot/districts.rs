@@ -4,27 +4,21 @@
 use super::{Bot, Focus};
 use idle_engine::client::api::Engine;
 use idle_engine::data::board;
+use idle_engine::data::hooks::HOUSING;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::state::Dial;
-
-/// Production jobs before militia.
-const ECONOMY_PRIORITY: [&str; 6] = [
-    "worker", "engineer", "clerk", "medic", "watchman", "militia",
-];
-/// Clerks (intel) first, then the guards.
-const RESEARCH_PRIORITY: [&str; 6] = [
-    "clerk", "militia", "watchman", "medic", "worker", "engineer",
-];
 
 impl Bot {
     /// Job priority and district policy by focus; the defensive focus also seals its rifts.
     pub(super) fn districts(&mut self, e: &mut Engine) {
-        let (priority, policy): (Option<&[&str; 6]>, Option<&str>) = match self.policy.focus {
-            Focus::Expand => return,
-            Focus::Economy => (Some(&ECONOMY_PRIORITY), Some("market_day")),
-            Focus::Defense => (None, Some("night_watch_society")),
-            Focus::Research => (Some(&RESEARCH_PRIORITY), None),
-        };
+        // Economy: the jobs of what it builds first, in that order (production before militia);
+        // research: the jobs that make intel first (`wants.rs`). Market day, night watch: the
+        // policies that raise the currency and that give the defenders a tag.
+        if self.policy.focus == Focus::Expand {
+            return;
+        }
+        let priority = super::wants::priority(self.policy.focus);
+        let policy = super::wants::policy(self.policy.focus);
         let v = e.view();
         let border: Vec<u16> = v
             .tiles
@@ -33,13 +27,13 @@ impl Bot {
             .filter_map(|t| t.district)
             .collect();
         for d in v.districts.iter().filter(|d| d.owned > 0) {
-            if let Some(p) = priority {
-                if !d.priority.iter().map(String::as_str).eq(p.iter().copied()) {
+            if let Some(p) = &priority {
+                if d.priority != *p {
                     let _ = self.act(
                         e,
                         &Command::SetPriority {
                             district: d.id,
-                            priority: p.iter().map(|s| s.to_string()).collect(),
+                            priority: p.clone(),
                         },
                     );
                 }
@@ -100,7 +94,7 @@ impl Bot {
         for t in v
             .tiles
             .iter()
-            .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage != "housing")
+            .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage != HOUSING)
         {
             if standing(t.district).is_none_or(|d| d.formal) {
                 continue;

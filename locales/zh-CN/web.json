@@ -903,6 +903,7 @@
   "panels.districts.auto_done": "摆好了",
   "tile.marks.title": "地块标签",
   "tile.marks.from": "{tile} 的{by}给的",
+  "tile.marks.surge": "来潮打到这里时",
   "tile.unit.title": "{name}的装备槽",
   "tile.unit.carries": "装着「{item}」",
   "tile.unit.empty": "槽空着",
