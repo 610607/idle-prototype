@@ -745,3 +745,147 @@ pub struct Table {
     pub by_id: BTreeMap<DefId, EntityDef>,
     pub clashes: Vec<String>,
 }
+
+/// 按 id 查的内容表：按键排好（遍历顺序和按键排序的表一样），另带一张散列索引。机制层每一刻要按
+/// id 取成千上万次定义、技能，有序表每次要比七八次字符串（采样里约占一成半的时间），散列只算一次
+/// 散列再比一次。
+#[derive(Clone, Debug)]
+pub struct IdTable<T> {
+    keys: Vec<String>,
+    items: Vec<T>,
+    index: std::collections::HashMap<String, u32, FastHash>,
+}
+
+/// 定义表（键一般就是定义 id；两种东西用了同一个 id 时，后来的那个键带了种类前缀）。
+pub type DefTable = IdTable<EntityDef>;
+
+impl<T> Default for IdTable<T> {
+    fn default() -> Self {
+        IdTable {
+            keys: Vec::new(),
+            items: Vec::new(),
+            index: Default::default(),
+        }
+    }
+}
+
+impl<T> IdTable<T> {
+    pub fn get(&self, key: &str) -> Option<&T> {
+        self.index.get(key).map(|&i| &self.items[i as usize])
+    }
+
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.index.contains_key(key)
+    }
+
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// 全部，按键排序。
+    pub fn values(&self) -> std::slice::Iter<'_, T> {
+        self.items.iter()
+    }
+
+    /// 全部，按键排序（改值不改键，索引照旧有效）。
+    pub fn values_mut(&mut self) -> std::slice::IterMut<'_, T> {
+        self.items.iter_mut()
+    }
+
+    /// （键，值），按键排序。
+    pub fn iter(&self) -> std::iter::Zip<std::slice::Iter<'_, String>, std::slice::Iter<'_, T>> {
+        self.into_iter()
+    }
+
+    pub fn keys(&self) -> std::slice::Iter<'_, String> {
+        self.keys.iter()
+    }
+}
+
+impl<T> From<BTreeMap<String, T>> for IdTable<T> {
+    fn from(m: BTreeMap<String, T>) -> Self {
+        let (keys, items): (Vec<String>, Vec<T>) = m.into_iter().unzip();
+        let index = keys
+            .iter()
+            .enumerate()
+            .map(|(i, k)| (k.clone(), i as u32))
+            .collect();
+        IdTable { keys, items, index }
+    }
+}
+
+impl<T> FromIterator<(String, T)> for IdTable<T> {
+    fn from_iter<I: IntoIterator<Item = (String, T)>>(it: I) -> Self {
+        it.into_iter().collect::<BTreeMap<String, T>>().into()
+    }
+}
+
+impl<'a, T> IntoIterator for &'a IdTable<T> {
+    type Item = (&'a String, &'a T);
+    type IntoIter = std::iter::Zip<std::slice::Iter<'a, String>, std::slice::Iter<'a, T>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.keys.iter().zip(&self.items)
+    }
+}
+
+impl<T> std::ops::Index<&str> for IdTable<T> {
+    type Output = T;
+    fn index(&self, key: &str) -> &T {
+        self.get(key).unwrap_or_else(|| panic!("no entry {key}"))
+    }
+}
+
+impl<T> std::ops::Index<&String> for IdTable<T> {
+    type Output = T;
+    fn index(&self, key: &String) -> &T {
+        &self[key.as_str()]
+    }
+}
+
+/// 定义表索引用的散列（rustc 的 FxHash 那种乘-移位：不防碰撞攻击，键是内容里的 id，用不着）。
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FastHash;
+
+impl std::hash::BuildHasher for FastHash {
+    type Hasher = FastHasher;
+    fn build_hasher(&self) -> FastHasher {
+        FastHasher(0)
+    }
+}
+
+pub struct FastHasher(u64);
+
+impl FastHasher {
+    #[inline]
+    fn add(&mut self, w: u64) {
+        self.0 = (self.0.rotate_left(5) ^ w).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
+
+impl std::hash::Hasher for FastHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let mut chunks = bytes.chunks_exact(8);
+        for c in &mut chunks {
+            self.add(u64::from_le_bytes(c.try_into().unwrap()));
+        }
+        let rest = chunks.remainder();
+        if !rest.is_empty() {
+            let mut b = [0u8; 8];
+            b[..rest.len()].copy_from_slice(rest);
+            self.add(u64::from_le_bytes(b));
+        }
+    }
+    #[inline]
+    fn write_u8(&mut self, i: u8) {
+        self.add(i as u64);
+    }
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
