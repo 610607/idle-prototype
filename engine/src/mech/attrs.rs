@@ -139,8 +139,9 @@ pub struct Probe<'a> {
     pub tier: u8,
     /// The operative block, for entities that have one.
     pub persona: Option<&'a Persona>,
-    /// Definitions of what sits in its slots (equipment).
-    pub fitted: Vec<&'a str>,
+    /// What sits in its slots, each with what sits in its own (`carry::Rig`): from the table for
+    /// something in the game, or a what-if.
+    pub below: Vec<carry::Rig<'a>>,
 }
 
 impl<'a> Probe<'a> {
@@ -150,13 +151,13 @@ impl<'a> Probe<'a> {
             def,
             tier: 0,
             persona: None,
-            fitted: vec![],
+            below: vec![],
         }
     }
 
     /// The same entity carrying `item` instead of whatever it has fitted.
     pub fn with_item(mut self, item: Option<&'a str>) -> Probe<'a> {
-        self.fitted = item.into_iter().collect();
+        self.below = carry::Rig::items(item);
         self
     }
 
@@ -220,9 +221,9 @@ fn own_effects(p: &Persona) -> Vec<Mod> {
         .collect()
 }
 
-/// Stage 4: what is fitted gives it (`carry::fitted`: the passives that reach one level up).
-fn fitted(items: &[&str]) -> Vec<Mod> {
-    carry::fitted_passives(items)
+/// Stage 4: what is fitted gives it (`carry::passives_up`: the passives that reach it from below).
+fn fitted(below: &[carry::Rig]) -> Vec<Mod> {
+    carry::passives_up(below)
         .filter_map(|(_, s)| Mod::of_effect(s))
         .collect()
 }
@@ -364,7 +365,7 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
         a.all(own_effects(p));
     }
     // 4. Fitted items.
-    a.all(fitted(&probe.fitted));
+    a.all(fitted(&probe.below));
     if probe.persona.is_some() {
         a.put(&Mod::Floor);
     }
@@ -385,9 +386,9 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
 }
 
 /// The skills what `probe` describes can use: those in its own skill slots, then those in the skill
-/// slots of each thing fitted to it, in `fitted` order (whoever builds the probe lists what sits
-/// in a fitted thing's own slots after it, layer by layer). A skill given twice counts once, where
-/// it first comes.
+/// slots of each thing fitted to it, level by level (`carry::levels`; what can fight uses its
+/// skills itself, from its slot, and what sits on it is its own). A skill given twice counts once,
+/// where it first comes.
 pub fn skills_of(probe: &Probe) -> Vec<String> {
     sourced_skills(probe).into_iter().map(|(s, _)| s).collect()
 }
@@ -398,13 +399,23 @@ pub fn sourced_skills<'a>(probe: &Probe<'a>) -> Vec<(String, Option<&'a str>)> {
     let c = content();
     let mut out: Vec<(String, Option<&'a str>)> = Vec::new();
     let own = probe.entity().skills().map(|s| (s, None));
-    let fitted = probe
-        .fitted
-        .iter()
-        .filter_map(|x| c.def(x).map(|d| (*x, d)))
-        // What can fight uses its skills itself, from its slot (`battle`'s riders).
-        .filter(|(_, d)| d.fighter.is_none())
-        .flat_map(|(x, d)| d.skills().map(move |s| (s, Some(x))));
+    // What can fight uses its skills itself, from its slot (`battle`'s riders), and what sits on
+    // it is its own.
+    let lends = |r: &carry::Rig| c.def(r.def).is_some_and(|d| d.fighter.is_none());
+    let mut fitted = Vec::new();
+    let mut level: Vec<&carry::Rig<'a>> = probe.below.iter().filter(|r| lends(r)).collect();
+    while !level.is_empty() {
+        for r in &level {
+            if let Some(d) = c.def(r.def) {
+                fitted.extend(d.skills().map(|s| (s, Some(r.def))));
+            }
+        }
+        level = level
+            .iter()
+            .flat_map(|r| r.below.iter())
+            .filter(|r| lends(r))
+            .collect();
+    }
     for (s, from) in own.chain(fitted) {
         if !out.iter().any(|(have, _)| have == s) {
             out.push((s.clone(), from));
@@ -504,7 +515,7 @@ mod tests {
                 ..Scene::bare()
             },
         );
-        let mut u = crate::mech::operative::spec(op, None);
+        let mut u = crate::mech::unit::person(op, None);
         put(&mut u, host(&given));
         let mods = faction(&levels, &u.def_id);
         put(&mut u, mods);

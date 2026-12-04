@@ -6,10 +6,10 @@ use crate::data::scene::{OpSpec, TileRef};
 use crate::data::{board, content};
 use crate::mech::battle;
 use crate::mech::field::{self, Lineup, Occasion};
-use crate::mech::operative;
 use crate::mech::report::BattleReport;
 use crate::mech::scene::{active, loadout, recruit, tile_of};
 use crate::mech::state::{Cycle, GameState, Operative};
+use crate::mech::unit;
 use crate::t;
 use serde::{Deserialize, Serialize};
 
@@ -39,7 +39,7 @@ pub struct FightSpec {
     pub full_hp: bool,
 }
 
-/// 一名队员进这一仗：和路线的每一仗一样入场（`routes::entering`：倒下的不上，带着已受的伤和
+/// 一名队员进这一仗：和路线的每一仗一样入场（`unit::entering`：倒下的不上，带着已受的伤和
 /// 身上的标签）；`full_hp` 时伤和倒下都不算，标签照带。
 fn fighter(cycle: &Cycle, op: &Operative, full_hp: bool) -> Option<crate::mech::report::UnitSpec> {
     let mut hurt = op.fighter().hurt();
@@ -47,7 +47,7 @@ fn fighter(cycle: &Cycle, op: &Operative, full_hp: bool) -> Option<crate::mech::
         hurt.damage = 0;
         hurt.down = false;
     }
-    operative::entering(&operative::fielded(cycle, op), &hurt)
+    unit::entering(&unit::fielded(cycle, op), &hurt)
 }
 
 /// 战斗沙盘：给定双方直接打一场，出完整战报（逐条日志），不动局面。
@@ -79,7 +79,7 @@ pub fn fight(state: &GameState, f: &FightSpec) -> Result<BattleReport, String> {
                     .id
             }
         };
-        cy.member_ops(squad)
+        cy.squad_fighters(squad)
             .filter_map(|op| fighter(cy, op, f.full_hp))
             .collect()
     };

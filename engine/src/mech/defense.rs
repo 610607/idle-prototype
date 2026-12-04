@@ -3,11 +3,9 @@
 //! never drops further and is never lost without the player.
 
 use crate::data::board;
-use crate::data::defs::Deploy;
-use crate::data::defs::Orders;
 use crate::data::maps::Pace;
-use crate::data::{balance, content, FacilityDef, FixtureDef, Row};
-use crate::mech::attrs::{attrs_of, skills_of, Probe, Scene};
+use crate::data::{balance, content, FacilityDef};
+use crate::mech::attrs::Scene;
 use crate::mech::battle;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::field::{self, Occasion};
@@ -55,74 +53,19 @@ pub fn surges(state: &mut GameState, calc: &EconCalc, f: &crate::mech::wiring::F
     }
 }
 
-/// A unit straight from a definition that can fight, with no person behind it (the HQ guard, a
-/// militia unit; any other definition with a fighter block works the same): row, skills, default
-/// orders, and the numbers the attribute pipeline gives it in `scene` (`mech::attrs`).
+/// A defender straight from its definition (the HQ guard, a militia unit), measured in `scene`
+/// (`unit::of_def`).
 pub fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
-    let d = content()
-        .def(id)
-        .unwrap_or_else(|| panic!("defender {id} has no definition"));
-    let f = d.fighter();
-    let orders = match &f.orders {
-        Orders::Listed(g) => crate::data::sentence::orders_of(g),
-        Orders::Auto => vec![],
-    };
-    let a = attrs_of(&Probe::plain(id), scene);
-    UnitSpec {
-        key: d.id.clone(),
-        def_id: d.id.clone(),
-        name: name.into(),
-        icon: d.icon.clone(),
-        row: f.row,
-        column: None,
-        max_hp: a.hp,
-        atk: a.atk,
-        def: a.def,
-        spd: a.spd,
-        ap: a.ap,
-        pp: a.pp,
-        stats: a.stats,
-        skills: skills_of(&Probe::plain(id)),
-        orders,
-        effects: vec![],
-        start_tags: vec![],
-        deploy: f.deploy,
-        entity: None,
-        damage: 0,
-        fitted: vec![],
-    }
+    crate::mech::unit::of_def(id, crate::mech::unit::Stand::new(id, name, scene.clone()))
 }
 
-/// A facility standing with the defenders (see `FixtureDef`).
-pub(crate) fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
-    let a = attrs_of(&Probe::plain(&f.id), &Scene::bare());
-    UnitSpec {
-        key: format!("fac:{}", f.id),
-        def_id: f.id.clone(),
-        name: f.name.clone(),
-        icon: f.icon.clone(),
-        row: Row::Back,
-        column: None,
-        max_hp: a.hp,
-        atk: a.atk,
-        def: a.def,
-        spd: a.spd,
-        ap: a.ap,
-        pp: a.pp,
-        stats: a.stats,
-        skills: skills_of(&Probe::plain(&f.id)),
-        orders: vec![],
-        effects: fx
-            .effects
-            .iter()
-            .map(|e| (crate::mech::report::Source::facility(&f.id), e.clone()))
-            .collect(),
-        start_tags: vec![],
-        deploy: Deploy::Support,
-        entity: None,
-        damage: 0,
-        fitted: vec![],
-    }
+/// A facility standing with the defenders, as built (`unit::of_def`).
+pub(crate) fn fixture_unit(f: &FacilityDef) -> UnitSpec {
+    use crate::mech::unit::{def_name, of_def, Stand};
+    of_def(
+        &f.id,
+        Stand::new(format!("fac:{}", f.id), def_name(&f.id), Scene::bare()),
+    )
 }
 
 /// The base defenders of a tile: HQ guard at HQ, otherwise the district militia.

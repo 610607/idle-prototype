@@ -757,6 +757,50 @@ impl Cycle {
         }
     }
 
+    /// Something of ours that can fight (docs/design-v2-tag-flow-impl.md 5a): an entity with a
+    /// fighter block that is on the roster, or stands in a lineup, a garrison slot or a gear slot.
+    /// Its wounds, its trips and its heals go by this, whatever it is.
+    pub fn fighter(&self, id: u32) -> Option<&Operative> {
+        let e = self.entities.get(EntityId(id))?;
+        e.state.fighter.as_ref()?;
+        (self.roster.contains(&e.id) || self.fielded(e)).then_some(e)
+    }
+
+    pub fn fighter_mut(&mut self, id: u32) -> Option<&mut Operative> {
+        self.fighter(id)?;
+        self.entities.get_mut(EntityId(id))
+    }
+
+    /// Whether `e` stands where fighters stand: a lineup, a garrison slot, a gear slot.
+    fn fielded(&self, e: &Operative) -> bool {
+        e.at.and_then(|p| self.entities.container(p.container))
+            .is_some_and(|c| matches!(c.role, role::LINEUP | role::GUARD | role::GEAR))
+    }
+
+    /// Everything of ours that can fight: the roster in hiring order, then whatever else stands in
+    /// a squad's lineup, squad by squad.
+    pub fn fighters(&self) -> impl Iterator<Item = &Operative> + '_ {
+        let others = self.squads().flat_map(move |s| {
+            self.entities
+                .within(s.lineup)
+                .filter(move |(_, e)| !self.roster.contains(e))
+                .filter_map(move |(_, e)| self.fighter(e.0))
+        });
+        self.operatives()
+            .filter(|o| o.state.fighter.is_some())
+            .chain(others)
+    }
+
+    /// The ids of [`fighters`](Self::fighters) (a copy, for loops that change them).
+    pub fn fighter_ids(&self) -> Vec<u32> {
+        self.fighters().map(|e| e.id.0).collect()
+    }
+
+    /// What fights in a squad's lineup, in lineup order.
+    pub fn squad_fighters(&self, squad: u32) -> impl Iterator<Item = &Operative> + '_ {
+        self.members(squad).filter_map(|id| self.fighter(id))
+    }
+
     pub fn operative_mut(&mut self, id: u32) -> Option<&mut Operative> {
         let id = EntityId(id);
         if self.roster.contains(&id) {
@@ -794,28 +838,28 @@ impl Cycle {
         if c.role != role::GEAR {
             return None;
         }
-        self.operative(c.owner?.0).map(|h| h.id.0)
+        self.fighter(c.owner?.0).map(|h| h.id.0)
     }
 
-    /// `op` and everyone riding on it, level by level.
+    /// `op` and whatever fights riding on it, level by level.
     pub fn carried_ops(&self, op: &Operative) -> Vec<u32> {
         let mut out = vec![op.id.0];
         for r in self.riders(op) {
-            if let Some(o) = self.operative(r) {
+            if let Some(o) = self.fighter(r) {
                 out.extend(self.carried_ops(o));
             }
         }
         out
     }
 
-    /// The operatives riding in `op`'s gear slots, slot by slot (not what rides in theirs).
+    /// What fights riding in `op`'s gear slots, slot by slot (not what rides in theirs).
     pub fn riders(&self, op: &Operative) -> Vec<u32> {
         let Some(gear) = op.state.gear else {
             return vec![];
         };
         self.entities
             .within(gear)
-            .filter_map(|(_, e)| self.operative(e.0).map(|o| o.id.0))
+            .filter_map(|(_, e)| self.fighter(e.0).map(|o| o.id.0))
             .collect()
     }
 

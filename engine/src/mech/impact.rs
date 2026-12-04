@@ -256,8 +256,8 @@ pub fn research(state: &GameState) -> Vec<OfferImpact> {
     let mut before: Vec<Option<Fight>> = Vec::new();
     for s in cy.manned_squads() {
         let party: Vec<UnitSpec> = cy
-            .member_ops(s.id)
-            .map(|o| crate::mech::operative::fielded(cy, o))
+            .squad_fighters(s.id)
+            .map(|o| crate::mech::unit::fielded(cy, o))
             .collect();
         let hardest = targets(state, s.id)
             .into_iter()
@@ -551,8 +551,8 @@ mod tests {
             let cy = &s.cycle;
             for sq in cy.manned_squads() {
                 let party: Vec<UnitSpec> = cy
-                    .member_ops(sq.id)
-                    .map(|o| crate::mech::operative::fielded(cy, o))
+                    .squad_fighters(sq.id)
+                    .map(|o| crate::mech::unit::fielded(cy, o))
                     .collect();
                 for t in targets(&s, sq.id) {
                     let fight = |st: &GameState, party: &[UnitSpec]| {
@@ -585,8 +585,8 @@ mod tests {
                         assert!(copy.cycle.equip(op, Some(it)));
                         let p2: Vec<UnitSpec> = copy
                             .cycle
-                            .member_ops(sq.id)
-                            .map(|o| crate::mech::operative::fielded(&copy.cycle, o))
+                            .squad_fighters(sq.id)
+                            .map(|o| crate::mech::unit::fielded(&copy.cycle, o))
                             .collect();
                         let after = fight(&copy, &p2);
                         if let Some(ch) = headline(&before, &after, true) {

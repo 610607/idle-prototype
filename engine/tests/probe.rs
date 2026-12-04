@@ -65,7 +65,7 @@ fn the_probe_fights_in_a_squad() {
     let (e, _, squad, probe, _) = setup();
     let cy = &e.state.cycle;
     assert_eq!(cy.squad_of(cy.operative(probe).unwrap()), Some(squad));
-    let unit = idle_engine::mech::operative::fielded(cy, cy.operative(probe).unwrap());
+    let unit = idle_engine::mech::unit::fielded(cy, cy.operative(probe).unwrap());
     let enemy = content().enemies.keys().next().unwrap().clone();
     let report = battle::simulate(&BattleInput {
         kind: BattleKind::Route,

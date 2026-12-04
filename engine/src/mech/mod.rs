@@ -44,6 +44,7 @@ pub mod state;
 pub mod tasks;
 pub mod territory;
 pub mod timed;
+pub mod unit;
 pub mod unlocks;
 pub mod wiring;
 pub mod world;

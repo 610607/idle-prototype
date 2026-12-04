@@ -347,7 +347,7 @@ mod tests {
         let specs: Vec<_> = s
             .cycle
             .operatives()
-            .map(|o| crate::mech::operative::spec(o, s.cycle.equipment(o)))
+            .map(|o| crate::mech::unit::spec(&s.cycle, o))
             .collect();
         let tile = crate::data::board::neighbors(crate::data::board::hq())
             .find(|n| !s.cycle.is_owned(*n))
@@ -371,7 +371,7 @@ mod tests {
             let specs: Vec<_> = s
                 .cycle
                 .operatives()
-                .map(|o| crate::mech::operative::spec(o, s.cycle.equipment(o)))
+                .map(|o| crate::mech::unit::spec(&s.cycle, o))
                 .collect();
             let tile = crate::data::board::neighbors(crate::data::board::hq())
                 .find(|n| !s.cycle.is_owned(*n))

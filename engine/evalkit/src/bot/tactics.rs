@@ -19,6 +19,7 @@ use idle_engine::mech::report::UnitSpec;
 use idle_engine::mech::roster::pool_cap;
 use idle_engine::mech::routes;
 use idle_engine::mech::state::{GameState, Operative, Spot};
+use idle_engine::mech::unit;
 
 /// Turns between lineup and item passes, and between tactic passes.
 const LINEUP_EVERY: u32 = 6;
@@ -81,7 +82,7 @@ fn score_fit(
                 Some((k, item)) if k == i => Some(item),
                 _ => st.cycle.equipment(o),
             };
-            operative::spec(o, item)
+            unit::person(o, item)
         })
         .collect();
     tiles.iter().fold((0, 0), |(w, l), t| {
@@ -97,7 +98,7 @@ fn score_at(st: &GameState, spots: &[Spot], tiles: &[u16]) -> Score {
         .iter()
         .filter_map(|s| {
             let o = st.cycle.operative(s.op)?;
-            let mut u = operative::spec(o, st.cycle.equipment(o));
+            let mut u = unit::spec(&st.cycle, o);
             let (row, column) = query::row_column(s.slot);
             u.row = row;
             u.column = Some(column);
@@ -232,9 +233,9 @@ impl Bot {
                         .iter()
                         .enumerate()
                         .map(|(k, o)| {
-                            let mut u = operative::fielded(&st.cycle, o);
+                            let mut u = unit::fielded(&st.cycle, o);
                             if let Some((_, r)) = with.filter(|(h, _)| *h == k) {
-                                u.fitted = vec![operative::spec(r, None)];
+                                u.fitted = vec![unit::person(r, None)];
                             }
                             u
                         })

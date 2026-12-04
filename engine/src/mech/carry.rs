@@ -114,23 +114,108 @@ fn steps(n: u8) -> Option<u8> {
     (n != u8::MAX).then_some(n)
 }
 
+/// 一条链往下的轻量描述：一个定义，和它名下容器里装着的（各自再往下），不带整张实体表
+/// （实现规格第 10 节）。局面里的东西由 [`Rig::of`] 从实体表抄出来；“假如槽里是这些”的试装、
+/// 测价、候选人卡片直接写（[`Rig::items`]）。往上给的东西够不够得着，两条路都由 [`gifts_up`]
+/// 按同一条规矩算。
+#[derive(Clone, Debug)]
+pub struct Rig<'a> {
+    pub def: &'a str,
+    /// The entity it is, when it is one (a what-if has none).
+    pub id: Option<EntityId>,
+    /// What is in its containers, container by container, each in order.
+    pub below: Vec<Rig<'a>>,
+}
+
+impl<'a> Rig<'a> {
+    /// Something of definition `def`, nothing in its slots.
+    pub fn plain(def: &'a str) -> Rig<'a> {
+        Rig {
+            def,
+            id: None,
+            below: vec![],
+        }
+    }
+
+    /// Things of definitions `items` sitting in a slot each (a what-if).
+    pub fn items(items: impl IntoIterator<Item = &'a str>) -> Vec<Rig<'a>> {
+        items.into_iter().map(Rig::plain).collect()
+    }
+
+    /// Entity `id` as it is in the table, with what is below it at most `n` levels down
+    /// (`None`: all the way).
+    pub fn of(store: &'a Store<State>, id: EntityId, n: Option<u8>) -> Rig<'a> {
+        let def = store.get(id).map_or("", |e| e.def.as_str());
+        let below = match n {
+            Some(0) => vec![],
+            _ => held(store, id)
+                .into_iter()
+                .flat_map(|c| store.within(c).map(|(_, x)| x).collect::<Vec<_>>())
+                .map(|x| Rig::of(store, x, n.map(|k| k - 1)))
+                .collect(),
+        };
+        Rig {
+            def,
+            id: Some(id),
+            below,
+        }
+    }
+}
+
+/// Everything in `below` (things one level down) and under them, nearest first, each with how many
+/// steps down it is (1 for `below` itself); the same level container by container, in order.
+pub fn levels<'r, 'a>(below: &'r [Rig<'a>]) -> Vec<(&'r Rig<'a>, u8)> {
+    let mut out = Vec::new();
+    let mut level: Vec<&Rig> = below.iter().collect();
+    let mut d = 1u8;
+    while !level.is_empty() {
+        out.extend(level.iter().map(|r| (*r, d)));
+        level = level.iter().flat_map(|r| r.below.iter()).collect();
+        d = d.saturating_add(1);
+    }
+    out
+}
+
+/// What reaches whoever has `below` under it from below: what each thing there gives “up” far
+/// enough to get there, nearest first, with the thing that gives it.
+pub fn gifts_up<'r, 'a>(below: &'r [Rig<'a>]) -> Vec<(&'r Rig<'a>, &'static Gift)> {
+    let mut out = Vec::new();
+    for (src, d) in levels(below) {
+        let Some(def) = content().def(src.def) else {
+            continue;
+        };
+        for g in &def.gives {
+            if matches!(&g.to, Toward::Up(r) if r.covers(d)) {
+                out.push((src, &g.give));
+            }
+        }
+    }
+    out
+}
+
+/// The passives among [`gifts_up`], with the definition each comes from.
+pub fn passives_up<'r, 'a>(
+    below: &'r [Rig<'a>],
+) -> impl Iterator<Item = (&'a str, &'static crate::data::sentence::Sentence)> + 'r {
+    gifts_up(below).into_iter().filter_map(|(r, g)| match g {
+        Gift::Passive(s) => Some((r.def, s)),
+        _ => None,
+    })
+}
+
 /// 从下面传上来的：`id` 下面的来源定义上“向上”给、够得着 `id` 的。先近后远。
 fn from_below(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>>) {
     let Some(n) = reach().up else {
         return;
     };
-    for (src, d, _) in down(store, id, steps(n), |e| held(store, e)) {
-        let Some(def) = def_of(store, src) else {
-            continue;
-        };
-        for g in &def.gives {
-            if matches!(&g.to, Toward::Up(r) if r.covers(d)) {
-                out.push(Carried {
-                    gift: &g.give,
-                    from: src,
-                    dir: Dir::Below,
-                });
-            }
+    let rig = Rig::of(store, id, steps(n));
+    for (src, gift) in gifts_up(&rig.below) {
+        if let Some(from) = src.id {
+            out.push(Carried {
+                gift,
+                from,
+                dir: Dir::Below,
+            });
         }
     }
 }
@@ -249,32 +334,6 @@ pub fn to_foes(store: &Store<State>, home: ContainerId) -> Vec<Carried<'static>>
         }
     }
     once(out)
-}
-
-/// What things of definitions `fitted` give one level up, as if they sat in a slot of whoever is
-/// asked about (a what-if with no table behind it: the attribute pipeline's `Probe`, a preview
-/// trying an item nobody has), with the definition each comes from. The same rule as the chain:
-/// only what reaches one level up.
-pub fn fitted<'a>(fitted: &'a [&'a str]) -> impl Iterator<Item = (&'a str, &'static Gift)> + 'a {
-    fitted
-        .iter()
-        .filter_map(|x| content().def(x).map(|d| (*x, d)))
-        .flat_map(|(x, d)| {
-            d.gives
-                .iter()
-                .filter(|g| matches!(&g.to, Toward::Up(r) if r.covers(1)))
-                .map(move |g| (x, &g.give))
-        })
-}
-
-/// The passives among [`fitted`], with the definition each comes from.
-pub fn fitted_passives<'a>(
-    items: &'a [&'a str],
-) -> impl Iterator<Item = (&'a str, &'static crate::data::sentence::Sentence)> + 'a {
-    fitted(items).filter_map(|(x, g)| match g {
-        Gift::Passive(s) => Some((x, s)),
-        _ => None,
-    })
 }
 
 /// 从旁边给的：同一个容器里的来源“同层”给的（队列里可限挨着站、同一列）。

@@ -312,17 +312,21 @@ fn roll_wave(rng: &mut Rng, terrain: &str, r: i32, favored: Tag, count: usize) -
             }
         })
         .collect();
+    let front = |e: &crate::data::EnemyDef| {
+        c.def(&e.id).and_then(|d| d.fighter.as_ref()).map(|f| f.row)
+            == Some(crate::data::Row::Front)
+    };
     let mut wave = Vec::new();
     let mut has_front = false;
     for k in 0..count {
         let mut i = rng.pick_weighted(&weights).unwrap_or(0);
         // Make sure each wave has someone in front.
         if k + 1 == count && !has_front {
-            if let Some(f) = pool.iter().position(|e| e.row == crate::data::Row::Front) {
+            if let Some(f) = pool.iter().position(|e| front(e)) {
                 i = f;
             }
         }
-        if pool[i].row == crate::data::Row::Front {
+        if front(pool[i]) {
             has_front = true;
         }
         wave.push(pool[i].id.clone());

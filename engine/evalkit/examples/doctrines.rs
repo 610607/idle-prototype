@@ -10,8 +10,8 @@ use evalkit::synergy;
 
 use idle_engine::data::sentence::{Sentence, Switch, When};
 use idle_engine::data::Tag;
-use idle_engine::mech::operative;
 use idle_engine::mech::report::UnitSpec;
+use idle_engine::mech::unit;
 use synergy::*;
 
 struct Doctrine {
@@ -113,7 +113,7 @@ fn run_scaled(
                     .iter()
                     .enumerate()
                     .map(|(k, c)| {
-                        operative::spec(
+                        unit::person(
                             &member(CLASSES[*c], smp, k as u32 + 1, Traits::Random),
                             None,
                         )

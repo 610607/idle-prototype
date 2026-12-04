@@ -43,7 +43,7 @@ pub fn set_squad(state: &mut GameState, squad: u32, members: &[u32]) -> ActResul
         if members[..i].contains(m) {
             return Err(t!("err.squad_duplicate"));
         }
-        if state.op(*m).is_none() {
+        if state.cycle.fighter(*m).is_none() {
             return Err(t!("err.no_op"));
         }
     }

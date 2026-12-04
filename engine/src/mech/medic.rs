@@ -9,9 +9,9 @@
 //! 低于线的人自动治满，医疗不会因此低于保留线。
 
 use crate::data::{balance, Res, ResRole};
-use crate::mech::operative;
 use crate::mech::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
+use crate::mech::unit;
 use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
 
@@ -37,7 +37,7 @@ pub fn command(
 pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
     let mut input = BattleInput {
         kind: BattleKind::Route,
-        allies: vec![operative::spec(op, state.cycle.equipment(op))],
+        allies: vec![unit::spec(&state.cycle, op)],
         waves: vec![],
         ally_tags: vec![],
         enemy_tags: vec![],
@@ -61,7 +61,7 @@ pub fn spec_of(cy: &Cycle, op: &Operative) -> Option<UnitSpec> {
     if f.down {
         return None;
     }
-    let mut s = operative::fielded(cy, op);
+    let mut s = unit::fielded(cy, op);
     s.damage = f.damage;
     Some(s)
 }
@@ -78,7 +78,7 @@ pub fn hp_of(h: &Hurt, max: i32) -> i32 {
 /// Where an operative's health lives now: on the trip they are out on (their health when it is
 /// back), or at home on the fighter block.
 fn away_trip(cy: &Cycle, id: u32) -> Option<usize> {
-    let squad = cy.squad_of(cy.operative(id)?)?;
+    let squad = cy.squad_of(cy.fighter(id)?)?;
     cy.squads()
         .position(|s| s.id == squad && s.trip.as_ref().is_some_and(|t| t.hp.contains_key(&id)))
 }
@@ -109,7 +109,7 @@ impl Health {
 
 fn record(state: &GameState, id: u32) -> Option<(Hurt, bool)> {
     let cy = &state.cycle;
-    let op = cy.operative(id)?;
+    let op = cy.fighter(id)?;
     if let Some(si) = away_trip(cy, id) {
         let t = cy.squad_at(si).trip.as_ref().unwrap();
         return Some((t.hp[&id].clone(), true));
@@ -126,7 +126,7 @@ fn record(state: &GameState, id: u32) -> Option<(Hurt, bool)> {
 }
 
 pub fn health(state: &GameState, id: u32) -> Option<Health> {
-    let op = state.op(id)?;
+    let op = state.cycle.fighter(id)?;
     let max = max_hp(state, op);
     let (h, away) = record(state, id)?;
     let f = op.fighter();
@@ -150,7 +150,7 @@ fn set_record(state: &mut GameState, id: u32, h: Hurt) {
             t.hp.insert(id, h.clone());
         }
     }
-    if let Some(op) = state.op_mut(id) {
+    if let Some(op) = state.cycle.fighter_mut(id) {
         let f = op.fighter_mut();
         if away.is_some() {
             f.damage = f.damage.min(h.damage);
@@ -344,10 +344,10 @@ fn get_up_secs(state: &GameState) -> i64 {
 /// for one out on a route).
 fn went_down(state: &mut GameState, id: u32, up_from: i64, wipe: bool) {
     let secs = get_up_secs(state);
-    let Some(op) = state.op_mut(id) else {
+    let Some(op) = state.cycle.fighter_mut(id) else {
         return;
     };
-    let name = crate::data::refs::RefKind::Op.kept(id, op.persona().name.clone());
+    let name = unit::mention(op);
     let f = op.fighter_mut();
     f.down = true;
     f.up_at = up_from + secs;
@@ -371,15 +371,15 @@ pub fn after_battle(state: &mut GameState, report: &BattleReport) {
         let Some(id) = u.entity.map(|e| e.0) else {
             continue;
         };
-        if state.op(id).is_none() {
+        if state.cycle.fighter(id).is_none() {
             continue;
         }
         if !u.alive || u.hp <= 0 {
-            if let Some(op) = state.op_mut(id) {
+            if let Some(op) = state.cycle.fighter_mut(id) {
                 op.fighter_mut().damage = u.max_hp;
             }
             went_down(state, id, now, false);
-        } else if let Some(op) = state.op_mut(id) {
+        } else if let Some(op) = state.cycle.fighter_mut(id) {
             op.fighter_mut().damage = (u.max_hp - u.hp).max(0);
         }
     }
@@ -390,7 +390,7 @@ pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip
     // The squad, and whoever rode in their slots (kept in the trip's health too).
     let members: Vec<u32> = state
         .cycle
-        .member_ops(squad)
+        .squad_fighters(squad)
         .flat_map(|o| state.cycle.carried_ops(o))
         .collect();
     let wipe = !trip.hp.is_empty() && trip.hp.values().all(|h| h.down);
@@ -398,7 +398,7 @@ pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip
         if !members.contains(id) {
             continue;
         }
-        let Some(op) = state.op_mut(*id) else {
+        let Some(op) = state.cycle.fighter_mut(*id) else {
             continue;
         };
         let f = op.fighter_mut();
@@ -424,8 +424,8 @@ pub const STAND_UP: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     next: |s, _, t| next_up(&s.cycle, t),
     due: |s, _, t| next_up(&s.cycle, t - 1) == Some(t),
     pause: Some(|state, gap| {
-        for id in state.cycle.roster_ids() {
-            if let Some(op) = state.op_mut(id) {
+        for id in state.cycle.fighter_ids() {
+            if let Some(op) = state.cycle.fighter_mut(id) {
                 let fighter = op.fighter_mut();
                 if fighter.up_at > 0 {
                     fighter.up_at += gap;
@@ -446,7 +446,7 @@ pub const REST: crate::mech::wiring::Beat =
 
 /// The earliest time after `t` a downed operative stands up.
 pub fn next_up(cy: &Cycle, t: i64) -> Option<i64> {
-    cy.operatives()
+    cy.fighters()
         .map(|o| o.fighter())
         .filter(|f| f.down && f.up_at > t)
         .map(|f| f.up_at)
@@ -457,7 +457,7 @@ pub fn next_up(cy: &Cycle, t: i64) -> Option<i64> {
 pub fn stand_up(state: &mut GameState, t: i64) {
     let due: Vec<u32> = state
         .cycle
-        .operatives()
+        .fighters()
         .filter(|o| {
             let f = o.fighter();
             f.down && f.up_at > 0 && f.up_at <= t
@@ -466,10 +466,10 @@ pub fn stand_up(state: &mut GameState, t: i64) {
         .collect();
     let bp = balance().get_up_hp_bp as i64;
     for id in due {
-        let max = max_hp(state, state.op(id).unwrap());
+        let max = max_hp(state, state.cycle.fighter(id).unwrap());
         let hp = ((max as i64 * bp / 10_000) as i32).max(1);
-        let op = state.op_mut(id).unwrap();
-        let name = crate::data::refs::RefKind::Op.kept(id, op.persona().name.clone());
+        let op = state.cycle.fighter_mut(id).unwrap();
+        let name = unit::mention(op);
         let f = op.fighter_mut();
         f.down = false;
         f.up_at = 0;
@@ -496,7 +496,7 @@ pub fn rest(state: &mut GameState) {
     // At home, or out on a trip that fights nothing (walking their own ground counts as rest).
     let ids: Vec<(u32, Option<usize>)> = state
         .cycle
-        .operatives()
+        .fighters()
         .map(|o| (o.id.0, away_trip(&state.cycle, o.id.0)))
         .filter(|(_, away)| {
             away.is_none_or(|si| {
@@ -510,7 +510,7 @@ pub fn rest(state: &mut GameState) {
         })
         .collect();
     for (id, away) in ids {
-        let max = max_hp(state, state.op(id).unwrap());
+        let max = max_hp(state, state.cycle.fighter(id).unwrap());
         let gain = ((max as i64 * bp / 10_000) as i32).max(1);
         if let Some(si) = away {
             let h = state
@@ -523,7 +523,7 @@ pub fn rest(state: &mut GameState) {
                 h.damage = (h.damage - gain).max(0);
             }
         }
-        let f = state.op_mut(id).unwrap().fighter_mut();
+        let f = state.cycle.fighter_mut(id).unwrap().fighter_mut();
         if !f.down {
             f.damage = (f.damage - gain).max(0);
         }
@@ -563,7 +563,7 @@ pub fn med_line(state: &mut GameState) {
     let line = state.org.med_line.clone();
     let ids: Vec<u32> = state
         .cycle
-        .operatives()
+        .fighters()
         .filter(|o| state.cycle.post(o) != crate::mech::query::Post::Idle)
         .map(|o| o.id.0)
         .collect();
@@ -578,7 +578,10 @@ pub fn med_line(state: &mut GameState) {
         if state.cycle.resources[Res::with(ResRole::Healing)] - cost < line.reserve {
             if !state.cycle.med_short && state.tide_log.is_none() {
                 state.cycle.med_short = true;
-                let name = state.op_mention(id);
+                let name = state
+                    .cycle
+                    .fighter(id)
+                    .map_or_else(|| state.op_mention(id), unit::mention);
                 state.event(
                     EventKind::Rule,
                     txt!(

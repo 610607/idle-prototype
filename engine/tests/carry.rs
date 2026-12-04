@@ -15,6 +15,7 @@ use idle_engine::kernel::entity::EntityId;
 use idle_engine::mech::carry::{admitted, received};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::stash;
+use idle_engine::mech::unit;
 
 const CHARM: &str = "glow_charm";
 
@@ -166,20 +167,19 @@ fn gives_all_the_way_down_are_listed() {
 /// 默认不给（5.4 第 1 条）：一件只有自己的句式、没写给出的装备，对宿主没有任何效果。
 #[test]
 fn an_item_that_gives_nothing_does_nothing_for_its_host() {
-    use idle_engine::mech::operative;
     let mut c = chain();
     let own = data::content().def("own_charm").unwrap();
     assert!(!own.effects.is_empty() && own.gives.is_empty());
     let before = {
         let o = c.e.state.op(c.mate.0).unwrap();
-        let s = operative::spec(o, c.e.state.cycle.equipment(o));
+        let s = unit::spec(&c.e.state.cycle, o);
         (s.max_hp, s.atk, s.def, s.spd, s.pp, s.effects.len())
     };
     c.e.state.cycle.stash("own_charm");
     stash::equip(&mut c.e.state, c.mate.0, Some("own_charm")).unwrap();
     let o = c.e.state.op(c.mate.0).unwrap();
     assert_eq!(c.e.state.cycle.equipment(o), Some("own_charm"));
-    let s = operative::spec(o, c.e.state.cycle.equipment(o));
+    let s = unit::spec(&c.e.state.cycle, o);
     assert_eq!(
         (s.max_hp, s.atk, s.def, s.spd, s.pp, s.effects.len()),
         before

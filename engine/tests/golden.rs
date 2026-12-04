@@ -8,7 +8,7 @@
 //! `GOLDEN_BLESS=1 cargo test --test golden` and commit the file.
 //!
 //! The inputs come from the game's own builders (`routes::route_battle`, `defense::surge_setup`,
-//! `battle::enemy_spec`, `operative::spec`) on one fixed game, so the way a battle is put together
+//! `battle::enemy_spec`, `unit::spec`) on one fixed game, so the way a battle is put together
 //! (attributes, doctrines, armory, facilities, militia) is under the digest too. Everything that
 //! reaches into the state's shape is in the helpers of the first section: when the shape changes,
 //! those are the only places to adapt, and the digests say whether the battles stayed the same.
@@ -21,6 +21,7 @@ use idle_engine::mech::battle;
 use idle_engine::mech::report::{BattleInput, BattleKind, BattleReport, Outcome, UnitSpec};
 use idle_engine::mech::state::Track;
 use idle_engine::mech::state::{GameState, SpecialKind, Terrain};
+use idle_engine::mech::unit;
 use idle_engine::mech::{commands, intent::Command};
 use idle_engine::mech::{defense, economy, operative, routes, sim};
 use serde::{Deserialize, Serialize};
@@ -43,26 +44,14 @@ fn base() -> GameState {
 fn crew(s: &GameState) -> Vec<UnitSpec> {
     s.cycle
         .operatives()
-        .map(|o| operative::spec(o, s.cycle.equipment(o)))
+        .map(|o| unit::spec(&s.cycle, o))
         .collect()
 }
 
 /// A starting operative of `class`, generated the way `sim::choose_map` makes the crew, from a
 /// generator of its own so the classes do not shift each other.
 fn starter(class: &str) -> UnitSpec {
-    let origin = operative::Origin {
-        label: idle_engine::txt!("origin.hq"),
-        district: None,
-        profession: None,
-        flavor_trait: None,
-        policy_trait: None,
-        rarity_bonus_bp: 0,
-        min_rarity: 0,
-        lock_trait: None,
-    };
-    let mut op = operative::generate(&mut Rng::new(SEED), 900, class, &origin);
-    op.persona_mut().rarity = op.persona().rarity.min(1);
-    operative::spec(&op, None)
+    unit::person(&operative::starter(&mut Rng::new(SEED), 900, class), None)
 }
 
 /// The first tile (in index order) on `ring` that `ok` accepts.

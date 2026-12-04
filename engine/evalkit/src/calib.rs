@@ -11,9 +11,9 @@ use crate::run::{self, Persona};
 use crate::synergy;
 use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
-use idle_engine::mech::operative;
 use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::routes;
+use idle_engine::mech::unit;
 
 pub const FIELD_HOURS: [i64; 4] = [6, 12, 24, 48];
 /// What `calibrate` switches off in the field, to price it (on/off comparison). `no_second`: the
@@ -48,7 +48,7 @@ fn team_specs(t: &[usize; 3], traits: synergy::Traits, sample: u64) -> Vec<UnitS
     t.iter()
         .enumerate()
         .map(|(slot, c)| {
-            operative::spec(
+            unit::person(
                 &synergy::member(synergy::CLASSES[*c], sample, slot as u32, traits),
                 None,
             )

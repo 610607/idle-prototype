@@ -70,6 +70,16 @@ pub struct FighterDef {
     /// 生命和攻击另有来处的守军（民兵、总部守卫）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backing: Option<Backing>,
+    /// 族：定义的效果里前几条是它所属的族的行为规则（战报里记成族的）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kin: Option<KinRules>,
+}
+
+/// 一个能出战的东西所属的族，和它的效果里前几条是族的行为规则。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct KinRules {
+    pub id: String,
+    pub rules: usize,
 }
 
 /// 守军的生命和攻击从哪来（数字在 `balance.json`）。
@@ -552,6 +562,7 @@ pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
         deploy: Deploy::Field,
         start_tags: vec![],
         backing: None,
+        kin: None,
     });
     d.slots = skill_slots(&c.skills, reactive);
     d.slots.push(SlotDef::gear(1));
@@ -570,6 +581,10 @@ pub fn of_enemy(e: &EnemyDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
         deploy: Deploy::Field,
         start_tags: e.start_tags.clone(),
         backing: None,
+        kin: e.kin.as_ref().map(|k| KinRules {
+            id: k.clone(),
+            rules: e.kin_effects.len(),
+        }),
     });
     d.slots = skill_slots(&e.skills, reactive);
     d.effects = e.rules().map(|(_, s)| s.clone()).collect();
@@ -591,6 +606,7 @@ pub fn of_defender(m: &DefenderDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
         deploy: Deploy::Field,
         start_tags: vec![],
         backing: Some(m.backing),
+        kin: None,
     });
     d.slots = skill_slots(&m.skills, reactive);
     d
@@ -631,6 +647,7 @@ pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
             deploy: Deploy::Support,
             start_tags: vec![],
             backing: None,
+            kin: None,
         });
         d.slots = skill_slots(&fx.skills, reactive);
         d.effects = fx.effects.clone();
