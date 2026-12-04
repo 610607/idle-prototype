@@ -21,6 +21,10 @@ use serde::Serialize;
 struct TideCache {
     key: (u64, u32, i64),
     entries: Vec<TideEntry>,
+    /// The forecast's copy where it stopped, and the game's revision and time it ran from: while
+    /// the game takes no command and only time passes, the next forecast is this one's tail
+    /// played on from the copy (`sim::extend_run`), not a fresh run of the whole horizon.
+    run: Option<(GameState, u64, i64)>,
 }
 
 struct LapsCache {
@@ -536,10 +540,34 @@ impl Engine {
             self.tide = Some(TideCache {
                 key,
                 entries: vec![],
+                run: None,
             });
         } else if self.tide.as_ref().map(|c| c.key) != Some(key) {
-            let entries = sim::forecast(&self.state, self.state.cycle.pace().tide_horizon);
-            self.tide = Some(TideCache { key, entries });
+            let horizon = self.state.cycle.pace().tide_horizon;
+            let (now, rev) = (self.state.time, self.state.revision);
+            let end = now + horizon;
+            let reuse = self.tide.take().and_then(|c| {
+                let (copy, r, from) = c.run?;
+                let ok = r == rev
+                    && from <= now
+                    && copy.time <= end
+                    && !sim::forecast_capped(&self.state, horizon);
+                ok.then_some((c.entries, copy))
+            });
+            let (entries, copy) = match reuse {
+                Some((old, mut copy)) => {
+                    let mut entries: Vec<TideEntry> =
+                        old.into_iter().filter(|e| e.t > now).collect();
+                    entries.extend(sim::extend_run(&mut copy, end));
+                    (entries, copy)
+                }
+                None => sim::forecast_run(&self.state, horizon),
+            };
+            self.tide = Some(TideCache {
+                key,
+                entries,
+                run: Some((copy, rev, now)),
+            });
         }
         &self.tide.as_ref().unwrap().entries
     }

@@ -642,12 +642,39 @@ fn self_sufficiency_tick(state: &mut GameState) {
 
 /// Run a copy forward and collect every surge: the tide table.
 pub fn forecast(state: &GameState, secs: i64) -> Vec<TideEntry> {
+    forecast_run(state, secs).0
+}
+
+/// [`forecast`], also handing back the copy where the forecast left it (at `state.time + secs`),
+/// so that a later forecast of the same game can go on from there ([`extend_run`]).
+pub fn forecast_run(state: &GameState, secs: i64) -> (Vec<TideEntry>, GameState) {
     let mut copy = state.scratch();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
     let target = copy.time + secs;
     advance(&mut copy, target);
-    copy.tide_log.take().unwrap_or_default()
+    let tide = copy.tide_log.replace(Vec::new()).unwrap_or_default();
+    (tide, copy)
+}
+
+/// Go on with a forecast's copy ([`forecast_run`]) to `to`, returning the surges on the way. Equal
+/// to the tail of a fresh forecast from the game as it is by then, when the game took no command in
+/// between (time passing is all that happened to it) and neither run is cut short by the offline
+/// cap ([`forecast_capped`]): playing on is the same whether the game or a copy of it plays.
+pub fn extend_run(copy: &mut GameState, to: i64) -> Vec<TideEntry> {
+    advance(copy, to);
+    copy.tide_log.replace(Vec::new()).unwrap_or_default()
+}
+
+/// Whether a forecast `secs` long from `state` is cut short by the fixed map's offline cap
+/// (`MapDef::offline_cap_secs`): it then plays the cap and skips the rest.
+pub fn forecast_capped(state: &GameState, secs: i64) -> bool {
+    state
+        .cycle
+        .map
+        .as_deref()
+        .and_then(|m| content().map(m))
+        .is_some_and(|m| m.offline_cap_secs > 0 && secs > m.offline_cap_secs)
 }
 
 /// 来潮失守了几次（潮汐表里没守住、也不是因告急跳过的）。
@@ -664,13 +691,7 @@ pub fn forecast_below(state: &GameState, secs: i64, cap: usize) -> Option<Vec<Ti
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
     let target = copy.time + secs;
-    let capped = copy
-        .cycle
-        .map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .is_some_and(|m| m.offline_cap_secs > 0 && secs > m.offline_cap_secs);
-    if capped {
+    if forecast_capped(&copy, secs) {
         advance(&mut copy, target);
     } else {
         clock::advance_until(&mut copy, target, |s| {
