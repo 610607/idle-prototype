@@ -770,7 +770,12 @@ mod tests {
     fn board_depot_mentions_the_stored_facility() {
         use crate::client::textui;
 
-        let mut e = Engine::scene("chapter3_eve", textui::T0, "test").unwrap();
+        // Chapter three's west with a market and the planning the tutorial no longer opens.
+        let mut scene: serde_json::Value =
+            serde_json::from_str(include_str!("../../scenes/chapter3_eve.json")).unwrap();
+        scene["build"]["G9"] = "market".into();
+        scene["unlock"] = serde_json::json!(["layout"]);
+        let mut e = Engine::scene_from_json(&scene.to_string(), textui::T0, "test").unwrap();
         let tile = board::all().find(|i| board::label(*i) == "G9").unwrap();
         e.command(&Command::StoreBuilding { tile }).unwrap();
         let opts = textui::Options::default();

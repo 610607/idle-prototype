@@ -82,7 +82,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
         {t.given_marks?.length ? <MarksBlock t={t} /> : null}
         {build ? <BuildBlock t={t} /> : null}
         <UnitBlock tile={t.i} />
-        {t.owned && t.district !== undefined && !t.alert && shows(view, 'policy') ? <ZoneBlock t={t} /> : null}
+        {t.owned && t.district !== undefined && !t.alert && shows(view, 'district') ? <ZoneBlock t={t} /> : null}
         {defense ? (
           <DefenseBlock t={t} />
         ) : t.surge_direction || (t.border && t.owned && !t.alert) ? (

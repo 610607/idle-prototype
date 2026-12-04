@@ -4222,7 +4222,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         });
     }
     // 立区: a 边街 of ours can be made a formal district while there is room for one.
-    if v.shows(System::Policy) {
+    if v.shows(System::District) {
         for d in v.districts.iter().filter(|d| d.owned > 0 && !d.formal) {
             let cmd = Command::SetFormal {
                 district: d.id,

@@ -2639,7 +2639,7 @@ pub fn build(
             crafts: Gated::new(open(System::Craft), CraftsView::default),
             depot_refs: vec![],
             facilities: Gated::new(open(System::Build), Vec::new),
-            tide: Gated::new(open(System::Threat), Vec::new),
+            tide: Gated::new(open(System::Threat) || open(System::Garrison), Vec::new),
             pending: vec![PendingView {
                 kind: "map",
                 text: t!("view.pending.choose_map"),
@@ -2679,7 +2679,11 @@ pub fn build(
     let calc: EconCalc = economy::calc(state);
     let border: Vec<u16> = world::border_tiles(cy);
     let pace = cy.pace();
-    let tide_block = Gated::new(open(System::Threat), || tide_view(tide));
+    // The 来潮 forecast shows with the threat reading, or once there is a garrison to make ready
+    // (教学关：来潮是编排送的，只露预告).
+    let tide_block = Gated::new(open(System::Threat) || open(System::Garrison), || {
+        tide_view(tide)
+    });
     let mut first_attacks = BTreeMap::new();
     for attack in TideView::attacks(&tide_block) {
         first_attacks.entry(attack.tile).or_insert(attack);

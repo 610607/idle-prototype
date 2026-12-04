@@ -46,6 +46,7 @@
       "when": "never"
     },
     { "id": "policy", "gates": ["policy"], "when": "never" },
+    { "id": "district", "gates": ["district"], "when": "never" },
     { "id": "customize", "gates": ["customize"], "when": "never" },
     { "id": "priority", "gates": ["priority"], "when": "never" },
     {
@@ -78,8 +79,7 @@
       },
       "departments": {
         "dispatch_office": { "count": "dispatched", "at_least": 3 },
-        "research_office": { "read": "research_draws", "at_least": 2 },
-        "planning_office": { "read": "owned_former", "id": "scrapyard", "at_least": 2 }
+        "research_office": { "read": "research_draws", "at_least": 2 }
       }
     }
   }

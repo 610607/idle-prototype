@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 50;
+pub const SAVE_VERSION: u32 = 51;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

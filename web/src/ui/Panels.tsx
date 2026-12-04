@@ -642,7 +642,7 @@ export function DistrictsPanel() {
                 <RefChip r={d.ref ?? districtRef(view, d.id)} />
               </span>
               {d.policy ? <RefChip r={d.policy_ref ?? cardRef(g, `policy.${d.policy}`, view)} /> : d.policy_unlocked ? <span className="chip warn">{t('panels.districts.policy_open')}</span> : null}
-                {d.owned > 0 && shows(view, 'policy') ? (
+                {d.owned > 0 && shows(view, 'district') ? (
                   <span
                     role="button"
                     tabIndex={0}

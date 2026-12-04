@@ -1,5 +1,5 @@
 {
-  "_doc": "Tutorial chapter three opens: the signal ghosts' nest (K8) is won, the west (old scrapyard E9, old hospital E8, the air-raid shelter E11 the tide comes from) has appeared, workshops and the like are open. Next: take E9, found the planning office, put the scrapyard from the depot back on its old plot.",
+  "_doc": "Tutorial chapter three opens: the signal ghosts' nest (K8) is won, the west (old scrapyard E9, old hospital E8, the air-raid shelter E11 the tide comes from) has appeared, workshops and the like are open. Next: take E9 (the scrapyard goes straight back on its old plot) and build a workshop beside it.",
   "map": "tutorial",
   "elapsed_secs": 900,
   "departments": ["dispatch_office", "research_office"],
