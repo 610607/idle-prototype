@@ -552,7 +552,7 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     assert!(!board::neighbors(at("H8")).any(|n| e.state.cycle.is_owned(n)));
     assert!(e.allows(&far));
     let p = e.preview_sortie(sq, &[at("H8")], false);
-    if e.state.cycle.tile(at("H8")).revealed {
+    if e.state.cycle.tile(at("H8")).revealed() {
         assert!(
             p.ok && p.route.len() == 2 && p.route[1] == at("H8"),
             "{:?}",

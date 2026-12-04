@@ -390,3 +390,28 @@ fn arranging_moves_or_swaps_and_a_new_lineup_keeps_places() {
         assert!(placed.contains(s), "{s:?} kept its place");
     }
 }
+
+/// 地块标签：占领和迷雾是格子上按位存的标签，存档里写名字，读回来一样；名字和位对得上登记表。
+#[test]
+fn plot_marks_are_named_bits_that_survive_a_save() {
+    use idle_engine::data::hooks;
+    use idle_engine::mech::state::{Mark, Marks};
+    assert_eq!(Mark::OWNED.name(), hooks::PLOT_OWNED);
+    assert_eq!(Mark::FOG.name(), hooks::PLOT_FOG);
+    let mut e = started(3);
+    let (a, _) = plots(&mut e);
+    let cy = &mut e.state.cycle;
+    let far = cy
+        .tiles()
+        .find(|(_, t)| !t.revealed())
+        .map(|(i, _)| i)
+        .expect("a tile under fog");
+    assert!(cy.is_owned(a));
+    let json = serde_json::to_value(cy.tile(far)).unwrap();
+    assert_eq!(json["marks"], serde_json::json!([hooks::PLOT_FOG]));
+    cy.tile_mut(far).set_revealed(true);
+    let back: Marks =
+        serde_json::from_value(serde_json::to_value(cy.tile(a).marks).unwrap()).unwrap();
+    assert_eq!(back, cy.tile(a).marks);
+    assert!(cy.tile(far).revealed());
+}

@@ -63,7 +63,8 @@ pub struct Unlocks {
 /// 42: both of the above (surge diagnoses on top of 41).
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
-pub const SAVE_VERSION: u32 = 48;
+/// 49: fog is a plot mark (`Tile::revealed` is gone).
+pub const SAVE_VERSION: u32 = 49;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -129,7 +130,6 @@ pub struct Tile {
     pub terrain: Terrain,
     /// 镇守度 0..=100.
     pub warden: i32,
-    pub revealed: bool,
     /// Residents living here; they join the district when the tile is claimed.
     #[serde(default)]
     pub natives: i32,
@@ -172,6 +172,17 @@ pub struct Tile {
 }
 
 impl Tile {
+    /// 揭开了：没有迷雾（`Mark::FOG`）。
+    #[inline]
+    pub fn revealed(&self) -> bool {
+        !self.marks.has(Mark::FOG)
+    }
+
+    /// 揭开（去掉迷雾），或者重新盖上（测试、调试场景）。
+    pub fn set_revealed(&mut self, on: bool) {
+        self.marks.set(Mark::FOG, !on);
+    }
+
     /// 巢穴强度 in basis points (10000 = as the ring says).
     pub fn danger(&self) -> i32 {
         if self.danger_bp > 0 {
@@ -334,6 +345,8 @@ pub struct Mark(u8);
 impl Mark {
     /// 占领（`hooks::PLOT_OWNED`）。
     pub const OWNED: Mark = Mark(0);
+    /// 迷雾（`hooks::PLOT_FOG`）。
+    pub const FOG: Mark = Mark(1);
 
     pub fn name(self) -> &'static str {
         crate::data::hooks::PLOT_MARKS[self.0 as usize]

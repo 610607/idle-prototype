@@ -136,7 +136,7 @@ impl Known {
         let mut plots: Vec<(String, Vec<Tag>, Vec<u16>)> = Vec::new();
         let mut foes: Vec<(String, Vec<Tag>, Vec<Tag>, Vec<u16>)> = Vec::new();
         for (i, t) in cy.tiles() {
-            if !t.revealed {
+            if !t.revealed() {
                 continue;
             }
             let tags: Vec<Tag> = cy.plot_tags(i).collect();
@@ -402,7 +402,7 @@ pub fn tiles(state: &GameState, k: &Known) -> Vec<TileInfo> {
     let cy = &state.cycle;
     let mut out = Vec::new();
     for (i, t) in cy.tiles() {
-        if !t.revealed {
+        if !t.revealed() {
             continue;
         }
         let mut tags: Vec<TileTag> = Vec::new();

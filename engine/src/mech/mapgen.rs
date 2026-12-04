@@ -33,11 +33,13 @@ impl GeneratedMap {
 }
 
 fn blank_tile(terrain: Terrain) -> Tile {
+    let mut marks = crate::mech::state::Marks::default();
+    // Every tile starts under fog; scouting, claiming and sight take it off.
+    marks.set(crate::mech::state::Mark::FOG, true);
     Tile {
-        marks: Default::default(),
+        marks,
         terrain,
         warden: 0,
-        revealed: false,
         natives: 0,
         site: ContainerId(u32::MAX),
         guard: ContainerId(u32::MAX),
@@ -388,12 +390,12 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
     for i in 0..board::tiles() as u16 {
         let r = pressure::level_at(i);
         let t = &mut tiles[i as usize];
-        t.revealed = ring(i) <= 1;
+        t.set_revealed(ring(i) <= 1);
         match t.terrain {
             Terrain::Hq => {
                 owned.push(i);
                 t.warden = balance().warden_max;
-                t.revealed = true;
+                t.set_revealed(true);
             }
             Terrain::Barrier => {}
             Terrain::City | Terrain::Special | Terrain::Rift => {
@@ -468,12 +470,12 @@ fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps:
         MapTerrain::City => Terrain::City,
         MapTerrain::Barrier => Terrain::Barrier,
     };
-    t.revealed = d.revealed;
+    t.set_revealed(d.revealed);
     t.former = d.former.clone();
     match d.terrain {
         MapTerrain::Hq => {
             t.warden = b.warden_max;
-            t.revealed = true;
+            t.set_revealed(true);
             t.level = Some(d.level.unwrap_or(0));
         }
         MapTerrain::Barrier => t.level = Some(d.level.unwrap_or(0)),
@@ -501,7 +503,7 @@ pub fn open(
         };
         let t = cy.tile_mut(i);
         lay(t, d, map);
-        t.revealed = true;
+        t.set_revealed(true);
         // The plot carries the tags of what it used to be from now on.
         cy.set_former(i, d.former.as_deref());
         if let Some(k) = d.district {

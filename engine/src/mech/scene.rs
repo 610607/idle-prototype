@@ -227,7 +227,7 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     // The board.
     if p.reveal_all {
         for (_, t) in state.cycle.tiles_mut() {
-            t.revealed = true;
+            t.set_revealed(true);
         }
     }
     for t in &p.clear {
@@ -471,7 +471,7 @@ fn set_threat(state: &mut GameState, x: i64) {
 pub(crate) fn clear(state: &mut GameState, i: u16) {
     let t = state.cycle.tile_mut(i);
     t.warden = balance().warden_max;
-    t.revealed = true;
+    t.set_revealed(true);
 }
 
 /// 免费占下一格（和玩家占格同一个入口）。

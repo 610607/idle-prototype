@@ -131,7 +131,7 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
         state.cycle.annex(tile);
         let t = state.cycle.tile_mut(i as u16);
         t.warden = balance().warden_max;
-        t.revealed = true;
+        t.set_revealed(true);
         t.ever_owned = true;
     }
     crate::mech::zoning::on_claim(state, tile);

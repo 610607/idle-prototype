@@ -94,8 +94,8 @@ pub fn reveal(c: &mut Cycle, center: u16, radius: i32) -> i32 {
                 continue;
             }
             if let Some(i) = board::idx(cx + dx, cy + dy) {
-                if !c.tile(i).revealed {
-                    c.tile_mut(i).revealed = true;
+                if !c.tile(i).revealed() {
+                    c.tile_mut(i).set_revealed(true);
                     n += 1;
                 }
             }
@@ -111,7 +111,7 @@ pub fn reveal_frontier(c: &mut Cycle) {
         .collect();
     for i in owned {
         for n in board::neighbors(i).collect::<Vec<_>>() {
-            c.tile_mut(n).revealed = true;
+            c.tile_mut(n).set_revealed(true);
         }
     }
     // Watchtowers see further.
