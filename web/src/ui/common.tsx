@@ -112,6 +112,16 @@ export function useCtx(): Ctx {
   return c;
 }
 
+/** 词条元件（RefChip、Said 等）只用到的几样：局面、视图、开页、飞格子。单独放一个上下文，
+ *  选中格、时间、弹层这些变了不惊动满页的词条牌（它们只在视图换了、或自己的参数变了时重画）。 */
+export type RefCtxValue = Pick<Ctx, 'game' | 'view' | 'open' | 'flyToTile'>;
+export const RefCtx = createContext<RefCtxValue | null>(null);
+export function useRefCtx(): RefCtxValue {
+  const c = useContext(RefCtx);
+  if (!c) throw new Error('no game context');
+  return c;
+}
+
 // ---------------------------------------------------------------------------
 // Formatting
 

@@ -1113,7 +1113,9 @@ pub struct GameState {
     pub reports: Vec<(u32, BattleReport)>,
     #[serde(skip)]
     pub(crate) command_shortfall: Option<Resources>,
-    /// When set, surges append forecasts here instead of only mutating state.
+    /// When set, surges append forecasts here. A copy with this on runs every rule as the real game
+    /// does (events, codex, unlocks, specials, the script), so the tide can be carried on from the
+    /// copy (`sim::extend_run`); only the battle replays are not kept (`restore_report`).
     #[serde(skip)]
     pub tide_log: Option<Vec<TideEntry>>,
     /// Measurement hook for the evaluation kit (`engine/evalkit`, docs/balance-eval.md): when
@@ -1288,9 +1290,6 @@ impl GameState {
         report: Option<u32>,
         trouble: Option<crate::mech::report::Trouble>,
     ) {
-        if self.tide_log.is_some() {
-            return; // forecasts don't write history
-        }
         if let Some(tr) = self.trace.as_mut() {
             tr.push(Trace::Event {
                 t: self.time,

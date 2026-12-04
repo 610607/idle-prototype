@@ -576,7 +576,7 @@ pub fn med_line(state: &mut GameState) {
         }
         let cost = cost_to(&h, h.max);
         if state.cycle.resources[Res::with(ResRole::Healing)] - cost < line.reserve {
-            if !state.cycle.med_short && state.tide_log.is_none() {
+            if !state.cycle.med_short {
                 state.cycle.med_short = true;
                 let name = state
                     .cycle

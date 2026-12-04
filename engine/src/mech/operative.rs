@@ -356,15 +356,11 @@ pub fn growth(op: &Operative) -> Vec<(&'static crate::data::ExpTraitDef, i32)> {
 // ---------------------------------------------------------------------------
 
 pub fn bump_counter(state: &mut GameState, op_id: u32, counter: &str, by: i32) {
-    let forecasting = state.tide_log.is_some();
     let Some(op) = state.op_mut(op_id) else {
         return;
     };
     let grown = bump(op, counter, by);
     let name = op.persona().name.clone();
-    if forecasting {
-        return;
-    }
     for id in grown {
         state.event(
             EventKind::Trait,

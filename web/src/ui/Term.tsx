@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, memo, useContext, useMemo, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { Game } from '../engine/client';
 import { t, tn, type Key } from '../i18n';
 import { Icon } from '../icons';
@@ -19,7 +19,7 @@ import type {
   TagDef,
   View,
 } from '../types';
-import { useCtx } from './common';
+import { useCtx, useRefCtx } from './common';
 import { useLayer } from './layers';
 
 // ---------------------------------------------------------------------------
@@ -126,7 +126,7 @@ function withSeen(g: Glossary, seen: Set<string> | undefined): Glossary {
 let raw: { game: Game; rev: number; g: Glossary } | null = null;
 let cache: { game: Game; rev: number; seen: number; g: Glossary } | null = null;
 export function useGlossary(): Glossary {
-  const { game, view } = useCtx();
+  const { game, view } = useRefCtx();
   const seen = useSeenRev();
   if (hydrateSeen(game, `${view.started_at}:${view.cycle}`)) cache = null;
   if (!raw || raw.game !== game || raw.rev !== view.revision) {
@@ -303,7 +303,7 @@ function findCardFromName(g: Glossary, kind: RefKind, name: string): RefCard | u
 // ---- 统一点开动作（card / panel / fly） ----
 
 export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
-  const { open, flyToTile } = useCtx();
+  const { open, flyToTile } = useRefCtx();
   const inCard = useContext(InCard);
   if (!r) return null;
   const term = forceTerm ?? r.term;
@@ -343,9 +343,40 @@ export function useRefAct(r: Ref | undefined | null, forceTerm?: string) {
 
 export type CompactMode = boolean | 'icon' | 'dot';
 
+/** 两个引用指的是同一样东西、长得一样（视图每次重建都给新对象，按字段比）。 */
+function sameRef(a: Ref | null | undefined, b: Ref | null | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.kind === b.kind &&
+    a.id === b.id &&
+    a.term === b.term &&
+    a.name === b.name &&
+    a.icon === b.icon &&
+    a.open === b.open &&
+    a.family === b.family &&
+    a.color === b.color &&
+    a.at === b.at &&
+    a.xy?.[0] === b.xy?.[0] &&
+    a.xy?.[1] === b.xy?.[1]
+  );
+}
+
+/** 词条元件的参数比较：引用按字段比，其余按值比（子节点按身份）。一样就不重画；
+ *  视图、词条表换了由上下文（RefCtx）让它们重画。 */
+function sameRefProps(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  for (const k of ka) {
+    if (!(k in b)) return false;
+    if (k === 'r' ? !sameRef(a[k] as Ref | null | undefined, b[k] as Ref | null | undefined) : !Object.is(a[k], b[k])) return false;
+  }
+  return true;
+}
+
 const reactionArt = import.meta.glob('../assets/reactions/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
-export function RefChip({
+export const RefChip = memo(function RefChip({
   r,
   n,
   compact,
@@ -366,7 +397,7 @@ export function RefChip({
   accessibleName?: string;
   children?: ReactNode;
 }) {
-  const { game, view } = useCtx();
+  const { game, view } = useRefCtx();
   const g = useGlossary();
   const unseenWord = t('view.codex.unseen');
   const rxRow = r && (r.kind === 'reaction' || (r.kind === 'tag' && r.family === 'reaction')) ? g.terms.find((x) => x.id === `reaction.${r.id}`)?.row : undefined;
@@ -487,7 +518,7 @@ export function RefChip({
       {n !== undefined ? <span className="num">{n}</span> : null}
     </span>
   );
-}
+}, sameRefProps);
 
 /** 界面用语与场合词（`word.*`、`at.*`、`family.*`）：带虚线底线的行内词条。 */
 export function Term({ id, children, plain }: { id: string; children?: ReactNode; plain?: boolean }) {
@@ -512,7 +543,7 @@ interface ProseEntry {
 }
 
 function useProseEntries(): ProseEntry[] {
-  const { game, view } = useCtx();
+  const { game, view } = useRefCtx();
   const g = useGlossary();
   return useMemo(() => {
     const byName = new Map<string, ProseEntry>();
@@ -547,7 +578,7 @@ function useProseEntries(): ProseEntry[] {
 const OPEN_BR = new Set(['[', '\u3014', '\u300c', '\u3010']);
 const CLOSE_BR: Record<string, string> = { '[': ']', '\u3014': '\u3015', '\u300c': '\u300d', '\u3010': '\u3011' };
 
-export function Said({ text, segs }: { text: string | undefined | null; segs?: Seg[] | null }) {
+export const Said = memo(function Said({ text, segs }: { text: string | undefined | null; segs?: Seg[] | null }) {
   const entries = useProseEntries();
   if (!text) return null;
   let parts: Seg[];
@@ -572,7 +603,7 @@ export function Said({ text, segs }: { text: string | undefined | null; segs?: S
     );
     return before === 'punctuation' ? <span key={k} className="prose-keep">{prev!.text.slice(-1)}{chip}</span> : chip;
   })}</>;
-}
+}, sameRefProps);
 
 function splitProse(text: string, entries: ProseEntry[]): Seg[] {
   if (!text) return [];
@@ -754,12 +785,12 @@ function Card({ term, g, doctrine }: { term: RefCard; g: Glossary; doctrine?: Do
 
 // ---- 薄包装与组合行（全部走 RefChip / Said） ----
 
-export function TagChip({ tag, r, n, compact }: { tag?: Tag; r?: Ref; n?: number; compact?: CompactMode }) {
-  const { game } = useCtx();
+export const TagChip = memo(function TagChip({ tag, r, n, compact }: { tag?: Tag; r?: Ref; n?: number; compact?: CompactMode }) {
+  const { game } = useRefCtx();
   const g = useGlossary();
   const resolved = r ?? (tag !== undefined ? tagRef(game, g, tag) : undefined);
   return <RefChip r={resolved} n={n} compact={compact} />;
-}
+}, sameRefProps);
 
 export function ReactionChip({
   term,
