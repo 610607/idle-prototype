@@ -2,8 +2,8 @@
   "defaults": {
     "size": 16,
     "rig": "token",
-    "yaw": 18,
-    "pitch": 24
+    "yaw": 12,
+    "pitch": 12
   },
   "items": [
     {
