@@ -615,7 +615,7 @@ export interface FacilityOption {
 export interface DefendRowView {
   /** 引用：这一行反应；入场的标签。`effects` 的分段（对齐，没提到东西的为 null）。 */
   ref: Ref;
-  tag_ref: Ref;
+  tag_ref?: Ref;
   effects_segs?: (Seg[] | null)[];
   /** Reaction id; its glossary card is `term`. */
   id: string;

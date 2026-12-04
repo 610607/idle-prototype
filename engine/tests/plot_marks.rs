@@ -195,3 +195,24 @@ fn the_view_shows_what_a_mark_does() {
         .iter()
         .any(|m| m.rows.iter().any(|r| r.id == row.id)));
 }
+
+#[test]
+fn a_plot_mark_defend_row_has_no_origin_tag_ref() {
+    let (row, giver) = row_and_giver(|p| p.give.is_some_and(|g| g.to == DefendTo::Defenders));
+    let (mut s, a, b) = setup();
+    s.cycle.build(a, &giver);
+    let mut e = idle_engine::client::api::Engine::from_state(s);
+    let view: serde_json::Value = serde_json::from_str(&e.view_json()).unwrap();
+    let marks = view["tiles"][usize::from(b)]["given_marks"]
+        .as_array()
+        .unwrap();
+    let observed = marks
+        .iter()
+        .filter_map(|m| m["rows"].as_array())
+        .flatten()
+        .find(|r| r["id"] == row.id)
+        .unwrap();
+    assert!(observed["mark"].is_string());
+    assert!(observed.get("tag").is_none());
+    assert!(observed.get("tag_ref").is_none());
+}
