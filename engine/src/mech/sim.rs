@@ -75,7 +75,6 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         map: None,
         done: Default::default(),
         script: None,
-        zoning: Default::default(),
     }
 }
 
@@ -154,7 +153,7 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     cy.modifier = p.modifier.clone();
     cy.started_at = state.time;
     cy.set_tiles(g.tiles, &g.owned);
-    cy.set_districts(g.districts);
+    cy.set_districts(g.districts, &g.zones);
     cy.resources = b.start_resources.clone();
     let perks = &b.org_perks;
     if level >= perks.start_bonus {
@@ -237,6 +236,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     mapgen::paint(
         &mut crate::kernel::rng::Rng::new(paint_seed ^ mapgen::PAINT_SALT),
         &mut g.districts,
+        &g.zones,
     );
     let cy = &mut state.cycle;
     cy.phase = Phase::Active;
@@ -250,7 +250,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     let cy = &mut state.cycle;
     cy.started_at = state.time;
     cy.set_tiles(g.tiles, &g.owned);
-    cy.set_districts(g.districts);
+    cy.set_districts(g.districts, &g.zones);
     cy.resources = m.resources.clone();
     // A small map keeps a small medicine stock: its 用药线 starts with a reserve to match.
     if let Some(r) = m.med_reserve {

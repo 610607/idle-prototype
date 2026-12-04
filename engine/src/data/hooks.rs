@@ -18,6 +18,11 @@ pub const HOUSING: &str = "housing";
 /// Definition ids of the things that are entities without a content definition yet: board tiles,
 /// squads, districts, factions (the entity table only needs a name for them).
 pub const KIND_TILE: &str = "tile";
+/// 地块标签：格子上的“是否”标签（`mech::state::Marks` 按这张表的位置存成位）。占领：这一格是
+/// 我们的（`Cycle::is_owned`）。规则要按名字认它：占格、弃格、产出、守城都看它。
+pub const PLOT_OWNED: &str = "owned";
+/// 每个地块标签，按存位的顺序（`mech::state::Mark`）。
+pub const PLOT_MARKS: [&str; 1] = [PLOT_OWNED];
 pub const KIND_SQUAD: &str = "squad";
 pub const KIND_DISTRICT: &str = "district";
 pub const KIND_FACTION: &str = "faction";

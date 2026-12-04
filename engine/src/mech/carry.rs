@@ -18,7 +18,7 @@
 use crate::data::content;
 use crate::data::defs::{EntityDef, Gift, PeerPick, SlotKind, Toward};
 use crate::kernel::entity::{ContainerId, EntityId, Store};
-use crate::mech::query::{role, row_column, touching, FACTION, LAND, SHELF, SQUADS};
+use crate::mech::query::{role, row_column, touching, FACTION, LAND, MAP, SHELF, SQUADS};
 use crate::mech::state::State;
 use crate::rules::place::{down, up};
 use std::sync::OnceLock;
@@ -44,16 +44,19 @@ pub enum Dir {
     Foes,
 }
 
-/// 实体 `id` 名下有哪些容器（往下走的时候用）：组织的学说栏、领地和小队，小队的队列，格子的
-/// 建筑槽和驻守槽，队员的装备槽。
+/// 实体 `id` 名下有哪些容器（往下走的时候用）：组织的学说栏、领地（街区）、小队和地图（不在街区
+/// 里的格子），街区的格子，小队的队列，格子的建筑槽和驻守槽，队员的装备槽。
 pub fn held(store: &Store<State>, id: EntityId) -> Vec<ContainerId> {
     let mut v = Vec::new();
     if id == FACTION {
-        v.extend([SHELF, LAND, SQUADS]);
+        v.extend([SHELF, LAND, SQUADS, MAP]);
     }
     let Some(e) = store.get(id) else {
         return v;
     };
+    if let Some(d) = &e.state.district {
+        v.push(d.zone);
+    }
     if let Some(t) = &e.state.ground {
         v.extend([t.site, t.guard]);
     }

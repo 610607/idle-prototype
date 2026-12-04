@@ -106,8 +106,8 @@ fn people_and_buildings_do_not_fit_each_others_places() {
     assert_eq!(now, want);
 }
 
-/// C4: a tile is owned exactly when it is in the faction's territory, the territory survives a
-/// save, and every tile's district is read from the districts' own lists.
+/// A tile is owned exactly when it carries the mark, that survives a save, every tile stands in
+/// its district's container (or on the map) and every district in the faction's territory.
 #[test]
 fn territory_is_a_container_of_the_faction() {
     use idle_engine::data::board;
@@ -137,7 +137,40 @@ fn territory_is_a_container_of_the_faction() {
             assert_eq!(back.district_of(t), Some(d.id));
         }
     }
-    let zoned: usize = back.districts().map(|d| back.district_tiles(d.id).count()).sum();
+    // Each district stands in the territory and holds its tiles; a tile in no district is on the
+    // map; whether a tile is ours is its mark, wherever it stands.
+    use idle_engine::mech::query::MAP;
+    for d in back.districts() {
+        let zone = back.entities.container(d.zone).unwrap();
+        let owner = zone.owner.unwrap();
+        assert_eq!(
+            back.entities.get(owner).unwrap().at.unwrap().container,
+            LAND
+        );
+    }
+    for i in 0..back.tile_count() as u16 {
+        let at = back
+            .entities
+            .get(idle_engine::kernel::entity::EntityId(
+                idle_engine::kernel::entity::TILE_BASE + i as u32,
+            ))
+            .unwrap()
+            .at
+            .unwrap();
+        assert_eq!(
+            back.district_of(i).is_none(),
+            at.container == MAP,
+            "tile {i}"
+        );
+    }
+    assert!(
+        !back.is_owned(a) && back.district_of(a).is_some(),
+        "given up, still in its district"
+    );
+    let zoned: usize = back
+        .districts()
+        .map(|d| back.district_tiles(d.id).count())
+        .sum();
     let listed = (0..back.tile_count() as u16)
         .filter(|i| back.district_of(*i).is_some())
         .count();

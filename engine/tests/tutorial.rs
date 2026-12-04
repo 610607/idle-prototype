@@ -235,13 +235,7 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
         let d = cy.district_of(plot).unwrap();
         cy.district_mut(d).population = 8;
         // Homes for the workers, so nobody leaves at the hour's step.
-        let home = cy
-            .district(d as u16)
-            .tiles
-            .iter()
-            .copied()
-            .find(|i| *i != plot)
-            .unwrap();
+        let home = cy.district_tiles(d).find(|i| *i != plot).unwrap();
         cy.annex(home);
         let h = cy.tile_mut(home);
         h.warden = 100;

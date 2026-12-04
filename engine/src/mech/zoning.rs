@@ -239,15 +239,16 @@ mod tests {
         let n = content().district_colors.len();
         for seed in [1, 7, 99] {
             assert_eq!(colours(seed), colours(seed));
-            let ds = crate::mech::mapgen::generate(seed, "static_turbulence").districts;
+            let g = crate::mech::mapgen::generate(seed, "static_turbulence");
+            let ds = g.districts;
             assert!(ds.iter().all(|d| (d.color as usize) < n));
             let mut clash = 0;
             for (i, a) in ds.iter().enumerate() {
                 for b in &ds[i + 1..] {
-                    let touch = a
-                        .tiles
+                    let (za, zb) = (&g.zones[a.id as usize], &g.zones[b.id as usize]);
+                    let touch = za
                         .iter()
-                        .any(|x| b.tiles.iter().any(|y| board::adjacent(*x, *y)));
+                        .any(|x| zb.iter().any(|y| board::adjacent(*x, *y)));
                     if touch && a.color == b.color {
                         clash += 1;
                     }
@@ -276,6 +277,7 @@ mod tests {
         crate::mech::mapgen::paint(
             &mut crate::kernel::rng::Rng::new(5 ^ crate::mech::mapgen::PAINT_SALT),
             &mut b.districts,
+            &b.zones,
         );
         assert_eq!(
             serde_json::to_string(&a.districts).unwrap(),
