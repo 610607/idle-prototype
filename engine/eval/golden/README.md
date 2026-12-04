@@ -68,6 +68,8 @@ S4 有意改了正式局的玩法（血量跨战斗保留、倒下读条取代�
 
 ### 重记过的
 
+- #99 第 6c 步（路过时转移的给出，2026-12-04）：每座有归属类标签的设施多了一条给经过者的给出（`{"space": "passing"}`），反应表 `pass` 行改读它。七条参考轨迹、教学关、战斗对照、`dump_view` 的局面和开局都没变；文字快照只有第 2 行（内容数据）变了，重新生成。
+
 - #99 第 6b 步（邻格联动的给出，2026-12-04）：每座有归属类标签的设施多了一条给出，把它的标签给邻格（`{"space": "adjacent"}`），反应表 `adjacent` 行改读邻格给来的标签。七条参考轨迹、教学关、战斗对照、`dump_view` 的局面和开局都没变；变的只有内容数据（`dump_view content` 和文字快照第 2 行里设施多了 `gives`），文字快照除这一行外逐行相同，重新生成。
 
 - #99 第 6a 步（守城半径改成“几格之内”的给出，2026-12-04）：诊所给守军的每回合回血从 `fixture.defender_effects` 挪成诊所自己的给出（`gives`，往哪传 `{"space": {"within": 1}}`），诊所不再有 `fixture`。七条参考轨迹、教学关、战斗对照（含 `surge/clinic`）、`dump_view` 的局面和开局都没变；变的只有内容数据：`dump_view content` 和文字快照的第 2 行（内容数据那一行）里，诊所多了 `gives`、少了 `fixture`，别的设施的 `fixture` 少了空的 `defender_effects`。文字快照除这一行外逐行相同，重新生成。
@@ -133,7 +135,7 @@ cargo run -q --profile fast --example eval -- session eval/sessions/*/*/ --bless
 
 ```bash
 cargo run -q --profile fast --example text_snapshot -- /tmp/snap.txt
-sha256sum /tmp/snap.txt     # 应为 5ad4f0adb266faa85d5fc3faa59741c82a96a1083d5d36853bfb6ee0c00c5668（2026-12-04 #99 6b 重新生成）
+sha256sum /tmp/snap.txt     # 应为 b39ff56380a12573598318fa2224ce2f2ec3c44e6592d9a2c08add4a33e32f9a（2026-12-04 #99 6c 重新生成）
 xz -dc eval/golden/text_snapshot.txt.xz | diff - /tmp/snap.txt | head     # 不同时看是哪一段
 ```
 

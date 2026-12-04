@@ -178,3 +178,27 @@
 **要一起做的**：新标签写进 `tags.json` 和 locales；改了产出的数字要过一遍 `eval run` 和 `eval review`。
 
 **实例**：每座有归属类标签的设施都把自己的标签给邻格（`engine/content/facilities.json`），读的行是 `reactions.json` 里 `at` 为 `adjacent` 的几行（例：`works_by_market`，工坊挨着集市多产一成）。
+
+## 路过时转移
+
+**是什么**：小队沿路线走过一座建筑，这一趟就从它那里带走点东西：几层状态标签（给自己，或给下一场的一名敌人），或者做一件事（回血、开一条规则）。同一个标签一趟只碰一座：路线上有几座给同一个标签的，碰等级最高的那座，一样高的碰先走到的。
+
+**怎么写**：两半。
+
+1. 给的一方：在建筑上写给出，类别标签写一个归属类标签，往哪传写 `{"space": "passing"}`（给经过者）。
+
+```json
+{"id": "outpost", "tags": ["guard"], "gives": [{"give": {"cat": "guard"}, "to": {"space": "passing"}}], "...": "…"}
+```
+
+2. 转移什么：在 `reactions.json` 里写一行 `"at": "pass"`，`tag` 是经过者碰上的那个标签；`give` 是几层哪个状态标签、给谁（不写 `to` 是给路过的每个人，`"to": "foe"` 是下一场开场的一名敌人），`do` 是别的事。
+
+```json
+{"id": "pass_guard", "at": "pass", "tag": "guard", "give": {"tag": "fortify", "n": 1}}
+```
+
+**引擎怎么读**：`mech::reactions::pass_rows` 读一格上正在干活的建筑给经过者的标签（`reactions::passing`），`passes` 按“同一标签每趟只碰等级最高的一座”挑出路线上哪一格碰哪一行；出征的路线、预演、战报、手记和局面数据的“路过”都走这两处。
+
+**要一起做的**：新的一行要写词条文字（locales）、在 `engine/eval/payoff_classes.json` 里归类它的事件；改了数要跑 `eval run`。
+
+**实例**：每座有归属类标签的设施都把自己的标签给经过者（`engine/content/facilities.json`）；五行路过：守备、学术、工坊、市集、医疗（`reactions.json` 的 `pass_*`）。测试 `engine/tests/space.rs` 的 `toll_post`。

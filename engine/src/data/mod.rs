@@ -2800,15 +2800,14 @@ pub fn validate() -> Vec<String> {
     for d in c.defs.values() {
         for g in &d.gives {
             errs.extend(g.problems().into_iter().map(|e| format!("{}: {e}", d.id)));
-            // 邻格联动 reads tags: what is given to the tiles next door names one.
-            if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::Adjacent)) =
-                (&g.give, &g.to)
+            // 邻格联动 and 路过 read tags: what is given next door or to those passing names one.
+            if let (
+                defs::Gift::Cat(name),
+                defs::Toward::Space(defs::Space::Adjacent | defs::Space::Passing),
+            ) = (&g.give, &g.to)
             {
                 if Tag::named(name).is_none() {
-                    errs.push(format!(
-                        "{}: gives {name} next door, which is not a tag",
-                        d.id
-                    ));
+                    errs.push(format!("{}: gives {name} around, which is not a tag", d.id));
                 }
             }
         }
