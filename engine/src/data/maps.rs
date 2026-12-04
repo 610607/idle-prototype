@@ -199,6 +199,12 @@ pub struct MapDef {
     /// again, and a manual dispatch to one is refused (claim it instead).
     #[serde(default)]
     pub pass_claimable: bool,
+    /// The starting crew and the script's walk-ins come out the same on every seed: rarity 1,
+    /// every attribute at the middle of its roll, the first traits of the class's pool
+    /// (`mech::operative::steady`). Only names still differ. A scripted fight such as the
+    /// tutorial's gate is then tuned once, not against the spread of the rolls.
+    #[serde(default)]
+    pub steady_crew: bool,
     /// Once this script entry has fired, tags that linger (`TagDef::lingers`) stay on an operative
     /// from one route fight to the next until a medical building on the route, a heal or going
     /// down clears them (the tutorial teaches it in chapter two). None: they never do.

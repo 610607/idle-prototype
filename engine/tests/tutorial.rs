@@ -6,6 +6,7 @@
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::Bounds;
 use idle_engine::data::board;
+use idle_engine::data::Row;
 use idle_engine::data::{balance, content, hooks};
 use idle_engine::kernel::rng::Rng;
 use idle_engine::mech::battle;
@@ -128,8 +129,11 @@ fn fight(s: &GameState, team: &[UnitSpec], tile: u16) -> idle_engine::mech::repo
     battle::simulate(&routes::route_battle(s, team, tile, false))
 }
 
+/// A walk-in as the tutorial's script makes one (`MapDef::steady_crew`).
 fn recruit(seed: u64, class: &str) -> UnitSpec {
-    unit::person(&operative::starter(&mut Rng::new(seed), 900, class), None)
+    let mut op = operative::starter(&mut Rng::new(seed), 900, class);
+    operative::steady(&mut op);
+    unit::person(&op, None)
 }
 
 #[test]
@@ -281,10 +285,12 @@ fn random_maps_have_no_bounds_and_the_old_pace() {
     assert!(!e.save().contains("\"former\":\"housing\""));
 }
 
-/// The gate: a lone vanguard loses; vanguard and striker at full health win. The first fights
-/// next to the HQ are easy wins for the vanguard alone.
+/// The gate is won by formation: a lone vanguard loses, and so do vanguard and striker as they
+/// line up by default (both in the front row, where the beast only ever claws the vanguard). With
+/// the striker in front and the vanguard behind it, the vanguard's cover takes the blows and the
+/// pair wins at full health. The first fights next to the HQ are easy wins for the vanguard alone.
 #[test]
-fn the_gate_needs_a_second_operative() {
+fn the_gate_is_won_by_formation() {
     for seed in 0..12 {
         let e = tutorial(seed);
         let s = &e.state;
@@ -298,10 +304,17 @@ fn the_gate_needs_a_second_operative() {
         assert!(!alone.won(), "seed {seed}: a lone vanguard beat the gate");
         let mut two = van.clone();
         two.push(recruit(seed * 7 + 1, "striker"));
-        let pair = fight(s, &two, g);
         assert!(
-            pair.won(),
-            "seed {seed}: vanguard and striker lost the gate"
+            !fight(s, &two, g).won(),
+            "seed {seed}: the default line-up beat the gate"
+        );
+        two[0].row = Row::Back;
+        two[0].column = Some(0);
+        two[1].row = Row::Front;
+        two[1].column = Some(0);
+        assert!(
+            fight(s, &two, g).won(),
+            "seed {seed}: striker in front, vanguard covering lost the gate"
         );
         for n in board::neighbors(hq(s)) {
             if !s.cycle.tile(n).waves.is_empty() {
@@ -380,6 +393,21 @@ fn win_and_claim(e: &mut Engine, tile: u16) {
     claim(e, tile);
 }
 
+/// Heal the first squad with what medicine there is, as a player would between fights.
+fn heal(e: &mut Engine) {
+    let sq = squad(e);
+    let ids: Vec<u32> = e.state.cycle.members(sq).collect();
+    for id in ids {
+        let h = idle_engine::mech::medic::health(&e.state, id).unwrap();
+        if h.hp < h.max
+            && e.allows(&Command::Heal { op: id, hp: None })
+            && e.state.cycle.resources[idle_engine::data::Res::get("medicine")] > 0
+        {
+            e.command(&Command::Heal { op: id, hp: None }).unwrap();
+        }
+    }
+}
+
 fn dispatched(e: &Engine) -> i32 {
     use idle_engine::data::event::EventKind;
     e.state
@@ -441,12 +469,17 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     assert!(v.shows(System::Build) && !v.shows(System::Hire));
     assert_eq!(
         (v.next[0].id.as_str(), v.next[0].have, v.next[0].need),
-        ("hire", 3, 4)
+        ("hire", 0, 1)
     );
     assert!(!e.allows(&Command::Hire { candidate: 1 }));
     assert!(!v.shows(System::Research) && !v.shows(System::Routes));
-    // The fourth tile opens hiring and brings the walk-in striker.
-    win_and_claim(&mut e, at("G9"));
+    // Owning more tiles does not bring anyone; the former housing at F8 does: its residents bring
+    // the walk-in striker and open hiring.
+    for tile in ["G9", "F9", "F8"].map(at) {
+        assert!(!e.view().shows(System::Hire));
+        heal(&mut e);
+        win_and_claim(&mut e, tile);
+    }
     assert!(e.view().shows(System::Hire));
     assert!(idle_engine::mech::script::fired(&e.state, "striker"));
     // Hired, they join the squad and the hint sends the squad on to the gate.
@@ -501,7 +534,7 @@ fn the_vanguard_carries_wounds_until_the_clinic_heals_them() {
         }
     }
     assert!(
-        (3..=5).contains(&fights),
+        (3..=6).contains(&fights),
         "the first HP shortage comes after {fights} fights"
     );
     let heal = Command::Heal { op: id, hp: None };
@@ -530,9 +563,9 @@ fn the_vanguard_carries_wounds_until_the_clinic_heals_them() {
     assert!(e.state.cycle.resources[idle_engine::data::Res::get("medicine")] > 0);
 }
 
-/// Chapter one's opening by hand: five dispatches (each fights once and the squad stands by),
-/// claims, then the dispatch office is founded and the first route is set; the route walks
-/// through a claimable tile instead of fighting it again.
+/// Chapter one's opening by hand: three dispatches (each fights once and the squad stands by),
+/// claims, then the dispatch office is founded and the first route is set; the route fights on
+/// the unclaimed tile it walks through.
 #[test]
 fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() {
     use idle_engine::data::unlocks::System;
@@ -578,33 +611,18 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
         "only the dispatch office in chapter one"
     );
     // Claims get dearer: 8, 10, 11 scrap for the first three (maps.json costs, ×1.15, rounded up).
+    // Three dispatches by hand are what the tutorial's dispatch office asks for.
     let mut prices = vec![];
     for tile in ["I10", "G10", "H9"].map(at) {
         prices.push(e.view().claim_price.unwrap()[idle_engine::data::Res::get("scrap")]);
         let d = dept(&mut e);
-        assert_eq!((d.have, d.need), (dispatched(&e).min(5), 5));
+        assert_eq!((d.have, d.need), (dispatched(&e).min(3), 3));
+        assert!(e.command(&found).is_err());
         win_and_claim(&mut e, tile);
-        // Heal between fights with what the clinic makes, as a player would.
-        let id = e.state.cycle.members(sq).next().unwrap();
-        if e.allows(&Command::Heal { op: id, hp: None })
-            && e.state.cycle.resources[idle_engine::data::Res::get("medicine")] > 0
-        {
-            e.command(&Command::Heal { op: id, hp: None }).unwrap();
-        }
+        heal(&mut e);
     }
     assert_eq!(prices, [8, 10, 11]);
-    // A claimable tile is not fought again: a one-off with no fight on it is refused.
-    sortie(&mut e, at("H8"));
-    assert!(e.state.cycle.is_claimable(at("H8")));
-    assert!(e.command(&once(sq, at("H8"))).is_err());
-    for tile in ["H11", "I9"].map(at) {
-        if dispatched(&e) >= 5 {
-            break;
-        }
-        assert!(e.command(&found).is_err());
-        sortie(&mut e, tile);
-    }
-    assert_eq!(dispatched(&e), 5);
+    assert_eq!(dispatched(&e), 3);
     let cost = content()
         .departments
         .get("dispatch_office")
@@ -629,7 +647,9 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     assert!(dept(&mut e).founded);
     assert!(e.allows(&route), "standing routes come with the office");
     assert!(v.next.iter().all(|n| n.id != "routes"));
-    // H8 is claimable: the route walks through it to the gate and stops there.
+    // The first route fights on the way: H8 is not claimed, so the squad fights it on every lap
+    // (the tutorial does not walk through claimable tiles), then stops at the gate.
+    heal(&mut e);
     e.command(&Command::Sortie {
         squad: sq,
         anchors: vec![at("H8"), at("H7")],
@@ -637,7 +657,7 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
     })
     .unwrap();
     let trip = e.state.cycle.squad(sq).unwrap().trip.clone().unwrap();
-    assert!(trip.results.is_empty(), "nothing fought on H8");
+    assert!(!trip.results.is_empty(), "the route fights on H8");
     assert_eq!(trip.stopped_at, Some(at("H7")));
     let t = e.state.time;
     e.advance(t + 30);
@@ -667,6 +687,7 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     let order = ["I10", "G10", "H9", "G9", "F9", "F8", "H8", "H11", "I9"].map(at);
     let rank = |t: u16| order.iter().position(|x| *x == t).unwrap_or(order.len());
     let mut commands = 0;
+    let mut arranged = false;
     let mut t = T0;
     while !idle_engine::mech::script::fired(&e.state, "gate_won") {
         assert!(t < T0 + 600, "chapter one took longer than ten minutes");
@@ -717,6 +738,28 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         let gate_wins = gate_route
             .as_ref()
             .is_some_and(|(r, rep)| e.preview_sortie(sq, r, *rep).stopped.is_none());
+        // In front of the gate at full health and still losing: try each place change the menu
+        // offers and take one that turns the gate's preview into a win (the striker in front,
+        // the vanguard behind it).
+        let full = v.operatives.iter().all(|o| o.health.hp >= o.health.max);
+        if pair && full && best.is_none() && !gate_wins {
+            if let Some((r, rep)) = &gate_route {
+                let save = e.save();
+                let flip = items.iter().find(|it| {
+                    matches!(it.cmd, Command::Arrange { .. }) && {
+                        let mut t = Engine::load(&save).unwrap();
+                        t.command(&it.cmd).is_ok()
+                            && t.preview_sortie(sq, r, *rep).stopped.is_none()
+                    }
+                });
+                if let Some(it) = flip {
+                    e.command(&it.cmd).unwrap();
+                    commands += 1;
+                    arranged = true;
+                    continue;
+                }
+            }
+        }
         let stale = s
             .route
             .iter()
@@ -788,11 +831,16 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         "the walk-in joined the squad"
     );
     assert!(commands < 120, "{commands} commands");
-    // The current hint is the gate's.
+    assert!(arranged, "the gate was won by changing places");
+    // The current hint is the gate's, or the first reaction's: the vanguard's cover shocks the
+    // beast, whose frenzy overloads it, so the gate fight can be where the first one happens.
     let hint = e.view().hint.unwrap();
-    assert_eq!(
-        hint.text,
-        idle_engine::l10n::tr("event.hint.tutorial.gate_won")
+    assert!(
+        ["gate_won", "first_reaction"]
+            .map(|k| idle_engine::l10n::tr(&format!("event.hint.tutorial.{k}")))
+            .contains(&hint.text),
+        "{}",
+        hint.text
     );
     // The gate opens chapter two: the east of the map appears, the map is not over yet.
     let v = e.view();

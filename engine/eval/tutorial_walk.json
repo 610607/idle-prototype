@@ -2,230 +2,230 @@
   "_doc": "Standard walkthrough of tutorial chapter one (docs/balance-eval.md, docs/design-v2-stage3.md S8): one game of evalkit/src/tutorial.rs's bot, every accepted command with its moment (seconds from the start). cargo test replays it on the same think grid (standard_walkthrough_still_finishes_chapter_one): a refused command, the gate not won by `end`, or a milestone outside `windows` fails. Re-record: cargo run --release --example eval -- tutorial --record (keeps the windows; a new milestone gets two thirds to one and a half times its moment).",
   "seed": 0,
   "think": 5,
-  "end": 220,
+  "end": 455,
   "windows": {
     "archive": [
-      26,
-      97
+      80,
+      180
     ],
     "clinic": [
       5,
       15
     ],
     "dispatch_office": [
-      13,
-      30
+      5,
+      15
     ],
     "etched": [
-      36,
-      82
+      83,
+      187
     ],
     "first_claim": [
       0,
       10
     ],
     "first_craft": [
-      136,
-      307
+      293,
+      660
     ],
     "first_dispatch": [
       0,
       5
     ],
     "first_equip": [
-      43,
-      97
+      180,
+      405
     ],
     "first_heal": [
-      5,
-      15
+      10,
+      22
     ],
     "first_pick": [
-      30,
-      105
+      83,
+      187
     ],
     "first_reaction": [
-      30,
-      67
+      60,
+      135
     ],
     "first_research": [
-      26,
-      97
+      80,
+      180
     ],
     "first_route": [
-      36,
-      82
+      176,
+      397
     ],
     "first_win": [
       0,
       10
     ],
     "formal": [
-      60,
-      135
+      193,
+      435
     ],
     "garrisoned": [
-      103,
-      232
+      256,
+      577
     ],
     "gate_won": [
-      23,
-      53
+      33,
+      75
     ],
     "gear": [
-      43,
-      97
+      176,
+      397
     ],
     "glass_met": [
-      133,
-      300
+      290,
+      652
     ],
     "guard_tier": [
-      103,
-      232
+      256,
+      577
     ],
     "heart_stop": [
-      136,
-      307
+      293,
+      660
     ],
     "heart_tool": [
-      136,
-      307
+      293,
+      660
     ],
     "heart_won": [
-      143,
-      322
+      300,
+      675
     ],
     "laid_out": [
-      103,
-      232
+      210,
+      472
     ],
     "low_hp": [
       26,
-      105
+      60
     ],
     "medic": [
-      63,
-      142
+      200,
+      450
     ],
     "medic_joined": [
-      66,
-      150
+      203,
+      457
     ],
     "moved": [
-      60,
-      135
+      193,
+      435
     ],
     "nest_won": [
-      53,
-      120
+      190,
+      427
     ],
     "office_founded": [
-      16,
-      67
+      10,
+      22
     ],
     "planning": [
-      60,
-      135
+      193,
+      435
     ],
     "policy_set": [
-      66,
-      150
+      203,
+      457
     ],
     "research_office": [
-      40,
-      90
+      86,
+      195
     ],
     "residents": [
-      53,
-      120
+      23,
+      52
     ],
     "scrapyard": [
       0,
       10
     ],
     "second_reaction": [
-      43,
-      97
+      193,
+      435
     ],
     "striker": [
-      13,
-      30
+      23,
+      52
     ],
     "striker_hired": [
-      13,
-      30
+      23,
+      52
     ],
     "tide_held": [
-      130,
-      292
+      286,
+      645
     ],
     "tide_warning": [
-      103,
-      232
+      256,
+      577
     ],
     "trusted": [
-      66,
-      150
+      203,
+      457
     ],
     "upgraded": [
-      103,
-      232
+      210,
+      472
     ],
     "west_scrap": [
-      60,
-      135
+      193,
+      435
     ],
     "workshop": [
-      60,
-      135
+      193,
+      435
     ]
   },
   "recorded": {
-    "archive": 45,
+    "archive": 120,
     "clinic": 10,
-    "dispatch_office": 20,
-    "etched": 50,
+    "dispatch_office": 10,
+    "etched": 125,
     "first_claim": 5,
-    "first_craft": 205,
+    "first_craft": 440,
     "first_dispatch": 0,
-    "first_equip": 55,
-    "first_heal": 10,
-    "first_pick": 50,
-    "first_reaction": 30,
-    "first_research": 45,
-    "first_route": 50,
+    "first_equip": 270,
+    "first_heal": 15,
+    "first_pick": 125,
+    "first_reaction": 90,
+    "first_research": 120,
+    "first_route": 265,
     "first_win": 5,
-    "formal": 120,
-    "garrisoned": 150,
-    "gate_won": 30,
-    "gear": 50,
-    "glass_met": 200,
-    "guard_tier": 150,
-    "heart_stop": 205,
-    "heart_tool": 205,
-    "heart_won": 215,
-    "laid_out": 150,
-    "low_hp": 30,
-    "medic": 125,
-    "medic_joined": 130,
-    "moved": 120,
-    "nest_won": 70,
-    "office_founded": 25,
-    "planning": 120,
-    "policy_set": 130,
-    "research_office": 70,
-    "residents": 110,
+    "formal": 290,
+    "garrisoned": 385,
+    "gate_won": 50,
+    "gear": 265,
+    "glass_met": 435,
+    "guard_tier": 385,
+    "heart_stop": 440,
+    "heart_tool": 440,
+    "heart_won": 450,
+    "laid_out": 315,
+    "low_hp": 40,
+    "medic": 300,
+    "medic_joined": 305,
+    "moved": 290,
+    "nest_won": 285,
+    "office_founded": 15,
+    "planning": 290,
+    "policy_set": 305,
+    "research_office": 130,
+    "residents": 35,
     "scrapyard": 5,
-    "second_reaction": 60,
-    "striker": 20,
-    "striker_hired": 20,
-    "tide_held": 195,
-    "tide_warning": 150,
-    "trusted": 130,
-    "upgraded": 150,
-    "west_scrap": 120,
-    "workshop": 120
+    "second_reaction": 290,
+    "striker": 35,
+    "striker_hired": 35,
+    "tide_held": 430,
+    "tide_warning": 385,
+    "trusted": 305,
+    "upgraded": 315,
+    "west_scrap": 290,
+    "workshop": 290
   },
   "commands": [
     {
@@ -267,13 +267,6 @@
     {
       "t": 10,
       "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 10,
-      "cmd": {
         "cmd": "sortie",
         "squad": 2,
         "anchors": [
@@ -287,6 +280,20 @@
       "cmd": {
         "cmd": "claim",
         "tile": 127
+      }
+    },
+    {
+      "t": 15,
+      "cmd": {
+        "cmd": "found_department",
+        "department": "dispatch_office"
+      }
+    },
+    {
+      "t": 15,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
       }
     },
     {
@@ -310,19 +317,64 @@
     {
       "t": 20,
       "cmd": {
-        "cmd": "hire",
-        "candidate": 22
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          125
+        ],
+        "repeat": false
       }
     },
     {
-      "t": 20,
+      "t": 25,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          110
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 30,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 125
+      }
+    },
+    {
+      "t": 30,
       "cmd": {
         "cmd": "heal",
         "op": 1
       }
     },
     {
-      "t": 20,
+      "t": 35,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 110
+      }
+    },
+    {
+      "t": 35,
+      "cmd": {
+        "cmd": "hire",
+        "candidate": 31
+      }
+    },
+    {
+      "t": 35,
+      "cmd": {
+        "cmd": "arrange",
+        "squad": 2,
+        "op": 1,
+        "slot": 1
+      }
+    },
+    {
+      "t": 40,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -334,103 +386,24 @@
       }
     },
     {
-      "t": 25,
-      "cmd": {
-        "cmd": "found_department",
-        "department": "dispatch_office"
-      }
-    },
-    {
-      "t": 25,
+      "t": 45,
       "cmd": {
         "cmd": "heal",
-        "op": 1
+        "op": 30
       }
     },
     {
-      "t": 30,
+      "t": 50,
       "cmd": {
         "cmd": "claim",
         "tile": 112
       }
     },
     {
-      "t": 30,
+      "t": 50,
       "cmd": {
         "cmd": "hire",
-        "candidate": 36
-      }
-    },
-    {
-      "t": 30,
-      "cmd": {
-        "cmd": "set_med_line",
-        "on": true,
-        "below_pct": 50,
-        "reserve": 5
-      }
-    },
-    {
-      "t": 30,
-      "cmd": {
-        "cmd": "sortie",
-        "squad": 2,
-        "anchors": [
-          99
-        ],
-        "repeat": false
-      }
-    },
-    {
-      "t": 35,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 97
-      }
-    },
-    {
-      "t": 35,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 35,
-      "cmd": {
-        "cmd": "heal",
-        "op": 21
-      }
-    },
-    {
-      "t": 45,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 99
-      }
-    },
-    {
-      "t": 45,
-      "cmd": {
-        "cmd": "heal",
-        "op": 21
-      }
-    },
-    {
-      "t": 45,
-      "cmd": {
-        "cmd": "research"
-      }
-    },
-    {
-      "t": 45,
-      "cmd": {
-        "cmd": "sortie",
-        "squad": 2,
-        "anchors": [
-          100
-        ],
-        "repeat": false
+        "candidate": 42
       }
     },
     {
@@ -443,142 +416,23 @@
     {
       "t": 50,
       "cmd": {
-        "cmd": "heal",
-        "op": 21
-      }
-    },
-    {
-      "t": 50,
-      "cmd": {
-        "cmd": "pick_doctrine",
-        "doctrine": "plating"
-      }
-    },
-    {
-      "t": 50,
-      "cmd": {
         "cmd": "sortie",
         "squad": 2,
         "anchors": [
-          141,
-          156
+          157
         ],
-        "repeat": true
+        "repeat": false
       }
     },
     {
       "t": 55,
       "cmd": {
         "cmd": "claim",
-        "tile": 98
+        "tile": 157
       }
     },
     {
       "t": 55,
-      "cmd": {
-        "cmd": "research"
-      }
-    },
-    {
-      "t": 55,
-      "cmd": {
-        "cmd": "equip",
-        "op": 35,
-        "item": "rift_ink"
-      }
-    },
-    {
-      "t": 55,
-      "cmd": {
-        "cmd": "recall",
-        "squad": 2
-      }
-    },
-    {
-      "t": 60,
-      "cmd": {
-        "cmd": "pick_doctrine",
-        "doctrine": "react"
-      }
-    },
-    {
-      "t": 60,
-      "cmd": {
-        "cmd": "sortie",
-        "squad": 2,
-        "anchors": [
-          100,
-          115
-        ],
-        "repeat": false
-      }
-    },
-    {
-      "t": 70,
-      "cmd": {
-        "cmd": "found_department",
-        "department": "research_office"
-      }
-    },
-    {
-      "t": 70,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 90,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 100,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 100,
-      "cmd": {
-        "cmd": "sortie",
-        "squad": 2,
-        "anchors": [
-          125
-        ],
-        "repeat": false
-      }
-    },
-    {
-      "t": 105,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 125
-      }
-    },
-    {
-      "t": 105,
-      "cmd": {
-        "cmd": "sortie",
-        "squad": 2,
-        "anchors": [
-          110
-        ],
-        "repeat": false
-      }
-    },
-    {
-      "t": 110,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 110
-      }
-    },
-    {
-      "t": 110,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -589,157 +443,97 @@
       }
     },
     {
-      "t": 115,
+      "t": 60,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          111
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 65,
       "cmd": {
         "cmd": "claim",
         "tile": 140
       }
     },
     {
-      "t": 115,
+      "t": 65,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
         "anchors": [
-          124
+          113
         ],
         "repeat": false
       }
     },
     {
-      "t": 120,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 124
-      }
-    },
-    {
-      "t": 120,
-      "cmd": {
-        "cmd": "found_department",
-        "department": "planning_office"
-      }
-    },
-    {
-      "t": 120,
+      "t": 70,
       "cmd": {
         "cmd": "heal",
         "op": 1
       }
     },
     {
-      "t": 120,
-      "cmd": {
-        "cmd": "place_building",
-        "tile": 124,
-        "facility": "scrapyard"
-      }
-    },
-    {
-      "t": 120,
-      "cmd": {
-        "cmd": "build",
-        "tile": 125,
-        "facility": "workshop"
-      }
-    },
-    {
-      "t": 120,
-      "cmd": {
-        "cmd": "set_formal",
-        "district": 1,
-        "on": true
-      }
-    },
-    {
-      "t": 120,
+      "t": 70,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
         "anchors": [
-          109
+          128
         ],
         "repeat": false
       }
     },
     {
-      "t": 125,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 109
-      }
-    },
-    {
-      "t": 125,
-      "cmd": {
-        "cmd": "heal",
-        "op": 1
-      }
-    },
-    {
-      "t": 125,
-      "cmd": {
-        "cmd": "build",
-        "tile": 109,
-        "facility": "clinic"
-      }
-    },
-    {
-      "t": 130,
-      "cmd": {
-        "cmd": "hire",
-        "candidate": 99
-      }
-    },
-    {
-      "t": 130,
-      "cmd": {
-        "cmd": "heal",
-        "op": 21
-      }
-    },
-    {
-      "t": 130,
-      "cmd": {
-        "cmd": "set_policy",
-        "district": 1,
-        "policy": "night_watch_society"
-      }
-    },
-    {
-      "t": 130,
+      "t": 75,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
         "anchors": [
-          139
+          144
         ],
         "repeat": false
       }
     },
     {
-      "t": 135,
+      "t": 80,
       "cmd": {
         "cmd": "claim",
-        "tile": 139
+        "tile": 97
       }
     },
     {
-      "t": 135,
+      "t": 80,
       "cmd": {
         "cmd": "heal",
-        "op": 1
+        "op": 30
       }
     },
     {
-      "t": 145,
+      "t": 80,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          99
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 90,
       "cmd": {
         "cmd": "heal",
-        "op": 21
+        "op": 30
       }
     },
     {
-      "t": 145,
+      "t": 90,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -750,21 +544,374 @@
       }
     },
     {
+      "t": 95,
+      "cmd": {
+        "cmd": "heal",
+        "op": 30
+      }
+    },
+    {
+      "t": 95,
+      "cmd": {
+        "cmd": "build",
+        "tile": 110,
+        "facility": "scrapyard"
+      }
+    },
+    {
+      "t": 95,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          156
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 100,
+      "cmd": {
+        "cmd": "heal",
+        "op": 30
+      }
+    },
+    {
+      "t": 100,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          158
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 120,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 99
+      }
+    },
+    {
+      "t": 120,
+      "cmd": {
+        "cmd": "research"
+      }
+    },
+    {
+      "t": 120,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          100
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 125,
+      "cmd": {
+        "cmd": "set_med_line",
+        "on": true,
+        "below_pct": 50,
+        "reserve": 5
+      }
+    },
+    {
+      "t": 125,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 125,
+      "cmd": {
+        "cmd": "pick_doctrine",
+        "doctrine": "plating"
+      }
+    },
+    {
+      "t": 130,
+      "cmd": {
+        "cmd": "found_department",
+        "department": "research_office"
+      }
+    },
+    {
+      "t": 130,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 130,
+      "cmd": {
+        "cmd": "research"
+      }
+    },
+    {
+      "t": 135,
+      "cmd": {
+        "cmd": "pick_doctrine",
+        "doctrine": "react"
+      }
+    },
+    {
+      "t": 140,
+      "cmd": {
+        "cmd": "heal",
+        "op": 30
+      }
+    },
+    {
+      "t": 140,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          114
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 145,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 98
+      }
+    },
+    {
       "t": 150,
+      "cmd": {
+        "cmd": "heal",
+        "op": 30
+      }
+    },
+    {
+      "t": 155,
+      "cmd": {
+        "cmd": "heal",
+        "op": 30
+      }
+    },
+    {
+      "t": 170,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 100
+      }
+    },
+    {
+      "t": 200,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 111
+      }
+    },
+    {
+      "t": 230,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 113
+      }
+    },
+    {
+      "t": 265,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 114
+      }
+    },
+    {
+      "t": 265,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          141,
+          126,
+          111,
+          112,
+          113,
+          114,
+          115
+        ],
+        "repeat": true
+      }
+    },
+    {
+      "t": 270,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 270,
+      "cmd": {
+        "cmd": "heal",
+        "op": 30
+      }
+    },
+    {
+      "t": 270,
+      "cmd": {
+        "cmd": "equip",
+        "op": 41,
+        "item": "rift_ink"
+      }
+    },
+    {
+      "t": 270,
+      "cmd": {
+        "cmd": "recall",
+        "squad": 2
+      }
+    },
+    {
+      "t": 285,
       "cmd": {
         "cmd": "claim",
         "tile": 155
       }
     },
     {
-      "t": 150,
+      "t": 285,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          124
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 290,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 124
+      }
+    },
+    {
+      "t": 290,
+      "cmd": {
+        "cmd": "found_department",
+        "department": "planning_office"
+      }
+    },
+    {
+      "t": 290,
+      "cmd": {
+        "cmd": "place_building",
+        "tile": 124,
+        "facility": "scrapyard"
+      }
+    },
+    {
+      "t": 290,
+      "cmd": {
+        "cmd": "build",
+        "tile": 111,
+        "facility": "workshop"
+      }
+    },
+    {
+      "t": 290,
+      "cmd": {
+        "cmd": "set_formal",
+        "district": 1,
+        "on": true
+      }
+    },
+    {
+      "t": 290,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          109
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 295,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 109
+      }
+    },
+    {
+      "t": 295,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
+      }
+    },
+    {
+      "t": 295,
+      "cmd": {
+        "cmd": "sortie",
+        "squad": 2,
+        "anchors": [
+          139
+        ],
+        "repeat": false
+      }
+    },
+    {
+      "t": 300,
+      "cmd": {
+        "cmd": "heal",
+        "op": 30
+      }
+    },
+    {
+      "t": 300,
+      "cmd": {
+        "cmd": "build",
+        "tile": 109,
+        "facility": "clinic"
+      }
+    },
+    {
+      "t": 300,
+      "cmd": {
+        "cmd": "pick_doctrine",
+        "doctrine": "spall"
+      }
+    },
+    {
+      "t": 305,
+      "cmd": {
+        "cmd": "hire",
+        "candidate": 114
+      }
+    },
+    {
+      "t": 305,
+      "cmd": {
+        "cmd": "set_policy",
+        "district": 1,
+        "policy": "night_watch_society"
+      }
+    },
+    {
+      "t": 315,
       "cmd": {
         "cmd": "upgrade_building",
         "tile": 109
       }
     },
     {
-      "t": 150,
+      "t": 315,
       "cmd": {
         "cmd": "pin_building",
         "tile": 109,
@@ -772,14 +919,35 @@
       }
     },
     {
-      "t": 150,
+      "t": 315,
       "cmd": {
         "cmd": "auto_layout",
         "district": 0
       }
     },
     {
-      "t": 150,
+      "t": 340,
+      "cmd": {
+        "cmd": "upgrade_building",
+        "tile": 110
+      }
+    },
+    {
+      "t": 360,
+      "cmd": {
+        "cmd": "upgrade_building",
+        "tile": 124
+      }
+    },
+    {
+      "t": 385,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 139
+      }
+    },
+    {
+      "t": 385,
       "cmd": {
         "cmd": "build",
         "tile": 139,
@@ -787,30 +955,37 @@
       }
     },
     {
-      "t": 150,
+      "t": 385,
       "cmd": {
         "cmd": "build",
-        "tile": 140,
+        "tile": 125,
         "facility": "outpost"
       }
     },
     {
-      "t": 150,
+      "t": 385,
       "cmd": {
         "cmd": "garrison",
-        "op": 98,
+        "op": 113,
         "tile": 139
       }
     },
     {
-      "t": 175,
+      "t": 395,
       "cmd": {
         "cmd": "upgrade_building",
-        "tile": 124
+        "tile": 125
       }
     },
     {
-      "t": 195,
+      "t": 410,
+      "cmd": {
+        "cmd": "upgrade_building",
+        "tile": 139
+      }
+    },
+    {
+      "t": 430,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -821,21 +996,14 @@
       }
     },
     {
-      "t": 200,
-      "cmd": {
-        "cmd": "claim",
-        "tile": 82
-      }
-    },
-    {
-      "t": 200,
+      "t": 435,
       "cmd": {
         "cmd": "heal",
         "op": 1
       }
     },
     {
-      "t": 200,
+      "t": 435,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -846,36 +1014,43 @@
       }
     },
     {
-      "t": 205,
+      "t": 440,
+      "cmd": {
+        "cmd": "claim",
+        "tile": 82
+      }
+    },
+    {
+      "t": 440,
       "cmd": {
         "cmd": "heal",
         "op": 1
       }
     },
     {
-      "t": 205,
+      "t": 440,
       "cmd": {
         "cmd": "pick_doctrine",
         "doctrine": "overclock"
       }
     },
     {
-      "t": 205,
+      "t": 440,
       "cmd": {
         "cmd": "craft",
         "item": "shield_breaker"
       }
     },
     {
-      "t": 205,
+      "t": 440,
       "cmd": {
         "cmd": "equip",
-        "op": 21,
+        "op": 30,
         "item": "shield_breaker"
       }
     },
     {
-      "t": 205,
+      "t": 440,
       "cmd": {
         "cmd": "sortie",
         "squad": 2,
@@ -887,10 +1062,10 @@
       }
     },
     {
-      "t": 210,
+      "t": 445,
       "cmd": {
         "cmd": "heal",
-        "op": 1
+        "op": 30
       }
     }
   ]

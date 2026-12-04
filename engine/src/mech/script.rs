@@ -148,6 +148,9 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
         let mut op = operative::generate(&mut state.rng, id, &c.class, &origin);
         // Like the starting crew: no rare walk-ins, so the map plays the same on every seed.
         op.persona_mut().rarity = op.persona().rarity.min(1);
+        if map.steady_crew {
+            operative::steady(&mut op);
+        }
         let cid = crate::mech::economy::push_candidate(state, op, origin.label);
         if let Some(cd) = state.cycle.candidates.iter_mut().find(|x| x.id == cid) {
             cd.free = c.free;
