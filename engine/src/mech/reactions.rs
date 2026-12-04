@@ -594,9 +594,34 @@ pub fn passes(cy: &Cycle, route: &[u16]) -> Vec<(u16, &'static ReactionDef)> {
 pub fn defend_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static ReactionDef> + '_ {
     let tags = tags_on(cy, tile);
     rows(cy, Occasion::Defend).filter(move |r| match &r.row {
-        ReactionRow::Defend(p) => tags.contains(&p.tag),
+        ReactionRow::Defend(p) => p.tag.is_some_and(|t| tags.contains(&t)),
         _ => false,
     })
+}
+
+/// 守城, 范围光环读的一方: the defend rows that read a plot mark (`DefendRow::mark`) which `tile`
+/// carries, given it from around (`Cycle::given_marks`), each with the tile of the nearest
+/// building that gives it. Once a row, however many give the mark.
+pub fn marked_rows(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, u16)> {
+    let mut reading = rows(cy, Occasion::Defend)
+        .filter(|r| matches!(&r.row, ReactionRow::Defend(p) if p.mark.is_some()))
+        .peekable();
+    if reading.peek().is_none() {
+        return Vec::new();
+    }
+    let given = cy.given_marks(tile);
+    reading
+        .filter_map(|r| {
+            let ReactionRow::Defend(p) = &r.row else {
+                return None;
+            };
+            let mark = p.mark.as_deref()?;
+            given
+                .iter()
+                .find(|(m, _)| *m == mark)
+                .map(|(_, from)| (r, *from))
+        })
+        .collect()
 }
 
 /// Tiers reached over all districts (evaluation: how specialised the city is).

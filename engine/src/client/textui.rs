@@ -509,7 +509,7 @@ fn given_marks_text(marks: &[crate::client::view::PlotMarkView]) -> String {
                 mark = m.name,
                 tile = board::said(m.from_tile),
                 by = m.from.as_ref().map_or_else(String::new, |r| r.name.clone())
-            )
+            ) + &defend_rows_text(&m.rows)
         })
         .collect();
     items.join(&t!("cli.sep.item"))

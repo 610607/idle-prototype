@@ -1151,6 +1151,8 @@ pub enum Trace {
         muster: u32,
         /// 读入场给的标签的反应打出了几次（`defense::muster_reactions`）。
         muster_reactions: u32,
+        /// 范围光环读的一方：碰上的读地块标签的守城行，按地块标签（`DefendRow::mark`）。
+        marks: Vec<&'static str>,
         trouble: Option<&'static str>,
     },
     /// An event-log entry, by kind and text key (the log itself keeps only the latest ones): the

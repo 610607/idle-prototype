@@ -1115,8 +1115,9 @@ impl Bot {
     }
 
     /// One defensive building for a tile the forecast still loses: an outpost in its district when
-    /// the district has none (militia guard every tile of a district), else a barricade next to it
-    /// (radius 1, fortify). Only where the district has idle residents to staff half of it and
+    /// the district has none (militia guard every tile of a district), else a building that gives
+    /// the tile a plot mark a defend row reads and it lacks (范围光环: lit, watched), within the
+    /// reach of its gift, else a barricade next to it (radius 1, fortify). Only where the district has idle residents to staff half of it and
     /// housing to spare, like the staffing builds in `Bot::step`.
     fn fortify(&mut self, e: &mut Engine) {
         let v = e.view();
@@ -1140,20 +1141,52 @@ impl Bot {
                 .tiles
                 .iter()
                 .any(|t| t.district == Some(d) && Want::Guard.is(&t.usage));
-            let options = [Want::Guard, Want::Fortify]
-                .into_iter()
-                .flat_map(|w| w.ids().map(move |f| (w, f)));
-            for (want, f) in options {
-                if want == Want::Guard && has_guard {
+            // 范围光环: a building that gives the tile a plot mark some defend row reads (the
+            // view's `defend` rows with a `mark`), when the tile does not carry it yet; it goes
+            // within the reach of its gift. Picked by what it gives, not by name.
+            let marks_here: Vec<&str> = v.tiles[tile as usize]
+                .given_marks
+                .iter()
+                .map(|m| m.id)
+                .collect();
+            let lights: Vec<(Option<Want>, &str, i32)> = v
+                .facilities
+                .iter()
+                .filter_map(|o| {
+                    let mark = o
+                        .defend
+                        .iter()
+                        .filter_map(|r| r.mark.as_deref())
+                        .find(|m| !marks_here.contains(m))?;
+                    let reach = idle_engine::data::content()
+                        .def(&o.id)?
+                        .gives_around(mark)?;
+                    Some((None, o.id.as_str(), reach as i32))
+                })
+                .collect();
+            // A guard post holds its whole district; works hold what is within their radius.
+            let radius = |f: &str| {
+                idle_engine::data::content()
+                    .facility(f)
+                    .map_or(0, |d| d.radius)
+            };
+            let options: Vec<(Option<Want>, &str, i32)> = Want::Guard
+                .ids()
+                .map(|f| (Some(Want::Guard), f, i32::MAX))
+                .chain(lights)
+                .chain(
+                    Want::Fortify
+                        .ids()
+                        .map(|f| (Some(Want::Fortify), f, radius(f))),
+                )
+                .collect();
+            for (want, f, reach) in options {
+                if want == Some(Want::Guard) && has_guard {
                     continue;
                 }
                 let Some(opt) = v.facilities.iter().find(|x| x.id == f && x.affordable) else {
                     continue;
                 };
-                // A guard post holds its whole district; works hold what is within their radius.
-                let reach = idle_engine::data::content()
-                    .facility(f)
-                    .map_or(0, |d| d.radius);
                 let staffed = dv.population - dv.employed >= (opt.jobs + 1) / 2
                     && dv.population - (dv.housing - cap) <= cap;
                 if !staffed {
@@ -1167,7 +1200,7 @@ impl Bot {
                             && t.terrain == "city"
                             && t.usage == HOUSING
                             && t.district == Some(d)
-                            && (want == Want::Guard || board::manhattan(t.i, tile) <= reach)
+                            && board::manhattan(t.i, tile) <= reach
                     })
                     .map(|t| t.i)
                     .collect();

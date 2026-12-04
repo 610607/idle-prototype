@@ -307,6 +307,42 @@ fn carriers(state: &GameState, k: &Known, tag: Tag) -> Vec<Carrier> {
     out
 }
 
+/// 范围光环读的一方：哪些建筑往几格之内给地块标签 `mark`。
+fn mark_side(k: &Known, mark: &str) -> LinkSide {
+    let who = k
+        .facilities
+        .iter()
+        .filter(|(f, _)| {
+            content()
+                .def(&f.id)
+                .is_some_and(|d| d.gives_around(mark).is_some())
+        })
+        .map(|(f, built)| Carrier {
+            now: !built.is_empty(),
+            ..carrier(
+                "facility",
+                RefKind::Facility.mark(&f.id, &f.name),
+                Some(format!("facility.{}", f.id)),
+                if built.is_empty() {
+                    t!("glossary.link.not_built")
+                } else {
+                    t!("glossary.link.built", tiles = labels(built))
+                },
+            )
+        })
+        .collect();
+    LinkSide {
+        tag: None,
+        name: t!(
+            "glossary.link.side_mark",
+            mark = content()
+                .plot_mark(mark)
+                .map_or_else(|| mark.to_string(), |d| d.name.clone())
+        ),
+        who,
+    }
+}
+
 fn tag_side(state: &GameState, k: &Known, tag: Tag) -> LinkSide {
     LinkSide {
         tag: Some(tag.id().to_string()),
@@ -407,8 +443,13 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
         },
         // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。
         ReactionRow::Pass(p) => vec![tag_side(state, k, p.tag)],
-        // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）。
-        ReactionRow::Defend(p) => vec![tag_side(state, k, p.tag)],
+        // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）；读地块标签的，看有没有给它
+        // 的建筑。
+        ReactionRow::Defend(p) => match (p.tag, p.mark.as_deref()) {
+            (Some(tag), _) => vec![tag_side(state, k, tag)],
+            (None, Some(m)) => vec![mark_side(k, m)],
+            (None, None) => vec![],
+        },
     };
     let has = |s: &LinkSide| s.who.iter().any(|c| c.now);
     let ready = !sides.is_empty() && sides.iter().all(has);

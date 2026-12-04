@@ -354,6 +354,20 @@ pub struct PlotMarkView {
     /// 引用：给它的建筑的种类。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from: Option<Ref>,
+    /// 读它的守城行（来潮打到这一格时它起什么作用）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<DefendRowView>,
+}
+
+/// 读地块标签 `mark` 的守城行（范围光环读的一方，`DefendRow::mark`）。
+pub fn mark_rows(state: &GameState, mark: &str) -> Vec<DefendRowView> {
+    crate::mech::reactions::rows(&state.cycle, crate::data::Occasion::Defend)
+        .filter(|r| {
+            matches!(&r.row, crate::data::ReactionRow::Defend(p)
+                if p.mark.as_deref() == Some(mark))
+        })
+        .filter_map(defend_row_view)
+        .collect()
 }
 
 /// [`PlotMarkView`]s of tile `i`.
@@ -369,6 +383,7 @@ fn given_marks_view(state: &GameState, i: u16) -> Vec<PlotMarkView> {
             from_tile: t,
             from_tile_ref: refs::of(RefKind::Tile, t),
             from: cy.building_entity(t).and_then(|b| refs::of_def(&b.def)),
+            rows: mark_rows(state, m),
         })
         .collect()
 }
@@ -598,7 +613,7 @@ pub struct TileView {
 }
 
 /// 守城时入场的一行（反应表的守城行）：哪个类别标签、开场给什么、做什么。
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct DefendRowView {
     /// 反应 id；词条是 `term`。
     pub id: String,
@@ -606,10 +621,18 @@ pub struct DefendRowView {
     pub r#ref: Ref,
     pub term: String,
     pub name: String,
-    /// 建筑带的、碰上这一行的归属类标签。
-    pub tag: String,
+    /// 建筑带的、碰上这一行的归属类标签（读地块标签的行没有）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
     /// 引用：入场的标签。
-    pub tag_ref: Ref,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag_ref: Option<Ref>,
+    /// 范围光环读的一方：被打的那一格要带的地块标签（`plot.<id>.name` 是名字）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
+    /// 地块标签的名字。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mark_name: Option<String>,
     /// 开场给的状态标签、层数、给哪一边（`defenders` 守军各一份，`foes` 来犯的敌人各一份）；
     /// 只做事的行（回血、多拿残骸）没有。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -618,7 +641,7 @@ pub struct DefendRowView {
     pub effects: Vec<String>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct DefendGiftView {
     pub tag: String,
     pub n: i32,
@@ -684,10 +707,16 @@ pub fn defend_row_view(r: &crate::data::ReactionDef) -> Option<DefendRowView> {
     Some(DefendRowView {
         id: r.id.clone(),
         r#ref: refs::of(RefKind::Reaction, &r.id),
-        tag_ref: refs::of(RefKind::Tag, p.tag.id()),
+        tag_ref: p.tag.map(|t| refs::of(RefKind::Tag, t.id())),
         term: format!("reaction.{}", r.id),
         name: r.name.clone(),
-        tag: p.tag.id().to_string(),
+        tag: p.tag.map(|t| t.id().to_string()),
+        mark: p.mark.clone(),
+        mark_name: p.mark.as_deref().map(|m| {
+            content()
+                .plot_mark(m)
+                .map_or_else(|| m.to_string(), |d| d.name.clone())
+        }),
         gives: p.give.map(|g| DefendGiftView {
             tag: g.tag.id().to_string(),
             n: g.n,
@@ -695,6 +724,13 @@ pub fn defend_row_view(r: &crate::data::ReactionDef) -> Option<DefendRowView> {
         }),
         effects: crate::client::glossary::defend_effects(p),
     })
+}
+
+/// Whether facility `id` gives the plot mark `mark` to the tiles around (范围光环).
+fn gives_mark(id: &str, mark: &str) -> bool {
+    content()
+        .def(id)
+        .is_some_and(|d| d.gives_around(mark).is_some())
 }
 
 /// 来潮入场的建筑（地块详情的“守城时入场”，文字版同一份）。
@@ -3093,7 +3129,10 @@ pub fn build(
                 visible: cy.resources.half_covers(&f.cost),
                 defend: crate::mech::reactions::rows(cy, crate::data::Occasion::Defend)
                     .filter(|r| match &r.row {
-                        crate::data::ReactionRow::Defend(p) => f.tags.contains(&p.tag),
+                        crate::data::ReactionRow::Defend(p) => {
+                            p.tag.is_some_and(|t| f.tags.contains(&t))
+                                || p.mark.as_deref().is_some_and(|m| gives_mark(&f.id, m))
+                        }
                         _ => false,
                     })
                     .filter_map(defend_row_view)

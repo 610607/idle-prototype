@@ -1668,13 +1668,23 @@ pub struct DistrictRow {
 ///
 /// - “给”（`give`）：开场给守军各几层（`to: defenders`），或者给来犯的敌人各几层（`to: foes`，
 ///   每一波进场的敌人都给）。是普通的状态标签，留到这一场来潮打完。
-/// - “碰”（`do`）：只认三种步。治疗（`heal`，`of: max_hp`、`to: all_allies`）和用掉标签（`set`
+/// - “碰”（`do`）：只认四种步。治疗（`heal`，`of: max_hp`、`to: all_allies`）和用掉标签（`set`
 ///   层数为零）在每打完一波、下一波来之前对每个还站着的守军做；`switch` 的 `spoils` 是守住的话
-///   多拿一份残骸。
+///   多拿一份残骸；`modify surge`（万分比）改这一场来潮的强弱（和街区政策的同一种修正，乘在
+///   来潮的倍数上）。
+///
+/// 读什么二选一：`tag` 是入场的建筑带的归属类标签（同一种标签每多一座多算一次）；`mark` 是被打
+/// 的那一格带的地块标签（范围光环读的一方，只算一次）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DefendRow {
-    /// 入场的建筑带的归属类标签。
-    pub tag: Tag,
+    /// 入场的建筑带的归属类标签。和 `mark` 二选一。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag: Option<Tag>,
+    /// 范围光环读的一方：被打的那一格带着这个地块标签（`hooks::PLOT_MARKS`，别处的建筑往几格
+    /// 之内给的，`Cycle::has_mark`），这一行算一次，记在给它的那座建筑名下（最近的一座）。和
+    /// `tag` 二选一。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub give: Option<DefendGift>,
     #[serde(
@@ -1728,13 +1738,30 @@ impl DefendRow {
         })
     }
 
-    /// 每打完一波替每个守军做的步（`do` 里除了开关的）。
+    /// 每打完一波替每个守军做的步（`do` 里除了开关和来潮的修正的）。
     pub fn between_waves(&self) -> Vec<sentence::Outcome> {
         self.then
             .iter()
-            .filter(|o| !matches!(o, sentence::Outcome::Switch(_)))
+            .filter(|o| {
+                !matches!(
+                    o,
+                    sentence::Outcome::Switch(_)
+                        | sentence::Outcome::Modify(sentence::Modifier::Surge { .. })
+                )
+            })
             .cloned()
             .collect()
+    }
+
+    /// 这一场来潮的强弱改多少（万分比，`modify surge` 加起来；0：不改）。
+    pub fn surge_bp(&self) -> i32 {
+        self.then
+            .iter()
+            .map(|o| match o {
+                sentence::Outcome::Modify(sentence::Modifier::Surge { bp }) => *bp,
+                _ => 0,
+            })
+            .sum()
     }
 
     /// 守住时多拿几份残骸（`switch spoils`）。
@@ -1906,8 +1933,21 @@ impl ReactionDef {
                 use condition::Qty;
                 use sentence::{Of, Per, Rel, Switch};
                 bad(
-                    p.tag.is_state(),
+                    p.tag.is_some() == p.mark.is_some(),
+                    "a defend row reads a building's tag (`tag`) or the struck tile's plot mark (`mark`)",
+                );
+                bad(
+                    p.tag.is_some_and(|t| t.is_state()),
                     "a building enters a defence with its origin tag",
+                );
+                // 范围光环读的一方: a plot mark given from around (declared in `plot_marks`,
+                // checked with the content in `validate`); the ones the rules leave (owned, fog)
+                // have nobody who gives them.
+                bad(
+                    p.mark
+                        .as_deref()
+                        .is_some_and(|m| hooks::PLOT_MARKS.contains(&m)),
+                    "`mark` is a plot mark given from around (`plot_marks`), not owned or fog",
                 );
                 bad(
                     p.give.is_none() && p.then.is_empty(),
@@ -1929,9 +1969,10 @@ impl ReactionDef {
                         }
                         Outcome::Set { q, n, .. } => *q == Qty::Stacks && *n == 0,
                         Outcome::Switch(Switch::Spoils) => true,
+                        Outcome::Modify(Modifier::Surge { .. }) => true,
                         _ => false,
                     }),
-                    "a defend row does `heal` (max_hp, all_allies), `set` stacks to 0 or `switch` spoils",
+                    "a defend row does `heal` (max_hp, all_allies), `set` stacks to 0, `switch` spoils or `modify` surge",
                 );
             }
             ReactionRow::District(p) => {
@@ -2908,6 +2949,19 @@ pub fn validate() -> Vec<String> {
                     errs.push(format!(
                         "{}: gives {name} around, which is not a plot mark",
                         d.id
+                    ));
+                }
+            }
+        }
+    }
+    // 范围光环读的一方: a defend row reads a declared plot mark.
+    for r in c.rows(Occasion::Defend) {
+        if let ReactionRow::Defend(p) = &r.row {
+            if let Some(m) = p.mark.as_deref() {
+                if c.plot_mark(m).is_none() && !hooks::PLOT_MARKS.contains(&m) {
+                    errs.push(format!(
+                        "reaction {}: reads the plot mark {m}, which `plot_marks` does not declare",
+                        r.id
                     ));
                 }
             }

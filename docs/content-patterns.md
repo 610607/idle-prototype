@@ -237,21 +237,31 @@
 
 ## 范围光环
 
-**是什么**：一座建筑让几格之内的格子带上一个地块标签。常驻给出：盖下就有，拆了、那一格不是我们的了、告急了、建筑随队出城了，就没有。格子的标签是“事件留下的（占领、迷雾）+ 别处常驻给来的”合起来看。
+**是什么**：一座建筑让几格之内的格子带上一个地块标签；读的一方按格子带不带这个标签起作用。两半分开写，和邻格联动、路过一样：给的一方只管“给谁、多远”，读的一方只管“带着它的格子会怎样”。给出常驻：盖下就有，拆了、那一格不是我们的了、告急了、建筑随队出城了，就没有。格子的标签是“事件留下的（占领、迷雾）+ 别处常驻给来的”合起来看。
 
-**怎么写**：先在 `world.json` 的 `plot_marks` 里声明这个地块标签（`{"id": "watched"}`，名字在 `locales/<语言>/content.json` 的 `plot.<id>.name`），再在建筑上写给出，类别标签写它，往哪传写 `{"space": {"within": n}}`。占领、迷雾是事件留下、存在格子上的，不在这里。
+**怎么写**：
+
+1. 给的一方：先在 `world.json` 的 `plot_marks` 里声明这个地块标签（`{"id": "watched"}`，名字在 `locales/<语言>/content.json` 的 `plot.<id>.name`），再在建筑上写给出，类别标签写它，往哪传写 `{"space": {"within": n}}`。占领、迷雾是事件留下、存在格子上的，不在这里。
 
 ```json
-{"id": "watchtower", "...": "…", "radius": 2, "gives": [{"give": {"cat": "watched"}, "to": {"space": {"within": 2}}}]}
+{"id": "watchtower", "...": "…", "gives": [{"give": {"cat": "watched"}, "to": {"space": {"within": 2}}}]}
+{"id": "streetlamp", "...": "…", "gives": [{"give": {"cat": "lit"}, "to": {"space": {"within": 1}}}]}
 ```
 
-要让它起作用，写读它的条件：条件式 `{"read": "plot", "tile": "H7", "id": "watched", "at_least": 1}`（这一格有没有这个地块标签，事件留下的和别处给来的都算）。现在正式内容里没有读它的规则：警戒只是显示。
+2. 读的一方：在 `reactions.json` 里写一行守城行（`"at": "defend"`），用 `mark` 代替 `tag`：来潮打到带这个地块标签的格子时，这一行算一次（几座建筑给同一个标签也只算一次）。能写的和带 `tag` 的守城行一样：`give` 开场给守军或来犯的敌人几层状态标签，`do` 里的治疗、清标签、多拿残骸；另外 `do` 可以写 `{"verb": "modify", "what": "surge", "bp": …}` 改这一场来潮的强弱（万分比，和街区政策的同一种修正，乘在来潮的倍数上）。
 
-**引擎怎么读**：`Cycle::given_marks(tile)` 列出这一格从别处得到的地块标签和给它的建筑那一格（只算我们的、没告急的格子上正在用的建筑），`Cycle::has_mark` 把留下的和给来的合起来问；条件式的 `plot` 读它；局面数据的格子有 `given_marks`（揭开了的格子才有），网页的格子面板和文字版的局面、词条卡都列出来。
+```json
+{"id": "defend_watched", "at": "defend", "mark": "watched", "give": {"tag": "fortify", "n": 1, "to": "defenders"}}
+{"id": "defend_lit", "at": "defend", "mark": "lit", "do": [{"verb": "modify", "what": "surge", "bp": -1000}]}
+```
 
-**要一起做的**：新的地块标签先在 `plot_marks` 里声明、写名字（内容校验拦没声明的名字）；有规则读它时再接评估（指标、机器人）和测价。
+`mark` 只能写别处给来的地块标签（在 `plot_marks` 里声明过的：占领、迷雾是规则留下的，没有“谁给的”可记），内容校验会拦；`tag` 和 `mark` 二选一。别的规则要读它，用条件式 `{"read": "plot", "tile": "H7", "id": "watched", "at_least": 1}`（这一格有没有这个地块标签，事件留下的和别处给来的都算）。
 
-**实例**：瞭望点在它的守城半径（两格）内给“警戒”（`engine/content/facilities.json`）。测试叠加层里的 `test_lamp` 给“点亮”（`engine/tests/space.rs`）。
+**引擎怎么读**：`Cycle::given_marks(tile)` 列出这一格从别处得到的地块标签和给它的建筑那一格（只算我们的、没告急的格子上正在用的建筑），`Cycle::has_mark` 把留下的和给来的合起来问；条件式的 `plot` 读它。守城时 `reactions::marked_rows` 挑出被打的那一格带着的标签所对应的行，`field::muster` 把它们排在建筑入场的行后面、记在给这个标签的最近那座建筑名下；开场给的标签和每波之间的事照守城行的老路走（`field::stage`），`modify surge` 由 `field::foes` 乘进来潮的倍数。预演和实战都走 `defense::surge_setup` 这一条路，所以一致。客户端：局面数据格子的 `given_marks` 每项带 `rows`（读它的守城行），守城入场名单（`muster`）、建造列表的 `defend` 里有这些行（行上带 `mark`、`mark_name`）；网页的格子面板、入场名单、建造列表，文字版的局面、词条卡、`info` 的设施表都列出来。
+
+**要一起做的**：新的地块标签先在 `plot_marks` 里声明、写名字；读它的行写名字（`locales/<语言>/content.json` 的 `reaction.<id>.name`）；评估工具里有指标 `defend.mark.share.<标签>`（打到带这个标签的格子上的来潮占几成），机器人守城时会在缺这个标签的、要失守的格子旁边造给它的建筑（`evalkit/src/bot/mod.rs` 的 `fortify`，按建造列表里带 `mark` 的守城行挑，不点名字）；改了数跑 `eval run` 和 `eval review`。
+
+**实例**：瞭望点在两格内给“警戒”，路灯在一格内给“点亮”（`engine/content/facilities.json`）；读的一方是 `reactions.json` 的 `defend_watched`（守军开场多一层固守）和 `defend_lit`（来潮弱一成）。数值是占位。测试 `engine/tests/plot_marks.rs`（有警戒才多固守、拆了路灯来潮恢复、预演和实战一致、局面数据列出作用）；给的一方的最小例子是测试叠加层里的 `test_lamp`（`engine/tests/space.rs`）。
 
 ## 街区政策
 

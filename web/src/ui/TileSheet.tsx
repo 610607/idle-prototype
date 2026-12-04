@@ -132,6 +132,11 @@ function MarksBlock({ t }: { t: TileView }) {
           <div key={k} className="row wrap small" style={{ gap: 4 }}>
             <span className="chip">{m.name}</span>
             <span className="tiny faint">{tn('tile.marks.from', { by: m.from ? <RefChip r={m.from} /> : '', tile: <TileLink r={m.from_tile_ref} tile={m.from_tile} /> })}</span>
+            {m.rows?.length ? (
+              <span className="small">
+                <DefendLine rows={m.rows} label={tr('tile.marks.surge')} />
+              </span>
+            ) : null}
           </div>
         ))}
       </div>
