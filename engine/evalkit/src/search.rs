@@ -1,0 +1,444 @@
+//! 参数搜索（issue #153 第二步，方案 https://claude.ai/artifact/7CD6r1fZ9chh6r5cTx9e4B）：在打分式
+//! 打法（[`crate::scorer`]）的参数 θ 上跑可分离的 CMA-ES（sep-CMA-ES，Ros & Hansen 2008：协方差
+//! 只留对角线，37 维时每代的更新是线性的），找进第 5 环最快、又不超出设计目标里失守上限的打法。
+//!
+//! - 一组参数跑若干个种子；同一代的参数用同一批种子（比较公平），每代换一批（不对着几个种子调）。
+//! - 一局的损失：进第 5 环的小时数；没进到算 `hours × (1 + 0.5 × 差几环)`，让“到第 4 环”比
+//!   “到第 3 环”好。一组参数的 `L_best` 取各种子的上四分位（q75：多数种子都要快，不靠运气）。
+//! - `L_sane = L_best + λ × max(0, 失守率中位数 − 上限)`，上限读 `goals.json` 的 `surge_lost.all`。
+//!   搜索按 `L_sane` 排；两样都记下。
+//! - 每一组参数、每个种子的结果都写进存档（`archive.jsonl`，一行一组），后面的分布报告（重新加权、
+//!   按风格分格）从存档里读，不再重跑。
+//! - 最后在留出的种子（0..n，搜索时没用过）上把默认参数、最后的均值和存档里最好的几组重跑一遍
+//!   对照，免得把运气好当成打法好。
+
+use crate::scorer::{self, Played, Theta, DEFAULTS, NAMES};
+use std::io::Write;
+
+/// 搜索的设定（`eval search` 的参数）。
+#[derive(Clone, Debug)]
+pub struct Options {
+    /// 每代几组参数（0 = CMA-ES 的默认 4 + 3 ln d）。
+    pub pop: usize,
+    pub gens: usize,
+    /// 每组参数跑几个种子。
+    pub seeds: usize,
+    pub hours: i64,
+    pub every: i64,
+    /// 初始步长（参数都在 [-1, 1]）。
+    pub sigma: f64,
+    /// 搜索自己的随机数种子。
+    pub rng: u64,
+    /// 失守率每超上限 1，损失加几小时。
+    pub lambda: f64,
+    /// 存档和结果写到这里。
+    pub out: String,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            pop: 0,
+            gens: 20,
+            seeds: 8,
+            hours: 72,
+            every: 1,
+            sigma: 0.3,
+            rng: 1,
+            lambda: 50.0,
+            out: "target/search".into(),
+        }
+    }
+}
+
+/// 存档里的一行：一组参数在一批种子上的结果。
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Sample {
+    pub gen: usize,
+    /// 实际跑的参数（已截到 [-1, 1]），按 [`NAMES`] 的顺序。
+    pub theta: Vec<f64>,
+    pub seeds: Vec<u64>,
+    pub games: Vec<Played>,
+    pub l_best: f64,
+    pub l_sane: f64,
+    /// 失守率中位数。
+    pub lost: f64,
+}
+
+/// 一局的损失（小时）。
+pub fn game_loss(p: &Played, hours: i64) -> f64 {
+    if let Some(h) = p.reach_h[5] {
+        return h;
+    }
+    let deepest = (1..8).rev().find(|&r| p.reach_h[r].is_some()).unwrap_or(0);
+    hours as f64 * (1.0 + 0.5 * (5 - deepest.min(5)) as f64)
+}
+
+fn quantile(mut v: Vec<f64>, q: f64) -> f64 {
+    if v.is_empty() {
+        return f64::NAN;
+    }
+    v.sort_by(f64::total_cmp);
+    let i = ((v.len() - 1) as f64 * q).round() as usize;
+    v[i]
+}
+
+/// `(L_best, L_sane, 失守率中位数)`。
+pub fn losses(games: &[Played], hours: i64, lambda: f64, lost_max: f64) -> (f64, f64, f64) {
+    let best = quantile(games.iter().map(|g| game_loss(g, hours)).collect(), 0.75);
+    let lost = quantile(games.iter().map(|g| g.lost_rate()).collect(), 0.5);
+    (best, best + lambda * (lost - lost_max).max(0.0), lost)
+}
+
+/// 设计目标里来潮失守率的上限（`goals.json` 的 `surge_lost.all` 那一条的 `max`）。
+pub fn lost_max() -> f64 {
+    let text = std::fs::read_to_string(crate::review::goals_path()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    fn find(v: &serde_json::Value) -> Option<f64> {
+        match v {
+            serde_json::Value::Object(m) => m
+                .get("surge_lost.all")
+                .and_then(|r| r.get(0)?.get("max")?.as_f64())
+                .or_else(|| m.values().find_map(find)),
+            serde_json::Value::Array(a) => a.iter().find_map(find),
+            _ => None,
+        }
+    }
+    find(&v).expect("goals.json 里没有 surge_lost.all 的上限")
+}
+
+/// 很多组参数 × 种子一起跑，按核数分线程。
+pub fn play_batch(thetas: &[Theta], seeds: &[u64], hours: i64, every: i64) -> Vec<Vec<Played>> {
+    let jobs: Vec<(usize, usize)> = (0..thetas.len())
+        .flat_map(|t| (0..seeds.len()).map(move |s| (t, s)))
+        .collect();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out = std::sync::Mutex::new(vec![vec![Played::default(); seeds.len()]; thetas.len()]);
+    std::thread::scope(|sc| {
+        for _ in 0..threads.min(jobs.len()) {
+            sc.spawn(|| loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(&(t, s)) = jobs.get(k) else { break };
+                let p = scorer::play(seeds[s], &thetas[t], hours, every);
+                out.lock().unwrap()[t][s] = p;
+            });
+        }
+    });
+    out.into_inner().unwrap()
+}
+
+/// splitmix64：搜索自己的随机数，和游戏的随机数无关。
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    /// (0, 1]
+    fn unit(&mut self) -> f64 {
+        ((self.next() >> 11) as f64 + 1.0) / (1u64 << 53) as f64
+    }
+    fn normal(&mut self) -> f64 {
+        let (u, v) = (self.unit(), self.unit());
+        (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos()
+    }
+}
+
+/// sep-CMA-ES 的状态。
+struct Cma {
+    n: usize,
+    lambda: usize,
+    weights: Vec<f64>,
+    mueff: f64,
+    cs: f64,
+    ds: f64,
+    cc: f64,
+    c1: f64,
+    cmu: f64,
+    chi_n: f64,
+    mean: Vec<f64>,
+    sigma: f64,
+    /// 协方差的对角线。
+    c: Vec<f64>,
+    ps: Vec<f64>,
+    pc: Vec<f64>,
+    gen: usize,
+}
+
+impl Cma {
+    fn new(mean: Vec<f64>, sigma: f64, pop: usize) -> Cma {
+        let n = mean.len();
+        let nf = n as f64;
+        let lambda = if pop > 0 {
+            pop
+        } else {
+            4 + (3.0 * nf.ln()).floor() as usize
+        };
+        let mu = lambda / 2;
+        let raw: Vec<f64> = (0..mu)
+            .map(|i| (mu as f64 + 0.5).ln() - ((i + 1) as f64).ln())
+            .collect();
+        let sum: f64 = raw.iter().sum();
+        let weights: Vec<f64> = raw.iter().map(|w| w / sum).collect();
+        let mueff = 1.0 / weights.iter().map(|w| w * w).sum::<f64>();
+        let cs = (mueff + 2.0) / (nf + mueff + 5.0);
+        let ds = 1.0 + 2.0 * (((mueff - 1.0) / (nf + 1.0)).sqrt() - 1.0).max(0.0) + cs;
+        let cc = (4.0 + mueff / nf) / (nf + 4.0 + 2.0 * mueff / nf);
+        let c1 = 2.0 / ((nf + 1.3).powi(2) + mueff);
+        let cmu = (1.0 - c1).min(2.0 * (mueff - 2.0 + 1.0 / mueff) / ((nf + 2.0).powi(2) + mueff));
+        // 只留对角线时学习率可以放大 (n + 2) / 3 倍（Ros & Hansen 2008）。
+        let sep = (nf + 2.0) / 3.0;
+        let (c1, cmu) = (
+            (c1 * sep).min(1.0),
+            (cmu * sep).min(1.0 - (c1 * sep).min(1.0)),
+        );
+        Cma {
+            n,
+            lambda,
+            weights,
+            mueff,
+            cs,
+            ds,
+            cc,
+            c1,
+            cmu,
+            chi_n: nf.sqrt() * (1.0 - 1.0 / (4.0 * nf) + 1.0 / (21.0 * nf * nf)),
+            mean,
+            sigma,
+            c: vec![1.0; n],
+            ps: vec![0.0; n],
+            pc: vec![0.0; n],
+            gen: 0,
+        }
+    }
+
+    /// 这一代的参数（已截到 [-1, 1]）。
+    fn ask(&self, rng: &mut Rng) -> Vec<Vec<f64>> {
+        (0..self.lambda)
+            .map(|_| {
+                (0..self.n)
+                    .map(|i| {
+                        let x = self.mean[i] + self.sigma * self.c[i].sqrt() * rng.normal();
+                        x.clamp(-1.0, 1.0)
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// 按损失从小到大排好的这一代参数，更新均值、步长和协方差。截过的点按截后的位置算
+    /// （修补法），均值不会跑出边界太远。
+    fn tell(&mut self, sorted: &[Vec<f64>]) {
+        let n = self.n;
+        let ys: Vec<Vec<f64>> = sorted
+            .iter()
+            .take(self.weights.len())
+            .map(|x| (0..n).map(|i| (x[i] - self.mean[i]) / self.sigma).collect())
+            .collect();
+        let yw: Vec<f64> = (0..n)
+            .map(|i| self.weights.iter().zip(&ys).map(|(w, y)| w * y[i]).sum())
+            .collect();
+        for i in 0..n {
+            self.mean[i] += self.sigma * yw[i];
+        }
+        let k = (self.cs * (2.0 - self.cs) * self.mueff).sqrt();
+        for i in 0..n {
+            self.ps[i] = (1.0 - self.cs) * self.ps[i] + k * yw[i] / self.c[i].sqrt();
+        }
+        let ps_norm = self.ps.iter().map(|p| p * p).sum::<f64>().sqrt();
+        self.gen += 1;
+        let hs = ps_norm / (1.0 - (1.0 - self.cs).powi(2 * self.gen as i32)).sqrt()
+            < (1.4 + 2.0 / (n as f64 + 1.0)) * self.chi_n;
+        let hs = hs as u8 as f64;
+        let kc = (self.cc * (2.0 - self.cc) * self.mueff).sqrt();
+        for i in 0..n {
+            self.pc[i] = (1.0 - self.cc) * self.pc[i] + hs * kc * yw[i];
+            let rank_mu: f64 = self
+                .weights
+                .iter()
+                .zip(&ys)
+                .map(|(w, y)| w * y[i] * y[i])
+                .sum();
+            self.c[i] = (1.0 - self.c1 - self.cmu) * self.c[i]
+                + self.c1
+                    * (self.pc[i] * self.pc[i]
+                        + (1.0 - hs) * self.cc * (2.0 - self.cc) * self.c[i])
+                + self.cmu * rank_mu;
+        }
+        self.sigma *= ((self.cs / self.ds) * (ps_norm / self.chi_n - 1.0)).exp();
+    }
+}
+
+/// 跑一次搜索：写存档，打印每代的读数和最后的对照。
+pub fn run(o: &Options) {
+    let lost_max = lost_max();
+    std::fs::create_dir_all(&o.out).unwrap();
+    let path = format!("{}/archive.jsonl", o.out);
+    let mut archive = std::fs::File::create(&path).unwrap();
+    let mut rng = Rng(o.rng);
+    let mut cma = Cma::new(DEFAULTS.to_vec(), o.sigma, o.pop);
+    println!(
+        "sep-CMA-ES：{} 维、每代 {} 组 × {} 种子 × {} 小时，失守上限 {lost_max}，λ {}；存档 {path}",
+        cma.n, cma.lambda, o.seeds, o.hours, o.lambda
+    );
+    println!("gen  L_sane(最好/中位)  L_best  lost   sigma   用时");
+    let mut all: Vec<Sample> = Vec::new();
+    for g in 0..o.gens {
+        let t0 = std::time::Instant::now();
+        // 搜索用的种子从 1000 起，每代一批；0.. 留给最后的对照。
+        let seeds: Vec<u64> = (0..o.seeds as u64)
+            .map(|k| 1000 + (g * o.seeds) as u64 + k)
+            .collect();
+        let xs = cma.ask(&mut rng);
+        let thetas: Vec<Theta> = xs.iter().map(|x| Theta(x.clone())).collect();
+        let results = play_batch(&thetas, &seeds, o.hours, o.every);
+        let mut gen: Vec<Sample> = xs
+            .into_iter()
+            .zip(results)
+            .map(|(theta, games)| {
+                let (l_best, l_sane, lost) = losses(&games, o.hours, o.lambda, lost_max);
+                Sample {
+                    gen: g,
+                    theta,
+                    seeds: seeds.clone(),
+                    games,
+                    l_best,
+                    l_sane,
+                    lost,
+                }
+            })
+            .collect();
+        for s in &gen {
+            writeln!(archive, "{}", serde_json::to_string(s).unwrap()).unwrap();
+        }
+        gen.sort_by(|a, b| a.l_sane.total_cmp(&b.l_sane));
+        cma.tell(&gen.iter().map(|s| s.theta.clone()).collect::<Vec<_>>());
+        println!(
+            "{g:<4} {:>7.1} / {:<7.1}  {:>6.1}  {:.2}   {:.3}   {:.0}s",
+            gen[0].l_sane,
+            gen[gen.len() / 2].l_sane,
+            gen[0].l_best,
+            gen[0].lost,
+            cma.sigma,
+            t0.elapsed().as_secs_f64()
+        );
+        all.extend(gen);
+    }
+    let mean = Theta(cma.mean.iter().map(|x| x.clamp(-1.0, 1.0)).collect());
+    std::fs::write(format!("{}/mean.json", o.out), mean.to_json()).unwrap();
+    report(o, &all, mean, lost_max);
+}
+
+/// 留出的种子上对照：默认参数、最后的均值、存档里 `L_sane` 最好的三组。
+fn report(o: &Options, all: &[Sample], mean: Theta, lost_max: f64) {
+    let mut ranked: Vec<&Sample> = all.iter().collect();
+    ranked.sort_by(|a, b| a.l_sane.total_cmp(&b.l_sane));
+    let mut names = vec!["默认".to_string(), "均值".to_string()];
+    let mut thetas = vec![Theta::default(), mean];
+    for (k, s) in ranked.iter().take(3).enumerate() {
+        names.push(format!("存档第{}（第{}代）", k + 1, s.gen));
+        thetas.push(Theta(s.theta.clone()));
+    }
+    let seeds: Vec<u64> = (0..o.seeds as u64).collect();
+    let results = play_batch(&thetas, &seeds, o.hours, o.every);
+    println!("\n留出种子 0..{} 上：", o.seeds);
+    println!("{:<18} L_sane  L_best  lost   r3p50  r4p50  r5到/共", "");
+    let med = |g: &[Played], r: usize| {
+        let v: Vec<f64> = g.iter().filter_map(|p| p.reach_h[r]).collect();
+        let n = v.len();
+        (n * 2 > g.len())
+            .then(|| quantile(v, 0.5))
+            .map_or("-".into(), |x| format!("{x:.1}"))
+    };
+    let mut best: Option<(f64, usize)> = None;
+    for (k, (name, games)) in names.iter().zip(&results).enumerate() {
+        let (lb, ls, lost) = losses(games, o.hours, o.lambda, lost_max);
+        if best.is_none_or(|(b, _)| ls < b) {
+            best = Some((ls, k));
+        }
+        println!(
+            "{name:<18} {ls:>6.1}  {lb:>6.1}  {lost:.2}   {:>5}  {:>5}  {}/{}",
+            med(games, 3),
+            med(games, 4),
+            games.iter().filter(|p| p.reach_h[5].is_some()).count(),
+            games.len()
+        );
+    }
+    let (_, k) = best.unwrap();
+    let theta = &thetas[k];
+    std::fs::write(format!("{}/best.json", o.out), theta.to_json()).unwrap();
+    // 和默认参数差得最多的几项：读作“搜索觉得什么要紧”，也是找漏洞时先看的地方。
+    let mut diff: Vec<(f64, &str, f64, f64)> = NAMES
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            (
+                (theta.0[i] - DEFAULTS[i]).abs(),
+                *n,
+                DEFAULTS[i],
+                theta.0[i],
+            )
+        })
+        .collect();
+    diff.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!(
+        "\n留出种子上最好的是“{}”（写进 best.json），和默认差得最多的参数：",
+        names[k]
+    );
+    for (_, n, d, t) in diff.iter().take(10) {
+        println!("  {n:<14} {d:>6.2} → {t:>6.2}");
+    }
+    let mut kinds: std::collections::BTreeMap<&str, u32> = Default::default();
+    for p in &results[k] {
+        for (c, n) in &p.kinds {
+            *kinds.entry(c.as_str()).or_default() += n;
+        }
+    }
+    println!("命令：{}", serde_json::to_string(&kinds).unwrap());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 在一个已知的二次函数上，sep-CMA-ES 要能找到最小点。
+    #[test]
+    fn cma_finds_a_quadratic_minimum() {
+        let target = [0.3, -0.5, 0.7, 0.0, -0.2];
+        let f = |x: &[f64]| {
+            x.iter()
+                .zip(&target)
+                .map(|(a, b)| (a - b).powi(2))
+                .sum::<f64>()
+        };
+        let mut rng = Rng(7);
+        let mut cma = Cma::new(vec![0.0; 5], 0.3, 0);
+        for _ in 0..150 {
+            let mut xs = cma.ask(&mut rng);
+            xs.sort_by(|a, b| f(a).total_cmp(&f(b)));
+            cma.tell(&xs);
+        }
+        assert!(f(&cma.mean) < 1e-6, "{:?}", cma.mean);
+    }
+
+    #[test]
+    fn game_loss_orders_progress() {
+        let mut p = Played::default();
+        p.reach_h[3] = Some(10.0);
+        let three = game_loss(&p, 72);
+        p.reach_h[4] = Some(30.0);
+        let four = game_loss(&p, 72);
+        p.reach_h[5] = Some(50.0);
+        assert!(three > four && four > 72.0 && game_loss(&p, 72) == 50.0);
+    }
+
+    #[test]
+    fn goals_have_a_lost_limit() {
+        assert!(lost_max() > 0.0 && lost_max() < 1.0);
+    }
+}
