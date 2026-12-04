@@ -77,6 +77,9 @@ pub enum Qty {
     TilesOwned,
     /// 这一格（`tile`）占着没有（1/0）。
     Owned,
+    /// 这一格（`tile`）有没有地块标签 `id`（1/0）：事件留下的（占领、迷雾），或者别处常驻给来的
+    /// （建筑往几格之内给的）。
+    Plot,
     /// 这一格（`tile`）上打赢过一场出征战斗没有（1/0，只在有解锁状态的局里记）。
     Won,
     /// 有小队上一趟停在这一格（`tile`）前面没有（1/0）。
@@ -148,6 +151,8 @@ pub(super) enum Param {
     Tile,
     Id,
     OptId,
+    /// 一格和一个 id。
+    TileId,
 }
 
 impl Qty {
@@ -176,6 +181,7 @@ impl Qty {
             }
             Qty::Warden => (B, P::None, &[]),
             Qty::Owned | Qty::Won | Qty::StoppedAt => (M, P::Tile, &[]),
+            Qty::Plot => (M, P::TileId, &[]),
             Qty::Built => (M, P::OptId, &[]),
             Qty::OwnedFormer | Qty::Department | Qty::Specialty => (M, P::Id, &[]),
             Qty::TilesOwned

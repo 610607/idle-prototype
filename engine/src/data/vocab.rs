@@ -41,10 +41,14 @@ impl Vocab for Game {
             }
         };
         want(param == Param::OptTag || r.tag.is_none(), "tag", errs);
-        want((param == Param::Tile) == r.tile.is_some(), "tile", errs);
+        want(
+            matches!(param, Param::Tile | Param::TileId) == r.tile.is_some(),
+            "tile",
+            errs,
+        );
         want(
             match param {
-                Param::Id => r.id.is_some(),
+                Param::Id | Param::TileId => r.id.is_some(),
                 Param::OptId => true,
                 _ => r.id.is_none(),
             },

@@ -345,6 +345,27 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
     }
 }
 
+/// How far the content gives plot marks around (the largest `Space::Within` of a category tag
+/// that names one; 0: nothing does).
+fn given_reach() -> i32 {
+    static R: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+    *R.get_or_init(|| {
+        content()
+            .defs
+            .values()
+            .flat_map(|d| &d.gives)
+            .filter_map(|g| match (&g.give, &g.to) {
+                (
+                    crate::data::defs::Gift::Cat(name),
+                    crate::data::defs::Toward::Space(crate::data::defs::Space::Within(n)),
+                ) if Mark::named(name).is_some() => Some(*n as i32),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0)
+    })
+}
+
 /// The tags a plot carries for what it used to be: the origin tags of that building (none for
 /// homes, which have none).
 fn plot_tags(former: Option<&str>) -> Vec<String> {
@@ -494,6 +515,51 @@ impl Cycle {
                 e.state.home = None;
             }
         }
+    }
+
+    /// 范围光环: the plot marks given to tile `i` from around (`Space::Within`, a category tag that
+    /// names a plot mark: `hooks::PLOT_MARKS`), each with the tile of the building that gives it,
+    /// nearest first, then in board order. Only buildings in use on tiles of ours not in alert
+    /// give: built, it is there; pulled down or marched away, it is gone.
+    pub fn given_marks(&self, i: u16) -> Vec<(Mark, u16)> {
+        let reach = given_reach();
+        if reach == 0 {
+            return Vec::new();
+        }
+        let mut out: Vec<(Mark, u16, i32)> = Vec::new();
+        for (t, _) in self.tiles() {
+            let d = crate::data::board::manhattan(i, t);
+            if d > reach || !self.is_owned(t) || self.is_alert(t) {
+                continue;
+            }
+            let Some(def) = self.building_entity(t).and_then(|b| content().def(&b.def)) else {
+                continue;
+            };
+            for g in &def.gives {
+                if let (
+                    crate::data::defs::Gift::Cat(name),
+                    crate::data::defs::Toward::Space(crate::data::defs::Space::Within(n)),
+                ) = (&g.give, &g.to)
+                {
+                    if d <= *n as i32 {
+                        if let Some(m) = Mark::named(name) {
+                            out.push((m, t, d));
+                        }
+                    }
+                }
+            }
+        }
+        out.sort_by_key(|(_, t, d)| (*d, *t));
+        out.into_iter().map(|(m, t, _)| (m, t)).collect()
+    }
+
+    /// Whether tile `i` carries the plot mark `name`: left on it (owned, fog) or given it from
+    /// around ([`given_marks`](Self::given_marks)).
+    pub fn has_mark(&self, i: u16, name: &str) -> bool {
+        let Some(m) = Mark::named(name) else {
+            return false;
+        };
+        self.tile(i).marks.has(m) || self.given_marks(i).iter().any(|(x, _)| *x == m)
     }
 
     /// Owned tiles in board order.

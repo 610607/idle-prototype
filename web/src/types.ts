@@ -376,6 +376,8 @@ export interface TileView {
   pinned?: boolean;
   /** 原位留着：这一格的建筑在小队里（`View.units` 里的编号）。 */
   kept_for?: number;
+  /** 别处给这一格的地块标签（范围光环），各带谁给的。 */
+  given_marks?: { id: string; name: string; from_tile: number; from_tile_ref: Ref; from?: Ref }[];
   /** 有事要管：这一格眼下要玩家管的事（和待办条同一份来源）；没有时不写。 */
   matters?: MatterView[];
   /** 建筑升级: where the building on this tile of ours stands (absent when it has no levels). */

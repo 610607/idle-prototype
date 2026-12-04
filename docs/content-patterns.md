@@ -202,3 +202,21 @@
 **要一起做的**：新的一行要写词条文字（locales）、在 `engine/eval/payoff_classes.json` 里归类它的事件；改了数要跑 `eval run`。
 
 **实例**：每座有归属类标签的设施都把自己的标签给经过者（`engine/content/facilities.json`）；五行路过：守备、学术、工坊、市集、医疗（`reactions.json` 的 `pass_*`）。测试 `engine/tests/space.rs` 的 `toll_post`。
+
+## 范围光环
+
+**是什么**：一座建筑让几格之内的格子带上一个地块标签。常驻给出：盖下就有，拆了、那一格不是我们的了、告急了、建筑随队出城了，就没有。格子的标签是“事件留下的（占领、迷雾）+ 别处常驻给来的”合起来看。
+
+**怎么写**：在建筑上写给出，类别标签写一个登记过的地块标签（`engine/src/data/hooks.rs` 的 `PLOT_MARKS`；名字在 `locales/<语言>/engine.json` 的 `plot.<id>.name`），往哪传写 `{"space": {"within": n}}`。
+
+```json
+{"id": "watchtower", "...": "…", "radius": 2, "gives": [{"give": {"cat": "watched"}, "to": {"space": {"within": 2}}}]}
+```
+
+要让它起作用，写读它的条件：条件式 `{"read": "plot", "tile": "H7", "id": "watched", "at_least": 1}`（这一格有没有这个地块标签，事件留下的和别处给来的都算）。现在正式内容里没有读它的规则：警戒只是显示。
+
+**引擎怎么读**：`Cycle::given_marks(tile)` 列出这一格从别处得到的地块标签和给它的建筑那一格（只算我们的、没告急的格子上正在用的建筑），`Cycle::has_mark` 把留下的和给来的合起来问；条件式的 `plot` 读它；局面数据的格子有 `given_marks`（揭开了的格子才有），网页的格子面板和文字版的局面、词条卡都列出来。
+
+**要一起做的**：新的地块标签先登记、写名字；有规则读它时再接评估（指标、机器人）和测价。
+
+**实例**：瞭望点在它的守城半径（两格）内给“警戒”（`engine/content/facilities.json`）。测试叠加层里的 `test_lamp` 给“点亮”（`engine/tests/space.rs`）。

@@ -341,6 +341,36 @@ pub struct HealthView {
     pub carried: Vec<CarriedTag>,
 }
 
+/// 一格上别处给来的一个地块标签和给它的那座建筑。
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct PlotMarkView {
+    pub id: &'static str,
+    /// 名字（`plot.<id>.name`）。
+    pub name: String,
+    /// 给它的建筑站在哪一格。
+    pub from_tile: u16,
+    /// 引用：那一格。
+    pub from_tile_ref: Ref,
+    /// 引用：给它的建筑的种类。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<Ref>,
+}
+
+/// [`PlotMarkView`]s of tile `i`.
+fn given_marks_view(state: &GameState, i: u16) -> Vec<PlotMarkView> {
+    let cy = &state.cycle;
+    cy.given_marks(i)
+        .into_iter()
+        .map(|(m, t)| PlotMarkView {
+            id: m.name(),
+            name: crate::t!(&format!("plot.{}.name", m.name())),
+            from_tile: t,
+            from_tile_ref: refs::of(RefKind::Tile, t),
+            from: cy.building_entity(t).and_then(|b| refs::of_def(&b.def)),
+        })
+        .collect()
+}
+
 /// 不是人、能出战的我们的一样东西（能随队的建筑）：在小队里，或站在自己的格子上。
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct UnitView {
@@ -556,6 +586,10 @@ pub struct TileView {
     /// 原位留着：这一格的建筑在小队里（`View::units` 里的编号），回来前这一格不能盖别的。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kept_for: Option<u32>,
+    /// 别处给这一格的地块标签（范围光环：建筑往几格之内给的），各带是谁给的；占领、迷雾另有
+    /// `owned`、`revealed`。揭开了的格子才有。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given_marks: Vec<PlotMarkView>,
     /// 有事要管（`client::matters`）：这一格眼下要玩家管的事，和底部待办条同一份来源。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub matters: Vec<crate::client::matters::MatterView>,
@@ -2846,6 +2880,11 @@ pub fn build(
                 },
                 pinned: cy.is_owned(i) && cy.building_pinned(i),
                 kept_for: cy.held(i).map(|e| e.0),
+                given_marks: if t.revealed() {
+                    given_marks_view(state, i)
+                } else {
+                    vec![]
+                },
                 matters: vec![],
             }
         })
