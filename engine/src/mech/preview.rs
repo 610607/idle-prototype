@@ -92,8 +92,7 @@ pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> S
         out.error = Some(error);
         return out;
     }
-    let mut copy = state.clone();
-    copy.reports.clear();
+    let mut copy = state.scratch();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
     // The next trip goes with the lineup held for when it is back (回来后生效).
@@ -146,8 +145,7 @@ pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> S
 /// the cost of a claim is seen before leaving, not after (docs/design-v2-outline.md 原则 5).
 pub fn claim(state: &GameState, tile: u16) -> ClaimForecast {
     use crate::mech::query::Post;
-    let mut s = state.clone();
-    s.reports.clear();
+    let mut s = state.scratch();
     s.trace = None;
     if crate::mech::territory::claim(&mut s, tile).is_err() {
         return ClaimForecast::Holds;
@@ -333,8 +331,7 @@ pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<La
         return None;
     }
     let b = balance();
-    let mut copy = state.clone();
-    copy.reports.clear();
+    let mut copy = state.scratch();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
     // A lap under way comes back first (and the lineup held for then takes over, `commit_trip`).

@@ -300,8 +300,7 @@ pub fn counter_lifts(state: &GameState, tile: u16) -> bool {
 /// Whether `cmd` would be accepted now: applied to a copy, nothing forecast. The cheap half of
 /// [`dry_run`], for callers that only ask yes or no.
 pub fn accepts(state: &GameState, cmd: &Command) -> bool {
-    let mut copy = state.clone();
-    copy.reports.clear();
+    let mut copy = state.scratch();
     commands::apply(&mut copy, cmd).is_ok()
 }
 
@@ -309,8 +308,7 @@ pub fn accepts(state: &GameState, cmd: &Command) -> bool {
 /// 几次；数到 `below` 次就不算了。命令被拒绝、或者失守不少于 `below` 次时是 `None`。数出来的和
 /// [`dry_run`] 的 `tide_after` 里数的一样（同一个副本、同一段预报，只是可能提前停）。
 pub fn lost_below(state: &GameState, cmd: &Command, below: usize) -> Option<usize> {
-    let mut copy = state.clone();
-    copy.reports.clear();
+    let mut copy = state.scratch();
     commands::apply(&mut copy, cmd).ok()?;
     if copy.cycle.phase != Phase::Active {
         return (below > 0).then_some(0);
@@ -329,8 +327,7 @@ pub fn dry_run(state: &GameState, tide: &[TideEntry], cmd: &Command) -> Result<O
     // Between cycles there is no map to measure (and `collapse` clears it).
     let active = |s: &GameState| s.cycle.phase == Phase::Active;
     let before = active(state).then(|| metrics(state, tide));
-    let mut copy = state.clone();
-    copy.reports.clear();
+    let mut copy = state.scratch();
     commands::apply(&mut copy, cmd).map_err(|reason| Refusal {
         reason,
         shortfall: copy.command_shortfall.take(),

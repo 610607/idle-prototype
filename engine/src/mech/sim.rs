@@ -642,8 +642,7 @@ fn self_sufficiency_tick(state: &mut GameState) {
 
 /// Run a copy forward and collect every surge: the tide table.
 pub fn forecast(state: &GameState, secs: i64) -> Vec<TideEntry> {
-    let mut copy = state.clone();
-    copy.reports.clear();
+    let mut copy = state.scratch();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
     let target = copy.time + secs;
@@ -661,8 +660,7 @@ pub fn lost_in(tide: &[TideEntry]) -> usize {
 /// 一模一样（`clock::advance_until`）；固定地图上一次补算会被截断的长度（`offline_cap_secs`）
 /// 照旧整段算。
 pub fn forecast_below(state: &GameState, secs: i64, cap: usize) -> Option<Vec<TideEntry>> {
-    let mut copy = state.clone();
-    copy.reports.clear();
+    let mut copy = state.scratch();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
     let target = copy.time + secs;
