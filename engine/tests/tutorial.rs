@@ -8,14 +8,14 @@ use idle_engine::client::view::Bounds;
 use idle_engine::data::board;
 use idle_engine::data::{balance, content, hooks};
 use idle_engine::kernel::rng::Rng;
-use idle_engine::l10n::Text;
 use idle_engine::mech::battle;
 use idle_engine::mech::intent::Command;
-use idle_engine::mech::operative::{self, Origin};
+use idle_engine::mech::operative::{self};
 use idle_engine::mech::query::Built;
 use idle_engine::mech::report::UnitSpec;
 use idle_engine::mech::routes;
 use idle_engine::mech::state::GameState;
+use idle_engine::mech::unit;
 
 const T0: i64 = 1_700_000_000;
 
@@ -129,19 +129,7 @@ fn fight(s: &GameState, team: &[UnitSpec], tile: u16) -> idle_engine::mech::repo
 }
 
 fn recruit(seed: u64, class: &str) -> UnitSpec {
-    let origin = Origin {
-        label: Text::new("origin.hq"),
-        district: None,
-        profession: None,
-        flavor_trait: None,
-        policy_trait: None,
-        rarity_bonus_bp: 0,
-        min_rarity: 0,
-        lock_trait: None,
-    };
-    let mut op = operative::generate(&mut Rng::new(seed), 900, class, &origin);
-    op.persona_mut().rarity = op.persona().rarity.min(1);
-    operative::spec(&op, None)
+    unit::person(&operative::starter(&mut Rng::new(seed), 900, class), None)
 }
 
 #[test]
@@ -309,7 +297,7 @@ fn the_gate_needs_a_second_operative() {
         let van: Vec<UnitSpec> = s
             .cycle
             .operatives()
-            .map(|o| operative::spec(o, s.cycle.equipment(o)))
+            .map(|o| unit::spec(&s.cycle, o))
             .collect();
         let g = gate(s);
         let alone = fight(s, &van, g);
@@ -679,7 +667,7 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         .state
         .cycle
         .operatives()
-        .map(|o| operative::spec(o, e.state.cycle.equipment(o)))
+        .map(|o| unit::spec(&e.state.cycle, o))
         .collect();
     assert!(!fight(&e.state, &van, gate).won());
     let order = ["I10", "G10", "H9", "G9", "F9", "F8", "H8", "H11", "I9"].map(at);

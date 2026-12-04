@@ -9,8 +9,8 @@
 //! `cargo run --release --example synergy [bare|traits] [equip]`
 use evalkit::synergy::*;
 use idle_engine::data::content;
-use idle_engine::mech::operative;
 use idle_engine::mech::report::{LogKind, UnitSpec};
+use idle_engine::mech::unit;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -34,9 +34,7 @@ fn main() {
             let team: Vec<UnitSpec> = t
                 .iter()
                 .enumerate()
-                .map(|(k, c)| {
-                    operative::spec(&member(CLASSES[*c], smp, k as u32 + 1, traits), None)
-                })
+                .map(|(k, c)| unit::person(&member(CLASSES[*c], smp, k as u32 + 1, traits), None))
                 .collect();
             let s = ladder(&team, &pool);
             f += s.frontier;
@@ -176,7 +174,7 @@ fn main() {
         let team: Vec<UnitSpec> = ts[i]
             .iter()
             .enumerate()
-            .map(|(k, c)| operative::spec(&member(CLASSES[*c], 0, k as u32 + 1, traits), None))
+            .map(|(k, c)| unit::person(&member(CLASSES[*c], 0, k as u32 + 1, traits), None))
             .collect();
         for r in [2usize, 4, 6] {
             for e in pool[r].iter().take(3) {
@@ -231,7 +229,7 @@ fn equip_probe(
                         .enumerate()
                         .map(|(k, c)| {
                             let e = (k == slot).then_some(eq.id.as_str());
-                            operative::spec(&member(CLASSES[*c], smp, k as u32 + 1, traits), e)
+                            unit::person(&member(CLASSES[*c], smp, k as u32 + 1, traits), e)
                         })
                         .collect();
                     f += ladder(&team, pool).frontier;

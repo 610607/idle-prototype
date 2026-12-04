@@ -15,8 +15,8 @@
 use crate::power::{self, Sample};
 use crate::synergy;
 use idle_engine::mech::battle;
-use idle_engine::mech::operative;
 use idle_engine::mech::report::{BattleInput, BattleKind, Side, UnitSpec};
+use idle_engine::mech::unit;
 use std::collections::BTreeMap;
 
 /// Damage multiplier after defence (`battle`: × base / (base + def × k), balance.json
@@ -71,7 +71,7 @@ pub fn profile() -> Profile {
             .iter()
             .enumerate()
             .map(|(slot, c)| {
-                operative::spec(
+                unit::person(
                     &synergy::member(c, 0, slot as u32, synergy::Traits::Bare),
                     None,
                 )
@@ -366,7 +366,7 @@ pub fn lab_rows(p: &Profile) -> Vec<(Margins, Sample)> {
             .iter()
             .enumerate()
             .map(|(slot, c)| {
-                operative::spec(
+                unit::person(
                     &synergy::member(c, 0, slot as u32, synergy::Traits::Random),
                     None,
                 )
@@ -489,7 +489,7 @@ pub fn pace(
         .iter()
         .enumerate()
         .map(|(slot, c)| {
-            operative::spec(
+            unit::person(
                 &synergy::member(synergy::CLASSES[*c], 0, slot as u32, synergy::Traits::Bare),
                 None,
             )

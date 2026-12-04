@@ -3173,9 +3173,12 @@ mod tests {
             let d = &c.defs[&f.id];
             assert!(d.placeable.is_some() && d.converter.is_some());
             assert_eq!(d.fighter.is_some(), f.fixture.is_some(), "{}", f.id);
-            if let Some(x) = &d.fighter {
-                assert_eq!(x.deploy, defs::Deploy::Support);
-            }
+            // A building does not march on its own (it stands in a lineup only when something
+            // below gives it that).
+            assert!(!d.has_tag(defs::cat::MOBILE), "{}", f.id);
+        }
+        for id in c.classes.keys() {
+            assert!(c.defs[id].has_tag(defs::cat::MOBILE), "{id}");
         }
         for id in c.defenders.keys() {
             assert!(c.defs[id].has_tag(defs::cat::MILITIA));

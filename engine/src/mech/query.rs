@@ -16,7 +16,7 @@
 //! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
-use crate::data::defs::{cat, Deploy};
+use crate::data::defs::cat;
 use crate::data::{balance, content, hooks, Row, Tag};
 use crate::kernel::entity::{
     Container, ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE,
@@ -274,13 +274,17 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
     let fitting = |cat: &str| {
         def.is_some_and(|d| d.fitting.is_some()) && crate::mech::carry::admitted(store, e.id, cat)
     };
+    // What can fight and marches (its own category, or given it from below: a tower on a
+    // carriage) stands in a lineup or on a garrison.
+    let marches = || {
+        def.is_some_and(|d| d.fighter.is_some())
+            && crate::mech::carry::admitted(store, e.id, cat::MOBILE)
+    };
     match c.role {
         // The bench and the candidate pool take people.
         role::BENCH | role::POOL => e.state.persona.is_some(),
-        // A squad's lineup takes what fights on the field.
-        role::LINEUP => def
-            .and_then(|d| d.fighter.as_ref())
-            .is_some_and(|f| f.deploy == Deploy::Field),
+        // A squad's lineup takes what can fight and march.
+        role::LINEUP => marches(),
         // An equipment slot takes what fits that slot on a host of its owner's category.
         role::GEAR => c.owner.is_some_and(|owner| gear_fits(store, e, owner)),
         // A territory takes ground.
@@ -293,10 +297,8 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
         role::SITE | role::DEPOT => def
             .and_then(|d| d.placeable.as_ref())
             .is_some_and(|p| p.slot == cat::BUILDING),
-        // A tile's garrison slot takes what fights on the field.
-        role::GUARD => def
-            .and_then(|d| d.fighter.as_ref())
-            .is_some_and(|f| f.deploy == Deploy::Field),
+        // A tile's garrison slot too.
+        role::GUARD => marches(),
         _ => false,
     }
 }
@@ -486,6 +488,11 @@ impl Cycle {
             Some(e) => Built::of(self.def_of(e)),
             None => Built::Empty,
         }
+    }
+
+    /// The building in use on tile `i`, as an entity (with its fighter state, when it can fight).
+    pub fn building_entity(&self, i: u16) -> Option<&Operative> {
+        self.entities.get(self.in_site(i, IN_USE)?)
     }
 
     /// The building entity at position `k` of a tile's building slots.
@@ -757,6 +764,50 @@ impl Cycle {
         }
     }
 
+    /// Something of ours that can fight (docs/design-v2-tag-flow-impl.md 5a): an entity with a
+    /// fighter block that is on the roster, or stands in a lineup, a garrison slot or a gear slot.
+    /// Its wounds, its trips and its heals go by this, whatever it is.
+    pub fn fighter(&self, id: u32) -> Option<&Operative> {
+        let e = self.entities.get(EntityId(id))?;
+        e.state.fighter.as_ref()?;
+        (self.roster.contains(&e.id) || self.fielded(e)).then_some(e)
+    }
+
+    pub fn fighter_mut(&mut self, id: u32) -> Option<&mut Operative> {
+        self.fighter(id)?;
+        self.entities.get_mut(EntityId(id))
+    }
+
+    /// Whether `e` stands where fighters stand: a lineup, a garrison slot, a gear slot.
+    fn fielded(&self, e: &Operative) -> bool {
+        e.at.and_then(|p| self.entities.container(p.container))
+            .is_some_and(|c| matches!(c.role, role::LINEUP | role::GUARD | role::GEAR))
+    }
+
+    /// Everything of ours that can fight: the roster in hiring order, then whatever else stands in
+    /// a squad's lineup, squad by squad.
+    pub fn fighters(&self) -> impl Iterator<Item = &Operative> + '_ {
+        let others = self.squads().flat_map(move |s| {
+            self.entities
+                .within(s.lineup)
+                .filter(move |(_, e)| !self.roster.contains(e))
+                .filter_map(move |(_, e)| self.fighter(e.0))
+        });
+        self.operatives()
+            .filter(|o| o.state.fighter.is_some())
+            .chain(others)
+    }
+
+    /// The ids of [`fighters`](Self::fighters) (a copy, for loops that change them).
+    pub fn fighter_ids(&self) -> Vec<u32> {
+        self.fighters().map(|e| e.id.0).collect()
+    }
+
+    /// What fights in a squad's lineup, in lineup order.
+    pub fn squad_fighters(&self, squad: u32) -> impl Iterator<Item = &Operative> + '_ {
+        self.members(squad).filter_map(|id| self.fighter(id))
+    }
+
     pub fn operative_mut(&mut self, id: u32) -> Option<&mut Operative> {
         let id = EntityId(id);
         if self.roster.contains(&id) {
@@ -794,28 +845,28 @@ impl Cycle {
         if c.role != role::GEAR {
             return None;
         }
-        self.operative(c.owner?.0).map(|h| h.id.0)
+        self.fighter(c.owner?.0).map(|h| h.id.0)
     }
 
-    /// `op` and everyone riding on it, level by level.
+    /// `op` and whatever fights riding on it, level by level.
     pub fn carried_ops(&self, op: &Operative) -> Vec<u32> {
         let mut out = vec![op.id.0];
         for r in self.riders(op) {
-            if let Some(o) = self.operative(r) {
+            if let Some(o) = self.fighter(r) {
                 out.extend(self.carried_ops(o));
             }
         }
         out
     }
 
-    /// The operatives riding in `op`'s gear slots, slot by slot (not what rides in theirs).
+    /// What fights riding in `op`'s gear slots, slot by slot (not what rides in theirs).
     pub fn riders(&self, op: &Operative) -> Vec<u32> {
         let Some(gear) = op.state.gear else {
             return vec![];
         };
         self.entities
             .within(gear)
-            .filter_map(|(_, e)| self.operative(e.0).map(|o| o.id.0))
+            .filter_map(|(_, e)| self.fighter(e.0).map(|o| o.id.0))
             .collect()
     }
 
@@ -1399,11 +1450,21 @@ impl Cycle {
 
     // ---- instances (B3): items and doctrines are entities ----
 
-    /// Make an instance of definition `def` (an item, a doctrine): an entity with no blocks, numbered
-    /// from the high range. It is nowhere until the caller files it.
+    /// Make an instance of definition `def` (an item, a doctrine, a building): an entity with no
+    /// state but a fighter state when its definition can fight, numbered from the high range. It is
+    /// nowhere until the caller files it.
     pub fn instance(&mut self, def: &str) -> EntityId {
         let id = self.entities.alloc_high();
-        self.entities.insert(Entity::new(id, def, State::default()));
+        // What can fight carries its wounds (`state::Fighter`), whatever it is.
+        let fighter = content()
+            .def(def)
+            .and_then(|d| d.fighter.as_ref())
+            .map(|_| crate::mech::state::Fighter::default());
+        let state = State {
+            fighter,
+            ..State::default()
+        };
+        self.entities.insert(Entity::new(id, def, state));
         id
     }
 

@@ -290,7 +290,7 @@ pub struct Fighter {
 
 impl Fighter {
     /// What they carry into a fight now: the wound, whether they are down, the lingering tags
-    /// (`routes::entering`).
+    /// (`unit::entering`).
     pub fn hurt(&self) -> Hurt {
         Hurt {
             damage: self.damage,

@@ -11,7 +11,8 @@ use idle_engine::data::{self, content, Gambit};
 use idle_engine::mech::battle::{enemy_spec, simulate};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::report::{BattleInput, BattleKind, LogKind};
-use idle_engine::mech::{operative, roster, stash};
+use idle_engine::mech::unit;
+use idle_engine::mech::{roster, stash};
 use idle_engine::t;
 
 const CHARM: &str = "skill_charm";
@@ -41,7 +42,7 @@ fn setup() -> (Engine, u32) {
 
 fn skills(e: &Engine, op: u32) -> Vec<String> {
     let o = e.state.op(op).unwrap();
-    operative::spec(o, e.state.cycle.equipment(o)).skills
+    unit::spec(&e.state.cycle, o).skills
 }
 
 #[test]
@@ -90,7 +91,7 @@ fn an_order_for_a_skill_that_is_gone_is_skipped() {
     roster::set_gambits(&mut e.state, op, vec![order]).unwrap();
     let used = |e: &Engine| {
         let o = e.state.op(op).unwrap();
-        let unit = operative::spec(o, e.state.cycle.equipment(o));
+        let unit = unit::spec(&e.state.cycle, o);
         let input = BattleInput {
             kind: BattleKind::Route,
             allies: vec![unit],

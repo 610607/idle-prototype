@@ -40,8 +40,9 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::board::{neighbors, ring};
 use idle_engine::mech::battle;
 use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
+use idle_engine::mech::routes;
 use idle_engine::mech::state::{GameState, Trace};
-use idle_engine::{mech::operative, mech::routes};
+use idle_engine::mech::unit;
 use std::sync::OnceLock;
 
 /// Smallest hourly strength ratio that counts as a felt jump in `payoff.sawtooth.power`: the
@@ -118,10 +119,7 @@ fn squads(st: &GameState) -> Vec<Squad> {
         .manned_squads()
         .map(|s| {
             let ops: Vec<_> = st.cycle.member_ops(s.id).collect();
-            let specs: Vec<UnitSpec> = ops
-                .iter()
-                .map(|op| operative::spec(op, st.cycle.equipment(op)))
-                .collect();
+            let specs: Vec<UnitSpec> = ops.iter().map(|op| unit::spec(&st.cycle, op)).collect();
             let classes = specs
                 .iter()
                 .zip(&ops)

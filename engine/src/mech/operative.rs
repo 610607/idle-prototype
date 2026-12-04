@@ -1,16 +1,16 @@
 //! Operatives: 底子 (nine fixed attributes), 本事 (skills and traits), 装备 (one item).
 //! No levels or XP; experience grows new traits from what they actually do.
 
-use crate::data::defs::Deploy;
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::sentence::{self, Sentence, Switch};
 use crate::data::{content, Stat, StatRole, Tag};
 use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
-use crate::mech::attrs::{attrs_of, skills_of, Probe, Scene};
-use crate::mech::report::{BattleReport, UnitSpec};
-use crate::mech::state::{Cycle, EventKind, Fighter, GameState, Operative, Persona, State};
+use crate::mech::attrs::{attrs_of, Probe, Scene};
+use crate::mech::carry::Rig;
+use crate::mech::report::BattleReport;
+use crate::mech::state::{EventKind, Fighter, GameState, Operative, Persona, State};
 use crate::txt;
 
 pub const RARITY_NAMES: [&str; 4] = ["N", "R", "SR", "SSR"];
@@ -44,6 +44,24 @@ pub fn tactic_slots(op: &Operative) -> usize {
         .map(|s| (stats[s.idx()] - 30).max(0))
         .sum();
     (2 + fed / 20) as usize
+}
+
+/// A member of the starting crew of `class`: someone from headquarters, at most rare (the way a
+/// new game, a fixed map and the tests make the crew).
+pub fn starter(rng: &mut Rng, id: u32, class: &str) -> Operative {
+    let origin = Origin {
+        label: txt!("origin.hq"),
+        district: None,
+        profession: None,
+        flavor_trait: None,
+        policy_trait: None,
+        rarity_bonus_bp: 0,
+        min_rarity: 0,
+        lock_trait: None,
+    };
+    let mut op = generate(rng, id, class, &origin);
+    op.persona_mut().rarity = op.persona().rarity.min(1);
+    op
 }
 
 pub fn generate(rng: &mut Rng, id: u32, class_id: &str, origin: &Origin) -> Operative {
@@ -174,6 +192,11 @@ pub fn reunite(op: &mut Operative, face: &crate::mech::state::OldFace) {
 /// entity it carries: callers with a state ask `Cycle::equipment`, callers measuring a what-if
 /// pass whatever they are trying.
 pub fn effects(op: &Operative, item: Option<&str>) -> Vec<(String, Sentence)> {
+    effects_with(op, &Rig::items(item))
+}
+
+/// [`effects`] with `below` in its slots (`carry::Rig`).
+pub fn effects_with(op: &Operative, below: &[Rig]) -> Vec<(String, Sentence)> {
     let c = content();
     let mut out = Vec::new();
     let p = op.persona();
@@ -184,9 +207,8 @@ pub fn effects(op: &Operative, item: Option<&str>) -> Vec<(String, Sentence)> {
             }
         }
     }
-    // What the item gives it (`carry::fitted`: only what reaches one level up).
-    let items: Vec<&str> = item.into_iter().collect();
-    for (from, e) in crate::mech::carry::fitted_passives(&items) {
+    // What is in its slots gives it (`carry::passives_up`: what reaches it from below).
+    for (from, e) in crate::mech::carry::passives_up(below) {
         out.push((from.to_string(), e.clone()));
     }
     out
@@ -205,11 +227,16 @@ pub struct Derived {
 
 /// The self-contained description the attribute pipeline reads (`mech::attrs`).
 pub fn probe<'a>(op: &'a Operative, item: Option<&'a str>) -> Probe<'a> {
+    probe_with(op, Rig::items(item))
+}
+
+/// [`probe`] with `below` in its slots.
+pub fn probe_with<'a>(op: &'a Operative, below: Vec<Rig<'a>>) -> Probe<'a> {
     Probe {
         def: op.class(),
         tier: op.persona().rarity,
         persona: Some(op.persona()),
-        fitted: item.into_iter().collect(),
+        below,
     }
 }
 
@@ -226,43 +253,6 @@ pub fn derived(op: &Operative, item: Option<&str>) -> Derived {
     }
 }
 
-/// The operative as a battle unit, carrying `item` (see `effects`).
-pub fn spec(op: &Operative, item: Option<&str>) -> UnitSpec {
-    let c = content();
-    let class = &c.classes[op.class()];
-    let p = probe(op, item);
-    let a = attrs_of(&p, &Scene::bare());
-    let mut orders = op.persona().orders.clone();
-    orders.truncate(tactic_slots(op).max(1));
-    UnitSpec {
-        entity: Some(op.id),
-        key: format!("op:{}", op.id.0),
-        def_id: op.class().to_string(),
-        name: op.persona().name.render(),
-        icon: class.icon.clone(),
-        row: class.row,
-        column: None,
-        max_hp: a.hp,
-        atk: a.atk,
-        def: a.def,
-        spd: a.spd,
-        ap: a.ap,
-        pp: a.pp,
-        stats: a.stats,
-        skills: skills_of(&p),
-        orders,
-        effects: effects(op, item)
-            .into_iter()
-            .filter(|(_, e)| !e.only_stats())
-            .map(|(s, e)| (s.into(), e))
-            .collect(),
-        start_tags: vec![],
-        deploy: Deploy::Field,
-        damage: 0,
-        fitted: vec![],
-    }
-}
-
 /// Map-layer effects an operative carries (routes / garrisons).
 pub fn has_map_effect(op: &Operative, item: Option<&str>, f: impl Fn(&Switch) -> bool) -> bool {
     // Read in place: this is asked for every garrison at every settlement.
@@ -273,7 +263,7 @@ pub fn has_map_effect(op: &Operative, item: Option<&str>, f: impl Fn(&Switch) ->
         .chain(p.exp_traits.iter())
         .filter_map(|t| c.traits.get(t))
         .any(|d| sentence::marked(&d.effects, &f))
-        || crate::mech::carry::fitted_passives(&item.into_iter().collect::<Vec<_>>())
+        || crate::mech::carry::passives_up(&Rig::items(item))
             .any(|(_, s)| sentence::marked(std::slice::from_ref(s), &f))
 }
 
@@ -326,42 +316,6 @@ pub fn growth(op: &Operative) -> Vec<(&'static crate::data::ExpTraitDef, i32)> {
         })
         .filter(|(_, have)| *have > 0)
         .collect()
-}
-
-/// The operative as a battle unit where it stands now: its own numbers and what it carries,
-/// in the row and column its place in the lineup gives, with whoever rides in its gear slots
-/// (`UnitSpec::fitted`), each as it stands, with its own wounds (the downed ride along out of the
-/// fight), slot by slot and level by level.
-pub fn fielded(cy: &Cycle, op: &Operative) -> UnitSpec {
-    let mut u = spec(op, cy.equipment(op));
-    if let Some(row) = cy.row(op) {
-        u.row = row;
-    }
-    u.column = cy.column(op);
-    u.fitted = cy
-        .riders(op)
-        .into_iter()
-        .filter_map(|r| {
-            let o = cy.operative(r)?;
-            entering(&fielded(cy, o), &o.fighter().hurt())
-        })
-        .collect();
-    u
-}
-
-/// 入场：一名队员带着身上的伤进一场战斗。倒下的不上；上场的带着已受的伤和挂着的标签。`spec`
-/// 是他满血时的样子（[`fielded`]）。路线的每一仗、战斗沙盘（`sandbox::fight`）和槽里带来的人
-/// 都走这里。
-pub fn entering(spec: &UnitSpec, hurt: &crate::mech::state::Hurt) -> Option<UnitSpec> {
-    if hurt.down {
-        return None;
-    }
-    let mut unit = UnitSpec {
-        damage: hurt.damage,
-        ..spec.clone()
-    };
-    unit.start_tags.extend(hurt.tags.iter().copied());
-    Some(unit)
 }
 
 // ---------------------------------------------------------------------------

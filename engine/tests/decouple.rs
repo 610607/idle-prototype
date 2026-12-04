@@ -36,6 +36,8 @@ const GROUPS: &[(&str, &[&str])] = &[
             "battle",
             "effects",
             "operative",
+            // 从定义造战斗单位，按接口块分派（5a）。
+            "unit",
             "armory",
             "cost",
             "pressure",

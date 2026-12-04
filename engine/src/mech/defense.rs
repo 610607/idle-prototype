@@ -3,16 +3,14 @@
 //! never drops further and is never lost without the player.
 
 use crate::data::board;
-use crate::data::defs::Deploy;
-use crate::data::defs::Orders;
 use crate::data::maps::Pace;
-use crate::data::{balance, content, FacilityDef, FixtureDef, Row};
-use crate::mech::attrs::{attrs_of, skills_of, Probe, Scene};
+use crate::data::{balance, content};
+use crate::mech::attrs::Scene;
 use crate::mech::battle;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::field::{self, Occasion};
 use crate::mech::report::{BattleInput, BattleKind, UnitSpec};
-use crate::mech::state::{EventKind, GameState, Muster, Terrain, TideEntry};
+use crate::mech::state::{Cycle, EventKind, GameState, Muster, Terrain, TideEntry};
 use crate::{l10n, t, txt};
 
 pub fn slot_of(pace: &Pace, i: u16) -> i64 {
@@ -55,74 +53,34 @@ pub fn surges(state: &mut GameState, calc: &EconCalc, f: &crate::mech::wiring::F
     }
 }
 
-/// A unit straight from a definition that can fight, with no person behind it (the HQ guard, a
-/// militia unit; any other definition with a fighter block works the same): row, skills, default
-/// orders, and the numbers the attribute pipeline gives it in `scene` (`mech::attrs`).
+/// A defender straight from its definition (the HQ guard, a militia unit), measured in `scene`
+/// (`unit::of_def`).
 pub fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
-    let d = content()
-        .def(id)
-        .unwrap_or_else(|| panic!("defender {id} has no definition"));
-    let f = d.fighter();
-    let orders = match &f.orders {
-        Orders::Listed(g) => crate::data::sentence::orders_of(g),
-        Orders::Auto => vec![],
-    };
-    let a = attrs_of(&Probe::plain(id), scene);
-    UnitSpec {
-        key: d.id.clone(),
-        def_id: d.id.clone(),
-        name: name.into(),
-        icon: d.icon.clone(),
-        row: f.row,
-        column: None,
-        max_hp: a.hp,
-        atk: a.atk,
-        def: a.def,
-        spd: a.spd,
-        ap: a.ap,
-        pp: a.pp,
-        stats: a.stats,
-        skills: skills_of(&Probe::plain(id)),
-        orders,
-        effects: vec![],
-        start_tags: vec![],
-        deploy: f.deploy,
-        entity: None,
-        damage: 0,
-        fitted: vec![],
-    }
+    crate::mech::unit::of_def(id, crate::mech::unit::Stand::new(id, name, scene.clone()))
 }
 
-/// A facility standing with the defenders (see `FixtureDef`).
-pub(crate) fn fixture_unit(f: &FacilityDef, fx: &FixtureDef) -> UnitSpec {
-    let a = attrs_of(&Probe::plain(&f.id), &Scene::bare());
-    UnitSpec {
-        key: format!("fac:{}", f.id),
-        def_id: f.id.clone(),
-        name: f.name.clone(),
-        icon: f.icon.clone(),
-        row: Row::Back,
-        column: None,
-        max_hp: a.hp,
-        atk: a.atk,
-        def: a.def,
-        spd: a.spd,
-        ap: a.ap,
-        pp: a.pp,
-        stats: a.stats,
-        skills: skills_of(&Probe::plain(&f.id)),
-        orders: vec![],
-        effects: fx
-            .effects
-            .iter()
-            .map(|e| (crate::mech::report::Source::facility(&f.id), e.clone()))
-            .collect(),
-        start_tags: vec![],
-        deploy: Deploy::Support,
-        entity: None,
-        damage: 0,
-        fitted: vec![],
-    }
+/// The building on tile `i` as a unit supporting the defenders from where it stands: its
+/// definition's fighter block (`unit::of_def`), with the wounds the building carries
+/// (`state::Fighter`). None when it cannot fight or is down.
+pub(crate) fn fixture_unit(cy: &Cycle, i: u16) -> Option<UnitSpec> {
+    use crate::mech::unit::{def_name, entering, of_def, Stand};
+    let b = cy.building_entity(i)?;
+    content().def(&b.def)?.fighter.as_ref()?;
+    let scene = Scene {
+        support: true,
+        ..Scene::bare()
+    };
+    let unit = of_def(
+        &b.def,
+        Stand::new(format!("fac:{}", b.def), def_name(&b.def), scene),
+    );
+    let hurt = b
+        .state
+        .fighter
+        .as_ref()
+        .map(|f| f.hurt())
+        .unwrap_or_default();
+    entering(&unit, &hurt)
 }
 
 /// The base defenders of a tile: HQ guard at HQ, otherwise the district militia.
@@ -468,6 +426,39 @@ mod tests {
             .allies
             .iter()
             .any(|u| u.support() && u.def_id == "watchtower"));
+        // The building carries its own wounds and brings them in; downed, it stands nowhere.
+        let tower = s.cycle.building_entity(a).unwrap().id;
+        let set = |s: &mut GameState, damage: i32, down: bool| {
+            let e = s.cycle.entities.get_mut(tower).unwrap();
+            let f = e
+                .state
+                .fighter
+                .as_mut()
+                .expect("what can fight has a fighter state");
+            f.damage = damage;
+            f.down = down;
+        };
+        let tower_unit = |s: &GameState| {
+            surge_setup(s, &calc, b, None, BattleKind::Surge)
+                .unwrap()
+                .input
+                .allies
+                .into_iter()
+                .find(|u| u.def_id == "watchtower")
+        };
+        set(&mut s, 1, false);
+        assert_eq!(tower_unit(&s).map(|u| u.damage), Some(1));
+        set(&mut s, 0, true);
+        assert!(tower_unit(&s).is_none());
+        set(&mut s, 0, false);
+        // It can fight but does not march: no lineup or garrison slot takes it.
+        let sq = s.cycle.squad_at(0).id;
+        let lineup = s.cycle.squad(sq).unwrap().lineup;
+        let to = crate::kernel::entity::Place {
+            container: lineup,
+            slot: Some(5),
+        };
+        assert!(!s.cycle.fits(tower, to));
         // Clinics hand regen to the defenders instead of standing in line.
         s.cycle.build(a, "clinic");
         let calc = economy::calc(&s);
