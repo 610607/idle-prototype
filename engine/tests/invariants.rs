@@ -8,6 +8,7 @@
 //! 5. `accepts` 和真下命令的结果一致。
 //! 6. 确定：同一种子、同一串命令走两遍，存档相同。
 //! 7–9. 实体表的查找表一致（#41）、小队没有重复队员（#43）、资源不为负（见 `structure`）。
+//! 10. 引擎接着算的潮汐表（没下命令、只过了时间）等于重新预报的。
 //!
 //! 步数和种子数用环境变量放大：`INV_SEEDS`、`INV_STEPS`（默认很小，跑 `cargo test` 不拖慢）。
 
@@ -141,6 +142,22 @@ fn walk(start: &Engine, seed: u64, steps: u64, check: bool) -> (Engine, Vec<Opti
                 }
             }
             e.advance(t + dt);
+            if check && e.state.cycle.phase == Phase::Active {
+                // 10. 接着算的预报（引擎缓存的潮汐表，没下命令时接着上一次的副本往后算）和重新
+                // 算的一样。
+                let h = e.state.cycle.pace().tide_horizon;
+                let fresh = sim::forecast(&e.state, h);
+                let kept: Vec<String> = e
+                    .tide()
+                    .iter()
+                    .map(|x| serde_json::to_string(x).unwrap())
+                    .collect();
+                let fresh: Vec<String> = fresh
+                    .iter()
+                    .map(|x| serde_json::to_string(x).unwrap())
+                    .collect();
+                assert_eq!(kept, fresh, "接着算的预报和重新算的不一样：{at} dt={dt}");
+            }
             log.push(None);
         }
     }

@@ -20,7 +20,9 @@ use serde::Serialize;
 
 struct TideCache {
     key: (u64, u32, i64),
-    entries: Vec<TideEntry>,
+    /// The forecast with the copy that made it: while the game takes no command and only time
+    /// passes, the next one goes on from it (`sim::tide_on`).
+    run: Option<sim::TideRun>,
 }
 
 struct LapsCache {
@@ -533,15 +535,17 @@ impl Engine {
     pub fn tide(&mut self) -> &[TideEntry] {
         let key = self.tide_key();
         if self.state.cycle.phase != Phase::Active {
+            self.tide = Some(TideCache { key, run: None });
+        } else if self.tide.as_ref().map(|c| c.key) != Some(key) {
+            let prev = self.tide.take().and_then(|c| c.run);
+            let run = sim::tide_on(&self.state, prev);
             self.tide = Some(TideCache {
                 key,
-                entries: vec![],
+                run: Some(run),
             });
-        } else if self.tide.as_ref().map(|c| c.key) != Some(key) {
-            let entries = sim::forecast(&self.state, self.state.cycle.pace().tide_horizon);
-            self.tide = Some(TideCache { key, entries });
         }
-        &self.tide.as_ref().unwrap().entries
+        let c = self.tide.as_ref().unwrap();
+        c.run.as_ref().map_or(&[], |r| &r.entries)
     }
 
     /// Every squad's standing route run ahead (`preview::laps`), kept while nothing moved.

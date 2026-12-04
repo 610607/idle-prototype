@@ -59,7 +59,7 @@ pub fn refresh_after(state: &mut GameState, _cmd: &crate::mech::intent::Command)
 /// Fire every entry whose condition holds, in order, until nothing more fires (a gift can make a
 /// later condition true). Called after each accepted command and each instant of the timeline.
 pub fn refresh(state: &mut GameState) {
-    if state.tide_log.is_some() || state.cycle.script.is_none() {
+    if state.cycle.script.is_none() {
         return;
     }
     let Some(map) = map_of(state) else { return };
