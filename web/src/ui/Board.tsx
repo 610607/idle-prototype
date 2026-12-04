@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { SurgeDirection, Tag, TileView, View } from '../types';
@@ -833,57 +833,37 @@ export function Board() {
     const s = token ?? slab(look);
     if (dlens && s) districtGround.push({ tile: x, base: token && seal ? seal : look.base, cx, cy });
     const hidden = hiddenTile(x);
+    // 四条边上哪几条要描（街区外沿、己方边界、看着的街区），算好了交给格子；格子只在这些变了时重画。
+    const sides = (keep: (n: TileView | undefined) => boolean) =>
+      (['se', 'sw', 'nw', 'ne'] as const).filter((side) => !keep(neighbour(tiles, x.i, side))).join(',');
     ground.push(
-      // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
-      <g key={x.i} data-tile={x.i} data-label={x.ref.name} data-seat={`${cx},${cy}`} data-seal={token ? seal : undefined}>
-        {s ? <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} /> : null}
-        {view.threat && x.owned && x.border && !x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'stripe' }} color="--rust" opacity={dlens ? 0.62 : 0.45} /> : null}
-        {x.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
-        {/* district outer perimeter in a richer stroke of its main colour; non-district HQ keeps its brass frontier */}
-        {x.owned && dHex
-          ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
-              const n = neighbour(tiles, x.i, side);
-              return n?.owned && n.district === x.district ? null : (
-                <Diamond key={'de' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color={shadeHex(dHex, 0.92)} opacity={dlens ? 1 : 0.85} />
-              );
-            })
-          : x.owned
-            ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
-                const n = neighbour(tiles, x.i, side);
-                return n?.owned ? null : <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />;
-              })
-            : null}
-        {/* picked district (in the district lens or when its sheet is open): bone-white outer outline
-            round the whole district, the tiles we do not hold yet included */}
-        {district !== null && x.district === district
-          ? (['se', 'sw', 'nw', 'ne'] as const).map((side) => {
-              const n = neighbour(tiles, x.i, side);
-              return n?.district === district ? null : <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />;
-            })
-          : null}
-        {held.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
-        {view.goal?.stalled && view.goal.tile === x.i ? (
-          <g pointerEvents="none" data-goal-tile>
-            <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3 }} color="--hazard-lit" className="pulse" />
-          </g>
-        ) : null}
-        {x.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
-        {hover === x.i && !hidden ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
-        {/* while planning: the station selected on the route strip, lit under the route's ring */}
-        {plan && plan.sel === x.i && onRoute.has(x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.7} /> : null}
-        {(plan ? plan.sel === x.i && onRoute.has(x.i) : selectedTile === x.i) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
-        {focusTile === x.i ? (
-          <g key={'fly' + flySeq} pointerEvents="none">
-            <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--ink" opacity={0.22} className="pulse" />
-            <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--ink" className="pulse" />
-          </g>
-        ) : null}
-        {flashes.get(x.i) === 'claim' ? (
-          <g pointerEvents="none">
-            <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard" className="fx-claim" />
-          </g>
-        ) : null}
-      </g>,
+      <GroundTile
+        key={x.i}
+        i={x.i}
+        label={x.ref.name}
+        cx={cx}
+        cy={cy}
+        seal={token ? seal : undefined}
+        slabUrl={s?.url}
+        slabX={s ? cx + s.dx : 0}
+        slabY={s ? cy + s.dy : 0}
+        slabW={s?.w ?? 0}
+        slabH={s?.h ?? 0}
+        stripe={!!view.threat && x.owned && !!x.border && !x.alert}
+        alert={!!x.alert}
+        dlens={dlens}
+        edges={x.owned && dHex ? sides((n) => !!n?.owned && n.district === x.district) : x.owned ? sides((n) => !!n?.owned) : null}
+        edgeHex={x.owned && dHex ? shadeHex(dHex, 0.92) : undefined}
+        picked={district !== null && x.district === district ? sides((n) => n?.district === district) : null}
+        held={held.has(x.i)}
+        goal={!!view.goal?.stalled && view.goal.tile === x.i}
+        claimable={!!x.claimable}
+        hover={hover === x.i && !hidden}
+        planLit={!!plan && plan.sel === x.i && onRoute.has(x.i)}
+        ring={plan ? plan.sel === x.i && onRoute.has(x.i) : selectedTile === x.i}
+        fly={focusTile === x.i ? flySeq : null}
+        claimFlash={flashes.get(x.i) === 'claim'}
+      />,
     );
     const tide = nextTide.get(x.i);
     const soon = x.next_surge !== undefined && x.next_surge - now < 1800;
@@ -891,54 +871,29 @@ export function Board() {
     const faded = lens && ((piece?.kind === 'building' && x.terrain !== 'hq') || (piece?.kind === 'enemy' && !onRoute.has(x.i)));
     const veil = veiled.has(x.i);
     standing.push(
-      <g key={x.i} pointerEvents="none" className={veil ? 'veiled' : undefined} data-piece={x.i}>
-        {piece?.kind === 'building' && !token ? <BuildingPiece icon={piece.icon} cx={cx} cy={cy} opacity={veil ? 0.28 : faded ? 0.4 : undefined} /> : null}
-        {piece?.kind === 'enemy' ? <EnemyPiece icon={piece.icon} bust={piece.bust} cx={cx} cy={cy} opacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined} /> : null}
-        {piece?.kind === 'mark' ? (
-          <g opacity={veil ? 0.35 : undefined}>
-            <MarkPiece icon={piece.icon} cx={cx} cy={cy} color={x.terrain === 'special' ? COL.hazard : COL.rift} />
-          </g>
-        ) : null}
-        {/* wardenship: progress toward claim on unowned tiles, stability on owned ones, at the tile's front */}
-        {x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq' && (x.owned || x.warden > 0) ? (
-          <g>
-            <rect x={cx - 9} y={cy + 7} width={18} height={4} fill={COL.sunk} />
-            <rect
-              className={'warden' + (flashes.get(x.i) === 'warden' ? ' up' : '')}
-              x={cx - 8}
-              y={cy + 8}
-              style={{ width: Math.round((16 * Math.max(0, Math.min(100, x.warden))) / 100) }}
-              height={2}
-              fill={x.owned ? (x.warden <= 25 ? COL.bad : COL.ink2) : COL.good}
-            />
-          </g>
-        ) : null}
-        {/* building level: one square per level the building has, lit up to where it stands, at the left corner */}
-        {x.upgrade && x.upgrade.max > 1 && !x.alert
-          ? Array.from({ length: x.upgrade.max }, (_, k) => (
-              <rect key={'lv' + k} x={cx - 19 + k * 4} y={cy - 1} width={3} height={3} fill={k < x.upgrade!.level ? COL.good : COL.sunk} stroke={COL.sunk} strokeWidth={0.75} />
-            ))
-          : null}
-        {/* next surge: a pennant on the back corner, red when it is predicted lost */}
-        {tide && !x.alert && (!tide.held || soon) ? <Pennant cx={cx} cy={cy - SY + 4} color={tide.held ? COL.ink3 : COL.bad} /> : null}
-        {/* 原位留着: its building marches with a squad, the plot kept for it (a dashed footprint) */}
-        {x.kept_for !== undefined ? (
-          <rect className="kept-plot" x={cx - 8} y={cy - 9} width={16} height={9} fill="none" stroke={COL.hazard} strokeWidth={1.5} strokeDasharray="3 2" />
-        ) : null}
-        {x.garrison !== undefined ? (
-          <g>
-            <rect x={cx + 14} y={cy - 11} width={1} height={9} fill={COL.ink} />
-            <rect x={cx + 15} y={cy - 11} width={5} height={3} fill={COL.hazard} />
-          </g>
-        ) : null}
-        {x.alert ? (
-          <g className="pulse">
-            <rect x={cx + 8} y={cy - 26} width={7} height={9} fill={COL.bad} stroke={COL.sunk} strokeWidth={1} />
-            <rect x={cx + 11} y={cy - 24} width={1.5} height={4} fill={COL.ink} />
-            <rect x={cx + 11} y={cy - 19} width={1.5} height={1.5} fill={COL.ink} />
-          </g>
-        ) : null}
-      </g>,
+      <StandingTile
+        key={x.i}
+        i={x.i}
+        cx={cx}
+        cy={cy}
+        veil={veil}
+        building={piece?.kind === 'building' && !token ? piece.icon : undefined}
+        buildingOpacity={veil ? 0.28 : faded ? 0.4 : undefined}
+        enemy={piece?.kind === 'enemy' ? piece.icon : undefined}
+        bust={piece?.kind === 'enemy' ? piece.bust : undefined}
+        enemyOpacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined}
+        mark={piece?.kind === 'mark' ? piece.icon : undefined}
+        markColor={x.terrain === 'special' ? COL.hazard : COL.rift}
+        warden={x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq' && (x.owned || x.warden > 0) ? x.warden : null}
+        owned={x.owned}
+        wardenUp={flashes.get(x.i) === 'warden'}
+        level={x.upgrade && x.upgrade.max > 1 && !x.alert ? x.upgrade.level : null}
+        levels={x.upgrade?.max ?? 0}
+        pennant={tide && !x.alert && (!tide.held || soon) ? (tide.held ? COL.ink3 : COL.bad) : null}
+        kept={x.kept_for !== undefined}
+        garrison={x.garrison !== undefined}
+        alert={!!x.alert}
+      />,
     );
   }
 
@@ -1188,6 +1143,155 @@ function SelCaret({ cx, cy }: { cx: number; cy: number }) {
 }
 
 /** A small pixel pennant (a stair triangle) hanging from (cx, cy). */
+/** 一格的地面：底板和地面上的描边、标记。只看这些参数（在棋盘的循环里算好），参数不变不重画。 */
+const GroundTile = memo(function GroundTile(p: {
+  i: number;
+  label: string;
+  cx: number;
+  cy: number;
+  seal: string | undefined;
+  slabUrl: string | undefined;
+  slabX: number;
+  slabY: number;
+  slabW: number;
+  slabH: number;
+  stripe: boolean;
+  alert: boolean;
+  dlens: boolean;
+  /** 要描的边（逗号隔开）；街区格用街区色（edgeHex），别的己方格用警戒黄。 */
+  edges: string | null;
+  edgeHex: string | undefined;
+  picked: string | null;
+  held: boolean;
+  goal: boolean;
+  claimable: boolean;
+  hover: boolean;
+  planLit: boolean;
+  ring: boolean;
+  /** 镜头飞过来的这一格：第几次飞（换一次重播一次脉冲）。 */
+  fly: number | null;
+  claimFlash: boolean;
+}) {
+  const { cx, cy } = p;
+  const list = (v: string | null) => (v ? (v.split(',') as ('se' | 'sw' | 'nw' | 'ne')[]) : []);
+  return (
+    // data-tile / data-seat: where the audit (web/audit/) clicks to check a tap picks this tile.
+    <g data-tile={p.i} data-label={p.label} data-seat={`${cx},${cy}`} data-seal={p.seal}>
+      {p.slabUrl ? <Px url={p.slabUrl} x={p.slabX} y={p.slabY} w={p.slabW} h={p.slabH} /> : null}
+      {p.stripe ? <Diamond cx={cx} cy={cy} cut={{ kind: 'stripe' }} color="--rust" opacity={p.dlens ? 0.62 : 0.45} /> : null}
+      {p.alert ? <Diamond cx={cx} cy={cy} cut={{ kind: 'hatch' }} color="--bad" opacity={0.55} /> : null}
+      {/* district outer perimeter in a richer stroke of its main colour; non-district HQ keeps its brass frontier */}
+      {p.edges !== null
+        ? p.edgeHex !== undefined
+          ? list(p.edges).map((side) => <Diamond key={'de' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color={p.edgeHex!} opacity={p.dlens ? 1 : 0.85} />)
+          : list(p.edges).map((side) => <Diamond key={side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--hazard" />)
+        : null}
+      {/* picked district (in the district lens or when its sheet is open): bone-white outer outline
+          round the whole district, the tiles we do not hold yet included */}
+      {p.picked !== null ? list(p.picked).map((side) => <Diamond key={'ds' + side} cx={cx} cy={cy} cut={{ kind: 'edge', side }} color="--ink" />) : null}
+      {p.held ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3, dash: 4 }} color="--seal" /> : null}
+      {p.goal ? (
+        <g pointerEvents="none" data-goal-tile>
+          <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 3 }} color="--hazard-lit" className="pulse" />
+        </g>
+      ) : null}
+      {p.claimable ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--good" className="pulse" /> : null}
+      {p.hover ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--ink" opacity={0.7} /> : null}
+      {/* while planning: the station selected on the route strip, lit under the route's ring */}
+      {p.planLit ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard-lit" opacity={0.7} /> : null}
+      {p.ring ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
+      {p.fly !== null ? (
+        <g key={'fly' + p.fly} pointerEvents="none">
+          <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--ink" opacity={0.22} className="pulse" />
+          <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--ink" className="pulse" />
+        </g>
+      ) : null}
+      {p.claimFlash ? (
+        <g pointerEvents="none">
+          <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--hazard" className="fx-claim" />
+        </g>
+      ) : null}
+    </g>
+  );
+});
+
+/** 一格上立着的东西：建筑、敌人、标记，和它脚边的读数。参数不变不重画。 */
+const StandingTile = memo(function StandingTile(p: {
+  i: number;
+  cx: number;
+  cy: number;
+  veil: boolean;
+  building: string | undefined;
+  buildingOpacity: number | undefined;
+  enemy: string | undefined;
+  bust: string | undefined;
+  enemyOpacity: number | undefined;
+  mark: string | undefined;
+  markColor: string;
+  /** 守望进度（没有就是 null）。 */
+  warden: number | null;
+  owned: boolean;
+  wardenUp: boolean;
+  /** 建筑等级（不画就是 null），levels 是最高级。 */
+  level: number | null;
+  levels: number;
+  /** 下一次来潮的小旗颜色（不插旗就是 null）。 */
+  pennant: string | null;
+  kept: boolean;
+  garrison: boolean;
+  alert: boolean;
+}) {
+  const { cx, cy } = p;
+  return (
+    <g pointerEvents="none" className={p.veil ? 'veiled' : undefined} data-piece={p.i}>
+      {p.building !== undefined ? <BuildingPiece icon={p.building} cx={cx} cy={cy} opacity={p.buildingOpacity} /> : null}
+      {p.enemy !== undefined ? <EnemyPiece icon={p.enemy} bust={p.bust} cx={cx} cy={cy} opacity={p.enemyOpacity} /> : null}
+      {p.mark !== undefined ? (
+        <g opacity={p.veil ? 0.35 : undefined}>
+          <MarkPiece icon={p.mark} cx={cx} cy={cy} color={p.markColor} />
+        </g>
+      ) : null}
+      {/* wardenship: progress toward claim on unowned tiles, stability on owned ones, at the tile's front */}
+      {p.warden !== null ? (
+        <g>
+          <rect x={cx - 9} y={cy + 7} width={18} height={4} fill={COL.sunk} />
+          <rect
+            className={'warden' + (p.wardenUp ? ' up' : '')}
+            x={cx - 8}
+            y={cy + 8}
+            style={{ width: Math.round((16 * Math.max(0, Math.min(100, p.warden))) / 100) }}
+            height={2}
+            fill={p.owned ? (p.warden <= 25 ? COL.bad : COL.ink2) : COL.good}
+          />
+        </g>
+      ) : null}
+      {/* building level: one square per level the building has, lit up to where it stands, at the left corner */}
+      {p.level !== null
+        ? Array.from({ length: p.levels }, (_, k) => (
+            <rect key={'lv' + k} x={cx - 19 + k * 4} y={cy - 1} width={3} height={3} fill={k < p.level! ? COL.good : COL.sunk} stroke={COL.sunk} strokeWidth={0.75} />
+          ))
+        : null}
+      {/* next surge: a pennant on the back corner, red when it is predicted lost */}
+      {p.pennant !== null ? <Pennant cx={cx} cy={cy - SY + 4} color={p.pennant} /> : null}
+      {/* 原位留着: its building marches with a squad, the plot kept for it (a dashed footprint) */}
+      {p.kept ? <rect className="kept-plot" x={cx - 8} y={cy - 9} width={16} height={9} fill="none" stroke={COL.hazard} strokeWidth={1.5} strokeDasharray="3 2" /> : null}
+      {p.garrison ? (
+        <g>
+          <rect x={cx + 14} y={cy - 11} width={1} height={9} fill={COL.ink} />
+          <rect x={cx + 15} y={cy - 11} width={5} height={3} fill={COL.hazard} />
+        </g>
+      ) : null}
+      {p.alert ? (
+        <g className="pulse">
+          <rect x={cx + 8} y={cy - 26} width={7} height={9} fill={COL.bad} stroke={COL.sunk} strokeWidth={1} />
+          <rect x={cx + 11} y={cy - 24} width={1.5} height={4} fill={COL.ink} />
+          <rect x={cx + 11} y={cy - 19} width={1.5} height={1.5} fill={COL.ink} />
+        </g>
+      ) : null}
+    </g>
+  );
+});
+
 function Pennant({ cx, cy, color }: { cx: number; cy: number; color: string }) {
   return (
     <g>
