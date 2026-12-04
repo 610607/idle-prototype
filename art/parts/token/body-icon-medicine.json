@@ -1,0 +1,52 @@
+{
+  "note": "药品：一支玻璃药瓶，铜盖，瓶里红药水",
+  "shapes": [
+    {
+      "cylinder": [
+        0,
+        1,
+        0
+      ],
+      "r": 3.3,
+      "h": 4,
+      "round": 1,
+      "mat": "glass"
+    },
+    {
+      "cylinder": [
+        0,
+        2.6,
+        0
+      ],
+      "r": 3.4,
+      "h": 2.4,
+      "round": 1,
+      "mat": "cloth-wine",
+      "on": [
+        "glass"
+      ],
+      "op": "paint"
+    },
+    {
+      "cylinder": [
+        0,
+        -4.2,
+        0
+      ],
+      "r": 1.8,
+      "h": 1.4,
+      "mat": "glass"
+    },
+    {
+      "cylinder": [
+        0,
+        -6,
+        0
+      ],
+      "r": 2.2,
+      "h": 0.9,
+      "round": 0.3,
+      "mat": "brass"
+    }
+  ]
+}

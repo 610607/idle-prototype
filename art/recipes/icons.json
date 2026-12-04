@@ -1,0 +1,76 @@
+{
+  "defaults": {
+    "size": 16,
+    "rig": "token",
+    "yaw": 18,
+    "pitch": 24
+  },
+  "items": [
+    {
+      "id": "icon-shock",
+      "parts": [
+        "body-icon-shock"
+      ]
+    },
+    {
+      "id": "icon-mark",
+      "parts": [
+        "body-icon-mark"
+      ]
+    },
+    {
+      "id": "icon-overload",
+      "parts": [
+        "body-icon-overload"
+      ]
+    },
+    {
+      "id": "icon-erosion",
+      "parts": [
+        "body-icon-erosion"
+      ]
+    },
+    {
+      "id": "icon-shield",
+      "parts": [
+        "body-icon-shield"
+      ]
+    },
+    {
+      "id": "icon-fortify",
+      "parts": [
+        "body-icon-fortify"
+      ]
+    },
+    {
+      "id": "icon-scrap",
+      "parts": [
+        "body-icon-scrap"
+      ]
+    },
+    {
+      "id": "icon-parts",
+      "parts": [
+        "body-icon-parts"
+      ]
+    },
+    {
+      "id": "icon-intel",
+      "parts": [
+        "body-icon-intel"
+      ]
+    },
+    {
+      "id": "icon-crystal",
+      "parts": [
+        "body-icon-crystal"
+      ]
+    },
+    {
+      "id": "icon-medicine",
+      "parts": [
+        "body-icon-medicine"
+      ]
+    }
+  ]
+}
