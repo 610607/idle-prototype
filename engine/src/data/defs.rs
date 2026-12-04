@@ -21,6 +21,8 @@ use std::collections::BTreeMap;
 pub mod cat {
     /// 队员（职业）。
     pub const OPERATIVE: &str = "operative";
+    /// 可行进：能进小队的队列、格子的驻守槽（自己带的，或从下面传上来的，`carry::admitted`）。
+    pub const MOBILE: &str = "mobile";
     pub const ENEMY: &str = "enemy";
     pub const FACILITY: &str = "facility";
     pub const EQUIPMENT: &str = "equipment";
@@ -33,17 +35,6 @@ pub mod cat {
     pub const MILITIA: &str = "militia";
 }
 
-/// 出战方式。
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum Deploy {
-    /// 上场：占位置、能被选中、有回合。
-    #[default]
-    Field,
-    /// 支援：不占位置、不能被选中、没有回合，只用被动技能（守城建筑）。
-    Support,
-}
-
 /// 默认指令（战术规则）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,7 +45,8 @@ pub enum Orders {
     Auto,
 }
 
-/// 可出战：基础数值、默认指令、出战方式。技能在定义的技能槽里（[`EntityDef::skills`]）。
+/// 可出战：基础数值、默认指令。技能在定义的技能槽里（[`EntityDef::skills`]）。上场还是支援不写在
+/// 这里：由拼战场的一方按它从哪个容器来定（`mech::report::Deploy`）。
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FighterDef {
     pub row: Row,
@@ -63,8 +55,6 @@ pub struct FighterDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atk_stat: Option<Stat>,
     pub orders: Orders,
-    #[serde(default)]
-    pub deploy: Deploy,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub start_tags: Vec<(Tag, i32)>,
     /// 生命和攻击另有来处的守军（民兵、总部守卫）。
@@ -547,7 +537,11 @@ fn tags(list: &[&str]) -> Vec<String> {
 
 /// `reactive` tells a skill that triggers on its own from one used on orders (by skill id).
 pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
-    let mut d = EntityDef::new(&c.id, &c.icon, tags(&[cat::OPERATIVE, &c.side]));
+    let mut d = EntityDef::new(
+        &c.id,
+        &c.icon,
+        tags(&[cat::OPERATIVE, &c.side, cat::MOBILE]),
+    );
     for t in &c.tags {
         if !d.has_tag(t) {
             d.tags.push(t.clone());
@@ -559,7 +553,6 @@ pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
         base: c.base.clone(),
         atk_stat: Some(c.atk_stat),
         orders: Orders::Listed(c.gambits.clone()),
-        deploy: Deploy::Field,
         start_tags: vec![],
         backing: None,
         kin: None,
@@ -578,7 +571,6 @@ pub fn of_enemy(e: &EnemyDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
         base: e.base.clone(),
         atk_stat: None,
         orders: Orders::Auto,
-        deploy: Deploy::Field,
         start_tags: e.start_tags.clone(),
         backing: None,
         kin: e.kin.as_ref().map(|k| KinRules {
@@ -603,7 +595,6 @@ pub fn of_defender(m: &DefenderDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
         base: m.base.clone(),
         atk_stat: None,
         orders: Orders::Listed(m.gambits.clone()),
-        deploy: Deploy::Field,
         start_tags: vec![],
         backing: Some(m.backing),
         kin: None,
@@ -644,7 +635,6 @@ pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
             },
             atk_stat: None,
             orders: Orders::Listed(vec![]),
-            deploy: Deploy::Support,
             start_tags: vec![],
             backing: None,
             kin: None,

@@ -224,14 +224,15 @@ pub fn defenders(
     }
     let mut seen: Vec<&str> = Vec::new();
     for (i, f) in working_near(state, calc, tile) {
-        if f.fixture.is_none() {
-            continue;
-        }
         if board::manhattan(i, tile) > f.radius || seen.contains(&f.id.as_str()) {
             continue;
         }
+        // What can fight among the buildings in range supports from where it stands; one that
+        // is down stands nowhere, and the next of its kind in range may.
+        let Some(unit) = defense::fixture_unit(cy, i) else {
+            continue;
+        };
         seen.push(&f.id);
-        let unit = defense::fixture_unit(f);
         if !unit.skills.is_empty() || !unit.effects.is_empty() {
             line.push(unit);
         }

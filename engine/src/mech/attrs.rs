@@ -19,7 +19,7 @@
 //! very same stage 6 and 7 modifiers to units that are already built, through [`put`].
 
 use crate::data::defs::Gift;
-use crate::data::defs::{cat, Backing, Deploy, EntityDef};
+use crate::data::defs::{cat, Backing, EntityDef};
 use crate::data::sentence::{Modifier, Outcome, Sentence};
 use crate::data::{balance, content, ArmoryTarget, Stat, StatRole};
 use crate::kernel::entity::{ContainerId, Store};
@@ -182,6 +182,9 @@ pub struct Scene<'a> {
     pub given: Option<&'a [&'a Sentence]>,
     /// The faction's 军械 (stage 7). `None`: not asked for.
     pub armory: Option<&'a Levels>,
+    /// It stands where it only supports (a building in the defended range): it keeps the numbers
+    /// it was built with, nothing from the host container or the faction.
+    pub support: bool,
 }
 
 impl Scene<'_> {
@@ -289,7 +292,7 @@ pub fn host(given: &[&Sentence]) -> Vec<Mod> {
 /// along as effects, with where they come from; stacks become start tags.
 pub fn hand_down(store: &Store<State>, input: &mut BattleInput, home: ContainerId) {
     for u in input.allies.iter_mut() {
-        let got = carry::from_above_at(store, u.entity, &u.def_id, home);
+        let got = carry::from_above_at(store, u.entity, &u.def_id, home, !u.support());
         hand(store, u, &got);
     }
 }
@@ -343,7 +346,7 @@ pub fn faction(levels: &Levels, def: &str) -> Vec<Mod> {
 pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
     let d = probe.entity();
     let f = d.fighter();
-    let support = f.deploy == Deploy::Support;
+    let support = scene.support;
     // 1. Definition.
     let mut a = Attrs {
         hp: f.base.hp,

@@ -16,7 +16,7 @@
 //! `Tile::district`, `Tile::owned`, `District::tiles`) and the cycle's lists are not
 //! (`tests/layers.rs` checks the clients and the evaluation kit).
 
-use crate::data::defs::{cat, Deploy};
+use crate::data::defs::cat;
 use crate::data::{balance, content, hooks, Row, Tag};
 use crate::kernel::entity::{
     Container, ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE,
@@ -274,13 +274,17 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
     let fitting = |cat: &str| {
         def.is_some_and(|d| d.fitting.is_some()) && crate::mech::carry::admitted(store, e.id, cat)
     };
+    // What can fight and marches (its own category, or given it from below: a tower on a
+    // carriage) stands in a lineup or on a garrison.
+    let marches = || {
+        def.is_some_and(|d| d.fighter.is_some())
+            && crate::mech::carry::admitted(store, e.id, cat::MOBILE)
+    };
     match c.role {
         // The bench and the candidate pool take people.
         role::BENCH | role::POOL => e.state.persona.is_some(),
-        // A squad's lineup takes what fights on the field.
-        role::LINEUP => def
-            .and_then(|d| d.fighter.as_ref())
-            .is_some_and(|f| f.deploy == Deploy::Field),
+        // A squad's lineup takes what can fight and march.
+        role::LINEUP => marches(),
         // An equipment slot takes what fits that slot on a host of its owner's category.
         role::GEAR => c.owner.is_some_and(|owner| gear_fits(store, e, owner)),
         // A territory takes ground.
@@ -293,10 +297,8 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
         role::SITE | role::DEPOT => def
             .and_then(|d| d.placeable.as_ref())
             .is_some_and(|p| p.slot == cat::BUILDING),
-        // A tile's garrison slot takes what fights on the field.
-        role::GUARD => def
-            .and_then(|d| d.fighter.as_ref())
-            .is_some_and(|f| f.deploy == Deploy::Field),
+        // A tile's garrison slot too.
+        role::GUARD => marches(),
         _ => false,
     }
 }
@@ -486,6 +488,11 @@ impl Cycle {
             Some(e) => Built::of(self.def_of(e)),
             None => Built::Empty,
         }
+    }
+
+    /// The building in use on tile `i`, as an entity (with its fighter state, when it can fight).
+    pub fn building_entity(&self, i: u16) -> Option<&Operative> {
+        self.entities.get(self.in_site(i, IN_USE)?)
     }
 
     /// The building entity at position `k` of a tile's building slots.
@@ -1443,11 +1450,21 @@ impl Cycle {
 
     // ---- instances (B3): items and doctrines are entities ----
 
-    /// Make an instance of definition `def` (an item, a doctrine): an entity with no blocks, numbered
-    /// from the high range. It is nowhere until the caller files it.
+    /// Make an instance of definition `def` (an item, a doctrine, a building): an entity with no
+    /// state but a fighter state when its definition can fight, numbered from the high range. It is
+    /// nowhere until the caller files it.
     pub fn instance(&mut self, def: &str) -> EntityId {
         let id = self.entities.alloc_high();
-        self.entities.insert(Entity::new(id, def, State::default()));
+        // What can fight carries its wounds (`state::Fighter`), whatever it is.
+        let fighter = content()
+            .def(def)
+            .and_then(|d| d.fighter.as_ref())
+            .map(|_| crate::mech::state::Fighter::default());
+        let state = State {
+            fighter,
+            ..State::default()
+        };
+        self.entities.insert(Entity::new(id, def, state));
         id
     }
 

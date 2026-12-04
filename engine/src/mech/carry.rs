@@ -224,16 +224,26 @@ fn from_below(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>
 /// `from` 层），`d` 在范围里，限定也对得上。先近后远。
 fn from_above(store: &Store<State>, id: EntityId, out: &mut Vec<Carried<'static>>) {
     let at = store.get(id).and_then(|e| e.at).map(|p| p.container);
-    above(store, Some(id), def_of(store, id), at, out);
+    let field = at.is_some_and(|c| on_field(store, c));
+    above(store, Some(id), def_of(store, id), at, field, out);
+}
+
+/// Whether something in container `c` stands on the field when it fights: anywhere but a tile's
+/// building slots and the depot, where what can fight only supports (`report::Deploy`).
+fn on_field(store: &Store<State>, c: ContainerId) -> bool {
+    store
+        .container(c)
+        .is_none_or(|c| !matches!(c.role, role::SITE | role::DEPOT))
 }
 
 /// [`from_above`] for something of definition `me` standing in container `at` (`id`: the entity,
-/// when it is one; a source never gives to itself).
+/// when it is one; a source never gives to itself), on the field or only supporting (`field`).
 fn above(
     store: &Store<State>,
     id: Option<EntityId>,
     me: Option<&EntityDef>,
     at: Option<ContainerId>,
+    field: bool,
     out: &mut Vec<Carried<'static>>,
 ) {
     let Some(max_from) = reach().down_from else {
@@ -276,10 +286,7 @@ fn above(
                         .with
                         .as_deref()
                         .is_none_or(|t| me.is_some_and(|m| m.has_tag(t)))
-                    && (!dn.fighters
-                        || me
-                            .and_then(|m| m.fighter.as_ref())
-                            .is_some_and(|f| f.deploy == crate::data::defs::Deploy::Field));
+                    && (!dn.fighters || field && me.is_some_and(|m| m.fighter.is_some()));
                 if fits {
                     out.push(Carried {
                         gift: &g.give,
@@ -295,15 +302,16 @@ fn above(
 /// What `id` (or, for a unit that is nobody outside a battle, something of definition `def`) gets
 /// from above when it stands in container `at` — where it is, or where it is measured as if it
 /// stood (the militia and the HQ guard stand for the tile they defend; `medic::max_hp` is “in a
-/// route fight”).
+/// route fight”) — on the field or only supporting (`field`: the battle's side says which).
 pub fn from_above_at(
     store: &Store<State>,
     id: Option<EntityId>,
     def: &str,
     at: ContainerId,
+    field: bool,
 ) -> Vec<Carried<'static>> {
     let mut out = Vec::new();
-    above(store, id, content().def(def), Some(at), &mut out);
+    above(store, id, content().def(def), Some(at), field, &mut out);
     once(out)
 }
 

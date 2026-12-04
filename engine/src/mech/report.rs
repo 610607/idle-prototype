@@ -2,7 +2,6 @@
 //! 战报和出征的输入，所以这些类型放在局面组（docs/design-v2-decouple.md 第 1 步），战斗模拟
 //! 本身留在 `mech::battle`。
 
-use crate::data::defs::Deploy;
 use crate::data::sentence::{Order, Sentence};
 use crate::data::{balance, content, Row, Stacks, Tag};
 use crate::kernel::entity::EntityId;
@@ -23,6 +22,18 @@ impl Side {
             Side::Enemy => Side::Ally,
         }
     }
+}
+
+/// 出战方式：拼战场的一方按它从哪个容器来定（队列、驻守槽、民兵和敌人上场；守城范围里的建筑
+/// 支援），定义上不写。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Deploy {
+    /// 上场：占位置、能被选中、有回合。
+    #[default]
+    Field,
+    /// 支援：不占位置、不能被选中、没有回合，只用被动技能（守城建筑）。
+    Support,
 }
 
 /// Everything the battle needs to know about one combatant.
@@ -60,10 +71,10 @@ pub struct UnitSpec {
     /// Combat-relevant effects from traits and equipment, with the id of their source.
     pub effects: Vec<(Source, Sentence)>,
     pub start_tags: Vec<(Tag, i32)>,
-    /// How the unit stands in the fight (`FighterDef::deploy`). A supporting unit (a facility
-    /// standing with the defenders) cannot be targeted, has no turn of its own and never counts
-    /// toward a side being alive; it only reacts (PP skills) and lends its rule changes to its
-    /// side.
+    /// How the unit stands in the fight (set by whoever puts the field together, by where it comes
+    /// from). A supporting unit (a building standing with the defenders) cannot be targeted, has
+    /// no turn of its own and never counts toward a side being alive; it only reacts (PP skills)
+    /// and lends its rule changes to its side.
     #[serde(default)]
     pub deploy: Deploy,
     /// HP missing when the battle starts (an operative's carried wounds, `mech::medic`): the unit

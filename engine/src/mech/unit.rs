@@ -2,7 +2,8 @@
 //!
 //! - 有人物块的（队员）：人物块里的九项属性、特质、战术规则，加上槽里装着的东西（[`person`]）；
 //! - 其余的（敌人、民兵、总部守卫、守城建筑，以后随队的建筑）：只看定义的可出战块——排、基础
-//!   数值、默认指令、开场标签、出战方式——数值按它站的场景过属性流水线（[`of_def`]）。
+//!   数值、默认指令、开场标签——数值按它站的场景过属性流水线（[`of_def`]）；上场还是支援由场景
+//!   说（`Scene::support`，拼战场的一方按它从哪个容器来定）。
 //!
 //! 站在哪（排、列、槽里带着谁）由 [`fielded`] 按实体所在的容器补上，带着的伤由 [`entering`]
 //! 补上。代码不问“这是哪一种东西”，只问有没有人物块、可出战块。
@@ -15,7 +16,7 @@ use crate::l10n;
 use crate::mech::attrs::{attrs_of, skills_of, Scene};
 use crate::mech::carry::Rig;
 use crate::mech::operative::{effects_with, probe_with, tactic_slots};
-use crate::mech::report::{Source, UnitSpec};
+use crate::mech::report::{Deploy, Source, UnitSpec};
 use crate::mech::state::{Cycle, Hurt, Operative};
 
 /// 一个没有人物块的单位站在哪：报告里的标签（`key`）、显示的名字、算数值用的场景，以及它是
@@ -122,8 +123,9 @@ fn auto_orders(skills: &[String]) -> Vec<Order> {
 }
 
 /// A unit straight from a definition that can fight, with no person behind it: its fighter block
-/// (row, default orders, opening tags, how it stands), its own sentences, its skills, and the
-/// numbers the attribute pipeline gives it where it stands (`stand.scene`).
+/// (row, default orders, opening tags), its own sentences, its skills, and the numbers the
+/// attribute pipeline gives it where it stands (`stand.scene`, which also says whether it takes
+/// the field or only supports).
 pub fn of_def(id: &str, stand: Stand) -> UnitSpec {
     let d = def(id);
     let f = d.fighter();
@@ -153,7 +155,11 @@ pub fn of_def(id: &str, stand: Stand) -> UnitSpec {
         orders,
         effects: sources(d).zip(d.effects.iter().cloned()).collect(),
         start_tags: f.start_tags.clone(),
-        deploy: f.deploy,
+        deploy: if stand.scene.support {
+            Deploy::Support
+        } else {
+            Deploy::Field
+        },
         damage: 0,
         fitted: vec![],
     }
@@ -197,7 +203,7 @@ pub fn person_with(op: &Operative, below: Vec<Rig>) -> UnitSpec {
             .map(|(s, e)| (s.into(), e))
             .collect(),
         start_tags: vec![],
-        deploy: f.deploy,
+        deploy: Deploy::Field,
         damage: 0,
         fitted: vec![],
     }

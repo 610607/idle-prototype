@@ -66,7 +66,7 @@ fn fixture(key: &str, name: &str, atk: i32, skills: &[&str], effects: Vec<Senten
         orders: vec![],
         effects: effects.into_iter().map(|e| (key.into(), e)).collect(),
         start_tags: vec![],
-        deploy: idle_engine::data::defs::Deploy::Support,
+        deploy: idle_engine::mech::report::Deploy::Support,
         entity: None,
         damage: 0,
         fitted: vec![],
