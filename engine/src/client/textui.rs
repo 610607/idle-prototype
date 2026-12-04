@@ -4420,10 +4420,7 @@ fn tide_pref(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) ->
 fn link_gain(e: &Engine, v: &View, def: &crate::data::FacilityDef, tile: u16) -> i32 {
     let near = |n: u16| {
         let x = &v.tiles[n as usize];
-        content()
-            .facility(&x.usage)
-            .filter(|_| x.owned)
-            .map_or(&[][..], |f| f.tags.as_slice())
+        content().def(&x.usage).filter(|_| x.owned)
     };
     crate::mech::reactions::links_with(&e.state.cycle, tile, def, near)
         .iter()

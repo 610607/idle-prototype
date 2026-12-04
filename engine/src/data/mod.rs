@@ -774,7 +774,8 @@ pub struct CraftDef {
 }
 
 /// A facility in a defence battle: cannot be hit and has no turn of its own; it only reacts with
-/// its PP skills and lends rule changes to its side. `defender_effects` go on every defender.
+/// its PP skills and lends rule changes to its side. What it gives the defenders within reach is a
+/// give of its own (`gives`, `Space::Within`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FixtureDef {
     #[serde(default)]
@@ -784,8 +785,6 @@ pub struct FixtureDef {
     skills: Vec<String>,
     #[serde(default)]
     pub effects: Vec<Sentence>,
-    #[serde(default)]
-    pub defender_effects: Vec<Sentence>,
     /// What it does in battle, for the facility card.
     #[serde(default)]
     pub desc: String,
@@ -2801,6 +2800,17 @@ pub fn validate() -> Vec<String> {
     for d in c.defs.values() {
         for g in &d.gives {
             errs.extend(g.problems().into_iter().map(|e| format!("{}: {e}", d.id)));
+            // 邻格联动 reads tags: what is given to the tiles next door names one.
+            if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::Adjacent)) =
+                (&g.give, &g.to)
+            {
+                if Tag::named(name).is_none() {
+                    errs.push(format!(
+                        "{}: gives {name} next door, which is not a tag",
+                        d.id
+                    ));
+                }
+            }
         }
     }
     // Skills live in the skill slots of every definition; listed orders use only its own.

@@ -152,3 +152,29 @@
 **要一起做的**：测价（`eval price --bless`；只给类别标签的装备对人没有战斗效果，价格是零）；机器人会用它（`evalkit/src/bot/tactics.rs` 的 `march_buildings`：预演变好才装、才派进队）；网页的编队页和格子面板、文字版的菜单能装能卸、能进能撤；图标在 `art/registry.json` 登记。
 
 **实例**：拖架（`engine/content/world.json` 的 `carriage`，工坊造）和瞭望点的装备槽（`engine/content/facilities.json` 的 `watchtower`）；场景 `tower_squad`（`engine/scenes/tower_squad.json`，瞭望点装着拖架站在甲队后排）；测试 `engine/tests/tower.rs`。
+
+## 邻格联动
+
+**是什么**：一座建筑让挨着它的格子带上一个标签；格子上的建筑按产出规则读“四边给来的标签”，读到了就多产或少产。
+
+**怎么写**：两半，分开写在两处。
+
+1. 给的那一方：在 `facilities.json` 的建筑上写给出，类别标签写成一个归属类标签（`tags.json` 里族是 `origin` 的），往哪传写 `{"space": "adjacent"}`。“我是什么”（`tags`）和“我给邻格什么”（`gives`）是两栏：一座建筑可以是工坊类、却不给邻格任何东西，也可以给邻格一个它自己不是的标签。
+
+```json
+{"id": "workshop", "tags": ["works"], "gives": [{"give": {"cat": "works"}, "to": {"space": "adjacent"}}], "...": "…"}
+```
+
+2. 读的那一方：在 `reactions.json` 里写一行 `"at": "adjacent"`，`meet` 的前一个是读的建筑带的归属类标签，后一个是四边给来的标签；`do` 写产出改多少。
+
+```json
+{"id": "works_by_market", "at": "adjacent", "meet": ["works", "market"], "do": [{"verb": "modify", "what": "output", "bp": 1000}]}
+```
+
+邻格给的标签必须是一个归属类标签，内容校验会拦写错的名字。
+
+**引擎怎么读**：`mech::reactions::links` 对每一行，按四个邻格的先后，找第一个“正在干活的建筑（自己的、没告急的）给邻格的标签里有它”的邻格（`reactions::around`），一行只算一次；产出（`economy`）、自动摆放的估价（`layout::worth`）、局面数据的联动列表、文字版的建造预演都走它。
+
+**要一起做的**：新标签写进 `tags.json` 和 locales；改了产出的数字要过一遍 `eval run` 和 `eval review`。
+
+**实例**：每座有归属类标签的设施都把自己的标签给邻格（`engine/content/facilities.json`），读的行是 `reactions.json` 里 `at` 为 `adjacent` 的几行（例：`works_by_market`，工坊挨着集市多产一成）。
