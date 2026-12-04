@@ -137,7 +137,7 @@ fn a_plot_mark_given_around_is_there_while_the_building_stands() {
     assert!(!lit(&e, far), "two steps away");
     let marks = e.state.cycle.given_marks(b);
     assert_eq!(marks.len(), 1);
-    assert_eq!((marks[0].0.name(), marks[0].1), ("lit", a));
+    assert_eq!(marks[0], ("lit", a));
     // The view says so, with who gives it.
     let v = e.view();
     assert_eq!(v.tiles[b as usize].given_marks.len(), 1);

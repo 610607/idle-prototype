@@ -1067,6 +1067,17 @@ struct WorldFile {
     policies: Vec<PolicyDef>,
     equipment: Vec<EquipDef>,
     rules: Vec<RuleDef>,
+    #[serde(default)]
+    plot_marks: Vec<PlotMarkDef>,
+}
+
+/// 一个只由内容给出的地块标签（`world.json` 的 `plot_marks`）：建筑往几格之内给它
+/// （`Space::Within`），现算不存；条件式 `plot` 读它。名字在 `plot.<id>.name`。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PlotMarkDef {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
 }
 
 /// 建筑升级: what each level above the first costs and how much it adds to the building's
@@ -2014,6 +2025,8 @@ pub struct Content {
     pub policies: Vec<PolicyDef>,
     pub equipment: Vec<EquipDef>,
     pub rules: Vec<RuleDef>,
+    /// 只由内容给出的地块标签（[`PlotMarkDef`]）。
+    pub plot_marks: Vec<PlotMarkDef>,
     /// 反应表（`reactions.json`），所有场合的行，表里的先后。
     pub reactions: Vec<ReactionDef>,
     /// 反应表按场合分好的行号（[`Content::rows`]）。
@@ -2056,6 +2069,11 @@ impl Content {
     }
     pub fn rift_kind(&self, id: &str) -> Option<&RiftKindDef> {
         self.rift_kinds.iter().find(|r| r.id == id)
+    }
+
+    /// A plot mark only content gives (`world.json` `plot_marks`), by id.
+    pub fn plot_mark(&self, id: &str) -> Option<&PlotMarkDef> {
+        self.plot_marks.iter().find(|m| m.id == id)
     }
     pub fn policy(&self, id: &str) -> Option<&PolicyDef> {
         self.policies.iter().find(|p| p.id == id)
@@ -2381,6 +2399,7 @@ fn load() -> Content {
         policies: world.policies,
         equipment: world.equipment,
         rules: world.rules,
+        plot_marks: world.plot_marks,
         reaction_index: ReactionIndex::of(&reactions),
         reactions,
         doctrines,
@@ -2572,6 +2591,9 @@ fn localize(c: &mut Content) {
     }
     for x in &mut c.district_colors {
         x.name = text("district_color", &x.id, "name");
+    }
+    for x in &mut c.plot_marks {
+        x.name = text("plot", &x.id, "name");
     }
     for r in &mut c.rift_kinds {
         r.name = text("rift", &r.id, "name");
@@ -2810,11 +2832,11 @@ pub fn validate() -> Vec<String> {
                     errs.push(format!("{}: gives {name} around, which is not a tag", d.id));
                 }
             }
-            // 范围光环 gives plot marks: the name is one registered (`hooks::PLOT_MARKS`).
+            // 范围光环 gives plot marks: the name is one the content declares (`plot_marks`).
             if let (defs::Gift::Cat(name), defs::Toward::Space(defs::Space::Within(_))) =
                 (&g.give, &g.to)
             {
-                if !hooks::PLOT_MARKS.contains(&name.as_str()) {
+                if c.plot_mark(name).is_none() {
                     errs.push(format!(
                         "{}: gives {name} around, which is not a plot mark",
                         d.id

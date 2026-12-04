@@ -23,10 +23,9 @@ pub const KIND_TILE: &str = "tile";
 pub const PLOT_OWNED: &str = "owned";
 /// 迷雾：这一格还没揭开（地图开局给每格，侦察、占格、视野把它去掉）。路线、敌情、局面数据都看它。
 pub const PLOT_FOG: &str = "fog";
-/// 地块标签登记表，按存位的顺序（`mech::state::Mark`）。前两个规则按名字认（上面两条）；后面的
-/// 只由内容给出（建筑往几格之内给，`Space::Within`），登记在这里是为了有名字、能存、能被条件
-/// 式读（`Qty::Plot`），引擎不认它们：点亮（还没有内容给），警戒。
-pub const PLOT_MARKS: [&str; 4] = [PLOT_OWNED, PLOT_FOG, "lit", "watched"];
+/// 事件留下、存在格子上的地块标签，按存位的顺序（`mech::state::Mark`）。只由内容给出、现算不存
+/// 的地块标签（建筑往几格之内给的）不在这里，在内容数据里声明（`world.json` 的 `plot_marks`）。
+pub const PLOT_MARKS: [&str; 2] = [PLOT_OWNED, PLOT_FOG];
 pub const KIND_SQUAD: &str = "squad";
 pub const KIND_DISTRICT: &str = "district";
 pub const KIND_FACTION: &str = "faction";
