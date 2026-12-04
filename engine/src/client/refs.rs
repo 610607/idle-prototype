@@ -415,8 +415,7 @@ pub fn attach(state: &GameState, v: &mut Value, unresolved: &mut Vec<String>) {
 
 /// JSON 出口：`f` 在 `with_refs` 里算（句子带提及的标记），再按 [`attach`] 换成纯文字 + 分段表。
 pub fn json<T: Serialize>(state: &GameState, f: impl FnOnce() -> T) -> String {
-    let v = crate::l10n::with_refs(f);
-    finish(state, &v)
+    finish(state, &crate::l10n::with_refs(f))
 }
 
 /// 在 `with_refs` 里算好的值写成 JSON（见 [`json`]）。没有提及时原样写出。
@@ -451,6 +450,67 @@ mod tests {
             v.push((format!("random {seed}"), e));
         }
         v
+    }
+
+    #[test]
+    fn entity_display_fields_use_refs_in_the_struct_and_json() {
+        let mut engine = Engine::scene("chapter3_eve", 1_700_000_000, "test").unwrap();
+        let j = engine.view_json();
+        let plain = engine.view();
+        let modern = checked_output(&engine, &j, plain);
+        for group in ["operatives", "facilities"] {
+            for entity in modern[group].as_array().unwrap() {
+                for key in ["name", "icon"] {
+                    assert!(entity.get(key).is_none(), "{group}.{key}");
+                    assert!(entity["ref"][key].is_string(), "{group}.ref.{key}");
+                }
+            }
+        }
+        for op in modern["operatives"].as_array().unwrap() {
+            assert!(op.get("class_name").is_none());
+            assert!(op["class_ref"]["name"].is_string());
+            for group in ["traits", "skills"] {
+                for entity in op[group].as_array().into_iter().flatten() {
+                    assert!(entity.get("name").is_none());
+                    assert!(entity.get("icon").is_none());
+                    assert!(entity["ref"]["name"].is_string());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tile_usage_and_former_plot_keep_non_entity_states() {
+        let tile = |scene, label| {
+            let mut engine = Engine::scene(scene, 1_700_000_000, "test").unwrap();
+            let view: Value = serde_json::from_str(&engine.view_json()).unwrap();
+            let tile = view["tiles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|tile| tile["ref"]["name"] == label)
+                .unwrap();
+            assert!(tile.get("usage").is_none());
+            assert!(tile.get("former").is_none());
+            assert!(tile.get("label").is_none());
+            tile.clone()
+        };
+        let former_home = tile("chapter3_eve", "F8");
+        assert_eq!(former_home["former_housing"], true);
+        assert!(former_home.get("former_ref").is_none());
+        let workshop = tile("chapter3_eve", "F9");
+        assert_eq!(workshop["usage_ref"]["id"], "workshop");
+        assert!(workshop.get("usage_state").is_none());
+
+        let mut engine = Engine::scene("tide_entry", 1_700_000_000, "test").unwrap();
+        let view: Value = serde_json::from_str(&engine.view_json()).unwrap();
+        for state in ["housing", "none"] {
+            assert!(view["tiles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tile| tile["usage_state"] == state && tile.get("usage_ref").is_none()));
+        }
     }
 
     fn join(s: &Value) -> String {
@@ -695,6 +755,31 @@ mod tests {
         plain.text_segs = None;
         let out = checked_output(&e, &json, plain);
         assert!(out["text_segs"].is_array());
+    }
+
+    #[test]
+    fn board_depot_mentions_the_stored_facility() {
+        use crate::client::textui;
+
+        let mut e = Engine::scene("chapter3_eve", textui::T0, "test").unwrap();
+        let tile = board::all().find(|i| board::label(*i) == "G9").unwrap();
+        e.command(&Command::StoreBuilding { tile }).unwrap();
+        let opts = textui::Options::default();
+        let plain = textui::board(&mut e, textui::T0 - 1, &opts);
+        let marked = crate::l10n::with_refs(|| textui::board(&mut e, textui::T0 - 1, &opts));
+        assert_eq!(crate::l10n::plain(&marked), plain);
+        let depot = t!(
+            "cli.board.depot",
+            list = crate::l10n::name("facility", "market").render()
+        );
+        let row = marked
+            .lines()
+            .find(|line| crate::l10n::plain(line) == depot)
+            .unwrap();
+        assert!(segs(&e.state, row, &mut Vec::new()).iter().any(|seg| seg
+            .r
+            .as_ref()
+            .is_some_and(|r| r.term == RefKind::Facility.term("market"))));
     }
 
     /// (a) Every reference in the view, the glossary and the kept battle reports is a card of

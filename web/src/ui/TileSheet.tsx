@@ -4,7 +4,7 @@ import { Icon } from '../icons';
 import { board, xy } from '../board';
 import { resWith } from '../resources';
 import type { Command, DefendRowView, Dial, DryRun, GarrisonOption, MusterView, TileView, View } from '../types';
-import { Cost, DIAL_NAMES, DryRunView, facilityDef, fastPace, fmtIn, Section, shows, softDisabled, TagIO, useCtx } from './common';
+import { Cost, DIAL_NAMES, DryRunView, fastPace, fmtIn, Section, shows, softDisabled, TagIO, useCtx } from './common';
 import {
   cardRef,
   CarryIO,
@@ -17,9 +17,11 @@ import {
   ReactionChip,
   RefChip,
   resRef,
+  rxRef,
   Said,
   squadRef,
   TagChip,
+  tagRef,
   Term,
   TileLink,
   useGlossary,
@@ -44,17 +46,6 @@ const SPECIAL_NAMES: Record<string, string> = {
   core: tr('tile.special.core'),
 };
 
-export function formerText(game: import('../engine/client').Game, former: string | undefined): string {
-  if (!former) return '';
-  if (former === 'housing') return tr('tile.former.housing');
-  const def = facilityDef(game, former);
-  const name = def?.name ?? former;
-  if (def && Object.keys(def.output ?? {}).length > 0) {
-    return tr('tile.former.bonus', { name, pct: Math.round(game.balance.former_bonus_bp / 100) });
-  }
-  return tr('tile.former.facility', { name });
-}
-
 export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void }) {
   const { view } = useCtx();
   const g = useGlossary();
@@ -67,7 +58,7 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
   const claim = t.claimable && shows(view, 'claim');
   const enemies = !t.owned && t.revealed && t.enemies.length > 0;
   return (
-    <section className="tile-panel" aria-label={t.label}>
+    <section className="tile-panel" aria-label={t.ref.name}>
       <div className="tile-panel-head">
         <Icon id={icon} size={32} />
         <div className="grow" style={{ minWidth: 0 }}>
@@ -152,7 +143,7 @@ function KeptBlock({ t }: { t: TileView }) {
   return (
     <Section title={tr('tile.unit.kept_title')} icon="route">
       <p className="small" style={{ margin: 0 }}>
-        {tr('tile.unit.kept', { name: u?.name ?? '', squad: s?.name ?? '' })}
+        {tr('tile.unit.kept', { name: u?.ref?.name ?? u?.name ?? '', squad: s?.ref.name ?? '' })}
       </p>
     </Section>
   );
@@ -166,22 +157,22 @@ function UnitBlock({ tile }: { tile: number }) {
   if (!u || !view.inventory) return null;
   const items = [...new Map(view.inventory.map((x) => [x.id, x])).values()];
   return (
-    <Section title={tr('tile.unit.title', { name: u.name })} icon="equip">
+    <Section title={tr('tile.unit.title', { name: u.ref?.name ?? u.name })} icon="equip">
       <div className="col" style={{ gap: 6 }}>
         <div className="row wrap small" style={{ gap: 6 }}>
           <span>{u.item_ref ? tr('tile.unit.carries', { item: u.item_ref.name }) : tr('tile.unit.empty')}</span>
           <span className={'chip' + (u.marches ? ' good' : '')}>{tr(u.marches ? 'tile.unit.marches' : 'tile.unit.stays')}</span>
         </div>
         {u.item ? (
-          <button className="btn small" onClick={() => run({ cmd: 'equip', op: u.id, item: null }, tr('tile.unit.removed', { name: u.name }))}>
+          <button className="btn small" onClick={() => run({ cmd: 'equip', op: u.id, item: null }, tr('tile.unit.removed', { name: u.ref?.name ?? u.name }))}>
             {tr('tile.unit.remove')}
           </button>
         ) : (
           <div className="row wrap" style={{ gap: 4 }}>
             {items.map((it) => (
-              <button key={it.id} className="btn small" title={it.desc} onClick={() => run({ cmd: 'equip', op: u.id, item: it.id }, tr('tile.unit.fitted', { name: u.name, item: it.name }))}>
-                <Icon id={it.icon} size={16} />
-                {it.name}
+              <button key={it.id} className="btn small" title={it.desc} onClick={() => run({ cmd: 'equip', op: u.id, item: it.id }, tr('tile.unit.fitted', { name: u.ref?.name ?? u.name, item: it.ref.name }))}>
+                <Icon id={it.ref.icon ?? ''} size={16} />
+                {it.ref.name}
               </button>
             ))}
             {!items.length ? <span className="tiny faint">{tr('tile.unit.none')}</span> : null}
@@ -240,7 +231,7 @@ function Status({ t }: { t: TileView }) {
     items.push([
       tr('tile.status.rift'),
       tn('tile.status.rift_value', {
-        name: rr ? <RefChip r={rr} /> : t.rift.name,
+        name: rr ? <RefChip r={rr} /> : t.rift.ref.name,
         resident: <Said text={t.rift.resident} />,
         n: t.rift.residents,
       }),
@@ -305,11 +296,10 @@ const FROM_KEY = {
 } as const;
 
 function TileTagsBlock({ t }: { t: TileView }) {
-  const { game } = useCtx();
   const g = useGlossary();
   const info = g.tiles.find((x) => x.tile === t.i);
   const rows = reactionRows(g);
-  const housing = t.former === 'housing' ? formerText(game, t.former) : '';
+  const housing = t.former_housing ? tr('tile.former.housing') : '';
   if (!info && !housing) return null;
   const froms = (['building', 'plot', 'foe', 'weather', 'foe_gives'] as const)
     .map((from) => ({ from, tags: info?.tags.filter((x) => x.from === from) ?? [] }))
@@ -365,7 +355,7 @@ function TileTagsBlock({ t }: { t: TileView }) {
             })}
           </div>
         ) : null}
-        {(!t.usage || t.usage === 'none' || t.usage === 'housing') && info?.tags.some((x) => x.from === 'plot') ? <div className="tiny faint">{tr('tile.tags.empty_hint')}</div> : null}
+        {!t.usage_ref && info?.tags.some((x) => x.from === 'plot') ? <div className="tiny faint">{tr('tile.tags.empty_hint')}</div> : null}
       </div>
     </Section>
   );
@@ -383,13 +373,13 @@ export function borderReach(view: View, i: number): number[] {
 function DefendHere({ t, rows }: { t: TileView; rows: { id: string; term: string; name: string }[] }) {
   const { view, game } = useCtx();
   const g = useGlossary();
-  const opt = view.facilities?.find((f) => f.id === t.usage);
+  const opt = view.facilities?.find((f) => f.id === t.usage_ref?.id);
   const full: DefendRowView[] = rows.map((r) => {
     const known = opt?.defend?.find((d) => d.id === r.id);
     if (known) return known;
     const tags = g.terms.find((x) => x.id === r.term)?.row?.tags ?? [];
     const tag = tags.find((x) => game.content.tags.find((d) => d.id === x)?.family === 'origin') ?? tags[0] ?? '';
-    return { id: r.id, term: r.term, name: r.name, tag, effects: [] };
+    return { id: r.id, ref: rxRef(g, r.term, { name: r.name, known: true }), tag, tag_ref: tagRef(game, g, tag), effects: [] };
   });
   const held = heldTiles(t);
   return (
@@ -464,7 +454,7 @@ function ClaimBlock({ t }: { t: TileView }) {
   const line = view.pending.find((p) => p.kind === 'claim' && p.tile === t.i);
   const guard = line?.op !== undefined ? view.operatives.find((o) => o.id === line.op) : undefined;
   const claim = useClaim(t.i, guard?.id);
-  const shown = usePrimary({ label: guard ? tr('tile.claim.button_guard', { name: guard.name }) : tr('tile.claim.button'), run: claim, disabled: !dry.ok, why: dry.error, shortfall: dry.shortfall }, PRIMARY.claim);
+  const shown = usePrimary({ label: guard ? tr('tile.claim.button_guard', { name: guard.ref.name }) : tr('tile.claim.button'), run: claim, disabled: !dry.ok, why: dry.error, shortfall: dry.shortfall }, PRIMARY.claim);
   return (
     <div className="card striped good">
       <Section title={t.terrain === 'rift' ? tr('tile.claim.title_rift') : tr('tile.claim.title')} icon="check" tone="good" hint={tr('tile.claim.hint')}>
@@ -530,7 +520,7 @@ function AlertBlock({ t }: { t: TileView }) {
             </span>
             <button
               className="btn small ghost"
-              onClick={() => open({ kind: 'report', title: tr('tile.alert.report_title', { tile: t.label }), load: () => game.previewSurge(t.i, undefined) })}
+              onClick={() => open({ kind: 'report', title: tr('tile.alert.report_title', { tile: t.ref.name }), load: () => game.previewSurge(t.i, undefined) })}
             >
               {tr('tile.alert.replay')}
             </button>
@@ -579,15 +569,16 @@ function DefenseBlock({ t }: { t: TileView }) {
       ) : (
         <div className="list">
           {opts.map((o) => {
-            const or = o.op_ref ?? (o.op !== null ? opRef(view, o.op) : undefined);
+            const or = o.op_ref;
+            const name = o.op === null ? tr('tile.defense.militia') : or?.name ?? '';
             return (
               <div className="list-item" key={String(o.op)}>
                 <span className="op-avatar">
-                  <Icon id={o.icon} size={32} />
+                  <Icon id={o.op === null ? 'militia' : or?.icon ?? ''} size={32} />
                 </span>
                 <div className="grow">
                   <div className="row wrap" style={{ gap: 6 }}>
-                    {or ? <RefChip r={or} /> : <b>{o.name}</b>}
+                    {or ? <RefChip r={or} /> : <b>{name}</b>}
                     {o.current ? <span className="chip">{tr('tile.defense.current')}</span> : null}
                     {o.busy ? (
                       <span className="faint tiny">
@@ -608,7 +599,7 @@ function DefenseBlock({ t }: { t: TileView }) {
                 </div>
                 <button
                   className="btn small ghost"
-                  onClick={() => open({ kind: 'report', title: tr('tile.defense.report_title', { tile: t.label, name: o.name }), load: () => game.previewSurge(t.i, o.op) })}
+                  onClick={() => open({ kind: 'report', title: tr('tile.defense.report_title', { tile: t.ref.name, name }), load: () => game.previewSurge(t.i, o.op) })}
                 >
                   {tr('tile.defense.replay')}
                 </button>
@@ -617,7 +608,7 @@ function DefenseBlock({ t }: { t: TileView }) {
                     className="btn small"
                     onClick={() => {
                       const cmd: Command = o.op === null ? { cmd: 'garrison', op: t.garrison!, tile: null } : { cmd: 'garrison', op: o.op, tile: t.i };
-                      if (run(cmd, o.op === null ? tr('tile.defense.withdrawn') : tr('tile.defense.posted', { name: o.name, tile: t.label }))) load();
+                      if (run(cmd, o.op === null ? tr('tile.defense.withdrawn') : tr('tile.defense.posted', { name, tile: t.ref.name }))) load();
                     }}
                   >
                     {o.op === null ? tr('tile.defense.withdraw') : tr('tile.defense.post')}
@@ -699,8 +690,8 @@ function ZoneBlock({ t }: { t: TileView }) {
     <div className="row wrap" style={{ gap: 8 }}>
       <span className="small muted">{tr('tile.zone.label')}</span>
       {options.map((d) => (
-        <button key={d.id} className="btn small" title={tr('tile.zone.hint')} onClick={() => run({ cmd: 'zone', tile: t.i, district: d.id }, tr('tile.zone.done', { tile: t.label, name: d.name }))}>
-          {tr('tile.zone.to', { name: d.name })}
+        <button key={d.id} className="btn small" title={tr('tile.zone.hint')} onClick={() => run({ cmd: 'zone', tile: t.i, district: d.id }, tr('tile.zone.done', { tile: t.ref.name, name: d.ref.name }))}>
+          {tr('tile.zone.to', { name: d.ref.name })}
         </button>
       ))}
     </div>
@@ -711,14 +702,14 @@ function BuildBlock({ t }: { t: TileView }) {
   const { view, game, run, setPlacing, toMap, selectTile } = useCtx();
   const g = useGlossary();
   const [pick, setPick] = useState<string | null>(null);
-  const current = t.usage;
+  const current = t.usage_ref?.id ?? t.usage_state;
   const facilities = view.facilities ?? [];
   const options = facilities.filter((f) => f.visible);
   const hiddenCount = facilities.length - options.length;
   const reach = borderReach(view, t.i);
   const dry = useMemo(() => pick ? game.dryRun({ cmd: 'build', tile: t.i, facility: pick === 'housing' ? null : pick }) : null, [game, pick, t.i, view]);
-  const usageName = current === 'housing' ? tr('tile.build.housing') : current === 'none' ? tr('tile.build.empty') : (facilities.find((f) => f.id === current)?.name ?? current);
-  const curFacRef = current !== 'housing' && current !== 'none' ? (t.usage_ref ?? cardRef(g, `facility.${current}`, view)) : undefined;
+  const usageName = t.usage_state === 'housing' ? tr('tile.build.housing') : tr('tile.build.empty');
+  const curFacRef = t.usage_ref;
   const build = () => {
     if (pick && run({ cmd: 'build', tile: t.i, facility: pick === 'housing' ? null : pick }, tr('tile.build.done'))) {
       setPick(null);
@@ -736,9 +727,9 @@ function BuildBlock({ t }: { t: TileView }) {
       tone="good"
       hint={curFacRef ? tn('tile.build.now', { name: <RefChip r={curFacRef} /> }) : tr('tile.build.now', { name: usageName })}
     >
-      {current !== 'housing' && current !== 'none' ? (
+      {curFacRef ? (
         <div style={{ marginBottom: 8 }}>
-          <CarryIO id={'facility.' + current} />
+          <CarryIO id={curFacRef.term} />
         </div>
       ) : null}
       {t.upgrade && !t.alert ? (
@@ -789,7 +780,7 @@ function BuildBlock({ t }: { t: TileView }) {
           .filter((f) => f.id !== current)
           .map((f) => (
             <button key={f.id} className={'list-item' + (pick === f.id ? ' selected' : '')} onClick={() => setPick(f.id)}>
-              <Icon id={f.icon} size={20} />
+              <Icon id={f.ref.icon ?? ''} size={20} />
               <div className="grow build-option-copy">
                 <div className="row wrap chip-row">
                   <RefChip r={f.ref ?? cardRef(g, `facility.${f.id}`, view)} />
@@ -807,7 +798,7 @@ function BuildBlock({ t }: { t: TileView }) {
           ))}
       </div>
       {hiddenCount > 0 ? <div className="faint tiny">{tr('tile.build.hidden', { n: hiddenCount })}</div> : null}
-      {current !== 'housing' && current !== 'none' && !t.alert && shows(view, 'layout') ? (
+      {curFacRef && !t.alert && shows(view, 'layout') ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <button className="btn small" onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</button>
           <button className="btn small" onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</button>
@@ -821,14 +812,13 @@ function BuildBlock({ t }: { t: TileView }) {
           <span className="small muted">{tr('tile.layout.store_hint')}</span>
         </div>
       ) : null}
-      {current === 'housing' && !t.alert && view.depot?.length && shows(view, 'layout') ? (
+      {current === 'housing' && !t.alert && view.depot_refs?.length && shows(view, 'layout') ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
           <span className="small muted">{tr('tile.layout.depot')}</span>
-          {[...new Set(view.depot)].map((id) => {
-            const fRef = cardRef(g, `facility.${id}`, view);
+          {[...new Map(view.depot_refs.map((r) => [r.id, r])).values()].map((r) => {
             return (
-              <button key={id} className="btn small" onClick={() => run({ cmd: 'place_building', tile: t.i, facility: id }, tr('tile.layout.placed'))}>
-                {tn('tile.layout.place', { name: fRef ? <RefChip r={fRef} /> : (facilities.find((f) => f.id === id)?.name ?? id) })}
+              <button key={r.id} className="btn small" onClick={() => run({ cmd: 'place_building', tile: t.i, facility: r.id }, tr('tile.layout.placed'))}>
+                {tn('tile.layout.place', { name: <RefChip r={r} /> })}
               </button>
             );
           })}
@@ -947,14 +937,14 @@ function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
   const line = sortieLine(p, view);
   const good = line.tone === 'good';
   const shield = p.steps.find((x) => x.tile === tile.i && (x.shield_rounds ?? 0) > 0);
-  const go = () => run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, out ? tr('plan.done_queued', { squad: s.name }) : tr('plan.done_once', { squad: s.name }));
-  const shown = usePrimary({ label: tr('tile.enemy.dispatch', { name: s.name }), run: go, disabled: !p.ok, why: p.ok ? undefined : line.text }, PRIMARY.sortie);
+  const go = () => run({ cmd: 'sortie', squad, anchors: [tile.i], repeat: false }, out ? tr('plan.done_queued', { squad: s.ref.name }) : tr('plan.done_once', { squad: s.ref.name }));
+  const shown = usePrimary({ label: tr('tile.enemy.dispatch', { name: s.ref.name }), run: go, disabled: !p.ok, why: p.ok ? undefined : line.text }, PRIMARY.sortie);
   return (
     <div className="dispatch-row">
       <div className="row wrap" style={{ gap: 6 }}>
         {shown ? null : (
           <button className={'btn' + (good && !out ? ' primary' : '')} disabled={!p.ok} onClick={go}>
-            <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.name })}
+            <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.ref.name })}
           </button>
         )}
         <button className="btn" onClick={() => startPlan(setPlan, s, tile.i)}>

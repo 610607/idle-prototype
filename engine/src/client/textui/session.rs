@@ -31,7 +31,7 @@ use std::path::Path;
 
 /// Protocol version (manifest and observations). Bump it on incompatible changes to observations,
 /// actions or the directory, and say what changed in docs/eval-interface.md.
-pub const PROTOCOL: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 /// Scores are whole numbers in this range, higher is better.
 pub const SCORE_MIN: i64 = 1;
 pub const SCORE_MAX: i64 = 5;
@@ -348,60 +348,6 @@ pub fn view_digest(e: &mut Engine) -> String {
     let mut v = e.view();
     v.for_digest(&e.state);
     crate::kernel::hash::fnv64(&serde_json::to_vec(&v).unwrap())
-}
-
-/// Old recordings hashed the web JSON. Check that representation as well as the one before
-/// issue 23 added segments to these fields. Sessions only play the random map, without hints.
-pub fn view_digest_matches(e: &mut Engine, recorded: &str, plain: &str) -> bool {
-    use crate::kernel::hash::fnv64;
-
-    if recorded == plain {
-        return true;
-    }
-    [
-        e.view_json_with(|v, state| v.for_digest(state)),
-        e.view_json(),
-    ]
-    .iter()
-    .any(|json| recorded == fnv64(json.as_bytes()) || matches_before_segments(recorded, json))
-}
-
-fn matches_before_segments(recorded: &str, json: &str) -> bool {
-    use crate::kernel::hash::fnv64;
-    use serde_json::Value;
-
-    let mut v: Value = serde_json::from_str(json).unwrap();
-    fn remove(rows: &mut Value, key: &str) {
-        if let Some(rows) = rows.as_array_mut() {
-            for row in rows.iter_mut().filter_map(Value::as_object_mut) {
-                row.remove(key);
-            }
-        }
-    }
-    remove(&mut v["districts"], "trust_factors_segs");
-    if let Some(tiles) = v["tiles"].as_array_mut() {
-        for rift in tiles.iter_mut().filter_map(|t| t.get_mut("rift")) {
-            if let Some(rift) = rift.as_object_mut() {
-                rift.remove("resident_segs");
-            }
-        }
-    }
-    if let Some(research) = v.get_mut("research").filter(|r| r.is_object()) {
-        for key in ["offers", "held", "archive", "library"] {
-            remove(&mut research[key], "desc_segs");
-        }
-        remove(&mut research["codex"], "text_segs");
-    }
-    fn has_segments(v: &Value) -> bool {
-        match v {
-            Value::Object(m) => {
-                m.keys().any(|k| k.ends_with("_segs")) || m.values().any(has_segments)
-            }
-            Value::Array(a) => a.iter().any(has_segments),
-            _ => false,
-        }
-    }
-    has_segments(&v) && recorded == fnv64(&serde_json::to_vec(&v).unwrap())
 }
 
 /// Menu ids: the first digits of the hash of each command's JSON, so an id stays with its
@@ -1085,6 +1031,15 @@ pub fn render(obs: &Observation) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn view_exposes_modifier_as_ref_and_description() {
+        let mut e = super::super::new_game(0);
+        let modern: serde_json::Value = serde_json::from_str(&e.view_json()).unwrap();
+        assert!(modern.get("modifier").is_none());
+        assert!(modern["modifier_ref"].is_object());
+        assert!(modern["modifier_desc"].is_string());
+    }
 
     #[test]
     fn week_decay_visits() {

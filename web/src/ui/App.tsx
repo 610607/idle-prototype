@@ -106,8 +106,8 @@ function celebrate(prev: View, next: View) {
     let bannered = tier === 3;
     if (e.kind === 'unlock') {
       // A department's founding comes as an unlock line too: its own banner below says it.
-      if (next.departments.some((d) => d.founded && e.text.includes(d.name) && !prev.departments.find((x) => x.id === d.id)?.founded)) continue;
-      const goal = prev.next?.find((n) => e.text.includes(n.name));
+      if (next.departments.some((d) => d.founded && e.text.includes(d.ref.name) && !prev.departments.find((x) => x.id === d.id)?.founded)) continue;
+      const goal = prev.next?.find((n) => e.text.includes(n.ref.name));
       if (!bannered) fx.emit({ kind: 'banner', text: e.text, sub: goal?.hint, icon, tone: tier === 2 ? 'big' : 'unlock' });
       bannered = true;
     } else if (e.kind === 'core' || e.kind === 'special' || e.kind === 'drop' || e.kind === 'contiguous') {
@@ -118,9 +118,9 @@ function celebrate(prev: View, next: View) {
     if (tier !== 0) fx.emit({ kind: 'moment', tier, tile: e.tile, text: e.text, icon });
   }
   for (const d of next.departments)
-    if (d.founded && !prev.departments.find((x) => x.id === d.id)?.founded) fx.emit({ kind: 'banner', text: t('fx.dept', { name: d.name }), sub: d.desc, icon: 'org', tone: 'good' });
+    if (d.founded && !prev.departments.find((x) => x.id === d.id)?.founded) fx.emit({ kind: 'banner', text: t('fx.dept', { name: d.ref.name }), sub: d.desc, icon: 'org', tone: 'good' });
   for (const o of next.operatives)
-    if (!prev.operatives.some((x) => x.id === o.id)) fx.emit({ kind: 'banner', text: t('fx.recruit', { name: o.name }), sub: o.class_name, icon: o.icon, tone: 'good' });
+    if (!prev.operatives.some((x) => x.id === o.id)) fx.emit({ kind: 'banner', text: t('fx.recruit', { name: o.ref.name }), sub: o.class_ref.name, icon: o.ref.icon ?? '', tone: 'good' });
 }
 
 export function App({ game, onRestart }: { game: Game; onRestart: () => void }) {

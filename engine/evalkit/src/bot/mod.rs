@@ -607,7 +607,7 @@ impl Bot {
                 .as_ref()
                 .is_some_and(|w| w.kind == idle_engine::mech::state::WaitKind::Hurt)
         });
-        if held && !v.tiles.iter().any(|t| Want::Care.is(&t.usage)) {
+        if held && !v.tiles.iter().any(|t| Want::Care.is(t.usage_id())) {
             wants.extend(Want::Care.ids());
         }
         wants.extend(
@@ -616,7 +616,7 @@ impl Bot {
                 .flat_map(Want::ids),
         );
         for f in wants {
-            let have = v.tiles.iter().filter(|t| t.usage == f).count();
+            let have = v.tiles.iter().filter(|t| t.usage_id() == f).count();
             if have >= if staffing { 5 } else { 3 } {
                 continue;
             }
@@ -630,14 +630,14 @@ impl Bot {
             let mut plots: Vec<_> = v
                 .tiles
                 .iter()
-                .filter(|t| t.owned && t.terrain == "city" && t.usage == HOUSING)
+                .filter(|t| t.owned && t.terrain == "city" && t.usage_id() == HOUSING)
                 .collect();
             // Then districts that already count towards this building's 专精 (same category).
             let same_category = |d: Option<u16>| {
                 d.and_then(|d| v.districts.iter().find(|x| x.id == d))
                     .and_then(|dv| {
-                        let cat = opt.category.as_deref()?;
-                        dv.specialty.iter().find(|sp| sp.name == cat)
+                        let cat = &opt.category_ref.as_ref()?.id;
+                        dv.specialty.iter().find(|sp| &sp.r#ref.id == cat)
                     })
                     .map_or(0, |sp| sp.count)
             };
@@ -667,7 +667,7 @@ impl Bot {
             };
             plots.sort_by_key(|t| {
                 (
-                    t.former.as_deref() != Some(f),
+                    t.former_id() != Some(f),
                     std::cmp::Reverse(same_category(t.district)),
                     std::cmp::Reverse(covers(t.i)),
                     std::cmp::Reverse(linked(t.i)),
@@ -707,15 +707,15 @@ impl Bot {
         let swap = v
             .tiles
             .iter()
-            .filter(|to| to.owned && to.usage == HOUSING && to.former.is_some())
+            .filter(|to| to.owned && to.usage_id() == HOUSING && to.former_id().is_some())
             .find_map(|to| {
-                let kind = to.former.as_deref()?;
+                let kind = to.former_id()?;
                 v.tiles
                     .iter()
                     .find(|from| {
                         from.owned
-                            && from.usage == kind
-                            && from.former.as_deref() != Some(kind)
+                            && from.usage_id() == kind
+                            && from.former_id() != Some(kind)
                             && from.district == to.district
                     })
                     .map(|from| (from.i, to.i))
@@ -728,15 +728,15 @@ impl Bot {
         }
         // A building in the depot (its plot was given up) goes back onto the first free plot.
         let v = e.view();
-        if let Some(kind) = v.depot.first() {
+        if let Some(kind) = v.depot_refs.first() {
             let plots = v
                 .tiles
                 .iter()
-                .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage == HOUSING);
+                .filter(|t| t.owned && !t.alert && t.terrain == "city" && t.usage_id() == HOUSING);
             for t in plots {
                 let cmd = Command::PlaceBuilding {
                     tile: t.i,
-                    facility: kind.clone(),
+                    facility: kind.id.clone(),
                 };
                 if e.accepts(&cmd) {
                     let _ = self.act(e, &cmd);
@@ -1140,7 +1140,7 @@ impl Bot {
             let has_guard = v
                 .tiles
                 .iter()
-                .any(|t| t.district == Some(d) && Want::Guard.is(&t.usage));
+                .any(|t| t.district == Some(d) && Want::Guard.is(t.usage_id()));
             // 范围光环: a building that gives the tile a plot mark some defend row reads (the
             // view's `defend` rows with a `mark`), when the tile does not carry it yet; it goes
             // within the reach of its gift. Picked by what it gives, not by name.
@@ -1198,7 +1198,7 @@ impl Bot {
                     .filter(|t| {
                         t.owned
                             && t.terrain == "city"
-                            && t.usage == HOUSING
+                            && t.usage_id() == HOUSING
                             && t.district == Some(d)
                             && board::manhattan(t.i, tile) <= reach
                     })
@@ -1287,14 +1287,14 @@ impl Bot {
                 .research
                 .offers
                 .iter()
-                .max_by_key(|o| (o.links_held.len(), adds_row(&o.id), -(o.rarity)))
+                .max_by_key(|o| (o.links_held_refs.len(), adds_row(&o.id), -(o.rarity)))
                 .unwrap();
             // A draw that wires into fewer than two held doctrines: the research focus swaps it
             // once. (Every level-1 doctrine but two links to the hub, which the first draw always
             // offers, so "wires into nothing" never happens.)
             let draw = e.state.cycle.research_count;
             if self.policy.focus == Focus::Research
-                && best.links_held.len() < REROLL_LINKS
+                && best.links_held_refs.len() < REROLL_LINKS
                 && self.rerolled != Some(draw)
                 && v.research.reroll_ok
                 && v.resources[idle_engine::data::Res::with(idle_engine::data::ResRole::Currency)]

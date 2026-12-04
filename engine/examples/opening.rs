@@ -26,7 +26,15 @@ fn main() {
             for o in &opts {
                 println!(
                     "seed {seed} {:<16} held={} lost_wave={:?}/{} rounds={} hp={}%",
-                    o.name, o.held, o.lost_wave, o.total_waves, o.rounds, o.hp_left_pct
+                    o.op_ref
+                        .as_ref()
+                        .map(|r| r.name.clone())
+                        .unwrap_or_else(|| idle_engine::t!("view.garrison.militia")),
+                    o.held,
+                    o.lost_wave,
+                    o.total_waves,
+                    o.rounds,
+                    o.hp_left_pct
                 );
             }
         }

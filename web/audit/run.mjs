@@ -561,7 +561,7 @@ async function walkScene(scene, vp) {
     // 地块：己方有建筑的格（没有就总部），它的行动栏和详情面板
     const pickTiles = await page.evaluate(() => {
       const v = window.__idle.view();
-      const own = v.tiles.find((x) => x.owned && x.usage && x.usage !== 'none') ?? v.tiles.find((x) => x.terrain === 'hq');
+      const own = v.tiles.find((x) => x.owned && (x.usage_ref || x.usage_state === 'housing')) ?? v.tiles.find((x) => x.terrain === 'hq');
       const foes = v.tiles.filter((x) => !x.owned && x.revealed && x.terrain !== 'barrier' && x.terrain !== 'hq').map((x) => x.i);
       return { own: own?.i ?? null, foes };
     });

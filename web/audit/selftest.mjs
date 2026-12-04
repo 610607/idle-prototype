@@ -228,7 +228,7 @@ try {
 
   // 5 层级：词条卡（模态）开着时，一条标成常驻栏的横条压在它上面；再在遮罩下面放一份卡的内容
   // （从地块面板里点开一张词条卡）
-  const own = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.usage && x.usage !== 'none').i);
+  const own = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && (x.usage_ref || x.usage_state === 'housing')).i);
   await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), own);
   await p.waitForTimeout(100);
   await p.click('.bar-plus');
@@ -276,7 +276,7 @@ try {
 
   // 7 弹层的规矩：地块面板、库存弹层（走浮层栈）按 Escape 关得掉；一个不走浮层栈的弹层
   // （issue 4 那样自己挂一层透明底、不听 Escape）报得出来
-  const tile = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && x.usage && x.usage !== 'none').i);
+  const tile = await p.evaluate(() => window.__idle.view().tiles.find((x) => x.owned && (x.usage_ref || x.usage_state === 'housing')).i);
   await p.evaluate((i) => window.__idle.open({ kind: 'tile', tile: i }), tile);
   await p.waitForTimeout(100);
   await p.click('.bar-plus');
@@ -488,13 +488,14 @@ try {
   const foe = portraits.p.locator('svg.board image[href*="foe-"]').first();
   await foe.waitFor({ state: 'attached' });
   await portraits.p.locator('.nav-key').filter({ hasText: '队伍' }).click();
-  const bust = portraits.p.locator('.niche.filled .op-portrait').first();
+  const member = portraits.p.locator('.niche.filled').filter({ has: portraits.p.locator('.op-portrait') }).first();
+  const bust = member.locator('.op-portrait');
   const size = (img) => img.evaluate(async (el) => {
     await el.decode();
     return el.naturalWidth === el.naturalHeight ? el.naturalWidth : 0;
   });
   const small = await size(bust);
-  await bust.click();
+  await member.locator('button.niche-name').click();
   const large = await size(portraits.p.locator('.op-hero-art .op-portrait'));
   expect('编队和队员页用原生尺寸胸像', small === 48 && large === 96 && (await foe.getAttribute('width')) === '24');
   await portraits.ctx.close();

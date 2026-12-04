@@ -516,9 +516,9 @@
     };
     for (const x of g.terms) if (['tag', 'reaction', 'facility', 'kin'].includes(x.kind)) add(x.kind, x.id, x.name);
     const r = v.research;
-    for (const d of [...(r?.held ?? []), ...(r?.offers ?? []), ...(r?.archive ?? []), ...(r?.library ?? [])]) add('doctrine', 'doctrine.' + d.id, d.name);
+    for (const d of [...(r?.held ?? []), ...(r?.offers ?? []), ...(r?.archive ?? []), ...(r?.library ?? [])]) add('doctrine', d.ref.term, d.ref.name);
     if (res) for (const k of res.resKeys()) add('resource', 'res.' + k, res.resName(k));
-    for (const o of v.operatives ?? []) add('operative', 'op.' + o.id, o.name);
+    for (const o of v.operatives ?? []) add('operative', o.ref.term, o.ref.name);
     // 长的先认（“锈蚀巡逻机傀”先于“巡逻”）。
     const seen = new Set();
     names = out.filter((x) => (seen.has(x.kind + x.name) ? false : seen.add(x.kind + x.name))).sort((a, b) => b.name.length - a.name.length);

@@ -215,17 +215,17 @@ export const TAG_HEX: Record<Tag, string> = new Proxy({} as Record<Tag, string>,
 export function pageLabel(view: View, s: Sheet): string {
   switch (s.kind) {
     case 'tile':
-      return view.tiles[s.tile]?.label ?? t('common.crumb.tile');
+      return view.tiles[s.tile]?.ref.name ?? t('common.crumb.tile');
     case 'op':
-      return view.operatives.find((o) => o.id === s.op)?.name ?? t('common.crumb.op');
+      return view.operatives.find((o) => o.id === s.op)?.ref.name ?? t('common.crumb.op');
     case 'candidate':
-      return view.candidates?.find((c) => c.id === s.candidate)?.op.name ?? t('common.crumb.candidate');
+      return view.candidates?.find((c) => c.id === s.candidate)?.op.ref.name ?? t('common.crumb.candidate');
     case 'district':
-      return view.districts.find((d) => d.id === s.district)?.name ?? t('common.crumb.district');
+      return view.districts.find((d) => d.id === s.district)?.ref.name ?? t('common.crumb.district');
     case 'report':
       return t('common.crumb.report');
     case 'squad':
-      return view.squads.find((q) => q.id === s.squad)?.name ?? t('common.crumb.squad');
+      return view.squads.find((q) => q.id === s.squad)?.ref.name ?? t('common.crumb.squad');
     case 'pick':
       return t('common.crumb.pick');
     case 'tide':

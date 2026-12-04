@@ -240,27 +240,25 @@ export function rxRef(g: Glossary, termOrId: string, opts?: { name?: string; kno
 
 export function tileRef(view: View, tile: number | undefined): Ref | undefined {
   if (tile === undefined) return undefined;
-  const x = view.tiles[tile];
-  if (!x) return undefined;
-  return x.ref ?? { kind: 'tile', id: String(tile), term: `tile.${tile}`, name: x.label, open: 'fly' };
+  return view.tiles[tile]?.ref;
 }
 
 export function opRef(view: View, id: number | undefined): Ref | undefined {
   if (id === undefined) return undefined;
   const o = view.operatives.find((x) => x.id === id);
-  return o ? (o.ref ?? { kind: 'op', id: String(o.id), term: `op.${o.id}`, name: o.name, icon: o.icon, open: 'panel' }) : undefined;
+  return o?.ref;
 }
 
 export function squadRef(view: View, id: number | undefined): Ref | undefined {
   if (id === undefined) return undefined;
   const s = view.squads.find((x) => x.id === id);
-  return s ? (s.ref ?? { kind: 'squad', id: String(s.id), term: `squad.${s.id}`, name: s.name, icon: 'squad', open: 'panel' }) : undefined;
+  return s?.ref;
 }
 
 export function districtRef(view: View, id: number | undefined): Ref | undefined {
   if (id === undefined) return undefined;
   const d = view.districts.find((x) => x.id === id);
-  return d ? (d.ref ?? { kind: 'district', id: String(d.id), term: `district.${d.id}`, name: d.name, open: 'panel', color: d.color }) : undefined;
+  return d?.ref;
 }
 
 export function cardRef(g: Glossary, termId: string, view?: View): Ref | undefined {
@@ -287,7 +285,7 @@ export function unitRef(g: Glossary, view: View, name: string, side: 'ally' | 'e
     return f ? cardRef(g, f.id, view) : undefined;
   }
   if (side === 'ally') {
-    const o = view.operatives.find((x) => x.name === name);
+    const o = view.operatives.find((x) => x.ref.name === name);
     if (o) return opRef(view, o.id);
     const f = findCardFromName(g, 'facility', name);
     return f ? cardRef(g, f.id, view) : undefined;
@@ -642,7 +640,7 @@ export function TermSheet() {
   if (!card && !doctrine) return null;
   const head = card
     ? { icon: card.icon, name: card.name, kind: `ref.kind.${card.kind}` as Key }
-    : { icon: doctrine!.icon, name: doctrine!.name, kind: 'ref.kind.doctrine' as Key };
+    : { icon: doctrine!.ref.icon, name: doctrine!.ref.name, kind: 'ref.kind.doctrine' as Key };
   return (
     <div className="term-veil" data-layer="modal" onClick={closeTerms}>
       <div className="term-card" role="dialog" aria-label={head.name} onClick={(e) => e.stopPropagation()}>
@@ -956,10 +954,10 @@ export function DefendGives({ row, bare }: { row: DefendRowView; bare?: boolean 
   return mark ? (
     <span className="row defend-gives">
       {mark}
-      <ReactionChip r={row.ref} term={row.term} name={row.name} />
+      <ReactionChip r={row.ref} term={row.ref.term} name={row.ref.name} />
     </span>
   ) : (
-    <ReactionChip r={row.ref} term={row.term} name={row.name} />
+    <ReactionChip r={row.ref} term={row.ref.term} name={row.ref.name} />
   );
 }
 
@@ -988,7 +986,7 @@ export function PassedLine({ passed, label }: { passed: PassedView[] | undefined
       {passed.map((x, k) => (
         <span key={k} className="row">
           <RefChip r={x.tile_ref ?? tileRef(view, x.tile)} />
-          <PassById r={x.ref} term={`reaction.${x.id}`} name={x.name} />
+          <PassById r={x.ref} term={`reaction.${x.id}`} name={x.ref.name} />
         </span>
       ))}
     </div>
