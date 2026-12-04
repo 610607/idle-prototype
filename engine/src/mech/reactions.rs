@@ -27,7 +27,7 @@ fn gain(then: &[Outcome]) -> Gain {
     let mut g = Gain::default();
     for o in then {
         match o {
-            Outcome::Modify(Modifier::Output { bp }) => g.output_bp += bp,
+            Outcome::Modify(Modifier::Output { bp, res: None }) => g.output_bp += bp,
             Outcome::Modify(Modifier::Trust { n }) => g.trust += n,
             Outcome::Modify(Modifier::Militia { bp }) => g.militia_bp += bp,
             _ => {}
@@ -211,9 +211,10 @@ pub fn trust_around(cy: &Cycle, tile: u16) -> Vec<Near> {
     out
 }
 
-/// 一座建筑升级会不会改它给邻格的东西：它给邻格的标签有 `by_level` 的行读。
-pub fn levelled_around(d: &EntityDef) -> bool {
-    content().rows(Occasion::Adjacent).any(|r| match &r.row {
+/// 一座建筑升级会不会改它给别处的东西：它给邻格、给本街区的有 `by_level` 的行读。
+pub fn levelled(d: &EntityDef) -> bool {
+    let c = content();
+    c.rows(Occasion::Adjacent).any(|r| match &r.row {
         ReactionRow::Adjacent(t) => {
             t.by_level
                 && match &t.meet {
@@ -223,7 +224,80 @@ pub fn levelled_around(d: &EntityDef) -> bool {
                 }
         }
         _ => false,
+    }) || c.rows(Occasion::District).any(|r| match &r.row {
+        ReactionRow::District(p) => p.by_level && to_district(d).any(|x| x == p.tag),
+        _ => false,
     })
+}
+
+// ---- 本街区 ----
+
+/// 一个定义给本街区的名字（`Space::District`）。
+fn to_district(d: &EntityDef) -> impl Iterator<Item = &str> + '_ {
+    d.gives.iter().filter_map(|g| match (&g.give, &g.to) {
+        (Gift::Cat(name), Toward::Space(Space::District)) => Some(name.as_str()),
+        _ => None,
+    })
+}
+
+/// 街区里给全街区的每一份：给的那一格（建筑在哪）和名字，按街区格子的先后。自己的、没告急的
+/// 格子上正在用的建筑才给。
+fn district_gifts(cy: &Cycle, district: u16) -> Vec<(u16, &'static str)> {
+    let mut out = Vec::new();
+    for t in cy.district_tiles(district) {
+        if let Some(d) = working_on(cy, t) {
+            out.extend(to_district(d).map(|n| (t, n)));
+        }
+    }
+    out
+}
+
+/// 本街区给的一份产出修正（[`district_output`]）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Share {
+    /// 给的那一格。
+    pub from: u16,
+    pub bp: i32,
+    /// 按那一格的建筑的等级放大（`layout::graded`，由算产出的一方做）。
+    pub by_level: bool,
+}
+
+/// 本街区：`district` 里的建筑产出 `res` 时从“本街区”的行得到的修正，按给的先后、再按行。
+pub fn district_output(cy: &Cycle, district: u16, res: crate::data::Res) -> Vec<Share> {
+    let mut out = Vec::new();
+    for (from, name) in district_gifts(cy, district) {
+        for r in rows(cy, Occasion::District) {
+            let ReactionRow::District(p) = &r.row else {
+                continue;
+            };
+            if p.tag != name {
+                continue;
+            }
+            for o in &p.then {
+                if let Outcome::Modify(Modifier::Output { bp, res: on }) = o {
+                    if on.is_none_or(|x| x == res) {
+                        out.push(Share {
+                            from,
+                            bp: *bp,
+                            by_level: p.by_level,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// 本街区：`district` 里眼下有东西给、因而生效的行（地块详情和词条的“生效几处”）。
+pub fn district_rows(cy: &Cycle, district: u16) -> Vec<&'static ReactionDef> {
+    let names: Vec<&str> = district_gifts(cy, district)
+        .into_iter()
+        .map(|(_, n)| n)
+        .collect();
+    rows(cy, Occasion::District)
+        .filter(|r| matches!(&r.row, ReactionRow::District(p) if names.contains(&p.tag.as_str())))
+        .collect()
 }
 
 // ---- 叠到门槛 ----
@@ -623,6 +697,26 @@ mod tests {
             s.cycle.build(i, hooks::HOUSING);
         }
         (s, home, mine)
+    }
+
+    #[test]
+    fn a_market_gives_its_district_more_scrap() {
+        let (mut s, home, mine) = started();
+        let scrap = crate::data::Res::get("scrap");
+        assert!(district_output(&s.cycle, home, scrap).is_empty());
+        s.cycle.build(mine[0], "market");
+        let share = Share {
+            from: mine[0],
+            bp: 1500,
+            by_level: true,
+        };
+        assert_eq!(district_output(&s.cycle, home, scrap), vec![share]);
+        assert_eq!(district_rows(&s.cycle, home).len(), 1);
+        // Only scrap; a market in alert gives nothing.
+        let parts = crate::data::Res::get("parts");
+        assert!(district_output(&s.cycle, home, parts).is_empty());
+        s.cycle.tile_mut(mine[0]).warden = 0;
+        assert!(district_output(&s.cycle, home, scrap).is_empty());
     }
 
     #[test]

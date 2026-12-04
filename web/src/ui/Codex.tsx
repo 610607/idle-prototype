@@ -95,7 +95,7 @@ function CodexRow({ row, open, onPick }: { row: GlossaryRow; open: boolean; onPi
 }
 
 /** Occasions whose count is “how many places it is in force now”, not “how many times it went off”. */
-const LIVE: ReadonlySet<string> = new Set(['tile', 'adjacent', 'stacked']);
+const LIVE: ReadonlySet<string> = new Set(['tile', 'adjacent', 'stacked', 'district']);
 /** Rumours of unfound rows shown under the table (the rest stay as unknown plates). */
 const LEDGER_RUMORS = 2;
 

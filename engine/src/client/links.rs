@@ -370,6 +370,11 @@ pub fn links(state: &GameState, k: &Known, r: &ReactionDef) -> Links {
             }],
         },
         ReactionRow::Stacked(p) => vec![tag_side(state, k, p.tag)],
+        // 本街区：给全街区这个名字的（和某个标签同名的，就是带这个标签的建筑）。
+        ReactionRow::District(p) => Tag::named(&p.tag)
+            .map(|t| tag_side(state, k, t))
+            .into_iter()
+            .collect(),
         // 路过：只看有没有带这个标签的建筑（路过的小队谁都行）。
         ReactionRow::Pass(p) => vec![tag_side(state, k, p.tag)],
         // 守城：只看有没有带这个标签的建筑（被打的是哪一格都行）。

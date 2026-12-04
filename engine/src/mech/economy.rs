@@ -246,15 +246,14 @@ pub fn calc(state: &GameState) -> EconCalc {
             bonus += crate::mech::layout::grade_bp(cy, f.tile);
             // 旧址对口: the plot under it used to be this very kind of building.
             bonus += crate::mech::reactions::plot_bp(cy, f.tile, def) as i64;
-            // Markets boost their own district.
-            for t in cy.district_tiles(d.id) {
-                let (tt, held) = cy.plot(t);
-                if held && tt.warden > 0 {
-                    if let Some(mdef) = facility_on(t).and_then(|m| c.facility(m)) {
-                        let bp = *mdef.district_bp.get(k).unwrap_or(&0);
-                        bonus += crate::mech::layout::graded(cy, t, bp) as i64;
-                    }
-                }
+            // 本街区: what is given to the whole district (a market).
+            let res = Res::named(k).into_iter();
+            for s in res.flat_map(|r| crate::mech::reactions::district_output(cy, d.id, r)) {
+                bonus += if s.by_level {
+                    crate::mech::layout::graded(cy, s.from, s.bp)
+                } else {
+                    s.bp
+                } as i64;
             }
             v = v * (10_000 + bonus).max(0) / 10_000;
             f.output.insert(k.clone(), v);

@@ -214,8 +214,12 @@ pub enum Modifier {
     /// 出征时多揭开几格。
     Reveal { n: i32 },
     // 城市里（反应表的同格、相邻、叠到门槛的行）
-    /// 建筑产出的万分比。
-    Output { bp: i32 },
+    /// 建筑产出的万分比；写了 `res` 的只改这一种资源的产出（本街区的行）。
+    Output {
+        bp: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        res: Option<crate::data::Res>,
+    },
     /// 街区的信任。
     Trust { n: i32 },
     /// 街区民兵强度的万分比。

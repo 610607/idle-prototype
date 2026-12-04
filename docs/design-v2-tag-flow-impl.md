@@ -223,6 +223,7 @@
 6e 做完后（逐条）：
 
 - 服务建筑给相邻住宅加信任、生产建筑给相邻住宅减信任：给的一方就是 6b 已有的“归属类标签给邻格”；读的一方是反应表里四行 `homes_by_*`（`meet` 的新写法 `{"cat": "housing", "tag": "market"}`：这一边是带类别标签“民居”的东西，那一边给邻格这个标签；四边每一个给它的各算一次；`by_level` 按给的那一座的等级放大）。市集、路灯 +3、诊所 +4（按等级放大），工坊类、学术类 -3（不放大），和原来按设施种类分的数逐座相同（现在服务类的设施恰好是市集类和医疗类，生产类的恰好是工坊类和学术类）。`FacilityDef.trust` 和经济里按 `FacilityKind::Service/Production` 的分支删掉；“升级改不改它的数”（`layout::scales`）改问它给邻格的标签有没有 `by_level` 的行读（`reactions::levelled_around`）。±20 的截断还在信任汇总里。
+- 市集给本街区加产出：给的一方是市集的新给出 `{"give": {"cat": "market"}, "to": {"space": "district"}}`（`Space::District`，“本街区”：建筑那一格所在的街区；自己的、没告急的格子上正在用的才给）；读的一方是反应表的新场合“本街区”（`at: district`，`ReactionRow::District`）的一行 `market_district`：`tag` 是给全街区的名字，`do` 写产出修正，“改产出”多了按资源分的写法 `{"verb": "modify", "what": "output", "res": "scrap", "bp": 1500}`（只有本街区的行能写 `res`），`by_level` 按给的那一座的等级放大。街区里每座市集各算一次，按街区格子的先后（`reactions::district_output`，等级放大由经济做）。`FacilityDef.district_bp` 删掉；`layout::scales` 改问 `reactions::levelled`（给邻格、给本街区的有没有 `by_level` 的行读）。内容校验：给本街区的名字要有本街区的行读，本街区的行读的名字要有东西给。词条、联动、文字版的“生效几处”（一个街区算一处，`reactions::district_rows`）、网页的场合类型都认这个新场合。
 
 ## 7. 第 7 步：格子标签、街区进链、政策和产出
 

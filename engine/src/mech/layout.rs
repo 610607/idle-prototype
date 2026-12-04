@@ -315,8 +315,7 @@ pub fn scales(def: &crate::data::FacilityDef) -> bool {
         || def.supply > 0
         || content()
             .def(&def.id)
-            .is_some_and(crate::mech::reactions::levelled_around)
-        || !def.district_bp.is_empty()
+            .is_some_and(crate::mech::reactions::levelled)
         || def.talent_bp > 0
         || (def.kind == crate::data::FacilityKind::Defense && def.jobs > 0)
 }

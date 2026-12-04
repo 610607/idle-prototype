@@ -28,6 +28,7 @@
   {"id": "medical_2", "at": "stacked", "tag": "medical", "reach": 4, "do": [{"verb": "modify", "what": "output", "bp": 2500}, {"verb": "modify", "what": "trust", "n": 4}]},
   {"id": "works_1", "at": "stacked", "tag": "works", "reach": 2, "do": [{"verb": "modify", "what": "output", "bp": 1000}]},
   {"id": "works_2", "at": "stacked", "tag": "works", "reach": 4, "do": [{"verb": "modify", "what": "output", "bp": 2500}]},
+  {"id": "market_district", "at": "district", "tag": "market", "by_level": true, "do": [{"verb": "modify", "what": "output", "res": "scrap", "bp": 1500}]},
   {"id": "pass_guard", "at": "pass", "tag": "guard", "give": {"tag": "fortify", "n": 1}},
   {"id": "pass_academic", "at": "pass", "tag": "academic", "give": {"tag": "mark", "n": 1, "to": "foe"}},
   {"id": "pass_works", "at": "pass", "tag": "works", "give": {"tag": "shock", "n": 1, "to": "foe"}},

@@ -185,6 +185,32 @@
 
 **实例**：每座有归属类标签的设施都把自己的标签给邻格（`engine/content/facilities.json`），读的行是 `reactions.json` 里 `at` 为 `adjacent` 的几行（例：`works_by_market`，工坊挨着集市多产一成）；民居读邻格的是 `homes_by_*` 四行（服务类加信任、按等级放大，生产类减信任），测试 `engine/src/mech/reactions.rs` 的 `homes_read_the_tags_given_next_door_for_trust`。
 
+## 给本街区
+
+**是什么**：一样东西让它所在街区里正在干活的建筑多产或少产（例：集市让本街区的废材多一成半）。给的每一份各算一次。
+
+**怎么写**：两半。
+
+1. 给的一方：在定义上写给出，往哪传写 `{"space": "district"}`；给的是一个名字（类别标签；和某个标签同名也行，词条里就念那个标签）。建筑给的是它那一格所在的街区，告急、不是我们的格子上的不给。
+
+```json
+{"id": "market", "tags": ["market"], "gives": [{"give": {"cat": "market"}, "to": {"space": "district"}}], "...": "…"}
+```
+
+2. 读的一方：在 `reactions.json` 里写一行 `"at": "district"`，`tag` 是给全街区的名字，`do` 写产出修正；只改一种资源写 `res`；要按给的那一座的等级放大写 `"by_level": true`。
+
+```json
+{"id": "market_district", "at": "district", "tag": "market", "by_level": true, "do": [{"verb": "modify", "what": "output", "res": "scrap", "bp": 1500}]}
+```
+
+内容校验拦“给了没人读”和“读了没人给”的名字。
+
+**引擎怎么读**：`mech::reactions::district_output` 对街区里每一份给出（按街区格子的先后）和每一行，列出这种资源的修正和给的那一格；经济按等级放大后加进每座建筑的产出加成。词条和文字版的“生效几处”按街区数（`reactions::district_rows`）。
+
+**要一起做的**：名字不是标签时，在 `locales/<语言>/engine.json` 写 `cat.<名字>.name`；行的名字写进 `content.json`；改了数要跑 `eval run`。
+
+**实例**：集市（`engine/content/facilities.json` 的 `market`，行 `market_district`）；测试 `engine/src/mech/reactions.rs` 的 `a_market_gives_its_district_more_scrap`。
+
 ## 路过时转移
 
 **是什么**：小队沿路线走过一座建筑，这一趟就从它那里带走点东西：几层状态标签（给自己，或给下一场的一名敌人），或者做一件事（回血、开一条规则）。同一个标签一趟只碰一座：路线上有几座给同一个标签的，碰等级最高的那座，一样高的碰先走到的。

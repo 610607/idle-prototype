@@ -114,6 +114,20 @@ impl Res {
     }
 }
 
+/// 写作资源的 id（`"scrap"`）。
+impl serde::Serialize for Res {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.id())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Res {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let id = String::deserialize(d)?;
+        Res::named(&id).ok_or_else(|| serde::de::Error::custom(format!("no resource {id}")))
+    }
+}
+
 impl std::fmt::Debug for Res {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.id())
