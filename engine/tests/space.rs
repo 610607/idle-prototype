@@ -5,6 +5,8 @@
 //!   上场的守军开场带着；再远就没有。
 //! - `sign_post`：自己不是集市，却把“集市”给邻格（`{"space": "adjacent"}`）：挨着它的工坊按
 //!   反应表的 `works_by_market` 多产。
+//! - `toll_post`：自己什么也不是，却把“守备”给路过的（`{"space": "passing"}`）：路过它的小队碰上
+//!   反应表的守备路过行（`pass_guard`）；一趟里同一标签只碰一座。
 //!
 //! This file is its own test program, so the overlay touches no other test.
 
@@ -68,11 +70,7 @@ fn within_reach_every_defender_gets_what_is_given() {
     let (at_a, at_b, at_far) = (before(&e, a), before(&e, b), before(&e, far));
     e.state.cycle.build(a, "warm_post");
     assert_eq!(before(&e, b), at_b + 1, "one step away: given");
-    assert_eq!(
-        before(&e, a),
-        before(&e, a).min(at_b + 1),
-        "on its own tile too"
-    );
+    assert_eq!(before(&e, a), at_a + 1, "on its own tile too");
     assert_eq!(before(&e, far), at_far, "two steps away: nothing");
 }
 
@@ -92,4 +90,29 @@ fn a_tag_given_next_door_is_read_by_the_neighbours_output() {
             .any(|l| l.tag == market && l.near == a && l.output_bp > 0),
         "{links:?}"
     );
+}
+
+#[test]
+fn what_is_given_to_those_passing_is_met_once_a_trip() {
+    let (mut e, a, b, _) = setup();
+    let cy = &mut e.state.cycle;
+    let guard = Tag::named("guard").unwrap();
+    let met = |cy: &idle_engine::mech::state::Cycle, t: u16| {
+        reactions::pass_rows(cy, t)
+            .filter(|r| matches!(&r.row, idle_engine::data::ReactionRow::Pass(p) if p.tag == guard))
+            .count()
+    };
+    assert_eq!(met(cy, a), 0);
+    cy.build(a, "toll_post");
+    cy.build(b, "toll_post");
+    assert_eq!(met(cy, a), 1, "it gives guard to those passing");
+    // Two of them on one route: the row goes off once, at the first walked to (same level).
+    let fired: Vec<u16> = reactions::passes(cy, &[a, b])
+        .into_iter()
+        .filter(
+            |(_, r)| matches!(&r.row, idle_engine::data::ReactionRow::Pass(p) if p.tag == guard),
+        )
+        .map(|(t, _)| t)
+        .collect();
+    assert_eq!(fired, vec![a]);
 }

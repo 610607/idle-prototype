@@ -68,6 +68,20 @@ fn working_on(cy: &Cycle, tile: u16) -> Option<&'static EntityDef> {
     content().def(&b.def)
 }
 
+/// 路过的来源：the tags the building working on a tile of ours gives those who pass it
+/// (`Space::Passing`); none on ground not ours or in alert.
+fn passing(cy: &Cycle, tile: u16) -> Vec<Tag> {
+    working_on(cy, tile).map_or_else(Vec::new, |d| {
+        d.gives
+            .iter()
+            .filter_map(|g| match (&g.give, &g.to) {
+                (Gift::Cat(name), Toward::Space(Space::Passing)) => Tag::named(name),
+                _ => None,
+            })
+            .collect()
+    })
+}
+
 /// 邻格联动的来源：a building's gives to the tiles next to it (`Space::Adjacent`), the tags
 /// among them (`Gift::Cat` naming a tag).
 pub fn around(d: &EntityDef) -> impl Iterator<Item = Tag> + '_ {
@@ -346,10 +360,11 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
 
 // ---- 路过 ----
 
-/// 路过: the pass rows a squad would meet on `tile` if it walks by (the building's origin tags),
-/// before the once-a-trip rule (`passes`). None on ground not ours or in alert.
+/// 路过: the pass rows a squad would meet on `tile` if it walks by (the tags the building there
+/// gives those passing: [`passing`]), before the once-a-trip rule (`passes`). None on ground not
+/// ours or in alert.
 pub fn pass_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static ReactionDef> + '_ {
-    let tags = tags_on(cy, tile);
+    let tags = passing(cy, tile);
     rows(cy, Occasion::Pass).filter(move |r| match &r.row {
         ReactionRow::Pass(p) => tags.contains(&p.tag),
         _ => false,
@@ -364,7 +379,7 @@ pub fn passes(cy: &Cycle, route: &[u16]) -> Vec<(u16, &'static ReactionDef)> {
     let mut best: Vec<(Tag, u16, i32)> = Vec::new();
     for &tile in route {
         let level = cy.building_level(tile);
-        for &tag in tags_on(cy, tile) {
+        for tag in passing(cy, tile) {
             match best.iter_mut().find(|(t, ..)| *t == tag) {
                 Some(b) if level > b.2 => *b = (tag, tile, level),
                 Some(_) => {}

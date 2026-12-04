@@ -3,6 +3,8 @@
     {"id": "warm_post", "icon": "fac-outpost", "kind": "defense", "jobs": 0, "cost": {"scrap": 1},
      "gives": [{"give": {"stacks": ["fortify", 1]}, "to": {"space": {"within": 1}}}]},
     {"id": "sign_post", "icon": "fac-streetlamp", "kind": "service", "jobs": 0, "cost": {"scrap": 1},
-     "gives": [{"give": {"cat": "market"}, "to": {"space": "adjacent"}}]}
+     "gives": [{"give": {"cat": "market"}, "to": {"space": "adjacent"}}]},
+    {"id": "toll_post", "icon": "fac-outpost", "kind": "service", "jobs": 0, "cost": {"scrap": 1},
+     "gives": [{"give": {"cat": "guard"}, "to": {"space": "passing"}}]}
   ]
 }
