@@ -2170,7 +2170,7 @@ pub struct TagDef {
 
 pub struct Content {
     pub tags: Vec<TagDef>,
-    pub skills: BTreeMap<String, SkillDef>,
+    pub skills: defs::IdTable<SkillDef>,
     pub traits: BTreeMap<String, TraitDef>,
     pub exp_traits: Vec<ExpTraitDef>,
     /// What happening to an operative adds to which experience counter (`counters.json`).
@@ -2212,7 +2212,7 @@ pub struct Content {
     /// The defenders that are not operatives (`defenders.json`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
-    pub defs: BTreeMap<crate::kernel::entity::DefId, defs::EntityDef>,
+    pub defs: defs::DefTable,
     /// Definitions carrying an "every so often" effect, in id order (`mech/timed.rs`).
     pub timed: Vec<crate::kernel::entity::DefId>,
     /// Ids used by two kinds (kept namespaced in `defs`; validation reports them).
@@ -2590,7 +2590,7 @@ fn load() -> Content {
             })
             .map(|d| d.id.clone())
             .collect(),
-        defs: table.by_id,
+        defs: table.by_id.into(),
         def_clashes: table.clashes,
         balance,
         unlocks,
