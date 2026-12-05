@@ -607,25 +607,15 @@ pub fn route_heal(cy: &Cycle, tile: u16) -> Option<i32> {
 /// 用药线 (rule `RULE_AUTO_MEDICATE`): every operative at home in a squad or on a garrison, not
 /// downed, below the line is healed to full, one at a time in roster order, as long as the
 /// medicine left stays at or above the reserve. The first heal it has to skip says so once.
+///
+/// “药不够了”现在还在这里、和治疗交错着说（治好一个人就把 `Cycle::med_short` 放下）。#273 第
+/// 2.5 节要把它挪到发布阶段、按边沿发，但那会改事件的条数和先后，事件和候选共用一个编号计数，
+/// 教学关录好的命令（按候选编号招人）就对不上了；留到第 4 步重记时一起改（#275）。
 pub fn med_line(state: &mut GameState) {
     let line = state.org.med_line.clone();
-    let ids: Vec<u32> = state
-        .cycle
-        .fighters()
-        .filter(|o| state.cycle.post(o) != crate::mech::query::Post::Idle)
-        .map(|o| o.id.0)
-        .collect();
-    for id in ids {
-        let Some(h) = health(state, id) else {
-            continue;
-        };
-        if h.away || h.down || (h.hp as i64) * 100 >= line.below_pct as i64 * h.max as i64 {
-            continue;
-        }
-        let cost = cost_to(&h, h.max);
-        if crate::mech::ledger::read(&state.cycle, Res::with(ResRole::Healing)) - cost
-            < line.reserve
-        {
+    for (id, cost) in below_line(state) {
+        let have = crate::mech::ledger::read(&state.cycle, Res::with(ResRole::Healing));
+        if have - cost < line.reserve {
             if !state.cycle.med_short {
                 state.cycle.med_short = true;
                 let name = state
@@ -652,6 +642,41 @@ pub fn med_line(state: &mut GameState) {
             state.cycle.med_short = false;
         }
     }
+}
+
+/// 用药线订阅什么：在线以下的每个人治满要的药加上储备，哪一笔付得起就醒（#273 第 2.5 节）；
+/// 没人在线以下就不用醒。还没说过“药不够了”时也要醒一次，好说出来（见 [`med_line`]）。
+pub fn med_line_wake(state: &GameState) -> crate::mech::wiring::Wake {
+    let reserve = state.org.med_line.reserve;
+    let healing = Res::with(ResRole::Healing);
+    let below = below_line(state);
+    if below.is_empty() {
+        return crate::mech::wiring::Wake::Never;
+    }
+    if !state.cycle.med_short {
+        return crate::mech::wiring::Wake::Always;
+    }
+    crate::mech::wiring::Wake::Covers(
+        below
+            .into_iter()
+            .map(|(_, cost)| crate::data::Resources::of(healing, cost + reserve))
+            .collect(),
+    )
+}
+
+/// 在家（小队里或驻守）、没倒下、在用药线以下的人，按名册顺序，和各自治满要的药。
+fn below_line(state: &GameState) -> Vec<(u32, i64)> {
+    let below = state.org.med_line.below_pct as i64;
+    state
+        .cycle
+        .fighters()
+        .filter(|o| state.cycle.post(o) != crate::mech::query::Post::Idle)
+        .filter_map(|o| {
+            let h = health(state, o.id.0)?;
+            (!h.away && !h.down && (h.hp as i64) * 100 < below * h.max as i64)
+                .then(|| (o.id.0, cost_to(&h, h.max)))
+        })
+        .collect()
 }
 
 #[cfg(test)]

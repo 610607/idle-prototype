@@ -613,3 +613,51 @@ fn a_sortie_with_everyone_down_waits_at_home() {
     let w = s.wait.as_ref().expect("says why");
     assert_eq!(w.kind, idle_engine::mech::state::WaitKind::Down);
 }
+
+/// 同刻争用（#273 第六节，#275 第 3 步）：同一刻两个人都在用药线以下，药只够先治的那个。
+/// 名册在前的先治，扣一次药；后一个等着，“药不够了”只说一次。药够两个人的话，两个都治，
+/// 不说缺药。
+#[test]
+fn the_med_line_settles_same_instant_contention_in_roster_order() {
+    let med = idle_engine::data::Res::get("medicine");
+    for enough in [false, true] {
+        let mut e = started(5);
+        let ms = members(&e.state);
+        let (a, b) = (ms[0], ms[1]);
+        let (ma, mb) = (max_of(&e.state, a), max_of(&e.state, b));
+        set_damage(&mut e.state, a, ma * 6 / 10);
+        set_damage(&mut e.state, b, mb * 8 / 10);
+        let ca = medic::cost_to(&medic::health(&e.state, a).unwrap(), ma);
+        let cb = medic::cost_to(&medic::health(&e.state, b).unwrap(), mb);
+        assert!(cb > ca, "{ca} {cb}");
+        let stock = if enough { ca + cb } else { ca };
+        e.state.cycle.resources[med] = stock;
+        e.command(&Command::SetMedLine {
+            on: true,
+            below_pct: 50,
+            reserve: 0,
+        })
+        .unwrap();
+        let t = e.state.time;
+        e.advance(t + 3600);
+        assert_eq!(medic::health(&e.state, a).unwrap().hp, ma);
+        let b_full = medic::health(&e.state, b).unwrap().hp == mb;
+        assert_eq!(b_full, enough);
+        let left = e.state.cycle.resources[med];
+        let said = e
+            .state
+            .events
+            .iter()
+            .filter(|x| x.text.key == "event.rule.med_short")
+            .count();
+        if enough {
+            assert_eq!(said, 0);
+            assert!(left >= 0 && left < stock);
+        } else {
+            // A's heal (在家休养 may have closed a little first) and nothing for B.
+            assert!(left < cb, "{left} {cb}");
+            assert_eq!(said, 1);
+            assert!(e.state.cycle.med_short);
+        }
+    }
+}

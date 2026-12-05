@@ -134,3 +134,65 @@ fn the_clock_walks_a_random_map_and_the_tutorial() {
     let e = Engine::new_map(3, T0, "test", "tutorial").unwrap();
     walk(e.state, 2);
 }
+
+/// 规章的订阅（#273 第 2.5 节，#275 第 3 步）：没醒的规章跑了也什么都不做。所以只跑醒了的，和
+/// 原来每一刻都跑结果一样。规章全开着走一天，每一刻之后逐条查。
+#[test]
+fn a_rule_that_is_not_awake_does_nothing() {
+    use idle_engine::mech::registry::awake;
+    let mut e = Engine::new(3, T0, "test");
+    e.command(&Command::ChooseMap { index: 0 }).unwrap();
+    for r in RULES {
+        e.command(&Command::SetRule {
+            rule: r.id.to_string(),
+            on: true,
+        })
+        .unwrap();
+    }
+    e.command(&Command::SetMedLine {
+        on: true,
+        below_pct: 70,
+        reserve: 5,
+    })
+    .unwrap();
+    let mut s = e.state;
+    let end = s.time + 24 * 3600;
+    let (mut asleep, mut woke) = (0, 0);
+    while s.time < end {
+        let f = s.frame();
+        let t = s.next_event(&f).min(end);
+        s.set_now(t);
+        if s.due(&f, t) {
+            s.instant(&f, t);
+        }
+        for r in RULES {
+            if awake(&s, r) {
+                woke += 1;
+                continue;
+            }
+            asleep += 1;
+            let mut c = s.clone();
+            (r.run)(&mut c);
+            assert_eq!(
+                serde_json::to_string(&c).unwrap(),
+                serde_json::to_string(&s).unwrap(),
+                "第 {t} 秒没醒的规章 {} 改了局面",
+                r.id
+            );
+        }
+        if s.cycle.squads().all(|q| q.trip.is_none()) {
+            if let Some(tile) = fronts(&s).first().copied() {
+                let sq = s.cycle.squad_at(0).id;
+                let _ = commands::apply(
+                    &mut s,
+                    &Command::Sortie {
+                        squad: sq,
+                        anchors: vec![tile],
+                        repeat: true,
+                    },
+                );
+            }
+        }
+    }
+    assert!(asleep > 100 && woke > 10, "{asleep} {woke}");
+}
