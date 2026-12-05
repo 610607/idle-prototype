@@ -79,12 +79,32 @@ const MOMENT_MS = 1700;
 /** 全屏一刻正在演时，后到的三档只留横幅，不叠第二个印。 */
 let momentUntil = 0;
 
+/** 钉在格子上的演出（点格、路线、炸环、火星）：地图平移、缩放时跟着格子走。演完的自己出表。 */
+const pinned = new Map<HTMLElement, number>();
+function pin(el: HTMLElement, tile: number, at: { x: number; y: number }) {
+  el.style.left = `${at.x}px`;
+  el.style.top = `${at.y}px`;
+  pinned.set(el, tile);
+}
+/** 按格子现在在屏幕上的位置重摆钉住的演出。 */
+function repin() {
+  for (const [el, tile] of pinned) {
+    if (!el.isConnected) {
+      pinned.delete(el);
+      continue;
+    }
+    const at = tilePoint(tile);
+    if (!at) continue;
+    el.style.left = `${at.x}px`;
+    el.style.top = `${at.y}px`;
+  }
+}
+
 /** 一格上炸开一圈（一档起），二档起再迸火星。 */
-function burst(host: HTMLElement, at: { x: number; y: number }, tier: 1 | 2 | 3) {
+function burst(host: HTMLElement, tile: number, at: { x: number; y: number }, tier: 1 | 2 | 3) {
   const ring = document.createElement('div');
   ring.className = 'fx-ring t' + tier;
-  ring.style.left = `${at.x}px`;
-  ring.style.top = `${at.y}px`;
+  pin(ring, tile, at);
   host.appendChild(ring);
   const grow = 1.4 + tier * 0.7;
   ring.animate(
@@ -101,8 +121,7 @@ function burst(host: HTMLElement, at: { x: number; y: number }, tier: 1 | 2 | 3)
     const r = 26 + tier * 12 + (k % 3) * 6;
     const sp = document.createElement('div');
     sp.className = 'fx-spark';
-    sp.style.left = `${at.x}px`;
-    sp.style.top = `${at.y}px`;
+    pin(sp, tile, at);
     host.appendChild(sp);
     sp.animate(
       [
@@ -152,11 +171,10 @@ function stamp(host: HTMLElement, text?: string) {
 }
 
 /** 点一格：一圈菱形从外往里收到格子上，两拍。 */
-function press(host: HTMLElement, at: { x: number; y: number }) {
+function press(host: HTMLElement, tile: number, at: { x: number; y: number }) {
   const el = document.createElement('div');
   el.className = 'fx-press';
-  el.style.left = `${at.x}px`;
-  el.style.top = `${at.y}px`;
+  pin(el, tile, at);
   host.appendChild(el);
   el.animate(
     [
@@ -176,8 +194,7 @@ function trail(host: HTMLElement, tiles: number[], color: string | undefined) {
     if (!at) return;
     const el = document.createElement('div');
     el.className = 'fx-step';
-    el.style.left = `${at.x}px`;
-    el.style.top = `${at.y}px`;
+    pin(el, tile, at);
     if (color) el.style.setProperty('--step', color);
     host.appendChild(el);
     el.animate(
@@ -204,7 +221,7 @@ export function FxLayer() {
         if (e.kind === 'trail') trail(host, e.tiles, e.color);
         else {
           const at = tilePoint(e.tile);
-          if (at) press(host, at);
+          if (at) press(host, e.tile, at);
         }
         return;
       }
@@ -217,7 +234,7 @@ export function FxLayer() {
           return;
         }
         const at = e.tile !== undefined ? tilePoint(e.tile) : null;
-        if (at) burst(host, at, e.tier);
+        if (at) burst(host, e.tile!, at, e.tier);
         if (e.tier >= 2) shake(e.tier as 2 | 3);
         if (big) {
           momentUntil = Date.now() + MOMENT_MS;
@@ -261,8 +278,22 @@ export function FxLayer() {
       });
     };
     listeners.add(on);
+    // 地图平移（滚动）、缩放、窗口变大小：钉在格子上的演出跟着格子挪，一帧挪一次。
+    let raf = 0;
+    const follow = () => {
+      if (raf || !pinned.size) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        repin();
+      });
+    };
+    document.addEventListener('scroll', follow, { capture: true, passive: true });
+    window.addEventListener('resize', follow);
     return () => {
       listeners.delete(on);
+      document.removeEventListener('scroll', follow, { capture: true });
+      window.removeEventListener('resize', follow);
+      cancelAnimationFrame(raf);
     };
   }, []);
 
