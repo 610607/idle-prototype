@@ -424,6 +424,12 @@ fn main() {
             if let Some(x) = arg(&args, "--out") {
                 o.out = x;
             }
+            // `--variant base|damage20|no_carriage`：对照组（#209，evalkit/src/variant.rs）。
+            if let Some(x) = arg(&args, "--variant") {
+                o.variant = evalkit::variant::Variant::parse(&x)
+                    .unwrap_or_else(|| panic!("--variant: base, damage20 or no_carriage, not {x}"));
+            }
+            o.variant.install().unwrap();
             if cmd == "search" {
                 evalkit::search::run(&o);
             } else {

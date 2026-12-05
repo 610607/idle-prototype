@@ -36,6 +36,8 @@ pub struct Options {
     pub lambda: f64,
     /// 存档和结果写到这里。
     pub out: String,
+    /// 对照组（界城专用，`variant.rs`）；存档目录里另写一个 `variant.txt`。
+    pub variant: crate::variant::Variant,
 }
 
 impl Default for Options {
@@ -50,6 +52,7 @@ impl Default for Options {
             rng: 1,
             lambda: 0.0,
             out: "target/search".into(),
+            variant: crate::variant::Variant::Base,
         }
     }
 }
@@ -304,7 +307,9 @@ pub fn run(o: &Options) {
     let g = Rivercity {
         hours: o.hours,
         every: o.every,
+        variant: o.variant,
     };
+    mark_variant(o);
     let lost_max = g.strain_max();
     let (all, mean) = search(&g, o);
     report(o, &all, mean, lost_max);
@@ -389,8 +394,16 @@ pub fn sample(o: &Options, n: usize) {
     let g = Rivercity {
         hours: o.hours,
         every: o.every,
+        variant: o.variant,
     };
+    mark_variant(o);
     sample_on(&g, o, n);
+}
+
+/// 存档目录里记下是哪个对照组（分布报告别把几组混在一起读）。
+fn mark_variant(o: &Options) {
+    std::fs::create_dir_all(&o.out).unwrap();
+    std::fs::write(format!("{}/variant.txt", o.out), o.variant.name()).unwrap();
 }
 
 /// [`sample`] 在任一游戏上。
@@ -460,6 +473,7 @@ fn report(o: &Options, all: &[Sample], mean: Theta, lost_max: f64) {
     let g = Rivercity {
         hours: o.hours,
         every: o.every,
+        variant: o.variant,
     };
     let results = play_batch(&g, &thetas, &seeds);
     println!("\n留出种子 0..{} 上：", o.seeds);
@@ -598,6 +612,7 @@ mod tests {
         let g = Rivercity {
             hours: 72,
             every: 1,
+            variant: crate::variant::Variant::Base,
         };
         assert_eq!(game_loss(&g, &p), -300.0);
     }
