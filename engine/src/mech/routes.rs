@@ -21,6 +21,7 @@ use crate::mech::state::{
 use crate::mech::unit;
 use crate::mech::unit::entering;
 use crate::mech::world;
+use crate::rules::walk::Flow;
 use crate::{l10n, t, txt};
 use std::collections::BTreeMap;
 
@@ -561,83 +562,82 @@ fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resou
     loot
 }
 
-/// Plan the next trip for a squad starting at `start`: battles are fought now against the current
-/// map; results are applied when the squad returns at `trip.end`.
-pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Trip> {
-    let b = balance();
-    let pace = crate::mech::pace::of(&state.cycle);
-    let squad = state.cycle.squads().find(|s| s.id == squad_id)?.clone();
-    let members: Vec<u32> = state.cycle.members(squad_id).collect();
-    // A one-off waiting to go comes first; the standing route stays for the trips after it.
-    let route = squad.next_route().to_vec();
-    if route.is_empty() || members.is_empty() {
-        return None;
-    }
-    if validate(state, &members, &route).is_err() {
-        return None;
-    }
-    // Who goes: the members standing now, with their wounds (`mech::medic`). The downed stay home
-    // on their timer; a squad with nobody standing does not set out.
-    // Whoever rides in their slots goes along, wounds kept per head (`Member::host`).
-    let mut party: Vec<Member> = Vec::new();
-    for o in state
-        .cycle
-        .squad_fighters(squad_id)
-        .filter(|o| !o.fighter().down)
-    {
-        join(state, o, None, &mut party);
-    }
-    if party.is_empty() {
-        return None;
-    }
-    let mut healed_at = Vec::new();
-    let mut passed_at: Vec<(u16, String)> = Vec::new();
-    let mut stop_hp = false;
-    let mut walked = Vec::new();
-    let mut results = Vec::new();
-    let mut travel = 0i64;
-    let mut rounds = 0u32;
-    let mut loot = Resources::default();
-    let mut drops = Vec::new();
-    let mut outcome = Outcome::Victory;
-    let mut counters: BTreeMap<u32, BTreeMap<String, i32>> = BTreeMap::new();
-    let mut inputs = Vec::new();
-    let mut chain = Vec::new();
-    let forced = squad.force;
-    let mut stopped_at = None;
-    let mut stop_report = None;
-    let mut stop_outcome = None;
-    let mut stop_shields = crate::mech::report::ShieldRead::default();
-    let mut stop_trouble = None;
-    let mut patrolled = 0i64;
-    if forced {
-        if let Some(s) = state.squad_mut(squad_id) {
-            s.force = false;
-        }
-    }
-    // 暗轨调防: the first lap of a standing route based on an outpost takes the way there on
-    // top (a one-off going first leaves it for that lap).
-    let deploy = if squad.once.is_some() {
-        0
-    } else if squad.deploy {
-        if let Some(s) = state.squad_mut(squad_id) {
-            s.deploy = false;
-        }
-        outpost(&state.cycle, &route).unwrap_or(0) * b.deploy_step_secs
-    } else {
-        0
-    };
+/// 一趟的逐步走法（#204）：走进一格时发生的事（路过、打仗、停下），和到这一格为止攒下的东西。
+/// `plan_trip` 出发时用它一格一格走完整条路线（跳跃），再收成一趟。
+struct TripWalk {
+    // 出发时定下的：节奏、小队、强行出发、能否穿过已收服的格、标签能否带着走、路过表。
+    pace: crate::data::maps::Pace,
+    squad: crate::mech::state::Squad,
+    forced: bool,
+    pass: bool,
+    carry: bool,
+    passing: Vec<(u16, &'static crate::data::ReactionDef)>,
+    // 一路攒下的。
+    party: Vec<Member>,
+    healed_at: Vec<u16>,
+    passed_at: Vec<(u16, String)>,
+    stop_hp: bool,
+    walked: Vec<u16>,
+    results: Vec<TileResult>,
+    travel: i64,
+    rounds: u32,
+    loot: Resources,
+    drops: Vec<String>,
+    outcome: Outcome,
+    counters: BTreeMap<u32, BTreeMap<String, i32>>,
+    inputs: Vec<(u16, BattleInput)>,
+    chain: Vec<crate::mech::state::Station>,
+    stopped_at: Option<u16>,
+    stop_report: Option<u32>,
+    stop_outcome: Option<Outcome>,
+    stop_shields: crate::mech::report::ShieldRead,
+    stop_trouble: Option<crate::mech::report::Trouble>,
+    patrolled: i64,
+    /// What passing put on the next fight's foes.
+    foe_gifts: Vec<(crate::data::Tag, i32)>,
+    /// Banked loot (中途入库).
+    banked: Option<(Resources, usize)>,
+    /// The reactions of each fight fought, in the order of `results`.
+    fought_rx: Vec<Vec<(String, u32)>>,
+}
 
-    let pass = passes_claimable(&state.cycle);
-    let carry = carries_tags(state);
-    // 路过 (反应表的路过行): where on the route each origin tag meets the squad, once a lap.
-    let passing = crate::mech::reactions::passes(&state.cycle, &route);
-    // What passing put on the next fight's foes; banked loot (中途入库).
-    let mut foe_gifts: Vec<(crate::data::Tag, i32)> = Vec::new();
-    let mut banked: Option<(Resources, usize)> = None;
-    // The reactions of each fight fought, in the order of `results`.
-    let mut fought_rx: Vec<Vec<(String, u32)>> = Vec::new();
-    for &tile in &route {
+impl crate::rules::walk::Walker<GameState> for TripWalk {
+    /// 走进路线上的一格：自己的地、穿过的地只是走过（路过的建筑碰上小队）；要打的格子打一仗，
+    /// 打不赢就停在它前面，输了就停在那里。
+    fn enter(&mut self, state: &mut GameState, tile: usize) -> Flow {
+        let tile = tile as u16;
+        let TripWalk {
+            pace,
+            squad,
+            forced,
+            pass,
+            carry,
+            passing,
+            party,
+            healed_at,
+            passed_at,
+            stop_hp,
+            walked,
+            results,
+            travel,
+            rounds,
+            loot,
+            drops,
+            outcome,
+            counters,
+            inputs,
+            chain,
+            stopped_at,
+            stop_report,
+            stop_outcome,
+            stop_shields,
+            stop_trouble,
+            patrolled,
+            foe_gifts,
+            banked,
+            fought_rx,
+        } = self;
+        let (forced, pass, carry) = (*forced, *pass, *carry);
         let t = state.cycle.tile(tile).clone();
         let held = state.cycle.is_owned(tile);
         let step = if held {
@@ -648,15 +648,15 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         if pass && state.cycle.is_claimable(tile) {
             // Already won over: walk through, the claim is the player's to make.
             walked.push(tile);
-            travel += step;
+            *travel += step;
             chain.push(station(&party, tile, false, false));
-            continue;
+            return Flow::Go;
         }
         if held || !t.passable() || (t.special == Some(SpecialKind::Core) && t.special_done) {
             walked.push(tile);
-            travel += step;
+            *travel += step;
             if held && world::is_border(&state.cycle, tile) {
-                patrolled += 1;
+                *patrolled += 1;
             }
             // 路过: the buildings here meet the squad (the rows `passes` put on this tile).
             let mut healed = false;
@@ -668,11 +668,11 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 passed.push(r.id.clone());
                 passed_at.push((tile, r.id.clone()));
                 *state.cycle.rows_hit.entry(r.id.clone()).or_insert(0) += 1;
-                healed |= pass_by(p, &mut party, &mut foe_gifts);
+                healed |= pass_by(p, party, foe_gifts);
                 if p.then
                     .contains(&crate::data::sentence::Outcome::Switch(Switch::Bank))
                 {
-                    banked = Some((loot.clone(), drops.len()));
+                    *banked = Some((loot.clone(), drops.len()));
                 }
             }
             if healed {
@@ -681,7 +681,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             let mut st = station(&party, tile, false, healed);
             st.passed = passed;
             chain.push(st);
-            continue;
+            return Flow::Go;
         }
         let specs: Vec<UnitSpec> = party
             .iter()
@@ -689,9 +689,9 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             .filter_map(|m| unit_of(&party, m))
             .collect();
         if specs.is_empty() {
-            stopped_at = Some(tile);
-            stop_hp = true;
-            break;
+            *stopped_at = Some(tile);
+            *stop_hp = true;
+            return Flow::Halt;
         }
         // Fought with something passing gave: a tag that lasts the trip on someone standing, or
         // one waiting for the foes.
@@ -714,21 +714,21 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                     .collect();
                 let mut at_full = route_battle(state, &full, tile, false);
                 gift_foe(&mut at_full, &foe_gifts);
-                stop_hp = battle::simulate(&at_full).won();
+                *stop_hp = battle::simulate(&at_full).won();
             }
             // Not a sure win: turn back in front of it (combat is deterministic, so this is the
             // fight the squad would have lost). Keep why, once per wall.
-            stopped_at = Some(tile);
-            stop_outcome = Some(report.outcome);
-            stop_shields = report.shields;
-            stop_trouble = report.trouble();
+            *stopped_at = Some(tile);
+            *stop_outcome = Some(report.outcome);
+            *stop_shields = report.shields;
+            *stop_trouble = report.trouble();
             // The same fight as last time (same wall, nothing fought before it, same health)
             // keeps its report number. Reports are not saved, so after a load (or once the
             // buffer dropped it) the report is put back under that number: whether a game was
             // saved and loaded in between never changes what happens next.
             let now_hp: BTreeMap<u32, Hurt> =
                 party.iter().map(|m| (m.id, m.hurt.clone())).collect();
-            stop_report = squad
+            *stop_report = squad
                 .last
                 .as_ref()
                 .filter(|l| {
@@ -743,25 +743,25 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 rec.record = true;
                 battle::simulate(&rec)
             };
-            match stop_report {
+            match *stop_report {
                 Some(id) => {
                     if !state.reports.iter().any(|(r, _)| *r == id) {
                         state.restore_report(id, replay);
                     }
                 }
-                None => stop_report = Some(state.store_report(replay)),
+                None => *stop_report = Some(state.store_report(replay)),
             }
             inputs.push((tile, input));
-            break;
+            return Flow::Halt;
         }
         walked.push(tile);
-        travel += step;
+        *travel += step;
         // What passing put on the foes went into this fight.
         foe_gifts.clear();
         // Filed in the codex when this fight is fought on the trip's timeline (`Trip::found`).
         fought_rx.push(report.reactions.clone());
         inputs.push((tile, input.clone()));
-        rounds += report.rounds;
+        *rounds += report.rounds;
         for m in party.iter_mut() {
             if let Some(u) = report
                 .units
@@ -805,7 +805,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
             }
         }
         if report.won() {
-            let l = tile_loot(state, tile, &mut drops);
+            let l = tile_loot(state, tile, drops);
             loot.add(&l);
             results.push(TileResult {
                 tile,
@@ -831,20 +831,135 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
                 shields: report.shields,
                 trouble: report.trouble(),
             });
-            outcome = report.outcome;
+            *outcome = report.outcome;
             let y = report.yield_bp as i64;
             // 中途入库: what was banked on the way is kept whole; the rest is cut.
             let (kept, kept_drops) = banked.clone().unwrap_or_default();
             let mut rest = loot.clone();
             rest.sub(&kept);
-            loot = kept;
+            *loot = kept;
             loot.add(&rest.map(|v| v * y / 10_000));
-            if outcome == Outcome::Wipe {
+            if *outcome == Outcome::Wipe {
                 drops.truncate(kept_drops);
             }
-            break;
+            return Flow::Halt;
+        }
+        Flow::Go
+    }
+}
+
+/// Plan the next trip for a squad starting at `start`: battles are fought now against the current
+/// map; results are applied when the squad returns at `trip.end`.
+pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Trip> {
+    let b = balance();
+    let pace = crate::mech::pace::of(&state.cycle);
+    let squad = state.cycle.squads().find(|s| s.id == squad_id)?.clone();
+    let members: Vec<u32> = state.cycle.members(squad_id).collect();
+    // A one-off waiting to go comes first; the standing route stays for the trips after it.
+    let route = squad.next_route().to_vec();
+    if route.is_empty() || members.is_empty() {
+        return None;
+    }
+    if validate(state, &members, &route).is_err() {
+        return None;
+    }
+    // Who goes: the members standing now, with their wounds (`mech::medic`). The downed stay home
+    // on their timer; a squad with nobody standing does not set out.
+    // Whoever rides in their slots goes along, wounds kept per head (`Member::host`).
+    let mut party: Vec<Member> = Vec::new();
+    for o in state
+        .cycle
+        .squad_fighters(squad_id)
+        .filter(|o| !o.fighter().down)
+    {
+        join(state, o, None, &mut party);
+    }
+    if party.is_empty() {
+        return None;
+    }
+    let forced = squad.force;
+    if forced {
+        if let Some(s) = state.squad_mut(squad_id) {
+            s.force = false;
         }
     }
+    // 暗轨调防: the first lap of a standing route based on an outpost takes the way there on
+    // top (a one-off going first leaves it for that lap).
+    let deploy = if squad.once.is_some() {
+        0
+    } else if squad.deploy {
+        if let Some(s) = state.squad_mut(squad_id) {
+            s.deploy = false;
+        }
+        outpost(&state.cycle, &route).unwrap_or(0) * b.deploy_step_secs
+    } else {
+        0
+    };
+
+    let pass = passes_claimable(&state.cycle);
+    let carry = carries_tags(state);
+    // 路过 (反应表的路过行): where on the route each origin tag meets the squad, once a lap.
+    let passing = crate::mech::reactions::passes(&state.cycle, &route);
+    let mut walk = TripWalk {
+        pace,
+        squad,
+        forced,
+        pass,
+        carry,
+        passing,
+        party,
+        healed_at: Vec::new(),
+        passed_at: Vec::new(),
+        stop_hp: false,
+        walked: Vec::new(),
+        results: Vec::new(),
+        travel: 0,
+        rounds: 0,
+        loot: Resources::default(),
+        drops: Vec::new(),
+        outcome: Outcome::Victory,
+        counters: BTreeMap::new(),
+        inputs: Vec::new(),
+        chain: Vec::new(),
+        stopped_at: None,
+        stop_report: None,
+        stop_outcome: None,
+        stop_shields: crate::mech::report::ShieldRead::default(),
+        stop_trouble: None,
+        patrolled: 0,
+        foe_gifts: Vec::new(),
+        banked: None,
+        fought_rx: Vec::new(),
+    };
+    // 整趟快算（#204 的跳跃）：出发时对着当前的局面一格一格走完。界城没有在半路改这一趟的
+    // 规则（没人插手），所以和到每一格时再走（逐步）一样。
+    let path: Vec<usize> = route.iter().map(|&t| t as usize).collect();
+    crate::rules::walk::walk(&mut walk, state, &path);
+    let TripWalk {
+        squad: _,
+        party,
+        healed_at,
+        passed_at,
+        stop_hp,
+        walked,
+        results,
+        travel,
+        rounds,
+        mut loot,
+        drops,
+        outcome,
+        counters,
+        inputs,
+        chain,
+        stopped_at,
+        stop_report,
+        stop_outcome,
+        stop_shields,
+        stop_trouble,
+        patrolled,
+        fought_rx,
+        ..
+    } = walk;
     let patrol = results.is_empty();
     if patrol {
         loot.add(&b.patrol_loot.map(|v| v * patrolled));
