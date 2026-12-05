@@ -70,6 +70,8 @@
   "skill.pursuit_shot.desc": "队友命中带 [震荡] 的敌人时补枪，消耗 1 层 [震荡] +25% 伤害。",
   "skill.mark_follow_up.name": "联动点射",
   "skill.mark_follow_up.desc": "敌人被挂上 [标记] 时立刻补射。",
+  "skill.spot_mark.name": "随队瞭望",
+  "skill.spot_mark.desc": "跟着小队出击时，开打给每个敌人挂上 [标记]（守城时照旧由瞭望点给范围里的来敌挂）。",
   "skill.emergency_aegis.name": "紧急折跃盾",
   "skill.emergency_aegis.desc": "队友生命低于 45% 时套盾并包扎。",
   "skill.overclock_echo.name": "超频余波追斩",
