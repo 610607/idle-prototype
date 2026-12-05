@@ -738,6 +738,8 @@
   "fx.float.times": "{name}×{n}",
   "fx.dept": "成立了{name}",
   "fx.recruit": "新队员：{name}",
+  "fx.streak": "{squad}连胜 ×{n}",
+  "fx.streak_badge": "×{n}",
   "shell.menu": "更多",
   "shell.menu.rx_floats": "地图上显示反应飘字",
   "shell.idle.title": "挂机信息：各队在做什么、有什么可以顺手收",

@@ -964,6 +964,23 @@ export function Board() {
               </g>
             ))}
 
+            {/* 连续出击（#187）：小队在外时排上的下一趟，稀疏的点和虚线框出目标格，小队的颜色 */}
+            {plan
+              ? null
+              : view.squads.map((s, si) => {
+                  const q = s.running ? (s.queued ?? []) : [];
+                  const home = view.tiles.find((x) => x.terrain === 'hq')?.i;
+                  if (!q.length || home === undefined) return null;
+                  const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
+                  const last = q[q.length - 1]!;
+                  return (
+                    <g key={'q' + s.id} pointerEvents="none" className="queued-trip">
+                      <Dots pts={[home, ...q].map(iso)} color={color} gap={8} dy={si === 0 ? -2 : 2} />
+                      <Diamond cx={iso(last)[0]} cy={iso(last)[1]} cut={{ kind: 'outline', width: 2, dash: 4 }} color={cssVarName(color)} />
+                    </g>
+                  );
+                })}
+
             {/* 出击规划: the way the engine filled in, the tiles other squads hold */}
             {plan && planSi >= 0 ? <PlanLayer color={SQUAD_HEX[planSi % SQUAD_HEX.length]!} view={view} preview={planPreview} anchors={plan.anchors} /> : null}
 

@@ -9,7 +9,7 @@ import { ReportSheet } from './BattleReport';
 import { Board } from './Board';
 import { awaySummary, ConfirmDialog, GameCtx, RefCtx, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
 import { PlanBar, planView, type Plan } from './Plan';
-import { fx, FxLayer, NoticeArea } from './Fx';
+import { fx, FxLayer, NoticeArea, STREAK_STEPS, streakSeen, streaks } from './Fx';
 import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
@@ -102,6 +102,18 @@ function celebrate(prev: View, next: View) {
     const p = prev.squads.find((x) => x.id === s.id);
     const last = s.last;
     if (!last || !p || p.last?.end === last.end) continue;
+    // 连续出击：同一小队连赢几趟，到 3、5、10 趟时演出升档（总部那一格炸开，三档盖印）。
+    // 一趟没打仗（巡逻、空跑）不算，也不打断。
+    const fresh = last.results.length > 0 && last.end > (streakSeen.get(s.id) ?? -Infinity);
+    streakSeen.set(s.id, Math.max(last.end, streakSeen.get(s.id) ?? -Infinity));
+    const n = !fresh ? (streaks.get(s.id) ?? 0) : last.outcome === 'victory' ? (streaks.get(s.id) ?? 0) + 1 : 0;
+    streaks.set(s.id, n);
+    const step = fresh ? STREAK_STEPS[n] : undefined;
+    if (step) {
+      const text = t('fx.streak', { squad: s.ref.name, n });
+      if (step < 3) fx.emit({ kind: 'banner', text, icon: 'star', tone: 'good' });
+      fx.emit({ kind: 'moment', tier: step, tile: hq, text, icon: 'star' });
+    }
     const items = resKeys().filter((k) => (last.loot[k] ?? 0) > 0).map((k) => ({ res: k, n: last.loot[k]! }));
     // 战利品打赢时已经跳到小队身上（Fight.tsx），回到家从总部（小队所在）飞进资源牌。
     const from = hq ?? last.results[last.results.length - 1]?.tile ?? last.walked[last.walked.length - 1];
@@ -158,6 +170,10 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     const next = game.view();
     // Another game loaded in place (a scene, an imported save): its recruits and unlocks are not news.
     if (sameGame(viewRef.current, next)) celebrate(viewRef.current, next);
+    else {
+      streaks.clear();
+      streakSeen.clear();
+    }
     viewRef.current = next;
     setView(next);
     lastRefresh.current = Date.now();
