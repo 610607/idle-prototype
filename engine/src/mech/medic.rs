@@ -23,6 +23,7 @@ pub fn command(
     use crate::mech::intent::Command;
     Some(match cmd {
         Command::Heal { op, hp } => heal_command(state, *op, *hp),
+        Command::HealAll { squad } => heal_all(state, *squad).map(|_| ()),
         Command::SetMedLine {
             on,
             below_pct,
@@ -318,6 +319,54 @@ pub fn heal(
 /// `Command::Heal`.
 pub fn heal_command(state: &mut GameState, id: u32, target: Option<i32>) -> ActResult {
     heal(state, id, target, false).map(|_| ())
+}
+
+/// Who `heal_all` heals, in its order: everyone hurt, at home, with a health record (in squad
+/// `squad` when given), the downed first, then the lowest share of HP, then by id.
+pub fn heal_all_order(state: &GameState, squad: Option<u32>) -> Vec<u32> {
+    let mut hurt: Vec<(bool, std::cmp::Reverse<i64>, u32)> = state
+        .cycle
+        .fighters()
+        .filter(|o| {
+            squad
+                .is_none_or(|s| state.cycle.post(o) == crate::mech::query::Post::Squad { squad: s })
+        })
+        .filter_map(|o| {
+            let h = health(state, o.id.0)?;
+            (!h.full() && !h.away).then(|| (!h.down, std::cmp::Reverse(h.missing_bp()), o.id.0))
+        })
+        .collect();
+    hurt.sort();
+    hurt.into_iter().map(|(_, _, id)| id).collect()
+}
+
+/// `Command::HealAll` (一键治疗): heals [`heal_all_order`] one after another, each to full or as
+/// far as the medicine left goes. Returns how many it healed and what it cost; an error when it
+/// healed no one.
+pub fn heal_all(state: &mut GameState, squad: Option<u32>) -> Result<(usize, i64), String> {
+    let order = heal_all_order(state, squad);
+    if order.is_empty() {
+        return Err(t!("err.heal.none_hurt"));
+    }
+    let (mut n, mut spent) = (0, 0);
+    for id in order {
+        if state.cycle.resources[Res::with(ResRole::Healing)] < 1 {
+            break;
+        }
+        if let Ok(cost) = heal(state, id, None, false) {
+            n += 1;
+            spent += cost;
+            // Each one healed counts as a heal by hand (the conditions' `count`).
+            crate::mech::bus::emit(
+                state,
+                crate::data::event::Event::new(crate::data::event::EventKind::Healed),
+            );
+        }
+    }
+    if n == 0 {
+        return Err(t!("err.heal.no_medicine"));
+    }
+    Ok((n, spent))
 }
 
 /// `Command::SetMedLine`: the rule switch and its two lines.
