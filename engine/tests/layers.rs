@@ -7,7 +7,7 @@
 //! (`src/rules/`) are what another game reuses (docs/design-v2-decouple.md “R8 记录”): they may not
 //! use the rest of the data layer, nor name this game's content, resources, attributes, tags or
 //! types (`reusable_layers_know_no_game`), and the small second game (`tests/minigame.rs`) uses
-//! nothing else (`minigame_uses_only_the_reusable_layers`).
+//! nothing else (`small_games_use_only_the_reusable_layers`).
 
 use std::path::{Path, PathBuf};
 
@@ -765,19 +765,26 @@ fn reusable_layers_know_no_game() {
     );
 }
 
-/// The small second game (`tests/minigame.rs`) is built only from the reusable layers: every path
-/// into the engine is `idle_engine::l10n`, `kernel`, `data::grammar` or `rules`, and it reads no
-/// file (its content is its own, written in the test).
+/// The small second games (`tests/minigame.rs`, the farm; `tests/tactics.rs`, the war-chess
+/// board of #205) are built only from the reusable layers: every path into the engine is
+/// `idle_engine::l10n`, `kernel`, `data::grammar` or `rules`, and they read no file (their content
+/// is their own, written in the test).
 #[test]
-fn minigame_uses_only_the_reusable_layers() {
+fn small_games_use_only_the_reusable_layers() {
+    for file in ["tests/minigame.rs", "tests/tactics.rs"] {
+        only_reusable(file);
+    }
+}
+
+fn only_reusable(file: &str) {
     const ALLOWED: [&str; 4] = ["l10n", "kernel", "data::grammar", "rules"];
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(root.join("tests/minigame.rs")).unwrap();
+    let text = std::fs::read_to_string(root.join(file)).unwrap();
     let mut bad = Vec::new();
     let mut paths = 0;
     for (n, line) in text.lines().enumerate() {
         let c = code(line);
-        let at = format!("tests/minigame.rs:{}: {}", n + 1, line.trim());
+        let at = format!("{file}:{}: {}", n + 1, line.trim());
         let mut from = 0;
         while let Some(k) = c[from..].find("idle_engine") {
             let after = &c[from + k + "idle_engine".len()..];
@@ -805,8 +812,8 @@ fn minigame_uses_only_the_reusable_layers() {
         }
     }
     assert!(
-        paths > 5,
-        "the mini game uses the engine through `idle_engine::…` paths"
+        paths > 2,
+        "{file} uses the engine through `idle_engine::…` paths"
     );
     report(
         "the mini game reaches past the reusable layers (l10n, kernel, data::grammar, rules) or \

@@ -22,7 +22,7 @@
 
 **引用契约**（[ref-contract.md](ref-contract.md)）：视图里凡是指向一样东西（标签、建筑、资源、队员、街区、格子……）的地方给同一种引用（种类是数据层的封闭枚举 `data::refs::RefKind`，结构是 `client::refs::Ref`）；引擎写好的句子在 JSON 出口按提及切成分段表（`<字段>_segs`），靠本地化层的 `l10n::with_refs` / `mark`，文字版和存档里的纯文字不变；词条表按“种类 + 编号”查得到每一种东西的卡。
 
-**可复用的三块**（引擎层、`data::grammar`、规则层）里不许出现这个游戏的内容 id、资源、属性、标签名和类型，`rules/`、`data/grammar/` 只用 `data::grammar`、不用数据层的其余部分（`tests/layers.rs` 的 `reusable_layers_know_no_game`）。`engine/tests/minigame.rs` 是只用这三块（和本地化层）搭的另一个小游戏（一块菜地：自己的资源、量、事件、动词、“每隔多久”的规则、存档往返），`minigame_uses_only_the_reusable_layers` 拦着它引用游戏层和本游戏的内容。另一个游戏怎么复用见 [design-v2-decouple.md](design-v2-decouple.md)“R8 记录”。
+**可复用的三块**（引擎层、`data::grammar`、规则层）里不许出现这个游戏的内容 id、资源、属性、标签名和类型，`rules/`、`data/grammar/` 只用 `data::grammar`、不用数据层的其余部分（`tests/layers.rs` 的 `reusable_layers_know_no_game`）。`engine/tests/minigame.rs` 是只用这三块（和本地化层）搭的另一个小游戏（一块菜地：自己的资源、量、事件、动词、“每隔多久”的规则、存档往返），`engine/tests/tactics.rs` 是第二个（#205，最小战棋：五乘五的图、一座桥，用空间模块算可达格和最短路，用移动模块逐格走，对岸弓手警戒桥头、射中够重就定身；没人插手时跳跃和逐步一致）。`small_games_use_only_the_reusable_layers` 拦着它们引用游戏层和本游戏的内容。另一个游戏怎么复用见 [design-v2-decouple.md](design-v2-decouple.md)“R8 记录”。
 
 **棋盘**。几何分两半：引擎层的 `kernel::geom::Grid { w, h }` 只管下标和坐标互换、邻格、曼哈顿距离、相对某一格的环、标签，不知道多大、总部在哪；棋盘有多大（现在 15×15）、总部在哪一格（现在正中），是 `balance.json` 的 `board`，数据层 `data::board` 读它，并给出 `hq()`、`tiles()`、`ring()`（离总部几环）这些按这块棋盘算好的入口。游戏层、客户端和评估工具都经 `data::board` 取几何；网页从 `game.balance.board` 读（`web/src/board.ts`）。现在全局一块棋盘，固定地图摆在它正中；以后要按地图给尺寸，让局面带一份 `Board`，`data::board` 的入口改成从局面取。`tests/layers.rs` 拦着 `src/kernel/` 里出现棋盘尺寸常数。
 
