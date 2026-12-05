@@ -1075,7 +1075,7 @@ export function Board() {
       />
       {/* reactions rising beside their tiles */}
       <BoardFloats scrollRef={scrollRef} point={tilePoint} half={36 * z} />
-      <Legend game={game} view={view} lens={dlens} />
+      <div className="map-rail">
       <div className="map-zoom" data-layer="bar">
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>
@@ -1091,6 +1091,8 @@ export function Board() {
           )}
         </button>
         {lensAvailable(view) && !plan && !placing ? <LensKey /> : null}
+      </div>
+      <Legend game={game} view={view} lens={dlens} />
       </div>
     </div>
   );

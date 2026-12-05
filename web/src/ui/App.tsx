@@ -18,7 +18,7 @@ import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel, TideStrip } fr
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
-import { Dock, Pills, type NavId } from './Shell';
+import { Dock, Pills, TaskCard, type NavId } from './Shell';
 import { PickSheet, TeamPage } from './Team';
 import { cardRef, RefChip, Said, TermSheet, useGlossary } from './Term';
 
@@ -450,6 +450,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               {/* another game loaded in place (a scene, an imported save) starts the gauges and
                   the map afresh: no gains counted from the old game, the map on its own ground */}
               <Pills key={`pills:${gameOf(view)}`} onGoal={() => goTab('hq')} />
+              <TaskCard key={`task:${gameOf(view)}`} />
               <Board key={`board:${gameOf(view)}`} />
               {/* The lit key again: back to the map; from a page under it, to its list. */}
               <Dock items={nav} current={current} onGo={(id) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />

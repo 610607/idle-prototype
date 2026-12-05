@@ -785,7 +785,6 @@
   "shell.act.idle": "待命",
   "shell.act.down": "倒下了",
   "shell.act.hp": "全队生命 {hp}/{max}",
-  "shell.todo.less": "收起",
   "shell.bar.claim": "占领 {tile}",
   "shell.bar.enclave": "飞地首格，按距离加价",
   "shell.bar.go": "出击",
@@ -1017,5 +1016,6 @@
   "shell.goal.tag": "目标",
   "shell.hint.next": "下一条（还有 {n} 条）",
   "shell.goal.on_map": "在地图上指给我看",
-  "shell.todo.on_map": "看格子上的事"
+  "shell.todo.on_map": "看格子上的事",
+  "shell.todo.list": "要处理的事：{n} 件"
 }
