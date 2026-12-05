@@ -1276,8 +1276,6 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
   /* phones: a sheet from the bottom; the top of the map stays in sight, the tab pill under it */
   .work { margin: 16vh 6px calc(70px + env(safe-area-inset-bottom, 0px)); }
   .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .map-rail, .main:not([data-mv='map']) .task-card { display: none; }
-  /* 地块面板升起来时（盖到缩放键那里），任务卡让开 */
-  .main:has(.more-sheet) .task-card { display: none; }
   .pill { gap: 10px; padding: 0 12px; }
   .pill .res-item .rate { display: inline; font-size: 10.5px; }
 }
@@ -2154,6 +2152,8 @@ button.row.clickable:hover { background: var(--panel-3); }
   position: absolute; z-index: var(--z-board-ctl); left: max(10px, env(safe-area-inset-left, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 74px);
   top: calc(66px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 4px; max-width: 760px;
 }
+/* 地块面板开着时任务卡让开：点卡里的词条会先把面板关掉 */
+.main:has(.more-sheet) .task-card { display: none; }
 .task-card .line { min-height: 0; }
 .task-card .line.goal { padding: 2px 8px; }
 .task-card .line.goal .hint-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
