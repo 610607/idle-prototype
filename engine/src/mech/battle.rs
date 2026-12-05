@@ -315,6 +315,8 @@ fn pct(bp: i64) -> String {
     }
 }
 
+pub use audit::{audit_footprints, Audit};
+
 pub fn simulate(input: &BattleInput) -> BattleReport {
     if input.record {
         // A kept log names things as mentions (docs/ref-contract.md); clients get them as segments
@@ -1312,6 +1314,8 @@ impl<'a> Battle<'a> {
     }
 }
 
+#[path = "audit.rs"]
+mod audit;
 #[path = "effects.rs"]
 mod effects;
 #[path = "listen.rs"]

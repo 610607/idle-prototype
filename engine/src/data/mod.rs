@@ -6,6 +6,7 @@ pub mod condition;
 pub mod counters;
 pub mod defs;
 pub mod event;
+pub mod footprint;
 pub mod grammar;
 pub mod hooks;
 pub mod maps;

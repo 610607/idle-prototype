@@ -53,6 +53,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "listen",
             // 动词在战斗里的执行（R6，`battle` 的子模块；按下标取函数在 `rules::verb`）。
             "verbs",
+            "audit",
         ],
     ),
     // 城市经营。
