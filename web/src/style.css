@@ -1139,6 +1139,23 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 button.line { cursor: pointer; }
 button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .line.activity { overflow: hidden; white-space: nowrap; gap: 14px; }
+/* 战况条：打仗时底栏小队那一条换成它（这一下打了什么 + 两边每个单位一小格：血、护盾、标签） */
+.line.fight-strip { flex-direction: column; align-items: stretch; gap: 3px; cursor: pointer; }
+.fs-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.fs-head > b { flex: none; }
+.fs-said { flex: 1; min-width: 0; overflow: hidden; font-size: 12.5px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; min-height: 3em; }
+.fs-open { flex: none; width: 32px; height: 32px; margin: -4px -4px -4px 0; display: grid; place-items: center; background: none; border: 0; color: var(--ink-2); }
+.fs-field { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+.fs-vs { font-size: 11px; }
+.fs-side { display: flex; gap: 3px; min-width: 0; }
+.fs-unit { flex: 1 1 0; display: flex; align-items: flex-start; gap: 2px; min-width: 0; padding: 1px; border: 1px solid transparent; }
+.fs-unit > .icon { flex: none; }
+.fs-bar { flex: 1; min-width: 12px; display: flex; flex-direction: column; gap: 1px; }
+.fs-bar .bar { margin-top: 1px !important; height: 5px; }
+.fs-tags { display: flex; gap: 2px; min-height: 9px; overflow: hidden; }
+.fs-unit.dead { opacity: 0.4; }
+.fs-unit.actor { border-color: var(--gold); }
+.fs-unit.target { border-color: var(--bad); }
 .act-seg { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .mini-hp { flex: none; width: 44px; height: 6px; background: var(--sunk); overflow: hidden; border: 1px solid var(--line); }
 .mini-hp i { display: block; height: 100%; background: var(--good); transition: width 0.5s ease-out; }
@@ -1542,7 +1559,7 @@ b, strong { font-weight: 900; }
   --squad-0: #1f5452; --squad-1: #8e2f5a;
   color: var(--ink);
 }
-:root, :where(.pill, .map-zoom, .legend, .line.activity, .line.hint, .line.goal, .line.ending, .todo-more, .toast, .banner, .hint-line,
+:root, :where(.pill, .map-zoom, .legend, .line.activity, .line.fight-strip, .line.hint, .line.goal, .line.ending, .todo-more, .toast, .banner, .hint-line,
   .op-avatar, .op-card-art, .op-hero-art, .niche-art, .chip-ico, .chip.rx-chip, .chip.tag, .chip.good, .chip.bad, .chip.warn, .chip.rift,
   button.chip.good, button.chip[aria-pressed='true'], .p9-seal, .btn.primary, .btn.danger, .btn.break, .btn.selected, .bar-go:not(.alt),
   .tab[aria-selected='true'], .op-tabs button[aria-selected='true'], .todo.go, .seg button[aria-pressed='true'], .badge:not(.ink):not(.hazard),
@@ -1786,7 +1803,7 @@ button.list-item:hover { background: var(--panel-3); }
 
 /* ---- bottom: lines over the map on stone strips, the parchment bar, the four keys ---- */
 .dock { background: none; gap: 6px; padding-top: 10px; }
-.line.activity, .line.hint, .line.goal, .line.ending { background: var(--stone-panel); border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); padding: 4px 8px; color: var(--ink); }
+.line.activity, .line.fight-strip, .line.hint, .line.goal, .line.ending { background: var(--stone-panel); border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); padding: 4px 8px; color: var(--ink); }
 .line.hint { color: var(--stone-ink-2); }
 .line.hint .hint-tag, .line.ending .hint-tag, .hint-line .hint-tag { background: var(--tone-brass-dim); color: var(--tone-brass-lit); }
 .line.ending .hint-tag { flex: none; font-size: 11.5px; padding: 2px 7px; }

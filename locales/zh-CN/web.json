@@ -778,6 +778,8 @@
   "shell.nav": "切换页面",
   "shell.sheet.close": "收起，回到地图",
   "shell.act.out": "去 {tiles} · {left}",
+  "shell.fight.open": "{squad}在{tile}的仗：打开战报",
+  "shell.fight.start": "列阵",
   "shell.act.patrol": "巡逻",
   "shell.act.back": "回来了",
   "shell.act.idle": "待命",

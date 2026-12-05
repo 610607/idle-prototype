@@ -10,11 +10,13 @@ export function ReportSheet({
   title,
   load,
   diagnosis,
+  at,
   onClose,
 }: {
   title: string;
   load: () => Report | null;
   diagnosis?: () => Diagnosis | null;
+  at?: number;
   onClose: () => void;
 }) {
   const report = useMemo(load, [load]);
@@ -23,7 +25,7 @@ export function ReportSheet({
   return (
     <Page title={<Said text={title} />} icon="report" onClose={onClose}>
       {report ? (
-        <BattleReport report={report} />
+        <BattleReport report={report} at={at} />
       ) : (
         <div className="col" style={{ gap: 8 }}>
           <p className="muted">{t('report.missing')}</p>
@@ -34,12 +36,13 @@ export function ReportSheet({
   );
 }
 
-export function BattleReport({ report }: { report: Report }) {
+/** `at`: start stopped at this entry instead of playing from the top. */
+export function BattleReport({ report, at }: { report: Report; at?: number }) {
   const { view } = useCtx();
   const g = useGlossary();
   const log = report.log;
-  const [cursor, setCursor] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [cursor, setCursor] = useState(() => Math.max(0, Math.min(log.length - 1, at ?? 0)));
+  const [playing, setPlaying] = useState(at === undefined);
   const [speed, setSpeed] = useState(1);
   const [formulas, setFormulas] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);

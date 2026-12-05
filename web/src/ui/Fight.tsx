@@ -189,7 +189,7 @@ function timeline(game: Game, view: View, s: SquadView, trip: TripView, shown: (
 }
 
 /** Game time with a fraction, for smooth motion between the one-second ticks. */
-function clock(game: Game): number {
+export function clock(game: Game): number {
   return Date.now() / 1000 + game.offset;
 }
 
@@ -338,6 +338,35 @@ function cachedTimeline(game: Game, view: View, s: SquadView, trip: TripView, ro
     m.set(key, segs);
   }
   return segs;
+}
+
+/** 战况条（底栏）看的：这个小队此刻在打的那一仗，打到了哪一条（第一条还没落地时是 -1）；
+ *  `wake` 是战况条下次要变的游戏时间（下一条落地、这一仗打完，或下一仗开打）。和地图回放
+ *  用同一张时间表，所以两边对得上。 */
+export interface LiveFight {
+  tile: number;
+  report: BattleReport;
+  entry: number;
+}
+export function liveFight(game: Game, view: View, s: SquadView, rows: Map<string, unknown>): { live: LiveFight | null; wake: number } {
+  const trip = s.running;
+  const t = clock(game);
+  if (!trip || t >= trip.end) return { live: null, wake: Infinity };
+  const shown = (e: LogEntry) => e.kind === 'tag' && !!e.source && rows.has(e.source);
+  const segs = cachedTimeline(game, view, s, trip, rows, shown);
+  let wake = Infinity;
+  for (const g of segs) {
+    const f = g.fight;
+    if (!f?.report || !f.play || !f.report.log.length || t >= g.t1) continue;
+    if (t < g.t0) {
+      wake = Math.min(wake, g.t0);
+      continue;
+    }
+    const entry = landed(f.play, t);
+    const next = entry + 1 < f.play.at.length ? f.play.at[entry + 1]! : g.t1;
+    return { live: { tile: f.tile, report: f.report, entry }, wake: Math.min(next, g.t1) };
+  }
+  return { live: null, wake };
 }
 
 /** How long anything an entry puts on the map stays moving: its words, a reaction's clash and name. */
