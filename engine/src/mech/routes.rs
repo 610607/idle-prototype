@@ -547,6 +547,10 @@ fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resou
         (_, Some(SpecialKind::Core)) => {}
         _ => loot.add(&b.loot_city.map(|v| v * r)),
     }
+    if !b.loot_level_bp.is_empty() {
+        let bp = b.loot_level_bp[(r.max(0) as usize).min(b.loot_level_bp.len() - 1)];
+        loot = loot.map(|v| v * bp / 10_000);
+    }
     loot
 }
 

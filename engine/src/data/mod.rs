@@ -1132,6 +1132,12 @@ pub struct Balance {
     pub travel_owned: i64,
     pub travel_unowned: i64,
     pub battle_round_secs: i64,
+    /// 实验：按已占最深环缩放行军和战斗时间（万分比，下标是环；空表示不缩放）。
+    #[serde(default)]
+    pub pace_ring_bp: Vec<i64>,
+    /// 实验：路线战利品按格子的难度档缩放（万分比，下标是档；空表示不缩放）。
+    #[serde(default)]
+    pub loot_level_bp: Vec<i64>,
     /// A downed operative stands up this long after getting home (random maps; fixed maps carry
     /// their own pace), with `get_up_hp_bp` of max HP.
     pub get_up_secs: i64,
