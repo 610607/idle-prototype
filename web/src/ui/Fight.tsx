@@ -7,7 +7,8 @@ import type { Game } from '../engine/client';
 import { BoardIcon } from '../icons';
 import type { BattleReport, LogEntry, Outcome, SquadView, Tag, TripView, View } from '../types';
 import { t as tr } from '../i18n';
-import { fx, reducedMotion } from './Fx';
+import { BEAT_MS, fx, reducedMotion } from './Fx';
+import { resIcon, resKeys } from '../resources';
 import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
 import { reactionRows } from './Floats';
 import { heldTags, noteSeen, revealed, useGlossary } from './Term';
@@ -199,6 +200,10 @@ const BREAK_SECS = 0.7;
 // then the name bursts out.
 const RX_CLASH = 0.2;
 const RX_SECS = 1.7;
+// 出击节奏（按 `BEAT_MS` 的拍）：出发时小队标记弹出来；赢了一站，那一站盖个章，战利品跳到小队身上。
+const POP_OUT = (BEAT_MS * 3) / 1000;
+const STAMP_SECS = (BEAT_MS * 2) / 1000;
+const HOP_SECS = (BEAT_MS * 3) / 1000;
 const DROP_SECS = 0.25;
 // A fight with reactions plays slower than the engine counts it, so each one reads on its own: a
 // reaction gets this long before the next entry (the clash and the name, held long enough to read),
@@ -332,8 +337,11 @@ const ENTRY_LIVE = Math.max(WORD_SECS, RX_SECS);
  *  (positions are rounded), so it is enough to look again when it has gone one unit or reached the
  *  end of the walk. A fight, a beaten token breaking and the result word move every frame while
  *  something of theirs is alive, and wait for the next entry otherwise. */
-function nextChange(segs: Seg[], t: number, end: number): number {
+function nextChange(segs: Seg[], t: number, start: number, end: number): number {
+  // Just out of the door: the marker pops up (出击节奏).
+  if (t >= start && t < start + POP_OUT) return t;
   let next = end > t ? end : Infinity;
+  if (t < start) next = Math.min(next, start);
   for (const g of segs) {
     if (g.fight) {
       const tail = g.t1 + Math.max(WORD_SECS, BREAK_SECS);
@@ -421,7 +429,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     if (!trip) return;
     const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
     const segs = cachedTimeline(game, view, s, trip, rows, shown);
-    wake.current = Math.min(wake.current, nextChange(segs, t, trip.end));
+    wake.current = Math.min(wake.current, nextChange(segs, t, trip.start, trip.end));
     // Enemy tokens of this trip's fights: whole until beaten, then broken, then gone.
     for (const g of segs) {
       if (!g.fight) continue;
@@ -633,10 +641,40 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     if (shake && !calm) x += Math.sin(t * 70) * 2.5;
     x = Math.round(x);
     y = Math.round(y);
+    // 每一站打完盖一个章（赢打勾、输打叉），留到这一趟回家；刚盖下时大一号。赢了的那一站，战利品
+    // 从敌人头上跳到小队身上，之后小队背着它走（回到家再飞进资源牌，App.tsx）。
+    const best = resKeys().reduce<string | null>((a, k) => ((trip.loot[k] ?? 0) > (a ? (trip.loot[a] ?? 0) : 0) ? k : a), null);
+    let carried = false;
+    for (const h of segs) {
+      if (!h.fight || t < h.t1) continue;
+      const [cx, cy] = center(h.fight.tile);
+      const won = h.fight.outcome === 'victory';
+      const age = t - h.t1;
+      const big = !calm && age < STAMP_SECS ? 2 - Math.floor((age / STAMP_SECS) * 2) / 2 : 1;
+      const [sx, sy] = [cx + 11, cy - 20];
+      out.push(
+        <g key={`st${s.id}:${h.fight.tile}`} className="fx-stamp" transform={big !== 1 ? `translate(${sx} ${sy}) scale(${big}) translate(${-sx} ${-sy})` : undefined}>
+          <rect x={sx - 5} y={sy - 5} width={10} height={10} fill="var(--map-token)" stroke={won ? 'var(--gold)' : 'var(--bad)'} strokeWidth={1.5} />
+          <BoardIcon id={won ? 'check' : 'close'} x={sx} y={sy} size={8} color={won ? 'var(--good)' : 'var(--bad)'} />
+        </g>,
+      );
+      if (!won || !best) continue;
+      if (calm || age >= HOP_SECS) {
+        carried = true;
+        continue;
+      }
+      const q = Math.ceil((age / HOP_SECS) * 4) / 4;
+      const [hx, hy] = lerp([cx, cy - 16], [x + 8, y - 10], q);
+      pops.push(<BoardIcon key={`hop${s.id}:${h.fight.tile}`} id={resIcon(best)} x={Math.round(hx)} y={Math.round(hy - Math.sin(q * Math.PI) * 12)} size={10} />);
+    }
+    const popAge = t - trip.start;
+    const pop = !calm && popAge >= 0 && popAge < POP_OUT ? 1 + 0.5 * (1 - Math.floor((popAge / POP_OUT) * 3) / 3) : 1;
     const bust = squadBust(view.operatives.find((o) => o.id === s.members[0]));
     const marker = bust && artFor(bust);
     out.push(
       <g key={'m' + s.id} pointerEvents="none" className="fx-marker" data-piece-seat={`${x},${y}`} data-piece-label={s.ref.name}>
+        {/* 刚出发时弹出来：缩放套在里面一层，外层只留棋子的落点（巡检按它量底座） */}
+        <g transform={pop !== 1 ? `translate(${x} ${y}) scale(${pop}) translate(${-x} ${-y})` : undefined}>
         <rect x={x - 8} y={y - 8} width={16} height={16} fill="var(--map-token)" stroke={color} strokeWidth={2} />
         {marker ? <Px url={marker.url} x={x - marker.w / 2} y={y + 6 - marker.h} w={marker.w} h={marker.h} /> : <BoardIcon id="squad" x={x} y={y} size={12} />}
         {allyHp !== null ? (
@@ -647,6 +685,13 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           </>
         ) : null}
         {allyTags.length ? <Pips tags={allyTags} x={x} y={y - 13} drop={allyDrop} /> : null}
+        {carried && best ? (
+          <g className="fx-carry">
+            <rect x={x + 4} y={y - 14} width={10} height={10} fill="var(--map-token)" stroke="var(--gold)" strokeWidth={1} />
+            <BoardIcon id={resIcon(best)} x={x + 9} y={y - 9} size={8} />
+          </g>
+        ) : null}
+        </g>
       </g>,
     );
   });

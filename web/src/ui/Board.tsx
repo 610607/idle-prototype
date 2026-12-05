@@ -392,9 +392,11 @@ export function Board() {
         return;
       }
       setPlan({ ...plan, anchors: next });
+      fx.emit({ kind: 'press', tile: tile.i });
       return;
     }
-    // A second click on the selected tile puts its actions away.
+    // A second click on the selected tile puts its actions away; a new one goes down under the finger.
+    if (selectedTile !== tile.i) fx.emit({ kind: 'press', tile: tile.i });
     selectTile(selectedTile === tile.i ? null : tile.i);
   };
 
@@ -461,6 +463,22 @@ export function Board() {
     .filter((r) => r.route.length > 0);
   const planSi = plan ? view.squads.findIndex((s) => s.id === plan.squad) : -1;
   const planRoute = planFocus(planPreview)?.route ?? [];
+  // 规划加一站：从上一站到新的这一站，路线按拍亮过去（出击节奏）。
+  const planSeen = useRef<{ anchors: number[]; key: string } | null>(null);
+  const planKey = plan ? `${plan.squad}:${plan.anchors.join(',')}:${planRoute.join(',')}` : '';
+  useEffect(() => {
+    const was = planSeen.current;
+    planSeen.current = plan ? { anchors: plan.anchors, key: planKey } : null;
+    if (!plan || !was || was.key === planKey || plan.anchors.length <= was.anchors.length) return;
+    const added = plan.anchors[plan.anchors.length - 1]!;
+    const end = planRoute.indexOf(added);
+    if (end < 0) return;
+    const prev = plan.anchors.length > 1 ? planRoute.lastIndexOf(plan.anchors[plan.anchors.length - 2]!, end) : -1;
+    const home = prev < 0 ? planHome(view, planRoute) : undefined;
+    const tiles = [...(home !== undefined ? [home] : []), ...planRoute.slice(Math.max(0, prev), end + 1)];
+    const si = view.squads.findIndex((q) => q.id === plan.squad);
+    fx.emit({ kind: 'trail', tiles, color: SQUAD_HEX[Math.max(0, si) % SQUAD_HEX.length] });
+  }, [planKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const onRoute = new Set([...(plan?.anchors ?? []), ...planRoute]);
 
   // The map is the bottom layer: it keeps its scale and pans under the floating controls.
@@ -961,7 +979,7 @@ export function Board() {
               const [cx, cy] = seat(x);
               const tall = !!tilePiece(x);
               return (
-                <g pointerEvents="none" className="sel-mark">
+                <g key={at} pointerEvents="none" className="sel-mark">
                   {tall ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1 }} color="--seal" opacity={0.9} /> : null}
                   <SelCaret cx={cx} cy={cy - (tall ? BODY.up + 6 : SY + 5)} />
                 </g>
