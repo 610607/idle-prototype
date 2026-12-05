@@ -62,26 +62,31 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: hooks::RULE_AUTO_MEDICATE,
         wake: medic::med_line_wake,
+        schedule: medic::med_line_wake,
         run: medic::med_line,
     },
     Rule {
         id: hooks::RULE_AUTO_RESEARCH,
         wake: research_wake,
+        schedule: research_wake,
         run: auto_research,
     },
     Rule {
         id: hooks::RULE_AUTO_CLAIM,
         wake: territory::auto_claim_wake,
+        schedule: territory::auto_claim_schedule,
         run: territory::auto_claim,
     },
     Rule {
         id: hooks::RULE_AUTO_RECRUIT,
         wake: roster::auto_recruit_wake,
+        schedule: roster::auto_recruit_wake,
         run: roster::auto_recruit,
     },
     Rule {
         id: hooks::RULE_AUTO_COUNTER,
         wake: |_| Wake::Always,
+        schedule: |_| Wake::Always,
         run: territory::auto_counter,
     },
 ];
@@ -167,7 +172,7 @@ fn next_wake(s: &GameState, f: &crate::mech::wiring::Frame, t: i64) -> Option<i6
     RULES
         .iter()
         .filter(|r| s.org.rules.get(r.id).copied().unwrap_or(false))
-        .filter_map(|r| match (r.wake)(s) {
+        .filter_map(|r| match (r.schedule)(s) {
             crate::mech::wiring::Wake::Covers(wants) => wants
                 .iter()
                 .filter_map(|w| ledger::ready_at(&s.cycle, w))
