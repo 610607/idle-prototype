@@ -114,7 +114,7 @@
 
 | # | 组 | 文件 | 放什么 | 怎么判断一个新文件归这里 |
 |---|---|---|---|---|
-| 0 | 局面 | `state` `query` `pace`（将来加 `report` `intent` `wiring`） | 存档里的全部类型、读写入口、这一局的节奏、登记用的类型 | 只是类型和读写，不做任何规则 |
+| 0 | 局面 | `state` `query` `pace` `ledger`（资源账本，#275；将来加 `report` `intent` `wiring`） | 存档里的全部类型、读写入口、这一局的节奏、登记用的类型 | 只是类型和读写，不做任何规则 |
 | 1 | 规则件 | `attrs` `battle` `effects` `operative` `unit` `armory` `cost` `pressure` `score` `world` `specialty` `mapgen` `timed` | 属性管线、战斗、队员、价格、难度、领地查询、计分、地图生成、定时句式 | 不认识任何“系统”：换掉任何一个系统它都照样成立 |
 | 2 | 城市 | `economy` `layout` `zoning` | 经营：居民、岗位、产出、建筑摆放和升级、街区 | |
 | 3 | 战斗支撑 | `medic` `doctrine` `routine` | 系统交给战斗的东西：血量和医疗、学说；按这些推导的本局套路（只读，`routine`） | 战场要从它这里拿东西 |
@@ -675,7 +675,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 | 类 | 量 |
 |---|---|
-| 数据定义的（按数据表的 id 读） | `stacks`（标签层数，`tag` 不写是层数最高的那种可叠加标签）、`res`（资源存量）、`counter`（经历计数，`of: roster`） |
+| 数据定义的（按数据表的 id 读） | `stacks`（标签层数，`tag` 不写是层数最高的那种可叠加标签）、`counter`（经历计数，`of: roster`）。资源存量不能读（单向记账，#273、#275） |
 | 游戏层登记的，战斗里 | `hp_pct`、`foes`、`wave`、`round`、`defending`、`cat`（定义的类别标签；战斗里的单位读出 0，定时句式读实体） |
 | 游戏层登记的，地图上 | `hp_pct`（`of: roster`，倒下算 0）、`tiles_owned`、`owned`、`won`、`stopped_at`、`built`、`owned_former`、`department`、`route_wins`、`surges_held`、`research_draws`、`reactions`、`reaction_kinds`、`tiles_claimed`、`hired`、`counters_won`、`customized`、`max_ring`、`max_trust`、`garrisons`、`policies`、`codex`、`archived`、`cycles`、`active`、`routes_out` |
 

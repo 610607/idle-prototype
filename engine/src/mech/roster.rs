@@ -99,10 +99,9 @@ pub fn hire(state: &mut GameState, candidate: u32) -> ActResult {
         .is_some();
     let cost = hire_cost(&state.cycle.candidates[pos], is_special);
     let currency = Res::with(ResRole::Currency);
-    if state.cycle.resources[currency] < cost {
+    if !crate::mech::ledger::try_debit_one(state, currency, cost) {
         return Err(t!("err.not_enough_scrap"));
     }
-    state.cycle.resources[currency] -= cost;
     let c = state.cycle.candidates.remove(pos);
     let op = state
         .cycle

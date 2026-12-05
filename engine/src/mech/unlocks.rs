@@ -383,7 +383,7 @@ pub fn department_check(state: &GameState, id: &str) -> Result<(), String> {
     if have < need {
         return Err(t!("err.department_not_ready", have = have, need = need));
     }
-    if !state.cycle.resources.covers(&d.cost) {
+    if !crate::mech::ledger::covers(&state.cycle, &d.cost) {
         return Err(t!("err.not_enough_materials"));
     }
     Ok(())
@@ -393,7 +393,8 @@ pub fn department_check(state: &GameState, id: &str) -> Result<(), String> {
 pub fn found(state: &mut GameState, id: &str) -> Result<(), String> {
     department_check(state, id)?;
     let d = content().departments.get(id).expect("checked");
-    state.cycle.resources.sub(&d.cost);
+    let paid = crate::mech::ledger::try_debit(state, &d.cost);
+    debug_assert!(paid, "checked");
     state.org.departments.insert(id.to_string());
     state.event(
         EventKind::Unlock,

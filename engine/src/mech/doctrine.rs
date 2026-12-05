@@ -105,13 +105,13 @@ pub fn research(state: &mut GameState) -> ActResult {
     }
     let cost = research_cost(state);
     let research = Res::with(ResRole::Research);
-    if state.cycle.resources[research] < cost {
+    if crate::mech::ledger::read(&state.cycle, research) < cost {
         return Err(t!("err.intel_short", cost = cost));
     }
     if pool(state).is_empty() {
         return Err(t!("err.research_exhausted"));
     }
-    state.cycle.resources[research] -= cost;
+    crate::mech::ledger::debit(state, research, cost);
     state.cycle.research_count += 1;
     state.cycle.research_offers = draw(state, true);
     Ok(())
@@ -133,7 +133,7 @@ pub fn can_reroll(state: &GameState) -> ActResult {
         return Err(t!("err.reroll_exhausted"));
     }
     let cost = reroll_cost(state);
-    if state.cycle.resources[Res::with(ResRole::Currency)] < cost {
+    if crate::mech::ledger::read(&state.cycle, Res::with(ResRole::Currency)) < cost {
         return Err(t!("err.scrap_short", cost = cost));
     }
     Ok(())
@@ -144,7 +144,7 @@ pub fn reroll(state: &mut GameState) -> ActResult {
     can_reroll(state)?;
     let cost = reroll_cost(state);
     let currency = Res::with(ResRole::Currency);
-    state.cycle.resources[currency] -= cost;
+    crate::mech::ledger::debit(state, currency, cost);
     state.cycle.rerolls += 1;
     state.cycle.research_offers = draw(state, false);
     Ok(())

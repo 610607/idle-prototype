@@ -2653,7 +2653,6 @@ fn check_map_condition(c: &Content, ctx: &str, x: &condition::Condition) -> Vec<
             }
             Qty::Department => c.departments.get(id).is_some(),
             Qty::Reactions => r.id.is_none() || c.reactions.iter().any(|x| x.id == id),
-            Qty::Res => Res::named(id).is_some(),
             Qty::Counter => {
                 c.counters.iter().any(|x| x.counter == id)
                     || c.tags

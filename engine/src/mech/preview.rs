@@ -398,14 +398,14 @@ pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<La
             return 0;
         }
         let healing = Res::with(ResRole::Healing);
-        let before = copy.cycle.resources[healing];
+        let before = crate::mech::ledger::read(&copy.cycle, healing);
         medic::med_line(copy);
         let line = copy.org.med_line.below_pct as i64;
         *skipped |= copy.cycle.members(squad).any(|id| {
             medic::health(copy, id)
                 .is_some_and(|h| !h.down && !h.away && (h.hp as i64) * 100 < line * h.max as i64)
         });
-        before - copy.cycle.resources[healing]
+        before - crate::mech::ledger::read(&copy.cycle, healing)
     };
     let mut laps: Vec<Lap> = vec![];
     let mut steady = false;
@@ -506,7 +506,8 @@ fn med_short(state: &GameState, laps: &[Lap], per_hour: &[i64], skipped: bool) -
         return None;
     }
     let lap_secs = laps.iter().map(|l| l.secs).sum::<i64>() / laps.len() as i64;
-    let spare = (state.cycle.resources[healing] - state.org.med_line.reserve).max(0);
+    let spare =
+        (crate::mech::ledger::read(&state.cycle, healing) - state.org.med_line.reserve).max(0);
     // Hours of stock x100 = spare x100 x100 / burn; laps = that x 3600 / lap_secs / 100.
     let left = spare * 100 * 3600 / burn / lap_secs.max(1);
     (left < balance().lap_med_warn as i64).then_some(left as u32)

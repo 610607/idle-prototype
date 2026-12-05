@@ -46,7 +46,7 @@ pub fn metrics(state: &GameState, tide: &[TideEntry]) -> Metrics {
     lost_tiles.sort();
     lost_tiles.dedup();
     Metrics {
-        resources: cy.resources.clone(),
+        resources: crate::mech::ledger::balance(cy).clone(),
         income: calc.income.iter().map(|v| v / 100).collect(),
         power: (calc.power_supply, calc.power_demand),
         border: world::border_tiles(cy).len(),

@@ -10,7 +10,6 @@ use crate::data::condition::{Condition, Qty, Reading, Whom};
 use crate::data::event::EventKind;
 use crate::data::unlocks::HOUSING;
 use crate::data::vocab::Game;
-use crate::data::Res;
 use crate::mech::query::Built;
 use crate::mech::state::{GameState, Phase, Terrain};
 use crate::rules;
@@ -25,7 +24,6 @@ pub fn read(state: &GameState, r: &Reading) -> Option<i32> {
     let n = |k: usize| Some(k as i32);
     let flag = |b: bool| Some(b as i32);
     match r.q {
-        Qty::Res => Some(cy.resources[Res::named(id)?].clamp(0, i32::MAX as i64) as i32),
         Qty::Counter => r.cmp.pick(
             cy.operatives()
                 .map(|o| o.persona().counters.get(id).copied().unwrap_or(0)),

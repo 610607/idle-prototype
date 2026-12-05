@@ -600,30 +600,13 @@ fn settle_due(f: &crate::mech::wiring::Frame, t: i64) -> bool {
 pub fn settle(state: &mut GameState, hour: bool) {
     let calc = calc(state);
     let per_hour = crate::mech::pace::of(&state.cycle).settles_per_hour();
-    let whole = pay(&mut state.cycle.carry, &calc.income, per_hour);
-    let mut income = crate::data::Resources::default();
-    for r in Res::all() {
-        income[r] += whole[r.idx()];
-    }
-    state.gain(&income);
+    crate::mech::ledger::settle(state, &calc.income, per_hour);
     if hour {
         hour_step(state, &calc);
     }
 }
 
-/// One settlement's whole resources out of an hourly income (x10000), `per_hour` settlements to
-/// the hour. The carry is in 1/10000 of a resource times `per_hour`, so each settlement adds the
-/// full hourly rate and an hour's settlements together pay out exactly the hourly amount.
-pub fn pay(carry: &mut [i64], income: &[i64], per_hour: i64) -> Vec<i64> {
-    let unit = 10_000 * per_hour.max(1);
-    let mut out = vec![0; income.len()];
-    for k in 0..income.len() {
-        let total = carry[k] + income[k];
-        out[k] = total / unit;
-        carry[k] = total % unit;
-    }
-    out
-}
+pub use crate::mech::ledger::pay;
 
 /// Talent (x100) a district's profession needs for one candidate.
 pub fn talent_threshold() -> i32 {

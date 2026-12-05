@@ -114,10 +114,7 @@ pub(crate) fn free<T>(
     state: &mut GameState,
     f: impl FnOnce(&mut GameState) -> Result<T, String>,
 ) -> Result<T, String> {
-    let before = std::mem::replace(&mut state.cycle.resources, plenty());
-    let r = f(state);
-    state.cycle.resources = before;
-    r
+    crate::mech::ledger::with_balance(state, plenty(), f)
 }
 
 pub(crate) fn tile_of(field: &str, t: &TileRef) -> Result<u16, String> {
@@ -467,8 +464,12 @@ pub(crate) fn set_resources(
         let Some(id) = Res::named(k) else {
             return Err(t!("err.scene.unknown", field = "scene.resources", id = k));
         };
-        let res = &mut state.cycle.resources;
-        res[id] = if add { res[id] + *v } else { *v };
+        let n = if add {
+            crate::mech::ledger::read(&state.cycle, id) + *v
+        } else {
+            *v
+        };
+        crate::mech::ledger::set(&mut state.cycle, id, n);
     }
     Ok(())
 }
@@ -865,7 +866,7 @@ pub fn export(state: &GameState) -> SceneDef {
         .filter(|(_, t)| t.level > 0)
         .map(|(k, t)| (k.clone(), t.level))
         .collect();
-    p.resources = match serde_json::to_value(&cy.resources).unwrap() {
+    p.resources = match serde_json::to_value(crate::mech::ledger::balance(cy)).unwrap() {
         serde_json::Value::Object(m) => m
             .into_iter()
             .filter_map(|(k, v)| v.as_i64().map(|v| (k, v)))
