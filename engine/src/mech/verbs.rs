@@ -178,7 +178,16 @@ const RUN: [Option<Run>; VERBS.len()] = [
 impl<'a> Battle<'a> {
     /// 按顺序做一串步。
     pub(super) fn perform(&mut self, cx: &mut Cx, steps: &[Then]) {
-        crate::rules::verb::perform(steps, &RUN, |run: Run, o| run(self, cx, o));
+        if super::audit::on() {
+            let mode = cx.mode;
+            crate::rules::verb::perform(steps, &RUN, |run: Run, o| {
+                super::audit::enter(self);
+                run(self, cx, o);
+                super::audit::leave(self, mode, o);
+            });
+        } else {
+            crate::rules::verb::perform(steps, &RUN, |run: Run, o| run(self, cx, o));
+        }
     }
 
     /// 发事件的地方要自己合成的那几处：听到的句式里某种步，连同来源（按听的顺序）。
@@ -998,6 +1007,59 @@ mod tests {
         b.perform(&mut cx, std::slice::from_ref(&step));
         assert_eq!(b.units[1].reactions, 1, "the marksman follows up");
         assert!(b.log.iter().any(|e| e.kind == LogKind::Reaction));
+    }
+
+    /// 内容里少见的两个动词也开着足迹核对跑一遍（#215）：`emit` 引出的回应各算各的；`echo`
+    /// 把每一条战斗里的反应再打一次，写的量都在它登记的足迹里。
+    #[test]
+    fn emit_and_echo_stay_inside_their_footprints() {
+        let input = BattleInput {
+            kind: crate::mech::report::BattleKind::Route,
+            allies: vec![
+                ally("vanguard", "op:1", &[]),
+                ally("marksman", "op:2", &["pursuit_shot"]),
+            ],
+            waves: vec![vec![
+                enemy_spec("grey_hound", 1, 10_000),
+                enemy_spec("grey_hound", 1, 10_000),
+            ]],
+            ally_tags: vec![],
+            enemy_tags: vec![],
+            scene: vec![],
+            mend: vec![],
+            defense: false,
+            record: true,
+        };
+        let ((), audit) = super::super::audit::audit_footprints(|| {
+            let mut b = Battle::new(&input);
+            b.spawn(&input.allies[0], Side::Ally);
+            b.spawn(&input.allies[1], Side::Ally);
+            b.spawn(&input.waves[0][0], Side::Enemy);
+            b.spawn(&input.waves[0][1], Side::Enemy);
+            let step = Then::Emit {
+                event: EventKind::AllyHit,
+                to: Rel::Main,
+            };
+            let mut cx = Cx::new(Mode::Attack, 0, 2).at(Some(0), 1);
+            b.perform(&mut cx, std::slice::from_ref(&step));
+            for r in &content().reactions {
+                let Some(card) = Tag::named(&r.id).filter(|t| t.is_card()) else {
+                    continue;
+                };
+                if r.in_battle().is_none() {
+                    continue;
+                }
+                let mut cx = Cx::new(Mode::Row, 0, 2).at(Some(0), 1).event(
+                    EventKind::TagLanded,
+                    Some(card),
+                    1,
+                );
+                b.perform(&mut cx, &[Then::Echo {}]);
+            }
+        });
+        assert!(audit.misses.is_empty(), "{:?}", audit.misses);
+        let ran = |v: &str| audit.seen.iter().any(|s| s.0 == v && s.1 > 0);
+        assert!(ran("emit") && ran("echo"), "{:?}", audit.seen);
     }
 
     /// 句式能读站位：自己在哪一排、哪一列，同一列的人、挨着站的人（第 2c 步）。

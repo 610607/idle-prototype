@@ -356,10 +356,21 @@ fn battles_match_the_golden_file() {
         idle_engine::l10n::DEFAULT,
         "the reports carry text: record and compare in the default language"
     );
-    let now: Vec<Case> = matrix()
-        .iter()
-        .map(|(name, input)| case(name, &battle::simulate(input)))
-        .collect();
+    // 足迹核对开着跑（#215）：核对只看不改，结果和关着一样。
+    let (now, audit) = battle::audit_footprints(|| {
+        matrix()
+            .iter()
+            .map(|(name, input)| case(name, &battle::simulate(input)))
+            .collect::<Vec<Case>>()
+    });
+    assert!(
+        audit.misses.is_empty(),
+        "steps wrote what their footprint (data/footprint.rs) does not declare:\n{}",
+        audit.misses.join("\n")
+    );
+    for (verb, steps, wrote) in &audit.seen {
+        eprintln!("footprint: {verb} ran {steps} steps, wrote {wrote:?}");
+    }
     let mut names: Vec<&str> = now.iter().map(|c| c.name.as_str()).collect();
     names.sort();
     names.dedup();
