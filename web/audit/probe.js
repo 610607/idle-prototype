@@ -412,16 +412,20 @@
         const s = getComputedStyle(e);
         if (s.position === 'fixed') fixed = true;
         if (e !== t.el || true) {
-          const intended = s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none');
+          const clamp = !!(s.webkitLineClamp && s.webkitLineClamp !== 'none');
+          const intended = s.textOverflow === 'ellipsis' || clamp;
           const q = e.getBoundingClientRect();
           const cut = [];
           if (ax && (s.overflowX === 'hidden' || s.overflowX === 'clip') && !intended) {
             if (b.left < q.left - 1) cut.push('左');
             if (b.right > q.right + 1) cut.push('右');
           }
-          if (ay && (s.overflowY === 'hidden' || s.overflowY === 'clip') && !intended) {
-            if (b.top < q.top - 1) cut.push('上');
-            if (b.bottom > q.bottom + 1) cut.push('下');
+          // 省略号只管横向：单行省略的字被自己的盒子从上下裁掉（盒子被挤矮了）照样算裁。字框比行高
+          // 本来就高一点，所以这一种要露出去四分之一个字高才算。行数截断才是有意的纵向截断。
+          if (ay && (s.overflowY === 'hidden' || s.overflowY === 'clip') && !clamp) {
+            const slack = intended ? Math.max(2, (b.bottom - b.top) / 4) : 1;
+            if (b.top < q.top - slack) cut.push('上');
+            if (b.bottom > q.bottom + slack) cut.push('下');
           }
           if (cut.length && q.width > 0 && q.height > 0) {
             // 整个在容器外面（藏起来的东西）不算裁：只报露了一半的。
@@ -824,7 +828,7 @@
         seen.add(k);
         const hit = document.elementFromPoint(p.x, p.y);
         if (!related(hit, e)) continue;
-        out.push({ id: e.dataset.term, open, where: where(e.parentElement || e), x: p.x, y: p.y });
+        out.push({ id: e.dataset.term, open, where: where(e.parentElement || e), x: p.x, y: p.y, layered: !!e.closest('[data-layer=popover], [data-layer=modal]') });
       }
       return out;
     },

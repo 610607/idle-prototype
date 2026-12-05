@@ -427,8 +427,9 @@ async function termClicks_(job, scene, label) {
   let moved = false;
   for (let t of targets) {
     const open = t.open || 'card';
-    // 弹层开着时只就地试 card；panel / fly 会切换详情页或收起弹层，在外层页面上试。
-    if (open !== 'card' && (await overlays(job)) > 0) continue;
+    // 弹层开着时只就地试弹层里的 card：panel / fly 会切换详情页或收起弹层，弹层外面的元件一点就先把
+    // 弹层关了（点外面收起是弹层的规矩），这些都在外层页面上试。
+    if ((open !== 'card' || !t.layered) && (await overlays(job)) > 0) continue;
     const k = `${job.vp}|${open}|${t.id.split('.')[0]}|${t.where}`;
     if (termClicked.has(k)) continue;
     if (moved) {
@@ -559,20 +560,6 @@ async function walkScene(scene, vp) {
     await termClicks(job, scene, 'map');
     await home(job);
     await laneCheck(job, scene);
-    // 顶栏下任务卡里的提示行：新提示会自己展开几秒再收起。先让它收起查一遍，再点开关展开查一遍。
-    // 快检不再查展开的那一遍。
-    const fold = page.locator('.task-card .line.hint .hint-fold');
-    if (await fold.count()) {
-      job.label = 'map:hint-folded';
-      if (await page.locator('.task-card.open').count()) await fold.click();
-      await settle(job, 60);
-      await snap(job, scene, 'map:hint-folded', { terms: true });
-      job.label = 'map:hint-unfolded';
-      await fold.click();
-      await settle(job, 60);
-      if (!quick) await snap(job, scene, 'map:hint-unfolded');
-      await home(job);
-    }
     // 快检只在手机宽度、只在 QUICK_BOARD 的场景里点格子（两种宽度的毛病是同一个点击框）。
     if (!quick || (job.vp === 'phone' && (!trimmed || QUICK_BOARD.includes(scene)))) await boardCheck(job, scene);
     await home(job);

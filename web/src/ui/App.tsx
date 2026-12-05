@@ -18,7 +18,7 @@ import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel } from './Panel
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
-import { ColumnNav, Dock, Overview, Pills, TaskCard, useWide, type NavId } from './Shell';
+import { ColumnNav, Dock, Overview, Pills, TaskFlash, useWide, type NavId } from './Shell';
 import { PickSheet, TeamPage } from './Team';
 import { cardRef, RefChip, Said, TermSheet, useGlossary } from './Term';
 
@@ -456,7 +456,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               {/* another game loaded in place (a scene, an imported save) starts the gauges and
                   the map afresh: no gains counted from the old game, the map on its own ground */}
               <Pills key={`pills:${gameOf(view)}`} onGoal={() => goTab('hq')} />
-              {wide ? null : <TaskCard key={`task:${gameOf(view)}`} noGoal />}
+              {wide ? null : <TaskFlash key={`task:${gameOf(view)}`} />}
               <Board key={`board:${gameOf(view)}`} />
               {/* The lit key again: back to the map; from a page under it, to its list. */}
               {wide ? null : dock}

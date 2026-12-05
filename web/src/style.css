@@ -1273,7 +1273,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 @media (max-width: 1023px) {
   /* phones: a sheet from the bottom; the top of the map stays in sight, the tab pill under it */
   .work { margin: 16vh 6px calc(70px + env(safe-area-inset-bottom, 0px)); }
-  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .map-rail, .main:not([data-mv='map']) .task-card { display: none; }
+  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .map-rail { display: none; }
   .pill { gap: 10px; padding: 0 12px; }
   .pill .res-item .rate { display: inline; font-size: 10.5px; }
 }
@@ -1915,7 +1915,7 @@ button.line:hover { background: var(--stone-panel-2); }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 13.5px; line-height: 1.1; -webkit-touch-callout: none; user-select: none; touch-action: manipulation;
 }
-.nav-key .nav-name { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.nav-key .nav-name { flex: none; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .nav-key .badge { position: absolute; top: -12px; right: -12px; }
 .nav-key:focus-visible { outline: 2px solid var(--tone-brass); outline-offset: 2px; }
 
@@ -2138,26 +2138,30 @@ button.row.clickable:hover { background: var(--panel-3); }
   position: absolute; z-index: var(--z-board-ctl); right: max(10px, env(safe-area-inset-right, 0px)); top: calc(var(--bar-h, 66px) + env(safe-area-inset-top, 0px));
   display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: calc(100% - 20px);
 }
-.map-rail .map-zoom, .stage .map-rail .legend { position: static; top: auto; right: auto; left: auto; bottom: auto; }
-.map-rail .legend > summary { white-space: nowrap; }
-.map-rail .legend[open] { max-width: min(340px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; }
-.task-card {
-  position: absolute; z-index: var(--z-board-ctl); left: max(10px, env(safe-area-inset-left, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px);
-  top: calc(var(--bar-h, 66px) + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 4px; max-width: 760px;
-}
-/* 地块面板开着时任务卡让开：点卡里的词条会先把面板关掉 */
-.main:has(.more-sheet) .task-card { display: none; }
+:is(.map-rail, .map-tools) .map-zoom, .stage :is(.map-rail, .map-tools) .legend { position: static; top: auto; right: auto; left: auto; bottom: auto; }
+:is(.map-rail, .map-tools) .legend > summary { white-space: nowrap; }
+:is(.map-rail, .map-tools) .legend[open] { max-width: min(340px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; }
+/* 目标和提示（docs/design-v2-ui.md 十四）：整段显示；平时在目标键的下拉里，新来时在顶栏下面亮一会儿 */
+.task-card { display: flex; flex-direction: column; gap: 4px; }
 .task-card .line { min-height: 0; }
 .task-card .line.goal { padding: 2px 8px; }
-.task-card .line.goal .hint-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
-.task-card.open .line.goal .hint-text { white-space: normal; }
-.task-card .line.hint.folded { height: 30px; }
-.task-card.open .line.hint { max-height: 50vh; overflow: auto; }
+.task-flash {
+  position: absolute; z-index: var(--z-board-ctl); top: calc(var(--bar-h, 66px) + env(safe-area-inset-top, 0px));
+  left: var(--lane-l); right: var(--lane-r); cursor: pointer; animation: line-in 0.2s ease-out both;
+}
+.task-flash .line.hint { max-height: 40vh; overflow: auto; }
+/* 地块面板开着时让开：点卡里的词条会先把面板关掉 */
+.main:has(.more-sheet) .task-flash { display: none; }
+.task-pop { gap: 8px; padding: 8px; max-height: calc(100dvh - var(--bar-h, 66px) - 24px); overflow-y: auto; }
+.task-pop .task-card .line { box-shadow: none; }
+/* 目标键：有没看过的新目标或提示时挂一个点 */
+.goal-ring { position: relative; }
+.goal-ring.news::after { content: ''; position: absolute; top: -12px; right: -12px; width: 10px; height: 10px; z-index: var(--z-raise); background: var(--hazard); border: 2px solid var(--hard); }
 .todo-pill { gap: 4px; padding: 0 10px; }
 .todo-pill.red { background: var(--seal); color: var(--seal-ink); }
 .todo-pill.red .icon { color: inherit; }
 .todo-pop { right: 0; left: auto; min-width: min(360px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
-.nav-bars { display: flex; gap: 2px; width: 70%; margin-top: 2px; }
+.nav-bars { flex: none; display: flex; gap: 2px; width: 70%; margin-top: 4px; }
 .nav-bar { display: block; flex: 1 1 0; height: 4px; background: var(--stone-line); }
 .nav-bar > i { display: block; height: 100%; background: var(--tone-good); }
 .nav-bar.warn > i { background: var(--tone-warn); }
@@ -2187,8 +2191,8 @@ button.row.clickable:hover { background: var(--panel-3); }
   .work .more-sheet { max-height: 60vh; }
 }
 .overview { display: flex; flex-direction: column; gap: 10px; padding: 12px 0 20px; }
-.overview .task-card.inline { position: static; inset: auto; max-width: none; }
-.overview .task-card.inline .line.goal .hint-text { white-space: normal; }
+
+
 .overview .line.fight-strip { width: 100%; }
 .overview-head { font-size: 14px; margin: 4px 0 2px; }
 .overview-todos { display: flex; flex-direction: column; gap: 4px; }
@@ -2197,28 +2201,32 @@ button.row.clickable:hover { background: var(--panel-3); }
 
 /* 手机顶栏分两行（docs/design-v2-ui.md 十四）：资源整排一行，挂机、目标环、待办、⋯ 这些键一行 */
 @media (max-width: 1023px) {
-  /* 第二行有目标、目标折成两行时顶栏变高：Pills 量了以后写在 .stage 上，没量到时按两排键算；下面再空出 16px */
+  /* 顶栏的高度由 Pills 量了以后写在 .stage 上，没量到时按两排键算；下面再空出 16px */
   .stage { --bar-h: calc(var(--pills-h, 92px) + 24px); }
   .pills { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
   .pills > .pill.res-pill { flex: 1 1 100%; }
   .pills > .idle-pill { margin-right: auto; }
-  /* 目标那一行放进第二行键的左边，占满剩下的宽度，最多两行字 */
-  .pills > :not(.line):not(.res-pill) { align-self: center; }
-  .pills > .line.goal-pill { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 2px 6px; gap: 6px; font-size: 13px; line-height: 32px; }
-  .pills > .line.goal-pill .hint-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-width: 0; max-height: 64px; }
-  .pills > .line.goal-pill .hint-tag { font-size: 11px; padding: 2px 5px; line-height: 1.4; }
-  /* 规划时规划栏占了下半屏，任务卡只留目标那一行，提示让给规划和通知 */
-  .main:has(.plan-bar) .task-card .line.hint { display: none; }
+  /* 顶栏两行时下拉从第二行下面出来，不压住键 */
+  .pills .menu-pop { top: calc(100% + 8px); }
+  /* 从第二行下面出来，下沿让出底栏的导航键 */
+  .pills .menu-pop.more-menu, .pills .task-pop { max-height: calc(100dvh - var(--bar-h, 66px) - 84px); }
+  .main:not([data-mv='map']) .tools-slot, .main:not([data-mv='map']) .task-flash { display: none; }
+  /* 规划时规划栏占了下半屏，新来的提示让给规划和通知 */
+  .main:has(.plan-bar) .task-flash .line.hint { display: none; }
 }
 
 /* ⋯ 菜单里放了本轮信息、记录、存档（docs/design-v2-ui.md 十四），自己滚动 */
 .menu-pop.more-menu { max-height: calc(100dvh - var(--bar-h, 66px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
 
 /* 地图工具（docs/design-v2-ui.md 十四）：平时收成一个和顶栏一样大的圆键，点开竖排缩放键和图例 */
-.map-rail .rail-key { width: 42px; height: 42px; }
-.map-rail .rail-key.on { background: var(--seal); color: var(--seal-ink); }
+.rail-key { width: 42px; height: 42px; }
+.rail-key.on { background: var(--seal); color: var(--seal-ink); }
 .rail-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.map-rail .map-zoom button { width: 42px; height: 42px; }
+.rail-tools .map-zoom button { width: 42px; height: 42px; }
+/* 地图工具键在顶栏第二行的空位里（slot.ts），点开的工具从键下面竖排出来 */
+.tools-slot { flex: none; position: relative; pointer-events: auto; }
+.tools-slot:empty { display: none; }
+.map-tools .rail-tools { position: absolute; z-index: var(--z-raise); top: calc(100% + 8px); right: 0; }
 /* 顶栏的下拉（⋯ 菜单、挂机）长起来时压过底栏 */
 .stage:has(.pills .menu-pop) .dock { z-index: var(--z-notice); }
 .idle-pop > * { flex: none; }
@@ -2233,7 +2241,6 @@ button.row.clickable:hover { background: var(--panel-3); }
   --lane-r: max(10px, env(safe-area-inset-right, 0px), calc((100% - var(--lane-max)) / 2));
 }
 .pills { left: var(--lane-l); right: var(--lane-r); width: auto; max-width: none; margin: 0; padding: 0; }
-.task-card { left: var(--lane-l); right: calc(var(--lane-r) + 52px); max-width: none; }
 .map-rail { right: var(--lane-r); }
 .dock { width: auto; max-width: none; margin: 0; padding-left: var(--lane-l, 10px); padding-right: var(--lane-r, 10px); }
 @media (max-width: 1023px) {

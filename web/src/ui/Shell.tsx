@@ -15,6 +15,7 @@ import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
 import { Apprentice, ChapterEndLine, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, RecordsPanel, SaveSection } from './Panels';
 import { useLayer } from './layers';
+import { setToolsSlot } from './slot';
 import { usePrimaryShown } from './primary';
 import { TilePanel, TileTagsBrief } from './TileSheet';
 import { cardRef, heldTags, opRef, PassById, RefChip, resRef, Said, shieldLike, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
@@ -31,7 +32,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
   const [menu, setMenu] = useState(false);
   const wide = useWide();
   const bar = useRef<HTMLDivElement>(null);
-  // 手机上顶栏的高度跟着目标那行变（一行或两行字）：量出来给任务卡和右边一列让位
+  // 手机上顶栏的高度量出来（资源一行、键一行，键放不下时再折一行）：给新来的目标和提示让位
   useLayoutEffect(() => {
     const el = bar.current;
     const stage = el?.closest<HTMLElement>('.stage');
@@ -51,10 +52,6 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
   const floats = useFloatsOn();
   const sparse = !!view.locked?.length;
   const land = view.tiles.filter((x) => x.owned).length;
-  const goal = view.next?.[0];
-  const pct = goal ? Math.min(1, goal.have / Math.max(1, goal.need)) : 0;
-  const R = 15;
-  const C = 2 * Math.PI * R;
   // The stocks shown: our ground, every resource that has something going on, the power.
   const stocks = resKeys()
     .map((k, i) => ({ k, i, have: view.resources[k] ?? 0, cap: game.balance.storage_cap[k] ?? 0 }))
@@ -98,20 +95,10 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
   return (
     <div ref={bar} className="pills" data-layer="bar" data-lane="lr">
       <ResPill items={items} stocks={stocks} land={land} />
-      {wide ? null : <GoalLine bar />}
       <IdlePill />
-      {goal ? (
-        <button className="pill round goal-ring" onClick={onGoal} title={t('now.goal', { name: goal.ref.name, cond: goal.cond })} aria-label={t('now.goal', { name: goal.ref.name, cond: goal.cond })}>
-          <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden>
-            <circle cx="20" cy="20" r={R} className="ring-bg" />
-            <circle cx="20" cy="20" r={R} className="ring-fg" strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 20 20)" />
-          </svg>
-          <span className="num">
-            {goal.have}/{goal.need}
-          </span>
-        </button>
-      ) : null}
+      <GoalKey onGoal={onGoal} />
       <TodoPill />
+      <span className="tools-slot" ref={setToolsSlot} />
       <DebugKey round />
       <button ref={menuKey} className="pill round" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={t('shell.menu')} title={t('shell.menu')}>
         <span className="dots" aria-hidden>
@@ -895,33 +882,37 @@ export function GoalLine({ bar }: { bar?: boolean }) {
   );
 }
 
-export function TaskCard({ inline, noGoal }: { inline?: boolean; noGoal?: boolean }) {
+// 目标和提示（docs/design-v2-ui.md 十四）：平时收在顶栏第二行的目标键（0/1 那个环）里，点开看；
+// 新来的目标或提示先在顶栏下面亮 HINT_SHOW_MS，再收回键里，键上挂一个点，点开过才消。
+type News = { flash: boolean; unseen: boolean };
+let news: News = { flash: false, unseen: false };
+const newsSubs = new Set<() => void>();
+const setNews = (patch: Partial<News>) => {
+  news = { ...news, ...patch };
+  newsSubs.forEach((f) => f());
+};
+const useNews = () =>
+  useSyncExternalStore(
+    (f) => {
+      newsSubs.add(f);
+      return () => newsSubs.delete(f);
+    },
+    () => news,
+    () => news,
+  );
+// The hint stays shown after the view stops naming it (it names one only while it is current).
+let lastHint: View['hint'] = undefined;
+function currentHint(view: View): View['hint'] {
+  if (view.hint) lastHint = view.hint;
+  return view.chapter_end ? undefined : (view.hint ?? lastHint);
+}
+
+/** 目标、提示整段显示（概况页、目标键的下拉、新来时顶栏下的那张卡共用）。 */
+export function TaskCard() {
   const { view, now } = useCtx();
-  const [last, setLast] = useState(view.hint ?? null);
-  useEffect(() => {
-    if (view.hint) setLast(view.hint);
-  }, [view.hint?.t, view.hint?.text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hint = view.chapter_end ? null : (view.hint ?? last);
+  const { unseen } = useNews();
+  const hint = currentHint(view);
   const hintKey = hint ? `${hint.t}:${hint.text}` : null;
-  const [folded, setOpen] = useState(false);
-  // 宽屏的概况页里整段显示，不折
-  const open = inline || folded;
-  const [unseen, setUnseen] = useState<string | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  // A hint that just came: shown in full for a moment, and "new" until opened by hand.
-  useEffect(() => {
-    if (!hint || now - hint.t >= HINT_FRESH_SECS || inline) return;
-    setUnseen(hintKey);
-    setOpen(true);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setOpen(false), HINT_SHOW_MS);
-  }, [hintKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toggle = () => {
-    window.clearTimeout(timer.current);
-    if (!open) setUnseen(null);
-    setOpen((o) => !o);
-  };
   // Hints that come together while the page is open wait in line: one at a time, oldest first,
   // the player steps to the next (the last one is the hint the view names). What was already
   // there when the page opened (a save, a scene) is not queued.
@@ -935,24 +926,19 @@ export function TaskCard({ inline, noGoal }: { inline?: boolean; noGoal?: boolea
     // The last one left is the current hint: nothing waits behind it any more.
     if (pending.length === 1) seen.current!.add(pending[0].id);
   });
-  const box = useRef<HTMLDivElement>(null);
-  useLayer(folded && !inline && !!hint, 'popover', () => {
-    window.clearTimeout(timer.current);
-    setOpen(false);
-  }, () => [box.current]);
   const goal = view.chapter_end ? null : view.goal;
-  if ((noGoal || !goal) && !hint) return null;
-  const fresh = !!hint && (unseen === hintKey || now - hint.t < HINT_FRESH_SECS);
+  if (!goal && !hint) return null;
+  const fresh = !!hint && (unseen || now - hint.t < HINT_FRESH_SECS);
   return (
-    <div ref={box} className={'task-card' + (open ? ' open' : '') + (inline ? ' inline' : '')} data-layer={inline ? undefined : 'bar'} data-lane={inline ? undefined : 'l'}>
-      {goal && !noGoal ? <GoalLine /> : null}
+    <div className="task-card">
+      {goal ? <GoalLine /> : null}
       {hint ? (
-        <div key={hintKey!} className={'line hint' + (fresh ? ' fresh' : '') + (open ? '' : ' folded')} role="status" onClick={open ? undefined : toggle}>
+        <div key={hintKey!} className={'line hint' + (fresh ? ' fresh' : '')} role="status">
           <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
           <span className="hint-text">
             <Said text={shown!.text} segs={shown!.text_segs} />
           </span>
-          {queued && open ? (
+          {queued ? (
             <button
               type="button"
               className="link-btn hint-next"
@@ -966,23 +952,112 @@ export function TaskCard({ inline, noGoal }: { inline?: boolean; noGoal?: boolea
               {t('shell.hint.next', { n: pending.length - 1 })}
             </button>
           ) : null}
-          {inline ? null : (
-          <button
-            className="hint-fold"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggle();
-            }}
-            aria-expanded={open}
-            aria-label={open ? t('panels.hint.fold') : t('panels.hint.unfold')}
-            title={open ? t('panels.hint.fold') : t('panels.hint.unfold')}
-          >
-            <Icon id="chevron-right" size={16} className={'hint-chev' + (open ? ' down' : '')} />
-          </button>
-          )}
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** 新来的目标或提示：在顶栏下面亮一会儿再收回目标键（手机排法；宽屏的概况页本来就整段显示）。
+ *  点一下就收。 */
+export function TaskFlash() {
+  const { view, now } = useCtx();
+  const { flash } = useNews();
+  const hint = currentHint(view);
+  const hintKey = hint && now - hint.t < HINT_FRESH_SECS ? `${hint.t}:${hint.text}` : null;
+  const goalKey = view.chapter_end ? null : (view.goal?.text ?? null);
+  const first = useRef(true);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    // 开局（读档、场景）时只有刚来的提示算新的；之后目标换了也算
+    const wasFirst = first.current;
+    first.current = false;
+    if (!hintKey && (wasFirst || !goalKey)) return;
+    setNews({ flash: true, unseen: true });
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setNews({ flash: false }), HINT_SHOW_MS);
+  }, [hintKey, goalKey]);
+  const box = useRef<HTMLDivElement>(null);
+  if (!flash || (!hint && !goalKey)) return null;
+  return (
+    <div
+      ref={box}
+      className="task-flash"
+      data-layer="bar"
+      data-lane="lr"
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('button, [data-goal]')) return;
+        window.clearTimeout(timer.current);
+        setNews({ flash: false });
+      }}
+    >
+      <TaskCard />
+    </div>
+  );
+}
+
+/** 顶栏第二行的目标键：环是下一个解锁的进度；点开是目标、提示和下一个解锁。 */
+function GoalKey({ onGoal }: { onGoal: () => void }) {
+  const { view } = useCtx();
+  const { unseen } = useNews();
+  const [open, setOpen] = useState(false);
+  const key = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  useLayer(open, 'popover', () => setOpen(false), () => [key.current, pop.current]);
+  const next = view.next?.[0];
+  const goal = view.chapter_end ? null : view.goal;
+  const hint = currentHint(view);
+  if (!next && !goal && !hint) return null;
+  const pct = next ? Math.min(1, next.have / Math.max(1, next.need)) : 0;
+  const R = 15;
+  const C = 2 * Math.PI * R;
+  const label = t('shell.task.open');
+  return (
+    <>
+      <button
+        ref={key}
+        className={'pill round goal-ring' + (unseen ? ' news' : '')}
+        onClick={() => {
+          setOpen(!open);
+          setNews({ flash: false, unseen: false });
+        }}
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+      >
+        {next ? (
+          <>
+            <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden>
+              <circle cx="20" cy="20" r={R} className="ring-bg" />
+              <circle cx="20" cy="20" r={R} className="ring-fg" strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 20 20)" />
+            </svg>
+            <span className="num">
+              {next.have}/{next.need}
+            </span>
+          </>
+        ) : (
+          <Icon id="report" size={16} />
+        )}
+      </button>
+      {open ? (
+        <div ref={pop} className="menu-pop task-pop" data-layer="popover">
+          <TaskCard />
+          {next ? (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => {
+                setOpen(false);
+                onGoal();
+              }}
+            >
+              {t('now.goal', { name: next.ref.name, cond: next.cond })}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -993,7 +1068,7 @@ export function Overview() {
   const pop = useTodoPop();
   return (
     <div className="overview">
-      <TaskCard inline />
+      <TaskCard />
       <SquadLines otherwise={null} />
       <SquadBriefs />
       {todos.length ? (
