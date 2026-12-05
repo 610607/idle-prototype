@@ -91,6 +91,18 @@ pub fn plateau_start(scores: &[f64], window: i64, tol: f64) -> Option<i64> {
         .map(|h| (h - w) as i64)
 }
 
+/// 只增不减的东西有多大（#246）：存档的字节数、事件日志条数、每一轮总结的条数。连跑多局时是
+/// 最后一局结束时的。
+fn store_metrics(e: &Engine, m: &mut Metrics) {
+    let bytes = serde_json::to_vec(&e.state).map_or(0, |v| v.len());
+    m.insert("store.save_bytes".into(), Some(bytes as f64));
+    m.insert("store.events".into(), Some(e.state.events.len() as f64));
+    m.insert(
+        "store.history".into(),
+        Some(e.state.org.history.len() as f64),
+    );
+}
+
 /// Plateau readings from the hourly score (docs/design-v2-plan.md 阶段 0、1).
 fn plateau_metrics(scores: &[f64], stop: &Stop, played: i64, m: &mut Metrics) {
     let last = scores.last().copied().unwrap_or(0.0);
@@ -599,6 +611,7 @@ pub fn play_cycles(
         extra.insert(format!("cycle.score_final.c{k}"), Some(r.score_final));
     }
     g.metrics.extend(extra);
+    store_metrics(&e, &mut g.metrics);
     let Driver::Bot(_, bot) = driver else {
         unreachable!()
     };
@@ -762,6 +775,7 @@ pub fn measure_until(mut e: Engine, driver: &mut Driver, stop: Stop) -> Game {
     }
     let (mut metrics, evs) = probes.finish(&e, played);
     plateau_metrics(&scores, &stop, played, &mut metrics);
+    store_metrics(&e, &mut metrics);
     Game {
         metrics,
         evs,
@@ -1033,9 +1047,12 @@ mod tests {
             .collect();
         assert!(bad.is_empty(), "unregistered metric ids: {bad:?}");
         let (one, _) = play_bot(0, Persona::REFERENCE, Stop::hours(6));
+        // 存档有多大量的是最后一局结束时（`store.`），不和单局比。
         let mut first = g.metrics.clone();
-        first.retain(|id, _| !id.starts_with("cycle."));
-        assert_eq!(first, one.metrics);
+        first.retain(|id, _| !id.starts_with("cycle.") && !id.starts_with("store."));
+        let mut one = one.metrics;
+        one.retain(|id, _| !id.starts_with("store."));
+        assert_eq!(first, one);
     }
 
     #[test]
