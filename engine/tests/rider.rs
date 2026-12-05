@@ -186,3 +186,99 @@ fn nobody_rides_on_itself_or_on_what_rides_on_it() {
     // The host is not something that can be fitted.
     assert!(g.e.state.cycle.ride(g.rider, g.host).is_err());
 }
+
+/// What the host's slot and the rider's post say, and what the host is given (#163).
+fn fitted_state(g: &Game) -> (Post, Vec<u32>, String, i32) {
+    let cy = &g.e.state.cycle;
+    let host = cy.operative(g.host).unwrap();
+    (
+        post(g, g.rider),
+        cy.riders(host),
+        format!(
+            "{:?}",
+            cy.received(idle_engine::kernel::entity::EntityId(g.host))
+        ),
+        g.e.state.op(g.rider).unwrap().fighter().damage,
+    )
+}
+
+#[test]
+fn fitting_the_same_rider_again_leaves_it_in_the_slot() {
+    let mut g = game();
+    fit(&mut g);
+    g.e.state.op_mut(g.rider).unwrap().fighter_mut().damage = 3;
+    let want = fitted_state(&g);
+    assert_eq!(want.0, Post::Fitted { host: g.host });
+    assert_eq!(want.1, vec![g.rider]);
+    // Again, through the player's command: it says yes, so the rider is in the slot.
+    fit(&mut g);
+    assert_eq!(fitted_state(&g), want, "fitting it again changes nothing");
+    // And after a save and a load.
+    g.e = Engine::load(&g.e.save()).unwrap();
+    assert_eq!(fitted_state(&g), want, "nor after a load");
+}
+
+#[test]
+fn fitting_another_rider_replaces_the_first_once() {
+    let _ = data::overlay(include_str!("overlay/rider.json"));
+    let def = scene::parse(
+        r#"{"seed": 0, "elapsed_hours": 1, "own": ["H7", "G7", "I7"], "crew": [
+  {"class": "vanguard", "rarity": 1, "squad": 0},
+  {"class": "rider", "rarity": 1},
+  {"class": "rider", "rarity": 1}
+]}"#,
+    )
+    .unwrap();
+    let mut e =
+        Engine::from_state(idle_engine::mech::scene::build(&def, 1_760_000_000, "test").unwrap());
+    let cy = &e.state.cycle;
+    let host = cy
+        .operatives()
+        .find(|o| o.class() == "vanguard")
+        .unwrap()
+        .id
+        .0;
+    let riders: Vec<u32> = cy
+        .operatives()
+        .filter(|o| o.class() == "rider")
+        .map(|o| o.id.0)
+        .collect();
+    let (a, b) = (riders[0], riders[1]);
+    let post_of = |e: &Engine, id: u32| {
+        let cy = &e.state.cycle;
+        cy.post(cy.operative(id).unwrap())
+    };
+    e.command(&Command::Fit { host, op: a }).unwrap();
+    e.command(&Command::Fit { host, op: b }).unwrap();
+    assert_eq!(post_of(&e, b), Post::Fitted { host });
+    assert_eq!(
+        post_of(&e, a),
+        Post::Idle,
+        "the first comes off, to the bench"
+    );
+    let cy = &e.state.cycle;
+    assert_eq!(cy.riders(cy.operative(host).unwrap()), vec![b]);
+    // The same one again: still just it.
+    e.command(&Command::Fit { host, op: b }).unwrap();
+    let e = Engine::load(&e.save()).unwrap();
+    assert_eq!(post_of(&e, b), Post::Fitted { host });
+    assert_eq!(post_of(&e, a), Post::Idle);
+    let cy = &e.state.cycle;
+    assert_eq!(cy.riders(cy.operative(host).unwrap()), vec![b]);
+}
+
+#[test]
+fn a_refused_fit_moves_nothing() {
+    let mut g = game();
+    fit(&mut g);
+    let before = g.e.save();
+    // The host is not something that can be fitted.
+    assert!(g
+        .e
+        .command(&Command::Fit {
+            host: g.rider,
+            op: g.host
+        })
+        .is_err());
+    assert_eq!(g.e.save(), before);
+}
