@@ -13,7 +13,7 @@ export type FxEvent =
   | { kind: 'banner'; text: string; sub?: string; icon: string; tone: BannerTone }
   /** A reaction on a tile: its name (as on its card) and, short, what it did; `tag` colours it. */
   /** `amount`: the damage it dealt (its `effect` words it), summed when the same one goes off again. */
-  | { kind: 'reaction'; tile: number; name: string; effect?: string; amount?: number; tag?: string }
+  | { kind: 'reaction'; tile: number; name: string; effect?: string; amount?: number; tag?: string; tags?: string[]; second?: boolean }
   /** 爽点演出（`payoff.ts` 的级别）：1 小，落点那一格炸开一圈；2 大，再迸火星、棋盘一震；
    *  3 巨大，再加全屏一刻（朱印盖下、事件的话压在印旁）。没有落点的一、二档只靠横幅。 */
   | { kind: 'moment'; tier: 1 | 2 | 3; tile?: number; text?: string; icon?: string }
@@ -39,6 +39,11 @@ export const fx = {
   on(l: Listener): () => void {
     listeners.add(l);
     return () => listeners.delete(l);
+  },
+  /** 这一格现在在不在屏幕里（屏幕外的仗只留飘字，不炸环、不震棋盘）。 */
+  onScreen(tile: number): boolean {
+    const p = tilePoint(tile);
+    return !!p && p.x >= 0 && p.y >= 0 && p.x <= window.innerWidth && p.y <= window.innerHeight;
   },
   setTilePoint(f: typeof tilePoint) {
     tilePoint = f;
