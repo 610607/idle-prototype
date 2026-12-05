@@ -18,7 +18,7 @@ use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
 use idle_engine::mech::report::Outcome;
 use idle_engine::mech::state::{Phase, Trace};
-use idle_engine::mech::{economy, field, pressure, world};
+use idle_engine::mech::{economy, field, pressure, sim, world};
 use std::collections::BTreeMap;
 
 macro_rules! params {
@@ -548,8 +548,12 @@ pub fn turn(e: &mut Engine, theta: &Theta) -> usize {
 /// 一局量到的。
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Played {
-    /// 第一次占到第 r 环的小时数（下标 1..=7）。
+    /// 第一次占到第 r 环的小时数（下标 1..=7）：最深那一格算，一条窄线扎进去也算。
     pub reach_h: [Option<f64>; 8],
+    /// 第一次在第 r 环及更深占够 [`HOLD`] 格的小时数（下标 1..=7）。搜索按它算进度：只按最深
+    /// 一格算的话，只占一条窄线往里扎的“钉子”打法第 9 小时就能进第 5 环（种子 1062，全图 11 格）。
+    #[serde(default)]
+    pub held_h: [Option<f64>; 8],
     /// 来潮一共几次、失守几次。
     pub surges: u32,
     pub surges_lost: u32,
@@ -559,9 +563,25 @@ pub struct Played {
     pub commands: u32,
     /// 下过的命令按种类数（打分的和照规则做的都算）。
     pub kinds: BTreeMap<String, u32>,
+    /// 正式局分数（`sim::cycle_results`）：每 24 小时和最后一刻各记一次，键是小时数，值是
+    /// [总分, 经营, 防守, 探索]。搜索按最后一刻的总分算（设计总纲：分数是验收的读数）。
+    #[serde(default)]
+    pub score: BTreeMap<u32, [i64; 4]>,
 }
 
+/// “占够”第 r 环要几格（[`Played::held_h`]）。
+pub const HOLD: u32 = 3;
+
 impl Played {
+    /// 最后一刻的分数 [总分, 经营, 防守, 探索]（没记就是 0）。
+    pub fn final_score(&self) -> [i64; 4] {
+        self.score.values().last().copied().unwrap_or_default()
+    }
+    /// 搜索和分布报告用的进度：在第 r 环及更深占够 [`HOLD`] 格的时间。
+    pub fn progress(&self) -> &[Option<f64>; 8] {
+        &self.held_h
+    }
+
     pub fn lost_rate(&self) -> f64 {
         if self.surges == 0 {
             0.0
@@ -590,6 +610,20 @@ pub fn play(seed: u64, theta: &Theta, hours: i64, every_h: i64) -> Played {
             for r in 1..=deepest {
                 out.reach_h[r].get_or_insert((now - t0) as f64 / 3600.0);
             }
+            if out.held_h[deepest.min(7)].is_none() {
+                let cy = &e.state.cycle;
+                let mut at = [0u32; 8];
+                for (i, _) in cy.tiles().filter(|(i, _)| cy.is_owned(*i)) {
+                    at[pressure::depth(cy, i as u16).clamp(0, 7) as usize] += 1;
+                }
+                let mut deeper = 0;
+                for r in (1..8).rev() {
+                    deeper += at[r];
+                    if deeper >= HOLD {
+                        out.held_h[r].get_or_insert((now - t0) as f64 / 3600.0);
+                    }
+                }
+            }
         }
         for tr in e.state.trace.as_mut().unwrap().drain(..) {
             match tr {
@@ -604,6 +638,13 @@ pub fn play(seed: u64, theta: &Theta, hours: i64, every_h: i64) -> Played {
                 }
                 _ => {}
             }
+        }
+        if (h + 1) % 24 == 0 || h + 1 == hours {
+            let r = sim::cycle_results(&e.state);
+            out.score.insert(
+                (h + 1) as u32,
+                [r.total, r.management, r.defense, r.exploration],
+            );
         }
         if e.state.cycle.phase != Phase::Active {
             break;
@@ -663,7 +704,7 @@ pub fn print(theta: &Theta, seeds: &[u64], hours: i64, every_h: i64) {
         (!v.is_empty()).then(|| v[v.len() / 2])
     };
     println!(
-        "p50   {:<5} {:<5} {:<5} {:<5} {:<5} lost {:.2}  owned {}",
+        "p50   {:<5} {:<5} {:<5} {:<5} {:<5} lost {:.2}  owned {}  占够第5环 {}  分数 {}",
         h(med(&|g| g.reach_h[2])),
         h(med(&|g| g.reach_h[3])),
         h(med(&|g| g.reach_h[4])),
@@ -671,6 +712,8 @@ pub fn print(theta: &Theta, seeds: &[u64], hours: i64, every_h: i64) {
         h(med(&|g| g.reach_h[6])),
         med(&|g| Some(g.lost_rate())).unwrap_or(0.0),
         h(med(&|g| Some(g.owned as f64))),
+        h(med(&|g| g.held_h[5])),
+        h(med(&|g| Some(g.final_score()[0] as f64))),
     );
     let mut kinds: BTreeMap<&str, u32> = BTreeMap::new();
     for g in &games {

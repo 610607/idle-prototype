@@ -390,8 +390,9 @@ fn main() {
             let seeds: Vec<u64> = (0..n).collect();
             evalkit::scorer::print(&theta, &seeds, hours, every);
         }
-        Some("search") => {
-            // 参数搜索（evalkit/src/search.rs）：sep-CMA-ES，存档写到 `--out`。
+        Some(cmd @ ("search" | "sample")) => {
+            // 参数搜索（evalkit/src/search.rs）：sep-CMA-ES，存档写到 `--out`；`sample` 是在参数
+            // 盒子里均匀抽 `--n` 组（默认 280），给分布报告补“一般玩家”那头。
             let mut o = evalkit::search::Options::default();
             let num = |k: &str| arg(&args, k).map(|s| s.parse::<f64>().unwrap());
             if let Some(x) = num("--pop") {
@@ -421,13 +422,30 @@ fn main() {
             if let Some(x) = arg(&args, "--out") {
                 o.out = x;
             }
-            evalkit::search::run(&o);
+            if cmd == "search" {
+                evalkit::search::run(&o);
+            } else {
+                evalkit::search::sample(&o, num("--n").map_or(280, |x| x as usize));
+            }
         }
         Some("dist") => {
             // 分布报告（evalkit/src/dist.rs）：读 `eval search` 的目录，不重跑。
-            let dir = args.get(1).cloned().unwrap_or("target/search".into());
+            // 可以给几个目录（搜索的和 `eval sample` 的），合在一起算。
+            let mut dirs: Vec<String> = Vec::new();
+            let mut i = 1;
+            while i < args.len() {
+                if args[i].starts_with("--") {
+                    i += 2;
+                } else {
+                    dirs.push(args[i].clone());
+                    i += 1;
+                }
+            }
+            if dirs.is_empty() {
+                dirs.push("target/search".into());
+            }
             let hours: f64 = arg(&args, "--hours").map_or(72.0, |s| s.parse().unwrap());
-            evalkit::dist::print(&dir, hours);
+            evalkit::dist::print(&dirs, hours);
         }
         Some("numbers") => calib::numbers(),
         Some("pace") => {
