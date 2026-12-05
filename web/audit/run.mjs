@@ -510,12 +510,12 @@ async function walkScene(scene, vp) {
     await snap(job, scene, 'map', { terms: true });
     await termClicks(job, scene, 'map');
     await home(job);
-    // 底栏的提示行：点右端的开关收起，查一遍；再点一下展开，再查一遍（干净页面里默认展开）。
-    // 快检不再查展开的那一遍：和上面地图那一张是同一个画面。
-    const fold = page.locator('.line.hint .hint-fold');
+    // 顶栏下任务卡里的提示行：新提示会自己展开几秒再收起。先让它收起查一遍，再点开关展开查一遍。
+    // 快检不再查展开的那一遍。
+    const fold = page.locator('.task-card .line.hint .hint-fold');
     if (await fold.count()) {
       job.label = 'map:hint-folded';
-      await fold.click();
+      if (await page.locator('.task-card.open').count()) await fold.click();
       await settle(job, 60);
       await snap(job, scene, 'map:hint-folded', { terms: true });
       job.label = 'map:hint-unfolded';
@@ -528,10 +528,10 @@ async function walkScene(scene, vp) {
     if (!quick || (job.vp === 'phone' && (!trimmed || QUICK_BOARD.includes(scene)))) await boardCheck(job, scene);
     await home(job);
 
-    // 栏上会展开弹层的键（aria-expanded）：库存、挂机、菜单、图例……
+    // 栏上会展开弹层的键（aria-expanded）：库存、挂机、菜单、图例……（调试键不算：玩家看不到）
     const openers = await page.evaluate(() =>
       [...document.querySelectorAll('[data-layer=bar] [aria-expanded=false]')]
-        .filter((e) => e.getClientRects().length && !e.closest('.dock'))
+        .filter((e) => e.getClientRects().length && !e.closest('.dock') && !e.closest('[data-audit=debug]'))
         // 名字取它的说明的头一段（“挂机信息：3 样可以顺手收”里的数会变）
         .map((e) => (e.getAttribute('aria-label') || e.title || e.innerText || window.__audit.where(e)).trim().split('\n')[0].split(/[:：]/)[0]),
     );
@@ -540,7 +540,7 @@ async function walkScene(scene, vp) {
       const open = async () => {
         const h = (await page.$$('[data-layer=bar] [aria-expanded=false]')).filter(Boolean);
         const list = [];
-        for (const e of h) if (await e.evaluate((x) => x.getClientRects().length > 0 && !x.closest('.dock'))) list.push(e);
+        for (const e of h) if (await e.evaluate((x) => x.getClientRects().length > 0 && !x.closest('.dock') && !x.closest('[data-audit=debug]'))) list.push(e);
         const el = list[k];
         if (!el) return false;
         await el.click();

@@ -1275,7 +1275,9 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 @media (max-width: 900px) {
   /* phones: a sheet from the bottom; the top of the map stays in sight, the tab pill under it */
   .work { margin: 16vh 6px calc(70px + env(safe-area-inset-bottom, 0px)); }
-  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .map-zoom { display: none; }
+  .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .map-rail, .main:not([data-mv='map']) .task-card { display: none; }
+  /* 地块面板升起来时（盖到缩放键那里），任务卡让开 */
+  .main:has(.more-sheet) .task-card { display: none; }
   .pill { gap: 10px; padding: 0 12px; }
   .pill .res-item .rate { display: inline; font-size: 10.5px; }
 }
@@ -1414,16 +1416,12 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
   background: repeating-linear-gradient(135deg, var(--hazard) 0 8px, var(--hazard-hi) 8px 16px);
   border: 1px solid var(--hazard-dk); border-top: 0;
 }
-/* phones: under the zoom keys on the map; with a page open over the map, in the strip between the
-   pills and the page, clear of its close key and of a report's top */
-.debug-fab { position: fixed; right: 10px; top: calc(228px + env(safe-area-inset-top, 0px)); z-index: var(--z-debug); opacity: 0.85; }
-.app:has(.main:not([data-mv='map'])) ~ .debug-fab { top: calc(62px + env(safe-area-inset-top, 0px)); min-height: 40px; }
-/* a dropdown under the pills (the menu, the idle panel, the stocks), or a tile's panel risen over
-   the map up to the zoom keys: the key waits until it is put away */
-.app:has(.menu-pop) ~ .debug-fab, .app:has(.more-sheet) ~ .debug-fab { display: none; }
+/* 调试键：手机上是顶栏里一个圆键（Shell.tsx Pills），不压在地图上；桌面在左下角单独一个键 */
+.debug-fab { display: none; }
+.debug-pill { opacity: 0.85; }
 @media (min-width: 901px) {
-  .debug-fab, .app:has(.main:not([data-mv='map'])) ~ .debug-fab { top: auto; bottom: 12px; left: 10px; right: auto; }
-  .app:has(.more-sheet) ~ .debug-fab { display: inline-flex; }
+  .debug-fab { display: inline-flex; position: fixed; bottom: 12px; left: 10px; z-index: var(--z-debug); opacity: 0.85; }
+  .debug-pill { display: none; }
 }
 .debug-panel {
   position: fixed; z-index: var(--z-debug); top: 0; right: 0; bottom: 0; width: min(440px, 100%); overflow-y: auto;
@@ -2032,7 +2030,8 @@ button.niche-name { padding: 0; background: none; border: 0; color: var(--ink); 
 .build-row:last-child { border-bottom: 0; }
 @media (min-width: 901px) {
   /* the zoom keys step aside from an open sheet */
-  .main:not([data-mv='map']) .map-zoom { right: calc(var(--sheet-w) + 22px); }
+  .main:not([data-mv='map']) .map-rail { right: calc(var(--sheet-w) + 22px); }
+  .main:not([data-mv='map']) .task-card { right: calc(var(--sheet-w) + 22px + 74px); }
 }
 
 /* ---------------------------------------------------------------- 棋盘：等距像素浮岛
@@ -2141,3 +2140,33 @@ button.row.clickable:hover { background: var(--panel-3); }
 .all-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .all-row.down .op-avatar { filter: grayscale(1); opacity: 0.6; }
 .niche-pick.grab img { -webkit-user-drag: none; user-select: none; }
+
+/* 界面布局统筹 A1（docs/design-v2-ui.md 十四）：顶栏下的任务卡、右边一列地图键、底栏一行、
+   队伍键上每队一条细条、顶栏的待办键。 */
+.map-rail {
+  position: absolute; z-index: var(--z-board-ctl); right: max(10px, env(safe-area-inset-right, 0px)); top: calc(66px + env(safe-area-inset-top, 0px));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: calc(100% - 20px);
+}
+.map-rail .map-zoom, .stage .map-rail .legend { position: static; top: auto; right: auto; left: auto; bottom: auto; }
+.map-rail .legend > summary { white-space: nowrap; }
+.map-rail .legend[open] { max-width: min(340px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; }
+.task-card {
+  position: absolute; z-index: var(--z-board-ctl); left: max(10px, env(safe-area-inset-left, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 74px);
+  top: calc(66px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 4px; max-width: 760px;
+}
+.task-card .line { min-height: 0; }
+.task-card .line.goal { padding: 2px 8px; }
+.task-card .line.goal .hint-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.task-card.open .line.goal .hint-text { white-space: normal; }
+.task-card .line.hint.folded { height: 30px; }
+.task-card.open .line.hint { max-height: 50vh; overflow: auto; }
+.todo-pill { gap: 4px; padding: 0 10px; }
+.todo-pill.red { background: var(--seal); color: var(--seal-ink); }
+.todo-pill.red .icon { color: inherit; }
+.todo-pop { right: 0; left: auto; min-width: min(360px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.nav-bars { display: flex; gap: 2px; width: 70%; margin-top: 2px; }
+.nav-bar { display: block; flex: 1 1 0; height: 4px; background: var(--stone-line); }
+.nav-bar > i { display: block; height: 100%; background: var(--tone-good); }
+.nav-bar.warn > i { background: var(--tone-warn); }
+.nav-bar.bad > i { background: var(--tone-bad); }
+.nav-bar.out > i { background: var(--squad); }

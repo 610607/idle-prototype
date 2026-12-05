@@ -2,16 +2,46 @@
 // commands, exports the game and fights sandbox battles. The panel shows in dev builds, or once
 // the page was opened with `?debug`; a play test never sees it. Debug commands are not player
 // commands: the engine marks the game as a debug game, and evaluation never scores it.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Game, type DebugAck } from '../engine/client';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { Section, useCtx } from './common';
 
+// Whether the debug panel is open: shared by the two places its key shows (the map's right column on a
+// phone, a key of its own elsewhere).
+let panelShown = false;
+const panelSubs = new Set<() => void>();
+function setPanelShown(on: boolean) {
+  panelShown = on;
+  for (const f of panelSubs) f();
+}
+const usePanelShown = () =>
+  useSyncExternalStore(
+    (f) => (panelSubs.add(f), () => void panelSubs.delete(f)),
+    () => panelShown,
+  );
+
+/** The key that opens the debug panel: a key of its own (`debug-fab`), or a round key in the top bar
+ *  (`round`, icon only). */
+export function DebugKey({ round }: { round?: boolean }) {
+  const shown = usePanelShown();
+  const panel = useMemo(() => Game.debugPanel(), []);
+  if (!panel) return null;
+  return round ? (
+    <button className="pill round debug-pill" data-audit="debug" onClick={() => setPanelShown(!shown)} aria-expanded={shown} aria-label={t('dbg.open')} title={t('dbg.open')}>
+      <Icon id="clock" size={16} />
+    </button>
+  ) : (
+    <button className="btn small debug-fab" data-audit="debug" onClick={() => setPanelShown(!shown)} aria-expanded={shown}>
+      <Icon id="clock" size={14} /> {t('dbg.open')}
+    </button>
+  );
+}
+
 export function DebugLayer() {
   const { view } = useCtx();
-  const [shown, setShown] = useState(false);
-  const panel = useMemo(() => Game.debugPanel(), []);
+  const shown = usePanelShown();
   return (
     <>
       {view.debug ? (
@@ -19,12 +49,8 @@ export function DebugLayer() {
           <Icon id="warn" size={14} /> {t('dbg.badge')}
         </div>
       ) : null}
-      {panel ? (
-        <button className="btn small debug-fab" data-audit="debug" onClick={() => setShown((s) => !s)} aria-expanded={shown}>
-          <Icon id="clock" size={14} /> {t('dbg.open')}
-        </button>
-      ) : null}
-      {shown ? <DebugPanel onClose={() => setShown(false)} /> : null}
+      <DebugKey />
+      {shown ? <DebugPanel onClose={() => setPanelShown(false)} /> : null}
     </>
   );
 }
