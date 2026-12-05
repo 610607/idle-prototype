@@ -1111,7 +1111,7 @@ function MapTools({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayer(open, 'popover', () => setOpen(false), () => [box.current]);
   return (
-    <div className="map-rail" ref={box}>
+    <div className="map-rail" ref={box} data-lane="r">
       <div className="rail-head" data-layer="bar">
         <button type="button" className={'pill round rail-key' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t(open ? 'board.tools.close' : 'board.tools.open')} title={t(open ? 'board.tools.close' : 'board.tools.open')}>
           {open ? <Icon id="close" size={16} /> : <Icon id="map" size={16} />}

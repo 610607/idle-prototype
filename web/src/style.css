@@ -2222,3 +2222,25 @@ button.row.clickable:hover { background: var(--panel-3); }
 /* 顶栏的下拉（⋯ 菜单、挂机）长起来时压过底栏 */
 .stage:has(.pills .menu-pop) .dock { z-index: var(--z-notice); }
 .idle-pop > * { flex: none; }
+
+/* 边线（docs/design-v2-ui.md 十四）：浮在地图上的顶栏、任务卡、地图工具、底栏共用一条左右边线。
+   地图宽时内容最宽 740px 居中，窄时离边 10px（避开刘海）。新加浮在地图上的东西也只用这两个变量，
+   别再各自写 left/right，在元素上写 data-lane（l / r / lr / c）说它靠哪条边；巡检的“11 对齐”每张截图都量。
+   变量放在 .main 上：% 按用它的那个元素的容器算，地图那一列和手机上升起来的页都是整个宽度。 */
+.main {
+  --lane-max: 740px;
+  --lane-l: max(10px, env(safe-area-inset-left, 0px), calc((100% - var(--lane-max)) / 2));
+  --lane-r: max(10px, env(safe-area-inset-right, 0px), calc((100% - var(--lane-max)) / 2));
+}
+.pills { left: var(--lane-l); right: var(--lane-r); width: auto; max-width: none; margin: 0; padding: 0; }
+.task-card { left: var(--lane-l); right: calc(var(--lane-r) + 52px); max-width: none; }
+.map-rail { right: var(--lane-r); }
+.dock { width: auto; max-width: none; margin: 0; padding-left: var(--lane-l, 10px); padding-right: var(--lane-r, 10px); }
+@media (max-width: 1023px) {
+  /* 手机排法里升起来的页也落在这条边线上（平板宽时不再比顶栏宽一大截） */
+  .work { margin-left: var(--lane-l); margin-right: var(--lane-r); }
+}
+/* 资源牌里的 +N：原来飘在数字下面，被牌子的边裁掉；改成在数字右上角往上飘，留在牌子里 */
+.res-pill .gain { top: -6px; left: auto; right: -6px; font-size: 12px; animation-name: gain-pill; }
+@keyframes gain-pill { 0% { opacity: 0; transform: translateY(4px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .res-pill .gain { transform: none; } }
