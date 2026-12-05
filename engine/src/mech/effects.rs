@@ -577,7 +577,7 @@ impl<'a> Battle<'a> {
         // What does not fit: the unit's own first sentence that hears it (`TagOverflow`) says
         // what becomes of it (溢出 hands every foe such a sentence, `transfer`).
         let excess = before + stacks - tag.max();
-        if excess > 0 && depth <= chain_depth() && !self.no_spill {
+        if excess > 0 && depth <= self.rules.chain_depth && !self.no_spill {
             let ev = Ev::of(
                 Event::new(EventKind::TagOverflow)
                     .on(u)
@@ -854,8 +854,8 @@ impl<'a> Battle<'a> {
         let mut notes: Vec<String> = Vec::new();
         let stat = scale
             .map(|s| self.units[a].stats[s.idx()])
-            .unwrap_or(crate::data::balance().plain_stat);
-        let stat_bp = stat_bp(stat);
+            .unwrap_or(self.rules.plain_stat);
+        let stat_bp = self.rules.stat_bp(stat);
         let mut f: i64 = power as i64 * stat_bp / 10_000;
         if rec {
             notes.push(t!("battle.note.power", pct = pct(power as i64)));
@@ -972,7 +972,7 @@ impl<'a> Battle<'a> {
         let atk = self.units[a].atk as i64;
         let raw = atk * f / 10_000;
         let def = self.units[d].def as i64;
-        let (base, k) = (balance().battle_def_base, balance().battle_def_k);
+        let (base, k) = (self.rules.def_base, self.rules.def_k);
         let mitigated = raw * base / (base + def * k);
         // The target's tags (`taken_bp`): the per-stack ones add up first, in file order; then
         // each once-per-hit one multiplies on and loses its `lose_on_hit` stacks, which count
@@ -1073,7 +1073,7 @@ impl<'a> Battle<'a> {
     // ---- active actions ----------------------------------------------------
 
     pub(super) fn act(&mut self, a: usize, skill_id: &str, t: usize, rule: Option<usize>) {
-        let c = content();
+        let c = self.book;
         let sk = &c.skills[skill_id];
         let sen = &c.skills[skill_id].rule;
         self.units[a].ap -= sen.cost.ap;
@@ -1304,7 +1304,7 @@ impl<'a> Battle<'a> {
         cause: u32,
         depth: u8,
     ) {
-        if depth > chain_depth() {
+        if depth > self.rules.chain_depth {
             return;
         }
         let side = self.units[a].side;
@@ -1334,7 +1334,7 @@ impl<'a> Battle<'a> {
                 depth,
             );
         }
-        let low = balance().battle_low_hp_pct;
+        let low = self.rules.low_hp_pct;
         if self.units[target].alive && self.units[target].hp_pct_lt(low) {
             self.react(
                 Event::new(EventKind::AllyLowHp).on(target).by(a),
@@ -1350,7 +1350,7 @@ impl<'a> Battle<'a> {
     /// 进场时的技能（`when: enter`）：每一波接敌后，按默认次序，带着这种技能、条件成立、付得起的
     /// 人做一次，`who: foes` 对敌方每一个站着的人（每一个都重判条件），`who: own` 对自己。
     pub(super) fn muster_skills(&mut self) {
-        let c = content();
+        let c = self.book;
         let mut order: Vec<usize> = (0..self.units.len()).filter(|&u| self.active(u)).collect();
         order.sort_by(|&x, &y| self.default_cmp(x, y));
         for u in order {
@@ -1400,11 +1400,11 @@ impl<'a> Battle<'a> {
         cause: u32,
         depth: u8,
     ) -> Option<usize> {
-        if depth > chain_depth() {
+        if depth > self.rules.chain_depth {
             return None;
         }
         let (u, i) = self.responder(side, &Ev::of(e))?;
-        let c = content();
+        let c = self.book;
         let sid = self.units[u].skills[i].clone();
         self.units[u].pp -= c.skills[&sid].rule.cost.pp;
         self.units[u].reactions += 1;
@@ -1420,7 +1420,7 @@ impl<'a> Battle<'a> {
         cause: u32,
         depth: u8,
     ) -> Option<usize> {
-        let c = content();
+        let c = self.book;
         let sk = &c.skills[sid];
         let sen = &c.skills[sid].rule;
         let id = self.push(

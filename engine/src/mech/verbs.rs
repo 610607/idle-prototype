@@ -731,8 +731,8 @@ fn heal(b: &mut Battle, cx: &mut Cx, o: &Then) {
     if *of == Of::Atk {
         let st = scale
             .map(|s| b.units[a].stats[s.idx()])
-            .unwrap_or(crate::data::balance().plain_stat);
-        amt = amt * stat_bp(st) / 10_000;
+            .unwrap_or(b.rules.plain_stat);
+        amt = amt * b.rules.stat_bp(st) / 10_000;
     }
     let h = b.heal(a, w, amt as i32);
     if cx.mode == Mode::Support {
@@ -973,7 +973,7 @@ fn echo(b: &mut Battle, cx: &mut Cx, o: &Then) {
     let Some(rule) = cx
         .tag
         .filter(|t| t.is_card())
-        .and_then(|t| content().reaction(t.id()))
+        .and_then(|t| b.book.reaction(t.id()))
         .and_then(|r| r.in_battle())
     else {
         return;
@@ -1064,7 +1064,7 @@ mod tests {
             setting: Default::default(),
             record: true,
         };
-        let mut b = Battle::new(&input);
+        let mut b = Battle::of(&input);
         b.spawn(&input.allies[0], Side::Ally);
         b.spawn(&input.allies[1], Side::Ally);
         b.spawn(&input.waves[0][0], Side::Enemy);
@@ -1176,7 +1176,7 @@ mod tests {
             record: true,
         };
         let ((), audit) = super::super::audit::audit_footprints(|| {
-            let mut b = Battle::new(&input);
+            let mut b = Battle::of(&input);
             b.spawn(&input.allies[0], Side::Ally);
             b.spawn(&input.allies[1], Side::Ally);
             b.spawn(&input.waves[0][0], Side::Enemy);
@@ -1233,7 +1233,7 @@ mod tests {
             setting: Default::default(),
             record: false,
         };
-        let mut b = Battle::new(&input);
+        let mut b = Battle::of(&input);
         for u in &input.allies {
             b.spawn(u, Side::Ally);
         }
@@ -1298,7 +1298,7 @@ mod tests {
         }
 
         fn spawned<'a>(input: &'a BattleInput) -> Battle<'a> {
-            let mut b = Battle::new(input);
+            let mut b = Battle::of(input);
             b.spawn(&input.allies[0], Side::Ally);
             for f in &input.waves[0] {
                 b.spawn(f, Side::Enemy);

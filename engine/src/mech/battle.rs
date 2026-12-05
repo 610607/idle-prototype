@@ -5,14 +5,15 @@
 //! points, no floats, fixed iteration order. The log is a cause chain: every reaction points at the
 //! entry that triggered it, and damage lines carry the formula that produced the number.
 
+use crate::data::defs::{DefTable, EntityDef, IdTable};
 use crate::data::event::{Event, EventKind};
 use crate::data::grammar::Hears;
 use crate::data::sentence::{
     Check, Do, Modifier, Of, Order, Outcome as Then, Per, Rel, Sentence, Stage, Switch, When, Who,
 };
 use crate::data::{
-    balance, content, Cond, Gauge, ReactionDef, Row, RowId, Stacks, Stat, Tag, TagBonus, TakenMode,
-    Target,
+    balance, content, Cond, Gauge, ReactionDef, Row, RowId, SkillDef, Stacks, Stat, Tag, TagBonus,
+    TakenMode, Target,
 };
 use crate::kernel::entity::{EntityId, HIGH};
 use crate::mech::attrs::Scene;
@@ -29,19 +30,98 @@ fn shield_tag() -> Option<Tag> {
 }
 
 pub fn max_rounds() -> u8 {
-    balance().battle_max_rounds
+    Rules::of_balance().max_rounds
 }
 
-/// How deep a chain of passives and tag overflow may go (`battle_chain_depth`).
-fn chain_depth() -> u8 {
-    balance().battle_chain_depth
+/// 战斗的常数（规则书里数的那一半）。战斗只读这里，不去读全局的 `balance()`；界城的这一份
+/// 来自 `balance.json`（[`Rules::of_balance`]）。
+#[derive(Clone, Copy, Debug)]
+pub struct Rules {
+    /// 每一波打几回合算超时（`battle_max_rounds`）。
+    pub max_rounds: u8,
+    /// 一回合里最多行动几次，防死循环（`battle_max_actions`）。
+    pub max_actions: i32,
+    /// 被动和标签溢出连锁最深几层（`battle_chain_depth`）。
+    pub chain_depth: u8,
+    /// 低于最大生命的百分之几算“低血”（`battle_low_hp_pct`）。
+    pub low_hp_pct: i32,
+    /// 防御减伤的两个参数（`battle_def_base`、`battle_def_k`）。
+    pub def_base: i64,
+    pub def_k: i64,
+    /// 技能按属性加成：高出 `stat_pivot` 的每一点加 `stat_step_bp`。
+    pub stat_pivot: i32,
+    pub stat_step_bp: i64,
+    /// 没写按哪个属性加成时当作的属性值（`plain_stat`）。
+    pub plain_stat: i32,
 }
 
-/// The stat bonus of a scaled skill, x10000: +`battle_stat_step_bp` per point above
-/// `battle_stat_pivot`.
-fn stat_bp(stat: i32) -> i64 {
-    let b = balance();
-    10_000 + (stat - b.battle_stat_pivot).max(0) as i64 * b.battle_stat_step_bp
+impl Rules {
+    /// 这个游戏的一份（`balance.json`）。
+    pub fn of_balance() -> Self {
+        let b = balance();
+        Rules {
+            max_rounds: b.battle_max_rounds,
+            max_actions: b.battle_max_actions,
+            chain_depth: b.battle_chain_depth,
+            low_hp_pct: b.battle_low_hp_pct,
+            def_base: b.battle_def_base,
+            def_k: b.battle_def_k,
+            stat_pivot: b.battle_stat_pivot,
+            stat_step_bp: b.battle_stat_step_bp,
+            plain_stat: b.plain_stat,
+        }
+    }
+
+    /// The stat bonus of a scaled skill, x10000: +`stat_step_bp` per point above `stat_pivot`.
+    fn stat_bp(&self, stat: i32) -> i64 {
+        10_000 + (stat - self.stat_pivot).max(0) as i64 * self.stat_step_bp
+    }
+}
+
+/// 战斗查的表（规则书里表的那一半）：技能、定义、反应表和其中战斗里的行。战斗只从这里查，
+/// 不去读全局的 `content()`；界城的这一份是内容表（[`Book::of_content`]），别的规则可以拼一份
+/// 自己的表传进来（[`simulate_with`]）。
+#[derive(Clone, Copy)]
+pub struct Book<'a> {
+    pub skills: &'a IdTable<SkillDef>,
+    pub defs: &'a DefTable,
+    pub reactions: &'a [ReactionDef],
+    /// 反应表里同一目标身上那个场合的行号，按表里的先后。
+    pub target_rows: &'a [u16],
+}
+
+impl Book<'static> {
+    /// 这个游戏的一份（内容表）。
+    pub fn of_content() -> Self {
+        let c = content();
+        Book {
+            skills: &c.skills,
+            defs: &c.defs,
+            reactions: &c.reactions,
+            target_rows: c.target_rows(),
+        }
+    }
+}
+
+impl<'a> Book<'a> {
+    pub fn def(&self, id: &str) -> Option<&'a EntityDef> {
+        self.defs.get(id)
+    }
+    /// 一个技能；单位身上带的技能都在表里（没有就是输入拼错了）。
+    pub fn skill(&self, id: &str) -> &'a SkillDef {
+        &self.skills[id]
+    }
+    pub fn reaction(&self, id: &str) -> Option<&'a ReactionDef> {
+        self.reactions.iter().find(|r| r.id == id)
+    }
+    /// 战斗里的行（同一目标身上）连同行号和句式，按表里的先后。
+    pub fn battle_rows(&self) -> impl Iterator<Item = (RowId, &'a ReactionDef, &'a Sentence)> + 'a {
+        let reactions = self.reactions;
+        self.target_rows.iter().filter_map(move |&i| {
+            let r = &reactions[i as usize];
+            Some((RowId::at(i), r, r.in_battle()?))
+        })
+    }
 }
 
 use crate::mech::report::{
@@ -126,7 +206,7 @@ struct Unit<'a> {
     /// out of the fight once its host is.
     host: Option<usize>,
     /// Its definition's category tags (conditions read them: `cat`).
-    cats: &'static [String],
+    cats: &'a [String],
     row: Row,
     /// The column it stands in (`UnitSpec::column`, else its order of entry in its row).
     column: u16,
@@ -177,8 +257,7 @@ impl<'a> Unit<'a> {
         if !crate::l10n::refs_on() {
             return self.name.to_string();
         }
-        let d = content().def(&self.def_id);
-        let is = |t: &str| d.is_some_and(|d| d.has_tag(t));
+        let is = |t: &str| self.cats.iter().any(|c| c == t);
         match self.entity {
             Some(e) if is(cat::OPERATIVE) => RefKind::Op.mark(e.0, &self.name),
             _ if is(cat::FACILITY) => RefKind::Facility.mark(&self.def_id, &self.name),
@@ -188,8 +267,13 @@ impl<'a> Unit<'a> {
         }
     }
 
-    fn from_spec(spec: &'a UnitSpec, side: Side, entry: u16, id: EntityId) -> Unit<'a> {
-        let c = content();
+    fn from_spec(
+        book: &Book<'a>,
+        spec: &'a UnitSpec,
+        side: Side,
+        entry: u16,
+        id: EntityId,
+    ) -> Unit<'a> {
         Unit {
             id: spec.entity.unwrap_or(id),
             entity: spec.entity,
@@ -200,7 +284,7 @@ impl<'a> Unit<'a> {
             icon: &spec.icon,
             side,
             host: None,
-            cats: c.def(&spec.def_id).map_or(&[], |d| d.tags.as_slice()),
+            cats: book.def(&spec.def_id).map_or(&[], |d| d.tags.as_slice()),
             row: spec.row,
             column: spec.column.unwrap_or(entry),
             hp: (spec.max_hp - spec.damage.max(0)).max(1),
@@ -224,7 +308,7 @@ impl<'a> Unit<'a> {
             rules: &spec.effects,
             subs: Subs::build(spec.effects.iter().map(|(_, s)| s.when.hears())),
             reacts: Subs::build(spec.skills.iter().map(|sid| {
-                c.skills
+                book.skills
                     .get(sid)
                     .map_or(Hears::Nothing, |sk| sk.rule.when.hears())
             })),
@@ -273,6 +357,8 @@ struct HitResult {
 
 struct Battle<'a> {
     input: &'a BattleInput,
+    rules: Rules,
+    book: Book<'a>,
     units: Vec<Unit<'a>>,
     /// Which of the occasion's sentences (`BattleInput::scene`) hear which event.
     scene: Subs<EventKind>,
@@ -317,21 +403,35 @@ fn pct(bp: i64) -> String {
 
 pub use audit::{audit_footprints, Audit};
 
+/// 按这个游戏的规则书打一场（[`Rules::of_balance`]、[`Book::of_content`]）。
 pub fn simulate(input: &BattleInput) -> BattleReport {
+    simulate_with(input, Rules::of_balance(), Book::of_content())
+}
+
+/// 按传进来的规则书打一场：战斗里的常数只读 `rules`，技能、定义、反应表只查 `book`。
+pub fn simulate_with<'a>(input: &'a BattleInput, rules: Rules, book: Book<'a>) -> BattleReport {
     if input.record {
         // A kept log names things as mentions (docs/ref-contract.md); clients get them as segments
         // and the text tools read `l10n::plain` of it.
-        crate::l10n::with_refs(|| Battle::new(input).run())
+        crate::l10n::with_refs(|| Battle::new(input, rules, book).run())
     } else {
         // Forecasts run these many times and keep no log, so skip building its text.
-        crate::l10n::quiet(|| Battle::new(input).run())
+        crate::l10n::quiet(|| Battle::new(input, rules, book).run())
     }
 }
 
 impl<'a> Battle<'a> {
-    fn new(input: &'a BattleInput) -> Self {
+    /// 按这个游戏的规则书（测试里直接摆一场用）。
+    #[cfg(test)]
+    fn of(input: &'a BattleInput) -> Self {
+        Battle::new(input, Rules::of_balance(), Book::of_content())
+    }
+
+    fn new(input: &'a BattleInput, rules: Rules, book: Book<'a>) -> Self {
         Battle {
             input,
+            rules,
+            book,
             units: Vec::new(),
             scene: Subs::build(input.scene.iter().map(|(_, s)| s.when.hears())),
             log: Vec::new(),
@@ -445,6 +545,7 @@ impl<'a> Battle<'a> {
         // Units that are nobody outside the battle get a number from the high band for as long
         // as it lasts.
         let mut u = Unit::from_spec(
+            &self.book,
             spec,
             side,
             same_row,
@@ -744,7 +845,7 @@ impl<'a> Battle<'a> {
             self.muster_skills();
 
             let mut cleared = false;
-            for r in 1..=max_rounds() {
+            for r in 1..=self.rules.max_rounds {
                 self.round = r;
                 rounds += 1;
                 for u in self.units.iter_mut().filter(|u| u.alive) {
@@ -812,7 +913,7 @@ impl<'a> Battle<'a> {
                     t!(
                         "battle.log.timeout",
                         wave = self.wave,
-                        rounds = max_rounds()
+                        rounds = self.rules.max_rounds
                     )
                 } else {
                     t!("battle.log.wipe", wave = self.wave)
@@ -984,10 +1085,7 @@ impl<'a> Battle<'a> {
     /// an emergency retreat (the battle ends there).
     fn turn(&mut self, actor: usize) -> bool {
         let mut safety = 0;
-        while self.active(actor)
-            && self.units[actor].ap > 0
-            && safety < balance().battle_max_actions
-        {
+        while self.active(actor) && self.units[actor].ap > 0 && safety < self.rules.max_actions {
             safety += 1;
             if !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
                 break;
@@ -1148,7 +1246,6 @@ impl<'a> Battle<'a> {
     }
 
     fn choose(&self, a: usize) -> Option<Choice> {
-        let c = content();
         let me = &self.units[a];
         let ok = |o: &Order| o.conds.iter().all(|c| self.holds(a, &Ev::none(), c));
         for (ri, g) in me.orders.iter().enumerate() {
@@ -1163,7 +1260,7 @@ impl<'a> Battle<'a> {
                     }
                 }
                 Do::Skill(skill) => {
-                    let Some(sk) = c.skills.get(skill) else {
+                    let Some(sk) = self.book.skills.get(skill) else {
                         continue;
                     };
                     let sen = &sk.rule;
@@ -1668,7 +1765,7 @@ mod tests {
         }
 
         fn spawned(input: &BattleInput) -> Battle<'_> {
-            let mut b = Battle::new(input);
+            let mut b = Battle::of(input);
             for a in &input.allies {
                 b.spawn(a, Side::Ally);
             }

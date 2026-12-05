@@ -197,7 +197,6 @@ impl<'a> Battle<'a> {
         let mut order: Vec<usize> = self.present(side).collect();
         order.sort_by(|&x, &y| self.default_cmp(x, y));
         let limit = 1;
-        let c = content();
         let t = ev.on.expect("a reaction needs someone it happened to");
         for u in order {
             let unit = &self.units[u];
@@ -209,7 +208,7 @@ impl<'a> Battle<'a> {
                 continue;
             }
             for &i in unit.reacts.of(kind) {
-                let sen = &c.skills[&unit.skills[i as usize]].rule;
+                let sen = &self.book.skill(&unit.skills[i as usize]).rule;
                 if unit.pp < sen.cost.pp {
                     continue;
                 }
@@ -226,7 +225,7 @@ impl<'a> Battle<'a> {
                     EventKind::AllyLowHp => {
                         self.units[t].alive
                             && self.units[t].side == side
-                            && self.units[t].hp_pct_lt(balance().battle_low_hp_pct)
+                            && self.units[t].hp_pct_lt(self.rules.low_hp_pct)
                     }
                     _ => self.units[t].alive,
                 };
@@ -244,11 +243,11 @@ impl<'a> Battle<'a> {
         &'s self,
         side: Side,
         ev: &'s Ev<'s>,
-    ) -> impl Iterator<Item = (RowId, &'static ReactionDef, &'static Sentence)> + 's {
+    ) -> impl Iterator<Item = (RowId, &'a ReactionDef, &'a Sentence)> + 's {
         let own = ev.by.expect("a reaction is caused by someone");
         let target = ev.on.expect("a reaction happens to someone");
-        content()
-            .battle_rows_ix()
+        self.book
+            .battle_rows()
             .filter(move |(_, _, s)| s.when.event() == ev.kind)
             .filter(move |(row, r, _)| {
                 !r.dormant
