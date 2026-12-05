@@ -635,6 +635,9 @@ pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
         output: f.output.clone(),
     });
     if let Some(fx) = &f.fixture {
+        // A fixture with a skill of its own to use (not only answers) takes a turn every round,
+        // after everyone else (speed 0); one with answers only never does.
+        let acts = fx.skills.iter().any(|s| !reactive(s));
         d.fighter = Some(FighterDef {
             row: Row::Back,
             base: BaseStats {
@@ -642,11 +645,15 @@ pub fn of_facility(f: &FacilityDef, reactive: &dyn Fn(&str) -> bool) -> EntityDe
                 atk: fx.atk,
                 def: 0,
                 spd: 0,
-                ap: 0,
+                ap: acts as i32,
                 pp: 1,
             },
             atk_stat: None,
-            orders: Orders::Listed(vec![]),
+            orders: if acts {
+                Orders::Auto
+            } else {
+                Orders::Listed(vec![])
+            },
             start_tags: vec![],
             backing: None,
             kin: None,

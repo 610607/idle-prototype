@@ -1079,7 +1079,9 @@ impl<'a> Battle<'a> {
         let mut order: Vec<usize> = (0..self.units.len())
             .filter(|i| {
                 let u = &self.units[*i];
-                u.alive && !u.support && u.host.is_none()
+                // A building standing with the defenders takes a turn only if it has something
+                // of its own to do (`defs::of_facility`: action points for a skill it uses).
+                u.alive && (!u.support || u.max_ap > 0) && u.host.is_none()
             })
             .collect();
         order.sort_by(|&a, &b| {

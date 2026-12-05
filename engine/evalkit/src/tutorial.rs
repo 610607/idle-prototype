@@ -1679,13 +1679,10 @@ mod tests {
         assert_eq!(w.journal.len() as u32, w.commands);
     }
 
-    /// Chapter three's tide as its hints ask: with the watchtower and the barricade (and someone
-    /// garrisoned) the first tide holds, the guard reaching its first tier on the way. A walk that
-    /// only garrisons never reaches the tier. (It holds the tide too for now: the watchtower does
-    /// not strike in a defence yet, #160; once it does, the tide is to be tuned so that it is lost
-    /// without the guard, as before.)
+    /// Chapter three's tide needs what the chapter teaches: with the watchtower and the barricade
+    /// (and someone garrisoned) the first tide holds; garrisoning alone loses it again and again.
     #[test]
-    fn the_tide_is_held_as_the_hints_ask() {
+    fn the_tide_needs_the_guard() {
         for seed in [0, 3, 7] {
             let w = play(seed, 5, 1800);
             let warn = w.at["tide_warning"];
@@ -1694,6 +1691,11 @@ mod tests {
             let bare = play_without_guard(seed, 5, warn + 200);
             assert!(!bare.at.contains_key("guard_tier"), "seed {seed}");
             assert!(bare.at.contains_key("garrisoned"), "seed {seed}");
+            assert!(
+                !bare.at.contains_key(CH4_FROM),
+                "seed {seed}: held without the guard"
+            );
+            assert!(bare.tides_lost >= 3, "seed {seed}: {}", bare.tides_lost);
         }
     }
 
