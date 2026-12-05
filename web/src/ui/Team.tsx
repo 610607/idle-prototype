@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { Command, HeldRefitView, OpView, RoutineSource, SquadView, Tag } from '../types';
+import type { Command, HeldRefitView, OpView, RoutineSource, SquadView, Tag, View } from '../types';
 import { resIndex, resKeys, resWith } from '../resources';
 import { Bar, Cost, fmtIn, OUTCOME_NAMES, Page, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
@@ -120,30 +120,18 @@ function MedHead() {
   );
 }
 
-function SquadCard({ s, color }: { s: SquadView; color: string }) {
-  const { game, view, now, open, run, setPlan } = useCtx();
-  const stop = s.last?.stopped ?? null;
-  const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as OpView[];
+/** What a squad is doing now, in a line: on the squad's card and in the overview (desktop). */
+function squadStatus(view: View, now: number, s: SquadView, members: OpView[]): ReactNode {
   const trip = s.running;
   const routes = shows(view, 'routes');
-  const sortie = shows(view, 'dispatch');
-  const edit = shows(view, 'squad');
-  const size = squadSize(game);
   const loop = loopRoute(s);
-  const tileNodes = (r: number[], sep: string) =>
-    r.map((i, k) => (
-      <span key={`${i}:${k}`}>
-        {k > 0 ? sep : null}
-        <TileLink tile={i} />
-      </span>
-    ));
   const after = trip ? (
     <>
       {s.queued?.length ? tn('panels.squad.queued', { tile: <TileLink tile={s.queued[s.queued.length - 1]!} /> }) : null}
       {trip.once && loop.length ? t('panels.squad.then_loop') : null}
     </>
   ) : null;
-  const status: ReactNode = !members.length
+  return !members.length
     ? t('panels.squad.no_members')
     : s.force
       ? t('panels.squad.force_next')
@@ -178,6 +166,26 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
                 : routes
                   ? t('panels.squad.no_route')
                   : t('panels.squad.idle_dispatch');
+}
+
+function SquadCard({ s, color }: { s: SquadView; color: string }) {
+  const { game, view, now, open, run, setPlan } = useCtx();
+  const stop = s.last?.stopped ?? null;
+  const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as OpView[];
+  const trip = s.running;
+  const routes = shows(view, 'routes');
+  const sortie = shows(view, 'dispatch');
+  const edit = shows(view, 'squad');
+  const size = squadSize(game);
+  const loop = loopRoute(s);
+  const tileNodes = (r: number[], sep: string) =>
+    r.map((i, k) => (
+      <span key={`${i}:${k}`}>
+        {k > 0 ? sep : null}
+        <TileLink tile={i} />
+      </span>
+    ));
+  const status = squadStatus(view, now, s, members);
   const hurt = members.filter((m) => m.health.heal && !m.health.away && (m.health.down || m.health.hp < m.health.max));
   return (
     <div className="squad-card" style={{ ['--squad' as string]: color }}>
@@ -1099,4 +1107,28 @@ export function GearPanel() {
         ) : null}
     </>
   );
+}
+
+/** 概况页（桌面右栏，docs/design-v2-ui.md 十四）：每队一行，名字、在做什么、全队血量。 */
+export function SquadBriefs() {
+  const { view, now } = useCtx();
+  const rows = view.squads
+    .map((s, i) => {
+      const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as OpView[];
+      if (!members.length) return null;
+      const hp = members.reduce((x, m) => x + (m.health.down ? 0 : m.health.hp), 0);
+      const max = members.reduce((x, m) => x + m.health.max, 0);
+      const pct = (hp * 100) / Math.max(1, max);
+      return (
+        <div key={s.id} className="list-item squad-brief" style={{ ['--squad' as string]: SQUAD_HEX[i % SQUAD_HEX.length] }}>
+          <RefChip r={s.ref ?? squadRef(view, s.id)} />
+          <span className="grow small muted squad-brief-status">{squadStatus(view, now, s, members)}</span>
+          <span className="squad-brief-hp">
+            <Bar value={hp} max={max} tone={pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good'} />
+          </span>
+        </div>
+      );
+    })
+    .filter(Boolean);
+  return rows.length ? <div className="list squad-briefs">{rows}</div> : null;
 }

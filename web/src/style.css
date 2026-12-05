@@ -282,7 +282,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 900; let
   .split.wide-right { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .main { grid-template-columns: minmax(0, 1fr); }
   .main[data-mv='map'] .work { display: none; }
   .main[data-mv='squads'] .lower { display: none; }
@@ -318,7 +318,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 900; let
 @media (prefers-reduced-motion: reduce) { .hint-line.fresh { animation: none; } }
 .hint-line.compact { font-size: 12.5px; padding: 6px 10px; box-shadow: none; }
 .hint-line.compact.folded .hint-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-@media (max-width: 900px) { .hint-line.foldable.folded .hint-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; } }
+@media (max-width: 1023px) { .hint-line.foldable.folded .hint-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; } }
 .hint-line.ending { border-left-color: var(--good); align-items: center; }
 .hint-line.ending .hint-tag { background: var(--good-dk); color: var(--ink); }
 
@@ -564,7 +564,7 @@ button.chip:disabled { opacity: 0.4; cursor: not-allowed; border-style: dashed; 
 }
 .route-mode-banner > .grow { flex: 1 1 14em; }
 /* phone: the text takes the whole row beside the icon; save / clear / cancel sit on a row of their own below it */
-@media (max-width: 900px) { .route-mode-banner > .grow { flex-basis: calc(100% - 40px); } }
+@media (max-width: 1023px) { .route-mode-banner > .grow { flex-basis: calc(100% - 40px); } }
 .route-mode-banner::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--route-color, var(--hazard)); }
 
 /* tide strip under the map: a plate like the others */
@@ -589,7 +589,7 @@ button.chip:disabled { opacity: 0.4; cursor: not-allowed; border-style: dashed; 
 .page-head .crumbs { font-size: 12px; color: var(--ink-3); }
 .page-head .crumbs button { border: 0; background: none; color: var(--ink-2); cursor: pointer; padding: 0; text-decoration: underline dotted; }
 .page-head .crumbs button:hover { color: var(--ink); }
-@media (max-width: 900px) { .page-head { padding: 8px 10px; } .page-head h2 { font-size: 18px; } }
+@media (max-width: 1023px) { .page-head { padding: 8px 10px; } .page-head h2 { font-size: 18px; } }
 
 /* confirmation dialog: the only thing left as a modal */
 .scrim { position: fixed; inset: 0; background: rgba(15, 16, 12, 0.66); z-index: var(--z-dialog); display: grid; place-items: center; padding: 16px; }
@@ -789,7 +789,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
    tile's actions leave, so all of them stay in sight together. Too little room: the column scrolls. */
 .squads-pane { padding-bottom: 6px; }
 .lower .work-tabs { padding-top: 6px; }
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
 }
 
 /* 现在该做的事: chips under the hint, gone when there is nothing to do */
@@ -824,7 +824,7 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 .now-chip .num { font-size: 12px; color: var(--ink); }
 .goal-bar { flex: none; width: 46px; height: 6px; background: var(--panel-3); position: relative; border: 1px solid var(--line); }
 .goal-bar i { position: absolute; inset: 0 auto 0 0; background: var(--elec); transition: width 0.6s ease-out; }
-@media (max-width: 900px) { .now-chip .ellipsis { max-width: 15em; } }
+@media (max-width: 1023px) { .now-chip .ellipsis { max-width: 15em; } }
 
 /* the selected tile's actions: right under the map, and they stay in sight while the list scrolls */
 .tile-panel {
@@ -970,9 +970,9 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   max-width: min(86vw, 520px); padding: 8px 16px; text-align: center; font-family: var(--font-head); font-size: 22px; letter-spacing: 0.08em;
   color: var(--seal-ink); background: var(--panel-2); border: 1px solid var(--seal-shadow); border-left: 6px solid var(--seal); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
 }
-@media (max-width: 900px) { .fx-moment-text { font-size: 17px; } }
+@media (max-width: 1023px) { .fx-moment-text { font-size: 17px; } }
 /* phones: one notice at a time (the latest), so the map above the dock stays readable */
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .notice-area > :not(:last-child), .banner-sub { display: none; }
   .banner { padding: 6px 10px; }
   .banner-text { font-size: 15px; }
@@ -1075,7 +1075,7 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
   padding: 45vh 45vw; touch-action: pan-x pan-y; cursor: grab;
   background: var(--map-bg);
 }
-@media (min-width: 901px) {
+@media (min-width: 1024px) {
   .dock { background: none; }
   .dock-play { padding: 8px; background: var(--stone-panel); border: 1px solid var(--line); }
 }
@@ -1264,15 +1264,12 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .sheet-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
 .sheet-head h2 { flex: 1; font-size: 18px; }
 /* wide screens: the sheet floats on the right, the map and the dock stay usable beside it */
-@media (min-width: 901px) {
+@media (min-width: 1024px) {
   .main { --sheet-w: min(520px, 46vw); }
   .work { justify-self: end; width: var(--sheet-w); margin: 12px 12px 12px 0; }
-  /* the map stays where it is; the floating controls step aside so the sheet covers none of them */
-  .main:not([data-mv='map']) .pills { right: calc(var(--sheet-w) + 12px); width: auto; }
-  .main:not([data-mv='map']) .dock { max-width: min(760px, calc(100% - var(--sheet-w) - 24px)); margin-right: calc(var(--sheet-w) + 24px); }
   .peek { left: 0; right: 0; }
 }
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   /* phones: a sheet from the bottom; the top of the map stays in sight, the tab pill under it */
   .work { margin: 16vh 6px calc(70px + env(safe-area-inset-bottom, 0px)); }
   .main:not([data-mv='map']) .dock-play, .main:not([data-mv='map']) .map-rail, .main:not([data-mv='map']) .task-card { display: none; }
@@ -1417,7 +1414,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 /* 调试键：手机上是顶栏里一个圆键（Shell.tsx Pills），不压在地图上；桌面在左下角单独一个键 */
 .debug-fab { display: none; }
 .debug-pill { opacity: 0.85; }
-@media (min-width: 901px) {
+@media (min-width: 1024px) {
   .debug-fab { display: inline-flex; position: fixed; bottom: 12px; left: 10px; z-index: var(--z-debug); opacity: 0.85; }
   .debug-pill { display: none; }
 }
@@ -1483,7 +1480,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 /* 地块的标签和反应 */
 .tile-rx { overflow-wrap: anywhere; }
 .tile-brief { flex-wrap: wrap; min-width: 0; }
-@media (min-width: 901px) { .term-veil { justify-content: flex-end; padding-right: 16px; } }
+@media (min-width: 1024px) { .term-veil { justify-content: flex-end; padding-right: 16px; } }
 @media (prefers-reduced-motion: reduce) { .term-card { animation: none; } }
 
 /* ================================================================ 羊皮纸器物与两种表面
@@ -1739,10 +1736,10 @@ button.list-item:hover { background: var(--panel-3); }
 .op-tabs button:hover { background: none; }
 
 /* phones: the sheet comes up from the bottom over the map, above the nav keys */
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .work { margin: 14vh 6px calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
-@media (min-width: 901px) {
+@media (min-width: 1024px) {
   .work { margin: 10px 10px 10px 0; }
   .dock-play { background: none; border: 0; padding: 0; }
 }
@@ -2026,11 +2023,6 @@ button.niche-name { padding: 0; background: none; border: 0; color: var(--ink); 
 .squad-head h3 { white-space: nowrap; }
 .build-row { padding: 8px 0; border-bottom: 2px dashed var(--line); }
 .build-row:last-child { border-bottom: 0; }
-@media (min-width: 901px) {
-  /* the zoom keys step aside from an open sheet */
-  .main:not([data-mv='map']) .map-rail { right: calc(var(--sheet-w) + 22px); }
-  .main:not([data-mv='map']) .task-card { right: calc(var(--sheet-w) + 22px + 74px); }
-}
 
 /* ---------------------------------------------------------------- 棋盘：等距像素浮岛
    The board is an island of stone slabs in the night (Board.tsx, iso.ts). Pixels stay pixels: the
@@ -2170,3 +2162,34 @@ button.row.clickable:hover { background: var(--panel-3); }
 .nav-bar.warn > i { background: var(--tone-warn); }
 .nav-bar.bad > i { background: var(--tone-bad); }
 .nav-bar.out > i { background: var(--squad); }
+
+/* 界面布局统筹 D1（docs/design-v2-ui.md 十四）：宽屏上右栏常驻，地图在左边一列；导航键做成右栏
+   顶上的页签（概况、队伍、营造、总部），地块栏和主按钮在右栏底部，地图下面不放东西。 */
+@media (min-width: 1024px) {
+  .main { --sheet-w: min(480px, 40vw); grid-template-columns: minmax(0, 1fr) var(--sheet-w); }
+  .stage { grid-column: 1; }
+  .work, .main[data-mv='map'] .work {
+    grid-column: 2; display: flex; flex-direction: column; justify-self: stretch; width: auto; margin: 0;
+    border-width: 0 0 0 2px; border-color: var(--edge); box-shadow: none; animation: none;
+  }
+  .main[data-mv='map'] .squads-pane, .main[data-mv='map'] .lower { display: none; }
+  .work .work-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 12px; margin: 0; }
+  .column-nav { flex: none; padding: 10px 12px 8px; border-bottom: 2px solid var(--edge); }
+  .column-nav .navkeys { max-width: none; }
+  .column-nav .nav-key { max-width: none; height: 52px; }
+  .column-nav .nav-bars { display: none; }
+  .column-nav { position: relative; z-index: var(--z-bar); }
+  .column-nav .peek { top: 72px; bottom: auto; left: 12px; right: 12px; }
+  .work .dock { position: static; flex: none; width: auto; max-width: none; margin: 0; padding: 8px 12px 12px; pointer-events: auto; border-top: 2px solid var(--edge); }
+  .work .dock:has(.dock-play:empty) { display: none; }
+  .work .dock-play { padding: 0; background: none; border: 0; }
+  .work .more-sheet { max-height: 60vh; }
+}
+.overview { display: flex; flex-direction: column; gap: 10px; padding: 12px 0 20px; }
+.overview .task-card.inline { position: static; inset: auto; max-width: none; }
+.overview .task-card.inline .line.goal .hint-text { white-space: normal; }
+.overview .line.fight-strip { width: 100%; }
+.overview-head { font-size: 14px; margin: 4px 0 2px; }
+.overview-todos { display: flex; flex-direction: column; gap: 4px; }
+.squad-brief { display: flex; align-items: center; gap: 8px; box-shadow: inset 3px 0 0 var(--squad); }
+.squad-brief-hp { flex: none; width: 72px; }

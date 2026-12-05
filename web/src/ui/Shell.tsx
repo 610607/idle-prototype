@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { DebugKey } from './Debug';
+import { SquadBriefs } from './Team';
 import type { MatterView, PendingView, Resources, SnapUnit, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
 import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
@@ -611,6 +612,18 @@ function useBlocks(): Todo[] {
 }
 
 /** How long a new hint stays marked as new, in seconds of game time. */
+// 桌面宽屏（docs/design-v2-ui.md 十四）：右栏常驻、导航做成右栏顶上的页签。和 style.css 里
+// 1024px 那一档对齐，窄于它照手机排法。
+const WIDE = '(min-width: 1024px)';
+const wideSub = (f: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener('change', f);
+  return () => m.removeEventListener('change', f);
+};
+export function useWide(): boolean {
+  return useSyncExternalStore(wideSub, () => window.matchMedia(WIDE).matches, () => false);
+}
+
 const HINT_FRESH_SECS = 12;
 
 /** How long a new hint stays unfolded on the task card by itself, in milliseconds. */
@@ -795,13 +808,15 @@ function TodoRow({ x, flash }: { x: Todo; flash?: boolean }) {
 
 /** The top bar's to-do key: how many, red when something is lost if left; a tap opens the list. */
 function TodoPill() {
+  const wide = useWide();
   const todos = useScreenTodos();
   const pop = useTodoPop();
   const key = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const open = pop.open && todos.length > 0;
+  const open = pop.open && todos.length > 0 && !wide;
   useLayer(open, 'popover', () => setTodoPop({ open: false }), () => [key.current, box.current]);
-  if (!todos.length) return null;
+  // 宽屏上待办整张单在右栏的概况页里
+  if (!todos.length || wide) return null;
   const red = todos.some((x) => x.level === 'red');
   return (
     <>
@@ -830,7 +845,7 @@ function TodoPill() {
 /** 任务卡 (docs/design-v2-ui.md 十四): under the top bar, the goal and the latest hint. One line
  *  each; a new hint unfolds by itself for a few seconds, then folds back to one line and keeps its
  *  "new" tag until the player has opened it. A tap opens or folds it; a press elsewhere folds it. */
-export function TaskCard() {
+export function TaskCard({ inline }: { inline?: boolean }) {
   const { view, now, flyToTile } = useCtx();
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {
@@ -838,13 +853,15 @@ export function TaskCard() {
   }, [view.hint?.t, view.hint?.text]); // eslint-disable-line react-hooks/exhaustive-deps
   const hint = view.chapter_end ? null : (view.hint ?? last);
   const hintKey = hint ? `${hint.t}:${hint.text}` : null;
-  const [open, setOpen] = useState(false);
+  const [folded, setOpen] = useState(false);
+  // 宽屏的概况页里整段显示，不折
+  const open = inline || folded;
   const [unseen, setUnseen] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   // A hint that just came: shown in full for a moment, and "new" until opened by hand.
   useEffect(() => {
-    if (!hint || now - hint.t >= HINT_FRESH_SECS) return;
+    if (!hint || now - hint.t >= HINT_FRESH_SECS || inline) return;
     setUnseen(hintKey);
     setOpen(true);
     window.clearTimeout(timer.current);
@@ -869,7 +886,7 @@ export function TaskCard() {
     if (pending.length === 1) seen.current!.add(pending[0].id);
   });
   const box = useRef<HTMLDivElement>(null);
-  useLayer(open && !!hint, 'popover', () => {
+  useLayer(folded && !inline && !!hint, 'popover', () => {
     window.clearTimeout(timer.current);
     setOpen(false);
   }, () => [box.current]);
@@ -877,7 +894,7 @@ export function TaskCard() {
   if (!goal && !hint) return null;
   const fresh = !!hint && (unseen === hintKey || now - hint.t < HINT_FRESH_SECS);
   return (
-    <div ref={box} className={'task-card' + (open ? ' open' : '')} data-layer="bar">
+    <div ref={box} className={'task-card' + (open ? ' open' : '') + (inline ? ' inline' : '')} data-layer={inline ? undefined : 'bar'}>
       {goal ? (
         // The goal stays: one line, what to do now. Stuck too long, it points at its tile.
         <div className={'line goal' + (goal.stalled ? ' stalled' : '')} role="status" data-goal>
@@ -912,6 +929,7 @@ export function TaskCard() {
               {t('shell.hint.next', { n: pending.length - 1 })}
             </button>
           ) : null}
+          {inline ? null : (
           <button
             className="hint-fold"
             onClick={(e) => {
@@ -924,8 +942,40 @@ export function TaskCard() {
           >
             <Icon id="chevron-right" size={16} className={'hint-chev' + (open ? ' down' : '')} />
           </button>
+          )}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** 概况页（桌面右栏的默认页，docs/design-v2-ui.md 十四）：任务卡整段、打仗的战况条、每队一行、
+ *  整张待办单。 */
+export function Overview() {
+  const todos = useScreenTodos();
+  const pop = useTodoPop();
+  return (
+    <div className="overview">
+      <TaskCard inline />
+      <SquadLines otherwise={null} />
+      <SquadBriefs />
+      {todos.length ? (
+        <div className="overview-todos">
+          <h3 className="overview-head">{t('shell.todo.list', { n: todos.length })}</h3>
+          {todos.map((x) => (
+            <TodoRow key={x.key} x={x} flash={pop.flash === x.key} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** 宽屏右栏顶上的页签：同一排导航键，换个地方摆。 */
+export function ColumnNav({ items, current, onGo, badge }: { items: NavItem[]; current: NavId; onGo: (id: NavId) => void; badge: (id: NavId) => ReactNode }) {
+  return (
+    <div className="column-nav" data-layer="bar">
+      <NavKeys items={items} current={current} onGo={onGo} badge={badge} bars={<SquadBars />} />
     </div>
   );
 }
@@ -1338,12 +1388,15 @@ export function Dock({
   onGo,
   badge,
   routeEditor,
+  wide,
 }: {
   items: NavItem[];
   current: NavId;
   onGo: (id: NavId) => void;
   badge: (id: NavId) => ReactNode;
   routeEditor: ReactNode;
+  /** 宽屏：摆在右栏底部，没有导航键（在右栏顶上），也没有那一行（在概况页里）。 */
+  wide?: boolean;
 }) {
   const { selectedTile, selectTile, view, plan, matterTile, setMatterTile } = useCtx();
   const todos = useScreenTodos();
@@ -1397,7 +1450,7 @@ export function Dock({
         {/* the tile's panel open: it takes the room the lines above the bar had */}
         {plan || lens || sheet ? null : <ChapterEndLine />}
         {/* one line over the keys: a fight going on, else the most urgent to-do; a selected tile's bar takes it */}
-        {plan || lens || sheet || tile !== null ? null : <SquadLines otherwise={<TodoLine todos={todos} />} />}
+        {plan || lens || sheet || tile !== null || wide ? null : <SquadLines otherwise={<TodoLine todos={todos} />} />}
         {routeEditor ?? (
           <ActionBar
             more={more}
@@ -1409,7 +1462,7 @@ export function Dock({
           />
         )}
       </div>
-      <NavKeys items={items} current={current} onGo={onGo} badge={badge} bars={<SquadBars />} />
+      {wide ? null : <NavKeys items={items} current={current} onGo={onGo} badge={badge} bars={<SquadBars />} />}
     </div>
   );
 }
