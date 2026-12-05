@@ -193,6 +193,10 @@ pub struct Patch {
     /// 占下这些格子（按顺序，免费，和玩家占格走同一个入口）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub own: Vec<TileRef>,
+    /// 这些格子算打下过（固定地图的解锁、编排和章末读“打下过哪一格”；比如教学关的章末要
+    /// 打下核心）。只在有解锁进度的固定地图上有用。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub won: Vec<TileRef>,
     /// 把这些格子的镇守度打满（清掉，能占了，但还没占）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clear: Vec<TileRef>,
@@ -381,6 +385,10 @@ const FILES: &[(&str, &str)] = &[
     (
         "chapter3_start",
         include_str!("../../scenes/chapter3_start.json"),
+    ),
+    (
+        "chapter4_end",
+        include_str!("../../scenes/chapter4_end.json"),
     ),
     (
         "chapter4_heart",

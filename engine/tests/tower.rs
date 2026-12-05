@@ -393,3 +393,47 @@ fn conditions_read_marching_holds_and_lingering_stacks() {
     f.state.fighter.as_mut().unwrap().tags.push((tag, 2));
     assert!(measure::holds(&g.e.state, &stacks));
 }
+
+/// 塔随队（D2，#131）：跟着小队出击时，开打给每个敌人挂一层它守城时挂的同一种标记；
+/// 守城时照旧由守城那一条挂，不重复。按定义里的句式找，不认塔。
+#[test]
+fn in_the_squad_it_marks_the_foes_as_the_fight_opens() {
+    use idle_engine::data::sentence::Who;
+    use idle_engine::mech::battle;
+    let tower = tower();
+    let def = content().def(&tower).unwrap();
+    let (spot, opening) = def
+        .skills()
+        .map(|id| (id.clone(), &content().skills[id].rule))
+        .find(|(_, s)| s.who == Who::Foes)
+        .expect("the tower's skill for the foes as the fight opens");
+    let mut g = game();
+    g.fit();
+    g.march().unwrap();
+    let cy = &g.e.state.cycle;
+    let target = (0..cy.tile_count() as u16)
+        .find(|&i| !cy.is_owned(i) && idle_engine::mech::routes::fights_on(cy, i))
+        .expect("a fight on the map");
+    let team: Vec<_> = cy
+        .members(g.squad)
+        .filter_map(|m| cy.fighter(m))
+        .map(|o| unit::fielded(cy, o))
+        .collect();
+    let input = idle_engine::mech::routes::route_battle(&g.e.state, &team, target, true);
+    let report = battle::simulate(&input);
+    let ours: Vec<&String> = team.iter().map(|u| &u.name).collect();
+    let tag = opening.writes()[0];
+    let opened: Vec<&String> = report
+        .log
+        .iter()
+        .filter(|l| l.round <= 1 && l.tags.contains(&tag))
+        .filter(|l| l.source.as_deref() == Some(spot.as_str()))
+        .filter_map(|l| l.target.as_ref())
+        .collect();
+    assert!(!opened.is_empty(), "the foes are marked as the fight opens");
+    assert!(
+        opened.iter().all(|f| !ours.contains(f)),
+        "{opened:?} are foes"
+    );
+    assert!(opened.len() >= 2, "every foe of the wave: {opened:?}");
+}

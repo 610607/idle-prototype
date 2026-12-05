@@ -24,6 +24,7 @@ pub fn command(
         Command::Arrange { squad, op, slot } => arrange(state, *squad, *op, *slot),
         Command::Assault { squad } => assault(state, *squad),
         Command::Fit { host, op } => fit(state, *host, *op),
+        Command::Equip { op, item } => equip(state, *op, item.as_deref()),
         _ => return None,
     })
 }
@@ -174,20 +175,32 @@ fn can_join(state: &GameState, squad: u32, op: u32) -> ActResult {
 
 /// `Command::Fit`: roster member `op` (something that can be fitted) goes into `host`'s gear
 /// slot, out of its squad, garrison or bench (`Cycle::ride`); whatever was there comes off. Nobody
-/// out on a trip is moved, on either side.
+/// out on a trip is moved, on either side: then it is held for when they are back
+/// (`routes::refit`).
 pub fn fit(state: &mut GameState, host: u32, op: u32) -> ActResult {
     if state.cycle.fighter(host).is_none() || state.op(op).is_none() {
         return Err(t!("err.no_op"));
     }
-    for x in [host, op] {
-        if let Some(sq) = crate::mech::routes::out_with(state, x) {
-            let name = state.op_mention(x).render();
-            let with = state.cycle.squad(sq).unwrap().said();
-            return Err(t!("err.squad_member_away", name = name, squad = with));
-        }
+    crate::mech::routes::refit(state, crate::mech::state::HeldRefit::Fit { host, op })
+}
+
+/// `Command::Equip`: put an item from the stash on `host` (anything of ours with a gear slot: an
+/// operative, a building), or take off what it carries (`item: None`); held for when it is back
+/// while that would move someone out on a trip (`routes::refit`).
+pub fn equip(state: &mut GameState, host: u32, item: Option<&str>) -> ActResult {
+    if state.cycle.fighter(host).is_none() {
+        return Err(t!("err.no_op"));
     }
-    let r = state.cycle.ride(host, op);
-    crate::mech::stash::refused(state, host, r, "err.fit_refused")
+    if let Some(it) = item {
+        state.cycle.stashed(it).ok_or_else(|| t!("err.no_item"))?;
+    }
+    crate::mech::routes::refit(
+        state,
+        crate::mech::state::HeldRefit::Equip {
+            host,
+            item: item.map(str::to_string),
+        },
+    )
 }
 
 /// 空队补人: a squad with nobody in it (at home, nothing held for it) takes whoever is on the

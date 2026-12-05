@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { coverage, coverageLines } from './coverage.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = dirname(fileURLToPath(import.meta.url));
@@ -48,6 +49,7 @@ const vpOnly = flag('--vp', '');
 const out = resolve(flag('--out', join(tmpdir(), 'web-audit')));
 const JOBS = Number(flag('--jobs', '4'));
 const WATCHDOG = 180_000;
+const BREAK = new Set((process.env.AUDIT_BREAK ?? '').split(',').filter(Boolean));
 const partial = !!only || !!vpOnly;
 if (bless && (partial || quick || reactDev)) {
   console.error('--bless 要跑全检（不能和 --quick / --scenes / --vp / --react-dev 一起用）');
@@ -254,7 +256,10 @@ async function snap_(job, scene, label, opts = {}) {
   return res;
 }
 
-const note = (scene, job, what) => walkNotes.push({ scene, vp: job.vp, at: job.label, what });
+// 走查记录（coverage.mjs）：note 是场景里本来就没有的可选入口，只记下来；broke 是必查的画面组没走完
+// （异常、超时、看门狗），命令最后以非零退出。
+const note = (scene, job, what) => walkNotes.push({ group: job.key, scene, vp: job.vp, at: job.label, what, broken: false });
+const broke = (scene, job, what) => walkNotes.push({ group: job.key, scene, vp: job.vp, at: job.label, what, broken: true });
 const visible = (job, sel) => job.page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length && (!e.checkVisibility || e.checkVisibility())).length, sel);
 const overlays = (job) => visible(job, '[data-layer=popover], [data-layer=modal]');
 
@@ -764,7 +769,7 @@ async function walkScene(scene, vp) {
       }
     }
   } catch (e) {
-    note(scene, job, `走到一半出错：${String(e.message || e).split('\n')[0]}`);
+    broke(scene, job, `走到一半出错：${String(e.message || e).split('\n')[0]}`);
   } finally {
     for (const e of job.errors) findings.push({ check: 'error', kind: /same key|unique "key"/i.test(e.text) ? 'key' : 'error', where: e.at, text: e.text.slice(0, 160), detail: e.text.slice(0, 300), scene, vp: job.vp, page: e.at });
     await job.ctx.close();
@@ -802,7 +807,7 @@ async function walkExtra(name, vp) {
         h.refresh();
         return !!h.view().chapter_end;
       });
-      if (!ok) note('chapter4_heart', job, '没打下折光之心，章末弹窗没出来');
+      if (!ok) broke('chapter4_heart', job, '没打下折光之心，章末弹窗没出来');
       await settle(job, 300);
       await snap(job, 'chapter4_heart', 'chapter-end', { terms: true });
       await page.keyboard.press('Escape');
@@ -815,7 +820,7 @@ async function walkExtra(name, vp) {
       await snap(job, 'chapter4_heart', 'chapter-end-closed', { terms: true });
     }
   } catch (e) {
-    note(name, job, `走到一半出错：${String(e.message || e).split('\n')[0]}`);
+    broke(name, job, `走到一半出错：${String(e.message || e).split('\n')[0]}`);
   } finally {
     for (const e of job.errors) findings.push({ check: 'error', kind: /same key|unique "key"/i.test(e.text) ? 'key' : 'error', where: e.at, text: e.text.slice(0, 160), detail: e.text.slice(0, 300), scene: name, vp: job.vp, page: e.at });
     await job.ctx.close();
@@ -846,20 +851,23 @@ for (const vp of VIEWPORTS) {
 }
 // 慢的组（要点格子的）排在前面，免得最后剩一组慢的单独跑。
 if (trimmed) queue.sort(([a], [b]) => Number(QUICK_BOARD.includes(b.replace(/\/phone$/, ''))) - Number(QUICK_BOARD.includes(a.replace(/\/phone$/, ''))));
+const groupKeys = queue.map(([k]) => k);
 let done = 0;
 await Promise.all(
   Array.from({ length: Math.min(JOBS, queue.length) }, async () => {
     while (queue.length) {
-      const [key, walk] = queue.shift();
+      const [key, walk0] = queue.shift();
+      // 自检用（AUDIT_BREAK=all 或逗号分隔的组键）：让这些组一开始就抛异常，看中断能不能报出来。
+      const walk = BREAK.has('all') || BREAK.has(key) ? async () => { throw new Error('AUDIT_BREAK 故意中断'); } : walk0;
       // 限制整组画面的总用时；某一步是否卡住由 within 单独判断。
       const dog = setTimeout(() => {
         for (const j of live)
           if (j.key === key) {
-            walkNotes.push({ scene: key, vp: j.vp, at: j.label, what: `整组巡检超过 ${WATCHDOG / 1000} 秒，已结束本组` });
+            walkNotes.push({ group: key, scene: key, vp: j.vp, at: j.label, what: `整组巡检超过 ${WATCHDOG / 1000} 秒，已结束本组`, broken: true });
             j.ctx.close().catch(() => null);
           }
       }, WATCHDOG);
-      await walk().catch((e) => walkNotes.push({ scene: key, vp: '', at: '', what: String(e.message || e).split('\n')[0] }));
+      await walk().catch((e) => walkNotes.push({ group: key, scene: key, vp: '', at: '', what: String(e.message || e).split('\n')[0], broken: true }));
       clearTimeout(dog);
       done++;
       process.stderr.write(`\r巡检 ${done} 个画面组…`);
@@ -871,6 +879,7 @@ await browser.close();
 await server.close();
 
 // ---------------------------------------------------------------- 归并、棘轮、摘要
+const cov = coverage(groupKeys, walkNotes);
 /** 一个问题的签名：同一个原因在不同场景里出现算同一条（数出现几次）。 */
 const sig = (f) => {
   switch (f.check) {
@@ -928,7 +937,7 @@ for (const f of findings) {
   g.shot ??= f.shot;
   groups.set(f.sig, g);
 }
-const lines = [`# 网页巡检摘要${reactDev ? '（React 开发版，只收报错和开发期警告）' : ''}`, '', `用时 ${Math.round((Date.now() - t0) / 1000)} 秒；场景 ${scenes.length} 个 × 视口 ${VIEWPORTS.length} 种；问题 ${findings.length} 处，归并后 ${groups.size} 条。`, ''];
+const lines = [`# 网页巡检摘要${reactDev ? '（React 开发版，只收报错和开发期警告）' : ''}`, '', `用时 ${Math.round((Date.now() - t0) / 1000)} 秒；场景 ${scenes.length} 个 × 视口 ${VIEWPORTS.length} 种；问题 ${findings.length} 处，归并后 ${groups.size} 条。`, '', ...coverageLines(cov), ''];
 if (!partial) lines.push(worse.length ? `**比基线多了 ${worse.length} 条**（见文末）。` : '没有比基线多的问题。', better.length ? `比基线少了 ${better.length} 条：修好了就用 \`node audit/run.mjs --bless\` 记新基线。` : '', '');
 for (const [check, title] of Object.entries(NAMES)) {
   const gs = [...groups.values()].filter((g) => g.f.check === check).sort((a, b) => b.n - a.n);
@@ -942,7 +951,7 @@ for (const [check, title] of Object.entries(NAMES)) {
 }
 if (walkNotes.length) {
   lines.push('## 没走到的', '');
-  for (const n of walkNotes) lines.push(`- ${n.scene}/${n.vp} ${n.at}：${n.what}`);
+  for (const n of walkNotes) lines.push(`- ${n.broken ? '【中断】' : '（可选入口没有）'}${n.group || `${n.scene}/${n.vp}`} ${n.at}：${n.what}`);
   lines.push('');
 }
 if (!partial && worse.length) {
@@ -964,15 +973,21 @@ for (const [kind, m] of lookBy) {
   for (const [lk, ws] of m) lines.push(`  - ${lk}：${[...ws].slice(0, 6).map((w) => '`' + w + '`').join('、')}${ws.size > 6 ? ` 等 ${ws.size} 处` : ''}`);
 }
 writeFileSync(join(out, 'summary.md'), lines.join('\n') + '\n');
-writeFileSync(join(out, 'result.json'), JSON.stringify({ scenes, viewports: VIEWPORTS.map((v) => v[0]), findings, walkNotes, looks: [...lookBy].map(([k, m]) => ({ kind: k, looks: [...m].map(([l, w]) => ({ look: l, where: [...w] })) })), counts }, null, 1));
+writeFileSync(join(out, 'result.json'), JSON.stringify({ scenes, viewports: VIEWPORTS.map((v) => v[0]), findings, walkNotes, coverage: { total: cov.total, done: cov.done, broken: cov.broken.map((n) => n.group), skipped: cov.skipped.length }, looks: [...lookBy].map(([k, m]) => ({ kind: k, looks: [...m].map(([l, w]) => ({ look: l, where: [...w] })) })), counts }, null, 1));
 
 console.log(`巡检${reactDev ? '（React 开发版，只收报错和开发期警告）' : ''}：${findings.length} 处问题，归并 ${groups.size} 条（${Math.round((Date.now() - t0) / 1000)} 秒）`);
 for (const [check, title] of Object.entries(NAMES)) console.log(`  ${title}：${[...groups.values()].filter((g) => g.f.check === check).length} 条`);
 console.log(`各步用时（秒，所有页面加起来）：${Object.entries(timing).map(([k, v]) => `${k} ${Math.round(v / 1000)}`).join('，')}`);
 console.log(`摘要 ${join(out, 'summary.md')}，明细 ${join(out, 'result.json')}`);
-if (walkNotes.length) {
-  console.log(`没走到的 ${walkNotes.length} 处：`);
-  for (const n of walkNotes) console.log(`  ${n.scene}/${n.vp} ${n.at}：${n.what}`);
+for (const l of coverageLines(cov)) console.log(l);
+if (cov.skipped.length) {
+  console.log(`可选入口没有的 ${cov.skipped.length} 处：`);
+  for (const n of cov.skipped) console.log(`  ${n.group} ${n.at}：${n.what}`);
+}
+if (!cov.ok) {
+  // 必查的画面没走完：视觉问题少不代表没问题，不记基线，以非零退出（issue #165）。
+  console.log(`有 ${cov.broken.length} 组必查画面没走完${bless ? '，不记基线' : ''}：见上面的“中断”。`);
+  process.exit(1);
 }
 if (bless) {
   writeFileSync(BASELINE, JSON.stringify({ note: '网页巡检的基线（docs/web-audit.md）：签名 → 出现次数。只许变少；修好以后 node audit/run.mjs --bless', counts: Object.fromEntries(Object.entries(counts).sort()) }, null, 1) + '\n');

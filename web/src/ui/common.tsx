@@ -17,7 +17,8 @@ export type Sheet =
   | { kind: 'district'; district: number }
   /** `diagnosis`: for a stored report, its diagnosis kept with the event (`game.reportDiagnosis`),
    *  shown when the replay itself is gone (after a reload, or dropped for newer ones). */
-  | { kind: 'report'; title: string; load: () => import('../types').BattleReport | null; diagnosis?: () => import('../types').Diagnosis | null }
+  /** `at`: open stopped at this log entry (战况条点开的，停在地图正演到的那一条). */
+  | { kind: 'report'; title: string; load: () => import('../types').BattleReport | null; diagnosis?: () => import('../types').Diagnosis | null; at?: number }
   | { kind: 'squad'; squad: number }
   /** 选人: every operative as a card, to put into a squad; `replace` swaps out that member. */
   | { kind: 'pick'; squad: number; replace?: number }

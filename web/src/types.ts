@@ -247,6 +247,8 @@ export interface RiftView {
   ref: Ref;
   kind: string;
   resident: string;
+  /** 住户的分段：提到了它的类别（见 `Seg`）。 */
+  resident_segs?: Seg[];
   dial: Dial;
   residents: number;
   talent_pct: number;
@@ -301,6 +303,8 @@ export interface UnitView {
   ref?: Ref;
   def: string;
   name: string;
+  /** 名字的分段：名字本身是一样东西时（比如塔）提到它（见 `Seg`）。 */
+  name_segs?: Seg[];
   icon: string;
   /** 站在哪一格（在小队里时是给它留着的原位）。 */
   tile?: number;
@@ -526,6 +530,8 @@ export interface SquadView {
   pending?: number[];
   /** The six places of the lineup held for when it is back, as `cells`. */
   pending_cells?: (number | null)[];
+  /** 回来后生效的换装: changes to what someone carries held for when the squad is back, in order. */
+  refits?: HeldRefitView[];
   /** 别处给这支小队、它实际带着的，各带来源。 */
   given?: GivenView[];
   route: number[];
@@ -557,6 +563,17 @@ export interface SquadView {
   net_per_hour?: number[];
   /** 整圈耗药超标: the medicine above the 用药线 reserve pays for only this many more laps. */
   med_laps_left?: number;
+}
+
+/** One change to what someone carries held for when a squad is back (engine `HeldRefitView`):
+ *  `equip` puts on `item_ref`, `off` takes off what it carries, `fit` puts `op` in the slot. */
+export interface HeldRefitView {
+  host: number;
+  host_ref: Ref;
+  kind: 'equip' | 'off' | 'fit';
+  item_ref?: Ref;
+  op?: number;
+  op_ref?: Ref;
 }
 
 /** Why a squad stays at home (`Squad::wait`): `hurt` someone is below the 用药线 and cannot be

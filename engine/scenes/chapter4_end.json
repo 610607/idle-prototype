@@ -1,0 +1,77 @@
+{
+  "_doc": "Tutorial chapter four, the end: the Refracting Heart (H5) is down, so the chapter-end dialog is up with the whole reaction table, the score, and the two picks still open (whom to carry into the next cycle, what to seal). Built like chapter4_heart (the scripted tide still due from chapter three comes at E10 in the scene's last minute and is held by the watchtower at home, its carriage on); nobody is marked to carry and nothing is sealed yet.",
+  "map": "tutorial",
+  "elapsed_secs": 1500,
+  "departments": [
+    "dispatch_office",
+    "research_office"
+  ],
+  "done": {
+    "dispatched": 10,
+    "claimed": 22,
+    "hired": 3,
+    "healed": 8,
+    "route_set": 2,
+    "equipped": 3,
+    "rearranged": 1
+  },
+  "own": [
+    "I10",
+    "G10",
+    "H9",
+    "G9",
+    "H8",
+    "H7",
+    "I7",
+    "J7",
+    "K7",
+    "F9",
+    "F8",
+    "F10",
+    "H11",
+    "K8",
+    "F11",
+    "E9",
+    "E8",
+    "E10",
+    "H6",
+    "G6",
+    "I6",
+    "H5"
+  ],
+  "won": [
+    "H5"
+  ],
+  "script": "heart_won",
+  "build": {
+    "F9": "workshop",
+    "E8": "clinic",
+    "E10": "watchtower",
+    "F10": "barricade"
+  },
+  "formal": [
+    1
+  ],
+  "hire_all": true,
+  "guards": {
+    "E10": "medic"
+  },
+  "squads": [
+    {}
+  ],
+  "doctrines": [
+    "plating",
+    "etch"
+  ],
+  "codex": {
+    "lock_on": 3,
+    "short_circuit": 2
+  },
+  "resources": {
+    "scrap": 160,
+    "parts": 24,
+    "intel": 30,
+    "medicine": 60
+  },
+  "run_secs": 60
+}

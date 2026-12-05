@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { OpView, RoutineSource, SquadView, Tag } from '../types';
+import type { Command, HeldRefitView, OpView, RoutineSource, SquadView, Tag } from '../types';
 import { resIndex, resKeys, resWith } from '../resources';
 import { Bar, Cost, fmtIn, OUTCOME_NAMES, Page, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
 import { HealButton, HpBar, OpRow } from './Panels';
@@ -299,26 +299,62 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
 
 export function PendingLine({ s }: { s: SquadView }) {
   const { view, run } = useCtx();
-  if (!s.pending) return null;
-  const joins = s.pending.filter((m) => !s.members.includes(m));
-  const leaves = s.members.filter((m) => !s.pending!.includes(m));
+  if (!s.pending && !s.refits?.length) return null;
+  const joins = s.pending?.filter((m) => !s.members.includes(m)) ?? [];
+  const leaves = s.pending ? s.members.filter((m) => !s.pending!.includes(m)) : [];
   return (
-    <div className="row wrap squad-pending" style={{ gap: 4 }}>
-      <span className="chip warn">{t('team.later.title')}</span>
-      {joins.map((m) => (
-        <span key={'in' + m} className="chip good">
-          {tn('team.later.in', { name: <RefChip r={opRef(view, m)} /> })}
-        </span>
+    <>
+      {s.pending ? (
+        <div className="row wrap squad-pending" style={{ gap: 4 }}>
+          <span className="chip warn">{t('team.later.title')}</span>
+          {joins.map((m) => (
+            <span key={'in' + m} className="chip good">
+              {tn('team.later.in', { name: <RefChip r={opRef(view, m)} /> })}
+            </span>
+          ))}
+          {leaves.map((m) => (
+            <span key={'out' + m} className="chip bad">
+              {tn('team.later.out', { name: <RefChip r={opRef(view, m)} /> })}
+            </span>
+          ))}
+          <button className="btn small ghost" onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.ref.name }))}>
+            {t('team.later.undo')}
+          </button>
+        </div>
+      ) : null}
+      {s.refits?.map((h) => (
+        <div key={'refit' + h.host} className="row wrap squad-pending" style={{ gap: 4 }}>
+          <span className="chip warn">{t('team.later.title')}</span>
+          <span className="chip">{refitSaid(h)}</span>
+          <RefitUndo host={h.host} />
+        </div>
       ))}
-      {leaves.map((m) => (
-        <span key={'out' + m} className="chip bad">
-          {tn('team.later.out', { name: <RefChip r={opRef(view, m)} /> })}
-        </span>
-      ))}
-      <button className="btn small ghost" onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.ref.name }))}>
-        {t('team.later.undo')}
-      </button>
-    </div>
+    </>
+  );
+}
+
+/** One held change to what someone carries, as a sentence with its mentions. */
+export function refitSaid(h: HeldRefitView): ReactNode {
+  const name = <RefChip r={h.host_ref} />;
+  if (h.kind === 'equip' && h.item_ref) return tn('team.later.refit_equip', { name, item: <RefChip r={h.item_ref} /> });
+  if (h.kind === 'fit' && h.op_ref) return tn('team.later.refit_fit', { name, op: <RefChip r={h.op_ref} /> });
+  return tn('team.later.refit_off', { name });
+}
+
+/** 撤销 a held change: ask for what the host carries now (the engine drops what was held). */
+export function RefitUndo({ host }: { host: number }) {
+  const { view, run } = useCtx();
+  const o = view.operatives.find((x) => x.id === host);
+  if (!o) return null;
+  const cmd: Command = o.riders?.length
+    ? { cmd: 'fit', host: o.id, op: Number(o.riders[0].id) }
+    : o.equipment
+      ? { cmd: 'equip', op: o.id, item: o.equipment.id }
+      : { cmd: 'equip', op: o.id, item: null };
+  return (
+    <button className="btn small ghost" onClick={() => run(cmd, t('team.later.refit_undone', { name: o.ref.name }))}>
+      {t('team.later.undo')}
+    </button>
   );
 }
 

@@ -73,52 +73,10 @@ pub fn away_surges(state: &GameState, tile: u16, reach: i32, from: i64, to: i64)
 /// the trip as it would go if the squad left now (planned the way the real trip is), whether it
 /// would wait at home first, what other squads hold, and for a standing route the laps ahead.
 pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> SortieForecast {
-    let locks = crate::mech::routes::locks(&state.cycle, squad, repeat);
-    let mut out = SortieForecast {
-        route: vec![],
-        error: None,
-        trip: None,
-        wait: None,
-        locks,
-        laps: None,
-        away: vec![],
-    };
-    let cmd = crate::mech::intent::Command::Sortie {
-        squad,
-        anchors: anchors.to_vec(),
-        repeat,
-    };
-    if let Err(error) = crate::mech::unlocks::available(state, &cmd) {
-        out.error = Some(error);
-        return out;
-    }
-    let mut copy = state.scratch();
-    copy.tide_log = Some(Vec::new());
-    copy.trace = None;
-    // The next trip goes with the lineup held for when it is back (回来后生效).
-    if copy.cycle.squad(squad).is_some_and(|s| s.pending.is_some()) {
-        copy.squad_mut(squad).unwrap().trip = None;
-        crate::mech::routes::take_pending(&mut copy, squad);
-    }
-    if let Err(e) = crate::mech::squads::order(&mut copy, squad, anchors, repeat) {
-        out.error = Some(e);
-        return out;
-    }
-    let Some(sq) = copy.squad_mut(squad) else {
+    let (mut out, copy) = first(state, squad, anchors, repeat);
+    let Some(copy) = copy else {
         return out;
     };
-    // As if it left now: the trip under way called off, the route given walked first.
-    sq.trip = None;
-    if repeat {
-        sq.once = None;
-    }
-    out.route = sq.next_route().to_vec();
-    if out.route.is_empty() {
-        return out;
-    }
-    out.wait = crate::mech::routes::waiting(&copy, squad);
-    let t = copy.time;
-    out.trip = crate::mech::routes::plan_trip(&mut copy, squad, t);
     if let Some(trip) = &out.trip {
         // 派塔: what leaves a building place kept for it, and the surges it misses there.
         let cy = &copy.cycle;
@@ -139,6 +97,80 @@ pub fn sortie(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> S
         out.laps = laps(state, squad, Some(anchors));
     }
     out
+}
+
+/// Whether the first trip of `Command::Sortie { squad, anchors, repeat }` would be a clean win:
+/// the order taken, the trip not stopped on the way, and victory. Shares the order's checks and
+/// the first trip's planning with [`sortie`] but not the laps ahead or what the player is shown
+/// besides; for callers that only sort routes by that (the evaluation bots, #166).
+pub fn first_trip_wins(state: &GameState, squad: u32, anchors: &[u16], repeat: bool) -> bool {
+    let (out, _) = first(state, squad, anchors, repeat);
+    out.error.is_none()
+        && out.trip.is_some_and(|t| {
+            t.stopped_at.is_none() && t.outcome == crate::mech::report::Outcome::Victory
+        })
+}
+
+/// [`sortie`] up to the first trip (no laps, nothing away), with the copy it was planned on.
+fn first(
+    state: &GameState,
+    squad: u32,
+    anchors: &[u16],
+    repeat: bool,
+) -> (SortieForecast, Option<GameState>) {
+    let locks = crate::mech::routes::locks(&state.cycle, squad, repeat);
+    let mut out = SortieForecast {
+        route: vec![],
+        error: None,
+        trip: None,
+        wait: None,
+        locks,
+        laps: None,
+        away: vec![],
+    };
+    let cmd = crate::mech::intent::Command::Sortie {
+        squad,
+        anchors: anchors.to_vec(),
+        repeat,
+    };
+    if let Err(error) = crate::mech::unlocks::available(state, &cmd) {
+        out.error = Some(error);
+        return (out, None);
+    }
+    let mut copy = state.scratch();
+    copy.tide_log = Some(Vec::new());
+    copy.trace = None;
+    // The next trip goes with the lineup, and what people carry, held for when it is back
+    // (回来后生效).
+    if copy
+        .cycle
+        .squad(squad)
+        .is_some_and(|s| s.pending.is_some() || !s.refits.is_empty())
+    {
+        copy.squad_mut(squad).unwrap().trip = None;
+        crate::mech::routes::take_pending(&mut copy, squad);
+        crate::mech::routes::take_refits(&mut copy, squad);
+    }
+    if let Err(e) = crate::mech::squads::order(&mut copy, squad, anchors, repeat) {
+        out.error = Some(e);
+        return (out, None);
+    }
+    let Some(sq) = copy.squad_mut(squad) else {
+        return (out, None);
+    };
+    // As if it left now: the trip under way called off, the route given walked first.
+    sq.trip = None;
+    if repeat {
+        sq.once = None;
+    }
+    out.route = sq.next_route().to_vec();
+    if out.route.is_empty() {
+        return (out, None);
+    }
+    out.wait = crate::mech::routes::waiting(&copy, squad);
+    let t = copy.time;
+    out.trip = crate::mech::routes::plan_trip(&mut copy, squad, t);
+    (out, Some(copy))
 }
 
 /// What the surges on a claimable tile would do once it is claimed. The claim line shows it, so
@@ -337,9 +369,11 @@ pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<La
     // A lap under way comes back first (and the lineup held for then takes over, `commit_trip`).
     if let Some(a) = anchors {
         // Taken up now: the trip under way is called off, so a held lineup goes at once.
-        if copy.cycle.squad(squad)?.pending.is_some() {
+        let s = copy.cycle.squad(squad)?;
+        if s.pending.is_some() || !s.refits.is_empty() {
             copy.squad_mut(squad)?.trip = None;
             crate::mech::routes::take_pending(&mut copy, squad);
+            crate::mech::routes::take_refits(&mut copy, squad);
         }
         crate::mech::squads::order(&mut copy, squad, a, true).ok()?;
         copy.squad_mut(squad)?.trip = None;

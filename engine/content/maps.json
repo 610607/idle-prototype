@@ -119,7 +119,7 @@
       { "id": "marching", "when": { "read": "marching", "at_least": 1 }, "after": "tide_held", "hint": true, "goal": {} },
       { "id": "glass_met", "when": { "any": [{ "read": "won", "tile": "H6", "at_least": 1 }, { "read": "won", "tile": "G6", "at_least": 1 }, { "read": "won", "tile": "I6", "at_least": 1 }] }, "after": "tide_held", "hint": true, "goal": {"tile": "H6"} },
       { "id": "heart_stop", "when": { "read": "stopped_at", "tile": "H5", "at_least": 1 }, "after": "tide_held", "give": { "draw": ["overclock", "shock_drill", "bounty"], "resources": { "parts": 12 } }, "hint": true, "promise": [{ "fight": "H5", "diagnosis": "blocked" }] },
-      { "id": "heart_tool", "when": { "count": "equipped", "at_least": 3 }, "after": "heart_stop", "hint": true, "promise": [{ "fight": "H5", "equip": { "class": "striker", "item": "shield_breaker", "first": true }, "won": true }] },
+      { "id": "heart_tool", "when": { "count": "equipped", "at_least": 3 }, "after": "heart_stop", "hint": true, "promise": [{ "fight": "H5", "equip": { "class": "striker", "item": "shield_breaker", "first": true }, "won": true, "reaction": ["lock_on"], "reaction_on": "refraction_heart", "stand_in": { "building": "watchtower", "out": "marksman" } }] },
       { "id": "heart_won", "when": { "read": "won", "tile": "H5", "at_least": 1 }, "after": "tide_held", "give": { "unlock": ["collapse", "retire"] }, "hint": true }
     ],
     "pace": {

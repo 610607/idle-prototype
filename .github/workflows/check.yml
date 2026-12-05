@@ -59,9 +59,16 @@ jobs:
   audit:
     # 网页巡检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。跑全检：快检只走几个代表场景，
     # 这里不挡别的任务，多花几分钟把其余场景也看一遍。用的是提交里的 WebAssembly（合并请求不带它）。
+    # 生产版全检和 React 开发版（只收开发期警告，#155）各起一个任务并行跑（#167），一种失败另一种照样有结果；
+    # 各自的摘要和明细作为构件上传。
+    name: audit (${{ matrix.mode }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [prod, react-dev]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -80,12 +87,17 @@ jobs:
           pnpm add -D playwright
           # 截图和点格依赖系统字体。保留 Playwright 的字体与系统库，只下载实际使用的无头浏览器。
           pnpm exec playwright install --with-deps --only-shell chromium
-      - run: node audit/run.mjs
+      - name: 巡检（${{ matrix.mode == 'prod' && 'React 生产版全检' || 'React 开发版，只收开发期警告' }}）
         working-directory: web
-      # React 开发版那一遍：只收开发期警告（缺 key 等），上一步失败也照跑。
-      - run: node audit/run.mjs --react-dev
+        run: node audit/run.mjs --out "$RUNNER_TEMP/audit" ${{ matrix.mode == 'react-dev' && '--react-dev' || '' }}
+      - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        working-directory: web
+        with:
+          name: audit-${{ matrix.mode }}
+          path: |
+            ${{ runner.temp }}/audit/summary.md
+            ${{ runner.temp }}/audit/result.json
+          if-no-files-found: warn
   shots:
     # 前后对比图（docs/workflow.md）：动了界面的合并请求，用 main 和这个分支各编一份网页，手机宽度截固定场景，
     # 有变化的并排贴在合并请求下面。图放在 screenshots 分支。只作参考，不拦合并。

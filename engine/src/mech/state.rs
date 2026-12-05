@@ -730,6 +730,39 @@ pub struct Squad {
     /// will stand in, taken up when that trip is back (`routes::take_pending`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending: Option<Vec<Spot>>,
+    /// 回来后生效的配装调整 (docs/design-v2-tag-flow.md 第 7 节“边角”): a change to what someone
+    /// carries asked for while it would move someone out with this squad, applied in order when
+    /// this squad is back (`routes::take_refits`), after the trip's wounds are written back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refits: Vec<HeldRefit>,
+}
+
+/// One change to what `host` carries held for when the squad it waits on is back
+/// (`Squad::refits`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum HeldRefit {
+    /// `Command::Equip`: the first item of definition `item` in the stash goes on `host` then;
+    /// `None` takes off what it carries.
+    Equip { host: u32, item: Option<String> },
+    /// `Command::Fit`: roster member `op` goes into `host`'s gear slot then.
+    Fit { host: u32, op: u32 },
+}
+
+impl HeldRefit {
+    pub fn host(&self) -> u32 {
+        match self {
+            HeldRefit::Equip { host, .. } | HeldRefit::Fit { host, .. } => *host,
+        }
+    }
+
+    /// Who goes into the slot, for a fit.
+    pub fn rider(&self) -> Option<u32> {
+        match self {
+            HeldRefit::Fit { op, .. } => Some(*op),
+            HeldRefit::Equip { .. } => None,
+        }
+    }
 }
 
 /// One member of a lineup and the slot it stands in (`mech::query::LINEUP`: `column × 2 + row`).
@@ -757,6 +790,7 @@ impl Squad {
             parked: vec![],
             deploy: false,
             pending: None,
+            refits: vec![],
         }
     }
 }

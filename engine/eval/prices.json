@@ -391,6 +391,13 @@
     "threat": 8,
     "surge_pct": 0.31
   },
+  "spot_mark": {
+    "kind": "skill",
+    "mean": 0.0,
+    "best": 0.0,
+    "threat": 0,
+    "surge_pct": 0.0
+  },
   "spotter": {
     "kind": "doctrine",
     "mean": 0.0,

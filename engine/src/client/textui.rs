@@ -105,10 +105,11 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::SetPriority { .. }
         | Command::SetGambits { .. }
 
-        | Command::Seal { .. }
         | Command::Lock { .. }
-        | Command::Carry { .. }
         | Command::Archive { .. } => Reach::Json,
+        // 带走、封存: offered in the menu when the chapter (the tutorial) is over and a pick is
+        // still open; otherwise `--json`.
+        Command::Seal { .. } | Command::Carry { .. } => Reach::Menu,
         Command::SetRule { .. } | Command::ClaimTask { .. } => Reach::Auto,
         Command::Collapse => Reach::BetweenCycles,
     }
@@ -714,8 +715,9 @@ fn formation_text(v: &View, cells: &[Option<u32>]) -> String {
     t!("cli.board.formation_rows", front = row(0), back = row(1))
 }
 
-/// 装到别人身上 in the menu: each idle person who can be fitted onto each squad member at home
-/// whose slot is empty; and taking off whoever rides on someone.
+/// 装到别人身上 in the menu: each idle person who can be fitted onto each squad member whose slot
+/// is empty; and taking off whoever rides on someone. A squad out on a trip takes it when it is
+/// back (回来后生效, `routes::refit`); what is held can be called off.
 fn fit_items(v: &View, m: &mut Vec<Item>) {
     use crate::mech::query::Post;
     let riders: Vec<&crate::client::view::OpView> = v
@@ -723,7 +725,15 @@ fn fit_items(v: &View, m: &mut Vec<Item>) {
         .iter()
         .filter(|o| o.fittable && o.assignment == Post::Idle && !o.health.down)
         .collect();
-    for s in v.squads.iter().filter(|s| s.running.is_none()) {
+    let later = |label: String, away: bool| {
+        if away {
+            t!("cli.menu.later", what = label)
+        } else {
+            label
+        }
+    };
+    for s in &v.squads {
+        let away = s.running.is_some();
         for host in s
             .members
             .iter()
@@ -732,12 +742,18 @@ fn fit_items(v: &View, m: &mut Vec<Item>) {
             if host.equipment.is_some() || !host.riders.is_empty() {
                 continue;
             }
+            if s.refits.iter().any(|h| h.host == host.id) {
+                continue;
+            }
             for r in &riders {
                 m.push(Item {
-                    label: t!(
-                        "cli.menu.fit",
-                        name = op_name(v, r.id),
-                        host = op_name(v, host.id)
+                    label: later(
+                        t!(
+                            "cli.menu.fit",
+                            name = op_name(v, r.id),
+                            host = op_name(v, host.id)
+                        ),
+                        away,
                     ),
                     cmd: Command::Fit {
                         host: host.id,
@@ -747,19 +763,74 @@ fn fit_items(v: &View, m: &mut Vec<Item>) {
             }
         }
     }
+    let held = |id: u32| {
+        v.squads
+            .iter()
+            .any(|s| s.refits.iter().any(|h| h.host == id))
+    };
     for o in v
         .operatives
         .iter()
-        .filter(|o| !o.riders.is_empty() && !o.health.away)
+        .filter(|o| !o.riders.is_empty() && !held(o.id))
     {
         m.push(Item {
-            label: t!("cli.menu.unfit", host = op_name(v, o.id)),
+            label: later(t!("cli.menu.unfit", host = op_name(v, o.id)), o.health.away),
             cmd: Command::Equip {
                 op: o.id,
                 item: None,
             },
         });
     }
+    // Calling off what is held: asking for what the host carries now.
+    for h in v.squads.iter().flat_map(|s| &s.refits) {
+        let Some(o) = v.operatives.iter().find(|o| o.id == h.host) else {
+            continue;
+        };
+        let cmd = match (o.riders.first(), &o.equipment) {
+            (Some(r), _) => Command::Fit {
+                host: o.id,
+                op: r.id.parse().unwrap_or_default(),
+            },
+            (None, Some(it)) => Command::Equip {
+                op: o.id,
+                item: Some(it.id.clone()),
+            },
+            (None, None) => Command::Equip {
+                op: o.id,
+                item: None,
+            },
+        };
+        m.push(Item {
+            label: t!("cli.menu.refit_undo", host = op_name(v, o.id)),
+            cmd,
+        });
+    }
+}
+
+/// 回来后生效的换装 of a squad out on a trip, as one line (`SquadView::refits`).
+fn refits_text(v: &View, s: &crate::client::view::SquadView) -> String {
+    let each: Vec<String> = s
+        .refits
+        .iter()
+        .map(|h| match h.kind {
+            "equip" => t!(
+                "cli.board.refit_equip",
+                name = op_name(v, h.host),
+                item = h
+                    .item_ref
+                    .as_ref()
+                    .map(|r| r.name.clone())
+                    .unwrap_or_default()
+            ),
+            "fit" => t!(
+                "cli.board.refit_fit",
+                name = op_name(v, h.host),
+                op = op_name(v, h.op.unwrap_or_default())
+            ),
+            _ => t!("cli.board.refit_off", name = op_name(v, h.host)),
+        })
+        .collect();
+    t!("cli.board.refits", list = each.join(&t!("cli.sep.list")))
 }
 
 /// 摆位置 in the menu: each member of the lineup that leaves next can cross to the other row of
@@ -1990,6 +2061,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 t!("cli.board.formation_later", cells = formation_text(&v, p)),
             );
         }
+        if !s.refits.is_empty() {
+            line(&mut o, refits_text(&v, s));
+        }
         if let Some(l) = e.squad_laps().get(&s.id).cloned() {
             line(&mut o, laps_line(&l));
         }
@@ -2517,6 +2591,60 @@ pub fn ledger(o: &mut String, e: &mut Engine) {
             );
         }
     }
+}
+
+/// 章末还没挑的“带走一人、封存一件”：没标带走的人时每名能带走的队员一项（留下前几条特质，
+/// 和队员页默认的一样）；封存还有空位时，这一轮有的每一件还没封存的装备一项（仓库里的、
+/// 队员身上的、随队建筑装着的）。
+fn keep_items(v: &View) -> Vec<Item> {
+    let mut m = Vec::new();
+    if v.shows(System::Collapse) && v.org.carry.is_none() {
+        for o in v.operatives.iter().filter(|o| o.carry_cap > 0) {
+            m.push(Item {
+                label: t!("cli.menu.carry", id = o.id, name = o.r#ref.name),
+                cmd: Command::Carry {
+                    op: Some(o.id),
+                    traits: o
+                        .traits
+                        .iter()
+                        .take(o.carry_cap)
+                        .map(|x| x.id.clone())
+                        .collect(),
+                },
+            });
+        }
+    }
+    if v.shows(System::Retire) && v.sealed.len() < v.org.sealed_slots {
+        let mut seen: Vec<(String, String)> = Vec::new();
+        let owned = v
+            .inventory
+            .iter()
+            .map(|x| (x.id.clone(), x.r#ref.name.clone()))
+            .chain(
+                v.operatives
+                    .iter()
+                    .filter_map(|o| o.equipment.as_ref())
+                    .map(|x| (x.id.clone(), x.r#ref.name.clone())),
+            )
+            .chain(
+                v.units
+                    .iter()
+                    .filter_map(|u| Some((u.item.clone()?, u.item_ref.as_ref()?.name.clone()))),
+            );
+        for (id, name) in owned {
+            if v.sealed.iter().any(|x| x.id == id) || seen.iter().any(|x| x.0 == id) {
+                continue;
+            }
+            seen.push((id, name));
+        }
+        for (id, name) in seen {
+            m.push(Item {
+                label: t!("cli.menu.seal", name = name),
+                cmd: Command::Seal { item: id, on: true },
+            });
+        }
+    }
+    m
 }
 
 /// 收束时留下的：封存的装备和带走的人（总部信息里，和教学关章末的局面里）。
@@ -4493,6 +4621,10 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 cmd: Command::LeaveMap,
             },
         );
+        // Right after it, the picks it takes along, while one is still open: whom to carry
+        // and what to seal.
+        let keep = keep_items(&v);
+        m.splice(1..1, keep);
     }
     if !crate::mech::unlocks::all_open(&e.state) {
         m.retain(|i| e.allows(&i.cmd));

@@ -1,5 +1,5 @@
 //! 灯蛾（docs/design-v2-tag-flow.md 第 6 节）：正式内容里第一个能出战又能装配的定义。引擎里
-//! 没有为它写的代码，这里只按接口块找到它（有“可出战”和“可装配”两块的职业），再验内容写对了：
+//! 没有为它写的代码，这里按它自己的场景（`moth_rider` 里装在别人槽里的那个）找到它，再验内容写对了：
 //! 装在别人身上时宿主发光、它在槽里替宿主吸走侵蚀；轮回能带它（人、物两个名额都行）。
 
 use idle_engine::client::api::Engine;
@@ -10,16 +10,21 @@ use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
 use idle_engine::mech::report::{BattleInput, BattleKind};
 
-/// The one shipped definition that can both fight and be fitted.
+/// The lantern moth, by its own scene: whatever rides in someone's slot in `moth_rider`. Other
+/// definitions that can fight and be fitted may come (`tests/parasite.rs` holds what they all
+/// share); this file checks what the moth's own content gives.
 fn moth() -> String {
-    let all: Vec<String> = content()
-        .defs
-        .values()
-        .filter(|d| d.fighter.is_some() && d.fitting.is_some())
-        .map(|d| d.id.clone())
-        .collect();
-    assert_eq!(all.len(), 1, "{all:?}");
-    all[0].clone()
+    let e = Engine::from_state(
+        idle_engine::mech::scene::build_named("moth_rider", 1_760_000_000, "test").unwrap(),
+    );
+    let cy = &e.state.cycle;
+    let m = cy
+        .operatives()
+        .find(|o| matches!(cy.post(o), Post::Fitted { .. }))
+        .expect("something rides in the scene");
+    let d = content().def(&m.def).unwrap();
+    assert!(d.fighter.is_some() && d.fitting.is_some(), "{}", d.id);
+    m.def.clone()
 }
 
 #[test]

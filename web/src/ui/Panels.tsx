@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { useLayer } from './layers';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { ArmoryView, OpView, PendingView, TideView } from '../types';
+import type { ArmoryView, OpView, PendingView, Ref, TideView, View } from '../types';
 import { resWith } from '../resources';
 import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, softDisabled, TagIO, useCtx } from './common';
 import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
@@ -322,8 +322,20 @@ export function ChapterEndDialog() {
   const closed = useEndClosed();
   const end = view.chapter_end;
   const shown = !!end && closed !== end.t && view.phase === 'active';
+  const [sure, setSure] = useState(false);
+  const picks = useRef<HTMLDivElement>(null);
   useLayer(shown, 'dialog', () => end && setEndClosed(end.t));
   if (!shown) return null;
+  // 带走一人、封存一件还没挑：第一下只提醒，第二下才离开。
+  const open = keepOpen(view);
+  const leave = () => {
+    if (open && !sure) {
+      setSure(true);
+      picks.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    run({ cmd: 'leave_map' }, t('panels.chapter_end.left'));
+  };
   return (
     <div className="scrim" data-layer="modal" onClick={() => setEndClosed(end.t)}>
       <div className="dialog stack ending-dialog" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -332,14 +344,17 @@ export function ChapterEndDialog() {
           <Said text={end.text} segs={end.text_segs} />
         </p>
         <ReactionLedger />
-        <CollapseLines />
+        <div ref={picks}>
+          <CollapseLines />
+        </div>
         <RecordList />
+        {open && sure ? <div className="small warn" style={{ textAlign: 'right', margin: 0 }}>{t('panels.chapter_end.unpicked')}</div> : null}
         <div className="row wrap ending-acts" style={{ justifyContent: 'flex-end', gap: 8 }}>
           <button className="btn ghost" onClick={() => setEndClosed(end.t)}>
             {t('panels.chapter_end.later')}
           </button>
-          <button className="btn primary" onClick={() => run({ cmd: 'leave_map' }, t('panels.chapter_end.left'))}>
-            {t('panels.chapter_end.leave')}
+          <button className="btn primary" onClick={leave}>
+            {open && sure ? t('panels.chapter_end.leave_anyway') : t('panels.chapter_end.leave')}
           </button>
         </div>
       </div>
@@ -347,8 +362,29 @@ export function ChapterEndDialog() {
   );
 }
 
+/** 这一轮有的、还没封存的装备（仓库里的、队员身上的、随队建筑装着的），每种一件。 */
+function sealable(view: View): { id: string; ref?: Ref }[] {
+  const sealed = new Set((view.sealed ?? []).map((x) => x.id));
+  const out: { id: string; ref?: Ref }[] = [];
+  const add = (id: string | undefined, ref: Ref | undefined) => {
+    if (!id || sealed.has(id) || out.some((x) => x.id === id)) return;
+    out.push({ id, ref });
+  };
+  for (const it of view.inventory ?? []) add(it.id, it.ref);
+  for (const o of view.operatives) add(o.equipment?.id, o.equipment?.ref);
+  for (const u of view.units ?? []) add(u.item, u.item_ref);
+  return out;
+}
+
+/** 章末还有没挑的：没标带走的人，或者封存还有空位、手里有能封存的装备。 */
+function keepOpen(view: View): boolean {
+  const carry = shows(view, 'collapse') && !view.org.carry && view.operatives.some((o) => o.carry_cap > 0);
+  const seal = shows(view, 'retire') && (view.sealed?.length ?? 0) < view.org.sealed_slots && sealable(view).length > 0;
+  return carry || seal;
+}
+
 function CollapseLines() {
-  const { view } = useCtx();
+  const { view, run } = useCtx();
   const g = useGlossary();
   const carry = view.org.carry;
   const sealed = view.sealed ?? [];
@@ -357,8 +393,23 @@ function CollapseLines() {
     <div className="stack small" style={{ gap: 2 }}>
       {view.results ? <span>{t('panels.chapter_end.score', { n: view.results.total })}</span> : null}
       <span className={carry ? '' : 'muted'}>
-        {carry ? tn('panels.chapter_end.carry', { name: carryRef ? <RefChip r={carryRef} /> : carry.op_ref.name }) : t('panels.chapter_end.carry_none')}
+        {carry ? tn('panels.chapter_end.carry', { name: carryRef ? <RefChip r={carryRef} /> : carry.op_ref.name }) : t('panels.chapter_end.carry_pick')}
       </span>
+      {!carry && shows(view, 'collapse') ? (
+        <div className="row wrap" style={{ gap: 6 }}>
+          {view.operatives
+            .filter((o) => o.carry_cap > 0)
+            .map((o) => (
+              <button
+                key={o.id}
+                className="chip"
+                onClick={() => run({ cmd: 'carry', op: o.id, traits: o.traits.slice(0, o.carry_cap).map((x) => x.id) }, t('sheets.carry.done', { name: o.ref.name }))}
+              >
+                {o.ref.name}
+              </button>
+            ))}
+        </div>
+      ) : null}
       <span className={sealed.length ? '' : 'muted'}>
         {sealed.length
           ? tn('panels.chapter_end.sealed', {
@@ -369,8 +420,17 @@ function CollapseLines() {
                 </span>
               )),
             })
-          : t('panels.chapter_end.sealed_none')}
+          : t('panels.chapter_end.seal_pick')}
       </span>
+      {sealed.length < view.org.sealed_slots && shows(view, 'retire') && sealable(view).length ? (
+        <div className="row wrap" style={{ gap: 6 }}>
+          {sealable(view).map((x) => (
+            <button key={x.id} className="chip" onClick={() => run({ cmd: 'seal', item: x.id, on: true }, t('panels.inventory.sealed', { name: x.ref?.name ?? x.id }))}>
+              <Icon id="seal" size={12} /> {x.ref?.name ?? x.id}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
