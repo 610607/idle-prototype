@@ -1177,6 +1177,7 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 /* The scripted goal: always there, one line; stuck too long, its tag lights up like the tile it points at. */
 .line.goal { align-items: center; line-height: 1.5; color: var(--ink); gap: 8px; }
 .line.goal .hint-tag { flex: none; font-size: 11.5px; font-weight: 600; padding: 2px 7px; background: var(--hazard-dim); color: var(--hazard-lit); }
+.line.goal.goes { cursor: pointer; }
 .line.goal.stalled .hint-tag { background: var(--hazard); color: var(--hazard-ink); }
 .line.hint.folded .hint-tag { margin-top: 0; }
 .line.hint.folded .hint-text { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -2196,10 +2197,16 @@ button.row.clickable:hover { background: var(--panel-3); }
 
 /* 手机顶栏分两行（docs/design-v2-ui.md 十四）：资源整排一行，挂机、目标环、待办、⋯ 这些键一行 */
 @media (max-width: 1023px) {
-  .stage { --bar-h: 116px; }
+  /* 第二行有目标、目标折成两行时顶栏变高：Pills 量了以后写在 .stage 上，没量到时按两排键算；下面再空出 16px */
+  .stage { --bar-h: calc(var(--pills-h, 92px) + 24px); }
   .pills { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
   .pills > .pill.res-pill { flex: 1 1 100%; }
   .pills > .idle-pill { margin-right: auto; }
+  /* 目标那一行放进第二行键的左边，占满剩下的宽度，最多两行字 */
+  .pills > :not(.line):not(.res-pill) { align-self: center; }
+  .pills > .line.goal-pill { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 2px 6px; gap: 6px; font-size: 13px; line-height: 32px; }
+  .pills > .line.goal-pill .hint-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-width: 0; max-height: 64px; }
+  .pills > .line.goal-pill .hint-tag { font-size: 11px; padding: 2px 5px; line-height: 1.4; }
   /* 规划时规划栏占了下半屏，任务卡只留目标那一行，提示让给规划和通知 */
   .main:has(.plan-bar) .task-card .line.hint { display: none; }
 }
