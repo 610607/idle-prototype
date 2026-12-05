@@ -99,15 +99,17 @@ export function TideStrip() {
   );
 }
 
-export function Apprentice() {
+/** 见习任务。`undone`：只列还没做完的（挂机下拉里，做完能领的已经在上面一条条列着）。 */
+export function Apprentice({ undone }: { undone?: boolean }) {
   const { view, run } = useCtx();
   const g = useGlossary();
   const tasks = view.tasks;
-  if (!tasks || !tasks.open.length) return null;
+  const list = tasks?.open.filter((x) => !undone || !x.done) ?? [];
+  if (!tasks || !list.length) return null;
   return (
     <Section title={t('panels.tasks.title')} icon="check" tone="hazard" hint={`${tasks.claimed}/${tasks.total}`}>
       <div className="stack" style={{ gap: 6 }}>
-        {tasks.open.map((x) => (
+        {list.map((x) => (
           <div key={x.id} className={'task-item' + (x.done ? ' done' : '')}>
             <div className="row wrap" style={{ gap: 6 }}>
               <span className="chip">{x.group}</span>
@@ -786,21 +788,20 @@ export function DistrictsPanel() {
 }
 
 export function HQPanel() {
-  const { view, run, game, toast } = useCtx();
+  const { view, run } = useCtx();
   const g = useGlossary();
   const org = view.org;
-  const [saveText, setSaveText] = useState('');
+  // 总部只留研究、部门、组织、规章、接下来能解锁（docs/design-v2-ui.md 十四）；特殊人物去了队伍·招募，
+  // 封存和军械去了队伍·装备，见习任务去了挂机下拉，本轮信息、记录、存档去了 ⋯ 菜单。
   return (
     <>
+      {view.threat && view.phase === 'active' ? <TideStrip /> : null}
       {view.phase === 'active' ? (
         <>
           <Departments />
           <NextUnlocks />
-          <Apprentice />
         </>
       ) : null}
-      {view.phase === 'active' && view.armory?.length ? <ArmoryPanel /> : null}
-      {view.phase === 'active' ? <RecordsPanel /> : null}
       <div className="split">
         <div className="col">
           {shows(view, 'org_level') ? (
@@ -833,120 +834,154 @@ export function HQPanel() {
               </div>
             </Section>
           ) : null}
-
-          {view.phase === 'active' && shows(view, 'collapse') ? <CycleBlock /> : null}
-        </div>
-        <div className="col">
-          {view.pace && view.phase === 'active' ? null : (
-            <Section title={t('panels.specials.title')} icon="star" tone="hazard" hint={t('panels.specials.hint')}>
-              <div className="stack" style={{ gap: 8 }}>
-                {org.specials.map((s) => (
-                  <div key={s.id} className="card flat">
-                    <div className="row wrap" style={{ gap: 6 }}>
-                      <RefChip r={s.ref ?? cardRef(g, `special.${s.id}`, view)} />
-                      <span className="faint tiny">{s.side}</span>
-                      <span className="grow" />
-                      {s.recruited ? <span className="chip good">{t('panels.specials.recruited')}</span> : s.met ? <span className="chip warn">{t('panels.specials.met')}</span> : null}
-                    </div>
-                    <div className="small">
-                      <Said text={s.rule} segs={s.rule_segs} />
-                    </div>
-                    <div className="small muted">
-                      {tn('panels.specials.condition', {
-                        hint: <Said text={s.hint} segs={s.hint_segs} />,
-                        have: Math.min(s.have, s.need),
-                        need: s.need,
-                      })}
-                    </div>
-                    {!s.met ? <Bar value={s.have} max={s.need} /> : null}
-                  </div>
-                ))}
-              </div>
-            </Section>
-          )}
-
-          {view.sealed ? (
-            <Section title={t('panels.sealed.title')} icon="seal" tone="rift" hint={`${view.sealed.length}/${org.sealed_slots}`}>
-              {view.sealed.length === 0 ? <div className="empty">{t('panels.sealed.empty')}</div> : null}
-              {view.sealed.map((it, k) => (
-                <div key={k} className="row small">
-                  <RefChip r={it.ref ?? cardRef(g, `equip.${it.id}`, view)} />
-                  <span className="grow" />
-                  <button className="btn small ghost" onClick={() => run({ cmd: 'seal', item: it.id, on: false })}>
-                    {t('panels.sealed.unseal')}
-                  </button>
-                </div>
-              ))}
-            </Section>
-          ) : null}
-
-          {org.history.length ? (
-            <Section title={t('panels.history.title')} icon="report">
-              {org.history.map((h) => (
-                <div key={h.number} className="row small">
-                  <span className="grow">
-                    {tn('panels.history.cycle', {
-                      n: h.number,
-                      modifier: <RefChip r={h.modifier_ref ?? cardRef(g, `modifier.${h.modifier}`, view)} />,
-                    })}
-                  </span>
-                  <span className="num">+{h.exp}</span>
-                </div>
-              ))}
-            </Section>
-          ) : null}
-
-          <Section title={t('panels.debug.title')} icon="clock">
-            <details>
-              <summary className="small muted" style={{ cursor: 'pointer' }}>{t('panels.debug.more')}</summary>
-              {view.pace ? null : (
-                <>
-                  <div className="row wrap">
-                    {[
-                      [3600, t('panels.debug.hours', { n: 1 })],
-                      [4 * 3600, t('panels.debug.hours', { n: 4 })],
-                      [12 * 3600, t('panels.debug.hours', { n: 12 })],
-                      [24 * 3600, t('panels.debug.days', { n: 1 })],
-                    ].map(([s, l]) => (
-                      <button
-                        key={l as string}
-                        className="btn small"
-                        onClick={() => {
-                          const t0 = performance.now();
-                          const n = game.skip(s as number);
-                          toast(t('panels.debug.skipped', { label: l as string, n, ms: Math.round(performance.now() - t0) }));
-                        }}
-                      >
-                        {l}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="small faint" style={{ marginTop: 4 }}>
-                    {t('panels.debug.note', { h: Math.round(game.offset / 3600) })}
-                  </div>
-                </>
-              )}
-              <div className="row wrap" style={{ marginTop: 8 }}>
-                <button className="btn small" onClick={() => setSaveText(game.exportSave())}>
-                  {t('panels.debug.export')}
-                </button>
-                <button
-                  className="btn small"
-                  onClick={() => {
-                    const err = game.importSave(saveText);
-                    toast(err ?? t('panels.debug.loaded'), !!err);
-                  }}
-                  disabled={!saveText.trim()}
-                >
-                  {t('panels.debug.import')}
-                </button>
-              </div>
-              <textarea className="save" value={saveText} onChange={(e) => setSaveText(e.target.value)} placeholder={t('panels.debug.save_placeholder')} />
-            </details>
-          </Section>
         </div>
       </div>
     </>
+  );
+}
+
+/** 特殊人物（队伍·招募）。 */
+export function SpecialsSection() {
+  const { view } = useCtx();
+  const g = useGlossary();
+  const org = view.org;
+  return (
+    <>
+      {view.pace && view.phase === 'active' ? null : (
+        <Section title={t('panels.specials.title')} icon="star" tone="hazard" hint={t('panels.specials.hint')}>
+          <div className="stack" style={{ gap: 8 }}>
+            {org.specials.map((s) => (
+              <div key={s.id} className="card flat">
+                <div className="row wrap" style={{ gap: 6 }}>
+                  <RefChip r={s.ref ?? cardRef(g, `special.${s.id}`, view)} />
+                  <span className="faint tiny">{s.side}</span>
+                  <span className="grow" />
+                  {s.recruited ? <span className="chip good">{t('panels.specials.recruited')}</span> : s.met ? <span className="chip warn">{t('panels.specials.met')}</span> : null}
+                </div>
+                <div className="small">
+                  <Said text={s.rule} segs={s.rule_segs} />
+                </div>
+                <div className="small muted">
+                  {tn('panels.specials.condition', {
+                    hint: <Said text={s.hint} segs={s.hint_segs} />,
+                    have: Math.min(s.have, s.need),
+                    need: s.need,
+                  })}
+                </div>
+                {!s.met ? <Bar value={s.have} max={s.need} /> : null}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+    </>
+  );
+}
+
+/** 封存（队伍·装备）。 */
+export function SealedSection() {
+  const { view, run } = useCtx();
+  const g = useGlossary();
+  const org = view.org;
+  return (
+    <>
+      {view.sealed ? (
+        <Section title={t('panels.sealed.title')} icon="seal" tone="rift" hint={`${view.sealed.length}/${org.sealed_slots}`}>
+          {view.sealed.length === 0 ? <div className="empty">{t('panels.sealed.empty')}</div> : null}
+          {view.sealed.map((it, k) => (
+            <div key={k} className="row small">
+              <RefChip r={it.ref ?? cardRef(g, `equip.${it.id}`, view)} />
+              <span className="grow" />
+              <button className="btn small ghost" onClick={() => run({ cmd: 'seal', item: it.id, on: false })}>
+                {t('panels.sealed.unseal')}
+              </button>
+            </div>
+          ))}
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/** 往轮记录（⋯ 菜单）。 */
+export function HistorySection() {
+  const { view } = useCtx();
+  const g = useGlossary();
+  const org = view.org;
+  return (
+    <>
+      {org.history.length ? (
+        <Section title={t('panels.history.title')} icon="report">
+          {org.history.map((h) => (
+            <div key={h.number} className="row small">
+              <span className="grow">
+                {tn('panels.history.cycle', {
+                  n: h.number,
+                  modifier: <RefChip r={h.modifier_ref ?? cardRef(g, `modifier.${h.modifier}`, view)} />,
+                })}
+              </span>
+              <span className="num">+{h.exp}</span>
+            </div>
+          ))}
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/** 存档与调试（⋯ 菜单）。 */
+export function SaveSection() {
+  const { view, game, toast } = useCtx();
+  const [saveText, setSaveText] = useState('');
+  return (
+    <Section title={t('panels.debug.title')} icon="clock">
+      <details>
+        <summary className="small muted" style={{ cursor: 'pointer' }}>{t('panels.debug.more')}</summary>
+        {view.pace ? null : (
+          <>
+            <div className="row wrap">
+              {[
+                [3600, t('panels.debug.hours', { n: 1 })],
+                [4 * 3600, t('panels.debug.hours', { n: 4 })],
+                [12 * 3600, t('panels.debug.hours', { n: 12 })],
+                [24 * 3600, t('panels.debug.days', { n: 1 })],
+              ].map(([s, l]) => (
+                <button
+                  key={l as string}
+                  className="btn small"
+                  onClick={() => {
+                    const t0 = performance.now();
+                    const n = game.skip(s as number);
+                    toast(t('panels.debug.skipped', { label: l as string, n, ms: Math.round(performance.now() - t0) }));
+                  }}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <div className="small faint" style={{ marginTop: 4 }}>
+              {t('panels.debug.note', { h: Math.round(game.offset / 3600) })}
+            </div>
+          </>
+        )}
+        <div className="row wrap" style={{ marginTop: 8 }}>
+          <button className="btn small" onClick={() => setSaveText(game.exportSave())}>
+            {t('panels.debug.export')}
+          </button>
+          <button
+            className="btn small"
+            onClick={() => {
+              const err = game.importSave(saveText);
+              toast(err ?? t('panels.debug.loaded'), !!err);
+            }}
+            disabled={!saveText.trim()}
+          >
+            {t('panels.debug.import')}
+          </button>
+        </div>
+        <textarea className="save" value={saveText} onChange={(e) => setSaveText(e.target.value)} placeholder={t('panels.debug.save_placeholder')} />
+      </details>
+    </Section>
   );
 }
 
@@ -1115,7 +1150,7 @@ function BonusRow({ k, now, next, maxed }: { k: string; now: number; next: numbe
   );
 }
 
-function CycleBlock() {
+export function CycleBlock() {
   const { view, run, confirm } = useCtx();
   const g = useGlossary();
   return (

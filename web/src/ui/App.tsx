@@ -14,7 +14,7 @@ import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
-import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel, TideStrip } from './Panels';
+import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
@@ -479,8 +479,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                 {pages.length === 0 ? (
                   <>
                     <div className="pane squads-pane">
-                      {/* The surge forecast sits with the squads, leaving the map its height. */}
-                      <TeamPage roster={rosterShown(view)} under={view.threat ? <TideStrip /> : null} />
+                      <TeamPage roster={rosterShown(view)} />
                     </div>
                     <div className="lower">
                       <div className="work-tabs" role="tablist" hidden={groupTabs.length < 2}>

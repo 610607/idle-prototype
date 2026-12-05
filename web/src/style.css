@@ -2141,7 +2141,7 @@ button.row.clickable:hover { background: var(--panel-3); }
 .map-rail .legend > summary { white-space: nowrap; }
 .map-rail .legend[open] { max-width: min(340px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; }
 .task-card {
-  position: absolute; z-index: var(--z-board-ctl); left: max(10px, env(safe-area-inset-left, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 74px);
+  position: absolute; z-index: var(--z-board-ctl); left: max(10px, env(safe-area-inset-left, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px);
   top: calc(var(--bar-h, 66px) + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 4px; max-width: 760px;
 }
 /* 地块面板开着时任务卡让开：点卡里的词条会先把面板关掉 */
@@ -2203,3 +2203,15 @@ button.row.clickable:hover { background: var(--panel-3); }
   /* 规划时规划栏占了下半屏，任务卡只留目标那一行，提示让给规划和通知 */
   .main:has(.plan-bar) .task-card .line.hint { display: none; }
 }
+
+/* ⋯ 菜单里放了本轮信息、记录、存档（docs/design-v2-ui.md 十四），自己滚动 */
+.menu-pop.more-menu { max-height: calc(100dvh - var(--bar-h, 66px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+
+/* 地图工具（docs/design-v2-ui.md 十四）：平时收成一个和顶栏一样大的圆键，点开竖排缩放键和图例 */
+.map-rail .rail-key { width: 42px; height: 42px; }
+.map-rail .rail-key.on { background: var(--seal); color: var(--seal-ink); }
+.rail-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.map-rail .map-zoom button { width: 42px; height: 42px; }
+/* 顶栏的下拉（⋯ 菜单、挂机）长起来时压过底栏 */
+.stage:has(.pills .menu-pop) .dock { z-index: var(--z-notice); }
+.idle-pop > * { flex: none; }
