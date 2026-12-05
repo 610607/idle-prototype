@@ -77,8 +77,9 @@ if want audit && [ -z "$CHECK_NO_AUDIT" ]; then
 fi
 # 抽查（#214）：按改动跳过的检查里随机抽几小块跑，防止挑法的表漏了依赖。候选是跳过的那几步里能单独跑的小块：
 # 引擎的单个测试文件、教学关评估、网页类型检查、单个场景的手机宽度巡检（点名场景不比基线，只拦报错和画面走不完）。
-# 用时封顶：预算是整套参考用时（CHECK_FULL_SECONDS，四核机器上约 450 秒）的一成；每块用剩下的预算做超时，
-# 超时的记“没跑完”、不算失败，预算用完就停。抽到哪几块由种子定，失败时用打印的 CHECK_SEED=… 重跑同样的抽法。
+# 用时封顶：预算是整套参考用时（CHECK_FULL_SECONDS，四核机器上约 450 秒）的一成；每块最多用预算的三分之一
+# （也不超过剩下的），超时的记“没跑完”、不算失败，接着抽下一块，预算用完就停。测试和整套一样带 --workspace，
+# 编过整套的机器上不用重编；没编过的第一次多半在编译里超时。抽到哪几块由种子定，失败时用打印的 CHECK_SEED=… 重跑同样的抽法。
 # CHECK_SPOT=0 关掉；手选的 all、web、docs 三档不抽。
 if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
   budget=$(( ${CHECK_FULL_SECONDS:-450} / 10 ))
@@ -97,20 +98,22 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
   if [ ${#cands[@]} -gt 0 ]; then
     echo "抽查：种子 $seed，预算 ${budget} 秒，候选 ${#cands[@]} 块"
     spot_t0=$SECONDS
+    cap=$(( budget / 3 ))
     while read -r c; do
       left=$(( budget - (SECONDS - spot_t0) ))
       [ $left -lt 5 ] && break
+      [ $left -gt $cap ] && left=$cap
       t0=$SECONDS
       case $c in
-        test:*) (cd ../engine && timeout "$left" cargo test --profile fast --test "${c#test:}") >"$log" 2>&1 ;;
+        test:*) (cd ../engine && timeout "$left" cargo test --profile fast --workspace --test "${c#test:}") >"$log" 2>&1 ;;
         tutorial) (cd ../engine && timeout "$left" cargo run --profile fast -p evalkit --example eval -- tutorial --check) >"$log" 2>&1 ;;
         tsc) timeout "$left" npx tsc --noEmit -p . >"$log" 2>&1 ;;
         audit:*) timeout "$left" node audit/run.mjs --scenes "${c#audit:}" --vp phone >"$log" 2>&1 ;;
       esac
       rc=$?
       if [ $rc = 124 ]; then
-        echo "抽查 $c=没跑完，预算用完 ($((SECONDS - t0))s)"
-        break
+        echo "抽查 $c=没跑完，超过每块的时限 ($((SECONDS - t0))s)"
+        continue
       fi
       if [ $rc -ne 0 ]; then
         fail=1
