@@ -31,6 +31,7 @@ pub mod strength;
 pub mod subject;
 pub mod synergy;
 pub mod tutorial;
+pub mod variant;
 
 /// `engine/`, the workspace root.
 pub fn engine_dir() -> &'static Path {

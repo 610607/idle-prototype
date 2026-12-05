@@ -13,7 +13,7 @@
 //! play, so a persona's gap to `greedy` reads as the worth of what it does differently.
 mod districts;
 mod outposts;
-mod tactics;
+pub(crate) mod tactics;
 pub(crate) mod wants;
 
 use idle_engine::client::api::Engine;

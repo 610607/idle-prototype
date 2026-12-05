@@ -138,6 +138,16 @@ cargo run --profile fast --example eval -- run greedy --seeds 8 --cycles 2 --unt
   - 风格轴的单位是命令数，出击一次和调一次守备一样算，研究占比的跨度很窄（0.028 / 0.039），研究这一轴读数弱。
 - 早先“几局 9 小时进第 5 环”查明是“钉子”打法（见参数搜索一节），不是地图。
 
+### 对照组（`--variant`，#209）
+
+`eval search` 和 `eval sample` 可以带 `--variant base|damage20|no_carriage`，同一个开局开或关一样东西，看近优的打法有没有变多。代码在 `evalkit/src/variant.rs`，只在评估工具里，不改内容；存档目录里另写一个 `variant.txt`，几组别混在一起读。
+
+- `base`：现在的内容。
+- `damage20`：开局给我方小队一条常驻的攻击 +20%。用测试叠加层（`data::overlay` 的 `armory`）加一条只有一级、买不了的军械，开局就是这一级；它和其余军械相乘，只加攻击、只给小队。军械等级进分数，这一组的分数因此多 1 分（`score.armory_level`），可以忽略。叠加层要在内容第一次用到之前装上，所以一个进程只跑一个组。
+- `no_carriage`：不带塔随队，打法里“造拖架、装上、让塔进队”这一类行动关掉。
+
+打分式打法为此多了一项 `march`（默认 -1，不带）：大于 0 时每次上线照 greedy 的规则（`tactics::march_pick`，见上面“塔随队”）造拖架、装上、把塔排进小队一次。`Played.marched_h` 记每局有几个小时小队里有塔，只作读数。θ 多了一维，旧存档和新存档不能合在一起算分布。
+
 ### 接别的游戏（`evalkit::subject`，#208）
 
 搜索、抽样、分布报告不认识是哪个游戏，只通过 `evalkit/src/subject.rs` 的接口打局：

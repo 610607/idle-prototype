@@ -50,7 +50,7 @@ type Score = (usize, i64);
 
 /// What `march_buildings` does: a building comes into a squad (given what lets it march first,
 /// made first if need be), or one stands down.
-enum March {
+pub(crate) enum March {
     In {
         squad: u32,
         building: u32,
@@ -329,159 +329,13 @@ impl Bot {
     /// in a squad stands down when the preview is better without it. A squad on the way changes
     /// only for an extra win, when it is back.
     fn march_buildings(&mut self, e: &mut Engine) {
-        let pick = {
-            let st = &e.state;
-            let cy = &st.cycle;
-            let c = idle_engine::data::content();
-            let lets_march = |item: &str| {
-                c.def(item).is_some_and(|d| {
-                    d.gives.iter().any(|g| {
-                        matches!(&g.give, Gift::Cat(t) if t == cat::MOBILE)
-                            && matches!(g.to, Toward::Up(r) if r.covers(1))
-                    })
-                })
-            };
-            let stashed = cy.inventory().find(|x| lets_march(x)).map(String::from);
-            let made = idle_engine::mech::stash::crafters(st)
-                .flat_map(|f| f.crafts.iter())
-                .find(|x| lets_march(&x.item) && cy.resources.covers(&x.cost))
-                .map(|x| x.item.clone());
-            let towers: Vec<&Operative> = cy
-                .owned_tiles()
-                .filter_map(|t| cy.building_entity(t))
-                .filter(|b| {
-                    c.def(&b.def)
-                        .is_some_and(|d| d.fighter.is_some() && d.gear_slots() > 0)
-                        && b.state.fighter.as_ref().is_some_and(|f| !f.down)
-                })
-                .collect();
-            let run = |members: &[UnitSpec], tiles: &[u16]| -> Score {
-                tiles.iter().fold((0, 0), |(w, l), t| {
-                    let s = power::sample(&routes::route_battle(st, members, *t, false), ring(*t));
-                    (w + s.won as usize, l + (s.left * 1000.0).round() as i64)
-                })
-            };
-            let mut best: Option<(Score, March)> = None;
-            for (squad, _, tiles) in squads(st) {
-                let Some(sq) = cy.squad(squad) else {
-                    continue;
-                };
-                // A squad on the way takes the change when it is back (held, like `lineup`'s
-                // swaps), so only for an extra win. (A first version left squads on the way
-                // alone; a squad on a standing route is often on the way when the bot looks.)
-                let travelling = sq.trip.is_some();
-                let lineup: Vec<&Operative> = cy.squad_fighters(squad).collect();
-                let specs: Vec<UnitSpec> = lineup.iter().map(|o| unit::fielded(cy, o)).collect();
-                let base = run(&specs, &tiles);
-                let gain = |sc: Score| sc > base && (!travelling || sc.0 > base.0);
-                // One marching already: better without it?
-                for (k, o) in lineup.iter().enumerate() {
-                    if o.state.persona.is_some() {
-                        continue;
-                    }
-                    let mut without = specs.clone();
-                    without.remove(k);
-                    let sc = run(&without, &tiles);
-                    if gain(sc) && best.as_ref().is_none_or(|b| sc > b.0) {
-                        let members = lineup
-                            .iter()
-                            .filter(|x| x.id != o.id)
-                            .map(|x| x.id.0)
-                            .collect();
-                        best = Some((sc, March::Out { squad, members }));
-                    }
-                }
-                for b in &towers {
-                    let carries = cy.worn(b).map(|w| cy.def_of(w));
-                    let ready = carries.is_some_and(|x| lets_march(x));
-                    // Not carrying one yet: the one from the stash, or one to make. (A first
-                    // version also wanted one in hand for a tower already carrying one.)
-                    let item = if ready {
-                        None
-                    } else {
-                        match stashed.clone().or_else(|| made.clone()) {
-                            Some(x) => Some(x),
-                            None => continue,
-                        }
-                    };
-                    // The tower as it would march: carrying that item in its slot (a first
-                    // version tried it as it stands, without what the item gives it).
-                    let marching = || match &item {
-                        None => unit::spec(cy, b),
-                        Some(x) => unit::of_def(
-                            &b.def,
-                            Stand {
-                                key: format!("ent:{}", b.id.0),
-                                name: unit::def_name(&b.def),
-                                scene: Scene::bare(),
-                                entity: Some(b.id),
-                                below: idle_engine::mech::carry::Rig::items([x.as_str()]),
-                            },
-                        ),
-                    };
-                    for (k, o) in lineup.iter().enumerate() {
-                        let Some(slot) = cy.cell(o) else {
-                            continue;
-                        };
-                        let mut trial = specs.clone();
-                        let mut u = marching();
-                        let (row, column) = query::row_column(slot);
-                        u.row = row;
-                        u.column = Some(column);
-                        trial[k] = u;
-                        let sc = run(&trial, &tiles);
-                        if gain(sc) && best.as_ref().is_none_or(|x| sc > x.0) {
-                            let fit = item.clone();
-                            let craft = fit.is_some() && stashed.is_none();
-                            best = Some((
-                                sc,
-                                March::In {
-                                    squad,
-                                    building: b.id.0,
-                                    slot,
-                                    fit,
-                                    craft,
-                                },
-                            ));
-                        }
-                    }
-                }
-            }
-            best.map(|b| b.1)
+        let Some(m) = march_pick(&e.state) else {
+            return;
         };
-        match pick {
-            Some(March::Out { squad, members }) => {
-                let _ = self.act(e, &Command::SetSquad { squad, members });
+        for cmd in march_commands(m) {
+            if self.act(e, &cmd).is_err() {
+                return;
             }
-            Some(March::In {
-                squad,
-                building,
-                slot,
-                fit,
-                craft,
-            }) => {
-                if let Some(item) = fit {
-                    if craft && self.act(e, &Command::Craft { item: item.clone() }).is_err() {
-                        return;
-                    }
-                    let equip = Command::Equip {
-                        op: building,
-                        item: Some(item),
-                    };
-                    if self.act(e, &equip).is_err() {
-                        return;
-                    }
-                }
-                let _ = self.act(
-                    e,
-                    &Command::Arrange {
-                        squad,
-                        op: building,
-                        slot,
-                    },
-                );
-            }
-            None => {}
         }
     }
 
@@ -908,5 +762,157 @@ fn nudges(c: &Cond) -> Vec<Cond> {
         Cond::WaveAtLeast { n } => ns(n).map(|n| Cond::WaveAtLeast { n }).collect(),
         Cond::RoundAtLeast { n } => ns(n).map(|n| Cond::RoundAtLeast { n }).collect(),
         _ => Vec::new(),
+    }
+}
+
+/// 建筑随队 ([`Bot::march_buildings`]) 挑哪一步：没有要做的是 `None`。打分式打法（`scorer`）也用它。
+pub(crate) fn march_pick(st: &GameState) -> Option<March> {
+    let cy = &st.cycle;
+    let c = idle_engine::data::content();
+    let lets_march = |item: &str| {
+        c.def(item).is_some_and(|d| {
+            d.gives.iter().any(|g| {
+                matches!(&g.give, Gift::Cat(t) if t == cat::MOBILE)
+                    && matches!(g.to, Toward::Up(r) if r.covers(1))
+            })
+        })
+    };
+    let stashed = cy.inventory().find(|x| lets_march(x)).map(String::from);
+    let made = idle_engine::mech::stash::crafters(st)
+        .flat_map(|f| f.crafts.iter())
+        .find(|x| lets_march(&x.item) && cy.resources.covers(&x.cost))
+        .map(|x| x.item.clone());
+    let towers: Vec<&Operative> = cy
+        .owned_tiles()
+        .filter_map(|t| cy.building_entity(t))
+        .filter(|b| {
+            c.def(&b.def)
+                .is_some_and(|d| d.fighter.is_some() && d.gear_slots() > 0)
+                && b.state.fighter.as_ref().is_some_and(|f| !f.down)
+        })
+        .collect();
+    let run = |members: &[UnitSpec], tiles: &[u16]| -> Score {
+        tiles.iter().fold((0, 0), |(w, l), t| {
+            let s = power::sample(&routes::route_battle(st, members, *t, false), ring(*t));
+            (w + s.won as usize, l + (s.left * 1000.0).round() as i64)
+        })
+    };
+    let mut best: Option<(Score, March)> = None;
+    for (squad, _, tiles) in squads(st) {
+        let Some(sq) = cy.squad(squad) else {
+            continue;
+        };
+        // A squad on the way takes the change when it is back (held, like `lineup`'s
+        // swaps), so only for an extra win. (A first version left squads on the way
+        // alone; a squad on a standing route is often on the way when the bot looks.)
+        let travelling = sq.trip.is_some();
+        let lineup: Vec<&Operative> = cy.squad_fighters(squad).collect();
+        let specs: Vec<UnitSpec> = lineup.iter().map(|o| unit::fielded(cy, o)).collect();
+        let base = run(&specs, &tiles);
+        let gain = |sc: Score| sc > base && (!travelling || sc.0 > base.0);
+        // One marching already: better without it?
+        for (k, o) in lineup.iter().enumerate() {
+            if o.state.persona.is_some() {
+                continue;
+            }
+            let mut without = specs.clone();
+            without.remove(k);
+            let sc = run(&without, &tiles);
+            if gain(sc) && best.as_ref().is_none_or(|b| sc > b.0) {
+                let members = lineup
+                    .iter()
+                    .filter(|x| x.id != o.id)
+                    .map(|x| x.id.0)
+                    .collect();
+                best = Some((sc, March::Out { squad, members }));
+            }
+        }
+        for b in &towers {
+            let carries = cy.worn(b).map(|w| cy.def_of(w));
+            let ready = carries.is_some_and(|x| lets_march(x));
+            // Not carrying one yet: the one from the stash, or one to make. (A first
+            // version also wanted one in hand for a tower already carrying one.)
+            let item = if ready {
+                None
+            } else {
+                match stashed.clone().or_else(|| made.clone()) {
+                    Some(x) => Some(x),
+                    None => continue,
+                }
+            };
+            // The tower as it would march: carrying that item in its slot (a first
+            // version tried it as it stands, without what the item gives it).
+            let marching = || match &item {
+                None => unit::spec(cy, b),
+                Some(x) => unit::of_def(
+                    &b.def,
+                    Stand {
+                        key: format!("ent:{}", b.id.0),
+                        name: unit::def_name(&b.def),
+                        scene: Scene::bare(),
+                        entity: Some(b.id),
+                        below: idle_engine::mech::carry::Rig::items([x.as_str()]),
+                    },
+                ),
+            };
+            for (k, o) in lineup.iter().enumerate() {
+                let Some(slot) = cy.cell(o) else {
+                    continue;
+                };
+                let mut trial = specs.clone();
+                let mut u = marching();
+                let (row, column) = query::row_column(slot);
+                u.row = row;
+                u.column = Some(column);
+                trial[k] = u;
+                let sc = run(&trial, &tiles);
+                if gain(sc) && best.as_ref().is_none_or(|x| sc > x.0) {
+                    let fit = item.clone();
+                    let craft = fit.is_some() && stashed.is_none();
+                    best = Some((
+                        sc,
+                        March::In {
+                            squad,
+                            building: b.id.0,
+                            slot,
+                            fit,
+                            craft,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// 做这一步要下的命令，按先后；哪一条被拒，后面的就不下了。
+pub(crate) fn march_commands(m: March) -> Vec<Command> {
+    match m {
+        March::Out { squad, members } => vec![Command::SetSquad { squad, members }],
+        March::In {
+            squad,
+            building,
+            slot,
+            fit,
+            craft,
+        } => {
+            let mut out = Vec::new();
+            if let Some(item) = fit {
+                if craft {
+                    out.push(Command::Craft { item: item.clone() });
+                }
+                out.push(Command::Equip {
+                    op: building,
+                    item: Some(item),
+                });
+            }
+            out.push(Command::Arrange {
+                squad,
+                op: building,
+                slot,
+            });
+            out
+        }
     }
 }

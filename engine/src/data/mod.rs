@@ -2468,7 +2468,10 @@ fn load() -> Content {
         serde_json::from_value(rows).unwrap_or_else(|e| panic!("content/reactions.json: {e}"));
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let tasks: Vec<TaskDef> = parse("tasks.json");
-    let armory: Vec<ArmoryDef> = parse("armory_tracks.json");
+    let mut armory: Vec<ArmoryDef> = parse("armory_tracks.json");
+    if let Some(o) = OVERLAY.get() {
+        armory.extend(o.armory.iter().cloned());
+    }
     let defenders: Vec<defs::DefenderDef> = parse("defenders.json");
     let unlocks: unlocks::Registry = parse("unlocks.json");
     let departments: unlocks::Departments = parse("departments.json");
@@ -2709,6 +2712,7 @@ fn localize(c: &mut Content) {
             o.classes.iter().any(|x| x.id == id)
                 || o.facilities.iter().any(|x| x.id == id)
                 || o.equipment.iter().any(|x| x.id == id)
+                || o.armory.iter().any(|x| x.id == id)
         })
     };
     for k in c.classes.values_mut() {
@@ -2795,6 +2799,10 @@ fn localize(c: &mut Content) {
         d.desc = text("doctrine", &d.id, "desc");
     }
     for a in &mut c.armory {
+        if probe(&a.id) {
+            a.name = a.id.clone();
+            continue;
+        }
         a.name = text("armory", &a.id, "name");
         a.desc = text("armory", &a.id, "desc");
     }
@@ -2838,6 +2846,9 @@ struct Overlay {
     /// Extra category tags and effects for a definition (shipped or from this overlay), by id.
     #[serde(default)]
     extras: Vec<OverlayExtra>,
+    /// Extra armory tracks after the shipped ones (an evaluation variant's standing bonus).
+    #[serde(default)]
+    armory: Vec<ArmoryDef>,
 }
 
 #[derive(Deserialize)]

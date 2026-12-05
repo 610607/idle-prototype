@@ -81,6 +81,9 @@ params! {
     route_deep = 0.5,
     // > 0：开医疗线，伤员低于线就治。
     medic = -0.5,
+    // > 0：让能打的建筑随队（先造、装上让它能走的东西），预演更好才换（和 greedy 的
+    // `march_buildings` 同一套挑法）；默认不带。
+    march = -1.0,
 }
 
 /// 一组参数。
@@ -514,7 +517,7 @@ fn route(e: &Engine, v: &View, squad: u32, deep: bool) -> Option<Vec<u16>> {
 }
 
 /// 上线一次：先照规则做杂事，再按分数下命令。返回下了几条打分的命令。
-pub fn turn(e: &mut Engine, theta: &Theta) -> usize {
+pub fn turn(e: &mut Engine, theta: &Theta, marches: bool) -> usize {
     if e.state.cycle.phase != Phase::Active {
         return 0;
     }
@@ -541,6 +544,15 @@ pub fn turn(e: &mut Engine, theta: &Theta) -> usize {
         }
     }
     squads(e, theta);
+    if marches && theta.get(P::march) > 0.0 {
+        if let Some(m) = crate::bot::tactics::march_pick(&e.state) {
+            for cmd in crate::bot::tactics::march_commands(m) {
+                if e.command(&cmd).is_err() {
+                    break;
+                }
+            }
+        }
+    }
     done
 }
 
@@ -562,6 +574,9 @@ pub struct Played {
     pub commands: u32,
     /// 下过的命令按种类数（打分的和照规则做的都算）。
     pub kinds: BTreeMap<String, u32>,
+    /// 有建筑在队里（随队）的小时数，每小时开头看一次。
+    #[serde(default)]
+    pub marched_h: u32,
     /// 正式局分数（`sim::cycle_results`）：每 24 小时和最后一刻各记一次，键是小时数，值是
     /// [总分, 经营, 防守, 探索]。搜索按最后一刻的总分算（设计总纲：分数是验收的读数）。
     #[serde(default)]
@@ -593,15 +608,32 @@ impl Played {
 /// 一局：和 `eval run` 一样的开局（选第一张地图、开三条规章），每 `every_h` 小时上线一次，
 /// 每 5 分钟量一次到了第几环。
 pub fn play(seed: u64, theta: &Theta, hours: i64, every_h: i64) -> Played {
+    play_as(seed, theta, hours, every_h, crate::variant::Variant::Base)
+}
+
+/// [`play`] 在一个对照组里（`variant.rs`）。
+pub fn play_as(
+    seed: u64,
+    theta: &Theta,
+    hours: i64,
+    every_h: i64,
+    variant: crate::variant::Variant,
+) -> Played {
     let (mut e, _) = crate::run::new_game(seed, crate::run::Persona::parse("greedy").unwrap());
+    variant.start(&mut e.state);
     e.state.trace = Some(Vec::new());
     let t0 = crate::run::T0;
     let mut out = Played::default();
     let step = 300;
     for h in 0..hours {
         if h % every_h.max(1) == 0 {
-            out.commands += turn(&mut e, theta) as u32;
+            out.commands += turn(&mut e, theta, variant.marches()) as u32;
         }
+        let cy = &e.state.cycle;
+        let marched = cy
+            .squads()
+            .any(|sq| cy.squad_fighters(sq.id).any(|o| o.state.persona.is_none()));
+        out.marched_h += marched as u32;
         for k in 1..=3600 / step {
             let now = t0 + h * 3600 + k * step;
             e.advance(now);
@@ -755,6 +787,8 @@ pub struct Rivercity {
     pub hours: i64,
     /// 隔几小时记一次分数。
     pub every: i64,
+    /// 对照组（`variant.rs`；加伤害组要在进程开头装好叠加层）。
+    pub variant: crate::variant::Variant,
 }
 
 impl crate::subject::Subject for Rivercity {
@@ -766,7 +800,13 @@ impl crate::subject::Subject for Rivercity {
         DEFAULTS
     }
     fn play(&self, seed: u64, theta: &[f64]) -> Played {
-        play(seed, &Theta(theta.to_vec()), self.hours, self.every)
+        play_as(
+            seed,
+            &Theta(theta.to_vec()),
+            self.hours,
+            self.every,
+            self.variant,
+        )
     }
     /// 最后一刻正式局的总分（只算分数，设计者 2026-12-04 定）。
     fn score(&self, p: &Played) -> f64 {
