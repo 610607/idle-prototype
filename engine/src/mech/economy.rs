@@ -954,12 +954,7 @@ mod tests {
     }
 }
 
-/// 仓库上限（#197）：`balance.json` 的 `storage_cap` 按已占最深的环乘这张地图的 `storage_ring_bp`。
+/// 仓库上限（#197）：见 [`Cycle::storage_cap`](crate::mech::state::Cycle::storage_cap)。
 pub fn storage_cap(cy: &crate::mech::state::Cycle) -> crate::data::Resources {
-    let cap = &crate::data::balance().storage_cap;
-    let ring = crate::mech::pressure::deepest_owned(cy);
-    match crate::mech::cost::by_index(&crate::mech::cost::of(cy).storage_ring_bp, ring) {
-        Some(bp) => cap.map(|v| v * bp / 10_000),
-        None => cap.clone(),
-    }
+    cy.storage_cap()
 }

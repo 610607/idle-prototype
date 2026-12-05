@@ -1269,7 +1269,7 @@ impl GameState {
     /// 仓库满了，库存不再涨，分数和威胁也跟着停）。已经在上限以上的不会被扣掉。
     pub fn gain(&mut self, r: &Resources) {
         let before = self.cycle.resources.clone();
-        let cap = crate::mech::economy::storage_cap(&self.cycle);
+        let cap = self.cycle.storage_cap();
         self.cycle.resources.add(r);
         self.cycle.resources.cap_to(&before, &cap);
     }

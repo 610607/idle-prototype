@@ -723,8 +723,8 @@ mod tests {
         let p = crate::data::balance().pace();
         assert!(p.check("balance").is_empty());
         assert_eq!((p.hour_secs(), p.settles_per_hour()), (3600, 1));
-        // Two unowned tiles out and back, 7 rounds; a short patrol is the floor.
-        assert_eq!(p.trip_secs(2 * p.travel_unowned, 2, 7), 4 * 300 + 70);
+        // Two unowned tiles out and back, 7 rounds; a short patrol is the floor (#197 fast pace).
+        assert_eq!(p.trip_secs(2 * p.travel_unowned, 2, 7), 4 * 40 + 7 * 2);
         assert_eq!(p.trip_secs(p.travel_owned / 4, 0, 0), 60);
         let fast = Pace {
             battle_secs: 3,

@@ -19,9 +19,7 @@ pub fn level_at(tile: u16) -> i32 {
 /// 这一局里一格的层级：固定地图的格子自带难度档（`Tile::level`），随机地图按 [`level_at`]
 /// （以后会读局面里的异界源）。
 pub fn depth(cy: &Cycle, tile: u16) -> i32 {
-    cy.tile_opt(tile)
-        .and_then(|t| t.level)
-        .unwrap_or_else(|| level_at(tile))
+    cy.depth(tile)
 }
 
 /// 进攻难度：路线上在这一格打的敌人按第几层算（至少 1）。掉落也按它算。
@@ -119,11 +117,7 @@ pub fn research_level(cy: &Cycle) -> i32 {
 
 /// 占到的格子里最深的一层（总部是 0）。
 pub fn deepest_owned(cy: &Cycle) -> i32 {
-    cy.tiles()
-        .filter(|(i, _)| cy.is_owned(*i))
-        .map(|(i, _)| depth(cy, i as u16))
-        .max()
-        .unwrap_or(0)
+    cy.deepest_owned()
 }
 
 /// 新局开始时就镇守满的格子：最近的一层（快反规章）。

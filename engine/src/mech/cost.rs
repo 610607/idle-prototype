@@ -5,9 +5,11 @@
 //! （主城或飞地）再占就是平价。倍数是万分比，整数算：每乘一次向上取整到万分之一，最后向上取整。
 //! 数在 `balance.json` 的 `costs`，固定地图可以在 `maps.json` 里整组换掉。
 
+#[cfg(test)]
+use crate::data::balance;
 use crate::data::board;
 use crate::data::maps::Costs;
-use crate::data::{balance, content, Resources};
+use crate::data::{content, Resources};
 use crate::mech::state::{Cycle, GameState};
 use crate::mech::wiring::ActResult;
 use crate::t;
@@ -18,11 +20,7 @@ pub fn of(cy: &Cycle) -> Costs {
     if let Some(c) = tests::OVERRIDE.with(|o| o.borrow().clone()) {
         return c;
     }
-    cy.map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .and_then(|m| m.costs.clone())
-        .unwrap_or_else(|| balance().costs.clone())
+    cy.map_costs()
 }
 
 /// Prices stop growing here (a price nobody can pay; keeps the integer math in range).
@@ -357,12 +355,17 @@ mod tests {
     }
 
     #[test]
-    fn random_maps_are_free_and_the_tutorial_grows() {
+    fn random_maps_and_the_tutorial_grow() {
         let mut s = sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
-        assert_eq!(claim_price(&s), Resources::default());
+        let rc = of(&s.cycle);
+        assert_eq!(claim_price(&s), rc.claim_base, "first ring: base price");
         s.cycle.stats.tiles_claimed = 20;
-        assert_eq!(claim_price(&s), Resources::default());
+        assert_eq!(
+            claim_price(&s),
+            grow_all(&rc.claim_base, rc.claim_mult_bp, 20),
+            "random maps grow by count (#197)"
+        );
         let yard = content().facility("scrapyard").unwrap().cost.clone();
         assert_eq!(build_price(&s, "scrapyard").unwrap(), yard);
         let mut t = sim::new_game(3, 1_000_000, "test");
