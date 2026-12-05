@@ -163,7 +163,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 4. 有规章（自动规则）：写一个 `fn(&mut GameState)`，名字登记在 `data::hooks`，在 `registry::RULES` 加一行。
 5. 要预演的：写在 `mech/preview.rs`（或自己文件里一个纯函数），客户端只调它、翻成文字。
 6. 有可调的数：放进 `content/balance.json`；有新的定义：放进 `content/` 和数据层。
-7. 客户端：视图（`client/view.rs`）、取数（`client/api.rs`）、文字版（`client/textui.rs`，新命令不接上编译不过）、网页。
+7. 客户端：视图（`client/view.rs`）、取数（`client/api.rs`）、文字版（`client/textui.rs`，新命令不接上编译不过）、网页。视图里加了字段，网页的 `web/src/types.ts` 也要声明：`tests/web_types.rs` 拿每个调试场景的视图从 `View` 顺着 TS 声明往下对，引擎送出、网页没声明的字段会让它失败（只查这一个方向；场景里没出现过的字段查不到）。
 8. 评估：按 `docs/balance-eval.md`“新系统怎么接入”补指标、机器人规则、合格区间和模型系数；新事件 key 在 `engine/eval/payoff_classes.json` 归类。
 
 ## 没有特例

@@ -247,6 +247,8 @@ export interface RiftView {
   ref: Ref;
   kind: string;
   resident: string;
+  /** 住户的分段：提到了它的类别（见 `Seg`）。 */
+  resident_segs?: Seg[];
   dial: Dial;
   residents: number;
   talent_pct: number;
@@ -301,6 +303,8 @@ export interface UnitView {
   ref?: Ref;
   def: string;
   name: string;
+  /** 名字的分段：名字本身是一样东西时（比如塔）提到它（见 `Seg`）。 */
+  name_segs?: Seg[];
   icon: string;
   /** 站在哪一格（在小队里时是给它留着的原位）。 */
   tile?: number;
