@@ -1344,8 +1344,9 @@ impl GameState {
             report,
             trouble,
         });
-        if self.events.len() > 200 {
-            let drop = self.events.len() - 200;
+        let keep = crate::data::balance().events_kept;
+        if self.events.len() > keep {
+            let drop = self.events.len() - keep;
             self.events.drain(0..drop);
         }
     }
@@ -1354,8 +1355,10 @@ impl GameState {
     pub fn restore_report(&mut self, id: u32, report: impl FnOnce() -> BattleReport) {
         if self.tide_log.is_none() {
             self.reports.push((id, report()));
-            if self.reports.len() > 40 {
-                self.reports.remove(0);
+            let keep = crate::data::balance().reports_kept;
+            if self.reports.len() > keep {
+                let drop = self.reports.len() - keep;
+                self.reports.drain(0..drop);
             }
         }
     }
