@@ -102,7 +102,7 @@
   {"name":"armory/level3","outcome":"victory","rounds":14,"waves_cleared":2,"total_waves":2,"log":106,"digest":"24ac1ce5a0d7670b"},
   {"name":"surge/bare","outcome":"victory","rounds":7,"waves_cleared":1,"total_waves":1,"log":39,"digest":"d8c0699cbe3d5528"},
   {"name":"surge/barricade","outcome":"victory","rounds":7,"waves_cleared":1,"total_waves":1,"log":40,"digest":"e90668c708ec6b2b"},
-  {"name":"surge/watchtower","outcome":"victory","rounds":7,"waves_cleared":1,"total_waves":1,"log":44,"digest":"0d9bd7c46e9d6b42"},
+  {"name":"surge/watchtower","outcome":"victory","rounds":5,"waves_cleared":1,"total_waves":1,"log":38,"digest":"6ad3bd92b97cc27a"},
   {"name":"surge/clinic","outcome":"victory","rounds":8,"waves_cleared":1,"total_waves":1,"log":49,"digest":"528c72b776c36086"},
   {"name":"surge/streetlamp","outcome":"victory","rounds":6,"waves_cleared":1,"total_waves":1,"log":34,"digest":"c9ab8f2ace195da9"},
   {"name":"surge/grounding_grid","outcome":"victory","rounds":8,"waves_cleared":1,"total_waves":1,"log":50,"digest":"ca69bba895f627d7"},
