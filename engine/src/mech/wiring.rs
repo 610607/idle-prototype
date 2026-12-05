@@ -64,6 +64,9 @@ fn not_due(_: &crate::mech::state::GameState, _: &Frame, _: i64) -> bool {
 pub struct Rule {
     pub id: &'static str,
     pub wake: fn(&crate::mech::state::GameState) -> Wake,
+    /// 排日程用的订阅：和 `wake` 一样，但可以省掉付得起时才要查的贵的前提（时钟每一步都问，
+    /// 付得起的订阅本来就不用排）。
+    pub schedule: fn(&crate::mech::state::GameState) -> Wake,
     pub run: fn(&mut crate::mech::state::GameState),
 }
 

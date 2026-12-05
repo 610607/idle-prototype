@@ -41,6 +41,7 @@ fn beats_keep_their_order() {
     assert_eq!(
         names,
         [
+            "ledger",
             "stand_up",
             "return",
             "surge",
@@ -48,11 +49,13 @@ fn beats_keep_their_order() {
             "self_sufficient",
             "rest",
             "standing_rules",
+            "publish",
             "specials",
             "depart",
             "every",
             "unlocks",
             "script",
+            "rate",
         ]
     );
 }
