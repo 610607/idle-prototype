@@ -18,7 +18,7 @@
 //!
 //! 读内容时就把名字换成枚举（serde 按 `verb` 认），参数多了、少了、搭配不对都报错
 //! （[`Outcome::problems`]）。执行的地方按 [`Outcome::verb`] 的下标查执行函数的表（战斗里是
-//! `mech/verbs.rs` 的 `RUN`），热循环里不查名字。
+//! `battle/verbs.rs` 的 `RUN`），热循环里不查名字。
 //!
 //! 登记表一行的格式（[`VerbSpec`]）和动词要满足的接口（`grammar::Verb`）是数据层的通用部分
 //! （`data::grammar::verb`，R8）；按下标执行的表是规则层的 `rules::verb`。这里是这个游戏登记的

@@ -13,11 +13,11 @@
 //!
 //! This file is its own test program, so the overlay touches no other test.
 
+use idle_engine::battle::report::BattleKind;
 use idle_engine::client::api::Engine;
 use idle_engine::data::{self, board, content, Tag};
 use idle_engine::mech::field::{self, Occasion};
 use idle_engine::mech::intent::Command;
-use idle_engine::mech::report::BattleKind;
 use idle_engine::mech::state::Terrain;
 use idle_engine::mech::{economy, reactions};
 

@@ -1,6 +1,6 @@
-//! 战斗的输入和输出（`mech::battle` 跑一场用的类型）：一名参战者、一场战斗的输入、战报。存档里存
+//! 战斗的输入和输出（`battle` 跑一场用的类型）：一名参战者、一场战斗的输入、战报。存档里存
 //! 战报和出征的输入，所以这些类型放在局面组（docs/design-v2-decouple.md 第 1 步），战斗模拟
-//! 本身留在 `mech::battle`。
+//! 本身留在 `battle`。
 
 use crate::data::sentence::{Order, Sentence};
 use crate::data::{balance, content, Row, Stacks, Tag};

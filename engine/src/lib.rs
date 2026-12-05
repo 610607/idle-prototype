@@ -17,7 +17,8 @@
 //! | 引擎 | [`kernel`] | board geometry, seeded random, the discrete-event clock, save envelope, hashing, the entity store | almost never: it knows no game rule |
 //! | 数据 | [`data`] (+ `content/`) | the generic sentence grammar ([`data::grammar`]: conditions, events, the verb register's shape), this game's vocabulary, content definitions, the balance table, loading and validation | a new entry (JSON only), or a new effect kind (schema + the mechanic that reads it) |
 //! | 规则 | [`rules`] | game-agnostic rule parts: the event bus, reading conditions, running verbs by index, "every so often", entity/container reads and writes | almost never: it knows no game |
-//! | 游戏 | [`mech`] | this game's state and rules: combat, economy, defense, routes, research, the cycle | a new mechanic |
+//! | 战斗 | [`battle`] | one battle: input and report, scheduling, sentences run in a fight, the fight's events and verbs; a pure function of the input and a rule book ([`battle::Rules`], [`battle::Book`]), knowing no game state, map or tile | a battle rule |
+//! | 游戏 | [`mech`] | this game's state and rules: economy, defense, routes, research, the cycle; building a battle's input | a new mechanic |
 //! | 客户端 | [`client`] | the `Engine` facade (commands, previews, views), the text client, wasm bindings | a new thing to show or preview |
 //!
 //! See `docs/architecture.md` for how to add an entry and how to add a mechanic.
@@ -29,6 +30,8 @@ pub mod kernel;
 pub mod data;
 
 pub mod rules;
+
+pub mod battle;
 
 pub mod mech;
 

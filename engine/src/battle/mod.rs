@@ -4,6 +4,11 @@
 //! and six tags. Same input, same result, on every platform: integer maths only, percentages in basis
 //! points, no floats, fixed iteration order. The log is a cause chain: every reaction points at the
 //! entry that triggered it, and damage lines carry the formula that produced the number.
+//!
+//! 战斗层（docs/architecture.md“战斗层”）：排在规则层和游戏层之间，只用规则层及以下。一份输入
+//! （[`report::BattleInput`]）和一份规则书（[`Rules`]、[`Book`]）进，一份战报出；不认识局面、
+//! 地图和格子，也不问这是哪一种仗（场合说的话在 [`report::Setting`] 里）。输入由游戏层拼
+//! （`mech::field`、`mech::unit`）。
 
 use crate::data::defs::{DefTable, EntityDef, IdTable};
 use crate::data::event::{Event, EventKind};
@@ -16,7 +21,6 @@ use crate::data::{
     TakenMode, Target,
 };
 use crate::kernel::entity::{EntityId, HIGH};
-use crate::mech::attrs::Scene;
 use crate::rules::bus::Subs;
 use crate::t;
 use listen::{Ear, Ev};
@@ -124,31 +128,24 @@ impl<'a> Book<'a> {
     }
 }
 
-use crate::mech::report::{
+pub mod report;
+
+use report::{
     BattleInput, BattleReport, LogEntry, LogKind, Outcome, Side, SnapUnit, Source, UnitReport,
     UnitSpec,
 };
 
-// ---------------------------------------------------------------------------
-// Building enemy specs
-// ---------------------------------------------------------------------------
-
-/// A class as a plain unit with no person behind it, for examples and tests: the class's own
-/// numbers with average attributes, its skills and default orders (`unit::of_def`).
-pub fn class_unit(class: &str, key: &str) -> UnitSpec {
-    use crate::mech::unit::{def_name, of_def, Stand};
-    of_def(class, Stand::new(key, def_name(class), Scene::bare()))
-}
-
-/// An enemy at `ring`, scaled by `mult_bp` (attention, modifiers): its definition as a unit
-/// (`unit::of_def`); enemies scale with ring through their stats, their attributes stay average.
-pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
-    use crate::mech::unit::{def_name, of_def, Stand};
-    let scene = Scene {
-        ring: Some((ring, mult_bp)),
-        ..Scene::bare()
+/// Whether two lineup places touch: same column front and back, or the same row next column.
+pub fn touching(a: (Row, u16), b: (Row, u16)) -> bool {
+    let row = |r: Row| -> i32 {
+        match r {
+            Row::Front => 0,
+            Row::Back => 1,
+        }
     };
-    of_def(id, Stand::new(id, def_name(id), scene))
+    let at = |(r, c): (Row, u16)| (row(r), c as i32);
+    let ((ax, ay), (bx, by)) = (at(a), at(b));
+    (ax - bx).abs() + (ay - by).abs() == 1
 }
 
 /// A fighter that comes into the fight behind a shield (what entering does for it, read without
@@ -581,7 +578,7 @@ impl<'a> Battle<'a> {
             let mut cx = Cx::new(Mode::Enter, idx, idx).from(src);
             self.perform(&mut cx, &s.then);
             // A building entering a defence (反应表的守城行): the report says who gave what.
-            if self.rec() && src.kind == crate::mech::report::SourceKind::Building {
+            if self.rec() && src.kind == crate::battle::report::SourceKind::Building {
                 for o in &s.then {
                     let Then::Add { tag: Some(tag), .. } = o else {
                         continue;
@@ -711,7 +708,7 @@ impl<'a> Battle<'a> {
                 .living(side)
                 .filter(|x| match pick {
                     PeerPick::All => true,
-                    PeerPick::Adjacent => crate::mech::query::touching(at(t), at(*x)),
+                    PeerPick::Adjacent => touching(at(t), at(*x)),
                     PeerPick::SameColumn => self.units[*x].column == self.units[t].column,
                 })
                 .collect(),
@@ -1071,7 +1068,7 @@ impl<'a> Battle<'a> {
             reactions: self.tag_reactions,
             foe_reactions: self.foe_rows,
             unmet,
-            shields: crate::mech::report::ShieldRead {
+            shields: crate::battle::report::ShieldRead {
                 absorbed: self.absorbed,
                 hurt: self.foe_hurt,
                 rounds: self.shield_rounds,
@@ -1411,18 +1408,15 @@ impl<'a> Battle<'a> {
     }
 }
 
-#[path = "audit.rs"]
 mod audit;
-#[path = "effects.rs"]
 mod effects;
-#[path = "listen.rs"]
 mod listen;
-#[path = "verbs.rs"]
 mod verbs;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mech::unit::{class_unit, enemy_spec};
 
     fn squad() -> Vec<UnitSpec> {
         vec![
@@ -1434,7 +1428,7 @@ mod tests {
 
     fn input(allies: Vec<UnitSpec>, waves: Vec<Vec<UnitSpec>>, record: bool) -> BattleInput {
         BattleInput {
-            kind: crate::mech::report::BattleKind::Route,
+            kind: crate::battle::report::BattleKind::Route,
             allies,
             waves,
             ally_tags: vec![],
@@ -1479,7 +1473,7 @@ mod tests {
                 true,
             );
             let full = simulate(&input);
-            let has_card = |entry: &crate::mech::report::LogEntry| {
+            let has_card = |entry: &crate::battle::report::LogEntry| {
                 entry
                     .snap
                     .iter()
@@ -1538,7 +1532,7 @@ mod tests {
             .unwrap();
         let wave = || vec![enemy_spec("grey_hound", 1, 10_000)];
         let mut inp = input(squad(), vec![wave(), wave()], true);
-        inp.setting = crate::mech::report::Setting::defence(vec![]);
+        inp.setting = crate::battle::report::Setting::defence(vec![]);
         let plain = simulate(&inp);
         inp.setting.mend = vec![(Source::building(&fac.id), steps)];
         let mended = simulate(&inp);
@@ -1624,7 +1618,7 @@ mod tests {
             .map(|s| (Source::site(&grid.id), s.clone()))
             .collect();
         assert!(!inp.scene.is_empty());
-        inp.setting = crate::mech::report::Setting::defence(vec![]);
+        inp.setting = crate::battle::report::Setting::defence(vec![]);
         let r = simulate(&inp);
         assert_eq!(r.warden_gain, r.consumed[shock.idx()]);
         assert!(

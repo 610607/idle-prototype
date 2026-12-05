@@ -399,7 +399,7 @@
 - **叠到门槛**（原 `balance.json` 的 `specialty`，五个标签各两档）：一档一行，`{"id": "guard_1", "at": "stacked", "tag": "guard", "reach": 2, "do": [{"verb": "modify", "what": "trust", "n": 3}, {"verb": "modify", "what": "militia", "bp": 1500}]}`。同一个标签的几行门槛递增，只算到了的最高一档；`output` 给街区里带这个标签的建筑，`trust`、`militia` 给街区。街区面板里几条专精的先后是标签在表里第一次出现的先后（和原来一样：学术、守备、市集、医疗、工坊）。
 - **同格**（原来写在代码里的旧址对口）：两行，都带 `"was_this": true`（地块曾经就是这种建筑才算，1b 里说的那半句）。给：`{"id": "old_plot_layer", "at": "tile", "meet": "same", "was_this": true, "give": 1}`，地块把标签给建筑一层，所以对口的建筑在街区里算两层。碰：`old_plot`，产出加成。加成的数还在 `balance.json`（`former_bonus_bp`，网页和文字版的说明也读它），表里写成 `{"balance": "former_bonus_bp"}`，读表时换成数（`eval --patch` 改它照样生效）。
 - **地图自己的行**：教学地图原来自带一张邻格联动表（比默认多一条“工坊挨工坊”）。现在这一条也在反应表里，带 `"dormant": true`（默认不开），地图用 `"reactions": ["works_by_works"]` 点名打开。`maps.json` 的 `adjacency` 字段没有了。
-- **执行**：`balance.json` 的 `adjacency`、`specialty` 两张表和 `mech/specialty.rs` 删掉了。城市里三种场合的行都由 `mech/reactions.rs` 读（`plot_bp`、`links`、`stacks`），算产出、信任、民兵、建筑升级要的档、自动摆放估值、文字版邻格预估的地方都来问它。战斗里的行仍然是句式，标签落到单位身上时由事件总线执行（`mech/listen.rs` 的 `reaction_row`），从同一张表里取 `target` 场合的行。图鉴、套路只列战斗里的行。
+- **执行**：`balance.json` 的 `adjacency`、`specialty` 两张表和 `mech/specialty.rs` 删掉了。城市里三种场合的行都由 `mech/reactions.rs` 读（`plot_bp`、`links`、`stacks`），算产出、信任、民兵、建筑升级要的档、自动摆放估值、文字版邻格预估的地方都来问它。战斗里的行仍然是句式，标签落到单位身上时由事件总线执行（`battle/listen.rs` 的 `reaction_row`），从同一张表里取 `target` 场合的行。图鉴、套路只列战斗里的行。
 - 读内容时的校验：城市里的行只能点归属类标签；一行要么给、要么碰；同一个标签的门槛要递增；地图点名的行必须是 `dormant` 的。
 - 城市里的行这一版没有名字和说明（`locales/` 里没加），玩家看到的仍然是街区面板的专精、建筑上的邻格联动和旧址加成，文字和视图字段都没变。等词条卡那一步再给。
 - 存档结构没变（`SAVE_VERSION` 仍是 30）。
@@ -552,7 +552,7 @@
 
 **和改动表不同的取舍**：
 
-- **敌人也会碰出反应**。改动表只说“两种标签在同一个目标上相遇就触发”。原来的锁实际上让反应只在敌人身上发生；去掉锁以后两种都量了：只在敌人身上时，参考玩家在家等药的时间翻了四倍（12 → 49 小时），72 小时占地少两成，节奏差超过一成；双方都碰时 16 个种子的节奏都在一成以内，所以采用双方都碰。代价是教学关开局的 `tutorial+greedy` 有一半种子在第 24 小时以后停在家里等药（见“已知问题”），只在敌人身上那一版没有这个问题。两种做法只差 `mech/effects.rs` 的 `tag_reactions` 开头一行，要改回去很容易；建议和“在家等药”一起定。
+- **敌人也会碰出反应**。改动表只说“两种标签在同一个目标上相遇就触发”。原来的锁实际上让反应只在敌人身上发生；去掉锁以后两种都量了：只在敌人身上时，参考玩家在家等药的时间翻了四倍（12 → 49 小时），72 小时占地少两成，节奏差超过一成；双方都碰时 16 个种子的节奏都在一成以内，所以采用双方都碰。代价是教学关开局的 `tutorial+greedy` 有一半种子在第 24 小时以后停在家里等药（见“已知问题”），只在敌人身上那一版没有这个问题。两种做法只差 `battle/effects.rs` 的 `tag_reactions` 开头一行，要改回去很容易；建议和“在家等药”一起定。
 - **一张牌落下，读它的行都打出**，不是“第一行”：研究加的行是叠上去的，持有好几张条令时不该互相挡。
 - **导电甲的“每个目标每场一次”按波计**：一波的敌人只在这一波，效果等于每场一次。
 - **余波仍是研究抽牌的起点**（每次抽牌先给它，直到拿到），只是不再必拿；参考玩家不再优先拿它。
@@ -798,7 +798,7 @@
 ### 3 战报诊断通用化（issue 7 第 3 点）
 
 - **原来**：诊断只有一种，`ShieldRead::unanswered`——输了的一仗里护盾挡下三成以上就写“护盾没人处理”。
-- **现在**：战斗记三样账（`mech/battle.rs`、`mech/effects.rs` 的 `tag_reactions`/`fired`，不认任何敌人、反应的 id）：敌人在我方身上打出的反应（`BattleReport::foe_reactions`，是 `reactions` 的一部分；`our_reactions()` 是剩下的）；我方往敌人身上挂了、却没有一行我方的反应读过它、也没被用掉的标签（`unmet`）；原来的护盾账（`shields`）。`BattleReport::trouble()` 从这三样里归纳主要原因（`mech::report::Trouble`）：
+- **现在**：战斗记三样账（`battle/mod.rs`、`battle/effects.rs` 的 `tag_reactions`/`fired`，不认任何敌人、反应的 id）：敌人在我方身上打出的反应（`BattleReport::foe_reactions`，是 `reactions` 的一部分；`our_reactions()` 是剩下的）；我方往敌人身上挂了、却没有一行我方的反应读过它、也没被用掉的标签（`unmet`）；原来的护盾账（`shields`）。`BattleReport::trouble()` 从这三样里归纳主要原因（`mech::report::Trouble`）：
   - `blocked`：敌人挡伤的量（护盾）挡下我方伤害的万分比，门槛 `diagnose_shield_bp`（3000，原来的数）；
   - `foe_reaction`：敌人在我方身上打出同一种反应的次数，门槛 `diagnose_foe_reactions`（2）；
   - `unused`：我方往敌人身上挂一种标签的次数（只算反应表战斗行里当半边的标签），门槛 `diagnose_unused`（3）。

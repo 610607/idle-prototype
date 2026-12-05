@@ -18,6 +18,7 @@
 //! bonuses over the whole `BattleInput` ([`hand_down`], `armory::apply`). Those two hand the
 //! very same stage 6 and 7 modifiers to units that are already built, through [`put`].
 
+use crate::battle::report::{BattleInput, Source, UnitSpec};
 use crate::data::defs::Gift;
 use crate::data::defs::{cat, Backing, EntityDef};
 use crate::data::sentence::{Modifier, Outcome, Sentence};
@@ -25,7 +26,6 @@ use crate::data::{balance, content, ArmoryTarget, Stat, StatRole};
 use crate::kernel::entity::{ContainerId, Store};
 use crate::mech::armory::{self, Levels};
 use crate::mech::carry;
-use crate::mech::report::{BattleInput, Source, UnitSpec};
 use crate::mech::state::State;
 use crate::mech::state::{GameState, Persona};
 

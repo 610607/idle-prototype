@@ -15,15 +15,16 @@
 #[allow(dead_code)]
 use evalkit::synergy;
 
+use idle_engine::battle;
+use idle_engine::battle::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::data::board::ring;
 use idle_engine::data::sentence::{Sentence, Switch};
 use idle_engine::data::{balance, content, Row, Tag};
-use idle_engine::mech::battle::{self, enemy_spec};
 use idle_engine::mech::defense::militia_units;
 use idle_engine::mech::mapgen;
-use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::state::Terrain;
 use idle_engine::mech::unit;
+use idle_engine::mech::unit::enemy_spec;
 use synergy::{member, Traits};
 
 const FAC: [&str; 5] = ["瞭望塔", "接地网", "路障", "诊所", "研究所"];
@@ -66,7 +67,7 @@ fn fixture(key: &str, name: &str, atk: i32, skills: &[&str], effects: Vec<Senten
         orders: vec![],
         effects: effects.into_iter().map(|e| (key.into(), e)).collect(),
         start_tags: vec![],
-        deploy: idle_engine::mech::report::Deploy::Support,
+        deploy: idle_engine::battle::report::Deploy::Support,
         entity: None,
         damage: 0,
         fitted: vec![],
@@ -149,7 +150,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                     .filter(|s| !s.opens())
                     .map(|s| {
                         (
-                            idle_engine::mech::report::Source::site("grounding_grid"),
+                            idle_engine::battle::report::Source::site("grounding_grid"),
                             s.clone(),
                         )
                     }),
@@ -194,7 +195,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 ally_tags: ally_tags.clone(),
                 enemy_tags: enemy_tags.clone(),
                 scene: scene.clone(),
-                setting: idle_engine::mech::report::Setting::defence(vec![]),
+                setting: idle_engine::battle::report::Setting::defence(vec![]),
                 record: false,
             });
             n += 1;

@@ -22,7 +22,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
 use idle_engine::mech::sim;
 use idle_engine::mech::state::Trace;
-use idle_engine::{mech::report::UnitSpec, mech::routes};
+use idle_engine::{battle::report::UnitSpec, mech::routes};
 use std::collections::BTreeMap;
 
 /// One hour as the probes see it at its end.
@@ -323,7 +323,7 @@ fn winnable(e: &Engine, deepest: i32, ahead: i32) -> Option<f64> {
             continue;
         }
         all += 1.0;
-        if p.outcome == Some(idle_engine::mech::report::Outcome::Victory) {
+        if p.outcome == Some(idle_engine::battle::report::Outcome::Victory) {
             win += 1.0;
         }
     }

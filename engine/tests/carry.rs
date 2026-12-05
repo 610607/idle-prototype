@@ -211,9 +211,9 @@ fn a_doctrine_reaches_the_squads_members_and_not_their_items() {
 /// 给来（同一条条令持有两份）只算一次。
 #[test]
 fn the_foes_get_what_is_given_to_the_foes_once_in_every_wave() {
-    use idle_engine::mech::battle::enemy_spec;
+    use idle_engine::battle::report::{BattleInput, BattleKind};
     use idle_engine::mech::query::SQUADS;
-    use idle_engine::mech::report::{BattleInput, BattleKind};
+    use idle_engine::mech::unit::enemy_spec;
     let mut c = chain();
     let foes_gift = data::content()
         .defs

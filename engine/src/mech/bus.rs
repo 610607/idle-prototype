@@ -10,7 +10,7 @@
 //! - 有条件式数它（`{"count": …}`，读内容时记在 `Content::counted`）的事件，这一轮的次数记在
 //!   `Cycle::done`（`rules::bus::count`）。
 //!
-//! 战斗里的事件在 `mech/listen.rs`（战斗的子模块）。
+//! 战斗里的事件在 `battle/listen.rs`（战斗的子模块）。
 
 use crate::data::content;
 use crate::data::counters;

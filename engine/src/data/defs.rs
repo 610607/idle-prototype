@@ -46,7 +46,7 @@ pub enum Orders {
 }
 
 /// 可出战：基础数值、默认指令。技能在定义的技能槽里（[`EntityDef::skills`]）。上场还是支援不写在
-/// 这里：由拼战场的一方按它从哪个容器来定（`mech::report::Deploy`）。
+/// 这里：由拼战场的一方按它从哪个容器来定（`battle::report::Deploy`）。
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FighterDef {
     pub row: Row,

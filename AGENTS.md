@@ -16,7 +16,7 @@
 
 ## 分层（docs/architecture.md）
 
-- 引擎源码分六层：本地化 `l10n` → 引擎 `kernel` → 数据 `data` → 规则 `rules` → 游戏 `mech` → 客户端 `client`，每层只用前面的层，`tests/layers.rs` 会拦。
+- 引擎源码分七层：本地化 `l10n` → 引擎 `kernel` → 数据 `data` → 规则 `rules` → 战斗 `battle` → 游戏 `mech` → 客户端 `client`，每层只用前面的层，`tests/layers.rs` 会拦。战斗层只管一场战斗（输入、规则书进，战报出），不认识局面和格子。
 - 引擎层、数据层的通用部分 `data/grammar/`（条件式、事件、动词登记表的格式）和规则层 `rules/`（事件总线、条件式的读法、动词执行表、“每隔多久”、容器的读写）不认识这个游戏，别的游戏能原样拿去用（`tests/minigame.rs` 就是一个）：这三块里不写这个游戏的内容 id、资源、属性、标签名和类型，`rules/`、`data/grammar/` 只用 `data::grammar`，不用数据层的其余部分；游戏要的东西给一个 trait 让游戏实现（量、事件、动词是游戏自己的枚举，实现 `data::grammar::Vocab`、`Kind`、`Verb`）。`tests/layers.rs` 会拦。
 - 新内容只改数据层：`content/*.json` + `locales/`，效果用句式写（什么时候、条件、对谁、做什么、代价，`data/sentence.rs`）；句式表达不了才加一种时机、条件或结果（数据层枚举 + 游戏层执行它）。
 - 游戏层没有特例：不写死内容 id（要按名字认的登记在 `data/hooks.rs`），不按 key 前缀或定义 id 判断“这是什么”，要区分就给定义加接口块或类别标签；`tests/layers.rs` 和 `tests/everything.rs` 会拦。

@@ -353,7 +353,7 @@ pub fn run_rules(state: &mut GameState) {
 | 步 | 做什么 | 动哪些文件 | 约多少行 | 能否并行 |
 |---|---|---|---|---|
 | 0 | 开工前在当时的主干上重记一次对照物（只重记，不改玩法）；之后到第 13 步都不许动 | `engine/eval/golden/`、`tests/golden/` | 0 | 先做 |
-| 1 | **存档里的类型下沉**：战斗的输入输出类型（`UnitSpec` 到 `BattleReport`，约 330 行）挪到 `mech/report.rs`；`armory::Track`、`script::Script`、`unlocks::Unlocks` 的结构体、`economy::RES_N`/`RES_KEYS` 挪进 `state.rs`；`Command` 连同 `system()` 挪到 `mech/intent.rs`。原文件留 `pub use`，外面的路径都不变 | `state` `battle` `report`(新) `armory` `script` `unlocks` `economy` `commands` `intent`(新) `query` `mod` | 约 600 | 串行 |
+| 1 | **存档里的类型下沉**：战斗的输入输出类型（`UnitSpec` 到 `BattleReport`，约 330 行）挪到 `battle/report.rs`；`armory::Track`、`script::Script`、`unlocks::Unlocks` 的结构体、`economy::RES_N`/`RES_KEYS` 挪进 `state.rs`；`Command` 连同 `system()` 挪到 `mech/intent.rs`。原文件留 `pub use`，外面的路径都不变 | `state` `battle` `report`(新) `armory` `script` `unlocks` `economy` `commands` `intent`(新) `query` `mod` | 约 600 | 串行 |
 | 2 | **编排里的小工具下沉**：`org_level` 变成 `Org::level()`；`bump_counter`、`apply_battle_counters` 挪到 `operative`；`Cycle::fielded` 挪到 `operative::fielded`。`sim` 留 `pub use` | `sim` `operative` `query` `actions` `defense` `doctrine` `economy` `routes` | 约 90 | 串行（和 1 同碰 `query`、`economy`） |
 | 3 | **操作里的小工具下沉**：`ActResult` 挪到 `mech/wiring.rs`（新，局面组）；`spend` 挪到 `cost`；`receive_item` 挪到 `mech/stash.rs`（新，规则件组） | `actions` `cost` `wiring`(新) `stash`(新) `armory` `doctrine` `medic` `tasks` `routes` `advance` `layout` `zoning` `mod` | 约 60 | 串行（和 2 同碰 `actions`、`doctrine`、`routes`） |
 | 4 | **预演并成一处**：新建 `mech/preview.rs`；`field::preview` 的路线和占格两种搬过去，守城那种改名 `field::surge` 留下；`api.rs` 的 `verdict`、`laps_ahead`、`med_short` 和三个类型搬过去；守军候选、推进预演、重放一场搬进机制层 | `field` `preview`(新) `routes` `sim`(规章里一处调用) `defense`(测试) `mod`、`client/api.rs` `client/view.rs` | 约 400 | 串行（碰 `sim`、`routes`） |
@@ -598,7 +598,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 **谁发、谁分发**：
 
-- 游戏层在事情发生的地方发事件，种类写明：`Event::new(EventKind::…)`。地图上交给 `bus::emit`（出征路上的经历先用 `bus::tally` 记在这一趟上，回城再记）；战斗里交给 `mech/listen.rs`（`battle.rs` 的子模块，单位、站位和条件都在 `Battle` 里），并说明给谁听（`Ear`）。
+- 游戏层在事情发生的地方发事件，种类写明：`Event::new(EventKind::…)`。地图上交给 `bus::emit`（出征路上的经历先用 `bus::tally` 记在这一趟上，回城再记）；战斗里交给 `battle/listen.rs`（`battle.rs` 的子模块，单位、站位和条件都在 `Battle` 里），并说明给谁听（`Ear`）。
 - 分发决定谁在听、按什么顺序、条件成立没有，条件成立的句式交回发事件的地方执行。执行还按结果的种类写在各处（伤害、挂标签、回血、转化……），等 R6 的动词登记表再收成一处。
 - 条件统一由分发检查。原来回血（回合开始、消耗回血）、爆发、命中挂标签、护盾破裂、转化这几处不看句式的条件（转化只看第一个条件），现在都看；现有内容里这些句式没有条件，或者只有原来就看的那一个，所以行为不变。两处理论上的差别（现有内容碰不到）：一个单位带几条“推到 n 层多行动一次”而 n 不同时，现在取第一条条件成立的，原来取第一条再判断；`tagged`、`enter` 的条件里“对象”现在是事情发生在的那个单位，原来是空的。
 
@@ -679,7 +679,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 游戏层登记的，战斗里 | `hp_pct`、`foes`、`wave`、`round`、`defending`、`cat`（定义的类别标签；战斗里的单位读出 0，定时句式读实体） |
 | 游戏层登记的，地图上 | `hp_pct`（`of: roster`，倒下算 0）、`tiles_owned`、`owned`、`won`、`stopped_at`、`built`、`owned_former`、`department`、`route_wins`、`surges_held`、`research_draws`、`reactions`、`reaction_kinds`、`tiles_claimed`、`hired`、`counters_won`、`customized`、`max_ring`、`max_trust`、`garrisons`、`policies`、`codex`、`archived`、`cycles`、`active`、`routes_out` |
 
-怎么读是游戏层的事：地图上的在 `mech/measure.rs` 的 `read`（一个没有兜底分支的 `match`，加一项量不写读法编译不过），战斗里的在 `mech/effects.rs` 的 `Battle::measure`。解锁、部门、编排、结局、任务、特别队员都经 `measure::holds`/`progress` 读，原来 `unlocks::progress`、`tasks::done`、`sim::special_progress` 里各自的数法删掉了。
+怎么读是游戏层的事：地图上的在 `mech/measure.rs` 的 `read`（一个没有兜底分支的 `match`，加一项量不写读法编译不过），战斗里的在 `battle/effects.rs` 的 `Battle::measure`。解锁、部门、编排、结局、任务、特别队员都经 `measure::holds`/`progress` 读，原来 `unlocks::progress`、`tasks::done`、`sim::special_progress` 里各自的数法删掉了。
 
 **“等某个事件若干次”走事件总线**：`EventKind` 加了七种玩家亲手做的事（`dispatched`、`route_set`、`claimed`、`built`、`hired`、`healed`、`equipped`），命令被接受以后由 `unlocks::played` 按命令认出来发给 `bus::emit`（认法和原来 `action_of` 一样：推进令也算派遣，空路线不算，规章代做的不算）。读内容时把所有地图条件里的 `count` 收成订阅（`Content::counted`）；`bus::emit` 对订阅了的种类在 `Cycle::done`（事件种类 → 次数，每一轮清零）加一。所以没有条件数的事不再记（原来八种动作全记）；`Cycle::done` 不在局面数据里，对照轨迹不受影响。`EventKind::experience()` 改成只认七种经历，新加 `on_map()`（经历 + 玩家的事，`count` 只许数这些）。`tests/events.rs` 的 `EMITTERS` 多了这七种的发出点（这是登记表不是豁免清单；`UPWARD`、`CLIENT_RUNS`、`WHEN_ALLOWED`、`layers.rs`、`everything.rs` 的清单都没变长）。
 
@@ -747,7 +747,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 - `VERBS`：一行一个动词，名字、是通用的还是游戏层登记的、触发时执行还是常驻被读。下标就是 `Outcome::verb()`。
 - `Outcome`：一个动词一个变体，serde 按 `verb` 认名字（`deny_unknown_fields`，多写、少写参数都报错）；`Outcome::problems` 再查参数的搭配（比如 `add` 的 `tag` 只跟 `q: stacks`，`n` 和 `bp`+`of` 二选一，量必须是能写的），句式反序列化时逐步跑，读内容时就报出来。没有的动词名 serde 直接拒。
-- 执行函数在机制层：战斗里是 `mech/verbs.rs`（`battle` 的子模块，归“规则件”组）的 `RUN`，和 `VERBS` 同样下标的函数指针表，读内容时动词已经是枚举，所以执行是 `RUN[o.verb()]`，热循环里不查名字。测试拦着：登记表的名字和变体一一对上、每个“触发时执行”的动词在 `RUN` 里有函数（`leave` 由调度做、`swap` 在地图上 `mech/timed.rs`）。
+- 执行函数在机制层：战斗里是 `battle/verbs.rs`（`battle` 的子模块，归“规则件”组）的 `RUN`，和 `VERBS` 同样下标的函数指针表，读内容时动词已经是枚举，所以执行是 `RUN[o.verb()]`，热循环里不查名字。测试拦着：登记表的名字和变体一一对上、每个“触发时执行”的动词在 `RUN` 里有函数（`leave` 由调度做、`swap` 在地图上 `mech/timed.rs`）。
 - 修正（`modify` 的 `what`：`Modifier`）和开关（`switch` 的 `rule`：`Switch`）也是两张封闭清单，由用到它的规则读（`Battle::standing`、`Unit::switch`、`sentence::modified`、`sentence::marked`）。
 
 | 通用动词 | 参数 | 意思 |
@@ -793,7 +793,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 内部的数据类型也是这张表：`sentence::Outcome` 就是 `verb::Outcome`（一个动词一个变体，不再有翻译前后两份），评估工具、本局套路、属性管线这些按结果分析句式的地方直接按动词认（`Outcome::Add { q: Qty::Stacks, .. }` 等）。`MapMark` 并进了 `Switch`（`reveal_bonus` 是修正），`Switch::Grounding` 没有了。
 
-**执行收成一处**：战斗里每个动词一个函数（`mech/verbs.rs`），发事件的地方只建场合（`Cx`：哪种场合 `Mode`、谁出手、主对象、事件的数、原因和深度）、交出句式、读回结果拼日志。原来按种类写在 `effects.rs` 各处的执行都搬过去了：主动技能（对本方、进攻）、反应技能、反应表的一行、入场挂标签（单位自己的和场合给的）、命中时挂到对象身上、被挂标签时回能量、护盾破裂反伤、一方的标签转化、推到几层再动一次、接地。同一个动词在不同场合措辞不同（`battle.support.*`、`battle.react.*`、`battle.tag_reaction.*`……）、对象怎么找不同，都写在动词自己的函数里，和原来逐字一样。
+**执行收成一处**：战斗里每个动词一个函数（`battle/verbs.rs`），发事件的地方只建场合（`Cx`：哪种场合 `Mode`、谁出手、主对象、事件的数、原因和深度）、交出句式、读回结果拼日志。原来按种类写在 `effects.rs` 各处的执行都搬过去了：主动技能（对本方、进攻）、反应技能、反应表的一行、入场挂标签（单位自己的和场合给的）、命中时挂到对象身上、被挂标签时回能量、护盾破裂反伤、一方的标签转化、推到几层再动一次、接地。同一个动词在不同场合措辞不同（`battle.support.*`、`battle.react.*`、`battle.tag_reaction.*`……）、对象怎么找不同，都写在动词自己的函数里，和原来逐字一样。
 
 没有一条一条执行的几处（写在 `Battle::gather` 的说明里）：回合开始的再生、消耗回血、消耗爆裂是**发事件的地方把听到的几条加起来做一次**（两个再生来源是一次治疗、一行日志），这是游戏的合成规则，逐条执行会改日志；它们按动词读数（`heal`/`hurt` 加 `per`），不再按旧结果的种类。常驻的修正和开关本来就不执行。
 
@@ -888,9 +888,9 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 | | 通用的一半（`data::grammar`、`rules`） | 这个游戏登记的一半 | “漏写”怎么拦 |
 |---|---|---|---|
-| 量 | 条件式的写法（`read`/`count`/`event`、`all`/`any`/`not`、四种比较、参数 `of`/`tag`/`tile`/`id`）、组合、比较、进度、`count` 的读法（`rules::cond`） | `Qty` 的清单和参数规矩（`Vocab::read_problems`）、每个量怎么读（`mech/measure.rs` 的 `read`、`mech/effects.rs` 的 `Battle::measure`） | 不变：`read` 是没有兜底的 `match`，加一个量不写读法编译不过 |
+| 量 | 条件式的写法（`read`/`count`/`event`、`all`/`any`/`not`、四种比较、参数 `of`/`tag`/`tile`/`id`）、组合、比较、进度、`count` 的读法（`rules::cond`） | `Qty` 的清单和参数规矩（`Vocab::read_problems`）、每个量怎么读（`mech/measure.rs` 的 `read`、`battle/effects.rs` 的 `Battle::measure`） | 不变：`read` 是没有兜底的 `match`，加一个量不写读法编译不过 |
 | 事件 | `Event<V, U>` 的结构（种类、在谁身上、谁引起、标签、量、多少）、订阅表、按顺序分发、这一轮的计数 | `EventKind` 的清单（实现 `Kind`），谁发、在哪发（`tests/events.rs` 的 `EMITTERS`） | 订阅表的格子数是 `Kind::Slots`（这个游戏是 `[u16; EventKind::N + 2]`，长度写在类型里）；格子数和种类数对不上时 `Subs::build` 第一次建表就断言失败（启动时校验，原来是编译期的定长数组）；发出点照旧由 `tests/events.rs` 查 |
-| 动词 | 登记表一行的格式（`VerbSpec`：名字、通用还是游戏独有、触发时执行还是常驻）、动词的接口（`Verb`：第几行）、按下标执行（`rules::verb::perform`）、执行表和登记表对得上（`mismatches`） | `Outcome` 和 `VERBS`（实现 `Verb`），每个动词的执行函数（`mech/verbs.rs` 的 `RUN`） | 不变：`Outcome::verb` 没有兜底；`RUN` 的类型是 `[Option<Run>; VERBS.len()]`，长度不对编译不过；哪个该有函数由测试按登记表查（改用 `rules::verb::mismatches`） |
+| 动词 | 登记表一行的格式（`VerbSpec`：名字、通用还是游戏独有、触发时执行还是常驻）、动词的接口（`Verb`：第几行）、按下标执行（`rules::verb::perform`）、执行表和登记表对得上（`mismatches`） | `Outcome` 和 `VERBS`（实现 `Verb`），每个动词的执行函数（`battle/verbs.rs` 的 `RUN`） | 不变：`Outcome::verb` 没有兜底；`RUN` 的类型是 `[Option<Run>; VERBS.len()]`，长度不对编译不过；哪个该有函数由测试按登记表查（改用 `rules::verb::mismatches`） |
 | 容器 | 位置空不空（形状：一袋、槽、前后排）、放、交换、找第一对换得成的 | 每种容器收什么（`mech/query.rs` 的 `takes`，看定义的接口块） | 不变 |
 | 定时 | 哪些定义放在局面上、下一刻、这一刻轮到谁 | “每隔多久”的句式做什么（`swap`） | 不变 |
 

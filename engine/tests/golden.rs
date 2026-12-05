@@ -12,13 +12,13 @@
 //! (attributes, doctrines, armory, facilities, militia) is under the digest too. Everything that
 //! reaches into the state's shape is in the helpers of the first section: when the shape changes,
 //! those are the only places to adapt, and the digests say whether the battles stayed the same.
+use idle_engine::battle;
+use idle_engine::battle::report::{BattleInput, BattleKind, BattleReport, Outcome, UnitSpec};
 use idle_engine::data::board;
 use idle_engine::data::sentence::of_gambit;
 use idle_engine::data::{balance, content, Act, Cond, Gambit, Target};
 use idle_engine::kernel::hash::fnv64;
 use idle_engine::kernel::rng::Rng;
-use idle_engine::mech::battle;
-use idle_engine::mech::report::{BattleInput, BattleKind, BattleReport, Outcome, UnitSpec};
 use idle_engine::mech::state::Track;
 use idle_engine::mech::state::{GameState, SpecialKind, Terrain};
 use idle_engine::mech::unit;

@@ -8,9 +8,9 @@
 #[allow(dead_code)]
 use evalkit::synergy;
 
+use idle_engine::battle::report::UnitSpec;
 use idle_engine::data::sentence::{Sentence, Switch, When};
 use idle_engine::data::Tag;
-use idle_engine::mech::report::UnitSpec;
 use idle_engine::mech::unit;
 use synergy::*;
 

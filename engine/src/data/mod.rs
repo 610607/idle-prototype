@@ -2292,7 +2292,7 @@ impl Content {
         self.rows(Occasion::Target)
             .filter_map(|r| Some((r, r.in_battle()?)))
     }
-    /// 同一目标身上那个场合的行号，按表里的先后（战斗的规则书 `mech::battle::Book` 拿它）。
+    /// 同一目标身上那个场合的行号，按表里的先后（战斗的规则书 `battle::Book` 拿它）。
     pub fn target_rows(&self) -> &[u16] {
         &self.reaction_index.by_occasion[Occasion::Target.idx()]
     }

@@ -53,7 +53,7 @@
 | 工坊造拖架和破盾器 | 三、四 | 有（`workshop.crafts`），靠 `craft` 解锁 | 现成 | `facilities.json`；教学关现在 `tide_held` 才给 `craft`，和新方案的时刻对得上 |
 | 塔（瞭望点）装拖架、摆进小队、原位留着 | 三 | 有（标签流第 5 步） | 现成 | #98；`Cycle::marches`、`State::home` |
 | 塔随队时给全队的东西 | 四 | **没有**：瞭望点守城时给的是“开打时给敌人一层标记”（`defence`，带 `defending` 条件）和“警戒”范围标签；随队时两样都不生效，只剩它自己的攻击和 `mark_follow_up` | 补通用件 + 待定 D2 | `facilities.json` 的 `watchtower`；方案默认“同一条给出，换了接受的一方” |
-| 敌人的族、护盾、战报诊断 | 四 | 有（玻璃一族、`blocked` 诊断） | 现成 | `enemies.json` 的 `kin: glass`；`mech/report.rs` |
+| 敌人的族、护盾、战报诊断 | 四 | 有（玻璃一族、`blocked` 诊断） | 现成 | `enemies.json` 的 `kin: glass`；`battle/report.rs` |
 | 核心的独有规则 | 四 | 有 | 现成 | `refraction_heart.effects` |
 | 收束：带走一人 | 四 | 有 | 现成 | `Command::Carry`、`sim::collapse` |
 | 收束：带走一物 | 四 | 有，就是“封存”（2 个位）；章末面板已经列出封存的东西；拖架、破盾器没有稀有度限制，可以封存 | 现成；章末面板要把“挑一件”放到眼前 | `stash::seal`；`web/src/ui/Panels.tsx` 的 `chapter_end`；#10 是同一件事的界面 |

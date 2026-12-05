@@ -4,16 +4,16 @@
 //! may panic, whatever the thing is (an operative's class, an enemy, a militia unit, a building
 //! that only supports).
 
+use idle_engine::battle;
+use idle_engine::battle::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
 use idle_engine::data::defs::cat;
 use idle_engine::mech::attrs::Scene;
-use idle_engine::mech::battle;
 use idle_engine::mech::defense;
 use idle_engine::mech::economy;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
-use idle_engine::mech::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::state::Terrain;
 
 const T0: i64 = 1_760_000_000;
@@ -31,7 +31,7 @@ fn fight(allies: Vec<UnitSpec>, foes: Vec<UnitSpec>, defense: bool) -> u32 {
         enemy_tags: vec![],
         scene: vec![],
         setting: if defense {
-            idle_engine::mech::report::Setting::defence(vec![])
+            idle_engine::battle::report::Setting::defence(vec![])
         } else {
             Default::default()
         },
@@ -83,11 +83,15 @@ fn fight_everything() {
                 if support {
                     ours.push(defense::militia_unit(4, 0));
                 }
-                fought += fight(ours, vec![battle::enemy_spec(enemy, 1, 10_000)], defending);
+                fought += fight(
+                    ours,
+                    vec![idle_engine::mech::unit::enemy_spec(enemy, 1, 10_000)],
+                    defending,
+                );
                 // On the other side, whatever it is.
                 let mut theirs = vec![unit(id, support)];
                 if support {
-                    theirs.push(battle::enemy_spec(enemy, 1, 10_000));
+                    theirs.push(idle_engine::mech::unit::enemy_spec(enemy, 1, 10_000));
                 }
                 fought += fight(vec![defense::militia_unit(4, 0)], theirs, defending);
             }

@@ -4,7 +4,7 @@
 //! 句式：时机、条件、对象、做什么（`do`，一串动词，`data::verb`）、代价。每一段是一张封闭的
 //! 清单。内容文件里直接这样写（`skills.json`、`traits.json`、`doctrines.json`、
 //! `reactions.json`、`facilities.json` 的 `defence` 和 `fixture`、`world.json` 的装备和政策），
-//! 战斗（`mech/battle.rs` 调度、`mech/effects.rs` 发事件、`mech/verbs.rs` 执行动词）读的就是它。
+//! 战斗（`battle/mod.rs` 调度、`battle/effects.rs` 发事件、`battle/verbs.rs` 执行动词）读的就是它。
 //!
 //! 战术规则有两种写法：玩家编辑、职业默认用的两条件写法（`Gambit`），和存下来、战斗里用的
 //! 指令（[`Order`]）；这里负责互相翻译。
@@ -94,7 +94,7 @@ pub enum Check {
     /// 对象的定义带这个类别标签（`data::defs::cat` 或内容自己起的）。局面里的实体才有类别，
     /// 战斗里的单位不认。
     Kind { cat: String },
-    /// 别的条件式，逐项按量的登记表读（`mech/effects.rs`、`mech/timed.rs`）。
+    /// 别的条件式，逐项按量的登记表读（`battle/effects.rs`、`mech/timed.rs`）。
     General(Condition),
 }
 

@@ -11,10 +11,10 @@
 
 use serde::Serialize;
 
+use crate::battle;
+use crate::battle::report::{BattleReport, Side, UnitSpec};
 use crate::data::board;
 use crate::data::sentence::Sentence;
-use crate::mech::battle;
-use crate::mech::report::{BattleReport, Side, UnitSpec};
 use crate::mech::routes;
 use crate::mech::routine::{self, Lack, MarkKind, Spot, Unmet};
 use crate::mech::state::GameState;

@@ -462,7 +462,7 @@ fn print_fight(r: &serde_json::Value) {
             e["text"].as_str().unwrap_or_default()
         );
     }
-    let outcome: Option<idle_engine::mech::report::Outcome> =
+    let outcome: Option<idle_engine::battle::report::Outcome> =
         serde_json::from_value(r["outcome"].clone()).ok();
     println!(
         "{}",

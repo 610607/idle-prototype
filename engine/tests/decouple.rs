@@ -22,9 +22,7 @@ const GROUPS: &[(&str, &[&str])] = &[
     (
         "局面",
         // `carry`：一个实体实际带着什么（沿容器链现算），容器收不收东西（`query::takes`）要读它。
-        &[
-            "state", "query", "carry", "pace", "report", "intent", "wiring",
-        ],
+        &["state", "query", "carry", "pace", "intent", "wiring"],
     ),
     // 这个游戏的规则件，不认识任何“系统”：属性、战斗、队员、价格、难度、领地查询、计分、地图生成、
     // 定时句式、事件总线。R8 起不认识任何游戏的那一半（订阅表和分发、条件式的读法、动词执行表、
@@ -33,8 +31,6 @@ const GROUPS: &[(&str, &[&str])] = &[
         "游戏件",
         &[
             "attrs",
-            "battle",
-            "effects",
             "operative",
             // 从定义造战斗单位，按接口块分派（5a）。
             "unit",
@@ -47,13 +43,9 @@ const GROUPS: &[(&str, &[&str])] = &[
             "mapgen",
             "timed",
             "stash",
-            // 事件总线（R4）：地图上的分发；战斗里的分发（`battle` 的子模块）。订阅表和按顺序分发在
-            // 规则层（`rules::bus`）。
+            // 事件总线（R4）：地图上的分发。战斗里的分发在战斗层（`src/battle/listen.rs`），订阅表
+            // 和按顺序分发在规则层（`rules::bus`）。
             "bus",
-            "listen",
-            // 动词在战斗里的执行（R6，`battle` 的子模块；按下标取函数在 `rules::verb`）。
-            "verbs",
-            "audit",
         ],
     ),
     // 城市经营。

@@ -1,6 +1,7 @@
 //! The engine's whole surface for clients: JSON strings in, JSON strings out. Both the wasm
 //! bindings and (later) UniFFI wrap this one type, so web and iOS can't drift apart.
 
+use crate::battle::report::BattleReport;
 use crate::client::refs;
 use crate::client::view::{self, TideView};
 use crate::data::board;
@@ -11,7 +12,6 @@ use crate::mech::field;
 use crate::mech::outlook;
 use crate::mech::preview;
 use crate::mech::query::Post;
-use crate::mech::report::BattleReport;
 use crate::mech::sim;
 use crate::mech::state::{GameState, Phase, TideEntry};
 use crate::mech::{commands, intent::Command};
@@ -94,7 +94,7 @@ pub struct RouteStep {
     /// 引用：格子。
     pub tile_ref: crate::client::refs::Ref,
     pub fought: bool,
-    pub outcome: Option<crate::mech::report::Outcome>,
+    pub outcome: Option<crate::battle::report::Outcome>,
     pub rounds: u32,
     /// The party's health after this tile, percent (整圈连算: wounds carry on); absent for the
     /// tiles the squad never reaches.
@@ -156,9 +156,9 @@ impl Diagnosis {
     pub fn of(
         state: &crate::mech::state::GameState,
         tile: u16,
-        trouble: &crate::mech::report::Trouble,
+        trouble: &crate::battle::report::Trouble,
     ) -> Self {
-        use crate::mech::report::Trouble;
+        use crate::battle::report::Trouble;
         let said = board::said(tile);
         let (kind, tag, pct, n, body) = match trouble {
             Trouble::Blocked { tag, bp } => (
@@ -288,7 +288,7 @@ pub struct SortiePreview {
     pub route: Vec<u16>,
     /// Every tile of the route with what happens there on the first trip.
     pub steps: Vec<RouteStep>,
-    pub outcome: Option<crate::mech::report::Outcome>,
+    pub outcome: Option<crate::battle::report::Outcome>,
     pub minutes: i64,
     /// The duration in seconds, on a fixed map only (its pace counts in seconds).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -392,7 +392,7 @@ pub fn trip_diagnosis(
     let lost = trip
         .results
         .iter()
-        .find(|r| r.outcome != crate::mech::report::Outcome::Victory && r.trouble.is_some());
+        .find(|r| r.outcome != crate::battle::report::Outcome::Victory && r.trouble.is_some());
     lost.or_else(|| trip.results.iter().find(|r| r.trouble.is_some()))
         .and_then(|r| r.trouble.as_ref().map(|x| Diagnosis::of(state, r.tile, x)))
 }

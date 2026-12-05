@@ -42,9 +42,9 @@ const RULES = [
   // 评估工具和评估数据（参考轨迹、价格、目标）：测试 + 参考轨迹 + 教学关评估。有意改玩法时在分支里重记
   // 参考轨迹（engine/eval/golden/），这一条就会挑上评估。
   [/^engine\/(evalkit|eval)\//, ['engine', 'eval'], '评估工具和评估数据'],
-  // 引擎源码，按层（l10n → kernel → data → rules → mech → client）。
+  // 引擎源码，按层（l10n → kernel → data → rules → battle → mech → client）。
   [/^engine\/src\/(l10n|kernel|rules|data\/grammar)\//, ['engine'], '引擎的通用层（l10n、kernel、rules、data/grammar）'],
-  [/^engine\/src\/(data|mech)\//, ['engine'], '数据层和游戏层的代码'],
+  [/^engine\/src\/(data|battle|mech)\//, ['engine'], '数据层、战斗层和游戏层的代码'],
   [/^engine\/src\/client\/textui(\.rs|\/)/, ['engine'], '文字版'],
   // 客户端层的其余部分（视图、门面、wasm 绑定）是网页读的接口：另编快档 WebAssembly、跑网页检查。
   [/^engine\/src\/client\//, ['engine', 'wasm', 'web'], '客户端层（网页读的视图和绑定）'],
