@@ -228,7 +228,7 @@ pub struct HealStep {
 /// The heal preview for `h`: the steps of `heal_step_pct` of max HP, the full heal, and the most
 /// HP the medicine in stock pays for.
 pub fn heal_plan(state: &GameState, h: &Health) -> HealPlan {
-    let have = state.cycle.resources[Res::with(ResRole::Healing)];
+    let have = crate::mech::ledger::read(&state.cycle, Res::with(ResRole::Healing));
     let step = (h.max as i64 * balance().heal_step_pct.max(1) as i64 / 100).max(1) as i32;
     let mut steps = Vec::new();
     let mut hp = h.hp - h.hp % step + step;
@@ -278,7 +278,7 @@ pub fn heal(
         return Err(t!("err.heal.not_more"));
     }
     let healing = Res::with(ResRole::Healing);
-    let have = state.cycle.resources[healing];
+    let have = crate::mech::ledger::read(&state.cycle, healing);
     let from = if h.down { h.max } else { h.max - h.hp };
     let mut to = h.max - target;
     if heal_cost(h.max, from, to) > have {
@@ -298,7 +298,7 @@ pub fn heal(
         to = lo;
     }
     let cost = heal_cost(h.max, from, to);
-    state.cycle.resources[healing] -= cost;
+    crate::mech::ledger::debit(state, healing, cost);
     set_record(
         state,
         id,
@@ -349,7 +349,7 @@ pub fn heal_all(state: &mut GameState, squad: Option<u32>) -> Result<(usize, i64
     }
     let (mut n, mut spent) = (0, 0);
     for id in order {
-        if state.cycle.resources[Res::with(ResRole::Healing)] < 1 {
+        if crate::mech::ledger::read(&state.cycle, Res::with(ResRole::Healing)) < 1 {
             break;
         }
         if let Ok(cost) = heal(state, id, None, false) {
@@ -623,7 +623,9 @@ pub fn med_line(state: &mut GameState) {
             continue;
         }
         let cost = cost_to(&h, h.max);
-        if state.cycle.resources[Res::with(ResRole::Healing)] - cost < line.reserve {
+        if crate::mech::ledger::read(&state.cycle, Res::with(ResRole::Healing)) - cost
+            < line.reserve
+        {
             if !state.cycle.med_short {
                 state.cycle.med_short = true;
                 let name = state

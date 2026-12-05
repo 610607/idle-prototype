@@ -936,3 +936,53 @@ fn mechanics_numbers_only_go_down() {
         lower.join("\n")
     );
 }
+
+/// 单向记账（#273 第二节，#275）：资源余额和余数只在账本里读写（`src/mech/ledger.rs`）。别处
+/// 读用 `ledger::balance` / `read` / `covers`，写用 `credit`、`try_debit`、`open` 这些，所以以后
+/// 换结算方式（#275 第 4 步）只动账本一个文件。查 `src/` 下所有非测试代码里以局面为接收者的
+/// `.resources`、`.carry`（`MapDef::resources` 这类别的结构的同名字段不算）。
+#[test]
+fn resources_go_through_the_ledger() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    const CYCLE: [&str; 3] = [".cycle", "cy", "cycle"];
+    let mut fs = Vec::new();
+    files(&root.join("src"), &mut fs);
+    fs.sort();
+    let mut bad = Vec::new();
+    for f in fs {
+        let rel = f.strip_prefix(root).unwrap().display().to_string();
+        if rel == "src/mech/ledger.rs" {
+            continue;
+        }
+        let text = std::fs::read_to_string(&f).unwrap();
+        let mut joined = String::new();
+        for line in body(&text).lines() {
+            joined.push_str(code(line).trim());
+        }
+        for field in ["resources", "carry"] {
+            for before in accesses(&joined, field) {
+                let on_cycle = CYCLE.iter().any(|r| {
+                    before.ends_with(*r)
+                        && (r.starts_with('.')
+                            || !before[..before.len() - r.len()].ends_with(ident))
+                });
+                if on_cycle {
+                    let tail: String = before
+                        .chars()
+                        .rev()
+                        .take(40)
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .collect();
+                    bad.push(format!("{rel}: …{tail}.{field}"));
+                }
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "资源余额只能经账本（mech::ledger）读写:\n{}",
+        bad.join("\n")
+    );
+}

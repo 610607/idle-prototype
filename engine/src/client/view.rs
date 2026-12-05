@@ -794,7 +794,7 @@ fn building_level(state: &GameState, i: u16) -> Option<BuildingLevelView> {
     Some(BuildingLevelView {
         level,
         max: up.costs.len() as i32 + 1,
-        affordable: matches!(&step, Step::Ready(c) if cy.resources.covers(c)),
+        affordable: matches!(&step, Step::Ready(c) if crate::mech::ledger::balance(cy).covers(c)),
         needs_tier: match step {
             Step::NeedsTier(n) => Some(n),
             _ => None,
@@ -1646,7 +1646,8 @@ pub fn research_view(state: &GameState) -> ResearchView {
         step: balance().research_step,
         reroll_cost: crate::mech::doctrine::reroll_cost(state),
         reroll_ok: active && crate::mech::doctrine::can_reroll(state).is_ok(),
-        affordable: active && cy.resources[Res::with(ResRole::Research)] >= cost,
+        affordable: active
+            && crate::mech::ledger::balance(cy)[Res::with(ResRole::Research)] >= cost,
         left: if active {
             crate::mech::doctrine::pool(state).len()
         } else {
@@ -1736,7 +1737,9 @@ pub fn armory_view(state: &GameState) -> Vec<ArmoryView> {
                 max: d.max,
                 every: d.every,
                 next: kind.to_string(),
-                affordable: active && kind != "maxed" && cy.resources.covers(&cost),
+                affordable: active
+                    && kind != "maxed"
+                    && crate::mech::ledger::balance(cy).covers(&cost),
                 cost,
                 hp_pct: (hp - 10_000) / 100,
                 atk_pct: (atk - 10_000) / 100,
@@ -2391,7 +2394,7 @@ fn crafts_view(state: &GameState) -> CraftsView {
                 item: item_view(&x.item),
                 facility_ref: refs::of(RefKind::Facility, &f.id),
                 cost: x.cost.clone(),
-                affordable: state.cycle.resources.covers(&x.cost),
+                affordable: crate::mech::ledger::balance(&state.cycle).covers(&x.cost),
             });
         }
     }
@@ -3076,11 +3079,11 @@ pub fn build(
                 profession: f.profession.clone(),
                 jobs: f.jobs,
                 power: f.power,
-                affordable: cy.resources.covers(&price),
+                affordable: crate::mech::ledger::balance(cy).covers(&price),
                 cost: price,
                 built: crate::mech::cost::built(cy, &f.id),
                 desc: f.desc.clone(),
-                visible: cy.resources.half_covers(&f.cost),
+                visible: crate::mech::ledger::balance(cy).half_covers(&f.cost),
                 defend: crate::mech::reactions::rows(cy, crate::data::Occasion::Defend)
                     .filter(|r| match &r.row {
                         crate::data::ReactionRow::Defend(p) => {
@@ -3277,7 +3280,7 @@ pub fn build(
         matters.push(Matter::new(Mk::Research, t!("view.pending.research_pick")));
     } else {
         let cost = crate::mech::doctrine::research_cost(state);
-        if cy.resources[Res::with(ResRole::Research)] >= cost
+        if crate::mech::ledger::balance(cy)[Res::with(ResRole::Research)] >= cost
             && !crate::mech::doctrine::pool(state).is_empty()
         {
             matters.push(Matter::new(
@@ -3410,7 +3413,7 @@ pub fn build(
             .modifier(&cy.modifier)
             .map(|m| refs::of(RefKind::Modifier, &m.id)),
         previews,
-        resources: cy.resources.clone(),
+        resources: crate::mech::ledger::balance(cy).clone(),
         storage_cap: crate::mech::economy::storage_cap(cy),
         income,
         power: Gated::new(open(System::Power), || {

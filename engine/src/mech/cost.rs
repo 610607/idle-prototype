@@ -123,10 +123,9 @@ pub fn build_price(state: &GameState, facility: &str) -> Option<Resources> {
 
 /// Pay `cost` out of the cycle's resources, or refuse when they do not cover it.
 pub fn spend(state: &mut GameState, cost: &Resources) -> ActResult {
-    if !state.cycle.resources.covers(cost) {
+    if !crate::mech::ledger::try_debit(state, cost) {
         return Err(t!("err.not_enough_materials"));
     }
-    state.cycle.resources.sub(cost);
     Ok(())
 }
 
@@ -160,12 +159,13 @@ fn describe_shortfall(shortfall: &Resources) -> Option<String> {
 
 /// Pay for a tile action, listing every missing resource if payment is refused.
 pub fn spend_with_shortfall(state: &mut GameState, cost: &Resources) -> ActResult {
-    let missing = shortfall(&state.cycle.resources, cost);
+    let missing = shortfall(crate::mech::ledger::balance(&state.cycle), cost);
     if let Some(reason) = describe_shortfall(&missing) {
         state.command_shortfall = Some(missing);
         return Err(reason);
     }
-    state.cycle.resources.sub(cost);
+    let paid = crate::mech::ledger::try_debit(state, cost);
+    debug_assert!(paid, "no shortfall, so it covers");
     Ok(())
 }
 

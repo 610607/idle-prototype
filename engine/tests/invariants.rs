@@ -11,6 +11,7 @@
 //! 10. 引擎接着算的潮汐表（没下命令、只过了时间）等于重新预报的。
 //! 11. 记不记战报，边境随便一格来潮的这一仗打出来一样（#52）。
 //! 12. 出击预演说能不能下，和真下这一单一致（#51）。
+//! 13. 每小时产出没有负数（单向记账，#273 第 2.7 节；见 `structure`）。
 //!
 //! 步数和种子数用环境变量放大：`INV_SEEDS`、`INV_STEPS`、`INV_SCENE_SEEDS`、`INV_SCENE_STEPS`（默认很小，
 //! 跑 `cargo test` 不拖慢）。整套（`scripts/check.sh all`，每日整套跑它）把场景的步数放到 12（#230）。
@@ -80,6 +81,12 @@ fn structure(e: &Engine, at: &str) {
     for r in Res::all() {
         assert!(cy.resources[r] >= 0, "资源 {r:?} 为负：{at}");
     }
+    // 13. 持续速率不为负（#273 第 2.7 节：账本里的净速率 ≥ 0，余额永远不会被速率扣到负）。
+    let income = &economy::calc(&e.state).income;
+    assert!(
+        income.iter().all(|v| *v >= 0),
+        "每小时产出有负数 {income:?}：{at}"
+    );
 }
 
 /// 11. 随便挑一格边境，来潮的这一仗，记战报和不记战报打出来的（除了战报本身）一样（#52：预报不记

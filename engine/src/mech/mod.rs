@@ -15,6 +15,7 @@ pub mod field;
 pub mod impact;
 pub mod intent;
 pub mod layout;
+pub mod ledger;
 pub mod mapgen;
 pub mod measure;
 pub mod medic;

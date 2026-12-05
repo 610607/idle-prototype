@@ -33,11 +33,7 @@ pub fn command(
 pub fn auto_claim(state: &mut GameState) {
     for tile in world::claimable_tiles(state) {
         // Claims cost (`mech::cost`): nothing to weigh while the next one is unaffordable.
-        if !state
-            .cycle
-            .resources
-            .covers(&crate::mech::cost::claim_price(state))
-        {
+        if !crate::mech::ledger::covers(&state.cycle, &crate::mech::cost::claim_price(state)) {
             break;
         }
         // A 飞地 (no ground of ours next to it) is the player's call, never the rule's.

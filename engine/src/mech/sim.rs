@@ -154,12 +154,12 @@ pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
     cy.started_at = state.time;
     cy.set_tiles(g.tiles, &g.owned);
     cy.set_districts(g.districts, &g.zones);
-    cy.resources = b.start_resources.clone();
     let perks = &b.org_perks;
+    let mut start = b.start_resources.clone();
     if level >= perks.start_bonus {
-        cy.resources
-            .add(&b.start_resources.map(|v| v * perks.start_bonus_bp / 10_000));
+        start.add(&b.start_resources.map(|v| v * perks.start_bonus_bp / 10_000));
     }
+    crate::mech::ledger::open(cy, start);
     // 快反规章: the first ring starts fully held.
     if level >= perks.rapid_response {
         for i in 0..board::tiles() as u16 {
@@ -251,7 +251,7 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     cy.started_at = state.time;
     cy.set_tiles(g.tiles, &g.owned);
     cy.set_districts(g.districts, &g.zones);
-    cy.resources = m.resources.clone();
+    crate::mech::ledger::open(cy, m.resources.clone());
     // A small map keeps a small medicine stock: its 用药线 starts with a reserve to match.
     if let Some(r) = m.med_reserve {
         state.org.med_line.reserve = r;

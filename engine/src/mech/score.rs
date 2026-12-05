@@ -74,7 +74,7 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         .values()
         .map(|t| t.level as i64 * w.armory_level + t.breaks as i64 * w.armory_break)
         .sum();
-    let r = &cy.resources;
+    let r = crate::mech::ledger::balance(cy);
     let d = &w.stock_div;
     // A resource without a divisor does not count.
     let stock = r

@@ -38,8 +38,6 @@ pub enum Qty {
     Stacks,
     /// 身上有几张反应牌（几种反应留下的，牌不叠层）。战斗里，`of` 同上。
     Cards,
-    /// 资源存量（`id` 是 `resources.json` 的 id）。
-    Res,
     /// 经历计数（`id` 是计数的名字，`counters.json` 或标签定义的 `received_counter`），
     /// `of: roster`：花名册里的人。
     Counter,
@@ -176,7 +174,6 @@ impl Qty {
                 &[Own, Target, Allies, Foes, SameColumn, Adjacent, Roster],
             ),
             Qty::Cards => (B, P::None, UNITS),
-            Qty::Res => (M, P::Id, &[]),
             Qty::Counter => (M, P::Id, &[Roster]),
             Qty::HpPct => (
                 BM,
