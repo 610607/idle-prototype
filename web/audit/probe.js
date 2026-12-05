@@ -814,6 +814,8 @@
       const seen = new Set();
       const out = [];
       for (const e of document.querySelectorAll('[data-term]')) {
+        // 放在 inert 里的元件只看不点（比如战况条：点整条打开战报），和可点元素的清单一样跳过。
+        if (e.closest('[inert]')) continue;
         const p = visiblePart(e);
         if (!p || !shown(e)) continue;
         const open = e.dataset.open || 'card';

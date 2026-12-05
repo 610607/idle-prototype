@@ -5,9 +5,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
-import type { MatterView, PendingView, Resources, SquadView, View } from '../types';
+import type { MatterView, PendingView, Resources, SnapUnit, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
-import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
@@ -15,7 +15,9 @@ import { ChapterEndLine, HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panel
 import { useLayer } from './layers';
 import { usePrimaryShown } from './primary';
 import { TilePanel, TileTagsBrief } from './TileSheet';
-import { cardRef, opRef, PassById, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
+import { cardRef, heldTags, opRef, PassById, RefChip, resRef, Said, shieldLike, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
+import { clock, liveFight } from './Fight';
+import { reactionRows } from './Floats';
 import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
 import type { NavItem } from './App';
 
@@ -628,11 +630,96 @@ function saveHintFolded(folded: boolean) {
   }
 }
 
-/** One line for what the squads are doing; a tap opens the squads. */
-function ActivityLine() {
+/** 底栏的小队那一条，和打仗时它展开成的战况条：在打仗的小队换成战况条（两边每个单位的血、
+ *  护盾、标签，和这一下打了什么，即战报日志那一行），别的小队照旧留在那一条里。战况条跟地图
+ *  回放同一张时间表，每落地一条日志才重画一次，不逐帧；点它打开这一仗的战报，停在同一条。 */
+function SquadLines() {
+  const { game, view, open } = useCtx();
+  const rows = reactionRows(useGlossary());
+  const [, tick] = useState(0);
+  const lives = view.squads.map((s, i) => ({ s, i, ...liveFight(game, view, s, rows) }));
+  const wake = Math.min(...lives.map((l) => l.wake));
+  useEffect(() => {
+    if (wake === Infinity) return;
+    const ms = Math.max(30, (wake - clock(game)) * 1000 + 10);
+    const id = window.setTimeout(() => tick((x) => x + 1), Math.min(ms, 60_000));
+    return () => window.clearTimeout(id);
+  });
+  const fights = lives.filter((l) => l.live);
+  const skip = new Set(fights.map((l) => l.s.id));
+  return (
+    <>
+      {skip.size < view.squads.length ? <ActivityLine skip={skip} /> : null}
+      {fights.map(({ s, i, live }) => {
+        const { tile, report, entry } = live!;
+        const log = report.log;
+        const at = Math.max(0, entry);
+        let snap: SnapUnit[] | undefined;
+        for (let k = at; k >= 0 && !snap; k--) if (log[k]?.snap?.length) snap = log[k]!.snap;
+        snap ??= log.find((e) => e.snap?.length)?.snap;
+        const e = entry >= 0 ? log[entry] : undefined;
+        const name = view.tiles[tile]?.ref.name ?? String(tile);
+        const go = () => open({ kind: 'report', title: `${s.ref.name} · ${name}`, load: () => report, at });
+        return (
+          <div
+            key={s.id}
+            className="line fight-strip"
+            onClick={go}
+          >
+            <span className="fs-head">
+              <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.ref.name}</b>
+              {/* 战况条每落地一条就换内容，里面的词条只看不点（点了会随下一条消失）：点哪都打开战报，在那里点。 */}
+              <span className="fs-said" inert>
+                {e && e.kind !== 'round' ? <Said text={e.text} segs={e.text_segs} /> : e ? t('report.log.round', { n: e.round }) : t('shell.fight.start')}
+              </span>
+              <button type="button" className="fs-open" aria-label={t('shell.fight.open', { squad: s.ref.name, tile: name })} title={t('shell.fight.open', { squad: s.ref.name, tile: name })}>
+                <Icon id="report" />
+              </button>
+            </span>
+            {snap ? (
+              <span className="fs-field" inert>
+                <FsSide units={snap.filter((u) => u.side === 'ally' && !u.fixture)} actor={e?.actor} target={e?.target} />
+                <span className="fs-vs faint">{t('report.field.vs')}</span>
+                <FsSide units={snap.filter((u) => u.side === 'enemy')} actor={e?.actor} target={e?.target} />
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** 战况条的一边：每个单位一格，图标、血和护盾、身上的标签。 */
+function FsSide({ units, actor, target }: { units: SnapUnit[]; actor?: string; target?: string }) {
+  const { game } = useCtx();
+  const held = heldTags(game);
+  return (
+    <span className="fs-side">
+      {units.map((u, k) => {
+        const pct = (u.hp * 100) / Math.max(1, u.max_hp);
+        return (
+          <span key={k} className={'fs-unit' + (u.alive ? '' : ' dead') + (u.name === actor ? ' actor' : '') + (u.name === target ? ' target' : '')} title={u.name}>
+            <Icon id={u.icon} size={14} />
+            <span className="fs-bar">
+              <HpShieldBar hp={u.hp} max={u.max_hp} shield={u.alive ? Math.max(0, u.shield) : 0} tone={pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good'} />
+              <span className="fs-tags">
+                {u.alive ? held.map((d, j) => ((u.tags[j] ?? 0) > 0 && !shieldLike(d) ? <TagChip key={d.id} tag={d.id} n={u.tags[j]} compact="dot" /> : null)) : null}
+              </span>
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** One line for what the squads are doing; a tap opens the squads. `skip`: squads shown as a fight strip instead. */
+function ActivityLine({ skip }: { skip: Set<number> }) {
   const { view, now, goTab } = useCtx();
   // Only while there is something to watch: a squad out, down, or badly hurt. An idle, healthy squad takes no room.
   const busy = view.squads.some((s) => {
+    if (skip.has(s.id)) return false;
     const ms = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as View['operatives'];
     if (!ms.length) return false;
     const hp = ms.reduce((x, m) => x + m.health.hp, 0);
@@ -645,7 +732,7 @@ function ActivityLine() {
       <Icon id="chevron-right" className="faint" />
       {view.squads.map((s, i) => {
         const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as View['operatives'];
-        if (!members.length) return null;
+        if (!members.length || skip.has(s.id)) return null;
         const trip = s.running;
         const hp = members.reduce((a, m) => a + m.health.hp, 0);
         const max = members.reduce((a, m) => a + m.health.max, 0);
@@ -1302,7 +1389,7 @@ export function Dock({
         ) : null}
         {/* the tile's panel open: it takes the room the lines above the bar had */}
         {plan || lens || sheet ? null : <ChapterEndLine />}
-        {plan || lens || sheet ? null : <ActivityLine />}
+        {plan || lens || sheet ? null : <SquadLines />}
         {plan || lens || sheet ? null : <TodoLine todos={todos} all={allTodos} setAll={setAllTodos} flashKey={flashKey} />}
         {routeEditor ?? (
           <ActionBar
