@@ -1219,6 +1219,15 @@ pub enum Trace {
     Heal { t: i64, cost: i64, auto: bool },
     /// An operative went down (HP 0); `wipe` when the whole trip party went down together.
     Down { t: i64, op: u32, wipe: bool },
+    /// 实验（挂机折扣/远征周期预研，不进主线）：一笔进账，`loot` 为出击带回、否则为经济结算；
+    /// `gross` 是应得，`got` 是被仓库上限截后实得；`levels` 是这一趟打赢的格子的难度档。
+    Income {
+        t: i64,
+        loot: bool,
+        gross: Resources,
+        got: Resources,
+        levels: Vec<i32>,
+    },
 }
 
 /// 守城入场的一座建筑和它碰上的一行（反应表的守城行）。
@@ -1277,6 +1286,26 @@ impl GameState {
         let cap = self.cycle.storage_cap();
         self.cycle.resources.add(r);
         self.cycle.resources.cap_to(&before, &cap);
+    }
+
+    /// 实验：进账并记一笔 `Trace::Income`（只在开着 `trace` 时记）。
+    pub fn gain_traced(&mut self, r: &Resources, loot: bool, levels: Vec<i32>) {
+        let before = self.cycle.resources.clone();
+        self.gain(r);
+        if self.trace.is_some() {
+            let mut got = Resources::default();
+            for k in crate::data::Res::all() {
+                got[k] = self.cycle.resources[k] - before[k];
+            }
+            let t = self.time;
+            self.trace.as_mut().unwrap().push(Trace::Income {
+                t,
+                loot,
+                gross: r.clone(),
+                got,
+                levels,
+            });
+        }
     }
 
     pub fn alloc_id(&mut self) -> u32 {

@@ -453,7 +453,10 @@ impl Fights {
                         self.parked += 1;
                     }
                 }
-                Trace::Command { .. } | Trace::Heal { .. } | Trace::Down { .. } => {}
+                Trace::Command { .. }
+                | Trace::Heal { .. }
+                | Trace::Down { .. }
+                | Trace::Income { .. } => {}
             }
         }
     }

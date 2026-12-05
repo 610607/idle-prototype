@@ -1442,7 +1442,16 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
         revealed += world::reveal(&mut state.cycle, w, radius);
     }
     // Loot and drops.
-    state.gain(&trip.loot);
+    let levels: Vec<i32> = if state.trace.is_some() {
+        trip.results
+            .iter()
+            .filter(|r| r.outcome == Outcome::Victory)
+            .map(|r| crate::mech::pressure::attack_level(&state.cycle, r.tile))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    state.gain_traced(&trip.loot, true, levels);
     for d in &trip.drops {
         crate::mech::stash::receive_item(state, d);
     }

@@ -605,7 +605,7 @@ pub fn settle(state: &mut GameState, hour: bool) {
     for r in Res::all() {
         income[r] += whole[r.idx()];
     }
-    state.gain(&income);
+    state.gain_traced(&income, false, Vec::new());
     if hour {
         hour_step(state, &calc);
     }
