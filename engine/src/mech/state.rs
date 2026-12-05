@@ -1277,6 +1277,13 @@ impl GameState {
         let cap = self.cycle.storage_cap();
         self.cycle.resources.add(r);
         self.cycle.resources.cap_to(&before, &cap);
+        ledger_probe::note(
+            self as *const GameState as usize,
+            &before,
+            r,
+            &cap,
+            &self.cycle.resources,
+        );
     }
 
     pub fn alloc_id(&mut self) -> u32 {
@@ -1439,5 +1446,47 @@ mod tests {
         }
         env.version = SAVE_VERSION + 1;
         assert!(decode::<GameState>(&serde_json::to_string(&env).unwrap()).is_err());
+    }
+}
+
+/// 实验用（单向记账预研，`evalkit/examples/ledger_lab.rs`）：打开时记下每一次进账的
+/// (进账前余额, 毛进账, 当时的仓库上限, 进账后余额)。关着时什么都不做，不影响局面。
+#[doc(hidden)]
+pub mod ledger_probe {
+    use crate::data::Resources;
+    use std::cell::RefCell;
+    thread_local! {
+        static LOG: RefCell<Option<Vec<Note>>> = const { RefCell::new(None) };
+        static WHO: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    /// 只记 `who` 这个局面的进账（预演、机器人试算用的复制品不记）。
+    pub fn start(who: &super::GameState) {
+        WHO.with(|w| w.set(who as *const super::GameState as usize));
+        LOG.with(|l| *l.borrow_mut() = Some(Vec::new()));
+    }
+    pub type Note = (Resources, Resources, Resources, Resources);
+    pub fn take() -> Vec<Note> {
+        LOG.with(|l| {
+            l.borrow_mut()
+                .as_mut()
+                .map(std::mem::take)
+                .unwrap_or_default()
+        })
+    }
+    pub(crate) fn note(
+        who: usize,
+        before: &Resources,
+        gross: &Resources,
+        cap: &Resources,
+        after: &Resources,
+    ) {
+        if WHO.with(|w| w.get()) != who {
+            return;
+        }
+        LOG.with(|l| {
+            if let Some(v) = l.borrow_mut().as_mut() {
+                v.push((before.clone(), gross.clone(), cap.clone(), after.clone()));
+            }
+        })
     }
 }
