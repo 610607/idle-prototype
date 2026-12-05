@@ -785,7 +785,13 @@ fn reusable_layers_know_no_game() {
 /// is their own, written in the test).
 #[test]
 fn small_games_use_only_the_reusable_layers() {
-    for file in ["tests/minigame.rs", "tests/tactics.rs", "tests/plots.rs"] {
+    for file in [
+        "tests/minigame.rs",
+        "tests/tactics.rs",
+        "tests/plots.rs",
+        "tests/bridge_letter.rs",
+        "tests/npc_town.rs",
+    ] {
         only_reusable(file);
     }
 }
