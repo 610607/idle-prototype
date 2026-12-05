@@ -14,7 +14,6 @@ pub fn command(
 ) -> Option<crate::mech::wiring::ActResult> {
     use crate::mech::intent::Command;
     Some(match cmd {
-        Command::Equip { op, item } => equip(state, *op, item.as_deref()),
         Command::Seal { item, on } => seal(state, item, *on),
         Command::Craft { item } => craft(state, item),
         Command::Dismantle { item } => dismantle(state, item),
@@ -48,8 +47,9 @@ pub fn receive_item(state: &mut GameState, id: &str) {
     }
 }
 
-/// `Command::Equip`: put an item from the stash on `host` (anything of ours with a gear slot: an
-/// operative, a building), or take off what it carries (`item: None`).
+/// Put an item from the stash on `host` (anything of ours with a gear slot: an operative, a
+/// building) now, or take off what it carries (`item: None`). The player's `Command::Equip` goes
+/// through `squads::equip`, which holds it while the host is out on a trip.
 pub fn equip(state: &mut GameState, host: u32, item: Option<&str>) -> ActResult {
     if state.cycle.fighter(host).is_none() {
         return Err(t!("err.no_op"));

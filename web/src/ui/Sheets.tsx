@@ -6,7 +6,7 @@ import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../type
 import { Bar, Cost, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
-import { awayWith, lineupNote, lineupOf, PendingLine, squadSize } from './Team';
+import { awayWith, lineupNote, lineupOf, PendingLine, RefitUndo, refitSaid, squadSize } from './Team';
 import { cardRef, districtRef, opRef, PassedLine, RefChip, resRef, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
 import { Portrait } from './Portrait';
@@ -378,10 +378,20 @@ function AssignBlock({ o }: { o: OpView }) {
 }
 
 function EquipBlock({ o }: { o: OpView }) {
-  const { view, run } = useCtx();
+  const { view, run: runNow } = useCtx();
   const g = useGlossary();
+  // 在外时换装回来后生效（engine `routes::refit`）：提示也照这么说。
+  const held = view.squads.flatMap((s) => s.refits ?? []).find((h) => h.host === o.id);
+  const run: typeof runNow = (cmd, msg) => runNow(cmd, o.health.away && msg ? t('sheets.equip.later', { what: msg }) : msg);
   return (
     <Section title={t('sheets.equip.title')} icon="equip" tone="rust">
+      {held ? (
+        <div className="row wrap small squad-pending" style={{ gap: 6, marginBottom: 6 }}>
+          <span className="chip warn">{t('team.later.title')}</span>
+          <span>{refitSaid(held)}</span>
+          <RefitUndo host={o.id} />
+        </div>
+      ) : null}
       {o.assignment.t === 'fitted' ? (
         <div className="row wrap small" style={{ gap: 6, marginBottom: 6 }}>
           {tn('sheets.equip.riding', { host: <RefChip r={opRef(view, o.assignment.host)} /> })}
@@ -418,7 +428,7 @@ function EquipBlock({ o }: { o: OpView }) {
         <div className="empty">{t('sheets.equip.none')}</div>
       )}
       {o.riders?.length || o.equipment ? null : (
-        <FitPicker o={o} />
+        <FitPicker o={o} run={run} />
       )}
       {view.inventory?.length ? (
         <div className="list" style={{ marginTop: 6 }}>
@@ -445,12 +455,12 @@ function EquipBlock({ o }: { o: OpView }) {
   );
 }
 
-/** 装到这个人身上：花名册上能装配、没装在谁身上、不在外的人。 */
-function FitPicker({ o }: { o: OpView }) {
-  const { view, run } = useCtx();
-  const away = (x: OpView) => !!x.health.away;
-  const can = view.operatives.filter((x) => x.fittable && x.id !== o.id && x.assignment.t !== 'fitted' && !away(x));
-  if (!can.length || away(o)) return null;
+/** 装到这个人身上：花名册上能装配、没装在谁身上的人（在外的回来后生效）。 */
+function FitPicker({ o, run }: { o: OpView; run: ReturnType<typeof useCtx>['run'] }) {
+  const { view } = useCtx();
+  // 在外的也列出来：回来后生效（engine `routes::refit`）。
+  const can = view.operatives.filter((x) => x.fittable && x.id !== o.id && x.assignment.t !== 'fitted');
+  if (!can.length) return null;
   return (
     <div className="list" style={{ marginTop: 6 }}>
       {can.map((x) => (

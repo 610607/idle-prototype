@@ -148,14 +148,21 @@ fn it_goes_out_on_the_trip_and_keeps_its_own_wounds() {
         "the preview fights what the trip fights"
     );
     assert_eq!(preview.hp, trip.hp);
-    // Out with the squad: it cannot be moved now.
-    assert!(g
-        .e
-        .command(&Command::Fit {
-            host: g.host,
-            op: g.rider
-        })
-        .is_err());
+    // Out with the squad: nothing moves now. Taking it off is held for when the squad is back
+    // (`routes::refit`, #164); asking for what is there now calls that off again.
+    g.e.command(&Command::Equip {
+        op: g.host,
+        item: None,
+    })
+    .unwrap();
+    assert_eq!(post(&g, g.rider), Post::Fitted { host: g.host });
+    assert_eq!(g.e.state.cycle.squad(g.squad).unwrap().refits.len(), 1);
+    g.e.command(&Command::Fit {
+        host: g.host,
+        op: g.rider,
+    })
+    .unwrap();
+    assert!(g.e.state.cycle.squad(g.squad).unwrap().refits.is_empty());
     let want = trip.hp[&g.rider].clone();
     g.e.advance(trip.end + 1);
     let f = g.e.state.op(g.rider).unwrap().fighter().clone();

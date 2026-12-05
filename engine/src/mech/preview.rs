@@ -140,10 +140,16 @@ fn first(
     let mut copy = state.scratch();
     copy.tide_log = Some(Vec::new());
     copy.trace = None;
-    // The next trip goes with the lineup held for when it is back (回来后生效).
-    if copy.cycle.squad(squad).is_some_and(|s| s.pending.is_some()) {
+    // The next trip goes with the lineup, and what people carry, held for when it is back
+    // (回来后生效).
+    if copy
+        .cycle
+        .squad(squad)
+        .is_some_and(|s| s.pending.is_some() || !s.refits.is_empty())
+    {
         copy.squad_mut(squad).unwrap().trip = None;
         crate::mech::routes::take_pending(&mut copy, squad);
+        crate::mech::routes::take_refits(&mut copy, squad);
     }
     if let Err(e) = crate::mech::squads::order(&mut copy, squad, anchors, repeat) {
         out.error = Some(e);
@@ -363,9 +369,11 @@ pub fn laps(state: &GameState, squad: u32, anchors: Option<&[u16]>) -> Option<La
     // A lap under way comes back first (and the lineup held for then takes over, `commit_trip`).
     if let Some(a) = anchors {
         // Taken up now: the trip under way is called off, so a held lineup goes at once.
-        if copy.cycle.squad(squad)?.pending.is_some() {
+        let s = copy.cycle.squad(squad)?;
+        if s.pending.is_some() || !s.refits.is_empty() {
             copy.squad_mut(squad)?.trip = None;
             crate::mech::routes::take_pending(&mut copy, squad);
+            crate::mech::routes::take_refits(&mut copy, squad);
         }
         crate::mech::squads::order(&mut copy, squad, a, true).ok()?;
         copy.squad_mut(squad)?.trip = None;
