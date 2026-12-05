@@ -41,6 +41,8 @@ else
   cd web || exit 1
 fi
 step tsc npx tsc --noEmit -p .
+# 巡检走查完成情况的归并（audit/coverage.mjs）的定向自检：中断能报出来、可选入口没有不算失败。
+step audit-coverage node audit/coverage_test.mjs
 # 网页巡检的快检（docs/web-audit.md）：问题比 web/audit/baseline.json 多就失败。
 # CHECK_NO_AUDIT=1 时跳过（自动检查里巡检单独跑一个只作参考的任务）。
 if [ -z "$CHECK_NO_AUDIT" ]; then
