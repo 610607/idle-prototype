@@ -53,7 +53,23 @@ pub fn grow_all(base: &Resources, mult_bp: i64, n: u32) -> Resources {
 pub fn claim_price(state: &GameState) -> Resources {
     let c = of(&state.cycle);
     let n = state.cycle.stats.tiles_claimed.max(0) as u32;
-    grow_all(&c.claim_base, c.claim_mult_bp, n)
+    let price = grow_all(&c.claim_base, c.claim_mult_bp, n);
+    // 按进度（#197）：已占最深的环越深，每一格越贵。
+    match by_index(
+        &c.claim_ring_bp,
+        crate::mech::pressure::deepest_owned(&state.cycle),
+    ) {
+        Some(bp) => grow_all(&price, bp, 1),
+        None => price,
+    }
+}
+
+/// `table[i]` (the last entry past the end; `None` for an empty table): the per-ring and per-level
+/// multipliers of #197 (`claim_ring_bp`, `loot_level_bp`, `output_level_bp`, `storage_ring_bp`).
+pub fn by_index(table: &[i64], i: i32) -> Option<i64> {
+    table
+        .get((i.max(0) as usize).min(table.len().checked_sub(1)?))
+        .copied()
 }
 
 /// The HQ of this cycle's board: the fixed map's, or the centre.
@@ -176,6 +192,10 @@ mod tests {
         let tutorial = Some(Costs {
             claim_base: Resources::of(crate::data::Res::get("scrap"), 10),
             claim_mult_bp: 13_500,
+            claim_ring_bp: Vec::new(),
+            loot_level_bp: Vec::new(),
+            output_level_bp: Vec::new(),
+            storage_ring_bp: Vec::new(),
             build_mult_bp: 15_000,
             enclave_hq_bp: 1_000,
             enclave_gap_bp: 2_500,

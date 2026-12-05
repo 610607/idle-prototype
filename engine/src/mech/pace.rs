@@ -10,19 +10,7 @@ use crate::mech::state::Cycle;
 pub fn of(cy: &Cycle) -> Pace {
     match cy.map.as_deref().and_then(|m| content().map(m)) {
         Some(m) => m.pace,
-        None => {
-            let b = balance();
-            let mut p = b.pace();
-            if !b.pace_ring_bp.is_empty() {
-                let r = (crate::mech::pressure::deepest_owned(cy).max(0) as usize)
-                    .min(b.pace_ring_bp.len() - 1);
-                let bp = b.pace_ring_bp[r];
-                p.travel_owned = p.travel_owned * bp / 10_000;
-                p.travel_unowned = p.travel_unowned * bp / 10_000;
-                p.battle_round_secs = (p.battle_round_secs * bp / 10_000).max(1);
-            }
-            p
-        }
+        None => balance().pace(),
     }
 }
 

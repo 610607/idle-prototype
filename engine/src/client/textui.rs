@@ -1639,7 +1639,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                         name = r.said(),
                         n = res[r],
                         rate = rate(income),
-                        cap = crate::data::balance().storage_cap[r]
+                        cap = v.storage_cap[r]
                     ),
                 );
             }
@@ -1674,7 +1674,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             );
         }
     }
-    let cap = &crate::data::balance().storage_cap;
+    let cap = &v.storage_cap;
     let stock = || Res::all().filter(|r| r.def().aside.is_none());
     // With systems still locked the storage cap only matters once a stock gets near it.
     let near_cap = stock().any(|r| res[r] * 2 >= cap[r]);

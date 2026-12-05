@@ -429,6 +429,20 @@ pub struct Costs {
     pub claim_base: super::Resources,
     /// Basis points (13500 = ×1.35 per claim).
     pub claim_mult_bp: i64,
+    /// 占格价格按进度（#197）：再乘这个万分比，下标是已占最深的环（超出用最后一个；空表示不乘）。
+    /// 进一环贵一截，墙落在环与环之间。
+    #[serde(default)]
+    pub claim_ring_bp: Vec<i64>,
+    /// 收入按环成倍涨（#197）：路线战利品按格子的难度档再乘这个万分比（下标是档，超出用最后
+    /// 一个；空表示不乘）。
+    #[serde(default)]
+    pub loot_level_bp: Vec<i64>,
+    /// 收入按环成倍涨（#197）：建筑产出按它所在格子的难度档再乘这个万分比（同上）。
+    #[serde(default)]
+    pub output_level_bp: Vec<i64>,
+    /// 仓库按进度扩容（#197）：`storage_cap` 按已占最深的环再乘这个万分比（下标是环，同上）。
+    #[serde(default)]
+    pub storage_ring_bp: Vec<i64>,
     /// Basis points (15000 = ×1.5 per building of the same kind).
     pub build_mult_bp: i64,
     /// 飞地 (a claim with no ground of ours next to it): basis points added to the price per step

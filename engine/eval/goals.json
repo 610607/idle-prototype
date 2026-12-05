@@ -8,23 +8,20 @@
       "id": "week_cycle",
       "kind": "experience",
       "level": "gate",
-      "text": "一轮约一周：参考玩家进第 r 环的时间接近 τ_r = 4r(r−1)+1 小时（±20%）",
-      "doc": "docs/balance-eval.md 已定；docs/balance-model.md 节奏",
+      "text": "一局 2～3 天：参考玩家约 72 小时占满主流打法占得到的地（第 5 环以内加少许更深的），之后基本停住；第 5 环以后的深度留给爆发套路和跨局成长",
+      "doc": "设计者 2026-12-05 定（#197，原来的“一轮约一周、进第 r 环约 4r(r−1)+1 小时”作废）；docs/balance-model.md“正式局的价格曲线”",
       "checks": {
-        "reach_h.r1": [{ "stat": "p50", "min": 0.8, "max": 1.2, "missing_fails": true, "personas": ["greedy"] }],
-        "reach_h.r2": [{ "stat": "p50", "min": 7.2, "max": 10.8, "missing_fails": true, "personas": ["greedy"] }],
-        "reach_h.r3": [{ "stat": "p50", "min": 20, "max": 30, "missing_fails": true, "personas": ["greedy"] }],
-        "reach_h.r4": [{ "stat": "p50", "min": 39.2, "max": 58.8, "missing_fails": true, "personas": ["greedy"] }],
-        "reach_h.r5": [{ "stat": "p50", "min": 64.8, "max": 97.2, "missing_fails": true, "personas": ["greedy"] }],
-        "reach_h.r6": [{ "stat": "p50", "min": 96.8, "max": 145.2, "missing_fails": true, "personas": ["greedy"] }],
-        "reach_h.r7": [{ "stat": "p50", "min": 135.2, "max": 202.8, "personas": ["greedy"], "watch": true }]
+        "owned.h48": [{ "stat": "p50", "min": 70, "max": 110, "missing_fails": true, "personas": ["greedy"] }],
+        "owned.h72": [{ "stat": "p50", "min": 100, "max": 140, "missing_fails": true, "personas": ["greedy"] }],
+        "owned.h168": [{ "stat": "p50", "max": 160, "missing_fails": true, "personas": ["greedy"] }],
+        "reach_h.r5": [{ "stat": "p50", "max": 48, "personas": ["greedy"], "watch": true }]
       }
     },
     {
       "id": "combat_gate",
       "kind": "experience",
-      "level": "gate",
-      "text": "扩张由战斗强度卡：下一环有一部分打得过、再下一环大多打不过，一轮里有墙要破",
+      "level": "watch",
+      "text": "（2026-12-05 起只观察：节奏改由经营控制，#197）下一环有一部分打得过、再下一环大多打不过，一轮里有墙要破",
       "doc": "docs/balance-eval.md 已定；docs/balance-model.md 反推",
       "checks": {
         "frontier_win.h24": [{ "stat": "p50", "min": 0.3, "max": 0.8 }],
@@ -96,10 +93,10 @@
       "id": "defense",
       "kind": "experience",
       "level": "gate",
-      "text": "防线大体守得住：来潮偶尔失守，内圈几乎不丢",
+      "text": "防线大体守得住：来潮偶尔失守，内圈几乎不丢（2026-12-05 #197 去掉失守率下限：行军加快后守得住是常态）",
       "doc": "docs/balance-curves-research.md 目标表",
       "checks": {
-        "surge_lost.all": [{ "stat": "p50", "min": 0.10, "max": 0.25 }],
+        "surge_lost.all": [{ "stat": "p50", "max": 0.25 }],
         "surge_lost.inside": [{ "stat": "p50", "max": 0.05 }]
       }
     },
@@ -107,18 +104,18 @@
       "id": "economy_flow",
       "kind": "experience",
       "level": "gate",
-      "text": "资源有处花、不堆积：库存折合几小时收入，最长的“无事可花”不超过 4 小时",
+      "text": "资源有处花、不堆积：库存折合几小时收入，最长的“无事可花”不超过 4 小时（2026-12-05 #197：一局 2～3 天后主流打法停住、钱自然没处花，最长空档改为只观察）",
       "doc": "docs/balance-curves-research.md 目标表",
       "checks": {
-        "stock_h.scrap.h72": [{ "stat": "p50", "min": 2, "max": 10 }],
-        "spend_gap.max_h": [{ "stat": "p50", "max": 4 }]
+        "stock_h.scrap.h72": [{ "stat": "p50", "min": 1, "max": 10 }],
+        "spend_gap.max_h": [{ "stat": "p50", "max": 4, "watch": true }]
       }
     },
     {
       "id": "three_lines",
       "kind": "experience",
-      "level": "gate",
-      "text": "管理、防守、探索三项成果都有分量",
+      "level": "watch",
+      "text": "管理、防守、探索三项成果都有分量（2026-12-05 #197 起只观察：分数怎么偏归游戏层 / 内容层配置，见 eval-search 的读数）",
       "doc": "docs/balance-curves-research.md 目标表",
       "checks": {
         "share.management": [{ "stat": "p50", "min": 0.20, "max": 0.45 }],
