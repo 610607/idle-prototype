@@ -12,8 +12,11 @@
 
 use crate::data::defs::{EntityDef, Gift, Space, Toward};
 use crate::data::sentence::{Modifier, Outcome, Switch};
-use crate::data::{content, FacilityDef, Meet, Occasion, ReactionDef, ReactionRow, Tag, Touch};
+use crate::data::{
+    content, CatMeet, FacilityDef, Meet, Occasion, ReactionDef, ReactionRow, Tag, Touch,
+};
 use crate::mech::state::Cycle;
+use crate::rules::react::{self, Count, Scene};
 
 /// What a row's standing modifiers add up to.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -112,18 +115,53 @@ fn plot_rows<'a>(
     tile: u16,
     def: &'a FacilityDef,
 ) -> impl Iterator<Item = (&'static ReactionDef, &'static Touch, Tag)> + 'a {
-    rows(cy, Occasion::Tile).filter_map(move |r| {
-        let ReactionRow::Tile(t) = &r.row else {
-            return None;
-        };
-        if t.was_this && cy.tile(tile).former.as_deref() != Some(def.id.as_str()) {
-            return None;
-        }
-        let tag = t
-            .meet
-            .met(&def.tags, |x| cy.plot_tags(tile).any(|p| p == x))?;
-        Some((r, t, tag))
-    })
+    // 这一边是建筑，那一边是它脚下的地块（同一格）。
+    let s = react::scene(
+        move || {
+            rows(cy, Occasion::Tile).filter_map(|r| match &r.row {
+                ReactionRow::Tile(t) => Some((r, t)),
+                _ => None,
+            })
+        },
+        move |(_, t): (_, &Touch), _| {
+            !t.was_this || cy.tile(tile).former.as_deref() == Some(def.id.as_str())
+        },
+        |at: u16| std::iter::once(at),
+        move |(_, t): (_, &Touch), _, plot| {
+            t.meet
+                .met(&def.tags, |x| cy.plot_tags(plot).any(|p| p == x))
+        },
+    );
+    react::read(&s, tile, Count::Every)
+        .map(|h| (h.row.0, h.row.1, h.with))
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+/// 相邻（甲乙、同一个）这个场合：这一边是 `def`，那一边是四边的建筑（`near` 说哪一格上是什么），
+/// 碰的是那一边给邻格的标签（[`around`]）。读的时候一行只算第一个碰上的邻格。
+fn next_door<'c, 'e, F>(
+    cy: &'c Cycle,
+    def: &'c FacilityDef,
+    near: F,
+) -> impl Scene<Who = u16, Row = (&'static ReactionDef, &'static Touch), With = Tag> + use<'c, 'e, F>
+where
+    F: Fn(u16) -> Option<&'e EntityDef>,
+{
+    react::scene(
+        move || {
+            rows(cy, Occasion::Adjacent).filter_map(|r| match &r.row {
+                ReactionRow::Adjacent(t) => Some((r, t)),
+                _ => None,
+            })
+        },
+        |_, _| true,
+        crate::data::board::neighbors,
+        move |(_, t): (_, &Touch), _, n| {
+            let d = near(n)?;
+            t.meet.met(&def.tags, |x| around(d).any(|y| y == x))
+        },
+    )
 }
 
 /// 同格: output (basis points) a building of `def` gets from the plot under it.
@@ -151,20 +189,11 @@ pub fn links_with<'a, F>(cy: &Cycle, tile: u16, def: &FacilityDef, near: F) -> V
 where
     F: Fn(u16) -> Option<&'a EntityDef>,
 {
-    rows(cy, Occasion::Adjacent)
-        .filter_map(|r| {
-            let ReactionRow::Adjacent(t) = &r.row else {
-                return None;
-            };
-            crate::data::board::neighbors(tile).find_map(|n| {
-                let d = near(n)?;
-                let tag = t.meet.met(&def.tags, |x| around(d).any(|y| y == x))?;
-                Some(Link {
-                    near: n,
-                    tag,
-                    output_bp: gain(&t.then).output_bp,
-                })
-            })
+    react::read(&next_door(cy, def, near), tile, Count::First)
+        .map(|h| Link {
+            near: h.other,
+            tag: h.with,
+            output_bp: gain(&h.row.1.then).output_bp,
         })
         .collect()
 }
@@ -197,32 +226,35 @@ pub fn trust_around_with<'a, F>(cy: &Cycle, tile: u16, near: F) -> Vec<Near>
 where
     F: Fn(u16) -> Option<&'a EntityDef>,
 {
-    let mut out = Vec::new();
     let Some(me) = near(tile) else {
-        return out;
+        return Vec::new();
     };
-    for r in rows(cy, Occasion::Adjacent) {
-        let ReactionRow::Adjacent(t) = &r.row else {
-            continue;
-        };
-        let Meet::Cat(m) = &t.meet else {
-            continue;
-        };
-        if !me.tags.iter().any(|c| *c == m.cat) {
-            continue;
-        }
-        let trust = gain(&t.then).trust;
-        for from in crate::data::board::neighbors(tile) {
-            if near(from).is_some_and(|d| around(d).any(|x| x == m.tag)) {
-                out.push(Near {
-                    from,
-                    trust,
-                    by_level: t.by_level,
-                });
-            }
-        }
-    }
-    out
+    // 相邻、读类别的行：这一边是定义上带类别 `cat` 的东西，那一边是四边给了 `tag` 的，每份各算。
+    let s = react::scene(
+        || {
+            rows(cy, Occasion::Adjacent).filter_map(|r| match &r.row {
+                ReactionRow::Adjacent(t) => match &t.meet {
+                    Meet::Cat(m) => Some((t, m)),
+                    _ => None,
+                },
+                _ => None,
+            })
+        },
+        |(_, m): (&Touch, &CatMeet), _| me.tags.iter().any(|c| *c == m.cat),
+        crate::data::board::neighbors,
+        |(_, m): (&Touch, &CatMeet), _, from| {
+            near(from)
+                .is_some_and(|d| around(d).any(|x| x == m.tag))
+                .then_some(())
+        },
+    );
+    react::read(&s, tile, Count::Every)
+        .map(|h| Near {
+            from: h.other,
+            trust: gain(&h.row.0.then).trust,
+            by_level: h.row.0.by_level,
+        })
+        .collect()
 }
 
 /// 一座建筑升级会不会改它给别处的东西：它给邻格、给本街区的有 `by_level` 的行读。
@@ -489,46 +521,37 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
         return out;
     };
     out.extend(plot_rows(cy, tile, def).map(|(r, ..)| (r, With::Plot)));
+    // 相邻：这一座从哪一格得到（一行一个，同 `links`），和四边哪几座的那一行是从这一座得到的
+    // （同一个读法，从那一座读）。
+    let near = |n| working_on(cy, n);
+    let mine: Vec<_> = react::read(&next_door(cy, def, near), tile, Count::First).collect();
+    let theirs: Vec<(u16, Vec<&str>)> = crate::data::board::neighbors(tile)
+        .filter(|&n| !tags_on(cy, n).is_empty())
+        .filter_map(|n| {
+            let ndef = cy.facility_on(n).and_then(|f| c.facility(f))?;
+            let got = react::read(&next_door(cy, ndef, near), n, Count::First)
+                .filter(|h| h.other == tile)
+                .map(|h| h.row.0.id.as_str())
+                .collect();
+            Some((n, got))
+        })
+        .collect();
     for r in rows(cy, Occasion::Adjacent) {
-        let ReactionRow::Adjacent(t) = &r.row else {
-            continue;
-        };
-        // What it gets: one link per row, from the first neighbour that does it (as `links`).
-        if let Some(n) = crate::data::board::neighbors(tile).find(|&n| {
-            working_on(cy, n).is_some_and(|d| {
-                t.meet
-                    .met(&def.tags, |x| around(d).any(|y| y == x))
-                    .is_some()
-            })
-        }) {
+        if let Some(h) = mine.iter().find(|h| std::ptr::eq(h.row.0, r)) {
             out.push((
                 r,
                 With::Near {
-                    tile: n,
+                    tile: h.other,
                     gets: true,
                 },
             ));
         }
-        // What it gives: each neighbour that gets this row from it (and from no earlier side).
-        for n in crate::data::board::neighbors(tile) {
-            if tags_on(cy, n).is_empty() {
-                continue;
-            }
-            let Some(ndef) = cy.facility_on(n).and_then(|f| c.facility(f)) else {
-                continue;
-            };
-            let first = crate::data::board::neighbors(n).find(|&m| {
-                working_on(cy, m).is_some_and(|d| {
-                    t.meet
-                        .met(&ndef.tags, |x| around(d).any(|y| y == x))
-                        .is_some()
-                })
-            });
-            if first == Some(tile) {
+        for (n, got) in &theirs {
+            if got.contains(&r.id.as_str()) {
                 out.push((
                     r,
                     With::Near {
-                        tile: n,
+                        tile: *n,
                         gets: false,
                     },
                 ));
@@ -564,11 +587,20 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
 /// gives those passing: [`passing`]), before the once-a-trip rule (`passes`). None on ground not
 /// ours or in alert.
 pub fn pass_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static ReactionDef> + '_ {
+    // 这一边是路过的队伍，那一边是这一格上的建筑（带着给路过的人的标签）。
     let tags = passing(cy, tile);
-    rows(cy, Occasion::Pass).filter(move |r| match &r.row {
-        ReactionRow::Pass(p) => tags.contains(&p.tag),
-        _ => false,
-    })
+    let s = react::scene(
+        || rows(cy, Occasion::Pass),
+        |_, _| true,
+        |at: u16| std::iter::once(at),
+        |r: &ReactionDef, _, _| {
+            matches!(&r.row, ReactionRow::Pass(p) if tags.contains(&p.tag)).then_some(())
+        },
+    );
+    react::read(&s, tile, Count::Every)
+        .map(|h| h.row)
+        .collect::<Vec<_>>()
+        .into_iter()
 }
 
 /// 路过: where on `route` each pass row goes off, in walking order. Each origin tag meets the
@@ -606,11 +638,21 @@ pub fn passes(cy: &Cycle, route: &[u16]) -> Vec<(u16, &'static ReactionDef)> {
 /// 守城: the defend rows the building on `tile` enters a defence with (its origin tags), before
 /// the cap on layers (`mech::field::muster` picks who enters). None on ground not ours or in alert.
 pub fn defend_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static ReactionDef> + '_ {
+    // 这一边是守城的一方，那一边是这一格上入场的建筑（带着归属类标签）。
     let tags = tags_on(cy, tile);
-    rows(cy, Occasion::Defend).filter(move |r| match &r.row {
-        ReactionRow::Defend(p) => p.tag.is_some_and(|t| tags.contains(&t)),
-        _ => false,
-    })
+    let s = react::scene(
+        || rows(cy, Occasion::Defend),
+        |_, _| true,
+        |at: u16| std::iter::once(at),
+        |r: &ReactionDef, _, _| {
+            matches!(&r.row, ReactionRow::Defend(p) if p.tag.is_some_and(|t| tags.contains(&t)))
+                .then_some(())
+        },
+    );
+    react::read(&s, tile, Count::Every)
+        .map(|h| h.row)
+        .collect::<Vec<_>>()
+        .into_iter()
 }
 
 /// 守城, 范围光环读的一方: the defend rows that read a plot mark (`DefendRow::mark`) which `tile`

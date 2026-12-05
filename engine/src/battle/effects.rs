@@ -400,7 +400,7 @@ impl<'a, 'd> Battle<'a, 'd> {
                     .tag(new),
             );
             // The table in file order; the first row that fits this tag is the one that happens.
-            let Some((row, r, rule)) = self.reaction_rows(side, &ev).next() else {
+            let Some(&(row, r, rule)) = self.reaction_rows(side, &ev).first() else {
                 continue;
             };
             let mut cx = Cx::new(Mode::Row, actor, target).at(Some(cause), depth);
@@ -426,7 +426,7 @@ impl<'a, 'd> Battle<'a, 'd> {
                     .by(actor)
                     .tag(card),
             );
-            let second: Vec<_> = self.reaction_rows(side, &ev).collect();
+            let second = self.reaction_rows(side, &ev);
             for (row, r, rule) in second {
                 if !self.units[target].alive {
                     break;
@@ -456,8 +456,8 @@ impl<'a, 'd> Battle<'a, 'd> {
         depth: u8,
     ) -> u32 {
         let (actor, target) = (cx.actor, cx.main);
-        self.row_uses.push((actor, row, false));
-        self.row_uses.push((target, row, true));
+        self.row_uses.note(actor, row, false);
+        self.row_uses.note(target, row, true);
         match self.tag_reactions.iter_mut().find(|(id, _)| *id == r.id) {
             Some(x) => x.1 += 1,
             None => self.tag_reactions.push((r.id.clone(), 1)),

@@ -30,6 +30,7 @@ use super::*;
 use crate::data::event::{Event, EventKind};
 use crate::data::{ReactionDef, RowId};
 use crate::rules::bus::{self, Hall};
+use crate::rules::react::{self, Count, Scene};
 
 /// 战斗里的一个事件，连同条件要看的东西。没有事件时（检查指令的条件）`kind` 是 None。
 #[derive(Clone, Copy)]
@@ -238,37 +239,58 @@ impl<'a, 'd> Battle<'a, 'd> {
     }
 
     /// 反应表（`reactions.json`）里“同一目标身上”的行：这一个标签落下时，按表里的先后，对
-    /// `side` 开着、条件成立、代价还付得起的行和它们的句式。
-    pub(super) fn reaction_rows<'s>(
-        &'s self,
+    /// `side` 开着、条件成立、代价还付得起的行和它们的句式。读法是规则层的 `rules::react`
+    /// （和城市里的场合同一种），这个场合是 [`OnTarget`]：出手的人和这个目标碰面。
+    pub(super) fn reaction_rows(
+        &self,
         side: Side,
-        ev: &'s Ev<'s>,
-    ) -> impl Iterator<Item = (RowId, &'a ReactionDef, &'a Sentence)> + use<'s, 'a, 'd> {
+        ev: &Ev,
+    ) -> Vec<(RowId, &'a ReactionDef, &'a Sentence)> {
         let own = ev.by.expect("a reaction is caused by someone");
-        let target = ev.on.expect("a reaction happens to someone");
-        self.book
+        let scene = OnTarget { b: self, side, ev };
+        react::read(&scene, own, Count::Every)
+            .map(|h| h.row)
+            .collect()
+    }
+}
+
+/// “同一目标身上”这个场合：这一边是出手的人，那一边是标签落下的那个目标。行开着：默认不开的
+/// 行要这一方打开了它（`switch open_row`），写了代价的还没用完（出手的人这一回合、这个目标这
+/// 一波）；成立：句式的条件成立（条件里的“自己”是出手的人）。
+pub(super) struct OnTarget<'s, 'a, 'd, 'e> {
+    b: &'s Battle<'a, 'd>,
+    side: Side,
+    ev: &'s Ev<'e>,
+}
+
+impl<'a> Scene for OnTarget<'_, 'a, '_, '_> {
+    type Who = usize;
+    type Row = (RowId, &'a ReactionDef, &'a Sentence);
+    type With = ();
+
+    fn rows(&self) -> impl Iterator<Item = Self::Row> {
+        let kind = self.ev.kind;
+        self.b
+            .book
             .battle_rows()
-            .filter(move |(_, _, s)| s.when.event() == ev.kind)
-            .filter(move |(row, r, _)| {
-                !r.dormant
-                    || self
-                        .side_switch(side, Switch::OpenRow { row: *row })
-                        .is_some()
-            })
-            .filter(move |(row, _, s)| {
-                let used = |u: usize, per_target: bool| {
-                    self.row_uses
-                        .iter()
-                        .filter(|x| **x == (u, *row, per_target))
-                        .count()
-                };
-                s.cost
-                    .per_round
-                    .is_none_or(|n| used(own, false) < n as usize)
-                    && s.cost
-                        .per_target
-                        .is_none_or(|n| used(target, true) < n as usize)
-            })
-            .filter(move |(_, _, s)| self.all_hold(own, ev, s))
+            .filter(move |(_, _, s)| s.when.event() == kind)
+    }
+
+    fn open(&self, (row, r, s): Self::Row, own: usize) -> bool {
+        let b = self.b;
+        let target = self.ev.on.expect("a reaction happens to someone");
+        (!r.dormant || b.side_switch(self.side, Switch::OpenRow { row }).is_some())
+            && b.row_uses
+                .under(s.cost.per_round.map(u32::from), own, row, false)
+            && b.row_uses
+                .under(s.cost.per_target.map(u32::from), target, row, true)
+    }
+
+    fn others(&self, _: usize) -> impl Iterator<Item = usize> {
+        self.ev.on.into_iter()
+    }
+
+    fn meets(&self, (_, _, s): Self::Row, own: usize, _: usize) -> Option<()> {
+        self.b.all_hold(own, self.ev, s).then_some(())
     }
 }
