@@ -990,6 +990,8 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 .fx-dmg { font-family: var(--font-num); font-size: 11px; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
 .fx-dmg.enemy { fill: var(--hazard-lit); }
 .fx-dmg.ally { fill: var(--bad); }
+/* 连胜（#187）：小队标记左上角的“×N” */
+.fx-streak { font-family: var(--font-num); font-size: 9px; font-weight: 900; fill: var(--gold); paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
 /* 伤害数字分三号（战斗分档）：按这一下占目标最大血量的比例 */
 .fx-dmg.mid { font-size: 14px; stroke-width: 4px; }
 .fx-dmg.big { font-size: 19px; stroke-width: 5px; font-weight: 900; }

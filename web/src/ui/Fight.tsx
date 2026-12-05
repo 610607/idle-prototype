@@ -7,7 +7,7 @@ import type { Game } from '../engine/client';
 import { BoardIcon } from '../icons';
 import type { BattleReport, LogEntry, Outcome, SquadView, Tag, TripView, View } from '../types';
 import { t as tr } from '../i18n';
-import { BEAT_MS, fx, reducedMotion } from './Fx';
+import { BEAT_MS, fx, reducedMotion, streaks } from './Fx';
 import { resIcon, resKeys } from '../resources';
 import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
 import { reactionRows } from './Floats';
@@ -706,6 +706,11 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           </>
         ) : null}
         {allyTags.length ? <Pips tags={allyTags} x={x} y={y - 13} drop={allyDrop} /> : null}
+        {(streaks.get(s.id) ?? 0) >= 2 ? (
+          <text className="fx-streak" x={x - 9} y={y - 9} textAnchor="end">
+            {tr('fx.streak_badge', { n: streaks.get(s.id)! })}
+          </text>
+        ) : null}
         {carried && best ? (
           <g className="fx-carry">
             <rect x={x + 4} y={y - 14} width={10} height={10} fill="var(--map-token)" stroke="var(--gold)" strokeWidth={1} />
