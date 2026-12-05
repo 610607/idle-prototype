@@ -12,7 +12,8 @@
 //! 11. 记不记战报，边境随便一格来潮的这一仗打出来一样（#52）。
 //! 12. 出击预演说能不能下，和真下这一单一致（#51）。
 //!
-//! 步数和种子数用环境变量放大：`INV_SEEDS`、`INV_STEPS`（默认很小，跑 `cargo test` 不拖慢）。
+//! 步数和种子数用环境变量放大：`INV_SEEDS`、`INV_STEPS`、`INV_SCENE_SEEDS`、`INV_SCENE_STEPS`（默认很小，
+//! 跑 `cargo test` 不拖慢）。整套（`scripts/check.sh all`，每日整套跑它）把场景的步数放到 12（#230）。
 
 /// 这条测试大半时间在分配和释放（随机走每步都复制局面），mimalloc 比系统的快，结果不受影响。
 #[global_allocator]
@@ -230,17 +231,27 @@ fn random_walks_from_new_games_keep_invariants() {
     );
 }
 
-/// 从每个场景开局走（固定地图有离线上限、编排来潮，#35、#40 出在这里）。
+/// 从每个场景开局走（固定地图有离线上限、编排来潮，#35、#40 出在这里）。各场景互不相干，分几条线程
+/// 同时走（#230：串着走占了整个 `cargo test` 的八成多时间）；每个场景走的步和查的东西不变。
 #[test]
 fn random_walks_from_scenes_keep_invariants() {
-    for name in idle_engine::data::scene::names() {
-        let st = scene::build_named(name, textui::T0, name).unwrap();
-        let e = Engine::from_state(st);
-        check_walks(
-            name,
-            |_| Engine::load(&e.save()).unwrap(),
-            env("INV_SCENE_SEEDS", 1),
-            env("INV_SCENE_STEPS", 12),
-        );
-    }
+    let names: Vec<&str> = idle_engine::data::scene::names().collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    std::thread::scope(|s| {
+        for _ in 0..threads.min(names.len()) {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(&name) = names.get(i) else { break };
+                let st = scene::build_named(name, textui::T0, name).unwrap();
+                let e = Engine::from_state(st);
+                check_walks(
+                    name,
+                    |_| Engine::load(&e.save()).unwrap(),
+                    env("INV_SCENE_SEEDS", 1),
+                    env("INV_SCENE_STEPS", 6),
+                );
+            });
+        }
+    });
 }

@@ -7,7 +7,7 @@
 //   node audit/run.mjs --scenes midgame,surge_eve --vp phone   只跑一部分（不比基线）
 //   node audit/run.mjs --out <目录>    结果放哪（默认系统临时目录下的 web-audit/）
 //   node audit/run.mjs --jobs 4        同时开几个页面
-//   node audit/run.mjs --react-dev     换 React 开发版走同样的路，只收开发期警告（第 6 项），合并时跑
+//   node audit/run.mjs --react-dev     换 React 开发版走同样的路，只收开发期警告（第 6 项），每日整套跑
 //
 // 平时用 React 生产版（玩家拿到的就是它，页面进程的算力约省一半）；React 开发版才有的警告（列表缺 key 等）
 // 由 --react-dev 那一遍单独收。
