@@ -456,7 +456,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               {/* another game loaded in place (a scene, an imported save) starts the gauges and
                   the map afresh: no gains counted from the old game, the map on its own ground */}
               <Pills key={`pills:${gameOf(view)}`} onGoal={() => goTab('hq')} />
-              {wide ? null : <TaskCard key={`task:${gameOf(view)}`} />}
+              {wide ? null : <TaskCard key={`task:${gameOf(view)}`} noGoal />}
               <Board key={`board:${gameOf(view)}`} />
               {/* The lit key again: back to the map; from a page under it, to its list. */}
               {wide ? null : dock}

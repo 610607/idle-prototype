@@ -29,6 +29,22 @@ export type NavId = 'map' | WorkTab;
 export function Pills({ onGoal }: { onGoal: () => void }) {
   const { view, now, game, restart } = useCtx();
   const [menu, setMenu] = useState(false);
+  const wide = useWide();
+  const bar = useRef<HTMLDivElement>(null);
+  // 手机上顶栏的高度跟着目标那行变（一行或两行字）：量出来给任务卡和右边一列让位
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const stage = el?.closest<HTMLElement>('.stage');
+    if (!el || !stage || wide) return;
+    const put = () => stage.style.setProperty('--pills-h', `${el.offsetHeight}px`);
+    put();
+    const ro = new ResizeObserver(put);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      stage.style.removeProperty('--pills-h');
+    };
+  }, [wide]); // eslint-disable-line react-hooks/exhaustive-deps
   const menuKey = useRef<HTMLButtonElement>(null);
   const menuPop = useRef<HTMLDivElement>(null);
   useLayer(menu, 'popover', () => setMenu(false), () => [menuKey.current, menuPop.current]);
@@ -80,8 +96,9 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       : []),
   ];
   return (
-    <div className="pills" data-layer="bar">
+    <div ref={bar} className="pills" data-layer="bar">
       <ResPill items={items} stocks={stocks} land={land} />
+      {wide ? null : <GoalLine bar />}
       <IdlePill />
       {goal ? (
         <button className="pill round goal-ring" onClick={onGoal} title={t('now.goal', { name: goal.ref.name, cond: goal.cond })} aria-label={t('now.goal', { name: goal.ref.name, cond: goal.cond })}>
@@ -852,8 +869,34 @@ function TodoPill() {
 /** 任务卡 (docs/design-v2-ui.md 十四): under the top bar, the goal and the latest hint. One line
  *  each; a new hint unfolds by itself for a few seconds, then folds back to one line and keeps its
  *  "new" tag until the player has opened it. A tap opens or folds it; a press elsewhere folds it. */
-export function TaskCard({ inline }: { inline?: boolean }) {
-  const { view, now, flyToTile } = useCtx();
+/** 目标一行：现在该做什么。有格子时点这一行就把地图移过去（手机上这一行在顶栏第二行、键的左边）。 */
+export function GoalLine({ bar }: { bar?: boolean }) {
+  const { view, flyToTile } = useCtx();
+  const goal = view.chapter_end ? null : view.goal;
+  if (!goal) return null;
+  const tile = goal.tile;
+  return (
+    // The goal stays: what to do now. Stuck too long, it points at its tile.
+    <div
+      className={'line goal' + (goal.stalled ? ' stalled' : '') + (bar ? ' goal-pill' : '') + (tile !== undefined ? ' goes' : '')}
+      role="status"
+      data-goal
+      title={tile !== undefined ? t('shell.goal.on_map') : undefined}
+      onClick={tile !== undefined ? (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        flyToTile(tile);
+      } : undefined}
+    >
+      <span className="hint-tag">{t('shell.goal.tag')}</span>
+      <span className="hint-text grow">
+        <Said text={goal.text} segs={goal.text_segs} />
+      </span>
+    </div>
+  );
+}
+
+export function TaskCard({ inline, noGoal }: { inline?: boolean; noGoal?: boolean }) {
+  const { view, now } = useCtx();
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {
     if (view.hint) setLast(view.hint);
@@ -898,24 +941,11 @@ export function TaskCard({ inline }: { inline?: boolean }) {
     setOpen(false);
   }, () => [box.current]);
   const goal = view.chapter_end ? null : view.goal;
-  if (!goal && !hint) return null;
+  if ((noGoal || !goal) && !hint) return null;
   const fresh = !!hint && (unseen === hintKey || now - hint.t < HINT_FRESH_SECS);
   return (
     <div ref={box} className={'task-card' + (open ? ' open' : '') + (inline ? ' inline' : '')} data-layer={inline ? undefined : 'bar'}>
-      {goal ? (
-        // The goal stays: one line, what to do now. Stuck too long, it points at its tile.
-        <div className={'line goal' + (goal.stalled ? ' stalled' : '')} role="status" data-goal>
-          <span className="hint-tag">{t('shell.goal.tag')}</span>
-          <span className="hint-text grow">
-            <Said text={goal.text} segs={goal.text_segs} />
-          </span>
-          {goal.tile !== undefined ? (
-            <button type="button" className="todo-pin" aria-label={t('shell.goal.on_map')} title={t('shell.goal.on_map')} onClick={() => flyToTile(goal.tile!)}>
-              <Icon id="map" size={16} />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {goal && !noGoal ? <GoalLine /> : null}
       {hint ? (
         <div key={hintKey!} className={'line hint' + (fresh ? ' fresh' : '') + (open ? '' : ' folded')} role="status" onClick={open ? undefined : toggle}>
           <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
