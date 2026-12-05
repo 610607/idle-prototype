@@ -7,6 +7,7 @@
 #   scripts/check.sh all      整套
 #   scripts/check.sh web      只查网页（没动引擎和数据时）：类型检查和网页巡检的快检
 #   scripts/check.sh docs     只查文档：链接和格式
+# 按改动挑的那一档，最后从跳过的检查里随机抽几小块抽查（spot），总用时封顶在整套的一成（见文件末尾）。
 # 不管哪一档，art、pkg、whitespace（git diff --check：行尾空白、冲突标记）、docs（文档链接）都跑，都只要一两秒。
 cd "$(dirname "$0")/.." || exit 1
 log=$(mktemp)
@@ -73,6 +74,52 @@ want audit-coverage && step audit-coverage node audit/coverage_test.mjs
 # CHECK_NO_AUDIT=1 时跳过（自动检查里巡检单独跑一个只作参考的任务）。
 if want audit && [ -z "$CHECK_NO_AUDIT" ]; then
   step audit node audit/run.mjs --quick
+fi
+# 抽查（#214）：按改动跳过的检查里随机抽几小块跑，防止挑法的表漏了依赖。候选是跳过的那几步里能单独跑的小块：
+# 引擎的单个测试文件、教学关评估、网页类型检查、单个场景的手机宽度巡检（点名场景不比基线，只拦报错和画面走不完）。
+# 用时封顶：预算是整套参考用时（CHECK_FULL_SECONDS，四核机器上约 450 秒）的一成；每块用剩下的预算做超时，
+# 超时的记“没跑完”、不算失败，预算用完就停。抽到哪几块由种子定，失败时用打印的 CHECK_SEED=… 重跑同样的抽法。
+# CHECK_SPOT=0 关掉；手选的 all、web、docs 三档不抽。
+if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
+  budget=$(( ${CHECK_FULL_SECONDS:-450} / 10 ))
+  seed=${CHECK_SEED:-$RANDOM}
+  cands=()
+  if ! want tests && command -v cargo >/dev/null; then
+    for f in ../engine/tests/*.rs; do cands+=("test:$(basename "$f" .rs)"); done
+  fi
+  if ! want tutorial && command -v cargo >/dev/null; then cands+=(tutorial); fi
+  if [ -d node_modules ]; then
+    want tsc || cands+=(tsc)
+    if ! want audit && [ -z "$CHECK_NO_AUDIT" ]; then
+      for f in ../engine/scenes/*.json; do cands+=("audit:$(basename "$f" .json)"); done
+    fi
+  fi
+  if [ ${#cands[@]} -gt 0 ]; then
+    echo "抽查：种子 $seed，预算 ${budget} 秒，候选 ${#cands[@]} 块"
+    spot_t0=$SECONDS
+    while read -r c; do
+      left=$(( budget - (SECONDS - spot_t0) ))
+      [ $left -lt 5 ] && break
+      t0=$SECONDS
+      case $c in
+        test:*) (cd ../engine && timeout "$left" cargo test --profile fast --test "${c#test:}") >"$log" 2>&1 ;;
+        tutorial) (cd ../engine && timeout "$left" cargo run --profile fast -p evalkit --example eval -- tutorial --check) >"$log" 2>&1 ;;
+        tsc) timeout "$left" npx tsc --noEmit -p . >"$log" 2>&1 ;;
+        audit:*) timeout "$left" node audit/run.mjs --scenes "${c#audit:}" --vp phone >"$log" 2>&1 ;;
+      esac
+      rc=$?
+      if [ $rc = 124 ]; then
+        echo "抽查 $c=没跑完，预算用完 ($((SECONDS - t0))s)"
+        break
+      fi
+      if [ $rc -ne 0 ]; then
+        fail=1
+        tail -40 "$log"
+        echo "抽查 $c 失败：挑法的表可能漏了依赖，在 scripts/check_plan.mjs 里补上；重跑同样的抽法用 CHECK_SEED=$seed"
+      fi
+      echo "抽查 $c=$rc ($((SECONDS - t0))s)"
+    done < <(printf '%s\n' "${cands[@]}" | shuf --random-source=<(yes "$seed"))
+  fi
 fi
 if [ $pkg_clean = 1 ]; then
   (cd .. && git checkout -q -- web/src/engine/pkg && rm -f web/src/engine/pkg/CHECK_BUILD)
