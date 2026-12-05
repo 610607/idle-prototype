@@ -1,12 +1,38 @@
 #!/bin/bash
-# 开合并请求前的整套检查。测试和评估工具用 fast 档编译，WebAssembly 用检查用的 wasm-check 档（engine/Cargo.toml）；
+# 开合并请求前的检查。测试和评估工具用 fast 档编译，WebAssembly 用检查用的 wasm-check 档（engine/Cargo.toml）；
 # 提交的 web/src/engine/pkg/ 仍用 release 编（在 web/ 下 npm run wasm）。
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
-#   scripts/check.sh          全套
+#   scripts/check.sh          按改动挑（#214）：和 origin/main 的分叉点比，加上没提交的改动，按 scripts/check_plan.mjs
+#                             里的表只跑相关的几步；引擎源码、内容数据、文字、图标、检查脚本自身等重大改动跑整套
+#   scripts/check.sh all      整套
 #   scripts/check.sh web      只查网页（没动引擎和数据时）：类型检查和网页巡检的快检
+#   scripts/check.sh docs     只查文档：链接和格式
+# 不管哪一档，art、pkg、whitespace（git diff --check：行尾空白、冲突标记）、docs（文档链接）都跑，都只要一两秒。
 cd "$(dirname "$0")/.." || exit 1
 log=$(mktemp)
 fail=0
+mode=${1:-auto}
+base=
+case $mode in
+  all) steps="art pkg whitespace docs fmt tests golden tutorial wasm tsc audit-coverage audit" ;;
+  web) steps="art pkg whitespace docs tsc audit-coverage audit" ;;
+  docs) steps="art pkg whitespace docs" ;;
+  auto)
+    plan=$(node scripts/check_plan.mjs) || exit 1
+    steps=$(sed -n 1p <<<"$plan")
+    base=$(sed -n 2p <<<"$plan")
+    ;;
+  *) echo "不认识的档：$mode（可用：all、web、docs，不写就按改动挑）"; exit 1 ;;
+esac
+if [ -z "$base" ]; then base=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null); fi
+# 手选 web、docs 时，按改动本该跑、这一档却不跑的步骤提醒一声（不拦）。
+if [ "$mode" = web ] || [ "$mode" = docs ]; then
+  for s in $(node scripts/check_plan.mjs 2>/dev/null | sed -n 1p); do
+    [[ " $steps " == *" $s "* ]] || missing="$missing $s"
+  done
+  if [ -n "$missing" ]; then echo "注意：按改动还该跑$missing，$mode 这一档不跑；不确定就不写档，让它按改动挑。"; fi
+fi
+want() { [[ " $steps " == *" $1 "* ]]; }
 step() {
   local name=$1 t0=$SECONDS
   shift
@@ -19,37 +45,38 @@ step() {
   echo "$name=$rc ($((SECONDS - t0))s)"
 }
 # 美术素材注册表（art/registry.json）和磁盘上的素材文件对得上（docs/art-style.md）。
-step art node scripts/art.mjs check
+want art && step art node scripts/art.mjs check
 # 提交（和暂存）里的 WebAssembly 必须是 release 编的：检查用的快档编完会在 pkg/ 里留一个 CHECK_BUILD 标记
 # （web/scripts/check_build_mark.mjs），release 编完会删掉它。
-step pkg bash -c 'if git cat-file -e HEAD:web/src/engine/pkg/CHECK_BUILD 2>/dev/null || git diff --cached --name-only | grep -q "pkg/CHECK_BUILD"; then echo "提交或暂存里的 web/src/engine/pkg/ 是检查用快档编的：在 web/ 下跑 npm run wasm 用 release 重编再提交"; exit 1; fi'
+want pkg && step pkg bash -c 'if git cat-file -e HEAD:web/src/engine/pkg/CHECK_BUILD 2>/dev/null || git diff --cached --name-only | grep -q "pkg/CHECK_BUILD"; then echo "提交或暂存里的 web/src/engine/pkg/ 是检查用快档编的：在 web/ 下跑 npm run wasm 用 release 重编再提交"; exit 1; fi'
+# 格式：改动里没有行尾空白和冲突标记（和分叉点比，含没提交的改动）。
+if want whitespace && [ -n "$base" ]; then step whitespace git diff --check "$base" -- . ':!web/src/engine/pkg'; fi
+# 文档：全部 .md 里的相对链接指向的文件都在（scripts/doc_check.mjs）。
+want docs && step docs node scripts/doc_check.mjs --all
 # 检查用的快档 WebAssembly 会盖掉 pkg/ 里提交过的那份：检查前 pkg/ 没有改动的，检查完还原，免得被误提交。
 # 检查前自己用 release 重编过（有改动）的不还原。
 pkg_clean=0
 if [ -z "$(git status --porcelain -- web/src/engine/pkg)" ]; then pkg_clean=1; fi
-if [ "$1" != "web" ]; then
-  cd engine || exit 1
-  step fmt cargo fmt --check
-  # 引擎和评估工具的测试一条命令一起跑（--workspace）：分开按包跑，两边用的依赖选项不一样，
-  # 引擎每换一步就要重编一遍。
-  step tests cargo test --profile fast --workspace
-  step golden cargo run --profile fast -p evalkit --example eval -- golden
-  step tutorial cargo run --profile fast -p evalkit --example eval -- tutorial --check
-  cd ../web || exit 1
-  step wasm npm run wasm:check
-else
-  cd web || exit 1
-fi
-step tsc npx tsc --noEmit -p .
+cd engine || exit 1
+want fmt && step fmt cargo fmt --check
+# 引擎和评估工具的测试一条命令一起跑（--workspace）：分开按包跑，两边用的依赖选项不一样，
+# 引擎每换一步就要重编一遍。
+want tests && step tests cargo test --profile fast --workspace
+want golden && step golden cargo run --profile fast -p evalkit --example eval -- golden
+want tutorial && step tutorial cargo run --profile fast -p evalkit --example eval -- tutorial --check
+cd ../web || exit 1
+want wasm && step wasm npm run wasm:check
+want tsc && step tsc npx tsc --noEmit -p .
 # 巡检走查完成情况的归并（audit/coverage.mjs）的定向自检：中断能报出来、可选入口没有不算失败。
-step audit-coverage node audit/coverage_test.mjs
+want audit-coverage && step audit-coverage node audit/coverage_test.mjs
 # 网页巡检的快检（docs/web-audit.md）：问题比 web/audit/baseline.json 多就失败。
 # CHECK_NO_AUDIT=1 时跳过（自动检查里巡检单独跑一个只作参考的任务）。
-if [ -z "$CHECK_NO_AUDIT" ]; then
+if want audit && [ -z "$CHECK_NO_AUDIT" ]; then
   step audit node audit/run.mjs --quick
 fi
 if [ $pkg_clean = 1 ]; then
   (cd .. && git checkout -q -- web/src/engine/pkg && rm -f web/src/engine/pkg/CHECK_BUILD)
 fi
+echo "跑了：$steps"
 echo ALLDONE
 exit $fail
