@@ -7,7 +7,7 @@
 //   node audit/run.mjs --scenes midgame,surge_eve --vp phone   只跑一部分（不比基线）
 //   node audit/run.mjs --out <目录>    结果放哪（默认系统临时目录下的 web-audit/）
 //   node audit/run.mjs --jobs 4        同时开几个页面
-//   node audit/run.mjs --react-dev     换 React 开发版走同样的路，只收开发期警告（第 6 项），合并时跑
+//   node audit/run.mjs --react-dev     换 React 开发版走同样的路，只收开发期警告（第 6 项），每日整套跑
 //
 // 平时用 React 生产版（玩家拿到的就是它，页面进程的算力约省一半）；React 开发版才有的警告（列表缺 key 等）
 // 由 --react-dev 那一遍单独收。
@@ -58,6 +58,8 @@ if (bless && (partial || quick || reactDev)) {
 
 const VIEWPORTS = [
   ['phone', { width: 400, height: 800 }],
+  // 平板宽：窄于 1024 走手机排法，但地图比顶栏的最大宽度宽，顶栏居中，最容易各自贴边（设计者 12-05 试玩时撞上）
+  ['tablet', { width: 1000, height: 800 }],
   ['desktop', { width: 1280, height: 800 }],
 ].filter(([n]) => !vpOnly || n === vpOnly);
 // 快检里桌面宽度只走这几个场景（加上场景以外的几个画面），点格子只在这几个场景里点：两种宽度、各个场景的
@@ -252,6 +254,7 @@ async function snap_(job, scene, label, opts = {}) {
     writeFileSync(file, buf);
   }
   for (const f of res.findings) findings.push({ ...f, scene, vp: job.vp, page: label, shot: file });
+  laneFindings(await within(job, 'lane', laneMeasure(job.page)), scene, job.vp, label, file);
   for (const l of res.looks) looks.push({ ...l, scene, vp: job.vp, page: label });
   return res;
 }
@@ -501,6 +504,51 @@ async function finishReplay(job) {
   }
 }
 
+// ---------------------------------------------------------------- 11 对齐
+// 地图上浮着的块（顶栏、任务卡、地图工具、底栏）和手机排法里从下面升起来的页，在代码里用 data-lane 说自己
+// 靠哪条边：l 左、r 右、lr 两边、c 居中。它们共用一条左右边线（style.css“边线”），以顶栏为准，边差 1px
+// 以上记一条。每张截图都量；宽屏的右栏是另一列，只量地图那一列。手机宽度的场景另在平板宽（LANE_EXTRA，
+// 窄于 1024、顶栏居中的那一档）把地图量一遍：快检不走平板宽，这一档又最容易各自贴边。
+const LANE_EXTRA = [['tablet', { width: 1000, height: 800 }]];
+const laneMeasure = (page) =>
+  page.evaluate(() => {
+    const wide = window.innerWidth >= 1024;
+    const scope = document.querySelector(wide ? '.stage' : '.main');
+    if (!scope) return [];
+    const all = [...scope.querySelectorAll('[data-lane]')].filter((e) => e.getClientRects().length && (!e.checkVisibility || e.checkVisibility()));
+    const ref = all.find((e) => e.classList.contains('pills')) ?? all.find((e) => e.dataset.lane === 'lr');
+    if (!ref) return [];
+    const R = ref.getBoundingClientRect();
+    const out = [];
+    for (const e of all) {
+      if (e === ref) continue;
+      const b = e.getBoundingClientRect();
+      const side = e.dataset.lane;
+      const where = window.__audit.where(e);
+      if (side.includes('l') && Math.abs(b.left - R.left) > 1) out.push({ where, kind: 'left', d: Math.round(b.left - R.left) });
+      if (side.includes('r') && Math.abs(b.right - R.right) > 1) out.push({ where, kind: 'right', d: Math.round(b.right - R.right) });
+      if (side === 'c' && Math.abs((b.left + b.right) / 2 - (R.left + R.right) / 2) > 1) out.push({ where, kind: 'center', d: Math.round((b.left + b.right - R.left - R.right) / 2) });
+    }
+    return out;
+  });
+const LANE_SAY = { left: '左边', right: '右边', center: '中线' };
+function laneFindings(list, scene, vp, label, shot = null) {
+  for (const x of list)
+    findings.push({ check: 'align', kind: x.kind, where: x.where, text: '', detail: `${x.where} 的${LANE_SAY[x.kind]}没落在顶栏的边线上（差 ${x.d}px）`, scene, vp, page: label, shot });
+}
+async function laneCheck(job, scene) {
+  if (job.vp !== 'phone' || reactDev) return;
+  const { page } = job;
+  const size = page.viewportSize();
+  for (const [name, v] of LANE_EXTRA) {
+    await page.setViewportSize(v);
+    await settle(job, 60);
+    laneFindings(await laneMeasure(page), scene, name, 'map');
+  }
+  await page.setViewportSize(size);
+  await settle(job, 60);
+}
+
 // ---------------------------------------------------------------- 一个场景走一遍
 async function walkScene(scene, vp) {
   const job = await newPage(vp, `${scene}/${vp[0]}`);
@@ -510,6 +558,7 @@ async function walkScene(scene, vp) {
     await snap(job, scene, 'map', { terms: true });
     await termClicks(job, scene, 'map');
     await home(job);
+    await laneCheck(job, scene);
     // 顶栏下任务卡里的提示行：新提示会自己展开几秒再收起。先让它收起查一遍，再点开关展开查一遍。
     // 快检不再查展开的那一遍。
     const fold = page.locator('.task-card .line.hint .hint-fold');
@@ -915,6 +964,7 @@ const NAMES = {
   term: '8 同一概念同一元件',
   primary: '9 主操作在首屏',
   'chip-spec': '10 牌高和盒子中线',
+  align: '11 对齐',
 };
 let baseline = {};
 try {

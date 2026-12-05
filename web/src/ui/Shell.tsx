@@ -96,7 +96,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       : []),
   ];
   return (
-    <div ref={bar} className="pills" data-layer="bar">
+    <div ref={bar} className="pills" data-layer="bar" data-lane="lr">
       <ResPill items={items} stocks={stocks} land={land} />
       {wide ? null : <GoalLine bar />}
       <IdlePill />
@@ -944,7 +944,7 @@ export function TaskCard({ inline, noGoal }: { inline?: boolean; noGoal?: boolea
   if ((noGoal || !goal) && !hint) return null;
   const fresh = !!hint && (unseen === hintKey || now - hint.t < HINT_FRESH_SECS);
   return (
-    <div ref={box} className={'task-card' + (open ? ' open' : '') + (inline ? ' inline' : '')} data-layer={inline ? undefined : 'bar'}>
+    <div ref={box} className={'task-card' + (open ? ' open' : '') + (inline ? ' inline' : '')} data-layer={inline ? undefined : 'bar'} data-lane={inline ? undefined : 'l'}>
       {goal && !noGoal ? <GoalLine /> : null}
       {hint ? (
         <div key={hintKey!} className={'line hint' + (fresh ? ' fresh' : '') + (open ? '' : ' folded')} role="status" onClick={open ? undefined : toggle}>
@@ -1225,7 +1225,7 @@ function NavKeys({ items, current, onGo, badge, bars }: { items: NavItem[]; curr
           </div>
         </>
       ) : null}
-      <nav className="navkeys" aria-label={t('shell.nav')}>
+      <nav className="navkeys" aria-label={t('shell.nav')} data-lane="c">
         {items.map((x) => (
           <button
             key={x.id}
@@ -1475,7 +1475,7 @@ export function Dock({
   // While planning (or reading the districts), the bar takes the room: the map stays in sight above it.
   return (
     <div className="dock" data-layer="bar">
-      <div className="dock-play" ref={play}>
+      <div className="dock-play" ref={play} data-lane="lr">
         {matterOpen && matterTile !== null ? (
           <MatterPopover tileIdx={matterTile} todos={todos} onLocateTodo={showTodo} onOpenTilePanel={openTilePanel} />
         ) : null}

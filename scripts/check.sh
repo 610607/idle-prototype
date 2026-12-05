@@ -2,9 +2,11 @@
 # 开合并请求前的检查。测试和评估工具用 fast 档编译，WebAssembly 用检查用的 wasm-check 档（engine/Cargo.toml）；
 # 提交的 web/src/engine/pkg/ 仍用 release 编（在 web/ 下 npm run wasm）。
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
-#   scripts/check.sh          按改动挑（#214）：和 origin/main 的分叉点比，加上没提交的改动，按 scripts/check_plan.mjs
-#                             里的表只跑相关的几步；引擎源码、内容数据、文字、图标、检查脚本自身等重大改动跑整套
-#   scripts/check.sh all      整套
+#   scripts/check.sh          按改动挑（#214、#230）：和 origin/main 的分叉点比，加上没提交的改动，按 scripts/check_plan.mjs
+#                             里的表只跑相关的几步。引擎源码按层挑：改哪一层只跑那一层往上的接口测试（cargo test），
+#                             评估只在游戏性相关的改动（内容数据、评估数据；或 CHECK_GAMEPLAY=1）时跑，巡检只在网页
+#                             读的东西变了时跑；检查脚本自身、自动检查配置和没登记的路径跑整套
+#   scripts/check.sh all      整套（每天在 main 上跑一次兜底：scripts/daily.mjs、.github/workflows/daily.yml）
 #   scripts/check.sh web      只查网页（没动引擎和数据时）：类型检查和网页巡检的快检
 #   scripts/check.sh docs     只查文档：链接和格式
 # 按改动挑的那一档，最后从跳过的检查里随机抽几小块抽查（spot），总用时封顶在整套的一成（见文件末尾）。
@@ -15,7 +17,11 @@ fail=0
 mode=${1:-auto}
 base=
 case $mode in
-  all) steps="art pkg whitespace docs fmt tests golden tutorial wasm tsc audit-coverage audit" ;;
+  all)
+    steps="art pkg whitespace docs fmt tests golden tutorial wasm tsc audit-coverage audit"
+    # 整套里随机走查（tests/invariants.rs）从每个场景多走几步（按改动挑时 6 步，#230）。
+    export INV_SCENE_STEPS=${INV_SCENE_STEPS:-12}
+    ;;
   web) steps="art pkg whitespace docs tsc audit-coverage audit" ;;
   docs) steps="art pkg whitespace docs" ;;
   auto)

@@ -1,9 +1,10 @@
-# 每个合并请求按改动跑相关的检查（scripts/check.sh 的默认档，挑法在 scripts/check_plan.mjs，#214）；
-# main 上的每次推送跑整套。
+# 每个合并请求按改动跑相关的检查（scripts/check.sh 的默认档，挑法在 scripts/check_plan.mjs，#214、#230）；
+# main 上的推送也按改动挑（和上一个提交比）。整套每天跑一次（daily.yml、scripts/daily.mjs）。
+# 合并请求带“游戏性”标签时另外挑上评估（CHECK_GAMEPLAY=1）。
 name: check
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   push:
     branches: [main]
 concurrency:
@@ -29,7 +30,7 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-  # 按改动挑检查：合并请求和它合进去的那个 main 提交（合并提交的第一个父提交）比；main 上的推送跑整套。
+  # 按改动挑检查：合并请求和它合进去的那个 main 提交（合并提交的第一个父提交）比；main 上的推送和上一个提交比。
   # 后面的任务按这里的结果决定装不装 Rust、网页依赖，跑不跑巡检。
   plan:
     runs-on: ubuntu-latest
@@ -43,14 +44,12 @@ jobs:
         with:
           fetch-depth: 2
       - id: plan
+        env:
+          CHECK_GAMEPLAY: ${{ contains(github.event.pull_request.labels.*.name, '游戏性') && '1' || '' }}
         run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            base=$(git rev-parse HEAD^1)
-            echo "base=$base" >> "$GITHUB_OUTPUT"
-            CHECK_BASE=$base node scripts/check_plan.mjs --github
-          else
-            node scripts/check_plan.mjs --github --full
-          fi
+          base=$(git rev-parse HEAD^1)
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          CHECK_BASE=$base node scripts/check_plan.mjs --github
   check:
     needs: plan
     runs-on: ubuntu-latest
@@ -87,6 +86,8 @@ jobs:
         if: needs.plan.outputs.web
         working-directory: web
       - name: scripts/check.sh（不含网页巡检）
+        env:
+          CHECK_GAMEPLAY: ${{ contains(github.event.pull_request.labels.*.name, '游戏性') && '1' || '' }}
         run: |
           if [ -n "${{ needs.plan.outputs.base }}" ]; then
             CHECK_NO_AUDIT=1 CHECK_BASE=${{ needs.plan.outputs.base }} scripts/check.sh

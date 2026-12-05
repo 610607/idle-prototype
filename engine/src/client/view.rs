@@ -7,7 +7,7 @@ use crate::data::refs::RefKind;
 use crate::data::sentence::When;
 use crate::data::{balance, content, Gambit, OrgPerks, Res, ResRole, Resources, Stat, Tag};
 use crate::mech::attrs::sourced_skills;
-use crate::mech::economy::{self, EconCalc};
+use crate::mech::economy;
 use crate::mech::operative::{self, Derived, RARITY_NAMES};
 use crate::mech::query::{Built, Post};
 use crate::mech::sim::{self, CycleResults};
@@ -2718,7 +2718,7 @@ pub fn build(
         };
     }
 
-    let calc: EconCalc = economy::calc(state);
+    let calc = economy::calc(state);
     let border: Vec<u16> = world::border_tiles(cy);
     let pace = cy.pace();
     // The 来潮 forecast shows with the threat reading, or once there is a garrison to make ready

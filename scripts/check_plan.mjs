@@ -6,7 +6,9 @@
 //   CHECK_BASE=<提交> node scripts/check_plan.mjs  自动检查：和合并请求的目标比
 //   node scripts/check_plan.mjs --github        另外把 rust、wasm、web、audit 要不要写进 $GITHUB_OUTPUT
 //   node scripts/check_plan.mjs --files a b …   不读 git，直接用给的文件列表（自检用）
-//   node scripts/check_plan.mjs --full          不看改动，整套（main 上的推送用）
+//   node scripts/check_plan.mjs --full          不看改动，整套（每日整套用）
+//   CHECK_GAMEPLAY=1 node scripts/check_plan.mjs 有意改了玩法（游戏性）：另外挑上评估（参考轨迹、教学关评估）；
+//                                               自动检查里合并请求带“游戏性”标签时也这样
 // 规则：下面 RULES 从上往下找第一条匹配的；一条都不匹配的文件按“重大改动”跑整套。拿不准的路径宁可归整套。
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -22,6 +24,12 @@ const GROUPS = {
   web: ['tsc', 'audit-coverage', 'audit'], // 网页类型检查和巡检快检（用提交里的 WebAssembly）
 };
 // [匹配, 归到哪几组, 说明]。'full' = 重大改动，跑整套。
+// 引擎源码按层挑（#230，docs/architecture.md）：改哪一层只跑那一层往上的接口测试——`cargo test` 里有
+// 战斗报告 109 场逐字节（tests/golden.rs）、参考玩家前 6 小时轨迹和教学关轨迹（evalkit/src/golden.rs）、
+// 小游戏（tests/minigame.rs）、分层（tests/layers.rs）和各系统的性质测试，表现变没变它们就拦得住。
+// 24 小时的参考轨迹和教学关评估（eval 组）只在游戏性相关的改动（内容数据、评估数据和工具）时跑；
+// 网页巡检只在网页读的东西（客户端层、场景、文字、图标、网页本身）变了时跑。剩下的交给每天一次的整套
+// （scripts/daily.mjs）：失败时在上一次通过和现在之间按合并二分，找出是哪个合并。
 const RULES = [
   // 检查自身改了，整套跑一遍才知道它没坏。
   [/^scripts\/(check\.sh|check_plan\.mjs|doc_check\.mjs)$/, 'full', '检查脚本'],
@@ -31,8 +39,27 @@ const RULES = [
   [/\.md$/, [], '文档'],
   // 引擎外围：实验程序和测试只影响 cargo test 编不编得过、过不过。
   [/^engine\/(examples|tests)\//, ['engine'], '引擎的实验程序和测试'],
-  // 评估工具和评估数据（参考轨迹、价格、目标）：测试 + 参考轨迹 + 教学关评估。
+  // 评估工具和评估数据（参考轨迹、价格、目标）：测试 + 参考轨迹 + 教学关评估。有意改玩法时在分支里重记
+  // 参考轨迹（engine/eval/golden/），这一条就会挑上评估。
   [/^engine\/(evalkit|eval)\//, ['engine', 'eval'], '评估工具和评估数据'],
+  // 引擎源码，按层（l10n → kernel → data → rules → mech → client）。
+  [/^engine\/src\/(l10n|kernel|rules|data\/grammar)\//, ['engine'], '引擎的通用层（l10n、kernel、rules、data/grammar）'],
+  [/^engine\/src\/(data|mech)\//, ['engine'], '数据层和游戏层的代码'],
+  [/^engine\/src\/client\/textui(\.rs|\/)/, ['engine'], '文字版'],
+  // 客户端层的其余部分（视图、门面、wasm 绑定）是网页读的接口：另编快档 WebAssembly、跑网页检查。
+  [/^engine\/src\/client\//, ['engine', 'wasm', 'web'], '客户端层（网页读的视图和绑定）'],
+  [/^engine\/src\/lib\.rs$/, ['engine', 'wasm'], '引擎入口'],
+  [/^engine\/Cargo\.(toml|lock)$/, ['engine', 'wasm'], '引擎的依赖和编译档'],
+  // 内容数据是游戏性：测试 + 参考轨迹 + 教学关评估。
+  [/^engine\/content\//, ['engine', 'eval'], '内容数据'],
+  // 调试场景编进 WebAssembly，巡检逐个场景走。
+  [/^engine\/scenes\//, ['engine', 'wasm', 'web'], '调试场景'],
+  // 文字：文字版的只进引擎；网页的给网页（cargo test 的 i18n 也读它）；其余引擎文字编进 WebAssembly、网页也显示。
+  [/^locales\/[^/]+\/cli\.json$/, ['engine'], '文字版的文字'],
+  [/^locales\/[^/]+\/web\.json$/, ['engine', 'web'], '网页的文字'],
+  [/^locales\//, ['engine', 'wasm', 'web'], '引擎的文字'],
+  // 图标只有网页读（素材登记 art 一步每档都查）。
+  [/^icons\//, ['web'], '图标'],
   // 网页：编出来的 WebAssembly 不重编，巡检用提交里的那份。
   [/^web\/src\/engine\/pkg\//, ['web'], '提交的 WebAssembly'],
   [/^web\/(src|audit)\//, ['web'], '网页'],
@@ -44,9 +71,8 @@ const RULES = [
   [/^art\//, [], '美术注册表和原稿'],
   [/^scripts\/art\.mjs$/, [], '美术工具'],
   // 只在自动检查或合并后用的脚本，本地检查里没有对应的步骤。
-  [/^scripts\/(pr_gate|pr_shots|trial)\.mjs$/, [], '合并请求和试玩页的脚本'],
-  // 其余一律整套：引擎源码 engine/src/、内容数据 engine/content/、场景 engine/scenes/、Cargo 配置、
-  // 文字 locales/（引擎和网页都读）、图标 icons/（引擎和网页都读），以及没登记的新路径。
+  [/^scripts\/(pr_gate|pr_shots|trial|daily)\.mjs$/, [], '合并请求、试玩页和每日整套的脚本'],
+  // 其余一律整套（没登记的新路径）。拿不准的路径宁可归整套。
 ];
 
 const sh = (args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -86,6 +112,10 @@ function plan(files) {
     why.set(rule[2], (why.get(rule[2]) || 0) + 1);
   }
   if (full.length) return { steps: [...ALL], full };
+  if (process.env.CHECK_GAMEPLAY === '1' && groups.has('engine')) {
+    groups.add('eval');
+    why.set('标了游戏性', 0);
+  }
   const want = new Set([...ALWAYS, ...[...groups].flatMap((g) => GROUPS[g])]);
   return { steps: ALL.filter((s) => want.has(s)), full, why };
 }
@@ -114,8 +144,11 @@ if (!files) {
   } else if (!files.length) {
     console.error(`${head}，只跑每档都有的几步。`);
   } else {
-    const parts = [...result.why].map(([k, n]) => `${k} ${n} 个`).join('，');
+    const parts = [...result.why].map(([k, n]) => (n ? `${k} ${n} 个` : k)).join('，');
     console.error(`${head}（${parts}），跳过：${ALL.filter((s) => !result.steps.includes(s)).join(' ') || '无'}。`);
+    if (!result.steps.includes('golden') && files.some((f) => /^engine\/src\/(data|mech)\//.test(f))) {
+      console.error('  动了数据层或游戏层的代码：有意改玩法的，带 CHECK_GAMEPLAY=1 再跑一遍，把评估也挑上。');
+    }
   }
 }
 console.log(result.steps.join(' '));

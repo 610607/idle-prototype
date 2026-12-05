@@ -12,7 +12,7 @@ node audit/run.mjs --quick      # 快检（scripts/check.sh 在改动碰到网�
 node audit/run.mjs --bless      # 全检，把现在的问题记成新基线（audit/baseline.json）
 node audit/run.mjs --scenes midgame,surge_eve --vp phone   # 只跑一部分，不和基线比（改的过程中用这个，一个场景约半分钟）
 node audit/run.mjs --out <目录> --jobs 4                    # 结果放哪、同时开几个页面
-node audit/run.mjs --react-dev  # 换 React 开发版走同样的路，只收报错和开发期警告（第 6 项），合并时跑
+node audit/run.mjs --react-dev  # 换 React 开发版走同样的路，只收报错和开发期警告（第 6 项），每日整套跑
 node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类检查都报得出来
 ```
 
@@ -28,11 +28,11 @@ node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类�
 
 在四核机器上（`--jobs 4`）全检约四到五分钟，快检约一分半到两分钟；机器上同时还有编译在跑时更慢，也更容易出计时类的误报。两次全检跑出来的签名逐条一致。
 
-什么时候跑哪一档：改的过程中只跑改动碰到的场景（`--scenes … --vp phone`）；开合并请求前跑 `scripts/check.sh`（改动碰到网页时里面是快检，挑法见 `scripts/check_plan.mjs`）；审查的代理合并时跑全检和 `--react-dev` 各一遍，记基线也用全检。`scripts/check.sh` 没挑巡检的合并请求（纯文档、只动引擎的实验程序和测试、只动评估工具等，#214）合并时不跑巡检。合并请求的自动检查里另有两个并行的、只作参考的巡检任务（`audit (prod)` 和 `audit (react-dev)`，#167），各跑一遍、各传一份摘要和明细构件；同样只在改动碰到网页时跑。
+什么时候跑哪一档：改的过程中只跑改动碰到的场景（`--scenes … --vp phone`）；开合并请求前跑 `scripts/check.sh`（改动碰到网页时里面是快检，挑法见 `scripts/check_plan.mjs`）；全检和 `--react-dev` 不在合并时跑，每天由每日整套各跑一遍（`node scripts/daily.mjs audit`，#230，见 [workflow.md](workflow.md)“每日整套”），记基线仍用全检。`scripts/check.sh` 没挑巡检的合并请求（纯文档、只动引擎内部的层、评估工具等，#214、#230）连快检也不跑。合并请求的自动检查里另有两个并行的、只作参考的巡检任务（`audit (prod)` 和 `audit (react-dev)`，#167），各跑一遍、各传一份摘要和明细构件；同样只在改动碰到网页时跑。
 
 ## 走哪些画面
 
-场景表从引擎读（`Game.scenes()`，即 `engine/src/data/scene.rs` 的 `FILES`），新加场景自动纳入。每个场景、每种宽度（400×800、1280×800）开一个干净页面。为了每次跑出来一样：
+场景表从引擎读（`Game.scenes()`，即 `engine/src/data/scene.rs` 的 `FILES`），新加场景自动纳入。每个场景、每种宽度（手机 400×800、平板 1000×800、桌面 1280×800）开一个干净页面；平板宽窄于 1024 走手机排法、但地图比顶栏的最大宽度宽，顶栏居中，快检和桌面一样只走几个代表场景。为了每次跑出来一样：
 
 - 每个场景从同一个游戏时间开始，巡检用 Playwright 的假钟按固定步长推进页面计时器和 `Date.now`。
 - 动画和过渡关掉。
@@ -71,6 +71,8 @@ node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类�
 9. **主操作在首屏**：每个看得见的主操作（`data-primary`，底栏右下的红色主按钮）必须整个在屏幕里、没被滚动区裁掉、中心点点得中它、上面没别的东西画着（`design-v2-ui.md` 第十三节第 6 条）。走到地块面板时会在面板里挑一样建筑再查一次（“建造”换到红键上）。
 10. **牌高和盒子中线**（`chip-spec`，规格见 `ref-contract.md`“网页元件尺寸与留白”）：引用牌高 24px、紧凑牌 22px；正文里的牌与所在段落同字号，紧挨括号或句末标点时只留 2px；相邻行的牌边框之间至少 8px（正文和结构化行都算）；结构化行（造价、标签读写、路过、守城等）里的牌和说明词统一 12px；同一行的元件盒子中线对齐。
 
+11. **对齐**（`align`）：浮在地图上的顶栏、任务卡、地图工具、底栏，和手机排法里升起来的页，共用一条左右边线（`style.css` 的“边线”：`.main` 上的 `--lane-l` / `--lane-r`）。元素用 `data-lane` 说自己靠哪边（`l` 左、`r` 右、`lr` 两边、`c` 居中），以顶栏（`.pills`）为准，边差超过 1px 报出。每张截图都量；宽屏只量地图那一列（右栏是另一列）。手机宽度的场景另在平板宽把地图量一遍（`LANE_EXTRA`），快检也覆盖到这一档。
+
 ### 网页上为巡检加的标记
 
 不改行为，只给巡检定位：
@@ -87,6 +89,7 @@ node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类�
 | `data-layer="board"` | 能拖动的棋盘（`.board-scroll`） | 第 2 条：棋盘上的东西被栏和通知盖住算应该的 |
 | `data-primary` | 底栏的红色主按钮、规划栏的出击键 | 第 9 条：当前面板的主操作 |
 | `data-inactive` | 倒下的单位、到不了的站、没碰出的反应、没拿下的街区 | 第 1 条：有意调淡的停用态，不考对比度 |
+| `data-lane="l / r / lr / c"` | 顶栏、任务卡、地图工具、底栏的出击条和导航键、手机上升起来的页 | 第 11 条：靠哪条边线 |
 | `--surface: paper / stone` | 样式表的两张表面名单 | 第 1 条的表面登记 |
 
 新加浮层要标 `data-layer`，并走浮层栈（`layers.ts` 的 `useLayer`）；新的概念引用一律走 `RefChip`（自动带上 `data-term` 和 `data-open`）；新的浅底、暗底加进表面名单；面板的主操作用 `usePrimary` 报上去。
