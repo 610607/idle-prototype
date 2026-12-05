@@ -11,7 +11,7 @@ use super::verbs::{Cx, Mode};
 use super::*;
 use crate::data::condition::{Leaf, Qty, Whom};
 
-impl<'a> Battle<'a> {
+impl<'a, 'd> Battle<'a, 'd> {
     // ---- start-of-round erosion -------------------------------------------
 
     pub(super) fn dots(&mut self) {

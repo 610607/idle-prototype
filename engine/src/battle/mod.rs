@@ -24,6 +24,7 @@ use crate::kernel::entity::{EntityId, HIGH};
 use crate::rules::bus::Subs;
 use crate::t;
 use listen::{Ear, Ev};
+use serde::{Deserialize, Serialize};
 use verbs::{Cx, Mode};
 
 /// Rounds per wave before a battle times out (`battle_max_rounds` in balance.json).
@@ -352,7 +353,7 @@ struct HitResult {
     killed: bool,
 }
 
-struct Battle<'a> {
+struct Battle<'a, 'd> {
     input: &'a BattleInput,
     rules: Rules,
     book: Book<'a>,
@@ -386,6 +387,10 @@ struct Battle<'a> {
     /// A `transfer` that drops what does not fit is putting its stacks down: what overflows
     /// there raises no `TagOverflow`.
     no_spill: bool,
+    /// 谁来选主动技能（[`Decide`]）；没有就是各自的指令优先表（[`simulate`]）。
+    decide: Option<&'d mut dyn Decide>,
+    /// 选择者在这里停下：这一问原样交出去（[`play`]）。
+    paused: Option<Ask>,
 }
 
 fn pct(bp: i64) -> String {
@@ -417,7 +422,128 @@ pub fn simulate_with<'a>(input: &'a BattleInput, rules: Rules, book: Book<'a>) -
     }
 }
 
-impl<'a> Battle<'a> {
+/// 轮到一个单位行动时可以做的一件事（逐步推进，`docs/architecture.md`“战斗层”）。`target` 是
+/// 这一波场上单位的下标（[`Ask::units`] 的顺序）。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pick {
+    /// 用一个主动技能打 `target`。`order` 是指令优先表里挑出它的那一条（玩家自己挑的没有）。
+    Skill {
+        skill: String,
+        target: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        order: Option<usize>,
+    },
+    /// 紧急撤退（只有己方能选；战斗就此结束）。
+    Retreat,
+    /// 这一回合不再行动。
+    Pass,
+}
+
+impl Pick {
+    /// 不看 `order`：玩家挑的和优先表挑的同一技能、同一目标算同一件事。
+    pub fn same(&self, other: &Pick) -> bool {
+        match (self, other) {
+            (
+                Pick::Skill { skill, target, .. },
+                Pick::Skill {
+                    skill: s,
+                    target: t,
+                    ..
+                },
+            ) => skill == s && target == t,
+            _ => self == other,
+        }
+    }
+}
+
+/// 一次要做的决定：谁、在第几波第几回合，指令优先表会怎么选（`preset`），以及能选什么
+/// （`options`：手上付得起的主动技能和各自打得到的目标，己方还能撤退，总能不再行动）。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ask {
+    pub wave: u8,
+    pub round: u8,
+    /// 轮到的单位（这一波场上单位的下标）。
+    pub unit: usize,
+    pub side: Side,
+    /// 这一波场上单位的 key，按下标。
+    pub units: Vec<String>,
+    pub preset: Pick,
+    pub options: Vec<Pick>,
+}
+
+/// 选择者：轮到谁行动时由它定做什么。返回 `None` 就在这里停下（[`play`] 交回这一问）。
+/// 不在 `options` 里的选择当作优先表的选择。被动（PP）技能和反应不问它，两边完全一样。
+pub trait Decide {
+    fn decide(&mut self, ask: &Ask) -> Option<Pick>;
+}
+
+/// 指令优先表：每一问都选 `preset`（自动战斗就是这样打的）。
+pub struct Preset;
+
+impl Decide for Preset {
+    fn decide(&mut self, ask: &Ask) -> Option<Pick> {
+        Some(ask.preset.clone())
+    }
+}
+
+/// 按一串已经做好的选择依次回答，用完就停下：逐步推进时存的就是这串选择。
+pub struct Replay<'p> {
+    picks: &'p [Pick],
+    next: usize,
+}
+
+impl<'p> Replay<'p> {
+    pub fn new(picks: &'p [Pick]) -> Self {
+        Replay { picks, next: 0 }
+    }
+}
+
+impl Decide for Replay<'_> {
+    fn decide(&mut self, _: &Ask) -> Option<Pick> {
+        let p = self.picks.get(self.next)?.clone();
+        self.next += 1;
+        Some(p)
+    }
+}
+
+/// 逐步推进的一步的结果：停在一问上，或者打完了。
+#[derive(Clone, Debug)]
+pub enum Progress {
+    Asking(Ask),
+    Done(BattleReport),
+}
+
+/// 由 `decide` 来选主动技能地打一场；它停下时交回那一问（[`Progress::Asking`]）。
+pub fn play<'a>(
+    input: &'a BattleInput,
+    rules: Rules,
+    book: Book<'a>,
+    decide: &mut dyn Decide,
+) -> Progress {
+    let go = || {
+        let mut b = Battle::new(input, rules, book);
+        b.decide = Some(decide);
+        match b.fight() {
+            Ok(r) => Progress::Done(r),
+            Err(a) => Progress::Asking(a),
+        }
+    };
+    if input.record {
+        crate::l10n::with_refs(go)
+    } else {
+        crate::l10n::quiet(go)
+    }
+}
+
+/// 逐步推进：按这个游戏的规则书，从头带着已经做好的选择 `picks` 打，到下一问停下。战斗是纯
+/// 函数，所以“接着打”就是带着多一个选择重放；要存的只是这串选择。
+pub fn step(input: &BattleInput, picks: &[Pick]) -> Progress {
+    let mut replay = Replay::new(picks);
+    play(input, Rules::of_balance(), Book::of_content(), &mut replay)
+}
+
+impl<'a, 'd> Battle<'a, 'd> {
     /// 按这个游戏的规则书（测试里直接摆一场用）。
     #[cfg(test)]
     fn of(input: &'a BattleInput) -> Self {
@@ -447,6 +573,8 @@ impl<'a> Battle<'a> {
             foe_rows: Vec::new(),
             put_on_foes: Vec::new(),
             no_spill: false,
+            decide: None,
+            paused: None,
         }
     }
 
@@ -673,7 +801,7 @@ impl<'a> Battle<'a> {
 
     /// Living units plus fixtures and what rides in slots of the living: everyone who can react
     /// or lend a rule.
-    fn present(&self, side: Side) -> impl Iterator<Item = usize> + '_ {
+    fn present<'s>(&'s self, side: Side) -> impl Iterator<Item = usize> + use<'s, 'a, 'd> {
         (0..self.units.len()).filter(move |&i| self.units[i].side == side && self.active(i))
     }
 
@@ -763,7 +891,13 @@ impl<'a> Battle<'a> {
 
     // ---- main loop ---------------------------------------------------------
 
-    fn run(mut self) -> BattleReport {
+    fn run(self) -> BattleReport {
+        self.fight()
+            .unwrap_or_else(|_| unreachable!("nobody decides, nothing pauses"))
+    }
+
+    /// 打一场；选择者停下时交回那一问。
+    fn fight(mut self) -> Result<BattleReport, Ask> {
         let input = self.input;
         for spec in &input.allies {
             self.spawn(spec, Side::Ally);
@@ -884,6 +1018,9 @@ impl<'a> Battle<'a> {
                 for actor in self.turn_order() {
                     // Its turn, then what rides in its slots, slot by slot, on their own points.
                     if self.turn(actor) || self.rider_turns(actor) {
+                        if let Some(ask) = self.paused.take() {
+                            return Err(ask);
+                        }
                         outcome = Outcome::Emergency;
                         break 'waves;
                     }
@@ -1054,7 +1191,7 @@ impl<'a> Battle<'a> {
             .filter(|(t, _, met)| !met && self.consumed[t.idx()] == 0)
             .map(|(t, n, _)| (*t, *n))
             .collect();
-        BattleReport {
+        Ok(BattleReport {
             kind: input.kind,
             outcome,
             waves_cleared,
@@ -1075,7 +1212,7 @@ impl<'a> Battle<'a> {
             },
             units,
             log: self.log,
-        }
+        })
     }
 
     /// One unit's actions this round, while it stands and has action points; true when it calls
@@ -1108,7 +1245,7 @@ impl<'a> Battle<'a> {
                 }
                 continue;
             }
-            match self.choose(actor) {
+            match self.decided(actor) {
                 Some(Choice::Skill {
                     skill,
                     target,
@@ -1133,6 +1270,8 @@ impl<'a> Battle<'a> {
                     );
                     return true;
                 }
+                // Paused: the battle stops here (`fight` hands the question back).
+                None if self.paused.is_some() => return true,
                 None => break,
             }
         }
@@ -1240,6 +1379,95 @@ impl<'a> Battle<'a> {
                     _ => None,
                 })
             })
+    }
+
+    /// What `a` does next: its orders' pick (`choose`), or the decider's when there is one. A
+    /// decider that stops leaves the question in `paused` and nothing is done.
+    fn decided(&mut self, a: usize) -> Option<Choice> {
+        let preset = self.choose(a);
+        if self.decide.is_none() {
+            return preset;
+        }
+        let ask = self.ask(a, &preset);
+        let picked = self.decide.as_mut().unwrap().decide(&ask);
+        let Some(pick) = picked else {
+            self.paused = Some(ask);
+            return None;
+        };
+        if pick.same(&ask.preset) || !ask.options.iter().any(|o| o.same(&pick)) {
+            return preset;
+        }
+        match pick {
+            Pick::Skill { skill, target, .. } => Some(Choice::Skill {
+                skill,
+                target,
+                rule: None,
+            }),
+            Pick::Retreat => Some(Choice::Emergency),
+            Pick::Pass => None,
+        }
+    }
+
+    /// The question put to the decider when `a` is to act: what its orders would do, and what it
+    /// can do (the ordered skills it holds and can pay for, each at whoever it can reach).
+    fn ask(&self, a: usize, preset: &Option<Choice>) -> Ask {
+        let me = &self.units[a];
+        let preset = match preset {
+            Some(Choice::Skill {
+                skill,
+                target,
+                rule,
+            }) => Pick::Skill {
+                skill: skill.clone(),
+                target: *target,
+                order: *rule,
+            },
+            Some(Choice::Emergency) => Pick::Retreat,
+            None => Pick::Pass,
+        };
+        let mut options = Vec::new();
+        for skill in me.skills.iter() {
+            let Some(sk) = self.book.skills.get(skill) else {
+                continue;
+            };
+            let sen = &sk.rule;
+            if sen.when != When::Ordered || me.ap < sen.cost.ap {
+                continue;
+            }
+            let ally = sen.who == (Who::Ordered { ally: true });
+            let side = if ally { me.side } else { me.side.other() };
+            let mut reach: Vec<usize> = self.living(side).collect();
+            if !ally && sk.range == crate::data::Range::Melee {
+                let front: Vec<usize> = reach
+                    .iter()
+                    .copied()
+                    .filter(|i| self.units[*i].row == Row::Front)
+                    .collect();
+                if !front.is_empty() {
+                    reach = front;
+                }
+            }
+            for target in reach {
+                options.push(Pick::Skill {
+                    skill: skill.clone(),
+                    target,
+                    order: None,
+                });
+            }
+        }
+        if me.side == Side::Ally {
+            options.push(Pick::Retreat);
+        }
+        options.push(Pick::Pass);
+        Ask {
+            wave: self.wave,
+            round: self.round,
+            unit: a,
+            side: me.side,
+            units: self.units.iter().map(|u| u.key.to_string()).collect(),
+            preset,
+            options,
+        }
     }
 
     fn choose(&self, a: usize) -> Option<Choice> {
@@ -1758,7 +1986,7 @@ mod tests {
             vec![host, class_unit("medic", "op:3")]
         }
 
-        fn spawned(input: &BattleInput) -> Battle<'_> {
+        fn spawned(input: &BattleInput) -> Battle<'_, '_> {
             let mut b = Battle::of(input);
             for a in &input.allies {
                 b.spawn(a, Side::Ally);

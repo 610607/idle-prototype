@@ -248,7 +248,7 @@ impl Mode {
     }
 }
 
-impl Battle<'_> {
+impl Battle<'_, '_> {
     /// 只对一个人的一步的对象（表里只放了单个对象的 `to`）。
     fn one(&self, cx: &Cx, to: Rel) -> usize {
         self.whom(cx, to)[0]
@@ -271,7 +271,7 @@ impl Battle<'_> {
     }
 }
 
-type Run = for<'a, 'c> fn(&mut Battle<'a>, &mut Cx<'c>, &Then);
+type Run = for<'a, 'c> fn(&mut Battle<'a, '_>, &mut Cx<'c>, &Then);
 
 /// 执行函数的表，下标和 `data::verb::VERBS` 一样（None：不在战斗里执行）。
 const RUN: [Option<Run>; VERBS.len()] = [
@@ -295,7 +295,7 @@ const RUN: [Option<Run>; VERBS.len()] = [
     Some(echo),
 ];
 
-impl<'a> Battle<'a> {
+impl<'a, 'd> Battle<'a, 'd> {
     /// 按顺序做一串步。
     pub(super) fn perform(&mut self, cx: &mut Cx, steps: &[Then]) {
         if super::audit::on() {
@@ -311,12 +311,12 @@ impl<'a> Battle<'a> {
     }
 
     /// 发事件的地方要自己合成的那几处：听到的句式里某种步，连同来源（按听的顺序）。
-    pub(super) fn gather<'s>(
+    pub(super) fn gather<'s, F: Fn(&Then) -> Option<i32> + 's>(
         &'s self,
         ear: Ear,
         ev: &'s Ev<'s>,
-        f: impl Fn(&Then) -> Option<i32> + 's,
-    ) -> impl Iterator<Item = (&'s Source, i32)> + 's {
+        f: F,
+    ) -> impl Iterator<Item = (&'s Source, i32)> + use<'s, 'a, 'd, F> {
         self.heard(ear, ev)
             .flat_map(move |(_, src, s)| s.then.iter().map(move |o| (src, o)))
             .filter_map(move |(src, o)| f(o).map(|v| (src, v)))
@@ -1299,7 +1299,7 @@ mod tests {
             }
         }
 
-        fn spawned<'a>(input: &'a BattleInput) -> Battle<'a> {
+        fn spawned<'a>(input: &'a BattleInput) -> Battle<'a, 'a> {
             let mut b = Battle::of(input);
             b.spawn(&input.allies[0], Side::Ally);
             for f in &input.waves[0] {
