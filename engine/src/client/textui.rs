@@ -105,10 +105,11 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::SetPriority { .. }
         | Command::SetGambits { .. }
 
-        | Command::Seal { .. }
         | Command::Lock { .. }
-        | Command::Carry { .. }
         | Command::Archive { .. } => Reach::Json,
+        // 带走、封存: offered in the menu when the chapter (the tutorial) is over and a pick is
+        // still open; otherwise `--json`.
+        Command::Seal { .. } | Command::Carry { .. } => Reach::Menu,
         Command::SetRule { .. } | Command::ClaimTask { .. } => Reach::Auto,
         Command::Collapse => Reach::BetweenCycles,
     }
@@ -2519,6 +2520,60 @@ pub fn ledger(o: &mut String, e: &mut Engine) {
     }
 }
 
+/// 章末还没挑的“带走一人、封存一件”：没标带走的人时每名能带走的队员一项（留下前几条特质，
+/// 和队员页默认的一样）；封存还有空位时，这一轮有的每一件还没封存的装备一项（仓库里的、
+/// 队员身上的、随队建筑装着的）。
+fn keep_items(v: &View) -> Vec<Item> {
+    let mut m = Vec::new();
+    if v.shows(System::Collapse) && v.org.carry.is_none() {
+        for o in v.operatives.iter().filter(|o| o.carry_cap > 0) {
+            m.push(Item {
+                label: t!("cli.menu.carry", id = o.id, name = o.r#ref.name),
+                cmd: Command::Carry {
+                    op: Some(o.id),
+                    traits: o
+                        .traits
+                        .iter()
+                        .take(o.carry_cap)
+                        .map(|x| x.id.clone())
+                        .collect(),
+                },
+            });
+        }
+    }
+    if v.shows(System::Retire) && v.sealed.len() < v.org.sealed_slots {
+        let mut seen: Vec<(String, String)> = Vec::new();
+        let owned = v
+            .inventory
+            .iter()
+            .map(|x| (x.id.clone(), x.r#ref.name.clone()))
+            .chain(
+                v.operatives
+                    .iter()
+                    .filter_map(|o| o.equipment.as_ref())
+                    .map(|x| (x.id.clone(), x.r#ref.name.clone())),
+            )
+            .chain(
+                v.units
+                    .iter()
+                    .filter_map(|u| Some((u.item.clone()?, u.item_ref.as_ref()?.name.clone()))),
+            );
+        for (id, name) in owned {
+            if v.sealed.iter().any(|x| x.id == id) || seen.iter().any(|x| x.0 == id) {
+                continue;
+            }
+            seen.push((id, name));
+        }
+        for (id, name) in seen {
+            m.push(Item {
+                label: t!("cli.menu.seal", name = name),
+                cmd: Command::Seal { item: id, on: true },
+            });
+        }
+    }
+    m
+}
+
 /// 收束时留下的：封存的装备和带走的人（总部信息里，和教学关章末的局面里）。
 fn keep_lines(o: &mut String, v: &View) {
     let sealed: Vec<String> = v
@@ -4493,6 +4548,10 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 cmd: Command::LeaveMap,
             },
         );
+        // Right after it, the picks it takes along, while one is still open: whom to carry
+        // and what to seal.
+        let keep = keep_items(&v);
+        m.splice(1..1, keep);
     }
     if !crate::mech::unlocks::all_open(&e.state) {
         m.retain(|i| e.allows(&i.cmd));

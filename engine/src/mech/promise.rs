@@ -16,6 +16,13 @@ use crate::mech::state::GameState;
 
 /// 照许诺打一仗：许诺兑现时 Ok，落空时 Err 写清差在哪（给开发者看的，英文）。
 pub fn check(state: &GameState, p: &Promise) -> Result<(), String> {
+    if let Some(on) = &p.reaction_on {
+        if !content().enemies.contains_key(on) || p.reaction.is_empty() {
+            return Err(format!(
+                "promise reaction_on needs a known enemy and a reaction: {on}"
+            ));
+        }
+    }
     for id in &p.reaction {
         if content().reaction(id).is_none() {
             return Err(format!(
@@ -23,24 +30,29 @@ pub fn check(state: &GameState, p: &Promise) -> Result<(), String> {
             ));
         }
     }
-    let (tile, r, first) = match (&p.fight, &p.surge) {
-        (Some(fight), None) => {
-            let tile = tile_of("promise.fight", fight)?;
-            let (r, first) = sortie(state, p, fight, tile)?;
-            (tile, r, first)
-        }
-        (None, Some(surge)) if p.via.is_empty() && p.pass.is_none() && p.equip.is_none() => {
-            let tile = tile_of("promise.surge", surge)?;
-            let (r, _) = crate::mech::field::surge(state, tile, None, false)
-                .ok_or_else(|| format!("no surge at {}", board::label(tile)))?;
-            (tile, r, None)
-        }
-        _ => {
-            return Err(
-                "promise needs one fight or surge; via, pass and equip require a fight".into(),
-            )
-        }
-    };
+    let (tile, r, first) =
+        match (&p.fight, &p.surge) {
+            (Some(fight), None) => {
+                let tile = tile_of("promise.fight", fight)?;
+                let (r, first) = sortie(state, p, fight, tile)?;
+                (tile, r, first)
+            }
+            (None, Some(surge))
+                if p.via.is_empty()
+                    && p.pass.is_none()
+                    && p.equip.is_none()
+                    && p.stand_in.is_none() =>
+            {
+                let tile = tile_of("promise.surge", surge)?;
+                let (r, _) = crate::mech::field::surge(state, tile, None, false)
+                    .ok_or_else(|| format!("no surge at {}", board::label(tile)))?;
+                (tile, r, None)
+            }
+            _ => return Err(
+                "promise needs one fight or surge; via, pass, equip and stand_in require a fight"
+                    .into(),
+            ),
+        };
     let tile = board::label(tile);
     let ours = r.our_reactions();
     let total: u32 = ours.iter().map(|(_, n)| n).sum();
@@ -79,6 +91,16 @@ pub fn check(state: &GameState, p: &Promise) -> Result<(), String> {
     for id in &p.reaction {
         if !ours.iter().any(|(x, _)| x == id) {
             short.push(format!("{id} never went off"));
+        } else if let Some(on) = &p.reaction_on {
+            let name = crate::mech::unit::def_name(on);
+            let hit = r.log.iter().any(|e| {
+                e.kind == LogKind::Tag
+                    && e.source.as_deref() == Some(id.as_str())
+                    && e.target.as_deref() == Some(name.as_str())
+            });
+            if !hit {
+                short.push(format!("{id} never went off on {on}"));
+            }
         }
     }
     if let Some(want) = &p.diagnosis {
@@ -117,7 +139,7 @@ fn sortie(
     if p.pass.is_some() && p.via.is_empty() {
         return Err("promise pass requires a route".into());
     }
-    if p.via.is_empty() && p.equip.is_none() {
+    if p.via.is_empty() && p.equip.is_none() && p.stand_in.is_none() {
         return Ok((direct(state)?, None));
     }
     let mut trial = state.clone();
@@ -128,6 +150,9 @@ fn sortie(
         .next()
         .ok_or("promise needs a manned squad")?
         .id;
+    if let Some(si) = &p.stand_in {
+        stand_in(&mut trial, squad, si)?;
+    }
     let mut first = None;
     if let Some(equip) = &p.equip {
         let op = trial
@@ -186,8 +211,48 @@ fn sortie(
         .into_iter()
         .find(|(at, _)| *at == tile)
         .ok_or_else(|| format!("promise route does not fight at {}", board::label(tile)))?;
-    input.record = first.is_some();
+    input.record = first.is_some() || p.reaction_on.is_some();
     Ok((crate::mech::battle::simulate(&input), first))
+}
+
+/// 让一座能随队的建筑顶替小队里这一职阶的人（站到他的槽里）；建筑已经在队里、那人不在时
+/// 什么也不做。
+fn stand_in(
+    trial: &mut GameState,
+    squad: u32,
+    si: &crate::data::maps::PromiseStandIn,
+) -> Result<(), String> {
+    let cy = &trial.cycle;
+    let building = (0..cy.tile_count() as u16)
+        .filter_map(|i| cy.building_entity(i))
+        .chain(cy.members(squad).filter_map(|m| cy.fighter(m)))
+        .find(|o| o.def == si.building)
+        .map(|o| o.id.0)
+        .ok_or_else(|| format!("promise stand_in: no {} of ours", si.building))?;
+    let out = cy
+        .spots(squad)
+        .into_iter()
+        .find(|s| cy.operative(s.op).is_some_and(|o| o.class() == si.out));
+    let inside = cy.members(squad).any(|m| m == building);
+    match (out, inside) {
+        (Some(spot), false) => crate::mech::commands::apply(
+            trial,
+            &Command::Arrange {
+                squad,
+                op: building,
+                slot: spot.slot,
+            },
+        )
+        .map_err(|e| format!("promise stand_in: {e}")),
+        (Some(spot), true) => {
+            // Both in: the one it stands in for steps down.
+            let members: Vec<u32> = cy.members(squad).filter(|m| *m != spot.op).collect();
+            crate::mech::commands::apply(trial, &Command::SetSquad { squad, members })
+                .map_err(|e| format!("promise stand_in: {e}"))
+        }
+        (None, true) => Ok(()),
+        (None, false) => Err(format!("promise stand_in: no {} in the squad", si.out)),
+    }
 }
 
 /// 一组许诺全部核对，落空的每条一句。
