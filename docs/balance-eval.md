@@ -266,9 +266,9 @@ cargo run --profile fast --example eval -- payoff 0 greedy@4 --patch '{…}'
 ```json
 {
   "id": "week_cycle", "kind": "experience", "level": "gate",
-  "text": "一轮约一周：参考玩家进第 r 环的时间接近 τ_r = 4r(r−1)+1 小时（±20%）",
-  "doc": "docs/balance-eval.md 已定",
-  "checks": { "reach_h.r3": [{ "stat": "p50", "min": 20, "max": 30, "missing_fails": true, "personas": ["greedy"] }] }
+  "text": "一局 2～3 天：参考玩家约 72 小时占满主流打法占得到的地……",
+  "doc": "设计者 2026-12-05 定（#197）",
+  "checks": { "owned.h72": [{ "stat": "p50", "min": 100, "max": 140, "missing_fails": true, "personas": ["greedy"] }] }
 }
 ```
 
@@ -517,9 +517,9 @@ cargo run --profile fast --example eval -- tutorial --record    # 用机器人�
 
 - **参考玩家是 `greedy`**。所有门槛只由 `greedy` 判（`goals.json` 顶层 `"gate_personas": ["greedy"]`），到达时间区间干脆只对 `greedy` 检查（`reach_h.*` 带 `"personas": ["greedy"]`）；其他人格的结果是打法读数，看相对 `greedy` 的差距和“读法”。
 - **设计目标已逐条确认**（2026-11-27，见“设计目标和合格区间”）：目标不达标就改游戏，不放宽区间。
-- **扩张门槛由战斗强度卡**，不再由镇守累积卡。怎么落地见 `docs/balance-model.md`“反推”，要先定下面第 1 条。
+- **扩张门槛由战斗强度卡**，不再由镇守累积卡。怎么落地见 `docs/balance-model.md`“反推”，要先定下面第 1 条。（2026-12-05 #197 起改为节奏主要靠经营：占格和建筑越买越贵，`combat_gate` 只观察。）
 - **新系统、新词条都复用这套评估**：按上一节的清单接入，词条测价由测试强制。
-- **一轮按一周排**：参考玩家进第 r 环的目标时间 τ_r ≈ 4r(r−1)+1 小时（节奏模型的吞吐量下限）。
+- **一局 2～3 天**（2026-12-05 设计者改定，#197；原来是“一轮按一周排、进第 r 环约 4r(r−1)+1 小时”）：参考玩家约 72 小时占满主流打法占得到的地，第 5 环以后留给爆发套路和跨局成长，见 `docs/balance-model.md`“正式局的价格曲线”。
 - **组织等级是周回成长**：组织经验只在收束防线时结算，局内不升级；一周之内它是常数，决定这一轮的起点。局内成长靠研究学说。
 - **节奏模型要算爽点，不只算战斗**：自动化、新系统、过门槛的大幅提升都要进模型和指标，怎么量还在调研。
 

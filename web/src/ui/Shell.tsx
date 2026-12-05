@@ -54,7 +54,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
   const land = view.tiles.filter((x) => x.owned).length;
   // The stocks shown: our ground, every resource that has something going on, the power.
   const stocks = resKeys()
-    .map((k, i) => ({ k, i, have: view.resources[k] ?? 0, cap: game.balance.storage_cap[k] ?? 0 }))
+    .map((k, i) => ({ k, i, have: view.resources[k] ?? 0, cap: view.storage_cap[k] ?? 0 }))
     .filter((x) => !(sparse && x.k !== resWith('currency') && !x.have && !view.income[x.i]));
   const items: { key: string; node: ReactNode }[] = [
     {

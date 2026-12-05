@@ -500,6 +500,44 @@ impl Cycle {
         self.tile_opt(i).is_some_and(|t| t.marks.has(Mark::OWNED))
     }
 
+    /// 一格的层级：固定地图的格子自带难度档（`Tile::level`），随机地图按到总部的环数
+    /// （`pressure::depth` 读它）。
+    pub fn depth(&self, tile: u16) -> i32 {
+        self.tile_opt(tile)
+            .and_then(|t| t.level)
+            .unwrap_or_else(|| crate::data::board::ring(tile))
+    }
+
+    /// 已占格子里最深的层级（没有占地是 0）。
+    pub fn deepest_owned(&self) -> i32 {
+        self.tiles()
+            .filter(|(i, _)| self.is_owned(*i))
+            .map(|(i, _)| self.depth(i))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// 这一局的价格曲线：固定地图自己的，或者 `balance.json` 的（`cost::of` 读它）。
+    pub fn map_costs(&self) -> crate::data::maps::Costs {
+        self.map
+            .as_deref()
+            .and_then(|m| crate::data::content().map(m))
+            .and_then(|m| m.costs.clone())
+            .unwrap_or_else(|| crate::data::balance().costs.clone())
+    }
+
+    /// 仓库上限（#197）：`balance.json` 的 `storage_cap` 按已占最深的环乘价格曲线的
+    /// `storage_ring_bp`（下标超出用最后一个，空表不乘）。
+    pub fn storage_cap(&self) -> crate::data::Resources {
+        let cap = &crate::data::balance().storage_cap;
+        let table = self.map_costs().storage_ring_bp;
+        let i = (self.deepest_owned().max(0) as usize).min(table.len().saturating_sub(1));
+        match table.get(i) {
+            Some(&bp) => cap.map(|v| v * bp / 10_000),
+            None => cap.clone(),
+        }
+    }
+
     /// Take a tile into the territory.
     pub fn annex(&mut self, i: u16) {
         self.tile_mut(i).marks.set(Mark::OWNED, true);

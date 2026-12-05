@@ -127,7 +127,7 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
       {active ? (
         <Section title={t('dbg.cmd.title')} icon="clock">
           <div className="row wrap">
-            <button className="btn small" onClick={() => send({ dbg: 'patch', patch: { resources: game.balance.storage_cap } })}>
+            <button className="btn small" onClick={() => send({ dbg: 'patch', patch: { resources: view.storage_cap } })}>
               {t('dbg.cmd.fill')}
             </button>
             <button className="btn small" onClick={() => send({ dbg: 'research' })}>

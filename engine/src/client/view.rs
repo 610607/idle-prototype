@@ -1778,6 +1778,8 @@ pub struct View {
     pub modifier_ref: Option<Ref>,
     pub previews: Vec<PreviewView>,
     pub resources: Resources,
+    /// 仓库上限（`mech::economy::storage_cap`，#197：按已占最深的环扩容）。
+    pub storage_cap: Resources,
     /// Income per hour x100 per resource (scrap, parts, intel, crystal, medicine).
     /// One per resource (`resources.json` order).
     pub income: Vec<i64>,
@@ -2656,6 +2658,7 @@ pub fn build(
             modifier_ref: None,
             previews,
             resources: Resources::default(),
+            storage_cap: crate::mech::economy::storage_cap(cy),
             income: Res::zeros(),
             power: Gated::new(open(System::Power), || (0, 0, 10_000)),
             threat: Gated::new(open(System::Threat), || {
@@ -3408,6 +3411,7 @@ pub fn build(
             .map(|m| refs::of(RefKind::Modifier, &m.id)),
         previews,
         resources: cy.resources.clone(),
+        storage_cap: crate::mech::economy::storage_cap(cy),
         income,
         power: Gated::new(open(System::Power), || {
             (calc.power_supply, calc.power_demand, calc.power_bp)

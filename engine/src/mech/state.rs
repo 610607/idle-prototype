@@ -1270,14 +1270,13 @@ impl GameState {
         }
     }
 
-    /// 进账：加上 `r`，超出仓库上限（`storage_cap`）的部分丢掉。所有进账都走这里（设计 v2：
+    /// 进账：加上 `r`，超出仓库上限（`economy::storage_cap`）的部分丢掉。所有进账都走这里（设计 v2：
     /// 仓库满了，库存不再涨，分数和威胁也跟着停）。已经在上限以上的不会被扣掉。
     pub fn gain(&mut self, r: &Resources) {
         let before = self.cycle.resources.clone();
+        let cap = self.cycle.storage_cap();
         self.cycle.resources.add(r);
-        self.cycle
-            .resources
-            .cap_to(&before, &crate::data::balance().storage_cap);
+        self.cycle.resources.cap_to(&before, &cap);
     }
 
     pub fn alloc_id(&mut self) -> u32 {

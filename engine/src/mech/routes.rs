@@ -547,6 +547,12 @@ fn tile_loot(state: &mut GameState, tile: u16, drops: &mut Vec<String>) -> Resou
         (_, Some(SpecialKind::Core)) => {}
         _ => loot.add(&b.loot_city.map(|v| v * r)),
     }
+    // 收入按环成倍涨（#197）。
+    if let Some(bp) =
+        crate::mech::cost::by_index(&crate::mech::cost::of(&state.cycle).loot_level_bp, r as i32)
+    {
+        loot = loot.map(|v| v * bp / 10_000);
+    }
     loot
 }
 

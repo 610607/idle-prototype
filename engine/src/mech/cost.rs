@@ -5,9 +5,11 @@
 //! （主城或飞地）再占就是平价。倍数是万分比，整数算：每乘一次向上取整到万分之一，最后向上取整。
 //! 数在 `balance.json` 的 `costs`，固定地图可以在 `maps.json` 里整组换掉。
 
+#[cfg(test)]
+use crate::data::balance;
 use crate::data::board;
 use crate::data::maps::Costs;
-use crate::data::{balance, content, Resources};
+use crate::data::{content, Resources};
 use crate::mech::state::{Cycle, GameState};
 use crate::mech::wiring::ActResult;
 use crate::t;
@@ -18,11 +20,7 @@ pub fn of(cy: &Cycle) -> Costs {
     if let Some(c) = tests::OVERRIDE.with(|o| o.borrow().clone()) {
         return c;
     }
-    cy.map
-        .as_deref()
-        .and_then(|m| content().map(m))
-        .and_then(|m| m.costs.clone())
-        .unwrap_or_else(|| balance().costs.clone())
+    cy.map_costs()
 }
 
 /// Prices stop growing here (a price nobody can pay; keeps the integer math in range).
@@ -53,7 +51,23 @@ pub fn grow_all(base: &Resources, mult_bp: i64, n: u32) -> Resources {
 pub fn claim_price(state: &GameState) -> Resources {
     let c = of(&state.cycle);
     let n = state.cycle.stats.tiles_claimed.max(0) as u32;
-    grow_all(&c.claim_base, c.claim_mult_bp, n)
+    let price = grow_all(&c.claim_base, c.claim_mult_bp, n);
+    // 按进度（#197）：已占最深的环越深，每一格越贵。
+    match by_index(
+        &c.claim_ring_bp,
+        crate::mech::pressure::deepest_owned(&state.cycle),
+    ) {
+        Some(bp) => grow_all(&price, bp, 1),
+        None => price,
+    }
+}
+
+/// `table[i]` (the last entry past the end; `None` for an empty table): the per-ring and per-level
+/// multipliers of #197 (`claim_ring_bp`, `loot_level_bp`, `output_level_bp`, `storage_ring_bp`).
+pub fn by_index(table: &[i64], i: i32) -> Option<i64> {
+    table
+        .get((i.max(0) as usize).min(table.len().checked_sub(1)?))
+        .copied()
 }
 
 /// The HQ of this cycle's board: the fixed map's, or the centre.
@@ -176,6 +190,10 @@ mod tests {
         let tutorial = Some(Costs {
             claim_base: Resources::of(crate::data::Res::get("scrap"), 10),
             claim_mult_bp: 13_500,
+            claim_ring_bp: Vec::new(),
+            loot_level_bp: Vec::new(),
+            output_level_bp: Vec::new(),
+            storage_ring_bp: Vec::new(),
             build_mult_bp: 15_000,
             enclave_hq_bp: 1_000,
             enclave_gap_bp: 2_500,
@@ -337,12 +355,17 @@ mod tests {
     }
 
     #[test]
-    fn random_maps_are_free_and_the_tutorial_grows() {
+    fn random_maps_and_the_tutorial_grow() {
         let mut s = sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
-        assert_eq!(claim_price(&s), Resources::default());
+        let rc = of(&s.cycle);
+        assert_eq!(claim_price(&s), rc.claim_base, "first ring: base price");
         s.cycle.stats.tiles_claimed = 20;
-        assert_eq!(claim_price(&s), Resources::default());
+        assert_eq!(
+            claim_price(&s),
+            grow_all(&rc.claim_base, rc.claim_mult_bp, 20),
+            "random maps grow by count (#197)"
+        );
         let yard = content().facility("scrapyard").unwrap().cost.clone();
         assert_eq!(build_price(&s, "scrapyard").unwrap(), yard);
         let mut t = sim::new_game(3, 1_000_000, "test");

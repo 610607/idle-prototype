@@ -818,6 +818,8 @@ export interface View {
   started_at: number;
   previews: PreviewView[];
   resources: Resources;
+  /** 仓库上限（按已占最深的环扩容，#197）。 */
+  storage_cap: Resources;
   income: [number, number, number, number, number];
   /** Absent while `power` is locked. */
   power?: [number, number, number];

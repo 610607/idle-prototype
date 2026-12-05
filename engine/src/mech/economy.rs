@@ -365,6 +365,7 @@ pub fn work_out(state: &GameState) -> EconCalc {
     };
 
     // 3. Output.
+    let curve = crate::mech::cost::of(cy);
     let specialty: BTreeMap<u16, Vec<crate::mech::reactions::Line>> = cy
         .districts()
         .map(|d| (d.id, crate::mech::reactions::stacks(cy, d.id)))
@@ -403,6 +404,11 @@ pub fn work_out(state: &GameState) -> EconCalc {
                 } as i64;
             }
             v = v * (10_000 + bonus).max(0) / 10_000;
+            // 收入按环成倍涨（#197）：越深的格子上的建筑产出越多。
+            let level = crate::mech::pressure::attack_level(cy, f.tile);
+            if let Some(bp) = crate::mech::cost::by_index(&curve.output_level_bp, level) {
+                v = v * bp / 10_000;
+            }
             f.output.insert(k.clone(), v);
             out.income[key_idx(k)] += v;
         }
@@ -1094,4 +1100,9 @@ mod tests {
             }
         }
     }
+}
+
+/// 仓库上限（#197）：见 [`Cycle::storage_cap`](crate::mech::state::Cycle::storage_cap)。
+pub fn storage_cap(cy: &crate::mech::state::Cycle) -> crate::data::Resources {
+    cy.storage_cap()
 }
