@@ -16,6 +16,7 @@ use crate::data::{
     content, CatMeet, FacilityDef, Meet, Occasion, ReactionDef, ReactionRow, Tag, Touch,
 };
 use crate::mech::state::Cycle;
+use crate::rules::lots::{self, Lot};
 use crate::rules::react::{self, Count, Scene};
 
 /// What a row's standing modifiers add up to.
@@ -90,6 +91,12 @@ fn passing(cy: &Cycle, tile: u16) -> Vec<Tag> {
     })
 }
 
+/// 挨着这座建筑的格，问空间模块（`rules::lots`）：建筑现在都是一格大的地，绕外面一圈的
+/// 顺序就是上、右、下、左。
+fn next_to(tile: u16) -> impl Iterator<Item = u16> {
+    lots::ring(crate::data::board::grid(), &Lot::cell(tile)).into_iter()
+}
+
 /// 邻格联动的来源：a building's gives to the tiles next to it (`Space::Adjacent`), the tags
 /// among them (`Gift::Cat` naming a tag).
 pub fn around(d: &EntityDef) -> impl Iterator<Item = Tag> + '_ {
@@ -156,7 +163,7 @@ where
             })
         },
         |_, _| true,
-        crate::data::board::neighbors,
+        next_to,
         move |(_, t): (_, &Touch), _, n| {
             let d = near(n)?;
             t.meet.met(&def.tags, |x| around(d).any(|y| y == x))
@@ -241,7 +248,7 @@ where
             })
         },
         |(_, m): (&Touch, &CatMeet), _| me.tags.iter().any(|c| *c == m.cat),
-        crate::data::board::neighbors,
+        next_to,
         |(_, m): (&Touch, &CatMeet), _, from| {
             near(from)
                 .is_some_and(|d| around(d).any(|x| x == m.tag))
@@ -525,7 +532,7 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
     // （同一个读法，从那一座读）。
     let near = |n| working_on(cy, n);
     let mine: Vec<_> = react::read(&next_door(cy, def, near), tile, Count::First).collect();
-    let theirs: Vec<(u16, Vec<&str>)> = crate::data::board::neighbors(tile)
+    let theirs: Vec<(u16, Vec<&str>)> = next_to(tile)
         .filter(|&n| !tags_on(cy, n).is_empty())
         .filter_map(|n| {
             let ndef = cy.facility_on(n).and_then(|f| c.facility(f))?;

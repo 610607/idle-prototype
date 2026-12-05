@@ -562,7 +562,14 @@ impl Cycle {
         }
         let mut out: Vec<(&'static str, u16, i32)> = Vec::new();
         for (t, _) in self.tiles() {
-            let d = crate::data::board::manhattan(i, t);
+            // 从建筑的外边缘量到这一格（空间模块；建筑现在都是一格大的地）。
+            let d = crate::rules::lots::reach(
+                crate::data::board::grid(),
+                &crate::rules::lots::Lot::cell(t),
+                i,
+                crate::rules::lots::Metric::Manhattan,
+            )
+            .unwrap_or(i32::MAX);
             if d > reach || !self.is_owned(t) || self.is_alert(t) {
                 continue;
             }
