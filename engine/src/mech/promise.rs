@@ -5,11 +5,11 @@
 //! 核对的人：`tests/scenes.rs`（每个内置场景搭好以后）、评估工具的标准走法重放
 //! （`eval tutorial --check`：编排条目出现的那一刻）。游戏规则不读许诺。
 
+use crate::battle::report::{BattleReport, LogKind, Side};
 use crate::data::maps::Promise;
 use crate::data::{board, content};
 use crate::kernel::entity::EntityId;
 use crate::mech::intent::Command;
-use crate::mech::report::{BattleReport, LogKind, Side};
 use crate::mech::sandbox::{self, FightSpec};
 use crate::mech::scene::tile_of;
 use crate::mech::state::GameState;
@@ -212,7 +212,7 @@ fn sortie(
         .find(|(at, _)| *at == tile)
         .ok_or_else(|| format!("promise route does not fight at {}", board::label(tile)))?;
     input.record = first.is_some() || p.reaction_on.is_some();
-    Ok((crate::mech::battle::simulate(&input), first))
+    Ok((crate::battle::simulate(&input), first))
 }
 
 /// 让一座能随队的建筑顶替小队里这一职阶的人（站到他的槽里）；建筑已经在队里、那人不在时

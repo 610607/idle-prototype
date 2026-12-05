@@ -144,12 +144,8 @@ pub fn row_column(slot: u16) -> (Row, u16) {
     (if x == 0 { Row::Front } else { Row::Back }, y as u16)
 }
 
-/// Whether two lineup places touch: same column front and back, or the same row next column.
-pub fn touching(a: (Row, u16), b: (Row, u16)) -> bool {
-    let at = |(r, c): (Row, u16)| (row_index(r), c as i32);
-    let ((ax, ay), (bx, by)) = (at(a), at(b));
-    (ax - bx).abs() + (ay - by).abs() == 1
-}
+/// Whether two lineup places touch (the battle's own rule, `battle::touching`).
+pub use crate::battle::touching;
 
 /// The slot a newcomer of default row `row` takes among `taken` slots (its definition's row is
 /// only this default; players move people anywhere after): in that row, the first free column

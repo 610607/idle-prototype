@@ -2,6 +2,7 @@
 //! 向上一层给“可行进”的装备，就能摆进小队。引擎里没有为它们写的代码，这里只按接口块找：
 //! 有可出战块、可放置、声明了装备槽的定义（塔）；可装配、向上一层给 `cat::MOBILE` 的定义（拖架）。
 
+use idle_engine::battle::report::Deploy;
 use idle_engine::client::api::Engine;
 use idle_engine::client::{refs, textui};
 use idle_engine::data::content;
@@ -12,7 +13,6 @@ use idle_engine::kernel::entity::EntityId;
 use idle_engine::l10n;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;
-use idle_engine::mech::report::Deploy;
 use idle_engine::mech::state::Terrain;
 use idle_engine::mech::{economy, field, unit};
 
@@ -119,7 +119,7 @@ impl Game {
     }
 
     /// Whether the tower stands with the defenders of its own tile.
-    fn defends(&self) -> Option<idle_engine::mech::report::UnitSpec> {
+    fn defends(&self) -> Option<idle_engine::battle::report::UnitSpec> {
         let calc = economy::calc(&self.e.state);
         let (line, _) = field::defenders(&self.e.state, &calc, self.tile, None);
         line.units().iter().find(|u| u.def_id == tower()).cloned()
@@ -398,8 +398,8 @@ fn conditions_read_marching_holds_and_lingering_stacks() {
 /// 守城时照旧由守城那一条挂，不重复。按定义里的句式找，不认塔。
 #[test]
 fn in_the_squad_it_marks_the_foes_as_the_fight_opens() {
+    use idle_engine::battle;
     use idle_engine::data::sentence::Who;
-    use idle_engine::mech::battle;
     let tower = tower();
     let def = content().def(&tower).unwrap();
     let (spot, opening) = def

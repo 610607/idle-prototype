@@ -6,10 +6,10 @@
 //! 都是同一个 `Battle`，这个文件是 `battle.rs` 的子模块。
 
 use super::listen::{Ear, Ev};
+use super::touching;
 use super::verbs::{Cx, Mode};
 use super::*;
 use crate::data::condition::{Leaf, Qty, Whom};
-use crate::mech::query::touching;
 
 impl<'a> Battle<'a> {
     // ---- start-of-round erosion -------------------------------------------

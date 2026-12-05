@@ -4,10 +4,10 @@
 //! 量是条件式能读的那些（[`Qty`]），外加两样只写不读的状态（[`Field::Stat`]、[`Field::Turn`]）。
 //! 每个动词按参数登记；登记的是“这一步自己做的，连同引擎随之必然做的”（比如挂标签时吸收、
 //! 溢出），由别的句式接着做的不算（它们有自己的足迹）。战斗里实际写了什么由
-//! `mech::battle::audit_footprints` 核对：一步写了没登记的量就报出来（`tests/golden.rs`、
+//! `battle::audit_footprints` 核对：一步写了没登记的量就报出来（`tests/golden.rs`、
 //! `tests/everything.rs` 开着它跑）。
 //!
-//! 场合（`mech/verbs.rs` 的 `Mode`）现在还会改变一步的意思，这里登记的是各场合的并集。
+//! 场合（`battle/verbs.rs` 的 `Mode`）现在还会改变一步的意思，这里登记的是各场合的并集。
 
 use super::condition::{Condition, Qty};
 use super::grammar::{Footprint, Overlap, Touches};

@@ -8,7 +8,7 @@
 //! 写法（见 `data::grammar::cond`）：`"always"`/`"never"`；`all`/`any`/`not`；
 //! `{"read": "tiles_owned", "at_least": 4}`；`{"count": "dispatched", "at_least": 5}`（这一轮，
 //! 事件总线记）；`{"event": {"tag": "shock"}}`、`{"event": {"reached": 3}}`（只在战斗里的句式）。
-//! 量怎么读由游戏层写（地图上的在 `mech/measure.rs`，战斗里的在 `mech/effects.rs`）。
+//! 量怎么读由游戏层写（地图上的在 `mech/measure.rs`，战斗里的在 `battle/effects.rs`）。
 
 use super::grammar;
 use super::vocab::Game;

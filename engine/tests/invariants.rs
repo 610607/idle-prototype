@@ -19,11 +19,11 @@
 #[global_allocator]
 static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+use idle_engine::battle::report::BattleReport;
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::{self, Options};
 use idle_engine::data::Res;
 use idle_engine::mech::intent::Command;
-use idle_engine::mech::report::BattleReport;
 use idle_engine::mech::state::{Phase, TideEntry};
 use idle_engine::mech::{economy, field, scene, sim, world};
 

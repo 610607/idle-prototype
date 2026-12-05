@@ -1,11 +1,12 @@
 //! Combat lab shared by the synergy probe (`examples/synergy.rs`) and the eval tool: the ten
 //! classes, the fixed encounter ladder of real map encounters (rings 1..=7 plus over-rungs), team
 //! members with or without traits, battles, and least-squares fits of team scores.
+use idle_engine::battle;
+use idle_engine::battle::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use idle_engine::data::board::ring;
 use idle_engine::data::{content, Stat, Tag};
-use idle_engine::mech::battle::{self, enemy_spec};
-use idle_engine::mech::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use idle_engine::mech::state::{Operative, Terrain};
+use idle_engine::mech::unit::enemy_spec;
 use idle_engine::{kernel::rng::Rng, mech::mapgen, mech::operative};
 
 pub const CLASSES: [&str; 10] = [

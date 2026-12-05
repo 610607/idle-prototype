@@ -1048,7 +1048,7 @@ pub struct TripView {
     pub segments: Vec<crate::mech::routes::Segment>,
     pub start: i64,
     pub end: i64,
-    pub outcome: crate::mech::report::Outcome,
+    pub outcome: crate::battle::report::Outcome,
     pub walked: Vec<u16>,
     pub results: Vec<TileResultView>,
     pub loot: Resources,
@@ -1084,7 +1084,7 @@ pub struct StopView {
     /// 引用：停下的格子。
     pub tile_ref: Ref,
     /// How the fight there would end (the squad did not fight it).
-    pub outcome: Option<crate::mech::report::Outcome>,
+    pub outcome: Option<crate::battle::report::Outcome>,
     pub report: Option<u32>,
     /// At full health the squad would win it: it stopped for lack of HP.
     pub low_hp: bool,
@@ -1095,7 +1095,7 @@ pub struct TileResultView {
     pub tile: u16,
     /// 引用：格子。
     pub tile_ref: Ref,
-    pub outcome: crate::mech::report::Outcome,
+    pub outcome: crate::battle::report::Outcome,
     pub report: Option<u32>,
 }
 

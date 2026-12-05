@@ -3,7 +3,6 @@
 
 pub mod armory;
 pub mod attrs;
-pub mod battle;
 pub mod bus;
 pub mod carry;
 pub mod commands;
@@ -28,7 +27,6 @@ pub mod promise;
 pub mod query;
 pub mod reactions;
 pub mod registry;
-pub mod report;
 pub mod roster;
 pub mod routes;
 pub mod routine;

@@ -1,12 +1,12 @@
 //! 领地：占格、弃格、反击、调裂隙的档位（docs/design-v2-decouple.md 第 8 步，从 `actions` 拆出）。
 //! 命令和规章（自动占格、自动反击）都调这里，规章做的和玩家手动做的一模一样。
 
+use crate::battle;
+use crate::battle::report::BattleKind;
 use crate::data::board;
 use crate::data::hooks;
 use crate::data::{balance, content};
-use crate::mech::battle;
 use crate::mech::economy;
-use crate::mech::report::BattleKind;
 use crate::mech::roster::garrison;
 use crate::mech::state::{Dial, EventKind, GameState, Terrain};
 use crate::mech::wiring::ActResult;

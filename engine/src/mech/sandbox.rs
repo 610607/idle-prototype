@@ -2,11 +2,11 @@
 //! 敌人，或手填的几波）直接打一场，出完整战报和逐条因果日志，不动局面。拼战斗的输入走战场
 //! 的正规入口（`field::stage`：气候、学说、军械都照算），打走战斗模拟（`battle::simulate`）。
 
+use crate::battle;
+use crate::battle::report::BattleReport;
 use crate::data::scene::{OpSpec, TileRef};
 use crate::data::{board, content};
-use crate::mech::battle;
 use crate::mech::field::{self, Lineup, Occasion};
-use crate::mech::report::BattleReport;
 use crate::mech::scene::{active, loadout, recruit, tile_of};
 use crate::mech::state::{Cycle, GameState, Operative};
 use crate::mech::unit;
@@ -41,7 +41,11 @@ pub struct FightSpec {
 
 /// 一名队员进这一仗：和路线的每一仗一样入场（`unit::entering`：倒下的不上，带着已受的伤和
 /// 身上的标签）；`full_hp` 时伤和倒下都不算，标签照带。
-fn fighter(cycle: &Cycle, op: &Operative, full_hp: bool) -> Option<crate::mech::report::UnitSpec> {
+fn fighter(
+    cycle: &Cycle,
+    op: &Operative,
+    full_hp: bool,
+) -> Option<crate::battle::report::UnitSpec> {
     let mut hurt = op.fighter().hurt();
     if full_hp {
         hurt.damage = 0;
@@ -58,7 +62,7 @@ pub fn fight(state: &GameState, f: &FightSpec) -> Result<BattleReport, String> {
         Some(t) => tile_of("scene.tile", t)?,
         None => board::hq(),
     };
-    let ours: Vec<crate::mech::report::UnitSpec> = if !f.crew.is_empty() {
+    let ours: Vec<crate::battle::report::UnitSpec> = if !f.crew.is_empty() {
         // Hand-written fighters: made on a copy, nothing kept.
         let mut s = state.clone();
         s.tide_log = Some(vec![]);
@@ -100,7 +104,7 @@ pub fn fight(state: &GameState, f: &FightSpec) -> Result<BattleReport, String> {
                 if !content().enemies.contains_key(id) {
                     return Err(t!("err.scene.unknown", field = "scene.enemies", id = id));
                 }
-                line.push(battle::enemy_spec(
+                line.push(crate::mech::unit::enemy_spec(
                     id,
                     f.level.unwrap_or(1).max(1),
                     f.strength_bp.unwrap_or(10_000).max(1),

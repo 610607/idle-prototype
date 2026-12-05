@@ -8,6 +8,7 @@
 //! 站在哪（排、列、槽里带着谁）由 [`fielded`] 按实体所在的容器补上，带着的伤由 [`entering`]
 //! 补上。代码不问“这是哪一种东西”，只问有没有人物块、可出战块。
 
+use crate::battle::report::{Deploy, Source, UnitSpec};
 use crate::data::defs::{cat, EntityDef, Orders};
 use crate::data::sentence::{Order, Outcome as Then};
 use crate::data::{content, Cond, TagBonus, Target};
@@ -16,7 +17,6 @@ use crate::l10n;
 use crate::mech::attrs::{attrs_of, skills_of, Scene};
 use crate::mech::carry::Rig;
 use crate::mech::operative::{effects_with, probe_with, tactic_slots};
-use crate::mech::report::{Deploy, Source, UnitSpec};
 use crate::mech::state::{Cycle, Hurt, Operative};
 
 /// 一个没有人物块的单位站在哪：报告里的标签（`key`）、显示的名字、算数值用的场景，以及它是
@@ -272,4 +272,20 @@ pub fn entering(spec: &UnitSpec, hurt: &Hurt) -> Option<UnitSpec> {
     };
     unit.start_tags.extend(hurt.tags.iter().copied());
     Some(unit)
+}
+
+/// A class as a plain unit with no person behind it, for examples and tests: the class's own
+/// numbers with average attributes, its skills and default orders ([`of_def`]).
+pub fn class_unit(class: &str, key: &str) -> UnitSpec {
+    of_def(class, Stand::new(key, def_name(class), Scene::bare()))
+}
+
+/// An enemy at `ring`, scaled by `mult_bp` (attention, modifiers): its definition as a unit
+/// ([`of_def`]); enemies scale with ring through their stats, their attributes stay average.
+pub fn enemy_spec(id: &str, ring: i32, mult_bp: i32) -> UnitSpec {
+    let scene = Scene {
+        ring: Some((ring, mult_bp)),
+        ..Scene::bare()
+    };
+    of_def(id, Stand::new(id, def_name(id), scene))
 }

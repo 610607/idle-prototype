@@ -163,7 +163,7 @@ fn ring_for(e: &Engine, squad: u32, tile: u16) -> Option<Vec<u16>> {
         if !(p.ok
             && p.closed
             && p.stopped.is_none()
-            && p.outcome == Some(idle_engine::mech::report::Outcome::Victory))
+            && p.outcome == Some(idle_engine::battle::report::Outcome::Victory))
         {
             continue;
         }
@@ -212,7 +212,7 @@ fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Optio
         if p.ok
             && p.stopped.is_none()
             && p.outcome
-                .map(|o| o == idle_engine::mech::report::Outcome::Victory)
+                .map(|o| o == idle_engine::battle::report::Outcome::Victory)
                 .unwrap_or(false)
         {
             return Some(vec![*t]);
@@ -222,7 +222,7 @@ fn route_for(deep_first: bool, rings: bool, e: &mut Engine, squad: u32) -> Optio
             if p.ok
                 && p.stopped.is_none()
                 && p.outcome
-                    .map(|o| o == idle_engine::mech::report::Outcome::Victory)
+                    .map(|o| o == idle_engine::battle::report::Outcome::Victory)
                     .unwrap_or(false)
             {
                 return Some(vec![n, *t]);
@@ -243,7 +243,7 @@ fn with_building(e: &Engine, squad: u32, r: Vec<u16>) -> Vec<u16> {
     use idle_engine::data::{content, Occasion, ReactionRow};
     let won = |p: &SortiePreview| {
         p.ok && p.stopped.is_none()
-            && p.outcome == Some(idle_engine::mech::report::Outcome::Victory)
+            && p.outcome == Some(idle_engine::battle::report::Outcome::Victory)
     };
     let fights = |p: &SortiePreview| p.steps.iter().filter(|s| s.fought).count();
     let base = e.preview_sortie(squad, &r, true);
@@ -314,7 +314,7 @@ fn dispatch_for(e: &mut Engine, squad: u32) -> Option<u16> {
         let p = e.preview_sortie(squad, &[*t], false);
         p.ok && p.route.len() == 1
             && p.steps.first().is_some_and(|s| s.fought)
-            && p.outcome == Some(idle_engine::mech::report::Outcome::Victory)
+            && p.outcome == Some(idle_engine::battle::report::Outcome::Victory)
     })
 }
 
@@ -571,7 +571,7 @@ impl Bot {
                 }
             }
             if let (true, Some(w)) = (self.policy.assault, wall) {
-                let mild = w.outcome == Some(idle_engine::mech::report::Outcome::Planned);
+                let mild = w.outcome == Some(idle_engine::battle::report::Outcome::Planned);
                 if mild && !sq.force && !self.assaulted.contains(&w.tile) {
                     let tile = w.tile;
                     if self.act(e, &Command::Assault { squad: s.id }).is_ok() {

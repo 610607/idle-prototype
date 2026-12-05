@@ -2,10 +2,10 @@
 
 > 设计 v2 的引擎重构（实体、容器、效果句式）已经做完，过程和每一步的对照结果见 [design-v2-refactor.md](design-v2-refactor.md)，类型的设计见 [design-v2-engine-model.md](design-v2-engine-model.md)。本文写的是现在的代码。
 
-规则引擎（`engine/src/`）分六层。每层只能用排在它前面的层，`engine/tests/layers.rs` 会拦往上引用的代码（测试模块除外）：
+规则引擎（`engine/src/`）分七层。每层只能用排在它前面的层，`engine/tests/layers.rs` 会拦往上引用的代码（测试模块除外）：
 
 ```
-本地化 l10n → 引擎 kernel → 数据 data → 规则 rules → 游戏 mech → 客户端 client
+本地化 l10n → 引擎 kernel → 数据 data → 规则 rules → 战斗 battle → 游戏 mech → 客户端 client
                └──── 可复用：引擎层 + data::grammar + 规则层 ────┘
 ```
 
@@ -15,7 +15,8 @@
 | 引擎 | `src/kernel/` | 不知道尺寸的方格几何（`kernel::geom::Grid`）、种子随机、离散事件时钟、存档信封、哈希、实体表和容器 | 几乎不改：它不认识任何游戏规则，也不知道棋盘多大 |
 | 数据 | `src/data/`、`content/*.json` | 通用部分 `data::grammar`：条件式、事件、动词登记表的格式和一个游戏要给的词汇（`Vocab`、`Kind`、`Verb`）。这个游戏的部分：词汇（`data::vocab::Game`：量 `condition::Qty`、事件 `event::EventKind`、动词 `verb::Outcome`）、定义表（`data::defs`：每个东西带哪些接口块和类别标签）、效果句式（`data::sentence`）、数值表 `balance.json`（含棋盘尺寸和总部位置 `board`，经 `data::board` 读）、加载和交叉校验 | 加内容（只改 JSON）；句式表达不了时加一种结果或时机 |
 | 规则 | `src/rules/` | 不认识任何游戏的规则件：事件总线（订阅表、按顺序分发、事件计数）、条件式的读法（游戏给 `World`）、动词执行表、“每隔多久”、容器的读写（位置空不空、放、交换） | 几乎不改：另一个游戏也用它（`tests/minigame.rs`） |
-| 游戏 | `src/mech/` | 这个游戏的状态和全部规则：战斗、经济、防守、路线、研究、一轮的结构、规章、玩家操作；量怎么读、动词怎么执行、容器收什么 | 加机制、改规则 |
+| 战斗 | `src/battle/` | 一场战斗：输入和战报（`battle::report`）、调度、句式在战斗里的执行、战斗里的事件分发和动词、占用审计。纯函数：一份输入、一份规则书（常数 `Rules`、表 `Book`）进，一份战报出；不认识局面、地图、格子和“哪一种仗”（场合说的话在 `Setting` 里） | 改战斗规则 |
+| 游戏 | `src/mech/` | 这个游戏的状态和全部规则：经济、防守、路线、研究、一轮的结构、规章、玩家操作；拼战斗输入（`field.rs`、`unit.rs`）；量怎么读、动词怎么执行、容器收什么 | 加机制、改规则 |
 | 客户端 | `src/client/` | `Engine` 门面（命令、预演、视图）、文字版、wasm 绑定 | 加了要给玩家看或预演的东西 |
 
 网页（`web/`）和评估工具（`engine/evalkit/`）在引擎外面，只通过客户端层和公开的类型用引擎。
@@ -23,6 +24,8 @@
 **引用契约**（[ref-contract.md](ref-contract.md)）：视图里凡是指向一样东西（标签、建筑、资源、队员、街区、格子……）的地方给同一种引用（种类是数据层的封闭枚举 `data::refs::RefKind`，结构是 `client::refs::Ref`）；引擎写好的句子在 JSON 出口按提及切成分段表（`<字段>_segs`），靠本地化层的 `l10n::with_refs` / `mark`，文字版和存档里的纯文字不变；词条表按“种类 + 编号”查得到每一种东西的卡。
 
 **可复用的三块**（引擎层、`data::grammar`、规则层）里不许出现这个游戏的内容 id、资源、属性、标签名和类型，`rules/`、`data/grammar/` 只用 `data::grammar`、不用数据层的其余部分（`tests/layers.rs` 的 `reusable_layers_know_no_game`）。`engine/tests/minigame.rs` 是只用这三块（和本地化层）搭的另一个小游戏（一块菜地：自己的资源、量、事件、动词、“每隔多久”的规则、存档往返），`engine/tests/tactics.rs` 是第二个（#205，最小战棋：五乘五的图、一座桥，用空间模块算可达格和最短路，用移动模块逐格走，对岸弓手警戒桥头、射中够重就定身；没人插手时跳跃和逐步一致）。`small_games_use_only_the_reusable_layers` 拦着它们引用游戏层和本游戏的内容。另一个游戏怎么复用见 [design-v2-decouple.md](design-v2-decouple.md)“R8 记录”。
+
+**战斗层**（#206，`src/battle/`）。战斗从游戏层切出来，排在规则层和游戏层之间：它只用规则层及以下，游戏层拼好输入交给它（`field::stage`：两边的单位、场合的句式、`Setting`）。战斗里的常数只读传进来的 `Rules`，技能、定义、反应表只查传进来的 `Book`；`battle::simulate` 用这个游戏的一份（`Rules::of_balance`、`Book::of_content`），别的规则可以拼自己的一份给 `simulate_with`。“是不是守城”不在战斗里分支：场合说在守（`defending`，条件“守城时”读它）、波间回多少（`heal_bp`）、入场建筑波间做什么（`mend`），路上的仗什么都不说。敌人按环放大、拼单位（`unit::enemy_spec`、`class_unit`）在游戏层。战斗层仍用这个游戏的词汇（标签、动词、条件式、前后两排），所以复用面是“同一套词汇的别的玩法”；位置和距离不进战斗层（战棋 = 移动 + 战斗，谁打得到谁由移动那边算好再拼进输入）。游戏层的规矩（不写死内容 id、不按前缀认东西、机制层的数只许变少）也管战斗层（`tests/layers.rs`、`tests/events.rs` 一并扫 `src/battle/`）。
 
 **棋盘**。几何分两半：引擎层的 `kernel::geom::Grid { w, h }` 只管下标和坐标互换、邻格、曼哈顿距离、相对某一格的环、标签，不知道多大、总部在哪；棋盘有多大（现在 15×15）、总部在哪一格（现在正中），是 `balance.json` 的 `board`，数据层 `data::board` 读它，并给出 `hq()`、`tiles()`、`ring()`（离总部几环）这些按这块棋盘算好的入口。游戏层、客户端和评估工具都经 `data::board` 取几何；网页从 `game.balance.board` 读（`web/src/board.ts`）。现在全局一块棋盘，固定地图摆在它正中；以后要按地图给尺寸，让局面带一份 `Board`，`data::board` 的入口改成从局面取。`tests/layers.rs` 拦着 `src/kernel/` 里出现棋盘尺寸常数。
 
@@ -34,7 +37,7 @@
 
 一个东西能不能放进某个位置，只有一个判断：`Cycle::fits`。它看容器的用途和这个实体的**定义**带不带对应的接口块（比如队列要“可出战、上场”，建筑槽要“可放置到建筑槽”）。放（`place`）和换位置（`swap`）都走它。所以一个同时声明可出战和可放置的定义，不用改任何规则就能进小队也能进建筑槽（`tests/probe.rs`）。
 
-**标签和反应表**（`tags.json`、`reactions.json`，设计见 [design-v2-one-vocabulary.md](design-v2-one-vocabulary.md)）。全游戏一套标签（`data::Tag` 是 `tags.json` 里的行号），每条带“族”：状态类（会叠层、会被反应用掉，战斗里挂在单位身上，按层数存在 `data::Stacks`）和归属类（出身，不会被用掉：建筑的类别 `FacilityDef::tags`，地块曾经的用途留在地块实体的 `tags` 上）。两个标签碰上会怎样只写在反应表里，每行一个场合：`target` 同一目标身上（战斗，句式，`mech/listen.rs` 在标签落下时执行）、`tile` 同格、`adjacent` 相邻、`stacked` 叠到门槛（后三种是常驻的修正，`mech/reactions.rs` 读）。带 `dormant` 的行默认不开，固定地图在 `maps.json` 的 `reactions` 里点名打开。表里的数可以写成 `{"balance": "<名字>"}`，读表时换成 `balance.json` 里的数。
+**标签和反应表**（`tags.json`、`reactions.json`，设计见 [design-v2-one-vocabulary.md](design-v2-one-vocabulary.md)）。全游戏一套标签（`data::Tag` 是 `tags.json` 里的行号），每条带“族”：状态类（会叠层、会被反应用掉，战斗里挂在单位身上，按层数存在 `data::Stacks`）和归属类（出身，不会被用掉：建筑的类别 `FacilityDef::tags`，地块曾经的用途留在地块实体的 `tags` 上）。两个标签碰上会怎样只写在反应表里，每行一个场合：`target` 同一目标身上（战斗，句式，`battle/listen.rs` 在标签落下时执行）、`tile` 同格、`adjacent` 相邻、`stacked` 叠到门槛（后三种是常驻的修正，`mech/reactions.rs` 读）。带 `dormant` 的行默认不开，固定地图在 `maps.json` 的 `reactions` 里点名打开。表里的数可以写成 `{"balance": "<名字>"}`，读表时换成 `balance.json` 里的数。
 
 **句式**（`data::sentence`）。所有效果是同一种句子：**什么时候**（`when`）、**条件**（`if`，通用的条件式，见下）、**对谁**（`who`）、**做什么**（`do`，一串动词，见下）、**代价**（`cost`）。技能是一条句式加卡面信息；特质、装备、学说的 `effects` 是句式列表；反应表（`reactions.json`）每行写明场合（`at`）：战斗里的行（同一目标身上）是一条“这两个标签碰上时”的句式，城市里的行（同格、相邻、叠到门槛）是“碰上了这一边得到什么”或“那一边给这一边几层”，见下面“标签和反应表”；设施和街区政策守城时给的东西写在 `defence` 句式里（进战斗输入的 `scene`，像单位身上的句式一样听事件）；战术规则读进来是“指令”（条件 + 用哪个技能 + 打谁）。内容文件里直接这样写：
 
@@ -44,13 +47,13 @@
 
 JSON 里写了没有的时机、条件或动词，或者动词的参数多了、少了、搭配不对，加载时就报错。
 
-**动词**（`data::verb`，R6）。`do` 里每一步是一个动词加参数，`{"verb": "add", "q": "stacks", "tag": "shock", "n": 2}`。登记表一行的格式（`VerbSpec`）、动词要满足的接口（`grammar::Verb`）在数据层的通用部分，按下标执行在规则层 `rules::verb`；这个游戏的动词是 `Outcome`，登记表 `data::verb::VERBS` 分两半：通用动词（`add` 给一个量加减，量是条件式的量 `Qty`；`set`、`convert`、`hurt`、`heal`、`emit`、`transfer`（把主对象身上的标签层数移走或复制给同一方的别人：多少、挑谁、满了的跳不跳、放不下的再溢还是丢；溢出条令经对手给每个敌人一句“我身上的标签加过了上限时（`tag_overflow`），把放不下的移给同一方这个标签最少、还没满的人”（给出的“对手，再向下一层”，`attrs::hand_to_foes`）），常驻的 `modify` 修正和 `switch` 开关）和游戏层登记的（`damage` 走命中防御的一击、`guard`、`extra_action`、`spread`、`amplify`、`leave`、`swap`）。战斗里的执行都在 `mech/verbs.rs`：按动词的下标取执行函数（`RUN`），对象按 `to` 从持有者、主对象、事件的起因统一算（`Battle::whom`），日志措辞随场合（主动技能、反应、反应表、入场……）；一步在哪些场合做事收在一张表里（`acts` 和几张 `…_TO`），表外的组合什么也不做，测试 `every_battle_step_acts_where_it_runs` 查内容里没有这样的步（#215）；常驻的修正和开关不执行，由用到它的规则读。清单和每种旧结果改成了什么见 [design-v2-decouple.md](design-v2-decouple.md)“R6 记录”。
+**动词**（`data::verb`，R6）。`do` 里每一步是一个动词加参数，`{"verb": "add", "q": "stacks", "tag": "shock", "n": 2}`。登记表一行的格式（`VerbSpec`）、动词要满足的接口（`grammar::Verb`）在数据层的通用部分，按下标执行在规则层 `rules::verb`；这个游戏的动词是 `Outcome`，登记表 `data::verb::VERBS` 分两半：通用动词（`add` 给一个量加减，量是条件式的量 `Qty`；`set`、`convert`、`hurt`、`heal`、`emit`、`transfer`（把主对象身上的标签层数移走或复制给同一方的别人：多少、挑谁、满了的跳不跳、放不下的再溢还是丢；溢出条令经对手给每个敌人一句“我身上的标签加过了上限时（`tag_overflow`），把放不下的移给同一方这个标签最少、还没满的人”（给出的“对手，再向下一层”，`attrs::hand_to_foes`）），常驻的 `modify` 修正和 `switch` 开关）和游戏层登记的（`damage` 走命中防御的一击、`guard`、`extra_action`、`spread`、`amplify`、`leave`、`swap`）。战斗里的执行都在 `battle/verbs.rs`：按动词的下标取执行函数（`RUN`），对象按 `to` 从持有者、主对象、事件的起因统一算（`Battle::whom`），日志措辞随场合（主动技能、反应、反应表、入场……）；一步在哪些场合做事收在一张表里（`acts` 和几张 `…_TO`），表外的组合什么也不做，测试 `every_battle_step_acts_where_it_runs` 查内容里没有这样的步（#215）；常驻的修正和开关不执行，由用到它的规则读。清单和每种旧结果改成了什么见 [design-v2-decouple.md](design-v2-decouple.md)“R6 记录”。
 
 **读写足迹**（#215 算子化）。句式的每一步、每个条件都按参数登记它读哪些量、写哪些量：格式和合并、比较在数据层的通用部分 `data::grammar::footprint`（`Footprint`、`Touches`、`Overlap`），这个游戏的登记在 `data::footprint`（量是条件式的量，标签层数按标签细分，外加属性 `Stat`、行动次序 `Turn`）。用处是按依赖唤醒（一个量变了只叫醒读它的句式）和判断两条句式的先后会不会影响结果（`clashes`）。登记得对不对由 `mech::battle::audit_footprints` 核对：开着时每一步执行前后比一遍玩法状态，写了没登记的量就报出来；`tests/golden.rs`、`tests/everything.rs` 开着它跑，核对只看不改。加动词时在 `data::footprint` 登记它的足迹。`cargo run --profile fast --example footprints` 列出战斗句式的足迹和每个时机里先后有关的句式对。
 
 **经济数复用**（#215 第 3 步）。`economy::calc` 只读局面里的一小部分：地图、每格的标签、地形、有没有镇守度、地块、裂隙档位、所在街区和在用的建筑（等级、钉子），每个街区，驻守者的特质和装备。`economy::reads` 把这个读集原样写成字节，和最近两次的读集逐字节相同就直接给出上次的结果（不是摘要，不会撞）。伤势、在路上的小队、资源、镇守度的多少这些一直在变、经济数又不读的东西不在读集里，复用才有得省（一局评估里约八成的调用是重算上一次）。读集漏没漏由 `economy::verify_memo` 核对：打开后每次复用都重算一遍对照，不同就报错；`eval golden`、`eval tutorial --check` 和 `tests/invariants.rs` 开着它跑。改 `economy::work_out`（或它调用的反应表、建筑升级）让它多读了什么，要同时补进 `reads`。
 
-**条件式**（R5；写法在数据层的通用部分 `data::grammar::cond`，这个游戏的量在 `data::condition`）。句式的条件、解锁、部门、固定地图的编排和结局、见习任务、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读（经规则层的 `rules::cond`），战斗里的在 `mech/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
+**条件式**（R5；写法在数据层的通用部分 `data::grammar::cond`，这个游戏的量在 `data::condition`）。句式的条件、解锁、部门、固定地图的编排和结局、见习任务、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读（经规则层的 `rules::cond`），战斗里的在 `battle/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
 
 ## 各层的边界
 
@@ -95,11 +98,11 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | `mech/query.rs` | 局面的读写入口：谁在哪、`fits` / `place` / `swap`（每种容器收什么写在这里，位置空不空走 `rules::place`）、小队和格子的各种查询 |
 | `mech/attrs.rs` | 属性流水线：定义 → 自身状态 → 自身效果 → 装着的东西给的 → 场合 → 从上面给的（学说）→ 军械，按固定顺序算出一个单位的数值；`hand_down` 在拼好的战斗输入上把从上面给的（`mech::carry`）发给我方每个单位：数值进流水线，其余作为句式带来源抄进 `UnitSpec`（战斗不读实体表） |
 | `mech/field.rs` | 战场：把我方队列、对面队列和场合（进攻一格，或守一格）拼成一场战斗的输入；在当前局面上打一场来潮是 `field::surge`，别的预演在 `mech/preview.rs` |
-| `mech/battle.rs` | 战斗的调度：回合、行动顺序、按指令选技能和目标、日志。槽里带来的单位（`UnitSpec::fitted`）入场时摊进同一张单位表，记着宿主：没有自己的回合（宿主的行动循环之后按槽的顺序各跑一遍，花自己的点数）、不在场上（选不到、不算“全体队员”）、在场能反应，自己归零或宿主倒下就停；单位带着定义的类别标签，条件读得到。对象词和给出的“往哪传”同一套（`Toward`：同层、向上、向下、这一方全体），`Battle::toward` 解释它 |
-| `mech/effects.rs` | 战斗里的规则：命中和伤害的算法、标签的挂和消耗、反应、跳动；在事情发生的地方发事件、建执行的场合 |
-| `mech/verbs.rs` | 动词在战斗里的执行（`battle.rs` 的子模块）：每个动词一个函数，填在执行表 `RUN` 里（按下标取走 `rules::verb`） |
+| `battle/mod.rs` | 战斗的调度：回合、行动顺序、按指令选技能和目标、日志。槽里带来的单位（`UnitSpec::fitted`）入场时摊进同一张单位表，记着宿主：没有自己的回合（宿主的行动循环之后按槽的顺序各跑一遍，花自己的点数）、不在场上（选不到、不算“全体队员”）、在场能反应，自己归零或宿主倒下就停；单位带着定义的类别标签，条件读得到。对象词和给出的“往哪传”同一套（`Toward`：同层、向上、向下、这一方全体），`Battle::toward` 解释它 |
+| `battle/effects.rs` | 战斗里的规则：命中和伤害的算法、标签的挂和消耗、反应、跳动；在事情发生的地方发事件、建执行的场合 |
+| `battle/verbs.rs` | 动词在战斗里的执行（`battle.rs` 的子模块）：每个动词一个函数，填在执行表 `RUN` 里（按下标取走 `rules::verb`） |
 | `mech/bus.rs` | 地图上的事件（时钟、队员的经历、玩家做的事）分发给“每隔多久”的句式、经历计数和事件计数 |
-| `mech/listen.rs` | 战斗里的事件分发（`battle.rs` 的子模块）：`Battle` 实现 `rules::bus::Hall`，谁算这一方在场的、反应技能谁出手、反应表、场合的句式 |
+| `battle/listen.rs` | 战斗里的事件分发（`battle.rs` 的子模块）：`Battle` 实现 `rules::bus::Hall`，谁算这一方在场的、反应技能谁出手、反应表、场合的句式 |
 | `mech/reactions.rs` | 反应表在城市里的读法：同格（建筑和地块）、相邻（建筑和邻居）、叠到门槛（街区里一个标签的层数）三种场合的行，算产出、信任、民兵的地方来问 |
 | `mech/timed.rs` | “每隔多久”的句式在地图上做什么（交换位置）；时刻由 `rules::timed` 算 |
 | `mech/measure.rs` | 地图上的量：这个游戏的每个量怎么读（`read`），为 `GameState` 实现 `rules::cond::World` |
@@ -124,8 +127,8 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 
 先想能不能用现有的时机、条件、结果拼出来。确实不行，再加词汇：
 
-1. 数据层：先试着用通用动词（`add` 改一个量、`modify` 修正、`switch` 开关……）写；不行再在 `data::verb` 加一个动词（`Outcome` 加一个变体、`VERBS` 加一行，`problems` 写参数的规矩），或在修正 `Modifier`、开关 `Switch` 加一种；时机 `When`、对象 `Who` 在 `data::sentence`。加变体时，写清楚字段的单位（数值用整数，百分比用万分比）。条件先试着用条件式拼；要读一个新的数，在量的登记表 `data::condition::Qty` 加一项，在读它的地方（战斗里 `mech/effects.rs` 的 `measure`，地图上 `mech/measure.rs`）写怎么读。这些都是这个游戏的词汇，`data::grammar` 和 `rules/` 不用改。
-2. 游戏层：新动词在 `mech/verbs.rs` 写执行函数、填进 `RUN` 的同一个下标（测试拦着漏填）；定时的在 `mech/timed.rs`；修正和地图上的开关在用到它的规则里读（`sentence::modified`、`operative::has_map_effect`）。新的时机是一种事件：`data::event::EventKind` 加一种、`When::event` 接上，在事情发生的地方发它（`Event::new(EventKind::…)`，战斗里交给 `listen.rs` 分发，地图上交给 `bus::emit`），再把发出点登记到 `tests/events.rs` 的 `EMITTERS`（没有发出点的种类测试不过）。
+1. 数据层：先试着用通用动词（`add` 改一个量、`modify` 修正、`switch` 开关……）写；不行再在 `data::verb` 加一个动词（`Outcome` 加一个变体、`VERBS` 加一行，`problems` 写参数的规矩），或在修正 `Modifier`、开关 `Switch` 加一种；时机 `When`、对象 `Who` 在 `data::sentence`。加变体时，写清楚字段的单位（数值用整数，百分比用万分比）。条件先试着用条件式拼；要读一个新的数，在量的登记表 `data::condition::Qty` 加一项，在读它的地方（战斗里 `battle/effects.rs` 的 `measure`，地图上 `mech/measure.rs`）写怎么读。这些都是这个游戏的词汇，`data::grammar` 和 `rules/` 不用改。
+2. 游戏层：新动词在 `battle/verbs.rs` 写执行函数、填进 `RUN` 的同一个下标（测试拦着漏填）；定时的在 `mech/timed.rs`；修正和地图上的开关在用到它的规则里读（`sentence::modified`、`operative::has_map_effect`）。新的时机是一种事件：`data::event::EventKind` 加一种、`When::event` 接上，在事情发生的地方发它（`Event::new(EventKind::…)`，战斗里交给 `listen.rs` 分发，地图上交给 `bus::emit`），再把发出点登记到 `tests/events.rs` 的 `EMITTERS`（没有发出点的种类测试不过）。
 3. 再按上一节加内容。
 
 新的结果不要认具体的内容 id，也不要认“这是队员还是建筑”：要区分就给定义加接口块或类别标签。

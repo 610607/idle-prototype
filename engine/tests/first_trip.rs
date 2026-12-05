@@ -3,11 +3,11 @@
 //! 逐条判得一样。候选和评分机器人一样：每个内置场景、每支队，一步和两步的路线；再加一份
 //! “队在外、换了阵等回城生效”的局面。拒绝、半路折返、胜利和回城后换阵都要碰到。
 
+use idle_engine::battle::report::Outcome;
 use idle_engine::client::api::Engine;
 use idle_engine::data::{board, scene};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::preview::first_trip_wins;
-use idle_engine::mech::report::Outcome;
 
 #[derive(Default, Debug)]
 struct Seen {

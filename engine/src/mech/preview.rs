@@ -4,11 +4,11 @@
 //! 都在这里算出数和判断；客户端只取结果，翻成视图和文字。只在当前局面上打一场来潮（不先执行
 //! 别的操作）的那一种是 [`field::surge`]，规章也要用，所以留在战场组。
 
+use crate::battle::report::BattleReport;
 use crate::data::{balance, content, Res, ResRole};
 use crate::mech::defense::ClaimForecast;
 use crate::mech::economy;
 use crate::mech::field;
-use crate::mech::report::BattleReport;
 use crate::mech::state::{GameState, Trip, Wait};
 use serde::Serialize;
 
@@ -107,7 +107,7 @@ pub fn first_trip_wins(state: &GameState, squad: u32, anchors: &[u16], repeat: b
     let (out, _) = first(state, squad, anchors, repeat);
     out.error.is_none()
         && out.trip.is_some_and(|t| {
-            t.stopped_at.is_none() && t.outcome == crate::mech::report::Outcome::Victory
+            t.stopped_at.is_none() && t.outcome == crate::battle::report::Outcome::Victory
         })
 }
 
@@ -232,7 +232,7 @@ pub fn garrison(state: &GameState, tile: u16) -> Vec<GarrisonForecast> {
         let (hp, max) = r
             .units
             .iter()
-            .filter(|u| u.side == crate::mech::report::Side::Ally)
+            .filter(|u| u.side == crate::battle::report::Side::Ally)
             .fold((0, 0), |a, u| (a.0 + u.hp.max(0), a.1 + u.max_hp));
         GarrisonForecast {
             op,
@@ -342,7 +342,7 @@ pub fn verdict(trip: &Trip) -> (Verdict, Option<u32>, i32, u32) {
         };
         return (v, Some(fights + 1), hp, down);
     }
-    if trip.outcome != crate::mech::report::Outcome::Victory {
+    if trip.outcome != crate::battle::report::Outcome::Victory {
         return (Verdict::Lost, Some(fights.max(1)), hp, down);
     }
     if down > 0 {

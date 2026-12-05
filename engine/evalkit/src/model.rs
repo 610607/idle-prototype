@@ -14,8 +14,8 @@
 //! fitted on.
 use crate::power::{self, Sample};
 use crate::synergy;
-use idle_engine::mech::battle;
-use idle_engine::mech::report::{BattleInput, BattleKind, Side, UnitSpec};
+use idle_engine::battle;
+use idle_engine::battle::report::{BattleInput, BattleKind, Side, UnitSpec};
 use idle_engine::mech::unit;
 use std::collections::BTreeMap;
 
@@ -146,7 +146,7 @@ pub fn profile() -> Profile {
         fitted: vec![],
     };
     for id in c.enemies.keys() {
-        let e = battle::enemy_spec(id, 4, 10_000);
+        let e = idle_engine::mech::unit::enemy_spec(id, 4, 10_000);
         let atk = e.atk as f64;
         let rep = battle::simulate(&BattleInput {
             kind: BattleKind::Route,

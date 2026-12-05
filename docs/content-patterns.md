@@ -91,7 +91,7 @@
 
 **要一起做的**：测价（`eval price --bless`）；`content.json` 的说明写清楚是敌人身上发生的事。
 
-**实例**：条令“溢出”（`engine/content/doctrines.json` 的 `overflow`）；测试 `engine/tests/carry.rs` 的 `the_foes_get_what_is_given_to_the_foes_once_in_every_wave`、`engine/src/mech/verbs.rs` 的 `overflow` 一组。
+**实例**：条令“溢出”（`engine/content/doctrines.json` 的 `overflow`）；测试 `engine/tests/carry.rs` 的 `the_foes_get_what_is_given_to_the_foes_once_in_every_wave`、`engine/src/battle/verbs.rs` 的 `overflow` 一组。
 
 ## 装备槽里的活物
 

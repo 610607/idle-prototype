@@ -1,7 +1,8 @@
 //! Print one battle log: `cargo run --example battle`.
+use idle_engine::battle::report::*;
+use idle_engine::battle::*;
 use idle_engine::data::content;
-use idle_engine::mech::battle::*;
-use idle_engine::mech::report::*;
+use idle_engine::mech::unit::{class_unit, enemy_spec};
 
 fn main() {
     let input = BattleInput {
@@ -27,7 +28,7 @@ fn main() {
             .filter(|s| !s.opens())
             .map(|s| (Source::site("grounding_grid"), s.clone()))
             .collect(),
-        setting: idle_engine::mech::report::Setting::defence(vec![]),
+        setting: idle_engine::battle::report::Setting::defence(vec![]),
         record: true,
     };
     let r = simulate(&input);

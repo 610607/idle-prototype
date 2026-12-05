@@ -3,17 +3,17 @@
 //! settles every few seconds at the map's multiplier, its gate holds a lone operative back but
 //! not two, and random maps are untouched.
 
+use idle_engine::battle;
+use idle_engine::battle::report::UnitSpec;
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::Bounds;
 use idle_engine::data::board;
 use idle_engine::data::Row;
 use idle_engine::data::{balance, content, hooks};
 use idle_engine::kernel::rng::Rng;
-use idle_engine::mech::battle;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::operative::{self};
 use idle_engine::mech::query::Built;
-use idle_engine::mech::report::UnitSpec;
 use idle_engine::mech::routes;
 use idle_engine::mech::state::GameState;
 use idle_engine::mech::unit;
@@ -125,7 +125,7 @@ fn gate(s: &GameState) -> u16 {
         .unwrap()
 }
 
-fn fight(s: &GameState, team: &[UnitSpec], tile: u16) -> idle_engine::mech::report::BattleReport {
+fn fight(s: &GameState, team: &[UnitSpec], tile: u16) -> idle_engine::battle::report::BattleReport {
     battle::simulate(&routes::route_battle(s, team, tile, false))
 }
 
@@ -207,7 +207,7 @@ fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
     assert!(trip.end - trip.start <= 5, "{} s", trip.end - trip.start);
     e.advance(T0 + 5);
     let last = e.state.cycle.squad(sq).unwrap().last.clone().unwrap();
-    assert_eq!(last.outcome, idle_engine::mech::report::Outcome::Victory);
+    assert_eq!(last.outcome, idle_engine::battle::report::Outcome::Victory);
     assert!(e.state.cycle.is_claimable(north));
     e.command(&Command::Claim {
         tile: north,
