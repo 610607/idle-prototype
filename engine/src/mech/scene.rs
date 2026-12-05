@@ -163,6 +163,7 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     }
     let needs_cycle = p.script.is_some()
         || !p.own.is_empty()
+        || !p.won.is_empty()
         || !p.clear.is_empty()
         || !p.warden.is_empty()
         || !p.build.is_empty()
@@ -244,6 +245,17 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
             continue;
         }
         claim(state, i).map_err(|e| step("scene.own", board::label(i), e))?;
+    }
+    for t in &p.won {
+        let i = tile_of("scene.won", t)?;
+        let u = state.cycle.unlocks.as_mut().ok_or_else(|| {
+            t!(
+                "err.scene.unknown",
+                field = "scene.won",
+                id = board::label(i)
+            )
+        })?;
+        u.won.insert(i);
     }
     for (k, v) in &p.warden {
         let i = tile_key("scene.warden", k)?;
@@ -780,6 +792,9 @@ pub fn export(state: &GameState) -> SceneDef {
     // Nearest the HQ first, like a game claims them.
     owned.sort_by_key(|i| (board::ring(*i), *i));
     p.own = owned.iter().map(|i| TileRef::of(*i)).collect();
+    if let Some(u) = &cy.unlocks {
+        p.won = u.won.iter().map(|i| TileRef::of(*i)).collect();
+    }
     for (i, t) in cy.tiles() {
         if t.warden != balance().warden_max && cy.is_owned(i) {
             p.warden.insert(board::label(i), t.warden);
