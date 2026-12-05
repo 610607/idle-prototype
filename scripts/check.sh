@@ -83,18 +83,33 @@ if want audit && [ -z "$CHECK_NO_AUDIT" ]; then
 fi
 # 抽查（#214）：按改动跳过的检查里随机抽几小块跑，防止挑法的表漏了依赖。候选是跳过的那几步里能单独跑的小块：
 # 引擎的单个测试文件、教学关评估、网页类型检查、单个场景的手机宽度巡检（点名场景不比基线，只拦报错和画面走不完）。
-# 用时封顶：预算是整套参考用时（CHECK_FULL_SECONDS，四核机器上约 450 秒）的一成；每块最多用预算的三分之一
-# （也不超过剩下的），超时的记“没跑完”、不算失败，接着抽下一块，预算用完就停。测试和整套一样带 --workspace，
-# 编过整套的机器上不用重编；没编过的第一次多半在编译里超时。抽到哪几块由种子定，失败时用打印的 CHECK_SEED=… 重跑同样的抽法。
-# CHECK_SPOT=0 关掉；手选的 all、web、docs 三档不抽。
+# 用时封顶：预算是整套参考用时（CHECK_FULL_SECONDS，四核机器上约 450 秒）的一成。每种块有参考用时（spot_ref，#237）：
+# 放不进剩下预算的块不去试，跳到下一块（单场景巡检约 25 秒，一次大多只抽得到一块；随机走查 invariants 约 90 秒，
+# 抽查里不跑）；每块最多给参考用时的两倍（也不超过剩下的），超时的记“没跑完”、不算失败。测试和整套一样带
+# --workspace；引擎没编过、或编出来的比源码旧时不抽测试和教学关评估（时间会全花在编译上）。抽到哪几块由种子定，
+# 失败时用打印的 CHECK_SEED=… 重跑同样的抽法。CHECK_SPOT=0 关掉；手选的 all、web、docs 三档不抽。
 if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
   budget=$(( ${CHECK_FULL_SECONDS:-450} / 10 ))
   seed=${CHECK_SEED:-$RANDOM}
   cands=()
+  # 引擎编过、且比源码新（编出来的文件比 engine/、locales/ 里最新的源文件晚）才抽测试和教学关评估。
+  fresh() {
+    local bin src
+    bin=$(find "$1" -maxdepth 1 -type f -name "$2" -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
+    src=$(find ../engine/src ../engine/tests ../engine/content ../engine/scenes ../engine/evalkit ../engine/Cargo.toml ../engine/Cargo.lock ../locales \
+      -path ../engine/evalkit/target -prune -o -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
+    [ -n "$bin" ] && awk -v b="$bin" -v s="${src:-0}" 'BEGIN { exit !(b >= s) }'
+  }
   if ! want tests && command -v cargo >/dev/null; then
-    for f in ../engine/tests/*.rs; do cands+=("test:$(basename "$f" .rs)"); done
+    if fresh ../engine/target/fast/deps 'layers-*'; then
+      for f in ../engine/tests/*.rs; do cands+=("test:$(basename "$f" .rs)"); done
+    else
+      echo "抽查：引擎测试没编过或比源码旧，不抽测试"
+    fi
   fi
-  if ! want tutorial && command -v cargo >/dev/null; then cands+=(tutorial); fi
+  if ! want tutorial && command -v cargo >/dev/null; then
+    if fresh ../engine/target/fast/examples 'eval-*'; then cands+=(tutorial); else echo "抽查：评估工具没编过或比源码旧，不抽教学关评估"; fi
+  fi
   if [ -d node_modules ]; then
     want tsc || cands+=(tsc)
     if ! want audit && [ -z "$CHECK_NO_AUDIT" ]; then
@@ -104,11 +119,24 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
   if [ ${#cands[@]} -gt 0 ]; then
     echo "抽查：种子 $seed，预算 ${budget} 秒，候选 ${#cands[@]} 块"
     spot_t0=$SECONDS
-    cap=$(( budget / 3 ))
+    # 每种块的参考用时（秒，2026-12-05 在四核机器上量的，编好以后）：单场景手机巡检 7～23，测试文件大多 1 秒内、
+    # offline_cap 约 6、invariants 约 90，教学关评估和类型检查各几秒。巡检按 30 记，给慢一点的机器留余地：抽了一块
+    # 巡检以后剩下的预算一般放不下第二块，用来抽测试。
+    spot_ref() {
+      case $1 in
+        test:invariants) echo 90 ;;
+        test:*) echo 8 ;;
+        tutorial | tsc) echo 8 ;;
+        audit:*) echo 30 ;;
+        *) echo 30 ;;
+      esac
+    }
     while read -r c; do
       left=$(( budget - (SECONDS - spot_t0) ))
       [ $left -lt 5 ] && break
-      [ $left -gt $cap ] && left=$cap
+      ref=$(spot_ref "$c")
+      [ "$ref" -gt $left ] && continue
+      [ $left -gt $(( ref * 2 )) ] && left=$(( ref * 2 ))
       t0=$SECONDS
       case $c in
         test:*) (cd ../engine && timeout "$left" cargo test --profile fast --workspace --test "${c#test:}") >"$log" 2>&1 ;;
@@ -118,7 +146,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       esac
       rc=$?
       if [ $rc = 124 ]; then
-        echo "抽查 $c=没跑完，超过每块的时限 ($((SECONDS - t0))s)"
+        echo "抽查 $c=没跑完，超过这块的时限 ($((SECONDS - t0))s，参考用时 ${ref}s；常见就调 spot_ref)"
         continue
       fi
       if [ $rc -ne 0 ]; then
