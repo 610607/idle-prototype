@@ -470,6 +470,13 @@ fn main() {
             model::pace(&model::profile(), &seeds, every, squads, bot.as_ref());
         }
         Some("price") => {
+            // `--variant damage20`：只量对照组开局修正的强度（#209），不出整张价目表。
+            if let Some(v) = arg(&args, "--variant") {
+                let v = evalkit::variant::Variant::parse(&v)
+                    .unwrap_or_else(|| panic!("--variant: base, damage20 or no_carriage, not {v}"));
+                println!("{}: {} 环当量", v.name(), price::variant(v));
+                return;
+            }
             let card = price::card();
             price::print(&card, &price::load());
             if args.iter().any(|a| a == "--bless") {
