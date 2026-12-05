@@ -16,7 +16,14 @@ export type FxEvent =
   | { kind: 'reaction'; tile: number; name: string; effect?: string; amount?: number; tag?: string }
   /** 爽点演出（`payoff.ts` 的级别）：1 小，落点那一格炸开一圈；2 大，再迸火星、棋盘一震；
    *  3 巨大，再加全屏一刻（朱印盖下、事件的话压在印旁）。没有落点的一、二档只靠横幅。 */
-  | { kind: 'moment'; tier: 1 | 2 | 3; tile?: number; text?: string; icon?: string };
+  | { kind: 'moment'; tier: 1 | 2 | 3; tile?: number; text?: string; icon?: string }
+  /** 出击节奏：点一格，那一格往下一按（一圈菱形收拢）。 */
+  | { kind: 'press'; tile: number }
+  /** 出击节奏：一条路线按拍一格一格亮过去（出发、规划加站），`color` 是小队的颜色。 */
+  | { kind: 'trail'; tiles: number[]; color?: string };
+
+/** 演出的一拍（毫秒）：点、出发、命中、收获都落在这个步长上，同时到的错开一拍。 */
+export const BEAT_MS = 120;
 
 type Listener = (e: FxEvent) => void;
 const listeners = new Set<Listener>();
@@ -132,6 +139,46 @@ function stamp(host: HTMLElement, text?: string) {
   el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: MOMENT_MS, fill: 'both' }).onfinish = () => el.remove();
 }
 
+/** 点一格：一圈菱形从外往里收到格子上，两拍。 */
+function press(host: HTMLElement, at: { x: number; y: number }) {
+  const el = document.createElement('div');
+  el.className = 'fx-press';
+  el.style.left = `${at.x}px`;
+  el.style.top = `${at.y}px`;
+  host.appendChild(el);
+  el.animate(
+    [
+      { transform: 'translate(-50%, -50%) scale(1.7)', opacity: 0.2 },
+      { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.6 },
+      { transform: 'translate(-50%, -50%) scale(0.9)', opacity: 0 },
+    ],
+    { duration: BEAT_MS * 2, easing: 'steps(3, end)', fill: 'both' },
+  ).onfinish = () => el.remove();
+}
+
+/** 一条路线按拍亮过去：每格一个小菱形亮一下。路线长时每格的间隔缩短，整条不超过六拍。 */
+function trail(host: HTMLElement, tiles: number[], color: string | undefined) {
+  const gap = Math.min(BEAT_MS / 2, (BEAT_MS * 6) / Math.max(1, tiles.length));
+  tiles.forEach((tile, k) => {
+    const at = tilePoint(tile);
+    if (!at) return;
+    const el = document.createElement('div');
+    el.className = 'fx-step';
+    el.style.left = `${at.x}px`;
+    el.style.top = `${at.y}px`;
+    if (color) el.style.setProperty('--step', color);
+    host.appendChild(el);
+    el.animate(
+      [
+        { transform: 'translate(-50%, -50%) scale(0.5)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.3 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 },
+      ],
+      { duration: BEAT_MS * 3, delay: k * gap, easing: 'steps(3, end)', fill: 'both' },
+    ).onfinish = () => el.remove();
+  });
+}
+
 /** Loot flying home. Banners go to the notice area (`notify` in layers.ts), not here. */
 export function FxLayer() {
   const layer = useRef<HTMLDivElement>(null);
@@ -139,6 +186,16 @@ export function FxLayer() {
   useEffect(() => {
     const on: Listener = (e) => {
       if (e.kind === 'reaction') return;
+      if (e.kind === 'press' || e.kind === 'trail') {
+        const host = layer.current;
+        if (!host || reducedMotion()) return;
+        if (e.kind === 'trail') trail(host, e.tiles, e.color);
+        else {
+          const at = tilePoint(e.tile);
+          if (at) press(host, at);
+        }
+        return;
+      }
       if (e.kind === 'moment') {
         const host = layer.current;
         const big = e.tier === 3 && Date.now() >= momentUntil;
