@@ -48,6 +48,8 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 
 **读写足迹**（#215 算子化）。句式的每一步、每个条件都按参数登记它读哪些量、写哪些量：格式和合并、比较在数据层的通用部分 `data::grammar::footprint`（`Footprint`、`Touches`、`Overlap`），这个游戏的登记在 `data::footprint`（量是条件式的量，标签层数按标签细分，外加属性 `Stat`、行动次序 `Turn`）。用处是按依赖唤醒（一个量变了只叫醒读它的句式）和判断两条句式的先后会不会影响结果（`clashes`）。登记得对不对由 `mech::battle::audit_footprints` 核对：开着时每一步执行前后比一遍玩法状态，写了没登记的量就报出来；`tests/golden.rs`、`tests/everything.rs` 开着它跑，核对只看不改。加动词时在 `data::footprint` 登记它的足迹。`cargo run --profile fast --example footprints` 列出战斗句式的足迹和每个时机里先后有关的句式对。
 
+**经济数复用**（#215 第 3 步）。`economy::calc` 只读局面里的一小部分：地图、每格的标签、地形、有没有镇守度、地块、裂隙档位、所在街区和在用的建筑（等级、钉子），每个街区，驻守者的特质和装备。`economy::reads` 把这个读集原样写成字节，和最近两次的读集逐字节相同就直接给出上次的结果（不是摘要，不会撞）。伤势、在路上的小队、资源、镇守度的多少这些一直在变、经济数又不读的东西不在读集里，复用才有得省（一局评估里约八成的调用是重算上一次）。读集漏没漏由 `economy::verify_memo` 核对：打开后每次复用都重算一遍对照，不同就报错；`eval golden`、`eval tutorial --check` 和 `tests/invariants.rs` 开着它跑。改 `economy::work_out`（或它调用的反应表、建筑升级）让它多读了什么，要同时补进 `reads`。
+
 **条件式**（R5；写法在数据层的通用部分 `data::grammar::cond`，这个游戏的量在 `data::condition`）。句式的条件、解锁、部门、固定地图的编排和结局、见习任务、特别队员的出现都写成同一种条件式：`"always"`/`"never"`，组合 `all`/`any`/`not`，读一个量（`{"read": "tiles_owned", "at_least": 4}`，量的清单是 `data::condition::Qty`），某种事件这一轮发生过几次（`{"count": "dispatched", "at_least": 5}`，由事件总线记），眼前这件事（战斗里：`{"event": {"tag": "shock"}}`）。地图上的量在 `mech/measure.rs` 读（经规则层的 `rules::cond`），战斗里的在 `mech/effects.rs` 读；句式的条件读入时翻一次，认得出的写法走战斗里的快速路径（`sentence::Check`）。写法和量的清单见 [unlocks.md](unlocks.md)“条件”和 [design-v2-decouple.md](design-v2-decouple.md)“R5 记录”。
 
 ## 各层的边界

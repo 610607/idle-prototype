@@ -107,7 +107,155 @@ fn key_idx(k: &str) -> usize {
     Res::named(k).map(Res::idx).unwrap_or(0)
 }
 
-pub fn calc(state: &GameState) -> EconCalc {
+/// 经济数（#215 第 3 步）：[`work_out`] 只读局面里的一小部分（下面 [`reads`] 列的），同一个读集
+/// 算出来的永远一样。来潮、自动反击、预演在同一个局面上要问很多次（一局评估里约八成是重算上一次
+/// 的），所以按读集的原样字节记下最近几次的结果，读集逐字节相同就直接给出。不是摘要比对，不会撞。
+/// 读集漏了什么由 [`verify_memo`] 核对：打开时每次复用都重算一遍对照（参考轨迹和全内容测试开着）。
+pub fn calc(state: &GameState) -> std::rc::Rc<EconCalc> {
+    MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        let Memo { key, seen } = &mut *m;
+        reads(&state.cycle, key);
+        if let Some(at) = seen.iter().position(|(k, _)| k == key) {
+            let hit = seen.remove(at);
+            let out = hit.1.clone();
+            seen.insert(0, hit);
+            if VERIFY.load(std::sync::atomic::Ordering::Relaxed) {
+                let fresh = work_out(state);
+                let (a, b) = (
+                    serde_json::to_string(&*out).unwrap(),
+                    serde_json::to_string(&fresh).unwrap(),
+                );
+                assert!(
+                    a == b,
+                    "economy::reads misses something calc reads:\n{a}\n{b}"
+                );
+            }
+            return out;
+        }
+        let out = std::rc::Rc::new(work_out(state));
+        seen.truncate(MEMO_KEEP - 1);
+        seen.insert(0, (key.clone(), out.clone()));
+        out
+    })
+}
+
+/// How many recent results [`calc`] keeps: the real state and the copy a forecast runs on.
+const MEMO_KEEP: usize = 2;
+
+#[derive(Default)]
+struct Memo {
+    /// The read set of the state being asked about, written in place (no allocation per call).
+    key: Vec<u8>,
+    /// Recent (read set, result), most recent first.
+    seen: Vec<(Vec<u8>, std::rc::Rc<EconCalc>)>,
+}
+
+thread_local! {
+    static MEMO: std::cell::RefCell<Memo> = std::cell::RefCell::new(Memo::default());
+}
+
+/// [`verify_memo`] is on (for every thread: the evaluation kit plays seeds on threads of its own).
+static VERIFY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// From now on, check every reuse of a remembered economy against a fresh one, on every thread
+/// (panics on a difference: [`reads`] missed something the economy reads). Turned on by the
+/// reference trajectories, the tutorial check and the invariant walks; it only adds work.
+pub fn verify_memo() {
+    VERIFY.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Everything [`work_out`] reads, written out as bytes into `out`: the map (its reaction rows and
+/// building upgrade table), each tile (marks, terrain, whether it holds any wardenship, its plot,
+/// rift dial, special, staff, which district it is in, and the building in use with its level and
+/// pin), each district (residents, trust, priority, policy, instructors, whether contiguous and
+/// formal), and the garrisons' traits and equipment. Content and balance are fixed once loaded.
+/// What changes all the time and the economy does not read (wounds, squads on the road,
+/// resources, how much wardenship) is left out: that is what makes reuse pay. Written by hand,
+/// field by field: building it has to cost far less than working the economy out.
+fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
+    use crate::kernel::entity::{EntityId, Place, TILE_BASE};
+    fn n(out: &mut Vec<u8>, v: i64) {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    fn s(out: &mut Vec<u8>, v: &str) {
+        n(out, v.len() as i64);
+        out.extend_from_slice(v.as_bytes());
+    }
+    fn os(out: &mut Vec<u8>, v: Option<&str>) {
+        match v {
+            Some(v) => s(out, v),
+            None => n(out, -1),
+        }
+    }
+    fn all(out: &mut Vec<u8>, v: &[String]) {
+        n(out, v.len() as i64);
+        for x in v {
+            s(out, x);
+        }
+    }
+    fn place(out: &mut Vec<u8>, p: Option<Place>) {
+        let (c, k) = p.map_or((-1, -1), |p| {
+            (p.container.0 as i64, p.slot.map_or(-1, |k| k as i64))
+        });
+        n(out, c);
+        n(out, k);
+    }
+    out.clear();
+    os(out, cy.map.as_deref());
+    for (i, t) in cy.tiles() {
+        n(out, i as i64);
+        if let Some(e) = cy.entities.get(EntityId(TILE_BASE + i as u32)) {
+            s(out, &e.def);
+            all(out, &e.tags);
+            place(out, e.at);
+        }
+        n(out, t.marks.bits() as i64);
+        n(out, t.terrain as i64);
+        n(out, (t.warden > 0) as i64);
+        n(out, t.natives as i64);
+        n(out, t.rift.as_ref().map_or(-1, |r| r.dial as i64));
+        n(out, t.special.map_or(-1, |k| k as i64));
+        n(out, t.special_done as i64);
+        n(out, t.level.map_or(-1, |l| l as i64));
+        os(out, t.former.as_deref());
+        n(out, t.staff as i64);
+        match cy.building_entity(i) {
+            Some(b) => {
+                s(out, &b.def);
+                all(out, &b.tags);
+                n(out, b.state.grade as i64);
+                n(out, b.state.pinned as i64);
+            }
+            None => n(out, -1),
+        }
+    }
+    for d in cy.districts() {
+        n(out, d.id as i64);
+        n(out, d.trust as i64);
+        n(out, d.population as i64);
+        all(out, &d.priority);
+        os(out, d.policy.as_deref());
+        n(out, d.instructors.len() as i64);
+        for (k, v) in &d.instructors {
+            s(out, k);
+            n(out, *v as i64);
+        }
+        n(out, d.contiguous as i64);
+        n(out, d.formal as i64);
+    }
+    for (o, tile) in cy.garrisons() {
+        let p = o.persona();
+        n(out, o.id.0 as i64);
+        n(out, tile as i64);
+        all(out, &p.traits);
+        all(out, &p.exp_traits);
+        os(out, cy.equipment(o));
+    }
+}
+
+/// The economy worked out from scratch (what [`calc`] gives, without reuse).
+pub fn work_out(state: &GameState) -> EconCalc {
     let c = content();
     let b = balance();
     let cy = &state.cycle;

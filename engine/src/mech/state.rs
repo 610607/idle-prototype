@@ -370,6 +370,11 @@ impl Mark {
 pub struct Marks(u32);
 
 impl Marks {
+    /// Every mark at once, as bits (to compare or remember a tile's marks whole).
+    pub fn bits(self) -> u32 {
+        self.0
+    }
+
     pub fn has(self, m: Mark) -> bool {
         self.0 & (1 << m.0) != 0
     }

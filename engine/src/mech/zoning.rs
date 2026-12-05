@@ -292,7 +292,7 @@ mod tests {
         let was = s.cycle.district(home).color;
         let other = (was + 1) % content().district_colors.len() as u16;
         let before = serde_json::to_value(&s.cycle).unwrap();
-        let econ = crate::mech::economy::calc(&s).income;
+        let econ = crate::mech::economy::calc(&s).income.clone();
         assert!(apply(
             &mut s,
             &Command::PaintDistrict {
