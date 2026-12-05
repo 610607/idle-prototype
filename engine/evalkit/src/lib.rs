@@ -28,6 +28,7 @@ pub mod search;
 pub mod session;
 pub mod stats;
 pub mod strength;
+pub mod subject;
 pub mod synergy;
 pub mod tutorial;
 

@@ -11,14 +11,18 @@
 //! 2. **哪些风格能赢**（风格图，MAP-Elites 的分格法，格子边界按样本的三分位数滑动）：三轴是
 //!    防守占比（调守备和反击占全部命令）、出击强度（每局每天出击几次）、研究占比（研究和挑学说
 //!    占全部命令），每格报样本数和最好的一组。最好的格子都挤在一个角上，说明别的打法没有活路。
+//!
+//! 读存档、抽样分布的密度、权重、带权分位数和按风格分格不认识是哪个游戏（#208：样本的记录类型
+//! 是泛型的，风格坐标由调用的一方给）；三项读数和输出的列是界城的。
 
 use crate::scorer::Played;
 use crate::search::{Law, Sample};
+use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
 
 /// 读几个目录（搜索的、均匀抽样的）合在一起：样本接起来，抽样分布也接起来（混合密度按各自
 /// 抽了几组加权，所以两份存档合着算权重是对的）。
-pub fn load_all(dirs: &[String]) -> (Vec<Sample>, Vec<Law>) {
+pub fn load_all<R: DeserializeOwned>(dirs: &[String]) -> (Vec<Sample<R>>, Vec<Law>) {
     let mut samples = Vec::new();
     let mut laws = Vec::new();
     for d in dirs {
@@ -30,9 +34,9 @@ pub fn load_all(dirs: &[String]) -> (Vec<Sample>, Vec<Law>) {
 }
 
 /// 读一次搜索的目录。
-pub fn load(dir: &str) -> (Vec<Sample>, Vec<Law>) {
+pub fn load<R: DeserializeOwned>(dir: &str) -> (Vec<Sample<R>>, Vec<Law>) {
     let read = |name: &str| std::fs::read_to_string(format!("{dir}/{name}")).ok();
-    let samples: Vec<Sample> = read("archive.jsonl")
+    let samples: Vec<Sample<R>> = read("archive.jsonl")
         .expect("目录里没有 archive.jsonl")
         .lines()
         .filter(|l| !l.trim().is_empty())
@@ -50,8 +54,8 @@ pub fn load(dir: &str) -> (Vec<Sample>, Vec<Law>) {
 }
 
 /// 没有 `gens.jsonl` 的老存档：每代按样本的均值、方差估一个对角高斯。
-fn estimate_laws(samples: &[Sample]) -> Vec<Law> {
-    let mut by_gen: BTreeMap<usize, Vec<&Sample>> = BTreeMap::new();
+fn estimate_laws<R>(samples: &[Sample<R>]) -> Vec<Law> {
+    let mut by_gen: BTreeMap<usize, Vec<&Sample<R>>> = BTreeMap::new();
     for s in samples {
         by_gen.entry(s.gen).or_default().push(s);
     }
@@ -132,7 +136,7 @@ pub fn style(s: &Sample, hours: f64) -> [f64; 3] {
 }
 
 /// 带权的分位数；`None` 的（没到）排在最后，分位数落在那里就是“没到”。
-fn wquantile(v: &[(Option<f64>, f64)], q: f64) -> Option<f64> {
+pub fn wquantile(v: &[(Option<f64>, f64)], q: f64) -> Option<f64> {
     let mut v: Vec<(Option<f64>, f64)> = v.to_vec();
     v.sort_by(|a, b| match (a.0, b.0) {
         (Some(x), Some(y)) => x.total_cmp(&y),
@@ -163,7 +167,7 @@ pub struct Tempered {
 }
 
 /// 每组参数的权重 `exp(−(L − L_min)/T) / q`，截断后归一化；`t` 为无穷时只除以 q。
-pub fn weights(samples: &[Sample], laws: &[Law], t: f64) -> Vec<f64> {
+pub fn weights<R>(samples: &[Sample<R>], laws: &[Law], t: f64) -> Vec<f64> {
     let lmin = samples
         .iter()
         .map(|s| s.l_sane)
@@ -190,19 +194,53 @@ pub fn weights(samples: &[Sample], laws: &[Law], t: f64) -> Vec<f64> {
     w.into_iter().map(|x| x / sum).collect()
 }
 
+/// 有效样本数：`1 / Σw²`（权重已归一化）。
+pub fn ess(w: &[f64]) -> f64 {
+    1.0 / w.iter().map(|x| x * x).sum::<f64>()
+}
+
+/// 每局一个读数，连同它的权重（局所属那组参数的权重，平分给这组的几局），给 [`wquantile`]。
+pub fn per_game<R>(
+    samples: &[Sample<R>],
+    w: &[f64],
+    f: &dyn Fn(&R) -> Option<f64>,
+) -> Vec<(Option<f64>, f64)> {
+    samples
+        .iter()
+        .zip(w)
+        .flat_map(|(s, wi)| {
+            let n = s.games.len().max(1) as f64;
+            s.games.iter().map(move |g| (f(g), wi / n))
+        })
+        .collect()
+}
+
+/// 风格图的分格：每轴按样本的三分位数切成低、中、高（0、1、2）。返回每轴的两个切点和每格的
+/// 样本下标（按格子排）。
+pub fn cells<const D: usize>(
+    styles: &[[f64; D]],
+) -> (Vec<[f64; 2]>, BTreeMap<[usize; D], Vec<usize>>) {
+    let cuts: Vec<[f64; 2]> = (0..D)
+        .map(|a| {
+            let mut v: Vec<f64> = styles.iter().map(|s| s[a]).collect();
+            v.sort_by(f64::total_cmp);
+            [v[v.len() / 3], v[2 * v.len() / 3]]
+        })
+        .collect();
+    let bin = |a: usize, x: f64| (x > cuts[a][0]) as usize + (x > cuts[a][1]) as usize;
+    let mut out: BTreeMap<[usize; D], Vec<usize>> = BTreeMap::new();
+    for (i, s) in styles.iter().enumerate() {
+        out.entry(std::array::from_fn(|a| bin(a, s[a])))
+            .or_default()
+            .push(i);
+    }
+    (cuts, out)
+}
+
 pub fn tempered(samples: &[Sample], laws: &[Law], t: f64) -> Tempered {
     let w = weights(samples, laws, t);
-    let ess = 1.0 / w.iter().map(|x| x * x).sum::<f64>();
-    let per_game = |f: &dyn Fn(&Played) -> Option<f64>| -> Vec<(Option<f64>, f64)> {
-        samples
-            .iter()
-            .zip(&w)
-            .flat_map(|(s, wi)| {
-                let n = s.games.len().max(1) as f64;
-                s.games.iter().map(move |g| (f(g), wi / n))
-            })
-            .collect()
-    };
+    let ess = ess(&w);
+    let per_game = |f: &dyn Fn(&Played) -> Option<f64>| per_game(samples, &w, f);
     let qs = [0.25, 0.5, 0.75];
     let reach = (3..=6)
         .map(|r| {
@@ -227,7 +265,7 @@ pub fn tempered(samples: &[Sample], laws: &[Law], t: f64) -> Tempered {
 
 /// `eval dist <目录>` 的输出。
 pub fn print(dirs: &[String], hours: f64) {
-    let (samples, laws) = load_all(dirs);
+    let (samples, laws): (Vec<Sample>, _) = load_all(dirs);
     println!(
         "存档 {}：{} 组参数 × {} 局，{} 代抽样分布{}",
         dirs.join("、"),
@@ -286,21 +324,7 @@ pub fn print(dirs: &[String], hours: f64) {
 
     // 风格图：每轴按样本的三分位数切三格。
     let styles: Vec<[f64; 3]> = samples.iter().map(|s| style(s, hours)).collect();
-    let cuts: Vec<[f64; 2]> = (0..3)
-        .map(|a| {
-            let mut v: Vec<f64> = styles.iter().map(|s| s[a]).collect();
-            v.sort_by(f64::total_cmp);
-            [v[v.len() / 3], v[2 * v.len() / 3]]
-        })
-        .collect();
-    let bin = |a: usize, x: f64| (x > cuts[a][0]) as usize + (x > cuts[a][1]) as usize;
-    let mut cells: BTreeMap<[usize; 3], Vec<usize>> = BTreeMap::new();
-    for (i, s) in styles.iter().enumerate() {
-        cells
-            .entry([bin(0, s[0]), bin(1, s[1]), bin(2, s[2])])
-            .or_default()
-            .push(i);
-    }
+    let (cuts, cells) = cells(&styles);
     println!(
         "\n二、风格图（每轴按三分位切成 低/中/高；防守占比 {:.2}/{:.2}，出击每局每天 {:.1}/{:.1}，研究占比 {:.3}/{:.3}）：",
         cuts[0][0], cuts[0][1], cuts[1][0], cuts[1][1], cuts[2][0], cuts[2][1]
