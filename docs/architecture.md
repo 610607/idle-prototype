@@ -12,7 +12,7 @@
 | 层 | 目录 | 放什么 | 什么时候改 |
 |---|---|---|---|
 | 本地化 | `src/l10n/`、`locales/<语言>/` | 文字目录，`t!` / `txt!`，存档里的文字（key + 参数） | 改措辞、加语言 |
-| 引擎 | `src/kernel/` | 不知道尺寸的方格几何（`kernel::geom::Grid`）、种子随机、离散事件时钟、存档信封、哈希、实体表和容器 | 几乎不改：它不认识任何游戏规则，也不知道棋盘多大 |
+| 引擎 | `src/kernel/` | 不知道尺寸的方格几何（`kernel::geom::Grid`）、种子随机、离散事件时钟、存档信封、哈希、实体表和容器、列式存放（`kernel::cols`：同一种量排成一列，实体的行号是下标，整列套算子；变长的放旁表。#213 定的约定：新模块按列存，界城现有存放不动） | 几乎不改：它不认识任何游戏规则，也不知道棋盘多大 |
 | 数据 | `src/data/`、`content/*.json` | 通用部分 `data::grammar`：条件式、事件、动词登记表的格式和一个游戏要给的词汇（`Vocab`、`Kind`、`Verb`）。这个游戏的部分：词汇（`data::vocab::Game`：量 `condition::Qty`、事件 `event::EventKind`、动词 `verb::Outcome`）、定义表（`data::defs`：每个东西带哪些接口块和类别标签）、效果句式（`data::sentence`）、数值表 `balance.json`（含棋盘尺寸和总部位置 `board`，经 `data::board` 读）、加载和交叉校验 | 加内容（只改 JSON）；句式表达不了时加一种结果或时机 |
 | 规则 | `src/rules/` | 不认识任何游戏的规则件：事件总线（订阅表、按顺序分发、事件计数）、条件式的读法（游戏给 `World`）、动词执行表、“每隔多久”、容器的读写（位置空不空、放、交换） | 几乎不改：另一个游戏也用它（`tests/minigame.rs`） |
 | 战斗 | `src/battle/` | 一场战斗：输入和战报（`battle::report`）、调度、句式在战斗里的执行、战斗里的事件分发和动词、占用审计。纯函数：一份输入、一份规则书（常数 `Rules`、表 `Book`）进，一份战报出；不认识局面、地图、格子和“哪一种仗”（场合说的话在 `Setting` 里） | 改战斗规则 |
@@ -23,7 +23,7 @@
 
 **引用契约**（[ref-contract.md](ref-contract.md)）：视图里凡是指向一样东西（标签、建筑、资源、队员、街区、格子……）的地方给同一种引用（种类是数据层的封闭枚举 `data::refs::RefKind`，结构是 `client::refs::Ref`）；引擎写好的句子在 JSON 出口按提及切成分段表（`<字段>_segs`），靠本地化层的 `l10n::with_refs` / `mark`，文字版和存档里的纯文字不变；词条表按“种类 + 编号”查得到每一种东西的卡。
 
-**可复用的三块**（引擎层、`data::grammar`、规则层）里不许出现这个游戏的内容 id、资源、属性、标签名和类型，`rules/`、`data/grammar/` 只用 `data::grammar`、不用数据层的其余部分（`tests/layers.rs` 的 `reusable_layers_know_no_game`）。`engine/tests/minigame.rs` 是只用这三块（和本地化层）搭的另一个小游戏（一块菜地：自己的资源、量、事件、动词、“每隔多久”的规则、存档往返），`engine/tests/tactics.rs` 是第二个（#205，最小战棋：五乘五的图、一座桥，用空间模块算可达格和最短路，用移动模块逐格走，对岸弓手警戒桥头、射中够重就定身；没人插手时跳跃和逐步一致）。`small_games_use_only_the_reusable_layers` 拦着它们引用游戏层和本游戏的内容。另一个游戏怎么复用见 [design-v2-decouple.md](design-v2-decouple.md)“R8 记录”。
+**可复用的三块**（引擎层、`data::grammar`、规则层）里不许出现这个游戏的内容 id、资源、属性、标签名和类型，`rules/`、`data/grammar/` 只用 `data::grammar`、不用数据层的其余部分（`tests/layers.rs` 的 `reusable_layers_know_no_game`）。`engine/tests/minigame.rs` 是只用这三块（和本地化层）搭的另一个小游戏（一块菜地：自己的资源、量、事件、动词、“每隔多久”的规则、存档往返），`engine/tests/tactics.rs` 是第二个（#205，最小战棋：五乘五的图、一座桥，用空间模块算可达格和最短路，用移动模块逐格走，对岸弓手警戒桥头、射中够重就定身；没人插手时跳跃和逐步一致），`engine/tests/plots.rs`、`bridge_letter.rs`、`npc_town.rs` 是后来的几个（多格建筑联动、NPC 凭见闻行动、很多街区的 NPC）。`small_games_use_only_the_reusable_layers` 拦着它们引用游戏层和本游戏的内容。另一个游戏怎么复用见 [design-v2-decouple.md](design-v2-decouple.md)“R8 记录”。
 
 **战斗层**（#206，`src/battle/`）。战斗从游戏层切出来，排在规则层和游戏层之间：它只用规则层及以下，游戏层拼好输入交给它（`field::stage`：两边的单位、场合的句式、`Setting`）。战斗里的常数只读传进来的 `Rules`，技能、定义、反应表只查传进来的 `Book`；`battle::simulate` 用这个游戏的一份（`Rules::of_balance`、`Book::of_content`），别的规则可以拼自己的一份给 `simulate_with`。“是不是守城”不在战斗里分支：场合说在守（`defending`，条件“守城时”读它）、波间回多少（`heal_bp`）、入场建筑波间做什么（`mend`），路上的仗什么都不说。敌人按环放大、拼单位（`unit::enemy_spec`、`class_unit`）在游戏层。战斗层仍用这个游戏的词汇（标签、动词、条件式、前后两排），所以复用面是“同一套词汇的别的玩法”；位置和距离不进战斗层（战棋 = 移动 + 战斗，谁打得到谁由移动那边算好再拼进输入）。**逐步推进**（#206 第四步）：轮到一个单位用主动技能时由“选择者”（`battle::Decide`）定做什么，默认是各自的指令优先表（`Preset`，自动战斗就是它）；被动技能和反应不问选择者，两边一样。选择者可以停下：`battle::play` 交回这一问（`Ask`：优先表会怎么选、手上付得起的技能和各自打得到的目标、己方能撤退、能不再行动）。战斗是纯函数，“接着打”就是带着已做的选择从头重放（`battle::step(input, picks)`），要存的只是这串选择（`Pick`）。`tests/golden.rs` 的 `stepping_with_the_orders_matches_the_auto_battle` 钉住：每一问都喂优先表的选择，109 场战报和自动战斗逐字节相同。以后要“只能手动用”的技能，给技能加标签让优先表跳过，不另写一套规则。游戏层的规矩（不写死内容 id、不按前缀认东西、机制层的数只许变少）也管战斗层（`tests/layers.rs`、`tests/events.rs` 一并扫 `src/battle/`）。
 
@@ -93,6 +93,8 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | `rules/lots.rs` | 占地（#244）：方格图上的多格建筑，不旋转的正方形加一个门（`Lot`）。`Lots` 回答放不放得下（出界、重叠、门不在外面一圈上）、边挨着边的每一对（每对一次）、从外边缘量起直线几格之内的（曼哈顿或切比雪夫）、从外面一圈走到对方外面一圈花多少（按游戏给的 `Graph`）。具体加多少在内容层；`engine/tests/plots.rs` 是用它搭的小游戏，其中“大宅挨着井”的联动用反应表的写法（`Meet`）和读法（`rules::react`）写，碰面由 `Lots::next_to` 给（#244 的一般化验证）。`ring` 按顺时针给外面一圈、`reach` 给从外边缘到一格隔几格：界城的相邻联动和范围光环问它们（建筑现在都是一格大的地，`Lot::cell`，结果和格子的邻格、两格距离一样） |
 | `rules/react.rs` | 反应表的读法（#207）：一张表、一种读法。游戏给一个场合（`Scene`：这个场合的行、对这一边开没开、这一边和谁碰面、这一行成不成立），`read` 按行的先后读，一行只取第一个成立的（`Count::First`，同一种联动在一座上不叠加）或每份各算（`Count::Every`）；`scene` 用四个函数拼一个场合；限次的账是 `Uses`。战斗里“同一目标身上”（出手的人和这个目标，`battle::listen::OnTarget`）和城市里的同格、相邻、路过、守城都走它；两边标签怎么碰上的写法在 `data/grammar/meet.rs` |
 | `rules/walk.rs` | 移动（#204）：逐步走（`Walker::enter` 走进一个点，可以叫停，是参照答案）和一口气算完（`Leap`：只在游戏声明“这一路没人插手”时用），`advance` 按声明挑一种，`leap_agrees` 核对两者结果一样。界城的一趟是 `routes::TripWalk`：出发时对着当前局面逐格走完（界城没有半路改一趟的规则，所以等于跳跃） |
+| `rules/lore.rs` | 见闻（#210）：谁知道了什么、从谁那里、几点、看见还是听说（`Lore`）。一件事只记最早知道的那一次，因果链因此只有一个来源；碰面交换（`share`）返回谁新知道了什么，游戏据此叫醒他；每人条数有上限，满了丢最早的并计数（#246）。`Zones` 是兴趣区：方格图切成区，看见只查附近几个区，和全员逐个比逐字节相同。事实是游戏的类型 |
+| `rules/agenda.rs` | 承诺和行动优先表（#210）：NPC 手上只有一件承诺（`Agenda`，一人一格），闲下来或被叫醒时按优先表挑一行（`pick`，就是 `react::read(.., Count::First)`）；手上有事时只有更急的行（`Urgent`）能打断。`engine/tests/bridge_letter.rs`（断桥送信，改一个事实重放看因果链）和 `engine/tests/npc_town.rs`（很多街区：安静下来、按活跃量计费）是用它和 `lore` 搭的小游戏 |
 
 **游戏层**（`src/mech/`）里和这三样东西直接有关的文件：
 

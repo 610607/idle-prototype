@@ -1252,6 +1252,10 @@ pub struct Balance {
     pub low_hp_survival_pct: i32,
     /// 旧人重逢池: how many operatives left behind are remembered across cycles (newest kept).
     pub old_faces_kept: usize,
+    /// 事件日志最多留几条（最新的留下，#246）。
+    pub events_kept: usize,
+    /// 完整战报最多留几份（不进存档，能从局面重算，#246）。
+    pub reports_kept: usize,
     /// 旧人重逢池: chance (basis points) that a city candidate is someone remembered instead.
     pub old_face_bp: i32,
     /// Research: intel for the n-th draw of a cycle = base + step x n.
