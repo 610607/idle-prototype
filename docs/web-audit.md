@@ -12,7 +12,7 @@ node audit/run.mjs --quick      # 快检（scripts/check.sh 在改动碰到网�
 node audit/run.mjs --bless      # 全检，把现在的问题记成新基线（audit/baseline.json）
 node audit/run.mjs --scenes midgame,surge_eve --vp phone   # 只跑一部分，不和基线比（改的过程中用这个，一个场景约半分钟）
 node audit/run.mjs --out <目录> --jobs 4                    # 结果放哪、同时开几个页面
-node audit/run.mjs --react-dev  # 换 React 开发版走同样的路，只收报错和开发期警告（第 6 项），合并时跑
+node audit/run.mjs --react-dev  # 换 React 开发版走同样的路，只收报错和开发期警告（第 6 项），每日整套跑
 node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类检查都报得出来
 ```
 
@@ -28,7 +28,7 @@ node audit/selftest.mjs         # 自检：故意造坏例子，确认每一类�
 
 在四核机器上（`--jobs 4`）全检约四到五分钟，快检约一分半到两分钟；机器上同时还有编译在跑时更慢，也更容易出计时类的误报。两次全检跑出来的签名逐条一致。
 
-什么时候跑哪一档：改的过程中只跑改动碰到的场景（`--scenes … --vp phone`）；开合并请求前跑 `scripts/check.sh`（改动碰到网页时里面是快检，挑法见 `scripts/check_plan.mjs`）；审查的代理合并时跑全检和 `--react-dev` 各一遍，记基线也用全检。`scripts/check.sh` 没挑巡检的合并请求（纯文档、只动引擎的实验程序和测试、只动评估工具等，#214）合并时不跑巡检。合并请求的自动检查里另有两个并行的、只作参考的巡检任务（`audit (prod)` 和 `audit (react-dev)`，#167），各跑一遍、各传一份摘要和明细构件；同样只在改动碰到网页时跑。
+什么时候跑哪一档：改的过程中只跑改动碰到的场景（`--scenes … --vp phone`）；开合并请求前跑 `scripts/check.sh`（改动碰到网页时里面是快检，挑法见 `scripts/check_plan.mjs`）；全检和 `--react-dev` 不在合并时跑，每天由每日整套各跑一遍（`node scripts/daily.mjs audit`，#230，见 [workflow.md](workflow.md)“每日整套”），记基线仍用全检。`scripts/check.sh` 没挑巡检的合并请求（纯文档、只动引擎内部的层、评估工具等，#214、#230）连快检也不跑。合并请求的自动检查里另有两个并行的、只作参考的巡检任务（`audit (prod)` 和 `audit (react-dev)`，#167），各跑一遍、各传一份摘要和明细构件；同样只在改动碰到网页时跑。
 
 ## 走哪些画面
 

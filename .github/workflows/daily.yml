@@ -1,0 +1,50 @@
+# 每日整套（#230，docs/workflow.md“每日整套”）：合并请求只跑按层挑出的检查，这里每天在 main 上跑一次整套
+# （不含网页巡检：巡检的基线是在代理的云端环境里记的，由每日定时的云端会话跑 `node scripts/daily.mjs audit`）。
+# 失败时 scripts/daily.mjs 在上一次通过的提交和现在之间按合并二分，结果写进跟踪帖“每日整套检查”。
+# 也可以在 Actions 页面手动跑（workflow_dispatch）。
+name: daily
+on:
+  schedule:
+    - cron: '17 19 * * *' # 每天 19:17 UTC（北京时间 03:17）
+  workflow_dispatch:
+concurrency:
+  group: daily
+  cancel-in-progress: false
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: wasm-bindgen（版本要和 engine/Cargo.lock 里的一致）
+        run: |
+          v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
+          cargo install wasm-bindgen-cli --version "$v" --locked
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: 整套（不含巡检），失败就二分
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node scripts/daily.mjs engine
