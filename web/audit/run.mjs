@@ -149,10 +149,13 @@ async function newPage(vp, key = '') {
     };
   `);
   const page = await ctx.newPage();
+  // 调试连接先开好：页面卡死时 within 靠它停下来取调用栈。卡住以后再开就晚了，新连接要等页面空下来才答应。
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Debugger.enable');
   // 停在 CLOCK 开局，之后只在巡检调用 settle 时推进。
   await page.clock.install({ time: CLOCK.getTime() - 1000 });
   await page.clock.pauseAt(CLOCK);
-  const job = { ctx, page, vp: vp[0], key, label: 'load', errors: [] };
+  const job = { ctx, page, cdp, vp: vp[0], key, label: 'load', errors: [] };
   live.add(job);
   ctx.on('close', () => live.delete(job));
   page.on('pageerror', (e) => job.errors.push({ at: job.label, text: String(e.message || e) }));
@@ -208,6 +211,7 @@ async function settle(job, ms = 120) {
 /** 一步最多等多久（毫秒）。超时就查清是页面卡死（主线程不回应）还是巡检在等一个不来的东西，
  *  记下来再抛出去（这一组画面停在这里，别的照跑），不再干等到看门狗。 */
 const STEP_MS = 30_000;
+const STALL = '（10 秒停不下来：不在脚本里，是浏览器自己卡住了）';
 async function within(job, what, p) {
   let timer;
   const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('late')), STEP_MS)));
@@ -216,23 +220,27 @@ async function within(job, what, p) {
   } catch (e) {
     if (e.message !== 'late') throw e;
     const alive = await Promise.race([job.page.evaluate(() => 1).then(() => true), new Promise((r) => setTimeout(() => r(false), 5000))]).catch(() => false);
-    // 主线程卡死：用调试协议停下来，看它卡在哪几个函数里
+    // 主线程卡死：用调试协议停下来，看它卡在哪几个函数里。调试连接在开页面时就备好了（newPage）：卡住以后才新开的
+    // 连接，要等页面手上的脚本跑完才答应，卡在脚本里时永远停不下来（#140）。
     let stack = '';
     if (!alive)
       stack = await Promise.race([
         (async () => {
-          const cdp = await job.ctx.newCDPSession(job.page);
+          const cdp = job.cdp;
           const paused = new Promise((r) => cdp.once('Debugger.paused', r));
-          await cdp.send('Debugger.enable');
           await cdp.send('Debugger.pause');
           const ev = await paused;
-          const s = ev.callFrames.slice(0, 8).map((f) => `${f.functionName || '(匿名)'}@${(f.url || '').split('/').pop()}:${f.location.lineNumber + 1}`).join(' < ');
+          const s = ev.callFrames.slice(0, 12).map((f) => `${f.functionName || '(匿名)'}@${(f.url || '').split('/').pop().split('?')[0]}:${f.location.lineNumber + 1}`).join(' < ');
           await cdp.send('Debugger.resume').catch(() => null);
           return s;
         })(),
-        new Promise((r) => setTimeout(() => r('（停不下来）'), 5000)),
+        new Promise((r) => setTimeout(() => r(STALL), 10_000)),
       ]).catch((e) => String(e.message || e));
-    throw new Error(`「${job.label}」这一步（${what}）${STEP_MS / 1000} 秒没完：${alive ? '页面还回应，巡检在等的东西没来' : '页面主线程卡死' + (stack ? `，卡在 ${stack}` : '')}`);
+    const err = new Error(`「${job.label}」这一步（${what}）${STEP_MS / 1000} 秒没完：${alive ? '页面还回应，巡检在等的东西没来' : '页面主线程卡死' + (stack ? `，卡在 ${stack}` : '')}`);
+    // 停不下来 = 主线程不在脚本里，是浏览器自己卡住了（#140：主线程睡着等一个永远不来的信号，别的线程都闲着；
+    // 时有时无，和页面做了什么无关）。这种整组换个新页面重跑一次（排队那里），脚本里的死循环照旧算中断。
+    if (!alive && stack.startsWith(STALL)) Object.assign(err, { stall: true, at: job.label, vp: job.vp });
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -805,6 +813,7 @@ async function walkScene(scene, vp) {
       }
     }
   } catch (e) {
+    if (e.stall) throw e;
     broke(scene, job, `走到一半出错：${String(e.message || e).split('\n')[0]}`);
   } finally {
     for (const e of job.errors) findings.push({ check: 'error', kind: /same key|unique "key"/i.test(e.text) ? 'key' : 'error', where: e.at, text: e.text.slice(0, 160), detail: e.text.slice(0, 300), scene, vp: job.vp, page: e.at });
@@ -856,6 +865,7 @@ async function walkExtra(name, vp) {
       await snap(job, 'chapter4_heart', 'chapter-end-closed', { terms: true });
     }
   } catch (e) {
+    if (e.stall) throw e;
     broke(name, job, `走到一半出错：${String(e.message || e).split('\n')[0]}`);
   } finally {
     for (const e of job.errors) findings.push({ check: 'error', kind: /same key|unique "key"/i.test(e.text) ? 'key' : 'error', where: e.at, text: e.text.slice(0, 160), detail: e.text.slice(0, 300), scene: name, vp: job.vp, page: e.at });
@@ -889,6 +899,8 @@ for (const vp of VIEWPORTS) {
 if (trimmed) queue.sort(([a], [b]) => Number(QUICK_BOARD.includes(b.replace(/\/phone$/, ''))) - Number(QUICK_BOARD.includes(a.replace(/\/phone$/, ''))));
 const groupKeys = queue.map(([k]) => k);
 let done = 0;
+/** 浏览器卡死后重跑过的组（摘要里列出来，看它多常见）。 */
+const stalls = [];
 await Promise.all(
   Array.from({ length: Math.min(JOBS, queue.length) }, async () => {
     while (queue.length) {
@@ -896,14 +908,28 @@ await Promise.all(
       // 自检用（AUDIT_BREAK=all 或逗号分隔的组键）：让这些组一开始就抛异常，看中断能不能报出来。
       const walk = BREAK.has('all') || BREAK.has(key) ? async () => { throw new Error('AUDIT_BREAK 故意中断'); } : walk0;
       // 限制整组画面的总用时；某一步是否卡住由 within 单独判断。
-      const dog = setTimeout(() => {
-        for (const j of live)
-          if (j.key === key) {
-            walkNotes.push({ group: key, scene: key, vp: j.vp, at: j.label, what: `整组巡检超过 ${WATCHDOG / 1000} 秒，已结束本组`, broken: true });
-            j.ctx.close().catch(() => null);
-          }
-      }, WATCHDOG);
-      await walk().catch((e) => walkNotes.push({ group: key, scene: key, vp: '', at: '', what: String(e.message || e).split('\n')[0], broken: true }));
+      const watch = () =>
+        setTimeout(() => {
+          for (const j of live)
+            if (j.key === key) {
+              walkNotes.push({ group: key, scene: key, vp: j.vp, at: j.label, what: `整组巡检超过 ${WATCHDOG / 1000} 秒，已结束本组`, broken: true });
+              j.ctx.close().catch(() => null);
+            }
+        }, WATCHDOG);
+      let dog = watch();
+      const gone = (e) => walkNotes.push({ group: key, scene: key, vp: e.vp ?? '', at: e.at ?? '', what: `走到一半出错：${String(e.message || e).split('\n')[0]}`, broken: true });
+      await walk().catch(async (e) => {
+        if (!e.stall) return gone(e);
+        // 浏览器卡死（见 within）：丢掉这一组已经记下的，换新页面重跑一次；再卡就算中断。
+        const [scene, vp] = key.split('/');
+        const mine = (x) => x.scene === scene && x.vp === vp;
+        for (const list of [findings, looks]) list.splice(0, list.length, ...list.filter((x) => !mine(x)));
+        walkNotes.splice(0, walkNotes.length, ...walkNotes.filter((x) => x.group !== key));
+        stalls.push(`${key}　${e.at}`);
+        clearTimeout(dog);
+        dog = watch();
+        await walk().catch(gone);
+      });
       clearTimeout(dog);
       done++;
       process.stderr.write(`\r巡检 ${done} 个画面组…`);
@@ -974,7 +1000,8 @@ for (const f of findings) {
   g.shot ??= f.shot;
   groups.set(f.sig, g);
 }
-const lines = [`# 网页巡检摘要${reactDev ? '（React 开发版，只收报错和开发期警告）' : ''}`, '', `用时 ${Math.round((Date.now() - t0) / 1000)} 秒；场景 ${scenes.length} 个 × 视口 ${VIEWPORTS.length} 种；问题 ${findings.length} 处，归并后 ${groups.size} 条。`, '', ...coverageLines(cov), ''];
+const stallLines = stalls.length ? [`浏览器卡死后换新页面重跑过 ${stalls.length} 组（#140，不是页面的毛病）：${stalls.join('；')}`] : [];
+const lines = [`# 网页巡检摘要${reactDev ? '（React 开发版，只收报错和开发期警告）' : ''}`, '', `用时 ${Math.round((Date.now() - t0) / 1000)} 秒；场景 ${scenes.length} 个 × 视口 ${VIEWPORTS.length} 种；问题 ${findings.length} 处，归并后 ${groups.size} 条。`, '', ...coverageLines(cov), ...stallLines, ''];
 if (!partial) lines.push(worse.length ? `**比基线多了 ${worse.length} 条**（见文末）。` : '没有比基线多的问题。', better.length ? `比基线少了 ${better.length} 条：修好了就用 \`node audit/run.mjs --bless\` 记新基线。` : '', '');
 for (const [check, title] of Object.entries(NAMES)) {
   const gs = [...groups.values()].filter((g) => g.f.check === check).sort((a, b) => b.n - a.n);
@@ -1016,7 +1043,7 @@ console.log(`巡检${reactDev ? '（React 开发版，只收报错和开发期�
 for (const [check, title] of Object.entries(NAMES)) console.log(`  ${title}：${[...groups.values()].filter((g) => g.f.check === check).length} 条`);
 console.log(`各步用时（秒，所有页面加起来）：${Object.entries(timing).map(([k, v]) => `${k} ${Math.round(v / 1000)}`).join('，')}`);
 console.log(`摘要 ${join(out, 'summary.md')}，明细 ${join(out, 'result.json')}`);
-for (const l of coverageLines(cov)) console.log(l);
+for (const l of [...coverageLines(cov), ...stallLines]) console.log(l);
 if (cov.skipped.length) {
   console.log(`可选入口没有的 ${cov.skipped.length} 处：`);
   for (const n of cov.skipped) console.log(`  ${n.group} ${n.at}：${n.what}`);
