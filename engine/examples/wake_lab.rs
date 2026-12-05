@@ -22,6 +22,8 @@
 //!   别人的预约、正在发生的事件比对，提前排好“相遇”和“看见”这两种事；改主意时撤掉没走的预约，
 //!   排好的事到点再核对一次（惰性作废）。
 //! - `r5` 同 `r4`，但按 8×8 区块登记整段路（不逐格写），相遇和看见在登记时按路段算出来。
+//! - `r6` 混合粒度：同 `r5`，但只订到出这个区块为止（进下一个区块时再订），而且只给见闻不同的两人排
+//!   相遇；谁新知道了消息，谁就把自己订好的路和区块里的人重新比一遍（按依赖唤醒 + 证书）。
 //!
 //! 每个实现的事件记录（看见、得知、逃跑、绕路、吃饭）和每天零点的全体状态都要和 `r0` 逐字节相同。
 //!
@@ -67,6 +69,7 @@ enum Variant {
     R3,
     R4,
     R5,
+    R6,
 }
 
 impl Variant {
@@ -78,11 +81,12 @@ impl Variant {
             "r3" => Variant::R3,
             "r4" => Variant::R4,
             "r5" => Variant::R5,
+            "r6" => Variant::R6,
             _ => panic!("unknown variant {s}"),
         }
     }
     fn name(self) -> &'static str {
-        ["r0", "r1", "r2", "r3", "r4", "r5"][self as usize]
+        ["r0", "r1", "r2", "r3", "r4", "r5", "r6"][self as usize]
     }
 }
 
@@ -405,6 +409,9 @@ struct Npc {
     wake: i64,
     mine: Vec<(u32, u32)>,
     next_rid: u32,
+    // r6：见闻的指纹（异或），这一段路订到了第几格
+    kh: u64,
+    booked: i64,
 }
 
 #[derive(Default)]
@@ -488,6 +495,8 @@ impl<'w> Sim<'w> {
                 wake: NEVER,
                 mine: Vec::new(),
                 next_rid: 0,
+                kh: 0,
+                booked: 0,
             })
             .collect::<Vec<_>>();
         let mut s = Sim {
@@ -513,12 +522,12 @@ impl<'w> Sim<'w> {
             } else {
                 Vec::new()
             },
-            chunks: if v == Variant::R5 {
+            chunks: if v >= Variant::R5 {
                 vec![Vec::new(); w.chunks() * w.chunks()]
             } else {
                 Vec::new()
             },
-            cinc: if v == Variant::R5 {
+            cinc: if v >= Variant::R5 {
                 vec![Vec::new(); w.chunks() * w.chunks()]
             } else {
                 Vec::new()
@@ -599,7 +608,7 @@ impl<'w> Sim<'w> {
                     self.npcs[i as usize].seg = Some(seg);
                     if self.v == Variant::R4 {
                         self.book_seg(i, seg);
-                    } else if self.v == Variant::R5 {
+                    } else if self.v >= Variant::R5 {
                         self.piece_seg(i, seg);
                     }
                     return;
@@ -624,7 +633,7 @@ impl<'w> Sim<'w> {
         let c = self.npcs[i as usize].pos;
         if self.v == Variant::R4 {
             self.book(i, c, t, until, false);
-        } else if self.v == Variant::R5 {
+        } else if self.v >= Variant::R5 {
             self.piece(
                 i,
                 PieceK::Stay {
@@ -658,7 +667,14 @@ impl<'w> Sim<'w> {
             if k * STEP + s.t0 != t || k == 0 {
                 return;
             }
-            if self.v >= Variant::R4 && k != s.len {
+            let booked = self.npcs[iu].booked;
+            if self.v == Variant::R6 && k == booked + 1 && k <= s.len {
+                // 走进下一个区块：订下一段
+                self.piece_run(i, s, k);
+            } else if self.v >= Variant::R4 && k != s.len {
+                return;
+            }
+            if self.v == Variant::R6 && k != s.len {
                 return;
             }
             let c = self.w.path_at(s.from, s.to, k);
@@ -687,7 +703,9 @@ impl<'w> Sim<'w> {
         let n = &self.npcs[i as usize];
         let mut w = NEVER;
         if let Some(s) = n.seg {
-            w = if self.v >= Variant::R4 {
+            w = if self.v == Variant::R6 && n.booked < s.len {
+                s.t0 + (n.booked + 1) * STEP
+            } else if self.v >= Variant::R4 {
                 s.t0 + s.len * STEP
             } else {
                 let k = (t - s.t0) / STEP + 1;
@@ -811,6 +829,10 @@ impl<'w> Sim<'w> {
     // ------------------------------------------------ r5：按区块登记路段（证书）
 
     fn piece_seg(&mut self, i: u32, s: Seg) {
+        if self.v == Variant::R6 {
+            self.piece_run(i, s, 0);
+            return;
+        }
         let w = self.w;
         let mut j0 = 0;
         let mut ch = w.chunk_of(s.from);
@@ -823,6 +845,74 @@ impl<'w> Sim<'w> {
             }
         }
         self.piece_in(i, ch, s, j0, s.len);
+    }
+
+    /// r6：从第 `j0` 格起，订到出这个区块为止。
+    fn piece_run(&mut self, i: u32, s: Seg, j0: i64) {
+        let w = self.w;
+        let ch = w.chunk_of(w.path_at(s.from, s.to, j0));
+        let mut j1 = j0;
+        while j1 < s.len && w.chunk_of(w.path_at(s.from, s.to, j1 + 1)) == ch {
+            j1 += 1;
+        }
+        self.npcs[i as usize].booked = j1;
+        self.piece_in(i, ch, s, j0, j1);
+    }
+
+    /// r6：两人见闻不同，相遇才有意义。
+    fn differ(&self, a: u32, b: u32) -> bool {
+        let (x, y) = (&self.npcs[a as usize], &self.npcs[b as usize]);
+        x.kh != y.kh || x.knows.len() != y.knows.len()
+    }
+
+    /// r6：`i` 刚知道了新消息，把它订好的路（`from` 起）和区块里见闻不同的人重新比一遍。
+    /// 这一刻的相遇放进 `now_meets`，以后的进堆。
+    fn recheck(&mut self, i: u32, from: i64, now_meets: &mut Vec<u32>) {
+        let w = self.w;
+        let now = self.now;
+        let mut found = Vec::new();
+        for &(ch, rid) in &self.npcs[i as usize].mine {
+            let list = &self.chunks[ch as usize];
+            let Some(p) = list.iter().find(|q| q.npc == i && q.rid == rid).copied() else {
+                continue;
+            };
+            if p.last() < from {
+                continue;
+            }
+            let mine_arr: Vec<i64> = p.arrivals().into_iter().filter(|&t| t >= from).collect();
+            let (ps, pl) = (p.start().max(from), p.last());
+            for q in list {
+                if q.npc == i || q.last() < ps || q.start() > pl || !self.differ(i, q.npc) {
+                    continue;
+                }
+                for &t in &mine_arr {
+                    self.st.checks += 1;
+                    if let (Some(a), Some(b)) = (p.at(w, t), q.at(w, t)) {
+                        if a.0 == b.0 && b.1 {
+                            found.push((t, a.0));
+                        }
+                    }
+                }
+                for t in q.arrivals() {
+                    if t < ps || t > pl {
+                        continue;
+                    }
+                    self.st.checks += 1;
+                    if let (Some(a), Some(b)) = (p.at(w, t), q.at(w, t)) {
+                        if a.0 == b.0 && a.1 {
+                            found.push((t, a.0));
+                        }
+                    }
+                }
+            }
+        }
+        for (t, c) in found {
+            if t == now {
+                now_meets.push(c);
+            } else {
+                self.heap.push(Reverse((t, Due::Meet(c))));
+            }
+        }
     }
 
     fn piece_in(&mut self, i: u32, ch: u32, s: Seg, j0: i64, j1: i64) {
@@ -868,9 +958,17 @@ impl<'w> Sim<'w> {
         let mine_arr = p.arrivals();
         let (ps, pl) = (p.start(), p.last());
         let mut meets = Vec::new();
+        let r6 = self.v == Variant::R6;
+        let (kh, kl) = (self.npcs[i as usize].kh, self.npcs[i as usize].knows.len());
         for q in list.iter().filter(|_| w.gossip) {
             if q.npc == i || q.last() < ps || q.start() > pl {
                 continue;
+            }
+            if r6 {
+                let o = &self.npcs[q.npc as usize];
+                if o.kh == kh && o.knows.len() == kl {
+                    continue;
+                }
             }
             // 我走进来时它在；它走进来时我在
             for &t in &mine_arr {
@@ -991,6 +1089,9 @@ impl<'w> Sim<'w> {
             Ok(_) => false,
             Err(p) => {
                 k.insert(p, inc);
+                let mut z = (inc as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                z = (z ^ (z >> 31)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                self.npcs[i as usize].kh ^= z ^ (z >> 29);
                 true
             }
         }
@@ -1077,7 +1178,7 @@ impl<'w> Sim<'w> {
                         }
                     }
                 }
-                Variant::R5 => self.start_r5(inc, t, &mut seen),
+                Variant::R5 | Variant::R6 => self.start_r5(inc, t, &mut seen),
                 Variant::R4 => {
                     for c in w.cells_near(ic) {
                         self.cover[c as usize].push(inc);
@@ -1117,7 +1218,7 @@ impl<'w> Sim<'w> {
                     }
                 }
             }
-            Variant::R5 => {
+            Variant::R5 | Variant::R6 => {
                 for &(i, inc, ch, rid) in &sees {
                     self.st.checks += 1;
                     if self.chunks[ch as usize]
@@ -1149,6 +1250,14 @@ impl<'w> Sim<'w> {
                 fresh.push((i, inc));
             }
         }
+        if self.v == Variant::R6 && w.gossip {
+            let mut who: Vec<u32> = fresh.iter().map(|&(i, _)| i).collect();
+            who.dedup();
+            for i in who {
+                self.recheck(i, t, &mut meets);
+            }
+        }
+        let p3 = fresh.len();
         // 4. 交换见闻
         let mut cells: Vec<u32> = if self.v >= Variant::R4 {
             meets
@@ -1161,7 +1270,7 @@ impl<'w> Sim<'w> {
             cells.clear();
         }
         for c in cells {
-            let occ = if self.v == Variant::R5 {
+            let occ = if self.v >= Variant::R5 {
                 match self.occupants_r5(c, t) {
                     Some(v) => v,
                     None => continue,
@@ -1194,6 +1303,15 @@ impl<'w> Sim<'w> {
                         fresh.push((i, inc));
                     }
                 }
+            }
+        }
+        if self.v == Variant::R6 && w.gossip {
+            let mut who: Vec<u32> = fresh[p3..].iter().map(|&(i, _)| i).collect();
+            who.sort_unstable();
+            who.dedup();
+            let mut none = Vec::new();
+            for i in who {
+                self.recheck(i, t + STEP, &mut none);
             }
         }
         fresh.sort_unstable();
@@ -1299,7 +1417,7 @@ impl<'w> Sim<'w> {
             let pos = self.pos_at(i, t);
             if self.v == Variant::R4 {
                 self.unbook(i, t);
-            } else if self.v == Variant::R5 {
+            } else if self.v >= Variant::R5 {
                 self.unpiece(i, t);
             }
             let n = &mut self.npcs[i as usize];
@@ -1430,6 +1548,7 @@ fn main() {
                     Variant::R3,
                     Variant::R4,
                     Variant::R5,
+                    Variant::R6,
                 ],
             };
             let trace = args.iter().any(|a| a == "--trace");
