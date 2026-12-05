@@ -394,56 +394,61 @@ pub(super) fn fill_for(
     Ok(route)
 }
 
+/// 界城的格子当一张图（`rules::space`）：挨着的是棋盘上的四邻，`ok` 说能不能进（迷雾、屏障、
+/// 别队锁路、路线上已有的格子都由调用的一方挂进来），走进一格先算打不打仗（`cleared` 的不打），
+/// 再算一步。
+struct Board<'a, F> {
+    cy: &'a Cycle,
+    ok: F,
+}
+
+/// 走一段路的花费：先比打几仗，再比走几步。
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Way {
+    fights: u32,
+    steps: u32,
+}
+
+impl std::ops::Add for Way {
+    type Output = Way;
+    fn add(self, o: Way) -> Way {
+        Way {
+            fights: self.fights + o.fights,
+            steps: self.steps + o.steps,
+        }
+    }
+}
+
+impl<F: Fn(u16) -> bool> crate::rules::space::Graph for Board<'_, F> {
+    type Cost = Way;
+    fn size(&self) -> usize {
+        self.cy.tile_count()
+    }
+    fn neighbors(&self, u: usize) -> impl Iterator<Item = usize> {
+        board::neighbors(u as u16).map(usize::from)
+    }
+    fn enter(&self, v: usize) -> Option<Way> {
+        let v = v as u16;
+        (self.ok)(v).then(|| Way {
+            fights: (!cleared(self.cy, v)) as u32,
+            steps: 1,
+        })
+    }
+}
+
 /// The cheapest way from any of `sources` (each one step in) to `target` over tiles `ok` allows:
 /// fewest fights (`cleared` tiles cost none), then fewest steps, ties to the lower index. The
-/// tiles in walking order, the first a source, the last `target`.
+/// tiles in walking order, the first a source, the last `target`. The search itself is
+/// `rules::space::shortest`; the sources are ones `ok` allows.
 fn shortest(
     cy: &Cycle,
     sources: &[u16],
     target: u16,
     ok: impl Fn(u16) -> bool,
 ) -> Option<Vec<u16>> {
-    use std::cmp::Reverse;
-    let n = cy.tile_count();
-    let mut best: Vec<Option<(u32, u32)>> = vec![None; n];
-    let mut prev: Vec<Option<u16>> = vec![None; n];
-    let mut heap = std::collections::BinaryHeap::new();
-    for &v in sources {
-        let cost = ((!cleared(cy, v)) as u32, 1);
-        if best[v as usize].is_none_or(|b| cost < b) {
-            best[v as usize] = Some(cost);
-            prev[v as usize] = None;
-            heap.push(Reverse((cost, v)));
-        }
-    }
-    while let Some(Reverse((cost, u))) = heap.pop() {
-        if best[u as usize] != Some(cost) {
-            continue;
-        }
-        if u == target {
-            break;
-        }
-        for v in board::neighbors(u) {
-            if !ok(v) {
-                continue;
-            }
-            let c = (cost.0 + (!cleared(cy, v)) as u32, cost.1 + 1);
-            if best[v as usize].is_none_or(|b| c < b) {
-                best[v as usize] = Some(c);
-                prev[v as usize] = Some(u);
-                heap.push(Reverse((c, v)));
-            }
-        }
-    }
-    best[target as usize]?;
-    let mut out = vec![target];
-    let mut at = target;
-    while let Some(p) = prev[at as usize] {
-        out.push(p);
-        at = p;
-    }
-    out.reverse();
-    Some(out)
+    let sources: Vec<usize> = sources.iter().map(|&v| v as usize).collect();
+    let way = crate::rules::space::shortest(&Board { cy, ok }, &sources, target as usize)?;
+    Some(way.into_iter().map(|v| v as u16).collect())
 }
 
 /// 在家等: why a squad with a route to walk stays at home now. With the 用药线 on, someone
