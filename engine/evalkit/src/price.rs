@@ -317,3 +317,31 @@ pub fn bless(card: &BTreeMap<String, Price>) {
     std::fs::write(&p, serde_json::to_string_pretty(card).unwrap() + "\n").unwrap();
     println!("→ {p}");
 }
+
+/// 对照组的强度（#209，`variant.rs`）：开局给的常驻修正值几个环当量。加伤害组是小队每人攻击
+/// 乘 (1 + `DAMAGE_BP`/10000)，按基准队伍平均；别的组开局没有修正，是 0。
+pub fn variant(v: crate::variant::Variant) -> f64 {
+    if v != crate::variant::Variant::Damage20 {
+        return 0.0;
+    }
+    let pool = synergy::encounters();
+    let blank = Item::Trait(String::new());
+    let lift = TEAMS
+        .iter()
+        .map(|t| {
+            let bare = members(t, None, &blank);
+            let mut up = bare.clone();
+            for u in &mut up {
+                idle_engine::mech::attrs::put(
+                    u,
+                    [idle_engine::mech::attrs::Mod::Scale {
+                        hp_bp: 10_000,
+                        atk_bp: 10_000 + crate::variant::DAMAGE_BP as i64,
+                    }],
+                );
+            }
+            score(&up, None, &pool) - score(&bare, None, &pool)
+        })
+        .sum::<f64>();
+    (lift / TEAMS.len() as f64 * 100.0).round() / 100.0
+}
