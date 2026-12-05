@@ -1,5 +1,7 @@
 # 放置游戏开局节奏调研：Evolve 与四个对照
 
+> **2026-12-05 注**：结构已改为家、远征、任务三类图（[三类图的玩法](https://claude.ai/artifact/Trm1rwqZgaZp8hKqfnRpQd)），收束、轮回、跨局成长先取消（#276）。本文是历史记录、调研或远期储备，正文不改。
+
 > 状态（2026-11-28）：调研。只补 `commercial-design.md` 和 `payoff-pacing-research.md` 没有的内容，两份文档已有的（AdCap ×64 里程碑、AD 自动化顺序、Trimps zone 解锁表等）只引用不重述。
 >
 > **标记约定**
