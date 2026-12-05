@@ -343,6 +343,55 @@ fn healing_costs_by_the_missing_share_and_stops_where_the_medicine_does() {
     );
 }
 
+/// 一键治疗: everyone hurt at home, the downed first, then the most hurt, as far as the medicine
+/// goes; a squad filter keeps to that squad; nobody hurt is refused.
+#[test]
+fn heal_all_heals_the_downed_first_then_the_most_hurt() {
+    let mut e = started(3);
+    let ms = members(&e.state);
+    assert!(ms.len() >= 3, "{ms:?}");
+    let med = idle_engine::data::Res::get("medicine");
+    let max: Vec<i32> = ms.iter().map(|&id| max_of(&e.state, id)).collect();
+    set_damage(&mut e.state, ms[0], max[0] * 3 / 10);
+    set_damage(&mut e.state, ms[1], max[1] * 7 / 10);
+    let f = e.state.op_mut(ms[2]).unwrap().fighter_mut();
+    f.down = true;
+    f.damage = max[2];
+    f.up_at = T0 + 99_999;
+    assert_eq!(
+        medic::heal_all_order(&e.state, None),
+        vec![ms[2], ms[1], ms[0]]
+    );
+    // Enough for the downed one and part of the next: the last is left as it was.
+    let first = medic::cost_to(&medic::health(&e.state, ms[2]).unwrap(), max[2]);
+    e.state.cycle.resources[med] = first + 2;
+    e.command(&Command::HealAll { squad: None }).unwrap();
+    assert!(medic::health(&e.state, ms[2]).unwrap().full());
+    let h1 = medic::health(&e.state, ms[1]).unwrap();
+    assert!(
+        h1.hp > max[1] - max[1] * 7 / 10 && h1.hp < max[1],
+        "{}",
+        h1.hp
+    );
+    assert_eq!(
+        medic::health(&e.state, ms[0]).unwrap().hp,
+        max[0] - max[0] * 3 / 10
+    );
+    // Plenty: the rest to full.
+    e.state.cycle.resources[med] = 1000;
+    e.command(&Command::HealAll {
+        squad: Some(squad(&e.state)),
+    })
+    .unwrap();
+    assert!(ms
+        .iter()
+        .all(|&id| medic::health(&e.state, id).unwrap().full()));
+    // Nobody hurt (or another squad): refused, nothing spent.
+    let left = e.state.cycle.resources[med];
+    assert!(e.command(&Command::HealAll { squad: None }).is_err());
+    assert_eq!(e.state.cycle.resources[med], left);
+}
+
 /// 用药线: at home below the line, healed to full; never below the reserve; a squad that cannot
 /// go on for HP stops in front of the fight and says why.
 #[test]

@@ -19,7 +19,7 @@ import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
 import { Dock, Pills, type NavId } from './Shell';
-import { PickSheet, RosterPanel, SquadsPanel } from './Team';
+import { PickSheet, TeamPage } from './Team';
 import { cardRef, RefChip, Said, TermSheet, useGlossary } from './Term';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
@@ -466,10 +466,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                 {pages.length === 0 ? (
                   <>
                     <div className="pane squads-pane">
-                      <SquadsPanel />
-                      {rosterShown(view) ? <RosterPanel /> : null}
                       {/* The surge forecast sits with the squads, leaving the map its height. */}
-                      {view.threat ? <TideStrip /> : null}
+                      <TeamPage roster={rosterShown(view)} under={view.threat ? <TideStrip /> : null} />
                     </div>
                     <div className="lower">
                       <div className="work-tabs" role="tablist" hidden={groupTabs.length < 2}>

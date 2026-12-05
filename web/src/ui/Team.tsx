@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { Command, HeldRefitView, OpView, RoutineSource, SquadView, Tag } from '../types';
@@ -222,12 +222,7 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
           <SquadTags s={s} members={members} />
           {hurt.length ? (
             <div className="squad-heal">
-              {hurt.map((m) => (
-                <span key={m.id} className="row wrap" style={{ gap: 6 }}>
-                  <RefChip r={opRef(view, m.id)} />
-                  <HealButton o={m} />
-                </span>
-              ))}
+              <HealAllButton ops={members} squad={s.id} min={1} />
             </div>
           ) : null}
         </div>
@@ -362,26 +357,91 @@ export function RefitUndo({ host }: { host: number }) {
  *  then another place: they move there, or change places with whoever stands there. Tap them
  *  again for their sheet. An empty place with nobody picked adds a member. Out on a trip, the
  *  places shown and changed are the ones held for when the squad is back. */
+/** A drag in the formation: who, from which slot, where the pointer is and over which slot. */
+type Drag = { id: number; from: number; x: number; y: number; over: number | null; moved: boolean };
+/** Pixels a press travels before it is a drag (less is a tap: the sheet opens). */
+const DRAG_START_PX = 6;
+
 function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canMove: boolean }) {
   const { view, open, run } = useCtx();
-  const [sel, setSel] = useState<number | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  // A press that turned into a drag: its click does not open the sheet.
+  const dragged = useRef(false);
+  const boardRef = useRef<HTMLDivElement>(null);
   const cells = s.pending_cells ?? s.cells;
   const who = (id: number | null) => (id == null ? undefined : view.operatives.find((o) => o.id === id));
   // 随队的建筑: what stands in the lineup without being a person (`View.units`).
   const unit = (id: number | null) => (id == null ? undefined : view.units?.find((u) => u.id === id));
-  const picked = sel != null && cells.includes(sel) ? (who(sel) ?? unit(sel)) : undefined;
-  const name = (member: NonNullable<typeof picked>) => 'name' in member ? (member.ref?.name ?? member.name) : member.ref.name;
-  const moveTo = (slot: number) => {
-    if (!picked) return;
-    const other = who(cells[slot] ?? null) ?? unit(cells[slot] ?? null);
-    const done = other ? t('team.arrange.swapped', { op: name(picked), other: name(other) }) : t('team.arrange.moved', { op: name(picked) });
-    run({ cmd: 'arrange', squad: s.id, op: picked.id, slot }, lineupNote(s, done));
-    setSel(null);
+  const nameOf = (id: number) => {
+    const m = who(id) ?? unit(id);
+    return m ? ('name' in m ? (m.ref?.name ?? m.name) : m.ref.name) : '';
   };
+  const moveTo = (id: number, slot: number) => {
+    const other = cells[slot] ?? null;
+    const done = other != null && other !== id ? t('team.arrange.swapped', { op: nameOf(id), other: nameOf(other) }) : t('team.arrange.moved', { op: nameOf(id) });
+    run({ cmd: 'arrange', squad: s.id, op: id, slot }, lineupNote(s, done));
+  };
+  const slotAt = (x: number, y: number): number | null => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-slot]');
+    if (!el || !boardRef.current?.contains(el)) return null;
+    const n = Number(el.getAttribute('data-slot'));
+    return Number.isFinite(n) ? n : null;
+  };
+  const set = (d: Drag | null) => {
+    dragRef.current = d;
+    setDrag(d);
+  };
+  // The portrait: a tap opens the sheet (a person's) ; with `canMove`, pressing and dragging
+  // carries them to another slot (onto someone: the two change places).
+  const grab = (id: number, slot: number) =>
+    canMove
+      ? {
+          onPointerDown: (e: React.PointerEvent) => {
+            if (e.button !== 0) return;
+            dragged.current = false;
+            startRef.current = { x: e.clientX, y: e.clientY };
+            dragRef.current = { id, from: slot, x: e.clientX, y: e.clientY, over: slot, moved: false };
+            (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+          },
+          onPointerMove: (e: React.PointerEvent) => {
+            const d = dragRef.current;
+            const st = startRef.current;
+            if (!d || !st || d.id !== id) return;
+            if (!d.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < DRAG_START_PX) return;
+            set({ ...d, moved: true, x: e.clientX, y: e.clientY, over: slotAt(e.clientX, e.clientY) });
+          },
+          onPointerUp: () => {
+            const d = dragRef.current;
+            startRef.current = null;
+            if (d?.moved) {
+              dragged.current = true;
+              if (d.over != null && d.over !== d.from) moveTo(d.id, d.over);
+            }
+            set(null);
+          },
+          onPointerCancel: () => {
+            startRef.current = null;
+            set(null);
+          },
+          // The portrait is an image: the browser's own image drag would cancel the pointer.
+          onDragStart: (e: React.DragEvent) => e.preventDefault(),
+        }
+      : {};
+  const tap = (id: number, person: boolean) => () => {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    if (person) open({ kind: 'op', op: id });
+  };
+  const ghost = drag?.moved ? (who(drag.id) ?? unit(drag.id)) : undefined;
   const rows = [0, 1];
   const cols = [0, 1, 2];
+  const over = (slot: number) => (drag?.moved && drag.over === slot && drag.from !== slot ? ' target' : '');
   return (
-    <div className="formation-board" role="group" aria-label={t('team.formation.title')}>
+    <div ref={boardRef} className={'formation-board' + (drag?.moved ? ' dragging' : '')} role="group" aria-label={t('team.formation.title')}>
       <div className="foe-side">{t('team.formation.foe')}</div>
       {rows.map((r) => (
         <div key={r} className="niche-row" style={{ gridTemplateColumns: `auto repeat(${cols.length}, minmax(0, 1fr))` }}>
@@ -393,16 +453,10 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
             if (u) {
               const h = u.health;
               const pct = h.down ? 0 : Math.round((h.hp * 100) / Math.max(1, h.max));
-              const on = picked?.id === u.id;
+              const on = drag?.moved && drag.id === u.id;
               return (
-                <div key={u.id} className={'niche filled building' + (h.down ? ' down' : '') + (on ? ' picked' : picked ? ' target' : '')}>
-                  <button
-                    className="niche-pick"
-                    disabled={!canMove}
-                    aria-pressed={on}
-                    aria-label={picked && !on ? t('team.arrange.swap_with', { op: u.ref?.name ?? u.name }) : t('team.arrange.pick', { op: u.ref?.name ?? u.name })}
-                    onClick={() => (on ? setSel(null) : picked ? moveTo(slot) : setSel(u.id))}
-                  >
+                <div key={u.id} data-slot={slot} className={'niche filled building' + (h.down ? ' down' : '') + (on ? ' picked' : over(slot))}>
+                  <button className={'niche-pick' + (canMove ? ' grab' : '')} disabled={!canMove} aria-label={u.ref?.name ?? u.name} {...grab(u.id, slot)} onClick={tap(u.id, false)}>
                     <span className="niche-art building">
                       <Icon id={u.ref?.icon ?? u.icon} size={32} />
                     </span>
@@ -416,61 +470,37 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
               );
             }
             if (!m) {
-              const target = !!picked;
               return (
                 <button
                   key={'e' + slot}
-                  className={'niche empty' + (target ? ' target' : '')}
-                  disabled={!target && !canAdd}
-                  onClick={() => (target ? moveTo(slot) : open({ kind: 'pick', squad: s.id }))}
-                  aria-label={target ? t('team.arrange.here') : t('team.slot.add')}
-                  title={target ? t('team.arrange.here') : canAdd ? t('team.slot.add') : undefined}
+                  data-slot={slot}
+                  className={'niche empty' + over(slot)}
+                  disabled={!canAdd}
+                  onClick={() => open({ kind: 'pick', squad: s.id })}
+                  aria-label={t('team.slot.add')}
+                  title={canAdd ? t('team.slot.add') : undefined}
                 >
-                  <span className="niche-art">{target ? <Icon id="chevron-right" size={16} /> : canAdd ? <Icon id="plus" size={16} /> : null}</span>
+                  <span className="niche-art">{canAdd ? <Icon id="plus" size={16} /> : null}</span>
                 </button>
               );
             }
             const h = m.health;
             const pct = h.down ? 0 : Math.round((h.hp * 100) / Math.max(1, h.max));
-            const on = picked?.id === m.id;
-            const art = (
-              <span className={'niche-art' + (m.side === 'otherworld' ? ' otherworld' : '')}>
-                <Portrait op={m} size={48} />
-              </span>
-            );
-            const hp = (
-              <span className={'niche-hp ' + (h.down || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good')} aria-hidden>
-                <i style={{ width: `${pct}%` }} />
-              </span>
-            );
-            const cls = `niche filled rar-${m.rarity}` + (h.down ? ' down' : '');
+            const on = drag?.moved && drag.id === m.id;
             const term = m.ref?.term ?? `op.${m.id}`;
-            if (!canMove)
-              return (
-                <button key={m.id} data-term={term} data-open="panel" className={cls} onClick={() => open({ kind: 'op', op: m.id })} title={m.status}>
-                  {art}
-                  <span className="niche-name ellipsis">{m.ref.name}</span>
-                  {hp}
-                  {m.riders?.length ? <span className="niche-rider tiny ellipsis">{t('team.slot.rider', { names: m.riders.map((r) => r.name).join(t('panels.sep.list')) })}</span> : null}
-                </button>
-              );
-            // The portrait picks them for a move (or takes the picked one's place); the name opens
-            // their sheet.
             return (
-              <div key={m.id} className={cls + (on ? ' picked' : picked ? ' target' : '')}>
-                <button
-                  className="niche-pick"
-                  aria-pressed={on}
-                  aria-label={picked && !on ? t('team.arrange.swap_with', { op: m.ref.name }) : t('team.arrange.pick', { op: m.ref.name })}
-                  title={m.status}
-                  onClick={() => (on ? setSel(null) : picked ? moveTo(slot) : setSel(m.id))}
-                >
-                  {art}
+              <div key={m.id} data-slot={slot} className={`niche filled rar-${m.rarity}` + (h.down ? ' down' : '') + (on ? ' picked' : over(slot))}>
+                <button className={'niche-pick' + (canMove ? ' grab' : '')} aria-label={t('team.arrange.open', { op: m.ref.name })} title={m.status} {...grab(m.id, slot)} onClick={tap(m.id, true)}>
+                  <span className={'niche-art' + (m.side === 'otherworld' ? ' otherworld' : '')}>
+                    <Portrait op={m} size={48} />
+                  </span>
                 </button>
                 <button className="niche-name ellipsis" data-term={term} data-open="panel" onClick={() => open({ kind: 'op', op: m.id })}>
                   {m.ref.name}
                 </button>
-                {hp}
+                <span className={'niche-hp ' + (h.down || pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good')} aria-hidden>
+                  <i style={{ width: `${pct}%` }} />
+                </span>
                 {m.riders?.length ? (
                   <span className="niche-rider tiny">
                     {tn('team.slot.rider', {
@@ -488,15 +518,11 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
           })}
         </div>
       ))}
-      {picked ? (
-        <div className="row small muted formation-hint" style={{ gap: 6 }}>
-          <span className="grow">{t('team.arrange.hint', { op: name(picked) })}</span>
-          <button className="btn small ghost" onClick={() => setSel(null)}>
-            {t('team.arrange.cancel')}
-          </button>
-        </div>
-      ) : canMove && s.members.length ? (
-        <div className="tiny faint formation-hint">{s.pending_cells ? t('team.arrange.tip_later') : t('team.arrange.tip')}</div>
+      {canMove && s.members.length ? <div className="tiny faint formation-hint">{s.pending_cells ? t('team.arrange.tip_later') : t('team.arrange.tip')}</div> : null}
+      {ghost ? (
+        <span className="drag-ghost" style={{ left: drag!.x, top: drag!.y }} aria-hidden>
+          {'name' in ghost ? <Icon id={ghost.ref?.icon ?? ghost.icon} size={32} /> : <Portrait op={ghost} size={48} />}
+        </span>
       ) : null}
     </div>
   );
@@ -793,38 +819,184 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
   );
 }
 
-export function RosterPanel() {
-  const { view, open, run } = useCtx();
-  const g = useGlossary();
-  const routine = useRoutine();
-  const inSquad = new Set(view.squads.flatMap((s) => s.members));
-  const loose = view.operatives.filter((o) => !inSquad.has(o.id));
-  const roster = !loose.length && !shows(view, 'hire') ? null : (
-    <Section title={t('panels.roster.loose')} icon="roster" hint={shows(view, 'hire') ? `${view.operatives.length}/${view.roster_cap}` : undefined}>
-      {loose.length === 0 ? <div className="empty">{t('panels.roster.loose_none')}</div> : null}
-      <div className="op-grid">
-        {loose.map((o) => (
-          <OpCard
-            key={o.id}
-            o={o}
-            onClick={() => open({ kind: 'op', op: o.id })}
-            mark={
-              o.assignment.t === 'garrison' ? (
-                <span className="chip">
-                  <Icon id="garrison" size={16} />
-                  {t('team.pick.garrison')}
-                </span>
-              ) : null
-            }
-          />
-        ))}
+/** The team page's tabs (B1, docs/design-v2-ui.md): the squads, everyone, recruiting, gear. */
+export type TeamTab = 'squads' | 'all' | 'recruit' | 'gear';
+let shownTeamTab: TeamTab = 'squads';
+/** Candidates waiting the last time the team page opened: new ones open it on 招募 (the key's
+ *  badge counts them). */
+let candidatesSeen = 0;
+
+/** Who 一键治疗 heals, in the engine's order (`medic::heal_all_order`): hurt and at home, the
+ *  downed first, then the most hurt. */
+export function healOrder(ops: OpView[]): OpView[] {
+  const missing = (o: OpView) => (o.health.max - o.health.hp) / Math.max(1, o.health.max);
+  return ops
+    .filter((o) => o.health.heal && !o.health.away && (o.health.down || o.health.hp < o.health.max))
+    .sort((a, b) => Number(b.health.down) - Number(a.health.down) || missing(b) - missing(a) || a.id - b.id);
+}
+
+/** 一键治疗 for `ops` (a squad's when `squad` is given): what healing them all to full costs; short
+ *  of it, the engine heals as far as the medicine goes. */
+export function HealAllButton({ ops, squad, min = 2 }: { ops: OpView[]; squad?: number; min?: number }) {
+  const { view, run } = useCtx();
+  const order = healOrder(ops);
+  if (order.length < min) return null;
+  const med = resWith('healing');
+  const have = view.resources[med] ?? 0;
+  const full = order.reduce((n, o) => n + (o.health.heal?.full ?? 0), 0);
+  return (
+    <button
+      className={'btn small' + (full <= have ? ' primary' : '')}
+      {...softDisabled(have <= 0, () => run(squad === undefined ? { cmd: 'heal_all' } : { cmd: 'heal_all', squad }, t('team.heal_all.done', { n: order.length })))}
+      title={full <= have ? undefined : t('team.heal_all.short', { have })}
+    >
+      {tn(squad === undefined ? 'team.heal_all.go' : 'team.heal_all.squad', { n: order.length, cost: <Cost cost={{ [med]: full }} have={view.resources} /> })}
+    </button>
+  );
+}
+
+export function TeamPage({ roster, under }: { roster: boolean; under?: ReactNode }) {
+  const { view } = useCtx();
+  const [tab, setTab] = useState<TeamTab>(() => {
+    const n = view.candidates?.length ?? 0;
+    if (n > candidatesSeen) shownTeamTab = 'recruit';
+    candidatesSeen = n;
+    return shownTeamTab;
+  });
+  const hurt = healOrder(view.operatives).length;
+  const tabs: { id: TeamTab; name: string; icon: string; badge?: number }[] = [
+    { id: 'squads', name: t('team.tab.squads'), icon: 'squad' },
+    ...(roster ? [{ id: 'all' as const, name: t('team.tab.all'), icon: 'roster', badge: hurt || undefined }] : []),
+    ...(view.candidates ? [{ id: 'recruit' as const, name: t('team.tab.recruit'), icon: 'candidate', badge: view.candidates.length || undefined }] : []),
+    ...(view.inventory || view.crafts?.recipes.length ? [{ id: 'gear' as const, name: t('team.tab.gear'), icon: 'equip' }] : []),
+  ];
+  const cur = tabs.some((x) => x.id === tab) ? tab : 'squads';
+  const go = (x: TeamTab) => {
+    shownTeamTab = x;
+    setTab(x);
+  };
+  return (
+    <>
+      {tabs.length > 1 ? (
+        <div className="work-tabs team-tabs" role="tablist">
+          {tabs.map((x) => (
+            <button key={x.id} className="tab" role="tab" aria-selected={cur === x.id} onClick={() => go(x.id)}>
+              <Icon id={x.icon} /> {x.name}
+              {x.badge ? <span className="badge ink">{x.badge}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {cur === 'squads' ? (
+        <>
+          <SquadsPanel />
+          {under}
+        </>
+      ) : cur === 'all' ? (
+        <AllPanel />
+      ) : cur === 'recruit' ? (
+        <RecruitPanel />
+      ) : (
+        <GearPanel />
+      )}
+    </>
+  );
+}
+
+type AllFilter = 'all' | 'hurt' | 'idle' | 'garrison';
+let shownFilter: AllFilter = 'all';
+
+/** 全员: everyone, grouped by where they are (each squad, on guard, free), with 一键治疗 on top. */
+export function AllPanel() {
+  const { view, open } = useCtx();
+  const gl = useGlossary();
+  const [filter, setFilterState] = useState<AllFilter>(shownFilter);
+  const setFilter = (f: AllFilter) => {
+    shownFilter = f;
+    setFilterState(f);
+  };
+  const hurtIds = new Set(healOrder(view.operatives).map((o) => o.id));
+  const keep = (o: OpView) =>
+    filter === 'all' ||
+    (filter === 'hurt' && (o.health.down || o.health.hp < o.health.max)) ||
+    (filter === 'idle' && o.assignment.t === 'idle') ||
+    (filter === 'garrison' && o.assignment.t === 'garrison');
+  const inSquad = new Set(view.squads.flatMap((q) => q.members));
+  const groups: { key: string; title: ReactNode; ops: OpView[] }[] = [
+    ...view.squads.map((q, i) => ({
+      key: 's' + q.id,
+      title: (
+        <span className="row" style={{ gap: 6, ['--squad' as string]: SQUAD_HEX[i % SQUAD_HEX.length] }}>
+          <RefChip r={q.ref ?? squadRef(view, q.id)} />
+          <span className="tiny muted">{q.running ? t('team.all.away') : t('team.all.home')}</span>
+        </span>
+      ),
+      ops: q.members.map((id) => view.operatives.find((o) => o.id === id)).filter((o): o is OpView => !!o),
+    })),
+    { key: 'g', title: t('team.all.garrison'), ops: view.operatives.filter((o) => !inSquad.has(o.id) && o.assignment.t === 'garrison') },
+    { key: 'f', title: t('team.all.fitted'), ops: view.operatives.filter((o) => !inSquad.has(o.id) && o.assignment.t === 'fitted') },
+    { key: 'i', title: t('panels.roster.loose'), ops: view.operatives.filter((o) => !inSquad.has(o.id) && o.assignment.t === 'idle') },
+  ];
+  const counts: Record<AllFilter, number> = {
+    all: view.operatives.length,
+    hurt: view.operatives.filter((o) => o.health.down || o.health.hp < o.health.max).length,
+    idle: view.operatives.filter((o) => o.assignment.t === 'idle').length,
+    garrison: view.operatives.filter((o) => o.assignment.t === 'garrison').length,
+  };
+  return (
+    <Section title={t('team.tab.all')} icon="roster" hint={shows(view, 'hire') ? `${view.operatives.length}/${view.roster_cap}` : undefined}>
+      <div className="row wrap all-head" style={{ gap: 8 }}>
+        <div className="seg" role="group" aria-label={t('team.all.filter')}>
+          {(['all', 'hurt', 'idle', 'garrison'] as AllFilter[]).map((f) => (
+            <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {t(`team.all.f_${f}`, { n: counts[f] })}
+            </button>
+          ))}
+        </div>
+        <span className="grow" />
+        <HealAllButton ops={view.operatives} />
       </div>
+      {groups.map((g) => {
+        const ops = g.ops.filter(keep);
+        if (!ops.length) return null;
+        return (
+          <div key={g.key} className="all-group">
+            <div className="all-group-head small">{g.title}</div>
+            <div className="list">
+              {ops.map((o) => (
+                <div key={o.id} className={'list-item all-row' + (o.health.down ? ' down' : '')}>
+                  <button className="all-row-art" onClick={() => open({ kind: 'op', op: o.id })} aria-label={t('team.arrange.open', { op: o.ref.name })}>
+                    <span className={'op-avatar' + (o.side === 'otherworld' ? ' otherworld' : '')}>
+                      <Portrait op={o} size={48} />
+                    </span>
+                  </button>
+                  <span className="grow all-row-main">
+                    <span className="row wrap" style={{ gap: 6 }}>
+                      <RefChip r={o.ref ?? opRef(view, o.id)} />
+                      <RefChip r={o.class_ref ?? cardRef(gl, `class.${o.class}`, view)} />
+                    </span>
+                    <HpBar o={o} />
+                    <span className="tiny muted">
+                      <Said text={o.status} segs={o.status_segs} />
+                    </span>
+                  </span>
+                  {hurtIds.has(o.id) ? <HealButton o={o} /> : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </Section>
   );
+}
+
+/** 招募: the candidates, the queue, the custom-made ones. */
+export function RecruitPanel() {
+  const { view, open } = useCtx();
+  const routine = useRoutine();
   return (
-    <div className="split">
-      <div className="col">{roster}</div>
-      <div className="col">
+    <>
         {view.candidates ? (
           <Section title={t('panels.candidates.title')} icon="candidate" tone="good" hint={view.queue ? t('panels.candidates.queue', { n: view.queue }) : t('panels.candidates.count', { n: view.candidates.length })}>
             {view.candidates.length === 0 ? (
@@ -854,6 +1026,16 @@ export function RosterPanel() {
             ) : null}
           </Section>
         ) : null}
+    </>
+  );
+}
+
+/** 装备: the storeroom and the workshop. */
+export function GearPanel() {
+  const { view, run } = useCtx();
+  const g = useGlossary();
+  return (
+    <>
         {view.inventory ? (
           <Section title={t('panels.inventory.title')} icon="equip" tone="rust" hint={t('panels.inventory.count', { n: view.inventory.length })}>
             {view.inventory.length === 0 ? (
@@ -915,7 +1097,6 @@ export function RosterPanel() {
             </div>
           </Section>
         ) : null}
-      </div>
-    </div>
+    </>
   );
 }

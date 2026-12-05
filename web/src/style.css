@@ -2122,3 +2122,22 @@ button.niche-name { padding: 0; background: none; border: 0; color: var(--ink); 
 /* a row of a list that opens something (建筑页的“我的街区”) */
 button.row.clickable { width: 100%; min-height: 40px; padding: 6px; border: 0; border-bottom: 2px dashed var(--line); background: none; color: inherit; text-align: left; cursor: pointer; }
 button.row.clickable:hover { background: var(--panel-3); }
+
+/* 阵盘拖拽（Team.tsx Formation）：按住头像拖到另一格。拖动时头像跟着指针走。 */
+.niche-pick.grab { touch-action: none; cursor: grab; }
+.formation-board.dragging, .formation-board.dragging * { cursor: grabbing; user-select: none; }
+.niche.target .niche-art { outline: 3px dashed var(--seal); outline-offset: -2px; }
+.drag-ghost { position: fixed; z-index: var(--z-raise-2); pointer-events: none; transform: translate(-50%, -60%); opacity: 0.85; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.5)); }
+
+/* 队伍页的页签和全员页（Team.tsx TeamPage / AllPanel） */
+.team-tabs { margin-bottom: 8px; }
+.all-head { margin-bottom: 6px; }
+.all-group { margin-top: 8px; }
+.all-group-head { padding: 4px 0; border-bottom: 2px solid var(--edge); font-weight: 900; }
+.all-row { padding: 4px 0; }
+.all-row-art { padding: 0; background: none; border: 0; cursor: pointer; }
+.all-row-art:hover .op-avatar { filter: brightness(1.12); }
+.all-row-art:focus-visible { outline: 2px solid var(--hazard); outline-offset: 1px; }
+.all-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.all-row.down .op-avatar { filter: grayscale(1); opacity: 0.6; }
+.niche-pick.grab img { -webkit-user-drag: none; user-select: none; }

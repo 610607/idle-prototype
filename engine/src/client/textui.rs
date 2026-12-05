@@ -88,6 +88,7 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Dismantle { .. }
         | Command::Upgrade { .. }
         | Command::Heal { .. }
+        | Command::HealAll { .. }
         | Command::SetMedLine { .. }
         | Command::SetSquad { .. }
         | Command::Arrange { .. }
@@ -255,6 +256,7 @@ pub fn samples() -> Vec<Command> {
         },
         Command::Collapse,
         Command::Heal { op: 2, hp: None },
+        Command::HealAll { squad: None },
         Command::SetMedLine {
             on: true,
             below_pct: 50,
@@ -4429,6 +4431,25 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         .filter(|o| o.health.heal.is_some())
         .collect();
     hurt.sort_by_key(|o| (!o.health.down, o.health.hp * 100 / o.health.max.max(1)));
+    // 一键治疗: offered once two or more are hurt and at home (the engine heals them in its own
+    // order: the downed first, then the lowest share of HP).
+    let home: Vec<&&OpView> = hurt.iter().filter(|o| !o.health.away).collect();
+    if home.len() > 1 {
+        let full: i64 = home
+            .iter()
+            .filter_map(|o| o.health.heal.as_ref())
+            .map(|h| h.full)
+            .sum();
+        m.push(Item {
+            label: t!(
+                "cli.menu.heal_all",
+                n = home.len(),
+                cost = full,
+                have = v.resources[Res::with(ResRole::Healing)]
+            ),
+            cmd: Command::HealAll { squad: None },
+        });
+    }
     for o in hurt {
         let h = o.health.heal.as_ref().unwrap();
         if h.reach <= o.health.hp && !(o.health.down && h.reach > 0) {

@@ -1557,6 +1557,7 @@ export type Command =
   | { cmd: 'upgrade'; track: string }
   | { cmd: 'collapse' }
   | { cmd: 'heal'; op: number; hp?: number }
+  | { cmd: 'heal_all'; squad?: number }
   | { cmd: 'set_med_line'; on: boolean; below_pct: number; reserve: number }
   | { cmd: 'found_department'; department: string }
   | { cmd: 'leave_map' };
