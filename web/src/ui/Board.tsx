@@ -1,5 +1,7 @@
+import { createPortal } from 'react-dom';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLayer } from './layers';
+import { useToolsSlot } from './slot';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { SurgeDirection, Tag, TileView, View } from '../types';
@@ -1110,8 +1112,10 @@ function MapTools({ children }: { children: ReactNode }) {
   };
   const box = useRef<HTMLDivElement>(null);
   useLayer(open, 'popover', () => setOpen(false), () => [box.current]);
-  return (
-    <div className="map-rail" ref={box} data-lane="r">
+  // 平时画进顶栏第二行的空位（slot.ts）；没有顶栏时自己浮在地图右上角
+  const slot = useToolsSlot();
+  const body = (
+    <div className={slot ? 'map-tools' : 'map-rail'} ref={box} data-lane={slot ? undefined : 'r'}>
       <div className="rail-head" data-layer="bar">
         <button type="button" className={'pill round rail-key' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t(open ? 'board.tools.close' : 'board.tools.open')} title={t(open ? 'board.tools.close' : 'board.tools.open')}>
           {open ? <Icon id="close" size={16} /> : <Icon id="map" size={16} />}
@@ -1124,6 +1128,7 @@ function MapTools({ children }: { children: ReactNode }) {
       ) : null}
     </div>
   );
+  return slot ? createPortal(body, slot) : body;
 }
 
 /** The key that switches the district lens (街区镜头) on and off. */
