@@ -1654,6 +1654,10 @@ impl Cycle {
                 slot: Some(0),
             };
             let old = cy.entities.in_slot(gear, 0);
+            // Already there: nothing to take off, and what comes off must not be what goes on.
+            if old == Some(rider) {
+                return true;
+            }
             if let Some(old) = old {
                 cy.entities.take(old);
             }
