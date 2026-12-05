@@ -286,7 +286,7 @@ pub fn stage(
                 .map(|s| (crate::mech::report::Source::site(id), s.clone()))
                 .collect()
         };
-    let (kind, defense) = match *occasion {
+    let (kind, defence) = match *occasion {
         Occasion::Route { tile } => (
             if cy.tile(tile).special == Some(SpecialKind::Core) {
                 BattleKind::Core
@@ -356,8 +356,11 @@ pub fn stage(
         ally_tags,
         enemy_tags,
         scene,
-        mend,
-        defense,
+        setting: if defence {
+            crate::mech::report::Setting::defence(mend)
+        } else {
+            Default::default()
+        },
         record,
     };
     // What the faction hands down (the doctrines): a route fight's allies stand for a squad of

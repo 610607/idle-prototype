@@ -132,8 +132,7 @@ pub fn fight(allies: &[UnitSpec], e: &Enc, record: bool) -> BattleReport {
         ally_tags: e.ally_tags.clone(),
         enemy_tags: e.enemy_tags.clone(),
         scene: vec![],
-        mend: vec![],
-        defense: false,
+        setting: Default::default(),
         record,
     })
 }

@@ -146,8 +146,7 @@ fn armed(sq: &Squad, doctrines: &[String]) -> Vec<UnitSpec> {
         ally_tags: vec![],
         enemy_tags: vec![],
         scene: vec![],
-        mend: vec![],
-        defense: false,
+        setting: Default::default(),
         record: false,
     };
     let held: Vec<&str> = doctrines.iter().map(String::as_str).collect();

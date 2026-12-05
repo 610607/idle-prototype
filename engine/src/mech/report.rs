@@ -269,14 +269,38 @@ pub struct BattleInput {
     /// into wardenship.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scene: Vec<(Source, Sentence)>,
-    /// What buildings entering a defence do for every defender still standing after each wave
-    /// but the last (反应表的守城行的 `do`: heal, use up tags), in order.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub mend: Vec<(Source, Vec<crate::data::sentence::Outcome>)>,
-    /// Defence battles enable `defense_only` start tags.
-    pub defense: bool,
+    /// What the occasion says to the fight (the battle does not ask what kind of fight it is).
+    #[serde(default)]
+    pub setting: Setting,
     /// Keep the full log (previews and offline batches can skip it).
     pub record: bool,
+}
+
+/// 场合对这场仗说的话（战斗不问这是哪一种仗）：
+/// - `defending`：这是在守（条件“守城时”、量“守城”读它）；
+/// - 波与波之间（只在还有下一波时）：先给每个还站着的己方回 `heal_bp`（最大生命的万分比，守城的
+///   “喘口气”），再按顺序做 `mend`（守城入场的建筑的 `do`：回血、用掉标签）。
+///
+/// 路上的仗什么都没有（`Default`）。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Setting {
+    #[serde(default)]
+    pub defending: bool,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub heal_bp: i32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mend: Vec<(Source, Vec<crate::data::sentence::Outcome>)>,
+}
+
+impl Setting {
+    /// 守城：在守，喘口气按 `defense_wave_heal_bp`，再做入场建筑的 `mend`。
+    pub fn defence(mend: Vec<(Source, Vec<crate::data::sentence::Outcome>)>) -> Self {
+        Setting {
+            defending: true,
+            heal_bp: balance().defense_wave_heal_bp,
+            mend,
+        }
+    }
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

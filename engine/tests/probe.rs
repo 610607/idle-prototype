@@ -74,8 +74,7 @@ fn the_probe_fights_in_a_squad() {
         ally_tags: vec![],
         enemy_tags: vec![],
         scene: vec![],
-        mend: vec![],
-        defense: false,
+        setting: Default::default(),
         record: false,
     });
     assert!(report.rounds > 0, "a fight took place");

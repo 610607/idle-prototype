@@ -43,8 +43,7 @@ pub fn max_hp(state: &GameState, op: &Operative) -> i32 {
         ally_tags: vec![],
         enemy_tags: vec![],
         scene: vec![],
-        mend: vec![],
-        defense: false,
+        setting: Default::default(),
         record: false,
     };
     crate::mech::attrs::hand_down(

@@ -2618,8 +2618,7 @@ mod tests {
                 ally_tags: vec![],
                 enemy_tags: vec![],
                 scene: vec![],
-                mend: vec![],
-                defense: false,
+                setting: Default::default(),
                 record: true,
             };
             let r = battle::simulate(&input);

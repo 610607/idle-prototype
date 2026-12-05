@@ -1061,8 +1061,7 @@ mod tests {
             ally_tags: vec![],
             enemy_tags: vec![(shock, 1)],
             scene: vec![],
-            mend: vec![],
-            defense: false,
+            setting: Default::default(),
             record: true,
         };
         let mut b = Battle::new(&input);
@@ -1173,8 +1172,7 @@ mod tests {
             ally_tags: vec![],
             enemy_tags: vec![],
             scene: vec![],
-            mend: vec![],
-            defense: false,
+            setting: Default::default(),
             record: true,
         };
         let ((), audit) = super::super::audit::audit_footprints(|| {
@@ -1232,8 +1230,7 @@ mod tests {
             ally_tags: vec![],
             enemy_tags: vec![],
             scene: vec![],
-            mend: vec![],
-            defense: false,
+            setting: Default::default(),
             record: false,
         };
         let mut b = Battle::new(&input);
@@ -1295,8 +1292,7 @@ mod tests {
                 ally_tags: vec![],
                 enemy_tags: vec![],
                 scene: vec![],
-                mend: vec![],
-                defense: false,
+                setting: Default::default(),
                 record: true,
             }
         }

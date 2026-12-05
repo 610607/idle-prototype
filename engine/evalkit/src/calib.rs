@@ -38,8 +38,7 @@ fn input(allies: &[UnitSpec], e: &synergy::Enc) -> BattleInput {
         ally_tags: e.ally_tags.clone(),
         enemy_tags: e.enemy_tags.clone(),
         scene: vec![],
-        mend: vec![],
-        defense: false,
+        setting: Default::default(),
         record: false,
     }
 }

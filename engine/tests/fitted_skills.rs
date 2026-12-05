@@ -99,8 +99,7 @@ fn an_order_for_a_skill_that_is_gone_is_skipped() {
             ally_tags: vec![],
             enemy_tags: vec![],
             scene: vec![],
-            mend: vec![],
-            defense: false,
+            setting: Default::default(),
             record: true,
         };
         let name = e.state.op(op).unwrap().persona().name.render();
