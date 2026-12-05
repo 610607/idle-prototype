@@ -1425,8 +1425,10 @@ pub fn commit_trip(state: &mut GameState, squad_id: u32) {
     let sq = state.cycle.squad_at_mut(si);
     sq.trips += 1;
     sq.last = Some(trip);
-    // Back home: the lineup set while it was out takes over (the next trip goes with it).
+    // Back home: the lineup set while it was out takes over (the next trip goes with it), then
+    // the changes to what people carry held for then (its wounds are written back by now).
     take_pending(state, squad_id);
+    take_refits(state, squad_id);
 }
 
 /// The squad that `op` is out with: one of its members while it has a trip under way.
@@ -1632,6 +1634,134 @@ fn stand_by_or_resume(state: &mut GameState, si: usize) {
             ),
             Some(at),
             None,
+            None,
+        );
+    }
+}
+
+// ---------------------------------------------------------------- 回来后生效的换装 (#164)
+
+use crate::mech::state::HeldRefit;
+use crate::mech::wiring::ActResult;
+
+/// A change to what someone carries (`Command::Equip`, `Command::Fit`). Nobody out on a trip is
+/// moved: when it would move someone out with a squad (the host, or who goes into its slot), it is
+/// checked on a copy as if done now and held on that squad (`Squad::refits`, 回来后生效, the way a
+/// lineup set while out is held), taken up when it is back ([`take_refits`]); `squads::equip`, `squads::fit`. Asking for what the
+/// host carries now drops what was held for it. Done at once otherwise, and what was held for the
+/// host is dropped: the last word counts.
+pub fn refit(state: &mut GameState, change: HeldRefit) -> ActResult {
+    if same_as_now(state, &change) {
+        drop_held(state, &change);
+        return Ok(());
+    }
+    if let Some(squad) = waits_on(state, &change) {
+        let mut copy = state.scratch();
+        copy.trace = None;
+        apply(&mut copy, &change)?;
+        drop_held(state, &change);
+        state.squad_mut(squad).unwrap().refits.push(change);
+        return Ok(());
+    }
+    apply(state, &change)?;
+    drop_held(state, &change);
+    Ok(())
+}
+
+/// The squad a change waits on: the one its host, or who goes into the slot, is out with.
+pub fn waits_on(state: &GameState, change: &HeldRefit) -> Option<u32> {
+    let out = |id: u32| out_with(state, id);
+    out(change.host()).or_else(|| change.rider().and_then(out))
+}
+
+/// Whether the change would leave things as they are: the host already carries that item (and no
+/// one rides in its slot), carries nothing, or has that one in its slot.
+fn same_as_now(state: &GameState, change: &HeldRefit) -> bool {
+    let cy = &state.cycle;
+    let Some(h) = cy.fighter(change.host()) else {
+        return false;
+    };
+    let worn = cy.worn(h);
+    match change {
+        HeldRefit::Equip { item: None, .. } => worn.is_none(),
+        HeldRefit::Equip { item: Some(it), .. } => {
+            worn.is_some_and(|w| cy.operative(w.0).is_none() && cy.def_of(w) == it.as_str())
+        }
+        HeldRefit::Fit { op, .. } => worn.is_some_and(|w| w.0 == *op),
+    }
+}
+
+/// Drop what is held for the change's host, and for a fit what is held to fit the same one
+/// elsewhere.
+fn drop_held(state: &mut GameState, change: &HeldRefit) {
+    let host = change.host();
+    let rider = change.rider();
+    let ids: Vec<u32> = state.cycle.squads().map(|s| s.id).collect();
+    for id in ids {
+        let s = state.squad_mut(id).unwrap();
+        s.refits
+            .retain(|h| h.host() != host && (rider.is_none() || h.rider() != rider));
+    }
+}
+
+/// Do the change now (`Cycle::equip`, `Cycle::ride`), as the player reads a refusal.
+fn apply(state: &mut GameState, change: &HeldRefit) -> ActResult {
+    match change {
+        HeldRefit::Equip { host, item } => crate::mech::stash::equip(state, *host, item.as_deref()),
+        HeldRefit::Fit { host, op } => {
+            if state.cycle.fighter(*host).is_none() || state.op(*op).is_none() {
+                return Err(t!("err.no_op"));
+            }
+            let r = state.cycle.ride(*host, *op);
+            crate::mech::stash::refused(state, *host, r, "err.fit_refused")
+        }
+    }
+}
+
+/// A squad back home takes up the changes to what people carry held on it (`Squad::refits`), in
+/// the order they were asked for, after its trip's wounds are written back. One still waiting on
+/// another squad out moves over to it. One that no longer can be done (the item gone from the
+/// stash, someone gone from the roster, it would not fit) is dropped, saying why; one event for
+/// each change (none on a preview's copy, which writes no history).
+pub fn take_refits(state: &mut GameState, squad: u32) {
+    let Some(held) = state
+        .squad_mut(squad)
+        .map(|s| std::mem::take(&mut s.refits))
+    else {
+        return;
+    };
+    for change in held {
+        if let Some(other) = waits_on(state, &change) {
+            state.squad_mut(other).unwrap().refits.push(change);
+            continue;
+        }
+        let host = change.host();
+        let mention = |state: &GameState, id: u32| {
+            state
+                .cycle
+                .fighter(id)
+                .map_or_else(|| state.op_mention(id), crate::mech::unit::mention)
+        };
+        let who = mention(state, host);
+        let text = match apply(state, &change) {
+            Ok(()) => match &change {
+                HeldRefit::Equip { item: Some(it), .. } => txt!(
+                    "event.refit.equip",
+                    name = who,
+                    item = crate::l10n::name("equip", it)
+                ),
+                HeldRefit::Equip { item: None, .. } => txt!("event.refit.off", name = who),
+                HeldRefit::Fit { op, .. } => {
+                    txt!("event.refit.fit", name = who, op = mention(state, *op))
+                }
+            },
+            Err(_) => txt!("event.refit.dropped", name = who),
+        };
+        state.event(
+            crate::mech::state::EventKind::Info,
+            text,
+            None,
+            Some(host),
             None,
         );
     }

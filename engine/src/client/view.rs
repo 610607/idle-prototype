@@ -1156,10 +1156,49 @@ pub struct SquadView {
     /// The six places of the lineup held for when it is back, as `cells`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_cells: Option<Vec<Option<u32>>>,
+    /// 回来后生效的换装: changes to what someone carries held for when the squad is back
+    /// (`Squad::refits`), in the order they will be done.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub refits: Vec<HeldRefitView>,
     /// 别处给这支小队、它实际带着的（`mech::carry`，比如队员向上两层给的），各带来源。没有就不
     /// 输出（正式内容里现在没有给到小队这一层的东西）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub given: Vec<GivenView>,
+}
+
+/// One change to what someone carries held for when a squad is back (`HeldRefit`): `kind` is
+/// `equip` (put on `item`), `off` (take off what it carries) or `fit` (`op` goes into the slot).
+#[derive(Serialize)]
+pub struct HeldRefitView {
+    pub host: u32,
+    /// 引用：要换装的那位。
+    pub host_ref: Ref,
+    pub kind: &'static str,
+    /// 引用：要换上的装备（`equip`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_ref: Option<Ref>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub op: Option<u32>,
+    /// 引用：要装进槽里的队员（`fit`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub op_ref: Option<Ref>,
+}
+
+fn held_refit_view(state: &GameState, h: &crate::mech::state::HeldRefit) -> HeldRefitView {
+    use crate::mech::state::HeldRefit;
+    let (kind, item_ref, op) = match h {
+        HeldRefit::Equip { item: Some(it), .. } => ("equip", refs::of_def(it), None),
+        HeldRefit::Equip { item: None, .. } => ("off", None, None),
+        HeldRefit::Fit { op, .. } => ("fit", None, Some(*op)),
+    };
+    HeldRefitView {
+        host: h.host(),
+        host_ref: refs::get(state, RefKind::Op, h.host()),
+        kind,
+        item_ref,
+        op,
+        op_ref: op.map(|o| refs::get(state, RefKind::Op, o)),
+    }
 }
 
 /// The six lineup places with who stands in each.
@@ -2984,6 +3023,7 @@ pub fn build(
             med_laps_left: laps.get(&s.id).and_then(|l| l.med_laps_left),
             pending: s.pending.as_ref().map(|p| p.iter().map(|x| x.op).collect()),
             pending_cells: s.pending.as_deref().map(cells_of),
+            refits: s.refits.iter().map(|h| held_refit_view(state, h)).collect(),
             given: cy
                 .squad_entity(s.id)
                 .map(|e| given_view(state, e))
