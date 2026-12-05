@@ -284,7 +284,7 @@ const shownRect = (sel: string): DOMRect | null => {
 /**
  * 通知区：横幅和提示条只在这里出现，一处摆放（docs/design-v2-ui.md 第十三节）。地图上：紧贴底栏
  * 最上面那一块的上沿（规划栏、地块面板出来时跟着让上去），手机上和地图控件相交时收窄；底栏上方压着打开的页面时
- * （手机）：顶栏下面那一条；没有底栏（选图页）：屏幕下沿。层级在面板之上、弹层和对话框之下，不接点击。
+ * （手机）：顶栏下面那一条；宽屏底栏在右栏里：地图那一列的下沿；没有底栏（选图页）：屏幕下沿。层级在面板之上、弹层和对话框之下，不接点击。
  */
 export function NoticeArea() {
   const list = useSyncExternalStore(noticeStore.subscribe, noticeStore.get);
@@ -300,7 +300,11 @@ export function NoticeArea() {
       // the topmost block the dock shows (the plan, the tile's panel, the bar, the keys)
       const blocks = dock ? [...dock.querySelectorAll(':scope > .dock-play > *, :scope > .navkeys')].filter((e) => e.getClientRects().length) : [];
       let next: CSSProperties;
-      if (dock && blocks.length) {
+      const stage = shownRect('.stage');
+      if (dock?.closest('.work') && stage) {
+        // wide screens: the dock is the right column's foot; notices go over the map, at its bottom
+        next = { left: Math.round(stage.left + 16), right: Math.round(W - stage.right + 16), bottom: 16, top: 'auto' };
+      } else if (dock && blocks.length) {
         const d = dock.getBoundingClientRect();
         const cs = getComputedStyle(dock);
         const left = Math.round(d.left + (parseFloat(cs.paddingLeft) || 0));
@@ -312,7 +316,7 @@ export function NoticeArea() {
         if (work && work.left < W - right && work.right > left && work.bottom > top - NOTICE_ROOM) {
           const pills = shownRect('.pills');
           next = { left, right, top: Math.round((pills?.bottom ?? 0) + NOTICE_GAP), bottom: 'auto' };
-        } else if (W <= 900) {
+        } else if (W < 1024) {
           const controls = shownRect('.map-zoom');
           const bottom = H - Number(next.bottom);
           const height = area.current?.getBoundingClientRect().height ?? 0;
