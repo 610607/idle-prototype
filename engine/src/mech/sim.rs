@@ -62,6 +62,8 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         candidates: vec![],
         resources: Default::default(),
         carry: crate::data::Res::zeros(),
+        ledger_at: 0,
+        rate: crate::data::Res::zeros(),
         stats: Default::default(),
         core_cut: 0,
         research_offers: vec![],
@@ -493,6 +495,9 @@ impl Timeline for GameState {
     }
 
     fn begin(&mut self) {
+        // 账本：结账到现在，记下命令以后的产出速率（#273 第 2.4 节）。
+        crate::mech::ledger::sync(self);
+        crate::mech::registry::refresh_rate(self);
         // Squads that are idle but able start right away.
         let ids: Vec<u32> = self.cycle.squads().map(|s| s.id).collect();
         for id in &ids {
@@ -547,6 +552,8 @@ pub fn advance(state: &mut GameState, target: i64) {
     } else {
         clock::advance(state, target);
     }
+    // 停在两刻之间时，余额也结到现在（读不改结果，只是让界面看到的是此刻的余额）。
+    crate::mech::ledger::sync(state);
 }
 
 /// Let wall time pass while keeping the time left on each timer.

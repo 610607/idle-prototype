@@ -606,62 +606,33 @@ pub fn route_heal(cy: &Cycle, tile: u16) -> Option<i32> {
 
 /// 用药线 (rule `RULE_AUTO_MEDICATE`): every operative at home in a squad or on a garrison, not
 /// downed, below the line is healed to full, one at a time in roster order, as long as the
-/// medicine left stays at or above the reserve. The first heal it has to skip says so once.
-///
-/// “药不够了”现在还在这里、和治疗交错着说（治好一个人就把 `Cycle::med_short` 放下）。#273 第
-/// 2.5 节要把它挪到发布阶段、按边沿发，但那会改事件的条数和先后，事件和候选共用一个编号计数，
-/// 教学关录好的命令（按候选编号招人）就对不上了；留到第 4 步重记时一起改（#275）。
+/// medicine left stays at or above the reserve. 这是交易阶段（阶段 2）的那一半；“药不够了”在
+/// 发布阶段说（[`publish_med_short`]）。
 pub fn med_line(state: &mut GameState) {
-    let line = state.org.med_line.clone();
+    let reserve = state.org.med_line.reserve;
     for (id, cost) in below_line(state) {
         let have = crate::mech::ledger::read(&state.cycle, Res::with(ResRole::Healing));
-        if have - cost < line.reserve {
-            if !state.cycle.med_short {
-                state.cycle.med_short = true;
-                let name = state
-                    .cycle
-                    .fighter(id)
-                    .map_or_else(|| state.op_mention(id), unit::mention);
-                state.event(
-                    EventKind::Rule,
-                    txt!(
-                        "event.rule.med_short",
-                        rule = l10n::name("rule", crate::data::hooks::RULE_AUTO_MEDICATE),
-                        name = name,
-                        cost = cost,
-                        reserve = line.reserve
-                    ),
-                    None,
-                    Some(id),
-                    None,
-                );
-            }
+        if have - cost < reserve {
             continue;
         }
-        if heal(state, id, None, true).is_ok() {
-            state.cycle.med_short = false;
-        }
+        let _ = heal(state, id, None, true);
     }
 }
 
 /// 用药线订阅什么：在线以下的每个人治满要的药加上储备，哪一笔付得起就醒（#273 第 2.5 节）；
-/// 没人在线以下就不用醒。还没说过“药不够了”时也要醒一次，好说出来（见 [`med_line`]）。
+/// 没人在线以下就不用醒。
 pub fn med_line_wake(state: &GameState) -> crate::mech::wiring::Wake {
     let reserve = state.org.med_line.reserve;
     let healing = Res::with(ResRole::Healing);
-    let below = below_line(state);
-    if below.is_empty() {
-        return crate::mech::wiring::Wake::Never;
+    let wants: Vec<crate::data::Resources> = below_line(state)
+        .into_iter()
+        .map(|(_, cost)| crate::data::Resources::of(healing, cost + reserve))
+        .collect();
+    if wants.is_empty() {
+        crate::mech::wiring::Wake::Never
+    } else {
+        crate::mech::wiring::Wake::Covers(wants)
     }
-    if !state.cycle.med_short {
-        return crate::mech::wiring::Wake::Always;
-    }
-    crate::mech::wiring::Wake::Covers(
-        below
-            .into_iter()
-            .map(|(_, cost)| crate::data::Resources::of(healing, cost + reserve))
-            .collect(),
-    )
 }
 
 /// 在家（小队里或驻守）、没倒下、在用药线以下的人，按名册顺序，和各自治满要的药。
@@ -677,6 +648,50 @@ fn below_line(state: &GameState) -> Vec<(u32, i64)> {
                 .then(|| (o.id.0, cost_to(&h, h.max)))
         })
         .collect()
+}
+
+/// 发布阶段（阶段 3）：用药线开着时，交易之后还有人在线以下、治他会跌破储备，就是“药不够了”。
+/// 和上次发布的比（`Cycle::med_short`），从没有变成有才说一次，点第一个治不起的人；变回没有时
+/// 不说话，下次再缺再说（边沿触发，#273 第 2.5 节）。
+pub fn publish_med_short(state: &mut GameState) {
+    if !state
+        .org
+        .rules
+        .get(crate::data::hooks::RULE_AUTO_MEDICATE)
+        .copied()
+        .unwrap_or(false)
+    {
+        return;
+    }
+    let reserve = state.org.med_line.reserve;
+    let have = crate::mech::ledger::read(&state.cycle, Res::with(ResRole::Healing));
+    let short = below_line(state)
+        .into_iter()
+        .find(|&(_, cost)| have - cost < reserve);
+    match short {
+        Some((id, cost)) if !state.cycle.med_short => {
+            state.cycle.med_short = true;
+            let name = state
+                .cycle
+                .fighter(id)
+                .map_or_else(|| state.op_mention(id), unit::mention);
+            state.event(
+                EventKind::Rule,
+                txt!(
+                    "event.rule.med_short",
+                    rule = l10n::name("rule", crate::data::hooks::RULE_AUTO_MEDICATE),
+                    name = name,
+                    cost = cost,
+                    reserve = reserve
+                ),
+                None,
+                Some(id),
+                None,
+            );
+        }
+        None => state.cycle.med_short = false,
+        _ => {}
+    }
 }
 
 #[cfg(test)]

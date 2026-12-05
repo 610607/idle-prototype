@@ -1,9 +1,8 @@
 //! Management: residents live in housing, fill facility jobs by the district's priority, become
 //! professions, accumulate talent, and grow candidates. Trust drives talent and migration.
-//! Outputs are written per hour. Resources settle every `econ_interval` of the map's pace
-//! (`mech::pace`), a share of the hour each time with the remainder carried, so an hour adds up to
-//! the hourly amount exactly; trust, talent, growth, migration and rifts step once per hour of the
-//! pace (`Pace::hour_secs`). On a random map both are the one hourly settlement.
+//! Outputs are written per hour. Resources accrue continuously in the ledger at the hourly rate
+//! this module computes (`mech::ledger`, #273 第 2.4 节); trust, talent, growth, migration and
+//! rifts step once per hour of the pace (`Pace::hour_secs`).
 
 use crate::data::board;
 use crate::data::refs::RefKind;
@@ -568,45 +567,35 @@ pub fn work_out(state: &GameState) -> EconCalc {
     out
 }
 
-/// A whole settlement with the hour's step (on a random map, the hourly settlement).
+/// The hour's step on its own (tests).
 pub fn hourly(state: &mut GameState) {
-    settle(state, true);
+    settle(state);
 }
 
-/// 时钟：结算，资源每个结算间隔一次，其余每小时一次（`registry::BEATS`）。结算的时间格永远有
+/// 时钟：整点（`registry::BEATS`）。整点永远有
 /// 下一次，所以时钟总能找到下一刻。
 pub const SETTLE: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
     name: "settle",
     next: |_, f, t| {
-        let every = f.pace.econ_interval;
+        let every = f.pace.hour_secs();
         let next = (t - f.paused_secs).div_euclid(every) + 1;
         Some(next * every + f.paused_secs)
     },
-    due: |_, f, t| settle_due(f, t),
+    due: |_, f, t| f.hour_due(t),
     pause: None,
     step: |state, f, t| {
-        if settle_due(f, t) {
-            settle(state, f.hour_due(t));
+        if f.hour_due(t) {
+            settle(state);
         }
     },
 };
 
-fn settle_due(f: &crate::mech::wiring::Frame, t: i64) -> bool {
-    (t - f.paused_secs) % f.pace.econ_interval == 0
-}
-
-/// One economy settlement: this interval's share of the hourly income (with fractional carry,
-/// capped by storage), then, when `hour` is set, the hour's step for everything else.
-pub fn settle(state: &mut GameState, hour: bool) {
+/// 整点：信任、人才、增长、迁移、裂隙、驻守经验走一步（资源产出由账本按速率连续累积，
+/// `mech::ledger`，不在这里付）。
+pub fn settle(state: &mut GameState) {
     let calc = calc(state);
-    let per_hour = crate::mech::pace::of(&state.cycle).settles_per_hour();
-    crate::mech::ledger::settle(state, &calc.income, per_hour);
-    if hour {
-        hour_step(state, &calc);
-    }
+    hour_step(state, &calc);
 }
-
-pub use crate::mech::ledger::pay;
 
 /// Talent (x100) a district's profession needs for one candidate.
 pub fn talent_threshold() -> i32 {
@@ -1053,36 +1042,6 @@ pub fn set_priority(state: &mut GameState, district: u16, priority: &[String]) -
     }
     d.priority = p;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Settling a share of the hour many times adds up to the hourly amount exactly, remainders
-    /// included, and one settlement per hour is the old hourly settlement.
-    #[test]
-    fn short_settlements_add_up_to_the_hour() {
-        let income = [37_000, 12_345, 9_999, 250_001, 4_321];
-        for per_hour in [1, 6, 720] {
-            let n = income.len();
-            let (mut carry, mut hourly) = (vec![0; n], vec![0; n]);
-            let (mut sum, mut want) = (vec![0; n], vec![0; n]);
-            for _ in 0..5 {
-                let w = pay(&mut hourly, &income, 1);
-                for k in 0..n {
-                    want[k] += w[k];
-                }
-                for _ in 0..per_hour {
-                    let got = pay(&mut carry, &income, per_hour);
-                    for k in 0..n {
-                        sum[k] += got[k];
-                    }
-                }
-                assert_eq!(sum, want, "{per_hour} settlements an hour");
-            }
-        }
-    }
 }
 
 /// 仓库上限（#197）：见 [`Cycle::storage_cap`](crate::mech::state::Cycle::storage_cap)。
