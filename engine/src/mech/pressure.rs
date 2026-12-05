@@ -29,8 +29,32 @@ pub fn attack_level(cy: &Cycle, tile: u16) -> i32 {
 
 /// 威胁：来潮按统计分数变强（设计 v2：防守压力看分数，不看时间，也不看边界在哪）。
 /// 打下核心削掉一截（`core_threat_cut`）。
+///
+/// 统计分数里的“库存”一项算不算，是每张大地图自己的设定（[`reads_stock`]，#275）。算的话，
+/// 这就是来潮从账本读回去的唯一一处（单向记账，#273）：同一刻里来潮在回城的战利品到账之后、
+/// 结算和规章扣款之前，按格子的顺序一格一格结算，每一格先读一次威胁，再记它自己的残留。
 pub fn threat(state: &GameState) -> i64 {
-    (crate::mech::score::total(state) - state.cycle.core_cut as i64).max(0)
+    threat_with(state, reads_stock(&state.cycle))
+}
+
+/// [`threat`]，库存算不算由 `stock` 给定。
+fn threat_with(state: &GameState, stock: bool) -> i64 {
+    let items = crate::mech::score::breakdown(state);
+    let mut score: i64 = items.iter().map(|i| i.value).sum();
+    if !stock {
+        score -= crate::mech::score::value(&items, crate::mech::score::STOCK);
+    }
+    (score - state.cycle.core_cut as i64).max(0)
+}
+
+/// 这张地图上，库存算不算进来潮的威胁：地图自己说了算（`MapDef::threat_reads_stock`），
+/// 没说的看 `balance.json` 的 `threat_reads_stock`。
+pub fn reads_stock(cy: &Cycle) -> bool {
+    cy.map
+        .as_deref()
+        .and_then(|m| crate::data::content().map(m))
+        .and_then(|m| m.threat_reads_stock)
+        .unwrap_or(balance().threat_reads_stock)
 }
 
 /// 威胁等级（万分比，10000 = 1 级）：威胁落在 `threat_levels` 的哪两档之间，按比例插值；
@@ -141,6 +165,33 @@ pub fn tiles_at_level(level: i32) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stock_counts_toward_the_threat_only_where_the_map_says() {
+        let mut s = crate::mech::sim::new_game(3, 1_000_000_000 - 1_000_000_000 % 3600, "test");
+        crate::mech::sim::choose_map(&mut s, 0).unwrap();
+        assert!(reads_stock(&s.cycle), "balance.json: on by default");
+        let scrap = crate::data::Res::get("scrap");
+        crate::mech::ledger::set(&mut s.cycle, scrap, 0);
+        let off0 = threat_with(&s, false);
+        crate::mech::ledger::set(&mut s.cycle, scrap, 500);
+        let stock = crate::mech::score::value(
+            &crate::mech::score::breakdown(&s),
+            crate::mech::score::STOCK,
+        );
+        assert!(stock > 0);
+        assert_eq!(
+            threat_with(&s, false),
+            off0,
+            "off: the stock does not count"
+        );
+        assert_eq!(
+            threat_with(&s, true),
+            off0 + stock,
+            "on: it adds to the threat"
+        );
+        assert_eq!(threat(&s), threat_with(&s, true));
+    }
 
     #[test]
     fn levels_follow_rings_for_now() {

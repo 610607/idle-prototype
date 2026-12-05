@@ -214,6 +214,10 @@ pub struct MapDef {
     /// is skipped as if the game had been paused (`mech::sim::advance`).
     #[serde(default)]
     pub offline_cap_secs: i64,
+    /// Whether the stock on hand counts toward the surge threat on this map (in place of
+    /// `balance.json`'s `threat_reads_stock`; #275: a setting of each big map).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threat_reads_stock: Option<bool>,
     /// The 用药线's reserve a game on this map starts with (`Org::med_line`), in place of
     /// `balance.json`'s `med_line_reserve`: a map with a small medicine stock wants a small one.
     #[serde(default, skip_serializing_if = "Option::is_none")]

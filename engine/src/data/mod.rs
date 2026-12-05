@@ -1173,6 +1173,10 @@ pub struct Balance {
     pub surge_level_bp: Vec<i32>,
     /// Score (`mech::score`) at which each threat level starts (index = level; level 1 from 0).
     pub threat_levels: Vec<i64>,
+    /// Whether the stock on hand (the score's `stock` item) counts toward the threat on a map that
+    /// does not say (`MapDef::threat_reads_stock`; #275). On: a surge reads the ledger once, at its
+    /// own moment.
+    pub threat_reads_stock: bool,
     /// Most of each resource the stores hold; income past it is lost.
     pub storage_cap: Resources,
     /// What a patrol brings back per owned border tile it walks (a squad stopped at a wall).
