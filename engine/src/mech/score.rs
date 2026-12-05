@@ -105,7 +105,7 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
             Management,
             facilities * w.facility + stored * w.facility * w.stored_bp / 10_000,
         ),
-        item("stock", "results.stock", Management, stock),
+        item(STOCK, "results.stock", Management, stock),
         item(
             "operatives",
             "results.operatives",
@@ -139,6 +139,9 @@ pub fn group_total(items: &[Item], group: Group) -> i64 {
         .map(|i| i.value)
         .sum()
 }
+
+/// 库存那一项的 id（来潮威胁按地图设定算不算它，`pressure::reads_stock`）。
+pub const STOCK: &str = "stock";
 
 /// 总分。
 pub fn total(state: &GameState) -> i64 {
