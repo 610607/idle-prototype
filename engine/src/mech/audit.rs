@@ -187,6 +187,23 @@ pub(super) fn leave(b: &Battle, mode: Mode, step: &Then) {
     });
 }
 
+/// 不经过动词、由别处攒在一起算的一步（几条句式的同类步把万分比加起来做一次）：核对时当成
+/// 一步看，足迹按 `step`（合起来的那一步）比。
+pub(super) fn merged<'a, R>(
+    b: &mut Battle<'a>,
+    mode: Mode,
+    step: &Then,
+    f: impl FnOnce(&mut Battle<'a>) -> R,
+) -> R {
+    if !on() {
+        return f(b);
+    }
+    enter(b);
+    let r = f(b);
+    leave(b, mode, step);
+    r
+}
+
 /// 开着核对做 `f`，交回结果和核对到的。
 pub fn audit_footprints<R>(f: impl FnOnce() -> R) -> (R, Audit) {
     let was = ON.with(|o| o.replace(true));

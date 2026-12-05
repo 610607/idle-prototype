@@ -36,7 +36,16 @@ impl<'a> Battle<'a> {
                 .sum();
             if regen > 0 {
                 let amount = (self.units[i].max_hp as i64 * regen as i64 / 10_000) as i32;
-                let healed = self.heal(i, i, amount);
+                // 几条再生合成一步：万分比相加，治一次。
+                let step = Then::Heal {
+                    bp: regen,
+                    of: Of::MaxHp,
+                    scale: None,
+                    per: Per::Once,
+                    to: Rel::Own,
+                };
+                let healed =
+                    super::audit::merged(self, Mode::Rule, &step, |b| b.heal(i, i, amount));
                 if healed > 0 && self.rec() {
                     let text = t!("battle.log.regen", name = self.units[i].said(), hp = healed);
                     self.push(
@@ -653,7 +662,16 @@ impl<'a> Battle<'a> {
             if heal_bp > 0 {
                 let amount =
                     (self.units[by].max_hp as i64 * heal_bp as i64 * total as i64 / 10_000) as i32;
-                let healed = self.heal(by, by, amount);
+                // 消耗时的几条治疗合成一步：万分比相加，按消耗的层数治一次。
+                let step = Then::Heal {
+                    bp: heal_bp,
+                    of: Of::MaxHp,
+                    scale: None,
+                    per: Per::ConsumedStack,
+                    to: Rel::Own,
+                };
+                let healed =
+                    super::audit::merged(self, Mode::Consumed, &step, |b| b.heal(by, by, amount));
                 if healed > 0 {
                     let src = self
                         .gather(Ear::By, &ev, heals)
