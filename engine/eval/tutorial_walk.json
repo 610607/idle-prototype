@@ -950,18 +950,6 @@
     {
       "t": 280,
       "cmd": {
-        "cmd": "set_squad",
-        "squad": 2,
-        "members": [
-          1,
-          30,
-          41
-        ]
-      }
-    },
-    {
-      "t": 280,
-      "cmd": {
         "cmd": "pick_doctrine",
         "doctrine": "overclock"
       }
@@ -991,6 +979,13 @@
           67
         ],
         "repeat": false
+      }
+    },
+    {
+      "t": 285,
+      "cmd": {
+        "cmd": "heal",
+        "op": 1
       }
     },
     {
