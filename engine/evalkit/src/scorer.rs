@@ -748,3 +748,34 @@ mod tests {
         );
     }
 }
+
+/// 界城按打分式打法打局（#208）：搜索和抽样通过 [`crate::subject::Subject`] 用它。
+#[derive(Clone, Copy, Debug)]
+pub struct Rivercity {
+    pub hours: i64,
+    /// 隔几小时记一次分数。
+    pub every: i64,
+}
+
+impl crate::subject::Subject for Rivercity {
+    type Record = Played;
+    fn names(&self) -> &[&str] {
+        NAMES
+    }
+    fn defaults(&self) -> &[f64] {
+        DEFAULTS
+    }
+    fn play(&self, seed: u64, theta: &[f64]) -> Played {
+        play(seed, &Theta(theta.to_vec()), self.hours, self.every)
+    }
+    /// 最后一刻正式局的总分（只算分数，设计者 2026-12-04 定）。
+    fn score(&self, p: &Played) -> f64 {
+        p.final_score()[0] as f64
+    }
+    fn strain(&self, p: &Played) -> f64 {
+        p.lost_rate()
+    }
+    fn strain_max(&self) -> f64 {
+        crate::search::lost_max()
+    }
+}

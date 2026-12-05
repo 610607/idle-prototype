@@ -14,7 +14,8 @@
 //! - 最后在留出的种子（0..n，搜索时没用过）上把默认参数、最后的均值和存档里最好的几组重跑一遍
 //!   对照，免得把运气好当成打法好。
 
-use crate::scorer::{self, Played, Theta, DEFAULTS, NAMES};
+use crate::scorer::{Played, Rivercity, Theta, DEFAULTS, NAMES};
+use crate::subject::Subject;
 use std::io::Write;
 
 /// 搜索的设定（`eval search` 的参数）。
@@ -53,17 +54,21 @@ impl Default for Options {
     }
 }
 
-/// 存档里的一行：一组参数在一批种子上的结果。
+/// 存档里的一行：一组参数在一批种子上的结果。`R` 是游戏一局的记录（界城是 [`Played`]）。
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Sample {
+#[serde(bound(
+    serialize = "R: serde::Serialize",
+    deserialize = "R: serde::de::DeserializeOwned"
+))]
+pub struct Sample<R = Played> {
     pub gen: usize,
     /// 实际跑的参数（已截到 [-1, 1]），按 [`NAMES`] 的顺序。
     pub theta: Vec<f64>,
     pub seeds: Vec<u64>,
-    pub games: Vec<Played>,
+    pub games: Vec<R>,
     pub l_best: f64,
     pub l_sane: f64,
-    /// 失守率中位数。
+    /// 失守率中位数（游戏的“吃紧”读数，[`Subject::strain`]）。
     pub lost: f64,
 }
 
@@ -82,10 +87,11 @@ pub struct Law {
     pub uniform: bool,
 }
 
-/// 一局的损失：最后一刻正式局总分的相反数（越小越好）。只算分数（设计者 2026-12-04 定）：
-/// 进环快不快、失守多少都只作读数，搜出来偏到哪一组分数，就是分数权重在奖励什么。
-pub fn game_loss(p: &Played, _hours: i64) -> f64 {
-    -(p.final_score()[0] as f64)
+/// 一局的损失：游戏给的分数的相反数（越小越好）。界城是最后一刻正式局的总分（只算分数，
+/// 设计者 2026-12-04 定）：进环快不快、失守多少都只作读数，搜出来偏到哪一组分数，就是分数权重
+/// 在奖励什么。
+pub fn game_loss<G: Subject>(g: &G, r: &G::Record) -> f64 {
+    -g.score(r)
 }
 
 fn quantile(mut v: Vec<f64>, q: f64) -> f64 {
@@ -97,10 +103,15 @@ fn quantile(mut v: Vec<f64>, q: f64) -> f64 {
     v[i]
 }
 
-/// `(L_best, L_sane, 失守率中位数)`。
-pub fn losses(games: &[Played], hours: i64, lambda: f64, lost_max: f64) -> (f64, f64, f64) {
-    let best = quantile(games.iter().map(|g| game_loss(g, hours)).collect(), 0.75);
-    let lost = quantile(games.iter().map(|g| g.lost_rate()).collect(), 0.5);
+/// `(L_best, L_sane, 吃紧读数的中位数)`。
+pub fn losses<G: Subject>(
+    g: &G,
+    games: &[G::Record],
+    lambda: f64,
+    lost_max: f64,
+) -> (f64, f64, f64) {
+    let best = quantile(games.iter().map(|r| game_loss(g, r)).collect(), 0.75);
+    let lost = quantile(games.iter().map(|r| g.strain(r)).collect(), 0.5);
     (best, best + lambda * (lost - lost_max).max(0.0), lost)
 }
 
@@ -122,19 +133,19 @@ pub fn lost_max() -> f64 {
 }
 
 /// 很多组参数 × 种子一起跑，按核数分线程。
-pub fn play_batch(thetas: &[Theta], seeds: &[u64], hours: i64, every: i64) -> Vec<Vec<Played>> {
+pub fn play_batch<G: Subject>(g: &G, thetas: &[Theta], seeds: &[u64]) -> Vec<Vec<G::Record>> {
     let jobs: Vec<(usize, usize)> = (0..thetas.len())
         .flat_map(|t| (0..seeds.len()).map(move |s| (t, s)))
         .collect();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let out = std::sync::Mutex::new(vec![vec![Played::default(); seeds.len()]; thetas.len()]);
+    let out = std::sync::Mutex::new(vec![vec![G::Record::default(); seeds.len()]; thetas.len()]);
     std::thread::scope(|sc| {
         for _ in 0..threads.min(jobs.len()) {
             sc.spawn(|| loop {
                 let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let Some(&(t, s)) = jobs.get(k) else { break };
-                let p = scorer::play(seeds[s], &thetas[t], hours, every);
+                let p = g.play(seeds[s], &thetas[t].0);
                 out.lock().unwrap()[t][s] = p;
             });
         }
@@ -288,21 +299,33 @@ impl Cma {
     }
 }
 
-/// 跑一次搜索：写存档，打印每代的读数和最后的对照。
+/// 跑一次搜索：写存档，打印每代的读数和最后的对照（界城）。
 pub fn run(o: &Options) {
-    let lost_max = lost_max();
+    let g = Rivercity {
+        hours: o.hours,
+        every: o.every,
+    };
+    let lost_max = g.strain_max();
+    let (all, mean) = search(&g, o);
+    report(o, &all, mean, lost_max);
+}
+
+/// 在任一游戏上跑 sep-CMA-ES：写存档（`archive.jsonl`、`gens.jsonl`、`mean.json`），打印每代的
+/// 读数；返回全部样本和最后的均值。
+pub fn search<G: Subject>(game: &G, o: &Options) -> (Vec<Sample<G::Record>>, Theta) {
+    let lost_max = game.strain_max();
     std::fs::create_dir_all(&o.out).unwrap();
     let path = format!("{}/archive.jsonl", o.out);
     let mut archive = std::fs::File::create(&path).unwrap();
     let mut laws = std::fs::File::create(format!("{}/gens.jsonl", o.out)).unwrap();
     let mut rng = Rng(o.rng);
-    let mut cma = Cma::new(DEFAULTS.to_vec(), o.sigma, o.pop);
+    let mut cma = Cma::new(game.defaults().to_vec(), o.sigma, o.pop);
     println!(
         "sep-CMA-ES：{} 维、每代 {} 组 × {} 种子 × {} 小时，失守上限 {lost_max}，λ {}；存档 {path}",
         cma.n, cma.lambda, o.seeds, o.hours, o.lambda
     );
     println!("gen  L_sane(最好/中位，负的分数)  L_best  lost   sigma   用时");
-    let mut all: Vec<Sample> = Vec::new();
+    let mut all: Vec<Sample<G::Record>> = Vec::new();
     for g in 0..o.gens {
         let t0 = std::time::Instant::now();
         // 搜索用的种子从 1000 起，每代一批；0.. 留给最后的对照。
@@ -321,12 +344,12 @@ pub fn run(o: &Options) {
         writeln!(laws, "{}", serde_json::to_string(&law).unwrap()).unwrap();
         let xs = cma.ask(&mut rng);
         let thetas: Vec<Theta> = xs.iter().map(|x| Theta(x.clone())).collect();
-        let results = play_batch(&thetas, &seeds, o.hours, o.every);
-        let mut gen: Vec<Sample> = xs
+        let results = play_batch(game, &thetas, &seeds);
+        let mut gen: Vec<Sample<G::Record>> = xs
             .into_iter()
             .zip(results)
             .map(|(theta, games)| {
-                let (l_best, l_sane, lost) = losses(&games, o.hours, o.lambda, lost_max);
+                let (l_best, l_sane, lost) = losses(game, &games, o.lambda, lost_max);
                 Sample {
                     gen: g,
                     theta,
@@ -356,16 +379,25 @@ pub fn run(o: &Options) {
     }
     let mean = Theta(cma.mean.iter().map(|x| x.clamp(-1.0, 1.0)).collect());
     std::fs::write(format!("{}/mean.json", o.out), mean.to_json()).unwrap();
-    report(o, &all, mean, lost_max);
+    (all, mean)
 }
 
 /// 宽范围抽样（`eval sample`）：在参数盒子 [-1, 1]^d 里均匀抽 `n` 组，都跑同一批种子（从
 /// 5000 起），写成和搜索一样的存档（`archive.jsonl` + `gens.jsonl`，一个均匀分布），给
 /// `eval dist` 和搜索的存档合在一起用：搜索的样本挤在最好的打法附近，“一般玩家”那头靠这批。
 pub fn sample(o: &Options, n: usize) {
-    let lost_max = lost_max();
+    let g = Rivercity {
+        hours: o.hours,
+        every: o.every,
+    };
+    sample_on(&g, o, n);
+}
+
+/// [`sample`] 在任一游戏上。
+pub fn sample_on<G: Subject>(g: &G, o: &Options, n: usize) {
+    let lost_max = g.strain_max();
     std::fs::create_dir_all(&o.out).unwrap();
-    let d = NAMES.len();
+    let d = g.names().len();
     let law = Law {
         gen: 0,
         mean: vec![0.0; d],
@@ -386,11 +418,11 @@ pub fn sample(o: &Options, n: usize) {
     let seeds: Vec<u64> = (0..o.seeds as u64).map(|k| 5000 + k).collect();
     let t0 = std::time::Instant::now();
     let thetas: Vec<Theta> = xs.iter().map(|x| Theta(x.clone())).collect();
-    let results = play_batch(&thetas, &seeds, o.hours, o.every);
+    let results = play_batch(g, &thetas, &seeds);
     let mut archive = std::fs::File::create(format!("{}/archive.jsonl", o.out)).unwrap();
     let mut l: Vec<f64> = Vec::new();
     for (theta, games) in xs.into_iter().zip(results) {
-        let (l_best, l_sane, lost) = losses(&games, o.hours, o.lambda, lost_max);
+        let (l_best, l_sane, lost) = losses(g, &games, o.lambda, lost_max);
         l.push(l_sane);
         let s = Sample {
             gen: 0,
@@ -425,7 +457,11 @@ fn report(o: &Options, all: &[Sample], mean: Theta, lost_max: f64) {
         thetas.push(Theta(s.theta.clone()));
     }
     let seeds: Vec<u64> = (0..o.seeds as u64).collect();
-    let results = play_batch(&thetas, &seeds, o.hours, o.every);
+    let g = Rivercity {
+        hours: o.hours,
+        every: o.every,
+    };
+    let results = play_batch(&g, &thetas, &seeds);
     println!("\n留出种子 0..{} 上：", o.seeds);
     println!(
         "{:<18} 分数p25  p50   经营  防守  探索   失守  占够第5环p50",
@@ -434,7 +470,7 @@ fn report(o: &Options, all: &[Sample], mean: Theta, lost_max: f64) {
     let med = |v: Vec<f64>| quantile(v, 0.5);
     let mut best: Option<(f64, usize)> = None;
     for (k, (name, games)) in names.iter().zip(&results).enumerate() {
-        let (_, ls, lost) = losses(games, o.hours, o.lambda, lost_max);
+        let (_, ls, lost) = losses(&g, games, o.lambda, lost_max);
         if best.is_none_or(|(b, _)| ls < b) {
             best = Some((ls, k));
         }
@@ -514,12 +550,56 @@ mod tests {
         assert!(f(&cma.mean) < 1e-6, "{:?}", cma.mean);
     }
 
+    /// 一个不是界城的游戏：一局的分数是离目标点多近，记录就是这个分数。
+    struct Bowl;
+
+    impl Subject for Bowl {
+        type Record = f64;
+        fn names(&self) -> &[&str] {
+            &["x", "y"]
+        }
+        fn defaults(&self) -> &[f64] {
+            &[0.0, 0.0]
+        }
+        fn play(&self, seed: u64, theta: &[f64]) -> f64 {
+            let wobble = (seed % 3) as f64 * 1e-3;
+            -((theta[0] - 0.5).powi(2) + (theta[1] + 0.25).powi(2)) - wobble
+        }
+        fn score(&self, r: &f64) -> f64 {
+            *r
+        }
+    }
+
+    #[test]
+    fn the_search_runs_on_any_subject() {
+        let out = std::env::temp_dir().join(format!("search-bowl-{}", std::process::id()));
+        let o = Options {
+            gens: 40,
+            seeds: 2,
+            out: out.to_string_lossy().into(),
+            ..Options::default()
+        };
+        let (all, mean) = search(&Bowl, &o);
+        assert_eq!(all.len(), 40 * Cma::new(vec![0.0; 2], 0.3, 0).lambda);
+        assert!(
+            (mean.0[0] - 0.5).abs() < 0.05 && (mean.0[1] + 0.25).abs() < 0.05,
+            "{mean:?}"
+        );
+        let (back, laws) = crate::dist::load::<f64>(&o.out);
+        assert_eq!((back.len(), laws.len()), (all.len(), 40));
+        std::fs::remove_dir_all(out).unwrap();
+    }
+
     #[test]
     fn game_loss_is_minus_final_score() {
         let mut p = Played::default();
         p.score.insert(24, [50, 20, 20, 10]);
         p.score.insert(72, [300, 100, 100, 100]);
-        assert_eq!(game_loss(&p, 72), -300.0);
+        let g = Rivercity {
+            hours: 72,
+            every: 1,
+        };
+        assert_eq!(game_loss(&g, &p), -300.0);
     }
 
     #[test]
