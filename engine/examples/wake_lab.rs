@@ -24,6 +24,8 @@
 //! - `r5` 同 `r4`，但按 8×8 区块登记整段路（不逐格写），相遇和看见在登记时按路段算出来。
 //! - `r6` 混合粒度：同 `r5`，但只订到出这个区块为止（进下一个区块时再订），而且只给见闻不同的两人排
 //!   相遇；谁新知道了消息，谁就把自己订好的路和区块里的人重新比一遍（按依赖唤醒 + 证书）。
+//! - `r7` 同 `r6`，但每一刻可选的预约有额度（`WAKE_BUDGET`，默认 1000）：额度用完的人先逐格走、每到一格
+//!   自己查，等有额度再把这个区块剩下的路订上。停留的登记是必须的，不占额度。
 //!
 //! 每个实现的事件记录（看见、得知、逃跑、绕路、吃饭）和每天零点的全体状态都要和 `r0` 逐字节相同。
 //!
@@ -32,7 +34,8 @@
 //! `cargo run --profile fast --example wake_lab -- run --variant r4 --n 10000 --days 1 [--dense]`
 //! `run` 打一行 JSON：耗时、醒来次数、比对次数、每一刻耗时的分位数、两个指纹。
 //! 其他开关：`--no-gossip`（不交换见闻，只剩看见事件）、`--commute N`（上工地点离家多远，默认 25 格）、
-//! `--seed N`、`--trace`（`check` 时逐条比对，打出第一处不同）。读数矩阵和结论见 issue #202。
+//! `--seed N`、`--trace`（`check` 时逐条比对，打出第一处不同）。环境变量 `WAKE_PROFILE=1` 时 `run` 另打
+//! 最慢的几刻各段的耗时（指纹只为对照，不算进每一刻的耗时）。读数矩阵和结论见 issue #202。
 use idle_engine::kernel::clock::{self, Timeline};
 use idle_engine::kernel::rng::Rng;
 use std::cmp::Reverse;
@@ -70,6 +73,7 @@ enum Variant {
     R4,
     R5,
     R6,
+    R7,
 }
 
 impl Variant {
@@ -82,11 +86,12 @@ impl Variant {
             "r4" => Variant::R4,
             "r5" => Variant::R5,
             "r6" => Variant::R6,
+            "r7" => Variant::R7,
             _ => panic!("unknown variant {s}"),
         }
     }
     fn name(self) -> &'static str {
-        ["r0", "r1", "r2", "r3", "r4", "r5", "r6"][self as usize]
+        ["r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7"][self as usize]
     }
 }
 
@@ -407,11 +412,15 @@ struct Npc {
     knows: Vec<u32>,
     // r1–r3：下一次醒来；r4 另记自己的预约
     wake: i64,
-    mine: Vec<(u32, u32)>,
+    // 自己的预约：格子或区块、预约号、最后有意义的时刻（过了就可以忘掉）
+    mine: Vec<(u32, u32, i64)>,
     next_rid: u32,
     // r6：见闻的指纹（异或），这一段路订到了第几格
     kh: u64,
     booked: i64,
+    scell: u32,
+    // r7：预约额度用完时改成逐格走（不订路，每到一格自己查）
+    stepping: bool,
 }
 
 #[derive(Default)]
@@ -420,6 +429,11 @@ struct Stats {
     checks: u64,
     instants: u64,
     times_ns: Vec<u64>,
+    profile: bool,
+    scans: u64,
+    prof: Vec<(i64, u64, u64)>,
+    // 每一刻：总耗时、时刻、各段结束时的累计耗时（到达、看见、闲话、反应）和反应人数、醒来人数
+    slow: Vec<(u64, i64, [u64; 5], u64)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -449,6 +463,10 @@ struct Sim<'w> {
     // 区块 → 路段和停留（r5）；区块 → 覆盖它的事件（r5）
     chunks: Vec<Vec<Piece>>,
     cinc: Vec<Vec<u32>>,
+    // r7：逐格走的人在哪一格、哪一刻走进来的；这一刻还剩多少次可选的预约
+    sgrid: Vec<Vec<(u32, i64)>>,
+    budget: i64,
+    budget_per: i64,
     heap: BinaryHeap<Reverse<(i64, Due)>>,
     log: Fnv,
     state: Fnv,
@@ -497,6 +515,8 @@ impl<'w> Sim<'w> {
                 next_rid: 0,
                 kh: 0,
                 booked: 0,
+                scell: u32::MAX,
+                stepping: false,
             })
             .collect::<Vec<_>>();
         let mut s = Sim {
@@ -532,6 +552,13 @@ impl<'w> Sim<'w> {
             } else {
                 Vec::new()
             },
+            sgrid: if v == Variant::R7 {
+                vec![Vec::new(); ncell]
+            } else {
+                Vec::new()
+            },
+            budget: 0,
+            budget_per: 1000,
             heap: BinaryHeap::new(),
             log: Fnv::new(),
             state: Fnv::new(),
@@ -608,6 +635,16 @@ impl<'w> Sim<'w> {
                     self.npcs[i as usize].seg = Some(seg);
                     if self.v == Variant::R4 {
                         self.book_seg(i, seg);
+                    } else if self.v == Variant::R7 {
+                        if self.budget > 0 {
+                            self.budget -= 1;
+                            self.unstep(i);
+                            self.piece_seg(i, seg);
+                        } else {
+                            // 额度用完：先逐格走（此刻在这一格；不算走进来）
+                            self.npcs[i as usize].stepping = true;
+                            self.set_sgrid(i, pos, t);
+                        }
                     } else if self.v >= Variant::R5 {
                         self.piece_seg(i, seg);
                     }
@@ -631,6 +668,9 @@ impl<'w> Sim<'w> {
 
     fn start_stay(&mut self, i: u32, t: i64, until: i64) {
         let c = self.npcs[i as usize].pos;
+        if self.v == Variant::R7 {
+            self.unstep(i);
+        }
         if self.v == Variant::R4 {
             self.book(i, c, t, until, false);
         } else if self.v >= Variant::R5 {
@@ -665,6 +705,10 @@ impl<'w> Sim<'w> {
         if let Some(s) = self.npcs[iu].seg {
             let k = (t - s.t0) / STEP;
             if k * STEP + s.t0 != t || k == 0 {
+                return;
+            }
+            if self.v == Variant::R7 {
+                self.arrive_r7(i, s, k, t, arrived);
                 return;
             }
             let booked = self.npcs[iu].booked;
@@ -703,7 +747,10 @@ impl<'w> Sim<'w> {
         let n = &self.npcs[i as usize];
         let mut w = NEVER;
         if let Some(s) = n.seg {
-            w = if self.v == Variant::R6 && n.booked < s.len {
+            w = if n.stepping {
+                let k = (t - s.t0) / STEP + 1;
+                s.t0 + k * STEP
+            } else if self.v >= Variant::R6 && n.booked < s.len {
                 s.t0 + (n.booked + 1) * STEP
             } else if self.v >= Variant::R4 {
                 s.t0 + s.len * STEP
@@ -753,7 +800,7 @@ impl<'w> Sim<'w> {
         let rid = {
             let n = &mut self.npcs[i as usize];
             n.next_rid += 1;
-            n.mine.push((c, n.next_rid));
+            n.mine.push((c, n.next_rid, NEVER));
             n.next_rid
         };
         let list = &mut self.book[c as usize];
@@ -799,7 +846,7 @@ impl<'w> Sim<'w> {
     fn unbook(&mut self, i: u32, t: i64) {
         let mine = std::mem::take(&mut self.npcs[i as usize].mine);
         let mut keep = Vec::new();
-        for (c, rid) in mine {
+        for (c, rid, _) in mine {
             let list = &mut self.book[c as usize];
             if let Some(p) = list.iter().position(|r| r.npc == i && r.rid == rid) {
                 if list[p].a > t {
@@ -807,7 +854,7 @@ impl<'w> Sim<'w> {
                 } else {
                     list[p].l = list[p].l.min(t);
                     if list[p].l > t || list[p].a == t {
-                        keep.push((c, rid));
+                        keep.push((c, rid, NEVER));
                     }
                 }
             }
@@ -826,10 +873,78 @@ impl<'w> Sim<'w> {
         v
     }
 
+    // ------------------------------------------------ r7：额度用完时逐格走
+
+    fn set_sgrid(&mut self, i: u32, c: u32, ta: i64) {
+        self.del_sgrid(i);
+        self.sgrid[c as usize].push((i, ta));
+        self.npcs[i as usize].scell = c;
+    }
+
+    fn del_sgrid(&mut self, i: u32) {
+        let c = self.npcs[i as usize].scell;
+        if c != u32::MAX {
+            let g = &mut self.sgrid[c as usize];
+            let p = g.iter().position(|e| e.0 == i).unwrap();
+            g.swap_remove(p);
+            self.npcs[i as usize].scell = u32::MAX;
+        }
+    }
+
+    fn unstep(&mut self, i: u32) {
+        self.npcs[i as usize].stepping = false;
+        self.del_sgrid(i);
+    }
+
+    fn arrive_r7(&mut self, i: u32, s: Seg, k: i64, t: i64, arrived: &mut Vec<(u32, u32)>) {
+        let iu = i as usize;
+        let c = self.w.path_at(s.from, s.to, k);
+        if self.npcs[iu].stepping {
+            self.npcs[iu].pos = c;
+            self.set_sgrid(i, c, t);
+            arrived.push((i, c));
+            if k == s.len {
+                self.npcs[iu].seg = None;
+                self.npcs[iu].legs.pop_front();
+                self.advance_legs(i, t);
+            } else if self.budget > 0 {
+                // 有额度了：把这个区块剩下的路订上，回到按区块走
+                self.budget -= 1;
+                self.unstep(i);
+                self.piece_run(i, s, k);
+            }
+            return;
+        }
+        let booked = self.npcs[iu].booked;
+        if k == booked + 1 && k < s.len {
+            if self.budget > 0 {
+                self.budget -= 1;
+                self.piece_run(i, s, k);
+            } else {
+                self.npcs[iu].stepping = true;
+                self.npcs[iu].pos = c;
+                self.set_sgrid(i, c, t);
+                arrived.push((i, c));
+            }
+            return;
+        }
+        if k == booked + 1 {
+            // 终点自己是一个新区块：这一格必须订（让别人看得见）
+            self.piece_run(i, s, k);
+        }
+        if k != s.len {
+            return;
+        }
+        self.npcs[iu].pos = c;
+        self.npcs[iu].seg = None;
+        self.npcs[iu].legs.pop_front();
+        self.advance_legs(i, t);
+    }
+
     // ------------------------------------------------ r5：按区块登记路段（证书）
 
     fn piece_seg(&mut self, i: u32, s: Seg) {
-        if self.v == Variant::R6 {
+        if self.v >= Variant::R6 {
             self.piece_run(i, s, 0);
             return;
         }
@@ -871,7 +986,7 @@ impl<'w> Sim<'w> {
         let w = self.w;
         let now = self.now;
         let mut found = Vec::new();
-        for &(ch, rid) in &self.npcs[i as usize].mine {
+        for &(ch, rid, _) in &self.npcs[i as usize].mine {
             let list = &self.chunks[ch as usize];
             let Some(p) = list.iter().find(|q| q.npc == i && q.rid == rid).copied() else {
                 continue;
@@ -941,24 +1056,27 @@ impl<'w> Sim<'w> {
     fn piece_at(&mut self, i: u32, ch: u32, k: PieceK) {
         let w = self.w;
         let now = self.now;
-        let rid = {
-            let n = &mut self.npcs[i as usize];
-            n.next_rid += 1;
-            n.mine.push((ch, n.next_rid));
-            n.next_rid
-        };
-        let p = Piece {
+        let mut p = Piece {
             npc: i,
-            rid,
+            rid: 0,
             k,
             cut: NEVER,
         };
+        let rid = {
+            let n = &mut self.npcs[i as usize];
+            n.next_rid += 1;
+            p.rid = n.next_rid;
+            n.mine.retain(|m| m.2 >= now);
+            n.mine.push((ch, n.next_rid, p.last()));
+            n.next_rid
+        };
         let list = &mut self.chunks[ch as usize];
         list.retain(|q| q.last() >= now);
+        self.st.scans += list.len() as u64;
         let mine_arr = p.arrivals();
         let (ps, pl) = (p.start(), p.last());
         let mut meets = Vec::new();
-        let r6 = self.v == Variant::R6;
+        let r6 = self.v >= Variant::R6;
         let (kh, kl) = (self.npcs[i as usize].kh, self.npcs[i as usize].knows.len());
         for q in list.iter().filter(|_| w.gossip) {
             if q.npc == i || q.last() < ps || q.start() > pl {
@@ -1017,14 +1135,17 @@ impl<'w> Sim<'w> {
     fn unpiece(&mut self, i: u32, t: i64) {
         let mine = std::mem::take(&mut self.npcs[i as usize].mine);
         let mut keep = Vec::new();
-        for (ch, rid) in mine {
+        for (ch, rid, last) in mine {
+            if last < t {
+                continue;
+            }
             let list = &mut self.chunks[ch as usize];
             if let Some(p) = list.iter().position(|q| q.npc == i && q.rid == rid) {
                 if list[p].start() > t {
                     list.swap_remove(p);
                 } else {
                     list[p].cut = list[p].cut.min(t);
-                    keep.push((ch, rid));
+                    keep.push((ch, rid, list[p].last()));
                 }
             }
         }
@@ -1059,10 +1180,18 @@ impl<'w> Sim<'w> {
     }
 
     /// 这一格这一刻的人；没人在这一刻走进来就是 `None`。
-    fn occupants_r5(&self, c: u32, t: i64) -> Option<Vec<u32>> {
+    fn occupants_r5(&self, c: u32, t: i64, stepped: bool) -> Option<Vec<u32>> {
         let ch = self.w.chunk_of(c);
         let mut v = Vec::new();
-        let mut arrival = false;
+        // r7：这一刻有逐格走的人走进这一格
+        let mut arrival = stepped;
+        if self.v == Variant::R7 {
+            for &(i, ta) in &self.sgrid[c as usize] {
+                if ta == t {
+                    v.push(i);
+                }
+            }
+        }
         for q in &self.chunks[ch as usize] {
             if let Some((cc, covers, arrives)) = q.at(self.w, t) {
                 if cc == c {
@@ -1098,11 +1227,16 @@ impl<'w> Sim<'w> {
     }
 
     fn step_instant(&mut self, t: i64) {
-        let t0 = Instant::now();
-        self.st.instants += 1;
+        // 指纹只为对照，不算进这一刻的耗时
         if t % DAY == 0 {
             self.fingerprint(t);
         }
+        let t0 = Instant::now();
+        let mut marks = [0u64; 5];
+        self.budget = self.budget_per;
+        let checks0 = self.st.checks;
+        let scans0 = self.st.scans;
+        self.st.instants += 1;
         // 这一刻要处理的人和事
         let mut wake: Vec<u32> = Vec::new();
         let mut sees: Vec<(u32, u32, u32, u32)> = Vec::new();
@@ -1146,6 +1280,7 @@ impl<'w> Sim<'w> {
                 Due::Npc(_) => {}
             }
         }
+        marks[0] = t0.elapsed().as_nanos() as u64;
         // 2. 事件开始
         let mut started = Vec::new();
         while self.next_inc < self.w.incidents.len() && self.w.incidents[self.next_inc].t == t {
@@ -1179,6 +1314,17 @@ impl<'w> Sim<'w> {
                     }
                 }
                 Variant::R5 | Variant::R6 => self.start_r5(inc, t, &mut seen),
+                Variant::R7 => {
+                    self.start_r5(inc, t, &mut seen);
+                    for c in w.cells_near(ic) {
+                        for &(i, ta) in &self.sgrid[c as usize] {
+                            self.st.checks += 1;
+                            if ta == t {
+                                seen.push((i, inc));
+                            }
+                        }
+                    }
+                }
                 Variant::R4 => {
                     for c in w.cells_near(ic) {
                         self.cover[c as usize].push(inc);
@@ -1218,7 +1364,18 @@ impl<'w> Sim<'w> {
                     }
                 }
             }
-            Variant::R5 | Variant::R6 => {
+            Variant::R5 | Variant::R6 | Variant::R7 => {
+                for &(i, c) in &arrived {
+                    // r7：逐格走的人自己查这一格
+                    let ch = w.chunk_of(c);
+                    for &inc in &self.cinc[ch as usize] {
+                        self.st.checks += 1;
+                        let ic = &w.incidents[inc as usize];
+                        if ic.t <= t && t < ic.t + INC_DUR && w.near(c, ic.cell) {
+                            seen.push((i, inc));
+                        }
+                    }
+                }
                 for &(i, inc, ch, rid) in &sees {
                     self.st.checks += 1;
                     if self.chunks[ch as usize]
@@ -1250,7 +1407,7 @@ impl<'w> Sim<'w> {
                 fresh.push((i, inc));
             }
         }
-        if self.v == Variant::R6 && w.gossip {
+        if self.v >= Variant::R6 && w.gossip {
             let mut who: Vec<u32> = fresh.iter().map(|&(i, _)| i).collect();
             who.dedup();
             for i in who {
@@ -1258,8 +1415,14 @@ impl<'w> Sim<'w> {
             }
         }
         let p3 = fresh.len();
+        marks[1] = t0.elapsed().as_nanos() as u64;
         // 4. 交换见闻
-        let mut cells: Vec<u32> = if self.v >= Variant::R4 {
+        let mut arr_cells: Vec<u32> = arrived.iter().map(|a| a.1).collect();
+        arr_cells.sort_unstable();
+        let mut cells: Vec<u32> = if self.v == Variant::R7 {
+            meets.extend(arrived.iter().map(|&(_, c)| c));
+            meets
+        } else if self.v >= Variant::R4 {
             meets
         } else {
             arrived.iter().map(|&(_, c)| c).collect()
@@ -1271,7 +1434,8 @@ impl<'w> Sim<'w> {
         }
         for c in cells {
             let occ = if self.v >= Variant::R5 {
-                match self.occupants_r5(c, t) {
+                let stepped = self.v == Variant::R7 && arr_cells.binary_search(&c).is_ok();
+                match self.occupants_r5(c, t, stepped) {
                     Some(v) => v,
                     None => continue,
                 }
@@ -1305,7 +1469,7 @@ impl<'w> Sim<'w> {
                 }
             }
         }
-        if self.v == Variant::R6 && w.gossip {
+        if self.v >= Variant::R6 && w.gossip {
             let mut who: Vec<u32> = fresh[p3..].iter().map(|&(i, _)| i).collect();
             who.sort_unstable();
             who.dedup();
@@ -1315,6 +1479,7 @@ impl<'w> Sim<'w> {
             }
         }
         fresh.sort_unstable();
+        marks[2] = t0.elapsed().as_nanos() as u64;
         // 5. 反应
         let midnight = t % DAY == 0 && t < self.end;
         let mut react: Vec<u32> = fresh.iter().map(|&(i, _)| i).collect();
@@ -1341,7 +1506,16 @@ impl<'w> Sim<'w> {
         while self.heap.peek().is_some_and(|Reverse((tt, _))| *tt <= t) {
             self.heap.pop();
         }
-        self.st.times_ns.push(t0.elapsed().as_nanos() as u64);
+        let total = t0.elapsed().as_nanos() as u64;
+        self.st.times_ns.push(total);
+        if self.st.profile {
+            marks[3] = total;
+            marks[4] = react.len() as u64;
+            self.st
+                .prof
+                .push((t, self.st.checks - checks0, self.st.scans - scans0));
+            self.st.slow.push((total, t, marks, wake.len() as u64));
+        }
     }
 
     fn react(&mut self, i: u32, t: i64, midnight: bool, news: &[u32]) {
@@ -1495,6 +1669,13 @@ struct Out {
 
 fn run(w: &World, v: Variant, days: i64, trace: bool) -> (Out, Option<Vec<String>>) {
     let mut s = Sim::new(w, v, days, trace);
+    s.st.profile = std::env::var("WAKE_PROFILE").is_ok();
+    if let Some(b) = std::env::var("WAKE_BUDGET")
+        .ok()
+        .and_then(|b| b.parse().ok())
+    {
+        s.budget_per = b;
+    }
     let t0 = Instant::now();
     clock::advance(&mut s, days * DAY);
     s.fingerprint(days * DAY);
@@ -1549,6 +1730,7 @@ fn main() {
                     Variant::R4,
                     Variant::R5,
                     Variant::R6,
+                    Variant::R7,
                 ],
             };
             let trace = args.iter().any(|a| a == "--trace");
@@ -1601,6 +1783,24 @@ fn main() {
         "run" => {
             let v = Variant::parse(&arg(&args, "--variant", "r4".to_string()));
             let (mut o, _) = run(&w, v, days, false);
+            if !o.st.slow.is_empty() {
+                o.st.slow.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+                for (tot, t, m, woke) in o.st.slow.iter().take(6) {
+                    let (_, c, sc) = o.st.prof.iter().find(|p| p.0 == *t).copied().unwrap();
+                    eprintln!("  checks {c} piece-list scans {sc}");
+                    eprintln!(
+                        "t={t} ({}h{:02}) total {:.2}ms | arrive {:.2} see {:.2} gossip {:.2} react {:.2} | woke {woke} react {}",
+                        (t % DAY) / HOUR,
+                        (t % HOUR) / 60,
+                        *tot as f64 / 1e6,
+                        m[0] as f64 / 1e6,
+                        (m[1] - m[0]) as f64 / 1e6,
+                        (m[2] - m[1]) as f64 / 1e6,
+                        (m[3] - m[2]) as f64 / 1e6,
+                        m[4]
+                    );
+                }
+            }
             let busy: Vec<u64> = o.st.times_ns.clone();
             let p50 = pct(&mut o.st.times_ns, 0.5);
             let p95 = pct(&mut o.st.times_ns, 0.95);
