@@ -39,6 +39,19 @@ fn fight(allies: Vec<UnitSpec>, foes: Vec<UnitSpec>, defense: bool) -> u32 {
 
 #[test]
 fn everything_that_can_fight_fights() {
+    // 足迹核对开着跑（#215）：每一步写的量都要在它登记的足迹里。
+    let (_, audit) = battle::audit_footprints(fight_everything);
+    assert!(
+        audit.misses.is_empty(),
+        "steps wrote what their footprint (data/footprint.rs) does not declare:\n{}",
+        audit.misses.join("\n")
+    );
+    for (verb, steps, wrote) in &audit.seen {
+        eprintln!("footprint: {verb} ran {steps} steps, wrote {wrote:?}");
+    }
+}
+
+fn fight_everything() {
     let c = content();
     let fighters: Vec<&str> = c
         .defs

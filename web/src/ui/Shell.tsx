@@ -2,16 +2,18 @@
 // stocks, the current goal (a ring) and a menu; at the bottom sit one line for what the squads are
 // doing, one line for what to do next, the action bar (the selected tile's one main action) and a
 // small tab pill that shows a peek on a long press. Everything shows one line and opens in place.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
+import { DebugKey } from './Debug';
+import { SquadBriefs } from './Team';
 import type { MatterView, PendingView, Resources, SnapUnit, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
 import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
-import { ChapterEndLine, HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
+import { Apprentice, ChapterEndLine, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, RecordsPanel, SaveSection } from './Panels';
 import { useLayer } from './layers';
 import { usePrimaryShown } from './primary';
 import { TilePanel, TileTagsBrief } from './TileSheet';
@@ -27,6 +29,22 @@ export type NavId = 'map' | WorkTab;
 export function Pills({ onGoal }: { onGoal: () => void }) {
   const { view, now, game, restart } = useCtx();
   const [menu, setMenu] = useState(false);
+  const wide = useWide();
+  const bar = useRef<HTMLDivElement>(null);
+  // 手机上顶栏的高度跟着目标那行变（一行或两行字）：量出来给任务卡和右边一列让位
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const stage = el?.closest<HTMLElement>('.stage');
+    if (!el || !stage || wide) return;
+    const put = () => stage.style.setProperty('--pills-h', `${el.offsetHeight}px`);
+    put();
+    const ro = new ResizeObserver(put);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      stage.style.removeProperty('--pills-h');
+    };
+  }, [wide]); // eslint-disable-line react-hooks/exhaustive-deps
   const menuKey = useRef<HTMLButtonElement>(null);
   const menuPop = useRef<HTMLDivElement>(null);
   useLayer(menu, 'popover', () => setMenu(false), () => [menuKey.current, menuPop.current]);
@@ -78,8 +96,9 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       : []),
   ];
   return (
-    <div className="pills" data-layer="bar">
+    <div ref={bar} className="pills" data-layer="bar">
       <ResPill items={items} stocks={stocks} land={land} />
+      {wide ? null : <GoalLine bar />}
       <IdlePill />
       {goal ? (
         <button className="pill round goal-ring" onClick={onGoal} title={t('now.goal', { name: goal.ref.name, cond: goal.cond })} aria-label={t('now.goal', { name: goal.ref.name, cond: goal.cond })}>
@@ -92,6 +111,8 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
           </span>
         </button>
       ) : null}
+      <TodoPill />
+      <DebugKey round />
       <button ref={menuKey} className="pill round" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={t('shell.menu')} title={t('shell.menu')}>
         <span className="dots" aria-hidden>
           <i />
@@ -101,7 +122,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       </button>
       {menu ? (
         <>
-          <div ref={menuPop} className="menu-pop" data-layer="popover">
+          <div ref={menuPop} className="menu-pop more-menu" data-layer="popover">
             <div className="row" style={{ gap: 8 }}>
               <span className="row wrap muted small grow" style={{ gap: 4 }}>
                 <span>{view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}</span>
@@ -133,6 +154,11 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
             >
               {t('app.restart.button')}
             </button>
+            {/* 本轮信息、记录、存档与调试（docs/design-v2-ui.md 十四：从总部挪来） */}
+            {view.phase === 'active' && shows(view, 'collapse') ? <CycleBlock /> : null}
+            {view.phase === 'active' ? <RecordsPanel /> : null}
+            <HistorySection />
+            <SaveSection />
           </div>
         </>
       ) : null}
@@ -401,6 +427,8 @@ function IdlePill() {
             ) : (
               <span className="faint small">{t('shell.idle.nothing')}</span>
             )}
+            {/* 见习任务（docs/design-v2-ui.md 十四：从总部挪来）：做完的在上面能直接领，这里列还在做的 */}
+            <Apprentice undone />
             <LogLine />
           </div>
         </>
@@ -608,32 +636,62 @@ function useBlocks(): Todo[] {
 }
 
 /** How long a new hint stays marked as new, in seconds of game time. */
+// 桌面宽屏（docs/design-v2-ui.md 十四）：右栏常驻、导航做成右栏顶上的页签。和 style.css 里
+// 1024px 那一档对齐，窄于它照手机排法。
+const WIDE = '(min-width: 1024px)';
+const wideSub = (f: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener('change', f);
+  return () => m.removeEventListener('change', f);
+};
+export function useWide(): boolean {
+  return useSyncExternalStore(wideSub, () => window.matchMedia(WIDE).matches, () => false);
+}
+
 const HINT_FRESH_SECS = 12;
 
-// The hint line folded to one line of fixed height, so a long hint does not make the dock grow
-// (and the board move the map to keep the selected tile in sight). Remembered on this device only.
-const HINT_FOLD_KEY = 'idle-proto/v1/hint-folded';
-let hintFolded = (() => {
-  try {
-    return localStorage.getItem(HINT_FOLD_KEY) === '1';
-  } catch {
-    return false;
-  }
-})();
-function saveHintFolded(folded: boolean) {
-  hintFolded = folded;
-  try {
-    if (folded) localStorage.setItem(HINT_FOLD_KEY, '1');
-    else localStorage.removeItem(HINT_FOLD_KEY);
-  } catch {
-    // Not remembered on this device; the line stays folded for this visit.
-  }
+/** How long a new hint stays unfolded on the task card by itself, in milliseconds. */
+const HINT_SHOW_MS = 4000;
+
+// The to-do list's popover (the key in the top bar) is opened from the bar and from a tile's
+// matters ("show me in the list"): one small store both read.
+type TodoPop = { open: boolean; flash: string | null };
+let todoPop: TodoPop = { open: false, flash: null };
+const todoPopSubs = new Set<() => void>();
+function setTodoPop(next: Partial<TodoPop>) {
+  todoPop = { ...todoPop, ...next };
+  todoPopSubs.forEach((f) => f());
+}
+function useTodoPop(): TodoPop {
+  return useSyncExternalStore(
+    (f) => {
+      todoPopSubs.add(f);
+      return () => todoPopSubs.delete(f);
+    },
+    () => todoPop,
+  );
+}
+let flashTimer: number | undefined;
+/** Open the to-do list and light up one row in it for a moment. */
+function locateTodo(key: string) {
+  setTodoPop({ open: true, flash: key });
+  window.clearTimeout(flashTimer);
+  flashTimer = window.setTimeout(() => todoPop.flash === key && setTodoPop({ flash: null }), 2000);
+  requestAnimationFrame(() => document.querySelector(`[data-todo-key="${key}"]`)?.scrollIntoView({ block: 'nearest' }));
+}
+
+/** The to-dos the screen shows: every pending thing in a fixed-pace map, else only the blockers. */
+function useScreenTodos(): Todo[] {
+  const { view } = useCtx();
+  const every = useTodos();
+  const blocks = useBlocks();
+  return view.pace ? every : blocks;
 }
 
 /** 底栏的小队那一条，和打仗时它展开成的战况条：在打仗的小队换成战况条（两边每个单位的血、
  *  护盾、标签，和这一下打了什么，即战报日志那一行），别的小队照旧留在那一条里。战况条跟地图
  *  回放同一张时间表，每落地一条日志才重画一次，不逐帧；点它打开这一仗的战报，停在同一条。 */
-function SquadLines() {
+function SquadLines({ otherwise }: { otherwise: ReactNode }) {
   const { game, view, open } = useCtx();
   const rows = reactionRows(useGlossary());
   const [, tick] = useState(0);
@@ -646,10 +704,10 @@ function SquadLines() {
     return () => window.clearTimeout(id);
   });
   const fights = lives.filter((l) => l.live);
-  const skip = new Set(fights.map((l) => l.s.id));
+  // The one line over the keys (docs/design-v2-ui.md 十四): a fight going on, else the first to-do.
+  if (!fights.length) return <>{otherwise}</>;
   return (
     <>
-      {skip.size < view.squads.length ? <ActivityLine skip={skip} /> : null}
       {fights.map(({ s, i, live }) => {
         const { tile, report, entry } = live!;
         const log = report.log;
@@ -714,96 +772,156 @@ function FsSide({ units, actor, target }: { units: SnapUnit[]; actor?: string; t
   );
 }
 
-/** One line for what the squads are doing; a tap opens the squads. `skip`: squads shown as a fight strip instead. */
-function ActivityLine({ skip }: { skip: Set<number> }) {
-  const { view, now, goTab } = useCtx();
-  // Only while there is something to watch: a squad out, down, or badly hurt. An idle, healthy squad takes no room.
-  const busy = view.squads.some((s) => {
-    if (skip.has(s.id)) return false;
-    const ms = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as View['operatives'];
-    if (!ms.length) return false;
-    const hp = ms.reduce((x, m) => x + m.health.hp, 0);
-    const max = ms.reduce((x, m) => x + m.health.max, 0);
-    return !!s.running || ms.every((m) => m.health.down) || hp * 2 < max;
-  });
-  if (!busy) return null;
+/** Under the 队伍 key: a thin bar for each squad with people in it, its trip so far while out
+ *  (the squad's colour), else its health (green, amber, red). Replaces the squads' line over the
+ *  keys (docs/design-v2-ui.md 十四). */
+function SquadBars() {
+  const { view, now } = useCtx();
+  const bars = view.squads
+    .map((s, i) => {
+      const ms = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as View['operatives'];
+      if (!ms.length) return null;
+      const trip = s.running;
+      const hp = ms.reduce((x, m) => x + (m.health.down ? 0 : m.health.hp), 0);
+      const max = ms.reduce((x, m) => x + m.health.max, 0);
+      const pct = trip ? Math.min(100, Math.max(0, ((now - trip.start) * 100) / Math.max(1, trip.end - trip.start))) : (hp * 100) / Math.max(1, max);
+      const tone = trip ? 'out' : pct < 30 ? 'bad' : pct < 60 ? 'warn' : 'good';
+      return (
+        <i key={s.id} className={'nav-bar ' + tone} style={{ ['--squad' as string]: SQUAD_HEX[i % SQUAD_HEX.length] }}>
+          <i style={{ width: `${Math.round(pct)}%` }} />
+        </i>
+      );
+    })
+    .filter(Boolean);
+  return bars.length ? (
+    <span className="nav-bars" aria-hidden>
+      {bars}
+    </span>
+  ) : null;
+}
+
+/** One to-do as a row: tap does it; a pin flies to its tile when it has matters there. */
+function TodoRow({ x, flash }: { x: Todo; flash?: boolean }) {
+  const { view, flyToTile, matterTile, setMatterTile } = useCtx();
+  const mt = x.matterTile !== undefined && (view.tiles[x.matterTile]?.matters?.length ?? 0) > 0 ? x.matterTile : undefined;
   return (
-    <button className="line activity" onClick={() => goTab('squads')}>
-      <Icon id="chevron-right" className="faint" />
-      {view.squads.map((s, i) => {
-        const members = s.members.map((id) => view.operatives.find((o) => o.id === id)).filter(Boolean) as View['operatives'];
-        if (!members.length || skip.has(s.id)) return null;
-        const trip = s.running;
-        const hp = members.reduce((a, m) => a + m.health.hp, 0);
-        const max = members.reduce((a, m) => a + m.health.max, 0);
-        const say = trip
-          ? trip.end - now <= 0
-            ? t('shell.act.back')
-            : trip.results.length
-              ? tn('shell.act.out', {
-                  tiles: trip.results.map((r, idx) => (
-                    <span key={r.tile}>
-                      {idx > 0 ? t('panels.sep.list') : null}
-                      <TileLink r={r.tile_ref} tile={r.tile} />
-                    </span>
-                  )),
-                  left: fmtIn(trip.end - now),
-                })
-              : t('shell.act.out', { tiles: t('shell.act.patrol'), left: fmtIn(trip.end - now) })
-          : members.every((m) => m.health.down)
-            ? t('shell.act.down')
-            : t('shell.act.idle');
-        const low = hp * 2 < max;
-        return (
-          <span key={s.id} className="act-seg">
-            <b style={{ color: SQUAD_HEX[i % SQUAD_HEX.length] }}>{s.ref.name}</b>
-            <span className={trip ? '' : 'muted'}>{say}</span>
-            <span className={'mini-hp' + (low ? ' low' : '')} title={t('shell.act.hp', { hp, max })}>
-              <i style={{ width: `${Math.round((hp * 100) / Math.max(1, max))}%` }} />
-            </span>
-          </span>
-        );
-      })}
-    </button>
+    <div data-todo-key={x.key} className={'todo-row' + (flash ? ' flash' : '')}>
+      <button className={'todo ' + x.tone + (x.level ? ' lv-' + x.level : '')} {...softDisabled(x.disabled, x.go)} title={x.title}>
+        <Icon id={x.icon} size={16} />
+        <span className="ellipsis grow">{x.label}</span>
+        {x.cost}
+      </button>
+      {mt !== undefined ? (
+        <button
+          type="button"
+          className={'todo-pin' + (matterTile === mt ? ' on' : '')}
+          data-todo-map={mt}
+          aria-label={t('shell.todo.on_map')}
+          title={t('shell.todo.on_map')}
+          onClick={() => {
+            flyToTile(mt);
+            setMatterTile(mt);
+          }}
+        >
+          <Icon id="map" size={16} />
+        </button>
+      ) : null}
+    </div>
   );
 }
 
-/** One line for what to do next: the most urgent thing, with the rest one tap away. Without anything
- *  to do it carries the latest hint, so the two never stack up. */
-function TodoLine({
-  todos,
-  all,
-  setAll,
-  flashKey,
-}: {
-  todos: Todo[];
-  all: boolean;
-  setAll: (fn: boolean | ((prev: boolean) => boolean)) => void;
-  flashKey: string | null;
-}) {
-  const { view, now, flyToTile, matterTile, setMatterTile } = useCtx();
-  const [folded, setFolded] = useState(hintFolded);
-  // A hint that comes while the line is folded keeps its "new" tag (and the line) until the player
-  // unfolds it: they may not be looking when it comes. Unfolded, the tag only lights up for a while.
-  const [unseen, setUnseen] = useState<string | null>(null);
-  const fold = (next: boolean) => {
-    saveHintFolded(next);
-    setFolded(next);
-    if (!next) setUnseen(null);
-  };
+/** The top bar's to-do key: how many, red when something is lost if left; a tap opens the list. */
+function TodoPill() {
+  const wide = useWide();
+  const todos = useScreenTodos();
+  const pop = useTodoPop();
+  const key = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const open = pop.open && todos.length > 0 && !wide;
+  useLayer(open, 'popover', () => setTodoPop({ open: false }), () => [key.current, box.current]);
+  // 宽屏上待办整张单在右栏的概况页里
+  if (!todos.length || wide) return null;
+  const red = todos.some((x) => x.level === 'red');
+  return (
+    <>
+      <button
+        ref={key}
+        className={'pill round todo-pill' + (red ? ' red' : '')}
+        onClick={() => setTodoPop({ open: !pop.open })}
+        aria-expanded={open}
+        aria-label={t('shell.todo.list', { n: todos.length })}
+        title={t('shell.todo.list', { n: todos.length })}
+      >
+        <Icon id="warn" size={16} />
+        <span className="num">{todos.length}</span>
+      </button>
+      {open ? (
+        <div ref={box} className="menu-pop todo-pop" data-layer="popover">
+          {todos.map((x) => (
+            <TodoRow key={x.key} x={x} flash={pop.flash === x.key} />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** 任务卡 (docs/design-v2-ui.md 十四): under the top bar, the goal and the latest hint. One line
+ *  each; a new hint unfolds by itself for a few seconds, then folds back to one line and keeps its
+ *  "new" tag until the player has opened it. A tap opens or folds it; a press elsewhere folds it. */
+/** 目标一行：现在该做什么。有格子时点这一行就把地图移过去（手机上这一行在顶栏第二行、键的左边）。 */
+export function GoalLine({ bar }: { bar?: boolean }) {
+  const { view, flyToTile } = useCtx();
+  const goal = view.chapter_end ? null : view.goal;
+  if (!goal) return null;
+  const tile = goal.tile;
+  return (
+    // The goal stays: what to do now. Stuck too long, it points at its tile.
+    <div
+      className={'line goal' + (goal.stalled ? ' stalled' : '') + (bar ? ' goal-pill' : '') + (tile !== undefined ? ' goes' : '')}
+      role="status"
+      data-goal
+      title={tile !== undefined ? t('shell.goal.on_map') : undefined}
+      onClick={tile !== undefined ? (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        flyToTile(tile);
+      } : undefined}
+    >
+      <span className="hint-tag">{t('shell.goal.tag')}</span>
+      <span className="hint-text grow">
+        <Said text={goal.text} segs={goal.text_segs} />
+      </span>
+    </div>
+  );
+}
+
+export function TaskCard({ inline, noGoal }: { inline?: boolean; noGoal?: boolean }) {
+  const { view, now } = useCtx();
   const [last, setLast] = useState(view.hint ?? null);
   useEffect(() => {
     if (view.hint) setLast(view.hint);
   }, [view.hint?.t, view.hint?.text]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (todos.length < 2) setAll(false);
-  }, [todos.length, setAll]);
   const hint = view.chapter_end ? null : (view.hint ?? last);
   const hintKey = hint ? `${hint.t}:${hint.text}` : null;
+  const [folded, setOpen] = useState(false);
+  // 宽屏的概况页里整段显示，不折
+  const open = inline || folded;
+  const [unseen, setUnseen] = useState<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // A hint that just came: shown in full for a moment, and "new" until opened by hand.
   useEffect(() => {
-    if (folded && hint && now - hint.t < HINT_FRESH_SECS) setUnseen(hintKey);
+    if (!hint || now - hint.t >= HINT_FRESH_SECS || inline) return;
+    setUnseen(hintKey);
+    setOpen(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setOpen(false), HINT_SHOW_MS);
   }, [hintKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fresh = !!hint && (now - hint.t < HINT_FRESH_SECS || (folded && unseen === hintKey));
+  const toggle = () => {
+    window.clearTimeout(timer.current);
+    if (!open) setUnseen(null);
+    setOpen((o) => !o);
+  };
   // Hints that come together while the page is open wait in line: one at a time, oldest first,
   // the player steps to the next (the last one is the hint the view names). What was already
   // there when the page opened (a save, a scene) is not queued.
@@ -817,70 +935,24 @@ function TodoLine({
     // The last one left is the current hint: nothing waits behind it any more.
     if (pending.length === 1) seen.current!.add(pending[0].id);
   });
-  const row = (x: Todo) => {
-    const mt = x.matterTile !== undefined && (view.tiles[x.matterTile]?.matters?.length ?? 0) > 0 ? x.matterTile : undefined;
-    return (
-      <div key={x.key} data-todo-key={x.key} className={'todo-row' + (flashKey === x.key ? ' flash' : '')}>
-        <button className={'todo ' + x.tone + (x.level ? ' lv-' + x.level : '')} {...softDisabled(x.disabled, x.go)} title={x.title}>
-          <Icon id={x.icon} size={16} />
-          <span className="ellipsis grow">{x.label}</span>
-          {x.cost}
-        </button>
-        {mt !== undefined ? (
-          <button
-            type="button"
-            className={'todo-pin' + (matterTile === mt ? ' on' : '')}
-            data-todo-map={mt}
-            aria-label={t('shell.todo.on_map')}
-            title={t('shell.todo.on_map')}
-            onClick={() => {
-              flyToTile(mt);
-              setMatterTile(mt);
-            }}
-          >
-            <Icon id="map" size={16} />
-          </button>
-        ) : null}
-      </div>
-    );
-  };
-  const first = todos[0];
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(folded && !inline && !!hint, 'popover', () => {
+    window.clearTimeout(timer.current);
+    setOpen(false);
+  }, () => [box.current]);
   const goal = view.chapter_end ? null : view.goal;
+  if ((noGoal || !goal) && !hint) return null;
+  const fresh = !!hint && (unseen === hintKey || now - hint.t < HINT_FRESH_SECS);
   return (
-    <>
-      {goal ? (
-        // The goal stays: one line, what to do now. Stuck too long, it points at its tile.
-        <div className={'line goal' + (goal.stalled ? ' stalled' : '')} role="status" data-goal>
-          <span className="hint-tag">{t('shell.goal.tag')}</span>
-          <span className="hint-text grow">
-            <Said text={goal.text} segs={goal.text_segs} />
-          </span>
-          {goal.tile !== undefined ? (
-            <button
-              type="button"
-              className="todo-pin"
-              aria-label={t('shell.goal.on_map')}
-              title={t('shell.goal.on_map')}
-              onClick={() => flyToTile(goal.tile!)}
-            >
-              <Icon id="map" size={16} />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {hint && (fresh || !first || view.pace) ? (
-        // Folded, it stays folded when a new hint comes (only the tag says so); a tap on it unfolds.
-        <div
-          key={hintKey!}
-          className={'line hint' + (fresh ? ' fresh' : '') + (folded ? ' folded' : '')}
-          role="status"
-          onClick={folded ? () => fold(false) : undefined}
-        >
+    <div ref={box} className={'task-card' + (open ? ' open' : '') + (inline ? ' inline' : '')} data-layer={inline ? undefined : 'bar'}>
+      {goal && !noGoal ? <GoalLine /> : null}
+      {hint ? (
+        <div key={hintKey!} className={'line hint' + (fresh ? ' fresh' : '') + (open ? '' : ' folded')} role="status" onClick={open ? undefined : toggle}>
           <span className="hint-tag">{fresh ? t('panels.hint.new') : t('panels.hint.tag')}</span>
           <span className="hint-text">
             <Said text={shown!.text} segs={shown!.text_segs} />
           </span>
-          {queued && !folded ? (
+          {queued && open ? (
             <button
               type="button"
               className="link-btn hint-next"
@@ -894,35 +966,68 @@ function TodoLine({
               {t('shell.hint.next', { n: pending.length - 1 })}
             </button>
           ) : null}
+          {inline ? null : (
           <button
             className="hint-fold"
             onClick={(e) => {
               e.stopPropagation();
-              fold(!folded);
+              toggle();
             }}
-            aria-expanded={!folded}
-            aria-label={folded ? t('panels.hint.unfold') : t('panels.hint.fold')}
-            title={folded ? t('panels.hint.unfold') : t('panels.hint.fold')}
+            aria-expanded={open}
+            aria-label={open ? t('panels.hint.fold') : t('panels.hint.unfold')}
+            title={open ? t('panels.hint.fold') : t('panels.hint.unfold')}
           >
-            <Icon id="chevron-right" size={16} className={'hint-chev' + (folded ? '' : ' down')} />
+            <Icon id="chevron-right" size={16} className={'hint-chev' + (open ? ' down' : '')} />
           </button>
+          )}
         </div>
       ) : null}
-      {first ? (
-        <div className={'line todos' + (all ? ' open' : '')}>
-          {all ? <div className="todo-list">{todos.slice(1).map(row)}</div> : null}
-          <div className={'todo-first' + (first.level ? ' lv-' + first.level : '')}>
-            <span className="dot" aria-hidden />
-            {row(first)}
-            {todos.length > 1 ? (
-              <button className="todo-more" onClick={() => setAll((a) => !a)} aria-expanded={all}>
-                {all ? t('shell.todo.less') : t('now.more', { n: todos.length - 1 })}
-              </button>
-            ) : null}
-          </div>
+    </div>
+  );
+}
+
+/** 概况页（桌面右栏的默认页，docs/design-v2-ui.md 十四）：任务卡整段、打仗的战况条、每队一行、
+ *  整张待办单。 */
+export function Overview() {
+  const todos = useScreenTodos();
+  const pop = useTodoPop();
+  return (
+    <div className="overview">
+      <TaskCard inline />
+      <SquadLines otherwise={null} />
+      <SquadBriefs />
+      {todos.length ? (
+        <div className="overview-todos">
+          <h3 className="overview-head">{t('shell.todo.list', { n: todos.length })}</h3>
+          {todos.map((x) => (
+            <TodoRow key={x.key} x={x} flash={pop.flash === x.key} />
+          ))}
         </div>
       ) : null}
-    </>
+    </div>
+  );
+}
+
+/** 宽屏右栏顶上的页签：同一排导航键，换个地方摆。 */
+export function ColumnNav({ items, current, onGo, badge }: { items: NavItem[]; current: NavId; onGo: (id: NavId) => void; badge: (id: NavId) => ReactNode }) {
+  return (
+    <div className="column-nav" data-layer="bar">
+      <NavKeys items={items} current={current} onGo={onGo} badge={badge} bars={<SquadBars />} />
+    </div>
+  );
+}
+
+/** Over the keys: the most urgent to-do, one line (the rest are in the top bar's list). */
+function TodoLine({ todos }: { todos: Todo[] }) {
+  const first = todos[0];
+  if (!first) return null;
+  return (
+    <div className="line todos">
+      <div className={'todo-first' + (first.level ? ' lv-' + first.level : '')}>
+        <span className="dot" aria-hidden />
+        <TodoRow x={first} />
+      </div>
+    </div>
   );
 }
 
@@ -1085,7 +1190,7 @@ const LONG_PRESS_MS = 420;
 
 /** The nav keys: four square keys (the open one in seal red, the rest bone). A tap goes there, a
  *  long press opens a peek of that page above the keys without leaving the map. */
-function NavKeys({ items, current, onGo, badge }: { items: NavItem[]; current: NavId; onGo: (id: NavId) => void; badge: (id: NavId) => ReactNode }) {
+function NavKeys({ items, current, onGo, badge, bars }: { items: NavItem[]; current: NavId; onGo: (id: NavId) => void; badge: (id: NavId) => ReactNode; bars: ReactNode }) {
   const [peek, setPeek] = useState<NavId | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const held = useRef(false);
@@ -1142,6 +1247,7 @@ function NavKeys({ items, current, onGo, badge }: { items: NavItem[]; current: N
           >
             <Icon id={x.icon} size={16} />
             <span className="nav-name">{x.name}</span>
+            {x.id === 'squads' ? bars : null}
             {badge(x.id)}
           </button>
         ))}
@@ -1319,21 +1425,18 @@ export function Dock({
   onGo,
   badge,
   routeEditor,
+  wide,
 }: {
   items: NavItem[];
   current: NavId;
   onGo: (id: NavId) => void;
   badge: (id: NavId) => ReactNode;
   routeEditor: ReactNode;
+  /** 宽屏：摆在右栏底部，没有导航键（在右栏顶上），也没有那一行（在概况页里）。 */
+  wide?: boolean;
 }) {
   const { selectedTile, selectTile, view, plan, matterTile, setMatterTile } = useCtx();
-  const every = useTodos();
-  const blocks = useBlocks();
-  const todos = view.pace ? every : blocks;
-  const [allTodos, setAllTodos] = useState(false);
-  const [flashKey, setFlashKey] = useState<string | null>(null);
-  const flashTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
+  const todos = useScreenTodos();
 
   const [more, setMore] = useState(false);
   const wantMore = useRef<number | null>(null);
@@ -1358,15 +1461,9 @@ export function Dock({
   useLayer(sheet, 'popover', () => setMore(false), () => [play.current]);
   const matterOpen = matterTile !== null && !plan && !lens && !sheet && !!view.tiles[matterTile]?.matters?.length;
 
-  const locateTodo = (key: string) => {
+  const showTodo = (key: string) => {
     setMatterTile(null);
-    if (todos.findIndex((x) => x.key === key) > 0) setAllTodos(true);
-    setFlashKey(key);
-    window.clearTimeout(flashTimer.current);
-    flashTimer.current = window.setTimeout(() => setFlashKey((cur) => (cur === key ? null : cur)), 2000);
-    requestAnimationFrame(() => {
-      document.querySelector(`[data-todo-key="${key}"]`)?.scrollIntoView({ block: 'nearest' });
-    });
+    locateTodo(key);
   };
   const openTilePanel = (tileIdx: number) => {
     if (selectedTile === tileIdx) setMore(true);
@@ -1380,7 +1477,7 @@ export function Dock({
     <div className="dock" data-layer="bar">
       <div className="dock-play" ref={play}>
         {matterOpen && matterTile !== null ? (
-          <MatterPopover tileIdx={matterTile} todos={todos} onLocateTodo={locateTodo} onOpenTilePanel={openTilePanel} />
+          <MatterPopover tileIdx={matterTile} todos={todos} onLocateTodo={showTodo} onOpenTilePanel={openTilePanel} />
         ) : null}
         {sheet ? (
           <div className="more-sheet" data-layer="popover">
@@ -1389,8 +1486,8 @@ export function Dock({
         ) : null}
         {/* the tile's panel open: it takes the room the lines above the bar had */}
         {plan || lens || sheet ? null : <ChapterEndLine />}
-        {plan || lens || sheet ? null : <SquadLines />}
-        {plan || lens || sheet ? null : <TodoLine todos={todos} all={allTodos} setAll={setAllTodos} flashKey={flashKey} />}
+        {/* one line over the keys: a fight going on, else the most urgent to-do; a selected tile's bar takes it */}
+        {plan || lens || sheet || tile !== null || wide ? null : <SquadLines otherwise={<TodoLine todos={todos} />} />}
         {routeEditor ?? (
           <ActionBar
             more={more}
@@ -1402,7 +1499,7 @@ export function Dock({
           />
         )}
       </div>
-      <NavKeys items={items} current={current} onGo={onGo} badge={badge} />
+      {wide ? null : <NavKeys items={items} current={current} onGo={onGo} badge={badge} bars={<SquadBars />} />}
     </div>
   );
 }

@@ -108,6 +108,7 @@
   "err.heal.full": "这名队员是满血",
   "err.heal.not_more": "目标血量不比现在高",
   "err.heal.no_medicine": "药品不够，一点也治不了",
+  "err.heal.none_hurt": "没有在家的伤员要治",
   "err.med_line.bad": "用药线的百分比超出范围，或者保留线是负数",
   "err.not_suppressed": "还没镇压",
   "err.queued": "还在排队",

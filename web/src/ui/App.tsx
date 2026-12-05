@@ -14,12 +14,12 @@ import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
-import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel, TideStrip } from './Panels';
+import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel } from './Panels';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
-import { Dock, Pills, type NavId } from './Shell';
-import { PickSheet, RosterPanel, SquadsPanel } from './Team';
+import { ColumnNav, Dock, Overview, Pills, TaskCard, useWide, type NavId } from './Shell';
+import { PickSheet, TeamPage } from './Team';
 import { cardRef, RefChip, Said, TermSheet, useGlossary } from './Term';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
@@ -427,8 +427,10 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   // 营造 (buildings, districts) and 总部 (research, the HQ). A key goes to its group's open tab, or
   // its first; a group with two tabs shows them as tabs at the top of its sheet.
   const groupOf = (x: NavId) => NAV_GROUPS.find((g) => g.tabs.includes(x as Lower));
+  // 宽屏（右栏常驻）上“地图”键变成右栏的“概况”页签：地图一直在左边。
+  const wide = useWide();
   const nav: NavItem[] = [
-    { id: 'map', name: t('app.tab.map'), icon: 'map', tabs: ['map'] },
+    wide ? { id: 'map', name: t('app.tab.overview'), icon: 'report', tabs: ['map'] } : { id: 'map', name: t('app.tab.map'), icon: 'map', tabs: ['map'] },
     { id: 'squads', name: t('app.tab.team'), icon: 'squad', tabs: ['squads', 'roster'] },
     ...NAV_GROUPS.flatMap((g) => {
       const tabs = lowers.filter((x) => g.tabs.includes(x.id)).map((x) => x.id);
@@ -437,6 +439,10 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
       return [{ id, name: tabs.length > 1 ? t(g.name) : lowers.find((x) => x.id === id)!.name, icon: g.icon, tabs }];
     }),
   ];
+  const goNav = (id: NavId) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab));
+  const dock = (
+    <Dock wide={wide} items={nav} current={current} onGo={goNav} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />
+  );
   const groupTabs = mv === 'lower' ? lowers.filter((x) => groupOf(lowerTab)?.tabs.includes(x.id)) : [];
   return (
     <GameCtx.Provider value={ctx}>
@@ -450,26 +456,30 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               {/* another game loaded in place (a scene, an imported save) starts the gauges and
                   the map afresh: no gains counted from the old game, the map on its own ground */}
               <Pills key={`pills:${gameOf(view)}`} onGoal={() => goTab('hq')} />
+              {wide ? null : <TaskCard key={`task:${gameOf(view)}`} noGoal />}
               <Board key={`board:${gameOf(view)}`} />
               {/* The lit key again: back to the map; from a page under it, to its list. */}
-              <Dock items={nav} current={current} onGo={(id) => (id === 'map' || (!pages.length && nav.find((x) => x.id === id)?.tabs.includes(current)) ? toMap() : goTab(id as WorkTab))} badge={(x) => navBadge(nav, x, badge)} routeEditor={plan ? <PlanBar /> : placing ? <PlaceBanner /> : districtLens ? <LensBar /> : null} />
+              {wide ? null : dock}
             </div>
             <div className="work" data-layer="bar">
-              {/* Phones: this column is a sheet over the map; its head closes it. */}
-              <div className="sheet-head">
-                <h2>{pages.length ? '' : tabName}</h2>
-                <button className="btn ghost small" onClick={toMap} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
-                  <Icon id="close" size={16} />
-                </button>
-              </div>
+              {/* Phones: this column is a sheet over the map; its head closes it. Wide screens: the
+                  column stays, with the keys as tabs at its top (docs/design-v2-ui.md 十四). */}
+              {wide ? (
+                <ColumnNav items={nav} current={current} onGo={goNav} badge={(x) => navBadge(nav, x, badge)} />
+              ) : (
+                <div className="sheet-head">
+                  <h2>{pages.length ? '' : tabName}</h2>
+                  <button className="btn ghost small" onClick={toMap} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
+                    <Icon id="close" size={16} />
+                  </button>
+                </div>
+              )}
               <div className="work-body" ref={workRef}>
+                {wide && mobileView === 'map' && !pages.length ? <Overview key={`overview:${gameOf(view)}`} /> : null}
                 {pages.length === 0 ? (
                   <>
                     <div className="pane squads-pane">
-                      <SquadsPanel />
-                      {rosterShown(view) ? <RosterPanel /> : null}
-                      {/* The surge forecast sits with the squads, leaving the map its height. */}
-                      {view.threat ? <TideStrip /> : null}
+                      <TeamPage roster={rosterShown(view)} />
                     </div>
                     <div className="lower">
                       <div className="work-tabs" role="tablist" hidden={groupTabs.length < 2}>
@@ -493,6 +503,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                   </div>
                 ))}
               </div>
+              {wide ? dock : null}
             </div>
           </div>
         )}

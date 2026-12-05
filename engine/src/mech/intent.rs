@@ -170,6 +170,13 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hp: Option<i32>,
     },
+    /// 一键治疗: heal everyone hurt and at home (only squad `squad`'s when given), the downed first,
+    /// then the lowest share of HP, each to full or as far as the medicine goes
+    /// (`mech::medic::heal_all`).
+    HealAll {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        squad: Option<u32>,
+    },
     /// 用药线: switch the rule and set its two lines (heal below `below_pct` of max HP, keep at
     /// least `reserve` medicine).
     SetMedLine {
@@ -292,7 +299,7 @@ impl Command {
             Command::ClaimTask { .. } => Some(System::Tasks),
             Command::Upgrade { .. } => Some(System::Armory),
             Command::Collapse | Command::Carry { .. } => Some(System::Collapse),
-            Command::Heal { .. } => Some(System::Medicine),
+            Command::Heal { .. } | Command::HealAll { .. } => Some(System::Medicine),
             Command::SetMedLine { .. } => Some(System::MedLine),
         }
     }

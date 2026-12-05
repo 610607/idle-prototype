@@ -67,7 +67,7 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("Claimed", &["unlocks::played"]),
     ("Built", &["unlocks::played"]),
     ("Hired", &["unlocks::played"]),
-    ("Healed", &["unlocks::played"]),
+    ("Healed", &["medic::heal_all", "unlocks::played"]),
     ("Equipped", &["unlocks::played"]),
     ("Rearranged", &["unlocks::played"]),
     ("AutoLaidOut", &["unlocks::played"]),

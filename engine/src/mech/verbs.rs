@@ -151,6 +151,126 @@ impl<'a> Cx<'a> {
     }
 }
 
+/// `add` 挂标签在各个场合能对谁（`to`）。表外的什么也不做（第 2 步把它收成读内容时的检查）。
+const STACKS_TO: &[(Mode, &[Rel])] = &[
+    (Mode::Support, &[Rel::Own, Rel::Main]),
+    (Mode::Attack, &[Rel::Main, Rel::Own, Rel::AllFoes]),
+    (Mode::React, &[Rel::Own, Rel::Attacker, Rel::Main]),
+    (Mode::Row, &[Rel::Main, Rel::OtherFoes]),
+    (Mode::Enter, &[Rel::Own, Rel::Main]),
+    (Mode::Rule, &[Rel::Own, Rel::Main]),
+    (Mode::OnHit, &[Rel::Main]),
+];
+
+/// `add` 别的量：反应点（被挂上标签时，给自己）。
+const PP_TO: &[(Mode, &[Rel])] = &[(Mode::Tagged, &[Rel::Own, Rel::Main])];
+/// 护盾：主动技能和反应给主对象；自己的规则、入场给自己（持有者就是主对象）。
+const SHIELD_TO: &[(Mode, &[Rel])] = &[
+    (Mode::Support, &[Rel::Main]),
+    (Mode::React, &[Rel::Main]),
+    (Mode::Rule, &[Rel::Own, Rel::Main]),
+    (Mode::Enter, &[Rel::Own, Rel::Main]),
+];
+/// 血量：进攻时付血（自己）。
+const HP_TO: &[(Mode, &[Rel])] = &[(Mode::Attack, &[Rel::Own])];
+/// 防御：反应表削主对象的防。
+const DEF_TO: &[(Mode, &[Rel])] = &[(Mode::Row, &[Rel::Main])];
+/// 镇守度：一场一个数，不看对象（接地时）。
+const WARDEN_TO: &[(Mode, &[Rel])] = &[(Mode::Consumed, &[Rel::Own, Rel::Main])];
+
+/// `hurt`：反应表伤主对象或对方全体；护盾破裂时反伤攻击者。
+const HURT_TO: &[(Mode, &[Rel])] = &[
+    (Mode::Row, &[Rel::Main, Rel::AllFoes]),
+    (Mode::ShieldBroken, &[Rel::Attacker]),
+];
+/// `heal`：主动技能和反应治自己或主对象；反应表治本方全体；守城修补治主对象（每打完一波，
+/// 对每个还站着的守军各做一次，所以内容里写的“本方全体”也是一个一个治的）。
+const HEAL_TO: &[(Mode, &[Rel])] = &[
+    (Mode::Support, &[Rel::Own, Rel::Main]),
+    (Mode::React, &[Rel::Own, Rel::Main]),
+    (Mode::Row, &[Rel::AllAllies]),
+    (Mode::Mend, &[Rel::Main, Rel::Own, Rel::AllAllies]),
+];
+/// `emit`：发在自己、攻击者或主对象身上。
+const EMIT_TO: &[(Mode, &[Rel])] = &[
+    (Mode::Attack, &[Rel::Own, Rel::Attacker, Rel::Main]),
+    (Mode::React, &[Rel::Own, Rel::Attacker, Rel::Main]),
+    (Mode::Row, &[Rel::Own, Rel::Attacker, Rel::Main]),
+];
+
+/// 一步在一个场合里做不做事。场合改变一步意思的地方都在这张表和上面几张 `…_TO` 里：表外的
+/// 组合什么也不做（`tests` 里查内容不写这样的步）。
+pub(super) fn acts(mode: Mode, o: &Then) -> bool {
+    use Mode::*;
+    match o {
+        Then::Add { q, to, .. } => {
+            let table = match q {
+                Qty::Stacks => STACKS_TO,
+                Qty::Pp => PP_TO,
+                Qty::Shield => SHIELD_TO,
+                Qty::Hp => HP_TO,
+                Qty::Def => DEF_TO,
+                Qty::Warden => WARDEN_TO,
+                _ => return false,
+            };
+            mode.reaches(*to, table)
+        }
+        Then::Set { .. } => matches!(mode, Row | Mend | Rule),
+        Then::Convert { .. } => mode == Transmute,
+        Then::Hurt { to, .. } => mode.reaches(*to, HURT_TO),
+        Then::Heal { to, .. } => mode.reaches(*to, HEAL_TO),
+        Then::Emit { to, .. } => mode.reaches(*to, EMIT_TO),
+        Then::Transfer { .. } => true,
+        Then::Damage { .. } | Then::Spread { .. } | Then::Amplify { .. } => {
+            matches!(mode, Attack) || (matches!(o, Then::Damage { .. }) && mode == React)
+        }
+        Then::Guard {} => mode == React,
+        Then::ExtraAction {} => matches!(mode, Row | Resonance),
+        Then::Interrupt {} | Then::Echo {} => mode == Row,
+        Then::Modify(_) | Then::Switch(_) | Then::Leave { .. } | Then::Swap {} => false,
+    }
+}
+
+impl Mode {
+    /// 这个场合里，一步能不能对 `to` 做（按动词的表）。
+    fn reaches(self, to: Rel, table: &[(Mode, &[Rel])]) -> bool {
+        table.iter().any(|(m, tos)| *m == self && tos.contains(&to))
+    }
+
+    /// 这个场合里挂标签记在哪一行日志下面（起因、层级），自己的日志记不记。
+    fn tag_at(self, cx: &Cx) -> (Option<u32>, u8, bool) {
+        match self {
+            Mode::Support | Mode::Attack | Mode::OnHit => (cx.cause, 1, true),
+            Mode::React => (cx.cause, cx.depth + 1, true),
+            Mode::Enter => (None, 0, false),
+            _ => (cx.cause, cx.depth, false),
+        }
+    }
+}
+
+impl Battle<'_> {
+    /// 只对一个人的一步的对象（表里只放了单个对象的 `to`）。
+    fn one(&self, cx: &Cx, to: Rel) -> usize {
+        self.whom(cx, to)[0]
+    }
+
+    /// 一步的对象：按 `to` 从句式的持有者、主对象、事件的起因数，和场合无关。
+    fn whom(&self, cx: &Cx, to: Rel) -> Vec<usize> {
+        let (a, t) = (cx.actor, cx.main);
+        match to {
+            Rel::Main => vec![t],
+            Rel::Own => vec![a],
+            Rel::Attacker => cx.by.into_iter().collect(),
+            Rel::AllFoes => self.living(self.units[a].side.other()).collect(),
+            Rel::OtherFoes => self
+                .living(self.units[t].side)
+                .filter(|o| *o != t)
+                .collect(),
+            Rel::AllAllies => self.living(self.units[a].side).collect(),
+        }
+    }
+}
+
 type Run = for<'a, 'c> fn(&mut Battle<'a>, &mut Cx<'c>, &Then);
 
 /// 执行函数的表，下标和 `data::verb::VERBS` 一样（None：不在战斗里执行）。
@@ -178,7 +298,16 @@ const RUN: [Option<Run>; VERBS.len()] = [
 impl<'a> Battle<'a> {
     /// 按顺序做一串步。
     pub(super) fn perform(&mut self, cx: &mut Cx, steps: &[Then]) {
-        crate::rules::verb::perform(steps, &RUN, |run: Run, o| run(self, cx, o));
+        if super::audit::on() {
+            let mode = cx.mode;
+            crate::rules::verb::perform(steps, &RUN, |run: Run, o| {
+                super::audit::enter(self);
+                run(self, cx, o);
+                super::audit::leave(self, mode, o);
+            });
+        } else {
+            crate::rules::verb::perform(steps, &RUN, |run: Run, o| run(self, cx, o));
+        }
     }
 
     /// 发事件的地方要自己合成的那几处：听到的句式里某种步，连同来源（按听的顺序）。
@@ -239,8 +368,8 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
     };
     match q {
         Qty::Stacks => add_stacks(b, cx, tag.expect("checked on load"), *n, *to),
-        Qty::Pp if cx.mode == Mode::Tagged => {
-            let u = cx.actor;
+        Qty::Pp if cx.mode.reaches(*to, PP_TO) => {
+            let u = b.one(cx, *to);
             b.units[u].pp += n;
             if cx.log && b.rec() {
                 let src = cx.src();
@@ -264,8 +393,11 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
                 );
             }
         }
-        Qty::Shield if matches!(cx.mode, Mode::Support | Mode::React) => {
-            let (a, t) = (cx.actor, cx.main);
+        Qty::Shield
+            if matches!(cx.mode, Mode::Support | Mode::React)
+                && cx.mode.reaches(*to, SHIELD_TO) =>
+        {
+            let (a, t) = (cx.actor, b.one(cx, *to));
             let amt = share(b, cx, of.expect("checked on load"), *bp, t, 1) as i32;
             let s = b.give_shield(a, t, amt);
             if cx.mode == Mode::Support {
@@ -277,8 +409,8 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
             }
         }
         // 自己的规则结的护盾。
-        Qty::Shield if cx.mode == Mode::Rule => {
-            let t = cx.main;
+        Qty::Shield if cx.mode == Mode::Rule && cx.mode.reaches(*to, SHIELD_TO) => {
+            let t = b.one(cx, *to);
             let amt = share(b, cx, of.expect("checked on load"), *bp, t, 1) as i32;
             let s = b.give_shield(cx.actor, t, amt);
             if s > 0 {
@@ -286,14 +418,14 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
             }
         }
         // 入场时带的护盾（像开场的标签一样不记日志）。
-        Qty::Shield if cx.mode == Mode::Enter => {
-            let t = cx.main;
+        Qty::Shield if cx.mode == Mode::Enter && cx.mode.reaches(*to, SHIELD_TO) => {
+            let t = b.one(cx, *to);
             let amt = share(b, cx, of.expect("checked on load"), *bp, t, 1) as i32;
             b.give_shield(cx.actor, t, amt);
         }
         // Paying with blood: straight off the HP, past any shield, never below 1.
-        Qty::Hp if cx.mode == Mode::Attack && *to == Rel::Own => {
-            let a = cx.actor;
+        Qty::Hp if cx.mode.reaches(*to, HP_TO) => {
+            let a = b.one(cx, *to);
             let k = (b.units[a].max_hp as i64 * bp.abs() as i64 / 10_000).max(1) as i32;
             let k = if *bp < 0 || *n < 0 { -k } else { k };
             b.units[a].hp = (b.units[a].hp + k).clamp(1, b.units[a].max_hp.max(1));
@@ -302,8 +434,8 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
             }
         }
         // 削防: the defence drops for the rest of the fight, never below zero.
-        Qty::Def if cx.mode == Mode::Row && *to == Rel::Main => {
-            let t = cx.main;
+        Qty::Def if cx.mode.reaches(*to, DEF_TO) => {
+            let t = b.one(cx, *to);
             let before = b.units[t].def;
             let k = share(
                 b,
@@ -321,7 +453,7 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
             ));
         }
         // Wardenship under a defence: so much per stack the event counts.
-        Qty::Warden if cx.mode == Mode::Consumed => {
+        Qty::Warden if cx.mode.reaches(*to, WARDEN_TO) => {
             let gain = (*n as i64 * times(b, cx, *per)) as i32;
             if gain <= 0 {
                 return;
@@ -353,109 +485,59 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
 }
 
 fn add_stacks(b: &mut Battle, cx: &mut Cx, tag: Tag, n: i32, to: Rel) {
-    let (a, t) = (cx.actor, cx.main);
-    match cx.mode {
-        Mode::Support => {
-            let who = if to == Rel::Own { a } else { t };
-            let k = b.add_tag(who, tag, n, cx.cause, 1, true);
-            if k > 0 {
+    if !cx.mode.reaches(to, STACKS_TO) {
+        return;
+    }
+    let (t, (cause, depth, log)) = (cx.main, cx.mode.tag_at(cx));
+    let mut total = 0;
+    for w in b.whom(cx, to) {
+        let k = b.add_tag(w, tag, n, cause, depth, log);
+        total += k;
+        if k <= 0 {
+            continue;
+        }
+        match cx.mode {
+            Mode::Support => {
                 cx.bits
                     .push(t!("battle.support.apply", n = k, tag = tag.said()));
                 cx.tags.push(tag);
             }
-        }
-        Mode::Attack => match to {
-            Rel::Main => {
-                if b.add_tag(t, tag, n, cx.cause, 1, true) > 0 {
+            Mode::Attack | Mode::OnHit if w == t && to != Rel::Own => cx.applied.push(tag),
+            Mode::React => {
+                cx.bits.push(t!(
+                    "battle.react.apply",
+                    name = name_or_self(b, w, cx.actor),
+                    n = k,
+                    tag = tag.said()
+                ));
+                if b.units[w].side != b.units[cx.actor].side {
                     cx.applied.push(tag);
                 }
             }
-            Rel::Own => {
-                b.add_tag(a, tag, n, cx.cause, 1, true);
+            Mode::Row if to == Rel::Main => {
+                cx.applied.push(tag);
+                cx.bits
+                    .push(t!("battle.tag_reaction.apply", n = k, tag = tag.said()));
             }
-            Rel::AllFoes => {
-                let opp: Vec<usize> = b.living(b.units[a].side.other()).collect();
-                for o in opp {
-                    if b.add_tag(o, tag, n, cx.cause, 1, true) > 0 && o == t {
-                        cx.applied.push(tag);
-                    }
-                }
-                cx.extra
-                    .push(t!("battle.extra.all_enemies", n = n, tag = tag.said()));
-            }
-            Rel::Attacker | Rel::OtherFoes | Rel::AllAllies => {}
-        },
-        Mode::React => {
-            let who = match to {
-                Rel::Own => Some(a),
-                Rel::Attacker => cx.by,
-                Rel::Main => Some(t),
-                Rel::AllFoes | Rel::OtherFoes | Rel::AllAllies => None,
-            };
-            if let Some(w) = who {
-                let k = b.add_tag(w, tag, n, cx.cause, cx.depth + 1, true);
-                if k > 0 {
-                    cx.bits.push(t!(
-                        "battle.react.apply",
-                        name = name_or_self(b, w, a),
-                        n = k,
-                        tag = tag.said()
-                    ));
-                    if b.units[w].side != b.units[a].side {
-                        cx.applied.push(tag);
-                    }
-                }
-            }
-        }
-        Mode::Row => match to {
-            Rel::Main => {
-                let k = b.add_tag(t, tag, n, cx.cause, cx.depth, false);
-                if k > 0 {
-                    cx.applied.push(tag);
-                    cx.bits
-                        .push(t!("battle.tag_reaction.apply", n = k, tag = tag.said()));
-                }
-            }
-            Rel::OtherFoes => {
-                let others: Vec<usize> = b.living(b.units[t].side).filter(|o| *o != t).collect();
-                let mut m = 0;
-                for o in others {
-                    m += b.add_tag(o, tag, n, cx.cause, cx.depth, false);
-                }
-                if m > 0 {
-                    cx.bits
-                        .push(t!("battle.tag_reaction.spread", tag = tag.said(), n = m));
-                }
+            Mode::Rule => {
+                cx.applied.push(tag);
+                cx.bits
+                    .push(t!("battle.rule.apply", n = k, tag = tag.said()));
             }
             _ => {}
-        },
-        Mode::Enter => {
-            if matches!(to, Rel::Own | Rel::Main) {
-                b.add_tag(t, tag, n, None, 0, false);
-            }
         }
-        Mode::Rule => {
-            if matches!(to, Rel::Own | Rel::Main) {
-                let k = b.add_tag(t, tag, n, cx.cause, cx.depth, false);
-                if k > 0 {
-                    cx.applied.push(tag);
-                    cx.bits
-                        .push(t!("battle.rule.apply", n = k, tag = tag.said()));
-                }
-            }
+    }
+    match (cx.mode, to) {
+        (Mode::Attack, Rel::AllFoes) => {
+            cx.extra
+                .push(t!("battle.extra.all_enemies", n = n, tag = tag.said()))
         }
-        Mode::OnHit => {
-            if to == Rel::Main && b.add_tag(t, tag, n, cx.cause, 1, true) > 0 {
-                cx.applied.push(tag);
-            }
-        }
-        Mode::Tagged
-        | Mode::ShieldBroken
-        | Mode::Transmute
-        | Mode::Resonance
-        | Mode::Consumed
-        | Mode::Mend
-        | Mode::Overflow => {}
+        (Mode::Row, Rel::OtherFoes) if total > 0 => cx.bits.push(t!(
+            "battle.tag_reaction.spread",
+            tag = tag.said(),
+            n = total
+        )),
+        _ => {}
     }
 }
 
@@ -466,7 +548,7 @@ fn set(b: &mut Battle, cx: &mut Cx, o: &Then) {
     else {
         return;
     };
-    if !matches!(cx.mode, Mode::Row | Mode::Mend | Mode::Rule) {
+    if !acts(cx.mode, o) {
         return;
     }
     let t = cx.main;
@@ -502,7 +584,7 @@ fn convert(b: &mut Battle, cx: &mut Cx, o: &Then) {
     let Then::Convert { to, n } = o else {
         return;
     };
-    if cx.mode != Mode::Transmute {
+    if !acts(cx.mode, o) {
         return;
     }
     let target = cx.main;
@@ -548,9 +630,12 @@ fn hurt(b: &mut Battle, cx: &mut Cx, o: &Then) {
     let Then::Hurt { bp, of, per, to } = o else {
         return;
     };
+    if !acts(cx.mode, o) {
+        return;
+    }
     match cx.mode {
         Mode::Row if *to == Rel::Main => {
-            let t = cx.main;
+            let t = b.one(cx, *to);
             let dmg = share(b, cx, *of, *bp, t, times(b, cx, *per)).max(1) as i32;
             let hp = b.take_damage(t, dmg, Some(cx.actor));
             cx.bits.push(t!("battle.tag_reaction.burst", hp = hp));
@@ -558,7 +643,7 @@ fn hurt(b: &mut Battle, cx: &mut Cx, o: &Then) {
         // 群伤: everyone standing on the other side takes the share of their own max HP.
         Mode::Row if *to == Rel::AllFoes => {
             let k = times(b, cx, *per);
-            let foes: Vec<usize> = b.living(b.units[cx.actor].side.other()).collect();
+            let foes = b.whom(cx, *to);
             let mut hp = 0;
             for &u in &foes {
                 let dmg = share(b, cx, *of, *bp, u, k).max(1) as i32;
@@ -569,8 +654,8 @@ fn hurt(b: &mut Battle, cx: &mut Cx, o: &Then) {
                 .push(t!("battle.tag_reaction.burst_all", n = foes.len(), hp = hp));
         }
         // Striking back at whoever broke the shield: straight off the HP, past any shield.
-        Mode::ShieldBroken if *to == Rel::Attacker => {
-            let (d, Some(a)) = (cx.main, cx.by) else {
+        Mode::ShieldBroken => {
+            let (d, Some(&a)) = (cx.main, b.whom(cx, *to).first()) else {
                 return;
             };
             let back = share(b, cx, *of, *bp, a, times(b, cx, *per)).max(1) as i32;
@@ -617,7 +702,11 @@ fn heal(b: &mut Battle, cx: &mut Cx, o: &Then) {
     else {
         return;
     };
-    // A building that entered a defence mends one defender at a time, between waves.
+    if !acts(cx.mode, o) {
+        return;
+    }
+    // A building that entered a defence mends one defender at a time, between waves (whatever
+    // `to` says: the defenders are gone through one by one).
     if cx.mode == Mode::Mend {
         let t = cx.main;
         let amt = share(b, cx, *of, *bp, t, times(b, cx, *per)) as i32;
@@ -626,9 +715,9 @@ fn heal(b: &mut Battle, cx: &mut Cx, o: &Then) {
         return;
     }
     // A row of the reaction table heals everyone standing on the side that set it off.
-    if cx.mode == Mode::Row && *to == Rel::AllAllies {
+    if cx.mode == Mode::Row {
         let k = times(b, cx, *per);
-        let allies: Vec<usize> = b.living(b.units[cx.actor].side).collect();
+        let allies = b.whom(cx, *to);
         let mut hp = 0;
         for u in allies {
             let amt = share(b, cx, *of, *bp, u, k) as i32;
@@ -637,11 +726,7 @@ fn heal(b: &mut Battle, cx: &mut Cx, o: &Then) {
         cx.bits.push(t!("battle.tag_reaction.heal_all", hp = hp));
         return;
     }
-    if !matches!(cx.mode, Mode::Support | Mode::React) {
-        return;
-    }
-    let (a, t) = (cx.actor, cx.main);
-    let w = if *to == Rel::Own { a } else { t };
+    let (a, w) = (cx.actor, b.one(cx, *to));
     let mut amt = share(b, cx, *of, *bp, w, times(b, cx, *per));
     if *of == Of::Atk {
         let st = scale
@@ -664,17 +749,12 @@ fn emit(b: &mut Battle, cx: &mut Cx, o: &Then) {
     let Then::Emit { event, to } = o else {
         return;
     };
-    if !matches!(cx.mode, Mode::Attack | Mode::React | Mode::Row) {
+    if !acts(cx.mode, o) {
         return;
     }
-    let (a, t) = (cx.actor, cx.main);
-    let on = match to {
-        Rel::Own => a,
-        Rel::Attacker => match cx.by {
-            Some(x) => x,
-            None => return,
-        },
-        _ => t,
+    let a = cx.actor;
+    let Some(&on) = b.whom(cx, *to).first() else {
+        return;
     };
     if !b.units[on].alive {
         return;
@@ -816,8 +896,8 @@ fn damage(b: &mut Battle, cx: &mut Cx, o: &Then) {
     }
 }
 
-fn guard(b: &mut Battle, cx: &mut Cx, _: &Then) {
-    if cx.mode == Mode::React {
+fn guard(b: &mut Battle, cx: &mut Cx, o: &Then) {
+    if acts(cx.mode, o) {
         cx.guard = Some(cx.actor);
         cx.bits
             .push(t!("battle.react.guard", name = b.units[cx.main].said()));
@@ -870,8 +950,8 @@ fn extra_action(b: &mut Battle, cx: &mut Cx, _: &Then) {
 }
 
 /// 打断: the main target skips its next action.
-fn interrupt(b: &mut Battle, cx: &mut Cx, _: &Then) {
-    if cx.mode != Mode::Row {
+fn interrupt(b: &mut Battle, cx: &mut Cx, o: &Then) {
+    if !acts(cx.mode, o) {
         return;
     }
     let t = cx.main;
@@ -886,8 +966,8 @@ fn interrupt(b: &mut Battle, cx: &mut Cx, _: &Then) {
 
 /// 再打一次: the reaction whose card this row read goes off again — its steps once more, using
 /// up nothing (the stacks it used up the first time count again, `cx.n`).
-fn echo(b: &mut Battle, cx: &mut Cx, _: &Then) {
-    if cx.mode != Mode::Row {
+fn echo(b: &mut Battle, cx: &mut Cx, o: &Then) {
+    if !acts(cx.mode, o) {
         return;
     }
     let Some(rule) = cx
@@ -911,7 +991,7 @@ fn spread(b: &mut Battle, cx: &mut Cx, o: &Then) {
     let Then::Spread { tag } = o else {
         return;
     };
-    if cx.mode != Mode::Attack {
+    if !acts(cx.mode, o) {
         return;
     }
     let t = cx.main;
@@ -932,7 +1012,7 @@ fn amplify(b: &mut Battle, cx: &mut Cx, o: &Then) {
     let Then::Amplify { n } = o else {
         return;
     };
-    if cx.mode != Mode::Attack {
+    if !acts(cx.mode, o) {
         return;
     }
     let t = cx.main;
@@ -998,6 +1078,135 @@ mod tests {
         b.perform(&mut cx, std::slice::from_ref(&step));
         assert_eq!(b.units[1].reactions, 1, "the marksman follows up");
         assert!(b.log.iter().any(|e| e.kind == LogKind::Reaction));
+    }
+
+    /// 场合的表（`acts`）和内容对得上（#215 第 2 步）：战斗里每条句式的每一步，在它会被执行的
+    /// 场合里至少有一个做事。写了却什么也不做的步，读内容时就该报出来，而不是在战斗里悄悄跳过。
+    /// 几种由别处攒在一起算的步（再生、消耗时治疗和爆发）不经过这里，单独认。
+    #[test]
+    fn every_battle_step_acts_where_it_runs() {
+        use crate::data::footprint::battle_sentences;
+        use crate::data::sentence::When as W;
+        let gathered = |w: W, o: &Then| match (w, o) {
+            (
+                W::RoundStart,
+                Then::Heal {
+                    of: Of::MaxHp,
+                    scale: None,
+                    per: Per::Once,
+                    to: Rel::Own,
+                    ..
+                },
+            ) => true,
+            (
+                W::TagConsumed,
+                Then::Heal {
+                    of: Of::MaxHp,
+                    scale: None,
+                    per: Per::ConsumedStack,
+                    to: Rel::Own,
+                    ..
+                }
+                | Then::Hurt {
+                    of: Of::MaxHp,
+                    per: Per::ConsumedStack,
+                    to: Rel::Main,
+                    ..
+                },
+            ) => true,
+            _ => false,
+        };
+        let mut bad = Vec::new();
+        for (src, s) in battle_sentences() {
+            let modes: &[Mode] = if src.starts_with("skill ") {
+                match s.when {
+                    W::Ordered => &[Mode::Support, Mode::Attack],
+                    _ => &[Mode::React],
+                }
+            } else if src.starts_with("reaction ") {
+                &[Mode::Row]
+            } else {
+                match s.when {
+                    W::Always => continue,
+                    W::Enter => &[Mode::Enter],
+                    W::OwnHit => &[Mode::OnHit],
+                    W::Tagged => &[Mode::Tagged],
+                    W::TagOverflow => &[Mode::Overflow],
+                    W::RoundStart => &[Mode::Rule],
+                    W::ShieldBroken => &[Mode::Rule, Mode::ShieldBroken],
+                    W::TagConsumed => &[Mode::Consumed, Mode::Transmute],
+                    W::TagLanded => &[Mode::Transmute, Mode::Resonance],
+                    W::TagTick => &[Mode::Transmute],
+                    _ => &[],
+                }
+            };
+            for o in &s.then {
+                if !o.spec().runs || gathered(s.when, o) {
+                    continue;
+                }
+                if !modes.iter().any(|m| acts(*m, o)) {
+                    bad.push(format!("{src} [{:?}] {:?}", s.when, o));
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "steps that do nothing where they run:\n{}",
+            bad.join("\n")
+        );
+    }
+
+    /// 内容里少见的两个动词也开着足迹核对跑一遍（#215）：`emit` 引出的回应各算各的；`echo`
+    /// 把每一条战斗里的反应再打一次，写的量都在它登记的足迹里。
+    #[test]
+    fn emit_and_echo_stay_inside_their_footprints() {
+        let input = BattleInput {
+            kind: crate::mech::report::BattleKind::Route,
+            allies: vec![
+                ally("vanguard", "op:1", &[]),
+                ally("marksman", "op:2", &["pursuit_shot"]),
+            ],
+            waves: vec![vec![
+                enemy_spec("grey_hound", 1, 10_000),
+                enemy_spec("grey_hound", 1, 10_000),
+            ]],
+            ally_tags: vec![],
+            enemy_tags: vec![],
+            scene: vec![],
+            mend: vec![],
+            defense: false,
+            record: true,
+        };
+        let ((), audit) = super::super::audit::audit_footprints(|| {
+            let mut b = Battle::new(&input);
+            b.spawn(&input.allies[0], Side::Ally);
+            b.spawn(&input.allies[1], Side::Ally);
+            b.spawn(&input.waves[0][0], Side::Enemy);
+            b.spawn(&input.waves[0][1], Side::Enemy);
+            let step = Then::Emit {
+                event: EventKind::AllyHit,
+                to: Rel::Main,
+            };
+            let mut cx = Cx::new(Mode::Attack, 0, 2).at(Some(0), 1);
+            b.perform(&mut cx, std::slice::from_ref(&step));
+            for r in &content().reactions {
+                let Some(card) = Tag::named(&r.id).filter(|t| t.is_card()) else {
+                    continue;
+                };
+                if r.in_battle().is_none() {
+                    continue;
+                }
+                let mut cx = Cx::new(Mode::Row, 0, 2).at(Some(0), 1).event(
+                    EventKind::TagLanded,
+                    Some(card),
+                    1,
+                );
+                b.perform(&mut cx, &[Then::Echo {}]);
+            }
+        });
+        assert!(audit.misses.is_empty(), "{:?}", audit.misses);
+        let ran = |v: &str| audit.seen.iter().any(|s| s.0 == v && s.1 > 0);
+        assert!(ran("emit") && ran("echo"), "{:?}", audit.seen);
     }
 
     /// 句式能读站位：自己在哪一排、哪一列，同一列的人、挨着站的人（第 2c 步）。
