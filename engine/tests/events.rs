@@ -57,7 +57,7 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("TagReceived", &["operative::battle_events"]),
     ("TagsConsumed", &["operative::battle_events"]),
     ("SurvivedLowHp", &["operative::battle_events"]),
-    ("RouteFightWon", &["routes::plan_trip"]),
+    ("RouteFightWon", &["routes::enter"]),
     ("SurgeHeld", &["defense::resolve_surge"]),
     ("TilesRevealed", &["routes::commit_trip"]),
     ("RiftGarrisonHour", &["economy::hour_step"]),
