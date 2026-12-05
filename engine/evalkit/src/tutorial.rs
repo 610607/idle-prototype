@@ -247,8 +247,6 @@ pub struct Walk {
     pub squat: bool,
     /// What the squatting walk built there.
     pub squatted: Option<String>,
-    /// The tower and who stepped out of the squad for it (chapter three's last beat), to step back in.
-    pub benched: Option<(u32, u32)>,
     /// Tides lost before the walk stopped.
     pub tides_lost: i32,
     /// Every payoff felt (tier 1 and up, `engine/eval/payoff_classes.json`): seconds from the
@@ -722,8 +720,7 @@ const TOWER: &str = "watchtower";
 
 /// Chapter three's last beat as its hint asks: once the tide is held, a carriage made at the
 /// workshop goes on the tower and the tower stands in the squad in place of its last member.
-/// Chapter four has nothing for the tower to do yet, so once it has marched (the beat fired) the
-/// member steps back in.
+/// It stays in the squad through chapter four (D2: it marks the foes as each fight opens).
 fn march_tower(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
     let mut did = false;
     if !script::fired(&e.state, "tide_held") {
@@ -731,18 +728,9 @@ fn march_tower(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
     }
     let sq = current_view(e, snapshot).squads[0].id;
     // Once it has marched (it leaves its tile while it is out), the member steps back in.
+    // Once it has marched it stays: chapter four takes it north (its opening mark on the foes).
     if script::fired(&e.state, "marching") {
-        if let Some((tower, b)) = walk.benched {
-            let mut members: Vec<u32> = e.state.cycle.members(sq).filter(|m| *m != tower).collect();
-            if !members.contains(&b) {
-                members.push(b);
-            }
-            if try_cmd(e, walk, Command::SetSquad { squad: sq, members }) {
-                walk.benched = None;
-                did = true;
-            }
-        }
-        return did;
+        return false;
     }
     let at = {
         let v = current_view(e, snapshot);
@@ -806,7 +794,6 @@ fn march_tower(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
                 slot: last.slot,
             },
         ) {
-            walk.benched = Some((tower, last.op));
             did = true;
         }
     }

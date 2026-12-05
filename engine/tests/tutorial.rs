@@ -890,6 +890,34 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     assert!(text.contains(&idle_engine::t!("cli.ledger.title")));
     let items = textui::menu(&mut e, &opts);
     assert!(matches!(items[0].cmd, Command::LeaveMap));
+    // 带走一人、封存一件 (#131): the picks still open come right after it, one per member of the
+    // roster and one per piece of equipment this cycle has.
+    assert!(matches!(items[1].cmd, Command::Carry { op: Some(_), .. }));
+    let carry = items
+        .iter()
+        .find(|i| matches!(i.cmd, Command::Carry { .. }))
+        .unwrap()
+        .cmd
+        .clone();
+    e.state.cycle.stash("shield_breaker");
+    let items = textui::menu(&mut e, &opts);
+    let seal = items
+        .iter()
+        .find(|i| matches!(&i.cmd, Command::Seal { item, on: true } if item == "shield_breaker"))
+        .expect("the breaker can be sealed from the menu")
+        .cmd
+        .clone();
+    e.command(&carry).unwrap();
+    e.command(&seal).unwrap();
+    let items = textui::menu(&mut e, &opts);
+    assert!(
+        !items.iter().any(|i| match &i.cmd {
+            Command::Carry { .. } => true,
+            Command::Seal { item, .. } => item == "shield_breaker",
+            _ => false,
+        }),
+        "picked, the menu leaves them out"
+    );
     let exp = e.state.org.exp;
     e.command(&Command::LeaveMap).unwrap();
     let v = e.view();

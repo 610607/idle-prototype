@@ -507,6 +507,8 @@
   "cli.dispatch.former_sep": "·",
   "cli.route.stops": "（打不过，会停在它前面不打）",
   "cli.cmd.leave_map": "这一章打完以后离开固定地图去正式局：接着从三张随机地图里选一张，成立过的部门直接在",
+  "cli.menu.carry": "[带走] 收束时带走 #{id} {name}（留下前几条特质，队员页能改）",
+  "cli.menu.seal": "[封存] 封存「{name}」：这一轮照常能用，之后每轮开局都带回来",
   "cli.menu.leave_map": "收束，离开{map}：结算成果，带走标好的一人和封存的装备，开始正式局（接着从三张地图里选一张；成立过的部门都在）",
   "cli.board.chapter_end": "[本章完] {text}",
   "cli.records.title": "[密室] 已经做到的事：",

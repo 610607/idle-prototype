@@ -295,6 +295,9 @@ pub struct Promise {
     pub pass: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equip: Option<PromiseEquip>,
+    /// 先让一座随队的建筑顶替小队里这一职阶的人（建筑得已经能随队）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stand_in: Option<PromiseStandIn>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub won: bool,
     #[serde(default, skip_serializing_if = "is_zero_u32")]
@@ -304,6 +307,10 @@ pub struct Promise {
     /// 反应表的 id。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reaction: Vec<String>,
+    /// `reaction` 里的每一种要碰在这个敌人（敌人 id）身上：提示说“核心盾一破就碰出锁定”，
+    /// 碰在别的敌人身上不算。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reaction_on: Option<String>,
     /// 这一仗的战报诊断应当是这一类（`blocked`、`foe_reaction`、`unused`；提示里说“看诊断：
     /// 护盾没人处理”时写 `blocked`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -318,6 +325,14 @@ pub struct PromiseEquip {
     /// 这名队员应先于我方其他人行动。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub first: bool,
+}
+
+/// 许诺里的“让塔顶替观测手”：`building` 是设施 id，`out` 是被顶替的职阶。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PromiseStandIn {
+    pub building: String,
+    pub out: String,
 }
 
 fn is_zero_u32(v: &u32) -> bool {
