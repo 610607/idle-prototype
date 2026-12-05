@@ -84,7 +84,7 @@ fn the_probe_fights_in_a_squad() {
 #[test]
 fn the_probe_produces_in_a_building_slot() {
     let (mut e, [a, _], squad, probe, _) = setup();
-    let before = economy::calc(&e.state).income;
+    let before = economy::calc(&e.state).income.clone();
     let to = in_use(&e, a);
     let cy = &mut e.state.cycle;
     assert!(cy.place(EntityId(probe), to), "it fits a building slot");
@@ -92,7 +92,7 @@ fn the_probe_produces_in_a_building_slot() {
     assert_eq!(cy.squad_of(cy.operative(probe).unwrap()), None);
     assert!(!cy.members(squad).any(|m| m == probe));
     cy.tile_mut(a).staff = 2;
-    let after = economy::calc(&e.state).income;
+    let after = economy::calc(&e.state).income.clone();
     assert!(after[0] > before[0], "the slot it stands in yields");
 
     // And back to the field.

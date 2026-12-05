@@ -307,6 +307,7 @@ fn main() {
             compare(&a, &b);
         }
         Some("golden") => {
+            idle_engine::mech::economy::verify_memo();
             if !golden::check(args.iter().any(|a| a == "--bless")) {
                 std::process::exit(1);
             }
@@ -328,6 +329,7 @@ fn main() {
                 return;
             }
             if args.iter().any(|a| a == "--check") {
+                idle_engine::mech::economy::verify_memo();
                 let s = tutorial::load_standard();
                 let bad = tutorial::check_standard(&s);
                 let r = tutorial::replay_standard(&s).ok();

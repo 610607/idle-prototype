@@ -211,6 +211,8 @@ fn walk(start: &Engine, seed: u64, steps: u64, check: bool) -> (Engine, Vec<Opti
 }
 
 fn check_walks(name: &str, start: impl Fn(u64) -> Engine, seeds: u64, steps: u64) {
+    // 经济数复用（#215）：每次复用都重算对照，读集漏了什么在这里炸。
+    idle_engine::mech::economy::verify_memo();
     for seed in 0..seeds {
         let s = start(seed);
         let (a, _) = walk(&s, seed, steps, true);
