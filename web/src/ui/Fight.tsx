@@ -308,30 +308,96 @@ export function fightTiles(view: View): Set<number> {
   return s;
 }
 
+/** A trip's timeline per reaction table (`timeline` reads which entries are reactions): it never
+ *  changes once the trip has set out, so it is laid out once, not every frame. */
+const timelines = new WeakMap<Map<string, unknown>, Map<string, Seg[]>>();
+function cachedTimeline(game: Game, view: View, s: SquadView, trip: TripView, rows: Map<string, unknown>, shown: (e: LogEntry) => boolean): Seg[] {
+  let m = timelines.get(rows);
+  if (!m) timelines.set(rows, (m = new Map()));
+  const key = `${s.id}:${trip.start}:${trip.end}`;
+  let segs = m.get(key);
+  if (!segs) {
+    if (m.size > 64) m.clear();
+    segs = timeline(game, view, s, trip, shown);
+    m.set(key, segs);
+  }
+  return segs;
+}
+
+/** How long anything an entry puts on the map stays moving: its words, a reaction's clash and name. */
+const ENTRY_LIVE = Math.max(WORD_SECS, RX_SECS);
+
+/** The next game time at which this trip's picture can look different from now (`t` itself: it is
+ *  moving, draw the next frame). While a squad only walks, its marker moves a whole unit at a time
+ *  (positions are rounded), so it is enough to look again when it has gone one unit or reached the
+ *  end of the walk. A fight, a beaten token breaking and the result word move every frame while
+ *  something of theirs is alive, and wait for the next entry otherwise. */
+function nextChange(segs: Seg[], t: number, end: number): number {
+  let next = end > t ? end : Infinity;
+  for (const g of segs) {
+    if (g.fight) {
+      const tail = g.t1 + Math.max(WORD_SECS, BREAK_SECS);
+      if (t >= tail) continue;
+      if (t < g.t0) {
+        next = Math.min(next, g.t0);
+        continue;
+      }
+      if (t >= g.t1) return t;
+      const { report, play, outcome } = g.fight;
+      // Without its log the enemy's health drains with the clock; a lost fight shakes at its end.
+      if (!report || !play) return t;
+      if (outcome !== 'victory' && (t - g.t0) / Math.max(1e-6, g.t1 - g.t0) > 0.6) return t;
+      const j = landed(play, t);
+      if (j >= 0 && t < play.at[j]! + ENTRY_LIVE) return t;
+      next = Math.min(next, j + 1 < play.at.length ? play.at[j + 1]! : g.t1, g.t1);
+      continue;
+    }
+    if (t >= g.t1 || t < g.t0) {
+      if (t < g.t0) next = Math.min(next, g.t0);
+      continue;
+    }
+    const d = Math.max(Math.abs(g.to[0] - g.from[0]), Math.abs(g.to[1] - g.from[1]));
+    const span = g.t1 - g.t0;
+    next = Math.min(next, g.t1, d > 0 && span > 0 ? t + span / d : g.t1);
+  }
+  return next;
+}
+
+/** About thirty frames a second is plenty for pixel art. */
+const FRAME_MS = 32;
+
 export function FightLayer({ game, view }: { game: Game; view: View }) {
   const running = view.squads.some((s) => s.running);
-  const [t, setT] = useState(() => clock(game));
-  const raf = useRef(0);
-  useEffect(() => {
-    if (!running) return;
-    let last = 0;
-    const loop = (ms: number) => {
-      // About thirty frames a second is plenty for pixel art.
-      if (ms - last > 32) {
-        last = ms;
-        setT(clock(game));
-      }
-      raf.current = requestAnimationFrame(loop);
-    };
-    raf.current = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf.current);
-  }, [running, game]);
+  // Redrawn when something on it can have changed (`nextChange`), not every frame: a squad on a
+  // long walk moves a unit every few seconds, and a frame loop costs even when nothing is drawn.
+  const [, tick] = useState(0);
+  const t = clock(game);
+  const wake = useRef(Infinity);
 
   const calm = reducedMotion();
   // The reactions this layer shows (rows of the reaction table), which also set a fight's pace.
   const rows = reactionRows(useGlossary());
   // A second-stage row (研究加的) reads one card, so its entry carries that card alone.
   const shown = (e: LogEntry) => e.kind === 'tag' && !!e.source && rows.has(e.source);
+  wake.current = Infinity;
+  useEffect(() => {
+    if (!running || wake.current === Infinity) return;
+    const ms = (wake.current - clock(game)) * 1000;
+    // Moving now: the next frame, at most thirty a second.
+    if (ms < FRAME_MS) {
+      let first = 0;
+      let id = 0;
+      const frame = (now: number) => {
+        if (!first) first = now;
+        if (now - first < FRAME_MS - 2) id = requestAnimationFrame(frame);
+        else tick((x) => x + 1);
+      };
+      id = requestAnimationFrame(frame);
+      return () => cancelAnimationFrame(id);
+    }
+    const id = window.setTimeout(() => tick((x) => x + 1), Math.min(ms, 60_000));
+    return () => window.clearTimeout(id);
+  });
   // Reactions that went off this frame; sent up beside their tile after the render.
   // A reaction going off here for the first time is named on the spot, and known everywhere from
   // then on (`noteSeen`); the engine files it in the codex when that fight is over on the trip's
@@ -354,7 +420,8 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     const trip = s.running;
     if (!trip) return;
     const color = SQUAD_HEX[si % SQUAD_HEX.length]!;
-    const segs = timeline(game, view, s, trip, shown);
+    const segs = cachedTimeline(game, view, s, trip, rows, shown);
+    wake.current = Math.min(wake.current, nextChange(segs, t, trip.end));
     // Enemy tokens of this trip's fights: whole until beaten, then broken, then gone.
     for (const g of segs) {
       if (!g.fight) continue;
