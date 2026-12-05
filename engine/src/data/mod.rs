@@ -149,6 +149,11 @@ impl RowId {
     pub fn def(self) -> &'static ReactionDef {
         &content().reactions[self.0 as usize]
     }
+
+    /// 反应表里第 `i` 行（下标就是行号；别的规则书拼自己的表时用）。
+    pub fn at(i: u16) -> RowId {
+        RowId(i)
+    }
 }
 
 impl std::fmt::Debug for RowId {
@@ -2286,6 +2291,10 @@ impl Content {
     pub fn battle_rows(&self) -> impl Iterator<Item = (&ReactionDef, &Sentence)> + Clone + '_ {
         self.rows(Occasion::Target)
             .filter_map(|r| Some((r, r.in_battle()?)))
+    }
+    /// 同一目标身上那个场合的行号，按表里的先后（战斗的规则书 `mech::battle::Book` 拿它）。
+    pub fn target_rows(&self) -> &[u16] {
+        &self.reaction_index.by_occasion[Occasion::Target.idx()]
     }
     /// 战斗里的行连同行号，按表里的先后。
     pub fn battle_rows_ix(
