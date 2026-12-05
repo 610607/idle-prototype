@@ -156,7 +156,8 @@ if (!first.failed.length) {
   body = `${date} **${part}** 通过：\`${head.slice(0, 7)}\`（${first.secs} 秒）。\n\n<!-- daily:${part}:ok ${head} -->`;
 } else {
   const lines = [`${date} **${part}** 失败：\`${head.slice(0, 7)}\`，失败的步骤：${first.failed.join('、')}（${first.secs} 秒）。`, ''];
-  const since = flag('--since') || (issue ? lastGreen(issue) : null);
+  const given = flag('--since') || (issue ? lastGreen(issue) : null);
+  const since = given ? git('rev-parse', given) : null;
   if (has('--no-bisect')) {
     lines.push('没有二分（--no-bisect）。');
   } else if (!since) {
@@ -169,7 +170,6 @@ if (!first.failed.length) {
     lines.push(`上一次通过：\`${since.slice(0, 7)}\`；之后 ${b.list.length} 个合并：`);
     for (const c of b.list) lines.push(`- ${c === b.bad ? '**第一个坏的** ' : ''}${subj(c)}`);
     if (b.steps?.length) lines.push('', `二分：${b.steps.join('；')}`);
-    if (b.bad === b.list[b.list.length - 1] && b.list.length > 1 && b.steps?.length) lines.push('', '（失败落在最后一个合并上。）');
   }
   lines.push('', '<details><summary>输出的最后几行</summary>', '', '```', first.tail.slice(-6000), '```', '</details>');
   body = lines.join('\n');
