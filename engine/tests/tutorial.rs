@@ -1224,7 +1224,7 @@ fn scripted_tides_still_show_direction_on_alert_tiles() {
 
 /// Chapter three's end (`chapter3_eve`): the scripted tide comes when it said, the medic and the
 /// west's defences hold it, chapter four opens. Without anyone stationed and without the
-/// barricade and outpost it is lost, and it comes again until one is held.
+/// watchtower and barricade it is lost, and it comes again until one is held.
 #[test]
 fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     let mut e = Engine::scene("chapter3_eve", T0, "test").unwrap();
@@ -1234,7 +1234,6 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     assert_eq!(planned[0].tile, e10);
     // The forecast sees it and says it holds; the tile shows when.
     let v = e.view();
-    assert!(v.threat.is_open());
     let first = v.tide.first().expect("the tide is in the forecast");
     assert!(first.tile == e10 && first.held && first.source == at("E11"));
     assert_eq!(v.tiles[e10 as usize].next_surge, Some(planned[0].at));
@@ -1260,7 +1259,7 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     assert!(text.contains(&from_south), "{text}");
     let muster = tile["muster"].as_array().unwrap();
     assert!(muster.iter().any(|m| m["facility"] == "barricade"));
-    assert!(muster.iter().any(|m| m["facility"] == "outpost"));
+    assert!(muster.iter().any(|m| m["facility"] == "watchtower"));
     for building in muster {
         let supporting = building["tile"].as_u64().unwrap() as usize;
         assert!(json["tiles"][supporting]["holds"]
@@ -1293,7 +1292,7 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     bare.state.cycle.raze(at("F10"));
     let text = idle_engine::client::textui::term(&mut bare, "E10");
     assert!(text.contains(&from_south), "{text}");
-    for gone in ["barricade", "outpost"] {
+    for gone in ["barricade", "watchtower"] {
         let name = &content().facility(gone).unwrap().name;
         assert!(!text.contains(name.as_str()), "{text}");
     }
@@ -1306,13 +1305,24 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     assert!(again[0].at > at0);
 }
 
-/// 自动摆放 in chapter three (`chapter3_start` built up to the clinic's level): the market sent to
-/// the depot goes next to the works, a pinned building stays where it is, and the plan the menu
+/// 自动摆放 (the formal game's; the tutorial no longer teaches it) on chapter three's west with a
+/// planning office, a market and the clinic raised a level and pinned: the market sent to the
+/// depot goes next to the works, a pinned building stays where it is, and the plan the menu
 /// shows is what the command does.
 #[test]
 fn auto_layout_places_the_market_and_leaves_pins_alone() {
     use idle_engine::mech::layout;
-    let mut e = Engine::scene("chapter3_eve", T0, "test").unwrap();
+    let mut scene: serde_json::Value =
+        serde_json::from_str(include_str!("../scenes/chapter3_eve.json")).unwrap();
+    scene["departments"]
+        .as_array_mut()
+        .unwrap()
+        .push("planning_office".into());
+    scene["unlock"] = serde_json::json!(["layout"]);
+    scene["build"]["G9"] = "market".into();
+    scene["levels"] = serde_json::json!({ "E8": 2 });
+    scene["pins"] = serde_json::json!(["E8"]);
+    let mut e = Engine::scene_from_json(&scene.to_string(), T0, "test").unwrap();
     // Take the market back into the depot and pin the clinic.
     let g9 = at("G9");
     assert_eq!(e.state.cycle.facility_on(g9), Some("market"));

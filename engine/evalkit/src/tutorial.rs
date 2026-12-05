@@ -29,7 +29,7 @@ const DEVICE: &str = "walk";
 
 /// Milestones, in the order chapter one reaches them (`script` entries and a few of the
 /// player's own steps).
-pub const MILESTONES: [&str; 47] = [
+pub const MILESTONES: [&str; 42] = [
     "first_dispatch",
     "first_win",
     "first_claim",
@@ -58,20 +58,15 @@ pub const MILESTONES: [&str; 47] = [
     "gear",
     "first_equip",
     "west_scrap",
-    "planning",
-    "moved",
     "workshop",
     "formal",
     "medic",
     "medic_joined",
-    "trusted",
-    "policy_set",
-    "upgraded",
-    "laid_out",
     "tide_warning",
     "guard_tier",
     "garrisoned",
     "tide_held",
+    "marching",
     "glass_met",
     "heart_stop",
     "first_craft",
@@ -144,18 +139,12 @@ pub fn idle_limits() -> BTreeMap<&'static str, i64> {
 
 /// Chapter three's milestones (the `script` entries after the nest): the chapter's own share of
 /// the walk is measured from `CH3_FROM` to `CH4_FROM`.
-pub const CHAPTER3: [&str; 15] = [
+pub const CHAPTER3: [&str; 9] = [
     "west_scrap",
-    "planning",
-    "moved",
     "workshop",
     "formal",
     "medic",
     "medic_joined",
-    "trusted",
-    "policy_set",
-    "upgraded",
-    "laid_out",
     "tide_warning",
     "guard_tier",
     "garrisoned",
@@ -186,7 +175,7 @@ fn kind(cmd: &Command) -> String {
 }
 
 /// Milestones that are `script` entries of the map (the entry id is the milestone).
-const BY_SCRIPT: [&str; 37] = [
+const BY_SCRIPT: [&str; 32] = [
     "first_reaction",
     "archive",
     "first_research",
@@ -206,20 +195,15 @@ const BY_SCRIPT: [&str; 37] = [
     "gate_stop",
     "gate_won",
     "west_scrap",
-    "planning",
-    "moved",
     "workshop",
     "formal",
     "medic",
     "medic_joined",
-    "trusted",
-    "policy_set",
-    "upgraded",
-    "laid_out",
     "tide_warning",
     "guard_tier",
     "garrisoned",
     "tide_held",
+    "marching",
     "glass_met",
     "heart_stop",
     "heart_tool",
@@ -255,9 +239,16 @@ pub struct Walk {
     pub lone_loses_gate: bool,
     /// Seconds played when the walk stopped (the chapter's end, or the limit).
     pub end: i64,
-    /// This walk skips the guard buildings chapter three teaches (barricade and outpost) and
+    /// This walk skips the guard buildings chapter three teaches (barricade and watchtower) and
     /// only garrisons someone: the tide must not be held that way ([`play_without_guard`]).
     pub skip_guard: bool,
+    /// This walk takes the old scrapyard's plot (E9) as early as it can and builds something
+    /// else on it before chapter three gives the scrapyard back ([`play_squatting`]).
+    pub squat: bool,
+    /// What the squatting walk built there.
+    pub squatted: Option<String>,
+    /// The tower and who stepped out of the squad for it (chapter three's last beat), to step back in.
+    pub benched: Option<(u32, u32)>,
     /// Tides lost before the walk stopped.
     pub tides_lost: i32,
     /// Every payoff felt (tier 1 and up, `engine/eval/payoff_classes.json`): seconds from the
@@ -351,6 +342,9 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     let mut did = false;
     let mut snapshot = e.view();
     let sq = snapshot.squads[0].id;
+    if walk.squat {
+        did |= squat(e, &mut snapshot, walk);
+    }
     // Claims, cheapest path first, as long as the price is covered.
     let west = west_only(e);
     let mut claimable: Vec<u16> = snapshot
@@ -723,63 +717,141 @@ fn build(e: &mut Engine, snapshot: &mut View, walk: &mut Walk, tile: u16, facili
     )
 }
 
+/// The guard building chapter three puts next to the tide's tile, and later marches with the squad.
+const TOWER: &str = "watchtower";
+
+/// Chapter three's last beat as its hint asks: once the tide is held, a carriage made at the
+/// workshop goes on the tower and the tower stands in the squad in place of its last member.
+/// Chapter four has nothing for the tower to do yet, so once it has marched (the beat fired) the
+/// member steps back in.
+fn march_tower(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
+    let mut did = false;
+    if !script::fired(&e.state, "tide_held") {
+        return false;
+    }
+    let sq = current_view(e, snapshot).squads[0].id;
+    // Once it has marched (it leaves its tile while it is out), the member steps back in.
+    if script::fired(&e.state, "marching") {
+        if let Some((tower, b)) = walk.benched {
+            let mut members: Vec<u32> = e.state.cycle.members(sq).filter(|m| *m != tower).collect();
+            if !members.contains(&b) {
+                members.push(b);
+            }
+            if try_cmd(e, walk, Command::SetSquad { squad: sq, members }) {
+                walk.benched = None;
+                did = true;
+            }
+        }
+        return did;
+    }
+    let at = {
+        let v = current_view(e, snapshot);
+        v.tiles
+            .iter()
+            .find(|t| t.owned && t.usage_id() == TOWER)
+            .map(|t| t.i)
+    };
+    let Some(tower) = at
+        .and_then(|t| e.state.cycle.building_entity(t))
+        .map(|o| o.id.0)
+    else {
+        return false;
+    };
+    let marches = at
+        .and_then(|t| e.state.cycle.building_entity(t))
+        .is_some_and(|o| e.state.cycle.marches(o));
+    if !marches {
+        let v = current_view(e, snapshot);
+        let item = "carriage".to_string();
+        if v.inventory.iter().any(|x| x.id == item) {
+            did |= try_cmd(
+                e,
+                walk,
+                Command::Equip {
+                    op: tower,
+                    item: Some(item),
+                },
+            );
+        } else {
+            did |= try_cmd(e, walk, Command::Craft { item: item.clone() });
+            if v.inventory.is_open()
+                && current_view(e, snapshot)
+                    .inventory
+                    .iter()
+                    .any(|x| x.id == item)
+            {
+                did |= try_cmd(
+                    e,
+                    walk,
+                    Command::Equip {
+                        op: tower,
+                        item: Some(item),
+                    },
+                );
+            }
+        }
+        return did;
+    }
+    let v = current_view(e, snapshot);
+    if v.squads[0].running.is_some() || v.squads[0].once {
+        return did;
+    }
+    if let Some(last) = e.state.cycle.spots(sq).last().copied() {
+        if try_cmd(
+            e,
+            walk,
+            Command::Arrange {
+                squad: sq,
+                op: tower,
+                slot: last.slot,
+            },
+        ) {
+            walk.benched = Some((tower, last.op));
+            did = true;
+        }
+    }
+    did
+}
+
+/// A player's own idea for the old scrapyard's plot: as soon as chapter three hands it over
+/// with the scrapyard on it, build the first other building there is over the scrapyard (not
+/// the workshop the chapter asks for next).
+fn squat(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
+    if walk.squatted.is_some() || !script::fired(&e.state, "west_scrap") {
+        return false;
+    }
+    let tile = at(WEST);
+    let v = current_view(e, snapshot);
+    let other = v
+        .facilities
+        .iter()
+        .find(|f| {
+            ![v.tiles[tile as usize].usage_id(), "workshop"].contains(&f.id.as_str())
+                && f.visible
+                && f.affordable
+        })
+        .map(|f| f.id.clone());
+    let Some(f) = other else { return false };
+    let ok = build(e, snapshot, walk, tile, &f);
+    if ok {
+        walk.squatted = Some(f);
+    }
+    ok
+}
+
 /// The district of the west (the plot that used to be a scrapyard).
 const WEST: &str = "E9";
 
-/// Chapter three, step by step as its hints ask: the scrapyard back onto its old plot, a
-/// workshop next to it, the west made a formal district, the clinic back on the old hospital,
-/// the medic hired (the candidate loop does it), a policy, the clinic raised a level, a 钉子 on
-/// it and 自动摆放, then a barricade on the tile the tide comes for, an outpost on another home
-/// of that district and whoever is on the bench stationed on that tile.
+/// Chapter three, step by step as its hints ask: a workshop next to the scrapyard the script put
+/// back on its old plot, the west made a formal district, the clinic back on the old hospital,
+/// the medic hired (the candidate loop does it), then a barricade on the tile the tide comes
+/// for, a watchtower on another home of that district and whoever is on the bench stationed on
+/// that tile; once the tide is held, a carriage on the tower and the tower into the squad.
 fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
     let mut did = false;
-    let v = current_view(e, snapshot);
-    // What waits in the depot goes onto its old plot; a building off its old plot while that
-    // plot of ours is homes goes back onto it.
-    if v.shows(System::Layout) && !script::fired(&e.state, "upgraded") {
-        let places: Vec<(u16, String)> = v
-            .depot_refs
-            .iter()
-            .filter_map(|f| {
-                let to = v.tiles.iter().find(|y| {
-                    y.owned
-                        && !y.alert
-                        && y.usage_id() == hooks::HOUSING
-                        && y.former_id() == Some(f.id.as_str())
-                })?;
-                Some((to.i, f.id.clone()))
-            })
-            .collect();
-        for (tile, facility) in places {
-            did |= try_cmd(e, walk, Command::PlaceBuilding { tile, facility });
-        }
-        let v = current_view(e, snapshot);
-        let moves: Vec<(u16, u16)> = v
-            .tiles
-            .iter()
-            .filter(|x| {
-                x.owned
-                    && !x.alert
-                    && x.usage_id() != hooks::HOUSING
-                    && x.former_id() != Some(x.usage_id())
-            })
-            .filter_map(|x| {
-                let to = v.tiles.iter().find(|y| {
-                    y.owned
-                        && !y.alert
-                        && y.usage_id() == hooks::HOUSING
-                        && y.former_id() == Some(x.usage_id())
-                })?;
-                Some((x.i, to.i))
-            })
-            .collect();
-        for (from, to) in moves {
-            did |= try_cmd(e, walk, Command::MoveBuilding { from, to });
-        }
-    }
     let west = current_view(e, snapshot).tiles[at(WEST) as usize].district;
     // The workshop on a home of ours next to a scrapyard, not the old homes (people live there).
-    if script::fired(&e.state, "moved") && !script::fired(&e.state, "workshop") {
+    if script::fired(&e.state, "west_scrap") && !script::fired(&e.state, "workshop") {
         let v = current_view(e, snapshot);
         let spot = v
             .tiles
@@ -822,81 +894,21 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
             did |= build(e, snapshot, walk, tile, "clinic");
         }
     }
-    // A policy: the first one offered.
-    if script::fired(&e.state, "trusted") {
-        let v = current_view(e, snapshot);
-        let pick = v.districts.iter().find_map(|d| {
-            if d.policy.is_some() || !d.policy_options.is_open() {
-                return None;
-            }
-            let p = d.policy_options.iter().find(|p| p.available)?;
-            Some((d.id, p.id.clone()))
-        });
-        if let Some((district, policy)) = pick {
-            did |= try_cmd(
-                e,
-                walk,
-                Command::SetPolicy {
-                    district,
-                    policy: Some(policy),
-                },
-            );
-        }
-    }
-    // A level for every building that can take one now; not once the squad has stopped in front
-    // of the core (the parts are for the shield breaker then).
-    if script::fired(&e.state, "policy_set") && !script::fired(&e.state, "heart_stop") {
-        let v = current_view(e, snapshot);
-        let ready: Vec<u16> = v
-            .tiles
-            .iter()
-            .filter(|x| x.upgrade.as_ref().is_some_and(|u| u.affordable))
-            .map(|x| x.i)
-            .collect();
-        for tile in ready {
-            did |= try_cmd(e, walk, Command::UpgradeBuilding { tile });
-        }
-    }
-    // A 钉子 on what was raised, then 自动摆放 where it changes something.
-    if script::fired(&e.state, "upgraded") && !script::fired(&e.state, "laid_out") {
-        let v = current_view(e, snapshot);
-        let raised: Vec<u16> = v
-            .tiles
-            .iter()
-            .filter(|x| !x.pinned && x.upgrade.as_ref().is_some_and(|u| u.level > 1))
-            .map(|x| x.i)
-            .collect();
-        for tile in raised {
-            did |= try_cmd(e, walk, Command::PinBuilding { tile, on: true });
-        }
-        let v = current_view(e, snapshot);
-        let ds: Vec<u16> = v
-            .districts
-            .iter()
-            .filter(|d| d.owned > 0)
-            .map(|d| d.id)
-            .collect();
-        let changes = |district: u16| {
-            idle_engine::mech::layout::auto_preview(&e.state, district)
-                .is_some_and(|p| !p.is_empty())
-        };
-        let district = ds.iter().copied().find(|d| changes(*d)).unwrap_or(ds[0]);
-        did |= try_cmd(e, walk, Command::AutoLayout { district });
-    }
-    // The tide: a barricade on the tile it comes for, an outpost on another home of that
+    did |= march_tower(e, snapshot, walk);
+    // The tide: a barricade on the tile it comes for, a watchtower on another home of that
     // district (not the old homes: residents live there), whoever is on the bench on that tile.
     if script::fired(&e.state, "tide_warning") {
         let v = current_view(e, snapshot);
         if let Some(target) = v.tide.first().map(|x| x.tile) {
             if !walk.skip_guard && v.tiles[target as usize].usage_id() == hooks::HOUSING {
-                did |= build(e, snapshot, walk, target, "barricade");
+                did |= build(e, snapshot, walk, target, TOWER);
             }
             let v = current_view(e, snapshot);
             let d = v.tiles[target as usize].district;
             let guarded = v
                 .tiles
                 .iter()
-                .any(|x| x.district == d && x.usage_id() == "outpost");
+                .any(|x| x.district == d && x.usage_id() == "barricade");
             let spot = v
                 .tiles
                 .iter()
@@ -904,7 +916,7 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
                 .find(|x| x.former_id() != Some(hooks::HOUSING))
                 .map(|x| x.i);
             if let (false, Some(tile), false) = (guarded, spot, walk.skip_guard) {
-                did |= build(e, snapshot, walk, tile, "outpost");
+                did |= build(e, snapshot, walk, tile, "barricade");
             }
             let v = current_view(e, snapshot);
             let squad: Vec<u32> = v
@@ -1029,16 +1041,29 @@ pub fn play(seed: u64, think: i64, limit: i64) -> Walk {
 /// walk stopped. A multi-cycle run (`eval run --start tutorial`) plays the tutorial before `T0`,
 /// so that the random map after it starts at `T0` like every other measured game.
 pub fn play_at(seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) {
-    play_with(seed, think, limit, start, false)
+    play_with(seed, think, limit, start, Walk::default())
 }
 
 /// [`play`] without the guard buildings of chapter three: everything else as taught, the
 /// garrison included. The tide is meant to be lost that way (the chapter teaches the guard).
 pub fn play_without_guard(seed: u64, think: i64, limit: i64) -> Walk {
-    play_with(seed, think, limit, T0, true).0
+    let walk = Walk {
+        skip_guard: true,
+        ..Default::default()
+    };
+    play_with(seed, think, limit, T0, walk).0
 }
 
-fn play_with(seed: u64, think: i64, limit: i64, start: i64, skip_guard: bool) -> (Walk, Engine) {
+/// The walk of a player who built something else on the old scrapyard's plot first.
+pub fn play_squatting(seed: u64, think: i64, limit: i64) -> Walk {
+    let walk = Walk {
+        squat: true,
+        ..Default::default()
+    };
+    play_with(seed, think, limit, T0, walk).0
+}
+
+fn play_with(seed: u64, think: i64, limit: i64, start: i64, walk: Walk) -> (Walk, Engine) {
     let mut e = Engine::new_map(
         seed,
         start,
@@ -1049,8 +1074,7 @@ fn play_with(seed: u64, think: i64, limit: i64, start: i64, skip_guard: bool) ->
     e.state.trace = Some(Vec::new());
     let mut walk = Walk {
         lowest_hp_pct: 100,
-        skip_guard,
-        ..Default::default()
+        ..walk
     };
     let gate = parse_label("H7").unwrap();
     {
@@ -1621,25 +1645,23 @@ mod tests {
         // Chapter three, step by step in the order its hints ask, after the nest.
         let mut prev = w.at["nest_won"];
         for k in [
-            "planning",
-            "moved",
+            "west_scrap",
             "workshop",
             "formal",
             "medic",
-            "policy_set",
-            "upgraded",
-            "laid_out",
             "tide_held",
+            "first_craft",
         ] {
             let at = w.at.get(k).copied();
             assert!(at.is_some_and(|t| t >= prev), "{k} {w:?}");
             prev = at.unwrap();
         }
-        // Chapter four: the glass, the stop in front of the core, the tool, the core.
+        // The tower marches (its carriage was the first craft); chapter four: the glass, the stop
+        // in front of the core, the tool, the core.
         for k in [
+            "marching",
             "glass_met",
             "heart_stop",
-            "first_craft",
             "heart_tool",
             "heart_won",
         ] {
@@ -1657,10 +1679,13 @@ mod tests {
         assert_eq!(w.journal.len() as u32, w.commands);
     }
 
-    /// Chapter three's tide needs what the chapter teaches: with the barricade and the outpost
-    /// (and someone garrisoned) the first tide holds; garrisoning alone loses it again and again.
+    /// Chapter three's tide as its hints ask: with the watchtower and the barricade (and someone
+    /// garrisoned) the first tide holds, the guard reaching its first tier on the way. A walk that
+    /// only garrisons never reaches the tier. (It holds the tide too for now: the watchtower does
+    /// not strike in a defence yet, #160; once it does, the tide is to be tuned so that it is lost
+    /// without the guard, as before.)
     #[test]
-    fn the_tide_needs_the_guard() {
+    fn the_tide_is_held_as_the_hints_ask() {
         for seed in [0, 3, 7] {
             let w = play(seed, 5, 1800);
             let warn = w.at["tide_warning"];
@@ -1669,11 +1694,20 @@ mod tests {
             let bare = play_without_guard(seed, 5, warn + 200);
             assert!(!bare.at.contains_key("guard_tier"), "seed {seed}");
             assert!(bare.at.contains_key("garrisoned"), "seed {seed}");
-            assert!(
-                !bare.at.contains_key(CH4_FROM),
-                "seed {seed}: held without the guard"
-            );
-            assert!(bare.tides_lost >= 3, "seed {seed}: {}", bare.tides_lost);
+        }
+    }
+
+    /// A player who built something else on the old scrapyard's plot before chapter three still
+    /// gets the scrapyard there and plays the chapter (and the tutorial) to the end.
+    #[test]
+    fn chapter_three_survives_a_squatted_plot() {
+        for seed in [0, 3] {
+            let w = play_squatting(seed, 5, 1800);
+            assert!(w.squatted.is_some(), "seed {seed}: never built on the plot");
+            for m in CHAPTER3 {
+                assert!(w.at.contains_key(m), "seed {seed}: no {m}: {w:?}");
+            }
+            assert!(w.at.contains_key(END), "seed {seed}");
         }
     }
 

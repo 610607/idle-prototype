@@ -28,7 +28,7 @@ type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
 const rosterShown = (v: View) => v.operatives.length > 1 || !!v.candidates || !!v.inventory;
 const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolean }[] = [
     { id: 'build', name: t('app.tab.build'), icon: 'housing', shown: (v) => !!v.facilities },
-  { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'policy') || shows(v, 'customize') || !v.pace) },
+  { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'policy') || shows(v, 'district') || shows(v, 'customize') || !v.pace) },
   { id: 'research', name: t('app.tab.research'), icon: 'trait-book', shown: (v) => !!v.research },
   { id: 'hq', name: t('app.tab.hq'), icon: 'org', shown: () => true },
 ];

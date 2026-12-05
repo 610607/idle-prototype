@@ -40,7 +40,8 @@ pub enum System {
     Medicine,
     /// 用药线: the automatic heal and its two lines.
     MedLine,
-    /// View block: 威胁 (the threat reading) and the 来潮 forecast.
+    /// View block: 威胁 (the threat reading) and the 来潮 forecast (the forecast also shows with
+    /// `Garrison`).
     Threat,
     /// View block: 本轮成果 (the cycle's results and their breakdown).
     Score,
@@ -55,10 +56,13 @@ pub enum System {
     Layout,
     /// 工坊造装备、拆装备（`Command::Craft`、`Command::Dismantle`）。
     Craft,
+    /// 街区的地位和边界：立区、撤区、划格（`Command::SetFormal`、`Command::Zone`）。政策另算
+    /// （`Policy`），教学关只开这一块。
+    District,
 }
 
 impl System {
-    pub const ALL: [System; 29] = [
+    pub const ALL: [System; 30] = [
         System::Dispatch,
         System::Routes,
         System::Squad,
@@ -88,6 +92,7 @@ impl System {
         System::Codex,
         System::Layout,
         System::Craft,
+        System::District,
     ];
 }
 

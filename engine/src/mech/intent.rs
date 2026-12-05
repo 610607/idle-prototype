@@ -273,10 +273,9 @@ impl Command {
             Command::Retire { .. } | Command::Lock { .. } | Command::Seal { .. } => {
                 Some(System::Retire)
             }
-            // Districts are managed as one block: policies, standing and borders.
-            Command::SetPolicy { .. } | Command::SetFormal { .. } | Command::Zone { .. } => {
-                Some(System::Policy)
-            }
+            // A district's standing and borders; its policy is a block of its own.
+            Command::SetFormal { .. } | Command::Zone { .. } => Some(System::District),
+            Command::SetPolicy { .. } => Some(System::Policy),
             Command::SetPriority { .. } => Some(System::Priority),
             // 用药线 belongs with the other medicine controls, not the general rules.
             Command::SetRule { rule, .. } if rule == hooks::RULE_AUTO_MEDICATE => {

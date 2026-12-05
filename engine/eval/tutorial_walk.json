@@ -96,13 +96,13 @@
       193,
       435
     ],
-    "laid_out": [
-      143,
-      322
-    ],
     "low_hp": [
       26,
       60
+    ],
+    "marching": [
+      183,
+      412
     ],
     "medic": [
       140,
@@ -112,10 +112,6 @@
       143,
       322
     ],
-    "moved": [
-      130,
-      292
-    ],
     "nest_won": [
       103,
       232
@@ -123,14 +119,6 @@
     "office_founded": [
       10,
       22
-    ],
-    "planning": [
-      130,
-      292
-    ],
-    "policy_set": [
-      143,
-      322
     ],
     "research_office": [
       96,
@@ -168,14 +156,6 @@
       150,
       337
     ],
-    "trusted": [
-      143,
-      322
-    ],
-    "upgraded": [
-      143,
-      322
-    ],
     "west_scrap": [
       130,
       292
@@ -191,7 +171,7 @@
     "dispatch_office": 10,
     "etched": 125,
     "first_claim": 5,
-    "first_craft": 280,
+    "first_craft": 270,
     "first_dispatch": 0,
     "first_equip": 160,
     "first_heal": 15,
@@ -209,15 +189,12 @@
     "heart_stop": 280,
     "heart_tool": 280,
     "heart_won": 290,
-    "laid_out": 215,
     "low_hp": 40,
+    "marching": 275,
     "medic": 210,
     "medic_joined": 215,
-    "moved": 195,
     "nest_won": 155,
     "office_founded": 15,
-    "planning": 195,
-    "policy_set": 215,
     "research_office": 145,
     "residents": 35,
     "rusted": 155,
@@ -227,8 +204,6 @@
     "striker_hired": 35,
     "tide_held": 270,
     "tide_warning": 225,
-    "trusted": 215,
-    "upgraded": 215,
     "west_scrap": 195,
     "workshop": 195
   },
@@ -789,21 +764,6 @@
     {
       "t": 195,
       "cmd": {
-        "cmd": "found_department",
-        "department": "planning_office"
-      }
-    },
-    {
-      "t": 195,
-      "cmd": {
-        "cmd": "place_building",
-        "tile": 124,
-        "facility": "scrapyard"
-      }
-    },
-    {
-      "t": 195,
-      "cmd": {
         "cmd": "build",
         "tile": 125,
         "facility": "workshop"
@@ -854,7 +814,7 @@
       "t": 215,
       "cmd": {
         "cmd": "hire",
-        "candidate": 113
+        "candidate": 109
       }
     },
     {
@@ -862,36 +822,6 @@
       "cmd": {
         "cmd": "heal",
         "op": 30
-      }
-    },
-    {
-      "t": 215,
-      "cmd": {
-        "cmd": "set_policy",
-        "district": 1,
-        "policy": "night_watch_society"
-      }
-    },
-    {
-      "t": 215,
-      "cmd": {
-        "cmd": "upgrade_building",
-        "tile": 109
-      }
-    },
-    {
-      "t": 215,
-      "cmd": {
-        "cmd": "pin_building",
-        "tile": 109,
-        "on": true
-      }
-    },
-    {
-      "t": 215,
-      "cmd": {
-        "cmd": "auto_layout",
-        "district": 0
       }
     },
     {
@@ -931,7 +861,7 @@
       "cmd": {
         "cmd": "build",
         "tile": 139,
-        "facility": "barricade"
+        "facility": "watchtower"
       }
     },
     {
@@ -939,14 +869,14 @@
       "cmd": {
         "cmd": "build",
         "tile": 140,
-        "facility": "outpost"
+        "facility": "barricade"
       }
     },
     {
       "t": 225,
       "cmd": {
         "cmd": "garrison",
-        "op": 112,
+        "op": 108,
         "tile": 139
       }
     },
@@ -965,17 +895,18 @@
       }
     },
     {
-      "t": 240,
+      "t": 270,
       "cmd": {
-        "cmd": "upgrade_building",
-        "tile": 110
+        "cmd": "craft",
+        "item": "carriage"
       }
     },
     {
       "t": 270,
       "cmd": {
-        "cmd": "upgrade_building",
-        "tile": 124
+        "cmd": "equip",
+        "op": 1073741851,
+        "item": "carriage"
       }
     },
     {
@@ -999,12 +930,33 @@
     {
       "t": 275,
       "cmd": {
+        "cmd": "arrange",
+        "squad": 2,
+        "op": 1073741851,
+        "slot": 4
+      }
+    },
+    {
+      "t": 275,
+      "cmd": {
         "cmd": "sortie",
         "squad": 2,
         "anchors": [
           67
         ],
         "repeat": false
+      }
+    },
+    {
+      "t": 280,
+      "cmd": {
+        "cmd": "set_squad",
+        "squad": 2,
+        "members": [
+          1,
+          30,
+          41
+        ]
       }
     },
     {
