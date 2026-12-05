@@ -370,7 +370,7 @@ struct Battle<'a, 'd> {
     tag_reactions: Vec<(String, u32)>,
     /// Rows of the reaction table gone off, for their costs: (who, row, false) for the one who set
     /// it off this round, (who, row, true) for the one it happened to this wave.
-    row_uses: Vec<(usize, RowId, bool)>,
+    row_uses: crate::rules::react::Uses<usize, RowId, bool>,
     /// Reactions each unit has made to the current action.
     reacted: Vec<u8>,
     /// Damage the foes' shields took for them, and what got through to their HP (诊断：护盾
@@ -565,7 +565,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             consumed: Stacks::default(),
             warden_gain: 0,
             tag_reactions: Vec::new(),
-            row_uses: Vec::new(),
+            row_uses: Default::default(),
             reacted: Vec::new(),
             absorbed: 0,
             foe_hurt: 0,
@@ -990,7 +990,7 @@ impl<'a, 'd> Battle<'a, 'd> {
                         }
                     }
                 }
-                self.row_uses.retain(|x| x.2);
+                self.row_uses.retain(|per_target| per_target);
                 if self.rec() {
                     self.push(
                         LogKind::Round,
