@@ -1,12 +1,13 @@
 //! 参数搜索（issue #153 第二步，方案 https://claude.ai/artifact/7CD6r1fZ9chh6r5cTx9e4B）：在打分式
 //! 打法（[`crate::scorer`]）的参数 θ 上跑可分离的 CMA-ES（sep-CMA-ES，Ros & Hansen 2008：协方差
-//! 只留对角线，37 维时每代的更新是线性的），找进第 5 环最快、又不超出设计目标里失守上限的打法。
+//! 只留对角线，几十维时每代的更新是线性的），找第 `hours` 小时正式局分数最高的打法。
 //!
 //! - 一组参数跑若干个种子；同一代的参数用同一批种子（比较公平），每代换一批（不对着几个种子调）。
-//! - 一局的损失：进第 5 环的小时数；没进到算 `hours × (1 + 0.5 × 差几环)`，让“到第 4 环”比
-//!   “到第 3 环”好。一组参数的 `L_best` 取各种子的上四分位（q75：多数种子都要快，不靠运气）。
-//! - `L_sane = L_best + λ × max(0, 失守率中位数 − 上限)`，上限读 `goals.json` 的 `surge_lost.all`。
-//!   搜索按 `L_sane` 排；两样都记下。
+//! - 只算分数（设计者 2026-12-04 定；设计总纲“花了投入的都折成分数，分数是验收的读数”）：一局的
+//!   损失是最后一刻总分的相反数，一组参数的 `L_best` 取各种子的上四分位（= 分数的下四分位：多数
+//!   种子都要高，不靠运气）。进环、失守都只作读数；`λ` 默认 0，给了才按
+//!   `L_sane = L_best + λ × max(0, 失守率中位数 − 上限)` 罚（上限读 `goals.json` 的 `surge_lost.all`）。
+//!   搜出来偏到哪一组分数（经营、防守、探索），就是分数的权重在奖励什么。
 //! - 每一组参数、每个种子的结果都写进存档（`archive.jsonl`，一行一组；每代的抽样分布写进
 //!   `gens.jsonl`），后面的分布报告（重新加权、
 //!   按风格分格）从存档里读，不再重跑。
@@ -30,7 +31,7 @@ pub struct Options {
     pub sigma: f64,
     /// 搜索自己的随机数种子。
     pub rng: u64,
-    /// 失守率每超上限 1，损失加几小时。
+    /// 失守率每超上限 1，损失加多少（分数）。默认 0：只算分数，失守只作读数。
     pub lambda: f64,
     /// 存档和结果写到这里。
     pub out: String,
@@ -46,7 +47,7 @@ impl Default for Options {
             every: 1,
             sigma: 0.3,
             rng: 1,
-            lambda: 50.0,
+            lambda: 0.0,
             out: "target/search".into(),
         }
     }
@@ -66,22 +67,25 @@ pub struct Sample {
     pub lost: f64,
 }
 
-/// 一代的抽样分布：`N(mean, sigma² · diag(c))`，抽出来再截到 [-1, 1]（`gens.jsonl` 一行一代）。
+/// 一代的抽样分布：`N(mean, sigma² · diag(c))`，抽出来再截到 [-1, 1]；`uniform` 时是参数盒子
+/// [-1, 1]^d 里均匀抽（`eval sample`）。`gens.jsonl` 一行一代。
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Law {
     pub gen: usize,
     pub mean: Vec<f64>,
     pub sigma: f64,
     pub c: Vec<f64>,
+    /// 这一代抽了几组（混合密度按它加权；老文件没有，按每代一样多算）。
+    #[serde(default)]
+    pub n: usize,
+    #[serde(default)]
+    pub uniform: bool,
 }
 
-/// 一局的损失（小时）。
-pub fn game_loss(p: &Played, hours: i64) -> f64 {
-    if let Some(h) = p.reach_h[5] {
-        return h;
-    }
-    let deepest = (1..8).rev().find(|&r| p.reach_h[r].is_some()).unwrap_or(0);
-    hours as f64 * (1.0 + 0.5 * (5 - deepest.min(5)) as f64)
+/// 一局的损失：最后一刻正式局总分的相反数（越小越好）。只算分数（设计者 2026-12-04 定）：
+/// 进环快不快、失守多少都只作读数，搜出来偏到哪一组分数，就是分数权重在奖励什么。
+pub fn game_loss(p: &Played, _hours: i64) -> f64 {
+    -(p.final_score()[0] as f64)
 }
 
 fn quantile(mut v: Vec<f64>, q: f64) -> f64 {
@@ -139,7 +143,7 @@ pub fn play_batch(thetas: &[Theta], seeds: &[u64], hours: i64, every: i64) -> Ve
 }
 
 /// splitmix64：搜索自己的随机数，和游戏的随机数无关。
-struct Rng(u64);
+pub(crate) struct Rng(pub(crate) u64);
 
 impl Rng {
     fn next(&mut self) -> u64 {
@@ -150,7 +154,7 @@ impl Rng {
         z ^ (z >> 31)
     }
     /// (0, 1]
-    fn unit(&mut self) -> f64 {
+    pub(crate) fn unit(&mut self) -> f64 {
         ((self.next() >> 11) as f64 + 1.0) / (1u64 << 53) as f64
     }
     fn normal(&mut self) -> f64 {
@@ -297,7 +301,7 @@ pub fn run(o: &Options) {
         "sep-CMA-ES：{} 维、每代 {} 组 × {} 种子 × {} 小时，失守上限 {lost_max}，λ {}；存档 {path}",
         cma.n, cma.lambda, o.seeds, o.hours, o.lambda
     );
-    println!("gen  L_sane(最好/中位)  L_best  lost   sigma   用时");
+    println!("gen  L_sane(最好/中位，负的分数)  L_best  lost   sigma   用时");
     let mut all: Vec<Sample> = Vec::new();
     for g in 0..o.gens {
         let t0 = std::time::Instant::now();
@@ -311,6 +315,8 @@ pub fn run(o: &Options) {
             mean: cma.mean.clone(),
             sigma: cma.sigma,
             c: cma.c.clone(),
+            n: cma.lambda,
+            uniform: false,
         };
         writeln!(laws, "{}", serde_json::to_string(&law).unwrap()).unwrap();
         let xs = cma.ask(&mut rng);
@@ -353,6 +359,61 @@ pub fn run(o: &Options) {
     report(o, &all, mean, lost_max);
 }
 
+/// 宽范围抽样（`eval sample`）：在参数盒子 [-1, 1]^d 里均匀抽 `n` 组，都跑同一批种子（从
+/// 5000 起），写成和搜索一样的存档（`archive.jsonl` + `gens.jsonl`，一个均匀分布），给
+/// `eval dist` 和搜索的存档合在一起用：搜索的样本挤在最好的打法附近，“一般玩家”那头靠这批。
+pub fn sample(o: &Options, n: usize) {
+    let lost_max = lost_max();
+    std::fs::create_dir_all(&o.out).unwrap();
+    let d = NAMES.len();
+    let law = Law {
+        gen: 0,
+        mean: vec![0.0; d],
+        sigma: 1.0,
+        c: vec![1.0; d],
+        n,
+        uniform: true,
+    };
+    std::fs::write(
+        format!("{}/gens.jsonl", o.out),
+        serde_json::to_string(&law).unwrap() + "\n",
+    )
+    .unwrap();
+    let mut rng = Rng(o.rng);
+    let xs: Vec<Vec<f64>> = (0..n)
+        .map(|_| (0..d).map(|_| rng.unit() * 2.0 - 1.0).collect())
+        .collect();
+    let seeds: Vec<u64> = (0..o.seeds as u64).map(|k| 5000 + k).collect();
+    let t0 = std::time::Instant::now();
+    let thetas: Vec<Theta> = xs.iter().map(|x| Theta(x.clone())).collect();
+    let results = play_batch(&thetas, &seeds, o.hours, o.every);
+    let mut archive = std::fs::File::create(format!("{}/archive.jsonl", o.out)).unwrap();
+    let mut l: Vec<f64> = Vec::new();
+    for (theta, games) in xs.into_iter().zip(results) {
+        let (l_best, l_sane, lost) = losses(&games, o.hours, o.lambda, lost_max);
+        l.push(l_sane);
+        let s = Sample {
+            gen: 0,
+            theta,
+            seeds: seeds.clone(),
+            games,
+            l_best,
+            l_sane,
+            lost,
+        };
+        writeln!(archive, "{}", serde_json::to_string(&s).unwrap()).unwrap();
+    }
+    println!(
+        "均匀抽了 {n} 组 × {} 种子 × {} 小时，用时 {:.0} 秒；L_sane 最小 {:.1}、中位 {:.1}；存档 {}",
+        o.seeds,
+        o.hours,
+        t0.elapsed().as_secs_f64(),
+        quantile(l.clone(), 0.0),
+        quantile(l, 0.5),
+        o.out
+    );
+}
+
 /// 留出的种子上对照：默认参数、最后的均值、存档里 `L_sane` 最好的三组。
 fn report(o: &Options, all: &[Sample], mean: Theta, lost_max: f64) {
     let mut ranked: Vec<&Sample> = all.iter().collect();
@@ -366,26 +427,34 @@ fn report(o: &Options, all: &[Sample], mean: Theta, lost_max: f64) {
     let seeds: Vec<u64> = (0..o.seeds as u64).collect();
     let results = play_batch(&thetas, &seeds, o.hours, o.every);
     println!("\n留出种子 0..{} 上：", o.seeds);
-    println!("{:<18} L_sane  L_best  lost   r3p50  r4p50  r5到/共", "");
-    let med = |g: &[Played], r: usize| {
-        let v: Vec<f64> = g.iter().filter_map(|p| p.reach_h[r]).collect();
-        let n = v.len();
-        (n * 2 > g.len())
-            .then(|| quantile(v, 0.5))
-            .map_or("-".into(), |x| format!("{x:.1}"))
-    };
+    println!(
+        "{:<18} 分数p25  p50   经营  防守  探索   失守  占够第5环p50",
+        ""
+    );
+    let med = |v: Vec<f64>| quantile(v, 0.5);
     let mut best: Option<(f64, usize)> = None;
     for (k, (name, games)) in names.iter().zip(&results).enumerate() {
-        let (lb, ls, lost) = losses(games, o.hours, o.lambda, lost_max);
+        let (_, ls, lost) = losses(games, o.hours, o.lambda, lost_max);
         if best.is_none_or(|(b, _)| ls < b) {
             best = Some((ls, k));
         }
+        let part = |i: usize| med(games.iter().map(|g| g.final_score()[i] as f64).collect());
+        let held: Vec<f64> = games.iter().filter_map(|p| p.progress()[5]).collect();
+        let held = if held.len() * 2 > games.len() {
+            format!("{:.1}", med(held))
+        } else {
+            "-".into()
+        };
         println!(
-            "{name:<18} {ls:>6.1}  {lb:>6.1}  {lost:.2}   {:>5}  {:>5}  {}/{}",
-            med(games, 3),
-            med(games, 4),
-            games.iter().filter(|p| p.reach_h[5].is_some()).count(),
-            games.len()
+            "{name:<18} {:>6.0}  {:>5.0}  {:>4.0}  {:>4.0}  {:>4.0}   {lost:.2}  {held}",
+            quantile(
+                games.iter().map(|g| g.final_score()[0] as f64).collect(),
+                0.25
+            ),
+            part(0),
+            part(1),
+            part(2),
+            part(3),
         );
     }
     let (_, k) = best.unwrap();
@@ -446,14 +515,11 @@ mod tests {
     }
 
     #[test]
-    fn game_loss_orders_progress() {
+    fn game_loss_is_minus_final_score() {
         let mut p = Played::default();
-        p.reach_h[3] = Some(10.0);
-        let three = game_loss(&p, 72);
-        p.reach_h[4] = Some(30.0);
-        let four = game_loss(&p, 72);
-        p.reach_h[5] = Some(50.0);
-        assert!(three > four && four > 72.0 && game_loss(&p, 72) == 50.0);
+        p.score.insert(24, [50, 20, 20, 10]);
+        p.score.insert(72, [300, 100, 100, 100]);
+        assert_eq!(game_loss(&p, 72), -300.0);
     }
 
     #[test]

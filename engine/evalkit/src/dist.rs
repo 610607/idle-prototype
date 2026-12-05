@@ -2,7 +2,7 @@
 //! 重跑，直接读 `eval search` 的存档，回答两件事。
 //!
 //! 1. **各种水平的玩家会看到什么**：把存档里的每组参数当一个“玩家”，按水平加权，
-//!    `w ∝ exp(−(L − L_min)/T) / q(θ)`。`q` 是搜索实际抽样的分布（各代 CMA-ES 高斯的混合，
+//!    `w ∝ exp(−(L − L_min)/T) / q(θ)`（L 是负的分数，T 按 L 的四分位距取几档）。`q` 是搜索实际抽样的分布（各代 CMA-ES 高斯的混合，
 //!    读 `gens.jsonl`；老存档没有它就按每代样本的均值和方差估），除以它把“搜索在好的地方抽得多”
 //!    的偏差去掉（重要性重新加权）。`T` 越小越像会算的玩家，`T = ∞` 是在参数盒子里随便取。
 //!    单个权重截在平均的 √N 倍（截断重要性采样）。报每个 `T` 下各环到达时间和失守率的分位数，
@@ -13,8 +13,21 @@
 //!    占全部命令），每格报样本数和最好的一组。最好的格子都挤在一个角上，说明别的打法没有活路。
 
 use crate::scorer::Played;
-use crate::search::{game_loss, Law, Sample};
+use crate::search::{Law, Sample};
 use std::collections::BTreeMap;
+
+/// 读几个目录（搜索的、均匀抽样的）合在一起：样本接起来，抽样分布也接起来（混合密度按各自
+/// 抽了几组加权，所以两份存档合着算权重是对的）。
+pub fn load_all(dirs: &[String]) -> (Vec<Sample>, Vec<Law>) {
+    let mut samples = Vec::new();
+    let mut laws = Vec::new();
+    for d in dirs {
+        let (s, l) = load(d);
+        samples.extend(s);
+        laws.extend(l);
+    }
+    (samples, laws)
+}
 
 /// 读一次搜索的目录。
 pub fn load(dir: &str) -> (Vec<Sample>, Vec<Law>) {
@@ -65,29 +78,39 @@ fn estimate_laws(samples: &[Sample]) -> Vec<Law> {
                 mean,
                 sigma: 1.0,
                 c,
+                n: ss.len(),
+                uniform: false,
             }
         })
         .collect()
 }
 
-/// `ln q(θ)`：各代高斯的等权混合。
+/// `ln q(θ)`：各代抽样分布的混合，按每代抽了几组加权（老文件没记的按每代一样多）；均匀的一代
+/// 密度是 `2^-d`。
 pub fn log_q(theta: &[f64], laws: &[Law]) -> f64 {
+    let count = |l: &Law| if l.n > 0 { l.n as f64 } else { 1.0 };
+    let total: f64 = laws.iter().map(count).sum();
     let logs: Vec<f64> = laws
         .iter()
         .map(|l| {
-            theta
-                .iter()
-                .zip(&l.mean)
-                .zip(&l.c)
-                .map(|((x, m), c)| {
-                    let v = l.sigma * l.sigma * c;
-                    -0.5 * ((x - m).powi(2) / v + (std::f64::consts::TAU * v).ln())
-                })
-                .sum::<f64>()
+            let dens = if l.uniform {
+                -(theta.len() as f64) * std::f64::consts::LN_2
+            } else {
+                theta
+                    .iter()
+                    .zip(&l.mean)
+                    .zip(&l.c)
+                    .map(|((x, m), c)| {
+                        let v = l.sigma * l.sigma * c;
+                        -0.5 * ((x - m).powi(2) / v + (std::f64::consts::TAU * v).ln())
+                    })
+                    .sum::<f64>()
+            };
+            dens + (count(l) / total).ln()
         })
         .collect();
     let top = logs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    top + (logs.iter().map(|l| (l - top).exp()).sum::<f64>() / logs.len() as f64).ln()
+    top + logs.iter().map(|l| (l - top).exp()).sum::<f64>().ln()
 }
 
 /// 一组参数在风格图上的位置：（防守占比、每局每天出击几次、研究占比）。
@@ -135,6 +158,8 @@ pub struct Tempered {
     /// `(环, [p25, p50, p75])`，`None` 是没到。
     pub reach: Vec<(usize, [Option<f64>; 3])>,
     pub lost: [f64; 3],
+    /// 最后一刻的分数 [总分, 经营, 防守, 探索] 各自的 [p25, p50, p75]。
+    pub score: [[f64; 3]; 4],
 }
 
 /// 每组参数的权重 `exp(−(L − L_min)/T) / q`，截断后归一化；`t` 为无穷时只除以 q。
@@ -181,62 +206,81 @@ pub fn tempered(samples: &[Sample], laws: &[Law], t: f64) -> Tempered {
     let qs = [0.25, 0.5, 0.75];
     let reach = (3..=6)
         .map(|r| {
-            let v = per_game(&|g| g.reach_h[r]);
+            let v = per_game(&|g| g.progress()[r]);
             (r, qs.map(|q| wquantile(&v, q)))
         })
         .collect();
     let lost_v = per_game(&|g| Some(g.lost_rate()));
     let lost = qs.map(|q| wquantile(&lost_v, q).unwrap_or(f64::NAN));
+    let score = [0, 1, 2, 3].map(|i| {
+        let v = per_game(&|g| Some(g.final_score()[i] as f64));
+        qs.map(|q| wquantile(&v, q).unwrap_or(f64::NAN))
+    });
     Tempered {
         t,
         ess,
         reach,
         lost,
+        score,
     }
 }
 
 /// `eval dist <目录>` 的输出。
-pub fn print(dir: &str, hours: f64) {
-    let (samples, laws) = load(dir);
+pub fn print(dirs: &[String], hours: f64) {
+    let (samples, laws) = load_all(dirs);
     println!(
-        "存档 {dir}：{} 组参数 × {} 局，{} 代抽样分布{}",
+        "存档 {}：{} 组参数 × {} 局，{} 代抽样分布{}",
+        dirs.join("、"),
         samples.len(),
         samples.first().map_or(0, |s| s.games.len()),
         laws.len(),
-        if std::path::Path::new(&format!("{dir}/gens.jsonl")).exists() {
+        if dirs
+            .iter()
+            .all(|d| std::path::Path::new(&format!("{d}/gens.jsonl")).exists())
+        {
             ""
         } else {
-            "（没有 gens.jsonl，按每代样本估）"
+            "（有的目录没有 gens.jsonl，按每代样本估）"
         }
     );
-    println!("\n一、按水平加权（T 小 = 会算的玩家，∞ = 参数随便取）；格子里是 p25 / p50 / p75 小时，- 是没到：");
+    // 温度按损失的四分位距算：0.1 倍是“比最好的差半个四分位距就几乎不算”的会算玩家。
+    let spread = {
+        let mut v: Vec<f64> = samples.iter().map(|s| s.l_sane).collect();
+        v.sort_by(f64::total_cmp);
+        (v[v.len() * 3 / 4] - v[v.len() / 4]).max(1e-9)
+    };
     println!(
-        "{:<6} {:>6}  {:<20} {:<20} {:<20} {:<20} 失守",
-        "T", "ESS", "第 3 环", "第 4 环", "第 5 环", "第 6 环"
+        "\n一、按水平加权（T = k × 损失的四分位距 {spread:.0}；k 小 = 会算的玩家，∞ = 参数随便取）："
+    );
+    println!(
+        "{:<6} {:>6}  {:<18} {:<6} {:<6} {:<6} {:<6} {:<8}",
+        "k", "ESS", "分数 p25/p50/p75", "经营", "防守", "探索", "失守", "占够第5环p50"
     );
     let h = |x: Option<f64>| x.map_or("-".to_string(), |v| format!("{v:.0}"));
-    for t in [2.0, 5.0, 10.0, 20.0, 40.0, f64::INFINITY] {
-        let r = tempered(&samples, &laws, t);
-        let cells: Vec<String> = r
+    for k in [0.1, 0.25, 0.5, 1.0, 2.0, f64::INFINITY] {
+        let r = tempered(&samples, &laws, k * spread);
+        let held = r
             .reach
             .iter()
-            .map(|(_, q)| format!("{} / {} / {}", h(q[0]), h(q[1]), h(q[2])))
-            .collect();
+            .find(|(ring, _)| *ring == 5)
+            .and_then(|(_, q)| q[1]);
         println!(
-            "{:<6} {:>6.1}  {:<20} {:<20} {:<20} {:<20} {:.2} / {:.2} / {:.2}",
-            if t.is_finite() {
-                format!("{t}")
+            "{:<6} {:>6.1}  {:<18} {:<6.0} {:<6.0} {:<6.0} {:<6.2} {:<8}",
+            if k.is_finite() {
+                format!("{k}")
             } else {
                 "∞".into()
             },
             r.ess,
-            cells[0],
-            cells[1],
-            cells[2],
-            cells[3],
-            r.lost[0],
+            format!(
+                "{:.0} / {:.0} / {:.0}",
+                r.score[0][0], r.score[0][1], r.score[0][2]
+            ),
+            r.score[1][1],
+            r.score[2][1],
+            r.score[3][1],
             r.lost[1],
-            r.lost[2]
+            h(held)
         );
     }
 
@@ -249,7 +293,7 @@ pub fn print(dir: &str, hours: f64) {
             [v[v.len() / 3], v[2 * v.len() / 3]]
         })
         .collect();
-    let bin = |a: usize, x: f64| (x >= cuts[a][0]) as usize + (x >= cuts[a][1]) as usize;
+    let bin = |a: usize, x: f64| (x > cuts[a][0]) as usize + (x > cuts[a][1]) as usize;
     let mut cells: BTreeMap<[usize; 3], Vec<usize>> = BTreeMap::new();
     for (i, s) in styles.iter().enumerate() {
         cells
@@ -261,7 +305,7 @@ pub fn print(dir: &str, hours: f64) {
         "\n二、风格图（每轴按三分位切成 低/中/高；防守占比 {:.2}/{:.2}，出击每局每天 {:.1}/{:.1}，研究占比 {:.3}/{:.3}）：",
         cuts[0][0], cuts[0][1], cuts[1][0], cuts[1][1], cuts[2][0], cuts[2][1]
     );
-    println!("防守 出击 研究  样本   最好L_sane  它的失守  它的第5环p50");
+    println!("防守 出击 研究  样本   最好的分数p25  经营  防守  探索  失守");
     let level = ["低", "中", "高"];
     let mut rows: Vec<([usize; 3], usize, &Sample)> = cells
         .iter()
@@ -276,32 +320,32 @@ pub fn print(dir: &str, hours: f64) {
         .collect();
     rows.sort_by(|a, b| a.2.l_sane.total_cmp(&b.2.l_sane));
     for (k, n, best) in rows {
-        let mut r5: Vec<f64> = best.games.iter().filter_map(|g| g.reach_h[5]).collect();
-        r5.sort_by(f64::total_cmp);
-        let r5 = if r5.len() * 2 > best.games.len() {
-            format!("{:.0}", r5[best.games.len() / 2])
-        } else {
-            "-".into()
+        let med = |i: usize| {
+            let mut v: Vec<i64> = best.games.iter().map(|g| g.final_score()[i]).collect();
+            v.sort();
+            v.get(v.len() / 2).copied().unwrap_or(0)
         };
         println!(
-            "{}   {}   {}    {:>4}   {:>9.1}   {:>7.2}   {:>8}",
-            level[k[0]], level[k[1]], level[k[2]], n, best.l_sane, best.lost, r5
+            "{}   {}   {}    {:>4}   {:>12.0}  {:>4}  {:>4}  {:>4}  {:.2}",
+            level[k[0]],
+            level[k[1]],
+            level[k[2]],
+            n,
+            -best.l_best,
+            med(1),
+            med(2),
+            med(3),
+            best.lost
         );
     }
-    let losses: Vec<f64> = samples
+    let top = samples
         .iter()
-        .flat_map(|s| s.games.iter().map(|g| game_loss(g, hours as i64)))
-        .collect();
-    let reached = samples
-        .iter()
-        .flat_map(|s| &s.games)
-        .filter(|g| g.reach_h[5].is_some())
-        .count();
+        .flat_map(|s| s.games.iter().map(|g| g.final_score()[0]))
+        .max()
+        .unwrap_or(0);
     println!(
-        "\n全部 {} 局里 {} 局到了第 5 环；单局损失最小 {:.1} 小时。",
-        losses.len(),
-        reached,
-        losses.iter().copied().fold(f64::INFINITY, f64::min)
+        "\n全部 {} 局；单局分数最高 {top}。",
+        samples.iter().map(|s| s.games.len()).sum::<usize>()
     );
 }
 
@@ -329,6 +373,8 @@ mod tests {
             mean: vec![0.0],
             sigma: 0.2,
             c: vec![1.0],
+            n: 2,
+            uniform: false,
         }];
         let s = vec![sample(0, vec![0.0], 10.0), sample(0, vec![0.4], 20.0)];
         let w = weights(&s, &laws, f64::INFINITY);
