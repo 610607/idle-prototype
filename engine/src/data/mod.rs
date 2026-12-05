@@ -1160,8 +1160,6 @@ pub struct Balance {
     pub med_line_reserve: i64,
     /// Shortest trip, seconds (random maps; fixed maps carry their own pace).
     pub min_trip_secs: i64,
-    /// Economy settlement interval, seconds (random maps).
-    pub econ_interval: i64,
     pub route_max_len: usize,
     pub squad_size: usize,
     /// Enemy HP and attack by the ring they stand on (basis points; index = ring, the last entry
@@ -1414,7 +1412,6 @@ impl Balance {
             battle_round_secs: self.battle_round_secs,
             battle_secs: 0,
             min_trip_secs: self.min_trip_secs,
-            econ_interval: self.econ_interval,
             output_mult: 1,
             get_up_secs: self.get_up_secs,
             rest_bp: self.rest_bp,

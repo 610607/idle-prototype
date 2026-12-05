@@ -2,8 +2,7 @@
 //! （[`Balance::pace`](super::Balance::pace)），固定地图在 `maps.json` 里自带一组。
 //!
 //! 产出仍按“每小时”写。节奏里的“一小时”是 `3600 / output_mult` 秒（随机地图就是一小时），
-//! 经济每 `econ_interval` 秒结算一次，一小时里结算几次就把每小时的量分成几份，余数用整数
-//! 累加（`mech::economy`），所以一小时的总量和按小时结算时逐个相等。
+//! 资源按每小时的速率连续累积（账本，`mech::ledger`）。
 
 use serde::{Deserialize, Serialize};
 
@@ -21,8 +20,6 @@ pub struct Pace {
     pub battle_secs: i64,
     /// 一趟最短几秒。
     pub min_trip_secs: i64,
-    /// 经济多久结算一次。必须整除“一小时”（`hour_secs`）。
-    pub econ_interval: i64,
     /// 产出倍数：一小时的产出在 `3600 / output_mult` 秒里出完。必须整除 3600。
     pub output_mult: i64,
     /// 倒下的队员回到家以后多久站起来（读条）。
@@ -46,11 +43,6 @@ impl Pace {
         3600 / self.output_mult.max(1)
     }
 
-    /// 一小时里经济结算几次。
-    pub fn settles_per_hour(&self) -> i64 {
-        (self.hour_secs() / self.econ_interval.max(1)).max(1)
-    }
-
     /// 一趟的时长：来回的路，加上打的那几场。
     pub fn trip_secs(&self, travel: i64, battles: i64, rounds: i64) -> i64 {
         let fight = if self.battle_secs > 0 {
@@ -66,14 +58,11 @@ impl Pace {
         (self.trip_secs(0, battles, rounds) + travel).max(self.min_trip_secs)
     }
 
-    /// 自查：结算间隔要整除一小时，倍数要整除 3600，来潮要有时段。
+    /// 自查：倍数要整除 3600，来潮要有时段。
     pub fn check(&self, ctx: &str) -> Vec<String> {
         let mut errs = Vec::new();
         if self.output_mult <= 0 || 3600 % self.output_mult != 0 {
             errs.push(format!("{ctx}: output_mult must divide 3600"));
-        }
-        if self.econ_interval <= 0 || self.hour_secs() % self.econ_interval != 0 {
-            errs.push(format!("{ctx}: econ_interval must divide the hour"));
         }
         if self.surge_interval < 0 || (self.surge_interval > 0 && self.surge_slots <= 0) {
             errs.push(format!("{ctx}: surges need slots"));
@@ -726,13 +715,12 @@ mod tests {
     fn random_maps_keep_the_old_numbers() {
         let p = crate::data::balance().pace();
         assert!(p.check("balance").is_empty());
-        assert_eq!((p.hour_secs(), p.settles_per_hour()), (3600, 1));
+        assert_eq!(p.hour_secs(), 3600);
         // Two unowned tiles out and back, 7 rounds; a short patrol is the floor (#197 fast pace).
         assert_eq!(p.trip_secs(2 * p.travel_unowned, 2, 7), 4 * 40 + 7 * 2);
         assert_eq!(p.trip_secs(p.travel_owned / 4, 0, 0), 60);
         let fast = Pace {
             battle_secs: 3,
-            econ_interval: 5,
             output_mult: 120,
             min_trip_secs: 2,
             ..p
@@ -743,7 +731,7 @@ mod tests {
             "random maps rest by balance.json"
         );
         assert!(fast.check("fast").is_empty());
-        assert_eq!((fast.hour_secs(), fast.settles_per_hour()), (30, 6));
+        assert_eq!(fast.hour_secs(), 30);
         assert_eq!(fast.trip_secs(1, 1, 9), 5);
     }
 }
