@@ -194,8 +194,7 @@ fn hold(g: usize, mask: u32, tiles: &[Tile]) -> f64 {
                 ally_tags: ally_tags.clone(),
                 enemy_tags: enemy_tags.clone(),
                 scene: scene.clone(),
-                mend: vec![],
-                defense: true,
+                setting: idle_engine::mech::report::Setting::defence(vec![]),
                 record: false,
             });
             n += 1;

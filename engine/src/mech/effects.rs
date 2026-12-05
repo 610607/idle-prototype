@@ -202,7 +202,7 @@ impl<'a> Battle<'a> {
         let has = |u: Option<usize>, tag: Tag| u.is_some_and(|u| self.units[u].tags[tag.idx()] > 0);
         match c {
             Check::Rule(c) => self.cond_ok(own, c),
-            Check::Defending => self.input.defense,
+            Check::Defending => self.input.setting.defending,
             Check::TargetHasTag { tag } => has(ev.on, *tag),
             Check::SelfHasTag { tag } => has(Some(own), *tag),
             Check::EventTag { tag } => ev.names(*tag),
@@ -282,7 +282,7 @@ impl<'a> Battle<'a> {
             Qty::Foes => Some(self.living(me.side.other()).count() as i32),
             Qty::Wave => Some(self.wave as i32),
             Qty::Round => Some(self.round as i32),
-            Qty::Defending => Some(self.input.defense as i32),
+            Qty::Defending => Some(self.input.setting.defending as i32),
             // Whether its definition carries the category tag `id`.
             Qty::Cat => {
                 let cat = r.id.as_deref().unwrap_or_default();

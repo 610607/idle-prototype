@@ -514,10 +514,10 @@ impl<'a> Battle<'a> {
         idx
     }
 
-    /// 守城时入场的建筑，打完一波以后对每个还站着的守军做它们的 `do`（`BattleInput::mend`）。
+    /// 守城时入场的建筑，打完一波以后对每个还站着的守军做它们的 `do`（`Setting::mend`）。
     fn mend(&mut self) {
         let input = self.input;
-        for (src, steps) in &input.mend {
+        for (src, steps) in &input.setting.mend {
             let allies: Vec<usize> = self.living(Side::Ally).collect();
             for a in allies {
                 let mut cx = Cx::new(Mode::Mend, a, a).from(src);
@@ -834,8 +834,8 @@ impl<'a> Battle<'a> {
             waves_cleared += 1;
 
             // Defence breather: the neighbourhood patches up the defenders between waves.
-            if input.defense && (wi as u8) + 1 < total_waves {
-                let bp = crate::data::balance().defense_wave_heal_bp;
+            if input.setting.heal_bp > 0 && (wi as u8) + 1 < total_waves {
+                let bp = input.setting.heal_bp;
                 let allies: Vec<usize> = self.living(Side::Ally).collect();
                 for a in allies {
                     let amount = (self.units[a].max_hp as i64 * bp as i64 / 10_000) as i32;
@@ -871,7 +871,7 @@ impl<'a> Battle<'a> {
             }
 
             // Buildings that entered the defence patch the defenders up too (反应表的守城行).
-            if input.defense && (wi as u8) + 1 < total_waves {
+            if (wi as u8) + 1 < total_waves {
                 self.mend();
             }
 
@@ -1343,8 +1343,7 @@ mod tests {
             ally_tags: vec![],
             enemy_tags: vec![],
             scene: vec![],
-            mend: vec![],
-            defense: false,
+            setting: Default::default(),
             record,
         }
     }
@@ -1442,9 +1441,9 @@ mod tests {
             .unwrap();
         let wave = || vec![enemy_spec("grey_hound", 1, 10_000)];
         let mut inp = input(squad(), vec![wave(), wave()], true);
-        inp.defense = true;
+        inp.setting = crate::mech::report::Setting::defence(vec![]);
         let plain = simulate(&inp);
-        inp.mend = vec![(Source::building(&fac.id), steps)];
+        inp.setting.mend = vec![(Source::building(&fac.id), steps)];
         let mended = simulate(&inp);
         let label = format!("fac:{}", fac.id);
         let lines: Vec<&LogEntry> = mended
@@ -1528,7 +1527,7 @@ mod tests {
             .map(|s| (Source::site(&grid.id), s.clone()))
             .collect();
         assert!(!inp.scene.is_empty());
-        inp.defense = true;
+        inp.setting = crate::mech::report::Setting::defence(vec![]);
         let r = simulate(&inp);
         assert_eq!(r.warden_gain, r.consumed[shock.idx()]);
         assert!(

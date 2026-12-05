@@ -66,8 +66,7 @@ fn from_its_slot_it_takes_erosion_off_its_host() {
         ally_tags: vec![],
         enemy_tags: vec![],
         scene: vec![],
-        mend: vec![],
-        defense: false,
+        setting: Default::default(),
         record: true,
     };
     let r = simulate(&input);

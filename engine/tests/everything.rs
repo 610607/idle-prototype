@@ -30,8 +30,11 @@ fn fight(allies: Vec<UnitSpec>, foes: Vec<UnitSpec>, defense: bool) -> u32 {
         ally_tags: vec![],
         enemy_tags: vec![],
         scene: vec![],
-        mend: vec![],
-        defense,
+        setting: if defense {
+            idle_engine::mech::report::Setting::defence(vec![])
+        } else {
+            Default::default()
+        },
         record: true,
     })
     .rounds

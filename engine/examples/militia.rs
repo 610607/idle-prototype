@@ -60,8 +60,7 @@ fn main() {
                     ally_tags: vec![],
                     enemy_tags: vec![],
                     scene: vec![],
-                    mend: vec![],
-                    defense: true,
+                    setting: idle_engine::mech::report::Setting::defence(vec![]),
                     record: false,
                 })
                 .won()
@@ -87,8 +86,7 @@ fn main() {
                 ally_tags: vec![],
                 enemy_tags: vec![],
                 scene: vec![],
-                mend: vec![],
-                defense: false,
+                setting: Default::default(),
                 record: false,
             });
             if sq.won() {

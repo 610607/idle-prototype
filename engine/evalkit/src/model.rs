@@ -155,8 +155,7 @@ pub fn profile() -> Profile {
             ally_tags: vec![],
             enemy_tags: vec![],
             scene: vec![],
-            mend: vec![],
-            defense: false,
+            setting: Default::default(),
             record: false,
         });
         // The report lists the dummy only: what it took is what the enemy dealt.
@@ -202,8 +201,7 @@ pub fn battle(allies: &[UnitSpec], e: &synergy::Enc) -> BattleInput {
         ally_tags: e.ally_tags.clone(),
         enemy_tags: e.enemy_tags.clone(),
         scene: vec![],
-        mend: vec![],
-        defense: false,
+        setting: Default::default(),
         record: false,
     }
 }

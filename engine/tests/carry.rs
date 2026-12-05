@@ -237,8 +237,7 @@ fn the_foes_get_what_is_given_to_the_foes_once_in_every_wave() {
         ally_tags: vec![],
         enemy_tags: vec![],
         scene: vec![],
-        mend: vec![],
-        defense: false,
+        setting: Default::default(),
         record: false,
     };
     let before: Vec<usize> = input
