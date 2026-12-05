@@ -461,7 +461,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               {/* The lit key again: back to the map; from a page under it, to its list. */}
               {wide ? null : dock}
             </div>
-            <div className="work" data-layer="bar">
+            <div className="work" data-layer="bar" data-lane="lr">
               {/* Phones: this column is a sheet over the map; its head closes it. Wide screens: the
                   column stays, with the keys as tabs at its top (docs/design-v2-ui.md 十四). */}
               {wide ? (
