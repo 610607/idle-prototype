@@ -1119,7 +1119,7 @@ h1, h2, h3, h4 { font-weight: 900; letter-spacing: 0.03em; }
 .dots { display: flex; gap: 4px; }
 .dots i { width: 5px; height: 5px; background: var(--ink-2); }
 .menu-pop {
-  pointer-events: auto; position: absolute; z-index: var(--z-raise); top: 50px; right: 0; width: min(360px, 100%); padding: 12px;
+  pointer-events: auto; position: absolute; z-index: var(--z-raise); top: calc(100% + 8px); right: 0; width: min(360px, 100%); padding: 12px;
   background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--lamp); display: flex; flex-direction: column; gap: 10px;
 }
 .menu-pop .log-line { border: 1px solid var(--line); overflow: hidden; }
@@ -2134,7 +2134,7 @@ button.row.clickable:hover { background: var(--panel-3); }
 /* 界面布局统筹 A1（docs/design-v2-ui.md 十四）：顶栏下的任务卡、右边一列地图键、底栏一行、
    队伍键上每队一条细条、顶栏的待办键。 */
 .map-rail {
-  position: absolute; z-index: var(--z-board-ctl); right: max(10px, env(safe-area-inset-right, 0px)); top: calc(66px + env(safe-area-inset-top, 0px));
+  position: absolute; z-index: var(--z-board-ctl); right: max(10px, env(safe-area-inset-right, 0px)); top: calc(var(--bar-h, 66px) + env(safe-area-inset-top, 0px));
   display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: calc(100% - 20px);
 }
 .map-rail .map-zoom, .stage .map-rail .legend { position: static; top: auto; right: auto; left: auto; bottom: auto; }
@@ -2142,7 +2142,7 @@ button.row.clickable:hover { background: var(--panel-3); }
 .map-rail .legend[open] { max-width: min(340px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; }
 .task-card {
   position: absolute; z-index: var(--z-board-ctl); left: max(10px, env(safe-area-inset-left, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 74px);
-  top: calc(66px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 4px; max-width: 760px;
+  top: calc(var(--bar-h, 66px) + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 4px; max-width: 760px;
 }
 /* 地块面板开着时任务卡让开：点卡里的词条会先把面板关掉 */
 .main:has(.more-sheet) .task-card { display: none; }
@@ -2193,3 +2193,13 @@ button.row.clickable:hover { background: var(--panel-3); }
 .overview-todos { display: flex; flex-direction: column; gap: 4px; }
 .squad-brief { display: flex; align-items: center; gap: 8px; box-shadow: inset 3px 0 0 var(--squad); }
 .squad-brief-hp { flex: none; width: 72px; }
+
+/* 手机顶栏分两行（docs/design-v2-ui.md 十四）：资源整排一行，挂机、目标环、待办、⋯ 这些键一行 */
+@media (max-width: 1023px) {
+  .stage { --bar-h: 116px; }
+  .pills { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
+  .pills > .pill.res-pill { flex: 1 1 100%; }
+  .pills > .idle-pill { margin-right: auto; }
+  /* 规划时规划栏占了下半屏，任务卡只留目标那一行，提示让给规划和通知 */
+  .main:has(.plan-bar) .task-card .line.hint { display: none; }
+}
