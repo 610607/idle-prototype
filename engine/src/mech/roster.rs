@@ -41,17 +41,39 @@ pub fn command(
     })
 }
 
+/// 自动招募订阅什么：池子里要招的人（稀有以上和特别队员）各自的价钱，有一个付得起就醒；
+/// 没有要招的人、名册满了，就不用醒。
+pub fn auto_recruit_wake(state: &GameState) -> crate::mech::wiring::Wake {
+    if state.cycle.roster_size() >= balance().roster_cap {
+        return crate::mech::wiring::Wake::Never;
+    }
+    let currency = Res::with(ResRole::Currency);
+    let wants: Vec<crate::data::Resources> = recruit_picks(state)
+        .into_iter()
+        .map(|(_, cost)| crate::data::Resources::of(currency, cost))
+        .collect();
+    if wants.is_empty() {
+        crate::mech::wiring::Wake::Never
+    } else {
+        crate::mech::wiring::Wake::Covers(wants)
+    }
+}
+
+/// 自动招募要招的人：候选池（前 `pool_cap` 个）里稀有以上的和特别队员，和各自的价钱。
+fn recruit_picks(state: &GameState) -> Vec<(u32, i64)> {
+    state
+        .cycle
+        .candidate_ops()
+        .take(pool_cap(state))
+        .filter(|(_, o)| o.persona().rarity >= 1 || o.persona().special.is_some())
+        .map(|(c, o)| (c.id, hire_cost(c, o.persona().special.is_some())))
+        .collect()
+}
+
 /// 规章“自动招募”（`hooks::RULE_AUTO_RECRUIT`，`registry::RULES`）：候选池里稀有以上的和特别队员，
 /// 按顺序招。
 pub fn auto_recruit(state: &mut GameState) {
-    let cap = pool_cap(state);
-    let picks: Vec<u32> = state
-        .cycle
-        .candidate_ops()
-        .take(cap)
-        .filter(|(_, o)| o.persona().rarity >= 1 || o.persona().special.is_some())
-        .map(|(c, _)| c.id)
-        .collect();
+    let picks: Vec<u32> = recruit_picks(state).into_iter().map(|(id, _)| id).collect();
     for id in picks {
         let name = state
             .cycle

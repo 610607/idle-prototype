@@ -57,10 +57,25 @@ fn not_due(_: &crate::mech::state::GameState, _: &Frame, _: i64) -> bool {
     false
 }
 
-/// 一条规章：开着时每一刻跑一次（登记在 `registry::RULES`）。`id` 是 `data::hooks` 里的名字。
+/// 一条规章（登记在 `registry::RULES`）。`id` 是 `data::hooks` 里的名字。
+///
+/// 读余额的规章不再“每一刻都看钱够不够”，而是向账本订阅（#273 第 2.5 节，#275 第 3 步）：
+/// `wake` 说它现在要等什么，开着、醒了的才在同一刻的交易阶段按表里的顺序跑 `run`。
 pub struct Rule {
     pub id: &'static str,
+    pub wake: fn(&crate::mech::state::GameState) -> Wake,
     pub run: fn(&mut crate::mech::state::GameState),
+}
+
+/// 一条规章现在等什么。
+pub enum Wake {
+    /// 标签层的前提不成立（没有空研究位、没有可占的格、没有候选、没人在线以下）：钱再多也
+    /// 不用醒，等前提变了再看。
+    Never,
+    /// 不读余额的规章（自动反击）：照旧每一刻跑。
+    Always,
+    /// 订阅“余额 ≥ X”：这几笔里有一笔付得起就醒（`ledger::due`）。
+    Covers(Vec<crate::data::Resources>),
 }
 
 /// 一个系统处理命令的函数（登记在 `registry::COMMANDS`）：不是它的命令就返回 None，并且返回

@@ -437,7 +437,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 2. 存的东西：实体和容器优先；否则在 `state.rs` 的 `Cycle` 或 `Org` 上加字段（这一处仍然要改）。
 3. 玩家操作：`Command` 加一项、`system()` 归组、文字版的 `reach` / `samples` 归类（编译器会逼你）；规则写在自己文件的 `command()` 里；在 `registry::COMMANDS` 加一行。
 4. 定时的事：能写成“每隔多久”的句式就写句式；否则在自己文件里写一个 `Beat`，在 `registry::BEATS` 里按“同一瞬间它该排在谁后面”插一行，同时改顺序测试里的那份单子。
-5. 规章：写一个 `fn(&mut GameState)`，在 `registry::RULES` 加一行。
+5. 规章：写一个 `fn(&mut GameState)` 和它的 `wake`（订阅，#275 第 3 步），在 `registry::RULES` 加一行。
 6. 要预演的：预演写在 `mech/preview.rs`（或自己文件里一个纯函数），客户端只调它、翻成文字。
 
 不用再改：`sim.rs`、`actions.rs`、`commands::apply`。

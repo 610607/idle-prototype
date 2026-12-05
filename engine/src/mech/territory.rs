@@ -28,6 +28,20 @@ pub fn command(
     })
 }
 
+/// 自动占格订阅什么：下一格的价钱。付得起时再看标签层的前提，有没有一格能自动占（城区、
+/// 不是飞地、占了边境不变长）；没有就不用醒。
+pub fn auto_claim_wake(state: &GameState) -> crate::mech::wiring::Wake {
+    let price = crate::mech::cost::claim_price(state);
+    if crate::mech::ledger::covers(&state.cycle, &price)
+        && !world::claimable_tiles(state)
+            .into_iter()
+            .any(|tile| auto_claimable(state, tile).is_some())
+    {
+        return crate::mech::wiring::Wake::Never;
+    }
+    crate::mech::wiring::Wake::Covers(vec![price])
+}
+
 /// 规章“自动占格”（`hooks::RULE_AUTO_CLAIM`，`registry::RULES`）：能占的城区格，占了边境不变长、
 /// 不是飞地、付得起，就占。
 pub fn auto_claim(state: &mut GameState) {
@@ -36,16 +50,10 @@ pub fn auto_claim(state: &mut GameState) {
         if !crate::mech::ledger::covers(&state.cycle, &crate::mech::cost::claim_price(state)) {
             break;
         }
-        // A 飞地 (no ground of ours next to it) is the player's call, never the rule's.
-        if crate::mech::cost::enclave_bp(&state.cycle, tile).is_some() {
+        let Some((before, after)) = auto_claimable(state, tile) else {
             continue;
-        }
-        let t = state.cycle.tile(tile);
-        if t.terrain != Terrain::City {
-            continue;
-        }
-        let (before, after) = world::border_after_claim(state, tile);
-        if after <= before && claim(state, tile).is_ok() {
+        };
+        if claim(state, tile).is_ok() {
             state.event(
                 EventKind::Rule,
                 txt!(
@@ -61,6 +69,19 @@ pub fn auto_claim(state: &mut GameState) {
             );
         }
     }
+}
+
+/// 自动占格肯占这一格吗：城区、不是飞地（飞地归玩家拿主意）、占了边境不变长。是的话给出占前
+/// 占后的边境长度。
+fn auto_claimable(state: &GameState, tile: u16) -> Option<(usize, usize)> {
+    if crate::mech::cost::enclave_bp(&state.cycle, tile).is_some() {
+        return None;
+    }
+    if state.cycle.tile(tile).terrain != Terrain::City {
+        return None;
+    }
+    let (before, after) = world::border_after_claim(state, tile);
+    (after <= before).then_some((before, after))
 }
 
 /// 规章“自动反击”（`hooks::RULE_AUTO_COUNTER`，`registry::RULES`）：告急的格子先在当前局面上预演

@@ -160,7 +160,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 | `COMMANDS` | 一个系统的 `command(state, cmd) -> Option<ActResult>`：只认自己的命令，别的返回 `None` 且不碰局面 | 无关：每条命令恰好一个系统接（`tests/registry.rs` 查） |
 | `AFTER_COMMAND` | 命令被接受以后要做的事（解锁、编排） | 表的顺序 |
 | `BEATS` | 一个定时步骤 `Beat`：`next`（严格晚于 `t` 的下一次）、`due`（这一刻有没有它的事）、`step`（这一刻做什么），各自照写不互相推。`pause` 平移离线暂停期间仍待触发的截止时间 | 同一瞬间的先后；改了要同时改 `tests/registry.rs` 里的单子 |
-| `RULES` | 一条规章：`data::hooks` 里的名字和 `fn(&mut GameState)`，开着时每一刻跑一次 | 表的顺序；同样有单子 |
+| `RULES` | 一条规章：`data::hooks` 里的名字、`wake`（它现在等什么：不用醒 / 每一刻 / 订阅“余额 ≥ X”，#273 第 2.5 节）和 `fn(&mut GameState)`；开着、醒了的在同一刻的交易阶段跑 | 表的顺序（优先级）；同样有单子；`tests/registry.rs` 查没醒的跑了也不改局面 |
 
 固定地图的离线时间超过补算上限后，超出的每一秒都计入暂停时间。世界时间继续走，周期步骤用扣除累计暂停时间后的时钟定相位。
 绝对截止时间由所属步骤的 `pause` 平移。预报与界面仍以世界时间标注下一次事件。没有暂停过的存档省略
@@ -171,7 +171,7 @@ JSON 里写了没有的时机、条件或动词，或者动词的参数多了、
 1. 在合适的组里新开一个文件（`mech/<机制>.rs`，组见上一节），在 `tests/decouple.rs` 的 `GROUPS` 里归组。它只能用同组或更低组的东西；要用更高组的，说明东西放错了组或者该登记。要存的东西优先做成实体和容器（新的容器用途加在 `mech::query::role`，`fits` 里写清它收什么）；确实不是“某个东西在某处”的，再加进 `mech/state.rs`。存档结构变了就把 `SAVE_VERSION` 加一（快速迭代期不写迁移）。
 2. 有定时发生的事：能写成“每隔多久”的句式就写成句式；否则在自己文件里写一个 `Beat`（`mech::wiring`），在 `registry::BEATS` 里按“同一瞬间它该排在谁后面”插一行，同时改 `tests/registry.rs` 里那份顺序单子。有未结截止时间的步骤在自己的 `pause` 里平移这些时间。`sim.rs` 和时钟循环不用改。
 3. 有玩家操作：在 `mech/intent.rs` 的 `Command` 加一项（对外协议，集中在一处），在 `Command::system` 里归到一个命令组，并在 `content/unlocks.json` 里由某个解锁管着（见 [unlocks.md](unlocks.md)，不归类编译不过）；规则写在自己文件的 `command()` 里，在 `registry::COMMANDS` 加一行。`commands::apply` 不用改。
-4. 有规章（自动规则）：写一个 `fn(&mut GameState)`，名字登记在 `data::hooks`，在 `registry::RULES` 加一行。
+4. 有规章（自动规则）：写一个 `fn(&mut GameState)` 和它的 `wake`（读余额的用 `Wake::Covers` 订阅它要付的钱，标签层的前提不成立时 `Wake::Never`；不读余额的 `Wake::Always`），名字登记在 `data::hooks`，在 `registry::RULES` 加一行。
 5. 要预演的：写在 `mech/preview.rs`（或自己文件里一个纯函数），客户端只调它、翻成文字。
 6. 有可调的数：放进 `content/balance.json`；有新的定义：放进 `content/` 和数据层。
 7. 客户端：视图（`client/view.rs`）、取数（`client/api.rs`）、文字版（`client/textui.rs`，新命令不接上编译不过）、网页。视图里加了字段，网页的 `web/src/types.ts` 也要声明：`tests/web_types.rs` 拿每个调试场景的视图从 `View` 顺着 TS 声明往下对，引擎送出、网页没声明的字段会让它失败（只查这一个方向；场景里没出现过的字段查不到）。

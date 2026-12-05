@@ -47,6 +47,17 @@ pub fn auto_research(state: &mut GameState) {
     }
 }
 
+/// 研究队列向账本订阅什么：三张候选挑完了，就等情报够下一抽的价钱。
+pub fn auto_research_wake(state: &GameState) -> crate::mech::wiring::Wake {
+    if !state.cycle.research_offers.is_empty() {
+        return crate::mech::wiring::Wake::Never;
+    }
+    crate::mech::wiring::Wake::Covers(vec![crate::data::Resources::of(
+        Res::with(ResRole::Research),
+        research_cost(state),
+    )])
+}
+
 /// The doctrine every first draw of a cycle offers while it is not held: the hub the rest wire into.
 pub fn hub() -> &'static str {
     &crate::data::start::start().hub_doctrine
