@@ -202,6 +202,9 @@ const RX_CLASH = 0.2;
 const RX_SECS = 1.7;
 // 出击节奏（按 `BEAT_MS` 的拍）：出发时小队标记弹出来；赢了一站，那一站盖个章，战利品跳到小队身上。
 const POP_OUT = (BEAT_MS * 3) / 1000;
+// 战斗分档（#176）：一下打掉目标最大血量的这么多（比例）起，伤害数字换中号、大号。只管画多大，不是数值。
+const DMG_MID = 0.15;
+const DMG_BIG = 0.3;
 const STAMP_SECS = (BEAT_MS * 2) / 1000;
 const HOP_SECS = (BEAT_MS * 3) / 1000;
 const DROP_SECS = 0.25;
@@ -278,6 +281,14 @@ function Pips({ tags, x, y, drop }: { tags: Held[]; x: number; y: number; drop: 
       })}
     </g>
   );
+}
+
+/** 伤害数字的号（战斗分档）：按这一下占目标最大血量的比例，小号不加类名。 */
+function dmgSize(e: LogEntry): string {
+  const u = e.snap?.find((x) => x.name === e.target);
+  if (!u || u.max_hp <= 0) return '';
+  const r = e.amount / u.max_hp;
+  return r >= DMG_BIG ? ' big' : r >= DMG_MID ? ' mid' : '';
 }
 
 /** Unit side by name in the snapshot nearest this entry. */
@@ -410,14 +421,23 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
   // A reaction going off here for the first time is named on the spot, and known everywhere from
   // then on (`noteSeen`); the engine files it in the codex when that fight is over on the trip's
   // timeline (`routes::segments`), which the replay plays it before.
-  const fresh: { key: string; id: string; tile: number; name: string; effect?: string; amount?: number; tag: Tag }[] = [];
+  const fresh: { key: string; id: string; tile: number; name: string; effect?: string; amount?: number; tag: Tag; tags: Tag[]; second: boolean }[] = [];
+  // 击倒敌人的那一下（战斗分档）：那一格炸一圈，同样每条只演一次。
+  const downs: { key: string; tile: number }[] = [];
   useEffect(() => {
     for (const r of fresh) {
       if (announced.has(r.key)) continue;
       if (announced.size > 256) announced.clear();
       announced.add(r.key);
       noteSeen(game, r.id);
-      fx.emit({ kind: 'reaction', tile: r.tile, name: r.name, effect: r.effect, amount: r.amount, tag: r.tag });
+      fx.emit({ kind: 'reaction', tile: r.tile, name: r.name, effect: r.effect, amount: r.amount, tag: r.tag, tags: r.tags, second: r.second });
+      // 反应按爽点档演出：普通反应一档（炸一圈），二段反应二档（再迸火星、棋盘一震）。只演屏幕里的仗。
+      if (fx.onScreen(r.tile)) fx.emit({ kind: 'moment', tier: r.second ? 2 : 1, tile: r.tile });
+    }
+    for (const d of downs) {
+      if (announced.has(d.key)) continue;
+      announced.add(d.key);
+      if (fx.onScreen(d.tile)) fx.emit({ kind: 'moment', tier: 1, tile: d.tile });
     }
   });
   const out: React.ReactNode[] = [];
@@ -559,7 +579,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             // Its name and what it did go up beside the tile (`Floats.tsx`): the damage it dealt,
             // else its effect as the card words it.
             const effect = e.amount > 0 ? tr('fx.float.dmg', { n: e.amount }) : (row.by ? row.effects[0] : row.effects[1] ?? row.effects[0]);
-            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, id: row.id, tile, name: row.name, effect, amount: e.amount > 0 ? e.amount : undefined, tag: b });
+            if (age < Math.min(0.6, life)) fresh.push({ key: `${fight}:${e.id}`, id: row.id, tile, name: row.name, effect, amount: e.amount > 0 ? e.amount : undefined, tag: b, tags: [a, b], second: !!row.by });
             if (age < RX_CLASH && !calm) {
               // The two tags close in on each other; everything else holds.
               const q = age / RX_CLASH;
@@ -584,6 +604,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
           if (age < 0 || age > WORD_SECS) continue;
           const jit = ((e.id * 37) % 11) - 5;
           const side = sideOf(e.snap, e.target);
+          if (e.kind === 'death' && side === 'enemy' && age < 0.6) downs.push({ key: `${s.id}:${trip.start}:${tile}:d${e.id}` , tile });
           const rise = calm ? 0 : Math.min(1, age / POP_SECS) * 12;
           const fade = Math.max(0, 1 - age / (e.kind === 'reaction' ? WORD_SECS : POP_SECS));
           if (e.kind === 'reaction') {
@@ -599,7 +620,7 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
             const onEnemy = side === 'enemy';
             const [px, py] = onEnemy ? [cx + jit, cy - 16] : [x - jit, y - 8];
             pops.push(
-              <text key={`d${s.id}:${e.id}`} className={'fx-dmg ' + (onEnemy ? 'enemy' : 'ally')} x={px} y={py - rise} textAnchor="middle" opacity={fade}>
+              <text key={`d${s.id}:${e.id}`} className={'fx-dmg ' + (onEnemy ? 'enemy' : 'ally') + dmgSize(e)} x={px} y={py - rise} textAnchor="middle" opacity={fade}>
                 {onEnemy ? e.amount : -e.amount}
               </text>,
             );

@@ -990,6 +990,9 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
 .fx-dmg { font-family: var(--font-num); font-size: 11px; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
 .fx-dmg.enemy { fill: var(--hazard-lit); }
 .fx-dmg.ally { fill: var(--bad); }
+/* 伤害数字分三号（战斗分档）：按这一下占目标最大血量的比例 */
+.fx-dmg.mid { font-size: 14px; stroke-width: 4px; }
+.fx-dmg.big { font-size: 19px; stroke-width: 5px; font-weight: 900; }
 .fx-word { font-family: var(--font-head); font-size: 9px; letter-spacing: 0.04em; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; stroke-linejoin: round; }
 .fx-word.react { fill: var(--hazard-lit); font-size: 10px; }
 .fx-word.tag { font-size: 7px; }
@@ -1005,6 +1008,13 @@ details > summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
   text-shadow: 0 1px 0 var(--map-bg), 1px 0 0 var(--map-bg), -1px 0 0 var(--map-bg), 0 -1px 0 var(--map-bg), 0 0 4px rgba(0, 0, 0, 0.8);
   opacity: 0; animation-name: rx-float; animation-timing-function: linear; animation-fill-mode: both;
 }
+/* 战斗里的反应（战斗分档，Fight.tsx）：深底金边的牌匾，名字前两块标签色；二段反应边框换朱砂、字大一号。 */
+.rx-float.plaque { align-items: center; padding: 2px 6px 2px 4px; background: var(--map-token); border: 1px solid var(--gold); box-shadow: 0 2px 0 var(--sunk); }
+.rx-float.plaque.second { border: 2px solid var(--seal-hi); }
+.rx-float-tag { flex: none; width: 7px; height: 7px; box-shadow: 0 0 0 1px var(--sunk); }
+.rx-float-tag + .rx-float-tag { margin-left: -3px; }
+.rx-float.plaque .rx-float-name { font-size: 15px; }
+.rx-float.plaque.second .rx-float-name { font-size: 17px; }
 .rx-float-name { font-size: 13px; color: var(--rx, var(--hazard-lit)); }
 .rx-float-effect { font-family: var(--font-ui); font-size: 11px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* a steady rise, so words put up one stagger apart stay a line apart */

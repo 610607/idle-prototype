@@ -136,6 +136,9 @@ interface Float {
   /** The damage it dealt, summed over the times counted in `n`. */
   amount?: number;
   tag?: Tag;
+  /** 战斗里的反应（战斗分档）：相撞的两个标签，画成牌匾；`second` 是二段反应。 */
+  tags?: string[];
+  second?: boolean;
   /** When it starts rising (ms, `performance.now`). */
   at: number;
   /** Its delay when it was put up: fixed, so a redraw never restarts it. */
@@ -177,7 +180,7 @@ export function BoardFloats({ scrollRef, point, half }: { scrollRef: RefObject<H
             return { ...f, n: f.n + 1, amount, effect: amount !== undefined ? t('fx.float.dmg', { n: amount }) : f.effect };
           });
         const last = Math.max(now, ...live.filter((f) => f.tile === e.tile).map((f) => f.at + STAGGER_MS));
-        return [...live, { id: ++seq.current, tile: e.tile, name: e.name, effect: e.effect, amount: e.amount, tag: e.tag, at: last, delay: last - now, n: 1 }];
+        return [...live, { id: ++seq.current, tile: e.tile, name: e.name, effect: e.effect, amount: e.amount, tag: e.tag, tags: e.tags, second: e.second, at: last, delay: last - now, n: 1 }];
       });
     };
     return fx.on(add);
@@ -240,9 +243,12 @@ function Word({ f, x, y, width, calm }: { f: Float; x: number; y: number; width:
   return (
     <div
       ref={ref}
-      className={'rx-float' + (calm ? ' calm' : '')}
+      className={'rx-float' + (f.tags?.length ? ' plaque' + (f.second ? ' second' : '') : '') + (calm ? ' calm' : '')}
       style={{ left, top: Math.max(2, y - 16), animationDelay: `${f.delay}ms`, animationDuration: `${LIFE_MS}ms`, visibility: w ? undefined : 'hidden', ['--rx' as string]: f.tag ? TAG_HEX[f.tag] : undefined }}
     >
+      {f.tags?.length
+        ? f.tags.map((tg, k) => <span key={k} className="rx-float-tag" style={{ background: TAG_HEX[tg as Tag] ?? 'var(--gold)' }} />)
+        : null}
       <span className="rx-float-name">{f.n > 1 ? t('fx.float.times', { name: f.name, n: f.n }) : f.name}</span>
       {f.effect ? <span className="rx-float-effect">{f.effect}</span> : null}
     </div>
