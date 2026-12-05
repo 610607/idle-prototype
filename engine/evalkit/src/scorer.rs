@@ -16,7 +16,6 @@ use idle_engine::client::view::{self, View};
 use idle_engine::data::{balance, board, Res, ResRole};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
-use idle_engine::mech::report::Outcome;
 use idle_engine::mech::state::{Phase, Trace};
 use idle_engine::mech::{economy, field, pressure, sim, world};
 use std::collections::BTreeMap;
@@ -494,9 +493,9 @@ fn route(e: &Engine, v: &View, squad: u32, deep: bool) -> Option<Vec<u16>> {
     }
     // 每格要预演一到五次（一步、再加四个邻格的两步），只看前几格。
     let scan = 12;
+    // 只看首趟胜负（#166）：和完整出击预演共用下单校验和首趟模拟，不算后面几圈和给玩家看的信息。
     let wins = |anchors: &[u16]| {
-        let p = e.preview_sortie(squad, anchors, true);
-        p.ok && p.stopped.is_none() && p.outcome == Some(Outcome::Victory)
+        idle_engine::mech::preview::first_trip_wins(&e.state, squad, anchors, true)
     };
     // 先都试一步的，都不赢再试两步的（两步要多预演四倍）。
     for &(_, t) in targets.iter().take(scan) {

@@ -7,7 +7,7 @@ import { Icon } from '../icons';
 import type { Bounds, Command, View } from '../types';
 import { ReportSheet } from './BattleReport';
 import { Board } from './Board';
-import { awaySummary, ConfirmDialog, GameCtx, RefCtx, shows, useCtx, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
+import { awaySummary, ConfirmDialog, GameCtx, RefCtx, shows, SQUAD_HEX, useCtx, type Away, type ConfirmAsk, type Ctx, type RefCtxValue, type Sheet, type WorkTab } from './common';
 import { PlanBar, planView, type Plan } from './Plan';
 import { fx, FxLayer, NoticeArea } from './Fx';
 import { tierOf } from './payoff';
@@ -89,12 +89,22 @@ function intervals(view: View): { redraw: number; save: number } {
 function celebrate(prev: View, next: View) {
   if (prev.phase !== 'active' || next.phase !== 'active') return;
   const hq = next.tiles.find((x) => x.terrain === 'hq')?.i;
+  next.squads.forEach((s, si) => {
+    // 出击节奏：一趟刚出发，路线从总部按拍亮到第一仗（没有仗就整条）。
+    const trip = s.running;
+    if (!trip || prev.squads.find((x) => x.id === s.id)?.running?.start === trip.start) return;
+    const first = trip.results[0]?.tile;
+    const upto = first !== undefined ? trip.walked.indexOf(first) : -1;
+    const way = upto >= 0 ? trip.walked.slice(0, upto + 1) : trip.walked;
+    fx.emit({ kind: 'trail', tiles: [...(hq !== undefined ? [hq] : []), ...way], color: SQUAD_HEX[si % SQUAD_HEX.length] });
+  });
   for (const s of next.squads) {
     const p = prev.squads.find((x) => x.id === s.id);
     const last = s.last;
     if (!last || !p || p.last?.end === last.end) continue;
     const items = resKeys().filter((k) => (last.loot[k] ?? 0) > 0).map((k) => ({ res: k, n: last.loot[k]! }));
-    const from = last.results[last.results.length - 1]?.tile ?? last.walked[last.walked.length - 1] ?? hq;
+    // 战利品打赢时已经跳到小队身上（Fight.tsx），回到家从总部（小队所在）飞进资源牌。
+    const from = hq ?? last.results[last.results.length - 1]?.tile ?? last.walked[last.walked.length - 1];
     if (items.length && from !== undefined) fx.emit({ kind: 'fly', tile: from, items });
   }
   const seen = prev.events[0]?.id ?? -1;
