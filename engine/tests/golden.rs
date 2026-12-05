@@ -419,3 +419,78 @@ fn battles_match_the_golden_file() {
         bad.join("\n")
     );
 }
+
+/// 两种推进对得上（docs/architecture.md“战斗层”，#206）：逐步推进时每一问都喂指令优先表的
+/// 选择，打完的战报必须和自动战斗逐字节相同。每一步都从头带着已做的选择重放，所以这也查了
+/// “停下、再接着打”。
+#[test]
+fn stepping_with_the_orders_matches_the_auto_battle() {
+    let mut asked = 0usize;
+    for (name, input) in matrix() {
+        let auto = serde_json::to_string(&battle::simulate(&input)).unwrap();
+        let mut picks: Vec<battle::Pick> = Vec::new();
+        let report = loop {
+            match battle::step(&input, &picks) {
+                battle::Progress::Asking(ask) => {
+                    assert!(
+                        ask.options.iter().any(|o| o.same(&ask.preset)),
+                        "{name}: the orders' pick {:?} is not among the options",
+                        ask.preset
+                    );
+                    picks.push(ask.preset);
+                }
+                battle::Progress::Done(r) => break r,
+            }
+        };
+        asked += picks.len();
+        assert_eq!(
+            serde_json::to_string(&report).unwrap(),
+            auto,
+            "{name}: stepping with the orders' picks gave another report"
+        );
+    }
+    assert!(asked > 0, "nobody was asked anything");
+}
+
+/// 选择者真的在选：同一场仗里，换一个优先表不会挑的选择，战报跟着变；不在可选项里的选择当作
+/// 优先表的选择。
+#[test]
+fn a_different_pick_changes_the_fight() {
+    let (_, input) = matrix()
+        .into_iter()
+        .find(|(_, i)| i.waves.len() == 1)
+        .expect("a one-wave battle");
+    let auto = serde_json::to_string(&battle::simulate(&input)).unwrap();
+    let battle::Progress::Asking(first) = battle::step(&input, &[]) else {
+        panic!("the battle asked nothing");
+    };
+    // 不在可选项里：当作优先表的选择，结果不变。
+    let bogus = battle::Pick::Skill {
+        skill: "no_such_skill".into(),
+        target: 0,
+        order: None,
+    };
+    let mut picks = vec![bogus];
+    let same = loop {
+        match battle::step(&input, &picks) {
+            battle::Progress::Asking(a) => picks.push(a.preset),
+            battle::Progress::Done(r) => break r,
+        }
+    };
+    assert_eq!(serde_json::to_string(&same).unwrap(), auto);
+    // 第一问就不再行动（或者换个目标）：战报不同。
+    let other = first
+        .options
+        .iter()
+        .find(|o| !matches!(o, battle::Pick::Retreat) && !o.same(&first.preset))
+        .cloned()
+        .expect("another option");
+    let mut picks = vec![other];
+    let changed = loop {
+        match battle::step(&input, &picks) {
+            battle::Progress::Asking(a) => picks.push(a.preset),
+            battle::Progress::Done(r) => break r,
+        }
+    };
+    assert_ne!(serde_json::to_string(&changed).unwrap(), auto);
+}

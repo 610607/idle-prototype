@@ -189,11 +189,11 @@ pub(super) fn leave(b: &Battle, mode: Mode, step: &Then) {
 
 /// 不经过动词、由别处攒在一起算的一步（几条句式的同类步把万分比加起来做一次）：核对时当成
 /// 一步看，足迹按 `step`（合起来的那一步）比。
-pub(super) fn merged<'a, R>(
-    b: &mut Battle<'a>,
+pub(super) fn merged<'a, 'd, R>(
+    b: &mut Battle<'a, 'd>,
     mode: Mode,
     step: &Then,
-    f: impl FnOnce(&mut Battle<'a>) -> R,
+    f: impl FnOnce(&mut Battle<'a, 'd>) -> R,
 ) -> R {
     if !on() {
         return f(b);

@@ -108,7 +108,7 @@ pub(super) enum Ear {
 
 /// 一场战斗里的听众是单位（按入场先后），每个带着身上的句式和它们的订阅表（规则层的分发
 /// `rules::bus::heard` 按它们走）。
-impl<'a> Hall<'a, EventKind> for Battle<'a> {
+impl<'a> Hall<'a, EventKind> for Battle<'a, '_> {
     type Rule = (Source, Sentence);
 
     #[inline]
@@ -127,7 +127,7 @@ impl<'a> Hall<'a, EventKind> for Battle<'a> {
     }
 }
 
-impl<'a> Battle<'a> {
+impl<'a, 'd> Battle<'a, 'd> {
     /// 分发一个事件给单位身上带的句式：谁听（`ear`）、按什么顺序、条件成立的才交出来
     /// (单位, 来源, 句式)。顺序和条件由规则层的 `rules::bus::heard` 走；一方全体听时，只有
     /// 这一方还站着的听。
@@ -135,7 +135,7 @@ impl<'a> Battle<'a> {
         &'s self,
         ear: Ear,
         ev: &'s Ev<'s>,
-    ) -> impl Iterator<Item = (usize, &'a Source, &'a Sentence)> + 's {
+    ) -> impl Iterator<Item = (usize, &'a Source, &'a Sentence)> + use<'s, 'a, 'd> {
         let kind = ev.kind.expect("an event to dispatch");
         let (side, only) = match ear {
             Ear::On => (None, Some(ev.on.unwrap_or(self.units.len()))),
@@ -162,7 +162,7 @@ impl<'a> Battle<'a> {
         side: Side,
         own: usize,
         ev: &'s Ev<'s>,
-    ) -> impl Iterator<Item = (&'a Source, &'a Sentence)> + 's {
+    ) -> impl Iterator<Item = (&'a Source, &'a Sentence)> + use<'s, 'a, 'd> {
         let kind = ev.kind.expect("an event to dispatch");
         let input: &'a BattleInput = self.input;
         self.scene
@@ -243,7 +243,7 @@ impl<'a> Battle<'a> {
         &'s self,
         side: Side,
         ev: &'s Ev<'s>,
-    ) -> impl Iterator<Item = (RowId, &'a ReactionDef, &'a Sentence)> + 's {
+    ) -> impl Iterator<Item = (RowId, &'a ReactionDef, &'a Sentence)> + use<'s, 'a, 'd> {
         let own = ev.by.expect("a reaction is caused by someone");
         let target = ev.on.expect("a reaction happens to someone");
         self.book
