@@ -13,7 +13,7 @@ import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, sho
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
-import { ChapterEndLine, HpBar, LogLine, NOW_ORDER, PENDING_ICON } from './Panels';
+import { Apprentice, ChapterEndLine, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, RecordsPanel, SaveSection } from './Panels';
 import { useLayer } from './layers';
 import { usePrimaryShown } from './primary';
 import { TilePanel, TileTagsBrief } from './TileSheet';
@@ -105,7 +105,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       </button>
       {menu ? (
         <>
-          <div ref={menuPop} className="menu-pop" data-layer="popover">
+          <div ref={menuPop} className="menu-pop more-menu" data-layer="popover">
             <div className="row" style={{ gap: 8 }}>
               <span className="row wrap muted small grow" style={{ gap: 4 }}>
                 <span>{view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}</span>
@@ -137,6 +137,11 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
             >
               {t('app.restart.button')}
             </button>
+            {/* 本轮信息、记录、存档与调试（docs/design-v2-ui.md 十四：从总部挪来） */}
+            {view.phase === 'active' && shows(view, 'collapse') ? <CycleBlock /> : null}
+            {view.phase === 'active' ? <RecordsPanel /> : null}
+            <HistorySection />
+            <SaveSection />
           </div>
         </>
       ) : null}
@@ -405,6 +410,8 @@ function IdlePill() {
             ) : (
               <span className="faint small">{t('shell.idle.nothing')}</span>
             )}
+            {/* 见习任务（docs/design-v2-ui.md 十四：从总部挪来）：做完的在上面能直接领，这里列还在做的 */}
+            <Apprentice undone />
             <LogLine />
           </div>
         </>

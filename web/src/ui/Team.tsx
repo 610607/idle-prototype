@@ -4,7 +4,7 @@ import { Icon } from '../icons';
 import type { Command, HeldRefitView, OpView, RoutineSource, SquadView, Tag, View } from '../types';
 import { resIndex, resKeys, resWith } from '../resources';
 import { Bar, Cost, fmtIn, OUTCOME_NAMES, Page, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
-import { HealButton, HpBar, OpRow } from './Panels';
+import { ArmoryPanel, HealButton, HpBar, OpRow, SealedSection, SpecialsSection } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
 import { cardRef, DiagnosisLine, opRef, PassedLine, ReactionChip, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
@@ -875,8 +875,8 @@ export function TeamPage({ roster, under }: { roster: boolean; under?: ReactNode
   const tabs: { id: TeamTab; name: string; icon: string; badge?: number }[] = [
     { id: 'squads', name: t('team.tab.squads'), icon: 'squad' },
     ...(roster ? [{ id: 'all' as const, name: t('team.tab.all'), icon: 'roster', badge: hurt || undefined }] : []),
-    ...(view.candidates ? [{ id: 'recruit' as const, name: t('team.tab.recruit'), icon: 'candidate', badge: view.candidates.length || undefined }] : []),
-    ...(view.inventory || view.crafts?.recipes.length ? [{ id: 'gear' as const, name: t('team.tab.gear'), icon: 'equip' }] : []),
+    ...(view.candidates || hasSpecials(view) ? [{ id: 'recruit' as const, name: t('team.tab.recruit'), icon: 'candidate', badge: view.candidates?.length || undefined }] : []),
+    ...(view.inventory || view.crafts?.recipes.length || view.sealed || hasArmory(view) ? [{ id: 'gear' as const, name: t('team.tab.gear'), icon: 'equip' }] : []),
   ];
   const cur = tabs.some((x) => x.id === tab) ? tab : 'squads';
   const go = (x: TeamTab) => {
@@ -1034,11 +1034,16 @@ export function RecruitPanel() {
             ) : null}
           </Section>
         ) : null}
+        {hasSpecials(view) ? <SpecialsSection /> : null}
     </>
   );
 }
 
-/** 装备: the storeroom and the workshop. */
+// 特殊人物在正式局一直有这一块（教学关里不显示），封存和军械有了才有（docs/design-v2-ui.md 十四）
+const hasSpecials = (view: View) => !(view.pace && view.phase === 'active') && view.org.specials.length > 0;
+const hasArmory = (view: View) => view.phase === 'active' && !!view.armory?.length;
+
+/** 装备: the storeroom and the workshop, the sealed items and the armory. */
 export function GearPanel() {
   const { view, run } = useCtx();
   const g = useGlossary();
@@ -1105,6 +1110,8 @@ export function GearPanel() {
             </div>
           </Section>
         ) : null}
+        {view.sealed ? <SealedSection /> : null}
+        {hasArmory(view) ? <ArmoryPanel /> : null}
     </>
   );
 }

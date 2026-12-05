@@ -1,4 +1,5 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayer } from './layers';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { SurgeDirection, Tag, TileView, View } from '../types';
@@ -1075,8 +1076,8 @@ export function Board() {
       />
       {/* reactions rising beside their tiles */}
       <BoardFloats scrollRef={scrollRef} point={tilePoint} half={36 * z} />
-      <div className="map-rail">
-      <div className="map-zoom" data-layer="bar">
+      <MapTools>
+      <div className="map-zoom">
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>
         </button>
@@ -1093,7 +1094,34 @@ export function Board() {
         {lensAvailable(view) && !plan && !placing ? <LensKey /> : null}
       </div>
       <Legend game={game} view={view} lens={dlens} />
+      </MapTools>
+    </div>
+  );
+}
+
+// The map's keys (zoom, the whole map, the districts' lens, the legend) fold into one key the size
+// of the top bar's keys; a tap opens them, a press elsewhere folds them (docs/design-v2-ui.md 十四).
+let toolsOpen = false;
+function MapTools({ children }: { children: ReactNode }) {
+  const [open, setOpenState] = useState(toolsOpen);
+  const setOpen = (on: boolean) => {
+    toolsOpen = on;
+    setOpenState(on);
+  };
+  const box = useRef<HTMLDivElement>(null);
+  useLayer(open, 'popover', () => setOpen(false), () => [box.current]);
+  return (
+    <div className="map-rail" ref={box}>
+      <div className="rail-head" data-layer="bar">
+        <button type="button" className={'pill round rail-key' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t(open ? 'board.tools.close' : 'board.tools.open')} title={t(open ? 'board.tools.close' : 'board.tools.open')}>
+          {open ? <Icon id="close" size={16} /> : <Icon id="map" size={16} />}
+        </button>
       </div>
+      {open ? (
+        <div className="rail-tools" data-layer="popover">
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1440,7 +1468,7 @@ function Legend({ game, view, lens }: { game: Game; view: View; lens: boolean })
   const sealSample = lens ? artFor('tok-work') : null;
   // Folded by default: the map itself comes first.
   return (
-    <details className="legend" data-layer="bar">
+    <details className="legend">
       <summary>{t('board.legend.title')}</summary>
       <div className="board-legend">
         {/* the district lens first while it is on: what it adds to the map */}
