@@ -165,7 +165,7 @@
       "H": { "terrain": "hq", "revealed": true },
       "a": { "terrain": "city", "district": 0, "level": 1, "owned": true, "former": "housing", "natives": 4 },
       "s": { "terrain": "city", "district": 0, "level": 2, "danger_bp": 14000, "waves": [["signal_ghost", "ink_etcher", "grey_hound"], ["grey_hound", "lamp_ghoul", "ink_etcher"]] },
-      "e": { "terrain": "city", "district": 0, "level": 1, "danger_bp": 9000, "waves": [["grey_hound"]] },
+      "e": { "terrain": "city", "district": 0, "level": 1, "danger_bp": 7000, "waves": [["grey_hound", "lamp_ghoul"]] },
       "f": { "terrain": "city", "district": 0, "level": 1, "waves": [["grey_hound", "lamp_ghoul"]], "former": "scrapyard" },
       "p": { "terrain": "city", "district": 0, "level": 2, "danger_bp": 15000, "waves": [["signal_ghost", "ink_etcher"]] },
       "q": { "terrain": "city", "district": 0, "level": 2, "danger_bp": 12000, "waves": [["lamp_ghoul", "signal_ghost", "signal_ghost"]], "former": "clinic" },

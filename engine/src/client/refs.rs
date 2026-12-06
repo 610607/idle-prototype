@@ -65,7 +65,9 @@ pub(crate) fn reaction_known(state: &GameState, r: &crate::data::ReactionDef) ->
 
 /// 标签的名字：反应牌跟着它的反应，没碰出过之前不露。
 pub(crate) fn tag_name(state: &GameState, t: Tag) -> String {
-    if t.is_card() && state.org.codex.get(t.id()).copied().unwrap_or(0) == 0 {
+    if let Some(p) = crate::l10n::hidden_plain("tag", t.id()) {
+        p
+    } else if t.is_card() && state.org.codex.get(t.id()).copied().unwrap_or(0) == 0 {
         t!("view.codex.unseen")
     } else {
         t.name()
@@ -108,7 +110,7 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
             let t = Tag::named(id)?;
             let name = match state {
                 Some(s) => tag_name(s, t),
-                None => t.name(),
+                None => crate::l10n::hidden_plain("tag", id).unwrap_or_else(|| t.name()),
             };
             let mut r = Ref::bare(kind, id, name, t.def().icon.clone());
             r.family = Some(t.family());
@@ -117,7 +119,9 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
         RefKind::Reaction => {
             let x = c.reaction(id)?;
             let at = x.row.occasion();
-            let name = if state.is_none_or(|s| reaction_known(s, x)) {
+            let name = if let Some(p) = crate::l10n::hidden_plain("reaction", id) {
+                p
+            } else if state.is_none_or(|s| reaction_known(s, x)) {
                 x.name.clone()
             } else {
                 t!("view.codex.unseen")
@@ -424,7 +428,7 @@ pub fn json<T: Serialize>(state: &GameState, f: impl FnOnce() -> T) -> String {
 
 /// 在 `with_refs` 里算好的值写成 JSON（见 [`json`]）。没有提及时原样写出。
 pub fn finish<T: Serialize>(state: &GameState, v: &T) -> String {
-    let s = serde_json::to_string(v).unwrap();
+    let s = crate::l10n::unhide(serde_json::to_string(v).unwrap());
     if !crate::l10n::has_marks(&s) {
         return s;
     }
@@ -639,13 +643,9 @@ mod tests {
         assert!(v["hint"]["text_segs"].is_array());
         let g = checked_output(&e, &e.glossary_json(), e.glossary());
         // 联动的“还缺：带某标签的”带引用；第四章时教学的反应都凑得出了，拿开局的看。
-        let early = Engine::new_map(
-            0,
-            1_700_000_000,
-            "test",
-            &crate::data::start::start().home_map,
-        )
-        .unwrap();
+        // 用不藏名字的旧四章：藏名字的家开局（#267）在 JSON 出口才把描述里的名字换成白话，
+        // 和不过出口的 `glossary()` 对不上是有意的。
+        let early = Engine::new_map(0, 1_700_000_000, "test", "home").unwrap();
         let ge = checked_output(&early, &early.glossary_json(), early.glossary());
         assert!(has_segments(&ge["terms"], "verdict_segs"));
         assert!(has_segments(&g["terms"], "line_segs"));

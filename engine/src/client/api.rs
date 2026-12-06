@@ -178,7 +178,10 @@ impl Diagnosis {
             Trouble::FoeReaction { row, n } => {
                 let h = reaction_hint(state, row, *n);
                 let name = h.r#ref.as_ref().map_or_else(
-                    || t!("view.reaction.unknown"),
+                    || {
+                        crate::l10n::hidden_plain("reaction", row)
+                            .unwrap_or_else(|| t!("view.reaction.unknown"))
+                    },
                     |r| RefKind::Reaction.mark(&r.id, &r.name),
                 );
                 let card = crate::data::Tag::card_of(row)
@@ -268,6 +271,9 @@ pub struct ReactionHint {
     /// A row research added (第二段反应: it reads a reaction card); said of unknown ones too.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub second: bool,
+    /// 藏名字的开局里（#267），没见过的这一行用白话说（不露名字，不画牌子）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plain: Option<String>,
 }
 
 fn is_zero_u32(n: &u32) -> bool {
@@ -410,6 +416,7 @@ fn reaction_hint(state: &crate::mech::state::GameState, id: &str, n: u32) -> Rea
             r#ref: Some(refs::get(state, RefKind::Reaction, id)),
             n,
             second,
+            plain: None,
         }
     } else {
         ReactionHint {
@@ -418,6 +425,7 @@ fn reaction_hint(state: &crate::mech::state::GameState, id: &str, n: u32) -> Rea
             r#ref: None,
             n,
             second,
+            plain: crate::l10n::hidden_plain("reaction", id),
         }
     }
 }

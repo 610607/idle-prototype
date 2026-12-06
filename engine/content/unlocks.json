@@ -87,6 +87,7 @@
     },
     "hearth": {
       "open": ["dispatch", "claim", "hire", "pause", "mailbox"],
+      "hide_tags": true,
       "when": {
         "healing": { "read": "owned_former", "id": "clinic", "at_least": 1 },
         "research": { "read": "owned_former", "id": "archive", "at_least": 1 }

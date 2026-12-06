@@ -291,7 +291,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
           {unreach ? null : (
             <span className="route-chips">
               {s?.reactions?.map((r, j) => (
-                <ReactionChip key={j} r={r.ref} n={r.n} known={r.known} second={r.second} />
+                <ReactionChip key={j} r={r.ref} n={r.n} known={r.known} second={r.second} plain={r.plain} />
               ))}
               {s?.boosted && !st.gifts.length ? (
                 <Term id="at.pass" plain>
@@ -319,7 +319,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
             <TagChip key={x} tag={x} />
           ))}
           {sel.step?.reactions?.map((r, j) => (
-            <ReactionChip key={j} r={r.ref} n={r.n} known={r.known} second={r.second} />
+            <ReactionChip key={j} r={r.ref} n={r.n} known={r.known} second={r.second} plain={r.plain} />
           ))}
           {sel.gifts.map((x) => (
             <span key={x.to + x.tag} className="row" style={{ gap: 3 }}>

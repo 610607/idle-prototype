@@ -117,6 +117,7 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
             tasks_done: vec![],
             med_line: Default::default(),
             departments: Default::default(),
+            revealed: Default::default(),
         },
         cycle: empty_cycle(1, pv),
         events: vec![],

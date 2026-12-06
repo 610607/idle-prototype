@@ -1228,6 +1228,10 @@ pub struct Org {
     /// Departments founded (`departments.json`): they stay, and every cycle starts with them.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub departments: BTreeSet<String>,
+    /// 亮出来的名字（标签、反应的 id），反应图鉴之外的：编排点名亮的、头一回亲眼看见的（#267）。
+    /// 只在藏名字的开局（`Profile::hide_tags`）里读，见 `mech::state::hidden_names`。
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub revealed: BTreeSet<String>,
     /// 带走: who goes into the next cycle when this one is collapsed, and which traits they keep
     /// (`roster::carry`). A mark only, like sealing: nothing changes until the collapse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1446,10 +1450,62 @@ pub struct TideEntry {
 
 impl GameState {
     /// 进到这一局当前这张图里算（`data::board::within`）：推进、命令、画面这些入口先拿一个。
-    pub fn here(&self) -> crate::data::board::Within {
-        crate::data::board::within(self.cycle.board)
+    /// 读写这一局之前立起来的守卫：这一局的棋盘，和这一局还藏着的名字（`l10n::hiding`）。
+    pub fn here(&self) -> Here {
+        Here(
+            crate::data::board::within(self.cycle.board),
+            crate::l10n::hiding(hidden_names(self)),
+        )
     }
 }
+
+/// The names this game still keeps back ("tag:<id>", "reaction:<id>"), for `l10n::hiding`; empty
+/// unless the start profile hides tags (`Profile::hide_tags`). A reaction shows once it has gone
+/// off (the codex) or was revealed (`Org::revealed`); a tag once it is revealed or is one half of
+/// a reaction that shows; a reaction card goes with its reaction.
+pub fn hidden_names(state: &GameState) -> Vec<String> {
+    use crate::data::content;
+    let hides = state
+        .cycle
+        .unlocks
+        .as_ref()
+        .and_then(|u| content().unlocks.profile(&u.profile))
+        .is_some_and(|p| p.hide_tags);
+    if !hides {
+        return vec![];
+    }
+    let org = &state.org;
+    let c = content();
+    let shown = |id: &str| org.revealed.contains(id) || org.codex.get(id).is_some_and(|&n| n > 0);
+    let mut lit: Vec<crate::data::Tag> = Vec::new();
+    let mut out = Vec::new();
+    for r in &c.reactions {
+        if shown(&r.id) {
+            if let Some((a, b)) = r.pair() {
+                lit.extend([a, b]);
+            }
+        } else {
+            out.push(format!("reaction:{}", r.id));
+        }
+    }
+    for t in crate::data::Tag::all() {
+        let on = if t.is_card() {
+            shown(t.id())
+        } else {
+            lit.contains(&t) || org.revealed.contains(t.id())
+        };
+        if !on {
+            out.push(format!("tag:{}", t.id()));
+        }
+    }
+    out
+}
+
+/// [`GameState::here`] 的守卫。
+pub struct Here(
+    #[allow(dead_code)] crate::data::board::Within,
+    #[allow(dead_code)] crate::l10n::Hiding,
+);
 
 impl GameState {
     /// A copy to try things on (forecasts, previews, dry runs). It starts without the recent battle

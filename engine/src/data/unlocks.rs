@@ -176,6 +176,10 @@ pub struct Profile {
     /// Founding conditions of departments that differ from `departments.json`'s in this profile.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub departments: BTreeMap<String, Condition>,
+    /// Tag and reaction names stay back until the player has seen them work (#267): unseen ones
+    /// are said in plain words (`mech::state::hidden_names`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_tags: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

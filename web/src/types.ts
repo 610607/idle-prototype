@@ -887,6 +887,8 @@ export interface View {
   /** A fixed map's current goal (`mech::script::goal`): one line; `stalled` once it has been open
    *  too long, then the board marks `tile`. Absent when there is none. */
   goal?: GoalView;
+  /** 藏名字的开局里还没亮的标签、反应（"tag:<id>"、"reaction:<id>"）和替它们说的白话（#267）。 */
+  hidden?: Record<string, string>;
 }
 
 /** The scripted hint shown now and when it came up. */
@@ -1224,6 +1226,8 @@ export interface ReactionHint {
   n: number;
   /** A row research added (第二段反应, reads a reaction card); said of unknown ones too. */
   second?: boolean;
+  /** 藏名字的开局里没见过的这一行：白话（不画牌子）。 */
+  plain?: string;
 }
 
 /** 出击预演 (`Engine::preview_sortie`): what a `sortie` with these anchors would do now. */
