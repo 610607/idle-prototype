@@ -21,6 +21,7 @@
     "event.claimed.rift": { "class": "rift", "tier": 1 },
 
     "event.claimed.city": { "class": "claimed", "tier": 0 },
+    "event.claim_loot": { "class": "claimed", "tier": 0 },
     "event.claimed.special": { "class": "claimed", "tier": 0 },
     "event.claimable.city": { "class": "claimable", "tier": 0 },
     "event.claimable.rift": { "class": "claimable", "tier": 0 },

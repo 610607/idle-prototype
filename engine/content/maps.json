@@ -203,6 +203,7 @@
     "steady_crew": true,
     "offline_cap_secs": 28800,
     "med_reserve": 5,
+    "claim_loot": { "scrap": 12 },
     "first_draw": ["plating", "shock_drill", "bounty"],
     "script": [
       { "id": "arrive", "when": { "read": "tiles_owned", "at_least": 1 }, "hint": true },

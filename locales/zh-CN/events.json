@@ -47,6 +47,7 @@
   "event.codex_lit": "图鉴点亮：第一次触发反应「{name}」",
   "event.name_lit": "认出来了：「{name}」",
   "event.core_sealed": "封住了{core}（{tile}）：威胁 -{cut}，原晶 +{crystal}",
+  "event.claim_loot": "在 {tile} 里翻出能用的东西：{res.scrap.name} +{scrap}",
   "event.cache": "{tile} 物资点：废材 +{scrap}，零件 +{parts}",
   "event.clue": "{tile} 线索：情报 +{intel}",
   "event.claimable.rift": "{tile} 控制度满，可镇压",

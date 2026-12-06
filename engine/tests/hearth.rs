@@ -595,3 +595,42 @@ fn auto_sweep_drinks_between_fights() {
         );
     }
 }
+
+/// 头一回占下一格在里面翻出废材（Fable 的“占格掉战利品”）：第一坐里废材有个来路，不只出不进。
+#[test]
+fn a_first_claim_turns_up_scrap() {
+    let mut e = hearth(1);
+    sortie(&mut e, at("G8"));
+    let g8 = at("G8");
+    let mut t = e.state.time;
+    loop {
+        let price = idle_engine::mech::cost::claim_price_at(&e.state, g8);
+        if e.state.cycle.resources.covers(&price) {
+            break;
+        }
+        t += 5;
+        e.advance(t);
+    }
+    let price = idle_engine::mech::cost::claim_price_at(&e.state, g8);
+    let before = e.state.cycle.resources.clone();
+    e.command(&Command::Claim {
+        tile: g8,
+        garrison: None,
+    })
+    .unwrap();
+    let loot = idle_engine::data::content()
+        .map("hearth")
+        .unwrap()
+        .claim_loot
+        .clone();
+    assert!(!loot.is_zero(), "hearth has claim loot");
+    let mut want = before.clone();
+    want.sub(&price);
+    want.add(&loot);
+    // 占 G8 还会触发编排送血瓶，只对废材这一项。
+    assert_eq!(
+        e.state.cycle.resources[idle_engine::data::res::Res::get("scrap")],
+        want[idle_engine::data::res::Res::get("scrap")],
+        "price paid, loot gained"
+    );
+}
