@@ -99,6 +99,11 @@ pub fn default_board() -> &'static Board {
     })
 }
 
+/// 是不是 `balance.json` 的那块（画面里省掉不写）。
+pub fn is_default(b: &Board) -> bool {
+    b == default_board()
+}
+
 #[inline]
 pub fn grid() -> Grid {
     board().grid()

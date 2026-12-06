@@ -73,6 +73,14 @@ fn maps_of_different_sizes_do_not_share_their_board() {
         assert_eq!(e.state.cycle.tiles().count(), (b.w * b.h) as usize);
         let v = e.view();
         assert_eq!(v.tiles.len(), (b.w * b.h) as usize);
+        // 画面带着这张图的棋盘给客户端画格子（#245 第四步）；和默认的一样时省掉。
+        let json = serde_json::to_value(&v).unwrap();
+        if b == *idle_engine::data::board::default_board() {
+            assert!(json.get("board").is_none());
+        } else {
+            assert_eq!(json["board"]["w"], b.w);
+            assert_eq!(json["board"]["hq"][0], b.hq[0]);
+        }
     }
 }
 
