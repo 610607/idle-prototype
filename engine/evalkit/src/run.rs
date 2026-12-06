@@ -485,14 +485,18 @@ pub enum Start {
     /// `think` seconds), then `leave_map`, the map choice and the usual setup; the persona plays
     /// the random map after it. The second cycle has the departments founded in the tutorial.
     Tutorial { think: i64 },
+    /// 家（#263、#266）：家地图开局（旧四章，由同一个走法走，看一眼隔 `think` 秒）走完以后，人格
+    /// 留在家里接着玩：家不收束、不换图，任务板和信箱只有家里有（家与远征骨架第 6 步）。
+    Home { think: i64 },
 }
 
 impl Start {
-    /// `fresh` or `tutorial`.
+    /// `fresh`, `tutorial` or `home`.
     pub fn parse(s: &str, think: i64) -> Option<Start> {
         match s {
             "fresh" => Some(Start::Fresh),
             "tutorial" => Some(Start::Tutorial { think }),
+            "home" => Some(Start::Home { think }),
             _ => None,
         }
     }
@@ -502,6 +506,7 @@ impl Start {
         match self {
             Start::Fresh => None,
             Start::Tutorial { .. } => Some("tutorial".into()),
+            Start::Home { .. } => Some("home".into()),
         }
     }
 
@@ -511,6 +516,7 @@ impl Start {
         match self {
             Start::Fresh => persona.name(),
             Start::Tutorial { .. } => format!("tutorial+{}", persona.name()),
+            Start::Home { .. } => format!("home+{}", persona.name()),
         }
     }
 }
@@ -541,6 +547,37 @@ pub fn play_after_tutorial(
         bot.act(&mut e, cmd).unwrap();
     }
     let mut driver = Driver::Bot(persona, bot);
+    let mut g = measure_until(e, &mut driver, stop);
+    let Driver::Bot(_, bot) = driver else {
+        unreachable!()
+    };
+    g.metrics.extend(crate::tutorial::metrics(&walk));
+    let mut used = walk.used.clone();
+    for (k, n) in bot.used() {
+        *used.entry(k.clone()).or_insert(0) += n;
+    }
+    (g, used)
+}
+
+/// 家里的一局（`Start::Home`）：家地图开局由走法在 `T0` 以前走完，人格从 `T0` 起在家里接着玩，
+/// 开局的指标（`tutorial.*`）和命令算进来。开局后家里不用 `setup_cmds`（那是新随机图的设定），规则
+/// 留着开局时的样子。
+pub fn play_home(
+    seed: u64,
+    persona: Persona,
+    stop: Stop,
+    think: i64,
+) -> (Game, BTreeMap<String, u32>) {
+    let map = &idle_engine::data::start::start().home_map;
+    let (walk, mut e) =
+        crate::tutorial::play_on_at(map, seed, think, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
+    assert!(
+        walk.at.contains_key(crate::tutorial::END),
+        "seed {seed}: the walkthrough did not finish the home opening: {:?}",
+        walk.at
+    );
+    e.advance(T0);
+    let mut driver = Driver::Bot(persona, Bot::new(persona.policy()));
     let mut g = measure_until(e, &mut driver, stop);
     let Driver::Bot(_, bot) = driver else {
         unreachable!()
@@ -818,6 +855,7 @@ pub fn run_from(
         let (mut g, used) = match start {
             Start::Fresh => play_bot(seed, persona, stop),
             Start::Tutorial { think } => play_after_tutorial(seed, persona, stop, think),
+            Start::Home { think } => play_home(seed, persona, stop, think),
         };
         if let Some(out) = sessions {
             let dir = out.join(format!("{}-s{seed}", persona.name()));
@@ -996,6 +1034,42 @@ mod tests {
                 style.name()
             );
         }
+    }
+
+    /// 家里的一局（`--start home`，#266）：开局走完后人格留在家里；任务板开着时机器人带人出发、
+    /// 打完、点收信箱，指标记下做成几个、第一个在第几小时。任务板要打下裂隙口才开，这里直接开。
+    #[test]
+    fn the_bot_runs_errands_at_home() {
+        let map = &idle_engine::data::start::start().home_map;
+        let (walk, mut e) =
+            crate::tutorial::play_on_at(map, 0, 5, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
+        assert!(walk.at.contains_key(crate::tutorial::END));
+        e.advance(T0);
+        idle_engine::mech::unlocks::grant(&mut e.state, "missions");
+        let mut driver = Driver::Bot(Persona::REFERENCE, Bot::new(Persona::REFERENCE.policy()));
+        let g = measure_until(e, &mut driver, Stop::hours(3));
+        let Driver::Bot(_, bot) = driver else {
+            unreachable!()
+        };
+        for c in ["start_mission", "mission_fight", "claim_parcel"] {
+            assert!(bot.used().contains_key(c), "{c} unused: {:?}", bot.used());
+        }
+        assert!(
+            g.metrics["mission.won"].is_some_and(|n| n >= 1.0),
+            "{:?}",
+            g.metrics
+        );
+        assert!(g.metrics["mission.first_won_h"].is_some());
+        let f = run_from(
+            Persona::REFERENCE,
+            &[0],
+            Stop::hours(1),
+            1,
+            None,
+            Start::Home { think: 5 },
+        );
+        assert_eq!(f.persona, "home+greedy");
+        assert!(f.metrics.contains_key("mission.started"));
     }
 
     /// `--start tutorial`: chapter one by the walkthrough, then the persona on a random map from

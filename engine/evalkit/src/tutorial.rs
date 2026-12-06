@@ -1055,6 +1055,11 @@ pub fn play_on(map: &str, seed: u64, think: i64, limit: i64) -> (Walk, Engine) {
     play_map(map, seed, think, limit, T0, Walk::default())
 }
 
+/// `play_on` starting at `start` instead of `T0` (`home::play` ends the opening by `T0`).
+pub fn play_on_at(map: &str, seed: u64, think: i64, limit: i64, start: i64) -> (Walk, Engine) {
+    play_map(map, seed, think, limit, start, Walk::default())
+}
+
 fn play_with(seed: u64, think: i64, limit: i64, start: i64, walk: Walk) -> (Walk, Engine) {
     let map = &idle_engine::data::start::start().tutorial_map;
     play_map(map, seed, think, limit, start, walk)

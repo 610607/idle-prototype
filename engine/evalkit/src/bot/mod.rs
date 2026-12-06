@@ -12,6 +12,7 @@
 //! the front (`outposts.rs`). Everything else is the same greedy
 //! play, so a persona's gap to `greedy` reads as the worth of what it does differently.
 mod districts;
+mod errands;
 mod outposts;
 pub(crate) mod tactics;
 pub(crate) mod wants;
@@ -458,6 +459,8 @@ impl Bot {
                 roster += 1;
             }
         }
+        // 家里的信箱和任务板（随机图上没有）。
+        self.errands(e);
         let v = e.view();
         // Fill squads up to 3 from idle operatives, keep one idle for garrisons per lost tile.
         let idle: Vec<u32> = v
