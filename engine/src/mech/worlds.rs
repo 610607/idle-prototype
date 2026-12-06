@@ -16,9 +16,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::battle::report::BattleReport;
 use crate::data::Resources;
 use crate::kernel::rng::Rng;
+use crate::mech::battle::report::BattleReport;
 use crate::mech::state::{Cycle, Event, GameState};
 
 /// 一张大地图和它自己的推进状态（不含 `GameState` 里两张图共用的部分：存档版本、修订号、
