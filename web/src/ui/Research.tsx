@@ -40,7 +40,8 @@ export function ResearchPanel() {
       <div className="col">
         <Draw />
         <Held />
-        <Archive />
+        {/* 家里没有“下一轮”：不出知识库带入（界面结构 N1 遗留表，#337；带入槽位等远征整备 #269） */}
+        {view.home ? null : <Archive />}
       </div>
       <div className="col">
         <RoutinePanel />
@@ -211,7 +212,7 @@ function Held() {
       <div className="stack" style={{ gap: 8 }}>
         {r.held.map((d) => (
           <DoctrineCard key={d.id} d={d} compact>
-            {d.archived ? (
+            {view.home ? null : d.archived ? (
               <span className="chip good">{t('research.held.archived')}</span>
             ) : (
               <button className="btn small ghost" disabled={full} title={full ? t('research.held.full_title', { n: r.archive_slots }) : t('research.held.archive_title')} onClick={() => run({ cmd: 'archive', doctrine: d.id, on: true }, t('research.held.archived_toast', { name: d.ref.name }))}>
