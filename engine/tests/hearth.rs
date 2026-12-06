@@ -224,6 +224,7 @@ fn the_first_sitting_plays_through() {
         e.command(&Command::Sweep {
             squad: squad(&e),
             tile: nest,
+            potions: 0,
         })
         .unwrap();
         for _ in 0..6 {
