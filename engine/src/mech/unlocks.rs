@@ -26,7 +26,7 @@ pub fn command(
 }
 
 /// How a game starts (the start configuration's unlock part). `Start::default()` is today's
-/// random-map game; `Start::tutorial()` opens only chapter one's opening.
+/// random-map game; `Start::home()` opens only the home opening's first systems.
 #[derive(Clone, Debug)]
 pub struct Start {
     /// Unlock profile id (`unlocks.json`, `profiles`).
@@ -42,10 +42,10 @@ impl Default for Start {
 }
 
 impl Start {
-    pub fn tutorial() -> Self {
+    pub fn home() -> Self {
         Start {
             profile: content()
-                .map(&crate::data::start::start().tutorial_map)
+                .map(&crate::data::start::start().home_map)
                 .map(|m| m.unlocks.clone())
                 .unwrap_or_default(),
         }
@@ -439,7 +439,7 @@ mod tests {
     use crate::mech::state::Terrain;
 
     fn tutorial(seed: u64) -> GameState {
-        let mut s = sim::new_game_with(seed, 1_000_000, "test", &Start::tutorial());
+        let mut s = sim::new_game_with(seed, 1_000_000, "test", &Start::home());
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
         s
     }

@@ -5446,7 +5446,7 @@ mod tests {
     }
 
     fn tutorial_game() -> Engine {
-        let mut e = Engine::new_with(1, T0, DEVICE, &crate::mech::unlocks::Start::tutorial());
+        let mut e = Engine::new_with(1, T0, DEVICE, &crate::mech::unlocks::Start::home());
         e.command(&Command::ChooseMap { index: 0 }).unwrap();
         e
     }

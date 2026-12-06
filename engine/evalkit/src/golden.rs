@@ -116,18 +116,19 @@ pub fn record(persona: Persona, hours: i64) -> TraceFile {
     }
 }
 
-/// Name of the tutorial trace (`trace-tutorial.json`).
-pub const TUTORIAL: &str = "tutorial";
-/// The tutorial trace pins the standard walkthrough bot (`crate::tutorial`, 1 s of thinking)
-/// every `TUTORIAL_STEP` seconds for `TUTORIAL_STEPS` steps: chapter one, the fixed map, the
+/// Name of the home opening trace (`trace-opening.json`; it replaced the old tutorial's trace,
+/// #287).
+pub const OPENING: &str = "opening";
+/// The opening trace pins the standard walkthrough bot (`crate::tutorial`, 1 s of thinking) on
+/// the home map every `TUTORIAL_STEP` seconds for `TUTORIAL_STEPS` steps: chapter one, the fixed map, the
 /// unlocks and the advance order, none of which a random-map trace touches.
 pub const TUTORIAL_STEP: i64 = 5;
 pub const TUTORIAL_STEPS: i64 = 14;
 
-/// The tutorial trace of the current build. Row `h` is the game `h * TUTORIAL_STEP` seconds in
+/// The opening trace of the current build. Row `h` is the game `h * TUTORIAL_STEP` seconds in
 /// (the walk replayed from the start to there: it is deterministic); `events` covers every event
 /// so far.
-pub fn record_tutorial() -> TraceFile {
+pub fn record_opening() -> TraceFile {
     let trace = (0..=TUTORIAL_STEPS)
         .map(|h| {
             let (_, mut e) = crate::tutorial::play_at(SEED, 1, h * TUTORIAL_STEP, T0);
@@ -142,7 +143,7 @@ pub fn record_tutorial() -> TraceFile {
         })
         .collect();
     TraceFile {
-        persona: TUTORIAL.into(),
+        persona: OPENING.into(),
         seed: SEED,
         hours: TUTORIAL_STEPS,
         lang: idle_engine::l10n::locale().into(),
@@ -207,7 +208,7 @@ pub fn first_diff(want: &TraceFile, now: &TraceFile) -> Option<String> {
         })
 }
 
-/// `eval golden [--bless]`: replays the six traces (in parallel) and the tutorial walk, prints one line per persona and
+/// `eval golden [--bless]`: replays the six traces (in parallel) and the home opening walk, prints one line per persona and
 /// returns whether all of them match (always true when blessing).
 pub fn check(bless: bool) -> bool {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
@@ -224,7 +225,7 @@ pub fn check(bless: bool) -> bool {
                 .collect::<Vec<_>>()
         }));
     }
-    now.push(record_tutorial());
+    now.push(record_opening());
     let mut ok = true;
     for f in &now {
         if bless {
@@ -275,13 +276,13 @@ mod tests {
 
     /// Chapter one under the walkthrough bot, on every `cargo test`.
     #[test]
-    fn the_tutorial_trace_is_as_recorded() {
-        let now = record_tutorial();
-        let want = read(TUTORIAL).unwrap();
+    fn the_opening_trace_is_as_recorded() {
+        let now = record_opening();
+        let want = read(OPENING).unwrap();
         assert_eq!(
             first_diff(&want, &now),
             None,
-            "chapter one differs from engine/eval/golden/trace-tutorial.json (row h is the game \
+            "the home opening differs from engine/eval/golden/trace-opening.json (row h is the game \
              at h × 5 s; if the change is intended: `eval golden --bless`)"
         );
     }

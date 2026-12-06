@@ -80,8 +80,8 @@ pub struct Goal {
     pub doc: String,
     pub checks: BTreeMap<String, Vec<Band>>,
     /// Which runs the goal reads: "hours" (fixed-length runs, the default), "plateau" (runs
-    /// played to the plateau, `eval run --until plateau`), "tutorial" (runs that played the
-    /// tutorial's chapter one first, `eval run --start tutorial`) or "any".
+    /// played to the plateau, `eval run --until plateau`), "home" (runs that played the
+    /// home opening first and stayed at home, `eval run --start home`) or "any".
     #[serde(default = "default_run")]
     pub run: String,
     /// Personas whose results can fail this gate: the goal's own `gate_personas` when it names
@@ -102,7 +102,7 @@ impl Goal {
         match self.run.as_str() {
             "plateau" => plateau,
             "any" => true,
-            "tutorial" => f.start.as_deref() == Some("tutorial"),
+            "home" => f.start.as_deref() == Some("home"),
             _ => !plateau,
         }
     }
@@ -144,8 +144,8 @@ pub fn load(path: &str) -> Vec<Goal> {
             g.id
         );
         assert!(
-            ["hours", "plateau", "any", "tutorial"].contains(&g.run.as_str()),
-            "{path}: {}: run must be hours, plateau, any or tutorial",
+            ["hours", "plateau", "any", "home"].contains(&g.run.as_str()),
+            "{path}: {}: run must be hours, plateau, any or home",
             g.id
         );
         assert!(
@@ -756,10 +756,10 @@ mod tests {
         assert!(goal("plateau").reads(&plateau) && !goal("plateau").reads(&hours));
         assert!(goal("any").reads(&hours) && goal("any").reads(&plateau));
         let after = RunFile {
-            start: Some("tutorial".into()),
+            start: Some("home".into()),
             ..Default::default()
         };
-        assert!(goal("tutorial").reads(&after) && !goal("tutorial").reads(&hours));
+        assert!(goal("home").reads(&after) && !goal("home").reads(&hours));
         assert_eq!(
             evaluate(std::slice::from_ref(&goal("plateau")), &hours).len(),
             0

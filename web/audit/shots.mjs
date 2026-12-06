@@ -21,7 +21,7 @@ mkdirSync(out, { recursive: true });
 /** 截哪些：文件名 → 地址后面的参数。场景是 engine/scenes/ 里的调试场景。 */
 export const SHOTS = [
   ['start', '?nosave'],
-  ['tutorial_start', '?scene=tutorial_start'],
+  ['home_start', '?scene=home_start'],
   ['midgame', '?scene=midgame'],
   ['surge_eve', '?scene=surge_eve'],
   ['research_pick', '?scene=research_pick'],
