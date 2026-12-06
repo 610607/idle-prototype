@@ -79,9 +79,19 @@ export class WasmEngine {
      * Debug: the built-in scene names, as a JSON array.
      */
     static scenes(): string;
+    /**
+     * Play the pending forecast on by at most `secs` game seconds; true once it is done
+     * (`Engine::tide_work`).
+     */
+    tide_work(secs: number): boolean;
     time(): number;
     trip_battle(squad: number, tile: number): string;
     view(): string;
+    /**
+     * The view without waiting for a new forecast (#354, `Engine::view_json_quick`): it may carry
+     * the last forecast and `tide_pending`; then call `tide_work` from frame to frame.
+     */
+    view_quick(): string;
 }
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -115,9 +125,11 @@ export interface InitOutput {
     readonly wasmengine_scene: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wasmengine_scene_json: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wasmengine_scenes: () => [number, number];
+    readonly wasmengine_tide_work: (a: number, b: number) => number;
     readonly wasmengine_time: (a: number) => number;
     readonly wasmengine_trip_battle: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_view: (a: number) => [number, number];
+    readonly wasmengine_view_quick: (a: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
