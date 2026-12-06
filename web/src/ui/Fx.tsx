@@ -81,9 +81,13 @@ let momentUntil = 0;
 
 /** 钉在格子上的演出（点格、路线、炸环、火星）：地图平移、缩放时跟着格子走。演完的自己出表。 */
 const pinned = new Map<HTMLElement, number>();
+/** 钉在格子上的演出画在棋盘里的这一层（`FxMapLayer`），和地图同层：盖在地图上的页面、窗口、栏都压在它上面。
+ *  `tilePoint` 给的是屏幕坐标，这里换成这一层里的坐标。 */
+let mapHost: HTMLElement | null = null;
 function pin(el: HTMLElement, tile: number, at: { x: number; y: number }) {
-  el.style.left = `${at.x}px`;
-  el.style.top = `${at.y}px`;
+  const box = mapHost?.getBoundingClientRect();
+  el.style.left = `${at.x - (box?.left ?? 0)}px`;
+  el.style.top = `${at.y - (box?.top ?? 0)}px`;
   pinned.set(el, tile);
 }
 /** 按格子现在在屏幕上的位置重摆钉住的演出。 */
@@ -95,8 +99,7 @@ function repin() {
     }
     const at = tilePoint(tile);
     if (!at) continue;
-    el.style.left = `${at.x}px`;
-    el.style.top = `${at.y}px`;
+    pin(el, tile, at);
   }
 }
 
@@ -216,7 +219,7 @@ export function FxLayer() {
     const on: Listener = (e) => {
       if (e.kind === 'reaction') return;
       if (e.kind === 'press' || e.kind === 'trail') {
-        const host = layer.current;
+        const host = mapHost;
         if (!host || reducedMotion()) return;
         if (e.kind === 'trail') trail(host, e.tiles, e.color);
         else {
@@ -234,7 +237,7 @@ export function FxLayer() {
           return;
         }
         const at = e.tile !== undefined ? tilePoint(e.tile) : null;
-        if (at) burst(host, e.tile!, at, e.tier);
+        if (at && mapHost) burst(mapHost, e.tile!, at, e.tier);
         if (e.tier >= 2) shake(e.tier as 2 | 3);
         if (big) {
           momentUntil = Date.now() + MOMENT_MS;
@@ -298,6 +301,19 @@ export function FxLayer() {
   }, []);
 
   return <div className="fx-layer" ref={layer} aria-hidden />;
+}
+
+/** 棋盘里的演出层：点格、路线、炸环、火星画在这里，和反应飘字同一层（压在地图上，压不过面板和栏），
+ *  出了地图那一块就裁掉。棋盘（`Board.tsx`）挂它。 */
+export function FxMapLayer() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    mapHost = ref.current;
+    return () => {
+      if (mapHost === ref.current) mapHost = null;
+    };
+  }, []);
+  return <div className="fx-map" ref={ref} aria-hidden />;
 }
 
 /** How far (px) the notice area keeps from what it sits beside. */
