@@ -17,6 +17,7 @@
     "event.drop.item": { "class": "drop", "tier": 1 },
     "event.trait_grown": { "class": "trait", "tier": 1 },
     "event.codex_lit": { "class": "codex", "tier": 1 },
+    "event.name_lit": { "class": "codex", "tier": 1 },
     "event.claimed.rift": { "class": "rift", "tier": 1 },
 
     "event.claimed.city": { "class": "claimed", "tier": 0 },
@@ -77,6 +78,8 @@
     "event.hint.hearth.nest": { "class": "hint", "tier": 2 },
     "event.hint.hearth.lamp": { "class": "hint", "tier": 1 },
     "event.hint.hearth.raid_held": { "class": "hint", "tier": 2 },
+    "event.hint.hearth.drone": { "class": "hint", "tier": 2 },
+    "event.hint.hearth.substation": { "class": "hint", "tier": 2 },
     "event.hint.hearth.rift_gate": { "class": "hint", "tier": 2 },
     "event.hint.hearth.departed": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.hearth.parcel_home": { "class": "hint", "tier": 1 },

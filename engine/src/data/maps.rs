@@ -399,6 +399,10 @@ pub struct Gift {
     /// 的价格走，走完以后外圈和以后的成长换一条自己的价格曲线。占格价接着按这一局已占的格数涨。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub costs: Option<Costs>,
+    /// 藏名字的开局（`unlocks` 档的 `hide_tags`）里从这一刻起亮出来的名字（`"tag:guard"`、
+    /// `"reaction:pass_guard"`）：进 `Org::revealed`，以后照真名写。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reveal: Vec<String>,
 }
 
 /// A scripted 来潮: on `tile`, `secs` after the entry fires.
@@ -650,6 +654,16 @@ impl MapDef {
             }
             if g.item.as_ref().is_some_and(|x| c.equip(x).is_none()) {
                 errs.push(format!("{at}: unknown item"));
+            }
+            for r in &g.reveal {
+                let known = match r.split_once(':') {
+                    Some(("tag", id)) => super::Tag::named(id).is_some(),
+                    Some(("reaction", id)) => c.reactions.iter().any(|x| x.id == id),
+                    _ => false,
+                };
+                if !known {
+                    errs.push(format!("{at}: reveal {r} is not a tag:… or reaction:… id"));
+                }
             }
             if g.depot.as_ref().is_some_and(|f| c.facility(f).is_none()) {
                 errs.push(format!("{at}: unknown depot facility"));

@@ -148,6 +148,19 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     if let Some(c) = &g.costs {
         state.cycle.costs = Some(c.clone());
     }
+    for r in &g.reveal {
+        if let Some((kind, id)) = r.split_once(':') {
+            if state.org.revealed.insert(id.to_string()) {
+                state.event(
+                    EventKind::Info,
+                    txt!("event.name_lit", name = crate::l10n::name(kind, id)),
+                    None,
+                    None,
+                    None,
+                );
+            }
+        }
+    }
     // The part of the map that waited behind this entry.
     crate::mech::mapgen::open(&mut state.cycle, map, &e.id);
     let now = state.time;
