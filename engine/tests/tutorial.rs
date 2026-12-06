@@ -218,10 +218,10 @@ fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
 }
 
 #[test]
-fn the_economy_settles_every_few_seconds_at_the_multiplier() {
+fn the_economy_accrues_every_second_at_the_multiplier() {
     let mut e = tutorial(0);
     let pace = e.state.cycle.pace();
-    assert_eq!((pace.econ_interval, pace.hour_secs()), (5, 30));
+    assert_eq!(pace.hour_secs(), 30);
     // A staffed scrapyard on the plot next to the HQ.
     let plot = e
         .state
@@ -257,16 +257,20 @@ fn the_economy_settles_every_few_seconds_at_the_multiplier() {
         e.advance(t);
         seen.push(e.state.cycle.resources[idle_engine::data::Res::get("scrap")] - start);
     }
-    // Nothing comes in between settlements; something comes at each one.
-    let first = (5 - T0 % 5) % 5;
-    assert!(seen[..first as usize].iter().all(|x| *x == 0));
+    // The ledger accrues second by second (#273 2.4): never down, and up within a few seconds.
+    assert!(seen.windows(2).all(|w| w[1] >= w[0]), "{seen:?}");
+    assert!(*seen.last().unwrap() > 0, "{seen:?}");
     for _ in 0..(30 - 12) {
         t += 1;
         e.advance(t);
     }
-    // Six settlements (one hour of the map) bring in exactly one hourly amount.
+    // One hour of the map brings in the hourly amount (give or take the remainder carried).
     let gained = e.state.cycle.resources[idle_engine::data::Res::get("scrap")] - start;
-    assert_eq!(gained, hourly / 10_000, "{seen:?}");
+    let whole = hourly / 10_000;
+    assert!(
+        gained == whole || gained == whole + 1,
+        "{gained} {whole} {seen:?}"
+    );
     // The view counts per hour of real time.
     let v = e.view();
     assert_eq!(v.income[0], hourly * pace.output_mult / 100);
@@ -830,7 +834,8 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         ["vanguard", "striker"],
         "the walk-in joined the squad"
     );
-    assert!(commands < 120, "{commands} commands");
+    // 连续账本（#275 第 4 步）以后药一秒一秒地到账，这个走法小额治疗多了：151 条（原来 96）。
+    assert!(commands < 160, "{commands} commands");
     assert!(arranged, "the gate was won by changing places");
     // The current hint is the gate's, or the first reaction's: the vanguard's cover shocks the
     // beast, whose frenzy overloads it, so the gate fight can be where the first one happens.

@@ -936,7 +936,6 @@ export interface Pace {
   battle_round_secs: number;
   battle_secs: number;
   min_trip_secs: number;
-  econ_interval: number;
   output_mult: number;
   get_up_secs: number;
   /** HP back per hour of the pace at home, in basis points of max (0: none). */

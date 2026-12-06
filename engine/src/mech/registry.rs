@@ -6,8 +6,8 @@ use crate::mech::intent::Command;
 use crate::mech::state::GameState;
 use crate::mech::wiring::{ActResult, Beat, CommandFn, Rule, Wake};
 use crate::mech::{
-    armory, doctrine, economy, layout, medic, roster, routes, script, sim, specials, squads, stash,
-    tasks, territory, timed, unlocks, zoning,
+    armory, doctrine, economy, layout, ledger, medic, roster, routes, script, sim, specials,
+    squads, stash, tasks, territory, timed, unlocks, zoning,
 };
 use crate::t;
 
@@ -33,23 +33,27 @@ pub const COMMANDS: &[CommandFn] = &[
 /// 时钟的步骤。同一瞬间的先后就是这张表的顺序（和 2026-11-30 的 `process_instant` 一样）；
 /// 改顺序要同时改 `tests/registry.rs` 里那份单子。
 ///
-/// 账本的三个阶段（#273 第 2.5 节，`mech::ledger`）：阶段 1 结账和到货是起身到休养，来潮在
-/// 回城的战利品之后、结算之前读一次威胁，再记自己的残留；阶段 2 交易是规章；阶段 3 发布现在
-/// 只有用药线的“药不够了”，还和治疗交错在规章里（见 `medic::med_line`，第 4 步挪出来）。后面的标签层步骤（特别队员、出发、每隔多久、解锁、编排）这一刻里做完，它们写进
-/// 账本的东西到下一刻的阶段 1、2 才被看到（和原来一样）。
+/// 账本的三个阶段（#273 第 2.5 节，`mech::ledger`）：阶段 1 结账和到货是账本结账（`SYNC`）到
+/// 休养，来潮在回城的战利品之后读一次威胁，再记自己的残留；阶段 2 交易是规章；阶段 3 发布是
+/// `PUBLISH`（用药线的“药不够了”）。后面的标签层步骤（特别队员、出发、每隔多久、解锁、编排）
+/// 这一刻里做完，它们写进账本的东西到下一刻的阶段 2 才被规章看到；最后按这一刻的局面重记
+/// 产出速率（`RATE`）。
 pub const BEATS: &[Beat] = &[
+    SYNC,                 //    账本结账（订阅到点的时刻也停在这里）
     medic::STAND_UP,      // 0. 倒下的人到点起身
     routes::RETURN,       // 1. 出征回城（按小队顺序）
     sim::SURGE,           // 2. 来潮（按格子顺序，边境在这一刻固定），然后固定地图编排的来潮
-    economy::SETTLE,      // 3. 结算
+    economy::SETTLE,      // 3. 整点
     sim::SELF_SUFFICIENT, //    整点：防线自给计时
     medic::REST,          //    整点：休养
     RULES_BEAT,           // 4. 规章（账本阶段 2：交易）
+    PUBLISH,              //    账本阶段 3：发布
     specials::ARRIVE,     //    特别队员
     routes::DEPART,       //    空闲的小队出发（按小队顺序）
     timed::EVERY,         // 5. 每隔多久的句式（时钟事件）
     unlocks::REFRESH,     //    解锁
     script::REFRESH,      //    编排
+    RATE,                 //    账本重记速率
 ];
 
 /// 规章，按这张表的顺序（优先级；同一刻里后面的看得到前面扣过的钱）。读余额的四条向账本
@@ -58,32 +62,41 @@ pub const RULES: &[Rule] = &[
     Rule {
         id: hooks::RULE_AUTO_MEDICATE,
         wake: medic::med_line_wake,
+        schedule: medic::med_line_wake,
         run: medic::med_line,
     },
     Rule {
         id: hooks::RULE_AUTO_RESEARCH,
         wake: research_wake,
+        schedule: research_wake,
         run: auto_research,
     },
     Rule {
         id: hooks::RULE_AUTO_CLAIM,
         wake: territory::auto_claim_wake,
+        schedule: territory::auto_claim_schedule,
         run: territory::auto_claim,
     },
     Rule {
         id: hooks::RULE_AUTO_RECRUIT,
         wake: roster::auto_recruit_wake,
+        schedule: roster::auto_recruit_wake,
         run: roster::auto_recruit,
     },
     Rule {
         id: hooks::RULE_AUTO_COUNTER,
         wake: |_| Wake::Always,
+        schedule: |_| Wake::Always,
         run: territory::auto_counter,
     },
 ];
 
 /// 时钟：规章（每一刻都看一下谁醒了）。
 pub const RULES_BEAT: Beat = Beat::each_instant("standing_rules", |state, _, _| run_rules(state));
+
+/// 时钟：发布阶段（只发变了的事实）。
+pub const PUBLISH: Beat =
+    Beat::each_instant("publish", |state, _, _| medic::publish_med_short(state));
 
 /// 开着、醒了的规章按 [`RULES`] 的顺序各跑一次。开关先复制一份再逐条看（一条规章改不了别的
 /// 开关）；醒没醒在轮到它时才问，看得到前面的规章扣过的钱。
@@ -138,4 +151,41 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
         }
         _ => return None,
     })
+}
+
+/// 时钟：同一刻的阶段 1 先结账。这个步骤自己也定时刻：开着的规章订阅的“余额 ≥ X”按现在的
+/// 速率最早什么时候满足（`ledger::ready_at`），时钟就停在那一刻，让规章在交易阶段醒。
+pub const SYNC: crate::mech::wiring::Beat = crate::mech::wiring::Beat {
+    name: "ledger",
+    next: |s, f, t| next_wake(s, f, t),
+    due: |s, f, t| next_wake(s, f, t - 1) == Some(t),
+    pause: None,
+    step: |state, _, _| ledger::sync(state),
+};
+
+/// 时钟：每一刻的末尾重记速率（这一刻里占了格、盖了楼、人变了，从这一刻起按新的算）。
+pub const RATE: crate::mech::wiring::Beat =
+    crate::mech::wiring::Beat::each_instant("rate", |state, _, _| refresh_rate(state));
+
+/// 开着、醒着（标签层前提成立）但还付不起的规章里，最早付得起的时刻（严格晚于 `t`）。
+fn next_wake(s: &GameState, f: &crate::mech::wiring::Frame, t: i64) -> Option<i64> {
+    RULES
+        .iter()
+        .filter(|r| s.org.rules.get(r.id).copied().unwrap_or(false))
+        .filter_map(|r| match (r.schedule)(s) {
+            crate::mech::wiring::Wake::Covers(wants) => wants
+                .iter()
+                .filter_map(|w| ledger::ready_at(&s.cycle, w))
+                .min(),
+            _ => None,
+        })
+        .map(|at| at + f.paused_secs)
+        .filter(|&at| at > t)
+        .min()
+}
+
+/// 记速率：经济现在算出的每小时产出交给账本（先结账）。每一刻的末尾和每次推进开头各一次。
+pub fn refresh_rate(state: &mut GameState) {
+    let income = economy::calc(state).income.clone();
+    ledger::set_rate(state, income);
 }

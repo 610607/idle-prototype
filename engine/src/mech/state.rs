@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 51;
+pub const SAVE_VERSION: u32 = 52;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -946,10 +946,16 @@ pub struct Cycle {
     /// Pool first, then the queue beyond `pool_cap` (never dropped).
     pub candidates: Vec<Candidate>,
     pub resources: Resources,
-    /// Fractional production carried between hours (x10000), one per resource
-    /// (`resources.json` order).
+    /// 账本的余数（`mech::ledger`）：没凑够一整个的产出，单位是 1/10000 个 × 秒，每种资源一个
+    /// （`resources.json` 的顺序）。
     #[serde(default = "crate::data::Res::zeros")]
     pub carry: Vec<i64>,
+    /// 账本上次结账的时刻（扣掉暂停的秒数，`paused_secs`）。
+    #[serde(default)]
+    pub ledger_at: i64,
+    /// 账本记的每小时产出（x10000，地图节奏的一小时），从上次结账起按它累积。
+    #[serde(default = "crate::data::Res::zeros")]
+    pub rate: Vec<i64>,
     pub stats: CycleStats,
     #[serde(default)]
     pub core_cut: i32,

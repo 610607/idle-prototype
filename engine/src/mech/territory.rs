@@ -42,6 +42,11 @@ pub fn auto_claim_wake(state: &GameState) -> crate::mech::wiring::Wake {
     crate::mech::wiring::Wake::Covers(vec![price])
 }
 
+/// 自动占格排日程：只看下一格的价钱（付得起时才查有没有能占的格，那时不用排日程）。
+pub fn auto_claim_schedule(state: &GameState) -> crate::mech::wiring::Wake {
+    crate::mech::wiring::Wake::Covers(vec![crate::mech::cost::claim_price(state)])
+}
+
 /// 规章“自动占格”（`hooks::RULE_AUTO_CLAIM`，`registry::RULES`）：能占的城区格，占了边境不变长、
 /// 不是飞地、付得起，就占。
 pub fn auto_claim(state: &mut GameState) {
