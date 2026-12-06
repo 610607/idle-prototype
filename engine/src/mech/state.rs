@@ -1503,6 +1503,7 @@ impl GameState {
 }
 
 impl crate::kernel::save::Saved for GameState {
+    const FORMAT: &'static str = "idle-proto-save";
     const VERSION: u32 = SAVE_VERSION;
     fn revision(&self) -> u64 {
         self.revision

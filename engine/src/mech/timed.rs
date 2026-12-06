@@ -15,8 +15,8 @@ use crate::data::condition::{Leaf, Qty};
 use crate::data::content;
 use crate::data::defs::EntityDef;
 use crate::data::sentence::{Check, Outcome, Sentence, Who};
-use crate::kernel::entity::{EntityId, TILE_BASE};
-use crate::mech::query::role;
+use crate::kernel::entity::EntityId;
+use crate::mech::query::{role, TILE_BASE};
 use crate::mech::state::Cycle;
 
 /// 时钟：每隔多久的句式（`registry::BEATS`）。每一刻都发时钟事件，到点的句式由事件总线挑出来。
