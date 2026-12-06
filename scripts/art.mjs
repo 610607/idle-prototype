@@ -15,7 +15,9 @@ const KINDS = {
   board: { dir: 'web/src/assets/board', ext: '.png', spec: pngSize },
   ui: { dir: 'web/src/assets/ui', ext: '.png', spec: pngSize },
   // 美术分支出的图（art/out/，做法见 art/README.md）。棋盘和界面贴图的在用版本是拷到 web/src/assets/ 的那一份，上面已登记。
-  portrait: { dir: 'art/out/portraits', ext: '.png', spec: pngSize },
+  // 胸像和棋子图网页按配方现算（web/src/art/），登记的是配方 id；文件是对照用的预出图（engine/artkit 的测试逐像素比）。
+  portrait: { dir: 'art/out/portraits', ext: '.png', spec: pngSize, recipe: true },
+  bust: { dir: 'art/out/board-busts', ext: '.png', spec: pngSize, recipe: true },
   seal: { dir: 'art/out/terrain', ext: '.png', prefix: 'tok-', spec: pngSize },
   reaction: { dir: 'art/out/reactions', ext: '.png', spec: pngSize },
   // 爽点演出的特效小图（docs/art-style.md 第九节）。还没有文件，现在由代码画（web/src/ui/Fx.tsx）。
@@ -42,6 +44,13 @@ function save(reg) {
   });
   const head = JSON.stringify({ version: reg.version, about: reg.about, kinds: reg.kinds, statuses: reg.statuses }, null, 2);
   fs.writeFileSync(file, head.replace(/\n}$/, ',\n  "assets": [\n' + rows.join(',\n') + '\n  ]\n}\n'));
+}
+// 全部配方 id（art/recipes/*.json）
+function recipeIds() {
+  const ids = new Set();
+  const dir = path.join(root, 'art/recipes');
+  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) for (const r of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).items) ids.add(r.id);
+  return ids;
 }
 function onDisk() {
   const out = new Map();
@@ -102,6 +111,8 @@ if (cmd === 'scan') {
     if ((a.status === 'placeholder' || a.status === 'missing') && !a.wants) errs.push(`${a.id}：要写 wants（要一张什么样的）`);
     if (a.status === 'borrowed' && !a.stand_in) errs.push(`${a.id}：borrowed 要写 stand_in（借的是哪个）`);
   }
+  const recipes = recipeIds();
+  for (const a of reg.assets) if (KINDS[a.kind]?.recipe && a.file && !recipes.has(a.id.slice(a.kind.length + 1))) errs.push(`${a.id}：网页按配方现算，但 art/recipes/ 里没有配方 ${a.id.slice(a.kind.length + 1)}`);
   for (const a of reg.assets) if (a.stand_in && !ids.has(a.stand_in)) errs.push(`${a.id}：stand_in 指的 ${a.stand_in} 没登记`);
   for (const a of reg.assets) if (a.stand_in && reg.assets.find((b) => b.id === a.stand_in)?.status === 'missing') errs.push(`${a.id}：stand_in 指的 ${a.stand_in} 自己还缺着`);
   for (const d of disk.values()) if (!byFile.has(d.file)) errs.push(`没登记的素材文件：${d.file}（先在 art/registry.json 登记，或跑 node scripts/art.mjs scan --write）`);
