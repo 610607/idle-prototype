@@ -152,7 +152,7 @@ fn territory_is_a_container_of_the_faction() {
         let at = back
             .entities
             .get(idle_engine::kernel::entity::EntityId(
-                idle_engine::kernel::entity::TILE_BASE + i as u32,
+                idle_engine::mech::query::TILE_BASE + i as u32,
             ))
             .unwrap()
             .at

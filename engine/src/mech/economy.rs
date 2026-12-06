@@ -173,7 +173,8 @@ pub fn verify_memo() {
 /// resources, how much wardenship) is left out: that is what makes reuse pay. Written by hand,
 /// field by field: building it has to cost far less than working the economy out.
 fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
-    use crate::kernel::entity::{EntityId, Place, TILE_BASE};
+    use crate::kernel::entity::{EntityId, Place};
+    use crate::mech::query::TILE_BASE;
     fn n(out: &mut Vec<u8>, v: i64) {
         out.extend_from_slice(&v.to_le_bytes());
     }
