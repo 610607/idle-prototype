@@ -9,6 +9,11 @@
 //! `small_map_step_secs`；所有组打掉就做成，打输了或撤出（[`leave`]）就带伤回来。[`fight`]
 //! 是自动打完：从第一个入口进门，一直走向最近的一组。
 //!
+//! 家地图上写了小地图的野格（`maps.json` 的 `skirmish`）也走这张图：[`sweep`] 让一支在家待命的
+//! 小队进去（人留在小队里，`errand::enter_squad`），进门、走、撤、自动打完都和任务共用；所有组
+//! 打掉，这一格就能占（镇守度满）并记一次赢过（`unlocks.won`，条件式 `{"read":"won","tile":…}`
+//! 读得到），占不占玩家自己点；打输了或撤出，格子不变，伤直接记回小队。
+//!
 //! 没写小地图的任务按“一进去就和所有组同时接触”打一仗：先把定义写的步数走完，再在家外面打一场
 //! （`field::Occasion::Away`），敌人是定义写的几波。
 
@@ -38,6 +43,7 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
         Command::MissionEnter { entrance } => enter(state, *entrance),
         Command::MissionWalk { cell } => walk(state, *cell),
         Command::MissionLeave => leave(state),
+        Command::Sweep { squad, tile } => sweep(state, *squad, *tile),
         _ => return None,
     })
 }
@@ -109,6 +115,48 @@ pub fn start(state: &mut GameState, id: &str, people: &[u32], items: &[u32]) -> 
     Ok(())
 }
 
+/// 家地图上现在能进去清剿的格子和它们小地图上的组数：写了小地图、看得见、还没占、没打掉过。
+pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
+    if !state.cycle.is_home() {
+        return vec![];
+    }
+    (0..state.cycle.tile_count() as u16)
+        .filter_map(|i| {
+            let t = state.cycle.tile_opt(i)?;
+            let map = content().skirmish(t.skirmish.as_deref()?)?;
+            let open = t.revealed() && !state.cycle.is_owned(i) && !state.cycle.is_claimable(i);
+            open.then_some((i, map.groups.len()))
+        })
+        .collect()
+}
+
+/// 小队 `squad` 进家地图上 `tile` 这一格的小地图清剿：这一格要写了小地图、看得见、还没占。
+pub fn sweep(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
+    if !state.cycle.is_home() {
+        return Err(t!("err.sweep_tile"));
+    }
+    let Some(t) = state.cycle.tile_opt(tile) else {
+        return Err(t!("err.sweep_tile"));
+    };
+    let Some(map) = t.skirmish.as_deref().and_then(|x| content().skirmish(x)) else {
+        return Err(t!("err.sweep_tile"));
+    };
+    if !t.revealed() || state.cycle.is_owned(tile) || state.cycle.is_claimable(tile) {
+        return Err(t!("err.sweep_tile"));
+    }
+    errand::enter_squad(state, squad)?;
+    let party = state
+        .cycle
+        .errand
+        .as_ref()
+        .expect("just entered")
+        .party
+        .clone();
+    let sk = Skirmish::new(state, map, Site::Tile(tile), &party);
+    state.cycle.errand.as_mut().expect("just entered").skirmish = Some(sk);
+    Ok(())
+}
+
 /// 正在做的任务的小地图（任务写了小地图时）。
 pub fn skirmish(state: &GameState) -> Option<&Skirmish> {
     state.cycle.errand.as_ref()?.skirmish.as_ref()
@@ -128,7 +176,7 @@ fn on_map(
     state: &mut GameState,
     act: impl FnOnce(&GameState, &mut Skirmish) -> Result<(), Refused>,
 ) -> ActResult {
-    if current(state).is_none() {
+    if state.cycle.errand.is_none() {
         return Err(t!("err.mission_not_on"));
     }
     let Some(mut sk) = state.cycle.errand.as_mut().and_then(|e| e.skirmish.take()) else {
@@ -192,13 +240,19 @@ fn auto(state: &mut GameState) -> ActResult {
 /// 一起上。赢了带回定义的资源和救出的人，任务做成；输了只有人回来。人带着这一趟留下的伤，倒下的
 /// 回家点收后才开始起身计时。返回打赢没有。
 pub fn fight(state: &mut GameState) -> Result<bool, String> {
+    if let Some(sk) = skirmish(state) {
+        let mission = current(state).map(|m| m.id.clone());
+        let site = sk.site;
+        auto(state)?;
+        return Ok(match (mission, site) {
+            (Some(m), _) => state.cycle.missions_done.contains(&m),
+            (None, Site::Tile(t)) => state.cycle.is_claimable(t),
+            (None, Site::Away { .. }) => false,
+        });
+    }
     let Some(m) = current(state) else {
         return Err(t!("err.mission_not_on"));
     };
-    if skirmish(state).is_some() {
-        auto(state)?;
-        return Ok(state.cycle.missions_done.contains(&m.id));
-    }
     let (holds, party, walked) = {
         let e = state.cycle.errand.as_ref().unwrap();
         (e.holds, e.party.clone(), e.steps)
@@ -248,6 +302,14 @@ pub fn fight(state: &mut GameState) -> Result<bool, String> {
 
 /// 这一趟结束：小地图记下的伤写回出门的人；做成了带回资源和救出的人；交回信箱。
 fn conclude(state: &mut GameState, won: bool) -> ActResult {
+    if state
+        .cycle
+        .errand
+        .as_ref()
+        .is_some_and(|e| e.squad.is_some())
+    {
+        return swept(state, won);
+    }
     let Some(m) = current(state) else {
         return Err(t!("err.mission_not_on"));
     };
@@ -305,4 +367,37 @@ fn conclude(state: &mut GameState, won: bool) -> ActResult {
         );
     }
     errand::finish(state, loot).map(|_| ())
+}
+
+/// 小队清剿家地图上一格的那一趟结束（[`sweep`]）：打掉了所有组，这一格镇守度满（能占）、看得见、
+/// 记一次赢过；伤记回小队。
+fn swept(state: &mut GameState, won: bool) -> ActResult {
+    let Some(sk) = state.cycle.errand.as_mut().and_then(|e| e.skirmish.take()) else {
+        return Err(t!("err.skirmish_none"));
+    };
+    let hp: std::collections::BTreeMap<u32, crate::mech::state::Hurt> =
+        sk.hurt.iter().cloned().collect();
+    if let (true, Site::Tile(tile)) = (won, sk.site) {
+        let max = crate::data::balance().warden_max;
+        let t = state.cycle.tile_mut(tile);
+        t.warden = max;
+        t.set_revealed(true);
+        let key = if t.terrain == crate::mech::state::Terrain::Rift {
+            "event.claimable.rift"
+        } else {
+            "event.claimable.city"
+        };
+        if let Some(u) = state.cycle.unlocks.as_mut() {
+            u.won.insert(tile);
+        }
+        crate::mech::unlocks::refresh(state);
+        state.event(
+            EventKind::Claimable,
+            txt!(key, tile = crate::data::board::mention(tile)),
+            Some(tile),
+            None,
+            None,
+        );
+    }
+    errand::end_in_place(state, &hp)
 }

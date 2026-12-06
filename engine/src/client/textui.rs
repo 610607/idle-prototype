@@ -102,7 +102,9 @@ pub fn reach(cmd: &Command) -> Reach {
         // 小地图（#288）：进门、走向一组、撤出，都在菜单里。
         | Command::MissionEnter { .. }
         | Command::MissionWalk { .. }
-        | Command::MissionLeave => Reach::Menu,
+        | Command::MissionLeave
+        // 家地图上有小地图的野格：每格给一项，派头一支在家待命的小队。
+        | Command::Sweep { .. } => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
@@ -289,6 +291,7 @@ pub fn samples() -> Vec<Command> {
         Command::MissionEnter { entrance: 0 },
         Command::MissionWalk { cell: 12 },
         Command::MissionLeave,
+        Command::Sweep { squad: 1, tile: 0 },
     ]
 }
 
@@ -1719,7 +1722,20 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     for p in &v.mailbox {
         line(&mut o, t!("cli.board.parcel", what = parcel_text(p)));
     }
-    if let Some(on) = &v.missions.on {
+    if let Some(on) = v.missions.on.as_ref().filter(|o| o.sweep.is_some()) {
+        line(
+            &mut o,
+            t!(
+                "cli.board.sweep_on",
+                tile = on.name,
+                who = list(&on.people),
+                steps = on.steps
+            ),
+        );
+        if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
+            skirmish_text(&mut o, sk);
+        }
+    } else if let Some(on) = &v.missions.on {
         line(
             &mut o,
             t!(
@@ -1735,6 +1751,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     }
     for m in &v.missions.board {
         line(&mut o, t!("cli.board.mission", what = mission_text(m)));
+    }
+    for x in &v.missions.sweeps {
+        line(&mut o, t!("cli.board.sweep", tile = x.label, n = x.groups));
     }
     if let Some(h) = &v.hint {
         line(&mut o, t!("cli.board.hint", text = h.text));
@@ -4678,7 +4697,19 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         });
     }
     // 任务板：在做一个就只给“打任务”；没在做时每个任务给一项，带头几个闲着、没倒下的人。
-    if let Some(on) = &v.missions.on {
+    if let Some(on) = v.missions.on.as_ref().filter(|o| o.sweep.is_some()) {
+        if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
+            skirmish_items(&mut m, sk);
+        }
+        m.push(Item {
+            label: t!("cli.menu.sweep_fight", tile = on.name),
+            cmd: Command::MissionFight,
+        });
+        m.push(Item {
+            label: t!("cli.menu.sweep_leave", tile = on.name),
+            cmd: Command::MissionLeave,
+        });
+    } else if let Some(on) = &v.missions.on {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, sk);
         }
@@ -4700,6 +4731,32 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             .filter(|o| !o.fighter().down)
             .map(|o| (o.id.0, crate::mech::unit::name(o).render()))
             .collect();
+        // 清剿：派头一支在家待命、有人站得起来的小队。
+        let ready = e.state.cycle.squads().find(|s| {
+            s.trip.is_none()
+                && s.route.is_empty()
+                && s.once.is_none()
+                && e.state
+                    .cycle
+                    .squad_fighters(s.id)
+                    .any(|o| !o.fighter().down)
+        });
+        if let Some(sq) = ready {
+            for x in &v.missions.sweeps {
+                m.push(Item {
+                    label: t!(
+                        "cli.menu.sweep",
+                        tile = x.label,
+                        n = x.groups,
+                        squad = sq.id
+                    ),
+                    cmd: Command::Sweep {
+                        squad: sq.id,
+                        tile: x.tile,
+                    },
+                });
+            }
+        }
         for x in &v.missions.board {
             let pick: Vec<&(u32, String)> = idle.iter().take(x.party_max).collect();
             if pick.is_empty() {
@@ -5261,6 +5318,11 @@ mod tests {
                             | Command::FoundDepartment { .. }
                             // Looks only (a district's colour).
                             | Command::PaintDistrict { .. }
+                            // Small-map moves: the command that opened the trip (mission, sweep) is gated.
+                            | Command::MissionFight
+                            | Command::MissionEnter { .. }
+                            | Command::MissionWalk { .. }
+                            | Command::MissionLeave
                     ),
                     "{c:?} is ungated"
                 ),

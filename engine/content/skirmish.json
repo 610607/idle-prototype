@@ -45,5 +45,21 @@
       { "at": [2, 1], "foes": ["rust_drone", "rust_drone", "grey_hound"], "alert": 3 },
       { "at": [8, 1], "foes": ["substation_beast"], "alert": 3 }
     ]
+  },
+  {
+    "id": "nest",
+    "rows": [
+      "E........",
+      "..##..#..",
+      "..#...#..",
+      "......#..",
+      ".###.....",
+      "........."
+    ],
+    "groups": [
+      { "at": [4, 1], "foes": ["grey_hound"], "alert": 1 },
+      { "at": [8, 2], "foes": ["lamp_ghoul", "grey_hound"], "alert": 1 },
+      { "at": [2, 5], "foes": ["lamp_ghoul"], "alert": 1 }
+    ]
   }
 ]

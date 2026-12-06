@@ -13,6 +13,25 @@ pub fn command(
     cmd: &crate::mech::intent::Command,
 ) -> Option<crate::mech::wiring::ActResult> {
     use crate::mech::intent::Command;
+    // 在小地图里清剿的小队（`missions::sweep`）回来之前不出击、不换人、不挪位置。
+    let busy = |sq: u32| {
+        state
+            .cycle
+            .errand
+            .as_ref()
+            .is_some_and(|e| e.squad == Some(sq))
+    };
+    match cmd {
+        Command::Sortie { squad, .. }
+        | Command::SetSquad { squad, .. }
+        | Command::Arrange { squad, .. }
+        | Command::Assault { squad }
+            if busy(*squad) =>
+        {
+            return Some(Err(t!("err.sweep_squad_inside")));
+        }
+        _ => {}
+    }
     Some(match cmd {
         Command::Sortie {
             squad,

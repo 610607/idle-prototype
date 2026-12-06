@@ -66,7 +66,8 @@ pub struct Unlocks {
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
-pub const SAVE_VERSION: u32 = 61;
+/// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
+pub const SAVE_VERSION: u32 = 62;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -157,6 +158,9 @@ pub struct Tile {
     pub special_done: bool,
     /// Enemy content ids per wave.
     pub waves: Vec<Vec<String>>,
+    /// 这一格的小地图（`skirmish.json`，#288）：小队能进去逐个击破（`Command::Sweep`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skirmish: Option<String>,
     /// Result of the last surge here (for the self-sufficiency check).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_surge: Option<bool>,
@@ -1058,6 +1062,10 @@ pub struct Errand {
     /// 小地图里的局面（任务带小地图时，#288）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skirmish: Option<Skirmish>,
+    /// 从家进一格清剿的小队（`Command::Sweep`）：人留在小队里，不放到一边，结束时伤直接记回去、
+    /// 不进信箱。任务没有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub squad: Option<u32>,
 }
 
 /// 小地图在哪（#288）：拉近的大地图格子，或者任务（在家外面，难度由任务定义写死）。

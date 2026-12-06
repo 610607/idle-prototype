@@ -49,6 +49,7 @@ fn blank_tile(terrain: Terrain) -> Tile {
         special: None,
         special_done: false,
         waves: vec![],
+        skirmish: None,
         last_surge: None,
         level: None,
         former: None,
@@ -496,6 +497,7 @@ fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps:
             t.danger_bp = d.danger_bp.unwrap_or(10_000);
             t.natives = d.natives;
             t.waves = d.waves.clone();
+            t.skirmish = d.skirmish.clone();
         }
     }
 }
