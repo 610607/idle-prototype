@@ -428,3 +428,105 @@ fn other_maps_keep_every_name() {
     let mut e = Engine::new_map(0, T0, "test", "home").unwrap();
     assert!(e.view().hidden.is_empty());
 }
+
+/// 第一坐整段走完：守住第一次敌袭，驻守的人回到甲队。
+fn sitting_one(e: &mut Engine) {
+    first_two(e);
+    let h7 = at("H7");
+    assert!(rearrange_to_win(e, h7));
+    sortie(e, h7);
+    claim(e, h7);
+    rest(e);
+    let nest = at("I7");
+    sweep(e, nest, true);
+    claim(e, nest);
+    rest(e);
+    e.advance(e.state.time + 1);
+    e.command(&Command::Build {
+        tile: at("H9"),
+        facility: Some("streetlamp".into()),
+    })
+    .unwrap();
+    e.advance(e.state.time + 1);
+    let at0 = e.state.cycle.script.as_ref().unwrap().tides[0].at;
+    let op = e.state.cycle.members(squad(e)).next().unwrap();
+    e.command(&Command::Garrison {
+        op,
+        tile: Some(at("H9")),
+    })
+    .unwrap();
+    e.advance(at0 + 1);
+    assert!(fired(e, "raid_held"));
+    e.command(&Command::Garrison { op, tile: None }).unwrap();
+    let all: Vec<u32> = e.state.cycle.operatives().map(|o| o.id.0).collect();
+    let sq = squad(e);
+    e.command(&Command::SetSquad {
+        squad: sq,
+        members: all,
+    })
+    .unwrap();
+    rest(e);
+}
+
+fn hire_first(e: &mut Engine) {
+    e.advance(e.state.time + 1);
+    let c = e.state.cycle.candidates[0].id;
+    e.command(&Command::Hire { candidate: c }).unwrap();
+}
+
+/// 后几次上线（#267 第 5 步）：守住敌袭以后一条目标链，一次一样新东西。西边的铜卫会固守，侵蚀
+/// 碰上它锈穿；打下来突击手来投奔，固守和路障的“守”亮出来。西北的变电所看门兽越打越过载；打下来
+/// 外伤医来投奔，过载、护盾亮出来。三个人坐满的甲队打得下裂隙口，任务板开。
+#[test]
+fn later_logins_add_one_thing_each() {
+    for seed in 0..4 {
+        let mut e = hearth(seed);
+        sitting_one(&mut e);
+        fn hidden(e: &mut Engine, k: &str) -> bool {
+            e.view().hidden.contains_key(k)
+        }
+        assert!(
+            hidden(&mut e, "tag:fortify") && hidden(&mut e, "tag:guard"),
+            "seed {seed}"
+        );
+        let f8 = at("F8");
+        assert_eq!(
+            e.view().goal.as_ref().map(|g| g.tile),
+            Some(Some(f8)),
+            "seed {seed}"
+        );
+        assert!(wins(&e, f8), "seed {seed}: two can take F8");
+        sortie(&mut e, f8);
+        assert!(fired(&e, "drone"), "seed {seed}");
+        assert!(
+            e.state
+                .org
+                .codex
+                .get("rust_through")
+                .is_some_and(|&n| n > 0),
+            "seed {seed}: erosion rusts the brass guard through"
+        );
+        assert!(
+            !hidden(&mut e, "tag:fortify") && !hidden(&mut e, "tag:guard"),
+            "seed {seed}"
+        );
+        hire_first(&mut e);
+        assert_eq!(e.state.cycle.members(squad(&e)).count(), 3, "seed {seed}");
+        rest(&mut e);
+        let g7 = at("G7");
+        assert!(wins(&e, g7), "seed {seed}: three take G7");
+        sortie(&mut e, g7);
+        assert!(fired(&e, "substation"), "seed {seed}");
+        assert!(
+            !hidden(&mut e, "tag:overload") && !hidden(&mut e, "tag:shield"),
+            "seed {seed}"
+        );
+        hire_first(&mut e);
+        assert_eq!(e.state.cycle.operatives().count(), 4, "seed {seed}");
+        rest(&mut e);
+        let h6 = at("H6");
+        assert!(wins(&e, h6), "seed {seed}: the rift gate falls to three");
+        sortie(&mut e, h6);
+        assert!(fired(&e, "rift_gate"), "seed {seed}");
+    }
+}
