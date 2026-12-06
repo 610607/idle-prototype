@@ -79,6 +79,8 @@ pub fn depart(state: &mut GameState, people: &[u32], items: &[EntityId]) -> ActR
         left_at,
         steps: 0,
         was: state.cycle.mode,
+        mission: None,
+        seed: 0,
     });
     state.cycle.mode = MapMode::Stepping;
     Ok(())
@@ -119,6 +121,14 @@ pub fn claim(state: &mut GameState, parcel: u32) -> ActResult {
     };
     let p = state.mailbox.remove(k);
     state.cycle.bring_home(p.holds, &p.people);
+    // 在外面倒下的人回到家才开始起身计时（家里的医疗）。
+    for id in &p.people {
+        crate::mech::medic::back_home_down(state, id.0);
+    }
     state.gain(&p.resources);
+    crate::mech::bus::emit(
+        state,
+        crate::data::event::Event::new(crate::data::event::EventKind::ParcelClaimed),
+    );
     Ok(())
 }

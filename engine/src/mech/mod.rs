@@ -21,6 +21,7 @@ pub mod ledger;
 pub mod mapgen;
 pub mod measure;
 pub mod medic;
+pub mod missions;
 pub mod operative;
 pub mod outlook;
 pub mod pace;

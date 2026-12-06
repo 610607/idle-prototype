@@ -96,7 +96,10 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::ChooseMap { .. }
         // 恢复只在暂停时出现；点收只在信箱里有东西时出现。
         | Command::Resume
-        | Command::ClaimParcel { .. } => Reach::Menu,
+        | Command::ClaimParcel { .. }
+        // 任务板：出发（带头几个闲着的人）和打任务都在菜单里。
+        | Command::StartMission { .. }
+        | Command::MissionFight => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
@@ -275,6 +278,12 @@ pub fn samples() -> Vec<Command> {
         Command::Pause,
         Command::Resume,
         Command::ClaimParcel { parcel: 1 },
+        Command::StartMission {
+            mission: "rescue".into(),
+            people: vec![2],
+            items: vec![],
+        },
+        Command::MissionFight,
     ]
 }
 
@@ -1569,6 +1578,30 @@ fn parcel_text(p: &crate::client::view::ParcelView) -> String {
     none_or(&parts, &t!("cli.sep.item"))
 }
 
+/// 任务板上一个任务：名字、档、带几个人几件东西、家要过多久、打赢带回什么。
+fn mission_text(m: &crate::client::view::MissionView) -> String {
+    let mut reward: Vec<String> = m.rescue.iter().map(|r| r.name.clone()).collect();
+    let res = cost_text(&m.reward);
+    if !res.is_empty() {
+        reward.push(res);
+    }
+    let foes: Vec<String> = m
+        .waves
+        .iter()
+        .map(|w| list(&w.iter().map(|r| r.name.clone()).collect::<Vec<_>>()))
+        .collect();
+    t!(
+        "cli.board.mission_line",
+        name = m.name,
+        level = m.level,
+        party = m.party_max,
+        items = m.items_max,
+        mins = m.secs / 60,
+        foes = none_or(&foes, &t!("cli.sep.item")),
+        reward = none_or(&reward, &t!("cli.sep.item"))
+    )
+}
+
 pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     let _here = e.state.here();
     let v = e.view();
@@ -1615,6 +1648,20 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     }
     for p in &v.mailbox {
         line(&mut o, t!("cli.board.parcel", what = parcel_text(p)));
+    }
+    if let Some(on) = &v.missions.on {
+        line(
+            &mut o,
+            t!(
+                "cli.board.mission_on",
+                mission = on.name,
+                who = list(&on.people),
+                steps = on.steps
+            ),
+        );
+    }
+    for m in &v.missions.board {
+        line(&mut o, t!("cli.board.mission", what = mission_text(m)));
     }
     if let Some(end) = &v.chapter_end {
         line(&mut o, t!("cli.board.chapter_end", text = end.text));
@@ -4714,6 +4761,40 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             label: t!("cli.menu.claim_parcel", what = parcel_text(p)),
             cmd: Command::ClaimParcel { parcel: p.id },
         });
+    }
+    // 任务板：在做一个就只给“打任务”；没在做时每个任务给一项，带头几个闲着、没倒下的人。
+    if let Some(on) = &v.missions.on {
+        m.push(Item {
+            label: t!("cli.menu.mission_fight", mission = on.name),
+            cmd: Command::MissionFight,
+        });
+    } else {
+        let idle: Vec<(u32, String)> = e
+            .state
+            .cycle
+            .idle_operatives()
+            .filter(|o| !o.fighter().down)
+            .map(|o| (o.id.0, crate::mech::unit::name(o).render()))
+            .collect();
+        for x in &v.missions.board {
+            let pick: Vec<&(u32, String)> = idle.iter().take(x.party_max).collect();
+            if pick.is_empty() {
+                continue;
+            }
+            let names: Vec<String> = pick.iter().map(|p| p.1.clone()).collect();
+            m.push(Item {
+                label: t!(
+                    "cli.menu.start_mission",
+                    mission = x.name,
+                    who = list(&names)
+                ),
+                cmd: Command::StartMission {
+                    mission: x.id.clone(),
+                    people: pick.iter().map(|p| p.0).collect(),
+                    items: vec![],
+                },
+            });
+        }
     }
     if !crate::mech::unlocks::all_open(&e.state) {
         m.retain(|i| e.allows(&i.cmd));

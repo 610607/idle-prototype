@@ -55,6 +55,8 @@ pub enum Occasion<'a> {
         kind: BattleKind,
         calc: &'a EconCalc,
     },
+    /// 在家外面打（任务的小地图，`mech::missions`）：和出征一样算，没有格子、没有来潮。
+    Away,
 }
 
 /// 对面的队列，一波一个；守城时还有来潮从哪一格来。没有来处的格子不会被打。
@@ -107,6 +109,8 @@ pub fn foes(state: &GameState, occasion: &Occasion) -> Option<(Vec<Lineup>, Opti
                 Some(source),
             ))
         }
+        // 家外面的敌人由打的那一方给（任务的定义）。
+        Occasion::Away => None,
     }
 }
 
@@ -352,6 +356,7 @@ pub fn stage(
             }
             (kind, true)
         }
+        Occasion::Away => (BattleKind::Route, false),
     };
     let mut input = BattleInput {
         kind,
@@ -370,7 +375,7 @@ pub fn stage(
     // What the faction hands down (the doctrines): a route fight's allies stand for a squad of
     // the faction, a defence's for the defended tile's garrison.
     let home = match occasion {
-        Occasion::Route { .. } => crate::mech::query::SQUADS,
+        Occasion::Route { .. } | Occasion::Away => crate::mech::query::SQUADS,
         Occasion::Defence { tile, .. } if cy.is_owned(*tile) => cy.tile(*tile).guard,
         // Headquarters (and any tile not in the territory) stand for the territory itself.
         Occasion::Defence { .. } => crate::mech::query::LAND,

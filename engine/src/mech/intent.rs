@@ -243,6 +243,17 @@ pub enum Command {
     ClaimParcel {
         parcel: u32,
     },
+    /// 从任务板出发做任务 `mission`（#259）：带 `people`（花名册上闲着的人）和 `items`（仓库里的
+    /// 装备，实体编号）。
+    StartMission {
+        mission: String,
+        #[serde(default)]
+        people: Vec<u32>,
+        #[serde(default)]
+        items: Vec<u32>,
+    },
+    /// 打正在做的任务（小地图战斗做好以前，一次打完整趟）。
+    MissionFight,
 }
 
 impl Command {
@@ -260,6 +271,7 @@ impl Command {
             Command::ChooseMap { .. } => None,
             Command::Pause | Command::Resume => Some(System::Pause),
             Command::ClaimParcel { .. } => Some(System::Mailbox),
+            Command::StartMission { .. } | Command::MissionFight => Some(System::Missions),
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the
             // hard fight (docs/unlocks.md). Calling a squad home is always possible.
             Command::Sortie { repeat: false, .. } | Command::Recall { .. } => {

@@ -1806,6 +1806,9 @@ pub struct View {
     /// 家的信箱（#260）：带回来、等点收的东西；空的不写。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mailbox: Vec<ParcelView>,
+    /// 任务板（#259）：板上的任务和正在做的那个；任务板没开、或板上没有任务也没在做时不写。
+    #[serde(skip_serializing_if = "MissionsView::is_empty")]
+    pub missions: MissionsView,
     pub border_count: usize,
     pub tiles: Vec<TileView>,
     pub districts: Vec<DistrictView>,
@@ -2029,6 +2032,9 @@ fn cond_text(c: &crate::data::condition::Condition) -> String {
                 EventKind::Equipped => "unlock.cond.done.equip",
                 EventKind::Rearranged => "unlock.cond.done.move",
                 EventKind::AutoLaidOut => "unlock.cond.done.auto_layout",
+                EventKind::Departed => "unlock.cond.done.depart",
+                EventKind::MissionDone => "unlock.cond.done.mission",
+                EventKind::ParcelClaimed => "unlock.cond.done.parcel",
                 _ => return t!("unlock.cond.other"),
             };
             t!(key, n = x.n)
@@ -2143,6 +2149,95 @@ fn mailbox_view(state: &GameState) -> Vec<ParcelView> {
             }
         })
         .collect()
+}
+
+/// 任务板（#259）。
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct MissionsView {
+    /// 板上现在能挑的任务（正在做一个时也列着，出发会被拒绝）。
+    pub board: Vec<MissionView>,
+    /// 正在做的任务：哪一个、走了几步。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on: Option<MissionOnView>,
+}
+
+impl MissionsView {
+    pub fn is_empty(&self) -> bool {
+        self.board.is_empty() && self.on.is_none()
+    }
+}
+
+/// 任务板上的一个任务。
+#[derive(Clone, Debug, Serialize)]
+pub struct MissionView {
+    pub id: String,
+    pub name: String,
+    pub desc: String,
+    pub level: i32,
+    pub party_max: usize,
+    pub items_max: usize,
+    /// 小地图要走几步、家要过几秒。
+    pub steps: u32,
+    pub secs: i64,
+    /// 打赢带回的资源和救出来的人（职业）。
+    pub reward: Resources,
+    pub rescue: Vec<Ref>,
+    /// 几波敌人。
+    pub waves: Vec<Vec<Ref>>,
+}
+
+/// 正在做的任务。
+#[derive(Clone, Debug, Serialize)]
+pub struct MissionOnView {
+    pub id: String,
+    pub name: String,
+    pub steps: u32,
+    /// 出门的人（名字）。
+    pub people: Vec<String>,
+}
+
+fn mission_view(m: &crate::data::missions::MissionDef) -> MissionView {
+    MissionView {
+        id: m.id.clone(),
+        name: m.name.clone(),
+        desc: m.desc.clone(),
+        level: m.level,
+        party_max: m.party_max,
+        items_max: m.items_max,
+        steps: m.steps,
+        secs: m.steps as i64 * crate::data::balance().small_map_step_secs,
+        reward: m.reward.clone(),
+        rescue: m.rescue.iter().filter_map(|c| refs::of_def(c)).collect(),
+        waves: m
+            .waves
+            .iter()
+            .map(|w| w.iter().filter_map(|e| refs::of_def(e)).collect())
+            .collect(),
+    }
+}
+
+fn missions_view(state: &GameState) -> MissionsView {
+    let on = crate::mech::missions::current(state).map(|m| {
+        let e = state.cycle.errand.as_ref().unwrap();
+        let (ops, _) = state.cycle.aside(e.holds, &e.party);
+        MissionOnView {
+            id: m.id.clone(),
+            name: m.name.clone(),
+            steps: e.steps,
+            people: ops
+                .iter()
+                .filter_map(|o| o.state.persona.as_ref())
+                .map(|x| x.name.render())
+                .collect(),
+        }
+    });
+    MissionsView {
+        board: crate::mech::missions::board(state)
+            .into_iter()
+            .map(mission_view)
+            .collect(),
+        on,
+    }
 }
 
 /// A rectangle of the board: left column, top row, width, height.
@@ -2722,6 +2817,11 @@ pub fn build(
             self_sufficient: false,
             mode: cy.mode,
             mailbox: mailbox_view(state),
+            missions: if open(System::Missions) {
+                missions_view(state)
+            } else {
+                MissionsView::default()
+            },
             border_count: 0,
             tiles: vec![],
             districts: vec![],
@@ -3480,6 +3580,11 @@ pub fn build(
         self_sufficient: sim::self_sufficient(state),
         mode: cy.mode,
         mailbox: mailbox_view(state),
+        missions: if open(System::Missions) {
+            missions_view(state)
+        } else {
+            MissionsView::default()
+        },
         border_count: border.len(),
         tiles,
         districts,

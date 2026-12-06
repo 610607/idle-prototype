@@ -71,6 +71,9 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("Equipped", &["unlocks::played"]),
     ("Rearranged", &["unlocks::played"]),
     ("AutoLaidOut", &["unlocks::played"]),
+    ("Departed", &["missions::start"]),
+    ("MissionDone", &["missions::fight"]),
+    ("ParcelClaimed", &["errand::claim"]),
 ];
 
 /// 机制层里可以认时机枚举（`When`）的文件，和为什么。

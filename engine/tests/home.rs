@@ -43,7 +43,9 @@ fn home_is_the_tutorial_board_with_one_more_ring() {
     }
     // 编排是教学关的那一份，文字也是（只有核心那一拍换成家自己的）。
     let ids: Vec<_> = def.script.iter().map(|x| &x.id).collect();
-    let want: Vec<_> = tut.script.iter().map(|x| &x.id).collect();
+    let mut want: Vec<_> = tut.script.iter().map(|x| x.id.as_str()).collect();
+    want.extend(["rift_gate", "departed", "mission_done", "parcel_home"]);
+    let ids: Vec<_> = ids.iter().map(|x| x.as_str()).collect();
     assert_eq!(ids, want);
     let heart = def.script.iter().find(|x| x.id == "heart_won").unwrap();
     assert!(heart.give.unlock.is_empty(), "家不开收束");

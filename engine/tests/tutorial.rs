@@ -438,15 +438,17 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     let mut e = tutorial(0);
     let v = e.view();
     let open: Vec<System> = System::ALL.into_iter().filter(|s| v.shows(*s)).collect();
-    // 暂停和信箱（#257）也开着：教学关里不会有信箱，恢复只在暂停时出现，所以画面和录下的
-    // 轨迹不变；旧教学关要弃用（#287），家地图教学再按自己的排法藏起来。
+    // 暂停、信箱（#257）和任务板（#259）也开着：教学关里不会有信箱，恢复只在暂停时出现，任务板
+    // 只在家里有任务，所以画面和录下的轨迹不变；旧教学关要弃用（#287），家用自己的档案
+    // （`home`）把它们按自己的排法藏起来。
     assert_eq!(
         open,
         vec![
             System::Dispatch,
             System::Claim,
             System::Pause,
-            System::Mailbox
+            System::Mailbox,
+            System::Missions
         ]
     );
     let next: Vec<(&str, i32, i32)> = v

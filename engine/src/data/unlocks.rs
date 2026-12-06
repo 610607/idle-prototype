@@ -63,10 +63,12 @@ pub enum System {
     Pause,
     /// 家的信箱：点收带回来的东西（`Command::ClaimParcel`，#260）。
     Mailbox,
+    /// 任务板：出发去做任务、打任务（`Command::StartMission`、`Command::MissionFight`，#259）。
+    Missions,
 }
 
 impl System {
-    pub const ALL: [System; 32] = [
+    pub const ALL: [System; 33] = [
         System::Dispatch,
         System::Routes,
         System::Squad,
@@ -99,6 +101,7 @@ impl System {
         System::District,
         System::Pause,
         System::Mailbox,
+        System::Missions,
     ];
 }
 

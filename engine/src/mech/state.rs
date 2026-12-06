@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 57;
+pub const SAVE_VERSION: u32 = 58;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1012,6 +1012,9 @@ pub struct Cycle {
     /// 编排改过的“来潮读不读库存”（`Gift::threat_reads_stock`，#263）：有就压过地图设定。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub threat_reads_stock: Option<bool>,
+    /// 做成过的任务（`missions.json` 的 id，按做成的先后）：不再上任务板。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missions_done: Vec<String>,
 }
 
 /// 一张大地图的推进状态（时间模型原型，#273 已定）：运行时图内时间跟着墙钟走；暂停时不动；
@@ -1045,6 +1048,12 @@ pub struct Errand {
     pub steps: u32,
     /// 出发前这张图在运行还是暂停（结束后回到它）。
     pub was: MapMode,
+    /// 做的是任务板上哪个任务（`missions.json`）；不是任务的出发（测试、以后别的入口）没有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission: Option<String>,
+    /// 这一趟小地图的种子（任务写死的，或出发时从局面的随机数取）。
+    #[serde(default)]
+    pub seed: u64,
 }
 
 /// 信箱里的一件（#260）：从任务（以后还有远征）带回来的人、东西和资源，玩家点收才入账。

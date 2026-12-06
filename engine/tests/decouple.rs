@@ -72,7 +72,9 @@ const GROUPS: &[(&str, &[&str])] = &[
     // 时钟、命令分发、登记表、试运行。
     (
         "编排",
-        &["sim", "commands", "registry", "outlook", "errand"],
+        &[
+            "sim", "commands", "registry", "outlook", "errand", "missions",
+        ],
     ),
     // 调试：场景搭局面、调试命令、战斗沙盘（docs/debug.md）。从新局开始搭，要用编排。
     ("调试", &["scene", "sandbox", "debug", "promise"]),

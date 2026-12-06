@@ -10,6 +10,7 @@ pub mod footprint;
 pub mod grammar;
 pub mod hooks;
 pub mod maps;
+pub mod missions;
 pub mod refs;
 pub mod res;
 pub mod scene;
@@ -2192,6 +2193,8 @@ pub struct Content {
     pub doctrines: Vec<DoctrineDef>,
     pub armory: Vec<ArmoryDef>,
     pub tasks: Vec<TaskDef>,
+    /// 任务板（`missions.json`，#259）。
+    pub missions: Vec<missions::MissionDef>,
     /// Fixed maps (`maps.json`).
     pub maps: Vec<maps::MapDef>,
     /// The defenders that are not operatives (`defenders.json`): the HQ guard and the militia.
@@ -2298,6 +2301,10 @@ impl Content {
     pub fn map(&self, id: &str) -> Option<&maps::MapDef> {
         self.maps.iter().find(|m| m.id == id)
     }
+    /// 任务板上的一条（`missions.json`）。
+    pub fn mission(&self, id: &str) -> Option<&missions::MissionDef> {
+        self.missions.iter().find(|m| m.id == id)
+    }
     /// A definition from the one table (`defs`).
     pub fn def(&self, id: &str) -> Option<&defs::EntityDef> {
         self.defs.get(id)
@@ -2359,6 +2366,7 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../content/doctrines.json"),
     ),
     ("tasks.json", include_str!("../../content/tasks.json")),
+    ("missions.json", include_str!("../../content/missions.json")),
     (
         "armory_tracks.json",
         include_str!("../../content/armory_tracks.json"),
@@ -2522,6 +2530,7 @@ fn load() -> Content {
         serde_json::from_value(rows).unwrap_or_else(|e| panic!("content/reactions.json: {e}"));
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let tasks: Vec<TaskDef> = parse("tasks.json");
+    let missions: Vec<missions::MissionDef> = parse("missions.json");
     let mut armory: Vec<ArmoryDef> = parse("armory_tracks.json");
     if let Some(o) = OVERLAY.get() {
         armory.extend(o.armory.iter().cloned());
@@ -2615,6 +2624,7 @@ fn load() -> Content {
         doctrines,
         armory,
         tasks,
+        missions,
         maps,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
@@ -2676,7 +2686,15 @@ pub fn map_conditions(c: &Content) -> impl Iterator<Item = (String, &condition::
                     .map(move |e| (format!("map {} ending", m.id), &e.when)),
             )
     });
-    let tasks = c.tasks.iter().map(|t| (format!("task {}", t.id), &t.when));
+    let tasks = c
+        .tasks
+        .iter()
+        .map(|t| (format!("task {}", t.id), &t.when))
+        .chain(
+            c.missions
+                .iter()
+                .map(|m| (format!("mission {}", m.id), &m.when)),
+        );
     let specials = c
         .specials
         .iter()
@@ -2874,6 +2892,10 @@ fn localize(c: &mut Content) {
     for m in &mut c.maps {
         m.name = text("map", &m.id, "name");
     }
+    for m in &mut c.missions {
+        m.name = text("mission", &m.id, "name");
+        m.desc = text("mission", &m.id, "desc");
+    }
     for t in &mut c.tasks {
         t.group = text("task", &t.id, "group");
         t.name = text("task", &t.id, "name");
@@ -3010,6 +3032,9 @@ pub fn validate() -> Vec<String> {
     }
     errs.extend(c.balance.pace().check("balance.json pace"));
     for m in &c.maps {
+        errs.extend(m.check(c));
+    }
+    for m in &c.missions {
         errs.extend(m.check(c));
     }
     let skill = |id: &str, ctx: &str, errs: &mut Vec<String>| {

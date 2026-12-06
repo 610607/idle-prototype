@@ -834,6 +834,8 @@ export interface View {
   mode?: 'running' | 'paused' | 'stepping';
   /** 家的信箱（#260）：带回来、等点收的东西；空的不写。 */
   mailbox?: ParcelView[];
+  /** 任务板（#259）；任务板没开时不写。 */
+  missions?: MissionsView;
   border_count: number;
   tiles: TileView[];
   districts: DistrictView[];
@@ -1570,6 +1572,28 @@ export type Command =
   | { cmd: 'set_med_line'; on: boolean; below_pct: number; reserve: number }
   | { cmd: 'found_department'; department: string }
   | { cmd: 'leave_map' };
+
+/** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
+export interface MissionsView {
+  board: MissionView[];
+  on?: { id: string; name: string; steps: number; people: string[] };
+}
+
+/** 任务板上的一个任务（引擎 `MissionView`）。 */
+export interface MissionView {
+  id: string;
+  name: string;
+  desc: string;
+  level: number;
+  party_max: number;
+  items_max: number;
+  /** 小地图要走几步、家要过几秒。 */
+  steps: number;
+  secs: number;
+  reward: Resources;
+  rescue: Ref[];
+  waves: Ref[][];
+}
 
 /** 信箱里的一件（#260）：人、东西、资源，点收才入账（引擎 `ParcelView`）。 */
 export interface ParcelView {

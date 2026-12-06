@@ -35,6 +35,8 @@
 
 **家**（#263，骨架第 3 步）。家是 `maps.json` 里 `home: true` 的一张固定地图（`start.json` 的 `home_map`），一直玩下去、只增不减：收束、带走一人、离开这张图都拒绝（`Cycle::is_home`），也不写 `ending`。现在的家是旧教学关的 7×7 外面加一圈（9×9），编排用 `follows: "tutorial"` 照抄教学关的四章（文字也用教学关的 key），只把打下核心那一拍换成家自己的：不开收束，外圈露出来。来潮读不读库存是地图设定（`MapDef::threat_reads_stock`），编排可以用 `give.threat_reads_stock` 切一次（记在 `Cycle::threat_reads_stock`），以后解锁远征时家切到“只打产出”就走这里。`tests/home.rs`；家开局逐拍和教学关相同由 `evalkit` 的 `the_home_opening_walks_like_the_tutorial` 拦。
 
+**任务板**（#259，骨架第 4 步，`mech::missions`）。任务是只有一张小地图的短出门，每个任务是 `missions.json` 里一条定义（`data::missions`）：什么时候上板（`when`、`after`）、难度档和几波敌人、小地图种子（写了就固定）、至多带几人几件、走几步、打赢带回的资源和救出的人。`Command::StartMission` 从板上出发（走 `errand::depart`，一次一个），`Command::MissionFight` 打完整趟：小地图战斗（#288）做好以前，先走完定义的步数，再在家外面打一仗（`field::Occasion::Away`，和出征一样算，家的研究全生效），人带着伤、救出的人和带回的资源进信箱。条件式能数出发、做成任务、点收（`count` 的 `departed`、`mission_done`、`parcel_claimed`）。家里打下外圈的裂隙口（占位）开任务板。`tests/missions.rs`。
+
 ## 三样基本的东西
 
 **实体**（`kernel::entity`）。局面里每个东西都是一张实体表里的一行：编号、定义 id、所在位置、状态。队员、候选人、小队、格子、街区、建筑、装备、学说都是。引擎层不知道它们是什么；状态的类型由游戏层给（`mech::state::State`，按接口分块：队员数据 `persona`、可出战 `fighter`、小队 `squad`、地块 `ground` 等）。
