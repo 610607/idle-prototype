@@ -295,7 +295,8 @@ function gridWalk(a: number, b: number): [number, number][] {
 
 export function Board() {
   const { view, now, pages, plan, setPlan, planPreview, placing, setPlacing, run, focusTile, flySeq, flyToTile, matterTile, setMatterTile, selectedTile, selectTile, game, toast } = useCtx();
-  useArt();
+  // 棋子图有的是现算的，晚一点才到：图齐了要让记住的格子重画一遍
+  const artReady = useArt();
   const glossary = useGlossary();
   const frameRef = useRef<HTMLDivElement>(null);
   // A fixed map uses only part of the board: draw that rectangle (coordinates stay the board's).
@@ -902,6 +903,7 @@ export function Board() {
         buildingOpacity={veil ? 0.28 : faded ? 0.4 : undefined}
         enemy={piece?.kind === 'enemy' ? piece.icon : undefined}
         bust={piece?.kind === 'enemy' ? piece.bust : undefined}
+        artReady={artReady}
         enemyOpacity={veil ? 0.25 : ghost ? 0.3 : faded ? 0.35 : undefined}
         mark={piece?.kind === 'mark' ? piece.icon : undefined}
         markColor={x.terrain === 'special' ? COL.hazard : COL.rift}
@@ -1295,6 +1297,8 @@ const StandingTile = memo(function StandingTile(p: {
   buildingOpacity: number | undefined;
   enemy: string | undefined;
   bust: string | undefined;
+  /** 图齐了没有：只为图到了以后重画。 */
+  artReady: boolean;
   enemyOpacity: number | undefined;
   mark: string | undefined;
   markColor: string;

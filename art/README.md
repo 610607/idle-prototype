@@ -11,7 +11,7 @@ node art/tools/render.mjs              渲染 recipes/*.json 全部配方 → ou
 node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tmp/art-preview.png）
 ```
 
-渲染器是 Rust 写的 `engine/artkit`（`render.mjs` 调 `cargo run --profile fast -p artkit --example render` 算，自己只写 PNG 和总览图），全部配方几秒出完。同一份代码编成 WebAssembly（`web/src/art/pkg/`，`npm run wasm:art`）在网页里现算：**队员胸像（`portraits`、`member-details`）网页按配方现算，不再引用 `out/` 里的 PNG**，`out/` 里的这些图留作对照。同一个配方在出图工具和网页里逐像素一样：
+渲染器是 Rust 写的 `engine/artkit`（`render.mjs` 调 `cargo run --profile fast -p artkit --example render` 算，自己只写 PNG 和总览图），全部配方几秒出完。同一份代码编成 WebAssembly（`web/src/art/pkg/`，`npm run wasm:art`）在网页里现算：**队员胸像（`portraits`、`member-details`）和棋盘上的小队、敌人棋子图（`board-busts`）网页按配方现算，不再引用 PNG**；`out/portraits/`、`out/board-busts/` 里的这些图留作对照，素材登记里按配方 id 登记（`portrait/<配方>`、`bust/<配方>`，`node scripts/art.mjs check` 查配方在不在）。同一个配方在出图工具和网页里逐像素一样：
 
 - `cargo test --profile fast -p artkit`（`scripts/check.sh` 的 tests 一步也跑）把每个配方现算一遍，和 `out/` 里提交的 PNG 逐像素对照。
 - 有意改了部件、色板或画法：重出图（`node art/tools/render.mjs`）、提交 `out/` 里变了的图，测试就跟着过。
@@ -113,7 +113,7 @@ node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tm
 
 ### 五官与画布规格
 
-回归初版 `9dbd275` 的 `48×48`（`zoom: 1, yaw: 28°, pitch: 6°`）圆雕胸像规格：靠三维布尔减法（`op: "sub"`）挖出真实凹陷眼窝承接眉骨投影，眼白采用克制灰调（`eye-white` `tone: 2`），不描浓黑眼线、不叠冗余眼皮与碎发条，保持干净的微缩棋子体块感。编队小卡直接用 `48×48`；详情页用 `member-details` 把模型另渲染成 `96×96`，不放大原 PNG。将该组各图放进 `art/out/portraits/`（保留 `-large` 文件名）。`board-busts` 按 `24×24` 单独渲染，对照棋盘建筑现在约 `30×30`，小一档；接入时将棋子图复制到 `web/src/assets/board/`。
+回归初版 `9dbd275` 的 `48×48`（`zoom: 1, yaw: 28°, pitch: 6°`）圆雕胸像规格：靠三维布尔减法（`op: "sub"`）挖出真实凹陷眼窝承接眉骨投影，眼白采用克制灰调（`eye-white` `tone: 2`），不描浓黑眼线、不叠冗余眼皮与碎发条，保持干净的微缩棋子体块感。编队小卡直接用 `48×48`；详情页用 `member-details` 把模型另渲染成 `96×96`，不放大原 PNG。将该组各图放进 `art/out/portraits/`（保留 `-large` 文件名）。`board-busts` 按 `24×24` 单独渲染，对照棋盘建筑现在约 `30×30`，小一档；网页按配方现算，出的图放在 `out/board-busts/` 作对照。
 
 ## 建筑（`parts/building`）
 

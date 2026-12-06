@@ -4,10 +4,13 @@
 // branch's `art/out/terrain` slabs). Map pixels are the board's unit: the SVG's viewBox counts
 // them, and the zoom is a whole number of device pixels per map pixel, so every sprite lands on
 // the device grid. Sprites are PNGs in `assets/board/`, named by the icon id the content gives
-// (a facility's `icon`, an enemy's `icon`); variants (a district's paint, an old plot's footprint,
+// (a facility's `icon`, an enemy's `icon`); squad and enemy pieces are rendered from their recipes
+// (`art/recipes/board-busts.json`, web/src/art/) and join the same table; variants (a district's paint, an old plot's footprint,
 // the overlays) are cut from them once on a canvas and kept as data URLs.
 import { useEffect, useState } from 'react';
 import { xy } from '../board';
+import { figure } from '../art/figures';
+import { bustIds } from '../art/data';
 
 /** Half a tile: x and y steps between neighbours. */
 export const SX = 32;
@@ -41,19 +44,34 @@ let loaded = false;
 const waiting = new Set<() => void>();
 function loadAll() {
   if (typeof Image === 'undefined' || images.size) return;
-  let left = art.size;
-  for (const [id, url] of art) {
+  // 小队和敌人的棋子图按配方现算（web/src/art/），算好的地址和贴图一样放进来；算完、载完才算“图齐了”。
+  let left = art.size + bustIds.length;
+  const done = () => {
+    left--;
+    if (left === 0) {
+      loaded = true;
+      for (const f of waiting) f();
+      waiting.clear();
+    }
+  };
+  const load = (id: string, url: string) => {
     const img = new Image();
-    img.onload = img.onerror = () => {
-      left--;
-      if (left === 0) {
-        loaded = true;
-        for (const f of waiting) f();
-        waiting.clear();
-      }
-    };
+    img.onload = img.onerror = done;
     img.src = url;
     images.set(id, img);
+  };
+  for (const [id, url] of art) load(id, url);
+  for (const id of bustIds) {
+    Promise.resolve(figure(id))
+      .then((url) => {
+        if (!url) return done();
+        art.set(id, url);
+        load(id, url);
+      })
+      .catch((e) => {
+        console.error(`figure ${id} failed:`, e);
+        done();
+      });
   }
 }
 loadAll();
