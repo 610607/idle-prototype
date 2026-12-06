@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { Command, HeldRefitView, OpView, RoutineSource, SquadView, Tag, View } from '../types';
@@ -527,11 +528,15 @@ function Formation({ s, canAdd, canMove }: { s: SquadView; canAdd: boolean; canM
         </div>
       ))}
       {canMove && s.members.length ? <div className="tiny faint formation-hint">{s.pending_cells ? t('team.arrange.tip_later') : t('team.arrange.tip')}</div> : null}
-      {ghost ? (
-        <span className="drag-ghost" style={{ left: drag!.x, top: drag!.y }} aria-hidden>
-          {'name' in ghost ? <Icon id={ghost.ref?.icon ?? ghost.icon} size={32} /> : <Portrait op={ghost} size={48} />}
-        </span>
-      ) : null}
+      {/* 虚影挂到 body 上：页面里有带 transform 的祖先时，position: fixed 会改按那个祖先定位，虚影就跑偏了 */}
+      {ghost
+        ? createPortal(
+            <span className="drag-ghost" style={{ left: drag!.x, top: drag!.y }} aria-hidden>
+              {'name' in ghost ? <Icon id={ghost.ref?.icon ?? ghost.icon} size={32} /> : <Portrait op={ghost} size={48} />}
+            </span>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
