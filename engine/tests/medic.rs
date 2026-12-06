@@ -591,7 +591,7 @@ fn a_sortie_with_everyone_down_waits_at_home() {
         0,
         1_700_000_000,
         "test",
-        &idle_engine::data::start::start().tutorial_map,
+        &idle_engine::data::start::start().home_map,
     )
     .unwrap();
     let sq = squad(&e.state);

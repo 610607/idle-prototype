@@ -631,20 +631,19 @@ mod tests {
 
     #[test]
     fn tutorial_glossary_and_routine_sentences_have_segments() {
+        // 家开局第四章（家没有收束，章末对话框跟旧教学关一起退役，#287）。
         let mut e = Engine::scene("chapter4_heart", 1_700_000_000, "test").unwrap();
-        e.state.cycle.script.as_mut().unwrap().ended = Some(e.state.time);
         let j = e.view_json();
         let plain = e.view();
         let v = checked_output(&e, &j, plain);
         assert!(v["hint"]["text_segs"].is_array());
-        assert!(v["chapter_end"]["text_segs"].is_array());
         let g = checked_output(&e, &e.glossary_json(), e.glossary());
         // 联动的“还缺：带某标签的”带引用；第四章时教学的反应都凑得出了，拿开局的看。
         let early = Engine::new_map(
             0,
             1_700_000_000,
             "test",
-            &crate::data::start::start().tutorial_map,
+            &crate::data::start::start().home_map,
         )
         .unwrap();
         let ge = checked_output(&early, &early.glossary_json(), early.glossary());

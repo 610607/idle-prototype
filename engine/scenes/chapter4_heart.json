@@ -1,6 +1,6 @@
 {
-  "_doc": "Tutorial chapter four, in front of the core: the first tide is held, the watchtower has marched once with its carriage (back on E10 now), the glass works north of the gate (G6, H6, I6) are taken, the squad has stopped in front of the Refracting Heart (H5) once, so the pick of three (overclock and the rest) is on screen with the parts for a shield breaker; the workshop at F9 can make one. Its standing route is on H5, so it keeps walking up to the core and turning back; the scripted tide still due from chapter three comes at E10 while the scene plays its last minute and is held. Lock-on and short circuit are in the codex.",
-  "map": "tutorial",
+  "_doc": "Home opening (the old tutorial's) chapter four, in front of the core: the first tide is held, the watchtower has marched once with its carriage (back on E10 now), the glass works north of the gate (G6, H6, I6) are taken, the squad has stopped in front of the Refracting Heart (H5) once, so the pick of three (overclock and the rest) is on screen with the parts for a shield breaker; the workshop at F9 can make one. Its standing route is on H5, so it keeps walking up to the core and turning back; the scripted tide still due from chapter three comes at E10 while the scene plays its last minute and is held. Lock-on and short circuit are in the codex.",
+  "map": "home",
   "elapsed_secs": 1500,
   "departments": ["dispatch_office", "research_office"],
   "done": { "dispatched": 10, "claimed": 22, "hired": 3, "healed": 8, "route_set": 2, "equipped": 2, "rearranged": 1 },

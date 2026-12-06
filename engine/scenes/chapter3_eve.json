@@ -1,6 +1,6 @@
 {
-  "_doc": "Tutorial chapter three, just before the first tide: the west is a formal district (the scrapyard the script put back on its old plot E9, a workshop beside it at F9, the clinic back on the old hospital E8), a watchtower on E10 with a barricade beside it at F10, the medic holds E10 and the first tide from the air-raid shelter reaches E10 in a few seconds.",
-  "map": "tutorial",
+  "_doc": "Home opening (the old tutorial's) chapter three, just before the first tide: the west is a formal district (the scrapyard the script put back on its old plot E9, a workshop beside it at F9, the clinic back on the old hospital E8), a watchtower on E10 with a barricade beside it at F10, the medic holds E10 and the first tide from the air-raid shelter reaches E10 in a few seconds.",
+  "map": "home",
   "elapsed_secs": 1380,
   "departments": ["dispatch_office", "research_office"],
   "done": { "dispatched": 6, "claimed": 19, "hired": 3, "healed": 6, "route_set": 1, "equipped": 1, "rearranged": 1 },

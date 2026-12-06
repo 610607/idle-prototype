@@ -420,6 +420,7 @@ const FILES: &[(&str, &str)] = &[
         "home_mission",
         include_str!("../../scenes/home_mission.json"),
     ),
+    ("home_start", include_str!("../../scenes/home_start.json")),
     (
         "low_medicine",
         include_str!("../../scenes/low_medicine.json"),
@@ -442,10 +443,6 @@ const FILES: &[(&str, &str)] = &[
     ("surge_eve", include_str!("../../scenes/surge_eve.json")),
     ("tide_entry", include_str!("../../scenes/tide_entry.json")),
     ("tower_squad", include_str!("../../scenes/tower_squad.json")),
-    (
-        "tutorial_start",
-        include_str!("../../scenes/tutorial_start.json"),
-    ),
     (
         "workshop_stock",
         include_str!("../../scenes/workshop_stock.json"),
