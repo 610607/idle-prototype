@@ -2112,6 +2112,8 @@ pub struct MissionsView {
     /// 正在做的任务：哪一个、走了几步。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<MissionOnView>,
+    /// 做一瓶血瓶花多少药品（`Command::Brew`，`balance.potion_medicine`）。
+    pub brew_cost: i64,
     /// 家地图上现在能进去清剿的格子（#288）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sweeps: Vec<SweepView>,
@@ -2135,6 +2137,8 @@ pub struct MissionView {
     /// 小地图要走几步、家要过几秒。
     pub steps: u32,
     pub secs: i64,
+    /// 有小地图（能带血瓶进去）。
+    pub small_map: bool,
     /// 打赢带回的资源和救出来的人（职业）。
     pub reward: Resources,
     pub rescue: Vec<Ref>,
@@ -2182,6 +2186,8 @@ pub struct SkirmishView {
     pub entrances: Vec<SkirmishCell>,
     pub groups: Vec<SkirmishGroupView>,
     pub party: Vec<SkirmishMember>,
+    /// 带进来还没喝的血瓶（`MissionHeal`，一瓶回 `balance.potion_heal`）。
+    pub potions: u32,
     /// 上一仗：在哪一格、第几步、接上了几组、赢没赢。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_fight: Option<SkirmishFight>,
@@ -2220,6 +2226,8 @@ pub struct SkirmishMember {
     pub hp: i32,
     pub max: i32,
     pub down: bool,
+    /// 编号（`MissionHeal` 的 `op`）。
+    pub id: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2281,6 +2289,7 @@ fn skirmish_view(state: &GameState, sk: &crate::mech::skirmish::Skirmish) -> Opt
                 hp: if down { 0 } else { (max - damage).max(0) },
                 max,
                 down,
+                id: o.id.0,
             })
         })
         .collect();
@@ -2299,6 +2308,7 @@ fn skirmish_view(state: &GameState, sk: &crate::mech::skirmish::Skirmish) -> Opt
         entrances: map.entrances().into_iter().map(cell).collect(),
         groups,
         party,
+        potions: sk.potions,
         last_fight: sk.fights.last().map(|f| SkirmishFight {
             label: g.label(f.at),
             step: f.step,
@@ -2318,6 +2328,7 @@ fn mission_view(m: &crate::data::missions::MissionDef) -> MissionView {
         items_max: m.items_max,
         steps: m.steps,
         secs: m.steps as i64 * crate::data::balance().small_map_step_secs,
+        small_map: m.map.is_some(),
         reward: m.reward.clone(),
         rescue: m.rescue.iter().filter_map(|c| refs::of_def(c)).collect(),
         waves: m
@@ -2369,6 +2380,7 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
         }
     });
     MissionsView {
+        brew_cost: crate::data::balance().potion_medicine,
         sweeps: crate::mech::missions::sweepable(state)
             .into_iter()
             .filter(|_| dispatch)

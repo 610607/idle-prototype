@@ -61,6 +61,7 @@ impl Skirmish {
             steps: 0,
             fights: Vec::new(),
             end: None,
+            potions: 0,
         }
     }
 

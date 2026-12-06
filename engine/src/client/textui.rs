@@ -104,7 +104,10 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MissionWalk { .. }
         | Command::MissionLeave
         // 家地图上有小地图的野格：每格给一项，派头一支在家待命的小队。
-        | Command::Sweep { .. } => Reach::Menu,
+        | Command::Sweep { .. }
+        // 做血瓶（药品够时）、小地图里喝血瓶（带了、有人受伤时）。
+        | Command::Brew { .. }
+        | Command::MissionHeal { .. } => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
@@ -286,12 +289,19 @@ pub fn samples() -> Vec<Command> {
             mission: "rescue".into(),
             people: vec![2],
             items: vec![],
+            potions: 1,
         },
         Command::MissionFight,
         Command::MissionEnter { entrance: 0 },
         Command::MissionWalk { cell: 12 },
         Command::MissionLeave,
-        Command::Sweep { squad: 1, tile: 0 },
+        Command::Sweep {
+            squad: 1,
+            tile: 0,
+            potions: 2,
+        },
+        Command::Brew { n: 1 },
+        Command::MissionHeal { op: None },
     ]
 }
 
@@ -1735,6 +1745,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_text(&mut o, sk);
         }
+        if let Some(skv) = on.skirmish.as_ref() {
+            party_text(&mut o, skv);
+        }
     } else if let Some(on) = &v.missions.on {
         line(
             &mut o,
@@ -1747,6 +1760,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
         );
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_text(&mut o, sk);
+        }
+        if let Some(skv) = on.skirmish.as_ref() {
+            party_text(&mut o, skv);
         }
     }
     for m in &v.missions.board {
@@ -4701,6 +4717,9 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, sk);
         }
+        if let Some(skv) = on.skirmish.as_ref() {
+            heal_item(&mut m, skv);
+        }
         m.push(Item {
             label: t!("cli.menu.sweep_fight", tile = on.name),
             cmd: Command::MissionFight,
@@ -4712,6 +4731,9 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     } else if let Some(on) = &v.missions.on {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, sk);
+        }
+        if let Some(skv) = on.skirmish.as_ref() {
+            heal_item(&mut m, skv);
         }
         m.push(Item {
             label: t!("cli.menu.mission_fight", mission = on.name),
@@ -4731,6 +4753,22 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             .filter(|o| !o.fighter().down)
             .map(|o| (o.id.0, crate::mech::unit::name(o).render()))
             .collect();
+        // 进小地图带几瓶血瓶：默认的瓶数，库存不够就带全部。
+        let carry = (v.resources[Res::with(ResRole::Potion)].max(0) as u32)
+            .min(crate::data::balance().potion_carry);
+        // 做血瓶：药品够做一瓶时一项。
+        if v.missions.brew_cost > 0
+            && v.resources[Res::with(ResRole::Healing)] >= v.missions.brew_cost
+        {
+            m.push(Item {
+                label: t!(
+                    "cli.menu.brew",
+                    cost = v.missions.brew_cost,
+                    have = v.resources[Res::with(ResRole::Potion)]
+                ),
+                cmd: Command::Brew { n: 1 },
+            });
+        }
         // 清剿：派头一支在家待命、有人站得起来的小队。
         let ready = e.state.cycle.squads().find(|s| {
             s.trip.is_none()
@@ -4748,11 +4786,13 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                         "cli.menu.sweep",
                         tile = x.label,
                         n = x.groups,
-                        squad = sq.id
+                        squad = sq.id,
+                        potions = carry
                     ),
                     cmd: Command::Sweep {
                         squad: sq.id,
                         tile: x.tile,
+                        potions: carry,
                     },
                 });
             }
@@ -4773,6 +4813,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                     mission: x.id.clone(),
                     people: pick.iter().map(|p| p.0).collect(),
                     items: vec![],
+                    potions: if x.small_map { carry } else { 0 },
                 },
             });
         }
@@ -4781,6 +4822,48 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         m.retain(|i| e.allows(&i.cmd));
     }
     m
+}
+
+/// 小地图里喝一瓶血瓶：带了血瓶、有还站着的人受伤时一项（给伤最重的喝）。
+fn heal_item(m: &mut Vec<Item>, skv: &crate::client::view::SkirmishView) {
+    if skv.potions > 0 && skv.party.iter().any(|p| !p.down && p.hp < p.max) {
+        m.push(Item {
+            label: t!(
+                "cli.menu.mission_heal",
+                n = skv.potions,
+                hp = crate::data::balance().potion_heal
+            ),
+            cmd: Command::MissionHeal { op: None },
+        });
+    }
+}
+
+/// 小地图里这一趟的人的血和带进来的血瓶。
+fn party_text(o: &mut String, skv: &crate::client::view::SkirmishView) {
+    let who: Vec<String> = skv
+        .party
+        .iter()
+        .map(|p| {
+            if p.down {
+                t!("cli.board.skirmish_down", name = p.name)
+            } else {
+                t!(
+                    "cli.board.skirmish_hp",
+                    name = p.name,
+                    hp = p.hp,
+                    max = p.max
+                )
+            }
+        })
+        .collect();
+    line(
+        o,
+        t!(
+            "cli.board.skirmish_party",
+            who = list(&who),
+            n = skv.potions
+        ),
+    );
 }
 
 /// 小地图上能做的：没进门时每个入口一项，进门后每个还在、走得到的组一项（走到挨着它的格子）。
@@ -5323,6 +5406,8 @@ mod tests {
                             | Command::MissionEnter { .. }
                             | Command::MissionWalk { .. }
                             | Command::MissionLeave
+                            | Command::MissionHeal { .. }
+                            | Command::Brew { .. }
                     ),
                     "{c:?} is ungated"
                 ),

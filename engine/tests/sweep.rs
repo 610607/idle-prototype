@@ -62,7 +62,12 @@ fn the_tile_is_offered_and_entering_keeps_the_squad() {
         .sweeps
         .iter()
         .any(|x| x.tile == tile && x.groups == 3));
-    e.command(&Command::Sweep { squad, tile }).unwrap();
+    e.command(&Command::Sweep {
+        squad,
+        tile,
+        potions: 0,
+    })
+    .unwrap();
     assert_eq!(e.state.cycle.mode, MapMode::Stepping);
     assert!(
         e.state.cycle.squad_fighters(squad).next().is_some(),
@@ -85,7 +90,12 @@ fn the_tile_is_offered_and_entering_keeps_the_squad() {
         "在里面的小队不能出击"
     );
     assert!(
-        e.command(&Command::Sweep { squad, tile }).is_err(),
+        e.command(&Command::Sweep {
+            squad,
+            tile,
+            potions: 0,
+        })
+        .is_err(),
         "一次一趟"
     );
 }
@@ -94,7 +104,12 @@ fn the_tile_is_offered_and_entering_keeps_the_squad() {
 fn clearing_every_group_makes_the_tile_claimable_and_records_a_win() {
     let (mut e, tile, squad) = game(5);
     assert!(!won(&e, tile));
-    e.command(&Command::Sweep { squad, tile }).unwrap();
+    e.command(&Command::Sweep {
+        squad,
+        tile,
+        potions: 0,
+    })
+    .unwrap();
     e.command(&Command::MissionFight).unwrap();
     assert!(e.state.cycle.errand.is_none(), "打完就回来，没有信箱");
     assert!(e.view().mailbox.is_empty());
@@ -115,7 +130,12 @@ fn clearing_every_group_makes_the_tile_claimable_and_records_a_win() {
 fn leaving_changes_nothing_on_the_tile() {
     let (mut e, tile, squad) = game(7);
     let before = e.state.cycle.tile(tile).warden;
-    e.command(&Command::Sweep { squad, tile }).unwrap();
+    e.command(&Command::Sweep {
+        squad,
+        tile,
+        potions: 0,
+    })
+    .unwrap();
     e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
     e.command(&Command::MissionLeave).unwrap();
     assert!(e.state.cycle.errand.is_none());
@@ -131,6 +151,96 @@ fn leaving_changes_nothing_on_the_tile() {
 fn only_tiles_with_a_small_map_can_be_swept() {
     let (mut e, tile, squad) = game(9);
     e.state.cycle.tile_mut(tile).skirmish = None;
-    assert!(e.command(&Command::Sweep { squad, tile }).is_err());
-    assert!(e.command(&Command::Sweep { squad: 999, tile }).is_err());
+    assert!(e
+        .command(&Command::Sweep {
+            squad,
+            tile,
+            potions: 0,
+        })
+        .is_err());
+    assert!(e
+        .command(&Command::Sweep {
+            squad: 999,
+            tile,
+            potions: 0
+        })
+        .is_err());
+}
+
+fn potions(e: &mut Engine) -> i64 {
+    use idle_engine::data::{Res, ResRole};
+    e.view().resources[Res::with(ResRole::Potion)]
+}
+
+/// 血瓶（#288）：家里用药品做；带进小地图从家里扣；两仗之间喝一瓶回固定的血，不花步数；倒下的
+/// 喝不了；没喝完的跟人回来。
+#[test]
+fn potions_are_brewed_carried_drunk_and_brought_back() {
+    use idle_engine::data::{balance, Res, ResRole, Resources};
+    use idle_engine::mech::ledger;
+    let (mut e, tile, squad) = game(11);
+    let med = Res::with(ResRole::Healing);
+    let b = balance();
+    let mut r = Resources::default();
+    r[med] = b.potion_medicine * 3;
+    ledger::credit(&mut e.state, &r);
+    let before = potions(&mut e);
+    e.command(&Command::Brew { n: 3 }).unwrap();
+    assert_eq!(potions(&mut e), before + 3);
+    let have = potions(&mut e);
+    assert!(
+        e.command(&Command::Sweep {
+            squad,
+            tile,
+            potions: have as u32 + 1
+        })
+        .is_err(),
+        "带不了比库存多的"
+    );
+    e.command(&Command::Sweep {
+        squad,
+        tile,
+        potions: 2,
+    })
+    .unwrap();
+    assert_eq!(potions(&mut e), have - 2);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let sk = e
+        .state
+        .cycle
+        .errand
+        .as_mut()
+        .unwrap()
+        .skirmish
+        .as_mut()
+        .unwrap();
+    let id = sk.hurt[0].0;
+    sk.hurt[0].1.damage = b.potion_heal + 5;
+    sk.hurt[0].1.down = false;
+    let steps = e.state.cycle.errand.as_ref().unwrap().steps;
+    e.command(&Command::MissionHeal { op: Some(id) }).unwrap();
+    let skv = e.view().missions.on.unwrap().skirmish.unwrap();
+    assert_eq!(skv.potions, 1);
+    assert_eq!(skv.party[0].max - skv.party[0].hp, 5, "回固定的血");
+    assert_eq!(
+        e.state.cycle.errand.as_ref().unwrap().steps,
+        steps,
+        "不花步数"
+    );
+    let sk = e
+        .state
+        .cycle
+        .errand
+        .as_mut()
+        .unwrap()
+        .skirmish
+        .as_mut()
+        .unwrap();
+    sk.hurt[0].1.down = true;
+    assert!(
+        e.command(&Command::MissionHeal { op: Some(id) }).is_err(),
+        "倒下的喝不了"
+    );
+    e.command(&Command::MissionLeave).unwrap();
+    assert_eq!(potions(&mut e), have - 1, "没喝完的一瓶回来");
 }
