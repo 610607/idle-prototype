@@ -21,6 +21,9 @@ import type {
   View,
 } from '../types';
 
+/** 分几帧算预测的两个入口（#354）；main 上旧的 WebAssembly 没有，见 `viewQuick`。 */
+type QuickTide = { view_quick(): string; tide_work(secs: number): boolean };
+
 const SAVE_KEY = 'idle-proto/v1/save';
 const OFFSET_KEY = 'idle-proto/v1/time-offset';
 const DEBUG_KEY = 'idle-proto/v1/debug-panel';
@@ -265,7 +268,10 @@ export class Game {
   /** The view without waiting for a new forecast (#354): after a command it may carry the last
    *  forecast with `tide_pending`; then play the new one on with `tideWork` and take it again. */
   viewQuick(): View {
-    const v = JSON.parse(this.engine.view_quick()) as View;
+    // 自动检查里网页用的是 main 上提交的 WebAssembly（合并请求不带 pkg），旧的没有 view_quick。
+    const e = this.engine as unknown as Partial<QuickTide>;
+    if (!e.view_quick) return this.view();
+    const v = JSON.parse(e.view_quick.call(this.engine)) as View;
     setBoard(v.board ?? Game.balanceJson.board);
     v.tide ??= [];
     viewGen.set(v, this.generation);
@@ -274,7 +280,8 @@ export class Game {
 
   /** Play the pending forecast on by at most `secs` game seconds; true once it is done. */
   tideWork(secs: number): boolean {
-    return this.engine.tide_work(secs);
+    const e = this.engine as unknown as Partial<QuickTide>;
+    return !e.tide_work || e.tide_work.call(this.engine, secs);
   }
 
   command(cmd: Command): Ack {
