@@ -2,11 +2,11 @@
 //! 没有为它写的代码，这里按它自己的场景（`moth_rider` 里装在别人槽里的那个）找到它，再验内容写对了：
 //! 装在别人身上时宿主发光、它在槽里替宿主吸走侵蚀；轮回能带它（人、物两个名额都行）。
 
-use idle_engine::battle::report::{BattleInput, BattleKind};
-use idle_engine::battle::simulate;
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
 use idle_engine::data::defs::Gift;
+use idle_engine::mech::battle::report::{BattleInput, BattleKind};
+use idle_engine::mech::battle::simulate;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
 use idle_engine::mech::unit::{class_unit, enemy_spec};

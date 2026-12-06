@@ -147,7 +147,7 @@ pub fn row_column(slot: u16) -> (Row, u16) {
 }
 
 /// Whether two lineup places touch (the battle's own rule, `battle::touching`).
-pub use crate::battle::touching;
+pub use crate::mech::battle::touching;
 
 /// The slot a newcomer of default row `row` takes among `taken` slots (its definition's row is
 /// only this default; players move people anywhere after): in that row, the first free column

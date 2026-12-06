@@ -1054,7 +1054,7 @@ mod tests {
     fn an_emitted_event_is_answered_like_one_the_battle_raises() {
         let shock = Tag::named("shock").unwrap();
         let input = BattleInput {
-            kind: crate::battle::report::BattleKind::Route,
+            kind: crate::mech::battle::report::BattleKind::Route,
             allies: vec![
                 ally("vanguard", "op:1", &[]),
                 ally("marksman", "op:2", &["pursuit_shot"]),
@@ -1162,7 +1162,7 @@ mod tests {
     #[test]
     fn emit_and_echo_stay_inside_their_footprints() {
         let input = BattleInput {
-            kind: crate::battle::report::BattleKind::Route,
+            kind: crate::mech::battle::report::BattleKind::Route,
             allies: vec![
                 ally("vanguard", "op:1", &[]),
                 ally("marksman", "op:2", &["pursuit_shot"]),
@@ -1221,7 +1221,7 @@ mod tests {
         };
         // A front 0, B back 0 (behind A), C front 1 (beside A), D back 2.
         let input = BattleInput {
-            kind: crate::battle::report::BattleKind::Route,
+            kind: crate::mech::battle::report::BattleKind::Route,
             allies: vec![
                 at("op:1", Row::Front, 0),
                 at("op:2", Row::Back, 0),
@@ -1271,7 +1271,7 @@ mod tests {
     /// 条令给每个敌人的）转给同一方这个标签最少、还没满的人。
     mod overflow {
         use super::*;
-        use crate::battle::report::Source;
+        use crate::mech::battle::report::Source;
 
         const SPILL: &str = r#"{"when": "tag_overflow", "who": "event", "do": [{"verb": "transfer", "mode": "move", "amount": "excess", "to": {"peers": "all"}, "skip_full": true, "spill": true}]}"#;
 
@@ -1288,7 +1288,7 @@ mod tests {
                 f.effects.push((Source::doctrine("spill"), rule.clone()));
             }
             BattleInput {
-                kind: crate::battle::report::BattleKind::Route,
+                kind: crate::mech::battle::report::BattleKind::Route,
                 allies: vec![holder],
                 waves: vec![foes],
                 ally_tags: vec![],

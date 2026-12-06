@@ -5,7 +5,7 @@
 //! points, no floats, fixed iteration order. The log is a cause chain: every reaction points at the
 //! entry that triggered it, and damage lines carry the formula that produced the number.
 //!
-//! 战斗层（docs/architecture.md“战斗层”）：排在规则层和游戏层之间，只用规则层及以下。一份输入
+//! 战斗（docs/architecture.md“战斗层”）：在游戏层里，自成一块，只用规则层及以下。一份输入
 //! （[`report::BattleInput`]）和一份规则书（[`Rules`]、[`Book`]）进，一份战报出；不认识局面、
 //! 地图和格子，也不问这是哪一种仗（场合说的话在 [`report::Setting`] 里）。输入由游戏层拼
 //! （`mech::field`、`mech::unit`）。
@@ -706,7 +706,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             let mut cx = Cx::new(Mode::Enter, idx, idx).from(src);
             self.perform(&mut cx, &s.then);
             // A building entering a defence (反应表的守城行): the report says who gave what.
-            if self.rec() && src.kind == crate::battle::report::SourceKind::Building {
+            if self.rec() && src.kind == crate::mech::battle::report::SourceKind::Building {
                 for o in &s.then {
                     let Then::Add { tag: Some(tag), .. } = o else {
                         continue;
@@ -1205,7 +1205,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             reactions: self.tag_reactions,
             foe_reactions: self.foe_rows,
             unmet,
-            shields: crate::battle::report::ShieldRead {
+            shields: crate::mech::battle::report::ShieldRead {
                 absorbed: self.absorbed,
                 hurt: self.foe_hurt,
                 rounds: self.shield_rounds,
@@ -1656,7 +1656,7 @@ mod tests {
 
     fn input(allies: Vec<UnitSpec>, waves: Vec<Vec<UnitSpec>>, record: bool) -> BattleInput {
         BattleInput {
-            kind: crate::battle::report::BattleKind::Route,
+            kind: crate::mech::battle::report::BattleKind::Route,
             allies,
             waves,
             ally_tags: vec![],
@@ -1701,7 +1701,7 @@ mod tests {
                 true,
             );
             let full = simulate(&input);
-            let has_card = |entry: &crate::battle::report::LogEntry| {
+            let has_card = |entry: &crate::mech::battle::report::LogEntry| {
                 entry
                     .snap
                     .iter()
@@ -1760,7 +1760,7 @@ mod tests {
             .unwrap();
         let wave = || vec![enemy_spec("grey_hound", 1, 10_000)];
         let mut inp = input(squad(), vec![wave(), wave()], true);
-        inp.setting = crate::battle::report::Setting::defence(vec![]);
+        inp.setting = crate::mech::battle::report::Setting::defence(vec![]);
         let plain = simulate(&inp);
         inp.setting.mend = vec![(Source::building(&fac.id), steps)];
         let mended = simulate(&inp);
@@ -1846,7 +1846,7 @@ mod tests {
             .map(|s| (Source::site(&grid.id), s.clone()))
             .collect();
         assert!(!inp.scene.is_empty());
-        inp.setting = crate::battle::report::Setting::defence(vec![]);
+        inp.setting = crate::mech::battle::report::Setting::defence(vec![]);
         let r = simulate(&inp);
         assert_eq!(r.warden_gain, r.consumed[shock.idx()]);
         assert!(

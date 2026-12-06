@@ -5,9 +5,9 @@
 //! 它们不是玩家命令（`mech::intent::Command`）：不进命令表、不进命令记录和会话协议，评估机器人
 //! 碰不到；用过一次，局面就标成调试局（`GameState::debug`），评估工具不收这样的局。
 
-use crate::battle::report::BattleReport;
 use crate::data::balance;
 use crate::data::scene::{OpSpec, Patch, TileRef};
+use crate::mech::battle::report::BattleReport;
 use crate::mech::doctrine;
 use crate::mech::economy;
 use crate::mech::sandbox::{self, FightSpec};

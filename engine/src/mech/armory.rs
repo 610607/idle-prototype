@@ -6,8 +6,8 @@
 //! breakthrough multiplies the whole track. The bonus lands on every battle through [`apply`],
 //! next to the doctrines (route fights, surges, counters).
 
-use crate::battle::report::BattleInput;
 use crate::data::{content, ArmoryDef, ArmoryTarget, Resources};
+use crate::mech::battle::report::BattleInput;
 use crate::mech::cost::spend;
 use crate::mech::state::*;
 use crate::mech::wiring::ActResult;

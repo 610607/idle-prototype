@@ -8,13 +8,13 @@
 //! 站在哪（排、列、槽里带着谁）由 [`fielded`] 按实体所在的容器补上，带着的伤由 [`entering`]
 //! 补上。代码不问“这是哪一种东西”，只问有没有人物块、可出战块。
 
-use crate::battle::report::{Deploy, Source, UnitSpec};
 use crate::data::defs::{cat, EntityDef, Orders};
 use crate::data::sentence::{Order, Outcome as Then};
 use crate::data::{content, Cond, TagBonus, Target};
 use crate::kernel::entity::EntityId;
 use crate::l10n;
 use crate::mech::attrs::{attrs_of, skills_of, Scene};
+use crate::mech::battle::report::{Deploy, Source, UnitSpec};
 use crate::mech::carry::Rig;
 use crate::mech::operative::{effects_with, probe_with, tactic_slots};
 use crate::mech::state::{Cycle, Hurt, Operative};

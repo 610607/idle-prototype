@@ -2,12 +2,12 @@
 //! Holding keeps wardenship; losing costs 25. At 0 the tile is on alert: it stops producing but
 //! never drops further and is never lost without the player.
 
-use crate::battle;
-use crate::battle::report::{BattleInput, BattleKind, UnitSpec};
 use crate::data::board;
 use crate::data::maps::Pace;
 use crate::data::{balance, content};
 use crate::mech::attrs::Scene;
+use crate::mech::battle;
+use crate::mech::battle::report::{BattleInput, BattleKind, UnitSpec};
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::field::{self, Occasion};
 use crate::mech::state::{Cycle, EventKind, GameState, Muster, Terrain, TideEntry};
@@ -183,7 +183,7 @@ pub fn surge_input(
     tile: u16,
     override_op: Option<Option<u32>>,
     kind: BattleKind,
-) -> Option<(crate::battle::report::BattleInput, u16)> {
+) -> Option<(crate::mech::battle::report::BattleInput, u16)> {
     let occasion = Occasion::Defence { tile, kind, calc };
     let (theirs, source) = field::foes(state, &occasion)?;
     let (ours, _) = field::defenders(state, calc, tile, override_op);
@@ -370,7 +370,7 @@ pub fn muster_buildings(m: &[Muster]) -> u32 {
 
 /// 一场来潮里，读入场给的标签的反应打出了几次（反应表战斗里的基本行，两个标签里有一个是入场
 /// 时给的）。
-pub fn muster_reactions(m: &[Muster], report: &crate::battle::report::BattleReport) -> u32 {
+pub fn muster_reactions(m: &[Muster], report: &crate::mech::battle::report::BattleReport) -> u32 {
     let given: Vec<crate::data::Tag> = m.iter().filter_map(|x| x.gift()).map(|g| g.tag).collect();
     if given.is_empty() {
         return 0;
@@ -470,7 +470,7 @@ mod tests {
         assert!(setup.input.allies.iter().all(|u| u
             .effects
             .iter()
-            .any(|(src, _)| *src == crate::battle::report::Source::facility("clinic"))));
+            .any(|(src, _)| *src == crate::mech::battle::report::Source::facility("clinic"))));
     }
 
     /// 守城入场：被打的那一格和四边己方格子上正在用的建筑带着类别标签入场，同一种最多算

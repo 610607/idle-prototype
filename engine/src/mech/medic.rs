@@ -8,8 +8,8 @@
 //! [`route_heal`]，不花医疗）；回城后读条（[`stand_up`]）。在家休养（[`rest`]）每小时回一点血。用药线（[`med_line`]）是一条常设规则：在家、血量
 //! 低于线的人自动治满，医疗不会因此低于保留线。
 
-use crate::battle::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::data::{balance, Res, ResRole};
+use crate::mech::battle::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::state::{Cycle, EventKind, GameState, Hurt, Operative, Trace};
 use crate::mech::unit;
 use crate::mech::wiring::ActResult;

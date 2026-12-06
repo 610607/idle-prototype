@@ -10,10 +10,10 @@
 //! The outpost is over once the enclave joins the ground around headquarters (or its squad finds
 //! nothing it wins from there), and the next one can start.
 use super::{Bot, Outpost};
-use idle_engine::battle::report::Outcome;
 use idle_engine::client::api::Engine;
 use idle_engine::client::view::View;
 use idle_engine::data::board;
+use idle_engine::mech::battle::report::Outcome;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::routes;
 

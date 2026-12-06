@@ -47,7 +47,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "mapgen",
             "timed",
             "stash",
-            // 事件总线（R4）：地图上的分发。战斗里的分发在战斗层（`src/battle/listen.rs`），订阅表
+            // 事件总线（R4）：地图上的分发。战斗里的分发在战斗层（`src/mech/battle/listen.rs`），订阅表
             // 和按顺序分发在规则层（`rules::bus`）。
             "bus",
         ],
@@ -247,11 +247,14 @@ fn mech_dir() -> PathBuf {
 }
 
 /// Every mechanics module (file name without `.rs`; `mod.rs` is the layer itself) with its code.
+/// The battle (`mech/battle/`) is a block of its own that uses none of these
+/// (`tests/layers.rs` `battle_uses_only_itself_and_lower_layers`), so it is in no group.
 fn mech_modules() -> BTreeMap<String, String> {
     let mut fs = Vec::new();
     files(&mech_dir(), &mut fs);
+    let battle = mech_dir().join("battle");
     fs.into_iter()
-        .filter(|p| p.file_name().unwrap() != "mod.rs")
+        .filter(|p| p.file_name().unwrap() != "mod.rs" && !p.starts_with(&battle))
         .map(|p| {
             let name = p.file_stem().unwrap().to_string_lossy().to_string();
             (name, code_of(&p))

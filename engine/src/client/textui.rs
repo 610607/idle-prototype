@@ -6,13 +6,13 @@
 //!
 //! `session` is the play-session protocol on top (docs/eval-interface.md): schedule, observation
 //! and action JSON, session directory. It reads and writes files, so it stays out of wasm.
-use crate::battle::report::Outcome;
 use crate::client::api::{Engine, SortiePreview};
 use crate::client::view::{OpView, SurgeDirection, TideView, TileView, View};
 use crate::data::board::{self};
 use crate::data::refs::RefKind;
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
+use crate::mech::battle::report::Outcome;
 use crate::mech::intent::Command;
 use crate::mech::state::{Dial, GameState, MapMode, Phase};
 use crate::t;

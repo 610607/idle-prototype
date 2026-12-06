@@ -14,8 +14,8 @@
 //! fitted on.
 use crate::power::{self, Sample};
 use crate::synergy;
-use idle_engine::battle;
-use idle_engine::battle::report::{BattleInput, BattleKind, Side, UnitSpec};
+use idle_engine::mech::battle;
+use idle_engine::mech::battle::report::{BattleInput, BattleKind, Side, UnitSpec};
 use idle_engine::mech::unit;
 use std::collections::BTreeMap;
 

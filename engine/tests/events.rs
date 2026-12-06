@@ -144,11 +144,11 @@ fn ident(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// The mechanics layer's files and the battle layer's (the battle sends its own events): (module
-/// name, code lines). The battle layer's `mod.rs` is the module `battle`.
+/// The mechanics layer's files, the battle in `mech/battle/` included (the battle sends its own
+/// events): (module name, code lines). The battle's `mod.rs` is the module `battle`.
 fn mech() -> Vec<(String, Vec<String>)> {
     let mut fs = Vec::new();
-    for dir in ["src/battle", "src/mech"] {
+    for dir in ["src/mech"] {
         files(&Path::new(env!("CARGO_MANIFEST_DIR")).join(dir), &mut fs);
     }
     fs.sort();
@@ -301,7 +301,7 @@ fn only_the_bus_picks_sentences_by_time() {
     assert!(
         bad.is_empty(),
         "the mechanics layer picks sentences by their time only through the event bus \
-         (mech/bus.rs, battle/listen.rs): send an event instead (tests/events.rs WHEN_ALLOWED):\n{}",
+         (mech/bus.rs, mech/battle/listen.rs): send an event instead (tests/events.rs WHEN_ALLOWED):\n{}",
         bad.join("\n")
     );
 }

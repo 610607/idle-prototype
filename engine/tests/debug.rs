@@ -246,7 +246,7 @@ fn sandbox_uses_the_same_equipment_wounds_and_tags_as_the_roster() {
         report
             .log
             .into_iter()
-            .find(|e| e.kind == idle_engine::battle::report::LogKind::Wave)
+            .find(|e| e.kind == idle_engine::mech::battle::report::LogKind::Wave)
             .unwrap()
             .snap
             .remove(0)
@@ -286,9 +286,9 @@ fn sandbox_uses_the_same_equipment_wounds_and_tags_as_the_roster() {
 /// 敌人、哪种反应写特例，所以这里也不点名：职业和敌人都是整张表遍历。
 #[test]
 fn diagnosis_is_read_off_the_fight() {
-    use idle_engine::battle::report::Trouble;
     use idle_engine::data::content;
     use idle_engine::data::scene::OpSpec;
+    use idle_engine::mech::battle::report::Trouble;
     use idle_engine::mech::sandbox::{fight, FightSpec};
     let e = Engine::scene("reaction_squad", T0, "test").unwrap();
     let c = content();
@@ -364,8 +364,8 @@ fn diagnosis_is_read_off_the_fight() {
 
 #[test]
 fn surge_diagnosis_is_read_off_the_fight() {
-    use idle_engine::battle::report::Trouble;
     use idle_engine::data::{balance, content};
+    use idle_engine::mech::battle::report::Trouble;
     use idle_engine::mech::{economy, world};
     use serde_json::json;
     use std::collections::BTreeSet;
