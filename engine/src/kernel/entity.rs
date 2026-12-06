@@ -177,6 +177,12 @@ pub struct Store<S: Clone> {
 const BAND_BITS: u32 = 28;
 const BANDS: usize = 1 << (32 - BAND_BITS);
 
+/// The first number of band `k` (`HIGH` is band 4): a game numbers a kind of thing of its own from
+/// one, densely, so the store finds it without searching.
+pub const fn band(k: u32) -> u32 {
+    k << BAND_BITS
+}
+
 fn band_starts(ids: &[u32]) -> [u32; BANDS + 1] {
     let mut starts = [0u32; BANDS + 1];
     for id in ids {
