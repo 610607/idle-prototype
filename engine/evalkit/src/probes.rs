@@ -48,6 +48,7 @@ pub struct Probes {
     fights: Fights,
     economy: Economy,
     medic: Medic,
+    errands: Errands,
     series: strength::Series,
     timeline: payoff::Timeline,
     /// The hour each department was founded (`dept.founded_h.*`).
@@ -67,6 +68,7 @@ impl Probes {
             fights: Fights::default(),
             economy: Economy::default(),
             medic: Medic::default(),
+            errands: Errands::default(),
             series: strength::Series::new(),
             timeline: payoff::Timeline::new(),
             founded: BTreeMap::new(),
@@ -82,6 +84,7 @@ impl Probes {
         self.series.on_step(e, t_h, traces);
         self.fights.step(traces, self.deepest);
         self.medic.step(e, t_h, traces);
+        self.errands.step(e, t_h, traces);
         self.deepest = deepest_owned(&e.state);
         self.pace.step(t_h, self.deepest);
     }
@@ -148,6 +151,7 @@ impl Probes {
         self.pace.finish(m);
         self.fights.finish(m);
         self.medic.finish(m);
+        self.errands.finish(e, m);
         let mags = self.series.finish(m, hours);
         let evs = self.timeline.finish(m, &mags, hours);
         (self.m, evs)
@@ -576,6 +580,59 @@ impl Medic {
         m.insert("medic.downs".into(), Some(self.downs as f64));
         m.insert("medic.wipes".into(), Some(self.wipes.len() as f64));
         m.insert("medic.stopped_hp_h".into(), Some(self.stopped_h));
+    }
+}
+
+/// 家里的出门（家与远征骨架第 6 步，#266）：任务做了几趟、第一趟做成在第几小时、人在外面的时长、
+/// 东西在信箱里等了多久。只在家里写（随机图上没有任务板和信箱，不写这些指标）。
+#[derive(Default)]
+struct Errands {
+    started: u32,
+    first_won_h: Option<f64>,
+    /// 有任务在外面的小时数（家里的时间）。
+    away_h: f64,
+    /// 信箱里的包裹 × 小时：等点收的总时长。
+    waiting_h: f64,
+    last_h: f64,
+}
+
+impl Errands {
+    fn step(&mut self, e: &Engine, t_h: f64, traces: &[Trace]) {
+        use idle_engine::mech::intent::Command;
+        for tr in traces {
+            if let Trace::Command {
+                cmd: Command::StartMission { .. },
+                ..
+            } = tr
+            {
+                self.started += 1;
+            }
+        }
+        let dt = (t_h - self.last_h).max(0.0);
+        if e.state.cycle.errand.is_some() {
+            self.away_h += dt;
+        }
+        self.waiting_h += e.state.mailbox.len() as f64 * dt;
+        if self.first_won_h.is_none() && !e.state.cycle.missions_done.is_empty() {
+            self.first_won_h = Some(t_h);
+        }
+        self.last_h = t_h;
+    }
+
+    fn finish(&self, e: &Engine, m: &mut Metrics) {
+        if !e.state.cycle.is_home() {
+            return;
+        }
+        let won = e.state.cycle.missions_done.len();
+        m.insert("mission.started".into(), Some(self.started as f64));
+        m.insert("mission.won".into(), Some(won as f64));
+        m.insert(
+            "mission.lost".into(),
+            Some(self.started.saturating_sub(won as u32) as f64),
+        );
+        m.insert("mission.first_won_h".into(), self.first_won_h);
+        m.insert("mission.away_h".into(), Some(self.away_h));
+        m.insert("mailbox.waiting_h".into(), Some(self.waiting_h));
     }
 }
 
