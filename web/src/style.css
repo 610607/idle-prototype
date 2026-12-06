@@ -2277,3 +2277,12 @@ button.row.clickable:hover { background: var(--panel-3); }
 .cand-caret { flex: none; transition: transform 0.15s; opacity: 0.7; }
 .cand-row.open .cand-caret { transform: rotate(90deg); }
 .cand-body { gap: 10px; padding: 4px 6px 12px; }
+
+/* 目标收在环里以后在键下面留一行短字（12-06 试玩：收起后找不回来；键那一排放不下）；宽屏右栏的概况页整段写着，不用 */
+.pill.goal-peek { order: 99; flex: 1 1 100%; min-width: 0; min-height: 34px; justify-content: flex-start; padding: 0 10px; font-size: 13px; color: var(--ink-2); cursor: pointer; text-align: left; }
+.pill.goal-peek > .ellipsis { flex: 1 1 auto; min-width: 0; display: block; }
+@media (min-width: 1024px) { .pill.goal-peek { display: none; } }
+/* 只在地图上留：别的页面的页头在顶栏下面，不能被它挡住 */
+.main:not([data-mv='map']) .pill.goal-peek { display: none; }
+/* 顶栏资源图标旁的名字（12-06 试玩：图标认不出） */
+.res-item .res-name { font-size: 11px; color: var(--ink-2); }

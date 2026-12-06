@@ -143,6 +143,11 @@ function celebrate(prev: View, next: View) {
       bannered = true;
     }
     if (tier === 2 && !bannered) fx.emit({ kind: 'banner', text: e.text, icon, tone: 'big' });
+    // 头一回认出一个名字（反应进图鉴，或家开局里白话换成真名）：横幅说一声，不然只是字悄悄变了（12-06 试玩）
+    if (!bannered && (e.key === 'event.codex_lit' || e.key === 'event.name_lit')) {
+      fx.emit({ kind: 'banner', text: e.text, icon: 'star', tone: 'good' });
+      bannered = true;
+    }
     if (tier !== 0) fx.emit({ kind: 'moment', tier, tile: e.tile, text: e.text, icon });
   }
   for (const d of next.departments)
