@@ -903,6 +903,15 @@ export interface GoalView {
   tile?: number;
   since: number;
   stalled?: boolean;
+  /** 目标格这个目标开着以后最近一次没打下来：诊断一句，和能补上的那一半谁带着。 */
+  why?: GoalWhy;
+}
+
+export interface GoalWhy {
+  text_segs?: Seg[];
+  text: string;
+  fix_segs?: Seg[];
+  fix?: string;
 }
 
 /** Command groups / view blocks the unlock registry gates (`data::unlocks::System`). */
