@@ -567,3 +567,31 @@ fn later_logins_add_one_thing_each() {
         assert!(fired(&e, "rift_gate"), "seed {seed}");
     }
 }
+
+/// 小地图“自动打完”两仗之间也喝带进来的血瓶：西南 G9 一个人带三瓶自动打完能清；伤不到半瓶不让喝
+/// （12-06 第二轮试玩：自动打完不喝、三瓶一口气喝光，都卡死在 G9）。
+#[test]
+fn auto_sweep_drinks_between_fights() {
+    for seed in 0..4 {
+        let mut e = hearth(seed);
+        sortie(&mut e, at("G8"));
+        claim(&mut e, at("G8"));
+        rest(&mut e);
+        let g9 = at("G9");
+        let carry = idle_engine::data::balance().potion_carry as u32;
+        e.command(&Command::Sweep {
+            squad: squad(&e),
+            tile: g9,
+            potions: carry,
+        })
+        .unwrap();
+        e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+        // 满血时喝不了。
+        assert!(e.command(&Command::MissionHeal { op: None }).is_err());
+        e.command(&Command::MissionFight).unwrap();
+        assert!(
+            e.state.cycle.is_claimable(g9),
+            "seed {seed}: auto clears G9"
+        );
+    }
+}

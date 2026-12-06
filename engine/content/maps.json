@@ -197,7 +197,7 @@
     "building_upgrade": { "costs": [{ "scrap": 60, "parts": 6 }, { "scrap": 160, "parts": 40 }], "output_bp": [2500, 5000] },
     "policies": ["night_watch_society", "market_day"],
     "trust_policy": 50,
-    "resources": { "scrap": 30, "parts": 2, "intel": 0, "crystal": 0, "medicine": 10 },
+    "resources": { "scrap": 30, "parts": 2, "intel": 0, "crystal": 0, "medicine": 40 },
     "talent": true,
     "pass_claimable": false,
     "steady_crew": true,
