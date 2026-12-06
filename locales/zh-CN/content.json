@@ -318,7 +318,7 @@
   "map.hearth.name": "家",
   "map.hearth.goal.first_claim": "让甲队出击，打下隔壁一格（比如 {tile}），再占下来。",
   "map.hearth.goal.captive": "{tile} 关着一个人：进去一拨一拨清掉，每打完一拨先把血喝到快满，把她救出来。",
-  "map.hearth.goal.formation": "{tile} 照现在的站法会输：到队伍里先把受伤的人治满，再把{class.vanguard.name}也拖到后排，然后点它看预测。",
+  "map.hearth.goal.formation": "{tile} 照现在的站法会输：到队伍里先把受伤的人治满，再把{class.vanguard.name}拖到后排最右边那一格（站在她右手边），然后点它看预测。",
   "map.hearth.goal.nest": "{tile} 是{enemy.signal_ghost.name}的巢：进去一窝一窝清掉。",
   "map.hearth.goal.lamp": "家门口的巷子 {tile} 黑着：在那一格建一盏{facility.streetlamp.name}。",
   "map.hearth.goal.raid_held": "守住这一次敌袭：派一个队员到巷子 {tile} 驻守，看预告从守不住变成守得住。",
