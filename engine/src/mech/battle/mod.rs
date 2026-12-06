@@ -22,6 +22,7 @@ use crate::data::{
 };
 use crate::kernel::entity::{EntityId, HIGH};
 use crate::rules::bus::Subs;
+use crate::rules::turns::{self, Flow, Turns};
 use crate::t;
 use listen::{Ear, Ev};
 use serde::{Deserialize, Serialize};
@@ -388,9 +389,14 @@ struct Battle<'a, 'd> {
     /// there raises no `TagOverflow`.
     no_spill: bool,
     /// 谁来选主动技能（[`Decide`]）；没有就是各自的指令优先表（[`simulate`]）。
-    decide: Option<&'d mut dyn Decide>,
+    decide: Option<&'d mut dyn Decide<Ask>>,
     /// 选择者在这里停下：这一问原样交出去（[`play`]）。
     paused: Option<Ask>,
+    /// 打到现在怎么样了（没出事就是赢）、清了几波、输在第几波、一共打了几回合。
+    outcome: Outcome,
+    waves_cleared: u8,
+    lost_wave: Option<u8>,
+    rounds: u32,
 }
 
 fn pct(bp: i64) -> String {
@@ -472,40 +478,22 @@ pub struct Ask {
     pub options: Vec<Pick>,
 }
 
-/// 选择者：轮到谁行动时由它定做什么。返回 `None` 就在这里停下（[`play`] 交回这一问）。
-/// 不在 `options` 里的选择当作优先表的选择。被动（PP）技能和反应不问它，两边完全一样。
-pub trait Decide {
-    fn decide(&mut self, ask: &Ask) -> Option<Pick>;
+/// 这一问交给选择者（[`crate::rules::turns::Decide`]）：优先表照 `preset` 答。
+impl turns::Question for Ask {
+    type Pick = Pick;
+    fn preset(&self) -> Pick {
+        self.preset.clone()
+    }
 }
 
+/// 选择者：轮到谁行动时由它定做什么（回合骨架的 [`turns::Decide`]，问的是 [`Ask`]）。返回
+/// `None` 就在这里停下（[`play`] 交回这一问）。不在 `options` 里的选择当作优先表的选择。被动
+/// （PP）技能和反应不问它，两边完全一样。
+pub use turns::Decide;
 /// 指令优先表：每一问都选 `preset`（自动战斗就是这样打的）。
-pub struct Preset;
-
-impl Decide for Preset {
-    fn decide(&mut self, ask: &Ask) -> Option<Pick> {
-        Some(ask.preset.clone())
-    }
-}
-
+pub use turns::Preset;
 /// 按一串已经做好的选择依次回答，用完就停下：逐步推进时存的就是这串选择。
-pub struct Replay<'p> {
-    picks: &'p [Pick],
-    next: usize,
-}
-
-impl<'p> Replay<'p> {
-    pub fn new(picks: &'p [Pick]) -> Self {
-        Replay { picks, next: 0 }
-    }
-}
-
-impl Decide for Replay<'_> {
-    fn decide(&mut self, _: &Ask) -> Option<Pick> {
-        let p = self.picks.get(self.next)?.clone();
-        self.next += 1;
-        Some(p)
-    }
-}
+pub type Replay<'p> = turns::Replay<'p, Pick>;
 
 /// 逐步推进的一步的结果：停在一问上，或者打完了。
 #[derive(Clone, Debug)]
@@ -519,7 +507,7 @@ pub fn play<'a>(
     input: &'a BattleInput,
     rules: Rules,
     book: Book<'a>,
-    decide: &mut dyn Decide,
+    decide: &mut dyn Decide<Ask>,
 ) -> Progress {
     let go = || {
         let mut b = Battle::new(input, rules, book);
@@ -575,6 +563,10 @@ impl<'a, 'd> Battle<'a, 'd> {
             no_spill: false,
             decide: None,
             paused: None,
+            outcome: Outcome::Victory,
+            waves_cleared: 0,
+            lost_wave: None,
+            rounds: 0,
         }
     }
 
@@ -896,254 +888,22 @@ impl<'a, 'd> Battle<'a, 'd> {
             .unwrap_or_else(|_| unreachable!("nobody decides, nothing pauses"))
     }
 
-    /// 打一场；选择者停下时交回那一问。
+    /// 打一场；选择者停下时交回那一问。回合骨架是 [`crate::rules::turns`]：一波是一段，这里实现
+    /// 它的 [`Turns`]。
     fn fight(mut self) -> Result<BattleReport, Ask> {
         let input = self.input;
         for spec in &input.allies {
             self.spawn(spec, Side::Ally);
         }
         let total_waves = input.waves.len() as u8;
-        let mut outcome = Outcome::Victory;
-        let mut waves_cleared = 0u8;
-        let mut lost_wave = None;
-        let mut rounds = 0u32;
-
-        'waves: for (wi, wave) in input.waves.iter().enumerate() {
-            self.wave = wi as u8 + 1;
-            // Clear the previous wave's enemies but keep ally state (HP, tags) between waves.
-            let keep: Vec<bool> = self.units.iter().map(|u| u.side == Side::Ally).collect();
-            let mut k = 0;
-            self.units.retain(|_| {
-                let r = keep[k];
-                k += 1;
-                r
-            });
-            // Round numbers restart in each wave; surviving allies keep only the remaining
-            // duration of a reaction card. Expire it before any new enemy's entry effects.
-            if wi > 0 {
-                for u in &mut self.units {
-                    for card in Tag::cards() {
-                        let until = &mut u.card_until[card.idx()];
-                        *until = (*until - i32::from(self.round)).max(0);
-                        if *until == 0 {
-                            u.tags[card.idx()] = 0;
-                        }
-                    }
-                }
-            }
-            self.round = 0;
-            self.reacted = vec![0; self.units.len()];
-            self.row_uses.clear();
-            for spec in wave {
-                self.spawn(spec, Side::Enemy);
-            }
-            if self.rec() {
-                let names: Vec<String> = self
-                    .units
-                    .iter()
-                    .filter(|u| u.side == Side::Enemy)
-                    .map(|u| {
-                        t!(
-                            "battle.wave.enemy",
-                            name = u.name,
-                            row = t!(if u.row == Row::Front {
-                                "battle.row.front"
-                            } else {
-                                "battle.row.back"
-                            })
-                        )
-                    })
-                    .collect();
-                let text = t!(
-                    "battle.wave.engaged",
-                    wave = self.wave,
-                    total = total_waves,
-                    names = names.join(&t!("battle.sep.list"))
-                );
-                self.push(
-                    LogKind::Wave,
-                    None,
-                    0,
-                    None,
-                    None,
-                    None,
-                    0,
-                    text,
-                    None,
-                    vec![],
-                );
-            }
-            self.muster_skills();
-
-            let mut cleared = false;
-            for r in 1..=self.rules.max_rounds {
-                self.round = r;
-                rounds += 1;
-                for u in self.units.iter_mut().filter(|u| u.alive) {
-                    u.ap = u.max_ap;
-                    u.pp = u.max_pp;
-                    u.resonance_used = false;
-                    // 反应牌 stay to the end of their round.
-                    for card in Tag::cards() {
-                        if u.card_until[card.idx()] < r as i32 {
-                            u.tags[card.idx()] = 0;
-                        }
-                    }
-                }
-                self.row_uses.retain(|per_target| per_target);
-                if self.rec() {
-                    self.push(
-                        LogKind::Round,
-                        None,
-                        0,
-                        None,
-                        None,
-                        None,
-                        0,
-                        t!("battle.log.round", round = r),
-                        None,
-                        vec![],
-                    );
-                }
-                // A unit's own rules first (a core shields itself anew), then the tags that hurt.
-                self.round_rules();
-                self.dots();
-                if !self.side_alive(Side::Enemy) {
-                    cleared = true;
-                    break;
-                }
-                if !self.side_alive(Side::Ally) {
-                    break;
-                }
-                for actor in self.turn_order() {
-                    // Its turn, then what rides in its slots, slot by slot, on their own points.
-                    if self.turn(actor) || self.rider_turns(actor) {
-                        if let Some(ask) = self.paused.take() {
-                            return Err(ask);
-                        }
-                        outcome = Outcome::Emergency;
-                        break 'waves;
-                    }
-                    if !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
-                        break;
-                    }
-                }
-                if self.living(Side::Enemy).any(|u| self.units[u].shield > 0) {
-                    self.shield_rounds += 1;
-                }
-                if !self.side_alive(Side::Enemy) {
-                    cleared = true;
-                    break;
-                }
-                if !self.side_alive(Side::Ally) {
-                    break;
-                }
-            }
-
-            if !cleared {
-                outcome = Outcome::Wipe;
-                lost_wave = Some(self.wave);
-                let text = if self.side_alive(Side::Ally) {
-                    t!(
-                        "battle.log.timeout",
-                        wave = self.wave,
-                        rounds = self.rules.max_rounds
-                    )
-                } else {
-                    t!("battle.log.wipe", wave = self.wave)
-                };
-                self.push(
-                    LogKind::End,
-                    None,
-                    0,
-                    None,
-                    None,
-                    None,
-                    0,
-                    text,
-                    None,
-                    vec![],
-                );
-                break;
-            }
-            waves_cleared += 1;
-
-            // Defence breather: the neighbourhood patches up the defenders between waves.
-            if input.setting.heal_bp > 0 && (wi as u8) + 1 < total_waves {
-                let bp = input.setting.heal_bp;
-                let allies: Vec<usize> = self.living(Side::Ally).collect();
-                for a in allies {
-                    let amount = (self.units[a].max_hp as i64 * bp as i64 / 10_000) as i32;
-                    let before = self.units[a].hp;
-                    self.units[a].hp = (before + amount).min(self.units[a].max_hp);
-                    let healed = self.units[a].hp - before;
-                    if healed > 0 && self.rec() {
-                        let text = t!(
-                            "battle.log.breather",
-                            name = self.units[a].said(),
-                            hp = healed
-                        );
-                        let formula = Some(t!(
-                            "battle.formula.max_hp",
-                            max = self.units[a].max_hp,
-                            pct = pct(bp as i64),
-                            n = amount
-                        ));
-                        self.push(
-                            LogKind::Facility,
-                            None,
-                            0,
-                            None,
-                            Some(a),
-                            Some("breather"),
-                            healed,
-                            text,
-                            formula,
-                            vec![],
-                        );
-                    }
-                }
-            }
-
-            // Buildings that entered the defence patch the defenders up too (反应表的守城行).
-            if (wi as u8) + 1 < total_waves {
-                self.mend();
-            }
-
-            // Planned retreat is only possible between waves.
-            if (wi as u8) + 1 < total_waves {
-                let allies: Vec<usize> = self.living(Side::Ally).collect();
-                for a in allies {
-                    let leaves = self.units[a].orders.iter().any(|g| {
-                        g.on && g.act == (Do::Leave { planned: true })
-                            && g.conds.iter().all(|c| self.holds(a, &Ev::none(), c))
-                    });
-                    {
-                        if leaves {
-                            outcome = Outcome::Planned;
-                            let text = t!(
-                                "battle.log.retreat_planned",
-                                wave = self.wave,
-                                name = self.units[a].said()
-                            );
-                            self.push(
-                                LogKind::Retreat,
-                                None,
-                                0,
-                                Some(a),
-                                None,
-                                None,
-                                0,
-                                text,
-                                None,
-                                vec![],
-                            );
-                            break 'waves;
-                        }
-                    }
-                }
-            }
+        turns::run(&mut self);
+        if let Some(ask) = self.paused.take() {
+            return Err(ask);
         }
+        let outcome = self.outcome;
+        let waves_cleared = self.waves_cleared;
+        let lost_wave = self.lost_wave;
+        let rounds = self.rounds;
 
         if outcome == Outcome::Victory {
             let text = t!("battle.log.victory", waves = total_waves);
@@ -1273,39 +1033,6 @@ impl<'a, 'd> Battle<'a, 'd> {
                 // Paused: the battle stops here (`fight` hands the question back).
                 None if self.paused.is_some() => return true,
                 None => break,
-            }
-        }
-        false
-    }
-
-    /// What rides in `host`'s slots takes its turn after it, slot by slot (and what rides in
-    /// theirs after each), on its own points; true on an emergency retreat.
-    fn rider_turns(&mut self, host: usize) -> bool {
-        for r in self.riders(host) {
-            if !self.active(r) || !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
-                continue;
-            }
-            if self.rec() && self.units[r].ap > 0 {
-                let text = t!(
-                    "battle.log.rider_turn",
-                    name = self.units[r].said(),
-                    host = self.units[host].said()
-                );
-                self.push(
-                    LogKind::Extra,
-                    None,
-                    0,
-                    Some(r),
-                    None,
-                    None,
-                    0,
-                    text,
-                    None,
-                    vec![],
-                );
-            }
-            if self.turn(r) || self.rider_turns(r) {
-                return true;
             }
         }
         false
@@ -1640,6 +1367,294 @@ mod audit;
 mod effects;
 mod listen;
 mod verbs;
+
+/// 一波是一段：开一波换上敌人，每回合开头补点数、自己的规则和持续伤害，按速度轮到，挂在槽里的
+/// 跟着宿主；一边倒光这一波就了结。
+impl<'a, 'd> Turns for Battle<'a, 'd> {
+    type Who = usize;
+    /// 这一波了结时谁还站着：清光了敌人是 `true`。
+    type End = bool;
+
+    fn segments(&self) -> usize {
+        self.input.waves.len()
+    }
+
+    fn rounds(&self) -> u32 {
+        u32::from(self.rules.max_rounds)
+    }
+
+    fn open_segment(&mut self, seg: usize) {
+        let total_waves = self.input.waves.len() as u8;
+        self.wave = seg as u8 + 1;
+        // Clear the previous wave's enemies but keep ally state (HP, tags) between waves.
+        let keep: Vec<bool> = self.units.iter().map(|u| u.side == Side::Ally).collect();
+        let mut k = 0;
+        self.units.retain(|_| {
+            let r = keep[k];
+            k += 1;
+            r
+        });
+        // Round numbers restart in each wave; surviving allies keep only the remaining
+        // duration of a reaction card. Expire it before any new enemy's entry effects.
+        if seg > 0 {
+            for u in &mut self.units {
+                for card in Tag::cards() {
+                    let until = &mut u.card_until[card.idx()];
+                    *until = (*until - i32::from(self.round)).max(0);
+                    if *until == 0 {
+                        u.tags[card.idx()] = 0;
+                    }
+                }
+            }
+        }
+        self.round = 0;
+        self.reacted = vec![0; self.units.len()];
+        self.row_uses.clear();
+        for spec in &self.input.waves[seg] {
+            self.spawn(spec, Side::Enemy);
+        }
+        if self.rec() {
+            let names: Vec<String> = self
+                .units
+                .iter()
+                .filter(|u| u.side == Side::Enemy)
+                .map(|u| {
+                    t!(
+                        "battle.wave.enemy",
+                        name = u.name,
+                        row = t!(if u.row == Row::Front {
+                            "battle.row.front"
+                        } else {
+                            "battle.row.back"
+                        })
+                    )
+                })
+                .collect();
+            let text = t!(
+                "battle.wave.engaged",
+                wave = self.wave,
+                total = total_waves,
+                names = names.join(&t!("battle.sep.list"))
+            );
+            self.push(
+                LogKind::Wave,
+                None,
+                0,
+                None,
+                None,
+                None,
+                0,
+                text,
+                None,
+                vec![],
+            );
+        }
+        self.muster_skills();
+    }
+
+    fn open_round(&mut self, _: usize, round: u32) {
+        let r = round as u8;
+        self.round = r;
+        self.rounds += 1;
+        for u in self.units.iter_mut().filter(|u| u.alive) {
+            u.ap = u.max_ap;
+            u.pp = u.max_pp;
+            u.resonance_used = false;
+            // 反应牌 stay to the end of their round.
+            for card in Tag::cards() {
+                if u.card_until[card.idx()] < r as i32 {
+                    u.tags[card.idx()] = 0;
+                }
+            }
+        }
+        self.row_uses.retain(|per_target| per_target);
+        if self.rec() {
+            self.push(
+                LogKind::Round,
+                None,
+                0,
+                None,
+                None,
+                None,
+                0,
+                t!("battle.log.round", round = r),
+                None,
+                vec![],
+            );
+        }
+        // A unit's own rules first (a core shields itself anew), then the tags that hurt.
+        self.round_rules();
+        self.dots();
+    }
+
+    fn settled(&self) -> Option<bool> {
+        if !self.side_alive(Side::Enemy) {
+            Some(true)
+        } else if !self.side_alive(Side::Ally) {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
+    fn order(&mut self) -> Vec<usize> {
+        self.turn_order()
+    }
+
+    fn attached(&self, host: usize) -> Vec<usize> {
+        self.riders(host)
+    }
+
+    fn may_go(&self, who: usize) -> bool {
+        self.active(who)
+    }
+
+    fn turn(&mut self, who: usize, host: Option<usize>) -> Flow {
+        if let Some(host) = host {
+            if self.rec() && self.units[who].ap > 0 {
+                let text = t!(
+                    "battle.log.rider_turn",
+                    name = self.units[who].said(),
+                    host = self.units[host].said()
+                );
+                self.push(
+                    LogKind::Extra,
+                    None,
+                    0,
+                    Some(who),
+                    None,
+                    None,
+                    0,
+                    text,
+                    None,
+                    vec![],
+                );
+            }
+        }
+        if self.turn(who) {
+            // Paused on a question, or an emergency retreat: the battle ends here.
+            if self.paused.is_none() {
+                self.outcome = Outcome::Emergency;
+            }
+            return Flow::Halt;
+        }
+        Flow::Go
+    }
+
+    fn close_round(&mut self, _: usize, _: u32) {
+        if self.living(Side::Enemy).any(|u| self.units[u].shield > 0) {
+            self.shield_rounds += 1;
+        }
+    }
+
+    fn close_segment(&mut self, seg: usize, end: Option<bool>) -> Flow {
+        let total_waves = self.input.waves.len() as u8;
+        if end != Some(true) {
+            self.outcome = Outcome::Wipe;
+            self.lost_wave = Some(self.wave);
+            let text = if self.side_alive(Side::Ally) {
+                t!(
+                    "battle.log.timeout",
+                    wave = self.wave,
+                    rounds = self.rules.max_rounds
+                )
+            } else {
+                t!("battle.log.wipe", wave = self.wave)
+            };
+            self.push(
+                LogKind::End,
+                None,
+                0,
+                None,
+                None,
+                None,
+                0,
+                text,
+                None,
+                vec![],
+            );
+            return Flow::Halt;
+        }
+        self.waves_cleared += 1;
+
+        // Defence breather: the neighbourhood patches up the defenders between waves.
+        if self.input.setting.heal_bp > 0 && (seg as u8) + 1 < total_waves {
+            let bp = self.input.setting.heal_bp;
+            let allies: Vec<usize> = self.living(Side::Ally).collect();
+            for a in allies {
+                let amount = (self.units[a].max_hp as i64 * bp as i64 / 10_000) as i32;
+                let before = self.units[a].hp;
+                self.units[a].hp = (before + amount).min(self.units[a].max_hp);
+                let healed = self.units[a].hp - before;
+                if healed > 0 && self.rec() {
+                    let text = t!(
+                        "battle.log.breather",
+                        name = self.units[a].said(),
+                        hp = healed
+                    );
+                    let formula = Some(t!(
+                        "battle.formula.max_hp",
+                        max = self.units[a].max_hp,
+                        pct = pct(bp as i64),
+                        n = amount
+                    ));
+                    self.push(
+                        LogKind::Facility,
+                        None,
+                        0,
+                        None,
+                        Some(a),
+                        Some("breather"),
+                        healed,
+                        text,
+                        formula,
+                        vec![],
+                    );
+                }
+            }
+        }
+
+        // Buildings that entered the defence patch the defenders up too (反应表的守城行).
+        if (seg as u8) + 1 < total_waves {
+            self.mend();
+        }
+
+        // Planned retreat is only possible between waves.
+        if (seg as u8) + 1 < total_waves {
+            let allies: Vec<usize> = self.living(Side::Ally).collect();
+            for a in allies {
+                let leaves = self.units[a].orders.iter().any(|g| {
+                    g.on && g.act == (Do::Leave { planned: true })
+                        && g.conds.iter().all(|c| self.holds(a, &Ev::none(), c))
+                });
+                {
+                    if leaves {
+                        self.outcome = Outcome::Planned;
+                        let text = t!(
+                            "battle.log.retreat_planned",
+                            wave = self.wave,
+                            name = self.units[a].said()
+                        );
+                        self.push(
+                            LogKind::Retreat,
+                            None,
+                            0,
+                            Some(a),
+                            None,
+                            None,
+                            0,
+                            text,
+                            None,
+                            vec![],
+                        );
+                        return Flow::Halt;
+                    }
+                }
+            }
+        }
+        Flow::Go
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -2047,7 +2062,7 @@ mod tests {
             b.turn(HOST);
             assert_eq!(b.units[HOST].ap, 0, "the host spends its own");
             assert_eq!(b.units[RIDER].ap, rider_ap, "and not the rider's");
-            b.rider_turns(HOST);
+            turns::follow(&mut b, HOST);
             assert_eq!(b.units[RIDER].ap, 0, "then the rider spends its own");
             assert!(
                 b.log.iter().any(|e| e.kind == LogKind::Extra),

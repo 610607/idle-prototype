@@ -1,0 +1,327 @@
+//! 小地图战斗（#288 第 1、2 步，`data::skirmish`、`mech::skirmish`）：
+//!
+//! - 车轮战（大地图清剿）= 一进门就和所有组接上的那一仗 = 大地图路线上打这一格（同样几波）；
+//! - 逐步走和一口气算完结果一样；
+//! - 接上哪几组、按什么先后；打完记伤、打掉的组不再挡路；
+//! - 走到一半存档再读，接着走结果不变；
+//! - 定义的自查。
+
+use idle_engine::data::skirmish::{GroupDef, SkirmishDef};
+use idle_engine::kernel::entity::EntityId;
+use idle_engine::mech::battle;
+use idle_engine::mech::routes;
+use idle_engine::mech::skirmish::{self, End, Refused, Skirmish, Walk};
+use idle_engine::mech::state::GameState;
+use idle_engine::mech::{sim, unit};
+use idle_engine::rules::walk;
+
+const T0: i64 = 1_760_000_000;
+
+fn game(seed: u64) -> GameState {
+    let mut s = sim::new_game(seed, T0, "test");
+    sim::choose_map(&mut s, 0).unwrap();
+    s
+}
+
+/// 第一支小队的人。
+fn party(s: &GameState) -> Vec<EntityId> {
+    let q = s.cycle.squads().next().unwrap().id;
+    s.cycle.squad_fighters(q).map(|o| o.id).collect()
+}
+
+/// 一格没占、有敌人的地，和它的几波。
+fn wild(s: &GameState) -> (u16, Vec<Vec<String>>) {
+    s.cycle
+        .tiles()
+        .find(|(i, t)| !s.cycle.is_owned(*i) && t.waves.len() >= 2)
+        .map(|(i, t)| (i, t.waves.clone()))
+        .expect("a wild tile with two or more waves")
+}
+
+/// 一排：入口在最左，第 k 组站在第 k+1 格、警戒 k+1 格，一进门全部接上，先后和写的一样。
+/// 下面一行空地，让每组都走得到。
+fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
+    let w = waves.len() + 1;
+    SkirmishDef {
+        id: "row".into(),
+        rows: vec![format!("E{}", ".".repeat(w - 1)), ".".repeat(w)],
+        groups: waves
+            .iter()
+            .enumerate()
+            .map(|(k, f)| GroupDef {
+                at: [k as i32 + 1, 0],
+                foes: f.clone(),
+                alert: k as i32 + 1,
+            })
+            .collect(),
+    }
+}
+
+fn report_json(input: &battle::report::BattleInput) -> String {
+    serde_json::to_string(&battle::simulate(input)).unwrap()
+}
+
+#[test]
+fn the_gauntlet_is_the_big_map_fight_and_meeting_everyone_at_the_door() {
+    for seed in [1, 7, 42] {
+        let s = game(seed);
+        let (tile, waves) = wild(&s);
+        let map = row_map(&waves);
+        assert!(map.check(|_| true).is_empty(), "{:?}", map.check(|_| true));
+        let who = party(&s);
+
+        // 大地图路线上打这一格：同一队人、这一格的几波。
+        let specs: Vec<_> = who
+            .iter()
+            .filter_map(|id| s.cycle.fighter(id.0))
+            .filter_map(|o| unit::entering(&unit::fielded(&s.cycle, o), &o.fighter().hurt()))
+            .collect();
+        let big = routes::route_battle(&s, &specs, tile, false);
+        let gauntlet = skirmish::gauntlet(&s, &map, tile, &who);
+        assert_eq!(report_json(&gauntlet), report_json(&big), "seed {seed}");
+
+        // 进门就全部接上：同一仗。
+        let mut sk = Skirmish::new(&s, &map, tile, &who);
+        skirmish::enter_on(&s, &map, &mut sk, 0).unwrap();
+        assert_eq!(sk.fights.len(), 1);
+        let f = &sk.fights[0];
+        assert_eq!(f.groups, (0..waves.len() as u16).collect::<Vec<_>>());
+        assert_eq!(
+            serde_json::to_string(&f.outcome).unwrap(),
+            serde_json::to_string(&battle::simulate(&gauntlet).outcome).unwrap()
+        );
+        let won = battle::simulate(&gauntlet).won();
+        assert_eq!(sk.end, Some(if won { End::Cleared } else { End::Lost }));
+        assert_eq!(sk.steps, 1, "进门算一步");
+    }
+}
+
+/// 一张有墙的图：入口在左下，三组敌人。
+///
+/// ```text
+/// .....#...
+/// ..a..#.b.
+/// .....#...
+/// ...###...
+/// .........
+/// E....c...
+/// ```
+fn walled() -> SkirmishDef {
+    SkirmishDef {
+        id: "walled".into(),
+        rows: vec![
+            ".....#...".into(),
+            ".....#...".into(),
+            ".....#...".into(),
+            "...###...".into(),
+            ".........".into(),
+            "E........".into(),
+        ],
+        groups: vec![],
+    }
+}
+
+fn foes_of(s: &GameState) -> Vec<Vec<String>> {
+    wild(s).1
+}
+
+fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
+    let mut m = walled();
+    m.groups = vec![
+        GroupDef {
+            at: [2, 1],
+            foes: foes[0].clone(),
+            alert: 0,
+        },
+        GroupDef {
+            at: [7, 1],
+            foes: foes[1 % foes.len()].clone(),
+            alert: 0,
+        },
+        GroupDef {
+            at: [5, 5],
+            foes: foes[0].clone(),
+            alert: 5,
+        },
+    ];
+    m
+}
+
+#[test]
+fn who_joins_a_fight() {
+    let s = game(3);
+    let m = with_groups(&foes_of(&s));
+    let g = m.grid();
+    let all = vec![true; 3];
+    let at = |x, y| g.idx(x, y).unwrap();
+    // 不挨着谁：不打。
+    assert!(skirmish::engaged(&m, &all, at(0, 5)).is_empty());
+    // 只在 c 的警戒范围里、不挨着：不打。
+    assert!(skirmish::engaged(&m, &all, at(3, 4)).is_empty());
+    // 挨着 a：只有 a（c 离得远）。
+    assert_eq!(skirmish::engaged(&m, &all, at(2, 2)), vec![0]);
+    // 挨着 c：c 打头。
+    assert_eq!(skirmish::engaged(&m, &all, at(4, 5)), vec![2]);
+    // 挨着 b，又在 c 的警戒范围里：b 打头，c 跟着。
+    assert_eq!(skirmish::engaged(&m, &all, at(7, 2)), vec![1, 2]);
+    // c 没了以后只剩 b。
+    assert_eq!(
+        skirmish::engaged(&m, &[true, true, false], at(7, 2)),
+        vec![1]
+    );
+}
+
+#[test]
+fn walls_and_foes_block_the_way() {
+    let s = game(3);
+    let m = with_groups(&foes_of(&s));
+    assert!(m.check(|_| true).is_empty(), "{:?}", m.check(|_| true));
+    let g = m.grid();
+    let mut sk = Skirmish::new(&s, &m, 0, &party(&s));
+    sk.at = Some(g.idx(0, 5).unwrap());
+    // 去右上角：绕过墙，不穿过站着敌人的格子。
+    let path = skirmish::path_to(&m, &sk, g.idx(8, 0).unwrap()).unwrap();
+    for c in &path {
+        assert_ne!(
+            m.ground(*c as u16),
+            idle_engine::data::skirmish::Ground::Wall
+        );
+        assert!((0..3).all(|k| m.cell(k) != Some(*c as u16)));
+    }
+    // 走不进敌人站的格子。
+    assert_eq!(
+        skirmish::path_to(&m, &sk, m.cell(2).unwrap()),
+        Err(Refused::NoWay)
+    );
+}
+
+#[test]
+fn leaping_matches_walking() {
+    for seed in [3, 11] {
+        let s = game(seed);
+        let m = with_groups(&foes_of(&s));
+        let (tile, _) = wild(&s);
+        let g = m.grid();
+        let mut base = Skirmish::new(&s, &m, tile, &party(&s));
+        skirmish::enter_on(&s, &m, &mut base, 0).unwrap();
+        let w = Walk { state: &s, map: &m };
+        let mut quiet = 0;
+        for target in g.all() {
+            let Ok(path) = skirmish::path_to(&m, &base, target) else {
+                continue;
+            };
+            assert!(walk::leap_agrees(&w, &base, &path, |a, b| a.0 == b.0));
+            quiet += usize::from(walk::Leap::quiet(&w, &base, &path));
+        }
+        assert!(quiet > 10, "一口气算完的路要够多才算验证过（{quiet}）");
+    }
+}
+
+#[test]
+fn a_fight_on_the_way_stops_the_squad_and_wounds_it() {
+    let s = game(5);
+    let m = with_groups(&foes_of(&s));
+    let (tile, _) = wild(&s);
+    let g = m.grid();
+    let mut sk = Skirmish::new(&s, &m, tile, &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    assert!(sk.fights.is_empty(), "门口不挨着谁");
+    // 往右走过 c 旁边：在挨着 c 的那一格停下打 c，没走到终点。
+    let n = skirmish::walk_to_on(&s, &m, &mut sk, g.idx(8, 4).unwrap()).unwrap();
+    let at = sk.at.unwrap();
+    assert_eq!(g.manhattan(at, m.cell(2).unwrap()), 1);
+    assert_ne!(at, g.idx(8, 4).unwrap());
+    assert_eq!(sk.steps as usize, 1 + n);
+    assert_eq!(sk.fights.len(), 1);
+    assert_eq!(sk.fights[0].groups, vec![2]);
+    let won = matches!(sk.end, None | Some(End::Cleared));
+    if won {
+        assert!(!sk.alive[2], "打赢的组没了");
+        assert!(
+            sk.hurt.iter().any(|(_, h)| h.damage > 0 || h.down),
+            "打完有人掉血"
+        );
+        // 没了的组不再挡路：能走到它站过的格子。
+        assert!(skirmish::path_to(&m, &sk, m.cell(2).unwrap()).is_ok());
+    } else {
+        assert_eq!(sk.end, Some(End::Lost));
+        assert_eq!(
+            skirmish::walk_to_on(&s, &m, &mut sk, g.idx(0, 0).unwrap()),
+            Err(Refused::Over)
+        );
+    }
+    assert_eq!(
+        skirmish::parent_secs(&sk),
+        sk.steps as i64 * idle_engine::data::balance().small_map_step_secs
+    );
+}
+
+#[test]
+fn saving_midway_changes_nothing() {
+    let s = game(9);
+    let m = with_groups(&foes_of(&s));
+    let (tile, _) = wild(&s);
+    let g = m.grid();
+    let route = [
+        g.idx(2, 4).unwrap(),
+        g.idx(4, 4).unwrap(),
+        g.idx(8, 2).unwrap(),
+    ];
+    let run = |save_after: Option<usize>| {
+        let mut sk = Skirmish::new(&s, &m, tile, &party(&s));
+        skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+        for (k, &t) in route.iter().enumerate() {
+            let _ = skirmish::walk_to_on(&s, &m, &mut sk, t);
+            if save_after == Some(k) {
+                let text = serde_json::to_string(&sk).unwrap();
+                sk = serde_json::from_str(&text).unwrap();
+            }
+        }
+        sk
+    };
+    let plain = run(None);
+    for k in 0..route.len() {
+        assert_eq!(run(Some(k)), plain);
+    }
+}
+
+#[test]
+fn checks_catch_bad_maps() {
+    let s = game(3);
+    let foes = foes_of(&s);
+    let enemy = |id: &str| idle_engine::data::content().enemies.contains_key(id);
+    assert!(with_groups(&foes).check(enemy).is_empty());
+
+    let mut m = with_groups(&foes);
+    m.rows[5] = ".........".into();
+    m.rows[2] = "..E..#...".into();
+    let e = m.check(enemy);
+    assert!(e.iter().any(|x| x.contains("not on the edge")), "{e:?}");
+
+    let mut m = with_groups(&foes);
+    m.groups[1].at = [5, 0];
+    assert!(m.check(enemy).iter().any(|x| x.contains("floor")));
+
+    let mut m = with_groups(&foes);
+    m.groups[0].foes = vec!["nobody".into()];
+    assert!(m.check(enemy).iter().any(|x| x.contains("no enemy nobody")));
+
+    // 被墙围住、走不到的组。
+    let mut m = with_groups(&foes);
+    m.rows[0] = "....##...".into();
+    m.rows[1] = "...#.#...".into();
+    m.rows[2] = "....##...".into();
+    m.groups[0].at = [4, 1];
+    assert!(m
+        .check(enemy)
+        .iter()
+        .any(|x| x.contains("cannot be reached")));
+}
+
+#[test]
+fn the_small_maps_in_content_check_out() {
+    let c = idle_engine::data::content();
+    for m in &c.skirmishes {
+        assert!(m.check(|id| c.enemies.contains_key(id)).is_empty());
+    }
+}

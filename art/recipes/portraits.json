@@ -11,7 +11,6 @@
     {
       "id": "human-vanguard",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -39,7 +38,6 @@
     {
       "id": "human-medic",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -65,7 +63,6 @@
     {
       "id": "night-marksman",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -93,7 +90,6 @@
     {
       "id": "mist-postman",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -121,7 +117,6 @@
     {
       "id": "crystal-striker",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -165,7 +160,6 @@
     {
       "id": "echo-occultist",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -192,7 +186,6 @@
     {
       "id": "human-technician",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -239,7 +232,6 @@
     {
       "id": "human-sapper",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -264,56 +256,76 @@
     },
     {
       "id": "enemy-lamp-man",
-      "rig": "person",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "offset": -1.5,
+      "zoom": 1.08,
       "parts": [
-        "body-lamp",
-        "outfit-coat"
+        "body-chibi-torso",
+        "head-lantern",
+        "outfit-longcoat",
+        "outfit-highcollar",
+        "outfit-legs2"
       ],
       "slots": {
         "1": "cloth-black",
         "2": "cloth-black",
         "3": "rust",
-        "4": "skin-light",
+        "4": "skin-night",
         "5": "hair-black",
         "6": "glow-amber"
-      },
-      "offset": -2
+      }
     },
     {
       "id": "enemy-patrol-puppet",
-      "rig": "person",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "offset": -1.5,
+      "zoom": 1.08,
       "parts": [
-        "body-clockwork",
-        "face-clockwork",
-        "outfit-coat",
-        "head-peaked-cap"
+        "body-wisp-chibi",
+        "face-one-eye",
+        "gear-rotor"
       ],
       "slots": {
-        "1": "cloth-indigo",
-        "2": "cloth-indigo",
+        "1": "rust",
+        "2": "ink",
         "3": "steel",
         "4": "rust",
         "5": "hair-black",
-        "6": "glow-red"
-      },
-      "offset": -1
+        "6": "glow-amber"
+      }
     },
     {
       "id": "hound-fog",
-      "rig": "beast",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "offset": -1.5,
+      "zoom": 1.08,
       "parts": [
-        "body-hound",
-        "face-hound"
+        "body-pup",
+        "face-pup"
       ],
       "slots": {
-        "1": "fur-grey",
+        "1": "signal-red",
         "2": "ink",
-        "3": "steel",
-        "4": "skin-light",
-        "5": "hair-black",
+        "3": "brass",
+        "4": "fur-grey",
+        "5": "fur-grey",
         "6": "glow-teal"
-      },
-      "yaw": 55
+      }
     },
     {
       "id": "hound-brass",
@@ -335,80 +347,102 @@
     },
     {
       "id": "hound-crystal",
-      "rig": "beast",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "offset": -1.5,
+      "zoom": 1.08,
       "parts": [
-        "body-hound",
-        "face-hound",
-        "head-spikes"
+        "body-pup",
+        "face-pup",
+        "gear-spikes-pup"
       ],
       "slots": {
         "1": "cloth-indigo",
         "2": "ink",
         "3": "skin-crystal",
-        "4": "skin-light",
-        "5": "hair-black",
+        "4": "cloth-indigo",
+        "5": "cloth-indigo",
         "6": "glow-elec"
-      },
-      "yaw": 55
+      }
     },
     {
       "id": "hound-static",
-      "rig": "beast",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "offset": -1.5,
+      "zoom": 1.08,
       "parts": [
-        "body-hound",
-        "face-hound",
-        "head-coil"
+        "body-pup",
+        "face-pup",
+        "gear-coil-pup"
       ],
       "slots": {
-        "1": "steel",
+        "1": "cloth-black",
         "2": "ink",
         "3": "brass",
-        "4": "skin-light",
-        "5": "hair-black",
+        "4": "steel",
+        "5": "steel",
         "6": "glow-elec"
-      },
-      "yaw": 55
+      }
     },
     {
       "id": "wisp-arc",
-      "rig": "orb",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "offset": -1.5,
+      "zoom": 1.08,
       "parts": [
-        "body-wisp",
-        "face-eye",
-        "fx-sparks"
+        "body-wisp-chibi",
+        "face-one-eye"
       ],
       "slots": {
         "1": "steel",
         "2": "ink",
         "3": "brass",
-        "4": "skin-light",
+        "4": "steel",
         "5": "hair-black",
         "6": "glow-elec"
-      },
-      "yaw": 14
+      }
     },
     {
       "id": "wisp-turbulence",
-      "rig": "orb",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "offset": -1.5,
+      "zoom": 1.08,
       "parts": [
-        "body-wisp",
-        "face-eye",
-        "head-crown"
+        "body-wisp-chibi",
+        "face-one-eye",
+        "gear-crown-chibi"
       ],
       "slots": {
         "1": "skin-echo",
         "2": "ink",
         "3": "brass",
-        "4": "skin-light",
+        "4": "skin-echo",
         "5": "hair-black",
         "6": "glow-red"
-      },
-      "yaw": 14
+      }
     },
     {
       "id": "mist-walker",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -434,7 +468,6 @@
     {
       "id": "glass-gardener",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -460,7 +493,6 @@
     {
       "id": "fog-man",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,
@@ -487,7 +519,6 @@
     {
       "id": "operator",
       "rig": "doll",
-      "steps": 3,
       "ink": "ink-warm",
       "ambient": 0.34,
       "key": 0.72,

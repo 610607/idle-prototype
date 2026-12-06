@@ -3,7 +3,9 @@
 // stands on a plain block drawn in code (iso.ts `stand`), with its 16px icon on it.
 import { memo } from 'react';
 import { BoardIcon } from '../icons';
+import type { TileView } from '../types';
 import { artFor, diamond, opaqueAt, stand, SX, SY } from './iso';
+import { enemyBust } from './Portrait';
 
 /** A picture at whole map pixels. */
 export const Px = memo(function Px({ url, x, y, w, h, opacity }: { url: string; x: number; y: number; w: number; h: number; opacity?: number }) {
@@ -26,6 +28,9 @@ export function Diamond({ cx, cy, cut, color, opacity, className }: { cx: number
  *  the same list (`pieceHit`): what is drawn is what is hit, nothing more (docs/design-v2-ui.md 第十三节). */
 export type Sprite = { url: string; x: number; y: number; w: number; h: number } | { icon: string; x: number; y: number; size: number };
 
+/** Where a piece's foot (the bottom of its plinth) sits below its tile's centre. */
+export const PIECE_FOOT = 6;
+
 export type PieceKind = 'building' | 'enemy' | 'mark';
 
 export function pieceSprites(kind: PieceKind, icon: string, bust?: string): Sprite[] {
@@ -40,12 +45,14 @@ export function pieceSprites(kind: PieceKind, icon: string, bust?: string): Spri
     const s = stand('block');
     return [...(s ? [{ url: s.url, x: -s.w / 2, y: 6 - s.h, w: s.w, h: s.h }] : []), { icon, x: 0, y: -15, size: 12 }];
   }
+  // an enemy with its runtime piece (art/recipes/board-busts.json): a bust with its plinth drawn
+  // in, its foot where the plain plinth's foot is; the same form as a squad's piece (Fight.tsx)
+  const native = kind === 'enemy' && bust && artFor(bust);
+  if (native) return [{ url: native.url, x: -native.w / 2, y: PIECE_FOOT - native.h, w: native.w, h: native.h }];
   const s = stand('plinth');
   const plinth: Sprite[] = s ? [{ url: s.url, x: -s.w / 2, y: -5, w: s.w, h: s.h }] : [];
-  // an enemy: one step smaller than a building on a compact plinth; a marker: its icon
+  // an enemy without its piece yet: one step smaller than a building on a compact plinth; a marker: its icon
   if (kind === 'enemy') {
-    const native = bust && artFor(bust);
-    if (native) return [...plinth, { url: native.url, x: -native.w / 2, y: 2 - native.h, w: native.w, h: native.h }];
     if (a) {
       const [w, h] = [Math.round(a.w * 0.46), Math.round(a.h * 0.46)];
       return [...plinth, { url: a.url, x: -w / 2, y: 2 - h, w, h }];
@@ -101,5 +108,66 @@ export function MarkPiece({ icon, cx, cy, color, accent }: { icon: string; cx: n
     <g>
       <Sprites list={pieceSprites('mark', icon)} cx={cx} cy={cy} color={color} accent={accent} />
     </g>
+  );
+}
+
+/** A tile not yet seen (a barrier shows anyway). */
+export const hiddenTile = (x: TileView) => !x.revealed && x.terrain !== 'barrier';
+
+/** What stands on a tile, by what the tile is. */
+export type Piece = { kind: 'building' | 'enemy' | 'mark'; icon: string; bust?: string } | null;
+export function tilePiece(x: TileView): Piece {
+  if (hiddenTile(x)) return null;
+  switch (x.terrain) {
+    case 'hq':
+      return { kind: 'building', icon: 'tile-hq' };
+    case 'rift':
+      return { kind: 'mark', icon: x.rift ? `rift-${x.rift.kind}` : 'tile-rift' };
+    case 'special':
+      return { kind: 'mark', icon: x.special ? `sp-${x.special}` : 'unknown' };
+    case 'city':
+      if (x.owned) {
+        if (x.usage_state === 'housing') return { kind: 'building', icon: 'housing' };
+        return x.usage_ref ? { kind: 'building', icon: x.usage_ref.icon ?? 'unknown' } : null;
+      }
+      const enemy = x.enemies[0]?.[0];
+      return enemy?.ref.icon ? { kind: 'enemy', icon: enemy.ref.icon, bust: enemyBust(enemy.ref.id) } : null;
+    default:
+      return null;
+  }
+}
+
+/** The pieces standing in front of a figure whose foot is at (x, y) and that would cover part of it
+ *  (a squad walking the board is drawn over the board, Fight.tsx): their sprites, to mask it with. */
+export function frontSprites(tiles: TileView[], center: (i: number) => [number, number], x: number, y: number, skip: Set<number>): { cx: number; cy: number; list: Sprite[] }[] {
+  const out: { cx: number; cy: number; list: Sprite[] }[] = [];
+  for (const t of tiles) {
+    if (skip.has(t.i)) continue;
+    const [cx, cy] = center(t.i);
+    if (cy <= y || cy - y > 2 * SY + 8 || Math.abs(cx - x) >= SX) continue;
+    const p = tilePiece(t);
+    if (!p || p.kind === 'mark') continue;
+    out.push({ cx, cy, list: pieceSprites(p.kind, p.icon, p.bust) });
+  }
+  return out;
+}
+
+/** A piece's sprites painted solid black, for a mask (what is drawn black there is cut away). */
+export function MaskSprites({ list, cx, cy }: { list: Sprite[]; cx: number; cy: number }) {
+  return (
+    <g filter="url(#piece-black)">
+      <Sprites list={list} cx={cx} cy={cy} color="#000" accent="#000" />
+    </g>
+  );
+}
+
+/** The filter MaskSprites uses: keeps the alpha, colour to black. Put once in the board's svg. */
+export function MaskDefs() {
+  return (
+    <defs>
+      <filter id="piece-black" x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+        <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+      </filter>
+    </defs>
   );
 }

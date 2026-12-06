@@ -19,8 +19,7 @@
 use crate::data::defs::cat;
 use crate::data::{balance, content, hooks, Row, Tag};
 use crate::kernel::entity::{
-    Container, ContainerId, Entity, EntityId, Place, Shape, Store, DISTRICT_BASE, FACTION_BASE,
-    HIGH, TILE_BASE,
+    self, Container, ContainerId, Entity, EntityId, Place, Shape, Store, HIGH,
 };
 use crate::kernel::geom::Grid;
 use crate::mech::state::{Candidate, Cycle, District, Mark, Operative, Spot, Squad, State, Tile};
@@ -87,6 +86,15 @@ pub const SHELF: ContainerId = ContainerId(3);
 /// exactly the items.)
 pub const DEPOT: ContainerId = ContainerId(4);
 /// The player's faction: it holds the doctrines and the territory.
+/// This game's numbers for its own kinds of thing, each a band of the entity store
+/// ([`entity::band`]; [`HIGH`] starts the last one). Board tiles are numbered
+/// `TILE_BASE + board index`, so number order is board order.
+pub const TILE_BASE: u32 = entity::band(1);
+/// Districts are numbered `DISTRICT_BASE + district index`.
+pub const DISTRICT_BASE: u32 = entity::band(2);
+/// Factions are numbered from here (one today: the player's).
+pub const FACTION_BASE: u32 = entity::band(2) + entity::band(1);
+
 pub const FACTION: EntityId = EntityId(FACTION_BASE);
 /// The territory: the faction's districts (each holds its tiles, role `ZONE`). Whether a tile is
 /// ours is a mark on the tile (`Mark::OWNED`), not where it stands.
