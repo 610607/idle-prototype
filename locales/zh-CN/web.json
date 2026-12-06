@@ -782,6 +782,7 @@
   "tile.panel.warden": "控制度 {n}",
   "tile.panel.close": "收起",
   "app.res.land": "领地格数",
+  "app.res.land_short": "领地",
   "shell.res.all": "全部资源",
   "shell.res.more": "另有 {n} 种，点开看全部",
   "shell.res.have_cap": "{have}/{cap}",

@@ -65,6 +65,7 @@ export function Pills() {
       node: (
         <Gauge value={land} res="land" className="res-item land" title={t('app.res.land')}>
           <Icon id="garrison" />
+          <span className="res-name" data-audit-skip>{t('app.res.land_short')}</span>
           <span className="num">{land}</span>
         </Gauge>
       ),
@@ -74,6 +75,8 @@ export function Pills() {
       node: (
         <Gauge value={have} res={k} className={'res-item' + (have >= cap ? ' bad' : '')} title={have >= cap ? t('app.res.full', { name: resName(k), cap }) : resName(k)}>
           <Icon id={resIcon(k)} />
+          {/* 图标旁带上名字（12-06 试玩：四个图标认不出是什么）。只是图标的标签：整条点开是带词条的全部资源，所以不算裸写的词条 */}
+          <span className="res-name" data-audit-skip>{resName(k)}</span>
           <span className="num">{have}</span>
           {view.income[i] ? <span className="rate">{fmtIncome(view, view.income[i]!)}</span> : null}
         </Gauge>
@@ -1034,7 +1037,7 @@ export function TaskFlash() {
 /** 顶栏第二行的目标键：环是下一个解锁的进度；点开是目标、提示和下一个解锁。 */
 function GoalKey() {
   const { view } = useCtx();
-  const { unseen } = useNews();
+  const { unseen, flash } = useNews();
   const [open, setOpen] = useState(false);
   const key = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -1074,6 +1077,31 @@ function GoalKey() {
           <Icon id="report" size={16} />
         )}
       </button>
+      {/* 目标收在环里以后也留一行短字（12-06 试玩：收起后找不回来）；打输过就先写出路。点它和点环一样。
+          新目标正在顶栏下面整段亮着时不重复。 */}
+      {goal && !flash ? (
+        <button
+          type="button"
+          className="pill goal-peek"
+          data-goal-peek
+          onClick={() => {
+            setOpen(!open);
+            setNews({ flash: false, unseen: false });
+          }}
+          aria-expanded={open}
+          title={label}
+        >
+          <span className="ellipsis">
+            {goal.why?.fix ? (
+              <>
+                <b>{t('shell.goal.fix')}</b> <Said text={goal.why.fix} segs={goal.why.fix_segs} />
+              </>
+            ) : (
+              <Said text={goal.text} segs={goal.text_segs} />
+            )}
+          </span>
+        </button>
+      ) : null}
       {open ? (
         <div ref={pop} className="menu-pop task-pop" data-layer="popover">
           <TaskCard />
