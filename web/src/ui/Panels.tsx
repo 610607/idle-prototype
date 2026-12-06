@@ -810,16 +810,28 @@ export function DistrictsPanel() {
   );
 }
 
+/** 出门（界面结构 N1，#335）：敌袭预报和任务板；远征解锁后加远征整备。 */
+export function OutPanel() {
+  const { view } = useCtx();
+  return (
+    <>
+      {view.threat && view.phase === 'active' ? <TideStrip /> : null}
+      <HomeErrands />
+    </>
+  );
+}
+
 export function HQPanel() {
   const { view, run } = useCtx();
   const g = useGlossary();
   const org = view.org;
-  // 总部只留研究、部门、组织、规章、接下来能解锁（docs/design-v2-ui.md 十四）；特殊人物去了队伍·招募，
-  // 封存和军械去了队伍·装备，见习任务去了挂机下拉，本轮信息、记录、存档去了 ⋯ 菜单。
+  // 营造·部门：部门、接下来能解锁、组织、规章（界面结构 N1，#335；原来的总部页）。特殊人物在队伍·招募，
+  // 封存和军械在队伍·装备，见习任务在挂机下拉，本轮信息、记录、存档在 ⋯ 菜单，任务板在出门。
+  // 敌袭预报：有出门页时在出门页最上面（出门的人不守家），没有时在这里。
+  const out = view.phase === 'active' && !!view.missions && shows(view, 'missions');
   return (
     <>
-      <HomeErrands />
-      {view.threat && view.phase === 'active' ? <TideStrip /> : null}
+      {view.threat && view.phase === 'active' && !out ? <TideStrip /> : null}
       {view.phase === 'active' ? (
         <>
           <Departments />
