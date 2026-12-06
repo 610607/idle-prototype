@@ -156,7 +156,19 @@ fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
         let hurt = |sk: &idle_engine::mech::skirmish::Skirmish| {
             sk.hurt.iter().any(|(_, h)| h.damage >= gain && !h.down)
         };
-        while heal && g > 0 && hurt(e.state.cycle.errand.as_ref().unwrap().skirmish.as_ref().unwrap()) {
+        while heal
+            && g > 0
+            && hurt(
+                e.state
+                    .cycle
+                    .errand
+                    .as_ref()
+                    .unwrap()
+                    .skirmish
+                    .as_ref()
+                    .unwrap(),
+            )
+        {
             if e.command(&Command::MissionHeal { op: None }).is_err() {
                 break;
             }
