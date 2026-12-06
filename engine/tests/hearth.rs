@@ -567,3 +567,70 @@ fn later_logins_add_one_thing_each() {
         assert!(fired(&e, "rift_gate"), "seed {seed}");
     }
 }
+
+/// 小地图“自动打完”两仗之间也喝带进来的血瓶：西南 G9 一个人带三瓶自动打完能清；伤不到半瓶不让喝
+/// （12-06 第二轮试玩：自动打完不喝、三瓶一口气喝光，都卡死在 G9）。
+#[test]
+fn auto_sweep_drinks_between_fights() {
+    for seed in 0..4 {
+        let mut e = hearth(seed);
+        sortie(&mut e, at("G8"));
+        claim(&mut e, at("G8"));
+        rest(&mut e);
+        let g9 = at("G9");
+        let carry = idle_engine::data::balance().potion_carry as u32;
+        e.command(&Command::Sweep {
+            squad: squad(&e),
+            tile: g9,
+            potions: carry,
+        })
+        .unwrap();
+        e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+        // 满血时喝不了。
+        assert!(e.command(&Command::MissionHeal { op: None }).is_err());
+        e.command(&Command::MissionFight).unwrap();
+        assert!(
+            e.state.cycle.is_claimable(g9),
+            "seed {seed}: auto clears G9"
+        );
+    }
+}
+
+/// 头一回占下一格在里面翻出废材（Fable 的“占格掉战利品”）：第一坐里废材有个来路，不只出不进。
+#[test]
+fn a_first_claim_turns_up_scrap() {
+    let mut e = hearth(1);
+    sortie(&mut e, at("G8"));
+    let g8 = at("G8");
+    let mut t = e.state.time;
+    loop {
+        let price = idle_engine::mech::cost::claim_price_at(&e.state, g8);
+        if e.state.cycle.resources.covers(&price) {
+            break;
+        }
+        t += 5;
+        e.advance(t);
+    }
+    let price = idle_engine::mech::cost::claim_price_at(&e.state, g8);
+    let before = e.state.cycle.resources.clone();
+    e.command(&Command::Claim {
+        tile: g8,
+        garrison: None,
+    })
+    .unwrap();
+    let loot = idle_engine::data::content()
+        .map("hearth")
+        .unwrap()
+        .claim_loot
+        .clone();
+    assert!(!loot.is_zero(), "hearth has claim loot");
+    let mut want = before.clone();
+    want.sub(&price);
+    want.add(&loot);
+    // 占 G8 还会触发编排送血瓶，只对废材这一项。
+    assert_eq!(
+        e.state.cycle.resources[idle_engine::data::res::Res::get("scrap")],
+        want[idle_engine::data::res::Res::get("scrap")],
+        "price paid, loot gained"
+    );
+}

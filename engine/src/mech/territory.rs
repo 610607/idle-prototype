@@ -182,6 +182,20 @@ pub fn claim(state: &mut GameState, tile: u16) -> ActResult {
         _ => txt!("event.claimed.city", tile = label, n = natives),
     };
     state.event(EventKind::Claimed, text, Some(tile), None, None);
+    if first {
+        let loot = state
+            .cycle
+            .map
+            .as_deref()
+            .and_then(|m| content().map(m))
+            .map(|m| m.claim_loot.clone())
+            .unwrap_or_default();
+        if !loot.is_zero() {
+            state.gain(&loot);
+            let text = loot.args(txt!("event.claim_loot", tile = board::mention(tile)));
+            state.event(EventKind::Info, text, Some(tile), None, None);
+        }
+    }
     world::reveal_frontier(&mut state.cycle);
     check_contiguity(state);
     // A new ring brings its doctrines into the research pool.

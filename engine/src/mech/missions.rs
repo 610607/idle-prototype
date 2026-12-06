@@ -238,6 +238,12 @@ pub fn drink(state: &mut GameState, op: Option<u32>) -> ActResult {
         }
     }
     who.retain(|w| w.2 > 0 && !w.3 && op.is_none_or(|o| o == w.0));
+    // 伤不到半瓶就不让喝：一下点几次会把瓶子白白喝掉（12-06 试玩：送来的三瓶一口气喝光）。
+    let heal = crate::data::balance().potion_heal.max(1);
+    if !who.is_empty() && who.iter().all(|w| w.2 * 2 < heal) {
+        return Err(t!("err.potion_little"));
+    }
+    who.retain(|w| w.2 * 2 >= heal);
     who.sort_by_key(|&(id, max, missing, _)| {
         (
             std::cmp::Reverse(missing as i64 * 10_000 / max.max(1) as i64),
@@ -247,7 +253,6 @@ pub fn drink(state: &mut GameState, op: Option<u32>) -> ActResult {
     let Some(&(id, _, missing, _)) = who.first() else {
         return Err(t!("err.heal.full"));
     };
-    let heal = crate::data::balance().potion_heal.max(1);
     let sk = state
         .cycle
         .errand
@@ -331,6 +336,24 @@ fn auto(state: &mut GameState) -> ActResult {
         } else if sk.at.is_none() {
             enter(state, 0)?;
         } else {
+            // 两仗之间先把带进来的血瓶喝上：伤满一瓶的人，剩血占比最少的先喝（12-06 试玩：自动打完不喝，
+            // 一个人连打必倒）。
+            let heal = crate::data::balance().potion_heal.max(1);
+            while let Some(sk) = skirmish(state) {
+                let mut who = party_health(state, sk);
+                who.retain(|w| !w.3 && w.2 >= heal);
+                who.sort_by_key(|&(id, max, missing, _)| {
+                    (
+                        std::cmp::Reverse(missing as i64 * 10_000 / max.max(1) as i64),
+                        id,
+                    )
+                });
+                let Some(&(id, ..)) = who.first() else { break };
+                if sk.potions == 0 || drink(state, Some(id)).is_err() {
+                    break;
+                }
+            }
+            let Some(sk) = skirmish(state) else { break };
             match sk.def().and_then(|map| skirmish::nearest(map, sk)) {
                 Some((_, cell)) => walk(state, cell)?,
                 None => leave(state)?,

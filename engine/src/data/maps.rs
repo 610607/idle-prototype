@@ -222,6 +222,10 @@ pub struct MapDef {
     /// `balance.json`'s `med_line_reserve`: a map with a small medicine stock wants a small one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub med_reserve: Option<i64>,
+    /// 头一回占下一格时在里面翻出来的东西（`mech::territory::claim`）：建筑放到后面的家开局，第一坐
+    /// 里废材要有个来路（#267，Fable 的“占格掉战利品”）。事件文字按资源 id 取参数（`{scrap}`）。
+    #[serde(default, skip_serializing_if = "super::Resources::is_zero")]
+    pub claim_loot: super::Resources,
     /// The first research draw of a game on this map offers exactly these doctrines (those not
     /// held yet), in place of a random three (`mech::doctrine`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
