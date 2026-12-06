@@ -9,7 +9,7 @@ export type Tag = string;
 export type Resources = Record<string, number | undefined>;
 
 /** What a rule needs one particular resource for (engine `data::ResRole`). */
-export type ResRole = 'currency' | 'research' | 'healing' | 'rift';
+export type ResRole = 'currency' | 'research' | 'healing' | 'rift' | 'potion';
 
 // ---------------------------------------------------------------- 引用契约（docs/ref-contract.md）
 
@@ -1480,6 +1480,10 @@ export interface BoardSize {
 
 export interface Balance {
   board: BoardSize;
+  /** 血瓶：做一瓶花的药品、喝一瓶回的血、进小地图默认带几瓶（#288）。 */
+  potion_medicine: number;
+  potion_heal: number;
+  potion_carry: number;
   surge_interval: number;
   tide_horizon: number;
   trust_policy: number;
@@ -1568,14 +1572,16 @@ export type Command =
   /** 点收信箱里的一件（#260）。 */
   | { cmd: 'claim_parcel'; parcel: number }
   /** 从任务板出发（#259）：闲着的人、仓库里装备的实体编号。 */
-  | { cmd: 'start_mission'; mission: string; people: number[]; items: number[] }
+  | { cmd: 'start_mission'; mission: string; people: number[]; items: number[]; potions?: number }
   /** 自动打完正在做的任务（有小地图就一路走向最近的一组）。 */
   | { cmd: 'mission_fight' }
   /** 任务的小地图（#288）：从第几个入口进门、走到一格、撤出。 */
   | { cmd: 'mission_enter'; entrance: number }
   | { cmd: 'mission_walk'; cell: number }
   | { cmd: 'mission_leave' }
-  | { cmd: 'sweep'; squad: number; tile: number };
+  | { cmd: 'sweep'; squad: number; tile: number; potions?: number }
+  | { cmd: 'brew'; n: number }
+  | { cmd: 'mission_heal'; op?: number };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
@@ -1602,7 +1608,9 @@ export interface SkirmishView {
     foes: Ref[];
     approach?: { cell: number; label: string; steps: number };
   }[];
-  party: { name: string; class: string; hp: number; max: number; down: boolean }[];
+  party: { name: string; class: string; hp: number; max: number; down: boolean; id: number }[];
+  /** 带进来还没喝的血瓶（`mission_heal`，一瓶回 `balance.potion_heal`，倒下的人喝不了）。 */
+  potions: number;
   last_fight?: { label: string; step: number; groups: number; won: boolean };
 }
 
@@ -1619,6 +1627,8 @@ export interface MissionView {
   secs: number;
   reward: Resources;
   rescue: Ref[];
+  /** 有小地图（能带血瓶进去）。 */
+  small_map: boolean;
   waves: Ref[][];
 }
 

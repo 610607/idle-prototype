@@ -248,6 +248,9 @@ pub enum Command {
         people: Vec<u32>,
         #[serde(default)]
         items: Vec<u32>,
+        /// 带几瓶血瓶进小地图（从家里的库存扣，#288）。
+        #[serde(default, skip_serializing_if = "is_zero")]
+        potions: u32,
     },
     /// 自动打完正在做的任务：有小地图就从第一个入口进门、一直走向最近的一组，直到打完、打输或
     /// 走不到（撤出）；没有小地图的任务一次打完整趟。
@@ -269,7 +272,24 @@ pub enum Command {
     Sweep {
         squad: u32,
         tile: u16,
+        /// 带几瓶血瓶进去（从家里的库存扣）。
+        #[serde(default, skip_serializing_if = "is_zero")]
+        potions: u32,
     },
+    /// 用家里的医疗资源做 `n` 瓶血瓶（每瓶 `balance.json` 的 `potion_medicine`，#288）。
+    Brew {
+        n: u32,
+    },
+    /// 小地图里两仗之间喝一瓶带进来的血瓶：`op` 给这个人喝，不写就给还站着、伤最重的。回
+    /// `potion_heal` 的血，不花步数；倒下的人喝不了。
+    MissionHeal {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        op: Option<u32>,
+    },
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 impl Command {
@@ -292,7 +312,10 @@ impl Command {
             Command::MissionFight
             | Command::MissionEnter { .. }
             | Command::MissionWalk { .. }
-            | Command::MissionLeave => None,
+            | Command::MissionLeave
+            | Command::MissionHeal { .. } => None,
+            // 做血瓶开局就能做（开局送的、自己做的血瓶带进小地图）。
+            Command::Brew { .. } => None,
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the
             // hard fight (docs/unlocks.md). Calling a squad home is always possible. 进一格的小地图
             // 清剿（#288）也是派一支小队出门，跟着它。
