@@ -33,6 +33,8 @@
 
 **暂停、任务和信箱**（#257、#260，骨架第 2 步，`mech::errand`）。每张图有三种推进状态 `Cycle::mode`：运行（图内时间跟墙钟走）、暂停、逐步（玩家在这张图的小地图里）。暂停和逐步时 `sim::advance` 把这段墙钟按“跳过”算（和离线封顶同一个办法，等着的倒计时一起挪）；逐步时小地图每走一步调 `errand::step`，`sim::step_map` 让这张图推进 `small_map_step_secs`（30 秒）而墙钟不动（先推到墙钟后 30 秒，再按负的跳过挪回来）。任务出发（`errand::depart`）把人和随身装备放进一个“不在家”的容器（`query::role::ASIDE`），人从花名册拿掉，家里的规则看不见他们；结束（`errand::finish`）时那个容器原样成为家信箱（`GameState::mailbox`）里的一件，带回的资源记在这一件上；点收（`Command::ClaimParcel`）才回花名册、进仓库、入账本。小地图本身怎么走、怎么打归小地图战斗（#288），它调 `step` 和 `finish`。`tests/errand.rs`。
 
+**家**（#263，骨架第 3 步）。家是 `maps.json` 里 `home: true` 的一张固定地图（`start.json` 的 `home_map`），一直玩下去、只增不减：收束、带走一人、离开这张图都拒绝（`Cycle::is_home`），也不写 `ending`。现在的家是旧教学关的 7×7 外面加一圈（9×9），编排用 `follows: "tutorial"` 照抄教学关的四章（文字也用教学关的 key），只把打下核心那一拍换成家自己的：不开收束，外圈露出来。来潮读不读库存是地图设定（`MapDef::threat_reads_stock`），编排可以用 `give.threat_reads_stock` 切一次（记在 `Cycle::threat_reads_stock`），以后解锁远征时家切到“只打产出”就走这里。`tests/home.rs`；家开局逐拍和教学关相同由 `evalkit` 的 `the_home_opening_walks_like_the_tutorial` 拦。
+
 ## 三样基本的东西
 
 **实体**（`kernel::entity`）。局面里每个东西都是一张实体表里的一行：编号、定义 id、所在位置、状态。队员、候选人、小队、格子、街区、建筑、装备、学说都是。引擎层不知道它们是什么；状态的类型由游戏层给（`mech::state::State`，按接口分块：队员数据 `persona`、可出战 `fighter`、小队 `squad`、地块 `ground` 等）。

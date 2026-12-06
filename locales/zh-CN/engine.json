@@ -358,6 +358,7 @@
   "unlock.cond.other": "达成条件",
   "view.pending.claim_quiet": "{tile} 可占领",
   "err.map_not_done": "这一章还没打完，现在走不了",
+  "err.home_stays": "家一直在，不收束、不带人走、也不离开",
   "err.scene.none": "没有叫 {name} 的场景",
   "err.scene.bad": "场景读不懂：{err}",
   "err.scene.not_object": "场景要写成一个 JSON 对象",

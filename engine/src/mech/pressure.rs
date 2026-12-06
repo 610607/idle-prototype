@@ -47,9 +47,12 @@ fn threat_with(state: &GameState, stock: bool) -> i64 {
     (score - state.cycle.core_cut as i64).max(0)
 }
 
-/// 这张地图上，库存算不算进来潮的威胁：地图自己说了算（`MapDef::threat_reads_stock`），
-/// 没说的看 `balance.json` 的 `threat_reads_stock`。
+/// 这张地图上，库存算不算进来潮的威胁：编排切过的（`Cycle::threat_reads_stock`）为准，没切过
+/// 地图自己说了算（`MapDef::threat_reads_stock`），没说的看 `balance.json` 的 `threat_reads_stock`。
 pub fn reads_stock(cy: &Cycle) -> bool {
+    if let Some(x) = cy.threat_reads_stock {
+        return x;
+    }
     cy.map
         .as_deref()
         .and_then(|m| crate::data::content().map(m))

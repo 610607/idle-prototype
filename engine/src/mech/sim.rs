@@ -80,6 +80,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         script: None,
         mode: MapMode::Running,
         errand: None,
+        threat_reads_stock: None,
     }
 }
 
@@ -345,6 +346,9 @@ pub fn leave_map(state: &mut GameState) -> Result<(), String> {
     if state.cycle.phase != Phase::Active {
         return Err(t!("err.cycle_not_started"));
     }
+    if state.cycle.is_home() {
+        return Err(t!("err.home_stays"));
+    }
     if crate::mech::script::ended(state).is_none() {
         return Err(t!("err.map_not_done"));
     }
@@ -364,6 +368,10 @@ pub fn leave_map(state: &mut GameState) -> Result<(), String> {
 pub fn collapse(state: &mut GameState) -> Result<(), String> {
     if state.cycle.phase != Phase::Active {
         return Err(t!("err.cycle_not_started"));
+    }
+    // 家只增不减（#263）：不收束。
+    if state.cycle.is_home() {
+        return Err(t!("err.home_stays"));
     }
     let r = cycle_results(state);
     state.org.exp += r.total;

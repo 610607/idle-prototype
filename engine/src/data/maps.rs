@@ -223,8 +223,24 @@ pub struct MapDef {
     /// organisation keeps the record and the player may leave for a formal run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ending: Option<Ending>,
+    /// 家（#263，家与远征骨架第 3 步）：一张一直玩下去的大地图，只增不减。没有收束、带走一人、
+    /// 离开这张图，也不写 `ending`。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub home: bool,
+    /// 编排照哪张图的走（`maps.json` 里另一张图的 id）：载入时先抄那张图的编排（文字也用那张图
+    /// 的），这张图自己写的同 id 条目替换它，其余的接在后面（`super::parse_maps`）。家开局照搬
+    /// 旧教学关的四章就是这样接的。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<String>,
     #[serde(skip)]
     pub name: String,
+}
+
+impl ScriptEntry {
+    /// 这一条的文字在哪张图的 key 下：抄来的用来源图的，自己的用 `map`。
+    pub fn text_map<'a>(&'a self, map: &'a str) -> &'a str {
+        self.text_of.as_deref().unwrap_or(map)
+    }
 }
 
 fn yes() -> bool {
@@ -238,6 +254,9 @@ fn yes() -> bool {
 pub struct ScriptEntry {
     pub id: String,
     pub when: super::unlocks::Condition,
+    /// 抄来的条目（`MapDef::follows`）：文字用这张图的 key。载入时填，不写在数据里。
+    #[serde(skip)]
+    pub text_of: Option<String>,
     /// An earlier entry that must have fired first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<String>,
@@ -384,6 +403,10 @@ pub struct Gift {
     /// `secs` later, until one is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tide: Option<GiftTide>,
+    /// 从这一刻起这张图的来潮读不读库存（`mech::pressure::reads_stock`，#263）：在地图设定
+    /// （`MapDef::threat_reads_stock`）之上改一次，以后解锁远征时家切到“只打产出”就是这样切的。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threat_reads_stock: Option<bool>,
 }
 
 /// A scripted 来潮: on `tile`, `secs` after the entry fires.
@@ -649,13 +672,13 @@ impl MapDef {
                 }
             }
             if e.hint {
-                let key = hint_key(&self.id, &e.id);
+                let key = hint_key(e.text_map(&self.id), &e.id);
                 if !crate::l10n::has(&key) {
                     errs.push(format!("{at}: no text {key}"));
                 }
             }
             if let Some(g) = &e.goal {
-                let key = goal_key(&self.id, &e.id);
+                let key = goal_key(e.text_map(&self.id), &e.id);
                 if !crate::l10n::has(&key) {
                     errs.push(format!("{at}: no text {key}"));
                 }
@@ -667,6 +690,14 @@ impl MapDef {
                 if g.stall_secs.is_some_and(|x| x < 1) {
                     errs.push(format!("{at}: goal stall_secs must be positive"));
                 }
+            }
+        }
+        if self.home && self.ending.is_some() {
+            errs.push(format!("{ctx}: a home map has no ending"));
+        }
+        if let Some(f) = &self.follows {
+            if c.map(f).is_none() {
+                errs.push(format!("{ctx}: follows unknown map {f}"));
             }
         }
         if let Some(end) = &self.ending {

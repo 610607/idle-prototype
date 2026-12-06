@@ -4,6 +4,7 @@
   "fallback_class": "vanguard",
   "profile": "default",
   "tutorial_map": "tutorial",
+  "home_map": "home",
   "hq_guard": "hq_guard",
   "militia_unit": "militia"
 }

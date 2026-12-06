@@ -115,6 +115,7 @@
   "event.hint.tutorial.heart_stop": "甲队停在{enemy.refraction_heart.name}前。看战报的诊断：{tag.shield.name}没人处理；预演里写着它的独有规则：每回合重新结盾，盾破时自己挂满{tag.shock.name}。两条路：研究送来一组三选一（{doctrine.overclock.name}），或者在{facility.workshop.name}用{res.parts.name|delta.res.parts}造一件{equip.shield_breaker.name}。让{facility.watchtower.name}顶替{class.marksman.short}：塔开打给核心挂{tag.mark.name}，盾一破碰出{reaction.lock_on.name}。",
   "event.hint.tutorial.heart_tool": "让带{equip.shield_breaker.name}的人最先出手：他先把盾敲开，剩下的人趁{enemy.refraction_heart.name}挂满{tag.shock.name}，把伤害灌进去。",
   "event.hint.tutorial.heart_won": "{enemy.refraction_heart.name}碎了。城里的建筑、路上的标签、仗里的反应，原来是同一张表：整张表摊在章末。标好带走的人、封存一件装备，再收束。",
+  "event.hint.home.heart_won": "{enemy.refraction_heart.name}碎了。城里的建筑、路上的标签、仗里的反应，原来是同一张表。核心一碎，外面一圈也露了出来：家还能往外长。",
   "event.layout.auto": "{district}自动摆放：挪了 {n} 座建筑",
   "event.layout.auto_same": "{district}自动摆放：已经是最好的摆法，没有挪动"
 }

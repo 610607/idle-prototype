@@ -1050,14 +1050,25 @@ pub fn play_squatting(seed: u64, think: i64, limit: i64) -> Walk {
     play_with(seed, think, limit, T0, walk).0
 }
 
+/// [`play`] on fixed map `map` (the home map plays the tutorial's script: `MapDef::follows`).
+pub fn play_on(map: &str, seed: u64, think: i64, limit: i64) -> (Walk, Engine) {
+    play_map(map, seed, think, limit, T0, Walk::default())
+}
+
 fn play_with(seed: u64, think: i64, limit: i64, start: i64, walk: Walk) -> (Walk, Engine) {
-    let mut e = Engine::new_map(
-        seed,
-        start,
-        DEVICE,
-        &idle_engine::data::start::start().tutorial_map,
-    )
-    .expect("tutorial map");
+    let map = &idle_engine::data::start::start().tutorial_map;
+    play_map(map, seed, think, limit, start, walk)
+}
+
+fn play_map(
+    map: &str,
+    seed: u64,
+    think: i64,
+    limit: i64,
+    start: i64,
+    walk: Walk,
+) -> (Walk, Engine) {
+    let mut e = Engine::new_map(seed, start, DEVICE, map).expect("fixed map");
     e.state.trace = Some(Vec::new());
     let mut walk = Walk {
         lowest_hp_pct: 100,
@@ -1593,6 +1604,25 @@ const STANDARD_DOC: &str = "Standard walkthrough of tutorial chapter one (docs/b
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 家开局（#263）照教学关的四章走：同一种子、同一走法，每一拍落在同一秒、下同样多的命令；
+    /// 外面一圈到打下核心才露出来，家里不能收束。
+    #[test]
+    fn the_home_opening_walks_like_the_tutorial() {
+        let start = idle_engine::data::start::start();
+        let (a, _) = play_on(&start.tutorial_map, 0, 1, 1800);
+        let (b, e) = play_on(&start.home_map, 0, 1, 1800);
+        assert!(b.at.contains_key(END), "{b:?}");
+        assert_eq!(a.at, b.at);
+        assert_eq!(a.commands, b.commands);
+        assert_eq!(a.fights, b.fights);
+        assert!(e.state.cycle.is_home());
+        let ring = parse_label("D4").unwrap();
+        assert!(e.state.cycle.tile(ring).revealed(), "打下核心，外圈露出来");
+        let mut e = e;
+        assert!(e.command(&Command::Collapse).is_err(), "家不收束");
+        assert!(e.command(&Command::LeaveMap).is_err(), "家不离开");
+    }
 
     /// The walkthrough reaches the gate win, in order, within bounds; the lone vanguard cannot
     /// win the gate.

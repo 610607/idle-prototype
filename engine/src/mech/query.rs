@@ -376,6 +376,14 @@ fn plot_tags(former: Option<&str>) -> Vec<String> {
 }
 
 impl Cycle {
+    /// 这一局在家（`MapDef::home`，#263）：只增不减，没有收束、带走、离开。
+    pub fn is_home(&self) -> bool {
+        self.map
+            .as_deref()
+            .and_then(|m| content().map(m))
+            .is_some_and(|m| m.home)
+    }
+
     // ---- tiles ----
 
     /// The tile at board index `i` (panics off the board, or before a map is chosen).

@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 56;
+pub const SAVE_VERSION: u32 = 57;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1009,6 +1009,9 @@ pub struct Cycle {
     /// 从这张图出发、正在进行的小地图（任务，#257 骨架第 2 步）：一次只一个。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub errand: Option<Errand>,
+    /// 编排改过的“来潮读不读库存”（`Gift::threat_reads_stock`，#263）：有就压过地图设定。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threat_reads_stock: Option<bool>,
 }
 
 /// 一张大地图的推进状态（时间模型原型，#273 已定）：运行时图内时间跟着墙钟走；暂停时不动；
