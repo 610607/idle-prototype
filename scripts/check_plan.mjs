@@ -43,6 +43,8 @@ const RULES = [
   // 参考轨迹（engine/eval/golden/），这一条就会挑上评估。
   [/^engine\/(evalkit|eval)\//, ['engine', 'eval'], '评估工具和评估数据'],
   // 引擎源码，按层（l10n → kernel → data → rules → battle → mech → client）。
+  // 美术出图（engine/artkit）：网页现算的人物图用它编的 WebAssembly；它的测试逐像素对照 art/out/ 预出的图。
+  [/^engine\/artkit\//, ['engine', 'wasm', 'web'], '美术出图（artkit）'],
   [/^engine\/src\/(l10n|kernel|rules|data\/grammar)\//, ['engine'], '引擎的通用层（l10n、kernel、rules、data/grammar）'],
   [/^engine\/src\/(data|battle|mech)\//, ['engine'], '数据层、战斗层和游戏层的代码'],
   [/^engine\/src\/client\/textui(\.rs|\/)/, ['engine'], '文字版'],
@@ -66,8 +68,10 @@ const RULES = [
   [/^web\/(index\.html|tsconfig\.json|vite\.config\.ts)$/, ['web'], '网页'],
   // 网页的依赖和编 WebAssembly 的脚本：也要确认快档 WebAssembly 编得过。
   [/^web\/(package\.json|pnpm-lock\.yaml|scripts\/)/, ['wasm', 'web'], '网页依赖和编译脚本'],
-  // 美术：art/out/ 是网页直接引用的图；其余（注册表、原稿）只要 art 一步。
-  [/^art\/out\//, ['web'], '网页用的美术图'],
+  // 美术：art/out/ 是网页直接引用的图，也是 artkit 测试对照的预出图；部件、配方、色板网页拿去现算人物图。
+  // 其余（注册表、出图工具）只要 art 一步。
+  [/^art\/out\//, ['engine', 'web'], '网页用的美术图'],
+  [/^art\/(parts|recipes)\/|^art\/palette\.txt$/, ['engine', 'web'], '美术部件、配方和色板'],
   [/^art\//, [], '美术注册表和原稿'],
   [/^scripts\/art\.mjs$/, [], '美术工具'],
   // 只在自动检查或合并后用的脚本，本地检查里没有对应的步骤。

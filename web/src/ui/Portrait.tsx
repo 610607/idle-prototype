@@ -1,4 +1,5 @@
 import { Icon } from '../icons';
+import { useFigure } from '../art/figures';
 import type { OpView } from '../types';
 
 const recipes: Record<string, string> = {
@@ -16,12 +17,14 @@ const recipes: Record<string, string> = {
   'fog_man': 'fog-man',
   'operator': 'operator'
 };
-const art = import.meta.glob('../../../art/out/portraits/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-
+// 胸像在网页里现算（web/src/art/figures.ts，配方在 art/recipes/portraits.json 和 member-details.json）。
 export function Portrait({ op, size }: { op: OpView; size: 48 | 96 }) {
   const recipe = recipes[op.class_ref?.id ?? op.class];
-  const url = recipe && art[`../../../art/out/portraits/${recipe}${size === 96 ? '-large' : ''}.png`];
-  return url ? <img className="op-portrait" src={url} width={size} height={size} alt="" /> : <Icon id={op.ref.icon ?? ''} size={size} />;
+  const url = useFigure(recipe && `${recipe}${size === 96 ? '-large' : ''}`);
+  if (!recipe) return <Icon id={op.ref.icon ?? ''} size={size} />;
+  // 算好之前先占住位置，免得版面跳
+  if (!url) return <span className="op-portrait op-portrait-wait" style={{ width: size, height: size }} />;
+  return <img className="op-portrait" src={url} width={size} height={size} alt="" />;
 }
 
 export function squadBust(op: OpView | undefined) {

@@ -1353,6 +1353,8 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 }
 .op-card-art.otherworld { color: var(--rift-lt); }
 .op-portrait { image-rendering: pixelated; }
+/* 现算的胸像还没出来时占位（web/src/art/figures.ts） */
+.op-portrait-wait { display: inline-block; }
 .op-card.down .op-card-art { filter: grayscale(1); opacity: 0.6; }
 .op-card-class { position: absolute; left: 3px; top: 3px; display: grid; place-items: center; width: 22px; height: 22px; background: var(--panel-2); border: 1px solid var(--line); }
 .op-card-rar { position: absolute; right: 3px; top: 2px; font-family: var(--font-num); font-size: 11px; line-height: 1; color: var(--rar); }
