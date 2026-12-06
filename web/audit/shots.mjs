@@ -62,6 +62,9 @@ for (const [name, query] of SHOTS) {
     await page.waitForSelector('#root > *', { timeout: 30_000 });
     await page.addStyleTag({ content: STILL });
     await page.clock.runFor(800);
+    // 胸像和棋子图在网页里现算（web/src/art/），等它们算完再拍
+    await page.evaluate(() => window.__figures?.idle());
+    await page.clock.runFor(100);
     await page.evaluate(() => Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null)))));
     await page.clock.runFor(200);
     writeFileSync(join(out, `${name}.png`), await page.screenshot());
