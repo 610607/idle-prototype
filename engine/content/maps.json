@@ -205,6 +205,7 @@
     "med_reserve": 5,
     "first_draw": ["plating", "shock_drill", "bounty"],
     "script": [
+      { "id": "arrive", "when": { "read": "tiles_owned", "at_least": 1 }, "hint": true },
       { "id": "first_claim", "when": { "read": "tiles_owned", "at_least": 2 }, "give": { "resources": { "potion": 3 } }, "hint": true, "goal": { "tile": "G8" } },
       { "id": "captive", "when": { "read": "won", "tile": "G9", "at_least": 1 }, "after": "first_claim", "give": { "candidate": { "class": "marksman", "free": true, "joins": true } }, "hint": true, "goal": { "tile": "G9" } },
       { "id": "formation", "when": { "read": "won", "tile": "H7", "at_least": 1 }, "after": "captive", "give": { "resources": { "potion": 3 } }, "hint": true, "goal": { "tile": "H7" } },
