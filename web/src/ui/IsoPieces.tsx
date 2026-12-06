@@ -26,6 +26,9 @@ export function Diamond({ cx, cy, cut, color, opacity, className }: { cx: number
  *  the same list (`pieceHit`): what is drawn is what is hit, nothing more (docs/design-v2-ui.md 第十三节). */
 export type Sprite = { url: string; x: number; y: number; w: number; h: number } | { icon: string; x: number; y: number; size: number };
 
+/** Where a piece's foot (the bottom of its plinth) sits below its tile's centre. */
+export const PIECE_FOOT = 6;
+
 export type PieceKind = 'building' | 'enemy' | 'mark';
 
 export function pieceSprites(kind: PieceKind, icon: string, bust?: string): Sprite[] {
@@ -40,12 +43,14 @@ export function pieceSprites(kind: PieceKind, icon: string, bust?: string): Spri
     const s = stand('block');
     return [...(s ? [{ url: s.url, x: -s.w / 2, y: 6 - s.h, w: s.w, h: s.h }] : []), { icon, x: 0, y: -15, size: 12 }];
   }
+  // an enemy with its runtime piece (art/recipes/board-busts.json): a bust with its plinth drawn
+  // in, its foot where the plain plinth's foot is; the same form as a squad's piece (Fight.tsx)
+  const native = kind === 'enemy' && bust && artFor(bust);
+  if (native) return [{ url: native.url, x: -native.w / 2, y: PIECE_FOOT - native.h, w: native.w, h: native.h }];
   const s = stand('plinth');
   const plinth: Sprite[] = s ? [{ url: s.url, x: -s.w / 2, y: -5, w: s.w, h: s.h }] : [];
-  // an enemy: one step smaller than a building on a compact plinth; a marker: its icon
+  // an enemy without its piece yet: one step smaller than a building on a compact plinth; a marker: its icon
   if (kind === 'enemy') {
-    const native = bust && artFor(bust);
-    if (native) return [...plinth, { url: native.url, x: -native.w / 2, y: 2 - native.h, w: native.w, h: native.h }];
     if (a) {
       const [w, h] = [Math.round(a.w * 0.46), Math.round(a.h * 0.46)];
       return [...plinth, { url: a.url, x: -w / 2, y: 2 - h, w, h }];

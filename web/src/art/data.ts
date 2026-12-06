@@ -4,8 +4,8 @@ import portraits from '../../../art/recipes/portraits.json';
 import details from '../../../art/recipes/member-details.json';
 import busts from '../../../art/recipes/board-busts.json';
 
-/** 并好默认值的配方（和 art/recipes/*.json 一个格式）。 */
-export type Recipe = { id: string; rig: string; parts: string[]; slots?: Record<string, string>; size?: number | [number, number] } & Record<string, unknown>;
+/** 并好默认值的配方（和 art/recipes/*.json 一个格式）。部件是名字，或摆放好的部件 `{p, at, s, yaw, slots}`（art/README.md）。 */
+export type Recipe = { id: string; rig: string; parts: (string | { p: string } & Record<string, unknown>)[]; slots?: Record<string, string>; size?: number | number[] } & Record<string, unknown>;
 
 // 现算的是胸像和棋子图，带人物、兽、球三套部件。键是“套/部件名”，和 engine/artkit 的 build_parts 一样。
 const raw = import.meta.glob(['../../../art/parts/person/*.json', '../../../art/parts/doll/*.json', '../../../art/parts/beast/*.json', '../../../art/parts/orb/*.json'], { eager: true, import: 'default' }) as Record<string, unknown>;

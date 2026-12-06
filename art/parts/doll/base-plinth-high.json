@@ -1,0 +1,1 @@
+{"note": "半身棋子底座：顶面在胸口，头和肩从里面冒出来。steel 面 brass 边（摆放时 slots 换色分敌我）", "shapes": [{"cylinder": [0, 18, -1], "r": 11, "h": 4.2, "round": 1.0, "mat": "steel"}, {"cylinder": [0, 14.1, -1], "r": 11.8, "h": 0.8, "round": 0.4, "mat": "brass"}, {"cylinder": [0, 22.4, -1], "r": 12.4, "h": 0.9, "round": 0.4, "mat": "brass"}]}
