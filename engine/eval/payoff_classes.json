@@ -70,6 +70,7 @@
     "event.rule.med_short": { "class": "auto", "tier": 0 },
     "event.rule.researched": { "class": "auto", "tier": 0 },
 
+    "event.hint.hearth.arrive": { "class": "hint", "tier": 0, "novel": false },
     "event.hint.hearth.first_claim": { "class": "hint", "tier": 1 },
     "event.hint.hearth.captive": { "class": "hint", "tier": 2 },
     "event.hint.hearth.formation": { "class": "hint", "tier": 1 },
