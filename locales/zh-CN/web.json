@@ -684,6 +684,8 @@
   "errands.mailbox.people": "回来的人：{names}",
   "errands.mailbox.claim": "领取",
   "errands.mailbox.claimed": "已领取，人和东西到家了",
+  "errands.mailbox.claim_all": "全部领取（{n} 件）",
+  "errands.mailbox.claimed_all": "全部领取了，人和东西到家了",
   "errands.board.title": "任务板",
   "errands.board.hint": "挑一个任务带人出门；一次只做一个，出门的人不守家。",
   "errands.board.level": "第 {n} 档",

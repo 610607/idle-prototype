@@ -200,7 +200,7 @@ export function NowRow() {
           <span className="ellipsis">{tn('now.candidate', { name: c.ref ? <RefChip r={c.ref} /> : c.op.ref.name })}</span>
         </button>,
       );
-  // 家的出门（#259、#260）：在做的任务、信箱里等点收的。
+  // 家的出门（#259、#260）：在做的任务、信箱里等领取的。
   if (view.missions?.on)
     chips.push(
       <button key="mission" className="now-chip act go" onClick={() => run({ cmd: 'mission_fight' })}>
