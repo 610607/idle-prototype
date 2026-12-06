@@ -87,7 +87,7 @@ export function useFigure(id: string | undefined) {
     if (typeof f === 'string' || f === undefined) return setUrl(f);
     let live = true;
     setUrl(undefined);
-    f.then((u) => live && setUrl(u)).catch((e) => console.error(`人物图 ${id} 没出来：`, e));
+    f.then((u) => live && setUrl(u)).catch((e) => console.error(`figure ${id} failed:`, e));
     return () => {
       live = false;
     };
