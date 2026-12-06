@@ -74,7 +74,7 @@ export interface Ctx {
 }
 
 /** The workspace: the squads on top, then one of the tabs below them. */
-export type WorkTab = 'squads' | 'roster' | 'build' | 'districts' | 'research' | 'hq';
+export type WorkTab = 'squads' | 'roster' | 'build' | 'districts' | 'research' | 'hq' | 'out';
 
 export interface ConfirmAsk {
   title: string;
