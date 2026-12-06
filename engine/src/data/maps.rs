@@ -118,6 +118,9 @@ pub struct MapTileDef {
     /// Revealed from the start (the tiles next to the HQ always are).
     #[serde(default)]
     pub revealed: bool,
+    /// 开局就是自己的地（家门口的巷子，#267）：和总部一样开局占着、镇守度满。只给城区格。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub owned: bool,
     /// Enemy ids per wave.
     #[serde(default)]
     pub waves: Vec<Vec<String>>,
@@ -559,6 +562,11 @@ impl MapDef {
             }
             if t.terrain == MapTerrain::City && t.district.is_none() {
                 errs.push(format!("{ctx} {k}: city tiles need a district"));
+            }
+            if t.owned && (t.terrain != MapTerrain::City || t.behind.is_some()) {
+                errs.push(format!(
+                    "{ctx} {k}: only a city tile shown from the start can be owned"
+                ));
             }
             if let Some(b) = &t.behind {
                 if !self.script.iter().any(|e| &e.id == b) {

@@ -263,6 +263,18 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
     cy.started_at = state.time;
     cy.set_tiles(g.tiles, &g.owned);
     cy.set_districts(g.districts, &g.zones);
+    // 开局就占着的城区格（`MapTileDef::owned`，家门口的巷子）：和占下来一样是民居，原住民进街区。
+    for &i in &g.owned {
+        if cy.tile(i).terrain != crate::mech::state::Terrain::City {
+            continue;
+        }
+        cy.tile_mut(i).ever_owned = true;
+        cy.build(i, crate::data::hooks::HOUSING);
+        let natives = cy.tile(i).natives;
+        if let Some(d) = cy.district_of(i) {
+            cy.district_mut(d).population += natives;
+        }
+    }
     crate::mech::ledger::open(cy, m.resources.clone());
     // A small map keeps a small medicine stock: its 用药线 starts with a reserve to match.
     if let Some(r) = m.med_reserve {
