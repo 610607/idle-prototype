@@ -38,7 +38,9 @@ const font = built.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/)?.
 const page = [
   '<title>裂隙城原型</title>',
   font,
-  `<style>${readFileSync(join(out, 'assets', css), 'utf8')}</style>`,
+  // 样式里的非 ASCII 字（反应牌前的 ✦）写成 CSS 转义：页面没写 charset 时内联样式会按 Latin-1 读成乱码“âœ¦”
+  // （第五轮试玩在研究页、横幅里看到）；网页其余文字从脚本来，不受影响。
+  `<style>${readFileSync(join(out, 'assets', css), 'utf8').replace(/[^\x00-\x7f]/gu, (c) => `\\${c.codePointAt(0).toString(16)} `)}</style>`,
   '<div id="root"></div>',
   `<script type="module" src="./assets/${js}"></script>`,
   '',

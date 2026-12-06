@@ -719,7 +719,7 @@
   "errands.potion.brew_cost": "每瓶 {cost} {medicine}",
   "errands.potion.brewed": "做好了一瓶血瓶",
   "errands.potion.drink": "喝血瓶（+{hp}）",
-  "errands.potion.left": "还剩 {n} 瓶{potion}，两仗之间给还站着的人喝；倒下的人喝不了。",
+  "errands.potion.left": "还剩 {n} 瓶{potion}，两仗之间给还站着的人喝，伤得重可以连喝几瓶；倒下的人喝不了。",
   "app.elapsed": "这一局开始以后过了多久",
   "panels.dept.ready": "条件够了",
   "panels.dept.cost": "成立花费",
