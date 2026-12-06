@@ -112,6 +112,7 @@
     "event.hint.tutorial.glass_met": { "class": "hint", "tier": 0 },
     "event.hint.tutorial.heart_stop": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.heart_tool": { "class": "hint", "tier": 0 },
-    "event.hint.tutorial.heart_won": { "class": "hint", "tier": 3 }
+    "event.hint.tutorial.heart_won": { "class": "hint", "tier": 3 },
+    "event.hint.home.heart_won": { "class": "hint", "tier": 3 }
   }
 }

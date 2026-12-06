@@ -180,6 +180,9 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     if let Some(f) = &g.depot {
         state.cycle.into_depot(f);
     }
+    if let Some(x) = g.threat_reads_stock {
+        state.cycle.threat_reads_stock = Some(x);
+    }
     // The part of the map that waited behind this entry.
     crate::mech::mapgen::open(&mut state.cycle, map, &e.id);
     let now = state.time;
@@ -196,7 +199,7 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     if e.hint {
         s.hint = Some(e.id.clone());
         s.hint_at = now;
-        let key = hint_key(&map.id, &e.id);
+        let key = hint_key(e.text_map(&map.id), &e.id);
         state.event(
             EventKind::Hint,
             crate::l10n::Text::new(&key),
@@ -291,7 +294,7 @@ pub fn goal(state: &GameState) -> Option<Goal> {
             .unwrap_or_else(|| crate::data::balance().goal_stall_secs);
         return Some(Goal {
             entry: e.id.clone(),
-            key: crate::data::maps::goal_key(&map.id, &e.id),
+            key: crate::data::maps::goal_key(e.text_map(&map.id), &e.id),
             tile: g.tile,
             since: open,
             stalled: state.time - open >= stall,
@@ -304,7 +307,13 @@ pub fn goal(state: &GameState) -> Option<Goal> {
 pub fn current_hint(state: &GameState) -> Option<(String, i64)> {
     let s = state.cycle.script.as_ref()?;
     let map = map_of(state)?;
-    s.hint.as_ref().map(|id| (hint_key(&map.id, id), s.hint_at))
+    let id = s.hint.as_ref()?;
+    let of = map
+        .script
+        .iter()
+        .find(|e| &e.id == id)
+        .map_or(map.id.as_str(), |e| e.text_map(&map.id));
+    Some((hint_key(of, id), s.hint_at))
 }
 
 /// The next moment strictly after `t` a scripted 来潮 is due (`Gift::tide`).

@@ -418,6 +418,9 @@ pub fn pool_cap(state: &GameState) -> usize {
 
 /// `Command::Carry`: mark who is carried into the next cycle and which traits they keep.
 pub fn carry(state: &mut GameState, op: Option<u32>, traits: &[String]) -> ActResult {
+    if state.cycle.is_home() {
+        return Err(t!("err.home_stays"));
+    }
     let Some(id) = op else {
         state.org.carry = None;
         return Ok(());
