@@ -88,6 +88,7 @@
   "special_rarity": 3,
   "low_hp_survival_pct": 30,
   "old_faces_kept": 12,
+  "history_kept": 20,
   "events_kept": 200,
   "reports_kept": 40,
   "old_face_bp": 500,

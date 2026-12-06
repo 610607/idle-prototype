@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 53;
+pub const SAVE_VERSION: u32 = 54;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1016,6 +1016,46 @@ pub struct CycleSummary {
     pub ended_at: i64,
 }
 
+/// 并成一行的更早几轮（#246）：轮数、各项分数的合计，和组织经验最多的那一轮得了多少。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EarlierCycles {
+    pub cycles: u32,
+    pub exp: i64,
+    pub management: i64,
+    pub defense: i64,
+    pub exploration: i64,
+    pub best_exp: i64,
+}
+
+impl EarlierCycles {
+    pub fn add(&mut self, s: &CycleSummary) {
+        self.best_exp = if self.cycles == 0 {
+            s.exp
+        } else {
+            self.best_exp.max(s.exp)
+        };
+        self.cycles += 1;
+        self.exp += s.exp;
+        self.management += s.management;
+        self.defense += s.defense;
+        self.exploration += s.exploration;
+    }
+}
+
+impl Org {
+    /// 记下一轮的总结；超过 `kept` 轮的最早几轮并进 [`Org::earlier`]。
+    pub fn record(&mut self, s: CycleSummary, kept: usize) {
+        self.history.push(s);
+        if self.history.len() > kept {
+            let n = self.history.len() - kept;
+            let e = self.earlier.get_or_insert_with(Default::default);
+            for old in self.history.drain(..n) {
+                e.add(&old);
+            }
+        }
+    }
+}
+
 /// Persists across cycles.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Org {
@@ -1028,7 +1068,11 @@ pub struct Org {
     pub met_specials: Vec<String>,
     /// Equipment kept in sealed storage.
     pub sealed: Vec<String>,
+    /// 最近几轮的总结（`balance.json` 的 `history_kept`），更早的并进 [`Org::earlier`]。
     pub history: Vec<CycleSummary>,
+    /// 并掉的更早几轮：轮数、各项合计和最好的一轮（#246）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub earlier: Option<EarlierCycles>,
     /// 知识库: doctrines filed to start every cycle already held.
     #[serde(default)]
     pub archive: Vec<String>,
@@ -1408,6 +1452,40 @@ mod tests {
     use super::*;
     use crate::kernel::save::{decode, encode, Envelope};
     use crate::mech::{commands, sim};
+
+    #[test]
+    fn old_cycles_fold_into_one_line() {
+        let mut org = sim::new_game(7, 1_000_000, "test").org;
+        let one = |n: u32| CycleSummary {
+            number: n,
+            modifier: String::new(),
+            exp: n as i64 * 10,
+            management: 1,
+            defense: 2,
+            exploration: 3,
+            ended_at: n as i64,
+        };
+        for n in 1..=25 {
+            org.record(one(n), 20);
+        }
+        assert_eq!(org.history.len(), 20);
+        assert_eq!(org.history[0].number, 6);
+        assert_eq!(
+            org.earlier,
+            Some(EarlierCycles {
+                cycles: 5,
+                exp: 150,
+                management: 5,
+                defense: 10,
+                exploration: 15,
+                best_exp: 50,
+            })
+        );
+        // 没到上限时不并。
+        let mut fresh = sim::new_game(7, 1_000_000, "test").org;
+        fresh.record(one(1), 20);
+        assert_eq!(fresh.earlier, None);
+    }
 
     #[test]
     fn forecasts_reserve_report_ids_without_building_replays() {

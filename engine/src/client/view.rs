@@ -1461,6 +1461,9 @@ pub struct OrgView {
     #[serde(skip_serializing_if = "Gated::closed")]
     pub perks: Gated<Vec<PerkView>>,
     pub history: Vec<HistoryView>,
+    /// 并成一行的更早几轮（#246）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub earlier: Option<crate::mech::state::EarlierCycles>,
     pub sealed_slots: usize,
     /// 带走: who is marked to go into the next cycle, and the traits they keep.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2613,6 +2616,7 @@ pub fn build(
                     .map(|m| refs::of(RefKind::Modifier, &m.id)),
             })
             .collect(),
+        earlier: state.org.earlier.clone(),
         sealed_slots: crate::mech::stash::sealed_slots(state),
         carry: state.org.carry.as_ref().and_then(|p| {
             state.op(p.op)?;

@@ -778,6 +778,8 @@ export interface OrgView {
     exploration: number;
     ended_at: number;
   }[];
+  /** 并成一行的更早几轮（`history` 只留最近几轮）。 */
+  earlier?: { cycles: number; exp: number; management: number; defense: number; exploration: number; best_exp: number };
   sealed_slots: number;
   carry?: { op: number; op_ref: Ref;  traits: string[];  trait_refs: Ref[] };
   carried?: number;
