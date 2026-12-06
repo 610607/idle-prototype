@@ -1,10 +1,10 @@
-// Board geometry for the web. The size and the HQ come from the engine (`balance.json` `board`,
-// `game.balance.board`); `Game.boot` hands them over before anything is drawn.
+// Board geometry for the web. The size and the HQ come from the engine: each view carries its map's
+// board (`View.board`, #245), set by `Game.view`; before the first view, `balance.json`'s default.
 import type { BoardSize } from './types';
 
 let size: BoardSize = { w: 0, h: 0, hq: [0, 0] };
 
-/** Called once the engine is loaded. */
+/** Called with the default board once the engine is loaded, then with each view's own. */
 export function setBoard(b: BoardSize): void {
   size = b;
 }

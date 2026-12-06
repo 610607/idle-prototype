@@ -86,6 +86,7 @@ export class Game {
     await init({ module_or_path: wasmUrl });
     Game.content = JSON.parse(WasmEngine.content()) as ContentView;
     Game.balanceJson = JSON.parse(WasmEngine.balance()) as Balance;
+    // 默认的棋盘，第一个画面到之前用；之后按每个画面里这张图的（`view`）。
     setBoard(Game.balanceJson.board);
     setResources(JSON.parse(WasmEngine.resources()) as ResourceDef[]);
     // Debug entry: `?map=tutorial` starts a new game on that fixed map (maps.json), replacing the
@@ -248,6 +249,8 @@ export class Game {
 
   view(): View {
     const v = JSON.parse(this.engine.view()) as View;
+    // 格子按这张图的棋盘画（#245）：换了图，几何跟着换。
+    setBoard(v.board ?? Game.balanceJson.board);
     // Locked blocks are absent; the forecast reads as empty.
     v.tide ??= [];
     viewGen.set(v, this.generation);

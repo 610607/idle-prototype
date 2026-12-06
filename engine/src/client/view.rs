@@ -1769,6 +1769,10 @@ pub struct View {
     /// 调试局（从调试场景搭的，或用过调试命令，`mech::scene`）：客户端显眼地标出来。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub debug: bool,
+    /// 这张图的棋盘（#245）：多大、总部在哪。客户端按它画格子；和 `balance.json` 的一样时
+    /// 不写（客户端用那块），画面和参考轨迹里记的画面不变。
+    #[serde(skip_serializing_if = "crate::data::board::is_default")]
+    pub board: crate::data::board::Board,
     pub time: i64,
     pub revision: u64,
     pub phase: Phase,
@@ -2653,6 +2657,7 @@ pub fn build(
     if cy.phase != Phase::Active {
         return View {
             debug: state.debug,
+            board: cy.board,
             time: state.time,
             revision: state.revision,
             phase: cy.phase,
@@ -3404,6 +3409,7 @@ pub fn build(
     let fixed = fixed_map(state);
     View {
         debug: state.debug,
+        board: cy.board,
         time: state.time,
         revision: state.revision,
         phase: cy.phase,

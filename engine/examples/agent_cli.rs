@@ -312,7 +312,9 @@ fn main() {
                 done.push(line);
             }
             for j in &json {
-                let r = textui::parse_json(j).and_then(|c| textui::run(&mut e, &c, &opts));
+                // 格子标签按这一局当前这张图的棋盘读（#245）。
+                let c = idle_engine::data::board::on(e.state.cycle.board, || textui::parse_json(j));
+                let r = c.and_then(|c| textui::run(&mut e, &c, &opts));
                 let line = match r {
                     Ok(()) => t!("cli.run.json_ok", json = j),
                     Err(err) => t!("cli.run.json_fail", json = j, err = err),

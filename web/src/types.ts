@@ -811,6 +811,8 @@ export interface View {
   depot_refs?: Ref[];
   /** 调试局: built from a debug scene or touched by a debug command (docs/debug.md). */
   debug?: boolean;
+  /** 这张图的棋盘（#245）：格子按它画；没写就是 `balance.board` 那块。 */
+  board?: BoardSize;
   time: number;
   revision: number;
   phase: Phase;
