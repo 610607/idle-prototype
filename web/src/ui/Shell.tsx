@@ -24,6 +24,7 @@ import { reactionRows } from './Floats';
 import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
 import type { NavItem } from './App';
 import { SkirmishBackLine } from './Skirmish';
+import { MailKey, PauseKey } from './Errands';
 
 export type NavId = 'map' | WorkTab;
 
@@ -99,6 +100,8 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
       <IdlePill />
       <GoalKey onGoal={onGoal} />
       <TodoPill />
+      <PauseKey />
+      <MailKey />
       <span className="tools-slot" ref={setToolsSlot} />
       <DebugKey round />
       <button ref={menuKey} className="pill round" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={t('shell.menu')} title={t('shell.menu')}>
