@@ -4,7 +4,7 @@
 // ignores the pointer) or waits for anything: commands run first, the show follows.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { Icon } from '../icons';
-import { notify, noticeStore } from './layers';
+import { notify, noticeStore, shownNotice } from './layers';
 
 export type BannerTone = 'unlock' | 'good' | 'info' | 'big';
 
@@ -316,10 +316,8 @@ export function FxMapLayer() {
   return <div className="fx-map" ref={ref} aria-hidden />;
 }
 
-/** How far (px) the notice area keeps from what it sits beside. */
-const NOTICE_GAP = 6;
-/** Room a notice takes, to tell whether an open page would be under it. */
-const NOTICE_ROOM = 96;
+/** 通知区离顶栏多远（px）：和 .task-flash 的 top（--bar-h = 胶囊栏高 + 24，胶囊栏上沿 8）对齐。 */
+const NOTICE_GAP = 16;
 
 const shownRect = (sel: string): DOMRect | null => {
   const el = document.querySelector(sel);
@@ -329,12 +327,14 @@ const shownRect = (sel: string): DOMRect | null => {
 };
 
 /**
- * 通知区：横幅和提示条只在这里出现，一处摆放（docs/design-v2-ui.md 第十三节）。地图上：紧贴底栏
- * 最上面那一块的上沿（规划栏、地块面板出来时跟着让上去），手机上和地图控件相交时收窄；底栏上方压着打开的页面时
- * （手机）：顶栏下面那一条；宽屏底栏在右栏里：地图那一列的下沿；没有底栏（选图页）：屏幕下沿。层级在面板之上、弹层和对话框之下，不接点击。
+ * 通知区：横幅和提示条只在这里出现，一处摆放（docs/design-v2-ui.md 第十三节）。只有一个口（设计者 12-06 选 A）：
+ * 顶栏（胶囊栏）下面那一条，左右对齐顶栏，和新目标、新提示（TaskFlash）同一个位置，一次只亮一条（排队在 layers.ts）。
+ * 任务的小地图整屏时：它头一行（任务名、撤出）下面；没有顶栏的画面（选图页）：屏幕下沿。层级在面板之上、弹层和对话框之下，不接点击。
  */
 export function NoticeArea() {
-  const list = useSyncExternalStore(noticeStore.subscribe, noticeStore.get);
+  const all = useSyncExternalStore(noticeStore.subscribe, noticeStore.get);
+  const head = shownNotice(all);
+  const list = head ? [head] : [];
   const area = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties>({ left: 0, right: 0, bottom: 16 });
   const any = list.length > 0;
@@ -342,42 +342,20 @@ export function NoticeArea() {
     if (!any) return;
     const measure = () => {
       const W = window.innerWidth;
-      const H = window.innerHeight;
-      const dock = document.querySelector('.dock');
-      // the topmost block the dock shows (the plan, the tile's panel, the bar, the keys)
-      const blocks = dock ? [...dock.querySelectorAll(':scope > .dock-play > *, :scope > .navkeys')].filter((e) => e.getClientRects().length) : [];
-      let next: CSSProperties;
-      const stage = shownRect('.stage');
-      if (dock?.closest('.work') && stage) {
-        // wide screens: the dock is the right column's foot; notices go over the map, at its bottom
-        next = { left: Math.round(stage.left + 16), right: Math.round(W - stage.right + 16), bottom: 16, top: 'auto' };
-      } else if (dock && blocks.length) {
-        const d = dock.getBoundingClientRect();
-        const cs = getComputedStyle(dock);
-        const left = Math.round(d.left + (parseFloat(cs.paddingLeft) || 0));
-        const right = Math.round(W - d.right + (parseFloat(cs.paddingRight) || 0));
-        const top = Math.min(...blocks.map((e) => e.getBoundingClientRect().top));
-        next = { left, right, bottom: Math.round(H - top + NOTICE_GAP), top: 'auto' };
-        // a page over the map right above the dock (phones): the strip under the top bar instead
-        const work = shownRect('.work');
-        if (work && work.left < W - right && work.right > left && work.bottom > top - NOTICE_ROOM) {
-          const pills = shownRect('.pills');
-          next = { left, right, top: Math.round((pills?.bottom ?? 0) + NOTICE_GAP), bottom: 'auto' };
-        } else if (W < 1024) {
-          const controls = shownRect('.map-zoom');
-          const bottom = H - Number(next.bottom);
-          const height = area.current?.getBoundingClientRect().height ?? 0;
-          if (controls && bottom > controls.top && bottom - height < controls.bottom + NOTICE_GAP) {
-            next.right = Math.max(right, Math.ceil(W - controls.left + NOTICE_GAP));
-          }
-        }
-      } else next = { left: 16, right: 16, bottom: 16, top: 'auto' };
+      // 任务的小地图整屏盖着家：它的头一行下面；不然顶栏下面
+      const head = shownRect('.skirmish-head');
+      const pills = head ? null : shownRect('.pills');
+      const next: CSSProperties = head
+        ? { left: Math.round(head.left), right: Math.round(W - head.right), top: Math.round(head.bottom + NOTICE_GAP / 2), bottom: 'auto' }
+        : pills
+          ? { left: Math.round(pills.left), right: Math.round(W - pills.right), top: Math.round(pills.bottom + NOTICE_GAP), bottom: 'auto' }
+          : { left: 16, right: 16, bottom: 16, top: 'auto' };
       setPlace((p) => (JSON.stringify(p) === JSON.stringify(next) ? p : next));
     };
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     if (area.current) ro?.observe(area.current);
-    for (const s of ['.dock', '.dock-play', '.work', '.main', '.map-zoom']) {
+    for (const s of ['.pills', '.main', '.skirmish-head']) {
       const el = document.querySelector(s);
       if (el) ro?.observe(el);
     }
@@ -386,7 +364,7 @@ export function NoticeArea() {
       ro?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [any, list]);
+  }, [any, head?.id]);
   return (
     <div ref={area} className="notice-area" style={place} role="status" data-layer="hint" aria-hidden={!any}>
       {list.map((n) =>

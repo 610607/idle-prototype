@@ -2,7 +2,7 @@
 // stocks, the current goal (a ring) and a menu; at the bottom sit one line for what the squads are
 // doing, one line for what to do next, the action bar (the selected tile's one main action) and a
 // small tab pill that shows a peek on a long press. Everything shows one line and opens in place.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { DebugKey } from './Debug';
@@ -14,7 +14,7 @@ import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
 import { Apprentice, ChapterEndLine, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, RecordsPanel, SaveSection } from './Panels';
-import { useLayer } from './layers';
+import { holdNoticeSlot, noticeStore, onNoticePreempt, useLayer } from './layers';
 import { setToolsSlot } from './slot';
 import { usePrimaryShown } from './primary';
 import { TilePanel, TileTagsBrief } from './TileSheet';
@@ -968,16 +968,39 @@ export function TaskFlash() {
   const goalKey = view.chapter_end ? null : (view.goal?.text ?? null);
   const first = useRef(true);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // 有新的要亮，但通知口还被横幅占着：等它们走完（通知只有一个口，layers.ts）
+  const [want, setWant] = useState(0);
+  const busy = useSyncExternalStore(noticeStore.subscribe, noticeStore.get).length > 0;
+  const end = useCallback(() => {
+    window.clearTimeout(timer.current);
+    setNews({ flash: false });
+    holdNoticeSlot(false);
+  }, []);
+  useEffect(() => {
+    const off = onNoticePreempt(end);
+    return () => {
+      off();
+      end();
+    };
+  }, [end]);
   useEffect(() => {
     // 开局（读档、场景）时只有刚来的提示算新的；之后目标换了也算
     const wasFirst = first.current;
     first.current = false;
     if (!hintKey && (wasFirst || !goalKey)) return;
-    setNews({ flash: true, unseen: true });
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setNews({ flash: false }), HINT_SHOW_MS);
+    setNews({ unseen: true });
+    setWant((k) => k + 1);
   }, [hintKey, goalKey]);
+  // 任务的小地图整屏盖着家时不亮（看不见），回家再亮
+  const away = !!view.missions?.on?.skirmish;
+  useEffect(() => {
+    if (!want || busy || away) return;
+    setWant(0);
+    setNews({ flash: true });
+    holdNoticeSlot(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(end, HINT_SHOW_MS);
+  }, [want, busy, away, end]);
   const box = useRef<HTMLDivElement>(null);
   if (!flash || (!hint && !goalKey)) return null;
   return (
@@ -988,8 +1011,7 @@ export function TaskFlash() {
       data-lane="lr"
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button, [data-goal]')) return;
-        window.clearTimeout(timer.current);
-        setNews({ flash: false });
+        end();
       }}
     >
       <TaskCard />
