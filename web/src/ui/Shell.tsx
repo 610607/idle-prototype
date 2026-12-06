@@ -13,7 +13,7 @@ import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, Sec
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
-import { Apprentice, ChapterEndLine, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, NextUnlocks, RecordsPanel, SaveSection } from './Panels';
+import { Apprentice, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, NextUnlocks, SaveSection } from './Panels';
 import { holdNoticeSlot, noticeStore, onNoticePreempt, useLayer } from './layers';
 import { setToolsSlot } from './slot';
 import { usePrimaryShown } from './primary';
@@ -116,7 +116,7 @@ export function Pills() {
           <div ref={menuPop} className="menu-pop more-menu" data-layer="popover">
             <div className="row" style={{ gap: 8 }}>
               <span className="row wrap muted small grow" style={{ gap: 4 }}>
-                <span>{view.home ? t('app.map_home') : view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}</span>
+                <span>{view.home ? t('app.map_home') : t('app.cycle', { n: view.cycle })}</span>
                 {view.modifier_ref ? (
                   <>
                     <span>·</span>
@@ -133,8 +133,6 @@ export function Pills() {
             {view.pace ? <LogLine /> : null}
             {/* 本轮信息、记录、存档与调试（docs/design-v2-ui.md 十四：从总部挪来） */}
             {view.phase === 'active' && shows(view, 'collapse') ? <CycleBlock /> : null}
-            {/* 家里没有“开放正式局”：纪录整块先藏起来（界面结构 N1 遗留表，#337） */}
-            {view.phase === 'active' && !view.home ? <RecordsPanel /> : null}
             <HistorySection />
             {/* 设置：飘字开关，以后的音量、动画也放这里 */}
             <Section title={t('shell.menu.settings')} icon="rules">
@@ -857,7 +855,7 @@ function TodoPill() {
 /** 目标一行：现在该做什么。有格子时点这一行就把地图移过去（手机上这一行在顶栏第二行、键的左边）。 */
 export function GoalLine({ bar }: { bar?: boolean }) {
   const { view, flyToTile } = useCtx();
-  const goal = view.chapter_end ? null : view.goal;
+  const goal = view.goal;
   if (!goal) return null;
   const tile = goal.tile;
   return (
@@ -902,7 +900,7 @@ const useNews = () =>
 let lastHint: View['hint'] = undefined;
 function currentHint(view: View): View['hint'] {
   if (view.hint) lastHint = view.hint;
-  return view.chapter_end ? undefined : (view.hint ?? lastHint);
+  return view.hint ?? lastHint;
 }
 
 /** 目标、提示整段显示（概况页、目标键的下拉、新来时顶栏下的那张卡共用）。 */
@@ -917,14 +915,14 @@ export function TaskCard() {
   const seen = useRef<Set<number> | null>(null);
   if (seen.current === null) seen.current = new Set(view.events.filter((e) => e.kind === 'hint').map((e) => e.id));
   const [, bump] = useState(0);
-  const pending = view.chapter_end ? [] : view.events.filter((e) => e.kind === 'hint' && !seen.current!.has(e.id)).reverse();
+  const pending = view.events.filter((e) => e.kind === 'hint' && !seen.current!.has(e.id)).reverse();
   const queued = pending.length > 1 ? pending[0] : null;
   const shown = queued ? { text: queued.text, text_segs: queued.text_segs } : hint;
   useEffect(() => {
     // The last one left is the current hint: nothing waits behind it any more.
     if (pending.length === 1) seen.current!.add(pending[0].id);
   });
-  const goal = view.chapter_end ? null : view.goal;
+  const goal = view.goal;
   if (!goal && !hint) return null;
   const fresh = !!hint && (unseen || now - hint.t < HINT_FRESH_SECS);
   return (
@@ -963,7 +961,7 @@ export function TaskFlash() {
   const { flash } = useNews();
   const hint = currentHint(view);
   const hintKey = hint && now - hint.t < HINT_FRESH_SECS ? `${hint.t}:${hint.text}` : null;
-  const goalKey = view.chapter_end ? null : (view.goal?.text ?? null);
+  const goalKey = view.goal?.text ?? null;
   const first = useRef(true);
   const timer = useRef<number | undefined>(undefined);
   // 有新的要亮，但通知口还被横幅占着：等它们走完（通知只有一个口，layers.ts）
@@ -1026,7 +1024,7 @@ function GoalKey() {
   const pop = useRef<HTMLDivElement>(null);
   useLayer(open, 'popover', () => setOpen(false), () => [key.current, pop.current]);
   const next = view.next?.[0];
-  const goal = view.chapter_end ? null : view.goal;
+  const goal = view.goal;
   const hint = currentHint(view);
   if (!next && !goal && !hint) return null;
   const pct = next ? Math.min(1, next.have / Math.max(1, next.need)) : 0;
@@ -1571,7 +1569,6 @@ export function Dock({
           </div>
         ) : null}
         {/* the tile's panel open: it takes the room the lines above the bar had */}
-        {plan || lens || sheet ? null : <ChapterEndLine />}
         {/* one line over the keys: a fight going on, else the most urgent to-do; a selected tile's bar takes it */}
         {plan || lens || sheet || tile !== null || wide ? null : <SquadLines otherwise={<TodoLine todos={todos} />} />}
         {routeEditor ?? (

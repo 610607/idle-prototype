@@ -89,7 +89,7 @@ export class Game {
     // 默认的棋盘，第一个画面到之前用；之后按每个画面里这张图的（`view`）。
     setBoard(Game.balanceJson.board);
     setResources(JSON.parse(WasmEngine.resources()) as ResourceDef[]);
-    // Debug entry: `?map=tutorial` starts a new game on that fixed map (maps.json), replacing the
+    // Debug entry: `?map=home` starts a new game on that fixed map (maps.json), replacing the
     // saved one; the parameter is dropped from the address so a reload keeps playing it. Static
     // hosts may drop query strings: the start screen offers the same choice in the page.
     const params = new URLSearchParams(window.location.search);
@@ -135,7 +135,7 @@ export class Game {
   /** Why the saved game could not be loaded (the start screen says so). */
   static bootError: string | null = null;
 
-  /** A new game: a fixed map by id (`tutorial`), or null for the random three-map choice. */
+  /** A new game: a fixed map by id (`home`), or null for the random three-map choice. */
   static start(map: string | null): Game {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const now = Math.floor(Date.now() / 1000);

@@ -508,7 +508,7 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     assert!(idle_engine::mech::script::fired(&e.state, "striker_joined"));
     assert_eq!(
         e.view().hint.unwrap().text,
-        idle_engine::l10n::tr("event.hint.tutorial.striker_joined")
+        idle_engine::l10n::tr("event.hint.home.striker_joined")
     );
     // Next to the territory, the gate is in the text client's dispatch menu even with more
     // targets than the menu lists.
@@ -858,29 +858,23 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     let hint = e.view().hint.unwrap();
     assert!(
         ["gate_won", "first_reaction"]
-            .map(|k| idle_engine::l10n::tr(&format!("event.hint.tutorial.{k}")))
+            .map(|k| idle_engine::l10n::tr(&format!("event.hint.home.{k}")))
             .contains(&hint.text),
         "{}",
         hint.text
     );
-    // The gate opens chapter two: the east of the map appears, the map is not over yet.
+    // The gate opens chapter two: the east of the map appears, the the opening goes on.
     let v = e.view();
-    assert!(v.chapter_end.is_none());
     for l in ["I7", "J7", "K7", "K8"] {
         let tv = &v.tiles[at(l) as usize];
         assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
     }
-    assert_eq!(
-        e.command(&Command::LeaveMap),
-        Err(idle_engine::t!("err.home_stays"))
-    );
     // The nest in the north-east opens chapter three (the walk of chapters two and three is the
-    // walkthrough's, `evalkit::tutorial`): the west appears, the map is not over yet.
+    // walkthrough's, `evalkit::opening`): the west appears, the opening goes on.
     e.state.cycle.unlocks.as_mut().unwrap().won.insert(at("K8"));
     t += 10;
     e.advance(t);
     let v = e.view();
-    assert!(v.chapter_end.is_none());
     for l in ["E8", "E9", "E10", "E11"] {
         let tv = &v.tiles[at(l) as usize];
         assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
@@ -891,7 +885,6 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     t += 10;
     e.advance(t);
     let v = e.view();
-    assert!(v.chapter_end.is_none());
     for l in ["G5", "H5", "I5", "G6", "H6", "I6"] {
         let tv = &v.tiles[at(l) as usize];
         assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
@@ -902,21 +895,15 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     t += 10;
     e.advance(t);
     let v = e.view();
-    assert!(v.chapter_end.is_none());
     assert!(!v.shows(idle_engine::data::unlocks::System::Collapse));
     assert!(
         v.tiles[at("D4") as usize].revealed,
         "the outer ring appears"
     );
-    assert_eq!(
-        e.command(&Command::LeaveMap),
-        Err(idle_engine::t!("err.home_stays"))
-    );
     let items = textui::menu(&mut e, &opts);
-    assert!(!items.iter().any(|i| matches!(
-        i.cmd,
-        Command::LeaveMap | Command::Carry { .. } | Command::Seal { .. }
-    )));
+    assert!(!items
+        .iter()
+        .any(|i| matches!(i.cmd, Command::Carry { .. } | Command::Seal { .. })));
 }
 
 /// A long absence on the tutorial: the first hours are played out, the rest is skipped as if
@@ -1265,7 +1252,6 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     assert_eq!(e.state.cycle.stats.surges_held, 1);
     assert!(e.state.cycle.script.as_ref().unwrap().tides.is_empty());
     assert!(e.view().tiles[e10 as usize].surge_direction.is_none());
-    assert!(e.view().chapter_end.is_none());
     assert!(idle_engine::mech::script::fired(&e.state, "tide_held"));
     assert!(e.view().shows(idle_engine::data::unlocks::System::Craft));
     assert!(e.view().tiles[at("H5") as usize].revealed);
@@ -1288,7 +1274,6 @@ fn the_first_tide_comes_on_time_and_ends_chapter_three() {
     let at0 = planned[0].at;
     bare.advance(at0 + 1);
     assert_eq!(bare.state.cycle.stats.surges_lost, 1);
-    assert!(bare.view().chapter_end.is_none());
     let again = bare.state.cycle.script.as_ref().unwrap().tides.clone();
     assert_eq!(again.len(), 1);
     assert!(again[0].at > at0);

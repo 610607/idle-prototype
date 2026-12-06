@@ -404,10 +404,6 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../scenes/chapter3_start.json"),
     ),
     (
-        "chapter4_end",
-        include_str!("../../scenes/chapter4_end.json"),
-    ),
-    (
         "chapter4_heart",
         include_str!("../../scenes/chapter4_heart.json"),
     ),

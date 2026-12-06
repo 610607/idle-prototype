@@ -117,7 +117,7 @@ grokbot 和 Claude Code 都有权按顺序做：
 1. 在最新的 `main` 上跑 `node scripts/trial.mjs`（pkg/ 得是 release 编的）。它把要发的文件编到 `web/dist/trial/`，打印 `file_path`、`root`、`files`。
 2. 用 Artifact 工具列出试玩页现在有哪些文件（`action: list`、`scope: files`）。
 3. 发布：`url` 填上面的地址，`file_path`、`root`、`files` 照第 1 步打印的填；第 2 步列出来、但这次没有的旧文件，在 `files` 里写成 `null` 删掉。`label` 写版本号和提交号。
-4. 只确认了“编得出来”不算试过：发完打开页面看一眼能不能进游戏，报告里写明自己试到哪一步。
+4. 只确认了“编得出来”不算试过：发完打开页面看一眼能不能进家地图开局（旧教学关 2026-12-06 退役，#287），报告里写明自己试到哪一步。
 
 ## 固定的两个帖子
 

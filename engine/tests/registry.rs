@@ -130,11 +130,11 @@ fn walk(mut s: GameState, hours: i64) {
 }
 
 #[test]
-fn the_clock_walks_a_random_map_and_the_tutorial() {
+fn the_clock_walks_a_random_map_and_home() {
     let mut e = Engine::new(3, T0, "test");
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     walk(e.state, 24);
-    let e = Engine::new_map(3, T0, "test", "tutorial").unwrap();
+    let e = Engine::new_map(3, T0, "test", "home").unwrap();
     walk(e.state, 2);
 }
 

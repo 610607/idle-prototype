@@ -842,21 +842,6 @@ async function walkExtra(name, vp) {
       });
       await settle(job, 300);
       await snap(job, 'collapse_eve', 'mapchoice', { terms: true });
-    } else if (name === 'chapterend') {
-      // 章末弹窗只有旧教学关有（家没有收束，#287）：直接从旧教学关的章末场景进，弹窗跟它一起退役。
-      await boot(job, '?scene=chapter4_end');
-      const ok = await page.evaluate(() => !!window.__idle.view().chapter_end);
-      if (!ok) broke('chapter4_end', job, '章末弹窗没出来');
-      await settle(job, 300);
-      await snap(job, 'chapter4_end', 'chapter-end', { terms: true });
-      await page.keyboard.press('Escape');
-      await settle(job, 100);
-      if (await visible(job, '.ending-dialog')) {
-        findings.push({ check: 'popover', kind: 'escape', where: 'chapter-end', text: '', detail: '「章末弹窗」开着时按 Escape 关不掉', scene: 'chapter4_end', vp: job.vp, page: 'chapter-end' });
-        await page.locator('.ending-dialog .btn.ghost').click().catch(() => null);
-      }
-      await settle(job, 100);
-      await snap(job, 'chapter4_end', 'chapter-end-closed', { terms: true });
     }
   } catch (e) {
     if (e.stall) throw e;
@@ -887,7 +872,7 @@ const queue = [];
 for (const vp of VIEWPORTS) {
   const some = trimmed && vp[0] !== 'phone' ? scenes.filter((s) => QUICK_DESKTOP.includes(s)) : scenes;
   for (const s of some) queue.push([`${s}/${vp[0]}`, () => walkScene(s, vp)]);
-  if (!only) for (const x of ['start', 'mapchoice', 'chapterend']) queue.push([`${x}/${vp[0]}`, () => walkExtra(x, vp)]);
+  if (!only) for (const x of ['start', 'mapchoice']) queue.push([`${x}/${vp[0]}`, () => walkExtra(x, vp)]);
 }
 // 慢的组（要点格子的）排在前面，免得最后剩一组慢的单独跑。
 if (trimmed) queue.sort(([a], [b]) => Number(QUICK_BOARD.includes(b.replace(/\/phone$/, ''))) - Number(QUICK_BOARD.includes(a.replace(/\/phone$/, ''))));

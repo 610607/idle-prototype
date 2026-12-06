@@ -65,7 +65,6 @@ pub fn reach(cmd: &Command) -> Reach {
         Command::Sortie { .. }
         | Command::Recall { .. }
         | Command::FoundDepartment { .. }
-        | Command::LeaveMap
         | Command::Assault { .. }
         | Command::Garrison { .. }
         | Command::Claim { .. }
@@ -119,10 +118,10 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Lock { .. }
         // 暂停：菜单里不放（试玩的人点了会以为卡住了），要用写 JSON。
         | Command::Pause
+        // 带走、封存：只在收束一轮前用（随机地图），菜单里不放（旧教学关的章末挑选退役了，#287）。
+        | Command::Seal { .. }
+        | Command::Carry { .. }
         | Command::Archive { .. } => Reach::Json,
-        // 带走、封存: offered in the menu when the chapter (the tutorial) is over and a pick is
-        // still open; otherwise `--json`.
-        Command::Seal { .. } | Command::Carry { .. } => Reach::Menu,
         Command::SetRule { .. } | Command::ClaimTask { .. } => Reach::Auto,
         Command::Collapse => Reach::BetweenCycles,
     }
@@ -278,7 +277,6 @@ pub fn samples() -> Vec<Command> {
         Command::FoundDepartment {
             department: "dispatch_office".into(),
         },
-        Command::LeaveMap,
         Command::Pause,
         Command::Resume,
         Command::ClaimParcel { parcel: 1 },
@@ -1563,7 +1561,6 @@ fn between(state: &GameState, v: &View, since: i64) -> String {
     );
     library(&mut o, v);
     hq(&mut o, v);
-    records(&mut o, v);
     events(&mut o, state, v, since);
     o
 }
@@ -1739,9 +1736,7 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     for m in &v.missions.board {
         line(&mut o, t!("cli.board.mission", what = mission_text(m)));
     }
-    if let Some(end) = &v.chapter_end {
-        line(&mut o, t!("cli.board.chapter_end", text = end.text));
-    } else if let Some(h) = &v.hint {
+    if let Some(h) = &v.hint {
         line(&mut o, t!("cli.board.hint", text = h.text));
     }
     if let Some(g) = &v.goal {
@@ -2672,11 +2667,6 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     if held > 0 {
         line(&mut o, t!("cli.board.upgrade_held", n = held));
     }
-    if v.chapter_end.is_some() {
-        ledger(&mut o, e);
-        keep_lines(&mut o, &v);
-        records(&mut o, &v);
-    }
     events(&mut o, &e.state, &v, since);
     if !v.pending.is_empty() {
         line(&mut o, t!("cli.board.pending"));
@@ -2718,113 +2708,7 @@ fn matter_detail(o: &mut String, ms: &[crate::client::matters::MatterView]) {
     }
 }
 
-/// 收束前的整张反应表（教学关末尾，docs/design-v2-tutorial.md“教学关之后”）：这一局在用的
-/// 每一行按场合并排列出，碰出过的写次数（城市里的行写眼下几处在生效），没碰出过的战斗行只写
-/// 传闻。和图鉴同一份数据（词条的场合卡）。
-pub fn ledger(o: &mut String, e: &mut Engine) {
-    let g = e.glossary();
-    line(o, t!("cli.ledger.title"));
-    for term in g
-        .terms
-        .iter()
-        .filter(|x| x.kind == crate::data::refs::RefKind::At)
-    {
-        for gr in &term.groups {
-            let rows: Vec<String> = gr
-                .rows
-                .iter()
-                .map(|r| {
-                    if !r.known {
-                        t!(
-                            "cli.ledger.rumor",
-                            rumor = r.rumor.clone().unwrap_or_default()
-                        )
-                    } else if matches!(
-                        r.at,
-                        crate::data::Occasion::Tile
-                            | crate::data::Occasion::Adjacent
-                            | crate::data::Occasion::Stacked
-                            | crate::data::Occasion::District
-                    ) {
-                        if r.hits == 0 {
-                            t!("cli.ledger.off", name = r.name)
-                        } else {
-                            t!("cli.ledger.live", name = r.name, n = r.hits)
-                        }
-                    } else if r.hits == 0 {
-                        t!("cli.ledger.idle", name = r.name)
-                    } else {
-                        t!("cli.ledger.hit", name = r.name, n = r.hits)
-                    }
-                })
-                .collect();
-            line(
-                o,
-                t!(
-                    "cli.ledger.group",
-                    at = gr.name,
-                    list = rows.join(&t!("cli.sep.item"))
-                ),
-            );
-        }
-    }
-}
-
-/// 章末还没挑的“带走一人、封存一件”：没标带走的人时每名能带走的队员一项（留下前几条特质，
-/// 和队员页默认的一样）；封存还有空位时，这一轮有的每一件还没封存的装备一项（仓库里的、
-/// 队员身上的、随队建筑装着的）。
-fn keep_items(v: &View) -> Vec<Item> {
-    let mut m = Vec::new();
-    if v.shows(System::Collapse) && v.org.carry.is_none() {
-        for o in v.operatives.iter().filter(|o| o.carry_cap > 0) {
-            m.push(Item {
-                label: t!("cli.menu.carry", id = o.id, name = o.r#ref.name),
-                cmd: Command::Carry {
-                    op: Some(o.id),
-                    traits: o
-                        .traits
-                        .iter()
-                        .take(o.carry_cap)
-                        .map(|x| x.id.clone())
-                        .collect(),
-                },
-            });
-        }
-    }
-    if v.shows(System::Retire) && v.sealed.len() < v.org.sealed_slots {
-        let mut seen: Vec<(String, String)> = Vec::new();
-        let owned = v
-            .inventory
-            .iter()
-            .map(|x| (x.id.clone(), x.r#ref.name.clone()))
-            .chain(
-                v.operatives
-                    .iter()
-                    .filter_map(|o| o.equipment.as_ref())
-                    .map(|x| (x.id.clone(), x.r#ref.name.clone())),
-            )
-            .chain(
-                v.units
-                    .iter()
-                    .filter_map(|u| Some((u.item.clone()?, u.item_ref.as_ref()?.name.clone()))),
-            );
-        for (id, name) in owned {
-            if v.sealed.iter().any(|x| x.id == id) || seen.iter().any(|x| x.0 == id) {
-                continue;
-            }
-            seen.push((id, name));
-        }
-        for (id, name) in seen {
-            m.push(Item {
-                label: t!("cli.menu.seal", name = name),
-                cmd: Command::Seal { item: id, on: true },
-            });
-        }
-    }
-    m
-}
-
-/// 收束时留下的：封存的装备和带走的人（总部信息里，和教学关章末的局面里）。
+/// 收束时留下的：封存的装备和带走的人（总部信息里）。
 fn keep_lines(o: &mut String, v: &View) {
     let sealed: Vec<String> = v
         .sealed
@@ -2860,28 +2744,6 @@ fn keep_lines(o: &mut String, v: &View) {
                 ),
                 None => t!("cli.carry.none"),
             },
-        );
-    }
-}
-
-/// The organisation's 规章和档案: records kept, then the next one or two.
-fn records(o: &mut String, v: &View) {
-    if v.records.is_empty() {
-        return;
-    }
-    line(o, t!("cli.records.title"));
-    for r in &v.records {
-        line(
-            o,
-            t!(
-                if r.done {
-                    "cli.records.open"
-                } else {
-                    "cli.records.next"
-                },
-                did = r.did,
-                got = r.got
-            ),
         );
     }
 }
@@ -3137,7 +2999,6 @@ pub fn info(e: &mut Engine) -> String {
         }
     }
     hq(&mut o, &v);
-    records(&mut o, &v);
     library(&mut o, &v);
     line(&mut o, t!("cli.info.glossary"));
     let g = e.glossary();
@@ -4804,28 +4665,6 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     }
     // 随队的建筑: carrying what lets it march, coming into a squad, standing down.
     unit_items(&v, &mut m);
-    // The chapter is over: the way on to a formal run comes first.
-    if v.chapter_end.is_some() {
-        let map = e
-            .state
-            .cycle
-            .map
-            .as_deref()
-            .and_then(|id| content().map(id))
-            .map(|m| m.name.clone())
-            .unwrap_or_default();
-        m.insert(
-            0,
-            Item {
-                label: t!("cli.menu.leave_map", map = map),
-                cmd: Command::LeaveMap,
-            },
-        );
-        // Right after it, the picks it takes along, while one is still open: whom to carry
-        // and what to seal.
-        let keep = keep_items(&v);
-        m.splice(1..1, keep);
-    }
     if v.mode == MapMode::Paused {
         m.push(Item {
             label: t!("cli.menu.resume"),
@@ -5420,7 +5259,6 @@ mod tests {
                         c,
                         Command::ChooseMap { .. }
                             | Command::FoundDepartment { .. }
-                            | Command::LeaveMap
                             // Looks only (a district's colour).
                             | Command::PaintDistrict { .. }
                     ),

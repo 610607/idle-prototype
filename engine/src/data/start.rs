@@ -18,8 +18,6 @@ pub struct Start {
     pub fallback_class: String,
     /// 随机地图的局和没写档案的固定地图用的解锁档案（`unlocks.json` 的 `profiles`，全部开放）。
     pub profile: String,
-    /// 新玩家开始的固定地图（`maps.json`）。
-    pub tutorial_map: String,
     /// 家（#263）：一直玩下去的那张固定地图（`maps.json` 里 `home: true` 的一张），开局直接进去。
     pub home_map: String,
     /// 没有人驻守时站在总部的守军（`defenders.json`）。
@@ -52,11 +50,6 @@ impl Start {
         for id in [&self.hq_guard, &self.militia_unit] {
             need(c.defenders.contains_key(id), "defender", id);
         }
-        need(
-            c.map(&self.tutorial_map).is_some(),
-            "map",
-            &self.tutorial_map,
-        );
         need(
             c.map(&self.home_map).is_some_and(|m| m.home),
             "home map",

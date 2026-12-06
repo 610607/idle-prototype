@@ -406,9 +406,9 @@ fn clients_read_state_through_queries() {
         ("evalkit/src/scorer.rs", "assignment", "OpView"),
         ("evalkit/src/bot/districts.rs", "usage", "TileView"),
         ("evalkit/examples/bot.rs", "members", "SquadView"),
-        ("evalkit/src/tutorial.rs", "members", "SquadView"),
-        ("evalkit/src/tutorial.rs", "usage", "TileView"),
-        ("evalkit/src/tutorial.rs", "equipment", "OpView"),
+        ("evalkit/src/opening.rs", "members", "SquadView"),
+        ("evalkit/src/opening.rs", "usage", "TileView"),
+        ("evalkit/src/opening.rs", "equipment", "OpView"),
         (
             "evalkit/src/price.rs",
             "equipment",

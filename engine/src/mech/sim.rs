@@ -27,7 +27,6 @@ pub fn command(
     Some(match cmd {
         Command::ChooseMap { index } => choose_map(state, *index),
         Command::Collapse => collapse(state),
-        Command::LeaveMap => leave_map(state),
         _ => return None,
     })
 }
@@ -118,7 +117,6 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
             tasks_done: vec![],
             med_line: Default::default(),
             departments: Default::default(),
-            records: Default::default(),
         },
         cycle: empty_cycle(1, pv),
         events: vec![],
@@ -338,32 +336,6 @@ pub fn cycle_results(state: &GameState) -> CycleResults {
         total: management + defense + exploration,
         lines,
     }
-}
-
-/// Leave a fixed map whose ending was reached: the cycle is collapsed like any other (its
-/// results banked, the marked operative carried, sealed items kept; 阶段 6) and the next one
-/// starts at the map choice, random maps, everything open, founded departments in place
-/// (`seat_departments` in `choose_map`). Kept specials stay kept.
-pub fn leave_map(state: &mut GameState) -> Result<(), String> {
-    if state.cycle.phase != Phase::Active {
-        return Err(t!("err.cycle_not_started"));
-    }
-    if state.cycle.is_home() {
-        return Err(t!("err.home_stays"));
-    }
-    if crate::mech::script::ended(state).is_none() {
-        return Err(t!("err.map_not_done"));
-    }
-    let map = state.cycle.map.clone().unwrap_or_default();
-    state.event(
-        EventKind::Info,
-        txt!("event.map_left", map = l10n::name("map", &map)),
-        None,
-        None,
-        None,
-    );
-    // 离开教学关就是一次收束（阶段 6）：结算成果，带走标好的一人，封存的装备留给组织。
-    collapse(state)
 }
 
 /// 收束防线: bank this cycle's results and start choosing the next map.
