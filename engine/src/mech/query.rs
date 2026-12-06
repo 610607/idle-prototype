@@ -126,6 +126,8 @@ pub mod role {
     pub const ZONE: u16 = 11;
     /// The map's tiles in no district.
     pub const MAP: u16 = 12;
+    /// 不在家的人和东西：出发去任务的、在信箱里等点收的（`mech::errand`，#257）。
+    pub const ASIDE: u16 = MAP + 1;
 }
 
 /// A squad's lineup: two rows by three columns, numbered `column × 2 + row` (front 0, back 1).
@@ -337,6 +339,8 @@ fn takes(store: &Store<State>, e: &Entity<State>, c: &Container) -> bool {
             .is_some_and(|p| p.slot == cat::BUILDING),
         // A tile's garrison slot too.
         role::GUARD => marches(),
+        // 出门在外、在信箱里的：人和随身的装备。
+        role::ASIDE => e.state.persona.is_some() || fitting(cat::EQUIPMENT),
         _ => false,
     }
 }
@@ -1476,6 +1480,69 @@ impl Cycle {
                 slot: None,
             },
         );
+    }
+
+    /// 仓库里的东西，按仓库里的顺序。
+    pub fn stash_ids(&self) -> Vec<EntityId> {
+        self.entities.within(STASH).map(|(_, e)| e).collect()
+    }
+
+    /// 把这些人（花名册上的编号）和东西（仓库里的实体）放到一边：新开一个“不在家”的容器
+    /// （`role::ASIDE`），人从花名册上拿掉（家里的规则就看不见他们了），东西出仓库。返回那个
+    /// 容器和按花名册顺序排好的人。
+    pub fn set_aside(
+        &mut self,
+        people: &[u32],
+        items: &[EntityId],
+    ) -> (ContainerId, Vec<EntityId>) {
+        let c = self.entities.open(None, role::ASIDE, Shape::Bag);
+        let party: Vec<EntityId> = self
+            .roster
+            .iter()
+            .copied()
+            .filter(|id| people.contains(&id.0))
+            .collect();
+        self.roster.retain(|id| !party.contains(id));
+        for id in party.iter().chain(items) {
+            let placed = self.place(
+                *id,
+                Place {
+                    container: c,
+                    slot: None,
+                },
+            );
+            debug_assert!(placed, "people and equipment fit aside");
+        }
+        (c, party)
+    }
+
+    /// 放在一边的容器 `c` 里：`people` 里还在的人（按它的顺序），和其余东西的定义 id。
+    pub fn aside(&self, c: ContainerId, people: &[EntityId]) -> (Vec<&Operative>, Vec<&str>) {
+        let inside: Vec<EntityId> = self.entities.within(c).map(|(_, e)| e).collect();
+        let ops = people
+            .iter()
+            .filter(|id| inside.contains(id))
+            .filter_map(|id| self.entities.get(*id))
+            .collect();
+        let things = inside
+            .iter()
+            .filter(|id| !people.contains(id))
+            .filter_map(|id| self.entities.get(*id))
+            .map(|e| e.def.as_str())
+            .collect();
+        (ops, things)
+    }
+
+    /// 把放在一边的人和东西接回家：人按 `people` 的顺序回到花名册末尾、坐板凳，东西进仓库。
+    pub fn bring_home(&mut self, c: ContainerId, people: &[EntityId]) {
+        let inside: Vec<EntityId> = self.entities.within(c).map(|(_, e)| e).collect();
+        for id in people.iter().filter(|id| inside.contains(id)) {
+            self.roster.push(*id);
+            self.bench(id.0);
+        }
+        for id in inside.into_iter().filter(|id| !people.contains(id)) {
+            self.append(STASH, id);
+        }
     }
 
     /// Add an operative to a squad's lineup in its default slot (`default_slot`); nobody already

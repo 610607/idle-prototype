@@ -3,6 +3,8 @@
   "unlocks": [
     { "id": "dispatch", "gates": ["dispatch"], "when": "always" },
     { "id": "claim", "gates": ["claim"], "when": "always" },
+    { "id": "pause", "gates": ["pause"], "when": "never" },
+    { "id": "mailbox", "gates": ["mailbox"], "when": "never" },
     {
       "id": "build",
       "gates": ["build"],
@@ -70,7 +72,7 @@
   "profiles": {
     "default": { "all": true },
     "tutorial": {
-      "open": ["dispatch", "claim"],
+      "open": ["dispatch", "claim", "pause", "mailbox"],
       "when": {
         "hire": { "read": "owned", "tile": "F8", "at_least": 1 },
         "healing": { "read": "owned_former", "id": "clinic", "at_least": 1 },

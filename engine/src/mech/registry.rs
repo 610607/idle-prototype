@@ -14,20 +14,21 @@ use crate::t;
 /// 处理命令的系统。每条命令恰好一个系统处理（测试 `tests/registry.rs` 查），所以这张表的顺序不
 /// 影响结果。
 pub const COMMANDS: &[CommandFn] = &[
-    sim::command,       // 选图、收束、离开固定地图
-    territory::command, // 占格、反击、弃格、裂隙档位
-    roster::command,    // 驻守、招募、辞退、定制、退役、战术、锁定、带走一人
-    squads::command,    // 出击、召回、编队、强攻
-    layout::command,    // 建造、挪、收起、升级、摆放、自动布局、固定
-    economy::command,   // 政策、岗位优先
-    stash::command,     // 穿戴、封存
-    doctrine::command,  // 研究、换一批、选学说、存档学说
-    tasks::command,     // 领见习任务
-    armory::command,    // 军械升级
-    medic::command,     // 治疗、用药线
-    zoning::command,    // 正式街区、划区
-    unlocks::command,   // 成立部门
-    command,            // 规章开关
+    sim::command,                 // 选图、收束、离开固定地图
+    territory::command,           // 占格、反击、弃格、裂隙档位
+    roster::command,              // 驻守、招募、辞退、定制、退役、战术、锁定、带走一人
+    squads::command,              // 出击、召回、编队、强攻
+    layout::command,              // 建造、挪、收起、升级、摆放、自动布局、固定
+    economy::command,             // 政策、岗位优先
+    stash::command,               // 穿戴、封存
+    doctrine::command,            // 研究、换一批、选学说、存档学说
+    tasks::command,               // 领见习任务
+    armory::command,              // 军械升级
+    medic::command,               // 治疗、用药线
+    zoning::command,              // 正式街区、划区
+    unlocks::command,             // 成立部门
+    crate::mech::errand::command, // 暂停、恢复、点收信箱
+    command,                      // 规章开关
 ];
 
 /// 时钟的步骤。同一瞬间的先后就是这张表的顺序（和 2026-11-30 的 `process_instant` 一样）；

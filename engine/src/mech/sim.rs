@@ -78,6 +78,8 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         map: None,
         done: Default::default(),
         script: None,
+        mode: MapMode::Running,
+        errand: None,
     }
 }
 
@@ -123,6 +125,7 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
         tide_log: None,
         trace: None,
         away: None,
+        mailbox: vec![],
     }
 }
 
@@ -566,6 +569,13 @@ fn advance_one(state: &mut GameState, target: i64) {
         .as_deref()
         .and_then(|m| content().map(m))
         .map_or(0, |m| m.offline_cap_secs);
+    // 暂停、逐步中（`mech::errand`）：墙钟走、图内时间不动，按跳过算。
+    if state.cycle.mode != MapMode::Running {
+        if target > state.time {
+            skip(state, target - state.time);
+        }
+        return;
+    }
     if cap > 0 && state.cycle.phase == Phase::Active && target - state.time > cap {
         let played = state.time + cap;
         clock::advance(state, played);
@@ -574,6 +584,16 @@ fn advance_one(state: &mut GameState, target: i64) {
         clock::advance(state, target);
     }
     // 停在两刻之间时，余额也结到现在（读不改结果，只是让界面看到的是此刻的余额）。
+    crate::mech::ledger::sync(state);
+}
+
+/// 逐步（小地图走一步，`mech::errand::step`）：这张图推进 `secs` 秒，墙钟不动。先照常推到
+/// 墙钟后 `secs` 秒，再把这段算回暂停（负的跳过），等着的倒计时和周期规则的相位一起挪回来。
+pub fn step_map(state: &mut GameState, secs: i64) {
+    let _here = state.here();
+    let wall = state.time;
+    clock::advance(state, wall + secs);
+    skip(state, -secs);
     crate::mech::ledger::sync(state);
 }
 

@@ -14,7 +14,7 @@ use crate::data::refs::RefKind;
 use crate::data::unlocks::System;
 use crate::data::{content, Act, Cond, Gambit, Res, ResRole, Stat, Tag, Target};
 use crate::mech::intent::Command;
-use crate::mech::state::{Dial, GameState, Phase};
+use crate::mech::state::{Dial, GameState, MapMode, Phase};
 use crate::t;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -93,7 +93,10 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::SetSquad { .. }
         | Command::Arrange { .. }
         | Command::Fit { .. }
-        | Command::ChooseMap { .. } => Reach::Menu,
+        | Command::ChooseMap { .. }
+        // 恢复只在暂停时出现；点收只在信箱里有东西时出现。
+        | Command::Resume
+        | Command::ClaimParcel { .. } => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
@@ -107,6 +110,8 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::SetGambits { .. }
 
         | Command::Lock { .. }
+        // 暂停：菜单里不放（试玩的人点了会以为卡住了），要用写 JSON。
+        | Command::Pause
         | Command::Archive { .. } => Reach::Json,
         // 带走、封存: offered in the menu when the chapter (the tutorial) is over and a pick is
         // still open; otherwise `--json`.
@@ -267,6 +272,9 @@ pub fn samples() -> Vec<Command> {
             department: "dispatch_office".into(),
         },
         Command::LeaveMap,
+        Command::Pause,
+        Command::Resume,
+        Command::ClaimParcel { parcel: 1 },
     ]
 }
 
@@ -1544,6 +1552,23 @@ fn between(state: &GameState, v: &View, since: i64) -> String {
     o
 }
 
+/// 信箱里一件的内容：人、东西、资源，没有的不写。
+fn parcel_text(p: &crate::client::view::ParcelView) -> String {
+    let mut parts: Vec<String> = vec![];
+    if !p.people.is_empty() {
+        parts.push(list(&p.people));
+    }
+    if !p.items.is_empty() {
+        let names: Vec<String> = p.items.iter().map(|r| r.name.clone()).collect();
+        parts.push(list(&names));
+    }
+    let res = cost_text(&p.resources);
+    if !res.is_empty() {
+        parts.push(res);
+    }
+    none_or(&parts, &t!("cli.sep.item"))
+}
+
 pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
     let _here = e.state.here();
     let v = e.view();
@@ -1582,6 +1607,14 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 desc = desc
             ),
         );
+    }
+    match v.mode {
+        MapMode::Running => {}
+        MapMode::Paused => line(&mut o, t!("cli.board.paused")),
+        MapMode::Stepping => line(&mut o, t!("cli.board.stepping")),
+    }
+    for p in &v.mailbox {
+        line(&mut o, t!("cli.board.parcel", what = parcel_text(p)));
     }
     if let Some(end) = &v.chapter_end {
         line(&mut o, t!("cli.board.chapter_end", text = end.text));
@@ -4669,6 +4702,18 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         // and what to seal.
         let keep = keep_items(&v);
         m.splice(1..1, keep);
+    }
+    if v.mode == MapMode::Paused {
+        m.push(Item {
+            label: t!("cli.menu.resume"),
+            cmd: Command::Resume,
+        });
+    }
+    for p in &v.mailbox {
+        m.push(Item {
+            label: t!("cli.menu.claim_parcel", what = parcel_text(p)),
+            cmd: Command::ClaimParcel { parcel: p.id },
+        });
     }
     if !crate::mech::unlocks::all_open(&e.state) {
         m.retain(|i| e.allows(&i.cmd));

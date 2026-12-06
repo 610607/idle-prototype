@@ -59,10 +59,14 @@ pub enum System {
     /// 街区的地位和边界：立区、撤区、划格（`Command::SetFormal`、`Command::Zone`）。政策另算
     /// （`Policy`），教学关只开这一块。
     District,
+    /// 暂停这张图（`Command::Pause`、`Command::Resume`，#257）。
+    Pause,
+    /// 家的信箱：点收带回来的东西（`Command::ClaimParcel`，#260）。
+    Mailbox,
 }
 
 impl System {
-    pub const ALL: [System; 30] = [
+    pub const ALL: [System; 32] = [
         System::Dispatch,
         System::Routes,
         System::Squad,
@@ -93,6 +97,8 @@ impl System {
         System::Layout,
         System::Craft,
         System::District,
+        System::Pause,
+        System::Mailbox,
     ];
 }
 

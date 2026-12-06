@@ -562,5 +562,13 @@
   "cli.board.tide_secs": "接下来 {span} 内来潮 {n} 次，预报会失守 {lost} 次{list}",
   "cli.board.tide_one_secs": "{tile}（{when}后，从 {from} 来，{result}）",
   "cli.board.tide_holds": "预报守得住",
-  "cli.board.tide_falls": "第{wave}/{waves}波守不住，镇守度{before}→{after}"
+  "cli.board.tide_falls": "第{wave}/{waves}波守不住，镇守度{before}→{after}",
+  "cli.menu.resume": "恢复这张图（现在暂停着，图内时间不动）",
+  "cli.menu.claim_parcel": "点收信箱里的一件：{what}",
+  "cli.board.paused": "这张图暂停着：图内时间不动，到点的事等恢复后再发生",
+  "cli.board.stepping": "队伍在小地图里：这张图只随小地图的步数走",
+  "cli.board.parcel": "信箱：{what}（点收才入账）",
+  "cli.cmd.pause": "暂停这张图：图内时间不动，到点的事等恢复后再发生；在小地图里时不能暂停",
+  "cli.cmd.resume": "恢复暂停的这张图",
+  "cli.cmd.claim_parcel": "点收信箱里的一件（parcel 是编号）：人回花名册、东西进仓库、资源进账本"
 }

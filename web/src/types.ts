@@ -830,6 +830,10 @@ export interface View {
   /** Absent while `threat` is locked. */
   threat?: { value: number; level_bp: number; strength_bp: number; next: number };
   self_sufficient: boolean;
+  /** 这张图在运行、暂停还是逐步（引擎 `MapMode`）；运行时不写。 */
+  mode?: 'running' | 'paused' | 'stepping';
+  /** 家的信箱（#260）：带回来、等点收的东西；空的不写。 */
+  mailbox?: ParcelView[];
   border_count: number;
   tiles: TileView[];
   districts: DistrictView[];
@@ -1566,3 +1570,12 @@ export type Command =
   | { cmd: 'set_med_line'; on: boolean; below_pct: number; reserve: number }
   | { cmd: 'found_department'; department: string }
   | { cmd: 'leave_map' };
+
+/** 信箱里的一件（#260）：人、东西、资源，点收才入账（引擎 `ParcelView`）。 */
+export interface ParcelView {
+  id: number;
+  at: number;
+  people: string[];
+  items: Ref[];
+  resources: Resources;
+}
