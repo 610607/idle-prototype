@@ -110,12 +110,18 @@ fn claim(e: &mut Engine, tile: u16) {
     .unwrap();
 }
 
-/// 小地图 `tile`：清剿，一组一组走过去打。`heal` 时两拨之间回满——血瓶道具（小地图线程）落地以前，
-/// 测试里直接清掉这一趟记下的伤。返回每一拨打没打掉。
+/// 小地图 `tile`：清剿，一组一组走过去打。`heal` 时带满血瓶进去，两拨之间给受伤的人喝。返回每一拨
+/// 打没打掉。
 fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
+    let carry = idle_engine::data::balance().potion_carry as u32;
+    let have = {
+        use idle_engine::data::{Res, ResRole};
+        e.view().resources[Res::with(ResRole::Potion)].max(0) as u32
+    };
     e.command(&Command::Sweep {
         squad: squad(e),
         tile,
+        potions: if heal { carry.min(have) } else { 0 },
     })
     .unwrap();
     e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
@@ -146,8 +152,14 @@ fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
         if !sk.alive[g] {
             continue;
         }
-        if heal {
-            sk.hurt.clear();
+        let gain = idle_engine::data::balance().potion_heal;
+        let hurt = |sk: &idle_engine::mech::skirmish::Skirmish| {
+            sk.hurt.iter().any(|(_, h)| h.damage >= gain && !h.down)
+        };
+        while heal && g > 0 && hurt(e.state.cycle.errand.as_ref().unwrap().skirmish.as_ref().unwrap()) {
+            if e.command(&Command::MissionHeal { op: None }).is_err() {
+                break;
+            }
         }
         let c = def.cell(g).unwrap() as i32;
         for d in [-w, w, -1, 1] {
