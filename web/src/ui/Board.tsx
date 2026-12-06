@@ -10,7 +10,7 @@ import { shows, SQUAD_HEX, useCtx } from './common';
 import { loopRoute, planFocus, planLocks } from './Plan';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
-import { fx, reducedMotion } from './Fx';
+import { fx, FxMapLayer, reducedMotion } from './Fx';
 import { BoardFloats } from './Floats';
 import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, slabHit, SX, SY, useArt, type SlabLook } from './iso';
@@ -1057,6 +1057,8 @@ export function Board() {
       />
       {/* reactions rising beside their tiles */}
       <BoardFloats scrollRef={scrollRef} point={tilePoint} half={36 * z} />
+      {/* taps, routes and payoff rings on tiles: under every page and window */}
+      <FxMapLayer />
       <MapTools>
       <div className="map-zoom">
         <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>

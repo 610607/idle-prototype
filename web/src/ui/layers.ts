@@ -93,33 +93,88 @@ export interface Notice {
   tone: NoticeTone;
 }
 
-/** 各种通知停留多久（毫秒）。 */
-const STAY_MS = { banner: 3400, toast: 2600, error: 4200 } as const;
-/** 同时最多几条：一串解锁仍读得出是一串。 */
-const MAX_NOTICES = 3;
+/** 各种通知停留多久（毫秒）。后面还有排着的，横幅短一点，一串解锁不至于等太久。 */
+const STAY_MS = { banner: 3400, bannerQueued: 2200, toast: 2600, error: 4200 } as const;
+/** 最多排几条：再多的旧横幅直接丢掉（一串解锁仍读得出是一串）。 */
+const MAX_NOTICES = 5;
 
+// 通知只有一个口（设计者 12-06 选 A）：顶栏下面那一条，一次只亮一条，按先后排队。
+// 新目标、新提示（Shell.tsx 的 TaskFlash）也走这个口：它亮着时占住口子，横幅排在它后面；
+// 横幅还排着或亮着时，它等横幅走完再亮。提示条（命令结果、出错）不排队：马上顶到最前面，
+// 正亮着的目标提示提前收回目标键。
 let notices: Notice[] = [];
 const noticeSubs = new Set<() => void>();
 const emitNotices = () => noticeSubs.forEach((f) => f());
+/** 目标提示正占着口子。 */
+let held = false;
+/** 正在亮的那一条和它的计时。 */
+let headId = 0;
+let headTimer: number | undefined;
+const preemptSubs = new Set<() => void>();
+
+function stayOf(n: Notice): number {
+  if (n.kind === 'toast') return n.tone === 'error' ? STAY_MS.error : STAY_MS.toast;
+  return notices.length > 1 ? STAY_MS.bannerQueued : STAY_MS.banner;
+}
+
+/** 排头那一条开始计时（口子空着、它还没在计时的话）。 */
+function advance() {
+  const head = notices[0];
+  if (!head || held || head.id === headId) return;
+  headId = head.id;
+  window.clearTimeout(headTimer);
+  headTimer = window.setTimeout(() => {
+    notices = notices.filter((x) => x.id !== head.id);
+    headId = 0;
+    emitNotices();
+    advance();
+  }, stayOf(head));
+}
 
 export function notify(n: Omit<Notice, 'id'>) {
   const id = ++seq;
-  notices = [...notices.filter((x) => !(x.kind === 'toast' && n.kind === 'toast')).slice(-(MAX_NOTICES - 1)), { ...n, id }];
+  const it = { ...n, id };
+  if (n.kind === 'toast') {
+    // 提示条插到最前面，换掉正亮着的提示条；正亮着的横幅退回去排在它后面，重新计时
+    const rest = notices.filter((x) => x.kind !== 'toast');
+    notices = [it, ...rest].slice(0, MAX_NOTICES);
+    headId = 0;
+    if (held) preemptSubs.forEach((f) => f());
+  } else {
+    notices = [...notices, it];
+    if (notices.length > MAX_NOTICES) notices = [notices[0]!, ...notices.slice(-(MAX_NOTICES - 1))];
+  }
   emitNotices();
-  window.setTimeout(
-    () => {
-      if (!notices.some((x) => x.id === id)) return;
-      notices = notices.filter((x) => x.id !== id);
-      emitNotices();
-    },
-    n.kind === 'banner' ? STAY_MS.banner : n.tone === 'error' ? STAY_MS.error : STAY_MS.toast,
-  );
+  advance();
+}
+
+/** 目标提示要不要占口子：占住时横幅排着不亮。`onPreempt`：提示条来了，目标提示该收了。 */
+export function holdNoticeSlot(on: boolean) {
+  if (held === on) return;
+  held = on;
+  notices = [...notices]; // 换个引用，订阅的人才看得到口子变了
+  if (on) {
+    window.clearTimeout(headTimer);
+    headId = 0;
+  }
+  emitNotices();
+  advance();
+}
+export function onNoticePreempt(f: () => void): () => void {
+  preemptSubs.add(f);
+  return () => preemptSubs.delete(f);
+}
+/** 口子现在亮着的那一条（目标提示占着时没有）。 */
+export function shownNotice(list: Notice[]): Notice | null {
+  return held ? null : (list[0] ?? null);
 }
 
 /** 换局、收束、换图：上一轮的通知不留到新画面上。 */
 export function clearNotices() {
   if (!notices.length) return;
   notices = [];
+  window.clearTimeout(headTimer);
+  headId = 0;
   emitNotices();
 }
 
