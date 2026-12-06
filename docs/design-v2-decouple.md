@@ -1,6 +1,6 @@
 # 设计 v2：机制层内部解耦的方案和护栏
 
-> **2026-12-05 结构已改（#276）**：游戏不再是“一局一局 + 收束 / 轮回”，改成三类图：家（永久大地图）、远征（临时大地图）、任务（只有小地图），见 [三类图的玩法](https://claude.ai/artifact/Trm1rwqZgaZp8hKqfnRpQd)、issue #273 和 M9 里程碑（#257–#269）。设计者 12-05 定：旧的收束、轮回、组织经验、跨局成长**先取消**；教学关结束后留在家里，不再“带走一人一物”（#267）。本文讲这些的段落【已被取代】，保留作记录；其余内容（战斗、标签、城市规则等）不受影响。
+> **2026-12-05 结构已改（#276）**：游戏不再是“一局一局 + 结束本轮 / 轮回”，改成三类图：家（永久大地图）、远征（临时大地图）、任务（只有小地图），见 [三类图的玩法](https://claude.ai/artifact/Trm1rwqZgaZp8hKqfnRpQd)、issue #273 和 M9 里程碑（#257–#269）。设计者 12-05 定：旧的结束本轮、轮回、组织经验、跨局成长**先取消**；教学关结束后留在家里，不再“带走一人一物”（#267）。本文讲这些的段落【已被取代】，保留作记录；其余内容（战斗、标签、城市规则等）不受影响。
 
 2026-11-30，方案稿，待设计者确认（文末“要设计者定的”）。这一轮只出方案和护栏（`engine/tests/decouple.rs`），不搬代码。
 
@@ -11,7 +11,7 @@
 ## 一句话
 
 - 现在：机制层 30 个文件互相引用 156 处，除了战斗的子文件以外 29 个文件全在一个环里，谁都能绕回谁。加一个系统通常要同时改 `state.rs`、`sim.rs`、`actions.rs`、`commands.rs` 里的两三个：最近 57 个改机制层的提交里，34 个同时动了其中至少两个。
-- 改成：机制层分 10 组，从“局面”到“编排”，只许往下引用；系统把自己的命令、定时步骤、规章**登记**到一张按顺序写好的表里，不再往 `sim.rs`、`actions.rs` 的中心分支里加分支；客户端里的预演和派生数值搬进机制层（主要是新的 `mech/preview.rs`），客户端只取数、翻成文字和视图。
+- 改成：机制层分 10 组，从“局面”到“编排”，只许往下引用；系统把自己的命令、定时步骤、自动化**登记**到一张按顺序写好的表里，不再往 `sim.rs`、`actions.rs` 的中心分支里加分支；客户端里的预测和派生数值搬进机制层（主要是新的 `mech/preview.rs`），客户端只取数、翻成文字和视图。
 - 分 13 步，前 3 步是“把东西往下挪”，第 4 到 7 步把客户端里的规则搬走，第 8 到 11 步做登记，最后收尾。每步单独提交，对照物逐字节不变。
 - 护栏已经加上：往上引用现在 21 处、客户端里直接跑规则的地方 15 处，各列一张清单，只许变短。
 
@@ -22,7 +22,7 @@
 1. 存的东西加进 `state.rs` 的 `Cycle` 或 `Org`。这两个结构现在有 24 和 17 个字段，研究、军械、解锁、编排、医疗、部门、旧人……每个系统都在里面占几个。
 2. 定时发生的事要在 `sim.rs` 的 `Timeline` 实现里三处各加一行（下一次什么时候、这一刻有没有、这一刻做什么），并且插进 `process_instant` 的固定顺序里。
 3. 玩家操作要在 `commands.rs` 的 `Command` 加一项、在 `apply` 的大 `match` 里加一支，规则多半写进 `actions.rs`（900 行，管占格、建造、招人、编队、派遣、装备、政策……）。
-4. 要预演的，客户端里写一段（`client/api.rs`、`client/view.rs`），它自己复制一份局面、自己调机制层的函数把规则跑一遍。
+4. 要预测的，客户端里写一段（`client/api.rs`、`client/view.rs`），它自己复制一份局面、自己调机制层的函数把规则跑一遍。
 
 后果：
 
@@ -66,14 +66,14 @@
 | 段 | 行 | 内容 |
 |---|---|---|
 | 小工具 | 23–88 | 组织等级、经历计数（各系统都在用） |
-| 开局和换轮 | 91–500 | 新游戏、选图、固定地图开局、本轮成果、离开固定地图、收束防线、带走的人 |
-| 时钟 | 509–667 | `Timeline` 实现：下一件事、这一刻有没有事、这一刻按固定顺序做哪些（起身 → 回城 → 来潮 → 结算 → 规章 → 特别队员 → 出发 → 定时句式 → 解锁 → 编排） |
+| 开局和换轮 | 91–500 | 新游戏、选图、固定地图开局、本轮成果、离开固定地图、结束本轮防线、带走的人 |
+| 时钟 | 509–667 | `Timeline` 实现：下一件事、这一刻有没有事、这一刻按固定顺序做哪些（起身 → 回城 → 敌袭 → 结算 → 自动化 → 特别队员 → 出发 → 定时句式 → 解锁 → 编排） |
 | 防线自给 | 670–718 | 巡逻率、自给判断 |
-| 规章 | 720–856 | 五条自动规则的全部规则代码（用药、研究、占格、招人、反击） |
+| 自动化 | 720–856 | 五条自动规则的全部规则代码（用药、研究、占格、招人、反击） |
 | 特别队员 | 858–950 | 出现条件和进度 |
-| 潮汐表 | 957–965 | 在副本上往后推 |
+| 敌袭预报 | 957–965 | 在副本上往后推 |
 
-加一个定时系统要改“时钟”那段的三个函数和顺序；加一条规章要在“规章”那段加一支；加一种开局时要做的事要改“开局”那段两条路（随机地图、固定地图，先后不一样）。
+加一个定时系统要改“时钟”那段的三个函数和顺序；加一条自动化要在“自动化”那段加一支；加一种开局时要做的事要改“开局”那段两条路（随机地图、固定地图，先后不一样）。
 
 **`actions.rs`（909 行）**：至少六个系统的玩家操作放在一起——领地（占格、弃守、反击、连通）、城市（建造、旋钮、政策、优先）、人员（招募、定制、解雇、退役、锁定、带走、战术）、小队（驻守、编队、路线、派遣、强攻）、装备（得到、装备、封存）——外加几个各系统共用的小工具（`spend`、`ActResult`、`claimable_tiles`）。
 
@@ -87,13 +87,13 @@
 
 | 文件 | 函数 | 行 | 做什么 | 用到机制层的 |
 |---|---|---|---|---|
-| `api.rs` | `verdict` | 217–238（22） | 一趟出征的总评（全清、有人倒下、撞墙、血不够、输） | `Trip` 的字段 |
+| `api.rs` | `verdict` | 217–238（22） | 一趟出征的总评（全清、有人倒下、受阻、血不够、输） | `Trip` 的字段 |
 | `api.rs` | `laps_ahead` | 240–365（126） | 整圈连算：复制局面，一圈一圈地出发、回城、用药、等人起身，算每小时净产出 | **复制局面**、`actions::set_route`、`routes::try_start`、`routes::commit_trip`、`medic::med_line`、`medic::stand_up`、`medic::health` |
 | `api.rs` | `med_short` | 367–391（25） | 药够跑几圈 | `economy::calc`、`balance.lap_med_warn` |
 | `api.rs` | `Engine::metrics` | 571–609（39） | 试运行要比的读数 | `economy::calc`、`world::border_tiles`、`actions::alert_tiles`、`actions::claimable_tiles`、`sim::self_sufficient` |
 | `api.rs` | `Engine::deltas` | 611–795（185） | 试运行前后对比，**每一项“变好还是变坏”的判断** | 上面的读数 |
-| `api.rs` | `Engine::dry_run` | 797–835（39） | 复制局面、执行命令、往后推潮汐表 | **复制局面**、`commands::apply`、`sim::forecast` |
-| `api.rs` | `Engine::garrison_options` | 852–948（97） | 每个候选守军各打一遍下一次来潮，按守不守得住排序 | `field::preview` |
+| `api.rs` | `Engine::dry_run` | 797–835（39） | 复制局面、执行命令、往后推敌袭预报 | **复制局面**、`commands::apply`、`sim::forecast` |
+| `api.rs` | `Engine::garrison_options` | 852–948（97） | 每个候选守军各打一遍下一次敌袭，按守不守得住排序 | `field::preview` |
 | `api.rs` | `Engine::trip_battle` | 972–984（13） | 重放一场出征战斗 | `battle::simulate` |
 | `api.rs` | `Engine::preview_route` | 986–1050（65） | 试走一条路线，整理成每格一行 | `field::preview` |
 | `api.rs` | `Engine::preview_advance` | 1061–1093（33） | 推进令的路、第一趟、能不能走 | `advance::order`、`trip_route`、`next_fight`、`check` |
@@ -108,7 +108,7 @@
 | `textui.rs` | `goal_tiles` | 2333–2353（21） | 固定地图的目标格（读编排的条件） | 地图的 `script`、`ending` |
 | `textui.rs` | `menu` 里的反击 | 2476–2490 | 复制整个 `Engine` 试一下反击能不能解除告急 | **复制局面**、`Engine::command` |
 
-不算规则计算、留在客户端的：缓存（`tide`、`squad_laps` 按修订号缓存）、把战报和出征整理成视图、文字版挑哪几个目标放进菜单（`route_options`、`advance_options` 是菜单策略，它们调的预演走 `Engine`）、所有 `t!` 文字。
+不算规则计算、留在客户端的：缓存（`tide`、`squad_laps` 按修订号缓存）、把战报和出征整理成视图、文字版挑哪几个目标放进菜单（`route_options`、`advance_options` 是菜单策略，它们调的预测走 `Engine`）、所有 `t!` 文字。
 
 ## 分组
 
@@ -119,20 +119,20 @@
 | 0 | 局面 | `state` `query` `pace` `ledger`（资源账本，#275；将来加 `report` `intent` `wiring`） | 存档里的全部类型、读写入口、这一局的节奏、登记用的类型 | 只是类型和读写，不做任何规则 |
 | 1 | 规则件 | `attrs` `battle` `effects` `operative` `unit` `armory` `cost` `pressure` `score` `world` `specialty` `mapgen` `timed` | 属性管线、战斗、队员、价格、难度、领地查询、计分、地图生成、定时句式 | 不认识任何“系统”：换掉任何一个系统它都照样成立 |
 | 2 | 城市 | `economy` `layout` `zoning` | 经营：居民、岗位、产出、建筑摆放和升级、街区 | |
-| 3 | 战斗支撑 | `medic` `doctrine` `routine` | 系统交给战斗的东西：血量和医疗、学说；按这些推导的本局套路（只读，`routine`） | 战场要从它这里拿东西 |
-| 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和来潮 | |
+| 3 | 战斗支撑 | `medic` `doctrine` `routine` | 系统交给战斗的东西：血量和医疗、条令；按这些推导的本局套路（只读，`routine`） | 战场要从它这里拿东西 |
+| 4 | 战场 | `field` `defense` | 一场战斗的输入怎么拼、守城和敌袭 | |
 | 5 | 出征 | `routes` `advance` `skirmish` | 路线、推进、小地图战斗（#288） | |
-| 6 | 进度 | `unlocks` `tasks` `script` | 解锁、见习任务、固定地图的编排 | |
+| 6 | 进度 | `unlocks` `tasks` `script` | 解锁、新手任务、固定地图的编排 | |
 | 7 | 操作 | `actions`（第 8 步拆开） | 跨系统的玩家操作 | |
-| 8 | 预演 | （第 4 步新建 `preview`；后来加了 `impact`） | 在局面副本上试一遍：试走路线、整圈连算、占格以后守不守得住、守军候选；研究三选一每张牌对现在各小队的影响（`impact`，学了和没学各打一场比） | 复制局面、跑别的系统的规则 |
+| 8 | 预测 | （第 4 步新建 `preview`；后来加了 `impact`） | 在局面副本上试一遍：试走路线、整圈连算、占格以后守不守得住、守军候选；研究三选一每张牌对现在各小队的影响（`impact`，学了和没学各打一场比） | 复制局面、跑别的系统的规则 |
 | 9 | 编排 | `sim` `commands`（将来加 `registry` `outlook`） | 时钟、命令分发、登记表、试运行 | 只把各系统按顺序串起来，自己不写规则 |
 
 几点说明：
 
-- **为什么军械在“规则件”**：属性管线的第 7 段（军械加成）要它的数；它的“升级”命令只是花钱加一级，不需要认识别的系统。学说不一样：研究要读组织等级和研究池，所以在“战斗支撑”。
-- **“战斗支撑”在“城市”之上**：现在医疗和学说都不用城市，城市也不用它们，放上面放下面都行；放上面是给“医疗以后要读诊所”留位置。
-- **“预演”在“操作”和“编排”之间**：预演要在副本上执行操作（试走路线要先设路线，占格预判要先占格），所以在操作之上；规章（编排）里的“自动反击”要先预演，所以在编排之下。
-- **潮汐表（`sim::forecast`）和试运行留在编排**：它们要跑时钟。
+- **为什么军械在“规则件”**：属性管线的第 7 段（军械加成）要它的数；它的“升级”命令只是花钱加一级，不需要认识别的系统。条令不一样：研究要读组织等级和研究池，所以在“战斗支撑”。
+- **“战斗支撑”在“城市”之上**：现在医疗和条令都不用城市，城市也不用它们，放上面放下面都行；放上面是给“医疗以后要读诊所”留位置。
+- **“预测”在“操作”和“编排”之间**：预测要在副本上执行操作（试走路线要先设路线，占格预判要先占格），所以在操作之上；自动化（编排）里的“自动反击”要先预测，所以在编排之下。
+- **敌袭预报（`sim::forecast`）和试运行留在编排**：它们要跑时钟。
 - 组只管方向，不管组内。组内现在的环（`attrs ↔ battle ↔ operative ↔ armory`、`field ↔ defense`、`routes ↔ advance`）这次不拆。
 
 按这个分组，现在往上引用的有 **21 处**（文件 → 被引用的文件），全部能归到四类原因，每类一步消掉：
@@ -142,11 +142,11 @@
 | 存档里的类型长在系统文件里 | 8 | `state → battle`（战报）、`state → commands`（命令记录）、`unlocks → commands`、`query → battle` | 第 1 步 |
 | 编排里放着各系统共用的小工具 | 6 | `routes → sim`（经历计数）、`doctrine → sim`（组织等级）、`query → operative` | 第 2 步 |
 | 操作里放着各系统共用的小工具 | 5 | `medic → actions`（`ActResult`）、`routes → actions`（得到装备） | 第 3 步 |
-| 预演放在战场里 | 2 | `field → actions`、`field → routes` | 第 4 步 |
+| 预测放在战场里 | 2 | `field → actions`、`field → routes` | 第 4 步 |
 
 ## 系统怎么登记自己
 
-目标：加一个系统 = 新开一个文件 + 在登记表（`mech/registry.rs`）里按位置加一行。不再改 `sim.rs` 的时钟和规章、`actions.rs`、`commands.rs` 的大 `match`。
+目标：加一个系统 = 新开一个文件 + 在登记表（`mech/registry.rs`）里按位置加一行。不再改 `sim.rs` 的时钟和自动化、`actions.rs`、`commands.rs` 的大 `match`。
 
 ### 不许用的写法
 
@@ -187,7 +187,7 @@ pub struct Beat {
 /// 一条命令的处理：不是它的命令就返回 None，并且返回 None 之前不许碰局面。
 pub type CommandFn = fn(&mut GameState, &Command) -> Option<ActResult>;
 
-/// 一条规章：开着时每一刻跑一次。`id` 是 `data::hooks` 里的那个名字。
+/// 一条自动化：开着时每一刻跑一次。`id` 是 `data::hooks` 里的那个名字。
 pub struct Rule {
     pub id: &'static str,
     pub run: fn(&mut GameState),
@@ -255,11 +255,11 @@ pub fn apply(state: &mut GameState, cmd: &Command) -> ActResult {
 pub const BEATS: &[Beat] = &[
     medic::STAND_UP,      // 0. 倒下的人到点起身
     routes::RETURN,       // 1. 出征回城（按小队顺序）
-    defense::SURGE,       // 2. 来潮（按格子顺序，边境在这一刻固定）
+    defense::SURGE,       // 2. 敌袭（按格子顺序，边境在这一刻固定）
     economy::SETTLE,      // 3. 结算
     sim::SELF_SUFFICIENT, //    整点：防线自给计时
     medic::REST,          //    整点：休养
-    registry::RULES_BEAT, // 4. 规章
+    registry::RULES_BEAT, // 4. 自动化
     specials::ARRIVE,     //    特别队员
     routes::DEPART,       //    空闲的小队出发（按小队顺序）
     timed::EVERY,         // 5. 每隔多久的句式
@@ -287,15 +287,15 @@ impl Timeline for GameState {
 
 - **`next` 和 `due` 各自照搬，不互相推。** 现在的 `next_event` 和 `due` 并不总是对称（比如出征是 `trip.end.max(t + 1)` 和 `x.end == t`），推出来就可能差一拍。
 - **结算的时间格永远有下一次**，所以 `min()` 不会落空；写成 `unwrap()` 并在测试里断言。
-- **来潮用的经济数**现在是在回城之后、来潮之前算一次（`economy::calc`）。搬进 `defense::SURGE` 的 `step` 开头，位置不变；它不改局面，没有来潮的那一刻不算也一样。
+- **敌袭用的经济数**现在是在回城之后、敌袭之前算一次（`economy::calc`）。搬进 `defense::SURGE` 的 `step` 开头，位置不变；它不改局面，没有敌袭的那一刻不算也一样。
 - **“出发”用的小队名单**现在是这一刻开始时取的（`ids`），搬过去以后在 `DEPART` 里重取。一瞬之内小队不会增减（只在开局时建），测试里断言这一点。
 - 原来的整点结算是一支 `if` 里连着做三件事（结算、防线自给、休养），拆成三个步骤，各自带同样的条件，先后不变。
-- 规章、特别队员、出发三件事每一刻都做（不管有没有到点），它们的 `next` 是 None、`due` 是 false，和现在一样不会让时钟停下来。
+- 自动化、特别队员、出发三件事每一刻都做（不管有没有到点），它们的 `next` 是 None、`due` 是 false，和现在一样不会让时钟停下来。
 - 加一条测试，把 `BEATS` 的名字按顺序列出来和一份写死的单子比：改顺序必须同时改这份单子，在 diff 里看得见。
 
-开局（`begin`）、潮汐表、离线跳过（`skip`）不在这次登记的范围里，原样留在 `sim.rs`。
+开局（`begin`）、敌袭预报、离线跳过（`skip`）不在这次登记的范围里，原样留在 `sim.rs`。
 
-### 规章
+### 自动化
 
 `sim::run_rules` 里五段规则代码搬回各自的系统，`sim` 只留一张表：
 
@@ -317,11 +317,11 @@ pub fn run_rules(state: &mut GameState) {
 }
 ```
 
-“自动研究”还要看规章是否解锁（`unlocks::rule_open`），这个判断留在 `doctrine::auto_research` 里面，不提到表上。“自动反击”要先预演一场来潮：这一种预演（只在当前局面上打一场，不先执行别的操作）留在战场组的 `field`，所以守城组能直接用，不需要往上引用预演组。
+“自动研究”还要看自动化是否解锁（`unlocks::rule_open`），这个判断留在 `doctrine::auto_research` 里面，不提到表上。“自动反击”要先预测一场敌袭：这一种预测（只在当前局面上打一场，不先执行别的操作）留在战场组的 `field`，所以守城组能直接用，不需要往上引用预测组。
 
 ### 不做成登记的
 
-- **战后记账**（学说记下反应、医疗写回血量、队员的经历计数）：三处调用（出征、守城、反击）的先后不一样，中间还夹着别的逻辑。只把这几个函数挪到够低的组（第 2 步），调用处不动。
+- **战后记账**（条令记下反应、医疗写回血量、队员的经历计数）：三处调用（出征、守城、反击）的先后不一样，中间还夹着别的逻辑。只把这几个函数挪到够低的组（第 2 步），调用处不动。
 - **开局和换轮**：随机地图和固定地图两条开局路的先后不一样（固定地图先装解锁和编排再铺格子，随机地图在最后才装部门）。做成钩子表要么两张表、要么改顺序。先不做，列在“要设计者定的”里。
 - **局面结构**（`Cycle`、`Org`）：各系统的字段仍然长在这两个结构上。拆成“每个系统一块”会改存档的样子，收益是少改一个文件，不值得在这一轮做。
 
@@ -333,8 +333,8 @@ pub fn run_rules(state: &mut GameState) {
 |---|---|---|
 | `api::verdict`、`laps_ahead`、`med_short`，以及 `Lap`、`LapsPreview`、`Verdict` 类型 | `mech/preview.rs`：`preview::laps(state, squad, route) -> Option<LapsPreview>`、`preview::verdict(&Trip)` | `Engine::preview_laps` 和 `squad_laps` 的缓存 |
 | `field::preview` 的“试走路线”“占格以后” | `preview::route(state, squad, route) -> Result<Trip, String>`、`preview::claim(state, tile) -> ClaimForecast` | `preview_route` 把 `Trip` 整理成每格一行 |
-| `field::preview` 的“守一次来潮” | 留在 `field`：`field::surge(state, tile, op, record)`（规章要用） | `preview_surge` 一行转调 |
-| `Engine::garrison_options` 的预演和排序 | `preview::garrison(state, tile) -> Vec<GarrisonForecast>`（谁、守不守得住、第几波失守、回合、剩血、镇守度，已排好序） | 名字、图标、“在忙”的文字 |
+| `field::preview` 的“守一次敌袭” | 留在 `field`：`field::surge(state, tile, op, record)`（自动化要用） | `preview_surge` 一行转调 |
+| `Engine::garrison_options` 的预测和排序 | `preview::garrison(state, tile) -> Vec<GarrisonForecast>`（谁、守不守得住、第几波失守、回合、剩血、控制度，已排好序） | 名字、图标、“在忙”的文字 |
 | `Engine::trip_battle` | `routes::replay(state, squad, tile) -> Option<BattleReport>` | 一行转调 |
 | `Engine::preview_advance` 的组合 | `preview::advance(state, squad, tile) -> AdvanceForecast`（路、第一趟路线、下一战、停下的原因） | 停下原因翻成视图、调 `preview_route` |
 | `Engine::metrics`、`deltas` 里的判断、`dry_run` | `mech/outlook.rs`（编排组）：`outlook::dry_run(state, cmd) -> Outlook`，里面是前后两份读数和每一项的 `(种类, 前, 后, 变好)` | 每一项的名字和数的格式（`t!`、`fmt_rate`） |
@@ -358,14 +358,14 @@ pub fn run_rules(state: &mut GameState) {
 | 1 | **存档里的类型下沉**：战斗的输入输出类型（`UnitSpec` 到 `BattleReport`，约 330 行）挪到 `battle/report.rs`；`armory::Track`、`script::Script`、`unlocks::Unlocks` 的结构体、`economy::RES_N`/`RES_KEYS` 挪进 `state.rs`；`Command` 连同 `system()` 挪到 `mech/intent.rs`。原文件留 `pub use`，外面的路径都不变 | `state` `battle` `report`(新) `armory` `script` `unlocks` `economy` `commands` `intent`(新) `query` `mod` | 约 600 | 串行 |
 | 2 | **编排里的小工具下沉**：`org_level` 变成 `Org::level()`；`bump_counter`、`apply_battle_counters` 挪到 `operative`；`Cycle::fielded` 挪到 `operative::fielded`。`sim` 留 `pub use` | `sim` `operative` `query` `actions` `defense` `doctrine` `economy` `routes` | 约 90 | 串行（和 1 同碰 `query`、`economy`） |
 | 3 | **操作里的小工具下沉**：`ActResult` 挪到 `mech/wiring.rs`（新，局面组）；`spend` 挪到 `cost`；`receive_item` 挪到 `mech/stash.rs`（新，规则件组） | `actions` `cost` `wiring`(新) `stash`(新) `armory` `doctrine` `medic` `tasks` `routes` `advance` `layout` `zoning` `mod` | 约 60 | 串行（和 2 同碰 `actions`、`doctrine`、`routes`） |
-| 4 | **预演并成一处**：新建 `mech/preview.rs`；`field::preview` 的路线和占格两种搬过去，守城那种改名 `field::surge` 留下；`api.rs` 的 `verdict`、`laps_ahead`、`med_short` 和三个类型搬过去；守军候选、推进预演、重放一场搬进机制层 | `field` `preview`(新) `routes` `sim`(规章里一处调用) `defense`(测试) `mod`、`client/api.rs` `client/view.rs` | 约 400 | 串行（碰 `sim`、`routes`） |
+| 4 | **预测并成一处**：新建 `mech/preview.rs`；`field::preview` 的路线和占格两种搬过去，守城那种改名 `field::surge` 留下；`api.rs` 的 `verdict`、`laps_ahead`、`med_short` 和三个类型搬过去；守军候选、推进预测、重放一场搬进机制层 | `field` `preview`(新) `routes` `sim`(自动化里一处调用) `defense`(测试) `mod`、`client/api.rs` `client/view.rs` | 约 400 | 串行（碰 `sim`、`routes`） |
 | 5 | **试运行下沉**：新建 `mech/outlook.rs`，读数、对比的判断、`dry_run` 搬过去；客户端只拼每一项的文字 | `outlook`(新) `mod`、`client/api.rs` | 约 250 | 和 6、7 并行 |
 | 6 | **视图里的规则算式下沉**：治疗档位、建筑升级加成、定制条件、换一批的条件、经历进度、人才进度、政策可选 | `client/view.rs`、`medic` `layout` `economy` `doctrine` `operative` | 约 150 | 和 5、7 并行 |
 | 7 | **文字版里的规则下沉**：派遣条件、目标格、反击试跑 | `client/textui.rs`、`routes` `script` `actions`(派遣改用新函数) | 约 80 | 和 5、6 并行 |
 | 8 | **拆 `actions.rs`**：领地（`territory`）、人员（`roster`）、小队（`squads`）、装备并进 `stash`、政策和建造并进 `economy`/`layout`；查询类（能占的格、告急的格、占后边境）挪到 `world`。`actions.rs` 先留 `pub use` 转发，第 13 步删。新文件在 `tests/decouple.rs` 里归组 | `actions` 和新文件、`world` `sim` `commands` `mod`、`tests/decouple.rs` | 约 900 | 串行 |
 | 9 | **命令登记**：`mech/registry.rs`（新）的 `COMMANDS`、`AFTER_COMMAND`；每个系统加 `command()`；`commands::apply` 改成查表 | `commands` `registry`(新) `wiring` 和每个有命令的系统文件 | 约 250 | 串行 |
 | 10 | **时钟登记**：`Beat` 和 `BEATS`；`sim.rs` 的时钟三处和 `process_instant` 改成查表；特别队员从 `sim` 挪到 `mech/specials.rs` | `sim` `registry` `wiring` `routes` `defense` `economy` `medic` `timed` `unlocks` `script` `specials`(新) | 约 250 | 串行 |
-| 11 | **规章登记**：五段规则代码搬回各系统，`sim` 只留 `RULES` 表 | `sim` `registry` `medic` `doctrine` `territory` `roster` `defense` | 约 150 | 串行 |
+| 11 | **自动化登记**：五段规则代码搬回各系统，`sim` 只留 `RULES` 表 | `sim` `registry` `medic` `doctrine` `territory` `roster` `defense` | 约 150 | 串行 |
 | 12 | （可选，等设计者定）开局和换轮的钩子表 | `sim` `registry` 等 | 约 150 | 串行 |
 | 13 | **收尾**：删掉第 1、2、3、8 步留下的 `pub use` 转发，调用处改成新路径（含评估工具）；`docs/architecture.md` 加“机制层内部的分组”一节，“加一个新机制”的清单改成“在哪组开文件、在登记表哪个位置加一行”；`CLAUDE.md` 对应改；`tests/decouple.rs` 的两张清单应该已经是空的 | 全部调用处、`evalkit/`、文档 | 约 200 | 最后 |
 
@@ -389,7 +389,7 @@ cargo run --release --example agent_cli -- new /tmp/t.json 0
 cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 ```
 
-动了时钟、命令、规章顺序的步（9 到 11）再加：
+动了时钟、命令、自动化顺序的步（9 到 11）再加：
 
 ```
 六个参考玩家各 3 个种子 72 小时 eval run，eval compare --exact 对基线
@@ -408,7 +408,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 |---|---|---|---|
 | `every_mech_file_is_in_a_group` | 机制层每个文件都在 `GROUPS` 里归了组，`GROUPS` 里没有不存在的文件 | — | — |
 | `mech_groups_only_reach_down` | 只许引用同组或更低组的文件（`crate::mech::x`、分组的 `use`、`crate::{mech::…}` 都算；测试模块、注释、字符串不算） | `UPWARD`（文件 → 被引用的文件） | 21 |
-| `client_runs_no_rules` | 客户端里不直接跑规则：不调会改局面的机制层函数（参数里有 `&mut GameState` 或 `&mut Cycle`，自动从源码认出来，现在 79 个）、不调战斗模拟和预演内核（`battle::simulate`、`field::preview`、`field::stage`、`sim::forecast`）、不复制整份局面（`state.clone()`）。`Engine` 的三个入口（执行命令、推进时钟、取潮汐表）不算 | `CLIENT_RUNS`（文件、所在函数、调了什么） | 15 |
+| `client_runs_no_rules` | 客户端里不直接跑规则：不调会改局面的机制层函数（参数里有 `&mut GameState` 或 `&mut Cycle`，自动从源码认出来，现在 79 个）、不调战斗模拟和预测内核（`battle::simulate`、`field::preview`、`field::stage`、`sim::forecast`）、不复制整份局面（`state.clone()`）。`Engine` 的三个入口（执行命令、推进时钟、取敌袭预报）不算 | `CLIENT_RUNS`（文件、所在函数、调了什么） | 15 |
 | `census`（`#[ignore]`） | 打印上面“现状”里的数 | — | — |
 
 两张清单的规矩一样：**多一条就失败**（提示把计算放到更低的组或机制层，不要加清单）；**少一条也失败**（提示把那一行删掉）。所以清单只会越来越短，每一步的提交里都能看到它缩了几行。
@@ -437,14 +437,14 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 2. 存的东西：实体和容器优先；否则在 `state.rs` 的 `Cycle` 或 `Org` 上加字段（这一处仍然要改）。
 3. 玩家操作：`Command` 加一项、`system()` 归组、文字版的 `reach` / `samples` 归类（编译器会逼你）；规则写在自己文件的 `command()` 里；在 `registry::COMMANDS` 加一行。
 4. 定时的事：能写成“每隔多久”的句式就写句式；否则在自己文件里写一个 `Beat`，在 `registry::BEATS` 里按“同一瞬间它该排在谁后面”插一行，同时改顺序测试里的那份单子。
-5. 规章：写一个 `fn(&mut GameState)` 和它的 `wake`（订阅，#275 第 3 步），在 `registry::RULES` 加一行。
-6. 要预演的：预演写在 `mech/preview.rs`（或自己文件里一个纯函数），客户端只调它、翻成文字。
+5. 自动化：写一个 `fn(&mut GameState)` 和它的 `wake`（订阅，#275 第 3 步），在 `registry::RULES` 加一行。
+6. 要预测的：预测写在 `mech/preview.rs`（或自己文件里一个纯函数），客户端只调它、翻成文字。
 
 不用再改：`sim.rs`、`actions.rs`、`commands::apply`。
 
 ## 要设计者定的
 
-1. **分组和顺序**：表里的 10 组，特别是“军械在规则件、学说在战斗支撑”“战斗支撑在城市之上”这两处，是按现在的引用关系定的，也可以反过来。定了以后护栏照着查。
+1. **分组和顺序**：表里的 10 组，特别是“军械在规则件、条令在战斗支撑”“战斗支撑在城市之上”这两处，是按现在的引用关系定的，也可以反过来。定了以后护栏照着查。
 2. **命令仍然是一个扁平的大枚举**：加命令仍然要改 `Command`（对外协议），只是不用再改 `apply` 和 `actions.rs`。可以接受吗？
 3. **开局和换轮要不要做成钩子表**（第 12 步）：要做就得决定随机地图和固定地图开局时各系统的先后是否统一成一种（统一就是玩法改动，要重记对照物）。
 4. **试运行里“变好还是变坏”的判断**（比如“边境变少算变好”）算规则还是算展示？方案里算规则，搬进机制层，网页和文字版共用。
@@ -461,22 +461,22 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 1 | 完成：新文件 `report.rs`、`intent.rs`；`Track`、`Script`、`Unlocks`、`RES_N`/`RES_KEYS` 挪进 `state.rs`。`UPWARD` 少 8 行 |
 | 2 | 完成：`Org::level()`；`bump_counter`、`apply_battle_counters`、`fielded` 挪到 `operative`。`UPWARD` 少 6 行 |
 | 3 | 完成：新文件 `wiring.rs`（`ActResult`）、`stash.rs`（`receive_item`）；`spend` 挪到 `cost`。`UPWARD` 少 5 行，剩第 4 步的 2 行 |
-| 4 | 完成：新文件 `preview.rs`（预演组）：`route`（试走路线）、`claim`（占格以后）、`garrison`（守军候选，排好序）、`advance`（推进令）、`laps`（整圈连算）、`verdict` 和 `Verdict`/`Lap`/`LapsPreview`；守一次来潮改名 `field::surge` 留在战场组（规章和 `preview_surge` 用）；重放一场是 `routes::replay`。`field::preview`、`Ask`、`Forecast` 删掉；`claim` 的测试从 `defense` 挪到 `preview`。`view.rs` 只改了待办里的一处调用（`preview::claim`）。`UPWARD` 清零，`CLIENT_RUNS` 少 11 行，`RUNS` 去掉已经不存在的 `field::preview` |
-| 5 | 完成：新文件 `outlook.rs`（编排组）：读数 `Metrics`/`metrics`、逐项判断 `changes`（每项是 `Change { kind, before, after, better }`）、`dry_run`（复制局面、执行命令、往后推潮汐表）。`api.rs` 留 `pub use outlook::Metrics`，`Engine::dry_run` 只给每一项起名字、排数的格式（`t!`、`fmt_rate`）；现在往后的潮汐表仍由客户端的缓存传进去。`CLIENT_RUNS` 少 3 行，剩第 7 步的 1 行 |
+| 4 | 完成：新文件 `preview.rs`（预测组）：`route`（试走路线）、`claim`（占格以后）、`garrison`（守军候选，排好序）、`advance`（推进令）、`laps`（整圈连算）、`verdict` 和 `Verdict`/`Lap`/`LapsPreview`；守一次敌袭改名 `field::surge` 留在战场组（自动化和 `preview_surge` 用）；重放一场是 `routes::replay`。`field::preview`、`Ask`、`Forecast` 删掉；`claim` 的测试从 `defense` 挪到 `preview`。`view.rs` 只改了待办里的一处调用（`preview::claim`）。`UPWARD` 清零，`CLIENT_RUNS` 少 11 行，`RUNS` 去掉已经不存在的 `field::preview` |
+| 5 | 完成：新文件 `outlook.rs`（编排组）：读数 `Metrics`/`metrics`、逐项判断 `changes`（每项是 `Change { kind, before, after, better }`）、`dry_run`（复制局面、执行命令、往后推敌袭预报）。`api.rs` 留 `pub use outlook::Metrics`，`Engine::dry_run` 只给每一项起名字、排数的格式（`t!`、`fmt_rate`）；现在往后的敌袭预报仍由客户端的缓存传进去。`CLIENT_RUNS` 少 3 行，剩第 7 步的 1 行 |
 | 6 | 完成：治疗档位 `medic::heal_plan`（`HealView`/`HealStep` 挪进 `medic`，`view` 留 `pub use`）；建筑升级加成 `layout::level_bp(cy, level)`（`grade_bp` 改用它）；定制条件 `economy::customize_enough(dc, 职业)`（`actions::customize` 的两处判断也改用它；按表本该叫 `customize_blockers`，但视图和命令要的都只是“这个职业人手够不够”，一个布尔够用）；换一批 `doctrine::can_reroll`（`reroll` 改用它，视图只多一个“局在进行”）；经历进度 `operative::growth`；人才进度 `economy::talent_progress`（连同 `talent_threshold`、`rift_talent_threshold`、`rift_talent_pct`，`hour_step` 也改用前两个）；政策可选 `economy::policy_open`（视图里两处共用；`trust_policy`、`policy_offered` 从 `actions` 挪进 `economy`，`actions` 留 `pub use`）。没搬：总部状态里的 `sealed_slots`（和 `actions` 里封存的判断是同一条算式，不在表里，留给第 8 步拆 `actions` 时一起放）。文字快照、文字版输出、`eval golden` 前后一致，清单不变 |
 | 7 | 完成：派遣的三条条件（挨着没告急的己方格、不是该占的格、有人站着）合成 `routes::dispatch_ready`，`actions::dispatch` 在路线检查之后调它，文字版 `dispatch_options` 用它筛候选（挑哪几个、怎么排留在客户端）；目标格是 `script::goal_tiles`；菜单里的反击试跑改成 `outlook::counter_lifts`（编排组：副本上执行反击命令，看这一格还告不告急），客户端不再复制局面。`CLIENT_RUNS` 清空 |
-| 8 | 完成：`actions.rs` 按系统拆开，只剩 `pub use` 转发（第 13 步删）。新文件 `territory.rs`（占格、弃格、反击、裂隙档位，连同连片检查）、`roster.rs`（招募、定制、辞退候选、退役、驻守、带走一人、锁定、战术、候选池上限）、`squads.rs`（编队、设路线、派遣、强攻），三个都归“操作”组（它们要用出征组的 `routes`、战场组的 `defense`）；穿戴、封存并进 `stash`，封存格数是新函数 `stash::sealed_slots`，总部视图的 `sealed_slots` 改用它（两处算式合成一处）；政策（`policy_check`、`set_policy`）和岗位优先（`set_priority`）并进 `economy`；建造 `build` 并进 `layout`；能占的格、告急的格、占后边境、地标判断挪到 `world`。`commands.rs` 和 `sim.rs`（规章）改用新路径，其余调用处（评估工具、客户端、测试、`preview`/`outlook`/`scene`）仍走 `actions` 的转发。函数体逐字搬，没改先后。`UPWARD` 仍是空的，`GROUPS` 的“操作”组多了三个文件。文字快照、文字版输出、`eval golden` 前后一致 |
-| 9 | 完成：新文件 `registry.rs`（编排组）：`COMMANDS`（每个有命令的系统一行，15 行）、`AFTER_COMMAND`（`unlocks::after_command`、`script::refresh_after`）；`wiring.rs` 加 `CommandFn`。`sim`、`territory`、`roster`、`squads`、`layout`、`economy`、`stash`、`doctrine`、`tasks`、`armory`、`medic`、`advance`、`zoning`、`unlocks` 各加一个 `command()`（放在 `use` 后面，只 `match` 自己的命令）；规章开关 `SetRule` 归 `registry::command`（规章表也在这里）。`commands::apply` 只剩阶段检查、解锁检查、查表、收尾（108 → 35 行）。新测试 `tests/registry.rs`：`textui::samples()` 的每条命令在局面副本上恰好一个系统接，不接的不碰局面。文字快照、文字版输出、`eval golden` 前后一致，六个参考玩家 3 种子 72 小时 `eval compare --exact` 一致 |
-| 10 | 完成：`wiring.rs` 加 `Frame`（边境、节奏，原来的二元组）和 `Beat`（`next`/`due`/`step` 三个函数指针，`Beat::each_instant` 给“每一刻都做、不定时刻”的步骤）；`registry::BEATS` 十二行，`sim` 的 `Timeline` 实现变成对表的折叠（`next_event` 取各步 `next` 的最小值，结算总有下一次，`expect`；`due` 任一；`instant` 按表顺序调 `step`），`process_instant` 删掉。各步的 `next`/`due` 从原来的 `next_event`/`due` 逐项照搬，不互相推。步骤放在各自的系统：`medic::STAND_UP`、`REST`，`routes::RETURN`、`DEPART`（小队名单各取一次），`economy::SETTLE`，`timed::EVERY`（发时钟事件的地方改名 `timed::clock`，`tests/events.rs` 跟着改），`unlocks::REFRESH`，`script::REFRESH`，`specials::ARRIVE`；`sim` 留 `SURGE`、`SELF_SUFFICIENT`、`RULES`（第 11 步挪走）。和设计不一样：来潮那一步放在 `sim::SURGE`，没有放进 `defense`——地图自己的来潮和固定地图编排的来潮（`script::tides`）共用回城之后算一次的经济数，编排在“进度”组、比战场高，`defense` 够不着它；`defense` 只出三个小函数（`surge_next`、`surge_due`、`surges`）。规章那一步的名字是 `standing_rules`（`rules` 撞了内容 id，`tests/layers.rs` 拦）。特别队员从 `sim` 挪到新文件 `specials.rs`（“进度”组），`special_progress` 改名 `specials::progress`，视图里一处调用跟着改。新测试（`tests/registry.rs`）：`BEATS` 的名字按顺序和写死的单子比；随机地图 24 小时、教学关 2 小时一刻一刻地走时钟，断言一瞬之内小队名单不变、下一刻总能找到。文字快照、文字版输出、`eval golden` 前后一致，六个参考玩家 `eval compare --exact` 一致 |
-| 11 | 完成：`wiring.rs` 加 `Rule`；`registry::RULES` 五行（用药、研究、占格、招人、反击，顺序不变），`registry::run_rules`（开关先复制一份再逐条看，照搬）和时钟那一步 `registry::RULES_BEAT`；`sim::run_rules` 和 `sim::RULES` 删掉。规则代码逐字搬回系统：用药线就是原来的 `medic::med_line`，直接登记；`doctrine::auto_research`、`territory::auto_claim`、`roster::auto_recruit`、`territory::auto_counter`。和设计不一样两处：自动反击放在 `territory`，没放 `defense`——第 8 步以后反击命令在“操作”组的 `territory`，`defense`（战场组）够不着；研究队列要先看规章解锁没有（`unlocks::rule_open`，“进度”组），学说（战斗支撑组）够不着，所以这一查放在 `registry` 里一个小包装函数里（先查解锁再查有没有待挑的三张，两个都是只读，先后对结果没影响）。`cost` 的测试改调 `registry::run_rules`。新测试：`RULES` 的顺序单子。文字快照、文字版输出、`eval golden` 前后一致，六个参考玩家 `eval compare --exact` 一致 |
+| 8 | 完成：`actions.rs` 按系统拆开，只剩 `pub use` 转发（第 13 步删）。新文件 `territory.rs`（占格、弃格、反击、裂隙档位，连同连片检查）、`roster.rs`（招募、定制、辞退候选、退役、驻守、带走一人、锁定、战术、候选池上限）、`squads.rs`（编队、设路线、派遣、强攻），三个都归“操作”组（它们要用出征组的 `routes`、战场组的 `defense`）；穿戴、封存并进 `stash`，封存格数是新函数 `stash::sealed_slots`，总部视图的 `sealed_slots` 改用它（两处算式合成一处）；政策（`policy_check`、`set_policy`）和岗位优先（`set_priority`）并进 `economy`；建造 `build` 并进 `layout`；能占的格、告急的格、占后边境、地标判断挪到 `world`。`commands.rs` 和 `sim.rs`（自动化）改用新路径，其余调用处（评估工具、客户端、测试、`preview`/`outlook`/`scene`）仍走 `actions` 的转发。函数体逐字搬，没改先后。`UPWARD` 仍是空的，`GROUPS` 的“操作”组多了三个文件。文字快照、文字版输出、`eval golden` 前后一致 |
+| 9 | 完成：新文件 `registry.rs`（编排组）：`COMMANDS`（每个有命令的系统一行，15 行）、`AFTER_COMMAND`（`unlocks::after_command`、`script::refresh_after`）；`wiring.rs` 加 `CommandFn`。`sim`、`territory`、`roster`、`squads`、`layout`、`economy`、`stash`、`doctrine`、`tasks`、`armory`、`medic`、`advance`、`zoning`、`unlocks` 各加一个 `command()`（放在 `use` 后面，只 `match` 自己的命令）；自动化开关 `SetRule` 归 `registry::command`（自动化表也在这里）。`commands::apply` 只剩阶段检查、解锁检查、查表、收尾（108 → 35 行）。新测试 `tests/registry.rs`：`textui::samples()` 的每条命令在局面副本上恰好一个系统接，不接的不碰局面。文字快照、文字版输出、`eval golden` 前后一致，六个参考玩家 3 种子 72 小时 `eval compare --exact` 一致 |
+| 10 | 完成：`wiring.rs` 加 `Frame`（边境、节奏，原来的二元组）和 `Beat`（`next`/`due`/`step` 三个函数指针，`Beat::each_instant` 给“每一刻都做、不定时刻”的步骤）；`registry::BEATS` 十二行，`sim` 的 `Timeline` 实现变成对表的折叠（`next_event` 取各步 `next` 的最小值，结算总有下一次，`expect`；`due` 任一；`instant` 按表顺序调 `step`），`process_instant` 删掉。各步的 `next`/`due` 从原来的 `next_event`/`due` 逐项照搬，不互相推。步骤放在各自的系统：`medic::STAND_UP`、`REST`，`routes::RETURN`、`DEPART`（小队名单各取一次），`economy::SETTLE`，`timed::EVERY`（发时钟事件的地方改名 `timed::clock`，`tests/events.rs` 跟着改），`unlocks::REFRESH`，`script::REFRESH`，`specials::ARRIVE`；`sim` 留 `SURGE`、`SELF_SUFFICIENT`、`RULES`（第 11 步挪走）。和设计不一样：敌袭那一步放在 `sim::SURGE`，没有放进 `defense`——地图自己的敌袭和固定地图编排的敌袭（`script::tides`）共用回城之后算一次的经济数，编排在“进度”组、比战场高，`defense` 够不着它；`defense` 只出三个小函数（`surge_next`、`surge_due`、`surges`）。自动化那一步的名字是 `standing_rules`（`rules` 撞了内容 id，`tests/layers.rs` 拦）。特别队员从 `sim` 挪到新文件 `specials.rs`（“进度”组），`special_progress` 改名 `specials::progress`，视图里一处调用跟着改。新测试（`tests/registry.rs`）：`BEATS` 的名字按顺序和写死的单子比；随机地图 24 小时、教学关 2 小时一刻一刻地走时钟，断言一瞬之内小队名单不变、下一刻总能找到。文字快照、文字版输出、`eval golden` 前后一致，六个参考玩家 `eval compare --exact` 一致 |
+| 11 | 完成：`wiring.rs` 加 `Rule`；`registry::RULES` 五行（用药、研究、占格、招人、反击，顺序不变），`registry::run_rules`（开关先复制一份再逐条看，照搬）和时钟那一步 `registry::RULES_BEAT`；`sim::run_rules` 和 `sim::RULES` 删掉。规则代码逐字搬回系统：自动治疗就是原来的 `medic::med_line`，直接登记；`doctrine::auto_research`、`territory::auto_claim`、`roster::auto_recruit`、`territory::auto_counter`。和设计不一样两处：自动反击放在 `territory`，没放 `defense`——第 8 步以后反击命令在“操作”组的 `territory`，`defense`（战场组）够不着；研究队列要先看自动化解锁没有（`unlocks::rule_open`，“进度”组），条令（战斗支撑组）够不着，所以这一查放在 `registry` 里一个小包装函数里（先查解锁再查有没有待挑的三张，两个都是只读，先后对结果没影响）。`cost` 的测试改调 `registry::run_rules`。新测试：`RULES` 的顺序单子。文字快照、文字版输出、`eval golden` 前后一致，六个参考玩家 `eval compare --exact` 一致 |
 | 12 | 不做（设计者定） |
-| 13 | 完成：删掉转发——`actions.rs` 整个文件（`GROUPS` 的“操作”组去掉它）、`commands` 的 `pub use Command`、`sim::org_level` 和 `sim` 转发的经历计数、`armory::Track`/`script::Script`/`unlocks::Unlocks`、`battle` 转发的战报类型（`battle.rs` 自己改成私有 `use`）。调用处（机制层、客户端、`preview`/`outlook`/`scene`、测试、示例、`evalkit`）改成新路径：`intent::Command`、`report::…`、`state::Track`、`Org::level()`、`territory`/`roster`/`squads`/`stash`/`economy`/`layout`/`world`/`cost`/`wiring` 里的函数，只改路径。客户端里第 5、6 步留下的 `pub use`（`api::Metrics`、`Lap`、`LapsPreview`、`Verdict`，`view::HealView`、`HealStep`）是给网页和评估工具保持类型名的，不在第 1、2、3、8 步之列，没动。`docs/architecture.md` 加“机制层内部的分组”（组表和登记表），“加一个新机制”改成“在哪组开文件、在哪张登记表加一行”；`CLAUDE.md` 里定时机制那句改成登记 `Beat`。`sim.rs` 1321 → 1016 行（剩开局和换轮、时钟的折叠、离线跳过、防线自给、来潮那一步、潮汐表），`commands.rs` 359 → 35 行。`UPWARD`、`CLIENT_RUNS` 都是空的。文字快照、文字版输出、`eval golden` 前后一致 |
+| 13 | 完成：删掉转发——`actions.rs` 整个文件（`GROUPS` 的“操作”组去掉它）、`commands` 的 `pub use Command`、`sim::org_level` 和 `sim` 转发的经历计数、`armory::Track`/`script::Script`/`unlocks::Unlocks`、`battle` 转发的战报类型（`battle.rs` 自己改成私有 `use`）。调用处（机制层、客户端、`preview`/`outlook`/`scene`、测试、示例、`evalkit`）改成新路径：`intent::Command`、`report::…`、`state::Track`、`Org::level()`、`territory`/`roster`/`squads`/`stash`/`economy`/`layout`/`world`/`cost`/`wiring` 里的函数，只改路径。客户端里第 5、6 步留下的 `pub use`（`api::Metrics`、`Lap`、`LapsPreview`、`Verdict`，`view::HealView`、`HealStep`）是给网页和评估工具保持类型名的，不在第 1、2、3、8 步之列，没动。`docs/architecture.md` 加“机制层内部的分组”（组表和登记表），“加一个新机制”改成“在哪组开文件、在哪张登记表加一行”；`CLAUDE.md` 里定时机制那句改成登记 `Beat`。`sim.rs` 1321 → 1016 行（剩开局和换轮、时钟的折叠、离线跳过、防线自给、敌袭那一步、敌袭预报），`commands.rs` 359 → 35 行。`UPWARD`、`CLIENT_RUNS` 都是空的。文字快照、文字版输出、`eval golden` 前后一致 |
 
 ## 第二阶段：引擎层、数据层、规则层可以拿去做别的游戏（2026-11-30 定）
 
 ### 目标
 
-换一个游戏时，**引擎层、数据层、规则层原样用**，重写的只有内容文件、游戏层和客户端。不追求“整个机制层通用”：路线、来潮、街区、收束就是这个游戏本身，硬做成通用只会变成一堆开关。也不嵌脚本语言：跨平台逐字节一致难保证，评估工具要读得懂每条效果才能定价。
+换一个游戏时，**引擎层、数据层、规则层原样用**，重写的只有内容文件、游戏层和客户端。不追求“整个机制层通用”：路线、敌袭、街区、结束本轮就是这个游戏本身，硬做成通用只会变成一堆开关。也不嵌脚本语言：跨平台逐字节一致难保证，评估工具要读得懂每条效果才能定价。
 
 ### 六层
 
@@ -490,7 +490,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 引擎层 `kernel` | 时钟、存档、随机、实体和容器、网格 | 只认识编号、时间、随机数、位置；不依赖数据层 |
 | 数据层 `data` | 定义表、句式的格式、数值表、加载和校验 | 内容长什么样 |
 | 规则层（新，`rules`） | 量的登记表、事件总线、句式解释器、属性管线、标签、资源账本、定时 | 定义、量、事件、动词；不认识“血量”“感电”“废材”这些词 |
-| 游戏层（现在的 `mech` 剩下的） | 战斗的回合结构、路线、来潮、街区、收束，以及它们登记的量、事件、动词 | 这个游戏 |
+| 游戏层（现在的 `mech` 剩下的） | 战斗的回合结构、路线、敌袭、街区、结束本轮，以及它们登记的量、事件、动词 | 这个游戏 |
 
 引擎层和规则层不合并：合并后时钟、存档这些最底层的东西会被内容格式牵连。
 
@@ -549,7 +549,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 步 | 做什么 | 备注 |
 |---|---|---|
 | R1 | 标签上限去掉（`Stacks` 不再是定长 12 格）；`hooks.rs` 里三个点名的标签去掉：接地换哪个标签写在接地句式里，标签定义上写“被施加时记到哪个计数”，文字版示例取标签表第一个 | **完成**：`Stacks` 是按 `tags.json` 种数开的 `Box<[i32]>`（`Tag` 编号改 `u16`；不再是 `Copy`，战斗的 `Ev` 改按引用传），贪心 3×72 小时没变慢，没换内联写法；接地句式写成 `{"grounding": {"tag": "shock", "per_stack": 1}}`；标签定义加 `received_counter`；文字版示例按 id 取 `mark`（没有就取第一个），没改成第一个，免得帮助文字变 |
-| R2 | 计数写成数据：经历计数的名字（受过感电、残血活下来、路线胜场、守住来潮……）不再出现在代码里；队员生成的数字（各稀有度特质格数、属性基础值和上下限、稀有度加成、残血线）进 `balance.json` | **完成**：`content/counters.json`（`data/counters.rs` 的 `Event`：哪种事记到哪个计数），机制层只报事件（`operative::note`、`tally`、`battle_events`）；特别队员的三种条件是现读的量，改成数据层枚举 `SpecialCondition`；`balance.json` 加 `trait_slots`、`recruit_stats`、`special_rarity`、`low_hp_survival_pct` |
+| R2 | 计数写成数据：经历计数的名字（受过感电、残血活下来、路线胜场、守住敌袭……）不再出现在代码里；队员生成的数字（各稀有度特质格数、属性基础值和上下限、稀有度加成、残血线）进 `balance.json` | **完成**：`content/counters.json`（`data/counters.rs` 的 `Event`：哪种事记到哪个计数），机制层只报事件（`operative::note`、`tally`、`battle_events`）；特别队员的三种条件是现读的量，改成数据层枚举 `SpecialCondition`；`balance.json` 加 `trait_slots`、`recruit_stats`、`special_rarity`、`low_hp_survival_pct` |
 | R3 | 资源和属性改成数据表：五种资源、九项属性不再是定长结构，客户端和评估工具按表画 | 可与 R1、R2 并行。**完成**（2026-11-30），见下面“R3 记录” |
 | R4 | 事件总线：现有时机改成事件，游戏层发、规则层分发，行为不变 | R1 之后。**完成**（2026-11-30），见下面“R4 记录” |
 | R5 | 通用条件式；任务目标和解锁条件改成“等某个事件若干次”或“某个量达到多少” | R4 之后。**完成**（2026-11-30），见下面“R5 记录” |
@@ -557,7 +557,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | R7 | 开局配置（开局三人、研究起点、兜底职业、教学地图和解锁档案）和诊所的反击加成改成数据 | 随时。**完成**（2026-11-30），见下面“R7 记录” |
 | R8 | 切出 `rules` 目录，`tests/layers.rs` 的层序改成六层；加“小游戏”测试 | 最后。**完成**（2026-11-30），见下面“R8 记录” |
 
-第一阶段剩下的第 4～13 步（预演搬进机制层、拆操作文件、三张登记表）和这里并行做：它们整理的是游戏层和客户端，动的文件大多不同。
+第一阶段剩下的第 4～13 步（预测搬进机制层、拆操作文件、三张登记表）和这里并行做：它们整理的是游戏层和客户端，动的文件大多不同。
 
 ### R3 记录（2026-11-30）
 
@@ -568,7 +568,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 字段 | 意思 |
 |---|---|
 | `id`、`icon` | 名字是 `delta.res.<id>`（网页 `common.res.<id>`） |
-| `roles` | 规则要点名某种资源时问角色：`currency`（招募、换一批花它，库存行总显示它）、`research`（研究花它）、`healing`（治疗、用药线、整圈耗药）、`rift`（裂隙每小时的产出）。每个角色恰好一种资源，内容校验查 |
+| `roles` | 规则要点名某种资源时问角色：`currency`（招募、换一批花它，库存行总显示它）、`research`（研究花它）、`healing`（治疗、自动治疗、整圈耗药）、`rift`（裂隙每小时的产出）。每个角色恰好一种资源，内容校验查 |
 | `aside` | 不进库存行，自己一行，到这个系统开放才显示（医疗） |
 | `omit_zero` | 为 0 时存档和局面数据里不写（医疗比别的资源晚加，保持原样） |
 
@@ -594,7 +594,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 - `EventKind`：事件种类，一张封闭的清单，19 种。战斗里 11 种（`enter`、`round_start`、`ally_targeted`、`ally_hit`、`ally_low_hp`、`tag_landed`、`tag_consumed`、`tag_tick`、`own_hit`、`tagged`、`shield_broken`），地图上的时钟 `clock`，队员的经历 7 种（`tag_received`、`tags_consumed`、`survived_low_hp`、`route_fight_won`、`surge_held`、`tiles_revealed`、`rift_garrison_hour`）。
 - `Event<U> { kind, on, by, tag, n }`：哪一种、发生在谁身上、谁引起的、和哪个标签有关、多少（层数、格数、次数；时钟是这一刻）。`U` 是游戏层给“谁”的编号：战斗里是单位下标，地图上是队员编号。
 - 句式的时机就是事件名：`When::event()` 把时机对到事件种类（`always` 常驻、`ordered` 由指令挑，都不是事件；`every` 听 `clock`，间隔是订阅自己的筛选）。
-- R2 的计数事件并进来了，不留两套：`data::counters::Event` 删掉，`counters.json` 的 `on` 就是 `EventKind`（只许经历类，校验查），另加可选的 `tag`（只记这个标签被挂上；现有内容没用）。标签定义的 `received_counter` 仍然听 `tag_received`。`operative::note`、`tally` 删掉，改成发事件。
+- R2 的计数事件并进来了，不留两套：`data::counters::Event` 删掉，`counters.json` 的 `on` 就是 `EventKind`（只许经历类，校验查），另加可选的 `tag`（只记这个标签被施加；现有内容没用）。标签定义的 `received_counter` 仍然听 `tag_received`。`operative::note`、`tally` 删掉，改成发事件。
 
 **订阅表**：`mech/bus.rs` 的 `Subs`：一张句式表按事件种类分好的下标（外加常驻那一格），表内按句式的先后，用计数排序建，不用哈希表。单位入场时给它身上的句式建一份（`Unit::subs`），给它的技能按技能先后建一份（`Unit::reacts`，反应技能用）；经历计数表在读内容时建一份（`Content::counter_subs`）；听时钟的是 `Content::timed`（原来就有）里局面上放着的定义。原来战斗里每次都要把单位身上的句式整张按时机筛一遍（`outs(When)`），反应还要按技能 id 查一次技能表，现在直接取那一格。
 
@@ -608,7 +608,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 | 听众 | 用在 | 顺序 |
 |---|---|---|
-| `Ear::On` / `Ear::By`：事情发生在谁身上 / 谁引起的，他身上的句式 | 入场、回合开始、被挂标签、护盾破裂 / 命中、消耗回血、消耗爆发、推到几层 | 身上的先后（`UnitSpec::effects`：特质、装备、学说、设施规则） |
+| `Ear::On` / `Ear::By`：事情发生在谁身上 / 谁引起的，他身上的句式 | 入场、回合开始、被挂标签、护盾破裂 / 命中、消耗回血、消耗爆发、推到几层 | 身上的先后（`UnitSpec::effects`：特质、装备、条令、设施规则） |
 | `Ear::Side`：一方在场的全体的规则改变（标签转化） | 标签落下、被消耗、跳动 | 在场的单位（站着的，含只支援的）按入场先后，每人按身上的先后；同一个来源、同一个起始标签只转化一次 |
 | `Battle::responder`：反应技能 | 被瞄准、挨打、残血、标签落下、被消耗 | 在场的单位按站位（前排先、槽位、入场先后），每人按技能先后；第一个条件成立、付得起的出手 |
 | `Battle::reaction_row`：反应表 | 标签落下（每个新落下的标签一次） | `reactions.json` 的行序，第一行成立的发生 |
@@ -640,8 +640,8 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 - `always`（常驻）：规则开关、伤害修正、跳动减伤、属性加成。它们不是“发生了什么”，是一直在的；战斗里按 `Battle::standing` 读（也用订阅表的常驻那一格），属性管线照旧。
 - `ordered`（主动技能）：由指令挑（`battle::choose`），不是事件。
-- 设施和政策守城时 `enter` 给一方全体挂的标签（`who` 是 `side`、`foes`）和接地：拼战斗输入时读（`sentence::side_tags`、`grounding`，在 `field`/`defense`），开打时作为输入里的标签挂上，不经过 `enter` 事件。改成事件要把“给一方全体挂标签”做成通用动词，和 R6 缠在一起。
-- 地图上的定时步骤（起身、回城、来潮、结算、规章……）是游戏层的时钟表（第一阶段第 10 步 `BEATS`），不是句式的时机，不在 R4。
+- 设施和政策守城时 `enter` 给一方全体挂的标签（`who` 是 `side`、`foes`）和接地：拼战斗输入时读（`sentence::side_tags`、`grounding`，在 `field`/`defense`），开打时作为输入里的标签施加，不经过 `enter` 事件。改成事件要把“给一方全体挂标签”做成通用动词，和 R6 缠在一起。
+- 地图上的定时步骤（起身、回城、敌袭、结算、自动化……）是游戏层的时钟表（第一阶段第 10 步 `BEATS`），不是句式的时机，不在 R4。
 - 局面里的事件记录（`mech::state::EventKind`，玩家看到的日志，进存档）不是总线上的事件，名字撞了，机制层里总线的种类在 `operative`、`routes` 里写成 `Happened`。
 - 句式还听不到经历类事件（战斗外没有句式解释器）；R5 让任务目标和解锁条件“等某个事件若干次”时，再给它们加订阅者。
 - 规则层还没切出目录（R8）：`bus.rs`、`listen.rs` 都在机制层，归“规则件”组；`listen.rs` 因为要用 `Battle` 的私有字段，只能做 `battle` 的子模块，R8 要给它一个接口（单位、条件、站位）才搬得出去。
@@ -683,7 +683,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 怎么读是游戏层的事：地图上的在 `mech/measure.rs` 的 `read`（一个没有兜底分支的 `match`，加一项量不写读法编译不过），战斗里的在 `battle/effects.rs` 的 `Battle::measure`。解锁、部门、编排、结局、任务、特别队员都经 `measure::holds`/`progress` 读，原来 `unlocks::progress`、`tasks::done`、`sim::special_progress` 里各自的数法删掉了。
 
-**“等某个事件若干次”走事件总线**：`EventKind` 加了七种玩家亲手做的事（`dispatched`、`route_set`、`claimed`、`built`、`hired`、`healed`、`equipped`），命令被接受以后由 `unlocks::played` 按命令认出来发给 `bus::emit`（认法和原来 `action_of` 一样：推进令也算派遣，空路线不算，规章代做的不算）。读内容时把所有地图条件里的 `count` 收成订阅（`Content::counted`）；`bus::emit` 对订阅了的种类在 `Cycle::done`（事件种类 → 次数，每一轮清零）加一。所以没有条件数的事不再记（原来八种动作全记）；`Cycle::done` 不在局面数据里，对照轨迹不受影响。`EventKind::experience()` 改成只认七种经历，新加 `on_map()`（经历 + 玩家的事，`count` 只许数这些）。`tests/events.rs` 的 `EMITTERS` 多了这七种的发出点（这是登记表不是豁免清单；`UPWARD`、`CLIENT_RUNS`、`WHEN_ALLOWED`、`layers.rs`、`everything.rs` 的清单都没变长）。
+**“等某个事件若干次”走事件总线**：`EventKind` 加了七种玩家亲手做的事（`dispatched`、`route_set`、`claimed`、`built`、`hired`、`healed`、`equipped`），命令被接受以后由 `unlocks::played` 按命令认出来发给 `bus::emit`（认法和原来 `action_of` 一样：推进令也算派遣，空路线不算，自动化代做的不算）。读内容时把所有地图条件里的 `count` 收成订阅（`Content::counted`）；`bus::emit` 对订阅了的种类在 `Cycle::done`（事件种类 → 次数，每一轮清零）加一。所以没有条件数的事不再记（原来八种动作全记）；`Cycle::done` 不在局面数据里，对照轨迹不受影响。`EventKind::experience()` 改成只认七种经历，新加 `on_map()`（经历 + 玩家的事，`count` 只许数这些）。`tests/events.rs` 的 `EMITTERS` 多了这七种的发出点（这是登记表不是豁免清单；`UPWARD`、`CLIENT_RUNS`、`WHEN_ALLOWED`、`layers.rs`、`everything.rs` 的清单都没变长）。
 
 **旧写法 → 新写法**（内容文件由转换脚本一次改完，不留旧写法的反序列化）：
 
@@ -754,7 +754,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 | 通用动词 | 参数 | 意思 |
 |---|---|---|
-| `add` | `q`（量，R5 的 `Qty`）、`tag`、`n` 或 `bp`+`of`、`per`、`to` | 给对象的一个量加减。能写的量（`Qty::writable`）：`stacks`、`pp`、`shield`、`hp`（直接改，不过护盾、不致死）、`warden`（这一场的镇守度） |
+| `add` | `q`（量，R5 的 `Qty`）、`tag`、`n` 或 `bp`+`of`、`per`、`to` | 给对象的一个量加减。能写的量（`Qty::writable`）：`stacks`、`pp`、`shield`、`hp`（直接改，不过护盾、不致死）、`warden`（这一场的控制度） |
 | `set` | `q`、`tags`、`n` | 把量设成 `n`，降下来的层数算被消耗 |
 | `convert` | `to`、`n` | 把事件里的标签（条件里点名的）转成另一个标签 |
 | `hurt` | `bp`、`of`、`per`、`to` | 直接扣血，不看防御 |
@@ -802,7 +802,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 **R4、R5 遗留的几件**：
 
 - **执行收成一处**：见上。
-- **设施和政策守城时“给一方全体挂标签”、接地，改成事件加通用动词**：`BattleInput` 的 `grounding` 删掉，`ally_tags`/`enemy_tags` 只剩这一轮的修正（不是句式）；新加 `scene`：场合的句式（`field::stage` 放进去：范围内的设施和政策的入场句式，`Sentence::opens`；脚下那座设施的其余守城句式，也就是接地）。战斗里它们像单位身上的句式一样听事件（`listen.rs` 的 `heard_scene`，订阅表 `Battle::scene`），`who: side` 是我方的、`foes` 是敌方的：单位入场时听 `enter`，`add` 标签挂到入场的人身上；有人消耗了标签时（`note_consumed` 对每种被消耗的标签发一次 `tag_consumed`）接地的句式听到，`add` 镇守度。挂的先后和原来一样（身上的开场标签、自己的入场句式、这一轮的修正、场合的），日志来源仍是设施的 id（新的来源种类 `SourceKind::Site`）。`sentence::side_tags`、`grounding`、`surge_bp`、`battle::Grounding` 删掉；来潮强度改用 `sentence::modified` 读 `modify surge`。
+- **设施和政策守城时“给一方全体挂标签”、接地，改成事件加通用动词**：`BattleInput` 的 `grounding` 删掉，`ally_tags`/`enemy_tags` 只剩这一轮的修正（不是句式）；新加 `scene`：场合的句式（`field::stage` 放进去：范围内的设施和政策的入场句式，`Sentence::opens`；脚下那座设施的其余守城句式，也就是接地）。战斗里它们像单位身上的句式一样听事件（`listen.rs` 的 `heard_scene`，订阅表 `Battle::scene`），`who: side` 是我方的、`foes` 是敌方的：单位入场时听 `enter`，`add` 标签挂到入场的人身上；有人消耗了标签时（`note_consumed` 对每种被消耗的标签发一次 `tag_consumed`）接地的句式听到，`add` 控制度。挂的先后和原来一样（身上的开场标签、自己的入场句式、这一轮的修正、场合的），日志来源仍是设施的 id（新的来源种类 `SourceKind::Site`）。`sentence::side_tags`、`grounding`、`surge_bp`、`battle::Grounding` 删掉；敌袭强度改用 `sentence::modified` 读 `modify surge`。
 - **事件里“和哪个量有关”不再只有标签**：`data::event::Event` 加了 `q: Option<Qty>`（`n` 数的是什么）：说到标签的事件（`.tag(t)`）是 `stacks`，护盾破裂是 `shield`、`n` 是破掉的护盾量（`.about(q, n)`）。动词的 `of: event` 读的就是它（护盾反伤：`hurt` `of: event`）。
 - **量也要能由游戏层登记吗**：这一步没做，和量一样，动词登记表是数据层的一张封闭清单，分“通用/游戏层”两半（`VerbSpec::general`），执行函数在游戏层。理由和 R5 一样：读内容时名字就换成枚举，`match` 没有兜底，漏写执行函数或读法编译不过（或测试不过）；要让游戏层在运行时往数据层登记，就得在读内容之前按顺序注册、参数改成动态的，丢掉这些检查，而数据层也不能引用游戏层。R8 切 `rules` 目录时再把两张表各拆成“规则层的”和“游戏层的”两半。量的清单为动词加了四种战斗里能写的：`hp`、`pp`、`shield`、`warden`（`Qty::writable`）。
 
@@ -830,7 +830,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | 字段 | 含义 | 以前 |
 |---|---|---|
 | `crew` | 每个周期开局的队员（职业类），一起成第一支小队 | `START_CREW` |
-| `hub_doctrine` | 研究池的起点学说 | `HUB_DOCTRINE`（`doctrine::HUB` 改成函数 `hub()`） |
+| `hub_doctrine` | 研究池的起点条令 | `HUB_DOCTRINE`（`doctrine::HUB` 改成函数 `hub()`） |
 | `fallback_class` | 职业没写职业类时的兜底 | `FALLBACK_CLASS` |
 | `profile` | 随机地图的局用的解锁档案（必须全部开放）；`maps.json` 没写 `unlocks` 的地图也用它（读内容时填上） | `PROFILE_DEFAULT` |
 | `tutorial_map` | 新玩家开始的固定地图 | `TUTORIAL_MAP` |
@@ -844,7 +844,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 
 - `HOUSING`：定义是 `defs::housing()` 用代码造的，不在内容文件里；规则要知道“拆掉设施默认盖回什么”。认住宅仍看类别标签。
 - `KIND_TILE/SQUAD/DISTRICT/FACTION`：实体表里没有内容定义的几种实体的名字，不是内容 id，不是“开局配置”。
-- `RULE_AUTO_CLAIM/RECRUIT/COUNTER/MEDICATE/RESEARCH`：每条规章背后是 `mech::sim` 里的一段专门的代码，要改成数据得先有通用的“自动做某事”的句式，和 R6 缠在一起。
+- `RULE_AUTO_CLAIM/RECRUIT/COUNTER/MEDICATE/RESEARCH`：每条自动化背后是 `mech::sim` 里的一段专门的代码，要改成数据得先有通用的“自动做某事”的句式，和 R6 缠在一起。
 
 测试里原来的 `hooks::CLINIC`、`TUTORIAL_MAP` 改成字面的 `"clinic"` 或 `start().tutorial_map`（机制层的测试模块不受 `tests/layers.rs` 检查）。
 
@@ -880,7 +880,7 @@ cargo run --release --example agent_cli -- do /tmp/t.json 1 --wait 4
 | `timed` | 拆开：哪些定义在局面上、下一刻、这一刻轮到谁、找第一对换得成的 → `rules::timed`、`rules::place`；交换的条件（类别标签）、“正忙”（出征、告急）→ 游戏 | |
 | `query` 的 `fits`/`place`/`swap`（局面组） | 拆开：位置空不空、放、交换 → `rules::place`；每种容器收什么（`takes`）→ 游戏 | 容器用途 `role::*` 和接口块是这个游戏的 |
 | `measure`（进度组） | 拆开：组合、比较、进度、事件次数 → `rules::cond`；每个量怎么读 → 游戏（`GameState` 实现 `World`） | |
-| `attrs` | 游戏 | 设计里把“属性管线”列在规则层，但现在的七段（定义、自身、效果、装备、场合、学说、军械）每段都是这个游戏的系统；通用的只有“按固定顺序加起来”，抽出来只剩一个循环 |
+| `attrs` | 游戏 | 设计里把“属性管线”列在规则层，但现在的七段（定义、自身、效果、装备、场合、条令、军械）每段都是这个游戏的系统；通用的只有“按固定顺序加起来”，抽出来只剩一个循环 |
 | `battle`、`effects` | 游戏 | 回合结构、命中防御伤害、标签反应 |
 | `operative`、`armory`、`cost`、`pressure`、`score`、`world`、`specialty`、`mapgen`、`stash` | 游戏 | 队员、军械、价格、难度、领地、计分、地图生成、装备入库，都是这个游戏的 |
 

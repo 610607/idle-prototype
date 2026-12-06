@@ -1,6 +1,6 @@
 # 内容写法模板
 
-> **2026-12-05 结构已改（#276）**：设计改成家、远征、任务三类图（[三类图的玩法](https://claude.ai/artifact/Trm1rwqZgaZp8hKqfnRpQd)，M9 #257–#269），旧的收束、轮回、跨局成长先取消。本文写的是**现在代码里的行为**，代码仍有收束和轮回，这些段落在 M9 改代码时随代码改写，在那之前照旧有效。
+> **2026-12-05 结构已改（#276）**：设计改成家、远征、任务三类图（[三类图的玩法](https://claude.ai/artifact/Trm1rwqZgaZp8hKqfnRpQd)，M9 #257–#269），旧的结束本轮、轮回、跨局成长先取消。本文写的是**现在代码里的行为**，代码仍有结束本轮和轮回，这些段落在 M9 改代码时随代码改写，在那之前照旧有效。
 
 每一类“东西给东西”的内容，数据怎么写、一段能直接抄的例子、现有内容里的实例。引擎里没有为某样内容写的代码（[实现规格](design-v2-tag-flow-impl.md) 第 0 节），所以新内容照这里写进 `engine/content/*.json` 和 `locales/` 就能用；写不出来的才去改引擎。每个模板在测试叠加层（`engine/tests/overlay/`）里留一个最小例子，由对应的测试守着，保证模板一直能用。
 
@@ -8,7 +8,7 @@
 
 ## 装备带技能
 
-**是什么**：一件装备装上以后，宿主多出几个技能；卸下就没了。
+**是什么**：一件装备装上以后，携带者多出几个技能；卸下就没了。
 
 **怎么写**：在 `world.json` 的 `equipment` 里给这件装备加一个 `skills`，列技能 id（技能本身照常写在 `skills.json`，文字在 `locales/<语言>/content.json`）。不写 `skills` 就是不带技能，现有装备都这样。
 
@@ -16,19 +16,19 @@
 {"id": "skill_charm", "icon": "equip-fork", "rarity": 1, "effects": [], "skills": ["baton_strike", "snap_shot"]}
 ```
 
-**引擎怎么读**：读入时装备的技能进它自己的技能槽（主动技、反应技各一槽，按 `when` 是不是 `ordered` 分）。宿主能用的技能只问 `mech::attrs::skills_of`：先是宿主自己的技能槽，再是装进来的每样东西的技能槽，同名只算一次、按第一次出现的顺序。所以：
+**引擎怎么读**：读入时装备的技能进它自己的技能槽（主动技、反应技各一槽，按 `when` 是不是 `ordered` 分）。携带者能用的技能只问 `mech::attrs::skills_of`：先是携带者自己的技能槽，再是装进来的每样东西的技能槽，同名只算一次、按第一次出现的顺序。所以：
 
-- 宿主自己也有的技能，装备再给一次也只算一个；卸下装备，宿主自己的那个还在。
+- 携带者自己也有的技能，装备再给一次也只算一个；卸下装备，携带者自己的那个还在。
 - 战术指令可以用装备给的技能；装备卸下后指令还留着，战斗里轮到它时技能不在，就跳过这一条。
-- 局面数据里，装备给的技能带 `from`（那件装备的引用），宿主自己的技能没有这个字段；文字版写“〔来自「名字」〕”，网页的队员技能页显示“来自”和装备的牌子。
+- 局面数据里，装备给的技能带 `from`（那件装备的引用），携带者自己的技能没有这个字段；文字版写“〔来自「名字」〕”，网页的队员技能页显示“来自”和装备的牌子。
 
 **要一起做的**：新技能接进评估（`docs/balance-eval.md`“新系统怎么接入”），装备测价（`eval price --bless`）。
 
 **实例**：正式内容里还没有；测试叠加层 `engine/tests/overlay/fitted_skills.json`，测试 `engine/tests/fitted_skills.rs`。
 
-## 装备给宿主被动
+## 装备给携带者被动
 
-**是什么**：装备装上以后，宿主带上它的被动（数值加成、伤害修正、反应技、规则开关……）；卸下就没了。
+**是什么**：装备装上以后，携带者带上它的被动（数值加成、伤害修正、反应技、规则开关……）；卸下就没了。
 
 **怎么写**：装备在 `world.json` 的 `equipment` 里写 `effects`，读入时每一条都写成定义上的给出“向上一层给被动”（`defs::of_equip`）。和直接写给出是一回事：
 
@@ -46,11 +46,11 @@
 ]}
 ```
 
-**引擎怎么读**：宿主带着什么由 `mech::carry` 算（向上一层：只到宿主，不到小队）。数值加成进属性流水线的“装着的东西给的”一步，其余的句式带着装备的 id 作来源进战斗。默认不给：只在定义自己身上的句式（测试叠加层里 `extras` 给的 `effects`）不传给宿主。
+**引擎怎么读**：携带者带着什么由 `mech::carry` 算（向上一层：只到携带者，不到小队）。数值加成进属性流水线的“装着的东西给的”一步，其余的句式带着装备的 id 作来源进战斗。默认不给：只在定义自己身上的句式（测试叠加层里 `extras` 给的 `effects`）不传给携带者。
 
 **要一起做的**：测价（`eval price --bless`）。
 
-**实例**：现有全部装备（`engine/content/world.json` 的 `equipment`）；“没写给出的装备对宿主没有效果”的测试在 `engine/tests/carry.rs`。
+**实例**：现有全部装备（`engine/content/world.json` 的 `equipment`）；“没写给出的装备对携带者没有效果”的测试在 `engine/tests/carry.rs`。
 
 ## 组织向下给全队被动
 
@@ -77,7 +77,7 @@
 
 **是什么**：我方持有的一样东西，让这场战斗里的每个敌人（每一波都算）带上一条被动。
 
-**怎么写**：在持有它的定义上写给出，往哪传写 `{"foes": {"down": 1}}`（对面的队列，再往下一层：每个敌人）。来源管得着的是它所在容器的主人名下打的每一场：条令在组织的学说栏里，就是组织的每一场（出征、守城都算）。被动是给敌人的，句式里的“自己”是那个敌人。
+**怎么写**：在持有它的定义上写给出，往哪传写 `{"foes": {"down": 1}}`（对面的队列，再往下一层：每个敌人）。来源管得着的是它所在容器的主人名下打的每一场：条令在组织的条令栏里，就是组织的每一场（出征、守城都算）。被动是给敌人的，句式里的“自己”是那个敌人。
 
 ```json
 {"id": "my_spill", "icon": "wave", "rarity": 2, "effects": [], "gives": [
@@ -97,9 +97,9 @@
 
 ## 装备槽里的活物
 
-**是什么**：一个能上阵的人，也能装进队友的装备槽里：不占阵位，随宿主出战，宿主的回合打完后用自己的行动点、被动点出手；它给宿主的东西（类别标签、被动）只在装着时有。不装时它就是普通队员，可以单独上阵、驻扎。
+**是什么**：一个能上阵的人，也能装进队友的装备槽里：不占阵位，随携带者出战，携带者的回合打完后用自己的行动点、被动点出手；它给携带者的东西（类别标签、被动）只在装着时有。不装时它就是普通队员，可以单独上阵、驻扎。
 
-**怎么写**：在 `classes.json` 里写一个职业，比普通职业多一个“可装配”块 `"fitting": {}`；它给宿主的写成给出，往哪传写 `{"up": 1}`（向上一层，就是宿主）。技能照常写在 `skills.json`，要看“宿主”的反应用事件条件 `{"event": {"on": "host"}}`（这次事件落在我的宿主身上；`"self"` 是落在我自己身上）。
+**怎么写**：在 `classes.json` 里写一个职业，比普通职业多一个“可装配”块 `"fitting": {}`；它给携带者的写成给出，往哪传写 `{"up": 1}`（向上一层，就是携带者）。技能照常写在 `skills.json`，要看“携带者”的反应用事件条件 `{"event": {"on": "host"}}`（这次事件落在我的携带者身上；`"self"` 是落在我自己身上）。
 
 ```json
 { "id": "lantern_moth", "icon": "class-moth", "side": "otherworld", "tags": ["living"], "fitting": {}, "row": "back",
@@ -115,24 +115,24 @@
  "cost": {"pp": 1}}
 ```
 
-这一句是：“宿主被敌人选中时，宿主身上有侵蚀，就花 1 被动点把 1 层侵蚀移到我（宿主往下一层）身上”。类别标签的名字写在 `locales/<语言>/engine.json` 的 `cat.<id>.name`。
+这一句是：“携带者被敌人选中时，携带者身上有侵蚀，就花 1 被动点把 1 层侵蚀移到我（携带者往下一层）身上”。类别标签的名字写在 `locales/<语言>/engine.json` 的 `cat.<id>.name`。
 
 **引擎怎么读**：
 
-- 能不能装只看定义上有没有“可出战”和“可装配”两块（命令 `fit`，`Cycle::ride`），不看是哪个职业。卸下是对宿主 `equip` 一个空。
-- 出战时 `unit::fielded` 把槽里的人收进 `UnitSpec::fitted`；战斗里它有宿主，不排进行动顺序、敌人默认选不到，日志写明是谁出手、花了谁的点数（`battle.log.rider_turn`）。
-- 它给的类别标签和被动走 `mech::carry`，和装备给宿主是一条路；局面数据里宿主的 `given` 写明来源（`from` 是那个队员的引用）。
+- 能不能装只看定义上有没有“可出战”和“可装配”两块（命令 `fit`，`Cycle::ride`），不看是哪个职业。卸下是对携带者 `equip` 一个空。
+- 出战时 `unit::fielded` 把槽里的人收进 `UnitSpec::fitted`；战斗里它有携带者，不排进行动顺序、敌人默认选不到，日志写明是谁出手、花了谁的点数（`battle.log.rider_turn`）。
+- 它给的类别标签和被动走 `mech::carry`，和装备给携带者是一条路；局面数据里携带者的 `given` 写明来源（`from` 是那个队员的引用）。
 - 招募：把职业放进 `professions.json` 的某个组合（`mixed`），就会照现有的候选池机制出现，没有专门的招法。轮回时“带走一人一物”按接口块算：能出战就能当“人”带走，能装配就能当“物”带走（`Cycle::has_item`），不按它装在谁身上来算。
 
 **要一起做的**：测价（`eval price --bless`，按接口块记成 `rider` 一类）；机器人会装它（`evalkit/src/bot/tactics.rs` 的 `fit_riders`）；网页的队员卡和编队、文字版的菜单能装能卸；图标在 `art/registry.json` 登记。
 
-**实例**：灯蛾（`engine/content/classes.json` 的 `lantern_moth`，技能 `filter_erosion`）；场景 `moth_rider`（`engine/scenes/moth_rider.json`，一只灯蛾装在前排队员身上）；测试 `engine/tests/moth.rs`，宿主机制的测试在 `engine/tests/rider.rs`。
+**实例**：灯蛾（`engine/content/classes.json` 的 `lantern_moth`，技能 `filter_erosion`）；场景 `moth_rider`（`engine/scenes/moth_rider.json`，一只灯蛾装在前排队员身上）；测试 `engine/tests/moth.rs`，携带者机制的测试在 `engine/tests/rider.rs`。
 
 ## 靠装备获得资格
 
-**是什么**：一件装备让宿主带上一个类别标签，宿主因此能去本来去不了的地方。例：建筑本身不会走，装上拖架以后带上“可行进”，就能摆进小队随队出征；卸掉以后又去不了。
+**是什么**：一件装备让携带者带上一个类别标签，携带者因此能去本来去不了的地方。例：建筑本身不会走，装上拖架以后带上“可行进”，就能摆进小队随队出征；卸掉以后又去不了。
 
-**怎么写**：在 `world.json` 的 `equipment` 里写一件装备，只写一条给出：类别标签向上一层给宿主。宿主那边要有装备槽：职业自带一个；建筑在 `facilities.json` 里声明 `"slots": [{"kind": "gear", "count": 1, "takes": "fitting"}]`。获得方式照现有装备的路：稀有度 1～3 会掉落，写 0 就不掉落，只能造（某座建筑的 `crafts`）或编排赠送。
+**怎么写**：在 `world.json` 的 `equipment` 里写一件装备，只写一条给出：类别标签向上一层给携带者。携带者那边要有装备槽：职业自带一个；建筑在 `facilities.json` 里声明 `"slots": [{"kind": "gear", "count": 1, "takes": "fitting"}]`。获得方式照现有装备的路：稀有度 1～3 会掉落，写 0 就不掉落，只能造（某座建筑的 `crafts`）或编排赠送。
 
 ```json
 {"id": "carriage", "icon": "equip-carriage", "rarity": 0, "effects": [], "gives": [{"give": {"cat": "mobile"}, "to": {"up": 1}}]}
@@ -147,11 +147,11 @@
 **引擎怎么读**：
 
 - 容器收不收一样东西只看它自己的和从下面传上来的类别标签（`carry::admitted`，`mech/query.rs` 的 `takes`）：小队的队列和驻守槽收“有可出战块、带 `mobile`”的。从上面、旁边给的不算，否则会“放进去才有资格”。
-- 装卸的宿主是“我们的、有装备槽的实体”（`Cycle::equip`）。卸下会让宿主待不住它站的地方（比如塔在队里卸拖架）就整个拒绝（`Refit::Strands`）：先把它撤出来。
-- 建筑从格子的建筑槽进队列时记下原位（`State::home`），那一格给它留着，盖房和重摆都不行（`Cycle::held`）；撤下回原位，弃了地就进库房。
+- 装卸的携带者是“我们的、有装备槽的实体”（`Cycle::equip`）。卸下会让携带者待不住它站的地方（比如塔在队里卸拖架）就整个拒绝（`Refit::Strands`）：先把它撤出来。
+- 建筑从格子的建筑槽进队列时记下原位（`State::home`），那一格给它留着，盖房和调整布局都不行（`Cycle::held`）；撤下回原位，弃了地就进库房。
 - 在队列里它按上场打（拼战场的一方按容器定）；伤记在它自己身上，回到原位守城时也读得到。
 
-**要一起做的**：测价（`eval price --bless`；只给类别标签的装备对人没有战斗效果，价格是零）；机器人会用它（`evalkit/src/bot/tactics.rs` 的 `march_buildings`：预演变好才装、才派进队）；网页的编队页和格子面板、文字版的菜单能装能卸、能进能撤；图标在 `art/registry.json` 登记。
+**要一起做的**：测价（`eval price --bless`；只给类别标签的装备对人没有战斗效果，价格是零）；机器人会用它（`evalkit/src/bot/tactics.rs` 的 `march_buildings`：预测变好才装、才派进队）；网页的编队页和格子面板、文字版的菜单能装能卸、能进能撤；图标在 `art/registry.json` 登记。
 
 **实例**：拖架（`engine/content/world.json` 的 `carriage`，工坊造）和瞭望点的装备槽（`engine/content/facilities.json` 的 `watchtower`）；场景 `tower_squad`（`engine/scenes/tower_squad.json`，瞭望点装着拖架站在甲队后排）；测试 `engine/tests/tower.rs`。
 
@@ -181,7 +181,7 @@
 {"id": "homes_by_market", "at": "adjacent", "meet": {"cat": "housing", "tag": "market"}, "by_level": true, "do": [{"verb": "modify", "what": "trust", "n": 3}]}
 ```
 
-**引擎怎么读**：读类别标签的行由 `mech::reactions::trust_around` 读（每一份记着是哪一格给的、要不要按等级放大），经济按等级放大后把一个街区里每一格的加起来，再截到 ±20，记成信任目标的“服务与生产设施”一项。其余的行：`mech::reactions::links` 对每一行，按四个邻格的先后，找第一个“正在干活的建筑（自己的、没告急的）给邻格的标签里有它”的邻格（`reactions::around`），一行只算一次；产出（`economy`）、自动摆放的估价（`layout::worth`）、局面数据的联动列表、文字版的建造预演都走它。
+**引擎怎么读**：读类别标签的行由 `mech::reactions::trust_around` 读（每一份记着是哪一格给的、要不要按等级放大），经济按等级放大后把一个街区里每一格的加起来，再截到 ±20，记成信任目标的“服务与生产设施”一项。其余的行：`mech::reactions::links` 对每一行，按四个邻格的先后，找第一个“正在干活的建筑（自己的、没告急的）给邻格的标签里有它”的邻格（`reactions::around`），一行只算一次；产出（`economy`）、自动摆放的估价（`layout::worth`）、局面数据的联动列表、文字版的建造预测都走它。
 
 **要一起做的**：新标签写进 `tags.json` 和 locales；改了产出的数字要过一遍 `eval run` 和 `eval review`。
 
@@ -231,7 +231,7 @@
 {"id": "pass_guard", "at": "pass", "tag": "guard", "give": {"tag": "fortify", "n": 1}}
 ```
 
-**引擎怎么读**：`mech::reactions::pass_rows` 读一格上正在干活的建筑给经过者的标签（`reactions::passing`），`passes` 按“同一标签每趟只碰等级最高的一座”挑出路线上哪一格碰哪一行；出征的路线、预演、战报、手记和局面数据的“路过”都走这两处。
+**引擎怎么读**：`mech::reactions::pass_rows` 读一格上正在干活的建筑给经过者的标签（`reactions::passing`），`passes` 按“同一标签每趟只碰等级最高的一座”挑出路线上哪一格碰哪一行；出征的路线、预测、战报、手记和局面数据的“路过”都走这两处。
 
 **要一起做的**：新的一行要写词条文字（locales）、在 `engine/eval/payoff_classes.json` 里归类它的事件；改了数要跑 `eval run`。
 
@@ -250,7 +250,7 @@
 {"id": "streetlamp", "...": "…", "gives": [{"give": {"cat": "lit"}, "to": {"space": {"within": 1}}}]}
 ```
 
-2. 读的一方：在 `reactions.json` 里写一行守城行（`"at": "defend"`），用 `mark` 代替 `tag`：来潮打到带这个地块标签的格子时，这一行算一次（几座建筑给同一个标签也只算一次）。能写的和带 `tag` 的守城行一样：`give` 开场给守军或来犯的敌人几层状态标签，`do` 里的治疗、清标签、多拿残骸；另外 `do` 可以写 `{"verb": "modify", "what": "surge", "bp": …}` 改这一场来潮的强弱（万分比，和街区政策的同一种修正，乘在来潮的倍数上）。
+2. 读的一方：在 `reactions.json` 里写一行守城行（`"at": "defend"`），用 `mark` 代替 `tag`：敌袭打到带这个地块标签的格子时，这一行算一次（几座建筑给同一个标签也只算一次）。能写的和带 `tag` 的守城行一样：`give` 开场给守军或来犯的敌人几层状态标签，`do` 里的治疗、清标签、多拿残骸；另外 `do` 可以写 `{"verb": "modify", "what": "surge", "bp": …}` 改这一场敌袭的强弱（万分比，和街区政策的同一种修正，乘在敌袭的倍数上）。
 
 ```json
 {"id": "defend_watched", "at": "defend", "mark": "watched", "give": {"tag": "fortify", "n": 1, "to": "defenders"}}
@@ -259,11 +259,11 @@
 
 `mark` 只能写别处给来的地块标签（在 `plot_marks` 里声明过的：占领、迷雾是规则留下的，没有“谁给的”可记），内容校验会拦；`tag` 和 `mark` 二选一。别的规则要读它，用条件式 `{"read": "plot", "tile": "H7", "id": "watched", "at_least": 1}`（这一格有没有这个地块标签，事件留下的和别处给来的都算）。
 
-**引擎怎么读**：`Cycle::given_marks(tile)` 列出这一格从别处得到的地块标签和给它的建筑那一格（只算我们的、没告急的格子上正在用的建筑），`Cycle::has_mark` 把留下的和给来的合起来问；条件式的 `plot` 读它。守城时 `reactions::marked_rows` 挑出被打的那一格带着的标签所对应的行，`field::muster` 把它们排在建筑入场的行后面、记在给这个标签的最近那座建筑名下；开场给的标签和每波之间的事照守城行的老路走（`field::stage`），`modify surge` 由 `field::foes` 乘进来潮的倍数。预演和实战都走 `defense::surge_setup` 这一条路，所以一致。客户端：局面数据格子的 `given_marks` 每项带 `rows`（读它的守城行），守城入场名单（`muster`）、建造列表的 `defend` 里有这些行（行上带 `mark`、`mark_name`）；网页的格子面板、入场名单、建造列表，文字版的局面、词条卡、`info` 的设施表都列出来。
+**引擎怎么读**：`Cycle::given_marks(tile)` 列出这一格从别处得到的地块标签和给它的建筑那一格（只算我们的、没告急的格子上正在用的建筑），`Cycle::has_mark` 把留下的和给来的合起来问；条件式的 `plot` 读它。守城时 `reactions::marked_rows` 挑出被打的那一格带着的标签所对应的行，`field::muster` 把它们排在建筑入场的行后面、记在给这个标签的最近那座建筑名下；开场给的标签和每波之间的事照守城行的老路走（`field::stage`），`modify surge` 由 `field::foes` 乘进敌袭的倍数。预测和实战都走 `defense::surge_setup` 这一条路，所以一致。客户端：局面数据格子的 `given_marks` 每项带 `rows`（读它的守城行），守城入场名单（`muster`）、建造列表的 `defend` 里有这些行（行上带 `mark`、`mark_name`）；网页的格子面板、入场名单、建造列表，文字版的局面、词条卡、`info` 的设施表都列出来。
 
-**要一起做的**：新的地块标签先在 `plot_marks` 里声明、写名字；读它的行写名字（`locales/<语言>/content.json` 的 `reaction.<id>.name`）；评估工具里有指标 `defend.mark.share.<标签>`（打到带这个标签的格子上的来潮占几成），机器人守城时会在缺这个标签的、要失守的格子旁边造给它的建筑（`evalkit/src/bot/mod.rs` 的 `fortify`，按建造列表里带 `mark` 的守城行挑，不点名字）；改了数跑 `eval run` 和 `eval review`。
+**要一起做的**：新的地块标签先在 `plot_marks` 里声明、写名字；读它的行写名字（`locales/<语言>/content.json` 的 `reaction.<id>.name`）；评估工具里有指标 `defend.mark.share.<标签>`（打到带这个标签的格子上的敌袭占几成），机器人守城时会在缺这个标签的、要失守的格子旁边造给它的建筑（`evalkit/src/bot/mod.rs` 的 `fortify`，按建造列表里带 `mark` 的守城行挑，不点名字）；改了数跑 `eval run` 和 `eval review`。
 
-**实例**：瞭望点在两格内给“警戒”，路灯在一格内给“点亮”（`engine/content/facilities.json`）；读的一方是 `reactions.json` 的 `defend_watched`（守军开场多一层固守）和 `defend_lit`（来潮弱一成）。数值是占位。测试 `engine/tests/plot_marks.rs`（有警戒才多固守、拆了路灯来潮恢复、预演和实战一致、局面数据列出作用）；给的一方的最小例子是测试叠加层里的 `test_lamp`（`engine/tests/space.rs`）。
+**实例**：瞭望点在两格内给“警戒”，路灯在一格内给“点亮”（`engine/content/facilities.json`）；读的一方是 `reactions.json` 的 `defend_watched`（守军开场多一层固守）和 `defend_lit`（敌袭弱一成）。数值是占位。测试 `engine/tests/plot_marks.rs`（有警戒才多固守、拆了路灯敌袭恢复、预测和实战一致、局面数据列出作用）；给的一方的最小例子是测试叠加层里的 `test_lamp`（`engine/tests/space.rs`）。
 
 ## 街区政策
 
