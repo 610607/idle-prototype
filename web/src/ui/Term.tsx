@@ -406,6 +406,16 @@ export const RefChip = memo(function RefChip({
   const actTerm = r && r.kind === 'reaction' && !isKnown ? 'at.target' : r?.term;
   const act = useRefAct(r, actTerm);
   if (!r || !act) return <>{children}</>;
+  // 藏名字的开局里还没亮的标签和反应：只写白话，不画牌子、不开卡（#267）
+  const plain = hiddenPlain(view, r);
+  if (plain !== undefined) {
+    return (
+      <span className="plain-ref" data-hidden-ref>
+        {plain}
+        {typeof n === 'number' && n > 1 ? <span className="num">×{n}</span> : null}
+      </span>
+    );
+  }
 
   // 反应与反应牌：深底金字 + ✦（第二段反应 ✦✦），未发现前显示“未知反应 ？”
   if (isRx) {
@@ -792,6 +802,14 @@ export const TagChip = memo(function TagChip({ tag, r, n, compact }: { tag?: Tag
   return <RefChip r={resolved} n={n} compact={compact} />;
 }, sameRefProps);
 
+/** 藏名字的开局里（#267），这个引用还没亮时替它说的白话；亮了或不藏名字时为 undefined。 */
+export function hiddenPlain(view: { hidden?: Record<string, string> } | undefined, r: Ref): string | undefined {
+  const h = view?.hidden;
+  if (!h) return undefined;
+  if (r.kind === 'tag' && r.family === 'reaction') return h[`reaction:${r.id}`] ?? h[`tag:${r.id}`];
+  return h[`${r.kind}:${r.id}`];
+}
+
 export function ReactionChip({
   term,
   r,
@@ -799,6 +817,7 @@ export function ReactionChip({
   n,
   known = true,
   second,
+  plain,
 }: {
   term?: string;
   r?: Ref;
@@ -806,8 +825,18 @@ export function ReactionChip({
   n?: number;
   known?: boolean;
   second?: boolean;
+  /** 没见过、名字藏着的这一行的白话（预演）：写字，不画牌子。 */
+  plain?: string;
 }) {
   const g = useGlossary();
+  if (!known && plain) {
+    return (
+      <span className="plain-ref" data-hidden-ref>
+        {plain}
+        {typeof n === 'number' && n > 1 ? <span className="num">×{n}</span> : null}
+      </span>
+    );
+  }
   const resolved = r ?? rxRef(g, term ?? 'unknown', { name, known });
   return <RefChip r={resolved} n={n} known={known} second={second} />;
 }

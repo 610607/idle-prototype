@@ -373,3 +373,52 @@ fn the_goal_says_why_it_was_not_taken() {
     assert_ne!(g.tile, Some(at("H7")), "H7 打下来了，目标往下走");
     assert!(g.why.is_none());
 }
+
+/// 标签和反应的名字先藏着（#267）：开局的视图、预演和文字版里不出现震荡、侵蚀、标记的名字，
+/// 也没有“未知反应 ？”，只写白话；打完隔壁碰出短路以后，震荡、侵蚀和短路亮出来，标记还藏着。
+#[test]
+fn tag_names_wait_until_seen() {
+    let mut e = hearth(0);
+    let name = |k: &str| idle_engine::l10n::tr(k);
+    let (shock, erosion, mark) = (
+        name("tag.shock.name"),
+        name("tag.erosion.name"),
+        name("tag.mark.name"),
+    );
+    let unknown = idle_engine::l10n::plain(&name("view.reaction.unknown"));
+    let unseen = name("view.codex.unseen");
+    let all = |e: &mut Engine| {
+        let p = serde_json::to_string(&e.preview_sortie(squad(e), &[at("H7")], false)).unwrap();
+        let b = idle_engine::client::textui::board(e, 0, &Default::default());
+        format!("{}{}{}", e.view_json(), p, b)
+    };
+    let s = all(&mut e);
+    assert!(e.view().hidden.contains_key("tag:shock"));
+    for w in [&shock, &erosion, &mark, &unknown, &unseen] {
+        if let Some(i) = s.find(w.as_str()) {
+            let lo = s.floor_char_boundary(i.saturating_sub(300));
+            let hi = s.ceil_char_boundary((i + 200).min(s.len()));
+            panic!("开局不该出现“{w}”：…{}…", &s[lo..hi]);
+        }
+    }
+    assert!(s.contains(&name("tag.shock.plain")), "没亮的写白话");
+    sortie(&mut e, at("G8"));
+    let s = all(&mut e);
+    let h = e.view().hidden;
+    assert!(!h.contains_key("tag:shock") && !h.contains_key("tag:erosion"));
+    assert!(!h.contains_key("reaction:short_circuit"));
+    assert!(h.contains_key("tag:mark") && h.contains_key("reaction:lock_on"));
+    assert!(s.contains(shock.as_str()) && s.contains(&name("reaction.short_circuit.name")));
+    if let Some(i) = s.find(mark.as_str()) {
+        let lo = s.floor_char_boundary(i.saturating_sub(300));
+        let hi = s.ceil_char_boundary((i + 100).min(s.len()));
+        panic!("标记还没亮：…{}…", &s[lo..hi]);
+    }
+}
+
+/// 不藏名字的图（旧四章、随机图）照旧。
+#[test]
+fn other_maps_keep_every_name() {
+    let mut e = Engine::new_map(0, T0, "test", "home").unwrap();
+    assert!(e.view().hidden.is_empty());
+}

@@ -1686,6 +1686,13 @@ fn mission_text(m: &crate::client::view::MissionView) -> String {
 }
 
 pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
+    let here = e.state.here();
+    let out = crate::l10n::unhide(board_text(e, since, opts));
+    drop(here);
+    out
+}
+
+fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
     let _here = e.state.here();
     let v = e.view();
     let mut o = String::new();
@@ -2948,6 +2955,13 @@ fn marks_suffix(marks: Option<&Vec<crate::client::routine::MarkView>>) -> String
 /// 总部 page (organisation, rules, special operatives, sealed items, past cycles), the 知识库
 /// and the command reference.
 pub fn info(e: &mut Engine) -> String {
+    let here = e.state.here();
+    let out = crate::l10n::unhide(info_text(e));
+    drop(here);
+    out
+}
+
+fn info_text(e: &mut Engine) -> String {
     let _here = e.state.here();
     let v = e.view();
     let mut o = String::new();
@@ -3340,6 +3354,13 @@ fn codex_lines(o: &mut String, e: &Engine, g: &crate::client::glossary::Glossary
 
 /// 查一个词条（id、去掉前缀的 id 或名字）；不给词或查不到时列出全部词条的 id 和名字。
 pub fn term(e: &mut Engine, q: &str) -> String {
+    let here = e.state.here();
+    let out = crate::l10n::unhide(term_text(e, q));
+    drop(here);
+    out
+}
+
+fn term_text(e: &mut Engine, q: &str) -> String {
     let _here = e.state.here();
     let g = e.glossary();
     let mut o = String::new();
@@ -3822,7 +3843,9 @@ fn pass_text(p: &SortiePreview) -> String {
                         name = r
                             .r#ref
                             .as_ref()
-                            .map_or_else(|| t!("view.reaction.unknown"), |x| x.name.clone()),
+                            .map(|x| x.name.clone())
+                            .or_else(|| r.plain.clone())
+                            .unwrap_or_else(|| t!("view.reaction.unknown")),
                         n = r.n
                     )
                 })
@@ -5032,6 +5055,13 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
 }
 
 pub fn menu_text(e: &mut Engine, items: &[Item]) -> String {
+    let here = e.state.here();
+    let out = crate::l10n::unhide(menu_text_text(e, items));
+    drop(here);
+    out
+}
+
+fn menu_text_text(e: &mut Engine, items: &[Item]) -> String {
     let _here = e.state.here();
     let v = e.view();
     let sq = v.squads.first().map(|s| s.id).unwrap_or(1);
@@ -5068,6 +5098,13 @@ pub fn menu_text(e: &mut Engine, items: &[Item]) -> String {
 
 /// One line of results for logs and comparisons (ASCII keys, content names as they are).
 pub fn summary(e: &mut Engine) -> String {
+    let here = e.state.here();
+    let out = crate::l10n::unhide(summary_text(e));
+    drop(here);
+    out
+}
+
+fn summary_text(e: &mut Engine) -> String {
     let _here = e.state.here();
     let v = e.view();
     let st = e.state.cycle.stats.clone();

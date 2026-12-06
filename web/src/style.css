@@ -1171,6 +1171,9 @@ button.line:hover { background: rgba(255, 255, 255, 0.04); }
 .line.goal.goes { cursor: pointer; }
 .line.goal .goal-why { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-2); }
 .line.goal .goal-why .why-line { display: block; }
+/* 藏名字的开局里还没亮的标签、反应：只写白话（#267） */
+.plain-ref { color: inherit; }
+.plain-ref .num { margin-left: 2px; }
 .line.goal .goal-why b { font-weight: 600; color: var(--hazard-lit); margin-right: 4px; }
 .line.goal.stalled .hint-tag { background: var(--hazard); color: var(--hazard-ink); }
 .line.hint.folded .hint-tag { margin-top: 0; }

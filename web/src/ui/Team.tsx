@@ -586,12 +586,12 @@ function SquadTags({ s, members }: { s: SquadView; members: OpView[] }) {
           {[...trigger].sort(order).map((tag) => (
             <TagChip key={tag} tag={tag} />
           ))}
-          {reactions.map((e) => {
+          {reactions.filter((e) => !view.hidden?.[`reaction:${e.id}`]).map((e) => {
             const term = g.terms.find((x) => x.id === `reaction.${e.id}`);
             const known = e.seen || !!term?.row?.known;
             return <ReactionChip key={e.id} term={term?.id} name={known ? (term?.name ?? e.name) : e.name} known={known} />;
           })}
-          {seconds.map((r) => (
+          {seconds.filter((r) => !view.hidden?.[`reaction:${r.id}`]).map((r) => (
             <ReactionChip key={r.id} term={r.term} name={r.name} known={r.known} second />
           ))}
           {!trigger.size && !reactions.length ? none : null}

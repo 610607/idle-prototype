@@ -1882,6 +1882,10 @@ pub struct View {
     /// to point at once it has been open too long. Absent when there is none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub goal: Option<GoalView>,
+    /// 还藏着名字的标签和反应（"tag:<id>"、"reaction:<id>"）和替它们说的白话：只在藏名字的开局里
+    /// 有（#267）。客户端碰到这样的引用，写白话，不画牌子。
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub hidden: BTreeMap<String, String>,
 }
 
 /// The hint shown now: its text and when it came up.
@@ -3104,6 +3108,7 @@ pub fn build(
             pace: None,
             hint: None,
             goal: None,
+            hidden: BTreeMap::new(),
         };
     }
 
@@ -3858,6 +3863,14 @@ pub fn build(
         pace: fixed.map(|f| f.1),
         hint: hint_view(state),
         goal: goal_view(state),
+        hidden: crate::mech::state::hidden_names(state)
+            .into_iter()
+            .filter_map(|k| {
+                let (kind, id) = k.split_once(':')?;
+                let p = crate::l10n::hidden_plain(kind, id)?;
+                Some((k, p))
+            })
+            .collect(),
     }
 }
 
