@@ -202,6 +202,11 @@ fn reads(cy: &crate::mech::state::Cycle, out: &mut Vec<u8>) {
     }
     out.clear();
     os(out, cy.map.as_deref());
+    // 这张图的棋盘（#245）：同一线程里交替算几张不同大小的图，记下的结果不串。
+    n(out, cy.board.w as i64);
+    n(out, cy.board.h as i64);
+    n(out, cy.board.hq[0] as i64);
+    n(out, cy.board.hq[1] as i64);
     for (i, t) in cy.tiles() {
         n(out, i as i64);
         if let Some(e) = cy.entities.get(EntityId(TILE_BASE + i as u32)) {

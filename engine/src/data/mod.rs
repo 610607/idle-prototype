@@ -2376,6 +2376,22 @@ fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
     serde_json::from_str(text).unwrap_or_else(|e| panic!("content/{name}: {e}"))
 }
 
+/// `maps.json`：每张图在它自己的棋盘里读（#245），图里写的格子标签按这张图换成下标。
+fn parse_maps() -> Vec<maps::MapDef> {
+    let all: Vec<serde_json::Value> = parse("maps.json");
+    all.into_iter()
+        .map(|v| {
+            let b = match v.get("board") {
+                Some(b) => serde_json::from_value(b.clone())
+                    .unwrap_or_else(|e| panic!("content/maps.json board: {e}")),
+                None => *board::default_board(),
+            };
+            board::on(b, || serde_json::from_value(v))
+                .unwrap_or_else(|e| panic!("content/maps.json: {e}"))
+        })
+        .collect()
+}
+
 /// Game version fingerprint for play sessions (docs/eval-interface.md, manifest `build`): FNV-1a
 /// 64 over the state's save version, every embedded content file (with `balance.json`) and any
 /// balance patch, first 8 hex digits. Only a hint: engine code changes do not move it. Callers
@@ -2480,7 +2496,7 @@ fn load() -> Content {
     let defenders: Vec<defs::DefenderDef> = parse("defenders.json");
     let unlocks: unlocks::Registry = parse("unlocks.json");
     let departments: unlocks::Departments = parse("departments.json");
-    let mut maps: Vec<maps::MapDef> = parse("maps.json");
+    let mut maps = parse_maps();
     for m in &mut maps {
         if m.unlocks.is_empty() {
             m.unlocks = start.profile.clone();
@@ -2956,7 +2972,7 @@ pub fn validate() -> Vec<String> {
             }
         }
     }
-    if c.balance.board != *board() {
+    if c.balance.board != *board::default_board() {
         errs.push("balance.json board: patched after the board was first read".into());
     }
     errs.extend(c.balance.pace().check("balance.json pace"));

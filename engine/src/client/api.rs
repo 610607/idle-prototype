@@ -455,6 +455,7 @@ impl Engine {
 
     /// Whether the command's system (and the building or rule it names) is unlocked.
     pub fn allows(&self, cmd: &Command) -> bool {
+        let _here = self.state.here();
         crate::mech::unlocks::check(&self.state, cmd).is_ok()
     }
 
@@ -478,18 +479,21 @@ impl Engine {
     }
 
     pub fn save(&self) -> String {
+        let _here = self.state.here();
         save::encode(&self.state)
     }
 
     /// Catch up to wall-clock `now` (online ticks and offline return use the same path).
     /// Returns how many new events were written.
     pub fn advance(&mut self, now: i64) -> usize {
+        let _here = self.state.here();
         let before = self.state.events.last().map(|e| e.id).unwrap_or(0);
         sim::advance(&mut self.state, now);
         self.state.events.iter().filter(|e| e.id > before).count()
     }
 
     pub fn command(&mut self, cmd: &Command) -> Result<(), String> {
+        let _here = self.state.here();
         let r = commands::apply(&mut self.state, cmd);
         if r.is_ok() {
             self.tide = None;
@@ -505,6 +509,7 @@ impl Engine {
     }
 
     pub fn command_json(&mut self, json: &str) -> String {
+        let _here = self.state.here();
         let r = match serde_json::from_str::<Command>(json) {
             Ok(cmd) => crate::l10n::with_refs(|| self.command(&cmd)).map(|_| cmd.changes_shape()),
             Err(e) => Err(t!("err.bad_command", err = e)),
@@ -533,6 +538,7 @@ impl Engine {
     }
 
     pub fn tide(&mut self) -> &[TideEntry] {
+        let _here = self.state.here();
         let key = self.tide_key();
         if self.state.cycle.phase != Phase::Active {
             self.tide = Some(TideCache { key, run: None });
@@ -550,6 +556,7 @@ impl Engine {
 
     /// Every squad's standing route run ahead (`preview::laps`), kept while nothing moved.
     pub fn squad_laps(&mut self) -> &std::collections::BTreeMap<u32, LapsPreview> {
+        let _here = self.state.here();
         let trips = self.state.cycle.squads().map(|s| s.trips).sum::<u32>();
         let (r, n, m) = self.tide_key();
         let key = (r, n, m, trips);
@@ -569,6 +576,7 @@ impl Engine {
     }
 
     pub fn view(&mut self) -> view::View {
+        let _here = self.state.here();
         let tide = self.tide().to_vec();
         let laps = self.squad_laps().clone();
         view::build(&self.state, &tide, &laps)
@@ -576,22 +584,26 @@ impl Engine {
 
     /// 本局套路（`client::routine`）：不进视图，网页和文字版另取。
     pub fn routine(&self) -> crate::client::routine::RoutineView {
+        let _here = self.state.here();
         crate::client::routine::routine_view(&self.state)
     }
 
     /// 词条（`client::glossary`）：不进视图，网页按版本号取一次，文字版的 `term`、`info` 读它。
     pub fn glossary(&self) -> crate::client::glossary::Glossary {
+        let _here = self.state.here();
         crate::client::glossary::glossary(&self.state)
     }
 
     /// 研究三选一每张牌对现在的队伍有什么影响（`client::impact`）：不进视图，只在有待选的牌时
     /// 有内容，网页打开研究页时取，文字版接在菜单的牌后面。
     pub fn research_impact(&self) -> crate::client::impact::ImpactView {
+        let _here = self.state.here();
         crate::client::impact::impact_view(&self.state)
     }
 
     /// The view as JSON, with mentions in its sentences cut into segments (`client::refs`).
     pub fn view_json(&mut self) -> String {
+        let _here = self.state.here();
         // The caches are filled outside the marked build, so nothing marked is kept in them.
         let _ = self.tide();
         let _ = self.squad_laps();
@@ -602,11 +614,13 @@ impl Engine {
     /// Any of the engine's read-outs as JSON the same way (`client::refs::json`): sentences come
     /// with their segments.
     pub fn json<T: Serialize>(&self, f: impl FnOnce(&Engine) -> T) -> String {
+        let _here = self.state.here();
         refs::json(&self.state, || f(self))
     }
 
     /// A kept report by id, as JSON (`null` when there is none).
     pub fn report_json(&self, id: u32) -> String {
+        let _here = self.state.here();
         #[derive(Serialize)]
         struct ReportView<'a> {
             #[serde(flatten)]
@@ -629,6 +643,7 @@ impl Engine {
     /// reload, or once the replay is dropped (`GameState::reports` keeps the latest few), the web
     /// still shows it under “the record is gone”.
     pub fn report_diagnosis_json(&self, id: u32) -> String {
+        let _here = self.state.here();
         refs::json(&self.state, || self.report_diagnosis(id))
     }
 
@@ -643,6 +658,7 @@ impl Engine {
 
     /// The glossary as JSON.
     pub fn glossary_json(&self) -> String {
+        let _here = self.state.here();
         self.json(|e| e.glossary())
     }
 
@@ -700,11 +716,13 @@ impl Engine {
 
     /// Whether a command would be accepted now ([`Engine::dry_run`]'s `ok`, without the forecast).
     pub fn accepts(&self, cmd: &Command) -> bool {
+        let _here = self.state.here();
         outlook::accepts(&self.state, cmd)
     }
 
     /// Apply a command to a copy and say what changes, including the next 12 hours of tides.
     pub fn dry_run(&mut self, cmd: &Command) -> DryRun {
+        let _here = self.state.here();
         let before_tide = self.tide().to_vec();
         match outlook::dry_run(&self.state, &before_tide, cmd) {
             Err(e) => DryRun {
@@ -731,12 +749,14 @@ impl Engine {
     /// 只数试运行以后来潮失守几次（`outlook::lost_below`），数到 `below` 就停：机器人比候选命令
     /// 时用，和 `dry_run(cmd)` 的 `ok`、`tide_after` 里数出来的一样。
     pub fn dry_run_lost(&mut self, cmd: &Command, below: usize) -> Option<usize> {
+        let _here = self.state.here();
         // As `dry_run` does: the tide in force now is computed (and cached) first.
         let _ = self.tide();
         outlook::lost_below(&self.state, cmd, below)
     }
 
     pub fn dry_run_json(&mut self, json: &str) -> String {
+        let _here = self.state.here();
         let _ = self.tide();
         let r = match serde_json::from_str::<Command>(json) {
             Ok(cmd) => crate::l10n::with_refs(|| self.dry_run(&cmd)),
@@ -755,6 +775,7 @@ impl Engine {
 
     /// Every candidate for a tile's garrison with the next surge fought out in advance.
     pub fn garrison_options(&self, tile: u16) -> Vec<GarrisonOption> {
+        let _here = self.state.here();
         let cy = &self.state.cycle;
         let current = cy.garrison_on(tile);
         preview::garrison(&self.state, tile)
@@ -812,10 +833,12 @@ impl Engine {
 
     /// Full logged report of the next surge on `tile` with `op` (None = current setup).
     pub fn preview_surge(&self, tile: u16, op: Option<Option<u32>>) -> Option<BattleReport> {
+        let _here = self.state.here();
         field::surge(&self.state, tile, op, true).map(|(r, _)| r)
     }
 
     pub fn report(&self, id: u32) -> Option<&BattleReport> {
+        let _here = self.state.here();
         self.state
             .reports
             .iter()
@@ -825,6 +848,7 @@ impl Engine {
 
     /// Replay a fight from a squad's running or last trip with the full cause-chain log.
     pub fn trip_battle(&self, squad: u32, tile: u16) -> Option<BattleReport> {
+        let _here = self.state.here();
         crate::mech::routes::replay(&self.state, squad, tile)
     }
 
@@ -832,6 +856,7 @@ impl Engine {
     /// filled-in route, each tile of the first trip, whether it closes, whether it would wait at
     /// home first, what other squads hold, and for a standing route the laps run ahead.
     pub fn preview_sortie(&self, squad: u32, anchors: &[u16], repeat: bool) -> SortiePreview {
+        let _here = self.state.here();
         let f = preview::sortie(&self.state, squad, anchors, repeat);
         let cy = &self.state.cycle;
         let locks = f

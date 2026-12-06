@@ -38,6 +38,7 @@ impl Engine {
 
     /// 执行一条调试命令。局面从此标成调试局（直接打一仗除外：它不动局面）；没做成时局面不动。
     pub fn debug(&mut self, cmd: &DebugCmd) -> Result<DebugOut, String> {
+        let _here = self.state.here();
         let (next, out) = crate::mech::debug::debugged(&self.state, cmd)?;
         if let Some(s) = next {
             self.state = s;
@@ -47,6 +48,7 @@ impl Engine {
 
     /// 调试命令的 JSON 入口：`{"ok": true, "report": …}` 或 `{"ok": false, "error": "…"}`。
     pub fn debug_json(&mut self, json: &str) -> String {
+        let _here = self.state.here();
         let r = serde_json::from_str::<DebugCmd>(json)
             .map_err(|e| t!("err.debug.bad", err = e))
             .and_then(|c| self.debug(&c));
@@ -67,11 +69,13 @@ impl Engine {
 
     /// 现在的局面写成场景文件（尽量还原，见 `mech::scene::export`）。
     pub fn export_scene(&self) -> String {
+        let _here = self.state.here();
         scene::export(&self.state).to_json()
     }
 
     /// 是不是调试局（从场景搭的，或用过调试命令）。
     pub fn is_debug(&self) -> bool {
+        let _here = self.state.here();
         self.state.debug
     }
 }

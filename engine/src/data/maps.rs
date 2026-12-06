@@ -140,6 +140,10 @@ pub struct MapDistrictDef {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MapDef {
     pub id: String,
+    /// 这张图自己的棋盘（#245）。不写就用 `balance.json` 的那块。这张图里写的格子标签
+    /// （`"H7"`）按它换成下标（载入时在它里面读，`super::parse_maps`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board: Option<super::board::Board>,
     /// Width and height.
     pub size: [i32; 2],
     /// One string per row, one legend letter per tile.
@@ -467,6 +471,11 @@ pub fn goal_key(map: &str, entry: &str) -> String {
 }
 
 impl MapDef {
+    /// 这张图的棋盘：自己写的，或 `balance.json` 的。
+    pub fn board(&self) -> super::board::Board {
+        self.board.unwrap_or_else(|| *super::board::default_board())
+    }
+
     /// The board column and row of the map's top-left tile: the map sits in the middle.
     pub fn origin(&self) -> (i32, i32) {
         let b = super::board();
@@ -503,7 +512,8 @@ impl MapDef {
     pub fn check(&self, c: &super::Content) -> Vec<String> {
         let ctx = format!("maps.json {}", self.id);
         let mut errs = self.pace.check(&ctx);
-        let b = super::board();
+        let b = self.board();
+        errs.extend(b.check().into_iter().map(|e| format!("{ctx}: {e}")));
         if self.size[0] < 1 || self.size[1] < 1 || self.size[0] > b.w || self.size[1] > b.h {
             errs.push(format!("{ctx}: size must fit the board"));
         }

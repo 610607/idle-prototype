@@ -286,6 +286,7 @@ fn is_research(cmd: &Command) -> bool {
 
 /// Run a command for the player; the no-research control group cannot research at all.
 pub fn run(e: &mut Engine, cmd: &Command, opts: &Options) -> Result<(), String> {
+    let _here = e.state.here();
     if !opts.research && is_research(cmd) {
         return Err(t!("cli.no_research"));
     }
@@ -435,6 +436,7 @@ pub fn clock_text(secs: i64) -> String {
 
 /// Hours into the cycle; 0 between cycles.
 pub fn hour(e: &Engine, v: &View) -> i64 {
+    let _here = e.state.here();
     if v.phase != Phase::Active {
         return 0;
     }
@@ -459,6 +461,7 @@ pub fn new_map_game(seed: u64, map: &str) -> Result<Engine, String> {
 /// The commands `new_game` sends to a fresh `Engine::new(seed, T0, DEVICE)`; a play session runs
 /// them with the trace on so they land in its journal.
 pub fn setup(e: &mut Engine) {
+    let _here = e.state.here();
     e.command(&Command::ChooseMap { index: 0 }).unwrap();
     for r in ["auto_claim", "auto_recruit", "auto_counter"] {
         e.command(&Command::SetRule {
@@ -471,6 +474,7 @@ pub fn setup(e: &mut Engine) {
 
 /// Finished 见习任务 are free; both players claim them automatically.
 pub fn claim_tasks(e: &mut Engine) -> Vec<String> {
+    let _here = e.state.here();
     let done: Vec<(String, String)> = e
         .view()
         .tasks
@@ -1527,6 +1531,7 @@ fn between(state: &GameState, v: &View, since: i64) -> String {
 }
 
 pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
+    let _here = e.state.here();
     let v = e.view();
     let mut o = String::new();
     if v.debug {
@@ -2870,6 +2875,7 @@ fn marks_suffix(marks: Option<&Vec<crate::client::routine::MarkView>>) -> String
 /// 总部 page (organisation, rules, special operatives, sealed items, past cycles), the 知识库
 /// and the command reference.
 pub fn info(e: &mut Engine) -> String {
+    let _here = e.state.here();
     let v = e.view();
     let mut o = String::new();
     line(&mut o, t!("cli.info.ops"));
@@ -3262,6 +3268,7 @@ fn codex_lines(o: &mut String, e: &Engine, g: &crate::client::glossary::Glossary
 
 /// 查一个词条（id、去掉前缀的 id 或名字）；不给词或查不到时列出全部词条的 id 和名字。
 pub fn term(e: &mut Engine, q: &str) -> String {
+    let _here = e.state.here();
     let g = e.glossary();
     let mut o = String::new();
     let q = q.trim();
@@ -3387,6 +3394,7 @@ pub fn term(e: &mut Engine, q: &str) -> String {
 /// `term … --json`：查到的词条卡（跨种类重名时几张都给），每张带它的引用；卡里的句子按引用契约
 /// 分段（docs/ref-contract.md）。查不到时是空数组。
 pub fn term_json(e: &mut Engine, q: &str) -> String {
+    let _here = e.state.here();
     let q = q.trim().to_string();
     e.json(|e| {
         let g = e.glossary();
@@ -3949,6 +3957,7 @@ fn labels(tiles: &[u16]) -> String {
 }
 
 pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
+    let _here = e.state.here();
     let v = e.view();
     let routine = e.routine();
     let supplied = crate::mech::routine::supplied(&e.state);
@@ -4780,6 +4789,7 @@ fn layout_items(e: &mut Engine, v: &View, m: &mut Vec<Item>) {
 }
 
 pub fn menu_text(e: &mut Engine, items: &[Item]) -> String {
+    let _here = e.state.here();
     let v = e.view();
     let sq = v.squads.first().map(|s| s.id).unwrap_or(1);
     let mut o = String::new();
@@ -4815,6 +4825,7 @@ pub fn menu_text(e: &mut Engine, items: &[Item]) -> String {
 
 /// One line of results for logs and comparisons (ASCII keys, content names as they are).
 pub fn summary(e: &mut Engine) -> String {
+    let _here = e.state.here();
     let v = e.view();
     let st = e.state.cycle.stats.clone();
     let lit = v.research.codex.iter().filter(|c| c.seen).count();

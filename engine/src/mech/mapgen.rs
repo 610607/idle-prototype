@@ -305,6 +305,15 @@ pub fn paint(rng: &mut Rng, districts: &mut [District], zones: &[Vec<u16>]) {
 /// Pick enemy ids for one wave on a tile.
 fn roll_wave(rng: &mut Rng, terrain: &str, r: i32, favored: Tag, count: usize) -> Vec<String> {
     let c = content();
+    // 比内容写到的环还远的格子（更大的图，#245）按写到的最远一环挑，和按环的表超出用最后一档一样。
+    let top = c
+        .enemies
+        .values()
+        .filter(|e| e.terrain == terrain)
+        .map(|e| e.rings[1])
+        .max()
+        .unwrap_or(r);
+    let r = r.min(top);
     let pool: Vec<&crate::data::EnemyDef> = c
         .enemies
         .values()
@@ -399,7 +408,9 @@ pub fn generate(seed: u64, modifier: &str) -> GeneratedMap {
             }
             Terrain::Barrier => {}
             Terrain::City | Terrain::Special | Terrain::Rift => {
-                t.warden = b.start_warden_by_ring[r as usize];
+                // 比表长的图（#245）：超出的环按最后一档，和别的按环的表一样。
+                let table = &b.start_warden_by_ring;
+                t.warden = table.get(r as usize).or(table.last()).copied().unwrap_or(0);
                 t.danger_bp = danger_rng.range(danger_lo, danger_hi);
                 if t.terrain == Terrain::City {
                     t.natives =

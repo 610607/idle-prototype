@@ -2543,6 +2543,7 @@ pub fn build(
 ) -> View {
     use crate::data::unlocks::System;
     use crate::mech::unlocks;
+    let _here = state.here();
     let c = content();
     let b = balance();
     let cy = &state.cycle;

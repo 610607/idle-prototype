@@ -7,6 +7,7 @@ use crate::mech::registry::{AFTER_COMMAND, COMMANDS};
 use crate::mech::state::GameState;
 
 pub fn apply(state: &mut GameState, cmd: &Command) -> Result<(), String> {
+    let _here = state.here();
     state.command_shortfall = None;
     crate::mech::unlocks::available(state, cmd)?;
     let r = COMMANDS
