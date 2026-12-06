@@ -1786,6 +1786,12 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
             ),
             None => line(&mut o, t!("cli.board.goal", text = g.text)),
         }
+        if let Some(w) = &g.why {
+            line(&mut o, t!("cli.board.goal_why", text = w.text));
+            if let Some(f) = &w.fix {
+                line(&mut o, t!("cli.board.goal_fix", text = f));
+            }
+        }
     }
     // A fast map counts per minute and leaves out what it has none of; a random map keeps the
     // old hourly line.

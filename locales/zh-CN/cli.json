@@ -498,6 +498,8 @@
   "cli.board.hint": "[提示] {text}",
   "cli.board.goal": "[目标] {text}",
   "cli.board.goal_stalled": "[目标] {text}（看 {tile}）",
+  "cli.board.goal_why": "  还没拿下：{text}",
+  "cli.board.goal_fix": "  出路：{text}",
   "cli.board.res_min": "资源：{list}",
   "cli.board.res_item": "{name}{n}（每分钟 +{rate}）",
   "cli.board.res_aside_min": "{name}：{n}（每分钟 +{rate}）",

@@ -52,7 +52,7 @@
     { "id": "district", "gates": ["district"], "when": "never" },
     { "id": "customize", "gates": ["customize"], "when": "never" },
     { "id": "priority", "gates": ["priority"], "when": "never" },
-    { "id": "lamp", "gates": ["build"], "facilities": ["streetlamp"], "when": "never" },
+    { "id": "lamp", "gates": [], "facilities": ["streetlamp"], "when": "never" },
     {
       "id": "garrison",
       "gates": ["garrison"],

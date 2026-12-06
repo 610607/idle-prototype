@@ -343,3 +343,33 @@ fn the_first_sitting_plays_through() {
         );
     }
 }
+
+/// 打不过目标格时，目标那一行带上为什么（战报诊断）和出路；换好站位打下来以后就不再挂着。
+#[test]
+fn the_goal_says_why_it_was_not_taken() {
+    let mut e = hearth(0);
+    first_two(&mut e);
+    let g = e.view().goal.unwrap();
+    assert_eq!(g.tile, Some(at("H7")));
+    assert!(g.why.is_none(), "还没去打");
+    sortie(&mut e, at("H7"));
+    let why = e
+        .view()
+        .goal
+        .unwrap()
+        .why
+        .expect("H7 没打下来，目标该说为什么");
+    assert!(why.text.contains("H7"), "{}", why.text);
+    assert!(why.fix.is_some(), "{}", why.text);
+    let board = idle_engine::client::textui::board(&mut e, 0, &Default::default());
+    assert!(
+        board.contains(&idle_engine::l10n::plain(&why.text)),
+        "文字版也要看得到：{board}"
+    );
+    rest(&mut e);
+    assert!(rearrange_to_win(&mut e, at("H7")));
+    sortie(&mut e, at("H7"));
+    let g = e.view().goal.unwrap();
+    assert_ne!(g.tile, Some(at("H7")), "H7 打下来了，目标往下走");
+    assert!(g.why.is_none());
+}
