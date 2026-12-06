@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 54;
+pub const SAVE_VERSION: u32 = 55;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1219,6 +1219,10 @@ pub struct GameState {
     /// Never saved; `None` costs nothing.
     #[serde(skip)]
     pub trace: Option<Vec<Trace>>,
+    /// 另一张大地图（`mech::worlds`）：家之外同时在推进的那张（第二期的远征）。家就是上面
+    /// `time`、`rng`、`cycle`、`events` 这一份。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away: Option<Box<crate::mech::worlds::World>>,
 }
 
 /// One measured outcome (see `GameState::trace`).
@@ -1331,6 +1335,8 @@ impl GameState {
             command_shortfall: self.command_shortfall.clone(),
             tide_log: self.tide_log.as_ref().map(|_| Vec::new()),
             trace: self.trace.as_ref().map(|_| Vec::new()),
+            // 试算只看家这张图：另一张图不跟着推进，也不用复制。
+            away: None,
         }
     }
 

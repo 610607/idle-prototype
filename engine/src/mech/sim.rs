@@ -122,6 +122,7 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
         command_shortfall: None,
         tide_log: None,
         trace: None,
+        away: None,
     }
 }
 
@@ -551,6 +552,13 @@ impl Timeline for GameState {
 /// `cap` seconds are played out in full. The rest passes without simulation, keeping
 /// both the phase of periodic rules and the remaining delay of pending deadlines.
 pub fn advance(state: &mut GameState, target: i64) {
+    advance_one(state, target);
+    // 另一张大地图各推各的（`mech::worlds`）：两张图推进时互不读写，先后不影响结果。
+    crate::mech::worlds::with_away(state, |away| advance_one(away, target));
+}
+
+/// 推进正在推进的这一张图。
+fn advance_one(state: &mut GameState, target: i64) {
     let _here = state.here();
     let cap = state
         .cycle
