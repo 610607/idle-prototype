@@ -159,7 +159,7 @@ export function shows(view: View, sys: UnlockSystem): boolean {
   return !view.locked?.includes(sys);
 }
 
-/** A fast map (the tutorial): an hour of output comes in well under an hour, so rates read per minute. */
+/** A fast map (home): an hour of output comes in well under an hour, so rates read per minute. */
 export function fastPace(view: View): boolean {
   return !!view.pace && 3600 / Math.max(1, view.pace.output_mult) < 3600;
 }
@@ -307,7 +307,7 @@ const DELTA_GATES: [RegExp, (v: View) => boolean][] = [
   [templateRe('delta.alerts'), (v) => !!v.threat],
   [templateRe('delta.self_sufficient'), (v) => !!v.threat],
   [templateRe('delta.power'), (v) => !!v.power],
-  // A fixed map's districts do not build up talent (the tutorial): its row would only mislead.
+  // A fixed map's districts do not build up talent (home): its row would only mislead.
   [templateRe('delta.talent'), (v) => !v.pace],
 ];
 

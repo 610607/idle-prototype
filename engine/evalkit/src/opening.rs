@@ -5,7 +5,7 @@
 //! `think` stands for the player: 1 is a bot that acts the moment something can be done; a few
 //! seconds is a careful human who reads the board before each move.
 //!
-//! The **standard walkthrough** (标准走法, `engine/eval/tutorial_walk.json`) is one such game written
+//! The **standard walkthrough** (标准走法, `engine/eval/opening_walk.json`) is one such game written
 //! down: the accepted commands with their moments and the window each milestone must land in.
 //! [`replay_standard`] plays it back on the current game; a test does so in `cargo test`, so a
 //! change of numbers that breaks chapter one fails with the command or milestone that broke.
@@ -1321,9 +1321,9 @@ fn ch_line(w: &Walk, ch: &str) -> String {
 // ---------------------------------------------------------------------------
 // The standard walkthrough (标准走法)
 
-/// `engine/eval/tutorial_walk.json`.
+/// `engine/eval/opening_walk.json`.
 pub fn standard_path() -> String {
-    crate::data("tutorial_walk.json")
+    crate::data("opening_walk.json")
 }
 
 /// The standard walkthrough of chapter one: a recorded bot game, replayed in `cargo test`.
@@ -1331,7 +1331,7 @@ pub fn standard_path() -> String {
 pub struct Standard {
     #[serde(rename = "_doc")]
     pub doc: String,
-    /// The game: `Engine::new_map(seed, T0, …, "tutorial")`.
+    /// The game: `Engine::new_map(seed, T0, …, "home")`.
     pub seed: u64,
     /// The recording looked at the board every `think` seconds; the replay advances the clock
     /// on the same grid (squads that are idle start when the clock is advanced, so the grid is
@@ -1612,23 +1612,18 @@ const STANDARD_DOC: &str = "Standard walkthrough of tutorial chapter one (docs/b
 mod tests {
     use super::*;
 
-    /// 家开局（#263）照教学关的四章走：同一种子、同一走法，每一拍落在同一秒、下同样多的命令；
-    /// 外面一圈到打下核心才露出来，家里不能收束。
+    /// 家开局（#263；旧教学关 #287 退役后四章直接写在家里）：走法走到打下核心，外面一圈露出来，
+    /// 家不收束。
     #[test]
-    fn the_home_opening_walks_like_the_tutorial() {
+    fn the_home_opening_walks_to_the_heart() {
         let start = idle_engine::data::start::start();
-        let (a, _) = play_on(&start.tutorial_map, 0, 1, 1800);
         let (b, e) = play_on(&start.home_map, 0, 1, 1800);
         assert!(b.at.contains_key(END), "{b:?}");
-        assert_eq!(a.at, b.at);
-        assert_eq!(a.commands, b.commands);
-        assert_eq!(a.fights, b.fights);
         assert!(e.state.cycle.is_home());
         let ring = parse_label("D4").unwrap();
         assert!(e.state.cycle.tile(ring).revealed(), "打下核心，外圈露出来");
         let mut e = e;
         assert!(e.command(&Command::Collapse).is_err(), "家不收束");
-        assert!(e.command(&Command::LeaveMap).is_err(), "家不离开");
     }
 
     /// The walkthrough reaches the gate win, in order, within bounds; the lone vanguard cannot
@@ -1750,10 +1745,10 @@ mod tests {
         );
     }
 
-    /// The standard walkthrough (`engine/eval/tutorial_walk.json`) still plays chapter one to
+    /// The standard walkthrough (`engine/eval/opening_walk.json`) still plays chapter one to
     /// the end, every milestone inside its window. When this fails after a change of chapter
     /// one's numbers: look at what broke; if the change is on purpose, re-record with
-    /// `cargo run --release --example eval -- tutorial --record` and move the windows by hand.
+    /// `cargo run --release --example eval -- opening --record` and move the windows by hand.
     #[test]
     fn standard_walkthrough_still_finishes_chapter_one() {
         let s = load_standard();
@@ -1762,7 +1757,7 @@ mod tests {
             bad.is_empty(),
             "the standard walkthrough of chapter one ({}) no longer plays through:\n  {}\n\
              If chapter one changed on purpose, re-record it with \
-             `cargo run --release --example eval -- tutorial --record` and check the windows.",
+             `cargo run --release --example eval -- opening --record` and check the windows.",
             standard_path(),
             bad.join("\n  ")
         );

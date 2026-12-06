@@ -13,15 +13,15 @@ use crate::txt;
 
 /// The script state a cycle on `map` starts with (none when the map has no script).
 pub fn start(map: &MapDef) -> Option<Script> {
-    (!map.script.is_empty() || map.ending.is_some()).then(Script::default)
+    (!map.script.is_empty()).then(Script::default)
 }
 
 fn map_of(state: &GameState) -> Option<&'static MapDef> {
     content().map(state.cycle.map.as_deref()?)
 }
 
-/// The fixed map's goal tiles: those its script and ending wait to see won (the tutorial's gate,
-/// the nest), in script order then the ending's. None on a random map.
+/// The fixed map's goal tiles: those its script waits to see won (the gate, the nest), in script
+/// order. None on a random map.
 pub fn goal_tiles(state: &GameState) -> Vec<u16> {
     use crate::data::condition::{Qty, Reading};
     let Some(m) = map_of(state) else {
@@ -30,7 +30,6 @@ pub fn goal_tiles(state: &GameState) -> Vec<u16> {
     m.script
         .iter()
         .map(|x| &x.when)
-        .chain(m.ending.as_ref().map(|x| &x.when))
         .flat_map(|c| c.walk())
         .filter_map(|c| match c {
             Condition::Read(Reading {
@@ -76,43 +75,6 @@ pub fn refresh(state: &mut GameState) {
         // What it gave may open unlocks (a clinic opens healing).
         crate::mech::unlocks::refresh(state);
     }
-    end(state, map);
-}
-
-/// The map's ending: once its condition holds, the chapter is over (said once) and the
-/// organisation keeps the record for good.
-fn end(state: &mut GameState, map: &MapDef) {
-    let Some(end) = &map.ending else { return };
-    if state.cycle.script.as_ref().unwrap().ended.is_some() || !met(state, &end.when) {
-        return;
-    }
-    let now = state.time;
-    state.cycle.script.as_mut().unwrap().ended = Some(now);
-    state.event(
-        EventKind::Hint,
-        crate::l10n::Text::new(&format!("event.ending.{}", map.id)),
-        None,
-        None,
-        None,
-    );
-    if state.org.records.insert(end.record.clone()) {
-        state.event(
-            EventKind::Unlock,
-            txt!(
-                "event.record",
-                did = crate::l10n::Text::new(&format!("record.{}.did", end.record)),
-                got = crate::l10n::Text::new(&format!("record.{}.got", end.record))
-            ),
-            None,
-            None,
-            None,
-        );
-    }
-}
-
-/// When this cycle's fixed map reached its ending (none: not yet, or no such map).
-pub fn ended(state: &GameState) -> Option<i64> {
-    state.cycle.script.as_ref()?.ended
 }
 
 fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
@@ -202,7 +164,7 @@ fn fire(state: &mut GameState, map: &MapDef, e: &ScriptEntry) {
     if e.hint {
         s.hint = Some(e.id.clone());
         s.hint_at = now;
-        let key = hint_key(e.text_map(&map.id), &e.id);
+        let key = hint_key(&map.id, &e.id);
         state.event(
             EventKind::Hint,
             crate::l10n::Text::new(&key),
@@ -264,13 +226,9 @@ pub struct Goal {
     pub stalled: bool,
 }
 
-/// The current goal of a fixed map's script (none on a random map, once the map has ended, or when
-/// no goal is open).
+/// The current goal of a fixed map's script (none on a random map, or when no goal is open).
 pub fn goal(state: &GameState) -> Option<Goal> {
     let s = state.cycle.script.as_ref()?;
-    if s.ended.is_some() {
-        return None;
-    }
     let map = map_of(state)?;
     let at = |id: &str| {
         s.fired
@@ -297,7 +255,7 @@ pub fn goal(state: &GameState) -> Option<Goal> {
             .unwrap_or_else(|| crate::data::balance().goal_stall_secs);
         return Some(Goal {
             entry: e.id.clone(),
-            key: crate::data::maps::goal_key(e.text_map(&map.id), &e.id),
+            key: crate::data::maps::goal_key(&map.id, &e.id),
             tile: g.tile,
             since: open,
             stalled: state.time - open >= stall,
@@ -311,12 +269,7 @@ pub fn current_hint(state: &GameState) -> Option<(String, i64)> {
     let s = state.cycle.script.as_ref()?;
     let map = map_of(state)?;
     let id = s.hint.as_ref()?;
-    let of = map
-        .script
-        .iter()
-        .find(|e| &e.id == id)
-        .map_or(map.id.as_str(), |e| e.text_map(&map.id));
-    Some((hint_key(of, id), s.hint_at))
+    Some((hint_key(&map.id, id), s.hint_at))
 }
 
 /// The next moment strictly after `t` a scripted 来潮 is due (`Gift::tide`).

@@ -119,7 +119,7 @@ pub fn record(persona: Persona, hours: i64) -> TraceFile {
 /// Name of the home opening trace (`trace-opening.json`; it replaced the old tutorial's trace,
 /// #287).
 pub const OPENING: &str = "opening";
-/// The opening trace pins the standard walkthrough bot (`crate::tutorial`, 1 s of thinking) on
+/// The opening trace pins the standard walkthrough bot (`crate::opening`, 1 s of thinking) on
 /// the home map every `TUTORIAL_STEP` seconds for `TUTORIAL_STEPS` steps: chapter one, the fixed map, the
 /// unlocks and the advance order, none of which a random-map trace touches.
 pub const TUTORIAL_STEP: i64 = 5;
@@ -131,7 +131,7 @@ pub const TUTORIAL_STEPS: i64 = 14;
 pub fn record_opening() -> TraceFile {
     let trace = (0..=TUTORIAL_STEPS)
         .map(|h| {
-            let (_, mut e) = crate::tutorial::play_at(SEED, 1, h * TUTORIAL_STEP, T0);
+            let (_, mut e) = crate::opening::play_at(SEED, 1, h * TUTORIAL_STEP, T0);
             let (mut seen, mut text) = (0, String::new());
             let n = drain_events(&e, &mut seen, &mut text);
             Hour {

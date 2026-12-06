@@ -185,22 +185,6 @@ pub struct Registry {
     #[serde(default)]
     pub ungated_facilities: Vec<String>,
     pub profiles: BTreeMap<String, Profile>,
-    /// The organisation's 规章和档案 (`Org::records`): what was done once and what it opened for
-    /// every later run, in the order they are shown.
-    #[serde(default)]
-    pub records: Vec<RecordDef>,
-}
-
-/// One entry of the 规章和档案 page: done once (a map's ending records it), kept by the
-/// organisation for good. Texts in `locales/<lang>/content.json`: `record.<id>.did` (what was
-/// done), `record.<id>.got` (what it opened).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct RecordDef {
-    pub id: String,
-    #[serde(skip)]
-    pub did: String,
-    #[serde(skip)]
-    pub got: String,
 }
 
 impl Registry {
@@ -222,9 +206,6 @@ impl Registry {
     }
     pub fn profile(&self, id: &str) -> Option<&Profile> {
         self.profiles.get(id)
-    }
-    pub fn record(&self, id: &str) -> Option<&RecordDef> {
-        self.records.iter().find(|r| r.id == id)
     }
 
     /// Problems with the registry against the rest of the content.
@@ -277,11 +258,6 @@ impl Registry {
             }
             if f != HOUSING && !facility_ok(f) {
                 errs.push(format!("unlocks: unknown facility {f}"));
-            }
-        }
-        for (k, r) in self.records.iter().enumerate() {
-            if self.records[..k].iter().any(|x| x.id == r.id) {
-                errs.push(format!("record {}: duplicate id", r.id));
             }
         }
         let mut seen = std::collections::BTreeSet::new();

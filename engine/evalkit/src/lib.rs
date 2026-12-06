@@ -15,6 +15,7 @@ pub mod dist;
 pub mod game;
 pub mod golden;
 pub mod model;
+pub mod opening;
 pub mod payoff;
 pub mod power;
 pub mod price;
@@ -30,7 +31,6 @@ pub mod stats;
 pub mod strength;
 pub mod subject;
 pub mod synergy;
-pub mod tutorial;
 pub mod variant;
 
 /// `engine/`, the workspace root.

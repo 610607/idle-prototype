@@ -455,13 +455,15 @@ L1 实战（`calibrate field greedy`，机器人第 6/12/24/48 小时的真实�
 
 ## 教学关
 
+> 2026-12-06 起旧教学关退役（#287，备份见 [archive/tutorial.md](archive/tutorial.md)）：它的四章搬进家地图开局（`home`），下面写到“教学关”的地方指家开局的前四章；收束、离开地图、档案页都删了。
+
 阶段 3 S8 起，教学关第一章（`--map tutorial`，节奏按秒）进了评估的正常流程。
 
 **走法机器人**（`evalkit/src/tutorial.rs`）：一个看局面的小机器人，每 `think` 秒看一眼，能做的都做：按固定的偏好顺序打格子、占格（钱够就占）、收下送来的人、成立部门、开自动治疗、治伤（低于三分之二血、药够治满或至少治三分之一才点）、有人手就多建一座废材站、单次出击（门能一趟打过去就打门，否则按偏好顺序打下一格，远处的格子路上由引擎补），第二章按提示定一条路过诊所的循环出击路线，拿到装备以后召回。`think` 1 是一看到就做的玩家，5～8 秒是先读一遍再动手的玩家。它量出各里程碑的秒数（`tutorial.secs.<里程碑>`：`first_win`、`first_claim`、`scrapyard`、`clinic`、`low_hp`、`first_heal`、`first_short`、`dispatch_office`、`office_founded`、`route_set`、`residents`、`striker`、`striker_hired`、`gate_stop`、`gate_won`）、用了几条命令（`tutorial.commands`）、两次操作之间最长隔了几秒（`tutorial.longest_idle`，三章合计，只观察；按章的是 `tutorial.ch1.idle`、`tutorial.ch2.idle`、`tutorial.ch3.idle`，见下面“每章的闲置门槛”；都是玩家无事可做的最长一段，真人读字的时间没算进去）、第几仗之前第一次因为血量不够停下（`tutorial.first_short`，时刻是 `tutorial.secs.first_short`）。
 
 ```bash
-cargo run --profile fast --example eval -- tutorial [--think 1] [--seeds 4]       # 每个种子一列，看各里程碑
-WALK_LOG=0 cargo run --profile fast --example eval -- tutorial --seeds 1          # 种子 0 的命令、事件和终局局面
+cargo run --profile fast --example eval -- opening [--think 1] [--seeds 4]        # 每个种子一列，看各里程碑
+WALK_LOG=0 cargo run --profile fast --example eval -- opening --seeds 1           # 种子 0 的命令、事件和终局局面
 cargo run --profile fast --example eval -- run greedy --start home [--think 1] --seeds 8 --hours 72 --out /tmp/hg.json
 cargo run --profile fast --example eval -- review /tmp/hg.json                    # 对照 goals.json 的 tutorial_chapter1～4 和基线 home+greedy
 ```
@@ -474,11 +476,11 @@ cargo run --profile fast --example eval -- review /tmp/hg.json                  
 
 **盲区**：普通开局里 `leave_map` 没人用（随机地图没有章末），`heal`、`found_department`、`set_med_line` 也几乎只在教学关有意义；`--start tutorial` 的跑法里这几条都有人用，看 `commands.never` 要看这种跑法的结果。召回（`recall`）只有两处有人用：走法机器人在第二章的“路过诊所”循环路线完成任务以后召回小队、回到一趟一趟地打；飞地机器人等反击等满 24 次行动、放弃一处飞地时召回那支小队（随机地图上不一定每局都碰上）。
 
-**标准走法**（`engine/eval/tutorial_walk.json`）：走法机器人在种子 0、`think` 5 下打的一局，记下每条被接受的命令和时刻，外加每个里程碑的窗口（`windows`，开局后的秒数，闭区间）。`cargo test` 的 `standard_walkthrough_still_finishes_chapter_one` 按同样的步长重放：哪条命令被拒绝（写明第几条、第几秒、什么命令、引擎的理由）、到 `end` 还没打下门、哪个里程碑落在窗口外，都会失败。改了第一章的数（`maps.json` 的教学关、`unlocks.json` 的教学关配置、敌人、节奏）以后这个测试不过，说明标准走法走不通了：先看是不是有意的；有意的就重录。
+**标准走法**（`engine/eval/opening_walk.json`）：走法机器人在种子 0、`think` 5 下打的一局，记下每条被接受的命令和时刻，外加每个里程碑的窗口（`windows`，开局后的秒数，闭区间）。`cargo test` 的 `standard_walkthrough_still_finishes_chapter_one` 按同样的步长重放：哪条命令被拒绝（写明第几条、第几秒、什么命令、引擎的理由）、到 `end` 还没打下门、哪个里程碑落在窗口外，都会失败。改了第一章的数（`maps.json` 的教学关、`unlocks.json` 的教学关配置、敌人、节奏）以后这个测试不过，说明标准走法走不通了：先看是不是有意的；有意的就重录。
 
 ```bash
-cargo run --profile fast --example eval -- tutorial --check     # 重放，打印每个里程碑现在的时刻、窗口和录制时的时刻
-cargo run --profile fast --example eval -- tutorial --record    # 用机器人重录（保留已有的窗口；新里程碑给“三分之二到一倍半”的窗口）
+cargo run --profile fast --example eval -- opening --check      # 重放，打印每个里程碑现在的时刻、窗口和录制时的时刻
+cargo run --profile fast --example eval -- opening --record     # 用机器人重录（保留已有的窗口；新里程碑给“三分之二到一倍半”的窗口）
 ```
 
 重录不改窗口：窗口是设计意图（“第几秒前后应该到这一步”），要挪就手改 `windows` 并写明原因。重放必须按录制的步长推进时钟，因为闲着的小队在推进时钟那一刻才出发，步长是这局游戏的一部分。

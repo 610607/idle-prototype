@@ -2399,8 +2399,7 @@ fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
 /// `maps.json`：每张图在它自己的棋盘里读（#245），图里写的格子标签按这张图换成下标。
 fn parse_maps() -> Vec<maps::MapDef> {
     let all: Vec<serde_json::Value> = parse("maps.json");
-    let mut maps: Vec<maps::MapDef> = all
-        .into_iter()
+    all.into_iter()
         .map(|v| {
             let b = match v.get("board") {
                 Some(b) => serde_json::from_value(b.clone())
@@ -2410,35 +2409,7 @@ fn parse_maps() -> Vec<maps::MapDef> {
             board::on(b, || serde_json::from_value(v))
                 .unwrap_or_else(|e| panic!("content/maps.json: {e}"))
         })
-        .collect();
-    // 照别的图的编排走（`MapDef::follows`）：抄来源图的条目（文字记在来源图下），同 id 的换成
-    // 自己写的，其余自己的接在后面。来源图本身不能再 follows（只抄一层）。
-    for k in 0..maps.len() {
-        let Some(from) = maps[k].follows.clone() else {
-            continue;
-        };
-        let Some(src) = maps.iter().find(|m| m.id == from && m.follows.is_none()) else {
-            continue; // `MapDef::check` 报
-        };
-        let mut script: Vec<maps::ScriptEntry> = src
-            .script
-            .iter()
-            .map(|e| {
-                let mut e = e.clone();
-                e.text_of = Some(from.clone());
-                e
-            })
-            .collect();
-        let own = std::mem::take(&mut maps[k].script);
-        for e in own {
-            match script.iter_mut().find(|x| x.id == e.id) {
-                Some(x) => *x = e,
-                None => script.push(e),
-            }
-        }
-        maps[k].script = script;
-    }
-    maps
+        .collect()
 }
 
 /// Game version fingerprint for play sessions (docs/eval-interface.md, manifest `build`): FNV-1a
@@ -2698,11 +2669,6 @@ pub fn map_conditions(c: &Content) -> impl Iterator<Item = (String, &condition::
         m.script
             .iter()
             .map(move |e| (format!("map {} script {}", m.id, e.id), &e.when))
-            .chain(
-                m.ending
-                    .iter()
-                    .map(move |e| (format!("map {} ending", m.id), &e.when)),
-            )
     });
     let tasks = c
         .tasks
@@ -2898,10 +2864,6 @@ fn localize(c: &mut Content) {
     for u in &mut c.unlocks.unlocks {
         u.name = text("unlock", &u.id, "name");
         u.hint = text("unlock", &u.id, "hint");
-    }
-    for r in &mut c.unlocks.records {
-        r.did = text("record", &r.id, "did");
-        r.got = text("record", &r.id, "got");
     }
     for d in &mut c.departments.departments {
         d.name = text("department", &d.id, "name");

@@ -18,9 +18,9 @@
 //! cargo run --release --example eval -- timeline SEED [persona] [--hours H] [--patch JSON]
 //! cargo run --release --example eval -- payoff SEED [persona] [--hours H] [--patch JSON]   # 爽点时间轴
 //! cargo run --release --example eval -- metrics [RUN.json]      # metric registry (eval/metrics.json)
-//! cargo run --release --example eval -- tutorial [--think S] [--seeds N]   # chapter-one walkthrough, seconds to each milestone
-//! cargo run --release --example eval -- tutorial --check                   # replay the standard walkthrough (eval/tutorial_walk.json)
-//! cargo run --release --example eval -- tutorial --record [--seed N] [--think S]   # re-record it (keeps its windows)
+//! cargo run --release --example eval -- opening [--think S] [--seeds N]    # home opening walkthrough, seconds to each milestone
+//! cargo run --release --example eval -- opening --check                    # replay the standard walkthrough (eval/opening_walk.json)
+//! cargo run --release --example eval -- opening --record [--seed N] [--think S]   # re-record it (keeps its windows)
 //! ```
 //!
 //! Personas: `greedy` (the reference bot: nearest ring first), `explorer` (deepest winnable target
@@ -312,14 +312,14 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        Some("tutorial") => {
-            use evalkit::tutorial;
+        Some("opening") => {
+            use evalkit::opening;
             if args.iter().any(|a| a == "--record") {
-                let s = tutorial::load_standard_or_default();
+                let s = opening::load_standard_or_default();
                 let seed: u64 = arg(&args, "--seed").map_or(s.0, |x| x.parse().unwrap());
                 let think: i64 = arg(&args, "--think").map_or(s.1, |x| x.parse().unwrap());
-                let outside = tutorial::record(seed, think);
-                println!("→ {}", tutorial::standard_path());
+                let outside = opening::record(seed, think);
+                println!("→ {}", opening::standard_path());
                 for o in &outside {
                     println!("outside its window: {o}");
                 }
@@ -330,12 +330,12 @@ fn main() {
             }
             if args.iter().any(|a| a == "--check") {
                 idle_engine::mech::economy::verify_memo();
-                let s = tutorial::load_standard();
-                let bad = tutorial::check_standard(&s);
-                let r = tutorial::replay_standard(&s).ok();
+                let s = opening::load_standard();
+                let bad = opening::check_standard(&s);
+                let r = opening::replay_standard(&s).ok();
                 println!(
                     "standard walkthrough {} · seed {} · think {} s · {} commands",
-                    tutorial::standard_path(),
+                    opening::standard_path(),
                     s.seed,
                     s.think,
                     s.commands.len()
@@ -348,14 +348,14 @@ fn main() {
                         s.recorded.get(k).map_or("-".into(), |t| t.to_string())
                     );
                 }
-                for (ch, max) in tutorial::idle_limits() {
+                for (ch, max) in opening::idle_limits() {
                     let now = r.as_ref().and_then(|r| r.idle.get(ch));
                     println!(
                         "  idle {ch:<11} {:>5}  limit {max}",
                         now.map_or("-".into(), |t| t.to_string())
                     );
                 }
-                for id in tutorial::promising_hints() {
+                for id in opening::promising_hints() {
                     let kept = r.as_ref().is_some_and(|r| {
                         r.promised.contains(&id)
                             && !r
@@ -378,7 +378,7 @@ fn main() {
             }
             let think: i64 = arg(&args, "--think").map_or(1, |s| s.parse().unwrap());
             let seeds: u64 = arg(&args, "--seeds").map_or(4, |s| s.parse().unwrap());
-            tutorial::print(think, seeds);
+            opening::print(think, seeds);
         }
         Some("scorer") => {
             // 打分式打法（evalkit/src/scorer.rs）：`--theta` 是 JSON 或装着 JSON 的文件。

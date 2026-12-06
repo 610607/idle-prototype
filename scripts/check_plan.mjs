@@ -15,12 +15,12 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
 
 // 整套检查的全部步骤，顺序就是 check.sh 跑的顺序。art、pkg、whitespace 很快，每档都跑。
-const ALL = ['art', 'pkg', 'whitespace', 'docs', 'fmt', 'tests', 'golden', 'tutorial', 'wasm', 'tsc', 'audit-coverage', 'audit'];
+const ALL = ['art', 'pkg', 'whitespace', 'docs', 'fmt', 'tests', 'golden', 'opening', 'wasm', 'tsc', 'audit-coverage', 'audit'];
 // docs 一步查全部文档的链接（不到一秒），代码改动挪了文件、文档还指着旧路径也能查出来。
 const ALWAYS = ['art', 'pkg', 'whitespace', 'docs'];
 const GROUPS = {
   engine: ['fmt', 'tests'], // 引擎和评估工具的测试（会顺带编所有 examples）
-  eval: ['tutorial'], // 评估的简单版：教学关评估（几秒）；24 小时参考轨迹（golden）只在整套和本地 CHECK_GAMEPLAY=1 时跑
+  eval: ['opening'], // 评估的简单版：家开局走法评估（几秒）；24 小时参考轨迹（golden）只在整套和本地 CHECK_GAMEPLAY=1 时跑
   wasm: ['wasm'], // 检查用快档的 WebAssembly
   web: ['tsc', 'audit-coverage', 'audit'], // 网页类型检查和巡检快检（用提交里的 WebAssembly）
 };
@@ -186,7 +186,7 @@ function plan(files) {
   const want = new Set([...ALWAYS, ...[...groups].flatMap((g) => GROUPS[g])]);
   if (process.env.CHECK_GAMEPLAY === '1' && groups.has('engine')) {
     want.add('golden');
-    want.add('tutorial');
+    want.add('opening');
     why.set('CHECK_GAMEPLAY=1', 0);
   }
   return { steps: ALL.filter((s) => want.has(s)), full, why, tests: want.has('tests') ? testPlan(files) : null };

@@ -209,6 +209,8 @@ S7 起 `System` 里有四项不管任何命令，只管局面数据里的一块�
 
 ## 收尾和纪录（S7 临时收尾）
 
+> 2026-12-06 起删掉（#287）：地图的 `ending`、档案 `records`、命令 `leave_map` 和章末对话框跟旧教学关一起退役，下面只留作记录；备份见 [archive/tutorial.md](archive/tutorial.md)。
+
 - 固定地图在 `maps.json` 里写 `"ending": {"when": <条件>, "record": "<档案 id>"}`。条件满足时（和编排同一个检查时机）这一章就完了：`Cycle::script.ended` 记下时刻，写事件 `event.ending.<地图>`，组织记下这条档案（`Org::records`，结束本轮、离开都不清）并写 `event.record`。
 - 档案登记在 `unlocks.json` 顶层的 `records`（只有 id，按显示的顺序），文字在 `content.json`：`record.<id>.did`（做到了什么）、`record.<id>.got`（于是有了什么）。局面数据的 `records`：记下的全列出，再列接下来最多两条还没做到的；一条都没记下、又不在固定地图上时整块不写。
 - 命令 `leave_map`（不归任何命令组）：这一章完了才接受，结束这一轮，进入随机地图三选一；之后是全部开放的普通局，成立过的部门照样在。2026-12-02 起离开就是一次结束本轮（`sim::collapse`）：本轮成果折成组织经验，标好的一人带进下一轮，封存的装备留给组织。
