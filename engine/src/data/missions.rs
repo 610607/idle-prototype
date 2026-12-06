@@ -23,7 +23,12 @@ pub struct MissionDef {
     /// 敌人强弱再乘这个万分比（和格子的 `danger_bp` 一样；不写是一万）。
     #[serde(default = "ten_thousand")]
     pub danger_bp: i32,
-    /// 几波敌人，一波一组 id（`enemies.json`）。
+    /// 任务的小地图（`skirmish.json`，#288）：在里面逐格走、接触才打。敌人只写在小地图里，
+    /// 这里不再写 `waves`（载入时按小地图的组填上）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map: Option<String>,
+    /// 几波敌人，一波一组 id（`enemies.json`）。有小地图时由它填，不写。
+    #[serde(default)]
     pub waves: Vec<Vec<String>>,
     /// 小地图的种子：写了就是固定的一张（教学的第一个营救任务），不写按局面的随机数给。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -32,8 +37,8 @@ pub struct MissionDef {
     pub party_max: usize,
     #[serde(default)]
     pub items_max: usize,
-    /// 小地图走几步（每步家过 `small_map_step_secs`）。小地图战斗做好以前，一仗打完就算走了
-    /// 这么多步。
+    /// 大约走几步（任务板上估时用，每步家过 `small_map_step_secs`）。有小地图时实际步数按走的
+    /// 算；没有小地图的任务一仗打完就算走了这么多步。
     pub steps: u32,
     /// 打赢带回的资源（进信箱）。
     #[serde(default)]
@@ -55,6 +60,11 @@ impl MissionDef {
     pub fn check(&self, c: &super::Content) -> Vec<String> {
         let at = format!("missions.json {}", self.id);
         let mut errs = Vec::new();
+        if let Some(map) = &self.map {
+            if c.skirmish(map).is_none() {
+                errs.push(format!("{at}: unknown small map {map}"));
+            }
+        }
         if self.waves.is_empty() || self.waves.iter().any(|w| w.is_empty()) {
             errs.push(format!("{at}: needs waves, none empty"));
         }

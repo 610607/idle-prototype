@@ -2538,7 +2538,16 @@ fn load() -> Content {
         serde_json::from_value(rows).unwrap_or_else(|e| panic!("content/reactions.json: {e}"));
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let tasks: Vec<TaskDef> = parse("tasks.json");
-    let missions: Vec<missions::MissionDef> = parse("missions.json");
+    let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
+    let mut missions: Vec<missions::MissionDef> = parse("missions.json");
+    // 任务的敌人只写在它的小地图里（#288）：几波就是小地图里的组，按写的先后。
+    for m in &mut missions {
+        if let Some(map) = skirmishes.iter().find(|x| Some(&x.id) == m.map.as_ref()) {
+            if m.waves.is_empty() {
+                m.waves = map.groups.iter().map(|g| g.foes.clone()).collect();
+            }
+        }
+    }
     let mut armory: Vec<ArmoryDef> = parse("armory_tracks.json");
     if let Some(o) = OVERLAY.get() {
         armory.extend(o.armory.iter().cloned());
@@ -2634,7 +2643,7 @@ fn load() -> Content {
         tasks,
         missions,
         maps,
-        skirmishes: parse("skirmish.json"),
+        skirmishes,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
             .by_id

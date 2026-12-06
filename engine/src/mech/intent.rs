@@ -252,8 +252,20 @@ pub enum Command {
         #[serde(default)]
         items: Vec<u32>,
     },
-    /// 打正在做的任务（小地图战斗做好以前，一次打完整趟）。
+    /// 自动打完正在做的任务：有小地图就从第一个入口进门、一直走向最近的一组，直到打完、打输或
+    /// 走不到（撤出）；没有小地图的任务一次打完整趟。
     MissionFight,
+    /// 任务的小地图：从第 `entrance` 个入口进门（#288）。
+    MissionEnter {
+        #[serde(default)]
+        entrance: usize,
+    },
+    /// 任务的小地图：走到 `cell`（格子编号，按最短路走，挨着敌人就停下打）。
+    MissionWalk {
+        cell: u16,
+    },
+    /// 任务的小地图：撤出来，没做成，人带伤回家的信箱。
+    MissionLeave,
 }
 
 impl Command {
@@ -271,7 +283,11 @@ impl Command {
             Command::ChooseMap { .. } => None,
             Command::Pause | Command::Resume => Some(System::Pause),
             Command::ClaimParcel { .. } => Some(System::Mailbox),
-            Command::StartMission { .. } | Command::MissionFight => Some(System::Missions),
+            Command::StartMission { .. }
+            | Command::MissionFight
+            | Command::MissionEnter { .. }
+            | Command::MissionWalk { .. }
+            | Command::MissionLeave => Some(System::Missions),
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the
             // hard fight (docs/unlocks.md). Calling a squad home is always possible.
             Command::Sortie { repeat: false, .. } | Command::Recall { .. } => {

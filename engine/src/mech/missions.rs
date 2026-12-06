@@ -4,9 +4,13 @@
 //! 一次只一个任务（问题 3 已定）；难度由定义写死（问题 8）；任务里家已研究的全部生效、规章不跑
 //! （问题 4：出门的人在 `query::role::ASIDE` 里，家里的规章看不见他们）。
 //!
-//! 小地图战斗（#288）做好以前，一个任务按“一进去就和所有组同时接触”打一仗（[`fight`]）：先把
-//! 定义写的步数走完（家过 步数 × `small_map_step_secs`），再在家外面打一场（`field::Occasion::Away`），
-//! 敌人是定义写的几波。#288 接进来以后由它逐步走、在接触时打，最后同样调 `errand::finish`。
+//! 任务定义写了小地图（`map`，#288）时，出发就在这一趟上放一个 [`Skirmish`]：从入口进门
+//! （[`enter`]）、走向一组敌人（[`walk`]），挨着敌人才打（`mech::skirmish`），每走一步家过
+//! `small_map_step_secs`；所有组打掉就做成，打输了或撤出（[`leave`]）就带伤回来。[`fight`]
+//! 是自动打完：从第一个入口进门，一直走向最近的一组。
+//!
+//! 没写小地图的任务按“一进去就和所有组同时接触”打一仗：先把定义写的步数走完，再在家外面打一场
+//! （`field::Occasion::Away`），敌人是定义写的几波。
 
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::missions::MissionDef;
@@ -16,6 +20,7 @@ use crate::mech::battle;
 use crate::mech::errand;
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::intent::Command;
+use crate::mech::skirmish::{self, End, Refused, Site, Skirmish};
 use crate::mech::state::{EventKind, GameState};
 use crate::mech::wiring::ActResult;
 use crate::mech::{operative, unit};
@@ -30,6 +35,9 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
             items,
         } => start(state, mission, people, items),
         Command::MissionFight => fight(state).map(|_| ()),
+        Command::MissionEnter { entrance } => enter(state, *entrance),
+        Command::MissionWalk { cell } => walk(state, *cell),
+        Command::MissionLeave => leave(state),
         _ => return None,
     })
 }
@@ -74,9 +82,22 @@ pub fn start(state: &mut GameState, id: &str, people: &[u32], items: &[u32]) -> 
         Some(s) => s,
         None => state.rng.next_u64() >> 11,
     };
+    let sk = m
+        .map
+        .as_deref()
+        .and_then(|x| content().skirmish(x))
+        .map(|map| {
+            let party = &state.cycle.errand.as_ref().expect("just departed").party;
+            let site = Site::Away {
+                level: m.level,
+                danger_bp: m.danger_bp,
+            };
+            Skirmish::new(state, map, site, party)
+        });
     let e = state.cycle.errand.as_mut().expect("just departed");
     e.mission = Some(m.id.clone());
     e.seed = seed;
+    e.skirmish = sk;
     crate::mech::bus::emit(state, Event::new(Happened::Departed));
     state.event(
         EventKind::Info,
@@ -88,13 +109,96 @@ pub fn start(state: &mut GameState, id: &str, people: &[u32], items: &[u32]) -> 
     Ok(())
 }
 
-/// 打这个任务（小地图战斗做好以前的整趟）：走完定义的步数，打一仗，结束。赢了带回定义的资源和
-/// 救出的人，任务做成；输了只有人回来。人带着这一仗留下的伤，倒下的回家点收后才开始起身计时。
-/// 返回打赢没有。
+/// 正在做的任务的小地图（任务写了小地图时）。
+pub fn skirmish(state: &GameState) -> Option<&Skirmish> {
+    state.cycle.errand.as_ref()?.skirmish.as_ref()
+}
+
+fn refused(r: Refused) -> String {
+    match r {
+        Refused::Over => t!("err.skirmish_over"),
+        Refused::Entered => t!("err.skirmish_entered"),
+        Refused::NotEntered => t!("err.skirmish_not_entered"),
+        Refused::NoWay | Refused::NoMap => t!("err.skirmish_no_way"),
+    }
+}
+
+/// 在小地图上做一件事（进门、走），然后家按新走的步数推进；打完了就结束这一趟。
+fn on_map(
+    state: &mut GameState,
+    act: impl FnOnce(&GameState, &mut Skirmish) -> Result<(), Refused>,
+) -> ActResult {
+    if current(state).is_none() {
+        return Err(t!("err.mission_not_on"));
+    }
+    let Some(mut sk) = state.cycle.errand.as_mut().and_then(|e| e.skirmish.take()) else {
+        return Err(t!("err.skirmish_none"));
+    };
+    let done = act(state, &mut sk);
+    let (end, steps) = (sk.end, sk.steps);
+    state.cycle.errand.as_mut().unwrap().skirmish = Some(sk);
+    done.map_err(refused)?;
+    while state.cycle.errand.as_ref().is_some_and(|e| e.steps < steps) {
+        errand::step(state)?;
+    }
+    if let Some(end) = end {
+        conclude(state, end == End::Cleared)?;
+    }
+    Ok(())
+}
+
+/// 从第 `entrance` 个入口进门（进门算一步）。
+pub fn enter(state: &mut GameState, entrance: usize) -> ActResult {
+    on_map(state, |st, sk| skirmish::enter(st, sk, entrance))
+}
+
+/// 走到 `cell`（按最短路，挨着敌人就停下打）。
+pub fn walk(state: &mut GameState, cell: u16) -> ActResult {
+    on_map(state, |st, sk| skirmish::walk_to(st, sk, cell).map(|_| ()))
+}
+
+/// 撤出来：没打掉的组留着，任务没做成，人带着现在的伤回来。
+pub fn leave(state: &mut GameState) -> ActResult {
+    on_map(state, |_, sk| {
+        if sk.end.is_some() {
+            return Err(Refused::Over);
+        }
+        sk.end = Some(End::Left);
+        Ok(())
+    })
+}
+
+/// 自动打完这一趟小地图：没进门就从第一个入口进，然后一直走向最近的一组；哪一组都走不到就撤。
+fn auto(state: &mut GameState) -> ActResult {
+    // 每一次走都会接上（并打掉）至少一组，或者结束：走的次数有底。
+    let mut turns = 0usize;
+    while let Some(sk) = skirmish(state) {
+        turns += 1;
+        if turns > sk.alive.len() + 2 {
+            leave(state)?;
+        } else if sk.at.is_none() {
+            enter(state, 0)?;
+        } else {
+            match sk.def().and_then(|map| skirmish::nearest(map, sk)) {
+                Some((_, cell)) => walk(state, cell)?,
+                None => leave(state)?,
+            }
+        }
+    }
+    Ok(())
+}
+
+/// 打这个任务：写了小地图就自动走完（[`auto`]）；没写的按整趟打一仗：走完定义的步数，所有波
+/// 一起上。赢了带回定义的资源和救出的人，任务做成；输了只有人回来。人带着这一趟留下的伤，倒下的
+/// 回家点收后才开始起身计时。返回打赢没有。
 pub fn fight(state: &mut GameState) -> Result<bool, String> {
     let Some(m) = current(state) else {
         return Err(t!("err.mission_not_on"));
     };
+    if skirmish(state).is_some() {
+        auto(state)?;
+        return Ok(state.cycle.missions_done.contains(&m.id));
+    }
     let (holds, party, walked) = {
         let e = state.cycle.errand.as_ref().unwrap();
         (e.holds, e.party.clone(), e.steps)
@@ -138,6 +242,30 @@ pub fn fight(state: &mut GameState) -> Result<bool, String> {
         }
         report.won()
     };
+    conclude(state, won)?;
+    Ok(won)
+}
+
+/// 这一趟结束：小地图记下的伤写回出门的人；做成了带回资源和救出的人；交回信箱。
+fn conclude(state: &mut GameState, won: bool) -> ActResult {
+    let Some(m) = current(state) else {
+        return Err(t!("err.mission_not_on"));
+    };
+    let holds = state.cycle.errand.as_ref().unwrap().holds;
+    if let Some(sk) = state.cycle.errand.as_mut().and_then(|e| e.skirmish.take()) {
+        for (id, h) in &sk.hurt {
+            let id = EntityId(*id);
+            state.cycle.hurt_aside(holds, id, h.damage, h.down);
+            if let Some(f) = state
+                .cycle
+                .entities
+                .get_mut(id)
+                .and_then(|e| e.state.fighter.as_mut())
+            {
+                f.tags = h.tags.clone();
+            }
+        }
+    }
     let mut loot = Resources::default();
     let name = l10n::name("mission", &m.id);
     if won {
@@ -176,6 +304,5 @@ pub fn fight(state: &mut GameState) -> Result<bool, String> {
             None,
         );
     }
-    errand::finish(state, loot)?;
-    Ok(won)
+    errand::finish(state, loot).map(|_| ())
 }

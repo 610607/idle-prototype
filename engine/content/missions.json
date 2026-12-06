@@ -1,36 +1,36 @@
 [
   {
     "id": "rescue",
+    "map": "rescue",
     "when": "always",
     "level": 1,
-    "waves": [["grey_hound", "lamp_ghoul"], ["rust_drone"]],
     "seed": 1,
     "party_max": 2,
     "items_max": 1,
-    "steps": 40,
+    "steps": 13,
     "reward": { "medicine": 10 },
     "rescue": ["medic"]
   },
   {
     "id": "ruins",
+    "map": "ruins",
     "when": "always",
     "after": "rescue",
     "level": 2,
-    "waves": [["ink_etcher", "lamp_ghoul"], ["signal_ghost", "signal_ghost"]],
     "party_max": 3,
     "items_max": 2,
-    "steps": 60,
+    "steps": 18,
     "reward": { "intel": 30, "parts": 10 }
   },
   {
     "id": "siege",
+    "map": "siege",
     "when": "always",
     "after": "rescue",
     "level": 3,
-    "waves": [["rust_drone", "rust_drone", "grey_hound"], ["substation_beast"]],
     "party_max": 3,
     "items_max": 2,
-    "steps": 80,
+    "steps": 22,
     "reward": { "scrap": 120, "parts": 20 }
   }
 ]

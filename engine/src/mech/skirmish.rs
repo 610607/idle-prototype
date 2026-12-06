@@ -22,53 +22,13 @@ use crate::data::{balance, content};
 use crate::kernel::entity::EntityId;
 use crate::mech::battle;
 use crate::mech::battle::report::UnitSpec;
-use crate::mech::battle::report::{BattleInput, BattleReport, Outcome};
+use crate::mech::battle::report::{BattleInput, BattleReport};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
+pub use crate::mech::state::{End, Fight, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
 use crate::rules::space::{self, Graph};
 use crate::rules::walk::{self, Flow, Leap, Walker};
-use serde::{Deserialize, Serialize};
-
-/// 小地图打到哪儿了。
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum End {
-    /// 所有组都打掉了：清剿完成。
-    Cleared,
-    /// 打输了，或者没人站得起来：带伤出来。
-    Lost,
-}
-
-/// 打过的一仗：在哪一格、第几步、接上了哪几组（按波的先后）、结果。
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Fight {
-    pub at: u16,
-    pub step: u32,
-    pub groups: Vec<u16>,
-    pub outcome: Outcome,
-}
-
-/// 一队在一张小地图里的局面。
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Skirmish {
-    /// 小地图（`skirmish.json` 的 id）。
-    pub map: String,
-    /// 拉近的是大地图的哪一格（敌人的强弱、战斗的场合按它）。
-    pub tile: u16,
-    /// 进来的人（花名册上的编号，按进来时的顺序；骑在别人身上的跟着宿主）。
-    pub party: Vec<EntityId>,
-    /// 小队站在哪一格；还没进门时没有。
-    pub at: Option<u16>,
-    /// 每一组还在不在，按 `groups` 的先后。
-    pub alive: Vec<bool>,
-    /// 每个人这一趟到现在的伤（含骑在别人身上的），按编号。
-    pub hurt: Vec<(u32, Hurt)>,
-    /// 走了几步（进门那一步算一步）。
-    pub steps: u32,
-    pub fights: Vec<Fight>,
-    pub end: Option<End>,
-}
 
 /// 走不了的原因。
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -86,14 +46,14 @@ pub enum Refused {
 
 impl Skirmish {
     /// 还没进门的一趟：`party` 带着他们现在的伤。
-    pub fn new(state: &GameState, map: &SkirmishDef, tile: u16, party: &[EntityId]) -> Skirmish {
+    pub fn new(state: &GameState, map: &SkirmishDef, site: Site, party: &[EntityId]) -> Skirmish {
         let hurt = members(state, party, &[])
             .into_iter()
             .map(|m| (m.id, m.hurt))
             .collect();
         Skirmish {
             map: map.id.clone(),
-            tile,
+            site,
             party: party.to_vec(),
             at: None,
             alive: vec![true; map.groups.len()],
@@ -114,7 +74,13 @@ impl Skirmish {
 fn members(state: &GameState, party: &[EntityId], hurt: &[(u32, Hurt)]) -> Vec<Member> {
     let mut out = Vec::new();
     for id in party {
-        if let Some(o) = state.cycle.fighter(id.0) {
+        // 出门的人放在一边（`query::role::ASIDE`），不在花名册上：直接从实体表取。
+        if let Some(o) = state
+            .cycle
+            .entities
+            .get(*id)
+            .filter(|e| e.state.fighter.is_some())
+        {
             routes::join(state, o, None, &mut out);
         }
     }
@@ -126,10 +92,15 @@ fn members(state: &GameState, party: &[EntityId], hurt: &[(u32, Hurt)]) -> Vec<M
     out
 }
 
-/// 一组敌人打起来的一波：强弱按拉近的那一格算，和大地图上那一格的仗一样。
-fn wave(state: &GameState, tile: u16, foes: &[String]) -> Lineup {
-    let ring = crate::mech::pressure::attack_level(&state.cycle, tile);
-    let mult = state.cycle.tile(tile).danger();
+/// 一组敌人打起来的一波：强弱按拉近的那一格算（和大地图上那一格的仗一样），任务按定义写的档。
+fn wave(state: &GameState, site: Site, foes: &[String]) -> Lineup {
+    let (ring, mult) = match site {
+        Site::Tile(tile) => (
+            crate::mech::pressure::attack_level(&state.cycle, tile),
+            state.cycle.tile(tile).danger(),
+        ),
+        Site::Away { level, danger_bp } => (level, danger_bp),
+    };
     Lineup::of(
         &foes
             .iter()
@@ -142,34 +113,32 @@ fn wave(state: &GameState, tile: u16, foes: &[String]) -> Lineup {
 fn stage(
     state: &GameState,
     map: &SkirmishDef,
-    tile: u16,
+    site: Site,
     ours: &[UnitSpec],
     groups: &[u16],
 ) -> BattleInput {
     let theirs = groups
         .iter()
-        .map(|&g| wave(state, tile, &map.groups[g as usize].foes))
+        .map(|&g| wave(state, site, &map.groups[g as usize].foes))
         .collect();
-    field::stage(
-        state,
-        &Occasion::Route { tile },
-        Lineup::of(ours),
-        theirs,
-        false,
-    )
+    let occasion = match site {
+        Site::Tile(tile) => Occasion::Route { tile },
+        Site::Away { .. } => Occasion::Away,
+    };
+    field::stage(state, &occasion, Lineup::of(ours), theirs, false)
 }
 
 /// 车轮战：大地图上清剿这一格，所有组按写的先后一波接一波，`party` 带着现在的伤。
 pub fn gauntlet(
     state: &GameState,
     map: &SkirmishDef,
-    tile: u16,
+    site: Site,
     party: &[EntityId],
 ) -> BattleInput {
     let party = members(state, party, &[]);
     let ours = standing(&party);
     let all: Vec<u16> = (0..map.groups.len() as u16).collect();
-    stage(state, map, tile, &ours, &all)
+    stage(state, map, site, &ours, &all)
 }
 
 /// 还站得起来的人（骑在别人身上的跟着宿主进场）。
@@ -249,7 +218,7 @@ impl Walk<'_> {
             sk.end = Some(End::Lost);
             return;
         }
-        let input = stage(self.state, self.map, sk.tile, &ours, &groups);
+        let input = stage(self.state, self.map, sk.site, &ours, &groups);
         let report: BattleReport = battle::simulate(&input);
         routes::wound(&mut party, &report, routes::carries_tags(self.state));
         sk.hurt = party.into_iter().map(|m| (m.id, m.hurt)).collect();
@@ -363,6 +332,33 @@ pub fn path_to(map: &SkirmishDef, sk: &Skirmish, target: u16) -> Result<Vec<usiz
     let mut path = space::shortest(&g, &[at as usize], target as usize).ok_or(Refused::NoWay)?;
     path.remove(0);
     Ok(path)
+}
+
+/// 走向第 `group` 组：挨着它、走得到的格子里路最短的一格（同样短按格子编号），和路有几步。
+/// 这一组已经打掉、没进门或者走不到时是 `None`。
+pub fn approach(map: &SkirmishDef, sk: &Skirmish, group: usize) -> Option<(u16, usize)> {
+    if !sk.alive.get(group).copied().unwrap_or(false) {
+        return None;
+    }
+    let c = map.cell(group)?;
+    let mut best: Option<(usize, u16)> = None;
+    for n in map.grid().neighbors(c) {
+        let Ok(path) = path_to(map, sk, n) else {
+            continue;
+        };
+        if best.is_none_or(|b| (path.len(), n) < b) {
+            best = Some((path.len(), n));
+        }
+    }
+    best.map(|(len, n)| (n, len))
+}
+
+/// 自动走：还在的组里路最近的那一组（同样近按写的先后）。
+pub fn nearest(map: &SkirmishDef, sk: &Skirmish) -> Option<(usize, u16)> {
+    (0..map.groups.len())
+        .filter_map(|k| approach(map, sk, k).map(|(cell, len)| (len, k, cell)))
+        .min()
+        .map(|(_, k, cell)| (k, cell))
 }
 
 /// 家（或远征）每走一步过几秒：这一趟走到现在，父图该推进的时间。
