@@ -119,6 +119,7 @@
   "event.mission.won": "{mission}：完成了。人和带回的东西进了信箱，领取才到家。",
   "event.mission.lost": "{mission}：没打下来，队伍撤了回来，在信箱里等领取。",
   "event.hint.home.heart_won": "{enemy.refraction_heart.name}碎了。城里的建筑、路上的标签、仗里的反应，原来是同一张表。核心一碎，外面一圈也露了出来：家还能往外长。",
+  "event.hint.hearth.arrive": "从公所底下爬上来，家门口的巷子黑着，隔壁几格都被占着。先让防暴卫去打隔壁一格。",
   "event.hint.hearth.first_claim": "占下了。刚才那一仗里，防暴卫一撞带上{tag.shock.name}，再甩上{tag.erosion.name}，两样碰在一起就{reaction.short_circuit.name}了。西南那一格关着一个人，可那里的敌人一拨接一拨，在大地图上连着打打不过：进去，一拨一拨地清，送来的几瓶{res.potion.name|delta.res.potion}带进去，打完一拨喝一瓶缓一缓。",
   "event.hint.hearth.captive": "救出来了：她是一名{class.marksman.name}，会给敌人打上{tag.mark.name}。到队伍里招下她。",
   "event.hint.hearth.formation": "换了站位就打赢了：她在后排先打{tag.mark.name}，防暴卫再撞上去，{tag.mark.name}碰上{tag.shock.name}就{reaction.lock_on.name}。又送来几瓶{res.potion.name|delta.res.potion}，东北的巢也要进去打。",
