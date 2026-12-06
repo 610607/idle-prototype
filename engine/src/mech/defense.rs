@@ -375,10 +375,7 @@ fn reveal_muster(state: &mut GameState, muster: &[Muster]) {
     let hidden = crate::mech::state::hidden_names(state);
     for m in muster {
         let id = &m.row.id;
-        if !hidden
-            .iter()
-            .any(|h| h.strip_prefix("reaction:") == Some(id.as_str()))
-        {
+        if !hidden.contains(&format!("reaction:{id}")) {
             continue;
         }
         if state.org.revealed.insert(id.clone()) {
