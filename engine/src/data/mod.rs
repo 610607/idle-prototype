@@ -1186,6 +1186,12 @@ pub struct Balance {
     pub deploy_step_secs: i64,
     /// 小地图走一步，它所在的大地图过几秒（时间模型，#273 已定：30 秒）。
     pub small_map_step_secs: i64,
+    /// 做一瓶血瓶花多少医疗资源（`Command::Brew`，#288）。
+    pub potion_medicine: i64,
+    /// 小地图里喝一瓶血瓶回多少血（固定数值，设计者 12-06；倒下的人喝不了）。
+    pub potion_heal: i32,
+    /// 网页和文字版进小地图时默认带几瓶（库存不够就带全部）。
+    pub potion_carry: u32,
     /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
     pub lap_preview: u32,
     /// 整圈耗药超标: a standing route whose medicine use runs the stock above the 用药线's reserve

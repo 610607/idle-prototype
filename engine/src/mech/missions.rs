@@ -38,12 +38,19 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
             mission,
             people,
             items,
-        } => start(state, mission, people, items),
+            potions,
+        } => start(state, mission, people, items, *potions),
         Command::MissionFight => fight(state).map(|_| ()),
         Command::MissionEnter { entrance } => enter(state, *entrance),
         Command::MissionWalk { cell } => walk(state, *cell),
         Command::MissionLeave => leave(state),
-        Command::Sweep { squad, tile } => sweep(state, *squad, *tile),
+        Command::Sweep {
+            squad,
+            tile,
+            potions,
+        } => sweep(state, *squad, *tile, *potions),
+        Command::Brew { n } => brew(state, *n),
+        Command::MissionHeal { op } => drink(state, *op),
         _ => return None,
     })
 }
@@ -72,7 +79,13 @@ pub fn current(state: &GameState) -> Option<&'static MissionDef> {
 
 /// 出发做任务 `id`：`people`（花名册上闲着的人，至多 `party_max` 个）和 `items`（仓库里的装备，
 /// 至多 `items_max` 件）离开家。小地图的种子是定义写死的，没写就从局面的随机数取一个。
-pub fn start(state: &mut GameState, id: &str, people: &[u32], items: &[u32]) -> ActResult {
+pub fn start(
+    state: &mut GameState,
+    id: &str,
+    people: &[u32],
+    items: &[u32],
+    potions: u32,
+) -> ActResult {
     let Some(m) = board(state).into_iter().find(|m| m.id == id) else {
         return Err(t!("err.mission_none"));
     };
@@ -83,7 +96,14 @@ pub fn start(state: &mut GameState, id: &str, people: &[u32], items: &[u32]) -> 
         return Err(t!("err.mission_items", n = m.items_max));
     }
     let items: Vec<EntityId> = items.iter().map(|i| EntityId(*i)).collect();
+    if m.map.is_none() && potions > 0 {
+        return Err(t!("err.potion_no_map"));
+    }
+    if (potions as i64) > crate::mech::ledger::read(&state.cycle, potion()) {
+        return Err(t!("err.potion_short"));
+    }
     errand::depart(state, people, &items)?;
+    crate::mech::ledger::debit(state, potion(), potions as i64);
     let seed = match m.seed {
         Some(s) => s,
         None => state.rng.next_u64() >> 11,
@@ -103,7 +123,10 @@ pub fn start(state: &mut GameState, id: &str, people: &[u32], items: &[u32]) -> 
     let e = state.cycle.errand.as_mut().expect("just departed");
     e.mission = Some(m.id.clone());
     e.seed = seed;
-    e.skirmish = sk;
+    e.skirmish = sk.map(|mut s| {
+        s.potions = potions;
+        s
+    });
     crate::mech::bus::emit(state, Event::new(Happened::Departed));
     state.event(
         EventKind::Info,
@@ -131,7 +154,7 @@ pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
 }
 
 /// 小队 `squad` 进家地图上 `tile` 这一格的小地图清剿：这一格要写了小地图、看得见、还没占。
-pub fn sweep(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
+pub fn sweep(state: &mut GameState, squad: u32, tile: u16, potions: u32) -> ActResult {
     if !state.cycle.is_home() {
         return Err(t!("err.sweep_tile"));
     }
@@ -144,7 +167,11 @@ pub fn sweep(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
     if !t.revealed() || state.cycle.is_owned(tile) || state.cycle.is_claimable(tile) {
         return Err(t!("err.sweep_tile"));
     }
+    if (potions as i64) > crate::mech::ledger::read(&state.cycle, potion()) {
+        return Err(t!("err.potion_short"));
+    }
     errand::enter_squad(state, squad)?;
+    crate::mech::ledger::debit(state, potion(), potions as i64);
     let party = state
         .cycle
         .errand
@@ -152,8 +179,85 @@ pub fn sweep(state: &mut GameState, squad: u32, tile: u16) -> ActResult {
         .expect("just entered")
         .party
         .clone();
-    let sk = Skirmish::new(state, map, Site::Tile(tile), &party);
+    let mut sk = Skirmish::new(state, map, Site::Tile(tile), &party);
+    sk.potions = potions;
     state.cycle.errand.as_mut().expect("just entered").skirmish = Some(sk);
+    Ok(())
+}
+
+/// 血瓶（资源表里担“血瓶”的那一种）。
+fn potion() -> crate::data::Res {
+    crate::data::Res::with(crate::data::ResRole::Potion)
+}
+
+/// 用家里的医疗资源做 `n` 瓶血瓶（[`Command::Brew`]）。
+pub fn brew(state: &mut GameState, n: u32) -> ActResult {
+    if n == 0 {
+        return Err(t!("err.brew_none"));
+    }
+    let mut cost = Resources::default();
+    cost[crate::data::Res::with(crate::data::ResRole::Healing)] =
+        crate::data::balance().potion_medicine * n as i64;
+    crate::mech::cost::spend(state, &cost)?;
+    let mut got = Resources::default();
+    got[potion()] = n as i64;
+    crate::mech::ledger::credit(state, &got);
+    Ok(())
+}
+
+/// 小地图里这一趟的人现在的血：(编号, 最多, 缺多少, 倒下没有)，按 `party` 的先后（含骑在身上的）。
+pub fn party_health(state: &GameState, sk: &Skirmish) -> Vec<(u32, i32, i32, bool)> {
+    sk.hurt
+        .iter()
+        .filter_map(|(id, h)| {
+            let e = state.cycle.entities.get(EntityId(*id))?;
+            e.state.fighter.as_ref()?;
+            let max = crate::mech::medic::max_hp(state, e);
+            let missing = if h.down { max } else { h.damage.clamp(0, max) };
+            Some((*id, max, missing, h.down))
+        })
+        .collect()
+}
+
+/// 小地图里两仗之间喝一瓶血瓶（[`Command::MissionHeal`]）：`op` 给这个人喝，不写就给剩的血占比
+/// 最少的。回 `potion_heal` 的血，不花步数。倒下的人喝不了（设计者 12-06：以后另加救人的物品）。
+pub fn drink(state: &mut GameState, op: Option<u32>) -> ActResult {
+    let Some(sk) = skirmish(state) else {
+        return Err(t!("err.skirmish_none"));
+    };
+    if sk.end.is_some() {
+        return Err(t!("err.skirmish_over"));
+    }
+    if sk.potions == 0 {
+        return Err(t!("err.potion_none"));
+    }
+    let mut who = party_health(state, sk);
+    if let Some(o) = op {
+        if who.iter().any(|w| w.0 == o && w.3) {
+            return Err(t!("err.potion_down"));
+        }
+    }
+    who.retain(|w| w.2 > 0 && !w.3 && op.is_none_or(|o| o == w.0));
+    who.sort_by_key(|&(id, max, missing, _)| {
+        (
+            std::cmp::Reverse(missing as i64 * 10_000 / max.max(1) as i64),
+            id,
+        )
+    });
+    let Some(&(id, _, missing, _)) = who.first() else {
+        return Err(t!("err.heal.full"));
+    };
+    let heal = crate::data::balance().potion_heal.max(1);
+    let sk = state
+        .cycle
+        .errand
+        .as_mut()
+        .and_then(|e| e.skirmish.as_mut())
+        .expect("checked above");
+    sk.potions -= 1;
+    if let Some((_, h)) = sk.hurt.iter_mut().find(|(i, _)| *i == id) {
+        h.damage = (missing - heal).max(0);
+    }
     Ok(())
 }
 
@@ -314,7 +418,9 @@ fn conclude(state: &mut GameState, won: bool) -> ActResult {
         return Err(t!("err.mission_not_on"));
     };
     let holds = state.cycle.errand.as_ref().unwrap().holds;
+    let mut left = 0;
     if let Some(sk) = state.cycle.errand.as_mut().and_then(|e| e.skirmish.take()) {
+        left = sk.potions;
         for (id, h) in &sk.hurt {
             let id = EntityId(*id);
             state.cycle.hurt_aside(holds, id, h.damage, h.down);
@@ -366,6 +472,8 @@ fn conclude(state: &mut GameState, won: bool) -> ActResult {
             None,
         );
     }
+    // 没喝完的血瓶跟人一起回信箱。
+    loot[potion()] += left as i64;
     errand::finish(state, loot).map(|_| ())
 }
 
@@ -377,6 +485,11 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
     };
     let hp: std::collections::BTreeMap<u32, crate::mech::state::Hurt> =
         sk.hurt.iter().cloned().collect();
+    if sk.potions > 0 {
+        let mut left = Resources::default();
+        left[potion()] = sk.potions as i64;
+        crate::mech::ledger::credit(state, &left);
+    }
     if let (true, Site::Tile(tile)) = (won, sk.site) {
         let max = crate::data::balance().warden_max;
         let t = state.cycle.tile_mut(tile);
