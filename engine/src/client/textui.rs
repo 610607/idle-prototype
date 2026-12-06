@@ -4756,8 +4756,11 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         // 进小地图带几瓶血瓶：默认的瓶数，库存不够就带全部。
         let carry = (v.resources[Res::with(ResRole::Potion)].max(0) as u32)
             .min(crate::data::balance().potion_carry);
-        // 做血瓶：药品够做一瓶时一项。
-        if crate::data::balance().potion_medicine > 0
+        // 做血瓶：有能进的小地图（能清剿的格子、带小地图的任务）、药品够做一瓶时一项。
+        let small_maps =
+            !v.missions.sweeps.is_empty() || v.missions.board.iter().any(|x| x.small_map);
+        if small_maps
+            && crate::data::balance().potion_medicine > 0
             && v.resources[Res::with(ResRole::Healing)] >= crate::data::balance().potion_medicine
         {
             m.push(Item {
