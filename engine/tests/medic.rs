@@ -1,11 +1,11 @@
 //! 血量和医疗（docs/design-v2-stage3.md S4 和 S5 的用药线）：血量跨战斗保留，倒下的人留在队里由
 //! 其余队友接着打，路过医疗建筑回血，治疗按缺的比例指数收费，用药线在家自动治、守住保留线。
 
-use idle_engine::battle;
-use idle_engine::battle::report::Outcome;
 use idle_engine::client::api::Engine;
 use idle_engine::data::board;
 use idle_engine::data::{balance, hooks};
+use idle_engine::mech::battle;
+use idle_engine::mech::battle::report::Outcome;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::medic;
 use idle_engine::mech::sim;

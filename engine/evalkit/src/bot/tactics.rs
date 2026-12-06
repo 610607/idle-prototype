@@ -9,12 +9,12 @@
 use super::{Bot, HIRE_RESERVE};
 use crate::game::{deepest_owned, fightable};
 use crate::power;
-use idle_engine::battle::report::UnitSpec;
 use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
 use idle_engine::data::defs::{cat, Gift, Toward};
 use idle_engine::data::{balance, Cond, Gambit, Target};
 use idle_engine::mech::attrs::Scene;
+use idle_engine::mech::battle::report::UnitSpec;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::operative;
 use idle_engine::mech::query;

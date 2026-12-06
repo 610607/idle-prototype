@@ -6,8 +6,8 @@
 //!
 //! 测试按数据找行和给它的建筑（不点名字），只用正式内容，不用叠加层。
 
-use idle_engine::battle::report::{BattleKind, Source};
 use idle_engine::data::{board, content, DefendTo, Occasion, ReactionDef, ReactionRow};
+use idle_engine::mech::battle::report::{BattleKind, Source};
 use idle_engine::mech::state::{GameState, Terrain};
 use idle_engine::mech::{defense, economy, field, sim};
 
@@ -81,7 +81,7 @@ fn surge(s: &GameState, b: u16) -> defense::SurgeSetup {
 fn preview_is_the_fight(s: &GameState, b: u16) {
     let mut input = surge(s, b).input;
     input.record = true;
-    let fought = idle_engine::battle::simulate(&input);
+    let fought = idle_engine::mech::battle::simulate(&input);
     let (preview, _) = field::surge(s, b, None, true).unwrap();
     assert_eq!(
         serde_json::to_string(&fought).unwrap(),
@@ -130,7 +130,7 @@ fn a_watched_tile_gives_its_defenders_a_stack_more() {
     assert!(from_it(&watched) >= 1);
     let mut input = watched.input.clone();
     input.record = true;
-    let r = idle_engine::battle::simulate(&input);
+    let r = idle_engine::mech::battle::simulate(&input);
     assert!(
         r.log
             .iter()

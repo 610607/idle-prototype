@@ -8,13 +8,13 @@
 //! 守一次来潮的预演（[`surge`]）也在这里：只在当前局面上把战场搭起来打一遍，规章也要用。要先
 //! 在副本上执行操作的预演（试走路线、占格以后、守军候选）在 `mech/preview.rs`。
 
-use crate::battle;
-use crate::battle::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::data::board;
 use crate::data::defs::{Gift, Space, Toward};
 use crate::data::sentence::Outcome;
 use crate::data::sentence::{self, Modifier, Sentence};
 use crate::data::{balance, content, FacilityDef, ReactionRow, Tag};
+use crate::mech::battle;
+use crate::mech::battle::report::{BattleInput, BattleKind, BattleReport, UnitSpec};
 use crate::mech::defense;
 use crate::mech::economy::{self, EconCalc};
 use crate::mech::state::{Cycle, GameState, Muster, SpecialKind};
@@ -278,15 +278,15 @@ pub fn stage(
     let ally_tags: Vec<(Tag, i32)> = m.map(|m| m.ally_tags.clone()).unwrap_or_default();
     let enemy_tags: Vec<(Tag, i32)> = m.map(|m| m.enemy_tags.clone()).unwrap_or_default();
     let mut allies = ours.stands;
-    let mut scene: Vec<(crate::battle::report::Source, Sentence)> = Vec::new();
-    let mut mend: Vec<(crate::battle::report::Source, Vec<Outcome>)> = Vec::new();
+    let mut scene: Vec<(crate::mech::battle::report::Source, Sentence)> = Vec::new();
+    let mut mend: Vec<(crate::mech::battle::report::Source, Vec<Outcome>)> = Vec::new();
     let site = |id: &str,
                 all: &[Sentence],
                 opens: bool|
-     -> Vec<(crate::battle::report::Source, Sentence)> {
+     -> Vec<(crate::mech::battle::report::Source, Sentence)> {
         all.iter()
             .filter(|s| s.opens() == opens)
-            .map(|s| (crate::battle::report::Source::site(id), s.clone()))
+            .map(|s| (crate::mech::battle::report::Source::site(id), s.clone()))
             .collect()
     };
     let (kind, defence) = match *occasion {
@@ -329,7 +329,7 @@ pub fn stage(
                 let ReactionRow::Defend(p) = &m.row.row else {
                     continue;
                 };
-                let src = crate::battle::report::Source::building(&m.facility.id);
+                let src = crate::mech::battle::report::Source::building(&m.facility.id);
                 if let Some(opening) = p.opening() {
                     scene.push((src.clone(), opening));
                 }
@@ -341,9 +341,10 @@ pub fn stage(
             for u in allies.iter_mut().filter(|u| !u.support()) {
                 for (from, g) in &lent {
                     match g {
-                        Gift::Passive(e) => u
-                            .effects
-                            .push((crate::battle::report::Source::facility(from), e.clone())),
+                        Gift::Passive(e) => u.effects.push((
+                            crate::mech::battle::report::Source::facility(from),
+                            e.clone(),
+                        )),
                         Gift::Stacks(t, n) => u.start_tags.push((*t, *n)),
                         Gift::Cat(_) => {}
                     }
@@ -360,7 +361,7 @@ pub fn stage(
         enemy_tags,
         scene,
         setting: if defence {
-            crate::battle::report::Setting::defence(mend)
+            crate::mech::battle::report::Setting::defence(mend)
         } else {
             Default::default()
         },

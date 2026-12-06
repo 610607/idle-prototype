@@ -976,7 +976,7 @@ fn clinic_route(e: &mut Engine, snapshot: &mut View, sq: u32) -> Option<Vec<u16>
     ways.into_iter().find(|w| {
         let p = e.preview_sortie(sq, w, true);
         p.ok && p.stopped.is_none()
-            && p.outcome == Some(idle_engine::battle::report::Outcome::Victory)
+            && p.outcome == Some(idle_engine::mech::battle::report::Outcome::Victory)
     })
 }
 
@@ -1072,7 +1072,7 @@ fn play_with(seed: u64, think: i64, limit: i64, start: i64, walk: Walk) -> (Walk
             .map(|o| idle_engine::mech::unit::spec(&s.cycle, o))
             .collect();
         let input = idle_engine::mech::routes::route_battle(s, &team, gate, false);
-        walk.lone_loses_gate = !idle_engine::battle::simulate(&input).won();
+        walk.lone_loses_gate = !idle_engine::mech::battle::simulate(&input).won();
     }
     let mut last_act = 0;
     let mut seen_trips = 0;

@@ -4,12 +4,12 @@
 //! may panic, whatever the thing is (an operative's class, an enemy, a militia unit, a building
 //! that only supports).
 
-use idle_engine::battle;
-use idle_engine::battle::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::client::api::Engine;
 use idle_engine::data::content;
 use idle_engine::data::defs::cat;
 use idle_engine::mech::attrs::Scene;
+use idle_engine::mech::battle;
+use idle_engine::mech::battle::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::defense;
 use idle_engine::mech::economy;
 use idle_engine::mech::intent::Command;
@@ -31,7 +31,7 @@ fn fight(allies: Vec<UnitSpec>, foes: Vec<UnitSpec>, defense: bool) -> u32 {
         enemy_tags: vec![],
         scene: vec![],
         setting: if defense {
-            idle_engine::battle::report::Setting::defence(vec![])
+            idle_engine::mech::battle::report::Setting::defence(vec![])
         } else {
             Default::default()
         },

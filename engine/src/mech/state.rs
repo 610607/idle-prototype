@@ -1,10 +1,10 @@
 //! Game state. Everything here is saved; derived values (border, alerts, power) are recomputed.
 
-use crate::battle::report::{BattleReport, Outcome};
 use crate::data::Resources;
 use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Place, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
+use crate::mech::battle::report::{BattleReport, Outcome};
 use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -578,12 +578,12 @@ pub struct TileResult {
     /// What the foes' shields did in this fight (诊断“护盾没人处理”).
     #[serde(
         default,
-        skip_serializing_if = "crate::battle::report::ShieldRead::is_empty"
+        skip_serializing_if = "crate::mech::battle::report::ShieldRead::is_empty"
     )]
-    pub shields: crate::battle::report::ShieldRead,
+    pub shields: crate::mech::battle::report::ShieldRead,
     /// 战报诊断：这一仗没打赢或赢得吃力时，主要卡在哪（`BattleReport::trouble`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub trouble: Option<crate::battle::report::Trouble>,
+    pub trouble: Option<crate::mech::battle::report::Trouble>,
 }
 
 /// One tile of a planned trip in walking order, with the party's health after it (整圈连算:
@@ -626,7 +626,7 @@ pub struct Trip {
     /// Battle inputs per fought tile, kept in memory so a client can replay any fight with the
     /// full cause-chain log (combat is pure, so re-simulating gives the identical result).
     #[serde(skip)]
-    pub inputs: Vec<(u16, crate::battle::report::BattleInput)>,
+    pub inputs: Vec<(u16, crate::mech::battle::report::BattleInput)>,
     /// The tiles walked with the party's health after each (`Station`); in memory only.
     #[serde(skip)]
     pub chain: Vec<Station>,
@@ -645,12 +645,12 @@ pub struct Trip {
     /// What the foes' shields did in the turned-down fight (诊断“护盾没人处理”).
     #[serde(
         default,
-        skip_serializing_if = "crate::battle::report::ShieldRead::is_empty"
+        skip_serializing_if = "crate::mech::battle::report::ShieldRead::is_empty"
     )]
-    pub stop_shields: crate::battle::report::ShieldRead,
+    pub stop_shields: crate::mech::battle::report::ShieldRead,
     /// 战报诊断 of the turned-down fight (`BattleReport::trouble`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stop_trouble: Option<crate::battle::report::Trouble>,
+    pub stop_trouble: Option<crate::mech::battle::report::Trouble>,
     /// A hard fight (`Command::Assault`): every tile fought, a loss always sends the squad to rest.
     #[serde(default)]
     pub forced: bool,
@@ -887,7 +887,7 @@ pub struct Event {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub trouble: Option<crate::battle::report::Trouble>,
+    pub trouble: Option<crate::mech::battle::report::Trouble>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -1387,7 +1387,7 @@ impl GameState {
         tile: Option<u16>,
         op: Option<u32>,
         report: Option<u32>,
-        trouble: Option<crate::battle::report::Trouble>,
+        trouble: Option<crate::mech::battle::report::Trouble>,
     ) {
         if let Some(tr) = self.trace.as_mut() {
             tr.push(Trace::Event {

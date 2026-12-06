@@ -7,12 +7,12 @@
 //! back (`Trip::stopped_at`) and keeps patrolling the ground behind it, so idle offense never loses.
 //! Fighting through anyway is the player's call (`Command::Assault`), and a lost hard fight rests.
 
-use crate::battle;
-use crate::battle::report::{BattleInput, Outcome, UnitSpec};
 use crate::data::board;
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::sentence::Switch;
 use crate::data::{balance, content, Resources};
+use crate::mech::battle;
+use crate::mech::battle::report::{BattleInput, Outcome, UnitSpec};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::operative;
 use crate::mech::state::{
@@ -508,7 +508,7 @@ pub fn replay(
     state: &GameState,
     squad: u32,
     tile: u16,
-) -> Option<crate::battle::report::BattleReport> {
+) -> Option<crate::mech::battle::report::BattleReport> {
     let s = state.cycle.squad(squad)?;
     let trip = s
         .trip
@@ -590,8 +590,8 @@ struct TripWalk {
     stopped_at: Option<u16>,
     stop_report: Option<u32>,
     stop_outcome: Option<Outcome>,
-    stop_shields: crate::battle::report::ShieldRead,
-    stop_trouble: Option<crate::battle::report::Trouble>,
+    stop_shields: crate::mech::battle::report::ShieldRead,
+    stop_trouble: Option<crate::mech::battle::report::Trouble>,
     patrolled: i64,
     /// What passing put on the next fight's foes.
     foe_gifts: Vec<(crate::data::Tag, i32)>,
@@ -924,7 +924,7 @@ pub fn plan_trip(state: &mut GameState, squad_id: u32, start: i64) -> Option<Tri
         stopped_at: None,
         stop_report: None,
         stop_outcome: None,
-        stop_shields: crate::battle::report::ShieldRead::default(),
+        stop_shields: crate::mech::battle::report::ShieldRead::default(),
         stop_trouble: None,
         patrolled: 0,
         foe_gifts: Vec::new(),
@@ -2605,7 +2605,7 @@ mod tests {
     /// 和战斗里开打前那一刻谁身上真有护盾对得上。
     #[test]
     fn the_foes_gift_goes_on_the_shielded_then_the_biggest() {
-        use crate::battle::report::{BattleKind, LogKind, Side};
+        use crate::mech::battle::report::{BattleKind, LogKind, Side};
         let c = content();
         let ids: Vec<&String> = c.enemies.keys().collect();
         let mut shielded = 0;

@@ -5,11 +5,11 @@
 //!
 //! This file is its own test program, so the overlay touches no other test.
 
-use idle_engine::battle::report::{BattleInput, BattleKind, LogKind};
-use idle_engine::battle::simulate;
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui;
 use idle_engine::data::{self, content, Gambit};
+use idle_engine::mech::battle::report::{BattleInput, BattleKind, LogKind};
+use idle_engine::mech::battle::simulate;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::unit;
 use idle_engine::mech::unit::enemy_spec;

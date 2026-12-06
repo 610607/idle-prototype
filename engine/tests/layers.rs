@@ -1,7 +1,8 @@
 //! The engine's layers only reach downwards (src/lib.rs, docs/architecture.md):
-//! l10n → kernel → data → rules → mech → client. A file may use its own layer and the layers
-//! listed before it; test modules (`#[cfg(test)]` to the end of the file) are exempt, since they
-//! set up whole games.
+//! l10n → kernel → data → rules → mech → client (the battle, `mech/battle/`, uses only itself and
+//! the layers before the game layer). A file may use its own layer and the layers listed before
+//! it; test modules (`#[cfg(test)]` to the end of the file) are exempt, since they set up whole
+//! games.
 //!
 //! The engine layer, the data layer's generic part (`src/data/grammar/`) and the rules layer
 //! (`src/rules/`) are what another game reuses (docs/design-v2-decouple.md “R8 记录”): they may not
@@ -11,9 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-const ORDER: [&str; 7] = [
-    "l10n", "kernel", "data", "rules", "battle", "mech", "client",
-];
+const ORDER: [&str; 6] = ["l10n", "kernel", "data", "rules", "mech", "client"];
 
 fn files(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap() {
@@ -115,6 +114,48 @@ fn layers_only_reach_down() {
         bad.is_empty(),
         "a layer reaches up (order: {}):\n{}",
         ORDER.join(" → "),
+        bad.join("\n")
+    );
+}
+
+/// The battle (`mech/battle/`) sits in the game layer but stays a block of its own: one input
+/// and a rule book in, a report out. Outside its tests it uses the layers below the game layer
+/// and itself, never the rest of the game layer (state, map, tiles) or the clients.
+#[test]
+fn battle_uses_only_itself_and_lower_layers() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut fs = Vec::new();
+    files(&src.join("mech/battle"), &mut fs);
+    let mut bad = Vec::new();
+    for f in fs {
+        let text = std::fs::read_to_string(&f).unwrap();
+        let body: String = body(&text)
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .map(code)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let name = f.strip_prefix(&src).unwrap().display().to_string();
+        if used(&body).contains(&"client") {
+            bad.push(format!("{name} uses crate::client"));
+        }
+        let mut rest = body.as_str();
+        while let Some(i) = rest.find("mech::") {
+            let after = &rest[i + "mech::".len()..];
+            if !after.starts_with("battle") {
+                let to = after
+                    .find(|c: char| !c.is_alphanumeric() && c != '_')
+                    .unwrap_or(0);
+                bad.push(format!("{name} uses mech::{}", &after[..to]));
+            }
+            rest = after;
+        }
+    }
+    bad.sort();
+    bad.dedup();
+    assert!(
+        bad.is_empty(),
+        "the battle reaches into the game:\n{}",
         bad.join("\n")
     );
 }
@@ -236,7 +277,6 @@ fn mechanics_name_content_only_through_hooks() {
     let hooks: Vec<&str> = idle_engine::data::hooks::all();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut fs = Vec::new();
-    files(&root.join("battle"), &mut fs);
     files(&root.join("mech"), &mut fs);
     let mut bad = Vec::new();
     for f in fs {
@@ -433,21 +473,19 @@ fn clients_read_state_through_queries() {
     );
 }
 
-/// The non-test, non-comment lines of every mechanics source file and battle source file (the
-/// battle layer still speaks this game's words, so the same rules hold there), as (file, line
-/// number, raw line, line with comments and string contents removed). The battle layer's
-/// `mod.rs` goes by `battle.rs`, the name it had in the mechanics layer.
+/// The non-test, non-comment lines of every mechanics source file (the battle in `mech/battle/`
+/// included), as (file, line number, raw line, line with comments and string contents removed).
+/// The battle's `mod.rs` goes by `battle.rs`, the name it had before it was a folder.
 fn mech_lines() -> Vec<(String, usize, String, String)> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut fs = Vec::new();
-    files(&src.join("battle"), &mut fs);
     files(&src.join("mech"), &mut fs);
     fs.sort();
     let mut out = Vec::new();
     for f in fs {
         let text = std::fs::read_to_string(&f).unwrap();
         let mut name = f.file_name().unwrap().to_string_lossy().to_string();
-        if name == "mod.rs" {
+        if name == "mod.rs" && f.parent().is_some_and(|d| d.ends_with("battle")) {
             name = "battle.rs".into();
         }
         for (n, line) in body(&text).lines().enumerate() {
@@ -673,12 +711,7 @@ fn reusable_layers_know_no_game() {
     let src = root.join("src");
     let grammar = src.join("data/grammar");
     let game = declared(
-        &[
-            src.join("battle"),
-            src.join("mech"),
-            src.join("client"),
-            src.join("data"),
-        ],
+        &[src.join("mech"), src.join("client"), src.join("data")],
         std::slice::from_ref(&grammar),
         false,
     );

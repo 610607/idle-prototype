@@ -1,7 +1,6 @@
 //! Operatives: 底子 (nine fixed attributes), 本事 (skills and traits), 装备 (one item).
 //! No levels or XP; experience grows new traits from what they actually do.
 
-use crate::battle::report::BattleReport;
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::sentence::{self, Sentence, Switch};
 use crate::data::{content, Stat, StatRole, Tag};
@@ -9,6 +8,7 @@ use crate::kernel::entity::{Entity, EntityId};
 use crate::kernel::rng::Rng;
 use crate::l10n::{self, Text};
 use crate::mech::attrs::{attrs_of, Probe, Scene};
+use crate::mech::battle::report::BattleReport;
 use crate::mech::carry::Rig;
 use crate::mech::state::{EventKind, Fighter, GameState, Operative, Persona, State};
 use crate::txt;
@@ -380,7 +380,7 @@ pub fn bump_counter(state: &mut GameState, op_id: u32, counter: &str, by: i32) {
 /// the stacks put on it (tag order), the stacks it consumed, standing on low HP, and `won` if its
 /// side won. A unit that is nobody outside the fight gets events on no one.
 pub fn battle_events(
-    u: &crate::battle::report::UnitReport,
+    u: &crate::mech::battle::report::UnitReport,
     won: Option<Event<u32>>,
 ) -> Vec<Event<u32>> {
     let on = |e: Event<u32>| match u.entity {

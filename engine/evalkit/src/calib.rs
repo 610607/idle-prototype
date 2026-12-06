@@ -9,9 +9,9 @@ use crate::game::{fightable, squad_units};
 use crate::power::{self, Sample};
 use crate::run::{self, Persona};
 use crate::synergy;
-use idle_engine::battle::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
+use idle_engine::mech::battle::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::routes;
 use idle_engine::mech::unit;
 

@@ -5,11 +5,11 @@
 //!
 //! This file is its own test program, so the overlay touches no other test.
 
-use idle_engine::battle;
-use idle_engine::battle::report::{BattleInput, BattleKind};
 use idle_engine::client::api::Engine;
 use idle_engine::data::{self, content, hooks};
 use idle_engine::kernel::entity::{EntityId, Place};
+use idle_engine::mech::battle;
+use idle_engine::mech::battle::report::{BattleInput, BattleKind};
 use idle_engine::mech::economy;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Built;

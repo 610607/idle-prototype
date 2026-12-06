@@ -4,9 +4,9 @@
 //!
 //! This file is its own test program, so the overlay touches no other test.
 
-use idle_engine::battle;
 use idle_engine::client::api::Engine;
 use idle_engine::data::{self, scene};
+use idle_engine::mech::battle;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
 use idle_engine::mech::routes;

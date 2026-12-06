@@ -36,9 +36,9 @@
 //!   [--converge] [--budget N] [--path-cache] [--simple-battle] [--seed N]`
 //! `run` 打一行 JSON。`--sync` 所有派系同一刻做决定；`--replan-all` 每天第一个节拍所有在路上的军队
 //! 重排路线（“零点全体排路”的最坏情况）；`--converge` 玩家和敌方全军只打对方首府。
-use idle_engine::battle::report::{BattleInput, BattleKind, Outcome, Setting};
-use idle_engine::battle::simulate;
 use idle_engine::kernel::rng::Rng;
+use idle_engine::mech::battle::report::{BattleInput, BattleKind, Outcome, Setting};
+use idle_engine::mech::battle::simulate;
 use idle_engine::mech::unit::enemy_spec;
 use idle_engine::rules::space::{self, Graph};
 use std::cmp::Reverse;

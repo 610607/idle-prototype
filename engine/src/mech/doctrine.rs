@@ -5,7 +5,7 @@
 
 use crate::data::{balance, content, DoctrineDef, OrgPerks, Res, ResRole};
 
-use crate::battle::report::BattleReport;
+use crate::mech::battle::report::BattleReport;
 use crate::mech::state::*;
 use crate::mech::wiring::ActResult;
 use crate::{l10n, t, txt};
@@ -368,7 +368,7 @@ mod tests {
             assert_eq!(u.max_hp, base.max_hp + 12);
             assert_eq!(u.def, base.def + 3);
             assert!(u.effects.iter().any(|(src, e)| *src
-                == crate::battle::report::Source::doctrine("react")
+                == crate::mech::battle::report::Source::doctrine("react")
                 && *e == Sentence::rule(Switch::Afterglow)));
         }
     }
@@ -387,8 +387,9 @@ mod tests {
             let tile = crate::data::board::neighbors(crate::data::board::hq())
                 .find(|n| !s.cycle.is_owned(*n))
                 .unwrap();
-            let report =
-                crate::battle::simulate(&crate::mech::routes::route_battle(&s, &specs, tile, true));
+            let report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
+                &s, &specs, tile, true,
+            ));
             let first = &report
                 .log
                 .first()
@@ -396,7 +397,7 @@ mod tests {
                 .snap;
             first
                 .iter()
-                .filter(|u| u.side == crate::battle::report::Side::Ally && !u.support)
+                .filter(|u| u.side == crate::mech::battle::report::Side::Ally && !u.support)
                 .map(|u| (u.shield, u.max_hp))
                 .collect::<Vec<_>>()
         };
@@ -424,7 +425,7 @@ mod tests {
     #[test]
     fn reactions_light_up_the_codex_once() {
         let mut s = started(5);
-        let mut report = crate::battle::simulate(&crate::mech::routes::route_battle(
+        let mut report = crate::mech::battle::simulate(&crate::mech::routes::route_battle(
             &s,
             &[],
             crate::data::board::neighbors(crate::data::board::hq())
