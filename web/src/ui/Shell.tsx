@@ -9,11 +9,11 @@ import { DebugKey } from './Debug';
 import { SquadBriefs } from './Team';
 import type { MatterView, PendingView, Resources, SnapUnit, SquadView, View } from '../types';
 import { resKeys, resName, resIcon, resWith } from '../resources';
-import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
+import { Cost, fmtClock, fmtElapsed, fmtIn, fmtIncome, fmtRate, HpShieldBar, Section, shows, softDisabled, SQUAD_HEX, useCtx, type WorkTab } from './common';
 import { Gauge } from './Fx';
 import { useDistrictLens } from './Lens';
 import { setFloatsOn, useFloatsOn } from './Floats';
-import { Apprentice, ChapterEndLine, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, RecordsPanel, SaveSection } from './Panels';
+import { Apprentice, ChapterEndLine, CycleBlock, HistorySection, HpBar, LogLine, NOW_ORDER, PENDING_ICON, NextUnlocks, RecordsPanel, SaveSection } from './Panels';
 import { holdNoticeSlot, noticeStore, onNoticePreempt, useLayer } from './layers';
 import { setToolsSlot } from './slot';
 import { usePrimaryShown } from './primary';
@@ -29,8 +29,8 @@ import { MailKey, PauseKey } from './Errands';
 export type NavId = 'map' | WorkTab;
 
 /** Stocks, the goal ring and the menu, floating over the top of the map. */
-export function Pills({ onGoal }: { onGoal: () => void }) {
-  const { view, now, game, restart } = useCtx();
+export function Pills() {
+  const { view, now, game } = useCtx();
   const [menu, setMenu] = useState(false);
   const wide = useWide();
   const bar = useRef<HTMLDivElement>(null);
@@ -98,7 +98,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
     <div ref={bar} className="pills" data-layer="bar" data-lane="lr">
       <ResPill items={items} stocks={stocks} land={land} />
       <IdlePill />
-      <GoalKey onGoal={onGoal} />
+      <GoalKey />
       <TodoPill />
       <PauseKey />
       <MailKey />
@@ -131,25 +131,19 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
             </div>
             {game.offset ? <span className="chip warn">{t('app.fast_forward', { h: Math.round(game.offset / 3600) })}</span> : null}
             {view.pace ? <LogLine /> : null}
-            <label className="switch small">
-              <input type="checkbox" checked={floats} onChange={(e) => setFloatsOn(e.target.checked)} />
-              {t('shell.menu.rx_floats')}
-            </label>
-            <button
-              className="btn small"
-              onClick={() => {
-                setMenu(false);
-                restart();
-              }}
-              title={t('app.restart.hint')}
-            >
-              {t('app.restart.button')}
-            </button>
             {/* 本轮信息、记录、存档与调试（docs/design-v2-ui.md 十四：从总部挪来） */}
             {view.phase === 'active' && shows(view, 'collapse') ? <CycleBlock /> : null}
-            {view.phase === 'active' ? <RecordsPanel /> : null}
+            {/* 家里没有“开放正式局”：纪录整块先藏起来（界面结构 N1 遗留表，#337） */}
+            {view.phase === 'active' && !view.home ? <RecordsPanel /> : null}
             <HistorySection />
-            <SaveSection />
+            {/* 设置：飘字开关，以后的音量、动画也放这里 */}
+            <Section title={t('shell.menu.settings')} icon="rules">
+              <label className="switch small">
+                <input type="checkbox" checked={floats} onChange={(e) => setFloatsOn(e.target.checked)} />
+                {t('shell.menu.rx_floats')}
+              </label>
+            </Section>
+            <SaveSection onRestart={() => setMenu(false)} />
           </div>
         </>
       ) : null}
@@ -1024,7 +1018,7 @@ export function TaskFlash() {
 }
 
 /** 顶栏第二行的目标键：环是下一个解锁的进度；点开是目标、提示和下一个解锁。 */
-function GoalKey({ onGoal }: { onGoal: () => void }) {
+function GoalKey() {
   const { view } = useCtx();
   const { unseen } = useNews();
   const [open, setOpen] = useState(false);
@@ -1069,18 +1063,8 @@ function GoalKey({ onGoal }: { onGoal: () => void }) {
       {open ? (
         <div ref={pop} className="menu-pop task-pop" data-layer="popover">
           <TaskCard />
-          {next ? (
-            <button
-              type="button"
-              className="btn small"
-              onClick={() => {
-                setOpen(false);
-                onGoal();
-              }}
-            >
-              {t('now.goal', { name: next.ref.name, cond: next.cond })}
-            </button>
-          ) : null}
+          {/* 接下来能解锁：原来在总部（部门）页，并进这里（#337） */}
+          <NextUnlocks />
         </div>
       ) : null}
     </>
