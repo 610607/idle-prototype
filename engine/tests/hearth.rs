@@ -1,6 +1,7 @@
-//! 新家开局“点灯”（#267“12-06 重做”）：家门口的巷子开局就是自己的，先点灯；第一圈按强度分档，
-//! 不管先打哪格，第二、三仗都会碰上“打不过”，换站位才赢；第三名队员在换站位赢过以后才来；
-//! 东北角的巢要三个人换好站位才打得下；占到五格敌袭来，守住以后才轮到北边的裂隙口。
+//! 新家开局（#267“12-06 重做”，设计者 12-06 定：先教战斗标签、开局要有小地图、建筑往后放）：
+//! 开局只有防暴卫，先打隔壁（震荡+侵蚀=短路）；西南 G9 关着观测手，大地图上连打打不过，进小地图
+//! 一拨一拨打、两拨之间回血才清得完；正北 H7 两人要换站位（标记+震荡=锁定）；东北的巢也进小地图；
+//! 巢清完才能在巷子建路灯，灯亮了敌袭来，派一人驻守能守、空着会丢；第二圈到守住以后才露出来。
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::board;
@@ -82,18 +83,6 @@ fn rest(e: &mut Engine) {
     }
 }
 
-/// 点灯、招下巷子里来的那个人：第一坐开头的两步。
-fn light_and_hire(e: &mut Engine) {
-    e.command(&Command::Build {
-        tile: at("H9"),
-        facility: Some("streetlamp".into()),
-    })
-    .unwrap();
-    e.advance(e.state.time + 1);
-    let cand = e.state.cycle.candidates[0].id;
-    e.command(&Command::Hire { candidate: cand }).unwrap();
-}
-
 fn claim(e: &mut Engine, tile: u16) {
     assert!(
         e.state.cycle.is_claimable(tile),
@@ -121,146 +110,225 @@ fn claim(e: &mut Engine, tile: u16) {
     .unwrap();
 }
 
+/// 小地图 `tile`：清剿，一组一组走过去打。`heal` 时带满血瓶进去，两拨之间给受伤的人喝。返回每一拨
+/// 打没打掉。
+fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
+    let carry = idle_engine::data::balance().potion_carry as u32;
+    let have = {
+        use idle_engine::data::{Res, ResRole};
+        e.view().resources[Res::with(ResRole::Potion)].max(0) as u32
+    };
+    e.command(&Command::Sweep {
+        squad: squad(e),
+        tile,
+        potions: if heal { carry.min(have) } else { 0 },
+    })
+    .unwrap();
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let map = e
+        .state
+        .cycle
+        .errand
+        .as_ref()
+        .unwrap()
+        .skirmish
+        .as_ref()
+        .unwrap()
+        .map
+        .clone();
+    let def = idle_engine::data::content().skirmish(&map).unwrap();
+    let w = def.rows[0].chars().count() as i32;
+    let mut out = vec![];
+    for g in 0..def.groups.len() {
+        let Some(sk) = e
+            .state
+            .cycle
+            .errand
+            .as_mut()
+            .and_then(|x| x.skirmish.as_mut())
+        else {
+            break;
+        };
+        if !sk.alive[g] {
+            continue;
+        }
+        let gain = idle_engine::data::balance().potion_heal;
+        let hurt = |sk: &idle_engine::mech::skirmish::Skirmish| {
+            sk.hurt.iter().any(|(_, h)| h.damage >= gain && !h.down)
+        };
+        while heal
+            && g > 0
+            && hurt(
+                e.state
+                    .cycle
+                    .errand
+                    .as_ref()
+                    .unwrap()
+                    .skirmish
+                    .as_ref()
+                    .unwrap(),
+            )
+        {
+            if e.command(&Command::MissionHeal { op: None }).is_err() {
+                break;
+            }
+        }
+        let c = def.cell(g).unwrap() as i32;
+        for d in [-w, w, -1, 1] {
+            let n = c + d;
+            let mut t = Engine::load(&e.save()).unwrap();
+            if n >= 0 && t.command(&Command::MissionWalk { cell: n as u16 }).is_ok() {
+                e.command(&Command::MissionWalk { cell: n as u16 }).unwrap();
+                break;
+            }
+        }
+        let cleared = match e
+            .state
+            .cycle
+            .errand
+            .as_ref()
+            .and_then(|x| x.skirmish.as_ref())
+        {
+            Some(sk) => !sk.alive[g],
+            None => e.state.cycle.is_claimable(tile),
+        };
+        out.push(cleared);
+        if e.state.cycle.errand.is_none() {
+            break;
+        }
+    }
+    out
+}
+
+/// 打下隔壁 G8、救出 G9 的观测手：第一坐的前两步。
+fn first_two(e: &mut Engine) {
+    sortie(e, at("G8"));
+    claim(e, at("G8"));
+    rest(e);
+    sweep(e, at("G9"), true);
+    claim(e, at("G9"));
+    e.advance(e.state.time + 1);
+    let cand = e.state.cycle.candidates[0].id;
+    e.command(&Command::Hire { candidate: cand }).unwrap();
+    rest(e);
+}
+
 #[test]
-fn the_alley_is_ours_and_dark_until_the_lamp() {
-    let mut e = hearth(0);
+fn the_alley_is_ours_and_nothing_to_build_yet() {
+    let e = hearth(0);
     let alley = at("H9");
     assert!(e.state.cycle.is_owned(alley));
     assert!(e.state.cycle.is_housing(alley));
     assert_eq!(e.state.cycle.operatives().count(), 1);
-    assert!(!fired(&e, "lit"));
-    e.command(&Command::Build {
-        tile: alley,
-        facility: Some("streetlamp".into()),
-    })
-    .unwrap();
-    e.advance(T0 + 1);
-    assert!(fired(&e, "lit"), "lighting the lamp fires the first beat");
-    assert_eq!(
-        e.state.cycle.candidates.len(),
-        1,
-        "someone from the alley wants to join"
+    assert!(
+        !e.allows(&Command::Build {
+            tile: alley,
+            facility: Some("streetlamp".into()),
+        }),
+        "建筑往后放"
+    );
+    assert!(
+        !e.state.cycle.tile(at("G7")).revealed() && !e.state.cycle.tile(at("H6")).revealed(),
+        "第二圈先挡着"
     );
 }
 
-/// The first ring in grades: two easy tiles win as the pair stands; three need the pair to swap;
-/// one needs a third person; the nest needs three, swapped.
+/// 第一圈按强度分档：防暴卫一个人打得下 G8、I9；G9 在大地图上连打打不过，进小地图不回血打到一半会输，
+/// 两拨之间回满能清完；救出的观测手来了以后正北 H7 要换站位，巢也一样要回血。
 #[test]
 fn the_first_ring_comes_in_grades() {
     for seed in 0..6 {
         let mut e = hearth(seed);
-        light_and_hire(&mut e);
         for l in ["G8", "I9"] {
             assert!(wins(&e, at(l)), "seed {seed}: {l} should be easy");
         }
-        for l in ["H7", "I8", "G9", "G7", "I7"] {
-            assert!(
-                !wins(&e, at(l)),
-                "seed {seed}: {l} should not fall as the pair stands"
-            );
+        for l in ["H7", "I8", "G9", "H10", "I7"] {
+            assert!(!wins(&e, at(l)), "seed {seed}: {l} alone");
         }
-        for l in ["H7", "I8", "G9"] {
-            let mut t = Engine::load(&e.save()).unwrap();
-            assert!(
-                rearrange_to_win(&mut t, at(l)),
-                "seed {seed}: no swap wins {l}"
-            );
-        }
-        for l in ["G7", "I7"] {
-            let mut t = Engine::load(&e.save()).unwrap();
-            assert!(
-                !rearrange_to_win(&mut t, at(l)),
-                "seed {seed}: the pair alone took {l}"
-            );
-        }
+        sortie(&mut e, at("G8"));
+        claim(&mut e, at("G8"));
+        rest(&mut e);
+        let mut bare = Engine::load(&e.save()).unwrap();
+        let x = sweep(&mut bare, at("G9"), false);
+        assert!(
+            x.contains(&false) && !bare.state.cycle.is_claimable(at("G9")),
+            "seed {seed}: without healing between fights G9 falls short: {x:?}"
+        );
+        let mut healed = Engine::load(&e.save()).unwrap();
+        let x = sweep(&mut healed, at("G9"), true);
+        assert!(
+            healed.state.cycle.is_claimable(at("G9")),
+            "seed {seed}: healed between fights G9 is cleared: {x:?}"
+        );
+        let mut e = hearth(seed);
+        first_two(&mut e);
+        assert!(!wins(&e, at("H7")), "seed {seed}: H7 as the pair stands");
+        let mut t = Engine::load(&e.save()).unwrap();
+        assert!(
+            rearrange_to_win(&mut t, at("H7")),
+            "seed {seed}: no swap wins H7"
+        );
+        let mut t = Engine::load(&e.save()).unwrap();
+        sweep(&mut t, at("I7"), false);
+        assert!(
+            !t.state.cycle.is_claimable(at("I7")),
+            "seed {seed}: the nest unhealed"
+        );
     }
 }
 
-/// The first sitting as a player plays it: lamp, the easy tiles first (the worst order for the
-/// lesson), then the swap, the third person, the nest, the raid.
+/// 第一坐照玩家的玩法走一遍：隔壁、救人、换站位、巢、路灯、敌袭。
 #[test]
 fn the_first_sitting_plays_through() {
     for seed in 0..4 {
         let mut e = hearth(seed);
-        light_and_hire(&mut e);
-        for l in ["G8", "I9"] {
-            assert!(wins(&e, at(l)), "seed {seed}: {l}");
-            sortie(&mut e, at(l));
-            claim(&mut e, at(l));
-            rest(&mut e);
-        }
+        first_two(&mut e);
         assert!(
-            !fired(&e, "third"),
-            "seed {seed}: no third person before the swap"
+            fired(&e, "first_claim") && fired(&e, "captive"),
+            "seed {seed}"
         );
-        // Whatever is left of the ring needs a swap now.
-        let lineup = at("H7");
-        assert!(!wins(&e, lineup), "seed {seed}");
-        assert!(rearrange_to_win(&mut e, lineup), "seed {seed}");
-        sortie(&mut e, lineup);
-        claim(&mut e, lineup);
-        e.advance(e.state.time + 1);
-        assert!(fired(&e, "formation") && fired(&e, "third"), "seed {seed}");
-        let cand = e.state.cycle.candidates[0].id;
-        e.command(&Command::Hire { candidate: cand }).unwrap();
-        assert_eq!(e.state.cycle.members(squad(&e)).count(), 3, "seed {seed}");
+        assert_eq!(e.state.cycle.members(squad(&e)).count(), 2, "seed {seed}");
+        let h7 = at("H7");
+        assert!(rearrange_to_win(&mut e, h7), "seed {seed}");
+        sortie(&mut e, h7);
+        claim(&mut e, h7);
         rest(&mut e);
-        let tile = at("G7");
-        if !wins(&e, tile) {
-            assert!(
-                rearrange_to_win(&mut e, tile),
-                "seed {seed}: three cannot take G7"
-            );
-        }
-        sortie(&mut e, tile);
-        claim(&mut e, tile);
-        rest(&mut e);
-        // 巢进小地图逐个击破（#288 野格清剿）。
+        assert!(fired(&e, "formation"), "seed {seed}");
         let nest = at("I7");
         assert!(
             e.view().missions.sweeps.iter().any(|x| x.tile == nest),
             "seed {seed}: the nest is offered"
         );
-        e.command(&Command::Sweep {
-            squad: squad(&e),
-            tile: nest,
-            potions: 0,
-        })
-        .unwrap();
-        for _ in 0..6 {
-            if e.state.cycle.errand.is_none() {
-                break;
-            }
-            e.command(&Command::MissionFight).unwrap();
-        }
-        assert!(
-            e.state.cycle.is_claimable(nest),
-            "seed {seed}: nest cleared"
-        );
+        sweep(&mut e, nest, true);
         claim(&mut e, nest);
         rest(&mut e);
-        assert!(
-            fired(&e, "nest") && fired(&e, "raid_warning"),
-            "seed {seed}"
-        );
-        // A few minutes of game time to here (the player's reading time comes on top).
+        e.advance(e.state.time + 1);
+        assert!(fired(&e, "nest"), "seed {seed}");
+        let alley = at("H9");
+        e.command(&Command::Build {
+            tile: alley,
+            facility: Some("streetlamp".into()),
+        })
+        .unwrap();
+        e.advance(e.state.time + 1);
+        assert!(fired(&e, "lamp"), "seed {seed}");
         assert!(
             e.state.time - T0 < 600,
             "seed {seed}: {}s",
             e.state.time - T0
         );
         let at0 = e.state.cycle.script.as_ref().unwrap().tides[0].at;
-        // Left alone, the raid takes the alley's lamp out; one stationed there holds it.
+        // Left alone, the raid takes the alley; one stationed there holds it.
         let mut bare = Engine::load(&e.save()).unwrap();
         bare.advance(at0 + 1);
         assert_eq!(
             bare.state.cycle.stats.surges_lost, 1,
             "seed {seed}: the bare alley falls"
         );
-        let op = e.state.cycle.members(squad(&e)).last().unwrap();
+        let op = e.state.cycle.members(squad(&e)).next().unwrap();
         e.command(&Command::Garrison {
             op,
-            tile: Some(at("H9")),
+            tile: Some(alley),
         })
         .unwrap();
         e.advance(at0 + 1);
@@ -269,29 +337,9 @@ fn the_first_sitting_plays_through() {
             "seed {seed}: one stationed holds"
         );
         assert!(fired(&e, "raid_held"), "seed {seed}");
+        assert!(
+            e.state.cycle.tile(at("H6")).revealed(),
+            "seed {seed}: the rift gate shows"
+        );
     }
-}
-
-/// 招募在前期（设计者 12-06）：点灯就来一个人；街区有人上工以后，自己也会冒候选。
-#[test]
-fn candidates_come_early() {
-    let mut e = hearth(0);
-    e.command(&Command::Build {
-        tile: at("H9"),
-        facility: Some("streetlamp".into()),
-    })
-    .unwrap();
-    let cand = e.state.cycle.candidates[0].id;
-    e.command(&Command::Hire { candidate: cand }).unwrap();
-    sortie(&mut e, at("I9"));
-    claim(&mut e, at("I9"));
-    let mut t = e.state.time;
-    while e.state.cycle.candidates.is_empty() && t < T0 + 3600 {
-        t += 10;
-        e.advance(t);
-    }
-    assert!(
-        !e.state.cycle.candidates.is_empty(),
-        "the alley's district grows a candidate"
-    );
 }
