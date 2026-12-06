@@ -55,6 +55,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         previews,
         seed: 0,
         modifier: String::new(),
+        board: *crate::data::board::default_board(),
         started_at: 0,
         paused_secs: 0,
         entities: crate::mech::query::fresh_store(),
@@ -137,6 +138,7 @@ pub fn new_game_with(
 }
 
 pub fn choose_map(state: &mut GameState, index: usize) -> Result<(), String> {
+    let _here = state.here();
     let b = balance();
     if state.cycle.phase != Phase::ChoosingMap {
         return Err(t!("err.cycle_started"));
@@ -231,6 +233,8 @@ pub fn start_map(state: &mut GameState, map: &str) -> Result<(), String> {
         return Err(t!("err.cycle_started"));
     }
     let m = content().map(map).ok_or_else(|| t!("err.no_map"))?;
+    state.cycle.board = m.board();
+    let _here = state.here();
     let mut g = mapgen::fixed(m);
     // 街区主色: a fixed map has no map seed, so the colours take theirs from the game's stream
     // without drawing from it (a copy is drawn), so nothing else the seed decides moves.
@@ -404,7 +408,10 @@ pub fn collapse(state: &mut GameState) -> Result<(), String> {
     state.org.remember_faces(left);
     let pv = previews(&mut state.rng);
     let next = state.cycle.number + 1;
+    let board = state.cycle.board;
     state.cycle = empty_cycle(next, pv);
+    // 下一轮的图和这一轮一样大。
+    state.cycle.board = board;
     state.event(
         EventKind::Info,
         txt!("event.collapsed", exp = r.total),
@@ -539,6 +546,7 @@ impl Timeline for GameState {
 /// `cap` seconds are played out in full. The rest passes without simulation, keeping
 /// both the phase of periodic rules and the remaining delay of pending deadlines.
 pub fn advance(state: &mut GameState, target: i64) {
+    let _here = state.here();
     let cap = state
         .cycle
         .map

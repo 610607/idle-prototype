@@ -72,6 +72,8 @@ pub fn build(def: &SceneDef, now: i64, device: &str) -> Result<GameState, String
             sim::choose_map(&mut s, pick)?;
         }
     }
+    // 后面的摆放按这张图的棋盘读格子。
+    let _here = s.here();
     // The cycle opened `elapsed` ago; nothing is played for that time.
     s.time = start;
     apply(&mut s, &def.patch)?;

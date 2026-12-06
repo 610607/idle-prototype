@@ -1,9 +1,13 @@
 //! 棋盘：多大、总部在哪（`balance.json` 的 `board`）。几何本身在引擎层（`kernel::geom::Grid`），
 //! 它不认识尺寸；机制层和客户端经这里取几何。
 //!
-//! 现在全局只有一块棋盘；固定地图（`maps.json`）摆在它正中。以后要按地图给尺寸，就让局面
-//! 带一份 [`Board`]，这里的自由函数改成从局面取。
+//! 每张图带自己的棋盘（#245）：局面里存一份 [`Board`]（`Cycle::board`），推进、下命令、出画面
+//! 这些入口用 [`within`] 声明“现在算的是哪张图”，这里的自由函数读当前这张图的棋盘；可以嵌套
+//! （在一张图里打开另一张，出来还原）。不在任何一张图里调用时用 `balance.json` 的那块
+//! （[`default_board`]）：内容数据载入、检查和只有一种棋盘的老代码都走这条。新写的模块显式
+//! 收 `Grid`，不用这个作用域；规则层、引擎层本来就显式收。
 
+use std::cell::Cell;
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
@@ -49,9 +53,41 @@ impl Board {
 
 static BOARD: OnceLock<Board> = OnceLock::new();
 
-/// 这一局的棋盘。内容数据载入时就要用（地块标签 `"H7"` 要换成下标），所以单独读，不等
-/// [`super::content`]。
-pub fn board() -> &'static Board {
+thread_local! {
+    static HERE: Cell<Option<Board>> = const { Cell::new(None) };
+}
+
+/// 当前这张图的棋盘：在 [`within`] 里是那张图的，不在任何一张图里是 [`default_board`]。
+#[inline]
+pub fn board() -> Board {
+    HERE.with(|h| h.get()).unwrap_or_else(|| *default_board())
+}
+
+/// 在这张图里：到返回的守卫被丢掉之前，这一线程的 [`board`] 和这里的自由函数都读 `b`；
+/// 丢掉时还原成进来以前的那块（可以嵌套）。
+#[must_use = "the board scope ends when the guard is dropped"]
+pub fn within(b: Board) -> Within {
+    Within(HERE.with(|h| h.replace(Some(b))))
+}
+
+/// 在这张图里算 `f`。
+pub fn on<R>(b: Board, f: impl FnOnce() -> R) -> R {
+    let _here = within(b);
+    f()
+}
+
+/// [`within`] 的守卫。
+pub struct Within(Option<Board>);
+
+impl Drop for Within {
+    fn drop(&mut self) {
+        HERE.with(|h| h.set(self.0));
+    }
+}
+
+/// `balance.json` 里的棋盘：新开的图默认用它。内容数据载入时就要用（地块标签 `"H7"` 要换成
+/// 下标），所以单独读，不等 [`super::content`]。
+pub fn default_board() -> &'static Board {
     BOARD.get_or_init(|| {
         #[derive(Deserialize)]
         struct File {
@@ -162,5 +198,32 @@ mod tests {
         assert_eq!(label(0), "A1");
         assert!(all().all(|i| ring(i) <= max_ring()));
         assert!(all().any(|i| ring(i) == max_ring()));
+    }
+
+    #[test]
+    fn a_label_means_the_cell_of_the_board_it_is_read_on() {
+        use crate::data::unlocks::parse_label;
+        let small = Board {
+            w: 9,
+            h: 9,
+            hq: [4, 4],
+        };
+        let d = *default_board();
+        // C2：第三列、第二行。
+        assert_eq!(parse_label("C2"), Some(d.w as u16 + 2));
+        assert_eq!(on(small, || parse_label("C2")), Some(9 + 2));
+        // 嵌套：出来还原成外面那张图。
+        let big = Board {
+            w: 21,
+            h: 21,
+            hq: [10, 10],
+        };
+        on(big, || {
+            assert_eq!(on(small, || hq()), 4 * 9 + 4);
+            assert_eq!(hq(), 10 * 21 + 10);
+            assert_eq!(parse_label("U21"), Some(21 * 21 - 1));
+        });
+        assert_eq!(on(small, || parse_label("J1")), None);
+        assert_eq!(board(), d);
     }
 }

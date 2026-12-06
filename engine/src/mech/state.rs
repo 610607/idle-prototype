@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 52;
+pub const SAVE_VERSION: u32 = 53;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -448,6 +448,10 @@ pub struct State {
     /// 不进去，`Cycle::held`），撤下时回去（`Cycle::stand_down`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub home: Option<Place>,
+}
+
+pub(crate) fn default_board() -> crate::data::board::Board {
+    *crate::data::board::default_board()
 }
 
 fn is_zero_u8(v: &u8) -> bool {
@@ -931,6 +935,9 @@ pub struct Cycle {
     pub previews: Vec<MapPreview>,
     pub seed: u64,
     pub modifier: String,
+    /// 这张图的棋盘（#245）：多大、总部在哪。入口用 `data::board::within` 进到它里面算。
+    #[serde(default = "crate::mech::state::default_board")]
+    pub board: crate::data::board::Board,
     pub started_at: i64,
     /// Wall-clock seconds skipped while this cycle was paused. Periodic rules run on
     /// wall time minus this offset.
@@ -1250,6 +1257,13 @@ pub struct TideEntry {
     pub skipped_alert: bool,
     #[serde(skip)]
     pub muster: Vec<Muster>,
+}
+
+impl GameState {
+    /// 进到这一局当前这张图里算（`data::board::within`）：推进、命令、画面这些入口先拿一个。
+    pub fn here(&self) -> crate::data::board::Within {
+        crate::data::board::within(self.cycle.board)
+    }
 }
 
 impl GameState {
