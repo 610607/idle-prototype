@@ -462,11 +462,11 @@ L1 实战（`calibrate field greedy`，机器人第 6/12/24/48 小时的真实�
 ```bash
 cargo run --profile fast --example eval -- tutorial [--think 1] [--seeds 4]       # 每个种子一列，看各里程碑
 WALK_LOG=0 cargo run --profile fast --example eval -- tutorial --seeds 1          # 种子 0 的命令、事件和终局局面
-cargo run --profile fast --example eval -- run greedy --start tutorial [--think 1] --seeds 8 --hours 72 --out /tmp/tg.json
-cargo run --profile fast --example eval -- review /tmp/tg.json                    # 对照 goals.json 的 tutorial_chapter1 和基线
+cargo run --profile fast --example eval -- run greedy --start home [--think 1] --seeds 8 --hours 72 --out /tmp/hg.json
+cargo run --profile fast --example eval -- review /tmp/hg.json                    # 对照 goals.json 的 tutorial_chapter1～4 和基线 home+greedy
 ```
 
-**连跑两局**（`eval run --start tutorial`，`run::Start::Tutorial`）：每个种子先由走法机器人打完第一章，再 `leave_map`、选第一张随机地图、开三条自动化（和 `textui::setup` 一样），然后由指定的人格接着玩随机地图。教学关放在 `T0` 之前两小时开打（`TUTORIAL_LEAD`），打完在选图页等到 `T0` 才选图，所以第二局从 `T0` 开始，所有按小时的读数和普通的局一样读；走法不受开局时刻影响（测试 `the_walk_does_not_depend_on_the_start_time`）。结果文件记 `"start": "tutorial"`，人格名写成 `tutorial+<人格>`（如 `tutorial+greedy`），基线另存 `eval/baseline/tutorial+greedy.json`；`tutorial.*` 和第二局的全部指标在同一个文件里，命令计数是两局之和。第二局成立过的部门开局就在（`seat_departments`），地图也和同种子的普通局不一样（随机数已经被教学关用过），所以第二局的读数不和普通基线逐种子比。这种跑法不写会话目录（`--sessions` 只给普通开局）。
+（2026-12-06，#287 起退役：旧教学关不再单独开局，四章搬进家地图，下面这段只留作记录；评估改用 `--start home`，四章的目标 `"run": "home"`、门槛由 `home+greedy` 判，基线 `eval/baseline/home+greedy.json`。）**连跑两局**（`eval run --start tutorial`，`run::Start::Tutorial`）：每个种子先由走法机器人打完第一章，再 `leave_map`、选第一张随机地图、开三条自动化（和 `textui::setup` 一样），然后由指定的人格接着玩随机地图。教学关放在 `T0` 之前两小时开打（`TUTORIAL_LEAD`），打完在选图页等到 `T0` 才选图，所以第二局从 `T0` 开始，所有按小时的读数和普通的局一样读；走法不受开局时刻影响（测试 `the_walk_does_not_depend_on_the_start_time`）。结果文件记 `"start": "tutorial"`，人格名写成 `tutorial+<人格>`（如 `tutorial+greedy`），基线另存 `eval/baseline/tutorial+greedy.json`；`tutorial.*` 和第二局的全部指标在同一个文件里，命令计数是两局之和。第二局成立过的部门开局就在（`seat_departments`），地图也和同种子的普通局不一样（随机数已经被教学关用过），所以第二局的读数不和普通基线逐种子比。这种跑法不写会话目录（`--sessions` 只给普通开局）。
 
 **目标**：`goals.json` 的 `tutorial_chapter1`（`"run": "tutorial"`，只读这种跑法的结果，门槛只由 `tutorial+greedy` 判）：打下门的时刻 p50 在 20～90 秒（p90 不超过 150 秒，只观察），两次操作之间最长 p50 不超过 20 秒（2026-12-01 起改成按章判，第一章 15 秒，见下面“每章的闲置门槛”），命令 10～40 条，第一次血量不够不在头两仗；第一次血量不够的时刻和第一次掉到一半血的时刻只观察。试玩反馈（一）之前打下门的窗口是 60～180 秒、p90 300 秒、命令 15～40 条，章节变短以后（见下面“试玩反馈（一）的数”）按设计者的意见改窄。基线（2026-11-29，8 个种子，`think` 1，72 小时）：打下门 p50 35 秒，最长等待 p50 5 秒，命令 p50 16 条；整章没有一次因为血量不够停下（`tutorial.first_short` 没有读数，门槛记为无法判断）。
 

@@ -405,7 +405,7 @@ fn the_next_crews_fog_walker_controls_both_route_filling_and_ordering() {
 fn route_preview_observes_the_same_unlock_as_issuing_the_order() {
     use idle_engine::client::api::Engine;
     use idle_engine::mech::intent::Command;
-    let mut game = Engine::from_state(built("tutorial_start"));
+    let mut game = Engine::from_state(built("home_start"));
     let squad = game.state.cycle.squad_at(0).id;
     let hq = idle_engine::data::board::hq();
     for anchors in [vec![hq], vec![]] {

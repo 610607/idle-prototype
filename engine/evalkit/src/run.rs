@@ -255,7 +255,7 @@ pub struct RunFile {
     /// How the run stopped (`Stop::label`); absent for a fixed-hours run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,
-    /// Where the games started (`Start::label`): `tutorial` when chapter one was played first;
+    /// Where the games started (`Start::label`): `home` when the home opening was played first;
     /// absent for a fresh start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<String>,
@@ -481,21 +481,16 @@ pub fn play_bot(seed: u64, persona: Persona, stop: Stop) -> (Game, BTreeMap<Stri
 pub enum Start {
     /// A new game on a random map: what every persona and the golden traces play.
     Fresh,
-    /// Chapter one of the tutorial first, played by the walkthrough (`tutorial.rs`, looking every
-    /// `think` seconds), then `leave_map`, the map choice and the usual setup; the persona plays
-    /// the random map after it. The second cycle has the departments founded in the tutorial.
-    Tutorial { think: i64 },
     /// 家（#263、#266）：家地图开局（旧四章，由同一个走法走，看一眼隔 `think` 秒）走完以后，人格
     /// 留在家里接着玩：家不收束、不换图，任务板和信箱只有家里有（家与远征骨架第 6 步）。
     Home { think: i64 },
 }
 
 impl Start {
-    /// `fresh`, `tutorial` or `home`.
+    /// `fresh` or `home`.
     pub fn parse(s: &str, think: i64) -> Option<Start> {
         match s {
             "fresh" => Some(Start::Fresh),
-            "tutorial" => Some(Start::Tutorial { think }),
             "home" => Some(Start::Home { think }),
             _ => None,
         }
@@ -505,59 +500,23 @@ impl Start {
     pub fn label(&self) -> Option<String> {
         match self {
             Start::Fresh => None,
-            Start::Tutorial { .. } => Some("tutorial".into()),
             Start::Home { .. } => Some("home".into()),
         }
     }
 
-    /// The name a run file gives the persona: `tutorial+greedy` after the tutorial, so it has a
-    /// baseline of its own.
+    /// The name a run file gives the persona: `home+greedy` at home, so it has a baseline of its
+    /// own.
     pub fn persona_name(&self, persona: Persona) -> String {
         match self {
             Start::Fresh => persona.name(),
-            Start::Tutorial { .. } => format!("tutorial+{}", persona.name()),
             Start::Home { .. } => format!("home+{}", persona.name()),
         }
     }
 }
 
-/// How long before `T0` a `Start::Tutorial` game begins: the tutorial is played in this time,
-/// then the clock waits at the map choice until `T0`, so the random map starts at `T0` and every
-/// hour-based probe reads as in a fresh game.
+/// How long before `T0` a `Start::Home` game begins: the home opening is played in this time,
+/// then the clock runs on to `T0`, so every hour-based probe reads from `T0` as in a fresh game.
 pub const TUTORIAL_LEAD: i64 = 7200;
-
-/// One bot game after the tutorial (`Start::Tutorial`): the walkthrough's metrics (`tutorial.*`)
-/// and commands are added to the persona's.
-pub fn play_after_tutorial(
-    seed: u64,
-    persona: Persona,
-    stop: Stop,
-    think: i64,
-) -> (Game, BTreeMap<String, u32>) {
-    let (walk, mut e) =
-        crate::tutorial::play_at(seed, think, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
-    let mut bot = Bot::new(persona.policy());
-    assert!(
-        walk.at.contains_key(crate::tutorial::END) && bot.act(&mut e, &Command::LeaveMap).is_ok(),
-        "seed {seed}: the walkthrough did not finish chapter one: {:?}",
-        walk.at
-    );
-    e.advance(T0);
-    for cmd in setup_cmds() {
-        bot.act(&mut e, cmd).unwrap();
-    }
-    let mut driver = Driver::Bot(persona, bot);
-    let mut g = measure_until(e, &mut driver, stop);
-    let Driver::Bot(_, bot) = driver else {
-        unreachable!()
-    };
-    g.metrics.extend(crate::tutorial::metrics(&walk));
-    let mut used = walk.used.clone();
-    for (k, n) in bot.used() {
-        *used.entry(k.clone()).or_insert(0) += n;
-    }
-    (g, used)
-}
 
 /// 家里的一局（`Start::Home`）：家地图开局由走法在 `T0` 以前走完，人格从 `T0` 起在家里接着玩，
 /// 开局的指标（`tutorial.*`）和命令算进来。开局后家里不用 `setup_cmds`（那是新随机图的设定），规则
@@ -837,7 +796,7 @@ pub fn run(
     run_from(persona, seeds, stop, threads, sessions, Start::Fresh)
 }
 
-/// [`run`] from `start`. A run after the tutorial writes no session directories (a session
+/// [`run`] from `start`. A run that starts at home writes no session directories (a session
 /// replays one cycle from a fresh game).
 pub fn run_from(
     persona: Persona,
@@ -854,7 +813,6 @@ pub fn run_from(
     let results = per_seed(seeds, threads, |seed| {
         let (mut g, used) = match start {
             Start::Fresh => play_bot(seed, persona, stop),
-            Start::Tutorial { think } => play_after_tutorial(seed, persona, stop, think),
             Start::Home { think } => play_home(seed, persona, stop, think),
         };
         if let Some(out) = sessions {
@@ -1005,15 +963,15 @@ pub fn timeline(seed: u64, persona: Persona, hours: i64) {
 mod tests {
     use super::*;
 
-    /// A game with most systems locked (the tutorial's unlock profile): the bots' commands that
+    /// A game with most systems locked (the home's unlock profile): the bots' commands that
     /// are locked are refused, and every bot keeps playing without a panic.
     #[test]
-    fn bots_survive_a_tutorial_profile_game() {
+    fn bots_survive_a_home_profile_game() {
         use idle_engine::mech::unlocks::Start;
         for style in Style::ALL.into_iter().chain([Style::Sandbag]) {
             let persona = Persona { style, every: 1 };
             let mut bot = Bot::new(persona.policy());
-            let mut e = Engine::new_with(1, T0, textui::DEVICE, &Start::tutorial());
+            let mut e = Engine::new_with(1, T0, textui::DEVICE, &Start::home());
             for cmd in setup_cmds() {
                 let _ = bot.act(&mut e, cmd);
             }
@@ -1070,37 +1028,6 @@ mod tests {
         );
         assert_eq!(f.persona, "home+greedy");
         assert!(f.metrics.contains_key("mission.started"));
-    }
-
-    /// `--start tutorial`: chapter one by the walkthrough, then the persona on a random map from
-    /// `T0`; the chapter's commands count, so none of them reads as never used.
-    #[test]
-    fn a_run_can_start_on_the_tutorial() {
-        let (g, used) = play_after_tutorial(1, Persona::REFERENCE, Stop::hours(2), 5);
-        assert_eq!(g.e.state.cycle.started_at, T0);
-        assert_eq!(g.e.state.cycle.number, 2);
-        assert!(g.metrics["tutorial.secs.gate_won"].is_some());
-        assert!(g.metrics.contains_key("owned.h6") || g.metrics.contains_key("score.final"));
-        for c in [
-            "leave_map",
-            "found_department",
-            "sortie",
-            "heal",
-            "set_med_line",
-            "choose_map",
-        ] {
-            assert!(used.contains_key(c), "{c} unused: {used:?}");
-        }
-        let f = run_from(
-            Persona::REFERENCE,
-            &[1],
-            Stop::hours(1),
-            1,
-            None,
-            Start::Tutorial { think: 5 },
-        );
-        assert_eq!(f.persona, "tutorial+greedy");
-        assert_eq!(f.start.as_deref(), Some("tutorial"));
     }
 
     /// `--cycles`: the bot collapses, carries someone in and plays the next cycle; the first

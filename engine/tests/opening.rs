@@ -1,5 +1,5 @@
-//! The tutorial map (`content/maps.json`, docs/design-v2-stage3.md S1 and S2): it loads in the
-//! middle of the board with one operative, its first fight resolves in a few seconds, its economy
+//! 家地图开局（#287：旧教学关退役，它的四章搬进家地图 `home`，docs/design-v2-stage3.md S1 和 S2）：
+//! it loads in the middle of the board with one operative, its first fight resolves in a few seconds, its economy
 //! settles every few seconds at the map's multiplier, its gate holds a lone operative back but
 //! not two, and random maps are untouched.
 
@@ -97,12 +97,12 @@ fn tile_actions_name_each_shortfall_in_preview_and_textui() {
     }
 }
 
-fn tutorial(seed: u64) -> Engine {
+fn home(seed: u64) -> Engine {
     Engine::new_map(
         seed,
         T0,
         "test",
-        &idle_engine::data::start::start().tutorial_map,
+        &idle_engine::data::start::start().home_map,
     )
     .unwrap()
 }
@@ -142,23 +142,23 @@ fn recruit(seed: u64, class: &str) -> UnitSpec {
 
 #[test]
 fn the_tutorial_starts_small_in_the_middle_of_the_board() {
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let v = e.view();
     let b = v.bounds.expect("a fixed map has bounds");
     assert_eq!(
         b,
         Bounds {
-            x: 4,
-            y: 4,
-            w: 7,
-            h: 7
+            x: 3,
+            y: 3,
+            w: 9,
+            h: 9
         }
     );
     assert_eq!(
         v.pace,
         Some(
             content()
-                .map(&idle_engine::data::start::start().tutorial_map)
+                .map(&idle_engine::data::start::start().home_map)
                 .unwrap()
                 .pace
         )
@@ -203,7 +203,7 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
 
 #[test]
 fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let north = hq(&e.state) - board::w() as u16;
     let sq = e.state.cycle.squads().next().unwrap().id;
     e.command(&once(sq, north)).unwrap();
@@ -226,7 +226,7 @@ fn the_first_fight_takes_seconds_and_the_tile_can_be_claimed() {
 
 #[test]
 fn the_economy_accrues_every_second_at_the_multiplier() {
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let pace = e.state.cycle.pace();
     assert_eq!(pace.hour_secs(), 30);
     // A staffed scrapyard on the plot next to the HQ.
@@ -303,7 +303,7 @@ fn random_maps_have_no_bounds_and_the_old_pace() {
 #[test]
 fn the_gate_is_won_by_formation() {
     for seed in 0..12 {
-        let e = tutorial(seed);
+        let e = home(seed);
         let s = &e.state;
         let van: Vec<UnitSpec> = s
             .cycle
@@ -435,20 +435,17 @@ fn dispatched(e: &Engine) -> i32 {
 #[test]
 fn the_tutorial_opens_systems_as_chapter_one_goes() {
     use idle_engine::data::unlocks::System;
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let v = e.view();
     let open: Vec<System> = System::ALL.into_iter().filter(|s| v.shows(*s)).collect();
-    // 暂停、信箱（#257）和任务板（#259）也开着：教学关里不会有信箱，恢复只在暂停时出现，任务板
-    // 只在家里有任务，所以画面和录下的轨迹不变；旧教学关要弃用（#287），家用自己的档案
-    // （`home`）把它们按自己的排法藏起来。
+    // 暂停、信箱（#257）一开局就开着；任务板（#259）要打下裂隙口才开（家的档案 `home`）。
     assert_eq!(
         open,
         vec![
             System::Dispatch,
             System::Claim,
             System::Pause,
-            System::Mailbox,
-            System::Missions
+            System::Mailbox
         ]
     );
     let next: Vec<(&str, i32, i32)> = v
@@ -532,7 +529,7 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
 #[test]
 fn the_vanguard_carries_wounds_until_the_clinic_heals_them() {
     use idle_engine::mech::medic;
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let sq = squad(&e);
     let id = e.state.cycle.members(sq).next().unwrap();
     let mut wounds = 0;
@@ -592,7 +589,7 @@ fn the_vanguard_carries_wounds_until_the_clinic_heals_them() {
 #[test]
 fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() {
     use idle_engine::data::unlocks::System;
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let sq = squad(&e);
     let route = Command::Sortie {
         squad: sq,
@@ -696,7 +693,7 @@ fn chapter_one_opening_dispatches_founds_the_dispatch_office_and_sets_a_route() 
 #[test]
 fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     use idle_engine::client::textui;
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let opts = textui::Options::default();
     let gate = at("H7");
     // The lone vanguard at full health cannot win the gate.
@@ -875,7 +872,7 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
     }
     assert_eq!(
         e.command(&Command::LeaveMap),
-        Err(idle_engine::t!("err.map_not_done"))
+        Err(idle_engine::t!("err.home_stays"))
     );
     // The nest in the north-east opens chapter three (the walk of chapters two and three is the
     // walkthrough's, `evalkit::tutorial`): the west appears, the map is not over yet.
@@ -899,97 +896,37 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
         let tv = &v.tiles[at(l) as usize];
         assert!(tv.revealed && !tv.enemies.is_empty(), "{l}");
     }
-    // The core won ends the map: the record is kept, the whole reaction table is laid out on the
-    // board, collapsing is open and the way on to a formal run is first in the menu.
+    // The core won ends the opening, not the map: home has no chapter end, no collapse and
+    // nothing to carry; the outer ring appears and the game goes on at home.
     e.state.cycle.unlocks.as_mut().unwrap().won.insert(at("H5"));
     t += 10;
     e.advance(t);
     let v = e.view();
-    assert!(v.chapter_end.is_some());
-    assert!(v.shows(idle_engine::data::unlocks::System::Collapse));
-    let records: Vec<(&str, bool)> = v.records.iter().map(|r| (r.id.as_str(), r.done)).collect();
-    assert_eq!(records, [("glass_heart", true)]);
-    assert!(e.state.org.records.contains("glass_heart"));
-    let text = textui::board(&mut e, T0, &opts);
-    assert!(text.contains(&idle_engine::t!("cli.ledger.title")));
-    let items = textui::menu(&mut e, &opts);
-    assert!(matches!(items[0].cmd, Command::LeaveMap));
-    // 带走一人、封存一件 (#131): the picks still open come right after it, one per member of the
-    // roster and one per piece of equipment this cycle has.
-    assert!(matches!(items[1].cmd, Command::Carry { op: Some(_), .. }));
-    let carry = items
-        .iter()
-        .find(|i| matches!(i.cmd, Command::Carry { .. }))
-        .unwrap()
-        .cmd
-        .clone();
-    e.state.cycle.stash("shield_breaker");
-    let items = textui::menu(&mut e, &opts);
-    let seal = items
-        .iter()
-        .find(|i| matches!(&i.cmd, Command::Seal { item, on: true } if item == "shield_breaker"))
-        .expect("the breaker can be sealed from the menu")
-        .cmd
-        .clone();
-    e.command(&carry).unwrap();
-    e.command(&seal).unwrap();
-    let items = textui::menu(&mut e, &opts);
+    assert!(v.chapter_end.is_none());
+    assert!(!v.shows(idle_engine::data::unlocks::System::Collapse));
     assert!(
-        !items.iter().any(|i| match &i.cmd {
-            Command::Carry { .. } => true,
-            Command::Seal { item, .. } => item == "shield_breaker",
-            _ => false,
-        }),
-        "picked, the menu leaves them out"
+        v.tiles[at("D4") as usize].revealed,
+        "the outer ring appears"
     );
-    let exp = e.state.org.exp;
-    e.command(&Command::LeaveMap).unwrap();
-    let v = e.view();
-    assert_eq!(v.phase, idle_engine::mech::state::Phase::ChoosingMap);
-    assert_eq!(v.previews.len(), 3);
-    assert_eq!(v.records.len(), 1, "the page stays with the organisation");
-    assert!(
-        e.state.org.exp >= exp,
-        "leaving banks the cycle like a collapse"
-    );
-    assert_eq!(e.state.org.history.len(), 1);
-    let text = textui::board(&mut e, T0, &opts);
-    assert!(text.contains(&idle_engine::l10n::tr("record.glass_heart.did")));
-    // The formal run: a random map, everything open, the dispatch office in place for free.
-    e.command(&Command::ChooseMap { index: 0 }).unwrap();
-    assert!(e.state.cycle.unlocks.is_none());
-    assert!(e.state.cycle.map.is_none() && e.state.cycle.script.is_none());
-    assert!(e.state.org.departments.contains("dispatch_office"));
-    assert!(e.view().chapter_end.is_none());
-}
-
-/// Leaving the map is only possible once its chapter is over.
-#[test]
-fn the_tutorial_cannot_be_left_before_the_gate() {
-    let mut e = tutorial(0);
-    assert!(e.view().chapter_end.is_none());
     assert_eq!(
         e.command(&Command::LeaveMap),
-        Err(idle_engine::t!("err.map_not_done"))
+        Err(idle_engine::t!("err.home_stays"))
     );
-    let v = e.view();
-    let records: Vec<(&str, bool)> = v.records.iter().map(|r| (r.id.as_str(), r.done)).collect();
-    assert_eq!(records, [("glass_heart", false)]);
-    // A random-map game has no page until something is kept.
-    let mut r = Engine::new(0, T0, "test");
-    r.command(&Command::ChooseMap { index: 0 }).unwrap();
-    assert!(r.view().records.is_empty());
-    assert!(!r.view_json().contains("\"records\""));
+    let items = textui::menu(&mut e, &opts);
+    assert!(!items.iter().any(|i| matches!(
+        i.cmd,
+        Command::LeaveMap | Command::Carry { .. } | Command::Seal { .. }
+    )));
 }
 
 /// A long absence on the tutorial: the first hours are played out, the rest is skipped as if
 /// paused, so the clock lands on the target and every settlement before the cap happened.
 #[test]
 fn a_long_absence_on_the_tutorial_is_capped() {
-    let mut e = tutorial(0);
+    let mut e = home(0);
     win_and_claim(&mut e, at("I10"));
     let cap = content()
-        .map(&idle_engine::data::start::start().tutorial_map)
+        .map(&idle_engine::data::start::start().home_map)
         .unwrap()
         .offline_cap_secs;
     assert!(cap > 0);
@@ -1001,7 +938,7 @@ fn a_long_absence_on_the_tutorial_is_capped() {
     let gained = e.state.cycle.resources[idle_engine::data::Res::get("scrap")] - scrap;
     // The scrapyard ran for the capped time (storage caps it), not for a month.
     assert!(gained > 0);
-    let mut short = tutorial(0);
+    let mut short = home(0);
     win_and_claim(&mut short, at("I10"));
     short.advance(t + cap);
     assert_eq!(
@@ -1030,7 +967,7 @@ fn a_real_scripted_tide_keeps_its_delay_after_a_capped_absence() {
     scene["guards"] = serde_json::json!({});
     let initial = Engine::scene_from_json(&scene.to_string(), T0, "test").unwrap();
     let cap = content()
-        .map(&idle_engine::data::start::start().tutorial_map)
+        .map(&idle_engine::data::start::start().home_map)
         .unwrap()
         .offline_cap_secs;
     let save = initial.save();
@@ -1073,12 +1010,12 @@ fn a_real_scripted_tide_keeps_its_delay_after_a_capped_absence() {
 fn a_short_pause_preserves_trip_discovery_and_stand_up_deadlines() {
     use idle_engine::mech::state::Found;
 
-    let mut travelling = tutorial(0);
+    let mut travelling = home(0);
     let sq = squad(&travelling);
     let op = travelling.state.cycle.members(sq).next().unwrap();
     let north = hq(&travelling.state) - board::w() as u16;
     let cap = content()
-        .map(&idle_engine::data::start::start().tutorial_map)
+        .map(&idle_engine::data::start::start().home_map)
         .unwrap()
         .offline_cap_secs;
     let gap = 3;
@@ -1122,7 +1059,7 @@ fn a_short_pause_preserves_trip_discovery_and_stand_up_deadlines() {
     travelling.advance(resumed_at + 2);
     assert!(travelling.state.cycle.squad(sq).unwrap().trip.is_none());
 
-    let mut recovering = tutorial(0);
+    let mut recovering = home(0);
     let fighter = recovering.state.op_mut(op).unwrap().fighter_mut();
     fighter.down = true;
     fighter.up_at = T0 + cap + 1;
@@ -1144,9 +1081,9 @@ fn a_short_pause_preserves_trip_discovery_and_stand_up_deadlines() {
 fn hourly_rest_and_self_sufficiency_keep_the_played_hour_after_a_ragged_pause() {
     use idle_engine::mech::{medic, sim, world};
 
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let map = content()
-        .map(&idle_engine::data::start::start().tutorial_map)
+        .map(&idle_engine::data::start::start().home_map)
         .unwrap();
     let (cap, hour) = (map.offline_cap_secs, map.pace.hour_secs());
     let gap = 17;
@@ -1209,7 +1146,7 @@ fn hourly_rest_and_self_sufficiency_keep_the_played_hour_after_a_ragged_pause() 
 #[test]
 fn the_tutorial_has_room_for_one_formal_district() {
     use idle_engine::mech::zoning;
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let caps = zoning::caps(&e.state.cycle);
     assert_eq!((caps.formal_max, caps.size_max, caps.auto), (1, 8, false));
     let ids: Vec<u16> = e.state.cycle.districts().map(|d| d.id).collect();
@@ -1250,7 +1187,7 @@ fn the_tutorial_has_room_for_one_formal_district() {
 
 #[test]
 fn tutorial_does_not_show_a_surge_direction_before_one_is_scheduled() {
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let i = hq(&e.state);
     let v = e.view();
     let tile = &v.tiles[i as usize];
@@ -1409,10 +1346,10 @@ fn auto_layout_places_the_market_and_leaves_pins_alone() {
 /// ground laid at the start.
 #[test]
 fn ground_opened_later_carries_the_tags_of_its_former_use() {
-    let e = tutorial(1);
+    let e = home(1);
     let mut s = e.state.clone();
     let map = content()
-        .map(&idle_engine::data::start::start().tutorial_map)
+        .map(&idle_engine::data::start::start().home_map)
         .unwrap();
     let mut later = 0;
     for entry in &map.script {
@@ -1436,7 +1373,7 @@ fn ground_opened_later_carries_the_tags_of_its_former_use() {
 /// 卡住的时长就指出它的格子；做到以后换成下一个，从做到的那一刻重新计时；局面和文字版都看得到。
 #[test]
 fn the_current_goal_waits_points_when_stalled_and_moves_on() {
-    let mut e = tutorial(0);
+    let mut e = home(0);
     let g = e.view().goal.expect("the tutorial opens with a goal");
     assert_eq!(g.since, e.state.cycle.started_at);
     assert!(!g.stalled);
@@ -1466,8 +1403,8 @@ fn the_current_goal_waits_points_when_stalled_and_moves_on() {
 /// 当前目标只由送出的时刻算，所以一口气推进和分几段推进、存档往返以后都一样。
 #[test]
 fn the_current_goal_is_the_same_however_time_is_cut() {
-    let mut a = tutorial(3);
-    let mut b = tutorial(3);
+    let mut a = home(3);
+    let mut b = home(3);
     let sq = squad(&a);
     for e in [&mut a, &mut b] {
         e.command(&once(sq, at("I10"))).unwrap();
