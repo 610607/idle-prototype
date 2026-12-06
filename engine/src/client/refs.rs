@@ -643,13 +643,9 @@ mod tests {
         assert!(v["hint"]["text_segs"].is_array());
         let g = checked_output(&e, &e.glossary_json(), e.glossary());
         // 联动的“还缺：带某标签的”带引用；第四章时教学的反应都凑得出了，拿开局的看。
-        let early = Engine::new_map(
-            0,
-            1_700_000_000,
-            "test",
-            &crate::data::start::start().home_map,
-        )
-        .unwrap();
+        // 用不藏名字的旧四章：藏名字的家开局（#267）在 JSON 出口才把描述里的名字换成白话，
+        // 和不过出口的 `glossary()` 对不上是有意的。
+        let early = Engine::new_map(0, 1_700_000_000, "test", "home").unwrap();
         let ge = checked_output(&early, &early.glossary_json(), early.glossary());
         assert!(has_segments(&ge["terms"], "verdict_segs"));
         assert!(has_segments(&g["terms"], "line_segs"));
