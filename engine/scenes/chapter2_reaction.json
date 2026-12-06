@@ -1,6 +1,6 @@
 {
-  "_doc": "Tutorial chapter two opens: the gate H7 is won, the marksman joined (reactions need no doctrine); the former archive J7 east (a patrol drone with a lamp ghoul) sets off the first reaction; the lone drone at I7 does not (the vanguard only bashes with shock at two foes or more).",
-  "map": "tutorial",
+  "_doc": "Home opening (the old tutorial's) chapter two opens: the gate H7 is won, the marksman joined (reactions need no doctrine); the former archive J7 east (a patrol drone with a lamp ghoul) sets off the first reaction; the lone drone at I7 does not (the vanguard only bashes with shock at two foes or more).",
+  "map": "home",
   "elapsed_secs": 540,
   "departments": ["dispatch_office"],
   "done": { "dispatched": 5, "claimed": 19, "hired": 2, "healed": 3 },

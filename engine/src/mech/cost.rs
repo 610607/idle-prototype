@@ -369,9 +369,9 @@ mod tests {
         let yard = content().facility("scrapyard").unwrap().cost.clone();
         assert_eq!(build_price(&s, "scrapyard").unwrap(), yard);
         let mut t = sim::new_game(3, 1_000_000, "test");
-        sim::start_map(&mut t, &crate::data::start::start().tutorial_map).unwrap();
+        sim::start_map(&mut t, &crate::data::start::start().home_map).unwrap();
         let c = content()
-            .map(&crate::data::start::start().tutorial_map)
+            .map(&crate::data::start::start().home_map)
             .unwrap()
             .costs
             .clone()

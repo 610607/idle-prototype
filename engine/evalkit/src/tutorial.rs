@@ -1061,7 +1061,7 @@ pub fn play_on_at(map: &str, seed: u64, think: i64, limit: i64, start: i64) -> (
 }
 
 fn play_with(seed: u64, think: i64, limit: i64, start: i64, walk: Walk) -> (Walk, Engine) {
-    let map = &idle_engine::data::start::start().tutorial_map;
+    let map = &idle_engine::data::start::start().home_map;
     play_map(map, seed, think, limit, start, walk)
 }
 
@@ -1384,7 +1384,7 @@ pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
         s.seed,
         T0,
         DEVICE,
-        &idle_engine::data::start::start().tutorial_map,
+        &idle_engine::data::start::start().home_map,
     )?;
     let think = s.think.max(1);
     let mut at: BTreeMap<String, i64> = BTreeMap::new();
@@ -1450,11 +1450,13 @@ pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
             chapter_idle(|k| at.get(k).copied(), &moves, *from, to).map(|x| (*ch, x))
         })
         .collect();
+    // 家没有收束（`MapDef::ending`），走到最后一拍（`END`，打下核心）就算走完。
+    let ended = at.get(END).copied();
     Ok(Replayed {
         at,
         broken,
         promised,
-        ended: script::ended(&e.state).map(|x| x - T0),
+        ended,
         idle,
     })
 }
@@ -1490,7 +1492,7 @@ fn keep_promises(
 
 /// Every hint of the map that promises something, by entry id (what `--check` covers).
 pub fn promising_hints() -> Vec<String> {
-    let map = &idle_engine::data::start::start().tutorial_map;
+    let map = &idle_engine::data::start::start().home_map;
     idle_engine::data::content()
         .map(map)
         .map(|m| {

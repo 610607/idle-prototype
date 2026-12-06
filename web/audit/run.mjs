@@ -65,7 +65,7 @@ const VIEWPORTS = [
 // 快检里桌面宽度只走这几个场景（加上场景以外的几个画面），点格子只在这几个场景里点：两种宽度、各个场景的
 // 点击框和排版毛病大多是同一个，挑教学关地图、随机地图，建筑多的、小队在外的、来潮和战报的各一个。
 // 全检和点名的场景（--scenes）照旧都走。名单里的场景没了，巡检报错退出（改名单，别让它悄悄变短）。
-const QUICK_DESKTOP = ['tutorial_start', 'chapter4_heart', 'collapse_eve', 'tide_entry'];
+const QUICK_DESKTOP = ['home_start', 'chapter4_heart', 'collapse_eve', 'tide_entry'];
 const QUICK_BOARD = ['chapter4_heart', 'collapse_eve', 'midgame'];
 const trimmed = quick && !only;
 // 假的钟：计时器（战报回放、横幅和提示条的计时）只在巡检让它走的时候走，每一步走固定的毫秒数；
@@ -843,30 +843,20 @@ async function walkExtra(name, vp) {
       await settle(job, 300);
       await snap(job, 'collapse_eve', 'mapchoice', { terms: true });
     } else if (name === 'chapterend') {
-      await boot(job, '?scene=chapter4_heart');
-      // 第四章：打下折光之心（每人带破盾器，硬打，往后推三小时）。
-      const ok = await page.evaluate(() => {
-        const h = window.__idle;
-        const g = h.game;
-        const s = h.view().squads[0];
-        for (const m of s.members) g.debug({ dbg: 'op', op: m, set: { item: 'shield_breaker', hp_pct: 100 } });
-        g.debug({ dbg: 'patch', patch: { armory: { arms: 5, armor: 5, drills: 5 } } });
-        g.command({ cmd: 'assault', squad: s.id });
-        g.debug({ dbg: 'skip', hours: 3 });
-        h.refresh();
-        return !!h.view().chapter_end;
-      });
-      if (!ok) broke('chapter4_heart', job, '没打下折光之心，章末弹窗没出来');
+      // 章末弹窗只有旧教学关有（家没有收束，#287）：直接从旧教学关的章末场景进，弹窗跟它一起退役。
+      await boot(job, '?scene=chapter4_end');
+      const ok = await page.evaluate(() => !!window.__idle.view().chapter_end);
+      if (!ok) broke('chapter4_end', job, '章末弹窗没出来');
       await settle(job, 300);
-      await snap(job, 'chapter4_heart', 'chapter-end', { terms: true });
+      await snap(job, 'chapter4_end', 'chapter-end', { terms: true });
       await page.keyboard.press('Escape');
       await settle(job, 100);
       if (await visible(job, '.ending-dialog')) {
-        findings.push({ check: 'popover', kind: 'escape', where: 'chapter-end', text: '', detail: '「章末弹窗」开着时按 Escape 关不掉', scene: 'chapter4_heart', vp: job.vp, page: 'chapter-end' });
+        findings.push({ check: 'popover', kind: 'escape', where: 'chapter-end', text: '', detail: '「章末弹窗」开着时按 Escape 关不掉', scene: 'chapter4_end', vp: job.vp, page: 'chapter-end' });
         await page.locator('.ending-dialog .btn.ghost').click().catch(() => null);
       }
       await settle(job, 100);
-      await snap(job, 'chapter4_heart', 'chapter-end-closed', { terms: true });
+      await snap(job, 'chapter4_end', 'chapter-end-closed', { terms: true });
     }
   } catch (e) {
     if (e.stall) throw e;
@@ -881,7 +871,7 @@ async function walkExtra(name, vp) {
 let scenes;
 {
   const job = await newPage(VIEWPORTS[0] ?? ['phone', { width: 400, height: 800 }]);
-  await boot(job, '?scene=tutorial_start');
+  await boot(job, '?scene=home_start');
   scenes = await job.page.evaluate(async () => (await import('/src/engine/client.ts')).Game.scenes());
   await job.ctx.close();
 }
