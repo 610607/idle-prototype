@@ -1,37 +1,60 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import type { MissionView, ParcelView } from '../types';
 import { Cost, Section, shows, useCtx } from './common';
+import { useLayer } from './layers';
 import { RefChip } from './Term';
 
-/** 家的出门（#257、#259、#260，家与远征骨架第 5 步）：暂停键、信箱、任务板。放在总部页最上面，
- *  位置等界面布局方案定了再挪。 */
+/** 家的出门（#257、#259、#260）：任务板。放在总部页最上面，拆总部时挪到“出门”。暂停和信箱在顶栏
+ *  （界面结构 N1，#333）。 */
 export function HomeErrands() {
   const { view } = useCtx();
   if (view.phase !== 'active') return null;
+  return <MissionBoard />;
+}
+
+/** 顶栏的暂停键（前期用：敌袭预告时先停下来摆好）。停着时亮起来；在小地图里时家只随步数走，不出。 */
+export function PauseKey() {
+  const { view, run } = useCtx();
+  if (view.phase !== 'active' || !shows(view, 'pause') || view.mode === 'stepping') return null;
+  const paused = view.mode === 'paused';
+  const label = paused ? t('errands.paused') : t('errands.pause_hint');
   return (
-    <>
-      <PauseLine />
-      <Mailbox />
-      <MissionBoard />
-    </>
+    <button
+      className={'pill round pause-key' + (paused ? ' on' : '')}
+      onClick={() => run({ cmd: paused ? 'resume' : 'pause' }, paused ? t('errands.resumed') : t('errands.paused_done'))}
+      aria-pressed={paused}
+      aria-label={paused ? t('errands.resume') : t('errands.pause')}
+      title={label}
+    >
+      <Icon id={paused ? 'play' : 'pause'} size={16} />
+    </button>
   );
 }
 
-/** 暂停这张图（前期用：来潮预告时先停下来摆好）。在小地图里时只随步数走，不能暂停。 */
-function PauseLine() {
-  const { view, run } = useCtx();
-  if (!shows(view, 'pause') || view.mode === 'stepping') return null;
-  const paused = view.mode === 'paused';
+/** 顶栏的信箱键：有包裹才出，带件数；点开是信箱。 */
+export function MailKey() {
+  const { view } = useCtx();
+  const [open, setOpen] = useState(false);
+  const key = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const n = view.mailbox?.length ?? 0;
+  const live = view.phase === 'active' && n > 0 && shows(view, 'mailbox');
+  useLayer(open && live, 'popover', () => setOpen(false), () => [key.current, pop.current]);
+  if (!live) return null;
   return (
-    <div className={'card row ' + (paused ? 'striped' : '')} style={{ gap: 8 }}>
-      <Icon id={paused ? 'alert' : 'clock'} size={20} />
-      <span className="grow small">{paused ? t('errands.paused') : t('errands.pause_hint')}</span>
-      <button className={'btn small' + (paused ? ' primary' : '')} onClick={() => run({ cmd: paused ? 'resume' : 'pause' }, paused ? t('errands.resumed') : t('errands.paused_done'))}>
-        {paused ? t('errands.resume') : t('errands.pause')}
+    <>
+      <button ref={key} className="pill round mail-key" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t('errands.mailbox.key', { n })} title={t('errands.mailbox.key', { n })}>
+        <Icon id="skill-parcel" size={16} />
+        <span className="badge hazard">{n}</span>
       </button>
-    </div>
+      {open ? (
+        <div ref={pop} className="menu-pop mail-pop" data-layer="popover">
+          <Mailbox />
+        </div>
+      ) : null}
+    </>
   );
 }
 

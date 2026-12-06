@@ -2167,6 +2167,10 @@ button.row.clickable:hover { background: var(--panel-3); }
 .todo-pill { gap: 4px; padding: 0 10px; }
 .todo-pill.red { background: var(--seal); color: var(--seal-ink); }
 .todo-pill.red .icon { color: inherit; }
+.pill.round.pause-key.on { border-image-source: var(--u-seal); border-image-slice: 5 fill; color: var(--seal-ink); }
+.pill.round.pause-key.on .icon { color: inherit; }
+.mail-key .badge { position: absolute; top: -14px; right: -14px; }
+.mail-pop { right: 0; left: auto; min-width: min(360px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; }
 .todo-pop { right: 0; left: auto; min-width: min(360px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
 .nav-bars { flex: none; display: flex; gap: 2px; width: 70%; margin-top: 4px; }
 .nav-bar { display: block; flex: 1 1 0; height: 4px; background: var(--stone-line); }

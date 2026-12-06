@@ -681,6 +681,7 @@
   "errands.paused_done": "暂停了",
   "errands.resumed": "继续走了",
   "errands.mailbox.title": "信箱",
+  "errands.mailbox.key": "信箱：{n} 件等领取",
   "errands.mailbox.hint": "出门回来的人和东西先进信箱，领取才到家。",
   "errands.mailbox.people": "回来的人：{names}",
   "errands.mailbox.claim": "领取",
