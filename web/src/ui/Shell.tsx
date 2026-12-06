@@ -874,6 +874,20 @@ export function GoalLine({ bar }: { bar?: boolean }) {
       <span className="hint-tag">{t('shell.goal.tag')}</span>
       <span className="hint-text grow">
         <Said text={goal.text} segs={goal.text_segs} />
+        {goal.why ? (
+          <span className="goal-why" data-goal-why>
+            <span className="why-line">
+              <b>{t('shell.goal.why')}</b>
+              <Said text={goal.why.text} segs={goal.why.text_segs} />
+            </span>
+            {goal.why.fix ? (
+              <span className="why-line">
+                <b>{t('shell.goal.fix')}</b>
+                <Said text={goal.why.fix} segs={goal.why.fix_segs} />
+              </span>
+            ) : null}
+          </span>
+        ) : null}
       </span>
     </div>
   );
@@ -962,7 +976,8 @@ export function TaskFlash() {
   const { flash } = useNews();
   const hint = currentHint(view);
   const hintKey = hint && now - hint.t < HINT_FRESH_SECS ? `${hint.t}:${hint.text}` : null;
-  const goalKey = view.goal?.text ?? null;
+  // 目标没换、但刚输了一仗多出“还没拿下”那一句，也亮一下
+  const goalKey = view.goal ? `${view.goal.text}|${view.goal.why?.text ?? ''}` : null;
   const first = useRef(true);
   const timer = useRef<number | undefined>(undefined);
   // 有新的要亮，但通知口还被横幅占着：等它们走完（通知只有一个口，layers.ts）

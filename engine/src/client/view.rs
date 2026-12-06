@@ -1901,6 +1901,18 @@ pub struct GoalView {
     pub since: i64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub stalled: bool,
+    /// 目标格这个目标开着以后最近一次没打下来（出击输了、停在它前面、守城丢了）：战报诊断，和
+    /// 能补上的那一半标签现在谁带着。打下来以前一直挂着；没诊断出什么就没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<GoalWhy>,
+}
+
+/// 目标格为什么还没拿下：一句诊断（不带“诊断：”），和一句出路。
+#[derive(Serialize, Clone, Debug)]
+pub struct GoalWhy {
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
 }
 
 pub fn goal_view(state: &GameState) -> Option<GoalView> {
@@ -1909,7 +1921,75 @@ pub fn goal_view(state: &GameState) -> Option<GoalView> {
         tile: g.tile,
         since: g.since,
         stalled: g.stalled,
+        why: g.tile.and_then(|tile| goal_why(state, tile, g.since)),
     })
+}
+
+/// 目标格 `tile` 在 `since` 以后最近一次没打下来的那一仗的诊断：各小队上一趟出击（输在这格或者
+/// 停在这格前面），和带诊断的事件（守城）里取最晚的。
+fn goal_why(state: &GameState, tile: u16, since: i64) -> Option<GoalWhy> {
+    use crate::mech::battle::report::Outcome;
+    let trips = state.cycle.squads().filter_map(|s| {
+        let t = s.last.as_ref().filter(|t| t.end >= since)?;
+        let trouble = if t.stopped_at == Some(tile) {
+            t.stop_trouble.clone()
+        } else {
+            t.results
+                .iter()
+                .find(|r| r.tile == tile && r.outcome != Outcome::Victory)
+                .and_then(|r| r.trouble.clone())
+        }?;
+        Some((t.end, trouble))
+    });
+    let events = state
+        .events
+        .iter()
+        .filter(|e| e.t >= since && e.tile == Some(tile))
+        .filter_map(|e| Some((e.t, e.trouble.clone()?)));
+    let (_, trouble) = trips.chain(events).max_by_key(|x| x.0)?;
+    let d = crate::client::api::Diagnosis::of(state, tile, &trouble);
+    Some(GoalWhy {
+        text: d.body,
+        fix: goal_fix(state, &trouble),
+    })
+}
+
+/// 出路：诊断点名的标签（挡伤害的、挂上了没碰上的）在反应表里和谁碰；先说手上有人带的那一半和
+/// 谁带着，都没人带就说缺哪个。敌人在我方身上碰出的反应，说它要的两个标签都落在同一个人身上。
+fn goal_fix(state: &GameState, trouble: &crate::mech::battle::report::Trouble) -> Option<String> {
+    use crate::mech::battle::report::Trouble;
+    let tag = match trouble {
+        Trouble::Blocked { tag, .. } | Trouble::Unused { tag, .. } => *tag,
+        Trouble::FoeReaction { row, .. } => {
+            let (a, b) = content().reaction(row)?.pair()?;
+            return Some(t!("view.goal.why.foe", a = a.said(), b = b.said()));
+        }
+    };
+    let mut halves: Vec<crate::data::Tag> = content()
+        .pairs()
+        .filter(|(r, _, _)| !r.dormant)
+        .filter_map(|(_, a, b)| match (a == tag, b == tag) {
+            (true, _) => Some(b),
+            (_, true) => Some(a),
+            _ => None,
+        })
+        .collect();
+    halves.dedup();
+    let givers = crate::mech::routine::our_givers(state);
+    for &half in &halves {
+        let from: Vec<_> = givers
+            .iter()
+            .filter(|g| g.tag == half)
+            .map(|g| crate::client::routine::source(state, &g.from, g.need))
+            .collect();
+        if !from.is_empty() {
+            let who = crate::client::routine::grouped(&from).join(&t!("glossary.sep"));
+            return Some(t!("view.goal.why.has", tag = half.said(), who = who));
+        }
+    }
+    halves
+        .first()
+        .map(|h| t!("view.goal.why.none", tag = h.said()))
 }
 
 pub fn hint_view(state: &GameState) -> Option<HintView> {

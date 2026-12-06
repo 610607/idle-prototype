@@ -1064,6 +1064,8 @@
   "board.matter.act": "去处理",
   "board.matter.in_todo": "待办条定位",
   "shell.goal.tag": "目标",
+  "shell.goal.why": "还没拿下",
+  "shell.goal.fix": "出路",
   "shell.hint.next": "下一条（还有 {n} 条）",
   "shell.goal.on_map": "在地图上指给我看",
   "shell.task.open": "目标、提示和下一个解锁",
