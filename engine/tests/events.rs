@@ -72,7 +72,7 @@ const EMITTERS: &[(&str, &[&str])] = &[
     ("Rearranged", &["unlocks::played"]),
     ("AutoLaidOut", &["unlocks::played"]),
     ("Departed", &["missions::start"]),
-    ("MissionDone", &["missions::fight"]),
+    ("MissionDone", &["missions::conclude"]),
     ("ParcelClaimed", &["errand::claim"]),
 ];
 

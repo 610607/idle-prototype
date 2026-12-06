@@ -10,7 +10,7 @@ use idle_engine::data::skirmish::{GroupDef, SkirmishDef};
 use idle_engine::kernel::entity::EntityId;
 use idle_engine::mech::battle;
 use idle_engine::mech::routes;
-use idle_engine::mech::skirmish::{self, End, Refused, Skirmish, Walk};
+use idle_engine::mech::skirmish::{self, End, Refused, Site, Skirmish, Walk};
 use idle_engine::mech::state::GameState;
 use idle_engine::mech::{sim, unit};
 use idle_engine::rules::walk;
@@ -77,11 +77,11 @@ fn the_gauntlet_is_the_big_map_fight_and_meeting_everyone_at_the_door() {
             .filter_map(|o| unit::entering(&unit::fielded(&s.cycle, o), &o.fighter().hurt()))
             .collect();
         let big = routes::route_battle(&s, &specs, tile, false);
-        let gauntlet = skirmish::gauntlet(&s, &map, tile, &who);
+        let gauntlet = skirmish::gauntlet(&s, &map, Site::Tile(tile), &who);
         assert_eq!(report_json(&gauntlet), report_json(&big), "seed {seed}");
 
         // 进门就全部接上：同一仗。
-        let mut sk = Skirmish::new(&s, &map, tile, &who);
+        let mut sk = Skirmish::new(&s, &map, Site::Tile(tile), &who);
         skirmish::enter_on(&s, &map, &mut sk, 0).unwrap();
         assert_eq!(sk.fights.len(), 1);
         let f = &sk.fights[0];
@@ -177,7 +177,7 @@ fn walls_and_foes_block_the_way() {
     let m = with_groups(&foes_of(&s));
     assert!(m.check(|_| true).is_empty(), "{:?}", m.check(|_| true));
     let g = m.grid();
-    let mut sk = Skirmish::new(&s, &m, 0, &party(&s));
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(0), &party(&s));
     sk.at = Some(g.idx(0, 5).unwrap());
     // 去右上角：绕过墙，不穿过站着敌人的格子。
     let path = skirmish::path_to(&m, &sk, g.idx(8, 0).unwrap()).unwrap();
@@ -202,7 +202,7 @@ fn leaping_matches_walking() {
         let m = with_groups(&foes_of(&s));
         let (tile, _) = wild(&s);
         let g = m.grid();
-        let mut base = Skirmish::new(&s, &m, tile, &party(&s));
+        let mut base = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
         skirmish::enter_on(&s, &m, &mut base, 0).unwrap();
         let w = Walk { state: &s, map: &m };
         let mut quiet = 0;
@@ -223,7 +223,7 @@ fn a_fight_on_the_way_stops_the_squad_and_wounds_it() {
     let m = with_groups(&foes_of(&s));
     let (tile, _) = wild(&s);
     let g = m.grid();
-    let mut sk = Skirmish::new(&s, &m, tile, &party(&s));
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
     skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
     assert!(sk.fights.is_empty(), "门口不挨着谁");
     // 往右走过 c 旁边：在挨着 c 的那一格停下打 c，没走到终点。
@@ -268,7 +268,7 @@ fn saving_midway_changes_nothing() {
         g.idx(8, 2).unwrap(),
     ];
     let run = |save_after: Option<usize>| {
-        let mut sk = Skirmish::new(&s, &m, tile, &party(&s));
+        let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
         skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
         for (k, &t) in route.iter().enumerate() {
             let _ = skirmish::walk_to_on(&s, &m, &mut sk, t);

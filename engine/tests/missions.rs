@@ -7,6 +7,7 @@ use idle_engine::kernel::entity::EntityId;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::missions;
 use idle_engine::mech::operative;
+use idle_engine::mech::skirmish;
 use idle_engine::mech::state::{GameState, MapMode};
 
 const T0: i64 = 1_760_000_000;
@@ -88,10 +89,10 @@ fn a_won_rescue_brings_the_party_and_the_rescued_home_through_the_mailbox() {
     assert_eq!(e.state.cycle.operatives().count(), before - idle.len());
     let won = missions::fight(&mut e.state).unwrap();
     assert_eq!(e.state.time, wall, "打任务不动墙钟");
-    assert_eq!(
-        map_time(&e.state) - t0,
-        m.steps as i64 * idle_engine::data::balance().small_map_step_secs
-    );
+    // 家按小地图上真走的步数推进（定义写的步数只是估计）。
+    let step = idle_engine::data::balance().small_map_step_secs;
+    let walked = map_time(&e.state) - t0;
+    assert!(walked > 0 && walked % step == 0, "{walked}");
     assert_eq!(e.state.cycle.mode, MapMode::Running);
     assert_eq!(e.state.mailbox.len(), 1);
     let parcel = &e.state.mailbox[0];
@@ -123,6 +124,52 @@ fn the_rescue_is_won_by_two_starters() {
     })
     .unwrap();
     assert!(missions::fight(&mut e.state).unwrap());
+}
+
+#[test]
+fn the_rescue_map_is_walked_step_by_step_and_can_be_left() {
+    // 任务写了小地图（#288）：进门、走向一组、撤出；撤出没做成，人带伤回信箱。
+    let (mut e, idle) = game(13);
+    e.command(&Command::StartMission {
+        mission: "rescue".into(),
+        people: idle.clone(),
+        items: vec![],
+    })
+    .unwrap();
+    let sk = missions::skirmish(&e.state).expect("营救任务有小地图");
+    assert_eq!(sk.at, None);
+    assert!(
+        e.command(&Command::MissionWalk { cell: 0 }).is_err(),
+        "没进门走不了"
+    );
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let sk = missions::skirmish(&e.state).unwrap();
+    assert_eq!(sk.steps, 1);
+    let map = sk.def().unwrap();
+    let (group, cell) = skirmish::nearest(map, sk).unwrap();
+    assert_eq!(
+        e.state.cycle.errand.as_ref().unwrap().steps,
+        1,
+        "家跟着走一步"
+    );
+    assert!(e.command(&Command::MissionEnter { entrance: 0 }).is_err());
+    e.command(&Command::MissionWalk { cell }).unwrap();
+    let sk = missions::skirmish(&e.state).expect("一组打掉了，还没清完");
+    assert!(!sk.alive[group]);
+    assert_eq!(sk.fights.len(), 1);
+    let steps = sk.steps;
+    assert_eq!(e.state.cycle.errand.as_ref().unwrap().steps, steps);
+    e.command(&Command::MissionLeave).unwrap();
+    assert!(e.state.cycle.errand.is_none());
+    assert_eq!(e.state.cycle.mode, MapMode::Running);
+    assert!(e.state.cycle.missions_done.is_empty(), "撤出不算做成");
+    assert_eq!(e.state.mailbox.len(), 1);
+    assert_eq!(
+        e.state.mailbox[0].people.len(),
+        idle.len(),
+        "撤出没有救出的人"
+    );
+    assert_eq!(board(&e.state), ["rescue"], "没做成还在板上");
 }
 
 #[test]
