@@ -127,7 +127,7 @@
   "event.hint.hearth.nest": "巢打掉了。三个人配合起来，能啃下更硬的格子。",
   "event.hint.hearth.raid_warning": "地盘大了，外面有人盯上了家：一伙人正朝巷子来，预告里写着还有多久。先暂停家地图，派一个队员到巷子驻守，看预告从守不住变成守得住，再放开。",
   "event.hint.hearth.raid_held": "守住了，巷子的灯还亮着。家里安顿下来了，可以先离开，回来时看看攒了多少。",
-  "event.hint.hearth.rift": "裂隙口打下来了。后面有人在喊救命：任务板开了，第一个任务是营救。挑几个闲着的人出门，家里会少人守。",
+  "event.hint.hearth.rift_gate": "裂隙口打下来了。后面有人在喊救命：任务板开了，第一个任务是营救。挑几个闲着的人出门，家里会少人守。",
   "event.hint.hearth.departed": "队伍出门了。出门的人不守家：敌袭预报跟着少算他们。",
   "event.hint.hearth.parcel_home": "领取了：回来的人回到花名册，救出来的人成了家里的队员。",
   "event.layout.auto": "{district}自动摆放：挪了 {n} 座建筑",

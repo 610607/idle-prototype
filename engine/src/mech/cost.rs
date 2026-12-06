@@ -369,13 +369,8 @@ mod tests {
         let yard = content().facility("scrapyard").unwrap().cost.clone();
         assert_eq!(build_price(&s, "scrapyard").unwrap(), yard);
         let mut t = sim::new_game(3, 1_000_000, "test");
-        sim::start_map(&mut t, &crate::data::start::start().home_map).unwrap();
-        let c = content()
-            .map(&crate::data::start::start().home_map)
-            .unwrap()
-            .costs
-            .clone()
-            .unwrap();
+        sim::start_map(&mut t, "home").unwrap();
+        let c = content().map("home").unwrap().costs.clone().unwrap();
         assert_eq!(
             claim_price(&t)[crate::data::Res::get("scrap")],
             c.claim_base[crate::data::Res::get("scrap")]

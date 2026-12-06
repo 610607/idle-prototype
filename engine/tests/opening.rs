@@ -98,13 +98,7 @@ fn tile_actions_name_each_shortfall_in_preview_and_textui() {
 }
 
 fn home(seed: u64) -> Engine {
-    Engine::new_map(
-        seed,
-        T0,
-        "test",
-        &idle_engine::data::start::start().home_map,
-    )
-    .unwrap()
+    Engine::new_map(seed, T0, "test", "home").unwrap()
 }
 
 fn hq(s: &GameState) -> u16 {
@@ -154,15 +148,7 @@ fn the_tutorial_starts_small_in_the_middle_of_the_board() {
             h: 9
         }
     );
-    assert_eq!(
-        v.pace,
-        Some(
-            content()
-                .map(&idle_engine::data::start::start().home_map)
-                .unwrap()
-                .pace
-        )
-    );
+    assert_eq!(v.pace, Some(content().map("home").unwrap().pace));
     for t in &v.tiles {
         let (x, y) = board::xy(t.i);
         let inside = (b.x..b.x + b.w).contains(&x) && (b.y..b.y + b.h).contains(&y);
@@ -912,10 +898,7 @@ fn chapter_one_plays_through_to_the_gate_with_the_menu() {
 fn a_long_absence_on_the_tutorial_is_capped() {
     let mut e = home(0);
     win_and_claim(&mut e, at("I10"));
-    let cap = content()
-        .map(&idle_engine::data::start::start().home_map)
-        .unwrap()
-        .offline_cap_secs;
+    let cap = content().map("home").unwrap().offline_cap_secs;
     assert!(cap > 0);
     let scrap = e.state.cycle.resources[idle_engine::data::Res::get("scrap")];
     let t = e.state.time;
@@ -953,10 +936,7 @@ fn a_real_scripted_tide_keeps_its_delay_after_a_capped_absence() {
     buildings.remove("F10");
     scene["guards"] = serde_json::json!({});
     let initial = Engine::scene_from_json(&scene.to_string(), T0, "test").unwrap();
-    let cap = content()
-        .map(&idle_engine::data::start::start().home_map)
-        .unwrap()
-        .offline_cap_secs;
+    let cap = content().map("home").unwrap().offline_cap_secs;
     let save = initial.save();
     let start = initial.state.time;
     let limit = start + cap;
@@ -1001,10 +981,7 @@ fn a_short_pause_preserves_trip_discovery_and_stand_up_deadlines() {
     let sq = squad(&travelling);
     let op = travelling.state.cycle.members(sq).next().unwrap();
     let north = hq(&travelling.state) - board::w() as u16;
-    let cap = content()
-        .map(&idle_engine::data::start::start().home_map)
-        .unwrap()
-        .offline_cap_secs;
+    let cap = content().map("home").unwrap().offline_cap_secs;
     let gap = 3;
     let resumed_at = T0 + cap + gap;
     travelling.command(&once(sq, north)).unwrap();
@@ -1069,9 +1046,7 @@ fn hourly_rest_and_self_sufficiency_keep_the_played_hour_after_a_ragged_pause() 
     use idle_engine::mech::{medic, sim, world};
 
     let mut e = home(0);
-    let map = content()
-        .map(&idle_engine::data::start::start().home_map)
-        .unwrap();
+    let map = content().map("home").unwrap();
     let (cap, hour) = (map.offline_cap_secs, map.pace.hour_secs());
     let gap = 17;
     assert!(cap > 0 && gap % hour != 0);
@@ -1333,9 +1308,7 @@ fn auto_layout_places_the_market_and_leaves_pins_alone() {
 fn ground_opened_later_carries_the_tags_of_its_former_use() {
     let e = home(1);
     let mut s = e.state.clone();
-    let map = content()
-        .map(&idle_engine::data::start::start().home_map)
-        .unwrap();
+    let map = content().map("home").unwrap();
     let mut later = 0;
     for entry in &map.script {
         for i in idle_engine::mech::mapgen::open(&mut s.cycle, map, &entry.id) {

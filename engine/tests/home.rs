@@ -3,7 +3,7 @@
 //! 来潮读不读库存能被编排切一次。
 
 use idle_engine::client::api::Engine;
-use idle_engine::data::{content, start::start, unlocks::parse_label};
+use idle_engine::data::{content, unlocks::parse_label};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::pressure;
 use idle_engine::mech::state::GameState;
@@ -11,7 +11,7 @@ use idle_engine::mech::state::GameState;
 const T0: i64 = 1_760_000_000;
 
 fn home() -> Engine {
-    Engine::new_map(5, T0, "test", &start().home_map).unwrap()
+    Engine::new_map(5, T0, "test", "home").unwrap()
 }
 
 fn at(l: &str) -> u16 {
@@ -21,7 +21,7 @@ fn at(l: &str) -> u16 {
 #[test]
 fn home_is_the_old_tutorial_board_with_one_more_ring() {
     let e = home();
-    let def = content().map(&start().home_map).unwrap();
+    let def = content().map("home").unwrap();
     assert!(def.home);
     assert_eq!(def.size, [9, 9]);
     assert!(e.state.cycle.is_home());
@@ -71,7 +71,7 @@ fn home_does_not_collapse_or_carry() {
 #[test]
 fn the_surge_stock_setting_can_be_switched_and_is_saved() {
     let mut e = home();
-    let def = content().map(&start().home_map).unwrap();
+    let def = content().map("home").unwrap();
     let base = def
         .threat_reads_stock
         .unwrap_or(idle_engine::data::balance().threat_reads_stock);
@@ -89,7 +89,7 @@ fn the_surge_stock_setting_can_be_switched_and_is_saved() {
 fn prices_switch_once_the_opening_is_done() {
     use idle_engine::mech::cost::claim_price;
     let mut e = home();
-    let def = content().map(&start().home_map).unwrap();
+    let def = content().map("home").unwrap();
     let heart = def.script.iter().find(|x| x.id == "heart_won").unwrap();
     let after = heart.give.costs.clone().expect("核心那一拍换价格");
     assert_eq!(e.state.cycle.map_costs(), def.costs.clone().unwrap());

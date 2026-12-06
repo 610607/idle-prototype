@@ -2,7 +2,7 @@
 //! 带回的东西进信箱、救出来的人点收后进花名册、一个任务只做成一次。
 
 use idle_engine::client::api::Engine;
-use idle_engine::data::{content, start::start};
+use idle_engine::data::content;
 use idle_engine::kernel::entity::EntityId;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::missions;
@@ -14,7 +14,7 @@ const T0: i64 = 1_760_000_000;
 
 /// 家开局，任务板开着，花名册上多两个闲着的人（固定属性，和教学送的一样）。
 fn game(seed: u64) -> (Engine, Vec<u32>) {
-    let mut e = Engine::new_map(seed, T0, "test", &start().home_map).unwrap();
+    let mut e = Engine::new_map(seed, T0, "test", "home").unwrap();
     idle_engine::mech::unlocks::grant(&mut e.state, "missions");
     let (c, _) = e.state.cycle.set_aside(&[], &[]);
     let mut idle = vec![];
@@ -174,11 +174,11 @@ fn the_rescue_map_is_walked_step_by_step_and_can_be_left() {
 
 #[test]
 fn the_home_opens_the_board_at_the_rift_gate() {
-    let def = content().map(&start().home_map).unwrap();
+    let def = content().map("home").unwrap();
     let gate = def.script.iter().find(|x| x.id == "rift_gate").unwrap();
     assert_eq!(gate.after.as_deref(), Some("heart_won"));
     assert_eq!(gate.give.unlock, ["missions"]);
-    let mut e = Engine::new_map(1, T0, "test", &start().home_map).unwrap();
+    let mut e = Engine::new_map(1, T0, "test", "home").unwrap();
     assert!(e.view().missions.board.is_empty(), "家开局任务板没开");
     // 任务板是家的：别的图上没有。
     let mut r = Engine::new(1, T0, "test");

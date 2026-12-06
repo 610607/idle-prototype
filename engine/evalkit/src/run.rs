@@ -527,7 +527,7 @@ pub fn play_home(
     stop: Stop,
     think: i64,
 ) -> (Game, BTreeMap<String, u32>) {
-    let map = &idle_engine::data::start::start().home_map;
+    let map = crate::opening::WALK_MAP;
     let (walk, mut e) =
         crate::opening::play_on_at(map, seed, think, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
     assert!(
@@ -998,7 +998,7 @@ mod tests {
     /// 打完、点收信箱，指标记下做成几个、第一个在第几小时。任务板要打下裂隙口才开，这里直接开。
     #[test]
     fn the_bot_runs_errands_at_home() {
-        let map = &idle_engine::data::start::start().home_map;
+        let map = crate::opening::WALK_MAP;
         let (walk, mut e) =
             crate::opening::play_on_at(map, 0, 5, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
         assert!(walk.at.contains_key(crate::opening::END));

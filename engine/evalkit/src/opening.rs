@@ -1060,8 +1060,12 @@ pub fn play_on_at(map: &str, seed: u64, think: i64, limit: i64, start: i64) -> (
     play_map(map, seed, think, limit, start, Walk::default())
 }
 
+/// 走法认的地图：旧四章那张家（`home`）。新游戏的家（`start.json` 的 `home_map`）换成 hearth 以后
+/// 走法还没跟上（#267 12-06 重做），评估和参考轨迹先留在旧四章上。
+pub const WALK_MAP: &str = "home";
+
 fn play_with(seed: u64, think: i64, limit: i64, start: i64, walk: Walk) -> (Walk, Engine) {
-    let map = &idle_engine::data::start::start().home_map;
+    let map = crate::opening::WALK_MAP;
     play_map(map, seed, think, limit, start, walk)
 }
 
@@ -1380,12 +1384,7 @@ pub fn load_standard_or_default() -> (u64, i64) {
 /// Plays the standard walkthrough back: each command at its moment, the clock advanced on the
 /// recording's grid. Err names the first command the game refused.
 pub fn replay_standard(s: &Standard) -> Result<Replayed, String> {
-    let mut e = Engine::new_map(
-        s.seed,
-        T0,
-        DEVICE,
-        &idle_engine::data::start::start().home_map,
-    )?;
+    let mut e = Engine::new_map(s.seed, T0, DEVICE, crate::opening::WALK_MAP)?;
     let think = s.think.max(1);
     let mut at: BTreeMap<String, i64> = BTreeMap::new();
     let mut promised = std::collections::BTreeSet::new();
@@ -1492,7 +1491,7 @@ fn keep_promises(
 
 /// Every hint of the map that promises something, by entry id (what `--check` covers).
 pub fn promising_hints() -> Vec<String> {
-    let map = &idle_engine::data::start::start().home_map;
+    let map = crate::opening::WALK_MAP;
     idle_engine::data::content()
         .map(map)
         .map(|m| {
@@ -1616,8 +1615,7 @@ mod tests {
     /// 家不收束。
     #[test]
     fn the_home_opening_walks_to_the_heart() {
-        let start = idle_engine::data::start::start();
-        let (b, e) = play_on(&start.home_map, 0, 1, 1800);
+        let (b, e) = play_on(crate::opening::WALK_MAP, 0, 1, 1800);
         assert!(b.at.contains_key(END), "{b:?}");
         assert!(e.state.cycle.is_home());
         let ring = parse_label("D4").unwrap();
