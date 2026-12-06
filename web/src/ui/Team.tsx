@@ -4,8 +4,9 @@ import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import type { Command, HeldRefitView, OpView, RoutineSource, SquadView, Tag, View } from '../types';
 import { resIndex, resKeys, resWith } from '../resources';
-import { Bar, Cost, fmtIn, OUTCOME_NAMES, Page, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
-import { ArmoryPanel, HealButton, HpBar, OpRow, SealedSection, SpecialsSection } from './Panels';
+import { Bar, Cost, DryRunView, fmtIn, OUTCOME_NAMES, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagChip, TagIO, useCtx } from './common';
+import { ArmoryPanel, HealButton, HpBar, SealedSection, SpecialsSection } from './Panels';
+import { OpDetail } from './Sheets';
 import { RoutineMarks, useRoutine } from './Routine';
 import { cardRef, DiagnosisLine, opRef, PassedLine, ReactionChip, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
@@ -1004,10 +1005,10 @@ export function AllPanel() {
   );
 }
 
-/** 招募: the candidates, the queue, the custom-made ones. */
+/** 招募: the candidates, the queue, the custom-made ones. 每名候选一行，招募键一直在行右边，
+ *  点这一行在原地展开详情（不用进详情页拉到底再招）。 */
 export function RecruitPanel() {
-  const { view, open } = useCtx();
-  const routine = useRoutine();
+  const { view } = useCtx();
   return (
     <>
         {view.candidates ? (
@@ -1017,18 +1018,7 @@ export function RecruitPanel() {
             ) : (
               <div className="list">
                 {view.candidates.map((c) => (
-                  <OpRow
-                    key={c.id}
-                    o={c.op}
-                    term={c.ref?.term ?? `candidate.${c.id}`}
-                    onClick={() => open({ kind: 'candidate', candidate: c.id })}
-                    right={
-                      <span className="tiny faint">
-                        {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null} <Said text={c.source} />
-                        <RoutineMarks marks={routine?.candidates.find((x) => x.id === c.id)?.marks} />
-                      </span>
-                    }
-                  />
+                  <CandidateRow key={c.id} c={c} />
                 ))}
               </div>
             )}
@@ -1041,6 +1031,69 @@ export function RecruitPanel() {
         ) : null}
         {hasSpecials(view) ? <SpecialsSection /> : null}
     </>
+  );
+}
+
+type Candidate = NonNullable<View['candidates']>[number];
+
+/** 招募键：候选行和候选页的页头共用。 */
+export function HireButton({ c, onHired, small }: { c: Candidate; onHired?: () => void; small?: boolean }) {
+  const { view, run, game } = useCtx();
+  const dry = useMemo(() => game.dryRun({ cmd: 'hire', candidate: c.id }), [view, game, c.id]);
+  return (
+    <button
+      className={'btn primary' + (small ? ' small' : '')}
+      {...softDisabled(!dry?.ok, () => {
+        if (run({ cmd: 'hire', candidate: c.id }, t('sheets.candidate.hired', { name: c.op.ref.name }))) onHired?.();
+      })}
+    >
+      {c.cost ? tn('sheets.candidate.hire_cost', { cost: <Cost cost={{ [resWith('currency')]: c.cost }} have={view.resources} /> }) : t('sheets.candidate.hire_free')}
+    </button>
+  );
+}
+
+function CandidateRow({ c }: { c: Candidate }) {
+  const { view, run, game } = useCtx();
+  const g = useGlossary();
+  const routine = useRoutine();
+  const [open, setOpen] = useState(false);
+  const dry = useMemo(() => (open ? game.dryRun({ cmd: 'hire', candidate: c.id }) : null), [open, view, game, c.id]);
+  const o = c.op;
+  return (
+    <div className={'cand-row' + (open ? ' open' : '')}>
+      <div className="list-item">
+        <button className="cand-toggle grow" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+          <span className={'op-avatar' + (o.side === 'otherworld' ? ' otherworld' : '')}>
+            <Icon id={o.ref.icon ?? ''} size={32} />
+          </span>
+          <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
+            <span className="row wrap" style={{ gap: 6 }}>
+              <b>{o.ref.name}</b>
+              <Rarity r={o.rarity} name={o.rarity_name} />
+              <RefChip r={o.class_ref ?? cardRef(g, `class.${o.class}`, view)} />
+            </span>
+            <span className="tiny faint">
+              {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null} <Said text={c.source} />
+              <RoutineMarks marks={routine?.candidates.find((x) => x.id === c.id)?.marks} />
+            </span>
+          </span>
+          <Icon id="chevron-right" className="cand-caret" />
+        </button>
+        <HireButton c={c} small />
+      </div>
+      {open ? (
+        <div className="cand-body stack">
+          <OpDetail o={o} />
+          <DryRunView dry={dry} />
+          <div className="row wrap">
+            <HireButton c={c} />
+            <button className="btn ghost" onClick={() => run({ cmd: 'dismiss', candidate: c.id }, t('sheets.candidate.dismissed'))}>
+              {t('sheets.candidate.dismiss')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
