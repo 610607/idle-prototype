@@ -22,6 +22,9 @@ pub enum ResRole {
     Healing,
     /// What an owned rift puts out every hour (`balance.json` `rift_yield`).
     Rift,
+    /// 血瓶：家里用医疗资源做（`Command::Brew`），作为道具带进小地图，两仗之间喝一瓶回固定的血
+    /// （`balance.json` 的 `potion_*`，#288）。
+    Potion,
 }
 
 /// One line of `resources.json`.
@@ -142,6 +145,7 @@ pub fn check() -> Vec<String> {
         ResRole::Research,
         ResRole::Healing,
         ResRole::Rift,
+        ResRole::Potion,
     ] {
         let n = defs().iter().filter(|d| d.roles.contains(&role)).count();
         if n != 1 {

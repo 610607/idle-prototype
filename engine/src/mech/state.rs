@@ -67,7 +67,8 @@ pub struct Unlocks {
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
-pub const SAVE_VERSION: u32 = 62;
+/// 63: potions carried into a small map (`Skirmish::potions`).
+pub const SAVE_VERSION: u32 = 63;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1116,6 +1117,13 @@ pub struct Skirmish {
     pub steps: u32,
     pub fights: Vec<Fight>,
     pub end: Option<End>,
+    /// 带进来还没喝的血瓶（`Command::MissionHeal`）。结束时剩的跟人回去。
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub potions: u32,
+}
+
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
 }
 
 /// 信箱里的一件（#260）：从任务（以后还有远征）带回来的人、东西和资源，玩家点收才入账。
