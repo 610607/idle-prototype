@@ -12,10 +12,17 @@
 //! “当前最高价 ≥ 现在的底价”，够了就接受这个出价，成交。成交的是最高价的那个人，不一定是动手的
 //! 那个。成交以后出价和打架两局都了结。两局各走各的节奏：打架每个时刻一回合，出价每隔几个时刻
 //! 才一轮（`every`），节奏不同，结局也不同。
+//!
+//! 谈判：商人带谈判技巧（技能类似物）。主动的轮到自己时花行动点用（奉承、威吓），被动的在别人
+//! 出价被拒时花被动点起反应（激将）；同一个技能对不同性格的人结果不同（虚荣的吃奉承、精明的
+//! 看穿，胆小的怕威吓、骄傲的被惹恼），写在一张反应表里，读法是 `rules::react`。
 
+use idle_engine::data::grammar::meet::Meet;
+use idle_engine::rules::react::{self, Count};
 use idle_engine::rules::turns;
 use idle_engine::rules::turns::{Beat, Decide, Flow, Question, Session, Turns};
 use idle_engine::rules::turns::{Preset, Replay};
+use serde::Deserialize;
 
 /// 一个商人。
 #[derive(Clone, Debug)]
@@ -35,6 +42,14 @@ struct Merchant {
     brawling: bool,
     /// 退出了集市（钱不够了、不出了、或者被打倒了）。
     out: bool,
+    /// 性格标签。
+    tags: Vec<Tag>,
+    /// 谈判技能（技能类似物）：主动的轮到自己时花行动点用，被动的在别人出价时花被动点用。
+    skills: Vec<Tag>,
+    /// 被动点：每个出价轮补满一点。
+    pp: i32,
+    /// 用过的主动技能（一局各一次）。
+    used: Vec<Tag>,
 }
 
 fn merchant(coins: i32, hp: i32, atk: i32, dog: i32, temper: bool) -> Merchant {
@@ -49,6 +64,19 @@ fn merchant(coins: i32, hp: i32, atk: i32, dog: i32, temper: bool) -> Merchant {
         rejected: false,
         brawling: false,
         out: false,
+        tags: Vec::new(),
+        skills: Vec::new(),
+        pp: 0,
+        used: Vec::new(),
+    }
+}
+
+/// 带性格标签和谈判技能的商人（不打架）。
+fn trader(coins: i32, tags: &[Tag], skills: &[Tag]) -> Merchant {
+    Merchant {
+        tags: tags.to_vec(),
+        skills: skills.to_vec(),
+        ..merchant(coins, 50, 3, 0, false)
     }
 }
 
@@ -73,6 +101,14 @@ struct Market {
     log: Vec<String>,
     /// 选择者停在这一问上。
     paused: Option<BidAsk>,
+    /// 卖主的性格标签。
+    seller_tags: Vec<Tag>,
+    /// 谈判改过的底价倍数（万分比，起点一万）。
+    floor_bp: i32,
+    /// 卖主不肯卖给的人（被威吓惹恼了）。
+    spurned: Vec<usize>,
+    /// 谈判的反应表。
+    table: Vec<Row>,
 }
 
 impl Market {
@@ -90,12 +126,85 @@ impl Market {
             tick: 0,
             log: Vec::new(),
             paused: None,
+            seller_tags: Vec::new(),
+            floor_bp: 10_000,
+            spurned: Vec::new(),
+            table: serde_json::from_str(TABLE).unwrap(),
         }
     }
 
     /// 现在的底价：随血量往下走。
     fn floor(&self) -> i32 {
-        self.reserve * self.hp.max(0) / self.max_hp
+        self.reserve * self.hp.max(0) / self.max_hp * self.floor_bp / 10_000
+    }
+
+    /// 反应表里成立的行：`who` 带着技能 `skill`，对着 `other`（卖主是 `None`）。读法是规则层的
+    /// `rules::react`，两边带什么的写法和界城的反应表一样（`Meet`）。
+    fn hits(&self, skill: Tag, other: Option<usize>) -> Vec<usize> {
+        let theirs = |t: Tag| match other {
+            None => self.seller_tags.contains(&t),
+            Some(o) => self.merchants[o].tags.contains(&t),
+        };
+        let s = react::scene(
+            || 0..self.table.len(),
+            |_, _| true,
+            |_: u8| std::iter::once(1u8),
+            |r: usize, _, _| self.table[r].meet.met(&[skill], theirs),
+        );
+        react::read(&s, 0, Count::Every).map(|h| h.row).collect()
+    }
+
+    /// 主动技能：`who` 对卖主用 `skill`。
+    fn persuade(&mut self, who: usize, skill: Tag) {
+        self.merchants[who].used.push(skill);
+        let rows = self.hits(skill, None);
+        self.note(format!("m{who} uses {skill:?}"));
+        for r in rows {
+            let (bp, spurn) = (self.table[r].floor_bp, self.table[r].spurn);
+            if bp != 0 {
+                self.floor_bp = self.floor_bp * (10_000 + bp) / 10_000;
+                let floor = self.floor();
+                self.note(format!(
+                    "  the seller's floor moves {bp:+} bp (floor {floor})"
+                ));
+            }
+            if spurn {
+                self.spurned.push(who);
+                self.note(format!("  the seller will not sell to m{who}"));
+            }
+        }
+    }
+
+    /// 出价：记下最高价，卖主看一眼；被拒了，带被动技能的人按反应表对出价的人起反应（被动点
+    /// 用完就不再起，所以不会无穷连锁）。
+    fn raise(&mut self, who: usize, p: i32) {
+        self.best = Some((who, p));
+        self.note(format!("m{who} bids {p}"));
+        self.react();
+        if self.deal.is_some() {
+            return;
+        }
+        self.merchants[who].rejected = true;
+        let floor = self.floor();
+        self.note(format!("seller turns m{who} down (floor {floor})"));
+        for g in 0..self.merchants.len() {
+            if g == who || self.merchants[g].out || self.merchants[g].pp == 0 {
+                continue;
+            }
+            for skill in self.merchants[g].skills.clone() {
+                let rows = self.hits(skill, Some(who));
+                if !rows.iter().any(|&r| self.table[r].raise) || self.merchants[g].pp == 0 {
+                    continue;
+                }
+                self.merchants[g].pp -= 1;
+                self.note(format!("m{g} {skill:?}s m{who}"));
+                let next = p + self.step;
+                if self.merchants[who].coins >= next {
+                    self.raise(who, next);
+                }
+                return;
+            }
+        }
     }
 
     fn note(&mut self, s: String) {
@@ -110,7 +219,7 @@ impl Market {
         let Some((who, price)) = self.best else {
             return;
         };
-        if price >= self.floor() {
+        if price >= self.floor() && !self.spurned.contains(&who) {
             self.deal = Some((who, price, self.hp));
             self.merchants[who].coins -= price;
             let floor = self.floor();
@@ -123,12 +232,61 @@ impl Market {
     }
 }
 
+// ---- 谈判：技能类似物和性格标签 ------------------------------------------------
+//
+// 和界城的战斗一样，技能带一个标签，两边的标签碰上会怎样只写在反应表里（`Meet` 的写法，读法是
+// `rules::react`）。主动技能轮到自己时花行动点用（奉承、威吓），被动技能在别人出价被拒时花
+// 被动点起反应（激将）。同一个技能对不同性格的人，结果不同。
+
+/// 标签：性格（卖主和商人身上的）和技能带的。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Tag {
+    Vain,
+    Shrewd,
+    Timid,
+    Proud,
+    Rash,
+    Calm,
+    /// 奉承（主动）。
+    Praise,
+    /// 威吓（主动）。
+    Threat,
+    /// 激将（被动：有人出价被拒时，撩拨他再加一档）。
+    Goad,
+}
+
+/// 主动技能。
+const ACTIVE: [Tag; 2] = [Tag::Praise, Tag::Threat];
+
+/// 反应表的一行：两边碰上了，底价改几成（万分比）、卖主从此不卖给他、被撩拨的人再加一档。
+#[derive(Clone, Debug, Deserialize)]
+struct Row {
+    meet: Meet<Tag>,
+    #[serde(default)]
+    floor_bp: i32,
+    #[serde(default)]
+    spurn: bool,
+    #[serde(default)]
+    raise: bool,
+}
+
+const TABLE: &str = r#"[
+    {"meet": ["praise", "vain"], "floor_bp": -2500},
+    {"meet": ["praise", "shrewd"], "floor_bp": 1000},
+    {"meet": ["threat", "timid"], "floor_bp": -3000},
+    {"meet": ["threat", "proud"], "floor_bp": 2000, "spurn": true},
+    {"meet": ["goad", "rash"], "raise": true}
+]"#;
+
 // ---- 出价 ------------------------------------------------------------------
 
 /// 出价这一局里轮到一个商人时能做的事。
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Bid {
     Raise(i32),
+    /// 用一个主动谈判技能。
+    Skill(Tag),
     Fight,
     Pass,
 }
@@ -161,14 +319,26 @@ impl Bidding<'_, '_> {
         if me.coins >= next {
             options.push(Bid::Raise(next));
         }
+        let skills: Vec<Bid> = me
+            .skills
+            .iter()
+            .filter(|s| ACTIVE.contains(s) && !me.used.contains(s))
+            .map(|s| Bid::Skill(*s))
+            .collect();
+        options.extend(skills.iter().cloned());
         if me.rejected {
             options.push(Bid::Fight);
         }
         options.push(Bid::Pass);
+        // 优先表：脾气差的被拒就动手；手上有没用过的主动技能先用；再出价；出不起就走。
         let preset = if me.rejected && me.temper {
             Bid::Fight
+        } else if let Some(s) = skills.first() {
+            s.clone()
+        } else if me.coins >= next {
+            Bid::Raise(next)
         } else {
-            options[0].clone()
+            Bid::Pass
         };
         BidAsk {
             who,
@@ -198,6 +368,7 @@ impl Turns for Bidding<'_, '_> {
     fn open_round(&mut self, _: usize, round: u32) {
         for x in &mut self.m.merchants {
             x.ap = 1;
+            x.pp = 1;
         }
         self.m.note(format!("bid round {round}"));
     }
@@ -245,17 +416,8 @@ impl Turns for Bidding<'_, '_> {
         };
         self.m.merchants[who].ap -= 1;
         match pick {
-            Bid::Raise(p) => {
-                self.m.best = Some((who, p));
-                self.m.note(format!("m{who} bids {p}"));
-                self.m.react();
-                if self.m.deal.is_none() {
-                    self.m.merchants[who].rejected = true;
-                    let floor = self.m.floor();
-                    self.m
-                        .note(format!("seller turns m{who} down (floor {floor})"));
-                }
-            }
+            Bid::Raise(p) => self.m.raise(who, p),
+            Bid::Skill(s) => self.m.persuade(who, s),
             Bid::Fight => {
                 self.m.merchants[who].brawling = true;
                 self.m.note(format!("m{who} starts a fight"));
@@ -599,4 +761,136 @@ fn a_player_who_keeps_bidding_instead_of_fighting_changes_both_games() {
         decide: &mut Calm,
     };
     assert_eq!(turns::run(&mut g), Beat::Done);
+}
+
+// ---- 谈判 ------------------------------------------------------------------
+
+/// 底价 120 的卖主（带 `seller` 这些性格），两个各有 100 钱的商人；不打架。
+fn haggle(seller: &[Tag], m0: Merchant, m1: Merchant) -> Market {
+    let mut m = Market::new(120, vec![m0, m1]);
+    m.seller_tags = seller.to_vec();
+    m
+}
+
+#[test]
+fn flattery_works_on_the_vain_and_backfires_on_the_shrewd() {
+    let plain = auto(haggle(&[], trader(100, &[], &[]), trader(100, &[], &[])), 1);
+    assert_eq!(plain.deal, None, "nobody reaches 120: {:#?}", plain.log);
+    // 虚荣的卖主被奉承，底价降两成半：120 → 90，叫到 90 就卖。
+    let vain = auto(
+        haggle(
+            &[Tag::Vain],
+            trader(100, &[], &[Tag::Praise]),
+            trader(100, &[], &[]),
+        ),
+        1,
+    );
+    assert!(vain.log.iter().any(|l| l.contains("m0 uses Praise")));
+    assert_eq!(vain.deal.map(|d| d.1), Some(90), "{:#?}", vain.log);
+    // 精明的卖主看穿了，底价反而涨一成：132，卖不出去。
+    let shrewd = auto(
+        haggle(
+            &[Tag::Shrewd],
+            trader(100, &[], &[Tag::Praise]),
+            trader(100, &[], &[]),
+        ),
+        1,
+    );
+    assert_eq!(shrewd.floor(), 132);
+    assert_eq!(shrewd.deal, None, "{:#?}", shrewd.log);
+}
+
+#[test]
+fn a_threat_scares_the_timid_and_turns_the_proud_against_you() {
+    let timid = auto(
+        haggle(
+            &[Tag::Timid],
+            trader(200, &[], &[Tag::Threat]),
+            trader(150, &[], &[]),
+        ),
+        1,
+    );
+    // 胆小的卖主被威吓，底价降三成：84，叫到 90 就卖。
+    assert_eq!(timid.deal.map(|d| d.1), Some(90), "{:#?}", timid.log);
+    // 骄傲的卖主被惹恼：底价涨两成（144），而且不卖给威吓他的人，哪怕他出得够。一次加 25。
+    let mut proud = haggle(
+        &[Tag::Proud],
+        trader(200, &[], &[Tag::Threat]),
+        trader(180, &[], &[]),
+    );
+    proud.step = 25;
+    let proud = auto(proud, 1);
+    let (who, price, _) = proud.deal.expect("sold");
+    assert_eq!(who, 1, "{:#?}", proud.log);
+    assert!(price >= 144);
+    assert!(
+        proud
+            .log
+            .iter()
+            .any(|l| l.starts_with("t") && l.contains("m0 bids") && {
+                let p: i32 = l.rsplit(' ').next().unwrap().parse().unwrap();
+                p >= 144
+            }),
+        "m0 bid enough and was still refused: {:#?}",
+        proud.log
+    );
+}
+
+#[test]
+fn goading_works_on_the_rash_once_a_round() {
+    // 卖主底价 300，谁也够不着；m0 会激将。m1 急躁，m2 冷静。
+    let mut m = Market::new(
+        300,
+        vec![
+            trader(100, &[], &[Tag::Goad]),
+            trader(100, &[Tag::Rash], &[]),
+            trader(100, &[Tag::Calm], &[]),
+        ],
+    );
+    m.reserve = 300;
+    let m = auto(m, 1);
+    let goads: Vec<&String> = m.log.iter().filter(|l| l.contains("Goads")).collect();
+    assert!(!goads.is_empty(), "{:#?}", m.log);
+    assert!(
+        goads.iter().all(|l| l.contains("Goads m1")),
+        "only the rash one bites"
+    );
+    // 被动点一轮一点：每个出价轮最多撩拨一次，不会无穷连锁。
+    let rounds = m.log.iter().filter(|l| l.contains("bid round")).count();
+    assert!(goads.len() <= rounds);
+    let per_round = m
+        .log
+        .split(|l| l.contains("bid round"))
+        .map(|r| r.iter().filter(|l| l.contains("Goads")).count());
+    assert!(per_round.into_iter().all(|n| n <= 1));
+    // 被撩拨的急躁商人一轮叫两次价。
+    let bids = |i: usize| {
+        m.log
+            .iter()
+            .filter(|l| l.contains(&format!("m{i} bids")))
+            .count()
+    };
+    assert!(bids(1) > bids(2), "{:#?}", m.log);
+}
+
+#[test]
+fn stepping_through_a_haggle_matches_running_it_through() {
+    let start = || {
+        haggle(
+            &[Tag::Proud],
+            trader(200, &[], &[Tag::Threat]),
+            trader(150, &[Tag::Rash], &[Tag::Goad]),
+        )
+    };
+    let whole = auto(start(), 1);
+    let mut picks: Vec<Bid> = Vec::new();
+    let stepped = loop {
+        let mut m = start();
+        match play(&mut m, 1, &mut Replay::new(&picks)) {
+            Ok(()) => break m,
+            Err(ask) => picks.push(ask.preset),
+        }
+    };
+    assert!(picks.contains(&Bid::Skill(Tag::Threat)));
+    assert_eq!(stepped.log, whole.log);
 }
