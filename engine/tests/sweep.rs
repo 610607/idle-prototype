@@ -5,15 +5,14 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::board;
 use idle_engine::data::condition::Condition;
-use idle_engine::data::start::start;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::state::MapMode;
 
 const T0: i64 = 1_760_000_000;
 
-/// 家开局，`tile` 这一格写上占位小地图 `nest`、看得见；返回头一支有人的小队。
+/// 旧四章那张家（新家 hearth 开局只有一个人，打不过占位小地图），`tile` 这一格写上占位小地图 `nest`、看得见；返回头一支有人的小队。
 fn game(seed: u64) -> (Engine, u16, u32) {
-    let mut e = Engine::new_map(seed, T0, "test", &start().home_map).unwrap();
+    let mut e = Engine::new_map(seed, T0, "test", "home").unwrap();
     let cy = &e.state.cycle;
     let tile = (0..cy.tile_count() as u16)
         .filter(|&i| !cy.is_owned(i) && cy.tile(i).claimable_kind())

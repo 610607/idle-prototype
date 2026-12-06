@@ -205,18 +205,39 @@ fn the_first_sitting_plays_through() {
         e.command(&Command::Hire { candidate: cand }).unwrap();
         assert_eq!(e.state.cycle.members(squad(&e)).count(), 3, "seed {seed}");
         rest(&mut e);
-        for l in ["G7", "I7"] {
-            let tile = at(l);
-            if !wins(&e, tile) {
-                assert!(
-                    rearrange_to_win(&mut e, tile),
-                    "seed {seed}: three cannot take {l}"
-                );
-            }
-            sortie(&mut e, tile);
-            claim(&mut e, tile);
-            rest(&mut e);
+        let tile = at("G7");
+        if !wins(&e, tile) {
+            assert!(
+                rearrange_to_win(&mut e, tile),
+                "seed {seed}: three cannot take G7"
+            );
         }
+        sortie(&mut e, tile);
+        claim(&mut e, tile);
+        rest(&mut e);
+        // 巢进小地图逐个击破（#288 野格清剿）。
+        let nest = at("I7");
+        assert!(
+            e.view().missions.sweeps.iter().any(|x| x.tile == nest),
+            "seed {seed}: the nest is offered"
+        );
+        e.command(&Command::Sweep {
+            squad: squad(&e),
+            tile: nest,
+        })
+        .unwrap();
+        for _ in 0..6 {
+            if e.state.cycle.errand.is_none() {
+                break;
+            }
+            e.command(&Command::MissionFight).unwrap();
+        }
+        assert!(
+            e.state.cycle.is_claimable(nest),
+            "seed {seed}: nest cleared"
+        );
+        claim(&mut e, nest);
+        rest(&mut e);
         assert!(
             fired(&e, "nest") && fired(&e, "raid_warning"),
             "seed {seed}"

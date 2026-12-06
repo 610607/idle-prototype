@@ -306,7 +306,7 @@
   "map.hearth.goal.lit": "家门口的巷子黑着：在那一格建一盏{facility.streetlamp.name}。",
   "map.hearth.goal.first_claim": "让甲队出击，打下隔壁一格，再占下来。",
   "map.hearth.goal.formation": "有一格预测打不过：到队伍里换换前后排，看预测变没变。",
-  "map.hearth.goal.nest": "东北角是{enemy.signal_ghost.name}的巢：三个人一起去打它。",
+  "map.hearth.goal.nest": "东北角是{enemy.signal_ghost.name}的巢：带三个人进去，一窝一窝清掉。",
   "map.hearth.goal.raid_held": "守住这一次敌袭：派一个队员到巷子驻守，看预告从守不住变成守得住。",
   "map.hearth.goal.rift_gate": "北边是裂隙口：打下它。",
   "map.home.goal.rift_gate": "外圈西边是裂隙口：打下它。",
