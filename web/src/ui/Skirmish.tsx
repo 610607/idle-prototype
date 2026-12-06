@@ -23,7 +23,8 @@ export function useLookingHome(): boolean {
     () => lookingHome,
   );
 }
-import { RefChip } from './Term';
+import { RefChip, resRef } from './Term';
+import { tn } from '../i18n';
 import { useState } from 'react';
 import { resWith } from '../resources';
 import type { View } from '../types';
@@ -42,7 +43,7 @@ export function PotionPicker({ n, setN }: { n: number; setN: (n: number) => void
   const cost = view.missions?.brew_cost ?? game.balance.potion_medicine;
   return (
     <div className="row wrap small" style={{ gap: 6, alignItems: 'center' }}>
-      <span>{t('errands.potion.carry', { n, have })}</span>
+      <span>{tn('errands.potion.carry', { n, have, potion: <RefChip r={resRef(resWith('potion'))} compact /> })}</span>
       <button className="btn small" disabled={n <= 0} onClick={() => setN(n - 1)} aria-label={t('errands.potion.less')}>
         −
       </button>
@@ -50,8 +51,9 @@ export function PotionPicker({ n, setN }: { n: number; setN: (n: number) => void
         +
       </button>
       <button className="btn small" disabled={med < cost} onClick={() => run({ cmd: 'brew', n: 1 }, t('errands.potion.brewed'))}>
-        {t('errands.potion.brew', { cost })}
+        {t('errands.potion.brew')}
       </button>
+      <span className="muted">{tn('errands.potion.brew_cost', { cost, medicine: <RefChip r={resRef(resWith('healing'))} compact /> })}</span>
     </div>
   );
 }
@@ -175,7 +177,7 @@ export function SkirmishScreen() {
             </div>
           ))}
         </div>
-        <span className="small muted">{t('errands.potion.left', { n: sk.potions })}</span>
+        <span className="small muted">{tn('errands.potion.left', { n: sk.potions, potion: <RefChip r={resRef(resWith('potion'))} compact /> })}</span>
       </div>
       <div className="skirmish-foot">
         <button className="btn primary" onClick={() => run({ cmd: 'mission_fight' })}>
