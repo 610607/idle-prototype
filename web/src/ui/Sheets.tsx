@@ -6,7 +6,7 @@ import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../type
 import { Bar, Cost, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
-import { awayWith, lineupNote, lineupOf, PendingLine, RefitUndo, refitSaid, squadSize } from './Team';
+import { awayWith, HireButton, lineupNote, lineupOf, PendingLine, RefitUndo, refitSaid, squadSize } from './Team';
 import { cardRef, districtRef, opRef, PassedLine, RefChip, resRef, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
 import { Portrait } from './Portrait';
@@ -657,6 +657,7 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
       }
       icon={c.op.ref.icon}
       onClose={onClose}
+      extra={<HireButton c={c} small onHired={onClose} />}
       aside={
         <div className="card striped">
           <Section title={t('sheets.candidate.hire_title')} icon="hire" tone="good" hint={<Said text={c.source} />}>

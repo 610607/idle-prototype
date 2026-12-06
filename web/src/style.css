@@ -2200,9 +2200,9 @@ button.row.clickable:hover { background: var(--panel-3); }
 @media (max-width: 1023px) {
   /* 顶栏的高度由 Pills 量了以后写在 .stage 上，没量到时按两排键算；下面再空出 16px */
   .stage { --bar-h: calc(var(--pills-h, 92px) + 24px); }
-  .pills { flex-wrap: wrap; row-gap: 8px; justify-content: flex-end; }
+  /* 第二行的键从左往右挨着排（设计者 12-06），不再把挂机键推到最左、其余推到最右 */
+  .pills { flex-wrap: wrap; row-gap: 8px; justify-content: flex-start; }
   .pills > .pill.res-pill { flex: 1 1 100%; }
-  .pills > .idle-pill { margin-right: auto; }
   /* 顶栏两行时下拉从第二行下面出来，不压住键 */
   .pills .menu-pop { top: calc(100% + 8px); }
   /* 从第二行下面出来，下沿让出底栏的导航键 */
@@ -2261,3 +2261,13 @@ button.row.clickable:hover { background: var(--panel-3); }
   image-rendering: pixelated; cursor: pointer; touch-action: manipulation;
 }
 .sk-badge { font: 700 10px var(--font-num); fill: var(--ink); paint-order: stroke; stroke: var(--hard); stroke-width: 2px; pointer-events: none; }
+
+/* 招募页（#342）：每名候选一行，招募键一直在右边，点这一行原地展开详情 */
+.cand-row { border-bottom: 2px dashed var(--line); }
+.cand-row:last-child { border-bottom: 0; }
+.cand-row > .list-item { border-bottom: 0; padding-right: 0; }
+.cand-toggle { display: flex; align-items: center; gap: 10px; min-width: 0; background: none; border: 0; padding: 0; color: inherit; text-align: left; cursor: pointer; }
+.cand-toggle:focus-visible { outline: 2px solid var(--hazard); outline-offset: 2px; }
+.cand-caret { flex: none; transition: transform 0.15s; opacity: 0.7; }
+.cand-row.open .cand-caret { transform: rotate(90deg); }
+.cand-body { gap: 10px; padding: 4px 6px 12px; }

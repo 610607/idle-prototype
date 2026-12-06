@@ -1,0 +1,88 @@
+{
+  "_doc": "Home (#263) like home_board, but the candidate pool is left unhired with three more people waiting: the team page's recruit tab with candidates (web audit).",
+  "map": "home",
+  "elapsed_secs": 1500,
+  "departments": [
+    "dispatch_office",
+    "research_office"
+  ],
+  "done": {
+    "dispatched": 10,
+    "claimed": 22,
+    "hired": 3,
+    "healed": 8,
+    "route_set": 2,
+    "equipped": 3,
+    "rearranged": 1
+  },
+  "own": [
+    "I10",
+    "G10",
+    "H9",
+    "G9",
+    "H8",
+    "H7",
+    "I7",
+    "J7",
+    "K7",
+    "F9",
+    "F8",
+    "F10",
+    "H11",
+    "K8",
+    "F11",
+    "E9",
+    "E8",
+    "E10",
+    "H6",
+    "G6",
+    "I6",
+    "H5",
+    "D8"
+  ],
+  "won": [
+    "H5",
+    "D8"
+  ],
+  "script": "rift_gate",
+  "build": {
+    "F9": "workshop",
+    "E8": "clinic",
+    "E10": "watchtower",
+    "F10": "barricade"
+  },
+  "formal": [
+    1
+  ],
+  "squads": [
+    {}
+  ],
+  "doctrines": [
+    "plating",
+    "etch"
+  ],
+  "codex": {
+    "lock_on": 3,
+    "short_circuit": 2
+  },
+  "resources": {
+    "scrap": 160,
+    "parts": 24,
+    "intel": 30,
+    "medicine": 60
+  },
+  "candidates": [
+    {
+      "class": "medic",
+      "rarity": 1
+    },
+    {
+      "class": "vanguard",
+      "rarity": 2
+    },
+    {
+      "class": "marksman",
+      "rarity": 0
+    }
+  ]
+}

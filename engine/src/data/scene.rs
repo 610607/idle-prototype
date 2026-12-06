@@ -416,6 +416,10 @@ const FILES: &[(&str, &str)] = &[
         "home_mission",
         include_str!("../../scenes/home_mission.json"),
     ),
+    (
+        "home_recruit",
+        include_str!("../../scenes/home_recruit.json"),
+    ),
     ("home_start", include_str!("../../scenes/home_start.json")),
     (
         "low_medicine",
