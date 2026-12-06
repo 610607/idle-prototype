@@ -183,7 +183,8 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
         || !p.resources.is_empty()
         || p.threat.is_some()
         || p.research_offer
-        || p.reveal_all;
+        || p.reveal_all
+        || p.mission.is_some();
     if needs_cycle {
         active(state)?;
     }
@@ -452,7 +453,38 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     if let Some(x) = p.threat {
         set_threat(state, x);
     }
+    if let Some(m) = &p.mission {
+        mission(state, m)?;
+    }
     state.revision += 1;
+    Ok(())
+}
+
+/// 出发做任务，进门、走向几组（`Patch::mission`）。
+fn mission(state: &mut GameState, m: &crate::data::scene::MissionSpec) -> Result<(), String> {
+    use crate::mech::{missions, skirmish};
+    let roster: Vec<u32> = state.cycle.operatives().map(|o| o.id.0).collect();
+    let people = m
+        .people
+        .iter()
+        .map(|&n| {
+            roster
+                .get(n)
+                .copied()
+                .ok_or_else(|| t!("err.scene.unknown", field = "scene.mission.people", id = n))
+        })
+        .collect::<Result<Vec<u32>, String>>()?;
+    missions::start(state, &m.id, &people, &[]).map_err(|e| step("scene.mission", &m.id, e))?;
+    if let Some(e) = m.enter {
+        missions::enter(state, e).map_err(|x| step("scene.mission.enter", e, x))?;
+    }
+    for &k in &m.toward {
+        let cell = missions::skirmish(state)
+            .and_then(|sk| skirmish::approach(sk.def()?, sk, k))
+            .map(|(c, _)| c)
+            .ok_or_else(|| t!("err.scene.unknown", field = "scene.mission.toward", id = k))?;
+        missions::walk(state, cell).map_err(|x| step("scene.mission.toward", k, x))?;
+    }
     Ok(())
 }
 

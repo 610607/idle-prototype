@@ -1515,6 +1515,15 @@ fn more_terms(state: &GameState) -> Vec<Term> {
             x.desc.clone(),
         ));
     }
+    for x in &c.missions {
+        v.push(plain_term(
+            RefKind::Mission,
+            &x.id,
+            x.name.clone(),
+            "route".to_string(),
+            x.desc.clone(),
+        ));
+    }
     for x in &c.unlocks.unlocks {
         v.push(plain_term(
             RefKind::Unlock,

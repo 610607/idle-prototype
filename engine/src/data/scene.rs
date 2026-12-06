@@ -130,6 +130,20 @@ pub struct MarchSpec {
     pub slot: u16,
 }
 
+/// 场景最后出发做的任务（`Patch::mission`，#288）：带名单上第几个人（从 0 数），从第
+/// `enter` 个入口进门（不写就不进），再按顺序走向这几组（小地图 `groups` 的编号）。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MissionSpec {
+    pub id: String,
+    #[serde(default)]
+    pub people: Vec<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enter: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub toward: Vec<usize>,
+}
+
 /// 一支小队：循环出击的锚点（按走的顺序，中间的格子由引擎补，`Command::Sortie`）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -250,6 +264,9 @@ pub struct Patch {
     /// 和玩家的装备、摆位置走同一个入口；在 `items` 之后。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub march: Vec<MarchSpec>,
+    /// 最后出发做一个任务（在资源、威胁之后）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission: Option<MissionSpec>,
     /// 军械等级：军械 id → 等级。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub armory: BTreeMap<String, i32>,
@@ -399,6 +416,10 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../scenes/collapse_eve.json"),
     ),
     ("home_board", include_str!("../../scenes/home_board.json")),
+    (
+        "home_mission",
+        include_str!("../../scenes/home_mission.json"),
+    ),
     (
         "low_medicine",
         include_str!("../../scenes/low_medicine.json"),
