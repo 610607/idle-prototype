@@ -1,0 +1,1 @@
+{"note": "\u6bdb\u8863\u7f57\u7eb9\u548c\u4e0b\u6446 v2", "shapes": [{"op": "paint", "ellipsoid": [0, 15.5, -1], "r": [11, 10, 8], "shade": -1, "on": ["1"], "pattern": {"type": "cols", "p": 1.8, "w": 0.4}}, {"op": "paint", "box": [0, 22.6, 0], "size": [11, 0.9, 10], "shade": -1, "on": ["1"]}]}

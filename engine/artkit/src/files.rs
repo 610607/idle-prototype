@@ -5,8 +5,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// 仓库里的 `art/`。
+/// 美术目录：默认是仓库的 `art/`；环境变量 `ART_DIR` 可以指到别处（试新部件、对照别的出图）。
 pub fn art_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../art")
+    match std::env::var_os("ART_DIR") {
+        Some(d) => PathBuf::from(d),
+        None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../art"),
+    }
 }
 
 pub fn palette_text() -> String {

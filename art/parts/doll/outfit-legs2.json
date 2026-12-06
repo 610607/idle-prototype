@@ -1,0 +1,1 @@
+{"note": "\u77ed\u817f\u548c\u978b\u30021 \u8863\u670d 2 \u978b", "shapes": [{"capsule": [[-3.2, 21, 0], [-3.2, 25.5, 0.4]], "r": 2.0, "mat": "cloth-black"}, {"capsule": [[3.2, 21, 0], [3.2, 25.5, 0.4]], "r": 2.0, "mat": "cloth-black"}, {"ellipsoid": [-3.2, 27, 1.4], "r": [2.2, 1.4, 3], "mat": "leather"}, {"ellipsoid": [3.2, 27, 1.4], "r": [2.2, 1.4, 3], "mat": "leather"}]}

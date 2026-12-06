@@ -9,6 +9,7 @@
 //! 改这里会改所有出图：改完跑 `cargo test --profile fast -p artkit`，它逐像素对照 `art/out/` 里预出的图。
 
 use serde_json::Value;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -189,11 +190,113 @@ struct Shape {
     bc: [f64; 3],
     br: f64,
     ba: f64,
+    // 纹理（织纹、砖缝）和摆放（配方里给部件挪位、缩放、转向）
+    pat: Option<Box<Pattern>>,
+    place: Option<Box<Place>>,
+}
+
+/// 纹理：缝里的地方把表面往里推一点（距离至少 0.5），出图时就是一道暗线。坐标是部件自己的。
+#[derive(Clone, Debug)]
+struct Pattern {
+    kind: PatKind,
+    p: f64,
+    w: f64,
+    l: f64,
+    o: [f64; 3],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum PatKind {
+    Rows,
+    Cols,
+    Planks,
+    Bricks,
+    Cobble,
+    None,
+}
+
+#[inline]
+fn md(a: f64, m: f64) -> f64 {
+    ((a % m) + m) % m
+}
+
+impl Pattern {
+    fn parse(v: &Value, at: &str) -> Result<Self, String> {
+        let kind = match v.get("type").and_then(Value::as_str) {
+            Some("rows") => PatKind::Rows,
+            Some("cols") => PatKind::Cols,
+            Some("planks") => PatKind::Planks,
+            Some("bricks") => PatKind::Bricks,
+            Some("cobble") => PatKind::Cobble,
+            _ => PatKind::None,
+        };
+        Ok(Pattern {
+            kind,
+            p: num(v, "p").unwrap_or(2.0),
+            w: num(v, "w").unwrap_or(0.5),
+            l: num(v, "L").unwrap_or(4.0),
+            o: match v.get("o") {
+                Some(o) => vec3(o, at)?,
+                None => [0.0; 3],
+            },
+        })
+    }
+
+    #[inline]
+    fn inside(&self, x: f64, y: f64, z: f64) -> bool {
+        let (x, y, z) = (x - self.o[0], y - self.o[1], z - self.o[2]);
+        let (p, w) = (self.p, self.w);
+        match self.kind {
+            PatKind::Rows => md(y, p) < w,
+            PatKind::Cols => md(x + z, p) < w,
+            PatKind::Planks => md(x, p) < w || md(z, p) < w,
+            PatKind::Bricks => {
+                let row = (y / p).floor();
+                md(y, p) < w || md(x + z + ((row % 2.0) * self.l) / 2.0, self.l) < w
+            }
+            PatKind::Cobble => {
+                let r = (z / p).floor();
+                md(z, p) < w || md(x + ((r % 2.0) * p) / 2.0, p) < w
+            }
+            PatKind::None => false,
+        }
+    }
+}
+
+/// 配方里摆放的部件：先平移到 a，绕竖轴转（cos、sin），再整体缩放 k。
+#[derive(Clone, Debug)]
+struct Place {
+    a: [f64; 3],
+    k: f64,
+    c: f64,
+    s: f64,
 }
 
 impl Shape {
     #[inline]
     fn f(&self, x: f64, y: f64, z: f64) -> f64 {
+        if let Some(pl) = &self.place {
+            let (lx, ly, lz) = (
+                (x - pl.a[0]) / pl.k,
+                (y - pl.a[1]) / pl.k,
+                (z - pl.a[2]) / pl.k,
+            );
+            return self.fp(lx * pl.c - lz * pl.s, ly, lx * pl.s + lz * pl.c) * pl.k;
+        }
+        self.fp(x, y, z)
+    }
+
+    #[inline]
+    fn fp(&self, x: f64, y: f64, z: f64) -> f64 {
+        let f = self.raw(x, y, z);
+        match &self.pat {
+            Some(p) if !p.inside(x, y, z) => f.max(0.5),
+            _ => f,
+        }
+    }
+
+    #[inline]
+    fn raw(&self, x: f64, y: f64, z: f64) -> f64 {
         if let Kind::Capsule { a, ba, bb, r1, r2 } = self.kind {
             let (px, py, pz) = (x - a[0], y - a[1], z - a[2]);
             let h = f64::min(
@@ -295,6 +398,11 @@ fn make_shape(s: &Value, mirror: bool, at: &str) -> Result<Shape, String> {
         bc: [0.0; 3],
         br: r,
         ba: 1.0,
+        pat: match s.get("pattern") {
+            Some(v) if !v.is_null() => Some(Box::new(Pattern::parse(v, at)?)),
+            _ => None,
+        },
+        place: None,
     };
     if ty == "capsule" {
         // capsule: [起点, 终点]，r 可以是 [起点半径, 终点半径]
@@ -624,25 +732,46 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
     let (n_w, m_h) = dims(recipe);
     let zoom = num(recipe, "zoom").unwrap_or(1.0);
     let rig = recipe.get("rig").and_then(Value::as_str).unwrap_or("");
-    let mut list: Vec<&Part> = Vec::new();
-    for p in recipe
-        .get("parts")
-        .and_then(Value::as_array)
-        .ok_or_else(|| format!("{id}: 没有 parts"))?
-    {
-        let p = p.as_str().ok_or_else(|| format!("{id}: 部件要写名字"))?;
+    let find = |p: &str| -> Result<&Part, String> {
         let key = if p.contains('/') {
             p.to_string()
         } else {
             format!("{rig}/{p}")
         };
-        list.push(
-            parts
-                .get(&key)
-                .ok_or_else(|| format!("{id}: 没有部件 {p}"))?,
-        );
+        parts.get(&key).ok_or_else(|| format!("{id}: 没有部件 {p}"))
+    };
+    // 每个部件：本体（摆放过的是一份改过坐标的副本），和它自己的阴影分级（没写就用配方的）。
+    let mut list: Vec<(Cow<Part>, Option<f64>, Option<i64>)> = Vec::new();
+    for p in recipe
+        .get("parts")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{id}: 没有 parts"))?
+    {
+        if let Some(name) = p.as_str() {
+            list.push((Cow::Borrowed(find(name)?), None, None));
+            continue;
+        }
+        let name = p
+            .get("p")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("{id}: 部件要写名字"))?;
+        list.push((
+            Cow::Owned(place(find(name)?, p, id)?),
+            num(p, "cel"),
+            p.get("steps").and_then(Value::as_i64),
+        ));
     }
-    list.sort_by_key(|p| p.layer); // 稳定排序，同图层保持配方里的先后
+    list.sort_by_key(|p| p.0.layer); // 稳定排序，同图层保持配方里的先后
+    let cel_of = |who: usize| {
+        list.get(who)
+            .and_then(|e| e.1)
+            .or_else(|| num(recipe, "cel"))
+    };
+    let steps_of = |who: usize| {
+        list.get(who)
+            .and_then(|e| e.2)
+            .or_else(|| recipe.get("steps").and_then(Value::as_i64))
+    };
     let slots = recipe.get("slots");
     let resolve = |m: &str| -> Result<&str, String> {
         let name = if m.len() == 1 && SLOTS.contains(m) {
@@ -658,8 +787,8 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
             .map(|(k, _)| k.as_str())
             .ok_or_else(|| format!("{id}: 色板里没有 {name}"))
     };
-    let paints: Vec<&Shape> = list.iter().flat_map(|p| p.paints.iter()).collect();
-    let scene = Scene::new(list);
+    let paints: Vec<&Shape> = list.iter().flat_map(|p| p.0.paints.iter()).collect();
+    let scene = Scene::new(list.iter().map(|p| &*p.0).collect());
 
     // 转成四分之三侧面：脸朝画面左侧（迎光），yaw 是度数。
     let yaw = rad(num(recipe, "yaw").unwrap_or(28.0));
@@ -676,7 +805,30 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
         [x * cy + z1 * sy, y1, -x * sy + z1 * cy]
     };
     // 镜头空间：x 右、y 下、z 朝观众。光从左上前方来，冷色反光从右后方来。
-    let l = to_obj(norm([-0.62, -0.72, 0.55]));
+    let light = match recipe.get("light") {
+        Some(v) => norm(vec3(v, id)?),
+        None => norm([-0.62, -0.72, 0.55]),
+    };
+    let l = to_obj(light);
+    let (ambient, key, bounce_k) = (
+        num(recipe, "ambient").unwrap_or(0.2),
+        num(recipe, "key").unwrap_or(0.8),
+        num(recipe, "bounceK").unwrap_or(0.18),
+    );
+    // 点光源：[位置, 强度 k, 半径 r]，越近越亮，到半径为零。
+    let mut points = Vec::new();
+    for pt in recipe
+        .get("points")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        points.push((
+            vec3(pt.get("at").unwrap_or(&Value::Null), id)?,
+            num(pt, "k").unwrap_or(0.0),
+            num(pt, "r").unwrap_or(1.0),
+        ));
+    }
     let b = to_obj(norm([0.9, 0.1, -0.2]));
     let v = to_obj([0.0, 0.0, 1.0]);
     let dir = to_obj([0.0, 0.0, -1.0]);
@@ -747,7 +899,13 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
             0.0
         };
         let bounce = f64::max(0.0, dot(n, b)) * libm::pow(1.0 - f64::max(0.0, dot(n, v)), 0.5);
-        let val = (0.2 + 0.8 * diff * lit) * (0.6 + 0.4 * ao) + 0.18 * bounce;
+        let mut val = (ambient + key * diff * lit) * (0.6 + 0.4 * ao) + bounce_k * bounce;
+        for &(at, k, r) in &points {
+            let (dx, dy, dz) = (at[0] - p[0], at[1] - p[1], at[2] - p[2]);
+            let dl = len3(dx, dy, dz);
+            let nd = f64::max(0.0, (n[0] * dx + n[1] * dy + n[2] * dz) / dl);
+            val += k * nd * f64::max(0.0, 1.0 - dl / r) * (0.5 + 0.5 * ao);
+        }
         Ok(Hit {
             ramp,
             v: val,
@@ -816,7 +974,22 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
                 }
             } else {
                 let v = avg(|h| h.v);
-                let t = if v < 0.3 {
+                let cel = cel_of(h0.who).filter(|c| *c != 0.0 && !c.is_nan());
+                let t = if let Some(c) = cel {
+                    if v < c {
+                        1
+                    } else {
+                        3
+                    }
+                } else if steps_of(h0.who) == Some(3) {
+                    if v < 0.36 {
+                        1
+                    } else if v < 0.7 {
+                        2
+                    } else {
+                        3
+                    }
+                } else if v < 0.3 {
                     0
                 } else if v < 0.46 {
                     1
@@ -877,12 +1050,24 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
         }
     }
     // 外轮廓：墨线；挨着自发光的地方用发光色的暗级，像光晕。
-    let ink = ramps.get("ink").ok_or("色板里没有 ink")?.cols[0];
+    let ink_name = recipe.get("ink").and_then(Value::as_str).unwrap_or("ink");
+    let ink = ramps
+        .get(ink_name)
+        .ok_or_else(|| format!("{id}: 色板里没有 {ink_name}"))?
+        .cols[0];
+    let sel = recipe.get("outline").and_then(Value::as_str) == Some("sel");
+    let mood = Mood::of(recipe.get("mood").and_then(Value::as_str));
     let mut img = Vec::with_capacity(n_w * m_h);
     for j in 0..m_h as isize {
         for i in 0..n_w as isize {
             if let Some(p) = &out[j as usize * n_w + i as usize] {
-                img.push(Some(ramps[p.ramp].cols[p.tone as usize]));
+                let r = &ramps[p.ramp];
+                let c = r.cols[p.tone as usize];
+                img.push(Some(if r.glow {
+                    c
+                } else {
+                    mood.apply(c, p.tone as usize)
+                }));
                 continue;
             }
             let nb: Vec<&Px> = NB.iter().filter_map(|&(a, b)| at(i + a, j + b)).collect();
@@ -891,12 +1076,118 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
             } else {
                 img.push(Some(match nb.iter().find(|q| ramps[q.ramp].glow) {
                     Some(g) => ramps[g.ramp].cols[1],
+                    None if sel => ramps[nb[0].ramp].cols[0],
                     None => ink,
                 }));
             }
         }
     }
     Ok(img)
+}
+
+/// 摆放一个部件：配方里写成 `{"p": 名字, "at": [x,y,z], "s": 缩放, "yaw": 度数, "slots": {旧色: 新色}}`。
+fn place(base: &Part, p: &Value, id: &str) -> Result<Part, String> {
+    let a = match p.get("at") {
+        Some(v) => vec3(v, id)?,
+        None => [0.0; 3],
+    };
+    let k = num(p, "s").unwrap_or(1.0);
+    let yr = rad(num(p, "yaw").unwrap_or(0.0));
+    let (c, s) = (libm::cos(yr), libm::sin(yr));
+    let slots = p.get("slots");
+    let remap = |m: &String| -> String {
+        slots
+            .and_then(|sl| sl.get(m.as_str()))
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| m.clone())
+    };
+    let wrap = |sh: &Shape| -> Shape {
+        let mut sh = sh.clone();
+        sh.mat = sh.mat.as_ref().map(&remap);
+        sh.on = sh.on.map(|on| on.iter().map(&remap).collect());
+        let b = sh.bc;
+        sh.bc = [
+            a[0] + k * (b[0] * c + b[2] * s),
+            a[1] + k * b[1],
+            a[2] + k * (-b[0] * s + b[2] * c),
+        ];
+        sh.br *= k;
+        sh.place = Some(Box::new(Place { a, k, c, s }));
+        sh
+    };
+    Ok(Part {
+        id: base.id.clone(),
+        rig: base.rig.clone(),
+        layer: base.layer,
+        solids: base.solids.iter().map(wrap).collect(),
+        paints: base.paints.iter().map(wrap).collect(),
+    })
+}
+
+/// 整张图的色调：把每一级往一个颜色混一点（自发光不混）。
+enum Mood {
+    None,
+    Warm,
+    Dusk,
+    Cold,
+    Toy,
+}
+
+fn mix(a: Rgb, b: [f64; 3], t: f64) -> Rgb {
+    // 和 JS 的 Math.round 一样：.5 往上取
+    let m = |x: u8, y: f64| (f64::from(x) + (y - f64::from(x)) * t + 0.5).floor() as u8;
+    [m(a[0], b[0]), m(a[1], b[1]), m(a[2], b[2])]
+}
+
+impl Mood {
+    fn of(m: Option<&str>) -> Self {
+        match m {
+            Some("warm") => Mood::Warm,
+            Some("dusk") => Mood::Dusk,
+            Some("cold") => Mood::Cold,
+            Some("toy") => Mood::Toy,
+            _ => Mood::None,
+        }
+    }
+
+    fn apply(&self, c: Rgb, tone: usize) -> Rgb {
+        match self {
+            Mood::None => c,
+            Mood::Warm => {
+                let sh = [0.42, 0.3, 0.12, 0.06, 0.1][tone];
+                let to = if tone >= 3 {
+                    [255.0, 222.0, 170.0]
+                } else if tone == 2 {
+                    [190.0, 120.0, 80.0]
+                } else {
+                    [92.0, 46.0, 36.0]
+                };
+                mix(c, to, sh)
+            }
+            Mood::Dusk => {
+                let sh = [0.5, 0.4, 0.22, 0.1, 0.12][tone];
+                let to = if tone >= 3 {
+                    [255.0, 214.0, 150.0]
+                } else if tone == 2 {
+                    [170.0, 96.0, 64.0]
+                } else {
+                    [70.0, 30.0, 36.0]
+                };
+                mix(c, to, sh)
+            }
+            Mood::Cold => mix(c, [40.0, 48.0, 80.0], [0.25, 0.2, 0.15, 0.1, 0.05][tone]),
+            Mood::Toy => {
+                let lift = mix(
+                    c,
+                    [255.0, 236.0, 214.0],
+                    [0.1, 0.16, 0.18, 0.18, 0.12][tone],
+                );
+                mix(lift, [120.0, 64.0, 52.0], [0.3, 0.18, 0.0, 0.0, 0.0][tone])
+            }
+        }
+    }
 }
 
 /// 出图成 RGBA（透明处全 0），给网页和出图工具用。

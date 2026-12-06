@@ -8,7 +8,7 @@ import busts from '../../../art/recipes/board-busts.json';
 export type Recipe = { id: string; rig: string; parts: string[]; slots?: Record<string, string>; size?: number | [number, number] } & Record<string, unknown>;
 
 // 现算的是胸像和棋子图，带人物、兽、球三套部件。键是“套/部件名”，和 engine/artkit 的 build_parts 一样。
-const raw = import.meta.glob(['../../../art/parts/person/*.json', '../../../art/parts/beast/*.json', '../../../art/parts/orb/*.json'], { eager: true, import: 'default' }) as Record<string, unknown>;
+const raw = import.meta.glob(['../../../art/parts/person/*.json', '../../../art/parts/doll/*.json', '../../../art/parts/beast/*.json', '../../../art/parts/orb/*.json'], { eager: true, import: 'default' }) as Record<string, unknown>;
 const files = Object.fromEntries(Object.entries(raw).map(([path, v]) => [path.split('/').slice(-2).join('/').slice(0, -5), v]));
 export const partsJson = JSON.stringify(files);
 export { palette };
