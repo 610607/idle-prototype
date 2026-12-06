@@ -42,7 +42,7 @@ const STEP = {
   fmt: 'cd engine && cargo fmt --check',
   tests: 'cd engine && cargo test --profile fast --workspace',
   golden: 'cd engine && cargo run --profile fast -p evalkit --example eval -- golden',
-  tutorial: 'cd engine && cargo run --profile fast -p evalkit --example eval -- tutorial --check',
+  opening: 'cd engine && cargo run --profile fast -p evalkit --example eval -- opening --check',
   wasm: 'cd web && npm run -s wasm:check',
   tsc: 'cd web && npx tsc --noEmit -p .',
   'audit-coverage': 'cd web && node audit/coverage_test.mjs',

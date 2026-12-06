@@ -360,7 +360,6 @@
   "unlock.cond.and": "{a}，{b}",
   "unlock.cond.other": "达成条件",
   "view.pending.claim_quiet": "{tile} 可占领",
-  "err.map_not_done": "这一章还没打完，现在走不了",
   "err.mission_none": "任务板上没有这个任务",
   "err.mission_party": "这个任务至多带 {n} 个人",
   "err.mission_items": "这个任务至多带 {n} 件装备",

@@ -1,9 +1,9 @@
-//! 家（#263，家与远征骨架第 3 步）：一张一直玩下去的固定地图。开局照搬旧教学关的四章
-//! （`MapDef::follows`，逐拍对照在 `evalkit` 的 `the_home_opening_walks_like_the_tutorial`），
-//! 外面多一圈，打下核心才露出来；没有收束、带走一人、离开；来潮读不读库存能被编排切一次。
+//! 家（#263，家与远征骨架第 3 步）：一张一直玩下去的固定地图。开局是旧教学关的四章（#287 起
+//! 旧教学关退役，四章的编排直接写在家里），外面多一圈，打下核心才露出来；没有收束、带走一人；
+//! 来潮读不读库存能被编排切一次。
 
 use idle_engine::client::api::Engine;
-use idle_engine::data::{board, content, start::start, unlocks::parse_label};
+use idle_engine::data::{content, start::start, unlocks::parse_label};
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::pressure;
 use idle_engine::mech::state::GameState;
@@ -19,46 +19,41 @@ fn at(l: &str) -> u16 {
 }
 
 #[test]
-fn home_is_the_tutorial_board_with_one_more_ring() {
+fn home_is_the_old_tutorial_board_with_one_more_ring() {
     let e = home();
-    let t = Engine::new_map(5, T0, "test", &start().tutorial_map).unwrap();
     let def = content().map(&start().home_map).unwrap();
-    assert!(def.home && def.ending.is_none());
+    assert!(def.home);
     assert_eq!(def.size, [9, 9]);
     assert!(e.state.cycle.is_home());
-    assert!(!t.state.cycle.is_home());
-    // 中间 7×7 和教学关一样：同样的格子、同样露着哪些。
-    let tut = content().map(&start().tutorial_map).unwrap();
-    for i in 0..board::tiles() as u16 {
-        if tut.contains(i) {
-            let (a, b) = (e.state.cycle.tile(i), t.state.cycle.tile(i));
-            assert_eq!(a.revealed(), b.revealed(), "{}", board::label(i));
-            assert_eq!(a.level, b.level, "{}", board::label(i));
-        }
+    // 中间 7×7 是旧教学关的那块（总部、门、窝点都在原处），外圈开局藏着。
+    for l in ["H9", "H7", "K8", "H5"] {
+        assert!(def.contains(at(l)), "{l}");
     }
-    // 外圈在家地图上，开局藏着。
+    assert!(e.state.cycle.tile(at("H9")).revealed());
     for l in ["D4", "L4", "D12", "L12", "D8"] {
-        assert!(def.contains(at(l)) && !tut.contains(at(l)), "{l}");
+        assert!(def.contains(at(l)), "{l}");
         assert!(!e.state.cycle.tile(at(l)).revealed(), "{l}");
     }
-    // 编排是教学关的那一份，文字也是（只有核心那一拍换成家自己的）。
-    let ids: Vec<_> = def.script.iter().map(|x| &x.id).collect();
-    let mut want: Vec<_> = tut.script.iter().map(|x| x.id.as_str()).collect();
-    want.extend(["rift_gate", "departed", "mission_done", "parcel_home"]);
-    let ids: Vec<_> = ids.iter().map(|x| x.as_str()).collect();
-    assert_eq!(ids, want);
+    // 编排是旧四章那一份（#287 起直接写在家里），接着是家自己的几拍。
+    let ids: Vec<&str> = def.script.iter().map(|x| x.id.as_str()).collect();
+    assert_eq!(ids.first(), Some(&"opening"));
+    assert!(ids.ends_with(&[
+        "heart_won",
+        "rift_gate",
+        "departed",
+        "mission_done",
+        "parcel_home"
+    ]));
     let heart = def.script.iter().find(|x| x.id == "heart_won").unwrap();
     assert!(heart.give.unlock.is_empty(), "家不开收束");
-    assert_eq!(heart.text_map(&def.id), def.id);
 }
 
 #[test]
-fn home_does_not_collapse_carry_or_leave() {
+fn home_does_not_collapse_or_carry() {
     let mut e = home();
     let who = e.state.cycle.operatives().next().unwrap().id.0;
     for cmd in [
         Command::Collapse,
-        Command::LeaveMap,
         Command::Carry {
             op: Some(who),
             traits: vec![],

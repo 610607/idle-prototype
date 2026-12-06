@@ -885,18 +885,6 @@ export interface View {
   /** A fixed map's current goal (`mech::script::goal`): one line; `stalled` once it has been open
    *  too long, then the board marks `tile`. Absent when there is none. */
   goal?: GoalView;
-  /** The fixed map's chapter is over: what to say; `leave_map` is open. */
-  chapter_end?: HintView;
-  /** 规章和档案: records kept, then the next one or two (absent before any, off fixed maps). */
-  records?: RecordView[];
-}
-
-/** One 规章和档案 entry: did X → got Y. */
-export interface RecordView {
-  id: string;
-  did: string;
-  got: string;
-  done: boolean;
 }
 
 /** The scripted hint shown now and when it came up. */
@@ -1574,7 +1562,6 @@ export type Command =
   | { cmd: 'heal_all'; squad?: number }
   | { cmd: 'set_med_line'; on: boolean; below_pct: number; reserve: number }
   | { cmd: 'found_department'; department: string }
-  | { cmd: 'leave_map' }
   /** 暂停、恢复这张图（#257）。 */
   | { cmd: 'pause' }
   | { cmd: 'resume' }

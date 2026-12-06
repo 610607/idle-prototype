@@ -529,9 +529,9 @@ pub fn play_home(
 ) -> (Game, BTreeMap<String, u32>) {
     let map = &idle_engine::data::start::start().home_map;
     let (walk, mut e) =
-        crate::tutorial::play_on_at(map, seed, think, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
+        crate::opening::play_on_at(map, seed, think, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
     assert!(
-        walk.at.contains_key(crate::tutorial::END),
+        walk.at.contains_key(crate::opening::END),
         "seed {seed}: the walkthrough did not finish the home opening: {:?}",
         walk.at
     );
@@ -541,7 +541,7 @@ pub fn play_home(
     let Driver::Bot(_, bot) = driver else {
         unreachable!()
     };
-    g.metrics.extend(crate::tutorial::metrics(&walk));
+    g.metrics.extend(crate::opening::metrics(&walk));
     let mut used = walk.used.clone();
     for (k, n) in bot.used() {
         *used.entry(k.clone()).or_insert(0) += n;
@@ -1000,8 +1000,8 @@ mod tests {
     fn the_bot_runs_errands_at_home() {
         let map = &idle_engine::data::start::start().home_map;
         let (walk, mut e) =
-            crate::tutorial::play_on_at(map, 0, 5, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
-        assert!(walk.at.contains_key(crate::tutorial::END));
+            crate::opening::play_on_at(map, 0, 5, TUTORIAL_LEAD - 60, T0 - TUTORIAL_LEAD);
+        assert!(walk.at.contains_key(crate::opening::END));
         e.advance(T0);
         idle_engine::mech::unlocks::grant(&mut e.state, "missions");
         let mut driver = Driver::Bot(Persona::REFERENCE, Bot::new(Persona::REFERENCE.policy()));

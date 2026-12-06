@@ -769,33 +769,6 @@ mod tests {
     }
 
     #[test]
-    fn founded_departments_survive_collapse_and_are_in_place_next_cycle() {
-        let mut s = sim::new_map_game(
-            3,
-            1_000_000,
-            "test",
-            &crate::data::start::start().tutorial_map,
-        )
-        .unwrap();
-        let scrap = s.cycle.resources[crate::data::Res::get("scrap")];
-        s.org.departments.insert("dispatch_office".into());
-        grant(&mut s, "collapse");
-        apply(&mut s, &Command::Collapse).unwrap();
-        assert!(s.org.departments.contains("dispatch_office"));
-        let before = unlock_events(&s).len();
-        sim::start_map(&mut s, &crate::data::start::start().tutorial_map).unwrap();
-        assert!(system_open(&s, System::Routes), "in place at the start");
-        assert_eq!(
-            s.cycle.resources[crate::data::Res::get("scrap")],
-            scrap,
-            "free"
-        );
-        assert!(s.cycle.done.is_empty(), "the counters are per cycle");
-        assert_eq!(unlock_events(&s).len(), before, "nothing new to announce");
-        assert!(next(&s, 2).iter().all(|n| n.id != "routes"));
-    }
-
-    #[test]
     fn default_games_count_and_found_departments_but_keep_no_unlock_state() {
         let mut s = sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();

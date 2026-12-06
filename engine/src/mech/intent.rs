@@ -232,9 +232,6 @@ pub enum Command {
     FoundDepartment {
         department: String,
     },
-    /// Leave a fixed map whose chapter is over (`MapDef::ending`) and choose a random map for
-    /// the formal run (`ChooseMap`); founded departments are in place there for free.
-    LeaveMap,
     /// 暂停这张图（时间模型，#273）：图内时间不动，到点的事等恢复后再发生。
     Pause,
     /// 恢复这张图。
@@ -307,8 +304,6 @@ impl Command {
             Command::FoundDepartment { .. } => None,
             // Looks only: open from the start.
             Command::PaintDistrict { .. } => None,
-            // Only possible once the map's chapter is over (`sim::leave_map` checks).
-            Command::LeaveMap => None,
             Command::Assault { .. } => Some(System::Routes),
             Command::SetSquad { .. } | Command::Arrange { .. } => Some(System::Squad),
             Command::Garrison { .. } => Some(System::Garrison),

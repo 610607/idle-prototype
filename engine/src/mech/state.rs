@@ -31,9 +31,6 @@ pub struct Script {
     /// When that hint fired.
     #[serde(default)]
     pub hint_at: i64,
-    /// When the map's ending was reached (`MapDef::ending`): the chapter is over.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ended: Option<i64>,
     /// 来潮 the script has sent (`Gift::tide`), each until one on its tile is held.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tides: Vec<PlannedTide>,
@@ -68,7 +65,9 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 61;
+/// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
+/// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
+pub const SAVE_VERSION: u32 = 62;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1221,9 +1220,6 @@ pub struct Org {
     /// Departments founded (`departments.json`): they stay, and every cycle starts with them.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub departments: BTreeSet<String>,
-    /// 规章和档案 (`unlocks.json`, `records`): what the organisation has done once, for good.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub records: BTreeSet<String>,
     /// 带走: who goes into the next cycle when this one is collapsed, and which traits they keep
     /// (`roster::carry`). A mark only, like sealing: nothing changes until the collapse.
     #[serde(default, skip_serializing_if = "Option::is_none")]

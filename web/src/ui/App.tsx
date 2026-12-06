@@ -14,7 +14,7 @@ import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
-import { ChapterEndDialog, DistrictsPanel, HQPanel, OutPanel, RecordsPanel } from './Panels';
+import { DistrictsPanel, HQPanel, OutPanel } from './Panels';
 import { setLookingHome, SkirmishScreen, useLookingHome } from './Skirmish';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
@@ -522,7 +522,6 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
         )}
       </div>
       <SkirmishScreen />
-      <ChapterEndDialog />
       <TermSheet />
       <FxLayer />
       <NoticeArea />
@@ -565,7 +564,6 @@ function MapChoice() {
           <h2 style={{ fontSize: 26 }}>{t('app.choose.title', { n: view.cycle })}</h2>
           <p className="muted">{t('app.choose.intro')}</p>
         </div>
-        <RecordsPanel />
         <div className="mapchoice">
           {view.previews.map((p) => (
             <div key={p.index} className="card rivet stack">

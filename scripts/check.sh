@@ -23,7 +23,7 @@ tests_sel=all
 built_mark=$(mktemp -u)
 case $mode in
   all)
-    steps="art pkg whitespace docs fmt tests golden tutorial wasm tsc audit-coverage audit"
+    steps="art pkg whitespace docs fmt tests golden opening wasm tsc audit-coverage audit"
     # 整套里随机走查（tests/invariants.rs）从每个场景多走几步（按改动挑时 6 步，#230）。
     export INV_SCENE_STEPS=${INV_SCENE_STEPS:-12}
     ;;
@@ -99,7 +99,7 @@ if want tests; then
   fi
 fi
 want golden && step golden cargo run --profile fast -p evalkit --example eval -- golden
-want tutorial && step tutorial cargo run --profile fast -p evalkit --example eval -- tutorial --check
+want opening && step opening cargo run --profile fast -p evalkit --example eval -- opening --check
 cd ../web || exit 1
 want wasm && step wasm npm run wasm:check
 want tsc && step tsc npx tsc --noEmit -p .
@@ -131,7 +131,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       -path ../engine/evalkit/target -prune -o -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
     [ -n "$bin" ] && awk -v b="$bin" -v s="${src:-0}" 'BEGIN { exit !(b >= s) }'
   }
-  if [ "${CHECK_SPOT_BUILD:-0}" = 1 ] && command -v cargo >/dev/null && { [ "$tests_sel" != all ] || ! want tests || ! want tutorial; }; then
+  if [ "${CHECK_SPOT_BUILD:-0}" = 1 ] && command -v cargo >/dev/null && { [ "$tests_sel" != all ] || ! want tests || ! want opening; }; then
     # 不计入预算：把全部测试和实验程序（含评估工具）编好，抽到哪块都不用再编。
     t0=$SECONDS
     if (cd ../engine && cargo test --profile fast --workspace --no-run) >"$log" 2>&1; then
@@ -156,8 +156,8 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       echo "抽查：引擎测试没编过或比源码旧，不抽测试"
     fi
   fi
-  if ! want tutorial && command -v cargo >/dev/null; then
-    if [ -e "$built_mark" ] || fresh ../engine/target/fast/examples 'eval-*'; then cands+=(tutorial); else echo "抽查：评估工具没编过或比源码旧，不抽教学关评估"; fi
+  if ! want opening && command -v cargo >/dev/null; then
+    if [ -e "$built_mark" ] || fresh ../engine/target/fast/examples 'eval-*'; then cands+=(opening); else echo "抽查：评估工具没编过或比源码旧，不抽家开局评估"; fi
   fi
   if [ -d node_modules ]; then
     want tsc || cands+=(tsc)
@@ -176,7 +176,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
         test:invariants) echo 90 ;;
         test:*) echo 8 ;;
         lib) echo 20 ;;
-        tutorial | tsc) echo 8 ;;
+        opening | tsc) echo 8 ;;
         audit:*) echo 30 ;;
         *) echo 30 ;;
       esac
@@ -191,7 +191,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       case $c in
         test:*) (cd ../engine && timeout "$left" cargo test --profile fast --workspace --test "${c#test:}") >"$log" 2>&1 ;;
         lib) (cd ../engine && timeout "$left" cargo test --profile fast -p idle_engine --lib) >"$log" 2>&1 ;;
-        tutorial) (cd ../engine && timeout "$left" cargo run --profile fast -p evalkit --example eval -- tutorial --check) >"$log" 2>&1 ;;
+        opening) (cd ../engine && timeout "$left" cargo run --profile fast -p evalkit --example eval -- opening --check) >"$log" 2>&1 ;;
         tsc) timeout "$left" npx tsc --noEmit -p . >"$log" 2>&1 ;;
         audit:*) timeout "$left" node audit/run.mjs --scenes "${c#audit:}" --vp phone >"$log" 2>&1 ;;
       esac
