@@ -258,6 +258,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
     for m in &setup.muster {
         *state.cycle.rows_hit.entry(m.row.id.clone()).or_insert(0) += 1;
     }
+    reveal_muster(state, &setup.muster);
     if let Some(tr) = state.trace.as_mut() {
         tr.push(crate::mech::state::Trace::Surge {
             t: state.time,
@@ -366,6 +367,27 @@ pub fn muster_buildings(m: &[Muster]) -> u32 {
     tiles.sort_unstable();
     tiles.dedup();
     tiles.len() as u32
+}
+
+/// 藏名字的开局里（#267），守城入场的建筑碰上的行头一回亲眼看见：亮出来（`Org::revealed`），和战斗
+/// 里的反应头一回打出来一样报一声。不藏名字的图什么也不做。
+fn reveal_muster(state: &mut GameState, muster: &[Muster]) {
+    let hidden = crate::mech::state::hidden_names(state);
+    for m in muster {
+        let id = &m.row.id;
+        if !hidden.contains(&format!("reaction:{id}")) {
+            continue;
+        }
+        if state.org.revealed.insert(id.clone()) {
+            state.event(
+                EventKind::Info,
+                txt!("event.codex_lit", name = l10n::name("reaction", id)),
+                None,
+                None,
+                None,
+            );
+        }
+    }
 }
 
 /// 一场来潮里，读入场给的标签的反应打出了几次（反应表战斗里的基本行，两个标签里有一个是入场
