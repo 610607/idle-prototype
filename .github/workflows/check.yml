@@ -95,21 +95,14 @@ jobs:
             CHECK_NO_AUDIT=1 scripts/check.sh all
           fi
   audit:
-    # 网页巡检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。跑全检：快检只走几个代表场景，
-    # 这里不挡别的任务，多花几分钟把其余场景也看一遍。用的是提交里的 WebAssembly（合并请求不带它）。
-    # 生产版全检和 React 开发版（只收开发期警告，#155）各起一个任务并行跑（#167），一种失败另一种照样有结果；
-    # 各自的摘要和明细作为构件上传。
-    # 改动碰不到网页的（只动了文档、引擎的实验程序和测试、评估工具等）不跑。
-    name: audit (${{ matrix.mode }})
+    # 网页巡检快检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。用的是提交里的 WebAssembly（合并请求不带它）。
+    # 只跑 React 生产版快检；全检和 React 开发版（--react-dev）只在每日整套里跑（#230、#305，scripts/daily.mjs audit）。
+    # 摘要和明细作为构件上传。改动碰不到网页的（只动了文档、引擎的实验程序和测试、评估工具等）不跑。
     needs: plan
     if: needs.plan.outputs.audit
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [prod, react-dev]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -128,13 +121,13 @@ jobs:
           pnpm add -D playwright
           # 截图和点格依赖系统字体。保留 Playwright 的字体与系统库，只下载实际使用的无头浏览器。
           pnpm exec playwright install --with-deps --only-shell chromium
-      - name: 巡检（${{ matrix.mode == 'prod' && 'React 生产版全检' || 'React 开发版，只收开发期警告' }}）
+      - name: 巡检（React 生产版快检）
         working-directory: web
-        run: node audit/run.mjs --out "$RUNNER_TEMP/audit" ${{ matrix.mode == 'react-dev' && '--react-dev' || '' }}
+        run: node audit/run.mjs --quick --out "$RUNNER_TEMP/audit"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: audit-${{ matrix.mode }}
+          name: audit-quick
           path: |
             ${{ runner.temp }}/audit/summary.md
             ${{ runner.temp }}/audit/result.json
