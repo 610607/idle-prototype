@@ -1842,6 +1842,10 @@ pub struct View {
     /// The 来潮 forecast; absent while the threat block is locked.
     #[serde(skip_serializing_if = "Gated::closed")]
     pub tide: Gated<Vec<TideView>>,
+    /// 预报还在算（#354）：这张视图的 `tide` 和由它推出的提醒是上一次算好的，命令之后的
+    /// 新预报分几帧算完再补一张视图（`Engine::view_json_quick`）。只有网页会拿到 true。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub tide_pending: bool,
     pub pending: Vec<PendingView>,
     pub events: Vec<EventView>,
     pub org: OrgView,
@@ -3077,6 +3081,7 @@ pub fn build(
             depot_refs: vec![],
             facilities: Gated::new(open(System::Build), Vec::new),
             tide: Gated::new(open(System::Threat) || open(System::Garrison), Vec::new),
+            tide_pending: false,
             pending: vec![PendingView {
                 kind: "map",
                 text: t!("view.pending.choose_map"),
@@ -3837,6 +3842,7 @@ pub fn build(
         crafts: Gated::new(open(System::Craft), || crafts_view(state)),
         facilities,
         tide: tide_block,
+        tide_pending: false,
         pending,
         events,
         org,

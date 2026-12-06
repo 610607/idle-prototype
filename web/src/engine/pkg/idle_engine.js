@@ -456,6 +456,16 @@ export class WasmEngine {
         }
     }
     /**
+     * Play the pending forecast on by at most `secs` game seconds; true once it is done
+     * (`Engine::tide_work`).
+     * @param {number} secs
+     * @returns {boolean}
+     */
+    tide_work(secs) {
+        const ret = wasm.wasmengine_tide_work(this.__wbg_ptr, secs);
+        return ret !== 0;
+    }
+    /**
      * @returns {number}
      */
     time() {
@@ -487,6 +497,23 @@ export class WasmEngine {
         let deferred1_1;
         try {
             const ret = wasm.wasmengine_view(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * The view without waiting for a new forecast (#354, `Engine::view_json_quick`): it may carry
+     * the last forecast and `tide_pending`; then call `tide_work` from frame to frame.
+     * @returns {string}
+     */
+    view_quick() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_view_quick(this.__wbg_ptr);
             deferred1_0 = ret[0];
             deferred1_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);

@@ -4,6 +4,7 @@
   "panels.tide_strip.count": "{n} 次",
   "panels.tide_strip.lost": " · 预计失守 {n}",
   "panels.tide_strip.all_held": " · 全部守住",
+  "panels.tide_strip.pending": " · 更新中…",
   "panels.tide_strip.full_table": "全表 →",
   "panels.tide_strip.aria": "未来 {h} 小时敌袭",
   "panels.tide_strip.now": "现在",

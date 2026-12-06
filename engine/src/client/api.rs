@@ -34,6 +34,8 @@ pub struct Engine {
     pub state: GameState,
     tide: Option<TideCache>,
     laps: Option<LapsCache>,
+    /// 分几帧算的预报（#354，`tide_work`）：命令之后网页先拿上一张预报画，这份算完再换上。
+    tide_job: Option<sim::TideJob>,
 }
 
 #[derive(Serialize)]
@@ -442,6 +444,7 @@ impl Engine {
             state: sim::new_game(seed, now, device),
             tide: None,
             laps: None,
+            tide_job: None,
         }
     }
 
@@ -457,6 +460,7 @@ impl Engine {
             state: sim::new_game_with(seed, now, device, start),
             tide: None,
             laps: None,
+            tide_job: None,
         }
     }
 
@@ -478,6 +482,7 @@ impl Engine {
             state,
             tide: None,
             laps: None,
+            tide_job: None,
         }
     }
 
@@ -561,6 +566,51 @@ impl Engine {
         c.run.as_ref().map_or(&[], |r| &r.entries)
     }
 
+    /// Whether `tide()` would give the table now without forecasting afresh: it is cached for this
+    /// game as it is, or the cached one goes on from its copy (`sim::tide_goes_on`, cheap).
+    pub fn tide_ready(&self) -> bool {
+        if self.state.cycle.phase != Phase::Active {
+            return true;
+        }
+        let Some(c) = self.tide.as_ref() else {
+            return false;
+        };
+        c.key == self.tide_key()
+            || c.run
+                .as_ref()
+                .is_some_and(|r| sim::tide_goes_on(&self.state, r))
+    }
+
+    /// Play the forecast on by at most `secs` game seconds (#354): a client that cannot wait for a
+    /// whole forecast in one frame calls this from frame to frame until it gives true, then takes
+    /// the view again. The finished table is the one `tide()` makes in one go (`sim::TideJob`); a
+    /// command in between starts it over. When the offline cap would cut the forecast it is made
+    /// in one go here.
+    pub fn tide_work(&mut self, secs: i64) -> bool {
+        let _here = self.state.here();
+        if self.tide_ready() {
+            self.tide_job = None;
+            let _ = self.tide();
+            return true;
+        }
+        if !self.tide_job.as_ref().is_some_and(|j| j.fits(&self.state)) {
+            self.tide_job = sim::TideJob::start(&self.state);
+        }
+        let Some(job) = self.tide_job.as_mut() else {
+            let _ = self.tide();
+            return true;
+        };
+        if !job.step(secs) {
+            return false;
+        }
+        let run = sim::tide_on(&self.state, self.tide_job.take().map(|j| j.finish()));
+        self.tide = Some(TideCache {
+            key: self.tide_key(),
+            run: Some(run),
+        });
+        true
+    }
+
     /// Every squad's standing route run ahead (`preview::laps`), kept while nothing moved.
     pub fn squad_laps(&mut self) -> &std::collections::BTreeMap<u32, LapsPreview> {
         let _here = self.state.here();
@@ -615,6 +665,32 @@ impl Engine {
         let _ = self.tide();
         let _ = self.squad_laps();
         let view = crate::l10n::with_refs(|| self.view());
+        refs::finish(&self.state, &view)
+    }
+
+    /// `view_json` without waiting for a new forecast (#354): when the forecast would be made
+    /// afresh (a command since the last one), the view carries the last table there is, played
+    /// up to now, and says so (`View::tide_pending`); the client then plays the new one on with
+    /// `tide_work` and takes the view again. Otherwise it is `view_json`.
+    pub fn view_json_quick(&mut self) -> String {
+        if self.tide_ready() {
+            return self.view_json();
+        }
+        let _here = self.state.here();
+        let now = self.state.time;
+        let stale: Vec<TideEntry> = self
+            .tide
+            .as_ref()
+            .and_then(|c| c.run.as_ref())
+            .map(|r| r.entries.iter().filter(|e| e.t > now).cloned().collect())
+            .unwrap_or_default();
+        let _ = self.squad_laps();
+        let view = crate::l10n::with_refs(|| {
+            let laps = self.squad_laps().clone();
+            let mut v = view::build(&self.state, &stale, &laps);
+            v.tide_pending = true;
+            v
+        });
         refs::finish(&self.state, &view)
     }
 
@@ -995,6 +1071,36 @@ mod tests {
         let mut e = Engine::new(11, 1_700_000_000, "test");
         e.command(&Command::ChooseMap { index: 0 }).unwrap();
         e
+    }
+
+    /// #354: the forecast played in pieces (`tide_work`), with time passing in between, ends as
+    /// the forecast made in one go, byte for byte; the quick view says it is pending until then.
+    #[test]
+    fn tide_in_pieces_is_the_tide_in_one_go() {
+        let now = 1_700_000_000;
+        let mut e = Engine::scene("midgame", now, "test").unwrap();
+        let _ = e.view_json();
+        // A command: the next forecast is made afresh.
+        e.state.revision += 1;
+        assert!(!e.tide_ready());
+        let quick = e.view_json_quick();
+        assert!(quick.contains("\"tide_pending\":true"));
+        let mut n = 0;
+        while !e.tide_work(1800) {
+            n += 1;
+            if n == 3 {
+                e.advance(now + 90);
+            }
+        }
+        assert!(n > 3, "the forecast took {n} pieces");
+        assert!(e.tide_ready());
+        let mut fresh = Engine::scene("midgame", now, "test").unwrap();
+        fresh.state.revision += 1;
+        fresh.advance(now + 90);
+        let a = serde_json::to_string(e.tide()).unwrap();
+        let b = serde_json::to_string(fresh.tide()).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(e.view_json_quick(), fresh.view_json());
     }
 
     #[test]

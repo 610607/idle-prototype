@@ -856,6 +856,8 @@ export interface View {
   facilities?: FacilityOption[];
   /** The 来潮 forecast. Absent in the engine's JSON while `threat` is locked; the client fills []. */
   tide: TideView[];
+  /** 预报还在算（#354）：`tide` 是上一次的，新的分几帧算完再补一张视图。 */
+  tide_pending?: boolean;
   pending: PendingView[];
   events: GameEvent[];
   org: OrgView;
