@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { Icon } from '../icons';
 
-/** No game yet (first visit, or after 重新开始): pick the tutorial (recommended) or a random map.
+/** No game yet (first visit, or after 重新开始): start at home (recommended; the home map's opening is the tutorial, #263) or a random map.
  *  Everything stays in the page; nothing depends on the address (static hosts drop query strings). */
 export function StartScreen({ error, onStart }: { error: string | null; onStart: (map: string | null) => void }) {
   return (
@@ -23,14 +23,14 @@ export function StartScreen({ error, onStart }: { error: string | null; onStart:
               <div className="row" style={{ gap: 8 }}>
                 <Icon id="tile-hq" size={32} />
                 <h3 className="grow" style={{ fontSize: 20 }}>
-                  {t('start.tutorial.name')}
+                  {t('start.home.name')}
                 </h3>
                 <span className="chip good">{t('start.recommended')}</span>
               </div>
-              <p className="small">{t('start.tutorial.desc')}</p>
-              <p className="small muted">{t('start.tutorial.then')}</p>
-              <button className="btn primary" autoFocus onClick={() => onStart('tutorial')}>
-                {t('start.tutorial.go')}
+              <p className="small">{t('start.home.desc')}</p>
+              <p className="small muted">{t('start.home.then')}</p>
+              <button className="btn primary" autoFocus onClick={() => onStart('home')}>
+                {t('start.home.go')}
               </button>
             </div>
             <div className="card rivet stack start-choice">

@@ -1803,6 +1803,9 @@ pub struct View {
     /// 这张图在运行、暂停还是逐步（`mech::errand`）；运行时不写。
     #[serde(skip_serializing_if = "MapMode::is_running")]
     pub mode: MapMode,
+    /// 这一局在家（`MapDef::home`，#263）；不是家不写。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub home: bool,
     /// 家的信箱（#260）：带回来、等点收的东西；空的不写。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mailbox: Vec<ParcelView>,
@@ -2816,6 +2819,7 @@ pub fn build(
             }),
             self_sufficient: false,
             mode: cy.mode,
+            home: cy.is_home(),
             mailbox: mailbox_view(state),
             missions: if open(System::Missions) {
                 missions_view(state)
@@ -3579,6 +3583,7 @@ pub fn build(
         }),
         self_sufficient: sim::self_sufficient(state),
         mode: cy.mode,
+        home: cy.is_home(),
         mailbox: mailbox_view(state),
         missions: if open(System::Missions) {
             missions_view(state)

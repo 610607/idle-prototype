@@ -8,6 +8,7 @@ import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, s
 import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
 import { ReactionLedger } from './Codex';
 import { startPlan } from './Plan';
+import { HomeErrands } from './Errands';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
@@ -199,6 +200,28 @@ export function NowRow() {
           <span className="ellipsis">{tn('now.candidate', { name: c.ref ? <RefChip r={c.ref} /> : c.op.ref.name })}</span>
         </button>,
       );
+  // 家的出门（#259、#260）：在做的任务、信箱里等点收的。
+  if (view.missions?.on)
+    chips.push(
+      <button key="mission" className="now-chip act go" onClick={() => run({ cmd: 'mission_fight' })}>
+        <Icon id="route" size={16} />
+        <span className="ellipsis">{t('now.mission_fight', { name: view.missions.on.name })}</span>
+      </button>,
+    );
+  for (const p of view.mailbox ?? [])
+    chips.push(
+      <button key={'m' + p.id} className="now-chip act go" onClick={() => run({ cmd: 'claim_parcel', parcel: p.id }, t('errands.mailbox.claimed'))}>
+        <Icon id="skill-parcel" size={16} />
+        <span className="ellipsis">{t('now.parcel', { n: p.people.length })}</span>
+      </button>,
+    );
+  if (view.mode === 'paused')
+    chips.push(
+      <button key="resume" className="now-chip act" onClick={() => run({ cmd: 'resume' }, t('errands.resumed'))}>
+        <Icon id="clock" size={16} />
+        <span className="ellipsis">{t('now.resume')}</span>
+      </button>,
+    );
   if (folded)
     chips.push(
       <button key="more" className="now-chip more" onClick={() => setAll(true)}>
@@ -795,6 +818,7 @@ export function HQPanel() {
   // 封存和军械去了队伍·装备，见习任务去了挂机下拉，本轮信息、记录、存档去了 ⋯ 菜单。
   return (
     <>
+      <HomeErrands />
       {view.threat && view.phase === 'active' ? <TideStrip /> : null}
       {view.phase === 'active' ? (
         <>
