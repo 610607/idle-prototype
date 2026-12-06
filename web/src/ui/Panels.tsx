@@ -52,13 +52,19 @@ export function TideStrip() {
         <h4>{title}</h4>
         <span className="grow">
           {t('panels.tide_strip.count', { n: view.tide.length })}
-          {lost ? <b className="bad">{t('panels.tide_strip.lost', { n: lost })}</b> : <span className="good">{t('panels.tide_strip.all_held')}</span>}
+          {view.tide_pending ? (
+            <span className="muted">{t('panels.tide_strip.pending')}</span>
+          ) : lost ? (
+            <b className="bad">{t('panels.tide_strip.lost', { n: lost })}</b>
+          ) : (
+            <span className="good">{t('panels.tide_strip.all_held')}</span>
+          )}
         </span>
         <button className="btn ghost small" onClick={() => open({ kind: 'tide' }, true)}>
           {t('panels.tide_strip.full_table')}
         </button>
       </div>
-      <svg viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" role="img" aria-label={title}>
+      <svg viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" role="img" aria-label={title} style={view.tide_pending ? { opacity: 0.5 } : undefined}>
         <rect x={0} y={4} width={W} height={22} fill="var(--sunk)" />
         {hours.map((h) => (
           <g key={h}>

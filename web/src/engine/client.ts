@@ -262,6 +262,21 @@ export class Game {
     return v;
   }
 
+  /** The view without waiting for a new forecast (#354): after a command it may carry the last
+   *  forecast with `tide_pending`; then play the new one on with `tideWork` and take it again. */
+  viewQuick(): View {
+    const v = JSON.parse(this.engine.view_quick()) as View;
+    setBoard(v.board ?? Game.balanceJson.board);
+    v.tide ??= [];
+    viewGen.set(v, this.generation);
+    return v;
+  }
+
+  /** Play the pending forecast on by at most `secs` game seconds; true once it is done. */
+  tideWork(secs: number): boolean {
+    return this.engine.tide_work(secs);
+  }
+
   command(cmd: Command): Ack {
     this.tick();
     const ack = JSON.parse(this.engine.command(JSON.stringify(cmd))) as Ack;
