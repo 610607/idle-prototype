@@ -82,7 +82,7 @@
 
 ## 九、演出分档
 
-设计者 2026-12-04 定：**演出按爽点级别分四档，自动挂上**，不按事件一条条写。级别只有一处来源，就是评估工具的事件分类 `engine/eval/payoff_classes.json`，每个事件 key 一个 tier。新事件在那里归类，演出就跟着来。网页按引擎给的事件 key 查级别（`web/src/ui/payoff.ts`），演出在 `web/src/ui/Fx.tsx`。
+设计者 2026-12-04 定：**演出按爽点级别分四档，自动施加**，不按事件一条条写。级别只有一处来源，就是评估工具的事件分类 `engine/eval/payoff_classes.json`，每个事件 key 一个 tier。新事件在那里归类，演出就跟着来。网页按引擎给的事件 key 查级别（`web/src/ui/payoff.ts`），演出在 `web/src/ui/Fx.tsx`。
 
 | 档 | 级别 | 表现 |
 |---|---|---|

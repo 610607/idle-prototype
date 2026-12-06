@@ -36,12 +36,24 @@ function PauseLine() {
 }
 
 function Mailbox() {
-  const { view } = useCtx();
+  const { view, run } = useCtx();
   const box = view.mailbox ?? [];
   if (!box.length || !shows(view, 'mailbox')) return null;
+  // 一键领取：按顺序逐件领，哪一件领不了就停在那里（报错照常弹出）。
+  const claimAll = () => {
+    const ids = box.map((p) => p.id);
+    ids.every((id, i) => run({ cmd: 'claim_parcel', parcel: id }, i === ids.length - 1 ? t('errands.mailbox.claimed_all') : undefined));
+  };
   return (
     <Section title={t('errands.mailbox.title')} icon="skill-parcel" tone="hazard" hint={t('errands.mailbox.hint')}>
       <div className="stack" style={{ gap: 8 }}>
+        {box.length > 1 ? (
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn small primary" onClick={claimAll}>
+              {t('errands.mailbox.claim_all', { n: box.length })}
+            </button>
+          </div>
+        ) : null}
         {box.map((p) => (
           <ParcelRow key={p.id} p={p} />
         ))}

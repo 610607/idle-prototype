@@ -36,14 +36,14 @@
 
 ## 文字版（textui）跟着功能一起改
 
-- 文字版是和网页并列的客户端，给 LLM 试玩用（docs/llm-playtest.md）：逻辑在 `engine/src/client/textui.rs`，文字在 `locales/<语言>/cli.json`，`engine/examples/agent_cli.rs` 只是命令行外壳。加了新命令、新的玩家可见信息或预演，同一个改动里也要让文字版看得到、做得到；网页上有、文字版没有的信息会让试玩结论失真。
+- 文字版是和网页并列的客户端，给 LLM 试玩用（docs/llm-playtest.md）：逻辑在 `engine/src/client/textui.rs`，文字在 `locales/<语言>/cli.json`，`engine/examples/agent_cli.rs` 只是命令行外壳。加了新命令、新的玩家可见信息或预测，同一个改动里也要让文字版看得到、做得到；网页上有、文字版没有的信息会让试玩结论失真。
 - 新命令不改文字版编译不过：`textui::reach` 没有兜底分支，要决定它进菜单、只走 `--json`、自动做还是轮回之间；`textui::samples` 和 `cli.cmd.<命令>` 的说明由测试检查有没有漏。
 - 改完跑一遍：`cargo run --profile fast --example agent_cli -- new /tmp/t.json 0`，再 `do /tmp/t.json 1 --wait 4`，确认新东西出现在局面或菜单里。
 
 ## 数值评估（docs/balance-eval.md、docs/balance-model.md）
 
 - 新系统、新词条都要接进评估工具 `engine/evalkit`，按 `docs/balance-eval.md`“新系统怎么接入”的清单在同一个改动里补齐：指标、机器人会用到它、合格区间、模型系数。
-- 新特质、装备、学说跑 `cargo run --profile fast --example eval -- price --bless`，把价格写进 `engine/eval/prices.json` 一起提交；`cargo test` 里的 `eval_prices` 测试会拦漏测价的词条。
+- 新特质、装备、条令跑 `cargo run --profile fast --example eval -- price --bless`，把价格写进 `engine/eval/prices.json` 一起提交；`cargo test` 里的 `eval_prices` 测试会拦漏测价的词条。
 - 改数值：先用 `eval pace --patch '{…}'` 和 `eval model` 算预期，再用 `eval run`（参考玩家是 `greedy`）+ `eval review`（对照 `engine/eval/goals.json` 的设计目标和基线）/ `eval compare` 验证，有意改动后 `eval review … --bless` 更新基线；模型和机器人对不上超过两成，要补模型或写明原因。
 - 机器人用不到的命令会出现在 `commands.never`，等于没被评估：给 `evalkit/src/bot/` 加规则或加人格。
 - 爽点声明：新的事件 key 要在 `engine/eval/payoff_classes.json` 里归类（爽点类别和级别，或记为涓流）；新指标 id 要登记到 `engine/eval/metrics.json`。两样 `cargo test` 都会拦。
