@@ -555,10 +555,13 @@ struct PartBound {
 struct Scene<'a> {
     parts: Vec<&'a Part>,
     bounds: Vec<PartBound>,
+    /// 配方的 `cut`：底座（base 图层）以外的部件只留这个高度以上的（y 朝下，留 y <= cut），
+    /// 棋子底座上冒出来的半身像就不会从底座里穿出来。
+    cut: Option<f64>,
 }
 
 impl<'a> Scene<'a> {
-    fn new(parts: Vec<&'a Part>) -> Self {
+    fn new(parts: Vec<&'a Part>, cut: Option<f64>) -> Self {
         let bounds = parts
             .iter()
             .map(|p| {
@@ -569,7 +572,7 @@ impl<'a> Scene<'a> {
                 }
             })
             .collect();
-        Scene { parts, bounds }
+        Scene { parts, bounds, cut }
     }
 
     /// 一个部件在这点的距离和颜色：部件内按顺序加/减/交。
@@ -613,6 +616,12 @@ impl<'a> Scene<'a> {
                         d.min(e)
                     };
                 }
+            }
+        }
+        // 切掉 cut 以下：和半空间 y <= cut 取交。只会让距离变大，剔除用的下界照样成立。
+        if let Some(c) = self.cut {
+            if self.parts[i].layer != 0 {
+                d = d.max(y - c);
             }
         }
         (d, m)
@@ -788,7 +797,7 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
             .ok_or_else(|| format!("{id}: 色板里没有 {name}"))
     };
     let paints: Vec<&Shape> = list.iter().flat_map(|p| p.0.paints.iter()).collect();
-    let scene = Scene::new(list.iter().map(|p| &*p.0).collect());
+    let scene = Scene::new(list.iter().map(|p| &*p.0).collect(), num(recipe, "cut"));
 
     // 转成四分之三侧面：脸朝画面左侧（迎光），yaw 是度数。
     let yaw = rad(num(recipe, "yaw").unwrap_or(28.0));
