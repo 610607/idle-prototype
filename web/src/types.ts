@@ -832,6 +832,8 @@ export interface View {
   self_sufficient: boolean;
   /** 这张图在运行、暂停还是逐步（引擎 `MapMode`）；运行时不写。 */
   mode?: 'running' | 'paused' | 'stepping';
+  /** 这一局在家（#263）；不是家不写。 */
+  home?: boolean;
   /** 家的信箱（#260）：带回来、等点收的东西；空的不写。 */
   mailbox?: ParcelView[];
   /** 任务板（#259）；任务板没开时不写。 */
@@ -917,7 +919,8 @@ export interface GoalView {
 export type UnlockSystem =
   | 'dispatch' | 'routes' | 'squad' | 'claim' | 'build' | 'hire' | 'customize' | 'garrison' | 'policy' | 'priority'
   | 'rules' | 'gambits' | 'equipment' | 'research' | 'tasks' | 'armory' | 'dial' | 'counter' | 'retire' | 'collapse'
-  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district';
+  | 'medicine' | 'med_line' | 'threat' | 'score' | 'power' | 'org_level' | 'codex' | 'layout' | 'craft' | 'district'
+  | 'pause' | 'mailbox' | 'missions';
 
 export interface NextUnlock {
   /** 引用：解锁。 */
@@ -1571,7 +1574,16 @@ export type Command =
   | { cmd: 'heal_all'; squad?: number }
   | { cmd: 'set_med_line'; on: boolean; below_pct: number; reserve: number }
   | { cmd: 'found_department'; department: string }
-  | { cmd: 'leave_map' };
+  | { cmd: 'leave_map' }
+  /** 暂停、恢复这张图（#257）。 */
+  | { cmd: 'pause' }
+  | { cmd: 'resume' }
+  /** 点收信箱里的一件（#260）。 */
+  | { cmd: 'claim_parcel'; parcel: number }
+  /** 从任务板出发（#259）：闲着的人、仓库里装备的实体编号。 */
+  | { cmd: 'start_mission'; mission: string; people: number[]; items: number[] }
+  /** 打正在做的任务（整趟）。 */
+  | { cmd: 'mission_fight' };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {

@@ -112,7 +112,7 @@ export function Pills({ onGoal }: { onGoal: () => void }) {
           <div ref={menuPop} className="menu-pop more-menu" data-layer="popover">
             <div className="row" style={{ gap: 8 }}>
               <span className="row wrap muted small grow" style={{ gap: 4 }}>
-                <span>{view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}</span>
+                <span>{view.home ? t('app.map_home') : view.pace ? t('app.map_tutorial') : t('app.cycle', { n: view.cycle })}</span>
                 {view.modifier_ref ? (
                   <>
                     <span>·</span>
