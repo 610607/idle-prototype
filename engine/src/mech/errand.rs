@@ -80,6 +80,7 @@ pub fn depart(state: &mut GameState, people: &[u32], items: &[EntityId]) -> ActR
         steps: 0,
         was: state.cycle.mode,
         mission: None,
+        skirmish: None,
         seed: 0,
     });
     state.cycle.mode = MapMode::Stepping;

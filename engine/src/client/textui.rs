@@ -99,7 +99,11 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::ClaimParcel { .. }
         // 任务板：出发（带头几个闲着的人）和打任务都在菜单里。
         | Command::StartMission { .. }
-        | Command::MissionFight => Reach::Menu,
+        | Command::MissionFight
+        // 小地图（#288）：进门、走向一组、撤出，都在菜单里。
+        | Command::MissionEnter { .. }
+        | Command::MissionWalk { .. }
+        | Command::MissionLeave => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
@@ -284,6 +288,9 @@ pub fn samples() -> Vec<Command> {
             items: vec![],
         },
         Command::MissionFight,
+        Command::MissionEnter { entrance: 0 },
+        Command::MissionWalk { cell: 12 },
+        Command::MissionLeave,
     ]
 }
 
@@ -1578,6 +1585,72 @@ fn parcel_text(p: &crate::client::view::ParcelView) -> String {
     none_or(&parts, &t!("cli.sep.item"))
 }
 
+/// 一组敌人的名字。
+fn foes_text(foes: &[String]) -> String {
+    list(
+        &foes
+            .iter()
+            .filter_map(|f| crate::client::refs::of_def(f).map(|r| r.name))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// 任务的小地图（#288）：字符画（`#` 墙，`E` 入口，`@` 小队，数字是还在的敌人组）和还在的组。
+fn skirmish_text(o: &mut String, sk: &crate::mech::skirmish::Skirmish) {
+    use crate::data::skirmish::Ground;
+    let Some(map) = sk.def() else { return };
+    let g = map.grid();
+    line(o, t!("cli.board.skirmish", steps = sk.steps));
+    let cols: String = (0..g.w).map(|x| (b'A' + x as u8) as char).collect();
+    line(o, format!("    {cols}"));
+    for y in 0..g.h {
+        let mut row = format!("{:>3} ", y + 1);
+        for x in 0..g.w {
+            let Some(i) = g.idx(x, y) else { continue };
+            let group = (0..map.groups.len()).find(|&k| sk.alive[k] && map.cell(k) == Some(i));
+            row.push(if sk.at == Some(i) {
+                '@'
+            } else if let Some(k) = group {
+                char::from_digit((k as u32 + 1) % 36, 36).unwrap_or('?')
+            } else {
+                match map.ground(i) {
+                    Ground::Wall => '#',
+                    Ground::Entrance => 'E',
+                    Ground::Floor => '.',
+                }
+            });
+        }
+        line(o, row);
+    }
+    for (k, grp) in map.groups.iter().enumerate() {
+        if !sk.alive[k] {
+            continue;
+        }
+        let at = map.cell(k).map(|c| g.label(c)).unwrap_or_default();
+        line(
+            o,
+            t!(
+                "cli.board.skirmish_group",
+                n = k + 1,
+                at = at,
+                foes = foes_text(&grp.foes),
+                alert = grp.alert
+            ),
+        );
+    }
+    if let Some(f) = sk.fights.last() {
+        line(
+            o,
+            t!(
+                "cli.board.skirmish_fight",
+                at = g.label(f.at),
+                step = f.step,
+                n = f.groups.len()
+            ),
+        );
+    }
+}
+
 /// 任务板上一个任务：名字、档、带几个人几件东西、家要过多久、打赢带回什么。
 fn mission_text(m: &crate::client::view::MissionView) -> String {
     let mut reward: Vec<String> = m.rescue.iter().map(|r| r.name.clone()).collect();
@@ -1659,6 +1732,9 @@ pub fn board(e: &mut Engine, since: i64, opts: &Options) -> String {
                 steps = on.steps
             ),
         );
+        if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
+            skirmish_text(&mut o, sk);
+        }
     }
     for m in &v.missions.board {
         line(&mut o, t!("cli.board.mission", what = mission_text(m)));
@@ -4764,10 +4840,19 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     }
     // 任务板：在做一个就只给“打任务”；没在做时每个任务给一项，带头几个闲着、没倒下的人。
     if let Some(on) = &v.missions.on {
+        if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
+            skirmish_items(&mut m, sk);
+        }
         m.push(Item {
             label: t!("cli.menu.mission_fight", mission = on.name),
             cmd: Command::MissionFight,
         });
+        if crate::mech::missions::skirmish(&e.state).is_some() {
+            m.push(Item {
+                label: t!("cli.menu.mission_leave", mission = on.name),
+                cmd: Command::MissionLeave,
+            });
+        }
     } else {
         let idle: Vec<(u32, String)> = e
             .state
@@ -4800,6 +4885,36 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         m.retain(|i| e.allows(&i.cmd));
     }
     m
+}
+
+/// 小地图上能做的：没进门时每个入口一项，进门后每个还在、走得到的组一项（走到挨着它的格子）。
+fn skirmish_items(m: &mut Vec<Item>, sk: &crate::mech::skirmish::Skirmish) {
+    let Some(map) = sk.def() else { return };
+    let g = map.grid();
+    if sk.at.is_none() {
+        for (i, c) in map.entrances().into_iter().enumerate() {
+            m.push(Item {
+                label: t!("cli.menu.mission_enter", at = g.label(c)),
+                cmd: Command::MissionEnter { entrance: i },
+            });
+        }
+        return;
+    }
+    for (k, grp) in map.groups.iter().enumerate() {
+        let Some((cell, steps)) = crate::mech::skirmish::approach(map, sk, k) else {
+            continue;
+        };
+        m.push(Item {
+            label: t!(
+                "cli.menu.mission_walk",
+                n = k + 1,
+                foes = foes_text(&grp.foes),
+                at = g.label(cell),
+                steps = steps
+            ),
+            cmd: Command::MissionWalk { cell },
+        });
+    }
 }
 
 /// How much a building suits a plot for the tide forecast: one that acts on the defenders near it

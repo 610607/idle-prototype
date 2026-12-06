@@ -1057,6 +1057,59 @@ pub struct Errand {
     /// 这一趟小地图的种子（任务写死的，或出发时从局面的随机数取）。
     #[serde(default)]
     pub seed: u64,
+    /// 小地图里的局面（任务带小地图时，#288）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skirmish: Option<Skirmish>,
+}
+
+/// 小地图在哪（#288）：拉近的大地图格子，或者任务（在家外面，难度由任务定义写死）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Site {
+    Tile(u16),
+    Away { level: i32, danger_bp: i32 },
+}
+
+/// 小地图打到哪儿了（#288，`mech::skirmish`）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum End {
+    /// 所有组都打掉了：清剿完成。
+    Cleared,
+    /// 打输了，或者没人站得起来：带伤出来。
+    Lost,
+    /// 自己撤出来了（没清完，不带奖励）。
+    Left,
+}
+
+/// 打过的一仗：在哪一格、第几步、接上了哪几组（按波的先后）、结果。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fight {
+    pub at: u16,
+    pub step: u32,
+    pub groups: Vec<u16>,
+    pub outcome: crate::mech::battle::report::Outcome,
+}
+
+/// 一队在一张小地图里的局面（#288，`mech::skirmish`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Skirmish {
+    /// 小地图（`skirmish.json` 的 id）。
+    pub map: String,
+    /// 在哪打：敌人的强弱、战斗的场合按它。
+    pub site: Site,
+    /// 进来的人（花名册上的编号，按进来时的顺序；骑在别人身上的跟着宿主）。
+    pub party: Vec<EntityId>,
+    /// 小队站在哪一格；还没进门时没有。
+    pub at: Option<u16>,
+    /// 每一组还在不在，按 `groups` 的先后。
+    pub alive: Vec<bool>,
+    /// 每个人这一趟到现在的伤（含骑在别人身上的），按编号。
+    pub hurt: Vec<(u32, Hurt)>,
+    /// 走了几步（进门那一步算一步）。
+    pub steps: u32,
+    pub fights: Vec<Fight>,
+    pub end: Option<End>,
 }
 
 /// 信箱里的一件（#260）：从任务（以后还有远征）带回来的人、东西和资源，玩家点收才入账。

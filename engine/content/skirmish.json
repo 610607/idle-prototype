@@ -1,1 +1,49 @@
-[]
+[
+  {
+    "id": "rescue",
+    "rows": [
+      "E........",
+      ".###.###.",
+      ".#.....#.",
+      ".#.....#.",
+      ".#.....#.",
+      ".###.###.",
+      "....E...."
+    ],
+    "groups": [
+      { "at": [2, 3], "foes": ["grey_hound", "lamp_ghoul"], "alert": 2 },
+      { "at": [6, 3], "foes": ["rust_drone"], "alert": 2 }
+    ]
+  },
+  {
+    "id": "ruins",
+    "rows": [
+      "....#....",
+      "....#....",
+      "....#....",
+      "##.###.##",
+      ".........",
+      ".........",
+      "E.......E"
+    ],
+    "groups": [
+      { "at": [1, 1], "foes": ["ink_etcher", "lamp_ghoul"], "alert": 2 },
+      { "at": [7, 1], "foes": ["signal_ghost", "signal_ghost"], "alert": 2 }
+    ]
+  },
+  {
+    "id": "siege",
+    "rows": [
+      "...........",
+      "...........",
+      "...........",
+      "####...####",
+      "...........",
+      "E.........E"
+    ],
+    "groups": [
+      { "at": [2, 1], "foes": ["rust_drone", "rust_drone", "grey_hound"], "alert": 3 },
+      { "at": [8, 1], "foes": ["substation_beast"], "alert": 3 }
+    ]
+  }
+]
