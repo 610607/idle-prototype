@@ -160,6 +160,22 @@ export class WasmEngine {
         }
     }
     /**
+     * The map a new game's home starts on (`start.json` `home_map`).
+     * @returns {string}
+     */
+    static home_map() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_home_map();
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @param {string} save
      * @returns {WasmEngine}
      */

@@ -25,6 +25,10 @@ export class WasmEngine {
      * 词条（`Engine::glossary`），JSON。
      */
     glossary(): string;
+    /**
+     * The map a new game's home starts on (`start.json` `home_map`).
+     */
+    static home_map(): string;
     static load(save: string): WasmEngine;
     constructor(seed: number, now: number, device: string);
     /**
@@ -94,6 +98,7 @@ export interface InitOutput {
     readonly wasmengine_export_scene: (a: number) => [number, number];
     readonly wasmengine_garrison_options: (a: number, b: number) => [number, number];
     readonly wasmengine_glossary: (a: number) => [number, number];
+    readonly wasmengine_home_map: () => [number, number];
     readonly wasmengine_load: (a: number, b: number) => [number, number, number];
     readonly wasmengine_new: (a: number, b: number, c: number, d: number) => number;
     readonly wasmengine_new_map: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
