@@ -231,6 +231,12 @@ fn the_alley_is_ours_and_nothing_to_build_yet() {
         !e.state.cycle.tile(at("G7")).revealed() && !e.state.cycle.tile(at("H6")).revealed(),
         "第二圈先挡着"
     );
+    // 关着人的 G9 要等打下第一格、送来血瓶以后才露出来：先进去一个人没药，第二拨必输（12-06 试玩）。
+    let mut e = e;
+    assert!(
+        !e.view().missions.sweeps.iter().any(|x| x.tile == at("G9")),
+        "G9 waits for G8"
+    );
 }
 
 /// 第一圈按强度分档：防暴卫一个人打得下 G8、I9；G9 在大地图上连打打不过，进小地图不回血打到一半会输，
@@ -289,6 +295,37 @@ fn the_first_sitting_plays_through() {
         );
         assert_eq!(e.state.cycle.members(squad(&e)).count(), 2, "seed {seed}");
         let h7 = at("H7");
+        // 目标条说的那一步（防暴卫也拖到后排）就是翻盘的那一步：观测手招来时已经站在后排。
+        assert!(!wins(&e, h7), "seed {seed}: the lineup as hired loses");
+        let sq = squad(&e);
+        let back = |e: &Engine, class: &str| {
+            e.state
+                .cycle
+                .spots(sq)
+                .into_iter()
+                .any(|s| s.slot >= 3 && e.state.cycle.operative(s.op).unwrap().class() == class)
+        };
+        assert!(back(&e, "marksman"), "seed {seed}");
+        let guard = e
+            .state
+            .cycle
+            .spots(sq)
+            .into_iter()
+            .find(|s| e.state.cycle.operative(s.op).unwrap().class() == "vanguard")
+            .unwrap()
+            .op;
+        let mut moved = Engine::load(&e.save()).unwrap();
+        moved
+            .command(&Command::Arrange {
+                squad: sq,
+                op: guard,
+                slot: 5,
+            })
+            .unwrap();
+        assert!(
+            wins(&moved, h7),
+            "seed {seed}: the vanguard in the back row wins"
+        );
         assert!(rearrange_to_win(&mut e, h7), "seed {seed}");
         sortie(&mut e, h7);
         claim(&mut e, h7);
