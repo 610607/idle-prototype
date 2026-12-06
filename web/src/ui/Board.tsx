@@ -14,8 +14,7 @@ import { fx, reducedMotion } from './Fx';
 import { BoardFloats } from './Floats';
 import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
 import { artFor, FOG_SINK, iso, mixHex, onDiamond, shadeHex, slab, slabHit, SX, SY, useArt, type SlabLook } from './iso';
-import { BuildingPiece, Diamond, EnemyPiece, MarkPiece, pieceHit, pieceSprites, Px } from './IsoPieces';
-import { enemyBust } from './Portrait';
+import { BuildingPiece, Diamond, EnemyPiece, hiddenTile, MarkPiece, MaskDefs, pieceHit, pieceSprites, Px, tilePiece, type Piece } from './IsoPieces';
 import { heldTiles, lensAvailable, setDistrictLens, useDistrictLens, useDistrictLensOn } from './Lens';
 
 // The board is an isometric pixel island (docs/design-v2-ui.md §七): every tile a 2:1 stone slab,
@@ -137,7 +136,6 @@ function tileTitle(tile: TileView): string {
   return `${tile.ref.name}${former ? t('board.tile.former', { former }) : ''}${tile.owned ? t('board.tile.owned') : ''}${tile.alert ? t('board.tile.alert') : ''}`;
 }
 
-const hiddenTile = (x: TileView) => !x.revealed && x.terrain !== 'barrier';
 
 /** The slab a tile stands on (docs/design-v2-ui.md §十二.3–4): the unknown sunk and dark, rubble,
  *  our districts lightly tinted in their main colour (deepened in the district lens), enemy ground
@@ -156,28 +154,6 @@ function slabLook(x: TileView, distHex: string | undefined, dlens: boolean): Sla
   if (x.terrain === 'rift') return { base: 'slab-rift', dim: 0.84 };
   if (x.enemies.length > 0 && !x.claimable) return { base: 'slab-wild', paint: '--rift-dk', strength: 0.68, dim: 0.92, former };
   return { base: 'slab-wild', paint: '--map-ground', strength: 0.55, dim: 0.9, former };
-}
-
-type Piece = { kind: 'building' | 'enemy' | 'mark'; icon: string; bust?: string } | null;
-function tilePiece(x: TileView): Piece {
-  if (hiddenTile(x)) return null;
-  switch (x.terrain) {
-    case 'hq':
-      return { kind: 'building', icon: 'tile-hq' };
-    case 'rift':
-      return { kind: 'mark', icon: x.rift ? `rift-${x.rift.kind}` : 'tile-rift' };
-    case 'special':
-      return { kind: 'mark', icon: x.special ? `sp-${x.special}` : 'unknown' };
-    case 'city':
-      if (x.owned) {
-        if (x.usage_state === 'housing') return { kind: 'building', icon: 'housing' };
-        return x.usage_ref ? { kind: 'building', icon: x.usage_ref.icon ?? 'unknown' } : null;
-      }
-      const enemy = x.enemies[0]?.[0];
-      return enemy?.ref.icon ? { kind: 'enemy', icon: enemy.ref.icon, bust: enemyBust(enemy.ref.id) } : null;
-    default:
-      return null;
-  }
 }
 
 const FACILITY_SEALS: Record<string, string> = {
@@ -1010,6 +986,7 @@ export function Board() {
 
             {/* squads on the move, fights played back on their tiles (over the marker of the tile
                 looked at: a fight's words must not hide under it) */}
+            <MaskDefs />
             <FightLayer game={game} view={view} />
           </svg>
           {/* clear lettering over the pixels: the plan's numbered stops, the enemies' tag plates,

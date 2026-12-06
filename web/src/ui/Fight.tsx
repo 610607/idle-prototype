@@ -13,7 +13,7 @@ import { OUTCOME_NAMES, SQUAD_HEX, TAG_HEX } from './common';
 import { reactionRows } from './Floats';
 import { heldTags, noteSeen, revealed, useGlossary } from './Term';
 import { artFor, iso } from './iso';
-import { Diamond, EnemyPiece, PIECE_FOOT, Px } from './IsoPieces';
+import { Diamond, EnemyPiece, frontSprites, MaskSprites, PIECE_FOOT, Px } from './IsoPieces';
 import { enemyBust, squadBust } from './Portrait';
 
 // The board's isometric grid (iso.ts): a point is a tile's centre on its top face.
@@ -471,6 +471,9 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
   });
   const out: React.ReactNode[] = [];
   const tokens = new Map<number, React.ReactNode>();
+  const figures: [number, React.ReactNode][] = [];
+  const masks: React.ReactNode[] = [];
+  const fighting = fightTiles(view);
   const pops: React.ReactNode[] = [];
 
   view.squads.forEach((s, si) => {
@@ -721,8 +724,21 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
     const pop = !calm && popAge >= 0 && popAge < POP_OUT ? 1 + 0.5 * (1 - Math.floor((popAge / POP_OUT) * 3) / 3) : 1;
     const bust = squadBust(view.operatives.find((o) => o.id === s.members[0]));
     const marker = bust && artFor(bust);
-    out.push(
-      <g key={'m' + s.id} pointerEvents="none" className="fx-marker" data-piece-seat={`${x},${y}`} data-piece-label={s.ref.name}>
+    // 小队画在棋盘上面：站在它前面几格的建筑、敌人挡住它的那部分要挖掉，前后才对
+    const front = frontSprites(view.tiles, center, x, y, fighting);
+    const mask = front.length ? `sqmask-${s.id}` : undefined;
+    if (mask)
+      masks.push(
+        <mask key={mask} id={mask} maskUnits="userSpaceOnUse" x={x - 40} y={y - 70} width={80} height={100}>
+          <rect x={x - 40} y={y - 70} width={80} height={100} fill="#fff" />
+          {front.map((f, k) => (
+            <MaskSprites key={k} list={f.list} cx={f.cx} cy={f.cy} />
+          ))}
+        </mask>,
+      );
+    figures.push([
+      y,
+      <g key={'m' + s.id} pointerEvents="none" className="fx-marker" data-piece-seat={`${x},${y}`} data-piece-label={s.ref.name} mask={mask && `url(#${mask})`}>
         {/* 刚出发时弹出来：缩放套在里面一层，外层只留棋子的落点（巡检按它量底座） */}
         <g transform={pop !== 1 ? `translate(${x} ${y}) scale(${pop}) translate(${-x} ${-y})` : undefined}>
         {marker ? (
@@ -758,12 +774,16 @@ export function FightLayer({ game, view }: { game: Game; view: View }) {
         ) : null}
         </g>
       </g>,
-    );
+    ]);
   });
+  // 敌人和小队按落脚点从后往前画
+  for (const [tile, node] of tokens) figures.push([center(tile)[1], node]);
+  figures.sort((a, b) => a[0] - b[0]);
 
   return (
     <g className="fight-layer" pointerEvents="none">
-      {[...tokens.values()]}
+      {masks.length ? <defs>{masks}</defs> : null}
+      {figures.map((f) => f[1])}
       {out}
       {pops}
     </g>
