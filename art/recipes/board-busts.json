@@ -1200,6 +1200,431 @@
       "zoom": 0.92,
       "offset": 1,
       "cut": 14
+    },
+    {
+      "id": "squad-human-vanguard-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime-helm",
+        "head-anime-helmet",
+        "outfit-pauldron",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-indigo",
+        "2": "cloth-wine",
+        "3": "steel",
+        "4": "skin-light",
+        "5": "hair-brown",
+        "6": "hair-brown"
+      }
+    },
+    {
+      "id": "squad-human-medic-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime",
+        "head-anime-nursecap",
+        "outfit-labcoat",
+        "outfit-doll-cross",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-white",
+        "2": "signal-red",
+        "3": "brass",
+        "4": "skin-dark",
+        "5": "hair-black",
+        "6": "cloth-wine"
+      }
+    },
+    {
+      "id": "squad-night-marksman-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-night2",
+        "hair-anime-long",
+        "gear-doll-ears-night",
+        "outfit-highcollar",
+        "outfit-scarf2",
+        "gear-scarf-stripe",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-black",
+        "2": "cloth-wine",
+        "3": "steel",
+        "4": "skin-night",
+        "5": "hair-white",
+        "6": "glow-red"
+      }
+    },
+    {
+      "id": "squad-mist-postman-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2-mist",
+        "face-anime-glow2",
+        "hair-anime",
+        "head-anime-cap",
+        "outfit-postcoat",
+        "outfit-bag2",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-teal",
+        "2": "cloth-teal",
+        "3": "brass",
+        "4": "skin-mist",
+        "5": "cloth-indigo",
+        "6": "glow-teal"
+      }
+    },
+    {
+      "id": "squad-crystal-striker-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime",
+        "outfit-jacket",
+        "gear-crystal-shoulder",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "leather",
+        "2": "cloth-wine",
+        "3": "skin-crystal",
+        "4": "skin-crystal",
+        "5": "glass",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "squad-echo-occultist-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime-long",
+        "head-anime-hood",
+        "gear-pendant",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-indigo",
+        "2": "cloth-indigo",
+        "3": "brass",
+        "4": "skin-echo",
+        "5": "hair-black",
+        "6": "glow-violet"
+      }
+    },
+    {
+      "id": "squad-human-technician-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime",
+        "gear-goggles-up",
+        "outfit-overalls",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "felt-cream",
+        "2": "cloth-olive",
+        "3": "brass",
+        "4": "skin-tan",
+        "5": "hair-red",
+        "6": "hair-brown"
+      }
+    },
+    {
+      "id": "squad-human-sapper-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime-helm",
+        "gear-goggles-up",
+        "gear-respirator2",
+        "outfit-jacket",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-olive",
+        "2": "cloth-olive",
+        "3": "steel",
+        "4": "skin-tan",
+        "5": "hair-black",
+        "6": "hair-brown"
+      }
+    },
+    {
+      "id": "squad-mist-walker-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2-mist",
+        "face-anime-glow2",
+        "hair-anime-long",
+        "head-anime-hood",
+        "outfit-scarf2",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-black",
+        "2": "cloth-teal",
+        "3": "steel",
+        "4": "skin-mist",
+        "5": "hair-white",
+        "6": "glow-teal"
+      }
+    },
+    {
+      "id": "squad-glass-gardener-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime",
+        "head-straw-hat",
+        "outfit-apron",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-white",
+        "2": "cloth-olive",
+        "3": "glass",
+        "4": "skin-crystal",
+        "5": "hair-blonde",
+        "6": "glow-elec"
+      }
+    },
+    {
+      "id": "squad-fog-man-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime",
+        "head-anime-hood",
+        "gear-respirator2",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-indigo",
+        "2": "cloth-white",
+        "3": "brass",
+        "4": "skin-tan",
+        "5": "hair-black",
+        "6": "hair-black"
+      }
+    },
+    {
+      "id": "squad-operator-out",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime-bun",
+        "gear-headset",
+        "outfit-highcollar",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high"
+        }
+      ],
+      "slots": {
+        "1": "cloth-wine",
+        "2": "felt-cream",
+        "3": "brass",
+        "4": "skin-dark",
+        "5": "hair-black",
+        "6": "hair-black"
+      }
     }
   ]
 }

@@ -481,6 +481,9 @@ pub struct Part {
     pub layer: usize,
     solids: Vec<Shape>,
     paints: Vec<Shape>,
+    /// 这件东西占住的空间（部件 JSON 的 `covers`，写法和 shapes 一样，不带颜色）：配方里排在它
+    /// 前面、也就是先穿上的部件（底座除外）落在这里的部分切掉，帽子下的头发、外套里的衣领就不会穿出来。
+    covers: Vec<Shape>,
 }
 pub type Parts = HashMap<String, Part>;
 
@@ -520,12 +523,33 @@ pub fn build_part(ramps: &Ramps, id: &str, src: &Value) -> Result<Part, String> 
             }
         }
     }
+    let mut covers = Vec::new();
+    for s in src
+        .get("covers")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let mirror = s.get("mirror").and_then(Value::as_bool).unwrap_or(false);
+        for flip in if mirror {
+            &[false, true][..]
+        } else {
+            &[false][..]
+        } {
+            let sh = make_shape(s, *flip, id)?;
+            if sh.op == Op::Paint {
+                return Err(format!("{id}: covers 里不能有 paint"));
+            }
+            covers.push(sh);
+        }
+    }
     Ok(Part {
         id: id.to_string(),
         rig: rig.to_string(),
         layer,
         solids,
         paints,
+        covers,
     })
 }
 
@@ -545,6 +569,22 @@ fn smin(a: f64, b: f64, k: f64) -> f64 {
     f64::min(a, b) - h * h * k * 0.25
 }
 
+/// 一串形体（加、减、交）的距离，不剔除、不管颜色：`covers` 用。
+fn shapes_d(list: &[Shape], x: f64, y: f64, z: f64) -> f64 {
+    let mut d = f64::INFINITY;
+    for s in list {
+        let e = s.f(x, y, z);
+        d = match s.op {
+            Op::Sub if s.blend != 0.0 => -smin(-d, e, s.blend),
+            Op::Sub => d.max(-e),
+            Op::Isect => d.max(e),
+            _ if s.blend != 0.0 => smin(d, e, s.blend),
+            _ => d.min(e),
+        };
+    }
+    d
+}
+
 /// 部件的距离下界：所有“加”的形体的包围球下界取最小，再减去融合可能多挖的量。
 /// 减、交只会让距离变大，所以不算它们。
 struct PartBound {
@@ -555,13 +595,25 @@ struct PartBound {
 struct Scene<'a> {
     parts: Vec<&'a Part>,
     bounds: Vec<PartBound>,
+    /// 每个部件在配方里排第几（穿的先后），和它被哪些部件的 `covers` 切（那些部件的序号）。
+    under: Vec<Vec<usize>>,
     /// 配方的 `cut`：底座（base 图层）以外的部件只留这个高度以上的（y 朝下，留 y <= cut），
     /// 棋子底座上冒出来的半身像就不会从底座里穿出来。
     cut: Option<f64>,
 }
 
 impl<'a> Scene<'a> {
-    fn new(parts: Vec<&'a Part>, cut: Option<f64>) -> Self {
+    fn new(parts: Vec<&'a Part>, order: Vec<usize>, cut: Option<f64>) -> Self {
+        let under = (0..parts.len())
+            .map(|i| {
+                if parts[i].layer == 0 {
+                    return vec![];
+                }
+                (0..parts.len())
+                    .filter(|&j| j != i && order[j] > order[i] && !parts[j].covers.is_empty())
+                    .collect()
+            })
+            .collect();
         let bounds = parts
             .iter()
             .map(|p| {
@@ -572,7 +624,12 @@ impl<'a> Scene<'a> {
                 }
             })
             .collect();
-        Scene { parts, bounds, cut }
+        Scene {
+            parts,
+            bounds,
+            under,
+            cut,
+        }
     }
 
     /// 一个部件在这点的距离和颜色：部件内按顺序加/减/交。
@@ -617,6 +674,10 @@ impl<'a> Scene<'a> {
                     };
                 }
             }
+        }
+        // 后穿的东西占住的空间切掉（减），只会让距离变大，剔除用的下界照样成立。
+        for &j in &self.under[i] {
+            d = d.max(-shapes_d(&self.parts[j].covers, x, y, z));
         }
         // 切掉 cut 以下：和半空间 y <= cut 取交。只会让距离变大，剔除用的下界照样成立。
         if let Some(c) = self.cut {
@@ -750,24 +811,27 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
         parts.get(&key).ok_or_else(|| format!("{id}: 没有部件 {p}"))
     };
     // 每个部件：本体（摆放过的是一份改过坐标的副本），和它自己的阴影分级（没写就用配方的）。
-    let mut list: Vec<(Cow<Part>, Option<f64>, Option<i64>)> = Vec::new();
+    let mut list: Vec<(Cow<Part>, Option<f64>, Option<i64>, usize)> = Vec::new();
     for p in recipe
         .get("parts")
         .and_then(Value::as_array)
         .ok_or_else(|| format!("{id}: 没有 parts"))?
     {
         if let Some(name) = p.as_str() {
-            list.push((Cow::Borrowed(find(name)?), None, None));
+            let n = list.len();
+            list.push((Cow::Borrowed(find(name)?), None, None, n));
             continue;
         }
         let name = p
             .get("p")
             .and_then(Value::as_str)
             .ok_or_else(|| format!("{id}: 部件要写名字"))?;
+        let n = list.len();
         list.push((
             Cow::Owned(place(find(name)?, p, id)?),
             num(p, "cel"),
             p.get("steps").and_then(Value::as_i64),
+            n,
         ));
     }
     list.sort_by_key(|p| p.0.layer); // 稳定排序，同图层保持配方里的先后
@@ -797,7 +861,11 @@ pub fn render(recipe: &Value, parts: &Parts, ramps: &Ramps) -> Result<Vec<Option
             .ok_or_else(|| format!("{id}: 色板里没有 {name}"))
     };
     let paints: Vec<&Shape> = list.iter().flat_map(|p| p.0.paints.iter()).collect();
-    let scene = Scene::new(list.iter().map(|p| &*p.0).collect(), num(recipe, "cut"));
+    let scene = Scene::new(
+        list.iter().map(|p| &*p.0).collect(),
+        list.iter().map(|p| p.3).collect(),
+        num(recipe, "cut"),
+    );
 
     // 转成四分之三侧面：脸朝画面左侧（迎光），yaw 是度数。
     let yaw = rad(num(recipe, "yaw").unwrap_or(28.0));
@@ -1132,6 +1200,7 @@ fn place(base: &Part, p: &Value, id: &str) -> Result<Part, String> {
         layer: base.layer,
         solids: base.solids.iter().map(wrap).collect(),
         paints: base.paints.iter().map(wrap).collect(),
+        covers: base.covers.iter().map(wrap).collect(),
     })
 }
 
