@@ -47,3 +47,8 @@ glow-violet  #2a1050 #5a2a9a #9a5ae0 #c8a0ff #f4e8ff glow
 glow-elec    #0e2a5a #1e5aa0 #3a9ae6 #8ad0ff #f0fbff glow
 # 平面头像用
 blush        #5a2030 #903848 #c85a68 #e8848c #fcb8b8
+ink-warm     #2a1414 #2a1414 #2a1414 #2a1414 #2a1414
+knit-mustard #2e1c10 #6a4418 #a8782a #d8a84a #f4d88a
+knit-rose    #2e1018 #6a2a36 #a85060 #d88088 #f6b8b0
+knit-sage    #142018 #2e4a38 #4e7a5a #7eaa80 #b8d8a8
+felt-cream   #3a2a22 #7a5e4a #b89a80 #e2cab0 #fbeedc

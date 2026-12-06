@@ -10,18 +10,27 @@
   "items": [
     {
       "id": "human-vanguard-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-human",
-        "face-plain",
-        "hair-short",
-        "outfit-vanguard",
-        "head-riot-helmet"
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime",
+        "outfit-scarf2",
+        "outfit-legs2",
+        "gear-scarf-stripe",
+        "outfit-knit2"
       ],
       "slots": {
-        "1": "cloth-indigo",
+        "1": "knit-mustard",
         "2": "cloth-wine",
-        "3": "steel",
         "4": "skin-light",
         "5": "hair-brown",
         "6": "hair-brown"
@@ -29,17 +38,27 @@
     },
     {
       "id": "night-marksman-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-night",
-        "face-night",
-        "hair-long",
-        "outfit-marksman"
+        "body-chibi2",
+        "face-anime-night2",
+        "hair-anime-long",
+        "gear-doll-ears-night",
+        "outfit-scarf2",
+        "outfit-legs2",
+        "gear-scarf-stripe"
       ],
       "slots": {
         "1": "cloth-black",
         "2": "cloth-wine",
-        "3": "steel",
         "4": "skin-night",
         "5": "hair-white",
         "6": "glow-red"
@@ -47,53 +66,77 @@
     },
     {
       "id": "human-medic-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-human",
-        "face-plain",
-        "hair-bun",
-        "outfit-medic"
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime-bun",
+        "outfit-legs2",
+        "outfit-knit2"
       ],
       "slots": {
-        "1": "cloth-white",
-        "2": "cloth-wine",
-        "3": "brass",
+        "1": "knit-rose",
+        "2": "signal-red",
         "4": "skin-dark",
         "5": "hair-black",
-        "6": "hair-black"
+        "6": "cloth-wine"
       }
     },
     {
       "id": "crystal-striker-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-crystal",
-        "face-glow",
-        "outfit-striker"
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime",
+        "outfit-legs2"
       ],
       "slots": {
         "1": "leather",
         "2": "cloth-wine",
-        "3": "steel",
         "4": "skin-crystal",
-        "5": "hair-black",
+        "5": "glass",
         "6": "glow-elec"
       }
     },
     {
       "id": "echo-occultist-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-echo",
-        "face-glow",
-        "outfit-occultist",
-        "head-hood",
-        "fx-halo"
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime-long",
+        "outfit-scarf2",
+        "outfit-legs2",
+        "gear-scarf-stripe"
       ],
       "slots": {
         "1": "cloth-indigo",
-        "2": "cloth-indigo",
-        "3": "brass",
+        "2": "felt-cream",
         "4": "skin-echo",
         "5": "hair-black",
         "6": "glow-violet"
@@ -101,19 +144,25 @@
     },
     {
       "id": "human-technician-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-human",
-        "face-plain",
-        "hair-slick",
-        "outfit-technician",
-        "gear-antenna",
-        "gear-monocle"
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime",
+        "outfit-legs2",
+        "outfit-knit2"
       ],
       "slots": {
-        "1": "cloth-olive",
-        "2": "cloth-white",
-        "3": "brass",
+        "1": "felt-cream",
+        "2": "cloth-olive",
         "4": "skin-tan",
         "5": "hair-red",
         "6": "hair-brown"
@@ -121,19 +170,25 @@
     },
     {
       "id": "human-sapper-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-human",
-        "face-plain",
-        "hair-short",
-        "outfit-striker",
-        "gear-respirator",
-        "gear-goggles"
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime",
+        "outfit-scarf2",
+        "outfit-legs2"
       ],
       "slots": {
         "1": "cloth-olive",
-        "2": "cloth-olive",
-        "3": "steel",
+        "2": "knit-mustard",
         "4": "skin-tan",
         "5": "hair-black",
         "6": "hair-brown"
@@ -141,92 +196,133 @@
     },
     {
       "id": "mist-postman-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-mist",
-        "face-glow",
-        "outfit-postman",
-        "head-peaked-cap"
+        "body-chibi2-mist",
+        "face-anime-glow2",
+        "hair-anime",
+        "head-anime-cap",
+        "outfit-bag2",
+        "outfit-legs2"
       ],
       "slots": {
         "1": "cloth-teal",
         "2": "cloth-teal",
         "3": "brass",
         "4": "skin-mist",
-        "5": "hair-black",
+        "5": "cloth-indigo",
         "6": "glow-teal"
-      },
-      "offset": -1
+      }
     },
     {
       "id": "mist-walker-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-mist",
-        "face-glow",
-        "outfit-striker",
-        "head-hood"
+        "body-chibi2-mist",
+        "face-anime-glow2",
+        "hair-anime-long",
+        "outfit-scarf2",
+        "outfit-legs2"
       ],
       "slots": {
         "1": "cloth-black",
         "2": "cloth-teal",
-        "3": "steel",
         "4": "skin-mist",
-        "5": "hair-black",
+        "5": "hair-white",
         "6": "glow-teal"
-      },
-      "offset": -1
+      }
     },
     {
       "id": "glass-gardener-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-crystal",
-        "face-glow",
-        "outfit-technician"
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime-bun",
+        "outfit-legs2",
+        "outfit-knit2"
       ],
       "slots": {
-        "1": "cloth-olive",
-        "2": "cloth-white",
-        "3": "glass",
+        "1": "knit-sage",
+        "2": "cloth-olive",
         "4": "skin-crystal",
-        "5": "hair-black",
+        "5": "hair-blonde",
         "6": "glow-elec"
       }
     },
     {
       "id": "fog-man-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-human",
-        "face-plain",
-        "outfit-coat",
-        "head-hood",
-        "gear-respirator"
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime",
+        "outfit-scarf2",
+        "outfit-legs2",
+        "outfit-knit2"
       ],
       "slots": {
         "1": "cloth-indigo",
         "2": "cloth-white",
-        "3": "brass",
         "4": "skin-tan",
         "5": "hair-black",
-        "6": "glow-teal"
+        "6": "hair-black"
       }
     },
     {
       "id": "operator-large",
-      "rig": "person",
+      "rig": "doll",
+      "steps": 3,
+      "ink": "ink-warm",
+      "ambient": 0.34,
+      "key": 0.72,
+      "yaw": 28,
+      "pitch": 6,
+      "zoom": 2.15,
+      "offset": -1.5,
       "parts": [
-        "body-human",
-        "face-plain",
-        "hair-bun",
-        "outfit-coat",
-        "gear-antenna"
+        "body-chibi2",
+        "face-anime2",
+        "hair-anime-bun",
+        "outfit-scarf2",
+        "outfit-legs2",
+        "outfit-knit2"
       ],
       "slots": {
         "1": "cloth-wine",
-        "2": "cloth-white",
-        "3": "brass",
+        "2": "felt-cream",
         "4": "skin-dark",
         "5": "hair-black",
         "6": "hair-black"
