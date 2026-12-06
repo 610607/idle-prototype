@@ -2162,11 +2162,14 @@ pub struct MissionsView {
     /// 正在做的任务：哪一个、走了几步。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<MissionOnView>,
+    /// 家地图上现在能进去清剿的格子（#288）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sweeps: Vec<SweepView>,
 }
 
 impl MissionsView {
     pub fn is_empty(&self) -> bool {
-        self.board.is_empty() && self.on.is_none()
+        self.board.is_empty() && self.on.is_none() && self.sweeps.is_empty()
     }
 }
 
@@ -2200,6 +2203,19 @@ pub struct MissionOnView {
     /// 任务的小地图（#288，任务写了小地图时）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skirmish: Option<SkirmishView>,
+    /// 这一趟是小队进家地图上的这一格清剿（`Command::Sweep`），不是任务板上的任务：`id` 空着，
+    /// 打完人直接回小队，不进信箱。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sweep: Option<u16>,
+}
+
+/// 家地图上能进去清剿的一格（写了小地图、看得见、还没占，`Command::Sweep`）。
+#[derive(Clone, Debug, Serialize)]
+pub struct SweepView {
+    pub tile: u16,
+    pub label: String,
+    /// 几组敌人（小地图上的）。
+    pub groups: usize,
 }
 
 /// 任务的小地图：格子、小队站在哪、还在的敌人组、能走向哪、队员的伤。
@@ -2292,8 +2308,16 @@ fn skirmish_view(state: &GameState, sk: &crate::mech::skirmish::Skirmish) -> Opt
             })
         })
         .collect();
-    let holds = state.cycle.errand.as_ref()?.holds;
-    let (ops, _) = state.cycle.aside(holds, &sk.party);
+    let errand = state.cycle.errand.as_ref()?;
+    let ops: Vec<&crate::mech::state::Operative> = if errand.squad.is_some() {
+        // 清剿的小队留在小队里，不在一边。
+        sk.party
+            .iter()
+            .filter_map(|id| state.cycle.fighter(id.0))
+            .collect()
+    } else {
+        state.cycle.aside(errand.holds, &sk.party).0
+    };
     let party = ops
         .into_iter()
         .filter_map(|o| {
@@ -2354,7 +2378,29 @@ fn mission_view(m: &crate::data::missions::MissionDef) -> MissionView {
     }
 }
 
-fn missions_view(state: &GameState) -> MissionsView {
+/// 任务板（任务开了才有）、正在做的一趟（任务或清剿）、能清剿的格子（出击开了才有）。
+fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView {
+    let swept = state.cycle.errand.as_ref().and_then(|e| {
+        let sk = e.skirmish.as_ref()?;
+        let crate::mech::skirmish::Site::Tile(tile) = sk.site else {
+            return None;
+        };
+        e.squad?;
+        Some(MissionOnView {
+            id: String::new(),
+            name: t!("sweep.name", tile = board::mention(tile)),
+            steps: e.steps,
+            people: sk
+                .party
+                .iter()
+                .filter_map(|id| state.cycle.fighter(id.0))
+                .filter_map(|o| o.state.persona.as_ref())
+                .map(|x| x.name.render())
+                .collect(),
+            skirmish: skirmish_view(state, sk),
+            sweep: Some(tile),
+        })
+    });
     let on = crate::mech::missions::current(state).map(|m| {
         let e = state.cycle.errand.as_ref().unwrap();
         let (ops, _) = state.cycle.aside(e.holds, &e.party);
@@ -2369,14 +2415,25 @@ fn missions_view(state: &GameState) -> MissionsView {
                 .collect(),
             skirmish: crate::mech::missions::skirmish(state)
                 .and_then(|sk| skirmish_view(state, sk)),
+            sweep: None,
         }
     });
     MissionsView {
+        sweeps: crate::mech::missions::sweepable(state)
+            .into_iter()
+            .filter(|_| dispatch)
+            .map(|(tile, groups)| SweepView {
+                tile,
+                label: board::label(tile),
+                groups,
+            })
+            .collect(),
         board: crate::mech::missions::board(state)
             .into_iter()
+            .filter(|_| board)
             .map(mission_view)
             .collect(),
-        on,
+        on: on.or(swept),
     }
 }
 
@@ -2958,11 +3015,7 @@ pub fn build(
             mode: cy.mode,
             home: cy.is_home(),
             mailbox: mailbox_view(state),
-            missions: if open(System::Missions) {
-                missions_view(state)
-            } else {
-                MissionsView::default()
-            },
+            missions: missions_view(state, open(System::Missions), open(System::Dispatch)),
             border_count: 0,
             tiles: vec![],
             districts: vec![],
@@ -3722,11 +3775,7 @@ pub fn build(
         mode: cy.mode,
         home: cy.is_home(),
         mailbox: mailbox_view(state),
-        missions: if open(System::Missions) {
-            missions_view(state)
-        } else {
-            MissionsView::default()
-        },
+        missions: missions_view(state, open(System::Missions), open(System::Dispatch)),
         border_count: border.len(),
         tiles,
         districts,

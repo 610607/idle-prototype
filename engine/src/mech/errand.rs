@@ -81,9 +81,62 @@ pub fn depart(state: &mut GameState, people: &[u32], items: &[EntityId]) -> ActR
         was: state.cycle.mode,
         mission: None,
         skirmish: None,
+        squad: None,
         seed: 0,
     });
     state.cycle.mode = MapMode::Stepping;
+    Ok(())
+}
+
+/// 一支小队从家进一格的小地图（`Command::Sweep`）：人留在小队里（不放到一边），这张图进入逐步。
+/// 小队要在家待命（没出门、没有循环路线），至少一个人站得起来。
+pub fn enter_squad(state: &mut GameState, squad: u32) -> ActResult {
+    if state.cycle.errand.is_some() {
+        return Err(t!("err.errand_busy"));
+    }
+    let Some(s) = state.cycle.squad(squad) else {
+        return Err(t!("err.sweep_squad"));
+    };
+    if s.trip.is_some() || !s.route.is_empty() || s.once.is_some() {
+        return Err(t!("err.sweep_squad_busy"));
+    }
+    let party: Vec<EntityId> = state.cycle.squad_fighters(squad).map(|o| o.id).collect();
+    let standing = state.cycle.squad_fighters(squad).any(|o| !o.fighter().down);
+    if party.is_empty() || !standing {
+        return Err(t!("err.errand_nobody"));
+    }
+    crate::mech::ledger::sync(state);
+    let left_at = state.time - state.cycle.paused_secs;
+    let (holds, _) = state.cycle.set_aside(&[], &[]);
+    state.cycle.errand = Some(Errand {
+        holds,
+        party,
+        left_at,
+        steps: 0,
+        was: state.cycle.mode,
+        mission: None,
+        skirmish: None,
+        squad: Some(squad),
+        seed: 0,
+    });
+    state.cycle.mode = MapMode::Stepping;
+    Ok(())
+}
+
+/// 小队从家进的那一趟结束（[`enter_squad`]）：伤记回小队里的人（倒下的现在开始起身计时），这张图
+/// 回到出发前的状态。没有信箱这一步。
+pub fn end_in_place(
+    state: &mut GameState,
+    hp: &std::collections::BTreeMap<u32, crate::mech::state::Hurt>,
+) -> ActResult {
+    let Some(errand) = state.cycle.errand.take() else {
+        return Err(t!("err.errand_none"));
+    };
+    state.cycle.mode = errand.was;
+    if let Some(squad) = errand.squad {
+        let now = state.time;
+        crate::mech::medic::commit_hp(state, squad, hp, now);
+    }
     Ok(())
 }
 

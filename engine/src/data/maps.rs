@@ -121,6 +121,10 @@ pub struct MapTileDef {
     /// Enemy ids per wave.
     #[serde(default)]
     pub waves: Vec<Vec<String>>,
+    /// 这一格的小地图（`skirmish.json` 的 id，#288）：小队能进去逐个击破，全部组打掉这一格就
+    /// 能占（`Command::Sweep`）。写了就不用写 `waves`：大地图车轮战打的就是它的全部组。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skirmish: Option<String>,
     /// A `script` entry of the map: until it fires the tile is barrier (and hidden); when it
     /// fires the tile is laid down as written here and shown. A chapter's part of the map.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -572,6 +576,11 @@ impl MapDef {
             for id in t.waves.iter().flatten() {
                 if !c.enemies.contains_key(id) {
                     errs.push(format!("{ctx} {k}: unknown enemy {id}"));
+                }
+            }
+            if let Some(x) = &t.skirmish {
+                if c.skirmish(x).is_none() {
+                    errs.push(format!("{ctx} {k}: unknown small map {x}"));
                 }
             }
             if let Some(f) = &t.former {

@@ -889,6 +889,7 @@ function EnemyBlock({ t }: { t: TileView }) {
           {tn('tile.dispatch.claim_first', { scrap: <RefChip r={resRef(resWith('currency'))} /> })}
         </p>
       ) : null}
+      <SweepRow t={t} />
       {target ? (
         <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
           {view.squads
@@ -926,6 +927,30 @@ function EnemyBlock({ t }: { t: TileView }) {
         {routes ? tr('tile.enemy.help', { n: game.balance.warden_route_win, max: game.balance.warden_max }) : tr('tile.enemy.help_fight', { n: game.balance.warden_route_win, max: game.balance.warden_max })}
       </p>
     </Section>
+  );
+}
+
+/** 这一格写了小地图（#288）：派一支在家待命的小队进去逐个击破，全部组打掉这一格就能占。 */
+function SweepRow({ t }: { t: TileView }) {
+  const { view, run } = useCtx();
+  const sw = view.missions?.sweeps?.find((x) => x.tile === t.i);
+  const busy = !!view.missions?.on;
+  const ready = view.squads.filter((s) => s.members.length && !s.running);
+  const first = sw ? ready[0] : undefined;
+  usePrimary(first ? { label: tr('tile.sweep.go', { name: first.ref.name }), run: () => run({ cmd: 'sweep', squad: first.id, tile: t.i }), disabled: busy } : null, PRIMARY.sweep);
+  if (!sw) return null;
+  return (
+    <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
+      <span className="small">{tr('tile.sweep.hint', { n: sw.groups })}</span>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {ready.map((s) => (
+          <button key={s.id} className="btn primary" disabled={busy} onClick={() => run({ cmd: 'sweep', squad: s.id, tile: t.i })}>
+            <Icon id="route" size={14} /> {tr('tile.sweep.go', { name: s.ref.name })}
+          </button>
+        ))}
+        {ready.length ? null : <span className="small faint">{tr('tile.sweep.nobody')}</span>}
+      </div>
+    </div>
   );
 }
 

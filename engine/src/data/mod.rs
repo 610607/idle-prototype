@@ -2560,6 +2560,18 @@ fn load() -> Content {
         if m.unlocks.is_empty() {
             m.unlocks = start.profile.clone();
         }
+        // 写了小地图的格子：大地图车轮战的几波就是小地图的全部组（敌人只定义一份）。
+        for t in m.legend.values_mut() {
+            if let Some(map) = t
+                .skirmish
+                .as_ref()
+                .and_then(|x| skirmishes.iter().find(|s| &s.id == x))
+            {
+                if t.waves.is_empty() {
+                    t.waves = map.groups.iter().map(|g| g.foes.clone()).collect();
+                }
+            }
+        }
     }
     // Which skills trigger on their own (reactive) rather than on orders: the skill slots of a
     // definition are split by it.

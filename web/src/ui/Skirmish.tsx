@@ -74,7 +74,7 @@ export function SkirmishScreen() {
         <button className="btn small" onClick={() => setLookingHome(true)}>
           {t('errands.map.home')}
         </button>
-        <button className="btn small" onClick={() => run({ cmd: 'mission_leave' }, t('errands.map.left'))}>
+        <button className="btn small" onClick={() => run({ cmd: 'mission_leave' }, t(on.sweep !== undefined ? 'errands.map.left_sweep' : 'errands.map.left'))}>
           {t('errands.map.leave')}
         </button>
       </div>

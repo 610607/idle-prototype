@@ -1146,6 +1146,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   const squad = squads.find((s) => s.id === pick) ?? squads.find((s) => !s.running) ?? squads[0];
   const tile = selectedTile !== null ? view.tiles[selectedTile] : undefined;
   const target = !!tile && sortieTarget(view, tile.i);
+  const sweep = tile ? view.missions?.sweeps?.find((x) => x.tile === tile.i) : undefined;
   // 出击一趟 to that tile, the way there filled in by the engine: its preview is the bar's line.
   const preview = useMemo(
     () => (target && squad && tile ? game.previewSortie(squad.id, [tile.i], false) : null),
@@ -1176,6 +1177,17 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     button = (
       <button className="bar-go" data-primary disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
         {t('shell.bar.claim_go')}
+      </button>
+    );
+  } else if (sweep && squad && !squad.running) {
+    // 这一格写了小地图（#288）：主操作是派一支在家的小队进去逐个击破。
+    tileAction = true;
+    text = tn('shell.bar.sweep', { squad: <RefChip r={squad.ref ?? squadRef(view, squad.id)} />, tile: tLink });
+    sub = view.missions?.on ? t('shell.bar.sweep_busy') : t('tile.sweep.hint', { n: sweep.groups });
+    tone = view.missions?.on ? 'warn' : 'good';
+    button = (
+      <button className="bar-go" data-primary disabled={!!view.missions?.on} onClick={() => run({ cmd: 'sweep', squad: squad.id, tile: tile.i })}>
+        {t('shell.bar.sweep_go')}
       </button>
     );
   } else if (target && squad && preview) {

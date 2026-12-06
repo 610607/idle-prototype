@@ -1587,12 +1587,16 @@ export type Command =
   /** 任务的小地图（#288）：从第几个入口进门、走到一格、撤出。 */
   | { cmd: 'mission_enter'; entrance: number }
   | { cmd: 'mission_walk'; cell: number }
-  | { cmd: 'mission_leave' };
+  | { cmd: 'mission_leave' }
+  | { cmd: 'sweep'; squad: number; tile: number };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
   board: MissionView[];
-  on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView };
+  /** `sweep`：这一趟是小队进家地图上这一格清剿（不是任务板上的任务，打完人直接回小队）。 */
+  on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number };
+  /** 家地图上现在能进去清剿的格子（写了小地图、看得见、还没占）。 */
+  sweeps?: { tile: number; label: string; groups: number }[];
 }
 
 /** 任务的小地图（#288，引擎 `SkirmishView`）：格子按行，小队站的格子，敌人组，队员的伤。 */

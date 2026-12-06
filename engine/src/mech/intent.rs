@@ -266,6 +266,13 @@ pub enum Command {
     },
     /// 任务的小地图：撤出来，没做成，人带伤回家的信箱。
     MissionLeave,
+    /// 小队 `squad` 进家地图上 `tile` 这一格的小地图清剿（这一格写了小地图，#288）。进去以后和任务
+    /// 的小地图一样用 `MissionEnter` / `MissionWalk` / `MissionLeave` / `MissionFight`；所有组打掉
+    /// 这一格就能占。
+    Sweep {
+        squad: u32,
+        tile: u16,
+    },
 }
 
 impl Command {
@@ -283,16 +290,18 @@ impl Command {
             Command::ChooseMap { .. } => None,
             Command::Pause | Command::Resume => Some(System::Pause),
             Command::ClaimParcel { .. } => Some(System::Mailbox),
-            Command::StartMission { .. }
-            | Command::MissionFight
+            Command::StartMission { .. } => Some(System::Missions),
+            // 小地图里的走法只在一趟小地图开着时有用，开这一趟的命令（任务、清剿）已经管着。
+            Command::MissionFight
             | Command::MissionEnter { .. }
             | Command::MissionWalk { .. }
-            | Command::MissionLeave => Some(System::Missions),
+            | Command::MissionLeave => None,
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the
-            // hard fight (docs/unlocks.md). Calling a squad home is always possible.
-            Command::Sortie { repeat: false, .. } | Command::Recall { .. } => {
-                Some(System::Dispatch)
-            }
+            // hard fight (docs/unlocks.md). Calling a squad home is always possible. 进一格的小地图
+            // 清剿（#288）也是派一支小队出门，跟着它。
+            Command::Sortie { repeat: false, .. }
+            | Command::Recall { .. }
+            | Command::Sweep { .. } => Some(System::Dispatch),
             Command::Sortie { repeat: true, .. } => Some(System::Routes),
             // Founding is always possible; each department's own `shown_after` gates it.
             Command::FoundDepartment { .. } => None,

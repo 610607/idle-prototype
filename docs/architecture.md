@@ -38,6 +38,8 @@
 
 **任务板**（#259，骨架第 4 步，`mech::missions`）。任务是只有一张小地图的短出门，每个任务是 `missions.json` 里一条定义（`data::missions`）：什么时候上板（`when`、`after`）、难度档和几波敌人、小地图种子（写了就固定）、至多带几人几件、走几步、打赢带回的资源和救出的人。`Command::StartMission` 从板上出发（走 `errand::depart`，一次一个）。定义写了小地图（`map`，`skirmish.json`，#288 第 3 步）时，出发就在这一趟上放一个小地图局面（`Errand::skirmish`，`Site::Away` 带任务的档）：`MissionEnter` 从入口进门、`MissionWalk` 走到一格（挨着敌人就停下打，`mech::skirmish`）、`MissionLeave` 撤出，每走一步调一次 `errand::step`；所有组打掉就做成，打输或撤出只有人回来。`MissionFight` 自动走完（进第一个入口，一直走向最近的一组）。任务的几波敌人在读内容时从小地图的组抄过来（`waves`，给视图），走几步（`steps`）只是估计。没写小地图的任务仍按整趟一仗打：先走完定义的步数，再在家外面打一仗（`field::Occasion::Away`，和出征一样算，家的研究全生效）。人带着伤、救出的人和带回的资源进信箱。条件式能数出发、做成任务、领取（`count` 的 `departed`、`mission_done`、`parcel_claimed`）。家里打下外圈的裂隙口（占位）开任务板。`tests/missions.rs`。
 
+**家地图野格的小地图清剿**（#288，`missions::sweep`）。`maps.json` 的格子可以写 `skirmish`（`skirmish.json` 的 id）：这一格的大地图敌人（`waves`）没写时从小地图的组抄过来。家地图上这样的格子看得见、还没占时，`Command::Sweep { squad, tile }` 让一支在家待命的小队进去：走 `errand::enter_squad`，人留在小队里（不放到一边、不进信箱，`Errand::squad`），家进入逐步；之后和任务共用 `MissionEnter`/`MissionWalk`/`MissionLeave`/`MissionFight`（这四个不受任务板解锁管，`Sweep` 跟着出击解锁）。所有组打掉，这一格镇守度满（能占，占不占玩家自己点）、看得见，并记一次赢过（`unlocks.won`，条件式 `{"read":"won","tile":…}` 读得到）；打输或撤出格子不变。结束时 `errand::end_in_place` 还原推进状态，伤按 `medic::commit_hp` 记回小队（倒下的从这一刻起身计时）。在里面的小队不能出击、换人、挪位置。视图里 `missions.sweeps` 列能进的格子，进去以后 `missions.on.sweep` 是这一格。`tests/sweep.rs`。
+
 ## 三样基本的东西
 
 **实体**（`kernel::entity`）。局面里每个东西都是一张实体表里的一行：编号、定义 id、所在位置、状态。队员、候选人、小队、格子、街区、建筑、装备、条令都是。引擎层不知道它们是什么；状态的类型由游戏层给（`mech::state::State`，按接口分块：队员数据 `persona`、可出战 `fighter`、小队 `squad`、地块 `ground` 等）。

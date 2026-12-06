@@ -446,14 +446,24 @@ pub fn after_battle(state: &mut GameState, report: &BattleReport) {
 
 /// A trip is back: its members keep the health it left them; the downed start their timer.
 pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip) {
+    commit_hp(state, squad, &trip.hp, trip.end);
+}
+
+/// 小队带着 `hp` 这些伤回来（出门一趟、进一格小地图）：倒下的从 `end` 起开始起身计时。
+pub fn commit_hp(
+    state: &mut GameState,
+    squad: u32,
+    hp: &std::collections::BTreeMap<u32, crate::mech::state::Hurt>,
+    end: i64,
+) {
     // The squad, and whoever rode in their slots (kept in the trip's health too).
     let members: Vec<u32> = state
         .cycle
         .squad_fighters(squad)
         .flat_map(|o| state.cycle.carried_ops(o))
         .collect();
-    let wipe = !trip.hp.is_empty() && trip.hp.values().all(|h| h.down);
-    for (id, h) in &trip.hp {
+    let wipe = !hp.is_empty() && hp.values().all(|h| h.down);
+    for (id, h) in hp {
         if !members.contains(id) {
             continue;
         }
@@ -472,7 +482,7 @@ pub fn commit(state: &mut GameState, squad: u32, trip: &crate::mech::state::Trip
             .filter(|(t, _)| t.def().lingers())
             .collect();
         if h.down {
-            went_down(state, *id, trip.end, wipe);
+            went_down(state, *id, end, wipe);
         }
     }
 }
