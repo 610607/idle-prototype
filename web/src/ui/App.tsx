@@ -14,7 +14,7 @@ import { tierOf } from './payoff';
 import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
-import { DistrictsPanel, HQPanel } from './Panels';
+import { DistrictsPanel, HQPanel, OutPanel } from './Panels';
 import { setLookingHome, SkirmishScreen, useLookingHome } from './Skirmish';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
@@ -27,17 +27,22 @@ import { cardRef, RefChip, Said, TermSheet, useGlossary } from './Term';
 type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
 /** One operative is already on the squad card; the roster joins the squads' sheet with a second, or hiring. */
 const rosterShown = (v: View) => v.operatives.length > 1 || !!v.candidates || !!v.inventory;
+// 界面结构 N1（设计者 12-06，#335）：底栏 地图·队伍·营造·研究·出门。总部拆开：部门（id 仍是 'hq'：
+// 部门、接下来能解锁、组织等级、规章）并进营造；研究单独一个键；出门是任务板。
+const outShown = (v: View) => v.phase === 'active' && !!v.missions && shows(v, 'missions');
 const LOWER: { id: Lower; name: string; icon: string; shown: (v: View) => boolean }[] = [
-    { id: 'build', name: t('app.tab.build'), icon: 'housing', shown: (v) => !!v.facilities },
+  { id: 'build', name: t('app.tab.build'), icon: 'housing', shown: (v) => !!v.facilities },
   { id: 'districts', name: t('app.tab.districts'), icon: 'trust', shown: (v) => v.districts.some((d) => d.owned) && (shows(v, 'policy') || shows(v, 'district') || shows(v, 'customize') || !v.pace) },
+  { id: 'hq', name: t('app.tab.depts'), icon: 'org', shown: () => true },
   { id: 'research', name: t('app.tab.research'), icon: 'trait-book', shown: (v) => !!v.research },
-  { id: 'hq', name: t('app.tab.hq'), icon: 'org', shown: () => true },
+  { id: 'out', name: t('app.tab.out'), icon: 'route', shown: outShown },
 ];
 
 /** The bottom keys past the map and the squads: each folds some of the tabs above. */
 const NAV_GROUPS: { name: Key; icon: string; tabs: Lower[] }[] = [
-  { name: 'app.nav.city', icon: 'housing', tabs: ['build', 'districts'] },
-  { name: 'app.tab.hq', icon: 'org', tabs: ['research', 'hq'] },
+  { name: 'app.nav.city', icon: 'housing', tabs: ['build', 'districts', 'hq'] },
+  { name: 'app.tab.research', icon: 'trait-book', tabs: ['research'] },
+  { name: 'app.tab.out', icon: 'route', tabs: ['out'] },
 ];
 
 /** A bottom key: where it goes (`id`) and the tabs it stands for (lit while one of them is open). */
@@ -431,9 +436,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     }
   };
   const current: NavId = mobileView === 'map' ? 'map' : mobileView === 'squads' ? 'squads' : mobileView === 'lower' ? lowerTab : pageNav(pages[0]);
-  // Four square keys (docs/design-v2-ui.md §七.1): the map, the squads, and the tabs folded in two —
-  // 营造 (buildings, districts) and 总部 (research, the HQ). A key goes to its group's open tab, or
-  // its first; a group with two tabs shows them as tabs at the top of its sheet.
+  // 底栏的键（界面结构 N1）：地图、队伍，再按 NAV_GROUPS 折起来的营造（建筑、街区、部门）、研究、出门。
+  // 一个键去它那组开着的页签，没有就去第一个；一组有两个以上页签时，页顶出页签。
   const groupOf = (x: NavId) => NAV_GROUPS.find((g) => g.tabs.includes(x as Lower));
   // 宽屏（右栏常驻）上“地图”键变成右栏的“概况”页签：地图一直在左边。
   const wide = useWide();
@@ -500,7 +504,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                         ))}
                       </div>
                       <div className="pane">
-                        {lowerTab === 'build' ? <BuildPanel /> : lowerTab === 'districts' ? <DistrictsPanel /> : lowerTab === 'research' ? <ResearchPanel /> : <HQPanel />}
+                        {lowerTab === 'build' ? <BuildPanel /> : lowerTab === 'districts' ? <DistrictsPanel /> : lowerTab === 'research' ? <ResearchPanel /> : lowerTab === 'out' ? <OutPanel /> : <HQPanel />}
                       </div>
                     </div>
                   </>
