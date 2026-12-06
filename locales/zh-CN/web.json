@@ -698,6 +698,7 @@
   "errands.on.people": "{names}，小地图走了 {steps} 步",
   "errands.on.fight": "打这个任务",
   "errands.map.auto": "自动打完",
+  "errands.map.steps": "小地图走了 {steps} 步，家跟着走",
   "errands.map.leave": "撤出",
   "errands.map.left": "撤出来了，人在信箱里等点收",
   "errands.map.hint_enter": "先选一个入口进门（点地图上的门，或下面的按钮）。",

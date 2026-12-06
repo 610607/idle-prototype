@@ -15,6 +15,7 @@ import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel } from './Panels';
+import { SkirmishScreen } from './Skirmish';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
@@ -447,11 +448,12 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   return (
     <GameCtx.Provider value={ctx}>
       <RefCtx.Provider value={refCtx}>
-      <div className="app">
+            <div className="app">
         {view.phase === 'choosing_map' ? (
           <MapChoice />
         ) : (
-          <div className="main" data-mv={mobileView}>
+          // 任务的小地图整屏盖着时，家的画面藏起来（还挂着、量得到大小，回来时原样）：底下的东西点不到也不该被读到。
+          <div className="main" data-mv={mobileView} style={view.missions?.on?.skirmish ? { visibility: 'hidden' } : undefined} inert={view.missions?.on?.skirmish ? true : undefined}>
             <div className="stage">
               {/* another game loaded in place (a scene, an imported save) starts the gauges and
                   the map afresh: no gains counted from the old game, the map on its own ground */}
@@ -508,6 +510,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
           </div>
         )}
       </div>
+      <SkirmishScreen />
       <ChapterEndDialog />
       <TermSheet />
       <FxLayer />

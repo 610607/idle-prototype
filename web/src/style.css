@@ -17,6 +17,7 @@
   --z-raise-2: 2;     /* 再高一格：粘住的页头压过页里粘住的分页；棋盘的字牌层和飘字（飘字在后，压在字牌上） */
   --z-board-ctl: 10;  /* 棋盘上的常驻控件：缩放键、图例 */
   --z-sheet: 20;      /* 面板：盖在地图上的页面 */
+  --z-screen: 25;     /* 整屏：任务的小地图（进了任务家的画面收起来，打完或撤出才回家；通知、对话框在它上面） */
   --z-notice: 30;     /* 通知区：横幅、提示条（不接点击） */
   --z-bar: 40;        /* 顶栏、底栏、导航键，和它们打开的弹层（库存、挂机、菜单、速览、地块面板） */
   --z-dialog: 60;     /* 对话框：章末、确认 */
@@ -2255,10 +2256,16 @@ button.row.clickable:hover { background: var(--panel-3); }
 @media (prefers-reduced-motion: reduce) { .res-pill .gain { transform: none; } }
 
 /* 任务的小地图（#288，Errands.tsx）：格子按行排，墙暗、地面浅，敌人警戒范围淡黄，可走的目标格描边。 */
-.skirmish-map { display: grid; gap: 1px; width: 100%; background: var(--map-barrier-lo); border: 1px solid var(--line); }
+.skirmish-screen { position: fixed; inset: 0; z-index: var(--z-screen); background: var(--bg); display: flex; flex-direction: column; }
+.skirmish-head { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
+.skirmish-body { flex: 1; overflow-y: auto; padding: 12px 14px; width: 100%; max-width: 720px; margin: 0 auto; align-items: stretch; }
+.skirmish-body > .skirmish-map { align-self: center; }
+.skirmish-foot { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 1px solid var(--line-2); display: flex; justify-content: center; }
+.skirmish-foot > .btn { width: min(100%, 420px); }
+.skirmish-map { display: grid; gap: 1px; background: var(--map-barrier-lo); border: 1px solid var(--line); }
 .sk-cell { position: relative; aspect-ratio: 1; padding: 0; border: 0; background: var(--map-ground); display: grid; place-items: center; overflow: hidden; cursor: pointer; }
 .sk-cell:disabled { cursor: default; }
-.sk-cell.sk-wall { background: var(--map-barrier); box-shadow: inset 0 -3px 0 var(--map-barrier-lo); }
+.sk-cell.sk-wall { background: var(--map-barrier-hi); box-shadow: inset 0 -5px 0 var(--map-barrier); }
 .sk-cell.sk-entrance { background: var(--map-chunk); outline: 1px dashed var(--hazard); outline-offset: -4px; }
 .sk-cell.sk-watched { background: color-mix(in srgb, var(--hazard) 22%, var(--map-ground)); }
 .sk-cell.sk-target { box-shadow: inset 0 0 0 2px var(--hazard); }

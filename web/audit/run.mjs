@@ -568,6 +568,8 @@ async function walkScene(scene, vp) {
     await boot(job, `?scene=${encodeURIComponent(scene)}`);
     await snap(job, scene, 'map', { terms: true });
     await termClicks(job, scene, 'map');
+    // 任务的小地图（#288）整屏盖着家：家的栏、页面、棋盘都藏着，只查这一屏（上面已经扫过、点过词条）。
+    if (await page.evaluate(() => !!document.querySelector('.skirmish-screen'))) return;
     await home(job);
     await laneCheck(job, scene);
     // 快检只在手机宽度、只在 QUICK_BOARD 的场景里点格子（两种宽度的毛病是同一个点击框）。
