@@ -15,7 +15,7 @@ import { clearNotices, closePopovers, notify, useLayer } from './layers';
 import { BuildPanel, PlaceBanner } from './Build';
 import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { ChapterEndDialog, DistrictsPanel, HQPanel, RecordsPanel } from './Panels';
-import { SkirmishScreen } from './Skirmish';
+import { setLookingHome, SkirmishScreen, useLookingHome } from './Skirmish';
 import { Archive, ResearchPanel } from './Research';
 import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
@@ -406,6 +406,13 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     }
     return null;
   };
+  // 小地图开着时整屏盖住家；点“看家”切回来看（两边都停着），任务结束时复位。
+  const skOn = !!view.missions?.on?.skirmish;
+  const looking = useLookingHome();
+  useEffect(() => {
+    if (!skOn) setLookingHome(false);
+  }, [skOn]);
+  const inSkirmish = skOn && !looking;
   // Phones show one column at a time: the map while planning, a page when one is open.
   const mobileView = plan || placing ? 'map' : pages.length ? 'page' : mv;
   // A page lights the key it belongs to: someone, a squad, a pick or a candidate → 队伍; a district
@@ -453,7 +460,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
           <MapChoice />
         ) : (
           // 任务的小地图整屏盖着时，家的画面藏起来（还挂着、量得到大小，回来时原样）：底下的东西点不到也不该被读到。
-          <div className="main" data-mv={mobileView} style={view.missions?.on?.skirmish ? { visibility: 'hidden' } : undefined} inert={view.missions?.on?.skirmish ? true : undefined}>
+          <div className="main" data-mv={mobileView} style={inSkirmish ? { visibility: 'hidden' } : undefined} inert={inSkirmish ? true : undefined}>
             <div className="stage">
               {/* another game loaded in place (a scene, an imported save) starts the gauges and
                   the map afresh: no gains counted from the old game, the map on its own ground */}
