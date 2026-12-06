@@ -1429,6 +1429,20 @@ fn hq(o: &mut String, v: &View) {
     keep_lines(o, v);
     if !g.history.is_empty() {
         line(o, t!("cli.history.title"));
+        if let Some(e) = &g.earlier {
+            line(
+                o,
+                t!(
+                    "cli.history.earlier",
+                    n = e.cycles,
+                    exp = e.exp,
+                    m = e.management,
+                    d = e.defense,
+                    x = e.exploration,
+                    best = e.best_exp
+                ),
+            );
+        }
         for h in &g.history {
             let s = &h.summary;
             line(

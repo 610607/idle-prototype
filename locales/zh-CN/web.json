@@ -116,6 +116,7 @@
   "panels.sealed.empty": "封存的装备会带进下一轮。在「队员 → 仓库」里封存。",
   "panels.sealed.unseal": "取消封存",
   "panels.history.title": "往轮",
+  "panels.history.earlier": "更早的 {n} 轮（最多的一轮 +{best}）",
   "panels.history.cycle": "第 {n} 轮 · {modifier}",
   "panels.debug.title": "存档与调试",
   "panels.debug.hours": "+{n} 时",

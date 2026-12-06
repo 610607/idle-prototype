@@ -1254,6 +1254,8 @@ pub struct Balance {
     pub old_faces_kept: usize,
     /// 事件日志最多留几条（最新的留下，#246）。
     pub events_kept: usize,
+    /// 往轮的总结留最近几轮的明细，更早的并成一行总计（`Org::earlier`，#246）。
+    pub history_kept: usize,
     /// 完整战报最多留几份（不进存档，能从局面重算，#246）。
     pub reports_kept: usize,
     /// 旧人重逢池: chance (basis points) that a city candidate is someone remembered instead.

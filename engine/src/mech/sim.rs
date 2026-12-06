@@ -106,6 +106,7 @@ pub fn new_game(seed: u64, now: i64, device: &str) -> GameState {
             met_specials: vec![],
             sealed: vec![],
             history: vec![],
+            earlier: None,
             archive: vec![],
             known_doctrines: vec![],
             codex: Default::default(),
@@ -363,15 +364,19 @@ pub fn collapse(state: &mut GameState) -> Result<(), String> {
     let r = cycle_results(state);
     state.org.exp += r.total;
     state.org.cycles += 1;
-    state.org.history.push(CycleSummary {
-        number: state.cycle.number,
-        modifier: state.cycle.modifier.clone(),
-        exp: r.total,
-        management: r.management,
-        defense: r.defense,
-        exploration: r.exploration,
-        ended_at: state.time,
-    });
+    let kept = balance().history_kept;
+    state.org.record(
+        CycleSummary {
+            number: state.cycle.number,
+            modifier: state.cycle.modifier.clone(),
+            exp: r.total,
+            management: r.management,
+            defense: r.defense,
+            exploration: r.exploration,
+            ended_at: state.time,
+        },
+        kept,
+    );
     // Special operatives keep what they grew this cycle (not their equipment: it is per-cycle
     // unless sealed).
     for op in state

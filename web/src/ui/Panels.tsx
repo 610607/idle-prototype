@@ -912,6 +912,12 @@ export function HistorySection() {
     <>
       {org.history.length ? (
         <Section title={t('panels.history.title')} icon="report">
+          {org.earlier ? (
+            <div className="row small">
+              <span className="grow">{t('panels.history.earlier', { n: org.earlier.cycles, best: org.earlier.best_exp })}</span>
+              <span className="num">+{org.earlier.exp}</span>
+            </div>
+          ) : null}
           {org.history.map((h) => (
             <div key={h.number} className="row small">
               <span className="grow">

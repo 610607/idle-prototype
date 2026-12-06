@@ -249,6 +249,7 @@
   "cli.sealed": "[封存] {n}/{slots}：{list}（封存只是做标记：这一轮照常能用，之后每轮开局都带回来）",
   "cli.sealed_item": "「{name}」（{id}）",
   "cli.history.title": "[往轮]",
+  "cli.history.earlier": "  更早的 {n} 轮：组织经验共 +{exp}（经营{m} 战力{d} 地盘{x}），最多的一轮 +{best}",
   "cli.history.one": "  第 {n} 轮「{modifier}」：组织经验 +{exp}（经营{m} 战力{d} 地盘{x}）",
   "cli.library.title": "[知识库] 带入 {n}/{slots}，收录 {have}/{total}（研究过的条令都记在这里；✓ 的下一轮开局就带着，用命令参考里的 archive 换，两轮之间也能换）",
   "cli.library.empty": "  还没有研究过的条令",
