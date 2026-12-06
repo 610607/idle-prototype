@@ -762,34 +762,7 @@ impl crate::rules::walk::Walker<GameState> for TripWalk {
         fought_rx.push(report.reactions.clone());
         inputs.push((tile, input.clone()));
         *rounds += report.rounds;
-        for m in party.iter_mut() {
-            if let Some(u) = report
-                .units
-                .iter()
-                .find(|u| u.entity == Some(crate::kernel::entity::EntityId(m.id)))
-            {
-                m.hurt = if !u.alive || u.hp <= 0 || report.outcome == Outcome::Wipe {
-                    Hurt {
-                        damage: m.max,
-                        down: true,
-                        tags: Vec::new(),
-                    }
-                } else {
-                    let mut tags = if carry {
-                        lingering(&u.end_tags, &u.tags_received)
-                    } else {
-                        Vec::new()
-                    };
-                    // What passing gave and the fight did not use up stays for the trip.
-                    tags.extend(left_of_trip(&m.hurt.tags, &u.end_tags));
-                    Hurt {
-                        damage: (u.max_hp - u.hp).max(0),
-                        down: false,
-                        tags,
-                    }
-                };
-            }
-        }
+        wound(party, &report, carry);
         let mut st = station(&party, tile, true, false);
         st.boosted = boosted;
         st.reactions = report.reactions.clone();
@@ -1234,18 +1207,55 @@ fn station(party: &[Member], tile: u16, fought: bool, healed: bool) -> Station {
     }
 }
 
+/// 打完一仗以后每个人身上的伤：倒下的记满伤；站着的记掉的血，`carry` 时带着能留到下一仗的标签
+/// （路过给的、这一仗没用掉的也留着）。路线和小地图（`mech::skirmish`）都用它。
+pub(crate) fn wound(
+    party: &mut [Member],
+    report: &crate::mech::battle::report::BattleReport,
+    carry: bool,
+) {
+    for m in party.iter_mut() {
+        if let Some(u) = report
+            .units
+            .iter()
+            .find(|u| u.entity == Some(crate::kernel::entity::EntityId(m.id)))
+        {
+            m.hurt = if !u.alive || u.hp <= 0 || report.outcome == Outcome::Wipe {
+                Hurt {
+                    damage: m.max,
+                    down: true,
+                    tags: Vec::new(),
+                }
+            } else {
+                let mut tags = if carry {
+                    lingering(&u.end_tags, &u.tags_received)
+                } else {
+                    Vec::new()
+                };
+                // What passing gave and the fight did not use up stays for the trip.
+                tags.extend(left_of_trip(&m.hurt.tags, &u.end_tags));
+                Hurt {
+                    damage: (u.max_hp - u.hp).max(0),
+                    down: false,
+                    tags,
+                }
+            };
+        }
+    }
+}
+
 /// One operative on a trip: their battle spec at full health (without who rides on them), max
 /// HP and health so far, and whose slot they ride in.
-struct Member {
-    id: u32,
-    spec: UnitSpec,
-    max: i32,
-    hurt: Hurt,
-    host: Option<u32>,
+pub(crate) struct Member {
+    pub(crate) id: u32,
+    pub(crate) spec: UnitSpec,
+    pub(crate) max: i32,
+    pub(crate) hurt: Hurt,
+    pub(crate) host: Option<u32>,
 }
 
 /// `o` joins the trip, then whoever rides in its slots (with `o` as their host).
-fn join(
+pub(crate) fn join(
     state: &GameState,
     o: &crate::mech::state::Operative,
     host: Option<u32>,
@@ -1268,7 +1278,7 @@ fn join(
 }
 
 /// `m` entering a fight with the wounds of the trip so far, and those riding on it with theirs.
-fn unit_of(party: &[Member], m: &Member) -> Option<UnitSpec> {
+pub(crate) fn unit_of(party: &[Member], m: &Member) -> Option<UnitSpec> {
     let mut u = entering(&m.spec, &m.hurt)?;
     u.fitted = party
         .iter()
