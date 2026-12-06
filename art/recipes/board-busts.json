@@ -18,10 +18,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-pup",
@@ -53,10 +53,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-chibi-torso",
@@ -91,10 +91,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-wisp-chibi",
@@ -127,10 +127,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-pup",
@@ -163,10 +163,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-wisp-chibi",
@@ -198,10 +198,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-pup",
@@ -234,10 +234,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-wisp-chibi",
@@ -270,10 +270,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-wisp-chibi",
@@ -306,10 +306,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-crawler",
@@ -342,10 +342,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-chibi2",
@@ -390,10 +390,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-clock-crow",
@@ -425,10 +425,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-chibi2",
@@ -472,10 +472,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-crawler",
@@ -508,10 +508,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-chibi2",
@@ -555,10 +555,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-wisp-chibi",
@@ -591,10 +591,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-crawler",
@@ -626,10 +626,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-wisp-chibi",
@@ -662,10 +662,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-chibi2",
@@ -701,10 +701,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-spore",
@@ -736,10 +736,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-heart-core",
@@ -771,10 +771,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14,
       "parts": [
         "body-spore",
@@ -826,10 +826,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -861,10 +861,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -894,10 +894,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -926,10 +926,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -960,10 +960,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -993,10 +993,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -1026,10 +1026,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -1061,10 +1061,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -1094,10 +1094,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -1127,10 +1127,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -1161,10 +1161,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     },
     {
@@ -1195,10 +1195,10 @@
       "pitch": 25,
       "size": [
         34,
-        36
+        50
       ],
       "zoom": 0.92,
-      "offset": -5,
+      "offset": 1,
       "cut": 14
     }
   ]
