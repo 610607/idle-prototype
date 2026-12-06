@@ -474,7 +474,7 @@ fn mission(state: &mut GameState, m: &crate::data::scene::MissionSpec) -> Result
                 .ok_or_else(|| t!("err.scene.unknown", field = "scene.mission.people", id = n))
         })
         .collect::<Result<Vec<u32>, String>>()?;
-    missions::start(state, &m.id, &people, &[]).map_err(|e| step("scene.mission", &m.id, e))?;
+    missions::start(state, &m.id, &people, &[], 0).map_err(|e| step("scene.mission", &m.id, e))?;
     if let Some(e) = m.enter {
         missions::enter(state, e).map_err(|x| step("scene.mission.enter", e, x))?;
     }
