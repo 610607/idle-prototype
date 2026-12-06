@@ -346,7 +346,8 @@ export function ChapterEndDialog() {
   const { view, run } = useCtx();
   const closed = useEndClosed();
   const end = view.chapter_end;
-  const shown = !!end && closed !== end.t && view.phase === 'active';
+  // 家里不弹章末对话框：章节推进只走通知口和目标键（界面结构 N1 遗留表，#337）。
+  const shown = !!end && closed !== end.t && view.phase === 'active' && !view.home;
   const [sure, setSure] = useState(false);
   const picks = useRef<HTMLDivElement>(null);
   useLayer(shown, 'dialog', () => end && setEndClosed(end.t));
@@ -833,10 +834,7 @@ export function HQPanel() {
     <>
       {view.threat && view.phase === 'active' && !out ? <TideStrip /> : null}
       {view.phase === 'active' ? (
-        <>
-          <Departments />
-          <NextUnlocks />
-        </>
+        <Departments />
       ) : null}
       <div className="split">
         <div className="col">
@@ -972,11 +970,24 @@ export function HistorySection() {
 }
 
 /** 存档与调试（⋯ 菜单）。 */
-export function SaveSection() {
-  const { view, game, toast } = useCtx();
+export function SaveSection({ onRestart }: { onRestart?: () => void }) {
+  const { view, game, toast, restart } = useCtx();
   const [saveText, setSaveText] = useState('');
   return (
     <Section title={t('panels.debug.title')} icon="clock">
+      {/* 删档重来：原来是 ⋯ 菜单里的“重新开始”（#337），点了还要确认 */}
+      <div className="row" style={{ marginBottom: 6 }}>
+        <button
+          className="btn small"
+          onClick={() => {
+            onRestart?.();
+            restart();
+          }}
+          title={t('app.restart.hint')}
+        >
+          {t('app.restart.button')}
+        </button>
+      </div>
       <details>
         <summary className="small muted" style={{ cursor: 'pointer' }}>{t('panels.debug.more')}</summary>
         {view.pace ? null : (
