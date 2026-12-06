@@ -14,6 +14,7 @@ pub mod refs;
 pub mod res;
 pub mod scene;
 pub mod sentence;
+pub mod skirmish;
 pub mod start;
 pub mod stat;
 pub mod unlocks;
@@ -2194,6 +2195,8 @@ pub struct Content {
     pub tasks: Vec<TaskDef>,
     /// Fixed maps (`maps.json`).
     pub maps: Vec<maps::MapDef>,
+    /// 小地图（`skirmish.json`，#288）。
+    pub skirmishes: Vec<skirmish::SkirmishDef>,
     /// The defenders that are not operatives (`defenders.json`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
@@ -2298,6 +2301,10 @@ impl Content {
     pub fn map(&self, id: &str) -> Option<&maps::MapDef> {
         self.maps.iter().find(|m| m.id == id)
     }
+    /// A small map (`skirmish.json`).
+    pub fn skirmish(&self, id: &str) -> Option<&skirmish::SkirmishDef> {
+        self.skirmishes.iter().find(|m| m.id == id)
+    }
     /// A definition from the one table (`defs`).
     pub fn def(&self, id: &str) -> Option<&defs::EntityDef> {
         self.defs.get(id)
@@ -2369,6 +2376,7 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../content/departments.json"),
     ),
     ("maps.json", include_str!("../../content/maps.json")),
+    ("skirmish.json", include_str!("../../content/skirmish.json")),
 ];
 
 fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
@@ -2616,6 +2624,7 @@ fn load() -> Content {
         armory,
         tasks,
         maps,
+        skirmishes: parse("skirmish.json"),
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
             .by_id
@@ -3009,6 +3018,9 @@ pub fn validate() -> Vec<String> {
         errs.push("balance.json board: patched after the board was first read".into());
     }
     errs.extend(c.balance.pace().check("balance.json pace"));
+    for s in &c.skirmishes {
+        errs.extend(s.check(|id| c.enemies.contains_key(id)));
+    }
     for m in &c.maps {
         errs.extend(m.check(c));
     }
