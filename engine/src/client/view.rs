@@ -1925,7 +1925,11 @@ pub struct GoalWhy {
 
 pub fn goal_view(state: &GameState) -> Option<GoalView> {
     crate::mech::script::goal(state).map(|g| GoalView {
-        text: crate::l10n::tr(&g.key),
+        // 目标指格子写格号（方位词新玩家分不清，#267 第四轮试玩）。
+        text: match g.tile {
+            Some(tile) => t!(&g.key, tile = crate::data::board::said(tile)),
+            None => crate::l10n::tr(&g.key),
+        },
         tile: g.tile,
         since: g.since,
         stalled: g.stalled,
