@@ -144,6 +144,11 @@ impl WasmEngine {
         Engine::content_json()
     }
 
+    /// The map a new game's home starts on (`start.json` `home_map`).
+    pub fn home_map() -> String {
+        crate::data::start::start().home_map.clone()
+    }
+
     pub fn balance() -> String {
         Engine::balance_json()
     }

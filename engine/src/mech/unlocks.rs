@@ -439,7 +439,11 @@ mod tests {
     use crate::mech::state::Terrain;
 
     fn tutorial(seed: u64) -> GameState {
-        let mut s = sim::new_game_with(seed, 1_000_000, "test", &Start::home());
+        // 旧四章那张家的解锁档（新游戏的家换成 hearth 以后留作测试用，#267）。
+        let start = Start {
+            profile: content().map("home").unwrap().unlocks.clone(),
+        };
+        let mut s = sim::new_game_with(seed, 1_000_000, "test", &start);
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
         s
     }

@@ -587,13 +587,7 @@ fn a_garrison_keeps_its_wounds() {
 /// S5 with S4: a dispatch leaves the downed at home, and with nobody standing it is refused.
 #[test]
 fn a_sortie_with_everyone_down_waits_at_home() {
-    let mut e = Engine::new_map(
-        0,
-        1_700_000_000,
-        "test",
-        &idle_engine::data::start::start().home_map,
-    )
-    .unwrap();
+    let mut e = Engine::new_map(0, 1_700_000_000, "test", "home").unwrap();
     let sq = squad(&e.state);
     let north = fronts(&e.state)[0];
     for id in members(&e.state) {

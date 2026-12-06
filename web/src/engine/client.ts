@@ -135,7 +135,12 @@ export class Game {
   /** Why the saved game could not be loaded (the start screen says so). */
   static bootError: string | null = null;
 
-  /** A new game: a fixed map by id (`home`), or null for the random three-map choice. */
+  /** The fixed map a new game's home starts on (`start.json` `home_map`). */
+  static homeMap(): string {
+    return WasmEngine.home_map();
+  }
+
+  /** A new game: a fixed map by id (`Game.homeMap()`), or null for the random three-map choice. */
   static start(map: string | null): Game {
     const seed = Math.floor(Math.random() * 2 ** 31);
     const now = Math.floor(Date.now() / 1000);

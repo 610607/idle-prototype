@@ -544,8 +544,13 @@ pub fn fixed(map: &crate::data::maps::MapDef) -> GeneratedMap {
             continue;
         }
         lay(&mut tiles[i as usize], d, map);
-        if d.terrain == MapTerrain::Hq {
+        if d.terrain == MapTerrain::Hq || d.owned {
             owned.push(i);
+        }
+        if d.owned {
+            let t = &mut tiles[i as usize];
+            t.warden = b.warden_max;
+            t.set_revealed(true);
         }
         if d.terrain == MapTerrain::City {
             zone[i as usize] = d.district;

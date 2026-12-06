@@ -119,6 +119,17 @@
   "event.mission.won": "{mission}：完成了。人和带回的东西进了信箱，领取才到家。",
   "event.mission.lost": "{mission}：没打下来，队伍撤了回来，在信箱里等领取。",
   "event.hint.home.heart_won": "{enemy.refraction_heart.name}碎了。城里的建筑、路上的标签、仗里的反应，原来是同一张表。核心一碎，外面一圈也露了出来：家还能往外长。",
+  "event.hint.hearth.lit": "灯亮了，几户人家搬进了巷子。巷子里有个{class.striker.short}想入伙：到队伍里招下他。隔壁几格都有人占着，两个人去打。",
+  "event.hint.hearth.first_claim": "占下了。每多占一格，价格都会涨一点；打赢的那一仗也带回了战利品。",
+  "event.hint.hearth.scrapyard": "这一格以前是{facility.scrapyard.name}。街坊从废墟里拖出家什，直接摆回了旧址：从现在起自己产{res.scrap.name|delta.res.scrap}。",
+  "event.hint.hearth.formation": "换了站位就打赢了。同样的人，站法不同，打出来就不一样。",
+  "event.hint.hearth.third": "打下的格子里关着一个人。放出来以后，她说想留下来帮忙：是一名{class.marksman.short}。到队伍里招下她，她会自动编进甲队。",
+  "event.hint.hearth.nest": "巢打掉了。三个人配合起来，能啃下更硬的格子。",
+  "event.hint.hearth.raid_warning": "地盘大了，外面有人盯上了家：一伙人正朝巷子来，预告里写着还有多久。先暂停家地图，派一个队员到巷子驻守，看预告从守不住变成守得住，再放开。",
+  "event.hint.hearth.raid_held": "守住了，巷子的灯还亮着。家里安顿下来了，可以先离开，回来时看看攒了多少。",
+  "event.hint.hearth.rift_gate": "裂隙口打下来了。后面有人在喊救命：任务板开了，第一个任务是营救。挑几个闲着的人出门，家里会少人守。",
+  "event.hint.hearth.departed": "队伍出门了。出门的人不守家：敌袭预报跟着少算他们。",
+  "event.hint.hearth.parcel_home": "领取了：回来的人回到花名册，救出来的人成了家里的队员。",
   "event.layout.auto": "{district}自动摆放：挪了 {n} 座建筑",
   "event.layout.auto_same": "{district}自动摆放：已经是最好的摆法，没有挪动"
 }
