@@ -1,0 +1,24 @@
+// 现算人物要的数据：色板、部件、配方，都是 art/ 下的原文件，打包时一起带上。
+import palette from '../../../art/palette.txt?raw';
+import portraits from '../../../art/recipes/portraits.json';
+import details from '../../../art/recipes/member-details.json';
+
+/** 并好默认值的配方（和 art/recipes/*.json 一个格式）。 */
+export type Recipe = { id: string; rig: string; parts: string[]; slots?: Record<string, string>; size?: number | [number, number] } & Record<string, unknown>;
+
+// 现在只有人物现算，只带人物这一套部件。键是“套/部件名”，和 engine/artkit 的 build_parts 一样。
+const raw = import.meta.glob('../../../art/parts/person/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
+const files = Object.fromEntries(Object.entries(raw).map(([path, v]) => [`person/${path.split('/').pop()!.slice(0, -5)}`, v]));
+export const partsJson = JSON.stringify(files);
+export { palette };
+
+type Group = { defaults?: Partial<Recipe>; items: Recipe[] };
+const merge = (g: Group) => g.items.map((r) => ({ ...g.defaults, ...r }) as Recipe);
+export const recipes: Record<string, Recipe> = Object.fromEntries([...merge(portraits as Group), ...merge(details as Group)].map((r) => [r.id, r]));
+
+/** 32 位 FNV-1a，给缓存键用。 */
+export function fnv(s: string | Uint8Array, h = 0x811c9dc5) {
+  if (typeof s === 'string') for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  else for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s[i], 0x01000193) >>> 0;
+  return h;
+}

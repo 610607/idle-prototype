@@ -1,0 +1,22 @@
+[package]
+name = "artkit"
+version = "0.1.0"
+edition = "2021"
+description = "立体像素出图：部件（三维小形体）按配方拼起来、打光、量化到色板。出图工具和网页现算用同一份。"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = []
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+serde_json = "1"
+# 三角函数和乘方用纯 Rust 的 libm：本机和 WebAssembly 算出来逐位一样（系统数学库各家末位不同）。
+libm = "0.2"
+wasm-bindgen = { version = "=0.2.130", optional = true }
+
+[dev-dependencies]
+miniz_oxide = "0.9"

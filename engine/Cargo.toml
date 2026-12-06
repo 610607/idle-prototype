@@ -24,8 +24,10 @@ mimalloc = { version = "0.1", default-features = false }
 # `evalkit/` is the evaluation kit (reference bot, measured runs, evaluator) and the programs that
 # use it. Both are default members, so `cargo test`, `cargo fmt` and `cargo run --example <name>`
 # in `engine/` cover both crates.
+# `artkit/` 是美术出图（立体像素渲染），和引擎无关，不在默认成员里（在 engine/ 下直接 `cargo test` 不跑它）；
+# `scripts/check.sh` 跑的是 `cargo test --workspace`，包括它。
 [workspace]
-members = [".", "evalkit"]
+members = [".", "evalkit", "artkit"]
 default-members = [".", "evalkit"]
 
 [profile.release]
@@ -33,6 +35,10 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# 出图是算力活：artkit 按速度优化，不按体积（它的 WebAssembly 本来就小）。
+[profile.release.package.artkit]
+opt-level = 3
 
 # 检查用：测试和评估工具用这一档编译（`--profile fast`）。不做全程序优化、多路并行，
 # 编得快；算出来的结果和 release 一样。release 留给 WebAssembly（要体积小）。

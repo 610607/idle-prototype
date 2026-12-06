@@ -2,7 +2,7 @@
 
 「界城」方向的新美术：夜靛底、黄铜、钟表、晶体、雾、混血异族。这里放资产和出图工具。风格规范见 `docs/art-style.md`；所有素材登记在 `art/registry.json`（`node scripts/art.mjs check`）。网页用的图是从 `out/` 拷到 `web/src/assets/` 的那一份。
 
-## 立体像素（`parts/`、`recipes/`、`tools/render.mjs`）
+## 立体像素（`parts/`、`recipes/`、`engine/artkit/`）
 
 头像、建筑、反应图标用同一套做法：部件是一组**三维小形体**，不是平面像素。工具把配方里的部件拼成立体模型，转到配方给的角度，逐像素算受光、投影、角落遮蔽和右后方的冷色反光，再量化到 `palette.txt` 的五级色阶，最后描墨线。
 
@@ -11,7 +11,12 @@ node art/tools/render.mjs              渲染 recipes/*.json 全部配方 → ou
 node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tmp/art-preview.png）
 ```
 
-没有依赖，全部配方十几秒出完。
+渲染器是 Rust 写的 `engine/artkit`（`render.mjs` 调 `cargo run --profile fast -p artkit --example render` 算，自己只写 PNG 和总览图），全部配方几秒出完。同一份代码编成 WebAssembly（`web/src/art/pkg/`，`npm run wasm:art`）在网页里现算：**队员胸像（`portraits`、`member-details`）网页按配方现算，不再引用 `out/` 里的 PNG**，`out/` 里的这些图留作对照。同一个配方在出图工具和网页里逐像素一样：
+
+- `cargo test --profile fast -p artkit`（`scripts/check.sh` 的 tests 一步也跑）把每个配方现算一遍，和 `out/` 里提交的 PNG 逐像素对照。
+- 有意改了部件、色板或画法：重出图（`node art/tools/render.mjs`）、提交 `out/` 里变了的图，测试就跟着过。
+- 改了 `engine/artkit/` 本身：网页要重编 `npm run wasm:art`（`npm run wasm`、`npm run wasm:check` 都会顺带编它）。
+- 网页现算在后台线程里跑（`web/src/art/figures.ts`），算过的图存进本机（IndexedDB），键里带渲染器、色板、部件的指纹，任何一样变了旧图自动作废。
 
 | 组（`recipes/<组>.json`） | 尺寸 | 角度 | 用在 |
 |---|---|---|---|

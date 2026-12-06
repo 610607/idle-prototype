@@ -5,7 +5,7 @@
     "icon": "16 像素图标，icons/pixel/<名字>.txt；旧的“民防 × 锈蚀”方向，待按界城方向用立体像素翻新",
     "board": "棋盘上的图（地面、建筑、敌人棋子、标记），web/src/assets/board/",
     "ui": "界面材质和按钮底图，web/src/assets/ui/",
-    "portrait": "人物胸像和大头像，art/out/portraits/",
+    "portrait": "人物胸像和大头像，art/out/portraits/（队员胸像网页按配方现算，这里的 PNG 是对照用的预出图）",
     "seal": "街区圆章，art/out/terrain/tok-*.png",
     "reaction": "反应图标（立体像素），art/out/reactions/",
     "fx": "爽点演出的特效小图（光环、火星、印章），按爽点级别分档用（docs/art-style.md 第九节）",

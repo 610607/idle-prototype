@@ -202,6 +202,8 @@ async function settle(job, ms = 120) {
     job,
     'images',
     job.page.evaluate(async () => {
+      // 现算的人物图（web/src/art/figures.ts）先等算完，图换上了再等它解码。
+      await window.__figures?.idle();
       await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))));
       await window.__audit.tick();
     }),

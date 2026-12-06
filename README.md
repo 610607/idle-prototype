@@ -12,7 +12,7 @@
 
 ## 运行网页客户端
 
-需要 Node 22 和 pnpm。仓库里已经带着编好的 WebAssembly（`web/src/engine/pkg/`），不装 Rust 也能跑：
+需要 Node 22 和 pnpm。仓库里已经带着编好的 WebAssembly（`web/src/engine/pkg/`，美术出图的在 `web/src/art/pkg/`），不装 Rust 也能跑：
 
 ```bash
 cd web && pnpm install && pnpm dev
