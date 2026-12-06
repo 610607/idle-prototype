@@ -5480,7 +5480,7 @@ mod tests {
                             | Command::LeaveMap
                             // Looks only (a district's colour).
                             | Command::PaintDistrict { .. }
-                            // 小地图里的走法：开这一趟的命令（任务、清剿）已经管着。
+                            // Small-map moves: the command that opened the trip (mission, sweep) is gated.
                             | Command::MissionFight
                             | Command::MissionEnter { .. }
                             | Command::MissionWalk { .. }
