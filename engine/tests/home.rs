@@ -87,3 +87,27 @@ fn the_surge_stock_setting_can_be_switched_and_is_saved() {
     let back: GameState = serde_json::from_str(&json).unwrap();
     assert_eq!(pressure::reads_stock(&back.cycle), !base);
 }
+
+/// 开局走完（打下核心那一拍）换一条家自己的价格（#266）：旧四章照教学关的价格走，外圈和以后
+/// 占格便宜得多，仓库装得下；换过的价格进存档。
+#[test]
+fn prices_switch_once_the_opening_is_done() {
+    use idle_engine::mech::cost::claim_price;
+    let mut e = home();
+    let def = content().map(&start().home_map).unwrap();
+    let heart = def.script.iter().find(|x| x.id == "heart_won").unwrap();
+    let after = heart.give.costs.clone().expect("核心那一拍换价格");
+    assert_eq!(e.state.cycle.map_costs(), def.costs.clone().unwrap());
+    // 照开局走完时的占格数比：教学关的价格已经超过仓库上限，换过的装得下。
+    e.state.cycle.stats.tiles_claimed = 35;
+    let cap = e.state.cycle.storage_cap();
+    let before = claim_price(&e.state);
+    assert!(!cap.covers(&before), "{before:?}");
+    e.state.cycle.costs = Some(after.clone());
+    assert_eq!(e.state.cycle.map_costs(), after);
+    let now = claim_price(&e.state);
+    assert!(cap.covers(&now), "{now:?}");
+    let json = serde_json::to_string(&e.state).unwrap();
+    let back: GameState = serde_json::from_str(&json).unwrap();
+    assert_eq!(back.cycle.map_costs(), after);
+}

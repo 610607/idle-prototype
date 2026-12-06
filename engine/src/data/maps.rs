@@ -407,6 +407,10 @@ pub struct Gift {
     /// （`MapDef::threat_reads_stock`）之上改一次，以后解锁远征时家切到“只打产出”就是这样切的。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub threat_reads_stock: Option<bool>,
+    /// 从这一刻起这张图的占格和建筑价格（`mech::cost`）换成这一份（#266）：家开局（旧四章）照教学关
+    /// 的价格走，走完以后外圈和以后的成长换一条自己的价格曲线。占格价接着按这一局已占的格数涨。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub costs: Option<Costs>,
 }
 
 /// A scripted 来潮: on `tile`, `secs` after the entry fires.

@@ -81,6 +81,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         mode: MapMode::Running,
         errand: None,
         threat_reads_stock: None,
+        costs: None,
         missions_done: vec![],
     }
 }

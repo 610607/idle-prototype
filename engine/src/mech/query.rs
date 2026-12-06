@@ -535,6 +535,9 @@ impl Cycle {
 
     /// 这一局的价格曲线：固定地图自己的，或者 `balance.json` 的（`cost::of` 读它）。
     pub fn map_costs(&self) -> crate::data::maps::Costs {
+        if let Some(c) = &self.costs {
+            return c.clone();
+        }
         self.map
             .as_deref()
             .and_then(|m| crate::data::content().map(m))

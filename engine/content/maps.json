@@ -179,7 +179,7 @@
       "K": { "terrain": "city", "district": 3, "level": 2, "waves": [["refraction_heart", "refract_moth", "refract_moth"]], "behind": "tide_held" },
       "T": { "terrain": "city", "district": 2, "level": 3, "danger_bp": 40000, "waves": [["grey_hound", "grey_hound", "grey_hound", "lamp_ghoul", "lamp_ghoul"], ["rust_drone", "rust_drone", "grey_hound", "grey_hound", "grey_hound", "grey_hound"], ["signal_ghost", "signal_ghost", "signal_ghost", "signal_ghost", "rust_drone", "rust_drone"], ["substation_beast", "signal_ghost", "signal_ghost", "grey_hound", "grey_hound"]], "behind": "nest_won" },
       "u": { "terrain": "city", "district": 4, "level": 2, "waves": [["crystal_hound", "glass_thorn"]], "behind": "heart_won" },
-      "R": { "terrain": "city", "district": 4, "level": 3, "danger_bp": 12000, "waves": [["crystal_hound", "glass_thorn", "refract_moth"], ["rust_drone", "signal_ghost", "signal_ghost"]], "behind": "heart_won" },
+      "R": { "terrain": "city", "district": 4, "level": 2, "waves": [["crystal_hound", "glass_thorn", "refract_moth"], ["rust_drone", "signal_ghost", "signal_ghost"]], "behind": "heart_won" },
       "y": { "terrain": "city", "district": 4, "level": 3, "waves": [["rust_drone", "signal_ghost"], ["ink_etcher", "ink_etcher"]], "behind": "heart_won" }
     },
     "level": 1,
@@ -208,7 +208,7 @@
     "med_reserve": 5,
     "first_draw": ["plating", "shock_drill", "bounty"],
     "script": [
-      { "id": "heart_won", "when": { "read": "won", "tile": "H5", "at_least": 1 }, "after": "tide_held", "hint": true },
+      { "id": "heart_won", "when": { "read": "won", "tile": "H5", "at_least": 1 }, "after": "tide_held", "hint": true, "give": { "costs": { "claim_base": { "scrap": 30 }, "claim_mult_bp": 10300, "build_mult_bp": 15000, "enclave_hq_bp": 1000, "enclave_gap_bp": 2500 } } },
       { "id": "rift_gate", "when": { "read": "won", "tile": "D8", "at_least": 1 }, "after": "heart_won", "give": { "unlock": ["missions"] }, "hint": true, "goal": { "tile": "D8" } },
       { "id": "departed", "when": { "count": "departed", "at_least": 1 }, "after": "rift_gate", "hint": true },
       { "id": "mission_done", "when": { "count": "mission_done", "at_least": 1 }, "after": "departed", "hint": true },
