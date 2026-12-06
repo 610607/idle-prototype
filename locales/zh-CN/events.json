@@ -115,6 +115,13 @@
   "event.hint.tutorial.heart_stop": "甲队停在{enemy.refraction_heart.name}前。看战报的诊断：{tag.shield.name}没人处理；预演里写着它的独有规则：每回合重新结盾，盾破时自己挂满{tag.shock.name}。两条路：研究送来一组三选一（{doctrine.overclock.name}），或者在{facility.workshop.name}用{res.parts.name|delta.res.parts}造一件{equip.shield_breaker.name}。让{facility.watchtower.name}顶替{class.marksman.short}：塔开打给核心挂{tag.mark.name}，盾一破碰出{reaction.lock_on.name}。",
   "event.hint.tutorial.heart_tool": "让带{equip.shield_breaker.name}的人最先出手：他先把盾敲开，剩下的人趁{enemy.refraction_heart.name}挂满{tag.shock.name}，把伤害灌进去。",
   "event.hint.tutorial.heart_won": "{enemy.refraction_heart.name}碎了。城里的建筑、路上的标签、仗里的反应，原来是同一张表：整张表摊在章末。标好带走的人、封存一件装备，再收束。",
+  "event.hint.home.rift_gate": "裂隙口打下来了。后面有人在喊救命：任务板开了，第一个任务是营救。挑几个闲着的人出门，家里会少人守。",
+  "event.hint.home.departed": "队伍出门了。出门的人不守家：来潮预报跟着少算他们。家里只随小地图的步数走，打完再回来看。",
+  "event.hint.home.mission_done": "任务做成了。人没有直接到家：家的信箱里多了一件，去点收。",
+  "event.hint.home.parcel_home": "点收了：回来的人回到花名册，救出来的人成了家里的队员，带回的东西进了仓库和账本。",
+  "event.mission.left": "{mission}：队伍出发了。家里只随小地图的步数走。",
+  "event.mission.won": "{mission}：做成了。人和带回的东西进了信箱，点收才到家。",
+  "event.mission.lost": "{mission}：没打下来，队伍撤了回来，在信箱里等点收。",
   "event.hint.home.heart_won": "{enemy.refraction_heart.name}碎了。城里的建筑、路上的标签、仗里的反应，原来是同一张表。核心一碎，外面一圈也露了出来：家还能往外长。",
   "event.layout.auto": "{district}自动摆放：挪了 {n} 座建筑",
   "event.layout.auto_same": "{district}自动摆放：已经是最好的摆法，没有挪动"

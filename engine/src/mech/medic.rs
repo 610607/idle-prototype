@@ -390,6 +390,17 @@ fn get_up_secs(state: &GameState) -> i64 {
 
 /// An operative goes down: the timer starts at `up_from` (now for a fight at home, the trip's end
 /// for one out on a route).
+/// 在外面倒下、刚点收回家的人（`errand::claim`）：起身计时从现在开始。
+pub fn back_home_down(state: &mut GameState, id: u32) {
+    let waiting = state
+        .cycle
+        .fighter(id)
+        .is_some_and(|o| o.fighter().down && o.fighter().up_at == 0);
+    if waiting {
+        went_down(state, id, state.time, false);
+    }
+}
+
 fn went_down(state: &mut GameState, id: u32, up_from: i64, wipe: bool) {
     let secs = get_up_secs(state);
     let Some(op) = state.cycle.fighter_mut(id) else {

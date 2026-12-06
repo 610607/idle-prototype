@@ -5,6 +5,7 @@
     { "id": "claim", "gates": ["claim"], "when": "always" },
     { "id": "pause", "gates": ["pause"], "when": "never" },
     { "id": "mailbox", "gates": ["mailbox"], "when": "never" },
+    { "id": "missions", "gates": ["missions"], "when": "never" },
     {
       "id": "build",
       "gates": ["build"],
@@ -72,6 +73,19 @@
   "profiles": {
     "default": { "all": true },
     "tutorial": {
+      "open": ["dispatch", "claim", "pause", "mailbox", "missions"],
+      "when": {
+        "hire": { "read": "owned", "tile": "F8", "at_least": 1 },
+        "healing": { "read": "owned_former", "id": "clinic", "at_least": 1 },
+        "med_line": { "all": [{ "count": "healed", "at_least": 2 }, { "read": "won", "tile": "K8", "at_least": 1 }] },
+        "research": { "read": "owned_former", "id": "archive", "at_least": 1 }
+      },
+      "departments": {
+        "dispatch_office": { "count": "dispatched", "at_least": 3 },
+        "research_office": { "read": "research_draws", "at_least": 2 }
+      }
+    },
+    "home": {
       "open": ["dispatch", "claim", "pause", "mailbox"],
       "when": {
         "hire": { "read": "owned", "tile": "F8", "at_least": 1 },

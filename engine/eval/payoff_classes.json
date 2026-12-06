@@ -113,6 +113,13 @@
     "event.hint.tutorial.heart_stop": { "class": "hint", "tier": 1 },
     "event.hint.tutorial.heart_tool": { "class": "hint", "tier": 0 },
     "event.hint.tutorial.heart_won": { "class": "hint", "tier": 3 },
-    "event.hint.home.heart_won": { "class": "hint", "tier": 3 }
+    "event.hint.home.heart_won": { "class": "hint", "tier": 3 },
+    "event.hint.home.rift_gate": { "class": "hint", "tier": 2 },
+    "event.hint.home.departed": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.home.mission_done": { "class": "hint", "tier": 0, "novel": false },
+    "event.hint.home.parcel_home": { "class": "hint", "tier": 2 },
+    "event.mission.left": { "class": "trip", "tier": 0, "novel": false },
+    "event.mission.won": { "class": "trip", "tier": 2 },
+    "event.mission.lost": { "class": "trip", "tier": 0, "novel": false }
   }
 }

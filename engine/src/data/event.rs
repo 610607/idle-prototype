@@ -80,11 +80,17 @@ pub enum EventKind {
     Rearranged,
     /// 玩家让一个街区自动摆放了一次。
     AutoLaidOut,
+    /// 一队人从家出发去做任务（#259，`mech::missions`）。
+    Departed,
+    /// 一个任务打赢了。
+    MissionDone,
+    /// 玩家在家的信箱点收了一件（#260）。
+    ParcelClaimed,
 }
 
 impl EventKind {
     /// 全部种类，按上面的顺序。
-    pub const ALL: [EventKind; 29] = [
+    pub const ALL: [EventKind; 32] = [
         EventKind::Enter,
         EventKind::RoundStart,
         EventKind::AllyTargeted,
@@ -114,6 +120,9 @@ impl EventKind {
         EventKind::Equipped,
         EventKind::Rearranged,
         EventKind::AutoLaidOut,
+        EventKind::Departed,
+        EventKind::MissionDone,
+        EventKind::ParcelClaimed,
     ];
     /// 种类数（订阅表按它开格）。
     pub const N: usize = Self::ALL.len();

@@ -1549,6 +1549,36 @@ impl Cycle {
         (ops, things)
     }
 
+    /// 放在一边（容器 `c`）的人 `id` 在外面打了一仗：留下 `damage` 的伤，`down` 是倒下了（起身
+    /// 计时等回家点收才开始，`Fighter::up_at` 留 0）。
+    pub fn hurt_aside(&mut self, c: ContainerId, id: EntityId, damage: i32, down: bool) {
+        if !self.entities.within(c).any(|(_, e)| e == id) {
+            return;
+        }
+        let Some(f) = self
+            .entities
+            .get_mut(id)
+            .and_then(|e| e.state.fighter.as_mut())
+        else {
+            return;
+        };
+        f.damage = damage;
+        f.down = down;
+        f.up_at = 0;
+        if down {
+            f.tags.clear();
+        }
+    }
+
+    /// 在外面救出来的人：直接放进放在一边的容器 `c`，跟着这一趟回家。
+    pub fn rescue_into(&mut self, c: ContainerId, mut op: Operative) {
+        op.at = Some(Place {
+            container: c,
+            slot: None,
+        });
+        self.entities.insert(op);
+    }
+
     /// 把放在一边的人和东西接回家：人按 `people` 的顺序回到花名册末尾、坐板凳，东西进仓库。
     pub fn bring_home(&mut self, c: ContainerId, people: &[EntityId]) {
         let inside: Vec<EntityId> = self.entities.within(c).map(|(_, e)| e).collect();

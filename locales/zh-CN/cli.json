@@ -568,7 +568,14 @@
   "cli.board.paused": "这张图暂停着：图内时间不动，到点的事等恢复后再发生",
   "cli.board.stepping": "队伍在小地图里：这张图只随小地图的步数走",
   "cli.board.parcel": "信箱：{what}（点收才入账）",
+  "cli.board.mission_on": "在做任务「{mission}」：{who}，小地图走了 {steps} 步",
+  "cli.board.mission": "任务板：{what}",
+  "cli.board.mission_line": "「{name}」第 {level} 档，至多带 {party} 人 {items} 件装备，家里过 {mins} 分钟；敌人 {foes}；打赢带回 {reward}",
+  "cli.menu.start_mission": "出发做任务「{mission}」，带 {who}",
+  "cli.menu.mission_fight": "打任务「{mission}」（整趟打完，人和东西进信箱）",
   "cli.cmd.pause": "暂停这张图：图内时间不动，到点的事等恢复后再发生；在小地图里时不能暂停",
   "cli.cmd.resume": "恢复暂停的这张图",
+  "cli.cmd.start_mission": "从任务板出发做任务（mission 是任务 id，people 是闲着的人的编号，items 是仓库里装备的编号）：人和装备离开家，家只随小地图的步数走",
+  "cli.cmd.mission_fight": "打正在做的任务：小地图走完、打一仗，结束后人、救出的人和带回的东西进信箱",
   "cli.cmd.claim_parcel": "点收信箱里的一件（parcel 是编号）：人回花名册、东西进仓库、资源进账本"
 }
