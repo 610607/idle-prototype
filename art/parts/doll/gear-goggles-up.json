@@ -1,0 +1,1 @@
+{"note": "推到额头上的护目镜。皮带 leather，镜片 glass，3 镜框", "shapes": [{"torus": [0, -12.5, -0.6], "R": 12.7, "r": 0.6, "rot": [-14, 0, 0], "mat": "leather"}, {"cylinder": [3.6, -13.4, 11.8], "r": 2.5, "h": 1.0, "round": 0.4, "rot": [78, 0, 0], "mat": "3", "mirror": true}, {"op": "paint", "sphere": [3.6, -13.6, 13], "r": 1.8, "mat": "glass", "tone": 3, "on": ["3"], "mirror": true}]}
