@@ -23,6 +23,7 @@ import { clock, liveFight } from './Fight';
 import { reactionRows } from './Floats';
 import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
 import type { NavItem } from './App';
+import { SkirmishBackLine } from './Skirmish';
 
 export type NavId = 'map' | WorkTab;
 
@@ -1573,6 +1574,7 @@ export function Dock({
   return (
     <div className="dock" data-layer="bar">
       <div className="dock-play" ref={play} data-lane="lr">
+        <SkirmishBackLine />
         {matterOpen && matterTile !== null ? (
           <MatterPopover tileIdx={matterTile} todos={todos} onLocateTodo={showTodo} onOpenTilePanel={openTilePanel} />
         ) : null}

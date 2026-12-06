@@ -467,6 +467,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; font-weight: 900; let
   background: linear-gradient(var(--hazard-hi), var(--hazard)); color: var(--hazard-ink);
   border-color: var(--hazard-edge); border-bottom-color: var(--hazard-dk); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
+.sk-back { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; }
 .btn.primary:hover { background: linear-gradient(var(--hazard-lit), var(--hazard-hi)); }
 .btn.danger { background: linear-gradient(var(--danger-hi), var(--danger)); color: var(--danger-ink); border-color: var(--danger-edge); border-bottom-color: var(--danger-dk); }
 .btn.danger:hover { background: var(--danger-hover); }

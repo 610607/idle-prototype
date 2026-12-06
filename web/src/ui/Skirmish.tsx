@@ -1,8 +1,43 @@
+import { useSyncExternalStore } from 'react';
 import { t } from '../i18n';
+import { Icon } from '../icons';
 import { useCtx } from './common';
 import { ClassPortrait } from './Portrait';
 import { SkirmishBoard } from './SkirmishBoard';
+
+// 小地图里随时能切回大地图看（设计者 12-06）：只是网页换个画面。引擎那边进了任务以后，家只在小地图
+// 每走一步时推进，所以切出去看时小地图和家都停着，切回来接着走。任务结束（小地图没了）时复位。
+let lookingHome = false;
+const lookSubs = new Set<() => void>();
+export function setLookingHome(on: boolean) {
+  if (lookingHome === on) return;
+  lookingHome = on;
+  lookSubs.forEach((f) => f());
+}
+export function useLookingHome(): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      lookSubs.add(f);
+      return () => lookSubs.delete(f);
+    },
+    () => lookingHome,
+  );
+}
 import { RefChip } from './Term';
+
+/** 切回家看时，地图下方那一条：任务还开着、家停着，点它回小地图。 */
+export function SkirmishBackLine() {
+  const { view } = useCtx();
+  const on = view.missions?.on;
+  const looking = useLookingHome();
+  if (!on?.skirmish || !looking) return null;
+  return (
+    <button className="btn primary sk-back" onClick={() => setLookingHome(false)}>
+      <Icon id="route" size={16} />
+      <span className="ellipsis">{t('now.mission_back', { name: on.name })}</span>
+    </button>
+  );
+}
 
 /** 任务的小地图（#288）：进了任务就整屏都是它，盖住家的地图和栏；打完、打输或撤出才回家。
  *  没进门时点门（或下面的按钮）选入口；进门后点一格走过去（挨着敌人就停下打），点敌人走到它
@@ -12,7 +47,8 @@ export function SkirmishScreen() {
   const { view, run } = useCtx();
   const on = view.missions?.on;
   const sk = on?.skirmish;
-  if (!on || !sk || view.phase !== 'active') return null;
+  const looking = useLookingHome();
+  if (!on || !sk || view.phase !== 'active' || looking) return null;
   const entered = sk.at !== null;
   const alive = sk.groups.filter((g) => g.alive);
   const dist = (a: number, b: number) => Math.abs((a % sk.w) - (b % sk.w)) + Math.abs(Math.floor(a / sk.w) - Math.floor(b / sk.w));
@@ -35,6 +71,9 @@ export function SkirmishScreen() {
           <strong>{on.name}</strong>
           <span className="small muted">{t('errands.map.steps', { steps: sk.steps })}</span>
         </div>
+        <button className="btn small" onClick={() => setLookingHome(true)}>
+          {t('errands.map.home')}
+        </button>
         <button className="btn small" onClick={() => run({ cmd: 'mission_leave' }, t('errands.map.left'))}>
           {t('errands.map.leave')}
         </button>
