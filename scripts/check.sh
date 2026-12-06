@@ -3,9 +3,11 @@
 # 提交的 web/src/engine/pkg/ 仍用 release 编（在 web/ 下 npm run wasm）。
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
 #   scripts/check.sh          按改动挑（#214、#230）：和 origin/main 的分叉点比，加上没提交的改动，按 scripts/check_plan.mjs
-#                             里的表只跑相关的几步。引擎源码按层挑：改哪一层只跑那一层往上的接口测试（cargo test），
-#                             评估只在游戏性相关的改动（内容数据、评估数据；或 CHECK_GAMEPLAY=1）时跑，巡检只在网页
-#                             读的东西变了时跑；检查脚本自身、自动检查配置和没登记的路径跑整套
+#                             里的表只跑相关的几步。引擎测试按模块挑（#310）：先把全部测试编一遍，再只跑接口测试
+#                             （战斗报告逐字节、分层、评估工具的前 6 小时和教学关轨迹）和改动模块相关的测试；
+#                             评估只在评估工具和评估数据改动时跑简单版（教学关评估），24 小时参考轨迹只在整套和
+#                             本地 CHECK_GAMEPLAY=1 时跑；巡检只在网页读的东西变了时跑；检查脚本自身、自动检查配置
+#                             和没登记的路径跑整套
 #   scripts/check.sh all      整套（每天在 main 上跑一次兜底：scripts/daily.mjs、.github/workflows/daily.yml）
 #   scripts/check.sh web      只查网页（没动引擎和数据时）：类型检查和网页巡检的快检
 #   scripts/check.sh docs     只查文档：链接和格式
@@ -16,6 +18,9 @@ log=$(mktemp)
 fail=0
 mode=${1:-auto}
 base=
+tests_sel=all
+# 这一次检查里引擎测试编过了（按模块挑的测试或抽查前编好的），抽查就不用再看编出来的新不新。
+built_mark=$(mktemp -u)
 case $mode in
   all)
     steps="art pkg whitespace docs fmt tests golden tutorial wasm tsc audit-coverage audit"
@@ -28,6 +33,8 @@ case $mode in
     plan=$(node scripts/check_plan.mjs) || exit 1
     steps=$(sed -n 1p <<<"$plan")
     base=$(sed -n 2p <<<"$plan")
+    tests_sel=$(sed -n 3p <<<"$plan")
+    [ -n "$tests_sel" ] || tests_sel=all
     ;;
   *) echo "不认识的档：$mode（可用：all、web、docs，不写就按改动挑）"; exit 1 ;;
 esac
@@ -67,8 +74,30 @@ if [ -z "$(git status --porcelain -- web/src/engine/pkg)" ]; then pkg_clean=1; f
 cd engine || exit 1
 want fmt && step fmt cargo fmt --check
 # 引擎和评估工具的测试一条命令一起跑（--workspace）：分开按包跑，两边用的依赖选项不一样，
-# 引擎每换一步就要重编一遍。
-want tests && step tests cargo test --profile fast --workspace
+# 引擎每换一步就要重编一遍。按改动挑的（tests_sel 不是 all，#310）：先把全部测试和实验程序编一遍（编不过照样拦），
+# 再只跑挑出来的测试文件（test:）、包（pkg:）和库里改动模块的单元测试（lib:，按测试名前缀过滤）。
+sel_tests() {
+  local targs=() pkgs=() filters=() x
+  for x in $tests_sel; do
+    case $x in
+      test:*) targs+=(--test "${x#test:}") ;;
+      pkg:*) pkgs+=("${x#pkg:}") ;;
+      lib:*) filters+=("${x#lib:}") ;;
+    esac
+  done
+  cargo test --profile fast --workspace --no-run || return
+  touch "$built_mark"
+  if [ ${#targs[@]} -gt 0 ]; then cargo test --profile fast --workspace "${targs[@]}" || return; fi
+  for x in "${pkgs[@]}"; do cargo test --profile fast -p "$x" || return; done
+  if [ ${#filters[@]} -gt 0 ]; then cargo test --profile fast -p idle_engine --lib -- "${filters[@]}" || return; fi
+}
+if want tests; then
+  if [ "$tests_sel" = all ]; then
+    step tests cargo test --profile fast --workspace
+  else
+    step tests sel_tests
+  fi
+fi
 want golden && step golden cargo run --profile fast -p evalkit --example eval -- golden
 want tutorial && step tutorial cargo run --profile fast -p evalkit --example eval -- tutorial --check
 cd ../web || exit 1
@@ -86,8 +115,10 @@ fi
 # 用时封顶：预算是整套参考用时（CHECK_FULL_SECONDS，四核机器上约 450 秒）的一成。每种块有参考用时（spot_ref，#237）：
 # 放不进剩下预算的块不去试，跳到下一块（单场景巡检约 25 秒，一次大多只抽得到一块；随机走查 invariants 约 90 秒，
 # 抽查里不跑）；每块最多给参考用时的两倍（也不超过剩下的），超时的记“没跑完”、不算失败。测试和整套一样带
-# --workspace；引擎没编过、或编出来的比源码旧时不抽测试和教学关评估（时间会全花在编译上）。抽到哪几块由种子定，
-# 失败时用打印的 CHECK_SEED=… 重跑同样的抽法。CHECK_SPOT=0 关掉；手选的 all、web、docs 三档不抽。
+# --workspace；引擎没编过、或编出来的比源码旧时不抽测试和教学关评估（时间会全花在编译上），除非 CHECK_SPOT_BUILD=1
+# （自动检查里设，#310）：那样先编好（不计入预算）再抽。引擎测试按模块挑过的，没挑上的测试文件和库的全部单元测试
+# 也进候选。抽到哪几块由种子定，失败时用打印的 CHECK_SEED=… 重跑同样的抽法。CHECK_SPOT=0 关掉；手选的 all、web、
+# docs 三档不抽。
 if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
   budget=$(( ${CHECK_FULL_SECONDS:-450} / 10 ))
   seed=${CHECK_SEED:-$RANDOM}
@@ -100,15 +131,33 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       -path ../engine/evalkit/target -prune -o -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
     [ -n "$bin" ] && awk -v b="$bin" -v s="${src:-0}" 'BEGIN { exit !(b >= s) }'
   }
-  if ! want tests && command -v cargo >/dev/null; then
-    if fresh ../engine/target/fast/deps 'layers-*'; then
-      for f in ../engine/tests/*.rs; do cands+=("test:$(basename "$f" .rs)"); done
+  if [ "${CHECK_SPOT_BUILD:-0}" = 1 ] && command -v cargo >/dev/null && { [ "$tests_sel" != all ] || ! want tests || ! want tutorial; }; then
+    # 不计入预算：把全部测试和实验程序（含评估工具）编好，抽到哪块都不用再编。
+    t0=$SECONDS
+    if (cd ../engine && cargo test --profile fast --workspace --no-run) >"$log" 2>&1; then
+      touch "$built_mark"
+      echo "抽查：先编好引擎测试和评估工具 ($((SECONDS - t0))s，不计入预算)"
+    else
+      fail=1
+      tail -40 "$log"
+      echo "抽查：编引擎测试失败"
+    fi
+  fi
+  if [ "$tests_sel" != all ] || ! want tests; then
+    if ! command -v cargo >/dev/null; then
+      :
+    elif [ -e "$built_mark" ] || fresh ../engine/target/fast/deps 'layers-*'; then
+      for f in ../engine/tests/*.rs; do
+        c="test:$(basename "$f" .rs)"
+        if ! want tests || [[ " $tests_sel " != *" $c "* ]]; then cands+=("$c"); fi
+      done
+      if ! want tests || [[ " $tests_sel " == *" lib:"* ]]; then cands+=(lib); fi
     else
       echo "抽查：引擎测试没编过或比源码旧，不抽测试"
     fi
   fi
   if ! want tutorial && command -v cargo >/dev/null; then
-    if fresh ../engine/target/fast/examples 'eval-*'; then cands+=(tutorial); else echo "抽查：评估工具没编过或比源码旧，不抽教学关评估"; fi
+    if [ -e "$built_mark" ] || fresh ../engine/target/fast/examples 'eval-*'; then cands+=(tutorial); else echo "抽查：评估工具没编过或比源码旧，不抽教学关评估"; fi
   fi
   if [ -d node_modules ]; then
     want tsc || cands+=(tsc)
@@ -126,6 +175,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       case $1 in
         test:invariants) echo 90 ;;
         test:*) echo 8 ;;
+        lib) echo 20 ;;
         tutorial | tsc) echo 8 ;;
         audit:*) echo 30 ;;
         *) echo 30 ;;
@@ -140,6 +190,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       t0=$SECONDS
       case $c in
         test:*) (cd ../engine && timeout "$left" cargo test --profile fast --workspace --test "${c#test:}") >"$log" 2>&1 ;;
+        lib) (cd ../engine && timeout "$left" cargo test --profile fast -p idle_engine --lib) >"$log" 2>&1 ;;
         tutorial) (cd ../engine && timeout "$left" cargo run --profile fast -p evalkit --example eval -- tutorial --check) >"$log" 2>&1 ;;
         tsc) timeout "$left" npx tsc --noEmit -p . >"$log" 2>&1 ;;
         audit:*) timeout "$left" node audit/run.mjs --scenes "${c#audit:}" --vp phone >"$log" 2>&1 ;;
@@ -161,6 +212,7 @@ fi
 if [ $pkg_clean = 1 ]; then
   (cd .. && git checkout -q -- web/src/engine/pkg && rm -f web/src/engine/pkg/CHECK_BUILD)
 fi
+rm -f "$built_mark"
 echo "跑了：$steps"
 echo ALLDONE
 exit $fail

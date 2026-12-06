@@ -1,6 +1,7 @@
 # 每个合并请求按改动跑相关的检查（scripts/check.sh 的默认档，挑法在 scripts/check_plan.mjs，#214、#230）；
 # main 上的推送也按改动挑（和上一个提交比）。整套每天跑一次（daily.yml、scripts/daily.mjs）。
-# 合并请求带“游戏性”标签时另外挑上评估（CHECK_GAMEPLAY=1）。
+# 评估是本地的事（#310）：自动检查只在评估工具和评估数据改动时跑简单版，“游戏性”标签不再挑上评估。
+# 按改动跳过了检查的，最后从跳过的里面随机抽几小块（抽查）：这里也装上 Rust 和网页依赖、先编好再抽（CHECK_SPOT_BUILD=1）。
 name: check
 on:
   pull_request:
@@ -39,13 +40,12 @@ jobs:
       web: ${{ steps.plan.outputs.web }}
       audit: ${{ steps.plan.outputs.audit }}
       base: ${{ steps.plan.outputs.base }}
+      spot: ${{ steps.plan.outputs.spot }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
       - id: plan
-        env:
-          CHECK_GAMEPLAY: ${{ contains(github.event.pull_request.labels.*.name, '游戏性') && '1' || '' }}
         run: |
           base=$(git rev-parse HEAD^1)
           echo "base=$base" >> "$GITHUB_OUTPUT"
@@ -59,20 +59,20 @@ jobs:
         with:
           fetch-depth: 2
       - uses: dtolnay/rust-toolchain@stable
-        if: needs.plan.outputs.rust
+        if: needs.plan.outputs.rust || needs.plan.outputs.spot
         with:
           targets: wasm32-unknown-unknown
           components: rustfmt
       - uses: Swatinem/rust-cache@v2
-        if: needs.plan.outputs.rust
+        if: needs.plan.outputs.rust || needs.plan.outputs.spot
         with:
           workspaces: engine
       - uses: pnpm/action-setup@v4
-        if: needs.plan.outputs.web
+        if: needs.plan.outputs.web || needs.plan.outputs.spot
         with:
           version: 10
       - uses: actions/setup-node@v4
-        if: needs.plan.outputs.web
+        if: needs.plan.outputs.web || needs.plan.outputs.spot
         with:
           node-version: 22
           cache: pnpm
@@ -83,11 +83,11 @@ jobs:
           v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
           cargo install wasm-bindgen-cli --version "$v" --locked
       - run: pnpm install --frozen-lockfile
-        if: needs.plan.outputs.web
+        if: needs.plan.outputs.web || needs.plan.outputs.spot
         working-directory: web
       - name: scripts/check.sh（不含网页巡检）
         env:
-          CHECK_GAMEPLAY: ${{ contains(github.event.pull_request.labels.*.name, '游戏性') && '1' || '' }}
+          CHECK_SPOT_BUILD: '1'
         run: |
           if [ -n "${{ needs.plan.outputs.base }}" ]; then
             CHECK_NO_AUDIT=1 CHECK_BASE=${{ needs.plan.outputs.base }} scripts/check.sh
