@@ -729,12 +729,7 @@ pub fn tide_on(state: &GameState, prev: Option<TideRun>) -> TideRun {
     let horizon = state.cycle.pace().tide_horizon;
     let (now, revision) = (state.time, state.revision);
     let end = now + horizon;
-    let prev = prev.filter(|p| {
-        p.revision == revision
-            && p.from <= now
-            && p.copy.time <= end
-            && !forecast_capped(state, horizon)
-    });
+    let prev = prev.filter(|p| tide_goes_on(state, p));
     match prev {
         Some(mut p) => {
             p.entries.retain(|e| e.t > now);
@@ -753,6 +748,76 @@ pub fn tide_on(state: &GameState, prev: Option<TideRun>) -> TideRun {
             }
         }
     }
+}
+
+/// A forecast played in pieces (#354): the same copy as [`forecast_run`] is played on a slice of
+/// game time at a time, so a client can spread it over several frames. Playing on in pieces is the
+/// same as playing on in one go (the game itself is played on second by second), as long as the
+/// forecast is not cut by the offline cap ([`forecast_capped`]): the cap only cuts one long jump,
+/// so such a forecast is not started in pieces ([`TideJob::start`] gives `None`).
+pub struct TideJob {
+    copy: GameState,
+    end: i64,
+    entries: Vec<TideEntry>,
+    revision: u64,
+    from: i64,
+}
+
+impl TideJob {
+    /// The forecast of `state` over its horizon, not yet played; `None` when the offline cap would
+    /// cut it (then only [`tide_on`] in one go gives the same table).
+    pub fn start(state: &GameState) -> Option<TideJob> {
+        let horizon = state.cycle.pace().tide_horizon;
+        if forecast_capped(state, horizon) {
+            return None;
+        }
+        let mut copy = state.scratch();
+        copy.tide_log = Some(Vec::new());
+        copy.trace = None;
+        Some(TideJob {
+            end: copy.time + horizon,
+            copy,
+            entries: Vec::new(),
+            revision: state.revision,
+            from: state.time,
+        })
+    }
+
+    /// Whether this forecast still stands for `state`: no command since it started (time passing
+    /// is fine, [`tide_on`] plays the rest on from it).
+    pub fn fits(&self, state: &GameState) -> bool {
+        self.revision == state.revision && self.from <= state.time
+    }
+
+    /// Play on at most `secs` more game seconds; true once the whole horizon is played.
+    pub fn step(&mut self, secs: i64) -> bool {
+        let to = (self.copy.time + secs.max(1)).min(self.end);
+        if to > self.copy.time {
+            let more = extend_run(&mut self.copy, to);
+            self.entries.extend(more);
+        }
+        self.copy.time >= self.end
+    }
+
+    /// The finished forecast, as [`forecast_run`] would have made it at the start; hand it to
+    /// [`tide_on`] to bring it up to the game's time.
+    pub fn finish(self) -> TideRun {
+        TideRun {
+            entries: self.entries,
+            copy: self.copy,
+            revision: self.revision,
+            from: self.from,
+        }
+    }
+}
+
+/// Whether [`tide_on`] with `prev` goes on from it (cheap) rather than forecasting afresh.
+pub fn tide_goes_on(state: &GameState, prev: &TideRun) -> bool {
+    let horizon = state.cycle.pace().tide_horizon;
+    prev.revision == state.revision
+        && prev.from <= state.time
+        && prev.copy.time <= state.time + horizon
+        && !forecast_capped(state, horizon)
 }
 
 /// Whether a forecast `secs` long from `state` is cut short by the fixed map's offline cap

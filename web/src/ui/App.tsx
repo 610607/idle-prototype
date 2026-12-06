@@ -151,6 +151,13 @@ function celebrate(prev: View, next: View) {
     if (!prev.operatives.some((x) => x.id === o.id)) fx.emit({ kind: 'banner', text: t('fx.recruit', { name: o.ref.name }), sub: o.class_ref.name, icon: o.ref.icon ?? '', tone: 'good' });
 }
 
+/** 预测分片（#354）：一帧里最多算这么久，留出画面和输入的时间。 */
+const TIDE_FRAME_MS = 8;
+/** 每片大约算这么久；片数按耗时自调。 */
+const TIDE_PIECE_MS = 4;
+/** 第一片推进的游戏秒数。 */
+const TIDE_SLICE_START = 600;
+
 export function App({ game, onRestart }: { game: Game; onRestart: () => void }) {
   const [view, setView] = useState<View>(() => game.view());
   const [now, setNow] = useState(() => game.now());
@@ -172,8 +179,47 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   const viewRef = useRef(view);
   const workRef = useRef<HTMLDivElement>(null);
 
+  // 敌袭预测分几帧算（#354）：命令之后先用上一张预测画出来，新的在帧与帧之间算完再补一张视图。
+  const tideTimer = useRef<number | null>(null);
+  const tideFrame = useRef<number | null>(null);
+  const tideSecs = useRef(TIDE_SLICE_START);
+  const refreshRef = useRef<() => void>(() => {});
+  const pumpTide = useCallback(() => {
+    if (tideTimer.current !== null) return;
+    const slice = () => {
+      tideTimer.current = null;
+      const start = performance.now();
+      let done = false;
+      while (!done && performance.now() - start < TIDE_FRAME_MS) {
+        const s = performance.now();
+        done = game.tideWork(tideSecs.current);
+        const ms = performance.now() - s;
+        // 每片的游戏秒数按上一片的耗时调，让一片大约花 TIDE_PIECE_MS。
+        if (ms > 0.5) tideSecs.current = Math.max(60, Math.min(43200, Math.round((tideSecs.current * TIDE_PIECE_MS) / ms)));
+      }
+      if (done) refreshRef.current();
+      else tideTimer.current = window.setTimeout(slice, 0);
+    };
+    // 第一片等这一帧画出来再算：按下的结果先上屏。
+    if (tideFrame.current !== null) return;
+    tideFrame.current = window.requestAnimationFrame(() => {
+      tideFrame.current = null;
+      tideTimer.current = window.setTimeout(slice, 0);
+    });
+  }, [game]);
+  useEffect(
+    () => () => {
+      if (tideTimer.current !== null) window.clearTimeout(tideTimer.current);
+      if (tideFrame.current !== null) window.cancelAnimationFrame(tideFrame.current);
+      tideFrame.current = null;
+      tideTimer.current = null;
+    },
+    [game],
+  );
+
   const refresh = useCallback(() => {
-    const next = game.view();
+    const next = game.viewQuick();
+    if (next.tide_pending) pumpTide();
     // Another game loaded in place (a scene, an imported save): its recruits and unlocks are not news.
     if (sameGame(viewRef.current, next)) celebrate(viewRef.current, next);
     else {
@@ -183,7 +229,8 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
     viewRef.current = next;
     setView(next);
     lastRefresh.current = Date.now();
-  }, [game]);
+  }, [game, pumpTide]);
+  refreshRef.current = refresh;
 
   // Clock: advance the engine every second; rebuild the view when something happened, or at the
   // map's redraw interval; save at its save interval.
@@ -235,15 +282,27 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
   // Another game, a new cycle or a new map: last round's notices do not stay on the new screen.
   useEffect(() => clearNotices(), [gameOf(view), view.phase, view.cycle]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 按下先画反馈、结果后到（#356）：命令当场执行（调用方要它的成败），按下引起的变化（关面板、
+  // 提示条）当帧画出来；新视图等这一帧画完再取，取视图和整页重画不压住按下的反馈。
+  const soonFrame = useRef<number | null>(null);
+  const refreshSoon = useCallback(() => {
+    if (soonFrame.current !== null) return;
+    soonFrame.current = window.requestAnimationFrame(() => {
+      soonFrame.current = window.setTimeout(() => {
+        soonFrame.current = null;
+        refresh();
+      }, 0);
+    });
+  }, [refresh]);
   const run = useCallback(
     (cmd: Command, okText?: string) => {
       const ack = game.command(cmd);
-      if (!ack.ok) toast(ack.error ?? t('app.cannot'), true);
-      else if (okText) toast(okText);
-      refresh();
+      if (!ack.ok) notify({ kind: 'toast', text: ack.error ?? t('app.cannot'), icon: 'warn', tone: 'error' });
+      else if (okText) notify({ kind: 'toast', text: okText, icon: 'check', tone: 'ok' });
+      refreshSoon();
       return ack.ok;
     },
-    [game, refresh, toast],
+    [game, refreshSoon],
   );
 
   const selectTile = useCallback((i: number | null) => {
