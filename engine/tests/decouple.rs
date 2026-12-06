@@ -23,8 +23,9 @@ const GROUPS: &[(&str, &[&str])] = &[
         "局面",
         // `carry`：一个实体实际带着什么（沿容器链现算），容器收不收东西（`query::takes`）要读它。
         // `ledger`：资源余额的账本（#275），只在这里读写余额。
+        // `worlds`：家之外的另一张大地图，换进来推进（#257）。
         &[
-            "state", "query", "carry", "pace", "intent", "wiring", "ledger",
+            "state", "query", "carry", "pace", "intent", "wiring", "ledger", "worlds",
         ],
     ),
     // 这个游戏的规则件，不认识任何“系统”：属性、战斗、队员、价格、难度、领地查询、计分、地图生成、

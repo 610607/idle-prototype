@@ -47,6 +47,7 @@ pub mod unit;
 pub mod unlocks;
 pub mod wiring;
 pub mod world;
+pub mod worlds;
 pub mod zoning;
 
 /// Game version fingerprint (docs/eval-interface.md, manifest `build`): content, balance patch and
