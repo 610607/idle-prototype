@@ -52,10 +52,11 @@
     { "id": "district", "gates": ["district"], "when": "never" },
     { "id": "customize", "gates": ["customize"], "when": "never" },
     { "id": "priority", "gates": ["priority"], "when": "never" },
+    { "id": "lamp", "gates": [], "facilities": ["streetlamp"], "when": "never" },
     {
       "id": "garrison",
       "gates": ["garrison"],
-      "facilities": ["outpost", "barricade", "watchtower", "streetlamp", "grounding_grid"],
+      "facilities": ["outpost", "barricade", "watchtower", "grounding_grid"],
       "when": "never"
     },
     { "id": "counter", "gates": ["counter"], "when": "never" },
@@ -77,6 +78,17 @@
         "hire": { "read": "owned", "tile": "F8", "at_least": 1 },
         "healing": { "read": "owned_former", "id": "clinic", "at_least": 1 },
         "med_line": { "all": [{ "count": "healed", "at_least": 2 }, { "read": "won", "tile": "K8", "at_least": 1 }] },
+        "research": { "read": "owned_former", "id": "archive", "at_least": 1 }
+      },
+      "departments": {
+        "dispatch_office": { "count": "dispatched", "at_least": 3 },
+        "research_office": { "read": "research_draws", "at_least": 2 }
+      }
+    },
+    "hearth": {
+      "open": ["dispatch", "claim", "build", "lamp", "hire", "pause", "mailbox"],
+      "when": {
+        "healing": { "read": "owned_former", "id": "clinic", "at_least": 1 },
         "research": { "read": "owned_former", "id": "archive", "at_least": 1 }
       },
       "departments": {
