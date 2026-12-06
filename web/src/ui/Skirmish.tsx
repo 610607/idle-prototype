@@ -1,13 +1,13 @@
-import { useFigure } from '../art/figures';
 import { t } from '../i18n';
 import { useCtx } from './common';
-import { ClassPortrait, classBust, enemyBust } from './Portrait';
+import { ClassPortrait } from './Portrait';
+import { SkirmishBoard } from './SkirmishBoard';
 import { RefChip } from './Term';
 
 /** 任务的小地图（#288）：进了任务就整屏都是它，盖住家的地图和栏；打完、打输或撤出才回家。
  *  没进门时点门（或下面的按钮）选入口；进门后点一格走过去（挨着敌人就停下打），点敌人走到它
- *  旁边。全队一起走，画成领头的人（出门的职业服装）；敌人一组画一个，数字是组号，淡色是还在的
- *  组的警戒范围。下面是每组的“走过去”、队员的伤，最底下自动打完。 */
+ *  旁边。棋盘画成斜视角（SkirmishBoard.tsx）：全队画成领头的人（出门的职业服装）；敌人一组画一个，
+ *  数字是组号，淡黄是还在的组的警戒范围。下面是每组的“走过去”、队员的伤，最底下自动打完。 */
 export function SkirmishScreen() {
   const { view, run } = useCtx();
   const on = view.missions?.on;
@@ -28,7 +28,6 @@ export function SkirmishScreen() {
     const to = g ? g.approach?.cell : c;
     if (to !== undefined && to !== sk.at && sk.ground[to] !== 'wall') run({ cmd: 'mission_walk', cell: to });
   };
-  const leader = sk.party.find((p) => !p.down) ?? sk.party[0];
   return (
     <div className="skirmish-screen" role="dialog" aria-modal="true" aria-label={on.name}>
       <div className="skirmish-head row" style={{ gap: 8 }}>
@@ -42,29 +41,7 @@ export function SkirmishScreen() {
       </div>
       <div className="skirmish-body stack" style={{ gap: 10 }}>
         <span className="small">{entered ? t('errands.map.hint_walk') : t('errands.map.hint_enter')}</span>
-        <div
-          className="skirmish-map"
-          style={{ gridTemplateColumns: `repeat(${sk.w}, 1fr)`, width: `min(100%, ${sk.w * 56}px, calc((100dvh - 360px) * ${sk.w / sk.h}))` }}
-        >
-          {sk.ground.map((g, c) => {
-            const grp = sk.groups.findIndex((x) => x.alive && x.cell === c);
-            const here = sk.at === c;
-            const door = !entered && g === 'entrance';
-            const go = entered && g !== 'wall' && !here;
-            const cls = ['sk-cell', 'sk-' + g, watched(c) && g !== 'wall' ? 'sk-watched' : '', target.has(c) ? 'sk-target' : '', door ? 'sk-door' : ''].join(' ');
-            return (
-              <button key={c} className={cls} disabled={!(door || go || grp >= 0)} onClick={() => click(c)} aria-label={grp >= 0 ? t('errands.map.group', { n: grp + 1 }) : undefined}>
-                {here && leader ? <Token id={classBust(leader.class, true)} /> : null}
-                {grp >= 0 ? (
-                  <>
-                    <Token id={enemyBust(sk.groups[grp]!.foes[0]?.id ?? '')} />
-                    <span className="sk-num">{grp + 1}</span>
-                  </>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <SkirmishBoard sk={sk} onCell={click} watched={watched} target={target} canTap={(c) => (!entered ? sk.ground[c] === 'entrance' : sk.ground[c] !== 'wall' && c !== sk.at)} />
         {sk.last_fight ? (
           <span className="small muted">
             {t(sk.last_fight.won ? 'errands.map.fight_won' : 'errands.map.fight_lost', { at: sk.last_fight.label, n: sk.last_fight.groups })}
@@ -122,10 +99,4 @@ export function SkirmishScreen() {
       </div>
     </div>
   );
-}
-
-/** 小地图格子里的一张棋子图（还没算好时空着）。 */
-function Token({ id }: { id: string | undefined }) {
-  const url = useFigure(id);
-  return url ? <img className="sk-token" src={url} alt="" /> : null;
 }

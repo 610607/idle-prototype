@@ -1563,7 +1563,7 @@ b, strong { font-weight: 900; }
   .op-avatar, .op-card-art, .op-hero-art, .niche-art, .chip-ico, .chip.rx-chip, .chip.tag, .chip.good, .chip.bad, .chip.warn, .chip.rift,
   button.chip.good, button.chip[aria-pressed='true'], .p9-seal, .btn.primary, .btn.danger, .btn.break, .btn.selected, .bar-go:not(.alt),
   .tab[aria-selected='true'], .op-tabs button[aria-selected='true'], .todo.go, .seg button[aria-pressed='true'], .badge:not(.ink):not(.hazard),
-  .route-seal, .plan-boost, .plan-pin, .page-head > .icon, .op-card-class, .debug-badge, .coord-mark, .coord-arrow, .matter-pin, .skirmish-map) {
+  .route-seal, .plan-boost, .plan-pin, .page-head > .icon, .op-card-class, .debug-badge, .coord-mark, .coord-arrow, .matter-pin, .skirmish-board) {
   --surface: stone;
   --bg: #13110f; --bg-2: #0e0c0a; --panel: #1e1b17; --panel-2: #26221c; --panel-3: #322c24; --panel-hi: #3d362c; --panel-hi-2: #4a4236;
   --plate-head: #221e19; --sunk: #0b0910; --line: #3a3028; --line-2: #594b34; --cell-off: #26211b;
@@ -2261,17 +2261,12 @@ button.row.clickable:hover { background: var(--panel-3); }
 .skirmish-screen { position: fixed; inset: 0; z-index: var(--z-screen); background: var(--bg); display: flex; flex-direction: column; }
 .skirmish-head { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
 .skirmish-body { flex: 1; overflow-y: auto; padding: 12px 14px; width: 100%; max-width: 720px; margin: 0 auto; align-items: stretch; }
-.skirmish-body > .skirmish-map { align-self: center; }
+.skirmish-body > .skirmish-board { align-self: center; }
 .skirmish-foot { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 1px solid var(--line-2); display: flex; justify-content: center; }
 .skirmish-foot > .btn { width: min(100%, 420px); }
-.skirmish-map { display: grid; gap: 1px; background: var(--map-barrier-lo); border: 1px solid var(--line); }
-.sk-cell { position: relative; aspect-ratio: 1; padding: 0; border: 0; background: var(--map-ground); display: grid; place-items: center; overflow: hidden; cursor: pointer; }
-.sk-cell:disabled { cursor: default; }
-.sk-cell.sk-wall { background: var(--map-barrier-hi); box-shadow: inset 0 -5px 0 var(--map-barrier); }
-.sk-cell.sk-entrance { background: var(--map-chunk); outline: 1px dashed var(--hazard); outline-offset: -4px; }
-.sk-cell.sk-watched { background: color-mix(in srgb, var(--hazard) 22%, var(--map-ground)); }
-.sk-cell.sk-target { box-shadow: inset 0 0 0 2px var(--hazard); }
-.sk-cell.sk-door { box-shadow: inset 0 0 0 2px var(--hazard-edge, var(--hazard)); }
-.sk-cell:not(:disabled):hover { filter: brightness(1.25); }
-.sk-token { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
-.sk-num { position: absolute; right: 1px; bottom: 0; font-size: 10px; line-height: 1; padding: 1px 2px; background: var(--bad-dk); color: var(--ink); pointer-events: none; }
+/* 斜视角棋盘（SkirmishBoard.tsx）：一个地图像素按整数倍放大，画在暗色地面上；高度让出头尾和下面的按钮 */
+.skirmish-board {
+  display: block; width: 100%; max-height: calc(100dvh - 380px); min-height: 180px; background: var(--map-bg); border: 1px solid var(--line);
+  image-rendering: pixelated; cursor: pointer; touch-action: manipulation;
+}
+.sk-badge { font: 700 10px var(--font-num); fill: var(--ink); paint-order: stroke; stroke: var(--hard); stroke-width: 2px; pointer-events: none; }
