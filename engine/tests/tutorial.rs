@@ -431,7 +431,17 @@ fn the_tutorial_opens_systems_as_chapter_one_goes() {
     let mut e = tutorial(0);
     let v = e.view();
     let open: Vec<System> = System::ALL.into_iter().filter(|s| v.shows(*s)).collect();
-    assert_eq!(open, vec![System::Dispatch, System::Claim]);
+    // 暂停和信箱（#257）也开着：教学关里不会有信箱，恢复只在暂停时出现，所以画面和录下的
+    // 轨迹不变；旧教学关要弃用（#287），家地图教学再按自己的排法藏起来。
+    assert_eq!(
+        open,
+        vec![
+            System::Dispatch,
+            System::Claim,
+            System::Pause,
+            System::Mailbox
+        ]
+    );
     let next: Vec<(&str, i32, i32)> = v
         .next
         .iter()

@@ -34,6 +34,7 @@
   "storage_cap": { "scrap": 800, "parts": 200, "intel": 500, "crystal": 150, "medicine": 200 },
   "patrol_loot": { "scrap": 1 },
   "deploy_step_secs": 120,
+  "small_map_step_secs": 30,
   "lap_preview": 3,
   "lap_med_warn": 6,
   "tile_danger_bp": [10000, 10000],

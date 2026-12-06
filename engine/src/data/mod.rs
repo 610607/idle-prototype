@@ -1182,6 +1182,8 @@ pub struct Balance {
     /// 暗轨调防: seconds per step from headquarters a squad takes, once, to take up a route based
     /// on ground of ours that is cut off from headquarters (`routes::outpost`).
     pub deploy_step_secs: i64,
+    /// 小地图走一步，它所在的大地图过几秒（时间模型，#273 已定：30 秒）。
+    pub small_map_step_secs: i64,
     /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
     pub lap_preview: u32,
     /// 整圈耗药超标: a standing route whose medicine use runs the stock above the 用药线's reserve

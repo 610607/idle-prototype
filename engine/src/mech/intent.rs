@@ -235,6 +235,14 @@ pub enum Command {
     /// Leave a fixed map whose chapter is over (`MapDef::ending`) and choose a random map for
     /// the formal run (`ChooseMap`); founded departments are in place there for free.
     LeaveMap,
+    /// 暂停这张图（时间模型，#273）：图内时间不动，到点的事等恢复后再发生。
+    Pause,
+    /// 恢复这张图。
+    Resume,
+    /// 点收信箱里的一件（#260）：人回花名册，东西进仓库，资源进账本。
+    ClaimParcel {
+        parcel: u32,
+    },
 }
 
 impl Command {
@@ -250,6 +258,8 @@ impl Command {
     pub fn system(&self) -> Option<System> {
         match self {
             Command::ChooseMap { .. } => None,
+            Command::Pause | Command::Resume => Some(System::Pause),
+            Command::ClaimParcel { .. } => Some(System::Mailbox),
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the
             // hard fight (docs/unlocks.md). Calling a squad home is always possible.
             Command::Sortie { repeat: false, .. } | Command::Recall { .. } => {

@@ -1800,6 +1800,12 @@ pub struct View {
     #[serde(skip_serializing_if = "Gated::closed")]
     pub threat: Gated<crate::mech::pressure::Reading>,
     pub self_sufficient: bool,
+    /// 这张图在运行、暂停还是逐步（`mech::errand`）；运行时不写。
+    #[serde(skip_serializing_if = "MapMode::is_running")]
+    pub mode: MapMode,
+    /// 家的信箱（#260）：带回来、等点收的东西；空的不写。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mailbox: Vec<ParcelView>,
     pub border_count: usize,
     pub tiles: Vec<TileView>,
     pub districts: Vec<DistrictView>,
@@ -2099,6 +2105,42 @@ pub fn next_view(state: &GameState) -> Vec<NextView> {
                 have: n.have,
                 need: n.need,
             })
+        })
+        .collect()
+}
+
+/// 信箱里的一件（#260）：谁、什么东西、多少资源，点收才入账。
+#[derive(Clone, Debug, Serialize)]
+pub struct ParcelView {
+    pub id: u32,
+    pub at: i64,
+    /// 回来的人（名字，按出发时的顺序）。
+    pub people: Vec<String>,
+    /// 带回的东西。
+    pub items: Vec<Ref>,
+    pub resources: Resources,
+}
+
+fn mailbox_view(state: &GameState) -> Vec<ParcelView> {
+    let cy = &state.cycle;
+    state
+        .mailbox
+        .iter()
+        .map(|p| {
+            let (ops, things) = cy.aside(p.holds, &p.people);
+            let people = ops
+                .iter()
+                .filter_map(|o| o.state.persona.as_ref())
+                .map(|x| x.name.render())
+                .collect();
+            let items = things.iter().filter_map(|d| refs::of_def(d)).collect();
+            ParcelView {
+                id: p.id,
+                at: p.at,
+                people,
+                items,
+                resources: p.resources.clone(),
+            }
         })
         .collect()
 }
@@ -2678,6 +2720,8 @@ pub fn build(
                 crate::mech::pressure::reading(state)
             }),
             self_sufficient: false,
+            mode: cy.mode,
+            mailbox: mailbox_view(state),
             border_count: 0,
             tiles: vec![],
             districts: vec![],
@@ -3434,6 +3478,8 @@ pub fn build(
             crate::mech::pressure::reading(state)
         }),
         self_sufficient: sim::self_sufficient(state),
+        mode: cy.mode,
+        mailbox: mailbox_view(state),
         border_count: border.len(),
         tiles,
         districts,

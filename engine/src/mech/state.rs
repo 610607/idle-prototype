@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 47: an entity that marched away from a building slot remembers it (`State::home`).
 /// 48: tiles stand in their district's container (or the map's); owned is a plot mark.
 /// 49: fog is a plot mark (`Tile::revealed` is gone).
-pub const SAVE_VERSION: u32 = 55;
+pub const SAVE_VERSION: u32 = 56;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1003,6 +1003,61 @@ pub struct Cycle {
     /// random maps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script: Option<Script>,
+    /// 这张图在运行、暂停还是逐步（时间模型，#273；`mech::errand`）。
+    #[serde(default, skip_serializing_if = "MapMode::is_running")]
+    pub mode: MapMode,
+    /// 从这张图出发、正在进行的小地图（任务，#257 骨架第 2 步）：一次只一个。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub errand: Option<Errand>,
+}
+
+/// 一张大地图的推进状态（时间模型原型，#273 已定）：运行时图内时间跟着墙钟走；暂停时不动；
+/// 逐步时（玩家在这张图的小地图里）只随小地图的步数走，每步 `balance.small_map_step_secs`。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MapMode {
+    #[default]
+    Running,
+    Paused,
+    Stepping,
+}
+
+impl MapMode {
+    pub fn is_running(&self) -> bool {
+        *self == MapMode::Running
+    }
+}
+
+/// 一次正在进行的任务（一张小地图，`mech::errand`）。出发的人和随身物品在 `holds` 这个容器里，
+/// 不在花名册、仓库里：人只有一份，这段时间不在家。小地图本身的局面由小地图战斗（#288）放。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Errand {
+    /// 放出发的人和东西的容器（`query::role::ASIDE`）；结束时原样成为信箱里那一件。
+    pub holds: ContainerId,
+    /// 出发的人，按出发时的花名册顺序。
+    pub party: Vec<EntityId>,
+    /// 出发时这张图的图内时刻。
+    pub left_at: i64,
+    /// 走了几步。
+    pub steps: u32,
+    /// 出发前这张图在运行还是暂停（结束后回到它）。
+    pub was: MapMode,
+}
+
+/// 信箱里的一件（#260）：从任务（以后还有远征）带回来的人、东西和资源，玩家点收才入账。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Parcel {
+    pub id: u32,
+    /// 落进信箱的时刻（墙钟）。
+    pub at: i64,
+    /// 人和东西在这个容器里（`query::role::ASIDE`）。
+    pub holds: ContainerId,
+    /// 出发的人，按出发时的顺序（点收时按这个顺序回花名册）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub people: Vec<EntityId>,
+    /// 带回的资源（点收时进账本）。
+    #[serde(default)]
+    pub resources: Resources,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1223,6 +1278,9 @@ pub struct GameState {
     /// `time`、`rng`、`cycle`、`events` 这一份。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub away: Option<Box<crate::mech::worlds::World>>,
+    /// 家的信箱（#260）：任务、远征带回来的东西，点收才入账。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mailbox: Vec<Parcel>,
 }
 
 /// One measured outcome (see `GameState::trace`).
@@ -1337,6 +1395,7 @@ impl GameState {
             trace: self.trace.as_ref().map(|_| Vec::new()),
             // 试算只看家这张图：另一张图不跟着推进，也不用复制。
             away: None,
+            mailbox: self.mailbox.clone(),
         }
     }
 

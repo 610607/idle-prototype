@@ -11,6 +11,7 @@ pub mod debug;
 pub mod defense;
 pub mod doctrine;
 pub mod economy;
+pub mod errand;
 pub mod field;
 pub mod impact;
 pub mod intent;

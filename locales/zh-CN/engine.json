@@ -593,5 +593,14 @@
   "glossary.tile.with_district": "{name}里叠到 {n} 层",
   "glossary.tile.with_pass": "小队路过时",
   "glossary.tile.with_defend": "来潮打到这一格或相邻的边界格时",
-  "glossary.tile.row": "{name}（{with}）→ {effects}"
+  "glossary.tile.row": "{name}（{with}）→ {effects}",
+  "err.map_paused": "这张图已经暂停了",
+  "err.map_running": "这张图没有暂停",
+  "err.map_stepping": "队伍在小地图里，这张图只随步数走",
+  "err.errand_busy": "已经有一个任务在进行",
+  "err.errand_nobody": "至少要派一个人",
+  "err.errand_not_idle": "只能派在家闲着的人",
+  "err.errand_no_item": "只能带仓库里的东西",
+  "err.errand_none": "没有正在进行的任务",
+  "err.parcel_none": "信箱里没有这一件"
 }
