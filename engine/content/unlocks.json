@@ -52,7 +52,7 @@
     { "id": "district", "gates": ["district"], "when": "never" },
     { "id": "customize", "gates": ["customize"], "when": "never" },
     { "id": "priority", "gates": ["priority"], "when": "never" },
-    { "id": "lamp", "gates": [], "facilities": ["streetlamp"], "when": "never" },
+    { "id": "lamp", "gates": ["build"], "facilities": ["streetlamp"], "when": "never" },
     {
       "id": "garrison",
       "gates": ["garrison"],
@@ -86,7 +86,7 @@
       }
     },
     "hearth": {
-      "open": ["dispatch", "claim", "build", "lamp", "hire", "pause", "mailbox"],
+      "open": ["dispatch", "claim", "hire", "pause", "mailbox"],
       "when": {
         "healing": { "read": "owned_former", "id": "clinic", "at_least": 1 },
         "research": { "read": "owned_former", "id": "archive", "at_least": 1 }

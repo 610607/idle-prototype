@@ -61,5 +61,19 @@
       { "at": [8, 2], "foes": ["lamp_ghoul", "grey_hound"], "alert": 1 },
       { "at": [2, 5], "foes": ["lamp_ghoul"], "alert": 1 }
     ]
+  },
+  {
+    "id": "captive",
+    "rows": [
+      "###########",
+      "E..........",
+      "...........",
+      "###########"
+    ],
+    "groups": [
+      { "at": [3, 1], "foes": ["grey_hound", "ink_etcher"], "alert": 1 },
+      { "at": [6, 2], "foes": ["grey_hound", "ink_etcher"], "alert": 1 },
+      { "at": [9, 1], "foes": ["grey_hound", "lamp_ghoul"], "alert": 1 }
+    ]
   }
 ]
