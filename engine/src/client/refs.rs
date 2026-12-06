@@ -246,6 +246,10 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
             c.maps.iter().find(|m| m.id == id)?;
             Ref::bare(kind, id, l10n_name(kind, id), "map".to_string())
         }
+        RefKind::Mission => {
+            let x = c.mission(id)?;
+            Ref::bare(kind, id, x.name.clone(), "route".to_string())
+        }
         RefKind::Rift => {
             let x = c.rift_kind(id)?;
             Ref::bare(kind, id, x.name.clone(), x.icon.clone())

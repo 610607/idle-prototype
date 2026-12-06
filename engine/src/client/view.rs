@@ -2197,6 +2197,141 @@ pub struct MissionOnView {
     pub steps: u32,
     /// 出门的人（名字）。
     pub people: Vec<String>,
+    /// 任务的小地图（#288，任务写了小地图时）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skirmish: Option<SkirmishView>,
+}
+
+/// 任务的小地图：格子、小队站在哪、还在的敌人组、能走向哪、队员的伤。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishView {
+    pub w: i32,
+    pub h: i32,
+    /// 每一格的地面，按行：`floor`、`wall`、`entrance`。
+    pub ground: Vec<&'static str>,
+    /// 小队站的格子；还没进门是 `None`。
+    pub at: Option<u16>,
+    pub steps: u32,
+    /// 入口（按 `MissionEnter` 的编号）。
+    pub entrances: Vec<SkirmishCell>,
+    pub groups: Vec<SkirmishGroupView>,
+    pub party: Vec<SkirmishMember>,
+    /// 上一仗：在哪一格、第几步、接上了几组、赢没赢。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_fight: Option<SkirmishFight>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishCell {
+    pub cell: u16,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishGroupView {
+    pub cell: u16,
+    pub label: String,
+    pub alive: bool,
+    pub alert: i32,
+    pub foes: Vec<refs::Ref>,
+    /// 走向它：挨着它的那一格和要走几步（打掉了、没进门或走不到时没有）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approach: Option<SkirmishStep>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishStep {
+    pub cell: u16,
+    pub label: String,
+    pub steps: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishMember {
+    pub name: String,
+    /// 职阶 id（网页按它画出门的职业服装胸像）。
+    pub class: String,
+    pub hp: i32,
+    pub max: i32,
+    pub down: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishFight {
+    pub label: String,
+    pub step: u32,
+    pub groups: usize,
+    pub won: bool,
+}
+
+fn skirmish_view(state: &GameState, sk: &crate::mech::skirmish::Skirmish) -> Option<SkirmishView> {
+    use crate::data::skirmish::Ground;
+    let map = sk.def()?;
+    let g = map.grid();
+    let cell = |c: u16| SkirmishCell {
+        cell: c,
+        label: g.label(c),
+    };
+    let groups = map
+        .groups
+        .iter()
+        .enumerate()
+        .filter_map(|(k, grp)| {
+            let c = map.cell(k)?;
+            Some(SkirmishGroupView {
+                cell: c,
+                label: g.label(c),
+                alive: sk.alive[k],
+                alert: grp.alert,
+                foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
+                approach: crate::mech::skirmish::approach(map, sk, k).map(|(c, n)| SkirmishStep {
+                    cell: c,
+                    label: g.label(c),
+                    steps: n,
+                }),
+            })
+        })
+        .collect();
+    let holds = state.cycle.errand.as_ref()?.holds;
+    let (ops, _) = state.cycle.aside(holds, &sk.party);
+    let party = ops
+        .into_iter()
+        .filter_map(|o| {
+            let name = o.state.persona.as_ref()?.name.render();
+            let max = crate::mech::medic::max_hp(state, o);
+            let h = sk.hurt.iter().find(|(i, _)| *i == o.id.0).map(|(_, h)| h);
+            let (damage, down) = h.map(|h| (h.damage, h.down)).unwrap_or_default();
+            Some(SkirmishMember {
+                name,
+                class: o.class().to_string(),
+                hp: if down { 0 } else { (max - damage).max(0) },
+                max,
+                down,
+            })
+        })
+        .collect();
+    Some(SkirmishView {
+        w: g.w,
+        h: g.h,
+        ground: (0..g.tiles() as u16)
+            .map(|i| match map.ground(i) {
+                Ground::Floor => "floor",
+                Ground::Wall => "wall",
+                Ground::Entrance => "entrance",
+            })
+            .collect(),
+        at: sk.at,
+        steps: sk.steps,
+        entrances: map.entrances().into_iter().map(cell).collect(),
+        groups,
+        party,
+        last_fight: sk.fights.last().map(|f| SkirmishFight {
+            label: g.label(f.at),
+            step: f.step,
+            groups: f.groups.len(),
+            won: f.outcome == crate::mech::battle::report::Outcome::Victory,
+        }),
+    })
 }
 
 fn mission_view(m: &crate::data::missions::MissionDef) -> MissionView {
@@ -2232,6 +2367,8 @@ fn missions_view(state: &GameState) -> MissionsView {
                 .filter_map(|o| o.state.persona.as_ref())
                 .map(|x| x.name.render())
                 .collect(),
+            skirmish: crate::mech::missions::skirmish(state)
+                .and_then(|sk| skirmish_view(state, sk)),
         }
     });
     MissionsView {

@@ -84,9 +84,11 @@ function MissionBoard() {
           <div className="card striped stack" style={{ gap: 6 }}>
             <strong>{t('errands.on.title', { name: m.on.name })}</strong>
             <span className="small muted">{t('errands.on.people', { names: m.on.people.join(t('common.list_sep')), steps: m.on.steps })}</span>
-            <button className="btn primary" onClick={() => run({ cmd: 'mission_fight' })}>
-              {t('errands.on.fight')}
-            </button>
+            {m.on.skirmish ? null : (
+              <button className="btn primary" onClick={() => run({ cmd: 'mission_fight' })}>
+                {t('errands.on.fight')}
+              </button>
+            )}
           </div>
         ) : null}
         {m.board.map((x) => (

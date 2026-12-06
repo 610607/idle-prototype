@@ -61,6 +61,8 @@ pub enum RefKind {
     Unlock,
     /// 固定地图。
     Map,
+    /// 任务板上的任务（#259）。
+    Mission,
     /// 裂隙的一种。
     Rift,
     /// 界面上反复出现的用语（告急、来潮……）。
@@ -84,7 +86,7 @@ pub enum Open {
 }
 
 impl RefKind {
-    pub const ALL: [RefKind; 30] = [
+    pub const ALL: [RefKind; 31] = [
         RefKind::Tag,
         RefKind::Reaction,
         RefKind::Facility,
@@ -111,6 +113,7 @@ impl RefKind {
         RefKind::Department,
         RefKind::Unlock,
         RefKind::Map,
+        RefKind::Mission,
         RefKind::Rift,
         RefKind::Word,
         RefKind::At,
@@ -145,6 +148,7 @@ impl RefKind {
             RefKind::Department => "department",
             RefKind::Unlock => "unlock",
             RefKind::Map => "map",
+            RefKind::Mission => "mission",
             RefKind::Rift => "rift",
             RefKind::Word => "word",
             RefKind::At => "at",
@@ -179,6 +183,7 @@ impl RefKind {
             | RefKind::Armory
             | RefKind::Modifier
             | RefKind::Department
+            | RefKind::Mission
             | RefKind::Unlock
             | RefKind::Map
             | RefKind::Rift

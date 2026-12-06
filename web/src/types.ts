@@ -18,7 +18,7 @@ export type RefKind =
   | 'tag' | 'reaction' | 'facility' | 'kin' | 'enemy' | 'doctrine' | 'res'
   | 'op' | 'candidate' | 'squad' | 'district' | 'tile'
   | 'equip' | 'trait' | 'skill' | 'class' | 'profession' | 'policy' | 'special' | 'rule' | 'task'
-  | 'armory' | 'modifier' | 'department' | 'unlock' | 'map' | 'rift'
+  | 'armory' | 'modifier' | 'department' | 'unlock' | 'map' | 'mission' | 'rift'
   | 'word' | 'at' | 'family';
 
 /** 点了以后做什么：弹词条卡 / 跳到它自己的面板 / 镜头飞到那一格。 */
@@ -1582,13 +1582,37 @@ export type Command =
   | { cmd: 'claim_parcel'; parcel: number }
   /** 从任务板出发（#259）：闲着的人、仓库里装备的实体编号。 */
   | { cmd: 'start_mission'; mission: string; people: number[]; items: number[] }
-  /** 打正在做的任务（整趟）。 */
-  | { cmd: 'mission_fight' };
+  /** 自动打完正在做的任务（有小地图就一路走向最近的一组）。 */
+  | { cmd: 'mission_fight' }
+  /** 任务的小地图（#288）：从第几个入口进门、走到一格、撤出。 */
+  | { cmd: 'mission_enter'; entrance: number }
+  | { cmd: 'mission_walk'; cell: number }
+  | { cmd: 'mission_leave' };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
   board: MissionView[];
-  on?: { id: string; name: string; steps: number; people: string[] };
+  on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView };
+}
+
+/** 任务的小地图（#288，引擎 `SkirmishView`）：格子按行，小队站的格子，敌人组，队员的伤。 */
+export interface SkirmishView {
+  w: number;
+  h: number;
+  ground: ('floor' | 'wall' | 'entrance')[];
+  at: number | null;
+  steps: number;
+  entrances: { cell: number; label: string }[];
+  groups: {
+    cell: number;
+    label: string;
+    alive: boolean;
+    alert: number;
+    foes: Ref[];
+    approach?: { cell: number; label: string; steps: number };
+  }[];
+  party: { name: string; class: string; hp: number; max: number; down: boolean }[];
+  last_fight?: { label: string; step: number; groups: number; won: boolean };
 }
 
 /** 任务板上的一个任务（引擎 `MissionView`）。 */
