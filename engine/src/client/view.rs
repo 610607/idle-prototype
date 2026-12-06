@@ -2112,8 +2112,6 @@ pub struct MissionsView {
     /// 正在做的任务：哪一个、走了几步。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<MissionOnView>,
-    /// 做一瓶血瓶花多少药品（`Command::Brew`，`balance.potion_medicine`）。
-    pub brew_cost: i64,
     /// 家地图上现在能进去清剿的格子（#288）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sweeps: Vec<SweepView>,
@@ -2138,6 +2136,7 @@ pub struct MissionView {
     pub steps: u32,
     pub secs: i64,
     /// 有小地图（能带血瓶进去）。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub small_map: bool,
     /// 打赢带回的资源和救出来的人（职业）。
     pub reward: Resources,
@@ -2380,7 +2379,6 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
         }
     });
     MissionsView {
-        brew_cost: crate::data::balance().potion_medicine,
         sweeps: crate::mech::missions::sweepable(state)
             .into_iter()
             .filter(|_| dispatch)

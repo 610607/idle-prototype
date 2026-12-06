@@ -40,7 +40,7 @@ export function PotionPicker({ n, setN }: { n: number; setN: (n: number) => void
   const { view, game, run } = useCtx();
   const have = view.resources[resWith('potion')] ?? 0;
   const med = view.resources[resWith('healing')] ?? 0;
-  const cost = view.missions?.brew_cost ?? game.balance.potion_medicine;
+  const cost = game.balance.potion_medicine;
   return (
     <div className="row wrap small" style={{ gap: 6, alignItems: 'center' }}>
       <span>{tn('errands.potion.carry', { n, have, potion: <RefChip r={resRef(resWith('potion'))} compact /> })}</span>

@@ -4757,13 +4757,13 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         let carry = (v.resources[Res::with(ResRole::Potion)].max(0) as u32)
             .min(crate::data::balance().potion_carry);
         // 做血瓶：药品够做一瓶时一项。
-        if v.missions.brew_cost > 0
-            && v.resources[Res::with(ResRole::Healing)] >= v.missions.brew_cost
+        if crate::data::balance().potion_medicine > 0
+            && v.resources[Res::with(ResRole::Healing)] >= crate::data::balance().potion_medicine
         {
             m.push(Item {
                 label: t!(
                     "cli.menu.brew",
-                    cost = v.missions.brew_cost,
+                    cost = crate::data::balance().potion_medicine,
                     have = v.resources[Res::with(ResRole::Potion)]
                 ),
                 cmd: Command::Brew { n: 1 },
