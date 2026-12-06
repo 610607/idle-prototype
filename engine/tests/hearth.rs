@@ -312,6 +312,7 @@ fn the_first_sitting_plays_through() {
         .unwrap();
         e.advance(e.state.time + 1);
         assert!(fired(&e, "lamp"), "seed {seed}");
+        assert!(e.view().hidden.contains_key("reaction:defend_lit"));
         assert!(
             e.state.time - T0 < 600,
             "seed {seed}: {}s",
@@ -337,6 +338,11 @@ fn the_first_sitting_plays_through() {
             "seed {seed}: one stationed holds"
         );
         assert!(fired(&e, "raid_held"), "seed {seed}");
+        // 灯下的来敌这一仗头一回亲眼看见：路灯这一行亮出来（#267 第 4 步）。
+        assert!(
+            !e.view().hidden.contains_key("reaction:defend_lit"),
+            "seed {seed}: the lamp's row shows after the raid"
+        );
         assert!(
             e.state.cycle.tile(at("H6")).revealed(),
             "seed {seed}: the rift gate shows"
