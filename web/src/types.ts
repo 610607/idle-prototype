@@ -1608,7 +1608,8 @@ export type Command =
   | { cmd: 'make_kit'; item: string; n: number }
   | { cmd: 'mission_use'; item: string; op?: number; cell?: number }
   | { cmd: 'mission_talk'; group: number }
-  | { cmd: 'mission_trade'; group: number; item: string; buy: boolean };
+  | { cmd: 'mission_trade'; group: number; item: string; buy: boolean }
+  | { cmd: 'mission_build'; shell: string; cell: number };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
@@ -1618,7 +1619,7 @@ export interface MissionsView {
   on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number; place?: boolean };
   /** 家地图上现在能进去清剿的格子（写了小地图、看得见、还没占）。 */
   /** `revisit`：能反复进的地点（据点、小镇、地下城），`name` 是它小地图的地名。 */
-  sweeps?: { tile: number; label: string; groups: number; name: string; revisit: boolean }[];
+  sweeps?: { tile: number; label: string; groups: number; name: string; revisit: boolean; yields?: Resources }[];
   /** 做成过的任务 id。 */
   done?: string[];
 }
@@ -1685,6 +1686,12 @@ export interface SkirmishView {
   last_fight?: { label: string; step: number; groups: number; won: boolean };
   /** 这一趟镇上发生的事（人和人的互动、说的话、交易），已经写成句子。 */
   chatter?: { step: number; text: string }[];
+  /** 据点里盖好的屋子：占的格子、屋里的家具（营地道具 id）。 */
+  shells?: { id: string; name: string; cells: number[]; label: string; furniture: string[] }[];
+  /** 据点能盖的屋子：占几格、花多少、家里的钱够不够；每样家具摆进去每小时入账多少。 */
+  plans?: { id: string; name: string; w: number; h: number; cost: Resources; ok: boolean; yields: [string, Resources][] }[];
+  /** 照现在的摆法，离开后每小时给家里的账本入账多少（据点）。 */
+  yields?: Resources;
 }
 
 /** 店里的一样货：卖（`sells`）的花家里的钱，收（`buys`）的从这一趟的战利品里卖。 */

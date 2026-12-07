@@ -29,6 +29,7 @@ export function SkirmishBoard({
   canTap,
   route,
   marks,
+  rooms,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -42,6 +43,8 @@ export function SkirmishBoard({
   route?: { path: number[]; stop?: number; goal: number } | null;
   /** 扔在地上的道具（诱饵、地雷、毒雾）：在那一格画它的图标。 */
   marks?: SkirmishView['marks'];
+  /** 据点里盖好的屋子占的格子（地上铺一层底色）。 */
+  rooms?: Set<number>;
 }) {
   useArt();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -169,6 +172,7 @@ export function SkirmishBoard({
                   ) : null}
                   {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
                   {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
+                  {rooms?.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--rust" opacity={0.45} /> : null}
                   {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
                   {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
                   {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (

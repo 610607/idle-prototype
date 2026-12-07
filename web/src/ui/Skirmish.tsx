@@ -263,7 +263,7 @@ function keepFight(id: string, step: number, r: BattleReport) {
 type Overlay = { kind: 'op'; op: number } | { kind: 'fight'; report: BattleReport; title: string };
 /** 点了什么：一格（看路线、再点出发）、一组敌人、一个入口。 */
 type Sel = { kind: 'cell'; cell: number } | { kind: 'group'; k: number } | { kind: 'door'; k: number };
-type Sheet = 'party' | 'bag' | 'leave' | 'shop' | null;
+type Sheet = 'party' | 'bag' | 'leave' | 'shop' | 'build' | null;
 
 /** 任务的小地图（#288；设计者 12-07：先把一张小地图打磨到像传统 RPG 一样顺手）。整屏：顶上任务名和
  *  “看家”，中间是能拖动缩放的地图，底下一张卡片和一排键（地图、队伍、背包、撤出）。
@@ -282,6 +282,8 @@ export function SkirmishScreen() {
   const [item, setItem] = useState<number | null>(null);
   // 选了一件投掷道具：在地图上点目标格（投掷距离内的格子描边）。
   const [aim, setAim] = useState<string | null>(null);
+  // 据点里选了一种屋子：在地图上点左上角那一格（放得下的格子描边）。
+  const [placing, setPlacing] = useState<string | null>(null);
   const [walking, setWalking] = useState<Walking | null>(null);
   const [auto, setAuto] = useState(false);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
@@ -411,8 +413,27 @@ export function SkirmishScreen() {
     else if (report && title && !auto) setOverlay({ kind: 'fight', report, title });
   };
   const aimKit = aim ? sk.kit?.find((k) => k.id === aim) : undefined;
+  const plan = placing ? sk.plans?.find((p) => p.id === placing) : undefined;
+  const roomCells = new Set((sk.shells ?? []).flatMap((s) => s.cells));
+  // 放得下一间 `plan` 的左上角：占的格子都是空地，没有人、敌人、营地道具，不和别的屋子重叠。
+  const fits = (c: number) => {
+    if (!plan) return false;
+    const [x0, y0] = [c % sk.w, Math.floor(c / sk.w)];
+    if (x0 + plan.w > sk.w || y0 + plan.h > sk.h) return false;
+    for (let dy = 0; dy < plan.h; dy++)
+      for (let dx = 0; dx < plan.w; dx++) {
+        const q = (y0 + dy) * sk.w + x0 + dx;
+        if (sk.ground[q] !== 'floor' || q === sk.at || roomCells.has(q) || sk.groups.some((g) => g.alive && g.cell === q) || (sk.marks ?? []).some((m) => m.cell === q)) return false;
+      }
+    return true;
+  };
   const inReach = (c: number) => !!aimKit && sk.at != null && sk.ground[c] !== 'wall' && Math.abs((c % sk.w) - (sk.at % sk.w)) + Math.abs(Math.floor(c / sk.w) - Math.floor(sk.at / sk.w)) <= aimKit.reach;
   const click = (c: number) => {
+    if (plan) {
+      if (!fits(c)) return;
+      if (run({ cmd: 'mission_build', shell: plan.id, cell: c })) setPlacing(null);
+      return;
+    }
     if (aimKit) {
       if (!inReach(c)) return;
       if (run({ cmd: 'mission_use', item: aimKit.id, cell: c })) setAim(null);
@@ -481,6 +502,59 @@ export function SkirmishScreen() {
     );
   } else if (busy) {
     card = <span className="small muted">{t('errands.sk.walking')}</span>;
+  } else if (plan) {
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="small">{t('errands.sk.build_aim', { name: plan.name, w: plan.w, h: plan.h })}</span>
+        <div className="sk-btns">
+          <button className="btn" onClick={() => setPlacing(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
+      </div>
+    );
+  } else if (sheet === 'build' && sk.plans?.length) {
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        {sk.yields ? (
+          <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+            {t('errands.sk.yields')} <Cost cost={sk.yields} />
+          </span>
+        ) : (
+          <span className="small muted">{t('errands.sk.yields_none')}</span>
+        )}
+        {(sk.shells ?? []).map((s, i) => (
+          <span key={i} className="small">
+            {t('errands.sk.room', { name: s.name, at: s.label, things: s.furniture.length ? s.furniture.map(resName).join(t('errands.sk.log.sep')) : t('errands.sk.room_empty') })}
+          </span>
+        ))}
+        {sk.plans.map((p) => (
+          <div key={p.id} className="stack" style={{ gap: 4 }}>
+            <div className="row small" style={{ gap: 6, alignItems: 'center' }}>
+              <strong className="grow">{t('errands.sk.plan', { name: p.name, w: p.w, h: p.h })}</strong>
+              <Cost cost={p.cost} />
+              <button
+                className="btn small"
+                disabled={!p.ok}
+                onClick={() => {
+                  setSheet(null);
+                  setSel(null);
+                  setPlacing(p.id);
+                }}
+              >
+                {t('errands.sk.build')}
+              </button>
+            </div>
+            {p.yields.map(([item, per]) => (
+              <span key={item} className="small muted row wrap" style={{ gap: 4, alignItems: 'center' }}>
+                {t('errands.sk.plan_yield', { item: resName(item) })} <Cost cost={per} />
+              </span>
+            ))}
+          </div>
+        ))}
+        <span className="small faint">{t('errands.sk.build_hint')}</span>
+      </div>
+    );
   } else if (aimKit) {
     card = (
       <div className="stack" style={{ gap: 8 }}>
@@ -766,6 +840,7 @@ export function SkirmishScreen() {
     { id: 'map', icon: 'map', name: t('errands.sk.nav.map') },
     { id: 'party', icon: 'squad', name: t('errands.sk.nav.party') },
     { id: 'bag', icon: 'equip', name: t('errands.sk.nav.bag') },
+    ...(sk.plans?.length && entered ? [{ id: 'build' as const, icon: 'housing', name: t('errands.sk.nav.build') }] : []),
     { id: 'leave', icon: 'route', name: t('errands.map.leave') },
   ];
   const down = sk.party.filter((p) => p.down).length;
@@ -781,7 +856,8 @@ export function SkirmishScreen() {
         at={at}
         onCell={click}
         watched={watched}
-        target={aimKit ? new Set(sk.ground.map((_, c) => c).filter(inReach)) : new Set()}
+        target={aimKit ? new Set(sk.ground.map((_, c) => c).filter(inReach)) : plan ? new Set(sk.ground.map((_, c) => c).filter(fits)) : new Set()}
+        rooms={roomCells}
         marks={sk.marks}
         selected={walking?.clash ? (walking.path[walking.k] ?? null) : sel?.kind === 'group' ? sk.groups[sel.k]!.cell : sel?.kind === 'door' ? sk.entrances[sel.k]!.cell : null}
         canTap={(c) => !busy && (!entered ? sk.ground[c] === 'entrance' : true)}
@@ -791,6 +867,11 @@ export function SkirmishScreen() {
         <div className="pill grow stack sk-title" style={{ gap: 0, alignItems: 'flex-start', justifyContent: 'center' }}>
           <strong className="ellipsis">{on.name}</strong>
           <span className="small muted">{goalText(view, on, sk)}</span>
+          {sk.yields ? (
+            <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+              {t('errands.sk.yields')} <Cost cost={sk.yields} />
+            </span>
+          ) : null}
           {sk.loot ? (
             <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
               {t('errands.sk.loot')} <Cost cost={sk.loot} />

@@ -946,6 +946,11 @@ function SweepRow({ t }: { t: TileView }) {
   return (
     <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
       <span className="small">{sw.revisit ? tr('tile.place.hint', { place: sw.name, n: sw.groups }) : tr('tile.sweep.hint', { n: sw.groups })}</span>
+      {sw.yields ? (
+        <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+          {tr('tile.place.yields')} <Cost cost={sw.yields} />
+        </span>
+      ) : null}
       <PotionPicker n={potions} setN={setPotions} />
       <KitPicker kit={kit} setKit={setKit} potions={potions} />
       <div className="row wrap" style={{ gap: 6 }}>
