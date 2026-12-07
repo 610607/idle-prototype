@@ -74,3 +74,34 @@ fn friend_or_foe_goes_by_faction_only() {
     assert_eq!(stance("vanguard", "grey_hound"), Stance::Hostile);
     assert_eq!(stance("grey_hound", "grey_hound"), Stance::Hostile);
 }
+
+#[test]
+fn joining_goes_by_the_written_condition_else_the_role() {
+    use idle_engine::mech::sides::{join, joins};
+    use idle_engine::rules::sides::{Join, Seen};
+    setup();
+    let c = content();
+    // Unwritten: squad members follow their squad, enemies and defenders go for anyone hostile.
+    for id in c.classes.keys().filter(|id| !id.ends_with("_npc")) {
+        assert_eq!(join(id), Join::InParty, "{id}");
+    }
+    for id in c.enemies.keys().chain(c.defenders.keys()) {
+        assert_eq!(join(id), Join::HostileNear, "{id}");
+    }
+    // Written on the character: it wins over the role.
+    assert_eq!(join("plain_npc"), Join::Attacked);
+    let near = Seen {
+        hostile_near: true,
+        ..Seen::default()
+    };
+    assert!(joins("grey_hound", &near));
+    assert!(!joins("vanguard", &near));
+    assert!(!joins("plain_npc", &near));
+    assert!(joins(
+        "plain_npc",
+        &Seen {
+            attacked: true,
+            ..near
+        }
+    ));
+}

@@ -661,6 +661,13 @@ pub struct CharDef {
     /// 角色标签（`tags.json` 里写了 `of` 的归属类标签）：职业、性格、爱好、行为、阵营。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<Tag>,
+    /// 参战条件（`hostile_near`、`in_party`、`attacked`、`never`）。不写的话看性格标签带的，
+    /// 再没有就按角色的默认（[`CharDef::usual_join`]）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join: Option<grammar::sides::Join>,
+    /// 读入时从性格标签抄过来的参战条件（[`TagDef::join`]）。
+    #[serde(skip)]
+    pub temper_join: Option<grammar::sides::Join>,
 
     // 招募规则（队员）
     /// 阵营（`city`、`special`……）；有它才是能当队员的职业。
@@ -689,6 +696,22 @@ pub type EnemyDef = CharDef;
 impl CharDef {
     /// 这个角色现在算哪一种：有招募规则（`side`）是队员的职业，有出现规则（`terrain`）是敌人，
     /// 有守军来处（`backing`）是守军。正好一种才认；都没有、或者不止一种，读入时报错。
+    /// 没写参战条件、性格也没带时的默认：队员跟着小队打，敌人和守军见到敌对就上。
+    pub fn usual_join(&self) -> grammar::sides::Join {
+        use grammar::sides::Join;
+        match self.role() {
+            Some(Role::Class) => Join::InParty,
+            Some(Role::Enemy | Role::Defender) | None => Join::HostileNear,
+        }
+    }
+
+    /// 这个角色的参战条件：自己写的，否则性格带的，否则默认。
+    pub fn joins(&self) -> grammar::sides::Join {
+        self.join
+            .or(self.temper_join)
+            .unwrap_or_else(|| self.usual_join())
+    }
+
     pub fn role(&self) -> Option<Role> {
         let has = [
             (!self.side.is_empty(), Role::Class),
@@ -2232,6 +2255,9 @@ pub struct TagDef {
     /// 角色定义的 `labels` 只收这种标签。
     #[serde(default, skip_serializing)]
     pub of: Option<CharTag>,
+    /// 性格标签带的参战条件（#378：性格只改参战条件）。角色自己没写 `join` 时用它。
+    #[serde(default, skip_serializing)]
+    pub join: Option<grammar::sides::Join>,
 }
 
 /// 角色标签的类（[`TagDef::of`]）。
@@ -2610,6 +2636,14 @@ fn load() -> Content {
         {
             e.kin_effects = k.layers.first().cloned().unwrap_or_default();
         }
+    }
+    // 性格标签带的参战条件抄到角色身上（角色自己写了 `join` 的以自己为准）。
+    for x in classes
+        .iter_mut()
+        .chain(enemies.iter_mut())
+        .chain(defenders.iter_mut())
+    {
+        x.temper_join = x.labels.iter().find_map(|t| tags[t.idx()].join);
     }
     let balance: Balance = serde_json::from_value(balance_value())
         .unwrap_or_else(|e| panic!("content/balance.json: {e}"));
@@ -3161,6 +3195,17 @@ pub fn validate() -> Vec<String> {
                 ));
             }
         }
+        if x.labels
+            .iter()
+            .filter(|t| c.tags[t.idx()].join.is_some())
+            .count()
+            > 1
+        {
+            errs.push(format!(
+                "characters.json: {} has more than one label that sets join",
+                x.id
+            ));
+        }
         for one in [CharTag::Act, CharTag::Faction] {
             if x.labels.iter().filter(|t| of(t) == Some(one)).count() > 1 {
                 errs.push(format!(
@@ -3168,6 +3213,14 @@ pub fn validate() -> Vec<String> {
                     x.id
                 ));
             }
+        }
+    }
+    for t in &c.tags {
+        if t.join.is_some() && t.of != Some(CharTag::Temper) {
+            errs.push(format!(
+                "tags.json: {} sets join but is not a temper tag",
+                t.id.id()
+            ));
         }
     }
     for r in &c.relations {
