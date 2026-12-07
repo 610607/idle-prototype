@@ -1609,7 +1609,8 @@ export type Command =
   | { cmd: 'mission_use'; item: string; op?: number; cell?: number }
   | { cmd: 'mission_talk'; group: number }
   | { cmd: 'mission_trade'; group: number; item: string; buy: boolean }
-  | { cmd: 'mission_build'; shell: string; cell: number };
+  | { cmd: 'mission_build'; shell: string; cell: number }
+  | { cmd: 'mission_shoot'; group: number };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
@@ -1672,7 +1673,9 @@ export interface SkirmishView {
     /** 小队挨着他，能说话、交易。 */
     beside?: boolean;
     /** 能对他做的事，头一个是主要的（交易、攻击或说话）。 */
-    acts?: ('trade' | 'attack' | 'talk')[];
+    acts?: ('shoot' | 'trade' | 'attack' | 'talk')[];
+    /** 远程打几格（没有远程不写）：小队走进这么近、中间没墙挡就开打。 */
+    reach?: number;
   }[];
   party: { name: string; class: string; hp: number; max: number; down: boolean; id: number }[];
   /** 带进来还没喝的血瓶（`mission_heal`，一瓶回 `balance.potion_heal`，倒下的人喝不了）。 */
@@ -1692,6 +1695,8 @@ export interface SkirmishView {
   plans?: { id: string; name: string; w: number; h: number; cost: Resources; ok: boolean; yields: [string, Resources][] }[];
   /** 照现在的摆法，离开后每小时给家里的账本入账多少（据点）。 */
   yields?: Resources;
+  /** 小队的远程打几格（没人会远程不写）。 */
+  reach?: number;
 }
 
 /** 店里的一样货：卖（`sells`）的花家里的钱，收（`buys`）的从这一趟的战利品里卖。 */

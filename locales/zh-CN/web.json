@@ -767,6 +767,8 @@
   "errands.sk.wall": "{at} 是墙，无法通行。",
   "errands.sk.alert": "移动到相邻格就进入战斗；警戒范围 {n} 格，在泛红的格子里发生战斗它也会参战。",
   "errands.sk.toward": "前往攻击（{n} 步）",
+  "errands.sk.shoot": "远程先打（就在这里开打）",
+  "errands.sk.reach": "有远程：走进 {n} 格内、中间没墙挡就会被射，停下开打",
   "errands.sk.yields": "离开后每小时入账：",
   "errands.sk.yields_none": "屋里还没有家具，离开后不入账。盖一间屋子，再把营地道具摆进屋里。",
   "errands.sk.room": "{name}（{at}）：{things}",

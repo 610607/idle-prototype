@@ -383,7 +383,8 @@ export function SkirmishScreen() {
   const entered = at !== null;
   const alive = sk.groups.filter((g) => g.alive);
   const dist = (a: number, b: number) => Math.abs((a % sk.w) - (b % sk.w)) + Math.abs(Math.floor(a / sk.w) - Math.floor(b / sk.w));
-  const watched = (c: number) => alive.some((g) => dist(c, g.cell) <= g.alert);
+  // 警戒范围和远程射程罩着的格子（射程还要看中间有没有墙，这里只按距离标）。
+  const watched = (c: number) => alive.some((g) => dist(c, g.cell) <= Math.max(g.alert, g.reach ?? 0));
   const groupAt = (c: number) => sk.groups.findIndex((g) => g.alive && g.cell === c);
   // 路线预演：点的格子，或点中那一组的“挨着它”的格子。
   const goal = busy || !sel ? null : sel.kind === 'cell' ? sel.cell : sel.kind === 'group' ? (sk.groups[sel.k]?.approach?.cell ?? null) : null;
@@ -648,8 +649,9 @@ export function SkirmishScreen() {
     const g = sk.groups[sel.k]!;
     const k = sel.k;
     // 对这个人能做的事：挨着就直接做，不挨着先走过去（攻击是走过去开打）。
-    const act = (a: 'trade' | 'attack' | 'talk') => {
+    const act = (a: 'shoot' | 'trade' | 'attack' | 'talk') => {
       setMore(false);
+      if (a === 'shoot') return void run({ cmd: 'mission_shoot', group: k });
       if (a === 'attack' || !g.beside) {
         if (g.approach) go(g.approach.cell);
         return;
@@ -657,10 +659,10 @@ export function SkirmishScreen() {
       if (a === 'talk') run({ cmd: 'mission_talk', group: k });
       else setSheet('shop');
     };
-    const actName = (a: 'trade' | 'attack' | 'talk') => (a === 'attack' ? t('errands.sk.toward', { n: g.approach?.steps ?? 0 }) : !g.beside && g.approach ? t(`errands.sk.go_${a}`, { n: g.approach.steps }) : t(`errands.sk.act_do_${a}`));
+    const actName = (a: 'shoot' | 'trade' | 'attack' | 'talk') => (a === 'shoot' ? t('errands.sk.shoot') : a === 'attack' ? t('errands.sk.toward', { n: g.approach?.steps ?? 0 }) : !g.beside && g.approach ? t(`errands.sk.go_${a}`, { n: g.approach.steps }) : t(`errands.sk.act_do_${a}`));
     const acts = g.acts ?? [];
     const main = acts[0];
-    const canAct = (a: 'trade' | 'attack' | 'talk') => g.beside || !!g.approach || a === 'trade';
+    const canAct = (a: 'shoot' | 'trade' | 'attack' | 'talk') => g.beside || !!g.approach || a === 'trade';
     if (!g.foe) {
       card = (
         <div className="stack" style={{ gap: 8 }}>
@@ -735,6 +737,7 @@ export function SkirmishScreen() {
             </div>
           ))}
         </div>
+        {g.reach ? <span className="small bad">{t('errands.sk.reach', { n: g.reach })}</span> : null}
         {g.approach && toward?.roused_at !== undefined ? (
           <span className="small">{t('errands.sk.walk_roused', { n: toward.roused_at + 1, at: cellLabel(sk, toward.path[toward.roused_at]!) })}</span>
         ) : g.approach ? (
@@ -752,11 +755,16 @@ export function SkirmishScreen() {
         {terrainLine(sk, g.cell)}
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">
+          {g.acts?.[0] === 'shoot' ? (
+            <button className="btn danger" onClick={() => run({ cmd: 'mission_shoot', group: sel.k })}>
+              {t('errands.sk.shoot')}
+            </button>
+          ) : null}
           {g.approach ? (
-            <button className="btn danger" onClick={() => go(g.approach!.cell)}>
+            <button className={'btn' + (g.acts?.[0] === 'shoot' ? '' : ' danger')} onClick={() => go(g.approach!.cell)}>
               {t('errands.sk.toward', { n: g.approach.steps })}
             </button>
-          ) : (
+          ) : g.acts?.[0] === 'shoot' ? null : (
             <span className="small faint">{t('errands.map.no_way')}</span>
           )}
           <button className="btn" onClick={() => setSel(null)}>
