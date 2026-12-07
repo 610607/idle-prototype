@@ -42,8 +42,9 @@ const STEP = {
   art: 'node scripts/art.mjs check',
   docs: 'node scripts/doc_check.mjs --all',
   fmt: 'cd engine && cargo fmt --check',
-  tests: 'cd engine && cargo test --profile fast --workspace',
-  opening: 'cd engine && cargo run --profile fast -p evalkit --example eval -- opening --check',
+  tests: 'cd engine && cargo test --profile fast --workspace --exclude evalkit',
+  // 评估工具冻结（#390）：只编一遍，保证编得过。
+  evalkit: 'cd engine && cargo test --profile fast -p evalkit --no-run',
   wasm: 'cd web && npm run -s wasm:check',
   tsc: 'cd web && npx tsc --noEmit -p .',
   'audit-coverage': 'cd web && node audit/coverage_test.mjs',
