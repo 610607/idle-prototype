@@ -43,7 +43,7 @@ pub struct MissionDef {
     /// 打赢带回的资源（进信箱）。
     #[serde(default)]
     pub reward: Resources,
-    /// 打赢救出来的人（职业 id），跟着回家进信箱。
+    /// 打赢救出来的人（职业 id，或写了 `recruit_as` 的 NPC），按职业跟着回家进信箱。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rescue: Vec<String>,
     #[serde(skip)]
@@ -73,9 +73,11 @@ impl MissionDef {
                 errs.push(format!("{at}: unknown enemy {id}"));
             }
         }
-        for class in &self.rescue {
-            if !c.classes.contains_key(class) {
-                errs.push(format!("{at}: unknown rescue class {class}"));
+        for who in &self.rescue {
+            if c.recruit_class(who).is_none() {
+                errs.push(format!(
+                    "{at}: rescue {who} is neither a class nor a character with recruit_as"
+                ));
             }
         }
         if self.party_max == 0 {

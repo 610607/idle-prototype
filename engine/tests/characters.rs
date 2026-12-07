@@ -14,12 +14,8 @@ fn setup() {
 fn every_character_has_a_character_block_and_a_gear_slot() {
     setup();
     let c = content();
-    let ids = c
-        .classes
-        .keys()
-        .chain(c.enemies.keys())
-        .chain(c.defenders.keys());
-    for id in ids {
+    assert!(!c.npcs.is_empty());
+    for id in c.characters().map(|x| &x.id) {
         let d = c.def(id).unwrap();
         assert!(d.character.is_some(), "{id}: no character block");
         assert_eq!(d.gear_slots(), 1, "{id}: gear slots");
@@ -65,6 +61,7 @@ fn friend_or_foe_goes_by_faction_only() {
         .classes
         .keys()
         .chain(c.defenders.keys())
+        .chain(c.npcs.keys())
         .filter(|id| !id.ends_with("_npc"))
     {
         assert_eq!(faction(id).map(|t| t.id()), Some("player"), "{id}");
@@ -88,6 +85,10 @@ fn joining_goes_by_the_written_condition_else_the_role() {
     for id in c.enemies.keys().chain(c.defenders.keys()) {
         assert_eq!(join(id), Join::HostileNear, "{id}");
     }
+    // NPCs only fight back.
+    for id in c.npcs.keys() {
+        assert_eq!(join(id), Join::Attacked, "{id}");
+    }
     // Written on the character: it wins over the role.
     assert_eq!(join("plain_npc"), Join::Attacked);
     let near = Seen {
@@ -104,4 +105,30 @@ fn joining_goes_by_the_written_condition_else_the_role() {
             ..near
         }
     ));
+}
+
+#[test]
+fn a_rescued_npc_comes_home_as_its_class() {
+    setup();
+    let c = content();
+    // Every rescue names someone who can come home as a squad member.
+    for m in &c.missions {
+        for who in &m.rescue {
+            let class = c.recruit_class(who).unwrap_or_else(|| panic!("{who}"));
+            assert!(c.classes.contains_key(class), "{who} -> {class}");
+        }
+    }
+    for x in c.npcs.values() {
+        assert!(c
+            .def(&x.id)
+            .unwrap()
+            .has_tag(idle_engine::data::defs::cat::NPC));
+        assert!(!c
+            .def(&x.id)
+            .unwrap()
+            .has_tag(idle_engine::data::defs::cat::OPERATIVE));
+    }
+    assert_eq!(c.recruit_class("hostage_medic"), Some("medic"));
+    assert_eq!(c.recruit_class("medic"), Some("medic"));
+    assert_eq!(c.recruit_class("grey_hound"), None);
 }

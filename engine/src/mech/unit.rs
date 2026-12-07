@@ -59,6 +59,8 @@ fn def_label(id: &str) -> Option<l10n::Text> {
         "enemy"
     } else if d.has_tag(cat::FACILITY) {
         "facility"
+    } else if d.has_tag(cat::NPC) {
+        "npc"
     } else {
         return None;
     };
