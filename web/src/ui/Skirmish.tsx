@@ -836,6 +836,14 @@ export function kitText(u: SkirmishKit['use'], reach: number): string {
       return t('errands.kit.use.mine', { reach, n: u.tags.reduce((a, [, n]) => a + n, 0) });
     case 'fog':
       return t('errands.kit.use.fog', { reach, turns: u.turns });
+    case 'wall':
+      return t('errands.kit.use.wall', { reach });
+    case 'fire':
+      return t('errands.kit.use.fire', { reach, r: u.reach });
+    case 'watch':
+      return t('errands.kit.use.watch', { reach, r: u.reach, n: u.tags.reduce((a, [, n]) => a + n, 0) });
+    case 'tent':
+      return t('errands.kit.use.tent', { reach, hp: u.hp });
   }
 }
 

@@ -879,3 +879,50 @@ fn thrown_items_stun_lure_and_poison() {
         assert_eq!(skirmish::terrain_at(&m, &sk, spot), None, "毒雾散了");
     }
 }
+
+#[test]
+fn camp_buildings_bar_light_and_mend() {
+    let s = game(5);
+    let m = moving_map(&foes_of(&s));
+    let g = m.grid();
+    let (tile, _) = wild(&s);
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    sk.kit = vec![
+        ("barricade".into(), 1),
+        ("campfire".into(), 1),
+        ("tent".into(), 1),
+    ];
+    let at = sk.at.unwrap();
+    // 不能放在自己脚下。
+    assert_eq!(
+        skirmish::use_kit_on(&s, &m, &mut sk, "tent", at, None).err(),
+        Some(Refused::Taken)
+    );
+    // 路障：那一格走不过去。
+    let up = g.idx(0, 4).unwrap();
+    assert!(skirmish::path_to(&m, &sk, up).is_ok());
+    skirmish::use_kit_on(&s, &m, &mut sk, "barricade", up, None).unwrap();
+    assert!(skirmish::barred(&sk, up));
+    assert!(skirmish::path_to(&m, &sk, up).is_err(), "路障挡路");
+    // 篝火：一直亮。
+    let right = g.idx(1, 5).unwrap();
+    skirmish::use_kit_on(&s, &m, &mut sk, "campfire", right, None).unwrap();
+    // 医疗帐篷：挨着它待机，伤回一些。
+    sk.kit.push(("tent".into(), 1));
+    skirmish::walk_to_on(&s, &m, &mut sk, g.idx(3, 5).unwrap()).unwrap();
+    let tent = g.idx(3, 4).unwrap();
+    skirmish::use_kit_on(&s, &m, &mut sk, "tent", tent, None).unwrap();
+    let id = sk.hurt[0].0;
+    sk.hurt[0].1.damage = 40;
+    skirmish::wait_on(&s, &m, &mut sk).unwrap();
+    let left = sk.hurt.iter().find(|(i, _)| *i == id).unwrap().1.damage;
+    assert_eq!(left, 25, "回了帐篷写的血量");
+    for _ in 0..8 {
+        if sk.end.is_some() {
+            break;
+        }
+        let _ = skirmish::wait_on(&s, &m, &mut sk);
+    }
+    assert!(skirmish::light_mask(&m, &sk)[right as usize], "篝火一直亮");
+}

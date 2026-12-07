@@ -169,7 +169,7 @@ export function SkirmishBoard({
                   {marks
                     ?.filter((m) => m.cell === c)
                     .map((m) => (
-                      <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={cy - 4} size={20} />
+                      <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={m.until ? cy - 4 : cy - 12} size={m.until ? 20 : 34} />
                     ))}
                   {foe ? <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={cx} cy={cy} /> : null}
                 </g>

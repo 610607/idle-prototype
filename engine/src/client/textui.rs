@@ -5100,7 +5100,16 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                     }
                 }
             }
-            KitUse::Mine { .. } => {
+            KitUse::Fire { .. } | KitUse::Watch { .. } | KitUse::Tent { .. } => {
+                cells.extend(g.neighbors(at).find(|&c| {
+                    map.ground(c) != crate::data::skirmish::Ground::Wall
+                        && crate::mech::skirmish::camp_at(sk, c).is_none()
+                        && !(0..map.groups.len()).any(|k| {
+                            sk.alive[k] && crate::mech::skirmish::group_at(map, sk, k) == Some(c)
+                        })
+                }));
+            }
+            KitUse::Wall {} | KitUse::Mine { .. } => {
                 if let Some((_, goal)) = crate::mech::skirmish::nearest(map, sk) {
                     if let Ok(p) = crate::mech::skirmish::path_to(map, sk, goal) {
                         cells.extend(p.first().map(|&c| c as u16));

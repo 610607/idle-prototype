@@ -47,6 +47,8 @@ pub enum Refused {
     NoItem,
     /// 扔不到这一格（墙、太远）。
     OutOfReach,
+    /// 营地建筑要放在空格上：那一格有人、有敌人或者已经有建筑。
+    Taken,
 }
 
 impl Skirmish {
@@ -157,6 +159,21 @@ pub fn mark_on(sk: &Skirmish, m: &Dropped) -> bool {
     active(sk, m.until)
 }
 
+/// 这一格上的营地建筑（路障、篝火、瞭望台、医疗帐篷）。
+pub fn camp_at(sk: &Skirmish, c: u16) -> Option<&'static KitUse> {
+    let cn = content();
+    sk.marks
+        .iter()
+        .filter(|m| m.cell == c)
+        .filter_map(|m| cn.kit(&m.item).map(|k| &k.effect))
+        .find(|e| e.camp())
+}
+
+/// 这一格放了路障，谁也走不过去。
+pub fn barred(sk: &Skirmish, c: u16) -> bool {
+    !sk.marks.is_empty() && matches!(camp_at(sk, c), Some(KitUse::Wall {}))
+}
+
 /// 到第 `until` 步为止的东西现在还在不在（0 是一直在）。
 fn active(sk: &Skirmish, until: u32) -> bool {
     until == 0 || sk.steps <= until
@@ -200,6 +217,14 @@ fn mines(
     let g = map.grid();
     let cn = content();
     let (mut ally, mut enemy) = (Vec::new(), Vec::new());
+    // 瞭望台：敌人在它附近开打，敌方挂上它的标签（一直在）。
+    for m in &sk.marks {
+        if let Some(KitUse::Watch { reach, tags }) = cn.kit(&m.item).map(|k| &k.effect) {
+            if g.manhattan(m.cell, theirs) <= *reach {
+                enemy.extend(tags.iter().copied());
+            }
+        }
+    }
     sk.marks.retain(|m| {
         let Some(KitUse::Mine { tags }) = cn.kit(&m.item).map(|k| &k.effect) else {
             return true;
@@ -370,7 +395,7 @@ impl Graph for Floorplan<'_> {
     }
     fn enter(&self, v: usize) -> Option<u32> {
         let v = v as u16;
-        if self.map.ground(v) == Ground::Wall {
+        if self.map.ground(v) == Ground::Wall || barred(self.sk, v) {
             return None;
         }
         let stood = (0..self.map.groups.len())
@@ -798,6 +823,7 @@ fn step_toward(
     let fear = map.groups[k].has(Mod::Lightfear) && !lit(from);
     let blocked = |c: u16| {
         map.ground(c) == Ground::Wall
+            || barred(sk, c)
             || sk.at == Some(c)
             || (0..map.groups.len()).any(|j| j != k && sk.alive[j] && sk.pos[j] == c)
             || (fear && lit(c))
@@ -1059,6 +1085,22 @@ fn wait_with(
         return Err(Refused::NotEntered);
     };
     sk.steps += 1;
+    // 挨着医疗帐篷待机：还站着的人各回几点生命。
+    let g = map.grid();
+    let mend: i32 = g
+        .neighbors(at)
+        .chain(std::iter::once(at))
+        .filter_map(|c| match camp_at(sk, c) {
+            Some(KitUse::Tent { hp }) => Some(*hp),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
+    if mend > 0 {
+        for (_, h) in sk.hurt.iter_mut().filter(|(_, h)| !h.down) {
+            h.damage = (h.damage - mend).max(0);
+        }
+    }
     let mut w = Walk {
         state,
         map,
@@ -1110,6 +1152,13 @@ pub fn use_kit_on(
     {
         return Err(Refused::OutOfReach);
     }
+    if def.effect.camp()
+        && (cell == at
+            || (0..map.groups.len()).any(|k| sk.alive[k] && group_at(map, sk, k) == Some(cell))
+            || camp_at(sk, cell).is_some())
+    {
+        return Err(Refused::Taken);
+    }
     if let Some(slot) = sk.kit.iter_mut().find(|(i, _)| i == item) {
         slot.1 -= 1;
     }
@@ -1149,6 +1198,20 @@ pub fn use_kit_on(
             cell,
             until: sk.steps + turns,
         }),
+        KitUse::Wall {} | KitUse::Watch { .. } | KitUse::Tent { .. } | KitUse::Fire { .. } => {
+            if let KitUse::Fire { reach } = &def.effect {
+                sk.lights.push(Light {
+                    cell,
+                    reach: *reach,
+                    until: 0,
+                });
+            }
+            sk.marks.push(Dropped {
+                item: item.to_string(),
+                cell,
+                until: 0,
+            });
+        }
     }
     let mut w = Walk {
         state,

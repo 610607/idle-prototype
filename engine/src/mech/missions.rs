@@ -404,6 +404,7 @@ fn refused(r: Refused) -> String {
         Refused::NoWay | Refused::NoMap => t!("err.skirmish_no_way"),
         Refused::NoItem => t!("err.kit_none"),
         Refused::OutOfReach => t!("err.kit_reach"),
+        Refused::Taken => t!("err.kit_taken"),
     }
 }
 

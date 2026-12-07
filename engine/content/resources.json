@@ -9,5 +9,9 @@
   { "id": "flashbang", "icon": "item-flashbang", "aside": "medicine", "omit_zero": true },
   { "id": "decoy", "icon": "item-decoy", "aside": "medicine", "omit_zero": true },
   { "id": "mine", "icon": "item-mine", "aside": "medicine", "omit_zero": true },
-  { "id": "poison", "icon": "item-poison", "aside": "medicine", "omit_zero": true }
+  { "id": "poison", "icon": "item-poison", "aside": "medicine", "omit_zero": true },
+  { "id": "barricade", "icon": "camp-barricade", "aside": "medicine", "omit_zero": true },
+  { "id": "campfire", "icon": "camp-fire", "aside": "medicine", "omit_zero": true },
+  { "id": "lookout", "icon": "camp-lookout", "aside": "medicine", "omit_zero": true },
+  { "id": "tent", "icon": "camp-tent", "aside": "medicine", "omit_zero": true }
 ]

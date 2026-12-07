@@ -1678,7 +1678,11 @@ export interface SkirmishKit {
     | { t: 'flash'; reach: number; turns: number }
     | { t: 'decoy'; turns: number }
     | { t: 'mine'; tags: [string, number][] }
-    | { t: 'fog'; terrain: string; turns: number };
+    | { t: 'fog'; terrain: string; turns: number }
+    | { t: 'wall' }
+    | { t: 'fire'; reach: number }
+    | { t: 'watch'; reach: number; tags: [string, number][] }
+    | { t: 'tent'; hp: number };
 }
 
 /** 小地图走路预演（引擎 `WalkPreview`）：依次走进的格子，在第几格挨上敌人停下开打。 */

@@ -1182,5 +1182,13 @@
   "errands.kit.use.mine": "埋在 {reach} 格内的一格：在旁边进入战斗时，引爆给对方每人 {n} 层震荡。消耗一回合。",
   "errands.kit.use.fog": "投向 {reach} 格内的一格：这一格和相邻四格变成毒雾 {turns} 回合。消耗一回合。",
   "errands.sk.log.use": "第 {step} 回合　使用了{name}",
-  "errands.sk.log.use_free": "使用了{name}"
+  "errands.sk.log.use_free": "使用了{name}",
+  "common.res.barricade": "路障",
+  "common.res.campfire": "篝火",
+  "common.res.lookout": "瞭望台",
+  "common.res.tent": "医疗帐篷",
+  "errands.kit.use.wall": "放在 {reach} 格内的一格：这一格无法通行，敌人要绕路。消耗一回合。",
+  "errands.kit.use.fire": "放在 {reach} 格内的一格：一直照亮周围 {r} 格。消耗一回合。",
+  "errands.kit.use.watch": "放在 {reach} 格内的一格：敌人在它 {r} 格内进入战斗时，每人战斗开始时被施加 {n} 层标记。消耗一回合。",
+  "errands.kit.use.tent": "放在 {reach} 格内的一格：小队在旁边待机一回合，未倒下的队员各恢复 {hp} 生命。消耗一回合。"
 }

@@ -31,7 +31,7 @@
   "surge_level_bp": [10000, 10000, 12000, 16000, 18000, 22000, 24000, 27000],
   "threat_levels": [0, 0, 100, 220, 380, 580, 820, 1100],
   "threat_reads_stock": true,
-  "storage_cap": { "scrap": 800, "parts": 200, "intel": 500, "crystal": 150, "medicine": 200, "potion": 30, "bandage": 20, "flashbang": 10, "decoy": 10, "mine": 10, "poison": 10 },
+  "storage_cap": { "scrap": 800, "parts": 200, "intel": 500, "crystal": 150, "medicine": 200, "potion": 30, "bandage": 20, "flashbang": 10, "decoy": 10, "mine": 10, "poison": 10, "barricade": 10, "campfire": 10, "lookout": 10, "tent": 10 },
   "patrol_loot": { "scrap": 1 },
   "deploy_step_secs": 120,
   "small_map_step_secs": 30,

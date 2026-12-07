@@ -58,12 +58,28 @@ pub enum KitUse {
     Mine { tags: Vec<(Tag, i32)> },
     /// 这一格和旁边四格变成 `terrain` 地形 `turns` 回合（毒瓶：毒雾）。
     Fog { terrain: String, turns: u32 },
+    /// 营地建筑：路障。这一格谁也走不过去（敌人和小队都绕开）。
+    Wall {},
+    /// 营地建筑：篝火。一直照亮 `reach` 格以内。
+    Fire { reach: i32 },
+    /// 营地建筑：瞭望台。敌人站在离它 `reach` 格以内开打时，敌方每人开场挂 `tags`。
+    Watch { reach: i32, tags: Vec<(Tag, i32)> },
+    /// 营地建筑：医疗帐篷。小队挨着它待机一回合，还站着的人各回 `hp` 生命。
+    Tent { hp: i32 },
 }
 
 impl KitUse {
     /// 对格子用（不是对人）。
     pub fn on_cell(&self) -> bool {
         !matches!(self, KitUse::Heal { .. })
+    }
+
+    /// 营地建筑：放下以后一直在，占住那一格（放的时候那一格要空着）。
+    pub fn camp(&self) -> bool {
+        matches!(
+            self,
+            KitUse::Wall {} | KitUse::Fire { .. } | KitUse::Watch { .. } | KitUse::Tent { .. }
+        )
     }
 }
 
