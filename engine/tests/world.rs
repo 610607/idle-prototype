@@ -286,3 +286,88 @@ fn the_party_talks_and_trades_with_a_shopkeeper() {
         })
         .is_err());
 }
+
+#[test]
+fn the_stronghold_keeps_its_rooms_and_pays_by_the_hour() {
+    let mut e = world();
+    let tile = missions::sweepable(&e.state)
+        .into_iter()
+        .find(|x| e.state.cycle.tile(x.0).skirmish.as_deref() == Some("keep"))
+        .unwrap()
+        .0;
+    let scrap = idle_engine::data::Res::get("scrap");
+    idle_engine::mech::ledger::set(&mut e.state.cycle, scrap, 1000);
+    let tent = idle_engine::data::Res::get("tent");
+    idle_engine::mech::ledger::set(&mut e.state.cycle, tent, 2);
+    let sq = squad(&e);
+    e.command(&Command::Sweep {
+        squad: sq,
+        tile,
+        potions: 0,
+        kit: vec![("tent".into(), 2)],
+    })
+    .unwrap();
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let map = idle_engine::data::content().skirmish("keep").unwrap();
+    let g = map.grid();
+    // 小屋的左上角在 (1,1)，小队站进屋里 (2,2)，帐篷摆在 (2,3)。
+    let hut = idle_engine::data::content()
+        .stronghold
+        .shells
+        .iter()
+        .find(|s| s.id == "hut")
+        .unwrap();
+    let cell = |x: i32, y: i32| (y * g.w + x) as u16;
+    let before = idle_engine::mech::ledger::read(&e.state.cycle, scrap);
+    e.command(&Command::MissionBuild {
+        shell: "hut".into(),
+        cell: cell(1, 1),
+    })
+    .unwrap();
+    assert_eq!(
+        idle_engine::mech::ledger::read(&e.state.cycle, scrap),
+        before - hut.cost[scrap]
+    );
+    // 和小屋重叠的地方盖不了。
+    assert!(e
+        .command(&Command::MissionBuild {
+            shell: "hut".into(),
+            cell: cell(2, 2),
+        })
+        .is_err());
+    e.command(&Command::MissionWalk { cell: cell(2, 2) })
+        .unwrap();
+    e.command(&Command::MissionUse {
+        item: "tent".into(),
+        op: None,
+        cell: Some(cell(2, 3)),
+    })
+    .unwrap();
+    let sk = on_map(&mut e).clone();
+    assert_eq!(
+        idle_engine::mech::skirmish::furnished(map, &sk),
+        vec![vec!["tent".to_string()]]
+    );
+    let want = idle_engine::mech::skirmish::keep_yield(map, &sk);
+    assert!(!want.is_zero(), "a tent in a hut pays");
+    e.command(&Command::MissionLeave).unwrap();
+    let t = e.state.time;
+    e.advance(t + 1);
+    let f = e.state.cycle.tile(tile).frozen.clone().unwrap();
+    assert_eq!(f.yields, want);
+    assert_eq!(f.shells.len(), 1);
+    // 账本的入账速度里有它。
+    let med = idle_engine::data::Res::get("medicine");
+    assert!(e.state.cycle.rate[med.idx()] >= want[med] * 10_000);
+    // 再进来，屋子和帐篷都还在。
+    e.command(&Command::Sweep {
+        squad: sq,
+        tile,
+        potions: 0,
+        kit: vec![],
+    })
+    .unwrap();
+    let sk = on_map(&mut e).clone();
+    assert_eq!(sk.shells.len(), 1);
+    assert_eq!(idle_engine::mech::skirmish::keep_yield(map, &sk), want);
+}

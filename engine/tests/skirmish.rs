@@ -46,6 +46,7 @@ fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
         id: "row".into(),
         name: String::new(),
         respawn_secs: 0,
+        build: false,
         rows: vec![format!("E{}", ".".repeat(w - 1)), ".".repeat(w)],
         groups: waves
             .iter()
@@ -123,6 +124,7 @@ fn walled() -> SkirmishDef {
         id: "walled".into(),
         name: String::new(),
         respawn_secs: 0,
+        build: false,
         rows: vec![
             ".....#...".into(),
             ".....#...".into(),
@@ -469,6 +471,7 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
         id: "moving".into(),
         name: String::new(),
         respawn_secs: 0,
+        build: false,
         rows: vec![
             "...........".into(),
             "...........".into(),
@@ -613,6 +616,7 @@ fn terrain_puts_start_tags_on_who_stands_there() {
         id: "ground".into(),
         name: String::new(),
         respawn_secs: 0,
+        build: false,
         rows: vec!["E~~^%.".into()],
         groups: vec![],
     };
@@ -686,6 +690,7 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
             id: "brawl".into(),
             name: String::new(),
             respawn_secs: 0,
+            build: false,
             rows: vec![
                 "E.........".into(),
                 "..........".into(),
@@ -780,6 +785,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
         id: "light".into(),
         name: String::new(),
         respawn_secs: 0,
+        build: false,
         rows: rows.clone(),
         groups: vec![grp([9, 5], Act::Lightseek, 0, vec![Mod::Slow], None)],
     };
@@ -807,6 +813,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
         id: "fear".into(),
         name: String::new(),
         respawn_secs: 0,
+        build: false,
         rows: rows.clone(),
         groups: vec![grp(
             [10, 4],
@@ -836,6 +843,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
         id: "swarm".into(),
         name: String::new(),
         respawn_secs: 0,
+        build: false,
         rows: rows.clone(),
         groups: vec![
             grp([6, 4], Act::Swarm, 4, vec![], Tag::named("nest")),

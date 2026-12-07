@@ -235,6 +235,40 @@ pub struct SkirmishDef {
     /// 回来的组数封顶在打掉的组数。0 是不回来。
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub respawn_secs: i64,
+    /// 能在这张图上盖房子（据点，`stronghold.json` 的建筑外壳）：外壳和摆在里面的营地道具离开后
+    /// 留着，按 `stronghold.json` 的 `yields` 给家的账本入账。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub build: bool,
+}
+
+/// 据点的规矩（`stronghold.json`，12-07 方向丙第 5、6 步）：能盖的建筑外壳，和家具（带进来的
+/// 营地道具）摆在哪种外壳里每小时给家的账本入账多少。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct StrongholdFile {
+    #[serde(default)]
+    pub shells: Vec<ShellDef>,
+    #[serde(default)]
+    pub yields: Vec<YieldDef>,
+}
+
+/// 一种建筑外壳：占 `w`×`h` 格（从左上角那一格数），盖一次花家里的 `cost`。名字在 `locales` 的
+/// `shell.<id>.name`。外壳里面照样能走，家具摆在外壳的格子上才算“屋里的”。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ShellDef {
+    pub id: String,
+    #[serde(skip)]
+    pub name: String,
+    pub w: i32,
+    pub h: i32,
+    pub cost: Resources,
+}
+
+/// 一件 `item`（营地道具，`kits.json`）摆在 `shell` 外壳里，每小时给家的账本入账 `per_hour`。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct YieldDef {
+    pub shell: String,
+    pub item: String,
+    pub per_hour: Resources,
 }
 
 fn is_zero_i64(x: &i64) -> bool {

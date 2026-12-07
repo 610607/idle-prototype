@@ -1165,6 +1165,9 @@ pub struct Skirmish {
     /// 扔在地上的道具（诱饵、雷、毒雾）：哪一种、哪一格、到第几步为止（0 是一直在，雷炸了才没）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Dropped>,
+    /// 盖好的建筑外壳（据点，`SkirmishDef::build`）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shells: Vec<Shell>,
     /// 这一趟打掉的组掉的战利品（`GroupDef::loot`），结束时带回家。
     #[serde(default, skip_serializing_if = "crate::data::Resources::is_zero")]
     pub loot: crate::data::Resources,
@@ -1206,6 +1209,24 @@ pub enum ChatKind {
 pub struct Frozen {
     pub alive: Vec<bool>,
     pub at: i64,
+    /// 留在图上的营地道具（据点的家具）和它们的光。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Dropped>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<Light>,
+    /// 盖好的建筑外壳（据点）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shells: Vec<Shell>,
+    /// 离开时数出来的每小时入账（据点里摆在外壳里的家具，`stronghold.json` 的 `yields`）。
+    #[serde(default, skip_serializing_if = "crate::data::Resources::is_zero")]
+    pub yields: crate::data::Resources,
+}
+
+/// 盖在小地图上的一个建筑外壳（`stronghold.json` 的 `shells`）：哪一种、左上角在哪一格。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Shell {
+    pub id: String,
+    pub at: u16,
 }
 
 /// 扔在小地图上的一件道具（`Skirmish::marks`）。

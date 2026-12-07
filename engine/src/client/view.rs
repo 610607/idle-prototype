@@ -2276,6 +2276,9 @@ pub struct SweepView {
     pub name: String,
     /// 能反复进的地点（据点、小镇、地下城）：打赢了这一格也不变成能占的地。
     pub revisit: bool,
+    /// 据点：上次离开时按屋里的家具数出来的每小时入账。
+    #[serde(skip_serializing_if = "Resources::is_zero")]
+    pub yields: Resources,
 }
 
 /// 任务的小地图：格子、小队站在哪、还在的敌人组、能走向哪、队员的伤。
@@ -2321,6 +2324,38 @@ pub struct SkirmishView {
     /// 这一趟镇上发生的事，按先后。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub chatter: Vec<SkirmishChat>,
+    /// 盖好的建筑外壳（据点）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub shells: Vec<SkirmishShell>,
+    /// 能盖的外壳（只有能盖房子的图上有）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<SkirmishPlan>,
+    /// 照现在的摆法，离开后每小时给家里的账本入账多少（据点）。
+    #[serde(skip_serializing_if = "Resources::is_zero")]
+    pub yields: Resources,
+}
+
+/// 盖好的一个建筑外壳：占哪些格、屋里摆着什么家具。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishShell {
+    pub id: String,
+    pub name: String,
+    pub cells: Vec<u16>,
+    pub label: String,
+    /// 屋里的家具（营地道具的 id）。
+    pub furniture: Vec<String>,
+}
+
+/// 一种能盖的外壳：占几格、花多少、家里的钱够不够；每样家具摆进去每小时入账多少。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishPlan {
+    pub id: String,
+    pub name: String,
+    pub w: i32,
+    pub h: i32,
+    pub cost: Resources,
+    pub ok: bool,
+    pub yields: Vec<(String, Resources)>,
 }
 
 /// 背包里的一种道具：几件、怎么用（`use` 是 `kits.json` 里的用法，`t` 是种类）。
@@ -2681,6 +2716,55 @@ pub(crate) fn skirmish_view(
                 until: m.until,
             })
             .collect(),
+        shells: sk
+            .shells
+            .iter()
+            .zip(crate::mech::skirmish::furnished(map, sk))
+            .map(|(sh, furniture)| {
+                let cells = crate::mech::skirmish::shell_cells(map, sh);
+                SkirmishShell {
+                    id: sh.id.clone(),
+                    name: c
+                        .stronghold
+                        .shells
+                        .iter()
+                        .find(|d| d.id == sh.id)
+                        .map(|d| d.name.clone())
+                        .unwrap_or_default(),
+                    label: cells.first().map(|&x| g.label(x)).unwrap_or_default(),
+                    cells,
+                    furniture,
+                }
+            })
+            .collect(),
+        plans: if map.build {
+            c.stronghold
+                .shells
+                .iter()
+                .map(|d| SkirmishPlan {
+                    id: d.id.clone(),
+                    name: d.name.clone(),
+                    w: d.w,
+                    h: d.h,
+                    cost: d.cost.clone(),
+                    ok: crate::mech::ledger::covers(&state.cycle, &d.cost),
+                    yields: c
+                        .stronghold
+                        .yields
+                        .iter()
+                        .filter(|y| y.shell == d.id)
+                        .map(|y| (y.item.clone(), y.per_hour.clone()))
+                        .collect(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        },
+        yields: if map.build {
+            crate::mech::skirmish::keep_yield(map, sk)
+        } else {
+            Resources::default()
+        },
         chatter: sk
             .chatter
             .iter()
@@ -2783,6 +2867,7 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
                         .and_then(|x| crate::data::content().skirmish(x))
                         .map_or_else(String::new, |m| m.name.clone()),
                     revisit: t.revisit,
+                    yields: crate::mech::missions::place_yield(state, tile),
                 }
             })
             .collect(),

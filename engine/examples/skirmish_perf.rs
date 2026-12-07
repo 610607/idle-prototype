@@ -57,6 +57,7 @@ fn tiled(base: &SkirmishDef, n: usize) -> SkirmishDef {
         id: format!("{}x{n}", base.id),
         name: base.name.clone(),
         respawn_secs: 0,
+        build: false,
         rows,
         groups,
     }

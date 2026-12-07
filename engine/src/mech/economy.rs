@@ -428,6 +428,14 @@ pub fn work_out(state: &GameState) -> EconCalc {
         }
     }
     out.income[Res::with(ResRole::Rift).idx()] += out.rift * 10_000;
+    // 据点（方向丙）：上次离开时按外壳里的家具数出来的每小时入账（`Frozen::yields`）。
+    for (_, t) in cy.tiles() {
+        if let Some(f) = &t.frozen {
+            for (r, n) in f.yields.nonzero() {
+                out.income[r.idx()] += n * 10_000;
+            }
+        }
+    }
 
     // 4. Trust targets and talent rates.
     for dc in out.districts.iter_mut() {

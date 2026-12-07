@@ -2314,6 +2314,8 @@ pub struct Content {
     pub kits: Vec<skirmish::KitDef>,
     /// 镇上的规矩（`town.json`）：人和人的互动、店。
     pub town: skirmish::TownFile,
+    /// 据点的规矩（`stronghold.json`）：建筑外壳、家具入账。
+    pub stronghold: skirmish::StrongholdFile,
     /// The defenders that are not operatives (`characters.json`, with `backing`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
@@ -2510,6 +2512,10 @@ const FILES: &[(&str, &str)] = &[
     ("terrains.json", include_str!("../../content/terrains.json")),
     ("kits.json", include_str!("../../content/kits.json")),
     ("town.json", include_str!("../../content/town.json")),
+    (
+        "stronghold.json",
+        include_str!("../../content/stronghold.json"),
+    ),
 ];
 
 fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
@@ -2651,6 +2657,7 @@ fn load() -> Content {
     let terrains: Vec<skirmish::TerrainDef> = parse("terrains.json");
     let kits: Vec<skirmish::KitDef> = parse("kits.json");
     let town: skirmish::TownFile = parse("town.json");
+    let stronghold: skirmish::StrongholdFile = parse("stronghold.json");
     let mut missions: Vec<missions::MissionDef> = parse("missions.json");
     // 任务的敌人只写在它的小地图里（#288）：几波就是小地图里的组，按写的先后。
     for m in &mut missions {
@@ -2771,6 +2778,7 @@ fn load() -> Content {
         terrains,
         kits,
         town,
+        stronghold,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
             .by_id
@@ -3028,6 +3036,9 @@ fn localize(c: &mut Content) {
     for m in &mut c.maps {
         m.name = text("map", &m.id, "name");
     }
+    for sh in &mut c.stronghold.shells {
+        sh.name = text("shell", &sh.id, "name");
+    }
     for m in &mut c.skirmishes {
         m.name = text("area", &m.id, "name");
         for g in &mut m.groups {
@@ -3195,6 +3206,17 @@ pub fn validate() -> Vec<String> {
                     shop.id, w.item
                 ));
             }
+        }
+    }
+    for y in &c.stronghold.yields {
+        if !c.stronghold.shells.iter().any(|s| s.id == y.shell) {
+            errs.push(format!("stronghold.json yield: no shell {}", y.shell));
+        }
+        if c.kit(&y.item).is_none_or(|k| !k.effect.camp()) {
+            errs.push(format!(
+                "stronghold.json yield: {} is not a camp item",
+                y.item
+            ));
         }
     }
     for m in &c.town.mingle {

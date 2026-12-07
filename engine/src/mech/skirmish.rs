@@ -91,6 +91,7 @@ impl Skirmish {
             status: Vec::new(),
             met: Vec::new(),
             chatter: Vec::new(),
+            shells: Vec::new(),
         }
     }
 
@@ -431,6 +432,88 @@ pub fn chat_text(map: &SkirmishDef, c: &crate::mech::state::Chat) -> String {
             }
         }
     }
+}
+
+/// 建筑外壳 `sh` 占的格子（从左上角数 `w`×`h`）；定义没了或出了图是空的。
+pub fn shell_cells(map: &SkirmishDef, sh: &crate::mech::state::Shell) -> Vec<u16> {
+    let Some(def) = content().stronghold.shells.iter().find(|d| d.id == sh.id) else {
+        return Vec::new();
+    };
+    let g = map.grid();
+    let (x0, y0) = (sh.at as i32 % g.w, sh.at as i32 / g.w);
+    if x0 + def.w > g.w || y0 + def.h > g.h {
+        return Vec::new();
+    }
+    (0..def.h)
+        .flat_map(|dy| (0..def.w).map(move |dx| ((y0 + dy) * g.w + x0 + dx) as u16))
+        .collect()
+}
+
+/// 在左上角 `cell` 盖一个 `id` 外壳（[`Command::MissionBuild`](crate::mech::intent::Command::MissionBuild)，
+/// 只在能盖房子的图上）：占的格子都得是空地（不是墙和入口），没有人、敌人、营地道具，也不和别的外壳
+/// 重叠。不花步数；花的钱由调用的一方扣。
+pub fn build(map: &SkirmishDef, sk: &mut Skirmish, id: &str, cell: u16) -> Result<(), Refused> {
+    if sk.end.is_some() {
+        return Err(Refused::Over);
+    }
+    if !map.build {
+        return Err(Refused::NoWay);
+    }
+    let sh = crate::mech::state::Shell {
+        id: id.to_string(),
+        at: cell,
+    };
+    let cells = shell_cells(map, &sh);
+    if cells.is_empty() {
+        return Err(Refused::NoWay);
+    }
+    let taken: Vec<u16> = sk.shells.iter().flat_map(|s| shell_cells(map, s)).collect();
+    for &c in &cells {
+        if map.ground(c) != Ground::Floor
+            || sk.at == Some(c)
+            || (0..map.groups.len()).any(|k| sk.alive[k] && group_at(map, sk, k) == Some(c))
+            || camp_at(sk, c).is_some()
+            || taken.contains(&c)
+        {
+            return Err(Refused::Taken);
+        }
+    }
+    sk.shells.push(sh);
+    Ok(())
+}
+
+/// 每个外壳里摆着的营地道具（家具），按外壳的先后。
+pub fn furnished(map: &SkirmishDef, sk: &Skirmish) -> Vec<Vec<String>> {
+    sk.shells
+        .iter()
+        .map(|sh| {
+            let cells = shell_cells(map, sh);
+            sk.marks
+                .iter()
+                .filter(|m| cells.contains(&m.cell))
+                .filter(|m| content().kit(&m.item).is_some_and(|k| k.effect.camp()))
+                .map(|m| m.item.clone())
+                .collect()
+        })
+        .collect()
+}
+
+/// 据点现在的摆法每小时给家的账本入账多少：每个外壳里的每件家具按 `stronghold.json` 的 `yields`。
+pub fn keep_yield(map: &SkirmishDef, sk: &Skirmish) -> crate::data::Resources {
+    let mut out = crate::data::Resources::default();
+    for (sh, items) in sk.shells.iter().zip(furnished(map, sk)) {
+        for item in items {
+            for y in content()
+                .stronghold
+                .yields
+                .iter()
+                .filter(|y| y.shell == sh.id && y.item == item)
+            {
+                out.add(&y.per_hour);
+            }
+        }
+    }
+    out
 }
 
 /// 第 `k` 组现在站的格子。
@@ -897,8 +980,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
                     })
                     .collect();
                 // 按步数和组号挑一格（同一局重放一样）；有一份机会站着不动。
-                let pick =
-                    (sk.steps as usize).wrapping_mul(7).wrapping_add(k * 3) % (open.len() + 1);
+                let pick = (sk.steps as usize).wrapping_add(k * k) % (open.len() + 1);
                 open.get(pick).copied()
             }
             Act::Prey => {

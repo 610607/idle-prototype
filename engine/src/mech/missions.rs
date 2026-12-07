@@ -62,6 +62,7 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
             skirmish::talk(map, sk, *group as usize)
         }),
         Command::MissionTrade { group, item, buy } => trade(state, *group as usize, item, *buy),
+        Command::MissionBuild { shell, cell } => build(state, shell, *cell),
         _ => return None,
     })
 }
@@ -224,10 +225,26 @@ pub fn sweep(
         .clone();
     let mut sk = Skirmish::new(state, map, Site::Tile(tile), &party);
     sk.alive = thawed(state, tile, map);
+    if let Some(f) = state.cycle.tile(tile).frozen.as_ref() {
+        sk.marks = f.marks.clone();
+        sk.lights = f.lights.clone();
+        sk.shells = f.shells.clone();
+    }
     sk.potions = potions;
     sk.kit = kit;
     state.cycle.errand.as_mut().expect("just entered").skirmish = Some(sk);
     Ok(())
+}
+
+/// 据点 `tile` 上次离开时按屋里的家具数出来的每小时入账（`Frozen::yields`）。
+pub fn place_yield(state: &GameState, tile: u16) -> Resources {
+    state
+        .cycle
+        .tile(tile)
+        .frozen
+        .as_ref()
+        .map(|f| f.yields.clone())
+        .unwrap_or_default()
 }
 
 /// 能反复进的地点上次离开时冻结下来的样子（`Tile::frozen`）：打掉的组还没了，只是离开后每过
@@ -412,6 +429,22 @@ pub fn trade(state: &mut GameState, k: usize, item: &str, buy: bool) -> ActResul
             buy,
         },
     });
+    Ok(())
+}
+
+/// 在据点的小地图上盖一个外壳（[`Command::MissionBuild`]）：钱从家里的库存扣。
+pub fn build(state: &mut GameState, id: &str, cell: u16) -> ActResult {
+    let Some(def) = content().stronghold.shells.iter().find(|d| d.id == id) else {
+        return Err(t!("err.shell_unknown"));
+    };
+    if !crate::mech::ledger::covers(&state.cycle, &def.cost) {
+        return Err(t!("err.trade_short"));
+    }
+    on_map(state, |_, sk| {
+        let map = content().skirmish(&sk.map).ok_or(Refused::NoMap)?;
+        skirmish::build(map, sk, id, cell)
+    })?;
+    crate::mech::ledger::try_debit(state, &def.cost);
     Ok(())
 }
 
@@ -778,9 +811,20 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
     let again = matches!(sk.site, Site::Tile(t) if state.cycle.tile(t).revisit);
     if let (true, Site::Tile(tile)) = (again, sk.site) {
         let at = state.time - state.cycle.paused_secs;
+        // 营地道具（据点的家具）、它们的光、盖好的外壳留在图上；据点按摆法数出每小时入账。
+        let camp = |item: &str| content().kit(item).is_some_and(|k| k.effect.camp());
+        let map = content().skirmish(&sk.map);
+        let yields = map
+            .filter(|m| m.build)
+            .map(|m| skirmish::keep_yield(m, &sk))
+            .unwrap_or_default();
         state.cycle.tile_mut(tile).frozen = Some(crate::mech::state::Frozen {
             alive: sk.alive.clone(),
             at,
+            marks: sk.marks.iter().filter(|m| camp(&m.item)).cloned().collect(),
+            lights: sk.lights.iter().filter(|l| l.until == 0).cloned().collect(),
+            shells: sk.shells.clone(),
+            yields,
         });
     }
     if let (true, false, Site::Tile(tile)) = (won, again, sk.site) {

@@ -654,6 +654,7 @@
   "glossary.res.tent.text": "家里做的营地建筑。放在小队旁边的一格：小队在旁边待机一回合，未倒下的队员各恢复一些生命。",
   "err.kit_taken": "那一格已经有东西了",
   "err.npc_far": "得先走到他旁边",
+  "err.shell_unknown": "没有这种建筑",
   "err.npc_no_shop": "他不做买卖",
   "err.npc_no_ware": "他不买卖这样东西",
   "err.trade_short": "钱不够",
