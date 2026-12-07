@@ -10,6 +10,7 @@ import { awayWith, HireButton, lineupNote, lineupOf, PendingLine, RefitUndo, ref
 import { cardRef, districtRef, opRef, PassedLine, RefChip, resRef, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
 import { Portrait } from './Portrait';
+import { Button, Card, Chip, Empty } from './kit';
 
 function CondNode({ c }: { c: Cond }): ReactNode {
   switch (c.t) {
@@ -168,8 +169,8 @@ export function CharPage({ def, onClose }: { def: string; onClose: () => void })
           <h2 className="op-hero-name">{c.name}</h2>
           <div className="row wrap" style={{ gap: 6 }}>
             {kindRef ? <RefChip r={kindRef} /> : null}
-            <span className="chip">{t(`sheets.char.kind.${c.kind}`)}</span>
-            <span className="chip">{t(c.front ? 'sheets.char.front' : 'sheets.char.back')}</span>
+            <Chip>{t(`sheets.char.kind.${c.kind}`)}</Chip>
+            <Chip>{t(c.front ? 'sheets.char.front' : 'sheets.char.back')}</Chip>
           </div>
           <div className="row wrap small" style={{ gap: 4 }}>
             <span className="muted">{t('sheets.char.faction')}</span>
@@ -310,7 +311,7 @@ function OpTraits({ o }: { o: { traits: TraitView[]; growing?: GrowingView[] } }
           <div key={tr.id} className={'trait' + (tr.exp ? ' exp' : '')}>
             <div className="row wrap" style={{ gap: 6 }}>
               <RefChip r={tr.ref ?? cardRef(g, `trait.${tr.id}`, view)} />
-              {tr.exp ? <span className="chip warn">{t('sheets.op.exp')}</span> : null}
+              {tr.exp ? <Chip tone="warn">{t('sheets.op.exp')}</Chip> : null}
               <span className="grow" />
               <TagIO reads={tr.reads} writes={tr.writes} />
             </div>
@@ -351,8 +352,8 @@ function OpGiven({ o }: { o: OpView }) {
             <span className="small muted">{t(`sheets.op.given_way.${g.way}`)}</span>
             <RefChip r={g.from} />
             {g.tag ? <TagChip tag={g.tag} n={g.n} /> : null}
-            {g.cat ? <span className="chip">{g.cat_name ?? g.cat}</span> : null}
-            {g.passive ? <span className="chip">{t('sheets.op.given_passive')}</span> : null}
+            {g.cat ? <Chip>{g.cat_name ?? g.cat}</Chip> : null}
+            {g.passive ? <Chip>{t('sheets.op.given_passive')}</Chip> : null}
             <span className="grow" />
             {g.passive ? <TagIO reads={g.reads ?? []} writes={g.writes ?? []} /> : null}
           </div>
@@ -372,7 +373,7 @@ function OpSkills({ o }: { o: { skills: SkillView[] } }) {
           <div key={s.id} className="trait">
             <div className="row wrap" style={{ gap: 6 }}>
               <RefChip r={s.ref ?? cardRef(g, `skill.${s.id}`, view)} />
-              <span className="chip">{s.passive ? t('sheets.op.skill_passive') : t('sheets.op.skill_active')}</span>
+              <Chip>{s.passive ? t('sheets.op.skill_passive') : t('sheets.op.skill_active')}</Chip>
               {s.from && (
                 <span className="small muted row" style={{ gap: 4 }}>
                   {t('sheets.op.skill_from')}
@@ -399,9 +400,9 @@ function AssignBlock({ o }: { o: OpView }) {
     <Section title={t('sheets.assign.title')} icon="squad" tone="elec" hint={<Said text={o.status} segs={o.status_segs} />}>
       <div className="row wrap">
         {shows(view, 'squad') && a.t === 'squad' ? (
-          <button className="btn small" onClick={() => open({ kind: 'pick', squad: a.squad, replace: o.id })}>
+          <Button small onClick={() => open({ kind: 'pick', squad: a.squad, replace: o.id })}>
             <Icon id="roster" size={16} /> {t('team.op.swap')}
-          </button>
+          </Button>
         ) : null}
         {(shows(view, 'squad') ? view.squads : []).map((s, i) => {
           const base = lineupOf(s);
@@ -432,9 +433,9 @@ function AssignBlock({ o }: { o: OpView }) {
             <span className="row small" style={{ gap: 4 }}>
               {tn('sheets.assign.goto', { tile: <TileLink tile={a.tile} /> })}
             </span>
-            <button className="btn small" onClick={() => run({ cmd: 'garrison', op: o.id, tile: null }, t('sheets.assign.unguarded'))}>
+            <Button small onClick={() => run({ cmd: 'garrison', op: o.id, tile: null }, t('sheets.assign.unguarded'))}>
               {t('sheets.assign.unguard')}
-            </button>
+            </Button>
           </>
         ) : (
           <span className="small faint">{t('sheets.assign.garrison_hint')}</span>
@@ -454,7 +455,7 @@ function EquipBlock({ o }: { o: OpView }) {
     <Section title={t('sheets.equip.title')} icon="equip" tone="rust">
       {held ? (
         <div className="row wrap small squad-pending" style={{ gap: 6, marginBottom: 6 }}>
-          <span className="chip warn">{t('team.later.title')}</span>
+          <Chip tone="warn">{t('team.later.title')}</Chip>
           <span>{refitSaid(held)}</span>
           <RefitUndo host={o.id} />
         </div>
@@ -471,9 +472,9 @@ function EquipBlock({ o }: { o: OpView }) {
                 <span className="small muted">{t('sheets.equip.rider')}</span>
                 <RefChip r={r} />
               </div>
-              <button className="btn small" style={{ marginTop: 4 }} onClick={() => run({ cmd: 'equip', op: o.id, item: null }, t('sheets.equip.rider_off', { op: r.name }))}>
+              <Button small style={{ marginTop: 4 }} onClick={() => run({ cmd: 'equip', op: o.id, item: null }, t('sheets.equip.rider_off', { op: r.name }))}>
                 {t('sheets.equip.remove')}
-              </button>
+              </Button>
             </div>
           ))
         : null}
@@ -487,12 +488,12 @@ function EquipBlock({ o }: { o: OpView }) {
           <div className="small muted">
             <Said text={o.equipment.desc} segs={o.equipment.desc_segs} />
           </div>
-          <button className="btn small" style={{ marginTop: 4 }} onClick={() => run({ cmd: 'equip', op: o.id, item: null }, t('sheets.equip.removed'))}>
+          <Button small style={{ marginTop: 4 }} onClick={() => run({ cmd: 'equip', op: o.id, item: null }, t('sheets.equip.removed'))}>
             {t('sheets.equip.remove')}
-          </button>
+          </Button>
         </div>
       ) : (
-        <div className="empty">{t('sheets.equip.none')}</div>
+        <Empty>{t('sheets.equip.none')}</Empty>
       )}
       {o.riders?.length || o.equipment ? null : (
         <FitPicker o={o} run={run} />
@@ -511,9 +512,9 @@ function EquipBlock({ o }: { o: OpView }) {
                 </div>
                 <TagIO reads={it.reads} writes={it.writes} />
               </div>
-              <button className="btn small" onClick={() => run({ cmd: 'equip', op: o.id, item: it.id }, t('sheets.equip.equipped', { item: it.ref.name }))}>
+              <Button small onClick={() => run({ cmd: 'equip', op: o.id, item: it.id }, t('sheets.equip.equipped', { item: it.ref.name }))}>
                 {t('team.equip.put_on')}
-              </button>
+              </Button>
             </div>
           ))}
         </div>
@@ -539,9 +540,9 @@ function FitPicker({ o, run }: { o: OpView; run: ReturnType<typeof useCtx>['run'
             <RefChip r={opRef(view, x.id)} />
             <div className="small muted">{t('sheets.equip.fit_hint')}</div>
           </div>
-          <button className="btn small" onClick={() => run({ cmd: 'fit', host: o.id, op: x.id }, t('sheets.equip.fitted', { op: x.ref.name, host: o.ref.name }))}>
+          <Button small onClick={() => run({ cmd: 'fit', host: o.id, op: x.id }, t('sheets.equip.fitted', { op: x.ref.name, host: o.ref.name }))}>
             {t('sheets.equip.fit')}
-          </button>
+          </Button>
         </div>
       ))}
     </div>
@@ -604,24 +605,24 @@ function GambitEditor({ o }: { o: OpView }) {
               })}
             </span>
             <span className="row" style={{ gap: 2 }}>
-              <button className="btn small ghost" onClick={() => move(k, -1)} aria-label={t('sheets.gambit.up')}>
+              <Button variant="ghost" small onClick={() => move(k, -1)} aria-label={t('sheets.gambit.up')}>
                 ↑
-              </button>
-              <button className="btn small ghost" onClick={() => move(k, 1)} aria-label={t('sheets.gambit.down')}>
+              </Button>
+              <Button variant="ghost" small onClick={() => move(k, 1)} aria-label={t('sheets.gambit.down')}>
                 ↓
-              </button>
+              </Button>
             </span>
           </div>
         ))}
       </div>
       {dirty ? (
         <div className="row" style={{ marginTop: 6 }}>
-          <button className="btn small primary" onClick={() => run({ cmd: 'set_gambits', op: o.id, gambits: list }, t('sheets.gambit.saved'))}>
+          <Button variant="primary" small onClick={() => run({ cmd: 'set_gambits', op: o.id, gambits: list }, t('sheets.gambit.saved'))}>
             {t('sheets.gambit.save')}
-          </button>
-          <button className="btn small ghost" onClick={() => setList(o.gambits)}>
+          </Button>
+          <Button variant="ghost" small onClick={() => setList(o.gambits)}>
             {t('sheets.gambit.revert')}
-          </button>
+          </Button>
         </div>
       ) : null}
     </Section>
@@ -652,13 +653,13 @@ function CarryBlock({ o }: { o: OpView }) {
         </div>
       ) : null}
       <div className="row wrap" style={{ marginTop: 6 }}>
-        <button className="btn small" onClick={() => run({ cmd: 'carry', op: o.id, traits: keep }, t('sheets.carry.done', { name: o.ref.name }))}>
+        <Button small onClick={() => run({ cmd: 'carry', op: o.id, traits: keep }, t('sheets.carry.done', { name: o.ref.name }))}>
           {pick ? t('sheets.carry.update') : t('sheets.carry.pick')}
-        </button>
+        </Button>
         {pick ? (
-          <button className="btn small ghost" onClick={() => run({ cmd: 'carry' }, t('sheets.carry.cleared'))}>
+          <Button variant="ghost" small onClick={() => run({ cmd: 'carry' }, t('sheets.carry.cleared'))}>
             {t('sheets.carry.clear')}
-          </button>
+          </Button>
         ) : null}
       </div>
     </Section>
@@ -680,18 +681,18 @@ function OpDanger({ o, onClose }: { o: OpView; onClose: () => void }) {
         <Icon id={o.locked ? 'unlock' : 'lock'} size={14} /> {o.locked ? t('sheets.lock.unlock') : t('sheets.lock.lock')}
       </button>
       {!o.special && !o.locked && away ? (
-        <span className="chip warn">
+        <Chip tone="warn">
           <Icon id="retire" size={14} /> {tn('sheets.retire.away', { squad: <RefChip r={away.ref ?? squadRef(view, away.id)} /> })}
-        </span>
+        </Chip>
       ) : !o.special && !o.locked ? (
         sure ? (
-          <button className="btn small danger" onClick={() => run({ cmd: 'retire', op: o.id }, t('sheets.retire.done', { name: o.ref.name })) && onClose()}>
+          <Button variant="danger" small onClick={() => run({ cmd: 'retire', op: o.id }, t('sheets.retire.done', { name: o.ref.name })) && onClose()}>
             {t('sheets.retire.confirm')}
-          </button>
+          </Button>
         ) : (
-          <button className="btn small ghost" onClick={() => setSure(true)}>
+          <Button variant="ghost" small onClick={() => setSure(true)}>
             <Icon id="retire" size={14} /> {t('sheets.retire.ask')}
-          </button>
+          </Button>
         )
       ) : null}
     </div>
@@ -718,7 +719,7 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
         <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {c.op.ref.name} <Rarity r={c.op.rarity} name={c.op.rarity_name} />
           <RefChip r={c.op.class_ref ?? cardRef(g, `class.${c.op.class}`, view)} />
-          {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null}
+          {c.familiar ? <Chip tiny tone="warn">{t('panels.candidates.familiar')}</Chip> : null}
           <RoutineMarks marks={routine?.candidates.find((x) => x.id === candidate)?.marks} />
         </span>
       }
@@ -726,19 +727,19 @@ export function CandidateSheet({ candidate, onClose }: { candidate: number; onCl
       onClose={onClose}
       extra={<HireButton c={c} small onHired={onClose} />}
       aside={
-        <div className="card striped">
+        <Card striped>
           <Section title={t('sheets.candidate.hire_title')} icon="hire" tone="good" hint={<Said text={c.source} />}>
             <DryRunView dry={dry} />
             <div className="row wrap" style={{ marginTop: 10 }}>
-              <button className="btn primary" {...softDisabled(!dry?.ok, () => { if (run({ cmd: 'hire', candidate }, t('sheets.candidate.hired', { name: c.op.ref.name }))) onClose(); })}>
+              <Button variant="primary" {...softDisabled(!dry?.ok, () => { if (run({ cmd: 'hire', candidate }, t('sheets.candidate.hired', { name: c.op.ref.name }))) onClose(); })}>
                 {c.cost ? tn('sheets.candidate.hire_cost', { cost: <Cost cost={{ [curKey]: c.cost }} have={view.resources} /> }) : t('sheets.candidate.hire_free')}
-              </button>
-              <button className="btn ghost" onClick={() => run({ cmd: 'dismiss', candidate }, t('sheets.candidate.dismissed')) && onClose()}>
+              </Button>
+              <Button variant="ghost" onClick={() => run({ cmd: 'dismiss', candidate }, t('sheets.candidate.dismissed')) && onClose()}>
                 {t('sheets.candidate.dismiss')}
-              </button>
+              </Button>
             </div>
           </Section>
-        </div>
+        </Card>
       }
     >
       <OpDetail o={c.op} />
@@ -903,9 +904,9 @@ function DistrictPriority({ d }: { d: DistrictView }) {
         })}
       </div>
       {prioDirty ? (
-        <button className="btn small primary" style={{ marginTop: 6 }} onClick={() => run({ cmd: 'set_priority', district: d.id, priority: prio }, t('sheets.priority.saved'))}>
+        <Button variant="primary" small style={{ marginTop: 6 }} onClick={() => run({ cmd: 'set_priority', district: d.id, priority: prio }, t('sheets.priority.saved'))}>
           {t('sheets.priority.save')}
-        </button>
+        </Button>
       ) : null}
     </Section>
   );
@@ -929,7 +930,7 @@ function DistrictPolicy({ d }: { d: DistrictView }) {
             <div className="grow">
               <div className="row wrap" style={{ gap: 6 }}>
                 <RefChip r={p.ref ?? cardRef(g, `policy.${p.id}`, view)} />
-                {d.policy === p.id ? <span className="chip good">{t('sheets.policy.active')}</span> : null}
+                {d.policy === p.id ? <Chip tone="good">{t('sheets.policy.active')}</Chip> : null}
               </div>
               <div className="small muted">
                 <Said text={p.desc} />
@@ -940,12 +941,12 @@ function DistrictPolicy({ d }: { d: DistrictView }) {
         ))}
       </div>
       {dry ? (
-        <div className="card flat" style={{ marginTop: 6 }}>
+        <Card flat style={{ marginTop: 6 }}>
           <DryRunView dry={dry.r} />
-          <button className="btn small primary" style={{ marginTop: 6 }} disabled={!dry.r.ok} onClick={() => run({ cmd: 'set_policy', district: d.id, policy: dry.id }, t('sheets.policy.saved')) && setDry(null)}>
+          <Button variant="primary" small style={{ marginTop: 6 }} disabled={!dry.r.ok} onClick={() => run({ cmd: 'set_policy', district: d.id, policy: dry.id }, t('sheets.policy.saved')) && setDry(null)}>
             {dry.id ? t('sheets.policy.adopt') : t('sheets.policy.cancel')}
-          </button>
-        </div>
+          </Button>
+        </Card>
       ) : null}
     </Section>
   );
@@ -1070,7 +1071,7 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
             </div>
           ) : null}
           {opt && opt.ok ? (
-            <div className="card flat">
+            <Card flat>
               <div className="small">{tn('sheets.customize.total', { cost: <b>{cost}</b>, have: d.population })}</div>
               <div style={{ marginTop: 6 }}>
                 <DryRunView dry={dry} />
@@ -1083,7 +1084,7 @@ function DistrictCustomize({ d }: { d: DistrictView }) {
               >
                 {t('sheets.customize.order')}
               </button>
-            </div>
+            </Card>
           ) : null}
         </div>
       )}
@@ -1135,9 +1136,9 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
           })}
         </div>
         {edit ? (
-          <button className="btn small" style={{ marginTop: 6 }} onClick={() => open({ kind: 'pick', squad })}>
+          <Button small style={{ marginTop: 6 }} onClick={() => open({ kind: 'pick', squad })}>
             <Icon id="roster" size={16} /> {t('team.squad.pick')}
-          </button>
+          </Button>
         ) : null}
       </Section>
       {shows(view, 'routes') ? (
@@ -1163,13 +1164,13 @@ export function SquadSheet({ squad, onClose }: { squad: number; onClose: () => v
           </div>
           <LapsLine laps={laps} view={view} />
           <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
-            <button className="btn small" onClick={() => startPlan(setPlan, s)} disabled={!s.members.length}>
+            <Button small onClick={() => startPlan(setPlan, s)} disabled={!s.members.length}>
               {t('panels.squad.plan')}
-            </button>
+            </Button>
             {canRecall(s) ? (
-              <button className="btn small" onClick={() => run({ cmd: 'recall', squad }, t('panels.squad.recalled', { squad: s.ref.name }))}>
+              <Button small onClick={() => run({ cmd: 'recall', squad }, t('panels.squad.recalled', { squad: s.ref.name }))}>
                 {t('panels.squad.recall')}
-              </button>
+              </Button>
             ) : null}
           </div>
         </Section>
@@ -1197,7 +1198,7 @@ function TripBlock({ squad }: { squad: number }) {
             </button>
           </div>
         ))}
-        {trip.results.length === 0 ? <div className="empty">{t('sheets.trip.patrol_only')}</div> : null}
+        {trip.results.length === 0 ? <Empty>{t('sheets.trip.patrol_only')}</Empty> : null}
       </div>
       <PassedLine passed={trip.passed} label={t('sheets.trip.passed')} />
       <div className="row wrap small" style={{ gap: 8, marginTop: 6 }}>

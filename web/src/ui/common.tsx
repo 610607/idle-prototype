@@ -6,6 +6,9 @@ import { resKeys } from '../resources';
 import type { Plan, PlanView } from './Plan';
 import type { Command, Delta, DryRun, LapsPreview, Resources, Tag, UnlockSystem, View } from '../types';
 import { RefChip, resRef, Said, TileLink } from './Term';
+import { Button } from './kit/Button';
+export { Bar, HpShieldBar, Section } from './kit/Layout';
+export type { Tone } from './kit/Layout';
 
 // ---------------------------------------------------------------------------
 // App context: the engine, the latest view, and the few UI actions every panel needs.
@@ -270,28 +273,7 @@ export function Cost({ cost, have, shortfall }: { cost: Resources; have?: Resour
   );
 }
 
-export function Bar({ value, max, tone }: { value: number; max: number; tone?: 'good' | 'bad' | 'warn' }) {
-  const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
-  return (
-    <div className={'bar ' + (tone ?? '')}>
-      <i style={{ width: pct + '%' }} />
-    </div>
-  );
-}
 
-/** Health with the shield on its end, in the shield's colour. Past the top the bar holds health
- *  plus shield, so both squeeze to fit. */
-export function HpShieldBar({ hp, max, shield, tone }: { hp: number; max: number; shield: number; tone?: 'good' | 'bad' | 'warn' }) {
-  const whole = Math.max(1, max, hp + shield);
-  const h = (Math.max(0, hp) / whole) * 100;
-  const s = (Math.max(0, shield) / whole) * 100;
-  return (
-    <div className={'bar ' + (tone ?? '')} style={{ marginTop: 2 }}>
-      <i style={{ width: h + '%' }} />
-      {s > 0 ? <i className="shield" style={{ left: h + '%', width: s + '%' }} /> : null}
-    </div>
-  );
-}
 
 export function Rarity({ r, name }: { r: number; name: string }) {
   return <span className={`rarity r${r}`}>{name}</span>;
@@ -406,9 +388,9 @@ export function Page({
   return (
     <div className="page" data-self-term={selfTerm}>
       <div className="page-head">
-        <button className="btn ghost small" onClick={onClose} aria-label={t('common.page.back')} title={t('common.page.back_title')}>
+        <Button variant="ghost" small onClick={onClose} aria-label={t('common.page.back')} title={t('common.page.back_title')}>
           <Icon id="chevron-right" className="flip" /> {t('common.page.back')}
-        </button>
+        </Button>
         {icon ? <Icon id={icon} size={32} /> : null}
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="crumbs ellipsis" hidden={noCrumbs}>
@@ -445,9 +427,9 @@ export function ConfirmDialog({ ask, onDone }: { ask: ConfirmAsk; onDone: () => 
         <h2 style={{ fontSize: 20 }}>{ask.title}</h2>
         <div className="small muted">{ask.body}</div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
-          <button className="btn ghost" onClick={onDone}>
+          <Button variant="ghost" onClick={onDone}>
             {t('common.confirm.cancel')}
-          </button>
+          </Button>
           <button
             className={'btn ' + (ask.danger ? 'danger' : 'primary')}
             onClick={() => {
@@ -460,43 +442,5 @@ export function ConfirmDialog({ ask, onDone }: { ask: ConfirmAsk; onDone: () => 
         </div>
       </div>
     </div>
-  );
-}
-
-/** Enamel colour of a section's badge: what kind of thing the plate holds. */
-export type Tone = 'hazard' | 'bad' | 'good' | 'rift' | 'elec' | 'rust' | 'steel';
-
-/** A steel plate with a stencilled header. `tone` paints the header badge; `flush` drops the plate
- *  (for sections that sit inside a card of their own). */
-export function Section({
-  title,
-  icon,
-  hint,
-  tone,
-  flush,
-  id,
-  children,
-}: {
-  title: ReactNode;
-  icon?: string;
-  hint?: ReactNode;
-  tone?: Tone;
-  flush?: boolean;
-  id?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section id={id} className={'section tone-' + (tone ?? 'steel') + (flush ? ' flush' : '')}>
-      <div className="section-title">
-        {icon ? (
-          <span className="section-badge">
-            <Icon id={icon} size={16} />
-          </span>
-        ) : null}
-        <h3>{title}</h3>
-        {hint ? <span className="hint">{hint}</span> : null}
-      </div>
-      <div className="section-body">{children}</div>
-    </section>
   );
 }

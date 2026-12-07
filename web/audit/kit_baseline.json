@@ -1,0 +1,39 @@
+{
+  "Button": {
+    "BattleReport.tsx": 1,
+    "Debug.tsx": 3,
+    "Errands.tsx": 1,
+    "Panels.tsx": 7,
+    "Sheets.tsx": 7,
+    "Shell.tsx": 4,
+    "Skirmish.tsx": 6,
+    "Team.tsx": 2,
+    "Term.tsx": 1,
+    "TileSheet.tsx": 10,
+    "common.tsx": 1
+  },
+  "RoundKey": {
+    "Board.tsx": 1,
+    "Debug.tsx": 1
+  },
+  "ListRow": {
+    "Panels.tsx": 1,
+    "Sheets.tsx": 7,
+    "Team.tsx": 3,
+    "TileSheet.tsx": 3
+  },
+  "Segmented": {
+    "Sheets.tsx": 2,
+    "Team.tsx": 1,
+    "TileSheet.tsx": 1
+  },
+  "Stepper": {
+    "Team.tsx": 2
+  },
+  "Chip": {
+    "Term.tsx": 1
+  },
+  "Empty": {
+    "Term.tsx": 1
+  }
+}
