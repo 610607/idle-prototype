@@ -139,6 +139,14 @@ impl Skirmish {
     /// 第 `k` 组没了。
     pub fn kill(&mut self, k: usize) {
         self.crew.alive.set(Row(k as u32), false);
+        self.stir(k);
+    }
+
+    /// 第 `k` 组变了（挪了、标签变了、知道了新事、没了）：下次人和人互动要看它。
+    pub fn stir(&mut self, k: usize) {
+        if let Some(d) = self.crew.stir.as_mut() {
+            d.mark(k as u32);
+        }
     }
 
     /// 每组还在不在，按组号（存进冻结的地块）。
@@ -151,6 +159,7 @@ impl Skirmish {
         for (k, &a) in alive.iter().enumerate().take(self.crew.len()) {
             self.crew.alive.set(Row(k as u32), a);
         }
+        self.crew.stir = None;
     }
 
     /// 第 `k` 组站的格子（会走的组按走到的算）。
@@ -161,6 +170,7 @@ impl Skirmish {
     /// 第 `k` 组走到 `c`。
     pub fn set_pos(&mut self, k: usize, c: u16) {
         self.crew.cast.put(Row(k as u32), Some(c));
+        self.stir(k);
     }
 
     /// 第 `k` 组听见哪一格打起来了。
@@ -1173,9 +1183,24 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
     }
     let n = map.groups.len();
     let g = map.grid();
+    // 只看至少一边变了的那几对：两边都没变的，结果和上次看它时一样（没碰上新的，也没有新事可说）。
+    // 这一轮里变了的记进下一轮，也让这一轮后面的对子看它。
+    let hot: Option<Vec<u32>> = sk
+        .crew
+        .stir
+        .replace(Default::default())
+        .map(|mut d| d.take());
+    let was = |k: usize| {
+        hot.as_ref()
+            .is_none_or(|h| h.binary_search(&(k as u32)).is_ok())
+    };
     for x in 0..n {
         for y in x + 1..n {
-            if !sk.alive(x)
+            let now = |sk: &Skirmish, k: usize| {
+                was(k) || sk.crew.stir.as_ref().is_some_and(|d| d.is_marked(k as u32))
+            };
+            if !(now(sk, x) || now(sk, y))
+                || !sk.alive(x)
                 || !sk.alive(y)
                 || g.manhattan(sk.pos(x), sk.pos(y)) != 1
                 || crate::mech::sides::between(sk.faction(x), sk.faction(y)) == Stance::Hostile
@@ -1215,7 +1240,10 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
             // 挨着的两个人互相说自己知道的事。
             if sk.alive(x) && sk.alive(y) {
                 let at = sk.steps as i64;
-                actor::meet(&mut Mind::idle(sk), at, Row(x as u32), Row(y as u32));
+                let woke = actor::meet(&mut Mind::idle(sk), at, Row(x as u32), Row(y as u32));
+                for r in woke {
+                    sk.stir(r.idx());
+                }
             }
         }
     }
@@ -1241,6 +1269,8 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
         .status
         .get_mut(Row(b as u32))
         .retain(|t| !m.b_loses.contains(t));
+    sk.stir(a);
+    sk.stir(b);
     if m.b_leaves {
         sk.kill(b);
     }
@@ -1263,13 +1293,17 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     let party = sk.at.is_some_and(near);
     let at = sk.steps as i64;
     let mut mind = Mind::idle(sk);
+    let mut learned = Vec::new();
     for k in 0..n {
-        if saw[k] {
-            actor::see(&mut mind, at, Row(k as u32), fact);
+        if saw[k] && actor::see(&mut mind, at, Row(k as u32), fact) {
+            learned.push(k);
         }
     }
     if party {
         actor::see(&mut mind, at, Row(n as u32), fact);
+    }
+    for k in learned {
+        sk.stir(k);
     }
 }
 
