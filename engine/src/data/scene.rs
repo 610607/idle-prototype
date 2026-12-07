@@ -145,6 +145,9 @@ pub struct MissionSpec {
     /// 带几瓶血瓶进去（家里得有这么多）。
     #[serde(default, skip_serializing_if = "is_zero")]
     pub potions: u32,
+    /// 换一张小地图（`skirmish.json` 的 id）：调试场景拿任务的人和档，在别的图上试玩法。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map: Option<String>,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -448,6 +451,7 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../scenes/squad_places.json"),
     ),
     ("squad_swap", include_str!("../../scenes/squad_swap.json")),
+    ("street_door", include_str!("../../scenes/street_door.json")),
     ("surge_eve", include_str!("../../scenes/surge_eve.json")),
     ("tide_entry", include_str!("../../scenes/tide_entry.json")),
     ("tower_squad", include_str!("../../scenes/tower_squad.json")),

@@ -286,6 +286,8 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         op: Option<u32>,
     },
+    /// 小地图里原地等一回合：算一步，会走的敌人走一回合（走过来挨上了就打）。
+    MissionWait,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -313,7 +315,8 @@ impl Command {
             | Command::MissionEnter { .. }
             | Command::MissionWalk { .. }
             | Command::MissionLeave
-            | Command::MissionHeal { .. } => None,
+            | Command::MissionHeal { .. }
+            | Command::MissionWait => None,
             // 做血瓶开局就能做（开局送的、自己做的血瓶带进小地图）。
             Command::Brew { .. } => None,
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the

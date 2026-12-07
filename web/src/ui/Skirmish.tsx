@@ -112,6 +112,12 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
   if (f && (!prev?.last_fight || prev.last_fight.step !== f.step)) {
     out.push({ key: 'f', text: t(f.won ? 'errands.sk.log.won' : 'errands.sk.log.lost', { step: f.step, at: f.label, n: f.groups }), tone: f.won ? 'good' : 'bad', fight: f.step });
   }
+  if (prev && prev.at !== null && next.at === prev.at && next.steps > prev.steps && !(f && f.step === step && prev.last_fight?.step !== f.step))
+    out.push({ key: 'z', text: t('errands.sk.log.wait', { step }) });
+  if (prev)
+    next.groups.forEach((g, k) => {
+      if (g.alive && g.roused && !prev.groups[k]?.roused) out.push({ key: 'r' + k, text: t('errands.sk.log.roused', { step, n: k + 1 }), tone: 'bad' });
+    });
   if (prev) {
     const hurt: string[] = [];
     for (const p of next.party) {
@@ -131,7 +137,7 @@ type Ended = { name: string; sweep: boolean; outcome: 'won' | 'lost' | 'left'; l
 let ended: Ended | null = null;
 
 /** 走路的动画：从哪一张局面开始画（走之前的），走过的格子，现在到第几格，在第几格停下开打。 */
-type Walking = { sk: SkirmishView; path: number[]; k: number; fightAt?: number; clash: boolean; report?: BattleReport; title?: string };
+type Walking = { sk: SkirmishView; path: number[]; k: number; fightAt?: number; clash: boolean; report?: BattleReport; title?: string; foes?: number[][] };
 /** 打过的仗的战报（按这一趟和第几步记，消息记录里“回看”用；只留最近几场）。 */
 const fights = new Map<string, BattleReport>();
 function keepFight(id: string, step: number, r: BattleReport) {
@@ -237,7 +243,10 @@ export function SkirmishScreen() {
     return () => window.clearTimeout(id);
   });
   // 走的时候画走之前的局面（打完以后、或者这一趟已经结束了，才换）。
-  const sk = walking && !(walking.clash && live) ? walking.sk : live;
+  // 会走的敌人：走到第 k 格时各组站在预演记下的格子上。
+  const before = walking && !(walking.clash && live) ? walking.sk : live;
+  const moved = walking && before && !walking.clash ? walking.foes?.[walking.k] : undefined;
+  const sk = before && moved ? { ...before, groups: before.groups.map((g, i) => ({ ...g, cell: moved[i] ?? g.cell })) } : before;
   if (!on || !sk || view.phase !== 'active' || looking) {
     const end = ended && !looking && view.phase === 'active' && !on?.skirmish ? <EndCard e={ended} onClose={() => ((ended = null), bump((n) => n + 1))} /> : null;
     return (
@@ -257,7 +266,7 @@ export function SkirmishScreen() {
   // 路线预演：点的格子，或点中那一组的“挨着它”的格子。
   const goal = busy || !sel ? null : sel.kind === 'cell' ? sel.cell : sel.kind === 'group' ? (sk.groups[sel.k]?.approach?.cell ?? null) : null;
   const pv = goal !== null && entered ? game.previewWalk(goal) : null;
-  const route = pv && pv.ok && goal !== null ? { path: pv.path, stop: pv.fight_at, goal } : null;
+  const route = pv && pv.ok && goal !== null ? { path: pv.path, stop: pv.fight_at, roused: pv.roused_at, goal } : null;
   const stopGroup = route && route.stop !== undefined ? sk.groups.findIndex((g) => g.alive && dist(g.cell, route.path[route.stop!]!) <= Math.max(1, g.alert)) : -1;
 
   /** 下走路的命令，再按预演一格一格画过去（旧的 WebAssembly 没有预演、或者减少动画时直接跳）。 */
@@ -278,7 +287,7 @@ export function SkirmishScreen() {
     if (!run(entrance >= 0 ? { cmd: 'mission_enter', entrance } : { cmd: 'mission_walk', cell })) return;
     const title = fight ? t('errands.sk.fight_title', { step: fight.step, at: fight.label }) : undefined;
     if (fight && report) keepFight(id, fight.step, report);
-    if (p && p.ok && p.path.length && !reducedMotion()) setWalking({ sk: live, path: p.path, k: 0, fightAt: p.fight_at, clash: false, report, title });
+    if (p && p.ok && p.path.length && !reducedMotion()) setWalking({ sk: live, path: p.path, k: 0, fightAt: p.fight_at, clash: false, report, title, foes: p.foes });
     else if (report && title && !auto) setOverlay({ kind: 'fight', report, title });
   };
   const click = (c: number) => {
@@ -297,6 +306,18 @@ export function SkirmishScreen() {
     if (c === at) return setSel(null);
     if (sel?.kind === 'cell' && sel.cell === c && sk.ground[c] !== 'wall') return go(c);
     setSel({ kind: 'cell', cell: c });
+  };
+  // 原地等一回合：会走的敌人走一格；走过来挨上了就打，先算好战报开打时播放。
+  const wait = () => {
+    const id = on.id + (on.sweep ?? '');
+    const report = game.waitFights()[0];
+    const step = (live?.steps ?? 0) + 1;
+    if (!run({ cmd: 'mission_wait' })) return;
+    if (report?.log?.length) {
+      const title = t('errands.sk.fight_title', { step, at: cellLabel(sk, sk.at ?? 0) });
+      keepFight(id, step, report);
+      if (!auto) setOverlay({ kind: 'fight', report, title });
+    }
   };
   const leave = () => {
     setSheet(null);
@@ -368,6 +389,8 @@ export function SkirmishScreen() {
     );
   } else if (sel?.kind === 'group') {
     const g = sk.groups[sel.k]!;
+    // 走过去的路上先惊动了会走的敌人就会停下：那时不写“打完预计”（打不到它），写会在哪停。
+    const toward = g.approach && entered ? game.previewWalk(g.approach.cell) : null;
     card = (
       <div className="stack" style={{ gap: 8 }}>
         <div className="row wrap small" style={{ gap: 4, alignItems: 'center' }}>
@@ -382,7 +405,12 @@ export function SkirmishScreen() {
             </div>
           ))}
         </div>
-        {g.approach ? <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, g.approach.cell)} /> : null}
+        {g.approach && toward?.roused_at !== undefined ? (
+          <span className="small">{t('errands.sk.walk_roused', { n: toward.roused_at + 1, at: cellLabel(sk, toward.path[toward.roused_at]!) })}</span>
+        ) : g.approach ? (
+          <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, g.approach.cell)} />
+        ) : null}
+        <span className={'small' + (g.roused ? ' bad' : '')}>{t(g.roused ? 'errands.sk.roused' : g.act === 'hunt' ? 'errands.sk.act_hunt' : g.act === 'patrol' ? 'errands.sk.act_patrol' : 'errands.sk.act_guard', { n: g.alert })}</span>
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">
           {g.approach ? (
@@ -406,7 +434,9 @@ export function SkirmishScreen() {
           <span className="small">
             {route.stop !== undefined
               ? t('errands.sk.walk_stop', { n: route.stop + 1, at: cellLabel(sk, route.path[route.stop]!), group: stopGroup >= 0 ? t('errands.map.group', { n: stopGroup + 1 }) : t('errands.sk.foe') })
-              : t('errands.sk.walk', { n: route.path.length, at: to })}
+              : route.roused !== undefined
+                ? t('errands.sk.walk_roused', { n: route.roused + 1, at: cellLabel(sk, route.path[route.roused]!) })
+                : t('errands.sk.walk', { n: route.path.length, at: to })}
           </span>
         ) : (
           <span className="small">{sk.ground[sel.cell] === 'wall' ? t('errands.sk.wall', { at: to }) : t('errands.sk.no_way', { at: to })}</span>
@@ -448,9 +478,16 @@ export function SkirmishScreen() {
         ) : null}
         <span className="small">{entered ? t('errands.sk.idle') : t('errands.sk.idle_enter')}</span>
         {entered ? (
-          <button className="btn small sk-auto" onClick={() => setAuto(true)}>
-            {t('errands.map.auto')}
-          </button>
+          <div className="row wrap" style={{ gap: 8 }}>
+            {sk.groups.some((g) => g.alive && g.act) ? (
+              <button className="btn small" onClick={wait}>
+                {t('errands.sk.wait')}
+              </button>
+            ) : null}
+            <button className="btn small sk-auto" onClick={() => setAuto(true)}>
+              {t('errands.map.auto')}
+            </button>
+          </div>
         ) : null}
       </div>
     );

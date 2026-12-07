@@ -293,6 +293,12 @@ pub struct WalkPreview {
     /// 在 `path` 的第几格停下开打；一路没碰上敌人时没有。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fight_at: Option<usize>,
+    /// 走到 `path` 的第几格有敌人被惊动，停下来（没打）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roused_at: Option<usize>,
+    /// 每走一格以后各组站的格子（按组的先后）；图上没有会走的敌人时是空的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub foes: Vec<Vec<u16>>,
 }
 
 /// 出击预演 (`Engine::preview_sortie`): what `Command::Sortie` with these anchors would do now.
@@ -955,27 +961,20 @@ impl Engine {
             ok: false,
             path: vec![],
             fight_at: None,
+            roused_at: None,
+            foes: vec![],
         };
         let Some(sk) = crate::mech::missions::skirmish(&self.state) else {
             return none;
         };
         let Some(map) = sk.def() else { return none };
-        if sk.at.is_none() {
-            if !map.entrances().contains(&cell) {
-                return none;
-            }
-            let fight = !skirmish::engaged(map, &sk.alive, cell).is_empty();
-            return WalkPreview {
+        match skirmish::plan(map, sk, cell) {
+            Ok(p) => WalkPreview {
                 ok: true,
-                path: vec![cell],
-                fight_at: fight.then_some(0),
-            };
-        }
-        match skirmish::preview_walk(map, sk, cell) {
-            Ok((path, fight_at)) => WalkPreview {
-                ok: true,
-                path,
-                fight_at,
+                path: p.path,
+                fight_at: p.fight_at,
+                roused_at: p.roused_at,
+                foes: p.foes,
             },
             Err(_) => none,
         }
@@ -990,6 +989,16 @@ impl Engine {
         let mut sk = crate::mech::missions::skirmish(&self.state)?.clone();
         skirmish::go_reporting(&self.state, &mut sk, cell).ok()?;
         view::skirmish_view(&self.state, &sk)
+    }
+
+    /// 小地图原地等一回合（`MissionWait`）会打的仗的战报：会走的敌人走过来挨上了才有。不改局面。
+    pub fn wait_fights(&self) -> Vec<BattleReport> {
+        let _here = self.state.here();
+        let Some(sk) = crate::mech::missions::skirmish(&self.state) else {
+            return vec![];
+        };
+        let mut sk = sk.clone();
+        crate::mech::skirmish::wait_reporting(&self.state, &mut sk).unwrap_or_default()
     }
 
     /// 小地图走一趟路上要打的每一仗的完整战报（和 [`Engine::walk_after`] 同一次走法）：网页开打时

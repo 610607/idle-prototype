@@ -476,6 +476,16 @@ fn mission(state: &mut GameState, m: &crate::data::scene::MissionSpec) -> Result
         .collect::<Result<Vec<u32>, String>>()?;
     missions::start(state, &m.id, &people, &[], m.potions)
         .map_err(|e| step("scene.mission", &m.id, e))?;
+    if let Some(id) = &m.map {
+        let def = crate::data::content()
+            .skirmish(id)
+            .ok_or_else(|| t!("err.scene.unknown", field = "scene.mission.map", id = id))?;
+        let e = state.cycle.errand.as_ref().expect("just started");
+        let old = e.skirmish.as_ref().expect("a mission with a small map");
+        let mut sk = skirmish::Skirmish::new(state, def, old.site, &old.party);
+        sk.potions = old.potions;
+        state.cycle.errand.as_mut().expect("just started").skirmish = Some(sk);
+    }
     if let Some(e) = m.enter {
         missions::enter(state, e).map_err(|x| step("scene.mission.enter", e, x))?;
     }

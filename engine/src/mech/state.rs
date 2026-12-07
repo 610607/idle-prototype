@@ -1120,6 +1120,15 @@ pub struct Skirmish {
     /// 带进来还没喝的血瓶（`Command::MissionHeal`）。结束时剩的跟人回去。
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub potions: u32,
+    /// 每组现在站的格子，按 `groups` 的先后（会走的组动过以后才有；空的时候都在定义写的格子）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pos: Vec<u16>,
+    /// 每组是不是被惊动了（巡逻、追猎的组在追小队）。空的时候都没有。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roused: Vec<bool>,
+    /// 巡逻的组下一个要去的点（`route` 的下标，`route.len()` 是回起点）。空的时候都是 0。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub leg: Vec<u8>,
 }
 
 fn is_zero_u32(n: &u32) -> bool {
