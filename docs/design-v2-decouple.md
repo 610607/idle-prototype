@@ -169,7 +169,7 @@ pub type ActResult = Result<(), String>;
 
 /// 这一刻固定不变的东西（现在 `Timeline::Frame` 的那两样）。
 pub struct Frame {
-    pub border: Vec<u16>,
+    pub border: Vec<Cell>,
     pub pace: Pace,
 }
 

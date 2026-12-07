@@ -15,6 +15,7 @@ use idle_engine::client::textui::session::Entry;
 use idle_engine::client::view::View;
 use idle_engine::data::unlocks::{parse_label, System};
 use idle_engine::data::{board, hooks};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::routes;
 use idle_engine::mech::script;
@@ -287,7 +288,7 @@ fn west_only(e: &Engine) -> bool {
 
 /// Ground the bot may fight and claim from chapter three on: the west, and the north once the
 /// first tide is held (it is shut until then).
-fn is_west(tile: u16) -> bool {
+fn is_west(tile: Cell) -> bool {
     WEST_TILES
         .iter()
         .chain(NORTH_TILES.iter())
@@ -303,7 +304,7 @@ const WALLS: [(&str, &str, Option<&str>); 3] = [
     ("H5", "H6", Some("heart_tool")),
 ];
 
-fn rank(tile: u16) -> (usize, u16) {
+fn rank(tile: Cell) -> (usize, Cell) {
     let pos = ORDER
         .iter()
         .position(|l| parse_label(l) == Some(tile))
@@ -345,7 +346,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
     }
     // Claims, cheapest path first, as long as the price is covered.
     let west = west_only(e);
-    let mut claimable: Vec<u16> = snapshot
+    let mut claimable: Vec<Cell> = snapshot
         .tiles
         .iter()
         .filter(|t| t.claimable && (!west || is_west(t.i)))
@@ -575,7 +576,7 @@ fn act(e: &mut Engine, walk: &mut Walk, now: i64) -> bool {
 /// column (on a copy of the game, as a player tries it in the planner), with whoever is hurt
 /// healed first, and make the first move that lets the squad through `anchors` (healing for it
 /// if that was part of it).
-fn arrange_for(e: &mut Engine, walk: &mut Walk, sq: u32, anchors: &[u16]) -> bool {
+fn arrange_for(e: &mut Engine, walk: &mut Walk, sq: u32, anchors: &[Cell]) -> bool {
     let save = e.save();
     let heals: Vec<Command> = e
         .view()
@@ -694,12 +695,12 @@ fn glass(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
 }
 
 /// A tile by its label.
-fn at(label: &str) -> u16 {
+fn at(label: &str) -> Cell {
     parse_label(label).unwrap()
 }
 
 /// A build if that building is open and paid for.
-fn build(e: &mut Engine, snapshot: &mut View, walk: &mut Walk, tile: u16, facility: &str) -> bool {
+fn build(e: &mut Engine, snapshot: &mut View, walk: &mut Walk, tile: Cell, facility: &str) -> bool {
     let v = current_view(e, snapshot);
     let open = v
         .facilities
@@ -934,19 +935,19 @@ fn city(e: &mut Engine, snapshot: &mut View, walk: &mut Walk) -> bool {
 
 /// A route from a medical building of ours over our own ground to a fight next to it that the
 /// squad would win, the shortest first.
-fn clinic_route(e: &mut Engine, snapshot: &mut View, sq: u32) -> Option<Vec<u16>> {
+fn clinic_route(e: &mut Engine, snapshot: &mut View, sq: u32) -> Option<Vec<Cell>> {
     let v = current_view(e, snapshot);
-    let owned = |i: u16| v.tiles[i as usize].owned && !v.tiles[i as usize].alert;
-    let medical: Vec<u16> = v
+    let owned = |i: Cell| v.tiles[i as usize].owned && !v.tiles[i as usize].alert;
+    let medical: Vec<Cell> = v
         .tiles
         .iter()
         .filter(|t| t.owned && idle_engine::mech::medic::route_heal(&e.state.cycle, t.i).is_some())
         .map(|t| t.i)
         .collect();
-    let mut ways: Vec<Vec<u16>> = Vec::new();
+    let mut ways: Vec<Vec<Cell>> = Vec::new();
     for m in medical {
         // Breadth first over our ground; every fight next to a tile reached is a way.
-        let mut prev: BTreeMap<u16, u16> = BTreeMap::new();
+        let mut prev: BTreeMap<Cell, Cell> = BTreeMap::new();
         let mut seen = vec![m];
         let mut k = 0;
         while k < seen.len() {
@@ -982,11 +983,11 @@ fn clinic_route(e: &mut Engine, snapshot: &mut View, sq: u32) -> Option<Vec<u16>
 
 /// The next tile to push toward (not the gate), by `ORDER`: an `ORDER` tile anywhere on the way,
 /// any other only next to the territory, and only when the squad would set out for it now.
-fn frontier(e: &mut Engine, snapshot: &mut View, walk: &mut Walk, now: i64) -> Option<u16> {
+fn frontier(e: &mut Engine, snapshot: &mut View, walk: &mut Walk, now: i64) -> Option<Cell> {
     let v = current_view(e, snapshot);
     let sq = v.squads[0].id;
     let west = west_only(e);
-    let mut targets: Vec<u16> = v
+    let mut targets: Vec<Cell> = v
         .tiles
         .iter()
         .filter(|t| {

@@ -3,18 +3,19 @@
 use crate::data::board;
 use crate::data::content;
 use crate::data::sentence::Switch;
+use crate::kernel::geom::Cell;
 use crate::mech::operative;
 use crate::mech::pressure;
 use crate::mech::state::{Cycle, GameState, SpecialKind, Terrain};
 
 /// A tile is a surge source if it is unowned, passable, and not the core.
-pub fn is_hostile(c: &Cycle, i: u16) -> bool {
+pub fn is_hostile(c: &Cycle, i: Cell) -> bool {
     let (t, owned) = c.plot(i);
     !owned && t.passable() && t.special != Some(SpecialKind::Core)
 }
 
 /// Border = owned tiles next to a hostile tile, plus every owned rift.
-pub fn is_border(c: &Cycle, i: u16) -> bool {
+pub fn is_border(c: &Cycle, i: Cell) -> bool {
     let (t, owned) = c.plot(i);
     if !owned {
         return false;
@@ -25,16 +26,16 @@ pub fn is_border(c: &Cycle, i: u16) -> bool {
     board::neighbors(i).any(|n| is_hostile(c, n))
 }
 
-pub fn border_tiles(c: &Cycle) -> Vec<u16> {
-    (0..board::tiles() as u16)
+pub fn border_tiles(c: &Cycle) -> Vec<Cell> {
+    (0..board::tiles() as Cell)
         .filter(|i| is_border(c, *i))
         .collect()
 }
 
 /// How many border tiles there would be with `claimed` owned as well: the same count as
 /// `border_tiles` on a copy of the board with that one tile taken, without copying the board.
-pub fn border_count_with(c: &Cycle, claimed: u16) -> usize {
-    (0..board::tiles() as u16)
+pub fn border_count_with(c: &Cycle, claimed: Cell) -> usize {
+    (0..board::tiles() as Cell)
         .filter(|&i| {
             let (t, owned) = c.plot(i);
             if !owned && i != claimed {
@@ -48,7 +49,7 @@ pub fn border_count_with(c: &Cycle, claimed: u16) -> usize {
 
 /// Where a surge on `i` comes from: an owned rift surges from itself; otherwise the
 /// strongest (outermost) hostile neighbour.
-pub fn surge_source(c: &Cycle, i: u16) -> Option<u16> {
+pub fn surge_source(c: &Cycle, i: Cell) -> Option<Cell> {
     let (t, owned) = c.plot(i);
     if t.terrain == Terrain::Rift && owned {
         return Some(i);
@@ -61,12 +62,12 @@ pub fn surge_source(c: &Cycle, i: u16) -> Option<u16> {
         })
 }
 
-pub fn garrison_on(c: &Cycle, tile: u16) -> Option<u32> {
+pub fn garrison_on(c: &Cycle, tile: Cell) -> Option<u32> {
     c.garrison_on(tile)
 }
 
 /// The operative defending `tile`: its own garrison, or a shared-garrison operative elsewhere in the district.
-pub fn defender_for(state: &GameState, tile: u16) -> Option<u32> {
+pub fn defender_for(state: &GameState, tile: Cell) -> Option<u32> {
     let c = &state.cycle;
     if let Some(id) = garrison_on(c, tile) {
         return Some(id);
@@ -85,7 +86,7 @@ pub fn district_owned(c: &Cycle, d: u16) -> usize {
 }
 
 /// Reveal fog around a tile. Returns how many tiles were newly revealed.
-pub fn reveal(c: &mut Cycle, center: u16, radius: i32) -> i32 {
+pub fn reveal(c: &mut Cycle, center: Cell, radius: i32) -> i32 {
     let (cx, cy) = board::xy(center);
     let mut n = 0;
     for dy in -radius..=radius {
@@ -106,7 +107,7 @@ pub fn reveal(c: &mut Cycle, center: u16, radius: i32) -> i32 {
 
 /// Tiles next to territory are always visible, so surge sources can always be seen.
 pub fn reveal_frontier(c: &mut Cycle) {
-    let owned: Vec<u16> = (0..board::tiles() as u16)
+    let owned: Vec<Cell> = (0..board::tiles() as Cell)
         .filter(|i| c.is_owned(*i))
         .collect();
     for i in owned {
@@ -115,7 +116,7 @@ pub fn reveal_frontier(c: &mut Cycle) {
         }
     }
     // Watchtowers see further.
-    let towers: Vec<(u16, i32)> = (0..board::tiles() as u16)
+    let towers: Vec<(Cell, i32)> = (0..board::tiles() as Cell)
         .filter_map(|i| {
             if !c.is_owned(i) || c.is_alert(i) {
                 return None;
@@ -137,20 +138,20 @@ pub fn fog_penalty(c: &Cycle) -> i32 {
 }
 
 /// How many border tiles there would be after claiming `tile` (for the safe-claim rule and previews).
-pub fn border_after_claim(state: &GameState, tile: u16) -> (usize, usize) {
+pub fn border_after_claim(state: &GameState, tile: Cell) -> (usize, usize) {
     let before = border_tiles(&state.cycle).len();
     let after = border_count_with(&state.cycle, tile);
     (before, after)
 }
 
-pub fn claimable_tiles(state: &GameState) -> Vec<u16> {
-    (0..board::tiles() as u16)
+pub fn claimable_tiles(state: &GameState) -> Vec<Cell> {
+    (0..board::tiles() as Cell)
         .filter(|i| state.cycle.is_claimable(*i))
         .collect()
 }
 
-pub fn alert_tiles(state: &GameState) -> Vec<u16> {
-    (0..board::tiles() as u16)
+pub fn alert_tiles(state: &GameState) -> Vec<Cell> {
+    (0..board::tiles() as Cell)
         .filter(|i| state.cycle.is_alert(*i))
         .collect()
 }

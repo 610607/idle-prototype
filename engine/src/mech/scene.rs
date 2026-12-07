@@ -11,6 +11,7 @@
 use crate::data::scene::{CellRef, OpSpec, Patch, SceneDef, SquadSpec, TileRef};
 use crate::data::{balance, board, content, Res, Resources, Stat, Tag};
 use crate::kernel::entity::EntityId;
+use crate::kernel::geom::Cell;
 use crate::l10n::Text;
 use crate::mech::doctrine;
 use crate::mech::economy;
@@ -119,7 +120,7 @@ pub(crate) fn free<T>(
     crate::mech::ledger::with_balance(state, plenty(), f)
 }
 
-pub(crate) fn tile_of(field: &str, t: &TileRef) -> Result<u16, String> {
+pub(crate) fn tile_of(field: &str, t: &TileRef) -> Result<Cell, String> {
     t.index()
         .filter(|i| (*i as usize) < board::tiles())
         .ok_or_else(|| {
@@ -131,8 +132,8 @@ pub(crate) fn tile_of(field: &str, t: &TileRef) -> Result<u16, String> {
         })
 }
 
-fn tile_key(field: &str, k: &str) -> Result<u16, String> {
-    match k.parse::<u16>() {
+fn tile_key(field: &str, k: &str) -> Result<Cell, String> {
+    match k.parse::<Cell>() {
         Ok(i) => tile_of(field, &TileRef::Index(i)),
         Err(_) => tile_of(field, &TileRef::Label(k.to_string())),
     }
@@ -237,7 +238,7 @@ pub fn apply(state: &mut GameState, p: &Patch) -> Result<(), String> {
     }
     // Ground a later chapter of the script lays down (`behind`) is taken once the script has
     // opened it, before the next entry fires.
-    let mut later: Vec<u16> = Vec::new();
+    let mut later: Vec<Cell> = Vec::new();
     for t in &p.own {
         let i = tile_of("scene.own", t)?;
         if p.script.is_some() && !state.cycle.tile(i).claimable_kind() {
@@ -527,14 +528,14 @@ fn set_threat(state: &mut GameState, x: i64) {
 }
 
 /// 镇守度打满：能占了，但还没占。
-pub(crate) fn clear(state: &mut GameState, i: u16) {
+pub(crate) fn clear(state: &mut GameState, i: Cell) {
     let t = state.cycle.tile_mut(i);
     t.warden = balance().warden_max;
     t.set_revealed(true);
 }
 
 /// 免费占下一格（和玩家占格同一个入口）。
-pub(crate) fn claim(state: &mut GameState, i: u16) -> Result<(), String> {
+pub(crate) fn claim(state: &mut GameState, i: Cell) -> Result<(), String> {
     if state.cycle.is_owned(i) {
         return Ok(());
     }
@@ -583,7 +584,7 @@ fn set_squad(state: &mut GameState, k: usize, sq: &SquadSpec) -> Result<(), Stri
             .anchors
             .iter()
             .map(|t| tile_of("scene.squads.anchors", t))
-            .collect::<Result<Vec<u16>, String>>()?;
+            .collect::<Result<Vec<Cell>, String>>()?;
         crate::mech::squads::sortie(state, id, &anchors, true)
             .map_err(|e| step("scene.squads", k, e))?;
     }
@@ -832,7 +833,7 @@ pub fn export(state: &GameState) -> SceneDef {
         below_pct: Some(state.org.med_line.below_pct),
         reserve: Some(state.org.med_line.reserve),
     });
-    let mut owned: Vec<u16> = cy
+    let mut owned: Vec<Cell> = cy
         .owned_tiles()
         .filter(|i| cy.tile(*i).terrain != crate::mech::state::Terrain::Hq)
         .collect();

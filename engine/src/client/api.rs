@@ -6,6 +6,7 @@ use crate::client::view::{self, TideView};
 use crate::data::board;
 use crate::data::refs::RefKind;
 use crate::data::{balance, Resources};
+use crate::kernel::geom::Cell;
 use crate::kernel::save;
 use crate::mech::battle::report::BattleReport;
 use crate::mech::field;
@@ -92,7 +93,7 @@ pub struct GarrisonOption {
 
 #[derive(Serialize)]
 pub struct RouteStep {
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：格子。
     pub tile_ref: crate::client::refs::Ref,
     pub fought: bool,
@@ -130,7 +131,7 @@ pub struct RouteStep {
 /// 碰出反应（`n` 次，`tag` 是那个标签）。
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Diagnosis {
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：格子。
     pub tile_ref: crate::client::refs::Ref,
     pub kind: String,
@@ -157,7 +158,7 @@ impl Diagnosis {
 
     pub fn of(
         state: &crate::mech::state::GameState,
-        tile: u16,
+        tile: Cell,
         trouble: &crate::mech::battle::report::Trouble,
     ) -> Self {
         use crate::mech::battle::report::Trouble;
@@ -289,7 +290,7 @@ pub use crate::mech::preview::{Lap, LapsPreview, Verdict};
 pub struct WalkPreview {
     pub ok: bool,
     /// 依次走进的格子（不含出发那一格）；没进门时是那个入口一格。
-    pub path: Vec<u16>,
+    pub path: Vec<Cell>,
     /// 在 `path` 的第几格停下开打；一路没碰上敌人时没有。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fight_at: Option<usize>,
@@ -298,7 +299,7 @@ pub struct WalkPreview {
     pub roused_at: Option<usize>,
     /// 每走一格以后各组站的格子（按组的先后）；图上没有会走的敌人时是空的。
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub foes: Vec<Vec<u16>>,
+    pub foes: Vec<Vec<Cell>>,
 }
 
 /// 出击预演 (`Engine::preview_sortie`): what `Command::Sortie` with these anchors would do now.
@@ -308,10 +309,10 @@ pub struct SortiePreview {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    pub anchors: Vec<u16>,
+    pub anchors: Vec<Cell>,
     pub repeat: bool,
     /// The whole route, the way between the anchors filled in (empty when refused).
-    pub route: Vec<u16>,
+    pub route: Vec<Cell>,
     /// Every tile of the route with what happens there on the first trip.
     pub steps: Vec<RouteStep>,
     pub outcome: Option<crate::mech::battle::report::Outcome>,
@@ -324,7 +325,7 @@ pub struct SortiePreview {
     /// The trip would turn back in front of this tile (not a sure win there), fighting nothing
     /// past it; `outcome` then says how the turned-down fight would end.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub stopped: Option<u16>,
+    pub stopped: Option<Cell>,
     /// It would turn back for lack of HP (it wins that fight at full health).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub low_hp: bool,
@@ -364,7 +365,7 @@ pub struct AwayView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub r#ref: Option<refs::Ref>,
     pub name: String,
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：原位那一格。
     pub tile_ref: refs::Ref,
     pub label: String,
@@ -374,7 +375,7 @@ pub struct AwayView {
 /// A tile another squad's route holds (`routes::locks`).
 #[derive(Serialize)]
 pub struct LockView {
-    pub tile: u16,
+    pub tile: Cell,
     /// 引用：格子。
     pub tile_ref: crate::client::refs::Ref,
     pub squad: u32,
@@ -875,7 +876,7 @@ impl Engine {
     }
 
     /// Every candidate for a tile's garrison with the next surge fought out in advance.
-    pub fn garrison_options(&self, tile: u16) -> Vec<GarrisonOption> {
+    pub fn garrison_options(&self, tile: Cell) -> Vec<GarrisonOption> {
         let _here = self.state.here();
         let cy = &self.state.cycle;
         let current = cy.garrison_on(tile);
@@ -933,7 +934,7 @@ impl Engine {
     }
 
     /// Full logged report of the next surge on `tile` with `op` (None = current setup).
-    pub fn preview_surge(&self, tile: u16, op: Option<Option<u32>>) -> Option<BattleReport> {
+    pub fn preview_surge(&self, tile: Cell, op: Option<Option<u32>>) -> Option<BattleReport> {
         let _here = self.state.here();
         field::surge(&self.state, tile, op, true).map(|(r, _)| r)
     }
@@ -948,14 +949,14 @@ impl Engine {
     }
 
     /// Replay a fight from a squad's running or last trip with the full cause-chain log.
-    pub fn trip_battle(&self, squad: u32, tile: u16) -> Option<BattleReport> {
+    pub fn trip_battle(&self, squad: u32, tile: Cell) -> Option<BattleReport> {
         let _here = self.state.here();
         crate::mech::routes::replay(&self.state, squad, tile)
     }
 
     /// 小地图走路预演：现在下 `mission_walk { cell }`（还没进门时是从 `cell` 这个入口进门）会走过
     /// 哪几格、在哪停下开打。不改局面。
-    pub fn preview_walk(&self, cell: u16) -> WalkPreview {
+    pub fn preview_walk(&self, cell: Cell) -> WalkPreview {
         use crate::mech::skirmish;
         let none = WalkPreview {
             ok: false,
@@ -983,7 +984,7 @@ impl Engine {
     /// 小地图走一趟以后的样子：现在下 `mission_walk { cell }`（没进门时 `cell` 是入口）走完、打完
     /// 是什么局面（站在哪、打掉了哪几组、每人剩多少血）。和真走一样算（同一套 `walk_to` / `enter`），
     /// 不改局面。网页用它在动手前写“打完预计”，在这一趟打完就结束时补上最后一仗的记录。
-    pub fn walk_after(&self, cell: u16) -> Option<view::SkirmishView> {
+    pub fn walk_after(&self, cell: Cell) -> Option<view::SkirmishView> {
         let _here = self.state.here();
         use crate::mech::skirmish;
         let mut sk = crate::mech::missions::skirmish(&self.state)?.clone();
@@ -1003,7 +1004,7 @@ impl Engine {
 
     /// 小地图走一趟路上要打的每一仗的完整战报（和 [`Engine::walk_after`] 同一次走法）：网页开打时
     /// 用战报回放器播放。没有仗、或者走不了时是空的。不改局面。
-    pub fn walk_fights(&self, cell: u16) -> Vec<BattleReport> {
+    pub fn walk_fights(&self, cell: Cell) -> Vec<BattleReport> {
         let _here = self.state.here();
         let Some(sk) = crate::mech::missions::skirmish(&self.state) else {
             return vec![];
@@ -1015,7 +1016,7 @@ impl Engine {
     /// 出击预演: what `Command::Sortie { squad, anchors, repeat }` would do if given now: the
     /// filled-in route, each tile of the first trip, whether it closes, whether it would wait at
     /// home first, what other squads hold, and for a standing route the laps run ahead.
-    pub fn preview_sortie(&self, squad: u32, anchors: &[u16], repeat: bool) -> SortiePreview {
+    pub fn preview_sortie(&self, squad: u32, anchors: &[Cell], repeat: bool) -> SortiePreview {
         let _here = self.state.here();
         let f = preview::sortie(&self.state, squad, anchors, repeat);
         let cy = &self.state.cycle;
@@ -1282,7 +1283,7 @@ mod tests {
             preview::laps(&e.state, sq, None).is_none(),
             "no standing route yet"
         );
-        let route: Vec<u16> = v
+        let route: Vec<Cell> = v
             .tiles
             .iter()
             .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")
@@ -1324,7 +1325,7 @@ mod tests {
         let mut e = started();
         let v = e.view();
         let sq = v.squads[0].id;
-        let route: Vec<u16> = v
+        let route: Vec<Cell> = v
             .tiles
             .iter()
             .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")
@@ -1448,7 +1449,7 @@ mod tests {
         // Give squad 1 a short route into the fog edge if one validates.
         let v = e.view();
         let sq = v.squads[0].id;
-        let targets: Vec<u16> = v
+        let targets: Vec<Cell> = v
             .tiles
             .iter()
             .filter(|t| t.revealed && !t.owned && t.terrain != "barrier")

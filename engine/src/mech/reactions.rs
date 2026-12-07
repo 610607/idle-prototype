@@ -15,6 +15,7 @@ use crate::data::sentence::{Modifier, Outcome, Switch};
 use crate::data::{
     content, CatMeet, FacilityDef, Meet, Occasion, ReactionDef, ReactionRow, Tag, Touch,
 };
+use crate::kernel::geom::Cell;
 use crate::mech::state::Cycle;
 use crate::rules::lots::{self, Lot};
 use crate::rules::react::{self, Count, Scene};
@@ -55,7 +56,7 @@ pub fn rows(cy: &Cycle, at: Occasion) -> impl Iterator<Item = &'static ReactionD
 }
 
 /// The origin tags of the building working on a tile of ours (none on a tile in alert).
-fn tags_on(cy: &Cycle, tile: u16) -> &'static [Tag] {
+fn tags_on(cy: &Cycle, tile: Cell) -> &'static [Tag] {
     if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) || cy.is_alert(tile) {
         return &[];
     }
@@ -64,7 +65,7 @@ fn tags_on(cy: &Cycle, tile: u16) -> &'static [Tag] {
 
 /// The definition of the building working on a tile of ours (none on a tile in alert): what
 /// gives to the tiles around it from there.
-fn working_on(cy: &Cycle, tile: u16) -> Option<&'static EntityDef> {
+fn working_on(cy: &Cycle, tile: Cell) -> Option<&'static EntityDef> {
     if cy.tile_opt(tile).is_none() || !cy.is_owned(tile) || cy.is_alert(tile) {
         return None;
     }
@@ -79,7 +80,7 @@ pub fn working(cy: &Cycle) -> Vec<Option<&'static EntityDef>> {
 
 /// 路过的来源：the tags the building working on a tile of ours gives those who pass it
 /// (`Space::Passing`); none on ground not ours or in alert.
-fn passing(cy: &Cycle, tile: u16) -> Vec<Tag> {
+fn passing(cy: &Cycle, tile: Cell) -> Vec<Tag> {
     working_on(cy, tile).map_or_else(Vec::new, |d| {
         d.gives
             .iter()
@@ -93,7 +94,7 @@ fn passing(cy: &Cycle, tile: u16) -> Vec<Tag> {
 
 /// 挨着这座建筑的格，问空间模块（`rules::lots`）：建筑现在都是一格大的地，绕外面一圈的
 /// 顺序就是上、右、下、左。
-fn next_to(tile: u16) -> impl Iterator<Item = u16> {
+fn next_to(tile: Cell) -> impl Iterator<Item = Cell> {
     lots::ring(crate::data::board::grid(), &Lot::cell(tile)).into_iter()
 }
 
@@ -111,7 +112,7 @@ pub fn around(d: &EntityDef) -> impl Iterator<Item = Tag> + '_ {
 /// The tile rows a building of `def` meets on `tile`, with the plot's tag each one meets.
 fn on_plot<'a>(
     cy: &'a Cycle,
-    tile: u16,
+    tile: Cell,
     def: &'a FacilityDef,
 ) -> impl Iterator<Item = (&'static Touch, Tag)> + 'a {
     plot_rows(cy, tile, def).map(|(_, t, tag)| (t, tag))
@@ -119,7 +120,7 @@ fn on_plot<'a>(
 
 fn plot_rows<'a>(
     cy: &'a Cycle,
-    tile: u16,
+    tile: Cell,
     def: &'a FacilityDef,
 ) -> impl Iterator<Item = (&'static ReactionDef, &'static Touch, Tag)> + 'a {
     // 这一边是建筑，那一边是它脚下的地块（同一格）。
@@ -133,7 +134,7 @@ fn plot_rows<'a>(
         move |(_, t): (_, &Touch), _| {
             !t.was_this || cy.tile(tile).former.as_deref() == Some(def.id.as_str())
         },
-        |at: u16| std::iter::once(at),
+        |at: Cell| std::iter::once(at),
         move |(_, t): (_, &Touch), _, plot| {
             t.meet
                 .met(&def.tags, |x| cy.plot_tags(plot).any(|p| p == x))
@@ -151,9 +152,9 @@ fn next_door<'c, 'e, F>(
     cy: &'c Cycle,
     def: &'c FacilityDef,
     near: F,
-) -> impl Scene<Who = u16, Row = (&'static ReactionDef, &'static Touch), With = Tag> + use<'c, 'e, F>
+) -> impl Scene<Who = Cell, Row = (&'static ReactionDef, &'static Touch), With = Tag> + use<'c, 'e, F>
 where
-    F: Fn(u16) -> Option<&'e EntityDef>,
+    F: Fn(Cell) -> Option<&'e EntityDef>,
 {
     react::scene(
         move || {
@@ -172,7 +173,7 @@ where
 }
 
 /// 同格: output (basis points) a building of `def` gets from the plot under it.
-pub fn plot_bp(cy: &Cycle, tile: u16, def: &FacilityDef) -> i32 {
+pub fn plot_bp(cy: &Cycle, tile: Cell, def: &FacilityDef) -> i32 {
     on_plot(cy, tile, def)
         .map(|(t, _)| gain(&t.then).output_bp)
         .sum()
@@ -183,7 +184,7 @@ pub fn plot_bp(cy: &Cycle, tile: u16, def: &FacilityDef) -> i32 {
 /// One 邻格联动 in force: the neighbour that causes it and what it does to the output.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Link {
-    pub near: u16,
+    pub near: Cell,
     /// The neighbour's tag that does it.
     pub tag: Tag,
     pub output_bp: i32,
@@ -192,9 +193,9 @@ pub struct Link {
 /// 相邻: what a building of `def` gets on `tile` from the tags given it from its four sides, when
 /// `near` says which building stands on each (its gives to the tiles next to it: [`around`]), one
 /// link per row.
-pub fn links_with<'a, F>(cy: &Cycle, tile: u16, def: &FacilityDef, near: F) -> Vec<Link>
+pub fn links_with<'a, F>(cy: &Cycle, tile: Cell, def: &FacilityDef, near: F) -> Vec<Link>
 where
-    F: Fn(u16) -> Option<&'a EntityDef>,
+    F: Fn(Cell) -> Option<&'a EntityDef>,
 {
     react::read(&next_door(cy, def, near), tile, Count::First)
         .map(|h| Link {
@@ -206,7 +207,7 @@ where
 }
 
 /// 相邻: what a building of `def` gets on `tile` from the buildings on its four sides now.
-pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
+pub fn links(cy: &Cycle, tile: Cell, def: &FacilityDef) -> Vec<Link> {
     links_with(cy, tile, def, |n| working_on(cy, n))
 }
 
@@ -214,7 +215,7 @@ pub fn links(cy: &Cycle, tile: u16, def: &FacilityDef) -> Vec<Link> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Near {
     /// 给它的那一格。
-    pub from: u16,
+    pub from: Cell,
     pub trust: i32,
     /// 按那一格的建筑的等级放大（`layout::graded`，由算信任的一方做）。
     pub by_level: bool,
@@ -223,15 +224,15 @@ pub struct Near {
 /// 相邻、读类别标签的行（[`Meet::Cat`]，例：住宅读四边给来的标签）：`tile` 上正在用的东西
 /// （自己的、没告急的）从四边得到的信任，按行、再按四边的先后。每一行、四边每一个给它这个标签
 /// 的都算一份。
-pub fn trust_around(cy: &Cycle, tile: u16) -> Vec<Near> {
+pub fn trust_around(cy: &Cycle, tile: Cell) -> Vec<Near> {
     trust_around_with(cy, tile, |n| working_on(cy, n))
 }
 
 /// [`trust_around`] with `near` saying which building works on each tile (callers that ask about
 /// many tiles look them up once: [`working`]).
-pub fn trust_around_with<'a, F>(cy: &Cycle, tile: u16, near: F) -> Vec<Near>
+pub fn trust_around_with<'a, F>(cy: &Cycle, tile: Cell, near: F) -> Vec<Near>
 where
-    F: Fn(u16) -> Option<&'a EntityDef>,
+    F: Fn(Cell) -> Option<&'a EntityDef>,
 {
     let Some(me) = near(tile) else {
         return Vec::new();
@@ -300,7 +301,7 @@ pub fn gives_district(d: &EntityDef, name: &str) -> bool {
 
 /// 街区里给全街区的每一份：给的那一格（建筑在哪；街区自己的政策是 `None`）和名字。先是建筑，
 /// 按街区格子的先后，自己的、没告急的格子上正在用的才给；再是街区的政策。
-fn district_gifts(cy: &Cycle, district: u16) -> Vec<(Option<u16>, &'static str)> {
+fn district_gifts(cy: &Cycle, district: u16) -> Vec<(Option<Cell>, &'static str)> {
     let mut out = Vec::new();
     for t in cy.district_tiles(district) {
         if let Some(d) = working_on(cy, t) {
@@ -329,7 +330,7 @@ fn reading<'a>(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Share {
     /// 给的那一格（政策给的没有）。
-    pub from: Option<u16>,
+    pub from: Option<Cell>,
     pub bp: i32,
     /// 按那一格的建筑的等级放大（`layout::graded`，由算产出的一方做）。
     pub by_level: bool,
@@ -505,7 +506,7 @@ pub enum With {
     /// 同格：脚下的地块。
     Plot,
     /// 相邻：这一格的建筑因为挨着 `tile` 得到效果（`gets`），或者让 `tile` 上的建筑得到。
-    Near { tile: u16, gets: bool },
+    Near { tile: Cell, gets: bool },
     /// 叠到门槛：这一格所在的街区里，这个标签叠到了 `count` 层。
     District { district: u16, count: i32 },
     /// 路过：小队路过这一格的建筑时（不在 `in_force` 里：路过的时候才碰）。
@@ -518,7 +519,7 @@ pub enum With {
 /// 同格（建筑和脚下的地块）、相邻（它得到的，和它让四边的建筑得到的）、叠到门槛（它所在的
 /// 街区里它带的标签到了的那一档）。按场合、表里的先后。不是自己的地、警戒中、没有建筑的格子
 /// 没有。只读。
-pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
+pub fn in_force(cy: &Cycle, tile: Cell) -> Vec<(&'static ReactionDef, With)> {
     let c = content();
     let mut out = Vec::new();
     if tags_on(cy, tile).is_empty() {
@@ -532,7 +533,7 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
     // （同一个读法，从那一座读）。
     let near = |n| working_on(cy, n);
     let mine: Vec<_> = react::read(&next_door(cy, def, near), tile, Count::First).collect();
-    let theirs: Vec<(u16, Vec<&str>)> = next_to(tile)
+    let theirs: Vec<(Cell, Vec<&str>)> = next_to(tile)
         .filter(|&n| !tags_on(cy, n).is_empty())
         .filter_map(|n| {
             let ndef = cy.facility_on(n).and_then(|f| c.facility(f))?;
@@ -593,13 +594,13 @@ pub fn in_force(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, With)> {
 /// 路过: the pass rows a squad would meet on `tile` if it walks by (the tags the building there
 /// gives those passing: [`passing`]), before the once-a-trip rule (`passes`). None on ground not
 /// ours or in alert.
-pub fn pass_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static ReactionDef> + '_ {
+pub fn pass_rows(cy: &Cycle, tile: Cell) -> impl Iterator<Item = &'static ReactionDef> + '_ {
     // 这一边是路过的队伍，那一边是这一格上的建筑（带着给路过的人的标签）。
     let tags = passing(cy, tile);
     let s = react::scene(
         || rows(cy, Occasion::Pass),
         |_, _| true,
-        |at: u16| std::iter::once(at),
+        |at: Cell| std::iter::once(at),
         |r: &ReactionDef, _, _| {
             matches!(&r.row, ReactionRow::Pass(p) if tags.contains(&p.tag)).then_some(())
         },
@@ -613,9 +614,9 @@ pub fn pass_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static Reactio
 /// 路过: where on `route` each pass row goes off, in walking order. Each origin tag meets the
 /// squad once a trip (a lap of a standing route): at its highest-level building on the route,
 /// the first one walked to of those as high.
-pub fn passes(cy: &Cycle, route: &[u16]) -> Vec<(u16, &'static ReactionDef)> {
+pub fn passes(cy: &Cycle, route: &[Cell]) -> Vec<(Cell, &'static ReactionDef)> {
     // Per tag: the tile chosen and its level.
-    let mut best: Vec<(Tag, u16, i32)> = Vec::new();
+    let mut best: Vec<(Tag, Cell, i32)> = Vec::new();
     for &tile in route {
         let level = cy.building_level(tile);
         for tag in passing(cy, tile) {
@@ -644,13 +645,13 @@ pub fn passes(cy: &Cycle, route: &[u16]) -> Vec<(u16, &'static ReactionDef)> {
 
 /// 守城: the defend rows the building on `tile` enters a defence with (its origin tags), before
 /// the cap on layers (`mech::field::muster` picks who enters). None on ground not ours or in alert.
-pub fn defend_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static ReactionDef> + '_ {
+pub fn defend_rows(cy: &Cycle, tile: Cell) -> impl Iterator<Item = &'static ReactionDef> + '_ {
     // 这一边是守城的一方，那一边是这一格上入场的建筑（带着归属类标签）。
     let tags = tags_on(cy, tile);
     let s = react::scene(
         || rows(cy, Occasion::Defend),
         |_, _| true,
-        |at: u16| std::iter::once(at),
+        |at: Cell| std::iter::once(at),
         |r: &ReactionDef, _, _| {
             matches!(&r.row, ReactionRow::Defend(p) if p.tag.is_some_and(|t| tags.contains(&t)))
                 .then_some(())
@@ -665,7 +666,7 @@ pub fn defend_rows(cy: &Cycle, tile: u16) -> impl Iterator<Item = &'static React
 /// 守城, 范围光环读的一方: the defend rows that read a plot mark (`DefendRow::mark`) which `tile`
 /// carries, given it from around (`Cycle::given_marks`), each with the tile of the nearest
 /// building that gives it. Once a row, however many give the mark.
-pub fn marked_rows(cy: &Cycle, tile: u16) -> Vec<(&'static ReactionDef, u16)> {
+pub fn marked_rows(cy: &Cycle, tile: Cell) -> Vec<(&'static ReactionDef, Cell)> {
     let mut reading = rows(cy, Occasion::Defend)
         .filter(|r| matches!(&r.row, ReactionRow::Defend(p) if p.mark.is_some()))
         .peekable();
@@ -725,12 +726,12 @@ mod tests {
         let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
         // Two city tiles side by side, ours.
-        let city = |s: &GameState, i: u16| {
+        let city = |s: &GameState, i: Cell| {
             s.cycle
                 .tile_opt(i)
                 .is_some_and(|t| t.terrain == Terrain::City)
         };
-        let (a, b) = (0..s.cycle.tile_count() as u16)
+        let (a, b) = (0..s.cycle.tile_count() as Cell)
             .filter(|i| city(&s, *i))
             .find_map(|i| board::neighbors(i).find(|n| city(&s, *n)).map(|n| (i, n)))
             .unwrap();
@@ -770,12 +771,12 @@ mod tests {
     fn homes_read_the_tags_given_next_door_for_trust() {
         let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
-        let city = |s: &GameState, i: u16| {
+        let city = |s: &GameState, i: Cell| {
             s.cycle
                 .tile_opt(i)
                 .is_some_and(|t| t.terrain == Terrain::City)
         };
-        let (a, b) = (0..s.cycle.tile_count() as u16)
+        let (a, b) = (0..s.cycle.tile_count() as Cell)
             .filter(|i| city(&s, *i))
             .find_map(|i| board::neighbors(i).find(|n| city(&s, *n)).map(|n| (i, n)))
             .unwrap();
@@ -820,13 +821,13 @@ mod tests {
     }
 
     /// A started game with four owned city plots in one district.
-    fn started() -> (GameState, u16, Vec<u16>) {
+    fn started() -> (GameState, u16, Vec<Cell>) {
         let mut s = crate::mech::sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
         let home = board::neighbors(board::hq())
             .find_map(|i| s.cycle.district_of(i))
             .unwrap();
-        let mine: Vec<u16> = s
+        let mine: Vec<Cell> = s
             .cycle
             .district_tiles(home)
             .filter(|i| s.cycle.tile(*i).terrain == Terrain::City)

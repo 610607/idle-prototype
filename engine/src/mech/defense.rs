@@ -5,6 +5,7 @@
 use crate::data::board;
 use crate::data::maps::Pace;
 use crate::data::{balance, content};
+use crate::kernel::geom::Cell;
 use crate::mech::attrs::Scene;
 use crate::mech::battle;
 use crate::mech::battle::report::{BattleInput, BattleKind, UnitSpec};
@@ -13,13 +14,13 @@ use crate::mech::field::{self, Occasion};
 use crate::mech::state::{Cycle, EventKind, GameState, Muster, Terrain, TideEntry};
 use crate::{l10n, t, txt};
 
-pub fn slot_of(pace: &Pace, i: u16) -> i64 {
+pub fn slot_of(pace: &Pace, i: Cell) -> i64 {
     let (x, y) = board::xy(i);
     ((x * 3 + y * 5) as i64).rem_euclid(pace.surge_slots.max(1))
 }
 
 /// First surge time strictly after `t` for tile `i` (`i64::MAX` on a map without surges).
-pub fn next_surge_after(pace: &Pace, paused_secs: i64, i: u16, t: i64) -> i64 {
+pub fn next_surge_after(pace: &Pace, paused_secs: i64, i: Cell, t: i64) -> i64 {
     if pace.surge_interval <= 0 {
         return i64::MAX;
     }
@@ -62,7 +63,7 @@ pub fn defender_unit(id: &str, name: &str, scene: &Scene) -> UnitSpec {
 /// The building on tile `i` as a unit supporting the defenders from where it stands: its
 /// definition's fighter block (`unit::of_def`), with the wounds the building carries
 /// (`state::Fighter`). None when it cannot fight or is down.
-pub(crate) fn fixture_unit(cy: &Cycle, i: u16) -> Option<UnitSpec> {
+pub(crate) fn fixture_unit(cy: &Cycle, i: Cell) -> Option<UnitSpec> {
     use crate::mech::unit::{def_name, entering, of_def, Stand};
     let b = cy.building_entity(i)?;
     content().def(&b.def)?.fighter.as_ref()?;
@@ -86,7 +87,7 @@ pub(crate) fn fixture_unit(cy: &Cycle, i: u16) -> Option<UnitSpec> {
 }
 
 /// The base defenders of a tile: HQ guard at HQ, otherwise the district militia.
-pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: u16) -> Vec<UnitSpec> {
+pub fn base_defenders(state: &GameState, calc: &EconCalc, tile: Cell) -> Vec<UnitSpec> {
     let t = state.cycle.tile(tile);
     if t.terrain == Terrain::Hq {
         return vec![defender_unit(
@@ -149,7 +150,7 @@ pub fn militia_unit(m: i32, bonus_bp: i32) -> UnitSpec {
 
 pub struct SurgeSetup {
     pub input: BattleInput,
-    pub source: u16,
+    pub source: Cell,
     pub defender: Option<u32>,
     /// 守城入场的建筑和它们碰上的行（`field::muster`，已经拼进 `input`）。
     pub muster: Vec<Muster>,
@@ -160,7 +161,7 @@ pub struct SurgeSetup {
 pub fn surge_setup(
     state: &GameState,
     calc: &EconCalc,
-    tile: u16,
+    tile: Cell,
     override_op: Option<Option<u32>>,
     kind: BattleKind,
 ) -> Option<SurgeSetup> {
@@ -180,10 +181,10 @@ pub fn surge_setup(
 pub fn surge_input(
     state: &GameState,
     calc: &EconCalc,
-    tile: u16,
+    tile: Cell,
     override_op: Option<Option<u32>>,
     kind: BattleKind,
-) -> Option<(crate::mech::battle::report::BattleInput, u16)> {
+) -> Option<(crate::mech::battle::report::BattleInput, Cell)> {
     let occasion = Occasion::Defence { tile, kind, calc };
     let (theirs, source) = field::foes(state, &occasion)?;
     let (ours, _) = field::defenders(state, calc, tile, override_op);
@@ -203,7 +204,7 @@ pub enum ClaimForecast {
 }
 
 /// Resolve the surge on `tile` at the current time.
-pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
+pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: Cell) {
     let b = balance();
     let warden_before = state.cycle.tile(tile).warden;
     if state.cycle.is_alert(tile) {
@@ -363,7 +364,7 @@ pub fn resolve_surge(state: &mut GameState, calc: &EconCalc, tile: u16) {
 
 /// 入场的建筑有几座（一座碰上几行也算一座）。
 pub fn muster_buildings(m: &[Muster]) -> u32 {
-    let mut tiles: Vec<u16> = m.iter().map(|x| x.tile).collect();
+    let mut tiles: Vec<Cell> = m.iter().map(|x| x.tile).collect();
     tiles.sort_unstable();
     tiles.dedup();
     tiles.len() as u32
@@ -503,14 +504,14 @@ mod tests {
         let mut s = crate::mech::sim::new_game(2, 1_000_000_000 - 1_000_000_000 % 3600, "test");
         crate::mech::sim::choose_map(&mut s, 0).unwrap();
         let cy = &s.cycle;
-        let city = |t: u16| cy.tile(t).terrain == Terrain::City;
+        let city = |t: Cell| cy.tile(t).terrain == Terrain::City;
         // A city tile the surges can reach, with two city neighbours of the same district.
         let (b, near) = cy
             .districts()
             .flat_map(|d| cy.district_tiles(d.id).map(move |t| (d.id, t)))
             .filter(|(_, t)| city(*t) && !cy.tile(*t).waves.is_empty())
             .find_map(|(d, t)| {
-                let n: Vec<u16> = board::neighbors(t)
+                let n: Vec<Cell> = board::neighbors(t)
                     .filter(|n| cy.district_of(*n) == Some(d) && city(*n))
                     .take(2)
                     .collect();
@@ -550,7 +551,7 @@ mod tests {
         s.cycle.district_mut(d).population = 30;
         let calc = economy::calc(&s);
         let m = field::muster(&s, &calc, b);
-        let ours: Vec<u16> = m
+        let ours: Vec<Cell> = m
             .iter()
             .filter(|x| x.row.id == row.id)
             .map(|x| x.tile)

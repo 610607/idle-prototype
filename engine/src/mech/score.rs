@@ -8,6 +8,7 @@
 //! `balance.json` 的 `score`。
 
 use crate::data::{balance, hooks};
+use crate::kernel::geom::Cell;
 use crate::mech::state::{District, GameState, Terrain};
 use crate::mech::world;
 use serde::Serialize;
@@ -51,7 +52,7 @@ pub fn breakdown(state: &GameState) -> Vec<Item> {
         owned_d.iter().map(|d| d.population as i64).sum::<i64>() / b.score_pop_div.max(1) as i64;
     // 告急的格子停产，也不算“手里有的”：丢了地，分数和威胁一起掉（docs/design-v2-outline.md
     // “威胁”），放手不管时守不住的格子掉进告急，威胁随之回落，其余的格子就守得住了。
-    let owned = |i: u16, t: &crate::mech::state::Tile| {
+    let owned = |i: Cell, t: &crate::mech::state::Tile| {
         cy.is_owned(i) && t.terrain != Terrain::Hq && !cy.is_alert(i)
     };
     let tiles = cy.tiles().filter(|(i, t)| owned(*i, t)).count() as i64;
@@ -206,8 +207,8 @@ mod tests {
         crate::mech::territory::claim(&mut s, tile).unwrap();
         let tile = tile as usize;
         let (score, threat) = (total(&s), crate::mech::pressure::threat(&s));
-        s.cycle.tile_mut(tile as u16).warden = 0;
-        assert!(s.cycle.is_alert(tile as u16));
+        s.cycle.tile_mut(tile as Cell).warden = 0;
+        assert!(s.cycle.is_alert(tile as Cell));
         let w = balance().score.tile;
         assert!(total(&s) <= score - w, "{} vs {score}", total(&s));
         assert!(crate::mech::pressure::threat(&s) <= threat - w);

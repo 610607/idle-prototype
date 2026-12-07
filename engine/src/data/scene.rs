@@ -9,6 +9,7 @@
 
 use crate::data::board;
 use crate::data::event::EventKind;
+use crate::kernel::geom::Cell;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -16,26 +17,26 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum TileRef {
-    Index(u16),
+    Index(Cell),
     Label(String),
 }
 
 impl TileRef {
     /// 这一格的编号；标签读不懂或不在棋盘上时是 None。
-    pub fn index(&self) -> Option<u16> {
+    pub fn index(&self) -> Option<Cell> {
         match self {
             TileRef::Index(i) => ((*i as usize) < board::tiles()).then_some(*i),
             TileRef::Label(s) => parse_label(s),
         }
     }
 
-    pub fn of(i: u16) -> Self {
+    pub fn of(i: Cell) -> Self {
         TileRef::Label(board::label(i))
     }
 }
 
 /// `"G7"` → 格子编号（`board::label` 的反过来）。
-pub fn parse_label(s: &str) -> Option<u16> {
+pub fn parse_label(s: &str) -> Option<Cell> {
     let s = s.trim();
     let mut ch = s.chars();
     let col = ch.next()?.to_ascii_uppercase();

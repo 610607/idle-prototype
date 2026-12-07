@@ -21,7 +21,7 @@ use crate::data::{balance, content, hooks, Row, Tag};
 use crate::kernel::entity::{
     self, Container, ContainerId, Entity, EntityId, Place, Shape, Store, HIGH,
 };
-use crate::kernel::geom::Grid;
+use crate::kernel::geom::{Cell, Grid};
 use crate::mech::state::{Candidate, Cycle, District, Mark, Operative, Spot, Squad, State, Tile};
 use crate::rules;
 use serde::{Deserialize, Serialize};
@@ -36,7 +36,7 @@ pub enum Post {
         squad: u32,
     },
     Garrison {
-        tile: u16,
+        tile: Cell,
     },
     /// 装在另一名队员身上（在它的装备槽里），随它出征、守城。
     Fitted {
@@ -145,12 +145,12 @@ pub const LINEUP: Grid = Grid { w: 2, h: 3 };
 
 /// The lineup slot at `row`, `column` (none past the last column).
 pub fn cell(row: Row, column: u16) -> Option<u16> {
-    LINEUP.idx(row_index(row), column as i32)
+    LINEUP.idx(row_index(row), column as i32).map(|c| c as u16)
 }
 
 /// The row and column of lineup slot `slot`.
 pub fn row_column(slot: u16) -> (Row, u16) {
-    let (x, y) = LINEUP.xy(slot);
+    let (x, y) = LINEUP.xy(slot as Cell);
     (if x == 0 { Row::Front } else { Row::Back }, y as u16)
 }
 
@@ -396,20 +396,20 @@ impl Cycle {
 
     /// The tile at board index `i` (panics off the board, or before a map is chosen).
     #[inline]
-    pub fn tile(&self, i: u16) -> &Tile {
+    pub fn tile(&self, i: Cell) -> &Tile {
         self.tile_opt(i)
             .unwrap_or_else(|| panic!("no tile {i} on this board"))
     }
 
     #[inline]
-    pub fn tile_mut(&mut self, i: u16) -> &mut Tile {
+    pub fn tile_mut(&mut self, i: Cell) -> &mut Tile {
         self.entities
             .get_mut(EntityId(TILE_BASE + i as u32))
             .and_then(|e| e.state.ground.as_mut())
             .unwrap_or_else(|| panic!("no tile {i} on this board"))
     }
 
-    pub fn tile_mut_opt(&mut self, i: u16) -> Option<&mut Tile> {
+    pub fn tile_mut_opt(&mut self, i: Cell) -> Option<&mut Tile> {
         self.entities
             .get_mut(EntityId(TILE_BASE + i as u32))
             .and_then(|e| e.state.ground.as_mut())
@@ -417,7 +417,7 @@ impl Cycle {
 
     /// The tile at board index `i`, if the board has one (none before a map is chosen).
     #[inline]
-    pub fn tile_opt(&self, i: u16) -> Option<&Tile> {
+    pub fn tile_opt(&self, i: Cell) -> Option<&Tile> {
         self.entities
             .get(EntityId(TILE_BASE + i as u32))
             .and_then(|e| e.state.ground.as_ref())
@@ -429,20 +429,20 @@ impl Cycle {
     }
 
     /// Every tile with its board index, in board order.
-    pub fn tiles(&self) -> impl DoubleEndedIterator<Item = (u16, &Tile)> + '_ {
+    pub fn tiles(&self) -> impl DoubleEndedIterator<Item = (Cell, &Tile)> + '_ {
         self.entities
             .range(TILE_BASE, DISTRICT_BASE)
-            .filter_map(|e| Some(((e.id.0 - TILE_BASE) as u16, e.state.ground.as_ref()?)))
+            .filter_map(|e| Some(((e.id.0 - TILE_BASE) as Cell, e.state.ground.as_ref()?)))
     }
 
-    pub fn tiles_mut(&mut self) -> impl DoubleEndedIterator<Item = (u16, &mut Tile)> + '_ {
+    pub fn tiles_mut(&mut self) -> impl DoubleEndedIterator<Item = (Cell, &mut Tile)> + '_ {
         self.entities
             .range_mut(TILE_BASE, DISTRICT_BASE)
-            .filter_map(|e| Some(((e.id.0 - TILE_BASE) as u16, e.state.ground.as_mut()?)))
+            .filter_map(|e| Some(((e.id.0 - TILE_BASE) as Cell, e.state.ground.as_mut()?)))
     }
 
     /// Lay the board: one entity per tile, numbered by board index (replaces any earlier board).
-    pub fn set_tiles(&mut self, tiles: Vec<Tile>, owned: &[u16]) {
+    pub fn set_tiles(&mut self, tiles: Vec<Tile>, owned: &[Cell]) {
         let old: Vec<EntityId> = self
             .entities
             .range(TILE_BASE, DISTRICT_BASE)
@@ -481,7 +481,7 @@ impl Cycle {
 
     /// 曾经的用途: note what a plot used to be (a facility id or the homes, or nothing). The plot
     /// carries the origin tags of that building from then on (the tile entity's `tags`).
-    pub fn set_former(&mut self, i: u16, former: Option<&str>) {
+    pub fn set_former(&mut self, i: Cell, former: Option<&str>) {
         let id = EntityId(TILE_BASE + i as u32);
         let Some(e) = self.entities.get_mut(id) else {
             panic!("no tile {i} on this board")
@@ -493,7 +493,7 @@ impl Cycle {
     }
 
     /// The origin tags a plot carries (those of the building it used to be).
-    pub fn plot_tags(&self, i: u16) -> impl Iterator<Item = Tag> + '_ {
+    pub fn plot_tags(&self, i: Cell) -> impl Iterator<Item = Tag> + '_ {
         self.entities
             .get(EntityId(TILE_BASE + i as u32))
             .into_iter()
@@ -501,7 +501,7 @@ impl Cycle {
     }
 
     /// The origin tags of the building in use on a tile (its definition's).
-    pub fn building_tags(&self, i: u16) -> &'static [Tag] {
+    pub fn building_tags(&self, i: Cell) -> &'static [Tag] {
         match self.in_site(i, IN_USE) {
             Some(e) => content()
                 .def(self.def_of(e))
@@ -512,13 +512,13 @@ impl Cycle {
 
     /// Owned: the tile carries the mark (`Mark::OWNED`).
     #[inline]
-    pub fn is_owned(&self, i: u16) -> bool {
+    pub fn is_owned(&self, i: Cell) -> bool {
         self.tile_opt(i).is_some_and(|t| t.marks.has(Mark::OWNED))
     }
 
     /// 一格的层级：固定地图的格子自带难度档（`Tile::level`），随机地图按到总部的环数
     /// （`pressure::depth` 读它）。
-    pub fn depth(&self, tile: u16) -> i32 {
+    pub fn depth(&self, tile: Cell) -> i32 {
         self.tile_opt(tile)
             .and_then(|t| t.level)
             .unwrap_or_else(|| crate::data::board::ring(tile))
@@ -558,12 +558,12 @@ impl Cycle {
     }
 
     /// Take a tile into the territory.
-    pub fn annex(&mut self, i: u16) {
+    pub fn annex(&mut self, i: Cell) {
         self.tile_mut(i).marks.set(Mark::OWNED, true);
     }
 
     /// Let a tile go from the territory.
-    pub fn cede(&mut self, i: u16) {
+    pub fn cede(&mut self, i: Cell) {
         self.tile_mut(i).marks.set(Mark::OWNED, false);
         // A place kept on ground that is no longer ours is kept no more: what is away goes to
         // the depot when it stands down.
@@ -578,12 +578,12 @@ impl Cycle {
     /// names a plot mark the content declares: `Content::plot_marks`), each with the tile of the
     /// building that gives it, nearest first, then in board order. Only buildings in use on tiles
     /// of ours not in alert give: built, it is there; pulled down or marched away, it is gone.
-    pub fn given_marks(&self, i: u16) -> Vec<(&'static str, u16)> {
+    pub fn given_marks(&self, i: Cell) -> Vec<(&'static str, Cell)> {
         let reach = given_reach();
         if reach == 0 {
             return Vec::new();
         }
-        let mut out: Vec<(&'static str, u16, i32)> = Vec::new();
+        let mut out: Vec<(&'static str, Cell, i32)> = Vec::new();
         for (t, _) in self.tiles() {
             // 从建筑的外边缘量到这一格（空间模块；建筑现在都是一格大的地）。
             let d = crate::rules::lots::reach(
@@ -619,7 +619,7 @@ impl Cycle {
 
     /// Whether tile `i` carries the plot mark `name`: left on it (owned, fog: `Mark`) or given it
     /// from around ([`given_marks`](Self::given_marks)).
-    pub fn has_mark(&self, i: u16, name: &str) -> bool {
+    pub fn has_mark(&self, i: Cell, name: &str) -> bool {
         match Mark::named(name) {
             Some(m) => self.tile(i).marks.has(m),
             None => self.given_marks(i).iter().any(|(x, _)| *x == name),
@@ -627,7 +627,7 @@ impl Cycle {
     }
 
     /// Owned tiles in board order.
-    pub fn owned_tiles(&self) -> impl Iterator<Item = u16> + '_ {
+    pub fn owned_tiles(&self) -> impl Iterator<Item = Cell> + '_ {
         self.tiles()
             .filter(|(_, t)| t.marks.has(Mark::OWNED))
             .map(|(i, _)| i)
@@ -635,27 +635,27 @@ impl Cycle {
 
     /// A tile and whether it is owned, in one lookup (panics off the board).
     #[inline]
-    pub fn plot(&self, i: u16) -> (&Tile, bool) {
+    pub fn plot(&self, i: Cell) -> (&Tile, bool) {
         let t = self.tile(i);
         (t, t.marks.has(Mark::OWNED))
     }
 
     /// 告急: owned with no wardenship left.
     #[inline]
-    pub fn is_alert(&self, i: u16) -> bool {
+    pub fn is_alert(&self, i: Cell) -> bool {
         let (t, owned) = self.plot(i);
         owned && t.warden <= 0
     }
 
     /// Could be claimed now (wardenship full, not yet owned).
-    pub fn is_claimable(&self, i: u16) -> bool {
+    pub fn is_claimable(&self, i: Cell) -> bool {
         let (t, owned) = self.plot(i);
         !owned && t.claimable_kind() && t.warden >= balance().warden_max
     }
 
     /// The building on a tile.
     #[inline]
-    pub fn building(&self, i: u16) -> Built<'_> {
+    pub fn building(&self, i: Cell) -> Built<'_> {
         match self.in_site(i, IN_USE) {
             Some(e) => Built::of(self.def_of(e)),
             None => Built::Empty,
@@ -663,25 +663,25 @@ impl Cycle {
     }
 
     /// The building in use on tile `i`, as an entity (with its fighter state, when it can fight).
-    pub fn building_entity(&self, i: u16) -> Option<&Operative> {
+    pub fn building_entity(&self, i: Cell) -> Option<&Operative> {
         self.entities.get(self.in_site(i, IN_USE)?)
     }
 
     /// What has tile `i`'s building place kept for it while it is away in a squad (`State::home`):
     /// nothing else goes there meanwhile.
-    pub fn held(&self, i: u16) -> Option<EntityId> {
+    pub fn held(&self, i: Cell) -> Option<EntityId> {
         held_for(&self.entities, self.site_place(i))
     }
 
     /// The tile a container hangs on (its building slots, its garrison slot), if it is a tile's.
-    pub fn tile_of(&self, c: ContainerId) -> Option<u16> {
+    pub fn tile_of(&self, c: ContainerId) -> Option<Cell> {
         let owner = self.entities.container(c)?.owner?;
         self.entities.get(owner)?.state.ground.as_ref()?;
-        Some((owner.0 - TILE_BASE) as u16)
+        Some((owner.0 - TILE_BASE) as Cell)
     }
 
     /// Tile `i`'s place for the building in use.
-    fn site_place(&self, i: u16) -> Place {
+    fn site_place(&self, i: Cell) -> Place {
         Place {
             container: self.tile(i).site,
             slot: Some(IN_USE),
@@ -690,12 +690,12 @@ impl Cycle {
 
     /// The building entity at position `k` of a tile's building slots.
     #[inline]
-    fn in_site(&self, i: u16, k: u16) -> Option<EntityId> {
+    fn in_site(&self, i: Cell, k: u16) -> Option<EntityId> {
         self.entities.in_slot(self.tile(i).site, k)
     }
 
     /// Put up a new building of definition `def` on a tile, in place of the one in use.
-    pub fn build(&mut self, i: u16, def: &str) {
+    pub fn build(&mut self, i: Cell, def: &str) {
         self.raze(i);
         let id = self.instance(def);
         let to = Place {
@@ -707,14 +707,14 @@ impl Cycle {
     }
 
     /// Pull down the building in use on a tile, if any.
-    pub fn raze(&mut self, i: u16) {
+    pub fn raze(&mut self, i: Cell) {
         if let Some(old) = self.in_site(i, IN_USE) {
             self.entities.remove(old);
         }
     }
 
     /// An abandoned tile keeps its building, out of use.
-    pub fn mothball(&mut self, i: u16) {
+    pub fn mothball(&mut self, i: Cell) {
         if let Some(b) = self.in_site(i, IN_USE) {
             let to = Place {
                 container: self.tile(i).site,
@@ -725,7 +725,7 @@ impl Cycle {
     }
 
     /// A retaken tile's kept building goes back into use; false when it kept none.
-    pub fn reopen(&mut self, i: u16) -> bool {
+    pub fn reopen(&mut self, i: Cell) -> bool {
         let Some(b) = self.in_site(i, KEPT) else {
             return false;
         };
@@ -739,7 +739,7 @@ impl Cycle {
     }
 
     /// Take the building in use off a tile and put it in the depot; the entity, if there was one.
-    pub fn pack_up(&mut self, i: u16) -> Option<EntityId> {
+    pub fn pack_up(&mut self, i: Cell) -> Option<EntityId> {
         let b = self.in_site(i, IN_USE)?;
         self.append(DEPOT, b);
         Some(b)
@@ -747,7 +747,7 @@ impl Cycle {
 
     /// Set a building from the depot down on a tile; false (nothing moves) when it does not fit
     /// or the tile has a building in use.
-    pub fn set_down(&mut self, b: EntityId, i: u16) -> bool {
+    pub fn set_down(&mut self, b: EntityId, i: Cell) -> bool {
         let to = Place {
             container: self.tile(i).site,
             slot: Some(IN_USE),
@@ -756,9 +756,9 @@ impl Cycle {
     }
 
     /// The buildings in use on two tiles change places.
-    pub fn swap_buildings(&mut self, a: u16, b: u16) {
+    pub fn swap_buildings(&mut self, a: Cell, b: Cell) {
         let (x, y) = (self.in_site(a, IN_USE), self.in_site(b, IN_USE));
-        let site = |cy: &Self, i: u16| Place {
+        let site = |cy: &Self, i: Cell| Place {
             container: cy.tile(i).site,
             slot: Some(IN_USE),
         };
@@ -776,14 +776,14 @@ impl Cycle {
     }
 
     /// The level of the building in use on a tile (1 = as built; 0 when there is none).
-    pub fn building_level(&self, i: u16) -> i32 {
+    pub fn building_level(&self, i: Cell) -> i32 {
         self.in_site(i, IN_USE)
             .and_then(|e| self.entities.get(e))
             .map_or(0, |e| 1 + e.state.grade as i32)
     }
 
     /// The building in use on a tile gains a level.
-    pub fn raise_building(&mut self, i: u16) {
+    pub fn raise_building(&mut self, i: Cell) {
         if let Some(e) = self
             .in_site(i, IN_USE)
             .and_then(|e| self.entities.get_mut(e))
@@ -793,14 +793,14 @@ impl Cycle {
     }
 
     /// Whether the building in use on a tile carries a 钉子 (自动摆放 leaves it alone).
-    pub fn building_pinned(&self, i: u16) -> bool {
+    pub fn building_pinned(&self, i: Cell) -> bool {
         self.in_site(i, IN_USE)
             .and_then(|e| self.entities.get(e))
             .is_some_and(|e| e.state.pinned)
     }
 
     /// Put a 钉子 on the building in use on a tile, or take it off; false when there is none.
-    pub fn pin_building(&mut self, i: u16, on: bool) -> bool {
+    pub fn pin_building(&mut self, i: Cell, on: bool) -> bool {
         match self
             .in_site(i, IN_USE)
             .and_then(|e| self.entities.get_mut(e))
@@ -834,22 +834,22 @@ impl Cycle {
     }
 
     /// The facility on a tile, if it has one.
-    pub fn facility_on(&self, i: u16) -> Option<&str> {
+    pub fn facility_on(&self, i: Cell) -> Option<&str> {
         self.building(i).facility()
     }
 
-    pub fn is_housing(&self, i: u16) -> bool {
+    pub fn is_housing(&self, i: Cell) -> bool {
         self.building(i) == Built::Housing
     }
 
     /// What an abandoned tile keeps for when it is retaken (`Some(Built::Empty)` when it had no
     /// building; `None` when nothing is kept).
-    pub fn frozen(&self, i: u16) -> Option<Built<'_>> {
+    pub fn frozen(&self, i: Cell) -> Option<Built<'_>> {
         self.in_site(i, KEPT).map(|e| Built::of(self.def_of(e)))
     }
 
     /// The district a tile is in: the owner of the district container it stands in.
-    pub fn district_of(&self, i: u16) -> Option<u16> {
+    pub fn district_of(&self, i: Cell) -> Option<u16> {
         let at = self.entities.get(EntityId(TILE_BASE + i as u32))?.at?;
         let c = self.entities.container(at.container)?;
         if c.role != role::ZONE {
@@ -903,23 +903,23 @@ impl Cycle {
 
     /// A district's tiles, in the district's order (the order map generation gave them, then the
     /// order they joined in: `move_tile`, `join_tile`).
-    pub fn district_tiles(&self, d: u16) -> impl Iterator<Item = u16> + '_ {
+    pub fn district_tiles(&self, d: u16) -> impl Iterator<Item = Cell> + '_ {
         self.district_opt(d)
             .into_iter()
             .flat_map(|x| self.entities.within(x.zone))
-            .map(|(_, e)| (e.0 - TILE_BASE) as u16)
+            .map(|(_, e)| (e.0 - TILE_BASE) as Cell)
     }
 
     /// 重划: tile `i` leaves its district for district `to`, where it comes last.
-    pub fn move_tile(&mut self, i: u16, to: u16) {
+    pub fn move_tile(&mut self, i: Cell, to: u16) {
         let zone = self.district(to).zone;
         self.append(zone, EntityId(TILE_BASE + i as u32));
     }
 
     /// A tile that opens on a fixed map joins its district, in board order among the district's
     /// tiles (a later chapter's plot). Nothing changes when it is in it already.
-    pub fn join_tile(&mut self, i: u16, d: u16) {
-        let mut tiles: Vec<u16> = self.district_tiles(d).collect();
+    pub fn join_tile(&mut self, i: Cell, d: u16) {
+        let mut tiles: Vec<Cell> = self.district_tiles(d).collect();
         if tiles.contains(&i) {
             return;
         }
@@ -929,7 +929,7 @@ impl Cycle {
     }
 
     /// Stand `tiles` in district `d`'s container in that order (out of wherever they were).
-    fn zone(&mut self, d: u16, tiles: &[u16]) {
+    fn zone(&mut self, d: u16, tiles: &[Cell]) {
         let zone = self.district(d).zone;
         for t in tiles {
             self.entities.take(EntityId(TILE_BASE + *t as u32));
@@ -947,7 +947,7 @@ impl Cycle {
     /// Found the districts: one entity each, numbered by district index, in the territory, each
     /// with its tiles (`zones[k]`, in that order) in its container (replaces earlier ones; their
     /// tiles go back to the map first).
-    pub fn set_districts(&mut self, districts: Vec<District>, zones: &[Vec<u16>]) {
+    pub fn set_districts(&mut self, districts: Vec<District>, zones: &[Vec<Cell>]) {
         let old: Vec<EntityId> = self
             .entities
             .range(DISTRICT_BASE, FACTION_BASE)
@@ -1032,7 +1032,7 @@ impl Cycle {
             .is_some_and(|c| match c.role {
                 role::LINEUP | role::GUARD | role::GEAR => true,
                 role::SITE => c.owner.is_some_and(|t| {
-                    self.is_owned((t.0 - TILE_BASE) as u16)
+                    self.is_owned((t.0 - TILE_BASE) as Cell)
                         && e.at.and_then(|p| p.slot) == Some(IN_USE)
                 }),
                 _ => false,
@@ -1175,7 +1175,7 @@ impl Cycle {
     }
 
     /// The operative garrisoned on `tile` (the first in roster order).
-    pub fn garrison_on(&self, tile: u16) -> Option<u32> {
+    pub fn garrison_on(&self, tile: Cell) -> Option<u32> {
         self.entities
             .within(self.tile_opt(tile)?.guard)
             .next()
@@ -1183,7 +1183,7 @@ impl Cycle {
     }
 
     /// Every garrisoned operative with its tile, in roster order.
-    pub fn garrisons(&self) -> impl Iterator<Item = (&Operative, u16)> + '_ {
+    pub fn garrisons(&self) -> impl Iterator<Item = (&Operative, Cell)> + '_ {
         self.operatives()
             .filter_map(|o| self.guarding(o).map(|tile| (o, tile)))
     }
@@ -1416,12 +1416,12 @@ impl Cycle {
     // ---- places: who is in which container ----
 
     /// The tile an operative is garrisoned on: the tile whose garrison slot it is in.
-    pub fn guarding(&self, op: &Operative) -> Option<u16> {
+    pub fn guarding(&self, op: &Operative) -> Option<Cell> {
         let c = self.entities.container(op.at?.container)?;
         if c.role != role::GUARD {
             return None;
         }
-        Some((c.owner?.0 - TILE_BASE) as u16)
+        Some((c.owner?.0 - TILE_BASE) as Cell)
     }
 
     /// The squad an operative is in.
@@ -1610,7 +1610,7 @@ impl Cycle {
 
     /// Garrison an operative on a tile: into the tile's garrison slot, off the bench and out of
     /// any squad. Whoever held the slot is the caller's to send away first.
-    pub fn post_garrison(&mut self, op: u32, tile: u16) {
+    pub fn post_garrison(&mut self, op: u32, tile: Cell) {
         if self.operative(op).is_none() {
             return;
         }

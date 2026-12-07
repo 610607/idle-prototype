@@ -4,6 +4,7 @@
 use idle_engine::client::api::Engine;
 use idle_engine::data::board;
 use idle_engine::data::{balance, hooks};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle;
 use idle_engine::mech::battle::report::Outcome;
 use idle_engine::mech::intent::Command;
@@ -28,9 +29,9 @@ fn members(s: &GameState) -> Vec<u32> {
 }
 
 /// Unowned tiles with enemies next to the territory, nearest the HQ first.
-fn fronts(s: &GameState) -> Vec<u16> {
+fn fronts(s: &GameState) -> Vec<Cell> {
     let cy = &s.cycle;
-    let mut v: Vec<u16> = cy
+    let mut v: Vec<Cell> = cy
         .tiles()
         .filter(|(i, t)| {
             !cy.is_owned(*i)
@@ -211,7 +212,7 @@ fn a_medical_building_on_the_way_heals_the_squad() {
             if cy.tile(c).terrain != Terrain::City {
                 return None;
             }
-            let around: Vec<u16> = board::neighbors(c)
+            let around: Vec<Cell> = board::neighbors(c)
                 .filter(|n| {
                     let t = cy.tile(*n);
                     *n != hq

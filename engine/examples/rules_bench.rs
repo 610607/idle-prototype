@@ -1,9 +1,10 @@
-//! 规则层的性能读数（底座线第 7 项）：255×255 的随机图上量寻路、视野和反应表查表，只出读数、
+//! 规则层的性能读数（底座线第 7 项）：256×256 的随机图上量寻路、视野和反应表查表，只出读数、
 //! 不设门槛。每日整套在 `main` 上跑一遍，读数写进跟踪帖（`scripts/daily.mjs`），改实体和反应表时
 //! 看得出变慢没有。只用固定区的公开接口，不认识这个游戏。
 //!
 //! `cargo run --profile fast --example rules_bench`（`--json` 只打一行 JSON）
 
+use idle_engine::kernel::geom::Cell;
 use idle_engine::kernel::geom::{Grid, Metric};
 use idle_engine::kernel::pairs::PairTable;
 use idle_engine::kernel::rng::Rng;
@@ -12,8 +13,8 @@ use idle_engine::rules::space::sight::{self, Walls};
 use idle_engine::rules::space::{self};
 use std::time::Instant;
 
-/// 边长：格子编号是 u16，256×256 正好多一格，`Grid::all()` 会是空的（#440），先用 255。
-const SIDE: i32 = 255;
+/// 边长。
+const SIDE: i32 = 256;
 /// 每项量几遍，取中位数。
 const RUNS: usize = 5;
 
@@ -40,7 +41,7 @@ fn main() {
         .map(|_| (rng.below(100) >= 20).then(|| 1 + rng.below(3)))
         .collect();
     let open: Vec<usize> = (0..n).filter(|&i| cost[i].is_some()).collect();
-    let floor = Floor::new(g, Steps::Eight, |c: u16| cost[c as usize]);
+    let floor = Floor::new(g, Steps::Eight, |c: Cell| cost[c as usize]);
     let mut out: Vec<(&str, f64, u64)> = Vec::new();
 
     // 寻路：20 对随机的空格之间花得最少的路。
@@ -79,9 +80,9 @@ fn main() {
     out.push(("components", ms, sum));
 
     // 视野：1000 格各看半径 12。
-    let walls = Walls(|c: u16| cost[c as usize].is_none());
-    let eyes: Vec<u16> = (0..1000)
-        .map(|_| open[rng.below(open.len() as u32) as usize] as u16)
+    let walls = Walls(|c: Cell| cost[c as usize].is_none());
+    let eyes: Vec<Cell> = (0..1000)
+        .map(|_| open[rng.below(open.len() as u32) as usize] as Cell)
         .collect();
     let (ms, sum) = time(|| {
         eyes.iter()
@@ -121,7 +122,7 @@ fn main() {
         let mut total = 0u64;
         for c in 0..n {
             near.clear();
-            for m in g.neighbors(c as u16) {
+            for m in g.neighbors(c as Cell) {
                 near.extend_from_slice(&tags[m as usize]);
             }
             near.sort_unstable();

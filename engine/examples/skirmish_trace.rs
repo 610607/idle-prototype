@@ -7,6 +7,7 @@
 use idle_engine::client::view::skirmish_view;
 use idle_engine::data::content;
 use idle_engine::kernel::entity::EntityId;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::sim;
 use idle_engine::mech::skirmish::{self, Site, Skirmish};
 use idle_engine::mech::state::GameState;
@@ -65,7 +66,7 @@ fn main() {
                         }
                     }
                     _ => {
-                        let open: Vec<u16> = (0..g.tiles() as u16)
+                        let open: Vec<Cell> = (0..g.tiles() as Cell)
                             .filter(|&c| skirmish::path_to(m, &sk, c).is_ok())
                             .collect();
                         if open.is_empty() {

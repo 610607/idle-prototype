@@ -6,6 +6,7 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::{self, scene};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::query::Post;
@@ -55,7 +56,7 @@ fn fit(g: &mut Game) {
 }
 
 /// A fight on the first tile next to our ground with enemies on it.
-fn tile(g: &Game) -> u16 {
+fn tile(g: &Game) -> Cell {
     let cy = &g.e.state.cycle;
     cy.tiles()
         .find(|(i, t)| {

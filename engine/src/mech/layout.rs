@@ -5,6 +5,7 @@
 
 use crate::data::board;
 use crate::data::{balance, content, hooks, FacilityKind, Resources};
+use crate::kernel::geom::Cell;
 use crate::mech::state::{GameState, Terrain};
 use crate::mech::world;
 use crate::t;
@@ -31,7 +32,7 @@ pub fn command(
 }
 
 /// A tile buildings can be rearranged on: ours, city ground, not in alert.
-fn plot(state: &GameState, tile: u16) -> ActResult {
+fn plot(state: &GameState, tile: Cell) -> ActResult {
     let cy = &state.cycle;
     let t = cy.tile_opt(tile).ok_or_else(|| t!("err.no_tile"))?;
     if !cy.is_owned(tile) || t.terrain != Terrain::City {
@@ -45,7 +46,7 @@ fn plot(state: &GameState, tile: u16) -> ActResult {
 
 /// A tile whose building place is kept for a building out with a squad (`Cycle::held`): nothing
 /// goes there meanwhile.
-fn held(state: &GameState, tile: u16) -> ActResult {
+fn held(state: &GameState, tile: Cell) -> ActResult {
     match state.cycle.held(tile) {
         Some(_) => Err(t!("err.site_held", tile = board::said(tile))),
         None => Ok(()),
@@ -55,7 +56,7 @@ fn held(state: &GameState, tile: u16) -> ActResult {
 /// `Command::MoveBuilding`: the buildings in use on two tiles of ours change places (homes
 /// included, so moving onto a plain plot leaves homes behind). Staff who came with a building go
 /// with it.
-pub fn move_building(state: &mut GameState, from: u16, to: u16) -> ActResult {
+pub fn move_building(state: &mut GameState, from: Cell, to: Cell) -> ActResult {
     plot(state, from)?;
     plot(state, to)?;
     if from == to {
@@ -73,7 +74,7 @@ pub fn move_building(state: &mut GameState, from: u16, to: u16) -> ActResult {
 }
 
 /// `Command::StoreBuilding`: the facility on a tile goes into the depot; the plot is homes again.
-pub fn store(state: &mut GameState, tile: u16) -> ActResult {
+pub fn store(state: &mut GameState, tile: Cell) -> ActResult {
     plot(state, tile)?;
     if state.cycle.facility_on(tile).is_none() {
         return Err(t!("err.layout_nothing", tile = board::said(tile)));
@@ -84,7 +85,7 @@ pub fn store(state: &mut GameState, tile: u16) -> ActResult {
 }
 
 /// `Command::PlaceBuilding`: a building of this kind from the depot goes onto a plot of homes.
-pub fn place(state: &mut GameState, tile: u16, facility: &str) -> ActResult {
+pub fn place(state: &mut GameState, tile: Cell, facility: &str) -> ActResult {
     plot(state, tile)?;
     if content().facility(facility).is_none() {
         return Err(t!("err.no_facility"));
@@ -109,7 +110,7 @@ pub fn place(state: &mut GameState, tile: u16, facility: &str) -> ActResult {
 
 /// `Command::PinBuilding`: a 钉子 on the building of a tile of ours (自动摆放 leaves it where it
 /// is), or off again.
-pub fn pin(state: &mut GameState, tile: u16, on: bool) -> ActResult {
+pub fn pin(state: &mut GameState, tile: Cell, on: bool) -> ActResult {
     plot(state, tile)?;
     if state.cycle.facility_on(tile).is_none() {
         return Err(t!("err.layout_nothing", tile = board::said(tile)));
@@ -122,7 +123,7 @@ pub fn pin(state: &mut GameState, tile: u16, on: bool) -> ActResult {
 }
 
 /// The facility in use on every tile of ours not in alert (自动摆放's picture of the city).
-fn standing(cy: &crate::mech::state::Cycle) -> BTreeMap<u16, &'static str> {
+fn standing(cy: &crate::mech::state::Cycle) -> BTreeMap<Cell, &'static str> {
     cy.owned_tiles()
         .filter(|t| !cy.is_alert(*t))
         .filter_map(|t| {
@@ -137,11 +138,11 @@ fn standing(cy: &crate::mech::state::Cycle) -> BTreeMap<u16, &'static str> {
 /// stacks) and its 邻格联动 (the 相邻 rows) with the buildings `at` holds on its four sides.
 fn worth(
     cy: &crate::mech::state::Cycle,
-    at: &BTreeMap<u16, &'static str>,
-    tile: u16,
+    at: &BTreeMap<Cell, &'static str>,
+    tile: Cell,
     def: &crate::data::FacilityDef,
 ) -> i64 {
-    let near = |n: u16| at.get(&n).and_then(|f| content().def(f));
+    let near = |n: Cell| at.get(&n).and_then(|f| content().def(f));
     crate::mech::reactions::plot_bp(cy, tile, def) as i64
         + crate::mech::reactions::links_with(cy, tile, def, near)
             .iter()
@@ -150,7 +151,7 @@ fn worth(
 }
 
 /// The worth of every building in `at` (see [`worth`]).
-fn total(cy: &crate::mech::state::Cycle, at: &BTreeMap<u16, &'static str>) -> i64 {
+fn total(cy: &crate::mech::state::Cycle, at: &BTreeMap<Cell, &'static str>) -> i64 {
     at.iter()
         .filter_map(|(t, f)| content().facility(f).map(|d| worth(cy, at, *t, d)))
         .sum()
@@ -168,7 +169,7 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
     if world::district_owned(cy, district) == 0 {
         return Err(t!("err.zoning_not_ours"));
     }
-    let free: Vec<u16> = cy
+    let free: Vec<Cell> = cy
         .district_tiles(district)
         .filter(|t| plot(state, *t).is_ok() && !cy.building_pinned(*t))
         .collect();
@@ -182,7 +183,7 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
             .iter()
             .find(|d| d.id == district)
             .map_or(0, |d| d.housing - cy.district(district).population);
-        let homes: Vec<u16> = free.iter().copied().filter(|t| cy.is_housing(*t)).collect();
+        let homes: Vec<Cell> = free.iter().copied().filter(|t| cy.is_housing(*t)).collect();
         let kind = cy
             .depot()
             .find_map(|(_, f)| content().facility(f).map(|d| d.id.as_str()));
@@ -208,7 +209,7 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
         let cy = &state.cycle;
         let at = standing(cy);
         let base = total(cy, &at);
-        let mut best: Option<(i64, u16, u16)> = None;
+        let mut best: Option<(i64, Cell, Cell)> = None;
         for (k, &a) in free.iter().enumerate() {
             for &b in &free[k + 1..] {
                 if !at.contains_key(&a) && !at.contains_key(&b) {
@@ -249,7 +250,7 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
 /// What 自动摆放 would do to a district, without doing it: each building that would end up on a
 /// different tile, as (facility id, tile). Empty when nothing would move; `None` when the command
 /// would be refused.
-pub fn auto_preview(state: &GameState, district: u16) -> Option<Vec<(String, u16)>> {
+pub fn auto_preview(state: &GameState, district: u16) -> Option<Vec<(String, Cell)>> {
     let mut copy = state.scratch();
     copy.trace = None;
     auto(&mut copy, district).ok()?;
@@ -287,7 +288,7 @@ pub fn table(cy: &crate::mech::state::Cycle) -> &'static crate::data::BuildingUp
 
 /// 建筑升级: what the level of the building on a tile adds to its numbers, in basis points (0 at
 /// level one, and for a tile with no building).
-pub fn grade_bp(cy: &crate::mech::state::Cycle, tile: u16) -> i64 {
+pub fn grade_bp(cy: &crate::mech::state::Cycle, tile: Cell) -> i64 {
     level_bp(cy, cy.building_level(tile))
 }
 
@@ -303,7 +304,7 @@ pub fn level_bp(cy: &crate::mech::state::Cycle, level: i32) -> i64 {
 }
 
 /// One of a building's numbers at the level of the building on `tile`.
-pub fn graded(cy: &crate::mech::state::Cycle, tile: u16, v: i32) -> i32 {
+pub fn graded(cy: &crate::mech::state::Cycle, tile: Cell, v: i32) -> i32 {
     (v as i64 * (10_000 + grade_bp(cy, tile)) / 10_000) as i32
 }
 
@@ -323,7 +324,7 @@ pub fn scales(def: &crate::data::FacilityDef) -> bool {
 /// 建筑升级: the next level of the building on a tile. Only buildings a level changes
 /// something for have levels (`scales`); level n+1 asks for tier n of the building's category
 /// in its district.
-pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
+pub fn next_level(cy: &crate::mech::state::Cycle, tile: Cell) -> Step {
     let up = table(cy);
     let Some(def) = cy.facility_on(tile).and_then(|f| content().facility(f)) else {
         return Step::None;
@@ -351,7 +352,7 @@ pub fn next_level(cy: &crate::mech::state::Cycle, tile: u16) -> Step {
 }
 
 /// `Command::UpgradeBuilding`: the building on a tile gains a level.
-pub fn upgrade(state: &mut GameState, tile: u16) -> ActResult {
+pub fn upgrade(state: &mut GameState, tile: Cell) -> ActResult {
     plot(state, tile)?;
     let label = board::mention(tile);
     let cost = match next_level(&state.cycle, tile) {
@@ -385,7 +386,7 @@ pub fn upgrade(state: &mut GameState, tile: u16) -> ActResult {
 }
 
 /// Choose what an owned city tile is: housing (None) or a facility.
-pub fn build(state: &mut GameState, tile: u16, facility: Option<&str>) -> ActResult {
+pub fn build(state: &mut GameState, tile: Cell, facility: Option<&str>) -> ActResult {
     let c = content();
     let t = state
         .cycle
@@ -433,11 +434,11 @@ mod tests {
     use crate::mech::{commands::apply, intent::Command};
 
     /// A random map with two more city tiles of ours, the first with a scrapyard.
-    fn started() -> (GameState, u16, u16) {
+    fn started() -> (GameState, Cell, Cell) {
         let mut s = sim::new_game(3, 1_000_000, "test");
         apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
         let mut mine = vec![];
-        for i in 0..s.cycle.tile_count() as u16 {
+        for i in 0..s.cycle.tile_count() as Cell {
             let near = board::neighbors(i).any(|n| s.cycle.is_owned(n));
             if mine.len() < 2
                 && near

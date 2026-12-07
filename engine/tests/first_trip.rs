@@ -5,6 +5,7 @@
 
 use idle_engine::client::api::Engine;
 use idle_engine::data::{board, scene};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::Outcome;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::preview::first_trip_wins;
@@ -20,7 +21,7 @@ struct Seen {
 
 fn compare(e: &Engine, at: &str, seen: &mut Seen) {
     let cy = &e.state.cycle;
-    let targets: Vec<u16> = cy
+    let targets: Vec<Cell> = cy
         .tiles()
         .filter(|(_, t)| !t.waves.is_empty())
         .map(|(i, _)| i)

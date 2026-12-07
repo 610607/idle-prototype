@@ -1,12 +1,14 @@
 //! 各系统共用的类型，只有类型、没有规则（docs/design-v2-decouple.md“登记用的类型”）。放在局面组，
 //! 谁都能用。
 
+use crate::kernel::geom::Cell;
+
 /// What a player action returns: done, or why not (the refusal text).
 pub type ActResult = Result<(), String>;
 
 /// 这一刻固定不变的东西：边境（这一刻开始时的）和这一局的节奏。
 pub struct Frame {
-    pub border: Vec<u16>,
+    pub border: Vec<Cell>,
     pub pace: crate::data::maps::Pace,
     pub paused_secs: i64,
 }

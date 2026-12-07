@@ -38,6 +38,7 @@ use crate::run::{Metrics, CHECKPOINTS, T0};
 use crate::synergy;
 use idle_engine::client::api::Engine;
 use idle_engine::data::board::{neighbors, ring};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle;
 use idle_engine::mech::battle::report::{BattleInput, BattleKind, UnitSpec};
 use idle_engine::mech::routes;
@@ -235,7 +236,7 @@ fn set_doctrines(scratch: &mut GameState, held: &[String]) {
 }
 
 /// The frontier: fightable tiles of ring M + 1 next to an owned tile (M = deepest owned ring).
-fn frontier(st: &GameState) -> Vec<u16> {
+fn frontier(st: &GameState) -> Vec<Cell> {
     let m = deepest_owned(st);
     fightable(st)
         .filter(|&i| ring(i) == m + 1 && neighbors(i).any(|n| st.cycle.is_owned(n)))
@@ -243,12 +244,12 @@ fn frontier(st: &GameState) -> Vec<u16> {
 }
 
 /// Whether the squad wins a simulated one-tile battle on `tile` (the state's doctrines apply).
-fn wins(st: &GameState, sq: &Squad, tile: u16) -> bool {
+fn wins(st: &GameState, sq: &Squad, tile: Cell) -> bool {
     battle::simulate(&routes::route_battle(st, &sq.specs, tile, false)).won()
 }
 
 /// The model's strength of the squad on `tile` (the state's doctrines apply).
-fn tile_strength(st: &GameState, sq: &Squad, tile: u16) -> f64 {
+fn tile_strength(st: &GameState, sq: &Squad, tile: Cell) -> f64 {
     let input = routes::route_battle(st, &sq.specs, tile, false);
     model::margins(&yardstick().profile, &input, &|u: &UnitSpec| sq.class(u)).strength()
 }
@@ -316,7 +317,7 @@ impl Series {
         }
         let sqs = squads(st);
         let reach = deepest_owned(st) + 2;
-        let tiles: Vec<u16> = fightable(st).filter(|&i| ring(i) <= reach).collect();
+        let tiles: Vec<Cell> = fightable(st).filter(|&i| ring(i) <= reach).collect();
         let mut scratch = st.clone();
         let first = held.len() - picks.len();
         let ladder: Vec<Option<i32>> = (first..=held.len())
@@ -331,7 +332,7 @@ impl Series {
             // Flips: the squad that is best after the pick, before and after it.
             let sq = &sqs[i];
             set_doctrines(&mut scratch, before);
-            let lost: Vec<u16> = tiles
+            let lost: Vec<Cell> = tiles
                 .iter()
                 .copied()
                 .filter(|&x| !wins(&scratch, sq, x))
@@ -363,7 +364,7 @@ impl Series {
         let mut margin = None;
         if let (Some((i, _)), false) = (top, tiles.is_empty()) {
             let sq = &sqs[i];
-            let mut scored: Vec<(f64, u16)> = tiles
+            let mut scored: Vec<(f64, Cell)> = tiles
                 .iter()
                 .map(|&x| (tile_strength(st, sq, x), x))
                 .collect();

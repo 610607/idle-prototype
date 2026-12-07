@@ -5,6 +5,7 @@
 use crate::data::hooks;
 use crate::data::unlocks::System;
 use crate::data::Gambit;
+use crate::kernel::geom::Cell;
 use crate::mech::state::Dial;
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +21,7 @@ pub enum Command {
     /// anchors clears it); else 出击 1 趟, a one-off that goes next, the standing route staying.
     Sortie {
         squad: u32,
-        anchors: Vec<u16>,
+        anchors: Vec<Cell>,
         #[serde(default)]
         repeat: bool,
     },
@@ -48,27 +49,27 @@ pub enum Command {
     },
     Garrison {
         op: u32,
-        tile: Option<u16>,
+        tile: Option<Cell>,
     },
     /// Claim a tile; `garrison` also stations that operative there right away (the claim line
     /// names who holds it when nobody stationed would).
     Claim {
-        tile: u16,
+        tile: Cell,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         garrison: Option<u32>,
     },
     Build {
-        tile: u16,
+        tile: Cell,
         facility: Option<String>,
     },
     Counter {
-        tile: u16,
+        tile: Cell,
     },
     Abandon {
-        tile: u16,
+        tile: Cell,
     },
     SetDial {
-        tile: u16,
+        tile: Cell,
         dial: Dial,
     },
     Hire {
@@ -186,20 +187,20 @@ pub enum Command {
     },
     /// 重摆 (`mech::layout`): the buildings in use on two tiles of ours change places, free.
     MoveBuilding {
-        from: u16,
-        to: u16,
+        from: Cell,
+        to: Cell,
     },
     /// 建筑升级: the building on a tile gains a level (`mech::layout::upgrade`).
     UpgradeBuilding {
-        tile: u16,
+        tile: Cell,
     },
     /// The facility on a tile goes into the depot (it stops working and scores a fraction).
     StoreBuilding {
-        tile: u16,
+        tile: Cell,
     },
     /// A building of this kind from the depot goes onto a plot of homes.
     PlaceBuilding {
-        tile: u16,
+        tile: Cell,
         facility: String,
     },
     /// 立区 / 撤区 (`mech::zoning`): a district of ours becomes a formal district or a 边街.
@@ -209,7 +210,7 @@ pub enum Command {
     },
     /// 重划: a tile of ours goes over to the district next door, its residents with it.
     Zone {
-        tile: u16,
+        tile: Cell,
         district: u16,
     },
     /// 街区换主色 (`mech::zoning::repaint`): `color` is an index into the district palette
@@ -225,7 +226,7 @@ pub enum Command {
     },
     /// 钉子: 自动摆放 leaves the building on this tile where it is (or no longer does).
     PinBuilding {
-        tile: u16,
+        tile: Cell,
         on: bool,
     },
     /// Found a department (`departments.json`): it stays with the organisation.
@@ -266,7 +267,7 @@ pub enum Command {
     },
     /// 任务的小地图：走到 `cell`（格子编号，按最短路走，挨着敌人就停下打）。
     MissionWalk {
-        cell: u16,
+        cell: Cell,
     },
     /// 任务的小地图：撤出来，没做成，人带伤回家的信箱。
     MissionLeave,
@@ -275,7 +276,7 @@ pub enum Command {
     /// 这一格就能占。
     Sweep {
         squad: u32,
-        tile: u16,
+        tile: Cell,
         /// 带几瓶血瓶进去（从家里的库存扣）。
         #[serde(default, skip_serializing_if = "is_zero")]
         potions: u32,
@@ -315,7 +316,7 @@ pub enum Command {
     /// 不花步数。营地道具摆进外壳里当家具，离开据点时按摆法给家的账本入账。
     MissionBuild {
         shell: String,
-        cell: u16,
+        cell: Cell,
     },
     /// 在家用资源做 `n` 件小地图道具 `item`（`kits.json`）。
     MakeKit {
@@ -329,7 +330,7 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         op: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        cell: Option<u16>,
+        cell: Option<Cell>,
     },
 }
 

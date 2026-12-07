@@ -23,6 +23,7 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 use idle_engine::client::api::Engine;
 use idle_engine::client::textui::{self, Options};
 use idle_engine::data::Res;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::battle::report::BattleReport;
 use idle_engine::mech::intent::Command;
 use idle_engine::mech::state::{Phase, TideEntry};
@@ -98,7 +99,7 @@ fn battles_agree(e: &Engine, at: &str, aux: &mut Rng) {
     for tile in tiles.into_iter().skip(pick).take(1) {
         let quiet = field::surge_with(&e.state, &calc, tile, None, false);
         let kept = field::surge_with(&e.state, &calc, tile, None, true);
-        let plain = |r: Option<(BattleReport, u16)>| {
+        let plain = |r: Option<(BattleReport, Cell)>| {
             r.map(|(mut r, src)| {
                 r.log.clear();
                 (serde_json::to_string(&r).unwrap(), src)

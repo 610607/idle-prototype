@@ -13,6 +13,7 @@ use idle_engine::client::api::Engine;
 use idle_engine::data::board::ring;
 use idle_engine::data::defs::{cat, Gift, Toward};
 use idle_engine::data::{balance, Cond, Gambit, Target};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::mech::attrs::Scene;
 use idle_engine::mech::battle::report::UnitSpec;
 use idle_engine::mech::intent::Command;
@@ -66,9 +67,9 @@ pub(crate) enum March {
 
 /// The tiles a squad is tested on: those a route could fight on in the next two rings, then ring
 /// by ring outward until the squad as it stands loses one of them (or the map ends).
-fn trial_tiles(st: &GameState, ops: &[Operative]) -> Vec<u16> {
+fn trial_tiles(st: &GameState, ops: &[Operative]) -> Vec<Cell> {
     let m = deepest_owned(st);
-    let all: Vec<u16> = fightable(st).filter(|t| ring(*t) > m).collect();
+    let all: Vec<Cell> = fightable(st).filter(|t| ring(*t) > m).collect();
     let last = all.iter().map(|t| ring(*t)).max().unwrap_or(m);
     let mut tiles = Vec::new();
     for r in m + 1..=last {
@@ -80,7 +81,7 @@ fn trial_tiles(st: &GameState, ops: &[Operative]) -> Vec<u16> {
     tiles
 }
 
-fn score(st: &GameState, ops: &[Operative], tiles: &[u16]) -> Score {
+fn score(st: &GameState, ops: &[Operative], tiles: &[Cell]) -> Score {
     score_fit(st, ops, tiles, None)
 }
 
@@ -89,7 +90,7 @@ fn score(st: &GameState, ops: &[Operative], tiles: &[u16]) -> Score {
 fn score_fit(
     st: &GameState,
     ops: &[Operative],
-    tiles: &[u16],
+    tiles: &[Cell],
     fit: Option<(usize, &str)>,
 ) -> Score {
     let members: Vec<UnitSpec> = ops
@@ -111,7 +112,7 @@ fn score_fit(
 
 /// `score` of a squad standing as `spots` say (each member's row and column from its place, not
 /// its class).
-fn score_at(st: &GameState, spots: &[Spot], tiles: &[u16]) -> Score {
+fn score_at(st: &GameState, spots: &[Spot], tiles: &[Cell]) -> Score {
     let members: Vec<UnitSpec> = spots
         .iter()
         .filter_map(|s| {
@@ -130,7 +131,7 @@ fn score_at(st: &GameState, spots: &[Spot], tiles: &[u16]) -> Score {
 }
 
 /// Non-empty squads with their members and trial tiles (squads with nothing to fight left out).
-fn squads(st: &GameState) -> Vec<(u32, Vec<Operative>, Vec<u16>)> {
+fn squads(st: &GameState) -> Vec<(u32, Vec<Operative>, Vec<Cell>)> {
     st.cycle
         .manned_squads()
         .map(|s| {
@@ -593,7 +594,7 @@ impl Bot {
             return;
         }
         // The mixed classes that ride, with the preview's gain from a fresh one.
-        let run = |members: &[UnitSpec], tiles: &[u16]| -> Score {
+        let run = |members: &[UnitSpec], tiles: &[Cell]| -> Score {
             tiles.iter().fold((0, 0), |(w, l), t| {
                 let s = power::sample(&routes::route_battle(st, members, *t, false), ring(*t));
                 (w + s.won as usize, l + (s.left * 1000.0).round() as i64)
@@ -791,7 +792,7 @@ pub(crate) fn march_pick(st: &GameState) -> Option<March> {
                 && b.state.fighter.as_ref().is_some_and(|f| !f.down)
         })
         .collect();
-    let run = |members: &[UnitSpec], tiles: &[u16]| -> Score {
+    let run = |members: &[UnitSpec], tiles: &[Cell]| -> Score {
         tiles.iter().fold((0, 0), |(w, l), t| {
             let s = power::sample(&routes::route_battle(st, members, *t, false), ring(*t));
             (w + s.won as usize, l + (s.left * 1000.0).round() as i64)

@@ -12,6 +12,7 @@
 
 use evalkit::search::{self, Options};
 use evalkit::subject::{exhaust, Moves, Subject};
+use idle_engine::kernel::geom::Cell;
 use idle_engine::kernel::geom::Grid;
 use idle_engine::rules::space::{self, Graph};
 
@@ -23,12 +24,12 @@ const HIT: i32 = 3;
 const HP: i32 = 10;
 const BUDGET: u8 = 9;
 
-fn at(x: i32, y: i32) -> u16 {
+fn at(x: i32, y: i32) -> Cell {
     GRID.idx(x, y).unwrap()
 }
 
 /// 走进一格花几点：平地、桥 1，林子 2，河和弓手站的格过不去。
-fn cost(v: u16) -> Option<u8> {
+fn cost(v: Cell) -> Option<u8> {
     match GRID.xy(v) {
         ARCHER => None,
         (2, 2) => Some(1),
@@ -38,12 +39,12 @@ fn cost(v: u16) -> Option<u8> {
     }
 }
 
-fn watched(v: u16) -> bool {
+fn watched(v: Cell) -> bool {
     GRID.manhattan(at(ARCHER.0, ARCHER.1), v) <= RANGE
 }
 
 /// 三张图：钱放在哪（种子取模选一张）。
-fn coins(seed: u64) -> Vec<u16> {
+fn coins(seed: u64) -> Vec<Cell> {
     match seed % 3 {
         0 => vec![at(0, 0), at(1, 4), at(3, 0), at(4, 4)],
         1 => vec![at(1, 0), at(3, 1), at(3, 4), at(0, 4)],
@@ -53,7 +54,7 @@ fn coins(seed: u64) -> Vec<u16> {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct State {
-    at: u16,
+    at: Cell,
     left: u8,
     hp: i32,
     arrows: u8,
@@ -65,7 +66,7 @@ struct State {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Move {
-    Go(u16),
+    Go(Cell),
     Stop,
 }
 
@@ -74,7 +75,7 @@ struct Game {
 }
 
 impl Game {
-    fn coins(&self) -> Vec<u16> {
+    fn coins(&self) -> Vec<Cell> {
         coins(self.seed)
     }
 }
@@ -140,10 +141,10 @@ impl Graph for Map {
         GRID.tiles()
     }
     fn neighbors(&self, u: usize) -> impl Iterator<Item = usize> {
-        GRID.neighbors(u as u16).map(usize::from)
+        GRID.neighbors(u as Cell).map(|c| c as usize)
     }
     fn enter(&self, v: usize) -> Option<u32> {
-        cost(v as u16).map(u32::from)
+        cost(v as Cell).map(u32::from)
     }
 }
 
@@ -162,7 +163,7 @@ impl Subject for Policy {
     fn play(&self, seed: u64, theta: &[f64]) -> f64 {
         let g = Game { seed };
         let coins = g.coins();
-        let near = |s: &State, v: u16| -> f64 {
+        let near = |s: &State, v: Cell| -> f64 {
             let left: Vec<usize> = (0..coins.len())
                 .filter(|&k| s.coins & (1 << k) != 0)
                 .map(|k| coins[k] as usize)

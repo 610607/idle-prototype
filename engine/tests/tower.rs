@@ -9,6 +9,7 @@ use idle_engine::data::defs::{cat, Gift, Reach, Toward};
 use idle_engine::data::refs::RefKind;
 use idle_engine::data::Row;
 use idle_engine::kernel::entity::EntityId;
+use idle_engine::kernel::geom::Cell;
 use idle_engine::l10n;
 use idle_engine::mech::battle::report::Deploy;
 use idle_engine::mech::intent::Command;
@@ -48,7 +49,7 @@ fn carriage() -> String {
 
 struct Game {
     e: Engine,
-    tile: u16,
+    tile: Cell,
     tower: u32,
     squad: u32,
 }
@@ -277,7 +278,7 @@ fn a_trip_with_it_goes_as_previewed() {
     g.fit();
     g.march().unwrap();
     let cy = &g.e.state.cycle;
-    let target = (0..cy.tile_count() as u16)
+    let target = (0..cy.tile_count() as Cell)
         .find(|&i| {
             !cy.is_owned(i)
                 && idle_engine::mech::routes::fights_on(cy, i)
@@ -411,7 +412,7 @@ fn in_the_squad_it_marks_the_foes_as_the_fight_opens() {
     g.fit();
     g.march().unwrap();
     let cy = &g.e.state.cycle;
-    let target = (0..cy.tile_count() as u16)
+    let target = (0..cy.tile_count() as Cell)
         .find(|&i| !cy.is_owned(i) && idle_engine::mech::routes::fights_on(cy, i))
         .expect("a fight on the map");
     let team: Vec<_> = cy
