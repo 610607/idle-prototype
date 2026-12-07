@@ -21,6 +21,7 @@ import type {
 } from '../types';
 import { useCtx, useRefCtx } from './common';
 import { useLayer } from './layers';
+import { Button } from './kit';
 
 // ---------------------------------------------------------------------------
 // 统一引用元件与词条卡（docs/ref-contract.md、docs/design-v2-ui.md 第八节与第十二节第 7 条）：
@@ -687,16 +688,16 @@ export function TermSheet() {
       <div className="term-card" role="dialog" aria-label={head.name} onClick={(e) => e.stopPropagation()}>
         <div className="term-head">
           {ids.length > 1 ? (
-            <button className="btn ghost small" onClick={() => emit(ids.slice(0, -1))} aria-label={t('term.back')} title={t('term.back')}>
+            <Button variant="ghost" small onClick={() => emit(ids.slice(0, -1))} aria-label={t('term.back')} title={t('term.back')}>
               <Icon id="chevron-right" size={14} className="flip" />
-            </button>
+            </Button>
           ) : null}
           {head.icon ? <Icon id={head.icon} size={20} /> : null}
           <b className="grow">{head.name}</b>
           <span className="term-kind">{t(head.kind)}</span>
-          <button className="btn ghost small" onClick={closeTerms} aria-label={t('term.close')} title={t('term.close')}>
+          <Button variant="ghost" small onClick={closeTerms} aria-label={t('term.close')} title={t('term.close')}>
             <Icon id="close" size={14} />
-          </button>
+          </Button>
         </div>
         <div className="term-body">
           <InCard.Provider value={true}>

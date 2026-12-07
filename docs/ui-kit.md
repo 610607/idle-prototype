@@ -53,17 +53,23 @@
 | `Segmented` | `.seg` | 同一页里切筛选、视角 |
 | `Dialog` | `.scrim` `.dialog` | 要玩家停下确认的事；确认类直接用 `ConfirmDialog` |
 | `NavBar` / `NavKey` | `.navkeys` `.nav-key` | 底栏导航方键，当前页朱砂 |
-| `Section` | `.section` | 页面里的一块，带徽记标题（暂在 `common.tsx`，从 `kit` 转出） |
-| `Page` | `.page` `.page-head` | 整页：返回键、面包屑、标题（暂在 `common.tsx`） |
-| `Bar` / `HpShieldBar` | `.bar` | 进度条、生命加护盾（暂在 `common.tsx`） |
+| `Section` | `.section` | 页面里的一块，带徽记标题（`kit/Layout.tsx`） |
+| `Page` | `.page` `.page-head` | 整页：返回键、面包屑、标题（还在 `common.tsx`，它要用游戏状态；从 `kit` 转出） |
+| `Bar` / `HpShieldBar` | `.bar` | 进度条、生命加护盾（`kit/Layout.tsx`） |
 
-## 换用顺序
+## 换用进度
 
-0. 部件、预览页、本文档（只加不改）。
-1. 按钮换成 `Button`，先换不在别的分支里改着的文件（#403 已换 55 个）。
-2. 页签、分段、列表行、卡片、状态牌、空状态（同一批文件里能直接换的已换）。
-3. 底栏：`ActionBar`、`PrimaryKey`、`MoreKey`、`NavBar`；顶栏圆键。
-4. 小地图分支和正在改的页面（`Skirmish.tsx`、`Sheets.tsx`、`App.tsx`、`Term.tsx`、`common.tsx`）合进 `main` 后再换；`Section`、`Page`、`Bar` 同时搬进 `kit/`。
-5. 换完一类就加棘轮：页面里散写的这类类名只许变少。
+1. 部件、预览页、本文档（#403）。
+2. 按钮、页签、分段、列表行、卡片、状态牌、空状态（#403、#407）。
+3. 底栏 `PrimaryKey`、`MoreKey`、`NavKey`，顶栏 `RoundKey`，小地图页面（#423）。
+4. `App.tsx`、`Sheets.tsx`、`Term.tsx`、`common.tsx`；`Section`、`Bar`、`HpShieldBar` 搬进 `kit/Layout.tsx`。
+
+没换的：类名靠表达式拼的（按条件加 `selected` 这类）、`Term.tsx` 里引用牌 `RefChip` 自己的牌子、作战页签和队伍页签（样子和 `Tabs` 不同，合不合是设计决定）。这些由棘轮看着不再变多。
+
+## 棘轮
+
+`node audit/kit_ratchet.mjs`（在 `web/`，`scripts/check.sh` 跟着类型检查跑）：数 `web/src/ui/*.tsx`（不含 `kit/`）里散写的部件类名，和 `web/audit/kit_baseline.json` 比，哪个文件哪种变多就失败，提示该用哪个部件。换掉一些以后 `node audit/kit_ratchet.mjs --bless` 记新基线。
+
+## 换用时对照
 
 换的时候先在换前跑一次 `node audit/same_dom.mjs dump <换前文件>`（在 `web/`，约 4 分钟），换完再 dump 一次，`node audit/same_dom.mjs diff <换前> <换后>` 要全部相同。偶尔有一张头像没出完造成的不同，单跑那个场景（`--scenes <场景>`）再比一次。

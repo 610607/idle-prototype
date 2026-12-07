@@ -22,6 +22,7 @@ import { DebugLayer } from './Debug';
 import { ColumnNav, Dock, Overview, Pills, TaskFlash, useWide, type NavId } from './Shell';
 import { PickSheet, TeamPage } from './Team';
 import { cardRef, RefChip, Said, TermSheet, useGlossary } from './Term';
+import { Badge, Button, Tabs } from './kit';
 
 /** The tabs under the squads. Each shows only once it has something unlocked to show. */
 type Lower = Exclude<WorkTab, 'squads' | 'roster'>;
@@ -459,21 +460,21 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
 
   const badge = (x: NavId) => {
     // The map's pending work is the 该做的事 line itself: no badge on top of it.
-    if (x === 'squads' && view.candidates?.length) return <span className="badge ink">{view.candidates.length}</span>;
+    if (x === 'squads' && view.candidates?.length) return <Badge tone="ink">{view.candidates.length}</Badge>;
     if (x === 'districts') {
       const n = view.districts.filter((d) => d.policy_unlocked && !d.policy).length;
-      return n ? <span className="badge ink">{n}</span> : null;
+      return n ? <Badge tone="ink">{n}</Badge> : null;
     }
     if (x === 'research') {
       const r = view.research;
       if (!r) return null;
-      if (r.offers.length) return <span className="badge ink">{r.offers.length}</span>;
-      return r.affordable && r.left ? <span className="badge ink">!</span> : null;
+      if (r.offers.length) return <Badge tone="ink">{r.offers.length}</Badge>;
+      return r.affordable && r.left ? <Badge tone="ink">!</Badge> : null;
     }
     if (x === 'hq' && view.phase === 'active') {
       // A department to found, a task to hand in, or a breakthrough the player can pay for.
       if (view.departments.some((d) => d.can_found) || view.tasks?.open.some((k) => k.done) || view.armory?.some((a) => a.next === 'breakthrough' && a.affordable))
-        return <span className="badge hazard">!</span>;
+        return <Badge tone="hazard">!</Badge>;
     }
     return null;
   };
@@ -548,9 +549,9 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
               ) : (
                 <div className="sheet-head">
                   <h2>{pages.length ? '' : tabName}</h2>
-                  <button className="btn ghost small" onClick={toMap} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
+                  <Button variant="ghost" small onClick={toMap} aria-label={t('shell.sheet.close')} title={t('shell.sheet.close')}>
                     <Icon id="close" size={16} />
-                  </button>
+                  </Button>
                 </div>
               )}
               <div className="work-body" ref={workRef}>
@@ -561,14 +562,7 @@ export function App({ game, onRestart }: { game: Game; onRestart: () => void }) 
                       <TeamPage roster={rosterShown(view)} />
                     </div>
                     <div className="lower">
-                      <div className="work-tabs" role="tablist" hidden={groupTabs.length < 2}>
-                        {groupTabs.map((x) => (
-                          <button key={x.id} className="tab" role="tab" aria-selected={lowerTab === x.id} onClick={() => goTab(x.id)}>
-                            <Icon id={x.icon} /> {x.name}
-                            {badge(x.id)}
-                          </button>
-                        ))}
-                      </div>
+                      <Tabs items={groupTabs.map((x) => ({ id: x.id, icon: x.icon, name: x.name, badge: badge(x.id) }))} current={lowerTab} onPick={goTab} hidden={groupTabs.length < 2} />
                       <div className="pane">
                         {lowerTab === 'build' ? <BuildPanel /> : lowerTab === 'districts' ? <DistrictsPanel /> : lowerTab === 'research' ? <ResearchPanel /> : lowerTab === 'out' ? <OutPanel /> : <HQPanel />}
                       </div>
@@ -649,9 +643,9 @@ function MapChoice() {
                   districts: <span className="num">{p.districts}</span>,
                 })}
               </div>
-              <button className="btn primary" onClick={() => run({ cmd: 'choose_map', index: p.index }, t('app.choose.go'))}>
+              <Button variant="primary" onClick={() => run({ cmd: 'choose_map', index: p.index }, t('app.choose.go'))}>
                 {t('app.choose.pick')}
-              </button>
+              </Button>
             </div>
           ))}
         </div>

@@ -10,4 +10,7 @@ export type { TabItem } from './Tabs';
 export { Dialog } from './Dialog';
 export { NavBar, NavKey } from './NavBar';
 // 已有的通用块，先从 common.tsx 转出来，以后搬进 kit/。
-export { Section, Page, Bar, HpShieldBar, ConfirmDialog } from '../common';
+export { Section, Bar, HpShieldBar } from './Layout';
+export type { Tone } from './Layout';
+// 带游戏上下文的整页和确认框仍在 common.tsx（要读局面、面包屑）。
+export { Page, ConfirmDialog } from '../common';

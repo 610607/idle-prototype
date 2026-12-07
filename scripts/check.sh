@@ -127,6 +127,8 @@ if want wasm; then
   rm -f "$wasm_log"
 fi
 want tsc && step tsc npx tsc --noEmit -p .
+# 基本部件的棘轮（docs/ui-kit.md）：页面里散写的部件类名只许变少。不用编，跟着类型检查一起跑。
+want tsc && step kit-ratchet node audit/kit_ratchet.mjs
 # 巡检走查完成情况的归并（audit/coverage.mjs）的定向自检：中断能报出来、可选入口没有不算失败。
 want audit-coverage && step audit-coverage node audit/coverage_test.mjs
 # 网页巡检的快检（docs/web-audit.md）：问题比 web/audit/baseline.json 多就失败。
