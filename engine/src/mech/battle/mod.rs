@@ -235,6 +235,57 @@ pub fn comes_shielded(u: &UnitSpec) -> bool {
 // Runtime
 // ---------------------------------------------------------------------------
 
+/// 战斗单位身上的一种数（第 6 项：按名字一组，读写都经 [`Nums`]）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Num {
+    /// 现在的生命。
+    Hp,
+    /// 最大生命。
+    MaxHp,
+    /// 护盾（先于生命扣）。
+    Shield,
+    /// 攻击。
+    Atk,
+    /// 防御。
+    Def,
+    /// 速度。
+    Spd,
+}
+
+impl Num {
+    pub const ALL: [Num; 6] = [
+        Num::Hp,
+        Num::MaxHp,
+        Num::Shield,
+        Num::Atk,
+        Num::Def,
+        Num::Spd,
+    ];
+}
+
+/// 一个单位的各种数，按 [`Num`] 取。
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Nums([i32; Num::ALL.len()]);
+
+impl Nums {
+    pub fn of(f: impl Fn(Num) -> i32) -> Nums {
+        Nums(Num::ALL.map(f))
+    }
+}
+
+impl std::ops::Index<Num> for Nums {
+    type Output = i32;
+    fn index(&self, k: Num) -> &i32 {
+        &self.0[k as usize]
+    }
+}
+
+impl std::ops::IndexMut<Num> for Nums {
+    fn index_mut(&mut self, k: Num) -> &mut i32 {
+        &mut self.0[k as usize]
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Unit<'a> {
     /// This unit's number for the length of the battle: its own entity number, or a temporary
@@ -257,12 +308,8 @@ struct Unit<'a> {
     row: Row,
     /// The column it stands in (`UnitSpec::column`, else its order of entry in its row).
     column: u16,
-    hp: i32,
-    max_hp: i32,
-    shield: i32,
-    atk: i32,
-    def: i32,
-    spd: i32,
+    /// 生命、护盾、攻防速这些数，按名字一组（[`Num`]），不再一样一个字段。
+    n: Nums,
     /// 行动点、被动点（`rules::contest`，每轮补满）。
     ap: Points,
     pp: Points,
@@ -333,12 +380,14 @@ impl<'a> Unit<'a> {
             cats: book.def(&spec.def_id).map_or(&[], |d| d.tags.as_slice()),
             row: spec.row,
             column: spec.column.unwrap_or(entry),
-            hp: (spec.max_hp - spec.damage.max(0)).max(1),
-            max_hp: spec.max_hp,
-            shield: 0,
-            atk: spec.atk,
-            def: spec.def,
-            spd: spec.spd,
+            n: Nums::of(|k| match k {
+                Num::Hp => (spec.max_hp - spec.damage.max(0)).max(1),
+                Num::MaxHp => spec.max_hp,
+                Num::Shield => 0,
+                Num::Atk => spec.atk,
+                Num::Def => spec.def,
+                Num::Spd => spec.spd,
+            }),
             ap: Points::full(spec.ap),
             pp: Points::full(spec.pp),
             alive: true,
@@ -367,7 +416,7 @@ impl<'a> Unit<'a> {
     }
 
     fn hp_pct_lt(&self, pct: i32) -> bool {
-        (self.hp as i64) * 100 < (pct as i64) * (self.max_hp as i64)
+        (self.n[Num::Hp] as i64) * 100 < (pct as i64) * (self.n[Num::MaxHp] as i64)
     }
 
     fn total_tags(&self) -> i32 {
@@ -651,9 +700,9 @@ impl<'a, 'd> Battle<'a, 'd> {
                     icon: u.icon.to_string(),
                     side: u.side,
                     front: u.row == Row::Front,
-                    hp: u.hp.max(0),
-                    max_hp: u.max_hp,
-                    shield: u.shield,
+                    hp: u.n[Num::Hp].max(0),
+                    max_hp: u.n[Num::MaxHp],
+                    shield: u.n[Num::Shield],
                     pp: u.pp.now,
                     tags: u.tags.clone(),
                     alive: u.alive,
@@ -984,8 +1033,8 @@ impl<'a, 'd> Battle<'a, 'd> {
                 icon: u.icon.to_string(),
                 side: u.side,
                 alive: u.alive,
-                hp: u.hp.max(0),
-                max_hp: u.max_hp,
+                hp: u.n[Num::Hp].max(0),
+                max_hp: u.n[Num::MaxHp],
                 dealt: u.dealt,
                 taken: u.taken,
                 healed: u.healed,
@@ -1026,7 +1075,7 @@ impl<'a, 'd> Battle<'a, 'd> {
                 .units
                 .iter()
                 .filter(|u| u.side == Side::Enemy && u.host.is_none())
-                .map(|u| if u.alive { u.hp.max(0) } else { 0 })
+                .map(|u| if u.alive { u.n[Num::Hp].max(0) } else { 0 })
                 .collect(),
             log: self.log,
         })
@@ -1107,8 +1156,8 @@ impl<'a, 'd> Battle<'a, 'd> {
         order.sort_by(|&a, &b| {
             let ua = &self.units[a];
             let ub = &self.units[b];
-            ub.spd
-                .cmp(&ua.spd)
+            ub.n[Num::Spd]
+                .cmp(&ua.n[Num::Spd])
                 .then_with(|| (ua.side != Side::Ally).cmp(&(ub.side != Side::Ally)))
                 .then_with(|| (ua.row != Row::Front).cmp(&(ub.row != Row::Front)))
                 .then_with(|| ua.column.cmp(&ub.column))
@@ -1335,8 +1384,8 @@ impl<'a, 'd> Battle<'a, 'd> {
                         let ux = &self.units[x];
                         let uy = &self.units[y];
                         // Lowest HP ratio first: compare hp_x / max_x with hp_y / max_y without division.
-                        ((ux.hp as i64) * (uy.max_hp as i64))
-                            .cmp(&((uy.hp as i64) * (ux.max_hp as i64)))
+                        ((ux.n[Num::Hp] as i64) * (uy.n[Num::MaxHp] as i64))
+                            .cmp(&((uy.n[Num::Hp] as i64) * (ux.n[Num::MaxHp] as i64)))
                             .then_with(|| self.default_cmp(x, y))
                     });
                     cands.first().copied()
@@ -1355,20 +1404,19 @@ impl<'a, 'd> Battle<'a, 'd> {
                 let (ux, uy) = (&self.units[x], &self.units[y]);
                 (ux.row != Row::Front)
                     .cmp(&(uy.row != Row::Front))
-                    .then(ux.hp.cmp(&uy.hp))
+                    .then(ux.n[Num::Hp].cmp(&uy.n[Num::Hp]))
                     .then_with(|| self.default_cmp(x, y))
             }),
             Target::BackFirst => cands.sort_by(|&x, &y| {
                 let (ux, uy) = (&self.units[x], &self.units[y]);
                 (ux.row != Row::Back)
                     .cmp(&(uy.row != Row::Back))
-                    .then(ux.hp.cmp(&uy.hp))
+                    .then(ux.n[Num::Hp].cmp(&uy.n[Num::Hp]))
                     .then_with(|| self.default_cmp(x, y))
             }),
             Target::HighestAtk => cands.sort_by(|&x, &y| {
-                self.units[y]
-                    .atk
-                    .cmp(&self.units[x].atk)
+                self.units[y].n[Num::Atk]
+                    .cmp(&self.units[x].n[Num::Atk])
                     .then_with(|| self.default_cmp(x, y))
             }),
             Target::WithTag => {
@@ -1377,9 +1425,8 @@ impl<'a, 'd> Battle<'a, 'd> {
                     None => self.units[*i].total_tags() > 0,
                 });
                 cands.sort_by(|&x, &y| {
-                    self.units[x]
-                        .hp
-                        .cmp(&self.units[y].hp)
+                    self.units[x].n[Num::Hp]
+                        .cmp(&self.units[y].n[Num::Hp])
                         .then_with(|| self.default_cmp(x, y))
                 });
             }
@@ -1636,7 +1683,10 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
     }
 
     fn close_round(&mut self, _: usize, _: u32) {
-        if self.living(Side::Enemy).any(|u| self.units[u].shield > 0) {
+        if self
+            .living(Side::Enemy)
+            .any(|u| self.units[u].n[Num::Shield] > 0)
+        {
             self.shield_rounds += 1;
         }
         if self.gap > 0 {
@@ -1693,10 +1743,10 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
             let bp = self.input.setting.heal_bp;
             let allies: Vec<usize> = self.living(Side::Ally).collect();
             for a in allies {
-                let amount = (self.units[a].max_hp as i64 * bp as i64 / 10_000) as i32;
-                let before = self.units[a].hp;
-                self.units[a].hp = (before + amount).min(self.units[a].max_hp);
-                let healed = self.units[a].hp - before;
+                let amount = (self.units[a].n[Num::MaxHp] as i64 * bp as i64 / 10_000) as i32;
+                let before = self.units[a].n[Num::Hp];
+                self.units[a].n[Num::Hp] = (before + amount).min(self.units[a].n[Num::MaxHp]);
+                let healed = self.units[a].n[Num::Hp] - before;
                 if healed > 0 && self.rec() {
                     let text = t!(
                         "battle.log.breather",
@@ -1705,7 +1755,7 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
                     );
                     let formula = Some(t!(
                         "battle.formula.max_hp",
-                        max = self.units[a].max_hp,
+                        max = self.units[a].n[Num::MaxHp],
                         pct = pct(bp as i64),
                         n = amount
                     ));

@@ -8,6 +8,7 @@
 use super::listen::{Ear, Ev};
 use super::touching;
 use super::verbs::{Cx, Mode};
+use super::Num;
 use super::*;
 use crate::data::condition::{Leaf, Qty, Whom};
 
@@ -35,7 +36,7 @@ impl<'a, 'd> Battle<'a, 'd> {
                 .map(|(_, bp)| bp)
                 .sum();
             if regen > 0 {
-                let amount = (self.units[i].max_hp as i64 * regen as i64 / 10_000) as i32;
+                let amount = (self.units[i].n[Num::MaxHp] as i64 * regen as i64 / 10_000) as i32;
                 // 几条再生合成一步：万分比相加，治一次。
                 let step = Then::Heal {
                     bp: regen,
@@ -72,8 +73,8 @@ impl<'a, 'd> Battle<'a, 'd> {
                     continue;
                 }
                 let dot = tag.dot_bp();
-                let base =
-                    ((self.units[i].max_hp as i64 * dot * stacks as i64) / 10_000).max(2) as i32;
+                let base = ((self.units[i].n[Num::MaxHp] as i64 * dot * stacks as i64) / 10_000)
+                    .max(2) as i32;
                 let cut: i32 = self
                     .standing(i)
                     .filter_map(|(_, _, o)| match o {
@@ -88,7 +89,7 @@ impl<'a, 'd> Battle<'a, 'd> {
                 let formula = if self.rec() {
                     let mut f = t!(
                         &format!("battle.formula.{}", tag.id()),
-                        max = self.units[i].max_hp,
+                        max = self.units[i].n[Num::MaxHp],
                         pct = pct(dot),
                         stacks = stacks,
                         n = base
@@ -269,14 +270,14 @@ impl<'a, 'd> Battle<'a, 'd> {
                 None => Tag::stacking().map(|t| u.tags[t.idx()]).max().unwrap_or(0),
             }),
             Qty::Cards => per(&|u| Tag::cards().filter(|t| u.tags[t.idx()] > 0).count() as i32),
-            Qty::Def => per(&|u| u.def),
+            Qty::Def => per(&|u| u.n[Num::Def]),
             Qty::Row => per(&|u| (u.row == Row::Back) as i32),
             Qty::Column => per(&|u| u.column as i32),
             Qty::HpPct => per(&|u| {
-                if u.max_hp <= 0 {
+                if u.n[Num::MaxHp] <= 0 {
                     0
                 } else {
-                    (u.hp as i64 * 100 / u.max_hp as i64) as i32
+                    (u.n[Num::Hp] as i64 * 100 / u.n[Num::MaxHp] as i64) as i32
                 }
             }),
             Qty::Foes => Some(self.living(me.side.other()).count() as i32),
@@ -670,8 +671,8 @@ impl<'a, 'd> Battle<'a, 'd> {
             let ev = Ev::of(Event::new(EventKind::TagConsumed).by(by)).with_tags(consumed);
             let heal_bp: i32 = self.gather(Ear::By, &ev, heals).map(|(_, bp)| bp).sum();
             if heal_bp > 0 {
-                let amount =
-                    (self.units[by].max_hp as i64 * heal_bp as i64 * total as i64 / 10_000) as i32;
+                let amount = (self.units[by].n[Num::MaxHp] as i64 * heal_bp as i64 * total as i64
+                    / 10_000) as i32;
                 // 消耗时的几条治疗合成一步：万分比相加，按消耗的层数治一次。
                 let step = Then::Heal {
                     bp: heal_bp,
@@ -717,21 +718,21 @@ impl<'a, 'd> Battle<'a, 'd> {
     pub(super) fn take_damage(&mut self, d: usize, dmg: i32, attacker: Option<usize>) -> i32 {
         let mut rem = dmg;
         let mut broke = 0;
-        if self.units[d].shield > 0 {
-            let absorbed = self.units[d].shield.min(rem);
-            self.units[d].shield -= absorbed;
+        if self.units[d].n[Num::Shield] > 0 {
+            let absorbed = self.units[d].n[Num::Shield].min(rem);
+            self.units[d].n[Num::Shield] -= absorbed;
             rem -= absorbed;
             if self.units[d].side == Side::Enemy {
                 self.absorbed += absorbed;
             }
-            if self.units[d].shield == 0 {
+            if self.units[d].n[Num::Shield] == 0 {
                 if let Some(t) = shield_tag() {
                     self.units[d].tags[t.idx()] = 0;
                 }
                 broke = absorbed;
             }
         }
-        self.units[d].hp -= rem;
+        self.units[d].n[Num::Hp] -= rem;
         self.units[d].taken += rem;
         if self.units[d].side == Side::Enemy {
             self.foe_hurt += rem.max(0);
@@ -810,9 +811,9 @@ impl<'a, 'd> Battle<'a, 'd> {
         if !self.units[to].alive || amount <= 0 {
             return 0;
         }
-        let before = self.units[to].hp;
-        self.units[to].hp = (before + amount).min(self.units[to].max_hp);
-        let healed = self.units[to].hp - before;
+        let before = self.units[to].n[Num::Hp];
+        self.units[to].n[Num::Hp] = (before + amount).min(self.units[to].n[Num::MaxHp]);
+        let healed = self.units[to].n[Num::Hp] - before;
         self.units[by].healed += healed;
         healed
     }
@@ -821,7 +822,7 @@ impl<'a, 'd> Battle<'a, 'd> {
         if !self.units[to].alive || amount <= 0 {
             return 0;
         }
-        self.units[to].shield += amount;
+        self.units[to].n[Num::Shield] += amount;
         if let Some(t) = shield_tag() {
             self.units[to].tags[t.idx()] = 1;
         }
@@ -830,8 +831,8 @@ impl<'a, 'd> Battle<'a, 'd> {
     }
 
     pub(super) fn check_death(&mut self, u: usize, cause: u32, depth: u8) -> bool {
-        if self.units[u].alive && self.units[u].hp <= 0 {
-            self.units[u].hp = 0;
+        if self.units[u].alive && self.units[u].n[Num::Hp] <= 0 {
+            self.units[u].n[Num::Hp] = 0;
             self.units[u].alive = false;
             let text = t!("battle.log.death", name = self.units[u].said());
             self.push(
@@ -979,9 +980,9 @@ impl<'a, 'd> Battle<'a, 'd> {
                 }
             }
         }
-        let atk = self.units[a].atk as i64;
+        let atk = self.units[a].n[Num::Atk] as i64;
         let raw = atk * f / 10_000;
-        let def = self.units[d].def as i64;
+        let def = self.units[d].n[Num::Def] as i64;
         let (base, k) = (self.rules.def_base, self.rules.def_k);
         let mitigated = raw * base / (base + def * k);
         // The target's tags (`taken_bp`): the per-stack ones add up first, in file order; then
@@ -1043,7 +1044,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             .map(|(_, n)| *n as i64)
             .sum();
         if burst_bp > 0 && burst_n > 0 {
-            let extra = (self.units[d].max_hp as i64 * burst_bp * burst_n / 10_000) as i32;
+            let extra = (self.units[d].n[Num::MaxHp] as i64 * burst_bp * burst_n / 10_000) as i32;
             dmg += extra;
             if rec {
                 taken_notes.push(t!("battle.note.burst", n = burst_n, dmg = extra));
@@ -1076,7 +1077,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             dealt,
             consumed,
             formula,
-            killed: self.units[d].hp <= 0,
+            killed: self.units[d].n[Num::Hp] <= 0,
         }
     }
 
