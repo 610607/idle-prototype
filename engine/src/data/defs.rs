@@ -1,7 +1,8 @@
 //! 定义表：职业、敌人、设施、装备、学说、政策，以及民兵和总部守卫，读入时各自转成一份
 //! [`EntityDef`]，进同一张按 id 查的表（docs/design-v2-refactor.md，B1）。
 //!
-//! 旧的定义结构（`ClassDef`、`EnemyDef`……）暂时都还在，机制层大多仍读它们；这张表是将来
+//! 队员的职业、敌人、守军是同一个角色格式（`CharDef`，#378），用 [`of_char`] 进表；设施、装备
+//! 这些旧的定义结构暂时都还在，机制层大多仍读它们；这张表是将来
 //! 实体（`kernel::entity`）的 `def` 指向的地方。一个定义有哪些接口块，决定了这种东西能做什么：
 //! 能出战的有 `fighter`，能放进格子槽的有 `placeable`，能装到别人身上的有 `fitting`……
 //! 代码问“有没有这个块”或“带不带这个类别标签”，不问“是哪一种”。
@@ -9,8 +10,7 @@
 //! 还没有读者的块（`mover`、`passable`、`scoring`）先是空的结构，不往里放没用到的东西。
 
 use super::{
-    BaseStats, ClassDef, DoctrineDef, EnemyDef, EquipDef, FacilityDef, Gambit, PolicyDef,
-    Resources, Row, Stat, Tag,
+    BaseStats, DoctrineDef, EquipDef, FacilityDef, Gambit, PolicyDef, Resources, Row, Stat, Tag,
 };
 use crate::kernel::entity::DefId;
 use serde::{Deserialize, Serialize};
@@ -525,35 +525,32 @@ impl EntityDef {
     }
 }
 
-/// 民兵和总部守卫（`content/defenders.json`）：不是队员的守军。名字随人数变，在代码里拼；
-/// 生命和攻击来自 `balance.json`（民兵还按人数加），这里的 `base.hp`、`base.atk` 不用。
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct DefenderDef {
-    pub id: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub gives: Vec<Give>,
-    pub icon: String,
-    #[serde(default)]
-    pub tags: Vec<String>,
-    pub row: Row,
-    pub base: BaseStats,
-    /// 只作读入：技能读定义表的技能槽（[`EntityDef::skills`]）。
-    pub(super) skills: Vec<String>,
-    pub gambits: Vec<Gambit>,
-    pub backing: Backing,
-}
+/// 民兵和总部守卫（`content/characters.json` 里带 `backing` 的）：不是队员的守军，和队员、敌人同一个角色格式
+/// （[`super::CharDef`]）。名字随人数变，在代码里拼；生命和攻击来自 `balance.json`（民兵还按
+/// 人数加），这里的 `base.hp`、`base.atk` 不用。
+pub type DefenderDef = super::CharDef;
 
 fn tags(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| s.to_string()).collect()
 }
 
+/// 一个角色定义（[`super::CharDef`]：职业、敌人、守军）进定义表的样子。类别标签看它带哪些
+/// 规则：有招募规则（`side`）是队员（可行进，带一个装备槽），有出现规则（`terrain`）是敌人，
+/// 有守军来处（`backing`）是民兵；再加定义自己写的类别标签。指令写了就照写的，没写按技能生成。
+///
 /// `reactive` tells a skill that triggers on its own from one used on orders (by skill id).
-pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
-    let mut d = EntityDef::new(
-        &c.id,
-        &c.icon,
-        tags(&[cat::OPERATIVE, &c.side, cat::MOBILE]),
-    );
+pub fn of_char(c: &super::CharDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
+    let mut t: Vec<String> = Vec::new();
+    if !c.side.is_empty() {
+        t.extend(tags(&[cat::OPERATIVE, &c.side, cat::MOBILE]));
+    }
+    if !c.terrain.is_empty() {
+        t.extend(tags(&[cat::ENEMY, &c.terrain]));
+    }
+    if c.backing.is_some() && !c.tags.iter().any(|x| x == cat::MILITIA) {
+        t.push(cat::MILITIA.into());
+    }
+    let mut d = EntityDef::new(&c.id, &c.icon, t);
     for t in &c.tags {
         if !d.has_tag(t) {
             d.tags.push(t.clone());
@@ -563,55 +560,25 @@ pub fn of_class(c: &ClassDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
     d.fighter = Some(FighterDef {
         row: c.row,
         base: c.base.clone(),
-        atk_stat: Some(c.atk_stat),
-        orders: Orders::Listed(c.gambits.clone()),
-        start_tags: vec![],
-        backing: None,
-        kin: None,
-    });
-    d.slots = skill_slots(&c.skills, reactive);
-    d.slots.push(SlotDef::gear(1));
-    d.fitting = c.fitting.clone();
-    d
-}
-
-pub fn of_enemy(e: &EnemyDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
-    let mut d = EntityDef::new(&e.id, &e.icon, tags(&[cat::ENEMY, &e.terrain]));
-    d.gives = e.gives.clone();
-    d.fighter = Some(FighterDef {
-        row: e.row,
-        base: e.base.clone(),
-        atk_stat: None,
-        orders: Orders::Auto,
-        start_tags: e.start_tags.clone(),
-        backing: None,
-        kin: e.kin.as_ref().map(|k| KinRules {
+        atk_stat: c.atk_stat,
+        orders: if c.gambits.is_empty() {
+            Orders::Auto
+        } else {
+            Orders::Listed(c.gambits.clone())
+        },
+        start_tags: c.start_tags.clone(),
+        backing: c.backing,
+        kin: c.kin.as_ref().map(|k| KinRules {
             id: k.clone(),
-            rules: e.kin_effects.len(),
+            rules: c.kin_effects.len(),
         }),
     });
-    d.slots = skill_slots(&e.skills, reactive);
-    d.effects = e.rules().map(|(_, s)| s.clone()).collect();
-    d
-}
-
-pub fn of_defender(m: &DefenderDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef {
-    let mut t = m.tags.clone();
-    if !t.iter().any(|x| x == cat::MILITIA) {
-        t.insert(0, cat::MILITIA.into());
+    d.slots = skill_slots(&c.skills, reactive);
+    if !c.side.is_empty() {
+        d.slots.push(SlotDef::gear(1));
     }
-    let mut d = EntityDef::new(&m.id, &m.icon, t);
-    d.gives = m.gives.clone();
-    d.fighter = Some(FighterDef {
-        row: m.row,
-        base: m.base.clone(),
-        atk_stat: None,
-        orders: Orders::Listed(m.gambits.clone()),
-        start_tags: vec![],
-        backing: Some(m.backing),
-        kin: None,
-    });
-    d.slots = skill_slots(&m.skills, reactive);
+    d.fitting = c.fitting.clone();
+    d.effects = c.rules().map(|(_, s)| s.clone()).collect();
     d
 }
 

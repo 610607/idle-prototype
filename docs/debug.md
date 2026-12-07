@@ -99,7 +99,7 @@
 
 | 字段 | 意思 |
 |---|---|
-| `class` | 职业（`classes.json`），新建的必填 |
+| `class` | 职业（`characters.json`），新建的必填 |
 | `rarity` | 稀有度 0～3（N、R、SR、SSR） |
 | `traits`、`exp_traits` | 特质、经历长出的特质（整张换掉） |
 | `stats` | 属性（`str`、`con`、`siz`、`dex`、`app`、`int`、`pow`、`edu`、`luk` → 数值），没写的不动 |

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Start {
-    /// 每个周期开局的队员，各是一个职业类（`classes.json`），一起组成第一支小队。
+    /// 每个周期开局的队员，各是一个职业类（`characters.json`），一起组成第一支小队。
     pub crew: Vec<String>,
     /// 每个研究池都从它开始（学说图的起点，`doctrines.json`）。
     pub hub_doctrine: String,
@@ -20,9 +20,9 @@ pub struct Start {
     pub profile: String,
     /// 家（#263）：一直玩下去的那张固定地图（`maps.json` 里 `home: true` 的一张），开局直接进去。
     pub home_map: String,
-    /// 没有人驻守时站在总部的守军（`defenders.json`）。
+    /// 没有人驻守时站在总部的守军（`characters.json`）。
     pub hq_guard: String,
-    /// 没有人驻守时一个街区的民兵单位（`defenders.json`）。
+    /// 没有人驻守时一个街区的民兵单位（`characters.json`）。
     pub militia_unit: String,
 }
 
