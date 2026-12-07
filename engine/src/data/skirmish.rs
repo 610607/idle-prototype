@@ -407,6 +407,9 @@ impl SkirmishDef {
 pub struct TownFile {
     #[serde(default)]
     pub mingle: Vec<MingleDef>,
+    /// 看不出来的标签（通缉……）：别人要先听说过（见闻）才按它找人、按它互动。
+    #[serde(default)]
+    pub hidden: Vec<Tag>,
     #[serde(default)]
     pub shops: Vec<ShopDef>,
 }

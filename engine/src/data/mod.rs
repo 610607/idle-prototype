@@ -1272,6 +1272,15 @@ pub struct Balance {
     /// 文字版和网页一次列出镇上最近几件事。
     #[serde(default)]
     pub chatter_shown: u32,
+    /// 镇上一件事发生时，离得不超过几格的人看得见（记进见闻，12-07）。
+    #[serde(default)]
+    pub lore_sight: i32,
+    /// 镇上每人最多记几件见闻（满了忘掉最早的）。
+    #[serde(default)]
+    pub lore_cap: u32,
+    /// 文字版和网页一个人列出他最近知道的几件事。
+    #[serde(default)]
+    pub lore_shown: u32,
     /// 小地图上远程技能打得到几格（有远程技能的一方，中间没墙挡，12-07）。
     #[serde(default)]
     pub ranged_reach: i32,

@@ -677,6 +677,13 @@ export function SkirmishScreen() {
               ))}
             </div>
           ) : null}
+          {g.lore?.length ? (
+            <div className="stack small muted" style={{ gap: 2 }}>
+              {g.lore.slice(-game.balance.lore_shown).map((l, i) => (
+                <div key={i}>{t('errands.sk.lore_line', { text: l })}</div>
+              ))}
+            </div>
+          ) : null}
           {terrainLine(sk, g.cell)}
           {more ? (
             <div className="stack sk-more" style={{ gap: 6 }}>

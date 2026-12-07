@@ -21,6 +21,7 @@ use crate::data::grammar::sides::Stance;
 use crate::data::skirmish::{Act, Ground, KitUse, Mod, SkirmishDef, TerrainDef};
 use crate::data::Tag;
 use crate::data::{balance, content};
+use crate::kernel::cols::Row;
 use crate::kernel::entity::EntityId;
 use crate::mech::battle;
 use crate::mech::battle::report::UnitSpec;
@@ -29,6 +30,7 @@ use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
 pub use crate::mech::state::{Brawl, Dropped, End, Fight, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
+use crate::rules::lore::Lore;
 use crate::rules::react;
 use crate::rules::space::{self, Graph};
 use crate::rules::walk::{self, Flow, Leap, Walker};
@@ -92,6 +94,7 @@ impl Skirmish {
             status: Vec::new(),
             met: Default::default(),
             chatter: Vec::new(),
+            lore: None,
             shells: Vec::new(),
         }
     }
@@ -476,10 +479,40 @@ pub fn beside(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
 }
 
 /// 和第 `k` 组说话（[`Command::MissionTalk`](crate::mech::intent::Command::MissionTalk)）：
-/// 他按身上一个有话说的标签（`talk.<标签>.text`）答话，说过几次就换下一个；不花步数。
+/// 他知道小队还不知道的事，先说最早知道的那件（小队记进见闻）；没有的话按身上一个有话说的标签
+/// （`talk.<标签>.text`）答话，说过几次就换下一个；不花步数。
 pub fn talk(map: &SkirmishDef, sk: &mut Skirmish, k: usize) -> Result<(), Refused> {
     if !beside(map, sk, k) {
         return Err(Refused::NotBeside);
+    }
+    let party = Row(map.groups.len() as u32);
+    let news = sk.lore.as_ref().and_then(|l| {
+        l.of(Row(k as u32))
+            .iter()
+            .map(|h| h.fact)
+            .find(|&f| l.knows(party, f).is_none())
+    });
+    if let Some(fact) = news {
+        let at = sk.steps as i64;
+        if let Some(l) = sk.lore.as_mut() {
+            l.learn(
+                party,
+                crate::rules::lore::Heard {
+                    fact,
+                    from: Some(Row(k as u32)),
+                    at,
+                    how: crate::rules::lore::How::Told,
+                },
+            );
+        }
+        sk.chatter.push(crate::mech::state::Chat {
+            step: sk.steps,
+            what: crate::mech::state::ChatKind::Rumor {
+                group: k as u16,
+                fact,
+            },
+        });
+        return Ok(());
     }
     let said: Vec<Tag> = tags_of(map, sk, k)
         .into_iter()
@@ -532,7 +565,11 @@ pub fn acts(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<&'static str> {
 }
 
 /// 一件镇上的事写成句子。
-pub fn chat_text(map: &SkirmishDef, c: &crate::mech::state::Chat) -> String {
+pub fn chat_text(
+    map: &SkirmishDef,
+    all: &[crate::mech::state::Chat],
+    c: &crate::mech::state::Chat,
+) -> String {
     use crate::mech::state::ChatKind;
     let who = |k: u16| {
         if (k as usize) < map.groups.len() {
@@ -550,6 +587,14 @@ pub fn chat_text(map: &SkirmishDef, c: &crate::mech::state::Chat) -> String {
             .unwrap_or_default(),
         ChatKind::Talk { group, tag } => {
             t!(&format!("talk.{}.text", tag.id()), who = who(*group))
+        }
+        ChatKind::Rumor { group, fact } => {
+            let what = all
+                .get(*fact as usize)
+                .filter(|f| !matches!(f.what, ChatKind::Rumor { .. }))
+                .map(|f| chat_text(map, all, f))
+                .unwrap_or_default();
+            t!("chat.rumor", who = who(*group), what = what)
         }
         ChatKind::Trade { group, item, buy } => {
             let item = crate::data::Res::get(item).name();
@@ -916,8 +961,8 @@ pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
     out
 }
 
-/// 第 `k` 组想去挨着的人（`GroupDef::seek`，按先后取第一种找得到的）：在警戒范围里、带这个标签、
-/// 还在的组站的格子。没写或没找到是 `None`。
+/// 第 `k` 组想去挨着的人（`GroupDef::seek`，按先后取第一种找得到的）：在警戒范围里、或者听说过
+/// 他得了这个标签（见闻，多远都去），现在还带着、还在的组站的格子。没写或没找到是 `None`。
 fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u16>> {
     let grp = &map.groups[k];
     let g = map.grid();
@@ -926,13 +971,70 @@ fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u16>> {
             .filter(|&j| {
                 j != k
                     && sk.alive[j]
-                    && g.manhattan(sk.pos[k], sk.pos[j]) <= grp.alert
-                    && tags_of(map, sk, j).contains(want)
+                    && (g.manhattan(sk.pos[k], sk.pos[j]) <= grp.alert || heard_of(sk, k, j, *want))
+                    && known_tag(sk, k, j, *want, &tags_of(map, sk, j))
             })
             .map(|j| sk.pos[j])
             .collect();
         (!cells.is_empty()).then_some(cells)
     })
+}
+
+/// 小队看得到的第 `j` 组的标签：看不出来的那些（`hidden`）要小队听说过才有。
+pub fn shown_tags(map: &SkirmishDef, sk: &Skirmish, j: usize) -> Vec<Tag> {
+    let all = tags_of(map, sk, j);
+    let party = map.groups.len();
+    all.iter()
+        .copied()
+        .filter(|&t| known_tag(sk, party, j, t, &all))
+        .collect()
+}
+
+/// 第 `k` 组知道的镇上的事，按知道的先后，每条一句：自己看见的，或者从谁那里听说的。
+pub fn lore_lines(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<String> {
+    let Some(lore) = &sk.lore else {
+        return Vec::new();
+    };
+    lore.of(Row(k as u32))
+        .iter()
+        .filter_map(|h| {
+            let c = sk.chatter.get(h.fact as usize)?;
+            let what = chat_text(map, &sk.chatter, c);
+            Some(match h.from {
+                Some(Row(f)) if (f as usize) < map.groups.len() => {
+                    t!(
+                        "chat.heard_from",
+                        what = what,
+                        from = group_name(map, f as usize)
+                    )
+                }
+                _ => t!("chat.heard_saw", what = what),
+            })
+        })
+        .collect()
+}
+
+/// 第 `k` 组认不认得出第 `j` 组身上的 `tag`（`j` 的标签是 `tags`）：看得出来的标签带着就认得出；
+/// 看不出来的（`town.json` 的 `hidden`）还要听说过他是怎么得的。
+fn known_tag(sk: &Skirmish, k: usize, j: usize, tag: Tag, tags: &[Tag]) -> bool {
+    tags.contains(&tag) && (!content().town.hidden.contains(&tag) || heard_of(sk, k, j, tag))
+}
+
+/// 第 `k` 组知不知道第 `j` 组在镇上的哪件事里得了 `tag`（自己看见的、听人说的都算）。
+fn heard_of(sk: &Skirmish, k: usize, j: usize, tag: Tag) -> bool {
+    let Some(lore) = &sk.lore else { return false };
+    let rules = &content().town.mingle;
+    lore.of(Row(k as u32))
+        .iter()
+        .any(|h| match sk.chatter.get(h.fact as usize).map(|c| &c.what) {
+            Some(crate::mech::state::ChatKind::Mingle { rule, a, b }) => {
+                rules.get(*rule as usize).is_some_and(|m| {
+                    (*a as usize == j && m.a_gets.contains(&tag))
+                        || (*b as usize == j && m.b_gets.contains(&tag))
+                })
+            }
+            _ => false,
+        })
 }
 
 /// 挨着的两组不敌对的人按 `town.json` 的互动表来一下（一对人挑第一条对得上的、这一趟还没发生过
@@ -965,9 +1067,10 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                     |_, _| true,
                     |_| std::iter::once(y),
                     |(r, m), x, y| {
-                        let pair = if tx.contains(&m.a) && ty.contains(&m.b) {
+                        let pair = if known_tag(sk, y, x, m.a, &tx) && known_tag(sk, x, y, m.b, &ty)
+                        {
                             (x, y)
-                        } else if ty.contains(&m.a) && tx.contains(&m.b) {
+                        } else if known_tag(sk, x, y, m.a, &ty) && known_tag(sk, y, x, m.b, &tx) {
                             (y, x)
                         } else {
                             return None;
@@ -981,33 +1084,68 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                     .map(|h| (h.row.0, h.with));
                 first
             };
-            let Some((r, (a, b))) = hit else { continue };
-            let m = &rules[r];
-            sk.met.note((a as u16, b as u16), r as u16, ());
-            for t in &m.a_gets {
-                if !sk.status[a].contains(t) {
-                    sk.status[a].push(*t);
+            if let Some((r, (a, b))) = hit {
+                happen(map, sk, r, a, b);
+            }
+            // 挨着的两个人互相说自己知道的事。
+            if sk.alive[x] && sk.alive[y] {
+                let at = sk.steps as i64;
+                if let Some(lore) = sk.lore.as_mut() {
+                    lore.share(Row(x as u32), Row(y as u32), at);
                 }
             }
-            for t in &m.b_gets {
-                if !sk.status[b].contains(t) {
-                    sk.status[b].push(*t);
-                }
-            }
-            sk.status[b].retain(|t| !m.b_loses.contains(t));
-            // 得到的标签换了，同一对人以后还能再碰出别的事：去掉因为这条才有的“已发生”。
-            if m.b_leaves {
-                sk.alive[b] = false;
-            }
-            sk.chatter.push(crate::mech::state::Chat {
-                step: sk.steps,
-                what: crate::mech::state::ChatKind::Mingle {
-                    rule: r as u16,
-                    a: a as u16,
-                    b: b as u16,
-                },
-            });
         }
+    }
+}
+
+/// `town.json` 的第 `r` 条互动在带 `a` 的组和带 `b` 的组之间发生：改标签、押走，记进 `chatter`；
+/// 两个当事人和离得近的人（`lore_sight`，含小队）都看见了，记进各自的见闻。
+fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
+    let m = &content().town.mingle[r];
+    let (pa, pb) = (sk.pos[a], sk.pos[b]);
+    sk.met.note((a as u16, b as u16), r as u16, ());
+    for t in &m.a_gets {
+        if !sk.status[a].contains(t) {
+            sk.status[a].push(*t);
+        }
+    }
+    for t in &m.b_gets {
+        if !sk.status[b].contains(t) {
+            sk.status[b].push(*t);
+        }
+    }
+    sk.status[b].retain(|t| !m.b_loses.contains(t));
+    if m.b_leaves {
+        sk.alive[b] = false;
+    }
+    sk.chatter.push(crate::mech::state::Chat {
+        step: sk.steps,
+        what: crate::mech::state::ChatKind::Mingle {
+            rule: r as u16,
+            a: a as u16,
+            b: b as u16,
+        },
+    });
+    let fact = (sk.chatter.len() - 1) as u16;
+    let n = map.groups.len();
+    let lore = sk.lore.get_or_insert_with(|| {
+        let mut l = Lore::new(crate::data::balance().lore_cap.max(1) as usize);
+        for _ in 0..=n {
+            l.push();
+        }
+        l
+    });
+    let g = map.grid();
+    let sight = crate::data::balance().lore_sight;
+    let near = |c: u16| g.manhattan(c, pa) <= sight || g.manhattan(c, pb) <= sight;
+    let at = sk.steps as i64;
+    for k in 0..n {
+        if k == a || k == b || (sk.alive[k] && near(sk.pos[k])) {
+            lore.see(Row(k as u32), fact, at);
+        }
+    }
+    if sk.at.is_some_and(near) {
+        lore.see(Row(n as u32), fact, at);
     }
 }
 

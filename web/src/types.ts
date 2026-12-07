@@ -1503,6 +1503,8 @@ export interface Balance {
   potion_carry: number;
   /** 小地图背包几格（血瓶和每种道具各占一格）。 */
   bag_slots: number;
+  /** 镇上一个人列出他最近知道的几件事（见闻）。 */
+  lore_shown: number;
   surge_interval: number;
   tide_horizon: number;
   trust_policy: number;
@@ -1668,6 +1670,8 @@ export interface SkirmishView {
     name: string;
     /** 身上的标签：职业、爱好、性格、阵营、这一趟得到的（通缉、气头上）。 */
     tags?: Ref[];
+    /** 他知道的镇上的事（见闻），按知道的先后，每条写着是看见的还是听谁说的。 */
+    lore?: string[];
     /** 开的店：卖什么、收什么、多少钱，`ok` 是现在做得成。 */
     shop?: { sells: SkirmishWare[]; buys: SkirmishWare[] };
     /** 小队挨着他，能说话、交易。 */

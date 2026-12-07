@@ -373,3 +373,86 @@ fn the_stronghold_keeps_its_rooms_and_pays_by_the_hour() {
     assert_eq!(sk.shells.len(), 1);
     assert_eq!(idle_engine::mech::skirmish::keep_yield(map, &sk), want);
 }
+
+#[test]
+fn guards_hear_of_a_theft_and_go_after_the_thief() {
+    use idle_engine::mech::state::ChatKind;
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let c = idle_engine::data::content();
+    let map = c.skirmish("town").unwrap();
+    let rule = |id: &str| c.town.mingle.iter().position(|m| m.id == id).unwrap() as u16;
+    let (steal, arrest) = (rule("steal"), rule("arrest"));
+    let mut caught = None;
+    for _ in 0..300 {
+        let before = on_map(&mut e).clone();
+        e.command(&Command::MissionWait).unwrap();
+        let sk = on_map(&mut e).clone();
+        if let Some(ChatKind::Mingle { a, b, .. }) = sk.chatter[before.chatter.len()..]
+            .iter()
+            .map(|c| c.what.clone())
+            .find(|w| matches!(w, ChatKind::Mingle { rule, .. } if *rule == arrest))
+        {
+            caught = Some((before, a, b));
+            break;
+        }
+    }
+    let (before, guard, thief) = caught.expect("the thief is caught in the end");
+    // 抓人以前，这个卫兵已经知道（看见或听说）小偷偷了东西：通缉是看不出来的。
+    let theft = before
+        .chatter
+        .iter()
+        .position(
+            |c| matches!(c.what, ChatKind::Mingle { rule, a, .. } if rule == steal && a == thief),
+        )
+        .expect("the thief stole first") as u16;
+    let lore = before.lore.as_ref().unwrap();
+    assert!(
+        lore.knows(idle_engine::kernel::cols::Row(guard as u32), theft)
+            .is_some(),
+        "{} caught {} without knowing",
+        idle_engine::mech::skirmish::group_name(map, guard as usize),
+        idle_engine::mech::skirmish::group_name(map, thief as usize)
+    );
+    // 别人身上的见闻写得出是看见的还是听谁说的。
+    let sk = on_map(&mut e).clone();
+    assert!((0..map.groups.len())
+        .flat_map(|k| idle_engine::mech::skirmish::lore_lines(map, &sk, k))
+        .any(|l| !l.is_empty()));
+}
+
+#[test]
+fn the_party_hears_town_news_by_talking() {
+    use idle_engine::mech::state::ChatKind;
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    for _ in 0..60 {
+        e.command(&Command::MissionWait).unwrap();
+    }
+    let map = idle_engine::data::content().skirmish("town").unwrap();
+    let sk = on_map(&mut e).clone();
+    let lore = sk.lore.as_ref().expect("something happened in town");
+    let k = (0..map.groups.len())
+        .find(|&k| sk.alive[k] && !lore.of(idle_engine::kernel::cols::Row(k as u32)).is_empty())
+        .unwrap();
+    // 站到他旁边说话：先说他知道的事。
+    let here = sk.pos[k];
+    let g = map.grid();
+    let cell = g
+        .neighbors(here)
+        .find(|&c| map.ground(c) != idle_engine::data::skirmish::Ground::Wall)
+        .unwrap();
+    on_map(&mut e).at = Some(cell);
+    e.command(&Command::MissionTalk { group: k as u16 })
+        .unwrap();
+    let sk = on_map(&mut e).clone();
+    assert!(
+        matches!(sk.chatter.last().unwrap().what, ChatKind::Rumor { group, .. } if group as usize == k)
+    );
+    let party = idle_engine::kernel::cols::Row(map.groups.len() as u32);
+    assert!(!sk.lore.as_ref().unwrap().of(party).is_empty());
+}

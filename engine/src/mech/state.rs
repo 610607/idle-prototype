@@ -1184,6 +1184,10 @@ pub struct Skirmish {
     /// 这一趟镇上发生的事，按先后（存 key 和组号，不存句子）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chatter: Vec<Chat>,
+    /// 谁知道镇上哪些事（`rules::lore`）：事是 `chatter` 的下标；行是各组（按 `groups`），最后一行
+    /// 是小队。镇上头一回有人互动时才有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lore: Option<crate::rules::lore::Lore<u16>>,
 }
 
 /// 小地图上发生的一件事（镇上的人互动、小队和人说话、交易）。
@@ -1202,6 +1206,8 @@ pub enum ChatKind {
     Talk { group: u16, tag: crate::data::Tag },
     /// 小队在第 `group` 组的店里买（`buy`）或卖了一件 `item`。
     Trade { group: u16, item: String, buy: bool },
+    /// 第 `group` 组把听说的事（`chatter` 的第 `fact` 条）告诉了小队。
+    Rumor { group: u16, fact: u16 },
 }
 
 /// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在、

@@ -1765,7 +1765,7 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             .unwrap_or_default();
         // 镇上的人（不和小队敌对）：名字、标签、开不开店，不写血量和警戒。
         if !crate::mech::skirmish::foe(map, sk, k) {
-            let tags: Vec<String> = crate::mech::skirmish::tags_of(map, sk, k)
+            let tags: Vec<String> = crate::mech::skirmish::shown_tags(map, sk, k)
                 .into_iter()
                 .map(|t| t.name())
                 .collect();
@@ -1783,6 +1783,12 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
                 text = t!("cli.board.skirmish_beside", line = text);
             }
             line(o, text);
+            let mut heard = crate::mech::skirmish::lore_lines(map, sk, k);
+            let keep = crate::data::balance().lore_shown as usize;
+            heard.drain(..heard.len().saturating_sub(keep));
+            if !heard.is_empty() {
+                line(o, t!("cli.board.skirmish_heard", lines = heard.join("；")));
+            }
             continue;
         }
         let mut text = t!(
@@ -1892,7 +1898,7 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             t!(
                 "cli.board.skirmish_chat",
                 step = c.step,
-                text = crate::mech::skirmish::chat_text(map, c)
+                text = crate::mech::skirmish::chat_text(map, &sk.chatter, c)
             ),
         );
     }

@@ -10,6 +10,7 @@
     { "id": "sing", "a": "singing", "b": "gentle" },
     { "id": "greet", "a": "resident", "b": "town" }
   ],
+  "hidden": ["wanted"],
   "shops": [
     {
       "id": "general",

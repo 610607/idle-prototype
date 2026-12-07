@@ -2447,6 +2447,9 @@ pub struct SkirmishGroupView {
     /// 身上的标签（职业、爱好、性格、阵营、这一趟得到的通缉、气头上）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<Ref>,
+    /// 他知道的镇上的事（见闻）：每条一句，写着是自己看见的还是从谁那里听说的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lore: Vec<String>,
     /// 开的店（挨着能交易）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shop: Option<SkirmishShop>,
@@ -2574,10 +2577,11 @@ pub(crate) fn skirmish_view(
                     steps: n,
                 }),
                 name: crate::mech::skirmish::group_name(map, k),
-                tags: crate::mech::skirmish::tags_of(map, sk, k)
+                tags: crate::mech::skirmish::shown_tags(map, sk, k)
                     .into_iter()
                     .map(|t| refs::tag(state, t))
                     .collect(),
+                lore: crate::mech::skirmish::lore_lines(map, sk, k),
                 shop: grp
                     .shop
                     .as_deref()
@@ -2788,7 +2792,7 @@ pub(crate) fn skirmish_view(
             .iter()
             .map(|c| SkirmishChat {
                 step: c.step,
-                text: crate::mech::skirmish::chat_text(map, c),
+                text: crate::mech::skirmish::chat_text(map, &sk.chatter, c),
             })
             .collect(),
         last_fight: sk.fights.last().map(|f| SkirmishFight {
