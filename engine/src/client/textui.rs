@@ -4915,14 +4915,33 @@ fn skirmish_items(m: &mut Vec<Item>, sk: &crate::mech::skirmish::Skirmish) {
         let Some((cell, steps)) = crate::mech::skirmish::approach(map, sk, k) else {
             continue;
         };
-        m.push(Item {
-            label: t!(
+        // 路上先挨上别的组就在那里停下开打（和网页点格子时的路线预演一样）。
+        let early = crate::mech::skirmish::preview_walk(map, sk, cell)
+            .ok()
+            .and_then(|(path, stop)| stop.filter(|&s| s + 1 < steps).map(|s| (path, s)));
+        let label = match early {
+            Some((path, s)) => {
+                let at = path[s];
+                let first = crate::mech::skirmish::engaged(map, &sk.alive, at)[0];
+                t!(
+                    "cli.menu.mission_walk_stop",
+                    n = k + 1,
+                    foes = foes_text(&grp.foes),
+                    at = g.label(at),
+                    steps = s + 1,
+                    m = first + 1
+                )
+            }
+            None => t!(
                 "cli.menu.mission_walk",
                 n = k + 1,
                 foes = foes_text(&grp.foes),
                 at = g.label(cell),
                 steps = steps
             ),
+        };
+        m.push(Item {
+            label,
             cmd: Command::MissionWalk { cell },
         });
     }

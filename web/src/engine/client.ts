@@ -18,6 +18,7 @@ import type {
   DryRun,
   GarrisonOption,
   SortiePreview,
+  WalkPreview,
   View,
 } from '../types';
 
@@ -310,6 +311,13 @@ export class Game {
    *  waiting at home, other squads' locks; for `repeat` the laps run ahead). */
   previewSortie(squad: number, anchors: number[], repeat: boolean): SortiePreview {
     return JSON.parse(this.engine.preview_sortie(squad, JSON.stringify(anchors), repeat)) as SortiePreview;
+  }
+
+  /** 小地图走路预演：点 `cell` 以后小队一格一格走过哪几格、在哪一格停下开打（没进门时 `cell` 是入口）。 */
+  previewWalk(cell: number): WalkPreview {
+    // main 上旧的 WebAssembly 没有这个入口（合并后才重编）：那时不播走路，直接走。
+    const e = this.engine as unknown as { preview_walk?: (cell: number) => string };
+    return e.preview_walk ? (JSON.parse(e.preview_walk(cell)) as WalkPreview) : { ok: false, path: [] };
   }
 
   /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers and candidates. */

@@ -142,6 +142,13 @@ pub struct MissionSpec {
     pub enter: Option<usize>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub toward: Vec<usize>,
+    /// 带几瓶血瓶进去（家里得有这么多）。
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub potions: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// 一支小队：循环出击的锚点（按走的顺序，中间的格子由引擎补，`Command::Sortie`）。
@@ -431,6 +438,7 @@ const FILES: &[(&str, &str)] = &[
         "reaction_squad",
         include_str!("../../scenes/reaction_squad.json"),
     ),
+    ("rescue_door", include_str!("../../scenes/rescue_door.json")),
     (
         "research_pick",
         include_str!("../../scenes/research_pick.json"),

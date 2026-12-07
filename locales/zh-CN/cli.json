@@ -575,6 +575,7 @@
   "cli.menu.sweep_leave": "撤出「{tile}」（没打掉的组留着，人带伤回小队）",
   "cli.menu.mission_enter": "从 {at} 的入口进入",
   "cli.menu.mission_walk": "走向 {n} 号组（{foes}），到 {at}，{steps} 步",
+  "cli.menu.mission_walk_stop": "走向 {n} 号组（{foes}），走 {steps} 步到 {at} 会先挨上 {m} 号组，停下开打",
   "cli.menu.mission_leave": "撤出任务「{mission}」（没完成，人带伤进信箱）",
   "cli.cmd.pause": "暂停这张图：图内时间不动，到点的事等恢复后再发生；在小地图里时不能暂停",
   "cli.cmd.resume": "恢复暂停的这张图",

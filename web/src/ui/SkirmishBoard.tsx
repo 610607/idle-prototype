@@ -1,20 +1,47 @@
-// 任务小地图的斜视角棋盘（#288；设计者 12-06：小地图和大地图一样画成斜视角）。和大地图同一套
-// 2:1 菱形、石板贴图和棋子（iso.ts、IsoPieces.tsx）：地面是城里的石板，墙是垒高的碎石块，入口描边，
-// 敌人警戒范围淡黄，可走去的格子描边；全队画成领头的人一枚棋子，敌人一组一枚，旁边写组号。
-// 点哪一格：按格子顶面的菱形算（墙不收点击）。从后往前画，前面的墙压住后面的棋子。
-import { useRef } from 'react';
+// 任务小地图的地图画面（#288；设计者 12-07：小地图和大地图是同一个地图画面，拖动、缩放、点格子都
+// 一样，小队像下棋一样一格一格走）。和大地图同一套 2:1 菱形、石板贴图和棋子（iso.ts、IsoPieces.tsx），
+// 同一套缩放和拖动（mapview.ts）：地面是城里的石板，墙是垒高的碎石块，入口描边，敌人警戒范围淡黄；
+// 全队画成领头的人一枚棋子（最后画，走动时一格一格滑过去），敌人一组一枚，旁边写组号；点中的格子描红。
+// 点哪一格：按格子顶面的菱形算（墙不收点击）。从后往前画，前面的墙压住后面的敌人。
+import { useLayoutEffect, useRef } from 'react';
+import { t } from '../i18n';
 import type { SkirmishView } from '../types';
 import { classBust, enemyBust } from './Portrait';
 import { onDiamond, slab, SX, SY, useArt } from './iso';
 import { Diamond, EnemyPiece, Px } from './IsoPieces';
+import { clearRect, dev, fitZoom, stepZoom, useMapGestures, useMapPad, useMapZoom, zoomLevels } from './mapview';
+import { reducedMotion } from './Fx';
 
 /** 墙比地面高多少（地图像素）。 */
 const WALL_RISE = 12;
+/** 小队走一格的时间（毫秒），和 Skirmish.tsx 播走路的节拍一致。 */
+export const STEP_MS = 160;
 
-export function SkirmishBoard({ sk, onCell, watched, target, canTap }: { sk: SkirmishView; onCell: (c: number) => void; watched: (c: number) => boolean; target: Set<number>; canTap: (c: number) => boolean }) {
+export function SkirmishBoard({
+  sk,
+  at,
+  onCell,
+  watched,
+  target,
+  selected,
+  canTap,
+  route,
+}: {
+  sk: SkirmishView;
+  /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
+  at: number | null;
+  onCell: (c: number) => void;
+  watched: (c: number) => boolean;
+  target: Set<number>;
+  selected: number | null;
+  canTap: (c: number) => boolean;
+  /** 点了一格以后的路线预演：依次走进的格子、在第几格停下开打（下标）、点的是哪一格。 */
+  route?: { path: number[]; stop?: number; goal: number } | null;
+}) {
   useArt();
-  const svg = useRef<SVGSVGElement>(null);
-  const at = (c: number): [number, number] => {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const iso = (c: number): [number, number] => {
     const [x, y] = [c % sk.w, Math.floor(c / sk.w)];
     return [(x - y) * SX, (x + y) * SY];
   };
@@ -23,69 +50,137 @@ export function SkirmishBoard({ sk, onCell, watched, target, canTap }: { sk: Ski
   const right = (sk.w - 1) * SX + SX + 6;
   const top = -SY - WALL_RISE - 40;
   const bottom = (sk.w + sk.h - 2) * SY + SY + 18;
+  const vb = { x: left, y: top, w: right - left, h: bottom - top };
+
+  const { zoom, setZoom, zoomRef, zoomTo } = useMapZoom(scrollRef, svgRef, undefined, false);
+  const pad = useMapPad(scrollRef);
+  useMapGestures(scrollRef, zoomRef, zoomTo);
+  // 进来时：整张小地图放得下的最大整档，放在看得见的那块（顶上的条和底下的栏之间）中间。
+  const want = useRef(0);
+  useLayoutEffect(() => {
+    const [el, svg] = [scrollRef.current, svgRef.current];
+    if (!el || !svg || !pad) return;
+    if (!want.current) {
+      want.current = fitZoom(vb, el);
+      if (want.current !== zoomRef.current) {
+        zoomRef.current = want.current;
+        setZoom(want.current);
+        return;
+      }
+    }
+    if (want.current < 0 || zoom !== want.current) return;
+    want.current = -1;
+    const sr = svg.getBoundingClientRect();
+    const c = clearRect(el);
+    el.scrollLeft += Math.round(sr.left + sr.width / 2 - (c.left + c.right) / 2);
+    el.scrollTop += Math.round(sr.top + sr.height / 2 - (c.top + c.bottom) / 2);
+  });
+
+  const z = zoom || 1;
+  const [W, H] = [dev(vb.w * z), dev(vb.h * z)];
   const order = sk.ground.map((_, c) => c).sort((a, b) => a % sk.w + Math.floor(a / sk.w) - (b % sk.w + Math.floor(b / sk.w)) || a - b);
   const leader = sk.party.find((p) => !p.down) ?? sk.party[0];
   const tap = (e: React.MouseEvent<SVGSVGElement>) => {
-    const m = svg.current?.getScreenCTM();
+    const m = svgRef.current?.getScreenCTM();
     if (!m) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     // 前面的格子先认（和画的先后反过来）
     for (const c of [...order].reverse()) {
       if (sk.ground[c] === 'wall') continue;
-      const [cx, cy] = at(c);
+      const [cx, cy] = iso(c);
+      if (onDiamond(p.x, p.y, cx, cy) && canTap(c)) return onCell(c);
+    }
+    // 没点在地上：点在墙上也给个回应（卡片说走不过去）
+    for (const c of [...order].reverse()) {
+      if (sk.ground[c] !== 'wall') continue;
+      const [cx, cy] = iso(c);
       if (onDiamond(p.x, p.y, cx, cy) && canTap(c)) return onCell(c);
     }
   };
+  const [sx, sy] = at !== null ? iso(at) : [0, 0];
+  const glide = reducedMotion() ? undefined : `transform ${STEP_MS}ms linear`;
   return (
-    <svg
-      ref={svg}
-      className="skirmish-board"
-      viewBox={`${left} ${top} ${right - left} ${bottom - top}`}
-      style={{ aspectRatio: `${right - left} / ${bottom - top}` }}
-      onClick={tap}
-      data-layer="board"
-      role="img"
-    >
-      {order.map((c) => {
-        const g = sk.ground[c];
-        const [cx, cy] = at(c);
-        const wall = g === 'wall';
-        const s = slab(wall ? { base: 'slab-fog', dim: 0.8 } : { base: 'slab-wild', paint: watched(c) ? '--hazard' : undefined, strength: 0.3 });
-        const grp = sk.groups.findIndex((x) => x.alive && x.cell === c);
-        const foe = grp >= 0 ? sk.groups[grp]!.foes[0] : undefined;
-        return (
-          <g key={c}>
-            {s ? (
-              wall ? (
-                <>
-                  <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
-                  <Px url={s.url} x={cx + s.dx} y={cy + s.dy - WALL_RISE} w={s.w} h={s.h} />
-                </>
-              ) : (
-                <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
-              )
+    <div className="board-frame">
+      <div className="board-scroll" data-layer="board" ref={scrollRef} style={pad ? { padding: 0 } : undefined}>
+        <div className="board-world" style={{ width: W, height: H, ...(pad ? { margin: `${pad.top}px ${pad.x}px ${pad.bottom}px` } : null) }}>
+          <svg
+            ref={svgRef}
+            className="board skirmish-board"
+            style={{ width: W, height: H }}
+            viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+            onClick={tap}
+            role="img"
+            aria-label={t('errands.map.board')}
+          >
+            {order.map((c) => {
+              const g = sk.ground[c];
+              const [cx, cy] = iso(c);
+              const wall = g === 'wall';
+              const s = slab(wall ? { base: 'slab-fog', dim: 0.8 } : { base: 'slab-wild', paint: watched(c) ? '--hazard' : undefined, strength: 0.3 });
+              const grp = sk.groups.findIndex((x) => x.alive && x.cell === c);
+              const foe = grp >= 0 ? sk.groups[grp]!.foes[0] : undefined;
+              return (
+                <g key={c}>
+                  {s ? (
+                    wall ? (
+                      <>
+                        <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
+                        <Px url={s.url} x={cx + s.dx} y={cy + s.dy - WALL_RISE} w={s.w} h={s.h} />
+                      </>
+                    ) : (
+                      <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
+                    )
+                  ) : null}
+                  {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--hazard" /> : null}
+                  {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
+                  {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
+                  {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (
+                    <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: route.stop !== undefined ? 4 : undefined }} color="--tone-brass-lit" />
+                  ) : null}
+                  {route && route.stop !== undefined && route.path[route.stop] === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2.5 }} color="--seal-hi" /> : null}
+                  {foe ? <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={cx} cy={cy} /> : null}
+                </g>
+              );
+            })}
+            {/* 全队一枚棋子，走动时一格一格滑过去 */}
+            {at !== null && leader ? (
+              <g className="sk-squad" style={{ transform: `translate(${sx}px, ${sy}px)`, transition: glide }}>
+                <EnemyPiece icon="squad" bust={classBust(leader.class, true)} cx={0} cy={0} />
+              </g>
             ) : null}
-            {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 1.5, dash: 4 }} color="--hazard" /> : null}
-            {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
-            {sk.at === c && leader ? <EnemyPiece icon="squad" bust={classBust(leader.class, true)} cx={cx} cy={cy} /> : null}
-            {foe ? (
-              <>
-                <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={cx} cy={cy} />
-              </>
-            ) : null}
-          </g>
-        );
-      })}
-      {/* 组号最后画，不被前面的墙挡住 */}
-      {sk.groups.map((x, k) => {
-        if (!x.alive) return null;
-        const [cx, cy] = at(x.cell);
-        return (
-          <text key={'n' + k} className="sk-badge" x={cx + 9} y={cy - 30}>
-            {k + 1}
-          </text>
-        );
-      })}
-    </svg>
+            {/* 路线的点：从脚下一格一格连过去，停下开打的那格之后不画 */}
+            {route && at !== null
+              ? [at, ...route.path].slice(0, (route.stop ?? route.path.length - 1) + 2).flatMap((c, k, all) => {
+                  const next = all[k + 1];
+                  if (next === undefined) return [];
+                  const [ax, ay] = iso(c);
+                  const [bx, by] = iso(next);
+                  return [0.25, 0.5, 0.75].map((f) => (
+                    <rect key={`r${k}-${f}`} className="sk-dot" x={ax + (bx - ax) * f - 1.5} y={ay + (by - ay) * f - 1.5} width={3} height={3} />
+                  ));
+                })
+              : null}
+            {/* 组号最后画，不被前面的墙挡住 */}
+            {sk.groups.map((x, k) => {
+              if (!x.alive) return null;
+              const [cx, cy] = iso(x.cell);
+              return (
+                <text key={'n' + k} className="sk-badge" x={cx + 9} y={cy - 30}>
+                  {k + 1}
+                </text>
+              );
+            })}
+          </svg>
+        </div>
+      </div>
+      <div className="map-zoom">
+        <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, 1))} disabled={zoom >= zoomLevels()[zoomLevels().length - 1]!} aria-label={t('board.zoom.in')} title={t('board.zoom.in')}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2zM6 2h2v10H6z" fill="currentColor" /></svg>
+        </button>
+        <button type="button" onClick={() => zoomTo(stepZoom(zoomRef.current, -1))} disabled={zoom <= zoomLevels()[0]!} aria-label={t('board.zoom.out')} title={t('board.zoom.out')}>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 6h10v2H2z" fill="currentColor" /></svg>
+        </button>
+      </div>
+    </div>
   );
 }

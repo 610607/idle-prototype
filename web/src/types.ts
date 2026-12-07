@@ -1605,6 +1605,8 @@ export interface MissionsView {
   on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number };
   /** 家地图上现在能进去清剿的格子（写了小地图、看得见、还没占）。 */
   sweeps?: { tile: number; label: string; groups: number }[];
+  /** 做成过的任务 id。 */
+  done?: string[];
 }
 
 /** 任务的小地图（#288，引擎 `SkirmishView`）：格子按行，小队站的格子，敌人组，队员的伤。 */
@@ -1627,6 +1629,13 @@ export interface SkirmishView {
   /** 带进来还没喝的血瓶（`mission_heal`，一瓶回 `balance.potion_heal`，倒下的人喝不了）。 */
   potions: number;
   last_fight?: { label: string; step: number; groups: number; won: boolean };
+}
+
+/** 小地图走路预演（引擎 `WalkPreview`）：依次走进的格子，在第几格挨上敌人停下开打。 */
+export interface WalkPreview {
+  ok: boolean;
+  path: number[];
+  fight_at?: number;
 }
 
 /** 任务板上的一个任务（引擎 `MissionView`）。 */

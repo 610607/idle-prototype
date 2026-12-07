@@ -335,6 +335,21 @@ pub fn path_to(map: &SkirmishDef, sk: &Skirmish, target: u16) -> Result<Vec<usiz
     Ok(path)
 }
 
+/// 走到 `target` 会经过哪几格（不含脚下这一格），和在第几格（下标）挨上敌人停下开打；
+/// 不改局面（网页按它一格一格画小队走过去，再下 `walk_to` 的命令）。和 [`walk_to`] 走的路一样。
+pub fn preview_walk(
+    map: &SkirmishDef,
+    sk: &Skirmish,
+    target: u16,
+) -> Result<(Vec<u16>, Option<usize>), Refused> {
+    let path = path_to(map, sk, target)?;
+    let stop = path
+        .iter()
+        .position(|&c| !engaged(map, &sk.alive, c as u16).is_empty());
+    let walked = stop.map_or(path.len(), |k| k + 1);
+    Ok((path[..walked].iter().map(|&c| c as u16).collect(), stop))
+}
+
 /// 走向第 `group` 组：挨着它、走得到的格子里路最短的一格（同样短按格子编号），和路有几步。
 /// 这一组已经打掉、没进门或者走不到时是 `None`。
 pub fn approach(map: &SkirmishDef, sk: &Skirmish, group: usize) -> Option<(u16, usize)> {

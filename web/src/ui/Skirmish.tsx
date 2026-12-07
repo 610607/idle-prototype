@@ -1,9 +1,10 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { useCtx } from './common';
 import { ClassPortrait } from './Portrait';
-import { SkirmishBoard } from './SkirmishBoard';
+import { SkirmishBoard, STEP_MS } from './SkirmishBoard';
+import { reducedMotion } from './Fx';
 
 // 小地图里随时能切回大地图看（设计者 12-06）：只是网页换个画面。引擎那边进了任务以后，家只在小地图
 // 每走一步时推进，所以切出去看时小地图和家都停着，切回来接着走。任务结束（小地图没了）时复位。
@@ -26,8 +27,8 @@ export function useLookingHome(): boolean {
 import { RefChip, resRef } from './Term';
 import { tn } from '../i18n';
 import { useState } from 'react';
-import { resWith } from '../resources';
-import type { View } from '../types';
+import { resIcon, resName, resWith } from '../resources';
+import type { SkirmishView, View } from '../types';
 
 /** 进小地图带几瓶血瓶：默认 `balance.potion_carry`，家里不够就带全部。 */
 export function defaultPotions(view: View, carry: number): number {
@@ -81,107 +82,518 @@ export function SkirmishBackLine() {
   );
 }
 
-/** 任务的小地图（#288）：进了任务就整屏都是它，盖住家的地图和栏；打完、打输或撤出才回家。
- *  没进门时点门（或下面的按钮）选入口；进门后点一格走过去（挨着敌人就停下打），点敌人走到它
- *  旁边。棋盘画成斜视角（SkirmishBoard.tsx）：全队画成领头的人（出门的职业服装）；敌人一组画一个，
- *  数字是组号，淡黄是还在的组的警戒范围。下面是每组的“走过去”、队员的伤，最底下自动打完。 */
+/** 背包有几格（设计者 12-07：只有小地图有限格背包，进门时从道具里挑；现在能带进来的只有血瓶）。 */
+const BAG_SLOTS = 4;
+
+/** 小地图格子的名字，和引擎 `Grid::label` 一样：列字母 + 行号。 */
+function cellLabel(sk: SkirmishView, c: number): string {
+  return String.fromCharCode(65 + (c % sk.w)) + String(Math.floor(c / sk.w) + 1);
+}
+
+// 小地图的消息记录：每一趟一份，按局面前后的变化写（走到哪、打了谁、谁掉了多少血、谁喝了血瓶）。
+// 只是把引擎给的局面翻成一行一行的话，不存档；刷新页面后从空的开始。
+type LogLine = { key: string; text: string; tone?: 'good' | 'bad' };
+const logs = new Map<string, LogLine[]>();
+const LOG_KEEP = 40;
+function logOf(id: string): LogLine[] {
+  let l = logs.get(id);
+  if (!l) logs.set(id, (l = []));
+  return l;
+}
+function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string): LogLine[] {
+  const out: LogLine[] = [];
+  const step = next.steps;
+  if (prev && prev.at === null && next.at !== null) out.push({ key: 'e', text: t('errands.sk.log.enter', { step, at: cellLabel(next, next.at) }) });
+  else if (prev && next.at !== null && prev.at !== next.at && !(next.last_fight && next.last_fight.step === step && next.last_fight.step !== prev.last_fight?.step))
+    out.push({ key: 'w', text: t('errands.sk.log.walk', { step, at: cellLabel(next, next.at) }) });
+  const f = next.last_fight;
+  if (f && (!prev?.last_fight || prev.last_fight.step !== f.step)) {
+    out.push({ key: 'f', text: t(f.won ? 'errands.sk.log.won' : 'errands.sk.log.lost', { step: f.step, at: f.label, n: f.groups }), tone: f.won ? 'good' : 'bad' });
+  }
+  if (prev) {
+    const hurt: string[] = [];
+    for (const p of next.party) {
+      const q = prev.party.find((x) => x.id === p.id);
+      if (!q) continue;
+      if (p.down && !q.down) out.push({ key: 'd' + p.id, text: t('errands.sk.log.down', { name: p.name }), tone: 'bad' });
+      else if (p.hp < q.hp) hurt.push(t('errands.sk.log.hurt', { name: p.name, d: q.hp - p.hp }));
+      else if (p.hp > q.hp && next.potions < prev.potions) out.push({ key: 'h' + p.id, text: t('errands.sk.log.drink', { name: p.name, potion, hp: p.hp - q.hp }), tone: 'good' });
+    }
+    if (hurt.length) out.push({ key: 'x', text: hurt.join(t('errands.sk.log.sep')) });
+  }
+  return out;
+}
+
+/** 这一趟结束时的样子（任务没了以后还要给玩家看一眼结果）。 */
+type Ended = { name: string; sweep: boolean; outcome: 'won' | 'lost' | 'left'; log: LogLine[] };
+let ended: Ended | null = null;
+
+/** 走路的动画：从哪一张局面开始画（走之前的），走过的格子，现在到第几格，在第几格停下开打。 */
+type Walking = { sk: SkirmishView; path: number[]; k: number; fightAt?: number; clash: boolean };
+/** 点了什么：一格（看路线、再点出发）、一组敌人、一个入口。 */
+type Sel = { kind: 'cell'; cell: number } | { kind: 'group'; k: number } | { kind: 'door'; k: number };
+type Sheet = 'party' | 'bag' | 'leave' | null;
+
+/** 任务的小地图（#288；设计者 12-07：先把一张小地图打磨到像传统 RPG 一样顺手）。整屏：顶上任务名和
+ *  “看家”，中间是能拖动缩放的地图，底下一张卡片和一排键（地图、队伍、背包、撤出）。
+ *  点一格先画路线（会在哪停下开打），再点一下同一格或按“出发”才走，小队一格一格走过去；点敌人看是谁、
+ *  警戒多远，再走过去打。打完卡片上写打掉几组、谁掉了多少血。背包是限格的：点一格道具，再点给谁用。
+ *  “地图”那张卡片平时是消息记录。 */
 export function SkirmishScreen() {
   const { view, run, game } = useCtx();
   const on = view.missions?.on;
-  const sk = on?.skirmish;
+  const live = on?.skirmish;
   const looking = useLookingHome();
-  if (!on || !sk || view.phase !== 'active' || looking) return null;
-  const entered = sk.at !== null;
+  const [sel, setSel] = useState<Sel | null>(null);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [item, setItem] = useState<number | null>(null);
+  const [walking, setWalking] = useState<Walking | null>(null);
+  const [auto, setAuto] = useState(false);
+  const [, bump] = useState(0);
+  const prev = useRef<{ id: string; sk: SkirmishView } | null>(null);
+  const potionName = resName(resWith('potion'));
+  // 局面一变就记几行；这一趟没了（打完、打输、撤出）就记下结果，给玩家看一眼。
+  useEffect(() => {
+    const p = prev.current;
+    if (on && live) {
+      const id = on.id + (on.sweep ?? '');
+      const lines = diffLog(p && p.id === id ? p.sk : null, live, potionName);
+      if (lines.length) {
+        const l = logOf(id);
+        l.push(...lines.map((x, k) => ({ ...x, key: `${live.steps}-${l.length + k}-${x.key}` })));
+        l.splice(0, Math.max(0, l.length - LOG_KEEP));
+      }
+      if (!p || p.id !== id) ended = null;
+      prev.current = { id, sk: live };
+    } else if (p) {
+      const s = p.sk;
+      const won = lastSweep.current !== undefined ? !!view.tiles[lastSweep.current]?.claimable : (view.missions?.done ?? []).includes(lastId.current);
+      const outcome = won || s.groups.every((g) => !g.alive) ? 'won' : s.party.every((m) => m.down) || (s.last_fight && !s.last_fight.won) ? 'lost' : 'left';
+      const log = logOf(p.id).slice();
+      if (outcome !== 'left' && (!s.last_fight || s.groups.some((g) => g.alive)))
+        log.push({ key: 'end', text: t(outcome === 'won' ? 'errands.sk.log.last_won' : 'errands.sk.log.last_lost'), tone: outcome === 'won' ? 'good' : 'bad' });
+      ended = { name: on?.name ?? lastName.current, sweep: lastSweep.current !== undefined, outcome, log };
+      setAuto(false);
+      logs.delete(p.id);
+      prev.current = null;
+      bump((n) => n + 1);
+    }
+  });
+  const lastName = useRef('');
+  const lastId = useRef('');
+  const lastSweep = useRef<number | undefined>(undefined);
+  if (on) {
+    lastName.current = on.name;
+    lastId.current = on.id;
+    lastSweep.current = on.sweep;
+  }
+  // 一格一格往前走；走到开打的那一格停一下，再换成打完的局面。
+  useEffect(() => {
+    if (!walking) return;
+    const last = walking.k >= walking.path.length - 1;
+    const atFight = walking.fightAt === walking.k;
+    const wait = atFight && !walking.clash ? STEP_MS : atFight ? 600 : STEP_MS;
+    const id = window.setTimeout(() => {
+      if (atFight && !walking.clash) setWalking({ ...walking, clash: true });
+      else if (last) setWalking(null);
+      else setWalking({ ...walking, k: walking.k + 1 });
+    }, wait);
+    return () => window.clearTimeout(id);
+  }, [walking]);
+  // 自动打完：和玩家自己点一样一步一步来，先给伤重的人喝血瓶，再走向最近的一组，走完一趟再走下一趟。
+  useEffect(() => {
+    if (!auto || walking || !live || !on || looking || view.phase !== 'active') return;
+    const id = window.setTimeout(() => {
+      const heal = game.balance.potion_heal;
+      if (live.at === null) return go(live.entrances[0]!.cell);
+      if (live.potions > 0) {
+        const who = live.party.filter((p) => !p.down && (p.max - p.hp) * 2 >= heal).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
+        if (who) return void run({ cmd: 'mission_heal', op: who.id });
+      }
+      const next = live.groups.filter((g) => g.alive && g.approach).sort((a, b) => a.approach!.steps - b.approach!.steps)[0];
+      if (!next) return setAuto(false);
+      go(next.approach!.cell);
+    }, 250);
+    return () => window.clearTimeout(id);
+  });
+  // 走的时候画走之前的局面（打完以后、或者这一趟已经结束了，才换）。
+  const sk = walking && !(walking.clash && live) ? walking.sk : live;
+  if (!on || !sk || view.phase !== 'active' || looking) {
+    if (ended && !looking && view.phase === 'active' && !on?.skirmish) return <EndCard e={ended} onClose={() => ((ended = null), bump((n) => n + 1))} />;
+    return null;
+  }
+  const busy = walking !== null;
+  const at = walking ? walking.path[walking.k]! : sk.at;
+  const entered = at !== null;
   const alive = sk.groups.filter((g) => g.alive);
   const dist = (a: number, b: number) => Math.abs((a % sk.w) - (b % sk.w)) + Math.abs(Math.floor(a / sk.w) - Math.floor(b / sk.w));
   const watched = (c: number) => alive.some((g) => dist(c, g.cell) <= g.alert);
-  const target = new Set(alive.flatMap((g) => (g.approach ? [g.approach.cell] : [])));
+  const groupAt = (c: number) => sk.groups.findIndex((g) => g.alive && g.cell === c);
+  // 路线预演：点的格子，或点中那一组的“挨着它”的格子。
+  const goal = busy || !sel ? null : sel.kind === 'cell' ? sel.cell : sel.kind === 'group' ? (sk.groups[sel.k]?.approach?.cell ?? null) : null;
+  const pv = goal !== null && entered ? game.previewWalk(goal) : null;
+  const route = pv && pv.ok && goal !== null ? { path: pv.path, stop: pv.fight_at, goal } : null;
+  const stopGroup = route && route.stop !== undefined ? sk.groups.findIndex((g) => g.alive && dist(g.cell, route.path[route.stop!]!) <= Math.max(1, g.alert)) : -1;
+
+  /** 下走路的命令，再按预演一格一格画过去（旧的 WebAssembly 没有预演、或者减少动画时直接跳）。 */
+  const go = (cell: number) => {
+    if (busy || !live) return;
+    const entrance = live.at === null ? live.entrances.findIndex((e) => e.cell === cell) : -1;
+    if (live.at === null && entrance < 0) return;
+    const p = live.at === null ? null : game.previewWalk(cell);
+    setSel(null);
+    setSheet(null);
+    if (!run(entrance >= 0 ? { cmd: 'mission_enter', entrance } : { cmd: 'mission_walk', cell })) return;
+    if (p && p.ok && p.path.length && !reducedMotion()) setWalking({ sk: live, path: p.path, k: 0, fightAt: p.fight_at, clash: false });
+  };
   const click = (c: number) => {
+    setSheet(null);
     if (!entered) {
       const k = sk.entrances.findIndex((e) => e.cell === c);
-      if (k >= 0) run({ cmd: 'mission_enter', entrance: k });
-      return;
+      if (k < 0) return;
+      if (sel?.kind === 'door' && sel.k === k) return go(c);
+      return setSel({ kind: 'door', k });
     }
-    const g = alive.find((x) => x.cell === c);
-    const to = g ? g.approach?.cell : c;
-    if (to !== undefined && to !== sk.at && sk.ground[to] !== 'wall') run({ cmd: 'mission_walk', cell: to });
+    const g = groupAt(c);
+    if (g >= 0) {
+      if (sel?.kind === 'group' && sel.k === g && sk.groups[g]!.approach) return go(sk.groups[g]!.approach!.cell);
+      return setSel({ kind: 'group', k: g });
+    }
+    if (c === at) return setSel(null);
+    if (sel?.kind === 'cell' && sel.cell === c && sk.ground[c] !== 'wall') return go(c);
+    setSel({ kind: 'cell', cell: c });
   };
-  return (
-    <div className="skirmish-screen" role="dialog" aria-modal="true" aria-label={on.name}>
-      <div className="skirmish-head row" style={{ gap: 8 }}>
-        <div className="grow stack" style={{ gap: 2 }}>
-          <strong>{on.name}</strong>
-          <span className="small muted">{t('errands.map.steps', { steps: sk.steps })}</span>
-        </div>
-        <button className="btn small" onClick={() => setLookingHome(true)}>
-          {t('errands.map.home')}
-        </button>
-        <button className="btn small" onClick={() => run({ cmd: 'mission_leave' }, t(on.sweep !== undefined ? 'errands.map.left_sweep' : 'errands.map.left'))}>
-          {t('errands.map.leave')}
-        </button>
-      </div>
-      <div className="skirmish-body stack" style={{ gap: 10 }}>
-        <span className="small">{entered ? t('errands.map.hint_walk') : t('errands.map.hint_enter')}</span>
-        <SkirmishBoard sk={sk} onCell={click} watched={watched} target={target} canTap={(c) => (!entered ? sk.ground[c] === 'entrance' : sk.ground[c] !== 'wall' && c !== sk.at)} />
-        {sk.last_fight ? (
-          <span className="small muted">
-            {t(sk.last_fight.won ? 'errands.map.fight_won' : 'errands.map.fight_lost', { at: sk.last_fight.label, n: sk.last_fight.groups })}
-          </span>
-        ) : null}
-        {entered ? (
-          <div className="stack" style={{ gap: 6 }}>
-            {sk.groups.map((g, k) =>
-              g.alive ? (
-                <div key={k} className="row wrap small" style={{ gap: 4 }}>
-                  <span className="chip">{t('errands.map.group', { n: k + 1 })}</span>
-                  {g.foes.map((r, i) => (
-                    <RefChip key={i} r={r} compact />
-                  ))}
-                  <span className="grow" />
-                  {g.approach ? (
-                    <button className="btn small" onClick={() => run({ cmd: 'mission_walk', cell: g.approach!.cell })}>
-                      {t('errands.map.toward', { steps: g.approach.steps })}
-                    </button>
-                  ) : (
-                    <span className="faint">{t('errands.map.no_way')}</span>
-                  )}
-                </div>
-              ) : null,
-            )}
-          </div>
-        ) : (
-          <div className="row wrap" style={{ gap: 6 }}>
-            {sk.entrances.map((e, k) => (
-              <button key={k} className="btn small" onClick={() => run({ cmd: 'mission_enter', entrance: k })}>
-                {t('errands.map.enter', { at: e.label })}
-              </button>
+  const leave = () => {
+    setSheet(null);
+    run({ cmd: 'mission_leave' });
+  };
+  const nav = (s: Sheet) => {
+    setSel(null);
+    setItem(null);
+    setSheet(sheet === s ? null : s);
+  };
+  const lines = logOf(on.id + (on.sweep ?? ''));
+
+  let card: React.ReactNode;
+  if (auto) {
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        {lines.length ? (
+          <div className="sk-log" aria-live="polite">
+            {lines.slice(-3).map((l) => (
+              <div key={l.key} className={l.tone ?? ''}>
+                {l.text}
+              </div>
             ))}
           </div>
-        )}
-        <div className="row wrap" style={{ gap: 8 }}>
-          {sk.party.map((p, i) => (
-            <div key={i} className="row" style={{ gap: 6, minWidth: 150 }}>
-              <ClassPortrait cls={p.class} size={48} out />
-              <div className="stack grow" style={{ gap: 2 }}>
-                <span className="small">{p.name}</span>
-                <span className={'bar ' + (p.down ? 'bad' : p.hp * 2 < p.max ? 'warn' : 'good')}>
-                  <i style={{ width: `${p.max ? Math.round((p.hp * 100) / p.max) : 0}%` }} />
-                </span>
-                <span className="small faint">{p.down ? t('errands.map.down') : t('errands.map.hp', { hp: p.hp, max: p.max })}</span>
-              </div>
-              {!p.down && p.hp < p.max && sk.potions > 0 ? (
-                <button className="btn small" onClick={() => run({ cmd: 'mission_heal', op: p.id })}>
-                  {t('errands.potion.drink', { hp: game.balance.potion_heal })}
-                </button>
-              ) : null}
-            </div>
+        ) : null}
+        <div className="row" style={{ gap: 8 }}>
+          <span className="small grow">{t('errands.sk.auto_on')}</span>
+          <button className="btn small" onClick={() => setAuto(false)}>
+            {t('errands.sk.auto_stop')}
+          </button>
+        </div>
+      </div>
+    );
+  } else if (busy) {
+    card = <span className="small muted">{t('errands.sk.walking')}</span>;
+  } else if (sheet === 'party') {
+    card = <PartySheet sk={sk} onClose={() => setSheet(null)} />;
+  } else if (sheet === 'bag') {
+    card = <BagSheet sk={sk} item={item} setItem={setItem} onClose={() => setSheet(null)} />;
+  } else if (sheet === 'leave') {
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="small">{t(on.sweep !== undefined ? 'errands.sk.leave_q_sweep' : 'errands.sk.leave_q')}</span>
+        <div className="sk-btns">
+          <button className="btn primary" onClick={leave}>
+            {t('errands.map.leave')}
+          </button>
+          <button className="btn" onClick={() => setSheet(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
+      </div>
+    );
+  } else if (sel?.kind === 'door') {
+    const e = sk.entrances[sel.k]!;
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="small">{t('errands.sk.door', { at: e.label })}</span>
+        <div className="sk-btns">
+          <button className="btn primary" onClick={() => go(e.cell)}>
+            {t('errands.sk.enter')}
+          </button>
+          <button className="btn" onClick={() => setSel(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
+        <span className="small faint">{t('errands.sk.again')}</span>
+      </div>
+    );
+  } else if (sel?.kind === 'group') {
+    const g = sk.groups[sel.k]!;
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        <div className="row wrap small" style={{ gap: 4, alignItems: 'center' }}>
+          <span className="chip">{t('errands.map.group', { n: sel.k + 1 })}</span>
+          {g.foes.map((r, i) => (
+            <RefChip key={i} r={r} compact />
           ))}
         </div>
-        <span className="small muted">{tn('errands.potion.left', { n: sk.potions, potion: <RefChip r={resRef(resWith('potion'))} compact /> })}</span>
+        <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
+        <div className="sk-btns">
+          {g.approach ? (
+            <button className="btn primary" onClick={() => go(g.approach!.cell)}>
+              {t('errands.sk.toward', { n: g.approach.steps })}
+            </button>
+          ) : (
+            <span className="small faint">{t('errands.map.no_way')}</span>
+          )}
+          <button className="btn" onClick={() => setSel(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
       </div>
-      <div className="skirmish-foot">
-        <button className="btn primary" onClick={() => run({ cmd: 'mission_fight' })}>
-          {t('errands.map.auto')}
+    );
+  } else if (sel?.kind === 'cell') {
+    const to = cellLabel(sk, sel.cell);
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        {route ? (
+          <span className="small">
+            {route.stop !== undefined
+              ? t('errands.sk.walk_stop', { n: route.stop + 1, at: cellLabel(sk, route.path[route.stop]!), group: stopGroup >= 0 ? t('errands.map.group', { n: stopGroup + 1 }) : t('errands.sk.foe') })
+              : t('errands.sk.walk', { n: route.path.length, at: to })}
+          </span>
+        ) : (
+          <span className="small">{sk.ground[sel.cell] === 'wall' ? t('errands.sk.wall', { at: to }) : t('errands.sk.no_way', { at: to })}</span>
+        )}
+        <div className="sk-btns">
+          {route ? (
+            <button className="btn primary" onClick={() => go(sel.cell)}>
+              {t('errands.sk.go')}
+            </button>
+          ) : null}
+          <button className="btn" onClick={() => setSel(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
+        {route ? <span className="small faint">{t('errands.sk.again')}</span> : null}
+      </div>
+    );
+  } else {
+    const shown = lines.slice(-3);
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        {shown.length ? (
+          <div className="sk-log" aria-live="polite">
+            {shown.map((l) => (
+              <div key={l.key} className={l.tone ?? ''}>
+                {l.text}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <span className="small">{entered ? t('errands.sk.idle') : t('errands.sk.idle_enter')}</span>
+        {entered ? (
+          <button className="btn small sk-auto" onClick={() => setAuto(true)}>
+            {t('errands.map.auto')}
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+  const keys: { id: Exclude<Sheet, null> | 'map'; icon: string; name: string }[] = [
+    { id: 'map', icon: 'map', name: t('errands.sk.nav.map') },
+    { id: 'party', icon: 'squad', name: t('errands.sk.nav.party') },
+    { id: 'bag', icon: 'equip', name: t('errands.sk.nav.bag') },
+    { id: 'leave', icon: 'route', name: t('errands.map.leave') },
+  ];
+  const down = sk.party.filter((p) => p.down).length;
+  return (
+    <div className="skirmish-screen stage" role="dialog" aria-modal="true" aria-label={on.name}>
+      <SkirmishBoard
+        sk={sk}
+        at={at}
+        onCell={click}
+        watched={watched}
+        target={new Set()}
+        selected={walking?.clash ? (walking.path[walking.k] ?? null) : sel?.kind === 'group' ? sk.groups[sel.k]!.cell : sel?.kind === 'door' ? sk.entrances[sel.k]!.cell : null}
+        canTap={(c) => !busy && (!entered ? sk.ground[c] === 'entrance' : true)}
+        route={route}
+      />
+      <div className="pills">
+        <div className="pill grow stack sk-title" style={{ gap: 0, alignItems: 'flex-start', justifyContent: 'center' }}>
+          <strong className="ellipsis">{on.name}</strong>
+          <span className="small muted">{t('errands.map.steps', { steps: sk.steps })}</span>
+        </div>
+        <button className="pill" onClick={() => setLookingHome(true)}>
+          {t('errands.map.home')}
+        </button>
+      </div>
+      <div className="dock">
+        <div className="dock-play sk-dock">{card}</div>
+        <nav className="navkeys" aria-label={t('errands.map.board')} data-lane="c">
+          {keys.map((k) => {
+            const onKey = k.id === 'map' ? sheet === null : sheet === k.id;
+            return (
+              <button
+                key={k.id}
+                className={'nav-key ' + (onKey ? 'p9-seal' : 'p9-bone')}
+                aria-selected={onKey}
+                disabled={busy || auto}
+                onClick={() => (k.id === 'map' ? nav(null) : nav(k.id))}
+              >
+                <Icon id={k.icon} size={16} />
+                <span className="nav-name">{k.name}</span>
+                {k.id === 'party' ? <span className="nav-bars sk-bars">{sk.party.map((p) => <i key={p.id} className={p.down ? 'bad' : p.hp * 2 < p.max ? 'warn' : 'good'} style={{ width: `${p.max ? Math.round((p.hp * 100) / p.max) : 0}%` }} />)}</span> : null}
+                {k.id === 'bag' && sk.potions > 0 ? <span className="badge sk-n">{sk.potions}</span> : null}
+                {k.id === 'party' && down > 0 ? <span className="badge">!</span> : null}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+/** 一个队员一行：头像、名字、血条；`pick` 时这一行是“给谁用”的一个选项（用不了的灰掉写原因）。 */
+function MemberRow({ p, after, why, onPick }: { p: SkirmishView['party'][number]; after?: number; why?: string; onPick?: () => void }) {
+  const pct = (v: number) => `${p.max ? Math.round((v * 100) / p.max) : 0}%`;
+  return (
+    <div className={'sk-member' + (why ? ' off' : '')}>
+      <ClassPortrait cls={p.class} size={48} out />
+      <div className="stack grow" style={{ gap: 2 }}>
+        <span className="small">{p.name}</span>
+        <span className={'bar sk-hp ' + (p.down ? 'bad' : p.hp * 2 < p.max ? 'warn' : 'good')}>
+          <i style={{ width: pct(p.hp) }} />
+          {after !== undefined ? <u style={{ left: pct(p.hp), width: pct(after - p.hp) }} /> : null}
+        </span>
+        <span className="small faint">
+          {why ?? (p.down ? t('errands.map.down') : t('errands.map.hp', { hp: p.hp, max: p.max }))}
+          {after !== undefined ? <span className="good">{t('errands.sk.after', { hp: after })}</span> : null}
+        </span>
+      </div>
+      {onPick ? (
+        <button className="btn small primary" onClick={onPick}>
+          {t('errands.sk.use_on')}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function PartySheet({ sk, onClose }: { sk: SkirmishView; onClose: () => void }) {
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row" style={{ gap: 8 }}>
+        <strong className="grow">{t('errands.sk.nav.party')}</strong>
+        <button className="btn small" onClick={onClose}>
+          {t('errands.map.close')}
+        </button>
+      </div>
+      {sk.party.map((p) => (
+        <MemberRow key={p.id} p={p} />
+      ))}
+    </div>
+  );
+}
+
+/** 限格背包：一样道具一格写着剩几个；点开一格看它做什么、按“使用”再选给谁（用不了的人灰掉写原因）。 */
+function BagSheet({ sk, item, setItem, onClose }: { sk: SkirmishView; item: number | null; setItem: (k: number | null) => void; onClose: () => void }) {
+  const { run, game } = useCtx();
+  const [using, setUsing] = useState(false);
+  const potion = resWith('potion');
+  const items = sk.potions > 0 ? [{ id: potion, n: sk.potions }] : [];
+  const it = item !== null ? items[item] : undefined;
+  const heal = game.balance.potion_heal;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row" style={{ gap: 8 }}>
+        <strong>{t('errands.sk.nav.bag')}</strong>
+        <span className="small muted grow">{t('errands.sk.bag_cap', { n: items.length, cap: BAG_SLOTS })}</span>
+        <button className="btn small" onClick={onClose}>
+          {t('errands.map.close')}
+        </button>
+      </div>
+      <div className="sk-items" role="toolbar" aria-label={t('errands.item.bar')}>
+        {Array.from({ length: Math.max(BAG_SLOTS, items.length) }, (_, k) => {
+          const x = items[k];
+          return x ? (
+            <button
+              key={k}
+              type="button"
+              className={'sk-slot' + (item === k ? ' on' : '')}
+              aria-expanded={item === k}
+              aria-label={t('errands.item.slot', { name: resName(x.id), n: x.n })}
+              title={resName(x.id)}
+              onClick={() => {
+                setUsing(false);
+                setItem(item === k ? null : k);
+              }}
+            >
+              <Icon id={resIcon(x.id)} size={28} />
+              <span className="sk-slot-name">{resName(x.id)}</span>
+              <span className="sk-slot-n">{x.n}</span>
+            </button>
+          ) : (
+            <span key={k} className="sk-slot empty" aria-hidden />
+          );
+        })}
+      </div>
+      {!items.length ? <span className="small faint">{t('errands.sk.bag_empty')}</span> : null}
+      {it ? (
+        <div className="sk-use stack" style={{ gap: 6 }}>
+          <span className="small">{tn('errands.sk.potion', { potion: <RefChip r={resRef(it.id)} compact />, n: it.n, hp: heal })}</span>
+          {!using ? (
+            <div className="sk-btns">
+              <button className="btn primary" onClick={() => setUsing(true)}>
+                {t('errands.sk.use')}
+              </button>
+            </div>
+          ) : (
+            <>
+              <span className="small muted">{t('errands.sk.pick')}</span>
+              {sk.party.map((p) => {
+                const why = p.down ? t('errands.sk.cant_down') : p.hp >= p.max ? t('errands.sk.full') : (p.max - p.hp) * 2 < heal ? t('errands.sk.little') : undefined;
+                return (
+                  <MemberRow
+                    key={p.id}
+                    p={p}
+                    why={why}
+                    after={why ? undefined : Math.min(p.max, p.hp + heal)}
+                    onPick={why ? undefined : () => run({ cmd: 'mission_heal', op: p.id }) && it.n <= 1 && setItem(null)}
+                  />
+                );
+              })}
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** 这一趟结束后的结果卡：做成没有、最后几行记录、人在哪。 */
+function EndCard({ e, onClose }: { e: Ended; onClose: () => void }) {
+  return (
+    <div className="skirmish-screen stage sk-end" role="dialog" aria-modal="true" aria-label={e.name}>
+      <div className="sk-end-card stack" style={{ gap: 10 }}>
+        <strong className={'sk-end-title ' + (e.outcome === 'won' ? 'good' : e.outcome === 'lost' ? 'bad' : '')}>{t(e.outcome === 'won' ? 'errands.sk.end_won' : e.outcome === 'lost' ? 'errands.sk.end_lost' : 'errands.sk.end_left', { name: e.name })}</strong>
+        {e.log.length ? (
+          <div className="sk-log">
+            {e.log.slice(-6).map((l) => (
+              <div key={l.key} className={l.tone ?? ''}>
+                {l.text}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <span className="small">{t(e.sweep ? 'errands.sk.end_squad' : 'errands.sk.end_mail')}</span>
+        <button className="btn primary" onClick={onClose}>
+          {t('errands.sk.end_ok')}
         </button>
       </div>
     </div>
