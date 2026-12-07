@@ -1629,6 +1629,13 @@ export interface SkirmishView {
   last_fight?: { label: string; step: number; groups: number; won: boolean };
 }
 
+/** 小地图走路预演（引擎 `WalkPreview`）：依次走进的格子，在第几格挨上敌人停下开打。 */
+export interface WalkPreview {
+  ok: boolean;
+  path: number[];
+  fight_at?: number;
+}
+
 /** 任务板上的一个任务（引擎 `MissionView`）。 */
 export interface MissionView {
   id: string;

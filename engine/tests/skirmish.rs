@@ -1,7 +1,7 @@
 //! 小地图战斗（#288 第 1、2 步，`data::skirmish`、`mech::skirmish`）：
 //!
 //! - 车轮战（大地图清剿）= 一进门就和所有组接上的那一仗 = 大地图路线上打这一格（同样几波）；
-//! - 逐步走和一口气算完结果一样；
+//! - 逐步走和一口气算完结果一样；走路预演（网页一格一格画）和真走的一样；
 //! - 接上哪几组、按什么先后；打完记伤、打掉的组不再挡路；
 //! - 走到一半存档再读，接着走结果不变；
 //! - 定义的自查。
@@ -214,6 +214,34 @@ fn leaping_matches_walking() {
             quiet += usize::from(walk::Leap::quiet(&w, &base, &path));
         }
         assert!(quiet > 10, "一口气算完的路要够多才算验证过（{quiet}）");
+    }
+}
+
+#[test]
+fn the_walk_preview_is_the_walk() {
+    for seed in [3, 5, 11] {
+        let s = game(seed);
+        let m = with_groups(&foes_of(&s));
+        let (tile, _) = wild(&s);
+        let mut base = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+        skirmish::enter_on(&s, &m, &mut base, 0).unwrap();
+        let mut fights = 0;
+        for target in m.grid().all() {
+            let Ok((path, stop)) = skirmish::preview_walk(&m, &base, target) else {
+                assert!(skirmish::path_to(&m, &base, target).is_err());
+                continue;
+            };
+            let mut sk = base.clone();
+            let n = skirmish::walk_to_on(&s, &m, &mut sk, target).unwrap();
+            assert_eq!(n, path.len(), "走的格数");
+            assert_eq!(sk.at, path.last().copied(), "停在预演的最后一格");
+            assert_eq!(sk.fights.len(), usize::from(stop.is_some()), "预演说打才打");
+            if let Some(k) = stop {
+                assert_eq!(k + 1, path.len(), "打完就停在那一格");
+                fights += 1;
+            }
+        }
+        assert!(fights > 0, "要有路上开打的情形才算验证过");
     }
 }
 

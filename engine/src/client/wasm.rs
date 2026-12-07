@@ -137,6 +137,11 @@ impl WasmEngine {
             .json(|e| e.preview_sortie(squad, &anchors, repeat))
     }
 
+    /// 小地图走路预演 (`Engine::preview_walk`), as JSON.
+    pub fn preview_walk(&self, cell: u16) -> String {
+        self.inner.json(|e| e.preview_walk(cell))
+    }
+
     /// 本局套路（`Engine::routine`），JSON。
     pub fn routine(&self) -> String {
         self.inner.json(|e| e.routine())

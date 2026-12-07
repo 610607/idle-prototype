@@ -2254,18 +2254,26 @@ button.row.clickable:hover { background: var(--panel-3); }
    涨了多少由数字一跳（.bump）、每分钟的速度（.rate）和飞进来的战利品（.fly 上写着 +N）交代。 */
 .res-pill .gain { display: none; }
 
-/* 任务的小地图（#288，Errands.tsx）：格子按行排，墙暗、地面浅，敌人警戒范围淡黄，可走的目标格描边。 */
-.skirmish-screen { position: fixed; inset: 0; z-index: var(--z-screen); background: var(--bg); display: flex; flex-direction: column; }
-.skirmish-head { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
-.skirmish-body { flex: 1; overflow-y: auto; padding: 12px 14px; width: 100%; max-width: 720px; margin: 0 auto; align-items: stretch; }
-.skirmish-body > .skirmish-board { align-self: center; }
-.skirmish-foot { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 1px solid var(--line-2); display: flex; justify-content: center; }
-.skirmish-foot > .btn { width: min(100%, 420px); }
-/* 斜视角棋盘（SkirmishBoard.tsx）：一个地图像素按整数倍放大，画在暗色地面上；高度让出头尾和下面的按钮 */
-.skirmish-board {
-  display: block; width: 100%; max-height: calc(100dvh - 380px); min-height: 180px; background: var(--map-bg); border: 1px solid var(--line);
-  image-rendering: pixelated; cursor: pointer; touch-action: manipulation;
+/* 任务的小地图（#288，Skirmish.tsx）：整屏盖住家，和大地图同一个地图画面（.stage：地图在底层能拖能缩，
+   顶上浮着条、底下浮着栏）。墙暗、地面浅，敌人警戒范围淡黄，点中的敌人要走去的格子描边。 */
+.skirmish-screen { position: fixed; inset: 0; z-index: var(--z-screen); border-right: 0; }
+.skirmish-screen .pill:disabled { opacity: 0.5; }
+.sk-title { min-width: 0; padding-top: 2px; padding-bottom: 2px; }
+.sk-dock { padding: 8px; background: var(--stone-panel); border: 1px solid var(--line); }
+.sk-dock > .btn.primary { align-self: stretch; }
+.skirmish-board { image-rendering: pixelated; }
+/* 道具栏：一样道具一格，右下角写剩几个；点开的那格描亮，下面一行选给谁用 */
+.sk-items { display: flex; gap: 6px; }
+.sk-slot {
+  position: relative; width: 48px; height: 48px; flex: none; display: grid; place-items: center;
+  background: var(--panel-2); border: 1px solid var(--line-2); color: var(--ink);
 }
+button.sk-slot { cursor: pointer; }
+.sk-slot.empty { background: var(--sunk); border-style: dashed; border-color: var(--line); }
+.sk-slot.on { border-color: var(--hazard); box-shadow: inset 0 0 0 1px var(--hazard); }
+.sk-slot:disabled { opacity: 0.5; }
+.sk-slot-n { position: absolute; right: 3px; bottom: 1px; font: 700 12px var(--font-num); color: var(--ink); text-shadow: 0 0 2px var(--hard), 0 0 2px var(--hard), 0 0 1px var(--hard); }
+.sk-use { padding: 6px 8px; border: 1px solid var(--line); background: var(--panel); }
 .sk-badge { font: 700 10px var(--font-num); fill: var(--ink); paint-order: stroke; stroke: var(--hard); stroke-width: 2px; pointer-events: none; }
 
 /* 招募页（#342）：每名候选一行，招募键一直在右边，点这一行原地展开详情 */

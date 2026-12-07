@@ -283,6 +283,18 @@ fn is_zero_u32(n: &u32) -> bool {
 /// 整圈连算的类型在机制层（`mech/preview.rs`），这里留原来的路径。
 pub use crate::mech::preview::{Lap, LapsPreview, Verdict};
 
+/// 小地图走路预演（`Engine::preview_walk`）：点了 `cell` 以后小队一格一格走过哪几格，在哪一格
+/// 挨上敌人停下开打。走不过去时 `ok` 是 false、`path` 是空的。
+#[derive(Serialize)]
+pub struct WalkPreview {
+    pub ok: bool,
+    /// 依次走进的格子（不含出发那一格）；没进门时是那个入口一格。
+    pub path: Vec<u16>,
+    /// 在 `path` 的第几格停下开打；一路没碰上敌人时没有。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fight_at: Option<usize>,
+}
+
 /// 出击预演 (`Engine::preview_sortie`): what `Command::Sortie` with these anchors would do now.
 #[derive(Serialize)]
 pub struct SortiePreview {
@@ -933,6 +945,40 @@ impl Engine {
     pub fn trip_battle(&self, squad: u32, tile: u16) -> Option<BattleReport> {
         let _here = self.state.here();
         crate::mech::routes::replay(&self.state, squad, tile)
+    }
+
+    /// 小地图走路预演：现在下 `mission_walk { cell }`（还没进门时是从 `cell` 这个入口进门）会走过
+    /// 哪几格、在哪停下开打。不改局面。
+    pub fn preview_walk(&self, cell: u16) -> WalkPreview {
+        use crate::mech::skirmish;
+        let none = WalkPreview {
+            ok: false,
+            path: vec![],
+            fight_at: None,
+        };
+        let Some(sk) = crate::mech::missions::skirmish(&self.state) else {
+            return none;
+        };
+        let Some(map) = sk.def() else { return none };
+        if sk.at.is_none() {
+            if !map.entrances().contains(&cell) {
+                return none;
+            }
+            let fight = !skirmish::engaged(map, &sk.alive, cell).is_empty();
+            return WalkPreview {
+                ok: true,
+                path: vec![cell],
+                fight_at: fight.then_some(0),
+            };
+        }
+        match skirmish::preview_walk(map, sk, cell) {
+            Ok((path, fight_at)) => WalkPreview {
+                ok: true,
+                path,
+                fight_at,
+            },
+            Err(_) => none,
+        }
     }
 
     /// 出击预演: what `Command::Sortie { squad, anchors, repeat }` would do if given now: the
