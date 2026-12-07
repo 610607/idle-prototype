@@ -250,7 +250,7 @@ pub fn place_yield(state: &GameState, tile: u16) -> Resources {
 }
 
 /// 能反复进的地点上次离开时冻结下来的样子（`Cycle::asleep`）：打掉的组还没了，只是睡下以后每过
-/// `respawn_secs`（图内时间，跟着墙钟走）按先后回来一组（睡着期间错过几次，`dormant::missed`），
+/// `respawn_secs`（图内时间，跟着墙钟走）按先后回来一组（睡着期间错过几次，`sched::missed`），
 /// 最多回满。
 pub fn thawed(state: &GameState, tile: u16, map: &SkirmishDef) -> Vec<bool> {
     let fresh = vec![true; map.groups.len()];
@@ -264,7 +264,7 @@ pub fn thawed(state: &GameState, tile: u16, map: &SkirmishDef) -> Vec<bool> {
     let now = state.time - state.cycle.paused_secs;
     let every = map.respawn_secs;
     let mut back = if every > 0 {
-        crate::rules::dormant::missed(nap.since + every, every, now).0 as usize
+        crate::rules::sched::missed(nap.since + every, every, now).0 as usize
     } else {
         0
     };

@@ -21,12 +21,11 @@ use idle_engine::kernel::cols::{Col, Row};
 use idle_engine::kernel::geom::Grid;
 use idle_engine::kernel::rng::Rng;
 use idle_engine::rules::agenda::{self, Agenda, Commit, Urgent};
-use idle_engine::rules::dormant::{self, Dormant};
+use idle_engine::rules::dormant::Dormant;
 use idle_engine::rules::lore::Lore;
 use idle_engine::rules::react::scene;
+use idle_engine::rules::sched::{self, Schedule};
 use idle_engine::rules::space::zones::Zones;
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
 use std::time::{Duration, Instant};
 
 const SIDE: i32 = 8;
@@ -85,8 +84,7 @@ struct World {
     lore: Lore<u32>,
     zones: Zones,
     agenda: Agenda<Act, u32>,
-    heap: BinaryHeap<Reverse<(i64, u64, Job)>>,
-    seq: u64,
+    sched: Schedule<Job>,
     rng: Rng,
     /// 每个街区第几件事（事实的编号 = 街区 × 1000 + 第几件）。
     incidents: Vec<u32>,
@@ -120,8 +118,7 @@ impl World {
             lore: Lore::new(16),
             zones: Zones::new(grid, SIDE),
             agenda: Agenda::default(),
-            heap: BinaryHeap::new(),
-            seq: 0,
+            sched: Schedule::default(),
             rng: Rng::new(seed),
             incidents: vec![0; districts as usize],
             wakes: 0,
@@ -174,16 +171,11 @@ impl World {
         if self.dorm.is_asleep(d) || self.rows(d).any(|r| self.agenda.of(r).is_some()) {
             return false;
         }
-        let mut next = None;
-        let mut rest = Vec::with_capacity(self.heap.len());
-        for Reverse((at, seq, job)) in std::mem::take(&mut self.heap).into_vec() {
-            if job == Job::Incident(d) {
-                next = Some((at, seq));
-            } else {
-                rest.push(Reverse((at, seq, job)));
-            }
-        }
-        self.heap = BinaryHeap::from(rest);
+        let next = self
+            .sched
+            .take(|&j| j == Job::Incident(d))
+            .first()
+            .map(|&(at, seq, _)| (at, seq));
         let rows: Vec<Row> = self.rows(d).collect();
         let cells = rows.iter().map(|&r| self.zones.at(r)).collect();
         for r in rows {
@@ -204,9 +196,9 @@ impl World {
             self.zones.put(r, c);
         }
         if let Some((at, seq)) = nap.summary.next {
-            let (n, next) = dormant::missed(at, EVERY, t);
+            let (n, next) = sched::missed(at, EVERY, t);
             if n == 0 {
-                self.heap.push(Reverse((at, seq, Job::Incident(d))));
+                self.sched.put_back(at, seq, Job::Incident(d));
             } else {
                 self.incidents[d as usize] += n as u32;
                 let fact = d * 1000 + self.incidents[d as usize] % 1000;
@@ -218,8 +210,7 @@ impl World {
     }
 
     fn at(&mut self, t: i64, j: Job) {
-        self.seq += 1;
-        self.heap.push(Reverse((t, self.seq, j)));
+        self.sched.at(t, j);
     }
 
     /// 被叫醒：挑事，换了承诺就排下一步。
@@ -263,13 +254,9 @@ impl World {
     fn run(&mut self, until: i64) {
         loop {
             let t0 = Instant::now();
-            let Some(&Reverse((t, _, job))) = self.heap.peek() else {
+            let Some((t, job)) = self.sched.pop_until(until) else {
                 break;
             };
-            if t > until {
-                break;
-            }
-            self.heap.pop();
             self.spent.clock += t0.elapsed();
             match job {
                 Job::Incident(d) => self.incident(t, d),
@@ -355,11 +342,9 @@ fn a_world_with_no_input_goes_quiet() {
     // 拿掉它们以后，有限步之内日程表空了，手上没有人有事。
     let mut w = World::new(12, 4, 3);
     w.run(86_400);
-    w.heap
-        .retain(|Reverse((_, _, j))| !matches!(j, Job::Incident(_)));
+    w.sched.retain(|j| !matches!(j, Job::Incident(_)));
     let mut steps = 0;
-    while !w.heap.is_empty() {
-        let next = w.heap.peek().unwrap().0 .0;
+    while let Some(next) = w.sched.next() {
         w.run(next);
         steps += 1;
         assert!(steps < 10_000, "still busy after {steps} rounds");
@@ -373,10 +358,13 @@ fn a_world_with_no_input_goes_quiet() {
 
 /// 比较两个世界用：日程表按时刻、序号排好。
 fn snapshot(w: &World) -> impl PartialEq + std::fmt::Debug {
-    let mut heap: Vec<_> = w.heap.iter().map(|Reverse(x)| *x).collect();
-    heap.sort();
     (
-        (w.wakes, w.seq, w.incidents.clone(), heap),
+        (
+            w.wakes,
+            w.sched.issued(),
+            w.incidents.clone(),
+            w.sched.entries(),
+        ),
         (
             w.zones.clone(),
             w.lore.clone(),
@@ -438,10 +426,11 @@ fn a_sleeping_district_catches_up_by_its_summary() {
     let last = 2 * 1000 + napper.incidents[2] % 1000;
     assert!(napper.lore.knows(napper.guard(2), last).is_some());
     let next = |w: &World| {
-        w.heap
-            .iter()
-            .find(|Reverse((_, _, j))| *j == Job::Incident(2))
-            .map(|Reverse((at, _, _))| *at)
+        w.sched
+            .entries()
+            .into_iter()
+            .find(|e| e.2 == Job::Incident(2))
+            .map(|e| e.0)
     };
     assert_eq!(next(&napper), next(&awake));
     // 睡着的那几个钟头里，这个街区没人醒过：醒着的世界叫醒的人更多。
@@ -455,7 +444,7 @@ fn the_same_seed_plays_the_same() {
         w.run(6 * 3600);
         (
             w.wakes,
-            w.seq,
+            w.sched.issued(),
             w.zones.clone(),
             w.lore.clone(),
             w.agenda.clone(),

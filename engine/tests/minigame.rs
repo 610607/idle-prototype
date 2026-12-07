@@ -14,7 +14,7 @@
 //! 随机（`kernel::rng`，收成）、实体表和容器（`kernel::entity`，菜地是三个槽、院子是一袋；能不能
 //! 放走 `rules::place`）、事件总线（`rules::bus`：订阅表、按顺序分发、事件计数）、条件式
 //! （`data::grammar::cond` + `rules::cond`）、量、动词（`rules::verb`）、定时句式
-//! （`rules::timed`）。本地化层只在存档读不了时给报错的文字（`kernel::save` 用它）。
+//! （`rules::sched`）。本地化层只在存档读不了时给报错的文字（`kernel::save` 用它）。
 
 use idle_engine::data::grammar::{
     Condition, Counted, Event, Footprint, Hears, Kind, Overlap, Reading, Touches, Verb, VerbSpec,
@@ -26,7 +26,7 @@ use idle_engine::kernel::rng::Rng;
 use idle_engine::kernel::save::{self, Saved};
 use idle_engine::rules::bus::{self, Counts, Hall, Subs};
 use idle_engine::rules::cond::{self, World};
-use idle_engine::rules::{place, timed, verb};
+use idle_engine::rules::{place, sched, verb};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
@@ -407,7 +407,7 @@ impl FarmState {
     /// 地上放着的定义（规则层按定义找“每隔多久”）。
     fn placed_defs(&self) -> Vec<&'static str> {
         let ids: Vec<String> = content().defs.iter().map(|d| d.id.clone()).collect();
-        timed::placed(&self.things, &ids)
+        place::placed(&self.things, &ids)
             .map(|id| content().defs[def(id)].id.as_str())
             .collect()
     }
@@ -436,7 +436,7 @@ impl FarmState {
             |_| true,
             |_, r: &'static Rule| {
                 let on_time = match r.when {
-                    When::Every { every } => timed::due(every, ev.n),
+                    When::Every { every } => sched::due(every, ev.n),
                     When::On(_) => true,
                 };
                 on_time && cond::holds(&*self, &r.cond)
@@ -580,10 +580,10 @@ impl Timeline for FarmState {
     fn begin(&mut self) {}
     fn frame(&self) {}
     fn next_event(&self, _: &()) -> i64 {
-        timed::next_after(self.periods().into_iter(), self.time).unwrap_or(i64::MAX)
+        sched::next_after(self.periods().into_iter(), self.time).unwrap_or(i64::MAX)
     }
     fn due(&self, _: &(), t: i64) -> bool {
-        self.periods().into_iter().any(|p| timed::due(p, t))
+        self.periods().into_iter().any(|p| sched::due(p, t))
     }
     fn instant(&mut self, _: &(), t: i64) {
         self.emit(Event::new(Happened::Clock).n(t));

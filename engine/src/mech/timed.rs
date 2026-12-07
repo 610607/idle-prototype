@@ -7,7 +7,7 @@
 //! (`sim.rs`) asks [`next_after`] when the nearest such instant is and sends the clock event
 //! (`data::event::EventKind::Clock`) at every instant; the event bus (`mech/bus.rs`) finds the
 //! sentences due and hands each to [`apply`]. The grid arithmetic and "which definitions are on
-//! the map" are the rules layer's (`rules::timed`); what such a sentence does is this game's.
+//! the map" are the rules layer's (`rules::sched`); what such a sentence does is this game's.
 //!
 //! What such a sentence can do on the map so far: change the places of two entities (`swap`).
 
@@ -42,7 +42,7 @@ pub fn next_after(cy: &Cycle, t: i64) -> Option<i64> {
         return None;
     }
     let periods = crate::mech::bus::on_clock(cy).map(|(_, secs, _)| secs);
-    crate::rules::timed::next_after(periods, t - cy.paused_secs).map(|at| at + cy.paused_secs)
+    crate::rules::sched::next_after(periods, t - cy.paused_secs).map(|at| at + cy.paused_secs)
 }
 
 /// Carry out one timed sentence that the clock event reached (`mech::bus::emit`).
