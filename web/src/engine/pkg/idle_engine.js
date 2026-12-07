@@ -285,6 +285,23 @@ export class WasmEngine {
         }
     }
     /**
+     * 小地图走路预演 (`Engine::preview_walk`), as JSON.
+     * @param {number} cell
+     * @returns {string}
+     */
+    preview_walk(cell) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_preview_walk(this.__wbg_ptr, cell);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * @param {number} id
      * @returns {string}
      */

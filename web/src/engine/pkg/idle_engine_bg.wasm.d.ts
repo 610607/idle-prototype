@@ -18,6 +18,7 @@ export const wasmengine_new_map: (a: number, b: number, c: number, d: number, e:
 export const wasmengine_parse_command: (a: number, b: number) => number;
 export const wasmengine_preview_sortie: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
+export const wasmengine_preview_walk: (a: number, b: number) => [number, number];
 export const wasmengine_report: (a: number, b: number) => [number, number];
 export const wasmengine_report_diagnosis: (a: number, b: number) => [number, number];
 export const wasmengine_research_impact: (a: number) => [number, number];

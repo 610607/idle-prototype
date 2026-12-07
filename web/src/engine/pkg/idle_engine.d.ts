@@ -48,6 +48,10 @@ export class WasmEngine {
      * `op`: -1 = current setup, 0 = nobody, otherwise an operative id.
      */
     preview_surge(tile: number, op: number): string;
+    /**
+     * 小地图走路预演 (`Engine::preview_walk`), as JSON.
+     */
+    preview_walk(cell: number): string;
     report(id: number): string;
     /**
      * The diagnosis behind report `id`, kept with its event after the replay is gone.
@@ -115,6 +119,7 @@ export interface InitOutput {
     readonly wasmengine_parse_command: (a: number, b: number) => number;
     readonly wasmengine_preview_sortie: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly wasmengine_preview_surge: (a: number, b: number, c: number) => [number, number];
+    readonly wasmengine_preview_walk: (a: number, b: number) => [number, number];
     readonly wasmengine_report: (a: number, b: number) => [number, number];
     readonly wasmengine_report_diagnosis: (a: number, b: number) => [number, number];
     readonly wasmengine_research_impact: (a: number) => [number, number];
