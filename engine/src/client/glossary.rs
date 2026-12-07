@@ -1564,6 +1564,15 @@ fn more_terms(state: &GameState) -> Vec<Term> {
     };
     let mut ids: Vec<(RefKind, String)> = Vec::new();
     ids.extend(cy.operatives().map(|o| (RefKind::Op, o.id.0.to_string())));
+    // 出门做任务、放在一边的人也有名片（小地图上点队员看详情）。
+    if let Some(e) = cy.errand.as_ref() {
+        ids.extend(
+            cy.aside(e.holds, &e.party)
+                .0
+                .into_iter()
+                .map(|o| (RefKind::Op, o.id.0.to_string())),
+        );
+    }
     ids.extend(
         cy.candidates()
             .map(|x| (RefKind::Candidate, x.id.to_string())),
