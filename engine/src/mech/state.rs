@@ -1098,6 +1098,16 @@ pub struct Fight {
     pub outcome: crate::mech::battle::report::Outcome,
 }
 
+/// 两组敌人互打的一仗（不同家的组挨上，`mech::skirmish`）：第几步、`at` 那一组当“我方”、
+/// `with` 那一组当敌人，谁赢了留下（带着伤），输的那组没了。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Brawl {
+    pub step: u32,
+    pub at: u16,
+    pub with: u16,
+    pub winner: u16,
+}
+
 /// 一队在一张小地图里的局面（#288，`mech::skirmish`）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Skirmish {
@@ -1129,6 +1139,16 @@ pub struct Skirmish {
     /// 巡逻的组下一个要去的点（`route` 的下标，`route.len()` 是回起点）。空的时候都是 0。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub leg: Vec<u8>,
+    /// 每组每个敌人掉了多少生命（和别家互打留下的伤），按 `groups` 和 `foes` 的先后；掉满了的
+    /// 那个没了。空的时候都没伤。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub foe_hurt: Vec<Vec<i32>>,
+    /// 每组听见哪一格打起来了（声响），正朝那一格走；空的时候谁也没听见。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heard: Vec<Option<u16>>,
+    /// 敌人之间打过的仗，按先后。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub brawls: Vec<Brawl>,
 }
 
 fn is_zero_u32(n: &u32) -> bool {

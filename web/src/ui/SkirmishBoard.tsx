@@ -131,6 +131,9 @@ export function SkirmishBoard({
               const [cx, cy] = iso(c);
               const wall = g === 'wall';
               const s = slab(wall ? { base: 'slab-fog', dim: 0.8 } : { base: 'slab-wild', paint: watched(c) ? '--danger' : undefined, strength: 0.45 });
+              // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
+              const ter = sk.terrain?.[c];
+              const ov = ter ? slab({ base: 'ov-' + ter }) : null;
               const grp = sk.groups.findIndex((x) => x.alive && x.cell === c);
               const foe = grp >= 0 ? sk.groups[grp]!.foes[0] : undefined;
               return (
@@ -145,6 +148,7 @@ export function SkirmishBoard({
                       <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
                     )
                   ) : null}
+                  {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
                   {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
                   {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
                   {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}

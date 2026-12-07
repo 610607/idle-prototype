@@ -2276,6 +2276,15 @@ pub struct SkirmishView {
     pub h: i32,
     /// 每一格的地面，按行：`floor`、`wall`、`entrance`。
     pub ground: Vec<&'static str>,
+    /// 每一格的地形（`terrain.json` 的 id），按行；空地、墙、入口是空串。整张图没有地形时是空的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub terrain: Vec<&'static str>,
+    /// 这张图上有的地形：在那一格开打时双方（`both`）、站在上面的一方（`own`）开场挂什么。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub terrains: Vec<SkirmishTerrain>,
+    /// 敌人之间打过的仗，按先后。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub brawls: Vec<SkirmishBrawl>,
     /// 小队站的格子；还没进门是 `None`。
     pub at: Option<u16>,
     pub steps: u32,
@@ -2291,6 +2300,23 @@ pub struct SkirmishView {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct SkirmishTerrain {
+    pub id: &'static str,
+    pub both: Vec<(refs::Ref, i32)>,
+    pub own: Vec<(refs::Ref, i32)>,
+}
+
+/// 两组敌人互打的一仗：第几步、哪两组（`groups` 的下标）、赢的那组、打在哪一格。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishBrawl {
+    pub step: u32,
+    pub a: u16,
+    pub b: u16,
+    pub winner: u16,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct SkirmishCell {
     pub cell: u16,
     pub label: String,
@@ -2302,9 +2328,15 @@ pub struct SkirmishGroupView {
     pub label: String,
     pub alive: bool,
     pub alert: i32,
-    /// 行为标签（`guard` 守点、`patrol` 巡逻、`hunt` 追猎）；守点不写。
+    /// 行为标签（`guard` 守点、`patrol` 巡逻、`hunt` 追猎、`prey` 掠食）；守点不写。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub act: Option<&'static str>,
+    /// 属于哪家（`nest` 巢穴、`gang` 帮派、`army` 敌军）；不同家的组挨上会互打。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub faction: Option<&'static str>,
+    /// 听见哪一格打起来了，正朝那里走。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heard: Option<SkirmishCell>,
     /// 被惊动了、正在追小队。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub roused: bool,
@@ -2318,7 +2350,9 @@ pub struct SkirmishGroupView {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SkirmishFoe {
+    /// 现在的生命（和别家互打留下的伤扣掉以后；没了的是 0）。
     pub hp: i32,
+    pub max: i32,
     pub atk: i32,
 }
 
@@ -2372,16 +2406,24 @@ pub(crate) fn skirmish_view(
                 alive: sk.alive[k],
                 alert: grp.alert,
                 act: (grp.act != crate::data::skirmish::Act::Guard).then(|| grp.act.id()),
+                faction: grp.faction.map(|f| f.id()),
+                heard: sk.heard.get(k).copied().flatten().map(cell),
                 roused: crate::mech::skirmish::roused(sk, k),
                 foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
                 stats: grp
                     .foes
                     .iter()
-                    .filter(|f| refs::of_def(f).is_some())
-                    .map(|f| {
+                    .enumerate()
+                    .filter(|(_, f)| refs::of_def(f).is_some())
+                    .map(|(i, f)| {
                         let u = crate::mech::skirmish::foe_spec(state, sk.site, f);
+                        let d = crate::mech::skirmish::foe_hurt(sk, k)
+                            .get(i)
+                            .copied()
+                            .unwrap_or(0);
                         SkirmishFoe {
-                            hp: u.max_hp,
+                            hp: if d < 0 { 0 } else { (u.max_hp - d).max(1) },
+                            max: u.max_hp,
                             atk: u.atk,
                         }
                     })
@@ -2421,9 +2463,38 @@ pub(crate) fn skirmish_view(
             })
         })
         .collect();
+    let c = crate::data::content();
+    let terrain: Vec<&'static str> = (0..g.tiles() as u16)
+        .map(|i| c.terrain(map.glyph(i)).map_or("", |t| t.id.as_str()))
+        .collect();
+    let terrains: Vec<SkirmishTerrain> = c
+        .terrains
+        .iter()
+        .filter(|t| terrain.contains(&t.id.as_str()))
+        .map(|t| SkirmishTerrain {
+            id: &t.id,
+            both: t.both.iter().map(|&(tag, n)| (refs::tag(state, tag), n)).collect(),
+            own: t.own.iter().map(|&(tag, n)| (refs::tag(state, tag), n)).collect(),
+        })
+        .collect();
     Some(SkirmishView {
         w: g.w,
         h: g.h,
+        terrain: if terrains.is_empty() { Vec::new() } else { terrain },
+        terrains,
+        brawls: sk
+            .brawls
+            .iter()
+            .map(|b| SkirmishBrawl {
+                step: b.step,
+                a: b.at,
+                b: b.with,
+                winner: b.winner,
+                label: crate::mech::skirmish::group_at(map, sk, b.winner as usize)
+                    .map(|c| g.label(c))
+                    .unwrap_or_default(),
+            })
+            .collect(),
         ground: (0..g.tiles() as u16)
             .map(|i| match map.ground(i) {
                 Ground::Floor => "floor",

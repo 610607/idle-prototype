@@ -1612,20 +1612,34 @@ fn foes_text(foes: &[String]) -> String {
 fn foes_stats_text(
     state: &GameState,
     sk: &crate::mech::skirmish::Skirmish,
+    k: usize,
     foes: &[String],
 ) -> String {
+    let hurt = crate::mech::skirmish::foe_hurt(sk, k);
     list(
         &foes
             .iter()
-            .filter_map(|f| {
+            .enumerate()
+            .filter_map(|(i, f)| {
                 let r = crate::client::refs::of_def(f)?;
                 let u = crate::mech::skirmish::foe_spec(state, sk.site, f);
-                Some(t!(
-                    "cli.board.skirmish_foe",
-                    name = r.name,
-                    hp = u.max_hp,
-                    atk = u.atk
-                ))
+                // 和别家互打留下的伤：没了的写倒下，带伤的写剩多少。
+                Some(match hurt.get(i).copied().unwrap_or(0) {
+                    d if d < 0 => t!("cli.board.skirmish_down", name = r.name),
+                    0 => t!(
+                        "cli.board.skirmish_foe",
+                        name = r.name,
+                        hp = u.max_hp,
+                        atk = u.atk
+                    ),
+                    d => t!(
+                        "cli.board.skirmish_foe_hurt",
+                        name = r.name,
+                        hp = (u.max_hp - d).max(1),
+                        max = u.max_hp,
+                        atk = u.atk
+                    ),
+                })
             })
             .collect::<Vec<_>>(),
     )
@@ -1653,11 +1667,49 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
                 match map.ground(i) {
                     Ground::Wall => '#',
                     Ground::Entrance => 'E',
-                    Ground::Floor => '.',
+                    // 地形照地图里写的字画（图例在下面）。
+                    Ground::Floor => map.glyph(i),
                 }
             });
         }
         line(o, row);
+    }
+    // 地形图例：图上有的地形，写它的字和开打时给谁挂什么。
+    let c = crate::data::content();
+    for t in &c.terrains {
+        if !g.all().any(|i| map.glyph(i) == t.glyph) {
+            continue;
+        }
+        let tags = |v: &[(crate::data::Tag, i32)]| {
+            list(
+                &v.iter()
+                    .map(|&(tag, n)| {
+                        t!(
+                            "cli.board.terrain_tag",
+                            tag = crate::client::refs::tag_name(state, tag),
+                            n = n
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let name = t!(&format!("cli.board.terrain.{}", t.id));
+        let mut parts = Vec::new();
+        if !t.both.is_empty() {
+            parts.push(t!("cli.board.terrain_both", tags = tags(&t.both)));
+        }
+        if !t.own.is_empty() {
+            parts.push(t!("cli.board.terrain_own", tags = tags(&t.own)));
+        }
+        line(
+            o,
+            t!(
+                "cli.board.terrain_line",
+                glyph = t.glyph.to_string(),
+                name = name,
+                what = parts.join("；")
+            ),
+        );
     }
     for (k, grp) in map.groups.iter().enumerate() {
         if !sk.alive[k] {
@@ -1670,9 +1722,16 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             "cli.board.skirmish_group",
             n = k + 1,
             at = at,
-            foes = foes_stats_text(state, sk, &grp.foes),
+            foes = foes_stats_text(state, sk, k, &grp.foes),
             alert = grp.alert
         );
+        if let Some(f) = grp.faction {
+            text = t!(
+                "cli.board.skirmish_faction",
+                line = text,
+                faction = t!(&format!("cli.board.faction.{}", f.id()))
+            );
+        }
         // 会走的组写上行为标签（守点的和以前一样不写）。
         if grp.act != crate::data::skirmish::Act::Guard {
             let act = t!(&format!("cli.board.skirmish_act.{}", grp.act.id()));
@@ -1682,7 +1741,22 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
                 t!("cli.board.skirmish_calm", line = text, act = act)
             };
         }
+        if let Some(x) = sk.heard.get(k).copied().flatten() {
+            text = t!("cli.board.skirmish_heard", line = text, at = g.label(x));
+        }
         line(o, text);
+    }
+    if let Some(b) = sk.brawls.last() {
+        line(
+            o,
+            t!(
+                "cli.board.skirmish_brawl",
+                step = b.step,
+                a = b.at + 1,
+                b = b.with + 1,
+                winner = b.winner + 1
+            ),
+        );
     }
     if let Some(f) = sk.fights.last() {
         line(
@@ -4989,7 +5063,7 @@ fn skirmish_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Ski
         // 路上先挨上别的组就在那里停下开打（和网页点格子时的路线预演一样）。
         // 路上先挨上别的组就在那里停下开打、或者先惊动了会走的敌人就停下（和网页点格子时的路线
         // 预演一样，敌人一格一格走）。
-        let plan = crate::mech::skirmish::plan(map, sk, cell).ok();
+        let plan = crate::mech::skirmish::plan(&e.state, map, sk, cell).ok();
         let fight = plan
             .as_ref()
             .and_then(|p| p.fight_at.filter(|&s| s + 1 < steps).map(|s| (p, s)));

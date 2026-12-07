@@ -971,6 +971,12 @@ impl<'a, 'd> Battle<'a, 'd> {
                 rounds: self.shield_rounds,
             },
             units,
+            foes_hp: self
+                .units
+                .iter()
+                .filter(|u| u.side == Side::Enemy && u.host.is_none())
+                .map(|u| if u.alive { u.hp.max(0) } else { 0 })
+                .collect(),
             log: self.log,
         })
     }

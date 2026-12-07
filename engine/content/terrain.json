@@ -1,0 +1,5 @@
+[
+  { "id": "water", "glyph": "~", "both": [["shock", 1]] },
+  { "id": "poison", "glyph": "%", "both": [["erosion", 2]] },
+  { "id": "ruins", "glyph": "^", "own": [["fortify", 1]] }
+]

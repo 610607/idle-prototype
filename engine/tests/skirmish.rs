@@ -54,6 +54,7 @@ fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
                 alert: k as i32 + 1,
                 act: Default::default(),
                 route: vec![],
+                faction: None,
             })
             .collect(),
     }
@@ -136,6 +137,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             alert: 0,
             act: Default::default(),
             route: vec![],
+            faction: None,
         },
         GroupDef {
             at: [7, 1],
@@ -143,6 +145,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             alert: 0,
             act: Default::default(),
             route: vec![],
+            faction: None,
         },
         GroupDef {
             at: [5, 5],
@@ -150,6 +153,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             alert: 5,
             act: Default::default(),
             route: vec![],
+            faction: None,
         },
     ];
     m
@@ -239,7 +243,7 @@ fn the_walk_preview_is_the_walk() {
         skirmish::enter_on(&s, &m, &mut base, 0).unwrap();
         let mut fights = 0;
         for target in m.grid().all() {
-            let Ok((path, stop)) = skirmish::preview_walk(&m, &base, target) else {
+            let Ok((path, stop)) = skirmish::preview_walk(&s, &m, &base, target) else {
                 assert!(skirmish::path_to(&m, &base, target).is_err());
                 continue;
             };
@@ -450,6 +454,7 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
         alert,
         act,
         route,
+        faction: None,
     };
     m.groups = vec![
         grp([1, 1], 0, 1, Act::Guard, vec![]),
@@ -504,7 +509,7 @@ fn a_roused_hunter_stops_the_walk_then_closes_in_and_fights() {
     skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
     // 往右走：进了 c 的警戒范围（三格）就停下，没走到终点，也还没打。
     let goal = g.idx(10, 5).unwrap();
-    let plan = skirmish::plan(&m, &sk, goal).unwrap();
+    let plan = skirmish::plan(&s, &m, &sk, goal).unwrap();
     skirmish::walk_to_on(&s, &m, &mut sk, goal).unwrap();
     assert!(skirmish::roused(&sk, 2), "c 被惊动");
     assert_ne!(sk.at, Some(goal), "惊动了就停下");
@@ -533,7 +538,7 @@ fn the_plan_is_the_walk_when_foes_move() {
         skirmish::enter_on(&s, &m, &mut base, 0).unwrap();
         let (mut fights, mut rousings) = (0, 0);
         for target in m.grid().all() {
-            let Ok(plan) = skirmish::plan(&m, &base, target) else {
+            let Ok(plan) = skirmish::plan(&s, &m, &base, target) else {
                 continue;
             };
             let mut sk = base.clone();
@@ -559,5 +564,121 @@ fn the_plan_is_the_walk_when_foes_move() {
             fights > 0 && rousings > 0,
             "开打和惊动都要验证到（{fights}、{rousings}）"
         );
+    }
+}
+
+/// 地形（第三轮第 3 步）：积水、毒雾双方都挂，废墟只给站在上面的一方；同一种地形只算一次。
+#[test]
+fn terrain_puts_start_tags_on_who_stands_there() {
+    use idle_engine::data::content;
+    let m = SkirmishDef {
+        id: "ground".into(),
+        rows: vec!["E~~^%.".into()],
+        groups: vec![],
+    };
+    assert!(m.check(|_| true).is_empty());
+    let tag = |id: &str| {
+        content()
+            .terrain(match id {
+                "water" => '~',
+                "ruins" => '^',
+                _ => '%',
+            })
+            .unwrap()
+            .clone()
+    };
+    let (water, ruins, poison) = (tag("water"), tag("ruins"), tag("poison"));
+    let g = m.grid();
+    let at = |x| g.idx(x, 0).unwrap();
+    // 两格都是积水：只挂一次。
+    let (a, e) = skirmish::ground_tags(&m, at(1), at(2));
+    assert_eq!(a, water.both);
+    assert_eq!(e, water.both);
+    // 我方站废墟、敌人站毒雾：毒雾双方挂，废墟只给我方。
+    let (a, e) = skirmish::ground_tags(&m, at(3), at(4));
+    let mut want_a = poison.both.clone();
+    want_a.extend(ruins.own.iter().copied());
+    assert_eq!(a, want_a);
+    assert_eq!(e, poison.both);
+    // 空地上什么也没有。
+    let (a, e) = skirmish::ground_tags(&m, at(5), at(5));
+    assert!(a.is_empty() && e.is_empty());
+}
+
+/// 掠食和互打（第三轮第 3 步）：
+///
+/// ```text
+/// E.........
+/// ..........
+/// ..g....n..
+/// ..........
+/// .......h..
+/// ```
+///
+/// 帮派的掠食组 g 朝巢穴的守点组 n 走，挨上就打；输的一组没了，赢的带着伤留下；附近追猎的 h
+/// 听见了朝那一格走。预演和真走一样。
+#[test]
+fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
+    use idle_engine::data::skirmish::{Act, Faction};
+    for seed in [3, 5, 11] {
+        let s = game(seed);
+        let foes = foes_of(&s);
+        let grp =
+            |at: [i32; 2], k: usize, alert: i32, act: Act, faction: Option<Faction>| GroupDef {
+                at,
+                foes: foes[k % foes.len()].clone(),
+                alert,
+                act,
+                route: vec![],
+                faction,
+            };
+        let m = SkirmishDef {
+            id: "brawl".into(),
+            rows: vec![
+                "E.........".into(),
+                "..........".into(),
+                "..........".into(),
+                "..........".into(),
+                "..........".into(),
+            ],
+            groups: vec![
+                grp([2, 2], 0, 1, Act::Prey, Some(Faction::Gang)),
+                grp([7, 2], 1, 1, Act::Guard, Some(Faction::Nest)),
+                grp([7, 4], 0, 1, Act::Hunt, Some(Faction::Nest)),
+            ],
+        };
+        assert!(m.check(|_| true).is_empty());
+        let (tile, _) = wild(&s);
+        let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+        skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+        let mut waited = 0;
+        while sk.brawls.is_empty() && waited < 10 {
+            skirmish::wait_on(&s, &m, &mut sk).unwrap();
+            waited += 1;
+        }
+        assert_eq!(sk.brawls.len(), 1, "seed {seed}: g 走过去和 n 打了一仗");
+        let b = &sk.brawls[0];
+        assert_eq!((b.at, b.with), (0, 1));
+        let loser = if b.winner == 0 { 1 } else { 0 };
+        assert!(!sk.alive[loser] && sk.alive[b.winner as usize]);
+        assert!(sk.fights.is_empty(), "敌人之间的仗不算小队打的");
+        let hurt = skirmish::foe_hurt(&sk, b.winner as usize);
+        assert_eq!(hurt.len(), m.groups[b.winner as usize].foes.len());
+        // 赢的一组带着伤（打了一仗总有人掉血或倒下）。
+        assert!(hurt.iter().any(|&d| d != 0), "seed {seed}: {hurt:?}");
+        // h 和 g 不是一家但 h 不掠食：它听见了打架，朝那一格走。
+        if b.winner == 0 {
+            assert_eq!(
+                sk.heard.get(2).copied().flatten(),
+                skirmish::group_at(&m, &sk, 0)
+            );
+        }
+        // 预演和真走一样：从现在起往右下走。
+        let target = m.grid().idx(4, 4).unwrap();
+        if let Ok(plan) = skirmish::plan(&s, &m, &sk, target) {
+            let mut real = sk.clone();
+            skirmish::walk_to_on(&s, &m, &mut real, target).unwrap();
+            assert_eq!(plan.path.last().copied(), real.at, "seed {seed}");
+        }
     }
 }

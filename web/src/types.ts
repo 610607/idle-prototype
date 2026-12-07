@@ -1617,6 +1617,12 @@ export interface SkirmishView {
   w: number;
   h: number;
   ground: ('floor' | 'wall' | 'entrance')[];
+  /** 每一格的地形 id（`terrain.json`），空串是没有；整张图没地形时不写。 */
+  terrain?: string[];
+  /** 这张图上有的地形：开打时双方（`both`）、站在上面的一方（`own`）开场挂几层什么标签。 */
+  terrains?: { id: string; both: [Ref, number][]; own: [Ref, number][] }[];
+  /** 敌人之间打过的仗：第几步、哪两组（下标）、谁赢了、赢的组在哪。 */
+  brawls?: { step: number; a: number; b: number; winner: number; label: string }[];
   at: number | null;
   steps: number;
   entrances: { cell: number; label: string }[];
@@ -1625,13 +1631,17 @@ export interface SkirmishView {
     label: string;
     alive: boolean;
     alert: number;
-    /** 行为标签：巡逻、追猎（守点不写）。 */
-    act?: 'patrol' | 'hunt';
+    /** 行为标签：巡逻、追猎、掠食（守点不写）。 */
+    act?: 'patrol' | 'hunt' | 'prey';
+    /** 属于哪家；不同家的组挨上会互打。 */
+    faction?: 'nest' | 'gang' | 'army';
+    /** 听见哪一格打起来了，正朝那里走。 */
+    heard?: { cell: number; label: string };
     /** 被惊动了、正在追小队。 */
     roused?: boolean;
     foes: Ref[];
-    /** 每个敌人的生命和攻击（和 `foes` 一一对应）。 */
-    stats?: { hp: number; atk: number }[];
+    /** 每个敌人现在的生命、满生命和攻击（和 `foes` 一一对应；和别家互打留下的伤已扣掉，没了的是 0）。 */
+    stats?: { hp: number; max: number; atk: number }[];
     approach?: { cell: number; label: string; steps: number };
   }[];
   party: { name: string; class: string; hp: number; max: number; down: boolean; id: number }[];

@@ -1186,6 +1186,9 @@ pub struct Balance {
     pub deploy_step_secs: i64,
     /// 小地图走一步，它所在的大地图过几秒（时间模型，#273 已定：30 秒）。
     pub small_map_step_secs: i64,
+    /// 小地图上一格打起来，声响比警戒范围多传几格（带“追猎”“掠食”的组听见了朝那一格走）。
+    #[serde(default)]
+    pub small_map_noise_reach: i32,
     /// 做一瓶血瓶花多少医疗资源（`Command::Brew`，#288）。
     pub potion_medicine: i64,
     /// 小地图里喝一瓶血瓶回多少血（固定数值，设计者 12-06；倒下的人喝不了）。
@@ -2206,6 +2209,8 @@ pub struct Content {
     pub maps: Vec<maps::MapDef>,
     /// 小地图（`skirmish.json`，#288）。
     pub skirmishes: Vec<skirmish::SkirmishDef>,
+    /// 小地图的地形（`terrain.json`）。
+    pub terrains: Vec<skirmish::TerrainDef>,
     /// The defenders that are not operatives (`defenders.json`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
@@ -2318,6 +2323,11 @@ impl Content {
     pub fn skirmish(&self, id: &str) -> Option<&skirmish::SkirmishDef> {
         self.skirmishes.iter().find(|m| m.id == id)
     }
+
+    /// The small-map terrain written as `glyph` (`terrain.json`).
+    pub fn terrain(&self, glyph: char) -> Option<&skirmish::TerrainDef> {
+        self.terrains.iter().find(|t| t.glyph == glyph)
+    }
     /// A definition from the one table (`defs`).
     pub fn def(&self, id: &str) -> Option<&defs::EntityDef> {
         self.defs.get(id)
@@ -2391,6 +2401,7 @@ const FILES: &[(&str, &str)] = &[
     ),
     ("maps.json", include_str!("../../content/maps.json")),
     ("skirmish.json", include_str!("../../content/skirmish.json")),
+    ("terrain.json", include_str!("../../content/terrain.json")),
 ];
 
 fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
@@ -2516,6 +2527,7 @@ fn load() -> Content {
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let tasks: Vec<TaskDef> = parse("tasks.json");
     let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
+    let terrains: Vec<skirmish::TerrainDef> = parse("terrain.json");
     let mut missions: Vec<missions::MissionDef> = parse("missions.json");
     // 任务的敌人只写在它的小地图里（#288）：几波就是小地图里的组，按写的先后。
     for m in &mut missions {
@@ -2633,6 +2645,7 @@ fn load() -> Content {
         missions,
         maps,
         skirmishes,
+        terrains,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
             .by_id
@@ -3030,7 +3043,16 @@ pub fn validate() -> Vec<String> {
     }
     errs.extend(c.balance.pace().check("balance.json pace"));
     for s in &c.skirmishes {
-        errs.extend(s.check(|id| c.enemies.contains_key(id)));
+        errs.extend(s.check_with(|id| c.enemies.contains_key(id), |g| c.terrain(g).is_some()));
+    }
+    for (k, t) in c.terrains.iter().enumerate() {
+        if matches!(t.glyph, '.' | '#' | 'E') || c.terrains[..k].iter().any(|u| u.glyph == t.glyph)
+        {
+            errs.push(format!(
+                "terrain.json {}: glyph {:?} is taken",
+                t.id, t.glyph
+            ));
+        }
     }
     for m in &c.maps {
         errs.extend(m.check(c));

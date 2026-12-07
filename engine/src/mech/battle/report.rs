@@ -448,6 +448,10 @@ pub struct BattleReport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unmet: Vec<(Tag, u32)>,
     pub units: Vec<UnitReport>,
+    /// 敌方每个单位打完还剩多少生命（倒下的是 0），按进场的先后（第一波在前）。只在内存里，像
+    /// `UnitReport::end_tags`：小地图上两组敌人互打以后，赢的一组带着伤留下（`mech::skirmish::brawl`）。
+    #[serde(skip)]
+    pub foes_hp: Vec<i32>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub log: Vec<LogEntry>,
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { t } from '../i18n';
+import { t, type Key } from '../i18n';
 import { Icon } from '../icons';
 import { Page, useCtx } from './common';
 import { BattleReport as BattleReportView } from './BattleReport';
@@ -102,6 +102,40 @@ function logOf(id: string): LogLine[] {
   if (!l) logs.set(id, (l = []));
   return l;
 }
+/** 这一格的地形：叫什么、在这里开打时谁开场挂什么（没有地形时不画）。 */
+function terrainLine(sk: SkirmishView, cell: number) {
+  const id = sk.terrain?.[cell];
+  const d = id ? sk.terrains?.find((x) => x.id === id) : undefined;
+  if (!d) return null;
+  return (
+    <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+      <strong>{t('errands.sk.terrain_head', { name: t(`errands.sk.terrain.${d.id}` as Key) })}</strong>
+      {d.both.length ? (
+        <>
+          {t('errands.sk.terrain_both')}
+          {d.both.map(([r, n], k) => (
+            <span key={'b' + k} className="row" style={{ gap: 2, alignItems: 'center' }}>
+              {t('errands.sk.terrain_n', { n })}
+              <RefChip r={r} compact />
+            </span>
+          ))}
+        </>
+      ) : null}
+      {d.own.length ? (
+        <>
+          {t('errands.sk.terrain_own')}
+          {d.own.map(([r, n], k) => (
+            <span key={'o' + k} className="row" style={{ gap: 2, alignItems: 'center' }}>
+              {t('errands.sk.terrain_n', { n })}
+              <RefChip r={r} compact />
+            </span>
+          ))}
+        </>
+      ) : null}
+    </span>
+  );
+}
+
 function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string): LogLine[] {
   const out: LogLine[] = [];
   const step = next.steps;
@@ -117,6 +151,11 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
   if (prev)
     next.groups.forEach((g, k) => {
       if (g.alive && g.roused && !prev.groups[k]?.roused) out.push({ key: 'r' + k, text: t('errands.sk.log.roused', { step, n: k + 1 }), tone: 'bad' });
+    });
+  // 敌人互打：新添的每一仗写一行（谁和谁、谁赢了）。
+  if (prev)
+    (next.brawls ?? []).slice(prev.brawls?.length ?? 0).forEach((b, k) => {
+      out.push({ key: 'b' + k, text: t('errands.sk.log.brawl', { step: b.step, a: b.a + 1, b: b.b + 1, w: b.winner + 1, at: b.label }) });
     });
   if (prev) {
     const hurt: string[] = [];
@@ -401,7 +440,15 @@ export function SkirmishScreen() {
           {g.foes.map((r, i) => (
             <div key={i} className="row small" style={{ gap: 6, alignItems: 'center' }}>
               <RefChip r={r} />
-              {g.stats?.[i] ? <span className="muted">{t('errands.sk.foe_stats', { hp: g.stats[i]!.hp, atk: g.stats[i]!.atk })}</span> : null}
+              {g.stats?.[i] ? (
+                <span className="muted">
+                  {g.stats[i]!.hp <= 0
+                    ? t('errands.sk.foe_gone')
+                    : g.stats[i]!.hp < g.stats[i]!.max
+                      ? t('errands.sk.foe_stats_hurt', { hp: g.stats[i]!.hp, max: g.stats[i]!.max, atk: g.stats[i]!.atk })
+                      : t('errands.sk.foe_stats', { hp: g.stats[i]!.hp, atk: g.stats[i]!.atk })}
+                </span>
+              ) : null}
             </div>
           ))}
         </div>
@@ -410,7 +457,10 @@ export function SkirmishScreen() {
         ) : g.approach ? (
           <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, g.approach.cell)} />
         ) : null}
-        <span className={'small' + (g.roused ? ' bad' : '')}>{t(g.roused ? 'errands.sk.roused' : g.act === 'hunt' ? 'errands.sk.act_hunt' : g.act === 'patrol' ? 'errands.sk.act_patrol' : 'errands.sk.act_guard', { n: g.alert })}</span>
+        <span className={'small' + (g.roused ? ' bad' : '')}>{t(g.roused ? 'errands.sk.roused' : `errands.sk.act_${g.act ?? 'guard'}`, { n: g.alert })}</span>
+        {g.heard && !g.roused ? <span className="small">{t('errands.sk.heard', { at: g.heard.label })}</span> : null}
+        {g.faction ? <span className="small muted">{t('errands.sk.faction', { f: t(`errands.sk.faction_${g.faction}`) })}</span> : null}
+        {terrainLine(sk, g.cell)}
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">
           {g.approach ? (
@@ -441,6 +491,7 @@ export function SkirmishScreen() {
         ) : (
           <span className="small">{sk.ground[sel.cell] === 'wall' ? t('errands.sk.wall', { at: to }) : t('errands.sk.no_way', { at: to })}</span>
         )}
+        {terrainLine(sk, sel.cell)}
         {route && route.stop !== undefined ? <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, sel.cell)} /> : null}
         <div className="sk-btns">
           {route ? (

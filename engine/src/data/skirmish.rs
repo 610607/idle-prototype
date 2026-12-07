@@ -1,13 +1,31 @@
 //! 小地图（#288）的定义：一格拉近以后的地形、入口和这一格的势力（`skirmish.json`）。
 //!
-//! 一张小地图是几行字：`.` 空地、`#` 墙、`E` 入口（只能在边上）。势力是几组敌人，每组站在一格
-//! 上，写着是哪些敌人（`foes`，敌人定义的 id）和警戒范围（`alert`，格数）。敌人只在这里定义
+//! 一张小地图是几行字：`.` 空地、`#` 墙、`E` 入口（只能在边上），别的字是地形（`terrain.json`
+//! 里登记的一个字，走得进，在那一格打起来双方开场挂标签，[`TerrainDef`]）。势力是几组敌人，每组
+//! 站在一格上，写着是哪些敌人（`foes`，敌人定义的 id）、警戒范围（`alert`，格数）和属于哪家
+//! （`faction`，不同家的组挨上会互打）。敌人只在这里定义
 //! 一份：大地图上的车轮战就是这些组按写的先后一波接一波（`mech::skirmish::gauntlet`）。
 //!
 //! 走和打由游戏层做（`mech/skirmish.rs`）；这里只有形状和自查。
 
+use crate::data::Tag;
 use crate::kernel::geom::Grid;
 use serde::{Deserialize, Serialize};
+
+/// 一种地形（`terrain.json` 的一行，第三轮方案“地形标签和开场标签”）：地图里写一个字，走得进；
+/// 在这一格或挨着它的格子上开打时，双方开场挂 `both`，站在它上面的一方再挂 `own`。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TerrainDef {
+    pub id: String,
+    /// 地图里代表它的字（不能是 `.`、`#`、`E`）。
+    pub glyph: char,
+    /// 在这一格（或挨着它）开打时双方每人开场挂的标签。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub both: Vec<(Tag, i32)>,
+    /// 站在这一格上的一方每人开场挂的标签（掩体）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own: Vec<(Tag, i32)>,
+}
 
 /// 一格的地面。
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -33,6 +51,38 @@ pub struct GroupDef {
     /// 巡逻经过的点（起点 `at` 之后），走到最后一个再回 `at`。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub route: Vec<[i32; 2]>,
+    /// 属于哪家；不写的组不和谁互打。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub faction: Option<Faction>,
+}
+
+/// 野外的三家（12-06 定的）：不同家的组挨上就照常打一场（第三轮方案“多个势力”）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Faction {
+    /// 巢穴。
+    Nest,
+    /// 帮派。
+    Gang,
+    /// 敌军。
+    Army,
+}
+
+impl Faction {
+    pub fn id(self) -> &'static str {
+        match self {
+            Faction::Nest => "nest",
+            Faction::Gang => "gang",
+            Faction::Army => "army",
+        }
+    }
+}
+
+impl GroupDef {
+    /// 和 `other` 是不是敌对的两家（都写了家、而且不是一家）。
+    pub fn hostile(&self, other: &GroupDef) -> bool {
+        matches!((self.faction, other.faction), (Some(a), Some(b)) if a != b)
+    }
 }
 
 /// 一组敌人在小队走的时候做什么（行为标签，第三轮方案 12-07）。小队每走一格（或等一回合）算
@@ -45,8 +95,10 @@ pub enum Act {
     Guard,
     /// 巡逻：沿 `route` 一格一格走，走到头再回起点；小队进了警戒范围就变成追猎。
     Patrol,
-    /// 追猎：小队进了警戒范围就一直追，每回合靠近一格。
+    /// 追猎：小队进了警戒范围就一直追，每回合靠近一格；附近打起来（声响）也会朝那一格走。
     Hunt,
+    /// 掠食：朝最近的别家的组走，挨上就打；小队进了警戒范围就改追小队。
+    Prey,
 }
 
 impl Act {
@@ -55,6 +107,7 @@ impl Act {
             Act::Guard => "guard",
             Act::Patrol => "patrol",
             Act::Hunt => "hunt",
+            Act::Prey => "prey",
         }
     }
 }
@@ -81,12 +134,17 @@ impl SkirmishDef {
     }
 
     pub fn ground(&self, i: u16) -> Ground {
-        let (x, y) = self.grid().xy(i);
-        match self.rows[y as usize].chars().nth(x as usize) {
-            Some('#') => Ground::Wall,
-            Some('E') => Ground::Entrance,
+        match self.glyph(i) {
+            '#' => Ground::Wall,
+            'E' => Ground::Entrance,
             _ => Ground::Floor,
         }
+    }
+
+    /// 第 `i` 格写的字（`.` 空地，别的见 [`ground`](Self::ground) 和地形）。
+    pub fn glyph(&self, i: u16) -> char {
+        let (x, y) = self.grid().xy(i);
+        self.rows[y as usize].chars().nth(x as usize).unwrap_or('.')
     }
 
     /// 入口，按格子下标。
@@ -104,8 +162,17 @@ impl SkirmishDef {
     }
 
     /// 自查：形状、入口在边上、组站在空地上且不重叠、敌人存在（`enemy` 回答 id 在不在）、
-    /// 每一组都能从某个入口走到它旁边（别的组和墙挡路）。
+    /// 每一组都能从某个入口走到它旁边（别的组和墙挡路）。地形字不查（[`check_with`](Self::check_with)）。
     pub fn check(&self, enemy: impl Fn(&str) -> bool) -> Vec<String> {
+        self.check_with(enemy, |_| true)
+    }
+
+    /// [`check`](Self::check)，再查地形字登记过（`terrain` 回答这个字是不是一种地形）。
+    pub fn check_with(
+        &self,
+        enemy: impl Fn(&str) -> bool,
+        terrain: impl Fn(char) -> bool,
+    ) -> Vec<String> {
         let ctx = format!("skirmish.json {}", self.id);
         let mut errs = Vec::new();
         let g = self.grid();
@@ -117,7 +184,7 @@ impl SkirmishDef {
             .rows
             .iter()
             .flat_map(|r| r.chars())
-            .find(|c| !matches!(c, '.' | '#' | 'E'))
+            .find(|&c| !matches!(c, '.' | '#' | 'E') && !terrain(c))
         {
             errs.push(format!("{ctx}: unknown ground {bad:?}"));
         }
