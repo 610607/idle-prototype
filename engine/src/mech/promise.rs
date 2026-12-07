@@ -142,7 +142,7 @@ fn sortie(
     if p.via.is_empty() && p.equip.is_none() && p.stand_in.is_none() {
         return Ok((direct(state)?, None));
     }
-    let mut trial = state.clone();
+    let mut trial = state.scratch();
     trial.trace = None;
     let squad = trial
         .cycle
