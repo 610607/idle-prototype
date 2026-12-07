@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { Game } from '../engine/client';
+import { Button } from './kit';
 
 /** No game yet (first visit, or after 重新开始): start at home (recommended; the home map's opening is the tutorial, #263) or a random map.
  *  Everything stays in the page; nothing depends on the address (static hosts drop query strings). */
@@ -30,9 +31,9 @@ export function StartScreen({ error, onStart }: { error: string | null; onStart:
               </div>
               <p className="small">{t('start.home.desc')}</p>
               <p className="small muted">{t('start.home.then')}</p>
-              <button className="btn primary" autoFocus onClick={() => onStart(Game.homeMap())}>
+              <Button variant="primary" autoFocus onClick={() => onStart(Game.homeMap())}>
                 {t('start.home.go')}
-              </button>
+              </Button>
             </div>
             <div className="card rivet stack start-choice">
               <div className="row" style={{ gap: 8 }}>
@@ -43,9 +44,9 @@ export function StartScreen({ error, onStart }: { error: string | null; onStart:
               </div>
               <p className="small">{t('start.random.desc')}</p>
               <p className="small muted">{t('start.random.then')}</p>
-              <button className="btn" onClick={() => onStart(null)}>
+              <Button onClick={() => onStart(null)}>
                 {t('start.random.go')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

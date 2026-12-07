@@ -7,6 +7,7 @@ import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, s
 import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
 import { startPlan } from './Plan';
 import { HomeErrands } from './Errands';
+import { Button } from './kit';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
@@ -60,9 +61,9 @@ export function TideStrip() {
             <span className="good">{t('panels.tide_strip.all_held')}</span>
           )}
         </span>
-        <button className="btn ghost small" onClick={() => open({ kind: 'tide' }, true)}>
+        <Button variant="ghost" small onClick={() => open({ kind: 'tide' }, true)}>
           {t('panels.tide_strip.full_table')}
-        </button>
+        </Button>
       </div>
       <svg viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" role="img" aria-label={title} style={view.tide_pending ? { opacity: 0.5 } : undefined}>
         <rect x={0} y={4} width={W} height={22} fill="var(--sunk)" />
@@ -122,9 +123,9 @@ export function Apprentice({ undone }: { undone?: boolean }) {
               <span className="grow" />
               <Cost cost={x.reward} />
               {x.done ? (
-                <button className="btn small primary" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))}>
+                <Button variant="primary" small onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))}>
                   {t('panels.tasks.claim')}
-                </button>
+                </Button>
               ) : null}
             </div>
             {!x.done ? (
@@ -417,9 +418,9 @@ export function LogLine() {
                 <Said text={e.text} segs={e.text_segs} />
               </span>
               {e.report !== undefined ? (
-                <button className="btn small ghost" onClick={() => open({ kind: 'report', title: e.text, load: () => game.report(e.report!), diagnosis: () => game.reportDiagnosis(e.report!) })}>
+                <Button variant="ghost" small onClick={() => open({ kind: 'report', title: e.text, load: () => game.report(e.report!), diagnosis: () => game.reportDiagnosis(e.report!) })}>
                   {t('panels.events.report')}
-                </button>
+                </Button>
               ) : null}
               <span className="faint tiny" style={{ whiteSpace: 'nowrap' }}>
                 {fmtAgo(now - e.t)}
@@ -745,9 +746,9 @@ export function SealedSection() {
             <div key={k} className="row small">
               <RefChip r={it.ref ?? cardRef(g, `equip.${it.id}`, view)} />
               <span className="grow" />
-              <button className="btn small ghost" onClick={() => run({ cmd: 'seal', item: it.id, on: false })}>
+              <Button variant="ghost" small onClick={() => run({ cmd: 'seal', item: it.id, on: false })}>
                 {t('panels.sealed.unseal')}
-              </button>
+              </Button>
             </div>
           ))}
         </Section>
@@ -837,9 +838,9 @@ export function SaveSection({ onRestart }: { onRestart?: () => void }) {
           </>
         )}
         <div className="row wrap" style={{ marginTop: 8 }}>
-          <button className="btn small" onClick={() => setSaveText(game.exportSave())}>
+          <Button small onClick={() => setSaveText(game.exportSave())}>
             {t('panels.debug.export')}
-          </button>
+          </Button>
           <button
             className="btn small"
             onClick={() => {

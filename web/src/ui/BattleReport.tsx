@@ -5,6 +5,7 @@ import type { BattleReport as Report, Diagnosis, LogEntry, SnapUnit } from '../t
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
 import { cardRef, DiagnosisLine, heldTags, ReactionChip, RefChip, Said, shieldLike, stateTags, unitRef, useGlossary } from './Term';
 import { reactionRows } from './Floats';
+import { Button } from './kit';
 
 export function ReportSheet({
   title,
@@ -120,19 +121,19 @@ export function BattleReport({ report, at }: { report: Report; at?: number }) {
         {snap ? <Field snap={snap} actor={cur?.actor} target={cur?.target} /> : null}
 
         <div className="player">
-          <button className="btn small" onClick={() => setCursor(0)} aria-label={t('report.player.start')}>
+          <Button small onClick={() => setCursor(0)} aria-label={t('report.player.start')}>
             ⏮
-          </button>
-          <button className="btn small" onClick={() => setCursor((c) => Math.max(0, c - 1))} aria-label={t('report.player.prev')}>
+          </Button>
+          <Button small onClick={() => setCursor((c) => Math.max(0, c - 1))} aria-label={t('report.player.prev')}>
             ◀
-          </button>
-          <button className="btn small primary" onClick={() => setPlaying((p) => !p)}>
+          </Button>
+          <Button variant="primary" small onClick={() => setPlaying((p) => !p)}>
             <Icon id={playing ? 'pause' : 'play'} />
             {playing ? t('report.player.pause') : t('report.player.play')}
-          </button>
-          <button className="btn small" onClick={() => setCursor((c) => Math.min(log.length - 1, c + 1))} aria-label={t('report.player.next')}>
+          </Button>
+          <Button small onClick={() => setCursor((c) => Math.min(log.length - 1, c + 1))} aria-label={t('report.player.next')}>
             ▶
-          </button>
+          </Button>
           <button
             className="btn small"
             onClick={() => {

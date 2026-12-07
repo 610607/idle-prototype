@@ -2331,3 +2331,15 @@ button.sk-slot { cursor: pointer; }
 .sk-item-icon { width: 40px; height: 40px; display: grid; place-items: center; background: var(--sunk); border: 1px solid var(--line); flex: none; }
 button.sk-member { width: 100%; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; }
 button.sk-member:hover { background: var(--panel-2); }
+
+/* ---- 部件预览页（?kit，ui/kit/Gallery.tsx）：只管预览页自己的排版，部件的样子全在上面。 */
+.kit-gallery { min-height: 100%; padding: 16px; color: var(--ink); }
+.kit-gallery > h1 { font-size: 22px; margin: 0 0 6px; }
+.kit-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 12px; }
+.kit-col { display: flex; flex-direction: column; padding: 12px; gap: 14px; }
+.kit-col.work { grid-column: auto; grid-row: auto; z-index: auto; overflow: visible; animation: none; border: 2px solid var(--edge); background: var(--bg); }
+.kit-col > h2 { font-size: 16px; margin: 0; }
+.kit-stone { display: flex; flex-direction: column; border: 2px solid var(--edge); background: var(--stone-panel); }
+.kit-demo-title { font-size: 13px; margin: 0 0 6px; color: var(--ink-2); }
+.kit-dock { position: relative; }
+.kit-sheet { padding: 12px; }
