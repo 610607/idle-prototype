@@ -194,7 +194,7 @@ flowchart TD
 
 ## 八、教学关四章情节校准（对应 30 分钟固定地图）
 
-保留 [教学关](design-v2-tutorial.md) 的 7×7 棋盘与 32 步系统揭示节奏，将剧情替换为无主混乱区的立威起步：
+保留 教学关（已删，见提交 59d3de8（标签 archive/w49）） 的 7×7 棋盘与 32 步系统揭示节奏，将剧情替换为无主混乱区的立威起步：
 
 | 章节 | 发生了什么 | 章末小高潮 |
 |---|---|---|
@@ -359,7 +359,7 @@ flowchart TD
 1. **文档同步范围**：
    - 重写 [design-v2-story.md](design-v2-story.md)（替换民防守夜草稿，确立混血都会、全知存在、外界或然历史泄漏、多声部三调样句标尺与双轨全球化命名）；
    - 更新 [design-v2-content.md](design-v2-content.md)（重构为「6 种族 × 职业」+「程序生成的街头小帮派」+「野生异界格」+「手工精制的 6 大逐鹿势力池」+「多界或然残卷」）；
-   - 微调 [design-v2-city.md](design-v2-city.md)、[design-v2-combat.md](design-v2-combat.md)、[design-v2-tutorial.md](design-v2-tutorial.md) 与 [design-v2-plan.md](design-v2-plan.md) 中的对应条目。
+   - 微调 [design-v2-city.md](design-v2-city.md)、[design-v2-combat.md](design-v2-combat.md)、design-v2-tutorial.md（已删，见提交 59d3de8（标签 archive/w49）） 与 [design-v2-plan.md](design-v2-plan.md) 中的对应条目。
 2. **分阶段进代码的建议节奏**：
    - **阶段 3（S7–S9，眼下）**：换上全球化多语系名字池与多声部风味提示文案，把北门关口在文案上定为首个固定帮派窝点样例，尽快跑通第一章试玩；
    - **阶段 4–6（教学关第 2–4 章 + 初期正式局）**：随重构 B3–B5 / C 段加入 `种族` 字段（先上人类、晶裔、雾裔）、研究牌的破译前/破译后残句风味，以及随机地图的**程序化小帮派生成**与野生异界格；

@@ -9,12 +9,13 @@
 | 对照物 | 存在哪 | 怎么查 | 怎么重记 |
 |---|---|---|---|
 | 战斗报告，109 场 | `tests/golden/battles.json` | `cargo test`（`tests/golden.rs`） | `GOLDEN_BLESS=1 cargo test --profile fast --test golden` |
-| 局面轨迹，六个参考玩家各 24 小时（2026-12-07 起只作读数，见下） | 本目录 `trace-<玩家>.json` | `cargo run --profile fast --example eval -- golden`；`cargo test` 里贪心前 6 小时那条默认跳过 | `cargo run --profile fast --example eval -- golden --bless` |
-| 读数，六个参考玩家各 3 个种子、72 小时 | `eval/baseline-pre-refactor/<玩家>.json` | `eval run` 之后 `eval compare --exact`，见下 | 重跑 `eval run` 覆盖 |
-| 会话重放 | `eval/sessions/*/*/final.json` 的 `view_sha` | `eval session DIR…`，见下 | `eval session DIR… --bless` |
 | 文字快照 | 本目录 `text_snapshot.txt.xz` | 见下 | 重跑后重新压缩 |
 
 重记只在有意改动玩法之后做。重构期间任何一样变了，都先查原因，不重记。
+
+## 2026-12-07 清理（#392）
+
+六个参考玩家的 24 小时轨迹（`trace-<玩家>.json`）、`eval/baseline/` 的读数和 `eval/sessions/` 的会话重放守的都是旧的大地图挂机玩法，删了，提交 `59d3de8`（标签 `archive/w49`）里还有。`eval golden` 现在只重放家开局轨迹。最小环跑通后按新玩法记新的参考轨迹。下面是删之前的记录。
 
 ## 2026-12-07 24 小时轨迹不再是检查
 

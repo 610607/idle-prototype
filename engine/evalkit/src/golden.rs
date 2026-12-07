@@ -4,13 +4,10 @@
 //! For every game hour a trace holds the digest (`kernel::hash::fnv64`) of the view JSON, exactly
 //! the string the web client gets (`Engine::view_json`, built by `client/view.rs`), and the digest
 //! of the rendered text of the events written during that hour. Neither reads the save, so the
-//! save's structure may change freely. The traces live in `engine/eval/golden/trace-<persona>.json`;
-//! `eval golden` compares all of them and names the first hour that differs, `eval golden --bless`
-//! re-records them after an intended change. The six 24-hour traces pin the old big-map idle game
-//! and are no longer a required check (designer, 2026-12-07): `eval golden` prints them as a reading,
-//! the daily full suite reports it without failing, and the `cargo test` replay of the reference
-//! persona's first hours (`SHORT_HOURS`) is ignored. They will be replaced by a trace of the new
-//! minimal loop after the restructure. The home opening trace is still checked on every `cargo test`.
+//! save's structure may change freely. Only the home opening trace is kept
+//! (`engine/eval/golden/trace-opening.json`, checked by `cargo test -p evalkit`); the six 24-hour
+//! persona traces pinned the old big-map idle game and were deleted in #392 (commit 59d3de8, tag `archive/w49`
+//! keeps them). A trace of the new minimal loop will replace them after the restructure.
 //!
 //! The game is played the way `run::measure` plays it (the bot's turn at the start of each hour
 //! the persona acts in, then 5-minute steps), so hour `h` of a trace is hour `h` of seed `SEED`
@@ -211,23 +208,11 @@ pub fn first_diff(want: &TraceFile, now: &TraceFile) -> Option<String> {
         })
 }
 
-/// `eval golden [--bless]`: replays the six traces (in parallel) and the home opening walk, prints one line per persona and
-/// returns whether all of them match (always true when blessing).
+/// `eval golden [--bless]`: replays the home opening walk and prints one line; returns whether it
+/// matches (always true when blessing). The six 24-hour persona traces were deleted with the old
+/// big-map idle game (#392, archived at commit 59d3de8, tag `archive/w49`); `record` still makes one on demand.
 pub fn check(bless: bool) -> bool {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let all = personas();
     let mut now: Vec<TraceFile> = Vec::new();
-    for batch in all.chunks(threads.max(1)) {
-        now.extend(std::thread::scope(|s| {
-            let hs: Vec<_> = batch
-                .iter()
-                .map(|p| s.spawn(move || record(*p, HOURS)))
-                .collect();
-            hs.into_iter()
-                .map(|h| h.join().unwrap())
-                .collect::<Vec<_>>()
-        }));
-    }
     now.push(record_opening());
     let mut ok = true;
     for f in &now {
@@ -263,21 +248,6 @@ pub fn check(bless: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The first hours of the reference persona's trace. Not run by default since 2026-12-07 (the
-    /// trace pins the old big-map idle game; see the top of this file): `cargo test -- --ignored`.
-    #[test]
-    #[ignore = "旧大地图挂机玩法的参考轨迹，2026-12-07 起不再是必过检查"]
-    fn the_reference_trace_starts_as_recorded() {
-        let now = record(Persona::REFERENCE, SHORT_HOURS);
-        let want = read(&now.persona).unwrap();
-        assert_eq!(
-            first_diff(&want, &now),
-            None,
-            "the game differs from engine/eval/golden/trace-greedy.json (all six: `cargo run \
-             --release --example eval -- golden`; if the change is intended, add `--bless`)"
-        );
-    }
 
     /// Chapter one under the walkthrough bot, on every `cargo test`.
     #[test]

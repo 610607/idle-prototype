@@ -413,10 +413,6 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../scenes/chapter3_eve.json"),
     ),
     (
-        "chapter3_start",
-        include_str!("../../scenes/chapter3_start.json"),
-    ),
-    (
         "chapter4_heart",
         include_str!("../../scenes/chapter4_heart.json"),
     ),
@@ -440,7 +436,6 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../scenes/low_medicine.json"),
     ),
     ("midgame", include_str!("../../scenes/midgame.json")),
-    ("moth_rider", include_str!("../../scenes/moth_rider.json")),
     (
         "reaction_squad",
         include_str!("../../scenes/reaction_squad.json"),

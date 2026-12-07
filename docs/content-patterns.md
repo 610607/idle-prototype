@@ -2,7 +2,7 @@
 
 > **2026-12-05 结构已改（#276）**：设计改成家、远征、任务三类图（[三类图的玩法](https://claude.ai/artifact/Trm1rwqZgaZp8hKqfnRpQd)，M9 #257–#269），旧的结束本轮、轮回、跨局成长先取消。本文写的是**现在代码里的行为**，代码仍有结束本轮和轮回，这些段落在 M9 改代码时随代码改写，在那之前照旧有效。
 
-每一类“东西给东西”的内容，数据怎么写、一段能直接抄的例子、现有内容里的实例。引擎里没有为某样内容写的代码（[实现规格](design-v2-tag-flow-impl.md) 第 0 节），所以新内容照这里写进 `engine/content/*.json` 和 `locales/` 就能用；写不出来的才去改引擎。每个模板在测试叠加层（`engine/tests/overlay/`）里留一个最小例子，由对应的测试守着，保证模板一直能用。
+每一类“东西给东西”的内容，数据怎么写、一段能直接抄的例子、现有内容里的实例。引擎里没有为某样内容写的代码（实现规格（已删，见提交 59d3de8（标签 archive/w49）） 第 0 节），所以新内容照这里写进 `engine/content/*.json` 和 `locales/` 就能用；写不出来的才去改引擎。每个模板在测试叠加层（`engine/tests/overlay/`）里留一个最小例子，由对应的测试守着，保证模板一直能用。
 
 模板按实现的步骤陆续补，计划见实现规格第 11 节。
 
@@ -126,7 +126,7 @@
 
 **要一起做的**：测价（`eval price --bless`，按接口块记成 `rider` 一类）；机器人会装它（`evalkit/src/bot/tactics.rs` 的 `fit_riders`）；网页的队员卡和编队、文字版的菜单能装能卸；图标在 `art/registry.json` 登记。
 
-**实例**：灯蛾（`engine/content/characters.json` 的 `lantern_moth`，技能 `filter_erosion`）；场景 `moth_rider`（`engine/scenes/moth_rider.json`，一只灯蛾装在前排队员身上）；测试 `engine/tests/moth.rs`，携带者机制的测试在 `engine/tests/rider.rs`。
+**实例**：灯蛾（`engine/content/characters.json` 的 `lantern_moth`，技能 `filter_erosion`）；携带者机制的测试在 `engine/tests/rider.rs`（灯蛾自己的场景 `moth_rider` 和测试 `moth.rs` 在 #392 删了，提交 `59d3de8`（标签 `archive/w49`）里还有）。
 
 ## 靠装备获得资格
 
