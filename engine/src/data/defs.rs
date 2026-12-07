@@ -201,6 +201,9 @@ pub struct CharBlock {
     /// 固定特质。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub traits: Vec<String>,
+    /// 角色标签：职业、性格、爱好、行为、阵营（`tags.json` 写了 `of` 的）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<super::Tag>,
 }
 
 impl CharBlock {
@@ -599,6 +602,7 @@ pub fn of_char(c: &super::CharDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef
     d.character = Some(CharBlock {
         stats: c.stats.clone(),
         traits: c.fixed_traits.clone(),
+        labels: c.labels.clone(),
     });
     d.slots = skill_slots(&c.skills, reactive);
     // 人人一个装备槽（#378 放开给所有角色）。
