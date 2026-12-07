@@ -31,6 +31,7 @@ pub use crate::mech::state::{Brawl, Dropped, End, Fight, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
 use crate::rules::space::{self, Graph};
 use crate::rules::walk::{self, Flow, Leap, Walker};
+use crate::t;
 
 /// 走不了的原因。
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -50,6 +51,8 @@ pub enum Refused {
     OutOfReach,
     /// 营地建筑要放在空格上：那一格有人、有敌人或者已经有建筑。
     Taken,
+    /// 要和人说话、交易得先挨着他（他还得在、不和小队敌对）。
+    NotBeside,
 }
 
 impl Skirmish {
@@ -85,6 +88,9 @@ impl Skirmish {
                 .iter()
                 .filter_map(|id| state.cycle.entities.get(*id))
                 .find_map(|e| crate::mech::sides::faction(e.def.as_str())),
+            status: Vec::new(),
+            met: Vec::new(),
+            chatter: Vec::new(),
         }
     }
 
@@ -328,6 +334,105 @@ pub fn foe(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
     crate::mech::sides::between(sk.side, map.groups[k].faction) == Stance::Hostile
 }
 
+/// 小队挨着第 `k` 组、他还在、不和小队敌对：能说话、能交易。
+pub fn beside(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
+    let (Some(at), Some(there)) = (sk.at, group_at(map, sk, k)) else {
+        return false;
+    };
+    k < map.groups.len()
+        && sk.alive[k]
+        && !foe(map, sk, k)
+        && sk.end.is_none()
+        && map.grid().manhattan(at, there) == 1
+}
+
+/// 和第 `k` 组说话（[`Command::MissionTalk`](crate::mech::intent::Command::MissionTalk)）：
+/// 他按身上一个有话说的标签（`talk.<标签>.text`）答话，说过几次就换下一个；不花步数。
+pub fn talk(map: &SkirmishDef, sk: &mut Skirmish, k: usize) -> Result<(), Refused> {
+    if !beside(map, sk, k) {
+        return Err(Refused::NotBeside);
+    }
+    let said: Vec<Tag> = tags_of(map, sk, k)
+        .into_iter()
+        .filter(|t| crate::l10n::has(&format!("talk.{}.text", t.id())))
+        .collect();
+    let Some(_) = said.first() else {
+        return Err(Refused::NotBeside);
+    };
+    let before = sk
+        .chatter
+        .iter()
+        .filter(|c| matches!(c.what, crate::mech::state::ChatKind::Talk { group, .. } if group as usize == k))
+        .count();
+    sk.chatter.push(crate::mech::state::Chat {
+        step: sk.steps,
+        what: crate::mech::state::ChatKind::Talk {
+            group: k as u16,
+            tag: said[before % said.len()],
+        },
+    });
+    Ok(())
+}
+
+/// 第 `k` 组的名字：镇上的人有自己的名字，别的组是第一个敌人的名字。
+pub fn group_name(map: &SkirmishDef, k: usize) -> String {
+    let grp = &map.groups[k];
+    if !grp.name.is_empty() {
+        return grp.name.clone();
+    }
+    grp.foes
+        .first()
+        .map(|id| t!(&format!("enemy.{id}.name")))
+        .unwrap_or_default()
+}
+
+/// 能对第 `k` 组做的事，头一个是主要的：开店的是交易，敌对的是攻击，别的人是说话；后面是其余能做的。
+pub fn acts(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<&'static str> {
+    if !sk.alive.get(k).copied().unwrap_or(false) {
+        return Vec::new();
+    }
+    if foe(map, sk, k) {
+        return vec!["attack"];
+    }
+    let mut out = Vec::new();
+    if map.groups[k].shop.is_some() {
+        out.push("trade");
+    }
+    out.push("talk");
+    out
+}
+
+/// 一件镇上的事写成句子。
+pub fn chat_text(map: &SkirmishDef, c: &crate::mech::state::Chat) -> String {
+    use crate::mech::state::ChatKind;
+    let who = |k: u16| {
+        if (k as usize) < map.groups.len() {
+            group_name(map, k as usize)
+        } else {
+            String::new()
+        }
+    };
+    match &c.what {
+        ChatKind::Mingle { rule, a, b } => content()
+            .town
+            .mingle
+            .get(*rule as usize)
+            .map(|m| t!(&format!("mingle.{}.text", m.id), a = who(*a), b = who(*b)))
+            .unwrap_or_default(),
+        ChatKind::Talk { group, tag } => {
+            t!(&format!("talk.{}.text", tag.id()), who = who(*group))
+        }
+        ChatKind::Trade { group, item, buy } => {
+            let item = crate::data::Res::get(item).name();
+            if *buy {
+                t!("chat.trade_buy", who = who(*group), item = item)
+            } else {
+                t!("chat.trade_sell", who = who(*group), item = item)
+            }
+        }
+    }
+}
+
 /// 第 `k` 组现在站的格子。
 pub fn group_at(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<u16> {
     sk.pos.get(k).copied().or_else(|| map.cell(k))
@@ -564,7 +669,113 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
             }
         }
     }
+    mingle(map, sk);
     fresh
+}
+
+/// 第 `k` 组带的标签：第一个人的定义上的角色标签、组上写的标签、阵营，加上这一趟里得到的。
+pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
+    let grp = &map.groups[k];
+    let mut out: Vec<Tag> = grp
+        .foes
+        .first()
+        .and_then(|id| content().def(id))
+        .and_then(|d| d.character.as_ref())
+        .map(|c| c.labels.clone())
+        .unwrap_or_default();
+    out.extend(grp.labels.iter().copied());
+    out.extend(grp.faction);
+    if let Some(s) = sk.status.get(k) {
+        out.extend(s.iter().copied());
+    }
+    let mut seen = Vec::with_capacity(out.len());
+    out.retain(|t| {
+        let fresh = !seen.contains(t);
+        seen.push(*t);
+        fresh
+    });
+    out
+}
+
+/// 第 `k` 组想去挨着的人（`GroupDef::seek`，按先后取第一种找得到的）：在警戒范围里、带这个标签、
+/// 还在的组站的格子。没写或没找到是 `None`。
+fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u16>> {
+    let grp = &map.groups[k];
+    let g = map.grid();
+    grp.seek.iter().find_map(|want| {
+        let cells: Vec<u16> = (0..map.groups.len())
+            .filter(|&j| {
+                j != k
+                    && sk.alive[j]
+                    && g.manhattan(sk.pos[k], sk.pos[j]) <= grp.alert
+                    && tags_of(map, sk, j).contains(want)
+            })
+            .map(|j| sk.pos[j])
+            .collect();
+        (!cells.is_empty()).then_some(cells)
+    })
+}
+
+/// 挨着的两组不敌对的人按 `town.json` 的互动表来一下（一对人挑第一条对得上的、这一趟还没发生过
+/// 的；一边带 `a`、另一边带 `b`）：得到、去掉标签，被押走的离开这张图；记进 `chatter`。
+fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
+    let rules = &content().town.mingle;
+    if rules.is_empty() {
+        return;
+    }
+    let n = map.groups.len();
+    let g = map.grid();
+    sk.status.resize(n, Vec::new());
+    for x in 0..n {
+        for y in x + 1..n {
+            if !sk.alive[x]
+                || !sk.alive[y]
+                || g.manhattan(sk.pos[x], sk.pos[y]) != 1
+                || crate::mech::sides::between(map.groups[x].faction, map.groups[y].faction)
+                    == Stance::Hostile
+            {
+                continue;
+            }
+            let (tx, ty) = (tags_of(map, sk, x), tags_of(map, sk, y));
+            let hit = rules.iter().enumerate().find_map(|(r, m)| {
+                let pair = if tx.contains(&m.a) && ty.contains(&m.b) {
+                    (x, y)
+                } else if ty.contains(&m.a) && tx.contains(&m.b) {
+                    (y, x)
+                } else {
+                    return None;
+                };
+                let key = (pair.0 as u16, pair.1 as u16, r as u16);
+                (!sk.met.contains(&key)).then_some((r, pair))
+            });
+            let Some((r, (a, b))) = hit else { continue };
+            let m = &rules[r];
+            sk.met.push((a as u16, b as u16, r as u16));
+            for t in &m.a_gets {
+                if !sk.status[a].contains(t) {
+                    sk.status[a].push(*t);
+                }
+            }
+            for t in &m.b_gets {
+                if !sk.status[b].contains(t) {
+                    sk.status[b].push(*t);
+                }
+            }
+            sk.status[b].retain(|t| !m.b_loses.contains(t));
+            // 得到的标签换了，同一对人以后还能再碰出别的事：去掉因为这条才有的“已发生”。
+            if m.b_leaves {
+                sk.alive[b] = false;
+            }
+            sk.chatter.push(crate::mech::state::Chat {
+                step: sk.steps,
+                what: crate::mech::state::ChatKind::Mingle {
+                    rule: r as u16,
+                    a: a as u16,
+                    b: b as u16,
+                },
+            });
+        }
+    }
 }
 
 /// 每一格亮不亮（按行）：地形的光（路灯）或这一趟点起来的光（`sk.lights`，到期的不算）照得到。
@@ -599,7 +810,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
     let here = sk.pos[k];
     let d = g.manhattan(here, party);
     let mut fresh = false;
-    if grp.act != Act::Guard && !sk.roused[k] && d <= grp.alert {
+    if grp.act != Act::Guard && !sk.roused[k] && d <= grp.alert && foe(map, sk, k) {
         sk.roused[k] = true;
         fresh = true;
         if let Some(h) = sk.heard.get_mut(k) {
@@ -665,8 +876,31 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
                 goals.iter().any(|&p| g.manhattan(c, p) <= 1)
             })
         }
+    } else if let Some(goals) = sought(map, sk, k) {
+        if goals.iter().any(|&c| g.manhattan(here, c) == 1) {
+            None
+        } else {
+            first_step(map, sk, lit, k, |c| {
+                goals.iter().any(|&p| g.manhattan(c, p) == 1)
+            })
+        }
     } else {
         match grp.act {
+            Act::Wander => {
+                let open: Vec<u16> = g
+                    .neighbors(here)
+                    .filter(|&c| {
+                        map.ground(c) != Ground::Wall
+                            && !barred(sk, c)
+                            && sk.at != Some(c)
+                            && !(0..n).any(|j| j != k && sk.alive[j] && sk.pos[j] == c)
+                    })
+                    .collect();
+                // 按步数和组号挑一格（同一局重放一样）；有一份机会站着不动。
+                let pick =
+                    (sk.steps as usize).wrapping_mul(7).wrapping_add(k * 3) % (open.len() + 1);
+                open.get(pick).copied()
+            }
             Act::Prey => {
                 let prey: Vec<u16> = (0..n)
                     .filter(|&j| {

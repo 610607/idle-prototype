@@ -295,6 +295,17 @@ pub enum Command {
     },
     /// 小地图里原地等一回合：算一步，会走的敌人走一回合（走过来挨上了就打）。
     MissionWait,
+    /// 小地图里和挨着的第 `group` 组说话（他不和小队敌对）：他答一句，记进镇上的事；不花步数。
+    MissionTalk {
+        group: u16,
+    },
+    /// 小地图里在挨着的第 `group` 组的店里买（`buy`）或卖一件 `item`（`town.json` 的店）。
+    MissionTrade {
+        group: u16,
+        item: String,
+        #[serde(default)]
+        buy: bool,
+    },
     /// 在家用资源做 `n` 件小地图道具 `item`（`kits.json`）。
     MakeKit {
         item: String,
@@ -338,7 +349,9 @@ impl Command {
             | Command::MissionLeave
             | Command::MissionHeal { .. }
             | Command::MissionUse { .. }
-            | Command::MissionWait => None,
+            | Command::MissionWait
+            | Command::MissionTalk { .. }
+            | Command::MissionTrade { .. } => None,
             // 做血瓶开局就能做（开局送的、自己做的血瓶带进小地图）；别的道具也一样。
             Command::Brew { .. } | Command::MakeKit { .. } => None,
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the

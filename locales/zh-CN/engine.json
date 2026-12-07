@@ -652,5 +652,10 @@
   "glossary.res.lookout.text": "家里做的营地建筑。放在小队旁边的一格：敌人在它附近进入战斗时，每人战斗开始时被施加 [标记]。",
   "delta.res.tent": "医疗帐篷",
   "glossary.res.tent.text": "家里做的营地建筑。放在小队旁边的一格：小队在旁边待机一回合，未倒下的队员各恢复一些生命。",
-  "err.kit_taken": "那一格已经有东西了"
+  "err.kit_taken": "那一格已经有东西了",
+  "err.npc_far": "得先走到他旁边",
+  "err.npc_no_shop": "他不做买卖",
+  "err.npc_no_ware": "他不买卖这样东西",
+  "err.trade_short": "钱不够",
+  "err.trade_none": "战利品里没有这样东西"
 }

@@ -43,5 +43,6 @@
     {"id": "auto_counter", "icon": "rule"},
     {"id": "auto_medicate", "icon": "rule"},
     {"id": "auto_research", "icon": "rule"}
-  ]
+  ],
+  "relations": [{ "a": "town", "b": "player", "is": "friendly" }]
 }

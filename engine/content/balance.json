@@ -39,6 +39,7 @@
   "potion_heal": 60,
   "potion_carry": 3,
   "bag_slots": 4,
+  "chatter_shown": 6,
   "lap_preview": 3,
   "lap_med_warn": 6,
   "tile_danger_bp": [10000, 10000],

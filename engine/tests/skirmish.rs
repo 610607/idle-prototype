@@ -52,6 +52,11 @@ fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
             .enumerate()
             .map(|(k, f)| GroupDef {
                 loot: Default::default(),
+                who: None,
+                name: String::new(),
+                labels: Vec::new(),
+                seek: Vec::new(),
+                shop: None,
                 at: [k as i32 + 1, 0],
                 foes: f.clone(),
                 alert: k as i32 + 1,
@@ -139,6 +144,11 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
     m.groups = vec![
         GroupDef {
             loot: Default::default(),
+            who: None,
+            name: String::new(),
+            labels: Vec::new(),
+            seek: Vec::new(),
+            shop: None,
             at: [2, 1],
             foes: foes[0].clone(),
             alert: 0,
@@ -149,6 +159,11 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
         },
         GroupDef {
             loot: Default::default(),
+            who: None,
+            name: String::new(),
+            labels: Vec::new(),
+            seek: Vec::new(),
+            shop: None,
             at: [7, 1],
             foes: foes[1 % foes.len()].clone(),
             alert: 0,
@@ -159,6 +174,11 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
         },
         GroupDef {
             loot: Default::default(),
+            who: None,
+            name: String::new(),
+            labels: Vec::new(),
+            seek: Vec::new(),
+            shop: None,
             at: [5, 5],
             foes: foes[0].clone(),
             alert: 5,
@@ -461,6 +481,11 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
     };
     let grp = |at: [i32; 2], k: usize, alert: i32, act: Act, route: Vec<[i32; 2]>| GroupDef {
         loot: Default::default(),
+        who: None,
+        name: String::new(),
+        labels: Vec::new(),
+        seek: Vec::new(),
+        shop: None,
         at,
         foes: foes[k % foes.len()].clone(),
         alert,
@@ -644,6 +669,11 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
         let foes = foes_of(&s);
         let grp = |at: [i32; 2], k: usize, alert: i32, act: Act, faction: Option<Tag>| GroupDef {
             loot: Default::default(),
+            who: None,
+            name: String::new(),
+            labels: Vec::new(),
+            seek: Vec::new(),
+            shop: None,
             at,
             foes: foes[k % foes.len()].clone(),
             alert,
@@ -723,6 +753,11 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     let foes = foes_of(&s);
     let grp = |at: [i32; 2], act: Act, alert: i32, mods: Vec<Mod>, faction: Option<Tag>| GroupDef {
         loot: Default::default(),
+        who: None,
+        name: String::new(),
+        labels: Vec::new(),
+        seek: Vec::new(),
+        shop: None,
         at,
         foes: foes[0].clone(),
         alert,

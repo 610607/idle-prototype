@@ -2318,6 +2318,9 @@ pub struct SkirmishView {
     /// 上一仗：在哪一格、第几步、接上了几组、赢没赢。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_fight: Option<SkirmishFight>,
+    /// 这一趟镇上发生的事，按先后。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub chatter: Vec<SkirmishChat>,
 }
 
 /// 背包里的一种道具：几件、怎么用（`use` 是 `kits.json` 里的用法，`t` 是种类）。
@@ -2401,6 +2404,44 @@ pub struct SkirmishGroupView {
     /// 走向它：挨着它的那一格和要走几步（打掉了、没进门或走不到时没有）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approach: Option<SkirmishStep>,
+    /// 这个人的名字（镇上的人有自己的名字；别的组是第一个敌人的名字）。
+    pub name: String,
+    /// 身上的标签（职业、爱好、性格、阵营、这一趟得到的通缉、气头上）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<Ref>,
+    /// 开的店（挨着能交易）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shop: Option<SkirmishShop>,
+    /// 小队挨着他、能说话或交易。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub beside: bool,
+    /// 能对他做的事，头一个是主要的：`trade` 交易（开店的）、`attack` 攻击（敌对的）、`talk`
+    /// 说话（别的人）；后面是其余能做的。打掉了的没有。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<&'static str>,
+}
+
+/// 一家店：卖什么、收什么，各多少钱。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishShop {
+    pub sells: Vec<SkirmishWare>,
+    pub buys: Vec<SkirmishWare>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishWare {
+    pub item: String,
+    pub name: String,
+    pub price: Resources,
+    /// 现在做得成（买：家里的钱够；卖：战利品里有）。
+    pub ok: bool,
+}
+
+/// 镇上发生的一件事（人和人的互动、和小队说的话、交易），已经写成句子。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishChat {
+    pub step: u32,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2491,6 +2532,33 @@ pub(crate) fn skirmish_view(
                     label: g.label(c),
                     steps: n,
                 }),
+                name: crate::mech::skirmish::group_name(map, k),
+                tags: crate::mech::skirmish::tags_of(map, sk, k)
+                    .into_iter()
+                    .map(|t| refs::tag(state, t))
+                    .collect(),
+                shop: grp
+                    .shop
+                    .as_deref()
+                    .and_then(|s| crate::data::content().town.shops.iter().find(|x| x.id == s))
+                    .map(|s| {
+                        let ware = |w: &crate::data::skirmish::Ware, buy: bool| SkirmishWare {
+                            item: w.item.clone(),
+                            name: crate::data::Res::get(&w.item).name(),
+                            price: w.price.clone(),
+                            ok: if buy {
+                                crate::mech::ledger::covers(&state.cycle, &w.price)
+                            } else {
+                                sk.loot[crate::data::Res::get(&w.item)] > 0
+                            },
+                        };
+                        SkirmishShop {
+                            sells: s.sells.iter().map(|w| ware(w, true)).collect(),
+                            buys: s.buys.iter().map(|w| ware(w, false)).collect(),
+                        }
+                    }),
+                beside: crate::mech::skirmish::beside(map, sk, k),
+                acts: crate::mech::skirmish::acts(map, sk, k),
             })
         })
         .collect();
@@ -2611,6 +2679,14 @@ pub(crate) fn skirmish_view(
                 cell: m.cell,
                 label: g.label(m.cell),
                 until: m.until,
+            })
+            .collect(),
+        chatter: sk
+            .chatter
+            .iter()
+            .map(|c| SkirmishChat {
+                step: c.step,
+                text: crate::mech::skirmish::chat_text(map, c),
             })
             .collect(),
         last_fight: sk.fights.last().map(|f| SkirmishFight {

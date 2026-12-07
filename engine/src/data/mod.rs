@@ -1269,6 +1269,9 @@ pub struct Balance {
     /// 小地图的限格背包有几格（血瓶和每种道具各占一格，#288 第三轮）。
     #[serde(default)]
     pub bag_slots: u32,
+    /// 文字版和网页一次列出镇上最近几件事。
+    #[serde(default)]
+    pub chatter_shown: u32,
     /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
     pub lap_preview: u32,
     /// 整圈耗药超标: a standing route whose medicine use runs the stock above the 用药线's reserve
@@ -2309,6 +2312,8 @@ pub struct Content {
     pub terrains: Vec<skirmish::TerrainDef>,
     /// 小地图的道具（`kits.json`）。
     pub kits: Vec<skirmish::KitDef>,
+    /// 镇上的规矩（`town.json`）：人和人的互动、店。
+    pub town: skirmish::TownFile,
     /// The defenders that are not operatives (`characters.json`, with `backing`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
@@ -2504,6 +2509,7 @@ const FILES: &[(&str, &str)] = &[
     ("skirmish.json", include_str!("../../content/skirmish.json")),
     ("terrains.json", include_str!("../../content/terrains.json")),
     ("kits.json", include_str!("../../content/kits.json")),
+    ("town.json", include_str!("../../content/town.json")),
 ];
 
 fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
@@ -2644,6 +2650,7 @@ fn load() -> Content {
     let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
     let terrains: Vec<skirmish::TerrainDef> = parse("terrains.json");
     let kits: Vec<skirmish::KitDef> = parse("kits.json");
+    let town: skirmish::TownFile = parse("town.json");
     let mut missions: Vec<missions::MissionDef> = parse("missions.json");
     // 任务的敌人只写在它的小地图里（#288）：几波就是小地图里的组，按写的先后。
     for m in &mut missions {
@@ -2763,6 +2770,7 @@ fn load() -> Content {
         skirmishes,
         terrains,
         kits,
+        town,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
             .by_id
@@ -3022,6 +3030,11 @@ fn localize(c: &mut Content) {
     }
     for m in &mut c.skirmishes {
         m.name = text("area", &m.id, "name");
+        for g in &mut m.groups {
+            if let Some(w) = &g.who {
+                g.name = text("person", w, "name");
+            }
+        }
     }
     for m in &mut c.missions {
         m.name = text("mission", &m.id, "name");
@@ -3164,6 +3177,30 @@ pub fn validate() -> Vec<String> {
     errs.extend(c.balance.pace().check("balance.json pace"));
     for s in &c.skirmishes {
         errs.extend(s.check_with(|id| c.enemies.contains_key(id), |g| c.terrain(g).is_some()));
+    }
+    for s in &c.skirmishes {
+        for (k, g) in s.groups.iter().enumerate() {
+            if let Some(shop) = &g.shop {
+                if !c.town.shops.iter().any(|x| &x.id == shop) {
+                    errs.push(format!("skirmish.json {} group {k}: no shop {shop}", s.id));
+                }
+            }
+        }
+    }
+    for shop in &c.town.shops {
+        for w in shop.sells.iter().chain(&shop.buys) {
+            if Res::named(&w.item).is_none() {
+                errs.push(format!(
+                    "town.json shop {}: no resource {}",
+                    shop.id, w.item
+                ));
+            }
+        }
+    }
+    for m in &c.town.mingle {
+        if !crate::l10n::has(&format!("mingle.{}.text", m.id)) {
+            errs.push(format!("town.json mingle {}: no text", m.id));
+        }
     }
     for k in &c.kits {
         if Res::named(&k.id).is_none() {

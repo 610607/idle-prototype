@@ -173,3 +173,116 @@ fn the_dungeon_keeps_what_was_cleared_and_refills_on_the_wall_clock() {
         .clone();
     assert!(alive.iter().all(|a| *a));
 }
+
+fn town(e: &Engine) -> u16 {
+    missions::sweepable(&e.state)
+        .into_iter()
+        .find(|x| e.state.cycle.tile(x.0).skirmish.as_deref() == Some("town"))
+        .unwrap()
+        .0
+}
+
+fn on_map(e: &mut Engine) -> &mut idle_engine::mech::skirmish::Skirmish {
+    e.state
+        .cycle
+        .errand
+        .as_mut()
+        .unwrap()
+        .skirmish
+        .as_mut()
+        .unwrap()
+}
+
+#[test]
+fn townsfolk_wander_and_meet_by_their_tags() {
+    use idle_engine::mech::state::ChatKind;
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    for _ in 0..80 {
+        e.command(&Command::MissionWait).unwrap();
+    }
+    let sk = on_map(&mut e).clone();
+    assert!(sk.end.is_none(), "nobody in town is hostile");
+    let rules: std::collections::BTreeSet<u16> = sk
+        .chatter
+        .iter()
+        .filter_map(|c| match c.what {
+            ChatKind::Mingle { rule, .. } => Some(rule),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        rules.len() >= 2,
+        "townsfolk meet in more than one way: {rules:?}"
+    );
+    // 同一对人、同一条互动一趟只发生一次。
+    let mut seen = std::collections::BTreeSet::new();
+    for m in &sk.met {
+        assert!(seen.insert(*m), "{m:?} twice");
+    }
+}
+
+#[test]
+fn the_party_talks_and_trades_with_a_shopkeeper() {
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let map = idle_engine::data::content().skirmish("town").unwrap();
+    let k = map.groups.iter().position(|g| g.shop.is_some()).unwrap();
+    // 走远了说不了话。
+    assert!(e
+        .command(&Command::MissionTalk { group: k as u16 })
+        .is_err());
+    // 直接站到店主旁边（这里只看说话和交易）。
+    let g = map.grid();
+    let there = on_map(&mut e).pos[k];
+    let next = g
+        .neighbors(there)
+        .find(|&c| map.ground(c) != idle_engine::data::skirmish::Ground::Wall)
+        .unwrap();
+    on_map(&mut e).at = Some(next);
+    let steps = on_map(&mut e).steps;
+    e.command(&Command::MissionTalk { group: k as u16 })
+        .unwrap();
+    assert_eq!(on_map(&mut e).steps, steps, "talking takes no turn");
+    let view = e.view();
+    let skv = view
+        .missions
+        .on
+        .as_ref()
+        .unwrap()
+        .skirmish
+        .as_ref()
+        .unwrap();
+    assert_eq!(skv.groups[k].acts.first(), Some(&"trade"));
+    assert!(skv.chatter.last().is_some_and(|c| !c.text.is_empty()));
+    // 买一瓶血瓶：钱从家里扣，血瓶进背包。
+    let shop = &idle_engine::data::content().town.shops[0];
+    let ware = shop.sells.iter().find(|w| w.item == "potion").unwrap();
+    let scrap = idle_engine::data::Res::get("scrap");
+    idle_engine::mech::ledger::set(&mut e.state.cycle, scrap, 1000);
+    let before = on_map(&mut e).potions;
+    e.command(&Command::MissionTrade {
+        group: k as u16,
+        item: "potion".into(),
+        buy: true,
+    })
+    .unwrap();
+    assert_eq!(on_map(&mut e).potions, before + 1);
+    assert_eq!(
+        idle_engine::mech::ledger::read(&e.state.cycle, scrap),
+        1000 - ware.price[scrap]
+    );
+    // 没有战利品卖不了。
+    let sold = shop.buys[0].item.clone();
+    assert!(e
+        .command(&Command::MissionTrade {
+            group: k as u16,
+            item: sold,
+            buy: false,
+        })
+        .is_err());
+}

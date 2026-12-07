@@ -182,5 +182,10 @@
     "skills": ["baton_strike"],
     "gambits": [
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "baton_strike" }, "target": "front_lowest" }
-    ] }
+    ] },
+  {"id": "town_merchant", "labels": ["town", "merchant"], "icon": "class-postman", "terrain": "town", "rings": [0, 0], "row": "back", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["static_bolt"]},
+  {"id": "town_watch", "labels": ["town", "watchman"], "icon": "class-vanguard", "terrain": "town", "rings": [0, 0], "row": "front", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["rift_lash"]},
+  {"id": "town_thief", "labels": ["town", "thief"], "icon": "class-mist", "terrain": "town", "rings": [0, 0], "row": "front", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["rift_lash"]},
+  {"id": "town_traveler", "labels": ["town", "traveler"], "icon": "class-fogman", "terrain": "town", "rings": [0, 0], "row": "back", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["static_bolt"]},
+  {"id": "town_resident", "labels": ["town", "resident"], "icon": "class-technician", "terrain": "town", "rings": [0, 0], "row": "back", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["static_bolt"]}
 ]

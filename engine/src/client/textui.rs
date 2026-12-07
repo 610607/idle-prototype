@@ -112,7 +112,10 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MakeKit { .. }
         | Command::MissionUse { .. }
         // 原地等一回合：图上有会走的敌人时一项。
-        | Command::MissionWait => Reach::Menu,
+        | Command::MissionWait
+        // 镇上的人：挨着时说话一项，开店的每样货买、卖各一项。
+        | Command::MissionTalk { .. }
+        | Command::MissionTrade { .. } => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
@@ -310,6 +313,12 @@ pub fn samples() -> Vec<Command> {
         Command::Brew { n: 1 },
         Command::MissionHeal { op: None },
         Command::MissionWait,
+        Command::MissionTalk { group: 0 },
+        Command::MissionTrade {
+            group: 0,
+            item: "potion".into(),
+            buy: true,
+        },
         Command::MakeKit {
             item: "decoy".into(),
             n: 1,
@@ -1745,6 +1754,28 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         let at = crate::mech::skirmish::group_at(map, sk, k)
             .map(|c| g.label(c))
             .unwrap_or_default();
+        // 镇上的人（不和小队敌对）：名字、标签、开不开店，不写血量和警戒。
+        if !crate::mech::skirmish::foe(map, sk, k) {
+            let tags: Vec<String> = crate::mech::skirmish::tags_of(map, sk, k)
+                .into_iter()
+                .map(|t| t.name())
+                .collect();
+            let mut text = t!(
+                "cli.board.skirmish_person",
+                n = k + 1,
+                at = at,
+                who = crate::mech::skirmish::group_name(map, k),
+                tags = list(&tags)
+            );
+            if grp.shop.is_some() {
+                text = t!("cli.board.skirmish_shop", line = text);
+            }
+            if crate::mech::skirmish::beside(map, sk, k) {
+                text = t!("cli.board.skirmish_beside", line = text);
+            }
+            line(o, text);
+            continue;
+        }
         let mut text = t!(
             "cli.board.skirmish_group",
             n = k + 1,
@@ -1792,6 +1823,21 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
                 a = b.at + 1,
                 b = b.with + 1,
                 winner = b.winner + 1
+            ),
+        );
+    }
+    // 镇上最近发生的几件事。
+    let recent = sk
+        .chatter
+        .len()
+        .saturating_sub(crate::data::balance().chatter_shown as usize);
+    for c in &sk.chatter[recent..] {
+        line(
+            o,
+            t!(
+                "cli.board.skirmish_chat",
+                step = c.step,
+                text = crate::mech::skirmish::chat_text(map, c)
             ),
         );
     }
@@ -4902,6 +4948,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, e, sk);
             wait_item(&mut m, sk);
+            people_items(&e.state, &mut m, sk);
             kit_items(&mut m, e, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
@@ -4927,6 +4974,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, e, sk);
             wait_item(&mut m, sk);
+            people_items(&e.state, &mut m, sk);
             kit_items(&mut m, e, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
@@ -5169,6 +5217,63 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                     cell: Some(c),
                 },
             });
+        }
+    }
+}
+
+/// 小地图里挨着的镇上的人：说话一项；开店的每样货买、卖各一项（做得成的）。
+fn people_items(state: &GameState, m: &mut Vec<Item>, sk: &crate::mech::skirmish::Skirmish) {
+    use crate::mech::skirmish as s;
+    let Some(map) = sk.def() else { return };
+    for k in 0..map.groups.len() {
+        if !s::beside(map, sk, k) {
+            continue;
+        }
+        let who = s::group_name(map, k);
+        m.push(Item {
+            label: t!("cli.menu.mission_talk", who = who),
+            cmd: Command::MissionTalk { group: k as u16 },
+        });
+        let Some(shop) = map.groups[k]
+            .shop
+            .as_deref()
+            .and_then(|x| content().town.shops.iter().find(|s| s.id == x))
+        else {
+            continue;
+        };
+        for w in &shop.sells {
+            if crate::mech::ledger::covers(&state.cycle, &w.price) {
+                m.push(Item {
+                    label: t!(
+                        "cli.menu.mission_buy",
+                        who = who,
+                        item = crate::data::Res::get(&w.item).name(),
+                        price = cost_text(&w.price)
+                    ),
+                    cmd: Command::MissionTrade {
+                        group: k as u16,
+                        item: w.item.clone(),
+                        buy: true,
+                    },
+                });
+            }
+        }
+        for w in &shop.buys {
+            if sk.loot[crate::data::Res::get(&w.item)] > 0 {
+                m.push(Item {
+                    label: t!(
+                        "cli.menu.mission_sell",
+                        who = who,
+                        item = crate::data::Res::get(&w.item).name(),
+                        price = cost_text(&w.price)
+                    ),
+                    cmd: Command::MissionTrade {
+                        group: k as u16,
+                        item: w.item.clone(),
+                        buy: false,
+                    },
+                });
+            }
         }
     }
 }
@@ -5881,7 +5986,11 @@ mod tests {
                             | Command::MissionLeave
                             | Command::MissionHeal { .. }
                             | Command::MissionWait
+                            | Command::MissionTalk { .. }
+                            | Command::MissionTrade { .. }
                             | Command::Brew { .. }
+                            | Command::MakeKit { .. }
+                            | Command::MissionUse { .. }
                     ),
                     "{c:?} is ungated"
                 ),

@@ -57,6 +57,11 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
         Command::MissionUse { item, op, cell } => use_item(state, item, *op, *cell),
         Command::MissionHeal { op } => drink(state, *op),
         Command::MissionWait => on_map(state, |st, sk| skirmish::wait(st, sk)),
+        Command::MissionTalk { group } => on_map(state, |_, sk| {
+            let map = content().skirmish(&sk.map).ok_or(Refused::NoMap)?;
+            skirmish::talk(map, sk, *group as usize)
+        }),
+        Command::MissionTrade { group, item, buy } => trade(state, *group as usize, item, *buy),
         _ => return None,
     })
 }
@@ -163,7 +168,20 @@ pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
             let map = content().skirmish(t.skirmish.as_deref()?)?;
             let open = t.revealed()
                 && (t.revisit || (!state.cycle.is_owned(i) && !state.cycle.is_claimable(i)));
-            let left = thawed(state, i, map).iter().filter(|a| **a).count();
+            // 数和小队敌对的组（镇上的人不算）：小队的阵营看花名册上第一个写了阵营的人。
+            let side = state
+                .cycle
+                .fighters()
+                .filter_map(|o| state.cycle.entities.get(o.id))
+                .find_map(|e| crate::mech::sides::faction(e.def.as_str()));
+            let left = thawed(state, i, map)
+                .iter()
+                .enumerate()
+                .filter(|(k, a)| {
+                    **a && crate::mech::sides::between(side, map.groups[*k].faction)
+                        == crate::data::grammar::sides::Stance::Hostile
+                })
+                .count();
             open.then_some((i, left))
         })
         .collect()
@@ -325,6 +343,82 @@ pub fn use_item(
     }
 }
 
+/// 在第 `k` 组的店里买（`buy`）或卖一件 `item`（[`Command::MissionTrade`]）：价钱照
+/// `town.json` 的店。买的东西进背包（血瓶算血瓶，道具占背包格），钱从家里的库存扣；卖的是这一趟
+/// 捡到的战利品，钱记进战利品一起带回家。不花步数。
+pub fn trade(state: &mut GameState, k: usize, item: &str, buy: bool) -> ActResult {
+    let Some(sk) = skirmish(state) else {
+        return Err(t!("err.skirmish_none"));
+    };
+    let Some(map) = content().skirmish(&sk.map) else {
+        return Err(t!("err.skirmish_none"));
+    };
+    if !skirmish::beside(map, sk, k) {
+        return Err(t!("err.npc_far"));
+    }
+    let Some(shop) = map.groups[k]
+        .shop
+        .as_deref()
+        .and_then(|s| content().town.shops.iter().find(|x| x.id == s))
+    else {
+        return Err(t!("err.npc_no_shop"));
+    };
+    let list = if buy { &shop.sells } else { &shop.buys };
+    let Some(ware) = list.iter().find(|w| w.item == item) else {
+        return Err(t!("err.npc_no_ware"));
+    };
+    let r = crate::data::Res::get(item);
+    if buy {
+        if !crate::mech::ledger::covers(&state.cycle, &ware.price) {
+            return Err(t!("err.trade_short"));
+        }
+        let is_potion = r == potion();
+        let mut kit = sk.kit.clone();
+        if !is_potion {
+            if content().kit(item).is_none() {
+                return Err(t!("err.kit_unknown"));
+            }
+            match kit.iter_mut().find(|(i, _)| i == item) {
+                Some(slot) => slot.1 += 1,
+                None => kit.push((item.to_string(), 1)),
+            }
+        }
+        let slots = kit.iter().filter(|(_, n)| *n > 0).count() as u32
+            + u32::from(sk.potions > 0 || is_potion);
+        if slots > crate::data::balance().bag_slots {
+            return Err(t!("err.kit_full", n = crate::data::balance().bag_slots));
+        }
+        crate::mech::ledger::try_debit(state, &ware.price);
+        let sk = skirmish_mut(state).expect("checked");
+        if is_potion {
+            sk.potions += 1;
+        } else {
+            sk.kit = kit;
+        }
+    } else {
+        if sk.loot[r] < 1 {
+            return Err(t!("err.trade_none"));
+        }
+        let sk = skirmish_mut(state).expect("checked");
+        sk.loot[r] -= 1;
+        sk.loot.add(&ware.price);
+    }
+    let sk = skirmish_mut(state).expect("checked");
+    sk.chatter.push(crate::mech::state::Chat {
+        step: sk.steps,
+        what: crate::mech::state::ChatKind::Trade {
+            group: k as u16,
+            item: item.to_string(),
+            buy,
+        },
+    });
+    Ok(())
+}
+
+fn skirmish_mut(state: &mut GameState) -> Option<&mut Skirmish> {
+    state.cycle.errand.as_mut()?.skirmish.as_mut()
+}
+
 /// 血瓶（资源表里担“血瓶”的那一种）。
 fn potion() -> crate::data::Res {
     crate::data::Res::with(crate::data::ResRole::Potion)
@@ -438,6 +532,7 @@ fn refused(r: Refused) -> String {
         Refused::NoItem => t!("err.kit_none"),
         Refused::OutOfReach => t!("err.kit_reach"),
         Refused::Taken => t!("err.kit_taken"),
+        Refused::NotBeside => t!("err.npc_far"),
     }
 }
 

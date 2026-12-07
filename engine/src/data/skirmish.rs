@@ -120,6 +120,22 @@ pub struct GroupDef {
     /// 小队打掉这一组掉的战利品（离开小地图时带回家）。别家打掉的不掉。
     #[serde(default, skip_serializing_if = "super::Resources::is_zero")]
     pub loot: super::Resources,
+    /// 这一组是镇上的哪个人（`locales` 的 `person.<who>.name`，载入时填进 `name`）。不写就用
+    /// 第一个敌人定义的名字。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub who: Option<String>,
+    #[serde(skip)]
+    pub name: String,
+    /// 这个人自己的角色标签（性格、爱好……），叠在定义的标签上。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<Tag>,
+    /// 朝哪些标签的人走（按先后，先找第一种；找不到再按行为标签走）：小偷找旅人，卫兵找通缉的人。
+    /// 带的标签含定义的、组上的和这一趟里得到的（通缉、气头上）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seek: Vec<Tag>,
+    /// 开的店（`town.json` 的 `shops`）：小队挨着他能交易。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shop: Option<String>,
 }
 
 /// 叠在行为标签上、改走法的标签（第三轮方案“行为标签”）。
@@ -183,6 +199,8 @@ pub enum Act {
     /// 群聚：朝警戒范围里同一家的组走，挨上以后两组算一伙（打其中一组，另一组一起上）；小队进了
     /// 警戒范围就改追小队。
     Swarm,
+    /// 闲逛：每回合往旁边随便一格走一步（按步数和组号定，同一局重放一样）。镇上的人用。
+    Wander,
 }
 
 impl Act {
@@ -194,6 +212,7 @@ impl Act {
             Act::Prey => "prey",
             Act::Lightseek => "lightseek",
             Act::Swarm => "swarm",
+            Act::Wander => "wander",
         }
     }
 }
@@ -347,4 +366,51 @@ impl SkirmishDef {
         }
         errs
     }
+}
+
+/// 镇上的规矩（`town.json`）：人和人碰上会怎样、店里卖什么收什么。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TownFile {
+    #[serde(default)]
+    pub mingle: Vec<MingleDef>,
+    #[serde(default)]
+    pub shops: Vec<ShopDef>,
+}
+
+/// 两个不敌对的人挨上时的一种互动（按写的先后，一对人挑第一条对得上的；同一对、同一条一趟只发生
+/// 一次）：一边带 `a`、另一边带 `b`（标签含定义的、组上的和这一趟得到的）。文字在
+/// `locales` 的 `mingle.<id>.text`（`{a}`、`{b}` 是两个人）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MingleDef {
+    pub id: String,
+    pub a: Tag,
+    pub b: Tag,
+    /// 带 `a` 的那边得到的标签（这一趟里）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub a_gets: Vec<Tag>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub b_gets: Vec<Tag>,
+    /// 带 `b` 的那边去掉的标签（这一趟得到的才去得掉）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub b_loses: Vec<Tag>,
+    /// 带 `b` 的那边离开这张图（被押走）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub b_leaves: bool,
+}
+
+/// 一家店：卖什么（资源 id，一件的价钱）、收什么（一件给多少）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShopDef {
+    pub id: String,
+    #[serde(default)]
+    pub sells: Vec<Ware>,
+    #[serde(default)]
+    pub buys: Vec<Ware>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Ware {
+    /// 资源 id（血瓶、道具、材料都是资源）。
+    pub item: String,
+    pub price: Resources,
 }

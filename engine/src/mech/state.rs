@@ -1171,6 +1171,33 @@ pub struct Skirmish {
     /// 小队的阵营（进来的人的定义上的阵营标签，#378）：和哪些组敌对看它。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<crate::data::Tag>,
+    /// 每组这一趟里得到的标签（通缉、气头上……），按 `groups` 的先后；空的时候都没有。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub status: Vec<Vec<crate::data::Tag>>,
+    /// 这一趟已经发生过的人和人的互动：（带 `a` 的组、带 `b` 的组、`town.json` 里第几条）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met: Vec<(u16, u16, u16)>,
+    /// 这一趟镇上发生的事，按先后（存 key 和组号，不存句子）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chatter: Vec<Chat>,
+}
+
+/// 小地图上发生的一件事（镇上的人互动、小队和人说话、交易）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Chat {
+    pub step: u32,
+    pub what: ChatKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum ChatKind {
+    /// `town.json` 的第 `rule` 条互动：带 `a` 的组和带 `b` 的组。
+    Mingle { rule: u16, a: u16, b: u16 },
+    /// 小队和第 `group` 组说话，对方按 `tag` 这个标签答话（`talk.<tag>.text`）。
+    Talk { group: u16, tag: crate::data::Tag },
+    /// 小队在第 `group` 组的店里买（`buy`）或卖了一件 `item`。
+    Trade { group: u16, item: String, buy: bool },
 }
 
 /// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在、
