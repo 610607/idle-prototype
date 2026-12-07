@@ -30,7 +30,7 @@ import { reactionRows } from './Floats';
 import { sortieLine, sortieTarget, startPlan } from './Plan';
 import { heldTiles } from './Lens';
 import { PRIMARY, usePrimary } from './primary';
-import { PotionPicker, usePotions } from './Skirmish';
+import { KitPicker, PotionPicker, useKit, usePotions } from './Skirmish';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -939,15 +939,17 @@ function SweepRow({ t }: { t: TileView }) {
   const ready = view.squads.filter((s) => s.members.length && !s.running);
   const first = sw ? ready[0] : undefined;
   const [potions, setPotions] = usePotions();
-  usePrimary(first ? { label: tr('tile.sweep.go', { name: first.ref.name }), run: () => run({ cmd: 'sweep', squad: first.id, tile: t.i, potions }), disabled: busy } : null, PRIMARY.sweep);
+  const [kit, setKit] = useKit(potions);
+  usePrimary(first ? { label: tr('tile.sweep.go', { name: first.ref.name }), run: () => run({ cmd: 'sweep', squad: first.id, tile: t.i, potions, kit }), disabled: busy } : null, PRIMARY.sweep);
   if (!sw) return null;
   return (
     <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
       <span className="small">{tr('tile.sweep.hint', { n: sw.groups })}</span>
       <PotionPicker n={potions} setN={setPotions} />
+      <KitPicker kit={kit} setKit={setKit} potions={potions} />
       <div className="row wrap" style={{ gap: 6 }}>
         {ready.map((s) => (
-          <button key={s.id} className="btn primary" disabled={busy} onClick={() => run({ cmd: 'sweep', squad: s.id, tile: t.i, potions })}>
+          <button key={s.id} className="btn primary" disabled={busy} onClick={() => run({ cmd: 'sweep', squad: s.id, tile: t.i, potions, kit })}>
             <Icon id="route" size={14} /> {tr('tile.sweep.go', { name: s.ref.name })}
           </button>
         ))}

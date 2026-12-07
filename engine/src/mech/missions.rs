@@ -39,7 +39,8 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
             people,
             items,
             potions,
-        } => start(state, mission, people, items, *potions),
+            kit,
+        } => start(state, mission, people, items, *potions, kit),
         Command::MissionFight => fight(state).map(|_| ()),
         Command::MissionEnter { entrance } => enter(state, *entrance),
         Command::MissionWalk { cell } => walk(state, *cell),
@@ -48,8 +49,11 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
             squad,
             tile,
             potions,
-        } => sweep(state, *squad, *tile, *potions),
+            kit,
+        } => sweep(state, *squad, *tile, *potions, kit),
         Command::Brew { n } => brew(state, *n),
+        Command::MakeKit { item, n } => craft(state, item, *n),
+        Command::MissionUse { item, op, cell } => use_item(state, item, *op, *cell),
         Command::MissionHeal { op } => drink(state, *op),
         Command::MissionWait => on_map(state, |st, sk| skirmish::wait(st, sk)),
         _ => return None,
@@ -86,6 +90,7 @@ pub fn start(
     people: &[u32],
     items: &[u32],
     potions: u32,
+    kit: &[(String, u32)],
 ) -> ActResult {
     let Some(m) = board(state).into_iter().find(|m| m.id == id) else {
         return Err(t!("err.mission_none"));
@@ -103,8 +108,13 @@ pub fn start(
     if (potions as i64) > crate::mech::ledger::read(&state.cycle, potion()) {
         return Err(t!("err.potion_short"));
     }
+    if m.map.is_none() && !kit.is_empty() {
+        return Err(t!("err.potion_no_map"));
+    }
+    let kit = pack(state, potions, kit)?;
     errand::depart(state, people, &items)?;
     crate::mech::ledger::debit(state, potion(), potions as i64);
+    take_kit(state, &kit);
     let seed = match m.seed {
         Some(s) => s,
         None => state.rng.next_u64() >> 11,
@@ -126,6 +136,7 @@ pub fn start(
     e.seed = seed;
     e.skirmish = sk.map(|mut s| {
         s.potions = potions;
+        s.kit = kit;
         s
     });
     crate::mech::bus::emit(state, Event::new(Happened::Departed));
@@ -155,7 +166,13 @@ pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
 }
 
 /// 小队 `squad` 进家地图上 `tile` 这一格的小地图清剿：这一格要写了小地图、看得见、还没占。
-pub fn sweep(state: &mut GameState, squad: u32, tile: u16, potions: u32) -> ActResult {
+pub fn sweep(
+    state: &mut GameState,
+    squad: u32,
+    tile: u16,
+    potions: u32,
+    kit: &[(String, u32)],
+) -> ActResult {
     if !state.cycle.is_home() {
         return Err(t!("err.sweep_tile"));
     }
@@ -171,8 +188,10 @@ pub fn sweep(state: &mut GameState, squad: u32, tile: u16, potions: u32) -> ActR
     if (potions as i64) > crate::mech::ledger::read(&state.cycle, potion()) {
         return Err(t!("err.potion_short"));
     }
+    let kit = pack(state, potions, kit)?;
     errand::enter_squad(state, squad)?;
     crate::mech::ledger::debit(state, potion(), potions as i64);
+    take_kit(state, &kit);
     let party = state
         .cycle
         .errand
@@ -182,8 +201,95 @@ pub fn sweep(state: &mut GameState, squad: u32, tile: u16, potions: u32) -> ActR
         .clone();
     let mut sk = Skirmish::new(state, map, Site::Tile(tile), &party);
     sk.potions = potions;
+    sk.kit = kit;
     state.cycle.errand.as_mut().expect("just entered").skirmish = Some(sk);
     Ok(())
+}
+
+/// 进门带的道具（`kits.json` 的 id 和件数）：合并同一种、去掉 0 件，查家里够不够、背包装不装得下
+/// （血瓶和每种道具各占一格，至多 `bag_slots` 格）。
+fn pack(
+    state: &GameState,
+    potions: u32,
+    kit: &[(String, u32)],
+) -> Result<Vec<(String, u32)>, String> {
+    let mut out: Vec<(String, u32)> = Vec::new();
+    for (id, n) in kit.iter().filter(|(_, n)| *n > 0) {
+        if content().kit(id).is_none() {
+            return Err(t!("err.kit_unknown"));
+        }
+        match out.iter_mut().find(|(i, _)| i == id) {
+            Some(slot) => slot.1 += n,
+            None => out.push((id.clone(), *n)),
+        }
+    }
+    for (id, n) in &out {
+        let r = crate::data::Res::get(id);
+        if (*n as i64) > crate::mech::ledger::read(&state.cycle, r) {
+            return Err(t!("err.kit_short"));
+        }
+    }
+    let slots = out.len() as u32 + u32::from(potions > 0);
+    if slots > crate::data::balance().bag_slots {
+        return Err(t!("err.kit_full", n = crate::data::balance().bag_slots));
+    }
+    Ok(out)
+}
+
+/// 从家里的库存扣掉带走的道具。
+fn take_kit(state: &mut GameState, kit: &[(String, u32)]) {
+    for (id, n) in kit {
+        crate::mech::ledger::debit(state, crate::data::Res::get(id), *n as i64);
+    }
+}
+
+/// 没用完的道具（含血瓶），算成资源。
+fn kit_left(sk: &Skirmish) -> Resources {
+    let mut r = Resources::default();
+    r[potion()] += sk.potions as i64;
+    for (id, n) in &sk.kit {
+        r[crate::data::Res::get(id)] += *n as i64;
+    }
+    r
+}
+
+/// 在家做 `n` 件道具（[`Command::MakeKit`]，花 `kits.json` 写的资源）。
+pub fn craft(state: &mut GameState, item: &str, n: u32) -> ActResult {
+    if n == 0 {
+        return Err(t!("err.brew_none"));
+    }
+    let Some(def) = content().kit(item) else {
+        return Err(t!("err.kit_unknown"));
+    };
+    let mut cost = Resources::default();
+    for _ in 0..n {
+        cost.add(&def.cost);
+    }
+    crate::mech::cost::spend(state, &cost)?;
+    let mut got = Resources::default();
+    got[crate::data::Res::get(item)] = n as i64;
+    crate::mech::ledger::credit(state, &got);
+    Ok(())
+}
+
+/// 小地图里用一件带进来的道具（[`Command::MissionUse`]）：对人的（绷带）给 `op` 回血，不花步数；
+/// 对格子的扔到 `cell`，算一步，敌人走一回合。
+pub fn use_item(
+    state: &mut GameState,
+    item: &str,
+    op: Option<u32>,
+    cell: Option<u16>,
+) -> ActResult {
+    let Some(def) = content().kit(item) else {
+        return Err(t!("err.kit_unknown"));
+    };
+    match (&def.effect, cell) {
+        (crate::data::skirmish::KitUse::Heal { hp }, _) => heal_with(state, Some(item), *hp, op),
+        (_, Some(c)) => on_map(state, |st, sk| {
+            skirmish::use_kit(st, sk, item, c, None).map(|_| ())
+        }),
+        (_, None) => Err(t!("err.kit_cell")),
+    }
 }
 
 /// 血瓶（资源表里担“血瓶”的那一种）。
@@ -223,14 +329,28 @@ pub fn party_health(state: &GameState, sk: &Skirmish) -> Vec<(u32, i32, i32, boo
 /// 小地图里两仗之间喝一瓶血瓶（[`Command::MissionHeal`]）：`op` 给这个人喝，不写就给剩的血占比
 /// 最少的。回 `potion_heal` 的血（回满为止），不花步数。倒下的人喝不了（设计者 12-06：以后另加救人的物品）。
 pub fn drink(state: &mut GameState, op: Option<u32>) -> ActResult {
+    let heal = crate::data::balance().potion_heal;
+    heal_with(state, None, heal, op)
+}
+
+/// 给一个还站着的人回 `heal` 生命：`item` 是用掉的道具（`None` 是血瓶）。`op` 不写就给剩的血占比
+/// 最少的；回满为止，不花步数，倒下的人用不了。
+fn heal_with(state: &mut GameState, item: Option<&str>, heal: i32, op: Option<u32>) -> ActResult {
     let Some(sk) = skirmish(state) else {
         return Err(t!("err.skirmish_none"));
     };
     if sk.end.is_some() {
         return Err(t!("err.skirmish_over"));
     }
-    if sk.potions == 0 {
-        return Err(t!("err.potion_none"));
+    let have = match item {
+        None => sk.potions,
+        Some(id) => sk.kit.iter().find(|(i, _)| i == id).map_or(0, |x| x.1),
+    };
+    if have == 0 {
+        return Err(match item {
+            None => t!("err.potion_none"),
+            Some(_) => t!("err.kit_none"),
+        });
     }
     let mut who = party_health(state, sk);
     if let Some(o) = op {
@@ -240,7 +360,7 @@ pub fn drink(state: &mut GameState, op: Option<u32>) -> ActResult {
     }
     who.retain(|w| w.2 > 0 && !w.3 && op.is_none_or(|o| o == w.0));
     // 伤多伤少都能喝，回满了多出来的不算（设计者 12-07）。
-    let heal = crate::data::balance().potion_heal.max(1);
+    let heal = heal.max(1);
     who.sort_by_key(|&(id, max, missing, _)| {
         (
             std::cmp::Reverse(missing as i64 * 10_000 / max.max(1) as i64),
@@ -256,7 +376,15 @@ pub fn drink(state: &mut GameState, op: Option<u32>) -> ActResult {
         .as_mut()
         .and_then(|e| e.skirmish.as_mut())
         .expect("checked above");
-    sk.potions -= 1;
+    match item {
+        None => sk.potions -= 1,
+        Some(id) => {
+            if let Some(slot) = sk.kit.iter_mut().find(|(i, _)| i == id) {
+                slot.1 -= 1;
+            }
+            sk.kit.retain(|(_, n)| *n > 0);
+        }
+    }
     if let Some((_, h)) = sk.hurt.iter_mut().find(|(i, _)| *i == id) {
         h.damage = (missing - heal).max(0);
     }
@@ -274,6 +402,8 @@ fn refused(r: Refused) -> String {
         Refused::Entered => t!("err.skirmish_entered"),
         Refused::NotEntered => t!("err.skirmish_not_entered"),
         Refused::NoWay | Refused::NoMap => t!("err.skirmish_no_way"),
+        Refused::NoItem => t!("err.kit_none"),
+        Refused::OutOfReach => t!("err.kit_reach"),
     }
 }
 
@@ -443,9 +573,9 @@ fn conclude(state: &mut GameState, won: bool) -> ActResult {
         return Err(t!("err.mission_not_on"));
     };
     let holds = state.cycle.errand.as_ref().unwrap().holds;
-    let mut left = 0;
+    let mut left = Resources::default();
     if let Some(sk) = state.cycle.errand.as_mut().and_then(|e| e.skirmish.take()) {
-        left = sk.potions;
+        left = kit_left(&sk);
         for (id, h) in &sk.hurt {
             let id = EntityId(*id);
             state.cycle.hurt_aside(holds, id, h.damage, h.down);
@@ -497,8 +627,8 @@ fn conclude(state: &mut GameState, won: bool) -> ActResult {
             None,
         );
     }
-    // 没喝完的血瓶跟人一起回信箱。
-    loot[potion()] += left as i64;
+    // 没用完的血瓶和道具跟人一起回信箱。
+    loot.add(&left);
     errand::finish(state, loot).map(|_| ())
 }
 
@@ -510,9 +640,8 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
     };
     let hp: std::collections::BTreeMap<u32, crate::mech::state::Hurt> =
         sk.hurt.iter().cloned().collect();
-    if sk.potions > 0 {
-        let mut left = Resources::default();
-        left[potion()] = sk.potions as i64;
+    let left = kit_left(&sk);
+    if left != Resources::default() {
         crate::mech::ledger::credit(state, &left);
     }
     if let (true, Site::Tile(tile)) = (won, sk.site) {

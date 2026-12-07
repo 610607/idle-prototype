@@ -2,7 +2,7 @@
 // stocks, the current goal (a ring) and a menu; at the bottom sit one line for what the squads are
 // doing, one line for what to do next, the action bar (the selected tile's one main action) and a
 // small tab pill that shows a peek on a long press. Everything shows one line and opens in place.
-import { defaultPotions } from './Skirmish';
+import { defaultKit, defaultPotions } from './Skirmish';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
@@ -1212,7 +1212,10 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     sub = view.missions?.on ? t('shell.bar.sweep_busy') : t('tile.sweep.hint', { n: sweep.groups });
     tone = view.missions?.on ? 'warn' : 'good';
     button = (
-      <button className="bar-go" data-primary disabled={!!view.missions?.on} onClick={() => run({ cmd: 'sweep', squad: squad.id, tile: tile.i, potions: defaultPotions(view, game.balance.potion_carry) })}>
+      <button className="bar-go" data-primary disabled={!!view.missions?.on} onClick={() => {
+          const potions = defaultPotions(view, game.balance.potion_carry);
+          run({ cmd: 'sweep', squad: squad.id, tile: tile.i, potions, kit: defaultKit(view, game.content.kits, game.balance.bag_slots, potions) });
+        }}>
         {t('shell.bar.sweep_go')}
       </button>
     );

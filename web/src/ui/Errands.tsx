@@ -5,7 +5,7 @@ import type { MissionView, ParcelView } from '../types';
 import { Cost, Section, shows, useCtx } from './common';
 import { useLayer } from './layers';
 import { RefChip } from './Term';
-import { PotionPicker, usePotions } from './Skirmish';
+import { KitPicker, PotionPicker, useKit, usePotions } from './Skirmish';
 
 /** 家的出门（#257、#259、#260）：任务板。放在总部页最上面，拆总部时挪到“出门”。暂停和信箱在顶栏
  *  （界面结构 N1，#333）。 */
@@ -141,6 +141,7 @@ function MissionCard({ m, busy }: { m: MissionView; busy: boolean }) {
   const idle = view.operatives.filter((o) => o.assignment.t === 'idle' && !o.health.down);
   const [picked, setPicked] = useState<number[]>([]);
   const [potions, setPotions] = usePotions();
+  const [kit, setKit] = useKit(potions);
   const chosen = picked.filter((id) => idle.some((o) => o.id === id));
   const toggle = (id: number) =>
     setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : chosen.length < m.party_max ? [...chosen, id] : chosen);
@@ -179,11 +180,12 @@ function MissionCard({ m, busy }: { m: MissionView; busy: boolean }) {
             ))}
           </div>
           {m.small_map ? <PotionPicker n={potions} setN={setPotions} /> : null}
+          {m.small_map ? <KitPicker kit={kit} setKit={setKit} potions={potions} /> : null}
           <button
             className="btn primary small"
             disabled={!chosen.length}
             onClick={() => {
-              if (run({ cmd: 'start_mission', mission: m.id, people: chosen, items: [], potions: m.small_map ? potions : 0 }, t('errands.board.left', { name: m.name }))) setPicked([]);
+              if (run({ cmd: 'start_mission', mission: m.id, people: chosen, items: [], potions: m.small_map ? potions : 0, kit: m.small_map ? kit : [] }, t('errands.board.left', { name: m.name }))) setPicked([]);
             }}
           >
             {t('errands.board.go', { n: chosen.length })}

@@ -1,6 +1,6 @@
 //! 小地图（#288）的定义：一格拉近以后的地形、入口和这一格的势力（`skirmish.json`）。
 //!
-//! 一张小地图是几行字：`.` 空地、`#` 墙、`E` 入口（只能在边上），别的字是地形（`terrain.json`
+//! 一张小地图是几行字：`.` 空地、`#` 墙、`E` 入口（只能在边上），别的字是地形（`terrains.json`
 //! 里登记的一个字，走得进，在那一格打起来双方开场挂标签，[`TerrainDef`]）。势力是几组敌人，每组
 //! 站在一格上，写着是哪些敌人（`foes`，敌人定义的 id）、警戒范围（`alert`，格数）和属于哪家
 //! （`faction`，不同家的组挨上会互打）。敌人只在这里定义
@@ -8,11 +8,11 @@
 //!
 //! 走和打由游戏层做（`mech/skirmish.rs`）；这里只有形状和自查。
 
-use crate::data::Tag;
+use crate::data::{Resources, Tag};
 use crate::kernel::geom::Grid;
 use serde::{Deserialize, Serialize};
 
-/// 一种地形（`terrain.json` 的一行，第三轮方案“地形标签和开场标签”）：地图里写一个字，走得进；
+/// 一种地形（`terrains.json` 的一行，第三轮方案“地形标签和开场标签”）：地图里写一个字，走得进；
 /// 在这一格或挨着它的格子上开打时，双方开场挂 `both`，站在它上面的一方再挂 `own`。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TerrainDef {
@@ -28,6 +28,43 @@ pub struct TerrainDef {
     /// 照亮离它不超过几格的格子（路灯；0 是不亮）。亮不挂标签，只管趋光、怕光的组怎么走。
     #[serde(default, skip_serializing_if = "is_zero")]
     pub light: i32,
+}
+
+/// 小地图里用的一种道具（`kits.json` 的一行，第三轮方案“多种道具”）：家里花 `cost` 做一件，存成
+/// 资源表里同名的那种资源；进门时挑进限格背包，在小地图里对人或对格子用（`use`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KitDef {
+    /// 资源表里的 id（做出来的道具就是这种资源）。
+    pub id: String,
+    pub cost: Resources,
+    /// 对格子用的道具能扔多远（离小队几格以内）。
+    #[serde(default)]
+    pub reach: i32,
+    #[serde(rename = "use")]
+    pub effect: KitUse,
+}
+
+/// 道具做什么。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum KitUse {
+    /// 给一个还站着的人回 `hp` 生命（回满为止，不花步数）。
+    Heal { hp: i32 },
+    /// 闪光：这一格 `reach` 格以内亮 `turns` 回合，在里面的组停一回合。
+    Flash { reach: i32, turns: u32 },
+    /// 诱饵：`turns` 回合里带“追猎”的组朝它走，不追小队。
+    Decoy { turns: u32 },
+    /// 雷：在它旁边开打时，那一方每人开场挂 `tags`（炸一次就没了）。
+    Mine { tags: Vec<(Tag, i32)> },
+    /// 这一格和旁边四格变成 `terrain` 地形 `turns` 回合（毒瓶：毒雾）。
+    Fog { terrain: String, turns: u32 },
+}
+
+impl KitUse {
+    /// 对格子用（不是对人）。
+    pub fn on_cell(&self) -> bool {
+        !matches!(self, KitUse::Heal { .. })
+    }
 }
 
 fn is_zero(n: &i32) -> bool {

@@ -108,6 +108,9 @@ pub fn reach(cmd: &Command) -> Reach {
         // 做血瓶（药品够时）、小地图里喝血瓶（带了、有人受伤时）。
         | Command::Brew { .. }
         | Command::MissionHeal { .. }
+        // 做道具（资源够时每种一项）、小地图里用道具（对人的给伤最重的，对格子的给几个落点）。
+        | Command::MakeKit { .. }
+        | Command::MissionUse { .. }
         // 原地等一回合：图上有会走的敌人时一项。
         | Command::MissionWait => Reach::Menu,
         Command::SetDial { .. }
@@ -292,6 +295,7 @@ pub fn samples() -> Vec<Command> {
             people: vec![2],
             items: vec![],
             potions: 1,
+            kit: vec![("flashbang".into(), 1)],
         },
         Command::MissionFight,
         Command::MissionEnter { entrance: 0 },
@@ -301,10 +305,20 @@ pub fn samples() -> Vec<Command> {
             squad: 1,
             tile: 0,
             potions: 2,
+            kit: vec![],
         },
         Command::Brew { n: 1 },
         Command::MissionHeal { op: None },
         Command::MissionWait,
+        Command::MakeKit {
+            item: "decoy".into(),
+            n: 1,
+        },
+        Command::MissionUse {
+            item: "flashbang".into(),
+            op: None,
+            cell: Some(12),
+        },
     ]
 }
 
@@ -1763,6 +1777,9 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         }
         if let Some(x) = sk.heard.get(k).copied().flatten() {
             text = t!("cli.board.skirmish_heard", line = text, at = g.label(x));
+        }
+        if crate::mech::skirmish::stunned(sk, k) {
+            text = t!("cli.board.skirmish_stunned", line = text);
         }
         line(o, text);
     }
@@ -4876,6 +4893,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, e, sk);
             wait_item(&mut m, sk);
+            kit_items(&mut m, e, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
             heal_item(&mut m, skv);
@@ -4892,6 +4910,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, e, sk);
             wait_item(&mut m, sk);
+            kit_items(&mut m, e, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
             heal_item(&mut m, skv);
@@ -4933,6 +4952,39 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                 cmd: Command::Brew { n: 1 },
             });
         }
+        // 做道具：有能进的小地图、资源够做一件时每种一项。
+        if small_maps {
+            for k in &crate::data::content().kits {
+                let r = Res::get(&k.id);
+                if !e.state.cycle.resources.covers(&k.cost) {
+                    continue;
+                }
+                m.push(Item {
+                    label: t!(
+                        "cli.menu.make_kit",
+                        name = r.name(),
+                        cost = cost_text(&k.cost),
+                        have = v.resources[r]
+                    ),
+                    cmd: Command::MakeKit {
+                        item: k.id.clone(),
+                        n: 1,
+                    },
+                });
+            }
+        }
+        // 进小地图带的道具：家里有的每种带一件，血瓶之外装满背包为止。
+        let kit: Vec<(String, u32)> = crate::data::content()
+            .kits
+            .iter()
+            .filter(|k| v.resources[Res::get(&k.id)] > 0)
+            .take(
+                crate::data::balance()
+                    .bag_slots
+                    .saturating_sub(u32::from(carry > 0)) as usize,
+            )
+            .map(|k| (k.id.clone(), 1))
+            .collect();
         // 清剿：派头一支在家待命、有人站得起来的小队。
         let ready = e.state.cycle.squads().find(|s| {
             s.trip.is_none()
@@ -4957,6 +5009,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                         squad: sq.id,
                         tile: x.tile,
                         potions: carry,
+                        kit: kit.clone(),
                     },
                 });
             }
@@ -4978,6 +5031,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
                     people: pick.iter().map(|p| p.0).collect(),
                     items: vec![],
                     potions: if x.small_map { carry } else { 0 },
+                    kit: if x.small_map { kit.clone() } else { vec![] },
                 },
             });
         }
@@ -4999,6 +5053,86 @@ fn heal_item(m: &mut Vec<Item>, skv: &crate::client::view::SkirmishView) {
             ),
             cmd: Command::MissionHeal { op: None },
         });
+    }
+}
+
+/// 小地图里用带进来的道具：对人的（绷带）有还站着的人受伤时给伤最重的；对格子的给几个落点——
+/// 闪光弹、毒瓶扔到够得着的每一组身上，雷放在往最近一组走的第一格，诱饵扔到够得着的、离小队最远
+/// 的一格（把追猎的引开）。
+fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish) {
+    use crate::data::skirmish::KitUse;
+    let (Some(map), Some(at)) = (sk.def(), sk.at) else {
+        return;
+    };
+    if sk.end.is_some() {
+        return;
+    }
+    let g = map.grid();
+    let hurt = crate::mech::missions::party_health(&e.state, sk)
+        .iter()
+        .any(|w| w.2 > 0 && !w.3);
+    for (id, n) in &sk.kit {
+        let Some(def) = crate::data::content().kit(id) else {
+            continue;
+        };
+        let name = Res::get(id).name();
+        let mut cells: Vec<u16> = Vec::new();
+        match &def.effect {
+            KitUse::Heal { hp } => {
+                if hurt {
+                    m.push(Item {
+                        label: t!("cli.menu.mission_use_heal", name = name, n = n, hp = hp),
+                        cmd: Command::MissionUse {
+                            item: id.clone(),
+                            op: None,
+                            cell: None,
+                        },
+                    });
+                }
+                continue;
+            }
+            KitUse::Flash { .. } | KitUse::Fog { .. } => {
+                for k in 0..map.groups.len() {
+                    if let Some(c) = crate::mech::skirmish::group_at(map, sk, k)
+                        .filter(|&c| sk.alive[k] && g.manhattan(at, c) <= def.reach)
+                    {
+                        cells.push(c);
+                    }
+                }
+            }
+            KitUse::Mine { .. } => {
+                if let Some((_, goal)) = crate::mech::skirmish::nearest(map, sk) {
+                    if let Ok(p) = crate::mech::skirmish::path_to(map, sk, goal) {
+                        cells.extend(p.first().map(|&c| c as u16));
+                    }
+                }
+            }
+            KitUse::Decoy { .. } => {
+                cells.extend(
+                    g.all()
+                        .filter(|&c| {
+                            map.ground(c) != crate::data::skirmish::Ground::Wall
+                                && g.manhattan(at, c) <= def.reach
+                        })
+                        .max_by_key(|&c| (g.manhattan(at, c), std::cmp::Reverse(c))),
+                );
+            }
+        }
+        for c in cells {
+            m.push(Item {
+                label: t!(
+                    "cli.menu.mission_use_cell",
+                    name = name,
+                    n = n,
+                    at = g.label(c)
+                ),
+                cmd: Command::MissionUse {
+                    item: id.clone(),
+                    op: None,
+                    cell: Some(c),
+                },
+            });
+        }
     }
 }
 
@@ -5039,6 +5173,40 @@ fn party_text(o: &mut String, skv: &crate::client::view::SkirmishView) {
             n = skv.potions
         ),
     );
+    if !skv.kit.is_empty() {
+        let items: Vec<String> = skv
+            .kit
+            .iter()
+            .map(|k| {
+                let name = crate::data::Res::get(&k.id).name();
+                if k.on_cell {
+                    t!(
+                        "cli.board.skirmish_kit_item",
+                        name = name,
+                        n = k.n,
+                        reach = k.reach
+                    )
+                } else {
+                    t!("cli.board.skirmish_kit_self", name = name, n = k.n)
+                }
+            })
+            .collect();
+        line(o, t!("cli.board.skirmish_kit", list = list(&items)));
+    }
+    if !skv.marks.is_empty() {
+        let items: Vec<String> = skv
+            .marks
+            .iter()
+            .map(|m| {
+                t!(
+                    "cli.board.skirmish_mark",
+                    name = crate::data::Res::get(&m.item).name(),
+                    at = m.label.clone()
+                )
+            })
+            .collect();
+        line(o, t!("cli.board.skirmish_marks", list = list(&items)));
+    }
 }
 
 /// 走完、打完以后每人的血（倒下的写倒下）。

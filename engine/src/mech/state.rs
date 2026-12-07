@@ -1153,6 +1153,25 @@ pub struct Skirmish {
     /// 步为止（0 是一直亮）。地形自己的光（路灯）不记在这里。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lights: Vec<Light>,
+    /// 带进来还没用的道具（`kits.json` 的 id 和件数，血瓶另记在 `potions`）。结束时剩的跟人回去。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kit: Vec<(String, u32)>,
+    /// 每组被闪光弹晃到第几步为止（这几步里不动）；空的时候谁也没被晃。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stun: Vec<u32>,
+    /// 扔在地上的道具（诱饵、雷、毒雾）：哪一种、哪一格、到第几步为止（0 是一直在，雷炸了才没）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Dropped>,
+}
+
+/// 扔在小地图上的一件道具（`Skirmish::marks`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Dropped {
+    /// `kits.json` 的 id。
+    pub item: String,
+    pub cell: u16,
+    #[serde(default)]
+    pub until: u32,
 }
 
 /// 小地图上一处光（`Skirmish::lights`）。

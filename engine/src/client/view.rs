@@ -250,6 +250,10 @@ pub struct GivenView {
     pub writes: Vec<Tag>,
 }
 
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
 fn is_zero_i32(v: &i32) -> bool {
     *v == 0
 }
@@ -2276,7 +2280,7 @@ pub struct SkirmishView {
     pub h: i32,
     /// 每一格的地面，按行：`floor`、`wall`、`entrance`。
     pub ground: Vec<&'static str>,
-    /// 每一格的地形（`terrain.json` 的 id），按行；空地、墙、入口是空串。整张图没有地形时是空的。
+    /// 每一格的地形（`terrains.json` 的 id），按行；空地、墙、入口是空串。整张图没有地形时是空的。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub terrain: Vec<&'static str>,
     /// 这张图上有的地形：在那一格开打时双方（`both`）、站在上面的一方（`own`）开场挂什么。
@@ -2297,9 +2301,38 @@ pub struct SkirmishView {
     pub party: Vec<SkirmishMember>,
     /// 带进来还没喝的血瓶（`MissionHeal`，一瓶回 `balance.potion_heal`）。
     pub potions: u32,
+    /// 背包里带进来的道具（`kits.json`），按带进来的先后。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kit: Vec<SkirmishKit>,
+    /// 扔在地上还在起作用的道具（诱饵、雷、毒雾）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<SkirmishMark>,
     /// 上一仗：在哪一格、第几步、接上了几组、赢没赢。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_fight: Option<SkirmishFight>,
+}
+
+/// 背包里的一种道具：几件、怎么用（`use` 是 `kits.json` 里的用法，`t` 是种类）。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishKit {
+    pub id: String,
+    pub n: u32,
+    /// 投掷距离（对格子用的道具；对人用的是 0）。
+    pub reach: i32,
+    /// 对格子用（投掷），不是对人用。
+    pub on_cell: bool,
+    #[serde(rename = "use")]
+    pub effect: crate::data::skirmish::KitUse,
+}
+
+/// 扔在地上的一件道具：哪一种、哪一格、到第几回合为止（0 是一直在）。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishMark {
+    pub item: String,
+    pub cell: u16,
+    pub label: String,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub until: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2349,6 +2382,9 @@ pub struct SkirmishGroupView {
     /// 被惊动了、正在追小队。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub roused: bool,
+    /// 被闪光弹晃住了，这一回合不动。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub stunned: bool,
     pub foes: Vec<refs::Ref>,
     /// 每个敌人的生命和攻击（和 `foes` 一一对应，按这一趟的强弱档算）。
     pub stats: Vec<SkirmishFoe>,
@@ -2419,6 +2455,7 @@ pub(crate) fn skirmish_view(
                 mods: grp.mods.iter().map(|m| m.id()).collect(),
                 heard: sk.heard.get(k).copied().flatten().map(cell),
                 roused: crate::mech::skirmish::roused(sk, k),
+                stunned: crate::mech::skirmish::stunned(sk, k),
                 foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
                 stats: grp
                     .foes
@@ -2539,6 +2576,31 @@ pub(crate) fn skirmish_view(
         groups,
         party,
         potions: sk.potions,
+        kit: sk
+            .kit
+            .iter()
+            .filter_map(|(id, n)| {
+                let k = c.kit(id)?;
+                Some(SkirmishKit {
+                    id: id.clone(),
+                    n: *n,
+                    reach: k.reach,
+                    on_cell: k.effect.on_cell(),
+                    effect: k.effect.clone(),
+                })
+            })
+            .collect(),
+        marks: sk
+            .marks
+            .iter()
+            .filter(|m| crate::mech::skirmish::mark_on(sk, m))
+            .map(|m| SkirmishMark {
+                item: m.item.clone(),
+                cell: m.cell,
+                label: g.label(m.cell),
+                until: m.until,
+            })
+            .collect(),
         last_fight: sk.fights.last().map(|f| SkirmishFight {
             label: g.label(f.at),
             step: f.step,
@@ -4066,6 +4128,8 @@ pub struct ContentView {
     pub rift_kinds: Vec<crate::data::RiftKindDef>,
     /// 街区色板：每色的 id、名字、色值（`#rrggbb`），街区的 `color` 是这里的编号。
     pub district_colors: Vec<crate::data::DistrictColorDef>,
+    /// 小地图道具（`kits.json`）：在家花什么做一件、投掷距离、怎么用。
+    pub kits: Vec<crate::data::skirmish::KitDef>,
 }
 
 pub fn content_view() -> ContentView {
@@ -4086,6 +4150,7 @@ pub fn content_view() -> ContentView {
         policies: c.policies.clone(),
         rift_kinds: c.rift_kinds.clone(),
         district_colors: c.district_colors.clone(),
+        kits: c.kits.clone(),
     }
 }
 

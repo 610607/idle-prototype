@@ -52,6 +52,7 @@ fn starting_checks_the_party_and_the_board() {
         people,
         items: vec![],
         potions: 0,
+        kit: vec![],
     };
     assert!(e
         .command(&Command::StartMission {
@@ -59,6 +60,7 @@ fn starting_checks_the_party_and_the_board() {
             people: idle.clone(),
             items: vec![],
             potions: 0,
+            kit: vec![],
         })
         .is_err());
     let too_many: Vec<u32> = e.state.cycle.operatives().map(|o| o.id.0).collect();
@@ -87,6 +89,7 @@ fn a_won_rescue_brings_the_party_and_the_rescued_home_through_the_mailbox() {
         people: idle.clone(),
         items: vec![],
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     assert_eq!(e.state.cycle.operatives().count(), before - idle.len());
@@ -125,6 +128,7 @@ fn the_rescue_is_won_by_two_starters() {
         people: idle,
         items: vec![],
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     assert!(missions::fight(&mut e.state).unwrap());
@@ -139,6 +143,7 @@ fn the_rescue_map_is_walked_step_by_step_and_can_be_left() {
         people: idle.clone(),
         items: vec![],
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     let sk = missions::skirmish(&e.state).expect("营救任务有小地图");
@@ -204,6 +209,7 @@ fn counts_of_departures_wins_and_claims_are_conditions() {
         people: idle,
         items: vec![],
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     assert!(read(&e.state, r#"{"count":"departed","at_least":1}"#));

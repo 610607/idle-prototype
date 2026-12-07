@@ -1501,6 +1501,8 @@ export interface Balance {
   potion_medicine: number;
   potion_heal: number;
   potion_carry: number;
+  /** 小地图背包几格（血瓶和每种道具各占一格）。 */
+  bag_slots: number;
   surge_interval: number;
   tide_horizon: number;
   trust_policy: number;
@@ -1529,6 +1531,8 @@ export interface ContentView {
   rift_kinds: { id: string; name: string; icon: string; resident: string }[];
   /** 街区色板：街区的 `color` 是这里的编号；`rgb` 是 `#rrggbb`。 */
   district_colors: { id: string; name: string; rgb: string }[];
+  /** 小地图道具（`kits.json`）：在家花 `cost` 做一件；`reach` 是投掷距离。 */
+  kits: { id: string; cost: Record<string, number>; reach: number; use: SkirmishKit['use'] }[];
 }
 
 export type Command =
@@ -1589,17 +1593,20 @@ export type Command =
   /** 点收信箱里的一件（#260）。 */
   | { cmd: 'claim_parcel'; parcel: number }
   /** 从任务板出发（#259）：闲着的人、仓库里装备的实体编号。 */
-  | { cmd: 'start_mission'; mission: string; people: number[]; items: number[]; potions?: number }
+  | { cmd: 'start_mission'; mission: string; people: number[]; items: number[]; potions?: number; kit?: [string, number][] }
   /** 自动打完正在做的任务（有小地图就一路走向最近的一组）。 */
   | { cmd: 'mission_fight' }
   /** 任务的小地图（#288）：从第几个入口进门、走到一格、撤出。 */
   | { cmd: 'mission_enter'; entrance: number }
   | { cmd: 'mission_walk'; cell: number }
   | { cmd: 'mission_leave' }
-  | { cmd: 'sweep'; squad: number; tile: number; potions?: number }
+  | { cmd: 'sweep'; squad: number; tile: number; potions?: number; kit?: [string, number][] }
   | { cmd: 'brew'; n: number }
   | { cmd: 'mission_heal'; op?: number }
-  | { cmd: 'mission_wait' };
+  | { cmd: 'mission_wait' }
+  /** 在家做道具（`kits.json`）；小地图里用背包里的一件：治疗类给 `op`，投掷类投向 `cell`。 */
+  | { cmd: 'make_kit'; item: string; n: number }
+  | { cmd: 'mission_use'; item: string; op?: number; cell?: number };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
@@ -1617,7 +1624,7 @@ export interface SkirmishView {
   w: number;
   h: number;
   ground: ('floor' | 'wall' | 'entrance')[];
-  /** 每一格的地形 id（`terrain.json`），空串是没有；整张图没地形时不写。 */
+  /** 每一格的地形 id（`terrains.json`），空串是没有；整张图没地形时不写。 */
   terrain?: string[];
   /** 这张图上有的地形：开打时双方（`both`）、站在上面的一方（`own`）开场挂几层什么标签。 */
   terrains?: { id: string; both: [Ref, number][]; own: [Ref, number][]; light?: number }[];
@@ -1643,6 +1650,8 @@ export interface SkirmishView {
     heard?: { cell: number; label: string };
     /** 被惊动了、正在追小队。 */
     roused?: boolean;
+    /** 被闪光弹晃住了，这一回合不动。 */
+    stunned?: boolean;
     foes: Ref[];
     /** 每个敌人现在的生命、满生命和攻击（和 `foes` 一一对应；和别家互打留下的伤已扣掉，没了的是 0）。 */
     stats?: { hp: number; max: number; atk: number }[];
@@ -1651,7 +1660,25 @@ export interface SkirmishView {
   party: { name: string; class: string; hp: number; max: number; down: boolean; id: number }[];
   /** 带进来还没喝的血瓶（`mission_heal`，一瓶回 `balance.potion_heal`，倒下的人喝不了）。 */
   potions: number;
+  /** 背包里带进来的道具（`kits.json`）。 */
+  kit?: SkirmishKit[];
+  /** 扔在地上还在起作用的道具（诱饵、地雷、毒雾），`until` 是到第几回合为止（没有是一直在）。 */
+  marks?: { item: string; cell: number; label: string; until?: number }[];
   last_fight?: { label: string; step: number; groups: number; won: boolean };
+}
+
+/** 背包里的一种道具：几件、投掷距离、怎么用（`use.t` 是种类）。 */
+export interface SkirmishKit {
+  id: string;
+  n: number;
+  reach: number;
+  on_cell: boolean;
+  use:
+    | { t: 'heal'; hp: number }
+    | { t: 'flash'; reach: number; turns: number }
+    | { t: 'decoy'; turns: number }
+    | { t: 'mine'; tags: [string, number][] }
+    | { t: 'fog'; terrain: string; turns: number };
 }
 
 /** 小地图走路预演（引擎 `WalkPreview`）：依次走进的格子，在第几格挨上敌人停下开打。 */

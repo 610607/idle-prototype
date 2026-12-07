@@ -122,6 +122,7 @@ fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
         squad: squad(e),
         tile,
         potions: if heal { carry.min(have) } else { 0 },
+        kit: vec![],
     })
     .unwrap();
     e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
@@ -583,6 +584,7 @@ fn auto_sweep_drinks_between_fights() {
             squad: squad(&e),
             tile: g9,
             potions: carry,
+            kit: vec![],
         })
         .unwrap();
         e.command(&Command::MissionEnter { entrance: 0 }).unwrap();

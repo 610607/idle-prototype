@@ -475,6 +475,16 @@ impl<'a, 'd> Battle<'a, 'd> {
         }
         let parts = std::mem::take(&mut cx.bits).join(&t!("battle.sep.comma"));
         let (text, tags) = match (card, r.pair()) {
+            (None, Some((a, b))) if parts.is_empty() => (
+                t!(
+                    "battle.log.tag_reaction_bare",
+                    reaction = r.said(),
+                    name = self.units[target].said(),
+                    a = a.said(),
+                    b = b.said()
+                ),
+                vec![a, b],
+            ),
             (None, Some((a, b))) => (
                 t!(
                     "battle.log.tag_reaction",

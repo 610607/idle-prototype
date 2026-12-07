@@ -17,7 +17,7 @@
 //! 这一步只有小地图自己的局面（[`Skirmish`]），不动 `GameState`；进出、每步让家走
 //! `small_map_step_secs`、结束进信箱（`mech::errand`）、塔、多队、战利品在后面几步接。
 
-use crate::data::skirmish::{Act, Ground, Mod, SkirmishDef};
+use crate::data::skirmish::{Act, Ground, KitUse, Mod, SkirmishDef, TerrainDef};
 use crate::data::Tag;
 use crate::data::{balance, content};
 use crate::kernel::entity::EntityId;
@@ -26,7 +26,7 @@ use crate::mech::battle::report::UnitSpec;
 use crate::mech::battle::report::{BattleInput, BattleReport};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
-pub use crate::mech::state::{Brawl, End, Fight, Light, Site, Skirmish};
+pub use crate::mech::state::{Brawl, Dropped, End, Fight, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
 use crate::rules::space::{self, Graph};
 use crate::rules::walk::{self, Flow, Leap, Walker};
@@ -43,6 +43,10 @@ pub enum Refused {
     NoWay,
     /// 没有这张小地图。
     NoMap,
+    /// 背包里没有这件道具（或者不是对格子用的）。
+    NoItem,
+    /// 扔不到这一格（墙、太远）。
+    OutOfReach,
 }
 
 impl Skirmish {
@@ -70,6 +74,9 @@ impl Skirmish {
             heard: Vec::new(),
             brawls: Vec::new(),
             lights: Vec::new(),
+            kit: Vec::new(),
+            stun: Vec::new(),
+            marks: Vec::new(),
         }
     }
 
@@ -126,31 +133,89 @@ pub fn foe_hurt(sk: &Skirmish, k: usize) -> &[i32] {
     sk.foe_hurt.get(k).map_or(&[], |v| v.as_slice())
 }
 
-/// 在 `ours` 这一格和 `theirs` 这一格之间开打时，地形给双方开场挂的标签（`terrain.json`）：两格
-/// 上的地形的 `both` 双方都挂（同一种地形只算一次），站在上面的一方再挂它的 `own`。
+/// 第 `c` 格现在是什么地形：扔下的毒瓶还在冒的（这一格和旁边四格）先算，再按地图写的字。
+pub fn terrain_at(map: &SkirmishDef, sk: &Skirmish, c: u16) -> Option<&'static TerrainDef> {
+    let cn = content();
+    let g = map.grid();
+    for m in sk.marks.iter().filter(|m| active(sk, m.until)) {
+        if let Some(KitUse::Fog { terrain, .. }) = cn.kit(&m.item).map(|k| &k.effect) {
+            if g.manhattan(m.cell, c) <= 1 {
+                return cn.terrains.iter().find(|t| &t.id == terrain);
+            }
+        }
+    }
+    cn.terrain(map.glyph(c))
+}
+
+/// 第 `k` 组这一回合被闪光弹晃住了，不动。
+pub fn stunned(sk: &Skirmish, k: usize) -> bool {
+    sk.stun.get(k).is_some_and(|&u| sk.steps <= u)
+}
+
+/// 扔在地上的这件道具还在起作用。
+pub fn mark_on(sk: &Skirmish, m: &Dropped) -> bool {
+    active(sk, m.until)
+}
+
+/// 到第 `until` 步为止的东西现在还在不在（0 是一直在）。
+fn active(sk: &Skirmish, until: u32) -> bool {
+    until == 0 || sk.steps <= until
+}
+
+/// 在 `ours` 这一格和 `theirs` 这一格之间开打时，地形给双方开场挂的标签（`terrains.json`，扔下的
+/// 毒雾也算）：两格上的地形的 `both` 双方都挂（同一种地形只算一次），站在上面的一方再挂它的 `own`。
 pub fn ground_tags(
     map: &SkirmishDef,
+    sk: &Skirmish,
     ours: u16,
     theirs: u16,
 ) -> (Vec<(Tag, i32)>, Vec<(Tag, i32)>) {
-    let c = content();
-    let a = c.terrain(map.glyph(ours));
-    let b = c
-        .terrain(map.glyph(theirs))
-        .filter(|t| a.is_none_or(|a| a.id != t.id));
+    let a = terrain_at(map, sk, ours);
+    let b = terrain_at(map, sk, theirs);
+    let b2 = b.filter(|t| a.is_none_or(|a| a.id != t.id));
     let both: Vec<(Tag, i32)> = a
         .iter()
-        .chain(b.iter())
+        .chain(b2.iter())
         .flat_map(|t| t.both.iter().copied())
         .collect();
     let mut ally = both.clone();
     let mut enemy = both;
-    if let Some(t) = c.terrain(map.glyph(ours)) {
+    if let Some(t) = a {
         ally.extend(t.own.iter().copied());
     }
-    if let Some(t) = c.terrain(map.glyph(theirs)) {
+    if let Some(t) = b {
         enemy.extend(t.own.iter().copied());
     }
+    (ally, enemy)
+}
+
+/// 在 `ours` 和 `theirs` 之间开打时炸响的雷（扔下的雷在这一方站的格子上或挨着它）：每一方挂上
+/// 炸到它的雷的标签，炸了的雷从地上拿掉。
+fn mines(
+    map: &SkirmishDef,
+    sk: &mut Skirmish,
+    ours: u16,
+    theirs: u16,
+) -> (Vec<(Tag, i32)>, Vec<(Tag, i32)>) {
+    let g = map.grid();
+    let cn = content();
+    let (mut ally, mut enemy) = (Vec::new(), Vec::new());
+    sk.marks.retain(|m| {
+        let Some(KitUse::Mine { tags }) = cn.kit(&m.item).map(|k| &k.effect) else {
+            return true;
+        };
+        let (a, e) = (
+            g.manhattan(m.cell, ours) <= 1,
+            g.manhattan(m.cell, theirs) <= 1,
+        );
+        if a {
+            ally.extend(tags.iter().copied());
+        }
+        if e {
+            enemy.extend(tags.iter().copied());
+        }
+        !(a || e)
+    });
     (ally, enemy)
 }
 
@@ -339,7 +404,10 @@ impl Walk<'_> {
             .first()
             .and_then(|&k| group_at(self.map, sk, k as usize))
             .unwrap_or(at);
-        let (ally, enemy) = ground_tags(self.map, at, lead);
+        let (ally, enemy) = ground_tags(self.map, sk, at, lead);
+        input.ally_tags.extend(ally);
+        input.enemy_tags.extend(enemy);
+        let (ally, enemy) = mines(self.map, sk, at, lead);
         input.ally_tags.extend(ally);
         input.enemy_tags.extend(enemy);
         // 要战报（网页回放）时记下过程；记不记不改结果。
@@ -434,6 +502,8 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
         } else {
             1
         };
+        // 被闪光弹晃到的组这几步不动。
+        let times = if stunned(sk, k) { 0 } else { times };
         for _ in 0..times {
             if !sk.alive[k] {
                 break;
@@ -497,11 +567,35 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
     }
     let heard = sk.heard.get(k).copied().flatten();
     let fear = grp.has(Mod::Lightfear);
+    // 诱饵还在的时候，带“追猎”的组朝最近的诱饵走，不追小队。
+    let decoys: Vec<u16> = if grp.act == Act::Hunt {
+        sk.marks
+            .iter()
+            .filter(|m| {
+                active(sk, m.until)
+                    && matches!(
+                        content().kit(&m.item).map(|k| &k.effect),
+                        Some(KitUse::Decoy { .. })
+                    )
+            })
+            .map(|m| m.cell)
+            .collect()
+    } else {
+        Vec::new()
+    };
     let next = if fear && lit(here) {
         // 怕光的站在亮处：先往最近的暗格退一格。
         first_step(map, sk, lit, k, |c| !lit(c))
     } else if grp.act == Act::Guard {
         None
+    } else if !decoys.is_empty() {
+        if decoys.iter().any(|&c| g.manhattan(here, c) <= 1) {
+            None
+        } else {
+            first_step(map, sk, lit, k, |c| {
+                decoys.iter().any(|&p| g.manhattan(c, p) <= 1)
+            })
+        }
     } else if sk.roused[k] {
         if d <= 1 {
             None
@@ -620,7 +714,11 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
     );
     input.scene.clear();
     input.ally_tags = input.enemy_tags.clone();
-    let (ally, enemy) = ground_tags(map, sk.pos[a], sk.pos[b]);
+    let (ally, enemy) = ground_tags(map, sk, sk.pos[a], sk.pos[b]);
+    input.ally_tags.extend(ally);
+    input.enemy_tags.extend(enemy);
+    let (pa, pb) = (sk.pos[a], sk.pos[b]);
+    let (ally, enemy) = mines(map, sk, pa, pb);
     input.ally_tags.extend(ally);
     input.enemy_tags.extend(enemy);
     input.record = false;
@@ -961,6 +1059,97 @@ fn wait_with(
         return Err(Refused::NotEntered);
     };
     sk.steps += 1;
+    let mut w = Walk {
+        state,
+        map,
+        reports,
+    };
+    let groups = contact(map, sk, at);
+    if !groups.is_empty() {
+        w.fight(sk, groups);
+    } else {
+        w.round(sk);
+    }
+    Ok(w.reports.unwrap_or_default())
+}
+
+/// 对格子用一件带进来的道具（[`Command::MissionUse`]）：算一步，道具落地（闪光、诱饵、雷、毒雾），
+/// 然后敌人走一回合，走过来挨上了就打。`reports` 给 `Some` 时留下这一回合打的仗的战报。
+pub fn use_kit(
+    state: &GameState,
+    sk: &mut Skirmish,
+    item: &str,
+    cell: u16,
+    reports: Option<Vec<BattleReport>>,
+) -> Result<Vec<BattleReport>, Refused> {
+    let map = sk.def().ok_or(Refused::NoMap)?;
+    use_kit_on(state, map, sk, item, cell, reports)
+}
+
+/// [`use_kit`] on a given map (tests build their own).
+pub fn use_kit_on(
+    state: &GameState,
+    map: &SkirmishDef,
+    sk: &mut Skirmish,
+    item: &str,
+    cell: u16,
+    reports: Option<Vec<BattleReport>>,
+) -> Result<Vec<BattleReport>, Refused> {
+    if sk.end.is_some() {
+        return Err(Refused::Over);
+    }
+    let at = sk.at.ok_or(Refused::NotEntered)?;
+    let def = content().kit(item).ok_or(Refused::NoItem)?;
+    if !def.effect.on_cell() || !sk.kit.iter().any(|(i, n)| i == item && *n > 0) {
+        return Err(Refused::NoItem);
+    }
+    let g = map.grid();
+    if cell as usize >= g.tiles()
+        || map.ground(cell) == Ground::Wall
+        || g.manhattan(at, cell) > def.reach
+    {
+        return Err(Refused::OutOfReach);
+    }
+    if let Some(slot) = sk.kit.iter_mut().find(|(i, _)| i == item) {
+        slot.1 -= 1;
+    }
+    sk.kit.retain(|(_, n)| *n > 0);
+    sk.steps += 1;
+    let n = map.groups.len();
+    match &def.effect {
+        KitUse::Heal { .. } => {}
+        KitUse::Flash { reach, turns } => {
+            sk.lights.push(Light {
+                cell,
+                reach: *reach,
+                until: sk.steps + turns,
+            });
+            // 在光里的组晃一回合（这一回合不动）。
+            for k in 0..n {
+                if sk.alive[k]
+                    && group_at(map, sk, k).is_some_and(|c| g.manhattan(c, cell) <= *reach)
+                {
+                    sk.stun.resize(n, 0);
+                    sk.stun[k] = sk.steps;
+                }
+            }
+        }
+        KitUse::Decoy { turns } => sk.marks.push(Dropped {
+            item: item.to_string(),
+            cell,
+            until: sk.steps + turns,
+        }),
+        KitUse::Mine { .. } => sk.marks.push(Dropped {
+            item: item.to_string(),
+            cell,
+            until: 0,
+        }),
+        KitUse::Fog { turns, .. } => sk.marks.push(Dropped {
+            item: item.to_string(),
+            cell,
+            until: sk.steps + turns,
+        }),
+    }
     let mut w = Walk {
         state,
         map,

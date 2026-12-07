@@ -5,6 +5,8 @@
 // 点哪一格：按格子顶面的菱形算（墙不收点击）。从后往前画，前面的墙压住后面的敌人。
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n';
+import { BoardIcon } from '../icons';
+import { resIcon } from '../resources';
 import type { SkirmishView } from '../types';
 import { classBust, enemyBust } from './Portrait';
 import { onDiamond, slab, SX, SY, useArt } from './iso';
@@ -26,6 +28,7 @@ export function SkirmishBoard({
   selected,
   canTap,
   route,
+  marks,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -37,6 +40,8 @@ export function SkirmishBoard({
   canTap: (c: number) => boolean;
   /** 点了一格以后的路线预演：依次走进的格子、在第几格停下开打（下标）、点的是哪一格。 */
   route?: { path: number[]; stop?: number; goal: number } | null;
+  /** 扔在地上的道具（诱饵、地雷、毒雾）：在那一格画它的图标。 */
+  marks?: SkirmishView['marks'];
 }) {
   useArt();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -161,6 +166,11 @@ export function SkirmishBoard({
                     <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: route.stop !== undefined ? 4 : undefined }} color="--tone-brass-lit" />
                   ) : null}
                   {route && route.stop !== undefined && route.path[route.stop] === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2.5 }} color="--seal-hi" /> : null}
+                  {marks
+                    ?.filter((m) => m.cell === c)
+                    .map((m) => (
+                      <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={cy - 4} size={20} />
+                    ))}
                   {foe ? <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={cx} cy={cy} /> : null}
                 </g>
               );

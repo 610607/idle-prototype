@@ -594,19 +594,22 @@ fn terrain_puts_start_tags_on_who_stands_there() {
     };
     let (water, ruins, poison) = (tag("water"), tag("ruins"), tag("poison"));
     let g = m.grid();
+    let s = game(1);
+    let (tile, _) = wild(&s);
+    let sk0 = Skirmish::new(&s, &m, Site::Tile(tile), &[]);
     let at = |x| g.idx(x, 0).unwrap();
     // 两格都是积水：只挂一次。
-    let (a, e) = skirmish::ground_tags(&m, at(1), at(2));
+    let (a, e) = skirmish::ground_tags(&m, &sk0, at(1), at(2));
     assert_eq!(a, water.both);
     assert_eq!(e, water.both);
     // 我方站废墟、敌人站毒雾：毒雾双方挂，废墟只给我方。
-    let (a, e) = skirmish::ground_tags(&m, at(3), at(4));
+    let (a, e) = skirmish::ground_tags(&m, &sk0, at(3), at(4));
     let mut want_a = poison.both.clone();
     want_a.extend(ruins.own.iter().copied());
     assert_eq!(a, want_a);
     assert_eq!(e, poison.both);
     // 空地上什么也没有。
-    let (a, e) = skirmish::ground_tags(&m, at(5), at(5));
+    let (a, e) = skirmish::ground_tags(&m, &sk0, at(5), at(5));
     assert!(a.is_empty() && e.is_empty());
 }
 
@@ -797,4 +800,82 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     let next_to_b = g.neighbors(b).find(|&c| c != a).unwrap();
     let joined = skirmish::contact(&m, &sk, next_to_b);
     assert_eq!(joined.len(), 2, "挨上一组，另一组一起上：{joined:?}");
+}
+
+#[test]
+fn thrown_items_stun_lure_and_poison() {
+    let s = game(5);
+    let m = moving_map(&foes_of(&s));
+    let g = m.grid();
+    let (tile, _) = wild(&s);
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    sk.kit = vec![
+        ("flashbang".into(), 1),
+        ("decoy".into(), 1),
+        ("poison".into(), 1),
+    ];
+    let at = sk.at.unwrap();
+    // 没带的、扔不到的、扔到墙外的都不行，也不花回合。
+    let steps = sk.steps;
+    assert_eq!(
+        skirmish::use_kit_on(&s, &m, &mut sk, "mine", at, None).err(),
+        Some(Refused::NoItem)
+    );
+    let far = g.idx(10, 0).unwrap();
+    assert_eq!(
+        skirmish::use_kit_on(&s, &m, &mut sk, "decoy", far, None).err(),
+        Some(Refused::OutOfReach)
+    );
+    assert_eq!(sk.steps, steps);
+
+    // 走近追猎的 c，惊动它；闪光弹扔到它脚下：照亮，它这一回合不动。
+    skirmish::walk_to_on(&s, &m, &mut sk, g.idx(10, 5).unwrap()).unwrap();
+    assert!(skirmish::roused(&sk, 2));
+    let c = skirmish::group_at(&m, &sk, 2).unwrap();
+    assert!(g.manhattan(sk.at.unwrap(), c) > 1, "还没挨上");
+    {
+        skirmish::use_kit_on(&s, &m, &mut sk, "flashbang", c, None).unwrap();
+        assert_eq!(skirmish::group_at(&m, &sk, 2), Some(c), "晃住了不动");
+        assert!(skirmish::stunned(&sk, 2));
+        assert!(skirmish::light_mask(&m, &sk)[c as usize], "落点亮了");
+        assert!(sk.kit.iter().all(|(i, _)| i != "flashbang"), "用掉了");
+    }
+
+    // 诱饵：放在离它更远、离小队也远的一格，追猎的去追诱饵。
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    sk.kit = vec![("decoy".into(), 1), ("poison".into(), 1)];
+    skirmish::walk_to_on(&s, &m, &mut sk, g.idx(10, 5).unwrap()).unwrap();
+    assert!(skirmish::roused(&sk, 2));
+    let me = sk.at.unwrap();
+    // 诱饵放在小队上方，追猎的不再朝小队挤过来。
+    let lure = g.idx(me as i32 % g.w + 1, me as i32 / g.w - 4).unwrap();
+    {
+        let before = skirmish::group_at(&m, &sk, 2).unwrap();
+        skirmish::use_kit_on(&s, &m, &mut sk, "decoy", lure, None).unwrap();
+        let after = skirmish::group_at(&m, &sk, 2).unwrap();
+        assert!(
+            g.manhattan(after, lure) < g.manhattan(before, lure),
+            "朝诱饵走"
+        );
+        assert_eq!(sk.marks.len(), 1);
+    }
+
+    // 毒瓶：落点和相邻四格变成毒雾，过了回合数就散。
+    let spot = sk.at.unwrap();
+    skirmish::use_kit_on(&s, &m, &mut sk, "poison", spot, None).unwrap();
+    assert_eq!(
+        skirmish::terrain_at(&m, &sk, spot).map(|t| t.id.as_str()),
+        Some("poison")
+    );
+    for _ in 0..6 {
+        if sk.end.is_some() {
+            break;
+        }
+        let _ = skirmish::wait_on(&s, &m, &mut sk);
+    }
+    if sk.end.is_none() {
+        assert_eq!(skirmish::terrain_at(&m, &sk, spot), None, "毒雾散了");
+    }
 }

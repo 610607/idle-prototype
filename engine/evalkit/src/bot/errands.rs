@@ -65,6 +65,7 @@ impl Bot {
                 items: Vec::new(),
                 // 机器人还不带血瓶（MissionFight 自动打完也不喝）。
                 potions: 0,
+                kit: Vec::new(),
             };
             if self.act(e, &start).is_err() {
                 return;

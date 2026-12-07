@@ -1,0 +1,7 @@
+[
+  { "id": "bandage", "cost": { "medicine": 4 }, "use": { "t": "heal", "hp": 25 } },
+  { "id": "flashbang", "cost": { "parts": 3 }, "reach": 4, "use": { "t": "flash", "reach": 2, "turns": 3 } },
+  { "id": "decoy", "cost": { "scrap": 12 }, "reach": 5, "use": { "t": "decoy", "turns": 3 } },
+  { "id": "mine", "cost": { "parts": 4 }, "reach": 1, "use": { "t": "mine", "tags": [["shock", 2]] } },
+  { "id": "poison", "cost": { "medicine": 3, "parts": 1 }, "reach": 4, "use": { "t": "fog", "terrain": "poison", "turns": 3 } }
+]

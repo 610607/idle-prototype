@@ -1195,6 +1195,9 @@ pub struct Balance {
     pub potion_heal: i32,
     /// 网页和文字版进小地图时默认带几瓶（库存不够就带全部）。
     pub potion_carry: u32,
+    /// 小地图的限格背包有几格（血瓶和每种道具各占一格，#288 第三轮）。
+    #[serde(default)]
+    pub bag_slots: u32,
     /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
     pub lap_preview: u32,
     /// 整圈耗药超标: a standing route whose medicine use runs the stock above the 用药线's reserve
@@ -2209,8 +2212,10 @@ pub struct Content {
     pub maps: Vec<maps::MapDef>,
     /// 小地图（`skirmish.json`，#288）。
     pub skirmishes: Vec<skirmish::SkirmishDef>,
-    /// 小地图的地形（`terrain.json`）。
+    /// 小地图的地形（`terrains.json`）。
     pub terrains: Vec<skirmish::TerrainDef>,
+    /// 小地图的道具（`kits.json`）。
+    pub kits: Vec<skirmish::KitDef>,
     /// The defenders that are not operatives (`defenders.json`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
@@ -2324,7 +2329,12 @@ impl Content {
         self.skirmishes.iter().find(|m| m.id == id)
     }
 
-    /// The small-map terrain written as `glyph` (`terrain.json`).
+    /// A small-map item (`kits.json`).
+    pub fn kit(&self, id: &str) -> Option<&skirmish::KitDef> {
+        self.kits.iter().find(|k| k.id == id)
+    }
+
+    /// The small-map terrain written as `glyph` (`terrains.json`).
     pub fn terrain(&self, glyph: char) -> Option<&skirmish::TerrainDef> {
         self.terrains.iter().find(|t| t.glyph == glyph)
     }
@@ -2401,7 +2411,8 @@ const FILES: &[(&str, &str)] = &[
     ),
     ("maps.json", include_str!("../../content/maps.json")),
     ("skirmish.json", include_str!("../../content/skirmish.json")),
-    ("terrain.json", include_str!("../../content/terrain.json")),
+    ("terrains.json", include_str!("../../content/terrains.json")),
+    ("kits.json", include_str!("../../content/kits.json")),
 ];
 
 fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
@@ -2527,7 +2538,8 @@ fn load() -> Content {
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let tasks: Vec<TaskDef> = parse("tasks.json");
     let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
-    let terrains: Vec<skirmish::TerrainDef> = parse("terrain.json");
+    let terrains: Vec<skirmish::TerrainDef> = parse("terrains.json");
+    let kits: Vec<skirmish::KitDef> = parse("kits.json");
     let mut missions: Vec<missions::MissionDef> = parse("missions.json");
     // 任务的敌人只写在它的小地图里（#288）：几波就是小地图里的组，按写的先后。
     for m in &mut missions {
@@ -2646,6 +2658,7 @@ fn load() -> Content {
         maps,
         skirmishes,
         terrains,
+        kits,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
             .by_id
@@ -3045,11 +3058,24 @@ pub fn validate() -> Vec<String> {
     for s in &c.skirmishes {
         errs.extend(s.check_with(|id| c.enemies.contains_key(id), |g| c.terrain(g).is_some()));
     }
+    for k in &c.kits {
+        if Res::named(&k.id).is_none() {
+            errs.push(format!("kits.json {}: no resource {}", k.id, k.id));
+        }
+        if let skirmish::KitUse::Fog { terrain, .. } = &k.effect {
+            if !c.terrains.iter().any(|t| &t.id == terrain) {
+                errs.push(format!("kits.json {}: no terrain {terrain}", k.id));
+            }
+        }
+        if k.effect.on_cell() && k.reach <= 0 {
+            errs.push(format!("kits.json {}: a cell item needs a reach", k.id));
+        }
+    }
     for (k, t) in c.terrains.iter().enumerate() {
         if matches!(t.glyph, '.' | '#' | 'E') || c.terrains[..k].iter().any(|u| u.glyph == t.glyph)
         {
             errs.push(format!(
-                "terrain.json {}: glyph {:?} is taken",
+                "terrains.json {}: glyph {:?} is taken",
                 t.id, t.glyph
             ));
         }
