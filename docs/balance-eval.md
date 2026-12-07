@@ -32,7 +32,7 @@ cargo run --profile fast --example eval -- review /tmp/a.json --out /tmp/report.
 cargo run --profile fast --example eval -- run greedy --seeds 20 --hours 72 --patch '{"warden_route_win": 5}' --out /tmp/b.json
 cargo run --profile fast --example eval -- compare /tmp/a.json /tmp/b.json
 cargo run --profile fast --example eval -- compare /tmp/a.json /tmp/b.json --exact   # 重构用：每个指标、每个命令次数都相等才算过，否则列出不同的 key 并以非零状态退出
-cargo run --profile fast --example eval -- golden            # 重构用：六个参考玩家的逐小时局面轨迹，逐字节对照（engine/eval/golden/README.md）
+cargo run --profile fast --example eval -- golden            # 六个参考玩家的逐小时局面轨迹（旧大地图玩法，2026-12-07 起只作读数，engine/eval/golden/README.md）
 cargo run --profile fast --example eval -- numbers
 cargo run --profile fast --example eval -- calibrate
 cargo run --profile fast --example eval -- model
