@@ -132,3 +132,26 @@ fn a_rescued_npc_comes_home_as_its_class() {
     assert_eq!(c.recruit_class("medic"), Some("medic"));
     assert_eq!(c.recruit_class("grey_hound"), None);
 }
+
+#[test]
+fn every_character_has_one_sheet() {
+    use idle_engine::client::view::char_sheet;
+    use idle_engine::rules::sides::Join;
+    setup();
+    let c = content();
+    for x in c.characters() {
+        let s = char_sheet(&x.id).unwrap_or_else(|| panic!("{}", x.id));
+        assert_eq!(s.stats.len(), 9, "{}", x.id);
+        assert!(s.hp > 0 || x.backing.is_some(), "{}", x.id);
+    }
+    let hound = char_sheet("grey_hound").unwrap();
+    assert_eq!((hound.kind, hound.join), ("enemy", Join::HostileNear));
+    assert!(hound.faction.is_none());
+    let hostage = char_sheet("hostage_medic").unwrap();
+    assert_eq!((hostage.kind, hostage.join), ("npc", Join::Attacked));
+    assert_eq!(hostage.recruit_as.map(|r| r.id), Some("medic".to_string()));
+    assert_eq!(char_sheet("veteran_npc").unwrap().traits.len(), 2);
+    let strong = char_sheet("strong_npc").unwrap();
+    assert!(strong.stats.contains(&90));
+    assert!(char_sheet("clinic").is_none());
+}

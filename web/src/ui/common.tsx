@@ -13,6 +13,8 @@ import { RefChip, resRef, Said, TileLink } from './Term';
 export type Sheet =
   | { kind: 'tile'; tile: number }
   | { kind: 'op'; op: number }
+  /** 一个角色定义的人物页（敌人、NPC 等，#378）。 */
+  | { kind: 'char'; def: string }
   | { kind: 'candidate'; candidate: number }
   | { kind: 'district'; district: number }
   /** `diagnosis`: for a stored report, its diagnosis kept with the event (`game.reportDiagnosis`),
@@ -229,6 +231,8 @@ export function pageLabel(view: View, s: Sheet): string {
       return view.tiles[s.tile]?.ref.name ?? t('common.crumb.tile');
     case 'op':
       return view.operatives.find((o) => o.id === s.op)?.ref.name ?? t('common.crumb.op');
+    case 'char':
+      return t('sheets.char.title');
     case 'candidate':
       return view.candidates?.find((c) => c.id === s.candidate)?.op.ref.name ?? t('common.crumb.candidate');
     case 'district':

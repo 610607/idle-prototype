@@ -112,6 +112,34 @@ export interface ItemView {
   writes: Tag[];
 }
 
+/** 一个角色定义的人物页（引擎 `view::char_sheet`，#378）：职业、敌人、守军、NPC 同一张。 */
+export interface CharSheet {
+  /** 角色定义的编号。 */
+  id: string;
+  name: string;
+  /** 引用（职业、敌人有）。 */
+  ref?: Ref;
+  kind: 'class' | 'enemy' | 'defender' | 'npc';
+  icon: string;
+  front: boolean;
+  stats: number[];
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  ap: number;
+  pp: number;
+  traits: TraitView[];
+  skills: SkillView[];
+  labels: Tag[];
+  faction?: Tag;
+  join: 'hostile_near' | 'in_party' | 'attacked' | 'never';
+  /** 引用：救出来进家当的职业。 */
+  recruit_as?: Ref;
+  reads: Tag[];
+  writes: Tag[];
+}
+
 export interface Derived {
   hp: number;
   atk: number;

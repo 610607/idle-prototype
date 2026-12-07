@@ -1126,6 +1126,11 @@ impl Engine {
         out
     }
 
+    /// 角色定义 `def` 的人物页（#378，`view::char_sheet`），JSON（不是角色是 `null`）。
+    pub fn character_json(def: &str) -> String {
+        serde_json::to_string(&view::char_sheet(def)).unwrap_or_default()
+    }
+
     pub fn content_json() -> String {
         serde_json::to_string(&view::content_view()).unwrap()
     }

@@ -3377,6 +3377,66 @@ fn info_text(e: &mut Engine) -> String {
 // 词条
 
 /// 一张词条卡写成几行（和网页的卡同一份内容，`client::glossary`）。
+/// 人物页（[`crate::client::view::CharSheet`]）：职业、敌人、守军、NPC 同一个写法。
+fn char_lines(o: &mut String, c: &crate::client::view::CharSheet) {
+    let tag_name = |t: &Tag| t!(&format!("tag.{}.name", t.id()));
+    line(
+        o,
+        t!(
+            "cli.char.head",
+            kind = t!(&format!("cli.char.kind.{}", c.kind)),
+            row = row(c.front),
+            hp = c.hp,
+            atk = c.atk,
+            def = c.def,
+            spd = c.spd,
+            ap = c.ap,
+            pp = c.pp
+        ),
+    );
+    let stats: Vec<String> = Stat::all()
+        .map(|s| t!("cli.op.stat", name = s.name(), n = c.stats[s.idx()]))
+        .collect();
+    line(o, t!("cli.char.stats", stats = list(&stats)));
+    let labels: Vec<String> = c.labels.iter().map(tag_name).collect();
+    line(
+        o,
+        t!(
+            "cli.char.sides",
+            labels = none_or(&labels, &t!("cli.sep.item")),
+            faction = c
+                .faction
+                .as_ref()
+                .map_or_else(|| t!("cli.char.no_faction"), tag_name),
+            join = t!(&format!(
+                "join.{}.name",
+                serde_json::to_value(c.join)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default()
+            ))
+        ),
+    );
+    if !c.traits.is_empty() {
+        let traits: Vec<String> = c
+            .traits
+            .iter()
+            .map(|x| {
+                t!(
+                    "cli.op.trait",
+                    name = x.r#ref.name,
+                    rw = rw(&x.reads, &x.writes),
+                    desc = x.desc
+                )
+            })
+            .collect();
+        line(o, t!("cli.char.traits", list = list(&traits)));
+    }
+    if let Some(r) = &c.recruit_as {
+        line(o, t!("cli.char.recruit", class = r.name));
+    }
+}
+
 fn glossary_card(o: &mut String, x: &crate::client::glossary::Term) {
     let family = x
         .family
@@ -3402,6 +3462,16 @@ fn glossary_card(o: &mut String, x: &crate::client::glossary::Term) {
     );
     for l in &x.lines {
         line(o, t!("cli.term.line", text = l));
+    }
+    // 职业、敌人：同一张人物页（#378）。
+    if matches!(
+        x.kind,
+        crate::data::refs::RefKind::Class | crate::data::refs::RefKind::Enemy
+    ) {
+        let id = x.id.split_once('.').map_or(x.id.as_str(), |(_, b)| b);
+        if let Some(c) = crate::client::view::char_sheet(id) {
+            char_lines(o, &c);
+        }
     }
     if let Some(r) = &x.row {
         line(o, t!("cli.term.line", text = r.line));

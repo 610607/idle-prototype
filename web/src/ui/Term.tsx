@@ -721,9 +721,24 @@ function DoctrineBody({ d }: { d: DoctrineView }) {
 }
 
 function Card({ term, g, doctrine }: { term: RefCard; g: Glossary; doctrine?: DoctrineView }) {
-  const { game, view } = useCtx();
+  const { game, view, open } = useCtx();
+  // 职业、敌人：人物页和队员同一张（#378）。
+  const charDef = term.kind === 'class' || term.kind === 'enemy' ? term.id.slice(term.kind.length + 1) : null;
   return (
     <>
+      {charDef ? (
+        <div className="row">
+          <button
+            className="btn small"
+            onClick={() => {
+              closeTerms();
+              open({ kind: 'char', def: charDef });
+            }}
+          >
+            <Icon id="roster" size={16} /> {t('term.char_page')}
+          </button>
+        </div>
+      ) : null}
       {term.kind === 'tag' && term.family ? (
         <div className="row wrap" style={{ gap: 6 }}>
           <RefChip r={tagRef(game, g, term.id.slice('tag.'.length))} />
