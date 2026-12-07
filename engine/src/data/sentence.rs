@@ -161,6 +161,25 @@ pub enum Do {
 }
 
 impl Sentence {
+    /// 这条句式在哪几对标签上碰面（反应表按键查表用，`rules::react::Table`，#404）：条件成立时，
+    /// 这次事件说的标签（落下的那个）是某一对的甲，乙不写的话对象身上带什么都行，写了的话对象
+    /// 身上带着乙。认不出的条件给空（每次都要看），宁可多看不漏看。
+    pub fn keys(&self) -> Vec<(Tag, Option<Tag>)> {
+        for c in &self.conds {
+            match c {
+                Check::Pair { a, b } => return vec![(*a, Some(*b)), (*b, Some(*a))],
+                Check::EventTag { tag } => return vec![(*tag, None)],
+                Check::General(c) => {
+                    if let Some(ts) = event_tags(c) {
+                        return ts.into_iter().map(|t| (t, None)).collect();
+                    }
+                }
+                _ => {}
+            }
+        }
+        Vec::new()
+    }
+
     /// 这条句式读哪些标签（要对象带着才好用、会消耗、因它触发）。
     pub fn reads(&self) -> Vec<Tag> {
         let mut v = Vec::new();
@@ -364,6 +383,29 @@ pub mod compiled {
             return Err(serde::de::Error::custom(errs.join("; ")));
         }
         Ok(compile(&c))
+    }
+}
+
+/// 条件成立时这次事件说的标签一定在这几个里（认不出给 `None`）：写了标签的就是它，写了族的是
+/// 族里的每一个；“全都”取第一个认得出的，“任一”要每一项都认得出再合起来。
+fn event_tags(c: &Condition) -> Option<Vec<Tag>> {
+    match c {
+        Condition::Event(e) => match (e.tag, e.family) {
+            (Some(t), _) => Some(vec![t]),
+            (None, Some(f)) => Some(Tag::all().filter(|t| t.family() == f).collect()),
+            (None, None) => None,
+        },
+        Condition::All(xs) => xs.iter().find_map(event_tags),
+        Condition::Any(xs) => {
+            let mut v = Vec::new();
+            for x in xs {
+                v.extend(event_tags(x)?);
+            }
+            v.sort_unstable();
+            v.dedup();
+            Some(v)
+        }
+        _ => None,
     }
 }
 
