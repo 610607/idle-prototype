@@ -118,6 +118,20 @@ fn current() -> BTreeMap<String, usize> {
         .collect()
 }
 
+/// 快慢分区（#389，设计者 2026-12-07）：文字棘轮只管固定区（本地化、引擎层、规则层、数据层的通用部分、
+/// 战斗）。快速区的文件还在基线里，但不比。
+fn fixed_zone(rel: &str) -> bool {
+    [
+        "engine/src/l10n/",
+        "engine/src/kernel/",
+        "engine/src/rules/",
+        "engine/src/data/grammar/",
+        "engine/src/mech/battle/",
+    ]
+    .iter()
+    .any(|p| rel.starts_with(p))
+}
+
 #[test]
 fn text_only_goes_down() {
     let path = root().join("locales/i18n-baseline.json");
@@ -135,6 +149,8 @@ fn text_only_goes_down() {
     let base: BTreeMap<String, usize> =
         serde_json::from_str(&fs::read_to_string(&path).expect("locales/i18n-baseline.json"))
             .unwrap();
+    let now: BTreeMap<String, usize> = now.into_iter().filter(|(f, _)| fixed_zone(f)).collect();
+    let base: BTreeMap<String, usize> = base.into_iter().filter(|(f, _)| fixed_zone(f)).collect();
     let mut bad = vec![];
     for (f, n) in &now {
         let b = base.get(f).copied().unwrap_or(0);
@@ -244,6 +260,7 @@ fn web_keys_are_their_own() {
 /// changing a number never leaves a stale sentence behind. Content descriptions
 /// (`content.json`) are not covered yet. Allowed: command examples in the text harness.
 #[test]
+#[ignore = "快慢分区（#389）：文字都在快速区，先不设这道棘轮"]
 fn runtime_text_quotes_no_numbers() {
     const EXAMPLES: [&str; 4] = [
         "cli.run.usage",
