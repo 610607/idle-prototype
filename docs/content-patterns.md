@@ -99,7 +99,7 @@
 
 **是什么**：一个能上阵的人，也能装进队友的装备槽里：不占阵位，随携带者出战，携带者的回合打完后用自己的行动点、被动点出手；它给携带者的东西（类别标签、被动）只在装着时有。不装时它就是普通队员，可以单独上阵、驻扎。
 
-**怎么写**：在 `classes.json` 里写一个职业，比普通职业多一个“可装配”块 `"fitting": {}`；它给携带者的写成给出，往哪传写 `{"up": 1}`（向上一层，就是携带者）。技能照常写在 `skills.json`，要看“携带者”的反应用事件条件 `{"event": {"on": "host"}}`（这次事件落在我的携带者身上；`"self"` 是落在我自己身上）。
+**怎么写**：在 `characters.json` 里写一个职业，比普通职业多一个“可装配”块 `"fitting": {}`；它给携带者的写成给出，往哪传写 `{"up": 1}`（向上一层，就是携带者）。技能照常写在 `skills.json`，要看“携带者”的反应用事件条件 `{"event": {"on": "host"}}`（这次事件落在我的携带者身上；`"self"` 是落在我自己身上）。
 
 ```json
 { "id": "lantern_moth", "icon": "class-moth", "side": "otherworld", "tags": ["living"], "fitting": {}, "row": "back",
@@ -126,7 +126,7 @@
 
 **要一起做的**：测价（`eval price --bless`，按接口块记成 `rider` 一类）；机器人会装它（`evalkit/src/bot/tactics.rs` 的 `fit_riders`）；网页的队员卡和编队、文字版的菜单能装能卸；图标在 `art/registry.json` 登记。
 
-**实例**：灯蛾（`engine/content/classes.json` 的 `lantern_moth`，技能 `filter_erosion`）；场景 `moth_rider`（`engine/scenes/moth_rider.json`，一只灯蛾装在前排队员身上）；测试 `engine/tests/moth.rs`，携带者机制的测试在 `engine/tests/rider.rs`。
+**实例**：灯蛾（`engine/content/characters.json` 的 `lantern_moth`，技能 `filter_erosion`）；场景 `moth_rider`（`engine/scenes/moth_rider.json`，一只灯蛾装在前排队员身上）；测试 `engine/tests/moth.rs`，携带者机制的测试在 `engine/tests/rider.rs`。
 
 ## 靠装备获得资格
 

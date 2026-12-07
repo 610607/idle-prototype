@@ -27,7 +27,7 @@ pub struct MissionDef {
     /// 这里不再写 `waves`（载入时按小地图的组填上）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map: Option<String>,
-    /// 几波敌人，一波一组 id（`enemies.json`）。有小地图时由它填，不写。
+    /// 几波敌人，一波一组 id（`characters.json`）。有小地图时由它填，不写。
     #[serde(default)]
     pub waves: Vec<Vec<String>>,
     /// 小地图的种子：写了就是固定的一张（教学的第一个营救任务），不写按局面的随机数给。

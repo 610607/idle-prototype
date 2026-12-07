@@ -603,8 +603,13 @@ pub struct BaseStats {
     pub pp: i32,
 }
 
+/// 角色定义（#378，`characters.json`）：队员的职业、敌人、民兵和总部守卫是同一种东西，
+/// 写在一个文件里、用同一个格式读，进定义表都是带“可出战”块的
+/// [`defs::EntityDef`]。哪些字段有，决定它能做什么：有招募规则（`side`）的能招来当队员，
+/// 有出现规则（`terrain`、`rings`）的会在大地图上刷出来，有守军来处（`backing`）的是守军。
+/// 各自必写的字段在读入后查（[`CharDef::problems`]）。
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct ClassDef {
+pub struct CharDef {
     pub id: String,
     /// 给出（`defs::Give`）：读入时抄进定义表。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -612,43 +617,26 @@ pub struct ClassDef {
     #[serde(default)]
     pub name: String,
     pub icon: String,
-    pub side: String,
-    /// 类别标签（定义的 `tags`，比如活体 `living`），除了队员和阵营以外的。
+    /// 类别标签（定义的 `tags`，比如活体 `living`、民兵 `militia`），除了队员、敌人和阵营以外的。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
-    /// 可装配（`{}`）：写了它，这个职业的人也能装进别人的装备槽（`Cycle::ride`）。
+    /// 可装配（`{}`）：写了它，这种人也能装进别人的装备槽（`Cycle::ride`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fitting: Option<defs::Fitting>,
-    pub row: Row,
-    pub base: BaseStats,
-    pub atk_stat: Stat,
-    #[serde(default)]
-    pub bias: BTreeMap<Stat, i32>,
-    /// 只作读入：技能读定义表的技能槽（[`defs::EntityDef::skills`]）。
-    skills: Vec<String>,
-    pub gambits: Vec<Gambit>,
-    #[serde(default)]
-    pub trait_pool: Vec<String>,
-    #[serde(default)]
-    pub fixed_traits: Vec<String>,
-}
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct EnemyDef {
-    pub id: String,
-    /// 给出（`defs::Give`）：读入时抄进定义表。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub gives: Vec<defs::Give>,
-    #[serde(default)]
-    pub name: String,
-    pub icon: String,
-    pub terrain: String,
-    pub rings: [i32; 2],
+    // 可出战
     pub row: Row,
     pub base: BaseStats,
     /// 只作读入：技能读定义表的技能槽（[`defs::EntityDef::skills`]）。
-    skills: Vec<String>,
-    #[serde(default)]
+    pub(super) skills: Vec<String>,
+    /// 默认指令；不写是按技能生成（敌人，`defs::Orders::Auto`）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gambits: Vec<Gambit>,
+    /// 攻击力按哪项属性换算（队员必写）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atk_stat: Option<Stat>,
+    /// 开场就带的状态标签。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub start_tags: Vec<(Tag, i32)>,
     /// 哪一族（`world.json` 的 `kins`）：带着这一族的行为规则（[`KinDef::layers`]）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -659,6 +647,79 @@ pub struct EnemyDef {
     /// 读入时从它的族抄过来的行为规则（第一层）。
     #[serde(skip)]
     pub kin_effects: Vec<Sentence>,
+    /// 生命和攻击另有来处（守军：民兵按人数、总部的岗是固定一份）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backing: Option<defs::Backing>,
+
+    // 招募规则（队员）
+    /// 阵营（`city`、`special`……）；有它才是能当队员的职业。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub side: String,
+    /// 招募时九项属性的偏向。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bias: BTreeMap<Stat, i32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trait_pool: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixed_traits: Vec<String>,
+
+    // 出现规则（敌人）
+    /// 刷在哪种地形上；有它才是会在大地图上刷出来的敌人。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub terrain: String,
+    /// 在第几环到第几环出现。
+    #[serde(default)]
+    pub rings: [i32; 2],
+}
+
+/// 队员的职业（同一个 [`CharDef`]）。
+pub type ClassDef = CharDef;
+/// 敌人（同一个 [`CharDef`]）。
+pub type EnemyDef = CharDef;
+
+impl CharDef {
+    /// 这个角色现在算哪一种：有招募规则（`side`）是队员的职业，有出现规则（`terrain`）是敌人，
+    /// 有守军来处（`backing`）是守军。正好一种才认；都没有、或者不止一种，读入时报错。
+    pub fn role(&self) -> Option<Role> {
+        let has = [
+            (!self.side.is_empty(), Role::Class),
+            (!self.terrain.is_empty(), Role::Enemy),
+            (self.backing.is_some(), Role::Defender),
+        ];
+        let mut it = has.iter().filter(|x| x.0).map(|x| x.1);
+        match (it.next(), it.next()) {
+            (Some(r), None) => Some(r),
+            _ => None,
+        }
+    }
+
+    /// 每一种各自必写的字段。
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut need = |ok: bool, field: &str| {
+            if !ok {
+                out.push(format!("characters.json: {} lacks {field}", self.id));
+            }
+        };
+        match self.role() {
+            Some(Role::Class) => {
+                need(self.atk_stat.is_some(), "atk_stat");
+                need(!self.gambits.is_empty(), "gambits");
+            }
+            Some(Role::Enemy) => need(self.rings[0] <= self.rings[1], "rings"),
+            Some(Role::Defender) => need(!self.gambits.is_empty(), "gambits"),
+            None => need(false, "exactly one of side, terrain, backing"),
+        }
+        out
+    }
+}
+
+/// 角色现在分进哪张表（[`CharDef::role`]）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Role {
+    Class,
+    Enemy,
+    Defender,
 }
 
 /// 敌人的一族（`world.json` 的 `kins`，阶段 6“敌人分族”）：惯用的标签和逐层的行为规则。
@@ -677,7 +738,7 @@ pub struct KinDef {
     pub layers: Vec<Vec<Sentence>>,
 }
 
-impl EnemyDef {
+impl CharDef {
     /// 带进战斗的规则：族的（第一层），再是自己独有的。
     pub fn rules(&self) -> impl Iterator<Item = (bool, &Sentence)> {
         self.kin_effects
@@ -2206,7 +2267,7 @@ pub struct Content {
     pub maps: Vec<maps::MapDef>,
     /// 小地图（`skirmish.json`，#288）。
     pub skirmishes: Vec<skirmish::SkirmishDef>,
-    /// The defenders that are not operatives (`defenders.json`): the HQ guard and the militia.
+    /// The defenders that are not operatives (`characters.json`, with `backing`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
     pub defs: defs::DefTable,
@@ -2354,11 +2415,9 @@ const FILES: &[(&str, &str)] = &[
     ),
     ("counters.json", include_str!("../../content/counters.json")),
     ("start.json", include_str!("../../content/start.json")),
-    ("classes.json", include_str!("../../content/classes.json")),
-    ("enemies.json", include_str!("../../content/enemies.json")),
     (
-        "defenders.json",
-        include_str!("../../content/defenders.json"),
+        "characters.json",
+        include_str!("../../content/characters.json"),
     ),
     (
         "facilities.json",
@@ -2479,8 +2538,21 @@ fn load() -> Content {
     let exp_traits: Vec<ExpTraitDef> = parse("exp_traits.json");
     let counters: Vec<counters::CounterRule> = parse("counters.json");
     let start: start::Start = parse("start.json");
-    let mut classes: Vec<ClassDef> = parse("classes.json");
-    let mut enemies: Vec<EnemyDef> = parse("enemies.json");
+    // 角色（#378）：队员的职业、敌人、守军在一个文件里，按带哪种规则分进三张表。
+    let mut classes: Vec<ClassDef> = Vec::new();
+    let mut enemies: Vec<EnemyDef> = Vec::new();
+    let mut defenders: Vec<CharDef> = Vec::new();
+    for x in parse::<Vec<CharDef>>("characters.json") {
+        match x.role() {
+            Some(Role::Class) => classes.push(x),
+            Some(Role::Enemy) => enemies.push(x),
+            Some(Role::Defender) => defenders.push(x),
+            None => panic!(
+                "content/characters.json: {} has no side, terrain or backing",
+                x.id
+            ),
+        }
+    }
     let mut facilities: Vec<FacilityDef> = parse("facilities.json");
     let mut shared: Vec<String> = Vec::new();
     if let Some(o) = OVERLAY.get() {
@@ -2529,7 +2601,6 @@ fn load() -> Content {
     if let Some(o) = OVERLAY.get() {
         armory.extend(o.armory.iter().cloned());
     }
-    let defenders: Vec<defs::DefenderDef> = parse("defenders.json");
     let unlocks: unlocks::Registry = parse("unlocks.json");
     let departments: unlocks::Departments = parse("departments.json");
     let mut maps = parse_maps();
@@ -2561,16 +2632,16 @@ fn load() -> Content {
     let mut table = defs::table(
         classes
             .iter()
-            .map(|x| ("class", defs::of_class(x, &reactive)))
+            .map(|x| ("class", defs::of_char(x, &reactive)))
             .chain(
                 enemies
                     .iter()
-                    .map(|x| ("enemy", defs::of_enemy(x, &reactive))),
+                    .map(|x| ("enemy", defs::of_char(x, &reactive))),
             )
             .chain(
                 defenders
                     .iter()
-                    .map(|x| ("defender", defs::of_defender(x, &reactive))),
+                    .map(|x| ("defender", defs::of_char(x, &reactive))),
             )
             .chain(
                 facilities
@@ -3037,6 +3108,16 @@ pub fn validate() -> Vec<String> {
     }
     for m in &c.missions {
         errs.extend(m.check(c));
+    }
+    // 角色定义（#378）：三个文件同一个格式，各自必写的字段在这里查。
+    for x in c.classes.values() {
+        errs.extend(x.problems());
+    }
+    for x in c.enemies.values() {
+        errs.extend(x.problems());
+    }
+    for x in c.defenders.values() {
+        errs.extend(x.problems());
     }
     let skill = |id: &str, ctx: &str, errs: &mut Vec<String>| {
         if !c.skills.contains_key(id) {
