@@ -201,7 +201,7 @@ impl<'a, 'd> Battle<'a, 'd> {
         let t = ev.on.expect("a reaction needs someone it happened to");
         for u in order {
             let unit = &self.units[u];
-            if self.reacted[u] >= limit || unit.pp <= 0 || !unit.alive {
+            if self.reacted[u] >= limit || !unit.pp.left() || !unit.alive {
                 continue;
             }
             let low_hp = kind == EventKind::AllyLowHp;
@@ -210,7 +210,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             }
             for &i in unit.reacts.of(kind) {
                 let sen = &self.book.skill(&unit.skills[i as usize]).rule;
-                if unit.pp < sen.cost.pp {
+                if !unit.pp.can(sen.cost.pp) {
                     continue;
                 }
                 // A fixture cannot step in front of a blow: it is not on the field to be hit.

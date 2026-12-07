@@ -1086,7 +1086,7 @@ impl<'a, 'd> Battle<'a, 'd> {
         let c = self.book;
         let sk = &c.skills[skill_id];
         let sen = &c.skills[skill_id].rule;
-        self.units[a].ap -= sen.cost.ap;
+        self.units[a].ap.spend(sen.cost.ap);
         for r in self.reacted.iter_mut() {
             *r = 0;
         }
@@ -1388,10 +1388,10 @@ impl<'a, 'd> Battle<'a, 'd> {
                         continue;
                     }
                     if !paid {
-                        if self.units[u].pp < sen.cost.pp {
+                        if !self.units[u].pp.can(sen.cost.pp) {
                             break;
                         }
-                        self.units[u].pp -= sen.cost.pp;
+                        self.units[u].pp.spend(sen.cost.pp);
                         self.units[u].reactions += 1;
                         paid = true;
                     }
@@ -1416,7 +1416,7 @@ impl<'a, 'd> Battle<'a, 'd> {
         let (u, i) = self.responder(side, &Ev::of(e))?;
         let c = self.book;
         let sid = self.units[u].skills[i].clone();
-        self.units[u].pp -= c.skills[&sid].rule.cost.pp;
+        self.units[u].pp.spend(c.skills[&sid].rule.cost.pp);
         self.units[u].reactions += 1;
         self.reacted[u] += 1;
         self.run_reaction(u, &sid, e, cause, depth)
