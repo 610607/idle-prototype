@@ -112,6 +112,12 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
   if (f && (!prev?.last_fight || prev.last_fight.step !== f.step)) {
     out.push({ key: 'f', text: t(f.won ? 'errands.sk.log.won' : 'errands.sk.log.lost', { step: f.step, at: f.label, n: f.groups }), tone: f.won ? 'good' : 'bad', fight: f.step });
   }
+  if (prev && prev.at !== null && next.at === prev.at && next.steps > prev.steps && !(f && f.step === step && prev.last_fight?.step !== f.step))
+    out.push({ key: 'z', text: t('errands.sk.log.wait', { step }) });
+  if (prev)
+    next.groups.forEach((g, k) => {
+      if (g.alive && g.roused && !prev.groups[k]?.roused) out.push({ key: 'r' + k, text: t('errands.sk.log.roused', { step, n: k + 1 }), tone: 'bad' });
+    });
   if (prev) {
     const hurt: string[] = [];
     for (const p of next.party) {
@@ -383,6 +389,8 @@ export function SkirmishScreen() {
     );
   } else if (sel?.kind === 'group') {
     const g = sk.groups[sel.k]!;
+    // 走过去的路上先惊动了会走的敌人就会停下：那时不写“打完预计”（打不到它），写会在哪停。
+    const toward = g.approach && entered ? game.previewWalk(g.approach.cell) : null;
     card = (
       <div className="stack" style={{ gap: 8 }}>
         <div className="row wrap small" style={{ gap: 4, alignItems: 'center' }}>
@@ -397,8 +405,12 @@ export function SkirmishScreen() {
             </div>
           ))}
         </div>
-        {g.approach ? <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, g.approach.cell)} /> : null}
-        {g.act ? <span className={'small' + (g.roused ? ' bad' : '')}>{t(g.roused ? 'errands.sk.roused' : g.act === 'hunt' ? 'errands.sk.act_hunt' : 'errands.sk.act_patrol', { n: g.alert })}</span> : null}
+        {g.approach && toward?.roused_at !== undefined ? (
+          <span className="small">{t('errands.sk.walk_roused', { n: toward.roused_at + 1, at: cellLabel(sk, toward.path[toward.roused_at]!) })}</span>
+        ) : g.approach ? (
+          <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, g.approach.cell)} />
+        ) : null}
+        <span className={'small' + (g.roused ? ' bad' : '')}>{t(g.roused ? 'errands.sk.roused' : g.act === 'hunt' ? 'errands.sk.act_hunt' : g.act === 'patrol' ? 'errands.sk.act_patrol' : 'errands.sk.act_guard', { n: g.alert })}</span>
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">
           {g.approach ? (
