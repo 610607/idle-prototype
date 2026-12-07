@@ -61,7 +61,13 @@ export function BattleReport({ report, at }: { report: Report; at?: number }) {
 
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-k="${cursor}"]`);
-    el?.scrollIntoView({ block: 'nearest' });
+    // 只滚战报框自己，不带着整页一起滚（小地图整页播放时，滚整页会把双方卡片和按钮滚出屏幕）。
+    const box = listRef.current;
+    if (el && box) {
+      const top = el.offsetTop; // .log 是 position: relative，行的 offsetTop 就从框顶算
+      if (top < box.scrollTop) box.scrollTop = top;
+      else if (top + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + el.offsetHeight - box.clientHeight;
+    }
   }, [cursor]);
 
   const cur = log[cursor];

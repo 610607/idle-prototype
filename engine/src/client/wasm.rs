@@ -142,6 +142,11 @@ impl WasmEngine {
         self.inner.json(|e| e.preview_walk(cell))
     }
 
+    /// 小地图走一趟路上每一仗的战报 (`Engine::walk_fights`), as JSON.
+    pub fn walk_fights(&self, cell: u16) -> String {
+        self.inner.json(|e| e.walk_fights(cell))
+    }
+
     /// 小地图走一趟以后的样子 (`Engine::walk_after`), as JSON (`null` when it cannot go).
     pub fn walk_after(&self, cell: u16) -> String {
         self.inner.json(|e| e.walk_after(cell))

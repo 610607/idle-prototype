@@ -1817,6 +1817,9 @@ pub struct View {
     pub districts: Vec<DistrictView>,
     pub squads: Vec<SquadView>,
     pub operatives: Vec<OpView>,
+    /// 出门做任务、放在一边的人（不在 `operatives` 里）：小地图上点队员打开人物页时读它。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub away: Vec<OpView>,
     /// 不是人、能出战的我们的东西（`UnitView`）：小队里的，和格子上有装备槽的。小队的
     /// `members`、`cells` 里不在 `operatives` 的编号在这里查。
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -3100,6 +3103,7 @@ pub fn build(
             districts: vec![],
             squads: vec![],
             operatives: vec![],
+            away: vec![],
             units: vec![],
             candidates: Gated::new(open(System::Hire), Vec::new),
             queue: 0,
@@ -3860,6 +3864,19 @@ pub fn build(
         districts,
         squads,
         operatives,
+        away: state
+            .cycle
+            .errand
+            .as_ref()
+            .filter(|e| e.squad.is_none())
+            .map(|e| {
+                cy.aside(e.holds, &e.party)
+                    .0
+                    .into_iter()
+                    .map(|o| op_view(state, o))
+                    .collect()
+            })
+            .unwrap_or_default(),
         units: units_view(state),
         candidates,
         queue: cy.candidate_count().saturating_sub(cap),

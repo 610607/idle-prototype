@@ -212,11 +212,13 @@ impl Graph for Floorplan<'_> {
 pub struct Walk<'a> {
     pub state: &'a GameState,
     pub map: &'a SkirmishDef,
+    /// 要留下打过的仗的战报时给 `Some`（网页播放战斗用，见 [`go_reporting`]）；平常 `None`，不留。
+    pub reports: Option<Vec<BattleReport>>,
 }
 
 impl Walk<'_> {
     /// 小队在 `sk.at` 和接上的组打一仗，记下伤和结果。
-    fn fight(&self, sk: &mut Skirmish, groups: Vec<u16>) {
+    fn fight(&mut self, sk: &mut Skirmish, groups: Vec<u16>) {
         let mut party = members(self.state, &sk.party, &sk.hurt);
         let ours = standing(&party);
         let at = sk.at.unwrap_or_default();
@@ -224,8 +226,13 @@ impl Walk<'_> {
             sk.end = Some(End::Lost);
             return;
         }
-        let input = stage(self.state, self.map, sk.site, &ours, &groups);
+        let mut input = stage(self.state, self.map, sk.site, &ours, &groups);
+        // 要战报（网页回放）时记下过程；记不记不改结果。
+        input.record = self.reports.is_some();
         let report: BattleReport = battle::simulate(&input);
+        if let Some(r) = self.reports.as_mut() {
+            r.push(report.clone());
+        }
         routes::wound(&mut party, &report, routes::carries_tags(self.state));
         sk.hurt = party.into_iter().map(|m| (m.id, m.hurt)).collect();
         let gone = if report.won() {
@@ -299,7 +306,11 @@ pub fn enter_on(
         return Err(Refused::Entered);
     }
     let door = *map.entrances().get(entrance).ok_or(Refused::NoWay)?;
-    let mut w = Walk { state, map };
+    let mut w = Walk {
+        state,
+        map,
+        reports: None,
+    };
     walk::step(&mut w, sk, door as usize);
     Ok(())
 }
@@ -318,8 +329,41 @@ pub fn walk_to_on(
     target: u16,
 ) -> Result<usize, Refused> {
     let path = path_to(map, sk, target)?;
-    let mut w = Walk { state, map };
+    let mut w = Walk {
+        state,
+        map,
+        reports: None,
+    };
     Ok(walk::advance(&mut w, sk, &path))
+}
+
+/// 没进门时从 `cell` 这个入口进门，进了门走到 `cell`，并留下路上打的每一仗的战报（顺序和
+/// `sk.fights` 新添的一样）。和 [`enter`] / [`walk_to`] 走的一模一样，只是多留战报：网页在动手前
+/// 拿它播放这一趟的仗。
+pub fn go_reporting(
+    state: &GameState,
+    sk: &mut Skirmish,
+    cell: u16,
+) -> Result<Vec<BattleReport>, Refused> {
+    let map = sk.def().ok_or(Refused::NoMap)?;
+    let mut w = Walk {
+        state,
+        map,
+        reports: Some(Vec::new()),
+    };
+    if sk.at.is_none() {
+        if sk.end.is_some() {
+            return Err(Refused::Over);
+        }
+        if !map.entrances().contains(&cell) {
+            return Err(Refused::NoWay);
+        }
+        walk::step(&mut w, sk, cell as usize);
+    } else {
+        let path = path_to(map, sk, cell)?;
+        walk::advance(&mut w, sk, &path);
+    }
+    Ok(w.reports.unwrap_or_default())
 }
 
 /// 从小队站的格子到 `target` 的最短路（不含脚下这一格）。

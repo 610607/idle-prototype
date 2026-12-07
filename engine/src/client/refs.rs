@@ -151,7 +151,13 @@ fn find(state: Option<&GameState>, kind: RefKind, id: &str) -> Option<Ref> {
             Ref::bare(kind, id, x.name(), x.def().icon.clone())
         }
         RefKind::Op => {
-            let op = state?.op(num()?)?;
+            let (st, n) = (state?, num()?);
+            // 出门做任务的人放在一边，不在名册上，名字也要认得（小地图上点队员看详情）。
+            let op = st.op(n).or_else(|| {
+                let e = st.cycle.errand.as_ref()?;
+                let aside = st.cycle.aside(e.holds, &e.party).0;
+                aside.into_iter().find(|o| o.id.0 == n)
+            })?;
             let icon = c
                 .classes
                 .get(op.class())

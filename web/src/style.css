@@ -20,6 +20,7 @@
   --z-screen: 25;     /* 整屏：任务的小地图（进了任务家的画面收起来，打完或撤出才回家；通知、对话框在它上面） */
   --z-notice: 30;     /* 通知区：横幅、提示条（不接点击） */
   --z-bar: 40;        /* 顶栏、底栏、导航键，和它们打开的弹层（库存、挂机、菜单、速览、地块面板） */
+  --z-screen-page: 45; /* 整屏（小地图）里打开的整页：战斗回放、队员详情，盖住它自己的顶栏和底栏 */
   --z-dialog: 60;     /* 对话框：章末、确认 */
   --z-term: 70;       /* 词条卡 */
   --z-debug: 90;      /* 调试界面（玩家看不到） */
@@ -637,7 +638,7 @@ button.list-item:disabled { cursor: not-allowed; opacity: 0.55; }
 .unit.actor { border-color: var(--hazard); box-shadow: inset 3px 0 0 var(--hazard); }
 .unit.target { border-color: var(--bad); background: var(--bad-bg); }
 .unit .tags { display: flex; gap: 2px; flex-wrap: wrap; margin-top: 3px; }
-.log { font-size: 13px; border: 1px solid var(--line); background: var(--sunk); max-height: 60vh; overflow: auto; }
+.log { position: relative; font-size: 13px; border: 1px solid var(--line); background: var(--sunk); max-height: 60vh; overflow: auto; }
 .log-entry { padding: 3px 8px; border-left: 3px solid transparent; cursor: pointer; }
 .log-entry:hover { background: var(--panel-2); }
 .log-entry.future { opacity: 0.22; }
@@ -2323,3 +2324,10 @@ button.sk-slot { cursor: pointer; }
 .sk-forecast .bad { color: var(--bad-ink, var(--bad)); }
 .sk-forecast .warn { color: var(--hazard-hi); }
 .sk-why { margin-left: 8px; }
+.sk-page { position: absolute; inset: 0; z-index: var(--z-screen-page); background: var(--bg); overflow: auto; }
+.sk-page .sk-page { position: static; }
+.sk-itemrow { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; padding: 6px 8px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--ink); cursor: pointer; }
+.sk-itemrow.on { border-color: var(--hazard); box-shadow: inset 0 0 0 1px var(--hazard); }
+.sk-item-icon { width: 40px; height: 40px; display: grid; place-items: center; background: var(--sunk); border: 1px solid var(--line); flex: none; }
+button.sk-member { width: 100%; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; }
+button.sk-member:hover { background: var(--panel-2); }

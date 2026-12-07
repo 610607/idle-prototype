@@ -52,11 +52,15 @@ const TARGET_NAMES: Record<Target, string> = {
 type OpTab = 'stats' | 'skills' | 'traits' | 'equip';
 let lastOpTab: OpTab = 'stats';
 
-export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
+export function OpSheet({ op, onClose, hp }: { op: number; onClose: () => void; hp?: { hp: number; max: number; down: boolean } }) {
   const { view } = useCtx();
   const g = useGlossary();
   const [tab, setTab] = useState<OpTab>(lastOpTab);
-  const o = view.operatives.find((x) => x.id === op);
+  // 出门做任务的人放在一边，不在 operatives 里（小地图上点队员也打开这一页）：那时家里的安排、
+  // 治疗、退役都不给，血量用小地图上现在的（`hp`）。
+  const home = view.operatives.find((x) => x.id === op);
+  const found = home ?? view.away?.find((x) => x.id === op);
+  const o = found && hp ? { ...found, health: { ...found.health, hp: hp.hp, max: hp.max, down: hp.down, away: false, heal: undefined, up_in: undefined } } : found;
   if (!o)
     return (
       <Page title={t('sheets.op.title')} onClose={onClose}>
@@ -76,7 +80,7 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
   };
   const origDist = view.districts.find((d) => d.ref.name === o.origin);
   return (
-    <Page title={o.ref.name} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
+    <Page title={o.ref.name} noCrumbs={!home} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
       <div className={`op-hero rar-${o.rarity}`}>
         <div className={'op-hero-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
           <Portrait op={o} size={96} />
@@ -94,8 +98,12 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
           </div>
           <div className="row wrap small muted" style={{ gap: 4 }}>
             {origDist ? <RefChip r={districtRef(view, origDist.id)} /> : <span>{o.origin}</span>}
-            <span>·</span>
-            <Said text={o.status} segs={o.status_segs} />
+            {home ? (
+              <>
+                <span>·</span>
+                <Said text={o.status} segs={o.status_segs} />
+              </>
+            ) : null}
             {o.special ? (
               <>
                 <span>·</span>
@@ -107,7 +115,7 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
           <HealBlock o={o} />
         </div>
       </div>
-      {shows(view, 'squad') || shows(view, 'garrison') ? <AssignBlock o={o} /> : null}
+      {home && (shows(view, 'squad') || shows(view, 'garrison')) ? <AssignBlock o={o} /> : null}
       <div className="op-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map(([id, name, icon]) => (
           <button key={id} role="tab" aria-selected={cur === id} onClick={() => go(id)}>
@@ -118,7 +126,7 @@ export function OpSheet({ op, onClose }: { op: number; onClose: () => void }) {
       </div>
       <div className="op-tab-body" role="tabpanel" hidden={cur !== 'stats'}>
         <OpStats o={o} />
-        {shows(view, 'retire') ? <OpDanger o={o} onClose={onClose} /> : null}
+        {home && shows(view, 'retire') ? <OpDanger o={o} onClose={onClose} /> : null}
       </div>
       <div className="op-tab-body" role="tabpanel" hidden={cur !== 'skills'}>
         <OpSkills o={o} />
