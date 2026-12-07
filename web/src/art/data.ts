@@ -19,8 +19,8 @@ const merge = (g: Group) => g.items.map((r) => ({ ...g.defaults, ...r }) as Reci
 /** 棋盘上的棋子图（小队、敌人）的配方 id。 */
 export const bustIds = (busts as Group).items.map((r) => r.id);
 /** 小地图上的全身小人（30×40）的配方 id。 */
-export const figureIds = (figures as Group).items.map((r) => r.id);
-export const recipes: Record<string, Recipe> = Object.fromEntries([...merge(portraits as Group), ...merge(details as Group), ...merge(busts as Group), ...merge(figures as Group)].map((r) => [r.id, r]));
+export const figureIds = (figures as unknown as Group).items.map((r) => r.id);
+export const recipes: Record<string, Recipe> = Object.fromEntries([...merge(portraits as Group), ...merge(details as Group), ...merge(busts as Group), ...merge(figures as unknown as Group)].map((r) => [r.id, r]));
 
 /** 32 位 FNV-1a，给缓存键用。 */
 export function fnv(s: string | Uint8Array, h = 0x811c9dc5) {
