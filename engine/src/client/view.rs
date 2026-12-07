@@ -2381,9 +2381,11 @@ pub struct SkirmishGroupView {
     /// 改走法的标签（`lightfear` 怕光、`fast` 快、`slow` 慢）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<&'static str>,
-    /// 属于哪家（`nest` 巢穴、`gang` 帮派、`army` 敌军）；不同家的组挨上会互打。
+    /// 属于哪家（阵营标签的词条）；敌对的两家挨上会互打。
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub faction: Option<&'static str>,
+    pub faction: Option<Ref>,
+    /// 和小队敌对（挨上就打）；镇上的人这类不敌对的组是 `false`。
+    pub foe: bool,
     /// 听见哪一格打起来了，正朝那里走。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heard: Option<SkirmishCell>,
@@ -2459,7 +2461,8 @@ pub(crate) fn skirmish_view(
                 alive: sk.alive[k],
                 alert: grp.alert,
                 act: (grp.act != crate::data::skirmish::Act::Guard).then(|| grp.act.id()),
-                faction: grp.faction.map(|f| f.id()),
+                faction: grp.faction.map(|f| refs::tag(state, f)),
+                foe: crate::mech::skirmish::foe(map, sk, k),
                 mods: grp.mods.iter().map(|m| m.id()).collect(),
                 heard: sk.heard.get(k).copied().flatten().map(cell),
                 roused: crate::mech::skirmish::roused(sk, k),

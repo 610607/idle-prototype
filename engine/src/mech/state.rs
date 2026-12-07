@@ -1168,6 +1168,9 @@ pub struct Skirmish {
     /// 这一趟打掉的组掉的战利品（`GroupDef::loot`），结束时带回家。
     #[serde(default, skip_serializing_if = "crate::data::Resources::is_zero")]
     pub loot: crate::data::Resources,
+    /// 小队的阵营（进来的人的定义上的阵营标签，#378）：和哪些组敌对看它。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<crate::data::Tag>,
 }
 
 /// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在、

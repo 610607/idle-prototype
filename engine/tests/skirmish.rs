@@ -637,21 +637,21 @@ fn terrain_puts_start_tags_on_who_stands_there() {
 /// 听见了朝那一格走。预演和真走一样。
 #[test]
 fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
-    use idle_engine::data::skirmish::{Act, Faction};
+    use idle_engine::data::skirmish::Act;
+    use idle_engine::data::Tag;
     for seed in [3, 5, 11] {
         let s = game(seed);
         let foes = foes_of(&s);
-        let grp =
-            |at: [i32; 2], k: usize, alert: i32, act: Act, faction: Option<Faction>| GroupDef {
-                loot: Default::default(),
-                at,
-                foes: foes[k % foes.len()].clone(),
-                alert,
-                act,
-                route: vec![],
-                faction,
-                mods: vec![],
-            };
+        let grp = |at: [i32; 2], k: usize, alert: i32, act: Act, faction: Option<Tag>| GroupDef {
+            loot: Default::default(),
+            at,
+            foes: foes[k % foes.len()].clone(),
+            alert,
+            act,
+            route: vec![],
+            faction,
+            mods: vec![],
+        };
         let m = SkirmishDef {
             id: "brawl".into(),
             name: String::new(),
@@ -664,9 +664,9 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
                 "..........".into(),
             ],
             groups: vec![
-                grp([2, 2], 0, 1, Act::Prey, Some(Faction::Gang)),
-                grp([7, 2], 1, 1, Act::Guard, Some(Faction::Nest)),
-                grp([7, 4], 0, 1, Act::Hunt, Some(Faction::Nest)),
+                grp([2, 2], 0, 1, Act::Prey, Tag::named("gang")),
+                grp([7, 2], 1, 1, Act::Guard, Tag::named("nest")),
+                grp([7, 4], 0, 1, Act::Hunt, Tag::named("nest")),
             ],
         };
         assert!(m.check(|_| true).is_empty());
@@ -717,20 +717,20 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
 /// ```
 #[test]
 fn light_swarm_and_speed_change_how_groups_walk() {
-    use idle_engine::data::skirmish::{Act, Faction, Mod};
+    use idle_engine::data::skirmish::{Act, Mod};
+    use idle_engine::data::Tag;
     let s = game(5);
     let foes = foes_of(&s);
-    let grp =
-        |at: [i32; 2], act: Act, alert: i32, mods: Vec<Mod>, faction: Option<Faction>| GroupDef {
-            loot: Default::default(),
-            at,
-            foes: foes[0].clone(),
-            alert,
-            act,
-            route: vec![],
-            faction,
-            mods,
-        };
+    let grp = |at: [i32; 2], act: Act, alert: i32, mods: Vec<Mod>, faction: Option<Tag>| GroupDef {
+        loot: Default::default(),
+        at,
+        foes: foes[0].clone(),
+        alert,
+        act,
+        route: vec![],
+        faction,
+        mods,
+    };
     let rows = vec![
         "E...........".to_string(),
         "............".to_string(),
@@ -803,8 +803,8 @@ fn light_swarm_and_speed_change_how_groups_walk() {
         respawn_secs: 0,
         rows: rows.clone(),
         groups: vec![
-            grp([6, 4], Act::Swarm, 4, vec![], Some(Faction::Nest)),
-            grp([10, 4], Act::Guard, 0, vec![], Some(Faction::Nest)),
+            grp([6, 4], Act::Swarm, 4, vec![], Tag::named("nest")),
+            grp([10, 4], Act::Guard, 0, vec![], Tag::named("nest")),
         ],
     };
     let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));

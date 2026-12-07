@@ -111,9 +111,9 @@ pub struct GroupDef {
     /// 巡逻经过的点（起点 `at` 之后），走到最后一个再回 `at`。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub route: Vec<[i32; 2]>,
-    /// 属于哪家；不写的组不和谁互打。
+    /// 属于哪家（`tags.json` 里阵营类的标签，#378）；不写的组不和别的组互打，见小队就打。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub faction: Option<Faction>,
+    pub faction: Option<super::Tag>,
     /// 改走法的标签（怕光、快、慢），叠在 `act` 上。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<Mod>,
@@ -153,41 +153,14 @@ impl Mod {
     }
 }
 
-/// 野外的三家（12-06 定的）：不同家的组挨上就照常打一场（第三轮方案“多个势力”）。
-#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Faction {
-    /// 巢穴。
-    Nest,
-    /// 帮派。
-    Gang,
-    /// 敌军。
-    Army,
-}
-
-impl Faction {
-    pub fn id(self) -> &'static str {
-        match self {
-            Faction::Nest => "nest",
-            Faction::Gang => "gang",
-            Faction::Army => "army",
-        }
-    }
-}
-
 impl GroupDef {
     pub fn has(&self, m: Mod) -> bool {
         self.mods.contains(&m)
     }
 
-    /// 和 `other` 是同一家的（都写了家、而且一样）。
+    /// 和 `other` 是同一家的（都写了家、而且一样）。两家是敌是友看关系表（`mech::sides`）。
     pub fn kin(&self, other: &GroupDef) -> bool {
         self.faction.is_some() && self.faction == other.faction
-    }
-
-    /// 和 `other` 是不是敌对的两家（都写了家、而且不是一家）。
-    pub fn hostile(&self, other: &GroupDef) -> bool {
-        matches!((self.faction, other.faction), (Some(a), Some(b)) if a != b)
     }
 }
 

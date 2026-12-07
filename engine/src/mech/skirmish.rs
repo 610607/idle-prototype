@@ -17,6 +17,7 @@
 //! 这一步只有小地图自己的局面（[`Skirmish`]），不动 `GameState`；进出、结束进信箱
 //! （`mech::errand`）、塔、多队、战利品在后面几步接。小地图走步不推进大地图（12-07 方向丙）。
 
+use crate::data::grammar::sides::Stance;
 use crate::data::skirmish::{Act, Ground, KitUse, Mod, SkirmishDef, TerrainDef};
 use crate::data::Tag;
 use crate::data::{balance, content};
@@ -80,6 +81,10 @@ impl Skirmish {
             stun: Vec::new(),
             marks: Vec::new(),
             loot: crate::data::Resources::default(),
+            side: party
+                .iter()
+                .filter_map(|id| state.cycle.entities.get(*id))
+                .find_map(|e| crate::mech::sides::faction(e.def.as_str())),
         }
     }
 
@@ -309,9 +314,18 @@ pub fn engaged(map: &SkirmishDef, alive: &[bool], cell: u16) -> Vec<u16> {
     engaged_by(map, alive, |k| map.cell(k), cell)
 }
 
-/// [`engaged`]，各组站在这一趟它们现在的格子上（会走的组走过以后）。
+/// [`engaged`]，各组站在这一趟它们现在的格子上（会走的组走过以后）；和小队不敌对的组
+/// （阵营关系表里友好或中立，比如镇上的人）不算。
 pub fn contact(map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
-    engaged_by(map, &sk.alive, |k| group_at(map, sk, k), cell)
+    let live: Vec<bool> = (0..map.groups.len())
+        .map(|k| sk.alive[k] && foe(map, sk, k))
+        .collect();
+    engaged_by(map, &live, |k| group_at(map, sk, k), cell)
+}
+
+/// 第 `k` 组和小队敌对（按两边的阵营标签和关系表，`mech::sides`）。
+pub fn foe(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
+    crate::mech::sides::between(sk.side, map.groups[k].faction) == Stance::Hostile
 }
 
 /// 第 `k` 组现在站的格子。
@@ -543,7 +557,7 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
         for b in a + 1..n {
             if sk.alive[a]
                 && sk.alive[b]
-                && map.groups[a].hostile(&map.groups[b])
+                && crate::mech::sides::feud(map.groups[a].faction, map.groups[b].faction)
                 && g.manhattan(sk.pos[a], sk.pos[b]) == 1
             {
                 brawl(state, map, sk, a, b);
@@ -655,7 +669,11 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
         match grp.act {
             Act::Prey => {
                 let prey: Vec<u16> = (0..n)
-                    .filter(|&j| j != k && sk.alive[j] && grp.hostile(&map.groups[j]))
+                    .filter(|&j| {
+                        j != k
+                            && sk.alive[j]
+                            && crate::mech::sides::feud(grp.faction, map.groups[j].faction)
+                    })
                     .map(|j| sk.pos[j])
                     .collect();
                 if prey.iter().any(|&c| g.manhattan(here, c) == 1) {

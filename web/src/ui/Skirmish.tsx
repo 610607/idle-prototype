@@ -571,7 +571,7 @@ export function SkirmishScreen() {
           </span>
         ))}
         {g.heard && !g.roused ? <span className="small">{t('errands.sk.heard', { at: g.heard.label })}</span> : null}
-        {g.faction ? <span className="small muted">{t('errands.sk.faction', { f: t(`errands.sk.faction_${g.faction}`) })}</span> : null}
+        {g.faction ? <span className="small muted">{tn('errands.sk.faction', { f: <RefChip r={g.faction} /> })}</span> : null}
         {terrainLine(sk, g.cell)}
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">

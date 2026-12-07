@@ -1647,7 +1647,9 @@ export interface SkirmishView {
     /** 改走法的标签：怕光、快、慢。 */
     mods?: ('lightfear' | 'fast' | 'slow')[];
     /** 属于哪家；不同家的组挨上会互打。 */
-    faction?: 'nest' | 'gang' | 'army';
+    /** 阵营标签的词条；`foe` 是和小队敌对（挨上就打）。 */
+    faction?: Ref;
+    foe: boolean;
     /** 听见哪一格打起来了，正朝那里走。 */
     heard?: { cell: number; label: string };
     /** 被惊动了、正在追小队。 */

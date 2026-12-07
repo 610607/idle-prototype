@@ -1756,7 +1756,7 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             text = t!(
                 "cli.board.skirmish_faction",
                 line = text,
-                faction = t!(&format!("cli.board.faction.{}", f.id()))
+                faction = f.name()
             );
         }
         // 会走的组写上行为标签（守点的和以前一样不写）。
