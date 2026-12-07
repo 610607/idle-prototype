@@ -7,6 +7,7 @@ import { Bar, Cost, fastPace, fmtAgo, fmtClock, fmtIn, Rarity, Section, shows, s
 import { cardRef, districtRef, opRef, RefChip, resRef, Said, TagChip, Term, TileLink, useGlossary } from './Term';
 import { startPlan } from './Plan';
 import { HomeErrands } from './Errands';
+import { Button, Chip, Empty, ListButton } from './kit';
 
 export const PENDING_ICON: Record<string, string> = {
   map: 'map',
@@ -60,9 +61,9 @@ export function TideStrip() {
             <span className="good">{t('panels.tide_strip.all_held')}</span>
           )}
         </span>
-        <button className="btn ghost small" onClick={() => open({ kind: 'tide' }, true)}>
+        <Button variant="ghost" small onClick={() => open({ kind: 'tide' }, true)}>
           {t('panels.tide_strip.full_table')}
-        </button>
+        </Button>
       </div>
       <svg viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" role="img" aria-label={title} style={view.tide_pending ? { opacity: 0.5 } : undefined}>
         <rect x={0} y={4} width={W} height={22} fill="var(--sunk)" />
@@ -117,14 +118,14 @@ export function Apprentice({ undone }: { undone?: boolean }) {
         {list.map((x) => (
           <div key={x.id} className={'task-item' + (x.done ? ' done' : '')}>
             <div className="row wrap" style={{ gap: 6 }}>
-              <span className="chip">{x.group}</span>
+              <Chip>{x.group}</Chip>
               <RefChip r={x.ref ?? cardRef(g, `task.${x.id}`, view)} />
               <span className="grow" />
               <Cost cost={x.reward} />
               {x.done ? (
-                <button className="btn small primary" onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))}>
+                <Button variant="primary" small onClick={() => run({ cmd: 'claim_task', task: x.id }, t('panels.tasks.claimed', { name: x.ref.name }))}>
                   {t('panels.tasks.claim')}
-                </button>
+                </Button>
               ) : null}
             </div>
             {!x.done ? (
@@ -272,7 +273,7 @@ export function Departments() {
             <div className="row wrap small" style={{ gap: 6 }}>
               <RefChip r={d.ref ?? cardRef(g, `department.${d.id}`, view)} />
               {d.founded ? (
-                <span className="chip good">{t('panels.dept.founded')}</span>
+                <Chip tone="good">{t('panels.dept.founded')}</Chip>
               ) : (
                 <>
                   <span className="grow muted">
@@ -417,9 +418,9 @@ export function LogLine() {
                 <Said text={e.text} segs={e.text_segs} />
               </span>
               {e.report !== undefined ? (
-                <button className="btn small ghost" onClick={() => open({ kind: 'report', title: e.text, load: () => game.report(e.report!), diagnosis: () => game.reportDiagnosis(e.report!) })}>
+                <Button variant="ghost" small onClick={() => open({ kind: 'report', title: e.text, load: () => game.report(e.report!), diagnosis: () => game.reportDiagnosis(e.report!) })}>
                   {t('panels.events.report')}
-                </button>
+                </Button>
               ) : null}
               <span className="faint tiny" style={{ whiteSpace: 'nowrap' }}>
                 {fmtAgo(now - e.t)}
@@ -504,7 +505,7 @@ export function OpRow({ o, term, onClick, right }: { o: OpView; term?: string; o
     ? { kind: 'candidate' as const, id: term.slice('candidate.'.length), term, name: o.ref.name, icon: o.ref.icon, open: 'panel' as const }
     : (o.ref ?? opRef(view, o.id));
   return (
-    <button className="list-item" onClick={onClick}>
+    <ListButton onClick={onClick}>
       <div className={'op-avatar' + (o.side === 'otherworld' ? ' otherworld' : '')}>
         <Icon id={o.ref.icon ?? ''} size={32} />
       </div>
@@ -523,7 +524,7 @@ export function OpRow({ o, term, onClick, right }: { o: OpView; term?: string; o
         </div>
       </div>
       {right}
-    </button>
+    </ListButton>
   );
 }
 
@@ -546,7 +547,7 @@ export function DistrictsPanel() {
               <span className="grow">
                 <RefChip r={d.ref ?? districtRef(view, d.id)} />
               </span>
-              {d.policy ? <RefChip r={d.policy_ref ?? cardRef(g, `policy.${d.policy}`, view)} /> : d.policy_unlocked ? <span className="chip warn">{t('panels.districts.policy_open')}</span> : null}
+              {d.policy ? <RefChip r={d.policy_ref ?? cardRef(g, `policy.${d.policy}`, view)} /> : d.policy_unlocked ? <Chip tone="warn">{t('panels.districts.policy_open')}</Chip> : null}
                 {d.owned > 0 && shows(view, 'district') ? (
                   <span
                     role="button"
@@ -561,7 +562,7 @@ export function DistrictsPanel() {
                     {t(d.formal ? 'panels.districts.to_side' : 'panels.districts.to_formal')}
                   </span>
                 ) : null}
-                {!d.formal ? <span className="chip">{t('panels.districts.side')}</span> : null}
+                {!d.formal ? <Chip>{t('panels.districts.side')}</Chip> : null}
               </div>
               {d.owned > 0 && shows(view, 'layout') ? (
                 <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -603,8 +604,8 @@ export function DistrictsPanel() {
                     <span className="faint">{t('panels.districts.militia')}</span> <span className="num">{d.militia}</span>
                   </span>
                 ) : null}
-                {d.contiguous ? <span className="chip good">{t('panels.districts.contiguous')}</span> : null}
-                {d.unhoused ? <span className="chip bad">{t('panels.districts.unhoused', { n: d.unhoused })}</span> : null}
+                {d.contiguous ? <Chip tone="good">{t('panels.districts.contiguous')}</Chip> : null}
+                {d.unhoused ? <Chip tone="bad">{t('panels.districts.unhoused', { n: d.unhoused })}</Chip> : null}
               </div>
               {d.owned ? (
                 <div className="row small">
@@ -709,7 +710,7 @@ export function SpecialsSection() {
                   <RefChip r={s.ref ?? cardRef(g, `special.${s.id}`, view)} />
                   <span className="faint tiny">{s.side}</span>
                   <span className="grow" />
-                  {s.recruited ? <span className="chip good">{t('panels.specials.recruited')}</span> : s.met ? <span className="chip warn">{t('panels.specials.met')}</span> : null}
+                  {s.recruited ? <Chip tone="good">{t('panels.specials.recruited')}</Chip> : s.met ? <Chip tone="warn">{t('panels.specials.met')}</Chip> : null}
                 </div>
                 <div className="small">
                   <Said text={s.rule} segs={s.rule_segs} />
@@ -740,14 +741,14 @@ export function SealedSection() {
     <>
       {view.sealed ? (
         <Section title={t('panels.sealed.title')} icon="seal" tone="rift" hint={`${view.sealed.length}/${org.sealed_slots}`}>
-          {view.sealed.length === 0 ? <div className="empty">{t('panels.sealed.empty')}</div> : null}
+          {view.sealed.length === 0 ? <Empty>{t('panels.sealed.empty')}</Empty> : null}
           {view.sealed.map((it, k) => (
             <div key={k} className="row small">
               <RefChip r={it.ref ?? cardRef(g, `equip.${it.id}`, view)} />
               <span className="grow" />
-              <button className="btn small ghost" onClick={() => run({ cmd: 'seal', item: it.id, on: false })}>
+              <Button variant="ghost" small onClick={() => run({ cmd: 'seal', item: it.id, on: false })}>
                 {t('panels.sealed.unseal')}
-              </button>
+              </Button>
             </div>
           ))}
         </Section>
@@ -837,9 +838,9 @@ export function SaveSection({ onRestart }: { onRestart?: () => void }) {
           </>
         )}
         <div className="row wrap" style={{ marginTop: 8 }}>
-          <button className="btn small" onClick={() => setSaveText(game.exportSave())}>
+          <Button small onClick={() => setSaveText(game.exportSave())}>
             {t('panels.debug.export')}
-          </button>
+          </Button>
           <button
             className="btn small"
             onClick={() => {
@@ -939,9 +940,9 @@ function ArmoryCard({ a }: { a: ArmoryView }) {
           <div className="arm-name">
             <RefChip r={a.ref ?? cardRef(g, `armory.${a.id}`, view)} />
           </div>
-          <span className="chip" style={{ color: 'var(--ink-3)' }}>
+          <Chip style={{ color: 'var(--ink-3)' }}>
             {t(`panels.armory.target.${a.target}`)}
-          </span>
+          </Chip>
         </div>
         <div className="arm-lv" title={t('panels.armory.level')}>
           <span className="num">{a.level}</span>

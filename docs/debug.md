@@ -212,7 +212,7 @@ cargo run --profile fast --example agent_cli -- fight /tmp/m.json '{"enemies":[[
 
 ```bash
 cd web
-npm run wasm                                                  # 引擎改过才要
+npm run wasm:check                                            # 第一次和引擎改过以后要（WebAssembly 不进仓库）
 node scripts/scene_shots.mjs /tmp/shots                       # 每个内置场景一张，390×844
 node scripts/scene_shots.mjs /tmp/shots midgame surge_eve --size 1280x800 --debug --port 5344
 node scripts/scene_shots.mjs /tmp/shots research_pick --click ".dock >> text=研究" --suffix _tab

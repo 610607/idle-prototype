@@ -12,10 +12,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'web');
 const out = join(web, 'dist', 'trial');
 
-if (existsSync(join(web, 'src/engine/pkg/CHECK_BUILD'))) {
-  console.error('web/src/engine/pkg/ 是检查用快档编的：先在 web/ 下跑 npm run wasm 用 release 重编');
-  process.exit(1);
-}
+// 编出来的 WebAssembly 不进仓库（#391）：每次自己用 release 现编（增量，没改引擎时几秒）。
+execFileSync('npm', ['run', '-s', 'wasm'], { cwd: web, stdio: ['ignore', 'ignore', 'inherit'] });
+if (existsSync(join(web, 'src/engine/pkg/CHECK_BUILD'))) throw new Error('release 编完 pkg/ 里还有快档标记 CHECK_BUILD');
 rmSync(out, { recursive: true, force: true });
 // 试玩页总带调试面板（VITE_DEBUG_PANEL，web/src/engine/client.ts）。
 execFileSync('npx', ['vite', 'build', '--outDir', out], {

@@ -968,7 +968,7 @@ impl Engine {
             return none;
         };
         let Some(map) = sk.def() else { return none };
-        match skirmish::plan(map, sk, cell) {
+        match skirmish::plan(&self.state, map, sk, cell) {
             Ok(p) => WalkPreview {
                 ok: true,
                 path: p.path,

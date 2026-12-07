@@ -7,3 +7,6 @@ coverage
 engine/target
 web/node_modules/
 web/dist/
+# 编出来的 WebAssembly 不进仓库（#391）：在 web/ 下 npm run wasm:check（快档）或 npm run wasm（release）现编。
+web/src/engine/pkg/
+web/src/art/pkg/

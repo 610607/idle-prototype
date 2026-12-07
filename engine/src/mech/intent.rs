@@ -251,6 +251,10 @@ pub enum Command {
         /// 带几瓶血瓶进小地图（从家里的库存扣，#288）。
         #[serde(default, skip_serializing_if = "is_zero")]
         potions: u32,
+        /// 带进小地图的道具（`kits.json` 的 id 和件数，从家里的库存扣；和血瓶一起至多占
+        /// `bag_slots` 格）。
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        kit: Vec<(String, u32)>,
     },
     /// 自动打完正在做的任务：有小地图就从第一个入口进门、一直走向最近的一组，直到打完、打输或
     /// 走不到（撤出）；没有小地图的任务一次打完整趟。
@@ -275,6 +279,9 @@ pub enum Command {
         /// 带几瓶血瓶进去（从家里的库存扣）。
         #[serde(default, skip_serializing_if = "is_zero")]
         potions: u32,
+        /// 带进去的道具（同 `StartMission::kit`）。
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        kit: Vec<(String, u32)>,
     },
     /// 用家里的医疗资源做 `n` 瓶血瓶（每瓶 `balance.json` 的 `potion_medicine`，#288）。
     Brew {
@@ -288,6 +295,42 @@ pub enum Command {
     },
     /// 小地图里原地等一回合：算一步，会走的敌人走一回合（走过来挨上了就打）。
     MissionWait,
+    /// 小地图里和挨着的第 `group` 组说话（他不和小队敌对）：他答一句，记进镇上的事；不花步数。
+    MissionTalk {
+        group: u16,
+    },
+    /// 小地图里在挨着的第 `group` 组的店里买（`buy`）或卖一件 `item`（`town.json` 的店）。
+    MissionTrade {
+        group: u16,
+        item: String,
+        #[serde(default)]
+        buy: bool,
+    },
+    /// 小地图里从小队站的格子用远程先打第 `group` 组（它在小队的射程里、中间没墙挡）：算一步，
+    /// 开打时按路程算它还差几回合贴身，贴身前双方只能用远程和支援技能。
+    MissionShoot {
+        group: u16,
+    },
+    /// 据点的小地图里盖一个建筑外壳 `shell`（`stronghold.json`），左上角在 `cell`；钱从家里扣，
+    /// 不花步数。营地道具摆进外壳里当家具，离开据点时按摆法给家的账本入账。
+    MissionBuild {
+        shell: String,
+        cell: u16,
+    },
+    /// 在家用资源做 `n` 件小地图道具 `item`（`kits.json`）。
+    MakeKit {
+        item: String,
+        n: u32,
+    },
+    /// 小地图里用一件带进来的道具 `item`：对人的（绷带）给 `op`（不写给伤最重的），不花步数；
+    /// 对格子的扔到 `cell`（离小队不超过道具的 `reach`），算一步，敌人走一回合。
+    MissionUse {
+        item: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        op: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cell: Option<u16>,
+    },
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -316,9 +359,14 @@ impl Command {
             | Command::MissionWalk { .. }
             | Command::MissionLeave
             | Command::MissionHeal { .. }
-            | Command::MissionWait => None,
-            // 做血瓶开局就能做（开局送的、自己做的血瓶带进小地图）。
-            Command::Brew { .. } => None,
+            | Command::MissionUse { .. }
+            | Command::MissionWait
+            | Command::MissionTalk { .. }
+            | Command::MissionTrade { .. }
+            | Command::MissionBuild { .. }
+            | Command::MissionShoot { .. } => None,
+            // 做血瓶开局就能做（开局送的、自己做的血瓶带进小地图）；别的道具也一样。
+            Command::Brew { .. } | Command::MakeKit { .. } => None,
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the
             // hard fight (docs/unlocks.md). Calling a squad home is always possible. 进一格的小地图
             // 清剿（#288）也是派一支小队出门，跟着它。

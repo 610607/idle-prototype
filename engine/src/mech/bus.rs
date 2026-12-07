@@ -4,7 +4,7 @@
 //! 事件的几样东西：
 //!
 //! - 时钟（`Clock`）交给“每隔多久”的句式（`mech/timed.rs` 执行，哪一刻轮到谁按
-//!   `rules::timed`）。
+//!   `rules::sched`）。
 //! - 队员的经历交给经历计数（`counters.json` 和标签定义的 `received_counter`）。出征路上的经历
 //!   先用 [`tally`] 记在这一趟上，回城时再记到人身上。
 //! - 有条件式数它（`{"count": …}`，读内容时记在 `Content::counted`）的事件，这一轮的次数记在
@@ -34,7 +34,7 @@ pub fn emit(state: &mut GameState, ev: Event<u32>) {
         }
         // Who listens is fixed at the start of the instant, before any of them acts.
         let due: Vec<&'static Sentence> = on_clock(&state.cycle)
-            .filter(|(_, secs, _)| rules::timed::due(*secs, ev.n - state.cycle.paused_secs))
+            .filter(|(_, secs, _)| rules::sched::due(*secs, ev.n - state.cycle.paused_secs))
             .map(|(_, _, s)| s)
             .collect();
         for s in due {
@@ -69,7 +69,7 @@ pub fn tally(into: &mut BTreeMap<String, i32>, ev: &Event<u32>) {
 /// 不管放了几个只算一次；每条带着它的间隔（秒）。
 pub fn on_clock(cy: &Cycle) -> impl Iterator<Item = (&'static DefId, i64, &'static Sentence)> + '_ {
     let c = content();
-    rules::timed::placed(&cy.entities, &c.timed).flat_map(move |id| {
+    rules::place::placed(&cy.entities, &c.timed).flat_map(move |id| {
         c.defs[id].effects.iter().filter_map(move |s| match s.when {
             When::Every { secs } if secs > 0 => Some((id, secs, s)),
             _ => None,

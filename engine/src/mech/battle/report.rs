@@ -290,6 +290,10 @@ pub struct Setting {
     pub heal_bp: i32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mend: Vec<(Source, Vec<crate::data::sentence::Outcome>)>,
+    /// 每一波开打时还差几回合贴身（小地图上隔着几格开打，12-07）：贴身之前双方只能用远程和支援
+    /// 技能，这几回合不算进超时。不写（或 0）是已贴身，大地图上的仗都是这样。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closing: Vec<u8>,
 }
 
 impl Setting {
@@ -299,6 +303,7 @@ impl Setting {
             defending: true,
             heal_bp: balance().defense_wave_heal_bp,
             mend,
+            closing: Vec::new(),
         }
     }
 }
@@ -448,6 +453,10 @@ pub struct BattleReport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unmet: Vec<(Tag, u32)>,
     pub units: Vec<UnitReport>,
+    /// 敌方每个单位打完还剩多少生命（倒下的是 0），按进场的先后（第一波在前）。只在内存里，像
+    /// `UnitReport::end_tags`：小地图上两组敌人互打以后，赢的一组带着伤留下（`mech::skirmish::brawl`）。
+    #[serde(skip)]
+    pub foes_hp: Vec<i32>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub log: Vec<LogEntry>,
 }

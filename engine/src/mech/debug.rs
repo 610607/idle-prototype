@@ -68,6 +68,7 @@ pub fn debugged(
         let report = Some(sandbox::fight(state, f)?);
         return Ok((None, DebugOut { report }));
     }
+    // 不是试算：改好的副本会成为真的局面，所以整份复制（战报、另一张图都要留着），不用 `scratch`。
     let mut next = state.clone();
     let out = debug(&mut next, cmd)?;
     Ok((Some(next), out))

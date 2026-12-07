@@ -1,0 +1,458 @@
+//! 最小环第 1 步（12-07）：世界地图上只有据点、小镇、地下城三个地点，每个都能反复进出，
+//! 打赢了也不会变成能占的地。
+
+use idle_engine::client::api::Engine;
+use idle_engine::mech::intent::Command;
+use idle_engine::mech::{missions, scene};
+
+const T0: i64 = 1_760_000_000;
+
+fn world() -> Engine {
+    Engine::from_state(scene::build_named("world_start", T0, "test").unwrap())
+}
+
+fn squad(e: &Engine) -> u32 {
+    e.state.cycle.squads().next().unwrap().id
+}
+
+#[test]
+fn the_world_holds_three_places_that_open_again_and_again() {
+    let mut e = world();
+    let places = missions::sweepable(&e.state);
+    assert_eq!(places.len(), 3, "stronghold, town and dungeon");
+    for &(tile, _) in &places {
+        assert!(e.state.cycle.tile(tile).revisit);
+    }
+    let sq = squad(&e);
+    // 每个地点进去、离开，再进一次都行。
+    for &(tile, _) in &places {
+        for _ in 0..2 {
+            e.command(&Command::Sweep {
+                squad: sq,
+                tile,
+                potions: 0,
+                kit: vec![],
+            })
+            .unwrap();
+            e.command(&Command::MissionLeave).unwrap();
+            let t = e.state.time;
+            e.advance(t + 1);
+            assert!(e.state.cycle.errand.is_none(), "left {tile}");
+        }
+        assert_eq!(missions::sweepable(&e.state).len(), 3);
+    }
+}
+
+#[test]
+fn winning_in_the_dungeon_does_not_make_it_claimable() {
+    let mut e = world();
+    let (tile, groups) = missions::sweepable(&e.state)
+        .into_iter()
+        .max_by_key(|x| x.1)
+        .unwrap();
+    assert!(groups > 0, "the dungeon has foes");
+    let sq = squad(&e);
+    e.command(&Command::Sweep {
+        squad: sq,
+        tile,
+        potions: 0,
+        kit: vec![],
+    })
+    .unwrap();
+    e.command(&Command::MissionFight).unwrap();
+    let t = e.state.time;
+    e.advance(t + 1);
+    assert!(!e.state.cycle.is_claimable(tile));
+    assert!(!e.state.cycle.is_owned(tile));
+    assert!(missions::sweepable(&e.state).iter().any(|x| x.0 == tile));
+}
+
+fn dungeon(e: &Engine) -> u16 {
+    missions::sweepable(&e.state)
+        .into_iter()
+        .max_by_key(|x| x.1)
+        .unwrap()
+        .0
+}
+
+fn enter(e: &mut Engine, tile: u16) {
+    let sq = squad(e);
+    e.command(&Command::Sweep {
+        squad: sq,
+        tile,
+        potions: 0,
+        kit: vec![],
+    })
+    .unwrap();
+}
+
+#[test]
+fn the_dungeon_keeps_what_was_cleared_and_refills_on_the_wall_clock() {
+    let mut e = world();
+    let tile = dungeon(&e);
+    let map = idle_engine::data::content()
+        .skirmish(e.state.cycle.tile(tile).skirmish.as_deref().unwrap())
+        .unwrap();
+    assert!(map.respawn_secs > 0);
+    enter(&mut e, tile);
+    // 打掉第一组（直接改局面：这里只看冻结和补怪）。
+    let sk = e
+        .state
+        .cycle
+        .errand
+        .as_mut()
+        .unwrap()
+        .skirmish
+        .as_mut()
+        .unwrap();
+    sk.alive[0] = false;
+    sk.alive[1] = false;
+    sk.loot.add(&map.groups[0].loot);
+    let before = e.state.cycle.resources.clone();
+    e.command(&Command::MissionLeave).unwrap();
+    let t = e.state.time;
+    e.advance(t + 1);
+    assert!(e.state.cycle.errand.is_none());
+    let frozen = e.state.cycle.asleep.get(tile).unwrap().summary.clone();
+    assert_eq!(&frozen.alive[..2], &[false, false]);
+    // 战利品带回家。
+    for (r, n) in map.groups[0].loot.nonzero() {
+        assert!(n > 0);
+        assert!(
+            e.state.cycle.resources[r] >= before[r] + n,
+            "loot came home"
+        );
+    }
+    // 马上回去：打掉的还没回来。
+    enter(&mut e, tile);
+    let alive = e
+        .state
+        .cycle
+        .errand
+        .as_ref()
+        .unwrap()
+        .skirmish
+        .as_ref()
+        .unwrap()
+        .alive
+        .clone();
+    assert_eq!(&alive[..2], &[false, false]);
+    e.command(&Command::MissionLeave).unwrap();
+    let t = e.state.time;
+    e.advance(t + 1);
+    // 过一个补怪间隔：回来一组；再过很久：最多回满。
+    let t = e.state.time;
+    e.advance(t + map.respawn_secs);
+    enter(&mut e, tile);
+    let alive = e
+        .state
+        .cycle
+        .errand
+        .as_ref()
+        .unwrap()
+        .skirmish
+        .as_ref()
+        .unwrap()
+        .alive
+        .clone();
+    assert_eq!(alive.iter().filter(|a| !**a).count(), 1);
+    e.command(&Command::MissionLeave).unwrap();
+    let t = e.state.time;
+    e.advance(t + 1 + 100 * map.respawn_secs);
+    enter(&mut e, tile);
+    let alive = e
+        .state
+        .cycle
+        .errand
+        .as_ref()
+        .unwrap()
+        .skirmish
+        .as_ref()
+        .unwrap()
+        .alive
+        .clone();
+    assert!(alive.iter().all(|a| *a));
+}
+
+fn town(e: &Engine) -> u16 {
+    missions::sweepable(&e.state)
+        .into_iter()
+        .find(|x| e.state.cycle.tile(x.0).skirmish.as_deref() == Some("town"))
+        .unwrap()
+        .0
+}
+
+fn on_map(e: &mut Engine) -> &mut idle_engine::mech::skirmish::Skirmish {
+    e.state
+        .cycle
+        .errand
+        .as_mut()
+        .unwrap()
+        .skirmish
+        .as_mut()
+        .unwrap()
+}
+
+#[test]
+fn townsfolk_wander_and_meet_by_their_tags() {
+    use idle_engine::mech::state::ChatKind;
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    for _ in 0..80 {
+        e.command(&Command::MissionWait).unwrap();
+    }
+    let sk = on_map(&mut e).clone();
+    assert!(sk.end.is_none(), "nobody in town is hostile");
+    let rules: std::collections::BTreeSet<u16> = sk
+        .chatter
+        .iter()
+        .filter_map(|c| match c.what {
+            ChatKind::Mingle { rule, .. } => Some(rule),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        rules.len() >= 2,
+        "townsfolk meet in more than one way: {rules:?}"
+    );
+    // 同一对人、同一条互动一趟只发生一次。
+    let mut seen = std::collections::BTreeSet::new();
+    for c in &sk.chatter {
+        if let ChatKind::Mingle { rule, a, b } = c.what {
+            assert!(seen.insert((a, b, rule)), "{:?} twice", (a, b, rule));
+        }
+    }
+}
+
+#[test]
+fn the_party_talks_and_trades_with_a_shopkeeper() {
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let map = idle_engine::data::content().skirmish("town").unwrap();
+    let k = map.groups.iter().position(|g| g.shop.is_some()).unwrap();
+    // 走远了说不了话。
+    assert!(e
+        .command(&Command::MissionTalk { group: k as u16 })
+        .is_err());
+    // 直接站到店主旁边（这里只看说话和交易）。
+    let g = map.grid();
+    let there = on_map(&mut e).pos[k];
+    let next = g
+        .neighbors(there)
+        .find(|&c| map.ground(c) != idle_engine::data::skirmish::Ground::Wall)
+        .unwrap();
+    on_map(&mut e).at = Some(next);
+    let steps = on_map(&mut e).steps;
+    e.command(&Command::MissionTalk { group: k as u16 })
+        .unwrap();
+    assert_eq!(on_map(&mut e).steps, steps, "talking takes no turn");
+    let view = e.view();
+    let skv = view
+        .missions
+        .on
+        .as_ref()
+        .unwrap()
+        .skirmish
+        .as_ref()
+        .unwrap();
+    assert_eq!(skv.groups[k].acts.first(), Some(&"trade"));
+    assert!(skv.chatter.last().is_some_and(|c| !c.text.is_empty()));
+    // 买一瓶血瓶：钱从家里扣，血瓶进背包。
+    let shop = &idle_engine::data::content().town.shops[0];
+    let ware = shop.sells.iter().find(|w| w.item == "potion").unwrap();
+    let scrap = idle_engine::data::Res::get("scrap");
+    idle_engine::mech::ledger::set(&mut e.state.cycle, scrap, 1000);
+    let before = on_map(&mut e).potions;
+    e.command(&Command::MissionTrade {
+        group: k as u16,
+        item: "potion".into(),
+        buy: true,
+    })
+    .unwrap();
+    assert_eq!(on_map(&mut e).potions, before + 1);
+    assert_eq!(
+        idle_engine::mech::ledger::read(&e.state.cycle, scrap),
+        1000 - ware.price[scrap]
+    );
+    // 没有战利品卖不了。
+    let sold = shop.buys[0].item.clone();
+    assert!(e
+        .command(&Command::MissionTrade {
+            group: k as u16,
+            item: sold,
+            buy: false,
+        })
+        .is_err());
+}
+
+#[test]
+fn the_stronghold_keeps_its_rooms_and_pays_by_the_hour() {
+    let mut e = world();
+    let tile = missions::sweepable(&e.state)
+        .into_iter()
+        .find(|x| e.state.cycle.tile(x.0).skirmish.as_deref() == Some("keep"))
+        .unwrap()
+        .0;
+    let scrap = idle_engine::data::Res::get("scrap");
+    idle_engine::mech::ledger::set(&mut e.state.cycle, scrap, 1000);
+    let tent = idle_engine::data::Res::get("tent");
+    idle_engine::mech::ledger::set(&mut e.state.cycle, tent, 2);
+    let sq = squad(&e);
+    e.command(&Command::Sweep {
+        squad: sq,
+        tile,
+        potions: 0,
+        kit: vec![("tent".into(), 2)],
+    })
+    .unwrap();
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let map = idle_engine::data::content().skirmish("keep").unwrap();
+    let g = map.grid();
+    // 小屋的左上角在 (1,1)，小队站进屋里 (2,2)，帐篷摆在 (2,3)。
+    let hut = idle_engine::data::content()
+        .stronghold
+        .shells
+        .iter()
+        .find(|s| s.id == "hut")
+        .unwrap();
+    let cell = |x: i32, y: i32| (y * g.w + x) as u16;
+    let before = idle_engine::mech::ledger::read(&e.state.cycle, scrap);
+    e.command(&Command::MissionBuild {
+        shell: "hut".into(),
+        cell: cell(1, 1),
+    })
+    .unwrap();
+    assert_eq!(
+        idle_engine::mech::ledger::read(&e.state.cycle, scrap),
+        before - hut.cost[scrap]
+    );
+    // 和小屋重叠的地方盖不了。
+    assert!(e
+        .command(&Command::MissionBuild {
+            shell: "hut".into(),
+            cell: cell(2, 2),
+        })
+        .is_err());
+    e.command(&Command::MissionWalk { cell: cell(2, 2) })
+        .unwrap();
+    e.command(&Command::MissionUse {
+        item: "tent".into(),
+        op: None,
+        cell: Some(cell(2, 3)),
+    })
+    .unwrap();
+    let sk = on_map(&mut e).clone();
+    assert_eq!(
+        idle_engine::mech::skirmish::furnished(map, &sk),
+        vec![vec!["tent".to_string()]]
+    );
+    let want = idle_engine::mech::skirmish::keep_yield(map, &sk);
+    assert!(!want.is_zero(), "a tent in a hut pays");
+    e.command(&Command::MissionLeave).unwrap();
+    let t = e.state.time;
+    e.advance(t + 1);
+    let f = e.state.cycle.asleep.get(tile).unwrap().summary.clone();
+    assert_eq!(f.yields, want);
+    assert_eq!(f.shells.len(), 1);
+    // 账本的入账速度里有它。
+    let med = idle_engine::data::Res::get("medicine");
+    assert!(e.state.cycle.rate[med.idx()] >= want[med] * 10_000);
+    // 再进来，屋子和帐篷都还在。
+    e.command(&Command::Sweep {
+        squad: sq,
+        tile,
+        potions: 0,
+        kit: vec![],
+    })
+    .unwrap();
+    let sk = on_map(&mut e).clone();
+    assert_eq!(sk.shells.len(), 1);
+    assert_eq!(idle_engine::mech::skirmish::keep_yield(map, &sk), want);
+}
+
+#[test]
+fn guards_hear_of_a_theft_and_go_after_the_thief() {
+    use idle_engine::mech::state::ChatKind;
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    let c = idle_engine::data::content();
+    let map = c.skirmish("town").unwrap();
+    let rule = |id: &str| c.town.mingle.iter().position(|m| m.id == id).unwrap() as u16;
+    let (steal, arrest) = (rule("steal"), rule("arrest"));
+    let mut caught = None;
+    for _ in 0..300 {
+        let before = on_map(&mut e).clone();
+        e.command(&Command::MissionWait).unwrap();
+        let sk = on_map(&mut e).clone();
+        if let Some(ChatKind::Mingle { a, b, .. }) = sk.chatter[before.chatter.len()..]
+            .iter()
+            .map(|c| c.what.clone())
+            .find(|w| matches!(w, ChatKind::Mingle { rule, .. } if *rule == arrest))
+        {
+            caught = Some((before, a, b));
+            break;
+        }
+    }
+    let (before, guard, thief) = caught.expect("the thief is caught in the end");
+    // 抓人以前，这个卫兵已经知道（看见或听说）小偷偷了东西：通缉是看不出来的。
+    let theft = before
+        .chatter
+        .iter()
+        .position(
+            |c| matches!(c.what, ChatKind::Mingle { rule, a, .. } if rule == steal && a == thief),
+        )
+        .expect("the thief stole first") as u16;
+    let lore = before.lore.as_ref().unwrap();
+    assert!(
+        lore.knows(idle_engine::kernel::cols::Row(guard as u32), theft)
+            .is_some(),
+        "{} caught {} without knowing",
+        idle_engine::mech::skirmish::group_name(map, guard as usize),
+        idle_engine::mech::skirmish::group_name(map, thief as usize)
+    );
+    // 别人身上的见闻写得出是看见的还是听谁说的。
+    let sk = on_map(&mut e).clone();
+    assert!((0..map.groups.len())
+        .flat_map(|k| idle_engine::mech::skirmish::lore_lines(map, &sk, k))
+        .any(|l| !l.is_empty()));
+}
+
+#[test]
+fn the_party_hears_town_news_by_talking() {
+    use idle_engine::mech::state::ChatKind;
+    let mut e = world();
+    let tile = town(&e);
+    enter(&mut e, tile);
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    for _ in 0..60 {
+        e.command(&Command::MissionWait).unwrap();
+    }
+    let map = idle_engine::data::content().skirmish("town").unwrap();
+    let sk = on_map(&mut e).clone();
+    let lore = sk.lore.as_ref().expect("something happened in town");
+    let k = (0..map.groups.len())
+        .find(|&k| sk.alive[k] && !lore.of(idle_engine::kernel::cols::Row(k as u32)).is_empty())
+        .unwrap();
+    // 站到他旁边说话：先说他知道的事。
+    let here = sk.pos[k];
+    let g = map.grid();
+    let cell = g
+        .neighbors(here)
+        .find(|&c| map.ground(c) != idle_engine::data::skirmish::Ground::Wall)
+        .unwrap();
+    on_map(&mut e).at = Some(cell);
+    e.command(&Command::MissionTalk { group: k as u16 })
+        .unwrap();
+    let sk = on_map(&mut e).clone();
+    assert!(
+        matches!(sk.chatter.last().unwrap().what, ChatKind::Rumor { group, .. } if group as usize == k)
+    );
+    let party = idle_engine::kernel::cols::Row(map.groups.len() as u32);
+    assert!(!sk.lore.as_ref().unwrap().of(party).is_empty());
+}

@@ -50,6 +50,7 @@ fn blank_tile(terrain: Terrain) -> Tile {
         special_done: false,
         waves: vec![],
         skirmish: None,
+        revisit: false,
         last_surge: None,
         level: None,
         former: None,
@@ -489,6 +490,8 @@ fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps:
             t.warden = b.warden_max;
             t.set_revealed(true);
             t.level = Some(d.level.unwrap_or(0));
+            t.skirmish = d.skirmish.clone();
+            t.revisit = d.revisit;
         }
         MapTerrain::Barrier => t.level = Some(d.level.unwrap_or(0)),
         MapTerrain::City => {
@@ -498,6 +501,7 @@ fn lay(t: &mut Tile, d: &crate::data::maps::MapTileDef, map: &crate::data::maps:
             t.natives = d.natives;
             t.waves = d.waves.clone();
             t.skirmish = d.skirmish.clone();
+            t.revisit = d.revisit;
         }
     }
 }

@@ -16,7 +16,7 @@
 //! how much stronger surges get for it at the reference play's mid-cycle threat (`surge_pct`).
 //! Traits ride on an operative already counted, so they cost nothing extra.
 //!
-//! `eval/prices.json` keeps the last blessed card; `cargo test` (tests/eval_prices.rs) fails when
+//! `eval/prices.json` keeps the last blessed card; `cargo test` (tests/eval_prices.rs, removed in #389 while eval is frozen) used to fail when
 //! content has a 词条 the card does not list, so a new one cannot land unpriced.
 use crate::synergy;
 use idle_engine::data::content;

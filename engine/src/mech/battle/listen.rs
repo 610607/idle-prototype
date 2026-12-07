@@ -30,7 +30,7 @@ use super::*;
 use crate::data::event::{Event, EventKind};
 use crate::data::{ReactionDef, RowId};
 use crate::rules::bus::{self, Hall};
-use crate::rules::react::{self, Count, Scene};
+use crate::rules::react::{self, Count, Keyed, Scene};
 
 /// 战斗里的一个事件，连同条件要看的东西。没有事件时（检查指令的条件）`kind` 是 None。
 #[derive(Clone, Copy)]
@@ -201,7 +201,7 @@ impl<'a, 'd> Battle<'a, 'd> {
         let t = ev.on.expect("a reaction needs someone it happened to");
         for u in order {
             let unit = &self.units[u];
-            if self.reacted[u] >= limit || unit.pp <= 0 || !unit.alive {
+            if self.reacted[u] >= limit || !unit.pp.left() || !unit.alive {
                 continue;
             }
             let low_hp = kind == EventKind::AllyLowHp;
@@ -210,7 +210,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             }
             for &i in unit.reacts.of(kind) {
                 let sen = &self.book.skill(&unit.skills[i as usize]).rule;
-                if unit.pp < sen.cost.pp {
+                if !unit.pp.can(sen.cost.pp) {
                     continue;
                 }
                 // A fixture cannot step in front of a blow: it is not on the field to be hit.
@@ -248,7 +248,8 @@ impl<'a, 'd> Battle<'a, 'd> {
     ) -> Vec<(RowId, &'a ReactionDef, &'a Sentence)> {
         let own = ev.by.expect("a reaction is caused by someone");
         let scene = OnTarget { b: self, side, ev };
-        react::read(&scene, own, Count::Every)
+        react::read_keyed(&scene, self.book.table, own, Count::Every)
+            .into_iter()
             .map(|h| h.row)
             .collect()
     }
@@ -279,7 +280,9 @@ impl<'a> Scene for OnTarget<'_, 'a, '_, '_> {
     fn open(&self, (row, r, s): Self::Row, own: usize) -> bool {
         let b = self.b;
         let target = self.ev.on.expect("a reaction happens to someone");
-        (!r.dormant || b.side_switch(self.side, Switch::OpenRow { row }).is_some())
+        // 按标签查表时行没有按事件筛过，这里补上（逐行读时 `rows` 已经筛了）。
+        s.when.event() == self.ev.kind
+            && (!r.dormant || b.side_switch(self.side, Switch::OpenRow { row }).is_some())
             && b.row_uses
                 .under(s.cost.per_round.map(u32::from), own, row, false)
             && b.row_uses
@@ -292,5 +295,39 @@ impl<'a> Scene for OnTarget<'_, 'a, '_, '_> {
 
     fn meets(&self, (_, _, s): Self::Row, own: usize, _: usize) -> Option<()> {
         self.b.all_hold(own, self.ev, s).then_some(())
+    }
+}
+
+/// 按标签查表（#404）：拿这次事件说的标签去碰，对象身上有层数的标签是那一边的键。
+impl Keyed for OnTarget<'_, '_, '_, '_> {
+    fn row(&self, n: u32) -> Self::Row {
+        let book = &self.b.book;
+        let i = book.target_rows[n as usize];
+        let r = &book.reactions[i as usize];
+        (
+            RowId::at(i),
+            r,
+            r.in_battle().expect("a battle row has a sentence"),
+        )
+    }
+
+    fn triggers(&self, _: usize, out: &mut Vec<u32>) {
+        out.clear();
+        out.extend(self.ev.tag.map(|t| t.idx() as u32));
+        out.extend(
+            self.ev
+                .tags
+                .iter()
+                .filter(|(_, n)| *n > 0)
+                .map(|(t, _)| t.idx() as u32),
+        );
+        out.sort_unstable();
+        out.dedup();
+    }
+
+    fn partners(&self, _: usize, other: usize, out: &mut Vec<u32>) {
+        out.clear();
+        let tags = &self.b.units[other].tags;
+        out.extend((0..tags.as_slice().len() as u32).filter(|&i| tags[i as usize] > 0));
     }
 }

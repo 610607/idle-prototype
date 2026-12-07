@@ -1,0 +1,121 @@
+{
+  "_doc": "Small-map round 3 step 6 (12-07): the big test map 'field' (26x18, 14 groups of three factions with every behaviour, speed, light and personality tag; water, poison, ruins, lamps). The bag holds potions, a flashbang, a tent and a campfire; storage has a couple of every item and camp building. ?scene=field_door",
+  "map": "home",
+  "elapsed_secs": 1500,
+  "departments": [
+    "dispatch_office",
+    "research_office"
+  ],
+  "done": {
+    "dispatched": 10,
+    "claimed": 22,
+    "hired": 3,
+    "healed": 8,
+    "route_set": 2,
+    "equipped": 3,
+    "rearranged": 1
+  },
+  "own": [
+    "I10",
+    "G10",
+    "H9",
+    "G9",
+    "H8",
+    "H7",
+    "I7",
+    "J7",
+    "K7",
+    "F9",
+    "F8",
+    "F10",
+    "H11",
+    "K8",
+    "F11",
+    "E9",
+    "E8",
+    "E10",
+    "H6",
+    "G6",
+    "I6",
+    "H5",
+    "D8"
+  ],
+  "won": [
+    "H5",
+    "D8"
+  ],
+  "script": "rift_gate",
+  "build": {
+    "F9": "workshop",
+    "E8": "clinic",
+    "E10": "watchtower",
+    "F10": "barricade"
+  },
+  "formal": [
+    1
+  ],
+  "hire_all": true,
+  "guards": {
+    "E10": "medic"
+  },
+  "squads": [
+    {}
+  ],
+  "doctrines": [
+    "plating",
+    "etch"
+  ],
+  "codex": {
+    "lock_on": 3,
+    "short_circuit": 2
+  },
+  "resources": {
+    "scrap": 400,
+    "parts": 60,
+    "intel": 30,
+    "medicine": 120,
+    "potion": 3,
+    "bandage": 2,
+    "flashbang": 2,
+    "decoy": 2,
+    "mine": 2,
+    "poison": 2,
+    "barricade": 2,
+    "campfire": 2,
+    "lookout": 2,
+    "tent": 2
+  },
+  "recruits": [
+    {
+      "class": "marksman",
+      "rarity": 1
+    },
+    {
+      "class": "technician",
+      "rarity": 1
+    }
+  ],
+  "mission": {
+    "id": "rescue",
+    "people": [
+      1,
+      2
+    ],
+    "potions": 3,
+    "kit": [
+      [
+        "flashbang",
+        1
+      ],
+      [
+        "tent",
+        1
+      ],
+      [
+        "campfire",
+        1
+      ]
+    ],
+    "map": "field"
+  }
+}

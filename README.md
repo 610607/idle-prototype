@@ -12,16 +12,12 @@
 
 ## 运行网页客户端
 
-需要 Node 22 和 pnpm。仓库里已经带着编好的 WebAssembly（`web/src/engine/pkg/`，美术出图的在 `web/src/art/pkg/`），不装 Rust 也能跑：
+需要 Node 22、pnpm、Rust（带 `wasm32-unknown-unknown` 目标）和 0.2.130 版的 `wasm-bindgen-cli`。编出来的 WebAssembly（`web/src/engine/pkg/`，美术出图的在 `web/src/art/pkg/`）不进仓库，先编一次再跑；改了引擎之后同样重编：
 
 ```bash
-cd web && pnpm install && pnpm dev
+cd web && pnpm install && pnpm wasm:check && pnpm dev
 ```
 
-改了引擎之后重新编 WebAssembly（需要 Rust、`wasm32-unknown-unknown` 目标和 0.2.130 版的 `wasm-bindgen-cli`）：
-
-```bash
-cd web && pnpm wasm
-```
+`pnpm wasm` 是 release 档（编得慢、跑得快，试玩页用它）。
 
 「总部 → 存档与调试」里可以快进 1 小时到 1 天，走的是和离线回来完全一样的模拟路径。

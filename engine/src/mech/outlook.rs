@@ -292,7 +292,7 @@ pub struct Outlook {
 /// 反击 `tile` 能不能解除告急：在局面的副本上执行反击命令，命令被接受并且之后这一格不再告急。
 /// 不动 `state`。文字版拿它挑菜单里的反击和“守不住就放弃”。
 pub fn counter_lifts(state: &GameState, tile: u16) -> bool {
-    let mut copy = state.clone();
+    let mut copy = state.scratch();
     let ok = commands::apply(&mut copy, &Command::Counter { tile }).is_ok();
     ok && !copy.cycle.is_alert(tile)
 }

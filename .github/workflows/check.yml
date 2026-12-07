@@ -1,7 +1,10 @@
 # 每个合并请求按改动跑相关的检查（scripts/check.sh 的默认档，挑法在 scripts/check_plan.mjs，#214、#230）；
 # main 上的推送也按改动挑（和上一个提交比）。整套每天跑一次（daily.yml、scripts/daily.mjs）。
 # 评估是本地的事（#310）：自动检查只在评估工具和评估数据改动时跑简单版，“游戏性”标签不再挑上评估。
-# 按改动跳过了检查的，最后从跳过的里面随机抽几小块（抽查）：这里也装上 Rust 和网页依赖、先编好再抽（CHECK_SPOT_BUILD=1）。
+# 按改动跳过了检查的，最后从跳过的里面随机抽几小块（抽查）：这里也装上 Rust 和网页依赖、编好抽到的再跑（CHECK_SPOT_BUILD=1）。
+# 引擎的编译结果（engine/target 的 fast 和 web 两个目录，含增量缓存）整个缓存（#412）：main 上的推送存，合并请求读
+# 最近的那份，引擎不用每次从零编（从零三四分钟，改一点十几秒）。Rust 换版本时缓存自动作废。
+# wasm-bindgen 装现成的（taiki-e/install-action），不现编（现编七十多秒）。
 name: check
 on:
   pull_request:
@@ -67,6 +70,21 @@ jobs:
         if: needs.plan.outputs.rust || needs.plan.outputs.spot
         with:
           workspaces: engine
+          cache-targets: false
+      - id: rustv
+        if: needs.plan.outputs.rust || needs.plan.outputs.spot
+        run: echo "v=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: 引擎编译结果（读最近一份）
+        if: needs.plan.outputs.rust || needs.plan.outputs.spot
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            engine/target/fast
+            engine/target/web
+          key: engine-target-${{ steps.rustv.outputs.v }}-${{ hashFiles('engine/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            engine-target-${{ steps.rustv.outputs.v }}-${{ hashFiles('engine/Cargo.lock') }}-
+            engine-target-${{ steps.rustv.outputs.v }}-
       - uses: pnpm/action-setup@v4
         if: needs.plan.outputs.web || needs.plan.outputs.spot
         with:
@@ -77,25 +95,38 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - name: wasm-bindgen（版本要和 engine/Cargo.lock 里的一致）
+      - name: wasm-bindgen 的版本（要和 engine/Cargo.lock 里的一致）
+        id: wbv
         if: needs.plan.outputs.rust
-        run: |
-          v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
-          cargo install wasm-bindgen-cli --version "$v" --locked
+        run: echo "v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        if: needs.plan.outputs.rust
+        with:
+          tool: wasm-bindgen@${{ steps.wbv.outputs.v }}
       - run: pnpm install --frozen-lockfile
         if: needs.plan.outputs.web || needs.plan.outputs.spot
         working-directory: web
       - name: scripts/check.sh（不含网页巡检）
         env:
           CHECK_SPOT_BUILD: '1'
+          # Swatinem/rust-cache 默认把增量编译关了（CARGO_INCREMENTAL=0）；缓存的 target 要靠增量缓存才省得下时间（#414）。
+          CARGO_INCREMENTAL: '1'
         run: |
           if [ -n "${{ needs.plan.outputs.base }}" ]; then
             CHECK_NO_AUDIT=1 CHECK_BASE=${{ needs.plan.outputs.base }} scripts/check.sh
           else
             CHECK_NO_AUDIT=1 scripts/check.sh all
           fi
+      - name: 存引擎编译结果（只在 main 上）
+        if: success() && github.event_name == 'push' && steps.rustv.outputs.v
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            engine/target/fast
+            engine/target/web
+          key: engine-target-${{ steps.rustv.outputs.v }}-${{ hashFiles('engine/Cargo.lock') }}-${{ github.sha }}
   audit:
-    # 网页巡检快检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。用的是提交里的 WebAssembly（合并请求不带它）。
+    # 网页巡检快检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。WebAssembly 不进仓库（#391），先现编快档。
     # 只跑 React 生产版快检；全检和 React 开发版（--react-dev）只在每日整套里跑（#230、#305，scripts/daily.mjs audit）。
     # 摘要和明细作为构件上传。改动碰不到网页的（只动了文档、引擎的实验程序和测试、评估工具等）不跑。
     needs: plan
@@ -105,6 +136,28 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - name: wasm-bindgen 的版本（要和 engine/Cargo.lock 里的一致）
+        id: wbv
+        run: echo "v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wbv.outputs.v }}
+      - id: rustv
+        run: echo "v=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - name: 引擎编译结果（读最近一份）
+        uses: actions/cache/restore@v4
+        with:
+          path: engine/target/web
+          key: engine-target-${{ steps.rustv.outputs.v }}-${{ hashFiles('engine/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            engine-target-${{ steps.rustv.outputs.v }}-${{ hashFiles('engine/Cargo.lock') }}-
+            engine-target-${{ steps.rustv.outputs.v }}-
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -115,6 +168,10 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: web
+      - run: npm run wasm:check
+        working-directory: web
+        env:
+          CARGO_INCREMENTAL: '1'
       - name: 浏览器
         working-directory: web
         run: |
@@ -155,6 +212,22 @@ jobs:
         id: touched
         run: |
           if git diff --name-only "$BASE...$HEAD" | grep -qE '^(web/src/|web/index\.html|web/audit/shots\.mjs|locales/|icons/|art/)'; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.touched.outputs.yes
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        if: steps.touched.outputs.yes
+        with:
+          workspaces: engine
+      - name: wasm-bindgen 的版本（要和 engine/Cargo.lock 里的一致）
+        id: wbv
+        if: steps.touched.outputs.yes
+        run: echo "v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@v2
+        if: steps.touched.outputs.yes
+        with:
+          tool: wasm-bindgen@${{ steps.wbv.outputs.v }}
       - uses: pnpm/action-setup@v4
         if: steps.touched.outputs.yes
         with:
@@ -167,11 +240,13 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - name: 编两份网页并截图
         if: steps.touched.outputs.yes
+        # WebAssembly 不进仓库（#391）：两份都现编快档（旧的 main 提交里带着的，编了也只是覆盖）。
         run: |
           git worktree add -q "$RUNNER_TEMP/base" "$BASE"
-          (cd "$RUNNER_TEMP/base/web" && pnpm install --frozen-lockfile && pnpm exec vite build --outDir "$RUNNER_TEMP/dist-before")
+          (cd "$RUNNER_TEMP/base/web" && pnpm install --frozen-lockfile && npm run wasm:check && pnpm exec vite build --outDir "$RUNNER_TEMP/dist-before")
           cd web
           pnpm install --frozen-lockfile
+          npm run wasm:check
           pnpm exec vite build --outDir "$RUNNER_TEMP/dist-after"
           pnpm add -D playwright
           pnpm exec playwright install --with-deps --only-shell chromium

@@ -6,6 +6,7 @@ import { adjacent } from '../board';
 import type { RouteStep, SortiePreview, SquadView, Tag, View } from '../types';
 import { fmtIn, LapsLine, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx } from './common';
 import { DiagnosisLine, ReactionChip, RefChip, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
+import { Button, Chip } from './kit';
 
 export interface Plan {
   squad: number;
@@ -129,9 +130,9 @@ export function PlanBar() {
             {t('shell.bar.switch')}
           </button>
         ) : null}
-        <button className="btn small ghost plan-cancel" onClick={done}>
+        <Button variant="ghost" small className="plan-cancel" onClick={done}>
           {t('plan.cancel')}
-        </button>
+        </Button>
       </div>
       <div className="plan-body">
         {p.anchors.length ? <RouteStrip focus={focus} /> : <span className="small muted">{t('plan.empty')}</span>}
@@ -185,14 +186,14 @@ export function PlanBar() {
           {t('plan.go_loop')}
         </button>
         {own.length && !same ? (
-          <button className="btn small" onClick={() => setPlan({ ...p, anchors: own })}>
+          <Button small onClick={() => setPlan({ ...p, anchors: own })}>
             {t('plan.resume')}
-          </button>
+          </Button>
         ) : null}
         {loop.length ? (
-          <button className="btn small" onClick={clearLoop}>
+          <Button small onClick={clearLoop}>
             {t('plan.clear_loop')}
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>
@@ -295,7 +296,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
               ))}
               {s?.boosted && !st.gifts.length ? (
                 <Term id="at.pass" plain>
-                  <span className="chip plan-boost">{t('plan.strip.boost')}</span>
+                  <Chip className="plan-boost">{t('plan.strip.boost')}</Chip>
                 </Term>
               ) : null}
               {st.gifts.map((x) => (
@@ -328,9 +329,9 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
             </span>
           ))}
           <span className="grow" />
-          <button className="btn small" disabled={sel.pin === undefined} title={sel.pin === undefined ? t('plan.strip.via') : undefined} onClick={() => remove(sel.tile)}>
+          <Button small disabled={sel.pin === undefined} title={sel.pin === undefined ? t('plan.strip.via') : undefined} onClick={() => remove(sel.tile)}>
             {t('plan.strip.remove')}
-          </button>
+          </Button>
         </div>
       ) : null}
     </>

@@ -19,5 +19,18 @@
   { "id": "player", "family": "origin", "of": "faction", "icon": "tag-faction-player" },
   { "id": "nest", "family": "origin", "of": "faction", "icon": "tag-faction-nest" },
   { "id": "gang", "family": "origin", "of": "faction", "icon": "tag-faction-gang" },
-  { "id": "army", "family": "origin", "of": "faction", "icon": "tag-faction-army" }
+  { "id": "army", "family": "origin", "of": "faction", "icon": "tag-faction-army" },
+  { "id": "town", "family": "origin", "of": "faction", "icon": "tag-faction-town" },
+  { "id": "merchant", "family": "origin", "of": "job", "icon": "tag-job-merchant" },
+  { "id": "watchman", "family": "origin", "of": "job", "icon": "tag-job-watchman" },
+  { "id": "thief", "family": "origin", "of": "job", "icon": "tag-job-thief" },
+  { "id": "traveler", "family": "origin", "of": "job", "icon": "tag-job-traveler" },
+  { "id": "resident", "family": "origin", "of": "job", "icon": "tag-job-resident" },
+  { "id": "drinking", "family": "origin", "of": "hobby", "icon": "tag-hobby-drinking" },
+  { "id": "cards", "family": "origin", "of": "hobby", "icon": "tag-hobby-cards" },
+  { "id": "singing", "family": "origin", "of": "hobby", "icon": "tag-hobby-singing" },
+  { "id": "hothead", "family": "origin", "of": "temper", "icon": "tag-temper-hothead" },
+  { "id": "gentle", "family": "origin", "of": "temper", "icon": "tag-temper-gentle" },
+  { "id": "wanted", "family": "origin", "icon": "tag-status-wanted" },
+  { "id": "angry", "family": "origin", "icon": "tag-status-angry" }
 ]

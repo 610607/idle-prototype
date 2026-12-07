@@ -370,7 +370,7 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
         Qty::Stacks => add_stacks(b, cx, tag.expect("checked on load"), *n, *to),
         Qty::Pp if cx.mode.reaches(*to, PP_TO) => {
             let u = b.one(cx, *to);
-            b.units[u].pp += n;
+            b.units[u].pp.gain(*n);
             if cx.log && b.rec() {
                 let src = cx.src();
                 let text = t!(
@@ -913,7 +913,7 @@ fn extra_action(b: &mut Battle, cx: &mut Cx, _: &Then) {
         // A row's own cost says how often (`per_round`); it still spends the round's resonance.
         Mode::Row => {
             b.units[a].resonance_used = true;
-            b.units[a].ap += 1;
+            b.units[a].ap.gain(1);
             cx.bits.push(t!(
                 "battle.tag_reaction.extra_action",
                 name = b.units[a].said()
@@ -922,7 +922,7 @@ fn extra_action(b: &mut Battle, cx: &mut Cx, _: &Then) {
         Mode::Resonance if !b.units[a].resonance_used => {
             let tg = cx.tag.expect("the tag that reached the threshold");
             b.units[a].resonance_used = true;
-            b.units[a].ap += 1;
+            b.units[a].ap.gain(1);
             let src = cx.src();
             let text = t!(
                 "battle.log.resonance",

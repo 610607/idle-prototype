@@ -11,6 +11,7 @@
 
 use super::condition::{Cmp, Condition, EventFilter, Qty, Reading, Scope, Whom};
 use super::event::EventKind;
+use super::grammar::sentence::Part;
 use super::{Act, Cond, Gambit, Gauge, Tag, Target};
 use serde::{Deserialize, Serialize};
 
@@ -18,22 +19,90 @@ use serde::{Deserialize, Serialize};
 ///
 /// 内容里条件写成通用的条件式（`"if"`，`data::condition`）；读入时翻译一次成 `conds`：认得出
 /// 的写法翻成战斗里的快速路径（[`Check`] 的专用变体），其余的整个留成 [`Check::General`]。
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Sentence {
-    pub when: When,
-    #[serde(
-        rename = "if",
-        default,
-        skip_serializing_if = "Vec::is_empty",
-        with = "compiled"
-    )]
-    pub conds: Vec<Check>,
-    pub who: Who,
-    /// 做什么：一串步（动词和参数，`data::verb`）。内容里写作 `"do"`。
-    #[serde(rename = "do", with = "super::verb::steps")]
-    pub then: Vec<Outcome>,
-    #[serde(default, skip_serializing_if = "Cost::is_free")]
-    pub cost: Cost,
+pub type Sentence = super::grammar::sentence::Sentence<When, Conds, Who, Steps, Cost>;
+
+/// 句式的条件段：读入时翻成的一串条件（[`compiled`]）；没写是空的（总成立）。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Conds(pub Vec<Check>);
+
+/// 句式的“做什么”段：一串步（动词和参数，`data::verb`），读入时查过写法。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Steps(pub Vec<Outcome>);
+
+macro_rules! column {
+    ($t:ident, $item:ty) => {
+        impl std::ops::Deref for $t {
+            type Target = Vec<$item>;
+            fn deref(&self) -> &Vec<$item> {
+                &self.0
+            }
+        }
+        impl std::ops::DerefMut for $t {
+            fn deref_mut(&mut self) -> &mut Vec<$item> {
+                &mut self.0
+            }
+        }
+        impl From<Vec<$item>> for $t {
+            fn from(v: Vec<$item>) -> Self {
+                $t(v)
+            }
+        }
+        impl<'a> IntoIterator for &'a $t {
+            type Item = &'a $item;
+            type IntoIter = std::slice::Iter<'a, $item>;
+            fn into_iter(self) -> Self::IntoIter {
+                self.0.iter()
+            }
+        }
+    };
+}
+column!(Conds, Check);
+column!(Steps, Outcome);
+
+impl Serialize for Conds {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        compiled::serialize(&self.0, s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Conds {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        compiled::deserialize(d).map(Conds)
+    }
+}
+
+impl Serialize for Steps {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        super::verb::steps::serialize(&self.0, s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Steps {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        super::verb::steps::deserialize(d).map(Steps)
+    }
+}
+
+impl Part for When {}
+impl Part for Who {}
+impl Part for Steps {}
+
+impl Part for Conds {
+    fn absent() -> Option<Self> {
+        Some(Conds::default())
+    }
+    fn blank(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl Part for Cost {
+    fn absent() -> Option<Self> {
+        Some(Cost::default())
+    }
+    fn blank(&self) -> bool {
+        self.is_free()
+    }
 }
 
 /// 时机。
@@ -161,6 +230,25 @@ pub enum Do {
 }
 
 impl Sentence {
+    /// 这条句式在哪几对标签上碰面（反应表按键查表用，`rules::react::Table`，#404）：条件成立时，
+    /// 这次事件说的标签（落下的那个）是某一对的甲，乙不写的话对象身上带什么都行，写了的话对象
+    /// 身上带着乙。认不出的条件给空（每次都要看），宁可多看不漏看。
+    pub fn keys(&self) -> Vec<(Tag, Option<Tag>)> {
+        for c in &self.conds {
+            match c {
+                Check::Pair { a, b } => return vec![(*a, Some(*b)), (*b, Some(*a))],
+                Check::EventTag { tag } => return vec![(*tag, None)],
+                Check::General(c) => {
+                    if let Some(ts) = event_tags(c) {
+                        return ts.into_iter().map(|t| (t, None)).collect();
+                    }
+                }
+                _ => {}
+            }
+        }
+        Vec::new()
+    }
+
     /// 这条句式读哪些标签（要对象带着才好用、会消耗、因它触发）。
     pub fn reads(&self) -> Vec<Tag> {
         let mut v = Vec::new();
@@ -253,9 +341,9 @@ impl Sentence {
     pub fn rule(sw: Switch) -> Sentence {
         Sentence {
             when: When::Always,
-            conds: vec![],
+            conds: vec![].into(),
             who: Who::Own,
-            then: vec![Outcome::Switch(sw)],
+            then: vec![Outcome::Switch(sw)].into(),
             cost: Cost::default(),
         }
     }
@@ -264,7 +352,7 @@ impl Sentence {
     pub fn regen(bp: i32) -> Sentence {
         Sentence {
             when: When::RoundStart,
-            conds: vec![],
+            conds: vec![].into(),
             who: Who::Own,
             then: vec![Outcome::Heal {
                 bp,
@@ -272,7 +360,8 @@ impl Sentence {
                 scale: None,
                 per: Per::Once,
                 to: Rel::Own,
-            }],
+            }]
+            .into(),
             cost: Cost::default(),
         }
     }
@@ -281,9 +370,9 @@ impl Sentence {
     pub fn transmute(when: When, from: Tag, to: Tag, stacks: i32) -> Sentence {
         Sentence {
             when,
-            conds: vec![Check::EventTag { tag: from }],
+            conds: vec![Check::EventTag { tag: from }].into(),
             who: Who::Event,
-            then: vec![Outcome::Convert { to, n: stacks }],
+            then: vec![Outcome::Convert { to, n: stacks }].into(),
             cost: Cost::default(),
         }
     }
@@ -292,14 +381,15 @@ impl Sentence {
     pub fn consume_burst(bp: i32) -> Sentence {
         Sentence {
             when: When::TagConsumed,
-            conds: vec![],
+            conds: vec![].into(),
             who: Who::Event,
             then: vec![Outcome::Hurt {
                 bp,
                 of: Of::MaxHp,
                 per: Per::ConsumedStack,
                 to: Rel::Main,
-            }],
+            }]
+            .into(),
             cost: Cost::default(),
         }
     }
@@ -364,6 +454,29 @@ pub mod compiled {
             return Err(serde::de::Error::custom(errs.join("; ")));
         }
         Ok(compile(&c))
+    }
+}
+
+/// 条件成立时这次事件说的标签一定在这几个里（认不出给 `None`）：写了标签的就是它，写了族的是
+/// 族里的每一个；“全都”取第一个认得出的，“任一”要每一项都认得出再合起来。
+fn event_tags(c: &Condition) -> Option<Vec<Tag>> {
+    match c {
+        Condition::Event(e) => match (e.tag, e.family) {
+            (Some(t), _) => Some(vec![t]),
+            (None, Some(f)) => Some(Tag::all().filter(|t| t.family() == f).collect()),
+            (None, None) => None,
+        },
+        Condition::All(xs) => xs.iter().find_map(event_tags),
+        Condition::Any(xs) => {
+            let mut v = Vec::new();
+            for x in xs {
+                v.extend(event_tags(x)?);
+            }
+            v.sort_unstable();
+            v.dedup();
+            Some(v)
+        }
+        _ => None,
     }
 }
 
