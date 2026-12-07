@@ -1,3 +1,6 @@
+//! **旧玩法**（#392，2026-12-07）：守的是旧的大地图挂机和旧教学关，最小环（据点 + 小镇 + 地下城）跑通后再删；
+//! 新功能别再往这里接。
+//!
 //! Routes (巡): a squad walks a chain of adjacent tiles out from the territory and back, fighting a
 //! deterministic battle on every unowned tile. Wins push wardenship up; owned border tiles on the way
 //! get patrolled back up. With the map unchanged a trip always takes the same time and yields the same

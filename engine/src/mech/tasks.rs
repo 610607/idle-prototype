@@ -1,3 +1,6 @@
+//! **旧玩法**（#392，2026-12-07）：守的是旧的大地图挂机和旧教学关，最小环（据点 + 小镇 + 地下城）跑通后再删；
+//! 新功能别再往这里接。
+//!
 //! 见习任务 (apprentice tasks): one to three "do it once" tasks per system, unlocked one after
 //! another, each with a small reward. No scripted tutorial: the conditions read the state
 //! (`data::condition`, `mech::measure`), so a task is done however the player got there.

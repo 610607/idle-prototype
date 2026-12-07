@@ -61,8 +61,6 @@ cargo run --profile fast --example battle                    # 打一场示例�
 
 ```bash
 cargo run --profile fast --example bot 3 72       # 自动玩家跑 3 个种子各 72 小时，打印资源和节奏表（docs/play-guide.md 的数据来源；正式读数用 eval run / eval timeline）
-cargo run --profile fast --example militia        # 各圈层：民兵 / 单人驻守 / 三人小队的胜率（docs/gameplay-exploration.md）
-cargo run --profile fast --example opening        # 开局总部第一次敌袭
 cargo run --profile fast --example synergy        # 220 支三人队爬难度梯子：加法模型、两两交互（加 equip 看装备，loop 开闭环）
 cargo run --profile fast --example doctrines      # 规则改写发给全队：单独、两两、成套（stack）、汇率（rate）
 cargo run --profile fast --example fixtures       # 守城：驻守职业 × 设施固定物组合
