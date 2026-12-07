@@ -30,7 +30,7 @@ import { RefChip, resRef } from './Term';
 import { tn } from '../i18n';
 import { useState } from 'react';
 import { resIcon, resName, resWith } from '../resources';
-import type { BattleReport, SkirmishKit, SkirmishView, View } from '../types';
+import type { BattleReport, SkirmishKit, SkirmishView, SkirmishWare, View } from '../types';
 
 /** 进小地图带几瓶血瓶：默认 `balance.potion_carry`，家里不够就带全部。 */
 export function defaultPotions(view: View, carry: number): number {
@@ -224,6 +224,11 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
     next.groups.forEach((g, k) => {
       if (g.alive && g.roused && !prev.groups[k]?.roused) out.push({ key: 'r' + k, text: t('errands.sk.log.roused', { step, n: k + 1 }), tone: 'bad' });
     });
+  // 镇上的事：新添的每一件写一行。
+  if (prev)
+    (next.chatter ?? []).slice(prev.chatter?.length ?? 0).forEach((c, k) => {
+      out.push({ key: 'c' + k, text: t('errands.sk.log.chat', { step: c.step, text: c.text }) });
+    });
   // 敌人互打：新添的每一仗写一行（谁和谁、谁赢了）。
   if (prev)
     (next.brawls ?? []).slice(prev.brawls?.length ?? 0).forEach((b, k) => {
@@ -258,7 +263,7 @@ function keepFight(id: string, step: number, r: BattleReport) {
 type Overlay = { kind: 'op'; op: number } | { kind: 'fight'; report: BattleReport; title: string };
 /** 点了什么：一格（看路线、再点出发）、一组敌人、一个入口。 */
 type Sel = { kind: 'cell'; cell: number } | { kind: 'group'; k: number } | { kind: 'door'; k: number };
-type Sheet = 'party' | 'bag' | 'leave' | null;
+type Sheet = 'party' | 'bag' | 'leave' | 'shop' | null;
 
 /** 任务的小地图（#288；设计者 12-07：先把一张小地图打磨到像传统 RPG 一样顺手）。整屏：顶上任务名和
  *  “看家”，中间是能拖动缩放的地图，底下一张卡片和一排键（地图、队伍、背包、撤出）。
@@ -272,6 +277,8 @@ export function SkirmishScreen() {
   const looking = useLookingHome();
   const [sel, setSel] = useState<Sel | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
+  // 点中一个人时，“更多”向上展开其余能做的事。
+  const [more, setMore] = useState(false);
   const [item, setItem] = useState<number | null>(null);
   // 选了一件投掷道具：在地图上点目标格（投掷距离内的格子描边）。
   const [aim, setAim] = useState<string | null>(null);
@@ -349,7 +356,7 @@ export function SkirmishScreen() {
         const who = live.party.filter((p) => !p.down && (p.max - p.hp) * 2 >= heal).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
         if (who) return void run({ cmd: 'mission_heal', op: who.id });
       }
-      const next = live.groups.filter((g) => g.alive && g.approach).sort((a, b) => a.approach!.steps - b.approach!.steps)[0];
+      const next = live.groups.filter((g) => g.alive && g.foe && g.approach).sort((a, b) => a.approach!.steps - b.approach!.steps)[0];
       if (!next) return setAuto(false);
       go(next.approach!.cell);
     }, 250);
@@ -421,6 +428,7 @@ export function SkirmishScreen() {
     const g = groupAt(c);
     if (g >= 0) {
       if (sel?.kind === 'group' && sel.k === g && sk.groups[g]!.approach) return go(sk.groups[g]!.approach!.cell);
+      setMore(false);
       return setSel({ kind: 'group', k: g });
     }
     if (c === at) return setSel(null);
@@ -532,8 +540,103 @@ export function SkirmishScreen() {
         <span className="small faint">{t('errands.sk.again')}</span>
       </div>
     );
+  } else if (sheet === 'shop' && sel?.kind === 'group' && sk.groups[sel.k]?.shop) {
+    const k = sel.k;
+    const g = sk.groups[k]!;
+    const ware = (w: SkirmishWare, buy: boolean) => (
+      <div key={(buy ? 'b' : 's') + w.item} className="row small" style={{ gap: 6, alignItems: 'center' }}>
+        <span className="grow">{w.name}</span>
+        <Cost cost={w.price} />
+        <button className="btn small" disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy })}>
+          {t(buy ? 'errands.sk.buy' : 'errands.sk.sell')}
+        </button>
+      </div>
+    );
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        <strong className="small">{t('errands.sk.shop_of', { who: g.name })}</strong>
+        <span className="small muted">{t('errands.sk.shop_sells')}</span>
+        <div className="stack" style={{ gap: 4 }}>{g.shop!.sells.map((w) => ware(w, true))}</div>
+        {g.shop!.buys.length ? (
+          <>
+            <span className="small muted">{t('errands.sk.shop_buys')}</span>
+            <div className="stack" style={{ gap: 4 }}>{g.shop!.buys.map((w) => ware(w, false))}</div>
+          </>
+        ) : null}
+        <div className="sk-btns">
+          <button className="btn" onClick={() => setSheet(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
+      </div>
+    );
   } else if (sel?.kind === 'group') {
     const g = sk.groups[sel.k]!;
+    const k = sel.k;
+    // 对这个人能做的事：挨着就直接做，不挨着先走过去（攻击是走过去开打）。
+    const act = (a: 'trade' | 'attack' | 'talk') => {
+      setMore(false);
+      if (a === 'attack' || !g.beside) {
+        if (g.approach) go(g.approach.cell);
+        return;
+      }
+      if (a === 'talk') run({ cmd: 'mission_talk', group: k });
+      else setSheet('shop');
+    };
+    const actName = (a: 'trade' | 'attack' | 'talk') => (a === 'attack' ? t('errands.sk.toward', { n: g.approach?.steps ?? 0 }) : !g.beside && g.approach ? t(`errands.sk.go_${a}`, { n: g.approach.steps }) : t(`errands.sk.act_do_${a}`));
+    const acts = g.acts ?? [];
+    const main = acts[0];
+    const canAct = (a: 'trade' | 'attack' | 'talk') => g.beside || !!g.approach || a === 'trade';
+    if (!g.foe) {
+      card = (
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="row wrap small" style={{ gap: 4, alignItems: 'center' }}>
+            <strong>{g.name}</strong>
+            {g.beside ? <span className="good">{t('errands.sk.beside')}</span> : null}
+          </div>
+          {g.tags?.length ? (
+            <div className="row wrap" style={{ gap: 4 }}>
+              {g.tags.map((r, i) => (
+                <RefChip key={i} r={r} />
+              ))}
+            </div>
+          ) : null}
+          {terrainLine(sk, g.cell)}
+          {more ? (
+            <div className="stack sk-more" style={{ gap: 6 }}>
+              {acts.slice(1).map((a) => (
+                <button key={a} className="btn" disabled={!canAct(a)} onClick={() => act(a)}>
+                  {actName(a)}
+                </button>
+              ))}
+              {g.approach && !g.beside ? (
+                <button className="btn" onClick={() => go(g.approach!.cell)}>
+                  {t('errands.sk.go_to', { n: g.approach.steps })}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="sk-btns">
+            {main ? (
+              <button className="btn danger" disabled={!canAct(main)} onClick={() => act(main)}>
+                {actName(main)}
+              </button>
+            ) : (
+              <span className="small faint">{t('errands.map.no_way')}</span>
+            )}
+            {acts.length > 1 || (g.approach && !g.beside) ? (
+              <button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>
+                {t(more ? 'errands.sk.less' : 'errands.sk.more')}
+              </button>
+            ) : null}
+            <button className="btn" onClick={() => setSel(null)}>
+              {t('errands.sk.cancel')}
+            </button>
+          </div>
+        </div>
+      );
+    } else {
+
     // 走过去的路上先惊动了会走的敌人就会停下：那时不写“打完预计”（打不到它），写会在哪停。
     const toward = g.approach && entered ? game.previewWalk(g.approach.cell) : null;
     card = (
@@ -576,7 +679,7 @@ export function SkirmishScreen() {
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">
           {g.approach ? (
-            <button className="btn primary" onClick={() => go(g.approach!.cell)}>
+            <button className="btn danger" onClick={() => go(g.approach!.cell)}>
               {t('errands.sk.toward', { n: g.approach.steps })}
             </button>
           ) : (
@@ -588,6 +691,7 @@ export function SkirmishScreen() {
         </div>
       </div>
     );
+    }
   } else if (sel?.kind === 'cell') {
     const to = cellLabel(sk, sel.cell);
     card = (
@@ -648,9 +752,11 @@ export function SkirmishScreen() {
                 {t('errands.sk.wait')}
               </button>
             ) : null}
-            <button className="btn small sk-auto" onClick={() => setAuto(true)}>
-              {t('errands.map.auto')}
-            </button>
+            {sk.groups.some((g) => g.alive && g.foe) ? (
+              <button className="btn small sk-auto" onClick={() => setAuto(true)}>
+                {t('errands.map.auto')}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -663,7 +769,8 @@ export function SkirmishScreen() {
     { id: 'leave', icon: 'route', name: t('errands.map.leave') },
   ];
   const down = sk.party.filter((p) => p.down).length;
-  const bagN = sk.potions + (sk.kit ?? []).reduce((a, k) => a + k.n, 0);
+  // 背包按格算（血瓶一格，每种道具一格），和背包里写的“几格/几格”一致。
+  const bagN = (sk.potions > 0 ? 1 : 0) + (sk.kit ?? []).filter((k) => k.n > 0).length;
   return (
     <div className="skirmish-screen stage" role="dialog" aria-modal="true" aria-label={on.name}>
       {overlay ? (
@@ -690,8 +797,10 @@ export function SkirmishScreen() {
             </span>
           ) : null}
         </div>
-        <button className="pill" onClick={() => setLookingHome(true)}>
-          {t('errands.map.home')}
+        {/* 只占一小块、离地图远一点：之前整条高的框在右上角，点地图时容易误点回家园。 */}
+        <button className="pill sk-home" onClick={() => setLookingHome(true)} aria-label={t('errands.map.home')}>
+          <Icon id="map" size={14} />
+          <span className="small">{t('errands.map.home')}</span>
         </button>
       </div>
       <div className="dock">
@@ -777,8 +886,8 @@ function Forecast({ before, after }: { before: SkirmishView; after: SkirmishView
 
 /** 顶上第二行：这一趟要做成什么（清掉几组、救出谁），还剩几组。 */
 function goalText(view: { missions?: { board: { id: string; rescue: { name: string }[] }[] } }, on: { id: string; sweep?: number; place?: boolean }, sk: SkirmishView): string {
-  const left = sk.groups.filter((g) => g.alive).length;
-  if (on.place) return left ? t('errands.sk.place_left', { left }) : t('errands.sk.place_clear');
+  const left = sk.groups.filter((g) => g.alive && g.foe).length;
+  if (on.place) return left ? t('errands.sk.place_left', { left }) : sk.groups.some((g) => g.alive) ? t('errands.sk.place_people') : t('errands.sk.place_clear');
   const m = on.sweep === undefined ? view.missions?.board.find((x) => x.id === on.id) : undefined;
   const who = m?.rescue.map((r) => r.name).join(t('errands.sk.log.sep')) ?? '';
   return who ? t('errands.sk.goal_rescue', { n: sk.groups.length, left, who }) : t('errands.sk.goal', { n: sk.groups.length, left });

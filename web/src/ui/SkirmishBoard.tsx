@@ -77,6 +77,15 @@ export function SkirmishBoard({
     want.current = -1;
     const sr = svg.getBoundingClientRect();
     const c = clearRect(el);
+    // 整张图放不下（手机上的大图）：镜头对准小队，还没进门就对准第一个入口，不让入口落在屏幕外。
+    const focus = at ?? sk.entrances[0]?.cell;
+    const m = svg.getScreenCTM();
+    if (focus !== undefined && m && (sr.width > c.right - c.left || sr.height > c.bottom - c.top)) {
+      const p = new DOMPoint(...iso(focus)).matrixTransform(m);
+      el.scrollLeft += Math.round(p.x - (c.left + c.right) / 2);
+      el.scrollTop += Math.round(p.y - (c.top + c.bottom) / 2);
+      return;
+    }
     el.scrollLeft += Math.round(sr.left + sr.width / 2 - (c.left + c.right) / 2);
     el.scrollTop += Math.round(sr.top + sr.height / 2 - (c.top + c.bottom) / 2);
   });

@@ -1606,7 +1606,9 @@ export type Command =
   | { cmd: 'mission_wait' }
   /** 在家做道具（`kits.json`）；小地图里用背包里的一件：治疗类给 `op`，投掷类投向 `cell`。 */
   | { cmd: 'make_kit'; item: string; n: number }
-  | { cmd: 'mission_use'; item: string; op?: number; cell?: number };
+  | { cmd: 'mission_use'; item: string; op?: number; cell?: number }
+  | { cmd: 'mission_talk'; group: number }
+  | { cmd: 'mission_trade'; group: number; item: string; buy: boolean };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
@@ -1643,7 +1645,7 @@ export interface SkirmishView {
     alive: boolean;
     alert: number;
     /** 行为标签：巡逻、追猎、掠食（守点不写）。 */
-    act?: 'patrol' | 'hunt' | 'prey' | 'lightseek' | 'swarm';
+    act?: 'patrol' | 'hunt' | 'prey' | 'lightseek' | 'swarm' | 'wander';
     /** 改走法的标签：怕光、快、慢。 */
     mods?: ('lightfear' | 'fast' | 'slow')[];
     /** 属于哪家；不同家的组挨上会互打。 */
@@ -1660,6 +1662,16 @@ export interface SkirmishView {
     /** 每个敌人现在的生命、满生命和攻击（和 `foes` 一一对应；和别家互打留下的伤已扣掉，没了的是 0）。 */
     stats?: { hp: number; max: number; atk: number }[];
     approach?: { cell: number; label: string; steps: number };
+    /** 名字（镇上的人有自己的名字，别的组是第一个敌人的名字）。 */
+    name: string;
+    /** 身上的标签：职业、爱好、性格、阵营、这一趟得到的（通缉、气头上）。 */
+    tags?: Ref[];
+    /** 开的店：卖什么、收什么、多少钱，`ok` 是现在做得成。 */
+    shop?: { sells: SkirmishWare[]; buys: SkirmishWare[] };
+    /** 小队挨着他，能说话、交易。 */
+    beside?: boolean;
+    /** 能对他做的事，头一个是主要的（交易、攻击或说话）。 */
+    acts?: ('trade' | 'attack' | 'talk')[];
   }[];
   party: { name: string; class: string; hp: number; max: number; down: boolean; id: number }[];
   /** 带进来还没喝的血瓶（`mission_heal`，一瓶回 `balance.potion_heal`，倒下的人喝不了）。 */
@@ -1671,6 +1683,16 @@ export interface SkirmishView {
   /** 这一趟打掉的组掉的战利品，离开时带回家。 */
   loot?: Resources;
   last_fight?: { label: string; step: number; groups: number; won: boolean };
+  /** 这一趟镇上发生的事（人和人的互动、说的话、交易），已经写成句子。 */
+  chatter?: { step: number; text: string }[];
+}
+
+/** 店里的一样货：卖（`sells`）的花家里的钱，收（`buys`）的从这一趟的战利品里卖。 */
+export interface SkirmishWare {
+  item: string;
+  name: string;
+  price: Resources;
+  ok: boolean;
 }
 
 /** 背包里的一种道具：几件、投掷距离、怎么用（`use.t` 是种类）。 */
