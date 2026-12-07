@@ -113,7 +113,7 @@ fn the_dungeon_keeps_what_was_cleared_and_refills_on_the_wall_clock() {
     let t = e.state.time;
     e.advance(t + 1);
     assert!(e.state.cycle.errand.is_none());
-    let frozen = e.state.cycle.tile(tile).frozen.clone().unwrap();
+    let frozen = e.state.cycle.asleep.get(tile).unwrap().summary.clone();
     assert_eq!(&frozen.alive[..2], &[false, false]);
     // 战利品带回家。
     for (r, n) in map.groups[0].loot.nonzero() {
@@ -355,7 +355,7 @@ fn the_stronghold_keeps_its_rooms_and_pays_by_the_hour() {
     e.command(&Command::MissionLeave).unwrap();
     let t = e.state.time;
     e.advance(t + 1);
-    let f = e.state.cycle.tile(tile).frozen.clone().unwrap();
+    let f = e.state.cycle.asleep.get(tile).unwrap().summary.clone();
     assert_eq!(f.yields, want);
     assert_eq!(f.shells.len(), 1);
     // 账本的入账速度里有它。

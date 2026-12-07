@@ -51,7 +51,6 @@ fn blank_tile(terrain: Terrain) -> Tile {
         waves: vec![],
         skirmish: None,
         revisit: false,
-        frozen: None,
         last_surge: None,
         level: None,
         former: None,

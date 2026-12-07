@@ -228,7 +228,7 @@ pub fn sweep(
         .clone();
     let mut sk = Skirmish::new(state, map, Site::Tile(tile), &party);
     sk.alive = thawed(state, tile, map);
-    if let Some(f) = state.cycle.tile(tile).frozen.as_ref() {
+    if let Some(f) = state.cycle.asleep.get(tile).map(|n| &n.summary) {
         sk.marks = f.marks.clone();
         sk.lights = f.lights.clone();
         sk.shells = f.shells.clone();
@@ -243,26 +243,28 @@ pub fn sweep(
 pub fn place_yield(state: &GameState, tile: u16) -> Resources {
     state
         .cycle
-        .tile(tile)
-        .frozen
-        .as_ref()
-        .map(|f| f.yields.clone())
+        .asleep
+        .get(tile)
+        .map(|n| n.summary.yields.clone())
         .unwrap_or_default()
 }
 
-/// 能反复进的地点上次离开时冻结下来的样子（`Tile::frozen`）：打掉的组还没了，只是离开后每过
-/// `respawn_secs`（图内时间，跟着墙钟走）按先后回来一组，最多回满。
+/// 能反复进的地点上次离开时冻结下来的样子（`Cycle::asleep`）：打掉的组还没了，只是睡下以后每过
+/// `respawn_secs`（图内时间，跟着墙钟走）按先后回来一组（睡着期间错过几次，`dormant::missed`），
+/// 最多回满。
 pub fn thawed(state: &GameState, tile: u16, map: &SkirmishDef) -> Vec<bool> {
     let fresh = vec![true; map.groups.len()];
-    let Some(f) = state.cycle.tile(tile).frozen.as_ref() else {
+    let Some(nap) = state.cycle.asleep.get(tile) else {
         return fresh;
     };
+    let f = &nap.summary;
     if f.alive.len() != map.groups.len() {
         return fresh;
     }
     let now = state.time - state.cycle.paused_secs;
-    let mut back = if map.respawn_secs > 0 {
-        ((now - f.at).max(0) / map.respawn_secs) as usize
+    let every = map.respawn_secs;
+    let mut back = if every > 0 {
+        crate::rules::dormant::missed(nap.since + every, every, now).0 as usize
     } else {
         0
     };
@@ -821,14 +823,17 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
             .filter(|m| m.build)
             .map(|m| skirmish::keep_yield(m, &sk))
             .unwrap_or_default();
-        state.cycle.tile_mut(tile).frozen = Some(crate::mech::state::Frozen {
+        state.cycle.asleep.wake(tile);
+        let nap = crate::mech::state::Frozen {
             alive: sk.alive.clone(),
-            at,
             marks: sk.marks.iter().filter(|m| camp(&m.item)).cloned().collect(),
             lights: sk.lights.iter().filter(|l| l.until == 0).cloned().collect(),
             shells: sk.shells.clone(),
             yields,
-        });
+        };
+        // 上一次睡下的那份刚取走，这里一定睡得下。
+        let slept = state.cycle.asleep.sleep(tile, at, nap);
+        debug_assert!(slept.is_ok());
     }
     if let (true, false, Site::Tile(tile)) = (won, again, sk.site) {
         let max = crate::data::balance().warden_max;

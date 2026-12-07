@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 65;
+pub const SAVE_VERSION: u32 = 66;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -165,9 +165,6 @@ pub struct Tile {
     /// 能反复进的地点（`maps.json` 的 `revisit`）：进出不限次数，打赢不变成能占的地。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub revisit: bool,
-    /// 上次离开时冻结下来的小地图（只有能反复进的地点有）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub frozen: Option<Frozen>,
     /// Result of the last surge here (for the self-sufficiency check).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_surge: Option<bool>,
@@ -952,6 +949,13 @@ pub struct Cycle {
     /// wall time minus this offset.
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub paused_secs: i64,
+    /// 睡着的小地图（`rules::dormant`，按格子号）：能反复进的地点上次离开时冻结下来的样子，
+    /// 几点睡下的（图内时刻，扣掉暂停）。醒来时按它摆，再补上睡着这段时间回来的组。
+    #[serde(
+        default,
+        skip_serializing_if = "crate::rules::dormant::Dormant::is_empty"
+    )]
+    pub asleep: crate::rules::dormant::Dormant<u16, Frozen>,
     /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), districts
     /// (`DISTRICT_BASE + index`), operatives on the roster and candidates (their own numbers),
     /// squads, items and doctrines (high range).
@@ -1210,12 +1214,11 @@ pub enum ChatKind {
     Rumor { group: u16, fact: u16 },
 }
 
-/// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在、
-/// 离开时的图内时刻。下次进来按它摆，打掉的组按 `respawn_secs` 回来。
+/// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在
+/// （离开时的图内时刻是睡下的时刻，`Cycle::asleep`）。下次进来按它摆，打掉的组按 `respawn_secs` 回来。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Frozen {
     pub alive: Vec<bool>,
-    pub at: i64,
     /// 留在图上的营地道具（据点的家具）和它们的光。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Dropped>,

@@ -57,6 +57,7 @@ fn empty_cycle(number: u32, previews: Vec<MapPreview>) -> Cycle {
         board: *crate::data::board::default_board(),
         started_at: 0,
         paused_secs: 0,
+        asleep: Default::default(),
         entities: crate::mech::query::fresh_store(),
         roster: vec![],
         candidates: vec![],
