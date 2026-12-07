@@ -332,7 +332,7 @@
   "map.hearth.goal.first_claim": "派甲队打下隔壁一格（如 {tile}），然后占领。",
   "map.hearth.goal.captive": "{tile} 关着一个人。进去逐组清掉敌人，把她救出来。",
   "map.hearth.goal.formation": "{tile} 按现在的站位会输。治好伤员，把{class.vanguard.name}换到后排最右格，再看预测。",
-  "map.hearth.goal.nest": "清剿 {tile} 的{enemy.signal_ghost.name}巢穴。",
+  "map.hearth.goal.nest": "清剿 {tile} 的{enemy.signal_ghost.name}巢。",
   "map.hearth.goal.lamp": "在巷子 {tile} 建一盏{facility.streetlamp.name}。",
   "map.hearth.goal.raid_held": "派一名队员驻守巷子 {tile}，守住这次敌袭。",
   "map.hearth.goal.drone": "打下 {tile} 的{enemy.brass_guard.name}。它有{tag.fortify.name}，用{tag.erosion.name}破它。",
