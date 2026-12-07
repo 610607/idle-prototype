@@ -1,6 +1,6 @@
 #!/bin/bash
 # 开合并请求前的检查。测试和评估工具用 fast 档编译，WebAssembly 用检查用的 wasm-check 档（engine/Cargo.toml）；
-# 提交的 web/src/engine/pkg/ 仍用 release 编（在 web/ 下 npm run wasm）。
+# 编出来的 WebAssembly（web/src/engine/pkg/、web/src/art/pkg/）不进仓库（#391）：网页的检查前先编快档（wasm 一步）。
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
 #   scripts/check.sh          按改动挑（#214、#230）：和 origin/main 的分叉点比，加上没提交的改动，按 scripts/check_plan.mjs
 #                             里的表只跑相关的几步。引擎测试按模块挑（#310）：先把全部测试编一遍，再只跑接口测试
@@ -32,7 +32,7 @@ case $mode in
     steps="art pkg whitespace docs fmt tests evalkit"
     tests_sel=$(node scripts/check_plan.mjs --full 2>/dev/null | sed -n 4p)
     ;;
-  web) steps="art pkg whitespace docs tsc audit-coverage audit" ;;
+  web) steps="art pkg whitespace docs wasm tsc audit-coverage audit" ;;
   docs) steps="art pkg whitespace docs" ;;
   auto)
     plan=$(node scripts/check_plan.mjs) || exit 1
@@ -67,17 +67,12 @@ step() {
 }
 # 美术素材注册表（art/registry.json）和磁盘上的素材文件对得上（docs/art-style.md）。
 want art && step art node scripts/art.mjs check
-# 提交（和暂存）里的 WebAssembly 必须是 release 编的：检查用的快档编完会在 pkg/ 里留一个 CHECK_BUILD 标记
-# （web/scripts/check_build_mark.mjs），release 编完会删掉它。
-want pkg && step pkg bash -c 'if git cat-file -e HEAD:web/src/engine/pkg/CHECK_BUILD 2>/dev/null || git diff --cached --name-only | grep -q "pkg/CHECK_BUILD"; then echo "提交或暂存里的 web/src/engine/pkg/ 是检查用快档编的：在 web/ 下跑 npm run wasm 用 release 重编再提交"; exit 1; fi'
+# 编出来的 WebAssembly 不进仓库（#391，.gitignore）：提交和暂存里不能有 web/src/engine/pkg/、web/src/art/pkg/。
+want pkg && step pkg bash -c 'if [ -n "$(git ls-files -- web/src/engine/pkg web/src/art/pkg)" ]; then echo "web/src/engine/pkg/ 或 web/src/art/pkg/ 被加进了仓库：编出来的 WebAssembly 不进仓库，git rm -r --cached 去掉"; exit 1; fi'
 # 格式：改动里没有行尾空白和冲突标记（和分叉点比，含没提交的改动）。
 if want whitespace && [ -n "$base" ]; then step whitespace git diff --check "$base" -- . ':!web/src/engine/pkg'; fi
 # 文档：全部 .md 里的相对链接指向的文件都在（scripts/doc_check.mjs）。
 want docs && step docs node scripts/doc_check.mjs --all
-# 检查用的快档 WebAssembly 会盖掉 pkg/ 里提交过的那份：检查前 pkg/ 没有改动的，检查完还原，免得被误提交。
-# 检查前自己用 release 重编过（有改动）的不还原。
-pkg_clean=0
-if [ -z "$(git status --porcelain -- web/src/engine/pkg)" ]; then pkg_clean=1; fi
 cd engine || exit 1
 want fmt && step fmt cargo fmt --check
 # 引擎的测试一条命令跑（--workspace --exclude evalkit：引擎和美术出图；评估工具冻结，#390）：分开按包跑，
@@ -167,8 +162,9 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
     fi
   fi
   if [ -d node_modules ]; then
-    want tsc || cands+=(tsc)
-    if ! want audit && [ -z "$CHECK_NO_AUDIT" ]; then
+    # 没编过 WebAssembly 的（它不进仓库，#391）抽不了类型检查和巡检。
+    if [ -f src/engine/pkg/idle_engine.js ] && [ -f src/art/pkg/artkit.js ]; then want tsc || cands+=(tsc); fi
+    if ! want audit && [ -z "$CHECK_NO_AUDIT" ] && [ -f src/engine/pkg/idle_engine.js ]; then
       for f in ../engine/scenes/*.json; do cands+=("audit:$(basename "$f" .json)"); done
     fi
   fi
@@ -214,9 +210,6 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       echo "抽查 $c=$rc ($((SECONDS - t0))s)"
     done < <(printf '%s\n' "${cands[@]}" | shuf --random-source=<(yes "$seed"))
   fi
-fi
-if [ $pkg_clean = 1 ]; then
-  (cd .. && git checkout -q -- web/src/engine/pkg && rm -f web/src/engine/pkg/CHECK_BUILD)
 fi
 rm -f "$built_mark"
 echo "跑了：$steps"

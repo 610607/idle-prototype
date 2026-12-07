@@ -11,20 +11,21 @@ const { PR_BODY = '', BASE_SHA, HEAD_SHA, REPO } = process.env;
 const AREAS = {
   '区域:引擎': ['engine/'],
   '区域:文字版': ['engine/src/client/', 'engine/examples/', 'engine/tests/'],
-  '区域:评估': ['engine/evalkit/', 'engine/eval/', 'engine/tests/', 'scripts/', '.github/', '.claude/', 'web/audit/', 'web/scripts/'],
+  '区域:评估': ['engine/evalkit/', 'engine/eval/', 'engine/tests/', 'scripts/', '.github/', '.claude/', '.gitignore', 'web/audit/', 'web/scripts/'],
   '区域:网页': ['web/'],
   '区域:美术': ['art/', 'icons/', 'scripts/art.mjs', 'web/public/', 'web/src/assets/'],
   '区域:文档': ['docs/'],
 };
 // 谁都会顺带动到的：文档、文字、参考轨迹和基线、根目录的说明。
 const SHARED = [/^docs\//, /^locales\//, /^engine\/eval\//, /^web\/audit\/baseline\.json$/, /^art\/registry\.json$/, /^[^/]+\.md$/];
-const PKG = 'web/src/engine/pkg/';
 
 const problems = [];
 const files = sh('git', ['diff', '--name-only', `${BASE_SHA}...${HEAD_SHA}`]).split('\n').filter(Boolean);
 
-const pkg = files.filter((f) => f.startsWith(PKG));
-if (pkg.length) problems.push(`带了编出来的 WebAssembly（${PKG}）：从分支里去掉，合并后由值班代理统一重编。`);
+// 编出来的 WebAssembly 不进仓库（#391，.gitignore），强行加进来的也拦。
+const added = sh('git', ['diff', '--name-only', '--diff-filter=d', `${BASE_SHA}...${HEAD_SHA}`]).split('\n').filter(Boolean);
+const pkg = added.filter((f) => /^web\/src\/(engine|art)\/pkg\//.test(f));
+if (pkg.length) problems.push('带了编出来的 WebAssembly（web/src/engine/pkg/、web/src/art/pkg/）：它们不进仓库，从分支里去掉。');
 
 const nums = [...PR_BODY.matchAll(/\b(?:Refs|Closes|Fixes)\s+#(\d+)/gi)].map((m) => m[1]);
 if (!nums.length) {
@@ -42,7 +43,7 @@ if (!nums.length) {
     for (const a of areas) allowed.push(...AREAS[a]);
   }
   const outside = files.filter(
-    (f) => !f.startsWith(PKG) && !SHARED.some((re) => re.test(f)) && !allowed.some((p) => f.startsWith(p)),
+    (f) => !/^web\/src\/(engine|art)\/pkg\//.test(f) && !SHARED.some((re) => re.test(f)) && !allowed.some((p) => f.startsWith(p)),
   );
   if (outside.length) {
     problems.push(

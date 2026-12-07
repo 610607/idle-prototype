@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/need_pkg.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/need_pkg.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "wasm": "cd ../engine && cargo build -p idle_engine --target wasm32-unknown-unknown --release --features wasm && wasm-bindgen --target web --out-dir ../web/src/engine/pkg target/wasm32-unknown-unknown/release/idle_engine.wasm && rm -f ../web/src/engine/pkg/CHECK_BUILD && cd ../web && npm run wasm:art",

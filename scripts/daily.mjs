@@ -52,10 +52,9 @@ const STEP = {
   wasm: 'cd web && npm run -s wasm:check',
   tsc: 'cd web && npx tsc --noEmit -p .',
   'audit-coverage': 'cd web && node audit/coverage_test.mjs',
-  // audit 那一部分：巡检全检和 React 开发版，用提交里的 WebAssembly（和试玩页一样；引擎合并后重编 release 提交）。
-  // 所以引擎改动造成的巡检问题，二分会落在重编 WebAssembly 的那个提交上，往前找最近的引擎合并。
-  audit: 'cd web && node audit/run.mjs',
-  'react-dev': 'cd web && node audit/run.mjs --react-dev',
+  // audit 那一部分（暂停中）：巡检全检和 React 开发版。WebAssembly 不进仓库（#391），先现编快档。
+  audit: 'cd web && npm run -s wasm:check && node audit/run.mjs',
+  'react-dev': 'cd web && npm run -s wasm:check && node audit/run.mjs --react-dev',
 };
 // 二分重跑不了的（只看提交本身、和别的提交无关的）：pkg、whitespace。
 const BISECTABLE = (s) => s in STEP;
@@ -67,8 +66,6 @@ function run(cmd, env = {}) {
   return { ok: r.status === 0, out, secs: Math.round((Date.now() - t0) / 1000) };
 }
 
-// 快档 WebAssembly 盖掉了提交的那份，还原。
-const restorePkg = () => spawnSync('bash', ['-c', 'git checkout -q -- web/src/engine/pkg && rm -f web/src/engine/pkg/CHECK_BUILD']);
 
 // 跑一遍这一部分（only = 只跑这几项）；返回失败的项和输出尾巴。
 function check(only) {
@@ -89,7 +86,6 @@ function check(only) {
       tail += `--- ${name}\n${r.out.split('\n').slice(-40).join('\n')}\n`;
     }
   }
-  restorePkg();
   return { failed, tail, secs };
 }
 

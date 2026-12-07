@@ -95,7 +95,7 @@ jobs:
             CHECK_NO_AUDIT=1 scripts/check.sh all
           fi
   audit:
-    # 网页巡检快检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。用的是提交里的 WebAssembly（合并请求不带它）。
+    # 网页巡检快检：只作参考，不拦合并（这台机器的字体和本地不同，结果可能有出入）。WebAssembly 不进仓库（#391），先现编快档。
     # 只跑 React 生产版快检；全检和 React 开发版（--react-dev）只在每日整套里跑（#230、#305，scripts/daily.mjs audit）。
     # 摘要和明细作为构件上传。改动碰不到网页的（只动了文档、引擎的实验程序和测试、评估工具等）不跑。
     needs: plan
@@ -105,6 +105,16 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - name: wasm-bindgen（版本要和 engine/Cargo.lock 里的一致）
+        run: |
+          v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
+          cargo install wasm-bindgen-cli --version "$v" --locked
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -114,6 +124,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: npm run wasm:check
         working-directory: web
       - name: 浏览器
         working-directory: web
@@ -155,6 +167,19 @@ jobs:
         id: touched
         run: |
           if git diff --name-only "$BASE...$HEAD" | grep -qE '^(web/src/|web/index\.html|web/audit/shots\.mjs|locales/|icons/|art/)'; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.touched.outputs.yes
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        if: steps.touched.outputs.yes
+        with:
+          workspaces: engine
+      - name: wasm-bindgen（版本要和 engine/Cargo.lock 里的一致）
+        if: steps.touched.outputs.yes
+        run: |
+          v=$(grep -A1 'name = "wasm-bindgen"' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
+          cargo install wasm-bindgen-cli --version "$v" --locked
       - uses: pnpm/action-setup@v4
         if: steps.touched.outputs.yes
         with:
@@ -167,11 +192,13 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - name: 编两份网页并截图
         if: steps.touched.outputs.yes
+        # WebAssembly 不进仓库（#391）：两份都现编快档（旧的 main 提交里带着的，编了也只是覆盖）。
         run: |
           git worktree add -q "$RUNNER_TEMP/base" "$BASE"
-          (cd "$RUNNER_TEMP/base/web" && pnpm install --frozen-lockfile && pnpm exec vite build --outDir "$RUNNER_TEMP/dist-before")
+          (cd "$RUNNER_TEMP/base/web" && pnpm install --frozen-lockfile && npm run wasm:check && pnpm exec vite build --outDir "$RUNNER_TEMP/dist-before")
           cd web
           pnpm install --frozen-lockfile
+          npm run wasm:check
           pnpm exec vite build --outDir "$RUNNER_TEMP/dist-after"
           pnpm add -D playwright
           pnpm exec playwright install --with-deps --only-shell chromium
