@@ -10,7 +10,7 @@ import { awayWith, HireButton, lineupNote, lineupOf, PendingLine, RefitUndo, ref
 import { cardRef, districtRef, opRef, PassedLine, RefChip, resRef, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopAnchors, loopRoute, startPlan } from './Plan';
 import { Portrait } from './Portrait';
-import { Button, Card, Chip, Empty } from './kit';
+import { Button, Card, Chip, Empty, Tabs } from './kit';
 
 function CondNode({ c }: { c: Cond }): ReactNode {
   switch (c.t) {
@@ -117,14 +117,13 @@ export function OpSheet({ op, onClose, hp }: { op: number; onClose: () => void; 
         </div>
       </div>
       {home && (shows(view, 'squad') || shows(view, 'garrison')) ? <AssignBlock o={o} /> : null}
-      <div className="op-tabs" role="tablist" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-        {tabs.map(([id, name, icon]) => (
-          <button key={id} role="tab" aria-selected={cur === id} onClick={() => go(id)}>
-            <Icon id={icon} size={16} />
-            <span>{name}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        row="op-tabs"
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+        items={tabs.map(([id, name, icon]) => ({ id, name: <span className="ellipsis">{name}</span>, icon }))}
+        current={cur}
+        onPick={go}
+      />
       <div className="op-tab-body" role="tabpanel" hidden={cur !== 'stats'}>
         <OpStats o={o} />
         {home && shows(view, 'retire') ? <OpDanger o={o} onClose={onClose} /> : null}
