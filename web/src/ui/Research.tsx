@@ -7,7 +7,7 @@ import { Cost, Section, shows, softDisabled, useCtx } from './common';
 import { cardRef, CarryIO, RefChip, resRef, rxRef, Said, useGlossary } from './Term';
 import { RoutinePanel } from './Routine';
 import { CodexPanel } from './Codex';
-import { Button } from './kit';
+import { Button, Card, Chip, Empty } from './kit';
 
 const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), t('research.rarity.rare')];
 
@@ -209,12 +209,12 @@ function Held() {
   const full = r.archive.length >= r.archive_slots;
   return (
     <Section title={t('research.held.title')} icon="rules" tone="good" hint={t('research.held.hint', { n: r.held.length, known: r.known, total: r.total })}>
-      {r.held.length === 0 ? <div className="empty">{t('research.held.empty')}</div> : null}
+      {r.held.length === 0 ? <Empty>{t('research.held.empty')}</Empty> : null}
       <div className="stack" style={{ gap: 8 }}>
         {r.held.map((d) => (
           <DoctrineCard key={d.id} d={d} compact>
             {view.home ? null : d.archived ? (
-              <span className="chip good">{t('research.held.archived')}</span>
+              <Chip tone="good">{t('research.held.archived')}</Chip>
             ) : (
               <Button variant="ghost" small disabled={full} title={full ? t('research.held.full_title', { n: r.archive_slots }) : t('research.held.archive_title')} onClick={() => run({ cmd: 'archive', doctrine: d.id, on: true }, t('research.held.archived_toast', { name: d.ref.name }))}>
                 {t('research.held.archive')}
@@ -236,11 +236,11 @@ export function Archive() {
   return (
     <Section title={t('research.archive.title')} icon="seal" tone="rift" hint={t('research.archive.hint', { n: r.archive.length, slots: r.archive_slots, have: r.library.length, total: r.total })}>
       {r.library.length === 0 ? (
-        <div className="empty">
+        <Empty>
           {t('research.archive.empty', {
             levels: game.balance.org_perks.archive.map((n) => t('research.archive.level', { n })).join(t('research.archive.level_sep')),
           })}
-        </div>
+        </Empty>
       ) : (
         <div className="small muted" style={{ marginBottom: 6 }}>
           {t('research.archive.note')}
@@ -270,11 +270,11 @@ export function Archive() {
 
 function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boolean; children?: React.ReactNode }) {
   return (
-    <div className="card flat">
+    <Card flat>
       <div className="row wrap">
         <RefChip r={d.ref} />
         <span className={`rarity r${d.rarity}`}>{RARITY[d.rarity] ?? ''}</span>
-        {d.new && !d.held ? <span className="chip warn">{t('research.card.new')}</span> : null}
+        {d.new && !d.held ? <Chip tone="warn">{t('research.card.new')}</Chip> : null}
         <span className="grow" />
         {children}
       </div>
@@ -291,6 +291,6 @@ function DoctrineCard({ d, compact, children }: { d: DoctrineView; compact?: boo
           })}
         </div>
       ) : null}
-    </div>
+    </Card>
   );
 }

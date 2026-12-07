@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import type { GlossaryRow } from '../types';
 import { Section, useCtx } from './common';
 import { cardRef, LinksView, ReactionChip, RefChip, RowTags, Said, Term, useGlossary } from './Term';
+import { ListButton } from './kit';
 
 // ---------------------------------------------------------------------------
 // 反应图鉴 (docs/design-v2-one-vocabulary.md): every row of this cycle's reaction table, grouped by
@@ -57,14 +58,14 @@ function CodexRow({ row, open, onPick }: { row: GlossaryRow; open: boolean; onPi
   const docRef = row.by ? (row.by.doctrine_ref ?? cardRef(g, row.by.doctrine, view)) : undefined;
   return (
     <div className={'codex-row' + (open ? ' open' : '') + (row.known ? '' : ' unseen') + (row.by && !row.by.held ? ' off' : '')}>
-      <button className="list-item codex-pick" aria-expanded={open} onClick={onPick}>
+      <ListButton className="codex-pick" aria-expanded={open} onClick={onPick}>
         <span className="row wrap grow codex-sum" style={{ gap: 3 }}>
           <RowTags tags={row.tags} />
           <span className="faint">→</span>
           <ReactionChip term={row.term} name={row.name} known={row.known} second={!!row.by} />
         </span>
         <span className="tiny faint codex-kind">{t(KIND_KEY[row.kind])}</span>
-      </button>
+      </ListButton>
       {open ? (
         <div className="codex-detail">
           <div className="small muted">

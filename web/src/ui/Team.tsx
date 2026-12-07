@@ -11,7 +11,7 @@ import { RoutineMarks, useRoutine } from './Routine';
 import { cardRef, DiagnosisLine, opRef, PassedLine, ReactionChip, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
 import { Portrait } from './Portrait';
-import { Button } from './kit';
+import { Badge, Button, Chip, Empty, ListRow, Segmented, Tabs } from './kit';
 
 let shownSquad: number | null = null;
 
@@ -116,7 +116,7 @@ function MedHead() {
               <Icon id="plus" size={16} />
             </button>
           </span>
-          {m.short ? <span className="chip bad">{tn('squads.med.short', { res: <RefChip r={resRef(med)} /> })}</span> : null}
+          {m.short ? <Chip tone="bad">{tn('squads.med.short', { res: <RefChip r={resRef(med)} /> })}</Chip> : null}
         </span>
       ) : null}
     </span>
@@ -312,7 +312,7 @@ export function PendingLine({ s }: { s: SquadView }) {
     <>
       {s.pending ? (
         <div className="row wrap squad-pending" style={{ gap: 4 }}>
-          <span className="chip warn">{t('team.later.title')}</span>
+          <Chip tone="warn">{t('team.later.title')}</Chip>
           {joins.map((m) => (
             <span key={'in' + m} className="chip good">
               {tn('team.later.in', { name: <RefChip r={opRef(view, m)} /> })}
@@ -330,8 +330,8 @@ export function PendingLine({ s }: { s: SquadView }) {
       ) : null}
       {s.refits?.map((h) => (
         <div key={'refit' + h.host} className="row wrap squad-pending" style={{ gap: 4 }}>
-          <span className="chip warn">{t('team.later.title')}</span>
-          <span className="chip">{refitSaid(h)}</span>
+          <Chip tone="warn">{t('team.later.title')}</Chip>
+          <Chip>{refitSaid(h)}</Chip>
           <RefitUndo host={h.host} />
         </div>
       ))}
@@ -801,7 +801,7 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
           {s.running ? t('team.pick.hint_later') : ''}
         </span>
       </div>
-      {shown.length === 0 ? <div className="empty">{t('team.pick.none')}</div> : null}
+      {shown.length === 0 ? <Empty>{t('team.pick.none')}</Empty> : null}
       <div className="op-grid">
         {shown.map((o) => {
           const inIt = base.includes(o.id);
@@ -809,20 +809,20 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
           const other = a.t === 'squad' && a.squad !== squad ? view.squads.findIndex((x) => x.id === a.squad) : -1;
           const away = awayWith(view.squads, o.id, squad);
           const mark = away ? (
-            <span className="chip warn">{t('team.pick.away', { squad: away.ref.name })}</span>
+            <Chip tone="warn">{t('team.pick.away', { squad: away.ref.name })}</Chip>
           ) : inIt ? (
-            <span className="chip solid" style={{ background: color }}>
+            <Chip className="solid" style={{ background: color }}>
               {out && o.id === out.id ? t('team.pick.out') : t('team.pick.in')}
-            </span>
+            </Chip>
           ) : other >= 0 ? (
-            <span className="chip" style={{ color: SQUAD_HEX[other % SQUAD_HEX.length] }}>
+            <Chip style={{ color: SQUAD_HEX[other % SQUAD_HEX.length] }}>
               {view.squads[other]!.ref.name}
-            </span>
+            </Chip>
           ) : a.t === 'garrison' ? (
-            <span className="chip">
+            <Chip>
               <Icon id="garrison" size={16} />
               {t('team.pick.garrison')}
-            </span>
+            </Chip>
           ) : null;
           const blocked = !!away || (out ? inIt && o.id !== out.id : !inIt && full);
           return <OpCard key={o.id} o={o} inPick onClick={() => tap(o)} mark={mark} selected={inIt} disabled={blocked} />;
@@ -893,14 +893,12 @@ export function TeamPage({ roster, under }: { roster: boolean; under?: ReactNode
   return (
     <>
       {tabs.length > 1 ? (
-        <div className="work-tabs team-tabs" role="tablist">
-          {tabs.map((x) => (
-            <button key={x.id} className="tab" role="tab" aria-selected={cur === x.id} onClick={() => go(x.id)}>
-              <Icon id={x.icon} /> {x.name}
-              {x.badge ? <span className="badge ink">{x.badge}</span> : null}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          className="team-tabs"
+          items={tabs.map((x) => ({ id: x.id, icon: x.icon, name: x.name, badge: x.badge ? <Badge tone="ink">{x.badge}</Badge> : null }))}
+          current={cur}
+          onPick={go}
+        />
       ) : null}
       {cur === 'squads' ? (
         <>
@@ -961,13 +959,12 @@ export function AllPanel() {
   return (
     <Section title={t('team.tab.all')} icon="roster" hint={shows(view, 'hire') ? `${view.operatives.length}/${view.roster_cap}` : undefined}>
       <div className="row wrap all-head" style={{ gap: 8 }}>
-        <div className="seg" role="group" aria-label={t('team.all.filter')}>
-          {(['all', 'hurt', 'idle', 'garrison'] as AllFilter[]).map((f) => (
-            <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {t(`team.all.f_${f}`, { n: counts[f] })}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('team.all.filter')}
+          items={(['all', 'hurt', 'idle', 'garrison'] as AllFilter[]).map((f) => ({ id: f, name: t(`team.all.f_${f}`, { n: counts[f] }) }))}
+          current={filter}
+          onPick={setFilter}
+        />
         <span className="grow" />
         <HealAllButton ops={view.operatives} />
       </div>
@@ -979,7 +976,7 @@ export function AllPanel() {
             <div className="all-group-head small">{g.title}</div>
             <div className="list">
               {ops.map((o) => (
-                <div key={o.id} className={'list-item all-row' + (o.health.down ? ' down' : '')}>
+                <ListRow key={o.id} className={'all-row' + (o.health.down ? ' down' : '')}>
                   <button className="all-row-art" onClick={() => open({ kind: 'op', op: o.id })} aria-label={t('team.arrange.open', { op: o.ref.name })}>
                     <span className={'op-avatar' + (o.side === 'otherworld' ? ' otherworld' : '')}>
                       <Portrait op={o} size={48} />
@@ -996,7 +993,7 @@ export function AllPanel() {
                     </span>
                   </span>
                   {hurtIds.has(o.id) ? <HealButton o={o} /> : null}
-                </div>
+                </ListRow>
               ))}
             </div>
           </div>
@@ -1015,7 +1012,7 @@ export function RecruitPanel() {
         {view.candidates ? (
           <Section title={t('panels.candidates.title')} icon="candidate" tone="good" hint={view.queue ? t('panels.candidates.queue', { n: view.queue }) : t('panels.candidates.count', { n: view.candidates.length })}>
             {view.candidates.length === 0 ? (
-              <div className="empty">{t('panels.candidates.empty')}</div>
+              <Empty>{t('panels.candidates.empty')}</Empty>
             ) : (
               <div className="list">
                 {view.candidates.map((c) => (
@@ -1062,7 +1059,7 @@ function CandidateRow({ c }: { c: Candidate }) {
   const o = c.op;
   return (
     <div className={'cand-row' + (open ? ' open' : '')}>
-      <div className="list-item">
+      <ListRow>
         <button className="cand-toggle grow" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
           <span className={'op-avatar' + (o.side === 'otherworld' ? ' otherworld' : '')}>
             <Icon id={o.ref.icon ?? ''} size={32} />
@@ -1074,14 +1071,14 @@ function CandidateRow({ c }: { c: Candidate }) {
               <RefChip r={o.class_ref ?? cardRef(g, `class.${o.class}`, view)} />
             </span>
             <span className="tiny faint">
-              {c.familiar ? <span className="chip tiny warn">{t('panels.candidates.familiar')}</span> : null} <Said text={c.source} />
+              {c.familiar ? <Chip tiny tone="warn">{t('panels.candidates.familiar')}</Chip> : null} <Said text={c.source} />
               <RoutineMarks marks={routine?.candidates.find((x) => x.id === c.id)?.marks} />
             </span>
           </span>
           <Icon id="chevron-right" className="cand-caret" />
         </button>
         <HireButton c={c} small />
-      </div>
+      </ListRow>
       {open ? (
         <div className="cand-body stack">
           <OpDetail o={o} />
@@ -1111,7 +1108,7 @@ export function GearPanel() {
         {view.inventory ? (
           <Section title={t('panels.inventory.title')} icon="equip" tone="rust" hint={t('panels.inventory.count', { n: view.inventory.length })}>
             {view.inventory.length === 0 ? (
-              <div className="empty">{t('panels.inventory.empty')}</div>
+              <Empty>{t('panels.inventory.empty')}</Empty>
             ) : (
               <div className="list">
                 {view.inventory.map((it, k) => (

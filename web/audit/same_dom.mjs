@@ -79,7 +79,7 @@ async function open(vp, query) {
 /** 走一小段钟，再等头像这类现出的图出完（出图快慢每次不一样，出完了画面才定）。 */
 const settle = async (page) => {
   await page.clock.runFor(200);
-  for (let k = 0; k < 60 && (await page.locator('[class*="-wait"]').count()); k++) await page.waitForTimeout(50);
+  for (let k = 0; k < 200 && (await page.locator('[class*="-wait"]').count()); k++) await page.waitForTimeout(50);
   await page.waitForTimeout(30);
 };
 
