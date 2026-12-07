@@ -34,6 +34,7 @@ export const wasmengine_time: (a: number) => number;
 export const wasmengine_trip_battle: (a: number, b: number, c: number) => [number, number];
 export const wasmengine_view: (a: number) => [number, number];
 export const wasmengine_view_quick: (a: number) => [number, number];
+export const wasmengine_wait_fights: (a: number) => [number, number];
 export const wasmengine_walk_after: (a: number, b: number) => [number, number];
 export const wasmengine_walk_fights: (a: number, b: number) => [number, number];
 export const __wbindgen_externrefs: WebAssembly.Table;

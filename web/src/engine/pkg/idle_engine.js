@@ -539,6 +539,22 @@ export class WasmEngine {
         }
     }
     /**
+     * 小地图原地等一回合会打的仗的战报 (`Engine::wait_fights`), as JSON.
+     * @returns {string}
+     */
+    wait_fights() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_wait_fights(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * 小地图走一趟以后的样子 (`Engine::walk_after`), as JSON (`null` when it cannot go).
      * @param {number} cell
      * @returns {string}

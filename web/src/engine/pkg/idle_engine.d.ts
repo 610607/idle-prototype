@@ -97,6 +97,10 @@ export class WasmEngine {
      */
     view_quick(): string;
     /**
+     * 小地图原地等一回合会打的仗的战报 (`Engine::wait_fights`), as JSON.
+     */
+    wait_fights(): string;
+    /**
      * 小地图走一趟以后的样子 (`Engine::walk_after`), as JSON (`null` when it cannot go).
      */
     walk_after(cell: number): string;
@@ -143,6 +147,7 @@ export interface InitOutput {
     readonly wasmengine_trip_battle: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_view: (a: number) => [number, number];
     readonly wasmengine_view_quick: (a: number) => [number, number];
+    readonly wasmengine_wait_fights: (a: number) => [number, number];
     readonly wasmengine_walk_after: (a: number, b: number) => [number, number];
     readonly wasmengine_walk_fights: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
