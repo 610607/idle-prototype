@@ -2458,7 +2458,12 @@ fn mission_view(m: &crate::data::missions::MissionDef) -> MissionView {
         secs: m.steps as i64 * crate::data::balance().small_map_step_secs,
         small_map: m.map.is_some(),
         reward: m.reward.clone(),
-        rescue: m.rescue.iter().filter_map(|c| refs::of_def(c)).collect(),
+        // 救出来的人按进家当的职业亮出来（NPC 写的是 `recruit_as`）。
+        rescue: m
+            .rescue
+            .iter()
+            .filter_map(|c| content().recruit_class(c).and_then(refs::of_def))
+            .collect(),
         waves: m
             .waves
             .iter()

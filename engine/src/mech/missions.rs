@@ -469,7 +469,8 @@ fn conclude(state: &mut GameState, won: bool) -> ActResult {
             .as_deref()
             .and_then(|x| content().map(x))
             .is_some_and(|x| x.steady_crew);
-        for class in &m.rescue {
+        for who in &m.rescue {
+            let class = content().recruit_class(who).unwrap_or(who);
             let id = state.alloc_id();
             let mut op = operative::starter(&mut state.rng, id, class);
             if steady {

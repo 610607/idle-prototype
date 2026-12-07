@@ -9,7 +9,7 @@
     "items_max": 1,
     "steps": 13,
     "reward": { "medicine": 10 },
-    "rescue": ["medic"]
+    "rescue": ["hostage_medic"]
   },
   {
     "id": "ruins",

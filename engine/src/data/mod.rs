@@ -668,6 +668,9 @@ pub struct CharDef {
     /// 读入时从性格标签抄过来的参战条件（[`TagDef::join`]）。
     #[serde(skip)]
     pub temper_join: Option<grammar::sides::Join>,
+    /// 救出来或招降以后成为哪个职业（队员）。写给 NPC 和敌人：营救任务里写的人按它进家。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recruit_as: Option<String>,
 
     // 招募规则（队员）
     /// 阵营（`city`、`special`……）；有它才是能当队员的职业。
@@ -696,11 +699,12 @@ pub type EnemyDef = CharDef;
 impl CharDef {
     /// 这个角色现在算哪一种：有招募规则（`side`）是队员的职业，有出现规则（`terrain`）是敌人，
     /// 有守军来处（`backing`）是守军。正好一种才认；都没有、或者不止一种，读入时报错。
-    /// 没写参战条件、性格也没带时的默认：队员跟着小队打，敌人和守军见到敌对就上。
+    /// 没写参战条件、性格也没带时的默认：队员跟着小队打，敌人和守军见到敌对就上，NPC 挨打才还手。
     pub fn usual_join(&self) -> grammar::sides::Join {
         use grammar::sides::Join;
         match self.role() {
             Some(Role::Class) => Join::InParty,
+            Some(Role::Npc) => Join::Attacked,
             Some(Role::Enemy | Role::Defender) | None => Join::HostileNear,
         }
     }
@@ -721,6 +725,8 @@ impl CharDef {
         let mut it = has.iter().filter(|x| x.0).map(|x| x.1);
         match (it.next(), it.next()) {
             (Some(r), None) => Some(r),
+            // 三样都没写：不招募、不刷出、不守城，是 NPC。
+            (None, _) => Some(Role::Npc),
             _ => None,
         }
     }
@@ -740,7 +746,8 @@ impl CharDef {
             }
             Some(Role::Enemy) => need(self.rings[0] <= self.rings[1], "rings"),
             Some(Role::Defender) => need(!self.gambits.is_empty(), "gambits"),
-            None => need(false, "exactly one of side, terrain, backing"),
+            Some(Role::Npc) => {}
+            None => need(false, "at most one of side, terrain, backing"),
         }
         out
     }
@@ -752,6 +759,8 @@ pub enum Role {
     Class,
     Enemy,
     Defender,
+    /// 不招募、不刷出、不守城的人（#378）：被救的人质、以后小镇上的人。
+    Npc,
 }
 
 /// 敌人的一族（`world.json` 的 `kins`，阶段 6“敌人分族”）：惯用的标签和逐层的行为规则。
@@ -2329,6 +2338,8 @@ pub struct Content {
     pub skirmishes: Vec<skirmish::SkirmishDef>,
     /// The defenders that are not operatives (`characters.json`, with `backing`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
+    /// NPC（`characters.json` 里不招募、不刷出、不守城的，#378）：被救的人质等。
+    pub npcs: BTreeMap<String, CharDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
     pub defs: defs::DefTable,
     /// Definitions carrying an "every so often" effect, in id order (`mech/timed.rs`).
@@ -2343,6 +2354,25 @@ pub struct Content {
 }
 
 impl Content {
+    /// 所有角色定义（#378）：职业、敌人、守军、NPC。
+    pub fn characters(&self) -> impl Iterator<Item = &CharDef> {
+        self.classes
+            .values()
+            .chain(self.enemies.values())
+            .chain(self.defenders.values())
+            .chain(self.npcs.values())
+    }
+
+    /// 救出来的这个人进家当哪个职业：写的是职业就是它，是别的角色就看它的 `recruit_as`。
+    pub fn recruit_class<'a>(&'a self, id: &'a str) -> Option<&'a str> {
+        if self.classes.contains_key(id) {
+            return Some(id);
+        }
+        self.characters()
+            .find(|x| x.id == id)
+            .and_then(|x| x.recruit_as.as_deref())
+    }
+
     pub fn facility(&self, id: &str) -> Option<&FacilityDef> {
         self.facilities.iter().find(|f| f.id == id)
     }
@@ -2602,13 +2632,15 @@ fn load() -> Content {
     let mut classes: Vec<ClassDef> = Vec::new();
     let mut enemies: Vec<EnemyDef> = Vec::new();
     let mut defenders: Vec<CharDef> = Vec::new();
+    let mut npcs: Vec<CharDef> = Vec::new();
     for x in parse::<Vec<CharDef>>("characters.json") {
         match x.role() {
             Some(Role::Class) => classes.push(x),
             Some(Role::Enemy) => enemies.push(x),
             Some(Role::Defender) => defenders.push(x),
+            Some(Role::Npc) => npcs.push(x),
             None => panic!(
-                "content/characters.json: {} has no side, terrain or backing",
+                "content/characters.json: {} has more than one of side, terrain, backing",
                 x.id
             ),
         }
@@ -2642,6 +2674,7 @@ fn load() -> Content {
         .iter_mut()
         .chain(enemies.iter_mut())
         .chain(defenders.iter_mut())
+        .chain(npcs.iter_mut())
     {
         x.temper_join = x.labels.iter().find_map(|t| tags[t.idx()].join);
     }
@@ -2711,6 +2744,7 @@ fn load() -> Content {
                     .iter()
                     .map(|x| ("defender", defs::of_char(x, &reactive))),
             )
+            .chain(npcs.iter().map(|x| ("npc", defs::of_char(x, &reactive))))
             .chain(
                 facilities
                     .iter()
@@ -2774,6 +2808,7 @@ fn load() -> Content {
         maps,
         skirmishes,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
+        npcs: npcs.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
             .by_id
             .values()
@@ -3179,12 +3214,7 @@ pub fn validate() -> Vec<String> {
         errs.extend(m.check(c));
     }
     // 角色标签（#378）：只收写了 `of` 的标签；行为、阵营一人最多一个。关系表只写阵营。
-    for x in c
-        .classes
-        .values()
-        .chain(c.enemies.values())
-        .chain(c.defenders.values())
-    {
+    for x in c.characters() {
         let of = |t: &Tag| c.tags[t.idx()].of;
         for t in &x.labels {
             if of(t).is_none() {
@@ -3243,6 +3273,19 @@ pub fn validate() -> Vec<String> {
     for x in c.defenders.values() {
         errs.extend(x.problems());
     }
+    for x in c.npcs.values() {
+        errs.extend(x.problems());
+    }
+    for x in c.characters() {
+        if let Some(cl) = &x.recruit_as {
+            if !c.classes.contains_key(cl) {
+                errs.push(format!(
+                    "characters.json: {} recruit_as {cl} is not a class",
+                    x.id
+                ));
+            }
+        }
+    }
     let skill = |id: &str, ctx: &str, errs: &mut Vec<String>| {
         if !c.skills.contains_key(id) {
             errs.push(format!("{ctx}: unknown skill {id}"));
@@ -3262,12 +3305,7 @@ pub fn validate() -> Vec<String> {
             }
         }
     };
-    for cl in c
-        .classes
-        .values()
-        .chain(c.enemies.values())
-        .chain(c.defenders.values())
-    {
+    for cl in c.characters() {
         for t in cl.trait_pool.iter().chain(cl.fixed_traits.iter()) {
             trait_ok(t, &cl.id, &mut errs);
         }
@@ -3701,6 +3739,7 @@ mod tests {
             .map(|s| s.as_str())
             .chain(c.enemies.keys().map(|s| s.as_str()))
             .chain(c.defenders.keys().map(|s| s.as_str()))
+            .chain(c.npcs.keys().map(|s| s.as_str()))
             .chain(c.facilities.iter().map(|x| x.id.as_str()))
             .chain(std::iter::once(hooks::HOUSING))
             .chain(c.equipment.iter().map(|x| x.id.as_str()))
@@ -3712,12 +3751,7 @@ mod tests {
         for id in ids {
             assert_eq!(c.def(id).map(|d| d.id.as_str()), Some(id));
         }
-        for id in c
-            .classes
-            .keys()
-            .chain(c.enemies.keys())
-            .chain(c.defenders.keys())
-        {
+        for id in c.characters().map(|x| &x.id) {
             assert!(c.defs[id].fighter.is_some(), "{id} cannot fight");
         }
         for f in &c.facilities {
@@ -3748,6 +3782,7 @@ mod tests {
             .map(|x| (x.id.as_str(), &x.skills))
             .chain(c.enemies.values().map(|x| (x.id.as_str(), &x.skills)))
             .chain(c.defenders.values().map(|x| (x.id.as_str(), &x.skills)))
+            .chain(c.npcs.values().map(|x| (x.id.as_str(), &x.skills)))
             .chain(
                 c.facilities
                     .iter()

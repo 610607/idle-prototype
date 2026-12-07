@@ -33,6 +33,8 @@ pub mod cat {
     pub const BUILDING: &str = "building";
     /// 不是队员的守军：街区民兵和总部守卫（军械的 `militia` 轨道给的就是它们）。
     pub const MILITIA: &str = "militia";
+    /// NPC：不招募、不刷出、不守城的人（被救的人质等，#378）。
+    pub const NPC: &str = "npc";
 }
 
 /// 默认指令（战术规则）。
@@ -577,6 +579,9 @@ pub fn of_char(c: &super::CharDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef
     }
     if c.backing.is_some() && !c.tags.iter().any(|x| x == cat::MILITIA) {
         t.push(cat::MILITIA.into());
+    }
+    if c.role() == Some(super::Role::Npc) {
+        t.push(cat::NPC.into());
     }
     let mut d = EntityDef::new(&c.id, &c.icon, t);
     for t in &c.tags {

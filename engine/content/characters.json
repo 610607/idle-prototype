@@ -182,5 +182,8 @@
     "skills": ["baton_strike"],
     "gambits": [
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "baton_strike" }, "target": "front_lowest" }
-    ] }
+    ] },
+  { "id": "hostage_medic", "labels": ["player"], "icon": "class-medic", "tags": ["living"], "row": "back", "recruit_as": "medic",
+    "base": { "hp": 92, "atk": 17, "def": 6, "spd": 14, "ap": 1, "pp": 2 },
+    "skills": ["field_patch", "snap_shot", "emergency_aegis"] }
 ]
