@@ -59,7 +59,7 @@ fn is_zero_u8(v: &u8) -> bool {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OpSpec {
-    /// 职业（`classes.json` 的 id）。
+    /// 职业（`characters.json` 的 id）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<String>,
     /// 稀有度：0 = N，1 = R，2 = SR，3 = SSR。
