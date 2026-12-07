@@ -18,7 +18,7 @@
 //! （`mech::errand`）、塔、多队、战利品在后面几步接。小地图走步不推进大地图（12-07 方向丙）。
 
 use crate::data::grammar::sides::Stance;
-use crate::data::skirmish::{Act, Ground, KitUse, Mod, SkirmishDef, TerrainDef};
+use crate::data::skirmish::{Act, Ground, KitUse, Mod, Motive, SkirmishDef, TerrainDef};
 use crate::data::Tag;
 use crate::data::{balance, content};
 use crate::kernel::cols::Row;
@@ -30,6 +30,7 @@ use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
 pub use crate::mech::state::{Brawl, Dropped, End, Fight, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
+use crate::rules::agenda::{self, Urgent};
 use crate::rules::lore::Lore;
 use crate::rules::react;
 use crate::rules::space::{self, Graph};
@@ -1172,6 +1173,16 @@ pub fn light_mask(map: &SkirmishDef, sk: &Skirmish) -> Vec<bool> {
         .collect()
 }
 
+/// 优先表的一行：多急（表里越靠前越急）和想做的事。
+#[derive(Copy, Clone)]
+struct Line(u8, Motive);
+
+impl Urgent for Line {
+    fn urgency(&self) -> u8 {
+        self.0
+    }
+}
+
 /// 第 `k` 组动一次（[`foes_act`] 里每组每回合一到两次）。返回它是不是这一下新被惊动。
 fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party: u16) -> bool {
     let lit = |c: u16| lit[c as usize];
@@ -1206,126 +1217,164 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
     } else {
         Vec::new()
     };
-    let next = if fear && lit(here) {
+    // 这一回合想做的事：`motives.json` 的优先表按先后挑第一件做得成的（`rules::agenda` 的挑法，
+    // 每回合重挑，手上不留承诺）。开打、远程、贴身不在表里（`engage`）。
+    let chosen = {
+        let table = &content().motives;
+        let roused = sk.roused[k];
+        let view = &*sk;
+        let decoys = &decoys;
+        let scene = react::scene(
+            || {
+                table
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &m)| Line((table.len() - i) as u8, m))
+            },
+            |_, _| true,
+            |_| std::iter::once(k),
+            |Line(_, m), _, _| match m {
+                Motive::Lightfear => (fear && lit(here)).then(Vec::new),
+                Motive::Guard => (grp.act == Act::Guard).then(Vec::new),
+                Motive::Decoy => (!decoys.is_empty()).then(|| decoys.clone()),
+                Motive::Coward => (roused && grp.has(Mod::Coward)).then(Vec::new),
+                Motive::Chase => roused.then(Vec::new),
+                Motive::Heard => heard.map(|x| vec![x]),
+                Motive::Curious => curious_or_follow(map, view, k),
+                Motive::Seek => sought(map, view, k),
+                Motive::Habit => Some(Vec::new()),
+            },
+        );
+        let first = agenda::pick(&scene, k, None).map(|h| (h.row.1, h.with));
+        first
+    };
+    let next = match chosen {
+        None | Some((Motive::Guard, _)) => None,
         // 怕光的站在亮处：先往最近的暗格退一格。
-        first_step(map, sk, lit, k, |c| !lit(c))
-    } else if grp.act == Act::Guard {
-        None
-    } else if !decoys.is_empty() {
-        if decoys.iter().any(|&c| g.manhattan(here, c) <= 1) {
-            None
-        } else {
-            first_step(map, sk, lit, k, |c| {
-                decoys.iter().any(|&p| g.manhattan(c, p) <= 1)
-            })
+        Some((Motive::Lightfear, _)) => first_step(map, sk, lit, k, |c| !lit(c)),
+        Some((Motive::Decoy, decoys)) => {
+            if decoys.iter().any(|&c| g.manhattan(here, c) <= 1) {
+                None
+            } else {
+                first_step(map, sk, lit, k, |c| {
+                    decoys.iter().any(|&p| g.manhattan(c, p) <= 1)
+                })
+            }
         }
-    } else if sk.roused[k] && grp.has(Mod::Coward) {
         // 胆小：往离小队更远的一格跑（没有就站着）。
-        if d <= 1 {
-            None
-        } else {
-            first_step(map, sk, lit, k, |c| g.manhattan(c, party) > d)
-        }
-    } else if sk.roused[k] {
-        if d <= 1 {
-            None
-        } else {
-            step_toward(map, sk, lit, k, |c| g.manhattan(c, party) == 1, Some(party))
-        }
-    } else if let Some(x) = heard {
-        if g.manhattan(here, x) <= 1 {
-            sk.heard[k] = None;
-            None
-        } else {
-            first_step(map, sk, lit, k, |c| g.manhattan(c, x) <= 1)
-        }
-    } else if let Some(goals) = curious_or_follow(map, sk, k) {
-        if goals.iter().any(|&c| g.manhattan(here, c) <= 1) {
-            None
-        } else {
-            first_step(map, sk, lit, k, |c| {
-                goals.iter().any(|&p| g.manhattan(c, p) <= 1)
-            })
-        }
-    } else if let Some(goals) = sought(map, sk, k) {
-        if goals.iter().any(|&c| g.manhattan(here, c) == 1) {
-            None
-        } else {
-            first_step(map, sk, lit, k, |c| {
-                goals.iter().any(|&p| g.manhattan(c, p) == 1)
-            })
-        }
-    } else {
-        match grp.act {
-            Act::Wander => {
-                let open: Vec<u16> = g
-                    .neighbors(here)
-                    .filter(|&c| {
-                        map.ground(c) != Ground::Wall
-                            && !barred(sk, c)
-                            && sk.at != Some(c)
-                            && !(0..n).any(|j| j != k && sk.alive[j] && sk.pos[j] == c)
-                    })
-                    .collect();
-                // 按步数和组号挑一格（同一局重放一样）；有一份机会站着不动。
-                let pick = (sk.steps as usize).wrapping_add(k * k) % (open.len() + 1);
-                open.get(pick).copied()
+        Some((Motive::Coward, _)) => {
+            if d <= 1 {
+                None
+            } else {
+                first_step(map, sk, lit, k, |c| g.manhattan(c, party) > d)
             }
-            Act::Prey => {
-                let prey: Vec<u16> = (0..n)
-                    .filter(|&j| {
-                        j != k
-                            && sk.alive[j]
-                            && crate::mech::sides::feud(grp.faction, map.groups[j].faction)
-                    })
-                    .map(|j| sk.pos[j])
-                    .collect();
-                if prey.iter().any(|&c| g.manhattan(here, c) == 1) {
-                    None
-                } else {
-                    first_step(map, sk, lit, k, |c| {
-                        prey.iter().any(|&p| g.manhattan(c, p) == 1)
-                    })
+        }
+        Some((Motive::Chase, _)) => {
+            if d <= 1 {
+                None
+            } else {
+                step_toward(map, sk, lit, k, |c| g.manhattan(c, party) == 1, Some(party))
+            }
+        }
+        Some((Motive::Heard, at)) => {
+            let x = at[0];
+            if g.manhattan(here, x) <= 1 {
+                sk.heard[k] = None;
+                None
+            } else {
+                first_step(map, sk, lit, k, |c| g.manhattan(c, x) <= 1)
+            }
+        }
+        Some((Motive::Curious, goals)) => {
+            if goals.iter().any(|&c| g.manhattan(here, c) <= 1) {
+                None
+            } else {
+                first_step(map, sk, lit, k, |c| {
+                    goals.iter().any(|&p| g.manhattan(c, p) <= 1)
+                })
+            }
+        }
+        Some((Motive::Seek, goals)) => {
+            if goals.iter().any(|&c| g.manhattan(here, c) == 1) {
+                None
+            } else {
+                first_step(map, sk, lit, k, |c| {
+                    goals.iter().any(|&p| g.manhattan(c, p) == 1)
+                })
+            }
+        }
+        Some((Motive::Habit, _)) => {
+            match grp.act {
+                Act::Wander => {
+                    let open: Vec<u16> = g
+                        .neighbors(here)
+                        .filter(|&c| {
+                            map.ground(c) != Ground::Wall
+                                && !barred(sk, c)
+                                && sk.at != Some(c)
+                                && !(0..n).any(|j| j != k && sk.alive[j] && sk.pos[j] == c)
+                        })
+                        .collect();
+                    // 按步数和组号挑一格（同一局重放一样）；有一份机会站着不动。
+                    let pick = (sk.steps as usize).wrapping_add(k * k) % (open.len() + 1);
+                    open.get(pick).copied()
                 }
-            }
-            Act::Lightseek => {
-                if lit(here) {
-                    None
-                } else {
-                    first_step(map, sk, lit, k, |c| lit(c))
+                Act::Prey => {
+                    let prey: Vec<u16> = (0..n)
+                        .filter(|&j| {
+                            j != k
+                                && sk.alive[j]
+                                && crate::mech::sides::feud(grp.faction, map.groups[j].faction)
+                        })
+                        .map(|j| sk.pos[j])
+                        .collect();
+                    if prey.iter().any(|&c| g.manhattan(here, c) == 1) {
+                        None
+                    } else {
+                        first_step(map, sk, lit, k, |c| {
+                            prey.iter().any(|&p| g.manhattan(c, p) == 1)
+                        })
+                    }
                 }
-            }
-            Act::Swarm => {
-                let kin: Vec<u16> = (0..n)
-                    .filter(|&j| {
-                        j != k
-                            && sk.alive[j]
-                            && grp.kin(&map.groups[j])
-                            && g.manhattan(here, sk.pos[j]) <= grp.alert
-                    })
-                    .map(|j| sk.pos[j])
-                    .collect();
-                if kin.is_empty() || kin.iter().any(|&c| g.manhattan(here, c) == 1) {
-                    None
-                } else {
-                    first_step(map, sk, lit, k, |c| {
-                        kin.iter().any(|&p| g.manhattan(c, p) == 1)
-                    })
+                Act::Lightseek => {
+                    if lit(here) {
+                        None
+                    } else {
+                        first_step(map, sk, lit, k, |c| lit(c))
+                    }
                 }
-            }
-            Act::Patrol => {
-                let point = |i: usize| match grp.route.get(i) {
-                    Some(&[x, y]) => g.idx(x, y),
-                    None => map.cell(k),
-                };
-                let mut leg = sk.leg[k] as usize % (grp.route.len() + 1);
-                if point(leg) == Some(here) {
-                    leg = (leg + 1) % (grp.route.len() + 1);
-                    sk.leg[k] = leg as u8;
+                Act::Swarm => {
+                    let kin: Vec<u16> = (0..n)
+                        .filter(|&j| {
+                            j != k
+                                && sk.alive[j]
+                                && grp.kin(&map.groups[j])
+                                && g.manhattan(here, sk.pos[j]) <= grp.alert
+                        })
+                        .map(|j| sk.pos[j])
+                        .collect();
+                    if kin.is_empty() || kin.iter().any(|&c| g.manhattan(here, c) == 1) {
+                        None
+                    } else {
+                        first_step(map, sk, lit, k, |c| {
+                            kin.iter().any(|&p| g.manhattan(c, p) == 1)
+                        })
+                    }
                 }
-                point(leg).and_then(|p| first_step(map, sk, lit, k, |c| c == p))
+                Act::Patrol => {
+                    let point = |i: usize| match grp.route.get(i) {
+                        Some(&[x, y]) => g.idx(x, y),
+                        None => map.cell(k),
+                    };
+                    let mut leg = sk.leg[k] as usize % (grp.route.len() + 1);
+                    if point(leg) == Some(here) {
+                        leg = (leg + 1) % (grp.route.len() + 1);
+                        sk.leg[k] = leg as u8;
+                    }
+                    point(leg).and_then(|p| first_step(map, sk, lit, k, |c| c == p))
+                }
+                Act::Guard | Act::Hunt => None,
             }
-            Act::Guard | Act::Hunt => None,
         }
     };
     if let Some(c) = next {

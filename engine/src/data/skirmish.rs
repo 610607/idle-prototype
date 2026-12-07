@@ -402,6 +402,51 @@ impl SkirmishDef {
     }
 }
 
+/// 小地图各组的行动优先表（`motives.json`）。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MotiveFile {
+    pub order: Vec<Motive>,
+}
+
+/// 小地图上一组人这一回合想做的事（`motives.json` 的优先表，按先后取第一件做得成的；每件只出现
+/// 一次）。行为标签（[`Act`]）是最后一件“照习惯走”。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Motive {
+    /// 怕光的站在亮处：往最近的暗格退。
+    Lightfear,
+    /// 守点的站着不动。
+    Guard,
+    /// 追猎的朝诱饵走。
+    Decoy,
+    /// 胆小的被惊动了：往离小队远的地方跑。
+    Coward,
+    /// 被惊动了：追小队。
+    Chase,
+    /// 听见附近打起来：朝那一格走。
+    Heard,
+    /// 好奇的去看道具和建筑，跟随的去挨着同阵营的。
+    Curious,
+    /// 去找带着要找的标签的人（`seek`）。
+    Seek,
+    /// 照行为标签走。
+    Habit,
+}
+
+impl Motive {
+    pub const ALL: [Motive; 9] = [
+        Motive::Lightfear,
+        Motive::Guard,
+        Motive::Decoy,
+        Motive::Coward,
+        Motive::Chase,
+        Motive::Heard,
+        Motive::Curious,
+        Motive::Seek,
+        Motive::Habit,
+    ];
+}
+
 /// 镇上的规矩（`town.json`）：人和人碰上会怎样、店里卖什么收什么。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TownFile {

@@ -2331,6 +2331,8 @@ pub struct Content {
     pub town: skirmish::TownFile,
     /// 据点的规矩（`stronghold.json`）：建筑外壳、家具入账。
     pub stronghold: skirmish::StrongholdFile,
+    /// 小地图上各组每回合挑事做的优先表（`motives.json`）。
+    pub motives: Vec<skirmish::Motive>,
     /// The defenders that are not operatives (`characters.json`, with `backing`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// Every kind above that is a thing in the world, as one definition table (`defs`).
@@ -2531,6 +2533,7 @@ const FILES: &[(&str, &str)] = &[
         "stronghold.json",
         include_str!("../../content/stronghold.json"),
     ),
+    ("motives.json", include_str!("../../content/motives.json")),
 ];
 
 fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
@@ -2673,6 +2676,7 @@ fn load() -> Content {
     let kits: Vec<skirmish::KitDef> = parse("kits.json");
     let town: skirmish::TownFile = parse("town.json");
     let stronghold: skirmish::StrongholdFile = parse("stronghold.json");
+    let motives: skirmish::MotiveFile = parse("motives.json");
     let mut missions: Vec<missions::MissionDef> = parse("missions.json");
     // 任务的敌人只写在它的小地图里（#288）：几波就是小地图里的组，按写的先后。
     for m in &mut missions {
@@ -2794,6 +2798,7 @@ fn load() -> Content {
         kits,
         town,
         stronghold,
+        motives: motives.order,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
             .by_id
@@ -3203,6 +3208,14 @@ pub fn validate() -> Vec<String> {
     errs.extend(c.balance.pace().check("balance.json pace"));
     for s in &c.skirmishes {
         errs.extend(s.check_with(|id| c.enemies.contains_key(id), |g| c.terrain(g).is_some()));
+    }
+    for m in skirmish::Motive::ALL {
+        let n = c.motives.iter().filter(|&&x| x == m).count();
+        if n != 1 {
+            errs.push(format!(
+                "motives.json: {m:?} listed {n} times (each exactly once)"
+            ));
+        }
     }
     for s in &c.skirmishes {
         for (k, g) in s.groups.iter().enumerate() {
