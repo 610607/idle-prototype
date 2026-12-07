@@ -14,6 +14,9 @@
 //! 走法用规则层的 `rules::space`（墙和站着敌人的格子走不进）和 `rules::walk`：路上没有一格挨着
 //! 敌人时一口气算完，否则一格一格走；两者结果一样（性质测试）。
 //!
+//! 墙和路障挡视线、挡光、挡声音：隔着墙看不见小队就不会被惊动，光照不过墙，打斗的声音要绕路
+//! 传（重构第 7 步，设计者同意）。
+//!
 //! 这一步只有小地图自己的局面（[`Skirmish`]），不动 `GameState`；进出、结束进信箱
 //! （`mech::errand`）、塔、多队、战利品在后面几步接。小地图走步不推进大地图（12-07 方向丙）。
 
@@ -1122,6 +1125,7 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
 }
 
 /// 每一格亮不亮（按行）：地形的光（路灯）或这一趟点起来的光（`sk.lights`，到期的不算）照得到。
+/// 墙和路障挡光：光源和这一格之间的直线被挡住就照不到（`rules::space::sight`）。
 pub fn light_mask(map: &SkirmishDef, sk: &Skirmish) -> Vec<bool> {
     let g = map.grid();
     let c = content();
@@ -1140,7 +1144,10 @@ pub fn light_mask(map: &SkirmishDef, sk: &Skirmish) -> Vec<bool> {
             .map(|l| (l.cell, l.reach)),
     );
     g.all()
-        .map(|i| src.iter().any(|&(c, r)| g.manhattan(c, i) <= r))
+        .map(|i| {
+            src.iter()
+                .any(|&(c, r)| g.manhattan(c, i) <= r && clear_line(map, sk, c, i))
+        })
         .collect()
 }
 
@@ -1163,7 +1170,13 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
     let here = sk.pos[k];
     let d = g.manhattan(here, party);
     let mut fresh = false;
-    if grp.act != Act::Guard && !sk.roused[k] && d <= grp.alert && foe(map, sk, k) {
+    // 隔着墙看不见小队，不会被惊动。
+    if grp.act != Act::Guard
+        && !sk.roused[k]
+        && d <= grp.alert
+        && foe(map, sk, k)
+        && clear_line(map, sk, here, party)
+    {
         sk.roused[k] = true;
         fresh = true;
         if let Some(h) = sk.heard.get_mut(k) {
@@ -1384,11 +1397,20 @@ fn curious_or_follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u
     None
 }
 
-/// 在 `at` 打起来了：没被惊动、带“追猎”或“掠食”的组离这一格不超过警戒范围加
-/// `small_map_noise_reach` 的，下一回合起朝这一格走（`except` 是打的那几组）。
+/// 在 `at` 打起来了：没被惊动、带“追猎”或“掠食”的组，声音绕过墙和路障传到它那里不超过警戒范围
+/// 加 `small_map_noise_reach` 步的，下一回合起朝这一格走（`except` 是打的那几组）。声音按
+/// `rules::space::reach` 在“墙进不去”的图上扩散，所以隔着墙要绕路，绕不过去就听不见。
 fn noise(map: &SkirmishDef, sk: &mut Skirmish, at: u16, except: &[u16]) {
     let g = map.grid();
     let reach = balance().small_map_noise_reach;
+    let far = map.groups.iter().map(|grp| grp.alert).max().unwrap_or(0) + reach;
+    let air = Floor::new(g, Steps::Four, |c| {
+        (map.ground(c) != Ground::Wall && !barred(sk, c)).then_some(1)
+    });
+    let mut heard_at = vec![None; g.tiles()];
+    for (c, d) in space::reach(&air, &[at as usize], far.max(0) as u32) {
+        heard_at[c] = Some(d as i32);
+    }
     for k in 0..map.groups.len() {
         let grp = &map.groups[k];
         if !sk.alive[k]
@@ -1401,7 +1423,7 @@ fn noise(map: &SkirmishDef, sk: &mut Skirmish, at: u16, except: &[u16]) {
         let Some(here) = group_at(map, sk, k) else {
             continue;
         };
-        if g.manhattan(here, at) <= grp.alert + reach {
+        if heard_at[here as usize].is_some_and(|d| d <= grp.alert + reach) {
             sk.heard.resize(map.groups.len(), None);
             sk.heard[k] = Some(at);
         }
