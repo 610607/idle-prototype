@@ -63,7 +63,7 @@
 2. 按钮、页签、分段、列表行、卡片、状态牌、空状态（#403、#407）。
 3. 底栏 `PrimaryKey`、`MoreKey`、`NavKey`，顶栏 `RoundKey`，小地图页面（#423）。
 4. `App.tsx`、`Sheets.tsx`、`Term.tsx`、`common.tsx`；`Section`、`Bar`、`HpShieldBar` 搬进 `kit/Layout.tsx`。
-5. 设计者 12-07 定：人物页页签（原 `.op-tabs button`）和小队页签（原 `.squad-tab`）统一成 `Tabs` 的样子。小队色改成名字前的色块；手机上人物页页签图标摞在名字上面。
+5. 设计者 12-07 定：人物页页签（原 `.op-tabs button`）和小队页签（原 `.squad-tab`）统一成 `Tabs` 的样子。小队色改成名字前的色块；人物页页签图标摞在名字上面（面板窄，四个页签挤）。
 
 没换的：类名靠表达式拼的（按条件加 `selected` 这类）、`Term.tsx` 里引用牌 `RefChip` 自己的牌子。这些由棘轮看着不再变多。
 
