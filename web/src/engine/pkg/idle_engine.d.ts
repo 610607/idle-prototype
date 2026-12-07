@@ -96,6 +96,10 @@ export class WasmEngine {
      * the last forecast and `tide_pending`; then call `tide_work` from frame to frame.
      */
     view_quick(): string;
+    /**
+     * 小地图走一趟以后的样子 (`Engine::walk_after`), as JSON (`null` when it cannot go).
+     */
+    walk_after(cell: number): string;
 }
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -135,6 +139,7 @@ export interface InitOutput {
     readonly wasmengine_trip_battle: (a: number, b: number, c: number) => [number, number];
     readonly wasmengine_view: (a: number) => [number, number];
     readonly wasmengine_view_quick: (a: number) => [number, number];
+    readonly wasmengine_walk_after: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
