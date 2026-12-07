@@ -44,7 +44,7 @@ const STEP = {
   fmt: 'cd engine && cargo fmt --check',
   // 固定区的测试（和 scripts/check_plan.mjs 的 FIXED_TESTS、FIXED_LIB 一致）。二分会检出旧提交，没有的测试文件跳过。
   tests:
-    'cd engine && a=(); for t in golden layers smoke minigame bridge_letter events market npc_town plots tactics i18n; do ' +
+    'cd engine && a=(); for t in golden layers smoke minigame bridge_letter events market npc_town rules_parts plots tactics i18n; do ' +
     '[ -f tests/$t.rs ] && a+=(--test $t); done; cargo test --profile fast --workspace --exclude evalkit "${a[@]}" && ' +
     'cargo test --profile fast -p artkit && cargo test --profile fast -p idle_engine --lib -- data::grammar:: kernel:: l10n:: mech::battle:: rules::',
   // 评估工具冻结（#390）：只编一遍，保证编得过。
