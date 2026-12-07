@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 63;
+pub const SAVE_VERSION: u32 = 64;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1026,15 +1026,14 @@ pub struct Cycle {
     pub missions_done: Vec<String>,
 }
 
-/// 一张大地图的推进状态（时间模型原型，#273 已定）：运行时图内时间跟着墙钟走；暂停时不动；
-/// 逐步时（玩家在这张图的小地图里）只随小地图的步数走，每步 `balance.small_map_step_secs`。
+/// 一张大地图的推进状态（#273，12-07 方向丙改）：运行时图内时间跟着墙钟走；暂停时不动。队伍在
+/// 小地图里不改它：小地图的回合和大地图的时钟脱钩。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MapMode {
     #[default]
     Running,
     Paused,
-    Stepping,
 }
 
 impl MapMode {
@@ -1055,8 +1054,6 @@ pub struct Errand {
     pub left_at: i64,
     /// 走了几步。
     pub steps: u32,
-    /// 出发前这张图在运行还是暂停（结束后回到它）。
-    pub was: MapMode,
     /// 做的是任务板上哪个任务（`missions.json`）；不是任务的出发（测试、以后别的入口）没有。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mission: Option<String>,

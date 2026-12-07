@@ -300,10 +300,6 @@ fn a_fight_on_the_way_stops_the_squad_and_wounds_it() {
             Err(Refused::Over)
         );
     }
-    assert_eq!(
-        skirmish::parent_secs(&sk),
-        sk.steps as i64 * idle_engine::data::balance().small_map_step_secs
-    );
 }
 
 #[test]

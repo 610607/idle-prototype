@@ -831,7 +831,7 @@ export interface View {
   threat?: { value: number; level_bp: number; strength_bp: number; next: number };
   self_sufficient: boolean;
   /** 这张图在运行、暂停还是逐步（引擎 `MapMode`）；运行时不写。 */
-  mode?: 'running' | 'paused' | 'stepping';
+  mode?: 'running' | 'paused';
   /** 这一局在家（#263）；不是家不写。 */
   home?: boolean;
   /** 家的信箱（#260）：带回来、等点收的东西；空的不写。 */
@@ -1706,9 +1706,8 @@ export interface MissionView {
   level: number;
   party_max: number;
   items_max: number;
-  /** 小地图要走几步、家要过几秒。 */
+  /** 小地图大约要走几步。 */
   steps: number;
-  secs: number;
   reward: Resources;
   rescue: Ref[];
   /** 有小地图（能带血瓶进去）。 */

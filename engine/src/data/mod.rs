@@ -1245,8 +1245,6 @@ pub struct Balance {
     /// 暗轨调防: seconds per step from headquarters a squad takes, once, to take up a route based
     /// on ground of ours that is cut off from headquarters (`routes::outpost`).
     pub deploy_step_secs: i64,
-    /// 小地图走一步，它所在的大地图过几秒（时间模型，#273 已定：30 秒）。
-    pub small_map_step_secs: i64,
     /// 小地图上一格打起来，声响比警戒范围多传几格（带“追猎”“掠食”的组听见了朝那一格走）。
     #[serde(default)]
     pub small_map_noise_reach: i32,

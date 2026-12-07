@@ -14,8 +14,8 @@
 //! 走法用规则层的 `rules::space`（墙和站着敌人的格子走不进）和 `rules::walk`：路上没有一格挨着
 //! 敌人时一口气算完，否则一格一格走；两者结果一样（性质测试）。
 //!
-//! 这一步只有小地图自己的局面（[`Skirmish`]），不动 `GameState`；进出、每步让家走
-//! `small_map_step_secs`、结束进信箱（`mech::errand`）、塔、多队、战利品在后面几步接。
+//! 这一步只有小地图自己的局面（[`Skirmish`]），不动 `GameState`；进出、结束进信箱
+//! （`mech::errand`）、塔、多队、战利品在后面几步接。小地图走步不推进大地图（12-07 方向丙）。
 
 use crate::data::skirmish::{Act, Ground, KitUse, Mod, SkirmishDef, TerrainDef};
 use crate::data::Tag;
@@ -1297,9 +1297,4 @@ pub fn nearest(map: &SkirmishDef, sk: &Skirmish) -> Option<(usize, u16)> {
         .filter_map(|k| approach(map, sk, k).map(|(cell, len)| (len, k, cell)))
         .min()
         .map(|(_, k, cell)| (k, cell))
-}
-
-/// 家（或远征）每走一步过几秒：这一趟走到现在，父图该推进的时间。
-pub fn parent_secs(sk: &Skirmish) -> i64 {
-    sk.steps as i64 * balance().small_map_step_secs
 }

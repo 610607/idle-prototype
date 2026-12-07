@@ -1826,7 +1826,7 @@ fn mission_text(m: &crate::client::view::MissionView) -> String {
         level = m.level,
         party = m.party_max,
         items = m.items_max,
-        mins = m.secs / 60,
+        steps = m.steps,
         foes = none_or(&foes, &t!("cli.sep.item")),
         reward = none_or(&reward, &t!("cli.sep.item"))
     )
@@ -1881,7 +1881,6 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
     match v.mode {
         MapMode::Running => {}
         MapMode::Paused => line(&mut o, t!("cli.board.paused")),
-        MapMode::Stepping => line(&mut o, t!("cli.board.stepping")),
     }
     for p in &v.mailbox {
         line(&mut o, t!("cli.board.parcel", what = parcel_text(p)));

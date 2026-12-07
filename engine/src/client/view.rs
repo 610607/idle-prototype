@@ -2234,9 +2234,8 @@ pub struct MissionView {
     pub level: i32,
     pub party_max: usize,
     pub items_max: usize,
-    /// 小地图要走几步、家要过几秒。
+    /// 小地图大约要走几步。
     pub steps: u32,
-    pub secs: i64,
     /// 有小地图（能带血瓶进去）。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub small_map: bool,
@@ -2625,7 +2624,6 @@ fn mission_view(m: &crate::data::missions::MissionDef) -> MissionView {
         party_max: m.party_max,
         items_max: m.items_max,
         steps: m.steps,
-        secs: m.steps as i64 * crate::data::balance().small_map_step_secs,
         small_map: m.map.is_some(),
         reward: m.reward.clone(),
         rescue: m.rescue.iter().filter_map(|c| refs::of_def(c)).collect(),

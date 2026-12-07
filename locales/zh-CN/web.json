@@ -694,7 +694,7 @@
   "errands.board.title": "任务板",
   "errands.board.hint": "挑一个任务带人出门；一次只做一个，出门的人不守家。",
   "errands.board.level": "第 {n} 档",
-  "errands.board.limits": "至多带 {party} 人；家里过 {mins} 分钟",
+  "errands.board.limits": "至多带 {party} 人；大约走 {steps} 步",
   "errands.board.foes": "敌人",
   "errands.board.reward": "打赢带回",
   "errands.board.busy": "正在做别的任务，做完再来。",

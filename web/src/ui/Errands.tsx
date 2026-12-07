@@ -15,10 +15,10 @@ export function HomeErrands() {
   return <MissionBoard />;
 }
 
-/** 顶栏的暂停键（前期用：敌袭预告时先停下来摆好）。停着时亮起来；在小地图里时家只随步数走，不出。 */
+/** 顶栏的暂停键（前期用：敌袭预告时先停下来摆好）。停着时亮起来；在小地图里也能停。 */
 export function PauseKey() {
   const { view, run } = useCtx();
-  if (view.phase !== 'active' || !shows(view, 'pause') || view.mode === 'stepping') return null;
+  if (view.phase !== 'active' || !shows(view, 'pause')) return null;
   const paused = view.mode === 'paused';
   const label = paused ? t('errands.paused') : t('errands.pause_hint');
   return (
@@ -153,7 +153,7 @@ function MissionCard({ m, busy }: { m: MissionView; busy: boolean }) {
         <span className="chip">{t('errands.board.level', { n: m.level })}</span>
       </div>
       <span className="small">{m.desc}</span>
-      <span className="small muted">{t('errands.board.limits', { party: m.party_max, mins: Math.round(m.secs / 60) })}</span>
+      <span className="small muted">{t('errands.board.limits', { party: m.party_max, steps: m.steps })}</span>
       <div className="row wrap small" style={{ gap: 4 }}>
         <span className="muted">{t('errands.board.foes')}</span>
         {m.waves.flat().map((r, i) => (

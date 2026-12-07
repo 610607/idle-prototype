@@ -34,7 +34,6 @@
   "storage_cap": { "scrap": 800, "parts": 200, "intel": 500, "crystal": 150, "medicine": 200, "potion": 30, "bandage": 20, "flashbang": 10, "decoy": 10, "mine": 10, "poison": 10, "barricade": 10, "campfire": 10, "lookout": 10, "tent": 10 },
   "patrol_loot": { "scrap": 1 },
   "deploy_step_secs": 120,
-  "small_map_step_secs": 30,
   "small_map_noise_reach": 2,
   "potion_medicine": 10,
   "potion_heal": 60,
