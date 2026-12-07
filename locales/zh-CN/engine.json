@@ -374,7 +374,6 @@
   "err.potion_short": "家里的血瓶不够带这么多",
   "err.potion_no_map": "这个任务没有小地图，带血瓶也用不上",
   "err.potion_none": "没有带进来的血瓶了",
-  "err.potion_little": "伤得还不到半瓶，先留着",
   "err.potion_down": "倒下的人喝不了血瓶",
   "err.brew_none": "至少做一瓶",
   "err.sweep_squad_inside": "这支小队正在小地图里清剿，回来以后再说",

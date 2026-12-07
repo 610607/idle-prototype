@@ -760,7 +760,6 @@
   "errands.sk.goal": "目标：清掉 {n} 组敌人（剩 {left}）",
   "errands.sk.goal_rescue": "目标：救出{who}，清掉 {n} 组敌人（剩 {left}）",
   "errands.sk.full": "满血，用不上",
-  "errands.sk.little": "伤得轻，先留着",
   "errands.sk.cant_down": "倒下了，用不了",
   "errands.sk.log.enter": "第 {step} 步　从 {at} 进门",
   "errands.sk.log.walk": "第 {step} 步　走到 {at}",

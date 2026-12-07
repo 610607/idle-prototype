@@ -220,7 +220,7 @@ pub fn party_health(state: &GameState, sk: &Skirmish) -> Vec<(u32, i32, i32, boo
 }
 
 /// 小地图里两仗之间喝一瓶血瓶（[`Command::MissionHeal`]）：`op` 给这个人喝，不写就给剩的血占比
-/// 最少的。回 `potion_heal` 的血，不花步数。倒下的人喝不了（设计者 12-06：以后另加救人的物品）。
+/// 最少的。回 `potion_heal` 的血（回满为止），不花步数。倒下的人喝不了（设计者 12-06：以后另加救人的物品）。
 pub fn drink(state: &mut GameState, op: Option<u32>) -> ActResult {
     let Some(sk) = skirmish(state) else {
         return Err(t!("err.skirmish_none"));
@@ -238,12 +238,8 @@ pub fn drink(state: &mut GameState, op: Option<u32>) -> ActResult {
         }
     }
     who.retain(|w| w.2 > 0 && !w.3 && op.is_none_or(|o| o == w.0));
-    // 伤不到半瓶就不让喝：一下点几次会把瓶子白白喝掉（12-06 试玩：送来的三瓶一口气喝光）。
+    // 伤多伤少都能喝，回满了多出来的不算（设计者 12-07）。
     let heal = crate::data::balance().potion_heal.max(1);
-    if !who.is_empty() && who.iter().all(|w| w.2 * 2 < heal) {
-        return Err(t!("err.potion_little"));
-    }
-    who.retain(|w| w.2 * 2 >= heal);
     who.sort_by_key(|&(id, max, missing, _)| {
         (
             std::cmp::Reverse(missing as i64 * 10_000 / max.max(1) as i64),

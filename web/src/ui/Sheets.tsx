@@ -80,7 +80,7 @@ export function OpSheet({ op, onClose, hp }: { op: number; onClose: () => void; 
   };
   const origDist = view.districts.find((d) => d.ref.name === o.origin);
   return (
-    <Page title={o.ref.name} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
+    <Page title={o.ref.name} noCrumbs={!home} selfTerm={o.ref?.term ?? `op.${o.id}`} onClose={onClose}>
       <div className={`op-hero rar-${o.rarity}`}>
         <div className={'op-hero-art' + (o.side === 'otherworld' ? ' otherworld' : '')}>
           <Portrait op={o} size={96} />

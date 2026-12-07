@@ -637,7 +637,7 @@ button.list-item:disabled { cursor: not-allowed; opacity: 0.55; }
 .unit.actor { border-color: var(--hazard); box-shadow: inset 3px 0 0 var(--hazard); }
 .unit.target { border-color: var(--bad); background: var(--bad-bg); }
 .unit .tags { display: flex; gap: 2px; flex-wrap: wrap; margin-top: 3px; }
-.log { font-size: 13px; border: 1px solid var(--line); background: var(--sunk); max-height: 60vh; overflow: auto; }
+.log { position: relative; font-size: 13px; border: 1px solid var(--line); background: var(--sunk); max-height: 60vh; overflow: auto; }
 .log-entry { padding: 3px 8px; border-left: 3px solid transparent; cursor: pointer; }
 .log-entry:hover { background: var(--panel-2); }
 .log-entry.future { opacity: 0.22; }
