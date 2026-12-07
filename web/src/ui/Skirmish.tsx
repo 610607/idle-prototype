@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { t } from '../i18n';
+import { t, type Key } from '../i18n';
 import { Icon } from '../icons';
-import { Page, useCtx } from './common';
+import { Cost, Page, useCtx } from './common';
 import { BattleReport as BattleReportView } from './BattleReport';
 import { OpSheet } from './Sheets';
 import { ClassPortrait } from './Portrait';
@@ -30,7 +30,7 @@ import { RefChip, resRef } from './Term';
 import { tn } from '../i18n';
 import { useState } from 'react';
 import { resIcon, resName, resWith } from '../resources';
-import type { BattleReport, SkirmishView, View } from '../types';
+import type { BattleReport, SkirmishKit, SkirmishView, SkirmishWare, View } from '../types';
 
 /** 进小地图带几瓶血瓶：默认 `balance.potion_carry`，家里不够就带全部。 */
 export function defaultPotions(view: View, carry: number): number {
@@ -61,6 +61,61 @@ export function PotionPicker({ n, setN }: { n: number; setN: (n: number) => void
   );
 }
 
+/** 进小地图带的道具（`kits.json`）：默认每种家里有的各带一件，血瓶和每种道具各占一格，至多 `bag_slots` 格。 */
+export function defaultKit(view: View, kits: { id: string }[], slots: number, potions: number): [string, number][] {
+  const out: [string, number][] = [];
+  for (const k of kits) {
+    if (out.length + (potions > 0 ? 1 : 0) >= slots) break;
+    if ((view.resources[k.id] ?? 0) > 0) out.push([k.id, 1]);
+  }
+  return out;
+}
+
+/** 选道具的状态：没动过就跟着默认值走。 */
+export function useKit(potions: number): [[string, number][], (k: [string, number][]) => void] {
+  const { view, game } = useCtx();
+  const [kit, setKit] = useState<[string, number][] | null>(null);
+  const value = (kit ?? defaultKit(view, game.content.kits, game.balance.bag_slots, potions)).map(([id, n]) => [id, Math.min(n, view.resources[id] ?? 0)] as [string, number]).filter(([, n]) => n > 0);
+  return [value, setKit];
+}
+
+/** 挑道具进背包：每种道具一行（家里有几件、带几件、做一件花多少），背包格数写在头上。 */
+export function KitPicker({ kit, setKit, potions }: { kit: [string, number][]; setKit: (k: [string, number][]) => void; potions: number }) {
+  const { view, game, run } = useCtx();
+  const slots = game.balance.bag_slots;
+  const used = kit.length + (potions > 0 ? 1 : 0);
+  const set = (id: string, n: number) => {
+    const rest = kit.filter(([i]) => i !== id);
+    setKit(n > 0 ? [...kit.map(([i, m]) => [i, i === id ? n : m] as [string, number]), ...(kit.some(([i]) => i === id) ? [] : [[id, n] as [string, number]])] : rest);
+  };
+  return (
+    <div className="stack small" style={{ gap: 4 }}>
+      <span className="muted">{t('errands.kit.head', { n: used, cap: slots })}</span>
+      {game.content.kits.map((k) => {
+        const have = view.resources[k.id] ?? 0;
+        const n = kit.find(([i]) => i === k.id)?.[1] ?? 0;
+        const full = n === 0 && used >= slots;
+        const afford = Object.entries(k.cost).every(([r, c]) => (view.resources[r] ?? 0) >= c);
+        return (
+          <div key={k.id} className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+            <span className="grow">{tn('errands.kit.line', { item: <RefChip r={resRef(k.id)} compact />, n, have })}</span>
+            <button className="btn small" disabled={n <= 0} onClick={() => set(k.id, n - 1)} aria-label={t('errands.potion.less')}>
+              −
+            </button>
+            <button className="btn small" disabled={n >= have || full} onClick={() => set(k.id, n + 1)} aria-label={t('errands.potion.more')}>
+              +
+            </button>
+            <button className="btn small" disabled={!afford} onClick={() => run({ cmd: 'make_kit', item: k.id, n: 1 }, t('errands.kit.made', { name: resName(k.id) }))}>
+              {t('errands.kit.make')}
+            </button>
+            <Cost cost={k.cost} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** 选瓶数的状态：没动过就跟着默认值走（库存变了也跟上）。 */
 export function usePotions(): [number, (n: number) => void] {
   const { view, game } = useCtx();
@@ -84,8 +139,6 @@ export function SkirmishBackLine() {
   );
 }
 
-/** 背包有几格（设计者 12-07：只有小地图有限格背包，进门时从道具里挑；现在能带进来的只有血瓶）。 */
-const BAG_SLOTS = 4;
 
 /** 小地图格子的名字，和引擎 `Grid::label` 一样：列字母 + 行号。 */
 function cellLabel(sk: SkirmishView, c: number): string {
@@ -102,6 +155,56 @@ function logOf(id: string): LogLine[] {
   if (!l) logs.set(id, (l = []));
   return l;
 }
+/** 这一格的地形：叫什么、在这里开打时谁开场挂什么（没有地形时不画）。 */
+/** 这一格上扔着的道具：哪一种、到第几回合为止。 */
+function markLine(sk: SkirmishView, cell: number) {
+  const ms = sk.marks?.filter((m) => m.cell === cell) ?? [];
+  if (!ms.length) return null;
+  return (
+    <>
+      {ms.map((m) => (
+        <span key={m.item} className="small">
+          {tn(m.until ? 'errands.kit.mark_until' : 'errands.kit.mark', { item: <RefChip r={resRef(m.item)} compact />, n: m.until ?? 0 })}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function terrainLine(sk: SkirmishView, cell: number) {
+  const id = sk.terrain?.[cell];
+  const d = id ? sk.terrains?.find((x) => x.id === id) : undefined;
+  if (!d) return sk.lit?.[cell] ? <span className="small">{t('errands.sk.lit')}</span> : null;
+  return (
+    <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+      <strong>{t('errands.sk.terrain_head', { name: t(`errands.sk.terrain.${d.id}` as Key) })}</strong>
+      {d.both.length ? (
+        <>
+          {t('errands.sk.terrain_both')}
+          {d.both.map(([r, n], k) => (
+            <span key={'b' + k} className="row" style={{ gap: 2, alignItems: 'center' }}>
+              {t('errands.sk.terrain_n', { n })}
+              <RefChip r={r} compact />
+            </span>
+          ))}
+        </>
+      ) : null}
+      {d.light ? <>{t('errands.sk.terrain_light', { n: d.light })}</> : null}
+      {d.own.length ? (
+        <>
+          {t('errands.sk.terrain_own')}
+          {d.own.map(([r, n], k) => (
+            <span key={'o' + k} className="row" style={{ gap: 2, alignItems: 'center' }}>
+              {t('errands.sk.terrain_n', { n })}
+              <RefChip r={r} compact />
+            </span>
+          ))}
+        </>
+      ) : null}
+    </span>
+  );
+}
+
 function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string): LogLine[] {
   const out: LogLine[] = [];
   const step = next.steps;
@@ -112,11 +215,24 @@ function diffLog(prev: SkirmishView | null, next: SkirmishView, potion: string):
   if (f && (!prev?.last_fight || prev.last_fight.step !== f.step)) {
     out.push({ key: 'f', text: t(f.won ? 'errands.sk.log.won' : 'errands.sk.log.lost', { step: f.step, at: f.label, n: f.groups }), tone: f.won ? 'good' : 'bad', fight: f.step });
   }
-  if (prev && prev.at !== null && next.at === prev.at && next.steps > prev.steps && !(f && f.step === step && prev.last_fight?.step !== f.step))
+  // 用掉的道具：投掷的算一回合，对人用的不算。
+  const used = prev ? (prev.kit ?? []).filter((k) => (next.kit?.find((x) => x.id === k.id)?.n ?? 0) < k.n) : [];
+  used.forEach((k) => out.push({ key: 'u' + k.id, text: t(next.steps > (prev?.steps ?? 0) ? 'errands.sk.log.use' : 'errands.sk.log.use_free', { step, name: resName(k.id) }) }));
+  if (prev && prev.at !== null && next.at === prev.at && next.steps > prev.steps && !used.length && !(f && f.step === step && prev.last_fight?.step !== f.step))
     out.push({ key: 'z', text: t('errands.sk.log.wait', { step }) });
   if (prev)
     next.groups.forEach((g, k) => {
       if (g.alive && g.roused && !prev.groups[k]?.roused) out.push({ key: 'r' + k, text: t('errands.sk.log.roused', { step, n: k + 1 }), tone: 'bad' });
+    });
+  // 镇上的事：新添的每一件写一行。
+  if (prev)
+    (next.chatter ?? []).slice(prev.chatter?.length ?? 0).forEach((c, k) => {
+      out.push({ key: 'c' + k, text: t('errands.sk.log.chat', { step: c.step, text: c.text }) });
+    });
+  // 敌人互打：新添的每一仗写一行（谁和谁、谁赢了）。
+  if (prev)
+    (next.brawls ?? []).slice(prev.brawls?.length ?? 0).forEach((b, k) => {
+      out.push({ key: 'b' + k, text: t('errands.sk.log.brawl', { step: b.step, a: b.a + 1, b: b.b + 1, w: b.winner + 1, at: b.label }) });
     });
   if (prev) {
     const hurt: string[] = [];
@@ -147,7 +263,7 @@ function keepFight(id: string, step: number, r: BattleReport) {
 type Overlay = { kind: 'op'; op: number } | { kind: 'fight'; report: BattleReport; title: string };
 /** 点了什么：一格（看路线、再点出发）、一组敌人、一个入口。 */
 type Sel = { kind: 'cell'; cell: number } | { kind: 'group'; k: number } | { kind: 'door'; k: number };
-type Sheet = 'party' | 'bag' | 'leave' | null;
+type Sheet = 'party' | 'bag' | 'leave' | 'shop' | 'build' | null;
 
 /** 任务的小地图（#288；设计者 12-07：先把一张小地图打磨到像传统 RPG 一样顺手）。整屏：顶上任务名和
  *  “看家”，中间是能拖动缩放的地图，底下一张卡片和一排键（地图、队伍、背包、撤出）。
@@ -161,7 +277,13 @@ export function SkirmishScreen() {
   const looking = useLookingHome();
   const [sel, setSel] = useState<Sel | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
+  // 点中一个人时，“更多”向上展开其余能做的事。
+  const [more, setMore] = useState(false);
   const [item, setItem] = useState<number | null>(null);
+  // 选了一件投掷道具：在地图上点目标格（投掷距离内的格子描边）。
+  const [aim, setAim] = useState<string | null>(null);
+  // 据点里选了一种屋子：在地图上点左上角那一格（放得下的格子描边）。
+  const [placing, setPlacing] = useState<string | null>(null);
   const [walking, setWalking] = useState<Walking | null>(null);
   const [auto, setAuto] = useState(false);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
@@ -236,7 +358,7 @@ export function SkirmishScreen() {
         const who = live.party.filter((p) => !p.down && (p.max - p.hp) * 2 >= heal).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
         if (who) return void run({ cmd: 'mission_heal', op: who.id });
       }
-      const next = live.groups.filter((g) => g.alive && g.approach).sort((a, b) => a.approach!.steps - b.approach!.steps)[0];
+      const next = live.groups.filter((g) => g.alive && g.foe && g.approach).sort((a, b) => a.approach!.steps - b.approach!.steps)[0];
       if (!next) return setAuto(false);
       go(next.approach!.cell);
     }, 250);
@@ -261,7 +383,8 @@ export function SkirmishScreen() {
   const entered = at !== null;
   const alive = sk.groups.filter((g) => g.alive);
   const dist = (a: number, b: number) => Math.abs((a % sk.w) - (b % sk.w)) + Math.abs(Math.floor(a / sk.w) - Math.floor(b / sk.w));
-  const watched = (c: number) => alive.some((g) => dist(c, g.cell) <= g.alert);
+  // 警戒范围和远程射程罩着的格子（射程还要看中间有没有墙，这里只按距离标）。
+  const watched = (c: number) => alive.some((g) => dist(c, g.cell) <= Math.max(g.alert, g.reach ?? 0));
   const groupAt = (c: number) => sk.groups.findIndex((g) => g.alive && g.cell === c);
   // 路线预演：点的格子，或点中那一组的“挨着它”的格子。
   const goal = busy || !sel ? null : sel.kind === 'cell' ? sel.cell : sel.kind === 'group' ? (sk.groups[sel.k]?.approach?.cell ?? null) : null;
@@ -290,7 +413,33 @@ export function SkirmishScreen() {
     if (p && p.ok && p.path.length && !reducedMotion()) setWalking({ sk: live, path: p.path, k: 0, fightAt: p.fight_at, clash: false, report, title, foes: p.foes });
     else if (report && title && !auto) setOverlay({ kind: 'fight', report, title });
   };
+  const aimKit = aim ? sk.kit?.find((k) => k.id === aim) : undefined;
+  const plan = placing ? sk.plans?.find((p) => p.id === placing) : undefined;
+  const roomCells = new Set((sk.shells ?? []).flatMap((s) => s.cells));
+  // 放得下一间 `plan` 的左上角：占的格子都是空地，没有人、敌人、营地道具，不和别的屋子重叠。
+  const fits = (c: number) => {
+    if (!plan) return false;
+    const [x0, y0] = [c % sk.w, Math.floor(c / sk.w)];
+    if (x0 + plan.w > sk.w || y0 + plan.h > sk.h) return false;
+    for (let dy = 0; dy < plan.h; dy++)
+      for (let dx = 0; dx < plan.w; dx++) {
+        const q = (y0 + dy) * sk.w + x0 + dx;
+        if (sk.ground[q] !== 'floor' || q === sk.at || roomCells.has(q) || sk.groups.some((g) => g.alive && g.cell === q) || (sk.marks ?? []).some((m) => m.cell === q)) return false;
+      }
+    return true;
+  };
+  const inReach = (c: number) => !!aimKit && sk.at != null && sk.ground[c] !== 'wall' && Math.abs((c % sk.w) - (sk.at % sk.w)) + Math.abs(Math.floor(c / sk.w) - Math.floor(sk.at / sk.w)) <= aimKit.reach;
   const click = (c: number) => {
+    if (plan) {
+      if (!fits(c)) return;
+      if (run({ cmd: 'mission_build', shell: plan.id, cell: c })) setPlacing(null);
+      return;
+    }
+    if (aimKit) {
+      if (!inReach(c)) return;
+      if (run({ cmd: 'mission_use', item: aimKit.id, cell: c })) setAim(null);
+      return;
+    }
     setSheet(null);
     if (!entered) {
       const k = sk.entrances.findIndex((e) => e.cell === c);
@@ -301,6 +450,7 @@ export function SkirmishScreen() {
     const g = groupAt(c);
     if (g >= 0) {
       if (sel?.kind === 'group' && sel.k === g && sk.groups[g]!.approach) return go(sk.groups[g]!.approach!.cell);
+      setMore(false);
       return setSel({ kind: 'group', k: g });
     }
     if (c === at) return setSel(null);
@@ -353,14 +503,92 @@ export function SkirmishScreen() {
     );
   } else if (busy) {
     card = <span className="small muted">{t('errands.sk.walking')}</span>;
+  } else if (plan) {
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="small">{t('errands.sk.build_aim', { name: plan.name, w: plan.w, h: plan.h })}</span>
+        <div className="sk-btns">
+          <button className="btn" onClick={() => setPlacing(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
+      </div>
+    );
+  } else if (sheet === 'build' && sk.plans?.length) {
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        {sk.yields ? (
+          <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+            {t('errands.sk.yields')} <Cost cost={sk.yields} />
+          </span>
+        ) : (
+          <span className="small muted">{t('errands.sk.yields_none')}</span>
+        )}
+        {(sk.shells ?? []).map((s, i) => (
+          <span key={i} className="small">
+            {t('errands.sk.room', { name: s.name, at: s.label, things: s.furniture.length ? s.furniture.map(resName).join(t('errands.sk.log.sep')) : t('errands.sk.room_empty') })}
+          </span>
+        ))}
+        {sk.plans.map((p) => (
+          <div key={p.id} className="stack" style={{ gap: 4 }}>
+            <div className="row small" style={{ gap: 6, alignItems: 'center' }}>
+              <strong className="grow">{t('errands.sk.plan', { name: p.name, w: p.w, h: p.h })}</strong>
+              <Cost cost={p.cost} />
+              <button
+                className="btn small"
+                disabled={!p.ok}
+                onClick={() => {
+                  setSheet(null);
+                  setSel(null);
+                  setPlacing(p.id);
+                }}
+              >
+                {t('errands.sk.build')}
+              </button>
+            </div>
+            {p.yields.map(([item, per]) => (
+              <span key={item} className="small muted row wrap" style={{ gap: 4, alignItems: 'center' }}>
+                {t('errands.sk.plan_yield', { item: resName(item) })} <Cost cost={per} />
+              </span>
+            ))}
+          </div>
+        ))}
+        <span className="small faint">{t('errands.sk.build_hint')}</span>
+      </div>
+    );
+  } else if (aimKit) {
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="small">{t('errands.kit.aim', { name: resName(aimKit.id), n: aimKit.reach })}</span>
+        <span className="small muted">{kitText(aimKit.use, aimKit.reach)}</span>
+        <div className="sk-btns">
+          <button className="btn" onClick={() => setAim(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
+      </div>
+    );
   } else if (sheet === 'party') {
     card = <PartySheet sk={sk} onClose={() => setSheet(null)} onOpen={(op) => setOverlay({ kind: 'op', op })} />;
   } else if (sheet === 'bag') {
-    card = <BagSheet sk={sk} item={item} setItem={setItem} onClose={() => setSheet(null)} />;
+    card = (
+      <BagSheet
+        sk={sk}
+        item={item}
+        setItem={setItem}
+        onClose={() => setSheet(null)}
+        onAim={(id) => {
+          setSheet(null);
+          setItem(null);
+          setSel(null);
+          setAim(id);
+        }}
+      />
+    );
   } else if (sheet === 'leave') {
     card = (
       <div className="stack" style={{ gap: 8 }}>
-        <span className="small">{t(on.sweep !== undefined ? 'errands.sk.leave_q_sweep' : 'errands.sk.leave_q')}</span>
+        <span className="small">{t(on.place ? 'errands.sk.leave_q_place' : on.sweep !== undefined ? 'errands.sk.leave_q_sweep' : 'errands.sk.leave_q')}</span>
         <div className="sk-btns">
           <button className="btn primary" onClick={leave}>
             {t('errands.map.leave')}
@@ -387,8 +615,111 @@ export function SkirmishScreen() {
         <span className="small faint">{t('errands.sk.again')}</span>
       </div>
     );
+  } else if (sheet === 'shop' && sel?.kind === 'group' && sk.groups[sel.k]?.shop) {
+    const k = sel.k;
+    const g = sk.groups[k]!;
+    const ware = (w: SkirmishWare, buy: boolean) => (
+      <div key={(buy ? 'b' : 's') + w.item} className="row small" style={{ gap: 6, alignItems: 'center' }}>
+        <span className="grow">{w.name}</span>
+        <Cost cost={w.price} />
+        <button className="btn small" disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy })}>
+          {t(buy ? 'errands.sk.buy' : 'errands.sk.sell')}
+        </button>
+      </div>
+    );
+    card = (
+      <div className="stack" style={{ gap: 8 }}>
+        <strong className="small">{t('errands.sk.shop_of', { who: g.name })}</strong>
+        <span className="small muted">{t('errands.sk.shop_sells')}</span>
+        <div className="stack" style={{ gap: 4 }}>{g.shop!.sells.map((w) => ware(w, true))}</div>
+        {g.shop!.buys.length ? (
+          <>
+            <span className="small muted">{t('errands.sk.shop_buys')}</span>
+            <div className="stack" style={{ gap: 4 }}>{g.shop!.buys.map((w) => ware(w, false))}</div>
+          </>
+        ) : null}
+        <div className="sk-btns">
+          <button className="btn" onClick={() => setSheet(null)}>
+            {t('errands.sk.cancel')}
+          </button>
+        </div>
+      </div>
+    );
   } else if (sel?.kind === 'group') {
     const g = sk.groups[sel.k]!;
+    const k = sel.k;
+    // 对这个人能做的事：挨着就直接做，不挨着先走过去（攻击是走过去开打）。
+    const act = (a: 'shoot' | 'trade' | 'attack' | 'talk') => {
+      setMore(false);
+      if (a === 'shoot') return void run({ cmd: 'mission_shoot', group: k });
+      if (a === 'attack' || !g.beside) {
+        if (g.approach) go(g.approach.cell);
+        return;
+      }
+      if (a === 'talk') run({ cmd: 'mission_talk', group: k });
+      else setSheet('shop');
+    };
+    const actName = (a: 'shoot' | 'trade' | 'attack' | 'talk') => (a === 'shoot' ? t('errands.sk.shoot') : a === 'attack' ? t('errands.sk.toward', { n: g.approach?.steps ?? 0 }) : !g.beside && g.approach ? t(`errands.sk.go_${a}`, { n: g.approach.steps }) : t(`errands.sk.act_do_${a}`));
+    const acts = g.acts ?? [];
+    const main = acts[0];
+    const canAct = (a: 'shoot' | 'trade' | 'attack' | 'talk') => g.beside || !!g.approach || a === 'trade';
+    if (!g.foe) {
+      card = (
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="row wrap small" style={{ gap: 4, alignItems: 'center' }}>
+            <strong>{g.name}</strong>
+            {g.beside ? <span className="good">{t('errands.sk.beside')}</span> : null}
+          </div>
+          {g.tags?.length ? (
+            <div className="row wrap" style={{ gap: 4 }}>
+              {g.tags.map((r, i) => (
+                <RefChip key={i} r={r} />
+              ))}
+            </div>
+          ) : null}
+          {g.lore?.length ? (
+            <div className="stack small muted" style={{ gap: 2 }}>
+              {g.lore.slice(-game.balance.lore_shown).map((l, i) => (
+                <div key={i}>{t('errands.sk.lore_line', { text: l })}</div>
+              ))}
+            </div>
+          ) : null}
+          {terrainLine(sk, g.cell)}
+          {more ? (
+            <div className="stack sk-more" style={{ gap: 6 }}>
+              {acts.slice(1).map((a) => (
+                <button key={a} className="btn" disabled={!canAct(a)} onClick={() => act(a)}>
+                  {actName(a)}
+                </button>
+              ))}
+              {g.approach && !g.beside ? (
+                <button className="btn" onClick={() => go(g.approach!.cell)}>
+                  {t('errands.sk.go_to', { n: g.approach.steps })}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="sk-btns">
+            {main ? (
+              <button className="btn danger" disabled={!canAct(main)} onClick={() => act(main)}>
+                {actName(main)}
+              </button>
+            ) : (
+              <span className="small faint">{t('errands.map.no_way')}</span>
+            )}
+            {acts.length > 1 || (g.approach && !g.beside) ? (
+              <button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>
+                {t(more ? 'errands.sk.less' : 'errands.sk.more')}
+              </button>
+            ) : null}
+            <button className="btn" onClick={() => setSel(null)}>
+              {t('errands.sk.cancel')}
+            </button>
+          </div>
+        </div>
+      );
+    } else {
+
     // 走过去的路上先惊动了会走的敌人就会停下：那时不写“打完预计”（打不到它），写会在哪停。
     const toward = g.approach && entered ? game.previewWalk(g.approach.cell) : null;
     card = (
@@ -401,23 +732,46 @@ export function SkirmishScreen() {
           {g.foes.map((r, i) => (
             <div key={i} className="row small" style={{ gap: 6, alignItems: 'center' }}>
               <RefChip r={r} />
-              {g.stats?.[i] ? <span className="muted">{t('errands.sk.foe_stats', { hp: g.stats[i]!.hp, atk: g.stats[i]!.atk })}</span> : null}
+              {g.stats?.[i] ? (
+                <span className="muted">
+                  {g.stats[i]!.hp <= 0
+                    ? t('errands.sk.foe_gone')
+                    : g.stats[i]!.hp < g.stats[i]!.max
+                      ? t('errands.sk.foe_stats_hurt', { hp: g.stats[i]!.hp, max: g.stats[i]!.max, atk: g.stats[i]!.atk })
+                      : t('errands.sk.foe_stats', { hp: g.stats[i]!.hp, atk: g.stats[i]!.atk })}
+                </span>
+              ) : null}
             </div>
           ))}
         </div>
+        {g.reach ? <span className="small bad">{t('errands.sk.reach', { n: g.reach })}</span> : null}
         {g.approach && toward?.roused_at !== undefined ? (
           <span className="small">{t('errands.sk.walk_roused', { n: toward.roused_at + 1, at: cellLabel(sk, toward.path[toward.roused_at]!) })}</span>
         ) : g.approach ? (
           <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, g.approach.cell)} />
         ) : null}
-        <span className={'small' + (g.roused ? ' bad' : '')}>{t(g.roused ? 'errands.sk.roused' : g.act === 'hunt' ? 'errands.sk.act_hunt' : g.act === 'patrol' ? 'errands.sk.act_patrol' : 'errands.sk.act_guard', { n: g.alert })}</span>
+        {g.stunned ? <span className="small good">{t('errands.kit.stunned')}</span> : null}
+        <span className={'small' + (g.roused ? ' bad' : '')}>{t(g.roused ? 'errands.sk.roused' : `errands.sk.act_${g.act ?? 'guard'}`, { n: g.alert })}</span>
+        {g.mods?.map((m) => (
+          <span key={m} className="small">
+            {t(`errands.sk.mod_${m}`)}
+          </span>
+        ))}
+        {g.heard && !g.roused ? <span className="small">{t('errands.sk.heard', { at: g.heard.label })}</span> : null}
+        {g.faction ? <span className="small muted">{tn('errands.sk.faction', { f: <RefChip r={g.faction} /> })}</span> : null}
+        {terrainLine(sk, g.cell)}
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">
+          {g.acts?.[0] === 'shoot' ? (
+            <button className="btn danger" onClick={() => run({ cmd: 'mission_shoot', group: sel.k })}>
+              {t('errands.sk.shoot')}
+            </button>
+          ) : null}
           {g.approach ? (
-            <button className="btn primary" onClick={() => go(g.approach!.cell)}>
+            <button className={'btn' + (g.acts?.[0] === 'shoot' ? '' : ' danger')} onClick={() => go(g.approach!.cell)}>
               {t('errands.sk.toward', { n: g.approach.steps })}
             </button>
-          ) : (
+          ) : g.acts?.[0] === 'shoot' ? null : (
             <span className="small faint">{t('errands.map.no_way')}</span>
           )}
           <button className="btn" onClick={() => setSel(null)}>
@@ -426,6 +780,7 @@ export function SkirmishScreen() {
         </div>
       </div>
     );
+    }
   } else if (sel?.kind === 'cell') {
     const to = cellLabel(sk, sel.cell);
     card = (
@@ -441,6 +796,8 @@ export function SkirmishScreen() {
         ) : (
           <span className="small">{sk.ground[sel.cell] === 'wall' ? t('errands.sk.wall', { at: to }) : t('errands.sk.no_way', { at: to })}</span>
         )}
+        {terrainLine(sk, sel.cell)}
+        {markLine(sk, sel.cell)}
         {route && route.stop !== undefined ? <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, sel.cell)} /> : null}
         <div className="sk-btns">
           {route ? (
@@ -484,9 +841,11 @@ export function SkirmishScreen() {
                 {t('errands.sk.wait')}
               </button>
             ) : null}
-            <button className="btn small sk-auto" onClick={() => setAuto(true)}>
-              {t('errands.map.auto')}
-            </button>
+            {sk.groups.some((g) => g.alive && g.foe) ? (
+              <button className="btn small sk-auto" onClick={() => setAuto(true)}>
+                {t('errands.map.auto')}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -496,9 +855,12 @@ export function SkirmishScreen() {
     { id: 'map', icon: 'map', name: t('errands.sk.nav.map') },
     { id: 'party', icon: 'squad', name: t('errands.sk.nav.party') },
     { id: 'bag', icon: 'equip', name: t('errands.sk.nav.bag') },
+    ...(sk.plans?.length && entered ? [{ id: 'build' as const, icon: 'housing', name: t('errands.sk.nav.build') }] : []),
     { id: 'leave', icon: 'route', name: t('errands.map.leave') },
   ];
   const down = sk.party.filter((p) => p.down).length;
+  // 背包按格算（血瓶一格，每种道具一格），和背包里写的“几格/几格”一致。
+  const bagN = (sk.potions > 0 ? 1 : 0) + (sk.kit ?? []).filter((k) => k.n > 0).length;
   return (
     <div className="skirmish-screen stage" role="dialog" aria-modal="true" aria-label={on.name}>
       {overlay ? (
@@ -509,7 +871,9 @@ export function SkirmishScreen() {
         at={at}
         onCell={click}
         watched={watched}
-        target={new Set()}
+        target={aimKit ? new Set(sk.ground.map((_, c) => c).filter(inReach)) : plan ? new Set(sk.ground.map((_, c) => c).filter(fits)) : new Set()}
+        rooms={roomCells}
+        marks={sk.marks}
         selected={walking?.clash ? (walking.path[walking.k] ?? null) : sel?.kind === 'group' ? sk.groups[sel.k]!.cell : sel?.kind === 'door' ? sk.entrances[sel.k]!.cell : null}
         canTap={(c) => !busy && (!entered ? sk.ground[c] === 'entrance' : true)}
         route={route}
@@ -518,9 +882,21 @@ export function SkirmishScreen() {
         <div className="pill grow stack sk-title" style={{ gap: 0, alignItems: 'flex-start', justifyContent: 'center' }}>
           <strong className="ellipsis">{on.name}</strong>
           <span className="small muted">{goalText(view, on, sk)}</span>
+          {sk.yields ? (
+            <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+              {t('errands.sk.yields')} <Cost cost={sk.yields} />
+            </span>
+          ) : null}
+          {sk.loot ? (
+            <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+              {t('errands.sk.loot')} <Cost cost={sk.loot} />
+            </span>
+          ) : null}
         </div>
-        <button className="pill" onClick={() => setLookingHome(true)}>
-          {t('errands.map.home')}
+        {/* 只占一小块、离地图远一点：之前整条高的框在右上角，点地图时容易误点回家园。 */}
+        <button className="pill sk-home" onClick={() => setLookingHome(true)} aria-label={t('errands.map.home')}>
+          <Icon id="map" size={14} />
+          <span className="small">{t('errands.map.home')}</span>
         </button>
       </div>
       <div className="dock">
@@ -539,7 +915,7 @@ export function SkirmishScreen() {
                 <Icon id={k.icon} size={16} />
                 <span className="nav-name">{k.name}</span>
                 {k.id === 'party' ? <span className="nav-bars sk-bars">{sk.party.map((p) => <i key={p.id} className={p.down ? 'bad' : p.hp * 2 < p.max ? 'warn' : 'good'} style={{ width: `${p.max ? Math.round((p.hp * 100) / p.max) : 0}%` }} />)}</span> : null}
-                {k.id === 'bag' && sk.potions > 0 ? <span className="badge sk-n">{sk.potions}</span> : null}
+                {k.id === 'bag' && bagN > 0 ? <span className="badge sk-n">{bagN}</span> : null}
                 {k.id === 'party' && down > 0 ? <span className="badge">!</span> : null}
               </button>
             );
@@ -605,8 +981,9 @@ function Forecast({ before, after }: { before: SkirmishView; after: SkirmishView
 }
 
 /** 顶上第二行：这一趟要做成什么（清掉几组、救出谁），还剩几组。 */
-function goalText(view: { missions?: { board: { id: string; rescue: { name: string }[] }[] } }, on: { id: string; sweep?: number }, sk: SkirmishView): string {
-  const left = sk.groups.filter((g) => g.alive).length;
+function goalText(view: { missions?: { board: { id: string; rescue: { name: string }[] }[] } }, on: { id: string; sweep?: number; place?: boolean }, sk: SkirmishView): string {
+  const left = sk.groups.filter((g) => g.alive && g.foe).length;
+  if (on.place) return left ? t('errands.sk.place_left', { left }) : sk.groups.some((g) => g.alive) ? t('errands.sk.place_people') : t('errands.sk.place_clear');
   const m = on.sweep === undefined ? view.missions?.board.find((x) => x.id === on.id) : undefined;
   const who = m?.rescue.map((r) => r.name).join(t('errands.sk.log.sep')) ?? '';
   return who ? t('errands.sk.goal_rescue', { n: sk.groups.length, left, who }) : t('errands.sk.goal', { n: sk.groups.length, left });
@@ -657,19 +1034,47 @@ function PartySheet({ sk, onClose, onOpen }: { sk: SkirmishView; onClose: () => 
   );
 }
 
-/** 限格背包：一样道具一格写着剩几个；点开一格看它做什么、按“使用”再选给谁（用不了的人灰掉写原因）。 */
-function BagSheet({ sk, item, setItem, onClose }: { sk: SkirmishView; item: number | null; setItem: (k: number | null) => void; onClose: () => void }) {
+/** 一种道具做什么（`kits.json` 的用法），一句话。 */
+export function kitText(u: SkirmishKit['use'], reach: number): string {
+  switch (u.t) {
+    case 'heal':
+      return t('errands.kit.use.heal', { hp: u.hp });
+    case 'flash':
+      return t('errands.kit.use.flash', { reach, r: u.reach, turns: u.turns });
+    case 'decoy':
+      return t('errands.kit.use.decoy', { reach, turns: u.turns });
+    case 'mine':
+      return t('errands.kit.use.mine', { reach, n: u.tags.reduce((a, [, n]) => a + n, 0) });
+    case 'fog':
+      return t('errands.kit.use.fog', { reach, turns: u.turns });
+    case 'wall':
+      return t('errands.kit.use.wall', { reach });
+    case 'fire':
+      return t('errands.kit.use.fire', { reach, r: u.reach });
+    case 'watch':
+      return t('errands.kit.use.watch', { reach, r: u.reach, n: u.tags.reduce((a, [, n]) => a + n, 0) });
+    case 'tent':
+      return t('errands.kit.use.tent', { reach, hp: u.hp });
+  }
+}
+
+/** 限格背包：一样道具一格写着剩几个；点开一格看它做什么、按“使用”：对人用的再选给谁（用不了的人灰掉写原因），
+ *  投掷的回到地图上选目标格（`onAim`）。 */
+function BagSheet({ sk, item, setItem, onClose, onAim }: { sk: SkirmishView; item: number | null; setItem: (k: number | null) => void; onClose: () => void; onAim: (id: string) => void }) {
   const { run, game } = useCtx();
   const [using, setUsing] = useState(false);
   const potion = resWith('potion');
-  const items = sk.potions > 0 ? [{ id: potion, n: sk.potions }] : [];
-  const it = item !== null ? items[item] : undefined;
   const heal = game.balance.potion_heal;
+  const items: { id: string; n: number; kit?: SkirmishKit }[] = [...(sk.potions > 0 ? [{ id: potion, n: sk.potions }] : []), ...(sk.kit ?? []).map((k) => ({ id: k.id, n: k.n, kit: k }))];
+  const it = item !== null ? items[item] : undefined;
+  const slots = game.balance.bag_slots;
+  const hpOf = (x: { kit?: SkirmishKit }) => (x.kit ? (x.kit.use.t === 'heal' ? x.kit.use.hp : 0) : heal);
+  const short = (x: { kit?: SkirmishKit }) => (x.kit ? kitText(x.kit.use, x.kit.reach) : t('errands.sk.potion_short', { hp: heal }));
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="row" style={{ gap: 8 }}>
         <strong>{t('errands.sk.nav.bag')}</strong>
-        <span className="small muted grow">{t('errands.sk.bag_cap', { n: items.length, cap: BAG_SLOTS })}</span>
+        <span className="small muted grow">{t('errands.sk.bag_cap', { n: items.length, cap: slots })}</span>
         <button className="btn small" onClick={onClose}>
           {t('errands.map.close')}
         </button>
@@ -677,7 +1082,7 @@ function BagSheet({ sk, item, setItem, onClose }: { sk: SkirmishView; item: numb
       <div className="sk-itemlist stack" role="list" aria-label={t('errands.item.bar')} style={{ gap: 4 }}>
         {items.map((x, k) => (
           <button
-            key={k}
+            key={x.id}
             type="button"
             role="listitem"
             className={'sk-itemrow' + (item === k ? ' on' : '')}
@@ -695,19 +1100,23 @@ function BagSheet({ sk, item, setItem, onClose }: { sk: SkirmishView; item: numb
               <span>
                 {resName(x.id)} <span className="muted">×{x.n}</span>
               </span>
-              <span className="small faint">{t('errands.sk.potion_short', { hp: heal })}</span>
+              <span className="small faint">{short(x)}</span>
             </span>
           </button>
         ))}
-        {BAG_SLOTS > items.length ? <span className="small faint sk-free">{t('errands.sk.bag_free', { n: BAG_SLOTS - items.length })}</span> : null}
+        {slots > items.length ? <span className="small faint sk-free">{t('errands.sk.bag_free', { n: slots - items.length })}</span> : null}
       </div>
       {!items.length ? <span className="small faint">{t('errands.sk.bag_empty')}</span> : null}
       {it ? (
         <div className="sk-use stack" style={{ gap: 6 }}>
-          <span className="small">{tn('errands.sk.potion', { potion: <RefChip r={resRef(it.id)} />, n: it.n, hp: heal })}</span>
+          <span className="small">{it.kit ? kitText(it.kit.use, it.kit.reach) : tn('errands.sk.potion', { potion: <RefChip r={resRef(it.id)} />, n: it.n, hp: heal })}</span>
           {!using ? (
             <div className="sk-btns">
-              <button className="btn primary" onClick={() => setUsing(true)}>
+              <button
+                className="btn primary"
+                disabled={!!it.kit?.on_cell && sk.at == null}
+                onClick={() => (it.kit?.on_cell ? onAim(it.id) : setUsing(true))}
+              >
                 {t('errands.sk.use')}
               </button>
             </div>
@@ -715,16 +1124,10 @@ function BagSheet({ sk, item, setItem, onClose }: { sk: SkirmishView; item: numb
             <>
               <span className="small muted">{t('errands.sk.pick')}</span>
               {sk.party.map((p) => {
+                const hp = hpOf(it);
                 const why = p.down ? t('errands.sk.cant_down') : p.hp >= p.max ? t('errands.sk.full') : undefined;
-                return (
-                  <MemberRow
-                    key={p.id}
-                    p={p}
-                    why={why}
-                    after={why ? undefined : Math.min(p.max, p.hp + heal)}
-                    onPick={why ? undefined : () => run({ cmd: 'mission_heal', op: p.id }) && it.n <= 1 && setItem(null)}
-                  />
-                );
+                const use = () => (it.kit ? run({ cmd: 'mission_use', item: it.id, op: p.id }) : run({ cmd: 'mission_heal', op: p.id }));
+                return <MemberRow key={p.id} p={p} why={why} after={why ? undefined : Math.min(p.max, p.hp + hp)} onPick={why ? undefined : () => use() && it.n <= 1 && setItem(null)} />;
               })}
             </>
           )}

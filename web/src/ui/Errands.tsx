@@ -5,7 +5,7 @@ import type { MissionView, ParcelView } from '../types';
 import { Cost, Section, shows, useCtx } from './common';
 import { useLayer } from './layers';
 import { RefChip } from './Term';
-import { PotionPicker, usePotions } from './Skirmish';
+import { KitPicker, PotionPicker, useKit, usePotions } from './Skirmish';
 
 /** 家的出门（#257、#259、#260）：任务板。放在总部页最上面，拆总部时挪到“出门”。暂停和信箱在顶栏
  *  （界面结构 N1，#333）。 */
@@ -15,10 +15,10 @@ export function HomeErrands() {
   return <MissionBoard />;
 }
 
-/** 顶栏的暂停键（前期用：敌袭预告时先停下来摆好）。停着时亮起来；在小地图里时家只随步数走，不出。 */
+/** 顶栏的暂停键（前期用：敌袭预告时先停下来摆好）。停着时亮起来；在小地图里也能停。 */
 export function PauseKey() {
   const { view, run } = useCtx();
-  if (view.phase !== 'active' || !shows(view, 'pause') || view.mode === 'stepping') return null;
+  if (view.phase !== 'active' || !shows(view, 'pause')) return null;
   const paused = view.mode === 'paused';
   const label = paused ? t('errands.paused') : t('errands.pause_hint');
   return (
@@ -141,6 +141,7 @@ function MissionCard({ m, busy }: { m: MissionView; busy: boolean }) {
   const idle = view.operatives.filter((o) => o.assignment.t === 'idle' && !o.health.down);
   const [picked, setPicked] = useState<number[]>([]);
   const [potions, setPotions] = usePotions();
+  const [kit, setKit] = useKit(potions);
   const chosen = picked.filter((id) => idle.some((o) => o.id === id));
   const toggle = (id: number) =>
     setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : chosen.length < m.party_max ? [...chosen, id] : chosen);
@@ -152,7 +153,7 @@ function MissionCard({ m, busy }: { m: MissionView; busy: boolean }) {
         <span className="chip">{t('errands.board.level', { n: m.level })}</span>
       </div>
       <span className="small">{m.desc}</span>
-      <span className="small muted">{t('errands.board.limits', { party: m.party_max, mins: Math.round(m.secs / 60) })}</span>
+      <span className="small muted">{t('errands.board.limits', { party: m.party_max, steps: m.steps })}</span>
       <div className="row wrap small" style={{ gap: 4 }}>
         <span className="muted">{t('errands.board.foes')}</span>
         {m.waves.flat().map((r, i) => (
@@ -179,11 +180,12 @@ function MissionCard({ m, busy }: { m: MissionView; busy: boolean }) {
             ))}
           </div>
           {m.small_map ? <PotionPicker n={potions} setN={setPotions} /> : null}
+          {m.small_map ? <KitPicker kit={kit} setKit={setKit} potions={potions} /> : null}
           <button
             className="btn primary small"
             disabled={!chosen.length}
             onClick={() => {
-              if (run({ cmd: 'start_mission', mission: m.id, people: chosen, items: [], potions: m.small_map ? potions : 0 }, t('errands.board.left', { name: m.name }))) setPicked([]);
+              if (run({ cmd: 'start_mission', mission: m.id, people: chosen, items: [], potions: m.small_map ? potions : 0, kit: m.small_map ? kit : [] }, t('errands.board.left', { name: m.name }))) setPicked([]);
             }}
           >
             {t('errands.board.go', { n: chosen.length })}

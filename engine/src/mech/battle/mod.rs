@@ -397,6 +397,10 @@ struct Battle<'a, 'd> {
     waves_cleared: u8,
     lost_wave: Option<u8>,
     rounds: u32,
+    /// 这一波还差几回合贴身（`Setting::closing`）；0 是已贴身。贴身前近战打不到对面。
+    gap: u8,
+    /// 这一波开打时差几回合（多给这么多回合才算超时）。
+    gap0: u8,
 }
 
 fn pct(bp: i64) -> String {
@@ -567,6 +571,8 @@ impl<'a, 'd> Battle<'a, 'd> {
             waves_cleared: 0,
             lost_wave: None,
             rounds: 0,
+            gap: 0,
+            gap0: 0,
         }
     }
 
@@ -971,6 +977,12 @@ impl<'a, 'd> Battle<'a, 'd> {
                 rounds: self.shield_rounds,
             },
             units,
+            foes_hp: self
+                .units
+                .iter()
+                .filter(|u| u.side == Side::Enemy && u.host.is_none())
+                .map(|u| if u.alive { u.hp.max(0) } else { 0 })
+                .collect(),
             log: self.log,
         })
     }
@@ -1162,6 +1174,9 @@ impl<'a, 'd> Battle<'a, 'd> {
                 continue;
             }
             let ally = sen.who == (Who::Ordered { ally: true });
+            if !ally && self.out_of_reach(sk.range) {
+                continue;
+            }
             let side = if ally { me.side } else { me.side.other() };
             let mut reach: Vec<usize> = self.living(side).collect();
             if !ally && sk.range == crate::data::Range::Melee {
@@ -1197,6 +1212,11 @@ impl<'a, 'd> Battle<'a, 'd> {
         }
     }
 
+    /// 还没贴身时近战技能打不到对面（远程、支援照常）。
+    fn out_of_reach(&self, range: crate::data::Range) -> bool {
+        self.gap > 0 && range == crate::data::Range::Melee
+    }
+
     fn choose(&self, a: usize) -> Option<Choice> {
         let me = &self.units[a];
         let ok = |o: &Order| o.conds.iter().all(|c| self.holds(a, &Ev::none(), c));
@@ -1223,6 +1243,9 @@ impl<'a, 'd> Battle<'a, 'd> {
                         continue;
                     }
                     if !ok(g) {
+                        continue;
+                    }
+                    if sen.who != (Who::Ordered { ally: true }) && self.out_of_reach(sk.range) {
                         continue;
                     }
                     let tag = Self::rule_tag(g, sen);
@@ -1380,10 +1403,12 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
     }
 
     fn rounds(&self) -> u32 {
-        u32::from(self.rules.max_rounds)
+        u32::from(self.rules.max_rounds) + u32::from(self.gap0)
     }
 
     fn open_segment(&mut self, seg: usize) {
+        self.gap0 = self.input.setting.closing.get(seg).copied().unwrap_or(0);
+        self.gap = self.gap0;
         let total_waves = self.input.waves.len() as u8;
         self.wave = seg as u8 + 1;
         // Clear the previous wave's enemies but keep ally state (HP, tags) between waves.
@@ -1482,6 +1507,20 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
                 vec![],
             );
         }
+        if self.gap > 0 && self.rec() {
+            self.push(
+                LogKind::Round,
+                None,
+                0,
+                None,
+                None,
+                None,
+                0,
+                t!("battle.log.closing", n = self.gap),
+                None,
+                vec![],
+            );
+        }
         // A unit's own rules first (a core shields itself anew), then the tags that hurt.
         self.round_rules();
         self.dots();
@@ -1544,6 +1583,23 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
     fn close_round(&mut self, _: usize, _: u32) {
         if self.living(Side::Enemy).any(|u| self.units[u].shield > 0) {
             self.shield_rounds += 1;
+        }
+        if self.gap > 0 {
+            self.gap -= 1;
+            if self.gap == 0 && self.rec() {
+                self.push(
+                    LogKind::Round,
+                    None,
+                    0,
+                    None,
+                    None,
+                    None,
+                    0,
+                    t!("battle.log.contact"),
+                    None,
+                    vec![],
+                );
+            }
         }
     }
 

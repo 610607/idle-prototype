@@ -2262,6 +2262,8 @@ button.row.clickable:hover { background: var(--panel-3); }
 .sk-title { min-width: 0; padding-top: 2px; padding-bottom: 2px; }
 .sk-dock { padding: 8px; background: var(--stone-panel); border: 1px solid var(--line); }
 .sk-dock > .btn.primary { align-self: stretch; }
+.pills .sk-home { align-self: flex-start; flex: none; gap: 4px; padding: 4px 10px; min-height: 32px; }
+.sk-more { padding-bottom: 2px; border-bottom: 1px solid var(--line); }
 .skirmish-board { image-rendering: pixelated; }
 /* 道具栏：一样道具一格，右下角写剩几个；点开的那格描亮，下面一行选给谁用 */
 .sk-items { display: flex; gap: 6px; }

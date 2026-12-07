@@ -1,0 +1,13 @@
+{
+  "shells": [
+    { "id": "hut", "w": 3, "h": 3, "cost": { "scrap": 12 } },
+    { "id": "workshop", "w": 4, "h": 3, "cost": { "scrap": 20, "parts": 2 } }
+  ],
+  "yields": [
+    { "shell": "hut", "item": "tent", "per_hour": { "medicine": 6 } },
+    { "shell": "hut", "item": "campfire", "per_hour": { "scrap": 4 } },
+    { "shell": "workshop", "item": "campfire", "per_hour": { "parts": 1 } },
+    { "shell": "workshop", "item": "lookout", "per_hour": { "scrap": 8 } },
+    { "shell": "workshop", "item": "barricade", "per_hour": { "scrap": 3 } }
+  ]
+}

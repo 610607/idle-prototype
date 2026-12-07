@@ -250,6 +250,10 @@ pub struct GivenView {
     pub writes: Vec<Tag>,
 }
 
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
 fn is_zero_i32(v: &i32) -> bool {
     *v == 0
 }
@@ -2230,9 +2234,8 @@ pub struct MissionView {
     pub level: i32,
     pub party_max: usize,
     pub items_max: usize,
-    /// 小地图要走几步、家要过几秒。
+    /// 小地图大约要走几步。
     pub steps: u32,
-    pub secs: i64,
     /// 有小地图（能带血瓶进去）。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub small_map: bool,
@@ -2254,6 +2257,8 @@ pub struct MissionOnView {
     /// 任务的小地图（#288，任务写了小地图时）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skirmish: Option<SkirmishView>,
+    /// 在一个能反复进的地点里（据点、小镇、地下城，`Tile::revisit`）：撤出叫“离开”。
+    pub place: bool,
     /// 这一趟是小队进家地图上的这一格清剿（`Command::Sweep`），不是任务板上的任务：`id` 空着，
     /// 打完人直接回小队，不进信箱。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2267,6 +2272,13 @@ pub struct SweepView {
     pub label: String,
     /// 几组敌人（小地图上的）。
     pub groups: usize,
+    /// 小地图的地名。
+    pub name: String,
+    /// 能反复进的地点（据点、小镇、地下城）：打赢了这一格也不变成能占的地。
+    pub revisit: bool,
+    /// 据点：上次离开时按屋里的家具数出来的每小时入账。
+    #[serde(skip_serializing_if = "Resources::is_zero")]
+    pub yields: Resources,
 }
 
 /// 任务的小地图：格子、小队站在哪、还在的敌人组、能走向哪、队员的伤。
@@ -2276,6 +2288,18 @@ pub struct SkirmishView {
     pub h: i32,
     /// 每一格的地面，按行：`floor`、`wall`、`entrance`。
     pub ground: Vec<&'static str>,
+    /// 每一格的地形（`terrains.json` 的 id），按行；空地、墙、入口是空串。整张图没有地形时是空的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub terrain: Vec<&'static str>,
+    /// 这张图上有的地形：在那一格开打时双方（`both`）、站在上面的一方（`own`）开场挂什么。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub terrains: Vec<SkirmishTerrain>,
+    /// 敌人之间打过的仗，按先后。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub brawls: Vec<SkirmishBrawl>,
+    /// 每一格亮不亮（路灯、点起来的光），按行；整张图都不亮时是空的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lit: Vec<bool>,
     /// 小队站的格子；还没进门是 `None`。
     pub at: Option<u16>,
     pub steps: u32,
@@ -2285,9 +2309,99 @@ pub struct SkirmishView {
     pub party: Vec<SkirmishMember>,
     /// 带进来还没喝的血瓶（`MissionHeal`，一瓶回 `balance.potion_heal`）。
     pub potions: u32,
+    /// 背包里带进来的道具（`kits.json`），按带进来的先后。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kit: Vec<SkirmishKit>,
+    /// 扔在地上还在起作用的道具（诱饵、雷、毒雾）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<SkirmishMark>,
+    /// 这一趟打掉的组掉的战利品，离开时带回家。
+    #[serde(skip_serializing_if = "Resources::is_zero")]
+    pub loot: Resources,
     /// 上一仗：在哪一格、第几步、接上了几组、赢没赢。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_fight: Option<SkirmishFight>,
+    /// 这一趟镇上发生的事，按先后。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub chatter: Vec<SkirmishChat>,
+    /// 盖好的建筑外壳（据点）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub shells: Vec<SkirmishShell>,
+    /// 能盖的外壳（只有能盖房子的图上有）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<SkirmishPlan>,
+    /// 照现在的摆法，离开后每小时给家里的账本入账多少（据点）。
+    #[serde(skip_serializing_if = "Resources::is_zero")]
+    pub yields: Resources,
+    /// 小队的远程打几格（没人会远程是 0）：射程里、中间没墙挡的敌人能点它先打。
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub reach: i32,
+}
+
+/// 盖好的一个建筑外壳：占哪些格、屋里摆着什么家具。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishShell {
+    pub id: String,
+    pub name: String,
+    pub cells: Vec<u16>,
+    pub label: String,
+    /// 屋里的家具（营地道具的 id）。
+    pub furniture: Vec<String>,
+}
+
+/// 一种能盖的外壳：占几格、花多少、家里的钱够不够；每样家具摆进去每小时入账多少。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishPlan {
+    pub id: String,
+    pub name: String,
+    pub w: i32,
+    pub h: i32,
+    pub cost: Resources,
+    pub ok: bool,
+    pub yields: Vec<(String, Resources)>,
+}
+
+/// 背包里的一种道具：几件、怎么用（`use` 是 `kits.json` 里的用法，`t` 是种类）。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishKit {
+    pub id: String,
+    pub n: u32,
+    /// 投掷距离（对格子用的道具；对人用的是 0）。
+    pub reach: i32,
+    /// 对格子用（投掷），不是对人用。
+    pub on_cell: bool,
+    #[serde(rename = "use")]
+    pub effect: crate::data::skirmish::KitUse,
+}
+
+/// 扔在地上的一件道具：哪一种、哪一格、到第几回合为止（0 是一直在）。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishMark {
+    pub item: String,
+    pub cell: u16,
+    pub label: String,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub until: u32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishTerrain {
+    pub id: &'static str,
+    pub both: Vec<(refs::Ref, i32)>,
+    pub own: Vec<(refs::Ref, i32)>,
+    /// 照亮几格以内（路灯；0 是不亮）。
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub light: i32,
+}
+
+/// 两组敌人互打的一仗：第几步、哪两组（`groups` 的下标）、赢的那组、打在哪一格。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishBrawl {
+    pub step: u32,
+    pub a: u16,
+    pub b: u16,
+    pub winner: u16,
+    pub label: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2302,23 +2416,83 @@ pub struct SkirmishGroupView {
     pub label: String,
     pub alive: bool,
     pub alert: i32,
-    /// 行为标签（`guard` 守点、`patrol` 巡逻、`hunt` 追猎）；守点不写。
+    /// 行为标签（`guard` 守点、`patrol` 巡逻、`hunt` 追猎、`prey` 掠食）；守点不写。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub act: Option<&'static str>,
+    /// 改走法的标签（`lightfear` 怕光、`fast` 快、`slow` 慢）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mods: Vec<&'static str>,
+    /// 属于哪家（阵营标签的词条）；敌对的两家挨上会互打。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub faction: Option<Ref>,
+    /// 和小队敌对（挨上就打）；镇上的人这类不敌对的组是 `false`。
+    pub foe: bool,
+    /// 听见哪一格打起来了，正朝那里走。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heard: Option<SkirmishCell>,
     /// 被惊动了、正在追小队。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub roused: bool,
+    /// 被闪光弹晃住了，这一回合不动。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub stunned: bool,
     pub foes: Vec<refs::Ref>,
     /// 每个敌人的生命和攻击（和 `foes` 一一对应，按这一趟的强弱档算）。
     pub stats: Vec<SkirmishFoe>,
     /// 走向它：挨着它的那一格和要走几步（打掉了、没进门或走不到时没有）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approach: Option<SkirmishStep>,
+    /// 这个人的名字（镇上的人有自己的名字；别的组是第一个敌人的名字）。
+    pub name: String,
+    /// 身上的标签（职业、爱好、性格、阵营、这一趟得到的通缉、气头上）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<Ref>,
+    /// 他知道的镇上的事（见闻）：每条一句，写着是自己看见的还是从谁那里听说的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lore: Vec<String>,
+    /// 开的店（挨着能交易）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shop: Option<SkirmishShop>,
+    /// 小队挨着他、能说话或交易。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub beside: bool,
+    /// 能对他做的事，头一个是主要的：`shoot` 远程先打（敌对的、在小队射程里）、`trade` 交易（开店
+    /// 的）、`attack` 走过去打（敌对的）、`talk` 说话（别的人）；后面是其余能做的。打掉了的没有。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<&'static str>,
+    /// 这一组的远程打几格（没有远程是 0）：小队走进这么近、中间没墙挡就开打。
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub reach: i32,
+}
+
+/// 一家店：卖什么、收什么，各多少钱。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishShop {
+    pub sells: Vec<SkirmishWare>,
+    pub buys: Vec<SkirmishWare>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishWare {
+    pub item: String,
+    pub name: String,
+    pub price: Resources,
+    /// 现在做得成（买：家里的钱够；卖：战利品里有）。
+    pub ok: bool,
+}
+
+/// 镇上发生的一件事（人和人的互动、和小队说的话、交易），已经写成句子。
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishChat {
+    pub step: u32,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SkirmishFoe {
+    /// 现在的生命（和别家互打留下的伤扣掉以后；没了的是 0）。
     pub hp: i32,
+    pub max: i32,
     pub atk: i32,
 }
 
@@ -2372,16 +2546,27 @@ pub(crate) fn skirmish_view(
                 alive: sk.alive[k],
                 alert: grp.alert,
                 act: (grp.act != crate::data::skirmish::Act::Guard).then(|| grp.act.id()),
+                faction: grp.faction.map(|f| refs::tag(state, f)),
+                foe: crate::mech::skirmish::foe(map, sk, k),
+                mods: grp.mods.iter().map(|m| m.id()).collect(),
+                heard: sk.heard.get(k).copied().flatten().map(cell),
                 roused: crate::mech::skirmish::roused(sk, k),
+                stunned: crate::mech::skirmish::stunned(sk, k),
                 foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
                 stats: grp
                     .foes
                     .iter()
-                    .filter(|f| refs::of_def(f).is_some())
-                    .map(|f| {
+                    .enumerate()
+                    .filter(|(_, f)| refs::of_def(f).is_some())
+                    .map(|(i, f)| {
                         let u = crate::mech::skirmish::foe_spec(state, sk.site, f);
+                        let d = crate::mech::skirmish::foe_hurt(sk, k)
+                            .get(i)
+                            .copied()
+                            .unwrap_or(0);
                         SkirmishFoe {
-                            hp: u.max_hp,
+                            hp: if d < 0 { 0 } else { (u.max_hp - d).max(1) },
+                            max: u.max_hp,
                             atk: u.atk,
                         }
                     })
@@ -2391,6 +2576,45 @@ pub(crate) fn skirmish_view(
                     label: g.label(c),
                     steps: n,
                 }),
+                name: crate::mech::skirmish::group_name(map, k),
+                tags: crate::mech::skirmish::shown_tags(map, sk, k)
+                    .into_iter()
+                    .map(|t| refs::tag(state, t))
+                    .collect(),
+                lore: crate::mech::skirmish::lore_lines(map, sk, k),
+                shop: grp
+                    .shop
+                    .as_deref()
+                    .and_then(|s| crate::data::content().town.shops.iter().find(|x| x.id == s))
+                    .map(|s| {
+                        let ware = |w: &crate::data::skirmish::Ware, buy: bool| SkirmishWare {
+                            item: w.item.clone(),
+                            name: crate::data::Res::get(&w.item).name(),
+                            price: w.price.clone(),
+                            ok: if buy {
+                                crate::mech::ledger::covers(&state.cycle, &w.price)
+                            } else {
+                                sk.loot[crate::data::Res::get(&w.item)] > 0
+                            },
+                        };
+                        SkirmishShop {
+                            sells: s.sells.iter().map(|w| ware(w, true)).collect(),
+                            buys: s.buys.iter().map(|w| ware(w, false)).collect(),
+                        }
+                    }),
+                beside: crate::mech::skirmish::beside(map, sk, k),
+                acts: {
+                    let mut a = crate::mech::skirmish::acts(map, sk, k);
+                    if crate::mech::skirmish::can_shoot(state, map, sk, k) {
+                        a.insert(0, "shoot");
+                    }
+                    a
+                },
+                reach: if sk.alive[k] && crate::mech::skirmish::foe(map, sk, k) {
+                    crate::mech::skirmish::group_reach(state, map, sk, k)
+                } else {
+                    0
+                },
             })
         })
         .collect();
@@ -2421,9 +2645,59 @@ pub(crate) fn skirmish_view(
             })
         })
         .collect();
+    let c = crate::data::content();
+    let terrain: Vec<&'static str> = (0..g.tiles() as u16)
+        .map(|i| c.terrain(map.glyph(i)).map_or("", |t| t.id.as_str()))
+        .collect();
+    let terrains: Vec<SkirmishTerrain> = c
+        .terrains
+        .iter()
+        .filter(|t| terrain.contains(&t.id.as_str()))
+        .map(|t| SkirmishTerrain {
+            id: &t.id,
+            both: t
+                .both
+                .iter()
+                .map(|&(tag, n)| (refs::tag(state, tag), n))
+                .collect(),
+            own: t
+                .own
+                .iter()
+                .map(|&(tag, n)| (refs::tag(state, tag), n))
+                .collect(),
+            light: t.light,
+        })
+        .collect();
     Some(SkirmishView {
         w: g.w,
         h: g.h,
+        terrain: if terrains.is_empty() {
+            Vec::new()
+        } else {
+            terrain
+        },
+        terrains,
+        lit: {
+            let l = crate::mech::skirmish::light_mask(map, sk);
+            if l.iter().any(|&x| x) {
+                l
+            } else {
+                Vec::new()
+            }
+        },
+        brawls: sk
+            .brawls
+            .iter()
+            .map(|b| SkirmishBrawl {
+                step: b.step,
+                a: b.at,
+                b: b.with,
+                winner: b.winner,
+                label: crate::mech::skirmish::group_at(map, sk, b.winner as usize)
+                    .map(|c| g.label(c))
+                    .unwrap_or_default(),
+            })
+            .collect(),
         ground: (0..g.tiles() as u16)
             .map(|i| match map.ground(i) {
                 Ground::Floor => "floor",
@@ -2437,6 +2711,90 @@ pub(crate) fn skirmish_view(
         groups,
         party,
         potions: sk.potions,
+        kit: sk
+            .kit
+            .iter()
+            .filter_map(|(id, n)| {
+                let k = c.kit(id)?;
+                Some(SkirmishKit {
+                    id: id.clone(),
+                    n: *n,
+                    reach: k.reach,
+                    on_cell: k.effect.on_cell(),
+                    effect: k.effect.clone(),
+                })
+            })
+            .collect(),
+        loot: sk.loot.clone(),
+        marks: sk
+            .marks
+            .iter()
+            .filter(|m| crate::mech::skirmish::mark_on(sk, m))
+            .map(|m| SkirmishMark {
+                item: m.item.clone(),
+                cell: m.cell,
+                label: g.label(m.cell),
+                until: m.until,
+            })
+            .collect(),
+        shells: sk
+            .shells
+            .iter()
+            .zip(crate::mech::skirmish::furnished(map, sk))
+            .map(|(sh, furniture)| {
+                let cells = crate::mech::skirmish::shell_cells(map, sh);
+                SkirmishShell {
+                    id: sh.id.clone(),
+                    name: c
+                        .stronghold
+                        .shells
+                        .iter()
+                        .find(|d| d.id == sh.id)
+                        .map(|d| d.name.clone())
+                        .unwrap_or_default(),
+                    label: cells.first().map(|&x| g.label(x)).unwrap_or_default(),
+                    cells,
+                    furniture,
+                }
+            })
+            .collect(),
+        plans: if map.build {
+            c.stronghold
+                .shells
+                .iter()
+                .map(|d| SkirmishPlan {
+                    id: d.id.clone(),
+                    name: d.name.clone(),
+                    w: d.w,
+                    h: d.h,
+                    cost: d.cost.clone(),
+                    ok: crate::mech::ledger::covers(&state.cycle, &d.cost),
+                    yields: c
+                        .stronghold
+                        .yields
+                        .iter()
+                        .filter(|y| y.shell == d.id)
+                        .map(|y| (y.item.clone(), y.per_hour.clone()))
+                        .collect(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        },
+        yields: if map.build {
+            crate::mech::skirmish::keep_yield(map, sk)
+        } else {
+            Resources::default()
+        },
+        reach: crate::mech::skirmish::party_reach(state, sk),
+        chatter: sk
+            .chatter
+            .iter()
+            .map(|c| SkirmishChat {
+                step: c.step,
+                text: crate::mech::skirmish::chat_text(map, &sk.chatter, c),
+            })
+            .collect(),
         last_fight: sk.fights.last().map(|f| SkirmishFight {
             label: g.label(f.at),
             step: f.step,
@@ -2455,7 +2813,6 @@ fn mission_view(m: &crate::data::missions::MissionDef) -> MissionView {
         party_max: m.party_max,
         items_max: m.items_max,
         steps: m.steps,
-        secs: m.steps as i64 * crate::data::balance().small_map_step_secs,
         small_map: m.map.is_some(),
         reward: m.reward.clone(),
         // 救出来的人按进家当的职业亮出来（NPC 写的是 `recruit_as`）。
@@ -2480,9 +2837,16 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
             return None;
         };
         e.squad?;
+        let t = state.cycle.tile(tile);
+        let place = t.revisit;
+        let name = match sk.def() {
+            Some(m) if place => m.name.clone(),
+            _ => t!("sweep.name", tile = board::mention(tile)),
+        };
         Some(MissionOnView {
             id: String::new(),
-            name: t!("sweep.name", tile = board::mention(tile)),
+            name,
+            place,
             steps: e.steps,
             people: sk
                 .party
@@ -2501,6 +2865,7 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
         MissionOnView {
             id: m.id.clone(),
             name: m.name.clone(),
+            place: false,
             steps: e.steps,
             people: ops
                 .iter()
@@ -2517,10 +2882,20 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
         sweeps: crate::mech::missions::sweepable(state)
             .into_iter()
             .filter(|_| dispatch)
-            .map(|(tile, groups)| SweepView {
-                tile,
-                label: board::label(tile),
-                groups,
+            .map(|(tile, groups)| {
+                let t = state.cycle.tile(tile);
+                SweepView {
+                    tile,
+                    label: board::label(tile),
+                    groups,
+                    name: t
+                        .skirmish
+                        .as_deref()
+                        .and_then(|x| crate::data::content().skirmish(x))
+                        .map_or_else(String::new, |m| m.name.clone()),
+                    revisit: t.revisit,
+                    yields: crate::mech::missions::place_yield(state, tile),
+                }
             })
             .collect(),
         board: crate::mech::missions::board(state)
@@ -3969,6 +4344,8 @@ pub struct ContentView {
     pub rift_kinds: Vec<crate::data::RiftKindDef>,
     /// 街区色板：每色的 id、名字、色值（`#rrggbb`），街区的 `color` 是这里的编号。
     pub district_colors: Vec<crate::data::DistrictColorDef>,
+    /// 小地图道具（`kits.json`）：在家花什么做一件、投掷距离、怎么用。
+    pub kits: Vec<crate::data::skirmish::KitDef>,
 }
 
 pub fn content_view() -> ContentView {
@@ -3989,6 +4366,7 @@ pub fn content_view() -> ContentView {
         policies: c.policies.clone(),
         rift_kinds: c.rift_kinds.clone(),
         district_colors: c.district_colors.clone(),
+        kits: c.kits.clone(),
     }
 }
 

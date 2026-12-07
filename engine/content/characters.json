@@ -185,5 +185,10 @@
     ] },
   { "id": "hostage_medic", "labels": ["player"], "icon": "class-medic", "tags": ["living"], "row": "back", "recruit_as": "medic",
     "base": { "hp": 92, "atk": 17, "def": 6, "spd": 14, "ap": 1, "pp": 2 },
-    "skills": ["field_patch", "snap_shot", "emergency_aegis"] }
+    "skills": ["field_patch", "snap_shot", "emergency_aegis"] },
+  {"id": "town_merchant", "labels": ["town", "merchant"], "icon": "class-postman", "terrain": "town", "rings": [0, 0], "row": "back", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["static_bolt"]},
+  {"id": "town_watch", "labels": ["town", "watchman"], "icon": "class-vanguard", "terrain": "town", "rings": [0, 0], "row": "front", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["rift_lash"]},
+  {"id": "town_thief", "labels": ["town", "thief"], "icon": "class-mist", "terrain": "town", "rings": [0, 0], "row": "front", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["rift_lash"]},
+  {"id": "town_traveler", "labels": ["town", "traveler"], "icon": "class-fogman", "terrain": "town", "rings": [0, 0], "row": "back", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["static_bolt"]},
+  {"id": "town_resident", "labels": ["town", "resident"], "icon": "class-technician", "terrain": "town", "rings": [0, 0], "row": "back", "base": {"hp": 60, "atk": 8, "def": 2, "spd": 10, "ap": 1, "pp": 0}, "skills": ["static_bolt"]}
 ]

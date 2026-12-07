@@ -4,5 +4,14 @@
   { "id": "intel", "icon": "res-intel", "roles": ["research"] },
   { "id": "crystal", "icon": "res-crystal", "roles": ["rift"] },
   { "id": "medicine", "icon": "res-medicine", "roles": ["healing"], "aside": "medicine", "omit_zero": true },
-  { "id": "potion", "icon": "res-medicine", "roles": ["potion"], "aside": "medicine", "omit_zero": true }
+  { "id": "potion", "icon": "res-medicine", "roles": ["potion"], "aside": "medicine", "omit_zero": true },
+  { "id": "bandage", "icon": "item-bandage", "aside": "medicine", "omit_zero": true },
+  { "id": "flashbang", "icon": "item-flashbang", "aside": "medicine", "omit_zero": true },
+  { "id": "decoy", "icon": "item-decoy", "aside": "medicine", "omit_zero": true },
+  { "id": "mine", "icon": "item-mine", "aside": "medicine", "omit_zero": true },
+  { "id": "poison", "icon": "item-poison", "aside": "medicine", "omit_zero": true },
+  { "id": "barricade", "icon": "camp-barricade", "aside": "medicine", "omit_zero": true },
+  { "id": "campfire", "icon": "camp-fire", "aside": "medicine", "omit_zero": true },
+  { "id": "lookout", "icon": "camp-lookout", "aside": "medicine", "omit_zero": true },
+  { "id": "tent", "icon": "camp-tent", "aside": "medicine", "omit_zero": true }
 ]

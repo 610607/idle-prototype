@@ -66,9 +66,10 @@ fn the_tile_is_offered_and_entering_keeps_the_squad() {
         squad,
         tile,
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
-    assert_eq!(e.state.cycle.mode, MapMode::Stepping);
+    assert_eq!(e.state.cycle.mode, MapMode::Running);
     assert!(
         e.state.cycle.squad_fighters(squad).next().is_some(),
         "人留在小队里"
@@ -94,6 +95,7 @@ fn the_tile_is_offered_and_entering_keeps_the_squad() {
             squad,
             tile,
             potions: 0,
+            kit: vec![],
         })
         .is_err(),
         "一次一趟"
@@ -108,12 +110,13 @@ fn clearing_every_group_makes_the_tile_claimable_and_records_a_win() {
         squad,
         tile,
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     e.command(&Command::MissionFight).unwrap();
     assert!(e.state.cycle.errand.is_none(), "打完就回来，没有信箱");
     assert!(e.view().mailbox.is_empty());
-    assert_ne!(e.state.cycle.mode, MapMode::Stepping);
+    assert_eq!(e.state.cycle.mode, MapMode::Running);
     assert!(e.state.cycle.is_claimable(tile), "能占");
     assert!(!e.state.cycle.is_owned(tile), "不直接占");
     assert!(won(&e, tile), "条件式 won 读得到");
@@ -134,6 +137,7 @@ fn leaving_changes_nothing_on_the_tile() {
         squad,
         tile,
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
@@ -156,13 +160,15 @@ fn only_tiles_with_a_small_map_can_be_swept() {
             squad,
             tile,
             potions: 0,
+            kit: vec![],
         })
         .is_err());
     assert!(e
         .command(&Command::Sweep {
             squad: 999,
             tile,
-            potions: 0
+            potions: 0,
+            kit: vec![]
         })
         .is_err());
 }
@@ -192,7 +198,8 @@ fn potions_are_brewed_carried_drunk_and_brought_back() {
         e.command(&Command::Sweep {
             squad,
             tile,
-            potions: have as u32 + 1
+            potions: have as u32 + 1,
+            kit: vec![]
         })
         .is_err(),
         "带不了比库存多的"
@@ -201,6 +208,7 @@ fn potions_are_brewed_carried_drunk_and_brought_back() {
         squad,
         tile,
         potions: 2,
+        kit: vec![],
     })
     .unwrap();
     assert_eq!(potions(&mut e), have - 2);

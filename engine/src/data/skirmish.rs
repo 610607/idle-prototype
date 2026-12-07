@@ -1,13 +1,91 @@
 //! 小地图（#288）的定义：一格拉近以后的地形、入口和这一格的势力（`skirmish.json`）。
 //!
-//! 一张小地图是几行字：`.` 空地、`#` 墙、`E` 入口（只能在边上）。势力是几组敌人，每组站在一格
-//! 上，写着是哪些敌人（`foes`，敌人定义的 id）和警戒范围（`alert`，格数）。敌人只在这里定义
+//! 一张小地图是几行字：`.` 空地、`#` 墙、`E` 入口（只能在边上），别的字是地形（`terrains.json`
+//! 里登记的一个字，走得进，在那一格打起来双方开场挂标签，[`TerrainDef`]）。势力是几组敌人，每组
+//! 站在一格上，写着是哪些敌人（`foes`，敌人定义的 id）、警戒范围（`alert`，格数）和属于哪家
+//! （`faction`，不同家的组挨上会互打）。敌人只在这里定义
 //! 一份：大地图上的车轮战就是这些组按写的先后一波接一波（`mech::skirmish::gauntlet`）。
 //!
 //! 走和打由游戏层做（`mech/skirmish.rs`）；这里只有形状和自查。
 
+use crate::data::{Resources, Tag};
 use crate::kernel::geom::Grid;
 use serde::{Deserialize, Serialize};
+
+/// 一种地形（`terrains.json` 的一行，第三轮方案“地形标签和开场标签”）：地图里写一个字，走得进；
+/// 在这一格或挨着它的格子上开打时，双方开场挂 `both`，站在它上面的一方再挂 `own`。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TerrainDef {
+    pub id: String,
+    /// 地图里代表它的字（不能是 `.`、`#`、`E`）。
+    pub glyph: char,
+    /// 在这一格（或挨着它）开打时双方每人开场挂的标签。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub both: Vec<(Tag, i32)>,
+    /// 站在这一格上的一方每人开场挂的标签（掩体）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own: Vec<(Tag, i32)>,
+    /// 照亮离它不超过几格的格子（路灯；0 是不亮）。亮不挂标签，只管趋光、怕光的组怎么走。
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub light: i32,
+}
+
+/// 小地图里用的一种道具（`kits.json` 的一行，第三轮方案“多种道具”）：家里花 `cost` 做一件，存成
+/// 资源表里同名的那种资源；进门时挑进限格背包，在小地图里对人或对格子用（`use`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KitDef {
+    /// 资源表里的 id（做出来的道具就是这种资源）。
+    pub id: String,
+    pub cost: Resources,
+    /// 对格子用的道具能扔多远（离小队几格以内）。
+    #[serde(default)]
+    pub reach: i32,
+    #[serde(rename = "use")]
+    pub effect: KitUse,
+}
+
+/// 道具做什么。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum KitUse {
+    /// 给一个还站着的人回 `hp` 生命（回满为止，不花步数）。
+    Heal { hp: i32 },
+    /// 闪光：这一格 `reach` 格以内亮 `turns` 回合，在里面的组停一回合。
+    Flash { reach: i32, turns: u32 },
+    /// 诱饵：`turns` 回合里带“追猎”的组朝它走，不追小队。
+    Decoy { turns: u32 },
+    /// 雷：在它旁边开打时，那一方每人开场挂 `tags`（炸一次就没了）。
+    Mine { tags: Vec<(Tag, i32)> },
+    /// 这一格和旁边四格变成 `terrain` 地形 `turns` 回合（毒瓶：毒雾）。
+    Fog { terrain: String, turns: u32 },
+    /// 营地建筑：路障。这一格谁也走不过去（敌人和小队都绕开）。
+    Wall {},
+    /// 营地建筑：篝火。一直照亮 `reach` 格以内。
+    Fire { reach: i32 },
+    /// 营地建筑：瞭望台。敌人站在离它 `reach` 格以内开打时，敌方每人开场挂 `tags`。
+    Watch { reach: i32, tags: Vec<(Tag, i32)> },
+    /// 营地建筑：医疗帐篷。小队挨着它待机一回合，还站着的人各回 `hp` 生命。
+    Tent { hp: i32 },
+}
+
+impl KitUse {
+    /// 对格子用（不是对人）。
+    pub fn on_cell(&self) -> bool {
+        !matches!(self, KitUse::Heal { .. })
+    }
+
+    /// 营地建筑：放下以后一直在，占住那一格（放的时候那一格要空着）。
+    pub fn camp(&self) -> bool {
+        matches!(
+            self,
+            KitUse::Wall {} | KitUse::Fire { .. } | KitUse::Watch { .. } | KitUse::Tent { .. }
+        )
+    }
+}
+
+fn is_zero(n: &i32) -> bool {
+    *n == 0
+}
 
 /// 一格的地面。
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -33,6 +111,73 @@ pub struct GroupDef {
     /// 巡逻经过的点（起点 `at` 之后），走到最后一个再回 `at`。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub route: Vec<[i32; 2]>,
+    /// 属于哪家（`tags.json` 里阵营类的标签，#378）；不写的组不和别的组互打，见小队就打。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub faction: Option<super::Tag>,
+    /// 改走法的标签（怕光、快、慢），叠在 `act` 上。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mods: Vec<Mod>,
+    /// 小队打掉这一组掉的战利品（离开小地图时带回家）。别家打掉的不掉。
+    #[serde(default, skip_serializing_if = "super::Resources::is_zero")]
+    pub loot: super::Resources,
+    /// 这一组是镇上的哪个人（`locales` 的 `person.<who>.name`，载入时填进 `name`）。不写就用
+    /// 第一个敌人定义的名字。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub who: Option<String>,
+    #[serde(skip)]
+    pub name: String,
+    /// 这个人自己的角色标签（性格、爱好……），叠在定义的标签上。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<Tag>,
+    /// 朝哪些标签的人走（按先后，先找第一种；找不到再按行为标签走）：小偷找旅人，卫兵找通缉的人。
+    /// 带的标签含定义的、组上的和这一趟里得到的（通缉、气头上）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seek: Vec<Tag>,
+    /// 开的店（`town.json` 的 `shops`）：小队挨着他能交易。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shop: Option<String>,
+}
+
+/// 叠在行为标签上、改走法的标签（第三轮方案“行为标签”）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mod {
+    /// 怕光：不走进亮格；站在亮格上就先往暗处退一格。“怕光 + 追猎”会追你，但不追进灯下。
+    Lightfear,
+    /// 快：一回合动两次。
+    Fast,
+    /// 慢：隔一回合动一次。
+    Slow,
+    /// 性格·胆小：被发现后不追，往离你们远的方向跑；被堵住或挨上了照样打。
+    Coward,
+    /// 性格·好奇：没发现你们时，朝最近的地上的道具或建筑走过去看。
+    Curious,
+    /// 性格·跟随：没发现你们时，跟着最近的同阵营队伍走。
+    Follower,
+}
+
+impl Mod {
+    pub fn id(self) -> &'static str {
+        match self {
+            Mod::Lightfear => "lightfear",
+            Mod::Fast => "fast",
+            Mod::Slow => "slow",
+            Mod::Coward => "coward",
+            Mod::Curious => "curious",
+            Mod::Follower => "follower",
+        }
+    }
+}
+
+impl GroupDef {
+    pub fn has(&self, m: Mod) -> bool {
+        self.mods.contains(&m)
+    }
+
+    /// 和 `other` 是同一家的（都写了家、而且一样）。两家是敌是友看关系表（`mech::sides`）。
+    pub fn kin(&self, other: &GroupDef) -> bool {
+        self.faction.is_some() && self.faction == other.faction
+    }
 }
 
 /// 一组敌人在小队走的时候做什么（行为标签，第三轮方案 12-07）。小队每走一格（或等一回合）算
@@ -45,8 +190,17 @@ pub enum Act {
     Guard,
     /// 巡逻：沿 `route` 一格一格走，走到头再回起点；小队进了警戒范围就变成追猎。
     Patrol,
-    /// 追猎：小队进了警戒范围就一直追，每回合靠近一格。
+    /// 追猎：小队进了警戒范围就一直追，每回合靠近一格；附近打起来（声响）也会朝那一格走。
     Hunt,
+    /// 掠食：朝最近的别家的组走，挨上就打；小队进了警戒范围就改追小队。
+    Prey,
+    /// 趋光：朝最近的亮格走，站到亮处就不动；小队进了警戒范围就改追小队。
+    Lightseek,
+    /// 群聚：朝警戒范围里同一家的组走，挨上以后两组算一伙（打其中一组，另一组一起上）；小队进了
+    /// 警戒范围就改追小队。
+    Swarm,
+    /// 闲逛：每回合往旁边随便一格走一步（按步数和组号定，同一局重放一样）。镇上的人用。
+    Wander,
 }
 
 impl Act {
@@ -55,6 +209,10 @@ impl Act {
             Act::Guard => "guard",
             Act::Patrol => "patrol",
             Act::Hunt => "hunt",
+            Act::Prey => "prey",
+            Act::Lightseek => "lightseek",
+            Act::Swarm => "swarm",
+            Act::Wander => "wander",
         }
     }
 }
@@ -67,9 +225,54 @@ fn is_guard(a: &Act) -> bool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SkirmishDef {
     pub id: String,
+    /// 地名（`locales/<语言>/content.json` 的 `area.<id>.name`，载入时填）。
+    #[serde(skip)]
+    pub name: String,
     /// 一行一个字符串，从上到下。
     pub rows: Vec<String>,
     pub groups: Vec<GroupDef>,
+    /// 能反复进的地点（大地图格子的 `revisit`）里，打掉的组离开后每过这么多秒（墙钟）回来一组，
+    /// 回来的组数封顶在打掉的组数。0 是不回来。
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub respawn_secs: i64,
+    /// 能在这张图上盖房子（据点，`stronghold.json` 的建筑外壳）：外壳和摆在里面的营地道具离开后
+    /// 留着，按 `stronghold.json` 的 `yields` 给家的账本入账。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub build: bool,
+}
+
+/// 据点的规矩（`stronghold.json`，12-07 方向丙第 5、6 步）：能盖的建筑外壳，和家具（带进来的
+/// 营地道具）摆在哪种外壳里每小时给家的账本入账多少。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct StrongholdFile {
+    #[serde(default)]
+    pub shells: Vec<ShellDef>,
+    #[serde(default)]
+    pub yields: Vec<YieldDef>,
+}
+
+/// 一种建筑外壳：占 `w`×`h` 格（从左上角那一格数），盖一次花家里的 `cost`。名字在 `locales` 的
+/// `shell.<id>.name`。外壳里面照样能走，家具摆在外壳的格子上才算“屋里的”。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ShellDef {
+    pub id: String,
+    #[serde(skip)]
+    pub name: String,
+    pub w: i32,
+    pub h: i32,
+    pub cost: Resources,
+}
+
+/// 一件 `item`（营地道具，`kits.json`）摆在 `shell` 外壳里，每小时给家的账本入账 `per_hour`。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct YieldDef {
+    pub shell: String,
+    pub item: String,
+    pub per_hour: Resources,
+}
+
+fn is_zero_i64(x: &i64) -> bool {
+    *x == 0
 }
 
 impl SkirmishDef {
@@ -81,12 +284,17 @@ impl SkirmishDef {
     }
 
     pub fn ground(&self, i: u16) -> Ground {
-        let (x, y) = self.grid().xy(i);
-        match self.rows[y as usize].chars().nth(x as usize) {
-            Some('#') => Ground::Wall,
-            Some('E') => Ground::Entrance,
+        match self.glyph(i) {
+            '#' => Ground::Wall,
+            'E' => Ground::Entrance,
             _ => Ground::Floor,
         }
+    }
+
+    /// 第 `i` 格写的字（`.` 空地，别的见 [`ground`](Self::ground) 和地形）。
+    pub fn glyph(&self, i: u16) -> char {
+        let (x, y) = self.grid().xy(i);
+        self.rows[y as usize].chars().nth(x as usize).unwrap_or('.')
     }
 
     /// 入口，按格子下标。
@@ -104,8 +312,17 @@ impl SkirmishDef {
     }
 
     /// 自查：形状、入口在边上、组站在空地上且不重叠、敌人存在（`enemy` 回答 id 在不在）、
-    /// 每一组都能从某个入口走到它旁边（别的组和墙挡路）。
+    /// 每一组都能从某个入口走到它旁边（别的组和墙挡路）。地形字不查（[`check_with`](Self::check_with)）。
     pub fn check(&self, enemy: impl Fn(&str) -> bool) -> Vec<String> {
+        self.check_with(enemy, |_| true)
+    }
+
+    /// [`check`](Self::check)，再查地形字登记过（`terrain` 回答这个字是不是一种地形）。
+    pub fn check_with(
+        &self,
+        enemy: impl Fn(&str) -> bool,
+        terrain: impl Fn(char) -> bool,
+    ) -> Vec<String> {
         let ctx = format!("skirmish.json {}", self.id);
         let mut errs = Vec::new();
         let g = self.grid();
@@ -117,7 +334,7 @@ impl SkirmishDef {
             .rows
             .iter()
             .flat_map(|r| r.chars())
-            .find(|c| !matches!(c, '.' | '#' | 'E'))
+            .find(|&c| !matches!(c, '.' | '#' | 'E') && !terrain(c))
         {
             errs.push(format!("{ctx}: unknown ground {bad:?}"));
         }
@@ -183,4 +400,99 @@ impl SkirmishDef {
         }
         errs
     }
+}
+
+/// 小地图各组的行动优先表（`motives.json`）。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MotiveFile {
+    pub order: Vec<Motive>,
+}
+
+/// 小地图上一组人这一回合想做的事（`motives.json` 的优先表，按先后取第一件做得成的；每件只出现
+/// 一次）。行为标签（[`Act`]）是最后一件“照习惯走”。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Motive {
+    /// 怕光的站在亮处：往最近的暗格退。
+    Lightfear,
+    /// 守点的站着不动。
+    Guard,
+    /// 追猎的朝诱饵走。
+    Decoy,
+    /// 胆小的被惊动了：往离小队远的地方跑。
+    Coward,
+    /// 被惊动了：追小队。
+    Chase,
+    /// 听见附近打起来：朝那一格走。
+    Heard,
+    /// 好奇的去看道具和建筑，跟随的去挨着同阵营的。
+    Curious,
+    /// 去找带着要找的标签的人（`seek`）。
+    Seek,
+    /// 照行为标签走。
+    Habit,
+}
+
+impl Motive {
+    pub const ALL: [Motive; 9] = [
+        Motive::Lightfear,
+        Motive::Guard,
+        Motive::Decoy,
+        Motive::Coward,
+        Motive::Chase,
+        Motive::Heard,
+        Motive::Curious,
+        Motive::Seek,
+        Motive::Habit,
+    ];
+}
+
+/// 镇上的规矩（`town.json`）：人和人碰上会怎样、店里卖什么收什么。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TownFile {
+    #[serde(default)]
+    pub mingle: Vec<MingleDef>,
+    /// 看不出来的标签（通缉……）：别人要先听说过（见闻）才按它找人、按它互动。
+    #[serde(default)]
+    pub hidden: Vec<Tag>,
+    #[serde(default)]
+    pub shops: Vec<ShopDef>,
+}
+
+/// 两个不敌对的人挨上时的一种互动（按写的先后，一对人挑第一条对得上的；同一对、同一条一趟只发生
+/// 一次）：一边带 `a`、另一边带 `b`（标签含定义的、组上的和这一趟得到的）。文字在
+/// `locales` 的 `mingle.<id>.text`（`{a}`、`{b}` 是两个人）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MingleDef {
+    pub id: String,
+    pub a: Tag,
+    pub b: Tag,
+    /// 带 `a` 的那边得到的标签（这一趟里）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub a_gets: Vec<Tag>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub b_gets: Vec<Tag>,
+    /// 带 `b` 的那边去掉的标签（这一趟得到的才去得掉）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub b_loses: Vec<Tag>,
+    /// 带 `b` 的那边离开这张图（被押走）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub b_leaves: bool,
+}
+
+/// 一家店：卖什么（资源 id，一件的价钱）、收什么（一件给多少）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShopDef {
+    pub id: String,
+    #[serde(default)]
+    pub sells: Vec<Ware>,
+    #[serde(default)]
+    pub buys: Vec<Ware>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Ware {
+    /// 资源 id（血瓶、道具、材料都是资源）。
+    pub item: String,
+    pub price: Resources,
 }

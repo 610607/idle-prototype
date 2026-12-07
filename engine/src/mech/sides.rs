@@ -38,3 +38,13 @@ pub fn join(def: &str) -> Join {
 pub fn joins(def: &str, seen: &Seen) -> bool {
     sides::joins(join(def), seen)
 }
+
+/// 两个阵营标签之间的态度（没有写阵营的一方见谁都敌对）。
+pub fn between(a: Option<Tag>, b: Option<Tag>) -> Stance {
+    sides::stance(a.as_ref(), b.as_ref(), &content().relations)
+}
+
+/// 两个都写了阵营、而且敌对：小地图上两组挨上会互打（没写阵营的组不和别的组打）。
+pub fn feud(a: Option<Tag>, b: Option<Tag>) -> bool {
+    a.is_some() && b.is_some() && between(a, b) == Stance::Hostile
+}

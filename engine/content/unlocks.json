@@ -85,6 +85,9 @@
         "research_office": { "read": "research_draws", "at_least": 2 }
       }
     },
+    "world": {
+      "open": ["dispatch", "hire", "pause", "mailbox", "healing", "craft"]
+    },
     "hearth": {
       "open": ["dispatch", "claim", "hire", "pause", "mailbox"],
       "hide_tags": true,
