@@ -29,6 +29,7 @@ use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
 pub use crate::mech::state::{Brawl, Dropped, End, Fight, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
+use crate::rules::react;
 use crate::rules::space::{self, Graph};
 use crate::rules::walk::{self, Flow, Leap, Walker};
 use crate::t;
@@ -89,7 +90,7 @@ impl Skirmish {
                 .filter_map(|id| state.cycle.entities.get(*id))
                 .find_map(|e| crate::mech::sides::faction(e.def.as_str())),
             status: Vec::new(),
-            met: Vec::new(),
+            met: Default::default(),
             chatter: Vec::new(),
             shells: Vec::new(),
         }
@@ -955,20 +956,34 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                 continue;
             }
             let (tx, ty) = (tags_of(map, sk, x), tags_of(map, sk, y));
-            let hit = rules.iter().enumerate().find_map(|(r, m)| {
-                let pair = if tx.contains(&m.a) && ty.contains(&m.b) {
-                    (x, y)
-                } else if ty.contains(&m.a) && tx.contains(&m.b) {
-                    (y, x)
-                } else {
-                    return None;
-                };
-                let key = (pair.0 as u16, pair.1 as u16, r as u16);
-                (!sk.met.contains(&key)).then_some((r, pair))
-            });
+            // 这一对人碰上的第一条：行是 `town.json` 的互动表，碰面的那一边只有 `y`；哪边带 `a`
+            // 由标签定，同一对人同一条只发生一次。
+            let hit = {
+                let met = &sk.met;
+                let scene = react::scene(
+                    || rules.iter().enumerate(),
+                    |_, _| true,
+                    |_| std::iter::once(y),
+                    |(r, m), x, y| {
+                        let pair = if tx.contains(&m.a) && ty.contains(&m.b) {
+                            (x, y)
+                        } else if ty.contains(&m.a) && tx.contains(&m.b) {
+                            (y, x)
+                        } else {
+                            return None;
+                        };
+                        let key = (pair.0 as u16, pair.1 as u16);
+                        (met.count(key, r as u16, ()) == 0).then_some(pair)
+                    },
+                );
+                let first = react::read(&scene, x, react::Count::First)
+                    .next()
+                    .map(|h| (h.row.0, h.with));
+                first
+            };
             let Some((r, (a, b))) = hit else { continue };
             let m = &rules[r];
-            sk.met.push((a as u16, b as u16, r as u16));
+            sk.met.note((a as u16, b as u16), r as u16, ());
             for t in &m.a_gets {
                 if !sk.status[a].contains(t) {
                     sk.status[a].push(*t);

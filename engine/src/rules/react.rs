@@ -136,8 +136,10 @@ where
     }
 }
 
-/// 限次的账：谁、哪一行、记在哪一本上（游戏的：每回合的、每场的……）。
-#[derive(Clone, Debug)]
+/// 限次的账：谁、哪一行、记在哪一本上（游戏的：每回合的、每场的……）。存档里就是一列
+/// （谁、哪一行、哪一本）。
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
 pub struct Uses<W, R, B> {
     marks: Vec<(W, R, B)>,
 }
@@ -175,6 +177,13 @@ impl<W: Copy + Eq, R: Copy + Eq, B: Copy + Eq> Uses<W, R, B> {
     /// 全清。
     pub fn clear(&mut self) {
         self.marks.clear();
+    }
+}
+
+impl<W, R, B> Uses<W, R, B> {
+    /// 一笔都没记。
+    pub fn is_empty(&self) -> bool {
+        self.marks.is_empty()
     }
 }
 

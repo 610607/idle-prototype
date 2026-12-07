@@ -219,8 +219,10 @@ fn townsfolk_wander_and_meet_by_their_tags() {
     );
     // 同一对人、同一条互动一趟只发生一次。
     let mut seen = std::collections::BTreeSet::new();
-    for m in &sk.met {
-        assert!(seen.insert(*m), "{m:?} twice");
+    for c in &sk.chatter {
+        if let ChatKind::Mingle { rule, a, b } = c.what {
+            assert!(seen.insert((a, b, rule)), "{:?} twice", (a, b, rule));
+        }
     }
 }
 

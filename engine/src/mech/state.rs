@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 64;
+pub const SAVE_VERSION: u32 = 65;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1177,9 +1177,10 @@ pub struct Skirmish {
     /// 每组这一趟里得到的标签（通缉、气头上……），按 `groups` 的先后；空的时候都没有。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub status: Vec<Vec<crate::data::Tag>>,
-    /// 这一趟已经发生过的人和人的互动：（带 `a` 的组、带 `b` 的组、`town.json` 里第几条）。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub met: Vec<(u16, u16, u16)>,
+    /// 这一趟已经发生过的人和人的互动：（带 `a` 的组和带 `b` 的组、`town.json` 里第几条），
+    /// 每对人每条只发生一次（`rules::react` 的限次账，只有一本）。
+    #[serde(default, skip_serializing_if = "crate::rules::react::Uses::is_empty")]
+    pub met: crate::rules::react::Uses<(u16, u16), u16, ()>,
     /// 这一趟镇上发生的事，按先后（存 key 和组号，不存句子）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chatter: Vec<Chat>,
