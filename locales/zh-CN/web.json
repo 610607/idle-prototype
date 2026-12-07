@@ -1168,7 +1168,7 @@
   "shell.task.open": "目标、提示和下一个解锁",
   "shell.todo.on_map": "看格子上的事",
   "shell.todo.list": "要处理的事：{n} 件",
-  "errands.kit.head": "道具（背包 {n}/{cap} 格，血瓶和每种道具各占一格）",
+  "errands.kit.head": "道具（背包 {n}/{cap} 格，每种道具占一格）",
   "errands.kit.line": "{item} 携带 {n}（仓库 {have}）",
   "errands.kit.make": "制作",
   "errands.kit.made": "做好了一件{name}",
