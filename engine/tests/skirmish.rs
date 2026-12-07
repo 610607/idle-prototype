@@ -45,11 +45,13 @@ fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
     SkirmishDef {
         id: "row".into(),
         name: String::new(),
+        respawn_secs: 0,
         rows: vec![format!("E{}", ".".repeat(w - 1)), ".".repeat(w)],
         groups: waves
             .iter()
             .enumerate()
             .map(|(k, f)| GroupDef {
+                loot: Default::default(),
                 at: [k as i32 + 1, 0],
                 foes: f.clone(),
                 alert: k as i32 + 1,
@@ -115,6 +117,7 @@ fn walled() -> SkirmishDef {
     SkirmishDef {
         id: "walled".into(),
         name: String::new(),
+        respawn_secs: 0,
         rows: vec![
             ".....#...".into(),
             ".....#...".into(),
@@ -135,6 +138,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
     let mut m = walled();
     m.groups = vec![
         GroupDef {
+            loot: Default::default(),
             at: [2, 1],
             foes: foes[0].clone(),
             alert: 0,
@@ -144,6 +148,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             mods: vec![],
         },
         GroupDef {
+            loot: Default::default(),
             at: [7, 1],
             foes: foes[1 % foes.len()].clone(),
             alert: 0,
@@ -153,6 +158,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             mods: vec![],
         },
         GroupDef {
+            loot: Default::default(),
             at: [5, 5],
             foes: foes[0].clone(),
             alert: 5,
@@ -368,7 +374,8 @@ fn checks_catch_bad_maps() {
 fn the_small_maps_in_content_check_out() {
     let c = idle_engine::data::content();
     for m in &c.skirmishes {
-        assert!(m.check(|id| c.enemies.contains_key(id)).is_empty());
+        let errs = m.check(|id| c.enemies.contains_key(id));
+        assert!(errs.is_empty(), "{errs:?}");
     }
 }
 
@@ -441,6 +448,7 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
     let mut m = SkirmishDef {
         id: "moving".into(),
         name: String::new(),
+        respawn_secs: 0,
         rows: vec![
             "...........".into(),
             "...........".into(),
@@ -452,6 +460,7 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
         groups: vec![],
     };
     let grp = |at: [i32; 2], k: usize, alert: i32, act: Act, route: Vec<[i32; 2]>| GroupDef {
+        loot: Default::default(),
         at,
         foes: foes[k % foes.len()].clone(),
         alert,
@@ -578,6 +587,7 @@ fn terrain_puts_start_tags_on_who_stands_there() {
     let m = SkirmishDef {
         id: "ground".into(),
         name: String::new(),
+        respawn_secs: 0,
         rows: vec!["E~~^%.".into()],
         groups: vec![],
     };
@@ -633,6 +643,7 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
         let foes = foes_of(&s);
         let grp =
             |at: [i32; 2], k: usize, alert: i32, act: Act, faction: Option<Faction>| GroupDef {
+                loot: Default::default(),
                 at,
                 foes: foes[k % foes.len()].clone(),
                 alert,
@@ -644,6 +655,7 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
         let m = SkirmishDef {
             id: "brawl".into(),
             name: String::new(),
+            respawn_secs: 0,
             rows: vec![
                 "E.........".into(),
                 "..........".into(),
@@ -710,6 +722,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     let foes = foes_of(&s);
     let grp =
         |at: [i32; 2], act: Act, alert: i32, mods: Vec<Mod>, faction: Option<Faction>| GroupDef {
+            loot: Default::default(),
             at,
             foes: foes[0].clone(),
             alert,
@@ -731,6 +744,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     let m = SkirmishDef {
         id: "light".into(),
         name: String::new(),
+        respawn_secs: 0,
         rows: rows.clone(),
         groups: vec![grp([9, 5], Act::Lightseek, 0, vec![Mod::Slow], None)],
     };
@@ -757,6 +771,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     let m = SkirmishDef {
         id: "fear".into(),
         name: String::new(),
+        respawn_secs: 0,
         rows: rows.clone(),
         groups: vec![grp(
             [10, 4],
@@ -785,6 +800,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     let m = SkirmishDef {
         id: "swarm".into(),
         name: String::new(),
+        respawn_secs: 0,
         rows: rows.clone(),
         groups: vec![
             grp([6, 4], Act::Swarm, 4, vec![], Some(Faction::Nest)),

@@ -79,6 +79,7 @@ impl Skirmish {
             kit: Vec::new(),
             stun: Vec::new(),
             marks: Vec::new(),
+            loot: crate::data::Resources::default(),
         }
     }
 
@@ -450,6 +451,7 @@ impl Walk<'_> {
         };
         for &g in groups.iter().take(gone) {
             sk.alive[g as usize] = false;
+            sk.loot.add(&self.map.groups[g as usize].loot);
         }
         noise(self.map, sk, at, &groups);
         sk.fights.push(Fight {

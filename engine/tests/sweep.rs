@@ -69,7 +69,7 @@ fn the_tile_is_offered_and_entering_keeps_the_squad() {
         kit: vec![],
     })
     .unwrap();
-    assert_eq!(e.state.cycle.mode, MapMode::Stepping);
+    assert_eq!(e.state.cycle.mode, MapMode::Running);
     assert!(
         e.state.cycle.squad_fighters(squad).next().is_some(),
         "人留在小队里"
@@ -116,7 +116,7 @@ fn clearing_every_group_makes_the_tile_claimable_and_records_a_win() {
     e.command(&Command::MissionFight).unwrap();
     assert!(e.state.cycle.errand.is_none(), "打完就回来，没有信箱");
     assert!(e.view().mailbox.is_empty());
-    assert_ne!(e.state.cycle.mode, MapMode::Stepping);
+    assert_eq!(e.state.cycle.mode, MapMode::Running);
     assert!(e.state.cycle.is_claimable(tile), "能占");
     assert!(!e.state.cycle.is_owned(tile), "不直接占");
     assert!(won(&e, tile), "条件式 won 读得到");

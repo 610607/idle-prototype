@@ -19,6 +19,7 @@
 
 use crate::data::event::{Event, EventKind as Happened};
 use crate::data::missions::MissionDef;
+use crate::data::skirmish::SkirmishDef;
 use crate::data::{content, Resources};
 use crate::kernel::entity::EntityId;
 use crate::mech::battle;
@@ -150,7 +151,7 @@ pub fn start(
     Ok(())
 }
 
-/// 家地图上现在能进去清剿的格子和它们小地图上的组数：写了小地图、看得见、还没占、没打掉过；
+/// 家地图上现在能进去清剿的格子和它们小地图上（进去时会在）的组数：写了小地图、看得见、还没占、没打掉过；
 /// 能反复进的地点（`Tile::revisit`）只要看得见。
 pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
     if !state.cycle.is_home() {
@@ -162,7 +163,8 @@ pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
             let map = content().skirmish(t.skirmish.as_deref()?)?;
             let open = t.revealed()
                 && (t.revisit || (!state.cycle.is_owned(i) && !state.cycle.is_claimable(i)));
-            open.then_some((i, map.groups.len()))
+            let left = thawed(state, i, map).iter().filter(|a| **a).count();
+            open.then_some((i, left))
         })
         .collect()
 }
@@ -203,10 +205,38 @@ pub fn sweep(
         .party
         .clone();
     let mut sk = Skirmish::new(state, map, Site::Tile(tile), &party);
+    sk.alive = thawed(state, tile, map);
     sk.potions = potions;
     sk.kit = kit;
     state.cycle.errand.as_mut().expect("just entered").skirmish = Some(sk);
     Ok(())
+}
+
+/// 能反复进的地点上次离开时冻结下来的样子（`Tile::frozen`）：打掉的组还没了，只是离开后每过
+/// `respawn_secs`（图内时间，跟着墙钟走）按先后回来一组，最多回满。
+pub fn thawed(state: &GameState, tile: u16, map: &SkirmishDef) -> Vec<bool> {
+    let fresh = vec![true; map.groups.len()];
+    let Some(f) = state.cycle.tile(tile).frozen.as_ref() else {
+        return fresh;
+    };
+    if f.alive.len() != map.groups.len() {
+        return fresh;
+    }
+    let now = state.time - state.cycle.paused_secs;
+    let mut back = if map.respawn_secs > 0 {
+        ((now - f.at).max(0) / map.respawn_secs) as usize
+    } else {
+        0
+    };
+    let mut alive = f.alive.clone();
+    for a in alive.iter_mut().filter(|a| !**a) {
+        if back == 0 {
+            break;
+        }
+        *a = true;
+        back -= 1;
+    }
+    alive
 }
 
 /// 进门带的道具（`kits.json` 的 id 和件数）：合并同一种、去掉 0 件，查家里够不够、背包装不装得下
@@ -580,6 +610,7 @@ fn conclude(state: &mut GameState, won: bool) -> ActResult {
     let mut left = Resources::default();
     if let Some(sk) = state.cycle.errand.as_mut().and_then(|e| e.skirmish.take()) {
         left = kit_left(&sk);
+        left.add(&sk.loot);
         for (id, h) in &sk.hurt {
             let id = EntityId(*id);
             state.cycle.hurt_aside(holds, id, h.damage, h.down);
@@ -644,11 +675,19 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
     };
     let hp: std::collections::BTreeMap<u32, crate::mech::state::Hurt> =
         sk.hurt.iter().cloned().collect();
-    let left = kit_left(&sk);
+    let mut left = kit_left(&sk);
+    left.add(&sk.loot);
     if left != Resources::default() {
         crate::mech::ledger::credit(state, &left);
     }
     let again = matches!(sk.site, Site::Tile(t) if state.cycle.tile(t).revisit);
+    if let (true, Site::Tile(tile)) = (again, sk.site) {
+        let at = state.time - state.cycle.paused_secs;
+        state.cycle.tile_mut(tile).frozen = Some(crate::mech::state::Frozen {
+            alive: sk.alive.clone(),
+            at,
+        });
+    }
     if let (true, false, Site::Tile(tile)) = (won, again, sk.site) {
         let max = crate::data::balance().warden_max;
         let t = state.cycle.tile_mut(tile);

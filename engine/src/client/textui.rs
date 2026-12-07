@@ -5232,6 +5232,12 @@ fn party_text(o: &mut String, skv: &crate::client::view::SkirmishView) {
             .collect();
         line(o, t!("cli.board.skirmish_kit", list = list(&items)));
     }
+    if !skv.loot.is_zero() {
+        line(
+            o,
+            t!("cli.board.skirmish_loot", list = cost_text(&skv.loot)),
+        );
+    }
     if !skv.marks.is_empty() {
         let items: Vec<String> = skv
             .marks

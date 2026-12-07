@@ -629,6 +629,7 @@
   "cli.menu.mission_use_cell": "使用{name}（剩 {n}）：投向 {at}",
   "cli.cmd.make_kit": "在家制作道具：item 是道具 id，n 是件数，花费见 kits.json",
   "cli.cmd.mission_use": "小地图里使用一件背包里的道具：治疗类给 op（不写就给伤势最重的队员），不花回合；投掷类投向格子 cell（在投掷距离内），算一回合，敌人随后行动",
+  "cli.board.skirmish_loot": "战利品（离开时带回家）：{list}",
   "cli.board.skirmish_kit": "背包道具：{list}",
   "cli.board.skirmish_kit_item": "{name}×{n}（投掷距离 {reach} 格）",
   "cli.board.skirmish_marks": "  地上的道具：{list}",

@@ -117,6 +117,9 @@ pub struct GroupDef {
     /// 改走法的标签（怕光、快、慢），叠在 `act` 上。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<Mod>,
+    /// 小队打掉这一组掉的战利品（离开小地图时带回家）。别家打掉的不掉。
+    #[serde(default, skip_serializing_if = "super::Resources::is_zero")]
+    pub loot: super::Resources,
 }
 
 /// 叠在行为标签上、改走法的标签（第三轮方案“行为标签”）。
@@ -236,6 +239,14 @@ pub struct SkirmishDef {
     /// 一行一个字符串，从上到下。
     pub rows: Vec<String>,
     pub groups: Vec<GroupDef>,
+    /// 能反复进的地点（大地图格子的 `revisit`）里，打掉的组离开后每过这么多秒（墙钟）回来一组，
+    /// 回来的组数封顶在打掉的组数。0 是不回来。
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub respawn_secs: i64,
+}
+
+fn is_zero_i64(x: &i64) -> bool {
+    *x == 0
 }
 
 impl SkirmishDef {

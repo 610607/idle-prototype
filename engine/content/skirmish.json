@@ -165,5 +165,41 @@
       "...........E"
     ],
     "groups": []
+  },
+  {
+    "id": "dungeon",
+    "rows": [
+      "E....#..........#.......",
+      ".....#..######..#..####.",
+      "..*..#..#....#..#..#..#.",
+      ".....#..#....#.....#..#.",
+      "##.###..##.###..##.##.##",
+      "........................",
+      "####.#####.####.######..",
+      "#....#...#....#......#..",
+      "#....#...#.*..#...^^.#..",
+      "#....#...#....#...^^.#..",
+      "##.###...##.###..~~..#..",
+      ".........%%.....~~......",
+      "######.######.######.###",
+      "#....#.#....#.#....#.#..",
+      "#.*....#...........#....",
+      "#######.######.######..E"
+    ],
+    "respawn_secs": 1800,
+    "groups": [
+      {"at": [11, 2], "foes": ["grey_hound", "lamp_ghoul"], "alert": 2, "faction": "nest", "loot": {"scrap": 8}},
+      {"at": [21, 2], "foes": ["ink_etcher"], "alert": 3, "act": "prey", "faction": "gang", "mods": ["lightfear"], "loot": {"scrap": 6, "parts": 1}},
+      {"at": [2, 8], "foes": ["grey_hound"], "alert": 4, "act": "swarm", "faction": "nest", "loot": {"scrap": 4}},
+      {"at": [3, 9], "foes": ["lamp_ghoul"], "alert": 4, "act": "swarm", "faction": "nest", "loot": {"scrap": 4}},
+      {"at": [7, 8], "foes": ["rust_drone"], "alert": 2, "act": "patrol", "route": [[7, 11], [7, 7]], "faction": "gang", "loot": {"parts": 2}},
+      {"at": [12, 9], "foes": ["ink_etcher", "rust_drone"], "alert": 2, "faction": "gang", "loot": {"scrap": 10, "parts": 2}},
+      {"at": [16, 8], "foes": ["signal_ghost"], "alert": 3, "act": "hunt", "faction": "army", "loot": {"medicine": 4}},
+      {"at": [5, 5], "foes": ["grey_hound"], "alert": 3, "act": "patrol", "route": [[20, 5], [3, 5]], "faction": "army", "mods": ["fast"], "loot": {"scrap": 4}},
+      {"at": [3, 13], "foes": ["signal_ghost", "signal_ghost"], "alert": 2, "faction": "army", "loot": {"medicine": 6}},
+      {"at": [10, 13], "foes": ["lamp_ghoul"], "alert": 2, "act": "lightseek", "faction": "nest", "mods": ["slow"], "loot": {"scrap": 4}},
+      {"at": [16, 14], "foes": ["rust_drone"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["coward"], "loot": {"parts": 2}},
+      {"at": [17, 13], "foes": ["substation_beast"], "alert": 2, "faction": "army", "loot": {"scrap": 20, "parts": 4, "medicine": 6}}
+    ]
   }
 ]

@@ -684,6 +684,11 @@ export function SkirmishScreen() {
         <div className="pill grow stack sk-title" style={{ gap: 0, alignItems: 'flex-start', justifyContent: 'center' }}>
           <strong className="ellipsis">{on.name}</strong>
           <span className="small muted">{goalText(view, on, sk)}</span>
+          {sk.loot ? (
+            <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
+              {t('errands.sk.loot')} <Cost cost={sk.loot} />
+            </span>
+          ) : null}
         </div>
         <button className="pill" onClick={() => setLookingHome(true)}>
           {t('errands.map.home')}
@@ -771,8 +776,9 @@ function Forecast({ before, after }: { before: SkirmishView; after: SkirmishView
 }
 
 /** 顶上第二行：这一趟要做成什么（清掉几组、救出谁），还剩几组。 */
-function goalText(view: { missions?: { board: { id: string; rescue: { name: string }[] }[] } }, on: { id: string; sweep?: number }, sk: SkirmishView): string {
+function goalText(view: { missions?: { board: { id: string; rescue: { name: string }[] }[] } }, on: { id: string; sweep?: number; place?: boolean }, sk: SkirmishView): string {
   const left = sk.groups.filter((g) => g.alive).length;
+  if (on.place) return left ? t('errands.sk.place_left', { left }) : t('errands.sk.place_clear');
   const m = on.sweep === undefined ? view.missions?.board.find((x) => x.id === on.id) : undefined;
   const who = m?.rescue.map((r) => r.name).join(t('errands.sk.log.sep')) ?? '';
   return who ? t('errands.sk.goal_rescue', { n: sk.groups.length, left, who }) : t('errands.sk.goal', { n: sk.groups.length, left });

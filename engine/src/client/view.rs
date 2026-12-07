@@ -2312,6 +2312,9 @@ pub struct SkirmishView {
     /// 扔在地上还在起作用的道具（诱饵、雷、毒雾）。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<SkirmishMark>,
+    /// 这一趟打掉的组掉的战利品，离开时带回家。
+    #[serde(skip_serializing_if = "Resources::is_zero")]
+    pub loot: Resources,
     /// 上一仗：在哪一格、第几步、接上了几组、赢没赢。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_fight: Option<SkirmishFight>,
@@ -2595,6 +2598,7 @@ pub(crate) fn skirmish_view(
                 })
             })
             .collect(),
+        loot: sk.loot.clone(),
         marks: sk
             .marks
             .iter()

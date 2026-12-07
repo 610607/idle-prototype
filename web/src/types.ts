@@ -1666,6 +1666,8 @@ export interface SkirmishView {
   kit?: SkirmishKit[];
   /** 扔在地上还在起作用的道具（诱饵、地雷、毒雾），`until` 是到第几回合为止（没有是一直在）。 */
   marks?: { item: string; cell: number; label: string; until?: number }[];
+  /** 这一趟打掉的组掉的战利品，离开时带回家。 */
+  loot?: Resources;
   last_fight?: { label: string; step: number; groups: number; won: boolean };
 }
 

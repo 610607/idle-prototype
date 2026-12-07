@@ -233,7 +233,7 @@
     "legend": {
       "H": { "terrain": "hq", "revealed": true, "skirmish": "keep", "revisit": true },
       "T": { "terrain": "city", "district": 0, "level": 1, "warden": 0, "revealed": true, "skirmish": "town", "revisit": true },
-      "D": { "terrain": "city", "district": 0, "level": 1, "warden": 0, "danger_bp": 10000, "revealed": true, "skirmish": "field", "revisit": true },
+      "D": { "terrain": "city", "district": 0, "level": 1, "warden": 0, "danger_bp": 10000, "revealed": true, "skirmish": "dungeon", "revisit": true },
       "x": { "terrain": "barrier" }
     },
     "level": 1,

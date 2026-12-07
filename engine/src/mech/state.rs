@@ -165,6 +165,9 @@ pub struct Tile {
     /// 能反复进的地点（`maps.json` 的 `revisit`）：进出不限次数，打赢不变成能占的地。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub revisit: bool,
+    /// 上次离开时冻结下来的小地图（只有能反复进的地点有）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frozen: Option<Frozen>,
     /// Result of the last surge here (for the self-sufficiency check).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_surge: Option<bool>,
@@ -1162,6 +1165,17 @@ pub struct Skirmish {
     /// 扔在地上的道具（诱饵、雷、毒雾）：哪一种、哪一格、到第几步为止（0 是一直在，雷炸了才没）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Dropped>,
+    /// 这一趟打掉的组掉的战利品（`GroupDef::loot`），结束时带回家。
+    #[serde(default, skip_serializing_if = "crate::data::Resources::is_zero")]
+    pub loot: crate::data::Resources,
+}
+
+/// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在、
+/// 离开时的图内时刻。下次进来按它摆，打掉的组按 `respawn_secs` 回来。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Frozen {
+    pub alive: Vec<bool>,
+    pub at: i64,
 }
 
 /// 扔在小地图上的一件道具（`Skirmish::marks`）。
