@@ -70,7 +70,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 69;
+pub const SAVE_VERSION: u32 = 70;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1213,6 +1213,8 @@ pub struct Folk {
     pub faction: Col<Option<crate::data::Tag>>,
     /// 存续条件（衍生物、召唤物用；普通的人一直在）。
     pub lasts: Col<crate::rules::lasts::Lasts>,
+    /// 朝上还是盖着（伪装的人盖着，`rules::reveal`）。
+    pub face: Col<crate::rules::reveal::Face>,
 }
 
 impl Folk {
@@ -1230,6 +1232,7 @@ impl Folk {
         self.hurt.push(0);
         self.faction.push(faction);
         self.lasts.push(crate::rules::lasts::Lasts::Always);
+        self.face.push(crate::rules::reveal::Face::Up);
         self.band.push(band)
     }
 }

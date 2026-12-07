@@ -37,6 +37,7 @@ use crate::rules::actor::{self, Cast, Life};
 use crate::rules::agenda::Commit;
 use crate::rules::agenda::{self, Urgent};
 use crate::rules::react;
+use crate::rules::reveal::{self, Face};
 use crate::rules::space::floor::{Floor, Steps};
 use crate::rules::space::{self, sight};
 use crate::rules::walk::{self, Flow, Leap, Walker};
@@ -1114,10 +1115,37 @@ pub fn lore_lines(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<String> {
         .collect()
 }
 
-/// 第 `k` 组认不认得出第 `j` 组身上的 `tag`（`j` 的标签是 `tags`）：看得出来的标签带着就认得出；
-/// 看不出来的（`town.json` 的 `hidden`）还要听说过他是怎么得的。
+/// 第 `k` 组认不认得出第 `j` 组身上的 `tag`（`j` 的标签是 `tags`），按 `rules::reveal` 读：看得出来
+/// 的标签带着就认得出；看不出来的（`town.json` 的 `hidden`）还要听说过他是怎么得的。领头的人盖着
+/// （伪装）时只露盖面上的，现在的内容没有盖着的人。
 fn known_tag(sk: &Skirmish, k: usize, j: usize, tag: Tag, tags: &[Tag]) -> bool {
-    tags.contains(&tag) && (!content().town.hidden.contains(&tag) || heard_of(sk, k, j, tag))
+    let face = sk
+        .people(j)
+        .next()
+        .map_or(Face::Up, |p| sk.crew.folk.face.get(p));
+    tags.contains(&tag) && reveal::shows(tag, face, &Looker { sk, k, j })
+}
+
+/// 第 `k` 组看第 `j` 组。
+struct Looker<'a> {
+    sk: &'a Skirmish,
+    k: usize,
+    j: usize,
+}
+
+impl reveal::Sight<Tag> for Looker<'_> {
+    fn cover(&self, _tag: Tag) -> bool {
+        false
+    }
+    fn secret(&self, tag: Tag) -> bool {
+        content().town.hidden.contains(&tag)
+    }
+    fn knows_what(&self) -> bool {
+        self.k == self.j
+    }
+    fn knows_tag(&self, tag: Tag) -> bool {
+        heard_of(self.sk, self.k, self.j, tag)
+    }
 }
 
 /// 第 `k` 组知不知道第 `j` 组在镇上的哪件事里得了 `tag`（自己看见的、听人说的都算）。
