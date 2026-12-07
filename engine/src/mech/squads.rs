@@ -30,6 +30,12 @@ pub fn command(
         {
             return Some(Err(t!("err.sweep_squad_inside")));
         }
+        // 出击从总部出发：在世界地图上走开的小队（`mech::travel`）先走回来。
+        Command::Sortie { squad, .. } | Command::Assault { squad }
+            if !crate::mech::travel::at_home(state, *squad) =>
+        {
+            return Some(Err(t!("err.sortie_away")));
+        }
         _ => {}
     }
     Some(match cmd {

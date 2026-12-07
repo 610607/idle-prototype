@@ -52,6 +52,7 @@ fn beats_keep_their_order() {
             "publish",
             "specials",
             "depart",
+            "walk",
             "every",
             "unlocks",
             "script",

@@ -10,6 +10,7 @@ import { shows, SQUAD_HEX, useCtx } from './common';
 import { loopRoute, planFocus, planLocks } from './Plan';
 import type { Game } from '../engine/client';
 import { FightLayer, fightTiles } from './Fight';
+import { WalkLayer } from './Walk';
 import { fx, FxMapLayer } from './Fx';
 import { BoardFloats } from './Floats';
 import { RefChip, squadRef, TagChip, Term, useGlossary } from './Term';
@@ -774,6 +775,7 @@ export function Board() {
                 looked at: a fight's words must not hide under it) */}
             <MaskDefs />
             <FightLayer game={game} view={view} />
+            <WalkLayer game={game} view={view} />
           </svg>
           {/* clear lettering over the pixels: the plan's numbered stops, the enemies' tag plates,
               and zoomed-out tiles' most urgent matter icon (docs/design-v2-ui.md §十二.6) */}

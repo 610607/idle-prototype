@@ -583,6 +583,10 @@ export interface SquadView {
   queued?: number[];
   /** 收起的环线：依托的地告急，小队撤回待命。 */
   parked?: number[];
+  /** 世界地图上站的格（没走过是总部格，#447）。 */
+  at: number;
+  /** 在世界地图上走：还要走的路（第一格是现在站的）、走进下一格的时刻、每格几秒。 */
+  walk?: { path: number[]; next: number; step_secs: number };
   /** 在家等: why the squad stays at home with a route to walk (it sets out by itself after). */
   wait?: WaitView;
   /** 每小时净产出 of the standing route (its laps run ahead, medicine spent between laps taken off,
@@ -1631,6 +1635,7 @@ export type Command =
   | { cmd: 'mission_walk'; cell: number }
   | { cmd: 'mission_leave' }
   | { cmd: 'sweep'; squad: number; tile: number; potions?: number; kit?: [string, number][] }
+  | { cmd: 'travel'; squad: number; tile: number }
   | { cmd: 'brew'; n: number }
   | { cmd: 'mission_heal'; op?: number }
   | { cmd: 'mission_wait' }
@@ -1650,7 +1655,7 @@ export interface MissionsView {
   on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number; place?: boolean };
   /** 家地图上现在能进去清剿的格子（写了小地图、看得见、还没占）。 */
   /** `revisit`：能反复进的地点（据点、小镇、地下城），`name` 是它小地图的地名。 */
-  sweeps?: { tile: number; label: string; groups: number; name: string; revisit: boolean; yields?: Resources }[];
+  sweeps?: { tile: number; label: string; groups: number; name: string; revisit: boolean; level: number; yields?: Resources }[];
   /** 做成过的任务 id。 */
   done?: string[];
 }

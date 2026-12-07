@@ -3,7 +3,7 @@
   "hub_doctrine": "react",
   "fallback_class": "vanguard",
   "profile": "default",
-  "home_map": "hearth",
+  "home_map": "world",
   "hq_guard": "hq_guard",
   "militia_unit": "militia"
 }

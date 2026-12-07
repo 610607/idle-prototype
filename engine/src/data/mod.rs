@@ -1310,6 +1310,15 @@ pub struct Balance {
     pub potion_heal: i32,
     /// 网页和文字版进小地图时默认带几瓶（库存不够就带全部）。
     pub potion_carry: u32,
+    /// 世界地图上小队走一格花几秒（墙钟，`mech::travel`，#447）。
+    #[serde(default = "one_sec")]
+    pub world_step_secs: i64,
+    /// 世界地图上小队走进一格，亮开它周围几格。
+    #[serde(default)]
+    pub walk_reveal: i32,
+    /// 小队进一个地点的小地图时，大地图上亮开它周围几格（曼哈顿距离，世界地图 #447）。
+    #[serde(default)]
+    pub place_reveal: i32,
     /// 小地图的限格背包有几格（血瓶和每种道具各占一格，#288 第三轮）。
     #[serde(default)]
     pub bag_slots: u32,
@@ -1599,6 +1608,9 @@ impl OrgPerks {
     }
 }
 
+fn one_sec() -> i64 {
+    1
+}
 fn default_research_base() -> i64 {
     10
 }

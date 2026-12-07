@@ -52,6 +52,7 @@
   "event.clue": "{tile} 线索：情报 +{intel}",
   "event.claimable.rift": "{tile} 控制度满，可镇压",
   "event.claimable.city": "{tile} 控制度满，可占领",
+  "event.travel.arrived": "{squad}走到了 {tile}",
   "event.trip.planned": "{squad}在 {tile} 收队",
   "event.trip.emergency": "{squad}在 {tile} 紧急撤退，带回 {pct}%",
   "event.trip.wiped": "{squad}在 {tile} 全灭撤回，带回 {pct}%",

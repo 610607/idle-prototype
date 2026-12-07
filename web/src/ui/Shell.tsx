@@ -1206,12 +1206,24 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
         {t('shell.bar.claim_go')}
       </PrimaryKey>
     );
+  } else if (sweep && squad && !squad.running && (squad.walk || squad.at !== tile.i)) {
+    // 世界地图（#447）：小队要先走到这个地点上才能进去。
+    tileAction = true;
+    const dry = game.dryRun({ cmd: 'travel', squad: squad.id, tile: tile.i });
+    text = tn('shell.bar.travel', { squad: <RefChip r={squad.ref ?? squadRef(view, squad.id)} />, tile: tLink });
+    sub = !dry.ok && dry.error ? <ActionRefusal why={dry.error} /> : t('shell.bar.travel_place', { place: sweep.name, level: sweep.level });
+    tone = dry.ok ? 'good' : 'warn';
+    button = (
+      <PrimaryKey disabled={!dry.ok} onClick={() => run({ cmd: 'travel', squad: squad.id, tile: tile.i })}>
+        {t('shell.bar.travel_go')}
+      </PrimaryKey>
+    );
   } else if (sweep && squad && !squad.running) {
     // 这一格写了小地图（#288）：主操作是派一支在家的小队进去逐个击破。
     tileAction = true;
     const who = <RefChip r={squad.ref ?? squadRef(view, squad.id)} />;
     text = sweep.revisit ? tn('shell.bar.place', { squad: who, place: sweep.name, tile: tLink }) : tn('shell.bar.sweep', { squad: who, tile: tLink });
-    sub = view.missions?.on ? t('shell.bar.sweep_busy') : sweep.revisit ? t('tile.place.hint', { place: sweep.name, n: sweep.groups }) : t('tile.sweep.hint', { n: sweep.groups });
+    sub = view.missions?.on ? t('shell.bar.sweep_busy') : t(sweep.revisit ? 'tile.place.hint' : 'tile.sweep.hint', { place: sweep.name, level: sweep.level, n: sweep.groups });
     tone = view.missions?.on ? 'warn' : 'good';
     button = (
       <PrimaryKey disabled={!!view.missions?.on} onClick={() => {
@@ -1246,6 +1258,17 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
           {t('shell.bar.go')}
         </PrimaryKey>
       </>
+    );
+  } else if (squad && !squad.running && tile.terrain !== 'barrier' && tile.terrain !== 'hq' && !tile.owned && squad.at !== tile.i && game.dryRun({ cmd: 'travel', squad: squad.id, tile: tile.i }).ok) {
+    // 世界地图上随便一格（#447）：小队走过去，路上亮开周围。
+    tileAction = true;
+    text = tn('shell.bar.travel', { squad: <RefChip r={squad.ref ?? squadRef(view, squad.id)} />, tile: tLink });
+    sub = !tile.revealed ? t('shell.bar.travel_fog') : <TileTagsBrief tile={tile.i} />;
+    tone = 'good';
+    button = (
+      <PrimaryKey onClick={() => run({ cmd: 'travel', squad: squad.id, tile: tile.i })}>
+        {t('shell.bar.travel_go')}
+      </PrimaryKey>
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {
     tileAction = true;
