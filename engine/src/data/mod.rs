@@ -1913,7 +1913,7 @@ impl DefendRow {
         let g = self.give?;
         Some(Sentence {
             when: sentence::When::Enter,
-            conds: vec![],
+            conds: vec![].into(),
             who: match g.to {
                 DefendTo::Defenders => sentence::Who::Side,
                 DefendTo::Foes => sentence::Who::Foes,
@@ -1926,7 +1926,8 @@ impl DefendRow {
                 of: None,
                 per: sentence::Per::Once,
                 to: sentence::Rel::Main,
-            }],
+            }]
+            .into(),
             cost: Default::default(),
         })
     }

@@ -13,9 +13,10 @@
 //! 用到的部件：时钟（`kernel::clock`，[`Timeline`] 实现）、存档信封（`kernel::save`，往返）、
 //! 随机（`kernel::rng`，收成）、实体表和容器（`kernel::entity`，菜地是三个槽、院子是一袋；能不能
 //! 放走 `rules::place`）、事件总线（`rules::bus`：订阅表、按顺序分发、事件计数）、条件式
-//! （`data::grammar::cond` + `rules::cond`）、量、动词（`rules::verb`）、定时句式
+//! （`data::grammar::cond` + `rules::cond`）、句式的壳（`data::grammar::sentence`）、量、动词（`rules::verb`）、定时句式
 //! （`rules::sched`）。本地化层只在存档读不了时给报错的文字（`kernel::save` 用它）。
 
+use idle_engine::data::grammar::sentence::{Part, Sentence};
 use idle_engine::data::grammar::{
     Condition, Counted, Event, Footprint, Hears, Kind, Overlap, Reading, Touches, Verb, VerbSpec,
     Vocab,
@@ -175,7 +176,7 @@ impl Touches<Qty> for Step {
 
 impl Touches<Qty> for Rule {
     fn touches(&self, fp: &mut Footprint<Qty>) {
-        for q in self.cond.reads() {
+        for q in self.conds.reads() {
             fp.read(q);
         }
         for s in &self.then {
@@ -204,20 +205,10 @@ impl When {
 // ---------------------------------------------------------------------------
 // 内容
 
-/// 一条规则：什么时候、条件、做什么。
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Rule {
-    when: When,
-    #[serde(rename = "if", default = "always")]
-    cond: Condition<Farm>,
-    #[serde(rename = "do")]
-    then: Vec<Step>,
-}
+/// 一条规则：什么时候、条件、做什么（`data::grammar::sentence` 的壳，不用“对谁”和“代价”）。
+type Rule = Sentence<When, Condition<Farm>, (), Vec<Step>, ()>;
 
-fn always() -> Condition<Farm> {
-    Condition::Always
-}
+impl Part for When {}
 
 /// 一种东西：能不能种进地里（接口块），带着哪些规则。
 #[derive(Debug, Deserialize)]
@@ -275,8 +266,8 @@ fn parse(text: &str) -> Result<Content, String> {
     for d in &mut c.defs {
         d.subs = Subs::build(d.rules.iter().map(|r| r.when.hears()));
         for r in &d.rules {
-            errs.extend(r.cond.problems(()));
-            for k in r.cond.counts() {
+            errs.extend(r.conds.problems(()));
+            for k in r.conds.counts() {
                 c.counted[k.index()] = true;
             }
             for s in &r.then {
@@ -439,7 +430,7 @@ impl FarmState {
                     When::Every { every } => sched::due(every, ev.n),
                     When::On(_) => true,
                 };
-                on_time && cond::holds(&*self, &r.cond)
+                on_time && cond::holds(&*self, &r.conds)
             },
         )
         .map(|(u, r)| (crowd.who[u].0, r))
