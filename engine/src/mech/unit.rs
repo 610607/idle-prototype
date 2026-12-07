@@ -2,7 +2,8 @@
 //!
 //! - 有人物块的（队员）：人物块里的九项属性、特质、战术规则，加上槽里装着的东西（[`person`]）；
 //! - 其余的（敌人、民兵、总部守卫、守城建筑，以后随队的建筑）：只看定义的可出战块——排、基础
-//!   数值、默认指令、开场标签——数值按它站的场景过属性流水线（[`of_def`]）；上场还是支援由场景
+//!   数值、默认指令、开场标签——和角色块里写的固定属性、固定特质（#378），数值按它站的场景过属性
+//!   流水线（[`of_def`]）；上场还是支援由场景
 //!   说（`Scene::support`，拼战场的一方按它从哪个容器来定）。
 //!
 //! 站在哪（排、列、槽里带着谁）由 [`fielded`] 按实体所在的容器补上，带着的伤由 [`entering`]
@@ -125,6 +126,24 @@ fn auto_orders(skills: &[String]) -> Vec<Order> {
         .collect()
 }
 
+/// The fixed traits a character carries by its definition (#378), as (trait id, sentence), the
+/// stat-only ones left to the attribute pipeline: what a person carries by their persona instead.
+fn def_traits(
+    d: &EntityDef,
+) -> impl Iterator<Item = (Source, crate::data::sentence::Sentence)> + '_ {
+    let c = content();
+    d.character
+        .iter()
+        .flat_map(|ch| ch.traits.iter())
+        .filter_map(move |t| c.traits.get(t).map(|x| (t, x)))
+        .flat_map(|(t, x)| {
+            x.effects
+                .iter()
+                .filter(|e| !e.only_stats())
+                .map(move |e| (Source::from(t.as_str()), e.clone()))
+        })
+}
+
 /// A unit straight from a definition that can fight, with no person behind it: its fighter block
 /// (row, default orders, opening tags), its own sentences, its skills, and the numbers the
 /// attribute pipeline gives it where it stands (`stand.scene`, which also says whether it takes
@@ -159,6 +178,7 @@ pub fn of_def(id: &str, stand: Stand) -> UnitSpec {
         orders,
         effects: sources(d)
             .zip(d.effects.iter().cloned())
+            .chain(def_traits(d))
             .chain(
                 crate::mech::carry::passives_up(&probe.below)
                     .filter(|(_, e)| !e.only_stats())

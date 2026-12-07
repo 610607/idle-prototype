@@ -191,9 +191,9 @@ impl Scene<'_> {
 
 /// Stage 2: an operative's attributes turned into numbers. Which attributes feed HP, defence and
 /// speed is `stats.json` (`feeds`); each counts from 50, the sum is divided once.
-fn own_state(d: &EntityDef, p: &Persona) -> Mod {
+fn own_state(d: &EntityDef, stats: &[i32]) -> Mod {
     let b = balance();
-    let s = |k: Stat| p.stats[k.idx()];
+    let s = |k: Stat| stats[k.idx()];
     let fed = |role: StatRole| {
         Stat::feeding(role)
             .map(|k| s(k) - b.stat_pivot)
@@ -214,11 +214,9 @@ fn own_state(d: &EntityDef, p: &Persona) -> Mod {
 }
 
 /// Stage 3: traits, then grown traits.
-fn own_effects(p: &Persona) -> Vec<Mod> {
+fn own_effects<'a>(traits: impl Iterator<Item = &'a String>) -> Vec<Mod> {
     let c = content();
-    p.traits
-        .iter()
-        .chain(p.exp_traits.iter())
+    traits
         .filter_map(|t| c.traits.get(t))
         .flat_map(|t| t.effects.iter().filter_map(Mod::of_effect))
         .collect()
@@ -361,15 +359,24 @@ pub fn attrs_of(probe: &Probe, scene: &Scene) -> Attrs {
             None => Stat::flat(balance().plain_stat),
         },
     };
+    // A character with no persona but its own attributes or traits written in its definition
+    // (#378) goes through stages 2 and 3 with those; one with neither stays as plain as before.
+    let own = d.character.as_ref().filter(|c| !c.is_plain());
     if let Some(p) = probe.persona {
         // 2. Own state.
-        a.put(&own_state(d, p));
+        a.put(&own_state(d, &p.stats));
         // 3. Own effects.
-        a.all(own_effects(p));
+        a.all(own_effects(p.traits.iter().chain(p.exp_traits.iter())));
+    } else if let Some(ch) = own {
+        for (k, n) in &ch.stats {
+            a.stats[k.idx()] = *n;
+        }
+        a.put(&own_state(d, &a.stats.clone()));
+        a.all(own_effects(ch.traits.iter()));
     }
     // 4. Fitted items.
     a.all(fitted(&probe.below));
-    if probe.persona.is_some() {
+    if probe.persona.is_some() || own.is_some() {
         a.put(&Mod::Floor);
     }
     // 5. Scene.

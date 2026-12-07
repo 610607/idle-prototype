@@ -651,6 +651,14 @@ pub struct CharDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backing: Option<defs::Backing>,
 
+    /// 固定的九项属性（按属性 id 写，没写的项是平均值）；整个不写就是平均值。招募来的人的属性
+    /// 是掷出来的（`bias`），不读这里。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stats: BTreeMap<Stat, i32>,
+    /// 固定特质：招募来的人带进人物块，其余的角色按定义带着（[`defs::CharBlock`]）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixed_traits: Vec<String>,
+
     // 招募规则（队员）
     /// 阵营（`city`、`special`……）；有它才是能当队员的职业。
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -660,8 +668,6 @@ pub struct CharDef {
     pub bias: BTreeMap<Stat, i32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trait_pool: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub fixed_traits: Vec<String>,
 
     // 出现规则（敌人）
     /// 刷在哪种地形上；有它才是会在大地图上刷出来的敌人。
@@ -3138,7 +3144,12 @@ pub fn validate() -> Vec<String> {
             }
         }
     };
-    for cl in c.classes.values() {
+    for cl in c
+        .classes
+        .values()
+        .chain(c.enemies.values())
+        .chain(c.defenders.values())
+    {
         for t in cl.trait_pool.iter().chain(cl.fixed_traits.iter()) {
             trait_ok(t, &cl.id, &mut errs);
         }
@@ -3639,10 +3650,10 @@ mod tests {
                 }
             }
         }
-        // Operatives have one gear slot; a building has what its content declares; nothing else
-        // has any.
+        // Every character (operatives, enemies, defenders: #378) has one gear slot; a building
+        // has what its content declares; nothing else has any.
         for d in c.defs.values() {
-            let gear = if d.has_tag(defs::cat::OPERATIVE) {
+            let gear = if d.character.is_some() {
                 1
             } else {
                 c.facility(&d.id)

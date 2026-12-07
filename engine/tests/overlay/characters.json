@@ -1,0 +1,101 @@
+{
+  "classes": [
+    {
+      "id": "plain_npc",
+      "icon": "class-vanguard",
+      "side": "city",
+      "row": "front",
+      "base": {
+        "hp": 100,
+        "atk": 10,
+        "def": 5,
+        "spd": 10,
+        "ap": 1,
+        "pp": 2
+      },
+      "atk_stat": "str",
+      "skills": [
+        "baton_strike"
+      ],
+      "gambits": [
+        {
+          "if": {
+            "t": "always"
+          },
+          "do": {
+            "t": "skill",
+            "skill": "baton_strike"
+          },
+          "target": "front_lowest"
+        }
+      ]
+    },
+    {
+      "id": "veteran_npc",
+      "icon": "class-vanguard",
+      "side": "city",
+      "row": "front",
+      "base": {
+        "hp": 100,
+        "atk": 10,
+        "def": 5,
+        "spd": 10,
+        "ap": 1,
+        "pp": 2
+      },
+      "atk_stat": "str",
+      "skills": [
+        "baton_strike"
+      ],
+      "gambits": [
+        {
+          "if": {
+            "t": "always"
+          },
+          "do": {
+            "t": "skill",
+            "skill": "baton_strike"
+          },
+          "target": "front_lowest"
+        }
+      ],
+      "fixed_traits": [
+        "riot_veteran",
+        "decoy"
+      ]
+    },
+    {
+      "id": "strong_npc",
+      "icon": "class-vanguard",
+      "side": "city",
+      "row": "front",
+      "base": {
+        "hp": 100,
+        "atk": 10,
+        "def": 5,
+        "spd": 10,
+        "ap": 1,
+        "pp": 2
+      },
+      "atk_stat": "str",
+      "skills": [
+        "baton_strike"
+      ],
+      "gambits": [
+        {
+          "if": {
+            "t": "always"
+          },
+          "do": {
+            "t": "skill",
+            "skill": "baton_strike"
+          },
+          "target": "front_lowest"
+        }
+      ],
+      "stats": {
+        "str": 90
+      }
+    }
+  ]
+}

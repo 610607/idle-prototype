@@ -191,6 +191,25 @@ fn skill_slots(ids: &[String], reactive: &dyn Fn(&str) -> bool) -> Vec<SlotDef> 
     out
 }
 
+/// 角色块（#378）：队员、NPC、敌人、守军都有。没有人物块（招募来的人才有，属性是掷出来的）
+/// 的角色，属性和特质就按这里写的算（`mech::attrs` 第 2、3 步）；有人物块的读人物块。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CharBlock {
+    /// 固定的九项属性（按属性写，没写的项是平均值）；整个不写就不算第 2 步。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stats: BTreeMap<super::Stat, i32>,
+    /// 固定特质。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub traits: Vec<String>,
+}
+
+impl CharBlock {
+    /// 有没有自己的属性或特质（没有的话管线和以前一样只看定义的基础数值）。
+    pub fn is_plain(&self) -> bool {
+        self.stats.is_empty() && self.traits.is_empty()
+    }
+}
+
 /// 可行进。还没有读者。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Mover {}
@@ -216,6 +235,8 @@ pub struct EntityDef {
     pub origins: Vec<Tag>,
     pub placeable: Option<Placeable>,
     pub fighter: Option<FighterDef>,
+    /// 角色块：职业、敌人、守军（以后的 NPC）都有。
+    pub character: Option<CharBlock>,
     pub mover: Option<Mover>,
     pub passable: Option<Passable>,
     pub fitting: Option<Fitting>,
@@ -415,6 +436,7 @@ impl EntityDef {
             origins: vec![],
             placeable: None,
             fighter: None,
+            character: None,
             mover: None,
             passable: None,
             fitting: None,
@@ -449,6 +471,7 @@ impl EntityDef {
         self.slots.extend(rest);
         self.gives.extend(other.gives);
         self.fighter = self.fighter.take().or(other.fighter);
+        self.character = self.character.take().or(other.character);
         self.mover = self.mover.take().or(other.mover);
         self.passable = self.passable.take().or(other.passable);
         self.fitting = self.fitting.take().or(other.fitting);
@@ -573,10 +596,13 @@ pub fn of_char(c: &super::CharDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef
             rules: c.kin_effects.len(),
         }),
     });
+    d.character = Some(CharBlock {
+        stats: c.stats.clone(),
+        traits: c.fixed_traits.clone(),
+    });
     d.slots = skill_slots(&c.skills, reactive);
-    if !c.side.is_empty() {
-        d.slots.push(SlotDef::gear(1));
-    }
+    // 人人一个装备槽（#378 放开给所有角色）。
+    d.slots.push(SlotDef::gear(1));
     d.fitting = c.fitting.clone();
     d.effects = c.rules().map(|(_, s)| s.clone()).collect();
     d
