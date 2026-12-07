@@ -8,6 +8,7 @@
 //! 只看玩法状态（血、护盾、反应点、防御、标签和反应牌、吸收存下的层数、行动次序、镇守度、
 //! 站位）；战报和统计（造成的伤害、挂过几层……）不算量。关着时只多一次线程局部的读。
 
+use super::Num;
 use super::{Battle, Mode, Then};
 use crate::data::condition::Qty;
 use crate::data::footprint::Field;
@@ -42,11 +43,11 @@ fn state(b: &Battle) -> State {
             .units
             .iter()
             .map(|u| UnitState {
-                hp: u.hp,
+                hp: u.n[Num::Hp],
                 alive: u.alive,
-                shield: u.shield,
+                shield: u.n[Num::Shield],
                 pp: u.pp.now,
-                def: u.def,
+                def: u.n[Num::Def],
                 turn: (u.ap.now, u.skip, u.resonance_used),
                 tags: u.tags.as_slice().to_vec(),
                 cards: u.card_until.as_slice().to_vec(),

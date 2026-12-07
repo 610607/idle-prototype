@@ -14,6 +14,7 @@
 //! 有几处不是“一条一条做”，而是发事件的地方把几条合成一次（再生、消耗回血、消耗爆裂；伤害
 //! 修正和开关是常驻的）：那是游戏的合成规则，读法见 `Battle::gather`。
 
+use super::Num;
 use super::*;
 use crate::data::condition::Qty;
 use crate::data::verb::VERBS;
@@ -334,9 +335,9 @@ fn name_or_self(b: &Battle, w: usize, me: usize) -> String {
 /// 按比例算的量：`of` 的万分比 `bp`，算 `k` 次（先乘后除，只取一次整）。
 fn share(b: &Battle, cx: &Cx, of: Of, bp: i32, to: usize, k: i64) -> i64 {
     let base = match of {
-        Of::MaxHp => b.units[to].max_hp as i64,
-        Of::Def => b.units[to].def as i64,
-        Of::Atk => b.units[cx.actor].atk as i64,
+        Of::MaxHp => b.units[to].n[Num::MaxHp] as i64,
+        Of::Def => b.units[to].n[Num::Def] as i64,
+        Of::Atk => b.units[cx.actor].n[Num::Atk] as i64,
         Of::Event => cx.n as i64,
     };
     base * bp as i64 * k / 10_000
@@ -426,9 +427,10 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
         // Paying with blood: straight off the HP, past any shield, never below 1.
         Qty::Hp if cx.mode.reaches(*to, HP_TO) => {
             let a = b.one(cx, *to);
-            let k = (b.units[a].max_hp as i64 * bp.abs() as i64 / 10_000).max(1) as i32;
+            let k = (b.units[a].n[Num::MaxHp] as i64 * bp.abs() as i64 / 10_000).max(1) as i32;
             let k = if *bp < 0 || *n < 0 { -k } else { k };
-            b.units[a].hp = (b.units[a].hp + k).clamp(1, b.units[a].max_hp.max(1));
+            b.units[a].n[Num::Hp] =
+                (b.units[a].n[Num::Hp] + k).clamp(1, b.units[a].n[Num::MaxHp].max(1));
             if k < 0 {
                 cx.extra.push(t!("battle.extra.self_damage", n = -k));
             }
@@ -436,7 +438,7 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
         // 削防: the defence drops for the rest of the fight, never below zero.
         Qty::Def if cx.mode.reaches(*to, DEF_TO) => {
             let t = b.one(cx, *to);
-            let before = b.units[t].def;
+            let before = b.units[t].n[Num::Def];
             let k = share(
                 b,
                 cx,
@@ -445,11 +447,11 @@ fn add(b: &mut Battle, cx: &mut Cx, o: &Then) {
                 t,
                 times(b, cx, *per),
             ) as i32;
-            b.units[t].def = (before + k).max(0);
+            b.units[t].n[Num::Def] = (before + k).max(0);
             cx.bits.push(t!(
                 "battle.tag_reaction.def",
                 name = b.units[t].said(),
-                n = b.units[t].def - before
+                n = b.units[t].n[Num::Def] - before
             ));
         }
         // Wardenship under a defence: so much per stack the event counts.
@@ -558,8 +560,8 @@ fn set(b: &mut Battle, cx: &mut Cx, o: &Then) {
         if !b.units[t].alive || want <= 0 {
             return;
         }
-        let before = b.units[t].shield;
-        b.units[t].shield = 0;
+        let before = b.units[t].n[Num::Shield];
+        b.units[t].n[Num::Shield] = 0;
         let s = b.give_shield(cx.actor, t, want);
         if cx.mode == Mode::Rule && s != before {
             cx.bits.push(t!("battle.rule.shield_set", n = s));
@@ -662,7 +664,7 @@ fn hurt(b: &mut Battle, cx: &mut Cx, o: &Then) {
             if !b.units[a].alive {
                 return;
             }
-            b.units[a].hp -= back;
+            b.units[a].n[Num::Hp] -= back;
             b.units[a].taken += back;
             b.units[d].dealt += back;
             let src = cx.src();
@@ -1241,7 +1243,7 @@ mod tests {
         }
         b.spawn(&input.waves[0][0], Side::Enemy);
         let (a, bk, c, d) = (0, 1, 2, 3);
-        b.units[bk].hp = 1;
+        b.units[bk].n[Num::Hp] = 1;
         let shock = Tag::named("shock").unwrap();
         b.add_tag(c, shock, 1, None, 0, false);
         let ev = Ev::of(Event::new(EventKind::AllyHit).on(c));
