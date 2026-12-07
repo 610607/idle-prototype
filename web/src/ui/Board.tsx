@@ -810,6 +810,19 @@ export function Board() {
                   );
                 })
               : null}
+            {/* 世界地图上的地点（#447）：名字和等级写在格子下面，一眼分得清小镇、地下城和野外 */}
+            {!plan && !placing
+              ? (view.missions?.sweeps ?? []).map((sw) => {
+                  const x = tiles[sw.tile];
+                  if (!x) return null;
+                  const [cx, cy] = seat(x);
+                  return (
+                    <span key={'n' + sw.tile} className="place-name" style={screen(cx, cy + 14)}>
+                      {x.terrain === 'hq' ? sw.name : t('board.place_name', { name: sw.name, level: sw.level })}
+                    </span>
+                  );
+                })
+              : null}
             {plates.map((x) => {
               const tags = foeTags(x.i);
               if (!tags.length) return null;

@@ -678,6 +678,8 @@
   "tile.sweep.nobody": "没有在家待命的小队",
   "shell.bar.place": "{squad}去{place} {tile}",
   "shell.bar.travel": "{squad}走到 {tile}",
+  "shell.bar.walking": "还要走 {n} 格",
+  "board.place_name": "{name} {level}级",
   "shell.bar.travel_go": "走过去",
   "shell.bar.travel_place": "{place}，{level} 级。走到那里再进去。",
   "shell.bar.travel_fog": "没去过的地方，走过去会亮开周围。",

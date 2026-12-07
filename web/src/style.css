@@ -2052,6 +2052,11 @@ button.niche-name { padding: 0; background: none; border: 0; color: var(--ink); 
 .foe-plate { transform: translateX(-50%); display: flex; gap: 2px; pointer-events: auto; white-space: nowrap; }
 .foe-plate .chip.tag:not(.compact):not(.dot) { --chip-size: var(--chip-compact-height); padding-right: 5px; box-shadow: 2px 2px 0 var(--map-bg); }
 .foe-plate.dots { gap: 2px; pointer-events: auto; }
+/* 世界地图上地点的名字（#447） */
+.place-name {
+  transform: translateX(-50%); white-space: nowrap; pointer-events: none; padding: 0 4px; font-size: 11px; line-height: 16px;
+  background: var(--map-token); color: #ede3cc; border: 1px solid var(--map-chunk); box-shadow: 1px 1px 0 var(--hard);
+}
 /* an enemy hit, or held white while a reaction goes off on it */
 .fx-lit { filter: brightness(3) saturate(0); }
 

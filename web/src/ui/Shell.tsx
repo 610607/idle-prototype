@@ -1211,7 +1211,8 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     tileAction = true;
     const dry = game.dryRun({ cmd: 'travel', squad: squad.id, tile: tile.i });
     text = tn('shell.bar.travel', { squad: <RefChip r={squad.ref ?? squadRef(view, squad.id)} />, tile: tLink });
-    sub = !dry.ok && dry.error ? <ActionRefusal why={dry.error} /> : t('shell.bar.travel_place', { place: sweep.name, level: sweep.level });
+    const walking = squad.walk && squad.walk.path[squad.walk.path.length - 1] === tile.i ? squad.walk.path.length - 1 : 0;
+    sub = !dry.ok && dry.error ? <ActionRefusal why={dry.error} /> : walking ? t('shell.bar.walking', { n: walking }) : t('shell.bar.travel_place', { place: sweep.name, level: sweep.level });
     tone = dry.ok ? 'good' : 'warn';
     button = (
       <PrimaryKey disabled={!dry.ok} onClick={() => run({ cmd: 'travel', squad: squad.id, tile: tile.i })}>
