@@ -111,7 +111,7 @@
   "event.hint.home.tide_held": "守住了第一次{word.surge.name|glossary.word.surge.name}。北边出现了玻璃源。{facility.workshop.name}可以造{equip.carriage.name}了，装到{facility.watchtower.name}上就能编进小队。",
   "event.hint.home.marching": "瞭望点编进了小队，每场战斗开始时对全体敌人施加{tag.mark.name}。往北打。",
   "event.hint.home.glass_met": "{kin.glass.name}进入战斗时获得{tag.shield.name}。",
-  "event.hint.home.heart_stop": "甲队打不过{enemy.refraction_heart.name}：它每回合重新获得{tag.shield.name}，护盾破碎时获得{tag.shock.name}。可以研究{doctrine.overclock.name}，或在{facility.workshop.name}造一件{equip.shield_breaker.name}。",
+  "event.hint.home.heart_stop": "甲队打不过{enemy.refraction_heart.name}：它每回合重新获得{tag.shield.name}，破碎时获得{tag.shock.name}。可以研究{doctrine.overclock.name}，或在{facility.workshop.name}造一件{equip.shield_breaker.name}。",
   "event.hint.home.heart_tool": "让带{equip.shield_breaker.name}的人最先行动。",
   "event.hint.home.rift_gate": "裂隙口打下了。任务板已开放，第一个任务是营救。",
   "event.hint.home.departed": "出门的人不参与守城。",
