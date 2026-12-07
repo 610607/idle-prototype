@@ -2437,6 +2437,8 @@ pub struct SkirmishGroupView {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub stunned: bool,
     pub foes: Vec<refs::Ref>,
+    /// 组里每个人的角色定义 id（人物页按它开，#378）；`foes` 只收有词条的，这里一个不漏。
+    pub defs: Vec<String>,
     /// 每个敌人的生命和攻击（和 `foes` 一一对应，按这一趟的强弱档算）。
     pub stats: Vec<SkirmishFoe>,
     /// 走向它：挨着它的那一格和要走几步（打掉了、没进门或走不到时没有）。
@@ -2553,6 +2555,7 @@ pub(crate) fn skirmish_view(
                 roused: crate::mech::skirmish::roused(sk, k),
                 stunned: crate::mech::skirmish::stunned(sk, k),
                 foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
+                defs: grp.foes.clone(),
                 stats: grp
                     .foes
                     .iter()

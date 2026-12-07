@@ -1691,6 +1691,8 @@ export interface SkirmishView {
     /** 被闪光弹晃住了，这一回合不动。 */
     stunned?: boolean;
     foes: Ref[];
+    /** 组里每个人的角色定义 id（人物页按它开）；`foes` 只收有词条的，这里一个不漏。 */
+    defs: string[];
     /** 每个敌人现在的生命、满生命和攻击（和 `foes` 一一对应；和别家互打留下的伤已扣掉，没了的是 0）。 */
     stats?: { hp: number; max: number; atk: number }[];
     approach?: { cell: number; label: string; steps: number };
