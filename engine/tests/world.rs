@@ -453,3 +453,33 @@ fn the_party_hears_town_news_by_talking() {
     let party = idle_engine::kernel::cols::Row(map.groups.len() as u32);
     assert!(!sk.crew.cast.lore.of(party).is_empty());
 }
+
+#[test]
+fn town_folk_who_did_not_change_need_not_meet_again() {
+    // 人和人互动只看至少一边变了的那几对（`Crew::stir`）。每一步都当全变了再走一遍，镇上发生的事
+    // 和局面一样。
+    let mut lazy = world();
+    let tile = town(&lazy);
+    enter(&mut lazy, tile);
+    lazy.command(&Command::MissionEnter { entrance: 0 })
+        .unwrap();
+    let mut full = world();
+    enter(&mut full, tile);
+    full.command(&Command::MissionEnter { entrance: 0 })
+        .unwrap();
+    for i in 0..200 {
+        on_map(&mut full).crew.stir = None;
+        lazy.command(&Command::MissionWait).unwrap();
+        full.command(&Command::MissionWait).unwrap();
+        let (a, b) = (on_map(&mut lazy).clone(), on_map(&mut full).clone());
+        assert_eq!(
+            serde_json::to_string(&a).unwrap(),
+            serde_json::to_string(&b).unwrap(),
+            "step {i}"
+        );
+        if a.end.is_some() {
+            break;
+        }
+    }
+    assert!(!on_map(&mut lazy).chatter.is_empty(), "something happened");
+}

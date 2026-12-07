@@ -1197,6 +1197,10 @@ pub struct Crew {
     pub members: Side<u32>,
     /// 小地图上的人，一人一行。
     pub folk: Folk,
+    /// 上次人和人互动以后变了的组（挪了、标签变了、知道了新事、没了，`kernel::dirty`）：互动只看
+    /// 至少一边变了的那几对。`None` 是全都要看（刚进门、刚读档）。不存档。
+    #[serde(skip)]
+    pub stir: Option<crate::kernel::dirty::Dirty>,
 }
 
 /// 小地图上的人（敌人、镇上的人），一人一行：组只是装人的容器，站位跟着组走。阵营在人身上，
@@ -1253,6 +1257,7 @@ impl Crew {
             status: Side::default(),
             members: Side::default(),
             folk: Folk::default(),
+            stir: None,
         };
         for (cell, people) in groups {
             let r = c.alive.push(true);
