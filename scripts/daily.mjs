@@ -154,7 +154,19 @@ const issue = post ? trackingIssue() : null;
 const date = new Date().toISOString().slice(0, 10);
 const first = check(null);
 // 24 小时参考轨迹的读数停了（评估冻结 #390，每日只跑引擎层 #389）。
-const reading = '';
+// 规则层的性能读数（底座线第 7 项，examples/rules_bench.rs）：只记下来，不设门槛。
+function benchReading() {
+  if (part !== 'engine') return '';
+  const r = run('cd engine && cargo run -q --profile fast --example rules_bench -- --json');
+  const line = r.out.trim().split('\n').pop();
+  try {
+    const ms = JSON.parse(line);
+    return '性能读数（毫秒，255×255 图）：' + Object.entries(ms).map(([k, v]) => `${k} ${v}`).join('，') + '。';
+  } catch {
+    return '性能读数没跑出来。';
+  }
+}
+const reading = benchReading();
 let body;
 if (!first.failed.length) {
   body = `${date} **${part}** 通过：\`${head.slice(0, 7)}\`（${first.secs} 秒）。${reading}\n\n<!-- daily:${part}:ok ${head} -->`;
