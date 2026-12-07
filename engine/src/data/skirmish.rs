@@ -25,6 +25,13 @@ pub struct TerrainDef {
     /// 站在这一格上的一方每人开场挂的标签（掩体）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub own: Vec<(Tag, i32)>,
+    /// 照亮离它不超过几格的格子（路灯；0 是不亮）。亮不挂标签，只管趋光、怕光的组怎么走。
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub light: i32,
+}
+
+fn is_zero(n: &i32) -> bool {
+    *n == 0
 }
 
 /// 一格的地面。
@@ -54,6 +61,31 @@ pub struct GroupDef {
     /// 属于哪家；不写的组不和谁互打。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub faction: Option<Faction>,
+    /// 改走法的标签（怕光、快、慢），叠在 `act` 上。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mods: Vec<Mod>,
+}
+
+/// 叠在行为标签上、改走法的标签（第三轮方案“行为标签”）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mod {
+    /// 怕光：不走进亮格；站在亮格上就先往暗处退一格。“怕光 + 追猎”会追你，但不追进灯下。
+    Lightfear,
+    /// 快：一回合动两次。
+    Fast,
+    /// 慢：隔一回合动一次。
+    Slow,
+}
+
+impl Mod {
+    pub fn id(self) -> &'static str {
+        match self {
+            Mod::Lightfear => "lightfear",
+            Mod::Fast => "fast",
+            Mod::Slow => "slow",
+        }
+    }
 }
 
 /// 野外的三家（12-06 定的）：不同家的组挨上就照常打一场（第三轮方案“多个势力”）。
@@ -79,6 +111,15 @@ impl Faction {
 }
 
 impl GroupDef {
+    pub fn has(&self, m: Mod) -> bool {
+        self.mods.contains(&m)
+    }
+
+    /// 和 `other` 是同一家的（都写了家、而且一样）。
+    pub fn kin(&self, other: &GroupDef) -> bool {
+        self.faction.is_some() && self.faction == other.faction
+    }
+
     /// 和 `other` 是不是敌对的两家（都写了家、而且不是一家）。
     pub fn hostile(&self, other: &GroupDef) -> bool {
         matches!((self.faction, other.faction), (Some(a), Some(b)) if a != b)
@@ -99,6 +140,11 @@ pub enum Act {
     Hunt,
     /// 掠食：朝最近的别家的组走，挨上就打；小队进了警戒范围就改追小队。
     Prey,
+    /// 趋光：朝最近的亮格走，站到亮处就不动；小队进了警戒范围就改追小队。
+    Lightseek,
+    /// 群聚：朝警戒范围里同一家的组走，挨上以后两组算一伙（打其中一组，另一组一起上）；小队进了
+    /// 警戒范围就改追小队。
+    Swarm,
 }
 
 impl Act {
@@ -108,6 +154,8 @@ impl Act {
             Act::Patrol => "patrol",
             Act::Hunt => "hunt",
             Act::Prey => "prey",
+            Act::Lightseek => "lightseek",
+            Act::Swarm => "swarm",
         }
     }
 }

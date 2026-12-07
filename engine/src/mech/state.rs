@@ -1149,6 +1149,19 @@ pub struct Skirmish {
     /// 敌人之间打过的仗，按先后。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub brawls: Vec<Brawl>,
+    /// 这一趟里点起来的光（闪光弹、篝火）：照亮离 `cell` 不超过 `reach` 格的格子，到第 `until`
+    /// 步为止（0 是一直亮）。地形自己的光（路灯）不记在这里。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<Light>,
+}
+
+/// 小地图上一处光（`Skirmish::lights`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Light {
+    pub cell: u16,
+    pub reach: i32,
+    #[serde(default)]
+    pub until: u32,
 }
 
 fn is_zero_u32(n: &u32) -> bool {

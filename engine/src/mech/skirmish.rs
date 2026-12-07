@@ -17,7 +17,7 @@
 //! 这一步只有小地图自己的局面（[`Skirmish`]），不动 `GameState`；进出、每步让家走
 //! `small_map_step_secs`、结束进信箱（`mech::errand`）、塔、多队、战利品在后面几步接。
 
-use crate::data::skirmish::{Act, Ground, SkirmishDef};
+use crate::data::skirmish::{Act, Ground, Mod, SkirmishDef};
 use crate::data::Tag;
 use crate::data::{balance, content};
 use crate::kernel::entity::EntityId;
@@ -26,7 +26,7 @@ use crate::mech::battle::report::UnitSpec;
 use crate::mech::battle::report::{BattleInput, BattleReport};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
-pub use crate::mech::state::{Brawl, End, Fight, Site, Skirmish};
+pub use crate::mech::state::{Brawl, End, Fight, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
 use crate::rules::space::{self, Graph};
 use crate::rules::walk::{self, Flow, Leap, Walker};
@@ -69,6 +69,7 @@ impl Skirmish {
             foe_hurt: Vec::new(),
             heard: Vec::new(),
             brawls: Vec::new(),
+            lights: Vec::new(),
         }
     }
 
@@ -262,6 +263,28 @@ fn engaged_by(
     if !touching {
         return Vec::new();
     }
+    // 群聚的组和挨着它的同一家的组算一伙：接上其中一组，另一组也一起上（排在后面）。
+    let mut k = 0;
+    while k < near.len() {
+        let (_, a) = near[k];
+        let ca = at(a as usize);
+        for (b, grp) in map.groups.iter().enumerate() {
+            let (ga, gb) = (&map.groups[a as usize], grp);
+            if !alive[b]
+                || near.iter().any(|&(_, x)| x as usize == b)
+                || !(ga.act == Act::Swarm || gb.act == Act::Swarm)
+                || !ga.kin(gb)
+            {
+                continue;
+            }
+            if let (Some(ca), Some(cb)) = (ca, at(b)) {
+                if g.manhattan(ca, cb) == 1 {
+                    near.push((g.manhattan(cell, cb), b as u16));
+                }
+            }
+        }
+        k += 1;
+    }
     near.sort();
     near.into_iter().map(|(_, k)| k).collect()
 }
@@ -399,64 +422,26 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
     }
     sk.roused.resize(n, false);
     sk.leg.resize(n, 0);
-    let g = map.grid();
+    let lit = light_mask(map, sk);
     let mut fresh = false;
     for k in 0..n {
-        if !sk.alive[k] {
-            continue;
-        }
         let grp = &map.groups[k];
-        let here = sk.pos[k];
-        let d = g.manhattan(here, party);
-        if grp.act != Act::Guard && !sk.roused[k] && d <= grp.alert {
-            sk.roused[k] = true;
-            fresh = true;
-            if let Some(h) = sk.heard.get_mut(k) {
-                *h = None;
-            }
-        }
-        let heard = sk.heard.get(k).copied().flatten();
-        let next = if sk.roused[k] {
-            if d <= 1 {
-                None
-            } else {
-                first_step(map, sk, k, |c| g.manhattan(c, party) == 1)
-            }
-        } else if let Some(x) = heard {
-            if g.manhattan(here, x) <= 1 {
-                sk.heard[k] = None;
-                None
-            } else {
-                first_step(map, sk, k, |c| g.manhattan(c, x) <= 1)
-            }
-        } else if grp.act == Act::Prey {
-            let prey: Vec<u16> = (0..n)
-                .filter(|&j| j != k && sk.alive[j] && grp.hostile(&map.groups[j]))
-                .map(|j| sk.pos[j])
-                .collect();
-            if prey.iter().any(|&c| g.manhattan(here, c) == 1) {
-                None
-            } else {
-                first_step(map, sk, k, |c| prey.iter().any(|&p| g.manhattan(c, p) == 1))
-            }
-        } else if grp.act == Act::Patrol {
-            let point = |i: usize| match grp.route.get(i) {
-                Some(&[x, y]) => g.idx(x, y),
-                None => map.cell(k),
-            };
-            let mut leg = sk.leg[k] as usize % (grp.route.len() + 1);
-            if point(leg) == Some(here) {
-                leg = (leg + 1) % (grp.route.len() + 1);
-                sk.leg[k] = leg as u8;
-            }
-            point(leg).and_then(|p| first_step(map, sk, k, |c| c == p))
+        // 快的组一回合动两次，慢的隔一回合（按步数的单双）动一次。
+        let times = if grp.has(Mod::Fast) {
+            2
+        } else if grp.has(Mod::Slow) && sk.steps % 2 == 1 {
+            0
         } else {
-            None
+            1
         };
-        if let Some(c) = next {
-            sk.pos[k] = c;
+        for _ in 0..times {
+            if !sk.alive[k] {
+                break;
+            }
+            fresh |= act_once(map, sk, &lit, k, party);
         }
     }
+    let g = map.grid();
     for a in 0..n {
         for b in a + 1..n {
             if sk.alive[a]
@@ -467,6 +452,126 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
                 brawl(state, map, sk, a, b);
             }
         }
+    }
+    fresh
+}
+
+/// 每一格亮不亮（按行）：地形的光（路灯）或这一趟点起来的光（`sk.lights`，到期的不算）照得到。
+pub fn light_mask(map: &SkirmishDef, sk: &Skirmish) -> Vec<bool> {
+    let g = map.grid();
+    let c = content();
+    let mut src: Vec<(u16, i32)> = g
+        .all()
+        .filter_map(|i| {
+            c.terrain(map.glyph(i))
+                .filter(|t| t.light > 0)
+                .map(|t| (i, t.light))
+        })
+        .collect();
+    src.extend(
+        sk.lights
+            .iter()
+            .filter(|l| l.until == 0 || sk.steps <= l.until)
+            .map(|l| (l.cell, l.reach)),
+    );
+    g.all()
+        .map(|i| src.iter().any(|&(c, r)| g.manhattan(c, i) <= r))
+        .collect()
+}
+
+/// 第 `k` 组动一次（[`foes_act`] 里每组每回合一到两次）。返回它是不是这一下新被惊动。
+fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party: u16) -> bool {
+    let lit = |c: u16| lit[c as usize];
+    let g = map.grid();
+    let n = map.groups.len();
+    let grp = &map.groups[k];
+    let here = sk.pos[k];
+    let d = g.manhattan(here, party);
+    let mut fresh = false;
+    if grp.act != Act::Guard && !sk.roused[k] && d <= grp.alert {
+        sk.roused[k] = true;
+        fresh = true;
+        if let Some(h) = sk.heard.get_mut(k) {
+            *h = None;
+        }
+    }
+    let heard = sk.heard.get(k).copied().flatten();
+    let fear = grp.has(Mod::Lightfear);
+    let next = if fear && lit(here) {
+        // 怕光的站在亮处：先往最近的暗格退一格。
+        first_step(map, sk, lit, k, |c| !lit(c))
+    } else if grp.act == Act::Guard {
+        None
+    } else if sk.roused[k] {
+        if d <= 1 {
+            None
+        } else {
+            step_toward(map, sk, lit, k, |c| g.manhattan(c, party) == 1, Some(party))
+        }
+    } else if let Some(x) = heard {
+        if g.manhattan(here, x) <= 1 {
+            sk.heard[k] = None;
+            None
+        } else {
+            first_step(map, sk, lit, k, |c| g.manhattan(c, x) <= 1)
+        }
+    } else {
+        match grp.act {
+            Act::Prey => {
+                let prey: Vec<u16> = (0..n)
+                    .filter(|&j| j != k && sk.alive[j] && grp.hostile(&map.groups[j]))
+                    .map(|j| sk.pos[j])
+                    .collect();
+                if prey.iter().any(|&c| g.manhattan(here, c) == 1) {
+                    None
+                } else {
+                    first_step(map, sk, lit, k, |c| {
+                        prey.iter().any(|&p| g.manhattan(c, p) == 1)
+                    })
+                }
+            }
+            Act::Lightseek => {
+                if lit(here) {
+                    None
+                } else {
+                    first_step(map, sk, lit, k, |c| lit(c))
+                }
+            }
+            Act::Swarm => {
+                let kin: Vec<u16> = (0..n)
+                    .filter(|&j| {
+                        j != k
+                            && sk.alive[j]
+                            && grp.kin(&map.groups[j])
+                            && g.manhattan(here, sk.pos[j]) <= grp.alert
+                    })
+                    .map(|j| sk.pos[j])
+                    .collect();
+                if kin.is_empty() || kin.iter().any(|&c| g.manhattan(here, c) == 1) {
+                    None
+                } else {
+                    first_step(map, sk, lit, k, |c| {
+                        kin.iter().any(|&p| g.manhattan(c, p) == 1)
+                    })
+                }
+            }
+            Act::Patrol => {
+                let point = |i: usize| match grp.route.get(i) {
+                    Some(&[x, y]) => g.idx(x, y),
+                    None => map.cell(k),
+                };
+                let mut leg = sk.leg[k] as usize % (grp.route.len() + 1);
+                if point(leg) == Some(here) {
+                    leg = (leg + 1) % (grp.route.len() + 1);
+                    sk.leg[k] = leg as u8;
+                }
+                point(leg).and_then(|p| first_step(map, sk, lit, k, |c| c == p))
+            }
+            Act::Guard | Act::Hunt => None,
+        }
+    };
+    if let Some(c) = next {
+        sk.pos[k] = c;
     }
     fresh
 }
@@ -569,23 +674,50 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
 fn first_step(
     map: &SkirmishDef,
     sk: &Skirmish,
+    lit: impl Fn(u16) -> bool,
     k: usize,
     goal: impl Fn(u16) -> bool,
+) -> Option<u16> {
+    step_toward(map, sk, lit, k, goal, None)
+}
+
+/// [`first_step`]；走不到 `goal` 时，如果给了 `toward`，就朝走得到的格子里离 `toward` 最近的那一格
+/// 走（同样近按路短、再按格子编号），比站着的地方近才走（怕光的追猎追到灯边停下）。
+fn step_toward(
+    map: &SkirmishDef,
+    sk: &Skirmish,
+    lit: impl Fn(u16) -> bool,
+    k: usize,
+    goal: impl Fn(u16) -> bool,
+    toward: Option<u16>,
 ) -> Option<u16> {
     let g = map.grid();
     let from = sk.pos[k];
     if goal(from) {
         return None;
     }
+    // 怕光的组不走进亮格（站在亮处往外退时除外：那时找的就是暗格）。
+    let fear = map.groups[k].has(Mod::Lightfear) && !lit(from);
     let blocked = |c: u16| {
         map.ground(c) == Ground::Wall
             || sk.at == Some(c)
             || (0..map.groups.len()).any(|j| j != k && sk.alive[j] && sk.pos[j] == c)
+            || (fear && lit(c))
     };
     let mut prev: Vec<Option<u16>> = vec![None; g.tiles()];
     let mut seen = vec![false; g.tiles()];
     seen[from as usize] = true;
     let mut queue = std::collections::VecDeque::from([from]);
+    let first = |prev: &[Option<u16>], v: u16| {
+        let mut c = v;
+        while let Some(p) = prev[c as usize].filter(|&p| p != from) {
+            c = p;
+        }
+        c
+    };
+    // 走不到时退而求其次的那一格：（离 `toward` 多远，第几层，格子编号）最小的。
+    let mut best: Option<(i32, u32, u16)> = toward.map(|t| (g.manhattan(from, t), 0, from));
+    let mut depth = vec![0u32; g.tiles()];
     while let Some(u) = queue.pop_front() {
         for v in g.neighbors(u) {
             if seen[v as usize] || blocked(v) {
@@ -593,17 +725,20 @@ fn first_step(
             }
             seen[v as usize] = true;
             prev[v as usize] = Some(u);
+            depth[v as usize] = depth[u as usize] + 1;
             if goal(v) {
-                let mut c = v;
-                while let Some(p) = prev[c as usize].filter(|&p| p != from) {
-                    c = p;
+                return Some(first(&prev, v));
+            }
+            if let (Some(t), Some(b)) = (toward, best.as_mut()) {
+                let key = (g.manhattan(v, t), depth[v as usize], v);
+                if key < *b {
+                    *b = key;
                 }
-                return Some(c);
             }
             queue.push_back(v);
         }
     }
-    None
+    best.filter(|b| b.2 != from).map(|b| first(&prev, b.2))
 }
 
 impl Leap<Skirmish> for Walk<'_> {

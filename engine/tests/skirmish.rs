@@ -55,6 +55,7 @@ fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
                 act: Default::default(),
                 route: vec![],
                 faction: None,
+                mods: vec![],
             })
             .collect(),
     }
@@ -138,6 +139,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             act: Default::default(),
             route: vec![],
             faction: None,
+            mods: vec![],
         },
         GroupDef {
             at: [7, 1],
@@ -146,6 +148,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             act: Default::default(),
             route: vec![],
             faction: None,
+            mods: vec![],
         },
         GroupDef {
             at: [5, 5],
@@ -154,6 +157,7 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             act: Default::default(),
             route: vec![],
             faction: None,
+            mods: vec![],
         },
     ];
     m
@@ -455,6 +459,7 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
         act,
         route,
         faction: None,
+        mods: vec![],
     };
     m.groups = vec![
         grp([1, 1], 0, 1, Act::Guard, vec![]),
@@ -631,6 +636,7 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
                 act,
                 route: vec![],
                 faction,
+                mods: vec![],
             };
         let m = SkirmishDef {
             id: "brawl".into(),
@@ -681,4 +687,114 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
             assert_eq!(plan.path.last().copied(), real.at, "seed {seed}");
         }
     }
+}
+
+/// 第三轮第 3 步后半：亮、趋光、怕光、群聚、快慢。
+///
+/// ```text
+/// E...........
+/// ............
+/// ...*........      * 路灯，照亮两格以内
+/// ............
+/// ..........f.      f 怕光追猎（快）  s 趋光（慢）
+/// .........s..
+/// ```
+#[test]
+fn light_swarm_and_speed_change_how_groups_walk() {
+    use idle_engine::data::skirmish::{Act, Faction, Mod};
+    let s = game(5);
+    let foes = foes_of(&s);
+    let grp =
+        |at: [i32; 2], act: Act, alert: i32, mods: Vec<Mod>, faction: Option<Faction>| GroupDef {
+            at,
+            foes: foes[0].clone(),
+            alert,
+            act,
+            route: vec![],
+            faction,
+            mods,
+        };
+    let rows = vec![
+        "E...........".to_string(),
+        "............".to_string(),
+        "...*........".to_string(),
+        "............".to_string(),
+        "............".to_string(),
+        "............".to_string(),
+    ];
+    let (tile, _) = wild(&s);
+    // 趋光（慢）：隔一回合走一格，走到亮处停下。
+    let m = SkirmishDef {
+        id: "light".into(),
+        rows: rows.clone(),
+        groups: vec![grp([9, 5], Act::Lightseek, 0, vec![Mod::Slow], None)],
+    };
+    assert!(m.check(|_| true).is_empty());
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    let start = skirmish::group_at(&m, &sk, 0).unwrap();
+    let mut moves = 0;
+    for _ in 0..30 {
+        let before = skirmish::group_at(&m, &sk, 0).unwrap();
+        skirmish::wait_on(&s, &m, &mut sk).unwrap();
+        if skirmish::group_at(&m, &sk, 0).unwrap() != before {
+            moves += 1;
+        }
+    }
+    let lit = skirmish::light_mask(&m, &sk);
+    let end = skirmish::group_at(&m, &sk, 0).unwrap();
+    assert!(lit[end as usize], "趋光的组停在亮处");
+    assert!(!lit[start as usize]);
+    let g = m.grid();
+    assert_eq!(moves as i32, g.manhattan(start, end), "一步一格、不绕路");
+
+    // 怕光追猎（快）：小队站在灯下，它追过来但不进亮格；一回合走两格。
+    let m = SkirmishDef {
+        id: "fear".into(),
+        rows: rows.clone(),
+        groups: vec![grp(
+            [10, 4],
+            Act::Hunt,
+            20,
+            vec![Mod::Lightfear, Mod::Fast],
+            None,
+        )],
+    };
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    sk.at = Some(g.idx(3, 2).unwrap());
+    let before = skirmish::group_at(&m, &sk, 0).unwrap();
+    skirmish::wait_on(&s, &m, &mut sk).unwrap();
+    let after = skirmish::group_at(&m, &sk, 0).unwrap();
+    assert_eq!(g.manhattan(before, after), 2, "快的一回合走两格");
+    for _ in 0..10 {
+        skirmish::wait_on(&s, &m, &mut sk).unwrap();
+    }
+    let lit = skirmish::light_mask(&m, &sk);
+    let at = skirmish::group_at(&m, &sk, 0).unwrap();
+    assert!(!lit[at as usize], "怕光的不进灯下");
+    assert!(sk.fights.is_empty(), "站在灯下它够不着");
+
+    // 群聚：同一家的两组走到一起，打其中一组，另一组一起上（警戒范围外也算）。
+    let m = SkirmishDef {
+        id: "swarm".into(),
+        rows: rows.clone(),
+        groups: vec![
+            grp([6, 4], Act::Swarm, 4, vec![], Some(Faction::Nest)),
+            grp([10, 4], Act::Guard, 0, vec![], Some(Faction::Nest)),
+        ],
+    };
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    for _ in 0..4 {
+        skirmish::wait_on(&s, &m, &mut sk).unwrap();
+    }
+    let (a, b) = (
+        skirmish::group_at(&m, &sk, 0).unwrap(),
+        skirmish::group_at(&m, &sk, 1).unwrap(),
+    );
+    assert_eq!(g.manhattan(a, b), 1, "群聚的组走到同一家旁边");
+    let next_to_b = g.neighbors(b).find(|&c| c != a).unwrap();
+    let joined = skirmish::contact(&m, &sk, next_to_b);
+    assert_eq!(joined.len(), 2, "挨上一组，另一组一起上：{joined:?}");
 }

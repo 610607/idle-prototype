@@ -2473,14 +2473,26 @@ pub(crate) fn skirmish_view(
         .filter(|t| terrain.contains(&t.id.as_str()))
         .map(|t| SkirmishTerrain {
             id: &t.id,
-            both: t.both.iter().map(|&(tag, n)| (refs::tag(state, tag), n)).collect(),
-            own: t.own.iter().map(|&(tag, n)| (refs::tag(state, tag), n)).collect(),
+            both: t
+                .both
+                .iter()
+                .map(|&(tag, n)| (refs::tag(state, tag), n))
+                .collect(),
+            own: t
+                .own
+                .iter()
+                .map(|&(tag, n)| (refs::tag(state, tag), n))
+                .collect(),
         })
         .collect();
     Some(SkirmishView {
         w: g.w,
         h: g.h,
-        terrain: if terrains.is_empty() { Vec::new() } else { terrain },
+        terrain: if terrains.is_empty() {
+            Vec::new()
+        } else {
+            terrain
+        },
         terrains,
         brawls: sk
             .brawls
