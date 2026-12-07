@@ -1,0 +1,54 @@
+//! 角色统一格式（#378）：队员、NPC、敌人、守军是同一种角色，每个都有角色块（固定属性、固定特质）
+//! 和一个装备槽。没有人物块的角色按定义里写的属性和特质算，和有人物块的人走同一条属性管线。
+//!
+//! 这个文件是自己的测试程序，叠的内容只影响它。
+
+use idle_engine::data::{self, content};
+use idle_engine::mech::unit;
+
+fn setup() {
+    let _ = data::overlay(include_str!("overlay/characters.json"));
+}
+
+#[test]
+fn every_character_has_a_character_block_and_a_gear_slot() {
+    setup();
+    let c = content();
+    let ids = c
+        .classes
+        .keys()
+        .chain(c.enemies.keys())
+        .chain(c.defenders.keys());
+    for id in ids {
+        let d = c.def(id).unwrap();
+        assert!(d.character.is_some(), "{id}: no character block");
+        assert_eq!(d.gear_slots(), 1, "{id}: gear slots");
+    }
+}
+
+#[test]
+fn fixed_traits_count_without_a_persona() {
+    setup();
+    let plain = unit::class_unit("plain_npc", "a");
+    let vet = unit::class_unit("veteran_npc", "b");
+    // riot_veteran: hp +18, def +4 (traits.json), through the attribute pipeline.
+    assert_eq!(vet.max_hp, plain.max_hp + 18);
+    assert_eq!(vet.def, plain.def + 4);
+    assert_eq!(vet.atk, plain.atk);
+    // decoy acts in battle: it comes along as an effect named after the trait; the stat-only
+    // riot_veteran does not.
+    let from: Vec<String> = vet.effects.iter().map(|(s, _)| s.id.clone()).collect();
+    assert!(from.iter().any(|s| s == "decoy"), "{from:?}");
+    assert!(!from.iter().any(|s| s == "riot_veteran"), "{from:?}");
+    assert!(plain.effects.is_empty());
+}
+
+#[test]
+fn fixed_attributes_count_without_a_persona() {
+    setup();
+    let plain = unit::class_unit("plain_npc", "a");
+    let strong = unit::class_unit("strong_npc", "c");
+    // A strength written in the definition feeds attack (`atk_stat: str`) like a rolled one.
+    assert!(strong.atk > plain.atk, "{} vs {}", strong.atk, plain.atk);
+    assert_eq!(strong.max_hp, plain.max_hp);
+}
