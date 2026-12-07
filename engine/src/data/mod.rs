@@ -285,6 +285,23 @@ impl Tag {
         &content().tags[self.idx()]
     }
 
+    /// 上级（族，`tags.json` 的 `parent`）。
+    pub fn parent(self) -> Option<Tag> {
+        self.def().parent
+    }
+
+    /// 是 `fam` 自己，或在它下面（隔几层都算）。
+    pub fn under(self, fam: Tag) -> bool {
+        let mut at = Some(self);
+        while let Some(t) = at {
+            if t == fam {
+                return true;
+            }
+            at = t.parent();
+        }
+        false
+    }
+
     pub fn max(self) -> i32 {
         self.def().max
     }
@@ -2242,6 +2259,10 @@ pub struct TagNum {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TagDef {
     pub id: Tag,
+    /// 上级（族，#404）：这个标签属于哪一个更大的标签，例：火的上级是元素。反应表里写在上级
+    /// 上的行，按标签查表时展开到它下面的每一个；同一对上具体的盖过族的。不写是顶层。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<Tag>,
     /// 族: a state (stacks, used up by reactions) or an origin (never used up). Clients are sent
     /// every tag with its family (`client::view::content_view`).
     pub family: TagFamily,
@@ -3241,6 +3262,22 @@ fn parse_rgb(s: &str) -> Option<[i32; 3]> {
 pub fn validate() -> Vec<String> {
     let c = content();
     let mut errs = hooks::check(c);
+    // 标签的上下级不能绕成圈。
+    for t in &c.tags {
+        let mut at = t.parent;
+        let mut steps = 0;
+        while let Some(p) = at {
+            steps += 1;
+            if steps > c.tags.len() {
+                errs.push(format!(
+                    "tags.json {}: parent goes round in a loop",
+                    t.id.id()
+                ));
+                break;
+            }
+            at = c.tags[p.idx()].parent;
+        }
+    }
     errs.extend(counters::check(c));
     errs.extend(c.start.check(c));
     errs.extend(c.balance.board.check());
