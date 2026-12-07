@@ -103,11 +103,25 @@ impl<F: Copy + Eq> Lore<F> {
     /// `a` 和 `b` 碰面，互相说自己知道的（按各自知道的先后，先 `a` 说给 `b`、再 `b` 说给 `a`；
     /// `b` 刚从 `a` 那里听来的不会再说回去）。返回新知道的：（谁、什么），按发生的先后。
     pub fn share(&mut self, a: Row, b: Row, at: i64) -> Vec<(Row, F)> {
+        self.share_if(a, b, at, |_, _, _| true)
+    }
+
+    /// 像 [`Lore::share`]，但只说 `tell(说的人, 听的人, 事)` 放行的（有的事不往外说、有人听不见）。
+    pub fn share_if(
+        &mut self,
+        a: Row,
+        b: Row,
+        at: i64,
+        mut tell: impl FnMut(Row, Row, F) -> bool,
+    ) -> Vec<(Row, F)> {
         let mut out = Vec::new();
         let from_a: Vec<F> = self.of(a).iter().map(|h| h.fact).collect();
         let from_b: Vec<F> = self.of(b).iter().map(|h| h.fact).collect();
         for (to, from, facts) in [(b, a, from_a), (a, b, from_b)] {
             for fact in facts {
+                if !tell(from, to, fact) {
+                    continue;
+                }
                 let told = Heard {
                     fact,
                     from: Some(from),
