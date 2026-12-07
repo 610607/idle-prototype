@@ -23,8 +23,9 @@
 use idle_engine::kernel::cols::{Col, Row};
 use idle_engine::kernel::geom::Grid;
 use idle_engine::rules::agenda::{self, Agenda, Commit, Urgent};
-use idle_engine::rules::lore::{How, Lore, Zones};
+use idle_engine::rules::lore::{How, Lore};
 use idle_engine::rules::react::scene;
+use idle_engine::rules::space::zones::Zones;
 use idle_engine::rules::space::{self, Graph};
 use idle_engine::rules::turns::{self, Turns};
 use idle_engine::rules::walk::{self, Flow, Walker};
