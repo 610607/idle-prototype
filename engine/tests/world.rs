@@ -405,7 +405,7 @@ fn guards_hear_of_a_theft_and_go_after_the_thief() {
             |c| matches!(c.what, ChatKind::Mingle { rule, a, .. } if rule == steal && a == thief),
         )
         .expect("the thief stole first") as u16;
-    let lore = before.lore.as_ref().unwrap();
+    let lore = &before.crew.cast.lore;
     assert!(
         lore.knows(idle_engine::kernel::cols::Row(guard as u32), theft)
             .is_some(),
@@ -432,7 +432,7 @@ fn the_party_hears_town_news_by_talking() {
     }
     let map = idle_engine::data::content().skirmish("town").unwrap();
     let sk = on_map(&mut e).clone();
-    let lore = sk.lore.as_ref().expect("something happened in town");
+    let lore = &sk.crew.cast.lore;
     let k = (0..map.groups.len())
         .find(|&k| sk.alive(k) && !lore.of(idle_engine::kernel::cols::Row(k as u32)).is_empty())
         .unwrap();
@@ -451,5 +451,5 @@ fn the_party_hears_town_news_by_talking() {
         matches!(sk.chatter.last().unwrap().what, ChatKind::Rumor { group, .. } if group as usize == k)
     );
     let party = idle_engine::kernel::cols::Row(map.groups.len() as u32);
-    assert!(!sk.lore.as_ref().unwrap().of(party).is_empty());
+    assert!(!sk.crew.cast.lore.of(party).is_empty());
 }

@@ -6,7 +6,7 @@ use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Place, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
 use crate::mech::battle::report::{BattleReport, Outcome};
-use crate::rules::space::zones::Zones;
+use crate::rules::actor::Cast;
 use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -70,7 +70,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 68;
+pub const SAVE_VERSION: u32 = 69;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1168,20 +1168,21 @@ pub struct Skirmish {
     /// 这一趟镇上发生的事，按先后（存 key 和组号，不存句子）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chatter: Vec<Chat>,
-    /// 谁知道镇上哪些事（`rules::lore`）：事是 `chatter` 的下标；行是各组（按 `groups`），最后一行
-    /// 是小队。镇上头一回有人互动时才有。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lore: Option<crate::rules::lore::Lore<u16>>,
 }
 
 /// 小地图上各组的状态（底座线第 3 项）：一种量一列（`kernel::cols`），行号就是组号；站在哪一格
-/// 用规则层的站位表（`rules::space::zones`）。进门前就按定义填好，不再有“空的时候算默认”。
+/// 和见闻、这一回合想做的事一起放在规则层的角色表（`rules::actor::Cast`）。进门前就按定义填好，
+/// 不再有“空的时候算默认”。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Crew {
     /// 还在不在。
     pub alive: Col<bool>,
-    /// 站在哪一格（一开始是定义写的格子，会走的组走动后跟着变）。
-    pub at: Zones,
+    /// 角色表（`rules::actor`），行号对齐组号，最后多一行是小队：
+    /// - 站位：每组站在哪一格（一开始是定义写的格子，会走的组走动后跟着变）；小队这一行不放在图上
+    ///   （小队的格子是 `Skirmish::at`）。
+    /// - 见闻：谁知道镇上哪些事，事是 `chatter` 的下标。
+    /// - 承诺：这一回合想做的事（`motives.json` 优先表挑的那一行，对着哪一格；每回合重挑）。
+    pub cast: Cast<u16, crate::data::skirmish::Motive, u16>,
     /// 被惊动了（巡逻、追猎的组在追小队）。
     pub roused: Col<bool>,
     /// 巡逻的组下一个要去的点（`route` 的下标，`route.len()` 是回起点）。
@@ -1241,7 +1242,7 @@ impl Crew {
     ) -> Crew {
         let mut c = Crew {
             alive: Col::default(),
-            at: Zones::new(grid, 8),
+            cast: Cast::new(grid, 8, crate::data::balance().lore_cap.max(1) as usize),
             roused: Col::default(),
             leg: Col::default(),
             heard: Col::default(),
@@ -1252,8 +1253,7 @@ impl Crew {
         };
         for (cell, people) in groups {
             let r = c.alive.push(true);
-            assert_eq!(c.at.push(), r);
-            c.at.put(r, cell);
+            assert_eq!(c.cast.push(cell), r);
             c.roused.push(false);
             c.leg.push(0);
             c.heard.push(None);
@@ -1265,6 +1265,8 @@ impl Crew {
                 c.members.get_mut(r).push(p.0);
             }
         }
+        // 小队的一行（只记见闻）。
+        c.cast.push(None);
         c
     }
 

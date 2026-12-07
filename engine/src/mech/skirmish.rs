@@ -33,8 +33,9 @@ use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
 pub use crate::mech::state::{Brawl, Crew, Dropped, End, Fight, Folk, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
+use crate::rules::actor::{self, Cast, Life};
+use crate::rules::agenda::Commit;
 use crate::rules::agenda::{self, Urgent};
-use crate::rules::lore::Lore;
 use crate::rules::react;
 use crate::rules::space::floor::{Floor, Steps};
 use crate::rules::space::{self, sight};
@@ -103,7 +104,6 @@ impl Skirmish {
                 .find_map(|e| crate::mech::sides::faction(e.def.as_str())),
             met: Default::default(),
             chatter: Vec::new(),
-            lore: None,
             shells: Vec::new(),
         }
     }
@@ -154,12 +154,12 @@ impl Skirmish {
 
     /// 第 `k` 组站的格子（会走的组按走到的算）。
     pub fn pos(&self, k: usize) -> u16 {
-        self.crew.at.at(Row(k as u32)).unwrap_or(0)
+        self.crew.cast.at(Row(k as u32)).unwrap_or(0)
     }
 
     /// 第 `k` 组走到 `c`。
     pub fn set_pos(&mut self, k: usize, c: u16) {
-        self.crew.at.put(Row(k as u32), Some(c));
+        self.crew.cast.put(Row(k as u32), Some(c));
     }
 
     /// 第 `k` 组听见哪一格打起来了。
@@ -570,25 +570,23 @@ pub fn talk(map: &SkirmishDef, sk: &mut Skirmish, k: usize) -> Result<(), Refuse
         return Err(Refused::NotBeside);
     }
     let party = Row(map.groups.len() as u32);
-    let news = sk.lore.as_ref().and_then(|l| {
-        l.of(Row(k as u32))
-            .iter()
-            .map(|h| h.fact)
-            .find(|&f| l.knows(party, f).is_none())
-    });
+    let l = &sk.crew.cast.lore;
+    let news = l
+        .of(Row(k as u32))
+        .iter()
+        .map(|h| h.fact)
+        .find(|&f| l.knows(party, f).is_none());
     if let Some(fact) = news {
         let at = sk.steps as i64;
-        if let Some(l) = sk.lore.as_mut() {
-            l.learn(
-                party,
-                crate::rules::lore::Heard {
-                    fact,
-                    from: Some(Row(k as u32)),
-                    at,
-                    how: crate::rules::lore::How::Told,
-                },
-            );
-        }
+        sk.crew.cast.lore.learn(
+            party,
+            crate::rules::lore::Heard {
+                fact,
+                from: Some(Row(k as u32)),
+                at,
+                how: crate::rules::lore::How::Told,
+            },
+        );
         sk.chatter.push(crate::mech::state::Chat {
             step: sk.steps,
             what: crate::mech::state::ChatKind::Rumor {
@@ -776,7 +774,7 @@ pub fn keep_yield(map: &SkirmishDef, sk: &Skirmish) -> crate::data::Resources {
 /// 第 `k` 组现在站的格子。
 pub fn group_at(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<u16> {
     if k < sk.crew.len() {
-        sk.crew.at.at(Row(k as u32))
+        sk.crew.cast.at(Row(k as u32))
     } else {
         map.cell(k)
     }
@@ -1094,10 +1092,10 @@ pub fn shown_tags(map: &SkirmishDef, sk: &Skirmish, j: usize) -> Vec<Tag> {
 
 /// 第 `k` 组知道的镇上的事，按知道的先后，每条一句：自己看见的，或者从谁那里听说的。
 pub fn lore_lines(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<String> {
-    let Some(lore) = &sk.lore else {
-        return Vec::new();
-    };
-    lore.of(Row(k as u32))
+    sk.crew
+        .cast
+        .lore
+        .of(Row(k as u32))
         .iter()
         .filter_map(|h| {
             let c = sk.chatter.get(h.fact as usize)?;
@@ -1124,11 +1122,9 @@ fn known_tag(sk: &Skirmish, k: usize, j: usize, tag: Tag, tags: &[Tag]) -> bool 
 
 /// 第 `k` 组知不知道第 `j` 组在镇上的哪件事里得了 `tag`（自己看见的、听人说的都算）。
 fn heard_of(sk: &Skirmish, k: usize, j: usize, tag: Tag) -> bool {
-    let Some(lore) = &sk.lore else { return false };
     let rules = &content().town.mingle;
-    lore.of(Row(k as u32))
-        .iter()
-        .any(|h| match sk.chatter.get(h.fact as usize).map(|c| &c.what) {
+    sk.crew.cast.lore.of(Row(k as u32)).iter().any(|h| {
+        match sk.chatter.get(h.fact as usize).map(|c| &c.what) {
             Some(crate::mech::state::ChatKind::Mingle { rule, a, b }) => {
                 rules.get(*rule as usize).is_some_and(|m| {
                     (*a as usize == j && m.a_gets.contains(&tag))
@@ -1136,7 +1132,8 @@ fn heard_of(sk: &Skirmish, k: usize, j: usize, tag: Tag) -> bool {
                 })
             }
             _ => false,
-        })
+        }
+    })
 }
 
 /// 挨着的两组不敌对的人按 `town.json` 的互动表来一下（一对人挑第一条对得上的、这一趟还没发生过
@@ -1190,9 +1187,7 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
             // 挨着的两个人互相说自己知道的事。
             if sk.alive(x) && sk.alive(y) {
                 let at = sk.steps as i64;
-                if let Some(lore) = sk.lore.as_mut() {
-                    lore.share(Row(x as u32), Row(y as u32), at);
-                }
+                actor::meet(&mut Mind::idle(sk), at, Row(x as u32), Row(y as u32));
             }
         }
     }
@@ -1237,21 +1232,16 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     let saw: Vec<bool> = (0..n)
         .map(|k| k == a || k == b || (sk.alive(k) && near(sk.pos(k))))
         .collect();
-    let lore = sk.lore.get_or_insert_with(|| {
-        let mut l = Lore::new(crate::data::balance().lore_cap.max(1) as usize);
-        for _ in 0..=n {
-            l.push();
-        }
-        l
-    });
+    let party = sk.at.is_some_and(near);
     let at = sk.steps as i64;
+    let mut mind = Mind::idle(sk);
     for k in 0..n {
         if saw[k] {
-            lore.see(Row(k as u32), fact, at);
+            actor::see(&mut mind, at, Row(k as u32), fact);
         }
     }
-    if sk.at.is_some_and(near) {
-        lore.see(Row(n as u32), fact, at);
+    if party {
+        actor::see(&mut mind, at, Row(n as u32), fact);
     }
 }
 
@@ -1292,9 +1282,101 @@ impl Urgent for Line {
     }
 }
 
+/// 挑这一回合想做的事要看的：地图、哪些格亮、地上的诱饵。
+struct Ctx<'a> {
+    map: &'a SkirmishDef,
+    lit: &'a [bool],
+    decoys: Vec<u16>,
+}
+
+impl Ctx<'_> {
+    /// 第 `k` 组眼下做不做得成 `m`，做得成的话朝哪几格（空的是不用走向哪里）。
+    fn goals(&self, sk: &Skirmish, k: usize, m: Motive) -> Option<Vec<u16>> {
+        let grp = &self.map.groups[k];
+        let here = sk.pos(k);
+        let roused = sk.crew.roused.get(Row(k as u32));
+        match m {
+            Motive::Lightfear => {
+                (grp.has(Mod::Lightfear) && self.lit[here as usize]).then(Vec::new)
+            }
+            Motive::Guard => (grp.act == Act::Guard).then(Vec::new),
+            Motive::Decoy => (!self.decoys.is_empty()).then(|| self.decoys.clone()),
+            Motive::Coward => (roused && grp.has(Mod::Coward)).then(Vec::new),
+            // 参战条件当优先表的一行（`rules::sides::joins`）：被惊动就是“附近有敌对的”，领头的人
+            // 的参战条件说该打才追。
+            Motive::Chase => (roused
+                && sk.people(k).next().is_some_and(|p| {
+                    crate::mech::sides::joins(
+                        &sk.crew.folk.def[p.idx()],
+                        &crate::rules::sides::Seen {
+                            hostile_near: true,
+                            ..Default::default()
+                        },
+                    )
+                }))
+            .then(Vec::new),
+            Motive::Heard => sk.heard(k).map(|x| vec![x]),
+            Motive::Curious => curious_or_follow(self.map, sk, k),
+            Motive::Seek => sought(self.map, sk, k),
+            Motive::Habit => Some(Vec::new()),
+        }
+    }
+}
+
+/// 小地图上的人怎么过日子（`rules::actor::Life`）：见闻和碰面照规则层的走，挑事按 `motives.json`
+/// 的优先表。`ctx` 是空的时候只看见、碰面，不挑事。
+struct Mind<'a> {
+    sk: &'a mut Skirmish,
+    ctx: Option<&'a Ctx<'a>>,
+}
+
+impl<'a> Mind<'a> {
+    fn idle(sk: &'a mut Skirmish) -> Self {
+        Mind { sk, ctx: None }
+    }
+}
+
+impl Life for Mind<'_> {
+    type Fact = u16;
+    type Act = Motive;
+    type Target = u16;
+
+    fn cast(&self) -> &Cast<u16, Motive, u16> {
+        &self.sk.crew.cast
+    }
+
+    fn cast_mut(&mut self) -> &mut Cast<u16, Motive, u16> {
+        &mut self.sk.crew.cast
+    }
+
+    fn choose(&self, t: i64, who: Row, current: Option<u8>) -> Option<Commit<Motive, u16>> {
+        let ctx = self.ctx?;
+        let k = who.idx();
+        let table = &content().motives;
+        let scene = react::scene(
+            || {
+                table
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &m)| Line((table.len() - i) as u8, m))
+            },
+            |_, _| true,
+            |_| std::iter::once(k),
+            |Line(_, m), _, _| ctx.goals(self.sk, k, m),
+        );
+        let first = agenda::pick(&scene, k, current).map(|h| Commit {
+            act: h.row.1,
+            target: h.with.first().copied().unwrap_or(u16::MAX),
+            urgency: h.row.0,
+            since: t,
+        });
+        first
+    }
+}
+
 /// 第 `k` 组动一次（[`foes_act`] 里每组每回合一到两次）。返回它是不是这一下新被惊动。
-fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party: u16) -> bool {
-    let lit = |c: u16| lit[c as usize];
+fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit_all: &[bool], k: usize, party: u16) -> bool {
+    let lit = |c: u16| lit_all[c as usize];
     let g = map.grid();
     let n = map.groups.len();
     let grp = &map.groups[k];
@@ -1312,8 +1394,6 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
         fresh = true;
         sk.crew.heard.set(Row(k as u32), None);
     }
-    let heard = sk.heard(k);
-    let fear = grp.has(Mod::Lightfear);
     // 诱饵还在的时候，带“追猎”的组朝最近的诱饵走，不追小队。
     let decoys: Vec<u16> = if grp.act == Act::Hunt {
         sk.marks
@@ -1330,37 +1410,30 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
     } else {
         Vec::new()
     };
-    // 这一回合想做的事：`motives.json` 的优先表按先后挑第一件做得成的（`rules::agenda` 的挑法，
+    // 这一回合想做的事：`motives.json` 的优先表按先后挑第一件做得成的（`rules::actor` 的挑法，
     // 每回合重挑，手上不留承诺）。开打、远程、贴身不在表里（`engage`）。
-    let chosen = {
-        let table = &content().motives;
-        let roused = sk.crew.roused.get(Row(k as u32));
-        let view = &*sk;
-        let decoys = &decoys;
-        let scene = react::scene(
-            || {
-                table
-                    .iter()
-                    .enumerate()
-                    .map(|(i, &m)| Line((table.len() - i) as u8, m))
-            },
-            |_, _| true,
-            |_| std::iter::once(k),
-            |Line(_, m), _, _| match m {
-                Motive::Lightfear => (fear && lit(here)).then(Vec::new),
-                Motive::Guard => (grp.act == Act::Guard).then(Vec::new),
-                Motive::Decoy => (!decoys.is_empty()).then(|| decoys.clone()),
-                Motive::Coward => (roused && grp.has(Mod::Coward)).then(Vec::new),
-                Motive::Chase => roused.then(Vec::new),
-                Motive::Heard => heard.map(|x| vec![x]),
-                Motive::Curious => curious_or_follow(map, view, k),
-                Motive::Seek => sought(map, view, k),
-                Motive::Habit => Some(Vec::new()),
-            },
-        );
-        let first = agenda::pick(&scene, k, None).map(|h| (h.row.1, h.with));
-        first
+    let ctx = Ctx {
+        map,
+        lit: lit_all,
+        decoys,
     };
+    let who = Row(k as u32);
+    sk.crew.cast.agenda.clear(who);
+    let t = sk.steps as i64;
+    actor::rethink(
+        &mut Mind {
+            sk,
+            ctx: Some(&ctx),
+        },
+        t,
+        who,
+    );
+    let chosen = sk
+        .crew
+        .cast
+        .agenda
+        .of(who)
+        .map(|c| (c.act, ctx.goals(sk, k, c.act).unwrap_or_default()));
     let next = match chosen {
         None | Some((Motive::Guard, _)) => None,
         // 怕光的站在亮处：先往最近的暗格退一格。
