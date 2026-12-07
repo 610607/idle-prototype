@@ -1,10 +1,12 @@
 //! Game state. Everything here is saved; derived values (border, alerts, power) are recomputed.
 
 use crate::data::Resources;
+use crate::kernel::cols::{Col, Side};
 use crate::kernel::entity::{ContainerId, DefId, Entity, EntityId, Place, Store};
 use crate::kernel::rng::Rng;
 use crate::l10n::Text;
 use crate::mech::battle::report::{BattleReport, Outcome};
+use crate::rules::space::zones::Zones;
 use crate::t;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -68,7 +70,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 66;
+pub const SAVE_VERSION: u32 = 67;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1126,33 +1128,17 @@ pub struct Skirmish {
     pub party: Vec<EntityId>,
     /// 小队站在哪一格；还没进门时没有。
     pub at: Option<u16>,
-    /// 每一组还在不在，按 `groups` 的先后。
-    pub alive: Vec<bool>,
     /// 每个人这一趟到现在的伤（含骑在别人身上的），按编号。
     pub hurt: Vec<(u32, Hurt)>,
     /// 走了几步（进门那一步算一步）。
     pub steps: u32,
+    /// 每组的状态，按列存，行号就是组号（`groups` 的先后）。
+    pub crew: Crew,
     pub fights: Vec<Fight>,
     pub end: Option<End>,
     /// 带进来还没喝的血瓶（`Command::MissionHeal`）。结束时剩的跟人回去。
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub potions: u32,
-    /// 每组现在站的格子，按 `groups` 的先后（会走的组动过以后才有；空的时候都在定义写的格子）。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub pos: Vec<u16>,
-    /// 每组是不是被惊动了（巡逻、追猎的组在追小队）。空的时候都没有。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub roused: Vec<bool>,
-    /// 巡逻的组下一个要去的点（`route` 的下标，`route.len()` 是回起点）。空的时候都是 0。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub leg: Vec<u8>,
-    /// 每组每个敌人掉了多少生命（和别家互打留下的伤），按 `groups` 和 `foes` 的先后；掉满了的
-    /// 那个没了。空的时候都没伤。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub foe_hurt: Vec<Vec<i32>>,
-    /// 每组听见哪一格打起来了（声响），正朝那一格走；空的时候谁也没听见。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub heard: Vec<Option<u16>>,
     /// 敌人之间打过的仗，按先后。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub brawls: Vec<Brawl>,
@@ -1163,9 +1149,6 @@ pub struct Skirmish {
     /// 带进来还没用的道具（`kits.json` 的 id 和件数，血瓶另记在 `potions`）。结束时剩的跟人回去。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kit: Vec<(String, u32)>,
-    /// 每组被闪光弹晃到第几步为止（这几步里不动）；空的时候谁也没被晃。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub stun: Vec<u32>,
     /// 扔在地上的道具（诱饵、雷、毒雾）：哪一种、哪一格、到第几步为止（0 是一直在，雷炸了才没）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Dropped>,
@@ -1178,9 +1161,6 @@ pub struct Skirmish {
     /// 小队的阵营（进来的人的定义上的阵营标签，#378）：和哪些组敌对看它。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<crate::data::Tag>,
-    /// 每组这一趟里得到的标签（通缉、气头上……），按 `groups` 的先后；空的时候都没有。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub status: Vec<Vec<crate::data::Tag>>,
     /// 这一趟已经发生过的人和人的互动：（带 `a` 的组和带 `b` 的组、`town.json` 里第几条），
     /// 每对人每条只发生一次（`rules::react` 的限次账，只有一本）。
     #[serde(default, skip_serializing_if = "crate::rules::react::Uses::is_empty")]
@@ -1192,6 +1172,67 @@ pub struct Skirmish {
     /// 是小队。镇上头一回有人互动时才有。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lore: Option<crate::rules::lore::Lore<u16>>,
+}
+
+/// 小地图上各组的状态（底座线第 3 项）：一种量一列（`kernel::cols`），行号就是组号；站在哪一格
+/// 用规则层的站位表（`rules::space::zones`）。进门前就按定义填好，不再有“空的时候算默认”。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Crew {
+    /// 还在不在。
+    pub alive: Col<bool>,
+    /// 站在哪一格（一开始是定义写的格子，会走的组走动后跟着变）。
+    pub at: Zones,
+    /// 被惊动了（巡逻、追猎的组在追小队）。
+    pub roused: Col<bool>,
+    /// 巡逻的组下一个要去的点（`route` 的下标，`route.len()` 是回起点）。
+    pub leg: Col<u8>,
+    /// 听见哪一格打起来了（声响），正朝那一格走。
+    pub heard: Col<Option<u16>>,
+    /// 被闪光弹晃到第几步为止（这几步里不动）。
+    pub stun: Col<Option<u32>>,
+    /// 每个敌人掉了多少生命（和别家互打留下的伤），按 `foes` 的先后；掉满了的那个没了。
+    pub hurt: Side<i32>,
+    /// 这一趟里得到的标签（通缉、气头上……）。
+    pub status: Side<crate::data::Tag>,
+}
+
+impl Crew {
+    /// `cells` 是每组一开始站的格子（按组号）。
+    pub fn new(
+        grid: crate::kernel::geom::Grid,
+        cells: impl IntoIterator<Item = Option<u16>>,
+    ) -> Crew {
+        let mut c = Crew {
+            alive: Col::default(),
+            at: Zones::new(grid, 8),
+            roused: Col::default(),
+            leg: Col::default(),
+            heard: Col::default(),
+            stun: Col::default(),
+            hurt: Side::default(),
+            status: Side::default(),
+        };
+        for cell in cells {
+            let r = c.alive.push(true);
+            assert_eq!(c.at.push(), r);
+            c.at.put(r, cell);
+            c.roused.push(false);
+            c.leg.push(0);
+            c.heard.push(None);
+            c.stun.push(None);
+            c.hurt.push();
+            c.status.push();
+        }
+        c
+    }
+
+    pub fn len(&self) -> usize {
+        self.alive.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.alive.is_empty()
+    }
 }
 
 /// 小地图上发生的一件事（镇上的人互动、小队和人说话、交易）。

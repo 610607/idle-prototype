@@ -1690,7 +1690,7 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         for x in 0..g.w {
             let Some(i) = g.idx(x, y) else { continue };
             let group = (0..map.groups.len())
-                .find(|&k| sk.alive[k] && crate::mech::skirmish::group_at(map, sk, k) == Some(i));
+                .find(|&k| sk.alive(k) && crate::mech::skirmish::group_at(map, sk, k) == Some(i));
             row.push(if sk.at == Some(i) {
                 '@'
             } else if let Some(k) = group {
@@ -1757,7 +1757,7 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         line(o, t!("cli.board.skirmish_lit", cells = lit.join(" ")));
     }
     for (k, grp) in map.groups.iter().enumerate() {
-        if !sk.alive[k] {
+        if !sk.alive(k) {
             continue;
         }
         let at = crate::mech::skirmish::group_at(map, sk, k)
@@ -1828,7 +1828,7 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
                 m = t!(&format!("cli.board.skirmish_mod.{}", m.id()))
             );
         }
-        if let Some(x) = sk.heard.get(k).copied().flatten() {
+        if let Some(x) = sk.heard(k) {
             text = t!("cli.board.skirmish_heard", line = text, at = g.label(x));
         }
         if crate::mech::skirmish::stunned(sk, k) {
@@ -5096,8 +5096,8 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if let Some(skv) = on.skirmish.as_ref() {
             heal_item(&mut m, skv);
         }
-        let foes =
-            crate::mech::missions::skirmish(&e.state).is_some_and(|sk| sk.alive.iter().any(|a| *a));
+        let foes = crate::mech::missions::skirmish(&e.state)
+            .is_some_and(|sk| sk.crew.alive.iter().any(|(_, a)| a));
         if foes {
             m.push(Item {
                 label: t!("cli.menu.sweep_fight", tile = on.name),
@@ -5314,7 +5314,7 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
             KitUse::Flash { .. } | KitUse::Fog { .. } => {
                 for k in 0..map.groups.len() {
                     if let Some(c) = crate::mech::skirmish::group_at(map, sk, k)
-                        .filter(|&c| sk.alive[k] && g.manhattan(at, c) <= def.reach)
+                        .filter(|&c| sk.alive(k) && g.manhattan(at, c) <= def.reach)
                     {
                         cells.push(c);
                     }
@@ -5333,7 +5333,7 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                         map.ground(c) != crate::data::skirmish::Ground::Wall
                             && crate::mech::skirmish::camp_at(sk, c).is_none()
                             && !(0..map.groups.len()).any(|k| {
-                                sk.alive[k]
+                                sk.alive(k)
                                     && crate::mech::skirmish::group_at(map, sk, k) == Some(c)
                             })
                     })
@@ -5621,7 +5621,9 @@ fn skirmish_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Ski
             let at = p.path[s];
             let mut there = sk.clone();
             if let Some(pos) = p.foes.get(s) {
-                there.pos = pos.clone();
+                for (k, &c) in pos.iter().enumerate() {
+                    there.set_pos(k, c);
+                }
             }
             there.at = Some(at);
             let first = crate::mech::skirmish::contact(map, &there, at)

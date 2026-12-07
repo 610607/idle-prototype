@@ -346,7 +346,7 @@ fn a_fight_on_the_way_stops_the_squad_and_wounds_it() {
     assert_eq!(sk.fights[0].groups, vec![2]);
     let won = matches!(sk.end, None | Some(End::Cleared));
     if won {
-        assert!(!sk.alive[2], "打赢的组没了");
+        assert!(!sk.alive(2), "打赢的组没了");
         assert!(
             sk.hurt.iter().any(|(_, h)| h.damage > 0 || h.down),
             "打完有人掉血"
@@ -539,14 +539,17 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
 
 #[test]
 fn guards_never_move_and_leave_no_trace() {
-    // 全是守点的图：一步也不记位置（局面和以前逐字节一样）。
+    // 全是守点的图：谁也不挪地方、不被惊动。
     let s = game(5);
     let m = with_groups(&foes_of(&s));
     let (tile, _) = wild(&s);
     let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
     skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
     skirmish::walk_to_on(&s, &m, &mut sk, m.grid().idx(4, 4).unwrap()).unwrap();
-    assert!(sk.pos.is_empty() && sk.roused.is_empty() && sk.leg.is_empty());
+    for k in 0..m.groups.len() {
+        assert_eq!(skirmish::group_at(&m, &sk, k), m.cell(k));
+        assert!(!skirmish::roused(&sk, k));
+    }
     assert!(!skirmish::moving(&m));
 }
 
@@ -749,7 +752,7 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
         let b = &sk.brawls[0];
         assert_eq!((b.at, b.with), (0, 1));
         let loser = if b.winner == 0 { 1 } else { 0 };
-        assert!(!sk.alive[loser] && sk.alive[b.winner as usize]);
+        assert!(!sk.alive(loser) && sk.alive(b.winner as usize));
         assert!(sk.fights.is_empty(), "敌人之间的仗不算小队打的");
         let hurt = skirmish::foe_hurt(&sk, b.winner as usize);
         assert_eq!(hurt.len(), m.groups[b.winner as usize].foes.len());
@@ -757,10 +760,7 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
         assert!(hurt.iter().any(|&d| d != 0), "seed {seed}: {hurt:?}");
         // h 和 g 不是一家但 h 不掠食：它听见了打架，朝那一格走。
         if b.winner == 0 {
-            assert_eq!(
-                sk.heard.get(2).copied().flatten(),
-                skirmish::group_at(&m, &sk, 0)
-            );
+            assert_eq!(sk.heard(2), skirmish::group_at(&m, &sk, 0));
         }
         // 预演和真走一样：从现在起往右下走。
         let target = m.grid().idx(4, 4).unwrap();

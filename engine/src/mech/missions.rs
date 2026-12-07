@@ -227,7 +227,8 @@ pub fn sweep(
         .party
         .clone();
     let mut sk = Skirmish::new(state, map, Site::Tile(tile), &party);
-    sk.alive = thawed(state, tile, map);
+    let alive = thawed(state, tile, map);
+    sk.set_alive_all(&alive);
     if let Some(f) = state.cycle.asleep.get(tile).map(|n| &n.summary) {
         sk.marks = f.marks.clone();
         sk.lights = f.lights.clone();
@@ -630,7 +631,7 @@ fn auto(state: &mut GameState) -> ActResult {
             .def()
             .filter(|m| skirmish::moving(m))
             .map_or(0, |m| m.grid().tiles());
-        if turns > sk.alive.len() + 2 + roam {
+        if turns > sk.crew.len() + 2 + roam {
             leave(state)?;
         } else if sk.at.is_none() {
             enter(state, 0)?;
@@ -826,7 +827,7 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
             .unwrap_or_default();
         state.cycle.asleep.wake(tile);
         let nap = crate::mech::state::Frozen {
-            alive: sk.alive.clone(),
+            alive: sk.alive_all(),
             marks: sk.marks.iter().filter(|m| camp(&m.item)).cloned().collect(),
             lights: sk.lights.iter().filter(|l| l.until == 0).cloned().collect(),
             shells: sk.shells.clone(),
