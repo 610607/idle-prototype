@@ -964,9 +964,9 @@ function SweepRow({ t }: { t: TileView }) {
           </button>
         ))}
         {away.map((s) => (
-          <button key={'w' + s.id} className="btn" onClick={() => run({ cmd: 'travel', squad: s.id, tile: t.i })}>
+          <Button key={'w' + s.id} onClick={() => run({ cmd: 'travel', squad: s.id, tile: t.i })}>
             {tr('tile.travel.go', { name: s.ref.name })}
-          </button>
+          </Button>
         ))}
         {ready.length || away.length ? null : <span className="small faint">{tr('tile.sweep.nobody')}</span>}
       </div>
