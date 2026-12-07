@@ -5,6 +5,8 @@
 // 点哪一格：按格子顶面的菱形算（墙不收点击）。从后往前画，前面的墙压住后面的敌人。
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n';
+import { BoardIcon } from '../icons';
+import { resIcon } from '../resources';
 import type { SkirmishView } from '../types';
 import { classBust, enemyBust } from './Portrait';
 import { onDiamond, slab, SX, SY, useArt } from './iso';
@@ -26,6 +28,8 @@ export function SkirmishBoard({
   selected,
   canTap,
   route,
+  marks,
+  rooms,
 }: {
   sk: SkirmishView;
   /** 小队画在哪一格（走路的动画里一格一格变）；没进门时没有。 */
@@ -37,6 +41,10 @@ export function SkirmishBoard({
   canTap: (c: number) => boolean;
   /** 点了一格以后的路线预演：依次走进的格子、在第几格停下开打（下标）、点的是哪一格。 */
   route?: { path: number[]; stop?: number; goal: number } | null;
+  /** 扔在地上的道具（诱饵、地雷、毒雾）：在那一格画它的图标。 */
+  marks?: SkirmishView['marks'];
+  /** 据点里盖好的屋子占的格子（地上铺一层底色）。 */
+  rooms?: Set<number>;
 }) {
   useArt();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -72,6 +80,15 @@ export function SkirmishBoard({
     want.current = -1;
     const sr = svg.getBoundingClientRect();
     const c = clearRect(el);
+    // 整张图放不下（手机上的大图）：镜头对准小队，还没进门就对准第一个入口，不让入口落在屏幕外。
+    const focus = at ?? sk.entrances[0]?.cell;
+    const m = svg.getScreenCTM();
+    if (focus !== undefined && m && (sr.width > c.right - c.left || sr.height > c.bottom - c.top)) {
+      const p = new DOMPoint(...iso(focus)).matrixTransform(m);
+      el.scrollLeft += Math.round(p.x - (c.left + c.right) / 2);
+      el.scrollTop += Math.round(p.y - (c.top + c.bottom) / 2);
+      return;
+    }
     el.scrollLeft += Math.round(sr.left + sr.width / 2 - (c.left + c.right) / 2);
     el.scrollTop += Math.round(sr.top + sr.height / 2 - (c.top + c.bottom) / 2);
   });
@@ -130,7 +147,15 @@ export function SkirmishBoard({
               const g = sk.ground[c];
               const [cx, cy] = iso(c);
               const wall = g === 'wall';
-              const s = slab(wall ? { base: 'slab-fog', dim: 0.8 } : { base: 'slab-wild', paint: watched(c) ? '--danger' : undefined, strength: 0.45 });
+              // 亮处（路灯、点起来的光）染暖色；警戒范围的红优先。
+              const s = slab(
+                wall
+                  ? { base: 'slab-fog', dim: 0.8 }
+                  : { base: 'slab-wild', paint: watched(c) ? '--danger' : sk.lit?.[c] ? '--hazard-lit' : undefined, strength: watched(c) ? 0.45 : 0.3 },
+              );
+              // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
+              const ter = sk.terrain?.[c];
+              const ov = ter ? slab({ base: 'ov-' + ter }) : null;
               const grp = sk.groups.findIndex((x) => x.alive && x.cell === c);
               const foe = grp >= 0 ? sk.groups[grp]!.foes[0] : undefined;
               return (
@@ -145,13 +170,20 @@ export function SkirmishBoard({
                       <Px url={s.url} x={cx + s.dx} y={cy + s.dy} w={s.w} h={s.h} />
                     )
                   ) : null}
+                  {ov ? <Px url={ov.url} x={cx + ov.dx} y={cy + ov.dy} w={ov.w} h={ov.h} /> : null}
                   {g === 'entrance' ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: at === null ? 3 : 1.5, dash: at === null ? undefined : 4 }} color={at === null ? '--hazard-lit' : '--hazard'} /> : null}
+                  {rooms?.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'fill' }} color="--rust" opacity={0.45} /> : null}
                   {target.has(c) ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--hazard-lit" /> : null}
                   {selected === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2 }} color="--seal" /> : null}
                   {route && c === route.goal && !(route.stop !== undefined && route.path[route.stop] === c) ? (
                     <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2, dash: route.stop !== undefined ? 4 : undefined }} color="--tone-brass-lit" />
                   ) : null}
                   {route && route.stop !== undefined && route.path[route.stop] === c ? <Diamond cx={cx} cy={cy} cut={{ kind: 'outline', width: 2.5 }} color="--seal-hi" /> : null}
+                  {marks
+                    ?.filter((m) => m.cell === c)
+                    .map((m) => (
+                      <BoardIcon key={m.item} id={resIcon(m.item)} x={cx} y={m.until ? cy - 4 : cy - 12} size={m.until ? 20 : 34} />
+                    ))}
                   {foe ? <EnemyPiece icon={foe.icon ?? ''} bust={enemyBust(foe.id)} cx={cx} cy={cy} /> : null}
                 </g>
               );

@@ -37,7 +37,7 @@ pub struct MissionDef {
     pub party_max: usize,
     #[serde(default)]
     pub items_max: usize,
-    /// 大约走几步（任务板上估时用，每步家过 `small_map_step_secs`）。有小地图时实际步数按走的
+    /// 大约走几步（任务板上估时用）。有小地图时实际步数按走的
     /// 算；没有小地图的任务一仗打完就算走了这么多步。
     pub steps: u32,
     /// 打赢带回的资源（进信箱）。

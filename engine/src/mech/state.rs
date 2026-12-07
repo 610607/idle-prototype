@@ -68,7 +68,7 @@ pub struct Unlocks {
 /// 61: the old tutorial retired (#287): no map ending, no records, hint keys moved to `home`.
 /// 62: a squad can sweep a home tile's small map (`Errand::squad`, `Tile::skirmish`, #288).
 /// 63: potions carried into a small map (`Skirmish::potions`).
-pub const SAVE_VERSION: u32 = 63;
+pub const SAVE_VERSION: u32 = 66;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -162,6 +162,9 @@ pub struct Tile {
     /// 这一格的小地图（`skirmish.json`，#288）：小队能进去逐个击破（`Command::Sweep`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skirmish: Option<String>,
+    /// 能反复进的地点（`maps.json` 的 `revisit`）：进出不限次数，打赢不变成能占的地。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub revisit: bool,
     /// Result of the last surge here (for the self-sufficiency check).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_surge: Option<bool>,
@@ -946,6 +949,13 @@ pub struct Cycle {
     /// wall time minus this offset.
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub paused_secs: i64,
+    /// 睡着的小地图（`rules::dormant`，按格子号）：能反复进的地点上次离开时冻结下来的样子，
+    /// 几点睡下的（图内时刻，扣掉暂停）。醒来时按它摆，再补上睡着这段时间回来的组。
+    #[serde(
+        default,
+        skip_serializing_if = "crate::rules::dormant::Dormant::is_empty"
+    )]
+    pub asleep: crate::rules::dormant::Dormant<u16, Frozen>,
     /// Every entity of this cycle: board tiles (numbered `TILE_BASE + index`), districts
     /// (`DISTRICT_BASE + index`), operatives on the roster and candidates (their own numbers),
     /// squads, items and doctrines (high range).
@@ -1023,15 +1033,14 @@ pub struct Cycle {
     pub missions_done: Vec<String>,
 }
 
-/// 一张大地图的推进状态（时间模型原型，#273 已定）：运行时图内时间跟着墙钟走；暂停时不动；
-/// 逐步时（玩家在这张图的小地图里）只随小地图的步数走，每步 `balance.small_map_step_secs`。
+/// 一张大地图的推进状态（#273，12-07 方向丙改）：运行时图内时间跟着墙钟走；暂停时不动。队伍在
+/// 小地图里不改它：小地图的回合和大地图的时钟脱钩。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MapMode {
     #[default]
     Running,
     Paused,
-    Stepping,
 }
 
 impl MapMode {
@@ -1052,8 +1061,6 @@ pub struct Errand {
     pub left_at: i64,
     /// 走了几步。
     pub steps: u32,
-    /// 出发前这张图在运行还是暂停（结束后回到它）。
-    pub was: MapMode,
     /// 做的是任务板上哪个任务（`missions.json`）；不是任务的出发（测试、以后别的入口）没有。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mission: Option<String>,
@@ -1098,6 +1105,16 @@ pub struct Fight {
     pub outcome: crate::mech::battle::report::Outcome,
 }
 
+/// 两组敌人互打的一仗（不同家的组挨上，`mech::skirmish`）：第几步、`at` 那一组当“我方”、
+/// `with` 那一组当敌人，谁赢了留下（带着伤），输的那组没了。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Brawl {
+    pub step: u32,
+    pub at: u16,
+    pub with: u16,
+    pub winner: u16,
+}
+
 /// 一队在一张小地图里的局面（#288，`mech::skirmish`）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Skirmish {
@@ -1129,6 +1146,116 @@ pub struct Skirmish {
     /// 巡逻的组下一个要去的点（`route` 的下标，`route.len()` 是回起点）。空的时候都是 0。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub leg: Vec<u8>,
+    /// 每组每个敌人掉了多少生命（和别家互打留下的伤），按 `groups` 和 `foes` 的先后；掉满了的
+    /// 那个没了。空的时候都没伤。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub foe_hurt: Vec<Vec<i32>>,
+    /// 每组听见哪一格打起来了（声响），正朝那一格走；空的时候谁也没听见。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heard: Vec<Option<u16>>,
+    /// 敌人之间打过的仗，按先后。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub brawls: Vec<Brawl>,
+    /// 这一趟里点起来的光（闪光弹、篝火）：照亮离 `cell` 不超过 `reach` 格的格子，到第 `until`
+    /// 步为止（0 是一直亮）。地形自己的光（路灯）不记在这里。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<Light>,
+    /// 带进来还没用的道具（`kits.json` 的 id 和件数，血瓶另记在 `potions`）。结束时剩的跟人回去。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kit: Vec<(String, u32)>,
+    /// 每组被闪光弹晃到第几步为止（这几步里不动）；空的时候谁也没被晃。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stun: Vec<u32>,
+    /// 扔在地上的道具（诱饵、雷、毒雾）：哪一种、哪一格、到第几步为止（0 是一直在，雷炸了才没）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Dropped>,
+    /// 盖好的建筑外壳（据点，`SkirmishDef::build`）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shells: Vec<Shell>,
+    /// 这一趟打掉的组掉的战利品（`GroupDef::loot`），结束时带回家。
+    #[serde(default, skip_serializing_if = "crate::data::Resources::is_zero")]
+    pub loot: crate::data::Resources,
+    /// 小队的阵营（进来的人的定义上的阵营标签，#378）：和哪些组敌对看它。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<crate::data::Tag>,
+    /// 每组这一趟里得到的标签（通缉、气头上……），按 `groups` 的先后；空的时候都没有。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub status: Vec<Vec<crate::data::Tag>>,
+    /// 这一趟已经发生过的人和人的互动：（带 `a` 的组和带 `b` 的组、`town.json` 里第几条），
+    /// 每对人每条只发生一次（`rules::react` 的限次账，只有一本）。
+    #[serde(default, skip_serializing_if = "crate::rules::react::Uses::is_empty")]
+    pub met: crate::rules::react::Uses<(u16, u16), u16, ()>,
+    /// 这一趟镇上发生的事，按先后（存 key 和组号，不存句子）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chatter: Vec<Chat>,
+    /// 谁知道镇上哪些事（`rules::lore`）：事是 `chatter` 的下标；行是各组（按 `groups`），最后一行
+    /// 是小队。镇上头一回有人互动时才有。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lore: Option<crate::rules::lore::Lore<u16>>,
+}
+
+/// 小地图上发生的一件事（镇上的人互动、小队和人说话、交易）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Chat {
+    pub step: u32,
+    pub what: ChatKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum ChatKind {
+    /// `town.json` 的第 `rule` 条互动：带 `a` 的组和带 `b` 的组。
+    Mingle { rule: u16, a: u16, b: u16 },
+    /// 小队和第 `group` 组说话，对方按 `tag` 这个标签答话（`talk.<tag>.text`）。
+    Talk { group: u16, tag: crate::data::Tag },
+    /// 小队在第 `group` 组的店里买（`buy`）或卖了一件 `item`。
+    Trade { group: u16, item: String, buy: bool },
+    /// 第 `group` 组把听说的事（`chatter` 的第 `fact` 条）告诉了小队。
+    Rumor { group: u16, fact: u16 },
+}
+
+/// 离开一个能反复进的地点时冻结下来的小地图（`Tile::revisit`，12-07 方向丙）：哪些组还在
+/// （离开时的图内时刻是睡下的时刻，`Cycle::asleep`）。下次进来按它摆，打掉的组按 `respawn_secs` 回来。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Frozen {
+    pub alive: Vec<bool>,
+    /// 留在图上的营地道具（据点的家具）和它们的光。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Dropped>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<Light>,
+    /// 盖好的建筑外壳（据点）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shells: Vec<Shell>,
+    /// 离开时数出来的每小时入账（据点里摆在外壳里的家具，`stronghold.json` 的 `yields`）。
+    #[serde(default, skip_serializing_if = "crate::data::Resources::is_zero")]
+    pub yields: crate::data::Resources,
+}
+
+/// 盖在小地图上的一个建筑外壳（`stronghold.json` 的 `shells`）：哪一种、左上角在哪一格。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Shell {
+    pub id: String,
+    pub at: u16,
+}
+
+/// 扔在小地图上的一件道具（`Skirmish::marks`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Dropped {
+    /// `kits.json` 的 id。
+    pub item: String,
+    pub cell: u16,
+    #[serde(default)]
+    pub until: u32,
+}
+
+/// 小地图上一处光（`Skirmish::lights`）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Light {
+    pub cell: u16,
+    pub reach: i32,
+    #[serde(default)]
+    pub until: u32,
 }
 
 fn is_zero_u32(n: &u32) -> bool {

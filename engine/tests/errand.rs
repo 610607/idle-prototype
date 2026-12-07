@@ -67,29 +67,27 @@ fn pause_and_resume_are_commands() {
 }
 
 #[test]
-fn steps_move_the_map_and_not_the_wall() {
-    // 小地图每走一步，家过 30 秒；墙钟上的经过不算。走 N 步 = 家跑 N×30 秒。
-    let steps = 240; // 2 小时
+fn the_map_keeps_wall_time_while_the_party_is_in_a_small_map() {
+    // 12-07 方向丙：小地图回合和世界时钟脱钩。人在小地图里，家照墙钟走；走步不推进家。
+    let steps = 240;
     let mut a = game(11);
     let who = idle_one(&mut a);
-    let mut b = a.clone();
-    sim::advance(
-        &mut b,
-        T0 + steps * idle_engine::data::balance().small_map_step_secs,
-    );
-
     errand::depart(&mut a, &[who], &[]).unwrap();
-    assert_eq!(a.cycle.mode, MapMode::Stepping);
+    assert_eq!(a.cycle.mode, MapMode::Running);
     assert!(a.cycle.operative(who).is_none(), "出门的人不在花名册上");
-    sim::advance(&mut a, T0 + 10 * HOUR);
-    assert_eq!(map_time(&a), T0, "逐步时墙钟走、图内时间不动");
     let wall = a.time;
     for _ in 0..steps {
         errand::step(&mut a).unwrap();
     }
     assert_eq!(a.time, wall, "走步不动墙钟");
-    assert_eq!(map_time(&a), map_time(&b));
+    assert_eq!(map_time(&a), T0, "走步不推进家");
     assert_eq!(a.cycle.errand.as_ref().unwrap().steps, steps as u32);
+    sim::advance(&mut a, T0 + 2 * HOUR);
+    assert_eq!(map_time(&a), T0 + 2 * HOUR, "家照墙钟走");
+    // 在小地图里也能暂停。
+    errand::pause(&mut a).unwrap();
+    sim::advance(&mut a, T0 + 3 * HOUR);
+    assert_eq!(map_time(&a), T0 + 2 * HOUR);
 }
 
 #[test]

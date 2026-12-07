@@ -27,7 +27,7 @@ pub use stat::{Stat, StatRole};
 
 pub use board::board;
 
-use sentence::{Check, Sentence, When, Who};
+use sentence::{Check, Sentence, When};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
@@ -533,11 +533,6 @@ impl SkillDef {
 
     pub fn passive(&self) -> bool {
         self.rule.when != When::Ordered
-    }
-
-    /// Picks its target on its own side.
-    pub fn target_ally(&self) -> bool {
-        self.rule.who == (Who::Ordered { ally: true })
     }
 
     /// Tags this skill reads (needs present to work well / consumes / triggers on).
@@ -1289,14 +1284,36 @@ pub struct Balance {
     /// 暗轨调防: seconds per step from headquarters a squad takes, once, to take up a route based
     /// on ground of ours that is cut off from headquarters (`routes::outpost`).
     pub deploy_step_secs: i64,
-    /// 小地图走一步，它所在的大地图过几秒（时间模型，#273 已定：30 秒）。
-    pub small_map_step_secs: i64,
+    /// 小地图上一格打起来，声响比警戒范围多传几格（带“追猎”“掠食”的组听见了朝那一格走）。
+    #[serde(default)]
+    pub small_map_noise_reach: i32,
     /// 做一瓶血瓶花多少医疗资源（`Command::Brew`，#288）。
     pub potion_medicine: i64,
     /// 小地图里喝一瓶血瓶回多少血（固定数值，设计者 12-06；倒下的人喝不了）。
     pub potion_heal: i32,
     /// 网页和文字版进小地图时默认带几瓶（库存不够就带全部）。
     pub potion_carry: u32,
+    /// 小地图的限格背包有几格（血瓶和每种道具各占一格，#288 第三轮）。
+    #[serde(default)]
+    pub bag_slots: u32,
+    /// 文字版和网页一次列出镇上最近几件事。
+    #[serde(default)]
+    pub chatter_shown: u32,
+    /// 镇上一件事发生时，离得不超过几格的人看得见（记进见闻，12-07）。
+    #[serde(default)]
+    pub lore_sight: i32,
+    /// 镇上每人最多记几件见闻（满了忘掉最早的）。
+    #[serde(default)]
+    pub lore_cap: u32,
+    /// 文字版和网页一个人列出他最近知道的几件事。
+    #[serde(default)]
+    pub lore_shown: u32,
+    /// 小地图上远程技能打得到几格（有远程技能的一方，中间没墙挡，12-07）。
+    #[serde(default)]
+    pub ranged_reach: i32,
+    /// 隔着路开打时，最多还差几回合贴身（走不到的也按这么多算）。
+    #[serde(default)]
+    pub closing_max: u8,
     /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
     pub lap_preview: u32,
     /// 整圈耗药超标: a standing route whose medicine use runs the stock above the 用药线's reserve
@@ -1896,7 +1913,7 @@ impl DefendRow {
         let g = self.give?;
         Some(Sentence {
             when: sentence::When::Enter,
-            conds: vec![],
+            conds: vec![].into(),
             who: match g.to {
                 DefendTo::Defenders => sentence::Who::Side,
                 DefendTo::Foes => sentence::Who::Foes,
@@ -1909,7 +1926,8 @@ impl DefendRow {
                 of: None,
                 per: sentence::Per::Once,
                 to: sentence::Rel::Main,
-            }],
+            }]
+            .into(),
             cost: Default::default(),
         })
     }
@@ -2336,6 +2354,16 @@ pub struct Content {
     pub maps: Vec<maps::MapDef>,
     /// 小地图（`skirmish.json`，#288）。
     pub skirmishes: Vec<skirmish::SkirmishDef>,
+    /// 小地图的地形（`terrains.json`）。
+    pub terrains: Vec<skirmish::TerrainDef>,
+    /// 小地图的道具（`kits.json`）。
+    pub kits: Vec<skirmish::KitDef>,
+    /// 镇上的规矩（`town.json`）：人和人的互动、店。
+    pub town: skirmish::TownFile,
+    /// 据点的规矩（`stronghold.json`）：建筑外壳、家具入账。
+    pub stronghold: skirmish::StrongholdFile,
+    /// 小地图上各组每回合挑事做的优先表（`motives.json`）。
+    pub motives: Vec<skirmish::Motive>,
     /// The defenders that are not operatives (`characters.json`, with `backing`): the HQ guard and the militia.
     pub defenders: BTreeMap<String, defs::DefenderDef>,
     /// NPC（`characters.json` 里不招募、不刷出、不守城的，#378）：被救的人质等。
@@ -2378,9 +2406,6 @@ impl Content {
     }
     pub fn profession(&self, id: &str) -> Option<&ProfessionDef> {
         self.professions.iter().find(|p| p.id == id)
-    }
-    pub fn profession_index(&self, id: &str) -> Option<usize> {
-        self.professions.iter().position(|p| p.id == id)
     }
     pub fn kin(&self, id: &str) -> Option<&KinDef> {
         self.kins.iter().find(|k| k.id == id)
@@ -2426,17 +2451,6 @@ impl Content {
     pub fn target_rows(&self) -> &[u16] {
         &self.reaction_index.by_occasion[Occasion::Target.idx()]
     }
-    /// 战斗里的行连同行号，按表里的先后。
-    pub fn battle_rows_ix(
-        &self,
-    ) -> impl Iterator<Item = (RowId, &ReactionDef, &Sentence)> + Clone + '_ {
-        self.reaction_index.by_occasion[Occasion::Target.idx()]
-            .iter()
-            .filter_map(|&i| {
-                let r = &self.reactions[i as usize];
-                Some((RowId(i), r, r.in_battle()?))
-            })
-    }
     /// 战斗里的行和各自相遇的两个标签，按表里的先后。
     pub fn pairs(&self) -> impl Iterator<Item = (&ReactionDef, Tag, Tag)> + Clone + '_ {
         self.rows(Occasion::Target)
@@ -2468,6 +2482,16 @@ impl Content {
     /// A small map (`skirmish.json`).
     pub fn skirmish(&self, id: &str) -> Option<&skirmish::SkirmishDef> {
         self.skirmishes.iter().find(|m| m.id == id)
+    }
+
+    /// A small-map item (`kits.json`).
+    pub fn kit(&self, id: &str) -> Option<&skirmish::KitDef> {
+        self.kits.iter().find(|k| k.id == id)
+    }
+
+    /// The small-map terrain written as `glyph` (`terrains.json`).
+    pub fn terrain(&self, glyph: char) -> Option<&skirmish::TerrainDef> {
+        self.terrains.iter().find(|t| t.glyph == glyph)
     }
     /// A definition from the one table (`defs`).
     pub fn def(&self, id: &str) -> Option<&defs::EntityDef> {
@@ -2540,6 +2564,14 @@ const FILES: &[(&str, &str)] = &[
     ),
     ("maps.json", include_str!("../../content/maps.json")),
     ("skirmish.json", include_str!("../../content/skirmish.json")),
+    ("terrains.json", include_str!("../../content/terrains.json")),
+    ("kits.json", include_str!("../../content/kits.json")),
+    ("town.json", include_str!("../../content/town.json")),
+    (
+        "stronghold.json",
+        include_str!("../../content/stronghold.json"),
+    ),
+    ("motives.json", include_str!("../../content/motives.json")),
 ];
 
 fn parse<T: for<'de> Deserialize<'de>>(name: &str) -> T {
@@ -2689,6 +2721,11 @@ fn load() -> Content {
     let doctrines: Vec<DoctrineDef> = parse("doctrines.json");
     let tasks: Vec<TaskDef> = parse("tasks.json");
     let skirmishes: Vec<skirmish::SkirmishDef> = parse("skirmish.json");
+    let terrains: Vec<skirmish::TerrainDef> = parse("terrains.json");
+    let kits: Vec<skirmish::KitDef> = parse("kits.json");
+    let town: skirmish::TownFile = parse("town.json");
+    let stronghold: skirmish::StrongholdFile = parse("stronghold.json");
+    let motives: skirmish::MotiveFile = parse("motives.json");
     let mut missions: Vec<missions::MissionDef> = parse("missions.json");
     // 任务的敌人只写在它的小地图里（#288）：几波就是小地图里的组，按写的先后。
     for m in &mut missions {
@@ -2807,6 +2844,11 @@ fn load() -> Content {
         missions,
         maps,
         skirmishes,
+        terrains,
+        kits,
+        town,
+        stronghold,
+        motives: motives.order,
         defenders: defenders.into_iter().map(|d| (d.id.clone(), d)).collect(),
         npcs: npcs.into_iter().map(|d| (d.id.clone(), d)).collect(),
         timed: table
@@ -3065,6 +3107,17 @@ fn localize(c: &mut Content) {
     for m in &mut c.maps {
         m.name = text("map", &m.id, "name");
     }
+    for sh in &mut c.stronghold.shells {
+        sh.name = text("shell", &sh.id, "name");
+    }
+    for m in &mut c.skirmishes {
+        m.name = text("area", &m.id, "name");
+        for g in &mut m.groups {
+            if let Some(w) = &g.who {
+                g.name = text("person", w, "name");
+            }
+        }
+    }
     for m in &mut c.missions {
         m.name = text("mission", &m.id, "name");
         m.desc = text("mission", &m.id, "desc");
@@ -3205,7 +3258,72 @@ pub fn validate() -> Vec<String> {
     }
     errs.extend(c.balance.pace().check("balance.json pace"));
     for s in &c.skirmishes {
-        errs.extend(s.check(|id| c.enemies.contains_key(id)));
+        errs.extend(s.check_with(|id| c.enemies.contains_key(id), |g| c.terrain(g).is_some()));
+    }
+    for m in skirmish::Motive::ALL {
+        let n = c.motives.iter().filter(|&&x| x == m).count();
+        if n != 1 {
+            errs.push(format!(
+                "motives.json: {m:?} listed {n} times (each exactly once)"
+            ));
+        }
+    }
+    for s in &c.skirmishes {
+        for (k, g) in s.groups.iter().enumerate() {
+            if let Some(shop) = &g.shop {
+                if !c.town.shops.iter().any(|x| &x.id == shop) {
+                    errs.push(format!("skirmish.json {} group {k}: no shop {shop}", s.id));
+                }
+            }
+        }
+    }
+    for shop in &c.town.shops {
+        for w in shop.sells.iter().chain(&shop.buys) {
+            if Res::named(&w.item).is_none() {
+                errs.push(format!(
+                    "town.json shop {}: no resource {}",
+                    shop.id, w.item
+                ));
+            }
+        }
+    }
+    for y in &c.stronghold.yields {
+        if !c.stronghold.shells.iter().any(|s| s.id == y.shell) {
+            errs.push(format!("stronghold.json yield: no shell {}", y.shell));
+        }
+        if c.kit(&y.item).is_none_or(|k| !k.effect.camp()) {
+            errs.push(format!(
+                "stronghold.json yield: {} is not a camp item",
+                y.item
+            ));
+        }
+    }
+    for m in &c.town.mingle {
+        if !crate::l10n::has(&format!("mingle.{}.text", m.id)) {
+            errs.push(format!("town.json mingle {}: no text", m.id));
+        }
+    }
+    for k in &c.kits {
+        if Res::named(&k.id).is_none() {
+            errs.push(format!("kits.json {}: no resource {}", k.id, k.id));
+        }
+        if let skirmish::KitUse::Fog { terrain, .. } = &k.effect {
+            if !c.terrains.iter().any(|t| &t.id == terrain) {
+                errs.push(format!("kits.json {}: no terrain {terrain}", k.id));
+            }
+        }
+        if k.effect.on_cell() && k.reach <= 0 {
+            errs.push(format!("kits.json {}: a cell item needs a reach", k.id));
+        }
+    }
+    for (k, t) in c.terrains.iter().enumerate() {
+        if matches!(t.glyph, '.' | '#' | 'E') || c.terrains[..k].iter().any(|u| u.glyph == t.glyph)
+        {
+            errs.push(format!(
+                "terrains.json {}: glyph {:?} is taken",
+                t.id, t.glyph
+            ));
+        }
     }
     for m in &c.maps {
         errs.extend(m.check(c));

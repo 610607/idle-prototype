@@ -1760,6 +1760,7 @@ button.list-item:hover { background: var(--panel-3); }
 .res-more .dots { gap: 2px; }
 .res-more .dots i { width: 3px; height: 3px; background: var(--stone-ink); }
 .res-pop { left: 0; right: auto; width: min(320px, 100%); padding: 0; gap: 2px; }
+@media (max-width: 600px) { .res-pop { max-height: calc(100dvh - 240px); overflow-y: auto; } }
 .res-row { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 4px; font-size: 14px; border-bottom: 2px dashed var(--line); }
 .res-row:last-child { border-bottom: 0; }
 .res-row.bad .num { color: var(--bad); }
@@ -2262,6 +2263,8 @@ button.row.clickable:hover { background: var(--panel-3); }
 .sk-title { min-width: 0; padding-top: 2px; padding-bottom: 2px; }
 .sk-dock { padding: 8px; background: var(--stone-panel); border: 1px solid var(--line); }
 .sk-dock > .btn.primary { align-self: stretch; }
+.pills .sk-home { align-self: flex-start; flex: none; gap: 4px; padding: 4px 10px; min-height: 32px; }
+.sk-more { padding-bottom: 2px; border-bottom: 1px solid var(--line); }
 .skirmish-board { image-rendering: pixelated; }
 /* 道具栏：一样道具一格，右下角写剩几个；点开的那格描亮，下面一行选给谁用 */
 .sk-items { display: flex; gap: 6px; }

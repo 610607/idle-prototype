@@ -22,6 +22,7 @@ use crate::data::{
 };
 use crate::kernel::entity::{EntityId, HIGH};
 use crate::rules::bus::Subs;
+use crate::rules::contest::Points;
 use crate::rules::turns::{self, Flow, Turns};
 use crate::t;
 use listen::{Ear, Ev};
@@ -240,10 +241,9 @@ struct Unit<'a> {
     atk: i32,
     def: i32,
     spd: i32,
-    ap: i32,
-    max_ap: i32,
-    pp: i32,
-    max_pp: i32,
+    /// 行动点、被动点（`rules::contest`，每轮补满）。
+    ap: Points,
+    pp: Points,
     alive: bool,
     tags: Stacks,
     /// The last round each reaction card on this unit stays (`TagFamily::Reaction`).
@@ -317,10 +317,8 @@ impl<'a> Unit<'a> {
             atk: spec.atk,
             def: spec.def,
             spd: spec.spd,
-            ap: spec.ap,
-            max_ap: spec.ap,
-            pp: spec.pp,
-            max_pp: spec.pp,
+            ap: Points::full(spec.ap),
+            pp: Points::full(spec.pp),
             alive: true,
             tags: Stacks::default(),
             card_until: Stacks::default(),
@@ -422,6 +420,10 @@ struct Battle<'a, 'd> {
     waves_cleared: u8,
     lost_wave: Option<u8>,
     rounds: u32,
+    /// 这一波还差几回合贴身（`Setting::closing`）；0 是已贴身。贴身前近战打不到对面。
+    gap: u8,
+    /// 这一波开打时差几回合（多给这么多回合才算超时）。
+    gap0: u8,
 }
 
 fn pct(bp: i64) -> String {
@@ -592,6 +594,8 @@ impl<'a, 'd> Battle<'a, 'd> {
             waves_cleared: 0,
             lost_wave: None,
             rounds: 0,
+            gap: 0,
+            gap0: 0,
         }
     }
 
@@ -628,7 +632,7 @@ impl<'a, 'd> Battle<'a, 'd> {
                     hp: u.hp.max(0),
                     max_hp: u.max_hp,
                     shield: u.shield,
-                    pp: u.pp,
+                    pp: u.pp.now,
                     tags: u.tags.clone(),
                     alive: u.alive,
                     support: u.support,
@@ -996,6 +1000,12 @@ impl<'a, 'd> Battle<'a, 'd> {
                 rounds: self.shield_rounds,
             },
             units,
+            foes_hp: self
+                .units
+                .iter()
+                .filter(|u| u.side == Side::Enemy && u.host.is_none())
+                .map(|u| if u.alive { u.hp.max(0) } else { 0 })
+                .collect(),
             log: self.log,
         })
     }
@@ -1004,7 +1014,7 @@ impl<'a, 'd> Battle<'a, 'd> {
     /// an emergency retreat (the battle ends there).
     fn turn(&mut self, actor: usize) -> bool {
         let mut safety = 0;
-        while self.active(actor) && self.units[actor].ap > 0 && safety < self.rules.max_actions {
+        while self.active(actor) && self.units[actor].ap.left() && safety < self.rules.max_actions {
             safety += 1;
             if !self.side_alive(Side::Enemy) || !self.side_alive(Side::Ally) {
                 break;
@@ -1012,7 +1022,7 @@ impl<'a, 'd> Battle<'a, 'd> {
             // 打断: this action is lost.
             if self.units[actor].skip > 0 {
                 self.units[actor].skip -= 1;
-                self.units[actor].ap -= 1;
+                self.units[actor].ap.spend(1);
                 if self.rec() {
                     let text = t!("battle.log.interrupted", name = self.units[actor].said());
                     self.push(
@@ -1069,7 +1079,7 @@ impl<'a, 'd> Battle<'a, 'd> {
                 let u = &self.units[*i];
                 // A building standing with the defenders takes a turn only if it has something
                 // of its own to do (`defs::of_facility`: action points for a skill it uses).
-                u.alive && (!u.support || u.max_ap > 0) && u.host.is_none()
+                u.alive && (!u.support || u.ap.max > 0) && u.host.is_none()
             })
             .collect();
         order.sort_by(|&a, &b| {
@@ -1183,10 +1193,13 @@ impl<'a, 'd> Battle<'a, 'd> {
                 continue;
             };
             let sen = &sk.rule;
-            if sen.when != When::Ordered || me.ap < sen.cost.ap {
+            if sen.when != When::Ordered || !me.ap.can(sen.cost.ap) {
                 continue;
             }
             let ally = sen.who == (Who::Ordered { ally: true });
+            if !ally && self.out_of_reach(sk.range) {
+                continue;
+            }
             let side = if ally { me.side } else { me.side.other() };
             let mut reach: Vec<usize> = self.living(side).collect();
             if !ally && sk.range == crate::data::Range::Melee {
@@ -1222,6 +1235,11 @@ impl<'a, 'd> Battle<'a, 'd> {
         }
     }
 
+    /// 还没贴身时近战技能打不到对面（远程、支援照常）。
+    fn out_of_reach(&self, range: crate::data::Range) -> bool {
+        self.gap > 0 && range == crate::data::Range::Melee
+    }
+
     fn choose(&self, a: usize) -> Option<Choice> {
         let me = &self.units[a];
         let ok = |o: &Order| o.conds.iter().all(|c| self.holds(a, &Ev::none(), c));
@@ -1243,11 +1261,14 @@ impl<'a, 'd> Battle<'a, 'd> {
                     let sen = &sk.rule;
                     if sen.when != When::Ordered
                         || !me.skills.contains(skill)
-                        || me.ap < sen.cost.ap
+                        || !me.ap.can(sen.cost.ap)
                     {
                         continue;
                     }
                     if !ok(g) {
+                        continue;
+                    }
+                    if sen.who != (Who::Ordered { ally: true }) && self.out_of_reach(sk.range) {
                         continue;
                     }
                     let tag = Self::rule_tag(g, sen);
@@ -1303,16 +1324,7 @@ impl<'a, 'd> Battle<'a, 'd> {
         if sel == Target::SelfUnit {
             return None;
         }
-        if melee {
-            let front: Vec<usize> = cands
-                .iter()
-                .copied()
-                .filter(|i| self.units[*i].row == Row::Front)
-                .collect();
-            if !front.is_empty() {
-                cands = front;
-            }
-        }
+        cands = self.reachable(a, melee, cands);
         match sel {
             Target::Default | Target::LowestAlly | Target::SelfUnit => {
                 cands.sort_by(|&x, &y| self.default_cmp(x, y));
@@ -1357,6 +1369,25 @@ impl<'a, 'd> Battle<'a, 'd> {
             }),
         }
         cands.first().copied()
+    }
+
+    /// 挑对象的第一步：`a` 这一下够得着候选里的哪几个（挑法的第二步再按指令排先后）。现在的
+    /// 规矩是前后排：近战打得到前排就只打前排，前排没人了才打后排；远程谁都够得着。按位置挑对象的
+    /// 玩法（小地图上按格子算射程）换的就是这一步。
+    fn reachable(&self, _a: usize, melee: bool, cands: Vec<usize>) -> Vec<usize> {
+        if !melee {
+            return cands;
+        }
+        let front: Vec<usize> = cands
+            .iter()
+            .copied()
+            .filter(|i| self.units[*i].row == Row::Front)
+            .collect();
+        if front.is_empty() {
+            cands
+        } else {
+            front
+        }
     }
 
     fn default_cmp(&self, x: usize, y: usize) -> std::cmp::Ordering {
@@ -1405,10 +1436,12 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
     }
 
     fn rounds(&self) -> u32 {
-        u32::from(self.rules.max_rounds)
+        u32::from(self.rules.max_rounds) + u32::from(self.gap0)
     }
 
     fn open_segment(&mut self, seg: usize) {
+        self.gap0 = self.input.setting.closing.get(seg).copied().unwrap_or(0);
+        self.gap = self.gap0;
         let total_waves = self.input.waves.len() as u8;
         self.wave = seg as u8 + 1;
         // Clear the previous wave's enemies but keep ally state (HP, tags) between waves.
@@ -1482,8 +1515,8 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
         self.round = r;
         self.rounds += 1;
         for u in self.units.iter_mut().filter(|u| u.alive) {
-            u.ap = u.max_ap;
-            u.pp = u.max_pp;
+            u.ap.fill();
+            u.pp.fill();
             u.resonance_used = false;
             // 反应牌 stay to the end of their round.
             for card in Tag::cards() {
@@ -1503,6 +1536,20 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
                 None,
                 0,
                 t!("battle.log.round", round = r),
+                None,
+                vec![],
+            );
+        }
+        if self.gap > 0 && self.rec() {
+            self.push(
+                LogKind::Round,
+                None,
+                0,
+                None,
+                None,
+                None,
+                0,
+                t!("battle.log.closing", n = self.gap),
                 None,
                 vec![],
             );
@@ -1536,7 +1583,7 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
 
     fn turn(&mut self, who: usize, host: Option<usize>) -> Flow {
         if let Some(host) = host {
-            if self.rec() && self.units[who].ap > 0 {
+            if self.rec() && self.units[who].ap.left() {
                 let text = t!(
                     "battle.log.rider_turn",
                     name = self.units[who].said(),
@@ -1569,6 +1616,23 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
     fn close_round(&mut self, _: usize, _: u32) {
         if self.living(Side::Enemy).any(|u| self.units[u].shield > 0) {
             self.shield_rounds += 1;
+        }
+        if self.gap > 0 {
+            self.gap -= 1;
+            if self.gap == 0 && self.rec() {
+                self.push(
+                    LogKind::Round,
+                    None,
+                    0,
+                    None,
+                    None,
+                    None,
+                    0,
+                    t!("battle.log.contact"),
+                    None,
+                    vec![],
+                );
+            }
         }
     }
 
@@ -2096,14 +2160,14 @@ mod tests {
             let inp = carrying();
             let mut b = spawned(&inp);
             for u in &mut b.units {
-                u.ap = u.max_ap;
+                u.ap.fill();
             }
-            let rider_ap = b.units[RIDER].ap;
+            let rider_ap = b.units[RIDER].ap.now;
             b.turn(HOST);
-            assert_eq!(b.units[HOST].ap, 0, "the host spends its own");
-            assert_eq!(b.units[RIDER].ap, rider_ap, "and not the rider's");
+            assert_eq!(b.units[HOST].ap.now, 0, "the host spends its own");
+            assert_eq!(b.units[RIDER].ap.now, rider_ap, "and not the rider's");
             turns::follow(&mut b, HOST);
-            assert_eq!(b.units[RIDER].ap, 0, "then the rider spends its own");
+            assert_eq!(b.units[RIDER].ap.now, 0, "then the rider spends its own");
             assert!(
                 b.log.iter().any(|e| e.kind == LogKind::Extra),
                 "the log says who acts"
@@ -2128,9 +2192,9 @@ mod tests {
             b.units[HOST].alive = false;
             assert!(!b.active(RIDER), "its host down: it stops too");
             assert!(!b.present(Side::Ally).any(|u| u == RIDER));
-            b.units[RIDER].ap = 1;
+            b.units[RIDER].ap.now = 1;
             assert!(!b.turn(RIDER));
-            assert_eq!(b.units[RIDER].ap, 1, "no action");
+            assert_eq!(b.units[RIDER].ap.now, 1, "no action");
         }
     }
 }

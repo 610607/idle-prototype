@@ -145,6 +145,9 @@ pub struct MissionSpec {
     /// 带几瓶血瓶进去（家里得有这么多）。
     #[serde(default, skip_serializing_if = "is_zero")]
     pub potions: u32,
+    /// 带进去的道具（`kits.json` 的 id 和件数，家里得有这么多）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kit: Vec<(String, u32)>,
     /// 换一张小地图（`skirmish.json` 的 id）：调试场景拿任务的人和档，在别的图上试玩法。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub map: Option<String>,
@@ -421,6 +424,7 @@ const FILES: &[(&str, &str)] = &[
         "collapse_eve",
         include_str!("../../scenes/collapse_eve.json"),
     ),
+    ("field_door", include_str!("../../scenes/field_door.json")),
     ("home_board", include_str!("../../scenes/home_board.json")),
     (
         "home_mission",
@@ -459,6 +463,7 @@ const FILES: &[(&str, &str)] = &[
         "workshop_stock",
         include_str!("../../scenes/workshop_stock.json"),
     ),
+    ("world_start", include_str!("../../scenes/world_start.json")),
 ];
 
 /// 内置场景的名字，按名字排。

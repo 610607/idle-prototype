@@ -74,7 +74,10 @@
     "parts": 24,
     "intel": 30,
     "medicine": 60,
-    "potion": 3
+    "potion": 3,
+    "flashbang": 1,
+    "decoy": 1,
+    "poison": 1
   },
   "recruits": [
     {
@@ -93,6 +96,7 @@
       2
     ],
     "potions": 3,
+    "kit": [["flashbang", 1], ["decoy", 1], ["poison", 1]],
     "map": "street"
   }
 }

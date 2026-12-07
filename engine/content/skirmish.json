@@ -84,16 +84,135 @@
       ".#.....#.....",
       ".#.....#.....",
       "......####...",
-      ".............",
-      "..###........",
-      "..#.......#..",
+      "...~~......*.",
+      "..###....%%..",
+      "..#..^....#..",
       "............E"
     ],
     "groups": [
-      { "at": [4, 2], "foes": ["grey_hound", "lamp_ghoul"], "alert": 2 },
-      { "at": [10, 2], "foes": ["rust_drone"], "alert": 2, "act": "patrol", "route": [[10, 5], [5, 5]] },
-      { "at": [8, 7], "foes": ["grey_hound"], "alert": 3, "act": "hunt" },
-      { "at": [5, 8], "foes": ["ink_etcher"], "alert": 3, "act": "hunt" }
+      { "at": [4, 2], "foes": ["grey_hound", "lamp_ghoul"], "alert": 2, "faction": "nest" },
+      { "at": [10, 2], "foes": ["rust_drone"], "alert": 2, "act": "patrol", "route": [[10, 5], [5, 5]], "faction": "gang" },
+      { "at": [8, 7], "foes": ["grey_hound"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["fast"] },
+      { "at": [5, 8], "foes": ["ink_etcher"], "alert": 3, "act": "prey", "faction": "gang", "mods": ["lightfear"] }
+    ]
+  },
+  {
+    "id": "field",
+    "rows": [
+      ".........................E",
+      "...........######.........",
+      "..######...#....#.######..",
+      "..#....#.*.#....#.#....#..",
+      "..#........#....#.#....#..",
+      "..#....#...##.###......#..",
+      "..##.###..........#....#..",
+      "..................##.###..",
+      ".................*........",
+      "E........~~~~~~.........*.",
+      "...........~~.............",
+      "...##.###.........#.###...",
+      "...#....#.............#%%.",
+      "...#........^^........#%%.",
+      "...#....#.....^.......#%%.",
+      "...######...^.....#####...",
+      "..........*...............",
+      "E........................."
+    ],
+    "groups": [
+      { "at": [4, 4], "foes": ["grey_hound", "lamp_ghoul"], "alert": 2, "faction": "nest" },
+      { "at": [5, 13], "foes": ["grey_hound"], "alert": 4, "act": "swarm", "faction": "nest" },
+      { "at": [7, 14], "foes": ["lamp_ghoul"], "alert": 4, "act": "swarm", "faction": "nest" },
+      { "at": [14, 7], "foes": ["rust_drone"], "alert": 2, "act": "patrol", "route": [[21, 8], [3, 8]], "faction": "gang" },
+      { "at": [20, 4], "foes": ["ink_etcher"], "alert": 3, "act": "prey", "faction": "gang", "mods": ["lightfear"] },
+      { "at": [13, 3], "foes": ["ink_etcher", "rust_drone"], "alert": 2, "faction": "gang" },
+      { "at": [24, 1], "foes": ["grey_hound"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["fast"] },
+      { "at": [19, 13], "foes": ["signal_ghost"], "alert": 3, "act": "hunt", "faction": "army" },
+      { "at": [20, 14], "foes": ["signal_ghost"], "alert": 3, "act": "patrol", "route": [[20, 12], [20, 14]], "faction": "army", "mods": ["follower"] },
+      { "at": [16, 16], "foes": ["lamp_ghoul"], "alert": 2, "act": "lightseek", "faction": "nest", "mods": ["slow"] },
+      { "at": [2, 16], "foes": ["grey_hound"], "alert": 2, "act": "patrol", "route": [[9, 17], [2, 16]], "faction": "gang", "mods": ["curious"] },
+      { "at": [23, 10], "foes": ["rust_drone"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["coward"] },
+      { "at": [13, 11], "foes": ["grey_hound"], "alert": 3, "act": "prey", "faction": "nest" },
+      { "at": [24, 15], "foes": ["substation_beast"], "alert": 2, "faction": "army" }
+    ]
+  },
+  {
+    "id": "town",
+    "rows": [
+      "E.................",
+      "..####..####..###.",
+      "..#..#..#..#..#.#.",
+      "..#.....#.....#...",
+      "..####..####..###.",
+      "........*.........",
+      "..####......####..",
+      "..#..#..~~..#..#..",
+      "..#.....~~..#.....",
+      "..####......####..",
+      "........*........E"
+    ],
+    "groups": [
+      {"at": [4, 3], "foes": ["town_merchant"], "faction": "town", "who": "old_zhou", "labels": ["drinking"], "shop": "general"},
+      {"at": [10, 3], "foes": ["town_merchant"], "faction": "town", "who": "aunt_lin", "labels": ["gentle"], "shop": "camp"},
+      {"at": [8, 5], "foes": ["town_watch"], "faction": "town", "who": "guard_shi", "labels": ["hothead"], "act": "patrol", "route": [[16, 5], [1, 5]], "seek": ["wanted", "angry"], "alert": 6},
+      {"at": [10, 9], "foes": ["town_watch"], "faction": "town", "who": "guard_bai", "labels": ["cards"], "act": "patrol", "route": [[3, 10], [16, 10]], "seek": ["wanted", "angry"], "alert": 6},
+      {"at": [10, 5], "foes": ["town_thief"], "faction": "town", "who": "slick_wu", "labels": ["cards"], "act": "wander", "seek": ["traveler"], "alert": 5},
+      {"at": [1, 7], "foes": ["town_traveler"], "faction": "town", "who": "pilgrim_he", "labels": ["singing"], "act": "wander"},
+      {"at": [16, 7], "foes": ["town_traveler"], "faction": "town", "who": "peddler_qian", "labels": ["drinking", "hothead"], "act": "wander"},
+      {"at": [11, 8], "foes": ["town_resident"], "faction": "town", "who": "smith_tang", "labels": ["hothead", "drinking"], "act": "wander"},
+      {"at": [3, 8], "foes": ["town_resident"], "faction": "town", "who": "widow_xu", "labels": ["gentle"], "act": "wander"},
+      {"at": [15, 2], "foes": ["town_resident"], "faction": "town", "who": "boy_ma", "labels": ["cards"], "act": "wander"},
+      {"at": [1, 2], "foes": ["town_resident"], "faction": "town", "who": "granny_song", "labels": ["gentle", "singing"], "act": "wander"}
+    ]
+  },
+  {
+    "id": "keep",
+    "build": true,
+    "rows": [
+      "E...........",
+      "............",
+      "..........*.",
+      "............",
+      "............",
+      "...*........",
+      "............",
+      "...........E"
+    ],
+    "groups": []
+  },
+  {
+    "id": "dungeon",
+    "rows": [
+      "E....#..........#.......",
+      ".....#..######..#..####.",
+      "..*..#..#....#..#..#..#.",
+      ".....#..#....#.....#..#.",
+      "##.###..##.###..##.##.##",
+      "........................",
+      "####.#####.####.######..",
+      "#....#...#....#......#..",
+      "#....#...#.*..#...^^.#..",
+      "#....#...#....#...^^.#..",
+      "##.###...##.###..~~..#..",
+      ".........%%.....~~......",
+      "######.######.######.###",
+      "#....#.#....#.#....#.#..",
+      "#.*....#...........#....",
+      "#######.######.######..E"
+    ],
+    "respawn_secs": 1800,
+    "groups": [
+      {"at": [11, 2], "foes": ["grey_hound", "lamp_ghoul"], "alert": 2, "faction": "nest", "loot": {"scrap": 8}},
+      {"at": [21, 2], "foes": ["ink_etcher"], "alert": 3, "act": "prey", "faction": "gang", "mods": ["lightfear"], "loot": {"scrap": 6, "parts": 1}},
+      {"at": [2, 8], "foes": ["grey_hound"], "alert": 4, "act": "swarm", "faction": "nest", "loot": {"scrap": 4}},
+      {"at": [3, 9], "foes": ["lamp_ghoul"], "alert": 4, "act": "swarm", "faction": "nest", "loot": {"scrap": 4}},
+      {"at": [7, 8], "foes": ["rust_drone"], "alert": 2, "act": "patrol", "route": [[7, 11], [7, 7]], "faction": "gang", "loot": {"parts": 2}},
+      {"at": [12, 9], "foes": ["ink_etcher", "rust_drone"], "alert": 2, "faction": "gang", "loot": {"scrap": 10, "parts": 2}},
+      {"at": [16, 8], "foes": ["signal_ghost"], "alert": 3, "act": "hunt", "faction": "army", "loot": {"medicine": 4}},
+      {"at": [5, 5], "foes": ["grey_hound"], "alert": 3, "act": "patrol", "route": [[20, 5], [3, 5]], "faction": "army", "mods": ["fast"], "loot": {"scrap": 4}},
+      {"at": [3, 13], "foes": ["signal_ghost", "signal_ghost"], "alert": 2, "faction": "army", "loot": {"medicine": 6}},
+      {"at": [10, 13], "foes": ["lamp_ghoul"], "alert": 2, "act": "lightseek", "faction": "nest", "mods": ["slow"], "loot": {"scrap": 4}},
+      {"at": [16, 14], "foes": ["rust_drone"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["coward"], "loot": {"parts": 2}},
+      {"at": [17, 13], "foes": ["substation_beast"], "alert": 2, "faction": "army", "loot": {"scrap": 20, "parts": 4, "medicine": 6}}
     ]
   }
 ]

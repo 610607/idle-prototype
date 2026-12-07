@@ -985,7 +985,7 @@ mod tests {
     fn reads_what_a_sentence_puts_on_foes() {
         let hit = Sentence {
             when: When::Ordered,
-            conds: vec![],
+            conds: vec![].into(),
             who: Who::Ordered { ally: false },
             then: vec![Outcome::Add {
                 q: Qty::Stacks,
@@ -995,7 +995,8 @@ mod tests {
                 of: None,
                 per: Default::default(),
                 to: Rel::Main,
-            }],
+            }]
+            .into(),
             cost: Cost::default(),
         };
         assert_eq!(foe_tags(&hit), vec![(tag("shock"), Need::Nothing)]);

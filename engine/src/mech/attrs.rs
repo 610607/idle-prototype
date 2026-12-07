@@ -150,12 +150,6 @@ impl<'a> Probe<'a> {
         }
     }
 
-    /// The same entity carrying `item` instead of whatever it has fitted.
-    pub fn with_item(mut self, item: Option<&'a str>) -> Probe<'a> {
-        self.below = carry::Rig::items(item);
-        self
-    }
-
     fn entity(&self) -> &'static EntityDef {
         content()
             .def(self.def)

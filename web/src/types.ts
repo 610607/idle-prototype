@@ -831,7 +831,7 @@ export interface View {
   threat?: { value: number; level_bp: number; strength_bp: number; next: number };
   self_sufficient: boolean;
   /** 这张图在运行、暂停还是逐步（引擎 `MapMode`）；运行时不写。 */
-  mode?: 'running' | 'paused' | 'stepping';
+  mode?: 'running' | 'paused';
   /** 这一局在家（#263）；不是家不写。 */
   home?: boolean;
   /** 家的信箱（#260）：带回来、等点收的东西；空的不写。 */
@@ -1501,6 +1501,10 @@ export interface Balance {
   potion_medicine: number;
   potion_heal: number;
   potion_carry: number;
+  /** 小地图背包几格（血瓶和每种道具各占一格）。 */
+  bag_slots: number;
+  /** 镇上一个人列出他最近知道的几件事（见闻）。 */
+  lore_shown: number;
   surge_interval: number;
   tide_horizon: number;
   trust_policy: number;
@@ -1529,6 +1533,8 @@ export interface ContentView {
   rift_kinds: { id: string; name: string; icon: string; resident: string }[];
   /** 街区色板：街区的 `color` 是这里的编号；`rgb` 是 `#rrggbb`。 */
   district_colors: { id: string; name: string; rgb: string }[];
+  /** 小地图道具（`kits.json`）：在家花 `cost` 做一件；`reach` 是投掷距离。 */
+  kits: { id: string; cost: Record<string, number>; reach: number; use: SkirmishKit['use'] }[];
 }
 
 export type Command =
@@ -1589,25 +1595,34 @@ export type Command =
   /** 点收信箱里的一件（#260）。 */
   | { cmd: 'claim_parcel'; parcel: number }
   /** 从任务板出发（#259）：闲着的人、仓库里装备的实体编号。 */
-  | { cmd: 'start_mission'; mission: string; people: number[]; items: number[]; potions?: number }
+  | { cmd: 'start_mission'; mission: string; people: number[]; items: number[]; potions?: number; kit?: [string, number][] }
   /** 自动打完正在做的任务（有小地图就一路走向最近的一组）。 */
   | { cmd: 'mission_fight' }
   /** 任务的小地图（#288）：从第几个入口进门、走到一格、撤出。 */
   | { cmd: 'mission_enter'; entrance: number }
   | { cmd: 'mission_walk'; cell: number }
   | { cmd: 'mission_leave' }
-  | { cmd: 'sweep'; squad: number; tile: number; potions?: number }
+  | { cmd: 'sweep'; squad: number; tile: number; potions?: number; kit?: [string, number][] }
   | { cmd: 'brew'; n: number }
   | { cmd: 'mission_heal'; op?: number }
-  | { cmd: 'mission_wait' };
+  | { cmd: 'mission_wait' }
+  /** 在家做道具（`kits.json`）；小地图里用背包里的一件：治疗类给 `op`，投掷类投向 `cell`。 */
+  | { cmd: 'make_kit'; item: string; n: number }
+  | { cmd: 'mission_use'; item: string; op?: number; cell?: number }
+  | { cmd: 'mission_talk'; group: number }
+  | { cmd: 'mission_trade'; group: number; item: string; buy: boolean }
+  | { cmd: 'mission_build'; shell: string; cell: number }
+  | { cmd: 'mission_shoot'; group: number };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
   board: MissionView[];
   /** `sweep`：这一趟是小队进家地图上这一格清剿（不是任务板上的任务，打完人直接回小队）。 */
-  on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number };
+  /** `place`：在一个能反复进的地点里（据点、小镇、地下城），撤出叫“离开”。 */
+  on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number; place?: boolean };
   /** 家地图上现在能进去清剿的格子（写了小地图、看得见、还没占）。 */
-  sweeps?: { tile: number; label: string; groups: number }[];
+  /** `revisit`：能反复进的地点（据点、小镇、地下城），`name` 是它小地图的地名。 */
+  sweeps?: { tile: number; label: string; groups: number; name: string; revisit: boolean; yields?: Resources }[];
   /** 做成过的任务 id。 */
   done?: string[];
 }
@@ -1617,6 +1632,14 @@ export interface SkirmishView {
   w: number;
   h: number;
   ground: ('floor' | 'wall' | 'entrance')[];
+  /** 每一格的地形 id（`terrains.json`），空串是没有；整张图没地形时不写。 */
+  terrain?: string[];
+  /** 这张图上有的地形：开打时双方（`both`）、站在上面的一方（`own`）开场挂几层什么标签。 */
+  terrains?: { id: string; both: [Ref, number][]; own: [Ref, number][]; light?: number }[];
+  /** 敌人之间打过的仗：第几步、哪两组（下标）、谁赢了、赢的组在哪。 */
+  brawls?: { step: number; a: number; b: number; winner: number; label: string }[];
+  /** 每一格亮不亮（路灯、点起来的光）；整张图都不亮时不写。 */
+  lit?: boolean[];
   at: number | null;
   steps: number;
   entrances: { cell: number; label: string }[];
@@ -1625,19 +1648,85 @@ export interface SkirmishView {
     label: string;
     alive: boolean;
     alert: number;
-    /** 行为标签：巡逻、追猎（守点不写）。 */
-    act?: 'patrol' | 'hunt';
+    /** 行为标签：巡逻、追猎、掠食（守点不写）。 */
+    act?: 'patrol' | 'hunt' | 'prey' | 'lightseek' | 'swarm' | 'wander';
+    /** 改走法的标签：怕光、快、慢。 */
+    mods?: ('lightfear' | 'fast' | 'slow')[];
+    /** 属于哪家；不同家的组挨上会互打。 */
+    /** 阵营标签的词条；`foe` 是和小队敌对（挨上就打）。 */
+    faction?: Ref;
+    foe: boolean;
+    /** 听见哪一格打起来了，正朝那里走。 */
+    heard?: { cell: number; label: string };
     /** 被惊动了、正在追小队。 */
     roused?: boolean;
+    /** 被闪光弹晃住了，这一回合不动。 */
+    stunned?: boolean;
     foes: Ref[];
-    /** 每个敌人的生命和攻击（和 `foes` 一一对应）。 */
-    stats?: { hp: number; atk: number }[];
+    /** 每个敌人现在的生命、满生命和攻击（和 `foes` 一一对应；和别家互打留下的伤已扣掉，没了的是 0）。 */
+    stats?: { hp: number; max: number; atk: number }[];
     approach?: { cell: number; label: string; steps: number };
+    /** 名字（镇上的人有自己的名字，别的组是第一个敌人的名字）。 */
+    name: string;
+    /** 身上的标签：职业、爱好、性格、阵营、这一趟得到的（通缉、气头上）。 */
+    tags?: Ref[];
+    /** 他知道的镇上的事（见闻），按知道的先后，每条写着是看见的还是听谁说的。 */
+    lore?: string[];
+    /** 开的店：卖什么、收什么、多少钱，`ok` 是现在做得成。 */
+    shop?: { sells: SkirmishWare[]; buys: SkirmishWare[] };
+    /** 小队挨着他，能说话、交易。 */
+    beside?: boolean;
+    /** 能对他做的事，头一个是主要的（交易、攻击或说话）。 */
+    acts?: ('shoot' | 'trade' | 'attack' | 'talk')[];
+    /** 远程打几格（没有远程不写）：小队走进这么近、中间没墙挡就开打。 */
+    reach?: number;
   }[];
   party: { name: string; class: string; hp: number; max: number; down: boolean; id: number }[];
   /** 带进来还没喝的血瓶（`mission_heal`，一瓶回 `balance.potion_heal`，倒下的人喝不了）。 */
   potions: number;
+  /** 背包里带进来的道具（`kits.json`）。 */
+  kit?: SkirmishKit[];
+  /** 扔在地上还在起作用的道具（诱饵、地雷、毒雾），`until` 是到第几回合为止（没有是一直在）。 */
+  marks?: { item: string; cell: number; label: string; until?: number }[];
+  /** 这一趟打掉的组掉的战利品，离开时带回家。 */
+  loot?: Resources;
   last_fight?: { label: string; step: number; groups: number; won: boolean };
+  /** 这一趟镇上发生的事（人和人的互动、说的话、交易），已经写成句子。 */
+  chatter?: { step: number; text: string }[];
+  /** 据点里盖好的屋子：占的格子、屋里的家具（营地道具 id）。 */
+  shells?: { id: string; name: string; cells: number[]; label: string; furniture: string[] }[];
+  /** 据点能盖的屋子：占几格、花多少、家里的钱够不够；每样家具摆进去每小时入账多少。 */
+  plans?: { id: string; name: string; w: number; h: number; cost: Resources; ok: boolean; yields: [string, Resources][] }[];
+  /** 照现在的摆法，离开后每小时给家里的账本入账多少（据点）。 */
+  yields?: Resources;
+  /** 小队的远程打几格（没人会远程不写）。 */
+  reach?: number;
+}
+
+/** 店里的一样货：卖（`sells`）的花家里的钱，收（`buys`）的从这一趟的战利品里卖。 */
+export interface SkirmishWare {
+  item: string;
+  name: string;
+  price: Resources;
+  ok: boolean;
+}
+
+/** 背包里的一种道具：几件、投掷距离、怎么用（`use.t` 是种类）。 */
+export interface SkirmishKit {
+  id: string;
+  n: number;
+  reach: number;
+  on_cell: boolean;
+  use:
+    | { t: 'heal'; hp: number }
+    | { t: 'flash'; reach: number; turns: number }
+    | { t: 'decoy'; turns: number }
+    | { t: 'mine'; tags: [string, number][] }
+    | { t: 'fog'; terrain: string; turns: number }
+    | { t: 'wall' }
+    | { t: 'fire'; reach: number }
+    | { t: 'watch'; reach: number; tags: [string, number][] }
+    | { t: 'tent'; hp: number };
 }
 
 /** 小地图走路预演（引擎 `WalkPreview`）：依次走进的格子，在第几格挨上敌人停下开打。 */
@@ -1659,9 +1748,8 @@ export interface MissionView {
   level: number;
   party_max: number;
   items_max: number;
-  /** 小地图要走几步、家要过几秒。 */
+  /** 小地图大约要走几步。 */
   steps: number;
-  secs: number;
   reward: Resources;
   rescue: Ref[];
   /** 有小地图（能带血瓶进去）。 */

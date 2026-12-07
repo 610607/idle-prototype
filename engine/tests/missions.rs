@@ -52,6 +52,7 @@ fn starting_checks_the_party_and_the_board() {
         people,
         items: vec![],
         potions: 0,
+        kit: vec![],
     };
     assert!(e
         .command(&Command::StartMission {
@@ -59,13 +60,14 @@ fn starting_checks_the_party_and_the_board() {
             people: idle.clone(),
             items: vec![],
             potions: 0,
+            kit: vec![],
         })
         .is_err());
     let too_many: Vec<u32> = e.state.cycle.operatives().map(|o| o.id.0).collect();
     assert!(too_many.len() > m.party_max);
     assert!(e.command(&start(too_many)).is_err());
     e.command(&start(idle.clone())).unwrap();
-    assert_eq!(e.state.cycle.mode, MapMode::Stepping);
+    assert_eq!(e.state.cycle.mode, MapMode::Running);
     let on = e.state.cycle.errand.as_ref().unwrap();
     assert_eq!(on.mission.as_deref(), Some("rescue"));
     assert_eq!(on.seed, m.seed.unwrap(), "固定种子的任务用它自己的种子");
@@ -87,15 +89,14 @@ fn a_won_rescue_brings_the_party_and_the_rescued_home_through_the_mailbox() {
         people: idle.clone(),
         items: vec![],
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     assert_eq!(e.state.cycle.operatives().count(), before - idle.len());
     let won = missions::fight(&mut e.state).unwrap();
     assert_eq!(e.state.time, wall, "打任务不动墙钟");
-    // 家按小地图上真走的步数推进（定义写的步数只是估计）。
-    let step = idle_engine::data::balance().small_map_step_secs;
-    let walked = map_time(&e.state) - t0;
-    assert!(walked > 0 && walked % step == 0, "{walked}");
+    // 小地图走步不推进家（12-07 方向丙：小地图回合和世界时钟脱钩）。
+    assert_eq!(map_time(&e.state), t0, "走步不推进家");
     assert_eq!(e.state.cycle.mode, MapMode::Running);
     assert_eq!(e.state.mailbox.len(), 1);
     let parcel = &e.state.mailbox[0];
@@ -125,6 +126,7 @@ fn the_rescue_is_won_by_two_starters() {
         people: idle,
         items: vec![],
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     assert!(missions::fight(&mut e.state).unwrap());
@@ -139,6 +141,7 @@ fn the_rescue_map_is_walked_step_by_step_and_can_be_left() {
         people: idle.clone(),
         items: vec![],
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     let sk = missions::skirmish(&e.state).expect("营救任务有小地图");
@@ -204,6 +207,7 @@ fn counts_of_departures_wins_and_claims_are_conditions() {
         people: idle,
         items: vec![],
         potions: 0,
+        kit: vec![],
     })
     .unwrap();
     assert!(read(&e.state, r#"{"count":"departed","at_least":1}"#));

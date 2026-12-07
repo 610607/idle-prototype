@@ -7,315 +7,52 @@
 //! intended change to combat or to the content, re-record with
 //! `GOLDEN_BLESS=1 cargo test --test golden` and commit the file.
 //!
-//! The inputs come from the game's own builders (`routes::route_battle`, `defense::surge_setup`,
-//! `battle::enemy_spec`, `unit::spec`) on one fixed game, so the way a battle is put together
-//! (attributes, doctrines, armory, facilities, militia) is under the digest too. Everything that
-//! reaches into the state's shape is in the helpers of the first section: when the shape changes,
-//! those are the only places to adapt, and the digests say whether the battles stayed the same.
-use idle_engine::data::board;
-use idle_engine::data::sentence::of_gambit;
-use idle_engine::data::{balance, content, Act, Cond, Gambit, Target};
+//! The inputs are frozen in `tests/golden/inputs.json` (one line per case: name, the battle input,
+//! and each unit's entity and definition id, which the input's JSON leaves out). They were built
+//! once by the old big-map game's own builders (路线、守城、民兵、军械、条令、设施); keeping them as
+//! data lets those systems go without losing the battle golden (重构第 0 步). A case is a battle
+//! input like any other: add one by appending a line.
+use idle_engine::kernel::entity::EntityId;
 use idle_engine::kernel::hash::fnv64;
-use idle_engine::kernel::rng::Rng;
 use idle_engine::mech::battle;
-use idle_engine::mech::battle::report::{BattleInput, BattleKind, BattleReport, Outcome, UnitSpec};
-use idle_engine::mech::state::Track;
-use idle_engine::mech::state::{GameState, SpecialKind, Terrain};
-use idle_engine::mech::unit;
-use idle_engine::mech::{commands, intent::Command};
-use idle_engine::mech::{defense, economy, operative, routes, sim};
+use idle_engine::mech::battle::report::{BattleInput, BattleReport, Outcome};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-const SEED: u64 = 20_261_128;
-const T0: i64 = 1_700_000_000;
-
-// ---------------------------------------------------------------------------
-// The fixed game and the few places that touch its shape
-
-/// The game every case starts from: a new game on `SEED`, first map chosen.
-fn base() -> GameState {
-    let mut s = sim::new_game(SEED, T0, "golden");
-    commands::apply(&mut s, &Command::ChooseMap { index: 0 }).unwrap();
-    s
+/// One frozen case.
+#[derive(Deserialize)]
+struct Frozen {
+    name: String,
+    /// Each unit's entity and definition id, allies first, then the waves in order.
+    ids: Vec<(Option<u32>, String)>,
+    input: BattleInput,
 }
 
-/// The starting crew as battle units.
-fn crew(s: &GameState) -> Vec<UnitSpec> {
-    s.cycle
-        .operatives()
-        .map(|o| unit::spec(&s.cycle, o))
+/// The frozen battles, in file order.
+fn matrix() -> Vec<(String, BattleInput)> {
+    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/inputs.json");
+    let text = std::fs::read_to_string(p).expect("tests/golden/inputs.json");
+    let cases: Vec<Frozen> = serde_json::from_str(&text).expect("inputs.json parses");
+    cases
+        .into_iter()
+        .map(|mut c| {
+            let units = c
+                .input
+                .allies
+                .iter_mut()
+                .chain(c.input.waves.iter_mut().flatten());
+            let mut n = 0;
+            for (u, (entity, def)) in units.zip(&c.ids) {
+                u.entity = entity.map(EntityId);
+                u.def_id = def.clone();
+                n += 1;
+            }
+            assert_eq!(n, c.ids.len(), "{}: ids and units differ in number", c.name);
+            (c.name, c.input)
+        })
         .collect()
 }
 
-/// A starting operative of `class`, generated the way `sim::choose_map` makes the crew, from a
-/// generator of its own so the classes do not shift each other.
-fn starter(class: &str) -> UnitSpec {
-    unit::person(&operative::starter(&mut Rng::new(SEED), 900, class), None)
-}
-
-/// The first tile (in index order) on `ring` that `ok` accepts.
-fn tile_on(s: &GameState, ring: i32, ok: impl Fn(&GameState, u16) -> bool) -> u16 {
-    (0..board::tiles() as u16)
-        .find(|i| board::ring(*i) == ring && ok(s, *i))
-        .unwrap_or_else(|| panic!("no fitting tile on ring {ring}"))
-}
-
-/// A plain hostile city tile with enemies on it.
-fn city(s: &GameState, i: u16) -> bool {
-    let t = s.cycle.tile(i);
-    t.terrain == Terrain::City && !s.cycle.is_owned(i) && !t.waves.is_empty()
-}
-
-fn waves_of(s: &GameState, i: u16) -> usize {
-    s.cycle.tile(i).waves.len()
-}
-
-/// Replaces the enemies of a tile and takes its lair strength off.
-fn set_waves(s: &mut GameState, i: u16, waves: Vec<Vec<String>>) {
-    let t = s.cycle.tile_mut(i);
-    t.waves = waves;
-    t.danger_bp = 0;
-}
-
-fn core_tile(s: &GameState) -> u16 {
-    (0..board::tiles() as u16)
-        .find(|i| s.cycle.tile(*i).special == Some(SpecialKind::Core))
-        .expect("the map has a core")
-}
-
-fn hold_doctrines(s: &mut GameState, ids: &[&str]) {
-    s.cycle.set_doctrines(ids.iter().copied());
-}
-
-fn set_armory(s: &mut GameState, level: i32) {
-    for a in &content().armory {
-        s.cycle
-            .armory
-            .insert(a.id.clone(), Track { level, breaks: 0 });
-    }
-}
-
-/// A game that owns one district tile next to the HQ, garrisoned by the first of the crew, with
-/// enough residents and materials to staff and pay for anything built there. Returns the tile.
-fn held_tile(s: &mut GameState) -> u16 {
-    let tile = tile_on(s, 1, |s, i| {
-        s.cycle.tile(i).terrain == Terrain::City && s.cycle.district_of(i).is_some()
-    });
-    let guard = s.cycle.operatives().next().unwrap().id.0;
-    let d = s.cycle.district_of(tile).unwrap() as usize;
-    s.cycle.tile_mut(tile).warden = balance().warden_max;
-    s.cycle.district_mut(d as u16).population = 40;
-    s.cycle.resources[idle_engine::data::Res::get("scrap")] = 10_000;
-    s.cycle.resources[idle_engine::data::Res::get("parts")] = 10_000;
-    let claim = Command::Claim {
-        tile,
-        garrison: Some(guard),
-    };
-    commands::apply(s, &claim).unwrap();
-    // Claims cost scrap (阶段 3 S6); the stock is part of the threat, so put it back.
-    s.cycle.resources[idle_engine::data::Res::get("scrap")] = 10_000;
-    tile
-}
-
-fn build(s: &mut GameState, tile: u16, facility: &str) {
-    let cmd = Command::Build {
-        tile,
-        facility: Some(facility.into()),
-    };
-    commands::apply(s, &cmd).unwrap();
-}
-
-/// The defence battle of a real surge on `tile`.
-fn surge(s: &GameState, tile: u16) -> BattleInput {
-    let calc = economy::calc(s);
-    defense::surge_setup(s, &calc, tile, None, BattleKind::Surge)
-        .expect("the tile has a surge source")
-        .input
-}
-
-// ---------------------------------------------------------------------------
-// The matrix
-
-fn gambit(cond: Cond, act: Act) -> Gambit {
-    Gambit {
-        cond,
-        cond2: None,
-        act,
-        target: Target::Default,
-        on: true,
-    }
-}
-
-/// A crew far past what the first hours give: for fights that should last.
-fn veterans(units: &[UnitSpec], hp: i32, atk: i32) -> Vec<UnitSpec> {
-    let mut v = units.to_vec();
-    for u in &mut v {
-        u.max_hp *= hp;
-        u.atk *= atk;
-    }
-    v
-}
-
-fn input_json(i: &BattleInput) -> String {
-    serde_json::to_string(i).unwrap()
-}
-
-/// Every case by name, in a fixed order.
-fn matrix() -> Vec<(String, BattleInput)> {
-    let c = content();
-    let s0 = base();
-    let squad = crew(&s0);
-    let mut out: Vec<(String, BattleInput)> = Vec::new();
-
-    // Every enemy on rings 1, 3 and 5: a pair of them against the starting crew.
-    for id in c.enemies.keys() {
-        for ring in [1, 3, 5] {
-            let mut s = s0.clone();
-            let tile = tile_on(&s, ring, city);
-            set_waves(&mut s, tile, vec![vec![id.clone(), id.clone()]]);
-            out.push((
-                format!("enemy/{id}/ring{ring}"),
-                routes::route_battle(&s, &squad, tile, true),
-            ));
-        }
-    }
-
-    // A starting operative of every class, beside the crew's first, on a ring 2 tile.
-    let ring2 = tile_on(&s0, 2, city);
-    for class in c.classes.keys() {
-        let members = vec![starter(class), squad[0].clone()];
-        out.push((
-            format!("class/{class}"),
-            routes::route_battle(&s0, &members, ring2, true),
-        ));
-    }
-
-    // Each doctrine held alone (and none, to read them against), on a ring 3 tile.
-    let ring3 = tile_on(&s0, 3, city);
-    let plain = routes::route_battle(&s0, &squad, ring3, true);
-    for d in &c.doctrines {
-        let mut s = s0.clone();
-        hold_doctrines(&mut s, &[&d.id]);
-        let input = routes::route_battle(&s, &squad, ring3, true);
-        assert_ne!(
-            input_json(&input),
-            input_json(&plain),
-            "doctrine {} changes nothing in the battle input",
-            d.id
-        );
-        out.push((format!("doctrine/{}", d.id), input));
-    }
-    out.push(("doctrine/none".into(), plain.clone()));
-
-    // Every armory track a few levels up.
-    let mut s = s0.clone();
-    set_armory(&mut s, 3);
-    let input = routes::route_battle(&s, &squad, ring3, true);
-    assert_ne!(
-        input_json(&input),
-        input_json(&plain),
-        "armory changes nothing"
-    );
-    out.push(("armory/level3".into(), input));
-
-    // A surge on a held tile, the armory a few levels up so the fights are close: bare, then with each facility that stands with the defenders
-    // (tags for either side, a fixture, what it gives those within reach, grounding) built on it
-    // and staffed.
-    let mut held = s0.clone();
-    let tile = held_tile(&mut held);
-    set_armory(&mut held, 4);
-    let bare = surge(&held, tile);
-    out.push(("surge/bare".into(), bare.clone()));
-    for f in &c.facilities {
-        let gives_around = c.defs[&f.id].gives.iter().any(|g| {
-            matches!(
-                g.to,
-                idle_engine::data::defs::Toward::Space(idle_engine::data::defs::Space::Within(_))
-            )
-        });
-        if f.defence.is_empty() && f.fixture.is_none() && !gives_around {
-            continue;
-        }
-        let mut s = held.clone();
-        build(&mut s, tile, &f.id);
-        let input = surge(&s, tile);
-        // The facility is staffed and in reach: it shows in the input beyond the militia count.
-        let shows = input.scene != bare.scene
-            || input.allies.iter().any(|u| u.support())
-            || input.allies[0].effects.len() != bare.allies[0].effects.len();
-        assert!(shows, "facility {} does not reach the surge", f.id);
-        out.push((format!("surge/{}", f.id), input));
-    }
-    // The HQ's own guard.
-    out.push(("surge/hq".into(), surge(&s0, board::hq())));
-
-    // Militia alone in 1, 2 and 3 units against the surge the held tile gets.
-    let per = balance().militia_per_unit.max(1);
-    for n in 1..=3 {
-        let allies = defense::militia_units((n - 1) * per + 2, 0);
-        assert_eq!(allies.len(), n as usize);
-        out.push((
-            format!("militia/{n}"),
-            BattleInput {
-                allies,
-                ..bare.clone()
-            },
-        ));
-    }
-
-    // The core, against a crew that can stand in front of it for a while.
-    let core = core_tile(&s0);
-    out.push((
-        "core".into(),
-        routes::route_battle(&s0, &veterans(&squad, 6, 4), core, true),
-    ));
-
-    // The three ways to lose. Wipe: the crew on ring 5.
-    let ring5 = tile_on(&s0, 5, city);
-    out.push((
-        "wipe".into(),
-        routes::route_battle(&s0, &squad, ring5, true),
-    ));
-    // Emergency retreat: the same fight, the first of the crew calls it when hurt.
-    let mut hurt = squad.clone();
-    hurt[0].orders.insert(
-        0,
-        of_gambit(&gambit(
-            Cond::SelfHpBelow { pct: 60 },
-            Act::RetreatEmergency,
-        )),
-    );
-    out.push((
-        "retreat/emergency".into(),
-        routes::route_battle(&s0, &hurt, ring5, true),
-    ));
-    // Planned retreat: leave after the first wave of a tile with several.
-    let deep = (1..=board::max_ring())
-        .find_map(|r| {
-            (0..board::tiles() as u16)
-                .find(|i| board::ring(*i) == r && city(&s0, *i) && waves_of(&s0, *i) > 1)
-        })
-        .expect("a tile with more than one wave");
-    let mut careful = veterans(&squad, 6, 2);
-    careful[1]
-        .orders
-        .push(of_gambit(&gambit(Cond::Always, Act::RetreatPlanned)));
-    out.push((
-        "retreat/planned".into(),
-        routes::route_battle(&s0, &careful, deep, true),
-    ));
-
-    for (_, input) in &mut out {
-        input.record = true;
-    }
-    out
-}
-
-// ---------------------------------------------------------------------------
-// The file
-
-/// One line of `tests/golden/battles.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Case {
     name: String,

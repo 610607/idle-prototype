@@ -11,6 +11,7 @@
 
 use super::condition::{Cmp, Condition, EventFilter, Qty, Reading, Scope, Whom};
 use super::event::EventKind;
+use super::grammar::sentence::Part;
 use super::{Act, Cond, Gambit, Gauge, Tag, Target};
 use serde::{Deserialize, Serialize};
 
@@ -18,22 +19,90 @@ use serde::{Deserialize, Serialize};
 ///
 /// 内容里条件写成通用的条件式（`"if"`，`data::condition`）；读入时翻译一次成 `conds`：认得出
 /// 的写法翻成战斗里的快速路径（[`Check`] 的专用变体），其余的整个留成 [`Check::General`]。
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Sentence {
-    pub when: When,
-    #[serde(
-        rename = "if",
-        default,
-        skip_serializing_if = "Vec::is_empty",
-        with = "compiled"
-    )]
-    pub conds: Vec<Check>,
-    pub who: Who,
-    /// 做什么：一串步（动词和参数，`data::verb`）。内容里写作 `"do"`。
-    #[serde(rename = "do", with = "super::verb::steps")]
-    pub then: Vec<Outcome>,
-    #[serde(default, skip_serializing_if = "Cost::is_free")]
-    pub cost: Cost,
+pub type Sentence = super::grammar::sentence::Sentence<When, Conds, Who, Steps, Cost>;
+
+/// 句式的条件段：读入时翻成的一串条件（[`compiled`]）；没写是空的（总成立）。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Conds(pub Vec<Check>);
+
+/// 句式的“做什么”段：一串步（动词和参数，`data::verb`），读入时查过写法。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Steps(pub Vec<Outcome>);
+
+macro_rules! column {
+    ($t:ident, $item:ty) => {
+        impl std::ops::Deref for $t {
+            type Target = Vec<$item>;
+            fn deref(&self) -> &Vec<$item> {
+                &self.0
+            }
+        }
+        impl std::ops::DerefMut for $t {
+            fn deref_mut(&mut self) -> &mut Vec<$item> {
+                &mut self.0
+            }
+        }
+        impl From<Vec<$item>> for $t {
+            fn from(v: Vec<$item>) -> Self {
+                $t(v)
+            }
+        }
+        impl<'a> IntoIterator for &'a $t {
+            type Item = &'a $item;
+            type IntoIter = std::slice::Iter<'a, $item>;
+            fn into_iter(self) -> Self::IntoIter {
+                self.0.iter()
+            }
+        }
+    };
+}
+column!(Conds, Check);
+column!(Steps, Outcome);
+
+impl Serialize for Conds {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        compiled::serialize(&self.0, s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Conds {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        compiled::deserialize(d).map(Conds)
+    }
+}
+
+impl Serialize for Steps {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        super::verb::steps::serialize(&self.0, s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Steps {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        super::verb::steps::deserialize(d).map(Steps)
+    }
+}
+
+impl Part for When {}
+impl Part for Who {}
+impl Part for Steps {}
+
+impl Part for Conds {
+    fn absent() -> Option<Self> {
+        Some(Conds::default())
+    }
+    fn blank(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl Part for Cost {
+    fn absent() -> Option<Self> {
+        Some(Cost::default())
+    }
+    fn blank(&self) -> bool {
+        self.is_free()
+    }
 }
 
 /// 时机。
@@ -272,9 +341,9 @@ impl Sentence {
     pub fn rule(sw: Switch) -> Sentence {
         Sentence {
             when: When::Always,
-            conds: vec![],
+            conds: vec![].into(),
             who: Who::Own,
-            then: vec![Outcome::Switch(sw)],
+            then: vec![Outcome::Switch(sw)].into(),
             cost: Cost::default(),
         }
     }
@@ -283,7 +352,7 @@ impl Sentence {
     pub fn regen(bp: i32) -> Sentence {
         Sentence {
             when: When::RoundStart,
-            conds: vec![],
+            conds: vec![].into(),
             who: Who::Own,
             then: vec![Outcome::Heal {
                 bp,
@@ -291,7 +360,8 @@ impl Sentence {
                 scale: None,
                 per: Per::Once,
                 to: Rel::Own,
-            }],
+            }]
+            .into(),
             cost: Cost::default(),
         }
     }
@@ -300,9 +370,9 @@ impl Sentence {
     pub fn transmute(when: When, from: Tag, to: Tag, stacks: i32) -> Sentence {
         Sentence {
             when,
-            conds: vec![Check::EventTag { tag: from }],
+            conds: vec![Check::EventTag { tag: from }].into(),
             who: Who::Event,
-            then: vec![Outcome::Convert { to, n: stacks }],
+            then: vec![Outcome::Convert { to, n: stacks }].into(),
             cost: Cost::default(),
         }
     }
@@ -311,14 +381,15 @@ impl Sentence {
     pub fn consume_burst(bp: i32) -> Sentence {
         Sentence {
             when: When::TagConsumed,
-            conds: vec![],
+            conds: vec![].into(),
             who: Who::Event,
             then: vec![Outcome::Hurt {
                 bp,
                 of: Of::MaxHp,
                 per: Per::ConsumedStack,
                 to: Rel::Main,
-            }],
+            }]
+            .into(),
             cost: Cost::default(),
         }
     }
