@@ -517,13 +517,18 @@ export function SkirmishScreen() {
 function FightPage({ o, onClose }: { o: { report: BattleReport; title: string }; onClose: () => void }) {
   return (
     <div className="sk-page">
-      <Page title={o.title} icon="report" onClose={onClose}>
-        <BattleReportView report={o.report} />
-        <div className="sk-btns" style={{ marginTop: 8 }}>
-          <button className="btn primary" onClick={onClose}>
+      <Page
+        title={o.title}
+        icon="report"
+        onClose={onClose}
+        noCrumbs
+        extra={
+          <button className="btn primary small" onClick={onClose}>
             {t('errands.sk.fight_done')}
           </button>
-        </div>
+        }
+      >
+        <BattleReportView report={o.report} />
       </Page>
     </div>
   );
@@ -662,7 +667,7 @@ function BagSheet({ sk, item, setItem, onClose }: { sk: SkirmishView; item: numb
       {!items.length ? <span className="small faint">{t('errands.sk.bag_empty')}</span> : null}
       {it ? (
         <div className="sk-use stack" style={{ gap: 6 }}>
-          <span className="small">{tn('errands.sk.potion', { potion: <RefChip r={resRef(it.id)} compact />, n: it.n, hp: heal })}</span>
+          <span className="small">{tn('errands.sk.potion', { potion: <RefChip r={resRef(it.id)} />, n: it.n, hp: heal })}</span>
           {!using ? (
             <div className="sk-btns">
               <button className="btn primary" onClick={() => setUsing(true)}>
@@ -673,7 +678,7 @@ function BagSheet({ sk, item, setItem, onClose }: { sk: SkirmishView; item: numb
             <>
               <span className="small muted">{t('errands.sk.pick')}</span>
               {sk.party.map((p) => {
-                const why = p.down ? t('errands.sk.cant_down') : p.hp >= p.max ? t('errands.sk.full') : (p.max - p.hp) * 2 < heal ? t('errands.sk.little') : undefined;
+                const why = p.down ? t('errands.sk.cant_down') : p.hp >= p.max ? t('errands.sk.full') : undefined;
                 return (
                   <MemberRow
                     key={p.id}

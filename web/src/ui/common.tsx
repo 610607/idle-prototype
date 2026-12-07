@@ -386,7 +386,9 @@ export function Page({
   extra,
   wideRight,
   selfTerm,
+  noCrumbs,
 }: {
+  noCrumbs?: boolean;
   title: ReactNode;
   icon?: string;
   onClose: () => void;
@@ -405,7 +407,7 @@ export function Page({
         </button>
         {icon ? <Icon id={icon} size={32} /> : null}
         <div className="grow" style={{ minWidth: 0 }}>
-          <div className="crumbs ellipsis">
+          <div className="crumbs ellipsis" hidden={noCrumbs}>
             <button onClick={() => popTo(0)}>{tabName}</button>
             {pages.slice(0, -1).map((p, k) => (
               <span key={k}>
