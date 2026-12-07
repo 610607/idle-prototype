@@ -4032,3 +4032,104 @@ mod tests {
         assert!(n > 10, "{n}");
     }
 }
+
+/// 一个角色定义的人物页（#378：队员、敌人、守军、NPC 同一张）：按定义看，没有人物块的
+/// 人（敌人、守军、NPC）就是这些；招募来的队员另看 [`OpView`]。
+#[derive(Serialize)]
+pub struct CharSheet {
+    /// 角色定义的编号。
+    pub id: String,
+    pub name: String,
+    /// 引用（职业、敌人有；守军、NPC 还没有引用的种类）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<Ref>,
+    /// 哪一种：`class`、`enemy`、`defender`、`npc`。
+    pub kind: &'static str,
+    pub icon: String,
+    pub front: bool,
+    /// 九项属性（按 `stats.json` 的顺序）。
+    pub stats: Vec<i32>,
+    /// 什么都不靠时的生命、攻击、防御、速度、AP、PP（属性管线第 1 到 5 步）。
+    pub hp: i32,
+    pub atk: i32,
+    pub def: i32,
+    pub spd: i32,
+    pub ap: i32,
+    pub pp: i32,
+    pub traits: Vec<TraitView>,
+    pub skills: Vec<SkillView>,
+    /// 角色标签（职业、性格、爱好、行为、阵营）。
+    pub labels: Vec<Tag>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub faction: Option<Tag>,
+    /// 参战条件（`hostile_near`、`in_party`、`attacked`、`never`）。
+    pub join: crate::rules::sides::Join,
+    /// 救出来或招降以后进家当的职业。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recruit_as: Option<Ref>,
+    pub reads: Vec<Tag>,
+    pub writes: Vec<Tag>,
+}
+
+/// 角色定义 `def` 的人物页；不是角色就是 `None`。
+pub fn char_sheet(def: &str) -> Option<CharSheet> {
+    use crate::data::Role;
+    let c = content();
+    let cd = c.characters().find(|x| x.id == def)?;
+    let d = c.def(def)?;
+    let ch = d.character.as_ref()?;
+    let a = crate::mech::attrs::attrs_of(
+        &crate::mech::attrs::Probe::plain(def),
+        &crate::mech::attrs::Scene::bare(),
+    );
+    let traits: Vec<TraitView> = ch.traits.iter().map(|t| trait_view(t, false)).collect();
+    let skills: Vec<SkillView> = d
+        .skills()
+        .filter_map(|s| c.skills.get(s).map(|s| skill_view(s, None)))
+        .collect();
+    let mut reads: Vec<Tag> = Vec::new();
+    let mut writes: Vec<Tag> = Vec::new();
+    for (r, w) in traits
+        .iter()
+        .map(|t| (&t.reads, &t.writes))
+        .chain(skills.iter().map(|s| (&s.reads, &s.writes)))
+    {
+        reads.extend(r.iter().copied());
+        writes.extend(w.iter().copied());
+    }
+    reads.sort();
+    reads.dedup();
+    writes.sort();
+    writes.dedup();
+    Some(CharSheet {
+        id: def.into(),
+        name: crate::mech::unit::def_name(def),
+        r#ref: refs::of_def(def),
+        kind: match cd.role() {
+            Some(Role::Class) => "class",
+            Some(Role::Enemy) => "enemy",
+            Some(Role::Defender) => "defender",
+            Some(Role::Npc) | None => "npc",
+        },
+        icon: d.icon.clone(),
+        front: d.fighter().row == crate::data::Row::Front,
+        stats: a.stats.clone(),
+        hp: a.hp,
+        atk: a.atk,
+        def: a.def,
+        spd: a.spd,
+        ap: a.ap,
+        pp: a.pp,
+        traits,
+        skills,
+        labels: ch.labels.clone(),
+        faction: crate::mech::sides::faction(def),
+        join: ch.join,
+        recruit_as: cd
+            .recruit_as
+            .as_deref()
+            .map(|x| refs::of(RefKind::Class, x)),
+        reads,
+        writes,
+    })
+}

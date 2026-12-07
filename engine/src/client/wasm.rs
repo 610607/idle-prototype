@@ -172,6 +172,11 @@ impl WasmEngine {
         self.inner.json(|e| e.research_impact())
     }
 
+    /// 角色定义的人物页（`Engine::character_json`）。
+    pub fn character(def: &str) -> String {
+        Engine::character_json(def)
+    }
+
     pub fn content() -> String {
         Engine::content_json()
     }

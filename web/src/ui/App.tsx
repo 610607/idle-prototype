@@ -17,7 +17,7 @@ import { LensBar, lensAvailable, useDistrictLensOn } from './Lens';
 import { DistrictsPanel, HQPanel, OutPanel } from './Panels';
 import { setLookingHome, SkirmishScreen, useLookingHome } from './Skirmish';
 import { Archive, ResearchPanel } from './Research';
-import { CandidateSheet, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
+import { CandidateSheet, CharPage, DistrictSheet, OpSheet, SquadSheet, TideSheet } from './Sheets';
 import { DebugLayer } from './Debug';
 import { ColumnNav, Dock, Overview, Pills, TaskFlash, useWide, type NavId } from './Shell';
 import { PickSheet, TeamPage } from './Team';
@@ -68,6 +68,8 @@ function sameSheet(a: Sheet, b: Sheet): boolean {
       return a.tile === (b as typeof a).tile;
     case 'op':
       return a.op === (b as typeof a).op;
+    case 'char':
+      return a.def === (b as typeof a).def;
     case 'candidate':
       return a.candidate === (b as typeof a).candidate;
     case 'district':
@@ -603,6 +605,8 @@ function SheetHost({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
       return null;
     case 'op':
       return <OpSheet key={sheet.op} op={sheet.op} onClose={onClose} />;
+    case 'char':
+      return <CharPage key={sheet.def} def={sheet.def} onClose={onClose} />;
     case 'candidate':
       return <CandidateSheet candidate={sheet.candidate} onClose={onClose} />;
     case 'district':

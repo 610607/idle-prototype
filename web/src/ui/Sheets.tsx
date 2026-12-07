@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { resKeys, resWith } from '../resources';
-import type { Cond, DistrictView, DryRun, Gambit, OpView, Target } from '../types';
+import type { CharSheet, Cond, DistrictView, DryRun, Gambit, GrowingView, OpView, SkillView, Target, TraitView } from '../types';
 import { Bar, Cost, DryRunView, fmtIn, LapsLine, OUTCOME_NAMES, Page, Rarity, Section, shows, softDisabled, SQUAD_HEX, TagIO, useCtx } from './common';
 import { HpBar, OpRow, TideRows } from './Panels';
 import { RoutineMarks, useRoutine } from './Routine';
@@ -146,6 +146,62 @@ export function OpSheet({ op, onClose, hp }: { op: number; onClose: () => void; 
   );
 }
 
+/** 一个角色定义的人物页（#378）：敌人、守军、NPC 和队员同一张，按定义看（属性、特质、技能、
+ *  角色标签、阵营、参战条件）。 */
+export function CharPage({ def, onClose }: { def: string; onClose: () => void }) {
+  const { game } = useCtx();
+  const c: CharSheet | null = useMemo(() => game.character(def), [game, def]);
+  if (!c)
+    return (
+      <Page title={t('sheets.char.title')} onClose={onClose}>
+        <p className="muted">{t('sheets.char.missing')}</p>
+      </Page>
+    );
+  const kindRef = c.ref ?? undefined;
+  return (
+    <Page title={c.name} noCrumbs selfTerm={c.ref?.term} onClose={onClose}>
+      <div className="op-hero">
+        <div className="op-hero-art">
+          <Icon id={c.icon} size={96} />
+        </div>
+        <div className="op-hero-info">
+          <h2 className="op-hero-name">{c.name}</h2>
+          <div className="row wrap" style={{ gap: 6 }}>
+            {kindRef ? <RefChip r={kindRef} /> : null}
+            <span className="chip">{t(`sheets.char.kind.${c.kind}`)}</span>
+            <span className="chip">{t(c.front ? 'sheets.char.front' : 'sheets.char.back')}</span>
+          </div>
+          <div className="row wrap small" style={{ gap: 4 }}>
+            <span className="muted">{t('sheets.char.faction')}</span>
+            {c.faction ? <TagChip tag={c.faction} /> : <span>{t('sheets.char.no_faction')}</span>}
+            <span className="muted">·</span>
+            <span className="muted">{t('sheets.char.join')}</span>
+            <span>{t(`sheets.char.join_${c.join}`)}</span>
+          </div>
+          {c.labels.filter((x) => x !== c.faction).length ? (
+            <div className="row wrap" style={{ gap: 4 }}>
+              {c.labels
+                .filter((x) => x !== c.faction)
+                .map((x) => (
+                  <TagChip key={x} tag={x} />
+                ))}
+            </div>
+          ) : null}
+          <TagIO reads={c.reads} writes={c.writes} />
+        </div>
+      </div>
+      <OpStats o={{ derived: c, stats: c.stats }} />
+      {c.traits.length ? <OpTraits o={c} /> : null}
+      <OpSkills o={c} />
+      {c.recruit_as ? (
+        <div className="row wrap small" style={{ gap: 6 }}>
+          {tn('sheets.char.recruit', { class: <RefChip r={c.recruit_as} /> })}
+        </div>
+      ) : null}
+    </Page>
+  );
+}
+
 function HealBlock({ o }: { o: OpView }) {
   const { view, run } = useCtx();
   const h = o.health;
@@ -201,7 +257,10 @@ export function OpDetail({ o }: { o: OpView }) {
   );
 }
 
-function OpStats({ o }: { o: OpView }) {
+/** 人物页的数值、特质、技能三块（队员和别的角色同用，#378）。 */
+type StatsOf = { derived: { hp: number; atk: number; def: number; spd: number; ap: number; pp: number }; stats: number[] };
+
+function OpStats({ o }: { o: StatsOf }) {
   const { game } = useCtx();
   const d = o.derived;
   return (
@@ -241,7 +300,7 @@ function OpStats({ o }: { o: OpView }) {
   );
 }
 
-function OpTraits({ o }: { o: OpView }) {
+function OpTraits({ o }: { o: { traits: TraitView[]; growing?: GrowingView[] } }) {
   const { view } = useCtx();
   const g = useGlossary();
   return (
@@ -260,7 +319,7 @@ function OpTraits({ o }: { o: OpView }) {
             </div>
           </div>
         ))}
-        {o.growing.map((gr) => (
+        {(o.growing ?? []).map((gr) => (
           <div key={gr.id} className="trait" style={{ borderStyle: 'dashed' }}>
             <div className="row wrap small" style={{ gap: 6 }}>
               <Icon id="talent" size={14} />
@@ -303,7 +362,7 @@ function OpGiven({ o }: { o: OpView }) {
   );
 }
 
-function OpSkills({ o }: { o: OpView }) {
+function OpSkills({ o }: { o: { skills: SkillView[] } }) {
   const { view } = useCtx();
   const g = useGlossary();
   return (

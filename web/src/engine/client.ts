@@ -6,6 +6,7 @@ import wasmUrl from './pkg/idle_engine_bg.wasm?url';
 import { setBoard } from '../board';
 import { setResources } from '../resources';
 import type {
+  CharSheet,
   RoutineView,
   ImpactView,
   Glossary,
@@ -338,6 +339,12 @@ export class Game {
   walkAfter(cell: number): SkirmishView | null {
     const e = this.engine as unknown as { walk_after?: (cell: number) => string };
     return e.walk_after ? (JSON.parse(e.walk_after(cell)) as SkirmishView | null) : null;
+  }
+
+  /** 角色定义的人物页（引擎 `character`，#378）；旧的 WebAssembly 没有这个入口、或不是角色时给 null。 */
+  character(def: string): CharSheet | null {
+    const w = WasmEngine as unknown as { character?: (def: string) => string };
+    return w.character ? (JSON.parse(w.character(def)) as CharSheet | null) : null;
   }
 
   /** 本局套路: the reactions this cycle can set off, what is half there, marks for offers and candidates. */
