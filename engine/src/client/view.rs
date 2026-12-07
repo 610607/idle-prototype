@@ -2525,7 +2525,7 @@ pub struct SkirmishFight {
     pub won: bool,
 }
 
-pub(crate) fn skirmish_view(
+pub fn skirmish_view(
     state: &GameState,
     sk: &crate::mech::skirmish::Skirmish,
 ) -> Option<SkirmishView> {
@@ -2545,13 +2545,13 @@ pub(crate) fn skirmish_view(
             Some(SkirmishGroupView {
                 cell: c,
                 label: g.label(c),
-                alive: sk.alive[k],
+                alive: sk.alive(k),
                 alert: grp.alert,
                 act: (grp.act != crate::data::skirmish::Act::Guard).then(|| grp.act.id()),
                 faction: grp.faction.map(|f| refs::tag(state, f)),
                 foe: crate::mech::skirmish::foe(map, sk, k),
                 mods: grp.mods.iter().map(|m| m.id()).collect(),
-                heard: sk.heard.get(k).copied().flatten().map(cell),
+                heard: sk.heard(k).map(cell),
                 roused: crate::mech::skirmish::roused(sk, k),
                 stunned: crate::mech::skirmish::stunned(sk, k),
                 foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
@@ -2613,7 +2613,7 @@ pub(crate) fn skirmish_view(
                     }
                     a
                 },
-                reach: if sk.alive[k] && crate::mech::skirmish::foe(map, sk, k) {
+                reach: if sk.alive(k) && crate::mech::skirmish::foe(map, sk, k) {
                     crate::mech::skirmish::group_reach(state, map, sk, k)
                 } else {
                     0

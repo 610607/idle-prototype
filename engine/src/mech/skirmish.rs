@@ -24,14 +24,14 @@ use crate::data::grammar::sides::Stance;
 use crate::data::skirmish::{Act, Ground, KitUse, Mod, Motive, SkirmishDef, TerrainDef};
 use crate::data::Tag;
 use crate::data::{balance, content};
-use crate::kernel::cols::Row;
+use crate::kernel::cols::{Row, Side};
 use crate::kernel::entity::EntityId;
 use crate::mech::battle;
 use crate::mech::battle::report::UnitSpec;
 use crate::mech::battle::report::{BattleInput, BattleReport};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
-pub use crate::mech::state::{Brawl, Dropped, End, Fight, Light, Site, Skirmish};
+pub use crate::mech::state::{Brawl, Crew, Dropped, End, Fight, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
 use crate::rules::agenda::{self, Urgent};
 use crate::rules::lore::Lore;
@@ -75,28 +75,21 @@ impl Skirmish {
             site,
             party: party.to_vec(),
             at: None,
-            alive: vec![true; map.groups.len()],
             hurt,
             steps: 0,
+            crew: Crew::new(map.grid(), (0..map.groups.len()).map(|k| map.cell(k))),
             fights: Vec::new(),
             end: None,
             potions: 0,
-            pos: Vec::new(),
-            roused: Vec::new(),
-            leg: Vec::new(),
-            foe_hurt: Vec::new(),
-            heard: Vec::new(),
             brawls: Vec::new(),
             lights: Vec::new(),
             kit: Vec::new(),
-            stun: Vec::new(),
             marks: Vec::new(),
             loot: crate::data::Resources::default(),
             side: party
                 .iter()
                 .filter_map(|id| state.cycle.entities.get(*id))
                 .find_map(|e| crate::mech::sides::faction(e.def.as_str())),
-            status: Vec::new(),
             met: Default::default(),
             chatter: Vec::new(),
             lore: None,
@@ -107,6 +100,47 @@ impl Skirmish {
     /// 这张小地图的定义。
     pub fn def(&self) -> Option<&'static SkirmishDef> {
         content().skirmish(&self.map)
+    }
+
+    /// 第 `k` 组还在不在（没有这一组算不在）。
+    pub fn alive(&self, k: usize) -> bool {
+        k < self.crew.len() && self.crew.alive.get(Row(k as u32))
+    }
+
+    /// 第 `k` 组没了。
+    pub fn kill(&mut self, k: usize) {
+        self.crew.alive.set(Row(k as u32), false);
+    }
+
+    /// 每组还在不在，按组号（存进冻结的地块）。
+    pub fn alive_all(&self) -> Vec<bool> {
+        self.crew.alive.as_slice().to_vec()
+    }
+
+    /// 按组号设每组还在不在（多出来的组不管）。
+    pub fn set_alive_all(&mut self, alive: &[bool]) {
+        for (k, &a) in alive.iter().enumerate().take(self.crew.len()) {
+            self.crew.alive.set(Row(k as u32), a);
+        }
+    }
+
+    /// 第 `k` 组站的格子（会走的组按走到的算）。
+    pub fn pos(&self, k: usize) -> u16 {
+        self.crew.at.at(Row(k as u32)).unwrap_or(0)
+    }
+
+    /// 第 `k` 组走到 `c`。
+    pub fn set_pos(&mut self, k: usize, c: u16) {
+        self.crew.at.put(Row(k as u32), Some(c));
+    }
+
+    /// 第 `k` 组听见哪一格打起来了。
+    pub fn heard(&self, k: usize) -> Option<u16> {
+        if k < self.crew.len() {
+            self.crew.heard.get(Row(k as u32))
+        } else {
+            None
+        }
     }
 }
 
@@ -154,7 +188,7 @@ fn foe_units(state: &GameState, site: Site, foes: &[String], hurt: &[i32]) -> Ve
 
 /// 第 `k` 组每个敌人掉的生命（没伤时是空的）。
 pub fn foe_hurt(sk: &Skirmish, k: usize) -> &[i32] {
-    sk.foe_hurt.get(k).map_or(&[], |v| v.as_slice())
+    sk.crew.hurt.get(Row(k as u32))
 }
 
 /// 第 `c` 格现在是什么地形：扔下的毒瓶还在冒的（这一格和旁边四格）先算，再按地图写的字。
@@ -173,7 +207,12 @@ pub fn terrain_at(map: &SkirmishDef, sk: &Skirmish, c: u16) -> Option<&'static T
 
 /// 第 `k` 组这一回合被闪光弹晃住了，不动。
 pub fn stunned(sk: &Skirmish, k: usize) -> bool {
-    sk.stun.get(k).is_some_and(|&u| sk.steps <= u)
+    k < sk.crew.len()
+        && sk
+            .crew
+            .stun
+            .get(Row(k as u32))
+            .is_some_and(|u| sk.steps <= u)
 }
 
 /// 扔在地上的这件道具还在起作用。
@@ -286,12 +325,12 @@ fn stage(
     site: Site,
     ours: &[UnitSpec],
     groups: &[u16],
-    hurt: &[Vec<i32>],
+    hurt: Option<&Side<i32>>,
 ) -> BattleInput {
     let theirs = groups
         .iter()
         .map(|&g| {
-            let h = hurt.get(g as usize).map_or(&[][..], |v| v.as_slice());
+            let h = hurt.map_or(&[][..], |h| h.get(Row(g as u32)));
             wave(state, site, &map.groups[g as usize].foes, h)
         })
         .collect();
@@ -312,7 +351,7 @@ pub fn gauntlet(
     let party = members(state, party, &[]);
     let ours = standing(&party);
     let all: Vec<u16> = (0..map.groups.len() as u16).collect();
-    stage(state, map, site, &ours, &all, &[])
+    stage(state, map, site, &ours, &all, None)
 }
 
 /// 还站得起来的人（骑在别人身上的跟着宿主进场）。
@@ -334,7 +373,7 @@ pub fn engaged(map: &SkirmishDef, alive: &[bool], cell: u16) -> Vec<u16> {
 /// （阵营关系表里友好或中立，比如镇上的人）不算。
 pub fn contact(map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
     let live: Vec<bool> = (0..map.groups.len())
-        .map(|k| sk.alive[k] && foe(map, sk, k))
+        .map(|k| sk.alive(k) && foe(map, sk, k))
         .collect();
     engaged_by(map, &live, |k| group_at(map, sk, k), cell)
 }
@@ -387,7 +426,7 @@ pub fn clear_line(map: &SkirmishDef, sk: &Skirmish, a: u16, b: u16) -> bool {
 pub fn shot(state: &GameState, map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
     let g = map.grid();
     let mut out: Vec<(i32, u16)> = (0..map.groups.len())
-        .filter(|&k| sk.alive[k] && foe(map, sk, k) && !stunned(sk, k))
+        .filter(|&k| sk.alive(k) && foe(map, sk, k) && !stunned(sk, k))
         .filter_map(|k| {
             let at = group_at(map, sk, k)?;
             let d = g.manhattan(at, cell);
@@ -415,7 +454,7 @@ pub fn can_shoot(state: &GameState, map: &SkirmishDef, sk: &Skirmish, k: usize) 
         return false;
     };
     sk.end.is_none()
-        && sk.alive.get(k).copied().unwrap_or(false)
+        && sk.alive(k)
         && foe(map, sk, k)
         && map.grid().manhattan(at, there) <= party_reach(state, sk)
         && clear_line(map, sk, at, there)
@@ -458,7 +497,7 @@ pub fn beside(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
         return false;
     };
     k < map.groups.len()
-        && sk.alive[k]
+        && sk.alive(k)
         && !foe(map, sk, k)
         && sk.end.is_none()
         && map.grid().manhattan(at, there) == 1
@@ -536,7 +575,7 @@ pub fn group_name(map: &SkirmishDef, k: usize) -> String {
 
 /// 能对第 `k` 组做的事，头一个是主要的：开店的是交易，敌对的是攻击，别的人是说话；后面是其余能做的。
 pub fn acts(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<&'static str> {
-    if !sk.alive.get(k).copied().unwrap_or(false) {
+    if !sk.alive(k) {
         return Vec::new();
     }
     if foe(map, sk, k) {
@@ -630,7 +669,7 @@ pub fn build(map: &SkirmishDef, sk: &mut Skirmish, id: &str, cell: u16) -> Resul
     for &c in &cells {
         if map.ground(c) != Ground::Floor
             || sk.at == Some(c)
-            || (0..map.groups.len()).any(|k| sk.alive[k] && group_at(map, sk, k) == Some(c))
+            || (0..map.groups.len()).any(|k| sk.alive(k) && group_at(map, sk, k) == Some(c))
             || camp_at(sk, c).is_some()
             || taken.contains(&c)
         {
@@ -677,12 +716,16 @@ pub fn keep_yield(map: &SkirmishDef, sk: &Skirmish) -> crate::data::Resources {
 
 /// 第 `k` 组现在站的格子。
 pub fn group_at(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<u16> {
-    sk.pos.get(k).copied().or_else(|| map.cell(k))
+    if k < sk.crew.len() {
+        sk.crew.at.at(Row(k as u32))
+    } else {
+        map.cell(k)
+    }
 }
 
 /// 第 `k` 组是不是被惊动了，正在追小队。
 pub fn roused(sk: &Skirmish, k: usize) -> bool {
-    sk.roused.get(k).copied().unwrap_or(false)
+    k < sk.crew.len() && sk.crew.roused.get(Row(k as u32))
 }
 
 /// 这张图上有没有会走的组（全是守点的图和以前一样，可以一口气算完一段路）。
@@ -750,7 +793,7 @@ fn floorplan<'a>(
         if map.ground(v) == Ground::Wall || barred(sk, v) {
             return None;
         }
-        let stood = (0..map.groups.len()).any(|k| sk.alive[k] && group_at(map, sk, k) == Some(v));
+        let stood = (0..map.groups.len()).any(|k| sk.alive(k) && group_at(map, sk, k) == Some(v));
         (!stood).then_some(1)
     })
 }
@@ -774,7 +817,14 @@ impl Walk<'_> {
             sk.end = Some(End::Lost);
             return;
         }
-        let mut input = stage(self.state, self.map, sk.site, &ours, &groups, &sk.foe_hurt);
+        let mut input = stage(
+            self.state,
+            self.map,
+            sk.site,
+            &ours,
+            &groups,
+            Some(&sk.crew.hurt),
+        );
         // 脚下和打头那一组站的地形给双方开场挂标签。
         let lead = groups
             .first()
@@ -808,7 +858,7 @@ impl Walk<'_> {
             report.waves_cleared as usize
         };
         for &g in groups.iter().take(gone) {
-            sk.alive[g as usize] = false;
+            sk.kill(g as usize);
             sk.loot.add(&self.map.groups[g as usize].loot);
         }
         noise(self.map, sk, at, &groups);
@@ -820,7 +870,7 @@ impl Walk<'_> {
         });
         if !report.won() {
             sk.end = Some(End::Lost);
-        } else if sk.alive.iter().all(|a| !a) {
+        } else if sk.crew.alive.iter().all(|(_, a)| !a) {
             sk.end = Some(End::Cleared);
         }
     }
@@ -870,11 +920,6 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
     }
     let Some(party) = sk.at else { return false };
     let n = map.groups.len();
-    if sk.pos.len() != n {
-        sk.pos = (0..n).map(|k| map.cell(k).unwrap_or(0)).collect();
-    }
-    sk.roused.resize(n, false);
-    sk.leg.resize(n, 0);
     let lit = light_mask(map, sk);
     let mut fresh = false;
     for k in 0..n {
@@ -890,7 +935,7 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
         // 被闪光弹晃到的组这几步不动。
         let times = if stunned(sk, k) { 0 } else { times };
         for _ in 0..times {
-            if !sk.alive[k] {
+            if !sk.alive(k) {
                 break;
             }
             fresh |= act_once(map, sk, &lit, k, party);
@@ -899,10 +944,10 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
     let g = map.grid();
     for a in 0..n {
         for b in a + 1..n {
-            if sk.alive[a]
-                && sk.alive[b]
+            if sk.alive(a)
+                && sk.alive(b)
                 && crate::mech::sides::feud(map.groups[a].faction, map.groups[b].faction)
-                && g.manhattan(sk.pos[a], sk.pos[b]) == 1
+                && g.manhattan(sk.pos(a), sk.pos(b)) == 1
             {
                 brawl(state, map, sk, a, b);
             }
@@ -924,8 +969,8 @@ pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
         .unwrap_or_default();
     out.extend(grp.labels.iter().copied());
     out.extend(grp.faction);
-    if let Some(s) = sk.status.get(k) {
-        out.extend(s.iter().copied());
+    if k < sk.crew.len() {
+        out.extend(sk.crew.status.get(Row(k as u32)).iter().copied());
     }
     let mut seen = Vec::with_capacity(out.len());
     out.retain(|t| {
@@ -945,11 +990,11 @@ fn sought(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u16>> {
         let cells: Vec<u16> = (0..map.groups.len())
             .filter(|&j| {
                 j != k
-                    && sk.alive[j]
-                    && (g.manhattan(sk.pos[k], sk.pos[j]) <= grp.alert || heard_of(sk, k, j, *want))
+                    && sk.alive(j)
+                    && (g.manhattan(sk.pos(k), sk.pos(j)) <= grp.alert || heard_of(sk, k, j, *want))
                     && known_tag(sk, k, j, *want, &tags_of(map, sk, j))
             })
-            .map(|j| sk.pos[j])
+            .map(|j| sk.pos(j))
             .collect();
         (!cells.is_empty()).then_some(cells)
     })
@@ -1021,12 +1066,11 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
     }
     let n = map.groups.len();
     let g = map.grid();
-    sk.status.resize(n, Vec::new());
     for x in 0..n {
         for y in x + 1..n {
-            if !sk.alive[x]
-                || !sk.alive[y]
-                || g.manhattan(sk.pos[x], sk.pos[y]) != 1
+            if !sk.alive(x)
+                || !sk.alive(y)
+                || g.manhattan(sk.pos(x), sk.pos(y)) != 1
                 || crate::mech::sides::between(map.groups[x].faction, map.groups[y].faction)
                     == Stance::Hostile
             {
@@ -1063,7 +1107,7 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
                 happen(map, sk, r, a, b);
             }
             // 挨着的两个人互相说自己知道的事。
-            if sk.alive[x] && sk.alive[y] {
+            if sk.alive(x) && sk.alive(y) {
                 let at = sk.steps as i64;
                 if let Some(lore) = sk.lore.as_mut() {
                     lore.share(Row(x as u32), Row(y as u32), at);
@@ -1077,21 +1121,24 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
 /// 两个当事人和离得近的人（`lore_sight`，含小队）都看见了，记进各自的见闻。
 fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     let m = &content().town.mingle[r];
-    let (pa, pb) = (sk.pos[a], sk.pos[b]);
+    let (pa, pb) = (sk.pos(a), sk.pos(b));
     sk.met.note((a as u16, b as u16), r as u16, ());
     for t in &m.a_gets {
-        if !sk.status[a].contains(t) {
-            sk.status[a].push(*t);
+        if !sk.crew.status.get(Row(a as u32)).contains(t) {
+            sk.crew.status.get_mut(Row(a as u32)).push(*t);
         }
     }
     for t in &m.b_gets {
-        if !sk.status[b].contains(t) {
-            sk.status[b].push(*t);
+        if !sk.crew.status.get(Row(b as u32)).contains(t) {
+            sk.crew.status.get_mut(Row(b as u32)).push(*t);
         }
     }
-    sk.status[b].retain(|t| !m.b_loses.contains(t));
+    sk.crew
+        .status
+        .get_mut(Row(b as u32))
+        .retain(|t| !m.b_loses.contains(t));
     if m.b_leaves {
-        sk.alive[b] = false;
+        sk.kill(b);
     }
     sk.chatter.push(crate::mech::state::Chat {
         step: sk.steps,
@@ -1103,6 +1150,12 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
     });
     let fact = (sk.chatter.len() - 1) as u16;
     let n = map.groups.len();
+    let g = map.grid();
+    let sight = crate::data::balance().lore_sight;
+    let near = |c: u16| g.manhattan(c, pa) <= sight || g.manhattan(c, pb) <= sight;
+    let saw: Vec<bool> = (0..n)
+        .map(|k| k == a || k == b || (sk.alive(k) && near(sk.pos(k))))
+        .collect();
     let lore = sk.lore.get_or_insert_with(|| {
         let mut l = Lore::new(crate::data::balance().lore_cap.max(1) as usize);
         for _ in 0..=n {
@@ -1110,12 +1163,9 @@ fn happen(map: &SkirmishDef, sk: &mut Skirmish, r: usize, a: usize, b: usize) {
         }
         l
     });
-    let g = map.grid();
-    let sight = crate::data::balance().lore_sight;
-    let near = |c: u16| g.manhattan(c, pa) <= sight || g.manhattan(c, pb) <= sight;
     let at = sk.steps as i64;
     for k in 0..n {
-        if k == a || k == b || (sk.alive[k] && near(sk.pos[k])) {
+        if saw[k] {
             lore.see(Row(k as u32), fact, at);
         }
     }
@@ -1167,23 +1217,21 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
     let g = map.grid();
     let n = map.groups.len();
     let grp = &map.groups[k];
-    let here = sk.pos[k];
+    let here = sk.pos(k);
     let d = g.manhattan(here, party);
     let mut fresh = false;
     // 隔着墙看不见小队，不会被惊动。
     if grp.act != Act::Guard
-        && !sk.roused[k]
+        && !sk.crew.roused.get(Row(k as u32))
         && d <= grp.alert
         && foe(map, sk, k)
         && clear_line(map, sk, here, party)
     {
-        sk.roused[k] = true;
+        sk.crew.roused.set(Row(k as u32), true);
         fresh = true;
-        if let Some(h) = sk.heard.get_mut(k) {
-            *h = None;
-        }
+        sk.crew.heard.set(Row(k as u32), None);
     }
-    let heard = sk.heard.get(k).copied().flatten();
+    let heard = sk.heard(k);
     let fear = grp.has(Mod::Lightfear);
     // 诱饵还在的时候，带“追猎”的组朝最近的诱饵走，不追小队。
     let decoys: Vec<u16> = if grp.act == Act::Hunt {
@@ -1205,7 +1253,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
     // 每回合重挑，手上不留承诺）。开打、远程、贴身不在表里（`engage`）。
     let chosen = {
         let table = &content().motives;
-        let roused = sk.roused[k];
+        let roused = sk.crew.roused.get(Row(k as u32));
         let view = &*sk;
         let decoys = &decoys;
         let scene = react::scene(
@@ -1263,7 +1311,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
         Some((Motive::Heard, at)) => {
             let x = at[0];
             if g.manhattan(here, x) <= 1 {
-                sk.heard[k] = None;
+                sk.crew.heard.set(Row(k as u32), None);
                 None
             } else {
                 first_step(map, sk, lit, k, |c| g.manhattan(c, x) <= 1)
@@ -1296,7 +1344,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
                             map.ground(c) != Ground::Wall
                                 && !barred(sk, c)
                                 && sk.at != Some(c)
-                                && !(0..n).any(|j| j != k && sk.alive[j] && sk.pos[j] == c)
+                                && !(0..n).any(|j| j != k && sk.alive(j) && sk.pos(j) == c)
                         })
                         .collect();
                     // 按步数和组号挑一格（同一局重放一样）；有一份机会站着不动。
@@ -1307,10 +1355,10 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
                     let prey: Vec<u16> = (0..n)
                         .filter(|&j| {
                             j != k
-                                && sk.alive[j]
+                                && sk.alive(j)
                                 && crate::mech::sides::feud(grp.faction, map.groups[j].faction)
                         })
-                        .map(|j| sk.pos[j])
+                        .map(|j| sk.pos(j))
                         .collect();
                     if prey.iter().any(|&c| g.manhattan(here, c) == 1) {
                         None
@@ -1331,11 +1379,11 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
                     let kin: Vec<u16> = (0..n)
                         .filter(|&j| {
                             j != k
-                                && sk.alive[j]
+                                && sk.alive(j)
                                 && grp.kin(&map.groups[j])
-                                && g.manhattan(here, sk.pos[j]) <= grp.alert
+                                && g.manhattan(here, sk.pos(j)) <= grp.alert
                         })
-                        .map(|j| sk.pos[j])
+                        .map(|j| sk.pos(j))
                         .collect();
                     if kin.is_empty() || kin.iter().any(|&c| g.manhattan(here, c) == 1) {
                         None
@@ -1350,10 +1398,10 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
                         Some(&[x, y]) => g.idx(x, y),
                         None => map.cell(k),
                     };
-                    let mut leg = sk.leg[k] as usize % (grp.route.len() + 1);
+                    let mut leg = sk.crew.leg.get(Row(k as u32)) as usize % (grp.route.len() + 1);
                     if point(leg) == Some(here) {
                         leg = (leg + 1) % (grp.route.len() + 1);
-                        sk.leg[k] = leg as u8;
+                        sk.crew.leg.set(Row(k as u32), leg as u8);
                     }
                     point(leg).and_then(|p| first_step(map, sk, lit, k, |c| c == p))
                 }
@@ -1362,7 +1410,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
         }
     };
     if let Some(c) = next {
-        sk.pos[k] = c;
+        sk.set_pos(k, c);
     }
     fresh
 }
@@ -1372,7 +1420,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
 fn curious_or_follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u16>> {
     let grp = &map.groups[k];
     let g = map.grid();
-    let here = sk.pos[k];
+    let here = sk.pos(k);
     if grp.has(Mod::Curious) {
         let near = sk
             .marks
@@ -1386,8 +1434,8 @@ fn curious_or_follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u
     }
     if grp.has(Mod::Follower) {
         let near = (0..map.groups.len())
-            .filter(|&j| j != k && sk.alive[j] && grp.kin(&map.groups[j]))
-            .map(|j| sk.pos[j])
+            .filter(|&j| j != k && sk.alive(j) && grp.kin(&map.groups[j]))
+            .map(|j| sk.pos(j))
             .filter(|&c| g.manhattan(here, c) <= grp.alert)
             .min_by_key(|&c| (g.manhattan(here, c), c));
         if let Some(c) = near {
@@ -1413,7 +1461,7 @@ fn noise(map: &SkirmishDef, sk: &mut Skirmish, at: u16, except: &[u16]) {
     }
     for k in 0..map.groups.len() {
         let grp = &map.groups[k];
-        if !sk.alive[k]
+        if !sk.alive(k)
             || roused(sk, k)
             || except.contains(&(k as u16))
             || !matches!(grp.act, Act::Hunt | Act::Prey)
@@ -1424,8 +1472,7 @@ fn noise(map: &SkirmishDef, sk: &mut Skirmish, at: u16, except: &[u16]) {
             continue;
         };
         if heard_at[here as usize].is_some_and(|d| d <= grp.alert + reach) {
-            sk.heard.resize(map.groups.len(), None);
-            sk.heard[k] = Some(at);
+            sk.crew.heard.set(Row(k as u32), Some(at));
         }
     }
 }
@@ -1450,10 +1497,10 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
     );
     input.scene.clear();
     input.ally_tags = input.enemy_tags.clone();
-    let (ally, enemy) = ground_tags(map, sk, sk.pos[a], sk.pos[b]);
+    let (ally, enemy) = ground_tags(map, sk, sk.pos(a), sk.pos(b));
     input.ally_tags.extend(ally);
     input.enemy_tags.extend(enemy);
-    let (pa, pb) = (sk.pos[a], sk.pos[b]);
+    let (pa, pb) = (sk.pos(a), sk.pos(b));
     let (ally, enemy) = mines(map, sk, pa, pb);
     input.ally_tags.extend(ally);
     input.enemy_tags.extend(enemy);
@@ -1472,11 +1519,7 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
         report.foes_hp.iter().map(|&hp| (hp, hp > 0)).collect()
     };
     let specs = if winner == a { &ours } else { &theirs };
-    sk.alive[loser] = false;
-    let n = map.groups.len();
-    if sk.foe_hurt.len() != n {
-        sk.foe_hurt.resize(n, Vec::new());
-    }
+    sk.kill(loser);
     let foes = map.groups[winner].foes.len();
     let mut hurt = foe_hurt(sk, winner).to_vec();
     hurt.resize(foes, 0);
@@ -1492,14 +1535,14 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
             -1
         };
     }
-    sk.foe_hurt[winner] = hurt;
+    *sk.crew.hurt.get_mut(Row(winner as u32)) = hurt;
     sk.brawls.push(Brawl {
         step: sk.steps,
         at: a as u16,
         with: b as u16,
         winner: winner as u16,
     });
-    let at = sk.pos[a];
+    let at = sk.pos(a);
     noise(map, sk, at, &[a as u16, b as u16]);
 }
 
@@ -1526,7 +1569,7 @@ fn step_toward(
     toward: Option<u16>,
 ) -> Option<u16> {
     let g = map.grid();
-    let from = sk.pos[k];
+    let from = sk.pos(k);
     if goal(from) {
         return None;
     }
@@ -1536,7 +1579,7 @@ fn step_toward(
         map.ground(c) == Ground::Wall
             || barred(sk, c)
             || sk.at == Some(c)
-            || (0..map.groups.len()).any(|j| j != k && sk.alive[j] && sk.pos[j] == c)
+            || (0..map.groups.len()).any(|j| j != k && sk.alive(j) && sk.pos(j) == c)
             || (fear && lit(c))
     };
     let floor = Floor::new(g, Steps::Four, |c| (!blocked(c)).then_some(1));
@@ -1884,7 +1927,7 @@ pub fn use_kit_on(
     }
     if def.effect.camp()
         && (cell == at
-            || (0..map.groups.len()).any(|k| sk.alive[k] && group_at(map, sk, k) == Some(cell))
+            || (0..map.groups.len()).any(|k| sk.alive(k) && group_at(map, sk, k) == Some(cell))
             || camp_at(sk, cell).is_some())
     {
         return Err(Refused::Taken);
@@ -1905,11 +1948,10 @@ pub fn use_kit_on(
             });
             // 在光里的组晃一回合（这一回合不动）。
             for k in 0..n {
-                if sk.alive[k]
+                if sk.alive(k)
                     && group_at(map, sk, k).is_some_and(|c| g.manhattan(c, cell) <= *reach)
                 {
-                    sk.stun.resize(n, 0);
-                    sk.stun[k] = sk.steps;
+                    sk.crew.stun.set(Row(k as u32), Some(sk.steps));
                 }
             }
         }
@@ -1960,7 +2002,7 @@ pub fn use_kit_on(
 /// 走向第 `group` 组：挨着它、走得到的格子里路最短的一格（同样短按格子编号），和路有几步。
 /// 这一组已经打掉、没进门或者走不到时是 `None`。
 pub fn approach(map: &SkirmishDef, sk: &Skirmish, group: usize) -> Option<(u16, usize)> {
-    if !sk.alive.get(group).copied().unwrap_or(false) {
+    if !sk.alive(group) {
         return None;
     }
     let c = group_at(map, sk, group)?;

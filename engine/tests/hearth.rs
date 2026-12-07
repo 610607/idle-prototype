@@ -150,7 +150,7 @@ fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
         else {
             break;
         };
-        if !sk.alive[g] {
+        if !sk.alive(g) {
             continue;
         }
         let gain = idle_engine::data::balance().potion_heal;
@@ -190,7 +190,7 @@ fn sweep(e: &mut Engine, tile: u16, heal: bool) -> Vec<bool> {
             .as_ref()
             .and_then(|x| x.skirmish.as_ref())
         {
-            Some(sk) => !sk.alive[g],
+            Some(sk) => !sk.alive(g),
             None => e.state.cycle.is_claimable(tile),
         };
         out.push(cleared);

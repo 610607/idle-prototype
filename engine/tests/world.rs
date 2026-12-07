@@ -105,8 +105,8 @@ fn the_dungeon_keeps_what_was_cleared_and_refills_on_the_wall_clock() {
         .skirmish
         .as_mut()
         .unwrap();
-    sk.alive[0] = false;
-    sk.alive[1] = false;
+    sk.kill(0);
+    sk.kill(1);
     sk.loot.add(&map.groups[0].loot);
     let before = e.state.cycle.resources.clone();
     e.command(&Command::MissionLeave).unwrap();
@@ -134,8 +134,7 @@ fn the_dungeon_keeps_what_was_cleared_and_refills_on_the_wall_clock() {
         .skirmish
         .as_ref()
         .unwrap()
-        .alive
-        .clone();
+        .alive_all();
     assert_eq!(&alive[..2], &[false, false]);
     e.command(&Command::MissionLeave).unwrap();
     let t = e.state.time;
@@ -153,8 +152,7 @@ fn the_dungeon_keeps_what_was_cleared_and_refills_on_the_wall_clock() {
         .skirmish
         .as_ref()
         .unwrap()
-        .alive
-        .clone();
+        .alive_all();
     assert_eq!(alive.iter().filter(|a| !**a).count(), 1);
     e.command(&Command::MissionLeave).unwrap();
     let t = e.state.time;
@@ -169,8 +167,7 @@ fn the_dungeon_keeps_what_was_cleared_and_refills_on_the_wall_clock() {
         .skirmish
         .as_ref()
         .unwrap()
-        .alive
-        .clone();
+        .alive_all();
     assert!(alive.iter().all(|a| *a));
 }
 
@@ -240,7 +237,7 @@ fn the_party_talks_and_trades_with_a_shopkeeper() {
         .is_err());
     // 直接站到店主旁边（这里只看说话和交易）。
     let g = map.grid();
-    let there = on_map(&mut e).pos[k];
+    let there = on_map(&mut e).pos(k);
     let next = g
         .neighbors(there)
         .find(|&c| map.ground(c) != idle_engine::data::skirmish::Ground::Wall)
@@ -437,10 +434,10 @@ fn the_party_hears_town_news_by_talking() {
     let sk = on_map(&mut e).clone();
     let lore = sk.lore.as_ref().expect("something happened in town");
     let k = (0..map.groups.len())
-        .find(|&k| sk.alive[k] && !lore.of(idle_engine::kernel::cols::Row(k as u32)).is_empty())
+        .find(|&k| sk.alive(k) && !lore.of(idle_engine::kernel::cols::Row(k as u32)).is_empty())
         .unwrap();
     // 站到他旁边说话：先说他知道的事。
-    let here = sk.pos[k];
+    let here = sk.pos(k);
     let g = map.grid();
     let cell = g
         .neighbors(here)

@@ -163,7 +163,7 @@ fn the_rescue_map_is_walked_step_by_step_and_can_be_left() {
     assert!(e.command(&Command::MissionEnter { entrance: 0 }).is_err());
     e.command(&Command::MissionWalk { cell }).unwrap();
     let sk = missions::skirmish(&e.state).expect("一组打掉了，还没清完");
-    assert!(!sk.alive[group]);
+    assert!(!sk.alive(group));
     assert_eq!(sk.fights.len(), 1);
     let steps = sk.steps;
     assert_eq!(e.state.cycle.errand.as_ref().unwrap().steps, steps);
