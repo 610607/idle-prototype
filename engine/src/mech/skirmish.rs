@@ -621,6 +621,13 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
                 decoys.iter().any(|&p| g.manhattan(c, p) <= 1)
             })
         }
+    } else if sk.roused[k] && grp.has(Mod::Coward) {
+        // 胆小：往离小队更远的一格跑（没有就站着）。
+        if d <= 1 {
+            None
+        } else {
+            first_step(map, sk, lit, k, |c| g.manhattan(c, party) > d)
+        }
     } else if sk.roused[k] {
         if d <= 1 {
             None
@@ -633,6 +640,14 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
             None
         } else {
             first_step(map, sk, lit, k, |c| g.manhattan(c, x) <= 1)
+        }
+    } else if let Some(goals) = curious_or_follow(map, sk, k) {
+        if goals.iter().any(|&c| g.manhattan(here, c) <= 1) {
+            None
+        } else {
+            first_step(map, sk, lit, k, |c| {
+                goals.iter().any(|&p| g.manhattan(c, p) <= 1)
+            })
         }
     } else {
         match grp.act {
@@ -693,6 +708,36 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
         sk.pos[k] = c;
     }
     fresh
+}
+
+/// 性格标签给没被惊动的组的去处：好奇的去看最近的地上的道具或建筑，跟随的去挨着最近的同阵营
+/// 队伍（离它不超过警戒范围）。没有这两个标签、或者没有可去的地方时是 `None`，照行为标签走。
+fn curious_or_follow(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Vec<u16>> {
+    let grp = &map.groups[k];
+    let g = map.grid();
+    let here = sk.pos[k];
+    if grp.has(Mod::Curious) {
+        let near = sk
+            .marks
+            .iter()
+            .filter(|m| active(sk, m.until))
+            .map(|m| m.cell)
+            .min_by_key(|&c| (g.manhattan(here, c), c));
+        if let Some(c) = near {
+            return Some(vec![c]);
+        }
+    }
+    if grp.has(Mod::Follower) {
+        let near = (0..map.groups.len())
+            .filter(|&j| j != k && sk.alive[j] && grp.kin(&map.groups[j]))
+            .map(|j| sk.pos[j])
+            .filter(|&c| g.manhattan(here, c) <= grp.alert)
+            .min_by_key(|&c| (g.manhattan(here, c), c));
+        if let Some(c) = near {
+            return Some(vec![c]);
+        }
+    }
+    None
 }
 
 /// 在 `at` 打起来了：没被惊动、带“追猎”或“掠食”的组离这一格不超过警戒范围加

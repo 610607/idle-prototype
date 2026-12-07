@@ -1190,5 +1190,8 @@
   "errands.kit.use.wall": "放在 {reach} 格内的一格：这一格无法通行，敌人要绕路。消耗一回合。",
   "errands.kit.use.fire": "放在 {reach} 格内的一格：一直照亮周围 {r} 格。消耗一回合。",
   "errands.kit.use.watch": "放在 {reach} 格内的一格：敌人在它 {r} 格内进入战斗时，每人战斗开始时被施加 {n} 层标记。消耗一回合。",
-  "errands.kit.use.tent": "放在 {reach} 格内的一格：小队在旁边待机一回合，未倒下的队员各恢复 {hp} 生命。消耗一回合。"
+  "errands.kit.use.tent": "放在 {reach} 格内的一格：小队在旁边待机一回合，未倒下的队员各恢复 {hp} 生命。消耗一回合。",
+  "errands.sk.mod_coward": "胆小：发现你们后不追，往远处逃；被堵住或相邻时照样战斗。",
+  "errands.sk.mod_curious": "好奇：没发现你们时，去查看最近的地上道具或建筑。",
+  "errands.sk.mod_follower": "跟随：没发现你们时，跟着警戒范围内最近的同阵营队伍。"
 }

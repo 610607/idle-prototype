@@ -129,6 +129,12 @@ pub enum Mod {
     Fast,
     /// 慢：隔一回合动一次。
     Slow,
+    /// 性格·胆小：被发现后不追，往离你们远的方向跑；被堵住或挨上了照样打。
+    Coward,
+    /// 性格·好奇：没发现你们时，朝最近的地上的道具或建筑走过去看。
+    Curious,
+    /// 性格·跟随：没发现你们时，跟着最近的同阵营队伍走。
+    Follower,
 }
 
 impl Mod {
@@ -137,6 +143,9 @@ impl Mod {
             Mod::Lightfear => "lightfear",
             Mod::Fast => "fast",
             Mod::Slow => "slow",
+            Mod::Coward => "coward",
+            Mod::Curious => "curious",
+            Mod::Follower => "follower",
         }
     }
 }

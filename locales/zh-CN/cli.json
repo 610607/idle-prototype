@@ -632,5 +632,9 @@
   "cli.board.skirmish_marks": "  地上的道具：{list}",
   "cli.board.skirmish_mark": "{name}在 {at}",
   "cli.board.skirmish_kit_self": "{name}×{n}",
-  "cli.board.skirmish_stunned": "{line}，被闪光弹致盲、这一回合无法行动"
+  "cli.board.skirmish_stunned": "{line}，被闪光弹致盲、这一回合无法行动",
+  "cli.board.skirmish_mod.coward": "胆小（发现你们后不追，往远处逃；被堵住或相邻时照样战斗）",
+  "cli.board.skirmish_mod.curious": "好奇（没发现你们时，去查看最近的地上道具或建筑）",
+  "cli.board.skirmish_mod.follower": "跟随（没发现你们时，跟着警戒范围内最近的同阵营队伍）",
+  "cli.board.skirmish_kit_camp": "{name}×{n}（放在相邻格）"
 }

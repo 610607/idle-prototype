@@ -926,3 +926,38 @@ fn camp_buildings_bar_light_and_mend() {
     }
     assert!(skirmish::light_mask(&m, &sk)[right as usize], "篝火一直亮");
 }
+
+#[test]
+fn a_coward_runs_and_a_curious_one_comes_to_look() {
+    use idle_engine::data::skirmish::Mod;
+    let s = game(5);
+    let mut m = moving_map(&foes_of(&s));
+    let g = m.grid();
+    m.groups[2].mods = vec![Mod::Coward];
+    let (tile, _) = wild(&s);
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    skirmish::walk_to_on(&s, &m, &mut sk, g.idx(10, 5).unwrap()).unwrap();
+    assert!(skirmish::roused(&sk, 2));
+    let me = sk.at.unwrap();
+    let d0 = g.manhattan(me, skirmish::group_at(&m, &sk, 2).unwrap());
+    if d0 > 1 {
+        skirmish::wait_on(&s, &m, &mut sk).unwrap();
+        let d1 = g.manhattan(me, skirmish::group_at(&m, &sk, 2).unwrap());
+        assert!(d1 >= d0, "胆小的不靠近");
+    }
+    // 好奇：没惊动时朝地上的诱饵走。
+    let mut m = moving_map(&foes_of(&s));
+    m.groups[1].mods = vec![Mod::Curious];
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    sk.kit = vec![("decoy".into(), 1)];
+    let spot = g.idx(4, 3).unwrap();
+    skirmish::walk_to_on(&s, &m, &mut sk, g.idx(2, 3).unwrap()).unwrap();
+    let before = skirmish::group_at(&m, &sk, 1).unwrap();
+    skirmish::use_kit_on(&s, &m, &mut sk, "decoy", spot, None).unwrap();
+    let after = skirmish::group_at(&m, &sk, 1).unwrap();
+    if !skirmish::roused(&sk, 1) {
+        assert!(g.manhattan(after, spot) < g.manhattan(before, spot), "去看");
+    }
+}

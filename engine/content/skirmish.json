@@ -95,5 +95,44 @@
       { "at": [8, 7], "foes": ["grey_hound"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["fast"] },
       { "at": [5, 8], "foes": ["ink_etcher"], "alert": 3, "act": "prey", "faction": "gang", "mods": ["lightfear"] }
     ]
+  },
+  {
+    "id": "field",
+    "rows": [
+      ".........................E",
+      "...........######.........",
+      "..######...#....#.######..",
+      "..#....#.*.#....#.#....#..",
+      "..#........#....#.#....#..",
+      "..#....#...##.###......#..",
+      "..##.###..........#....#..",
+      "..................##.###..",
+      ".................*........",
+      "E........~~~~~~.........*.",
+      "...........~~.............",
+      "...##.###.........#.###...",
+      "...#....#.............#%%.",
+      "...#........^^........#%%.",
+      "...#....#.....^.......#%%.",
+      "...######...^.....#####...",
+      "..........*...............",
+      "E........................."
+    ],
+    "groups": [
+      { "at": [4, 4], "foes": ["grey_hound", "lamp_ghoul"], "alert": 2, "faction": "nest" },
+      { "at": [5, 13], "foes": ["grey_hound"], "alert": 4, "act": "swarm", "faction": "nest" },
+      { "at": [7, 14], "foes": ["lamp_ghoul"], "alert": 4, "act": "swarm", "faction": "nest" },
+      { "at": [14, 7], "foes": ["rust_drone"], "alert": 2, "act": "patrol", "route": [[21, 8], [3, 8]], "faction": "gang" },
+      { "at": [20, 4], "foes": ["ink_etcher"], "alert": 3, "act": "prey", "faction": "gang", "mods": ["lightfear"] },
+      { "at": [13, 3], "foes": ["ink_etcher", "rust_drone"], "alert": 2, "faction": "gang" },
+      { "at": [24, 1], "foes": ["grey_hound"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["fast"] },
+      { "at": [19, 13], "foes": ["signal_ghost"], "alert": 3, "act": "hunt", "faction": "army" },
+      { "at": [20, 14], "foes": ["signal_ghost"], "alert": 3, "act": "patrol", "route": [[20, 12], [20, 14]], "faction": "army", "mods": ["follower"] },
+      { "at": [16, 16], "foes": ["lamp_ghoul"], "alert": 2, "act": "lightseek", "faction": "nest", "mods": ["slow"] },
+      { "at": [2, 16], "foes": ["grey_hound"], "alert": 2, "act": "patrol", "route": [[9, 17], [2, 16]], "faction": "gang", "mods": ["curious"] },
+      { "at": [23, 10], "foes": ["rust_drone"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["coward"] },
+      { "at": [13, 11], "foes": ["grey_hound"], "alert": 3, "act": "prey", "faction": "nest" },
+      { "at": [24, 15], "foes": ["substation_beast"], "alert": 2, "faction": "army" }
+    ]
   }
 ]

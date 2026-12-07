@@ -424,6 +424,7 @@ const FILES: &[(&str, &str)] = &[
         "collapse_eve",
         include_str!("../../scenes/collapse_eve.json"),
     ),
+    ("field_door", include_str!("../../scenes/field_door.json")),
     ("home_board", include_str!("../../scenes/home_board.json")),
     (
         "home_mission",

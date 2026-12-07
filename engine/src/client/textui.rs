@@ -5188,7 +5188,9 @@ fn party_text(o: &mut String, skv: &crate::client::view::SkirmishView) {
             .iter()
             .map(|k| {
                 let name = crate::data::Res::get(&k.id).name();
-                if k.on_cell {
+                if k.effect.camp() {
+                    t!("cli.board.skirmish_kit_camp", name = name, n = k.n)
+                } else if k.on_cell {
                     t!(
                         "cli.board.skirmish_kit_item",
                         name = name,
