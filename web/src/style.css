@@ -2317,4 +2317,5 @@ button.sk-slot { cursor: pointer; }
 .main:not([data-mv='map']) .pill.goal-peek { display: none; }
 /* 顶栏资源图标旁的名字（12-06 试玩：图标认不出） */
 .res-item .res-name { font-size: 11px; color: var(--ink-2); }
-.sk-items .sk-slot { flex: 1; width: auto; height: 52px; }
+.sk-items .sk-slot { flex: 1; width: auto; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.sk-slot-name { font-size: 11px; line-height: 1; color: var(--ink); }

@@ -727,6 +727,7 @@
   "errands.sk.walk_stop": "走 {n} 格到 {at}，挨上{group}，停下开打。",
   "errands.sk.foe": "敌人",
   "errands.sk.no_way": "走不到 {at}。",
+  "errands.sk.wall": "{at} 是墙，走不过去。",
   "errands.sk.alert": "走到挨着它的格子就开打；警戒范围 {n} 格，在淡黄的格子里打起来它也会一起上。",
   "errands.sk.toward": "走过去打（{n} 步）",
   "errands.sk.idle": "点一格，先看路线，再点一下出发；点敌人看是谁。",

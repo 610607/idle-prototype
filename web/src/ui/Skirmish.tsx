@@ -259,8 +259,8 @@ export function SkirmishScreen() {
       if (sel?.kind === 'group' && sel.k === g && sk.groups[g]!.approach) return go(sk.groups[g]!.approach!.cell);
       return setSel({ kind: 'group', k: g });
     }
-    if (c === at || sk.ground[c] === 'wall') return setSel(null);
-    if (sel?.kind === 'cell' && sel.cell === c) return go(c);
+    if (c === at) return setSel(null);
+    if (sel?.kind === 'cell' && sel.cell === c && sk.ground[c] !== 'wall') return go(c);
     setSel({ kind: 'cell', cell: c });
   };
   const leave = () => {
@@ -367,7 +367,7 @@ export function SkirmishScreen() {
               : t('errands.sk.walk', { n: route.path.length, at: to })}
           </span>
         ) : (
-          <span className="small">{t('errands.sk.no_way', { at: to })}</span>
+          <span className="small">{sk.ground[sel.cell] === 'wall' ? t('errands.sk.wall', { at: to }) : t('errands.sk.no_way', { at: to })}</span>
         )}
         <div className="sk-btns">
           {route ? (
@@ -420,7 +420,7 @@ export function SkirmishScreen() {
         watched={watched}
         target={new Set()}
         selected={walking?.clash ? (walking.path[walking.k] ?? null) : sel?.kind === 'group' ? sk.groups[sel.k]!.cell : sel?.kind === 'door' ? sk.entrances[sel.k]!.cell : null}
-        canTap={(c) => !busy && (!entered ? sk.ground[c] === 'entrance' : sk.ground[c] !== 'wall')}
+        canTap={(c) => !busy && (!entered ? sk.ground[c] === 'entrance' : true)}
         route={route}
       />
       <div className="pills">
@@ -534,7 +534,8 @@ function BagSheet({ sk, item, setItem, onClose }: { sk: SkirmishView; item: numb
                 setItem(item === k ? null : k);
               }}
             >
-              <Icon id={resIcon(x.id)} size={32} />
+              <Icon id={resIcon(x.id)} size={28} />
+              <span className="sk-slot-name">{resName(x.id)}</span>
               <span className="sk-slot-n">{x.n}</span>
             </button>
           ) : (

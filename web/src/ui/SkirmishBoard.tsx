@@ -90,6 +90,12 @@ export function SkirmishBoard({
       const [cx, cy] = iso(c);
       if (onDiamond(p.x, p.y, cx, cy) && canTap(c)) return onCell(c);
     }
+    // 没点在地上：点在墙上也给个回应（卡片说走不过去）
+    for (const c of [...order].reverse()) {
+      if (sk.ground[c] !== 'wall') continue;
+      const [cx, cy] = iso(c);
+      if (onDiamond(p.x, p.y, cx, cy) && canTap(c)) return onCell(c);
+    }
   };
   const [sx, sy] = at !== null ? iso(at) : [0, 0];
   const glide = reducedMotion() ? undefined : `transform ${STEP_MS}ms linear`;
