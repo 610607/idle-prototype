@@ -43,18 +43,28 @@ opt-level = 3
 # 编得快；算出来的结果和 release 一样。release 留给 WebAssembly（要体积小）。
 # `codegen-units` 取 256（#73）：时间几乎都花在 LLVM 优化上，分得细，改一行只重新优化碰到的那几块；
 # 16 块时改一行引擎重编测试要 52 秒，256 块 15 秒，测试、参考轨迹和 `eval run` 跑起来一样快，结果逐字节相同。
+# `opt-level` 取 1（#412）：从零编全部测试 218 秒降到 145 秒，测试跑得一样快，战斗报告逐字节相同；
+# 依赖只编一次，仍按 2 编（下面 `package."*"`）；美术出图是算力活，也按 2。
 # `panic` 写成 unwind：测试本来就按 unwind 编，评估工具要是按 abort 编，两边轮流跑时引擎每次都得重编一遍。
 [profile.fast]
 inherits = "release"
-opt-level = 2
+opt-level = 1
 lto = false
 codegen-units = 256
 incremental = true
 panic = "unwind"
 
+[profile.fast.package."*"]
+opt-level = 2
+
+[profile.fast.package.artkit]
+opt-level = 2
+
 # 检查用的 WebAssembly（`scripts/check.sh` 编这一档，`npm run wasm:check`）：和 fast 一样不做全程序优化、
 # 多路并行、增量编，改一点引擎重编十来秒（release 要七十多秒）；WebAssembly 只能按 abort 编。
-# 算出来的结果一样。提交的 `web/src/engine/pkg/` 仍用 release 编（`npm run wasm`）。
+# 网页里跑得快一点，仍按 2 编。编到单独的目录 `target/web`（package.json），能和测试同时编，不抢目录锁。
+# 算出来的结果一样。试玩页用 release 编（`npm run wasm`）。
 [profile.wasm-check]
 inherits = "fast"
+opt-level = 2
 panic = "abort"
