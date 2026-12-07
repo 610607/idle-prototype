@@ -2319,3 +2319,7 @@ button.sk-slot { cursor: pointer; }
 .res-item .res-name { font-size: 11px; color: var(--ink-2); }
 .sk-items .sk-slot { flex: 1; width: auto; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .sk-slot-name { font-size: 11px; line-height: 1; color: var(--ink); }
+.sk-forecast { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.sk-forecast .bad { color: var(--bad-ink, var(--bad)); }
+.sk-forecast .warn { color: var(--hazard-hi); }
+.sk-why { margin-left: 8px; }

@@ -2300,9 +2300,17 @@ pub struct SkirmishGroupView {
     pub alive: bool,
     pub alert: i32,
     pub foes: Vec<refs::Ref>,
+    /// 每个敌人的生命和攻击（和 `foes` 一一对应，按这一趟的强弱档算）。
+    pub stats: Vec<SkirmishFoe>,
     /// 走向它：挨着它的那一格和要走几步（打掉了、没进门或走不到时没有）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approach: Option<SkirmishStep>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SkirmishFoe {
+    pub hp: i32,
+    pub atk: i32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2332,7 +2340,10 @@ pub struct SkirmishFight {
     pub won: bool,
 }
 
-fn skirmish_view(state: &GameState, sk: &crate::mech::skirmish::Skirmish) -> Option<SkirmishView> {
+pub(crate) fn skirmish_view(
+    state: &GameState,
+    sk: &crate::mech::skirmish::Skirmish,
+) -> Option<SkirmishView> {
     use crate::data::skirmish::Ground;
     let map = sk.def()?;
     let g = map.grid();
@@ -2352,6 +2363,18 @@ fn skirmish_view(state: &GameState, sk: &crate::mech::skirmish::Skirmish) -> Opt
                 alive: sk.alive[k],
                 alert: grp.alert,
                 foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
+                stats: grp
+                    .foes
+                    .iter()
+                    .filter(|f| refs::of_def(f).is_some())
+                    .map(|f| {
+                        let u = crate::mech::skirmish::foe_spec(state, sk.site, f);
+                        SkirmishFoe {
+                            hp: u.max_hp,
+                            atk: u.atk,
+                        }
+                    })
+                    .collect(),
                 approach: crate::mech::skirmish::approach(map, sk, k).map(|(c, n)| SkirmishStep {
                     cell: c,
                     label: g.label(c),

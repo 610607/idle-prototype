@@ -353,3 +353,53 @@ fn the_small_maps_in_content_check_out() {
         assert!(m.check(|id| c.enemies.contains_key(id)).is_empty());
     }
 }
+
+/// 网页和文字版的“打完预计”（`Engine::walk_after`）和真走完全一样：营救任务从门口一组一组打，
+/// 每一趟预计的站位、血和打掉的组都等于真走以后的视图；最后一趟任务结束，预计里所有组都打掉了。
+#[test]
+fn walk_after_is_what_the_walk_does() {
+    use idle_engine::client::api::Engine;
+    use idle_engine::mech::intent::Command;
+    let mut e = Engine::scene("rescue_door", 1_700_000_000, "test").unwrap();
+    let sk = |e: &mut Engine| e.view().missions.on.and_then(|o| o.skirmish);
+    let door = sk(&mut e).unwrap().entrances[0].cell;
+    let after = e.walk_after(door).unwrap();
+    e.command(&Command::MissionEnter { entrance: 0 }).unwrap();
+    assert_eq!(after.at, sk(&mut e).unwrap().at);
+    for _ in 0..8 {
+        let now = sk(&mut e).unwrap();
+        let Some(goal) = now
+            .groups
+            .iter()
+            .find_map(|g| g.approach.as_ref().map(|a| a.cell))
+        else {
+            break;
+        };
+        let after = e.walk_after(goal).unwrap();
+        e.command(&Command::MissionWalk { cell: goal }).unwrap();
+        match sk(&mut e) {
+            Some(real) => {
+                assert_eq!(after.at, real.at, "站位");
+                let hp = |v: &idle_engine::client::view::SkirmishView| {
+                    v.party
+                        .iter()
+                        .map(|p| (p.id, p.hp, p.down))
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(hp(&after), hp(&real), "每人的血");
+                let alive = |v: &idle_engine::client::view::SkirmishView| {
+                    v.groups.iter().map(|g| g.alive).collect::<Vec<_>>()
+                };
+                assert_eq!(alive(&after), alive(&real), "打掉的组");
+            }
+            None => {
+                assert!(
+                    after.groups.iter().all(|g| !g.alive),
+                    "任务打完：预计里组都打掉了"
+                );
+                return;
+            }
+        }
+    }
+    panic!("营救任务应当几趟就打完");
+}
