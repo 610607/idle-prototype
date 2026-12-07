@@ -94,18 +94,43 @@ pub struct Book<'a> {
     pub reactions: &'a [ReactionDef],
     /// 反应表里同一目标身上那个场合的行号，按表里的先后。
     pub target_rows: &'a [u16],
+    /// 这些行按标签建好的表（[`Book::table`]），第 `n` 行是 `target_rows[n]`。
+    pub table: &'a crate::rules::react::Table,
 }
 
 impl Book<'static> {
     /// 这个游戏的一份（内容表）。
     pub fn of_content() -> Self {
+        static TABLE: std::sync::OnceLock<crate::rules::react::Table> = std::sync::OnceLock::new();
         let c = content();
         Book {
             skills: &c.skills,
             defs: &c.defs,
             reactions: &c.reactions,
             target_rows: c.target_rows(),
+            table: TABLE.get_or_init(|| Book::table(&c.reactions, c.target_rows())),
         }
+    }
+}
+
+impl Book<'_> {
+    /// 战斗里的行按标签建表（#404）：每行在哪几对标签上碰面由句式的条件给（`Sentence::keys`），
+    /// 键是标签的编号，没有上下级。
+    pub fn table(reactions: &[ReactionDef], target_rows: &[u16]) -> crate::rules::react::Table {
+        let rows: Vec<Vec<crate::rules::react::Pair>> = target_rows
+            .iter()
+            .map(|&i| {
+                reactions[i as usize]
+                    .in_battle()
+                    .map_or_else(Vec::new, |s| {
+                        s.keys()
+                            .into_iter()
+                            .map(|(a, b)| (a.idx() as u32, b.map(|b| b.idx() as u32)))
+                            .collect()
+                    })
+            })
+            .collect();
+        crate::rules::react::Table::new(&crate::rules::react::Flat(Tag::all().len() as u32), &rows)
     }
 }
 
@@ -1660,6 +1685,21 @@ impl<'a, 'd> Turns for Battle<'a, 'd> {
 mod tests {
     use super::*;
     use crate::mech::unit::{class_unit, enemy_spec};
+
+    /// 按标签查表（#404）：战斗里的每一行都声明了在哪几对标签上碰面，查的时候用得上索引；
+    /// 声明的标签要盖得住条件，由战报逐字节对照（`tests/golden.rs`）把关。
+    #[test]
+    fn every_battle_row_says_which_tags_it_meets_on() {
+        let book = Book::of_content();
+        for n in 0..book.target_rows.len() as u32 {
+            let r = &book.reactions[book.target_rows[n as usize] as usize];
+            assert!(
+                book.table.pairs_of(n).next().is_some(),
+                "battle row {} gives no tags to look it up by",
+                r.id
+            );
+        }
+    }
 
     fn squad() -> Vec<UnitSpec> {
         vec![
