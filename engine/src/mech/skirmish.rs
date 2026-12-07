@@ -33,7 +33,8 @@ use crate::mech::state::{GameState, Hurt};
 use crate::rules::agenda::{self, Urgent};
 use crate::rules::lore::Lore;
 use crate::rules::react;
-use crate::rules::space::{self, Graph};
+use crate::rules::space::floor::{Floor, Steps};
+use crate::rules::space::{self, sight};
 use crate::rules::walk::{self, Flow, Leap, Walker};
 use crate::t;
 
@@ -373,19 +374,10 @@ pub fn group_reach(state: &GameState, map: &SkirmishDef, sk: &Skirmish, k: usize
     }
 }
 
-/// 从 `a` 到 `b` 的直线上（不算两头）没有墙和路障挡着。
+/// 从 `a` 到 `b` 的直线上（不算两头）没有墙和路障挡着（`rules::space::sight`，两头换过来一样）。
 pub fn clear_line(map: &SkirmishDef, sk: &Skirmish, a: u16, b: u16) -> bool {
-    let g = map.grid();
-    let (x0, y0) = (a as i32 % g.w, a as i32 / g.w);
-    let (x1, y1) = (b as i32 % g.w, b as i32 / g.w);
-    let n = (x1 - x0).abs().max((y1 - y0).abs());
-    (1..n).all(|t| {
-        // 按比例取直线上的格子（四舍五入）。
-        let x = (x0 * n + (x1 - x0) * t + n / 2).div_euclid(n);
-        let y = (y0 * n + (y1 - y0) * t + n / 2).div_euclid(n);
-        let c = (y * g.w + x) as u16;
-        map.ground(c) != Ground::Wall && !barred(sk, c)
-    })
+    let walls = sight::Walls(|c: u16| map.ground(c) == Ground::Wall || barred(sk, c));
+    sight::clear(map.grid(), a, b, &walls)
 }
 
 /// 射得到小队站的 `cell` 的敌对组（有远程、在射程里、中间没墙挡），按（距离、写的先后）。
@@ -434,27 +426,17 @@ fn closing(map: &SkirmishDef, sk: &Skirmish, at: u16, k: usize) -> u8 {
     let Some(from) = group_at(map, sk, k) else {
         return max;
     };
-    let mut dist = vec![usize::MAX; g.tiles()];
-    let mut queue = std::collections::VecDeque::new();
-    dist[from as usize] = 0;
-    queue.push_back(from);
-    let mut steps = None;
-    while let Some(c) = queue.pop_front() {
-        if g.manhattan(c, at) <= 1 {
-            steps = Some(dist[c as usize]);
-            break;
-        }
-        for n in g.neighbors(c) {
-            if dist[n as usize] == usize::MAX
-                && map.ground(n) != Ground::Wall
-                && !barred(sk, n)
-                && n != at
-            {
-                dist[n as usize] = dist[c as usize] + 1;
-                queue.push_back(n);
-            }
-        }
-    }
+    // 隔着墙走过来要几步（`rules::space::breadth`；小队站的格子走不进）。
+    let floor = Floor::new(g, Steps::Four, |c| {
+        (map.ground(c) != Ground::Wall && !barred(sk, c) && c != at).then_some(1)
+    });
+    let steps = if g.manhattan(from, at) <= 1 {
+        Some(0)
+    } else {
+        let (tree, hit) =
+            space::breadth(&floor, from as usize, |v, _| g.manhattan(v as u16, at) <= 1);
+        hit.and_then(|v| tree.depth(v)).map(|d| d as usize)
+    };
     let Some(d) = steps else { return max };
     let grp = &map.groups[k];
     let rounds = if grp.has(Mod::Fast) {
@@ -756,29 +738,18 @@ fn engaged_by(
     near.into_iter().map(|(_, k)| k).collect()
 }
 
-/// 小地图当作一张图：墙和站着敌人的格子走不进，别的一步花 1。
-struct Floorplan<'a> {
+/// 小地图当作一张图（`rules::space::floor`，四方向）：墙、路障和站着敌人的格子走不进，别的一步花 1。
+fn floorplan<'a>(
     map: &'a SkirmishDef,
     sk: &'a Skirmish,
-}
-
-impl Graph for Floorplan<'_> {
-    type Cost = u32;
-    fn size(&self) -> usize {
-        self.map.grid().tiles()
-    }
-    fn neighbors(&self, u: usize) -> impl Iterator<Item = usize> {
-        self.map.grid().neighbors(u as u16).map(usize::from)
-    }
-    fn enter(&self, v: usize) -> Option<u32> {
-        let v = v as u16;
-        if self.map.ground(v) == Ground::Wall || barred(self.sk, v) {
+) -> Floor<impl Fn(u16) -> Option<u32> + 'a> {
+    Floor::new(map.grid(), Steps::Four, move |v| {
+        if map.ground(v) == Ground::Wall || barred(sk, v) {
             return None;
         }
-        let stood = (0..self.map.groups.len())
-            .any(|k| self.sk.alive[k] && group_at(self.map, self.sk, k) == Some(v));
+        let stood = (0..map.groups.len()).any(|k| sk.alive[k] && group_at(map, sk, k) == Some(v));
         (!stood).then_some(1)
-    }
+    })
 }
 
 /// 逐步走：走进一格，挨着敌人就打一仗并停下。
@@ -1546,41 +1517,27 @@ fn step_toward(
             || (0..map.groups.len()).any(|j| j != k && sk.alive[j] && sk.pos[j] == c)
             || (fear && lit(c))
     };
-    let mut prev: Vec<Option<u16>> = vec![None; g.tiles()];
-    let mut seen = vec![false; g.tiles()];
-    seen[from as usize] = true;
-    let mut queue = std::collections::VecDeque::from([from]);
-    let first = |prev: &[Option<u16>], v: u16| {
-        let mut c = v;
-        while let Some(p) = prev[c as usize].filter(|&p| p != from) {
-            c = p;
-        }
-        c
-    };
+    let floor = Floor::new(g, Steps::Four, |c| (!blocked(c)).then_some(1));
     // 走不到时退而求其次的那一格：（离 `toward` 多远，第几层，格子编号）最小的。
     let mut best: Option<(i32, u32, u16)> = toward.map(|t| (g.manhattan(from, t), 0, from));
-    let mut depth = vec![0u32; g.tiles()];
-    while let Some(u) = queue.pop_front() {
-        for v in g.neighbors(u) {
-            if seen[v as usize] || blocked(v) {
-                continue;
-            }
-            seen[v as usize] = true;
-            prev[v as usize] = Some(u);
-            depth[v as usize] = depth[u as usize] + 1;
-            if goal(v) {
-                return Some(first(&prev, v));
-            }
-            if let (Some(t), Some(b)) = (toward, best.as_mut()) {
-                let key = (g.manhattan(v, t), depth[v as usize], v);
-                if key < *b {
-                    *b = key;
-                }
-            }
-            queue.push_back(v);
+    let (tree, hit) = space::breadth(&floor, from as usize, |v, depth| {
+        let v = v as u16;
+        if goal(v) {
+            return true;
         }
+        if let (Some(t), Some(b)) = (toward, best.as_mut()) {
+            let key = (g.manhattan(v, t), depth, v);
+            if key < *b {
+                *b = key;
+            }
+        }
+        false
+    });
+    let first = |v: u16| tree.first_step(v as usize).map(|c| c as u16);
+    match hit {
+        Some(v) => first(v as u16),
+        None => best.filter(|b| b.2 != from).and_then(|b| first(b.2)),
     }
-    best.filter(|b| b.2 != from).map(|b| first(&prev, b.2))
 }
 
 impl Leap<Skirmish> for Walk<'_> {
@@ -1690,7 +1647,7 @@ pub fn path_to(map: &SkirmishDef, sk: &Skirmish, target: u16) -> Result<Vec<usiz
     if target as usize >= map.grid().tiles() || target == at {
         return Err(Refused::NoWay);
     }
-    let g = Floorplan { map, sk };
+    let g = floorplan(map, sk);
     let mut path = space::shortest(&g, &[at as usize], target as usize).ok_or(Refused::NoWay)?;
     path.remove(0);
     Ok(path)
