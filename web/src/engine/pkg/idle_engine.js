@@ -555,6 +555,23 @@ export class WasmEngine {
             wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
         }
     }
+    /**
+     * 小地图走一趟路上每一仗的战报 (`Engine::walk_fights`), as JSON.
+     * @param {number} cell
+     * @returns {string}
+     */
+    walk_fights(cell) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmengine_walk_fights(this.__wbg_ptr, cell);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
 }
 if (Symbol.dispose) WasmEngine.prototype[Symbol.dispose] = WasmEngine.prototype.free;
 function __wbg_get_imports() {
