@@ -321,6 +321,12 @@ export class Game {
     return e.preview_walk ? (JSON.parse(e.preview_walk(cell)) as WalkPreview) : { ok: false, path: [] };
   }
 
+  /** 小地图走一趟路上每一仗的完整战报（引擎 `walk_fights`，开打时播放）。旧的 WebAssembly 没有时给空的。 */
+  walkFights(cell: number): BattleReport[] {
+    const e = this.engine as unknown as { walk_fights?: (cell: number) => string };
+    return e.walk_fights ? (JSON.parse(e.walk_fights(cell)) as BattleReport[]) : [];
+  }
+
   /** 小地图走一趟以后的样子（引擎 `walk_after`）：走完、打完站在哪、每人剩多少血、打掉了哪几组。旧的
    *  WebAssembly 没有这个入口时给 null。 */
   walkAfter(cell: number): SkirmishView | null {

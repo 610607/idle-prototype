@@ -843,6 +843,8 @@ export interface View {
   districts: DistrictView[];
   squads: SquadView[];
   operatives: OpView[];
+  /** 出门做任务、放在一边的人（不在 `operatives` 里；小地图上的人物页读它）。 */
+  away?: OpView[];
   /** 不是人、能出战的我们的东西（能随队的建筑）：小队里的，和格子上有装备槽的。 */
   units?: UnitView[];
   /** Blocks marked optional are absent while their system is locked (see `locked`). */

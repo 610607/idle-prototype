@@ -204,7 +204,11 @@ fn leaping_matches_walking() {
         let g = m.grid();
         let mut base = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
         skirmish::enter_on(&s, &m, &mut base, 0).unwrap();
-        let w = Walk { state: &s, map: &m };
+        let w = Walk {
+            state: &s,
+            map: &m,
+            reports: None,
+        };
         let mut quiet = 0;
         for target in g.all() {
             let Ok(path) = skirmish::path_to(&m, &base, target) else {
@@ -376,6 +380,10 @@ fn walk_after_is_what_the_walk_does() {
             break;
         };
         let after = e.walk_after(goal).unwrap();
+        let reports = e.walk_fights(goal);
+        assert_eq!(reports.len(), 1, "走向一组：路上打一仗，留一份战报");
+        assert_eq!(reports[0].won(), after.last_fight.as_ref().unwrap().won);
+        assert!(!reports[0].log.is_empty(), "战报带过程，网页才能回放");
         e.command(&Command::MissionWalk { cell: goal }).unwrap();
         match sk(&mut e) {
             Some(real) => {

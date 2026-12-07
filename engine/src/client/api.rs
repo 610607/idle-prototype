@@ -988,14 +988,19 @@ impl Engine {
         let _here = self.state.here();
         use crate::mech::skirmish;
         let mut sk = crate::mech::missions::skirmish(&self.state)?.clone();
-        let map = sk.def()?;
-        if sk.at.is_none() {
-            let k = map.entrances().iter().position(|&c| c == cell)?;
-            skirmish::enter(&self.state, &mut sk, k).ok()?;
-        } else {
-            skirmish::walk_to(&self.state, &mut sk, cell).ok()?;
-        }
+        skirmish::go_reporting(&self.state, &mut sk, cell).ok()?;
         view::skirmish_view(&self.state, &sk)
+    }
+
+    /// 小地图走一趟路上要打的每一仗的完整战报（和 [`Engine::walk_after`] 同一次走法）：网页开打时
+    /// 用战报回放器播放。没有仗、或者走不了时是空的。不改局面。
+    pub fn walk_fights(&self, cell: u16) -> Vec<BattleReport> {
+        let _here = self.state.here();
+        let Some(sk) = crate::mech::missions::skirmish(&self.state) else {
+            return vec![];
+        };
+        let mut sk = sk.clone();
+        crate::mech::skirmish::go_reporting(&self.state, &mut sk, cell).unwrap_or_default()
     }
 
     /// 出击预演: what `Command::Sortie { squad, anchors, repeat }` would do if given now: the
