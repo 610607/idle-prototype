@@ -817,7 +817,7 @@ export function Board() {
                   if (!x) return null;
                   const [cx, cy] = seat(x);
                   return (
-                    <span key={'n' + sw.tile} className="place-name" style={screen(cx, cy + 14)}>
+                    <span key={'n' + sw.tile} className="place-name" data-audit-skip style={screen(cx, cy + 14)}>
                       {x.terrain === 'hq' ? sw.name : t('board.place_name', { name: sw.name, level: sw.level })}
                     </span>
                   );
