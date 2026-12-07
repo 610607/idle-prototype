@@ -1324,16 +1324,7 @@ impl<'a, 'd> Battle<'a, 'd> {
         if sel == Target::SelfUnit {
             return None;
         }
-        if melee {
-            let front: Vec<usize> = cands
-                .iter()
-                .copied()
-                .filter(|i| self.units[*i].row == Row::Front)
-                .collect();
-            if !front.is_empty() {
-                cands = front;
-            }
-        }
+        cands = self.reachable(a, melee, cands);
         match sel {
             Target::Default | Target::LowestAlly | Target::SelfUnit => {
                 cands.sort_by(|&x, &y| self.default_cmp(x, y));
@@ -1378,6 +1369,25 @@ impl<'a, 'd> Battle<'a, 'd> {
             }),
         }
         cands.first().copied()
+    }
+
+    /// 挑对象的第一步：`a` 这一下够得着候选里的哪几个（挑法的第二步再按指令排先后）。现在的
+    /// 规矩是前后排：近战打得到前排就只打前排，前排没人了才打后排；远程谁都够得着。按位置挑对象的
+    /// 玩法（小地图上按格子算射程）换的就是这一步。
+    fn reachable(&self, _a: usize, melee: bool, cands: Vec<usize>) -> Vec<usize> {
+        if !melee {
+            return cands;
+        }
+        let front: Vec<usize> = cands
+            .iter()
+            .copied()
+            .filter(|i| self.units[*i].row == Row::Front)
+            .collect();
+        if front.is_empty() {
+            cands
+        } else {
+            front
+        }
     }
 
     fn default_cmp(&self, x: usize, y: usize) -> std::cmp::Ordering {
