@@ -1,5 +1,5 @@
 // 底栏导航（docs/ui-kit.md）：一排方键，当前页朱砂、其余骨白，键上可以挂角标。
-import type { ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Icon } from '../../icons';
 
 export interface NavKeyItem<K extends string> {
@@ -19,10 +19,17 @@ export function NavBar<K extends string>({ items, current, onGo, label }: { item
   );
 }
 
-/** 一个导航键：`.nav-key`。 */
-export function NavKey({ on, icon, name, badge, onClick, extra }: { on: boolean; icon: string; name: ReactNode; badge?: ReactNode; onClick: () => void; extra?: ReactNode }) {
+/** 一个导航键：`.nav-key`。`extra` 画在名字后面（如队伍键上的血条），按住、禁用等照常传。 */
+export function NavKey({
+  on,
+  icon,
+  name,
+  badge,
+  extra,
+  ...rest
+}: { on: boolean; icon: string; name: ReactNode; badge?: ReactNode; extra?: ReactNode } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'name'>) {
   return (
-    <button className={'nav-key ' + (on ? 'p9-seal' : 'p9-bone')} aria-selected={on} onClick={onClick}>
+    <button className={'nav-key ' + (on ? 'p9-seal' : 'p9-bone')} aria-selected={on} {...rest}>
       <Icon id={icon} size={16} />
       <span className="nav-name">{name}</span>
       {extra}
