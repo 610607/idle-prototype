@@ -84,7 +84,7 @@
       ".#.....#.....",
       ".#.....#.....",
       "......####...",
-      "...~~........",
+      "...~~......*.",
       "..###....%%..",
       "..#..^....#..",
       "............E"
@@ -92,8 +92,8 @@
     "groups": [
       { "at": [4, 2], "foes": ["grey_hound", "lamp_ghoul"], "alert": 2, "faction": "nest" },
       { "at": [10, 2], "foes": ["rust_drone"], "alert": 2, "act": "patrol", "route": [[10, 5], [5, 5]], "faction": "gang" },
-      { "at": [8, 7], "foes": ["grey_hound"], "alert": 3, "act": "hunt", "faction": "army" },
-      { "at": [5, 8], "foes": ["ink_etcher"], "alert": 3, "act": "prey", "faction": "gang" }
+      { "at": [8, 7], "foes": ["grey_hound"], "alert": 3, "act": "hunt", "faction": "army", "mods": ["fast"] },
+      { "at": [5, 8], "foes": ["ink_etcher"], "alert": 3, "act": "prey", "faction": "gang", "mods": ["lightfear"] }
     ]
   }
 ]

@@ -106,7 +106,7 @@ function logOf(id: string): LogLine[] {
 function terrainLine(sk: SkirmishView, cell: number) {
   const id = sk.terrain?.[cell];
   const d = id ? sk.terrains?.find((x) => x.id === id) : undefined;
-  if (!d) return null;
+  if (!d) return sk.lit?.[cell] ? <span className="small">{t('errands.sk.lit')}</span> : null;
   return (
     <span className="small row wrap" style={{ gap: 4, alignItems: 'center' }}>
       <strong>{t('errands.sk.terrain_head', { name: t(`errands.sk.terrain.${d.id}` as Key) })}</strong>
@@ -121,6 +121,7 @@ function terrainLine(sk: SkirmishView, cell: number) {
           ))}
         </>
       ) : null}
+      {d.light ? <>{t('errands.sk.terrain_light', { n: d.light })}</> : null}
       {d.own.length ? (
         <>
           {t('errands.sk.terrain_own')}
@@ -458,6 +459,11 @@ export function SkirmishScreen() {
           <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, g.approach.cell)} />
         ) : null}
         <span className={'small' + (g.roused ? ' bad' : '')}>{t(g.roused ? 'errands.sk.roused' : `errands.sk.act_${g.act ?? 'guard'}`, { n: g.alert })}</span>
+        {g.mods?.map((m) => (
+          <span key={m} className="small">
+            {t(`errands.sk.mod_${m}`)}
+          </span>
+        ))}
         {g.heard && !g.roused ? <span className="small">{t('errands.sk.heard', { at: g.heard.label })}</span> : null}
         {g.faction ? <span className="small muted">{t('errands.sk.faction', { f: t(`errands.sk.faction_${g.faction}`) })}</span> : null}
         {terrainLine(sk, g.cell)}

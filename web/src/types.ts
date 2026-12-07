@@ -1620,9 +1620,11 @@ export interface SkirmishView {
   /** 每一格的地形 id（`terrain.json`），空串是没有；整张图没地形时不写。 */
   terrain?: string[];
   /** 这张图上有的地形：开打时双方（`both`）、站在上面的一方（`own`）开场挂几层什么标签。 */
-  terrains?: { id: string; both: [Ref, number][]; own: [Ref, number][] }[];
+  terrains?: { id: string; both: [Ref, number][]; own: [Ref, number][]; light?: number }[];
   /** 敌人之间打过的仗：第几步、哪两组（下标）、谁赢了、赢的组在哪。 */
   brawls?: { step: number; a: number; b: number; winner: number; label: string }[];
+  /** 每一格亮不亮（路灯、点起来的光）；整张图都不亮时不写。 */
+  lit?: boolean[];
   at: number | null;
   steps: number;
   entrances: { cell: number; label: string }[];
@@ -1632,7 +1634,9 @@ export interface SkirmishView {
     alive: boolean;
     alert: number;
     /** 行为标签：巡逻、追猎、掠食（守点不写）。 */
-    act?: 'patrol' | 'hunt' | 'prey';
+    act?: 'patrol' | 'hunt' | 'prey' | 'lightseek' | 'swarm';
+    /** 改走法的标签：怕光、快、慢。 */
+    mods?: ('lightfear' | 'fast' | 'slow')[];
     /** 属于哪家；不同家的组挨上会互打。 */
     faction?: 'nest' | 'gang' | 'army';
     /** 听见哪一格打起来了，正朝那里走。 */

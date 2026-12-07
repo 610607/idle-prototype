@@ -2285,6 +2285,9 @@ pub struct SkirmishView {
     /// 敌人之间打过的仗，按先后。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub brawls: Vec<SkirmishBrawl>,
+    /// 每一格亮不亮（路灯、点起来的光），按行；整张图都不亮时是空的。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lit: Vec<bool>,
     /// 小队站的格子；还没进门是 `None`。
     pub at: Option<u16>,
     pub steps: u32,
@@ -2304,6 +2307,9 @@ pub struct SkirmishTerrain {
     pub id: &'static str,
     pub both: Vec<(refs::Ref, i32)>,
     pub own: Vec<(refs::Ref, i32)>,
+    /// 照亮几格以内（路灯；0 是不亮）。
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub light: i32,
 }
 
 /// 两组敌人互打的一仗：第几步、哪两组（`groups` 的下标）、赢的那组、打在哪一格。
@@ -2331,6 +2337,9 @@ pub struct SkirmishGroupView {
     /// 行为标签（`guard` 守点、`patrol` 巡逻、`hunt` 追猎、`prey` 掠食）；守点不写。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub act: Option<&'static str>,
+    /// 改走法的标签（`lightfear` 怕光、`fast` 快、`slow` 慢）。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mods: Vec<&'static str>,
     /// 属于哪家（`nest` 巢穴、`gang` 帮派、`army` 敌军）；不同家的组挨上会互打。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub faction: Option<&'static str>,
@@ -2407,6 +2416,7 @@ pub(crate) fn skirmish_view(
                 alert: grp.alert,
                 act: (grp.act != crate::data::skirmish::Act::Guard).then(|| grp.act.id()),
                 faction: grp.faction.map(|f| f.id()),
+                mods: grp.mods.iter().map(|m| m.id()).collect(),
                 heard: sk.heard.get(k).copied().flatten().map(cell),
                 roused: crate::mech::skirmish::roused(sk, k),
                 foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
@@ -2483,6 +2493,7 @@ pub(crate) fn skirmish_view(
                 .iter()
                 .map(|&(tag, n)| (refs::tag(state, tag), n))
                 .collect(),
+            light: t.light,
         })
         .collect();
     Some(SkirmishView {
@@ -2494,6 +2505,14 @@ pub(crate) fn skirmish_view(
             terrain
         },
         terrains,
+        lit: {
+            let l = crate::mech::skirmish::light_mask(map, sk);
+            if l.iter().any(|&x| x) {
+                l
+            } else {
+                Vec::new()
+            }
+        },
         brawls: sk
             .brawls
             .iter()

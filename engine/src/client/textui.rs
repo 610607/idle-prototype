@@ -1701,6 +1701,9 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         if !t.own.is_empty() {
             parts.push(t!("cli.board.terrain_own", tags = tags(&t.own)));
         }
+        if t.light > 0 {
+            parts.push(t!("cli.board.terrain_light", n = t.light));
+        }
         line(
             o,
             t!(
@@ -1710,6 +1713,16 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
                 what = parts.join("；")
             ),
         );
+    }
+    // 亮着的格子（路灯、点起来的光）：趋光、怕光的组看它走。
+    let lit = crate::mech::skirmish::light_mask(map, sk);
+    let lit: Vec<String> = g
+        .all()
+        .filter(|&i| lit[i as usize])
+        .map(|i| g.label(i))
+        .collect();
+    if !lit.is_empty() {
+        line(o, t!("cli.board.skirmish_lit", cells = lit.join(" ")));
     }
     for (k, grp) in map.groups.iter().enumerate() {
         if !sk.alive[k] {
@@ -1740,6 +1753,13 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             } else {
                 t!("cli.board.skirmish_calm", line = text, act = act)
             };
+        }
+        for m in &grp.mods {
+            text = t!(
+                "cli.board.skirmish_mod",
+                line = text,
+                m = t!(&format!("cli.board.skirmish_mod.{}", m.id()))
+            );
         }
         if let Some(x) = sk.heard.get(k).copied().flatten() {
             text = t!("cli.board.skirmish_heard", line = text, at = g.label(x));

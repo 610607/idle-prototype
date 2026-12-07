@@ -41,6 +41,7 @@
     {"id":"board/housing","kind":"board","status":"placeholder","spec":"40x40","file":"web/src/assets/board/housing.png","wants":"48x48，每一级一套外观（有几级出几档）；并按棋盘缩小后的实际大小直接出图，不靠代码缩放","used_in":"棋盘上的己方建筑","source":"docs/design-v2-ui.md 第七节第 3 条、第十二节第 5 条"},
     {"id":"board/ov-poison","kind":"board","status":"placeholder","spec":"74x60","file":"web/src/assets/board/ov-poison.png","wants":"地形覆盖层：毒雾，叠在石崖格子上（和格子同尺寸、同锚点）","used_in":"小地图地形","source":"#374（小地图线要的美术）"},
     {"id":"board/ov-ruins","kind":"board","status":"placeholder","spec":"74x60","file":"web/src/assets/board/ov-ruins.png","wants":"地形覆盖层：废墟，叠在石崖格子上（和格子同尺寸、同锚点）","used_in":"小地图地形","source":"#374（小地图线要的美术）"},
+    {"id":"board/ov-lamp","kind":"board","status":"missing","spec":"74x60","wants":"地形覆盖层：路灯（一根灯杆和一圈暖光），叠在石崖格子上（和格子同尺寸、同锚点）；现在只用暖色染亮处","used_in":"小地图地形","source":"小地图第三轮第 3 步"},
     {"id":"board/ov-water","kind":"board","status":"placeholder","spec":"74x60","file":"web/src/assets/board/ov-water.png","wants":"地形覆盖层：积水，叠在石崖格子上（和格子同尺寸、同锚点）","used_in":"小地图地形","source":"#374（小地图线要的美术）"},
     {"id":"board/pin-minus","kind":"board","status":"ready","spec":"18x16","file":"web/src/assets/board/pin-minus.png"},
     {"id":"board/pin-plus","kind":"board","status":"ready","spec":"18x16","file":"web/src/assets/board/pin-plus.png"},

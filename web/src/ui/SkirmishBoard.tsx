@@ -130,7 +130,12 @@ export function SkirmishBoard({
               const g = sk.ground[c];
               const [cx, cy] = iso(c);
               const wall = g === 'wall';
-              const s = slab(wall ? { base: 'slab-fog', dim: 0.8 } : { base: 'slab-wild', paint: watched(c) ? '--danger' : undefined, strength: 0.45 });
+              // 亮处（路灯、点起来的光）染暖色；警戒范围的红优先。
+              const s = slab(
+                wall
+                  ? { base: 'slab-fog', dim: 0.8 }
+                  : { base: 'slab-wild', paint: watched(c) ? '--danger' : sk.lit?.[c] ? '--hazard-lit' : undefined, strength: watched(c) ? 0.45 : 0.3 },
+              );
               // 地形（积水、毒雾、废墟）叠在格子上，和格子同尺寸、同锚点。
               const ter = sk.terrain?.[c];
               const ov = ter ? slab({ base: 'ov-' + ter }) : null;
