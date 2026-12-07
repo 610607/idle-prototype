@@ -1625,6 +1625,261 @@
         "5": "hair-black",
         "6": "hair-black"
       }
+    },
+    {
+      "id": "foe-gang-thug",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime",
+        "outfit-jacket",
+        "outfit-scarf2",
+        "gear-bat",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high",
+          "slots": {
+            "brass": "rust",
+            "steel": "cloth-black"
+          }
+        }
+      ],
+      "slots": {
+        "1": "leather",
+        "2": "signal-red",
+        "3": "cloth-white",
+        "4": "skin-tan",
+        "5": "hair-blonde",
+        "6": "glow-amber"
+      }
+    },
+    {
+      "id": "foe-gang-knife",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime",
+        "head-anime-hood",
+        "gear-respirator2",
+        "gear-knife",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high",
+          "slots": {
+            "brass": "rust",
+            "steel": "cloth-black"
+          }
+        }
+      ],
+      "slots": {
+        "1": "cloth-olive",
+        "2": "cloth-black",
+        "3": "steel",
+        "4": "skin-light",
+        "5": "hair-black",
+        "6": "glow-red"
+      }
+    },
+    {
+      "id": "foe-gang-boss",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime-bun",
+        "outfit-longcoat",
+        "outfit-highcollar",
+        "gear-pendant",
+        "gear-knife",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high",
+          "slots": {
+            "brass": "rust",
+            "steel": "cloth-black"
+          }
+        }
+      ],
+      "slots": {
+        "1": "cloth-wine",
+        "2": "cloth-black",
+        "3": "brass",
+        "4": "skin-dark",
+        "5": "hair-red",
+        "6": "glow-amber"
+      }
+    },
+    {
+      "id": "foe-soldier-rifle",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime-helm",
+        {
+          "p": "head-anime-helmet",
+          "slots": {
+            "3": "cloth-olive"
+          }
+        },
+        "outfit-jacket",
+        "gear-armband",
+        "gear-rifle",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high",
+          "slots": {
+            "brass": "rust",
+            "steel": "cloth-black"
+          }
+        }
+      ],
+      "slots": {
+        "1": "cloth-indigo",
+        "2": "signal-red",
+        "3": "steel",
+        "4": "skin-light",
+        "5": "hair-brown",
+        "6": "glow-red"
+      }
+    },
+    {
+      "id": "foe-soldier-mask",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime-helm",
+        {
+          "p": "head-anime-helmet",
+          "slots": {
+            "3": "cloth-olive"
+          }
+        },
+        "gear-respirator2",
+        "outfit-pauldron",
+        "gear-armband",
+        "gear-rifle",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high",
+          "slots": {
+            "brass": "rust",
+            "steel": "cloth-black"
+          }
+        }
+      ],
+      "slots": {
+        "1": "cloth-olive",
+        "2": "signal-red",
+        "3": "steel",
+        "4": "skin-tan",
+        "5": "hair-black",
+        "6": "glow-red"
+      }
+    },
+    {
+      "id": "foe-soldier-officer",
+      "rig": "doll",
+      "ink": "ink-warm",
+      "ambient": 0.36,
+      "key": 0.66,
+      "yaw": 28,
+      "pitch": 25,
+      "size": [
+        34,
+        50
+      ],
+      "zoom": 0.92,
+      "offset": 1,
+      "cut": 14,
+      "parts": [
+        "body-chibi2",
+        "face-anime-glow2",
+        "hair-anime",
+        "head-anime-cap",
+        "outfit-postcoat",
+        "outfit-highcollar",
+        "gear-armband",
+        "outfit-legs2",
+        {
+          "p": "base-plinth-high",
+          "slots": {
+            "brass": "rust",
+            "steel": "cloth-black"
+          }
+        }
+      ],
+      "slots": {
+        "1": "cloth-black",
+        "2": "cloth-black",
+        "3": "brass",
+        "4": "skin-light",
+        "5": "hair-white",
+        "6": "glow-red"
+      }
     }
   ]
 }
