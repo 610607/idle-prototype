@@ -15,5 +15,9 @@
   { "id": "medical", "family": "origin", "icon": "fac-clinic" },
   { "id": "academic", "family": "origin", "icon": "fac-archive" },
   { "id": "guard", "family": "origin", "icon": "fac-barricade" },
-  { "id": "market", "family": "origin", "icon": "fac-market" }
+  { "id": "market", "family": "origin", "icon": "fac-market" },
+  { "id": "player", "family": "origin", "of": "faction", "icon": "tag-faction-player" },
+  { "id": "nest", "family": "origin", "of": "faction", "icon": "tag-faction-nest" },
+  { "id": "gang", "family": "origin", "of": "faction", "icon": "tag-faction-gang" },
+  { "id": "army", "family": "origin", "of": "faction", "icon": "tag-faction-army" }
 ]

@@ -4,10 +4,10 @@
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
 #   scripts/check.sh          按改动挑（#214、#230）：和 origin/main 的分叉点比，加上没提交的改动，按 scripts/check_plan.mjs
 #                             里的表只跑相关的几步。引擎测试按模块挑（#310）：先把全部测试编一遍，再只跑接口测试
-#                             （战斗报告逐字节、分层、评估工具的前 6 小时和教学关轨迹）和改动模块相关的测试；
-#                             评估只在评估工具和评估数据改动时跑简单版（教学关评估），24 小时参考轨迹只在整套和
-#                             本地 CHECK_GAMEPLAY=1 时跑；巡检只在网页读的东西变了时跑；检查脚本自身、自动检查配置
-#                             和没登记的路径跑整套
+#                             （战斗报告逐字节、分层、评估工具的家开局轨迹）和改动模块相关的测试；
+#                             评估只在评估工具和评估数据改动时跑简单版（家开局评估）；24 小时参考轨迹守的是旧的大地图
+#                             挂机玩法，2026-12-07 起不是检查（哪一档都不跑，每日整套里只出读数）；巡检只在网页读的
+#                             东西变了时跑；检查脚本自身、自动检查配置和没登记的路径跑整套
 #   scripts/check.sh all      整套（每天在 main 上跑一次兜底：scripts/daily.mjs、.github/workflows/daily.yml）
 #   scripts/check.sh web      只查网页（没动引擎和数据时）：类型检查和网页巡检的快检
 #   scripts/check.sh docs     只查文档：链接和格式
@@ -23,7 +23,7 @@ tests_sel=all
 built_mark=$(mktemp -u)
 case $mode in
   all)
-    steps="art pkg whitespace docs fmt tests golden opening wasm tsc audit-coverage audit"
+    steps="art pkg whitespace docs fmt tests opening wasm tsc audit-coverage audit"
     # 整套里随机走查（tests/invariants.rs）从每个场景多走几步（按改动挑时 6 步，#230）。
     export INV_SCENE_STEPS=${INV_SCENE_STEPS:-12}
     ;;
@@ -98,7 +98,6 @@ if want tests; then
     step tests sel_tests
   fi
 fi
-want golden && step golden cargo run --profile fast -p evalkit --example eval -- golden
 want opening && step opening cargo run --profile fast -p evalkit --example eval -- opening --check
 cd ../web || exit 1
 want wasm && step wasm npm run wasm:check

@@ -1,5 +1,5 @@
 [
-  { "id": "vanguard", "icon": "class-vanguard", "side": "city", "tags": ["living"], "row": "front",
+  { "id": "vanguard", "labels": ["player"], "icon": "class-vanguard", "side": "city", "tags": ["living"], "row": "front",
     "base": { "hp": 132, "atk": 16, "def": 10, "spd": 11, "ap": 1, "pp": 2 }, "atk_stat": "str",
     "bias": { "str": 8, "con": 12, "siz": 10 },
     "skills": ["shield_bash", "baton_strike", "guard_cover", "erosion_fling"],
@@ -8,7 +8,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "baton_strike" }, "target": "front_lowest" }
     ],
     "trait_pool": ["riot_veteran", "iron_lung", "night_market_voice", "decoy", "shield_burst"] },
-  { "id": "marksman", "icon": "class-marksman", "side": "city", "tags": ["living"], "row": "back",
+  { "id": "marksman", "labels": ["player"], "icon": "class-marksman", "side": "city", "tags": ["living"], "row": "back",
     "base": { "hp": 86, "atk": 22, "def": 4, "spd": 15, "ap": 1, "pp": 2 }, "atk_stat": "dex",
     "bias": { "dex": 14, "int": 8 },
     "skills": ["tactical_mark", "snipe_marked", "mark_follow_up"],
@@ -17,7 +17,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "tactical_mark" }, "target": "highest_atk" }
     ],
     "trait_pool": ["rooftop_watcher", "steady_hand", "quick_draw", "precise", "resonance"] },
-  { "id": "medic", "icon": "class-medic", "side": "city", "tags": ["living"], "row": "back",
+  { "id": "medic", "labels": ["player"], "icon": "class-medic", "side": "city", "tags": ["living"], "row": "back",
     "base": { "hp": 92, "atk": 17, "def": 6, "spd": 14, "ap": 1, "pp": 2 }, "atk_stat": "dex",
     "bias": { "edu": 14, "pow": 6 },
     "skills": ["field_patch", "snap_shot", "emergency_aegis"],
@@ -26,7 +26,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "snap_shot" }, "target": "default" }
     ],
     "trait_pool": ["silver_tongue", "radio_tinker", "iron_lung", "defuser"] },
-  { "id": "striker", "icon": "class-striker", "side": "city", "tags": ["living"], "row": "front",
+  { "id": "striker", "labels": ["player"], "icon": "class-striker", "side": "city", "tags": ["living"], "row": "front",
     "base": { "hp": 106, "atk": 23, "def": 6, "spd": 16, "ap": 1, "pp": 1 }, "atk_stat": "str",
     "bias": { "str": 14, "dex": 6 },
     "skills": ["overclock_slash", "heavy_cleave", "overclock_echo"],
@@ -36,7 +36,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "heavy_cleave" }, "target": "front_lowest" }
     ],
     "trait_pool": ["overclock_nerve", "quick_draw", "scavenger_eye", "scarred"] },
-  { "id": "occultist", "icon": "class-occultist", "side": "city", "tags": ["living"], "row": "back",
+  { "id": "occultist", "labels": ["player"], "icon": "class-occultist", "side": "city", "tags": ["living"], "row": "back",
     "base": { "hp": 88, "atk": 20, "def": 5, "spd": 13, "ap": 1, "pp": 2 }, "atk_stat": "pow",
     "bias": { "pow": 14, "edu": 8 },
     "skills": ["erosion_needle", "erosion_detonate", "aftershock"],
@@ -45,7 +45,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "erosion_needle" }, "target": "default" }
     ],
     "trait_pool": ["rift_sensitive", "archive_habit", "resonance", "rift_neighbor"] },
-  { "id": "technician", "icon": "class-technician", "side": "city", "tags": ["living"], "row": "back",
+  { "id": "technician", "labels": ["player"], "icon": "class-technician", "side": "city", "tags": ["living"], "row": "back",
     "base": { "hp": 94, "atk": 19, "def": 6, "spd": 13, "ap": 1, "pp": 2 }, "atk_stat": "int",
     "bias": { "int": 14, "edu": 6 },
     "skills": ["suppression_burst", "static_discharge", "pursuit_shot"],
@@ -54,7 +54,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "suppression_burst" }, "target": "default" }
     ],
     "trait_pool": ["radio_tinker", "electrician_roots", "resonance", "defuser"] },
-  { "id": "combat_sapper", "icon": "class-sapper", "side": "city", "tags": ["living"], "row": "front",
+  { "id": "combat_sapper", "labels": ["player"], "icon": "class-sapper", "side": "city", "tags": ["living"], "row": "front",
     "base": { "hp": 124, "atk": 17, "def": 9, "spd": 12, "ap": 1, "pp": 2 }, "atk_stat": "str",
     "bias": { "con": 10, "int": 10 },
     "skills": ["deploy_barricade", "baton_strike", "guard_cover"],
@@ -64,20 +64,20 @@
     ],
     "trait_pool": ["shield_burst", "riot_veteran", "electrician_roots"] },
 
-  { "id": "mist_walker", "icon": "class-mist", "side": "otherworld", "tags": ["living"], "row": "front",
+  { "id": "mist_walker", "labels": ["player"], "icon": "class-mist", "side": "otherworld", "tags": ["living"], "row": "front",
     "base": { "hp": 112, "atk": 22, "def": 6, "spd": 17, "ap": 1, "pp": 1 }, "atk_stat": "dex",
     "bias": { "dex": 12, "pow": 10 },
     "skills": ["mist_step", "claw"],
     "gambits": [{ "if": { "t": "always" }, "do": { "t": "skill", "skill": "mist_step" }, "target": "front_lowest" }],
     "trait_pool": ["erosion_feeder", "rift_neighbor", "quick_draw"] },
-  { "id": "lantern_moth", "icon": "class-moth", "side": "otherworld", "tags": ["living"], "fitting": {}, "row": "back",
+  { "id": "lantern_moth", "labels": ["player"], "icon": "class-moth", "side": "otherworld", "tags": ["living"], "fitting": {}, "row": "back",
     "base": { "hp": 52, "atk": 12, "def": 3, "spd": 13, "ap": 1, "pp": 1 }, "atk_stat": "dex",
     "bias": { "dex": 10, "pow": 6 },
     "skills": ["snap_shot", "filter_erosion"],
     "gambits": [{ "if": { "t": "always" }, "do": { "t": "skill", "skill": "snap_shot" }, "target": "default" }],
     "trait_pool": ["erosion_feeder", "rift_neighbor", "quick_draw"],
     "gives": [{ "give": { "cat": "glow" }, "to": { "up": 1 } }] },
-  { "id": "echo_body", "icon": "class-echo", "side": "otherworld", "tags": ["living"], "row": "back",
+  { "id": "echo_body", "labels": ["player"], "icon": "class-echo", "side": "otherworld", "tags": ["living"], "row": "back",
     "base": { "hp": 84, "atk": 19, "def": 5, "spd": 14, "ap": 1, "pp": 2 }, "atk_stat": "pow",
     "bias": { "pow": 14, "int": 8 },
     "skills": ["echo_repeat", "aftershock"],
@@ -86,7 +86,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "echo_repeat" }, "target": "default" }
     ],
     "trait_pool": ["resonance", "defuser"] },
-  { "id": "glass_gardener", "icon": "class-glass", "side": "otherworld", "tags": ["living"], "row": "front",
+  { "id": "glass_gardener", "labels": ["player"], "icon": "class-glass", "side": "otherworld", "tags": ["living"], "row": "front",
     "base": { "hp": 140, "atk": 15, "def": 11, "spd": 9, "ap": 1, "pp": 2 }, "atk_stat": "con",
     "bias": { "con": 14, "siz": 8 },
     "skills": ["glass_bloom", "claw", "guard_cover"],
@@ -96,7 +96,7 @@
     ],
     "trait_pool": ["shield_burst", "decoy"] },
 
-  { "id": "old_postman", "icon": "class-postman", "side": "special", "tags": ["living"], "row": "back",
+  { "id": "old_postman", "labels": ["player"], "icon": "class-postman", "side": "special", "tags": ["living"], "row": "back",
     "base": { "hp": 110, "atk": 18, "def": 7, "spd": 15, "ap": 1, "pp": 2 }, "atk_stat": "con",
     "bias": { "con": 12, "luk": 14, "app": 8 },
     "skills": ["parcel_drop", "snap_shot", "emergency_aegis"],
@@ -105,7 +105,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "snap_shot" }, "target": "default" }
     ],
     "trait_pool": [], "fixed_traits": ["barrier_runner", "silver_tongue"] },
-  { "id": "fog_man", "icon": "class-fogman", "side": "special", "tags": ["living"], "row": "back",
+  { "id": "fog_man", "labels": ["player"], "icon": "class-fogman", "side": "special", "tags": ["living"], "row": "back",
     "base": { "hp": 96, "atk": 22, "def": 5, "spd": 16, "ap": 1, "pp": 2 }, "atk_stat": "pow",
     "bias": { "pow": 16, "dex": 8 },
     "skills": ["fog_veil", "erosion_detonate", "aftershock"],
@@ -114,7 +114,7 @@
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "fog_veil" }, "target": "default" }
     ],
     "trait_pool": [], "fixed_traits": ["fog_sight", "erosion_feeder"] },
-  { "id": "operator", "icon": "class-operator", "side": "special", "tags": ["living"], "row": "back",
+  { "id": "operator", "labels": ["player"], "icon": "class-operator", "side": "special", "tags": ["living"], "row": "back",
     "base": { "hp": 100, "atk": 19, "def": 6, "spd": 14, "ap": 1, "pp": 3 }, "atk_stat": "int",
     "bias": { "int": 16, "app": 10 },
     "skills": ["switchboard", "snipe_marked", "mark_follow_up"],
@@ -171,13 +171,13 @@
     "base": { "hp": 420, "atk": 20, "def": 10, "spd": 12, "ap": 2, "pp": 0 }, "skills": ["turbulence_storm", "static_bolt"] },
   { "id": "mist_heart", "icon": "enemy-spore", "terrain": "core", "rings": [7, 7], "row": "back",
     "base": { "hp": 440, "atk": 19, "def": 9, "spd": 11, "ap": 2, "pp": 0 }, "skills": ["mist_pulse", "rift_lash"] },
-  { "id": "hq_guard", "icon": "class-vanguard", "tags": ["militia"], "row": "front", "backing": "post",
+  { "id": "hq_guard", "labels": ["player"], "icon": "class-vanguard", "tags": ["militia"], "row": "front", "backing": "post",
     "base": { "hp": 0, "atk": 0, "def": 8, "spd": 11, "ap": 1, "pp": 1 },
     "skills": ["shield_bash", "guard_cover"],
     "gambits": [
       { "if": { "t": "always" }, "do": { "t": "skill", "skill": "shield_bash" }, "target": "front_lowest" }
     ] },
-  { "id": "militia", "icon": "prof-militia", "tags": ["militia"], "row": "front", "backing": "workers",
+  { "id": "militia", "labels": ["player"], "icon": "prof-militia", "tags": ["militia"], "row": "front", "backing": "workers",
     "base": { "hp": 0, "atk": 0, "def": 4, "spd": 10, "ap": 1, "pp": 1 },
     "skills": ["baton_strike"],
     "gambits": [

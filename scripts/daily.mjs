@@ -4,6 +4,8 @@
 // 失败的合并，结果写进跟踪帖“每日整套检查”（每次一条评论），值班代理看帖处理。
 //   node scripts/daily.mjs engine    整套里除巡检以外的步骤（scripts/check.sh all，CHECK_NO_AUDIT=1）。
 //                                     结果和机器无关，在 GitHub 的定时任务里跑（.github/workflows/daily.yml）。
+//                                     另外跑一遍 24 小时参考轨迹（eval golden）只作读数：它守的是旧的大地图挂机
+//                                     玩法，设计者 2026-12-07 定不再算失败、不二分，等重构后换成新的最小环轨迹。
 //   node scripts/daily.mjs audit     网页巡检全检 + React 开发版各一遍。基线是在代理的云端环境里记的，
 //                                     在那里跑（每日定时的云端会话）；GitHub 机器上的字体不同，只作参考。
 //   --no-post      只打印，不写跟踪帖（本地试用）
@@ -41,7 +43,6 @@ const STEP = {
   docs: 'node scripts/doc_check.mjs --all',
   fmt: 'cd engine && cargo fmt --check',
   tests: 'cd engine && cargo test --profile fast --workspace',
-  golden: 'cd engine && cargo run --profile fast -p evalkit --example eval -- golden',
   opening: 'cd engine && cargo run --profile fast -p evalkit --example eval -- opening --check',
   wasm: 'cd web && npm run -s wasm:check',
   tsc: 'cd web && npx tsc --noEmit -p .',
@@ -51,6 +52,8 @@ const STEP = {
   audit: 'cd web && node audit/run.mjs',
   'react-dev': 'cd web && node audit/run.mjs --react-dev',
 };
+// 只作读数、不算失败的（2026-12-07）：24 小时参考轨迹。
+const READING = 'cd engine && cargo run -q --profile fast -p evalkit --example eval -- golden';
 // 二分重跑不了的（只看提交本身、和别的提交无关的）：pkg、whitespace。
 const BISECTABLE = (s) => s in STEP;
 
@@ -151,9 +154,23 @@ const post = !has('--no-post');
 const issue = post ? trackingIssue() : null;
 const date = new Date().toISOString().slice(0, 10);
 const first = check(null);
+// 读数：24 小时参考轨迹对不对得上，只写进结果，不影响通过与否。
+let reading = '';
+if (part === 'engine') {
+  const r = run(READING);
+  const lines = r.out.split('\n').filter((l) => /^golden /.test(l));
+  reading = [
+    '',
+    `读数（不算失败）：24 小时参考轨迹${r.ok ? '和记录的一致' : '和记录的不同'}（${r.secs} 秒）。这条轨迹守的是旧的大地图挂机玩法，重构后换新的。`,
+    '',
+    '```',
+    ...(lines.length ? lines : r.out.split('\n').slice(-10)),
+    '```',
+  ].join('\n');
+}
 let body;
 if (!first.failed.length) {
-  body = `${date} **${part}** 通过：\`${head.slice(0, 7)}\`（${first.secs} 秒）。\n\n<!-- daily:${part}:ok ${head} -->`;
+  body = `${date} **${part}** 通过：\`${head.slice(0, 7)}\`（${first.secs} 秒）。${reading}\n\n<!-- daily:${part}:ok ${head} -->`;
 } else {
   const lines = [`${date} **${part}** 失败：\`${head.slice(0, 7)}\`，失败的步骤：${first.failed.join('、')}（${first.secs} 秒）。`, ''];
   const given = flag('--since') || (issue ? lastGreen(issue) : null);
@@ -171,6 +188,7 @@ if (!first.failed.length) {
     for (const c of b.list) lines.push(`- ${c === b.bad ? '**第一个坏的** ' : ''}${subj(c)}`);
     if (b.steps?.length) lines.push('', `二分：${b.steps.join('；')}`);
   }
+  if (reading) lines.push(reading);
   lines.push('', '<details><summary>输出的最后几行</summary>', '', '```', first.tail.slice(-6000), '```', '</details>');
   body = lines.join('\n');
 }

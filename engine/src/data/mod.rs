@@ -651,6 +651,17 @@ pub struct CharDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backing: Option<defs::Backing>,
 
+    /// 固定的九项属性（按属性 id 写，没写的项是平均值）；整个不写就是平均值。招募来的人的属性
+    /// 是掷出来的（`bias`），不读这里。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stats: BTreeMap<Stat, i32>,
+    /// 固定特质：招募来的人带进人物块，其余的角色按定义带着（[`defs::CharBlock`]）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixed_traits: Vec<String>,
+    /// 角色标签（`tags.json` 里写了 `of` 的归属类标签）：职业、性格、爱好、行为、阵营。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<Tag>,
+
     // 招募规则（队员）
     /// 阵营（`city`、`special`……）；有它才是能当队员的职业。
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -660,8 +671,6 @@ pub struct CharDef {
     pub bias: BTreeMap<Stat, i32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trait_pool: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub fixed_traits: Vec<String>,
 
     // 出现规则（敌人）
     /// 刷在哪种地形上；有它才是会在大地图上刷出来的敌人。
@@ -1135,6 +1144,9 @@ struct WorldFile {
     rules: Vec<RuleDef>,
     #[serde(default)]
     plot_marks: Vec<PlotMarkDef>,
+    /// 阵营关系表（#378，`rules::sides`）：没写的一对，同阵营友好、不同阵营敌对。
+    #[serde(default)]
+    relations: Vec<grammar::sides::Relation<Tag>>,
 }
 
 /// 一个只由内容给出的地块标签（`world.json` 的 `plot_marks`）：建筑往几格之内给它
@@ -2220,6 +2232,26 @@ pub struct TagDef {
     /// put on an operative in a fight add to, if any.
     #[serde(default, skip_serializing)]
     pub received_counter: Option<String>,
+    /// 角色标签（#378）：归属类里写给角色的那些，是哪一类（职业、性格、爱好、行为、阵营）。
+    /// 角色定义的 `labels` 只收这种标签。
+    #[serde(default, skip_serializing)]
+    pub of: Option<CharTag>,
+}
+
+/// 角色标签的类（[`TagDef::of`]）。
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CharTag {
+    /// 职业：干什么活的。
+    Job,
+    /// 性格。
+    Temper,
+    /// 爱好。
+    Hobby,
+    /// 行为：在地图上怎么走（守点、巡逻、追猎……），一人最多一个。
+    Act,
+    /// 阵营：敌友看它（`rules::sides`），一人最多一个。
+    Faction,
 }
 
 // ---------------------------------------------------------------------------
@@ -2258,6 +2290,8 @@ pub struct Content {
     pub rules: Vec<RuleDef>,
     /// 只由内容给出的地块标签（[`PlotMarkDef`]）。
     pub plot_marks: Vec<PlotMarkDef>,
+    /// 阵营关系表（`world.json` 的 `relations`，#378）。
+    pub relations: Vec<grammar::sides::Relation<Tag>>,
     /// 反应表（`reactions.json`），所有场合的行，表里的先后。
     pub reactions: Vec<ReactionDef>,
     /// 反应表按场合分好的行号（[`Content::rows`]）。
@@ -2718,6 +2752,7 @@ fn load() -> Content {
         equipment: world.equipment,
         rules: world.rules,
         plot_marks: world.plot_marks,
+        relations: world.relations,
         reaction_index: ReactionIndex::of(&reactions),
         reactions,
         doctrines,
@@ -3158,6 +3193,42 @@ pub fn validate() -> Vec<String> {
     for m in &c.missions {
         errs.extend(m.check(c));
     }
+    // 角色标签（#378）：只收写了 `of` 的标签；行为、阵营一人最多一个。关系表只写阵营。
+    for x in c
+        .classes
+        .values()
+        .chain(c.enemies.values())
+        .chain(c.defenders.values())
+    {
+        let of = |t: &Tag| c.tags[t.idx()].of;
+        for t in &x.labels {
+            if of(t).is_none() {
+                errs.push(format!(
+                    "characters.json: {} label {} is not a character tag",
+                    x.id,
+                    t.id()
+                ));
+            }
+        }
+        for one in [CharTag::Act, CharTag::Faction] {
+            if x.labels.iter().filter(|t| of(t) == Some(one)).count() > 1 {
+                errs.push(format!(
+                    "characters.json: {} has more than one {one:?} label",
+                    x.id
+                ));
+            }
+        }
+    }
+    for r in &c.relations {
+        for t in [r.a, r.b] {
+            if c.tags[t.idx()].of != Some(CharTag::Faction) {
+                errs.push(format!(
+                    "world.json relations: {} is not a faction tag",
+                    t.id()
+                ));
+            }
+        }
+    }
     // 角色定义（#378）：三个文件同一个格式，各自必写的字段在这里查。
     for x in c.classes.values() {
         errs.extend(x.problems());
@@ -3187,7 +3258,12 @@ pub fn validate() -> Vec<String> {
             }
         }
     };
-    for cl in c.classes.values() {
+    for cl in c
+        .classes
+        .values()
+        .chain(c.enemies.values())
+        .chain(c.defenders.values())
+    {
         for t in cl.trait_pool.iter().chain(cl.fixed_traits.iter()) {
             trait_ok(t, &cl.id, &mut errs);
         }
@@ -3688,10 +3764,10 @@ mod tests {
                 }
             }
         }
-        // Operatives have one gear slot; a building has what its content declares; nothing else
-        // has any.
+        // Every character (operatives, enemies, defenders: #378) has one gear slot; a building
+        // has what its content declares; nothing else has any.
         for d in c.defs.values() {
-            let gear = if d.has_tag(defs::cat::OPERATIVE) {
+            let gear = if d.character.is_some() {
                 1
             } else {
                 c.facility(&d.id)

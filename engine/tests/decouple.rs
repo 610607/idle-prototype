@@ -38,6 +38,8 @@ const GROUPS: &[(&str, &[&str])] = &[
             "operative",
             // 从定义造战斗单位，按接口块分派（5a）。
             "unit",
+            // 角色的敌友：读阵营标签和关系表（#378）。
+            "sides",
             "armory",
             "cost",
             "pressure",

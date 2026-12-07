@@ -9,12 +9,16 @@
 | 对照物 | 存在哪 | 怎么查 | 怎么重记 |
 |---|---|---|---|
 | 战斗报告，109 场 | `tests/golden/battles.json` | `cargo test`（`tests/golden.rs`） | `GOLDEN_BLESS=1 cargo test --profile fast --test golden` |
-| 局面轨迹，六个参考玩家各 24 小时 | 本目录 `trace-<玩家>.json` | `cargo run --profile fast --example eval -- golden`；`cargo test` 里查贪心的前 6 小时 | `cargo run --profile fast --example eval -- golden --bless` |
+| 局面轨迹，六个参考玩家各 24 小时（2026-12-07 起只作读数，见下） | 本目录 `trace-<玩家>.json` | `cargo run --profile fast --example eval -- golden`；`cargo test` 里贪心前 6 小时那条默认跳过 | `cargo run --profile fast --example eval -- golden --bless` |
 | 读数，六个参考玩家各 3 个种子、72 小时 | `eval/baseline-pre-refactor/<玩家>.json` | `eval run` 之后 `eval compare --exact`，见下 | 重跑 `eval run` 覆盖 |
 | 会话重放 | `eval/sessions/*/*/final.json` 的 `view_sha` | `eval session DIR…`，见下 | `eval session DIR… --bless` |
 | 文字快照 | 本目录 `text_snapshot.txt.xz` | 见下 | 重跑后重新压缩 |
 
 重记只在有意改动玩法之后做。重构期间任何一样变了，都先查原因，不重记。
+
+## 2026-12-07 24 小时轨迹不再是检查
+
+游戏方向换成丙（格子大地图当世界地图，据点、小镇、地下城的最小环），六个参考玩家的 24 小时轨迹守的是旧的大地图挂机玩法，设计者定它不再是必过检查：`scripts/check.sh` 哪一档都不跑 `eval golden`，`cargo test` 里贪心前 6 小时那条（`the_reference_trace_starts_as_recorded`）改成默认跳过（`cargo test -- --ignored` 还能手动跑），每日整套（`scripts/daily.mjs engine`）另跑一遍只作读数，写进结果、不算失败、不二分。轨迹文件留着不删，重构后按最小环记一条新的参考轨迹，再删旧的。战斗报告逐字节（`tests/golden.rs`）和家开局轨迹（`trace-opening.json`）照旧每次 `cargo test` 都查。
 
 ## 2026-12-06 教学关轨迹换成家开局轨迹（#287）
 
