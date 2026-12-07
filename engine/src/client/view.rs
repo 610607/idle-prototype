@@ -2302,6 +2302,12 @@ pub struct SkirmishGroupView {
     pub label: String,
     pub alive: bool,
     pub alert: i32,
+    /// 行为标签（`guard` 守点、`patrol` 巡逻、`hunt` 追猎）；守点不写。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub act: Option<&'static str>,
+    /// 被惊动了、正在追小队。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub roused: bool,
     pub foes: Vec<refs::Ref>,
     /// 每个敌人的生命和攻击（和 `foes` 一一对应，按这一趟的强弱档算）。
     pub stats: Vec<SkirmishFoe>,
@@ -2359,12 +2365,14 @@ pub(crate) fn skirmish_view(
         .iter()
         .enumerate()
         .filter_map(|(k, grp)| {
-            let c = map.cell(k)?;
+            let c = crate::mech::skirmish::group_at(map, sk, k)?;
             Some(SkirmishGroupView {
                 cell: c,
                 label: g.label(c),
                 alive: sk.alive[k],
                 alert: grp.alert,
+                act: (grp.act != crate::data::skirmish::Act::Guard).then(|| grp.act.id()),
+                roused: crate::mech::skirmish::roused(sk, k),
                 foes: grp.foes.iter().filter_map(|f| refs::of_def(f)).collect(),
                 stats: grp
                     .foes

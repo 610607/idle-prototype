@@ -107,7 +107,9 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::Sweep { .. }
         // 做血瓶（药品够时）、小地图里喝血瓶（带了、有人受伤时）。
         | Command::Brew { .. }
-        | Command::MissionHeal { .. } => Reach::Menu,
+        | Command::MissionHeal { .. }
+        // 原地等一回合：图上有会走的敌人时一项。
+        | Command::MissionWait => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
@@ -302,6 +304,7 @@ pub fn samples() -> Vec<Command> {
         },
         Command::Brew { n: 1 },
         Command::MissionHeal { op: None },
+        Command::MissionWait,
     ]
 }
 
@@ -1640,7 +1643,8 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         let mut row = format!("{:>3} ", y + 1);
         for x in 0..g.w {
             let Some(i) = g.idx(x, y) else { continue };
-            let group = (0..map.groups.len()).find(|&k| sk.alive[k] && map.cell(k) == Some(i));
+            let group = (0..map.groups.len())
+                .find(|&k| sk.alive[k] && crate::mech::skirmish::group_at(map, sk, k) == Some(i));
             row.push(if sk.at == Some(i) {
                 '@'
             } else if let Some(k) = group {
@@ -1659,17 +1663,26 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
         if !sk.alive[k] {
             continue;
         }
-        let at = map.cell(k).map(|c| g.label(c)).unwrap_or_default();
-        line(
-            o,
-            t!(
-                "cli.board.skirmish_group",
-                n = k + 1,
-                at = at,
-                foes = foes_stats_text(state, sk, &grp.foes),
-                alert = grp.alert
-            ),
+        let at = crate::mech::skirmish::group_at(map, sk, k)
+            .map(|c| g.label(c))
+            .unwrap_or_default();
+        let mut text = t!(
+            "cli.board.skirmish_group",
+            n = k + 1,
+            at = at,
+            foes = foes_stats_text(state, sk, &grp.foes),
+            alert = grp.alert
         );
+        // 会走的组写上行为标签（守点的和以前一样不写）。
+        if grp.act != crate::data::skirmish::Act::Guard {
+            let act = t!(&format!("cli.board.skirmish_act.{}", grp.act.id()));
+            text = if crate::mech::skirmish::roused(sk, k) {
+                t!("cli.board.skirmish_roused", line = text, act = act)
+            } else {
+                t!("cli.board.skirmish_calm", line = text, act = act)
+            };
+        }
+        line(o, text);
     }
     if let Some(f) = sk.fights.last() {
         line(
@@ -4768,6 +4781,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     if let Some(on) = v.missions.on.as_ref().filter(|o| o.sweep.is_some()) {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, e, sk);
+            wait_item(&mut m, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
             heal_item(&mut m, skv);
@@ -4783,6 +4797,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
     } else if let Some(on) = &v.missions.on {
         if let Some(sk) = crate::mech::missions::skirmish(&e.state) {
             skirmish_items(&mut m, e, sk);
+            wait_item(&mut m, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
             heal_item(&mut m, skv);
@@ -4893,6 +4908,17 @@ fn heal_item(m: &mut Vec<Item>, skv: &crate::client::view::SkirmishView) {
     }
 }
 
+/// 小地图里原地等一回合：图上有会走的敌人时一项。
+fn wait_item(m: &mut Vec<Item>, sk: &crate::mech::skirmish::Skirmish) {
+    let Some(map) = sk.def() else { return };
+    if sk.at.is_some() && sk.end.is_none() && crate::mech::skirmish::moving(map) {
+        m.push(Item {
+            label: t!("cli.menu.mission_wait"),
+            cmd: Command::MissionWait,
+        });
+    }
+}
+
 /// 小地图里这一趟的人的血和带进来的血瓶。
 fn party_text(o: &mut String, skv: &crate::client::view::SkirmishView) {
     let who: Vec<String> = skv
@@ -4961,29 +4987,50 @@ fn skirmish_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Ski
             continue;
         };
         // 路上先挨上别的组就在那里停下开打（和网页点格子时的路线预演一样）。
-        let early = crate::mech::skirmish::preview_walk(map, sk, cell)
-            .ok()
-            .and_then(|(path, stop)| stop.filter(|&s| s + 1 < steps).map(|s| (path, s)));
-        let label = match early {
-            Some((path, s)) => {
-                let at = path[s];
-                let first = crate::mech::skirmish::engaged(map, &sk.alive, at)[0];
-                t!(
-                    "cli.menu.mission_walk_stop",
-                    n = k + 1,
-                    foes = foes_text(&grp.foes),
-                    at = g.label(at),
-                    steps = s + 1,
-                    m = first + 1
-                )
+        // 路上先挨上别的组就在那里停下开打、或者先惊动了会走的敌人就停下（和网页点格子时的路线
+        // 预演一样，敌人一格一格走）。
+        let plan = crate::mech::skirmish::plan(map, sk, cell).ok();
+        let fight = plan
+            .as_ref()
+            .and_then(|p| p.fight_at.filter(|&s| s + 1 < steps).map(|s| (p, s)));
+        let roused = plan
+            .as_ref()
+            .and_then(|p| p.roused_at.filter(|&s| s + 1 < steps).map(|s| (p, s)));
+        let label = if let Some((p, s)) = fight {
+            let at = p.path[s];
+            let mut there = sk.clone();
+            if let Some(pos) = p.foes.get(s) {
+                there.pos = pos.clone();
             }
-            None => t!(
+            there.at = Some(at);
+            let first = crate::mech::skirmish::contact(map, &there, at)
+                .first()
+                .copied()
+                .unwrap_or(k as u16);
+            t!(
+                "cli.menu.mission_walk_stop",
+                n = k + 1,
+                foes = foes_text(&grp.foes),
+                at = g.label(at),
+                steps = s + 1,
+                m = first + 1
+            )
+        } else if let Some((p, s)) = roused {
+            t!(
+                "cli.menu.mission_walk_roused",
+                n = k + 1,
+                foes = foes_text(&grp.foes),
+                at = g.label(p.path[s]),
+                steps = s + 1
+            )
+        } else {
+            t!(
                 "cli.menu.mission_walk",
                 n = k + 1,
                 foes = foes_text(&grp.foes),
                 at = g.label(cell),
                 steps = steps
-            ),
+            )
         };
         // 打完预计：这一趟走完、打完每人剩多少血（和真走一样算）。
         let label = match e.walk_after(cell) {
@@ -5526,6 +5573,7 @@ mod tests {
                             | Command::MissionWalk { .. }
                             | Command::MissionLeave
                             | Command::MissionHeal { .. }
+                            | Command::MissionWait
                             | Command::Brew { .. }
                     ),
                     "{c:?} is ungated"

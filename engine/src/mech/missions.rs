@@ -51,6 +51,7 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
         } => sweep(state, *squad, *tile, *potions),
         Command::Brew { n } => brew(state, *n),
         Command::MissionHeal { op } => drink(state, *op),
+        Command::MissionWait => on_map(state, |st, sk| skirmish::wait(st, sk)),
         _ => return None,
     })
 }
@@ -323,11 +324,16 @@ pub fn leave(state: &mut GameState) -> ActResult {
 
 /// 自动打完这一趟小地图：没进门就从第一个入口进，然后一直走向最近的一组；哪一组都走不到就撤。
 fn auto(state: &mut GameState) -> ActResult {
-    // 每一次走都会接上（并打掉）至少一组，或者结束：走的次数有底。
+    // 每一次走都会接上（并打掉）至少一组，或者结束（会走的敌人另算，见下）：走的次数有底。
     let mut turns = 0usize;
     while let Some(sk) = skirmish(state) {
         turns += 1;
-        if turns > sk.alive.len() + 2 {
+        // 有会走的敌人时，一趟可能只是被惊动停下、没打：多给几趟（走一趟至少走一格，格子数有底）。
+        let roam = sk
+            .def()
+            .filter(|m| skirmish::moving(m))
+            .map_or(0, |m| m.grid().tiles());
+        if turns > sk.alive.len() + 2 + roam {
             leave(state)?;
         } else if sk.at.is_none() {
             enter(state, 0)?;

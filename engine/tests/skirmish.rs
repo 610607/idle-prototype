@@ -52,6 +52,8 @@ fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
                 at: [k as i32 + 1, 0],
                 foes: f.clone(),
                 alert: k as i32 + 1,
+                act: Default::default(),
+                route: vec![],
             })
             .collect(),
     }
@@ -132,16 +134,22 @@ fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
             at: [2, 1],
             foes: foes[0].clone(),
             alert: 0,
+            act: Default::default(),
+            route: vec![],
         },
         GroupDef {
             at: [7, 1],
             foes: foes[1 % foes.len()].clone(),
             alert: 0,
+            act: Default::default(),
+            route: vec![],
         },
         GroupDef {
             at: [5, 5],
             foes: foes[0].clone(),
             alert: 5,
+            act: Default::default(),
+            route: vec![],
         },
     ];
     m
@@ -410,4 +418,146 @@ fn walk_after_is_what_the_walk_does() {
         }
     }
     panic!("营救任务应当几趟就打完");
+}
+
+/// 第三轮（12-07）：会走的敌人。一张空场，入口在左下；a 守点、b 沿一条路巡逻、c 追猎。
+///
+/// ```text
+/// ...........
+/// .a.....b...
+/// ...........
+/// ...........
+/// ........c..
+/// E..........
+/// ```
+fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
+    use idle_engine::data::skirmish::Act;
+    let mut m = SkirmishDef {
+        id: "moving".into(),
+        rows: vec![
+            "...........".into(),
+            "...........".into(),
+            "...........".into(),
+            "...........".into(),
+            "...........".into(),
+            "E..........".into(),
+        ],
+        groups: vec![],
+    };
+    let grp = |at: [i32; 2], k: usize, alert: i32, act: Act, route: Vec<[i32; 2]>| GroupDef {
+        at,
+        foes: foes[k % foes.len()].clone(),
+        alert,
+        act,
+        route,
+    };
+    m.groups = vec![
+        grp([1, 1], 0, 1, Act::Guard, vec![]),
+        grp([7, 1], 1, 2, Act::Patrol, vec![[9, 1], [9, 3]]),
+        grp([8, 4], 0, 3, Act::Hunt, vec![]),
+    ];
+    m
+}
+
+#[test]
+fn guards_never_move_and_leave_no_trace() {
+    // 全是守点的图：一步也不记位置（局面和以前逐字节一样）。
+    let s = game(5);
+    let m = with_groups(&foes_of(&s));
+    let (tile, _) = wild(&s);
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    skirmish::walk_to_on(&s, &m, &mut sk, m.grid().idx(4, 4).unwrap()).unwrap();
+    assert!(sk.pos.is_empty() && sk.roused.is_empty() && sk.leg.is_empty());
+    assert!(!skirmish::moving(&m));
+}
+
+#[test]
+fn a_patrol_walks_its_route_and_a_hunter_waits_until_roused() {
+    let s = game(5);
+    let m = moving_map(&foes_of(&s));
+    let g = m.grid();
+    let (tile, _) = wild(&s);
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    // 进门那一步：巡逻的 b 往第一个点走了一格，追猎的 c 离得远没惊动，守点的 a 不动。
+    assert_eq!(skirmish::group_at(&m, &sk, 0), g.idx(1, 1));
+    assert_eq!(skirmish::group_at(&m, &sk, 1), g.idx(8, 1));
+    assert_eq!(skirmish::group_at(&m, &sk, 2), g.idx(8, 4));
+    assert!(!skirmish::roused(&sk, 2));
+    // 等三回合：b 到了路线的第一个点 (9,1)，再走到第二个点 (9,3)。
+    for _ in 0..3 {
+        skirmish::wait_on(&s, &m, &mut sk).unwrap();
+    }
+    assert_eq!(skirmish::group_at(&m, &sk, 1), g.idx(9, 3));
+    assert_eq!(sk.steps, 4);
+    assert!(sk.fights.is_empty());
+}
+
+#[test]
+fn a_roused_hunter_stops_the_walk_then_closes_in_and_fights() {
+    let s = game(5);
+    let m = moving_map(&foes_of(&s));
+    let g = m.grid();
+    let (tile, _) = wild(&s);
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    // 往右走：进了 c 的警戒范围（三格）就停下，没走到终点，也还没打。
+    let goal = g.idx(10, 5).unwrap();
+    let plan = skirmish::plan(&m, &sk, goal).unwrap();
+    skirmish::walk_to_on(&s, &m, &mut sk, goal).unwrap();
+    assert!(skirmish::roused(&sk, 2), "c 被惊动");
+    assert_ne!(sk.at, Some(goal), "惊动了就停下");
+    assert_eq!(
+        plan.roused_at.map(|k| plan.path[k]),
+        sk.at,
+        "预演停在同一格"
+    );
+    // 原地等：c 一回合靠近一格，挨上就打。
+    let mut waited = 0;
+    while sk.fights.is_empty() && waited < 6 {
+        skirmish::wait_on(&s, &m, &mut sk).unwrap();
+        waited += 1;
+    }
+    assert_eq!(sk.fights.len(), 1, "追上来打了一仗");
+    assert!(sk.fights[0].groups.contains(&2));
+}
+
+#[test]
+fn the_plan_is_the_walk_when_foes_move() {
+    for seed in [3, 5, 11] {
+        let s = game(seed);
+        let m = moving_map(&foes_of(&s));
+        let (tile, _) = wild(&s);
+        let mut base = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+        skirmish::enter_on(&s, &m, &mut base, 0).unwrap();
+        let (mut fights, mut rousings) = (0, 0);
+        for target in m.grid().all() {
+            let Ok(plan) = skirmish::plan(&m, &base, target) else {
+                continue;
+            };
+            let mut sk = base.clone();
+            let n = skirmish::walk_to_on(&s, &m, &mut sk, target).unwrap();
+            assert_eq!(n, plan.path.len(), "走的格数");
+            assert_eq!(sk.at, plan.path.last().copied(), "停在预演的最后一格");
+            assert_eq!(
+                sk.fights.len(),
+                usize::from(plan.fight_at.is_some()),
+                "预演说打才打"
+            );
+            assert_eq!(plan.foes.len(), plan.path.len(), "每走一格记一次敌人站位");
+            if plan.fight_at.is_none() {
+                let now: Vec<u16> = (0..m.groups.len())
+                    .map(|k| skirmish::group_at(&m, &sk, k).unwrap())
+                    .collect();
+                assert_eq!(plan.foes.last(), Some(&now), "敌人站位和真走一样");
+            }
+            fights += usize::from(plan.fight_at.is_some());
+            rousings += usize::from(plan.roused_at.is_some());
+        }
+        assert!(
+            fights > 0 && rousings > 0,
+            "开打和惊动都要验证到（{fights}、{rousings}）"
+        );
+    }
 }

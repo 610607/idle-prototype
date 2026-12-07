@@ -27,6 +27,40 @@ pub struct GroupDef {
     /// 小队走到离它这么多格以内、而且和别的组接上了，它就作为后面一波加进来。
     #[serde(default)]
     pub alert: i32,
+    /// 行为标签；不写是守点。
+    #[serde(default, skip_serializing_if = "is_guard")]
+    pub act: Act,
+    /// 巡逻经过的点（起点 `at` 之后），走到最后一个再回 `at`。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub route: Vec<[i32; 2]>,
+}
+
+/// 一组敌人在小队走的时候做什么（行为标签，第三轮方案 12-07）。小队每走一格（或等一回合）算
+/// 一回合，每组按自己的标签动一次。
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Act {
+    /// 守点：站着不动（以前的小地图都是这样）。
+    #[default]
+    Guard,
+    /// 巡逻：沿 `route` 一格一格走，走到头再回起点；小队进了警戒范围就变成追猎。
+    Patrol,
+    /// 追猎：小队进了警戒范围就一直追，每回合靠近一格。
+    Hunt,
+}
+
+impl Act {
+    pub fn id(self) -> &'static str {
+        match self {
+            Act::Guard => "guard",
+            Act::Patrol => "patrol",
+            Act::Hunt => "hunt",
+        }
+    }
+}
+
+fn is_guard(a: &Act) -> bool {
+    *a == Act::Guard
 }
 
 /// 一张小地图。
@@ -118,6 +152,16 @@ impl SkirmishDef {
             }
             if grp.alert < 0 {
                 errs.push(format!("{ctx}: group {k}: alert must not be negative"));
+            }
+            for &[x, y] in &grp.route {
+                if g.idx(x, y).is_none_or(|c| self.ground(c) == Ground::Wall) {
+                    errs.push(format!(
+                        "{ctx}: group {k}: route point ({x},{y}) is not floor"
+                    ));
+                }
+            }
+            if grp.act == Act::Patrol && grp.route.is_empty() {
+                errs.push(format!("{ctx}: group {k}: a patrol needs a route"));
             }
         }
         // 从入口能走到的格子（墙和组站的格子走不进）。

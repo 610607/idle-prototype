@@ -1598,7 +1598,8 @@ export type Command =
   | { cmd: 'mission_leave' }
   | { cmd: 'sweep'; squad: number; tile: number; potions?: number }
   | { cmd: 'brew'; n: number }
-  | { cmd: 'mission_heal'; op?: number };
+  | { cmd: 'mission_heal'; op?: number }
+  | { cmd: 'mission_wait' };
 
 /** 任务板（#259，引擎 `MissionsView`）：板上的任务和正在做的那个。 */
 export interface MissionsView {
@@ -1624,6 +1625,10 @@ export interface SkirmishView {
     label: string;
     alive: boolean;
     alert: number;
+    /** 行为标签：巡逻、追猎（守点不写）。 */
+    act?: 'patrol' | 'hunt';
+    /** 被惊动了、正在追小队。 */
+    roused?: boolean;
     foes: Ref[];
     /** 每个敌人的生命和攻击（和 `foes` 一一对应）。 */
     stats?: { hp: number; atk: number }[];
@@ -1640,6 +1645,10 @@ export interface WalkPreview {
   ok: boolean;
   path: number[];
   fight_at?: number;
+  /** 走到第几格有敌人被惊动、停下来（没打）。 */
+  roused_at?: number;
+  /** 每走一格以后各组站的格子（图上没有会走的敌人时没有）。 */
+  foes?: number[][];
 }
 
 /** 任务板上的一个任务（引擎 `MissionView`）。 */
