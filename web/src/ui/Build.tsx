@@ -2,6 +2,7 @@ import { t, tn } from '../i18n';
 import { Icon } from '../icons';
 import { Cost, Section, useCtx } from './common';
 import { cardRef, CarryIO, DefendLine, RefChip, Said, tileRef, useGlossary } from './Term';
+import { Button } from './kit';
 
 /** The buildings tab: what can be built (pick one, then tap its plot on the map) and what stands where. */
 export function BuildPanel() {
@@ -30,9 +31,9 @@ export function BuildPanel() {
                   <DefendLine rows={f.defend} label={t('tile.build.defend')} />
                   <Cost cost={f.cost} have={view.resources} />
                 </div>
-                <button className="btn primary small" disabled={!f.affordable || !plots.length} onClick={() => { setPlacing(f.id); goMap(); }}>
+                <Button variant="primary" small disabled={!f.affordable || !plots.length} onClick={() => { setPlacing(f.id); goMap(); }}>
                   {t('build.place')}
-                </button>
+                </Button>
               </div>
             ))
           ) : (
@@ -87,9 +88,9 @@ export function PlaceBanner() {
             tile: from ? <RefChip r={from.ref ?? tileRef(view, from.i)} /> : '',
           })}
         </div>
-        <button className="btn small" onClick={() => setPlacing(null)}>
+        <Button small onClick={() => setPlacing(null)}>
           {t('build.cancel')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -103,9 +104,9 @@ export function PlaceBanner() {
         <div>{tn('build.placing', { name: fRef ? <RefChip r={fRef} /> : <b>{f.ref.name}</b> })}</div>
         <Cost cost={f.cost} have={view.resources} />
       </div>
-      <button className="btn small" onClick={() => setPlacing(null)}>
+      <Button small onClick={() => setPlacing(null)}>
         {t('build.cancel')}
-      </button>
+      </Button>
     </div>
   );
 }

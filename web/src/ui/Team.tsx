@@ -11,6 +11,7 @@ import { RoutineMarks, useRoutine } from './Routine';
 import { cardRef, DiagnosisLine, opRef, PassedLine, ReactionChip, RefChip, resRef, Said, squadRef, Term, TileLink, useGlossary } from './Term';
 import { canRecall, loopRoute, startPlan } from './Plan';
 import { Portrait } from './Portrait';
+import { Button } from './kit';
 
 let shownSquad: number | null = null;
 
@@ -197,32 +198,32 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
         </h3>
         <div className="squad-acts">
           {sortie ? (
-            <button className="btn small" onClick={() => startPlan(setPlan, s)} disabled={!members.length}>
+            <Button small onClick={() => startPlan(setPlan, s)} disabled={!members.length}>
               <Icon id="route" size={16} /> {t('panels.squad.plan')}
-            </button>
+            </Button>
           ) : null}
           {sortie && canRecall(s) ? (
-            <button className="btn small" onClick={() => run({ cmd: 'recall', squad: s.id }, t('panels.squad.recalled', { squad: s.ref.name }))}>
+            <Button small onClick={() => run({ cmd: 'recall', squad: s.id }, t('panels.squad.recalled', { squad: s.ref.name }))}>
               {t('panels.squad.recall')}
-            </button>
+            </Button>
           ) : null}
           {edit ? (
-            <button className="btn small" onClick={() => open({ kind: 'pick', squad: s.id })}>
+            <Button small onClick={() => open({ kind: 'pick', squad: s.id })}>
               <Icon id="roster" size={16} /> {t('team.squad.pick')}
-            </button>
+            </Button>
           ) : null}
-          <button className="btn small ghost" onClick={() => open({ kind: 'squad', squad: s.id })}>
+          <Button variant="ghost" small onClick={() => open({ kind: 'squad', squad: s.id })}>
             {t('panels.squad.details')}
-          </button>
+          </Button>
         </div>
         <div className="small muted squad-status">{status}</div>
       </div>
       {!members.length && !s.pending && edit ? (
         <div className="row squad-empty">
           <span className="small muted grow">{t('team.empty.hint')}</span>
-          <button className="btn small primary" onClick={() => open({ kind: 'pick', squad: s.id })}>
+          <Button variant="primary" small onClick={() => open({ kind: 'pick', squad: s.id })}>
             <Icon id="plus" size={16} /> {t('team.empty.go')}
-          </button>
+          </Button>
         </div>
       ) : null}
       <PendingLine s={s} />
@@ -287,14 +288,14 @@ function SquadCard({ s, color }: { s: SquadView; color: string }) {
             })}
           </span>
           {stop.report !== null ? (
-            <button className="btn small ghost" onClick={() => open({ kind: 'report', title: `${s.ref.name} · ${stop.tile_ref.name}`, load: () => game.report(stop.report!), diagnosis: () => game.reportDiagnosis(stop.report!) })}>
+            <Button variant="ghost" small onClick={() => open({ kind: 'report', title: `${s.ref.name} · ${stop.tile_ref.name}`, load: () => game.report(stop.report!), diagnosis: () => game.reportDiagnosis(stop.report!) })}>
               {t('panels.squad.why')}
-            </button>
+            </Button>
           ) : null}
           {s.assault && routes ? (
-            <button className="btn small" onClick={() => run({ cmd: 'assault', squad: s.id }, t('panels.squad.assault_done', { squad: s.ref.name, tile: stop.tile_ref.name }))}>
+            <Button small onClick={() => run({ cmd: 'assault', squad: s.id }, t('panels.squad.assault_done', { squad: s.ref.name, tile: stop.tile_ref.name }))}>
               {t('panels.squad.assault')}
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
@@ -322,9 +323,9 @@ export function PendingLine({ s }: { s: SquadView }) {
               {tn('team.later.out', { name: <RefChip r={opRef(view, m)} /> })}
             </span>
           ))}
-          <button className="btn small ghost" onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.ref.name }))}>
+          <Button variant="ghost" small onClick={() => run({ cmd: 'set_squad', squad: s.id, members: s.members }, t('team.later.undone', { squad: s.ref.name }))}>
             {t('team.later.undo')}
-          </button>
+          </Button>
         </div>
       ) : null}
       {s.refits?.map((h) => (
@@ -357,9 +358,9 @@ export function RefitUndo({ host }: { host: number }) {
       ? { cmd: 'equip', op: o.id, item: o.equipment.id }
       : { cmd: 'equip', op: o.id, item: null };
   return (
-    <button className="btn small ghost" onClick={() => run(cmd, t('team.later.refit_undone', { name: o.ref.name }))}>
+    <Button variant="ghost" small onClick={() => run(cmd, t('team.later.refit_undone', { name: o.ref.name }))}>
       {t('team.later.undo')}
-    </button>
+    </Button>
   );
 }
 
@@ -687,9 +688,9 @@ function UnitPicks({ squad, base, full }: { squad: number; base: number[]; full:
                 {u.ref ? <RefChip r={u.ref} /> : <span>{u.name}</span>}
                 <span className="tiny faint">{why}</span>
               </span>
-              <button className="btn small" {...softDisabled(!can, tap)} aria-pressed={inIt}>
+              <Button small {...softDisabled(!can, tap)} aria-pressed={inIt}>
                 {t(inIt ? 'team.unit.out' : 'team.unit.in_btn')}
-              </button>
+              </Button>
             </div>
           );
         })}
@@ -753,9 +754,9 @@ export function PickSheet({ squad, replace, onClose }: { squad: number; replace?
       icon="roster"
       onClose={onClose}
       extra={
-        <button className="btn small primary" onClick={onClose}>
+        <Button variant="primary" small onClick={onClose}>
           {t('team.pick.done')}
-        </button>
+        </Button>
       }
     >
       <div className="pick-tools">
@@ -1087,9 +1088,9 @@ function CandidateRow({ c }: { c: Candidate }) {
           <DryRunView dry={dry} />
           <div className="row wrap">
             <HireButton c={c} />
-            <button className="btn ghost" onClick={() => run({ cmd: 'dismiss', candidate: c.id }, t('sheets.candidate.dismissed'))}>
+            <Button variant="ghost" onClick={() => run({ cmd: 'dismiss', candidate: c.id }, t('sheets.candidate.dismissed'))}>
               {t('sheets.candidate.dismiss')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -1129,14 +1130,14 @@ export function GearPanel() {
                       {view.sealed?.some((x) => x.id === it.id) ? (
                         <span className="small muted">{t('panels.sealed.title')}</span>
                       ) : (
-                        <button className="btn small ghost" title={t('panels.inventory.seal_title')} onClick={() => run({ cmd: 'seal', item: it.id, on: true }, t('panels.inventory.sealed', { name: it.ref.name }))}>
+                        <Button variant="ghost" small title={t('panels.inventory.seal_title')} onClick={() => run({ cmd: 'seal', item: it.id, on: true }, t('panels.inventory.sealed', { name: it.ref.name }))}>
                           <Icon id="seal" size={14} /> {t('panels.inventory.seal')}
-                        </button>
+                        </Button>
                       )}
                       {view.crafts?.salvage ? (
-                        <button className="btn small ghost" title={t('panels.crafts.dismantle_title')} onClick={() => run({ cmd: 'dismantle', item: it.id }, t('panels.crafts.dismantled', { name: it.ref.name }))}>
+                        <Button variant="ghost" small title={t('panels.crafts.dismantle_title')} onClick={() => run({ cmd: 'dismantle', item: it.id }, t('panels.crafts.dismantled', { name: it.ref.name }))}>
                           {t('panels.crafts.dismantle')} <Cost cost={view.crafts.salvage} />
-                        </button>
+                        </Button>
                       ) : null}
                     </span>
                   </div>
@@ -1160,9 +1161,9 @@ export function GearPanel() {
                     </div>
                     <TagIO reads={r.item.reads} writes={r.item.writes} />
                   </div>
-                  <button className="btn small" {...softDisabled(!r.affordable, () => run({ cmd: 'craft', item: r.item.id }, t('panels.crafts.made', { name: r.item.ref.name })))}>
+                  <Button small {...softDisabled(!r.affordable, () => run({ cmd: 'craft', item: r.item.id }, t('panels.crafts.made', { name: r.item.ref.name })))}>
                     {t('panels.crafts.make')} <Cost cost={r.cost} have={view.resources} />
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>

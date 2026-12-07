@@ -7,6 +7,7 @@ import { Cost, Section, shows, softDisabled, useCtx } from './common';
 import { cardRef, CarryIO, RefChip, resRef, rxRef, Said, useGlossary } from './Term';
 import { RoutinePanel } from './Routine';
 import { CodexPanel } from './Codex';
+import { Button } from './kit';
 
 const RARITY = ['', t('research.rarity.common'), t('research.rarity.uncommon'), t('research.rarity.rare')];
 
@@ -102,16 +103,16 @@ function Draw() {
           <div className="stack" style={{ gap: 8 }}>
             {r.offers.map((d) => (
               <DoctrineCard key={d.id} d={d}>
-                <button className="btn small primary" onClick={() => pick(d)}>
+                <Button variant="primary" small onClick={() => pick(d)}>
                   {t('research.draw.pick')}
-                </button>
+                </Button>
               </DoctrineCard>
             ))}
           </div>
           <div className="row wrap" style={{ marginTop: 8 }}>
-            <button className="btn small" {...softDisabled(!r.reroll_ok, () => run({ cmd: 'reroll' }))}>
+            <Button small {...softDisabled(!r.reroll_ok, () => run({ cmd: 'reroll' }))}>
               {tn('research.draw.reroll', { cost: <Cost cost={{ [curKey]: r.reroll_cost }} have={view.resources} /> })}
-            </button>
+            </Button>
             <span className="small faint">{t('research.draw.reroll_note')}</span>
           </div>
         </>
@@ -119,9 +120,9 @@ function Draw() {
         <div className="stack" style={{ gap: 6 }}>
           <div className="row wrap">
             {r.left > 0 ? (
-              <button className="btn primary" {...softDisabled(!r.affordable, () => run({ cmd: 'research' }))}>
+              <Button variant="primary" {...softDisabled(!r.affordable, () => run({ cmd: 'research' }))}>
                 {tn('research.draw.research', { cost: <Cost cost={{ [intelKey]: r.cost }} have={view.resources} /> })}
-              </button>
+              </Button>
             ) : null}
             <span className="small muted grow">
               {r.left === 0 ? t('research.draw.all_done') : t('research.draw.left', { n: r.left, step: r.step })}
@@ -167,9 +168,9 @@ function GainBar({ gain, onClose }: { gain: Gain; onClose: () => void }) {
       <div className="row">
         <Icon id="trait-book" size={16} />
         <b className="grow">{tn('research.gain.title', { name: gain.docRef ? <RefChip r={gain.docRef} /> : gain.name })}</b>
-        <button className="btn small ghost" onClick={onClose}>
+        <Button variant="ghost" small onClick={onClose}>
           {t('research.gain.close')}
-        </button>
+        </Button>
       </div>
       {gain.deltas.length ? (
         gain.deltas.map((d, i) => (
@@ -192,9 +193,9 @@ function GainBar({ gain, onClose }: { gain: Gain; onClose: () => void }) {
               )),
             })}
           </span>
-          <button className="btn small" onClick={toRoutines}>
+          <Button small onClick={toRoutines}>
             {t('research.gain.routines')}
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -215,9 +216,9 @@ function Held() {
             {view.home ? null : d.archived ? (
               <span className="chip good">{t('research.held.archived')}</span>
             ) : (
-              <button className="btn small ghost" disabled={full} title={full ? t('research.held.full_title', { n: r.archive_slots }) : t('research.held.archive_title')} onClick={() => run({ cmd: 'archive', doctrine: d.id, on: true }, t('research.held.archived_toast', { name: d.ref.name }))}>
+              <Button variant="ghost" small disabled={full} title={full ? t('research.held.full_title', { n: r.archive_slots }) : t('research.held.archive_title')} onClick={() => run({ cmd: 'archive', doctrine: d.id, on: true }, t('research.held.archived_toast', { name: d.ref.name }))}>
                 {t('research.held.archive')}
-              </button>
+              </Button>
             )}
           </DoctrineCard>
         ))}

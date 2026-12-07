@@ -7,6 +7,7 @@ import { Game, type DebugAck } from '../engine/client';
 import { t } from '../i18n';
 import { Icon } from '../icons';
 import { Section, useCtx } from './common';
+import { Button } from './kit';
 
 // Whether the debug panel is open: shared by the two places its key shows (the map's right column on a
 // phone, a key of its own elsewhere).
@@ -33,9 +34,9 @@ export function DebugKey({ round }: { round?: boolean }) {
       <Icon id="clock" size={16} />
     </button>
   ) : (
-    <button className="btn small debug-fab" data-audit="debug" onClick={() => setPanelShown(!shown)} aria-expanded={shown}>
+    <Button small className="debug-fab" data-audit="debug" onClick={() => setPanelShown(!shown)} aria-expanded={shown}>
       <Icon id="clock" size={14} /> {t('dbg.open')}
-    </button>
+    </Button>
   );
 }
 
@@ -99,9 +100,9 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
     <div className="debug-panel" data-audit="debug" data-layer="popover" role="dialog" aria-label={t('dbg.title')}>
       <div className="row debug-panel-head">
         <h2 className="grow">{t('dbg.title')}</h2>
-        <button className="btn ghost small" onClick={onClose} aria-label={t('shell.sheet.close')}>
+        <Button variant="ghost" small onClick={onClose} aria-label={t('shell.sheet.close')}>
           <Icon id="close" size={16} />
-        </button>
+        </Button>
       </div>
       <div className="small faint">{t('dbg.note')}</div>
 
@@ -114,47 +115,47 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
               </option>
             ))}
           </select>
-          <button className="btn small primary" onClick={() => built(game.loadScene(scene), scene)} disabled={!scene}>
+          <Button variant="primary" small onClick={() => built(game.loadScene(scene), scene)} disabled={!scene}>
             {t('dbg.scene.build')}
-          </button>
+          </Button>
         </div>
         <textarea className="save" value={sceneText} onChange={(e) => setSceneText(e.target.value)} placeholder={t('dbg.scene.json_placeholder')} />
-        <button className="btn small" onClick={() => built(game.loadScene(sceneText), '')} disabled={!sceneText.trim()}>
+        <Button small onClick={() => built(game.loadScene(sceneText), '')} disabled={!sceneText.trim()}>
           {t('dbg.scene.build_json')}
-        </button>
+        </Button>
       </Section>
 
       {active ? (
         <Section title={t('dbg.cmd.title')} icon="clock">
           <div className="row wrap">
-            <button className="btn small" onClick={() => send({ dbg: 'patch', patch: { resources: view.storage_cap } })}>
+            <Button small onClick={() => send({ dbg: 'patch', patch: { resources: view.storage_cap } })}>
               {t('dbg.cmd.fill')}
-            </button>
-            <button className="btn small" onClick={() => send({ dbg: 'research' })}>
+            </Button>
+            <Button small onClick={() => send({ dbg: 'research' })}>
               {t('dbg.cmd.research')}
-            </button>
-            <button className="btn small" onClick={() => send({ dbg: 'skip', hours: 1 })}>
+            </Button>
+            <Button small onClick={() => send({ dbg: 'skip', hours: 1 })}>
               {t('dbg.cmd.skip_hour')}
-            </button>
-            <button className="btn small" onClick={() => send({ dbg: 'patch', patch: { reveal_all: true } })}>
+            </Button>
+            <Button small onClick={() => send({ dbg: 'patch', patch: { reveal_all: true } })}>
               {t('dbg.cmd.reveal')}
-            </button>
+            </Button>
           </div>
           {tile ? (
             <div className="row wrap">
               <span className="small">{t('dbg.tile.label', { tile: tile.ref.name })}</span>
-              <button className="btn small" onClick={() => send({ dbg: 'clear', tile: tile.i })}>
+              <Button small onClick={() => send({ dbg: 'clear', tile: tile.i })}>
                 {t('dbg.tile.clear')}
-              </button>
-              <button className="btn small" onClick={() => send({ dbg: 'claim', tile: tile.i })}>
+              </Button>
+              <Button small onClick={() => send({ dbg: 'claim', tile: tile.i })}>
                 {t('dbg.tile.claim')}
-              </button>
-              <button className="btn small" onClick={() => send({ dbg: 'surge', tile: tile.i })}>
+              </Button>
+              <Button small onClick={() => send({ dbg: 'surge', tile: tile.i })}>
                 {t('dbg.tile.surge')}
-              </button>
-              <button className="btn small" onClick={() => send({ dbg: 'fight', tile: tile.i, squad: squad === '' ? undefined : squad, full_hp: fullHp })}>
+              </Button>
+              <Button small onClick={() => send({ dbg: 'fight', tile: tile.i, squad: squad === '' ? undefined : squad, full_hp: fullHp })}>
                 {t('dbg.tile.fight')}
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="small faint">{t('dbg.tile.none')}</div>
@@ -211,12 +212,12 @@ function DebugPanel({ onClose }: { onClose: () => void }) {
 
       <Section title={t('dbg.export.title')} icon="report">
         <div className="row wrap">
-          <button className="btn small" onClick={() => setOut(game.exportScene())} disabled={!active}>
+          <Button small onClick={() => setOut(game.exportScene())} disabled={!active}>
             {t('dbg.export.scene')}
-          </button>
-          <button className="btn small" onClick={() => setOut(game.exportSave())}>
+          </Button>
+          <Button small onClick={() => setOut(game.exportSave())}>
             {t('dbg.export.save')}
-          </button>
+          </Button>
           <button
             className="btn small ghost"
             onClick={() => {

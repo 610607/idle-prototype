@@ -4,6 +4,7 @@ import { Game } from './engine/client';
 import { t } from './i18n';
 import { App } from './ui/App';
 import { StartScreen } from './ui/Start';
+import { KitGallery } from './ui/kit/Gallery';
 import './style.css';
 
 // index.html carries the same title for the moment before this script runs.
@@ -37,14 +38,25 @@ function Root({ first }: { first: Game | null }) {
   );
 }
 
-Game.boot()
-  .then((game) => {
-    root.render(
-      <StrictMode>
-        <Root first={game} />
-      </StrictMode>,
-    );
-  })
-  .catch((e) => {
-    root.render(<pre style={{ padding: 16, color: '#b4372a' }}>{t('app.boot_failed', { err: String(e) })}</pre>);
-  });
+// `?kit`：只看基本部件的预览页（docs/ui-kit.md），不开游戏。
+if (new URLSearchParams(location.search).has('kit')) {
+  root.render(
+    <StrictMode>
+      <KitGallery />
+    </StrictMode>,
+  );
+} else bootGame();
+
+function bootGame() {
+  Game.boot()
+    .then((game) => {
+      root.render(
+        <StrictMode>
+          <Root first={game} />
+        </StrictMode>,
+      );
+    })
+    .catch((e) => {
+      root.render(<pre style={{ padding: 16, color: '#b4372a' }}>{t('app.boot_failed', { err: String(e) })}</pre>);
+    });
+}

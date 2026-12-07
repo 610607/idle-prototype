@@ -10,6 +10,7 @@ import { Icon } from '../icons';
 import type { DefendRowView, DistrictView, Glossary, TileView, View } from '../types';
 import { shows, useCtx } from './common';
 import { DefendGives, districtRef, ReactionChip, RefChip, TagChip, Term, TileLink, useGlossary } from './Term';
+import { Button } from './kit';
 
 // ---- the switch (this visit only: the map opens plain) ----
 
@@ -125,9 +126,9 @@ export function LensBar() {
             {t('lens.all')}
           </button>
         ) : null}
-        <button className="btn small ghost plan-cancel" onClick={() => setDistrictLens(false)}>
+        <Button variant="ghost" small className="plan-cancel" onClick={() => setDistrictLens(false)}>
           {t('lens.close')}
-        </button>
+        </Button>
       </div>
       <div className="plan-body">
         {d ? (
@@ -135,9 +136,9 @@ export function LensBar() {
             {tile?.owned ? <BuildingLine x={tile} /> : null}
             <DistrictLine d={d} />
             <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn small" onClick={() => open({ kind: 'district', district: d.id })}>
+              <Button small onClick={() => open({ kind: 'district', district: d.id })}>
                 {t('lens.open')}
-              </button>
+              </Button>
             </div>
           </>
         ) : ours.length ? (
