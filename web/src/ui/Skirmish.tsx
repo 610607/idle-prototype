@@ -3,7 +3,7 @@ import { t, type Key } from '../i18n';
 import { Icon } from '../icons';
 import { Cost, Page, useCtx } from './common';
 import { BattleReport as BattleReportView } from './BattleReport';
-import { OpSheet } from './Sheets';
+import { CharPage, OpSheet } from './Sheets';
 import { ClassPortrait } from './Portrait';
 import { SkirmishBoard, STEP_MS } from './SkirmishBoard';
 import { reducedMotion } from './Fx';
@@ -261,7 +261,7 @@ function keepFight(id: string, step: number, r: BattleReport) {
   fights.set(`${id}|${step}`, r);
   if (fights.size > 12) fights.delete(fights.keys().next().value!);
 }
-type Overlay = { kind: 'op'; op: number } | { kind: 'fight'; report: BattleReport; title: string };
+type Overlay = { kind: 'op'; op: number } | { kind: 'char'; def: string } | { kind: 'fight'; report: BattleReport; title: string };
 /** 点了什么：一格（看路线、再点出发）、一组敌人、一个入口。 */
 type Sel = { kind: 'cell'; cell: number } | { kind: 'group'; k: number } | { kind: 'door'; k: number };
 type Sheet = 'party' | 'bag' | 'leave' | 'shop' | 'build' | null;
@@ -670,6 +670,11 @@ export function SkirmishScreen() {
           <div className="row wrap small" style={{ gap: 4, alignItems: 'center' }}>
             <strong>{g.name}</strong>
             {g.beside ? <span className="good">{t('errands.sk.beside')}</span> : null}
+            {g.foes[0] ? (
+              <Button small icon="roster" onClick={() => setOverlay({ kind: 'char', def: g.foes[0]!.id })}>
+                {t('term.char_page')}
+              </Button>
+            ) : null}
           </div>
           {g.tags?.length ? (
             <div className="row wrap" style={{ gap: 4 }}>
@@ -733,6 +738,7 @@ export function SkirmishScreen() {
           {g.foes.map((r, i) => (
             <div key={i} className="row small" style={{ gap: 6, alignItems: 'center' }}>
               <RefChip r={r} />
+              <Button small icon="roster" aria-label={t('term.char_page')} onClick={() => setOverlay({ kind: 'char', def: r.id })} />
               {g.stats?.[i] ? (
                 <span className="muted">
                   {g.stats[i]!.hp <= 0
@@ -865,7 +871,15 @@ export function SkirmishScreen() {
   return (
     <div className="skirmish-screen stage" role="dialog" aria-modal="true" aria-label={on.name}>
       {overlay ? (
-        <div className="sk-page">{overlay.kind === 'op' ? <OpSheet op={overlay.op} hp={sk.party.find((m) => m.id === overlay.op)} onClose={() => setOverlay(null)} /> : <FightPage o={overlay} onClose={() => setOverlay(null)} />}</div>
+        <div className="sk-page">
+          {overlay.kind === 'op' ? (
+            <OpSheet op={overlay.op} hp={sk.party.find((m) => m.id === overlay.op)} onClose={() => setOverlay(null)} />
+          ) : overlay.kind === 'char' ? (
+            <CharPage def={overlay.def} onClose={() => setOverlay(null)} />
+          ) : (
+            <FightPage o={overlay} onClose={() => setOverlay(null)} />
+          )}
+        </div>
       ) : null}
       <SkirmishBoard
         sk={sk}
