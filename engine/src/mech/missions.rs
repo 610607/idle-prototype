@@ -63,6 +63,9 @@ pub fn command(state: &mut GameState, cmd: &Command) -> Option<ActResult> {
         }),
         Command::MissionTrade { group, item, buy } => trade(state, *group as usize, item, *buy),
         Command::MissionBuild { shell, cell } => build(state, shell, *cell),
+        Command::MissionShoot { group } => on_map(state, |st, sk| {
+            skirmish::shoot(st, sk, *group as usize).map(|_| ())
+        }),
         _ => return None,
     })
 }

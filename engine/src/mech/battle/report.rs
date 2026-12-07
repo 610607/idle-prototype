@@ -290,6 +290,10 @@ pub struct Setting {
     pub heal_bp: i32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mend: Vec<(Source, Vec<crate::data::sentence::Outcome>)>,
+    /// 每一波开打时还差几回合贴身（小地图上隔着几格开打，12-07）：贴身之前双方只能用远程和支援
+    /// 技能，这几回合不算进超时。不写（或 0）是已贴身，大地图上的仗都是这样。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closing: Vec<u8>,
 }
 
 impl Setting {
@@ -299,6 +303,7 @@ impl Setting {
             defending: true,
             heal_bp: balance().defense_wave_heal_bp,
             mend,
+            closing: Vec::new(),
         }
     }
 }

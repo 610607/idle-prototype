@@ -306,6 +306,11 @@ pub enum Command {
         #[serde(default)]
         buy: bool,
     },
+    /// 小地图里从小队站的格子用远程先打第 `group` 组（它在小队的射程里、中间没墙挡）：算一步，
+    /// 开打时按路程算它还差几回合贴身，贴身前双方只能用远程和支援技能。
+    MissionShoot {
+        group: u16,
+    },
     /// 据点的小地图里盖一个建筑外壳 `shell`（`stronghold.json`），左上角在 `cell`；钱从家里扣，
     /// 不花步数。营地道具摆进外壳里当家具，离开据点时按摆法给家的账本入账。
     MissionBuild {
@@ -358,7 +363,8 @@ impl Command {
             | Command::MissionWait
             | Command::MissionTalk { .. }
             | Command::MissionTrade { .. }
-            | Command::MissionBuild { .. } => None,
+            | Command::MissionBuild { .. }
+            | Command::MissionShoot { .. } => None,
             // 做血瓶开局就能做（开局送的、自己做的血瓶带进小地图）；别的道具也一样。
             Command::Brew { .. } | Command::MakeKit { .. } => None,
             // 出击 1 趟 is there from the start; 循环出击 comes with the dispatch office, like the

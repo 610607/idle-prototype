@@ -39,6 +39,8 @@
   "potion_heal": 60,
   "potion_carry": 3,
   "bag_slots": 4,
+  "ranged_reach": 4,
+  "closing_max": 6,
   "chatter_shown": 6,
   "lap_preview": 3,
   "lap_med_warn": 6,

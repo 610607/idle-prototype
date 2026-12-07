@@ -117,7 +117,9 @@ pub fn reach(cmd: &Command) -> Reach {
         | Command::MissionTalk { .. }
         | Command::MissionTrade { .. }
         // 据点：每种外壳一项（付得起时），盖在第一处放得下的地方。
-        | Command::MissionBuild { .. } => Reach::Menu,
+        | Command::MissionBuild { .. }
+        // 射程里的敌对组：每组一项。
+        | Command::MissionShoot { .. } => Reach::Menu,
         Command::SetDial { .. }
         | Command::Dismiss { .. }
         | Command::StoreBuilding { .. }
@@ -325,6 +327,7 @@ pub fn samples() -> Vec<Command> {
             shell: "hut".into(),
             cell: 13,
         },
+        Command::MissionShoot { group: 0 },
         Command::MakeKit {
             item: "decoy".into(),
             n: 1,
@@ -1804,6 +1807,13 @@ fn skirmish_text(o: &mut String, state: &GameState, sk: &crate::mech::skirmish::
             } else {
                 t!("cli.board.skirmish_calm", line = text, act = act)
             };
+        }
+        let reach = crate::mech::skirmish::group_reach(state, map, sk, k);
+        if reach > 0 {
+            text = t!("cli.board.skirmish_reach", line = text, n = reach);
+        }
+        if crate::mech::skirmish::can_shoot(state, map, sk, k) {
+            text = t!("cli.board.skirmish_in_reach", line = text);
         }
         for m in &grp.mods {
             text = t!(
@@ -5004,6 +5014,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             wait_item(&mut m, sk);
             people_items(&e.state, &mut m, sk);
             build_items(&e.state, &mut m, sk);
+            shoot_items(&e.state, &mut m, sk);
             kit_items(&mut m, e, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
@@ -5031,6 +5042,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
             wait_item(&mut m, sk);
             people_items(&e.state, &mut m, sk);
             build_items(&e.state, &mut m, sk);
+            shoot_items(&e.state, &mut m, sk);
             kit_items(&mut m, e, sk);
         }
         if let Some(skv) = on.skirmish.as_ref() {
@@ -5288,6 +5300,19 @@ fn kit_items(m: &mut Vec<Item>, e: &Engine, sk: &crate::mech::skirmish::Skirmish
                     op: None,
                     cell: Some(c),
                 },
+            });
+        }
+    }
+}
+
+/// 射程里的敌对组：每组一项“远程先打”。
+fn shoot_items(state: &GameState, m: &mut Vec<Item>, sk: &crate::mech::skirmish::Skirmish) {
+    let Some(map) = sk.def() else { return };
+    for k in 0..map.groups.len() {
+        if crate::mech::skirmish::can_shoot(state, map, sk, k) {
+            m.push(Item {
+                label: t!("cli.menu.mission_shoot", n = k + 1),
+                cmd: Command::MissionShoot { group: k as u16 },
             });
         }
     }
@@ -6097,6 +6122,7 @@ mod tests {
                             | Command::MissionTalk { .. }
                             | Command::MissionTrade { .. }
                             | Command::MissionBuild { .. }
+                            | Command::MissionShoot { .. }
                             | Command::Brew { .. }
                             | Command::MakeKit { .. }
                             | Command::MissionUse { .. }

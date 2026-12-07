@@ -138,7 +138,39 @@ fn walled() -> SkirmishDef {
 }
 
 fn foes_of(s: &GameState) -> Vec<Vec<String>> {
-    wild(s).1
+    // 只留近战的敌人：这些测试看的是贴身开打（远程的开打另有测试）。
+    let (tile, waves) = wild(s);
+    let melee = |id: &String| !ranged(s, tile, id);
+    let all: Vec<String> = waves
+        .iter()
+        .flatten()
+        .filter(|f| melee(f))
+        .cloned()
+        .collect();
+    waves
+        .into_iter()
+        .map(|w| {
+            let w: Vec<String> = w.into_iter().filter(|f| melee(f)).collect();
+            if w.is_empty() {
+                vec![all[0].clone()]
+            } else {
+                w
+            }
+        })
+        .collect()
+}
+
+/// 这个敌人有没有远程技能。
+fn ranged(s: &GameState, tile: u16, id: &str) -> bool {
+    skirmish::foe_spec(s, Site::Tile(tile), id)
+        .skills
+        .iter()
+        .any(|k| {
+            idle_engine::data::content()
+                .skills
+                .get(k)
+                .is_some_and(|d| d.range == idle_engine::data::Range::Ranged)
+        })
 }
 
 fn with_groups(foes: &[Vec<String>]) -> SkirmishDef {
@@ -1023,4 +1055,105 @@ fn a_coward_runs_and_a_curious_one_comes_to_look() {
     if !skirmish::roused(&sk, 1) {
         assert!(g.manhattan(after, spot) < g.manhattan(before, spot), "去看");
     }
+}
+
+/// 一组敌人站在空地上的一张大图（入口在左下角）。
+fn open_map(foes: Vec<String>, at: [i32; 2]) -> SkirmishDef {
+    let mut m = walled();
+    m.id = "open".into();
+    m.rows = vec![
+        "..........".into(),
+        "..........".into(),
+        "..........".into(),
+        "..........".into(),
+        "..........".into(),
+        "..........".into(),
+        "..........".into(),
+        "E.........".into(),
+    ];
+    let mut g = with_groups(&[foes]).groups.remove(0);
+    g.at = at;
+    g.alert = 0;
+    m.groups = vec![g];
+    m
+}
+
+/// 这一局里有远程技能的一个敌人、只有近战的一个敌人。
+fn ranged_and_melee(s: &GameState) -> (String, String) {
+    let (tile, _) = wild(s);
+    let ids: Vec<String> = idle_engine::data::content()
+        .enemies
+        .keys()
+        .cloned()
+        .collect();
+    let r = ids.iter().find(|i| ranged(s, tile, i)).unwrap().clone();
+    let m = ids.iter().find(|i| !ranged(s, tile, i)).unwrap().clone();
+    (r, m)
+}
+
+#[test]
+fn walking_into_an_archers_reach_starts_the_fight_at_range() {
+    let s = game(5);
+    let (archer, _) = ranged_and_melee(&s);
+    let m = open_map(vec![archer], [8, 4]);
+    let g = m.grid();
+    let (tile, _) = wild(&s);
+    let reach = idle_engine::data::balance().ranged_reach;
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    let goal = g.idx(8, 7).unwrap();
+    // 预演和真走一样：在射程边上停下开打。
+    let (path, stop) = skirmish::preview_walk(&s, &m, &sk, goal).unwrap();
+    assert!(stop.is_some(), "走进射程会被射");
+    skirmish::walk_to_on(&s, &m, &mut sk, goal).unwrap();
+    assert_eq!(sk.at, path.last().copied());
+    let f = sk.fights.last().expect("开打了");
+    let d = g.manhattan(f.at, m.cell(0).unwrap());
+    assert!(d > 1 && d <= reach, "隔着 {d} 格开打");
+}
+
+#[test]
+fn a_wall_hides_the_squad_from_an_archer() {
+    let s = game(5);
+    let (archer, _) = ranged_and_melee(&s);
+    let mut m = open_map(vec![archer], [8, 1]);
+    m.rows[3] = "..########".into();
+    let g = m.grid();
+    let (tile, _) = wild(&s);
+    let sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    let a = m.cell(0).unwrap();
+    assert!(!skirmish::clear_line(&m, &sk, a, g.idx(8, 5).unwrap()));
+    assert!(skirmish::clear_line(&m, &sk, a, g.idx(8, 2).unwrap()));
+}
+
+#[test]
+fn the_squad_shoots_first_and_melee_waits_for_contact() {
+    let s = game(5);
+    let (_, brute) = ranged_and_melee(&s);
+    let m = open_map(vec![brute], [4, 4]);
+    let g = m.grid();
+    let (tile, _) = wild(&s);
+    let mut sk = Skirmish::new(&s, &m, Site::Tile(tile), &party(&s));
+    skirmish::enter_on(&s, &m, &mut sk, 0).unwrap();
+    let reach = skirmish::party_reach(&s, &sk);
+    assert!(reach > 0, "开局的小队里有会远程的人");
+    // 走到离它三格的地方（近战的守点组不会打过来）。
+    skirmish::walk_to_on(&s, &m, &mut sk, g.idx(1, 4).unwrap()).unwrap();
+    assert!(sk.fights.is_empty());
+    assert!(skirmish::can_shoot(&s, &m, &sk, 0));
+    let steps = sk.steps;
+    let reports = skirmish::shoot_on(&s, &m, &mut sk, 0).unwrap();
+    assert_eq!(sk.steps, steps + 1, "射击算一回合");
+    assert_eq!(sk.fights.len(), 1);
+    assert_eq!(sk.fights[0].at, g.idx(1, 4).unwrap(), "就在小队站的格开打");
+    // 战报里记着贴身前的回合（和以前贴身开打的仗不一样）。
+    let r = reports.last().expect("打了一仗");
+    let closing = idle_engine::l10n::plain(&idle_engine::t!("battle.log.closing", n = 2));
+    let head: String = closing.chars().take(4).collect();
+    assert!(
+        r.log
+            .iter()
+            .any(|l| idle_engine::l10n::plain(&l.text).starts_with(&head)),
+        "贴身前的回合写进战报"
+    );
 }

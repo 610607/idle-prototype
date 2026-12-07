@@ -2333,6 +2333,9 @@ pub struct SkirmishView {
     /// 照现在的摆法，离开后每小时给家里的账本入账多少（据点）。
     #[serde(skip_serializing_if = "Resources::is_zero")]
     pub yields: Resources,
+    /// 小队的远程打几格（没人会远程是 0）：射程里、中间没墙挡的敌人能点它先打。
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub reach: i32,
 }
 
 /// 盖好的一个建筑外壳：占哪些格、屋里摆着什么家具。
@@ -2450,10 +2453,13 @@ pub struct SkirmishGroupView {
     /// 小队挨着他、能说话或交易。
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub beside: bool,
-    /// 能对他做的事，头一个是主要的：`trade` 交易（开店的）、`attack` 攻击（敌对的）、`talk`
-    /// 说话（别的人）；后面是其余能做的。打掉了的没有。
+    /// 能对他做的事，头一个是主要的：`shoot` 远程先打（敌对的、在小队射程里）、`trade` 交易（开店
+    /// 的）、`attack` 走过去打（敌对的）、`talk` 说话（别的人）；后面是其余能做的。打掉了的没有。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub acts: Vec<&'static str>,
+    /// 这一组的远程打几格（没有远程是 0）：小队走进这么近、中间没墙挡就开打。
+    #[serde(skip_serializing_if = "is_zero_i32")]
+    pub reach: i32,
 }
 
 /// 一家店：卖什么、收什么，各多少钱。
@@ -2593,7 +2599,18 @@ pub(crate) fn skirmish_view(
                         }
                     }),
                 beside: crate::mech::skirmish::beside(map, sk, k),
-                acts: crate::mech::skirmish::acts(map, sk, k),
+                acts: {
+                    let mut a = crate::mech::skirmish::acts(map, sk, k);
+                    if crate::mech::skirmish::can_shoot(state, map, sk, k) {
+                        a.insert(0, "shoot");
+                    }
+                    a
+                },
+                reach: if sk.alive[k] && crate::mech::skirmish::foe(map, sk, k) {
+                    crate::mech::skirmish::group_reach(state, map, sk, k)
+                } else {
+                    0
+                },
             })
         })
         .collect();
@@ -2765,6 +2782,7 @@ pub(crate) fn skirmish_view(
         } else {
             Resources::default()
         },
+        reach: crate::mech::skirmish::party_reach(state, sk),
         chatter: sk
             .chatter
             .iter()

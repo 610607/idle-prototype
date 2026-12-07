@@ -1272,6 +1272,12 @@ pub struct Balance {
     /// 文字版和网页一次列出镇上最近几件事。
     #[serde(default)]
     pub chatter_shown: u32,
+    /// 小地图上远程技能打得到几格（有远程技能的一方，中间没墙挡，12-07）。
+    #[serde(default)]
+    pub ranged_reach: i32,
+    /// 隔着路开打时，最多还差几回合贴身（走不到的也按这么多算）。
+    #[serde(default)]
+    pub closing_max: u8,
     /// 整圈连算: how many laps ahead a standing route is run for its preview (`Engine::preview_laps`).
     pub lap_preview: u32,
     /// 整圈耗药超标: a standing route whose medicine use runs the stock above the 用药线's reserve

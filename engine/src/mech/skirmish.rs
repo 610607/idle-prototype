@@ -335,6 +335,133 @@ pub fn foe(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
     crate::mech::sides::between(sk.side, map.groups[k].faction) == Stance::Hostile
 }
 
+/// 这些技能里有没有远程的。
+fn shoots(skills: &[String]) -> bool {
+    skills.iter().any(|s| {
+        content()
+            .skills
+            .get(s)
+            .is_some_and(|d| d.range == crate::data::Range::Ranged)
+    })
+}
+
+/// 小队的远程打几格：站着的人里有远程技能就是 `balance.ranged_reach`，没有是 0。
+pub fn party_reach(state: &GameState, sk: &Skirmish) -> i32 {
+    let party = members(state, &sk.party, &sk.hurt);
+    if standing(&party).iter().any(|u| shoots(&u.skills)) {
+        crate::data::balance().ranged_reach
+    } else {
+        0
+    }
+}
+
+/// 第 `k` 组的远程打几格：组里有人有远程技能就是 `balance.ranged_reach`，没有是 0。
+pub fn group_reach(state: &GameState, map: &SkirmishDef, sk: &Skirmish, k: usize) -> i32 {
+    if map.groups[k]
+        .foes
+        .iter()
+        .any(|f| shoots(&foe_spec(state, sk.site, f).skills))
+    {
+        crate::data::balance().ranged_reach
+    } else {
+        0
+    }
+}
+
+/// 从 `a` 到 `b` 的直线上（不算两头）没有墙和路障挡着。
+pub fn clear_line(map: &SkirmishDef, sk: &Skirmish, a: u16, b: u16) -> bool {
+    let g = map.grid();
+    let (x0, y0) = (a as i32 % g.w, a as i32 / g.w);
+    let (x1, y1) = (b as i32 % g.w, b as i32 / g.w);
+    let n = (x1 - x0).abs().max((y1 - y0).abs());
+    (1..n).all(|t| {
+        // 按比例取直线上的格子（四舍五入）。
+        let x = (x0 * n + (x1 - x0) * t + n / 2).div_euclid(n);
+        let y = (y0 * n + (y1 - y0) * t + n / 2).div_euclid(n);
+        let c = (y * g.w + x) as u16;
+        map.ground(c) != Ground::Wall && !barred(sk, c)
+    })
+}
+
+/// 射得到小队站的 `cell` 的敌对组（有远程、在射程里、中间没墙挡），按（距离、写的先后）。
+pub fn shot(state: &GameState, map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
+    let g = map.grid();
+    let mut out: Vec<(i32, u16)> = (0..map.groups.len())
+        .filter(|&k| sk.alive[k] && foe(map, sk, k) && !stunned(sk, k))
+        .filter_map(|k| {
+            let at = group_at(map, sk, k)?;
+            let d = g.manhattan(at, cell);
+            (d <= group_reach(state, map, sk, k) && clear_line(map, sk, at, cell))
+                .then_some((d, k as u16))
+        })
+        .collect();
+    out.sort();
+    out.into_iter().map(|(_, k)| k).collect()
+}
+
+/// 小队站在 `cell` 时要打的组：挨上的（[`contact`]），没挨上就是射得到这一格的（[`shot`]）。
+pub fn engage(state: &GameState, map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
+    let groups = contact(map, sk, cell);
+    if groups.is_empty() {
+        shot(state, map, sk, cell)
+    } else {
+        groups
+    }
+}
+
+/// 小队现在能不能射第 `k` 组：进门了、它还在、和小队敌对、在小队的射程里、中间没墙挡。
+pub fn can_shoot(state: &GameState, map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
+    let (Some(at), Some(there)) = (sk.at, group_at(map, sk, k)) else {
+        return false;
+    };
+    sk.end.is_none()
+        && sk.alive.get(k).copied().unwrap_or(false)
+        && foe(map, sk, k)
+        && map.grid().manhattan(at, there) <= party_reach(state, sk)
+        && clear_line(map, sk, at, there)
+}
+
+/// 第 `k` 组走到小队 `at` 旁边要几回合（开打时还差几回合贴身）：最短路（墙、路障走不进），快的一
+/// 回合两格、慢的两回合一格；已经挨着是 0，走不到或太远按 `balance.closing_max`。
+fn closing(map: &SkirmishDef, sk: &Skirmish, at: u16, k: usize) -> u8 {
+    let g = map.grid();
+    let max = crate::data::balance().closing_max;
+    let Some(from) = group_at(map, sk, k) else {
+        return max;
+    };
+    let mut dist = vec![usize::MAX; g.tiles()];
+    let mut queue = std::collections::VecDeque::new();
+    dist[from as usize] = 0;
+    queue.push_back(from);
+    let mut steps = None;
+    while let Some(c) = queue.pop_front() {
+        if g.manhattan(c, at) <= 1 {
+            steps = Some(dist[c as usize]);
+            break;
+        }
+        for n in g.neighbors(c) {
+            if dist[n as usize] == usize::MAX
+                && map.ground(n) != Ground::Wall
+                && !barred(sk, n)
+                && n != at
+            {
+                dist[n as usize] = dist[c as usize] + 1;
+                queue.push_back(n);
+            }
+        }
+    }
+    let Some(d) = steps else { return max };
+    let grp = &map.groups[k];
+    let rounds = if grp.has(Mod::Fast) {
+        d.div_ceil(2)
+    } else if grp.has(Mod::Slow) {
+        d * 2
+    } else {
+        d
+    };
+    rounds.min(max as usize) as u8
+}
+
 /// 小队挨着第 `k` 组、他还在、不和小队敌对：能说话、能交易。
 pub fn beside(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
     let (Some(at), Some(there)) = (sk.at, group_at(map, sk, k)) else {
@@ -638,6 +765,14 @@ impl Walk<'_> {
         let (ally, enemy) = mines(self.map, sk, at, lead);
         input.ally_tags.extend(ally);
         input.enemy_tags.extend(enemy);
+        // 隔着路开打：每一波还差几回合贴身（都挨着时不写，和以前逐字节一样）。
+        let gaps: Vec<u8> = groups
+            .iter()
+            .map(|&k| closing(self.map, sk, at, k as usize))
+            .collect();
+        if gaps.iter().any(|&n| n > 0) {
+            input.setting.closing = gaps;
+        }
         // 要战报（网页回放）时记下过程；记不记不改结果。
         input.record = self.reports.is_some();
         let report: BattleReport = battle::simulate(&input);
@@ -674,7 +809,7 @@ impl Walker<Skirmish> for Walk<'_> {
     fn enter(&mut self, sk: &mut Skirmish, to: usize) -> Flow {
         sk.at = Some(to as u16);
         sk.steps += 1;
-        let groups = contact(self.map, sk, to as u16);
+        let groups = engage(self.state, self.map, sk, to as u16);
         if !groups.is_empty() {
             self.fight(sk, groups);
             return Flow::Halt;
@@ -689,7 +824,7 @@ impl Walk<'_> {
     fn round(&mut self, sk: &mut Skirmish) -> Flow {
         let fresh = foes_act(self.state, self.map, sk);
         let at = sk.at.unwrap_or_default();
-        let groups = contact(self.map, sk, at);
+        let groups = engage(self.state, self.map, sk, at);
         if !groups.is_empty() {
             self.fight(sk, groups);
             return Flow::Halt;
@@ -1252,7 +1387,7 @@ impl Leap<Skirmish> for Walk<'_> {
         !moving(self.map)
             && path
                 .iter()
-                .all(|&c| contact(self.map, sk, c as u16).is_empty())
+                .all(|&c| engage(self.state, self.map, sk, c as u16).is_empty())
     }
 
     fn leap(&mut self, sk: &mut Skirmish, path: &[usize]) -> usize {
@@ -1412,11 +1547,11 @@ pub fn plan(
     for (i, &c) in path.iter().enumerate() {
         out.path.push(c);
         sk.at = Some(c);
-        if !contact(map, &sk, c).is_empty() {
+        if !engage(state, map, &sk, c).is_empty() {
             out.fight_at = Some(i);
         } else {
             let fresh = foes_act(state, map, &mut sk);
-            if !contact(map, &sk, c).is_empty() {
+            if !engage(state, map, &sk, c).is_empty() {
                 out.fight_at = Some(i);
             } else if fresh {
                 out.roused_at = Some(i);
@@ -1434,6 +1569,39 @@ pub fn plan(
         }
     }
     Ok(out)
+}
+
+/// 从小队站的格子用远程先打第 `k` 组（[`Command::MissionShoot`]）：它得在小队的射程里、中间没墙
+/// 挡（[`can_shoot`]）。算一步；开打时按路程算它还差几回合贴身。
+pub fn shoot(state: &GameState, sk: &mut Skirmish, k: usize) -> Result<Vec<BattleReport>, Refused> {
+    let map = sk.def().ok_or(Refused::NoMap)?;
+    shoot_on(state, map, sk, k)
+}
+
+/// [`shoot`]，小地图的定义直接给。
+pub fn shoot_on(
+    state: &GameState,
+    map: &SkirmishDef,
+    sk: &mut Skirmish,
+    k: usize,
+) -> Result<Vec<BattleReport>, Refused> {
+    if sk.end.is_some() {
+        return Err(Refused::Over);
+    }
+    if sk.at.is_none() {
+        return Err(Refused::NotEntered);
+    }
+    if !can_shoot(state, map, sk, k) {
+        return Err(Refused::OutOfReach);
+    }
+    sk.steps += 1;
+    let mut w = Walk {
+        state,
+        map,
+        reports: Some(Vec::new()),
+    };
+    w.fight(sk, vec![k as u16]);
+    Ok(w.reports.unwrap_or_default())
 }
 
 /// 原地等一回合（[`Command::MissionWait`]）：算一步，敌人走一回合，走过来挨上了就打。
