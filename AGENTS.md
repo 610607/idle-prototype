@@ -24,6 +24,7 @@
 
 ## 文字和图像资源（docs/i18n.md）
 
+- 写玩家看得到的文字（以及方案页、报告）先看 `docs/writing.md`：按 RPG 惯例说，只写效果，短，不要 AI 腔。
 - 玩家看得到的文字只放在 `locales/<语言>/*.json`，代码里用 `t!("key", 参数 = 值)` 取；内容数据（`engine/content/*.json`）只放 id 和数字；图标只按 id 引用（`icons/pixel/<id>.txt`），图里不画字。
 - 文字里不写数字：数值从 `engine/content/balance.json` 或内容数据当参数传（网页用 `game.balance`），代码里的这类常数也放进 `balance.json`。快慢分区（#389）以后拦这两条的测试（`runtime_text_quotes_no_numbers`、机制数字棘轮 `mechanics_numbers_only_go_down`）先停了（`#[ignore]`），规矩照旧，写的时候自己守。
 - 存档不存渲染好的句子：要存的文字用 `txt!` 存 key 和参数，key 放 `events.json`；生成的名字存名字池下标。
