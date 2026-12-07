@@ -182,8 +182,10 @@ pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
                 .iter()
                 .enumerate()
                 .filter(|(k, a)| {
-                    **a && crate::mech::sides::between(side, map.groups[*k].faction)
-                        == crate::data::grammar::sides::Stance::Hostile
+                    **a && crate::mech::sides::between(
+                        side,
+                        crate::mech::skirmish::group_faction(map, *k),
+                    ) == crate::data::grammar::sides::Stance::Hostile
                 })
                 .count();
             open.then_some((i, left))

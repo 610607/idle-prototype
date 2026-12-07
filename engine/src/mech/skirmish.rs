@@ -24,14 +24,14 @@ use crate::data::grammar::sides::Stance;
 use crate::data::skirmish::{Act, Ground, KitUse, Mod, Motive, SkirmishDef, TerrainDef};
 use crate::data::Tag;
 use crate::data::{balance, content};
-use crate::kernel::cols::{Row, Side};
+use crate::kernel::cols::Row;
 use crate::kernel::entity::EntityId;
 use crate::mech::battle;
 use crate::mech::battle::report::UnitSpec;
 use crate::mech::battle::report::{BattleInput, BattleReport};
 use crate::mech::field::{self, Lineup, Occasion};
 use crate::mech::routes::{self, Member};
-pub use crate::mech::state::{Brawl, Crew, Dropped, End, Fight, Light, Site, Skirmish};
+pub use crate::mech::state::{Brawl, Crew, Dropped, End, Fight, Folk, Light, Site, Skirmish};
 use crate::mech::state::{GameState, Hurt};
 use crate::rules::agenda::{self, Urgent};
 use crate::rules::lore::Lore;
@@ -77,7 +77,18 @@ impl Skirmish {
             at: None,
             hurt,
             steps: 0,
-            crew: Crew::new(map.grid(), (0..map.groups.len()).map(|k| map.cell(k))),
+            crew: Crew::new(
+                map.grid(),
+                (0..map.groups.len()).map(|k| {
+                    let grp = &map.groups[k];
+                    let people = grp
+                        .foes
+                        .iter()
+                        .map(|f| (f.as_str(), grp.faction.or(crate::mech::sides::faction(f))))
+                        .collect();
+                    (map.cell(k), people)
+                }),
+            ),
             fights: Vec::new(),
             end: None,
             potions: 0,
@@ -105,6 +116,23 @@ impl Skirmish {
     /// 第 `k` 组还在不在（没有这一组算不在）。
     pub fn alive(&self, k: usize) -> bool {
         k < self.crew.len() && self.crew.alive.get(Row(k as u32))
+    }
+
+    /// 第 `k` 组里的人（`crew.folk` 的行号），按组里的先后。
+    pub fn people(&self, k: usize) -> impl Iterator<Item = Row> + '_ {
+        let rows: &[u32] = if k < self.crew.len() {
+            self.crew.members.get(Row(k as u32))
+        } else {
+            &[]
+        };
+        rows.iter().map(|&r| Row(r))
+    }
+
+    /// 第 `k` 组的阵营：领头的（第一个）人的。
+    pub fn faction(&self, k: usize) -> Option<Tag> {
+        self.people(k)
+            .next()
+            .and_then(|p| self.crew.folk.faction.get(p))
     }
 
     /// 第 `k` 组没了。
@@ -186,9 +214,35 @@ fn foe_units(state: &GameState, site: Site, foes: &[String], hurt: &[i32]) -> Ve
         .collect()
 }
 
-/// 第 `k` 组每个敌人掉的生命（没伤时是空的）。
-pub fn foe_hurt(sk: &Skirmish, k: usize) -> &[i32] {
-    sk.crew.hurt.get(Row(k as u32))
+/// 第 `k` 组每个人掉的生命（-1 是倒下了），按组里的先后。
+pub fn foe_hurt(sk: &Skirmish, k: usize) -> Vec<i32> {
+    sk.people(k).map(|p| sk.crew.folk.hurt.get(p)).collect()
+}
+
+/// 第 `k` 组的阵营：在这一趟里的按领头的人，别的按定义（`group_faction`）。
+pub fn faction_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Option<Tag> {
+    if k < sk.crew.len() {
+        sk.faction(k)
+    } else {
+        group_faction(map, k)
+    }
+}
+
+/// 第 `k` 组里的人的定义 id，按组里的先后（倒下的也在）。
+pub fn foe_defs(sk: &Skirmish, k: usize) -> Vec<String> {
+    sk.people(k)
+        .map(|p| sk.crew.folk.def[p.idx()].clone())
+        .collect()
+}
+
+/// 第 `k` 组的阵营：组上写的为准，没写看第一个人的定义（开局前、冻结的地块读它）。
+pub fn group_faction(map: &SkirmishDef, k: usize) -> Option<Tag> {
+    let grp = &map.groups[k];
+    grp.faction.or_else(|| {
+        grp.foes
+            .first()
+            .and_then(|f| crate::mech::sides::faction(f))
+    })
 }
 
 /// 第 `c` 格现在是什么地形：扔下的毒瓶还在冒的（这一格和旁边四格）先算，再按地图写的字。
@@ -325,13 +379,18 @@ fn stage(
     site: Site,
     ours: &[UnitSpec],
     groups: &[u16],
-    hurt: Option<&Side<i32>>,
+    sk: Option<&Skirmish>,
 ) -> BattleInput {
     let theirs = groups
         .iter()
-        .map(|&g| {
-            let h = hurt.map_or(&[][..], |h| h.get(Row(g as u32)));
-            wave(state, site, &map.groups[g as usize].foes, h)
+        .map(|&g| match sk {
+            Some(sk) if (g as usize) < sk.crew.len() => wave(
+                state,
+                site,
+                &foe_defs(sk, g as usize),
+                &foe_hurt(sk, g as usize),
+            ),
+            _ => wave(state, site, &map.groups[g as usize].foes, &[]),
         })
         .collect();
     let occasion = match site {
@@ -380,7 +439,7 @@ pub fn contact(map: &SkirmishDef, sk: &Skirmish, cell: u16) -> Vec<u16> {
 
 /// 第 `k` 组和小队敌对（按两边的阵营标签和关系表，`mech::sides`）。
 pub fn foe(map: &SkirmishDef, sk: &Skirmish, k: usize) -> bool {
-    crate::mech::sides::between(sk.side, map.groups[k].faction) == Stance::Hostile
+    crate::mech::sides::between(sk.side, faction_of(map, sk, k)) == Stance::Hostile
 }
 
 /// 这些技能里有没有远程的。
@@ -817,14 +876,7 @@ impl Walk<'_> {
             sk.end = Some(End::Lost);
             return;
         }
-        let mut input = stage(
-            self.state,
-            self.map,
-            sk.site,
-            &ours,
-            &groups,
-            Some(&sk.crew.hurt),
-        );
+        let mut input = stage(self.state, self.map, sk.site, &ours, &groups, Some(sk));
         // 脚下和打头那一组站的地形给双方开场挂标签。
         let lead = groups
             .first()
@@ -915,6 +967,7 @@ impl Walk<'_> {
 /// 互打（[`brawl`]）。返回这一回合有没有组新被惊动。全是守点的图什么也不做、什么也不记（局面和
 /// 以前逐字节一样）。
 pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool {
+    expire(sk);
     if !moving(map) {
         return false;
     }
@@ -946,7 +999,7 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
         for b in a + 1..n {
             if sk.alive(a)
                 && sk.alive(b)
-                && crate::mech::sides::feud(map.groups[a].faction, map.groups[b].faction)
+                && crate::mech::sides::feud(sk.faction(a), sk.faction(b))
                 && g.manhattan(sk.pos(a), sk.pos(b)) == 1
             {
                 brawl(state, map, sk, a, b);
@@ -955,6 +1008,35 @@ pub fn foes_act(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish) -> bool
     }
     mingle(map, sk);
     fresh
+}
+
+/// 存续条件到了的人倒下（衍生物、召唤物，`rules::lasts`）：宿主是同一张表里的人，容器是组号；
+/// 一组的人都倒下了，这一组没了。普通的人一直在，不用扫。
+fn expire(sk: &mut Skirmish) {
+    let f = &sk.crew.folk;
+    if f.lasts.as_slice().iter().all(|l| l.is_always()) {
+        return;
+    }
+    let gone = crate::rules::lasts::expired(
+        f.lasts.as_slice(),
+        sk.steps,
+        |i| {
+            let r = Row(i as u32);
+            f.hurt.get(r) < 0 || !sk.alive(f.band.get(r) as usize)
+        },
+        |i, c| f.band.get(Row(i as u32)) == c,
+    );
+    let mut bands: Vec<usize> = Vec::new();
+    for i in gone {
+        let r = Row(i as u32);
+        sk.crew.folk.hurt.set(r, -1);
+        bands.push(sk.crew.folk.band.get(r) as usize);
+    }
+    for k in bands {
+        if sk.alive(k) && foe_hurt(sk, k).iter().all(|&d| d < 0) {
+            sk.kill(k);
+        }
+    }
 }
 
 /// 第 `k` 组带的标签：第一个人的定义上的角色标签、组上写的标签、阵营，加上这一趟里得到的。
@@ -968,7 +1050,7 @@ pub fn tags_of(map: &SkirmishDef, sk: &Skirmish, k: usize) -> Vec<Tag> {
         .map(|c| c.labels.clone())
         .unwrap_or_default();
     out.extend(grp.labels.iter().copied());
-    out.extend(grp.faction);
+    out.extend(faction_of(map, sk, k));
     if k < sk.crew.len() {
         out.extend(sk.crew.status.get(Row(k as u32)).iter().copied());
     }
@@ -1071,8 +1153,7 @@ fn mingle(map: &SkirmishDef, sk: &mut Skirmish) {
             if !sk.alive(x)
                 || !sk.alive(y)
                 || g.manhattan(sk.pos(x), sk.pos(y)) != 1
-                || crate::mech::sides::between(map.groups[x].faction, map.groups[y].faction)
-                    == Stance::Hostile
+                || crate::mech::sides::between(sk.faction(x), sk.faction(y)) == Stance::Hostile
             {
                 continue;
             }
@@ -1356,7 +1437,7 @@ fn act_once(map: &SkirmishDef, sk: &mut Skirmish, lit: &[bool], k: usize, party:
                         .filter(|&j| {
                             j != k
                                 && sk.alive(j)
-                                && crate::mech::sides::feud(grp.faction, map.groups[j].faction)
+                                && crate::mech::sides::feud(sk.faction(k), sk.faction(j))
                         })
                         .map(|j| sk.pos(j))
                         .collect();
@@ -1482,8 +1563,8 @@ fn noise(map: &SkirmishDef, sk: &mut Skirmish, at: u16, except: &[u16]) {
 /// 话不算。输的一组没了，赢的一组带着伤留在原地。不掉战利品，也不算小队打的。
 pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, b: usize) {
     let site = sk.site;
-    let ours = foe_units(state, site, &map.groups[a].foes, foe_hurt(sk, a));
-    let theirs = foe_units(state, site, &map.groups[b].foes, foe_hurt(sk, b));
+    let ours = foe_units(state, site, &foe_defs(sk, a), &foe_hurt(sk, a));
+    let theirs = foe_units(state, site, &foe_defs(sk, b), &foe_hurt(sk, b));
     let occasion = match site {
         Site::Tile(tile) => Occasion::Route { tile },
         Site::Away { .. } => Occasion::Away,
@@ -1520,9 +1601,7 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
     };
     let specs = if winner == a { &ours } else { &theirs };
     sk.kill(loser);
-    let foes = map.groups[winner].foes.len();
-    let mut hurt = foe_hurt(sk, winner).to_vec();
-    hurt.resize(foes, 0);
+    let mut hurt = foe_hurt(sk, winner);
     let mut units = left.iter().zip(specs);
     for d in hurt.iter_mut().filter(|d| **d >= 0) {
         let Some((&(hp, alive), spec)) = units.next() else {
@@ -1535,7 +1614,10 @@ pub fn brawl(state: &GameState, map: &SkirmishDef, sk: &mut Skirmish, a: usize, 
             -1
         };
     }
-    *sk.crew.hurt.get_mut(Row(winner as u32)) = hurt;
+    let rows: Vec<Row> = sk.people(winner).collect();
+    for (p, d) in rows.into_iter().zip(hurt) {
+        sk.crew.folk.hurt.set(p, d);
+    }
     sk.brawls.push(Brawl {
         step: sk.steps,
         at: a as u16,
