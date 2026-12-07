@@ -15,7 +15,7 @@ node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tm
 
 - `cargo test --profile fast -p artkit`（`scripts/check.sh` 的 tests 一步也跑）把每个配方现算一遍，和 `out/` 里提交的 PNG 逐像素对照。
 - 有意改了部件、色板或画法：重出图（`node art/tools/render.mjs`）、提交 `out/` 里变了的图，测试就跟着过。
-- 改了 `engine/artkit/` 本身：网页要重编 `npm run wasm:art`（`npm run wasm`、`npm run wasm:check` 都会顺带编它）。
+- 改了 `engine/artkit/` 本身：网页要重编 `npm run wasm:art`（release）或 `npm run wasm:art:check`（快档）；`npm run wasm`、`npm run wasm:check` 都会顺带编它。
 - 网页现算在后台线程里跑（`web/src/art/figures.ts`），算过的图存进本机（IndexedDB），键里带渲染器、色板、部件的指纹，任何一样变了旧图自动作废。
 
 | 组（`recipes/<组>.json`） | 尺寸 | 角度 | 用在 |

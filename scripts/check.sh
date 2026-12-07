@@ -3,7 +3,8 @@
 # 编出来的 WebAssembly（web/src/engine/pkg/、web/src/art/pkg/）不进仓库（#391）：网页的检查前先编快档（wasm 一步）。
 # 每项打印“名字=退出码 (秒)”，最后一行 ALLDONE；有一项不是 0 就以 1 退出。
 #   scripts/check.sh          按改动挑（#214、#230）：和 origin/main 的分叉点比，加上没提交的改动，按 scripts/check_plan.mjs
-#                             里的表只跑相关的几步。引擎测试按模块挑（#310）：先把全部测试编一遍，再只跑接口测试
+#                             里的表只跑相关的几步。引擎测试按模块挑（#310）：先把全部测试和实验程序做一遍类型检查
+#                             （cargo check，#412），再只编、只跑接口测试
 #                             （战斗报告逐字节、分层）和改动模块相关的测试；评估冻结（#390，设计者 2026-12-07）：
 #                             评估工具不跑测试、不跑评估，只在它自己或评估数据改动时和整套里编一遍（evalkit 一步）；
 #                             24 小时参考轨迹每日整套里只出读数；巡检只在网页读的
@@ -73,11 +74,20 @@ want pkg && step pkg bash -c 'if [ -n "$(git ls-files -- web/src/engine/pkg web/
 if want whitespace && [ -n "$base" ]; then step whitespace git diff --check "$base" -- . ':!web/src/engine/pkg'; fi
 # 文档：全部 .md 里的相对链接指向的文件都在（scripts/doc_check.mjs）。
 want docs && step docs node scripts/doc_check.mjs --all
+# 检查用的 WebAssembly 编到单独的目录（engine/target/web，#412），不抢测试的目录锁，和引擎测试同时编，
+# 结果在测试那几步之后报。
+if want wasm; then
+  wasm_log=$(mktemp)
+  wasm_t0=$SECONDS
+  (cd web && npm run wasm:check) >"$wasm_log" 2>&1 &
+  wasm_pid=$!
+fi
 cd engine || exit 1
 want fmt && step fmt cargo fmt --check
 # 引擎的测试一条命令跑（--workspace --exclude evalkit：引擎和美术出图；评估工具冻结，#390）：分开按包跑，
-# 几个包用的依赖选项不一样，引擎每换一步就要重编一遍。按改动挑的（tests_sel 不是 all，#310）：先把全部测试和实验程序编一遍（编不过照样拦），
-# 再只跑挑出来的测试文件（test:）、包（pkg:）和库里改动模块的单元测试（lib:，按测试名前缀过滤）。
+# 几个包用的依赖选项不一样，引擎每换一步就要重编一遍。按改动挑的（tests_sel 不是 all，#310）：先把全部测试和实验程序
+# 做一遍类型检查（cargo check --all-targets，从零约 20 秒；编不过照样拦，#412），再只编、只跑挑出来的测试文件（test:）、
+# 包（pkg:）和库里改动模块的单元测试（lib:，按测试名前缀过滤）。没挑上的不编：从零全编要三四分钟。
 sel_tests() {
   local targs=() pkgs=() filters=() x
   for x in $tests_sel; do
@@ -87,11 +97,14 @@ sel_tests() {
       lib:*) filters+=("${x#lib:}") ;;
     esac
   done
-  cargo test --profile fast --workspace --exclude evalkit --no-run || return
+  cargo check --profile fast --workspace --exclude evalkit --all-targets || return
   touch "$built_mark"
   if [ ${#targs[@]} -gt 0 ]; then cargo test --profile fast --workspace --exclude evalkit "${targs[@]}" || return; fi
   for x in "${pkgs[@]}"; do cargo test --profile fast -p "$x" || return; done
-  if [ ${#filters[@]} -gt 0 ]; then cargo test --profile fast -p idle_engine --lib -- "${filters[@]}" || return; fi
+  if [ ${#filters[@]} -gt 0 ]; then
+    cargo test --profile fast -p idle_engine --lib -- "${filters[@]}" || return
+    touch "$built_mark.lib"
+  fi
 }
 if want tests; then
   if [ "$tests_sel" = all ]; then
@@ -100,10 +113,19 @@ if want tests; then
     step tests sel_tests
   fi
 fi
-# 评估工具冻结（#390）：只编一遍（测试和实验程序），保证引擎改了接口它还编得过。
-want evalkit && step evalkit cargo test --profile fast -p evalkit --no-run
+# 评估工具冻结（#390）：只做类型检查（测试和实验程序），保证引擎改了接口它还编得过。
+want evalkit && step evalkit cargo check --profile fast -p evalkit --all-targets
 cd ../web || exit 1
-want wasm && step wasm npm run wasm:check
+if want wasm; then
+  wait "$wasm_pid"
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    fail=1
+    tail -40 "$wasm_log"
+  fi
+  echo "wasm=$rc ($((SECONDS - wasm_t0))s，和引擎测试同时编)"
+  rm -f "$wasm_log"
+fi
 want tsc && step tsc npx tsc --noEmit -p .
 # 巡检走查完成情况的归并（audit/coverage.mjs）的定向自检：中断能报出来、可选入口没有不算失败。
 want audit-coverage && step audit-coverage node audit/coverage_test.mjs
@@ -117,8 +139,9 @@ fi
 # 用时封顶：预算是整套参考用时（CHECK_FULL_SECONDS，四核机器上约 450 秒）的一成。每种块有参考用时（spot_ref，#237）：
 # 放不进剩下预算的块不去试，跳到下一块（单场景巡检约 25 秒，一次大多只抽得到一块；随机走查 invariants 约 90 秒，
 # 抽查里不跑）；每块最多给参考用时的两倍（也不超过剩下的），超时的记“没跑完”、不算失败。测试和整套一样带
-# --workspace --exclude evalkit；引擎没编过、或编出来的比源码旧时不抽测试（时间会全花在编译上），除非 CHECK_SPOT_BUILD=1
-# （自动检查里设，#310）：那样先编好（不计入预算）再抽。引擎测试按模块挑过的，没挑上的测试文件和库的全部单元测试
+# --workspace --exclude evalkit；抽到的测试先编好再计时（编的时间不计入预算，#412），一次最多编 CHECK_SPOT_BUILDS 块
+# （默认 3）；库的单元测试从零编要一分多钟，这一次没编过就不抽。这一次没碰引擎、编出来的又比源码旧时不抽测试
+# （时间会全花在编译上），除非 CHECK_SPOT_BUILD=1（自动检查里设，#310；那里有 target 的缓存，编起来快）。引擎测试按模块挑过的，没挑上的测试文件和库的全部单元测试
 # 也进候选。抽到哪几块由种子定，失败时用打印的 CHECK_SEED=… 重跑同样的抽法。CHECK_SPOT=0 关掉；手选的 all、web、
 # docs 三档不抽。
 if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
@@ -133,22 +156,10 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
       -path ../engine/evalkit/target -prune -o -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
     [ -n "$bin" ] && awk -v b="$bin" -v s="${src:-0}" 'BEGIN { exit !(b >= s) }'
   }
-  if [ "${CHECK_SPOT_BUILD:-0}" = 1 ] && command -v cargo >/dev/null && { [ "$tests_sel" != all ] || ! want tests; }; then
-    # 不计入预算：把全部测试和实验程序编好（评估工具冻结，不编），抽到哪块都不用再编。
-    t0=$SECONDS
-    if (cd ../engine && cargo test --profile fast --workspace --exclude evalkit --no-run) >"$log" 2>&1; then
-      touch "$built_mark"
-      echo "抽查：先编好引擎测试 ($((SECONDS - t0))s，不计入预算)"
-    else
-      fail=1
-      tail -40 "$log"
-      echo "抽查：编引擎测试失败"
-    fi
-  fi
   if [ "$tests_sel" != all ] || ! want tests; then
     if ! command -v cargo >/dev/null; then
       :
-    elif [ -e "$built_mark" ] || fresh ../engine/target/fast/deps 'layers-*'; then
+    elif [ -e "$built_mark" ] || [ "${CHECK_SPOT_BUILD:-0}" = 1 ] || fresh ../engine/target/fast/deps 'layers-*'; then
       # 快慢分区（#389）：只从固定区的测试里抽（快速区的测试文件默认不跑）。
       for c in $fixed_sel; do
         case $c in
@@ -156,7 +167,8 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
         esac
         if ! want tests || [[ " $tests_sel " != *" $c "* ]]; then cands+=("$c"); fi
       done
-      cands+=(lib) # 固定区库里的全部单元测试
+      # 固定区库里的全部单元测试
+      if [ -e "$built_mark.lib" ] || [ "${CHECK_SPOT_BUILD:-0}" = 1 ]; then cands+=(lib); fi
     else
       echo "抽查：引擎测试没编过或比源码旧，不抽测试"
     fi
@@ -183,7 +195,29 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
         *) echo 30 ;;
       esac
     }
+    spot_builds=${CHECK_SPOT_BUILDS:-3}
     while read -r c; do
+      # 抽到的引擎测试先编好，编的时间不计入预算。
+      case $c in
+        test:* | pkg:* | lib)
+          [ "$spot_builds" -le 0 ] && continue
+          spot_builds=$((spot_builds - 1))
+          t0=$SECONDS
+          case $c in
+            test:*) (cd ../engine && cargo test --profile fast --workspace --exclude evalkit --test "${c#test:}" --no-run) >"$log" 2>&1 ;;
+            pkg:*) (cd ../engine && cargo test --profile fast -p "${c#pkg:}" --no-run) >"$log" 2>&1 ;;
+            lib) (cd ../engine && cargo test --profile fast -p idle_engine --lib --no-run) >"$log" 2>&1 ;;
+          esac
+          rc=$?
+          spot_t0=$((spot_t0 + SECONDS - t0))
+          if [ $rc -ne 0 ]; then
+            fail=1
+            tail -40 "$log"
+            echo "抽查 $c 编不过"
+            continue
+          fi
+          ;;
+      esac
       left=$(( budget - (SECONDS - spot_t0) ))
       [ $left -lt 5 ] && break
       ref=$(spot_ref "$c")
@@ -211,7 +245,7 @@ if [ "$mode" = auto ] && [ "${CHECK_SPOT:-1}" != 0 ]; then
     done < <(printf '%s\n' "${cands[@]}" | shuf --random-source=<(yes "$seed"))
   fi
 fi
-rm -f "$built_mark"
+rm -f "$built_mark" "$built_mark.lib"
 echo "跑了：$steps"
 echo ALLDONE
 exit $fail
