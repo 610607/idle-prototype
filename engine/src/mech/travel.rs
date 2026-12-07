@@ -25,7 +25,14 @@ pub fn here(state: &GameState, squad: u32) -> u16 {
         .cycle
         .squad(squad)
         .and_then(|s| s.walk.as_ref())
-        .map_or(state.cycle.board.hq(), |w| w.here())
+        .map_or_else(|| home(state), |w| w.here())
+}
+
+/// 总部格：地图上画着总部的那一格（固定地图不一定在棋盘的总部位置上），没有就是棋盘的。
+pub fn home(state: &GameState) -> u16 {
+    (0..state.cycle.tile_count() as u16)
+        .find(|&i| state.cycle.tile(i).terrain == Terrain::Hq)
+        .unwrap_or_else(|| state.cycle.board.hq())
 }
 
 /// 小队还在路上（下一格还没走进）。
@@ -39,7 +46,7 @@ pub fn walking(state: &GameState, squad: u32) -> bool {
 
 /// 小队站在总部格、没在走（能出击）。
 pub fn at_home(state: &GameState, squad: u32) -> bool {
-    !walking(state, squad) && here(state, squad) == state.cycle.board.hq()
+    !walking(state, squad) && here(state, squad) == home(state)
 }
 
 /// 世界地图上一格走不走得进：天险走不进，格子外面也走不进。
