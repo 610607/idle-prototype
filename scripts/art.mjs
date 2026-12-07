@@ -18,6 +18,7 @@ const KINDS = {
   // 胸像和棋子图网页按配方现算（web/src/art/），登记的是配方 id；文件是对照用的预出图（engine/artkit 的测试逐像素比）。
   portrait: { dir: 'art/out/portraits', ext: '.png', spec: pngSize, recipe: true },
   bust: { dir: 'art/out/board-busts', ext: '.png', spec: pngSize, recipe: true },
+  figure: { dir: 'art/out/figures', ext: '.png', spec: pngSize, recipe: true },
   seal: { dir: 'art/out/terrain', ext: '.png', prefix: 'tok-', spec: pngSize },
   reaction: { dir: 'art/out/reactions', ext: '.png', spec: pngSize },
   // 爽点演出的特效小图（docs/art-style.md 第九节）。还没有文件，现在由代码画（web/src/ui/Fx.tsx）。

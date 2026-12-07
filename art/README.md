@@ -127,7 +127,7 @@ node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tm
 
 ### 五官与画布规格
 
-队员（12 个职业）和敌人现在都用 `doll` 骨架、五级阴影（不写 `steps`）、暖墨线；队员在家穿便服，出门做任务换职业服装（同一个配方 id 加 `-out`：`<职业>-out`、`<职业>-out-large`、`squad-<职业>-out`，#292）。棋盘棋子（`board-busts`）是 34×50 的半身像连齐胸底座（`base-plinth-high` 摆放部件 + `cut: 14`），敌人的底座换成锈色和黑（摆放部件的 `slots`）。下面说的是 `person` 骨架的规格。
+队员（12 个职业）和敌人现在都用 `doll` 骨架、五级阴影（不写 `steps`）、暖墨线；队员在家穿便服，出门做任务换职业服装（同一个配方 id 加 `-out`：`<职业>-out`、`<职业>-out-large`、`squad-<职业>-out`，#292）。棋盘棋子（`board-busts`）是 34×50 的半身像连齐胸底座（`base-plinth-high` 摆放部件 + `cut: 14`），敌人的底座换成锈色和黑（摆放部件的 `slots`）。小地图上的全身小人（`figures`，`fig-<名字>`，30×40，`yaw 22`、`pitch 18`、`zoom 0.66`）和棋子同一套部件和换色；帮派、敌军势力的小人和棋子是 `fig-gang-*`、`fig-soldier-*` / `foe-gang-*`、`foe-soldier-*`（#374）。下面说的是 `person` 骨架的规格。
 
 回归初版 `9dbd275` 的 `48×48`（`zoom: 1, yaw: 28°, pitch: 6°`）圆雕胸像规格：靠三维布尔减法（`op: "sub"`）挖出真实凹陷眼窝承接眉骨投影，眼白采用克制灰调（`eye-white` `tone: 2`），不描浓黑眼线、不叠冗余眼皮与碎发条，保持干净的微缩棋子体块感。编队小卡直接用 `48×48`；详情页用 `member-details` 把模型另渲染成 `96×96`，不放大原 PNG。将该组各图放进 `art/out/portraits/`（保留 `-large` 文件名）。`board-busts` 按 `24×24` 单独渲染，对照棋盘建筑现在约 `30×30`，小一档；网页按配方现算，出的图放在 `out/board-busts/` 作对照。
 
@@ -138,6 +138,7 @@ node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tm
 - **`recipes/buildings.json` → `out/buildings/`**：`size: 40, yaw: 45°, pitch: 30°, offset: 2`，常态立于 `2:1` 菱形格，切入街区规划时在客户端收拢为扁平菱形类别印章。
 - 楼体部件：`body-hall` 厂房、`body-dynamo` 发电机、`body-clinic` 诊所、`body-lamppost` 煤气路灯、`body-tower` 瞭望塔、`body-stalls` 集市摊位、`body-archive` 档案馆、`body-house` 民居、`body-hq` 总部钟楼；屋顶、烟囱、电弧另做部件（`roof-sawtooth`、`gear-chimney`、`fx-arc`）。
 - 配方 id 与网页设施 id 对齐（`fac-workshop`、`fac-housing`、`fac-archive`、`tile-hq` 等），接入时直接按 id 引用。
+- 小地图营地建筑（#374，占位）：`camp-barricade` 路障、`camp-fire` 篝火、`camp-lookout` 瞭望点、`camp-tent` 医疗帐篷，部件 `body-camp-*`，没有石砌底座（直接贴在格子顶面）。
 
 ## 反应图标（`parts/token`）
 
@@ -155,5 +156,5 @@ node art/tools/render.mjs <配方> …     只渲染这几个（预览写到 /tm
 
 ## 3D 等轴地形、沉降圆章与像素九宫格 UI 贴图（`parts/terrain` & `out/ui`）
 
-- **`recipes/terrain.json` → `out/terrain/`**：5 类 3D 石崖地块（`slab-dist1`、`slab-dist2`、`slab-wild`、`slab-rift`、`slab-fog`，`74×60`，顶面精确 `64×32` 2:1 等轴网格）、9 类街区规划沉降浮雕圆章（`tok-*`）、格缝正负铆钉（`pin-plus` / `pin-minus`）及 3D 火漆印章（`wax-seal`）。
+- **`recipes/terrain.json` → `out/terrain/`**：5 类 3D 石崖地块（`slab-dist1`、`slab-dist2`、`slab-wild`、`slab-rift`、`slab-fog`，`74×60`，顶面精确 `64×32` 2:1 等轴网格）、9 类街区规划沉降浮雕圆章（`tok-*`）、格缝正负铆钉（`pin-plus` / `pin-minus`）及 3D 火漆印章（`wax-seal`）。小地图地形覆盖层 `ov-water`（积水）、`ov-poison`（毒雾）、`ov-ruins`（废墟）只画顶面上的东西、不带石崖，和石崖同尺寸同锚点，叠在格子上用（#374）。
 - **`out/ui/`**：同色板像素阶梯切角九宫格边框贴图（`parchment.png` 旧羊皮纸卷宗、`stone.png` 黑石铜钉条、`niche.png` 暗石肖像龛、`seal-btn.png` 朱砂按键、`bone-btn.png` 骨白按键）。

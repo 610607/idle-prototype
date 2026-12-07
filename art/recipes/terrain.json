@@ -268,6 +268,37 @@
         "4": "cloth-indigo",
         "5": "brass"
       }
+    },
+    {
+      "id": "ov-water",
+      "parts": [
+        "fx-pool"
+      ],
+      "slots": {
+        "1": "cloth-teal",
+        "2": "slate"
+      }
+    },
+    {
+      "id": "ov-poison",
+      "parts": [
+        "fx-fog-poison"
+      ],
+      "slots": {
+        "1": "glow-violet",
+        "2": "cloth-olive"
+      }
+    },
+    {
+      "id": "ov-ruins",
+      "parts": [
+        "body-ruins"
+      ],
+      "slots": {
+        "1": "brick",
+        "2": "stone",
+        "3": "wood"
+      }
     }
   ]
 }
