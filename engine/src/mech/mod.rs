@@ -38,6 +38,7 @@ pub mod sandbox;
 pub mod scene;
 pub mod score;
 pub mod script;
+pub mod sides;
 pub mod sim;
 pub mod skirmish;
 pub mod specials;

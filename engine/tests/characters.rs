@@ -52,3 +52,25 @@ fn fixed_attributes_count_without_a_persona() {
     assert!(strong.atk > plain.atk, "{} vs {}", strong.atk, plain.atk);
     assert_eq!(strong.max_hp, plain.max_hp);
 }
+
+#[test]
+fn friend_or_foe_goes_by_faction_only() {
+    use idle_engine::mech::sides::{faction, stance};
+    use idle_engine::rules::sides::Stance;
+    setup();
+    let c = content();
+    // Squad members and defenders are on the player's side.
+    // (The overlay's own `*_npc` classes have none.)
+    for id in c
+        .classes
+        .keys()
+        .chain(c.defenders.keys())
+        .filter(|id| !id.ends_with("_npc"))
+    {
+        assert_eq!(faction(id).map(|t| t.id()), Some("player"), "{id}");
+    }
+    assert_eq!(stance("vanguard", "militia"), Stance::Friendly);
+    // An enemy written with no faction is hostile to everyone, its own kind too.
+    assert_eq!(stance("vanguard", "grey_hound"), Stance::Hostile);
+    assert_eq!(stance("grey_hound", "grey_hound"), Stance::Hostile);
+}
