@@ -193,7 +193,7 @@ fn skill_slots(ids: &[String], reactive: &dyn Fn(&str) -> bool) -> Vec<SlotDef> 
 
 /// 角色块（#378）：队员、NPC、敌人、守军都有。没有人物块（招募来的人才有，属性是掷出来的）
 /// 的角色，属性和特质就按这里写的算（`mech::attrs` 第 2、3 步）；有人物块的读人物块。
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CharBlock {
     /// 固定的九项属性（按属性写，没写的项是平均值）；整个不写就不算第 2 步。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -204,6 +204,8 @@ pub struct CharBlock {
     /// 角色标签：职业、性格、爱好、行为、阵营（`tags.json` 写了 `of` 的）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<super::Tag>,
+    /// 参战条件（自己写的、性格带的或默认的，读入时已经定好）。读法在 `rules::sides::joins`。
+    pub join: super::grammar::sides::Join,
 }
 
 impl CharBlock {
@@ -603,6 +605,7 @@ pub fn of_char(c: &super::CharDef, reactive: &dyn Fn(&str) -> bool) -> EntityDef
         stats: c.stats.clone(),
         traits: c.fixed_traits.clone(),
         labels: c.labels.clone(),
+        join: c.joins(),
     });
     d.slots = skill_slots(&c.skills, reactive);
     // 人人一个装备槽（#378 放开给所有角色）。

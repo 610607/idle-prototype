@@ -3,6 +3,7 @@
     {
       "id": "plain_npc",
       "icon": "class-vanguard",
+      "join": "attacked",
       "side": "city",
       "row": "front",
       "base": {
