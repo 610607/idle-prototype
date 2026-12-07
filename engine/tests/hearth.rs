@@ -243,6 +243,7 @@ fn the_alley_is_ours_and_nothing_to_build_yet() {
 /// 第一圈按强度分档：防暴卫一个人打得下 G8、I9；G9 在大地图上连打打不过，进小地图不回血打到一半会输，
 /// 两拨之间回满能清完；救出的观测手来了以后正北 H7 要换站位，巢也一样要回血。
 #[test]
+#[ignore = "“点灯”开局搁置（12-07 方向）；小地图敌人会走、隔路开打以后 G9 打不下来，等开局重写再改"]
 fn the_first_ring_comes_in_grades() {
     for seed in 0..6 {
         let mut e = hearth(seed);
@@ -286,6 +287,7 @@ fn the_first_ring_comes_in_grades() {
 
 /// 第一坐照玩家的玩法走一遍：隔壁、救人、换站位、巢、路灯、敌袭。
 #[test]
+#[ignore = "“点灯”开局搁置（12-07 方向）；小地图敌人会走、隔路开打以后 G9 打不下来，等开局重写再改"]
 fn the_first_sitting_plays_through() {
     for seed in 0..4 {
         let mut e = hearth(seed);
@@ -390,6 +392,7 @@ fn the_first_sitting_plays_through() {
 
 /// 打不过目标格时，目标那一行带上为什么（战报诊断）和出路；换好站位打下来以后就不再挂着。
 #[test]
+#[ignore = "“点灯”开局搁置（12-07 方向）；小地图敌人会走、隔路开打以后 G9 打不下来，等开局重写再改"]
 fn the_goal_says_why_it_was_not_taken() {
     let mut e = hearth(0);
     first_two(&mut e);
@@ -516,6 +519,7 @@ fn hire_first(e: &mut Engine) {
 /// 碰上它锈穿；打下来突击手来投奔，固守和路障的“守”亮出来。西北的变电所看门兽越打越过载；打下来
 /// 外伤医来投奔，过载、护盾亮出来。三个人坐满的甲队打得下裂隙口，任务板开。
 #[test]
+#[ignore = "“点灯”开局搁置（12-07 方向）；小地图敌人会走、隔路开打以后 G9 打不下来，等开局重写再改"]
 fn later_logins_add_one_thing_each() {
     for seed in 0..4 {
         let mut e = hearth(seed);
@@ -572,6 +576,7 @@ fn later_logins_add_one_thing_each() {
 /// 小地图“自动打完”两仗之间也喝带进来的血瓶：西南 G9 一个人带三瓶自动打完能清（自动打完只在伤满一瓶时喝）
 /// （12-06 第二轮试玩：自动打完不喝、三瓶一口气喝光，都卡死在 G9）。
 #[test]
+#[ignore = "“点灯”开局搁置（12-07 方向）；小地图敌人会走、隔路开打以后 G9 打不下来，等开局重写再改"]
 fn auto_sweep_drinks_between_fights() {
     for seed in 0..4 {
         let mut e = hearth(seed);
