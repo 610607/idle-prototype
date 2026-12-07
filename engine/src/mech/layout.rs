@@ -250,7 +250,7 @@ pub fn auto(state: &mut GameState, district: u16) -> ActResult {
 /// different tile, as (facility id, tile). Empty when nothing would move; `None` when the command
 /// would be refused.
 pub fn auto_preview(state: &GameState, district: u16) -> Option<Vec<(String, u16)>> {
-    let mut copy = state.clone();
+    let mut copy = state.scratch();
     copy.trace = None;
     auto(&mut copy, district).ok()?;
     let (before, after) = (&state.cycle, &copy.cycle);
