@@ -7,28 +7,29 @@
 //   node scripts/check_plan.mjs --github        另外把 rust、wasm、web、audit 要不要写进 $GITHUB_OUTPUT
 //   node scripts/check_plan.mjs --files a b …   不读 git，直接用给的文件列表（自检用）
 //   node scripts/check_plan.mjs --full          不看改动，整套（每日整套用）
-//   CHECK_GAMEPLAY=1 node scripts/check_plan.mjs 有意改了玩法（游戏性）：另外挑上评估（24 小时参考轨迹、教学关
-//                                               评估）。只在本地用：评估是本地的事，自动检查不跑（#310）
+//   CHECK_GAMEPLAY=1 node scripts/check_plan.mjs 有意改了玩法（游戏性）：另外挑上评估（家开局走法评估）。
+//                                               只在本地用：评估是本地的事，自动检查不跑（#310）
 // 输出第三行是引擎测试挑哪几块（见 testPlan），check.sh 按它跑。
 // 规则：下面 RULES 从上往下找第一条匹配的；一条都不匹配的文件按“重大改动”跑整套。拿不准的路径宁可归整套。
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
 
 // 整套检查的全部步骤，顺序就是 check.sh 跑的顺序。art、pkg、whitespace 很快，每档都跑。
-const ALL = ['art', 'pkg', 'whitespace', 'docs', 'fmt', 'tests', 'golden', 'opening', 'wasm', 'tsc', 'audit-coverage', 'audit'];
+const ALL = ['art', 'pkg', 'whitespace', 'docs', 'fmt', 'tests', 'opening', 'wasm', 'tsc', 'audit-coverage', 'audit'];
 // docs 一步查全部文档的链接（不到一秒），代码改动挪了文件、文档还指着旧路径也能查出来。
 const ALWAYS = ['art', 'pkg', 'whitespace', 'docs'];
 const GROUPS = {
   engine: ['fmt', 'tests'], // 引擎和评估工具的测试（会顺带编所有 examples）
-  eval: ['opening'], // 评估的简单版：家开局走法评估（几秒）；24 小时参考轨迹（golden）只在整套和本地 CHECK_GAMEPLAY=1 时跑
+  eval: ['opening'], // 评估的简单版：家开局走法评估（几秒）。24 小时参考轨迹 2026-12-07 起不是检查，只在每日整套出读数
   wasm: ['wasm'], // 检查用快档的 WebAssembly
   web: ['tsc', 'audit-coverage', 'audit'], // 网页类型检查和巡检快检（用提交里的 WebAssembly）
 };
 // [匹配, 归到哪几组, 说明]。'full' = 重大改动，跑整套。
 // 引擎源码按层挑（#230，docs/architecture.md）：改哪一层只跑那一层往上的接口测试——`cargo test` 里有
-// 战斗报告 109 场逐字节（tests/golden.rs）、参考玩家前 6 小时轨迹和教学关轨迹（evalkit/src/golden.rs）、
+// 战斗报告 109 场逐字节（tests/golden.rs）、家开局轨迹（evalkit/src/golden.rs）、
 // 小游戏（tests/minigame.rs）、分层（tests/layers.rs）和各系统的性质测试，表现变没变它们就拦得住。
-// 评估只在评估工具和评估数据改动时跑简单版（教学关评估）；24 小时参考轨迹只在整套和本地 CHECK_GAMEPLAY=1 时跑（#310）；
+// 评估只在评估工具和评估数据改动时跑简单版（家开局评估）；24 小时参考轨迹守的是旧的大地图挂机玩法，设计者
+// 2026-12-07 定它不再是必过检查（前 6 小时那条测试也跳过），只在每日整套里出读数、不算失败；
 // 网页巡检只在网页读的东西（客户端层、场景、文字、图标、网页本身）变了时跑。剩下的交给每天一次的整套
 // （scripts/daily.mjs）：失败时在上一次通过和现在之间按合并二分，找出是哪个合并。
 const RULES = [
@@ -40,8 +41,8 @@ const RULES = [
   [/\.md$/, [], '文档'],
   // 引擎外围：实验程序和测试只影响 cargo test 编不编得过、过不过。
   [/^engine\/(examples|tests)\//, ['engine'], '引擎的实验程序和测试'],
-  // 评估工具和评估数据（参考轨迹、价格、目标）：测试 + 评估的简单版（教学关评估）。评估是本地的事（设计者
-  // 2026-12-06）：24 小时参考轨迹只在整套（每日）和本地 CHECK_GAMEPLAY=1 时跑。
+  // 评估工具和评估数据（参考轨迹、价格、目标）：测试 + 评估的简单版（家开局评估）。评估是本地的事（设计者
+  // 2026-12-06）；24 小时参考轨迹 2026-12-07 起只在每日整套出读数。
   [/^engine\/(evalkit|eval)\//, ['engine', 'eval'], '评估工具和评估数据'],
   // 引擎源码，按层（l10n → kernel → data → rules → mech → client）。
   // 美术出图（engine/artkit）：网页现算的人物图用它编的 WebAssembly；它的测试逐像素对照 art/out/ 预出的图。
@@ -86,7 +87,7 @@ const RULES = [
 // 引擎测试挑哪几块（#310，设计者 2026-12-06：只测自己改的模块，加几块随机抽查）。先把整个工作区的测试都编一遍
 // （`cargo test --no-run --workspace`，增量编译十秒上下，编不过的测试、实验程序都拦得住），再只跑挑出来的：
 //   - 接口测试，每次都跑：战斗报告 109 场逐字节（tests/golden.rs）、分层（tests/layers.rs）、评估工具的测试
-//     （evalkit，含参考玩家前 6 小时轨迹和教学关轨迹）。表现变没变它们拦得住。
+//     （evalkit，含家开局轨迹；参考玩家前 6 小时轨迹 2026-12-07 起跳过）。表现变没变它们拦得住。
 //   - 改了 engine/src/<层>/<模块> 的：库里这个模块的单元测试（`--lib -- <层>::<模块>::`），加上 engine/tests/ 里
 //     提到这个模块（`<模块>::`、`::<模块>`、use 列表里的 `<模块>`）或文件名就是模块名的测试文件。
 //   - 改了测试文件本身的：跑它。内容数据、文字、场景各跑和它们相关的几个。
@@ -185,7 +186,6 @@ function plan(files) {
   if (full.length) return { steps: [...ALL], full };
   const want = new Set([...ALWAYS, ...[...groups].flatMap((g) => GROUPS[g])]);
   if (process.env.CHECK_GAMEPLAY === '1' && groups.has('engine')) {
-    want.add('golden');
     want.add('opening');
     why.set('CHECK_GAMEPLAY=1', 0);
   }
@@ -220,7 +220,7 @@ if (!files) {
     const parts = [...result.why].map(([k, n]) => (n ? `${k} ${n} 个` : k)).join('，');
     console.error(`${head}（${parts}），跳过：${ALL.filter((s) => !result.steps.includes(s)).join(' ') || '无'}。`);
     if (result.tests && !result.tests.all) console.error(`  引擎测试只跑：${testLine(result.tests)}（其余进抽查候选）。`);
-    if (!result.steps.includes('golden') && files.some((f) => /^engine\/(src\/(data|mech)|content)\//.test(f))) {
+    if (!result.steps.includes('opening') && files.some((f) => /^engine\/(src\/(data|mech)|content)\//.test(f))) {
       console.error('  动了数据层、游戏层或内容数据：有意改玩法的，本地带 CHECK_GAMEPLAY=1 再跑一遍，把评估也挑上。');
     }
   }

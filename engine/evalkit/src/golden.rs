@@ -6,8 +6,11 @@
 //! of the rendered text of the events written during that hour. Neither reads the save, so the
 //! save's structure may change freely. The traces live in `engine/eval/golden/trace-<persona>.json`;
 //! `eval golden` compares all of them and names the first hour that differs, `eval golden --bless`
-//! re-records them after an intended change. `cargo test` checks the first hours of the reference
-//! persona against the same file (`SHORT_HOURS`).
+//! re-records them after an intended change. The six 24-hour traces pin the old big-map idle game
+//! and are no longer a required check (designer, 2026-12-07): `eval golden` prints them as a reading,
+//! the daily full suite reports it without failing, and the `cargo test` replay of the reference
+//! persona's first hours (`SHORT_HOURS`) is ignored. They will be replaced by a trace of the new
+//! minimal loop after the restructure. The home opening trace is still checked on every `cargo test`.
 //!
 //! The game is played the way `run::measure` plays it (the bot's turn at the start of each hour
 //! the persona acts in, then 5-minute steps), so hour `h` of a trace is hour `h` of seed `SEED`
@@ -261,8 +264,10 @@ pub fn check(bless: bool) -> bool {
 mod tests {
     use super::*;
 
-    /// The first hours of the reference persona's trace, on every `cargo test`.
+    /// The first hours of the reference persona's trace. Not run by default since 2026-12-07 (the
+    /// trace pins the old big-map idle game; see the top of this file): `cargo test -- --ignored`.
     #[test]
+    #[ignore = "旧大地图挂机玩法的参考轨迹，2026-12-07 起不再是必过检查"]
     fn the_reference_trace_starts_as_recorded() {
         let now = record(Persona::REFERENCE, SHORT_HOURS);
         let want = read(&now.persona).unwrap();
