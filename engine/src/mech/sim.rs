@@ -723,7 +723,8 @@ pub struct TideRun {
 }
 
 /// The tide table of `state` over its horizon (`Pace::tide_horizon`). When `prev` was made from
-/// the same game with no command since (same revision, earlier or same time) and neither run is
+/// the same game with no command since (same revision, earlier or same time, its copy not yet
+/// behind the game) and neither run is
 /// cut by the offline cap, it is `prev`'s tail played on from `prev`'s copy ([`extend_run`]),
 /// equal to a fresh [`forecast_run`] (`tests/invariants.rs` checks it) at a sliver of the cost.
 pub fn tide_on(state: &GameState, prev: Option<TideRun>) -> TideRun {
@@ -815,8 +816,11 @@ impl TideJob {
 /// Whether [`tide_on`] with `prev` goes on from it (cheap) rather than forecasting afresh.
 pub fn tide_goes_on(state: &GameState, prev: &TideRun) -> bool {
     let horizon = state.cycle.pace().tide_horizon;
+    // 副本得还没落在局面后头：落后了（干等的比预报跨度还久），从副本接着补会把已经过去的那段
+    // 来潮也补进表里，而且补得比重新预报还久，不如重新算。
     prev.revision == state.revision
         && prev.from <= state.time
+        && state.time <= prev.copy.time
         && prev.copy.time <= state.time + horizon
         && !forecast_capped(state, horizon)
 }
@@ -865,6 +869,24 @@ mod tests {
         let mut s = new_game(seed, 1_000_000_000 - 1_000_000_000 % 3600, "test");
         choose_map(&mut s, 0).unwrap();
         s
+    }
+
+    /// 潮汐表接着算（`tide_on` 带上一次的副本）在局面走过整个预报跨度之后，还是等于重新预报的：
+    /// 副本落在局面后头时不能接着往后补，补出来的是已经过去的来潮（每日整套随机走查，home_recruit
+    /// 场景，预报跨度 240 秒、干等 4680 秒）。
+    #[test]
+    fn tide_goes_on_only_from_a_copy_not_behind_the_game() {
+        let mut s = started(7);
+        let h = s.cycle.pace().tide_horizon;
+        let prev = tide_on(&s, None);
+        let to = s.time + 3 * h + 60;
+        advance(&mut s, to);
+        let fresh = forecast(&s, h);
+        // 跨度里要有来潮才看得出差别。
+        assert!(!fresh.is_empty());
+        let kept = tide_on(&s, Some(prev));
+        let json = |t: &[TideEntry]| serde_json::to_string(t).unwrap();
+        assert_eq!(json(&kept.entries), json(&fresh));
     }
 
     fn ring1_route(s: &GameState) -> Vec<u16> {
