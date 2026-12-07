@@ -243,4 +243,3 @@ export function useMapGestures(scrollRef: RefObject<HTMLDivElement | null>, zoom
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return dragged;
 }
-
