@@ -31,6 +31,7 @@ import { sortieLine, sortieTarget, startPlan } from './Plan';
 import { heldTiles } from './Lens';
 import { PRIMARY, usePrimary } from './primary';
 import { KitPicker, PotionPicker, useKit, usePotions } from './Skirmish';
+import { Button, Card, Chip, ListRow } from './kit';
 
 const TERRAIN_NAMES: Record<string, string> = {
   unknown: tr('terrain.unknown'),
@@ -71,9 +72,9 @@ export function TilePanel({ tile, onClose }: { tile: number; onClose: () => void
             {t.revealed && t.terrain !== 'barrier' && t.terrain !== 'hq' ? <span>{tr('tile.panel.warden', { n: t.warden })}</span> : null}
           </div>
         </div>
-        <button className="btn ghost small" onClick={onClose} aria-label={tr('tile.panel.close')} title={tr('tile.panel.close')}>
+        <Button variant="ghost" small onClick={onClose} aria-label={tr('tile.panel.close')} title={tr('tile.panel.close')}>
           <Icon id="close" size={16} />
-        </button>
+        </Button>
       </div>
       <div className="tile-panel-body">
         {claim ? <ClaimBlock t={t} /> : null}
@@ -122,7 +123,7 @@ function MarksBlock({ t }: { t: TileView }) {
       <div className="stack" style={{ gap: 4 }}>
         {t.given_marks!.map((m, k) => (
           <div key={k} className="row wrap small" style={{ gap: 4 }}>
-            <span className="chip">{m.name}</span>
+            <Chip>{m.name}</Chip>
             <span className="tiny faint">{tn('tile.marks.from', { by: m.from ? <RefChip r={m.from} /> : '', tile: <TileLink r={m.from_tile_ref} tile={m.from_tile} /> })}</span>
             {m.rows?.length ? (
               <span className="small">
@@ -165,9 +166,9 @@ function UnitBlock({ tile }: { tile: number }) {
           <span className={'chip' + (u.marches ? ' good' : '')}>{tr(u.marches ? 'tile.unit.marches' : 'tile.unit.stays')}</span>
         </div>
         {u.item ? (
-          <button className="btn small" onClick={() => run({ cmd: 'equip', op: u.id, item: null }, tr('tile.unit.removed', { name: u.ref?.name ?? u.name }))}>
+          <Button small onClick={() => run({ cmd: 'equip', op: u.id, item: null }, tr('tile.unit.removed', { name: u.ref?.name ?? u.name }))}>
             {tr('tile.unit.remove')}
-          </button>
+          </Button>
         ) : (
           <div className="row wrap" style={{ gap: 4 }}>
             {items.map((it) => (
@@ -421,9 +422,9 @@ function Confirm({ cmd, label, danger, okText, onDone, rank }: { cmd: Command; l
       <DryRunView dry={dry} />
     ) : (
       <div className="row wrap">
-        <button className="btn small" onClick={() => setDry(game.dryRun(cmd))}>
+        <Button small onClick={() => setDry(game.dryRun(cmd))}>
           <Icon id="tide" size={14} /> {tr('tile.confirm.preview')}
-        </button>
+        </Button>
       </div>
     );
   return (
@@ -431,9 +432,9 @@ function Confirm({ cmd, label, danger, okText, onDone, rank }: { cmd: Command; l
       {dry ? <DryRunView dry={dry} /> : null}
       <div className="row wrap">
         {!dry ? (
-          <button className="btn small" onClick={() => setDry(game.dryRun(cmd))}>
+          <Button small onClick={() => setDry(game.dryRun(cmd))}>
             <Icon id="tide" size={14} /> {tr('tile.confirm.preview')}
-          </button>
+          </Button>
         ) : null}
         <button
           className={'btn ' + (danger ? 'danger' : 'primary')}
@@ -457,7 +458,7 @@ function ClaimBlock({ t }: { t: TileView }) {
   const claim = useClaim(t.i, guard?.id);
   const shown = usePrimary({ label: guard ? tr('tile.claim.button_guard', { name: guard.ref.name }) : tr('tile.claim.button'), run: claim, disabled: !dry.ok, why: dry.error, shortfall: dry.shortfall }, PRIMARY.claim);
   return (
-    <div className="card striped good">
+    <Card striped tone="good">
       <Section title={t.terrain === 'rift' ? tr('tile.claim.title_rift') : tr('tile.claim.title')} icon="check" tone="good" hint={tr('tile.claim.hint')}>
         <div className="row wrap" style={{ gap: 8 }}>
           {guard && !shown && <ClaimButton tile={t.i} ok={dry.ok} guard={guard.id} label={tn('tile.claim.button_guard', { name: <RefChip r={opRef(view, guard.id)} /> })} />}
@@ -479,7 +480,7 @@ function ClaimBlock({ t }: { t: TileView }) {
           <DryRunView dry={dry} />
         </details>
       </Section>
-    </div>
+    </Card>
   );
 }
 
@@ -505,7 +506,7 @@ function AlertBlock({ t }: { t: TileView }) {
   const g = useGlossary();
   const report = useMemo(() => game.previewSurge(t.i, undefined), [game, t.i]);
   return (
-    <div className="card striped bad">
+    <Card striped tone="bad">
       <Section title={<Term id="word.alert">{tr('tile.alert.title')}</Term>} icon="alert" tone="bad" hint={tr('tile.alert.hint')}>
         <p className="small muted" style={{ margin: 0 }}>
           {tn('tile.alert.body', {
@@ -529,7 +530,7 @@ function AlertBlock({ t }: { t: TileView }) {
         ) : null}
         <Confirm cmd={{ cmd: 'counter', tile: t.i }} label={tr('tile.alert.counter')} okText={tr('tile.alert.counter_done')} rank={PRIMARY.counter} />
       </Section>
-    </div>
+    </Card>
   );
 }
 
@@ -564,23 +565,23 @@ function DefenseBlock({ t }: { t: TileView }) {
       ) : null}
       <MusterLine t={t} />
       {!opts ? (
-        <button className="btn" onClick={load}>
+        <Button onClick={load}>
           <Icon id="garrison" size={16} /> {tr('tile.defense.pick')}
-        </button>
+        </Button>
       ) : (
         <div className="list">
           {opts.map((o) => {
             const or = o.op_ref;
             const name = o.op === null ? tr('tile.defense.militia') : or?.name ?? '';
             return (
-              <div className="list-item" key={String(o.op)}>
+              <ListRow key={String(o.op)}>
                 <span className="op-avatar">
                   <Icon id={o.op === null ? 'militia' : or?.icon ?? ''} size={32} />
                 </span>
                 <div className="grow">
                   <div className="row wrap" style={{ gap: 6 }}>
                     {or ? <RefChip r={or} /> : <b>{name}</b>}
-                    {o.current ? <span className="chip">{tr('tile.defense.current')}</span> : null}
+                    {o.current ? <Chip>{tr('tile.defense.current')}</Chip> : null}
                     {o.busy ? (
                       <span className="faint tiny">
                         <Said text={o.busy} segs={o.busy_segs} />
@@ -615,7 +616,7 @@ function DefenseBlock({ t }: { t: TileView }) {
                     {o.op === null ? tr('tile.defense.withdraw') : tr('tile.defense.post')}
                   </button>
                 ) : null}
-              </div>
+              </ListRow>
             );
           })}
         </div>
@@ -735,7 +736,7 @@ function BuildBlock({ t }: { t: TileView }) {
       ) : null}
       {t.upgrade && !t.alert ? (
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
-          <span className="chip">{tr('tile.upgrade.level', { level: t.upgrade.level, max: t.upgrade.max })}</span>
+          <Chip>{tr('tile.upgrade.level', { level: t.upgrade.level, max: t.upgrade.max })}</Chip>
           {t.upgrade.pct ? <span className="small good">{tr('tile.upgrade.bonus', { pct: t.upgrade.pct })}</span> : null}
           {t.upgrade.cost ? (
             t.upgrade.needs_tier !== undefined ? (
@@ -745,12 +746,12 @@ function BuildBlock({ t }: { t: TileView }) {
                 <Cost cost={t.upgrade.cost} have={view.resources} />
               </span>
             ) : (
-              <button className="btn small" {...softDisabled(!t.upgrade.affordable, upgrade)} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
+              <Button small {...softDisabled(!t.upgrade.affordable, upgrade)} title={tr('tile.upgrade.hint', { pct: t.upgrade.next_pct })}>
                 <span className="row" style={{ gap: 6 }}>
                   {tr('tile.upgrade.button', { pct: t.upgrade.next_pct })}
                   <Cost cost={t.upgrade.cost} have={view.resources} />
                 </span>
-              </button>
+              </Button>
             )
           ) : (
             <span className="small muted">{tr('tile.upgrade.maxed')}</span>
@@ -801,8 +802,8 @@ function BuildBlock({ t }: { t: TileView }) {
       {hiddenCount > 0 ? <div className="faint tiny">{tr('tile.build.hidden', { n: hiddenCount })}</div> : null}
       {curFacRef && !t.alert && shows(view, 'layout') ? (
         <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
-          <button className="btn small" onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</button>
-          <button className="btn small" onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</button>
+          <Button small onClick={() => { setPlacing(`@${t.i}`); selectTile(null); toMap(); }}>{tr('tile.layout.move')}</Button>
+          <Button small onClick={() => run({ cmd: 'store_building', tile: t.i }, tr('tile.layout.stored'))}>{tr('tile.layout.store')}</Button>
           <button
             className={t.pinned ? 'btn small primary' : 'btn small'}
             title={tr('tile.layout.pin_hint')}
@@ -826,19 +827,19 @@ function BuildBlock({ t }: { t: TileView }) {
         </div>
       ) : null}
       {pick && dry ? (
-        <div className="card flat" style={{ marginTop: 8 }}>
+        <Card flat style={{ marginTop: 8 }}>
           <DryRunView dry={dry} />
           <div className="row" style={{ marginTop: 8 }}>
             {buildShown ? null : (
-              <button className="btn primary" disabled={!dry.ok} onClick={build}>
+              <Button variant="primary" disabled={!dry.ok} onClick={build}>
                 {tr('tile.build.confirm')}
-              </button>
+              </Button>
             )}
-            <button className="btn ghost" onClick={() => setPick(null)}>
+            <Button variant="ghost" onClick={() => setPick(null)}>
               {tr('tile.build.cancel')}
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
       ) : null}
     </Section>
   );
@@ -862,7 +863,7 @@ function DialBlock({ t }: { t: TileView }) {
         ))}
       </div>
       {dry ? (
-        <div className="card flat" style={{ marginTop: 8 }}>
+        <Card flat style={{ marginTop: 8 }}>
           <DryRunView dry={dry.r} />
           <div className="row" style={{ marginTop: 8 }}>
             <button
@@ -872,7 +873,7 @@ function DialBlock({ t }: { t: TileView }) {
               {tr('tile.dial.set', { dial: DIAL_NAMES[dry.d] })}
             </button>
           </div>
-        </div>
+        </Card>
       ) : null}
     </Section>
   );
@@ -983,9 +984,9 @@ function DispatchRow({ squad, tile }: { squad: number; tile: TileView }) {
             <Icon id="route" size={14} /> {tr('tile.enemy.dispatch', { name: s.ref.name })}
           </button>
         )}
-        <button className="btn" onClick={() => startPlan(setPlan, s, tile.i)}>
+        <Button onClick={() => startPlan(setPlan, s, tile.i)}>
           {tr('plan.to_here')}
-        </button>
+        </Button>
       </div>
       <span className={'small ' + line.tone}>
         {line.node}
@@ -1027,16 +1028,16 @@ function AbandonBlock({ t }: { t: TileView }) {
   if (!show)
     return (
       <div>
-        <button className="btn small ghost faint" onClick={() => setShow(true)}>
+        <Button variant="ghost" small className="faint" onClick={() => setShow(true)}>
           {tr('tile.abandon.open')}
-        </button>
+        </Button>
       </div>
     );
   return (
-    <div className="card flat bad">
+    <Card flat tone="bad">
       <Section title={tr('tile.abandon.title')} icon="warn" tone="bad">
         <Confirm cmd={{ cmd: 'abandon', tile: t.i }} label={tr('tile.abandon.confirm')} danger okText={tr('tile.abandon.done')} />
       </Section>
-    </div>
+    </Card>
   );
 }

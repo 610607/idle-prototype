@@ -6,6 +6,7 @@ import { Cost, Section, shows, useCtx } from './common';
 import { useLayer } from './layers';
 import { RefChip } from './Term';
 import { KitPicker, PotionPicker, useKit, usePotions } from './Skirmish';
+import { Badge, Button, Card, Chip, RoundKey } from './kit';
 
 /** 家的出门（#257、#259、#260）：任务板。放在总部页最上面，拆总部时挪到“出门”。暂停和信箱在顶栏
  *  （界面结构 N1，#333）。 */
@@ -22,15 +23,16 @@ export function PauseKey() {
   const paused = view.mode === 'paused';
   const label = paused ? t('errands.paused') : t('errands.pause_hint');
   return (
-    <button
-      className={'pill round pause-key' + (paused ? ' on' : '')}
+    <RoundKey
+      className="pause-key"
+      on={paused}
       onClick={() => run({ cmd: paused ? 'resume' : 'pause' }, paused ? t('errands.resumed') : t('errands.paused_done'))}
       aria-pressed={paused}
       aria-label={paused ? t('errands.resume') : t('errands.pause')}
       title={label}
     >
       <Icon id={paused ? 'play' : 'pause'} size={16} />
-    </button>
+    </RoundKey>
   );
 }
 
@@ -46,10 +48,10 @@ export function MailKey() {
   if (!live) return null;
   return (
     <>
-      <button ref={key} className="pill round mail-key" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t('errands.mailbox.key', { n })} title={t('errands.mailbox.key', { n })}>
+      <RoundKey ref={key} className="mail-key" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t('errands.mailbox.key', { n })} title={t('errands.mailbox.key', { n })}>
         <Icon id="skill-parcel" size={16} />
-        <span className="badge hazard">{n}</span>
-      </button>
+        <Badge tone="hazard">{n}</Badge>
+      </RoundKey>
       {open ? (
         <div ref={pop} className="menu-pop mail-pop" data-layer="popover">
           <Mailbox />
@@ -73,9 +75,9 @@ function Mailbox() {
       <div className="stack" style={{ gap: 8 }}>
         {box.length > 1 ? (
           <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn small primary" onClick={claimAll}>
+            <Button variant="primary" small onClick={claimAll}>
               {t('errands.mailbox.claim_all', { n: box.length })}
-            </button>
+            </Button>
           </div>
         ) : null}
         {box.map((p) => (
@@ -90,7 +92,7 @@ function ParcelRow({ p }: { p: ParcelView }) {
   const { run } = useCtx();
   const hasRes = Object.values(p.resources).some((n) => (n ?? 0) > 0);
   return (
-    <div className="card row wrap" style={{ gap: 8 }}>
+    <Card className="row wrap" style={{ gap: 8 }}>
       <div className="grow stack" style={{ gap: 4 }}>
         {p.people.length ? <span className="small">{t('errands.mailbox.people', { names: p.people.join(t('common.list_sep')) })}</span> : null}
         {p.items.length ? (
@@ -102,10 +104,10 @@ function ParcelRow({ p }: { p: ParcelView }) {
         ) : null}
         {hasRes ? <Cost cost={p.resources} /> : null}
       </div>
-      <button className="btn small primary" onClick={() => run({ cmd: 'claim_parcel', parcel: p.id }, t('errands.mailbox.claimed'))}>
+      <Button variant="primary" small onClick={() => run({ cmd: 'claim_parcel', parcel: p.id }, t('errands.mailbox.claimed'))}>
         {t('errands.mailbox.claim')}
-      </button>
-    </div>
+      </Button>
+    </Card>
   );
 }
 
@@ -117,15 +119,15 @@ function MissionBoard() {
     <Section title={t('errands.board.title')} icon="route" hint={t('errands.board.hint')}>
       <div className="stack" style={{ gap: 8 }}>
         {m.on ? (
-          <div className="card striped stack" style={{ gap: 6 }}>
+          <Card striped className="stack" style={{ gap: 6 }}>
             <strong>{t('errands.on.title', { name: m.on.name })}</strong>
             <span className="small muted">{t('errands.on.people', { names: m.on.people.join(t('common.list_sep')), steps: m.on.steps })}</span>
             {m.on.skirmish ? null : (
-              <button className="btn primary" onClick={() => run({ cmd: 'mission_fight' })}>
+              <Button variant="primary" onClick={() => run({ cmd: 'mission_fight' })}>
                 {t('errands.on.fight')}
-              </button>
+              </Button>
             )}
-          </div>
+          </Card>
         ) : null}
         {m.board.map((x) => (
           <MissionCard key={x.id} m={x} busy={!!m.on} />
@@ -147,10 +149,10 @@ function MissionCard({ m, busy }: { m: MissionView; busy: boolean }) {
     setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : chosen.length < m.party_max ? [...chosen, id] : chosen);
   const hasRes = Object.values(m.reward).some((n) => (n ?? 0) > 0);
   return (
-    <div className="card stack" style={{ gap: 6 }}>
+    <Card className="stack" style={{ gap: 6 }}>
       <div className="row" style={{ gap: 8 }}>
         <strong className="grow">{m.name}</strong>
-        <span className="chip">{t('errands.board.level', { n: m.level })}</span>
+        <Chip>{t('errands.board.level', { n: m.level })}</Chip>
       </div>
       <span className="small">{m.desc}</span>
       <span className="small muted">{t('errands.board.limits', { party: m.party_max, steps: m.steps })}</span>
@@ -194,6 +196,6 @@ function MissionCard({ m, busy }: { m: MissionView; busy: boolean }) {
       ) : (
         <span className="small faint">{t('errands.board.nobody')}</span>
       )}
-    </div>
+    </Card>
   );
 }

@@ -1,5 +1,5 @@
 // 小牌子（docs/ui-kit.md）：状态牌 Chip、数字角标 Badge、顶栏的圆键 RoundKey。
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react';
 import { cx } from './cx';
 
 export type ChipTone = '' | 'good' | 'warn' | 'bad';
@@ -19,10 +19,10 @@ export function Badge({ tone, children, className }: { tone?: 'ink' | 'hazard'; 
 }
 
 /** 顶栏的圆键：`.pill.round`（暂停、信箱、待办这类）。`on` 是按下去的状态。 */
-export function RoundKey({ on, className, children, ...rest }: { on?: boolean; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export const RoundKey = forwardRef<HTMLButtonElement, { on?: boolean; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>>(function RoundKey({ on, className, children, ...rest }, ref) {
   return (
-    <button className={cx('pill round', on && 'on', className)} {...rest}>
+    <button ref={ref} className={cx('pill round', on && 'on', className)} {...rest}>
       {children}
     </button>
   );
-}
+});

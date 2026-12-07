@@ -31,6 +31,7 @@ import { tn } from '../i18n';
 import { useState } from 'react';
 import { resIcon, resName, resWith } from '../resources';
 import type { BattleReport, SkirmishKit, SkirmishView, SkirmishWare, View } from '../types';
+import { Badge, Button, NavKey } from './kit';
 
 /** 进小地图带几瓶血瓶：默认 `balance.potion_carry`，家里不够就带全部。 */
 export function defaultPotions(view: View, carry: number): number {
@@ -47,15 +48,15 @@ export function PotionPicker({ n, setN }: { n: number; setN: (n: number) => void
   return (
     <div className="row wrap small" style={{ gap: 6, alignItems: 'center' }}>
       <span>{tn('errands.potion.carry', { n, have, potion: <RefChip r={resRef(resWith('potion'))} compact /> })}</span>
-      <button className="btn small" disabled={n <= 0} onClick={() => setN(n - 1)} aria-label={t('errands.potion.less')}>
+      <Button small disabled={n <= 0} onClick={() => setN(n - 1)} aria-label={t('errands.potion.less')}>
         −
-      </button>
-      <button className="btn small" disabled={n >= have} onClick={() => setN(n + 1)} aria-label={t('errands.potion.more')}>
+      </Button>
+      <Button small disabled={n >= have} onClick={() => setN(n + 1)} aria-label={t('errands.potion.more')}>
         +
-      </button>
-      <button className="btn small" disabled={med < cost} onClick={() => run({ cmd: 'brew', n: 1 }, t('errands.potion.brewed'))}>
+      </Button>
+      <Button small disabled={med < cost} onClick={() => run({ cmd: 'brew', n: 1 }, t('errands.potion.brewed'))}>
         {t('errands.potion.brew')}
-      </button>
+      </Button>
       <span className="muted">{tn('errands.potion.brew_cost', { cost, medicine: <RefChip r={resRef(resWith('healing'))} compact /> })}</span>
     </div>
   );
@@ -99,15 +100,15 @@ export function KitPicker({ kit, setKit, potions }: { kit: [string, number][]; s
         return (
           <div key={k.id} className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
             <span className="grow">{tn('errands.kit.line', { item: <RefChip r={resRef(k.id)} compact />, n, have })}</span>
-            <button className="btn small" disabled={n <= 0} onClick={() => set(k.id, n - 1)} aria-label={t('errands.potion.less')}>
+            <Button small disabled={n <= 0} onClick={() => set(k.id, n - 1)} aria-label={t('errands.potion.less')}>
               −
-            </button>
-            <button className="btn small" disabled={n >= have || full} onClick={() => set(k.id, n + 1)} aria-label={t('errands.potion.more')}>
+            </Button>
+            <Button small disabled={n >= have || full} onClick={() => set(k.id, n + 1)} aria-label={t('errands.potion.more')}>
               +
-            </button>
-            <button className="btn small" disabled={!afford} onClick={() => run({ cmd: 'make_kit', item: k.id, n: 1 }, t('errands.kit.made', { name: resName(k.id) }))}>
+            </Button>
+            <Button small disabled={!afford} onClick={() => run({ cmd: 'make_kit', item: k.id, n: 1 }, t('errands.kit.made', { name: resName(k.id) }))}>
               {t('errands.kit.make')}
-            </button>
+            </Button>
             <Cost cost={k.cost} />
           </div>
         );
@@ -132,10 +133,10 @@ export function SkirmishBackLine() {
   const looking = useLookingHome();
   if (!on?.skirmish || !looking) return null;
   return (
-    <button className="btn primary sk-back" onClick={() => setLookingHome(false)}>
+    <Button variant="primary" className="sk-back" onClick={() => setLookingHome(false)}>
       <Icon id="route" size={16} />
       <span className="ellipsis">{t('now.mission_back', { name: on.name })}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -495,9 +496,9 @@ export function SkirmishScreen() {
         ) : null}
         <div className="row" style={{ gap: 8 }}>
           <span className="small grow">{t('errands.sk.auto_on')}</span>
-          <button className="btn small" onClick={() => setAuto(false)}>
+          <Button small onClick={() => setAuto(false)}>
             {t('errands.sk.auto_stop')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -508,9 +509,9 @@ export function SkirmishScreen() {
       <div className="stack" style={{ gap: 8 }}>
         <span className="small">{t('errands.sk.build_aim', { name: plan.name, w: plan.w, h: plan.h })}</span>
         <div className="sk-btns">
-          <button className="btn" onClick={() => setPlacing(null)}>
+          <Button onClick={() => setPlacing(null)}>
             {t('errands.sk.cancel')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -562,9 +563,9 @@ export function SkirmishScreen() {
         <span className="small">{t('errands.kit.aim', { name: resName(aimKit.id), n: aimKit.reach })}</span>
         <span className="small muted">{kitText(aimKit.use, aimKit.reach)}</span>
         <div className="sk-btns">
-          <button className="btn" onClick={() => setAim(null)}>
+          <Button onClick={() => setAim(null)}>
             {t('errands.sk.cancel')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -590,12 +591,12 @@ export function SkirmishScreen() {
       <div className="stack" style={{ gap: 8 }}>
         <span className="small">{t(on.place ? 'errands.sk.leave_q_place' : on.sweep !== undefined ? 'errands.sk.leave_q_sweep' : 'errands.sk.leave_q')}</span>
         <div className="sk-btns">
-          <button className="btn primary" onClick={leave}>
+          <Button variant="primary" onClick={leave}>
             {t('errands.map.leave')}
-          </button>
-          <button className="btn" onClick={() => setSheet(null)}>
+          </Button>
+          <Button onClick={() => setSheet(null)}>
             {t('errands.sk.cancel')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -605,12 +606,12 @@ export function SkirmishScreen() {
       <div className="stack" style={{ gap: 8 }}>
         <span className="small">{t('errands.sk.door', { at: e.label })}</span>
         <div className="sk-btns">
-          <button className="btn primary" onClick={() => go(e.cell)}>
+          <Button variant="primary" onClick={() => go(e.cell)}>
             {t('errands.sk.enter')}
-          </button>
-          <button className="btn" onClick={() => setSel(null)}>
+          </Button>
+          <Button onClick={() => setSel(null)}>
             {t('errands.sk.cancel')}
-          </button>
+          </Button>
         </div>
         <span className="small faint">{t('errands.sk.again')}</span>
       </div>
@@ -622,9 +623,9 @@ export function SkirmishScreen() {
       <div key={(buy ? 'b' : 's') + w.item} className="row small" style={{ gap: 6, alignItems: 'center' }}>
         <span className="grow">{w.name}</span>
         <Cost cost={w.price} />
-        <button className="btn small" disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy })}>
+        <Button small disabled={!w.ok || !g.beside} onClick={() => run({ cmd: 'mission_trade', group: k, item: w.item, buy })}>
           {t(buy ? 'errands.sk.buy' : 'errands.sk.sell')}
-        </button>
+        </Button>
       </div>
     );
     card = (
@@ -639,9 +640,9 @@ export function SkirmishScreen() {
           </>
         ) : null}
         <div className="sk-btns">
-          <button className="btn" onClick={() => setSheet(null)}>
+          <Button onClick={() => setSheet(null)}>
             {t('errands.sk.cancel')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -693,28 +694,28 @@ export function SkirmishScreen() {
                 </button>
               ))}
               {g.approach && !g.beside ? (
-                <button className="btn" onClick={() => go(g.approach!.cell)}>
+                <Button onClick={() => go(g.approach!.cell)}>
                   {t('errands.sk.go_to', { n: g.approach.steps })}
-                </button>
+                </Button>
               ) : null}
             </div>
           ) : null}
           <div className="sk-btns">
             {main ? (
-              <button className="btn danger" disabled={!canAct(main)} onClick={() => act(main)}>
+              <Button variant="danger" disabled={!canAct(main)} onClick={() => act(main)}>
                 {actName(main)}
-              </button>
+              </Button>
             ) : (
               <span className="small faint">{t('errands.map.no_way')}</span>
             )}
             {acts.length > 1 || (g.approach && !g.beside) ? (
-              <button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>
+              <Button aria-expanded={more} onClick={() => setMore(!more)}>
                 {t(more ? 'errands.sk.less' : 'errands.sk.more')}
-              </button>
+              </Button>
             ) : null}
-            <button className="btn" onClick={() => setSel(null)}>
+            <Button onClick={() => setSel(null)}>
               {t('errands.sk.cancel')}
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -763,9 +764,9 @@ export function SkirmishScreen() {
         <span className="small muted">{t('errands.sk.alert', { n: g.alert })}</span>
         <div className="sk-btns">
           {g.acts?.[0] === 'shoot' ? (
-            <button className="btn danger" onClick={() => run({ cmd: 'mission_shoot', group: sel.k })}>
+            <Button variant="danger" onClick={() => run({ cmd: 'mission_shoot', group: sel.k })}>
               {t('errands.sk.shoot')}
-            </button>
+            </Button>
           ) : null}
           {g.approach ? (
             <button className={'btn' + (g.acts?.[0] === 'shoot' ? '' : ' danger')} onClick={() => go(g.approach!.cell)}>
@@ -774,9 +775,9 @@ export function SkirmishScreen() {
           ) : g.acts?.[0] === 'shoot' ? null : (
             <span className="small faint">{t('errands.map.no_way')}</span>
           )}
-          <button className="btn" onClick={() => setSel(null)}>
+          <Button onClick={() => setSel(null)}>
             {t('errands.sk.cancel')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -801,13 +802,13 @@ export function SkirmishScreen() {
         {route && route.stop !== undefined ? <Forecast before={sk} after={forecast(game, on.id + (on.sweep ?? ''), live!, sel.cell)} /> : null}
         <div className="sk-btns">
           {route ? (
-            <button className="btn primary" onClick={() => go(sel.cell)}>
+            <Button variant="primary" onClick={() => go(sel.cell)}>
               {t('errands.sk.go')}
-            </button>
+            </Button>
           ) : null}
-          <button className="btn" onClick={() => setSel(null)}>
+          <Button onClick={() => setSel(null)}>
             {t('errands.sk.cancel')}
-          </button>
+          </Button>
         </div>
         {route ? <span className="small faint">{t('errands.sk.again')}</span> : null}
       </div>
@@ -824,9 +825,9 @@ export function SkirmishScreen() {
                 <div key={l.key} className={'row ' + (l.tone ?? '')} style={{ gap: 6 }}>
                   <span className="grow">{l.text}</span>
                   {rep ? (
-                    <button className="btn small ghost" onClick={() => setOverlay({ kind: 'fight', report: rep, title: l.text })}>
+                    <Button variant="ghost" small onClick={() => setOverlay({ kind: 'fight', report: rep, title: l.text })}>
                       {t('errands.sk.replay')}
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
               );
@@ -837,14 +838,14 @@ export function SkirmishScreen() {
         {entered ? (
           <div className="row wrap" style={{ gap: 8 }}>
             {sk.groups.some((g) => g.alive && g.act) ? (
-              <button className="btn small" onClick={wait}>
+              <Button small onClick={wait}>
                 {t('errands.sk.wait')}
-              </button>
+              </Button>
             ) : null}
             {sk.groups.some((g) => g.alive && g.foe) ? (
-              <button className="btn small sk-auto" onClick={() => setAuto(true)}>
+              <Button small className="sk-auto" onClick={() => setAuto(true)}>
                 {t('errands.map.auto')}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -905,19 +906,21 @@ export function SkirmishScreen() {
           {keys.map((k) => {
             const onKey = k.id === 'map' ? sheet === null : sheet === k.id;
             return (
-              <button
+              <NavKey
                 key={k.id}
-                className={'nav-key ' + (onKey ? 'p9-seal' : 'p9-bone')}
-                aria-selected={onKey}
+                on={onKey}
+                icon={k.icon}
+                name={k.name}
                 disabled={busy || auto}
                 onClick={() => (k.id === 'map' ? nav(null) : nav(k.id))}
-              >
-                <Icon id={k.icon} size={16} />
-                <span className="nav-name">{k.name}</span>
-                {k.id === 'party' ? <span className="nav-bars sk-bars">{sk.party.map((p) => <i key={p.id} className={p.down ? 'bad' : p.hp * 2 < p.max ? 'warn' : 'good'} style={{ width: `${p.max ? Math.round((p.hp * 100) / p.max) : 0}%` }} />)}</span> : null}
-                {k.id === 'bag' && bagN > 0 ? <span className="badge sk-n">{bagN}</span> : null}
-                {k.id === 'party' && down > 0 ? <span className="badge">!</span> : null}
-              </button>
+                extra={k.id === 'party' ? <span className="nav-bars sk-bars">{sk.party.map((p) => <i key={p.id} className={p.down ? 'bad' : p.hp * 2 < p.max ? 'warn' : 'good'} style={{ width: `${p.max ? Math.round((p.hp * 100) / p.max) : 0}%` }} />)}</span> : null}
+                badge={
+                  <>
+                    {k.id === 'bag' && bagN > 0 ? <Badge className="sk-n">{bagN}</Badge> : null}
+                    {k.id === 'party' && down > 0 ? <Badge>!</Badge> : null}
+                  </>
+                }
+              />
             );
           })}
         </nav>
@@ -936,9 +939,9 @@ function FightPage({ o, onClose }: { o: { report: BattleReport; title: string };
         onClose={onClose}
         noCrumbs
         extra={
-          <button className="btn primary small" onClick={onClose}>
+          <Button variant="primary" small onClick={onClose}>
             {t('errands.sk.fight_done')}
-          </button>
+          </Button>
         }
       >
         <BattleReportView report={o.report} />
@@ -1009,9 +1012,9 @@ function MemberRow({ p, after, why, onPick, onOpen }: { p: SkirmishView['party']
         </span>
       </div>
       {onPick ? (
-        <button className="btn small primary" onClick={onPick}>
+        <Button variant="primary" small onClick={onPick}>
           {t('errands.sk.use_on')}
-        </button>
+        </Button>
       ) : null}
       {onOpen ? <Icon id="chevron-right" size={16} /> : null}
     </Tag>
@@ -1023,9 +1026,9 @@ function PartySheet({ sk, onClose, onOpen }: { sk: SkirmishView; onClose: () => 
     <div className="stack" style={{ gap: 6 }}>
       <div className="row" style={{ gap: 8 }}>
         <strong className="grow">{t('errands.sk.nav.party')}</strong>
-        <button className="btn small" onClick={onClose}>
+        <Button small onClick={onClose}>
           {t('errands.map.close')}
-        </button>
+        </Button>
       </div>
       {sk.party.map((p) => (
         <MemberRow key={p.id} p={p} onOpen={() => onOpen(p.id)} />
@@ -1075,9 +1078,9 @@ function BagSheet({ sk, item, setItem, onClose, onAim }: { sk: SkirmishView; ite
       <div className="row" style={{ gap: 8 }}>
         <strong>{t('errands.sk.nav.bag')}</strong>
         <span className="small muted grow">{t('errands.sk.bag_cap', { n: items.length, cap: slots })}</span>
-        <button className="btn small" onClick={onClose}>
+        <Button small onClick={onClose}>
           {t('errands.map.close')}
-        </button>
+        </Button>
       </div>
       <div className="sk-itemlist stack" role="list" aria-label={t('errands.item.bar')} style={{ gap: 4 }}>
         {items.map((x, k) => (
@@ -1153,9 +1156,9 @@ function EndCard({ e, onClose }: { e: Ended; onClose: () => void }) {
           </div>
         ) : null}
         <span className="small">{t(e.sweep ? 'errands.sk.end_squad' : 'errands.sk.end_mail')}</span>
-        <button className="btn primary" onClick={onClose}>
+        <Button variant="primary" onClick={onClose}>
           {t('errands.sk.end_ok')}
-        </button>
+        </Button>
       </div>
     </div>
   );

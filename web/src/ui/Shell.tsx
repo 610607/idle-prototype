@@ -26,6 +26,7 @@ import { loopRoute, sortieLine, sortieTarget, startPlan } from './Plan';
 import type { NavItem } from './App';
 import { SkirmishBackLine } from './Skirmish';
 import { MailKey, PauseKey } from './Errands';
+import { Chip, MoreKey, NavKey, PrimaryKey, RoundKey } from './kit';
 
 export type NavId = 'map' | WorkTab;
 
@@ -108,13 +109,13 @@ export function Pills() {
       <MailKey />
       <span className="tools-slot" ref={setToolsSlot} />
       <DebugKey round />
-      <button ref={menuKey} className="pill round" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={t('shell.menu')} title={t('shell.menu')}>
+      <RoundKey ref={menuKey} onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label={t('shell.menu')} title={t('shell.menu')}>
         <span className="dots" aria-hidden>
           <i />
           <i />
           <i />
         </span>
-      </button>
+      </RoundKey>
       {menu ? (
         <>
           <div ref={menuPop} className="menu-pop more-menu" data-layer="popover">
@@ -133,7 +134,7 @@ export function Pills() {
                 {view.pace ? fmtElapsed(now - view.started_at) : fmtClock(now)}
               </span>
             </div>
-            {game.offset ? <span className="chip warn">{t('app.fast_forward', { h: Math.round(game.offset / 3600) })}</span> : null}
+            {game.offset ? <Chip tone="warn">{t('app.fast_forward', { h: Math.round(game.offset / 3600) })}</Chip> : null}
             {view.pace ? <LogLine /> : null}
             {/* 本轮信息、记录、存档与调试（docs/design-v2-ui.md 十四：从总部挪来） */}
             {view.phase === 'active' && shows(view, 'collapse') ? <CycleBlock /> : null}
@@ -370,7 +371,7 @@ function IdlePill() {
                             <Said text={d.desc} segs={d.desc_segs} />
                           </span>
                         </span>
-                        <span className="chip tiny">{RARITY[d.rarity] ?? ''}</span>
+                        <Chip tiny>{RARITY[d.rarity] ?? ''}</Chip>
                       </button>
                     ))}
                   </div>
@@ -831,9 +832,9 @@ function TodoPill() {
   const red = todos.some((x) => x.level === 'red');
   return (
     <>
-      <button
+      <RoundKey
         ref={key}
-        className={'pill round todo-pill' + (red ? ' red' : '')}
+        className={'todo-pill' + (red ? ' red' : '')}
         onClick={() => setTodoPop({ open: !pop.open })}
         aria-expanded={open}
         aria-label={t('shell.todo.list', { n: todos.length })}
@@ -841,7 +842,7 @@ function TodoPill() {
       >
         <Icon id="warn" size={16} />
         <span className="num">{todos.length}</span>
-      </button>
+      </RoundKey>
       {open ? (
         <div ref={box} className="menu-pop todo-pop" data-layer="popover">
           {todos.map((x) => (
@@ -1052,9 +1053,9 @@ function GoalKey() {
   const label = t('shell.task.open');
   return (
     <>
-      <button
+      <RoundKey
         ref={key}
-        className={'pill round goal-ring' + (unseen ? ' news' : '')}
+        className={'goal-ring' + (unseen ? ' news' : '')}
         onClick={() => {
           setOpen(!open);
           setNews({ flash: false, unseen: false });
@@ -1076,7 +1077,7 @@ function GoalKey() {
         ) : (
           <Icon id="report" size={16} />
         )}
-      </button>
+      </RoundKey>
       {/* 目标收在环里以后也留一行短字（12-06 试玩：收起后找不回来）；打输过就先写出路。点它和点环一样。
           新目标正在顶栏下面整段亮着时不重复。 */}
       {goal && !flash ? (
@@ -1201,9 +1202,9 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     ) : null;
     tone = dry.ok ? 'good' : 'warn';
     button = (
-      <button className="bar-go" data-primary disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
+      <PrimaryKey disabled={!dry.ok} onClick={() => run({ cmd: 'claim', tile: tile.i }, t('tile.claim.done')) && !view.facilities && selectTile(null)}>
         {t('shell.bar.claim_go')}
-      </button>
+      </PrimaryKey>
     );
   } else if (sweep && squad && !squad.running) {
     // 这一格写了小地图（#288）：主操作是派一支在家的小队进去逐个击破。
@@ -1213,12 +1214,12 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     sub = view.missions?.on ? t('shell.bar.sweep_busy') : sweep.revisit ? t('tile.place.hint', { place: sweep.name, n: sweep.groups }) : t('tile.sweep.hint', { n: sweep.groups });
     tone = view.missions?.on ? 'warn' : 'good';
     button = (
-      <button className="bar-go" data-primary disabled={!!view.missions?.on} onClick={() => {
+      <PrimaryKey disabled={!!view.missions?.on} onClick={() => {
           const potions = defaultPotions(view, game.balance.potion_carry);
           run({ cmd: 'sweep', squad: squad.id, tile: tile.i, potions, kit: defaultKit(view, game.content.kits, game.balance.bag_slots, potions) });
         }}>
         {t('shell.bar.sweep_go')}
-      </button>
+      </PrimaryKey>
     );
   } else if (target && squad && preview) {
     const line = sortieLine(preview, view);
@@ -1235,17 +1236,15 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
     tone = line.tone === 'good' && !out ? 'good' : 'warn';
     button = (
       <>
-        <button className="bar-go alt" onClick={() => startPlan(setPlan, squad, tile.i)}>
+        <PrimaryKey alt onClick={() => startPlan(setPlan, squad, tile.i)}>
           {t('plan.start')}
-        </button>
-        <button
-          className="bar-go"
-          data-primary
+        </PrimaryKey>
+        <PrimaryKey
           disabled={!preview.ok}
           onClick={() => run({ cmd: 'sortie', squad: squad.id, anchors: [tile.i], repeat: false }, out ? t('plan.done_queued', { squad: squad.ref.name }) : t('plan.done_once', { squad: squad.ref.name }))}
         >
           {t('shell.bar.go')}
-        </button>
+        </PrimaryKey>
       </>
     );
   } else if (tile.owned && tile.terrain === 'city' && view.facilities) {
@@ -1260,9 +1259,9 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
       : tn('shell.bar.building', titleParts);
     sub = name ? <BuildingPass tile={tile.i} /> : <TileTagsBrief tile={tile.i} />;
     button = (
-      <button className="bar-go" data-primary onClick={onMore}>
+      <PrimaryKey onClick={onMore}>
         {t('shell.bar.open')}
-      </button>
+      </PrimaryKey>
     );
   } else {
     text = tn('shell.bar.tile', { tile: tLink });
@@ -1277,9 +1276,9 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   if (more) {
     // The panel is open: the red key is the panel's main action, or nothing (the panel has none).
     button = primary ? (
-      <button className="bar-go" data-primary disabled={primary.disabled} onClick={primary.run}>
+      <PrimaryKey disabled={primary.disabled} onClick={primary.run}>
         {primary.label}
-      </button>
+      </PrimaryKey>
     ) : null;
     if (primary?.disabled && primary.why) {
       sub = <ActionRefusal why={primary.why} shortfall={primary.shortfall} />;
@@ -1288,9 +1287,7 @@ function ActionBar({ onMore, more }: { onMore: () => void; more: boolean }) {
   }
   return (
     <div className={'actionbar ' + tone + (tileAction ? ' tile-actionbar' : '')}>
-      <button className={'bar-plus' + (more ? ' on' : '')} onClick={onMore} aria-expanded={more} aria-label={t('shell.bar.more')} title={t('shell.bar.more')}>
-        <Icon id={more ? 'close' : 'plus'} size={16} />
-      </button>
+      <MoreKey open={more} label={t('shell.bar.more')} onClick={onMore} />
       <div className="bar-text">
         <div className="bar-main">
           <span className="bar-title">{text}</span>
@@ -1370,10 +1367,13 @@ function NavKeys({ items, current, onGo, badge, bars }: { items: NavItem[]; curr
       ) : null}
       <nav className="navkeys" aria-label={t('shell.nav')} data-lane="c">
         {items.map((x) => (
-          <button
+          <NavKey
             key={x.id}
-            className={'nav-key ' + (x.tabs.includes(current) ? 'p9-seal' : 'p9-bone')}
-            aria-selected={x.tabs.includes(current)}
+            on={x.tabs.includes(current)}
+            icon={x.icon}
+            name={x.name}
+            extra={x.id === 'squads' ? bars : null}
+            badge={badge(x.id)}
             onPointerDown={() => down(x.id)}
             onPointerUp={up}
             onPointerLeave={up}
@@ -1387,12 +1387,7 @@ function NavKeys({ items, current, onGo, badge, bars }: { items: NavItem[]; curr
               setPeek(null);
               onGo(x.id);
             }}
-          >
-            <Icon id={x.icon} size={16} />
-            <span className="nav-name">{x.name}</span>
-            {x.id === 'squads' ? bars : null}
-            {badge(x.id)}
-          </button>
+          />
         ))}
       </nav>
     </>

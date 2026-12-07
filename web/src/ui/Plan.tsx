@@ -6,7 +6,7 @@ import { adjacent } from '../board';
 import type { RouteStep, SortiePreview, SquadView, Tag, View } from '../types';
 import { fmtIn, LapsLine, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx } from './common';
 import { DiagnosisLine, ReactionChip, RefChip, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
-import { Button, Chip } from './kit';
+import { Button, Chip, PrimaryKey } from './kit';
 
 export interface Plan {
   squad: number;
@@ -179,12 +179,12 @@ export function PlanBar() {
         {out ? <div className="small warn">{tn('plan.busy', { squad: <RefChip r={squad.ref ?? squadRef(view, squad.id)} /> })}</div> : null}
       </div>
       <div className="plan-acts">
-        <button className="bar-go" data-primary disabled={!once?.ok} onClick={goOnce}>
+        <PrimaryKey disabled={!once?.ok} onClick={goOnce}>
           {t('plan.go_once')}
-        </button>
-        <button className="bar-go alt" disabled={!lp?.ok || !p.anchors.length} onClick={goLoop} title={pv?.loopBlocked ?? undefined}>
+        </PrimaryKey>
+        <PrimaryKey alt disabled={!lp?.ok || !p.anchors.length} onClick={goLoop} title={pv?.loopBlocked ?? undefined}>
           {t('plan.go_loop')}
-        </button>
+        </PrimaryKey>
         {own.length && !same ? (
           <Button small onClick={() => setPlan({ ...p, anchors: own })}>
             {t('plan.resume')}
