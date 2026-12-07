@@ -29,7 +29,11 @@ export function Tabs<K extends string>({
     <div className={cx('work-tabs', className)} role="tablist" hidden={hidden}>
       {items.map((x) => (
         <button key={x.id} className="tab" role="tab" aria-selected={current === x.id} onClick={() => onPick(x.id)}>
-          {x.icon ? <Icon id={x.icon} size={16} /> : null}
+          {x.icon ? (
+            <>
+              <Icon id={x.icon} />{' '}
+            </>
+          ) : null}
           {x.name}
           {x.badge}
         </button>
@@ -52,7 +56,7 @@ export function Segmented<K extends string>({
   label?: string;
 }) {
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div className="seg" role={label ? 'group' : undefined} aria-label={label}>
       {items.map((x) => (
         <button key={x.id} aria-pressed={current === x.id} title={x.title} onClick={() => onPick(x.id)}>
           {x.name}

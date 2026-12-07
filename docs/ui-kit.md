@@ -60,8 +60,10 @@
 ## 换用顺序
 
 0. 部件、预览页、本文档（只加不改）。
-1. 按钮换成 `Button`，先换不在别的分支里改着的文件。
-2. 页签、分段、列表行、卡片。
+1. 按钮换成 `Button`，先换不在别的分支里改着的文件（#403 已换 55 个）。
+2. 页签、分段、列表行、卡片、状态牌、空状态（同一批文件里能直接换的已换）。
 3. 底栏：`ActionBar`、`PrimaryKey`、`MoreKey`、`NavBar`；顶栏圆键。
 4. 小地图分支和正在改的页面（`Skirmish.tsx`、`Sheets.tsx`、`App.tsx`、`Term.tsx`、`common.tsx`）合进 `main` 后再换；`Section`、`Page`、`Bar` 同时搬进 `kit/`。
 5. 换完一类就加棘轮：页面里散写的这类类名只许变少。
+
+换的时候先在换前跑一次 `node audit/same_dom.mjs dump <换前文件>`（在 `web/`，约 4 分钟），换完再 dump 一次，`node audit/same_dom.mjs diff <换前> <换后>` 要全部相同。偶尔有一张头像没出完造成的不同，单跑那个场景（`--scenes <场景>`）再比一次。

@@ -47,6 +47,6 @@ export function ListButton({ selected, small, className, children, ...rest }: Ro
 }
 
 /** 空状态：`.empty`（“还没有……”一行灰字）。 */
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
+export function Empty({ small, children }: { small?: boolean; children: ReactNode }) {
+  return <div className={cx('empty', small && 'small')}>{children}</div>;
 }

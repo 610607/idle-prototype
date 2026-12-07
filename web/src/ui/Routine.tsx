@@ -4,6 +4,7 @@ import type { Glossary, Ref, RoutineEntry, RoutineMark, RoutineSide, RoutineSour
 import { Section, TagChip, useCtx } from './common';
 import { cardRef, opRef, ReactionChip, RefChip, Said, squadRef, unitRef, useGlossary } from './Term';
 import { reactionRows } from './Floats';
+import { Card, Empty } from './kit';
 
 export function useRoutine(): RoutineView | null {
   const { game, view } = useCtx();
@@ -20,7 +21,7 @@ export function RoutinePanel() {
         {t('research.routine.note')}
       </div>
       <div className="stack" style={{ gap: 8 }}>
-        {r.formed.length === 0 ? <div className="empty small">{t('research.routine.none')}</div> : null}
+        {r.formed.length === 0 ? <Empty small>{t('research.routine.none')}</Empty> : null}
         {r.formed.map((e) => (
           <Entry key={e.id} e={e} formed />
         ))}
@@ -86,7 +87,7 @@ function Entry({ e: engine, formed }: { e: RoutineEntry; formed?: boolean }) {
   const e = row?.known && !engine.seen ? { ...engine, seen: true, name: row.name, text: row.effects.join(t('term.sep')) } : engine;
   const sides = [e.a, e.b].filter((s) => s.givers.length || s.foes.length);
   return (
-    <div className={'card flat' + (formed ? '' : ' unseen')} style={{ minWidth: 0 }}>
+    <Card flat unseen={!formed} style={{ minWidth: 0 }}>
       <div className="row wrap" style={{ gap: 4 }}>
         <TagChip r={e.a.tag.ref} tag={e.a.tag.id} />
         <span className="faint">+</span>
@@ -124,7 +125,7 @@ function Entry({ e: engine, formed }: { e: RoutineEntry; formed?: boolean }) {
           })}
         </div>
       ) : null}
-    </div>
+    </Card>
   );
 }
 

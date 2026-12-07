@@ -5,7 +5,7 @@ import type { BattleReport as Report, Diagnosis, LogEntry, SnapUnit } from '../t
 import { HpShieldBar, OUTCOME_NAMES, Page, TagChip, useCtx } from './common';
 import { cardRef, DiagnosisLine, heldTags, ReactionChip, RefChip, Said, shieldLike, stateTags, unitRef, useGlossary } from './Term';
 import { reactionRows } from './Floats';
-import { Button } from './kit';
+import { Button, Segmented } from './kit';
 
 export function ReportSheet({
   title,
@@ -143,13 +143,7 @@ export function BattleReport({ report, at }: { report: Report; at?: number }) {
           >
             {t('report.player.end')}
           </button>
-          <div className="seg">
-            {[1, 2, 4].map((s) => (
-              <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
-                {s}×
-              </button>
-            ))}
-          </div>
+          <Segmented items={[1, 2, 4].map((s) => ({ id: String(s), name: <>{s}×</> }))} current={String(speed)} onPick={(s) => setSpeed(Number(s))} />
           <label className="switch small">
             <input type="checkbox" checked={formulas} onChange={(e) => setFormulas(e.target.checked)} />
             {t('report.player.formulas')}

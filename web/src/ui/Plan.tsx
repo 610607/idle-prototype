@@ -6,7 +6,7 @@ import { adjacent } from '../board';
 import type { RouteStep, SortiePreview, SquadView, Tag, View } from '../types';
 import { fmtIn, LapsLine, OUTCOME_NAMES, shows, SQUAD_HEX, useCtx } from './common';
 import { DiagnosisLine, ReactionChip, RefChip, Said, squadRef, TagChip, Term, TileLink, useGlossary } from './Term';
-import { Button } from './kit';
+import { Button, Chip } from './kit';
 
 export interface Plan {
   squad: number;
@@ -296,7 +296,7 @@ function RouteStrip({ focus }: { focus: SortiePreview | null }) {
               ))}
               {s?.boosted && !st.gifts.length ? (
                 <Term id="at.pass" plain>
-                  <span className="chip plan-boost">{t('plan.strip.boost')}</span>
+                  <Chip className="plan-boost">{t('plan.strip.boost')}</Chip>
                 </Term>
               ) : null}
               {st.gifts.map((x) => (
