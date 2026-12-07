@@ -162,6 +162,9 @@ pub struct Tile {
     /// 这一格的小地图（`skirmish.json`，#288）：小队能进去逐个击破（`Command::Sweep`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skirmish: Option<String>,
+    /// 能反复进的地点（`maps.json` 的 `revisit`）：进出不限次数，打赢不变成能占的地。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub revisit: bool,
     /// Result of the last surge here (for the self-sufficiency check).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_surge: Option<bool>,

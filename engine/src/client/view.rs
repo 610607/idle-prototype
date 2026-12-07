@@ -2258,6 +2258,8 @@ pub struct MissionOnView {
     /// 任务的小地图（#288，任务写了小地图时）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skirmish: Option<SkirmishView>,
+    /// 在一个能反复进的地点里（据点、小镇、地下城，`Tile::revisit`）：撤出叫“离开”。
+    pub place: bool,
     /// 这一趟是小队进家地图上的这一格清剿（`Command::Sweep`），不是任务板上的任务：`id` 空着，
     /// 打完人直接回小队，不进信箱。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2271,6 +2273,10 @@ pub struct SweepView {
     pub label: String,
     /// 几组敌人（小地图上的）。
     pub groups: usize,
+    /// 小地图的地名。
+    pub name: String,
+    /// 能反复进的地点（据点、小镇、地下城）：打赢了这一格也不变成能占的地。
+    pub revisit: bool,
 }
 
 /// 任务的小地图：格子、小队站在哪、还在的敌人组、能走向哪、队员的伤。
@@ -2639,9 +2645,16 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
             return None;
         };
         e.squad?;
+        let t = state.cycle.tile(tile);
+        let place = t.revisit;
+        let name = match sk.def() {
+            Some(m) if place => m.name.clone(),
+            _ => t!("sweep.name", tile = board::mention(tile)),
+        };
         Some(MissionOnView {
             id: String::new(),
-            name: t!("sweep.name", tile = board::mention(tile)),
+            name,
+            place,
             steps: e.steps,
             people: sk
                 .party
@@ -2660,6 +2673,7 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
         MissionOnView {
             id: m.id.clone(),
             name: m.name.clone(),
+            place: false,
             steps: e.steps,
             people: ops
                 .iter()
@@ -2676,10 +2690,19 @@ fn missions_view(state: &GameState, board: bool, dispatch: bool) -> MissionsView
         sweeps: crate::mech::missions::sweepable(state)
             .into_iter()
             .filter(|_| dispatch)
-            .map(|(tile, groups)| SweepView {
-                tile,
-                label: board::label(tile),
-                groups,
+            .map(|(tile, groups)| {
+                let t = state.cycle.tile(tile);
+                SweepView {
+                    tile,
+                    label: board::label(tile),
+                    groups,
+                    name: t
+                        .skirmish
+                        .as_deref()
+                        .and_then(|x| crate::data::content().skirmish(x))
+                        .map_or_else(String::new, |m| m.name.clone()),
+                    revisit: t.revisit,
+                }
             })
             .collect(),
         board: crate::mech::missions::board(state)

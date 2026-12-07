@@ -1923,7 +1923,17 @@ fn board_text(e: &mut Engine, since: i64, opts: &Options) -> String {
         line(&mut o, t!("cli.board.mission", what = mission_text(m)));
     }
     for x in &v.missions.sweeps {
-        line(&mut o, t!("cli.board.sweep", tile = x.label, n = x.groups));
+        let text = if x.revisit {
+            t!(
+                "cli.board.place",
+                name = x.name,
+                tile = x.label,
+                n = x.groups
+            )
+        } else {
+            t!("cli.board.sweep", tile = x.label, n = x.groups)
+        };
+        line(&mut o, text);
     }
     if let Some(h) = &v.hint {
         line(&mut o, t!("cli.board.hint", text = h.text));
@@ -4898,12 +4908,20 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if let Some(skv) = on.skirmish.as_ref() {
             heal_item(&mut m, skv);
         }
+        let foes =
+            crate::mech::missions::skirmish(&e.state).is_some_and(|sk| sk.alive.iter().any(|a| *a));
+        if foes {
+            m.push(Item {
+                label: t!("cli.menu.sweep_fight", tile = on.name),
+                cmd: Command::MissionFight,
+            });
+        }
         m.push(Item {
-            label: t!("cli.menu.sweep_fight", tile = on.name),
-            cmd: Command::MissionFight,
-        });
-        m.push(Item {
-            label: t!("cli.menu.sweep_leave", tile = on.name),
+            label: if on.place {
+                t!("cli.menu.place_leave", tile = on.name)
+            } else {
+                t!("cli.menu.sweep_leave", tile = on.name)
+            },
             cmd: Command::MissionLeave,
         });
     } else if let Some(on) = &v.missions.on {
@@ -4956,7 +4974,7 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if small_maps {
             for k in &crate::data::content().kits {
                 let r = Res::get(&k.id);
-                if !e.state.cycle.resources.covers(&k.cost) {
+                if !crate::mech::ledger::covers(&e.state.cycle, &k.cost) {
                     continue;
                 }
                 m.push(Item {
@@ -4998,13 +5016,24 @@ pub fn menu(e: &mut Engine, opts: &Options) -> Vec<Item> {
         if let Some(sq) = ready {
             for x in &v.missions.sweeps {
                 m.push(Item {
-                    label: t!(
-                        "cli.menu.sweep",
-                        tile = x.label,
-                        n = x.groups,
-                        squad = sq.id,
-                        potions = carry
-                    ),
+                    label: if x.revisit {
+                        t!(
+                            "cli.menu.place",
+                            name = x.name,
+                            tile = x.label,
+                            n = x.groups,
+                            squad = sq.id,
+                            potions = carry
+                        )
+                    } else {
+                        t!(
+                            "cli.menu.sweep",
+                            tile = x.label,
+                            n = x.groups,
+                            squad = sq.id,
+                            potions = carry
+                        )
+                    },
                     cmd: Command::Sweep {
                         squad: sq.id,
                         tile: x.tile,

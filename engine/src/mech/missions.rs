@@ -150,7 +150,8 @@ pub fn start(
     Ok(())
 }
 
-/// 家地图上现在能进去清剿的格子和它们小地图上的组数：写了小地图、看得见、还没占、没打掉过。
+/// 家地图上现在能进去清剿的格子和它们小地图上的组数：写了小地图、看得见、还没占、没打掉过；
+/// 能反复进的地点（`Tile::revisit`）只要看得见。
 pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
     if !state.cycle.is_home() {
         return vec![];
@@ -159,7 +160,8 @@ pub fn sweepable(state: &GameState) -> Vec<(u16, usize)> {
         .filter_map(|i| {
             let t = state.cycle.tile_opt(i)?;
             let map = content().skirmish(t.skirmish.as_deref()?)?;
-            let open = t.revealed() && !state.cycle.is_owned(i) && !state.cycle.is_claimable(i);
+            let open = t.revealed()
+                && (t.revisit || (!state.cycle.is_owned(i) && !state.cycle.is_claimable(i)));
             open.then_some((i, map.groups.len()))
         })
         .collect()
@@ -182,7 +184,8 @@ pub fn sweep(
     let Some(map) = t.skirmish.as_deref().and_then(|x| content().skirmish(x)) else {
         return Err(t!("err.sweep_tile"));
     };
-    if !t.revealed() || state.cycle.is_owned(tile) || state.cycle.is_claimable(tile) {
+    let shut = !t.revisit && (state.cycle.is_owned(tile) || state.cycle.is_claimable(tile));
+    if !t.revealed() || shut {
         return Err(t!("err.sweep_tile"));
     }
     if (potions as i64) > crate::mech::ledger::read(&state.cycle, potion()) {
@@ -634,7 +637,7 @@ fn conclude(state: &mut GameState, won: bool) -> ActResult {
 }
 
 /// 小队清剿家地图上一格的那一趟结束（[`sweep`]）：打掉了所有组，这一格镇守度满（能占）、看得见、
-/// 记一次赢过；伤记回小队。
+/// 记一次赢过；伤记回小队。能反复进的地点（`Tile::revisit`）打赢了这一格也不变。
 fn swept(state: &mut GameState, won: bool) -> ActResult {
     let Some(sk) = state.cycle.errand.as_mut().and_then(|e| e.skirmish.take()) else {
         return Err(t!("err.skirmish_none"));
@@ -645,7 +648,8 @@ fn swept(state: &mut GameState, won: bool) -> ActResult {
     if left != Resources::default() {
         crate::mech::ledger::credit(state, &left);
     }
-    if let (true, Site::Tile(tile)) = (won, sk.site) {
+    let again = matches!(sk.site, Site::Tile(t) if state.cycle.tile(t).revisit);
+    if let (true, false, Site::Tile(tile)) = (won, again, sk.site) {
         let max = crate::data::balance().warden_max;
         let t = state.cycle.tile_mut(tile);
         t.warden = max;

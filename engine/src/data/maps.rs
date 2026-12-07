@@ -128,6 +128,10 @@ pub struct MapTileDef {
     /// 能占（`Command::Sweep`）。写了就不用写 `waves`：大地图车轮战打的就是它的全部组。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skirmish: Option<String>,
+    /// 能反复进的地点（最小环的据点、小镇、地下城）：小地图不限次数进出，打赢了这一格也不变成
+    /// 能占的地，进出都不改这一格。只和 `skirmish` 一起写；总部格写了也能进。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub revisit: bool,
     /// A `script` entry of the map: until it fires the tile is barrier (and hidden); when it
     /// fires the tile is laid down as written here and shown. A chapter's part of the map.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -44,6 +44,7 @@ fn row_map(waves: &[Vec<String>]) -> SkirmishDef {
     let w = waves.len() + 1;
     SkirmishDef {
         id: "row".into(),
+        name: String::new(),
         rows: vec![format!("E{}", ".".repeat(w - 1)), ".".repeat(w)],
         groups: waves
             .iter()
@@ -113,6 +114,7 @@ fn the_gauntlet_is_the_big_map_fight_and_meeting_everyone_at_the_door() {
 fn walled() -> SkirmishDef {
     SkirmishDef {
         id: "walled".into(),
+        name: String::new(),
         rows: vec![
             ".....#...".into(),
             ".....#...".into(),
@@ -442,6 +444,7 @@ fn moving_map(foes: &[Vec<String>]) -> SkirmishDef {
     use idle_engine::data::skirmish::Act;
     let mut m = SkirmishDef {
         id: "moving".into(),
+        name: String::new(),
         rows: vec![
             "...........".into(),
             "...........".into(),
@@ -578,6 +581,7 @@ fn terrain_puts_start_tags_on_who_stands_there() {
     use idle_engine::data::content;
     let m = SkirmishDef {
         id: "ground".into(),
+        name: String::new(),
         rows: vec!["E~~^%.".into()],
         groups: vec![],
     };
@@ -643,6 +647,7 @@ fn a_predator_seeks_the_other_faction_and_they_fight_it_out() {
             };
         let m = SkirmishDef {
             id: "brawl".into(),
+            name: String::new(),
             rows: vec![
                 "E.........".into(),
                 "..........".into(),
@@ -729,6 +734,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     // 趋光（慢）：隔一回合走一格，走到亮处停下。
     let m = SkirmishDef {
         id: "light".into(),
+        name: String::new(),
         rows: rows.clone(),
         groups: vec![grp([9, 5], Act::Lightseek, 0, vec![Mod::Slow], None)],
     };
@@ -754,6 +760,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     // 怕光追猎（快）：小队站在灯下，它追过来但不进亮格；一回合走两格。
     let m = SkirmishDef {
         id: "fear".into(),
+        name: String::new(),
         rows: rows.clone(),
         groups: vec![grp(
             [10, 4],
@@ -781,6 +788,7 @@ fn light_swarm_and_speed_change_how_groups_walk() {
     // 群聚：同一家的两组走到一起，打其中一组，另一组一起上（警戒范围外也算）。
     let m = SkirmishDef {
         id: "swarm".into(),
+        name: String::new(),
         rows: rows.clone(),
         groups: vec![
             grp([6, 4], Act::Swarm, 4, vec![], Some(Faction::Nest)),

@@ -230,6 +230,9 @@ fn is_guard(a: &Act) -> bool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SkirmishDef {
     pub id: String,
+    /// 地名（`locales/<语言>/content.json` 的 `area.<id>.name`，载入时填）。
+    #[serde(skip)]
+    pub name: String,
     /// 一行一个字符串，从上到下。
     pub rows: Vec<String>,
     pub groups: Vec<GroupDef>,

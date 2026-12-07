@@ -1,0 +1,4 @@
+{
+  "_doc": "Minimal loop step 1 (12-07, direction C): the world map holds only three places — the stronghold (HQ), a town and a dungeon. Each opens its small map and can be entered again and again.",
+  "map": "world"
+}

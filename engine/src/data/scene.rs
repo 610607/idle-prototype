@@ -463,6 +463,7 @@ const FILES: &[(&str, &str)] = &[
         "workshop_stock",
         include_str!("../../scenes/workshop_stock.json"),
     ),
+    ("world_start", include_str!("../../scenes/world_start.json")),
 ];
 
 /// 内置场景的名字，按名字排。

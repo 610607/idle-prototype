@@ -940,17 +940,18 @@ function SweepRow({ t }: { t: TileView }) {
   const first = sw ? ready[0] : undefined;
   const [potions, setPotions] = usePotions();
   const [kit, setKit] = useKit(potions);
-  usePrimary(first ? { label: tr('tile.sweep.go', { name: first.ref.name }), run: () => run({ cmd: 'sweep', squad: first.id, tile: t.i, potions, kit }), disabled: busy } : null, PRIMARY.sweep);
+  const go = (name: string) => (sw?.revisit ? tr('tile.place.go', { name, place: sw.name }) : tr('tile.sweep.go', { name }));
+  usePrimary(first ? { label: go(first.ref.name), run: () => run({ cmd: 'sweep', squad: first.id, tile: t.i, potions, kit }), disabled: busy } : null, PRIMARY.sweep);
   if (!sw) return null;
   return (
     <div className="stack" style={{ gap: 6, marginBottom: 8 }}>
-      <span className="small">{tr('tile.sweep.hint', { n: sw.groups })}</span>
+      <span className="small">{sw.revisit ? tr('tile.place.hint', { place: sw.name, n: sw.groups }) : tr('tile.sweep.hint', { n: sw.groups })}</span>
       <PotionPicker n={potions} setN={setPotions} />
       <KitPicker kit={kit} setKit={setKit} potions={potions} />
       <div className="row wrap" style={{ gap: 6 }}>
         {ready.map((s) => (
           <button key={s.id} className="btn primary" disabled={busy} onClick={() => run({ cmd: 'sweep', squad: s.id, tile: t.i, potions, kit })}>
-            <Icon id="route" size={14} /> {tr('tile.sweep.go', { name: s.ref.name })}
+            <Icon id="route" size={14} /> {go(s.ref.name)}
           </button>
         ))}
         {ready.length ? null : <span className="small faint">{tr('tile.sweep.nobody')}</span>}

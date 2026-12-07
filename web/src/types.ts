@@ -1612,9 +1612,11 @@ export type Command =
 export interface MissionsView {
   board: MissionView[];
   /** `sweep`：这一趟是小队进家地图上这一格清剿（不是任务板上的任务，打完人直接回小队）。 */
-  on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number };
+  /** `place`：在一个能反复进的地点里（据点、小镇、地下城），撤出叫“离开”。 */
+  on?: { id: string; name: string; steps: number; people: string[]; skirmish?: SkirmishView; sweep?: number; place?: boolean };
   /** 家地图上现在能进去清剿的格子（写了小地图、看得见、还没占）。 */
-  sweeps?: { tile: number; label: string; groups: number }[];
+  /** `revisit`：能反复进的地点（据点、小镇、地下城），`name` 是它小地图的地名。 */
+  sweeps?: { tile: number; label: string; groups: number; name: string; revisit: boolean }[];
   /** 做成过的任务 id。 */
   done?: string[];
 }

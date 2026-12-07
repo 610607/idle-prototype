@@ -2987,6 +2987,9 @@ fn localize(c: &mut Content) {
     for m in &mut c.maps {
         m.name = text("map", &m.id, "name");
     }
+    for m in &mut c.skirmishes {
+        m.name = text("area", &m.id, "name");
+    }
     for m in &mut c.missions {
         m.name = text("mission", &m.id, "name");
         m.desc = text("mission", &m.id, "desc");

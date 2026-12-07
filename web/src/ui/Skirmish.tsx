@@ -505,7 +505,7 @@ export function SkirmishScreen() {
   } else if (sheet === 'leave') {
     card = (
       <div className="stack" style={{ gap: 8 }}>
-        <span className="small">{t(on.sweep !== undefined ? 'errands.sk.leave_q_sweep' : 'errands.sk.leave_q')}</span>
+        <span className="small">{t(on.place ? 'errands.sk.leave_q_place' : on.sweep !== undefined ? 'errands.sk.leave_q_sweep' : 'errands.sk.leave_q')}</span>
         <div className="sk-btns">
           <button className="btn primary" onClick={leave}>
             {t('errands.map.leave')}
