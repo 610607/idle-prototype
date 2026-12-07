@@ -1,7 +1,0 @@
-golden greedy ok (24 h)
-golden explorer ok (24 h)
-golden builder ok (24 h)
-golden turtle ok (24 h)
-golden scholar ok (24 h)
-golden tactician ok (24 h)
-golden tutorial ok (14 h)

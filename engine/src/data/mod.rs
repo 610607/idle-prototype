@@ -27,7 +27,7 @@ pub use stat::{Stat, StatRole};
 
 pub use board::board;
 
-use sentence::{Check, Sentence, When, Who};
+use sentence::{Check, Sentence, When};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
@@ -533,11 +533,6 @@ impl SkillDef {
 
     pub fn passive(&self) -> bool {
         self.rule.when != When::Ordered
-    }
-
-    /// Picks its target on its own side.
-    pub fn target_ally(&self) -> bool {
-        self.rule.who == (Who::Ordered { ally: true })
     }
 
     /// Tags this skill reads (needs present to work well / consumes / triggers on).
@@ -2411,9 +2406,6 @@ impl Content {
     pub fn profession(&self, id: &str) -> Option<&ProfessionDef> {
         self.professions.iter().find(|p| p.id == id)
     }
-    pub fn profession_index(&self, id: &str) -> Option<usize> {
-        self.professions.iter().position(|p| p.id == id)
-    }
     pub fn kin(&self, id: &str) -> Option<&KinDef> {
         self.kins.iter().find(|k| k.id == id)
     }
@@ -2457,17 +2449,6 @@ impl Content {
     /// 同一目标身上那个场合的行号，按表里的先后（战斗的规则书 `battle::Book` 拿它）。
     pub fn target_rows(&self) -> &[u16] {
         &self.reaction_index.by_occasion[Occasion::Target.idx()]
-    }
-    /// 战斗里的行连同行号，按表里的先后。
-    pub fn battle_rows_ix(
-        &self,
-    ) -> impl Iterator<Item = (RowId, &ReactionDef, &Sentence)> + Clone + '_ {
-        self.reaction_index.by_occasion[Occasion::Target.idx()]
-            .iter()
-            .filter_map(|&i| {
-                let r = &self.reactions[i as usize];
-                Some((RowId(i), r, r.in_battle()?))
-            })
     }
     /// 战斗里的行和各自相遇的两个标签，按表里的先后。
     pub fn pairs(&self) -> impl Iterator<Item = (&ReactionDef, Tag, Tag)> + Clone + '_ {

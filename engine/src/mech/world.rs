@@ -154,7 +154,3 @@ pub fn alert_tiles(state: &GameState) -> Vec<u16> {
         .filter(|i| state.cycle.is_alert(*i))
         .collect()
 }
-
-pub fn is_landmark(state: &GameState, tile: u16) -> bool {
-    state.cycle.tile(tile).special == Some(SpecialKind::Landmark)
-}
