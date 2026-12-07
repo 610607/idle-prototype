@@ -114,9 +114,31 @@ impl Book<'static> {
     }
 }
 
+/// 标签的上下级（`tags.json` 的 `parent`），给按标签查表用：写在族上的行展开到族里每个标签。
+pub struct TagTree(Vec<Option<u32>>);
+
+impl TagTree {
+    pub fn of_content() -> TagTree {
+        TagTree(
+            Tag::all()
+                .map(|t| t.parent().map(|p| p.idx() as u32))
+                .collect(),
+        )
+    }
+}
+
+impl crate::rules::react::Tree for TagTree {
+    fn keys(&self) -> u32 {
+        self.0.len() as u32
+    }
+    fn parent(&self, k: u32) -> Option<u32> {
+        self.0[k as usize]
+    }
+}
+
 impl Book<'_> {
     /// 战斗里的行按标签建表（#404）：每行在哪几对标签上碰面由句式的条件给（`Sentence::keys`），
-    /// 键是标签的编号，没有上下级。
+    /// 键是标签的编号，上下级按 `tags.json` 的 `parent`（[`TagTree`]）。
     pub fn table(reactions: &[ReactionDef], target_rows: &[u16]) -> crate::rules::react::Table {
         let rows: Vec<Vec<crate::rules::react::Pair>> = target_rows
             .iter()
@@ -131,7 +153,7 @@ impl Book<'_> {
                     })
             })
             .collect();
-        crate::rules::react::Table::new(&crate::rules::react::Flat(Tag::all().len() as u32), &rows)
+        crate::rules::react::Table::new(&TagTree::of_content(), &rows)
     }
 }
 
